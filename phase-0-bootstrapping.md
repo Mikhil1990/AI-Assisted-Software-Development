@@ -1,13 +1,13 @@
 # Phase 0: Project Bootstrapping (Workflow-First)
 
-Instead of building abstract serverless adapters or general platforms, Phase 0 is strictly focused on bootstrapping the concrete developer workflow for **Case 1 (PR Change Impact Report)**. 
+Instead of building abstract serverless adapters or general platforms, Phase 0 is strictly focused on bootstrapping the concrete developer workflow for **Case 1 (PR Change Impact Report)** and the **Product Understanding (PU) Agent**.
 
 Our target workflow is:
-> Developer opens a Pull Request with a code change -> CI runs a local script -> Script analyzes the diff using an LLM -> Script posts a rich Markdown report back to the Pull Request.
+> Developer opens a Pull Request with a code change -> CI triggers the Product Understanding Agent -> PU Agent delivers scoped product/repo context -> Change Impact Agent analyzes the diff with this context -> Script posts a rich Markdown report back to the Pull Request.
 
 Using a real, small, active **open-source repository** as our "guinea pig" is the best way to validate this workflow under authentic conditions with real-world file trees, imports, and API layers.
 
-Here are the only 4 concrete things we need to set up to enable this workflow:
+Here are the concrete setup steps required:
 
 ---
 
@@ -24,8 +24,22 @@ We will select a small, high-quality, open-source repository that represents sta
 
 ---
 
-## 2. The "Victim" Branch (Our Test PR)
-Inside our forked repository, we will create a branch and introduce a deliberate, high-risk, implicit breaking change. This serves as our constant benchmark case for the Change Impact Agent.
+## 2. Product Understanding Context Engine (The "Brain" Bootstrap)
+Before running the Change Impact analysis, we must generate a structured context representing the repository's rules, schemas, and maps.
+
+- [ ] **Codebase Graph Generation (using `graphify`):** 
+  - Run the `graphify` tool/extension on the cloned repository. 
+  - This generates a structural map/graph of files, dependencies, database entities, and API endpoints (e.g., `codebase-map.json` or visual graph artifacts).
+- [ ] **Initial Product Constitution Authoring:**
+  - Create the product-specific rules at `constitution/product/product-rules.md` based on your **Core Constitution** (e.g. simplicity boundaries, forbidden database models, import limitations).
+- [ ] **Consolidated Product Memory Map:**
+  - Merge the structural `graphify` output with the Product Constitution rules.
+  - The **Product Understanding Agent** digests this consolidated map, serving as its core long-term "cognitive memory."
+
+---
+
+## 3. The "Victim" Branch (Our Test PR)
+Inside our forked repository, we will create a branch and introduce a deliberate, high-risk, implicit breaking change. This serves as our constant benchmark case.
 
 - **Branch Name:** `test/breaking-change`
 - **The Change (e.g., Python candidate):**
@@ -35,15 +49,21 @@ Inside our forked repository, we will create a branch and introduce a deliberate
 
 ---
 
-## 3. The Local Script Runner (`run_check.py`)
+## 4. The Local Script Runner (`run_check.py`)
 A standalone Python script placed in the root of the repository that runs locally or in CI, handling the IO wrapper.
 
+- **Phase 0 Context Feed (Product Understanding Agent Job):**
+  - Instead of having the Change Impact Agent scan the entire repository or work blindly, the **Product Understanding Agent** is called first.
+  - The PU Agent analyzes the file paths modified in the git diff, extracts *only* the corresponding dependencies, database rules, and constitutional constraints from the consolidated memory, and delivers this minimal context payload to the Change Impact Agent.
 - **Git Diff Collector:** Runs standard terminal commands (`git diff origin/main` or `git diff HEAD~1`) to capture the raw file changes.
-- **LLM Prompt Payload:** A simple, high-performance script that sends the diff payload + system instructions to the LLM (OpenAI/Anthropic/Gemini) and prints the raw markdown response.
+- **LLM Prompt Payload:** A simple, high-performance script that executes:
+  1. `PU_Context = Product_Understanding_Agent(git_diff)`
+  2. `Markdown_Report = Change_Impact_Agent(git_diff, PU_Context)`
+  3. Outputs the final Markdown report.
 
 ---
 
-## 4. The CI Trigger (GitHub Action Workflow)
+## 5. The CI Trigger (GitHub Action Workflow)
 The glue that automates this analysis on every incoming Pull Request on our forked repository.
 
 - `.github/workflows/change-impact.yml`:
