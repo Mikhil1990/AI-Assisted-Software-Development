@@ -1,83 +1,90 @@
-# MVP & Extended Implementation Plan
+# Implementation Plan (Use-Case Aligned)
 
-This plan outlines the roadmap for building the AI-Assisted Software Development platforms, leveraging team strengths in **Component Creation** (Colleague) and **Workflow/Interaction Design** (User), now updated to support **IP-protected VS Code integration** and a **multi-trigger Serverless deployment model**.
-
----
-
-## Phase 0: Project Bootstrapping & Developer Sandbox
-**Goal:** Establish a common, highly reproducible testing environment and local serverless runtime wrapper before writing any agent logic.
-
-### Tasks:
-*   **Create a Developer Sandbox Repo (Joint Focus):** Build a mock application codebase containing:
-    *   An API layer with dependencies.
-    *   A database migration script.
-    *   A couple of simple architectural rules.
-*   **Implement Serverless SDK Adapter Core (Colleague Focus):** Write the abstract base class and decorators that allow local Python/TypeScript agents to execute using a cloud-agnostic "Event payload" model.
-*   **Seed Deliberate Failure Cases (Colleague Focus):** Create a series of branches with specific problem changes (e.g., breaking API contract, circular dependency, missing DB index) to serve as a benchmark test suite for your agent logic.
+This roadmap is structured entirely around the **Minimum Viable Cases** (defined in `docs/minimum-viable-cases.md`). Instead of building abstract platform modules, each phase delivers a concrete, production-ready developer or operator SKU.
 
 ---
 
-## Phase 1: MVP (The "Git-Native" & IDE Change Impact SKU)
-**Goal:** Deliver a rich, pre-merge Change Impact Report on every PR using existing Git infrastructure AND display it inside a safe, IP-protected VS Code extension.
+## Phase 0: Bootstrapping the Dev Sandbox
+**Goal:** Establish a fast, local playground to test and benchmark agent reasoning using a cloned open-source "guinea pig" repository.
+*(Refer to `phase-0-bootstrapping.md` for exact file and branch details.)*
 
-### 1. The Git-Native & VS Code Spine (User Focus)
-*   **Orchestration:** A GitHub Action runner triggered on `pull_request` creation and updates.
-*   **IP-Protected VS Code Extension (Thin Client):** Build a basic VS Code extension that:
-    *   Connects securely to a closed-source API/Gateway.
-    *   Displays Change Impact Reports in a sidebar webview (keeping the underlying prompts and agent logic entirely secure and hidden on the backend).
-    *   Decorates local files in the editor gutter based on their impact score.
-*   **Human Interface & Approvals:** Reports delivered directly inside the VS Code Sidebar webview or as PR comments. Status checks controlled by PR labels or specific VS Code webview commands.
-*   **History Engine:** Raw agent execution telemetry and logs saved as JSON files in an `.agent-history/` folder.
-
-### 2. MVP Agents & Local Runtime (Colleague Focus)
-*   **Local Serverless Runner Simulator:** Create a CLI utility (`agent-run`) to execute agents locally using mock triggers (e.g., mock git diff payload) to speed up local testing.
-*   **Change Impact Analysis (CIA) Agent:** Core agent logic to analyze the diff (files, schemas, dependencies) and run prompts to predict blast radius.
-*   **PR Review Agent (Thin):** A reporter script that parses the CIA output JSON and translates it into a beautiful, scannable markdown report.
+*   **Select "Guinea Pig" Repo:** Fork and clone a high-quality open-source repository (e.g. `tiangolo/full-stack-fastapi-template`).
+*   **Create Test Branch:** A branch with a deliberate breaking schema or routing change.
+*   **Write local `run_check.py` script:** Simple terminal script that collects `git diff` and executes local LLM prompts.
 
 ---
 
-## Phase 2: Strategic Differentiators (Extended Items)
-**Goal:** Deepen the platform's intelligence and move toward autonomous improvements.
+## Phase 1: "Change Impact Analysis" SKUs (Cases 1 & 2)
+**Goal:** Deliver deep blast-radius prediction before merging. Focuses on read-only access to code diffs.
 
-### 1. Product Understanding Agent (High Priority)
-*   **Colleague:** Build the knowledge graph/vector store logic to track business rules and architectural decisions.
-*   **User:** Design the feedback loop where PRs, incidents, and documentation updates continuously feed this "brain."
+### Case 1: Skeptical Eng Lead (The Automated PR Report)
+*   **Workflow:** Developer opens PR -> GitHub Actions runs `run_check.py` -> LLM outputs a markdown report -> Report is posted as a sticky PR comment.
+*   **Colleague Focus:** Write prompt system instructions for the Change Impact Analysis (CIA) Agent to analyze code diffs, trace dependencies, and produce clean JSON outputs.
+*   **User Focus:** Set up the GitHub Action workflow and format the LLM markdown response to look incredibly scannable.
 
-### 2. Incident Learning Agent
-*   **Colleague:** Build integrations with observability tools (Sentry, Datadog) and RCA logic.
-*   **User:** Design the workflow for converting an incident into a "Permanent Fix Proposal" or a new "Constitution Rule."
-
-### 3. Agent Evaluation Engine
-*   **Colleague:** Implement scoring logic and drift detection for agent outputs.
-*   **User:** Design the "Platform Operations" dashboard to monitor agent performance across the entire fleet.
+### Case 2: Bold Team / Anti-Bot (On-Demand IDE Check)
+*   **Workflow:** Developer runs `python run_check.py --local` or uses the VS Code Extension sidebar to run a check *before* pushing to Git.
+*   **Colleague Focus:** Ensure API key security and local execution efficiency.
+*   **User Focus:** Package the VS Code plugin (thin client) to call the local script, render the markdown in a sidebar Webview, and add gutter decorations highlighting high-impact lines of code.
 
 ---
 
-## Phase 3: Serverless Scale & Autonomous Build (Enterprise Scaling)
-**Goal:** Transition from "Reporting" to "Executing" changes, introducing custom platforms and cloud serverless deployment.
+## Phase 2: "AI-Powered Specs & Code Generation" SKUs (Cases 4 & 5)
+**Goal:** Transition from analysis to active creation, converting business requirements into specifications and then into pull requests.
 
-### 1. Serverless Deployment & Multiple Triggers (Colleague Focus)
-*   **Azure/AWS/GCP Adapters:** Auto-package local agent definitions and the Adapter Core into serverless deployment packages (Azure Functions, AWS Lambda, or GCP Cloud Functions).
-*   **Multi-Trigger Routing:** Enable agents to react to multiple triggers inside their business logic (e.g., an HTTP webhook from VS Code, a Message Queue event from Azure Service Bus, or a scheduled Cron timer).
+### Case 4: Product Manager Spec Engine (PBI to Technical Spec)
+*   **Workflow:** PM inputs a ticket description (Jira/ADO) -> Feature Planning Agent interrogates the Product Constitution -> Outputs a detailed Spec Plan and Task File.
+*   **Colleague Focus:** Build the Feature Planning Agent. Standardize its questioning workflow (progressive clarification, no huge questionnaires).
+*   **User Focus:** Set up the ticketing system webhooks and design the specification approval UI where the PM can click "Approve and Build."
 
-### 2. Custom Platform Expansion (User Focus)
-*   **Agent Monitoring Platform:** Transition the Git-native CI orchestration to a dedicated containerized orchestration engine.
-*   **Agent Human Platform:** Launch a standalone, cross-tenant dashboard/Inbox for managing high-scale approvals and escalations.
-
-### 3. Feature Planning & Build Agents (Colleague Focus)
-*   *Feature Planning:* Convert tickets (Jira/ADO) into technical specs and task breakdowns.
-*   *Feature Build:* Take approved plans and write code/tests in isolated workspaces.
-
-### 4. Code Correction Agent (Colleague Focus)
-*   Automatically generate and test remediation patches from incidents or architecture violations.
+### Case 5: Move-Fast Code Build (Plan to Draft PR)
+*   **Workflow:** Approved Task File -> Feature Build Agent writes code + tests -> Submits a draft PR.
+*   **Colleague Focus:** Build the Feature Build Agent to parse Task Files, modify files, write corresponding tests, and run local linter checks.
+*   **User Focus:** Manage the workspace lifecycle and automatically trigger CI tests on the newly pushed draft branch.
 
 ---
 
-## Team Collaboration Model
+## Phase 3: "Production Diagnostics & Remediation" SKUs (Cases 3, 8 & 9)
+**Goal:** Connect live runtime and error observations directly to automated code fixes.
 
-| Task Type | Primary Owner | Responsibility |
-|-----------|---------------|----------------|
-| **Agent Internals** | Colleague | LLM prompting, domain-specific logic, data parsing, tool integrations, Serverless Adapters. |
-| **System Orchestration** | User | Git-native workflows, CI triggers, VS Code extension interfaces, API boundaries. |
-| **Human Interaction** | User | VS Code extension Webview design, markdown formatting, developer response loops, feedback triggers. |
-| **Architecture/Constitution** | Joint | Defining the core guidelines that govern agent behavior. |
+### Case 8: Prod UX Error Digest (Observability Watcher)
+*   **Workflow:** Watch observability logs (Sentry/Datadog) -> Generate a weekly frontend error trend digest.
+*   **Colleague Focus:** Build the Frontend Runtime Agent to parse API error trends and trace them back to specific routes.
+*   **User Focus:** Schedule the ingestion script and format the error digest report for the operator inbox.
+
+### Case 3: Post-Incident RCA (SRE Root Cause Analysis)
+*   **Workflow:** Incident alert triggers -> Incident Learning Agent matches the incident timeline against recent deployments and git history -> Produces a root-cause report + recommended constitution policy guardrail.
+*   **Colleague Focus:** Connect incident logs to code diffs. Produce the RCA reasoning prompt.
+*   **User Focus:** Integration with incident alert systems (e.g., PagerDuty) and design the policy update approval flow.
+
+### Case 9: "Fix It For Me" (Automatic Patch Proposals)
+*   **Workflow:** An approved RCA or error finding is selected -> Code Correction Agent generates a patch branch -> Opens a fix PR.
+*   **Colleague Focus:** Build the Code Correction Agent to execute narrow, targeted file edits that solve specific error outputs.
+*   **User Focus:** Ensure these fixes follow the "Constitutional Implementation Mode" to prevent any code drift or architectural bloat.
+
+---
+
+## Phase 4: "Operational & Compliance Audits" SKUs (Cases 6 & 7)
+**Goal:** Run scheduled, high-level checks against infrastructure and code quality guidelines to detect architectural drift.
+
+### Case 6: Compliance & Architecture Audit (Weekly Health Check)
+*   **Workflow:** Weekly cron job runs -> Backend Architecture Agent scans the entire codebase against the Product Constitution -> Generates a compliance report.
+*   **Colleague Focus:** Build the Architecture Audit prompts. Ensure it detects violations of your repository's technology decision boundaries.
+*   **User Focus:** Design the scheduler trigger and output the clean violation scorecard to the Human Platform Inbox.
+
+### Case 7: Infra & Messaging Digest (Platform Health)
+*   **Workflow:** Daily scan -> Infrastructure Agent inspects IaC templates and cloud resources (queues, event hubs, drift) -> Generates an operational health digest.
+*   **Colleague Focus:** Build the cloud-agnostic Infrastructure Agent prompts.
+*   **User Focus:** Wrap these scripts into lightweight Azure Functions triggered via cron/timer bindings, verifying multi-trigger support.
+
+---
+
+## Use-Case Ownership Matrix
+
+| Phase | SKU (Use Cases) | Colleague Focus | User Focus |
+|-------|-----------------|-----------------|------------|
+| **Phase 0** | Bootstrap Playground | Set up breaking branches on Forked Repo | Local CLI script runner harness & API setup |
+| **Phase 1** | Change Impact (Cases 1 & 2) | Blast-radius LLM logic, dependency parsing | Git actions, VS Code extension Webviews & gutters |
+| **Phase 2** | Spec & Build (Cases 4 & 5) | Feature Planning & Build agent logic | Ticket webhook glue, approval UX flow |
+| **Phase 3** | Diagnostic & Fix (Cases 3, 8, 9) | Sentry trace links, incident RCA prompts, narrow patch gen | Alert triggers, SRE inbox, safety guardrail enforcement |
+| **Phase 4** | scheduled Audits (Cases 6 & 7) | Compliance prompt rule checkers, IaC scanners | Cron scheduler triggers, Azure Function deployment wrappers |
