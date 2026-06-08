@@ -1,0 +1,45 @@
+# Constitution Management
+
+**Goal:** Versioned rules that drive agent behavior — split by **who owns the content**.
+
+## Two layers (do not merge)
+
+| Layer | Owner | Content | Approved via |
+|-------|-------|---------|--------------|
+| **Tenant constitution** | Client | Product rules, ADRs, architecture standards for their app | [Agent Human Platform](agent-human-platform.md) |
+| **Platform templates** | Your company | Section schema, default severities, rule format | [Platform Operations](platform-operations.md) |
+
+Tenant agents consume **tenant constitution**. Platform templates define **structure only** — never client business rules.
+
+## What to build
+
+### Core capabilities
+- **Constitution repository** — Versioned docs for product, architecture, review, and engineering policies.
+- **Tenant update workflow** — Agents propose changes to tenant docs; client approves via Agent Human Platform.
+- **Diff & merge** — Review proposed updates with impact on dependent agents and rules.
+- **Rule extraction** — Machine-readable rules derived from constitution prose for automated checks.
+- **Propagation** — Push updated rules to PR Review, Planning, and Architecture agents.
+
+### Inputs required
+- Proposals from Product Understanding, Incident Learning, Architecture agents; human edits.
+
+### Outputs produced
+- Versioned constitution documents
+- Executable rule sets for other agents
+- Change history with authors and rationale
+
+### Integrations
+- Product Understanding Agent (primary author)
+- Incident Learning Agent (policy updates)
+- PR Review Agent, Feature Planning Agent (rule consumers)
+- Agent History Engine (audit)
+
+### Build checklist (short)
+- [ ] Constitution schema (sections, ownership, severity)
+- [ ] Git-like versioning or CMS with approval
+- [ ] Natural language → structured rule compiler
+- [ ] Dependency map (which agents use which rules)
+- [ ] Rollback and effective-date scheduling
+
+### Success criteria
+Organizational knowledge is living, versioned, and directly drives automated agent behavior.
