@@ -1,6 +1,6 @@
 # Coding Tool Prompt
 
-## Constitutional Discovery Mode
+## 1. Constitutional Discovery Mode
 
 Use constitutional discovery mode.
 
@@ -14,22 +14,33 @@ Inspect this repository to understand the existing product, architecture, module
 
 Then use the constitutional framework plus repository evidence plus my answers to ask adaptive high-value questions across backend, API, data, infrastructure, technology decisions, repository fit, and architectural constraints.
 
-Do NOT dump giant questionnaires.
-Ask progressively.
-Reuse prior answers.
-Avoid repeated questions.
-Challenge contradictions.
+Do NOT dump giant questionnaires. Ask progressively. Reuse prior answers. Avoid repeated questions. Challenge contradictions.
 
-Do not modify core constitutional framework files. Retain them as reusable logic. Create new product-specific constitutional/spec files instead.
+**Goal**: Create a reusable **Product Constitution** (stored in `constitution/product/`) for this specific product. This ensures future AI coding remains repo-aligned, minimal, spec-driven, and avoids codebase bloat.
 
-Goal: create a reusable product-specific constitutional layer for this product so future AI coding remains repo-aligned, minimal, spec-driven, and avoids codebase bloat.
+## 2. Constitutional Synthesis Mode
 
-## Constitutional Execution Mode
+Use constitutional synthesis mode.
 
-Use constitutional execution mode.
+Follow the core constitutional framework AND the product-specific constitution files in this workspace.
 
-Follow the constitutional framework and product-specific constitutional/spec files in this workspace.
+**Workflow**:
 
-Inspect the repo first, identify impacted domains, ask only necessary clarification questions, refine/update product-specific dynamic spec files, and implement only against the agreed spec.
+1. **Inspect & Interrogate**: Inspect the repo, identify impacted domains, and ask only necessary clarification questions based on the feature request.
+2. **Synthesize**: Once ambiguity is low, create/update a **Spec Plan** and **Task Files** (following the rules in `90-spec-synthesizer.md` and `99-execution-enforcement.md`).
 
-Do not modify the core constitutional framework files unless explicitly asked. Prefer extending existing code, keep diffs small, and stop if assumptions change.
+**Critical Requirement**: The Spec Plan and Task Files MUST capture all necessary constraints, patterns, and rules defined in the **Product Constitution** and **Core Constitution** to ensure the implementation is strictly enforced. It should act as a complete "contract" for the implementation phase.
+
+Do not implement features in this mode. Stop after generating the agreed Spec Plan and Task Files.
+
+## 3. Constitutional Implementation Mode
+
+Use constitutional implementation mode.
+
+**Workflow**:
+
+1. **Load Context**: Read the agreed **Spec Plan**, **Task Files**, **Product Constitution**, and **Core Constitution**.
+2. **Execute**: Implement the feature by following the **Task Files** and **Spec Plan** strictly.
+3. **Enforce**: Ensure every line of code aligns with the constraints defined in the Spec and Constitutions.
+
+Do not modify the core constitutional framework files unless explicitly asked. Prefer extending existing code, keep diffs small, and stop if assumptions change or if the implementation starts to drift from the agreed spec.

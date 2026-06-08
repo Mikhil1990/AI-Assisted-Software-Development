@@ -28,11 +28,12 @@ Agents that understand, maintain, review, plan, and build software with minimal 
 
 Infrastructure to run hundreds of agents safely and measure their effectiveness.
 
-| Component | File |
-|-----------|------|
-| Agent Orchestration & Runtime | [agent-monitoring-platform.md](components/agent-monitoring-platform.md) |
-| Agent Evaluation Engine | [agent-evaluation-engine.md](components/agent-evaluation-engine.md) |
-| Agent History Engine | [agent-history-engine.md](components/agent-history-engine.md) |
+| Component | File | Description |
+|-----------|------|-------------|
+| Agent Orchestration & Runtime | [agent-monitoring-platform.md](components/agent-monitoring-platform.md) | Central orchestration of workflows and lifecycles |
+| Agent Serverless Framework | [agent-serverless-framework.md](components/agent-serverless-framework.md) | Cloud-agnostic serverless deployment (Azure/AWS/GCP) with multi-triggers |
+| Agent Evaluation Engine | [agent-evaluation-engine.md](components/agent-evaluation-engine.md) | Quality scoring, regression, and drift detection |
+| Agent History Engine | [agent-history-engine.md](components/agent-history-engine.md) | Decision storage and audit trail tracking |
 
 ## Platform 3: Agent Human Platform
 
@@ -47,13 +48,14 @@ Controlled collaboration between humans and agents.
 
 Do **not** build one inbox or one approval flow for both. Different auth, UI, and data boundaries.
 
-| Component | File | Audience |
-|-----------|------|----------|
-| Human Collaboration Layer | [agent-human-platform.md](components/agent-human-platform.md) | Client |
-| Platform Operations | [platform-operations.md](components/platform-operations.md) | Internal |
-| Constitution Management | [constitution-management.md](components/constitution-management.md) | Both layers (tenant content vs platform templates) |
-| Feedback Intelligence | [feedback-intelligence.md](components/feedback-intelligence.md) | Routes to both |
-| Agent Performance Reviews | [agent-performance-reviews.md](components/agent-performance-reviews.md) | Client metrics; internal sees cross-tenant |
+| Component | File | Audience | Description |
+|-----------|------|----------|-------------|
+| Human Collaboration Layer | [agent-human-platform.md](components/agent-human-platform.md) | Client | Core inbox and approval console for operations |
+| VS Code Extension (Thin Client) | [agent-vscode-extension.md](components/agent-vscode-extension.md) | Client (Devs) | IDE-integrated workspace webview and annotations |
+| Platform Operations | [platform-operations.md](components/platform-operations.md) | Internal | Global prompt management and global configurations |
+| Constitution Management | [constitution-management.md](components/constitution-management.md) | Both | Editing and managing product rules and policies |
+| Feedback Intelligence | [feedback-intelligence.md](components/feedback-intelligence.md) | Both | Machine learning of overrides and direct reviews |
+| Agent Performance Reviews | [agent-performance-reviews.md](components/agent-performance-reviews.md) | Client / Internal | Quality, latency, cost, and usage metrics |
 
 ## Strategic differentiators
 
