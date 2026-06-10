@@ -38,14 +38,16 @@ Before running the Change Impact analysis, we must generate a structured context
 
 ---
 
-## 3. The "Victim" Branch (Our Test PR)
-Inside our forked repository, we will create a branch and introduce a deliberate, high-risk, implicit breaking change. This serves as our constant benchmark case.
+## 3. The "Victim" Branch (Required to Open a Pull Request)
+To test posting comments on a Pull Request, GitHub requires a Pull Request to exist first. A Pull Request can only be opened if you have a separate branch with changes compared to `main`. 
+
+Therefore, we create a temporary code branch to hold a deliberate, high-risk code change. This triggers the PR workflow so the agent can post its markdown comment directly to the PR thread (with no branch creation for the comment itself).
 
 - **Branch Name:** `test/breaking-change`
 - **The Change (e.g., Python candidate):**
   - Modify a core helper function, database model schema, or query service file.
   - *Example:* Rename or remove a field in a SQLModel/Pydantic schema (e.g., changing `is_active` to `active_status`) that is implicitly imported and relied upon in multiple routers and background tasks.
-- **Goal:** Verify if our agent can successfully trace the imports and file dependencies to predict the downstream blast radius.
+- **Goal:** Provide a broken code diff so our agent can run, trace the imports/dependencies, and comment the results directly on the PR.
 
 ---
 
