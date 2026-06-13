@@ -5,6 +5,11 @@ __pycache__/
 
 # Environment
 .env
+config/local.json
+
+# Graphify local cache (optional — commit graphify-out/ in guinea pig fork)
+graphify-out/cost.json
+tools/graphify/.venv/
 
 # macOS
 .DS_Store
