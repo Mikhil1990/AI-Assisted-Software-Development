@@ -13,7 +13,7 @@ Open decisions from [`itemList.md`](../itemList.md) are tracked per spec. Resolv
 | 03 | [Product Constitution Bootstrap](phase-0/03-product-constitution/spec-plan.md) | #4 | Draft — **eShop template ready** |
 | 04 | [Victim Branch & Breaking Change](phase-0/04-victim-branch/spec-plan.md) | — | Draft |
 | 05 | [Local Script Runner](phase-0/05-run-check/spec-plan.md) | #2, #12, #13 | Draft — **Fireworks verified** |
-| 06 | [CI Trigger (GitHub Actions)](phase-0/06-ci-trigger/spec-plan.md) | #13, #15 | Draft |
+| 06 | [CI Trigger & Deployment Topology](phase-0/06-ci-trigger/spec-plan.md) | #13–#15 | Draft — **Model A + B** |
 
 ## Phase 1 — Change Impact SKUs
 

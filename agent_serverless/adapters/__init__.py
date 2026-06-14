@@ -1,0 +1,1 @@
+# Cloud-specific Event Adapters

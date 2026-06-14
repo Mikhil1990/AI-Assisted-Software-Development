@@ -11,7 +11,7 @@ This roadmap is structured entirely around the **Minimum Viable Cases** (defined
 *   **Select "Guinea Pig" Repo:** Fork and clone a high-quality open-source repository (e.g. `tiangolo/full-stack-fastapi-template`).
 *   **Generate Codebase Graph (`graphify`):** Map out files, schemas, and dependencies using the `graphify` extension.
 *   **Construct Product Constitution:** Combine the Core Constitution with `graphify` outputs to build a versioned product guide at `constitution/product/`.
-*   **Write local `run_check.py` script:** Simple script that coordinates calling the **Product Understanding Agent** to deliver scoped file context, and then triggering the LLM prompts with that context.
+*   **Initialize Centralized Platform CLI (`agent-cli`):** Develop a centralized, trigger-agnostic Python SDK (`agent_core`) that packages the **Product Understanding Agent** and **Change Impact Analysis Agent**, exposing a unified CLI runner.
 *   **Create Test Branch:** A branch with a deliberate breaking schema or routing change to test downstream blast-radius tracing.
 
 ---
@@ -20,14 +20,14 @@ This roadmap is structured entirely around the **Minimum Viable Cases** (defined
 **Goal:** Deliver deep blast-radius prediction before merging. Focuses on read-only access to code diffs backed by Product Understanding context.
 
 ### Case 1: Skeptical Eng Lead (The Automated PR Report)
-*   **Workflow:** Developer opens PR -> GitHub Actions runs `run_check.py` -> **Product Understanding Agent** extracts scoped context for the modified files from the `graphify` memory -> **Change Impact Analysis Agent** runs with this context and generates a markdown report -> Posted as a sticky PR comment.
+*   **Workflow:** Developer opens PR -> GitHub Actions runs our custom Dockerized GitHub Action (`github_action/`) -> **Product Understanding Agent** extracts scoped context for the modified files from the `graphify` memory -> **Change Impact Analysis Agent** runs with this context and generates a markdown report -> Posted as a sticky PR comment.
 *   **Colleague Focus:** 
-  - Build the **Product Understanding Agent** sub-module to index, query, and deliver scoped architectural metadata based on modified file paths.
-  - Write prompt instructions for the **Change Impact Agent** to trace database/API dependencies using the PU context.
-*   **User Focus:** Set up the GitHub Action workflow and format the final markdown report to look highly readable and actionable.
+    - Build the **Product Understanding Agent** sub-module to index, query, and deliver scoped architectural metadata based on modified file paths.
+    - Write prompt instructions for the **Change Impact Agent** to trace database/API dependencies using the PU context.
+*   **User Focus:** Set up the custom GitHub Action workflow and format the final markdown report to look highly readable and actionable.
 
 ### Case 2: Bold Team / Anti-Bot (On-Demand IDE Check)
-*   **Workflow:** Developer runs `python run_check.py --local` or uses the VS Code Extension sidebar to run a check *before* pushing to Git.
+*   **Workflow:** Developer runs `uv run agent-cli --local` or uses the VS Code Extension sidebar to run a check *before* pushing to Git.
 *   **Colleague Focus:** Ensure local credentials protection and fast context-retrieval performance.
 *   **User Focus:** Package the VS Code plugin (thin client) to call the local script, render the markdown in a sidebar Webview, and add gutter decorations highlighting high-impact lines of code based on PU dependency results.
 

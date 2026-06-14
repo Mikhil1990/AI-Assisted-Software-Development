@@ -51,25 +51,31 @@ Therefore, we create a temporary code branch to hold a deliberate, high-risk cod
 
 ---
 
-## 4. The Local Script Runner (`run_check.py`)
-A standalone Python script placed in the root of the repository that runs locally or in CI, handling the IO wrapper.
+## 4. Centralized Agent Core CLI (`agent-cli`)
+Instead of copy-pasting raw Python scripts directly into target repositories (which pollutes the directories and creates a versioning nightmare), we have developed a centralized, trigger-agnostic Python SDK (`agent_core`) in the platform's meta-repo.
 
 - **Phase 0 Context Feed (Product Understanding Agent Job):**
-  - Instead of having the Change Impact Agent scan the entire repository or work blindly, the **Product Understanding Agent** is called first.
-  - The PU Agent analyzes the file paths modified in the git diff, extracts *only* the corresponding dependencies, database rules, and constitutional constraints from the consolidated memory, and delivers this minimal context payload to the Change Impact Agent.
+  - The **Product Understanding Agent** (`agent_core/agents/product_understanding.py`) is executed first.
+  - It analyzes the file paths modified in the git diff, extracts *only* the corresponding dependencies, database rules, and constitutional constraints from the `codebase-map.json` and `product-rules.md`, and delivers this minimal context payload to the Change Impact Agent.
 - **Git Diff Collector:** Runs standard terminal commands (`git diff origin/main` or `git diff HEAD~1`) to capture the raw file changes.
-- **LLM Prompt Payload:** A simple, high-performance script that executes:
+- **LLM Prompt Payload:** A simple, high-performance execution pipeline that runs:
   1. `PU_Context = Product_Understanding_Agent(git_diff)`
   2. `Markdown_Report = Change_Impact_Agent(git_diff, PU_Context)`
   3. Outputs the final Markdown report.
+- **CLI Entrypoint:** The platform packages this logic into a CLI tool `agent-cli` (mapped to `agent_core/cli.py`), allowing developers to run checks locally:
+  ```bash
+  uv run agent-cli --local
+  ```
 
 ---
 
-## 5. The CI Trigger (GitHub Action Workflow)
+## 5. The CI Trigger (Dockerized GitHub Action)
 The glue that automates this analysis on every incoming Pull Request on our forked repository.
 
-- `.github/workflows/change-impact.yml`:
+Instead of copying script files into the target repository, we package the platform's `agent_core` SDK into a **Custom Docker-based GitHub Action** (`github_action/`). The target repository remains completely pristine, containing only its declarative configuration files (`codebase-map.json` and `constitution/product/product-rules.md`).
+
+- `.github/workflows/change-impact.yml` (Reference Workflow):
   - Triggers on `pull_request` events.
   - Checks out the repository.
-  - Runs `python run_check.py`.
-  - Uses an off-the-shelf GitHub Action (such as `marocchino/sticky-pull-request-comment`) to post the script's output markdown directly back onto the PR thread as a sticky comment.
+  - Runs our custom GitHub Action (referencing `uses: Mikhil1990/AI-Assisted-Software-Development/github_action@main` or a local action path).
+  - The Action runs in an isolated Docker container, executes the `agent-cli` pipeline, and posts the generated report directly back onto the PR thread as a sticky comment.

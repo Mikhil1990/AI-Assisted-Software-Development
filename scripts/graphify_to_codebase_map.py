@@ -16,13 +16,13 @@ def _node_label(node: dict[str, Any]) -> str:
 
 
 def _node_file(node: dict[str, Any]) -> str | None:
-    for key in ("file", "path", "source", "location"):
+    for key in ("file", "path", "source", "location", "source_file"):
         val = node.get(key)
         if isinstance(val, str) and val:
             return val
     meta = node.get("metadata") or {}
     if isinstance(meta, dict):
-        for key in ("file", "path"):
+        for key in ("file", "path", "source_file"):
             val = meta.get(key)
             if isinstance(val, str) and val:
                 return val
@@ -30,15 +30,21 @@ def _node_file(node: dict[str, Any]) -> str | None:
 
 
 def _is_endpoint(node: dict[str, Any]) -> bool:
-    label = _node_label(node).lower()
-    ntype = str(node.get("type", "")).lower()
-    return "endpoint" in ntype or "route" in ntype or "api/" in label or "/api/" in label
+    label = node.get("label", "")
+    fpath = _node_file(node) or ""
+    # In C# / eShop, endpoints are methods in Controllers or Apis files
+    is_method = label.startswith(".") and label.endswith("()")
+    in_api_or_controller = "apis/" in fpath.lower() or "controllers/" in fpath.lower() or "quickstart/" in fpath.lower()
+    return is_method and in_api_or_controller
 
 
 def _is_entity(node: dict[str, Any]) -> bool:
-    ntype = str(node.get("type", "")).lower()
-    label = _node_label(node)
-    return ntype in {"class", "entity", "record", "struct"} or label.endswith("Item") or label.endswith("Order")
+    label = node.get("label", "")
+    fpath = _node_file(node) or ""
+    # In C# / eShop, entities are classes in Model/Models/Entities/DTOs folders
+    is_class = not label.startswith(".") and not label.endswith(".cs")
+    in_model_or_entity = "model/" in fpath.lower() or "models/" in fpath.lower() or "entities/" in fpath.lower() or "dtos/" in fpath.lower() or "dto/" in fpath.lower()
+    return is_class and in_model_or_entity
 
 
 def convert(graphify_path: Path, root: str = "src/") -> dict[str, Any]:

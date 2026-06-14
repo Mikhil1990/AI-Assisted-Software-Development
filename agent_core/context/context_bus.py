@@ -1,0 +1,30 @@
+from typing import Any, Dict, List, Optional
+from pydantic import BaseModel, Field
+
+
+class ProductUnderstandingContext(BaseModel):
+    modified_files: List[str] = Field(default_factory=list)
+    related_files: List[str] = Field(default_factory=list)
+    edges: List[Dict[str, Any]] = Field(default_factory=list)
+    endpoints: List[Dict[str, Any]] = Field(default_factory=list)
+    entities: List[Dict[str, Any]] = Field(default_factory=list)
+    rules: List[str] = Field(default_factory=list)
+
+
+class ContextBus(BaseModel):
+    """Unified Context Bus for structured context sharing between agents."""
+
+    git_diff: str = ""
+    modified_files: List[str] = Field(default_factory=list)
+    product_understanding: Optional[ProductUnderstandingContext] = None
+    change_impact_report: Optional[str] = None
+    metadata: Dict[str, Any] = Field(default_factory=dict)
+
+    def to_json(self) -> str:
+        """Serialize the context bus to a JSON string."""
+        return self.model_dump_json(indent=2)
+
+    @classmethod
+    def from_json(cls, json_str: str) -> "ContextBus":
+        """Deserialize the context bus from a JSON string."""
+        return cls.model_validate_json(json_str)
