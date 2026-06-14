@@ -20,7 +20,7 @@ This roadmap is structured entirely around the **Minimum Viable Cases** (defined
 **Goal:** Deliver deep blast-radius prediction before merging. Focuses on read-only access to code diffs backed by Product Understanding context.
 
 ### Case 1: Skeptical Eng Lead (The Automated PR Report)
-*   **Workflow:** Developer opens PR -> GitHub Actions runs our custom Dockerized GitHub Action (`github_action/`) -> **Product Understanding Agent** extracts scoped context for the modified files from the `graphify` memory -> **Change Impact Analysis Agent** runs with this context and generates a markdown report -> Posted as a sticky PR comment.
+*   **Workflow:** Developer opens PR -> GitHub Actions runs our lightweight composite GitHub Action (`github_action/`, Docker optional via `github_action/docker/`) -> **Product Understanding Agent** extracts scoped context for the modified files from the `graphify` memory -> **Change Impact Analysis Agent** runs with this context and generates a markdown report -> Posted as a sticky PR comment.
 *   **Colleague Focus:** 
     - Build the **Product Understanding Agent** sub-module to index, query, and deliver scoped architectural metadata based on modified file paths.
     - Write prompt instructions for the **Change Impact Agent** to trace database/API dependencies using the PU context.

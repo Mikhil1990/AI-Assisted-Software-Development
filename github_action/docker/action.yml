@@ -1,0 +1,48 @@
+name: "Change Impact Analysis (Docker)"
+description: "Optional isolated Docker runner — use when composite is unavailable or strict pinning is required"
+author: "Mikhil1990"
+
+inputs:
+  fireworks_api_key:
+    description: "The Fireworks API Key"
+    required: true
+  fireworks_model:
+    description: "LLM Model to use"
+    required: false
+    default: "accounts/fireworks/models/qwen3p7-plus"
+  fireworks_api_url:
+    description: "LLM API URL"
+    required: false
+    default: "https://api.fireworks.ai/inference/v1/chat/completions"
+  base_branch:
+    description: "Base branch for PR diff comparison"
+    required: false
+    default: "main"
+  output_path:
+    description: "Where to save the generated Markdown report"
+    required: false
+    default: "impact-report.md"
+  local_mode:
+    description: "Run in local mode (diff vs HEAD)"
+    required: false
+    default: "false"
+  platform_repo:
+    description: "Git URL for agent-platform package"
+    required: false
+    default: "https://github.com/Mikhil1990/AI-Assisted-Software-Development.git"
+  platform_ref:
+    description: "Git ref for agent-platform install"
+    required: false
+    default: "main"
+
+runs:
+  using: docker
+  image: Dockerfile
+  env:
+    INPUT_PLATFORM_REPO: ${{ inputs.platform_repo }}
+    INPUT_PLATFORM_REF: ${{ inputs.platform_ref }}
+  args:
+    - "--base"
+    - "${{ inputs.base_branch }}"
+    - "--output"
+    - "${{ inputs.output_path }}"

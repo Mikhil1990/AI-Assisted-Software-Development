@@ -1,5 +1,5 @@
 name: "Change Impact Analysis"
-description: "Centralized multi-agent change impact analysis for Pull Requests"
+description: "Lightweight composite runner for centralized change impact analysis (default)"
 author: "Mikhil1990"
 
 inputs:
@@ -26,12 +26,50 @@ inputs:
     description: "Run in local mode (diff vs HEAD)"
     required: false
     default: "false"
+  platform_repo:
+    description: "Git URL for agent-platform (fallback when local package unavailable)"
+    required: false
+    default: "https://github.com/Mikhil1990/AI-Assisted-Software-Development.git"
+  platform_ref:
+    description: "Git ref for agent-platform install (defaults to action checkout ref)"
+    required: false
+    default: ""
 
 runs:
-  using: "docker"
-  image: "Dockerfile"
-  args:
-    - "--base"
-    - "${{ inputs.base_branch }}"
-    - "--output"
-    - "${{ inputs.output_path }}"
+  using: composite
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+
+    - name: Install agent-platform
+      shell: bash
+      run: |
+        set -euo pipefail
+        PLATFORM_ROOT="${{ github.action_path }}/.."
+        if [ -f "${PLATFORM_ROOT}/pyproject.toml" ]; then
+          echo "Installing agent-platform from action checkout (${PLATFORM_ROOT})"
+          pip install --disable-pip-version-check "${PLATFORM_ROOT}"
+        else
+          REF="${{ inputs.platform_ref }}"
+          if [ -z "${REF}" ]; then
+            REF="${GITHUB_REF_NAME:-main}"
+          fi
+          echo "Installing agent-platform from git (${{ inputs.platform_repo }}@${REF})"
+          pip install --disable-pip-version-check "git+${{ inputs.platform_repo }}@${REF}"
+        fi
+
+    - name: Run change impact analysis
+      shell: bash
+      env:
+        FIREWORKS_API_KEY: ${{ inputs.fireworks_api_key }}
+        FIREWORKS_MODEL: ${{ inputs.fireworks_model }}
+        FIREWORKS_API_URL: ${{ inputs.fireworks_api_url }}
+      run: |
+        set -euo pipefail
+        ARGS=(--base "${{ inputs.base_branch }}" --output "${{ inputs.output_path }}")
+        if [ "${{ inputs.local_mode }}" = "true" ]; then
+          ARGS+=(--local)
+        fi
+        agent-cli "${ARGS[@]}"

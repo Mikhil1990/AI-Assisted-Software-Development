@@ -19,3 +19,7 @@ tools/graphify/.venv/
 .vscode/
 *.swp
 *.bak
+
+pyproject.toml
+uv.lock
+uv.lock.json

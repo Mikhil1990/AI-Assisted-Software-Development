@@ -34,7 +34,7 @@ Phase 0 guinea pig validates **Model A** only. Model B is specified here so Phas
 flowchart LR
   PR[PR opened] --> GHA[Customer GitHub Actions]
   GHA --> Checkout[Checkout repo]
-  Checkout --> Run[run_check.py in runner]
+  Checkout --> Run[agent-cli via composite action]
   Run --> LLM[Customer or shared LLM key]
   Run --> Comment[Post sticky PR comment]
   Comment --> PR
@@ -92,7 +92,8 @@ flowchart LR
 
 | ID | Decision | Verified by | Date |
 |----|----------|---------------|------|
-| D-16 | Phase 0 guinea pig implements **Model A** (GitHub Actions runs `run_check.py`) | Spec | 2026-06-13 |
+| D-16 | Phase 0 guinea pig implements **Model A** (GitHub Actions runs `agent-cli` via composite action) | Spec | 2026-06-13 |
+| D-22 | Model A default runner: **composite action** (`github_action/`); Docker optional (`github_action/docker/`) | Spec | 2026-06-14 |
 | D-17 | Model A LLM key: GitHub Repository Secret `FIREWORKS_API_KEY` (itemList #13 Option A) | Spec | 2026-06-13 |
 | D-18 | Model A PR comment: `marocchino/sticky-pull-request-comment@v2` | phase-0-bootstrapping.md | 2026-06-13 |
 | D-19 | **Both Model A and Model B remain in product spec** — not mutually exclusive | User | 2026-06-13 |
@@ -126,25 +127,29 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-python@v5
+      # Default: lightweight composite action (no Docker overhead)
+      - uses: your-org/AI-Assisted-Software-Development/github_action@v1
         with:
-          python-version: "3.12"
-
-      - name: Install run_check dependencies
-        run: pip install -r requirements-run-check.txt
-
-      - name: Run change impact analysis
-        env:
-          FIREWORKS_API_KEY: ${{ secrets.FIREWORKS_API_KEY }}
-          FIREWORKS_MODEL: accounts/fireworks/models/qwen3p7-plus
-          FIREWORKS_API_URL: https://api.fireworks.ai/inference/v1/chat/completions
-        run: python run_check.py --base ${{ github.base_ref }} | tee impact-report.md
+          fireworks_api_key: ${{ secrets.FIREWORKS_API_KEY }}
+          base_branch: ${{ github.base_ref }}
+          output_path: impact-report.md
 
       - name: Post PR comment
         uses: marocchino/sticky-pull-request-comment@v2
         with:
           header: change-impact
           path: impact-report.md
+```
+
+**Optional Docker fallback** (isolated environment, higher startup cost):
+
+```yaml
+      - uses: your-org/AI-Assisted-Software-Development/github_action/docker@v1
+        with:
+          fireworks_api_key: ${{ secrets.FIREWORKS_API_KEY }}
+          base_branch: ${{ github.base_ref }}
+          platform_ref: v1
+          output_path: impact-report.md
 ```
 
 **Model A requirements:**

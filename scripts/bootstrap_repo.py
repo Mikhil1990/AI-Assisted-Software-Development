@@ -353,39 +353,17 @@ Refer to `codebase-map.json` at the repository root for the full dependency grap
     return target_rules_path
 
 
-def copy_runner_templates(clone_dir: Path):
-    """Copy pu_context.py and run_check.py templates to the cloned repo root."""
-    print("Copying pu_context.py and run_check.py templates to cloned repository root...")
-    
-    pu_template = META_REPO_ROOT / "templates" / "pu_context.py"
-    run_template = META_REPO_ROOT / "templates" / "run_check.py"
-
-    if not pu_template.is_file() or not run_template.is_file():
-        raise FileNotFoundError("Templates for pu_context.py or run_check.py are missing in the meta-repo.")
-
-    shutil.copy(pu_template, clone_dir / "pu_context.py")
-    shutil.copy(run_template, clone_dir / "run_check.py")
-
-    # Make run_check.py executable
-    try:
-        (clone_dir / "run_check.py").chmod(0o755)
-    except Exception:
-        pass
-
-    # Create a requirements-run-check.txt inside the cloned repo
-    reqs_path = clone_dir / "requirements-run-check.txt"
-    reqs_path.write_text("requests>=2.31.0\n", encoding="utf-8")
-    print(f"Created requirements-run-check.txt at {reqs_path}")
-
-
-def setup_ci_workflow(clone_dir: Path):
+def setup_ci_workflow(clone_dir: Path, github_username: str, repo_name: str = "AI-Assisted-Software-Development"):
     """Create the GitHub Actions workflow file in the cloned repository."""
     workflow_dir = clone_dir / ".github" / "workflows"
     workflow_dir.mkdir(parents=True, exist_ok=True)
     workflow_path = workflow_dir / "change-impact.yml"
 
-    workflow_content = """# Change Impact Analysis CI Trigger Workflow (Model A)
-# Reference: https://github.com/Mikhil1990/AI-Assisted-Software-Development/blob/main/specs/phase-0/06-ci-trigger/spec-plan.md
+    platform_action = f"{github_username}/{repo_name}/github_action@main"
+
+    workflow_content = f"""# Change Impact Analysis CI Trigger Workflow (Model A — composite default)
+# Reference: specs/phase-0/06-ci-trigger/spec-plan.md
+# Docker fallback: {github_username}/{repo_name}/github_action/docker@main
 
 name: Change Impact Analysis
 
@@ -405,21 +383,11 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-python@v5
+      - uses: {platform_action}
         with:
-          python-version: "3.12"
-
-      - name: Install run_check dependencies
-        run: |
-          pip install -r requirements-run-check.txt
-
-      - name: Run change impact analysis
-        env:
-          FIREWORKS_API_KEY: ${{ secrets.FIREWORKS_API_KEY }}
-          FIREWORKS_MODEL: accounts/fireworks/models/qwen3p7-plus
-          FIREWORKS_API_URL: https://api.fireworks.ai/inference/v1/chat/completions
-        run: |
-          python run_check.py --base ${{ github.base_ref }} | tee impact-report.md
+          fireworks_api_key: ${{{{ secrets.FIREWORKS_API_KEY }}}}
+          base_branch: ${{{{ github.base_ref }}}}
+          output_path: impact-report.md
 
       - name: Post PR comment
         uses: marocchino/sticky-pull-request-comment@v2
@@ -546,9 +514,6 @@ def commit_all_changes(clone_dir: Path, change_info: Dict[str, Any]):
     
     run_command(["git", "add", "codebase-map.json"], clone_dir)
     run_command(["git", "add", "constitution/product/product-rules.md"], clone_dir)
-    run_command(["git", "add", "pu_context.py"], clone_dir)
-    run_command(["git", "add", "run_check.py"], clone_dir)
-    run_command(["git", "add", "requirements-run-check.txt"], clone_dir)
     run_command(["git", "add", ".github/workflows/change-impact.yml"], clone_dir)
     run_command(["git", "add", change_info["file_to_modify"]], clone_dir)
 
@@ -624,27 +589,17 @@ def main() -> int:
             print(f"Error: {e}", file=sys.stderr)
             return 1
 
-    # 5. Copy Runner Templates
-    if args.dry_run:
-        print(f"[Dry Run] Would copy pu_context.py and run_check.py templates to {clone_dir}")
-    else:
-        try:
-            copy_runner_templates(clone_dir)
-        except Exception as e:
-            print(f"Error: {e}", file=sys.stderr)
-            return 1
-
-    # 6. Setup CI Workflow
+    # 5. Setup CI Workflow (composite action — no script copy into target repo)
     if args.dry_run:
         print(f"[Dry Run] Would create GitHub Actions workflow at {clone_dir}/.github/workflows/change-impact.yml")
     else:
         try:
-            setup_ci_workflow(clone_dir)
+            setup_ci_workflow(clone_dir, username)
         except Exception as e:
             print(f"Error: {e}", file=sys.stderr)
             return 1
 
-    # 7. Select and Apply Breaking Change
+    # 6. Select and Apply Breaking Change
     if args.dry_run:
         print(f"[Dry Run] Would select breaking change and apply it on branch 'test/breaking-change'")
         change_info = {
@@ -659,7 +614,7 @@ def main() -> int:
             print(f"Error: {e}", file=sys.stderr)
             return 1
 
-    # 8. Commit Changes
+    # 7. Commit Changes
     if args.dry_run:
         print(f"[Dry Run] Would commit all changes to branch 'test/breaking-change'")
     else:

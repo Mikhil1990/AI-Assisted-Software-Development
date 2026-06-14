@@ -69,13 +69,15 @@ Instead of copy-pasting raw Python scripts directly into target repositories (wh
 
 ---
 
-## 5. The CI Trigger (Dockerized GitHub Action)
+## 5. The CI Trigger (Composite GitHub Action)
 The glue that automates this analysis on every incoming Pull Request on our forked repository.
 
-Instead of copying script files into the target repository, we package the platform's `agent_core` SDK into a **Custom Docker-based GitHub Action** (`github_action/`). The target repository remains completely pristine, containing only its declarative configuration files (`codebase-map.json` and `constitution/product/product-rules.md`).
+Instead of copying script files into the target repository, we invoke the platform's `agent_core` SDK via a **lightweight composite GitHub Action** (`github_action/`). The target repository remains completely pristine, containing only its declarative configuration files (`codebase-map.json` and `constitution/product/product-rules.md`).
 
 - `.github/workflows/change-impact.yml` (Reference Workflow):
   - Triggers on `pull_request` events.
   - Checks out the repository.
-  - Runs our custom GitHub Action (referencing `uses: Mikhil1990/AI-Assisted-Software-Development/github_action@main` or a local action path).
-  - The Action runs in an isolated Docker container, executes the `agent-cli` pipeline, and posts the generated report directly back onto the PR thread as a sticky comment.
+  - Runs our composite GitHub Action (`uses: .../github_action@v1`) — installs `agent-platform` via pip on the runner and executes `agent-cli` with minimal overhead.
+  - Posts the generated report directly back onto the PR thread as a sticky comment.
+- **Optional Docker fallback** (`github_action/docker/`): use only when an isolated container is required. Same `agent_core` logic; heavier startup cost.
+- **Azure / AWS / GCP**: use `agent_serverless/` adapters (Model B) — same `agent_core` package, different trigger.
