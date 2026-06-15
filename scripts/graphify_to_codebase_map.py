@@ -72,14 +72,16 @@ def convert(graphify_path: Path, root: str = "src/") -> dict[str, Any]:
         if _is_endpoint(node):
             endpoints.append(
                 {
-                    "path": label,
+                    "route": label,
                     "method": node.get("method", "GET"),
                     "handler_file": fpath or "",
                     "handler_symbol": label,
                 }
             )
         if _is_entity(node) and fpath:
-            entities.append({"name": label, "file": fpath, "fields": node.get("fields") or []})
+            entities.append(
+                {"name": label, "file": fpath, "type": "entity", "fields": node.get("fields") or []}
+            )
 
     for link in links:
         src = link.get("source") or link.get("from") or ""

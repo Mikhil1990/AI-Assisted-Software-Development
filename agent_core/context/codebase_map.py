@@ -3,7 +3,7 @@ import logging
 import re
 from pathlib import Path
 from typing import Any, Dict, List, Set, Optional
-from pydantic import BaseModel, Field
+from pydantic import AliasChoices, BaseModel, Field, field_validator
 
 logger = logging.getLogger(__name__)
 
@@ -11,20 +11,34 @@ logger = logging.getLogger(__name__)
 class Edge(BaseModel):
     from_file: str = Field(alias="from")
     to_file: str = Field(alias="to")
+    type: str = "relates"
+
+    model_config = {"populate_by_name": True, "extra": "ignore"}
 
 
 class Endpoint(BaseModel):
-    route: str
-    method: str
-    handler_file: str
+    route: str = Field(validation_alias=AliasChoices("route", "path"))
+    method: str = "GET"
+    handler_file: str = ""
+    handler_symbol: str = ""
     metadata: Dict[str, Any] = Field(default_factory=dict)
+
+    model_config = {"populate_by_name": True, "extra": "ignore"}
+
+    @field_validator("route", mode="before")
+    @classmethod
+    def _coerce_route(cls, value: Any) -> str:
+        return str(value) if value is not None else ""
 
 
 class Entity(BaseModel):
     name: str
     file: str
-    type: str
+    type: str = "entity"
+    fields: List[Any] = Field(default_factory=list)
     metadata: Dict[str, Any] = Field(default_factory=dict)
+
+    model_config = {"populate_by_name": True, "extra": "ignore"}
 
 
 class CodebaseMapData(BaseModel):
@@ -32,6 +46,8 @@ class CodebaseMapData(BaseModel):
     edges: List[Edge] = Field(default_factory=list)
     endpoints: List[Endpoint] = Field(default_factory=list)
     entities: List[Entity] = Field(default_factory=list)
+
+    model_config = {"extra": "ignore"}
 
 
 class CodebaseMap:

@@ -133,6 +133,14 @@ def setup_fork_and_clone(repo_url: str, clone_dir_arg: str | None) -> Tuple[Path
     code, out, err = run_command(["git", "remote", "-v"], clone_dir)
     print(f"Git remotes for cloned repository:\n{out}")
 
+    # 4. Add upstream remote pointing at the source repo (e.g. dotnet/eShop)
+    code, _, _ = run_command(["git", "remote", "get-url", "upstream"], clone_dir)
+    if code != 0:
+        upstream_url = f"https://github.com/{owner}/{repo_name}.git"
+        print(f"Adding upstream remote: {upstream_url}")
+        run_command(["git", "remote", "add", "upstream", upstream_url], clone_dir)
+        run_command(["git", "fetch", "upstream", "--quiet"], clone_dir)
+
     return clone_dir, username
 
 

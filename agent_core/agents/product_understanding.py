@@ -34,10 +34,13 @@ class ProductUnderstandingAgent(BaseAgent):
         codebase_map = CodebaseMap(map_file)
         product_rules = ProductRules(rules_file)
 
-        # 3. Normalize modified files
+        # 3. Normalize modified files to match map paths (map root is often "src")
+        map_root = (codebase_map.data.root or "").strip("/")
         normalized_modified = []
         for f in context.modified_files:
             clean_f = f.lstrip("./")
+            if map_root and clean_f.startswith(f"{map_root}/"):
+                clean_f = clean_f[len(map_root) + 1 :]
             normalized_modified.append(clean_f)
 
         # 4. Trace dependencies (1-hop and 2-hop)

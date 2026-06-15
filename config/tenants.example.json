@@ -1,0 +1,19 @@
+[
+  {
+    "tenant_id": "tenant-demo",
+    "deployment_model": "B",
+    "github_installation_id": 12345,
+    "repos": ["your-org/eshop-fork"],
+    "codebase_map_uri": "https://storage.example.com/maps/codebase-map.json",
+    "constitution_uri": "https://storage.example.com/constitutions/product-rules.md",
+    "environment": {
+      "tenant_id": "tenant-demo",
+      "cloud_provider": "azure",
+      "azure": {
+        "key_vault_uri": "https://your-vault.vault.azure.net/",
+        "storage_account_uri": "https://yourstorage.blob.core.windows.net/",
+        "region": "eastus"
+      }
+    }
+  }
+]

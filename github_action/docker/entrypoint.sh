@@ -11,25 +11,20 @@ PLATFORM_REF="${INPUT_PLATFORM_REF:-main}"
 echo "Installing agent-platform from ${PLATFORM_REPO}@${PLATFORM_REF} (Docker fallback runner)"
 pip install --disable-pip-version-check --quiet "git+${PLATFORM_REPO}@${PLATFORM_REF}"
 
-ARGS=""
-
-while [ $# -gt 0 ]; do
-  ARGS="${ARGS} $1"
-  shift
-done
-
-if [ -n "${INPUT_BASE_BRANCH}" ] && [ -z "$(echo ${ARGS} | grep -- '--base')" ]; then
-  ARGS="${ARGS} --base ${INPUT_BASE_BRANCH}"
+if [ -n "${INPUT_PR_URL}" ]; then
+  exec agent-cli review \
+    --pr-url "${INPUT_PR_URL}" \
+    --repo-path /github/workspace \
+    --output "${INPUT_OUTPUT_PATH:-pr-review-report.md}"
 fi
 
-if [ -n "${INPUT_OUTPUT_PATH}" ] && [ -z "$(echo ${ARGS} | grep -- '--output')" ]; then
-  ARGS="${ARGS} --output ${INPUT_OUTPUT_PATH}"
+set -- impact \
+  --base "${INPUT_BASE_BRANCH:-main}" \
+  --output "${INPUT_OUTPUT_PATH:-impact-report.md}" \
+  --repo-path /github/workspace
+
+if [ "${INPUT_LOCAL_MODE}" = "true" ]; then
+  set -- "$@" --local
 fi
 
-if [ "${INPUT_LOCAL_MODE}" = "true" ] && [ -z "$(echo ${ARGS} | grep -- '--local')" ]; then
-  ARGS="${ARGS} --local"
-fi
-
-echo "Executing agent-cli with arguments:${ARGS}"
-# shellcheck disable=SC2086
-exec agent-cli ${ARGS}
+exec agent-cli "$@"

@@ -2,99 +2,174 @@ import hashlib
 import hmac
 import json
 import logging
+import os
+from pathlib import Path
 from typing import Any, Dict, Optional
-from pydantic import BaseModel, Field
+
+from agent_core.cli_config import load_config
+from agent_core.integrations.github_api import fetch_pr_diff_via_api, upsert_sticky_pr_comment
+from agent_core.integrations.github_app import get_installation_token
+from agent_core.models.client import UnifiedLLMClient
+from agent_core.pipeline import build_context_from_pr, prepare_tenant_artifacts, run_change_impact_pipeline
+from agent_core.tenant_registry import TenantRegistry
+from agent_monitoring.history import AgentHistoryEngine
 
 logger = logging.getLogger("agent_serverless.azure_functions")
-
-
-class TenantConfig(BaseModel):
-    tenant_id: str
-    deployment_model: str = "B"
-    github_installation_id: int
-    repos: list[str] = Field(default_factory=list)
-    codebase_map_uri: Optional[str] = None
-    constitution_uri: Optional[str] = None
 
 
 def validate_github_signature(payload: bytes, signature: str, secret: str) -> bool:
     """Validate GitHub webhook signature using HMAC SHA-256."""
     if not signature or not signature.startswith("sha256="):
         return False
-    
-    # Calculate expected signature
+
     mac = hmac.new(secret.encode("utf-8"), payload, hashlib.sha256)
     expected_signature = "sha256=" + mac.hexdigest()
-    
     return hmac.compare_digest(expected_signature, signature)
 
 
 class GitHubWebhookHandler:
     """Handler for Model B GitHub Webhooks (Azure Functions Webhook Receiver)."""
 
-    def __init__(self, webhook_secret: str, fireworks_api_key: str):
+    def __init__(
+        self,
+        webhook_secret: str,
+        fireworks_api_key: str,
+        github_app_id: Optional[str] = None,
+        github_app_private_key: Optional[str] = None,
+        tenant_registry: Optional[TenantRegistry] = None,
+        history_engine: Optional[AgentHistoryEngine] = None,
+    ):
         self.webhook_secret = webhook_secret
         self.fireworks_api_key = fireworks_api_key
+        self.github_app_id = github_app_id or os.environ.get("GITHUB_APP_ID", "")
+        self.github_app_private_key = github_app_private_key or os.environ.get("GITHUB_APP_PRIVATE_KEY", "")
+        self.tenant_registry = tenant_registry or TenantRegistry()
+        self.history_engine = history_engine or AgentHistoryEngine()
 
     def handle_request(self, body_bytes: bytes, signature: str) -> Dict[str, Any]:
-        """Process incoming GitHub webhook request."""
+        """Process incoming GitHub webhook request (7-step Model B pipeline)."""
         # 1. Validate signature
         if not validate_github_signature(body_bytes, signature, self.webhook_secret):
             logger.warning("Invalid webhook signature rejected.")
             return {"status": "error", "message": "Invalid signature"}
 
-        # 2. Parse body
+        # 2. Parse body and filter actions
         try:
             event_data = json.loads(body_bytes.decode("utf-8"))
-        except Exception as e:
-            logger.error(f"Failed to parse webhook JSON: {e}")
+        except Exception as exc:
+            logger.error("Failed to parse webhook JSON: %s", exc)
             return {"status": "error", "message": "Invalid JSON"}
 
-        # 3. Filter actions
         action = event_data.get("action")
-        if action not in ["opened", "synchronize", "reopened"]:
-            logger.info(f"Ignoring non-PR trigger action: {action}")
+        if action not in ("opened", "synchronize", "reopened"):
+            logger.info("Ignoring non-PR trigger action: %s", action)
             return {"status": "ignored", "message": f"Action '{action}' ignored"}
 
         pull_request = event_data.get("pull_request", {})
         repo = event_data.get("repository", {})
-        repo_full_name = repo.get("full_name")
+        repo_full_name = repo.get("full_name", "")
         pr_number = pull_request.get("number")
+        installation_id = (event_data.get("installation") or {}).get("id")
 
-        logger.info(f"Processing PR #{pr_number} for repo {repo_full_name} (Action: {action})")
+        if not repo_full_name or not pr_number:
+            return {"status": "error", "message": "Missing repository or PR number in payload"}
 
-        # 4. Mock Tenant Registry Lookup
-        tenant_config = self._lookup_tenant(repo_full_name)
+        owner, repo_name = repo_full_name.split("/", 1)
+        logger.info("Processing PR #%s for repo %s (action: %s)", pr_number, repo_full_name, action)
+
+        # 3. Tenant registry lookup
+        tenant_config = self._lookup_tenant(repo_full_name, installation_id)
         if not tenant_config:
-            logger.warning(f"No tenant configuration found for repository: {repo_full_name}")
+            logger.warning("No tenant configuration found for repository: %s", repo_full_name)
             return {"status": "error", "message": "Tenant not configured"}
 
-        # 5. Execute Multi-Agent Pipeline (Stubbed)
-        # In Spec 09, we will implement the full GitHub API integration to:
-        #   - Fetch the PR diff using the installation token
-        #   - Load codebase-map.json and product-rules.md from blob or cache
-        #   - Run ProductUnderstandingAgent and ChangeImpactAnalysisAgent
-        #   - Post the Markdown report back as a sticky comment
-        
-        return {
-            "status": "success",
-            "message": f"Successfully queued Change Impact Analysis for {repo_full_name} PR #{pr_number}",
-            "details": {
-                "repo": repo_full_name,
-                "pr": pr_number,
-                "tenant_id": tenant_config.tenant_id,
-            }
-        }
+        if tenant_config.deployment_model == "A":
+            logger.info("Repo %s uses Model A — skipping vendor-hosted webhook", repo_full_name)
+            return {"status": "ignored", "message": "Repository configured for Model A (customer-hosted)"}
 
-    def _lookup_tenant(self, repo_full_name: str) -> Optional[TenantConfig]:
-        """Mock tenant lookup from database or registry."""
-        # For demonstration, we return a mock tenant config if the repo matches
-        if repo_full_name:
-            return TenantConfig(
-                tenant_id="tenant-123",
-                github_installation_id=12345,
-                repos=[repo_full_name],
-                codebase_map_uri="https://storage.vendor.com/maps/tenant-123/codebase-map.json",
-                constitution_uri="https://storage.vendor.com/constitutions/tenant-123/product-rules.md"
+        if not tenant_config.codebase_map_uri or not tenant_config.constitution_uri:
+            return {"status": "error", "message": "Tenant missing codebase_map_uri or constitution_uri"}
+
+        run_record = self.history_engine.start_run(
+            tenant_id=tenant_config.tenant_id,
+            repo=repo_full_name,
+            pr_number=pr_number,
+            action=action,
+            deployment_model=tenant_config.deployment_model,
+        )
+
+        try:
+            # 4. Exchange GitHub App credentials for installation token
+            if not self.github_app_id or not self.github_app_private_key:
+                raise RuntimeError("GITHUB_APP_ID and GITHUB_APP_PRIVATE_KEY are required for Model B")
+
+            token = get_installation_token(
+                self.github_app_id,
+                self.github_app_private_key,
+                tenant_config.github_installation_id,
+                repositories=[repo_full_name],
             )
+
+            # 5. Fetch PR diff via GitHub API
+            diff, modified_files, pr_metadata = fetch_pr_diff_via_api(
+                token, owner, repo_name, pr_number
+            )
+            if not modified_files:
+                self.history_engine.complete_run(run_record.run_id, status="skipped", error="No modified files")
+                return {"status": "ignored", "message": "No modified files in PR"}
+
+            # 6. Load tenant artifacts and run PU + CIA agents
+            map_path, rules_path, temp_dir = prepare_tenant_artifacts(
+                tenant_config.codebase_map_uri,
+                tenant_config.constitution_uri,
+            )
+            with temp_dir:
+                context = build_context_from_pr(diff, modified_files, pr_metadata)
+                llm_config = load_config(Path(__file__).resolve().parent.parent.parent)
+                llm_config.api_key = llm_config.api_key or self.fireworks_api_key
+                if not llm_config.api_key:
+                    raise RuntimeError("LLM API key not configured")
+
+                llm_client = UnifiedLLMClient(llm_config)
+                report = run_change_impact_pipeline(
+                    context,
+                    llm_client,
+                    map_path=map_path,
+                    rules_path=rules_path,
+                )
+
+            # 7. Upsert sticky PR comment via GitHub API
+            comment_result = upsert_sticky_pr_comment(token, owner, repo_name, pr_number, report)
+            comment_action = comment_result.get("_action", "posted")
+
+            self.history_engine.complete_run(
+                run_record.run_id,
+                status="success",
+                report=report,
+                comment_action=comment_action,
+            )
+
+            return {
+                "status": "success",
+                "message": f"Change Impact Analysis posted for {repo_full_name} PR #{pr_number}",
+                "details": {
+                    "repo": repo_full_name,
+                    "pr": pr_number,
+                    "tenant_id": tenant_config.tenant_id,
+                    "run_id": run_record.run_id,
+                    "comment_action": comment_action,
+                },
+            }
+
+        except Exception as exc:
+            logger.exception("Model B pipeline failed for %s PR #%s", repo_full_name, pr_number)
+            self.history_engine.complete_run(run_record.run_id, status="error", error=str(exc))
+            return {"status": "error", "message": str(exc)}
+
+    def _lookup_tenant(self, repo_full_name: str, installation_id: Optional[int]):
+        tenant = self.tenant_registry.lookup_by_repo(repo_full_name)
+        if tenant:
+            return tenant
+        if installation_id is not None:
+            return self.tenant_registry.lookup_by_installation(installation_id)
         return None

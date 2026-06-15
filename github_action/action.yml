@@ -1,5 +1,5 @@
 name: "Change Impact Analysis"
-description: "Lightweight composite runner for centralized change impact analysis (default)"
+description: "Lightweight composite runner for PR review and change impact analysis"
 author: "Mikhil1990"
 
 inputs:
@@ -15,15 +15,19 @@ inputs:
     required: false
     default: "https://api.fireworks.ai/inference/v1/chat/completions"
   base_branch:
-    description: "Base branch for PR diff comparison"
+    description: "Base branch for PR diff comparison (impact mode)"
     required: false
     default: "main"
   output_path:
     description: "Where to save the generated Markdown report"
     required: false
     default: "impact-report.md"
+  pr_url:
+    description: "GitHub PR URL — runs PR Review Agent (optional; impact mode if empty)"
+    required: false
+    default: ""
   local_mode:
-    description: "Run in local mode (diff vs HEAD)"
+    description: "Run in local mode (diff vs HEAD) — impact subcommand only"
     required: false
     default: "false"
   platform_repo:
@@ -60,16 +64,21 @@ runs:
           pip install --disable-pip-version-check "git+${{ inputs.platform_repo }}@${REF}"
         fi
 
-    - name: Run change impact analysis
+    - name: Run agent analysis
       shell: bash
       env:
         FIREWORKS_API_KEY: ${{ inputs.fireworks_api_key }}
         FIREWORKS_MODEL: ${{ inputs.fireworks_model }}
         FIREWORKS_API_URL: ${{ inputs.fireworks_api_url }}
+        PR_URL: ${{ inputs.pr_url }}
       run: |
         set -euo pipefail
-        ARGS=(--base "${{ inputs.base_branch }}" --output "${{ inputs.output_path }}")
-        if [ "${{ inputs.local_mode }}" = "true" ]; then
-          ARGS+=(--local)
+        if [ -n "${PR_URL}" ]; then
+          agent-cli review --pr-url "${PR_URL}" --repo-path "${GITHUB_WORKSPACE}" --output "${{ inputs.output_path }}"
+        else
+          ARGS=(impact --base "${{ inputs.base_branch }}" --output "${{ inputs.output_path }}" --repo-path "${GITHUB_WORKSPACE}")
+          if [ "${{ inputs.local_mode }}" = "true" ]; then
+            ARGS+=(--local)
+          fi
+          agent-cli "${ARGS[@]}"
         fi
-        agent-cli "${ARGS[@]}"

@@ -1,18 +1,26 @@
 #!/usr/bin/env python3
 import argparse
-import json
 import logging
 import os
 import subprocess
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Tuple
+from typing import List, Tuple
 
 from agent_core.context.context_bus import ContextBus
-from agent_core.models.client import UnifiedLLMClient, LLMConfig
+from agent_core.models.client import UnifiedLLMClient
 from agent_core.models.providers import create_config_from_dict
 from agent_core.agents.product_understanding import ProductUnderstandingAgent
 from agent_core.agents.change_impact import ChangeImpactAnalysisAgent
+from agent_core.agents.pr_review import PRReviewAgent
+from agent_core.agents.deployment import DeploymentAgent
+from agent_core.integrations.github_pr import (
+    fetch_pr_diff,
+    parse_pr_url,
+    resolve_local_repo_path,
+)
+from agent_core.git_context import format_no_diff_help, resolve_impact_diff
+from agent_core.cli_config import load_config, truncate_diff
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 logger = logging.getLogger("agent_core.cli")
@@ -28,130 +36,119 @@ def run_command(cmd: List[str], cwd: Path) -> Tuple[int, str, str]:
         return -1, "", str(e)
 
 
-def get_git_diff(repo_root: Path, base_branch: str, local_mode: bool) -> Tuple[str, List[str]]:
-    """Get the git diff and list of modified files."""
-    if local_mode:
-        # Check for uncommitted changes first
-        code, out, err = run_command(["git", "diff", "HEAD"], repo_root)
-        if code == 0 and out.strip():
-            diff = out
-        else:
-            # Fallback to last commit
-            code, out, err = run_command(["git", "diff", "HEAD~1"], repo_root)
-            diff = out if code == 0 else ""
-    else:
-        # PR mode: diff against base branch
-        # Try origin/base first, fallback to base
-        code, out, err = run_command(["git", "diff", f"origin/{base_branch}"], repo_root)
-        if code != 0 or not out.strip():
-            code, out, err = run_command(["git", "diff", base_branch], repo_root)
-        diff = out if code == 0 else ""
-
-    # Get list of modified files
-    if local_mode:
-        code, out, err = run_command(["git", "diff", "--name-only", "HEAD"], repo_root)
-        if code != 0 or not out.strip():
-            code, out, err = run_command(["git", "--no-pager", "diff", "--name-only", "HEAD~1"], repo_root)
-    else:
-        code, out, err = run_command(["git", "diff", "--name-only", f"origin/{base_branch}"], repo_root)
-        if code != 0 or not out.strip():
-            code, out, err = run_command(["git", "diff", "--name-only", base_branch], repo_root)
-
-    modified_files = [line.strip() for line in out.splitlines() if line.strip()]
-    return diff, modified_files
+def _write_report(report: str, output_path: Path, repo_root: Path) -> None:
+    if not output_path.is_absolute():
+        output_path = repo_root / output_path
+    output_path.write_text(report, encoding="utf-8")
+    print(f"\nReport successfully saved to {output_path}")
 
 
-def load_config(repo_root: Path) -> LLMConfig:
-    """Resolve config from environment or local.json / config.json."""
-    config_dict = {
-        "provider": os.environ.get("FIREWORKS_PROVIDER", "fireworks"),
-        "api_key": os.environ.get("FIREWORKS_API_KEY"),
-        "model": os.environ.get("FIREWORKS_MODEL", "accounts/fireworks/models/qwen3p7-plus"),
-        "api_url": os.environ.get("FIREWORKS_API_URL", "https://api.fireworks.ai/inference/v1/chat/completions"),
-    }
+def cmd_review(args: argparse.Namespace) -> int:
+    """Offline PR Review from a GitHub PR link."""
+    pr_ref = parse_pr_url(args.pr_url)
+    repo_root = resolve_local_repo_path(pr_ref, Path(args.repo_path) if args.repo_path else None)
 
-    # Try loading from local.json or config.json if they exist
-    config_paths = [
-        repo_root / "config" / "local.json",
-        repo_root / "config" / "config.example.json",
-        repo_root / "config.json",
-        Path(__file__).parent.parent / "config" / "local.json",
-        Path(__file__).parent.parent / "config" / "config.example.json",
-    ]
+    if not repo_root:
+        print(
+            "Warning: No local clone found for constitution/map. "
+            "Run `agent-cli deploy --repo-url ...` first, or pass --repo-path.",
+            file=sys.stderr,
+        )
+        repo_root = Path(args.repo_path or ".").resolve()
 
-    for path in config_paths:
-        if path.is_file():
-            try:
-                with open(path, "r", encoding="utf-8") as f:
-                    data = json.load(f)
-                    llm_data = data.get("llm", {})
-                    if llm_data:
-                        if not config_dict["api_key"]:
-                            config_dict["api_key"] = llm_data.get("api_key")
-                        if llm_data.get("model"):
-                            config_dict["model"] = llm_data.get("model")
-                        if llm_data.get("api_url"):
-                            config_dict["api_url"] = llm_data.get("api_url")
-                        if llm_data.get("provider"):
-                            config_dict["provider"] = llm_data.get("provider")
-                        if "max_tokens" in llm_data:
-                            config_dict["max_tokens"] = llm_data.get("max_tokens")
-                        if "temperature" in llm_data:
-                            config_dict["temperature"] = llm_data.get("temperature")
-                break
-            except Exception as e:
-                logger.debug(f"Failed to load config from {path}: {e}")
-
-    return create_config_from_dict(config_dict)
-
-
-def main() -> int:
-    parser = argparse.ArgumentParser(description="Central Agent Platform CLI")
-    parser.add_argument("--local", action="store_true", help="Local mode (diff vs HEAD)")
-    parser.add_argument("--base", default="main", help="Base branch for PR mode")
-    parser.add_argument("--dry-run", action="store_true", help="Dry run mode (no LLM call)")
-    parser.add_argument("--repo-path", default=".", help="Path to target repository")
-    parser.add_argument("--output", default="impact-report.md", help="Output report file path")
-    args = parser.parse_args()
-
-    repo_root = Path(args.repo_path).resolve()
-
-    # 1. Get git diff and modified files
-    diff, modified_files = get_git_diff(repo_root, args.base, args.local)
+    diff, modified_files, pr_metadata = fetch_pr_diff(pr_ref, repo_path=repo_root)
     if not modified_files:
-        print("No modified files found. Nothing to analyze.")
+        print("No modified files found in PR. Nothing to review.")
         return 0
 
-    # Truncate diff if too large (limit to ~50k chars)
-    if len(diff) > 50000:
-        diff = diff[:50000] + "\n\n[Diff truncated due to size limit...]\n"
-
-    # 2. Initialize Context Bus
+    diff = truncate_diff(diff)
     context = ContextBus(
         git_diff=diff,
         modified_files=modified_files,
-        metadata={"repo_root": str(repo_root)}
+        metadata={"repo_root": str(repo_root), "pr": pr_metadata},
     )
 
-    # 3. Initialize LLM Client
     config = load_config(repo_root)
     llm_client = UnifiedLLMClient(config)
 
-    # 4. Run Product Understanding Agent
+    if args.dry_run:
+        print("=== DRY RUN — PR REVIEW ===")
+        print(f"PR: {pr_ref.url}")
+        print(f"Repo path: {repo_root}")
+        print(f"Modified files: {modified_files}")
+        pu_agent = ProductUnderstandingAgent(llm_client)
+        pu_agent.execute(context)
+        print(f"Related files: {context.product_understanding.related_files if context.product_understanding else []}")
+        return 0
+
+    if not config.api_key:
+        print("Error: LLM API key not found in environment or config files.", file=sys.stderr)
+        return 1
+
+    logger.info("Running PR Review Agent (offline)...")
+    review_agent = PRReviewAgent(llm_client)
+    review_agent.execute(context)
+
+    report = context.metadata.get("pr_review_report") or "No PR review report generated."
+    print("\n=== PR REVIEW REPORT ===\n")
+    print(report)
+
+    try:
+        _write_report(report, Path(args.output), repo_root)
+    except Exception as e:
+        print(f"Warning: Could not save report file: {e}", file=sys.stderr)
+
+    return 0
+
+
+def cmd_deploy(args: argparse.Namespace) -> int:
+    """Deploy/onboard a GitHub repository (fork, map, constitution, CI, victim branch)."""
+    agent = DeploymentAgent()
+    return agent.run(
+        repo_url=args.repo_url,
+        clone_dir=args.clone_dir,
+        scan_root=args.scan_root,
+        dry_run=args.dry_run,
+    )
+
+
+def cmd_impact(args: argparse.Namespace) -> int:
+    """Run Change Impact Analysis on a local checkout (CI / legacy mode)."""
+    repo_root = Path(args.repo_path).resolve()
+    diff, modified_files, diff_meta = resolve_impact_diff(
+        repo_root,
+        base_branch=args.base,
+        local_mode=args.local,
+        head_branch=args.head,
+        pr_number=args.pr,
+    )
+
+    if not modified_files:
+        print(format_no_diff_help(diff_meta))
+        return 0
+
+    diff = truncate_diff(diff)
+    context = ContextBus(
+        git_diff=diff,
+        modified_files=modified_files,
+        metadata={"repo_root": str(repo_root), "diff": diff_meta},
+    )
+
+    config = load_config(repo_root)
+    llm_client = UnifiedLLMClient(config)
+
     logger.info("Running Product Understanding Agent...")
     pu_agent = ProductUnderstandingAgent(llm_client)
     pu_agent.execute(context)
 
     if args.dry_run:
-        print("=== DRY RUN MODE ===")
+        print("=== DRY RUN — CHANGE IMPACT ===")
+        print(f"Diff source: {diff_meta.get('diff_source', 'unknown')}")
+        if diff_meta.get("fork_parent"):
+            print(f"Fork parent: {diff_meta['fork_parent']}")
         print(f"Modified files: {context.modified_files}")
-        print(f"Related files: {context.product_understanding.related_files if context.product_understanding else []}")
-        print(f"Endpoints: {len(context.product_understanding.endpoints) if context.product_understanding else 0}")
-        print(f"Entities: {len(context.product_understanding.entities) if context.product_understanding else 0}")
-        print(f"Rules length: {len(context.product_understanding.rules) if context.product_understanding else 0} lines")
         return 0
 
-    # 5. Run Change Impact Analysis Agent
     if not config.api_key:
         print("Error: LLM API key not found in environment or config files.", file=sys.stderr)
         return 1
@@ -160,23 +157,65 @@ def main() -> int:
     cia_agent = ChangeImpactAnalysisAgent(llm_client)
     cia_agent.execute(context)
 
-    # 6. Output report
     report = context.change_impact_report or "No report generated."
     print("\n=== CHANGE IMPACT REPORT ===\n")
     print(report)
 
-    # Save report to file
-    output_path = Path(args.output)
-    if not output_path.is_absolute():
-        output_path = repo_root / output_path
-
     try:
-        output_path.write_text(report, encoding="utf-8")
-        print(f"\nReport successfully saved to {output_path}")
+        _write_report(report, Path(args.output), repo_root)
     except Exception as e:
         print(f"Warning: Could not save report file: {e}", file=sys.stderr)
 
     return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Central Agent Platform CLI",
+        epilog=(
+            "Phase 0 entry points:\n"
+            "  review  — offline PR review from a PR link\n"
+            "  deploy  — onboard a repo from a GitHub URL\n"
+            "  impact  — change impact on a local checkout (CI mode)"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    subparsers = parser.add_subparsers(dest="command", required=True)
+
+    review_parser = subparsers.add_parser("review", help="Offline PR review from a GitHub PR link")
+    review_parser.add_argument("--pr-url", required=True, help="GitHub PR URL, e.g. https://github.com/org/repo/pull/42")
+    review_parser.add_argument("--repo-path", help="Local clone path (for codebase-map.json and product-rules.md)")
+    review_parser.add_argument("--output", default="pr-review-report.md", help="Output report file path")
+    review_parser.add_argument("--dry-run", action="store_true", help="Fetch PR and build context only; no LLM call")
+    review_parser.set_defaults(func=cmd_review)
+
+    deploy_parser = subparsers.add_parser("deploy", help="Deploy/onboard a repository from a GitHub URL")
+    deploy_parser.add_argument("--repo-url", required=True, help="GitHub repository URL, e.g. https://github.com/dotnet/eShop")
+    deploy_parser.add_argument("--clone-dir", help="Custom local clone directory")
+    deploy_parser.add_argument("--scan-root", default="src", help="Scan root inside the repository")
+    deploy_parser.add_argument("--dry-run", action="store_true", help="Print planned steps only")
+    deploy_parser.set_defaults(func=cmd_deploy)
+
+    impact_parser = subparsers.add_parser("impact", help="Change impact analysis on a local checkout (CI mode)")
+    impact_parser.add_argument("--local", action="store_true", help="Local mode (diff vs HEAD)")
+    impact_parser.add_argument("--base", default="main", help="Base branch on your fork (PR target)")
+    impact_parser.add_argument(
+        "--head",
+        help="Head branch to analyze vs --base (e.g. test/breaking-change). Use when still on main.",
+    )
+    impact_parser.add_argument(
+        "--pr",
+        type=int,
+        metavar="NUMBER",
+        help="Analyze an open PR on this fork via gh (e.g. --pr 3)",
+    )
+    impact_parser.add_argument("--dry-run", action="store_true", help="Dry run mode (no LLM call)")
+    impact_parser.add_argument("--repo-path", default=".", help="Path to target repository")
+    impact_parser.add_argument("--output", default="impact-report.md", help="Output report file path")
+    impact_parser.set_defaults(func=cmd_impact)
+
+    args = parser.parse_args()
+    return args.func(args)
 
 
 if __name__ == "__main__":

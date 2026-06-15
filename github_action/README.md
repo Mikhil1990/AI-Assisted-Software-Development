@@ -2,7 +2,18 @@
 
 Deployment adapters for **customer-hosted GitHub Actions**. All runners invoke the same trigger-agnostic `agent_core` Python SDK — the same package used by Azure Functions, AWS Lambda, and GCP Cloud Functions via `agent_serverless/`.
 
-## Default: Composite action (recommended)
+## Phase 0 entry points
+
+```bash
+# 1. Onboard a repo (once)
+uv run agent-cli deploy --repo-url https://github.com/dotnet/eShop
+
+# 2. Offline PR review from PR link (Phase 0 primary SKU)
+uv run agent-cli review --pr-url https://github.com/you/eshop-fork/pull/42 --repo-path ~/eshop-fork
+
+# 3. CI / local checkout mode
+uv run agent-cli impact --repo-path . --base main
+```
 
 Lightweight. Runs directly on the `ubuntu-latest` runner — no container pull or boot overhead.
 

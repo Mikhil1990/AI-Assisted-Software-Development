@@ -2,8 +2,13 @@ README.md
 pyproject.toml
 agent_core/__init__.py
 agent_core/cli.py
+agent_core/cli_config.py
+agent_core/git_context.py
+agent_core/pipeline.py
+agent_core/tenant_registry.py
 agent_human/__init__.py
 agent_monitoring/__init__.py
+agent_monitoring/history.py
 agent_platform.egg-info/PKG-INFO
 agent_platform.egg-info/SOURCES.txt
 agent_platform.egg-info/dependency_links.txt
