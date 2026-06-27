@@ -1,0 +1,17 @@
+%% Diagram 2 — Product Understanding hub
+%% Phase: 0 | Cases: 1, 2
+flowchart LR
+    DIFF["PR diff / git diff"]
+    MAP["codebase-map.json ✅"]
+    RULES["product-rules.md ✅"]
+    PU["ProductUnderstandingAgent ✅"]
+    CTX["Scoped context\nendpoints · entities · edges · rules"]
+    CIA["ChangeImpactAnalysisAgent ✅"]
+    RPT["Impact report"]
+    PRR["PRReviewAgent ✅"]
+    OUT["Merge recommendation\napprove · request changes · escalate"]
+
+    DIFF --> PU
+    MAP --> PU
+    RULES --> PU
+    PU --> CTX --> CIA --> RPT --> PRR --> OUT

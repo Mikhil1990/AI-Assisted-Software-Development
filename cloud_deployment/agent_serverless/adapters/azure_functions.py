@@ -125,7 +125,7 @@ class GitHubWebhookHandler:
             )
             with temp_dir:
                 context = build_context_from_pr(diff, modified_files, pr_metadata)
-                llm_config = load_config(Path(__file__).resolve().parent.parent.parent)
+                llm_config = load_config(Path(__file__).resolve().parent.parent.parent.parent)
                 llm_config.api_key = llm_config.api_key or self.fireworks_api_key
                 if not llm_config.api_key:
                     raise RuntimeError("LLM API key not configured")

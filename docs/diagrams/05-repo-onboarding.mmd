@@ -1,0 +1,14 @@
+%% Diagram 5 — Repo onboarding (deploy)
+%% Phase: 0 | Cases: 1 (setup) | Writes artifacts once per repo
+flowchart TB
+    IN["agent-cli deploy --repo-url ✅"]
+    BOOT["bootstrap_repo.py ✅"]
+    FORK["Fork + clone ✅"]
+    GRAPH["graphify → codebase-map.json ✅"]
+    CONST["Generate product-rules.md ✅"]
+    CI["Add change-impact.yml ✅"]
+    VICTIM["Branch test/breaking-change ✅"]
+    READY["Repo ready for review / CI"]
+
+    IN --> BOOT
+    BOOT --> FORK --> GRAPH --> CONST --> CI --> VICTIM --> READY

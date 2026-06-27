@@ -1,4 +1,3 @@
 agent_core
 agent_human
 agent_monitoring
-agent_serverless

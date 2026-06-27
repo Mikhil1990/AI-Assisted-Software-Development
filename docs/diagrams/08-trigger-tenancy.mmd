@@ -1,0 +1,33 @@
+%% Diagram 8 — Trigger & tenancy
+%% Phase: 0–1 | Cases: 1 | Model A primary; Model B scaffold
+flowchart TB
+    subgraph modelA["Model A — customer CI ⚠️"]
+        PR["PR opened on fork"]
+        WF[".github/workflows/change-impact.yml"]
+        ACT["github_action/action.yml"]
+        CLI_A["agent-cli review | impact"]
+    end
+
+    subgraph modelB["Model B — vendor webhook ⚠️"]
+        WH["GitHub App webhook"]
+        AZ["azure_functions.py"]
+        REG["tenant_registry.json ⚠️"]
+        APP["GitHub App token exchange ✅"]
+        API["github_api.py sticky comment ⚠️"]
+    end
+
+    subgraph local["Local ✅"]
+        DEV["Developer machine"]
+        CLI_L["agent-cli"]
+    end
+
+    subgraph shared["Shared pipeline ✅"]
+        PIPE["prepare_tenant_artifacts\nrun_change_impact_pipeline"]
+        PUCIA["PU → CIA"]
+    end
+
+    PR --> WF --> ACT --> CLI_A --> PIPE
+    WH --> AZ --> REG --> APP --> PIPE
+    PIPE --> PUCIA
+    PUCIA --> API
+    DEV --> CLI_L --> PIPE

@@ -1,0 +1,26 @@
+%% Package layout — implemented modules (Phase 0)
+flowchart LR
+    subgraph agent_core["agent_core ✅"]
+        CLI["cli.py"]
+        AGENTS["agents/\nPU · CIA · PR Review · Deployment"]
+        CTX["context/\ncodebase_map · context_bus"]
+        INT["integrations/\ngh pr · gh app · gh api"]
+        PIPE["pipeline.py"]
+    end
+
+    subgraph scripts["scripts ✅"]
+        BOOT["bootstrap_repo.py"]
+        G2M["graphify_to_codebase_map.py"]
+    end
+
+    subgraph deploy["Delivery ⚠️"]
+        GHA["github_action/"]
+        SLS["cloud_deployment/\nagent_serverless/"]
+        MON["agent_monitoring/history.py"]
+    end
+
+    CLI --> AGENTS
+    BOOT --> CTX
+    GHA --> CLI
+    SLS --> PIPE
+    SLS --> MON

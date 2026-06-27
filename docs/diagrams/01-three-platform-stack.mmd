@@ -1,0 +1,31 @@
+%% Diagram 1 — Three-platform stack
+%% Phase: 0 | Cases: 1
+flowchart TB
+    subgraph P1["Platform 1 — Software Development ✅ Phase 0"]
+        PU["ProductUnderstandingAgent"]
+        CIA["ChangeImpactAnalysisAgent"]
+        PRR["PRReviewAgent"]
+        DEP["DeploymentAgent"]
+        OTHER["Other agents (Phase 2+) ⬜"]
+    end
+
+    subgraph P2["Platform 2 — Agent Monitoring ⚠️ partial"]
+        CLI["agent-cli"]
+        GHA["Composite GitHub Action"]
+        AZ["Azure Webhook Handler"]
+        HIST["Agent History Engine ✅"]
+        ORCH["Orchestrator / Eval ⬜"]
+    end
+
+    subgraph P3["Platform 3 — Agent Human ⬜"]
+        TENANT["Tenant inbox ⬜"]
+        PLAT["Platform ops ⬜"]
+    end
+
+    PU --> CIA --> PRR
+    DEP --> PU
+    CLI --> PRR
+    GHA --> CLI
+    AZ --> CIA
+    PRR --> HIST
+    PRR -.-> TENANT

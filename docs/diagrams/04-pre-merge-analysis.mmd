@@ -1,0 +1,25 @@
+%% Diagram 4 — Pre-merge analysis
+%% Phase: 0–1 | Cases: 1, 2 | Read-only; human merges
+flowchart TB
+    subgraph triggers["Triggers"]
+        T1["agent-cli review --pr-url ✅"]
+        T2["agent-cli impact ✅"]
+        T3["GitHub Action pr_url ⚠️"]
+        T4["Azure webhook Model B ⚠️"]
+    end
+
+    FETCH["gh pr diff / checkout diff ✅"]
+    PIPE["PU → CIA pipeline ✅\nagent_core/pipeline.py"]
+    REV["PRReviewAgent ✅"]
+    RPT["Markdown report"]
+    STICKY["Sticky PR comment ⚠️"]
+    LOCAL["Local file / stdout ✅"]
+
+    T1 --> FETCH
+    T2 --> FETCH
+    T3 --> FETCH
+    T4 --> FETCH
+    FETCH --> PIPE --> REV
+    REV --> RPT
+    RPT --> LOCAL
+    RPT --> STICKY

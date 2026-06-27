@@ -1,6 +1,6 @@
 # GitHub Action Adapters (Model A)
 
-Deployment adapters for **customer-hosted GitHub Actions**. All runners invoke the same trigger-agnostic `agent_core` Python SDK — the same package used by Azure Functions, AWS Lambda, and GCP Cloud Functions via `agent_serverless/`.
+Deployment adapters for **customer-hosted GitHub Actions**. All runners invoke the same trigger-agnostic `agent_core` Python SDK — the same package used by Azure Functions, AWS Lambda, and GCP Cloud Functions via `cloud_deployment/agent_serverless/`.
 
 ## Phase 0 entry points
 
@@ -53,8 +53,8 @@ The Docker image is minimal (`python:3.12-slim` + git). `agent_core` is installe
 | Runtime | Adapter | Package invoked |
 |---------|---------|-----------------|
 | GitHub Actions (Model A) | `github_action/` (composite) or `github_action/docker/` | `agent-cli` |
-| Azure Functions (Model B) | `agent_serverless/adapters/azure_functions.py` | `agent_core` |
-| AWS Lambda | `agent_serverless/adapters/aws_lambda.py` (future) | `agent_core` |
+| Azure Functions (Model B) | `cloud_deployment/agent_serverless/adapters/azure_functions.py` | `agent_core` |
+| AWS Lambda | `cloud_deployment/agent_serverless/adapters/aws_lambda.py` (future) | `agent_core` |
 | GCP Cloud Functions | future adapter | `agent_core` |
 | Local dev | `uv run agent-cli` | `agent_core` |
 

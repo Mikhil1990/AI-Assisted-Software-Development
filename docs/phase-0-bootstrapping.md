@@ -110,4 +110,4 @@ Or use impact mode (checkout-based) when `pr_url` is omitted.
 | Local offline | PR link | `agent-cli review --pr-url ...` |
 | Local onboard | Repo URL | `agent-cli deploy --repo-url ...` |
 | GitHub Actions | PR event / checkout | `github_action/` → `agent-cli review` or `impact` |
-| Azure / AWS / GCP | Webhook | `agent_serverless/` → `agent_core` |
+| Azure / AWS / GCP | Webhook | `cloud_deployment/agent_serverless/` → `agent_core` |

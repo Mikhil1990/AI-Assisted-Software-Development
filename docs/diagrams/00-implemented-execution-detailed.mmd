@@ -1,0 +1,75 @@
+%% Phase 0 implemented flow — read top to bottom
+%% Line 1 = flow step | Line 2+ = code mapping
+%% Green = local today | Yellow = needs live env
+
+flowchart TB
+    classDef done fill:#d4edda,stroke:#28a745,color:#000
+    classDef partial fill:#fff3cd,stroke:#ffc107,color:#000
+    classDef store fill:#e7f3ff,stroke:#0366d6,color:#000
+
+    START(["Start"])
+
+    subgraph ONCE["Once · agent-cli deploy"]
+        direction LR
+        N0["DeploymentAgent\nagent_core/agents/deployment.py"]:::done
+        N1["Fork & clone\nbootstrap_repo · setup_fork_and_clone · gh"]:::done
+        N2["Codebase map\ngraphify + graphify_to_codebase_map.py"]:::done
+        N3["Product rules\nbootstrap_repo · generate_product_constitution"]:::done
+        N4["CI workflow\nbootstrap_repo · setup_ci_workflow"]:::done
+        N5["Demo branch\nselect_and_apply_breaking_change · test/breaking-change"]:::done
+        N0 --> N1 --> N2 --> N3 --> N4 --> N5
+    end
+
+    READY["Repo ready\ncodebase-map.json · constitution/product/product-rules.md · change-impact.yml"]:::store
+
+    START --> ONCE --> READY
+
+    E1["review\nagent-cli · cmd_review"]:::done
+    E2["impact\nagent-cli · cmd_impact"]:::done
+    E3["GitHub Action\ngithub_action/action.yml"]:::partial
+    E4["Azure webhook\nazure_functions · GitHubWebhookHandler"]:::partial
+
+    READY --> E1 & E2 & E3 & E4
+
+    GA["PR event · pip install agent-platform"]:::partial
+    GQ{"PR URL?\naction.yml input pr_url"}
+
+    E3 --> GA --> GQ
+    GQ -->|yes| D1
+    GQ -->|no| D2
+
+    D1["Get diff · gh\nintegrations/github_pr · parse_pr_url · fetch_pr_diff"]:::done
+    D2["Get diff · git\ngit_context · resolve_impact_diff"]:::done
+    D3["Get diff · API\nintegrations/github_api · fetch_pr_diff_via_api"]:::partial
+
+    E1 --> D1
+    E2 --> D2
+    E4 --> AZ["Auth & fetch diff\nvalidate · tenant_registry · github_app\npipeline · run_change_impact_pipeline"]:::partial
+    AZ --> D3
+
+    CTX["Build context\nContextBus · cli_config load_config · truncate_diff"]:::done
+    READY -.->|map + rules read by PU| CTX
+
+    D1 & D2 & D3 --> CTX
+
+    REV["PR Review\nagents/pr_review · PRReviewAgent"]:::done
+    PU["Product Understanding\nagents/product_understanding · context/codebase_map"]:::done
+    CIA["Change Impact\nagents/change_impact · UnifiedLLMClient · prompts/change_impact"]:::done
+
+    O1["Review report\npr-review-report.md · stdout"]:::done
+    O2["Impact report\nimpact-report.md · stdout"]:::done
+    O3["PR comment\ngithub_api · upsert_sticky_pr_comment"]:::partial
+    O4["Audit log\nagent_monitoring/history · JSONL"]:::partial
+
+    CTX -->|review| REV --> O1
+    CTX -->|impact| PU --> CIA --> O2
+
+    REV -.->|calls| PU
+    REV -.->|calls| CIA
+
+    CIA -->|Azure| O3
+    AZ --> O4
+
+    DONE(["Human merges"])
+
+    O1 & O2 & O3 --> DONE

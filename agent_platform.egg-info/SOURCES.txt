@@ -15,5 +15,3 @@ agent_platform.egg-info/dependency_links.txt
 agent_platform.egg-info/entry_points.txt
 agent_platform.egg-info/requires.txt
 agent_platform.egg-info/top_level.txt
-agent_serverless/__init__.py
-agent_serverless/local_runner.py

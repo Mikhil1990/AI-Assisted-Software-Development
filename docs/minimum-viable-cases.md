@@ -2,6 +2,8 @@
 
 Different customers trust different things. Each case below gives **one concrete task**, what they **refuse**, and the **minimum agents** to deliver it with human in the loop.
 
+**Flow chart scope & diagram plan:** [flow-charts.md](flow-charts.md) · **Current implementation:** [current-implementation.md](current-implementation.md)
+
 **Always required (platform spine):**
 
 | Agent | Role |

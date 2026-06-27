@@ -53,7 +53,7 @@ Use the **Runnability** section below: **Path 1** if you have a fork + PR; **Pat
 | **Shared impact pipeline** | `agent_core/pipeline.py` — artifact fetch, PU → CIA, used by Model B handler | LLM API key + tenant artifact URIs |
 | **Tenant registry (JSON)** | `agent_core/tenant_registry.py` — lookup by repo or installation ID; example at `config/tenants.example.json` | `TENANT_REGISTRY_PATH` or `config/tenants.json` |
 | **Agent History Engine** | `agent_monitoring/history.py` — append-only JSONL audit trail per run | `AGENT_HISTORY_PATH` (default: `data/agent_history.jsonl`) |
-| **Model B webhook handler (7 steps)** | `agent_serverless/adapters/azure_functions.py` — signature → tenant lookup → token exchange → diff fetch → PU+CIA → PR comment → history | GitHub App, tenant config, artifact URIs, `FIREWORKS_API_KEY` |
+| **Model B webhook handler (7 steps)** | `cloud_deployment/agent_serverless/adapters/azure_functions.py` — signature → tenant lookup → token exchange → diff fetch → PU+CIA → PR comment → history | GitHub App, tenant config, artifact URIs, `FIREWORKS_API_KEY` |
 
 ---
 
@@ -74,7 +74,7 @@ Use the **Runnability** section below: **Path 1** if you have a fork + PR; **Pat
 
 | Component | What exists | What is missing |
 |-----------|-------------|-----------------|
-| **AWS Lambda adapter** | `agent_serverless/adapters/` directory + shared handler logic in `azure_functions.py` | No `aws_lambda.py` — Lambda event wrapper |
+| **AWS Lambda adapter** | `cloud_deployment/agent_serverless/adapters/` directory + shared handler logic in `azure_functions.py` | No `aws_lambda.py` — Lambda event wrapper |
 | **GCP Cloud Functions adapter** | Same directory | No `gcp_cloud_functions.py` |
 | **Agent Monitoring Platform** | `agent_monitoring/history.py` (audit trail only) | `orchestrator.py`, `evaluation.py` — referenced in architecture, not implemented |
 | **Multi-tenant production registry** | JSON file stub | Database / install-time config flow (Spec 10) |
@@ -289,7 +289,7 @@ uv run agent-cli review \
 
 ```bash
 cd <path-to-AI-Assisted-Software-Development>
-uv run python agent_serverless/local_runner.py
+uv run python cloud_deployment/agent_serverless/local_runner.py
 ```
 
 - [ ] Valid signature accepted
@@ -340,7 +340,7 @@ Quick reference — see **Runnability → Optional CI** for step-by-step pass cr
 | Cloud | Entry point | Config needed | Status |
 |-------|-------------|---------------|--------|
 | **GitHub Actions (Model A)** | `github_action/action.yml` | `FIREWORKS_API_KEY` secret in repo | ⚠️ Wired, untested live |
-| **Azure Functions (Model B)** | `agent_serverless/adapters/azure_functions.py` | Function App, `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`, webhook secret, `config/tenants.json`, `FIREWORKS_API_KEY` | ⚠️ Code complete, not deployed |
+| **Azure Functions (Model B)** | `cloud_deployment/agent_serverless/adapters/azure_functions.py` | Function App, `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`, webhook secret, `config/tenants.json`, `FIREWORKS_API_KEY` | ⚠️ Code complete, not deployed |
 | **AWS Lambda** | Not yet | Lambda ARN, API Gateway, Secrets Manager, GitHub App | ❌ Does not exist |
 | **GCP Cloud Functions** | Not yet | Cloud Function URL, Secret Manager, GitHub App | ❌ Does not exist |
 

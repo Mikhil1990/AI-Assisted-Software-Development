@@ -6,7 +6,7 @@ This roadmap is structured entirely around the **Minimum Viable Cases** (defined
 
 ## Phase 0: Bootstrapping the Dev Sandbox & Product Understanding
 **Goal:** Establish PR Review (offline from PR link) and Deployment (onboard from repo URL) entry points, plus Product Understanding as context supplier.
-*(Refer to `phase-0-bootstrapping.md` for exact flows.)*
+*(Refer to [`phase-0-bootstrapping.md`](phase-0-bootstrapping.md) for exact flows.)*
 
 *   **Deploy Agent:** `agent-cli deploy --repo-url` — fork, graphify map, constitution, CI workflow, victim branch.
 *   **PR Review Agent:** `agent-cli review --pr-url` — offline PR review with merge recommendation (PU + CIA pipeline).
