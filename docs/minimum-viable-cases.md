@@ -4,6 +4,8 @@ Different customers trust different things. Each case below gives **one concrete
 
 **Flow chart scope & diagram plan:** [flow-charts.md](flow-charts.md) · **Current implementation:** [current-implementation.md](current-implementation.md)
 
+> **Near-term priority note:** these cases (and the "default recommendation" at the bottom of this file) predate the current build direction. The near-term wedge merges **Case 1/2 (Change Impact) + Case 3 (Incident Learning) + Case 9 (Code Correction)** into one closed-loop SKU, not CIA alone — see [current-implementation.md § Direction](current-implementation.md#direction-claude-code-ecosystem-wedge-current-priority) for why. Cases below remain valid descriptions of individual customer archetypes and their access constraints; treat the "default recommendation" section as superseded.
+
 **Always required (platform spine):**
 
 | Agent | Role |
@@ -235,4 +237,6 @@ Everything below = **spine + task-specific agents**.
 | Azure/platform-heavy shop | **7** |
 | Customer-facing SaaS with prod pain | **8** |
 
-**Default recommendation:** Case **2** (bold, no PR bot) or Case **1** (skeptical) — both center on **Change Impact Analysis**, your strongest differentiator, with minimal access and clear human control.
+**Superseded default recommendation** *(kept for history — see banner at top of file)*: Case **2** (bold, no PR bot) or Case **1** (skeptical) — both center on **Change Impact Analysis** alone.
+
+**Current recommendation:** ship the merged loop — Change Impact Analysis (Case 1/2) + Incident Learning (Case 3) + Code Correction (Case 9) — as one Claude Code skill. It still centers on Change Impact Analysis as the entry point, but Change Impact now cites past incidents (Incident Learning) and Code Correction proposes the safeguard, instead of stopping at a warning.

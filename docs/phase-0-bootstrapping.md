@@ -1,5 +1,7 @@
 # Phase 0: PR Review + Repository Deployment
 
+> **Status: legacy reference path, still runnable.** This CLI flow (`agent-cli`) is the current implementation of Product Understanding + Change Impact Analysis and stays useful as-is. But it is not the distribution target — the near-term direction packages these agents (plus Incident Learning and Code Correction) as a **Claude Code skill** on the **Claude Agent SDK**, not as a standalone CLI + GitHub Action/Azure Function. See [current-implementation.md § Direction](current-implementation.md#direction-claude-code-ecosystem-wedge-current-priority). Reuse the agent logic and pipeline described below; don't extend the CLI/Actions/Functions distribution surface further.
+
 Phase 0 delivers **Case 1 (Skeptical eng lead)** with two distinct entry points:
 
 | Entry | Input | Agent | Where it runs |

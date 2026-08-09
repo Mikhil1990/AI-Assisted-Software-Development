@@ -1,4 +1,4 @@
-This is how we frame the platform at a high level. Implementation should follow this document — see [implementation-plan.md](implementation-plan.md) for phase ordering and [current-implementation.md](current-implementation.md) for what is built today.
+This is how we frame the platform at a **long-term** level — the full ~20-agent, multi-cloud vision. It is **not** the near-term build spec. For what to actually build right now, see [current-implementation.md § Direction: Claude Code ecosystem wedge](current-implementation.md#direction-claude-code-ecosystem-wedge-current-priority): a four-agent closed loop (Product Understanding, Change Impact Analysis, Incident Learning, Code Correction) built on the **Claude Agent SDK** and distributed as a **Claude Code skill/plugin** — not the multi-cloud SDK/deployment-template/agent-template/monitoring-platform layering described below, and not the GitHub Actions / Azure Functions distribution models described below. Those remain the long-term direction once the wedge has real users, not a prerequisite for it. See [implementation-plan.md](implementation-plan.md) for phase ordering.
 
 ---
 
@@ -429,9 +429,12 @@ The differentiators are:
 1. **Product Understanding Agent** — long-term product brain and context supplier
 2. **Change Impact Analysis Agent** — blast-radius prediction before merge
 3. **Incident Learning Agent** — failures permanently improve policy and constitution
-4. **Agent Evaluation Engine** — closed-loop quality and drift detection from run telemetry
+4. **Code Correction Agent** — closes the loop from flagged risk to proposed safeguard, not just a warning
+5. **Agent Evaluation Engine** — closed-loop quality and drift detection from run telemetry (long-term; not part of the near-term wedge)
 
-**Delivery layer** (SDK + templates + multi-cloud adapters) is how those differentiators reach customers at scale — it is not itself the moat, but it must stay thin and consistent so implementation effort stays on agent quality, not redeployment plumbing.
+The near-term wedge (see [current-implementation.md](current-implementation.md)) builds **1–4** first, on the Claude Agent SDK, as a Claude Code skill. The Agent Evaluation Engine and the full monitoring/human platforms are long-term — they grow out of the wedge once it has real users.
+
+**Delivery layer** (SDK + templates + multi-cloud adapters) is how those differentiators reach customers **at scale, long-term** — it is not itself the moat, but it must stay thin and consistent so implementation effort stays on agent quality, not redeployment plumbing. It is explicitly **not** the near-term delivery path (see banner at top of this document).
 
 Implementation must not:
 

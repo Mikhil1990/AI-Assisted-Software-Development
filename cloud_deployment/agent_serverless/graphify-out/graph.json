@@ -1,0 +1,517 @@
+{
+  "nodes": [
+    {
+      "id": "init",
+      "label": "__init__.py",
+      "file_type": "code",
+      "source_file": "__init__.py",
+      "source_location": "L1",
+      "_origin": "ast"
+    },
+    {
+      "id": "adapters_init",
+      "label": "__init__.py",
+      "file_type": "code",
+      "source_file": "adapters/__init__.py",
+      "source_location": "L1",
+      "_origin": "ast"
+    },
+    {
+      "id": "adapters_azure_functions",
+      "label": "azure_functions.py",
+      "file_type": "code",
+      "source_file": "adapters/azure_functions.py",
+      "source_location": "L1",
+      "_origin": "ast"
+    },
+    {
+      "id": "adapters_azure_functions_validate_github_signature",
+      "label": "validate_github_signature()",
+      "file_type": "code",
+      "source_file": "adapters/azure_functions.py",
+      "source_location": "L20",
+      "_origin": "ast"
+    },
+    {
+      "id": "adapters_azure_functions_githubwebhookhandler",
+      "label": "GitHubWebhookHandler",
+      "file_type": "code",
+      "source_file": "adapters/azure_functions.py",
+      "source_location": "L30",
+      "_origin": "ast"
+    },
+    {
+      "id": "adapters_azure_functions_githubwebhookhandler_init",
+      "label": ".__init__()",
+      "file_type": "code",
+      "source_file": "adapters/azure_functions.py",
+      "source_location": "L33",
+      "_origin": "ast"
+    },
+    {
+      "id": "tenantregistry",
+      "label": "TenantRegistry",
+      "file_type": "code",
+      "source_file": "adapters/azure_functions.py",
+      "source_location": "L33",
+      "_origin": "ast"
+    },
+    {
+      "id": "agenthistoryengine",
+      "label": "AgentHistoryEngine",
+      "file_type": "code",
+      "source_file": "adapters/azure_functions.py",
+      "source_location": "L33",
+      "_origin": "ast"
+    },
+    {
+      "id": "adapters_azure_functions_githubwebhookhandler_handle_request",
+      "label": ".handle_request()",
+      "file_type": "code",
+      "source_file": "adapters/azure_functions.py",
+      "source_location": "L49",
+      "_origin": "ast"
+    },
+    {
+      "id": "any",
+      "label": "Any",
+      "file_type": "code",
+      "source_file": "adapters/azure_functions.py",
+      "source_location": "L49",
+      "_origin": "ast"
+    },
+    {
+      "id": "adapters_azure_functions_githubwebhookhandler_lookup_tenant",
+      "label": "._lookup_tenant()",
+      "file_type": "code",
+      "source_file": "adapters/azure_functions.py",
+      "source_location": "L169",
+      "_origin": "ast"
+    },
+    {
+      "id": "adapters_azure_functions_rationale_21",
+      "label": "Validate GitHub webhook signature using HMAC SHA-256.",
+      "file_type": "rationale",
+      "source_file": "adapters/azure_functions.py",
+      "source_location": "L21",
+      "_origin": "ast"
+    },
+    {
+      "id": "adapters_azure_functions_rationale_31",
+      "label": "Handler for Model B GitHub Webhooks (Azure Functions Webhook Receiver).",
+      "file_type": "rationale",
+      "source_file": "adapters/azure_functions.py",
+      "source_location": "L31",
+      "_origin": "ast"
+    },
+    {
+      "id": "adapters_azure_functions_rationale_50",
+      "label": "Process incoming GitHub webhook request (7-step Model B pipeline).",
+      "file_type": "rationale",
+      "source_file": "adapters/azure_functions.py",
+      "source_location": "L50",
+      "_origin": "ast"
+    },
+    {
+      "id": "deployer_init",
+      "label": "__init__.py",
+      "file_type": "code",
+      "source_file": "deployer/__init__.py",
+      "source_location": "L1",
+      "_origin": "ast"
+    },
+    {
+      "id": "local_runner",
+      "label": "local_runner.py",
+      "file_type": "code",
+      "source_file": "local_runner.py",
+      "source_location": "L1",
+      "_origin": "ast"
+    },
+    {
+      "id": "local_runner_simulate_webhook",
+      "label": "simulate_webhook()",
+      "file_type": "code",
+      "source_file": "local_runner.py",
+      "source_location": "L12",
+      "_origin": "ast"
+    }
+  ],
+  "edges": [
+    {
+      "source": "adapters_azure_functions",
+      "target": "hashlib",
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "adapters/azure_functions.py",
+      "source_location": "L1",
+      "weight": 1.0
+    },
+    {
+      "source": "adapters_azure_functions",
+      "target": "hmac",
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "adapters/azure_functions.py",
+      "source_location": "L2",
+      "weight": 1.0
+    },
+    {
+      "source": "adapters_azure_functions",
+      "target": "json",
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "adapters/azure_functions.py",
+      "source_location": "L3",
+      "weight": 1.0
+    },
+    {
+      "source": "adapters_azure_functions",
+      "target": "logging",
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "adapters/azure_functions.py",
+      "source_location": "L4",
+      "weight": 1.0
+    },
+    {
+      "source": "adapters_azure_functions",
+      "target": "os",
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "adapters/azure_functions.py",
+      "source_location": "L5",
+      "weight": 1.0
+    },
+    {
+      "source": "adapters_azure_functions",
+      "target": "pathlib",
+      "relation": "imports_from",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "adapters/azure_functions.py",
+      "source_location": "L6",
+      "weight": 1.0
+    },
+    {
+      "source": "adapters_azure_functions",
+      "target": "typing",
+      "relation": "imports_from",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "adapters/azure_functions.py",
+      "source_location": "L7",
+      "weight": 1.0
+    },
+    {
+      "source": "adapters_azure_functions",
+      "target": "agent_core_cli_config",
+      "relation": "imports_from",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "adapters/azure_functions.py",
+      "source_location": "L9",
+      "weight": 1.0
+    },
+    {
+      "source": "adapters_azure_functions",
+      "target": "agent_core_integrations_github_api",
+      "relation": "imports_from",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "adapters/azure_functions.py",
+      "source_location": "L10",
+      "weight": 1.0
+    },
+    {
+      "source": "adapters_azure_functions",
+      "target": "agent_core_integrations_github_app",
+      "relation": "imports_from",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "adapters/azure_functions.py",
+      "source_location": "L11",
+      "weight": 1.0
+    },
+    {
+      "source": "adapters_azure_functions",
+      "target": "agent_core_models_client",
+      "relation": "imports_from",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "adapters/azure_functions.py",
+      "source_location": "L12",
+      "weight": 1.0
+    },
+    {
+      "source": "adapters_azure_functions",
+      "target": "agent_core_pipeline",
+      "relation": "imports_from",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "adapters/azure_functions.py",
+      "source_location": "L13",
+      "weight": 1.0
+    },
+    {
+      "source": "adapters_azure_functions",
+      "target": "agent_core_tenant_registry",
+      "relation": "imports_from",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "adapters/azure_functions.py",
+      "source_location": "L14",
+      "weight": 1.0
+    },
+    {
+      "source": "adapters_azure_functions",
+      "target": "agent_monitoring_history",
+      "relation": "imports_from",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "adapters/azure_functions.py",
+      "source_location": "L15",
+      "weight": 1.0
+    },
+    {
+      "source": "adapters_azure_functions",
+      "target": "adapters_azure_functions_validate_github_signature",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "adapters/azure_functions.py",
+      "source_location": "L20",
+      "weight": 1.0
+    },
+    {
+      "source": "adapters_azure_functions",
+      "target": "adapters_azure_functions_githubwebhookhandler",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "adapters/azure_functions.py",
+      "source_location": "L30",
+      "weight": 1.0
+    },
+    {
+      "source": "adapters_azure_functions_githubwebhookhandler",
+      "target": "adapters_azure_functions_githubwebhookhandler_init",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "adapters/azure_functions.py",
+      "source_location": "L33",
+      "weight": 1.0
+    },
+    {
+      "source": "adapters_azure_functions_githubwebhookhandler_init",
+      "target": "tenantregistry",
+      "relation": "references",
+      "context": "generic_arg",
+      "confidence": "EXTRACTED",
+      "source_file": "adapters/azure_functions.py",
+      "source_location": "L33",
+      "weight": 1.0
+    },
+    {
+      "source": "adapters_azure_functions_githubwebhookhandler_init",
+      "target": "agenthistoryengine",
+      "relation": "references",
+      "context": "generic_arg",
+      "confidence": "EXTRACTED",
+      "source_file": "adapters/azure_functions.py",
+      "source_location": "L33",
+      "weight": 1.0
+    },
+    {
+      "source": "adapters_azure_functions_githubwebhookhandler",
+      "target": "adapters_azure_functions_githubwebhookhandler_handle_request",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "adapters/azure_functions.py",
+      "source_location": "L49",
+      "weight": 1.0
+    },
+    {
+      "source": "adapters_azure_functions_githubwebhookhandler_handle_request",
+      "target": "any",
+      "relation": "references",
+      "context": "generic_arg",
+      "confidence": "EXTRACTED",
+      "source_file": "adapters/azure_functions.py",
+      "source_location": "L49",
+      "weight": 1.0
+    },
+    {
+      "source": "adapters_azure_functions_githubwebhookhandler",
+      "target": "adapters_azure_functions_githubwebhookhandler_lookup_tenant",
+      "relation": "method",
+      "confidence": "EXTRACTED",
+      "source_file": "adapters/azure_functions.py",
+      "source_location": "L169",
+      "weight": 1.0
+    },
+    {
+      "source": "adapters_azure_functions_githubwebhookhandler_init",
+      "target": "tenantregistry",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "adapters/azure_functions.py",
+      "source_location": "L46",
+      "weight": 1.0
+    },
+    {
+      "source": "adapters_azure_functions_githubwebhookhandler_init",
+      "target": "agenthistoryengine",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "adapters/azure_functions.py",
+      "source_location": "L47",
+      "weight": 1.0
+    },
+    {
+      "source": "adapters_azure_functions_githubwebhookhandler_handle_request",
+      "target": "adapters_azure_functions_validate_github_signature",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "adapters/azure_functions.py",
+      "source_location": "L52",
+      "weight": 1.0
+    },
+    {
+      "source": "adapters_azure_functions_githubwebhookhandler_handle_request",
+      "target": "adapters_azure_functions_githubwebhookhandler_lookup_tenant",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "adapters/azure_functions.py",
+      "source_location": "L81",
+      "weight": 1.0
+    },
+    {
+      "source": "adapters_azure_functions_rationale_21",
+      "target": "adapters_azure_functions_validate_github_signature",
+      "relation": "rationale_for",
+      "confidence": "EXTRACTED",
+      "source_file": "adapters/azure_functions.py",
+      "source_location": "L21",
+      "weight": 1.0
+    },
+    {
+      "source": "adapters_azure_functions_rationale_31",
+      "target": "adapters_azure_functions_githubwebhookhandler",
+      "relation": "rationale_for",
+      "confidence": "EXTRACTED",
+      "source_file": "adapters/azure_functions.py",
+      "source_location": "L31",
+      "weight": 1.0
+    },
+    {
+      "source": "adapters_azure_functions_rationale_50",
+      "target": "adapters_azure_functions_githubwebhookhandler_handle_request",
+      "relation": "rationale_for",
+      "confidence": "EXTRACTED",
+      "source_file": "adapters/azure_functions.py",
+      "source_location": "L50",
+      "weight": 1.0
+    },
+    {
+      "source": "local_runner",
+      "target": "hashlib",
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "local_runner.py",
+      "source_location": "L2",
+      "weight": 1.0
+    },
+    {
+      "source": "local_runner",
+      "target": "hmac",
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "local_runner.py",
+      "source_location": "L3",
+      "weight": 1.0
+    },
+    {
+      "source": "local_runner",
+      "target": "json",
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "local_runner.py",
+      "source_location": "L4",
+      "weight": 1.0
+    },
+    {
+      "source": "local_runner",
+      "target": "os",
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "local_runner.py",
+      "source_location": "L5",
+      "weight": 1.0
+    },
+    {
+      "source": "local_runner",
+      "target": "sys",
+      "relation": "imports",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "local_runner.py",
+      "source_location": "L6",
+      "weight": 1.0
+    },
+    {
+      "source": "local_runner",
+      "target": "pathlib",
+      "relation": "imports_from",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "local_runner.py",
+      "source_location": "L7",
+      "weight": 1.0
+    },
+    {
+      "source": "local_runner",
+      "target": "agent_serverless_adapters_azure_functions",
+      "relation": "imports_from",
+      "context": "import",
+      "confidence": "EXTRACTED",
+      "source_file": "local_runner.py",
+      "source_location": "L9",
+      "weight": 1.0
+    },
+    {
+      "source": "local_runner",
+      "target": "local_runner_simulate_webhook",
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "local_runner.py",
+      "source_location": "L12",
+      "weight": 1.0
+    },
+    {
+      "source": "local_runner_simulate_webhook",
+      "target": "adapters_azure_functions_githubwebhookhandler",
+      "relation": "calls",
+      "context": "call",
+      "confidence": "INFERRED",
+      "confidence_score": 0.8,
+      "source_file": "local_runner.py",
+      "source_location": "L45",
+      "weight": 1.0
+    }
+  ],
+  "hyperedges": [],
+  "input_tokens": 0,
+  "output_tokens": 0
+}

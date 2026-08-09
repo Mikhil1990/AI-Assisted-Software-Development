@@ -4,6 +4,8 @@ Planning reference for workflow diagrams that serve **LLM context** and **human 
 
 **Implemented diagrams (Phase 0–1):** [diagrams/](diagrams/README.md) · [current-implementation.md](current-implementation.md)
 
+> **Near-term priority note:** this file's Tier/phase labels predate the current build direction. Diagram **7 (Observe → learn → fix — Incident Learning + Code Correction)** is now **near-term priority**, not "Phase 3 / Planned" — it's part of the four-agent wedge in [current-implementation.md § Direction](current-implementation.md#direction-claude-code-ecosystem-wedge-current-priority), alongside diagrams 1, 2, 4. Diagram 6 (Spec & build — Feature Planning/Build) remains deferred as originally scoped.
+
 ---
 
 ## What the product is describing
@@ -61,17 +63,18 @@ Case 6/7 (scheduled audits) are a **variant** of #4 (scheduled analysis, no PR) 
 
 ---
 
-## What to build now (Phase 0–1)
+## What to build now (near-term wedge)
 
 | Build now | Defer |
 |-----------|--------|
 | **1** Three-platform stack (Monitoring/History as future spine) | Full orchestrator detail |
-| **2** PU hub (PU → CIA → PR Review only for now) | Other agents as future nodes |
+| **2** PU hub (PU → CIA → Incident Learning → Code Correction) | Other agents as future nodes |
 | **4** Pre-merge analysis (`review`, `impact`, optional CI) | Case 2 IDE path until Spec 08 |
 | **5** Repo onboarding (`deploy`) | — |
-| **8** Trigger topology (Model A primary; Model B stub) | Multi-tenant until Spec 10 |
+| **7** Observe → learn → fix (Incident Learning + Code Correction) | — |
+| **8** Trigger topology (Claude Code skill primary; Model A/B legacy) | Multi-tenant until Spec 10 |
 
-**5 diagrams now**, not 8. Add **3, 6, 7** when Phase 2–3 starts; expand **8** when multi-tenant ships.
+**6 diagrams now**, not 8. Add **3, 6** when the human-platform/spec-build phases start; expand **8** when multi-tenant ships.
 
 ---
 
@@ -112,10 +115,10 @@ Case 6/7 (scheduled audits) are a **variant** of #4 (scheduled analysis, no PR) 
 | Scope | Count | Purpose |
 |-------|-------|---------|
 | **Final product (README vision)** | **8** | 3 platform + 4 workflow families + 1 delivery |
-| **Phase 0–1 (current focus)** | **5** | 1, 2, 4, 5, 8 (simplified) |
-| **Add later** | **+3** | 3, 6, 7 when Phases 2–3 start |
+| **Near-term wedge (current focus)** | **6** | 1, 2, 4, 5, 7, 8 (simplified) |
+| **Add later** | **+2** | 3, 6 when the human-platform/spec-build phases start |
 
-Aligns with README objective: **PU + CIA as moat**, **human always merges**, **three platforms**, **cases as SKUs on shared spine** — without one diagram per repo or per case.
+Aligns with README objective: **PU + CIA + Incident Learning + Code Correction as the near-term moat**, **human always merges**, **three platforms** (long-term), **cases as SKUs on shared spine** — without one diagram per repo or per case.
 
 ---
 
@@ -128,8 +131,8 @@ Aligns with README objective: **PU + CIA as moat**, **human always merges**, **t
 | 3 | Human-in-the-loop pattern | Planned — Phase 2+ | — |
 | 4 | Pre-merge analysis | **Drafted** — Phase 0–1 | [diagrams/04-pre-merge-analysis.mmd](diagrams/04-pre-merge-analysis.mmd) |
 | 5 | Repo onboarding | **Drafted** — Phase 0 | [diagrams/05-repo-onboarding.mmd](diagrams/05-repo-onboarding.mmd) |
-| 6 | Spec & build | Planned — Phase 2 | — |
-| 7 | Observe → learn → fix | Planned — Phase 3 | — |
-| 8 | Trigger & tenancy | **Drafted** — Phase 0–1 | [diagrams/08-trigger-tenancy.mmd](diagrams/08-trigger-tenancy.mmd) |
+| 6 | Spec & build | Planned — deferred | — |
+| 7 | Observe → learn → fix | **Near-term priority** — not yet drafted | — |
+| 8 | Trigger & tenancy | **Drafted** — needs Claude Code skill update | [diagrams/08-trigger-tenancy.mmd](diagrams/08-trigger-tenancy.mmd) |
 
-Diagrams **1, 2, 4, 5, 8** include implementation status (✅ / ⚠️ / ⬜). Add **3, 6, 7** when Phases 2–3 start.
+Diagrams **1, 2, 4, 5, 8** include implementation status (✅ / ⚠️ / ⬜). Diagram **7** needs to be drafted next (near-term wedge). Add **3, 6** when the human-platform/spec-build phases start.

@@ -1,0 +1,19 @@
+{
+  "llm": {
+    "provider": "none",
+    "localEndpoint": "",
+    "model": "",
+    "shellCommand": ""
+  },
+  "confluence": {
+    "host": "your-org.atlassian.net",
+    "email": "you@your-org.com",
+    "spaceIds": ["123456"],
+    "pageIds": []
+  },
+  "azureDevOps": {
+    "org": "your-org",
+    "project": "your-project",
+    "wiql": "SELECT [System.Id] FROM WorkItems WHERE [System.ChangedDate] >= @today - 30 ORDER BY [System.ChangedDate] DESC"
+  }
+}

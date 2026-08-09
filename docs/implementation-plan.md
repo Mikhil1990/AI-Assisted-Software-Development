@@ -2,6 +2,8 @@
 
 This roadmap is structured entirely around the **Minimum Viable Cases** (defined in `docs/minimum-viable-cases.md`). Instead of building abstract platform modules, each phase delivers a concrete, production-ready developer or operator SKU.
 
+> **Near-term priority override:** see [current-implementation.md § Direction: Claude Code ecosystem wedge](current-implementation.md#direction-claude-code-ecosystem-wedge-current-priority). Incident Learning and Code Correction (Phase 3 below) are pulled forward and built alongside Change Impact Analysis as a four-agent closed loop, distributed as a Claude Code skill/plugin rather than the GitHub Action/Azure webhook SaaS model this document otherwise assumes. Feature Planning/Build (Phase 2) stays deferred. This document remains the reference for the longer-term SaaS phase sequence once the wedge has proven itself.
+
 ---
 
 ## Phase 0: Bootstrapping the Dev Sandbox & Product Understanding

@@ -1,0 +1,3055 @@
+{
+  "version": "1",
+  "generated_at": "2026-06-27T09:30:25.975740+00:00",
+  "root": ".",
+  "source": "graphify-out/graph.json",
+  "limitations": [
+    "Heuristic adapter from Graphify graph.json; review endpoints/entities manually.",
+    "DI-injected dependencies may not appear as static edges."
+  ],
+  "files": [
+    {
+      "path": "README.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "__init__.py",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "action.yml",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "adapters/__init__.py",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "adapters/azure_functions.py",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agents/__init__.py",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agents/base.py",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agents/change_impact.py",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agents/deployment.py",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agents/pr_review.py",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agents/product_understanding.py",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "bootstrap_repo.py",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "cli.py",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "cli_config.py",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "context/__init__.py",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "context/codebase_map.py",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "context/context_bus.py",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "deployer/__init__.py",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docker/action.yml",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docker/entrypoint.sh",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "git_context.py",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "graphify_to_codebase_map.py",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "integrations/__init__.py",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "integrations/github_api.py",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "integrations/github_app.py",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "integrations/github_pr.py",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "local_runner.py",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "models/__init__.py",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "models/client.py",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "models/providers.py",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "models/tenant.py",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "pipeline.py",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "prompts/change-impact-system.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "prompts/change-impact-user-template.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "prompts/change_impact/system.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "prompts/change_impact/user_template.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "tenant_registry.py",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    }
+  ],
+  "edges": [
+    {
+      "from": "README.md",
+      "to": "README.md",
+      "type": "relates"
+    },
+    {
+      "from": "README.md",
+      "to": "README.md",
+      "type": "relates"
+    },
+    {
+      "from": "README.md",
+      "to": "README.md",
+      "type": "relates"
+    },
+    {
+      "from": "README.md",
+      "to": "README.md",
+      "type": "relates"
+    },
+    {
+      "from": "README.md",
+      "to": "README.md",
+      "type": "relates"
+    },
+    {
+      "from": "README.md",
+      "to": "README.md",
+      "type": "relates"
+    },
+    {
+      "from": "README.md",
+      "to": "README.md",
+      "type": "relates"
+    },
+    {
+      "from": "README.md",
+      "to": "README.md",
+      "type": "relates"
+    },
+    {
+      "from": "README.md",
+      "to": "README.md",
+      "type": "relates"
+    },
+    {
+      "from": "README.md",
+      "to": "README.md",
+      "type": "relates"
+    },
+    {
+      "from": "README.md",
+      "to": "README.md",
+      "type": "relates"
+    },
+    {
+      "from": "README.md",
+      "to": "README.md",
+      "type": "relates"
+    },
+    {
+      "from": "README.md",
+      "to": "README.md",
+      "type": "relates"
+    },
+    {
+      "from": "README.md",
+      "to": "action.yml",
+      "type": "relates"
+    },
+    {
+      "from": "README.md",
+      "to": "action.yml",
+      "type": "relates"
+    },
+    {
+      "from": "README.md",
+      "to": "action.yml",
+      "type": "relates"
+    },
+    {
+      "from": "README.md",
+      "to": "docker/action.yml",
+      "type": "relates"
+    },
+    {
+      "from": "action.yml",
+      "to": "README.md",
+      "type": "relates"
+    },
+    {
+      "from": "action.yml",
+      "to": "action.yml",
+      "type": "relates"
+    },
+    {
+      "from": "action.yml",
+      "to": "action.yml",
+      "type": "relates"
+    },
+    {
+      "from": "action.yml",
+      "to": "action.yml",
+      "type": "relates"
+    },
+    {
+      "from": "action.yml",
+      "to": "docker/action.yml",
+      "type": "relates"
+    },
+    {
+      "from": "adapters/azure_functions.py",
+      "to": "adapters/azure_functions.py",
+      "type": "relates"
+    },
+    {
+      "from": "adapters/azure_functions.py",
+      "to": "adapters/azure_functions.py",
+      "type": "relates"
+    },
+    {
+      "from": "adapters/azure_functions.py",
+      "to": "adapters/azure_functions.py",
+      "type": "relates"
+    },
+    {
+      "from": "adapters/azure_functions.py",
+      "to": "adapters/azure_functions.py",
+      "type": "relates"
+    },
+    {
+      "from": "adapters/azure_functions.py",
+      "to": "adapters/azure_functions.py",
+      "type": "relates"
+    },
+    {
+      "from": "adapters/azure_functions.py",
+      "to": "adapters/azure_functions.py",
+      "type": "relates"
+    },
+    {
+      "from": "adapters/azure_functions.py",
+      "to": "adapters/azure_functions.py",
+      "type": "relates"
+    },
+    {
+      "from": "adapters/azure_functions.py",
+      "to": "adapters/azure_functions.py",
+      "type": "relates"
+    },
+    {
+      "from": "adapters/azure_functions.py",
+      "to": "adapters/azure_functions.py",
+      "type": "relates"
+    },
+    {
+      "from": "adapters/azure_functions.py",
+      "to": "adapters/azure_functions.py",
+      "type": "relates"
+    },
+    {
+      "from": "adapters/azure_functions.py",
+      "to": "adapters/azure_functions.py",
+      "type": "relates"
+    },
+    {
+      "from": "adapters/azure_functions.py",
+      "to": "adapters/azure_functions.py",
+      "type": "relates"
+    },
+    {
+      "from": "adapters/azure_functions.py",
+      "to": "adapters/azure_functions.py",
+      "type": "relates"
+    },
+    {
+      "from": "adapters/azure_functions.py",
+      "to": "adapters/azure_functions.py",
+      "type": "relates"
+    },
+    {
+      "from": "adapters/azure_functions.py",
+      "to": "adapters/azure_functions.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/base.py",
+      "to": "agent_core/abc",
+      "type": "relates"
+    },
+    {
+      "from": "agents/base.py",
+      "to": "agent_core/abc",
+      "type": "relates"
+    },
+    {
+      "from": "agents/base.py",
+      "to": "agents/base.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/base.py",
+      "to": "agents/base.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/base.py",
+      "to": "agents/base.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/base.py",
+      "to": "agents/base.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/base.py",
+      "to": "agents/base.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/base.py",
+      "to": "agents/base.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/base.py",
+      "to": "agents/base.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/base.py",
+      "to": "context/context_bus.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/base.py",
+      "to": "context/context_bus.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/base.py",
+      "to": "context/context_bus.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/base.py",
+      "to": "models/client.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/base.py",
+      "to": "models/client.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/base.py",
+      "to": "models/client.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/change_impact.py",
+      "to": "agents/base.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/change_impact.py",
+      "to": "agents/base.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/change_impact.py",
+      "to": "agents/base.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/change_impact.py",
+      "to": "agents/base.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/change_impact.py",
+      "to": "agents/base.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/change_impact.py",
+      "to": "agents/change_impact.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/change_impact.py",
+      "to": "agents/change_impact.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/change_impact.py",
+      "to": "agents/change_impact.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/change_impact.py",
+      "to": "agents/change_impact.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/change_impact.py",
+      "to": "agents/change_impact.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/change_impact.py",
+      "to": "agents/change_impact.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/change_impact.py",
+      "to": "agents/change_impact.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/change_impact.py",
+      "to": "agents/change_impact.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/change_impact.py",
+      "to": "agents/change_impact.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/change_impact.py",
+      "to": "context/context_bus.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/change_impact.py",
+      "to": "context/context_bus.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/change_impact.py",
+      "to": "context/context_bus.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/change_impact.py",
+      "to": "context/context_bus.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/change_impact.py",
+      "to": "models/client.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/change_impact.py",
+      "to": "models/client.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/change_impact.py",
+      "to": "models/client.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/change_impact.py",
+      "to": "models/client.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/deployment.py",
+      "to": "agents/deployment.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/deployment.py",
+      "to": "agents/deployment.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/deployment.py",
+      "to": "agents/deployment.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/pr_review.py",
+      "to": "agents/base.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/pr_review.py",
+      "to": "agents/base.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/pr_review.py",
+      "to": "agents/base.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/pr_review.py",
+      "to": "agents/base.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/pr_review.py",
+      "to": "agents/change_impact.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/pr_review.py",
+      "to": "agents/change_impact.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/pr_review.py",
+      "to": "agents/change_impact.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/pr_review.py",
+      "to": "agents/change_impact.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/pr_review.py",
+      "to": "agents/pr_review.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/pr_review.py",
+      "to": "agents/pr_review.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/pr_review.py",
+      "to": "agents/pr_review.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/pr_review.py",
+      "to": "agents/pr_review.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/pr_review.py",
+      "to": "agents/pr_review.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/pr_review.py",
+      "to": "agents/pr_review.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/pr_review.py",
+      "to": "agents/pr_review.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/pr_review.py",
+      "to": "agents/pr_review.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/pr_review.py",
+      "to": "agents/pr_review.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/pr_review.py",
+      "to": "agents/pr_review.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/pr_review.py",
+      "to": "agents/pr_review.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/pr_review.py",
+      "to": "agents/product_understanding.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/pr_review.py",
+      "to": "agents/product_understanding.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/pr_review.py",
+      "to": "agents/product_understanding.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/pr_review.py",
+      "to": "agents/product_understanding.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/pr_review.py",
+      "to": "context/context_bus.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/pr_review.py",
+      "to": "context/context_bus.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/pr_review.py",
+      "to": "context/context_bus.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/pr_review.py",
+      "to": "models/client.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/pr_review.py",
+      "to": "models/client.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/pr_review.py",
+      "to": "models/client.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/product_understanding.py",
+      "to": "agents/base.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/product_understanding.py",
+      "to": "agents/base.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/product_understanding.py",
+      "to": "agents/base.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/product_understanding.py",
+      "to": "agents/base.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/product_understanding.py",
+      "to": "agents/base.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/product_understanding.py",
+      "to": "agents/product_understanding.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/product_understanding.py",
+      "to": "agents/product_understanding.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/product_understanding.py",
+      "to": "agents/product_understanding.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/product_understanding.py",
+      "to": "agents/product_understanding.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/product_understanding.py",
+      "to": "agents/product_understanding.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/product_understanding.py",
+      "to": "agents/product_understanding.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/product_understanding.py",
+      "to": "agents/product_understanding.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/product_understanding.py",
+      "to": "agents/product_understanding.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/product_understanding.py",
+      "to": "agents/product_understanding.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/product_understanding.py",
+      "to": "context/codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/product_understanding.py",
+      "to": "context/codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/product_understanding.py",
+      "to": "context/codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/product_understanding.py",
+      "to": "context/codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/product_understanding.py",
+      "to": "context/codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/product_understanding.py",
+      "to": "context/codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/product_understanding.py",
+      "to": "context/codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/product_understanding.py",
+      "to": "context/codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/product_understanding.py",
+      "to": "context/codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/product_understanding.py",
+      "to": "context/codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/product_understanding.py",
+      "to": "context/context_bus.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/product_understanding.py",
+      "to": "context/context_bus.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/product_understanding.py",
+      "to": "context/context_bus.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/product_understanding.py",
+      "to": "context/context_bus.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/product_understanding.py",
+      "to": "context/context_bus.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/product_understanding.py",
+      "to": "context/context_bus.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/product_understanding.py",
+      "to": "context/context_bus.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/product_understanding.py",
+      "to": "context/context_bus.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/product_understanding.py",
+      "to": "context/context_bus.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/product_understanding.py",
+      "to": "models/client.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/product_understanding.py",
+      "to": "models/client.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/product_understanding.py",
+      "to": "models/client.py",
+      "type": "relates"
+    },
+    {
+      "from": "agents/product_understanding.py",
+      "to": "models/client.py",
+      "type": "relates"
+    },
+    {
+      "from": "bootstrap_repo.py",
+      "to": "bootstrap_repo.py",
+      "type": "relates"
+    },
+    {
+      "from": "bootstrap_repo.py",
+      "to": "bootstrap_repo.py",
+      "type": "relates"
+    },
+    {
+      "from": "bootstrap_repo.py",
+      "to": "bootstrap_repo.py",
+      "type": "relates"
+    },
+    {
+      "from": "bootstrap_repo.py",
+      "to": "bootstrap_repo.py",
+      "type": "relates"
+    },
+    {
+      "from": "bootstrap_repo.py",
+      "to": "bootstrap_repo.py",
+      "type": "relates"
+    },
+    {
+      "from": "bootstrap_repo.py",
+      "to": "bootstrap_repo.py",
+      "type": "relates"
+    },
+    {
+      "from": "bootstrap_repo.py",
+      "to": "bootstrap_repo.py",
+      "type": "relates"
+    },
+    {
+      "from": "bootstrap_repo.py",
+      "to": "bootstrap_repo.py",
+      "type": "relates"
+    },
+    {
+      "from": "bootstrap_repo.py",
+      "to": "bootstrap_repo.py",
+      "type": "relates"
+    },
+    {
+      "from": "bootstrap_repo.py",
+      "to": "bootstrap_repo.py",
+      "type": "relates"
+    },
+    {
+      "from": "bootstrap_repo.py",
+      "to": "bootstrap_repo.py",
+      "type": "relates"
+    },
+    {
+      "from": "bootstrap_repo.py",
+      "to": "bootstrap_repo.py",
+      "type": "relates"
+    },
+    {
+      "from": "bootstrap_repo.py",
+      "to": "bootstrap_repo.py",
+      "type": "relates"
+    },
+    {
+      "from": "bootstrap_repo.py",
+      "to": "bootstrap_repo.py",
+      "type": "relates"
+    },
+    {
+      "from": "bootstrap_repo.py",
+      "to": "bootstrap_repo.py",
+      "type": "relates"
+    },
+    {
+      "from": "bootstrap_repo.py",
+      "to": "bootstrap_repo.py",
+      "type": "relates"
+    },
+    {
+      "from": "bootstrap_repo.py",
+      "to": "bootstrap_repo.py",
+      "type": "relates"
+    },
+    {
+      "from": "bootstrap_repo.py",
+      "to": "bootstrap_repo.py",
+      "type": "relates"
+    },
+    {
+      "from": "bootstrap_repo.py",
+      "to": "bootstrap_repo.py",
+      "type": "relates"
+    },
+    {
+      "from": "bootstrap_repo.py",
+      "to": "bootstrap_repo.py",
+      "type": "relates"
+    },
+    {
+      "from": "bootstrap_repo.py",
+      "to": "bootstrap_repo.py",
+      "type": "relates"
+    },
+    {
+      "from": "bootstrap_repo.py",
+      "to": "bootstrap_repo.py",
+      "type": "relates"
+    },
+    {
+      "from": "bootstrap_repo.py",
+      "to": "bootstrap_repo.py",
+      "type": "relates"
+    },
+    {
+      "from": "bootstrap_repo.py",
+      "to": "bootstrap_repo.py",
+      "type": "relates"
+    },
+    {
+      "from": "bootstrap_repo.py",
+      "to": "bootstrap_repo.py",
+      "type": "relates"
+    },
+    {
+      "from": "bootstrap_repo.py",
+      "to": "bootstrap_repo.py",
+      "type": "relates"
+    },
+    {
+      "from": "bootstrap_repo.py",
+      "to": "bootstrap_repo.py",
+      "type": "relates"
+    },
+    {
+      "from": "bootstrap_repo.py",
+      "to": "bootstrap_repo.py",
+      "type": "relates"
+    },
+    {
+      "from": "bootstrap_repo.py",
+      "to": "bootstrap_repo.py",
+      "type": "relates"
+    },
+    {
+      "from": "bootstrap_repo.py",
+      "to": "bootstrap_repo.py",
+      "type": "relates"
+    },
+    {
+      "from": "bootstrap_repo.py",
+      "to": "bootstrap_repo.py",
+      "type": "relates"
+    },
+    {
+      "from": "bootstrap_repo.py",
+      "to": "bootstrap_repo.py",
+      "type": "relates"
+    },
+    {
+      "from": "bootstrap_repo.py",
+      "to": "bootstrap_repo.py",
+      "type": "relates"
+    },
+    {
+      "from": "bootstrap_repo.py",
+      "to": "bootstrap_repo.py",
+      "type": "relates"
+    },
+    {
+      "from": "bootstrap_repo.py",
+      "to": "bootstrap_repo.py",
+      "type": "relates"
+    },
+    {
+      "from": "bootstrap_repo.py",
+      "to": "bootstrap_repo.py",
+      "type": "relates"
+    },
+    {
+      "from": "bootstrap_repo.py",
+      "to": "bootstrap_repo.py",
+      "type": "relates"
+    },
+    {
+      "from": "bootstrap_repo.py",
+      "to": "bootstrap_repo.py",
+      "type": "relates"
+    },
+    {
+      "from": "bootstrap_repo.py",
+      "to": "bootstrap_repo.py",
+      "type": "relates"
+    },
+    {
+      "from": "bootstrap_repo.py",
+      "to": "bootstrap_repo.py",
+      "type": "relates"
+    },
+    {
+      "from": "bootstrap_repo.py",
+      "to": "bootstrap_repo.py",
+      "type": "relates"
+    },
+    {
+      "from": "bootstrap_repo.py",
+      "to": "bootstrap_repo.py",
+      "type": "relates"
+    },
+    {
+      "from": "bootstrap_repo.py",
+      "to": "bootstrap_repo.py",
+      "type": "relates"
+    },
+    {
+      "from": "bootstrap_repo.py",
+      "to": "bootstrap_repo.py",
+      "type": "relates"
+    },
+    {
+      "from": "bootstrap_repo.py",
+      "to": "bootstrap_repo.py",
+      "type": "relates"
+    },
+    {
+      "from": "bootstrap_repo.py",
+      "to": "bootstrap_repo.py",
+      "type": "relates"
+    },
+    {
+      "from": "bootstrap_repo.py",
+      "to": "bootstrap_repo.py",
+      "type": "relates"
+    },
+    {
+      "from": "bootstrap_repo.py",
+      "to": "bootstrap_repo.py",
+      "type": "relates"
+    },
+    {
+      "from": "bootstrap_repo.py",
+      "to": "bootstrap_repo.py",
+      "type": "relates"
+    },
+    {
+      "from": "bootstrap_repo.py",
+      "to": "bootstrap_repo.py",
+      "type": "relates"
+    },
+    {
+      "from": "bootstrap_repo.py",
+      "to": "bootstrap_repo.py",
+      "type": "relates"
+    },
+    {
+      "from": "bootstrap_repo.py",
+      "to": "bootstrap_repo.py",
+      "type": "relates"
+    },
+    {
+      "from": "bootstrap_repo.py",
+      "to": "bootstrap_repo.py",
+      "type": "relates"
+    },
+    {
+      "from": "bootstrap_repo.py",
+      "to": "bootstrap_repo.py",
+      "type": "relates"
+    },
+    {
+      "from": "bootstrap_repo.py",
+      "to": "bootstrap_repo.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli.py",
+      "to": "agents/change_impact.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli.py",
+      "to": "agents/change_impact.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli.py",
+      "to": "agents/change_impact.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli.py",
+      "to": "agents/deployment.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli.py",
+      "to": "agents/deployment.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli.py",
+      "to": "agents/deployment.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli.py",
+      "to": "agents/pr_review.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli.py",
+      "to": "agents/pr_review.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli.py",
+      "to": "agents/pr_review.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli.py",
+      "to": "agents/product_understanding.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli.py",
+      "to": "agents/product_understanding.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli.py",
+      "to": "agents/product_understanding.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli.py",
+      "to": "agents/product_understanding.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli.py",
+      "to": "cli.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli.py",
+      "to": "cli.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli.py",
+      "to": "cli.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli.py",
+      "to": "cli.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli.py",
+      "to": "cli.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli.py",
+      "to": "cli.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli.py",
+      "to": "cli.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli.py",
+      "to": "cli.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli.py",
+      "to": "cli.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli.py",
+      "to": "cli.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli.py",
+      "to": "cli.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli.py",
+      "to": "cli.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli.py",
+      "to": "cli.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli.py",
+      "to": "cli.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli.py",
+      "to": "cli.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli.py",
+      "to": "cli.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli.py",
+      "to": "cli.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli.py",
+      "to": "cli.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli.py",
+      "to": "cli_config.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli.py",
+      "to": "cli_config.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli.py",
+      "to": "cli_config.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli.py",
+      "to": "cli_config.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli.py",
+      "to": "context/context_bus.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli.py",
+      "to": "context/context_bus.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli.py",
+      "to": "git_context.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli.py",
+      "to": "git_context.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli.py",
+      "to": "integrations/github_pr.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli.py",
+      "to": "integrations/github_pr.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli.py",
+      "to": "integrations/github_pr.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli.py",
+      "to": "models/client.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli.py",
+      "to": "models/client.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli_config.py",
+      "to": "cli_config.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli_config.py",
+      "to": "cli_config.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli_config.py",
+      "to": "cli_config.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli_config.py",
+      "to": "cli_config.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli_config.py",
+      "to": "cli_config.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli_config.py",
+      "to": "cli_config.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli_config.py",
+      "to": "cli_config.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli_config.py",
+      "to": "cli_config.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli_config.py",
+      "to": "cli_config.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli_config.py",
+      "to": "cli_config.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli_config.py",
+      "to": "cli_config.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli_config.py",
+      "to": "cli_config.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli_config.py",
+      "to": "models/client.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli_config.py",
+      "to": "models/client.py",
+      "type": "relates"
+    },
+    {
+      "from": "cli_config.py",
+      "to": "models/providers.py",
+      "type": "relates"
+    },
+    {
+      "from": "context/codebase_map.py",
+      "to": "agent_core/basemodel",
+      "type": "relates"
+    },
+    {
+      "from": "context/codebase_map.py",
+      "to": "agent_core/basemodel",
+      "type": "relates"
+    },
+    {
+      "from": "context/codebase_map.py",
+      "to": "agent_core/basemodel",
+      "type": "relates"
+    },
+    {
+      "from": "context/codebase_map.py",
+      "to": "agent_core/basemodel",
+      "type": "relates"
+    },
+    {
+      "from": "context/codebase_map.py",
+      "to": "context/codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "context/codebase_map.py",
+      "to": "context/codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "context/codebase_map.py",
+      "to": "context/codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "context/codebase_map.py",
+      "to": "context/codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "context/codebase_map.py",
+      "to": "context/codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "context/codebase_map.py",
+      "to": "context/codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "context/codebase_map.py",
+      "to": "context/codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "context/codebase_map.py",
+      "to": "context/codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "context/codebase_map.py",
+      "to": "context/codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "context/codebase_map.py",
+      "to": "context/codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "context/codebase_map.py",
+      "to": "context/codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "context/codebase_map.py",
+      "to": "context/codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "context/codebase_map.py",
+      "to": "context/codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "context/codebase_map.py",
+      "to": "context/codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "context/codebase_map.py",
+      "to": "context/codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "context/codebase_map.py",
+      "to": "context/codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "context/codebase_map.py",
+      "to": "context/codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "context/codebase_map.py",
+      "to": "context/codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "context/codebase_map.py",
+      "to": "context/codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "context/codebase_map.py",
+      "to": "context/codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "context/codebase_map.py",
+      "to": "context/codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "context/codebase_map.py",
+      "to": "context/codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "context/codebase_map.py",
+      "to": "context/codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "context/codebase_map.py",
+      "to": "context/codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "context/codebase_map.py",
+      "to": "context/codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "context/codebase_map.py",
+      "to": "context/codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "context/codebase_map.py",
+      "to": "context/codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "context/codebase_map.py",
+      "to": "context/codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "context/codebase_map.py",
+      "to": "context/codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "context/codebase_map.py",
+      "to": "context/codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "context/codebase_map.py",
+      "to": "context/codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "context/codebase_map.py",
+      "to": "context/codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "context/codebase_map.py",
+      "to": "context/codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "context/codebase_map.py",
+      "to": "context/codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "context/context_bus.py",
+      "to": "agent_core/basemodel",
+      "type": "relates"
+    },
+    {
+      "from": "context/context_bus.py",
+      "to": "agent_core/basemodel",
+      "type": "relates"
+    },
+    {
+      "from": "context/context_bus.py",
+      "to": "context/context_bus.py",
+      "type": "relates"
+    },
+    {
+      "from": "context/context_bus.py",
+      "to": "context/context_bus.py",
+      "type": "relates"
+    },
+    {
+      "from": "context/context_bus.py",
+      "to": "context/context_bus.py",
+      "type": "relates"
+    },
+    {
+      "from": "context/context_bus.py",
+      "to": "context/context_bus.py",
+      "type": "relates"
+    },
+    {
+      "from": "context/context_bus.py",
+      "to": "context/context_bus.py",
+      "type": "relates"
+    },
+    {
+      "from": "context/context_bus.py",
+      "to": "context/context_bus.py",
+      "type": "relates"
+    },
+    {
+      "from": "context/context_bus.py",
+      "to": "context/context_bus.py",
+      "type": "relates"
+    },
+    {
+      "from": "docker/action.yml",
+      "to": "action.yml",
+      "type": "relates"
+    },
+    {
+      "from": "docker/action.yml",
+      "to": "action.yml",
+      "type": "relates"
+    },
+    {
+      "from": "docker/entrypoint.sh",
+      "to": "docker/entrypoint.sh",
+      "type": "relates"
+    },
+    {
+      "from": "docker/entrypoint.sh",
+      "to": "docker/entrypoint.sh",
+      "type": "relates"
+    },
+    {
+      "from": "docker/entrypoint.sh",
+      "to": "docker/entrypoint.sh",
+      "type": "relates"
+    },
+    {
+      "from": "docker/entrypoint.sh",
+      "to": "docker/entrypoint.sh",
+      "type": "relates"
+    },
+    {
+      "from": "git_context.py",
+      "to": "git_context.py",
+      "type": "relates"
+    },
+    {
+      "from": "git_context.py",
+      "to": "git_context.py",
+      "type": "relates"
+    },
+    {
+      "from": "git_context.py",
+      "to": "git_context.py",
+      "type": "relates"
+    },
+    {
+      "from": "git_context.py",
+      "to": "git_context.py",
+      "type": "relates"
+    },
+    {
+      "from": "git_context.py",
+      "to": "git_context.py",
+      "type": "relates"
+    },
+    {
+      "from": "git_context.py",
+      "to": "git_context.py",
+      "type": "relates"
+    },
+    {
+      "from": "git_context.py",
+      "to": "git_context.py",
+      "type": "relates"
+    },
+    {
+      "from": "git_context.py",
+      "to": "git_context.py",
+      "type": "relates"
+    },
+    {
+      "from": "git_context.py",
+      "to": "git_context.py",
+      "type": "relates"
+    },
+    {
+      "from": "git_context.py",
+      "to": "git_context.py",
+      "type": "relates"
+    },
+    {
+      "from": "git_context.py",
+      "to": "git_context.py",
+      "type": "relates"
+    },
+    {
+      "from": "git_context.py",
+      "to": "git_context.py",
+      "type": "relates"
+    },
+    {
+      "from": "git_context.py",
+      "to": "git_context.py",
+      "type": "relates"
+    },
+    {
+      "from": "git_context.py",
+      "to": "git_context.py",
+      "type": "relates"
+    },
+    {
+      "from": "git_context.py",
+      "to": "git_context.py",
+      "type": "relates"
+    },
+    {
+      "from": "git_context.py",
+      "to": "git_context.py",
+      "type": "relates"
+    },
+    {
+      "from": "git_context.py",
+      "to": "git_context.py",
+      "type": "relates"
+    },
+    {
+      "from": "git_context.py",
+      "to": "git_context.py",
+      "type": "relates"
+    },
+    {
+      "from": "git_context.py",
+      "to": "git_context.py",
+      "type": "relates"
+    },
+    {
+      "from": "git_context.py",
+      "to": "git_context.py",
+      "type": "relates"
+    },
+    {
+      "from": "git_context.py",
+      "to": "git_context.py",
+      "type": "relates"
+    },
+    {
+      "from": "git_context.py",
+      "to": "git_context.py",
+      "type": "relates"
+    },
+    {
+      "from": "git_context.py",
+      "to": "git_context.py",
+      "type": "relates"
+    },
+    {
+      "from": "git_context.py",
+      "to": "git_context.py",
+      "type": "relates"
+    },
+    {
+      "from": "git_context.py",
+      "to": "git_context.py",
+      "type": "relates"
+    },
+    {
+      "from": "git_context.py",
+      "to": "git_context.py",
+      "type": "relates"
+    },
+    {
+      "from": "git_context.py",
+      "to": "git_context.py",
+      "type": "relates"
+    },
+    {
+      "from": "git_context.py",
+      "to": "git_context.py",
+      "type": "relates"
+    },
+    {
+      "from": "git_context.py",
+      "to": "git_context.py",
+      "type": "relates"
+    },
+    {
+      "from": "git_context.py",
+      "to": "git_context.py",
+      "type": "relates"
+    },
+    {
+      "from": "git_context.py",
+      "to": "git_context.py",
+      "type": "relates"
+    },
+    {
+      "from": "git_context.py",
+      "to": "git_context.py",
+      "type": "relates"
+    },
+    {
+      "from": "git_context.py",
+      "to": "git_context.py",
+      "type": "relates"
+    },
+    {
+      "from": "git_context.py",
+      "to": "git_context.py",
+      "type": "relates"
+    },
+    {
+      "from": "git_context.py",
+      "to": "git_context.py",
+      "type": "relates"
+    },
+    {
+      "from": "git_context.py",
+      "to": "git_context.py",
+      "type": "relates"
+    },
+    {
+      "from": "graphify_to_codebase_map.py",
+      "to": "graphify_to_codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "graphify_to_codebase_map.py",
+      "to": "graphify_to_codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "graphify_to_codebase_map.py",
+      "to": "graphify_to_codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "graphify_to_codebase_map.py",
+      "to": "graphify_to_codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "graphify_to_codebase_map.py",
+      "to": "graphify_to_codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "graphify_to_codebase_map.py",
+      "to": "graphify_to_codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "graphify_to_codebase_map.py",
+      "to": "graphify_to_codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "graphify_to_codebase_map.py",
+      "to": "graphify_to_codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "graphify_to_codebase_map.py",
+      "to": "graphify_to_codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "graphify_to_codebase_map.py",
+      "to": "graphify_to_codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "graphify_to_codebase_map.py",
+      "to": "graphify_to_codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "graphify_to_codebase_map.py",
+      "to": "graphify_to_codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "graphify_to_codebase_map.py",
+      "to": "graphify_to_codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "graphify_to_codebase_map.py",
+      "to": "graphify_to_codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "graphify_to_codebase_map.py",
+      "to": "graphify_to_codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "graphify_to_codebase_map.py",
+      "to": "graphify_to_codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "graphify_to_codebase_map.py",
+      "to": "graphify_to_codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "graphify_to_codebase_map.py",
+      "to": "graphify_to_codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "graphify_to_codebase_map.py",
+      "to": "graphify_to_codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "graphify_to_codebase_map.py",
+      "to": "graphify_to_codebase_map.py",
+      "type": "relates"
+    },
+    {
+      "from": "integrations/__init__.py",
+      "to": "integrations/__init__.py",
+      "type": "relates"
+    },
+    {
+      "from": "integrations/github_api.py",
+      "to": "integrations/github_api.py",
+      "type": "relates"
+    },
+    {
+      "from": "integrations/github_api.py",
+      "to": "integrations/github_api.py",
+      "type": "relates"
+    },
+    {
+      "from": "integrations/github_api.py",
+      "to": "integrations/github_api.py",
+      "type": "relates"
+    },
+    {
+      "from": "integrations/github_api.py",
+      "to": "integrations/github_api.py",
+      "type": "relates"
+    },
+    {
+      "from": "integrations/github_api.py",
+      "to": "integrations/github_api.py",
+      "type": "relates"
+    },
+    {
+      "from": "integrations/github_api.py",
+      "to": "integrations/github_api.py",
+      "type": "relates"
+    },
+    {
+      "from": "integrations/github_api.py",
+      "to": "integrations/github_api.py",
+      "type": "relates"
+    },
+    {
+      "from": "integrations/github_api.py",
+      "to": "integrations/github_api.py",
+      "type": "relates"
+    },
+    {
+      "from": "integrations/github_api.py",
+      "to": "integrations/github_api.py",
+      "type": "relates"
+    },
+    {
+      "from": "integrations/github_api.py",
+      "to": "integrations/github_pr.py",
+      "type": "relates"
+    },
+    {
+      "from": "integrations/github_app.py",
+      "to": "integrations/github_app.py",
+      "type": "relates"
+    },
+    {
+      "from": "integrations/github_app.py",
+      "to": "integrations/github_app.py",
+      "type": "relates"
+    },
+    {
+      "from": "integrations/github_app.py",
+      "to": "integrations/github_app.py",
+      "type": "relates"
+    },
+    {
+      "from": "integrations/github_app.py",
+      "to": "integrations/github_app.py",
+      "type": "relates"
+    },
+    {
+      "from": "integrations/github_app.py",
+      "to": "integrations/github_app.py",
+      "type": "relates"
+    },
+    {
+      "from": "integrations/github_pr.py",
+      "to": "integrations/github_pr.py",
+      "type": "relates"
+    },
+    {
+      "from": "integrations/github_pr.py",
+      "to": "integrations/github_pr.py",
+      "type": "relates"
+    },
+    {
+      "from": "integrations/github_pr.py",
+      "to": "integrations/github_pr.py",
+      "type": "relates"
+    },
+    {
+      "from": "integrations/github_pr.py",
+      "to": "integrations/github_pr.py",
+      "type": "relates"
+    },
+    {
+      "from": "integrations/github_pr.py",
+      "to": "integrations/github_pr.py",
+      "type": "relates"
+    },
+    {
+      "from": "integrations/github_pr.py",
+      "to": "integrations/github_pr.py",
+      "type": "relates"
+    },
+    {
+      "from": "integrations/github_pr.py",
+      "to": "integrations/github_pr.py",
+      "type": "relates"
+    },
+    {
+      "from": "integrations/github_pr.py",
+      "to": "integrations/github_pr.py",
+      "type": "relates"
+    },
+    {
+      "from": "integrations/github_pr.py",
+      "to": "integrations/github_pr.py",
+      "type": "relates"
+    },
+    {
+      "from": "integrations/github_pr.py",
+      "to": "integrations/github_pr.py",
+      "type": "relates"
+    },
+    {
+      "from": "integrations/github_pr.py",
+      "to": "integrations/github_pr.py",
+      "type": "relates"
+    },
+    {
+      "from": "integrations/github_pr.py",
+      "to": "integrations/github_pr.py",
+      "type": "relates"
+    },
+    {
+      "from": "integrations/github_pr.py",
+      "to": "integrations/github_pr.py",
+      "type": "relates"
+    },
+    {
+      "from": "integrations/github_pr.py",
+      "to": "integrations/github_pr.py",
+      "type": "relates"
+    },
+    {
+      "from": "integrations/github_pr.py",
+      "to": "integrations/github_pr.py",
+      "type": "relates"
+    },
+    {
+      "from": "integrations/github_pr.py",
+      "to": "integrations/github_pr.py",
+      "type": "relates"
+    },
+    {
+      "from": "integrations/github_pr.py",
+      "to": "integrations/github_pr.py",
+      "type": "relates"
+    },
+    {
+      "from": "integrations/github_pr.py",
+      "to": "integrations/github_pr.py",
+      "type": "relates"
+    },
+    {
+      "from": "integrations/github_pr.py",
+      "to": "integrations/github_pr.py",
+      "type": "relates"
+    },
+    {
+      "from": "integrations/github_pr.py",
+      "to": "integrations/github_pr.py",
+      "type": "relates"
+    },
+    {
+      "from": "integrations/github_pr.py",
+      "to": "integrations/github_pr.py",
+      "type": "relates"
+    },
+    {
+      "from": "integrations/github_pr.py",
+      "to": "integrations/github_pr.py",
+      "type": "relates"
+    },
+    {
+      "from": "local_runner.py",
+      "to": "adapters/azure_functions.py",
+      "type": "relates"
+    },
+    {
+      "from": "local_runner.py",
+      "to": "local_runner.py",
+      "type": "relates"
+    },
+    {
+      "from": "models/client.py",
+      "to": "agent_core/basemodel",
+      "type": "relates"
+    },
+    {
+      "from": "models/client.py",
+      "to": "models/client.py",
+      "type": "relates"
+    },
+    {
+      "from": "models/client.py",
+      "to": "models/client.py",
+      "type": "relates"
+    },
+    {
+      "from": "models/client.py",
+      "to": "models/client.py",
+      "type": "relates"
+    },
+    {
+      "from": "models/client.py",
+      "to": "models/client.py",
+      "type": "relates"
+    },
+    {
+      "from": "models/client.py",
+      "to": "models/client.py",
+      "type": "relates"
+    },
+    {
+      "from": "models/client.py",
+      "to": "models/client.py",
+      "type": "relates"
+    },
+    {
+      "from": "models/client.py",
+      "to": "models/client.py",
+      "type": "relates"
+    },
+    {
+      "from": "models/client.py",
+      "to": "models/client.py",
+      "type": "relates"
+    },
+    {
+      "from": "models/client.py",
+      "to": "models/client.py",
+      "type": "relates"
+    },
+    {
+      "from": "models/client.py",
+      "to": "models/client.py",
+      "type": "relates"
+    },
+    {
+      "from": "models/client.py",
+      "to": "models/client.py",
+      "type": "relates"
+    },
+    {
+      "from": "models/client.py",
+      "to": "models/client.py",
+      "type": "relates"
+    },
+    {
+      "from": "models/client.py",
+      "to": "models/client.py",
+      "type": "relates"
+    },
+    {
+      "from": "models/client.py",
+      "to": "models/client.py",
+      "type": "relates"
+    },
+    {
+      "from": "models/client.py",
+      "to": "models/client.py",
+      "type": "relates"
+    },
+    {
+      "from": "models/client.py",
+      "to": "models/client.py",
+      "type": "relates"
+    },
+    {
+      "from": "models/client.py",
+      "to": "models/client.py",
+      "type": "relates"
+    },
+    {
+      "from": "models/client.py",
+      "to": "models/client.py",
+      "type": "relates"
+    },
+    {
+      "from": "models/client.py",
+      "to": "models/client.py",
+      "type": "relates"
+    },
+    {
+      "from": "models/client.py",
+      "to": "models/client.py",
+      "type": "relates"
+    },
+    {
+      "from": "models/providers.py",
+      "to": "models/client.py",
+      "type": "relates"
+    },
+    {
+      "from": "models/providers.py",
+      "to": "models/client.py",
+      "type": "relates"
+    },
+    {
+      "from": "models/providers.py",
+      "to": "models/providers.py",
+      "type": "relates"
+    },
+    {
+      "from": "models/providers.py",
+      "to": "models/providers.py",
+      "type": "relates"
+    },
+    {
+      "from": "models/providers.py",
+      "to": "models/providers.py",
+      "type": "relates"
+    },
+    {
+      "from": "models/providers.py",
+      "to": "models/providers.py",
+      "type": "relates"
+    },
+    {
+      "from": "models/providers.py",
+      "to": "models/providers.py",
+      "type": "relates"
+    },
+    {
+      "from": "models/providers.py",
+      "to": "models/providers.py",
+      "type": "relates"
+    },
+    {
+      "from": "models/providers.py",
+      "to": "models/providers.py",
+      "type": "relates"
+    },
+    {
+      "from": "models/providers.py",
+      "to": "models/providers.py",
+      "type": "relates"
+    },
+    {
+      "from": "models/providers.py",
+      "to": "models/providers.py",
+      "type": "relates"
+    },
+    {
+      "from": "models/providers.py",
+      "to": "models/providers.py",
+      "type": "relates"
+    },
+    {
+      "from": "models/providers.py",
+      "to": "models/providers.py",
+      "type": "relates"
+    },
+    {
+      "from": "models/providers.py",
+      "to": "models/providers.py",
+      "type": "relates"
+    },
+    {
+      "from": "models/providers.py",
+      "to": "models/providers.py",
+      "type": "relates"
+    },
+    {
+      "from": "models/providers.py",
+      "to": "models/providers.py",
+      "type": "relates"
+    },
+    {
+      "from": "models/providers.py",
+      "to": "models/providers.py",
+      "type": "relates"
+    },
+    {
+      "from": "models/providers.py",
+      "to": "models/providers.py",
+      "type": "relates"
+    },
+    {
+      "from": "models/providers.py",
+      "to": "models/providers.py",
+      "type": "relates"
+    },
+    {
+      "from": "models/tenant.py",
+      "to": "agent_core/basemodel",
+      "type": "relates"
+    },
+    {
+      "from": "models/tenant.py",
+      "to": "agent_core/basemodel",
+      "type": "relates"
+    },
+    {
+      "from": "models/tenant.py",
+      "to": "agent_core/basemodel",
+      "type": "relates"
+    },
+    {
+      "from": "models/tenant.py",
+      "to": "agent_core/basemodel",
+      "type": "relates"
+    },
+    {
+      "from": "models/tenant.py",
+      "to": "agent_core/basemodel",
+      "type": "relates"
+    },
+    {
+      "from": "models/tenant.py",
+      "to": "models/tenant.py",
+      "type": "relates"
+    },
+    {
+      "from": "models/tenant.py",
+      "to": "models/tenant.py",
+      "type": "relates"
+    },
+    {
+      "from": "models/tenant.py",
+      "to": "models/tenant.py",
+      "type": "relates"
+    },
+    {
+      "from": "models/tenant.py",
+      "to": "models/tenant.py",
+      "type": "relates"
+    },
+    {
+      "from": "models/tenant.py",
+      "to": "models/tenant.py",
+      "type": "relates"
+    },
+    {
+      "from": "models/tenant.py",
+      "to": "models/tenant.py",
+      "type": "relates"
+    },
+    {
+      "from": "models/tenant.py",
+      "to": "models/tenant.py",
+      "type": "relates"
+    },
+    {
+      "from": "pipeline.py",
+      "to": "agents/change_impact.py",
+      "type": "relates"
+    },
+    {
+      "from": "pipeline.py",
+      "to": "agents/change_impact.py",
+      "type": "relates"
+    },
+    {
+      "from": "pipeline.py",
+      "to": "agents/change_impact.py",
+      "type": "relates"
+    },
+    {
+      "from": "pipeline.py",
+      "to": "agents/change_impact.py",
+      "type": "relates"
+    },
+    {
+      "from": "pipeline.py",
+      "to": "agents/change_impact.py",
+      "type": "relates"
+    },
+    {
+      "from": "pipeline.py",
+      "to": "agents/product_understanding.py",
+      "type": "relates"
+    },
+    {
+      "from": "pipeline.py",
+      "to": "agents/product_understanding.py",
+      "type": "relates"
+    },
+    {
+      "from": "pipeline.py",
+      "to": "agents/product_understanding.py",
+      "type": "relates"
+    },
+    {
+      "from": "pipeline.py",
+      "to": "agents/product_understanding.py",
+      "type": "relates"
+    },
+    {
+      "from": "pipeline.py",
+      "to": "agents/product_understanding.py",
+      "type": "relates"
+    },
+    {
+      "from": "pipeline.py",
+      "to": "cli_config.py",
+      "type": "relates"
+    },
+    {
+      "from": "pipeline.py",
+      "to": "context/context_bus.py",
+      "type": "relates"
+    },
+    {
+      "from": "pipeline.py",
+      "to": "context/context_bus.py",
+      "type": "relates"
+    },
+    {
+      "from": "pipeline.py",
+      "to": "context/context_bus.py",
+      "type": "relates"
+    },
+    {
+      "from": "pipeline.py",
+      "to": "context/context_bus.py",
+      "type": "relates"
+    },
+    {
+      "from": "pipeline.py",
+      "to": "models/client.py",
+      "type": "relates"
+    },
+    {
+      "from": "pipeline.py",
+      "to": "models/client.py",
+      "type": "relates"
+    },
+    {
+      "from": "pipeline.py",
+      "to": "models/client.py",
+      "type": "relates"
+    },
+    {
+      "from": "pipeline.py",
+      "to": "models/client.py",
+      "type": "relates"
+    },
+    {
+      "from": "pipeline.py",
+      "to": "pipeline.py",
+      "type": "relates"
+    },
+    {
+      "from": "pipeline.py",
+      "to": "pipeline.py",
+      "type": "relates"
+    },
+    {
+      "from": "pipeline.py",
+      "to": "pipeline.py",
+      "type": "relates"
+    },
+    {
+      "from": "pipeline.py",
+      "to": "pipeline.py",
+      "type": "relates"
+    },
+    {
+      "from": "pipeline.py",
+      "to": "pipeline.py",
+      "type": "relates"
+    },
+    {
+      "from": "pipeline.py",
+      "to": "pipeline.py",
+      "type": "relates"
+    },
+    {
+      "from": "pipeline.py",
+      "to": "pipeline.py",
+      "type": "relates"
+    },
+    {
+      "from": "pipeline.py",
+      "to": "pipeline.py",
+      "type": "relates"
+    },
+    {
+      "from": "pipeline.py",
+      "to": "pipeline.py",
+      "type": "relates"
+    },
+    {
+      "from": "pipeline.py",
+      "to": "pipeline.py",
+      "type": "relates"
+    },
+    {
+      "from": "pipeline.py",
+      "to": "pipeline.py",
+      "type": "relates"
+    },
+    {
+      "from": "pipeline.py",
+      "to": "pipeline.py",
+      "type": "relates"
+    },
+    {
+      "from": "pipeline.py",
+      "to": "pipeline.py",
+      "type": "relates"
+    },
+    {
+      "from": "pipeline.py",
+      "to": "pipeline.py",
+      "type": "relates"
+    },
+    {
+      "from": "pipeline.py",
+      "to": "pipeline.py",
+      "type": "relates"
+    },
+    {
+      "from": "pipeline.py",
+      "to": "pipeline.py",
+      "type": "relates"
+    },
+    {
+      "from": "pipeline.py",
+      "to": "pipeline.py",
+      "type": "relates"
+    },
+    {
+      "from": "pipeline.py",
+      "to": "pipeline.py",
+      "type": "relates"
+    },
+    {
+      "from": "pipeline.py",
+      "to": "pipeline.py",
+      "type": "relates"
+    },
+    {
+      "from": "prompts/change-impact-system.md",
+      "to": "prompts/change-impact-system.md",
+      "type": "relates"
+    },
+    {
+      "from": "prompts/change-impact-user-template.md",
+      "to": "prompts/change-impact-system.md",
+      "type": "relates"
+    },
+    {
+      "from": "prompts/change-impact-user-template.md",
+      "to": "prompts/change-impact-user-template.md",
+      "type": "relates"
+    },
+    {
+      "from": "prompts/change-impact-user-template.md",
+      "to": "prompts/change-impact-user-template.md",
+      "type": "relates"
+    },
+    {
+      "from": "prompts/change_impact/system.md",
+      "to": "prompts/change_impact/system.md",
+      "type": "relates"
+    },
+    {
+      "from": "prompts/change_impact/system.md",
+      "to": "prompts/change_impact/system.md",
+      "type": "relates"
+    },
+    {
+      "from": "prompts/change_impact/system.md",
+      "to": "prompts/change_impact/system.md",
+      "type": "relates"
+    },
+    {
+      "from": "prompts/change_impact/system.md",
+      "to": "prompts/change_impact/system.md",
+      "type": "relates"
+    },
+    {
+      "from": "prompts/change_impact/system.md",
+      "to": "prompts/change_impact/system.md",
+      "type": "relates"
+    },
+    {
+      "from": "prompts/change_impact/system.md",
+      "to": "prompts/change_impact/system.md",
+      "type": "relates"
+    },
+    {
+      "from": "prompts/change_impact/user_template.md",
+      "to": "prompts/change_impact/system.md",
+      "type": "relates"
+    },
+    {
+      "from": "prompts/change_impact/user_template.md",
+      "to": "prompts/change_impact/system.md",
+      "type": "relates"
+    },
+    {
+      "from": "prompts/change_impact/user_template.md",
+      "to": "prompts/change_impact/user_template.md",
+      "type": "relates"
+    },
+    {
+      "from": "prompts/change_impact/user_template.md",
+      "to": "prompts/change_impact/user_template.md",
+      "type": "relates"
+    },
+    {
+      "from": "tenant_registry.py",
+      "to": "models/tenant.py",
+      "type": "relates"
+    },
+    {
+      "from": "tenant_registry.py",
+      "to": "models/tenant.py",
+      "type": "relates"
+    },
+    {
+      "from": "tenant_registry.py",
+      "to": "models/tenant.py",
+      "type": "relates"
+    },
+    {
+      "from": "tenant_registry.py",
+      "to": "tenant_registry.py",
+      "type": "relates"
+    },
+    {
+      "from": "tenant_registry.py",
+      "to": "tenant_registry.py",
+      "type": "relates"
+    },
+    {
+      "from": "tenant_registry.py",
+      "to": "tenant_registry.py",
+      "type": "relates"
+    },
+    {
+      "from": "tenant_registry.py",
+      "to": "tenant_registry.py",
+      "type": "relates"
+    },
+    {
+      "from": "tenant_registry.py",
+      "to": "tenant_registry.py",
+      "type": "relates"
+    },
+    {
+      "from": "tenant_registry.py",
+      "to": "tenant_registry.py",
+      "type": "relates"
+    },
+    {
+      "from": "tenant_registry.py",
+      "to": "tenant_registry.py",
+      "type": "relates"
+    },
+    {
+      "from": "tenant_registry.py",
+      "to": "tenant_registry.py",
+      "type": "relates"
+    },
+    {
+      "from": "tenant_registry.py",
+      "to": "tenant_registry.py",
+      "type": "relates"
+    },
+    {
+      "from": "tenant_registry.py",
+      "to": "tenant_registry.py",
+      "type": "relates"
+    },
+    {
+      "from": "tenant_registry.py",
+      "to": "tenant_registry.py",
+      "type": "relates"
+    },
+    {
+      "from": "tenant_registry.py",
+      "to": "tenant_registry.py",
+      "type": "relates"
+    },
+    {
+      "from": "tenant_registry.py",
+      "to": "tenant_registry.py",
+      "type": "relates"
+    }
+  ],
+  "endpoints": [],
+  "entities": [
+    {
+      "name": "agent_core/models_init",
+      "file": "models/__init__.py",
+      "type": "entity",
+      "fields": []
+    },
+    {
+      "name": "agent_core/models_client",
+      "file": "models/client.py",
+      "type": "entity",
+      "fields": []
+    },
+    {
+      "name": "agent_core/models_client_llmconfig",
+      "file": "models/client.py",
+      "type": "entity",
+      "fields": []
+    },
+    {
+      "name": "agent_core/models_client_unifiedllmclient",
+      "file": "models/client.py",
+      "type": "entity",
+      "fields": []
+    },
+    {
+      "name": "agent_core/models_client_unifiedllmclient_init",
+      "file": "models/client.py",
+      "type": "entity",
+      "fields": []
+    },
+    {
+      "name": "agent_core/models_client_unifiedllmclient_call",
+      "file": "models/client.py",
+      "type": "entity",
+      "fields": []
+    },
+    {
+      "name": "agent_core/models_client_unifiedllmclient_call_with_retry",
+      "file": "models/client.py",
+      "type": "entity",
+      "fields": []
+    },
+    {
+      "name": "agent_core/models_client_py_any",
+      "file": "models/client.py",
+      "type": "entity",
+      "fields": []
+    },
+    {
+      "name": "agent_core/response",
+      "file": "models/client.py",
+      "type": "entity",
+      "fields": []
+    },
+    {
+      "name": "agent_core/models_client_unifiedllmclient_call_fireworks",
+      "file": "models/client.py",
+      "type": "entity",
+      "fields": []
+    },
+    {
+      "name": "agent_core/models_client_unifiedllmclient_call_openai",
+      "file": "models/client.py",
+      "type": "entity",
+      "fields": []
+    },
+    {
+      "name": "agent_core/models_client_unifiedllmclient_call_anthropic",
+      "file": "models/client.py",
+      "type": "entity",
+      "fields": []
+    },
+    {
+      "name": "agent_core/models_client_rationale_24",
+      "file": "models/client.py",
+      "type": "entity",
+      "fields": []
+    },
+    {
+      "name": "agent_core/models_client_rationale_30",
+      "file": "models/client.py",
+      "type": "entity",
+      "fields": []
+    },
+    {
+      "name": "agent_core/models_client_rationale_46",
+      "file": "models/client.py",
+      "type": "entity",
+      "fields": []
+    },
+    {
+      "name": "agent_core/models_providers",
+      "file": "models/providers.py",
+      "type": "entity",
+      "fields": []
+    },
+    {
+      "name": "agent_core/models_providers_get_fireworks_default_config",
+      "file": "models/providers.py",
+      "type": "entity",
+      "fields": []
+    },
+    {
+      "name": "agent_core/models_providers_py_llmconfig",
+      "file": "models/providers.py",
+      "type": "entity",
+      "fields": []
+    },
+    {
+      "name": "agent_core/models_providers_get_openai_default_config",
+      "file": "models/providers.py",
+      "type": "entity",
+      "fields": []
+    },
+    {
+      "name": "agent_core/models_providers_get_anthropic_default_config",
+      "file": "models/providers.py",
+      "type": "entity",
+      "fields": []
+    },
+    {
+      "name": "agent_core/models_providers_create_config_from_dict",
+      "file": "models/providers.py",
+      "type": "entity",
+      "fields": []
+    },
+    {
+      "name": "agent_core/models_providers_py_any",
+      "file": "models/providers.py",
+      "type": "entity",
+      "fields": []
+    },
+    {
+      "name": "agent_core/models_providers_rationale_45",
+      "file": "models/providers.py",
+      "type": "entity",
+      "fields": []
+    },
+    {
+      "name": "agent_core/models_tenant",
+      "file": "models/tenant.py",
+      "type": "entity",
+      "fields": []
+    },
+    {
+      "name": "agent_core/models_tenant_azureenvironment",
+      "file": "models/tenant.py",
+      "type": "entity",
+      "fields": []
+    },
+    {
+      "name": "agent_core/models_tenant_awsenvironment",
+      "file": "models/tenant.py",
+      "type": "entity",
+      "fields": []
+    },
+    {
+      "name": "agent_core/models_tenant_gcpenvironment",
+      "file": "models/tenant.py",
+      "type": "entity",
+      "fields": []
+    },
+    {
+      "name": "agent_core/models_tenant_tenantenvironment",
+      "file": "models/tenant.py",
+      "type": "entity",
+      "fields": []
+    },
+    {
+      "name": "agent_core/models_tenant_tenantconfig",
+      "file": "models/tenant.py",
+      "type": "entity",
+      "fields": []
+    },
+    {
+      "name": "agent_core/models_tenant_rationale_29",
+      "file": "models/tenant.py",
+      "type": "entity",
+      "fields": []
+    },
+    {
+      "name": "agent_core/models_tenant_rationale_39",
+      "file": "models/tenant.py",
+      "type": "entity",
+      "fields": []
+    }
+  ]
+}
