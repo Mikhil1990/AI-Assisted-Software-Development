@@ -8,10 +8,11 @@ from pathlib import Path
 from typing import List, Tuple
 
 from agent_core.context.context_bus import ContextBus
-from agent_core.models.client import UnifiedLLMClient
 from agent_core.models.providers import create_config_from_dict
 from agent_core.agents.product_understanding import ProductUnderstandingAgent
 from agent_core.agents.change_impact import ChangeImpactAnalysisAgent
+from agent_core.agents.incident_learning import IncidentLearningAgent
+from agent_core.agents.code_correction import CodeCorrectionAgent
 from agent_core.agents.pr_review import PRReviewAgent
 from agent_core.agents.deployment import DeploymentAgent
 from agent_core.integrations.github_pr import (
@@ -20,7 +21,7 @@ from agent_core.integrations.github_pr import (
     resolve_local_repo_path,
 )
 from agent_core.git_context import format_no_diff_help, resolve_impact_diff
-from agent_core.cli_config import load_config, truncate_diff
+from agent_core.cli_config import build_llm_client, config_has_credentials, load_config, truncate_diff
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 logger = logging.getLogger("agent_core.cli")
@@ -69,7 +70,7 @@ def cmd_review(args: argparse.Namespace) -> int:
     )
 
     config = load_config(repo_root)
-    llm_client = UnifiedLLMClient(config)
+    llm_client = build_llm_client(config)
 
     if args.dry_run:
         print("=== DRY RUN — PR REVIEW ===")
@@ -81,7 +82,7 @@ def cmd_review(args: argparse.Namespace) -> int:
         print(f"Related files: {context.product_understanding.related_files if context.product_understanding else []}")
         return 0
 
-    if not config.api_key:
+    if not config_has_credentials(config):
         print("Error: LLM API key not found in environment or config files.", file=sys.stderr)
         return 1
 
@@ -135,11 +136,15 @@ def cmd_impact(args: argparse.Namespace) -> int:
     )
 
     config = load_config(repo_root)
-    llm_client = UnifiedLLMClient(config)
+    llm_client = build_llm_client(config)
 
     logger.info("Running Product Understanding Agent...")
     pu_agent = ProductUnderstandingAgent(llm_client)
     pu_agent.execute(context)
+
+    logger.info("Running Incident Learning Agent...")
+    incident_agent = IncidentLearningAgent()
+    incident_agent.execute(context)
 
     if args.dry_run:
         print("=== DRY RUN — CHANGE IMPACT ===")
@@ -147,9 +152,11 @@ def cmd_impact(args: argparse.Namespace) -> int:
         if diff_meta.get("fork_parent"):
             print(f"Fork parent: {diff_meta['fork_parent']}")
         print(f"Modified files: {context.modified_files}")
+        if context.past_incidents:
+            print(f"Past incidents cited: {[i.title for i in context.past_incidents]}")
         return 0
 
-    if not config.api_key:
+    if not config_has_credentials(config):
         print("Error: LLM API key not found in environment or config files.", file=sys.stderr)
         return 1
 
@@ -169,6 +176,88 @@ def cmd_impact(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_correct(args: argparse.Namespace) -> int:
+    """Run the closed loop (Product Understanding -> Incident Learning -> Change Impact ->
+    Code Correction) on a local checkout, proposing a safeguard PR when a past incident
+    is implicated."""
+    repo_root = Path(args.repo_path).resolve()
+    diff, modified_files, diff_meta = resolve_impact_diff(
+        repo_root,
+        base_branch=args.base,
+        local_mode=args.local,
+        head_branch=args.head,
+        pr_number=args.pr,
+    )
+
+    if not modified_files:
+        print(format_no_diff_help(diff_meta))
+        return 0
+
+    diff = truncate_diff(diff)
+    context = ContextBus(
+        git_diff=diff,
+        modified_files=modified_files,
+        metadata={"repo_root": str(repo_root), "diff": diff_meta},
+    )
+
+    config = load_config(repo_root)
+    llm_client = build_llm_client(config)
+
+    logger.info("Running Product Understanding Agent...")
+    pu_agent = ProductUnderstandingAgent(llm_client)
+    pu_agent.execute(context)
+
+    logger.info("Running Incident Learning Agent...")
+    incident_agent = IncidentLearningAgent()
+    incident_agent.execute(context)
+
+    if not context.past_incidents:
+        print("No past incidents implicated by this diff; nothing to correct.")
+        return 0
+
+    if not config_has_credentials(config):
+        print("Error: LLM API key not found in environment or config files.", file=sys.stderr)
+        return 1
+
+    logger.info("Running Change Impact Analysis Agent...")
+    cia_agent = ChangeImpactAnalysisAgent(llm_client)
+    cia_agent.execute(context)
+
+    print("\n=== CHANGE IMPACT REPORT ===\n")
+    print(context.change_impact_report or "No report generated.")
+
+    logger.info("Running Code Correction Agent...")
+    correction_agent = CodeCorrectionAgent(
+        llm_client,
+        test_command=args.test_command,
+        dry_run=args.dry_run,
+    )
+    correction_agent.execute(context)
+
+    result = context.code_correction
+    print("\n=== CODE CORRECTION ===\n")
+    if not result:
+        print("No result produced.")
+        return 1
+
+    print(f"Status: {result.status}")
+    if result.detail:
+        print(result.detail)
+    if result.patch:
+        print("\n--- Proposed patch ---\n")
+        print(result.patch)
+    if result.explanation:
+        print("\n--- Explanation ---\n")
+        print(result.explanation)
+    if result.test_output:
+        print("\n--- Test output (tail) ---\n")
+        print(result.test_output)
+    if result.pr_url:
+        print(f"\nPR opened: {result.pr_url}")
+
+    return 0 if result.status in ("dry_run", "proposed", "skipped_no_incident", "no_patch_proposed") else 1
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Central Agent Platform CLI",
@@ -176,7 +265,8 @@ def main() -> int:
             "Phase 0 entry points:\n"
             "  review  — offline PR review from a PR link\n"
             "  deploy  — onboard a repo from a GitHub URL\n"
-            "  impact  — change impact on a local checkout (CI mode)"
+            "  impact  — change impact on a local checkout (CI mode)\n"
+            "  correct — propose a safeguard PR when a diff hits a past incident"
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -213,6 +303,35 @@ def main() -> int:
     impact_parser.add_argument("--repo-path", default=".", help="Path to target repository")
     impact_parser.add_argument("--output", default="impact-report.md", help="Output report file path")
     impact_parser.set_defaults(func=cmd_impact)
+
+    correct_parser = subparsers.add_parser(
+        "correct", help="Propose a safeguard PR when a diff is flagged against a past incident"
+    )
+    correct_parser.add_argument("--local", action="store_true", help="Local mode (diff vs HEAD)")
+    correct_parser.add_argument("--base", default="main", help="Base branch on your fork (PR target)")
+    correct_parser.add_argument(
+        "--head",
+        help="Head branch to analyze vs --base (e.g. test/breaking-change). Use when still on main.",
+    )
+    correct_parser.add_argument(
+        "--pr",
+        type=int,
+        metavar="NUMBER",
+        help="Analyze an open PR on this fork via gh (e.g. --pr 3)",
+    )
+    correct_parser.add_argument("--repo-path", default=".", help="Path to target repository")
+    correct_parser.add_argument(
+        "--test-command",
+        nargs="+",
+        help="Sandbox test command to run on the proposed patch before opening a PR "
+        "(required to open a PR; without it the patch is generated but not applied)",
+    )
+    correct_parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Generate and print the proposed patch only; no branch/apply/tests/PR",
+    )
+    correct_parser.set_defaults(func=cmd_correct)
 
     args = parser.parse_args()
     return args.func(args)

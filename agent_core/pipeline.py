@@ -10,7 +10,7 @@ from agent_core.agents.change_impact import ChangeImpactAnalysisAgent
 from agent_core.agents.product_understanding import ProductUnderstandingAgent
 from agent_core.cli_config import truncate_diff
 from agent_core.context.context_bus import ContextBus
-from agent_core.models.client import UnifiedLLMClient
+from agent_core.models.client import LLMClient
 
 logger = logging.getLogger(__name__)
 
@@ -49,7 +49,7 @@ def prepare_tenant_artifacts(
 
 def run_change_impact_pipeline(
     context: ContextBus,
-    llm_client: UnifiedLLMClient,
+    llm_client: LLMClient,
     map_path: Optional[Path] = None,
     rules_path: Optional[Path] = None,
 ) -> str:

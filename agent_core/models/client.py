@@ -1,10 +1,23 @@
 import time
 import logging
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Protocol, runtime_checkable
 from pydantic import BaseModel, Field
 import requests
 
 logger = logging.getLogger(__name__)
+
+
+@runtime_checkable
+class LLMClient(Protocol):
+    """Structural type satisfied by both UnifiedLLMClient and ClaudeAgentSDKClient.
+
+    Agents depend on this, not a concrete client class, so the LLM engine (legacy
+    provider HTTP calls vs. the Claude Agent SDK) can be swapped via config alone.
+    """
+
+    config: Any
+
+    def call(self, system_prompt: str, user_content: str) -> str: ...
 
 
 class LLMConfig(BaseModel):

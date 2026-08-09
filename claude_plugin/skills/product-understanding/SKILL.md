@@ -1,0 +1,59 @@
+---
+name: product-understanding
+description: "Use when you need scoped architectural context (dependency graph + product rules) for a set of changed files in a repo onboarded via agent-cli deploy — e.g. before reviewing a diff, or when another skill (change-impact) needs this context as an input. Requires codebase-map.json and constitution/product/product-rules.md to already exist in the target repo."
+disable-model-invocation: false
+---
+
+# Product Understanding
+
+Resolves scoped architectural metadata and product rules for a set of modified files in
+a repo that has already been onboarded (`agent-cli deploy --repo-url ...` — produces
+`codebase-map.json` via `tools/graphify/` and `constitution/product/product-rules.md`).
+
+This skill wraps `agent_core/agents/product_understanding.py` directly — no LLM call, no
+API key required. It is the context supplier the `change-impact` skill depends on, and can
+also be invoked standalone.
+
+## What it does
+
+1. Loads `codebase-map.json` (dependency graph: files, endpoints, entities, edges) and
+   `constitution/product/product-rules.md` from the target repo.
+2. Traces 1-hop and 2-hop dependencies of the given modified files through the graph.
+3. Filters the graph down to endpoints/entities/edges relevant to the modified + related files.
+4. Extracts product rules that apply to those files.
+5. Prints the result as JSON (`ProductUnderstandingContext`: `modified_files`,
+   `related_files`, `edges`, `endpoints`, `entities`, `rules`).
+
+## Usage
+
+Run the bundled script with the repo path and the list of modified files (repo-relative,
+e.g. from `git diff --name-only`):
+
+```bash
+python3 ${CLAUDE_PLUGIN_ROOT}/skills/product-understanding/scripts/run_pu.py \
+  --repo-path /path/to/onboarded/repo \
+  --files src/Services/Ordering/OrderService.cs src/Services/Ordering/OrderDto.cs
+```
+
+Optional overrides if the map/rules files aren't in their default locations:
+
+```bash
+  --map-path /path/to/codebase-map.json \
+  --rules-path /path/to/product-rules.md
+```
+
+## When the repo hasn't been onboarded
+
+If `codebase-map.json` or `product-rules.md` don't exist at the default paths
+(`<repo-path>/codebase-map.json`, `<repo-path>/constitution/product/product-rules.md`),
+the script will raise a file-not-found error. Tell the user to run
+`uv run agent-cli deploy --repo-url <url>` first, or pass `--map-path`/`--rules-path`
+explicitly if the artifacts live elsewhere.
+
+## Output
+
+Print the JSON result and summarize it in prose: which files are related (not just
+modified), which endpoints/entities are in the blast radius, and which product rules
+apply. This is normally consumed as input context, not a final report — if the user
+just wants this context to feed a diff review, prefer the `change-impact` skill instead,
+which runs this automatically as its first step.

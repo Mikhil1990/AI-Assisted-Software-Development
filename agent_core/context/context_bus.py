@@ -11,13 +11,38 @@ class ProductUnderstandingContext(BaseModel):
     rules: List[str] = Field(default_factory=list)
 
 
+class IncidentRecord(BaseModel):
+    title: str
+    date: str = ""
+    severity: str = ""
+    summary: str = ""
+    files: List[str] = Field(default_factory=list)
+    commit: str = ""
+    postmortem_path: str = ""
+    matched_files: List[str] = Field(default_factory=list)
+
+
+class CodeCorrectionResult(BaseModel):
+    status: str  # skipped_no_incident | no_patch_proposed | dry_run | apply_failed | tests_failed | proposed
+    branch: str = ""
+    patch: str = ""
+    explanation: str = ""
+    test_command: List[str] = Field(default_factory=list)
+    tests_passed: Optional[bool] = None
+    test_output: str = ""
+    pr_url: str = ""
+    detail: str = ""
+
+
 class ContextBus(BaseModel):
     """Unified Context Bus for structured context sharing between agents."""
 
     git_diff: str = ""
     modified_files: List[str] = Field(default_factory=list)
     product_understanding: Optional[ProductUnderstandingContext] = None
+    past_incidents: List[IncidentRecord] = Field(default_factory=list)
     change_impact_report: Optional[str] = None
+    code_correction: Optional[CodeCorrectionResult] = None
     metadata: Dict[str, Any] = Field(default_factory=dict)
 
     def to_json(self) -> str:

@@ -23,3 +23,6 @@ tools/graphify/.venv/
 pyproject.toml
 uv.lock
 uv.lock.json
+
+# Vendored tool (own git repo, not part of this project's history)
+tools/graphify/

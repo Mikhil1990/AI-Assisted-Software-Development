@@ -3,7 +3,7 @@ from typing import List, Optional
 from agent_core.agents.base import BaseAgent
 from agent_core.context.context_bus import ContextBus, ProductUnderstandingContext
 from agent_core.context.codebase_map import CodebaseMap, ProductRules
-from agent_core.models.client import UnifiedLLMClient
+from agent_core.models.client import LLMClient
 
 
 class ProductUnderstandingAgent(BaseAgent):
@@ -15,7 +15,7 @@ class ProductUnderstandingAgent(BaseAgent):
 
     def __init__(
         self,
-        llm_client: Optional[UnifiedLLMClient] = None,
+        llm_client: Optional[LLMClient] = None,
         map_path: Optional[Path] = None,
         rules_path: Optional[Path] = None,
     ):

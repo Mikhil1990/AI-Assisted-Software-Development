@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Optional
 from agent_core.agents.base import BaseAgent
 from agent_core.context.context_bus import ContextBus
-from agent_core.models.client import UnifiedLLMClient
+from agent_core.models.client import LLMClient
 
 logger = logging.getLogger(__name__)
 
@@ -16,6 +16,7 @@ Rules:
 - Trace blast radius using provided edges, endpoints, and entities — do not invent files not in context.
 - Flag breaking changes to DTOs, domain aggregates, schemas, API contracts, and integration events.
 - Assign severity: 🔴 High (breaking API/contract/events/database schemas), 🟡 Medium (behavior change, non-breaking API), 🟢 Low (cosmetic/docs/refactoring).
+- If past incidents are provided, and any of their files overlap the diff or blast radius, cite them by title/date in Recommended Actions (e.g. "Last time this changed, it caused ... — recommend ...") and raise severity if the diff touches an incident's root-cause files without addressing its recommended safeguard.
 - Be concise; prefer bullet lists over prose.
 - Required sections (use these exact headings):
   ## Summary
@@ -36,6 +37,10 @@ DEFAULT_USER_TEMPLATE = """Analyze the following change for blast radius.
 
 {{PU_CONTEXT}}
 
+## Past incidents touching this code (may be empty)
+
+{{PAST_INCIDENTS}}
+
 Produce the Markdown report using the required section headings from your system instructions.
 """
 
@@ -47,7 +52,7 @@ class ChangeImpactAnalysisAgent(BaseAgent):
     radius and downstream impacts of code changes.
     """
 
-    def __init__(self, llm_client: UnifiedLLMClient, prompt_dir: Optional[Path] = None):
+    def __init__(self, llm_client: LLMClient, prompt_dir: Optional[Path] = None):
         super().__init__(llm_client)
         self.prompt_dir = prompt_dir
 
@@ -80,8 +85,15 @@ class ChangeImpactAnalysisAgent(BaseAgent):
 
         # 2. Format user content
         pu_context_json = context.product_understanding.model_dump_json(indent=2)
-        user_content = user_template.replace("{{DIFF}}", context.git_diff).replace(
-            "{{PU_CONTEXT}}", pu_context_json
+        past_incidents_json = (
+            "\n".join(record.model_dump_json(indent=2) for record in context.past_incidents)
+            if context.past_incidents
+            else "(none)"
+        )
+        user_content = (
+            user_template.replace("{{DIFF}}", context.git_diff)
+            .replace("{{PU_CONTEXT}}", pu_context_json)
+            .replace("{{PAST_INCIDENTS}}", past_incidents_json)
         )
 
         # 3. Call LLM

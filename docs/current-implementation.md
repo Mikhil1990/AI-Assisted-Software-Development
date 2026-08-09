@@ -33,12 +33,47 @@ Deferred out of this wedge deliberately: PR Review Agent (redundant with Change 
 | GitHub App auth | All GitHub-facing agents | ✅ have | `agent_core/integrations/github_app.py` |
 | Git log/blame/diff (local) | Product Understanding, Incident Learning | ✅ have | `agent_core/git_context.py` |
 | Codebase knowledge graph | Product Understanding | ✅ have | `tools/graphify/`, `scripts/graphify_to_codebase_map.py`, `codebase-map.json` |
-| Claude Agent SDK (agent runtime) | All four agents | ⬜ need to build | Replaces/extends `UnifiedLLMClient` in `agent_core/models/` — this is the new execution engine, not the current provider-agnostic LLM client |
-| Claude Code plugin (`.claude-plugin/plugin.json` + `skills/`) | All four agents | ⬜ need to build | See "Claude Code plugin structure" below. **Correction:** the vendored `tools/graphify/graphify/skill.md` is *not* a valid reference — it has no `plugin.json`/`.claude-plugin/`, so it isn't packaged as an installable plugin, only a loose skill file. Its `SKILL.md` frontmatter format is still a fine content reference; the packaging around it is not. |
-| Postmortem ingestion (MVP: local markdown folder) | Incident Learning | ⬜ need to build | Start with a folder of postmortem docs, not a live incident-tool API |
+| Claude Agent SDK (agent runtime) | All four agents | ✅ have | `agent_core/models/agent_sdk_client.py` (`ClaudeAgentSDKClient`) implements the same `LLMClient` protocol (`agent_core/models/client.py`) as the legacy `UnifiedLLMClient`, backed by `claude_agent_sdk.query()` (spawns the `claude` CLI, single-shot/tool-free calls). `agent_core/cli_config.py::load_config` now defaults every `agent-cli` command to this engine; `AGENT_LLM_PROVIDER=fireworks/openai/anthropic` (or `llm.provider` in `config/local.json`) opts back into the legacy direct-HTTP `UnifiedLLMClient`. All four agents (`BaseAgent` subclasses) take the protocol type, so either engine is a drop-in swap via config alone — no agent code depends on a concrete client class. |
+| Claude Code plugin (`.claude-plugin/plugin.json` + `skills/`) | All four agents | ⚠️ partial | `claude_plugin/` now has all four skills (`product-understanding`, `change-impact`, `incident-learning`, `code-correction`) wrapping existing agent code, which itself now runs on the Claude Agent SDK by default (see the row above). `change-impact`/`code-correction` still shell out to `agent-cli` as a subprocess rather than calling the agents natively via the SDK's tool/subagent primitives, and the plugin is not yet published/installed anywhere real. **Correction:** the vendored `tools/graphify/graphify/skill.md` is *not* a valid reference — it has no `plugin.json`/`.claude-plugin/`, so it isn't packaged as an installable plugin, only a loose skill file. Its `SKILL.md` frontmatter format is still a fine content reference; the packaging around it is not. |
+| Postmortem ingestion (MVP: local markdown folder) | Incident Learning | ✅ have | `agent_core/agents/incident_learning.py` — reads `<repo>/incidents/*.md`, resolves files via frontmatter or `git show --name-only <commit>` |
 | PagerDuty / Opsgenie / Azure Monitor API | Incident Learning | ⬜ deferred | Only needed once a customer wants live incident ingestion instead of pasted postmortems |
-| Branch/PR creation + sandbox test runner | Code Correction | ⬜ need to build | Patch validation before opening a fix PR — safety-critical, must run tests before proposing |
+| Branch/PR creation + sandbox test runner | Code Correction | ✅ have | `agent_core/agents/code_correction.py` — generates a patch via LLM, applies it on a new branch, runs a caller-supplied `--test-command`, and only pushes + opens a PR (`gh pr create`) if it exits 0. Never merges. `--test-command` is required for anything past `--dry-run`. |
 | Constitution store (lightweight) | Change Impact, Code Correction | ✅ have (minimal) | `constitution/` markdown files already exist; no full CMS needed for this wedge |
+
+### Connectors not yet built (beyond the wedge's four-agent loop)
+
+The table above covers what the current closed loop needs. These are gaps the loop
+doesn't need to prove the concept, but that block it from running against a real team's
+actual tools instead of a GitHub-only demo repo. Tracked here so they aren't lost, not
+because they're scheduled next — see "How to apply" in the wedge memory / discuss with
+the user before picking one up.
+
+| Category | Examples | Used by (would be) | Status | Notes |
+|----------|----------|---------------------|--------|-------|
+| Alternate git providers | Azure DevOps, GitLab, Bitbucket | Change Impact, Code Correction | ⬜ not started | `objective.md` sketches the GitHub→ADO adapter mapping (trigger/diff-fetch/output/CI); no GitLab/Bitbucket mapping exists yet. Everything in `agent_core/integrations/` is GitHub-shaped (`gh` CLI, GitHub REST). |
+| Documentation / knowledge sources | Confluence, Notion, Google Docs/Drive, SharePoint | Product Understanding, Constitution Management | ⬜ not started | Product Understanding and the constitution only read local markdown (`constitution/product/product-rules.md`) in the repo today. No connector pulls specs/ADRs from where teams actually keep them. `product-understanding-agent.md` names "docs" as a future ingestion source but nothing implements it. |
+| Incident / observability sources | PagerDuty, Opsgenie, Azure Monitor, Sentry, Datadog | Incident Learning | ⬜ deferred | Incident Learning only reads local `incidents/*.md`; live ingestion is intentionally deferred until a customer needs it (see connectors table above). |
+| Ticketing / project management | Jira, Azure DevOps Boards, Linear | Code Correction (PR↔ticket linkage), Feature Planning (deferred agent) | ⬜ not started | Code Correction's PRs currently have no link back to a ticket/issue. |
+| Notification / approval routing | Slack, Teams, email | Agent Human Platform (approval inbox) | ⬜ not started | `agent_human/` is `__init__.py` only. A Code Correction PR today is approved/rejected as an ordinary GitHub PR — no routing, no SLA tracking, no audit beyond GitHub's own history. |
+| Secrets management | Vault, AWS Secrets Manager, Azure Key Vault | All GitHub-App/LLM-key-holding agents | ⬜ not started | Currently env vars + `config/local.json` + a GitHub App private key on disk. Acceptable for solo-dev/wedge use, a real gap once multi-tenant. |
+| Sandboxed test execution | Container/VM isolation for `--test-command` | Code Correction | ⬜ not started | `code-correction-agent.md`'s checklist calls for a "sandbox test runner"; what's implemented runs the test command directly in the live repo checkout on a branch, not in an isolated environment. Fine for a solo repo, a real risk once an LLM-authored patch's test command runs with full local privileges against untrusted diffs. |
+
+### Backend / UI — does not exist yet
+
+Everything today is CLI (`agent-cli ...`) or Claude Code skills; there is no server, API, or
+dashboard on top of any of it. This is a deliberate wedge decision (see "Direction" above —
+"no dashboard... required to prove the concept"), not an oversight, but the concrete gap is:
+
+- `agent_human/` — `__init__.py` only. No approval inbox, no escalation router, no
+  supervision console, no RBAC. A Code Correction PR is approved/rejected as an ordinary
+  GitHub PR today; there is no in-house approval workflow layered on top.
+- `agent_monitoring/` — `history.py` only (an append-only JSONL audit log via
+  `AgentHistoryEngine`). Nothing reads it back — no API, no UI, no query layer. Seeing what
+  an agent did means opening the JSONL file directly.
+- No way to browse past incidents, the context bus, or a Change Impact / Code Correction run
+  without reading raw JSON/Markdown output from the CLI.
+
+Full specs for what these would eventually become: [agent-human-platform.md](components/agent-human-platform.md), [agent-monitoring-platform.md](components/agent-monitoring-platform.md).
 
 ### Claude Code plugin structure
 
@@ -85,7 +120,7 @@ claude_plugin/                        # new top-level dir, sibling to agent_core
 | 02 Codebase Graph | `codebase-map.json` from graphify | `scripts/graphify_to_codebase_map.py`, `agent_core/context/codebase_map.py` | ✅ |
 | 03 Product Constitution | `product-rules.md` in repo | `bootstrap_repo.py` + eShop template | ✅ |
 | 04 Victim Branch | `test/breaking-change` demo PR | `bootstrap_repo.py` victim branch step | ✅ |
-| 05 Local Script Runner | `agent-cli review`, `impact`, `deploy` | `agent_core/cli.py`, agents, `UnifiedLLMClient` | ✅ |
+| 05 Local Script Runner | `agent-cli review`, `impact`, `deploy` | `agent_core/cli.py`, agents, `ClaudeAgentSDKClient`/`UnifiedLLMClient` (`cli_config.build_llm_client`) | ✅ |
 | 06 CI Trigger | Model A (Actions) + Model B (webhook) | `github_action/`, `cloud_deployment/agent_serverless/adapters/azure_functions.py` | ⚠️ |
 | — Agent History | Audit trail per run | `agent_monitoring/history.py` (JSONL) | ✅ |
 | — Tenant registry | Multi-repo routing (JSON stub) | `agent_core/tenant_registry.py`, `config/tenants.example.json` | ⚠️ |
@@ -151,13 +186,15 @@ claude_plugin/                        # new top-level dir, sibling to agent_core
 
 | Area | Status |
 |------|--------|
-| **Incident Learning + Code Correction** | **Now the near-term priority** — pulled forward from Phase 3 as part of the Claude Code ecosystem wedge above |
-| Claude Agent SDK integration + Claude Code skill packaging | Now the near-term priority — new build, see connectors table above |
+| **Incident Learning + Code Correction** | **✅ Done** — four-agent closed loop is code-complete; see connectors table above. |
+| Claude Agent SDK integration for the loop | **✅ Done** — `agent_core`'s LLM engine defaults to the Claude Agent SDK (see connectors table above). Still open: `change-impact`/`code-correction` skills invoke it via an `agent-cli` subprocess rather than calling agents natively through the SDK's own tool/subagent primitives — a packaging change, not a capability gap. |
+| Alternate git providers, doc/knowledge sources (Confluence/Notion/etc.), ticketing, notifications, secrets management, sandboxed test execution | Not started — see "Connectors not yet built" above |
+| Backend / UI (approval inbox, supervision console, run history viewer) | Not started — see "Backend / UI — does not exist yet" above |
 | VS Code extension (Case 2 IDE path) | Deferred — Phase 1 Spec 08 |
 | AWS Lambda / GCP adapters | Deferred — Phase 1 Spec 09 |
 | Orchestrator + evaluation engine | Deferred — grows out of the wedge once it has real users, not a prerequisite |
 | Multi-tenant production registry | Deferred — Spec 10 |
 | Feature Planning / Build (Cases 4–5) | Deferred — Phase 2, deliberately excluded from the wedge (most crowded ground, highest solo-build risk) |
-| Tenant + platform human inboxes | Deferred — Platform 3 |
+| Tenant + platform human inboxes | Deferred — Platform 3, tracked in detail under "Backend / UI" above |
 
 See [implementation-plan.md](implementation-plan.md) for the full phase roadmap (still the longer-term SaaS reference; the wedge above reorders near-term priority within it).

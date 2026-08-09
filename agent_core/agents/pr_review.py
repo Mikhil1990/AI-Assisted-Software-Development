@@ -2,7 +2,7 @@ from agent_core.agents.base import BaseAgent
 from agent_core.agents.product_understanding import ProductUnderstandingAgent
 from agent_core.agents.change_impact import ChangeImpactAnalysisAgent
 from agent_core.context.context_bus import ContextBus
-from agent_core.models.client import UnifiedLLMClient
+from agent_core.models.client import LLMClient
 
 
 class PRReviewAgent(BaseAgent):
@@ -14,7 +14,7 @@ class PRReviewAgent(BaseAgent):
     3. Formats a constitution-aware PR review with merge recommendation
     """
 
-    def __init__(self, llm_client: UnifiedLLMClient):
+    def __init__(self, llm_client: LLMClient):
         super().__init__(llm_client)
         self._pu_agent = ProductUnderstandingAgent(llm_client)
         self._cia_agent = ChangeImpactAnalysisAgent(llm_client)
