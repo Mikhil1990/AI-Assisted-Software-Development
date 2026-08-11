@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{% block title %}Agent Monitoring{% endblock %}</title>
+<style>
+  body { font-family: -apple-system, Segoe UI, sans-serif; margin: 0; background: #0f1115; color: #e6e6e6; }
+  header { padding: 1rem 1.5rem; border-bottom: 1px solid #2a2d34; display: flex; gap: 1.5rem; align-items: center; }
+  header a { color: #9cc8ff; text-decoration: none; font-weight: 600; }
+  header a:hover { text-decoration: underline; }
+  main { padding: 1.5rem; max-width: 1000px; margin: 0 auto; }
+  table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+  th, td { text-align: left; padding: 0.5rem 0.75rem; border-bottom: 1px solid #2a2d34; font-size: 0.9rem; }
+  th { color: #9aa0aa; font-weight: 600; text-transform: uppercase; font-size: 0.75rem; }
+  tr:hover { background: #171a20; }
+  a.row-link { color: #e6e6e6; text-decoration: none; }
+  .status { padding: 0.15rem 0.5rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; }
+  .status-succeeded, .status-approved, .status-reached { background: #113d24; color: #6fdc9c; }
+  .status-failed, .status-rejected, .status-apply_failed { background: #421515; color: #ff9d9d; }
+  .status-running, .status-pending, .status-pending_approval { background: #3a3210; color: #f0cc6c; }
+  .status-skipped { background: #23262d; color: #9aa0aa; }
+  pre { background: #171a20; padding: 1rem; border-radius: 6px; overflow-x: auto; font-size: 0.85rem; }
+  form.inline { display: inline-block; margin-right: 0.5rem; }
+  button { background: #2a5adf; color: white; border: none; border-radius: 4px; padding: 0.4rem 0.9rem; cursor: pointer; font-size: 0.85rem; }
+  button.reject { background: #a02e2e; }
+  textarea { width: 100%; min-height: 3rem; background: #171a20; color: #e6e6e6; border: 1px solid #2a2d34; border-radius: 4px; padding: 0.5rem; font-family: inherit; }
+  .card { background: #171a20; border: 1px solid #2a2d34; border-radius: 8px; padding: 1rem 1.25rem; margin-bottom: 1rem; }
+  .empty { color: #9aa0aa; padding: 2rem 0; text-align: center; }
+  .pipeline { display: flex; align-items: center; gap: 0; margin: 1rem 0; }
+  .pipeline .stage { padding: 0.5rem 0.9rem; border-radius: 6px; font-size: 0.8rem; font-weight: 600; white-space: nowrap; }
+  .pipeline .arrow { color: #4a4f59; margin: 0 0.4rem; }
+</style>
+</head>
+<body>
+<header>
+  <a href="/">Runs</a>
+  <a href="/approvals">Approvals</a>
+</header>
+<main>
+{% block content %}{% endblock %}
+</main>
+</body>
+</html>

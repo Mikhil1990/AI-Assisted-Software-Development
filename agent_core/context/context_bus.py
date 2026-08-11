@@ -9,6 +9,7 @@ class ProductUnderstandingContext(BaseModel):
     endpoints: List[Dict[str, Any]] = Field(default_factory=list)
     entities: List[Dict[str, Any]] = Field(default_factory=list)
     rules: List[str] = Field(default_factory=list)
+    synced_docs: List[Dict[str, str]] = Field(default_factory=list)
 
 
 class IncidentRecord(BaseModel):
@@ -23,7 +24,7 @@ class IncidentRecord(BaseModel):
 
 
 class CodeCorrectionResult(BaseModel):
-    status: str  # skipped_no_incident | no_patch_proposed | dry_run | apply_failed | tests_failed | proposed
+    status: str  # skipped_no_incident | no_patch_proposed | dry_run | pending_patch_approval | apply_failed | tests_failed | proposed
     branch: str = ""
     patch: str = ""
     explanation: str = ""

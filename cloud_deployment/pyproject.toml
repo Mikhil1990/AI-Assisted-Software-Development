@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=61.0.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agent-platform-cloud"
+version = "0.1.0"
+description = "Cloud deployment adapters and serverless framework for the agent platform"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    # Requires agent-platform core package to be installed in the environment
+]
+
+[tool.setuptools]
+packages = ["agent_serverless"]

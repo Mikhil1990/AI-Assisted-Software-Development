@@ -1,4 +1,4 @@
-This is how we frame the platform at a **long-term** level — the full ~20-agent, multi-cloud vision. It is **not** the near-term build spec. For what to actually build right now, see [current-implementation.md § Direction: Claude Code ecosystem wedge](current-implementation.md#direction-claude-code-ecosystem-wedge-current-priority): a four-agent closed loop (Product Understanding, Change Impact Analysis, Incident Learning, Code Correction) built on the **Claude Agent SDK** and distributed as a **Claude Code skill/plugin** — not the multi-cloud SDK/deployment-template/agent-template/monitoring-platform layering described below, and not the GitHub Actions / Azure Functions distribution models described below. Those remain the long-term direction once the wedge has real users, not a prerequisite for it. See [implementation-plan.md](implementation-plan.md) for phase ordering.
+This is how we frame the platform at a **long-term** level — the full ~20-agent, multi-cloud vision. It is **not** the near-term build spec. For what to actually build right now, see [current-implementation.md § Direction: Claude Code ecosystem wedge](current-implementation.md#direction-claude-code-ecosystem-wedge-current-priority): a four-agent closed loop (Product Understanding, Change Impact Analysis, Incident Learning, Code Correction) built on the **Claude Agent SDK** and distributed as a **Claude Code skill/plugin** — not the multi-cloud SDK/deployment-template/agent-template/monitoring-platform layering described below, and not the GitHub Actions / Azure Functions distribution models described below. Those remain the long-term direction once the wedge has real users, not a prerequisite for it. **Exception, decided 2026-08-10:** the backend/UI slice of §2 (Agent Monitoring Platform) and §3 (Agent Human Platform) below — run history, an approval inbox — is pulled forward as [implementation-plan.md § Phase B](implementation-plan.md#phase-b-agent-monitoring--human-platform-backendui), scoped to a single-tenant v1 that fits the wedge; the multi-tenant/RBAC/orchestrator parts of those sections stay long-term (v2+ in Phase B). See [implementation-plan.md](implementation-plan.md) for phase ordering.
 
 ---
 
@@ -432,7 +432,7 @@ The differentiators are:
 4. **Code Correction Agent** — closes the loop from flagged risk to proposed safeguard, not just a warning
 5. **Agent Evaluation Engine** — closed-loop quality and drift detection from run telemetry (long-term; not part of the near-term wedge)
 
-The near-term wedge (see [current-implementation.md](current-implementation.md)) builds **1–4** first, on the Claude Agent SDK, as a Claude Code skill. The Agent Evaluation Engine and the full monitoring/human platforms are long-term — they grow out of the wedge once it has real users.
+The near-term wedge (see [current-implementation.md](current-implementation.md)) builds **1–4** first, on the Claude Agent SDK, as a Claude Code skill. The Agent Evaluation Engine and the multi-tenant/RBAC/orchestrator parts of the monitoring/human platforms are still long-term — they grow out of the wedge once it has real users. The single-tenant backend/UI slice of those platforms (run history, approval inbox) is the exception: planned now as [implementation-plan.md § Phase B](implementation-plan.md#phase-b-agent-monitoring--human-platform-backendui) rather than deferred, since it removes real operator friction (reading JSONL directly, approving via bare `gh pr` commands) before the wedge has any users beyond its own operator.
 
 **Delivery layer** (SDK + templates + multi-cloud adapters) is how those differentiators reach customers **at scale, long-term** — it is not itself the moat, but it must stay thin and consistent so implementation effort stays on agent quality, not redeployment plumbing. It is explicitly **not** the near-term delivery path (see banner at top of this document).
 
@@ -449,3 +449,63 @@ Implementation must:
 * Add cloud and git adapters as thin wrappers
 * Emit standardized run records from every entry point (CLI, CI, webhook)
 * Map each minimum viable case to one agent template over time
+
+---
+
+## Open Questions
+
+Not tracked gaps (those live in [current-implementation.md](current-implementation.md) and
+[implementation-plan.md](implementation-plan.md)) — these are unresolved judgment calls
+that change what gets built next, kept here because they bear on the platform's framing,
+not just its task list. Deliberately short: only items that would change direction if
+answered differently, not a general risk list.
+
+### Monetization × enterprise SDLC adoption, with a focus on MCP
+
+1. **No pricing/monetization model is written down anywhere in this document**, despite
+   this section's own header naming monetization as the goal. Is the paid product the
+   hosted Model B / Phase B backend (multi-tenant SaaS), a licensed/enterprise tier of an
+   MCP server, support-and-integration services on top of an open core, or something else?
+   This determines which layer (SDK core vs. hosted backend vs. MCP packaging) is worth
+   building next — right now nothing in the plan is sequenced *because* it earns money,
+   only because it unblocks the next feature.
+2. **The wedge distributes as a Claude Code plugin only.** `codebase-memory-mcp` — the
+   tool this platform already depends on for code-graph queries — proves that a single
+   MCP server reaches 43 different agent client surfaces (Cursor, Windsurf, Copilot, etc.)
+   with one build, not just one editor's plugin ecosystem. Enterprises standardizing SDLC
+   agents don't standardize on one client. Should Change Impact Analysis / Incident
+   Learning / Code Correction (read-only query and propose-only actions, not the
+   apply/test/push step) also ship as MCP tools, not just Claude Code skills — and does
+   that supersede the plugin distribution or sit alongside it?
+3. **If MCP becomes the distribution surface, does the differentiation still read as
+   differentiated at the point of discovery?** This document's own "Strategic
+   differentiators" section (above) names the incident-learning/governance loop as the
+   moat, not generic code intelligence — but an MCP marketplace listing competes on tool
+   names and one-line descriptions, the same shelf `codebase-memory-mcp` already occupies
+   for code graphs. Losing on discoverability against a well-funded, single-purpose,
+   already-trusted competitor is a real risk this document doesn't currently address.
+4. **Enterprises installing an MCP server broadly expect the trust/security packaging
+   `codebase-memory-mcp` itself demonstrates** — signed and checksummed releases, SLSA 3,
+   OpenSSF Scorecard, every release artifact scanned and published with a 0/N-malicious
+   VirusTotal result. Nothing in this platform's delivery layer addresses supply-chain
+   trust signals today. Is that a blocker to monetizing an MCP-distributed path directly,
+   or something a hosted SaaS wrapper (Model B) can absorb instead — i.e. sell the hosted
+   version to enterprises and let the local/MCP path stay lower-trust-bar, open-source-only?
+
+### From the 2026-08-12 session (docs graph, connectors, native rewrite)
+
+5. **Is the Docs↔Code Bridge Index (Phase C) worth building now**, or should it wait for a
+   concrete failure case — an agent giving a wrong or incomplete answer specifically
+   because it couldn't see a doc-to-code link — before spending the (now understood to be
+   small) effort to build it?
+6. **The wedge still has no defined "proven itself" threshold.** Every long-term-phase
+   item in this document and the implementation plan is gated on "once the wedge has real
+   users," but nothing specifies what that means concretely — N real runs, one external
+   adopter, a specific measured outcome. Left deliberately undefined as of 2026-08-12 at
+   the user's choice, but it will eventually block a real go/no-go on the long-term phases
+   without one.
+7. **Native-path monitoring parity is an accepted gap, not a decision.** The 2026-08-12
+   native SDK skill rewrite means change-impact/code-correction runs invoked as Claude
+   Code skills don't appear in the Phase B run history/approval inbox — only the
+   subprocess-based `agent-cli impact`/`agent-cli correct` paths do. Fine while usage is
+   low; worth revisiting once native invocation is the common path, not the exception.

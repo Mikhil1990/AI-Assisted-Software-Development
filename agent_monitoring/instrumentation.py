@@ -1,0 +1,58 @@
+import logging
+from pathlib import Path
+from typing import Optional
+
+from agent_core.context.context_bus import ContextBus
+from agent_monitoring.history import AgentHistoryEngine, AgentRunRecord
+
+logger = logging.getLogger(__name__)
+
+
+def start_run_record(
+    tenant_id: str,
+    repo: str,
+    pr_number: int,
+    action: str,
+    deployment_model: str = "A",
+    storage_path: Optional[Path] = None,
+    sqlite_path: Optional[Path] = None,
+) -> AgentRunRecord:
+    """Start a run record (JSONL + SQLite dual-write via AgentHistoryEngine)."""
+    engine = AgentHistoryEngine(storage_path=storage_path, sqlite_path=sqlite_path)
+    return engine.start_run(
+        tenant_id=tenant_id,
+        repo=repo,
+        pr_number=pr_number,
+        action=action,
+        deployment_model=deployment_model,
+    )
+
+
+def finish_run_record(
+    run_id: str,
+    status: str,
+    context: ContextBus,
+    error: Optional[str] = None,
+    report: Optional[str] = None,
+    comment_action: Optional[str] = None,
+    storage_path: Optional[Path] = None,
+    sqlite_path: Optional[Path] = None,
+) -> None:
+    """Complete a run record and persist the ContextBus snapshot for the run-detail page.
+
+    Best-effort: a snapshot-save failure is logged, never raised — matches the same error
+    tolerance as the underlying JSONL/SQLite dual-write.
+    """
+    engine = AgentHistoryEngine(storage_path=storage_path, sqlite_path=sqlite_path)
+    engine.complete_run(run_id, status=status, report=report, error=error, comment_action=comment_action)
+
+    try:
+        from agent_monitoring import db
+
+        conn = db.get_connection(sqlite_path)
+        try:
+            db.save_context_snapshot(conn, run_id, context.to_json())
+        finally:
+            conn.close()
+    except Exception as exc:
+        logger.error("Failed to persist context snapshot for run %s: %s", run_id, exc)

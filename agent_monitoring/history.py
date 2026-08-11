@@ -29,12 +29,18 @@ class AgentRunRecord(BaseModel):
 
 
 class AgentHistoryEngine:
-    """Append-only audit trail for agent runs (Model B requirement)."""
+    """Append-only audit trail for agent runs (Model B requirement).
 
-    def __init__(self, storage_path: Optional[Path] = None):
+    Dual-writes to SQLite (`agent_monitoring/db.py`) alongside the JSONL log so Phase B's
+    read API/UI has a queryable store. JSONL remains the source of truth for `list_runs`;
+    a SQLite failure is logged and swallowed, never allowed to break the JSONL write.
+    """
+
+    def __init__(self, storage_path: Optional[Path] = None, sqlite_path: Optional[Path] = None):
         env_path = os.environ.get("AGENT_HISTORY_PATH")
         self.storage_path = storage_path or (Path(env_path) if env_path else DEFAULT_HISTORY_PATH)
         self.storage_path.parent.mkdir(parents=True, exist_ok=True)
+        self.sqlite_path = sqlite_path
 
     def start_run(
         self,
@@ -55,6 +61,7 @@ class AgentHistoryEngine:
             started_at=datetime.now(timezone.utc).isoformat(),
         )
         self._append(record)
+        self._write_sqlite_start(record)
         return record
 
     def complete_run(
@@ -65,6 +72,7 @@ class AgentHistoryEngine:
         error: Optional[str] = None,
         comment_action: Optional[str] = None,
     ) -> None:
+        report_chars = len(report) if report else None
         record = AgentRunRecord(
             run_id=run_id,
             tenant_id="",
@@ -75,10 +83,11 @@ class AgentHistoryEngine:
             started_at="",
             completed_at=datetime.now(timezone.utc).isoformat(),
             error=error,
-            report_chars=len(report) if report else None,
+            report_chars=report_chars,
             comment_action=comment_action,
         )
         self._append(record, event_type="complete", patch_run_id=run_id)
+        self._write_sqlite_complete(run_id, status, error, report_chars, comment_action)
 
     def _append(
         self,
@@ -94,6 +103,39 @@ class AgentHistoryEngine:
                 f.write(json.dumps(entry) + "\n")
         except Exception as exc:
             logger.error("Failed to write agent history: %s", exc)
+
+    def _write_sqlite_start(self, record: AgentRunRecord) -> None:
+        try:
+            from agent_monitoring import db
+
+            conn = db.get_connection(self.sqlite_path)
+            try:
+                db.record_run_start(conn, record)
+            finally:
+                conn.close()
+        except Exception as exc:
+            logger.error("Failed to dual-write agent run start to SQLite: %s", exc)
+
+    def _write_sqlite_complete(
+        self,
+        run_id: str,
+        status: str,
+        error: Optional[str],
+        report_chars: Optional[int],
+        comment_action: Optional[str],
+    ) -> None:
+        try:
+            from agent_monitoring import db
+
+            conn = db.get_connection(self.sqlite_path)
+            try:
+                db.record_run_complete(
+                    conn, run_id, status, error=error, report_chars=report_chars, comment_action=comment_action
+                )
+            finally:
+                conn.close()
+        except Exception as exc:
+            logger.error("Failed to dual-write agent run completion to SQLite: %s", exc)
 
     def list_runs(self, tenant_id: Optional[str] = None, limit: int = 50) -> List[dict]:
         if not self.storage_path.is_file():

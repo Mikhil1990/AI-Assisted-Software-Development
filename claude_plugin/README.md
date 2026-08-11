@@ -6,23 +6,41 @@ for the full plan.
 
 ## Status
 
-Two of the four planned skills are implemented, wrapping existing `agent_core` code:
+All four skills are implemented:
 
-| Skill | Wraps | Status |
-|-------|-------|--------|
-| `product-understanding` | `agent_core/agents/product_understanding.py` | ✅ implemented |
-| `change-impact` | `agent_core/agents/product_understanding.py` + `agent_core/agents/change_impact.py` via `agent-cli impact` | ✅ implemented |
-| `incident-learning` | new agent — postmortem ingestion + git correlation | ⬜ not yet built |
-| `code-correction` | new agent — patch proposal PRs | ⬜ not yet built |
+| Skill | Wraps | Invocation | Status |
+|-------|-------|-----------|--------|
+| `product-understanding` | `agent_core/agents/product_understanding.py` | native (standalone script, no LLM) | ✅ implemented |
+| `incident-learning` | `agent_core/agents/incident_learning.py` | native (standalone script, no LLM) | ✅ implemented |
+| `change-impact` | `agent_core/agents/product_understanding.py` + `incident_learning.py` + `change_impact.py` | **native** — `agent-cli context` gathers data, this session writes the report | ✅ implemented |
+| `code-correction` | the above + `agent_core/agents/code_correction.py` | **native** — `agent-cli context`/`apply-patch` do the deterministic parts, this session writes the patch | ✅ implemented |
+
+`change-impact` and `code-correction` were rewritten (2026-08-12) from an earlier version
+that shelled out to `agent-cli impact`/`agent-cli correct` as a subprocess — that spawned
+a *second*, separate `claude` CLI process for the LLM reasoning step, with no access to
+this conversation's context. They now use `agent-cli context` (diff + Product
+Understanding + Incident Learning, deterministic, no LLM call) and `agent-cli apply-patch`
+(apply/test/push/PR, deterministic, no LLM call) as thin git/filesystem helpers, while the
+actual reasoning (the impact report, the patch) is done by the calling Claude Code session
+itself — see each skill's `SKILL.md` for the exact instructions it follows.
+
+`agent-cli impact`/`agent-cli correct` (the original subprocess-based commands) still
+exist in `agent_core/cli.py` and remain the path used by CI/Model A/Model B (non-interactive
+contexts with no Claude Code session to reason natively) and by the Agent Monitoring run
+history/approval inbox, which the native skill path does not yet report into — see the
+"Known gap" note in each skill's `SKILL.md`.
 
 ## Prerequisites
 
 - Python env with the repo installed: from the repo root, `uv pip install -e .`
 - Target repo onboarded via `uv run agent-cli deploy --repo-url <url>` (produces
-  `codebase-map.json` and `constitution/product/product-rules.md`) — required by both
-  skills.
-- `FIREWORKS_API_KEY` (or another provider per `agent_core/cli_config.py`) set for the
-  `change-impact` skill's LLM call. `product-understanding` alone needs no API key.
+  `codebase-map.json` and `constitution/product/product-rules.md`) — required by all
+  four skills.
+- No API key is needed for any skill: `product-understanding`/`incident-learning` never
+  call an LLM, and `change-impact`/`code-correction` now reason natively in this session
+  rather than calling one out-of-band.
+- `code-correction` additionally needs `gh` authenticated for the target repo (to open
+  the safeguard PR) and a working test command for that repo.
 
 ## Local dev/test loop
 
@@ -30,8 +48,9 @@ Two of the four planned skills are implemented, wrapping existing `agent_core` c
    ```bash
    claude --plugin-dir /path/to/AI-Assisted-Software-Development/claude_plugin
    ```
-   Invoke skills as `/sdlc-agent-loop:product-understanding` or
-   `/sdlc-agent-loop:change-impact`.
+   Invoke skills as `/sdlc-agent-loop:product-understanding`,
+   `/sdlc-agent-loop:incident-learning`, `/sdlc-agent-loop:change-impact`, or
+   `/sdlc-agent-loop:code-correction`.
 2. Test real install behavior:
    ```
    /plugin marketplace add /path/to/AI-Assisted-Software-Development/claude_plugin
@@ -40,7 +59,7 @@ Two of the four planned skills are implemented, wrapping existing `agent_core` c
    Use `/reload-plugins` after live edits to `SKILL.md` files.
 3. Before publishing, validate the manifest and file layout:
    ```bash
-   claude plugin validate /path/to/AI-Assisted-Software-Development/claude_plugin
+   claude plugin validate --strict /path/to/AI-Assisted-Software-Development/claude_plugin
    ```
 
 ## Structure
@@ -48,16 +67,17 @@ Two of the four planned skills are implemented, wrapping existing `agent_core` c
 ```
 claude_plugin/
 ├── .claude-plugin/
-│   └── plugin.json              # marketplace metadata only
+│   └── plugin.json                    # marketplace metadata only
 ├── skills/
 │   ├── product-understanding/
 │   │   ├── SKILL.md
-│   │   └── scripts/run_pu.py    # standalone runner, no LLM call
-│   └── change-impact/
-│       └── SKILL.md             # wraps `agent-cli impact`
+│   │   └── scripts/run_pu.py          # standalone runner, no LLM call
+│   ├── incident-learning/
+│   │   ├── SKILL.md
+│   │   └── scripts/run_incident_learning.py  # standalone runner, no LLM call
+│   ├── change-impact/
+│   │   └── SKILL.md                   # uses `agent-cli context`; reasons natively
+│   └── code-correction/
+│       └── SKILL.md                   # uses `agent-cli context`/`apply-patch`; reasons natively
 └── README.md
 ```
-
-`incident-learning/` and `code-correction/` will be added as their underlying agents
-(`agent_core/agents/incident_learning.py`, `agent_core/agents/code_correction.py`) are
-built.

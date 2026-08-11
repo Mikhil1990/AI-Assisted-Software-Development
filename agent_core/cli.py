@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import argparse
+import json
 import logging
 import os
 import subprocess
@@ -12,7 +13,7 @@ from agent_core.models.providers import create_config_from_dict
 from agent_core.agents.product_understanding import ProductUnderstandingAgent
 from agent_core.agents.change_impact import ChangeImpactAnalysisAgent
 from agent_core.agents.incident_learning import IncidentLearningAgent
-from agent_core.agents.code_correction import CodeCorrectionAgent
+from agent_core.agents.code_correction import CodeCorrectionAgent, apply_and_propose_patch
 from agent_core.agents.pr_review import PRReviewAgent
 from agent_core.agents.deployment import DeploymentAgent
 from agent_core.integrations.github_pr import (
@@ -22,9 +23,29 @@ from agent_core.integrations.github_pr import (
 )
 from agent_core.git_context import format_no_diff_help, resolve_impact_diff
 from agent_core.cli_config import build_llm_client, config_has_credentials, load_config, truncate_diff
+from agent_monitoring import db as monitoring_db
+from agent_monitoring.instrumentation import finish_run_record, start_run_record
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 logger = logging.getLogger("agent_core.cli")
+
+
+def _patch_approval_sink(run_id: str):
+    """Build the callback CodeCorrectionAgent uses to persist a pre-apply approval item
+    when --require-patch-approval is set."""
+
+    def sink(patch_data: dict) -> str:
+        from agent_monitoring.notifications import notify_approval_created
+
+        conn = monitoring_db.get_connection()
+        try:
+            approval_id = monitoring_db.create_patch_approval(conn, run_id, json.dumps(patch_data))
+        finally:
+            conn.close()
+        notify_approval_created("code_correction_patch", run_id, detail=f"Approval ID: {approval_id}")
+        return approval_id
+
+    return sink
 
 
 def run_command(cmd: List[str], cwd: Path) -> Tuple[int, str, str]:
@@ -87,17 +108,25 @@ def cmd_review(args: argparse.Namespace) -> int:
         return 1
 
     logger.info("Running PR Review Agent (offline)...")
-    review_agent = PRReviewAgent(llm_client)
-    review_agent.execute(context)
-
-    report = context.metadata.get("pr_review_report") or "No PR review report generated."
-    print("\n=== PR REVIEW REPORT ===\n")
-    print(report)
-
+    run_record = start_run_record(
+        tenant_id="local", repo=pr_ref.full_name, pr_number=pr_ref.number, action="review"
+    )
     try:
-        _write_report(report, Path(args.output), repo_root)
-    except Exception as e:
-        print(f"Warning: Could not save report file: {e}", file=sys.stderr)
+        review_agent = PRReviewAgent(llm_client)
+        review_agent.execute(context)
+
+        report = context.metadata.get("pr_review_report") or "No PR review report generated."
+        print("\n=== PR REVIEW REPORT ===\n")
+        print(report)
+
+        try:
+            _write_report(report, Path(args.output), repo_root)
+        except Exception as e:
+            print(f"Warning: Could not save report file: {e}", file=sys.stderr)
+    except Exception as exc:
+        finish_run_record(run_record.run_id, status="failed", context=context, error=str(exc))
+        raise
+    finish_run_record(run_record.run_id, status="succeeded", context=context, report=report)
 
     return 0
 
@@ -161,17 +190,28 @@ def cmd_impact(args: argparse.Namespace) -> int:
         return 1
 
     logger.info("Running Change Impact Analysis Agent...")
-    cia_agent = ChangeImpactAnalysisAgent(llm_client)
-    cia_agent.execute(context)
-
-    report = context.change_impact_report or "No report generated."
-    print("\n=== CHANGE IMPACT REPORT ===\n")
-    print(report)
-
+    run_record = start_run_record(
+        tenant_id="local",
+        repo=diff_meta.get("repo") or repo_root.name,
+        pr_number=diff_meta.get("number", 0),
+        action="impact",
+    )
     try:
-        _write_report(report, Path(args.output), repo_root)
-    except Exception as e:
-        print(f"Warning: Could not save report file: {e}", file=sys.stderr)
+        cia_agent = ChangeImpactAnalysisAgent(llm_client)
+        cia_agent.execute(context)
+
+        report = context.change_impact_report or "No report generated."
+        print("\n=== CHANGE IMPACT REPORT ===\n")
+        print(report)
+
+        try:
+            _write_report(report, Path(args.output), repo_root)
+        except Exception as e:
+            print(f"Warning: Could not save report file: {e}", file=sys.stderr)
+    except Exception as exc:
+        finish_run_record(run_record.run_id, status="failed", context=context, error=str(exc))
+        raise
+    finish_run_record(run_record.run_id, status="succeeded", context=context, report=report)
 
     return 0
 
@@ -220,42 +260,260 @@ def cmd_correct(args: argparse.Namespace) -> int:
         return 1
 
     logger.info("Running Change Impact Analysis Agent...")
-    cia_agent = ChangeImpactAnalysisAgent(llm_client)
-    cia_agent.execute(context)
-
-    print("\n=== CHANGE IMPACT REPORT ===\n")
-    print(context.change_impact_report or "No report generated.")
-
-    logger.info("Running Code Correction Agent...")
-    correction_agent = CodeCorrectionAgent(
-        llm_client,
-        test_command=args.test_command,
-        dry_run=args.dry_run,
+    run_record = start_run_record(
+        tenant_id="local",
+        repo=diff_meta.get("repo") or repo_root.name,
+        pr_number=diff_meta.get("number", 0),
+        action="correct",
     )
-    correction_agent.execute(context)
+    try:
+        cia_agent = ChangeImpactAnalysisAgent(llm_client)
+        cia_agent.execute(context)
 
-    result = context.code_correction
-    print("\n=== CODE CORRECTION ===\n")
-    if not result:
-        print("No result produced.")
+        print("\n=== CHANGE IMPACT REPORT ===\n")
+        print(context.change_impact_report or "No report generated.")
+
+        require_patch_approval = getattr(args, "require_patch_approval", False)
+        logger.info("Running Code Correction Agent...")
+        correction_agent = CodeCorrectionAgent(
+            llm_client,
+            test_command=args.test_command,
+            dry_run=args.dry_run,
+            require_patch_approval=require_patch_approval,
+            approval_sink=_patch_approval_sink(run_record.run_id) if require_patch_approval else None,
+        )
+        correction_agent.execute(context)
+
+        result = context.code_correction
+        print("\n=== CODE CORRECTION ===\n")
+        if not result:
+            finish_run_record(run_record.run_id, status="failed", context=context, error="No result produced.")
+            print("No result produced.")
+            return 1
+
+        print(f"Status: {result.status}")
+        if result.detail:
+            print(result.detail)
+        if result.patch:
+            print("\n--- Proposed patch ---\n")
+            print(result.patch)
+        if result.explanation:
+            print("\n--- Explanation ---\n")
+            print(result.explanation)
+        if result.test_output:
+            print("\n--- Test output (tail) ---\n")
+            print(result.test_output)
+        if result.pr_url:
+            print(f"\nPR opened: {result.pr_url}")
+    except Exception as exc:
+        finish_run_record(run_record.run_id, status="failed", context=context, error=str(exc))
+        raise
+
+    exit_code = 0 if result.status in (
+        "dry_run", "proposed", "skipped_no_incident", "no_patch_proposed", "pending_patch_approval"
+    ) else 1
+    if result.status == "pending_patch_approval":
+        # Run is marked pending, not succeeded/failed yet — agent_monitoring/api.py's
+        # approve/reject flow for the code_correction_patch item updates the run's final
+        # status (succeeded/failed/rejected) once a human resolves the approval.
+        finish_run_record(run_record.run_id, status="pending_approval", context=context)
+        return exit_code
+    finish_run_record(
+        run_record.run_id,
+        status="succeeded" if exit_code == 0 else "failed",
+        context=context,
+        error=None if exit_code == 0 else result.detail,
+    )
+    if result.status == "proposed" and result.pr_url:
+        from agent_monitoring.notifications import notify_approval_created
+
+        conn = monitoring_db.get_connection()
+        try:
+            monitoring_db.create_approval(conn, run_record.run_id, "code_correction_pr", result.pr_url)
+        finally:
+            conn.close()
+        notify_approval_created("code_correction_pr", run_record.run_id, pr_url=result.pr_url)
+
+    return exit_code
+
+
+def cmd_context(args: argparse.Namespace) -> int:
+    """Deterministic context gathering (diff + Product Understanding + Incident Learning) —
+    no LLM call. Used by the claude_plugin change-impact/code-correction skills so the
+    calling Claude Code session can do the actual Change Impact / Code Correction reasoning
+    natively (this same conversation, no nested `claude` CLI subprocess) instead of shelling
+    out to `agent-cli impact`/`agent-cli correct`, which spawn their own single-shot LLM call.
+    """
+    repo_root = Path(args.repo_path).resolve()
+    diff, modified_files, diff_meta = resolve_impact_diff(
+        repo_root,
+        base_branch=args.base,
+        local_mode=args.local,
+        head_branch=args.head,
+        pr_number=args.pr,
+    )
+
+    if not modified_files:
+        print(format_no_diff_help(diff_meta))
+        return 0
+
+    diff = truncate_diff(diff)
+    context = ContextBus(
+        git_diff=diff,
+        modified_files=modified_files,
+        metadata={"repo_root": str(repo_root), "diff": diff_meta},
+    )
+
+    ProductUnderstandingAgent().execute(context)
+    IncidentLearningAgent().execute(context)
+
+    output = {
+        "git_diff": context.git_diff,
+        "modified_files": context.modified_files,
+        "product_understanding": context.product_understanding.model_dump() if context.product_understanding else None,
+        "past_incidents": [record.model_dump() for record in context.past_incidents],
+        "diff_meta": diff_meta,
+    }
+    text = json.dumps(output, indent=2)
+    if args.output:
+        output_path = Path(args.output)
+        if not output_path.is_absolute():
+            output_path = repo_root / output_path
+        output_path.write_text(text, encoding="utf-8")
+        print(f"Context written to {output_path}")
+    else:
+        print(text)
+    return 0
+
+
+def cmd_apply_patch(args: argparse.Namespace) -> int:
+    """Deterministic apply/test/push/PR step (no LLM call) — applies a patch produced
+    elsewhere (e.g. natively by a Claude Code skill session) on a new branch, runs the
+    sandbox test command, and opens a PR only if it passes. Wraps the same
+    apply_and_propose_patch() the CodeCorrectionAgent itself uses."""
+    repo_root = Path(args.repo_path).resolve()
+    patch = Path(args.patch_file).read_text(encoding="utf-8")
+    explanation = Path(args.explanation_file).read_text(encoding="utf-8") if args.explanation_file else ""
+    change_impact_report = (
+        Path(args.impact_report_file).read_text(encoding="utf-8") if args.impact_report_file else "(none)"
+    )
+
+    result = apply_and_propose_patch(
+        repo_root=repo_root,
+        patch=patch,
+        explanation=explanation,
+        test_command=args.test_command,
+        incident_titles=args.incident_titles or "",
+        change_impact_report=change_impact_report,
+        branch_prefix=args.branch_prefix,
+    )
+
+    print(json.dumps(result.model_dump(), indent=2))
+    if result.detail:
+        print(f"\n{result.detail}", file=sys.stderr if result.status != "proposed" else sys.stdout)
+    return 0 if result.status == "proposed" else 1
+
+
+def cmd_sync_docs(args: argparse.Namespace) -> int:
+    """Sync Confluence/Notion pages into local markdown under constitution/docs/ — a
+    one-time/on-demand pull, not a live query on every agent run. Matches the wedge's
+    local-first architecture: ProductUnderstandingAgent already only reads local files
+    (codebase-map.json, product-rules.md), and now also lists constitution/docs/*.md."""
+    repo_root = Path(args.repo_path).resolve()
+    output_dir = Path(args.output_dir)
+    if not output_dir.is_absolute():
+        output_dir = repo_root / output_dir
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    written: List[Path] = []
+
+    if args.source == "confluence":
+        from agent_core.integrations.confluence import confluence_client_from_env, page_to_markdown_doc
+
+        client = confluence_client_from_env()
+        if not client:
+            print(
+                "Error: set CONFLUENCE_BASE_URL, CONFLUENCE_EMAIL, and CONFLUENCE_API_TOKEN.",
+                file=sys.stderr,
+            )
+            return 1
+        if args.page_id:
+            pages = [client.get_page(pid) for pid in args.page_id]
+        elif args.space_key:
+            pages = [client.get_page(p["id"]) for p in client.list_space_pages(args.space_key, limit=args.limit)]
+        else:
+            print("Error: --page-id or --space-key is required for --source confluence", file=sys.stderr)
+            return 1
+        for page in pages:
+            doc = page_to_markdown_doc(page, client.base_url)
+            path = output_dir / f"confluence-{page.get('id')}.md"
+            path.write_text(doc, encoding="utf-8")
+            written.append(path)
+
+    elif args.source == "notion":
+        from agent_core.integrations.notion import blocks_to_markdown, notion_client_from_env, page_to_markdown_doc
+
+        client = notion_client_from_env()
+        if not client:
+            print("Error: set NOTION_API_KEY.", file=sys.stderr)
+            return 1
+        if not args.page_id:
+            print("Error: --page-id is required for --source notion", file=sys.stderr)
+            return 1
+        for page_id in args.page_id:
+            page = client.get_page(page_id)
+            body_md = blocks_to_markdown(client.get_block_children(page_id))
+            doc = page_to_markdown_doc(page, body_md)
+            path = output_dir / f"notion-{page_id}.md"
+            path.write_text(doc, encoding="utf-8")
+            written.append(path)
+
+    else:
+        print(f"Error: unknown --source {args.source!r} (expected confluence or notion)", file=sys.stderr)
         return 1
 
-    print(f"Status: {result.status}")
-    if result.detail:
-        print(result.detail)
-    if result.patch:
-        print("\n--- Proposed patch ---\n")
-        print(result.patch)
-    if result.explanation:
-        print("\n--- Explanation ---\n")
-        print(result.explanation)
-    if result.test_output:
-        print("\n--- Test output (tail) ---\n")
-        print(result.test_output)
-    if result.pr_url:
-        print(f"\nPR opened: {result.pr_url}")
+    for path in written:
+        print(f"Wrote {path}")
+    print(f"\nSynced {len(written)} doc(s) to {output_dir}")
+    return 0
 
-    return 0 if result.status in ("dry_run", "proposed", "skipped_no_incident", "no_patch_proposed") else 1
+
+def cmd_eval(args: argparse.Namespace) -> int:
+    """Replay fixture diffs through Change Impact Analysis and diff against saved-good output."""
+    from agent_core.eval_harness import format_results, run_eval
+
+    cases_dir = Path(args.cases_dir)
+    repo_root = Path(".").resolve()
+    config = load_config(repo_root)
+    llm_client = build_llm_client(config)
+
+    results = run_eval(cases_dir, llm_client)
+    if not results:
+        print(f"No eval cases found under {cases_dir}")
+        return 0
+
+    print(format_results(results))
+    return 0 if all(r.passed for r in results) else 1
+
+
+def cmd_serve(args: argparse.Namespace) -> int:
+    """Launch the local Agent Monitoring Platform UI/API (run history, approval inbox)."""
+    try:
+        import uvicorn
+    except ImportError:
+        print(
+            "Error: the monitoring UI needs extra dependencies. Install with:\n"
+            "  uv sync --extra monitoring",
+            file=sys.stderr,
+        )
+        return 1
+
+    from agent_monitoring.api import create_app
+
+    app = create_app()
+    print(f"Serving Agent Monitoring Platform at http://127.0.0.1:{args.port}")
+    uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="info")
+    return 0
 
 
 def main() -> int:
@@ -331,7 +589,89 @@ def main() -> int:
         action="store_true",
         help="Generate and print the proposed patch only; no branch/apply/tests/PR",
     )
+    correct_parser.add_argument(
+        "--require-patch-approval",
+        action="store_true",
+        help="Pause for human approval before applying/testing the patch, not just before PR "
+        "merge. Creates a pending 'code_correction_patch' item in the approval inbox "
+        "(`agent-cli serve` / /approvals); apply/test/push/PR only runs after it's approved.",
+    )
     correct_parser.set_defaults(func=cmd_correct)
+
+    context_parser = subparsers.add_parser(
+        "context",
+        help="Deterministic diff + Product Understanding + Incident Learning context, as JSON (no LLM call)",
+    )
+    context_parser.add_argument("--local", action="store_true", help="Local mode (diff vs HEAD)")
+    context_parser.add_argument("--base", default="main", help="Base branch on your fork (PR target)")
+    context_parser.add_argument(
+        "--head",
+        help="Head branch to analyze vs --base (e.g. test/breaking-change). Use when still on main.",
+    )
+    context_parser.add_argument(
+        "--pr",
+        type=int,
+        metavar="NUMBER",
+        help="Analyze an open PR on this fork via gh (e.g. --pr 3)",
+    )
+    context_parser.add_argument("--repo-path", default=".", help="Path to target repository")
+    context_parser.add_argument(
+        "--output", help="Write JSON context to this file instead of stdout (relative to --repo-path unless absolute)"
+    )
+    context_parser.set_defaults(func=cmd_context)
+
+    apply_patch_parser = subparsers.add_parser(
+        "apply-patch",
+        help="Apply a patch on a new branch, run a test command, and open a PR if it passes (no LLM call)",
+    )
+    apply_patch_parser.add_argument("--repo-path", default=".", help="Path to target repository")
+    apply_patch_parser.add_argument("--patch-file", required=True, help="Path to a unified diff file to apply")
+    apply_patch_parser.add_argument(
+        "--test-command", nargs="+", required=True, help="Sandbox test command to run before opening a PR"
+    )
+    apply_patch_parser.add_argument(
+        "--explanation-file", help="Path to a text file explaining the patch (used in the PR body)"
+    )
+    apply_patch_parser.add_argument(
+        "--impact-report-file", help="Path to the Change Impact report text (used in the PR body)"
+    )
+    apply_patch_parser.add_argument(
+        "--incident-titles", help="Comma/semicolon-separated titles of the past incident(s) this patch addresses"
+    )
+    apply_patch_parser.add_argument(
+        "--branch-prefix", default="code-correction", help="Prefix for the generated branch name"
+    )
+    apply_patch_parser.set_defaults(func=cmd_apply_patch)
+
+    sync_docs_parser = subparsers.add_parser(
+        "sync-docs",
+        help="Sync Confluence/Notion pages into local markdown (constitution/docs/) for Product Understanding to read",
+    )
+    sync_docs_parser.add_argument("--source", required=True, choices=["confluence", "notion"])
+    sync_docs_parser.add_argument("--page-id", nargs="+", help="Page ID(s) to sync")
+    sync_docs_parser.add_argument(
+        "--space-key", help="Confluence space key to sync all pages from (confluence only, ignored for notion)"
+    )
+    sync_docs_parser.add_argument("--limit", type=int, default=50, help="Max pages when using --space-key")
+    sync_docs_parser.add_argument("--repo-path", default=".", help="Repo root --output-dir is relative to")
+    sync_docs_parser.add_argument(
+        "--output-dir", default="constitution/docs", help="Where to write synced markdown files"
+    )
+    sync_docs_parser.set_defaults(func=cmd_sync_docs)
+
+    eval_parser = subparsers.add_parser(
+        "eval", help="Replay fixture diffs through Change Impact Analysis; diff vs. saved-good output"
+    )
+    eval_parser.add_argument(
+        "--cases-dir", default="tests/fixtures/eval_cases", help="Directory of eval fixture cases"
+    )
+    eval_parser.set_defaults(func=cmd_eval)
+
+    serve_parser = subparsers.add_parser(
+        "serve", help="Launch the local Agent Monitoring Platform UI/API (needs `uv sync --extra monitoring`)"
+    )
+    serve_parser.add_argument("--port", type=int, default=8000, help="Port to bind (default: 8000)")
+    serve_parser.set_defaults(func=cmd_serve)
 
     args = parser.parse_args()
     return args.func(args)

@@ -21,8 +21,27 @@ also be invoked standalone.
 2. Traces 1-hop and 2-hop dependencies of the given modified files through the graph.
 3. Filters the graph down to endpoints/entities/edges relevant to the modified + related files.
 4. Extracts product rules that apply to those files.
-5. Prints the result as JSON (`ProductUnderstandingContext`: `modified_files`,
-   `related_files`, `edges`, `endpoints`, `entities`, `rules`).
+5. Lists any docs synced from Confluence/Notion via `agent-cli sync-docs` into
+   `<repo-path>/constitution/docs/*.md` (title/source/url only, unfiltered by relevance —
+   see the "Doc/knowledge sources" skill note below).
+6. Prints the result as JSON (`ProductUnderstandingContext`: `modified_files`,
+   `related_files`, `edges`, `endpoints`, `entities`, `rules`, `synced_docs`).
+
+## Syncing Confluence/Notion docs first (optional)
+
+If the user wants Confluence or Notion pages to show up in `synced_docs`, run this once
+(or whenever the source docs change) before this skill — it's a separate, on-demand step,
+not automatic:
+
+```bash
+uv run agent-cli sync-docs --source confluence --page-id 12345 67890 --repo-path /path/to/repo
+uv run agent-cli sync-docs --source confluence --space-key ENG --repo-path /path/to/repo
+uv run agent-cli sync-docs --source notion --page-id <notion-page-id> --repo-path /path/to/repo
+```
+
+Requires `CONFLUENCE_BASE_URL`/`CONFLUENCE_EMAIL`/`CONFLUENCE_API_TOKEN` or
+`NOTION_API_KEY` in the environment (see `agent_core/integrations/confluence.py`/
+`notion.py`). No LLM/API key of ours is used for this — it's a direct REST pull.
 
 ## Usage
 

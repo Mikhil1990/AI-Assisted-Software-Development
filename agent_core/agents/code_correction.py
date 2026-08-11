@@ -2,7 +2,7 @@ import logging
 import re
 import time
 from pathlib import Path
-from typing import List, Optional, Tuple
+from typing import Callable, List, Optional, Tuple
 
 from agent_core.agents.base import BaseAgent
 from agent_core.context.context_bus import CodeCorrectionResult, ContextBus
@@ -79,12 +79,16 @@ class CodeCorrectionAgent(BaseAgent):
         dry_run: bool = False,
         prompt_dir: Optional[Path] = None,
         branch_prefix: str = "code-correction",
+        require_patch_approval: bool = False,
+        approval_sink: Optional[Callable[[dict], str]] = None,
     ):
         super().__init__(llm_client)
         self.test_command = test_command
         self.dry_run = dry_run
         self.prompt_dir = prompt_dir
         self.branch_prefix = branch_prefix
+        self.require_patch_approval = require_patch_approval
+        self.approval_sink = approval_sink
 
     def execute(self, context: ContextBus) -> None:
         if not context.past_incidents:
@@ -128,6 +132,34 @@ class CodeCorrectionAgent(BaseAgent):
             )
             return
 
+        if self.require_patch_approval:
+            if not self.approval_sink:
+                raise ValueError("require_patch_approval=True requires an approval_sink callback.")
+            incident_titles = ", ".join(i.title for i in context.past_incidents)
+            approval_id = self.approval_sink(
+                {
+                    "repo_root": str(repo_root),
+                    "patch": patch,
+                    "explanation": explanation,
+                    "test_command": self.test_command,
+                    "branch_prefix": self.branch_prefix,
+                    "incident_titles": incident_titles,
+                    "change_impact_report": context.change_impact_report or "(none)",
+                }
+            )
+            context.code_correction = CodeCorrectionResult(
+                status="pending_patch_approval",
+                patch=patch,
+                explanation=explanation,
+                test_command=self.test_command,
+                detail=(
+                    f"Patch awaiting pre-apply approval (approval_id={approval_id}); "
+                    "apply/test/push/PR is paused until approved via `agent-cli serve` "
+                    "(/approvals) or `POST /api/approvals/{id}/approve`."
+                ),
+            )
+            return
+
         context.code_correction = self._apply_validate_and_propose(
             repo_root, patch, explanation, context
         )
@@ -166,133 +198,160 @@ class CodeCorrectionAgent(BaseAgent):
     def _apply_validate_and_propose(
         self, repo_root: Path, patch: str, explanation: str, context: ContextBus
     ) -> CodeCorrectionResult:
-        code, original_branch, _ = run_command(["git", "rev-parse", "--abbrev-ref", "HEAD"], repo_root)
-        original_branch = original_branch.strip() if code == 0 else ""
-        branch = f"{self.branch_prefix}/{int(time.time())}"
+        incident_titles = ", ".join(i.title for i in context.past_incidents)
+        return apply_and_propose_patch(
+            repo_root=repo_root,
+            patch=patch,
+            explanation=explanation,
+            test_command=self.test_command,
+            incident_titles=incident_titles,
+            change_impact_report=context.change_impact_report or "(none)",
+            branch_prefix=self.branch_prefix,
+        )
 
-        code, _, err = run_command(["git", "checkout", "-b", branch], repo_root)
-        if code != 0:
-            return CodeCorrectionResult(
-                status="apply_failed",
-                patch=patch,
-                explanation=explanation,
-                detail=f"Could not create branch {branch}: {err}",
-            )
 
+def apply_and_propose_patch(
+    repo_root: Path,
+    patch: str,
+    explanation: str,
+    test_command: List[str],
+    incident_titles: str,
+    change_impact_report: str,
+    branch_prefix: str = "code-correction",
+) -> CodeCorrectionResult:
+    """Apply `patch` on a new branch, run `test_command`, and open a PR if it passes.
+
+    Standalone (not a method) so it can be called both from CodeCorrectionAgent's
+    synchronous path and from the pre-apply approval flow (agent_monitoring/api.py),
+    which resumes this step after a human approves a `code_correction_patch` item —
+    there is no live ContextBus at that point, only the persisted patch_data.
+    """
+    code, original_branch, _ = run_command(["git", "rev-parse", "--abbrev-ref", "HEAD"], repo_root)
+    original_branch = original_branch.strip() if code == 0 else ""
+    branch = f"{branch_prefix}/{int(time.time())}"
+
+    code, _, err = run_command(["git", "checkout", "-b", branch], repo_root)
+    if code != 0:
+        return CodeCorrectionResult(
+            status="apply_failed",
+            patch=patch,
+            explanation=explanation,
+            detail=f"Could not create branch {branch}: {err}",
+        )
+
+    try:
+        patch_file = repo_root / f".code-correction-{int(time.time())}.patch"
+        patch_file.write_text(patch, encoding="utf-8")
         try:
-            patch_file = repo_root / f".code-correction-{int(time.time())}.patch"
-            patch_file.write_text(patch, encoding="utf-8")
-            try:
-                code, _, err = run_command(["git", "apply", "--check", str(patch_file)], repo_root)
-                if code != 0:
-                    return CodeCorrectionResult(
-                        status="apply_failed",
-                        branch=branch,
-                        patch=patch,
-                        explanation=explanation,
-                        detail=f"Patch failed to apply cleanly: {err}",
-                    )
-
-                code, _, err = run_command(["git", "apply", str(patch_file)], repo_root)
-                if code != 0:
-                    return CodeCorrectionResult(
-                        status="apply_failed",
-                        branch=branch,
-                        patch=patch,
-                        explanation=explanation,
-                        detail=f"Patch apply failed: {err}",
-                    )
-            finally:
-                patch_file.unlink(missing_ok=True)
-
-            logger.info(f"Running sandbox test command: {' '.join(self.test_command)}")
-            code, out, err = run_command(self.test_command, repo_root)
-            tests_passed = code == 0
-            test_output = (out or "") + (("\n" + err) if err else "")
-
-            if not tests_passed:
-                return CodeCorrectionResult(
-                    status="tests_failed",
-                    branch=branch,
-                    patch=patch,
-                    explanation=explanation,
-                    test_command=self.test_command,
-                    tests_passed=False,
-                    test_output=test_output[-4000:],
-                    detail="Tests failed on the proposed patch; PR not opened.",
-                )
-
-            incident_titles = ", ".join(i.title for i in context.past_incidents)
-            commit_message = f"code-correction: safeguard for {incident_titles}"
-            run_command(["git", "add", "-A"], repo_root)
-            code, _, err = run_command(["git", "commit", "-m", commit_message], repo_root)
+            code, _, err = run_command(["git", "apply", "--check", str(patch_file)], repo_root)
             if code != 0:
                 return CodeCorrectionResult(
                     status="apply_failed",
                     branch=branch,
                     patch=patch,
                     explanation=explanation,
-                    test_command=self.test_command,
-                    tests_passed=True,
-                    test_output=test_output[-4000:],
-                    detail=f"Commit failed: {err}",
+                    detail=f"Patch failed to apply cleanly: {err}",
                 )
 
-            code, _, err = run_command(["git", "push", "-u", "origin", branch], repo_root)
+            code, _, err = run_command(["git", "apply", str(patch_file)], repo_root)
             if code != 0:
                 return CodeCorrectionResult(
                     status="apply_failed",
                     branch=branch,
                     patch=patch,
                     explanation=explanation,
-                    test_command=self.test_command,
-                    tests_passed=True,
-                    test_output=test_output[-4000:],
-                    detail=f"Push failed: {err}",
+                    detail=f"Patch apply failed: {err}",
                 )
+        finally:
+            patch_file.unlink(missing_ok=True)
 
-            pr_body = (
-                f"Automated safeguard proposed by the Code Correction Agent.\n\n"
-                f"**Past incidents addressed:** {incident_titles}\n\n"
-                f"## Explanation\n{explanation}\n\n"
-                f"## Change Impact context\n{context.change_impact_report or '(none)'}\n\n"
-                f"Sandbox tests (`{' '.join(self.test_command)}`) passed before this PR was opened. "
-                f"This PR was generated automatically — review before merging."
-            )
-            code, out, err = run_command(
-                [
-                    "gh", "pr", "create",
-                    "--title", f"Code correction: {incident_titles}",
-                    "--body", pr_body,
-                    "--base", original_branch or "main",
-                    "--head", branch,
-                ],
-                repo_root,
-            )
-            pr_url = out.strip() if code == 0 else ""
-            if code != 0:
-                return CodeCorrectionResult(
-                    status="apply_failed",
-                    branch=branch,
-                    patch=patch,
-                    explanation=explanation,
-                    test_command=self.test_command,
-                    tests_passed=True,
-                    test_output=test_output[-4000:],
-                    detail=f"Tests passed but PR creation failed: {err}",
-                )
+        logger.info(f"Running sandbox test command: {' '.join(test_command)}")
+        code, out, err = run_command(test_command, repo_root)
+        tests_passed = code == 0
+        test_output = (out or "") + (("\n" + err) if err else "")
 
+        if not tests_passed:
             return CodeCorrectionResult(
-                status="proposed",
+                status="tests_failed",
                 branch=branch,
                 patch=patch,
                 explanation=explanation,
-                test_command=self.test_command,
+                test_command=test_command,
+                tests_passed=False,
+                test_output=test_output[-4000:],
+                detail="Tests failed on the proposed patch; PR not opened.",
+            )
+
+        commit_message = f"code-correction: safeguard for {incident_titles}"
+        run_command(["git", "add", "-A"], repo_root)
+        code, _, err = run_command(["git", "commit", "-m", commit_message], repo_root)
+        if code != 0:
+            return CodeCorrectionResult(
+                status="apply_failed",
+                branch=branch,
+                patch=patch,
+                explanation=explanation,
+                test_command=test_command,
                 tests_passed=True,
                 test_output=test_output[-4000:],
-                pr_url=pr_url,
-                detail="PR opened for human review; not merged.",
+                detail=f"Commit failed: {err}",
             )
-        finally:
-            if original_branch:
-                run_command(["git", "checkout", original_branch], repo_root)
+
+        code, _, err = run_command(["git", "push", "-u", "origin", branch], repo_root)
+        if code != 0:
+            return CodeCorrectionResult(
+                status="apply_failed",
+                branch=branch,
+                patch=patch,
+                explanation=explanation,
+                test_command=test_command,
+                tests_passed=True,
+                test_output=test_output[-4000:],
+                detail=f"Push failed: {err}",
+            )
+
+        pr_body = (
+            f"Automated safeguard proposed by the Code Correction Agent.\n\n"
+            f"**Past incidents addressed:** {incident_titles}\n\n"
+            f"## Explanation\n{explanation}\n\n"
+            f"## Change Impact context\n{change_impact_report}\n\n"
+            f"Sandbox tests (`{' '.join(test_command)}`) passed before this PR was opened. "
+            f"This PR was generated automatically — review before merging."
+        )
+        code, out, err = run_command(
+            [
+                "gh", "pr", "create",
+                "--title", f"Code correction: {incident_titles}",
+                "--body", pr_body,
+                "--base", original_branch or "main",
+                "--head", branch,
+            ],
+            repo_root,
+        )
+        pr_url = out.strip() if code == 0 else ""
+        if code != 0:
+            return CodeCorrectionResult(
+                status="apply_failed",
+                branch=branch,
+                patch=patch,
+                explanation=explanation,
+                test_command=test_command,
+                tests_passed=True,
+                test_output=test_output[-4000:],
+                detail=f"Tests passed but PR creation failed: {err}",
+            )
+
+        return CodeCorrectionResult(
+            status="proposed",
+            branch=branch,
+            patch=patch,
+            explanation=explanation,
+            test_command=test_command,
+            tests_passed=True,
+            test_output=test_output[-4000:],
+            pr_url=pr_url,
+            detail="PR opened for human review; not merged.",
+        )
+    finally:
+        if original_branch:
+            run_command(["git", "checkout", original_branch], repo_root)

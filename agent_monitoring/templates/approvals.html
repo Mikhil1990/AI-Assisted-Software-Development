@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Approvals — Agent Monitoring{% endblock %}
+{% block content %}
+<h1>Approval inbox</h1>
+{% if approvals %}
+{% for approval in approvals %}
+<div class="card">
+  <p><strong>Type:</strong> {{ approval.type }} &nbsp;
+     <strong>Status:</strong> <span class="status status-{{ approval.status }}">{{ approval.status }}</span></p>
+  {% if approval.type == "code_correction_patch" %}
+  <p><em>Pre-apply gate — approving will apply this patch on a new branch, run the sandbox
+     test command, and only open a PR if tests pass.</em></p>
+  {% if approval.patch_data %}
+  <pre class="patch">{{ (approval.patch_data | fromjson).patch }}</pre>
+  {% endif %}
+  {% else %}
+  <p><strong>PR:</strong> <a href="{{ approval.pr_url }}">{{ approval.pr_url }}</a></p>
+  {% endif %}
+  <p><strong>Run:</strong> <a href="/runs/{{ approval.run_id }}">{{ approval.run_id }}</a></p>
+  {% if approval.status == "pending" %}
+  <form class="inline" method="post" action="/ui/approvals/{{ approval.id }}/approve">
+    <button type="submit">{{ "Approve & apply" if approval.type == "code_correction_patch" else "Approve & merge" }}</button>
+  </form>
+  <form method="post" action="/ui/approvals/{{ approval.id }}/reject">
+    <textarea name="reason" placeholder="Reason for rejecting (required)" required></textarea>
+    <button type="submit" class="reject">Reject</button>
+  </form>
+  {% elif approval.reason %}
+  <p><strong>Reason:</strong> {{ approval.reason }}</p>
+  {% endif %}
+</div>
+{% endfor %}
+{% else %}
+<p class="empty">No {{ status or "" }} approvals.</p>
+{% endif %}
+{% endblock %}
