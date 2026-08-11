@@ -469,6 +469,19 @@ answered differently, not a general risk list.
    This determines which layer (SDK core vs. hosted backend vs. MCP packaging) is worth
    building next — right now nothing in the plan is sequenced *because* it earns money,
    only because it unblocks the next feature.
+   **Working precedent found 2026-08-12:** [GrapeRoot](https://github.com/kunal12203/GrapeRoot)
+   (1,016 stars, ~6 months old) runs exactly one version of this split today — an Apache-2.0
+   CLI launcher (open) wrapping a proprietary graph-engine package sold via PyPI, installed
+   across 12 different AI coding tools with one command. Not a hypothetical shape to weigh;
+   a real, currently-operating comparable for "open launcher, closed/paid engine."
+   **Two more concrete pricing comparables, also found 2026-08-12:** Macroscope's usage-based
+   pricing is fully itemized, not just "usage-based" in the abstract — $0.01/Agent-credit
+   (1,000 free/month/workspace), $0.05/KB for code review (min $0.50/review), $0.05/commit
+   for status updates, with default spend caps ($10/review, $50/PR) and $100 free credit to
+   start; no per-seat fee at all. Spiderbrain instead gates a free core tool behind a paid
+   "Pro" tier for team-shared "Blueprints" (shared graph/context config) and hosted memory
+   encryption — monetizing *team collaboration and security posture* on top of an otherwise-
+   free single-user tool, a third distinct shape from GrapeRoot's proprietary-engine split.
 2. **The wedge distributes as a Claude Code plugin only.** `codebase-memory-mcp` — the
    tool this platform already depends on for code-graph queries — proves that a single
    MCP server reaches 43 different agent client surfaces (Cursor, Windsurf, Copilot, etc.)
@@ -492,19 +505,40 @@ answered differently, not a general risk list.
    or something a hosted SaaS wrapper (Model B) can absorb instead — i.e. sell the hosted
    version to enterprises and let the local/MCP path stay lower-trust-bar, open-source-only?
 
+### Comparable-tool patterns worth weighing (found 2026-08-12, via GrapeRoot)
+
+5. **Push vs. pull context delivery.** `codebase-memory-mcp` and this platform's own
+   agents are both "pull": an agent calls a tool on demand and explores. GrapeRoot is
+   "push": it ranks and pre-loads the relevant files into the prompt *before* the model
+   sees the question, using a graph plus a per-session memory of what's been read/edited/
+   queried — no exploration turns spent. `ProductUnderstandingAgent` already does a
+   one-shot version of this (scopes context to modified files before the Change Impact
+   LLM call), but doesn't persist or compound across turns/runs the way GrapeRoot's does.
+   Worth asking directly: does our per-PR/per-diff analysis shape even benefit from a
+   compounding session cache the way an interactive IDE assistant does, or is push-style
+   pre-loading solving a problem (many-turn interactive sessions) we don't have?
+6. **No mechanism updates the Product Constitution from agent activity.** This document's
+   own Product Understanding Agent responsibilities (above) already name "update knowledge
+   from PRs, incidents, and feature releases" as a goal, but nothing implements it —
+   `constitution/product/product-rules.md` today is a static file a human edits by hand.
+   GrapeRoot's `context-store.json` (persistent decisions/tasks/facts that evolve per
+   project across sessions, separate from its code graph) is a concrete, working pattern
+   for closing this gap, not just aspirational prose. Cost/implementation sizing of this
+   is deliberately not assessed here yet — noted as a pattern to weigh, not a build decision.
+
 ### From the 2026-08-12 session (docs graph, connectors, native rewrite)
 
-5. **Is the Docs↔Code Bridge Index (Phase C) worth building now**, or should it wait for a
+7. **Is the Docs↔Code Bridge Index (Phase C) worth building now**, or should it wait for a
    concrete failure case — an agent giving a wrong or incomplete answer specifically
    because it couldn't see a doc-to-code link — before spending the (now understood to be
    small) effort to build it?
-6. **The wedge still has no defined "proven itself" threshold.** Every long-term-phase
+8. **The wedge still has no defined "proven itself" threshold.** Every long-term-phase
    item in this document and the implementation plan is gated on "once the wedge has real
    users," but nothing specifies what that means concretely — N real runs, one external
    adopter, a specific measured outcome. Left deliberately undefined as of 2026-08-12 at
    the user's choice, but it will eventually block a real go/no-go on the long-term phases
    without one.
-7. **Native-path monitoring parity is an accepted gap, not a decision.** The 2026-08-12
+9. **Native-path monitoring parity is an accepted gap, not a decision.** The 2026-08-12
    native SDK skill rewrite means change-impact/code-correction runs invoked as Claude
    Code skills don't appear in the Phase B run history/approval inbox — only the
    subprocess-based `agent-cli impact`/`agent-cli correct` paths do. Fine while usage is

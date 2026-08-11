@@ -104,6 +104,15 @@ This roadmap is structured entirely around the **Minimum Viable Cases** (defined
 *   **Colleague Focus:** Ensure local credentials protection and fast context-retrieval performance.
 *   **User Focus:** Package the VS Code plugin (thin client) to call the local script, render the markdown in a sidebar Webview, and add gutter decorations highlighting high-impact lines of code based on PU dependency results.
 
+### Planned enhancements (informed by Spiderbrain/Macroscope review, 2026-08-12 — not built)
+
+Competitive review of [Spiderbrain](https://spiderbrain.ai/) and [Macroscope](https://macroscope.com/) surfaced techniques worth folding into Change Impact Analysis. Excluded from this list on purpose: Macroscope's iterate-until-tests-pass fix loop and its auto-approve-without-human behavior — both considered and explicitly not adopted for now.
+
+*   **Deterministic blast-radius/severity score alongside the LLM narrative.** Today's Change Impact severity (🔴/🟡/🟢) is pure LLM judgment — not reproducible, and two runs on the same diff could disagree. Spiderbrain scores blast radius (co-failure reach) and severity (impact-if-it-fails) as two separate, deterministic, graph-degree-based axes. We already have the raw data for a cheap version of this: `codebase-memory-mcp`'s `search_graph(min_degree=...)`/`query_graph` expose in-degree/out-degree per file/symbol, and `ProductUnderstandingAgent` already computes `related_files`/`edges` per diff. A numeric score computed from that (not an LLM call) could run alongside the narrative report, and — usefully — gate `--require-patch-approval` automatically once a diff's blast radius crosses a threshold, rather than that flag being all-or-nothing.
+*   **Keystone/hub flagging in the report.** Spiderbrain surfaces "keystones" — structurally load-bearing files everything depends on — as natural review/protection points. Derivable today from the same degree data as the score above; no new graph infrastructure needed, just a query and a report section.
+*   **Blind-spot / confidence self-reporting.** None of our reports currently say what they *don't* know. Worth adding a line to the Change Impact report template when PU context is thin (e.g. a modified file has zero entries in `codebase-map.json`, or an incident's `files:` frontmatter couldn't be resolved) — surfacing "the graph doesn't know about X" rather than silently producing a confident-sounding report anyway.
+*   **Detection Mode toggle** (Macroscope: "Prefer Coverage" vs. "Prefer Precision"). A user-tunable flag on Change Impact / Code Correction trading off false positives vs. false negatives — cheap to add (a prompt variant + a CLI flag), no new infrastructure.
+
 ---
 
 ## Phase 2: "AI-Powered Specs & Code Generation" SKUs (Cases 4 & 5)
