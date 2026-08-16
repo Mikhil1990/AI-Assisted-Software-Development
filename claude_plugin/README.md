@@ -6,7 +6,7 @@ for the full plan.
 
 ## Status
 
-All four skills are implemented:
+All six skills are implemented:
 
 | Skill | Wraps | Invocation | Status |
 |-------|-------|-----------|--------|
@@ -14,6 +14,18 @@ All four skills are implemented:
 | `incident-learning` | `agent_core/agents/incident_learning.py` | native (standalone script, no LLM) | ✅ implemented |
 | `change-impact` | `agent_core/agents/product_understanding.py` + `incident_learning.py` + `change_impact.py` | **native** — `agent-cli context` gathers data, this session writes the report | ✅ implemented |
 | `code-correction` | the above + `agent_core/agents/code_correction.py` | **native** — `agent-cli context`/`apply-patch` do the deterministic parts, this session writes the patch | ✅ implemented |
+| `feature-planning` | `agent_core/agents/feature_planning.py` | **native** — `agent-cli plan-context` gathers data, this session asks clarifying questions and writes the spec/task file | ✅ implemented |
+| `feature-build` | `agent_core/agents/feature_build.py` + reuses `change_impact.py`'s rules for self-check | **native** — `agent-cli plan-context`/`apply-patch` do the deterministic parts, this session writes the patch + self-check | ✅ implemented |
+
+`feature-planning`/`feature-build` were pulled forward from the platform's Phase 2 into
+the wedge (2026-08-16 decision, see `docs/current-implementation.md` § "six-agent closed
+loop") and built natively from the start, following the same pattern `change-impact`/
+`code-correction` were rewritten into. `feature-build` never merges or marks a PR ready
+for review — it opens a **draft** PR (`gh pr create --draft`) after a passing self-check
+and sandbox test run, same "propose, don't auto-land" posture as `code-correction`.
+`agent-cli plan`/`agent-cli build` (subprocess, LLM-calling CLI commands) also exist in
+`agent_core/cli.py` for CI/headless use, the same role `agent-cli impact`/`correct` play
+for `change-impact`/`code-correction`.
 
 `change-impact` and `code-correction` were rewritten (2026-08-12) from an earlier version
 that shelled out to `agent-cli impact`/`agent-cli correct` as a subprocess — that spawned
@@ -35,12 +47,12 @@ history/approval inbox, which the native skill path does not yet report into —
 - Python env with the repo installed: from the repo root, `uv pip install -e .`
 - Target repo onboarded via `uv run agent-cli deploy --repo-url <url>` (produces
   `codebase-map.json` and `constitution/product/product-rules.md`) — required by all
-  four skills.
+  six skills.
 - No API key is needed for any skill: `product-understanding`/`incident-learning` never
-  call an LLM, and `change-impact`/`code-correction` now reason natively in this session
-  rather than calling one out-of-band.
-- `code-correction` additionally needs `gh` authenticated for the target repo (to open
-  the safeguard PR) and a working test command for that repo.
+  call an LLM, and `change-impact`/`code-correction`/`feature-planning`/`feature-build`
+  now reason natively in this session rather than calling one out-of-band.
+- `code-correction`/`feature-build` additionally need `gh` authenticated for the target
+  repo (to open the PR) and a working test command for that repo.
 
 ## Local dev/test loop
 
@@ -49,8 +61,9 @@ history/approval inbox, which the native skill path does not yet report into —
    claude --plugin-dir /path/to/AI-Assisted-Software-Development/claude_plugin
    ```
    Invoke skills as `/sdlc-agent-loop:product-understanding`,
-   `/sdlc-agent-loop:incident-learning`, `/sdlc-agent-loop:change-impact`, or
-   `/sdlc-agent-loop:code-correction`.
+   `/sdlc-agent-loop:incident-learning`, `/sdlc-agent-loop:change-impact`,
+   `/sdlc-agent-loop:code-correction`, `/sdlc-agent-loop:feature-planning`, or
+   `/sdlc-agent-loop:feature-build`.
 2. Test real install behavior:
    ```
    /plugin marketplace add /path/to/AI-Assisted-Software-Development/claude_plugin
@@ -77,7 +90,11 @@ claude_plugin/
 │   │   └── scripts/run_incident_learning.py  # standalone runner, no LLM call
 │   ├── change-impact/
 │   │   └── SKILL.md                   # uses `agent-cli context`; reasons natively
-│   └── code-correction/
-│       └── SKILL.md                   # uses `agent-cli context`/`apply-patch`; reasons natively
+│   ├── code-correction/
+│   │   └── SKILL.md                   # uses `agent-cli context`/`apply-patch`; reasons natively
+│   ├── feature-planning/
+│   │   └── SKILL.md                   # uses `agent-cli plan-context`; reasons natively
+│   └── feature-build/
+│       └── SKILL.md                   # uses `agent-cli plan-context`/`apply-patch --draft`; reasons natively
 └── README.md
 ```

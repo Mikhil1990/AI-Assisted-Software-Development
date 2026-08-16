@@ -14,6 +14,8 @@ from agent_core.agents.product_understanding import ProductUnderstandingAgent
 from agent_core.agents.change_impact import ChangeImpactAnalysisAgent
 from agent_core.agents.incident_learning import IncidentLearningAgent
 from agent_core.agents.code_correction import CodeCorrectionAgent, apply_and_propose_patch
+from agent_core.agents.feature_planning import FeaturePlanningAgent
+from agent_core.agents.feature_build import FeatureBuildAgent
 from agent_core.agents.pr_review import PRReviewAgent
 from agent_core.agents.deployment import DeploymentAgent
 from agent_core.integrations.github_pr import (
@@ -337,6 +339,147 @@ def cmd_correct(args: argparse.Namespace) -> int:
     return exit_code
 
 
+def cmd_plan(args: argparse.Namespace) -> int:
+    """Feature Planning: turn a plain-language feature request into a Spec Plan + Task
+    File, or a short list of clarifying questions if the request is underspecified."""
+    repo_root = Path(args.repo_path).resolve()
+
+    config = load_config(repo_root)
+    llm_client = build_llm_client(config)
+    if not config_has_credentials(config):
+        print("Error: LLM API key not found in environment or config files.", file=sys.stderr)
+        return 1
+
+    context = ContextBus(
+        modified_files=args.files or [],
+        feature_request=args.request,
+        metadata={"repo_root": str(repo_root)},
+    )
+    if args.clarifying_answers:
+        context.metadata["clarifying_answers"] = Path(args.clarifying_answers).read_text(encoding="utf-8")
+
+    logger.info("Running Product Understanding Agent...")
+    ProductUnderstandingAgent().execute(context)
+
+    logger.info("Running Feature Planning Agent...")
+    run_record = start_run_record(tenant_id="local", repo=repo_root.name, pr_number=0, action="plan")
+    try:
+        planning_agent = FeaturePlanningAgent(llm_client)
+        planning_agent.execute(context)
+
+        result = context.feature_plan
+        if not result:
+            finish_run_record(run_record.run_id, status="failed", context=context, error="No result produced.")
+            print("No result produced.")
+            return 1
+
+        if result.status == "needs_clarification":
+            print("\n=== CLARIFYING QUESTIONS ===\n")
+            for q in result.questions:
+                print(f"- {q}")
+            finish_run_record(run_record.run_id, status="pending_clarification", context=context)
+            return 0
+
+        output_dir = Path(args.output_dir)
+        if not output_dir.is_absolute():
+            output_dir = repo_root / output_dir
+        output_dir.mkdir(parents=True, exist_ok=True)
+        spec_path = output_dir / "spec.md"
+        task_path = output_dir / "task.md"
+        spec_path.write_text(result.spec_plan, encoding="utf-8")
+        task_path.write_text(result.task_file, encoding="utf-8")
+
+        print("\n=== SPEC PLAN ===\n")
+        print(result.spec_plan)
+        print("\n=== TASK FILE ===\n")
+        print(result.task_file)
+        print(f"\nWritten to {spec_path} and {task_path}")
+    except Exception as exc:
+        finish_run_record(run_record.run_id, status="failed", context=context, error=str(exc))
+        raise
+    finish_run_record(run_record.run_id, status="succeeded", context=context)
+    return 0
+
+
+def cmd_build(args: argparse.Namespace) -> int:
+    """Feature Build: implement an approved Task File as code + tests, self-check the
+    diff via Change Impact Analysis, and open a draft PR if the sandbox tests pass."""
+    repo_root = Path(args.repo_path).resolve()
+    task_file_content = Path(args.task_file).read_text(encoding="utf-8")
+
+    config = load_config(repo_root)
+    llm_client = build_llm_client(config)
+    if not config_has_credentials(config):
+        print("Error: LLM API key not found in environment or config files.", file=sys.stderr)
+        return 1
+
+    context = ContextBus(
+        task_file_content=task_file_content,
+        metadata={"repo_root": str(repo_root)},
+    )
+
+    logger.info("Running Product Understanding Agent...")
+    ProductUnderstandingAgent().execute(context)
+
+    logger.info("Running Feature Build Agent...")
+    run_record = start_run_record(tenant_id="local", repo=repo_root.name, pr_number=0, action="build")
+    try:
+        build_agent = FeatureBuildAgent(
+            llm_client,
+            test_command=args.test_command,
+            dry_run=args.dry_run,
+            self_check=not args.no_self_check,
+        )
+        build_agent.execute(context)
+
+        result = context.feature_build
+        print("\n=== FEATURE BUILD ===\n")
+        if not result:
+            finish_run_record(run_record.run_id, status="failed", context=context, error="No result produced.")
+            print("No result produced.")
+            return 1
+
+        print(f"Status: {result.status}")
+        if result.detail:
+            print(result.detail)
+        if result.patch:
+            print("\n--- Proposed patch ---\n")
+            print(result.patch)
+        if result.explanation:
+            print("\n--- Explanation ---\n")
+            print(result.explanation)
+        if result.self_check_report:
+            print("\n--- Self-check (Change Impact on own diff) ---\n")
+            print(result.self_check_report)
+        if result.test_output:
+            print("\n--- Test output (tail) ---\n")
+            print(result.test_output)
+        if result.pr_url:
+            print(f"\nDraft PR opened: {result.pr_url}")
+    except Exception as exc:
+        finish_run_record(run_record.run_id, status="failed", context=context, error=str(exc))
+        raise
+
+    exit_code = 0 if result.status in ("dry_run", "proposed", "no_patch_proposed") else 1
+    finish_run_record(
+        run_record.run_id,
+        status="succeeded" if exit_code == 0 else "failed",
+        context=context,
+        error=None if exit_code == 0 else result.detail,
+    )
+    if result.status == "proposed" and result.pr_url:
+        from agent_monitoring.notifications import notify_approval_created
+
+        conn = monitoring_db.get_connection()
+        try:
+            monitoring_db.create_approval(conn, run_record.run_id, "feature_build_pr", result.pr_url)
+        finally:
+            conn.close()
+        notify_approval_created("feature_build_pr", run_record.run_id, pr_url=result.pr_url)
+
+    return exit_code
+
+
 def cmd_context(args: argparse.Namespace) -> int:
     """Deterministic context gathering (diff + Product Understanding + Incident Learning) —
     no LLM call. Used by the claude_plugin change-impact/code-correction skills so the
@@ -386,11 +529,44 @@ def cmd_context(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_plan_context(args: argparse.Namespace) -> int:
+    """Deterministic context gathering for Feature Planning (no LLM call) — Product
+    Understanding context scoped to any files the caller already suspects are related
+    (from earlier conversation, if any), plus the full product-rules.md so the planner
+    still has something to ground on when no files are known yet. Used by the
+    claude_plugin feature-planning skill so the calling Claude Code session can ask
+    clarifying questions and write the Spec Plan/Task File itself instead of via an
+    `agent-cli plan` subprocess call."""
+    repo_root = Path(args.repo_path).resolve()
+    context = ContextBus(modified_files=args.files or [], metadata={"repo_root": str(repo_root)})
+    ProductUnderstandingAgent().execute(context)
+
+    rules_file = repo_root / "constitution" / "product" / "product-rules.md"
+    product_rules_full = rules_file.read_text(encoding="utf-8") if rules_file.is_file() else ""
+
+    output = {
+        "product_understanding": context.product_understanding.model_dump() if context.product_understanding else None,
+        "product_rules_full": product_rules_full,
+    }
+    text = json.dumps(output, indent=2)
+    if args.output:
+        output_path = Path(args.output)
+        if not output_path.is_absolute():
+            output_path = repo_root / output_path
+        output_path.write_text(text, encoding="utf-8")
+        print(f"Context written to {output_path}")
+    else:
+        print(text)
+    return 0
+
+
 def cmd_apply_patch(args: argparse.Namespace) -> int:
     """Deterministic apply/test/push/PR step (no LLM call) — applies a patch produced
     elsewhere (e.g. natively by a Claude Code skill session) on a new branch, runs the
     sandbox test command, and opens a PR only if it passes. Wraps the same
-    apply_and_propose_patch() the CodeCorrectionAgent itself uses."""
+    apply_and_propose_patch() the CodeCorrectionAgent itself uses. --draft/--pr-title/
+    --commit-message let feature-build reuse this same step for its own draft PRs
+    instead of forking the apply/test/push/PR logic."""
     repo_root = Path(args.repo_path).resolve()
     patch = Path(args.patch_file).read_text(encoding="utf-8")
     explanation = Path(args.explanation_file).read_text(encoding="utf-8") if args.explanation_file else ""
@@ -404,6 +580,9 @@ def cmd_apply_patch(args: argparse.Namespace) -> int:
         explanation=explanation,
         test_command=args.test_command,
         incident_titles=args.incident_titles or "",
+        draft=getattr(args, "draft", False),
+        pr_title=getattr(args, "pr_title", None),
+        commit_message=getattr(args, "commit_message", None),
         change_impact_report=change_impact_report,
         branch_prefix=args.branch_prefix,
     )
@@ -598,6 +777,51 @@ def main() -> int:
     )
     correct_parser.set_defaults(func=cmd_correct)
 
+    plan_parser = subparsers.add_parser(
+        "plan", help="Feature Planning: turn a plain-language request into a spec + task file"
+    )
+    plan_parser.add_argument("--request", required=True, help="Plain-language feature request")
+    plan_parser.add_argument(
+        "--files", nargs="*", default=[], help="Repo-relative files likely related to this feature (optional, scopes PU context)"
+    )
+    plan_parser.add_argument(
+        "--clarifying-answers", help="Path to a text file with answers to previously asked clarifying questions"
+    )
+    plan_parser.add_argument("--repo-path", default=".", help="Path to target repository")
+    plan_parser.add_argument(
+        "--output-dir", default="feature-plans", help="Directory to write spec.md/task.md into (relative to --repo-path unless absolute)"
+    )
+    plan_parser.set_defaults(func=cmd_plan)
+
+    build_parser = subparsers.add_parser(
+        "build", help="Feature Build: implement an approved task file as code+tests and open a draft PR"
+    )
+    build_parser.add_argument("--task-file", required=True, help="Path to an approved task file (e.g. feature-plans/task.md)")
+    build_parser.add_argument("--repo-path", default=".", help="Path to target repository")
+    build_parser.add_argument(
+        "--test-command", nargs="+", help="Sandbox test command to run on the implementation before opening a draft PR"
+    )
+    build_parser.add_argument(
+        "--dry-run", action="store_true", help="Generate and print the proposed patch + self-check only; no branch/apply/tests/PR"
+    )
+    build_parser.add_argument(
+        "--no-self-check", action="store_true", help="Skip the Change Impact self-check on the generated diff"
+    )
+    build_parser.set_defaults(func=cmd_build)
+
+    plan_context_parser = subparsers.add_parser(
+        "plan-context",
+        help="Deterministic Product Understanding context for Feature Planning, as JSON (no LLM call)",
+    )
+    plan_context_parser.add_argument(
+        "--files", nargs="*", default=[], help="Repo-relative files likely related to the feature (optional)"
+    )
+    plan_context_parser.add_argument("--repo-path", default=".", help="Path to target repository")
+    plan_context_parser.add_argument(
+        "--output", help="Write JSON context to this file instead of stdout (relative to --repo-path unless absolute)"
+    )
+    plan_context_parser.set_defaults(func=cmd_plan_context)
+
     context_parser = subparsers.add_parser(
         "context",
         help="Deterministic diff + Product Understanding + Incident Learning context, as JSON (no LLM call)",
@@ -640,6 +864,13 @@ def main() -> int:
     )
     apply_patch_parser.add_argument(
         "--branch-prefix", default="code-correction", help="Prefix for the generated branch name"
+    )
+    apply_patch_parser.add_argument(
+        "--draft", action="store_true", help="Open the PR as a draft (feature-build uses this; code-correction does not)"
+    )
+    apply_patch_parser.add_argument("--pr-title", help="Override the PR title (default derives from --incident-titles)")
+    apply_patch_parser.add_argument(
+        "--commit-message", help="Override the commit message (default derives from --incident-titles)"
     )
     apply_patch_parser.set_defaults(func=cmd_apply_patch)
 

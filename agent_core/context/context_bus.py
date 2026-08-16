@@ -35,6 +35,27 @@ class CodeCorrectionResult(BaseModel):
     detail: str = ""
 
 
+class FeaturePlanResult(BaseModel):
+    status: str  # needs_clarification | planned
+    questions: List[str] = Field(default_factory=list)
+    spec_plan: str = ""
+    task_file: str = ""
+    raw_output: str = ""
+
+
+class FeatureBuildResult(BaseModel):
+    status: str  # no_patch_proposed | dry_run | apply_failed | tests_failed | proposed
+    branch: str = ""
+    patch: str = ""
+    explanation: str = ""
+    self_check_report: str = ""
+    test_command: List[str] = Field(default_factory=list)
+    tests_passed: Optional[bool] = None
+    test_output: str = ""
+    pr_url: str = ""
+    detail: str = ""
+
+
 class ContextBus(BaseModel):
     """Unified Context Bus for structured context sharing between agents."""
 
@@ -44,6 +65,10 @@ class ContextBus(BaseModel):
     past_incidents: List[IncidentRecord] = Field(default_factory=list)
     change_impact_report: Optional[str] = None
     code_correction: Optional[CodeCorrectionResult] = None
+    feature_request: str = ""
+    feature_plan: Optional[FeaturePlanResult] = None
+    task_file_content: str = ""
+    feature_build: Optional[FeatureBuildResult] = None
     metadata: Dict[str, Any] = Field(default_factory=dict)
 
     def to_json(self) -> str:

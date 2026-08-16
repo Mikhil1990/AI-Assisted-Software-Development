@@ -1,0 +1,214 @@
+import logging
+import re
+from pathlib import Path
+from typing import List, Optional, Tuple
+
+from agent_core.agents.base import BaseAgent
+from agent_core.agents.change_impact import ChangeImpactAnalysisAgent
+from agent_core.agents.code_correction import apply_and_propose_patch
+from agent_core.context.context_bus import ContextBus, FeatureBuildResult
+from agent_core.models.client import LLMClient
+
+logger = logging.getLogger(__name__)
+
+DEFAULT_SYSTEM_PROMPT = """You are the Feature Build Agent.
+
+Given an approved Task File (from the Feature Planning Agent) and Product Understanding
+repo context, implement the feature: write the code changes and accompanying tests as a
+single unified diff.
+
+Rules:
+- Output a single unified diff (`git diff` / `git apply` compatible), fenced as a
+  ```diff code block. Paths must be relative to the repo root; for edits to existing
+  files, only touch files that are plausible given the Task File and Product
+  Understanding context — do not invent unrelated files.
+- Include tests for the new behavior in the same diff — never ship an implementation
+  without a test.
+- Follow the product rules/constitution; do not introduce dependencies or patterns it
+  prohibits.
+- Keep the change scoped to what the Task File describes — no unrelated refactors.
+- After the diff block, add a short "## Explanation" section (2-4 sentences)
+  summarizing what was implemented and how the tests cover it. The first sentence
+  should be usable standalone as a one-line PR title.
+- If the Task File is too vague to implement safely, output only "## Explanation"
+  explaining what's missing, and no diff block.
+"""
+
+DEFAULT_USER_TEMPLATE = """## Task File (approved plan)
+
+{{TASK_FILE}}
+
+## Product Understanding context
+
+{{PU_CONTEXT}}
+
+## Product rules / constitution
+
+{{PRODUCT_RULES}}
+
+Implement the task file per your system instructions.
+"""
+
+DIFF_BLOCK_RE = re.compile(r"```diff\s*\n(.*?)```", re.DOTALL)
+EXPLANATION_RE = re.compile(r"##\s*Explanation\s*\n(.*)", re.DOTALL)
+
+
+def _extract_patch(llm_output: str) -> Tuple[str, str]:
+    """Split the LLM response into (unified_diff, explanation)."""
+    diff_match = DIFF_BLOCK_RE.search(llm_output)
+    patch = diff_match.group(1).strip() + "\n" if diff_match else ""
+
+    explanation_match = EXPLANATION_RE.search(llm_output)
+    explanation = explanation_match.group(1).strip() if explanation_match else llm_output.strip()
+
+    return patch, explanation
+
+
+def _first_line(text: str, max_len: int = 72) -> str:
+    line = (text.strip().splitlines() or [""])[0].strip()
+    return line[:max_len] if line else "implement approved task file"
+
+
+class FeatureBuildAgent(BaseAgent):
+    """Feature Build Agent.
+
+    Takes an approved Feature Planning Task File, writes the code + tests as a single
+    patch, self-checks its own diff through Change Impact Analysis, and — only if a
+    test command is given and passes — opens a **draft** PR. Never merges, and never
+    marks the PR ready for review itself. Scoped narrow: single-repo, one task file per
+    run, draft PR requiring human approval — the same reliability-risk containment that
+    originally kept Feature Planning/Build deferred to Phase 2.
+    """
+
+    def __init__(
+        self,
+        llm_client: LLMClient,
+        test_command: Optional[List[str]] = None,
+        dry_run: bool = False,
+        prompt_dir: Optional[Path] = None,
+        branch_prefix: str = "feature-build",
+        self_check: bool = True,
+    ):
+        super().__init__(llm_client)
+        self.test_command = test_command
+        self.dry_run = dry_run
+        self.prompt_dir = prompt_dir
+        self.branch_prefix = branch_prefix
+        self.self_check = self_check
+
+    def execute(self, context: ContextBus) -> None:
+        if not context.task_file_content:
+            raise ValueError(
+                "ContextBus is missing 'task_file_content'. Run FeaturePlanningAgent first, "
+                "or supply an approved task file."
+            )
+        if not context.product_understanding:
+            raise ValueError("ContextBus is missing 'product_understanding'. Run ProductUnderstandingAgent first.")
+
+        repo_root = Path(context.metadata.get("repo_root", ".")).resolve()
+
+        patch, explanation = self._generate_patch(context)
+        if not patch:
+            context.feature_build = FeatureBuildResult(
+                status="no_patch_proposed",
+                explanation=explanation,
+                detail="Model did not propose an implementation (see explanation).",
+            )
+            return
+
+        self_check_report = self._self_check(context, patch) if self.self_check else ""
+
+        if self.dry_run:
+            context.feature_build = FeatureBuildResult(
+                status="dry_run",
+                patch=patch,
+                explanation=explanation,
+                self_check_report=self_check_report,
+                test_command=self.test_command or [],
+            )
+            return
+
+        if not self.test_command:
+            context.feature_build = FeatureBuildResult(
+                status="apply_failed",
+                patch=patch,
+                explanation=explanation,
+                self_check_report=self_check_report,
+                detail="No --test-command given; refusing to apply a feature patch without a sandbox test run.",
+            )
+            return
+
+        summary_line = _first_line(explanation)
+        result = apply_and_propose_patch(
+            repo_root=repo_root,
+            patch=patch,
+            explanation=explanation,
+            test_command=self.test_command,
+            incident_titles="",
+            change_impact_report=self_check_report or "(self-check not run)",
+            branch_prefix=self.branch_prefix,
+            draft=True,
+            pr_title=f"Feature build: {summary_line}",
+            commit_message=f"feature-build: {summary_line}",
+            pr_body_intro="Automated feature implementation proposed by the Feature Build Agent (draft — not ready for review until a human confirms).",
+        )
+        context.feature_build = FeatureBuildResult(
+            status=result.status,
+            branch=result.branch,
+            patch=result.patch,
+            explanation=result.explanation,
+            self_check_report=self_check_report,
+            test_command=result.test_command,
+            tests_passed=result.tests_passed,
+            test_output=result.test_output,
+            pr_url=result.pr_url,
+            detail=result.detail,
+        )
+
+    def _generate_patch(self, context: ContextBus) -> Tuple[str, str]:
+        system_prompt = DEFAULT_SYSTEM_PROMPT
+        user_template = DEFAULT_USER_TEMPLATE
+
+        prompt_path = self.prompt_dir or (Path(__file__).parent.parent / "prompts" / "feature_build")
+        sys_file = prompt_path / "system.md"
+        user_file = prompt_path / "user_template.md"
+        if sys_file.is_file():
+            try:
+                system_prompt = sys_file.read_text(encoding="utf-8")
+            except Exception as e:
+                logger.warning(f"Failed to read system prompt file: {e}")
+        if user_file.is_file():
+            try:
+                user_template = user_file.read_text(encoding="utf-8")
+            except Exception as e:
+                logger.warning(f"Failed to read user template file: {e}")
+
+        pu_context_json = context.product_understanding.model_dump_json(indent=2)
+        rules_text = "\n".join(context.product_understanding.rules) or "(none)"
+        user_content = (
+            user_template.replace("{{TASK_FILE}}", context.task_file_content)
+            .replace("{{PU_CONTEXT}}", pu_context_json)
+            .replace("{{PRODUCT_RULES}}", rules_text)
+        )
+
+        logger.info(f"Calling LLM ({self.llm_client.config.model}) to implement the task file...")
+        output = self.llm_client.call(system_prompt, user_content)
+        return _extract_patch(output)
+
+    def _self_check(self, context: ContextBus, patch: str) -> str:
+        """Run Change Impact Analysis against this agent's own diff before proposing it —
+        the loop closes on itself rather than ending at 'here's a report' (see
+        docs/current-implementation.md's six-agent closed loop)."""
+        check_context = ContextBus(
+            git_diff=patch,
+            modified_files=context.modified_files,
+            product_understanding=context.product_understanding,
+            past_incidents=context.past_incidents,
+            metadata=context.metadata,
+        )
+        try:
+            ChangeImpactAnalysisAgent(self.llm_client).execute(check_context)
+            return check_context.change_impact_report or ""
+        except Exception as e:
+            logger.warning(f"Feature Build self-check failed: {e}")
+            return ""

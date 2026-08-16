@@ -218,13 +218,19 @@ def apply_and_propose_patch(
     incident_titles: str,
     change_impact_report: str,
     branch_prefix: str = "code-correction",
+    draft: bool = False,
+    pr_title: Optional[str] = None,
+    commit_message: Optional[str] = None,
+    pr_body_intro: Optional[str] = None,
 ) -> CodeCorrectionResult:
     """Apply `patch` on a new branch, run `test_command`, and open a PR if it passes.
 
     Standalone (not a method) so it can be called both from CodeCorrectionAgent's
     synchronous path and from the pre-apply approval flow (agent_monitoring/api.py),
     which resumes this step after a human approves a `code_correction_patch` item —
-    there is no live ContextBus at that point, only the persisted patch_data.
+    there is no live ContextBus at that point, only the persisted patch_data. Also
+    reused by FeatureBuildAgent (draft=True, custom pr_title/commit_message/pr_body_intro)
+    so both agents share one apply/test/push/PR implementation rather than forking it.
     """
     code, original_branch, _ = run_command(["git", "rev-parse", "--abbrev-ref", "HEAD"], repo_root)
     original_branch = original_branch.strip() if code == 0 else ""
@@ -282,7 +288,7 @@ def apply_and_propose_patch(
                 detail="Tests failed on the proposed patch; PR not opened.",
             )
 
-        commit_message = f"code-correction: safeguard for {incident_titles}"
+        commit_message = commit_message or f"code-correction: safeguard for {incident_titles}"
         run_command(["git", "add", "-A"], repo_root)
         code, _, err = run_command(["git", "commit", "-m", commit_message], repo_root)
         if code != 0:
@@ -310,24 +316,27 @@ def apply_and_propose_patch(
                 detail=f"Push failed: {err}",
             )
 
+        pr_body_intro = pr_body_intro or "Automated safeguard proposed by the Code Correction Agent."
+        incident_line = f"**Past incidents addressed:** {incident_titles}\n\n" if incident_titles else ""
         pr_body = (
-            f"Automated safeguard proposed by the Code Correction Agent.\n\n"
-            f"**Past incidents addressed:** {incident_titles}\n\n"
+            f"{pr_body_intro}\n\n"
+            f"{incident_line}"
             f"## Explanation\n{explanation}\n\n"
             f"## Change Impact context\n{change_impact_report}\n\n"
             f"Sandbox tests (`{' '.join(test_command)}`) passed before this PR was opened. "
             f"This PR was generated automatically — review before merging."
         )
-        code, out, err = run_command(
-            [
-                "gh", "pr", "create",
-                "--title", f"Code correction: {incident_titles}",
-                "--body", pr_body,
-                "--base", original_branch or "main",
-                "--head", branch,
-            ],
-            repo_root,
-        )
+        pr_title = pr_title or f"Code correction: {incident_titles}"
+        pr_create_cmd = [
+            "gh", "pr", "create",
+            "--title", pr_title,
+            "--body", pr_body,
+            "--base", original_branch or "main",
+            "--head", branch,
+        ]
+        if draft:
+            pr_create_cmd.append("--draft")
+        code, out, err = run_command(pr_create_cmd, repo_root)
         pr_url = out.strip() if code == 0 else ""
         if code != 0:
             return CodeCorrectionResult(
