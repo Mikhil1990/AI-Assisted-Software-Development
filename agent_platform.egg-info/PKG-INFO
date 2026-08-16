@@ -14,6 +14,8 @@ Requires-Dist: fastapi>=0.110.0; extra == "monitoring"
 Requires-Dist: uvicorn[standard]>=0.27.0; extra == "monitoring"
 Requires-Dist: jinja2>=3.1.0; extra == "monitoring"
 Requires-Dist: python-multipart>=0.0.9; extra == "monitoring"
+Provides-Extra: supabase
+Requires-Dist: psycopg[binary]>=3.1.0; extra == "supabase"
 Provides-Extra: dev
 Requires-Dist: pytest>=8.0.0; extra == "dev"
 Requires-Dist: httpx>=0.27.0; extra == "dev"

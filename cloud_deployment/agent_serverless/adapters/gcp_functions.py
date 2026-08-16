@@ -1,0 +1,81 @@
+"""GCP Cloud Functions (2nd gen, HTTP trigger) adapter for Model B (vendor-hosted
+webhook) — reprioritized near-term 2026-08-16 for the wedge's first external tester, who
+deploys on Google Cloud + Supabase (see docs/current-implementation.md § "Deployment
+target: GCP + Supabase").
+
+Thin event-normalization + HTTP wrapper only, per objective.md's delivery-layer rule: no
+agent logic is forked per cloud. The entire Model B pipeline (signature validation,
+tenant lookup, PU + CIA run, sticky PR comment) already lives in the cloud-agnostic
+`GitHubWebhookHandler` (agent_serverless/adapters/azure_functions.py — despite the
+filename, `handle_request()` itself takes only raw bytes + a signature string, no
+Azure-specific types). This module's only job is to adapt a GCP Cloud Functions Gen2 /
+Functions Framework `Request` into that call and its result back into an HTTP response —
+the same role a real Azure entry point (`def main(req: func.HttpRequest)`, not yet
+written in this repo) would play on that side.
+"""
+
+import json
+import logging
+import os
+from typing import Any, Dict, Optional, Tuple
+
+from agent_serverless.adapters.azure_functions import GitHubWebhookHandler
+
+logger = logging.getLogger("agent_serverless.gcp_functions")
+
+# Reused across warm invocations of the same Cloud Functions instance (cold-start-only
+# construction) — GitHubWebhookHandler itself is stateless per request beyond this.
+_handler: Optional[GitHubWebhookHandler] = None
+
+
+def _get_handler() -> GitHubWebhookHandler:
+    global _handler
+    if _handler is None:
+        webhook_secret = os.environ.get("GITHUB_WEBHOOK_SECRET", "")
+        if not webhook_secret:
+            raise RuntimeError("GITHUB_WEBHOOK_SECRET is required for the GCP Cloud Functions adapter")
+        _handler = GitHubWebhookHandler(
+            webhook_secret=webhook_secret,
+            fireworks_api_key=os.environ.get("FIREWORKS_API_KEY", ""),
+        )
+    return _handler
+
+
+def _status_code_for(result: Dict[str, Any]) -> int:
+    status = result.get("status")
+    if status in ("success", "ignored"):
+        return 200
+    message = str(result.get("message", "")).lower()
+    if "signature" in message:
+        return 401
+    if "not configured" in message or "not found" in message:
+        return 404
+    return 400
+
+
+def main(request) -> Tuple[str, int, Dict[str, str]]:
+    """GCP Cloud Functions Gen2 HTTP entry point (Functions Framework signature:
+    `(flask.Request) -> (body, status_code, headers)`). Deploy with, e.g.:
+
+        gcloud functions deploy github-webhook \\
+          --gen2 --runtime=python312 --region=us-central1 --trigger-http \\
+          --entry-point=main \\
+          --source=cloud_deployment/agent_serverless/adapters \\
+          --set-env-vars=GITHUB_WEBHOOK_SECRET=...,FIREWORKS_API_KEY=...,GITHUB_APP_ID=...,GITHUB_APP_PRIVATE_KEY=...
+
+    `request` is a Flask `Request` (functions_framework wraps the underlying GCP event
+    into one). Use `.get_data()`, not `.get_json()`, for the raw body — re-serializing
+    the parsed JSON would change its bytes and invalidate the HMAC signature check in
+    `GitHubWebhookHandler.handle_request()`.
+    """
+    signature = request.headers.get("X-Hub-Signature-256", "")
+    body_bytes = request.get_data()
+
+    try:
+        handler = _get_handler()
+    except RuntimeError as exc:
+        logger.error("GCP adapter misconfigured: %s", exc)
+        return json.dumps({"status": "error", "message": str(exc)}), 500, {"Content-Type": "application/json"}
+
+    result = handler.handle_request(body_bytes, signature)
+    return json.dumps(result), _status_code_for(result), {"Content-Type": "application/json"}
