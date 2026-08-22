@@ -1,108 +1,66 @@
-# Build Requirements — Component Index
+# Documentation
 
-This folder breaks down [objective.md](objective.md) into build requirements for each component — the **long-term, full-platform** vision.
+**Start here → [architecture/01-introduction-and-goals.md](architecture/01-introduction-and-goals.md)**
 
-> **Building right now?** Start at [current-implementation.md § Direction](current-implementation.md#direction-claude-code-ecosystem-wedge-current-priority) instead. Only 4 of the ~20 components below are in scope for the near-term wedge; the rest are long-term reference specs. Priority is marked in the table below.
+An arc42 description of the system as it is actually being built: a six-agent closed loop (Product
+Understanding, Change Impact Analysis, Incident Learning, Code Correction, Feature Planning, Feature
+Build) plus a **dashboard-first** human-in-the-loop layer, with decisions routed to eight named
+personas.
 
-**Minimum viable cases** (one task per customer type, which agents to keep): [minimum-viable-cases.md](minimum-viable-cases.md)
+## Layers
 
-**Current implementation** (specs vs code, mermaid diagrams): [current-implementation.md](current-implementation.md)
+Every document lives in a folder named for its volatility and audience — nothing sits at the root
+([ADR 0004](decisions/0004-docs-layered-by-volatility-and-audience.md)).
 
-**Flow chart plan:** [flow-charts.md](flow-charts.md)
+| Folder | Answers | Changes | Start with |
+|---|---|---|---|
+| **[architecture/](architecture/01-introduction-and-goals.md)** | How does it work? | rarely | [01 — Introduction & goals](architecture/01-introduction-and-goals.md) |
+| **[architecture/blocks/](architecture/blocks/README.md)** | What does each agent actually do? | with the code | [blocks index](architecture/blocks/README.md) |
+| **[product/](product/hitl-decision-model.md)** | Who decides what, and where? | rarely | [HITL decision model](product/hitl-decision-model.md) |
+| **[decisions/](decisions/)** | Why is it like this? | append-only | [09 — ADR index](architecture/09-architecture-decisions.md) |
+| **[status/](status/current-implementation.md)** | What's true today? | weekly | [status/current-implementation.md](status/current-implementation.md) |
+| **[roadmap/](roadmap/implementation-plan.md)** | What's next? | per phase | [roadmap/implementation-plan.md](roadmap/implementation-plan.md) |
+| **[vision/](vision/objective.md)** | Where does this end up? | rarely | [objective.md](vision/objective.md) |
+| **[diagrams/](diagrams/README.md)** | Show me. | with the code | [diagram index](diagrams/README.md) |
 
-## Platform 1: Software Development Platform
+## By question
 
-Agents that understand, maintain, review, plan, and build software with minimal human involvement.
+| I want to know… | Read |
+|---|---|
+| What the system is and why this scope | [01 — Introduction & goals](architecture/01-introduction-and-goals.md) |
+| What it talks to, and how | [03 — Context & scope](architecture/03-context-and-scope.md) § Technical context |
+| How the code is organized | [05 — Building block view](architecture/05-building-block-view.md) |
+| What one agent actually does | [architecture/blocks/](architecture/blocks/README.md) |
+| What happens at runtime, including **when a human rejects** | [06 — Runtime view](architecture/06-runtime-view.md) |
+| Who approves what | [product/hitl-decision-model.md](product/hitl-decision-model.md) |
+| What each persona sees | [product/dashboard-spec.md](product/dashboard-spec.md) |
+| How an approval works as a data structure | [product/approval-model.md](product/approval-model.md) |
+| Why a design is the way it is | [decisions/](decisions/) |
+| What's built vs. not | [status/current-implementation.md](status/current-implementation.md) |
+| What's known-broken or undecided | [11 — Risks & technical debt](architecture/11-risks-and-technical-debt.md) |
+| Which numbers we still owe | [10 — Quality requirements](architecture/10-quality-requirements.md) § Numbers still owed |
+| The long-term ~20-agent catalog | [vision/components/](vision/components/README.md) |
 
-| Component | File | Priority |
-|-----------|------|----------|
-| Product Understanding Agent | [product-understanding-agent.md](components/product-understanding-agent.md) | 🟢 near-term wedge |
-| Change Impact Analysis Agent | [change-impact-analysis-agent.md](components/change-impact-analysis-agent.md) | 🟢 near-term wedge |
-| Incident Learning Agent | [incident-learning-agent.md](components/incident-learning-agent.md) | 🟢 near-term wedge |
-| Code Correction Agent | [code-correction-agent.md](components/code-correction-agent.md) | 🟢 near-term wedge |
-| PR Review Agent | [pr-review-agent.md](components/pr-review-agent.md) | ⚪ deferred (redundant with Change Impact's own PR comments for now) |
-| Frontend Runtime Agent | [frontend-runtime-agent.md](components/frontend-runtime-agent.md) | ⚪ deferred |
-| Frontend Architecture Agent | [frontend-architecture-agent.md](components/frontend-architecture-agent.md) | ⚪ deferred |
-| Backend Architecture Agent | [backend-architecture-agent.md](components/backend-architecture-agent.md) | ⚪ deferred |
-| Database Agent | [database-agent.md](components/database-agent.md) | ⚪ deferred |
-| Infrastructure Agent | [infrastructure-agent.md](components/infrastructure-agent.md) | ⚪ deferred |
-| DevOps Agent | [devops-agent.md](components/devops-agent.md) | ⚪ deferred |
-| Feature Planning Agent | [feature-planning-agent.md](components/feature-planning-agent.md) | ⚪ deferred (most crowded ground, highest solo-build risk) |
-| Feature Build Agent | [feature-build-agent.md](components/feature-build-agent.md) | ⚪ deferred (most crowded ground, highest solo-build risk) |
+## arc42 sections
 
-## Platform 2: Agent Monitoring Platform
+| # | Section | # | Section |
+|---|---|---|---|
+| 1 | [Introduction & goals](architecture/01-introduction-and-goals.md) | 7 | [Deployment view](architecture/07-deployment-view.md) |
+| 2 | [Constraints](architecture/02-constraints.md) | 8 | [Crosscutting concepts](architecture/08-crosscutting-concepts.md) |
+| 3 | [Context & scope](architecture/03-context-and-scope.md) | 9 | [Architecture decisions](architecture/09-architecture-decisions.md) |
+| 4 | [Solution strategy](architecture/04-solution-strategy.md) | 10 | [Quality requirements](architecture/10-quality-requirements.md) |
+| 5 | [Building block view](architecture/05-building-block-view.md) | 11 | [Risks & technical debt](architecture/11-risks-and-technical-debt.md) |
+| 6 | [Runtime view](architecture/06-runtime-view.md) | 12 | [Glossary](architecture/12-glossary.md) |
 
-Infrastructure to run hundreds of agents safely and measure their effectiveness. **All deferred** — the near-term wedge needs no hosted orchestration; a simple JSONL log (already in `agent_monitoring/history.py`) covers it for now.
+## Conventions
 
-| Component | File | Description |
-|-----------|------|-------------|
-| Agent Orchestration & Runtime | [agent-monitoring-platform.md](components/agent-monitoring-platform.md) | Central orchestration of workflows and lifecycles |
-| Agent Serverless Framework | [agent-serverless-framework.md](components/agent-serverless-framework.md) | Cloud-agnostic serverless deployment (Azure/AWS/GCP) with multi-triggers |
-| Agent Evaluation Engine | [agent-evaluation-engine.md](components/agent-evaluation-engine.md) | Quality scoring, regression, and drift detection |
-| Agent History Engine | [agent-history-engine.md](components/agent-history-engine.md) | Decision storage and audit trail tracking |
-
-## Platform 3: Agent Human Platform
-
-Controlled collaboration between humans and agents. **All deferred** — the near-term wedge surfaces output as PR comments and fix PRs directly; no hosted approval dashboard needed to prove the wedge.
-
-### Two human layers (keep separate in product)
-
-| Layer | Who | What they approve | Component |
-|-------|-----|-------------------|-----------|
-| **Tenant operations** | Client's people | PR reports, specs, fix PRs, their constitution | [Agent Human Platform](components/agent-human-platform.md) |
-| **Platform operations** | Your company | Core prompts, agent templates, eval rollouts, platform templates | [Platform Operations](components/platform-operations.md) |
-
-Do **not** build one inbox or one approval flow for both. Different auth, UI, and data boundaries.
-
-| Component | File | Audience | Description |
-|-----------|------|----------|-------------|
-| Human Collaboration Layer | [agent-human-platform.md](components/agent-human-platform.md) | Client | Core inbox and approval console for operations |
-| VS Code Extension (Thin Client) | [agent-vscode-extension.md](components/agent-vscode-extension.md) | Client (Devs) | IDE-integrated workspace webview and annotations |
-| Platform Operations | [platform-operations.md](components/platform-operations.md) | Internal | Global prompt management and global configurations |
-| Constitution Management | [constitution-management.md](components/constitution-management.md) | Both | Editing and managing product rules and policies |
-| Feedback Intelligence | [feedback-intelligence.md](components/feedback-intelligence.md) | Both | Machine learning of overrides and direct reviews |
-| Agent Performance Reviews | [agent-performance-reviews.md](components/agent-performance-reviews.md) | Client / Internal | Quality, latency, cost, and usage metrics |
-
-## Strategic differentiators
-
-**Near-term wedge** (build now, on the Claude Agent SDK, as a Claude Code skill):
-
-1. Product Understanding Agent
-2. Change Impact Analysis Agent
-3. Incident Learning Agent
-4. Code Correction Agent
-
-**Long-term differentiator** (build once the wedge has real users):
-
-5. Agent Evaluation Engine — closed-loop quality/drift detection; needs run volume the wedge doesn't have yet.
-
-This supersedes the older "PU / CIA / Incident Learning / Agent Evaluation Engine" framing still found in `objective.md`'s body text — Code Correction is now in the near-term set, Agent Evaluation Engine is not.
-
-## Multi-app / cloud environments
-
-**Long-term, not near-term** — the wedge targets a single repo at a time; multi-tenant/multi-app registries are deferred until the wedge has real users. Kept here for reference.
-
-With multiple cloud applications (e.g. 3 apps), **most agents stay the same**. Only agents that connect to **live runtime, infra, or observability** need per-app config via an `AppEnvironment` registry (repos, cloud IDs, creds, pipeline IDs).
-
-| Category | Agents | Notes |
-|----------|--------|-------|
-| **Per-app adapters** | Infrastructure, DevOps, Database, Frontend Runtime | Different cloud accounts, pipelines, DB endpoints, RUM/error tools per app |
-| **Scoped data, shared logic** | Change Impact Analysis, Incident Learning, Backend Architecture, Product Understanding | Same agent code; graphs, rules, and knowledge tagged with `app_id` |
-| **Cloud-agnostic** | All others (PR Review, Feature Build, Architecture review, Human Platform, etc.) | Work on git, constitution, and process only |
-
-**Rule of thumb:** needs cloud credentials → per-app adapter. Needs git + constitution only → unchanged.
-
-See each affected agent doc for what differs per environment.
-
-## Planning docs
-
-| Doc | Purpose | Priority |
-|-----|---------|----------|
-| [current-implementation.md](current-implementation.md) | **Start here.** Near-term direction, connectors needed, what's built | 🟢 authoritative for near-term |
-| [implementation-plan.md](implementation-plan.md) | Long-term phase roadmap by use case | ⚪ long-term reference |
-| [objective.md](objective.md) | Three-platform, full-scope vision | ⚪ long-term reference |
-| [minimum-viable-cases.md](minimum-viable-cases.md) | Customer archetypes and access constraints | ⚪ long-term reference (default recommendation superseded) |
-| [phase-0-bootstrapping.md](phase-0-bootstrapping.md) | Legacy CLI flows — agent logic still reused, distribution surface is not | ⚪ legacy, still runnable |
-| [item-list.md](item-list.md) | Legacy Azure/multi-cloud/VS Code distribution decisions | ⚪ deferred |
-| [flow-charts.md](flow-charts.md) | Diagram scope & index | ⚪ long-term reference |
-| [diagrams/](diagrams/README.md) | Mermaid diagram sources (`.mmd`) | ⚪ long-term reference |
+- **Status legend, used everywhere:** ✅ implemented & runnable · ⚠️ code-complete or partial, needs
+  a live env · ⬜ not started.
+- **arc42 stays narrative-stable.** It never inlines build status; it links to `status/`.
+- **`status/` and `roadmap/` never re-argue a decision.** They link to `decisions/`.
+- **`vision/` is never written as though it were built.** When it disagrees with `architecture/`,
+  `architecture/` wins.
+- **A new significant decision gets an ADR** using [the template](decisions/0000-template.md), before
+  the code. A new approval gate gets a row in
+  [hitl-decision-model.md](product/hitl-decision-model.md) before the screen.
+- **A document that fits no layer** means the layering is wrong — not that the root needs a new file.

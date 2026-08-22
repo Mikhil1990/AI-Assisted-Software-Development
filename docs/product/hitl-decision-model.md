@@ -1,0 +1,44 @@
+# HITL Decision Model
+
+The operational routing table: which pipeline stage produces a decision, which persona
+([personas.md](personas.md)) it routes to, what they see, and whether it's built. This is the concrete
+answer to "how does the dashboard know who to ask" — every new approval type added to the system
+should be a new row here before it's a new row of code.
+
+**Companion documents:** [approval-model.md](approval-model.md) is the data structure and state
+machine behind every row here (including what happens on **reject**);
+[dashboard-spec.md](dashboard-spec.md) is the screen each row needs and the order to build them in.
+
+**Legend:** ✅ built · ⚠️ partially built · ⬜ not started.
+
+| # | Pipeline stage | Decision | Persona | Dashboard screen | Status |
+|---|---|---|---|---|---|
+| 1 | Before Feature Planning starts | Is this feature worth building now, at this priority? | Business Stakeholder | *(new)* Scope approval — plain-language intent only | ⬜ |
+| 2 | During Feature Planning | Answer a clarifying question about product intent | Product Manager | *(new)* Clarifying-question thread | ⬜ |
+| 3 | During Feature Planning | Answer a clarifying question about a business rule/edge case | Domain Expert | *(new)* Clarifying-question thread, routed by topic | ⬜ |
+| 4 | After Feature Planning produces a spec | Does the spec + task breakdown match intent? | Product Manager | *(new)* Spec approval screen | ⬜ |
+| 5 | After Feature Build opens a draft PR | Is test coverage adequate? | QA / Test Owner | *(new)* Test-coverage gate on run detail | ⬜ |
+| 6 | After Feature Build opens a draft PR, if UI files touched | Does this respect intended UI/UX? | UX Designer | *(new)* UI-diff review, conditional on file paths | ⬜ |
+| 7 | After Change Impact Analysis scores a diff, if blast radius exceeds threshold | Escalate for extra scrutiny before merge? | Tech Lead | Approval inbox (existing queue, not yet persona-labeled) | ⚠️ |
+| 8 | After Code Correction generates a patch (`--require-patch-approval`) | Apply this patch to the repo? | Developer | Approval inbox — patch diff viewer | ✅ |
+| 9 | After apply/test/push (`code_correction_pr` / draft PR ready) | Merge this PR? | Developer (or Tech Lead if escalated per row 7) | Approval inbox — PR approval | ✅ |
+| 10 | Any time | Reject with a reason (any of the above) | Same persona as the row being rejected | Reject-reason field, persisted on the `ApprovalItem` | ✅ (mechanism); ⬜ (rows 1–6 don't exist to reject yet) |
+| — | Cross-cutting, not tied to a run | Approve a prompt/model/workflow change for all tenants | Platform Admin | *(new)* Internal review inbox, separate auth boundary | ⬜ |
+
+## Dashboard ↔ PR sync rule
+
+Every row above, once built, follows [ADR 0001](../decisions/0001-dashboard-first-hitl-with-pr-sync.md):
+the dashboard approval is authoritative and pushes state to the PR (comment, status check, or
+draft→ready transition). A PR-side action does not currently push back to the dashboard — flagged as
+an open gap in [../architecture/11-risks-and-technical-debt.md](../architecture/11-risks-and-technical-debt.md),
+not silently assumed bidirectional.
+
+## Reading this table
+
+Rows 8–9 are the only ones that exist end-to-end today — they're the Developer's patch/PR approval
+path already built in `agent_monitoring/`. Rows 1–6 are the concrete gap between the old "company
+brain" scope and the new "full execution with product-cycle personas" scope: the pipeline stages that
+would produce these decisions largely already exist in the agents (Feature Planning's clarifying
+questions, Feature Build's test run), they just have no dashboard screen surfacing them as a distinct,
+persona-routed approval yet. Building rows 1–6, in roughly that order, is what closes the gap this
+restructure was written to make visible.

@@ -9,7 +9,7 @@
 
 ## Problem
 
-The Product Understanding Agent needs a **Product Constitution** — repo-specific rules, architectural boundaries, and knowledge pointers — merged with the structural codebase map. This is the long-term "cognitive memory" referenced in [`objective.md`](../../../docs/objective.md) for the Product Understanding Agent.
+The Product Understanding Agent needs a **Product Constitution** — repo-specific rules, architectural boundaries, and knowledge pointers — merged with the structural codebase map. This is the long-term "cognitive memory" referenced in [`objective.md`](../../../docs/vision/objective.md) for the Product Understanding Agent.
 
 Phase 0 requires an **initial** constitution authored from Core Constitution + guinea pig evidence, not a full ingestion pipeline.
 

@@ -2,9 +2,9 @@
 
 Different customers trust different things. Each case below gives **one concrete task**, what they **refuse**, and the **minimum agents** to deliver it with human in the loop.
 
-**Flow chart scope & diagram plan:** [flow-charts.md](flow-charts.md) · **Current implementation:** [current-implementation.md](current-implementation.md)
+**Flow chart scope & diagram plan:** [diagrams/README.md](../diagrams/README.md) · **Current implementation:** [status/current-implementation.md](../status/current-implementation.md)
 
-> **Near-term priority note:** these cases (and the "default recommendation" at the bottom of this file) predate the current build direction. The near-term wedge merges **Case 1/2 (Change Impact) + Case 3 (Incident Learning) + Case 9 (Code Correction)** into one closed-loop SKU, not CIA alone — see [current-implementation.md § Direction](current-implementation.md#direction-claude-code-ecosystem-wedge-current-priority) for why. Cases below remain valid descriptions of individual customer archetypes and their access constraints; treat the "default recommendation" section as superseded.
+> **Near-term priority note:** these cases (and the "default recommendation" at the bottom of this file) predate the current build direction. The near-term wedge merges **Case 1/2 (Change Impact) + Case 3 (Incident Learning) + Case 9 (Code Correction)** into one closed-loop SKU, not CIA alone — see [status/current-implementation.md § Direction](../status/current-implementation.md#direction-claude-code-ecosystem-wedge-current-priority) for why. Cases below remain valid descriptions of individual customer archetypes and their access constraints; treat the "default recommendation" section as superseded.
 
 **Always required (platform spine):**
 

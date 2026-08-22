@@ -1,0 +1,92 @@
+# Personas
+
+Eight named human roles who make decisions through the dashboard
+([ADR 0001](../decisions/0001-dashboard-first-hitl-with-pr-sync.md),
+[ADR 0003](../decisions/0003-persona-based-approval-routing.md)). No decision routes to a generic
+"human" or "approver" — every approval type states which of these eight it belongs to. Exact routing
+per pipeline stage: [hitl-decision-model.md](hitl-decision-model.md). What each persona must (and
+must not) see on screen: [dashboard-spec.md](dashboard-spec.md).
+
+> **The system cannot currently enforce any of this.** The `approvals` table has no `persona` and no
+> `decided_by` column — persona routing is a documentation convention, not something the code
+> expresses or audits. See [approval-model.md](approval-model.md) § What the schema does not have.
+
+**Legend:** ✅ this persona's decision point exists in the dashboard today · ⬜ not built yet.
+
+## Dev-side
+
+### Developer
+**Decides:** Is this patch/PR safe to merge?
+**Where:** Approval inbox — patch diff viewer, PR merge action.
+**View:** Full technical detail — diff, blast-radius score, `ContextBus` timeline.
+**Status:** ✅ built (`code_correction_patch` and `code_correction_pr` approval types).
+
+### Tech Lead
+**Decides:** Does this blast-radius-flagged change need escalation, or extra scrutiny before merge?
+**Where:** Approval inbox, auto-routed here instead of Developer when blast radius exceeds a
+configured threshold (`--require-patch-approval-if-blast-radius-exceeds`).
+**View:** Same as Developer, plus the deterministic severity score surfaced prominently.
+**Status:** ✅ mechanism exists (the threshold flag); ⬜ no dashboard concept of "this routes to Tech
+Lead specifically" — today it's still one undifferentiated approval queue, not persona-labeled.
+
+### Platform Admin
+**Decides:** Are prompt/model/workflow changes safe to roll out to every tenant? Do eval regressions
+block a promotion?
+**Where:** Internal review inbox, separate auth boundary from the other seven personas' tenant inbox
+— see [vision/components/platform-operations.md](../vision/components/platform-operations.md).
+**View:** Prompt/template registry, eval results, rollout gates — never sees tenant-specific approvals.
+**Status:** ⬜ not built — `platform-operations.md` remains a spec, no internal inbox exists yet.
+
+## Product-cycle
+
+### Product Manager
+**Decides:** Is this the feature I actually asked for? Does the generated spec/task breakdown match
+intent? Answers Feature Planning's clarifying questions.
+**Where:** Would be a spec-approval screen ahead of Feature Build starting.
+**View:** Simplified — the spec and task breakdown in plain language, not a diff.
+**Status:** ⬜ not built — Feature Planning produces a spec today with no dashboard approval step
+before Feature Build consumes it.
+
+### Domain Expert
+**Decides:** Does this plan correctly handle a business rule or edge case the Product Manager may not
+know? Answers Feature Planning's domain-specific clarifying questions.
+**Where:** Same clarifying-question loop as Product Manager, routed by question topic.
+**View:** The specific clarifying question plus relevant constitution excerpts.
+**Status:** ⬜ not built — Feature Planning's clarifying-question mechanism exists in the agent, but
+has no dashboard UI distinguishing "ask the PM" from "ask the domain expert."
+
+### QA / Test Owner
+**Decides:** Is this change adequately tested before the draft PR is approved to merge?
+**Where:** Would be a test-coverage gate on the run detail page, before the Developer's merge
+approval.
+**View:** Generated tests, coverage delta, sandboxed test run output.
+**Status:** ⬜ not built — Feature Build's sandboxed test run
+(`agent_core/sandbox.py::run_test_command()`) already produces the pass/fail signal this persona would
+review; there's no dashboard screen surfacing it as a distinct approval yet.
+
+### Business Stakeholder
+**Decides:** Is this feature worth building, at this priority, before any planning work starts?
+**Where:** Would be a scope/priority approval gate upstream of Feature Planning.
+**View:** Simplest of all — plain-language feature intent, no technical detail at all.
+**Status:** ⬜ not built — nothing today gates Feature Planning on an upstream priority decision;
+a feature request goes straight to Feature Planning once submitted.
+
+### UX Designer
+**Decides:** Does this change respect the intended UI/UX, for features that touch frontend surfaces?
+**Where:** Would be a UI-diff review gate, conditional on the diff touching frontend files.
+**View:** Rendered diff or screenshot of the affected UI, not raw code.
+**Status:** ⬜ not built — no mechanism today distinguishes "this diff touches UI" to route it here at
+all.
+
+## Summary table
+
+| Persona | Decides | Pipeline stage | Status |
+|---|---|---|---|
+| Developer | Patch/PR merge safety | Post-generation, pre-merge | ✅ |
+| Tech Lead | Escalation on high blast-radius changes | Post-generation, pre-merge | ⚠️ mechanism exists, not persona-labeled |
+| Platform Admin | Prompt/template/eval rollout safety | Platform-wide, cross-run | ⬜ |
+| Product Manager | Spec matches intent | After Feature Planning, before Feature Build | ⬜ |
+| Domain Expert | Business-rule correctness | During Feature Planning's clarifying questions | ⬜ |
+| QA / Test Owner | Test adequacy | After Feature Build, before merge approval | ⬜ |
+| Business Stakeholder | Scope/priority worth building | Before Feature Planning starts | ⬜ |
+| UX Designer | UI/UX correctness | After Feature Build, for frontend-touching diffs | ⬜ |

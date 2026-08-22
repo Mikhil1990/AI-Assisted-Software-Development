@@ -4,7 +4,7 @@ An agent platform for the software development lifecycle: agents that understand
 
 ## Current direction: Claude Code ecosystem wedge
 
-The long-term vision is a multi-agent SDLC platform (full scope: [docs/objective.md](docs/objective.md), ~20 agents: [docs/README.md](docs/README.md)). That full platform is not the near-term build. The near-term priority is a **four-agent closed loop**, built on the **Claude Agent SDK** and distributed as a real, installable **Claude Code plugin** (`.claude-plugin/plugin.json` + `skills/`, per Anthropic's plugin spec) — no hosted dashboard, multi-tenant billing, or orchestration platform required to prove it. Plugin structure, local test/publish flow: [docs/current-implementation.md § Claude Code plugin structure](docs/current-implementation.md#claude-code-plugin-structure).
+The long-term vision is a multi-agent SDLC platform (full scope: [docs/vision/objective.md](docs/vision/objective.md), ~20 agents: [docs/README.md](docs/README.md)). That full platform is not the near-term build. The near-term priority is a **four-agent closed loop**, built on the **Claude Agent SDK** and distributed as a real, installable **Claude Code plugin** (`.claude-plugin/plugin.json` + `skills/`, per Anthropic's plugin spec) — no hosted dashboard, multi-tenant billing, or orchestration platform required to prove it. Plugin structure, local test/publish flow: [docs/status/current-implementation.md § Claude Code plugin structure](docs/status/current-implementation.md#claude-code-plugin-structure).
 
 **Why this scope:** the broad platform vision competes directly with well-funded incumbents (Devin, Cursor, Sourcegraph, CodeRabbit) on their strongest ground. The differentiated, less-crowded angle is a governance/audit loop that connects past incidents to future changes — none of those tools close that loop. It's also the cheapest version to prove: no autonomous multi-step code generation, no hosted infra, and it reuses code that already exists in this repo.
 
@@ -19,7 +19,7 @@ The long-term vision is a multi-agent SDLC platform (full scope: [docs/objective
 
 **Deliberately out of scope for this wedge:** PR Review Agent (redundant with Change Impact's own PR comments for now), Feature Planning/Build (most crowded ground, highest reliability risk to build solo), all architecture/quality agents (Backend/Frontend/DB/DevOps/Infra — commoditized, linter-adjacent), and the full dashboard/orchestration/governance platform (`agent_monitoring/`, `agent_human/`) — that grows out of this wedge once it has real users, not before.
 
-Full detail, status, and the connector list (what's built vs. what's needed): [docs/current-implementation.md](docs/current-implementation.md).
+Full detail, status, and the connector list (what's built vs. what's needed): [docs/status/current-implementation.md](docs/status/current-implementation.md).
 
 ## Quick start (`agent-cli`)
 
@@ -47,10 +47,10 @@ Runnability checklist: [specs/phase-0/implementation-status.md](specs/phase-0/im
 
 | Area | Location |
 |------|----------|
-| **Current priority, connectors needed** | [docs/current-implementation.md](docs/current-implementation.md) |
-| **Full platform vision (long-term)** | [docs/objective.md](docs/objective.md) |
-| **Near-term roadmap** | [docs/implementation-plan.md](docs/implementation-plan.md) |
-| **All ~20 agent specs** | [docs/README.md](docs/README.md) → [docs/components/](docs/components/) |
+| **Current priority, connectors needed** | [docs/status/current-implementation.md](docs/status/current-implementation.md) |
+| **Full platform vision (long-term)** | [docs/vision/objective.md](docs/vision/objective.md) |
+| **Near-term roadmap** | [docs/roadmap/implementation-plan.md](docs/roadmap/implementation-plan.md) |
+| **All ~20 agent specs** | [docs/README.md](docs/README.md) → [docs/vision/components/](docs/vision/components/) |
 | **Phase 0 specs & tasks** | [specs/](specs/) |
 | **Product constitution templates** | [constitution/](constitution/) |
 | **Composite GitHub Action** (legacy distribution model) | [github_action/](github_action/) |
@@ -59,7 +59,7 @@ Runnability checklist: [specs/phase-0/implementation-status.md](specs/phase-0/im
 
 ```
 agent_core/            # CLI, agents (PU, CIA, PR Review, Deployment), pipeline — agent logic the plugin's skills call into
-claude_plugin/         # Claude Code plugin (.claude-plugin/plugin.json + skills/) — all four skills implemented (product-understanding, change-impact, incident-learning, code-correction); not yet migrated to the Claude Agent SDK, see docs/current-implementation.md
+claude_plugin/         # Claude Code plugin (.claude-plugin/plugin.json + skills/) — all four skills implemented (product-understanding, change-impact, incident-learning, code-correction); not yet migrated to the Claude Agent SDK, see docs/status/current-implementation.md
 agent_monitoring/      # Agent History Engine (JSONL audit) — deferred until the wedge has users
 agent_human/           # Human in the loop layer — deferred until the wedge has users
 github_action/         # Legacy Model A composite action (GitHub Actions distribution)
@@ -75,4 +75,4 @@ tools/graphify/        # Vendored codebase-graph engine + a loose skill.md (grap
 
 `agent-cli` path (Product Understanding, Change Impact Analysis, PR Review, Deployment): local workflows **fully runnable**; GitHub Actions / Azure Functions distribution **code-complete**, needs a live deploy to validate. Its LLM engine is now the Claude Agent SDK by default, with the legacy direct-HTTP `UnifiedLLMClient` (Fireworks/OpenAI/Anthropic) available as an opt-in fallback via `AGENT_LLM_PROVIDER`.
 
-Claude Code ecosystem wedge: `claude_plugin/` has all four skills (`product-understanding`, `change-impact`, `incident-learning`, `code-correction`), code-complete and smoke-tested, wrapping the existing agents. `change-impact` and `code-correction` still shell out to `agent-cli` rather than running natively on the Agent SDK, but that CLI's own execution engine is now the Claude Agent SDK (see above). Nothing from this wedge has been committed to git yet. See [docs/current-implementation.md](docs/current-implementation.md) for the full connector list, plugin directory structure, and local test/publish flow.
+Claude Code ecosystem wedge: `claude_plugin/` has all four skills (`product-understanding`, `change-impact`, `incident-learning`, `code-correction`), code-complete and smoke-tested, wrapping the existing agents. `change-impact` and `code-correction` still shell out to `agent-cli` rather than running natively on the Agent SDK, but that CLI's own execution engine is now the Claude Agent SDK (see above). Nothing from this wedge has been committed to git yet. See [docs/status/current-implementation.md](docs/status/current-implementation.md) for the full connector list, plugin directory structure, and local test/publish flow.

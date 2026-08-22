@@ -2,7 +2,7 @@
 
 Specs are written incrementally using **Constitutional Synthesis Mode** (`constitution/coding-tool-prompt.md`). Each segment has a **Spec Plan** and **Task Files** per `constitution/90-spec-synthesizer.md`.
 
-Open decisions from [`item-list.md`](../docs/item-list.md) are tracked per spec. Resolve them before implementation.
+Open decisions from [`item-list.md`](../docs/vision/item-list.md) are tracked per spec. Resolve them before implementation.
 
 ## Phase 0 — Bootstrapping
 
@@ -26,6 +26,6 @@ Open decisions from [`item-list.md`](../docs/item-list.md) are tracked per spec.
 
 ## Objectives
 
-- **Phase 0:** [`phase-0-bootstrapping.md`](../docs/phase-0-bootstrapping.md), [`implementation-plan.md`](../docs/implementation-plan.md)
-- **Phase 1:** Case 1 & 2 in [`docs/minimum-viable-cases.md`](../docs/minimum-viable-cases.md)
-- **Platform vision:** [`objective.md`](../docs/objective.md)
+- **Phase 0:** [`phase-0-bootstrapping.md`](../docs/vision/phase-0-bootstrapping.md), [`implementation-plan.md`](../docs/roadmap/implementation-plan.md)
+- **Phase 1:** Case 1 & 2 in [`docs/minimum-viable-cases.md`](../docs/vision/minimum-viable-cases.md)
+- **Platform vision:** [`objective.md`](../docs/vision/objective.md)

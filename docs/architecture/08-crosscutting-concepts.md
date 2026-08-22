@@ -1,0 +1,90 @@
+# 8. Crosscutting Concepts
+
+*arc42 section 8. Concepts that cut across several building blocks — the seams, not the agents.*
+
+## Model access — `LLMClient` protocol
+
+Every `BaseAgent` subclass depends on the `LLMClient` protocol (`agent_core/models/client.py`), not a
+concrete class. `ClaudeAgentSDKClient` (spawns the `claude` CLI subprocess) and `UnifiedLLMClient`
+(Fireworks/OpenAI/Anthropic direct HTTP) both implement it. Provider choice is a config value
+(`AGENT_LLM_PROVIDER` or `llm.provider` in `config/local.json`), never an agent code change. Fireworks
+is a first-class supported alternate provider, not just a fallback.
+
+## Constitution store
+
+`constitution/` — lightweight markdown files (`product/product-rules.md`, synced docs under
+`constitution/docs/*.md` from Confluence/Notion) that Change Impact Analysis and Code Correction read
+as ground truth for business rules. No full CMS; a human edits these files by hand today. Two
+constitution *layers* exist conceptually (tenant content vs. platform-owned structure/rules
+schema) — see [vision/components/constitution-management.md](../vision/components/constitution-management.md) for
+the long-term design; only the tenant layer is built.
+
+## Secrets management
+
+`agent_core/secrets.py::SecretResolver` — every existing `os.environ.get(...)` call site keeps
+working; a managed secret store (AWS/GCP/Azure/Vault) is one more fallback tried only when the env var
+is absent. Lazy-imported per backend so missing an SDK never crashes, only logs a warning.
+
+## Sandboxed execution
+
+`agent_core/sandbox.py::run_test_command()` — every test command Code Correction or Feature Build runs
+before opening a PR goes through this, not a raw subprocess call. Docker mode is opt-in and is the real
+isolation boundary; the default subprocess fallback strips credentials from the environment and applies
+a timeout/rlimits, but has no real network isolation.
+
+## Approval / HITL model
+
+Every consequential agent action (apply a patch, open a PR for merge, — and, once built, approve a
+spec or scope) creates an `ApprovalItem` row (`agent_monitoring/db.py`) rather than acting
+unconditionally. This is the single mechanism behind every persona's decision point in
+[../product/hitl-decision-model.md](../product/hitl-decision-model.md) — new decision types (e.g. a
+future spec-approval gate) are new `ApprovalItem.type` values against the same table and dashboard
+screen, not a new subsystem.
+
+## Notifications
+
+`agent_core/integrations/slack.py` + `agent_monitoring/notifications.py::notify_approval_created()` —
+best-effort push nudge (Incoming Webhook only) alongside the pull-based dashboard; wired into every
+approval-creation path. Teams/email and SLA tracking are not built.
+
+## Run history and audit trail
+
+Every run dual-writes to an append-only JSONL log (`agent_monitoring/history.py`) and SQLite/Postgres
+(`agent_monitoring/db.py`). A SQLite/Postgres write failure is logged and swallowed — it never breaks
+the JSONL write, which remains the source-of-truth fallback.
+
+## Deterministic vs. LLM-generated content
+
+Blast-radius/severity scores are computed deterministically from the codebase graph
+(`agent_core/context/codebase_map.py`), attached as a fixed Markdown section *after* the LLM
+narrative, and split back off before eval-harness comparison — so eval drift detection only catches
+LLM/prompt drift, never this reproducible-by-construction data. Any future "score" a persona sees on
+the dashboard should follow this same split rather than being folded into free-form LLM prose.
+
+## Job orchestration and repo locking
+
+`agent_core/orchestrator.py` — added because two concrete problems appeared, not as speculative
+infrastructure:
+
+- **`RepoLock`** — `agent_monitoring/api.py`'s approval-resume path runs `apply_and_propose_patch()`
+  inside an HTTP request handler, and a concurrent `agent-cli correct`/`build` can run the same
+  function against the same checkout. Both do `git checkout -b` on one shared working tree. The lock
+  is on the shared function, so every caller inherits it.
+- **`JobWorkerPool`** — a background dispatcher inside `agent-cli serve` (the only long-running
+  process this system has) that runs queued `agent-cli` invocations as subprocesses under a global
+  concurrency limit, a per-tenant cap (so one noisy tenant can't starve others), and a hard
+  wall-clock timeout that kills the subprocess on expiry. Start/pause/resume/cancel are exposed as
+  `/api/jobs/*` endpoints.
+- **`retry_with_backoff()`** — the default LLM engine had no retry at all; one transient subprocess
+  or network hiccup failed a whole run.
+
+Jobs live in a `jobs` table in the **existing** store, behind the same backend router as
+`runs`/`approvals` — no Redis, Celery, or cron dependency was added.
+
+## Docs↔Code Bridge index
+
+`agent_core/context/docs_bridge.py` — parses `constitution/docs/*.md` into sections, resolves the
+file paths each section mentions (frontmatter or inline references, validated against
+`codebase-map.json`), and indexes them so `docs_relevant_to_files()` can return the specific
+paragraphs describing the files in a diff. Built via `agent-cli index-docs`. Without the index,
+Product Understanding lists synced docs unfiltered — correct but noisy.

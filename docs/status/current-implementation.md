@@ -1,8 +1,12 @@
 # Current Implementation — Phase 0
 
-Maps [specs/phase-0/](../specs/phase-0/) to what is built today. Diagram scope follows [flow-charts.md](flow-charts.md) (Tier A + B + C items for Phase 0–1). Detailed runnability: [specs/phase-0/implementation-status.md](../specs/phase-0/implementation-status.md).
+**Stable architectural narrative now lives in [architecture/](../architecture/01-introduction-and-goals.md)**
+(arc42) and [product/](../product/personas.md) (personas, journeys, HITL decision model) — this file
+stays the frequently-updated, dated build-status ledger those sections link out to.
 
-**Mermaid sources:** [docs/diagrams/](diagrams/README.md) — start with [**00-implemented-execution-detailed.mmd**](diagrams/00-implemented-execution-detailed.mmd) for the full executed flow
+Maps [specs/phase-0/](../../specs/phase-0/) to what is built today. Diagram scope follows [diagrams/README.md](../diagrams/README.md) (Tier A + B + C items for Phase 0–1). Detailed runnability: [specs/phase-0/implementation-status.md](../../specs/phase-0/implementation-status.md).
+
+**Mermaid sources:** [docs/diagrams/](../diagrams/README.md) — start with [**00-implemented-execution-detailed.mmd**](../diagrams/00-implemented-execution-detailed.mmd) for the full executed flow
 
 **Legend:** ✅ implemented & runnable locally · ⚠️ code-complete, needs live env · ⬜ not started
 
@@ -12,20 +16,20 @@ Maps [specs/phase-0/](../specs/phase-0/) to what is built today. Diagram scope f
 
 Distribution is changing from "GitHub Action / Azure Functions SaaS" (Model A/B below) to a **Claude Code skill/plugin ecosystem**: agents run on the Claude Agent SDK, ship as installable Claude Code skills, and reach developers where they already work — no dashboard, multi-tenant billing, or hosted orchestration required to prove the concept. The dashboard/orchestration/governance platform (`agent_monitoring/`, `agent_human/`) remains the longer-term direction once this wedge has real users, not a prerequisite for it.
 
-**Why this wedge, not the broader platform first:** the ~20-agent platform vision (`objective.md`) competes head-on with well-funded incumbents (Devin, Cursor, Sourcegraph, CodeRabbit) on their strongest ground. The differentiated, less-crowded angle is the governance/audit/learning loop — an agent set that connects past incidents to future changes — which none of those tools do. That loop is also the cheapest to prove: it needs no autonomous multi-step code generation, no hosted multi-tenant infra, and reuses code that already exists in this repo.
+**Why this wedge, not the broader platform first:** the ~20-agent platform vision (`docs/vision/objective.md`) competes head-on with well-funded incumbents (Devin, Cursor, Sourcegraph, CodeRabbit) on their strongest ground. The differentiated, less-crowded angle is the governance/audit/learning loop — an agent set that connects past incidents to future changes — which none of those tools do. That loop is also the cheapest to prove: it needs no autonomous multi-step code generation, no hosted multi-tenant infra, and reuses code that already exists in this repo.
 
 **2026-08-16 — scope expanded to a six-agent closed loop, decided with the first external tester lined up.** A friend who deploys on Google Cloud + Supabase is going to use the wedge and feed back real feature requests — the first user beyond the solo operator. Two changes follow from that:
 
 1. **Feature Planning + Feature Build are pulled forward into the wedge**, no longer deferred to Phase 2. Analysis-only (PU → CIA/Incident Learning → Code Correction) stops short of a full cycle — a real external tester needs to go from "understand the repo" to "a working change actually gets built," not just a narrow safeguard patch on a diff someone else already wrote. Code Correction remains the narrow, incident-triggered fixer; Feature Build is the general "turn an approved plan into code" agent — different trigger, different scope, both needed to close the loop.
 2. **GCP + Supabase move from long-term to a near-term supported target** (see "Deployment target: GCP + Supabase" below) — not because the platform is going multi-cloud generally, but because the first real external tester runs there, and forcing her onto Azure/SQLite-only would mean testing an environment nobody actually uses.
 
-**The six-agent closed loop** (supersedes the Phase 1 → Phase 3 ordering in [implementation-plan.md](implementation-plan.md) for near-term work):
+**The six-agent closed loop** (supersedes the Phase 1 → Phase 3 ordering in [roadmap/implementation-plan.md](../roadmap/implementation-plan.md) for near-term work):
 
 1. **Product Understanding** — repo knowledge substrate. Already has code (`agent_core/agents/product_understanding.py`) and a graph engine to build on (`tools/graphify/`, `scripts/graphify_to_codebase_map.py`).
 2. **Change Impact Analysis** — blast-radius prediction on a PR diff. Already has code (`agent_core/agents/change_impact.py`).
 3. **Incident Learning** — postmortem ingestion, correlates root cause back to the responsible commit/PR via git history, and feeds Change Impact Analysis so it can cite past incidents on future PRs that touch the same code.
 4. **Code Correction** — when Change Impact Analysis flags a risky change against a past incident, proposes the safeguard/fix as a PR rather than only warning.
-5. **Feature Planning** — new, pulled forward from Phase 2. Takes a feature request (from the external tester, a PBI, a ticket) and, using Product Understanding's repo context, produces a spec + task breakdown before any code is written. Progressive clarification, not a big upfront questionnaire (see `docs/implementation-plan.md` Case 4).
+5. **Feature Planning** — new, pulled forward from Phase 2. Takes a feature request (from the external tester, a PBI, a ticket) and, using Product Understanding's repo context, produces a spec + task breakdown before any code is written. Progressive clarification, not a big upfront questionnaire (see `docs/roadmap/implementation-plan.md` Case 4).
 6. **Feature Build** — new, pulled forward from Phase 2. Takes an approved Feature Planning task file and writes the code + tests, running Change Impact Analysis against its own diff before opening a draft PR — the loop closes on itself rather than ending at "here's a report."
 
 **Demo hook (four-agent, still valid):** *"This touches the payment retry logic. Last time this changed, it caused a 3-hour outage (Nov 2024, [postmortem link]). Recommended: add an idempotency test before merge."* — followed by Code Correction opening a PR with that test.
@@ -51,14 +55,14 @@ The wedge is local-first CLI + Claude Code plugin today — no cloud deployment 
 
 - **GCP Cloud Functions adapter — ✅ built 2026-08-16.** `cloud_deployment/agent_serverless/adapters/gcp_functions.py::main()` is a thin GCP Cloud Functions Gen2 HTTP entry point (Functions Framework signature) that extracts the raw body + `X-Hub-Signature-256` header from the Flask `Request` and delegates to the same cloud-agnostic `GitHubWebhookHandler.handle_request()` the Azure adapter uses (`adapters/azure_functions.py` — despite the filename, that handler takes only raw bytes + a signature string, no Azure-specific types, so no agent logic was forked per cloud). Maps the handler's result to an HTTP status (200 success/ignored, 401 bad signature, 404 tenant not found, 400 other errors, 500 misconfigured). `cloud_deployment/agent_serverless/gcp_local_runner.py` simulates a GCP invocation locally with a duck-typed fake `Request` (no `functions-framework` dependency needed to test locally) — verified against both a valid and an invalid signature. **Known gap:** GCP Cloud Functions resolves dependencies from a `requirements.txt` against PyPI, with no equivalent of `uv pip install -e ..` for an unpublished local package — actually deploying this function needs a manual packaging step (wheel or vendoring) not yet automated; see `cloud_deployment/README.md`. Code and local simulator are complete and tested; the "make it installable on GCP's build system" step is the remaining gap.
 - **Supabase (Postgres) as a storage backend option — ✅ built 2026-08-16.** `agent_monitoring/db.py` is now a backend router: `AGENT_MONITORING_DB_BACKEND=postgres` (plus `SUPABASE_DB_URL`/`DATABASE_URL`) switches every caller (`agent_monitoring/history.py`, `instrumentation.py`, `api.py`, `agent_core/cli.py`) to `agent_monitoring/db_postgres.py` instead of the default `db_sqlite.py` (the original `db.py` content, renamed) — same config-only-swap pattern as `LLMClient`. Schema (`runs`/`context_snapshots`/`approvals`) and every function signature mirror the SQLite backend exactly; SQLite's `INSERT OR REPLACE` upserts become Postgres `ON CONFLICT ... DO UPDATE`. New `supabase` extra (`uv sync --extra supabase`, installs `psycopg[binary]`) — importing `db_postgres` without it raises a clear "run uv sync --extra supabase" error rather than an ImportError. Verified against a real throwaway Postgres container: `db.py`'s full function set (run start/complete, context snapshot save/get, list/get run, approval create/resolve/list, patch approval, idempotent re-init) and `agent_monitoring/api.py::create_app()`'s FastAPI routes (`/api/runs`, `/`, `/approvals`) all pass with the Postgres backend active — not just import-checked. SQLite stays the default; no behavior change for solo/local use.
-- **Not in scope yet:** multi-tenant RBAC, Supabase Auth integration, or treating GCP as the *primary* target over local-first — this is "make the existing single-tenant wedge reachable by one real external user on her own infra," not a general multi-cloud rollout. That stays Phase 1 Spec 09 / Phase B v2+ territory (see [implementation-plan.md](implementation-plan.md)).
+- **Not in scope yet:** multi-tenant RBAC, Supabase Auth integration, or treating GCP as the *primary* target over local-first — this is "make the existing single-tenant wedge reachable by one real external user on her own infra," not a general multi-cloud rollout. That stays Phase 1 Spec 09 / Phase B v2+ territory (see [roadmap/implementation-plan.md](../roadmap/implementation-plan.md)).
 
 ### 2026-08-10 gap review: open-source agent studio landscape
 
-Benchmarked the wedge against open-source agent **studios/frameworks** (LangGraph, CrewAI, AutoGen/AG2, Dify, Flowise) rather than the observability stacks already covered in [implementation-plan.md § Phase B](implementation-plan.md#phase-b-agent-monitoring--human-platform-backendui)'s gap review. Three decisions:
+Benchmarked the wedge against open-source agent **studios/frameworks** (LangGraph, CrewAI, AutoGen/AG2, Dify, Flowise) rather than the observability stacks already covered in [roadmap/implementation-plan.md § Phase B](../roadmap/implementation-plan.md#phase-b-agent-monitoring--human-platform-backendui)'s gap review. Three decisions:
 
-1. **Agent core stays model-agnostic; Claude Code remains the distribution channel, not an architectural dependency.** The connectors table below already lets every agent swap `ClaudeAgentSDKClient` for the legacy `UnifiedLLMClient` (Fireworks/OpenAI/Anthropic direct HTTP) via config alone — this decision confirms that stays true going forward: no agent logic may assume the `claude` CLI subprocess is present. This also re-aligns the wedge with `objective.md`'s original SDK-core framing (`agent-platform` as a standalone core, cloud/provider adapters as thin wrappers), which the wedge had implicitly narrowed by defaulting to the Claude Agent SDK. Claude Code plugin packaging is still the near-term distribution choice — cheapest install path, no hosted infra needed — that reasoning is unchanged.
-2. **Visual builder/canvas pulled into Phase B v1.** Every open-source agent studio (Dify, AutoGen Studio, Flowise, CrewAI Studio) centers on a canvas for composing/inspecting an agent pipeline; Phase B's current v1 scope (run history + approval inbox) has no equivalent. Added as a v1 item — see [implementation-plan.md § Phase B](implementation-plan.md#phase-b-agent-monitoring--human-platform-backendui).
+1. **Agent core stays model-agnostic; Claude Code remains the distribution channel, not an architectural dependency.** The connectors table below already lets every agent swap `ClaudeAgentSDKClient` for the legacy `UnifiedLLMClient` (Fireworks/OpenAI/Anthropic direct HTTP) via config alone — this decision confirms that stays true going forward: no agent logic may assume the `claude` CLI subprocess is present. This also re-aligns the wedge with `docs/vision/objective.md`'s original SDK-core framing (`agent-platform` as a standalone core, cloud/provider adapters as thin wrappers), which the wedge had implicitly narrowed by defaulting to the Claude Agent SDK. Claude Code plugin packaging is still the near-term distribution choice — cheapest install path, no hosted infra needed — that reasoning is unchanged.
+2. **Visual builder/canvas pulled into Phase B v1.** Every open-source agent studio (Dify, AutoGen Studio, Flowise, CrewAI Studio) centers on a canvas for composing/inspecting an agent pipeline; Phase B's current v1 scope (run history + approval inbox) has no equivalent. Added as a v1 item — see [roadmap/implementation-plan.md § Phase B](../roadmap/implementation-plan.md#phase-b-agent-monitoring--human-platform-backendui).
 3. **Not open source yet.** No license or public-repo decision now — consistent with "not a prerequisite for the wedge" above. Revisit once the wedge has real users, same gate as the rest of the platform delivery layer.
 
 ### Connectors required for the closed loop
@@ -86,17 +90,17 @@ the user before picking one up.
 
 | Category | Examples | Used by (would be) | Status | Notes |
 |----------|----------|---------------------|--------|-------|
-| Alternate git providers | Azure DevOps, GitLab, Bitbucket | Change Impact, Code Correction | ⬜ not started | `objective.md` sketches the GitHub→ADO adapter mapping (trigger/diff-fetch/output/CI); no GitLab/Bitbucket mapping exists yet. Everything in `agent_core/integrations/` is GitHub-shaped (`gh` CLI, GitHub REST). |
+| Alternate git providers | Azure DevOps, GitLab, Bitbucket | Change Impact, Code Correction | ⬜ not started | `docs/vision/objective.md` sketches the GitHub→ADO adapter mapping (trigger/diff-fetch/output/CI); no GitLab/Bitbucket mapping exists yet. Everything in `agent_core/integrations/` is GitHub-shaped (`gh` CLI, GitHub REST). |
 | Documentation / knowledge sources | Confluence, Notion, Google Docs/Drive, SharePoint | Product Understanding, Constitution Management | ⚠️ partial — **✅ Confluence + Notion built 2026-08-12** | `agent_core/integrations/confluence.py` and `notion.py` (read-only, REST + API-token auth) plus `agent-cli sync-docs --source confluence\|notion` pull pages into local markdown under `constitution/docs/` — a one-time/on-demand sync, not a live per-run query, matching the wedge's local-first architecture. `ProductUnderstandingAgent` now lists any `constitution/docs/*.md` files (title/source/url, via a new `synced_docs` field on `ProductUnderstandingContext`) — unfiltered by relevance to the diff, since these are freeform pages, not graph-traceable code. Google Docs/Drive and SharePoint remain unbuilt; Drive has an MCP connector available but needs the user to authorize it via claude.ai connector settings first. HTML→Markdown conversion (`agent_core/integrations/html_markdown.py`) is a minimal hand-rolled converter (headings/bold/italic/code/links/flat lists) — tables and nested lists degrade to plain text, not a full-fidelity renderer. |
 | Incident / observability sources | PagerDuty, Opsgenie, Azure Monitor, Sentry, Datadog | Incident Learning | ⬜ deferred | Incident Learning only reads local `incidents/*.md`; live ingestion is intentionally deferred until a customer needs it (see connectors table above). |
 | Ticketing / project management | Jira, Azure DevOps Boards, Linear | Code Correction (PR↔ticket linkage), Feature Planning (now in-wedge, still no ticketing input built) | ⬜ not started | Code Correction's PRs currently have no link back to a ticket/issue; Feature Planning takes plain-language input for now, not a Jira/ADO ticket. |
 | Notification / approval routing | Slack, Teams, email | Agent Human Platform (approval inbox) | ⚠️ partial — **✅ Slack built 2026-08-12** | `agent_core/integrations/slack.py` (Incoming Webhook only, no OAuth app/bot) + `agent_monitoring/notifications.py::notify_approval_created()`, wired into all three places a new approval item is created: `cmd_correct`'s `code_correction_pr` approval, the `--require-patch-approval` pre-apply gate's `code_correction_patch` approval, and the chained `code_correction_pr` approval created after a patch approval succeeds (`agent_monitoring/api.py`). Best-effort/no-op unless `SLACK_WEBHOOK_URL` is set — approvals stay pull-based either way, this only adds a push nudge. Teams/email and SLA tracking still not built. |
-| Secrets management | Vault, AWS Secrets Manager, Azure Key Vault | All GitHub-App/LLM-key-holding agents | ⬜ not started | Currently env vars + `config/local.json` + a GitHub App private key on disk. Acceptable for solo-dev/wedge use, a real gap once multi-tenant. |
-| Sandboxed test execution | Container/VM isolation for `--test-command` | Code Correction | ⬜ not started | `code-correction-agent.md`'s checklist calls for a "sandbox test runner"; what's implemented runs the test command directly in the live repo checkout on a branch, not in an isolated environment. Fine for a solo repo, a real risk once an LLM-authored patch's test command runs with full local privileges against untrusted diffs. |
+| Secrets management | Vault, AWS Secrets Manager, Azure Key Vault, GCP Secret Manager | All GitHub-App/LLM-key-holding agents | **✅ Done (2026-08-17)** | `agent_core/secrets.py::SecretResolver` — additive, not a replacement: every existing `os.environ.get(...)` call site keeps working unchanged; a managed store is one more fallback tried only when the env var isn't set. Each backend's SDK is a lazy import behind its own extra (`aws-secrets`/`gcp-secrets`/`azure-secrets` in `pyproject.toml`, same pattern as `agent_monitoring/db_postgres.py`'s psycopg import) — resolving gracefully returns `None` and logs a warning if the SDK isn't installed, never crashes. AWS/Vault treat the configured secret as a JSON blob holding multiple named keys (the common "one secret, several values" pattern); GCP/Azure treat each `name` as its own secret (their more common one-value-per-secret convention). Wired into `cloud_deployment/agent_serverless/adapters/azure_functions.py::GitHubWebhookHandler` (also covers the GCP adapter, which reuses this same handler) — `GITHUB_APP_ID`/`GITHUB_APP_PRIVATE_KEY` now fall back to the tenant's `environment` (`agent_core/models/tenant.py::TenantEnvironment` — `aws.secrets_manager_arn`/`gcp.secret_manager_project`/`azure.key_vault_uri`, fields that existed in the tenant registry schema with no code ever reading them) instead of failing outright when the env vars aren't set. Vault is tried process-wide via `VAULT_ADDR`/`VAULT_TOKEN` regardless of tenant, since it's cloud-agnostic. LLM API keys (`cli_config.py::load_config`) and `config/local.json` are untouched — still env-var/config-file only, which is adequate for local single-tenant use; the real gap this closes is the multi-tenant cloud-adapter path. |
+| Sandboxed test execution | Container/VM isolation for `--test-command` | Code Correction, Feature Build | **✅ Done (2026-08-16)** | `agent_core/sandbox.py::run_test_command()` — two backends: Docker (opt-in, `sandbox.docker_image` in `config/local.json` or `AGENT_SANDBOX_DOCKER_IMAGE`; network disabled by default, memory/CPU capped via `docker run --network/--memory/--cpus`) and a subprocess fallback used by default (no Docker dependency) with a hard timeout (`AGENT_SANDBOX_TIMEOUT_SECONDS`, default 1800s), best-effort CPU-time/address-space `rlimit`s, and a credential-stripped environment (`ANTHROPIC_*`/`FIREWORKS_*`/`GH_TOKEN`/`SUPABASE_*`/etc. removed so a test run can't casually exfiltrate them). `agent_core/cli_config.py::resolve_sandbox_config()` resolves settings config-file-then-env, same precedence as `load_config`'s LLM resolution. Wired into `apply_and_propose_patch()` (`agent_core/agents/code_correction.py`), the single apply/test/push/PR path shared by Code Correction, Feature Build, and the pre-apply-approval resume flow — no separate wiring needed per caller. Still not full VM-grade isolation (the subprocess fallback has no real network isolation without Docker); Docker mode is the real isolation boundary and remains opt-in since it assumes a suitable image for the target repo's stack. |
 
 ### Backend / UI — Phase B v1 built (2026-08-10)
 
-[implementation-plan.md § Phase B](implementation-plan.md#phase-b-agent-monitoring--human-platform-backendui) v1
+[roadmap/implementation-plan.md § Phase B](../roadmap/implementation-plan.md#phase-b-agent-monitoring--human-platform-backendui) v1
 is code-complete: `agent-cli` local commands now record run history and a Code Correction
 PR now lands in a real approval inbox instead of only an ordinary GitHub PR notification.
 The multi-tenant/RBAC/orchestrator parts of the full specs stay deferred (Phase B v2+).
@@ -131,13 +135,26 @@ The multi-tenant/RBAC/orchestrator parts of the full specs stay deferred (Phase 
 - **Pre-apply HITL gate — ✅ built 2026-08-11:** `agent-cli correct --require-patch-approval`
   pauses `CodeCorrectionAgent` after patch generation, before it ever touches the repo —
   a `code_correction_patch` approval must be resolved via the API/UI before apply/test/push/PR
-  runs. See [implementation-plan.md § Phase B](implementation-plan.md#phase-b-agent-monitoring--human-platform-backendui)
+  runs. See [roadmap/implementation-plan.md § Phase B](../roadmap/implementation-plan.md#phase-b-agent-monitoring--human-platform-backendui)
   for the full mechanism.
 
 Still not built: RBAC/multi-user, notification routing (Slack/Teams/email), SLA tracking,
 cost/token capture, prompt-version stamping — all tracked as Phase B v2+.
 
-Full specs for what these would eventually become: [agent-human-platform.md](components/agent-human-platform.md), [agent-monitoring-platform.md](components/agent-monitoring-platform.md).
+**2026-08-16 — React/Vite SPA frontend — ✅ built.** `agent_monitoring/frontend/` (React +
+Vite + TypeScript) closes the three gaps a competitive scan of LangSmith/Langfuse/LangGraph
+Studio's *frontend* patterns surfaced: an aggregate dashboard/landing page (`GET /api/stats`,
+new but schema-free — small aggregate queries over the existing `runs`/`approvals` tables),
+an expandable per-agent trace timeline on the run detail page (parses the same `ContextBus`
+JSON blob client-side instead of showing it raw), and a tenant text-filter on the run list
+(a full tenant *switcher* dropdown is still open — no `GET /api/tenants` endpoint yet, tracked
+as the concrete remaining gap). Mounted at `/app` alongside the untouched v1 Jinja2 UI at `/`
+— both serve off the same `/api/*` endpoints, so nothing that worked before changed behavior.
+Full write-up, what got mounted where and why, and explicitly-excluded patterns (prompt
+playground, LLM-judge scoring, drag-and-drop graph editor) in
+[roadmap/implementation-plan.md § Phase B v1.5](../roadmap/implementation-plan.md#v15--reactvite-spa-frontend--built-2026-08-16).
+
+Full specs for what these would eventually become: [agent-human-platform.md](../vision/components/agent-human-platform.md), [agent-monitoring-platform.md](../vision/components/agent-monitoring-platform.md).
 
 ### Claude Code plugin structure
 
@@ -200,53 +217,53 @@ claude_plugin/                        # new top-level dir, sibling to agent_core
 
 | # | Title | Source |
 |---|-------|--------|
-| **0** | **Implemented execution (detailed)** | [**diagrams/00-implemented-execution-detailed.mmd**](diagrams/00-implemented-execution-detailed.mmd) |
-| 1 | Three-platform stack | [diagrams/01-three-platform-stack.mmd](diagrams/01-three-platform-stack.mmd) |
-| 2 | Product Understanding hub | [diagrams/02-product-understanding-hub.mmd](diagrams/02-product-understanding-hub.mmd) |
-| 4 | Pre-merge analysis | [diagrams/04-pre-merge-analysis.mmd](diagrams/04-pre-merge-analysis.mmd) |
-| 5 | Repo onboarding (`deploy`) | [diagrams/05-repo-onboarding.mmd](diagrams/05-repo-onboarding.mmd) |
-| 8 | Trigger & tenancy | [diagrams/08-trigger-tenancy.mmd](diagrams/08-trigger-tenancy.mmd) |
-| — | Package layout | [diagrams/package-layout.mmd](diagrams/package-layout.mmd) |
+| **0** | **Implemented execution (detailed)** | [**diagrams/00-implemented-execution-detailed.mmd**](../diagrams/00-implemented-execution-detailed.mmd) |
+| 1 | Three-platform stack | [diagrams/01-three-platform-stack.mmd](../diagrams/01-three-platform-stack.mmd) |
+| 2 | Product Understanding hub | [diagrams/02-product-understanding-hub.mmd](../diagrams/02-product-understanding-hub.mmd) |
+| 4 | Pre-merge analysis | [diagrams/04-pre-merge-analysis.mmd](../diagrams/04-pre-merge-analysis.mmd) |
+| 5 | Repo onboarding (`deploy`) | [diagrams/05-repo-onboarding.mmd](../diagrams/05-repo-onboarding.mmd) |
+| 8 | Trigger & tenancy | [diagrams/08-trigger-tenancy.mmd](../diagrams/08-trigger-tenancy.mmd) |
+| — | Package layout | [diagrams/package-layout.mmd](../diagrams/package-layout.mmd) |
 
 ### Implemented execution (detailed)
 
 **All entry points, modules, agent internals, and outputs** mapped to actual code. Green = runnable locally; yellow = wired, needs live env.
 
-→ [**00-implemented-execution-detailed.mmd**](diagrams/00-implemented-execution-detailed.mmd)
+→ [**00-implemented-execution-detailed.mmd**](../diagrams/00-implemented-execution-detailed.mmd)
 
 ### Diagram 1 — Three-platform stack
 
 **Phase:** 0 · **Cases:** 1 · Shows platform shape; Monitoring/Human are partial stubs.
 
-→ [01-three-platform-stack.mmd](diagrams/01-three-platform-stack.mmd)
+→ [01-three-platform-stack.mmd](../diagrams/01-three-platform-stack.mmd)
 
 ### Diagram 2 — Product Understanding hub
 
 **Phase:** 0 · **Cases:** 1, 2 · PU feeds CIA; PR Review orchestrates both.
 
-→ [02-product-understanding-hub.mmd](diagrams/02-product-understanding-hub.mmd)
+→ [02-product-understanding-hub.mmd](../diagrams/02-product-understanding-hub.mmd)
 
 ### Diagram 4 — Pre-merge analysis
 
 **Phase:** 0–1 · **Cases:** 1, 2 · Read-only; human merges.
 
-→ [04-pre-merge-analysis.mmd](diagrams/04-pre-merge-analysis.mmd)
+→ [04-pre-merge-analysis.mmd](../diagrams/04-pre-merge-analysis.mmd)
 
 ### Diagram 5 — Repo onboarding (`deploy`)
 
 **Phase:** 0 · **Cases:** 1 (setup) · Writes artifacts once per repo.
 
-→ [05-repo-onboarding.mmd](diagrams/05-repo-onboarding.mmd)
+→ [05-repo-onboarding.mmd](../diagrams/05-repo-onboarding.mmd)
 
 ### Diagram 8 — Trigger & tenancy
 
 **Phase:** 0–1 · **Cases:** 1 · Model A primary; Model B scaffold; multi-tenant prod deferred.
 
-→ [08-trigger-tenancy.mmd](diagrams/08-trigger-tenancy.mmd)
+→ [08-trigger-tenancy.mmd](../diagrams/08-trigger-tenancy.mmd)
 
 ### Package layout (implemented modules)
 
-→ [package-layout.mmd](diagrams/package-layout.mmd)
+→ [package-layout.mmd](../diagrams/package-layout.mmd)
 
 ---
 
@@ -257,15 +274,16 @@ claude_plugin/                        # new top-level dir, sibling to agent_core
 | **Incident Learning + Code Correction** | **✅ Done** — four-agent closed loop is code-complete; see connectors table above. |
 | Claude Agent SDK integration for the loop | **✅ Done** — `agent_core`'s LLM engine defaults to the Claude Agent SDK (see connectors table above), and (2026-08-12) `change-impact`/`code-correction` skills now reason natively in the calling Claude Code session rather than via an `agent-cli` subprocess — see the plugin row above. |
 | Alternate git providers, doc/knowledge sources (Confluence/Notion/etc.), ticketing, notifications, secrets management, sandboxed test execution | Not started — see "Connectors not yet built" above |
-| Backend / UI v1 (run history + approval inbox, single-tenant) | **✅ Done** — [implementation-plan.md § Phase B](implementation-plan.md#phase-b-agent-monitoring--human-platform-backendui) v1; see "Backend / UI — Phase B v1 built" above |
-| VS Code extension (Case 2 IDE path) | Deferred — Phase 1 Spec 08 |
-| AWS Lambda adapter | Deferred — Phase 1 Spec 09 |
+| Backend / UI v1 (run history + approval inbox, single-tenant) | **✅ Done** — [roadmap/implementation-plan.md § Phase B](../roadmap/implementation-plan.md#phase-b-agent-monitoring--human-platform-backendui) v1; see "Backend / UI — Phase B v1 built" above |
+| VS Code extension (Case 2 IDE path) | **✅ Done (2026-08-17)** — `vscode_extension/` (TypeScript, thin client over `agent-cli`, no reimplemented agent logic). `agentPlatform.runChangeImpact` command runs `agent-cli context --local` (deterministic) to gutter-decorate exactly the lines the diff touches — parsed from the real unified-diff hunks (`src/diffHunks.ts`), colored by the diff's deterministic blast-radius severity label — then `agent-cli impact --local` (LLM call) and renders the report in a side Webview via a small hand-rolled Markdown->HTML converter (`src/markdown.ts`, same "no external dep" choice as `agent_core/integrations/html_markdown.py`). Compiles clean (`tsc`); diff-hunk parsing and Markdown rendering verified directly against sample input. Settings for `agentCliCommand`/`repoPath`/`detectionMode`; credentials resolve exactly as they do for `agent-cli` from a terminal — no new credential handling added. Not published to the Marketplace — `F5` dev host or a manually built `.vsix` for now; no status bar/CodeLens entry points, only the command palette. See `vscode_extension/README.md`. |
+| AWS Lambda adapter | **✅ Done (2026-08-17)** — `cloud_deployment/agent_serverless/adapters/aws_lambda.py::handler()`, a Lambda Function URL / API Gateway HTTP API (payload format 2.0) entry point delegating to the same cloud-agnostic `GitHubWebhookHandler` the Azure/GCP adapters use — no agent logic forked per cloud. `aws_local_runner.py` simulates an invocation locally (valid signature, invalid signature, and a base64-encoded body case, since API Gateway can deliver base64 bodies) with no AWS SDK dependency needed to test locally. Same known packaging gap as the GCP adapter: AWS's zip/container build has no `uv pip install -e ..` equivalent for an unpublished local package, so actually deploying needs a manual vendoring/wheel step — see `cloud_deployment/README.md` § "AWS Lambda adapter". |
 | GCP Cloud Functions adapter | **✅ Done** (2026-08-16) — `cloud_deployment/agent_serverless/adapters/gcp_functions.py`; see "Deployment target: GCP + Supabase" above. Actual `gcloud functions deploy` packaging (unpublished local package on GCP's PyPI-only build) is the one remaining manual step, not the adapter code itself |
-| Orchestrator + evaluation engine, RBAC/governance, escalation routing | Deferred — Phase B v2+, grows out of Phase B v1 once agents run as background/scheduled jobs, not a prerequisite for the wedge |
+| Orchestrator (job queue, concurrency limits, retry/backoff, lifecycle manager) | **✅ Done (2026-08-17)** — `agent_core/orchestrator.py`. `RepoLock` serializes the git-mutating apply/test/push/PR sequence per repo (fixes a real race between `agent-cli serve`'s approval-resume path and a concurrent CLI invocation against the same checkout); `retry_with_backoff()` closes `ClaudeAgentSDKClient`'s previous zero-retry gap (the default engine for every `agent-cli` command); `JobWorkerPool` is a full job queue against a new `jobs` table in `agent_monitoring`'s existing SQLite/Postgres store — global + per-tenant concurrency limits, per-job timeout/budget (SIGTERM->SIGKILL), and pause/resume/cancel lifecycle control, runs inside `agent-cli serve`'s process or standalone via `agent-cli worker`. `agent-cli enqueue`/`agent-cli jobs` and `POST/GET /api/jobs*` both operate on the same queue. Verified end-to-end (concurrent multi-tenant execution, per-tenant capping, timeout kill, and cancellation of a real running subprocess), not just DB-status-transition unit checks. See [roadmap/implementation-plan.md § v2+](../roadmap/implementation-plan.md#v2--multi-tenant-scheduledbackground-agents-full-spec) for the one honest remaining gap: nothing automatically *submits* to this queue yet (Model B webhooks still run synchronously per request) — the queue itself is complete and independently usable. |
+| Evaluation engine, RBAC/governance, escalation routing | Deferred — Phase B v2+, grows out of Phase B v1 once there's more than one person to route/escalate to, not a prerequisite for the wedge |
 | Multi-tenant production registry | Deferred — Spec 10 |
-| Feature Planning / Build (Cases 4–5) | **✅ Done** (2026-08-16) — `agent_core/agents/feature_planning.py`/`feature_build.py` + `claude_plugin/skills/feature-planning|feature-build/`; pulled into the wedge, no longer deferred to Phase 2 — see "six-agent closed loop" above. Scoped narrow (single-repo, draft PR only, human-approved) per the original solo-build reliability risk framing. Code-complete and the full existing pytest suite (81 tests) still passes with it in place, but it has no dedicated tests of its own yet and hasn't been run end-to-end against a real onboarded repo |
+| Feature Planning / Build (Cases 4–5) | **✅ Done** (2026-08-16, request-file input + smoke-tested end-to-end 2026-08-16) — `agent_core/agents/feature_planning.py`/`feature_build.py` + `claude_plugin/skills/feature-planning|feature-build/`; pulled into the wedge, no longer deferred to Phase 2 — see "six-agent closed loop" above. Scoped narrow (single-repo, draft PR only, human-approved) per the original solo-build reliability risk framing. `agent-cli plan` now accepts `--request-file <path>` (mutually exclusive with `--request <string>`) so a real feature request **document** — a PBI/ticket export, a written spec draft — can be handed in directly instead of forced into a short CLI string; the native `feature-planning` skill's instructions were updated to Read such a file first when the user points at one, rather than asking them to re-type it. Manually exercised the full document → Product Understanding → Feature Planning (spec+task) → Feature Build (patch + Change Impact self-check, dry-run) pipeline end-to-end with a stub `LLMClient` against a throwaway repo — confirmed the wiring holds together; still has no dedicated automated tests of its own and hasn't been run against a real onboarded repo with a real LLM + `gh`/push/PR. |
 | Supabase (Postgres) storage backend for Phase B | **✅ Done** (2026-08-16) — `agent_monitoring/db_postgres.py` + `db.py`'s backend router (`AGENT_MONITORING_DB_BACKEND=postgres`); opt-in alternative to SQLite, verified against a real Postgres container; see "Deployment target: GCP + Supabase" above |
-| Per-agent model provider config, Fireworks-vs-Claude eval comparison | ⬜ Not started — Fireworks itself already works via `AGENT_LLM_PROVIDER=fireworks` (process-wide), formalized as first-class 2026-08-16; see "Model provider: Fireworks" above |
+| Per-agent model provider config | **✅ Done (2026-08-16)** — `agent_core/cli_config.py::load_config(repo_root, agent=...)` layers a per-agent override (`llm.agents.<agent>` in `config/local.json`, or `AGENT_LLM_PROVIDER_<AGENT>`/`AGENT_LLM_MODEL_<AGENT>` env vars) on top of the process-wide `llm.*` default — e.g. Feature Build can run on a cheaper Fireworks model while Change Impact stays on the Claude Agent SDK, set per field with the rest inherited. Wired into every `agent-cli` command that instantiates more than one agent (`review`/`impact`/`correct`/`plan`/`build`/`eval`) — each agent gets its own resolved client instead of one shared client per command. Fireworks-vs-Claude eval comparison (running the same fixture diffs through both engines side by side in `agent_core/eval_harness.py`) is still not built — the harness runs whichever single engine `agent-cli eval` resolves. |
 | Supervision console, full multi-user approval workflow | Deferred — Phase B v2+ (Platform 3 spec), tracked in detail under "Backend / UI" above; Phase B v1 ships a single-operator approval inbox, not the full console |
 
-See [implementation-plan.md](implementation-plan.md) for the full phase roadmap (still the longer-term SaaS reference; the wedge above reorders near-term priority within it).
+See [roadmap/implementation-plan.md](../roadmap/implementation-plan.md) for the full phase roadmap (still the longer-term SaaS reference; the wedge above reorders near-term priority within it).

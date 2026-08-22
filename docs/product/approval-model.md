@@ -1,0 +1,125 @@
+# Approval Model
+
+The data structure and state machine behind every HITL decision. Every row in
+[hitl-decision-model.md](hitl-decision-model.md) is, or would be, an instance of what's described
+here — so this is the document to change first when adding a persona gate.
+
+**Legend:** ✅ built · ⚠️ partial · ⬜ not built.
+
+## The core claim
+
+An approval is **not a log entry.** Approving a `code_correction_patch` item causes
+`apply_and_propose_patch()` to run inside the API request handler — the approval store is the
+control plane that resumes a paused pipeline. This is why concurrency control (`RepoLock`) is a
+correctness requirement and not a nicety, and why every new gate must be designed as *a pause with
+a resume*, not *a checkbox after the fact*.
+
+## Schema as built
+
+`approvals` table (`agent_monitoring/db_sqlite.py` / `db_postgres.py` — identical in both):
+
+| Column | Type | Purpose | Notes |
+|---|---|---|---|
+| `id` | TEXT PK | UUID4 | |
+| `run_id` | TEXT FK → `runs` | Which run produced this decision | |
+| `type` | TEXT | The gate — `code_correction_patch`, `code_correction_pr` | **The extension point.** A new persona gate is a new value here. |
+| `status` | TEXT | `pending` \| `approved` \| `rejected` | Default `pending` |
+| `pr_url` | TEXT | Set for PR-merge gates | |
+| `reason` | TEXT | Free text, set on reject | |
+| `patch_data` | TEXT | JSON: everything needed to **resume** the apply/test/push/PR flow | This is what makes approval a control action |
+| `created_at` | TEXT | | |
+| `resolved_at` | TEXT | | |
+
+### What the schema does not have
+
+This list is the gap between [ADR 0003](../decisions/0003-persona-based-approval-routing.md) and the
+database, and it is short enough to be worth fixing early:
+
+| Missing field | Consequence today | Needed for |
+|---|---|---|
+| **`persona`** | Routing to eight personas is a documentation convention the system cannot express or enforce | Every row 1–7 |
+| **`decided_by`** | The audit trail records *that* something was approved, never *who* approved it | Any multi-user use |
+| **`assigned_to`** | Nothing can render "your inbox" — there is only one global queue | Per-persona views |
+| **`expires_at`** | An approval can sit pending forever with no escalation | Notification SLA (Q26) |
+| **`payload` / `thread`** | Only patches have structured data; a spec, question, or UI diff has nowhere to live | Rows 1–6 |
+| **`supersedes`** | A revised patch cannot be linked to the one it replaces | Iteration after reject |
+
+Two of these — `persona` and `decided_by` — are additive columns in a schema that has **no migration
+framework and grows by additive columns on purpose**. They are cheap now and expensive after real
+multi-user data exists.
+
+## State machine
+
+```
+                   agent produces something consequential
+                                  │
+                                  ▼
+                            ┌───────────┐
+                            │  pending  │◀──── notify_approval_created() → Slack ✅
+                            └─────┬─────┘
+                    approve ┌─────┴─────┐ reject
+                            ▼           ▼
+                    ┌───────────┐  ┌───────────┐
+                    │ approved  │  │ rejected  │
+                    └─────┬─────┘  └─────┬─────┘
+                          │              │
+        ┌─────────────────┤              ├──▶ reason persisted             ✅
+        │                 │              ├──▶ pipeline stops (nothing applied) ✅
+        ▼                 ▼              ├──▶ run status unchanged          ⚠️
+  RESUME EXECUTION   push to PR          ├──▶ no PR write-back              ⬜
+  (patch gate):      (comment/check/     ├──▶ no regeneration from reason   ⬜
+  apply → sandbox    draft→ready) ⚠️     └──▶ no consumer of the reason     ⬜
+  → push → PR ✅
+        │
+        └──▶ chains a follow-on `code_correction_pr` approval ✅
+```
+
+**There is no `expired`, `cancelled`, `delegated`, or `superseded` state.** `pending` is absorbing
+until a human acts.
+
+## Gate types — built and needed
+
+| Type | Persona | Payload | Approving does | Status |
+|---|---|---|---|---|
+| `code_correction_patch` | Developer | patch diff + resume args | Applies, tests, pushes, opens PR, chains the next gate | ✅ |
+| `code_correction_pr` | Developer / Tech Lead | `pr_url` | `gh pr merge` | ✅ |
+| `feature_scope` | Business Stakeholder | plain-language intent | Unblocks Feature Planning | ⬜ |
+| `planning_question` | Product Manager / Domain Expert | question text + context excerpt | Feeds the answer back into planning | ⬜ |
+| `feature_spec` | Product Manager | spec + task file | Unblocks Feature Build | ⬜ |
+| `test_coverage` | QA / Test Owner | tests, `test_output`, coverage delta | Unblocks merge approval | ⬜ |
+| `ui_review` | UX Designer | rendered/annotated UI diff | Unblocks merge approval | ⬜ |
+| `platform_rollout` | Platform Admin | prompt/template/eval diff | Promotes across tenants — **separate auth boundary** | ⬜ |
+
+Three of these (`feature_spec`, `test_coverage`, `planning_question`) need only a payload column and
+a screen: the agent-side data already exists in `ContextBus`. `ui_review` needs a classification
+mechanism first — nothing today marks a diff as UI-touching. `feature_scope` needs an intake path
+upstream of any run, which is the only one that doesn't fit "pause an existing pipeline."
+
+## Rules for adding a gate
+
+1. **Add the row to [hitl-decision-model.md](hitl-decision-model.md) before writing code** — stage,
+   decision, persona, screen.
+2. **Name the persona.** Per ADR 0003 this is required, not implied.
+3. **It is a pause with a resume.** Define what approving *causes*, not just what it records.
+4. **New `type` value, same table, same screen shape.** If a gate seems to need a new subsystem, the
+   design is probably wrong — see [../architecture/08-crosscutting-concepts.md](../architecture/08-crosscutting-concepts.md).
+5. **Define the reject path too.** Scenario G in [../architecture/06-runtime-view.md](../architecture/06-runtime-view.md)
+   exists because this was skipped for the first two gates.
+
+## Open questions
+
+Product decisions, not implementation gaps. Each one changes what gets built.
+
+| # | Question | Why it matters |
+|---|---|---|
+| 1 | Should a rejection push a comment to the PR the way an approval does? | Today a PR-side reader cannot tell a rejected patch from one nobody looked at |
+| 2 | Should rejecting mark the **run** failed, or leave it succeeded-but-declined? | Determines whether dashboard stats count rejections as failures |
+| 3 | Should a rejection reason regenerate a revised artifact? | The difference between a gate and a conversation — and the reason `supersedes` doesn't exist yet |
+| 4 | May one persona approve on another's behalf, and is that recorded? | Realistic teams delegate; an audit trail that hides it is worse than none |
+| 5 | Do approvals expire, and what happens on expiry — escalate, or fail closed? | Blocks the notification SLA in [../architecture/10-quality-requirements.md](../architecture/10-quality-requirements.md) Q26 |
+| 6 | Do sequential gates (spec → build → QA → UX → merge) run in series or parallel? | Five serial human gates on one feature may be unusable in practice |
+| 7 | Can a gate be waived per-repo, and who may waive it? | Small teams will not staff eight personas |
+
+Question 6 is the one most likely to invalidate the current design: the model in
+[hitl-decision-model.md](hitl-decision-model.md) is drawn as a serial chain, and no journey in
+[journeys.md](journeys.md) has yet been walked with real wall-clock time attached to it.

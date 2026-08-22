@@ -1,0 +1,63 @@
+# Block: Code Correction Agent
+
+*Level 3 of [../05-building-block-view.md](../05-building-block-view.md). Code:
+`agent_core/agents/code_correction.py`, `agent_core/sandbox.py`.*
+
+## Purpose
+
+When Change Impact Analysis flags a diff against a past incident, propose the **safeguard as a
+patch** rather than only warning. Narrow and incident-triggered by design — it is not a general
+code writer (that's [feature-build.md](feature-build.md)).
+
+## Trigger
+
+`agent-cli correct`, the `code-correction` skill, or the webhook path — only when a matched incident
+exceeds the configured severity.
+
+## Inputs
+
+`ContextBus.git_diff`, `.product_understanding`, `.past_incidents` (with `matched_files`), plus a
+caller-supplied `--test-command`, which is **required** for anything past `--dry-run`.
+
+## Output — `ContextBus.code_correction`
+
+`CodeCorrectionResult.status` is the state machine:
+`skipped_no_incident | no_patch_proposed | dry_run | pending_patch_approval | apply_failed |
+tests_failed | proposed`, plus `branch`, `patch`, `explanation`, `tests_passed`, `test_output`,
+`pr_url`.
+
+## Algorithm
+
+1. `_generate_patch()` — the LLM is told to produce **a minimal safeguard addressing the cited
+   incident's root cause, not to rewrite the feature**: a regression test, guard clause, or
+   validation check, as a single `git apply`-compatible unified diff in a fenced block.
+2. `_extract_patch()` pulls the diff and the explanation apart.
+3. If a pre-apply gate is active (`--require-patch-approval`, or the blast-radius-triggered
+   variant), stop at `pending_patch_approval`, persist the patch into a
+   `code_correction_patch` approval, and **return without touching the repo**.
+4. Otherwise `apply_and_propose_patch()` → `_apply_and_propose_patch_locked()`, held under
+   `orchestrator.RepoLock`:
+   branch → `git apply` → `sandbox.run_test_command()` → **push and `gh pr create` only if the test
+   command exits 0** → chain a `code_correction_pr` approval.
+5. Never merges. Merging is a dashboard action by a human.
+
+## HITL — the reference implementation
+
+This block is where the two built approval types live, and it is the pattern every future gate
+should copy:
+
+| Gate | Type | Persona | Effect of approving |
+|---|---|---|---|
+| Pre-apply | `code_correction_patch` | Developer | **Resumes execution** — the API handler calls `apply_and_propose_patch()` |
+| Pre-merge | `code_correction_pr` | Developer, or Tech Lead if escalated | `gh pr merge` |
+
+`apply_and_propose_patch()` is shared: Code Correction, Feature Build, and the approval-resume path
+all enter through it, which is why the lock is on the function and not on any one caller.
+
+## Known gaps
+
+- The default sandbox backend is a credential-stripped subprocess with **no network isolation**;
+  Docker mode is the real boundary and is opt-in.
+- PRs carry no link back to a ticket or the incident that motivated them.
+- Rejecting a patch records the reason and stops — nothing regenerates a revised patch from the
+  reason. See [../../product/approval-model.md](../../product/approval-model.md).

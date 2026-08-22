@@ -1,0 +1,48 @@
+---
+title: Human-in-the-loop — approval lifecycle (dashboard-first)
+---
+flowchart TD
+    subgraph AGENT["agent_core — pipeline"]
+        GEN["Agent produces something<br/>consequential<br/>(patch · PR · spec · plan)"]
+        RESUME["apply_and_propose_patch()<br/>apply → sandbox test → push → PR<br/>under RepoLock"]
+    end
+
+    subgraph STORE["agent_monitoring — control plane"]
+        ITEM["ApprovalItem<br/>type · status=pending · patch_data<br/>NO persona · NO decided_by"]
+        SLACK["notify_approval_created()<br/>Slack webhook"]
+    end
+
+    subgraph HUMAN["Dashboard — primary decision surface"]
+        INBOX["Approval inbox<br/>ONE undifferentiated queue"]
+        DEV["Developer<br/>patch · PR merge"]
+        LEAD["Tech Lead<br/>escalated blast radius"]
+        GAPS["Product Manager · Domain Expert<br/>QA · UX · Business Stakeholder<br/>NO SCREEN EXISTS"]
+    end
+
+    GH[("GitHub<br/>PR · comment · status check")]
+
+    GEN -->|"pause, do not touch repo"| ITEM
+    ITEM --> SLACK
+    ITEM --> INBOX
+    INBOX --> DEV
+    INBOX -.->|"threshold routes,<br/>UI does not label"| LEAD
+    GAPS -.->|"rows 1-6 of the<br/>HITL decision model"| INBOX
+
+    DEV -->|"APPROVE"| RESUME
+    LEAD -->|"APPROVE"| RESUME
+    RESUME -->|"opens PR"| GH
+    RESUME -->|"chains code_correction_pr"| ITEM
+    DEV -->|"APPROVE merge"| GH
+
+    DEV -->|"REJECT + reason"| REJ["status=rejected<br/>reason persisted<br/>pipeline stops"]
+    REJ -.->|"no PR write-back"| GH
+    REJ -.->|"no regeneration<br/>no consumer of reason"| GEN
+
+    GH -.->|"reverse sync<br/>NOT BUILT"| INBOX
+
+    classDef built fill:#1a7f37,stroke:#0d4a1f,color:#fff
+    classDef partial fill:#9a6700,stroke:#5c3d00,color:#fff
+    classDef missing fill:#82071e,stroke:#4a0410,color:#fff,stroke-dasharray: 5 5
+    class GEN,ITEM,SLACK,RESUME,DEV,GH built
+    class INBOX,LEAD,REJ partial
+    class GAPS missing

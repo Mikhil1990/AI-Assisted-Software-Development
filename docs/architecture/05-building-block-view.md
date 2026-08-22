@@ -1,0 +1,158 @@
+# 5. Building Block View
+
+*arc42 section 5. Level 1 is the whole system; Level 2 decomposes the two subsystems that hold all
+the behaviour; Level 3 is one page per built agent, in [blocks/](blocks/).*
+
+## Level 1 — whitebox of the whole system
+
+```
+┌───────────────────────────────────────────────────────────────────────┐
+│                          agent_core (SDK core)                        │
+│                                                                         │
+│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐                │
+│  │   Product    │─▶│    Change    │─▶│  Incident    │                │
+│  │Understanding │  │Impact Analysis│ │  Learning    │                │
+│  └──────────────┘  └──────────────┘  └──────┬───────┘                │
+│         │                                    │                        │
+│         │                                    ▼                        │
+│         │                            ┌──────────────┐                │
+│         │                            │Code Correction│                │
+│         │                            └──────┬───────┘                │
+│         ▼                                    │                        │
+│  ┌──────────────┐  ┌──────────────┐          │                        │
+│  │   Feature    │─▶│   Feature    │──────────┤                        │
+│  │  Planning    │  │    Build     │          │                        │
+│  └──────────────┘  └──────────────┘          │                        │
+│                                                ▼                        │
+│                                       ContextBus (shared run state)    │
+└───────────────────────────────────┬───────────────────────────────────┘
+                                     │ run + approval records
+                                     ▼
+                    ┌────────────────────────────────┐
+                    │   agent_monitoring (HITL layer) │
+                    │  db.py · api.py · frontend/     │
+                    │  (dashboard — primary decision  │
+                    │   surface for all 8 personas)   │
+                    └────────────────┬────────────────┘
+                                     │ approve/reject → sync
+                                     ▼
+                              GitHub (PR, checks)
+```
+
+## Level 1 building blocks
+
+| Block | Responsibility | Code | Level 2 |
+|---|---|---|---|
+| **`agent_core`** | All agent logic, shared run state, provider/integration seams, job orchestration | `agent_core/` | [below](#level-2a--agent_core-whitebox) |
+| **`agent_monitoring`** | Run history, approval store, dashboard API + SPA — the HITL layer | `agent_monitoring/` | [below](#level-2b--agent_monitoring-whitebox) |
+| **`cloud_deployment`** | Thin per-cloud webhook adapters over one cloud-agnostic handler | `cloud_deployment/agent_serverless/` | [07-deployment-view.md](07-deployment-view.md) |
+| **`claude_plugin`** | Six Claude Code skills — the near-term distribution surface | `claude_plugin/skills/` | [ADR 0008](../decisions/0008-local-first-distribution-via-claude-code-plugin.md) |
+| **`constitution/`** | Product rules + synced docs, read by agents as ground truth | `constitution/` | [08-crosscutting-concepts.md](08-crosscutting-concepts.md) |
+
+---
+
+## Level 2a — `agent_core` whitebox
+
+```
+agent_core/
+├── agents/           ← the six built agents + BaseAgent (see blocks/)
+├── context/
+│   ├── context_bus.py    ContextBus — the typed run-state contract
+│   ├── codebase_map.py   CodebaseMap, ProductRules — deterministic graph queries
+│   └── docs_bridge.py    Docs↔Code Bridge index (Phase C)
+├── models/
+│   ├── client.py         LLMClient protocol + UnifiedLLMClient (direct HTTP)
+│   ├── agent_sdk_client.py  ClaudeAgentSDKClient (spawns `claude` CLI)
+│   ├── providers.py      per-provider default configs
+│   └── tenant.py         TenantConfig / TenantEnvironment
+├── integrations/     ← github_api, github_pr, github_app, confluence, notion, slack
+├── orchestrator.py   ← job queue, RepoLock, JobWorkerPool, retry/backoff
+├── pipeline.py       ← run_change_impact_pipeline — the agent sequencing
+├── sandbox.py        ← run_test_command (Docker | credential-stripped subprocess)
+├── secrets.py        ← SecretResolver (env → managed store fallback)
+├── git_context.py    ← diff resolution: branch, fork parent, PR ref
+├── eval_harness.py   ← fixture-replay drift detection
+├── cli_config.py     ← config resolution + build_llm_client
+└── cli.py            ← agent-cli entry point
+```
+
+| Sub-block | Responsibility | Key symbols |
+|---|---|---|
+| **`agents/`** | One module per agent, each a `BaseAgent` subclass depending on the `LLMClient` protocol. Level 3: [blocks/](blocks/). | `BaseAgent`, six agent classes, `apply_and_propose_patch()` |
+| **`context/context_bus.py`** | The typed contract every agent reads and writes. Pydantic models; serialized to JSON as the dashboard's per-run snapshot. | `ContextBus`, `ProductUnderstandingContext`, `BlastRadiusScore`, `IncidentRecord`, `CodeCorrectionResult`, `FeaturePlanResult`, `FeatureBuildResult` |
+| **`context/codebase_map.py`** | Loads `codebase-map.json`; answers dependency/degree/keystone queries **deterministically** — the source of every score no LLM produces. | `CodebaseMap`, `ProductRules`, `compute_degrees()`, `get_keystones()` |
+| **`context/docs_bridge.py`** | Indexes `constitution/docs/*.md` sections against the files they mention, so a diff can pull the doc paragraphs that describe it. | `parse_sections()`, `build_index()`, `docs_relevant_to_files()` |
+| **`models/`** | The provider seam. `LLMClient` is a Protocol; two implementations; provider chosen by config. | `LLMClient`, `UnifiedLLMClient`, `ClaudeAgentSDKClient`, `create_config_from_dict()` |
+| **`integrations/`** | One module per external system, all read/write-only wrappers with no agent logic inside. | `fetch_pr_diff_via_api()`, `upsert_sticky_pr_comment()`, `get_installation_token()`, `SlackClient` |
+| **`orchestrator.py`** | Job queue + lifecycle. `RepoLock` serializes the shared working tree across the API's approval-resume path and concurrent CLI runs; `JobWorkerPool` enforces global + per-tenant concurrency caps and a wall-clock timeout. Jobs live in the existing `jobs` table — no Redis/Celery. | `RepoLock`, `JobWorkerPool`, `enqueue_job()`, `retry_with_backoff()` |
+| **`pipeline.py`** | Sequences agents for the PR-triggered path and assembles a `ContextBus` from a PR. | `run_change_impact_pipeline()`, `build_context_from_pr()` |
+| **`sandbox.py`** | The only path any `--test-command` runs through. | `run_test_command()` |
+| **`secrets.py`** | Env var first, managed store as a fallback; per-backend lazy import. | `SecretResolver`, `default_resolver()` |
+| **`cli.py` / `cli_config.py`** | `agent-cli` verbs, and the config resolution that picks concrete implementations behind the protocols. | `cmd_impact`, `cmd_correct`, `cmd_plan`, `cmd_build`, `cmd_context`, `cmd_apply_patch`, `cmd_serve`, `cmd_worker`, `build_llm_client()` |
+
+**The two seams that keep this decomposable:** every agent depends on the `LLMClient` *protocol*
+([ADR 0005](../decisions/0005-llmclient-protocol-as-model-agnostic-seam.md)) and communicates through
+`ContextBus`, never by calling another agent directly. Adding an agent means adding a module and a
+`ContextBus` field — not touching the six that exist.
+
+### Deterministic vs. LLM-produced content
+
+`codebase_map.py` produces every number a persona sees; the `LLMClient` produces every narrative.
+They are assembled but never blended — see
+[ADR 0006](../decisions/0006-deterministic-scoring-split-from-llm-narrative.md).
+
+---
+
+## Level 2b — `agent_monitoring` whitebox
+
+```
+agent_monitoring/
+├── db.py             ← backend router: re-exports one of the two below
+├── db_sqlite.py      ← default backend (local file)
+├── db_postgres.py    ← Supabase/Postgres backend, identical signatures
+├── history.py        ← AgentHistoryEngine — append-only JSONL, dual-written
+├── instrumentation.py ← run start/finish + ContextBus snapshot hooks for agent-cli
+├── notifications.py  ← notify_approval_created() → Slack
+├── api.py            ← FastAPI app: /api/* JSON + server-rendered pages + SPA mount
+├── templates/        ← server-rendered fallback pages (no build step needed)
+└── frontend/src/     ← React/Vite SPA — the real dashboard
+    ├── pages/        Dashboard, RunList, RunDetail, Approvals
+    └── components/   Nav, PipelineStages, StatusBadge
+```
+
+| Sub-block | Responsibility | Key symbols |
+|---|---|---|
+| **`db.py`** | Backend router. Every caller imports `db` and never knows which backend is live — same config-only-swap shape as `build_llm_client`. [ADR 0007](../decisions/0007-storage-backend-router.md) | re-exports `record_run_start`, `create_approval`, `claim_next_job`, … |
+| **`db_sqlite.py` / `db_postgres.py`** | Four tables — `runs`, `context_snapshots`, `approvals`, `jobs` — with identical function signatures. No migration framework; schema changes are additive columns. | `init_db()`, `create_patch_approval()`, `resolve_approval()`, `get_stats()` |
+| **`history.py`** | Append-only JSONL audit log. A DB write failure is logged and swallowed; the JSONL write is the one that must not fail. [ADR 0009](../decisions/0009-jsonl-as-source-of-truth-audit-log.md) | `AgentHistoryEngine` |
+| **`instrumentation.py`** | The thin wrapper `cmd_review`/`cmd_impact`/`cmd_correct` call to record a run. Recording starts only once real execution begins — dry-runs and early no-ops are deliberately not runs. | run start/complete, snapshot persist |
+| **`api.py`** | The dashboard's whole server: run/approval/job JSON endpoints, the approve/reject actions that resume a paused pipeline, and `derive_pipeline_stages()` which reconstructs per-agent status from a stored `ContextBus`. | `create_app()`, `approve_approval()`, `reject_approval()`, `_approve_patch_approval()`, `derive_pipeline_stages()` |
+| **`frontend/src/`** | Four pages today. Screen-by-screen spec and the per-persona gaps: [../product/dashboard-spec.md](../product/dashboard-spec.md). | `Dashboard`, `RunList`, `RunDetail`, `Approvals`, `PipelineStages` |
+
+**Approving is not a passive record.** `POST /api/approvals/{id}/approve` on a
+`code_correction_patch` item *resumes execution* — it calls `apply_and_propose_patch()` inside the
+request handler, which is exactly why `RepoLock` exists. The approval store is a control plane, not
+a log. State machine and field-level detail: [../product/approval-model.md](../product/approval-model.md).
+
+---
+
+## Level 3 — the six built agents
+
+One page per agent, describing what it actually does today rather than its long-term spec.
+
+| Agent | Level 3 page | Long-term spec |
+|---|---|---|
+| Product Understanding | [blocks/product-understanding.md](blocks/product-understanding.md) | [vision](../vision/components/product-understanding-agent.md) |
+| Change Impact Analysis | [blocks/change-impact-analysis.md](blocks/change-impact-analysis.md) | [vision](../vision/components/change-impact-analysis-agent.md) |
+| Incident Learning | [blocks/incident-learning.md](blocks/incident-learning.md) | [vision](../vision/components/incident-learning-agent.md) |
+| Code Correction | [blocks/code-correction.md](blocks/code-correction.md) | [vision](../vision/components/code-correction-agent.md) |
+| Feature Planning | [blocks/feature-planning.md](blocks/feature-planning.md) | [vision](../vision/components/feature-planning-agent.md) |
+| Feature Build | [blocks/feature-build.md](blocks/feature-build.md) | [vision](../vision/components/feature-build-agent.md) |
+
+## Future-scope catalog
+
+Agents not part of this architecture today but specified for the long-term vision (PR Review,
+Backend/Frontend Architecture, Database, Infrastructure, DevOps, and the full Monitoring/Human
+Platform specs) live in [../vision/components/](../vision/components/README.md). This system is
+designed to grow into that catalog, not be replaced by it — new agents plug into the same
+`ContextBus` / `LLMClient` / approval-store seams described above.

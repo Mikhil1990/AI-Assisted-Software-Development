@@ -17,7 +17,7 @@ The Product Understanding Agent needs a **structural memory** of the guinea pig 
 
 - Phase 0 doc references a `graphify` tool/extension — **no implementation exists yet** in this workspace.
 - Agent logic will **consume** the map; generation can live in the guinea pig repo or a small script copied into it during bootstrap.
-- [`docs/components/product-understanding-agent.md`](../../../docs/components/product-understanding-agent.md): Phase 0 needs only a **static graph**, not full ingestion pipelines.
+- [`docs/vision/components/product-understanding-agent.md`](../../../docs/vision/components/product-understanding-agent.md): Phase 0 needs only a **static graph**, not full ingestion pipelines.
 
 Prefer: minimal custom generator over new frameworks (Simplicity Guardrails).
 

@@ -1,0 +1,31 @@
+# 2. Constraints
+
+*arc42 section 2.*
+
+## Technical constraints
+
+| Constraint | Detail |
+|---|---|
+| **`ClaudeAgentSDKClient` is Anthropic-only** | It spawns the `claude` CLI subprocess (`agent_core/models/agent_sdk_client.py`), which authenticates against Anthropic (or Bedrock/Vertex if the CLI itself is configured for those). There is no supported way to point that subprocess at Fireworks or another provider. |
+| **Model choice lives at the `LLMClient` protocol layer, not inside the SDK** | `agent_core/models/client.py`'s `LLMClient` protocol is what every `BaseAgent` subclass depends on. `ClaudeAgentSDKClient` and the legacy `UnifiedLLMClient` (Fireworks/OpenAI/Anthropic-direct) both implement it — swapping providers is a config change (`AGENT_LLM_PROVIDER`), never an agent code change. |
+| **Single-tenant today** | `agent_monitoring/db.py` has a `tenant_id` column and the dashboard has a tenant text-filter, but there is no tenant switcher, RBAC, or auth yet. The dashboard binds to `127.0.0.1` only. |
+| **Local-first** | The CLI/Claude Code plugin path needs no cloud deployment to use. GCP Cloud Functions + Supabase is the first *external-tester* deployment target, not a requirement to run the wedge at all. |
+| **No sandbox network isolation without Docker** | `agent_core/sandbox.py::run_test_command()`'s default subprocess fallback has no real network isolation; Docker mode (opt-in) is the actual isolation boundary. |
+
+## Organizational / process constraints
+
+| Constraint | Detail |
+|---|---|
+| **Human always merges** | No agent has merge rights. Code Correction and Feature Build only ever open PRs (draft, for Feature Build); a human approval — via the dashboard — is required before any merge. |
+| **Two human layers never share one inbox** | Tenant-facing decisions (patch/PR/spec approval) and platform-facing decisions (prompt/template/eval rollout) use different auth, UI, and data boundaries — the Platform Admin persona is deliberately separate from the other seven. See [vision/components/platform-operations.md](../vision/components/platform-operations.md) vs [vision/components/agent-human-platform.md](../vision/components/agent-human-platform.md). |
+| **Agent logic never forks per cloud or git provider** | Cloud-specific code is a thin adapter (`cloud_deployment/agent_serverless/adapters/*.py`); git-provider-specific code is a swappable integration. Business logic lives once, in `agent_core`. |
+| **No new deployment architecture per use case** | New agents/use cases add an agent module + (eventually) a declarative template — never a new deployment model. |
+
+## Convention constraints
+
+- Build status is tracked with a three-value legend used consistently across this repo's docs:
+  ✅ implemented & runnable · ⚠️ code-complete, needs live env / partial · ⬜ not started.
+  This architecture description uses the same legend.
+- Frequently-changing build status lives in [status/current-implementation.md](../status/current-implementation.md)
+  and [roadmap/implementation-plan.md](../roadmap/implementation-plan.md), not duplicated into these arc42 pages —
+  arc42 stays narrative-stable and links out for "what's actually built today."

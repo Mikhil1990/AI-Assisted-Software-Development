@@ -1,7 +1,7 @@
 # Spec Plan: Victim Branch & Breaking Change Test Case
 
 **Phase:** 0 — Bootstrapping  
-**Reference:** [`phase-0-bootstrapping.md`](../../../docs/phase-0-bootstrapping.md) §3  
+**Reference:** [`phase-0-bootstrapping.md`](../../../docs/vision/phase-0-bootstrapping.md) §3  
 **Depends on:** Spec 01 (guinea pig baseline verified)  
 **Blocks:** Spec 05 (`run_check.py` end-to-end test), Spec 06 (CI on PR)
 

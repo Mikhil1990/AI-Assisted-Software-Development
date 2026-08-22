@@ -1,0 +1,199 @@
+# 6. Runtime View
+
+*arc42 section 6. Seven scenarios. A and B are the headline flows — the analysis-only path that
+exists end-to-end today, and the full plan→build→approve→merge path that operationalizes the
+dashboard-first HITL decision ([ADR 0001](../decisions/0001-dashboard-first-hitl-with-pr-sync.md)).
+C–G cover the paths a reader still has to reverse-engineer from code: onboarding, incident
+ingestion, the hosted webhook path, drift detection, and — the one nothing else documents —
+**what happens when a human says no**.*
+
+| | Scenario | Status |
+|---|---|---|
+| A | [PR-triggered change impact + safeguard](#scenario-a--pr-triggered-change-impact--safeguard-built) | ✅ |
+| B | [Full plan → build → approve → merge](#scenario-b--full-plan--build--approve--merge-cycle-dashboard-first) | ⚠️ tail only |
+| C | [Repo onboarding](#scenario-c--repo-onboarding-built) | ✅ |
+| D | [Incident ingestion](#scenario-d--incident-ingestion-built) | ✅ |
+| E | [Hosted webhook path](#scenario-e--hosted-webhook-path-built-not-deployed) | ⚠️ |
+| F | [Eval / drift detection](#scenario-f--eval--drift-detection-built) | ✅ |
+| G | [**Rejection**](#scenario-g--rejection-what-happens-when-a-human-says-no) | ⚠️ underspecified |
+
+## Scenario A — PR-triggered change impact + safeguard (built)
+
+1. A PR is opened or `agent-cli impact`/`agent-cli correct` is run.
+2. **Product Understanding** scopes context to the modified files (dependency graph + business
+   rules + relevant synced docs).
+3. **Change Impact Analysis** computes a deterministic blast-radius/severity score
+   (`compute_degrees()`/`get_keystones()`) and an LLM narrative, citing **Incident Learning**'s history
+   if the diff touches previously-incident-flagged code.
+4. If the diff matches a past incident above a configured severity, **Code Correction** generates a
+   patch. With `--require-patch-approval` (or the blast-radius-triggered variant), the patch **pauses
+   for approval** — the **Developer** persona sees it in the dashboard's approval inbox before it ever
+   touches the repo.
+5. Developer approves in the dashboard → `apply_and_propose_patch()` runs (apply, sandboxed test,
+   push, open PR) → a second `code_correction_pr` approval is chained → Developer (or, if
+   blast-radius crosses a threshold, the **Tech Lead**) approves the merge in the dashboard →
+   `gh pr merge`.
+6. Every step's `ContextBus` snapshot and both approvals are visible on the run detail page — full
+   detail: [status/current-implementation.md](../status/current-implementation.md).
+
+Full detail diagram: [../diagrams/00-implemented-execution-detailed.mmd](../diagrams/00-implemented-execution-detailed.mmd).
+
+## Scenario B — Full plan → build → approve → merge cycle (dashboard-first)
+
+This is the six-agent closed-loop demo hook, walked persona-by-persona through the dashboard, with the
+PR kept in sync at each step rather than being where the decision happens:
+
+```
+Business Stakeholder          Product Manager        Domain Expert
+      │                              │                     │
+      │ approves scope/priority ⬜   │ writes feature       │ answers domain
+      │ (dashboard, simplified view) │ problem statement    │ clarifying question
+      └──────────────┬───────────────┴──────────┬──────────┘
+                      ▼                          ▼
+              ┌───────────────────────────────────────┐
+              │           Feature Planning              │
+              │  asks 2-3 clarifying questions,         │
+              │  produces spec + task breakdown         │
+              └────────────────┬────────────────────────┘
+                                ▼
+              Product Manager approves spec in dashboard ⬜
+                                │
+                                ▼
+              ┌───────────────────────────────────────┐
+              │             Feature Build               │
+              │  implements task file, self-checks via  │
+              │  Change Impact Analysis, opens DRAFT PR │
+              └────────────────┬────────────────────────┘
+                                │  draft PR synced to dashboard run ✅
+                                ▼
+        ┌───────────────┬──────────────────┬──────────────────┐
+        ▼               ▼                  ▼                  ▼
+  QA / Test Owner   UX Designer      Tech Lead (if        Developer
+  checks test        reviews UI/UX   blast-radius flagged) reviews/
+  coverage ⬜         diff ⬜         escalation ⬜          merges ✅
+        └───────────────┴──────────────────┴──────────────────┘
+                                │
+                                ▼
+                    Dashboard approval → PR merge
+                    (dashboard state is authoritative;
+                     PR comment/status mirrors it)
+```
+
+**Status legend:** ✅ built · ⬜ not yet built — see
+[../product/hitl-decision-model.md](../product/hitl-decision-model.md) for the exact per-persona build
+status. Today, only the Feature Build → Developer/Tech Lead → merge tail of this chain runs
+end-to-end; the Business Stakeholder/Product Manager/Domain Expert/QA/UX gates are the concrete gap
+this architecture is designed to close next, not aspirational scope creep — the pipeline stages and
+`ContextBus` fields to hang them on already exist.
+
+**Dashboard/PR sync rule (applies to both scenarios):** every dashboard-side approval writes back to
+the PR (comment, status check, or draft→ready transition) so the PR never shows a state the dashboard
+disagrees with. The reverse — a human commenting directly on the PR reflecting back into the
+dashboard — is not yet built (⬜); today the dashboard is push-only toward GitHub, not bidirectionally
+synced. See [ADR 0001](../decisions/0001-dashboard-first-hitl-with-pr-sync.md).
+
+---
+
+## Scenario C — Repo onboarding (built)
+
+Before any agent can say anything useful about a repo, the substrate has to exist.
+
+1. `tools/graphify/` parses the target repo; `scripts/graphify_to_codebase_map.py` emits
+   `codebase-map.json` — the dependency graph every deterministic score is derived from.
+2. A human writes `constitution/product/product-rules.md` by hand. There is no CMS and no
+   generation step; this is a deliberate cheap-substrate choice.
+3. Optionally `agent-cli sync-docs --source confluence|notion` pulls pages into
+   `constitution/docs/*.md` — a one-shot sync, not a live per-run query.
+4. Optionally `agent-cli index-docs` builds the docs↔code bridge index so those pages can be
+   narrowed to the files a diff touches instead of listed wholesale.
+5. Optionally `<repo>/incidents/*.md` postmortems are added (Scenario D).
+
+**Nothing re-runs step 1 automatically.** A stale `codebase-map.json` degrades every score
+downstream of it silently — tracked in [11-risks-and-technical-debt.md](11-risks-and-technical-debt.md).
+
+## Scenario D — Incident ingestion (built)
+
+1. A human writes a postmortem into `<repo>/incidents/`, with YAML frontmatter carrying `title`,
+   `date`, `severity`, and either `files:` or `commit:`.
+2. On the next run, Incident Learning parses it. **No frontmatter → skipped with a log warning** —
+   a postmortem can exist and quietly never take effect.
+3. `files:` is used directly; a bare `commit:` is resolved via `git show --name-only`.
+4. Change Impact Analysis cites any incident whose files intersect the current diff, and reports
+   blind spots for modified files no incident data covers.
+
+The loop closes here: this is the mechanism by which a past failure permanently changes what a
+future review warns about. Detail: [blocks/incident-learning.md](blocks/incident-learning.md).
+
+## Scenario E — Hosted webhook path (built, not deployed)
+
+1. GitHub POSTs a `pull_request` event to a Cloud Function / Azure Function URL.
+2. The per-cloud adapter extracts the raw body and `X-Hub-Signature-256` and hands both to the
+   cloud-agnostic `GitHubWebhookHandler` — the adapter contains no agent logic, only request
+   translation.
+3. The handler verifies the HMAC (401 on failure), resolves the tenant (404 if unknown), and
+   resolves `GITHUB_APP_ID` / `GITHUB_APP_PRIVATE_KEY` — env vars first, then the tenant's
+   configured managed secret store via `SecretResolver`.
+4. It runs Scenario A's pipeline and upserts a **sticky** PR comment (one comment updated in place,
+   not a new comment per run).
+
+**Divergence from the local path:** this path posts to the PR and writes run history, but no human
+is waiting in a dashboard — it is analysis-and-report, not analysis-and-gate. Reconciling the hosted
+path with dashboard-first HITL is unresolved; see
+[11-risks-and-technical-debt.md](11-risks-and-technical-debt.md).
+
+## Scenario F — Eval / drift detection (built)
+
+1. `agent-cli eval` discovers fixture cases and replays each recorded diff through the current
+   prompts and model.
+2. For each result, the deterministic section is **split back off** at
+   `DETERMINISTIC_SECTION_MARKER` before comparison.
+3. Only the LLM narrative is compared against the recorded baseline — so a failure means prompt or
+   model drift, never a change in reproducible-by-construction numbers.
+
+This split is the practical payoff of
+[ADR 0006](../decisions/0006-deterministic-scoring-split-from-llm-narrative.md). Coverage today is
+Change Impact Analysis only.
+
+## Scenario G — Rejection: what happens when a human says no
+
+The path no other document describes, and the one a persona will exercise most often after
+approval.
+
+```
+Persona clicks Reject, types a reason
+        │
+        ▼
+POST /api/approvals/{id}/reject
+        │
+        ├─▶ resolve_approval(status='rejected', reason=…)   ✅ persisted
+        │       approvals.reason, approvals.resolved_at
+        │
+        ├─▶ pipeline does NOT resume                        ✅ correct
+        │       apply_and_propose_patch() is never called
+        │
+        ├─▶ the run stays in whatever status it held         ⚠️ no 'rejected' run state
+        │
+        ├─▶ nothing is written back to the PR                ⬜ gap
+        │       (approval pushes to GitHub; rejection doesn't)
+        │
+        ├─▶ nothing regenerates from the reason              ⬜ gap
+        │       no re-plan, no revised patch, no retry
+        │
+        └─▶ nothing consumes the reason afterwards           ⬜ gap
+                Feedback Intelligence is a vision spec only
+```
+
+**What is actually decided:** rejection is terminal and safe — nothing is applied, and the reason is
+durably recorded. **What is not decided:** whether a rejected patch should be regenerable from its
+reason, whether rejection should mark the run itself failed, and whether it should push a PR
+comment the way approval does. These are open product questions, not implementation oversights —
+see [../product/approval-model.md](../product/approval-model.md) § Open questions.
+
+## Concurrency note (applies to A, B, and E)
+
+`POST /api/approvals/{id}/approve` on a patch item runs `apply_and_propose_patch()` **inside the
+HTTP request handler**, while an `agent-cli correct`/`build` invocation can run the same function
+against the same checkout at the same time — both doing `git checkout -b` on one working tree.
+`orchestrator.RepoLock` serializes them. `JobWorkerPool` additionally caps global and per-tenant
+concurrency and kills a job that exceeds its wall-clock budget. See
+[05-building-block-view.md](05-building-block-view.md) § Level 2a.
