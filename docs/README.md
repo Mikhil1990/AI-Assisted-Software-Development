@@ -23,6 +23,12 @@ Every document lives in a folder named for its volatility and audience — nothi
 | **[vision/](vision/objective.md)** | Where does this end up? | rarely | [objective.md](vision/objective.md) |
 | **[diagrams/](diagrams/README.md)** | Show me. | with the code | [diagram index](diagrams/README.md) |
 
+`status/` and `roadmap/` are **indexes**, not single pages — each section/phase is its own file so
+one topic can be opened without loading the whole ledger (2026-08-22):
+
+- **status/** → [direction-wedge](status/direction-wedge.md) · [connectors](status/connectors.md) · [backend-ui](status/backend-ui.md) · [plugin-packaging](status/plugin-packaging.md) · [spec-map-and-diagrams](status/spec-map-and-diagrams.md) · [not-built](status/not-built.md)
+- **roadmap/** → [phase 0](roadmap/phase-0-dev-sandbox.md) · [phase B](roadmap/phase-b-monitoring-and-human-platform.md) · [phase C](roadmap/phase-c-docs-code-bridge.md) · [phase 1](roadmap/phase-1-change-impact.md) · [phase 2](roadmap/phase-2-specs-and-codegen.md) · [phase 3](roadmap/phase-3-diagnostics.md) · [phase 4](roadmap/phase-4-audits.md)
+
 ## By question
 
 | I want to know… | Read |

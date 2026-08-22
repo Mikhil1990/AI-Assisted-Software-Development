@@ -38,6 +38,11 @@ on.
 
 ## Step 2 — ask, don't assume
 
+If the user pointed you at a feature request **document** (a PBI/ticket export, a written
+spec draft, anything longer than a one-line description) rather than describing the
+feature inline, Read that file first and treat its full contents as the request — don't
+ask the user to re-type it.
+
 If the feature request is vague about scope, acceptance criteria, or conflicts with
 something in `product_rules_full`, ask the user directly — at most 2-3 targeted
 questions, only for what you can't reasonably infer from the gathered context. Don't

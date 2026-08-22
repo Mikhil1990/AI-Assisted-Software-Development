@@ -25,6 +25,15 @@ machine behind every row here (including what happens on **reject**);
 | 10 | Any time | Reject with a reason (any of the above) | Same persona as the row being rejected | Reject-reason field, persisted on the `ApprovalItem` | ✅ (mechanism); ⬜ (rows 1–6 don't exist to reject yet) |
 | — | Cross-cutting, not tied to a run | Approve a prompt/model/workflow change for all tenants | Platform Admin | *(new)* Internal review inbox, separate auth boundary | ⬜ |
 
+## Hosted tenants get the same gates
+
+**Decided 2026-08-22, not yet built:** per
+[ADR 0012](../decisions/0012-hosted-webhook-path-gets-a-dashboard-hitl-gate.md), the rows above apply
+to a hosted webhook tenant's run the same way they apply to a local run — a hosted PR pauses on a
+dashboard approval instead of only posting an analysis comment. Blocked on dashboard auth (see
+[11-risks-and-technical-debt.md](../architecture/11-risks-and-technical-debt.md)) before it is
+buildable for a real external tenant.
+
 ## Dashboard ↔ PR sync rule
 
 Every row above, once built, follows [ADR 0001](../decisions/0001-dashboard-first-hitl-with-pr-sync.md):

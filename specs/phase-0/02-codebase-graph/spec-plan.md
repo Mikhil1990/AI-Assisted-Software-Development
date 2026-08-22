@@ -1,5 +1,12 @@
 # Spec Plan: Codebase Graph Generation (`graphify`)
 
+> **⚠️ Engine superseded 2026-08-22.** This spec was written around the Graphify VS Code
+> extension/CLI (sections "Existing System Fit", "Input", D-04 below still describe it, kept as
+> the planning record). The generator is now `codebase-memory-mcp` +
+> `scripts/codebase_memory_to_codebase_map.py` — see "Generator behavior" below and
+> [ADR 0010](../../../docs/decisions/0010-codebase-memory-mcp-replaces-graphify-as-map-generator.md).
+> The `codebase-map.json` schema this spec defines is unchanged and still authoritative.
+
 **Phase:** 0 — Bootstrapping  
 **itemList:** #3 (graphify Mapping Tool)  
 **Depends on:** Spec 01 (guinea pig cloned)  
@@ -65,24 +72,33 @@ Minimum schema:
 
 Exact fields may vary by stack; **edges**, **endpoints**, and **entities** are mandatory sections.
 
-### Generator behavior (Graphify + adapter)
+### Generator behavior (codebase-memory-mcp + adapter)
 
-1. **Run Graphify** on eShop guinea pig (see [`tools/graphify/INSTALL.md`](../../../tools/graphify/INSTALL.md)):
+Superseded the Graphify pipeline on 2026-08-22 — see
+[ADR 0010](../../../docs/decisions/0010-codebase-memory-mcp-replaces-graphify-as-map-generator.md).
+The map schema below is unchanged; only the engine that fills it changed.
+
+1. **Index the target repo** (done for you by step 2 when the repo is not indexed yet):
    ```bash
-   uv run --directory tools/graphify graphify extract ./src --no-cluster
+   codebase-memory-mcp cli index_repository --repo-path <repo> --mode fast
    ```
-   Outputs: `graphify-out/graph.json`, `GRAPH_REPORT.md`
-2. **Run adapter** from meta-repo:
+2. **Run the adapter** from the meta-repo:
    ```bash
-   python scripts/graphify_to_codebase_map.py graphify-out/graph.json -o codebase-map.json
+   python scripts/codebase_memory_to_codebase_map.py <repo> -o <repo>/codebase-map.json --root <scan_root>
    ```
-3. Commit `codebase-map.json` at repo root; reference `GRAPH_REPORT.md` in product constitution.
+   It resolves the graph project from the repo path, queries `File` / `CALLS` / `IMPORTS` /
+   `USAGE` / `Route` / `Class`, and writes the map. No LLM call and no API key — unlike the
+   Graphify path, which needed a Fireworks provider config.
+3. Commit `codebase-map.json` at the repo root.
+
+`scripts/bootstrap_repo.py::generate_codebase_map()` runs exactly this during onboarding.
 
 ### Regeneration
 
-- Manual: Graphify re-index → adapter → diff `codebase-map.json`
-- In Cursor: `/graphify ./src` then re-run adapter
-- After code edits: `graphify update ./src` (AST-only, no API cost)
+- Manual: re-run the adapter; it re-queries the current index and rewrites the map.
+- Stale index: add `--reindex` (refuses to run while a Claude Code session holds the graph
+  DB open — two writers corrupt it; pass `--force` only when certain no server is live).
+- The map is deterministic given an index: same graph in, same map out.
 
 ---
 

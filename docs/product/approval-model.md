@@ -66,7 +66,7 @@ multi-user data exists.
         ┌─────────────────┤              ├──▶ reason persisted             ✅
         │                 │              ├──▶ pipeline stops (nothing applied) ✅
         ▼                 ▼              ├──▶ run status unchanged          ⚠️
-  RESUME EXECUTION   push to PR          ├──▶ no PR write-back              ⬜
+  RESUME EXECUTION   push to PR          ├──▶ no PR write-back              ⬜ (decided, ADR 0013)
   (patch gate):      (comment/check/     ├──▶ no regeneration from reason   ⬜
   apply → sandbox    draft→ready) ⚠️     └──▶ no consumer of the reason     ⬜
   → push → PR ✅
@@ -112,7 +112,7 @@ Product decisions, not implementation gaps. Each one changes what gets built.
 
 | # | Question | Why it matters |
 |---|---|---|
-| 1 | Should a rejection push a comment to the PR the way an approval does? | Today a PR-side reader cannot tell a rejected patch from one nobody looked at |
+| 1 | ~~Should a rejection push a comment to the PR the way an approval does?~~ **Resolved 2026-08-22, see [ADR 0013](../decisions/0013-rejection-pushes-back-to-the-pr-as-a-blocker.md): yes, as a blocking comment.** | Today a PR-side reader cannot tell a rejected patch from one nobody looked at |
 | 2 | Should rejecting mark the **run** failed, or leave it succeeded-but-declined? | Determines whether dashboard stats count rejections as failures |
 | 3 | Should a rejection reason regenerate a revised artifact? | The difference between a gate and a conversation — and the reason `supersedes` doesn't exist yet |
 | 4 | May one persona approve on another's behalf, and is that recorded? | Realistic teams delegate; an audit trail that hides it is worse than none |

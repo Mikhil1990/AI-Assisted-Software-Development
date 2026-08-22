@@ -7,9 +7,6 @@ __pycache__/
 .env
 config/local.json
 
-# Graphify local cache (optional — commit graphify-out/ in guinea pig fork)
-graphify-out/cost.json
-tools/graphify/.venv/
 
 # macOS
 .DS_Store
@@ -22,5 +19,18 @@ tools/graphify/.venv/
 
 uv.lock.json
 
-# Vendored tool (own git repo, not part of this project's history)
-tools/graphify/
+# Agent Monitoring SPA (agent_monitoring/frontend) — Node deps and build output, not source
+agent_monitoring/frontend/node_modules/
+agent_monitoring/frontend/dist/
+
+# VS Code extension — Node deps and compiled output, not source
+vscode_extension/node_modules/
+vscode_extension/out/
+vscode_extension/*.vsix
+
+# Docs<->Code Bridge Index (Phase C) — regenerated locally via `agent-cli index-docs`
+.agent-docs-bridge.db
+
+# Claude Code — personal per-project overrides (absolute paths, local permissions).
+# A shared .claude/settings.json stays committable.
+.claude/settings.local.json

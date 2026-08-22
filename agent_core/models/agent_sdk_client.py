@@ -28,6 +28,8 @@ class AgentSDKConfig(BaseModel):
         default=None,
         description="Optional ANTHROPIC_API_KEY override passed to the CLI subprocess; unset relies on the CLI's own `claude login` auth.",
     )
+    max_retries: int = Field(default=3, description="Retries on a failed/erroring query before giving up (see orchestrator.retry_with_backoff).")
+    retry_delay: float = Field(default=2.0, description="Initial delay between retries in seconds (doubles each attempt).")
 
 
 class ClaudeAgentSDKClient:
@@ -43,7 +45,20 @@ class ClaudeAgentSDKClient:
         self.config = config
 
     def call(self, system_prompt: str, user_content: str) -> str:
-        return anyio.run(self._call_async, system_prompt, user_content)
+        """Call the SDK, retrying on failure — the SDK itself has no retry logic (a
+        single subprocess hiccup or transient API error fails immediately), unlike
+        UnifiedLLMClient which already retries with backoff. See
+        agent_core/orchestrator.py::retry_with_backoff (same exponential-backoff shape,
+        shared helper rather than a second copy of the retry loop)."""
+        from agent_core.orchestrator import retry_with_backoff
+
+        return retry_with_backoff(
+            lambda: anyio.run(self._call_async, system_prompt, user_content),
+            max_attempts=self.config.max_retries,
+            base_delay=self.config.retry_delay,
+            exceptions=(RuntimeError,),
+            description="Claude Agent SDK query",
+        )
 
     async def _call_async(self, system_prompt: str, user_content: str) -> str:
         options = ClaudeAgentOptions(

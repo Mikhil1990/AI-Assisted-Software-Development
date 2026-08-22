@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import List, Optional
 
-from agent_core.agents.change_impact import ChangeImpactAnalysisAgent
+from agent_core.agents.change_impact import DETERMINISTIC_SECTION_MARKER, ChangeImpactAnalysisAgent
 from agent_core.agents.incident_learning import IncidentLearningAgent
 from agent_core.agents.product_understanding import ProductUnderstandingAgent
 from agent_core.context.context_bus import ContextBus
@@ -77,7 +77,12 @@ def run_case(case_dir: Path, llm_client: LLMClient) -> EvalCaseResult:
     except Exception as exc:
         return EvalCaseResult(name=case_dir.name, passed=False, actual="", expected=expected, error=str(exc))
 
-    actual = (context.change_impact_report or "").strip()
+    # Compare only the LLM-authored narrative, not the deterministic blast-radius section
+    # appended after it — that section is computed straight from codebase-map.json (or its
+    # absence) and can legitimately vary by fixture environment; it's not what this harness
+    # is meant to catch drift in (prompt/LLM behavior is).
+    actual_full = (context.change_impact_report or "").strip()
+    actual = actual_full.split(DETERMINISTIC_SECTION_MARKER)[0].strip()
     return EvalCaseResult(name=case_dir.name, passed=actual == expected, actual=actual, expected=expected)
 
 

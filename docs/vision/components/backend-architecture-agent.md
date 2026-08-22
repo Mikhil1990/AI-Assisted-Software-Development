@@ -1,5 +1,12 @@
 # Backend Architecture Agent
 
+> **⚪ Long-term scope — not built.** Written under an earlier framing that predates the
+> dashboard-first, persona-routed HITL model. Where this disagrees with
+> [`architecture/`](../../architecture/01-introduction-and-goals.md) or
+> [`product/`](../../product/hitl-decision-model.md), those win.
+> Catalog: [README.md](README.md).
+
+
 **Goal:** Maintain backend system quality.
 
 ## What to build

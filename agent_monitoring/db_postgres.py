@@ -84,6 +84,27 @@ def init_db(conn) -> None:
             )
             """
         )
+        cur.execute(
+            """
+            CREATE TABLE IF NOT EXISTS jobs (
+                job_id TEXT PRIMARY KEY,
+                tenant_id TEXT NOT NULL DEFAULT 'local',
+                action TEXT NOT NULL,
+                args_json TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'queued',
+                priority INTEGER NOT NULL DEFAULT 0,
+                timeout_seconds INTEGER NOT NULL DEFAULT 1800,
+                run_id TEXT REFERENCES runs(run_id),
+                pid INTEGER,
+                error TEXT,
+                submitted_at TEXT NOT NULL,
+                started_at TEXT,
+                completed_at TEXT
+            )
+            """
+        )
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_jobs_status ON jobs(status)")
+        cur.execute("CREATE INDEX IF NOT EXISTS idx_jobs_tenant ON jobs(tenant_id)")
     conn.commit()
 
 
@@ -271,3 +292,168 @@ def resolve_approval(conn, approval_id: str, status: str, reason: Optional[str] 
             (status, reason, _now(), approval_id),
         )
     conn.commit()
+
+
+def get_stats(conn) -> dict:
+    """Aggregate metrics for the dashboard/landing page (Phase B v1.5) — mirrors
+    db_sqlite.py::get_stats() exactly; same TEXT/ISO-string schema in both backends."""
+    with conn.cursor() as cur:
+        cur.execute("SELECT COUNT(*) AS c FROM runs")
+        total_runs = cur.fetchone()["c"]
+
+        cur.execute("SELECT status, COUNT(*) AS c FROM runs GROUP BY status")
+        runs_by_status = {row["status"]: row["c"] for row in cur.fetchall()}
+
+        cur.execute("SELECT action, COUNT(*) AS c FROM runs GROUP BY action")
+        runs_by_action = {row["action"]: row["c"] for row in cur.fetchall()}
+
+        cur.execute(
+            "SELECT action, status, COUNT(*) AS c FROM runs WHERE status IN ('succeeded', 'failed') GROUP BY action, status"
+        )
+        pass_fail_by_action: dict = {}
+        for row in cur.fetchall():
+            pass_fail_by_action.setdefault(row["action"], {"succeeded": 0, "failed": 0})[row["status"]] = row["c"]
+
+        cur.execute("SELECT COUNT(*) AS c FROM approvals WHERE status = 'pending'")
+        pending_approvals = cur.fetchone()["c"]
+
+        cur.execute("SELECT created_at, resolved_at FROM approvals WHERE resolved_at IS NOT NULL")
+        turnaround_rows = cur.fetchall()
+
+    deltas = []
+    for row in turnaround_rows:
+        try:
+            created = datetime.fromisoformat(row["created_at"])
+            resolved = datetime.fromisoformat(row["resolved_at"])
+            deltas.append((resolved - created).total_seconds())
+        except (TypeError, ValueError):
+            continue
+    avg_turnaround_seconds = sum(deltas) / len(deltas) if deltas else None
+
+    return {
+        "total_runs": total_runs,
+        "runs_by_status": runs_by_status,
+        "runs_by_action": runs_by_action,
+        "pass_fail_by_action": pass_fail_by_action,
+        "pending_approvals": pending_approvals,
+        "avg_approval_turnaround_seconds": avg_turnaround_seconds,
+    }
+
+
+# --- Job queue (Orchestrator v1) -------------------------------------------
+# Mirrors db_sqlite.py's job-queue functions exactly (see there for the fuller
+# docstrings) — same schema, same semantics, %s placeholders instead of ?.
+
+def create_job(conn, action: str, args_json: str, tenant_id: str = "local", priority: int = 0, timeout_seconds: int = 1800) -> str:
+    job_id = str(uuid.uuid4())
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO jobs (job_id, tenant_id, action, args_json, status, priority, timeout_seconds, submitted_at)
+            VALUES (%s, %s, %s, %s, 'queued', %s, %s, %s)
+            """,
+            (job_id, tenant_id, action, args_json, priority, timeout_seconds, _now()),
+        )
+    conn.commit()
+    return job_id
+
+
+def get_job(conn, job_id: str) -> Optional[dict]:
+    with conn.cursor() as cur:
+        cur.execute("SELECT * FROM jobs WHERE job_id = %s", (job_id,))
+        row = cur.fetchone()
+    return dict(row) if row else None
+
+
+def list_jobs(conn, status: Optional[str] = None, tenant_id: Optional[str] = None) -> List[dict]:
+    query = "SELECT * FROM jobs WHERE 1=1"
+    params: List[object] = []
+    if status:
+        query += " AND status = %s"
+        params.append(status)
+    if tenant_id:
+        query += " AND tenant_id = %s"
+        params.append(tenant_id)
+    query += " ORDER BY priority DESC, submitted_at ASC"
+    with conn.cursor() as cur:
+        cur.execute(query, params)
+        rows = cur.fetchall()
+    return [dict(row) for row in rows]
+
+
+def _running_counts_by_tenant(conn) -> dict:
+    with conn.cursor() as cur:
+        cur.execute("SELECT tenant_id, COUNT(*) AS c FROM jobs WHERE status = 'running' GROUP BY tenant_id")
+        rows = cur.fetchall()
+    return {row["tenant_id"]: row["c"] for row in rows}
+
+
+def claim_next_job(conn, max_workers: int, max_per_tenant: int) -> Optional[dict]:
+    running_counts = _running_counts_by_tenant(conn)
+    if sum(running_counts.values()) >= max_workers:
+        return None
+
+    with conn.cursor() as cur:
+        cur.execute("SELECT * FROM jobs WHERE status = 'queued' ORDER BY priority DESC, submitted_at ASC")
+        rows = cur.fetchall()
+        for row in rows:
+            job = dict(row)
+            if running_counts.get(job["tenant_id"], 0) >= max_per_tenant:
+                continue
+            cur.execute(
+                "UPDATE jobs SET status = 'running', started_at = %s WHERE job_id = %s AND status = 'queued'",
+                (_now(), job["job_id"]),
+            )
+            if cur.rowcount:
+                conn.commit()
+                job["status"] = "running"
+                return job
+    return None
+
+
+def set_job_pid(conn, job_id: str, pid: int) -> None:
+    with conn.cursor() as cur:
+        cur.execute("UPDATE jobs SET pid = %s WHERE job_id = %s", (pid, job_id))
+    conn.commit()
+
+
+def complete_job(conn, job_id: str, status: str, run_id: Optional[str] = None, error: Optional[str] = None) -> None:
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE jobs SET status = %s, run_id = %s, error = %s, completed_at = %s, pid = NULL WHERE job_id = %s",
+            (status, run_id, error, _now(), job_id),
+        )
+    conn.commit()
+
+
+def pause_job(conn, job_id: str) -> bool:
+    with conn.cursor() as cur:
+        cur.execute("UPDATE jobs SET status = 'paused' WHERE job_id = %s AND status = 'queued'", (job_id,))
+        changed = cur.rowcount > 0
+    conn.commit()
+    return changed
+
+
+def resume_job(conn, job_id: str) -> bool:
+    with conn.cursor() as cur:
+        cur.execute("UPDATE jobs SET status = 'queued' WHERE job_id = %s AND status = 'paused'", (job_id,))
+        changed = cur.rowcount > 0
+    conn.commit()
+    return changed
+
+
+def cancel_job(conn, job_id: str) -> Optional[str]:
+    job = get_job(conn, job_id)
+    if not job:
+        return None
+    if job["status"] in ("queued", "paused"):
+        with conn.cursor() as cur:
+            cur.execute("UPDATE jobs SET status = 'cancelled', completed_at = %s WHERE job_id = %s", (_now(), job_id))
+        conn.commit()
+        return "cancelled"
+    if job["status"] == "running":
+        with conn.cursor() as cur:
+            cur.execute("UPDATE jobs SET status = 'cancel_requested' WHERE job_id = %s", (job_id,))
+        conn.commit()
+        return "cancel_requested"
+    return job["status"]

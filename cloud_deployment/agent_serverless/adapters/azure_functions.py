@@ -99,13 +99,32 @@ class GitHubWebhookHandler:
         )
 
         try:
-            # 4. Exchange GitHub App credentials for installation token
-            if not self.github_app_id or not self.github_app_private_key:
-                raise RuntimeError("GITHUB_APP_ID and GITHUB_APP_PRIVATE_KEY are required for Model B")
+            # 4. Exchange GitHub App credentials for installation token — falls back to
+            # the tenant's configured secret store (Vault/AWS/GCP/Azure) when the
+            # GITHUB_APP_ID/GITHUB_APP_PRIVATE_KEY env vars aren't set, instead of
+            # failing outright (see agent_core/secrets.py).
+            github_app_id = self.github_app_id
+            github_app_private_key = self.github_app_private_key
+            if not github_app_id or not github_app_private_key:
+                from agent_core.secrets import default_resolver
+
+                resolver = default_resolver()
+                github_app_id = github_app_id or resolver.resolve(
+                    "github-app-id", env_var="GITHUB_APP_ID", tenant_env=tenant_config.environment
+                )
+                github_app_private_key = github_app_private_key or resolver.resolve(
+                    "github-app-private-key", env_var="GITHUB_APP_PRIVATE_KEY", tenant_env=tenant_config.environment
+                )
+            if not github_app_id or not github_app_private_key:
+                raise RuntimeError(
+                    "GITHUB_APP_ID and GITHUB_APP_PRIVATE_KEY are required for Model B "
+                    "(set as env vars, or configure a secret store on this tenant's "
+                    "`environment` in the tenant registry)"
+                )
 
             token = get_installation_token(
-                self.github_app_id,
-                self.github_app_private_key,
+                github_app_id,
+                github_app_private_key,
                 tenant_config.github_installation_id,
                 repositories=[repo_full_name],
             )

@@ -1,5 +1,10 @@
 # Feature Build Agent
 
+> **🟢 This agent is built — but this page is its *long-term spec*, not what the code does.**
+> For the as-built description: [`architecture/blocks/feature-build.md`](../../architecture/blocks/feature-build.md).
+> Capabilities below go well beyond the current implementation.
+
+
 **Goal:** Deliver implementation from approved plans.
 
 ## What to build

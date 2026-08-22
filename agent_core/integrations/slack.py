@@ -3,7 +3,7 @@
 MVP for the "Notification / approval routing" gap: pushes a message when a new approval
 item lands in the inbox, so the operator doesn't have to poll `/approvals`. No Teams/email
 yet, no SLA tracking, no interactive Slack buttons — see
-docs/current-implementation.md's "Connectors not yet built" table.
+docs/status/current-implementation.md's "Connectors not yet built" table.
 """
 
 import os

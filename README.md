@@ -10,7 +10,7 @@ The long-term vision is a multi-agent SDLC platform (full scope: [docs/vision/ob
 
 **The loop:**
 
-1. **Product Understanding** — repo knowledge substrate (business rules, architecture, history). Code: `agent_core/agents/product_understanding.py`. Graph engine: `tools/graphify/`, `scripts/graphify_to_codebase_map.py`.
+1. **Product Understanding** — repo knowledge substrate (business rules, architecture, history). Code: `agent_core/agents/product_understanding.py`. Graph engine: `codebase-memory-mcp`, converted to `codebase-map.json` by `scripts/codebase_memory_to_codebase_map.py` ([ADR 0010](docs/decisions/0010-codebase-memory-mcp-replaces-graphify-as-map-generator.md)).
 2. **Change Impact Analysis** — blast-radius prediction on a PR diff. Code: `agent_core/agents/change_impact.py`.
 3. **Incident Learning** — ingests postmortems, correlates root cause back to the responsible commit/PR via git history, and feeds Change Impact Analysis so it can cite past incidents on future PRs touching the same code. Code: `agent_core/agents/incident_learning.py`.
 4. **Code Correction** — when Change Impact Analysis flags a risky change against a past incident, proposes the safeguard/fix as a PR rather than only warning. Code: `agent_core/agents/code_correction.py`.
@@ -64,11 +64,10 @@ agent_monitoring/      # Agent History Engine (JSONL audit) — deferred until t
 agent_human/           # Human in the loop layer — deferred until the wedge has users
 github_action/         # Legacy Model A composite action (GitHub Actions distribution)
 cloud_deployment/      # Legacy Model B cloud/serverless adapters (Azure Functions)
-codeBaseKnowledgeGraph/ # VS Code extension prototype: cross-repo knowledge graph, git/build/IDE ingestion, REST context server. Exploratory — not currently wired into the wedge (tools/graphify covers Product Understanding's graph needs today).
-scripts/               # bootstrap_repo.py, graphify conversion
+codeBaseKnowledgeGraph/ # VS Code extension prototype: cross-repo knowledge graph, git/build/IDE ingestion, REST context server. Exploratory — not currently wired into the wedge (codebase-memory-mcp covers Product Understanding's graph needs today).
+scripts/               # bootstrap_repo.py, codebase_memory_to_codebase_map.py (graph -> codebase-map.json)
 specs/                 # Phase 0–1 spec plans and tasks
 docs/                  # Vision, plans, flow charts, component requirements
-tools/graphify/        # Vendored codebase-graph engine + a loose skill.md (graphify/skill.md). NOT a valid Claude Code plugin structure (no plugin.json/.claude-plugin/) — useful only as SKILL.md content reference, not a packaging pattern.
 ```
 
 ## Status

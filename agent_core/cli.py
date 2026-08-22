@@ -93,14 +93,13 @@ def cmd_review(args: argparse.Namespace) -> int:
     )
 
     config = load_config(repo_root)
-    llm_client = build_llm_client(config)
 
     if args.dry_run:
         print("=== DRY RUN — PR REVIEW ===")
         print(f"PR: {pr_ref.url}")
         print(f"Repo path: {repo_root}")
         print(f"Modified files: {modified_files}")
-        pu_agent = ProductUnderstandingAgent(llm_client)
+        pu_agent = ProductUnderstandingAgent(build_llm_client(config))
         pu_agent.execute(context)
         print(f"Related files: {context.product_understanding.related_files if context.product_understanding else []}")
         return 0
@@ -114,7 +113,7 @@ def cmd_review(args: argparse.Namespace) -> int:
         tenant_id="local", repo=pr_ref.full_name, pr_number=pr_ref.number, action="review"
     )
     try:
-        review_agent = PRReviewAgent(llm_client)
+        review_agent = PRReviewAgent(build_llm_client(load_config(repo_root, agent="pr_review")))
         review_agent.execute(context)
 
         report = context.metadata.get("pr_review_report") or "No PR review report generated."
@@ -167,10 +166,9 @@ def cmd_impact(args: argparse.Namespace) -> int:
     )
 
     config = load_config(repo_root)
-    llm_client = build_llm_client(config)
 
     logger.info("Running Product Understanding Agent...")
-    pu_agent = ProductUnderstandingAgent(llm_client)
+    pu_agent = ProductUnderstandingAgent(build_llm_client(load_config(repo_root, agent="product_understanding")))
     pu_agent.execute(context)
 
     logger.info("Running Incident Learning Agent...")
@@ -199,7 +197,8 @@ def cmd_impact(args: argparse.Namespace) -> int:
         action="impact",
     )
     try:
-        cia_agent = ChangeImpactAnalysisAgent(llm_client)
+        cia_client = build_llm_client(load_config(repo_root, agent="change_impact"))
+        cia_agent = ChangeImpactAnalysisAgent(cia_client, detection_mode=getattr(args, "detection_mode", None))
         cia_agent.execute(context)
 
         report = context.change_impact_report or "No report generated."
@@ -243,10 +242,9 @@ def cmd_correct(args: argparse.Namespace) -> int:
     )
 
     config = load_config(repo_root)
-    llm_client = build_llm_client(config)
 
     logger.info("Running Product Understanding Agent...")
-    pu_agent = ProductUnderstandingAgent(llm_client)
+    pu_agent = ProductUnderstandingAgent(build_llm_client(load_config(repo_root, agent="product_understanding")))
     pu_agent.execute(context)
 
     logger.info("Running Incident Learning Agent...")
@@ -269,16 +267,28 @@ def cmd_correct(args: argparse.Namespace) -> int:
         action="correct",
     )
     try:
-        cia_agent = ChangeImpactAnalysisAgent(llm_client)
+        cia_client = build_llm_client(load_config(repo_root, agent="change_impact"))
+        cia_agent = ChangeImpactAnalysisAgent(cia_client, detection_mode=getattr(args, "detection_mode", None))
         cia_agent.execute(context)
 
         print("\n=== CHANGE IMPACT REPORT ===\n")
         print(context.change_impact_report or "No report generated.")
 
         require_patch_approval = getattr(args, "require_patch_approval", False)
+        blast_radius_gate = getattr(args, "require_patch_approval_if_blast_radius_exceeds", None)
+        score = context.product_understanding.blast_radius_score if context.product_understanding else None
+        if blast_radius_gate is not None and score is not None and score.blast_radius > blast_radius_gate:
+            if not require_patch_approval:
+                logger.info(
+                    "Blast radius %d exceeds --require-patch-approval-if-blast-radius-exceeds %d; "
+                    "forcing --require-patch-approval on for this run.",
+                    score.blast_radius, blast_radius_gate,
+                )
+            require_patch_approval = True
         logger.info("Running Code Correction Agent...")
+        correction_client = build_llm_client(load_config(repo_root, agent="code_correction"))
         correction_agent = CodeCorrectionAgent(
-            llm_client,
+            correction_client,
             test_command=args.test_command,
             dry_run=args.dry_run,
             require_patch_approval=require_patch_approval,
@@ -344,15 +354,25 @@ def cmd_plan(args: argparse.Namespace) -> int:
     File, or a short list of clarifying questions if the request is underspecified."""
     repo_root = Path(args.repo_path).resolve()
 
+    if args.request_file:
+        request_path = Path(args.request_file)
+        if not request_path.is_absolute():
+            request_path = repo_root / request_path
+        if not request_path.is_file():
+            print(f"Error: --request-file not found: {request_path}", file=sys.stderr)
+            return 1
+        feature_request = request_path.read_text(encoding="utf-8")
+    else:
+        feature_request = args.request
+
     config = load_config(repo_root)
-    llm_client = build_llm_client(config)
     if not config_has_credentials(config):
         print("Error: LLM API key not found in environment or config files.", file=sys.stderr)
         return 1
 
     context = ContextBus(
         modified_files=args.files or [],
-        feature_request=args.request,
+        feature_request=feature_request,
         metadata={"repo_root": str(repo_root)},
     )
     if args.clarifying_answers:
@@ -364,7 +384,7 @@ def cmd_plan(args: argparse.Namespace) -> int:
     logger.info("Running Feature Planning Agent...")
     run_record = start_run_record(tenant_id="local", repo=repo_root.name, pr_number=0, action="plan")
     try:
-        planning_agent = FeaturePlanningAgent(llm_client)
+        planning_agent = FeaturePlanningAgent(build_llm_client(load_config(repo_root, agent="feature_planning")))
         planning_agent.execute(context)
 
         result = context.feature_plan
@@ -408,7 +428,6 @@ def cmd_build(args: argparse.Namespace) -> int:
     task_file_content = Path(args.task_file).read_text(encoding="utf-8")
 
     config = load_config(repo_root)
-    llm_client = build_llm_client(config)
     if not config_has_credentials(config):
         print("Error: LLM API key not found in environment or config files.", file=sys.stderr)
         return 1
@@ -425,7 +444,7 @@ def cmd_build(args: argparse.Namespace) -> int:
     run_record = start_run_record(tenant_id="local", repo=repo_root.name, pr_number=0, action="build")
     try:
         build_agent = FeatureBuildAgent(
-            llm_client,
+            build_llm_client(load_config(repo_root, agent="feature_build")),
             test_command=args.test_command,
             dry_run=args.dry_run,
             self_check=not args.no_self_check,
@@ -515,6 +534,7 @@ def cmd_context(args: argparse.Namespace) -> int:
         "modified_files": context.modified_files,
         "product_understanding": context.product_understanding.model_dump() if context.product_understanding else None,
         "past_incidents": [record.model_dump() for record in context.past_incidents],
+        "incident_blind_spots": context.metadata.get("incident_blind_spots", []),
         "diff_meta": diff_meta,
     }
     text = json.dumps(output, indent=2)
@@ -657,14 +677,37 @@ def cmd_sync_docs(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_index_docs(args: argparse.Namespace) -> int:
+    """Build the Docs<->Code Bridge Index (Phase C): parse Markdown headings under
+    constitution/, incidents/, docs/ into sections, resolve which codebase-map.json
+    files each section discusses, and write the result to a small local SQLite bridge
+    table. ProductUnderstandingAgent then uses it to filter synced_docs by relevance to
+    the current diff instead of listing every synced doc unconditionally. No LLM call;
+    re-run any time docs or codebase-map.json change (idempotent — replaces prior
+    entries per doc, not additive)."""
+    from agent_core.context import docs_bridge
+
+    repo_root = Path(args.repo_path).resolve()
+    db_path = Path(args.db_path) if args.db_path else None
+    if db_path and not db_path.is_absolute():
+        db_path = repo_root / db_path
+
+    stats = docs_bridge.build_index(repo_root, db_path=db_path)
+    resolved_path = docs_bridge.resolve_db_path(repo_root, db_path)
+    print(
+        f"Indexed {stats['docs_indexed']} doc(s), {stats['sections_indexed']} section(s), "
+        f"{stats['mentions_indexed']} file mention(s) -> {resolved_path}"
+    )
+    return 0
+
+
 def cmd_eval(args: argparse.Namespace) -> int:
     """Replay fixture diffs through Change Impact Analysis and diff against saved-good output."""
     from agent_core.eval_harness import format_results, run_eval
 
     cases_dir = Path(args.cases_dir)
     repo_root = Path(".").resolve()
-    config = load_config(repo_root)
-    llm_client = build_llm_client(config)
+    llm_client = build_llm_client(load_config(repo_root, agent="change_impact"))
 
     results = run_eval(cases_dir, llm_client)
     if not results:
@@ -673,6 +716,92 @@ def cmd_eval(args: argparse.Namespace) -> int:
 
     print(format_results(results))
     return 0 if all(r.passed for r in results) else 1
+
+
+def cmd_enqueue(args: argparse.Namespace) -> int:
+    """Submit a job to the Orchestrator v1 queue (agent_core/orchestrator.py) — doesn't
+    require `agent-cli serve` (or `agent-cli worker`) to be running yet to *submit*; the
+    job just sits 'queued' in agent_monitoring's store until a worker picks it up."""
+    from agent_core.orchestrator import enqueue_job
+
+    job_id = enqueue_job(
+        action=args.action,
+        argv=args.argv,
+        tenant_id=args.tenant_id,
+        priority=args.priority,
+        timeout_seconds=args.timeout_seconds,
+    )
+    print(f"Enqueued job {job_id} (action={args.action}, tenant_id={args.tenant_id})")
+    print("Run `agent-cli worker` (headless) or `agent-cli serve` (also runs a worker pool) to execute it.")
+    return 0
+
+
+def cmd_jobs(args: argparse.Namespace) -> int:
+    """List/inspect/pause/resume/cancel jobs in the Orchestrator v1 queue."""
+    conn = monitoring_db.get_connection()
+    try:
+        if args.jobs_action == "list":
+            jobs = monitoring_db.list_jobs(conn, status=args.status, tenant_id=args.tenant_id)
+            if not jobs:
+                print("No jobs match.")
+                return 0
+            for job in jobs:
+                print(
+                    f"{job['job_id']}  {job['status']:<16} {job['action']:<10} "
+                    f"tenant={job['tenant_id']:<12} submitted={job['submitted_at']}"
+                )
+            return 0
+
+        job_id = args.job_id
+        if args.jobs_action == "show":
+            job = monitoring_db.get_job(conn, job_id)
+            if not job:
+                print(f"Job {job_id} not found.", file=sys.stderr)
+                return 1
+            print(json.dumps(job, indent=2))
+            return 0
+        if args.jobs_action == "pause":
+            ok = monitoring_db.pause_job(conn, job_id)
+        elif args.jobs_action == "resume":
+            ok = monitoring_db.resume_job(conn, job_id)
+        elif args.jobs_action == "cancel":
+            result = monitoring_db.cancel_job(conn, job_id)
+            if result is None:
+                print(f"Job {job_id} not found.", file=sys.stderr)
+                return 1
+            print(f"Job {job_id} -> {result}")
+            return 0
+        else:
+            print(f"Unknown jobs subcommand: {args.jobs_action}", file=sys.stderr)
+            return 1
+
+        if not ok:
+            print(f"Job {job_id} could not be {args.jobs_action}d (wrong state — see `agent-cli jobs show {job_id}`).", file=sys.stderr)
+            return 1
+        print(f"Job {job_id} {args.jobs_action}d.")
+        return 0
+    finally:
+        conn.close()
+
+
+def cmd_worker(args: argparse.Namespace) -> int:
+    """Run the Orchestrator v1 job dispatcher headlessly (no HTTP API) — polls
+    agent_monitoring's `jobs` table and executes eligible ones as `agent-cli` subprocesses.
+    `agent-cli serve` already runs this same pool inside its own process; use this
+    command instead when you want the worker without the monitoring UI/API listening."""
+    from agent_core.orchestrator import JobWorkerPool
+
+    pool = JobWorkerPool(
+        max_workers=args.max_workers,
+        max_per_tenant=args.max_per_tenant,
+        agent_cli_command=args.agent_cli_command,
+    )
+    print(f"Starting job worker pool (max_workers={args.max_workers}, max_per_tenant={args.max_per_tenant})... Ctrl-C to stop.")
+    try:
+        pool.run_forever()
+    except KeyboardInterrupt:
+        print("\nStopping.")
+    return 0
 
 
 def cmd_serve(args: argparse.Namespace) -> int:
@@ -687,10 +816,17 @@ def cmd_serve(args: argparse.Namespace) -> int:
         )
         return 1
 
-    from agent_monitoring.api import create_app
+    from agent_monitoring.api import SPA_DIST_DIR, create_app
 
     app = create_app()
     print(f"Serving Agent Monitoring Platform at http://127.0.0.1:{args.port}")
+    if SPA_DIST_DIR.is_dir():
+        print(f"React SPA (Phase B v1.5) also available at http://127.0.0.1:{args.port}/app")
+    else:
+        print(
+            "React SPA not built yet — run `npm install && npm run build` in "
+            "agent_monitoring/frontend/ to also serve it at /app (optional; the / UI below works either way)."
+        )
     uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="info")
     return 0
 
@@ -739,6 +875,12 @@ def main() -> int:
     impact_parser.add_argument("--dry-run", action="store_true", help="Dry run mode (no LLM call)")
     impact_parser.add_argument("--repo-path", default=".", help="Path to target repository")
     impact_parser.add_argument("--output", default="impact-report.md", help="Output report file path")
+    impact_parser.add_argument(
+        "--detection-mode",
+        choices=["coverage", "precision"],
+        help="Prefer Coverage (flag borderline cases) or Prefer Precision (only flag clear-evidence "
+        "breaking changes). Omit for the default balanced behavior.",
+    )
     impact_parser.set_defaults(func=cmd_impact)
 
     correct_parser = subparsers.add_parser(
@@ -775,12 +917,31 @@ def main() -> int:
         "merge. Creates a pending 'code_correction_patch' item in the approval inbox "
         "(`agent-cli serve` / /approvals); apply/test/push/PR only runs after it's approved.",
     )
+    correct_parser.add_argument(
+        "--detection-mode",
+        choices=["coverage", "precision"],
+        help="Prefer Coverage (flag borderline cases) or Prefer Precision (only flag clear-evidence "
+        "breaking changes). Omit for the default balanced behavior.",
+    )
+    correct_parser.add_argument(
+        "--require-patch-approval-if-blast-radius-exceeds",
+        type=int,
+        metavar="N",
+        help="Force --require-patch-approval on for this run if the deterministic blast-radius "
+        "score (related-file count) exceeds N, even if --require-patch-approval wasn't passed.",
+    )
     correct_parser.set_defaults(func=cmd_correct)
 
     plan_parser = subparsers.add_parser(
         "plan", help="Feature Planning: turn a plain-language request into a spec + task file"
     )
-    plan_parser.add_argument("--request", required=True, help="Plain-language feature request")
+    plan_request_group = plan_parser.add_mutually_exclusive_group(required=True)
+    plan_request_group.add_argument("--request", help="Plain-language feature request, given inline")
+    plan_request_group.add_argument(
+        "--request-file",
+        help="Path to a feature request document (e.g. a PBI/ticket export or a written-out "
+        "spec draft) to read as the feature request instead of a short --request string",
+    )
     plan_parser.add_argument(
         "--files", nargs="*", default=[], help="Repo-relative files likely related to this feature (optional, scopes PU context)"
     )
@@ -890,6 +1051,16 @@ def main() -> int:
     )
     sync_docs_parser.set_defaults(func=cmd_sync_docs)
 
+    index_docs_parser = subparsers.add_parser(
+        "index-docs",
+        help="Build the Docs<->Code Bridge Index (Phase C) linking doc sections to the files they discuss",
+    )
+    index_docs_parser.add_argument("--repo-path", default=".", help="Path to target repository")
+    index_docs_parser.add_argument(
+        "--db-path", help="Path to the bridge SQLite file (default: <repo-path>/.agent-docs-bridge.db)"
+    )
+    index_docs_parser.set_defaults(func=cmd_index_docs)
+
     eval_parser = subparsers.add_parser(
         "eval", help="Replay fixture diffs through Change Impact Analysis; diff vs. saved-good output"
     )
@@ -897,6 +1068,53 @@ def main() -> int:
         "--cases-dir", default="tests/fixtures/eval_cases", help="Directory of eval fixture cases"
     )
     eval_parser.set_defaults(func=cmd_eval)
+
+    enqueue_parser = subparsers.add_parser(
+        "enqueue",
+        help="Submit a job to the Orchestrator v1 queue (Orchestrator v1: agent_core/orchestrator.py)",
+    )
+    enqueue_parser.add_argument("action", help="agent-cli subcommand to run, e.g. impact, correct, plan, build, review")
+    enqueue_parser.add_argument(
+        "argv",
+        nargs=argparse.REMAINDER,
+        help="Everything after ACTION is passed through verbatim to `agent-cli ACTION` when the job runs, "
+        "e.g. `agent-cli enqueue impact --local --repo-path /path/to/repo`",
+    )
+    enqueue_parser.add_argument("--tenant-id", default="local", help="Tenant id for concurrency-limit grouping (default: local)")
+    enqueue_parser.add_argument("--priority", type=int, default=0, help="Higher runs first among eligible queued jobs (default: 0)")
+    enqueue_parser.add_argument("--timeout-seconds", type=int, default=1800, help="Hard wall-clock budget before the job is killed (default: 1800)")
+    enqueue_parser.set_defaults(func=cmd_enqueue)
+
+    jobs_parser = subparsers.add_parser("jobs", help="List/inspect/pause/resume/cancel jobs in the Orchestrator v1 queue")
+    jobs_subparsers = jobs_parser.add_subparsers(dest="jobs_action", required=True)
+
+    jobs_list_parser = jobs_subparsers.add_parser("list", help="List jobs")
+    jobs_list_parser.add_argument("--status", help="Filter by status (queued/running/paused/succeeded/failed/timed_out/cancelled)")
+    jobs_list_parser.add_argument("--tenant-id", help="Filter by tenant id")
+
+    jobs_show_parser = jobs_subparsers.add_parser("show", help="Show full job details as JSON")
+    jobs_show_parser.add_argument("job_id")
+
+    jobs_pause_parser = jobs_subparsers.add_parser("pause", help="Pause a still-queued job")
+    jobs_pause_parser.add_argument("job_id")
+
+    jobs_resume_parser = jobs_subparsers.add_parser("resume", help="Resume a paused job")
+    jobs_resume_parser.add_argument("job_id")
+
+    jobs_cancel_parser = jobs_subparsers.add_parser("cancel", help="Cancel a queued/paused job, or terminate a running one")
+    jobs_cancel_parser.add_argument("job_id")
+
+    jobs_parser.set_defaults(func=cmd_jobs)
+
+    worker_parser = subparsers.add_parser(
+        "worker", help="Run the Orchestrator v1 job dispatcher headlessly (no HTTP API — see also `agent-cli serve`)"
+    )
+    worker_parser.add_argument("--max-workers", type=int, default=2, help="Global concurrency limit (default: 2)")
+    worker_parser.add_argument("--max-per-tenant", type=int, default=1, help="Per-tenant concurrency cap (default: 1)")
+    worker_parser.add_argument(
+        "--agent-cli-command", default="agent-cli", help="Command used to invoke agent-cli for each job (default: agent-cli)"
+    )
+    worker_parser.set_defaults(func=cmd_worker)
 
     serve_parser = subparsers.add_parser(
         "serve", help="Launch the local Agent Monitoring Platform UI/API (needs `uv sync --extra monitoring`)"

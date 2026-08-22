@@ -13,7 +13,7 @@ class DeploymentAgent:
     """Deployment Agent — onboard a GitHub repository for agent workflows.
 
     Given a repository URL, runs the full Phase 0 bootstrap pipeline:
-    fork/clone, graphify map, product constitution, CI workflow, victim branch.
+    fork/clone, codebase map, product constitution, CI workflow, victim branch.
     """
 
     def run(

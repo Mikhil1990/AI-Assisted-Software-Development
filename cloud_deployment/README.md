@@ -11,10 +11,12 @@ cloud_deployment/
 ├── agent_serverless/
 │   ├── adapters/
 │   │   ├── azure_functions.py  # cloud-agnostic GitHubWebhookHandler (Model B pipeline)
-│   │   └── gcp_functions.py    # GCP Cloud Functions Gen2 HTTP entry-point wrapper
+│   │   ├── gcp_functions.py    # GCP Cloud Functions Gen2 HTTP entry-point wrapper
+│   │   └── aws_lambda.py       # AWS Lambda (Function URL / API Gateway v2) entry-point wrapper
 │   ├── deployer/           # IaC generator (Bicep/Terraform stubs)
 │   ├── local_runner.py     # Local simulator calling GitHubWebhookHandler directly
-│   └── gcp_local_runner.py # Local simulator for the GCP request-parsing wrapper
+│   ├── gcp_local_runner.py # Local simulator for the GCP request-parsing wrapper
+│   └── aws_local_runner.py # Local simulator for the AWS Lambda event-parsing wrapper
 └── pyproject.toml          # Cloud package definition
 ```
 
@@ -50,13 +52,14 @@ To test the cloud webhook logic offline without deploying anywhere:
 ```bash
 uv run python agent_serverless/local_runner.py       # calls GitHubWebhookHandler directly
 uv run python agent_serverless/gcp_local_runner.py    # exercises the GCP request-parsing wrapper
+uv run python agent_serverless/aws_local_runner.py    # exercises the AWS Lambda event-parsing wrapper
 ```
 
 ## GCP Cloud Functions adapter
 
 Reprioritized near-term (2026-08-16) for the wedge's first external tester, who deploys
 on Google Cloud + Supabase — not a general multi-cloud push (see
-`docs/current-implementation.md` § "Deployment target: GCP + Supabase").
+`docs/status/current-implementation.md` § "Deployment target: GCP + Supabase").
 
 Deploy with (2nd gen, HTTP trigger):
 
@@ -78,6 +81,44 @@ wheel, or vendoring `agent_core`/`agent_monitoring`/`agent_serverless` alongside
 itself and its local simulator are complete and tested; only the "make it installable on
 GCP's build system" step remains a manual/documented gap, tracked the same way the Azure
 side has never had a real deployed entry point either.
+
+## AWS Lambda adapter
+
+Mirrors the GCP Cloud Functions adapter's approach and packaging gap — built 2026-08-17,
+deferred in `docs/roadmap/implementation-plan.md` until now since (like the GCP adapter before
+2026-08-16) no real tester deploys on AWS yet; built to close the adapter-parity gap
+rather than a specific deployment request.
+
+Deploy as a Lambda Function URL (simplest — no API Gateway needed for a single webhook
+endpoint) or behind an API Gateway HTTP API integration; both deliver the same payload
+format 2.0 event shape `aws_lambda.py::handler()` expects:
+
+```bash
+aws lambda create-function \
+  --function-name github-webhook \
+  --runtime python3.12 \
+  --handler agent_serverless.adapters.aws_lambda.handler \
+  --role <execution-role-arn> \
+  --zip-file fileb://function.zip \
+  --environment "Variables={GITHUB_WEBHOOK_SECRET=...,FIREWORKS_API_KEY=...,GITHUB_APP_ID=...,GITHUB_APP_PRIVATE_KEY=...}"
+
+aws lambda create-function-url-config \
+  --function-name github-webhook \
+  --auth-type NONE
+```
+
+Uses the raw (base64-decoded when `isBase64Encoded` is set) body bytes for the HMAC
+signature check, never a re-serialized JSON parse — same reasoning as the GCP adapter's
+`request.get_data()` vs `request.get_json()` choice, verified in `aws_local_runner.py`'s
+base64-body test case.
+
+**Same known packaging gap as GCP:** Lambda's `--zip-file` (or a container image) needs
+`agent_core`/`agent_monitoring`/`agent_serverless` actually present in the deployment
+package — there's no `uv pip install -e ..` equivalent for an unpublished local package
+inside AWS's build system either. Building that zip/image (vendoring the packages or
+publishing a wheel first) is a manual step, not yet automated here — same gap, same
+reasoning as the GCP adapter's README section above. The adapter code itself and its
+local simulator are complete and tested.
 
 ## Supabase (Postgres) backend for the Agent Monitoring store
 

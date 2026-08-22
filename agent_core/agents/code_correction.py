@@ -5,9 +5,11 @@ from pathlib import Path
 from typing import Callable, List, Optional, Tuple
 
 from agent_core.agents.base import BaseAgent
+from agent_core.cli_config import resolve_sandbox_config
 from agent_core.context.context_bus import CodeCorrectionResult, ContextBus
 from agent_core.git_context import run_command
 from agent_core.models.client import LLMClient
+from agent_core.sandbox import run_test_command
 
 logger = logging.getLogger(__name__)
 
@@ -223,15 +225,47 @@ def apply_and_propose_patch(
     commit_message: Optional[str] = None,
     pr_body_intro: Optional[str] = None,
 ) -> CodeCorrectionResult:
-    """Apply `patch` on a new branch, run `test_command`, and open a PR if it passes.
-
-    Standalone (not a method) so it can be called both from CodeCorrectionAgent's
-    synchronous path and from the pre-apply approval flow (agent_monitoring/api.py),
-    which resumes this step after a human approves a `code_correction_patch` item —
-    there is no live ContextBus at that point, only the persisted patch_data. Also
-    reused by FeatureBuildAgent (draft=True, custom pr_title/commit_message/pr_body_intro)
-    so both agents share one apply/test/push/PR implementation rather than forking it.
+    """Apply `patch` on a new branch, run `test_command`, and open a PR if it passes —
+    serialized per repo_root via RepoLock (agent_core/orchestrator.py) so a concurrent
+    run against the same checkout (e.g. `agent-cli serve`'s approval-resume path racing
+    a separate `agent-cli correct`/`build` CLI invocation) can't interleave `git
+    checkout`/`apply`/`commit` calls and corrupt the working tree. Waits up to 5 minutes
+    for the lock before giving up — long enough for a normal run (test command included)
+    to finish, short enough not to hang a request indefinitely on a stuck/crashed holder.
     """
+    from agent_core.orchestrator import RepoLock, RepoLockTimeout
+
+    try:
+        with RepoLock(repo_root):
+            return _apply_and_propose_patch_locked(
+                repo_root, patch, explanation, test_command, incident_titles,
+                change_impact_report, branch_prefix, draft, pr_title, commit_message, pr_body_intro,
+            )
+    except RepoLockTimeout as exc:
+        return CodeCorrectionResult(
+            status="apply_failed",
+            patch=patch,
+            explanation=explanation,
+            detail=str(exc),
+        )
+
+
+def _apply_and_propose_patch_locked(
+    repo_root: Path,
+    patch: str,
+    explanation: str,
+    test_command: List[str],
+    incident_titles: str,
+    change_impact_report: str,
+    branch_prefix: str,
+    draft: bool,
+    pr_title: Optional[str],
+    commit_message: Optional[str],
+    pr_body_intro: Optional[str],
+) -> CodeCorrectionResult:
+    """The actual apply/test/push/PR sequence — see apply_and_propose_patch() above for
+    the RepoLock wrapper and why it's needed. Split out only so the lock-acquisition
+    wrapper and the sequence itself are each easy to read on their own."""
     code, original_branch, _ = run_command(["git", "rev-parse", "--abbrev-ref", "HEAD"], repo_root)
     original_branch = original_branch.strip() if code == 0 else ""
     branch = f"{branch_prefix}/{int(time.time())}"
@@ -271,8 +305,8 @@ def apply_and_propose_patch(
         finally:
             patch_file.unlink(missing_ok=True)
 
-        logger.info(f"Running sandbox test command: {' '.join(test_command)}")
-        code, out, err = run_command(test_command, repo_root)
+        sandbox_config = resolve_sandbox_config(repo_root)
+        code, out, err = run_test_command(test_command, repo_root, **sandbox_config)
         tests_passed = code == 0
         test_output = (out or "") + (("\n" + err) if err else "")
 

@@ -1,5 +1,12 @@
 # VS Code Extension (Thin Client)
 
+> **⚪ Long-term scope — not built.** Written under an earlier framing that predates the
+> dashboard-first, persona-routed HITL model. Where this disagrees with
+> [`architecture/`](../../architecture/01-introduction-and-goals.md) or
+> [`product/`](../../product/hitl-decision-model.md), those win.
+> Catalog: [README.md](README.md).
+
+
 **Goal:** Provide a seamless, IDE-integrated developer experience while completely protecting intellectual property (prompts, knowledge bases, and orchestration logic) in an open-source model.
 
 ## What to build

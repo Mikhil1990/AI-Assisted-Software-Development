@@ -1,5 +1,12 @@
 # Agent Evaluation Engine
 
+> **⚪ Long-term scope — not built.** Written under an earlier framing that predates the
+> dashboard-first, persona-routed HITL model. Where this disagrees with
+> [`architecture/`](../../architecture/01-introduction-and-goals.md) or
+> [`product/`](../../product/hitl-decision-model.md), those win.
+> Catalog: [README.md](README.md).
+
+
 **Goal:** Determine whether agents are improving or degrading. **Long-term moat.**
 
 **Scope:** Platform-internal. Gates rollouts via [Platform Operations](platform-operations.md). Clients see outcomes (better reports), not prompt eval UI.

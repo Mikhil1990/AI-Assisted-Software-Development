@@ -198,7 +198,7 @@ class FeatureBuildAgent(BaseAgent):
     def _self_check(self, context: ContextBus, patch: str) -> str:
         """Run Change Impact Analysis against this agent's own diff before proposing it —
         the loop closes on itself rather than ending at 'here's a report' (see
-        docs/current-implementation.md's six-agent closed loop)."""
+        docs/status/current-implementation.md's six-agent closed loop)."""
         check_context = ContextBus(
             git_diff=patch,
             modified_files=context.modified_files,

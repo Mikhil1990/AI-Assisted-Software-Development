@@ -54,13 +54,24 @@ convention, not something the system enforces or audits. See
 human is waiting in a dashboard — it is analysis-and-report, while the local path is
 analysis-and-gate. Two flows with different human contracts now exist under one architecture, and
 [ADR 0001](../decisions/0001-dashboard-first-hitl-with-pr-sync.md) does not say which one wins for a
-hosted tenant. Unresolved.
+hosted tenant.
+
+**Decided 2026-08-22, not yet built:** [ADR 0012](../decisions/0012-hosted-webhook-path-gets-a-dashboard-hitl-gate.md)
+resolves which model wins — the hosted path gates on the same dashboard approval the local path does.
+Blocked on dashboard auth (below) before it can be built for a real hosted tenant; tracked in
+[status/not-built.md](../status/not-built.md).
 
 ## Rejection is terminal with no downstream effect
 
 Rejecting persists a reason and safely stops the pipeline, but nothing pushes it to the PR, marks
 the run, or regenerates from it — see [06-runtime-view.md](06-runtime-view.md) Scenario G. The
 `reason` field is collected for a Feedback Intelligence consumer that exists only as a vision spec.
+
+**Decided 2026-08-22, not yet built:** [ADR 0013](../decisions/0013-rejection-pushes-back-to-the-pr-as-a-blocker.md)
+resolves the PR-write-back half of this — rejection pushes a blocking comment to the PR, symmetric to
+approval's existing write-back. Marking the run and regenerating from the reason remain open
+questions in [product/approval-model.md](../product/approval-model.md). Tracked in
+[status/not-built.md](../status/not-built.md).
 
 ## Stale `codebase-map.json` degrades every score silently
 

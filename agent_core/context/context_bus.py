@@ -2,6 +2,18 @@ from typing import Any, Dict, List, Optional
 from pydantic import BaseModel, Field
 
 
+class BlastRadiusScore(BaseModel):
+    """Deterministic, graph-degree-based blast-radius/severity score — computed from
+    codebase-map.json edges, not an LLM judgment, so two runs on the same diff always
+    agree. See docs/roadmap/implementation-plan.md § Phase 1 planned enhancements."""
+
+    blast_radius: int = 0  # count of related files reachable within trace_dependencies' max_depth (co-failure reach)
+    severity_score: int = 0  # highest whole-map degree (in+out) among the modified files (impact-if-it-fails)
+    severity_label: str = "🟢 Low"
+    keystones_touched: List[Dict[str, Any]] = Field(default_factory=list)  # modified/related files that are whole-map hubs
+    confidence_notes: List[str] = Field(default_factory=list)  # blind spots: files/incidents the graph has no data for
+
+
 class ProductUnderstandingContext(BaseModel):
     modified_files: List[str] = Field(default_factory=list)
     related_files: List[str] = Field(default_factory=list)
@@ -10,6 +22,7 @@ class ProductUnderstandingContext(BaseModel):
     entities: List[Dict[str, Any]] = Field(default_factory=list)
     rules: List[str] = Field(default_factory=list)
     synced_docs: List[Dict[str, str]] = Field(default_factory=list)
+    blast_radius_score: Optional[BlastRadiusScore] = None
 
 
 class IncidentRecord(BaseModel):

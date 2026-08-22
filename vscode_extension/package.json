@@ -1,0 +1,57 @@
+{
+  "name": "agent-platform-change-impact",
+  "displayName": "Agent Platform: Change Impact",
+  "description": "Thin client for the Change Impact Analysis Agent (Case 2, docs/roadmap/implementation-plan.md) — runs agent-cli locally, renders the report in a sidebar Webview, and adds gutter decorations on lines the diff actually touches.",
+  "version": "0.1.0",
+  "publisher": "agent-platform",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": ["Other"],
+  "activationEvents": [],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "agentPlatform.runChangeImpact",
+        "title": "Agent Platform: Run Change Impact Analysis",
+        "icon": "$(warning)"
+      },
+      {
+        "command": "agentPlatform.clearDecorations",
+        "title": "Agent Platform: Clear Change Impact Decorations"
+      }
+    ],
+    "configuration": {
+      "title": "Agent Platform: Change Impact",
+      "properties": {
+        "agentPlatform.agentCliCommand": {
+          "type": "string",
+          "default": "agent-cli",
+          "description": "Command used to invoke the CLI (e.g. \"agent-cli\" if installed on PATH, or \"uv run agent-cli\" to run from the agent-platform repo checkout without a global install)."
+        },
+        "agentPlatform.repoPath": {
+          "type": "string",
+          "default": "",
+          "description": "Path to the onboarded target repo (codebase-map.json + constitution/product/product-rules.md). Empty = use the current workspace folder."
+        },
+        "agentPlatform.detectionMode": {
+          "type": "string",
+          "enum": ["", "coverage", "precision"],
+          "default": "",
+          "description": "Optional --detection-mode passed to agent-cli impact (see docs/roadmap/implementation-plan.md § Phase 1 planned enhancements). Empty = default balanced behavior."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "package": "vsce package"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.0",
+    "@types/vscode": "^1.85.0",
+    "typescript": "^5.5.4"
+  }
+}

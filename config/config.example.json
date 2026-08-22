@@ -7,16 +7,30 @@
     "max_tokens": 4000,
     "temperature": 0.6,
     "top_p": 1,
-    "top_k": 40
-  },
-  "graphify": {
-    "repo": "https://github.com/safishamsi/graphify",
-    "install_path": "tools/graphify",
-    "output_dir": "graphify-out",
-    "map_output": "codebase-map.json"
+    "top_k": 40,
+    "agents": {
+      "_comment": "optional per-agent overrides, keyed by wedge agent name (product_understanding, change_impact, incident_learning, code_correction, feature_planning, feature_build, pr_review); any field left out falls back to the top-level llm.* default above. Env var equivalents: AGENT_LLM_PROVIDER_<AGENT>, AGENT_LLM_MODEL_<AGENT> (agent name upper-cased).",
+      "feature_build": {
+        "provider": "fireworks",
+        "model": "accounts/fireworks/models/qwen3p7-plus"
+      }
+    }
   },
   "guinea_pig": {
     "repo": "https://github.com/dotnet/eShop",
     "scan_root": "src/"
+  },
+  "sandbox": {
+    "docker_image": null,
+    "timeout_seconds": 1800,
+    "memory": "2g",
+    "cpus": "2",
+    "network": "none"
+  },
+  "codebase_graph": {
+    "generator": "codebase-memory-mcp",
+    "binary": "codebase-memory-mcp",
+    "map_path": "codebase-map.json",
+    "index_mode": "fast"
   }
 }

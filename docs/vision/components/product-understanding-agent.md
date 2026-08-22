@@ -1,5 +1,10 @@
 # Product Understanding Agent
 
+> **🟢 This agent is built — but this page is its *long-term spec*, not what the code does.**
+> For the as-built description: [`architecture/blocks/product-understanding.md`](../../architecture/blocks/product-understanding.md).
+> Capabilities below go well beyond the current implementation.
+
+
 **Goal:** Become the long-term brain of the product.
 
 ## What to build

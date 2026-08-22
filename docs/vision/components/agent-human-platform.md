@@ -1,5 +1,12 @@
 # Agent Human Platform
 
+> **⚪ Long-term scope — not built.** Written under an earlier framing that predates the
+> dashboard-first, persona-routed HITL model. Where this disagrees with
+> [`architecture/`](../../architecture/01-introduction-and-goals.md) or
+> [`product/`](../../product/hitl-decision-model.md), those win.
+> Catalog: [README.md](README.md).
+
+
 **Goal:** Controlled collaboration between **client operators** and agents on *their* work.
 
 **Scope:** Tenant-facing only. Core prompts, agent templates, and platform rollout gates live in [Platform Operations](platform-operations.md) — not here.

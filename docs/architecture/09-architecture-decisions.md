@@ -14,15 +14,22 @@ written there, not inline here.*
 | [0007](../decisions/0007-storage-backend-router.md) | Storage is a backend router: SQLite by default, Postgres by config | Accepted (retrofitted) |
 | [0008](../decisions/0008-local-first-distribution-via-claude-code-plugin.md) | Local-first distribution via Claude Code plugin; cloud is a target, not a prerequisite | Accepted (retrofitted) |
 | [0009](../decisions/0009-jsonl-as-source-of-truth-audit-log.md) | The JSONL log is the audit source of truth; the database is an index over it | Accepted (retrofitted) |
+| [0010](../decisions/0010-codebase-memory-mcp-replaces-graphify-as-map-generator.md) | `codebase-memory-mcp` replaces graphify as the `codebase-map.json` generator | Accepted |
+| [0011](../decisions/0011-multi-tool-plugin-distribution-mcp-scoped-to-agents.md) | Distribution is multi-tool plugins (Claude Code, Cursor, Codex, ...); MCP is scoped to individual agents, not the ecosystem surface | Accepted |
+| [0012](../decisions/0012-hosted-webhook-path-gets-a-dashboard-hitl-gate.md) | The hosted webhook path gates on the same dashboard approval as the local path | Accepted (decision recorded; not yet built) |
+| [0013](../decisions/0013-rejection-pushes-back-to-the-pr-as-a-blocker.md) | Rejecting an approval pushes a blocking comment back to the PR | Accepted (decision recorded; not yet built) |
 
 ## How these group
 
-- **0001, 0003** — the HITL model: dashboard-first, persona-routed. Operationalized in
+- **0001, 0003, 0012, 0013** — the HITL model: dashboard-first, persona-routed, extended to the
+  hosted path and to rejection. Operationalized in
   [../product/hitl-decision-model.md](../product/hitl-decision-model.md) and
   [../product/dashboard-spec.md](../product/dashboard-spec.md).
 - **0005, 0006, 0007** — the three seams that keep the system decomposable: provider, determinism,
   storage. 0005 and 0007 are deliberately the same shape.
-- **0008, 0009** — how it reaches users and how it proves what it did.
+- **0008, 0011** — how it reaches users: local-first plugin, then multi-tool plugins with MCP scoped
+  to individual agents.
+- **0009, 0010** — how it proves what it did and how the codebase graph is generated.
 - **0002, 0004** — how this documentation set is organized.
 
 ## Retrofitted ADRs
@@ -52,7 +59,6 @@ Open questions that will need an ADR once resolved — tracked so their absence 
 |---|---|
 | Do sequential persona gates run in series or parallel? | [../product/approval-model.md](../product/approval-model.md) Q6 |
 | Should rejection regenerate a revised artifact? | [../product/approval-model.md](../product/approval-model.md) Q3 |
-| How does the hosted webhook path reconcile with dashboard-first HITL? | [11-risks-and-technical-debt.md](11-risks-and-technical-debt.md) |
-| Should agents also ship as MCP tools? | [ADR 0008](../decisions/0008-local-first-distribution-via-claude-code-plugin.md) |
 | Pricing / monetization model | [../vision/objective.md](../vision/objective.md) § Open Questions |
 | Open-source licensing | [../status/current-implementation.md](../status/current-implementation.md) § gap review |
+| Which individual agents (if any) get an MCP wrapper | [ADR 0011](../decisions/0011-multi-tool-plugin-distribution-mcp-scoped-to-agents.md) — narrower than "should agents ship as MCP tools," which 0011 already resolved |

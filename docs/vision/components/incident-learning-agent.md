@@ -1,5 +1,10 @@
 # Incident Learning Agent
 
+> **🟢 This agent is built — but this page is its *long-term spec*, not what the code does.**
+> For the as-built description: [`architecture/blocks/incident-learning.md`](../../architecture/blocks/incident-learning.md).
+> Capabilities below go well beyond the current implementation.
+
+
 **Goal:** Ensure failures permanently improve the system. **Highest strategic priority.**
 
 ## What to build

@@ -1,13 +1,20 @@
 {
   "version": "1",
-  "generated_at": "2026-06-27T09:30:25.975740+00:00",
+  "generated_at": "2026-08-22T08:53:31.861399+00:00",
   "root": ".",
-  "source": "graphify-out/graph.json",
+  "source": "codebase-memory-mcp:home-mikhil-shetty-Desktop-Files-sldcBuildingSoftware-AI-Assisted-Software-Development",
   "limitations": [
-    "Heuristic adapter from Graphify graph.json; review endpoints/entities manually.",
-    "DI-injected dependencies may not appear as static edges."
+    "Edges are symbol-level CALLS/IMPORTS/USAGE projected onto file pairs.",
+    "Entities are class declarations; ORM/schema fields are not extracted.",
+    "DI-injected and reflective dependencies do not appear as static edges."
   ],
   "files": [
+    {
+      "path": "CLAUDE.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
     {
       "path": "README.md",
       "kind": "file",
@@ -15,3040 +22,5034 @@
       "imports": []
     },
     {
-      "path": "__init__.py",
+      "path": "agent_core",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_core/__init__.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_core/agents/__init__.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_core/agents/base.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_core/agents/change_impact.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_core/agents/code_correction.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_core/agents/deployment.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_core/agents/feature_build.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_core/agents/feature_planning.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_core/agents/incident_learning.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_core/agents/pr_review.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_core/agents/product_understanding.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_core/cli.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_core/cli_config.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_core/context",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_core/context/__init__.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_core/context/codebase_map.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_core/context/context_bus.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_core/context/docs_bridge.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_core/eval_harness.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_core/git_context.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_core/integrations",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_core/integrations/__init__.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_core/integrations/confluence.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_core/integrations/github_api.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_core/integrations/github_app.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_core/integrations/github_pr.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_core/integrations/html_markdown.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_core/integrations/notion.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_core/integrations/slack.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_core/models/__init__.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_core/models/agent_sdk_client.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_core/models/client.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_core/models/providers.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_core/models/tenant.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_core/orchestrator.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_core/pipeline.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_core/prompts/change_impact/system.md",
       "kind": "file",
       "exports": [],
       "imports": []
     },
     {
-      "path": "action.yml",
+      "path": "agent_core/prompts/change_impact/user_template.md",
       "kind": "file",
       "exports": [],
       "imports": []
     },
     {
-      "path": "adapters/__init__.py",
+      "path": "agent_core/prompts/code_correction/system.md",
       "kind": "file",
       "exports": [],
       "imports": []
     },
     {
-      "path": "adapters/azure_functions.py",
+      "path": "agent_core/prompts/code_correction/user_template.md",
       "kind": "file",
       "exports": [],
       "imports": []
     },
     {
-      "path": "agents/__init__.py",
+      "path": "agent_core/sandbox.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_core/secrets.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_core/tenant_registry.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_human/__init__.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_monitoring",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_monitoring/__init__.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_monitoring/api.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_monitoring/db.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_monitoring/db_postgres.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_monitoring/db_sqlite.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_monitoring/frontend/README.md",
       "kind": "file",
       "exports": [],
       "imports": []
     },
     {
-      "path": "agents/base.py",
+      "path": "agent_monitoring/frontend/index.html",
       "kind": "file",
       "exports": [],
       "imports": []
     },
     {
-      "path": "agents/change_impact.py",
+      "path": "agent_monitoring/frontend/src/App.tsx",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_monitoring/frontend/src/api.ts",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_monitoring/frontend/src/components/Nav.tsx",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_monitoring/frontend/src/components/PipelineStages.tsx",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_monitoring/frontend/src/components/StatusBadge.tsx",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_monitoring/frontend/src/index.css",
       "kind": "file",
       "exports": [],
       "imports": []
     },
     {
-      "path": "agents/deployment.py",
+      "path": "agent_monitoring/frontend/src/main.tsx",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_monitoring/frontend/src/pages/Approvals.tsx",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_monitoring/frontend/src/pages/Dashboard.tsx",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_monitoring/frontend/src/pages/RunDetail.tsx",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_monitoring/frontend/src/pages/RunList.tsx",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_monitoring/frontend/src/types.ts",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_monitoring/frontend/src/vite-env.d.ts",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_monitoring/frontend/vite.config.ts",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_monitoring/history.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_monitoring/instrumentation.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_monitoring/notifications.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_monitoring/templates/approvals.html",
       "kind": "file",
       "exports": [],
       "imports": []
     },
     {
-      "path": "agents/pr_review.py",
+      "path": "agent_monitoring/templates/base.html",
       "kind": "file",
       "exports": [],
       "imports": []
     },
     {
-      "path": "agents/product_understanding.py",
+      "path": "agent_monitoring/templates/run_detail.html",
       "kind": "file",
       "exports": [],
       "imports": []
     },
     {
-      "path": "bootstrap_repo.py",
+      "path": "agent_monitoring/templates/run_list.html",
       "kind": "file",
       "exports": [],
       "imports": []
     },
     {
-      "path": "cli.py",
+      "path": "agents/prompts/change-impact-system.md",
       "kind": "file",
       "exports": [],
       "imports": []
     },
     {
-      "path": "cli_config.py",
+      "path": "agents/prompts/change-impact-user-template.md",
       "kind": "file",
       "exports": [],
       "imports": []
     },
     {
-      "path": "context/__init__.py",
+      "path": "claude_plugin/README.md",
       "kind": "file",
       "exports": [],
       "imports": []
     },
     {
-      "path": "context/codebase_map.py",
+      "path": "claude_plugin/skills/change-impact/SKILL.md",
       "kind": "file",
       "exports": [],
       "imports": []
     },
     {
-      "path": "context/context_bus.py",
+      "path": "claude_plugin/skills/code-correction/SKILL.md",
       "kind": "file",
       "exports": [],
       "imports": []
     },
     {
-      "path": "deployer/__init__.py",
+      "path": "claude_plugin/skills/feature-build/SKILL.md",
       "kind": "file",
       "exports": [],
       "imports": []
     },
     {
-      "path": "docker/action.yml",
+      "path": "claude_plugin/skills/feature-planning/SKILL.md",
       "kind": "file",
       "exports": [],
       "imports": []
     },
     {
-      "path": "docker/entrypoint.sh",
+      "path": "claude_plugin/skills/incident-learning/SKILL.md",
       "kind": "file",
       "exports": [],
       "imports": []
     },
     {
-      "path": "git_context.py",
+      "path": "claude_plugin/skills/incident-learning/scripts/run_incident_learning.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "claude_plugin/skills/product-understanding/SKILL.md",
       "kind": "file",
       "exports": [],
       "imports": []
     },
     {
-      "path": "graphify_to_codebase_map.py",
+      "path": "claude_plugin/skills/product-understanding/scripts/run_pu.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "cloud_deployment/README.md",
       "kind": "file",
       "exports": [],
       "imports": []
     },
     {
-      "path": "integrations/__init__.py",
+      "path": "cloud_deployment/agent_serverless/__init__.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "cloud_deployment/agent_serverless/adapters/__init__.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "cloud_deployment/agent_serverless/adapters/aws_lambda.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "cloud_deployment/agent_serverless/adapters/azure_functions.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "cloud_deployment/agent_serverless/adapters/gcp_functions.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "cloud_deployment/agent_serverless/aws_local_runner.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "cloud_deployment/agent_serverless/deployer/__init__.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "cloud_deployment/agent_serverless/gcp_local_runner.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "cloud_deployment/agent_serverless/local_runner.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "cloud_deployment/pyproject.toml",
       "kind": "file",
       "exports": [],
       "imports": []
     },
     {
-      "path": "integrations/github_api.py",
+      "path": "codeBaseKnowledgeGraph/README.md",
       "kind": "file",
       "exports": [],
       "imports": []
     },
     {
-      "path": "integrations/github_app.py",
+      "path": "codeBaseKnowledgeGraph/implementation.md",
       "kind": "file",
       "exports": [],
       "imports": []
     },
     {
-      "path": "integrations/github_pr.py",
+      "path": "codeBaseKnowledgeGraph/knowldegeGraphPlugin.md",
       "kind": "file",
       "exports": [],
       "imports": []
     },
     {
-      "path": "local_runner.py",
+      "path": "codeBaseKnowledgeGraph/plan.md",
       "kind": "file",
       "exports": [],
       "imports": []
     },
     {
-      "path": "models/__init__.py",
+      "path": "codeBaseKnowledgeGraph/src/bridge/contextBuilder.ts",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "codeBaseKnowledgeGraph/src/bridge/llmClient.ts",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "codeBaseKnowledgeGraph/src/bridge/operationContext.ts",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "codeBaseKnowledgeGraph/src/bridge/queryService.ts",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "codeBaseKnowledgeGraph/src/config.ts",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "codeBaseKnowledgeGraph/src/extension.ts",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "codeBaseKnowledgeGraph/src/graph/store.ts",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "codeBaseKnowledgeGraph/src/graph/types.ts",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "codeBaseKnowledgeGraph/src/ingestion/azureDevOpsSync.ts",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "codeBaseKnowledgeGraph/src/ingestion/buildIngester.ts",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "codeBaseKnowledgeGraph/src/ingestion/commitClassifier.ts",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "codeBaseKnowledgeGraph/src/ingestion/confluenceSync.ts",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "codeBaseKnowledgeGraph/src/ingestion/contractIngester.ts",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "codeBaseKnowledgeGraph/src/ingestion/coordinator.ts",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "codeBaseKnowledgeGraph/src/ingestion/documentIngester.ts",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "codeBaseKnowledgeGraph/src/ingestion/gitIngester.ts",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "codeBaseKnowledgeGraph/src/ingestion/ideSessionIngester.ts",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "codeBaseKnowledgeGraph/src/ingestion/symbolIngester.ts",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "codeBaseKnowledgeGraph/src/ui/contextPanel.ts",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "codeBaseKnowledgeGraph/src/ui/hoverProvider.ts",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "codeBaseKnowledgeGraph/src/ui/impactPanel.ts",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "codeBaseKnowledgeGraph/src/ui/sessionSidebar.ts",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "codebase-map.json",
       "kind": "file",
       "exports": [],
       "imports": []
     },
     {
-      "path": "models/client.py",
+      "path": "config/config.example.json",
       "kind": "file",
       "exports": [],
       "imports": []
     },
     {
-      "path": "models/providers.py",
+      "path": "config/tenants.example.json",
       "kind": "file",
       "exports": [],
       "imports": []
     },
     {
-      "path": "models/tenant.py",
+      "path": "constitution/00-orchestrator.md",
       "kind": "file",
       "exports": [],
       "imports": []
     },
     {
-      "path": "pipeline.py",
+      "path": "constitution/01-simplicity-guardrails.md",
       "kind": "file",
       "exports": [],
       "imports": []
     },
     {
-      "path": "prompts/change-impact-system.md",
+      "path": "constitution/02-technology-decision-constitution.md",
       "kind": "file",
       "exports": [],
       "imports": []
     },
     {
-      "path": "prompts/change-impact-user-template.md",
+      "path": "constitution/05-repo-fit.md",
       "kind": "file",
       "exports": [],
       "imports": []
     },
     {
-      "path": "prompts/change_impact/system.md",
+      "path": "constitution/10-backend.md",
       "kind": "file",
       "exports": [],
       "imports": []
     },
     {
-      "path": "prompts/change_impact/user_template.md",
+      "path": "constitution/20-api.md",
       "kind": "file",
       "exports": [],
       "imports": []
     },
     {
-      "path": "tenant_registry.py",
+      "path": "constitution/30-data.md",
       "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "constitution/40-infra.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "constitution/90-spec-synthesizer.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "constitution/99-execution-enforcement.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "constitution/coding-tool-prompt.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/README.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/architecture/01-introduction-and-goals.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/architecture/02-constraints.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/architecture/03-context-and-scope.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/architecture/04-solution-strategy.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/architecture/05-building-block-view.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/architecture/06-runtime-view.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/architecture/07-deployment-view.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/architecture/08-crosscutting-concepts.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/architecture/09-architecture-decisions.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/architecture/10-quality-requirements.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/architecture/11-risks-and-technical-debt.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/architecture/12-glossary.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/architecture/blocks/README.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/architecture/blocks/change-impact-analysis.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/architecture/blocks/code-correction.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/architecture/blocks/feature-build.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/architecture/blocks/feature-planning.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/architecture/blocks/incident-learning.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/architecture/blocks/product-understanding.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/decisions/0000-template.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/decisions/0001-dashboard-first-hitl-with-pr-sync.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/decisions/0002-six-agent-loop-as-current-architecture.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/decisions/0003-persona-based-approval-routing.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/decisions/0004-docs-layered-by-volatility-and-audience.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/decisions/0005-llmclient-protocol-as-model-agnostic-seam.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/decisions/0006-deterministic-scoring-split-from-llm-narrative.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/decisions/0007-storage-backend-router.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/decisions/0008-local-first-distribution-via-claude-code-plugin.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/decisions/0009-jsonl-as-source-of-truth-audit-log.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/decisions/0010-codebase-memory-mcp-replaces-graphify-as-map-generator.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/diagrams/00-implemented-execution-detailed.mmd",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/diagrams/01-three-platform-stack.mmd",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/diagrams/02-product-understanding-hub.mmd",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/diagrams/03-human-in-the-loop.mmd",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/diagrams/04-pre-merge-analysis.mmd",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/diagrams/05-repo-onboarding.mmd",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/diagrams/08-trigger-tenancy.mmd",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/diagrams/README.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/diagrams/package-layout.mmd",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/product/approval-model.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/product/dashboard-spec.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/product/hitl-decision-model.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/product/journeys.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/product/personas.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/roadmap/implementation-plan.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/roadmap/phase-0-dev-sandbox.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/roadmap/phase-1-change-impact.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/roadmap/phase-2-specs-and-codegen.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/roadmap/phase-3-diagnostics.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/roadmap/phase-4-audits.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/roadmap/phase-b-monitoring-and-human-platform.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/roadmap/phase-c-docs-code-bridge.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/status/backend-ui.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/status/connectors.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/status/current-implementation.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/status/direction-wedge.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/status/not-built.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/status/plugin-packaging.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/status/spec-map-and-diagrams.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/vision/components/README.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/vision/components/agent-evaluation-engine.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/vision/components/agent-history-engine.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/vision/components/agent-human-platform.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/vision/components/agent-monitoring-platform.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/vision/components/agent-performance-reviews.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/vision/components/agent-serverless-framework.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/vision/components/agent-vscode-extension.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/vision/components/backend-architecture-agent.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/vision/components/change-impact-analysis-agent.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/vision/components/code-correction-agent.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/vision/components/constitution-management.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/vision/components/database-agent.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/vision/components/devops-agent.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/vision/components/feature-build-agent.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/vision/components/feature-planning-agent.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/vision/components/feedback-intelligence.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/vision/components/frontend-architecture-agent.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/vision/components/frontend-runtime-agent.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/vision/components/incident-learning-agent.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/vision/components/infrastructure-agent.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/vision/components/platform-operations.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/vision/components/pr-review-agent.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/vision/components/product-understanding-agent.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/vision/item-list.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/vision/minimum-viable-cases.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/vision/objective.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "docs/vision/phase-0-bootstrapping.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "github_action/README.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "github_action/action.yml",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "github_action/docker/Dockerfile",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "github_action/docker/action.yml",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "github_action/docker/entrypoint.sh",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "pyproject.toml",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "scripts/bootstrap_repo.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "scripts/codebase_memory_to_codebase_map.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "scripts/graphify_to_codebase_map.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "scripts/hooks/docs_bridge_refresh.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "scripts/hooks/docs_sync_nudge.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "specs/README.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "specs/phase-0/01-guinea-pig-repo/spec-plan.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "specs/phase-0/01-guinea-pig-repo/tasks/01-select-and-fork.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "specs/phase-0/01-guinea-pig-repo/tasks/02-clone-and-verify.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "specs/phase-0/02-codebase-graph/spec-plan.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "specs/phase-0/02-codebase-graph/tasks/01-define-map-schema.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "specs/phase-0/02-codebase-graph/tasks/02-implement-generator.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "specs/phase-0/02-codebase-graph/tasks/03-run-and-validate-output.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "specs/phase-0/03-product-constitution/spec-plan.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "specs/phase-0/03-product-constitution/tasks/01-inspect-guinea-pig.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "specs/phase-0/03-product-constitution/tasks/02-author-product-rules.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "specs/phase-0/03-product-constitution/tasks/03-merge-memory-map.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "specs/phase-0/03-product-constitution/templates/eshop-product-rules.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "specs/phase-0/04-victim-branch/spec-plan.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "specs/phase-0/04-victim-branch/tasks/01-select-breaking-change.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "specs/phase-0/04-victim-branch/tasks/02-create-victim-branch.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "specs/phase-0/05-run-check/spec-plan.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "specs/phase-0/05-run-check/tasks/01-config-and-prompts.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "specs/phase-0/05-run-check/tasks/02-pu-context-module.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "specs/phase-0/05-run-check/tasks/03-run-check-script.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "specs/phase-0/05-run-check/tasks/04-local-smoke-test.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "specs/phase-0/06-ci-trigger/spec-plan.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "specs/phase-0/06-ci-trigger/tasks/01-add-workflow-model-a.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "specs/phase-0/06-ci-trigger/tasks/02-configure-secrets-model-a.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "specs/phase-0/06-ci-trigger/tasks/03-e2e-pr-test-model-a.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "specs/phase-0/06-ci-trigger/tasks/04-document-model-b-contract.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "specs/phase-0/implementation-status.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "templates/pu_context.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "templates/run_check.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "tests/__init__.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "tests/agent_core/__init__.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "tests/agent_core/test_cli_context_and_apply_patch.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "tests/agent_core/test_cli_instrumentation.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "tests/agent_core/test_cli_sync_docs.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "tests/agent_core/test_eval_harness.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "tests/agent_core/test_html_markdown.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "tests/agent_core/test_integrations_connectors.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "tests/agent_core/test_product_understanding_synced_docs.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "tests/agent_monitoring/__init__.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "tests/agent_monitoring/test_api.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "tests/agent_monitoring/test_db.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "tests/agent_monitoring/test_history.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "tests/agent_monitoring/test_instrumentation.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "tests/agent_monitoring/test_notifications.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "tests/agent_monitoring/test_smoke.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "tests/fixtures/eval_cases/payment-retry/expected_change_impact_report.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "tests/fixtures/eval_cases/payment-retry/repo/incidents/2024-11-payment-outage.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "tests/fixtures/eval_cases/payment-retry/repo/payments/retry.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "vscode_extension/README.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "vscode_extension/src/diffHunks.ts",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "vscode_extension/src/extension.ts",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "vscode_extension/src/markdown.ts",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "{}",
+      "kind": "code",
       "exports": [],
       "imports": []
     }
   ],
   "edges": [
     {
-      "from": "README.md",
-      "to": "README.md",
-      "type": "relates"
+      "from": "agent_core/agents/base.py",
+      "to": "agent_core/context/context_bus.py",
+      "type": "imports"
     },
     {
-      "from": "README.md",
-      "to": "README.md",
-      "type": "relates"
+      "from": "agent_core/agents/base.py",
+      "to": "agent_core/models/client.py",
+      "type": "imports"
     },
     {
-      "from": "README.md",
-      "to": "README.md",
-      "type": "relates"
+      "from": "agent_core/agents/base.py",
+      "to": "tests/agent_monitoring/test_api.py",
+      "type": "usage"
     },
     {
-      "from": "README.md",
-      "to": "README.md",
-      "type": "relates"
+      "from": "agent_core/agents/change_impact.py",
+      "to": "agent_core/agents/base.py",
+      "type": "imports"
     },
     {
-      "from": "README.md",
-      "to": "README.md",
-      "type": "relates"
+      "from": "agent_core/agents/change_impact.py",
+      "to": "agent_core/context/context_bus.py",
+      "type": "imports"
     },
     {
-      "from": "README.md",
-      "to": "README.md",
-      "type": "relates"
+      "from": "agent_core/agents/change_impact.py",
+      "to": "agent_core/models/client.py",
+      "type": "calls"
     },
     {
-      "from": "README.md",
-      "to": "README.md",
-      "type": "relates"
+      "from": "agent_core/agents/change_impact.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "imports"
     },
     {
-      "from": "README.md",
-      "to": "README.md",
-      "type": "relates"
+      "from": "agent_core/agents/change_impact.py",
+      "to": "config/config.example.json",
+      "type": "usage"
     },
     {
-      "from": "README.md",
-      "to": "README.md",
-      "type": "relates"
+      "from": "agent_core/agents/change_impact.py",
+      "to": "tests/agent_monitoring/test_api.py",
+      "type": "usage"
     },
     {
-      "from": "README.md",
-      "to": "README.md",
-      "type": "relates"
+      "from": "agent_core/agents/code_correction.py",
+      "to": "agent_core/agents/base.py",
+      "type": "imports"
     },
     {
-      "from": "README.md",
-      "to": "README.md",
-      "type": "relates"
+      "from": "agent_core/agents/code_correction.py",
+      "to": "agent_core/cli_config.py",
+      "type": "calls"
     },
     {
-      "from": "README.md",
-      "to": "README.md",
-      "type": "relates"
+      "from": "agent_core/agents/code_correction.py",
+      "to": "agent_core/context/context_bus.py",
+      "type": "calls"
     },
     {
-      "from": "README.md",
-      "to": "README.md",
-      "type": "relates"
+      "from": "agent_core/agents/code_correction.py",
+      "to": "agent_core/git_context.py",
+      "type": "calls"
     },
     {
-      "from": "README.md",
-      "to": "action.yml",
-      "type": "relates"
+      "from": "agent_core/agents/code_correction.py",
+      "to": "agent_core/models/client.py",
+      "type": "calls"
     },
     {
-      "from": "README.md",
-      "to": "action.yml",
-      "type": "relates"
+      "from": "agent_core/agents/code_correction.py",
+      "to": "agent_core/orchestrator.py",
+      "type": "calls"
     },
     {
-      "from": "README.md",
-      "to": "action.yml",
-      "type": "relates"
+      "from": "agent_core/agents/code_correction.py",
+      "to": "agent_core/sandbox.py",
+      "type": "calls"
     },
     {
-      "from": "README.md",
-      "to": "docker/action.yml",
-      "type": "relates"
+      "from": "agent_core/agents/code_correction.py",
+      "to": "config/config.example.json",
+      "type": "usage"
     },
     {
-      "from": "action.yml",
-      "to": "README.md",
-      "type": "relates"
+      "from": "agent_core/agents/code_correction.py",
+      "to": "tests/agent_monitoring/test_api.py",
+      "type": "usage"
     },
     {
-      "from": "action.yml",
-      "to": "action.yml",
-      "type": "relates"
+      "from": "agent_core/agents/deployment.py",
+      "to": "agent_core/secrets.py",
+      "type": "calls"
     },
     {
-      "from": "action.yml",
-      "to": "action.yml",
-      "type": "relates"
+      "from": "agent_core/agents/deployment.py",
+      "to": "config/config.example.json",
+      "type": "usage"
     },
     {
-      "from": "action.yml",
-      "to": "action.yml",
-      "type": "relates"
+      "from": "agent_core/agents/feature_build.py",
+      "to": "agent_core/agents/base.py",
+      "type": "imports"
     },
     {
-      "from": "action.yml",
-      "to": "docker/action.yml",
-      "type": "relates"
+      "from": "agent_core/agents/feature_build.py",
+      "to": "agent_core/agents/change_impact.py",
+      "type": "calls"
     },
     {
-      "from": "adapters/azure_functions.py",
-      "to": "adapters/azure_functions.py",
-      "type": "relates"
+      "from": "agent_core/agents/feature_build.py",
+      "to": "agent_core/agents/code_correction.py",
+      "type": "calls"
     },
     {
-      "from": "adapters/azure_functions.py",
-      "to": "adapters/azure_functions.py",
-      "type": "relates"
+      "from": "agent_core/agents/feature_build.py",
+      "to": "agent_core/context/context_bus.py",
+      "type": "calls"
     },
     {
-      "from": "adapters/azure_functions.py",
-      "to": "adapters/azure_functions.py",
-      "type": "relates"
+      "from": "agent_core/agents/feature_build.py",
+      "to": "agent_core/models/client.py",
+      "type": "calls"
     },
     {
-      "from": "adapters/azure_functions.py",
-      "to": "adapters/azure_functions.py",
-      "type": "relates"
+      "from": "agent_core/agents/feature_build.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "usage"
     },
     {
-      "from": "adapters/azure_functions.py",
-      "to": "adapters/azure_functions.py",
-      "type": "relates"
+      "from": "agent_core/agents/feature_build.py",
+      "to": "config/config.example.json",
+      "type": "usage"
     },
     {
-      "from": "adapters/azure_functions.py",
-      "to": "adapters/azure_functions.py",
-      "type": "relates"
+      "from": "agent_core/agents/feature_build.py",
+      "to": "tests/agent_monitoring/test_api.py",
+      "type": "usage"
     },
     {
-      "from": "adapters/azure_functions.py",
-      "to": "adapters/azure_functions.py",
-      "type": "relates"
+      "from": "agent_core/agents/feature_planning.py",
+      "to": "agent_core/agents/base.py",
+      "type": "imports"
     },
     {
-      "from": "adapters/azure_functions.py",
-      "to": "adapters/azure_functions.py",
-      "type": "relates"
+      "from": "agent_core/agents/feature_planning.py",
+      "to": "agent_core/context/context_bus.py",
+      "type": "calls"
     },
     {
-      "from": "adapters/azure_functions.py",
-      "to": "adapters/azure_functions.py",
-      "type": "relates"
+      "from": "agent_core/agents/feature_planning.py",
+      "to": "agent_core/models/client.py",
+      "type": "calls"
     },
     {
-      "from": "adapters/azure_functions.py",
-      "to": "adapters/azure_functions.py",
-      "type": "relates"
+      "from": "agent_core/agents/feature_planning.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "usage"
     },
     {
-      "from": "adapters/azure_functions.py",
-      "to": "adapters/azure_functions.py",
-      "type": "relates"
+      "from": "agent_core/agents/feature_planning.py",
+      "to": "config/config.example.json",
+      "type": "usage"
     },
     {
-      "from": "adapters/azure_functions.py",
-      "to": "adapters/azure_functions.py",
-      "type": "relates"
+      "from": "agent_core/agents/feature_planning.py",
+      "to": "tests/agent_monitoring/test_api.py",
+      "type": "usage"
     },
     {
-      "from": "adapters/azure_functions.py",
-      "to": "adapters/azure_functions.py",
-      "type": "relates"
+      "from": "agent_core/agents/incident_learning.py",
+      "to": "agent_core/agents/base.py",
+      "type": "imports"
     },
     {
-      "from": "adapters/azure_functions.py",
-      "to": "adapters/azure_functions.py",
-      "type": "relates"
+      "from": "agent_core/agents/incident_learning.py",
+      "to": "agent_core/context/context_bus.py",
+      "type": "calls"
     },
     {
-      "from": "adapters/azure_functions.py",
-      "to": "adapters/azure_functions.py",
-      "type": "relates"
+      "from": "agent_core/agents/incident_learning.py",
+      "to": "agent_core/git_context.py",
+      "type": "calls"
     },
     {
-      "from": "agents/base.py",
-      "to": "agent_core/abc",
-      "type": "relates"
+      "from": "agent_core/agents/incident_learning.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "usage"
     },
     {
-      "from": "agents/base.py",
-      "to": "agent_core/abc",
-      "type": "relates"
+      "from": "agent_core/agents/incident_learning.py",
+      "to": "codebase-map.json",
+      "type": "usage"
     },
     {
-      "from": "agents/base.py",
-      "to": "agents/base.py",
-      "type": "relates"
+      "from": "agent_core/agents/incident_learning.py",
+      "to": "config/config.example.json",
+      "type": "usage"
     },
     {
-      "from": "agents/base.py",
-      "to": "agents/base.py",
-      "type": "relates"
+      "from": "agent_core/agents/pr_review.py",
+      "to": "agent_core/agents/base.py",
+      "type": "imports"
     },
     {
-      "from": "agents/base.py",
-      "to": "agents/base.py",
-      "type": "relates"
+      "from": "agent_core/agents/pr_review.py",
+      "to": "agent_core/agents/change_impact.py",
+      "type": "calls"
     },
     {
-      "from": "agents/base.py",
-      "to": "agents/base.py",
-      "type": "relates"
+      "from": "agent_core/agents/pr_review.py",
+      "to": "agent_core/agents/product_understanding.py",
+      "type": "calls"
     },
     {
-      "from": "agents/base.py",
-      "to": "agents/base.py",
-      "type": "relates"
+      "from": "agent_core/agents/pr_review.py",
+      "to": "agent_core/context/context_bus.py",
+      "type": "imports"
     },
     {
-      "from": "agents/base.py",
-      "to": "agents/base.py",
-      "type": "relates"
+      "from": "agent_core/agents/pr_review.py",
+      "to": "agent_core/models/client.py",
+      "type": "imports"
     },
     {
-      "from": "agents/base.py",
-      "to": "agents/base.py",
-      "type": "relates"
+      "from": "agent_core/agents/pr_review.py",
+      "to": "config/config.example.json",
+      "type": "usage"
     },
     {
-      "from": "agents/base.py",
-      "to": "context/context_bus.py",
-      "type": "relates"
+      "from": "agent_core/agents/pr_review.py",
+      "to": "tests/agent_monitoring/test_api.py",
+      "type": "usage"
     },
     {
-      "from": "agents/base.py",
-      "to": "context/context_bus.py",
-      "type": "relates"
+      "from": "agent_core/agents/product_understanding.py",
+      "to": "agent_core/agents/base.py",
+      "type": "imports"
     },
     {
-      "from": "agents/base.py",
-      "to": "context/context_bus.py",
-      "type": "relates"
+      "from": "agent_core/agents/product_understanding.py",
+      "to": "agent_core/context",
+      "type": "imports"
     },
     {
-      "from": "agents/base.py",
-      "to": "models/client.py",
-      "type": "relates"
+      "from": "agent_core/agents/product_understanding.py",
+      "to": "agent_core/context/codebase_map.py",
+      "type": "calls"
     },
     {
-      "from": "agents/base.py",
-      "to": "models/client.py",
-      "type": "relates"
+      "from": "agent_core/agents/product_understanding.py",
+      "to": "agent_core/context/context_bus.py",
+      "type": "calls"
     },
     {
-      "from": "agents/base.py",
-      "to": "models/client.py",
-      "type": "relates"
+      "from": "agent_core/agents/product_understanding.py",
+      "to": "agent_core/context/docs_bridge.py",
+      "type": "calls"
     },
     {
-      "from": "agents/change_impact.py",
-      "to": "agents/base.py",
-      "type": "relates"
+      "from": "agent_core/agents/product_understanding.py",
+      "to": "agent_core/models/client.py",
+      "type": "imports"
     },
     {
-      "from": "agents/change_impact.py",
-      "to": "agents/base.py",
-      "type": "relates"
+      "from": "agent_core/agents/product_understanding.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "usage"
     },
     {
-      "from": "agents/change_impact.py",
-      "to": "agents/base.py",
-      "type": "relates"
+      "from": "agent_core/agents/product_understanding.py",
+      "to": "codebase-map.json",
+      "type": "usage"
     },
     {
-      "from": "agents/change_impact.py",
-      "to": "agents/base.py",
-      "type": "relates"
+      "from": "agent_core/agents/product_understanding.py",
+      "to": "config/config.example.json",
+      "type": "usage"
     },
     {
-      "from": "agents/change_impact.py",
-      "to": "agents/base.py",
-      "type": "relates"
+      "from": "agent_core/agents/product_understanding.py",
+      "to": "tests/agent_monitoring/test_api.py",
+      "type": "usage"
     },
     {
-      "from": "agents/change_impact.py",
-      "to": "agents/change_impact.py",
-      "type": "relates"
+      "from": "agent_core/cli.py",
+      "to": "agent_core/agents/change_impact.py",
+      "type": "calls"
     },
     {
-      "from": "agents/change_impact.py",
-      "to": "agents/change_impact.py",
-      "type": "relates"
+      "from": "agent_core/cli.py",
+      "to": "agent_core/agents/code_correction.py",
+      "type": "calls"
     },
     {
-      "from": "agents/change_impact.py",
-      "to": "agents/change_impact.py",
-      "type": "relates"
+      "from": "agent_core/cli.py",
+      "to": "agent_core/agents/deployment.py",
+      "type": "calls"
     },
     {
-      "from": "agents/change_impact.py",
-      "to": "agents/change_impact.py",
-      "type": "relates"
+      "from": "agent_core/cli.py",
+      "to": "agent_core/agents/feature_build.py",
+      "type": "calls"
     },
     {
-      "from": "agents/change_impact.py",
-      "to": "agents/change_impact.py",
-      "type": "relates"
+      "from": "agent_core/cli.py",
+      "to": "agent_core/agents/feature_planning.py",
+      "type": "calls"
     },
     {
-      "from": "agents/change_impact.py",
-      "to": "agents/change_impact.py",
-      "type": "relates"
+      "from": "agent_core/cli.py",
+      "to": "agent_core/agents/incident_learning.py",
+      "type": "calls"
     },
     {
-      "from": "agents/change_impact.py",
-      "to": "agents/change_impact.py",
-      "type": "relates"
+      "from": "agent_core/cli.py",
+      "to": "agent_core/agents/pr_review.py",
+      "type": "calls"
     },
     {
-      "from": "agents/change_impact.py",
-      "to": "agents/change_impact.py",
-      "type": "relates"
+      "from": "agent_core/cli.py",
+      "to": "agent_core/agents/product_understanding.py",
+      "type": "calls"
     },
     {
-      "from": "agents/change_impact.py",
-      "to": "agents/change_impact.py",
-      "type": "relates"
+      "from": "agent_core/cli.py",
+      "to": "agent_core/cli_config.py",
+      "type": "calls"
     },
     {
-      "from": "agents/change_impact.py",
-      "to": "context/context_bus.py",
-      "type": "relates"
+      "from": "agent_core/cli.py",
+      "to": "agent_core/context/context_bus.py",
+      "type": "calls"
     },
     {
-      "from": "agents/change_impact.py",
-      "to": "context/context_bus.py",
-      "type": "relates"
+      "from": "agent_core/cli.py",
+      "to": "agent_core/context/docs_bridge.py",
+      "type": "calls"
     },
     {
-      "from": "agents/change_impact.py",
-      "to": "context/context_bus.py",
-      "type": "relates"
+      "from": "agent_core/cli.py",
+      "to": "agent_core/eval_harness.py",
+      "type": "calls"
     },
     {
-      "from": "agents/change_impact.py",
-      "to": "context/context_bus.py",
-      "type": "relates"
+      "from": "agent_core/cli.py",
+      "to": "agent_core/git_context.py",
+      "type": "calls"
     },
     {
-      "from": "agents/change_impact.py",
-      "to": "models/client.py",
-      "type": "relates"
+      "from": "agent_core/cli.py",
+      "to": "agent_core/integrations/confluence.py",
+      "type": "calls"
     },
     {
-      "from": "agents/change_impact.py",
-      "to": "models/client.py",
-      "type": "relates"
+      "from": "agent_core/cli.py",
+      "to": "agent_core/integrations/github_pr.py",
+      "type": "calls"
     },
     {
-      "from": "agents/change_impact.py",
-      "to": "models/client.py",
-      "type": "relates"
+      "from": "agent_core/cli.py",
+      "to": "agent_core/integrations/notion.py",
+      "type": "calls"
     },
     {
-      "from": "agents/change_impact.py",
-      "to": "models/client.py",
-      "type": "relates"
+      "from": "agent_core/cli.py",
+      "to": "agent_core/models/providers.py",
+      "type": "imports"
     },
     {
-      "from": "agents/deployment.py",
-      "to": "agents/deployment.py",
-      "type": "relates"
+      "from": "agent_core/cli.py",
+      "to": "agent_core/orchestrator.py",
+      "type": "calls"
     },
     {
-      "from": "agents/deployment.py",
-      "to": "agents/deployment.py",
-      "type": "relates"
+      "from": "agent_core/cli.py",
+      "to": "agent_monitoring",
+      "type": "imports"
     },
     {
-      "from": "agents/deployment.py",
-      "to": "agents/deployment.py",
-      "type": "relates"
+      "from": "agent_core/cli.py",
+      "to": "agent_monitoring/api.py",
+      "type": "calls"
     },
     {
-      "from": "agents/pr_review.py",
-      "to": "agents/base.py",
-      "type": "relates"
+      "from": "agent_core/cli.py",
+      "to": "agent_monitoring/db_sqlite.py",
+      "type": "calls"
     },
     {
-      "from": "agents/pr_review.py",
-      "to": "agents/base.py",
-      "type": "relates"
+      "from": "agent_core/cli.py",
+      "to": "agent_monitoring/frontend/src/api.ts",
+      "type": "usage"
     },
     {
-      "from": "agents/pr_review.py",
-      "to": "agents/base.py",
-      "type": "relates"
+      "from": "agent_core/cli.py",
+      "to": "agent_monitoring/instrumentation.py",
+      "type": "calls"
     },
     {
-      "from": "agents/pr_review.py",
-      "to": "agents/base.py",
-      "type": "relates"
+      "from": "agent_core/cli.py",
+      "to": "agent_monitoring/notifications.py",
+      "type": "calls"
     },
     {
-      "from": "agents/pr_review.py",
-      "to": "agents/change_impact.py",
-      "type": "relates"
+      "from": "agent_core/cli.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "imports"
     },
     {
-      "from": "agents/pr_review.py",
-      "to": "agents/change_impact.py",
-      "type": "relates"
+      "from": "agent_core/cli.py",
+      "to": "codeBaseKnowledgeGraph/src/extension.ts",
+      "type": "usage"
     },
     {
-      "from": "agents/pr_review.py",
-      "to": "agents/change_impact.py",
-      "type": "relates"
+      "from": "agent_core/cli.py",
+      "to": "codebase-map.json",
+      "type": "usage"
     },
     {
-      "from": "agents/pr_review.py",
-      "to": "agents/change_impact.py",
-      "type": "relates"
+      "from": "agent_core/cli.py",
+      "to": "config/config.example.json",
+      "type": "usage"
     },
     {
-      "from": "agents/pr_review.py",
-      "to": "agents/pr_review.py",
-      "type": "relates"
+      "from": "agent_core/cli.py",
+      "to": "pyproject.toml",
+      "type": "usage"
     },
     {
-      "from": "agents/pr_review.py",
-      "to": "agents/pr_review.py",
-      "type": "relates"
+      "from": "agent_core/cli.py",
+      "to": "tests/agent_monitoring/test_api.py",
+      "type": "usage"
     },
     {
-      "from": "agents/pr_review.py",
-      "to": "agents/pr_review.py",
-      "type": "relates"
+      "from": "agent_core/cli.py",
+      "to": "tests/agent_monitoring/test_db.py",
+      "type": "usage"
     },
     {
-      "from": "agents/pr_review.py",
-      "to": "agents/pr_review.py",
-      "type": "relates"
+      "from": "agent_core/cli_config.py",
+      "to": "agent_core/models/agent_sdk_client.py",
+      "type": "calls"
     },
     {
-      "from": "agents/pr_review.py",
-      "to": "agents/pr_review.py",
-      "type": "relates"
+      "from": "agent_core/cli_config.py",
+      "to": "agent_core/models/client.py",
+      "type": "calls"
     },
     {
-      "from": "agents/pr_review.py",
-      "to": "agents/pr_review.py",
-      "type": "relates"
+      "from": "agent_core/cli_config.py",
+      "to": "agent_core/models/providers.py",
+      "type": "calls"
     },
     {
-      "from": "agents/pr_review.py",
-      "to": "agents/pr_review.py",
-      "type": "relates"
+      "from": "agent_core/cli_config.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "imports"
     },
     {
-      "from": "agents/pr_review.py",
-      "to": "agents/pr_review.py",
-      "type": "relates"
+      "from": "agent_core/cli_config.py",
+      "to": "codebase-map.json",
+      "type": "usage"
     },
     {
-      "from": "agents/pr_review.py",
-      "to": "agents/pr_review.py",
-      "type": "relates"
+      "from": "agent_core/cli_config.py",
+      "to": "config/config.example.json",
+      "type": "usage"
     },
     {
-      "from": "agents/pr_review.py",
-      "to": "agents/pr_review.py",
-      "type": "relates"
+      "from": "agent_core/cli_config.py",
+      "to": "tests/agent_monitoring/test_api.py",
+      "type": "usage"
     },
     {
-      "from": "agents/pr_review.py",
-      "to": "agents/pr_review.py",
-      "type": "relates"
+      "from": "agent_core/context/codebase_map.py",
+      "to": "cloud_deployment/agent_serverless/adapters/aws_lambda.py",
+      "type": "usage"
     },
     {
-      "from": "agents/pr_review.py",
-      "to": "agents/product_understanding.py",
-      "type": "relates"
+      "from": "agent_core/context/codebase_map.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "imports"
     },
     {
-      "from": "agents/pr_review.py",
-      "to": "agents/product_understanding.py",
-      "type": "relates"
+      "from": "agent_core/context/codebase_map.py",
+      "to": "codeBaseKnowledgeGraph/src/ui/sessionSidebar.ts",
+      "type": "usage"
     },
     {
-      "from": "agents/pr_review.py",
-      "to": "agents/product_understanding.py",
-      "type": "relates"
+      "from": "agent_core/context/codebase_map.py",
+      "to": "codebase-map.json",
+      "type": "usage"
     },
     {
-      "from": "agents/pr_review.py",
-      "to": "agents/product_understanding.py",
-      "type": "relates"
+      "from": "agent_core/context/context_bus.py",
+      "to": "codebase-map.json",
+      "type": "usage"
     },
     {
-      "from": "agents/pr_review.py",
-      "to": "context/context_bus.py",
-      "type": "relates"
+      "from": "agent_core/context/context_bus.py",
+      "to": "config/config.example.json",
+      "type": "usage"
     },
     {
-      "from": "agents/pr_review.py",
-      "to": "context/context_bus.py",
-      "type": "relates"
+      "from": "agent_core/context/docs_bridge.py",
+      "to": "agent_core/agents/feature_build.py",
+      "type": "calls"
     },
     {
-      "from": "agents/pr_review.py",
-      "to": "context/context_bus.py",
-      "type": "relates"
+      "from": "agent_core/context/docs_bridge.py",
+      "to": "agent_core/context/codebase_map.py",
+      "type": "calls"
     },
     {
-      "from": "agents/pr_review.py",
-      "to": "models/client.py",
-      "type": "relates"
+      "from": "agent_core/context/docs_bridge.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "usage"
     },
     {
-      "from": "agents/pr_review.py",
-      "to": "models/client.py",
-      "type": "relates"
+      "from": "agent_core/context/docs_bridge.py",
+      "to": "codeBaseKnowledgeGraph/src/ui/sessionSidebar.ts",
+      "type": "usage"
     },
     {
-      "from": "agents/pr_review.py",
-      "to": "models/client.py",
-      "type": "relates"
+      "from": "agent_core/context/docs_bridge.py",
+      "to": "codebase-map.json",
+      "type": "usage"
     },
     {
-      "from": "agents/product_understanding.py",
-      "to": "agents/base.py",
-      "type": "relates"
+      "from": "agent_core/context/docs_bridge.py",
+      "to": "tests/agent_monitoring/test_db.py",
+      "type": "usage"
     },
     {
-      "from": "agents/product_understanding.py",
-      "to": "agents/base.py",
-      "type": "relates"
+      "from": "agent_core/eval_harness.py",
+      "to": "agent_core/agents/change_impact.py",
+      "type": "calls"
     },
     {
-      "from": "agents/product_understanding.py",
-      "to": "agents/base.py",
-      "type": "relates"
+      "from": "agent_core/eval_harness.py",
+      "to": "agent_core/agents/incident_learning.py",
+      "type": "calls"
     },
     {
-      "from": "agents/product_understanding.py",
-      "to": "agents/base.py",
-      "type": "relates"
+      "from": "agent_core/eval_harness.py",
+      "to": "agent_core/agents/product_understanding.py",
+      "type": "calls"
     },
     {
-      "from": "agents/product_understanding.py",
-      "to": "agents/base.py",
-      "type": "relates"
+      "from": "agent_core/eval_harness.py",
+      "to": "agent_core/context/context_bus.py",
+      "type": "calls"
     },
     {
-      "from": "agents/product_understanding.py",
-      "to": "agents/product_understanding.py",
-      "type": "relates"
+      "from": "agent_core/eval_harness.py",
+      "to": "agent_core/models/client.py",
+      "type": "imports"
     },
     {
-      "from": "agents/product_understanding.py",
-      "to": "agents/product_understanding.py",
-      "type": "relates"
+      "from": "agent_core/eval_harness.py",
+      "to": "codebase-map.json",
+      "type": "usage"
     },
     {
-      "from": "agents/product_understanding.py",
-      "to": "agents/product_understanding.py",
-      "type": "relates"
+      "from": "agent_core/eval_harness.py",
+      "to": "config/config.example.json",
+      "type": "usage"
     },
     {
-      "from": "agents/product_understanding.py",
-      "to": "agents/product_understanding.py",
-      "type": "relates"
+      "from": "agent_core/eval_harness.py",
+      "to": "tests/agent_monitoring/test_api.py",
+      "type": "usage"
     },
     {
-      "from": "agents/product_understanding.py",
-      "to": "agents/product_understanding.py",
-      "type": "relates"
+      "from": "agent_core/git_context.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "imports"
     },
     {
-      "from": "agents/product_understanding.py",
-      "to": "agents/product_understanding.py",
-      "type": "relates"
+      "from": "agent_core/git_context.py",
+      "to": "codebase-map.json",
+      "type": "usage"
     },
     {
-      "from": "agents/product_understanding.py",
-      "to": "agents/product_understanding.py",
-      "type": "relates"
+      "from": "agent_core/git_context.py",
+      "to": "config/config.example.json",
+      "type": "usage"
     },
     {
-      "from": "agents/product_understanding.py",
-      "to": "agents/product_understanding.py",
-      "type": "relates"
+      "from": "agent_core/integrations/confluence.py",
+      "to": "agent_core/integrations/html_markdown.py",
+      "type": "calls"
     },
     {
-      "from": "agents/product_understanding.py",
-      "to": "agents/product_understanding.py",
-      "type": "relates"
+      "from": "agent_core/integrations/confluence.py",
+      "to": "tests/agent_core/test_integrations_connectors.py",
+      "type": "calls"
     },
     {
-      "from": "agents/product_understanding.py",
-      "to": "context/codebase_map.py",
-      "type": "relates"
+      "from": "agent_core/integrations/github_api.py",
+      "to": "agent_core/integrations/github_pr.py",
+      "type": "calls"
     },
     {
-      "from": "agents/product_understanding.py",
-      "to": "context/codebase_map.py",
-      "type": "relates"
+      "from": "agent_core/integrations/github_api.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "calls"
     },
     {
-      "from": "agents/product_understanding.py",
-      "to": "context/codebase_map.py",
-      "type": "relates"
+      "from": "agent_core/integrations/github_api.py",
+      "to": "config/config.example.json",
+      "type": "usage"
     },
     {
-      "from": "agents/product_understanding.py",
-      "to": "context/codebase_map.py",
-      "type": "relates"
+      "from": "agent_core/integrations/github_api.py",
+      "to": "tests/agent_core/test_integrations_connectors.py",
+      "type": "calls"
     },
     {
-      "from": "agents/product_understanding.py",
-      "to": "context/codebase_map.py",
-      "type": "relates"
+      "from": "agent_core/integrations/github_app.py",
+      "to": "tests/agent_core/test_integrations_connectors.py",
+      "type": "calls"
     },
     {
-      "from": "agents/product_understanding.py",
-      "to": "context/codebase_map.py",
-      "type": "relates"
+      "from": "agent_core/integrations/github_pr.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "imports"
     },
     {
-      "from": "agents/product_understanding.py",
-      "to": "context/codebase_map.py",
-      "type": "relates"
+      "from": "agent_core/integrations/github_pr.py",
+      "to": "codebase-map.json",
+      "type": "usage"
     },
     {
-      "from": "agents/product_understanding.py",
-      "to": "context/codebase_map.py",
-      "type": "relates"
+      "from": "agent_core/integrations/github_pr.py",
+      "to": "config/config.example.json",
+      "type": "usage"
     },
     {
-      "from": "agents/product_understanding.py",
-      "to": "context/codebase_map.py",
-      "type": "relates"
+      "from": "agent_core/integrations/github_pr.py",
+      "to": "tests/agent_core/test_integrations_connectors.py",
+      "type": "calls"
     },
     {
-      "from": "agents/product_understanding.py",
-      "to": "context/codebase_map.py",
-      "type": "relates"
+      "from": "agent_core/integrations/html_markdown.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "usage"
     },
     {
-      "from": "agents/product_understanding.py",
-      "to": "context/context_bus.py",
-      "type": "relates"
+      "from": "agent_core/integrations/notion.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "usage"
     },
     {
-      "from": "agents/product_understanding.py",
-      "to": "context/context_bus.py",
-      "type": "relates"
+      "from": "agent_core/integrations/notion.py",
+      "to": "config/config.example.json",
+      "type": "usage"
     },
     {
-      "from": "agents/product_understanding.py",
-      "to": "context/context_bus.py",
-      "type": "relates"
+      "from": "agent_core/integrations/notion.py",
+      "to": "tests/agent_core/test_integrations_connectors.py",
+      "type": "calls"
     },
     {
-      "from": "agents/product_understanding.py",
-      "to": "context/context_bus.py",
-      "type": "relates"
+      "from": "agent_core/integrations/slack.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "usage"
     },
     {
-      "from": "agents/product_understanding.py",
-      "to": "context/context_bus.py",
-      "type": "relates"
+      "from": "agent_core/integrations/slack.py",
+      "to": "tests/agent_core/test_integrations_connectors.py",
+      "type": "calls"
     },
     {
-      "from": "agents/product_understanding.py",
-      "to": "context/context_bus.py",
-      "type": "relates"
+      "from": "agent_core/models/agent_sdk_client.py",
+      "to": "agent_core/agents/deployment.py",
+      "type": "calls"
     },
     {
-      "from": "agents/product_understanding.py",
-      "to": "context/context_bus.py",
-      "type": "relates"
+      "from": "agent_core/models/agent_sdk_client.py",
+      "to": "agent_core/orchestrator.py",
+      "type": "calls"
     },
     {
-      "from": "agents/product_understanding.py",
-      "to": "context/context_bus.py",
-      "type": "relates"
+      "from": "agent_core/models/agent_sdk_client.py",
+      "to": "codeBaseKnowledgeGraph/src/extension.ts",
+      "type": "imports"
     },
     {
-      "from": "agents/product_understanding.py",
-      "to": "context/context_bus.py",
-      "type": "relates"
+      "from": "agent_core/models/agent_sdk_client.py",
+      "to": "config/config.example.json",
+      "type": "usage"
     },
     {
-      "from": "agents/product_understanding.py",
-      "to": "models/client.py",
-      "type": "relates"
+      "from": "agent_core/models/client.py",
+      "to": "config/config.example.json",
+      "type": "usage"
     },
     {
-      "from": "agents/product_understanding.py",
-      "to": "models/client.py",
-      "type": "relates"
+      "from": "agent_core/models/client.py",
+      "to": "tests/agent_core/test_integrations_connectors.py",
+      "type": "calls"
     },
     {
-      "from": "agents/product_understanding.py",
-      "to": "models/client.py",
-      "type": "relates"
+      "from": "agent_core/models/providers.py",
+      "to": "agent_core/models/client.py",
+      "type": "calls"
     },
     {
-      "from": "agents/product_understanding.py",
-      "to": "models/client.py",
-      "type": "relates"
+      "from": "agent_core/models/providers.py",
+      "to": "config/config.example.json",
+      "type": "usage"
     },
     {
-      "from": "bootstrap_repo.py",
-      "to": "bootstrap_repo.py",
-      "type": "relates"
+      "from": "agent_core/models/providers.py",
+      "to": "tests/agent_monitoring/test_api.py",
+      "type": "usage"
     },
     {
-      "from": "bootstrap_repo.py",
-      "to": "bootstrap_repo.py",
-      "type": "relates"
+      "from": "agent_core/models/tenant.py",
+      "to": "config/tenants.example.json",
+      "type": "usage"
     },
     {
-      "from": "bootstrap_repo.py",
-      "to": "bootstrap_repo.py",
-      "type": "relates"
+      "from": "agent_core/orchestrator.py",
+      "to": "agent_core/context/docs_bridge.py",
+      "type": "calls"
     },
     {
-      "from": "bootstrap_repo.py",
-      "to": "bootstrap_repo.py",
-      "type": "relates"
+      "from": "agent_core/orchestrator.py",
+      "to": "agent_monitoring/db_sqlite.py",
+      "type": "calls"
     },
     {
-      "from": "bootstrap_repo.py",
-      "to": "bootstrap_repo.py",
-      "type": "relates"
+      "from": "agent_core/orchestrator.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "calls"
     },
     {
-      "from": "bootstrap_repo.py",
-      "to": "bootstrap_repo.py",
-      "type": "relates"
+      "from": "agent_core/orchestrator.py",
+      "to": "config/config.example.json",
+      "type": "usage"
     },
     {
-      "from": "bootstrap_repo.py",
-      "to": "bootstrap_repo.py",
-      "type": "relates"
+      "from": "agent_core/orchestrator.py",
+      "to": "pyproject.toml",
+      "type": "usage"
     },
     {
-      "from": "bootstrap_repo.py",
-      "to": "bootstrap_repo.py",
-      "type": "relates"
+      "from": "agent_core/orchestrator.py",
+      "to": "tests/agent_monitoring/test_db.py",
+      "type": "usage"
     },
     {
-      "from": "bootstrap_repo.py",
-      "to": "bootstrap_repo.py",
-      "type": "relates"
+      "from": "agent_core/pipeline.py",
+      "to": "agent_core/agents/change_impact.py",
+      "type": "calls"
     },
     {
-      "from": "bootstrap_repo.py",
-      "to": "bootstrap_repo.py",
-      "type": "relates"
+      "from": "agent_core/pipeline.py",
+      "to": "agent_core/agents/product_understanding.py",
+      "type": "calls"
     },
     {
-      "from": "bootstrap_repo.py",
-      "to": "bootstrap_repo.py",
-      "type": "relates"
+      "from": "agent_core/pipeline.py",
+      "to": "agent_core/cli_config.py",
+      "type": "calls"
     },
     {
-      "from": "bootstrap_repo.py",
-      "to": "bootstrap_repo.py",
-      "type": "relates"
+      "from": "agent_core/pipeline.py",
+      "to": "agent_core/context/context_bus.py",
+      "type": "calls"
     },
     {
-      "from": "bootstrap_repo.py",
-      "to": "bootstrap_repo.py",
-      "type": "relates"
+      "from": "agent_core/pipeline.py",
+      "to": "agent_core/models/client.py",
+      "type": "imports"
     },
     {
-      "from": "bootstrap_repo.py",
-      "to": "bootstrap_repo.py",
-      "type": "relates"
+      "from": "agent_core/pipeline.py",
+      "to": "config/config.example.json",
+      "type": "usage"
     },
     {
-      "from": "bootstrap_repo.py",
-      "to": "bootstrap_repo.py",
-      "type": "relates"
+      "from": "agent_core/pipeline.py",
+      "to": "config/tenants.example.json",
+      "type": "usage"
     },
     {
-      "from": "bootstrap_repo.py",
-      "to": "bootstrap_repo.py",
-      "type": "relates"
+      "from": "agent_core/pipeline.py",
+      "to": "tests/agent_core/test_integrations_connectors.py",
+      "type": "calls"
     },
     {
-      "from": "bootstrap_repo.py",
-      "to": "bootstrap_repo.py",
-      "type": "relates"
+      "from": "agent_core/pipeline.py",
+      "to": "tests/agent_monitoring/test_api.py",
+      "type": "usage"
     },
     {
-      "from": "bootstrap_repo.py",
-      "to": "bootstrap_repo.py",
-      "type": "relates"
+      "from": "agent_core/sandbox.py",
+      "to": "codebase-map.json",
+      "type": "usage"
     },
     {
-      "from": "bootstrap_repo.py",
-      "to": "bootstrap_repo.py",
-      "type": "relates"
+      "from": "agent_core/sandbox.py",
+      "to": "config/config.example.json",
+      "type": "usage"
     },
     {
-      "from": "bootstrap_repo.py",
-      "to": "bootstrap_repo.py",
-      "type": "relates"
+      "from": "agent_core/secrets.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "imports"
     },
     {
-      "from": "bootstrap_repo.py",
-      "to": "bootstrap_repo.py",
-      "type": "relates"
+      "from": "agent_core/secrets.py",
+      "to": "codebase-map.json",
+      "type": "usage"
     },
     {
-      "from": "bootstrap_repo.py",
-      "to": "bootstrap_repo.py",
-      "type": "relates"
+      "from": "agent_core/secrets.py",
+      "to": "config/tenants.example.json",
+      "type": "usage"
     },
     {
-      "from": "bootstrap_repo.py",
-      "to": "bootstrap_repo.py",
-      "type": "relates"
+      "from": "agent_core/secrets.py",
+      "to": "pyproject.toml",
+      "type": "usage"
     },
     {
-      "from": "bootstrap_repo.py",
-      "to": "bootstrap_repo.py",
-      "type": "relates"
+      "from": "agent_core/secrets.py",
+      "to": "tests/agent_core/test_integrations_connectors.py",
+      "type": "calls"
     },
     {
-      "from": "bootstrap_repo.py",
-      "to": "bootstrap_repo.py",
-      "type": "relates"
+      "from": "agent_core/secrets.py",
+      "to": "tests/agent_monitoring/test_api.py",
+      "type": "calls"
     },
     {
-      "from": "bootstrap_repo.py",
-      "to": "bootstrap_repo.py",
-      "type": "relates"
+      "from": "agent_core/tenant_registry.py",
+      "to": "agent_core/models/tenant.py",
+      "type": "imports"
     },
     {
-      "from": "bootstrap_repo.py",
-      "to": "bootstrap_repo.py",
-      "type": "relates"
+      "from": "agent_core/tenant_registry.py",
+      "to": "agent_core/secrets.py",
+      "type": "calls"
     },
     {
-      "from": "bootstrap_repo.py",
-      "to": "bootstrap_repo.py",
-      "type": "relates"
+      "from": "agent_core/tenant_registry.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "imports"
     },
     {
-      "from": "bootstrap_repo.py",
-      "to": "bootstrap_repo.py",
-      "type": "relates"
+      "from": "agent_core/tenant_registry.py",
+      "to": "config/tenants.example.json",
+      "type": "usage"
     },
     {
-      "from": "bootstrap_repo.py",
-      "to": "bootstrap_repo.py",
-      "type": "relates"
+      "from": "agent_monitoring/api.py",
+      "to": "agent_core/agents/code_correction.py",
+      "type": "calls"
     },
     {
-      "from": "bootstrap_repo.py",
-      "to": "bootstrap_repo.py",
-      "type": "relates"
+      "from": "agent_monitoring/api.py",
+      "to": "agent_core/agents/deployment.py",
+      "type": "usage"
     },
     {
-      "from": "bootstrap_repo.py",
-      "to": "bootstrap_repo.py",
-      "type": "relates"
+      "from": "agent_monitoring/api.py",
+      "to": "agent_core/orchestrator.py",
+      "type": "calls"
     },
     {
-      "from": "bootstrap_repo.py",
-      "to": "bootstrap_repo.py",
-      "type": "relates"
+      "from": "agent_monitoring/api.py",
+      "to": "agent_monitoring",
+      "type": "imports"
     },
     {
-      "from": "bootstrap_repo.py",
-      "to": "bootstrap_repo.py",
-      "type": "relates"
+      "from": "agent_monitoring/api.py",
+      "to": "agent_monitoring/db_sqlite.py",
+      "type": "calls"
     },
     {
-      "from": "bootstrap_repo.py",
-      "to": "bootstrap_repo.py",
-      "type": "relates"
+      "from": "agent_monitoring/api.py",
+      "to": "agent_monitoring/frontend/src/api.ts",
+      "type": "usage"
     },
     {
-      "from": "bootstrap_repo.py",
-      "to": "bootstrap_repo.py",
-      "type": "relates"
+      "from": "agent_monitoring/api.py",
+      "to": "agent_monitoring/history.py",
+      "type": "calls"
     },
     {
-      "from": "bootstrap_repo.py",
-      "to": "bootstrap_repo.py",
-      "type": "relates"
+      "from": "agent_monitoring/api.py",
+      "to": "agent_monitoring/notifications.py",
+      "type": "calls"
     },
     {
-      "from": "bootstrap_repo.py",
-      "to": "bootstrap_repo.py",
-      "type": "relates"
+      "from": "agent_monitoring/api.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "calls"
     },
     {
-      "from": "bootstrap_repo.py",
-      "to": "bootstrap_repo.py",
-      "type": "relates"
+      "from": "agent_monitoring/api.py",
+      "to": "config/config.example.json",
+      "type": "usage"
     },
     {
-      "from": "bootstrap_repo.py",
-      "to": "bootstrap_repo.py",
-      "type": "relates"
+      "from": "agent_monitoring/api.py",
+      "to": "config/tenants.example.json",
+      "type": "usage"
     },
     {
-      "from": "bootstrap_repo.py",
-      "to": "bootstrap_repo.py",
-      "type": "relates"
+      "from": "agent_monitoring/api.py",
+      "to": "github_action/action.yml",
+      "type": "usage"
     },
     {
-      "from": "bootstrap_repo.py",
-      "to": "bootstrap_repo.py",
-      "type": "relates"
+      "from": "agent_monitoring/api.py",
+      "to": "pyproject.toml",
+      "type": "usage"
     },
     {
-      "from": "bootstrap_repo.py",
-      "to": "bootstrap_repo.py",
-      "type": "relates"
+      "from": "agent_monitoring/api.py",
+      "to": "tests/agent_monitoring/test_db.py",
+      "type": "usage"
     },
     {
-      "from": "bootstrap_repo.py",
-      "to": "bootstrap_repo.py",
-      "type": "relates"
+      "from": "agent_monitoring/db.py",
+      "to": "agent_monitoring/db_sqlite.py",
+      "type": "usage"
     },
     {
-      "from": "bootstrap_repo.py",
-      "to": "bootstrap_repo.py",
-      "type": "relates"
+      "from": "agent_monitoring/db.py",
+      "to": "agent_monitoring/history.py",
+      "type": "usage"
     },
     {
-      "from": "bootstrap_repo.py",
-      "to": "bootstrap_repo.py",
-      "type": "relates"
+      "from": "agent_monitoring/db.py",
+      "to": "pyproject.toml",
+      "type": "usage"
     },
     {
-      "from": "bootstrap_repo.py",
-      "to": "bootstrap_repo.py",
-      "type": "relates"
+      "from": "agent_monitoring/db_postgres.py",
+      "to": "agent_core/agents/feature_build.py",
+      "type": "calls"
     },
     {
-      "from": "bootstrap_repo.py",
-      "to": "bootstrap_repo.py",
-      "type": "relates"
+      "from": "agent_monitoring/db_postgres.py",
+      "to": "agent_monitoring/history.py",
+      "type": "imports"
     },
     {
-      "from": "bootstrap_repo.py",
-      "to": "bootstrap_repo.py",
-      "type": "relates"
+      "from": "agent_monitoring/db_postgres.py",
+      "to": "codeBaseKnowledgeGraph/src/extension.ts",
+      "type": "usage"
     },
     {
-      "from": "bootstrap_repo.py",
-      "to": "bootstrap_repo.py",
-      "type": "relates"
+      "from": "agent_monitoring/db_postgres.py",
+      "to": "config/tenants.example.json",
+      "type": "usage"
     },
     {
-      "from": "bootstrap_repo.py",
-      "to": "bootstrap_repo.py",
-      "type": "relates"
+      "from": "agent_monitoring/db_postgres.py",
+      "to": "pyproject.toml",
+      "type": "usage"
     },
     {
-      "from": "bootstrap_repo.py",
-      "to": "bootstrap_repo.py",
-      "type": "relates"
+      "from": "agent_monitoring/db_postgres.py",
+      "to": "scripts/codebase_memory_to_codebase_map.py",
+      "type": "usage"
     },
     {
-      "from": "bootstrap_repo.py",
-      "to": "bootstrap_repo.py",
-      "type": "relates"
+      "from": "agent_monitoring/db_postgres.py",
+      "to": "tests/agent_monitoring/test_db.py",
+      "type": "usage"
     },
     {
-      "from": "bootstrap_repo.py",
-      "to": "bootstrap_repo.py",
-      "type": "relates"
+      "from": "agent_monitoring/db_sqlite.py",
+      "to": "agent_core/agents/feature_build.py",
+      "type": "calls"
     },
     {
-      "from": "bootstrap_repo.py",
-      "to": "bootstrap_repo.py",
-      "type": "relates"
+      "from": "agent_monitoring/db_sqlite.py",
+      "to": "agent_core/secrets.py",
+      "type": "calls"
     },
     {
-      "from": "cli.py",
-      "to": "agents/change_impact.py",
-      "type": "relates"
+      "from": "agent_monitoring/db_sqlite.py",
+      "to": "agent_monitoring/history.py",
+      "type": "imports"
     },
     {
-      "from": "cli.py",
-      "to": "agents/change_impact.py",
-      "type": "relates"
+      "from": "agent_monitoring/db_sqlite.py",
+      "to": "codeBaseKnowledgeGraph/src/extension.ts",
+      "type": "usage"
     },
     {
-      "from": "cli.py",
-      "to": "agents/change_impact.py",
-      "type": "relates"
+      "from": "agent_monitoring/db_sqlite.py",
+      "to": "codebase-map.json",
+      "type": "usage"
     },
     {
-      "from": "cli.py",
-      "to": "agents/deployment.py",
-      "type": "relates"
+      "from": "agent_monitoring/db_sqlite.py",
+      "to": "config/tenants.example.json",
+      "type": "usage"
     },
     {
-      "from": "cli.py",
-      "to": "agents/deployment.py",
-      "type": "relates"
+      "from": "agent_monitoring/db_sqlite.py",
+      "to": "pyproject.toml",
+      "type": "usage"
     },
     {
-      "from": "cli.py",
-      "to": "agents/deployment.py",
-      "type": "relates"
+      "from": "agent_monitoring/db_sqlite.py",
+      "to": "scripts/codebase_memory_to_codebase_map.py",
+      "type": "usage"
     },
     {
-      "from": "cli.py",
-      "to": "agents/pr_review.py",
-      "type": "relates"
+      "from": "agent_monitoring/db_sqlite.py",
+      "to": "tests/agent_monitoring/test_db.py",
+      "type": "usage"
     },
     {
-      "from": "cli.py",
-      "to": "agents/pr_review.py",
-      "type": "relates"
+      "from": "agent_monitoring/frontend/index.html",
+      "to": "agent_monitoring/frontend/src/main.tsx",
+      "type": "imports"
     },
     {
-      "from": "cli.py",
-      "to": "agents/pr_review.py",
-      "type": "relates"
+      "from": "agent_monitoring/frontend/src/App.tsx",
+      "to": "agent_monitoring/frontend/src/components/Nav.tsx",
+      "type": "calls"
     },
     {
-      "from": "cli.py",
-      "to": "agents/product_understanding.py",
-      "type": "relates"
+      "from": "agent_monitoring/frontend/src/App.tsx",
+      "to": "agent_monitoring/frontend/src/pages/Approvals.tsx",
+      "type": "calls"
     },
     {
-      "from": "cli.py",
-      "to": "agents/product_understanding.py",
-      "type": "relates"
+      "from": "agent_monitoring/frontend/src/App.tsx",
+      "to": "agent_monitoring/frontend/src/pages/Dashboard.tsx",
+      "type": "calls"
     },
     {
-      "from": "cli.py",
-      "to": "agents/product_understanding.py",
-      "type": "relates"
+      "from": "agent_monitoring/frontend/src/App.tsx",
+      "to": "agent_monitoring/frontend/src/pages/RunDetail.tsx",
+      "type": "calls"
     },
     {
-      "from": "cli.py",
-      "to": "agents/product_understanding.py",
-      "type": "relates"
+      "from": "agent_monitoring/frontend/src/App.tsx",
+      "to": "agent_monitoring/frontend/src/pages/RunList.tsx",
+      "type": "calls"
     },
     {
-      "from": "cli.py",
-      "to": "cli.py",
-      "type": "relates"
+      "from": "agent_monitoring/frontend/src/api.ts",
+      "to": "agent_core/orchestrator.py",
+      "type": "usage"
     },
     {
-      "from": "cli.py",
-      "to": "cli.py",
-      "type": "relates"
+      "from": "agent_monitoring/frontend/src/api.ts",
+      "to": "agent_monitoring/frontend/src/types.ts",
+      "type": "imports"
     },
     {
-      "from": "cli.py",
-      "to": "cli.py",
-      "type": "relates"
+      "from": "agent_monitoring/frontend/src/api.ts",
+      "to": "codebase-map.json",
+      "type": "usage"
     },
     {
-      "from": "cli.py",
-      "to": "cli.py",
-      "type": "relates"
+      "from": "agent_monitoring/frontend/src/components/PipelineStages.tsx",
+      "to": "agent_monitoring/frontend/src/types.ts",
+      "type": "imports"
     },
     {
-      "from": "cli.py",
-      "to": "cli.py",
-      "type": "relates"
+      "from": "agent_monitoring/frontend/src/index.css",
+      "to": "codebase-map.json",
+      "type": "usage"
     },
     {
-      "from": "cli.py",
-      "to": "cli.py",
-      "type": "relates"
+      "from": "agent_monitoring/frontend/src/main.tsx",
+      "to": "agent_monitoring/frontend/src/App.tsx",
+      "type": "calls"
     },
     {
-      "from": "cli.py",
-      "to": "cli.py",
-      "type": "relates"
+      "from": "agent_monitoring/frontend/src/main.tsx",
+      "to": "agent_monitoring/frontend/src/index.css",
+      "type": "imports"
     },
     {
-      "from": "cli.py",
-      "to": "cli.py",
-      "type": "relates"
+      "from": "agent_monitoring/frontend/src/main.tsx",
+      "to": "tests/agent_monitoring/test_api.py",
+      "type": "imports"
     },
     {
-      "from": "cli.py",
-      "to": "cli.py",
-      "type": "relates"
+      "from": "agent_monitoring/frontend/src/pages/Approvals.tsx",
+      "to": "agent_monitoring/frontend/src/api.ts",
+      "type": "calls"
     },
     {
-      "from": "cli.py",
-      "to": "cli.py",
-      "type": "relates"
+      "from": "agent_monitoring/frontend/src/pages/Approvals.tsx",
+      "to": "agent_monitoring/frontend/src/types.ts",
+      "type": "imports"
     },
     {
-      "from": "cli.py",
-      "to": "cli.py",
-      "type": "relates"
+      "from": "agent_monitoring/frontend/src/pages/Dashboard.tsx",
+      "to": "agent_monitoring/frontend/src/api.ts",
+      "type": "calls"
     },
     {
-      "from": "cli.py",
-      "to": "cli.py",
-      "type": "relates"
+      "from": "agent_monitoring/frontend/src/pages/Dashboard.tsx",
+      "to": "agent_monitoring/frontend/src/types.ts",
+      "type": "imports"
     },
     {
-      "from": "cli.py",
-      "to": "cli.py",
-      "type": "relates"
+      "from": "agent_monitoring/frontend/src/pages/Dashboard.tsx",
+      "to": "codeBaseKnowledgeGraph/src/extension.ts",
+      "type": "usage"
     },
     {
-      "from": "cli.py",
-      "to": "cli.py",
-      "type": "relates"
+      "from": "agent_monitoring/frontend/src/pages/RunDetail.tsx",
+      "to": "agent_core/agents/deployment.py",
+      "type": "usage"
     },
     {
-      "from": "cli.py",
-      "to": "cli.py",
-      "type": "relates"
+      "from": "agent_monitoring/frontend/src/pages/RunDetail.tsx",
+      "to": "agent_monitoring/frontend/src/api.ts",
+      "type": "calls"
     },
     {
-      "from": "cli.py",
-      "to": "cli.py",
-      "type": "relates"
+      "from": "agent_monitoring/frontend/src/pages/RunDetail.tsx",
+      "to": "agent_monitoring/frontend/src/components/PipelineStages.tsx",
+      "type": "calls"
     },
     {
-      "from": "cli.py",
-      "to": "cli.py",
-      "type": "relates"
+      "from": "agent_monitoring/frontend/src/pages/RunDetail.tsx",
+      "to": "agent_monitoring/frontend/src/components/StatusBadge.tsx",
+      "type": "calls"
     },
     {
-      "from": "cli.py",
-      "to": "cli.py",
-      "type": "relates"
+      "from": "agent_monitoring/frontend/src/pages/RunDetail.tsx",
+      "to": "agent_monitoring/frontend/src/types.ts",
+      "type": "imports"
     },
     {
-      "from": "cli.py",
-      "to": "cli_config.py",
-      "type": "relates"
+      "from": "agent_monitoring/frontend/src/pages/RunList.tsx",
+      "to": "agent_monitoring/frontend/src/api.ts",
+      "type": "calls"
     },
     {
-      "from": "cli.py",
-      "to": "cli_config.py",
-      "type": "relates"
+      "from": "agent_monitoring/frontend/src/pages/RunList.tsx",
+      "to": "agent_monitoring/frontend/src/components/StatusBadge.tsx",
+      "type": "calls"
     },
     {
-      "from": "cli.py",
-      "to": "cli_config.py",
-      "type": "relates"
+      "from": "agent_monitoring/frontend/src/pages/RunList.tsx",
+      "to": "agent_monitoring/frontend/src/types.ts",
+      "type": "imports"
     },
     {
-      "from": "cli.py",
-      "to": "cli_config.py",
-      "type": "relates"
+      "from": "agent_monitoring/frontend/src/pages/RunList.tsx",
+      "to": "github_action/action.yml",
+      "type": "usage"
     },
     {
-      "from": "cli.py",
-      "to": "context/context_bus.py",
-      "type": "relates"
+      "from": "agent_monitoring/history.py",
+      "to": "agent_core/secrets.py",
+      "type": "calls"
     },
     {
-      "from": "cli.py",
-      "to": "context/context_bus.py",
-      "type": "relates"
+      "from": "agent_monitoring/history.py",
+      "to": "agent_monitoring/db_sqlite.py",
+      "type": "calls"
     },
     {
-      "from": "cli.py",
-      "to": "git_context.py",
-      "type": "relates"
+      "from": "agent_monitoring/history.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "imports"
     },
     {
-      "from": "cli.py",
-      "to": "git_context.py",
-      "type": "relates"
+      "from": "agent_monitoring/history.py",
+      "to": "config/config.example.json",
+      "type": "usage"
     },
     {
-      "from": "cli.py",
-      "to": "integrations/github_pr.py",
-      "type": "relates"
+      "from": "agent_monitoring/history.py",
+      "to": "config/tenants.example.json",
+      "type": "usage"
     },
     {
-      "from": "cli.py",
-      "to": "integrations/github_pr.py",
-      "type": "relates"
+      "from": "agent_monitoring/history.py",
+      "to": "github_action/action.yml",
+      "type": "usage"
     },
     {
-      "from": "cli.py",
-      "to": "integrations/github_pr.py",
-      "type": "relates"
+      "from": "agent_monitoring/history.py",
+      "to": "pyproject.toml",
+      "type": "usage"
     },
     {
-      "from": "cli.py",
-      "to": "models/client.py",
-      "type": "relates"
+      "from": "agent_monitoring/history.py",
+      "to": "tests/agent_monitoring/test_db.py",
+      "type": "usage"
     },
     {
-      "from": "cli.py",
-      "to": "models/client.py",
-      "type": "relates"
+      "from": "agent_monitoring/instrumentation.py",
+      "to": "agent_core/context/context_bus.py",
+      "type": "calls"
     },
     {
-      "from": "cli_config.py",
-      "to": "cli_config.py",
-      "type": "relates"
+      "from": "agent_monitoring/instrumentation.py",
+      "to": "agent_monitoring/db_sqlite.py",
+      "type": "calls"
     },
     {
-      "from": "cli_config.py",
-      "to": "cli_config.py",
-      "type": "relates"
+      "from": "agent_monitoring/instrumentation.py",
+      "to": "agent_monitoring/history.py",
+      "type": "calls"
     },
     {
-      "from": "cli_config.py",
-      "to": "cli_config.py",
-      "type": "relates"
+      "from": "agent_monitoring/instrumentation.py",
+      "to": "config/config.example.json",
+      "type": "usage"
     },
     {
-      "from": "cli_config.py",
-      "to": "cli_config.py",
-      "type": "relates"
+      "from": "agent_monitoring/instrumentation.py",
+      "to": "config/tenants.example.json",
+      "type": "usage"
     },
     {
-      "from": "cli_config.py",
-      "to": "cli_config.py",
-      "type": "relates"
+      "from": "agent_monitoring/instrumentation.py",
+      "to": "pyproject.toml",
+      "type": "usage"
     },
     {
-      "from": "cli_config.py",
-      "to": "cli_config.py",
-      "type": "relates"
+      "from": "agent_monitoring/instrumentation.py",
+      "to": "tests/agent_monitoring/test_db.py",
+      "type": "usage"
     },
     {
-      "from": "cli_config.py",
-      "to": "cli_config.py",
-      "type": "relates"
+      "from": "agent_monitoring/notifications.py",
+      "to": "agent_core/integrations/slack.py",
+      "type": "calls"
     },
     {
-      "from": "cli_config.py",
-      "to": "cli_config.py",
-      "type": "relates"
+      "from": "agent_monitoring/notifications.py",
+      "to": "tests/agent_monitoring/test_api.py",
+      "type": "usage"
     },
     {
-      "from": "cli_config.py",
-      "to": "cli_config.py",
-      "type": "relates"
+      "from": "agent_monitoring/notifications.py",
+      "to": "tests/agent_monitoring/test_notifications.py",
+      "type": "calls"
     },
     {
-      "from": "cli_config.py",
-      "to": "cli_config.py",
-      "type": "relates"
+      "from": "agent_monitoring/templates/base.html",
+      "to": "agent_monitoring/templates/approvals.html",
+      "type": "imports"
     },
     {
-      "from": "cli_config.py",
-      "to": "cli_config.py",
-      "type": "relates"
+      "from": "agent_monitoring/templates/base.html",
+      "to": "{}",
+      "type": "imports"
     },
     {
-      "from": "cli_config.py",
-      "to": "cli_config.py",
-      "type": "relates"
+      "from": "claude_plugin/skills/incident-learning/scripts/run_incident_learning.py",
+      "to": "agent_core/agents/feature_build.py",
+      "type": "calls"
     },
     {
-      "from": "cli_config.py",
-      "to": "models/client.py",
-      "type": "relates"
+      "from": "claude_plugin/skills/incident-learning/scripts/run_incident_learning.py",
+      "to": "agent_core/agents/incident_learning.py",
+      "type": "calls"
     },
     {
-      "from": "cli_config.py",
-      "to": "models/client.py",
-      "type": "relates"
+      "from": "claude_plugin/skills/incident-learning/scripts/run_incident_learning.py",
+      "to": "agent_core/context/context_bus.py",
+      "type": "calls"
     },
     {
-      "from": "cli_config.py",
-      "to": "models/providers.py",
-      "type": "relates"
+      "from": "claude_plugin/skills/incident-learning/scripts/run_incident_learning.py",
+      "to": "agent_core/secrets.py",
+      "type": "calls"
     },
     {
-      "from": "context/codebase_map.py",
-      "to": "agent_core/basemodel",
-      "type": "relates"
+      "from": "claude_plugin/skills/incident-learning/scripts/run_incident_learning.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "imports"
     },
     {
-      "from": "context/codebase_map.py",
-      "to": "agent_core/basemodel",
-      "type": "relates"
+      "from": "claude_plugin/skills/incident-learning/scripts/run_incident_learning.py",
+      "to": "config/config.example.json",
+      "type": "usage"
     },
     {
-      "from": "context/codebase_map.py",
-      "to": "agent_core/basemodel",
-      "type": "relates"
+      "from": "claude_plugin/skills/product-understanding/scripts/run_pu.py",
+      "to": "agent_core/agents/feature_build.py",
+      "type": "calls"
     },
     {
-      "from": "context/codebase_map.py",
-      "to": "agent_core/basemodel",
-      "type": "relates"
+      "from": "claude_plugin/skills/product-understanding/scripts/run_pu.py",
+      "to": "agent_core/agents/product_understanding.py",
+      "type": "calls"
     },
     {
-      "from": "context/codebase_map.py",
-      "to": "context/codebase_map.py",
-      "type": "relates"
+      "from": "claude_plugin/skills/product-understanding/scripts/run_pu.py",
+      "to": "agent_core/context/context_bus.py",
+      "type": "calls"
     },
     {
-      "from": "context/codebase_map.py",
-      "to": "context/codebase_map.py",
-      "type": "relates"
+      "from": "claude_plugin/skills/product-understanding/scripts/run_pu.py",
+      "to": "agent_core/secrets.py",
+      "type": "calls"
     },
     {
-      "from": "context/codebase_map.py",
-      "to": "context/codebase_map.py",
-      "type": "relates"
+      "from": "claude_plugin/skills/product-understanding/scripts/run_pu.py",
+      "to": "config/config.example.json",
+      "type": "usage"
     },
     {
-      "from": "context/codebase_map.py",
-      "to": "context/codebase_map.py",
-      "type": "relates"
+      "from": "cloud_deployment/agent_serverless/adapters/aws_lambda.py",
+      "to": "cloud_deployment/agent_serverless/adapters/azure_functions.py",
+      "type": "calls"
     },
     {
-      "from": "context/codebase_map.py",
-      "to": "context/codebase_map.py",
-      "type": "relates"
+      "from": "cloud_deployment/agent_serverless/adapters/aws_lambda.py",
+      "to": "cloud_deployment/pyproject.toml",
+      "type": "usage"
     },
     {
-      "from": "context/codebase_map.py",
-      "to": "context/codebase_map.py",
-      "type": "relates"
+      "from": "cloud_deployment/agent_serverless/adapters/aws_lambda.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "imports"
     },
     {
-      "from": "context/codebase_map.py",
-      "to": "context/codebase_map.py",
-      "type": "relates"
+      "from": "cloud_deployment/agent_serverless/adapters/azure_functions.py",
+      "to": "agent_core/cli_config.py",
+      "type": "calls"
     },
     {
-      "from": "context/codebase_map.py",
-      "to": "context/codebase_map.py",
-      "type": "relates"
+      "from": "cloud_deployment/agent_serverless/adapters/azure_functions.py",
+      "to": "agent_core/integrations/github_api.py",
+      "type": "calls"
     },
     {
-      "from": "context/codebase_map.py",
-      "to": "context/codebase_map.py",
-      "type": "relates"
+      "from": "cloud_deployment/agent_serverless/adapters/azure_functions.py",
+      "to": "agent_core/integrations/github_app.py",
+      "type": "calls"
     },
     {
-      "from": "context/codebase_map.py",
-      "to": "context/codebase_map.py",
-      "type": "relates"
+      "from": "cloud_deployment/agent_serverless/adapters/azure_functions.py",
+      "to": "agent_core/models/client.py",
+      "type": "calls"
     },
     {
-      "from": "context/codebase_map.py",
-      "to": "context/codebase_map.py",
-      "type": "relates"
+      "from": "cloud_deployment/agent_serverless/adapters/azure_functions.py",
+      "to": "agent_core/pipeline.py",
+      "type": "calls"
     },
     {
-      "from": "context/codebase_map.py",
-      "to": "context/codebase_map.py",
-      "type": "relates"
+      "from": "cloud_deployment/agent_serverless/adapters/azure_functions.py",
+      "to": "agent_core/secrets.py",
+      "type": "calls"
     },
     {
-      "from": "context/codebase_map.py",
-      "to": "context/codebase_map.py",
-      "type": "relates"
+      "from": "cloud_deployment/agent_serverless/adapters/azure_functions.py",
+      "to": "agent_core/tenant_registry.py",
+      "type": "calls"
     },
     {
-      "from": "context/codebase_map.py",
-      "to": "context/codebase_map.py",
-      "type": "relates"
+      "from": "cloud_deployment/agent_serverless/adapters/azure_functions.py",
+      "to": "agent_monitoring/history.py",
+      "type": "calls"
     },
     {
-      "from": "context/codebase_map.py",
-      "to": "context/codebase_map.py",
-      "type": "relates"
+      "from": "cloud_deployment/agent_serverless/adapters/azure_functions.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "imports"
     },
     {
-      "from": "context/codebase_map.py",
-      "to": "context/codebase_map.py",
-      "type": "relates"
+      "from": "cloud_deployment/agent_serverless/adapters/azure_functions.py",
+      "to": "config/config.example.json",
+      "type": "usage"
     },
     {
-      "from": "context/codebase_map.py",
-      "to": "context/codebase_map.py",
-      "type": "relates"
+      "from": "cloud_deployment/agent_serverless/adapters/azure_functions.py",
+      "to": "config/tenants.example.json",
+      "type": "usage"
     },
     {
-      "from": "context/codebase_map.py",
-      "to": "context/codebase_map.py",
-      "type": "relates"
+      "from": "cloud_deployment/agent_serverless/adapters/azure_functions.py",
+      "to": "pyproject.toml",
+      "type": "usage"
     },
     {
-      "from": "context/codebase_map.py",
-      "to": "context/codebase_map.py",
-      "type": "relates"
+      "from": "cloud_deployment/agent_serverless/adapters/azure_functions.py",
+      "to": "tests/agent_monitoring/test_api.py",
+      "type": "usage"
     },
     {
-      "from": "context/codebase_map.py",
-      "to": "context/codebase_map.py",
-      "type": "relates"
+      "from": "cloud_deployment/agent_serverless/adapters/gcp_functions.py",
+      "to": "agent_monitoring/frontend/src/api.ts",
+      "type": "usage"
     },
     {
-      "from": "context/codebase_map.py",
-      "to": "context/codebase_map.py",
-      "type": "relates"
+      "from": "cloud_deployment/agent_serverless/adapters/gcp_functions.py",
+      "to": "cloud_deployment/agent_serverless/adapters/aws_lambda.py",
+      "type": "usage"
     },
     {
-      "from": "context/codebase_map.py",
-      "to": "context/codebase_map.py",
-      "type": "relates"
+      "from": "cloud_deployment/agent_serverless/adapters/gcp_functions.py",
+      "to": "cloud_deployment/agent_serverless/adapters/azure_functions.py",
+      "type": "calls"
     },
     {
-      "from": "context/codebase_map.py",
-      "to": "context/codebase_map.py",
-      "type": "relates"
+      "from": "cloud_deployment/agent_serverless/adapters/gcp_functions.py",
+      "to": "cloud_deployment/agent_serverless/gcp_local_runner.py",
+      "type": "calls"
     },
     {
-      "from": "context/codebase_map.py",
-      "to": "context/codebase_map.py",
-      "type": "relates"
+      "from": "cloud_deployment/agent_serverless/adapters/gcp_functions.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "imports"
     },
     {
-      "from": "context/codebase_map.py",
-      "to": "context/codebase_map.py",
-      "type": "relates"
+      "from": "cloud_deployment/agent_serverless/aws_local_runner.py",
+      "to": "cloud_deployment/agent_serverless/adapters/aws_lambda.py",
+      "type": "calls"
     },
     {
-      "from": "context/codebase_map.py",
-      "to": "context/codebase_map.py",
-      "type": "relates"
+      "from": "cloud_deployment/agent_serverless/aws_local_runner.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "imports"
     },
     {
-      "from": "context/codebase_map.py",
-      "to": "context/codebase_map.py",
-      "type": "relates"
+      "from": "cloud_deployment/agent_serverless/gcp_local_runner.py",
+      "to": "agent_monitoring/frontend/src/api.ts",
+      "type": "usage"
     },
     {
-      "from": "context/codebase_map.py",
-      "to": "context/codebase_map.py",
-      "type": "relates"
+      "from": "cloud_deployment/agent_serverless/gcp_local_runner.py",
+      "to": "cloud_deployment/agent_serverless/adapters/gcp_functions.py",
+      "type": "calls"
     },
     {
-      "from": "context/codebase_map.py",
-      "to": "context/codebase_map.py",
-      "type": "relates"
+      "from": "cloud_deployment/agent_serverless/gcp_local_runner.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "imports"
     },
     {
-      "from": "context/codebase_map.py",
-      "to": "context/codebase_map.py",
-      "type": "relates"
+      "from": "cloud_deployment/agent_serverless/local_runner.py",
+      "to": "cloud_deployment/agent_serverless/adapters/aws_lambda.py",
+      "type": "usage"
     },
     {
-      "from": "context/codebase_map.py",
-      "to": "context/codebase_map.py",
-      "type": "relates"
+      "from": "cloud_deployment/agent_serverless/local_runner.py",
+      "to": "cloud_deployment/agent_serverless/adapters/azure_functions.py",
+      "type": "calls"
     },
     {
-      "from": "context/codebase_map.py",
-      "to": "context/codebase_map.py",
-      "type": "relates"
+      "from": "cloud_deployment/agent_serverless/local_runner.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "imports"
     },
     {
-      "from": "context/codebase_map.py",
-      "to": "context/codebase_map.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/bridge/contextBuilder.ts",
+      "to": "codeBaseKnowledgeGraph/src/graph/store.ts",
+      "type": "imports"
     },
     {
-      "from": "context/codebase_map.py",
-      "to": "context/codebase_map.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/bridge/contextBuilder.ts",
+      "to": "codeBaseKnowledgeGraph/src/graph/types.ts",
+      "type": "imports"
     },
     {
-      "from": "context/context_bus.py",
-      "to": "agent_core/basemodel",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/bridge/contextBuilder.ts",
+      "to": "codeBaseKnowledgeGraph/src/ui/impactPanel.ts",
+      "type": "usage"
     },
     {
-      "from": "context/context_bus.py",
-      "to": "agent_core/basemodel",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/bridge/contextBuilder.ts",
+      "to": "codebase-map.json",
+      "type": "usage"
     },
     {
-      "from": "context/context_bus.py",
-      "to": "context/context_bus.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/bridge/contextBuilder.ts",
+      "to": "config/config.example.json",
+      "type": "usage"
     },
     {
-      "from": "context/context_bus.py",
-      "to": "context/context_bus.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/bridge/contextBuilder.ts",
+      "to": "scripts/codebase_memory_to_codebase_map.py",
+      "type": "usage"
     },
     {
-      "from": "context/context_bus.py",
-      "to": "context/context_bus.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/bridge/llmClient.ts",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "usage"
     },
     {
-      "from": "context/context_bus.py",
-      "to": "context/context_bus.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/bridge/llmClient.ts",
+      "to": "codeBaseKnowledgeGraph/src/config.ts",
+      "type": "imports"
     },
     {
-      "from": "context/context_bus.py",
-      "to": "context/context_bus.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/bridge/llmClient.ts",
+      "to": "config/config.example.json",
+      "type": "usage"
     },
     {
-      "from": "context/context_bus.py",
-      "to": "context/context_bus.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/bridge/operationContext.ts",
+      "to": "agent_core/orchestrator.py",
+      "type": "usage"
     },
     {
-      "from": "context/context_bus.py",
-      "to": "context/context_bus.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/bridge/operationContext.ts",
+      "to": "codeBaseKnowledgeGraph/src/bridge/llmClient.ts",
+      "type": "imports"
     },
     {
-      "from": "docker/action.yml",
-      "to": "action.yml",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/bridge/operationContext.ts",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "usage"
     },
     {
-      "from": "docker/action.yml",
-      "to": "action.yml",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/bridge/operationContext.ts",
+      "to": "codeBaseKnowledgeGraph/src/extension.ts",
+      "type": "usage"
     },
     {
-      "from": "docker/entrypoint.sh",
-      "to": "docker/entrypoint.sh",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/bridge/operationContext.ts",
+      "to": "codeBaseKnowledgeGraph/src/graph/store.ts",
+      "type": "imports"
     },
     {
-      "from": "docker/entrypoint.sh",
-      "to": "docker/entrypoint.sh",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/bridge/operationContext.ts",
+      "to": "codeBaseKnowledgeGraph/src/graph/types.ts",
+      "type": "calls"
     },
     {
-      "from": "docker/entrypoint.sh",
-      "to": "docker/entrypoint.sh",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/bridge/operationContext.ts",
+      "to": "codeBaseKnowledgeGraph/src/ui/impactPanel.ts",
+      "type": "usage"
     },
     {
-      "from": "docker/entrypoint.sh",
-      "to": "docker/entrypoint.sh",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/bridge/operationContext.ts",
+      "to": "codebase-map.json",
+      "type": "usage"
     },
     {
-      "from": "git_context.py",
-      "to": "git_context.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/bridge/operationContext.ts",
+      "to": "config/config.example.json",
+      "type": "usage"
     },
     {
-      "from": "git_context.py",
-      "to": "git_context.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/bridge/queryService.ts",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "usage"
     },
     {
-      "from": "git_context.py",
-      "to": "git_context.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/bridge/queryService.ts",
+      "to": "codeBaseKnowledgeGraph/src/graph/store.ts",
+      "type": "imports"
     },
     {
-      "from": "git_context.py",
-      "to": "git_context.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/bridge/queryService.ts",
+      "to": "codeBaseKnowledgeGraph/src/graph/types.ts",
+      "type": "imports"
     },
     {
-      "from": "git_context.py",
-      "to": "git_context.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/bridge/queryService.ts",
+      "to": "codeBaseKnowledgeGraph/src/ui/impactPanel.ts",
+      "type": "usage"
     },
     {
-      "from": "git_context.py",
-      "to": "git_context.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "to": "agent_core/secrets.py",
+      "type": "calls"
     },
     {
-      "from": "git_context.py",
-      "to": "git_context.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "to": "codeBaseKnowledgeGraph/src/bridge/contextBuilder.ts",
+      "type": "calls"
     },
     {
-      "from": "git_context.py",
-      "to": "git_context.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "to": "codeBaseKnowledgeGraph/src/bridge/llmClient.ts",
+      "type": "imports"
     },
     {
-      "from": "git_context.py",
-      "to": "git_context.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "to": "codeBaseKnowledgeGraph/src/bridge/operationContext.ts",
+      "type": "calls"
     },
     {
-      "from": "git_context.py",
-      "to": "git_context.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "to": "codeBaseKnowledgeGraph/src/bridge/queryService.ts",
+      "type": "imports"
     },
     {
-      "from": "git_context.py",
-      "to": "git_context.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "to": "codeBaseKnowledgeGraph/src/extension.ts",
+      "type": "usage"
     },
     {
-      "from": "git_context.py",
-      "to": "git_context.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "to": "codeBaseKnowledgeGraph/src/graph/store.ts",
+      "type": "imports"
     },
     {
-      "from": "git_context.py",
-      "to": "git_context.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "to": "codebase-map.json",
+      "type": "usage"
     },
     {
-      "from": "git_context.py",
-      "to": "git_context.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "to": "config/config.example.json",
+      "type": "usage"
     },
     {
-      "from": "git_context.py",
-      "to": "git_context.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/config.ts",
+      "to": "config/config.example.json",
+      "type": "usage"
     },
     {
-      "from": "git_context.py",
-      "to": "git_context.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/extension.ts",
+      "to": "codeBaseKnowledgeGraph/src/bridge/contextBuilder.ts",
+      "type": "calls"
     },
     {
-      "from": "git_context.py",
-      "to": "git_context.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/extension.ts",
+      "to": "codeBaseKnowledgeGraph/src/bridge/llmClient.ts",
+      "type": "calls"
     },
     {
-      "from": "git_context.py",
-      "to": "git_context.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/extension.ts",
+      "to": "codeBaseKnowledgeGraph/src/bridge/operationContext.ts",
+      "type": "calls"
     },
     {
-      "from": "git_context.py",
-      "to": "git_context.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/extension.ts",
+      "to": "codeBaseKnowledgeGraph/src/bridge/queryService.ts",
+      "type": "calls"
     },
     {
-      "from": "git_context.py",
-      "to": "git_context.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/extension.ts",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "calls"
     },
     {
-      "from": "git_context.py",
-      "to": "git_context.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/extension.ts",
+      "to": "codeBaseKnowledgeGraph/src/config.ts",
+      "type": "calls"
     },
     {
-      "from": "git_context.py",
-      "to": "git_context.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/extension.ts",
+      "to": "codeBaseKnowledgeGraph/src/graph/store.ts",
+      "type": "calls"
     },
     {
-      "from": "git_context.py",
-      "to": "git_context.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/extension.ts",
+      "to": "codeBaseKnowledgeGraph/src/graph/types.ts",
+      "type": "calls"
     },
     {
-      "from": "git_context.py",
-      "to": "git_context.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/extension.ts",
+      "to": "codeBaseKnowledgeGraph/src/ingestion/azureDevOpsSync.ts",
+      "type": "calls"
     },
     {
-      "from": "git_context.py",
-      "to": "git_context.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/extension.ts",
+      "to": "codeBaseKnowledgeGraph/src/ingestion/buildIngester.ts",
+      "type": "calls"
     },
     {
-      "from": "git_context.py",
-      "to": "git_context.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/extension.ts",
+      "to": "codeBaseKnowledgeGraph/src/ingestion/commitClassifier.ts",
+      "type": "calls"
     },
     {
-      "from": "git_context.py",
-      "to": "git_context.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/extension.ts",
+      "to": "codeBaseKnowledgeGraph/src/ingestion/confluenceSync.ts",
+      "type": "calls"
     },
     {
-      "from": "git_context.py",
-      "to": "git_context.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/extension.ts",
+      "to": "codeBaseKnowledgeGraph/src/ingestion/contractIngester.ts",
+      "type": "calls"
     },
     {
-      "from": "git_context.py",
-      "to": "git_context.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/extension.ts",
+      "to": "codeBaseKnowledgeGraph/src/ingestion/coordinator.ts",
+      "type": "calls"
     },
     {
-      "from": "git_context.py",
-      "to": "git_context.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/extension.ts",
+      "to": "codeBaseKnowledgeGraph/src/ingestion/documentIngester.ts",
+      "type": "calls"
     },
     {
-      "from": "git_context.py",
-      "to": "git_context.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/extension.ts",
+      "to": "codeBaseKnowledgeGraph/src/ingestion/gitIngester.ts",
+      "type": "calls"
     },
     {
-      "from": "git_context.py",
-      "to": "git_context.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/extension.ts",
+      "to": "codeBaseKnowledgeGraph/src/ingestion/ideSessionIngester.ts",
+      "type": "calls"
     },
     {
-      "from": "git_context.py",
-      "to": "git_context.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/extension.ts",
+      "to": "codeBaseKnowledgeGraph/src/ingestion/symbolIngester.ts",
+      "type": "calls"
     },
     {
-      "from": "git_context.py",
-      "to": "git_context.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/extension.ts",
+      "to": "codeBaseKnowledgeGraph/src/ui/contextPanel.ts",
+      "type": "calls"
     },
     {
-      "from": "git_context.py",
-      "to": "git_context.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/extension.ts",
+      "to": "codeBaseKnowledgeGraph/src/ui/hoverProvider.ts",
+      "type": "calls"
     },
     {
-      "from": "git_context.py",
-      "to": "git_context.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/extension.ts",
+      "to": "codeBaseKnowledgeGraph/src/ui/impactPanel.ts",
+      "type": "calls"
     },
     {
-      "from": "graphify_to_codebase_map.py",
-      "to": "graphify_to_codebase_map.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/extension.ts",
+      "to": "codeBaseKnowledgeGraph/src/ui/sessionSidebar.ts",
+      "type": "calls"
     },
     {
-      "from": "graphify_to_codebase_map.py",
-      "to": "graphify_to_codebase_map.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/extension.ts",
+      "to": "codebase-map.json",
+      "type": "usage"
     },
     {
-      "from": "graphify_to_codebase_map.py",
-      "to": "graphify_to_codebase_map.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/graph/store.ts",
+      "to": "codeBaseKnowledgeGraph/src/graph/types.ts",
+      "type": "calls"
     },
     {
-      "from": "graphify_to_codebase_map.py",
-      "to": "graphify_to_codebase_map.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/graph/store.ts",
+      "to": "codeBaseKnowledgeGraph/src/ui/impactPanel.ts",
+      "type": "usage"
     },
     {
-      "from": "graphify_to_codebase_map.py",
-      "to": "graphify_to_codebase_map.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/graph/store.ts",
+      "to": "codebase-map.json",
+      "type": "usage"
     },
     {
-      "from": "graphify_to_codebase_map.py",
-      "to": "graphify_to_codebase_map.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/graph/types.ts",
+      "to": "codebase-map.json",
+      "type": "usage"
     },
     {
-      "from": "graphify_to_codebase_map.py",
-      "to": "graphify_to_codebase_map.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ingestion/azureDevOpsSync.ts",
+      "to": "codeBaseKnowledgeGraph/src/config.ts",
+      "type": "imports"
     },
     {
-      "from": "graphify_to_codebase_map.py",
-      "to": "graphify_to_codebase_map.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ingestion/azureDevOpsSync.ts",
+      "to": "codeBaseKnowledgeGraph/src/extension.ts",
+      "type": "usage"
     },
     {
-      "from": "graphify_to_codebase_map.py",
-      "to": "graphify_to_codebase_map.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ingestion/azureDevOpsSync.ts",
+      "to": "codeBaseKnowledgeGraph/src/graph/store.ts",
+      "type": "imports"
     },
     {
-      "from": "graphify_to_codebase_map.py",
-      "to": "graphify_to_codebase_map.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ingestion/azureDevOpsSync.ts",
+      "to": "codeBaseKnowledgeGraph/src/graph/types.ts",
+      "type": "calls"
     },
     {
-      "from": "graphify_to_codebase_map.py",
-      "to": "graphify_to_codebase_map.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ingestion/buildIngester.ts",
+      "to": "codeBaseKnowledgeGraph/src/graph/store.ts",
+      "type": "imports"
     },
     {
-      "from": "graphify_to_codebase_map.py",
-      "to": "graphify_to_codebase_map.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ingestion/buildIngester.ts",
+      "to": "codeBaseKnowledgeGraph/src/graph/types.ts",
+      "type": "calls"
     },
     {
-      "from": "graphify_to_codebase_map.py",
-      "to": "graphify_to_codebase_map.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ingestion/commitClassifier.ts",
+      "to": "codeBaseKnowledgeGraph/src/bridge/llmClient.ts",
+      "type": "imports"
     },
     {
-      "from": "graphify_to_codebase_map.py",
-      "to": "graphify_to_codebase_map.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ingestion/commitClassifier.ts",
+      "to": "codeBaseKnowledgeGraph/src/graph/store.ts",
+      "type": "imports"
     },
     {
-      "from": "graphify_to_codebase_map.py",
-      "to": "graphify_to_codebase_map.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ingestion/commitClassifier.ts",
+      "to": "codeBaseKnowledgeGraph/src/graph/types.ts",
+      "type": "imports"
     },
     {
-      "from": "graphify_to_codebase_map.py",
-      "to": "graphify_to_codebase_map.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ingestion/commitClassifier.ts",
+      "to": "codeBaseKnowledgeGraph/src/ingestion/ideSessionIngester.ts",
+      "type": "usage"
     },
     {
-      "from": "graphify_to_codebase_map.py",
-      "to": "graphify_to_codebase_map.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ingestion/commitClassifier.ts",
+      "to": "config/config.example.json",
+      "type": "usage"
     },
     {
-      "from": "graphify_to_codebase_map.py",
-      "to": "graphify_to_codebase_map.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ingestion/confluenceSync.ts",
+      "to": "codeBaseKnowledgeGraph/src/config.ts",
+      "type": "imports"
     },
     {
-      "from": "graphify_to_codebase_map.py",
-      "to": "graphify_to_codebase_map.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ingestion/confluenceSync.ts",
+      "to": "codeBaseKnowledgeGraph/src/graph/store.ts",
+      "type": "imports"
     },
     {
-      "from": "graphify_to_codebase_map.py",
-      "to": "graphify_to_codebase_map.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ingestion/confluenceSync.ts",
+      "to": "codeBaseKnowledgeGraph/src/ingestion/documentIngester.ts",
+      "type": "imports"
     },
     {
-      "from": "integrations/__init__.py",
-      "to": "integrations/__init__.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ingestion/contractIngester.ts",
+      "to": "codeBaseKnowledgeGraph/src/bridge/queryService.ts",
+      "type": "imports"
     },
     {
-      "from": "integrations/github_api.py",
-      "to": "integrations/github_api.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ingestion/contractIngester.ts",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "usage"
     },
     {
-      "from": "integrations/github_api.py",
-      "to": "integrations/github_api.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ingestion/contractIngester.ts",
+      "to": "codeBaseKnowledgeGraph/src/extension.ts",
+      "type": "usage"
     },
     {
-      "from": "integrations/github_api.py",
-      "to": "integrations/github_api.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ingestion/contractIngester.ts",
+      "to": "codeBaseKnowledgeGraph/src/graph/store.ts",
+      "type": "calls"
     },
     {
-      "from": "integrations/github_api.py",
-      "to": "integrations/github_api.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ingestion/contractIngester.ts",
+      "to": "codeBaseKnowledgeGraph/src/graph/types.ts",
+      "type": "calls"
     },
     {
-      "from": "integrations/github_api.py",
-      "to": "integrations/github_api.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ingestion/contractIngester.ts",
+      "to": "codebase-map.json",
+      "type": "usage"
     },
     {
-      "from": "integrations/github_api.py",
-      "to": "integrations/github_api.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ingestion/coordinator.ts",
+      "to": "codeBaseKnowledgeGraph/src/ingestion/contractIngester.ts",
+      "type": "imports"
     },
     {
-      "from": "integrations/github_api.py",
-      "to": "integrations/github_api.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ingestion/coordinator.ts",
+      "to": "codeBaseKnowledgeGraph/src/ingestion/documentIngester.ts",
+      "type": "imports"
     },
     {
-      "from": "integrations/github_api.py",
-      "to": "integrations/github_api.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ingestion/coordinator.ts",
+      "to": "codeBaseKnowledgeGraph/src/ingestion/symbolIngester.ts",
+      "type": "imports"
     },
     {
-      "from": "integrations/github_api.py",
-      "to": "integrations/github_api.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ingestion/documentIngester.ts",
+      "to": "agent_core/secrets.py",
+      "type": "calls"
     },
     {
-      "from": "integrations/github_api.py",
-      "to": "integrations/github_pr.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ingestion/documentIngester.ts",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "usage"
     },
     {
-      "from": "integrations/github_app.py",
-      "to": "integrations/github_app.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ingestion/documentIngester.ts",
+      "to": "codeBaseKnowledgeGraph/src/graph/store.ts",
+      "type": "imports"
     },
     {
-      "from": "integrations/github_app.py",
-      "to": "integrations/github_app.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ingestion/documentIngester.ts",
+      "to": "codeBaseKnowledgeGraph/src/graph/types.ts",
+      "type": "calls"
     },
     {
-      "from": "integrations/github_app.py",
-      "to": "integrations/github_app.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ingestion/documentIngester.ts",
+      "to": "codeBaseKnowledgeGraph/src/ingestion/contractIngester.ts",
+      "type": "calls"
     },
     {
-      "from": "integrations/github_app.py",
-      "to": "integrations/github_app.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ingestion/documentIngester.ts",
+      "to": "codebase-map.json",
+      "type": "usage"
     },
     {
-      "from": "integrations/github_app.py",
-      "to": "integrations/github_app.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ingestion/gitIngester.ts",
+      "to": "agent_core/secrets.py",
+      "type": "calls"
     },
     {
-      "from": "integrations/github_pr.py",
-      "to": "integrations/github_pr.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ingestion/gitIngester.ts",
+      "to": "codeBaseKnowledgeGraph/src/graph/store.ts",
+      "type": "imports"
     },
     {
-      "from": "integrations/github_pr.py",
-      "to": "integrations/github_pr.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ingestion/gitIngester.ts",
+      "to": "codeBaseKnowledgeGraph/src/graph/types.ts",
+      "type": "calls"
     },
     {
-      "from": "integrations/github_pr.py",
-      "to": "integrations/github_pr.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ingestion/gitIngester.ts",
+      "to": "codeBaseKnowledgeGraph/src/ui/impactPanel.ts",
+      "type": "usage"
     },
     {
-      "from": "integrations/github_pr.py",
-      "to": "integrations/github_pr.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ingestion/gitIngester.ts",
+      "to": "codebase-map.json",
+      "type": "usage"
     },
     {
-      "from": "integrations/github_pr.py",
-      "to": "integrations/github_pr.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ingestion/ideSessionIngester.ts",
+      "to": "codebase-map.json",
+      "type": "usage"
     },
     {
-      "from": "integrations/github_pr.py",
-      "to": "integrations/github_pr.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ingestion/symbolIngester.ts",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "usage"
     },
     {
-      "from": "integrations/github_pr.py",
-      "to": "integrations/github_pr.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ingestion/symbolIngester.ts",
+      "to": "codeBaseKnowledgeGraph/src/graph/store.ts",
+      "type": "imports"
     },
     {
-      "from": "integrations/github_pr.py",
-      "to": "integrations/github_pr.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ingestion/symbolIngester.ts",
+      "to": "codeBaseKnowledgeGraph/src/graph/types.ts",
+      "type": "calls"
     },
     {
-      "from": "integrations/github_pr.py",
-      "to": "integrations/github_pr.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ingestion/symbolIngester.ts",
+      "to": "codebase-map.json",
+      "type": "usage"
     },
     {
-      "from": "integrations/github_pr.py",
-      "to": "integrations/github_pr.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ui/contextPanel.ts",
+      "to": "codeBaseKnowledgeGraph/src/bridge/llmClient.ts",
+      "type": "imports"
     },
     {
-      "from": "integrations/github_pr.py",
-      "to": "integrations/github_pr.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ui/contextPanel.ts",
+      "to": "codeBaseKnowledgeGraph/src/bridge/operationContext.ts",
+      "type": "calls"
     },
     {
-      "from": "integrations/github_pr.py",
-      "to": "integrations/github_pr.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ui/contextPanel.ts",
+      "to": "codeBaseKnowledgeGraph/src/graph/store.ts",
+      "type": "imports"
     },
     {
-      "from": "integrations/github_pr.py",
-      "to": "integrations/github_pr.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ui/contextPanel.ts",
+      "to": "codeBaseKnowledgeGraph/src/ingestion/ideSessionIngester.ts",
+      "type": "imports"
     },
     {
-      "from": "integrations/github_pr.py",
-      "to": "integrations/github_pr.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ui/contextPanel.ts",
+      "to": "config/config.example.json",
+      "type": "usage"
     },
     {
-      "from": "integrations/github_pr.py",
-      "to": "integrations/github_pr.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ui/hoverProvider.ts",
+      "to": "codeBaseKnowledgeGraph/src/bridge/queryService.ts",
+      "type": "imports"
     },
     {
-      "from": "integrations/github_pr.py",
-      "to": "integrations/github_pr.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ui/hoverProvider.ts",
+      "to": "codeBaseKnowledgeGraph/src/extension.ts",
+      "type": "usage"
     },
     {
-      "from": "integrations/github_pr.py",
-      "to": "integrations/github_pr.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ui/hoverProvider.ts",
+      "to": "codeBaseKnowledgeGraph/src/graph/store.ts",
+      "type": "imports"
     },
     {
-      "from": "integrations/github_pr.py",
-      "to": "integrations/github_pr.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ui/hoverProvider.ts",
+      "to": "codeBaseKnowledgeGraph/src/graph/types.ts",
+      "type": "imports"
     },
     {
-      "from": "integrations/github_pr.py",
-      "to": "integrations/github_pr.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ui/hoverProvider.ts",
+      "to": "codeBaseKnowledgeGraph/src/ui/sessionSidebar.ts",
+      "type": "usage"
     },
     {
-      "from": "integrations/github_pr.py",
-      "to": "integrations/github_pr.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ui/hoverProvider.ts",
+      "to": "codebase-map.json",
+      "type": "usage"
     },
     {
-      "from": "integrations/github_pr.py",
-      "to": "integrations/github_pr.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ui/impactPanel.ts",
+      "to": "codeBaseKnowledgeGraph/src/bridge/queryService.ts",
+      "type": "imports"
     },
     {
-      "from": "integrations/github_pr.py",
-      "to": "integrations/github_pr.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ui/impactPanel.ts",
+      "to": "codeBaseKnowledgeGraph/src/extension.ts",
+      "type": "usage"
     },
     {
-      "from": "local_runner.py",
-      "to": "adapters/azure_functions.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ui/impactPanel.ts",
+      "to": "codeBaseKnowledgeGraph/src/graph/store.ts",
+      "type": "imports"
     },
     {
-      "from": "local_runner.py",
-      "to": "local_runner.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ui/impactPanel.ts",
+      "to": "codeBaseKnowledgeGraph/src/graph/types.ts",
+      "type": "imports"
     },
     {
-      "from": "models/client.py",
-      "to": "agent_core/basemodel",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ui/impactPanel.ts",
+      "to": "scripts/codebase_memory_to_codebase_map.py",
+      "type": "usage"
     },
     {
-      "from": "models/client.py",
-      "to": "models/client.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ui/sessionSidebar.ts",
+      "to": "codeBaseKnowledgeGraph/src/bridge/queryService.ts",
+      "type": "imports"
     },
     {
-      "from": "models/client.py",
-      "to": "models/client.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ui/sessionSidebar.ts",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "usage"
     },
     {
-      "from": "models/client.py",
-      "to": "models/client.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ui/sessionSidebar.ts",
+      "to": "codeBaseKnowledgeGraph/src/extension.ts",
+      "type": "usage"
     },
     {
-      "from": "models/client.py",
-      "to": "models/client.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ui/sessionSidebar.ts",
+      "to": "codeBaseKnowledgeGraph/src/graph/store.ts",
+      "type": "imports"
     },
     {
-      "from": "models/client.py",
-      "to": "models/client.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ui/sessionSidebar.ts",
+      "to": "codeBaseKnowledgeGraph/src/graph/types.ts",
+      "type": "imports"
     },
     {
-      "from": "models/client.py",
-      "to": "models/client.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ui/sessionSidebar.ts",
+      "to": "codeBaseKnowledgeGraph/src/ingestion/ideSessionIngester.ts",
+      "type": "imports"
     },
     {
-      "from": "models/client.py",
-      "to": "models/client.py",
-      "type": "relates"
+      "from": "codeBaseKnowledgeGraph/src/ui/sessionSidebar.ts",
+      "to": "pyproject.toml",
+      "type": "usage"
     },
     {
-      "from": "models/client.py",
-      "to": "models/client.py",
-      "type": "relates"
+      "from": "scripts/bootstrap_repo.py",
+      "to": "agent_core/secrets.py",
+      "type": "calls"
     },
     {
-      "from": "models/client.py",
-      "to": "models/client.py",
-      "type": "relates"
+      "from": "scripts/bootstrap_repo.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "imports"
     },
     {
-      "from": "models/client.py",
-      "to": "models/client.py",
-      "type": "relates"
+      "from": "scripts/bootstrap_repo.py",
+      "to": "codebase-map.json",
+      "type": "usage"
     },
     {
-      "from": "models/client.py",
-      "to": "models/client.py",
-      "type": "relates"
+      "from": "scripts/bootstrap_repo.py",
+      "to": "config/config.example.json",
+      "type": "usage"
     },
     {
-      "from": "models/client.py",
-      "to": "models/client.py",
-      "type": "relates"
+      "from": "scripts/bootstrap_repo.py",
+      "to": "tests/agent_core/test_integrations_connectors.py",
+      "type": "calls"
     },
     {
-      "from": "models/client.py",
-      "to": "models/client.py",
-      "type": "relates"
+      "from": "scripts/codebase_memory_to_codebase_map.py",
+      "to": "agent_core/secrets.py",
+      "type": "calls"
     },
     {
-      "from": "models/client.py",
-      "to": "models/client.py",
-      "type": "relates"
+      "from": "scripts/codebase_memory_to_codebase_map.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "imports"
     },
     {
-      "from": "models/client.py",
-      "to": "models/client.py",
-      "type": "relates"
+      "from": "scripts/codebase_memory_to_codebase_map.py",
+      "to": "codeBaseKnowledgeGraph/src/extension.ts",
+      "type": "usage"
     },
     {
-      "from": "models/client.py",
-      "to": "models/client.py",
-      "type": "relates"
+      "from": "scripts/codebase_memory_to_codebase_map.py",
+      "to": "codebase-map.json",
+      "type": "usage"
     },
     {
-      "from": "models/client.py",
-      "to": "models/client.py",
-      "type": "relates"
+      "from": "scripts/codebase_memory_to_codebase_map.py",
+      "to": "pyproject.toml",
+      "type": "usage"
     },
     {
-      "from": "models/client.py",
-      "to": "models/client.py",
-      "type": "relates"
+      "from": "scripts/graphify_to_codebase_map.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "imports"
     },
     {
-      "from": "models/client.py",
-      "to": "models/client.py",
-      "type": "relates"
+      "from": "scripts/graphify_to_codebase_map.py",
+      "to": "codeBaseKnowledgeGraph/src/ui/sessionSidebar.ts",
+      "type": "usage"
     },
     {
-      "from": "models/client.py",
-      "to": "models/client.py",
-      "type": "relates"
+      "from": "scripts/graphify_to_codebase_map.py",
+      "to": "codebase-map.json",
+      "type": "usage"
     },
     {
-      "from": "models/providers.py",
-      "to": "models/client.py",
-      "type": "relates"
+      "from": "scripts/hooks/docs_bridge_refresh.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "imports"
     },
     {
-      "from": "models/providers.py",
-      "to": "models/client.py",
-      "type": "relates"
+      "from": "scripts/hooks/docs_bridge_refresh.py",
+      "to": "codebase-map.json",
+      "type": "usage"
     },
     {
-      "from": "models/providers.py",
-      "to": "models/providers.py",
-      "type": "relates"
+      "from": "scripts/hooks/docs_sync_nudge.py",
+      "to": "agent_core/agents/feature_build.py",
+      "type": "calls"
     },
     {
-      "from": "models/providers.py",
-      "to": "models/providers.py",
-      "type": "relates"
+      "from": "scripts/hooks/docs_sync_nudge.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/contextBuilder.ts",
+      "type": "usage"
     },
     {
-      "from": "models/providers.py",
-      "to": "models/providers.py",
-      "type": "relates"
+      "from": "scripts/hooks/docs_sync_nudge.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "imports"
     },
     {
-      "from": "models/providers.py",
-      "to": "models/providers.py",
-      "type": "relates"
+      "from": "scripts/hooks/docs_sync_nudge.py",
+      "to": "codebase-map.json",
+      "type": "usage"
     },
     {
-      "from": "models/providers.py",
-      "to": "models/providers.py",
-      "type": "relates"
+      "from": "scripts/hooks/docs_sync_nudge.py",
+      "to": "scripts/codebase_memory_to_codebase_map.py",
+      "type": "usage"
     },
     {
-      "from": "models/providers.py",
-      "to": "models/providers.py",
-      "type": "relates"
+      "from": "scripts/hooks/docs_sync_nudge.py",
+      "to": "tests/agent_monitoring/test_db.py",
+      "type": "usage"
     },
     {
-      "from": "models/providers.py",
-      "to": "models/providers.py",
-      "type": "relates"
+      "from": "templates/pu_context.py",
+      "to": "cloud_deployment/agent_serverless/adapters/aws_lambda.py",
+      "type": "usage"
     },
     {
-      "from": "models/providers.py",
-      "to": "models/providers.py",
-      "type": "relates"
+      "from": "templates/pu_context.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "imports"
     },
     {
-      "from": "models/providers.py",
-      "to": "models/providers.py",
-      "type": "relates"
+      "from": "templates/pu_context.py",
+      "to": "codeBaseKnowledgeGraph/src/ui/sessionSidebar.ts",
+      "type": "usage"
     },
     {
-      "from": "models/providers.py",
-      "to": "models/providers.py",
-      "type": "relates"
+      "from": "templates/pu_context.py",
+      "to": "codebase-map.json",
+      "type": "usage"
     },
     {
-      "from": "models/providers.py",
-      "to": "models/providers.py",
-      "type": "relates"
+      "from": "templates/run_check.py",
+      "to": "agent_core/secrets.py",
+      "type": "calls"
     },
     {
-      "from": "models/providers.py",
-      "to": "models/providers.py",
-      "type": "relates"
+      "from": "templates/run_check.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "imports"
     },
     {
-      "from": "models/providers.py",
-      "to": "models/providers.py",
-      "type": "relates"
+      "from": "templates/run_check.py",
+      "to": "codebase-map.json",
+      "type": "usage"
     },
     {
-      "from": "models/providers.py",
-      "to": "models/providers.py",
-      "type": "relates"
+      "from": "templates/run_check.py",
+      "to": "templates/pu_context.py",
+      "type": "calls"
     },
     {
-      "from": "models/providers.py",
-      "to": "models/providers.py",
-      "type": "relates"
+      "from": "templates/run_check.py",
+      "to": "tests/agent_core/test_integrations_connectors.py",
+      "type": "calls"
     },
     {
-      "from": "models/providers.py",
-      "to": "models/providers.py",
-      "type": "relates"
+      "from": "tests/agent_core/test_cli_context_and_apply_patch.py",
+      "to": "agent_core",
+      "type": "imports"
     },
     {
-      "from": "models/providers.py",
-      "to": "models/providers.py",
-      "type": "relates"
+      "from": "tests/agent_core/test_cli_context_and_apply_patch.py",
+      "to": "agent_core/cli.py",
+      "type": "calls"
     },
     {
-      "from": "models/tenant.py",
-      "to": "agent_core/basemodel",
-      "type": "relates"
+      "from": "tests/agent_core/test_cli_context_and_apply_patch.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "imports"
     },
     {
-      "from": "models/tenant.py",
-      "to": "agent_core/basemodel",
-      "type": "relates"
+      "from": "tests/agent_core/test_cli_instrumentation.py",
+      "to": "agent_core",
+      "type": "imports"
     },
     {
-      "from": "models/tenant.py",
-      "to": "agent_core/basemodel",
-      "type": "relates"
+      "from": "tests/agent_core/test_cli_instrumentation.py",
+      "to": "agent_core/cli.py",
+      "type": "calls"
     },
     {
-      "from": "models/tenant.py",
-      "to": "agent_core/basemodel",
-      "type": "relates"
+      "from": "tests/agent_core/test_cli_instrumentation.py",
+      "to": "agent_core/context/context_bus.py",
+      "type": "calls"
     },
     {
-      "from": "models/tenant.py",
-      "to": "agent_core/basemodel",
-      "type": "relates"
+      "from": "tests/agent_core/test_cli_instrumentation.py",
+      "to": "agent_monitoring",
+      "type": "imports"
     },
     {
-      "from": "models/tenant.py",
-      "to": "models/tenant.py",
-      "type": "relates"
+      "from": "tests/agent_core/test_cli_instrumentation.py",
+      "to": "agent_monitoring/db_sqlite.py",
+      "type": "calls"
     },
     {
-      "from": "models/tenant.py",
-      "to": "models/tenant.py",
-      "type": "relates"
+      "from": "tests/agent_core/test_cli_instrumentation.py",
+      "to": "agent_monitoring/history.py",
+      "type": "calls"
     },
     {
-      "from": "models/tenant.py",
-      "to": "models/tenant.py",
-      "type": "relates"
+      "from": "tests/agent_core/test_cli_instrumentation.py",
+      "to": "config/config.example.json",
+      "type": "usage"
     },
     {
-      "from": "models/tenant.py",
-      "to": "models/tenant.py",
-      "type": "relates"
+      "from": "tests/agent_core/test_cli_instrumentation.py",
+      "to": "github_action/action.yml",
+      "type": "usage"
     },
     {
-      "from": "models/tenant.py",
-      "to": "models/tenant.py",
-      "type": "relates"
+      "from": "tests/agent_core/test_cli_instrumentation.py",
+      "to": "pyproject.toml",
+      "type": "usage"
     },
     {
-      "from": "models/tenant.py",
-      "to": "models/tenant.py",
-      "type": "relates"
+      "from": "tests/agent_core/test_cli_instrumentation.py",
+      "to": "tests/agent_monitoring/test_db.py",
+      "type": "usage"
     },
     {
-      "from": "models/tenant.py",
-      "to": "models/tenant.py",
-      "type": "relates"
+      "from": "tests/agent_core/test_cli_sync_docs.py",
+      "to": "agent_core",
+      "type": "imports"
     },
     {
-      "from": "pipeline.py",
-      "to": "agents/change_impact.py",
-      "type": "relates"
+      "from": "tests/agent_core/test_cli_sync_docs.py",
+      "to": "agent_core/cli.py",
+      "type": "calls"
     },
     {
-      "from": "pipeline.py",
-      "to": "agents/change_impact.py",
-      "type": "relates"
+      "from": "tests/agent_core/test_cli_sync_docs.py",
+      "to": "agent_core/integrations",
+      "type": "imports"
     },
     {
-      "from": "pipeline.py",
-      "to": "agents/change_impact.py",
-      "type": "relates"
+      "from": "tests/agent_core/test_eval_harness.py",
+      "to": "agent_core",
+      "type": "imports"
     },
     {
-      "from": "pipeline.py",
-      "to": "agents/change_impact.py",
-      "type": "relates"
+      "from": "tests/agent_core/test_eval_harness.py",
+      "to": "agent_core/eval_harness.py",
+      "type": "calls"
     },
     {
-      "from": "pipeline.py",
-      "to": "agents/change_impact.py",
-      "type": "relates"
+      "from": "tests/agent_core/test_eval_harness.py",
+      "to": "agent_core/secrets.py",
+      "type": "calls"
     },
     {
-      "from": "pipeline.py",
-      "to": "agents/product_understanding.py",
-      "type": "relates"
+      "from": "tests/agent_core/test_eval_harness.py",
+      "to": "codebase-map.json",
+      "type": "usage"
     },
     {
-      "from": "pipeline.py",
-      "to": "agents/product_understanding.py",
-      "type": "relates"
+      "from": "tests/agent_core/test_eval_harness.py",
+      "to": "config/config.example.json",
+      "type": "usage"
     },
     {
-      "from": "pipeline.py",
-      "to": "agents/product_understanding.py",
-      "type": "relates"
+      "from": "tests/agent_core/test_html_markdown.py",
+      "to": "agent_core/integrations/html_markdown.py",
+      "type": "calls"
     },
     {
-      "from": "pipeline.py",
-      "to": "agents/product_understanding.py",
-      "type": "relates"
+      "from": "tests/agent_core/test_integrations_connectors.py",
+      "to": "agent_core/integrations/confluence.py",
+      "type": "calls"
     },
     {
-      "from": "pipeline.py",
-      "to": "agents/product_understanding.py",
-      "type": "relates"
+      "from": "tests/agent_core/test_integrations_connectors.py",
+      "to": "agent_core/integrations/notion.py",
+      "type": "calls"
     },
     {
-      "from": "pipeline.py",
-      "to": "cli_config.py",
-      "type": "relates"
+      "from": "tests/agent_core/test_integrations_connectors.py",
+      "to": "agent_core/integrations/slack.py",
+      "type": "calls"
     },
     {
-      "from": "pipeline.py",
-      "to": "context/context_bus.py",
-      "type": "relates"
+      "from": "tests/agent_core/test_integrations_connectors.py",
+      "to": "tests/agent_monitoring/test_api.py",
+      "type": "usage"
     },
     {
-      "from": "pipeline.py",
-      "to": "context/context_bus.py",
-      "type": "relates"
+      "from": "tests/agent_core/test_integrations_connectors.py",
+      "to": "tests/agent_monitoring/test_notifications.py",
+      "type": "calls"
     },
     {
-      "from": "pipeline.py",
-      "to": "context/context_bus.py",
-      "type": "relates"
+      "from": "tests/agent_core/test_product_understanding_synced_docs.py",
+      "to": "agent_core/agents/product_understanding.py",
+      "type": "calls"
     },
     {
-      "from": "pipeline.py",
-      "to": "context/context_bus.py",
-      "type": "relates"
+      "from": "tests/agent_core/test_product_understanding_synced_docs.py",
+      "to": "agent_core/context/context_bus.py",
+      "type": "calls"
     },
     {
-      "from": "pipeline.py",
-      "to": "models/client.py",
-      "type": "relates"
+      "from": "tests/agent_core/test_product_understanding_synced_docs.py",
+      "to": "config/config.example.json",
+      "type": "usage"
     },
     {
-      "from": "pipeline.py",
-      "to": "models/client.py",
-      "type": "relates"
+      "from": "tests/agent_monitoring/test_api.py",
+      "to": "agent_core/agents/deployment.py",
+      "type": "usage"
     },
     {
-      "from": "pipeline.py",
-      "to": "models/client.py",
-      "type": "relates"
+      "from": "tests/agent_monitoring/test_api.py",
+      "to": "agent_core/context/context_bus.py",
+      "type": "calls"
     },
     {
-      "from": "pipeline.py",
-      "to": "models/client.py",
-      "type": "relates"
+      "from": "tests/agent_monitoring/test_api.py",
+      "to": "agent_monitoring",
+      "type": "imports"
     },
     {
-      "from": "pipeline.py",
-      "to": "pipeline.py",
-      "type": "relates"
+      "from": "tests/agent_monitoring/test_api.py",
+      "to": "agent_monitoring/api.py",
+      "type": "calls"
     },
     {
-      "from": "pipeline.py",
-      "to": "pipeline.py",
-      "type": "relates"
+      "from": "tests/agent_monitoring/test_api.py",
+      "to": "agent_monitoring/db_sqlite.py",
+      "type": "calls"
     },
     {
-      "from": "pipeline.py",
-      "to": "pipeline.py",
-      "type": "relates"
+      "from": "tests/agent_monitoring/test_api.py",
+      "to": "agent_monitoring/history.py",
+      "type": "calls"
     },
     {
-      "from": "pipeline.py",
-      "to": "pipeline.py",
-      "type": "relates"
+      "from": "tests/agent_monitoring/test_api.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "calls"
     },
     {
-      "from": "pipeline.py",
-      "to": "pipeline.py",
-      "type": "relates"
+      "from": "tests/agent_monitoring/test_api.py",
+      "to": "pyproject.toml",
+      "type": "usage"
     },
     {
-      "from": "pipeline.py",
-      "to": "pipeline.py",
-      "type": "relates"
+      "from": "tests/agent_monitoring/test_api.py",
+      "to": "tests/agent_core/test_integrations_connectors.py",
+      "type": "calls"
     },
     {
-      "from": "pipeline.py",
-      "to": "pipeline.py",
-      "type": "relates"
+      "from": "tests/agent_monitoring/test_api.py",
+      "to": "tests/agent_monitoring/test_db.py",
+      "type": "usage"
     },
     {
-      "from": "pipeline.py",
-      "to": "pipeline.py",
-      "type": "relates"
+      "from": "tests/agent_monitoring/test_db.py",
+      "to": "agent_core/agents/deployment.py",
+      "type": "usage"
     },
     {
-      "from": "pipeline.py",
-      "to": "pipeline.py",
-      "type": "relates"
+      "from": "tests/agent_monitoring/test_db.py",
+      "to": "agent_monitoring",
+      "type": "imports"
     },
     {
-      "from": "pipeline.py",
-      "to": "pipeline.py",
-      "type": "relates"
+      "from": "tests/agent_monitoring/test_db.py",
+      "to": "agent_monitoring/db_sqlite.py",
+      "type": "calls"
     },
     {
-      "from": "pipeline.py",
-      "to": "pipeline.py",
-      "type": "relates"
+      "from": "tests/agent_monitoring/test_db.py",
+      "to": "agent_monitoring/history.py",
+      "type": "calls"
     },
     {
-      "from": "pipeline.py",
-      "to": "pipeline.py",
-      "type": "relates"
+      "from": "tests/agent_monitoring/test_db.py",
+      "to": "codebase-map.json",
+      "type": "usage"
     },
     {
-      "from": "pipeline.py",
-      "to": "pipeline.py",
-      "type": "relates"
+      "from": "tests/agent_monitoring/test_db.py",
+      "to": "pyproject.toml",
+      "type": "usage"
     },
     {
-      "from": "pipeline.py",
-      "to": "pipeline.py",
-      "type": "relates"
+      "from": "tests/agent_monitoring/test_history.py",
+      "to": "agent_monitoring",
+      "type": "imports"
     },
     {
-      "from": "pipeline.py",
-      "to": "pipeline.py",
-      "type": "relates"
+      "from": "tests/agent_monitoring/test_history.py",
+      "to": "agent_monitoring/db_sqlite.py",
+      "type": "calls"
     },
     {
-      "from": "pipeline.py",
-      "to": "pipeline.py",
-      "type": "relates"
+      "from": "tests/agent_monitoring/test_history.py",
+      "to": "agent_monitoring/history.py",
+      "type": "calls"
     },
     {
-      "from": "pipeline.py",
-      "to": "pipeline.py",
-      "type": "relates"
+      "from": "tests/agent_monitoring/test_history.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "imports"
     },
     {
-      "from": "pipeline.py",
-      "to": "pipeline.py",
-      "type": "relates"
+      "from": "tests/agent_monitoring/test_history.py",
+      "to": "pyproject.toml",
+      "type": "usage"
     },
     {
-      "from": "pipeline.py",
-      "to": "pipeline.py",
-      "type": "relates"
+      "from": "tests/agent_monitoring/test_history.py",
+      "to": "tests/agent_monitoring/test_db.py",
+      "type": "usage"
     },
     {
-      "from": "prompts/change-impact-system.md",
-      "to": "prompts/change-impact-system.md",
-      "type": "relates"
+      "from": "tests/agent_monitoring/test_instrumentation.py",
+      "to": "agent_core/context/context_bus.py",
+      "type": "calls"
     },
     {
-      "from": "prompts/change-impact-user-template.md",
-      "to": "prompts/change-impact-system.md",
-      "type": "relates"
+      "from": "tests/agent_monitoring/test_instrumentation.py",
+      "to": "agent_monitoring",
+      "type": "imports"
     },
     {
-      "from": "prompts/change-impact-user-template.md",
-      "to": "prompts/change-impact-user-template.md",
-      "type": "relates"
+      "from": "tests/agent_monitoring/test_instrumentation.py",
+      "to": "agent_monitoring/db_sqlite.py",
+      "type": "calls"
     },
     {
-      "from": "prompts/change-impact-user-template.md",
-      "to": "prompts/change-impact-user-template.md",
-      "type": "relates"
+      "from": "tests/agent_monitoring/test_instrumentation.py",
+      "to": "agent_monitoring/instrumentation.py",
+      "type": "calls"
     },
     {
-      "from": "prompts/change_impact/system.md",
-      "to": "prompts/change_impact/system.md",
-      "type": "relates"
+      "from": "tests/agent_monitoring/test_instrumentation.py",
+      "to": "pyproject.toml",
+      "type": "usage"
     },
     {
-      "from": "prompts/change_impact/system.md",
-      "to": "prompts/change_impact/system.md",
-      "type": "relates"
+      "from": "tests/agent_monitoring/test_instrumentation.py",
+      "to": "tests/agent_monitoring/test_db.py",
+      "type": "usage"
     },
     {
-      "from": "prompts/change_impact/system.md",
-      "to": "prompts/change_impact/system.md",
-      "type": "relates"
+      "from": "tests/agent_monitoring/test_notifications.py",
+      "to": "agent_monitoring",
+      "type": "imports"
     },
     {
-      "from": "prompts/change_impact/system.md",
-      "to": "prompts/change_impact/system.md",
-      "type": "relates"
+      "from": "tests/agent_monitoring/test_notifications.py",
+      "to": "agent_monitoring/notifications.py",
+      "type": "calls"
     },
     {
-      "from": "prompts/change_impact/system.md",
-      "to": "prompts/change_impact/system.md",
-      "type": "relates"
+      "from": "tests/agent_monitoring/test_notifications.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "usage"
     },
     {
-      "from": "prompts/change_impact/system.md",
-      "to": "prompts/change_impact/system.md",
-      "type": "relates"
+      "from": "tests/agent_monitoring/test_notifications.py",
+      "to": "pyproject.toml",
+      "type": "usage"
     },
     {
-      "from": "prompts/change_impact/user_template.md",
-      "to": "prompts/change_impact/system.md",
-      "type": "relates"
+      "from": "tests/agent_monitoring/test_notifications.py",
+      "to": "tests/agent_monitoring/test_api.py",
+      "type": "usage"
     },
     {
-      "from": "prompts/change_impact/user_template.md",
-      "to": "prompts/change_impact/system.md",
-      "type": "relates"
+      "from": "vscode_extension/src/diffHunks.ts",
+      "to": "codebase-map.json",
+      "type": "usage"
     },
     {
-      "from": "prompts/change_impact/user_template.md",
-      "to": "prompts/change_impact/user_template.md",
-      "type": "relates"
+      "from": "vscode_extension/src/extension.ts",
+      "to": "agent_core/secrets.py",
+      "type": "calls"
     },
     {
-      "from": "prompts/change_impact/user_template.md",
-      "to": "prompts/change_impact/user_template.md",
-      "type": "relates"
+      "from": "vscode_extension/src/extension.ts",
+      "to": "codeBaseKnowledgeGraph/src/graph/store.ts",
+      "type": "usage"
     },
     {
-      "from": "tenant_registry.py",
-      "to": "models/tenant.py",
-      "type": "relates"
+      "from": "vscode_extension/src/extension.ts",
+      "to": "vscode_extension/src/diffHunks.ts",
+      "type": "calls"
     },
     {
-      "from": "tenant_registry.py",
-      "to": "models/tenant.py",
-      "type": "relates"
+      "from": "vscode_extension/src/extension.ts",
+      "to": "vscode_extension/src/markdown.ts",
+      "type": "calls"
     },
     {
-      "from": "tenant_registry.py",
-      "to": "models/tenant.py",
-      "type": "relates"
-    },
-    {
-      "from": "tenant_registry.py",
-      "to": "tenant_registry.py",
-      "type": "relates"
-    },
-    {
-      "from": "tenant_registry.py",
-      "to": "tenant_registry.py",
-      "type": "relates"
-    },
-    {
-      "from": "tenant_registry.py",
-      "to": "tenant_registry.py",
-      "type": "relates"
-    },
-    {
-      "from": "tenant_registry.py",
-      "to": "tenant_registry.py",
-      "type": "relates"
-    },
-    {
-      "from": "tenant_registry.py",
-      "to": "tenant_registry.py",
-      "type": "relates"
-    },
-    {
-      "from": "tenant_registry.py",
-      "to": "tenant_registry.py",
-      "type": "relates"
-    },
-    {
-      "from": "tenant_registry.py",
-      "to": "tenant_registry.py",
-      "type": "relates"
-    },
-    {
-      "from": "tenant_registry.py",
-      "to": "tenant_registry.py",
-      "type": "relates"
-    },
-    {
-      "from": "tenant_registry.py",
-      "to": "tenant_registry.py",
-      "type": "relates"
-    },
-    {
-      "from": "tenant_registry.py",
-      "to": "tenant_registry.py",
-      "type": "relates"
-    },
-    {
-      "from": "tenant_registry.py",
-      "to": "tenant_registry.py",
-      "type": "relates"
-    },
-    {
-      "from": "tenant_registry.py",
-      "to": "tenant_registry.py",
-      "type": "relates"
-    },
-    {
-      "from": "tenant_registry.py",
-      "to": "tenant_registry.py",
-      "type": "relates"
+      "from": "vscode_extension/src/markdown.ts",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "usage"
     }
   ],
-  "endpoints": [],
+  "endpoints": [
+    {
+      "route": "/",
+      "method": "GET",
+      "handler_file": "",
+      "handler_symbol": "/"
+    },
+    {
+      "route": "/api/approvals",
+      "method": "GET",
+      "handler_file": "",
+      "handler_symbol": "/api/approvals"
+    },
+    {
+      "route": "/api/approvals/nope/approve",
+      "method": "POST",
+      "handler_file": "",
+      "handler_symbol": "/api/approvals/nope/approve"
+    },
+    {
+      "route": "/api/approvals/{approval_id}/approve",
+      "method": "POST",
+      "handler_file": "",
+      "handler_symbol": "/api/approvals/{approval_id}/approve"
+    },
+    {
+      "route": "/api/approvals/{approval_id}/reject",
+      "method": "POST",
+      "handler_file": "",
+      "handler_symbol": "/api/approvals/{approval_id}/reject"
+    },
+    {
+      "route": "/api/jobs",
+      "method": "GET",
+      "handler_file": "",
+      "handler_symbol": "/api/jobs"
+    },
+    {
+      "route": "/api/jobs",
+      "method": "POST",
+      "handler_file": "",
+      "handler_symbol": "/api/jobs"
+    },
+    {
+      "route": "/api/jobs/{job_id}",
+      "method": "GET",
+      "handler_file": "",
+      "handler_symbol": "/api/jobs/{job_id}"
+    },
+    {
+      "route": "/api/jobs/{job_id}/cancel",
+      "method": "POST",
+      "handler_file": "",
+      "handler_symbol": "/api/jobs/{job_id}/cancel"
+    },
+    {
+      "route": "/api/jobs/{job_id}/pause",
+      "method": "POST",
+      "handler_file": "",
+      "handler_symbol": "/api/jobs/{job_id}/pause"
+    },
+    {
+      "route": "/api/jobs/{job_id}/resume",
+      "method": "POST",
+      "handler_file": "",
+      "handler_symbol": "/api/jobs/{job_id}/resume"
+    },
+    {
+      "route": "/api/runs",
+      "method": "GET",
+      "handler_file": "",
+      "handler_symbol": "/api/runs"
+    },
+    {
+      "route": "/api/runs/nope",
+      "method": "GET",
+      "handler_file": "",
+      "handler_symbol": "/api/runs/nope"
+    },
+    {
+      "route": "/api/runs/run-1",
+      "method": "GET",
+      "handler_file": "",
+      "handler_symbol": "/api/runs/run-1"
+    },
+    {
+      "route": "/api/runs/run-1/context",
+      "method": "GET",
+      "handler_file": "",
+      "handler_symbol": "/api/runs/run-1/context"
+    },
+    {
+      "route": "/api/runs/{run_id}",
+      "method": "GET",
+      "handler_file": "",
+      "handler_symbol": "/api/runs/{run_id}"
+    },
+    {
+      "route": "/api/runs/{run_id}/context",
+      "method": "GET",
+      "handler_file": "",
+      "handler_symbol": "/api/runs/{run_id}/context"
+    },
+    {
+      "route": "/api/stats",
+      "method": "GET",
+      "handler_file": "",
+      "handler_symbol": "/api/stats"
+    },
+    {
+      "route": "/app",
+      "method": "GET",
+      "handler_file": "",
+      "handler_symbol": "/app"
+    },
+    {
+      "route": "/app/assets",
+      "method": "ANY",
+      "handler_file": "",
+      "handler_symbol": "/app/assets"
+    },
+    {
+      "route": "/app/{full_path:path}",
+      "method": "GET",
+      "handler_file": "",
+      "handler_symbol": "/app/{full_path:path}"
+    },
+    {
+      "route": "/approvals",
+      "method": "GET",
+      "handler_file": "",
+      "handler_symbol": "/approvals"
+    },
+    {
+      "route": "/approvals/:id/approve",
+      "method": "GET",
+      "handler_file": "",
+      "handler_symbol": "/approvals/:id/approve"
+    },
+    {
+      "route": "/approvals/:id/reject",
+      "method": "GET",
+      "handler_file": "",
+      "handler_symbol": "/approvals/:id/reject"
+    },
+    {
+      "route": "/runs/:runId",
+      "method": "GET",
+      "handler_file": "",
+      "handler_symbol": "/runs/:runId"
+    },
+    {
+      "route": "/runs/:runId/context",
+      "method": "GET",
+      "handler_file": "",
+      "handler_symbol": "/runs/:runId/context"
+    },
+    {
+      "route": "/runs/nope",
+      "method": "GET",
+      "handler_file": "",
+      "handler_symbol": "/runs/nope"
+    },
+    {
+      "route": "/runs/run-1",
+      "method": "GET",
+      "handler_file": "",
+      "handler_symbol": "/runs/run-1"
+    },
+    {
+      "route": "/runs/{run_id}",
+      "method": "GET",
+      "handler_file": "",
+      "handler_symbol": "/runs/{run_id}"
+    },
+    {
+      "route": "/ui/approvals/{approval_id}/approve",
+      "method": "POST",
+      "handler_file": "",
+      "handler_symbol": "/ui/approvals/{approval_id}/approve"
+    },
+    {
+      "route": "/ui/approvals/{approval_id}/reject",
+      "method": "POST",
+      "handler_file": "",
+      "handler_symbol": "/ui/approvals/{approval_id}/reject"
+    }
+  ],
   "entities": [
     {
-      "name": "agent_core/models_init",
-      "file": "models/__init__.py",
-      "type": "entity",
+      "name": "BaseAgent",
+      "file": "agent_core/agents/base.py",
+      "type": "class",
       "fields": []
     },
     {
-      "name": "agent_core/models_client",
-      "file": "models/client.py",
-      "type": "entity",
+      "name": "ChangeImpactAnalysisAgent",
+      "file": "agent_core/agents/change_impact.py",
+      "type": "class",
       "fields": []
     },
     {
-      "name": "agent_core/models_client_llmconfig",
-      "file": "models/client.py",
-      "type": "entity",
+      "name": "CodeCorrectionAgent",
+      "file": "agent_core/agents/code_correction.py",
+      "type": "class",
       "fields": []
     },
     {
-      "name": "agent_core/models_client_unifiedllmclient",
-      "file": "models/client.py",
-      "type": "entity",
+      "name": "DeploymentAgent",
+      "file": "agent_core/agents/deployment.py",
+      "type": "class",
       "fields": []
     },
     {
-      "name": "agent_core/models_client_unifiedllmclient_init",
-      "file": "models/client.py",
-      "type": "entity",
+      "name": "FeatureBuildAgent",
+      "file": "agent_core/agents/feature_build.py",
+      "type": "class",
       "fields": []
     },
     {
-      "name": "agent_core/models_client_unifiedllmclient_call",
-      "file": "models/client.py",
-      "type": "entity",
+      "name": "FeaturePlanningAgent",
+      "file": "agent_core/agents/feature_planning.py",
+      "type": "class",
       "fields": []
     },
     {
-      "name": "agent_core/models_client_unifiedllmclient_call_with_retry",
-      "file": "models/client.py",
-      "type": "entity",
+      "name": "IncidentLearningAgent",
+      "file": "agent_core/agents/incident_learning.py",
+      "type": "class",
       "fields": []
     },
     {
-      "name": "agent_core/models_client_py_any",
-      "file": "models/client.py",
-      "type": "entity",
+      "name": "PRReviewAgent",
+      "file": "agent_core/agents/pr_review.py",
+      "type": "class",
       "fields": []
     },
     {
-      "name": "agent_core/response",
-      "file": "models/client.py",
-      "type": "entity",
+      "name": "ProductUnderstandingAgent",
+      "file": "agent_core/agents/product_understanding.py",
+      "type": "class",
       "fields": []
     },
     {
-      "name": "agent_core/models_client_unifiedllmclient_call_fireworks",
-      "file": "models/client.py",
-      "type": "entity",
+      "name": "CodebaseMap",
+      "file": "agent_core/context/codebase_map.py",
+      "type": "class",
       "fields": []
     },
     {
-      "name": "agent_core/models_client_unifiedllmclient_call_openai",
-      "file": "models/client.py",
-      "type": "entity",
+      "name": "CodebaseMapData",
+      "file": "agent_core/context/codebase_map.py",
+      "type": "class",
       "fields": []
     },
     {
-      "name": "agent_core/models_client_unifiedllmclient_call_anthropic",
-      "file": "models/client.py",
-      "type": "entity",
+      "name": "Edge",
+      "file": "agent_core/context/codebase_map.py",
+      "type": "class",
       "fields": []
     },
     {
-      "name": "agent_core/models_client_rationale_24",
-      "file": "models/client.py",
-      "type": "entity",
+      "name": "Endpoint",
+      "file": "agent_core/context/codebase_map.py",
+      "type": "class",
       "fields": []
     },
     {
-      "name": "agent_core/models_client_rationale_30",
-      "file": "models/client.py",
-      "type": "entity",
+      "name": "Entity",
+      "file": "agent_core/context/codebase_map.py",
+      "type": "class",
       "fields": []
     },
     {
-      "name": "agent_core/models_client_rationale_46",
-      "file": "models/client.py",
-      "type": "entity",
+      "name": "ProductRules",
+      "file": "agent_core/context/codebase_map.py",
+      "type": "class",
       "fields": []
     },
     {
-      "name": "agent_core/models_providers",
-      "file": "models/providers.py",
-      "type": "entity",
+      "name": "BlastRadiusScore",
+      "file": "agent_core/context/context_bus.py",
+      "type": "class",
       "fields": []
     },
     {
-      "name": "agent_core/models_providers_get_fireworks_default_config",
-      "file": "models/providers.py",
-      "type": "entity",
+      "name": "CodeCorrectionResult",
+      "file": "agent_core/context/context_bus.py",
+      "type": "class",
       "fields": []
     },
     {
-      "name": "agent_core/models_providers_py_llmconfig",
-      "file": "models/providers.py",
-      "type": "entity",
+      "name": "ContextBus",
+      "file": "agent_core/context/context_bus.py",
+      "type": "class",
       "fields": []
     },
     {
-      "name": "agent_core/models_providers_get_openai_default_config",
-      "file": "models/providers.py",
-      "type": "entity",
+      "name": "FeatureBuildResult",
+      "file": "agent_core/context/context_bus.py",
+      "type": "class",
       "fields": []
     },
     {
-      "name": "agent_core/models_providers_get_anthropic_default_config",
-      "file": "models/providers.py",
-      "type": "entity",
+      "name": "FeaturePlanResult",
+      "file": "agent_core/context/context_bus.py",
+      "type": "class",
       "fields": []
     },
     {
-      "name": "agent_core/models_providers_create_config_from_dict",
-      "file": "models/providers.py",
-      "type": "entity",
+      "name": "IncidentRecord",
+      "file": "agent_core/context/context_bus.py",
+      "type": "class",
       "fields": []
     },
     {
-      "name": "agent_core/models_providers_py_any",
-      "file": "models/providers.py",
-      "type": "entity",
+      "name": "ProductUnderstandingContext",
+      "file": "agent_core/context/context_bus.py",
+      "type": "class",
       "fields": []
     },
     {
-      "name": "agent_core/models_providers_rationale_45",
-      "file": "models/providers.py",
-      "type": "entity",
+      "name": "DocSection",
+      "file": "agent_core/context/docs_bridge.py",
+      "type": "class",
       "fields": []
     },
     {
-      "name": "agent_core/models_tenant",
-      "file": "models/tenant.py",
-      "type": "entity",
+      "name": "EvalCaseResult",
+      "file": "agent_core/eval_harness.py",
+      "type": "class",
       "fields": []
     },
     {
-      "name": "agent_core/models_tenant_azureenvironment",
-      "file": "models/tenant.py",
-      "type": "entity",
+      "name": "ConfluenceClient",
+      "file": "agent_core/integrations/confluence.py",
+      "type": "class",
       "fields": []
     },
     {
-      "name": "agent_core/models_tenant_awsenvironment",
-      "file": "models/tenant.py",
-      "type": "entity",
+      "name": "PullRequestRef",
+      "file": "agent_core/integrations/github_pr.py",
+      "type": "class",
       "fields": []
     },
     {
-      "name": "agent_core/models_tenant_gcpenvironment",
-      "file": "models/tenant.py",
-      "type": "entity",
+      "name": "_HTMLToMarkdown",
+      "file": "agent_core/integrations/html_markdown.py",
+      "type": "class",
       "fields": []
     },
     {
-      "name": "agent_core/models_tenant_tenantenvironment",
-      "file": "models/tenant.py",
-      "type": "entity",
+      "name": "NotionClient",
+      "file": "agent_core/integrations/notion.py",
+      "type": "class",
       "fields": []
     },
     {
-      "name": "agent_core/models_tenant_tenantconfig",
-      "file": "models/tenant.py",
-      "type": "entity",
+      "name": "SlackClient",
+      "file": "agent_core/integrations/slack.py",
+      "type": "class",
       "fields": []
     },
     {
-      "name": "agent_core/models_tenant_rationale_29",
-      "file": "models/tenant.py",
-      "type": "entity",
+      "name": "AgentSDKConfig",
+      "file": "agent_core/models/agent_sdk_client.py",
+      "type": "class",
       "fields": []
     },
     {
-      "name": "agent_core/models_tenant_rationale_39",
-      "file": "models/tenant.py",
-      "type": "entity",
+      "name": "ClaudeAgentSDKClient",
+      "file": "agent_core/models/agent_sdk_client.py",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "LLMClient",
+      "file": "agent_core/models/client.py",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "LLMConfig",
+      "file": "agent_core/models/client.py",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "UnifiedLLMClient",
+      "file": "agent_core/models/client.py",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "AwsEnvironment",
+      "file": "agent_core/models/tenant.py",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "AzureEnvironment",
+      "file": "agent_core/models/tenant.py",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "GcpEnvironment",
+      "file": "agent_core/models/tenant.py",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "TenantConfig",
+      "file": "agent_core/models/tenant.py",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "TenantEnvironment",
+      "file": "agent_core/models/tenant.py",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "JobWorkerPool",
+      "file": "agent_core/orchestrator.py",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "RepoLock",
+      "file": "agent_core/orchestrator.py",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "RepoLockTimeout",
+      "file": "agent_core/orchestrator.py",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "SecretResolver",
+      "file": "agent_core/secrets.py",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "TenantRegistry",
+      "file": "agent_core/tenant_registry.py",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "JobCreateRequest",
+      "file": "agent_monitoring/api.py",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "AgentHistoryEngine",
+      "file": "agent_monitoring/history.py",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "AgentRunRecord",
+      "file": "agent_monitoring/history.py",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "GitHubWebhookHandler",
+      "file": "cloud_deployment/agent_serverless/adapters/azure_functions.py",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "_FakeFlaskRequest",
+      "file": "cloud_deployment/agent_serverless/gcp_local_runner.py",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "build-system",
+      "file": "cloud_deployment/pyproject.toml",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "project",
+      "file": "cloud_deployment/pyproject.toml",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "tool.setuptools",
+      "file": "cloud_deployment/pyproject.toml",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "CopilotLlmClient",
+      "file": "codeBaseKnowledgeGraph/src/bridge/llmClient.ts",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "LocalLlmClient",
+      "file": "codeBaseKnowledgeGraph/src/bridge/llmClient.ts",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "NoneLlmClient",
+      "file": "codeBaseKnowledgeGraph/src/bridge/llmClient.ts",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "ShellDelegateLlmClient",
+      "file": "codeBaseKnowledgeGraph/src/bridge/llmClient.ts",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "QueryService",
+      "file": "codeBaseKnowledgeGraph/src/bridge/queryService.ts",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "RestServer",
+      "file": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "GraphStore",
+      "file": "codeBaseKnowledgeGraph/src/graph/store.ts",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "AzureDevOpsSync",
+      "file": "codeBaseKnowledgeGraph/src/ingestion/azureDevOpsSync.ts",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "BuildIngester",
+      "file": "codeBaseKnowledgeGraph/src/ingestion/buildIngester.ts",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "CommitClassifier",
+      "file": "codeBaseKnowledgeGraph/src/ingestion/commitClassifier.ts",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "ConfluenceSync",
+      "file": "codeBaseKnowledgeGraph/src/ingestion/confluenceSync.ts",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "ContractIngester",
+      "file": "codeBaseKnowledgeGraph/src/ingestion/contractIngester.ts",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "IngestionCoordinator",
+      "file": "codeBaseKnowledgeGraph/src/ingestion/coordinator.ts",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "DocumentIngester",
+      "file": "codeBaseKnowledgeGraph/src/ingestion/documentIngester.ts",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "GitIngester",
+      "file": "codeBaseKnowledgeGraph/src/ingestion/gitIngester.ts",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "IdeSessionIngester",
+      "file": "codeBaseKnowledgeGraph/src/ingestion/ideSessionIngester.ts",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "SymbolIngester",
+      "file": "codeBaseKnowledgeGraph/src/ingestion/symbolIngester.ts",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "ContextPanel",
+      "file": "codeBaseKnowledgeGraph/src/ui/contextPanel.ts",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "GraphHoverProvider",
+      "file": "codeBaseKnowledgeGraph/src/ui/hoverProvider.ts",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "ImpactPanel",
+      "file": "codeBaseKnowledgeGraph/src/ui/impactPanel.ts",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "SessionSidebar",
+      "file": "codeBaseKnowledgeGraph/src/ui/sessionSidebar.ts",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "SideNode",
+      "file": "codeBaseKnowledgeGraph/src/ui/sessionSidebar.ts",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "SideTreeProvider",
+      "file": "codeBaseKnowledgeGraph/src/ui/sessionSidebar.ts",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "build-system",
+      "file": "pyproject.toml",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "project",
+      "file": "pyproject.toml",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "project.optional-dependencies",
+      "file": "pyproject.toml",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "project.scripts",
+      "file": "pyproject.toml",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "tool.pytest.ini_options",
+      "file": "pyproject.toml",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "tool.setuptools",
+      "file": "pyproject.toml",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "tool.setuptools.package-data",
+      "file": "pyproject.toml",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "GeneratorError",
+      "file": "scripts/codebase_memory_to_codebase_map.py",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "StubLLMClient",
+      "file": "tests/agent_core/test_cli_instrumentation.py",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "_StubConfig",
+      "file": "tests/agent_core/test_cli_instrumentation.py",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "StubLLMClient",
+      "file": "tests/agent_core/test_eval_harness.py",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "_StubConfig",
+      "file": "tests/agent_core/test_eval_harness.py",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "_FakeResponse",
+      "file": "tests/agent_core/test_integrations_connectors.py",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "_FakeSession",
+      "file": "tests/agent_core/test_integrations_connectors.py",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "_RecordingClient",
+      "file": "tests/agent_monitoring/test_notifications.py",
+      "type": "class",
       "fields": []
     }
   ]

@@ -1,5 +1,10 @@
 # Change Impact Analysis Agent
 
+> **🟢 This agent is built — but this page is its *long-term spec*, not what the code does.**
+> For the as-built description: [`architecture/blocks/change-impact-analysis.md`](../../architecture/blocks/change-impact-analysis.md).
+> Capabilities below go well beyond the current implementation.
+
+
 **Goal:** Predict consequences before changes occur. **Highest strategic priority.**
 
 ## What to build

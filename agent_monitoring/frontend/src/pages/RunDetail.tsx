@@ -1,0 +1,81 @@
+import { useEffect, useState } from "react";
+import { useParams } from "react-router-dom";
+import { fetchRun, fetchRunContext } from "../api";
+import PipelineStages from "../components/PipelineStages";
+import StatusBadge from "../components/StatusBadge";
+import type { PipelineStage, Run } from "../types";
+
+// Per-agent sections carved out of the ContextBus JSON blob client-side — the
+// "expandable per-agent timeline" v1.5 adds over v1's raw-JSON dump (see
+// docs/implementation-plan.md § Phase B v1.5's competitive scan). No backend schema
+// change: this just knows the ContextBus field names agent_core/context/context_bus.py
+// defines and groups them by which agent in the six-agent loop wrote them.
+const AGENT_SECTIONS: { key: string; label: string }[] = [
+  { key: "product_understanding", label: "Product Understanding" },
+  { key: "past_incidents", label: "Incident Learning" },
+  { key: "change_impact_report", label: "Change Impact Analysis" },
+  { key: "code_correction", label: "Code Correction" },
+  { key: "feature_plan", label: "Feature Planning" },
+  { key: "feature_build", label: "Feature Build" },
+];
+
+export default function RunDetail() {
+  const { runId } = useParams<{ runId: string }>();
+  const [run, setRun] = useState<Run | null>(null);
+  const [context, setContext] = useState<Record<string, unknown> | null>(null);
+  const [stages, setStages] = useState<PipelineStage[]>([]);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!runId) return;
+    Promise.all([fetchRun(runId), fetchRunContext(runId)])
+      .then(([runData, contextData]) => {
+        setRun(runData);
+        setContext(contextData.context);
+        setStages(contextData.pipeline_stages);
+      })
+      .catch((e) => setError(String(e)));
+  }, [runId]);
+
+  if (error) return <div className="error-banner">{error}</div>;
+  if (!run) return <p>Loading…</p>;
+
+  const changeImpactReport = context?.change_impact_report as string | undefined;
+
+  return (
+    <div>
+      <h1>
+        {run.repo} — {run.action} <StatusBadge status={run.status} />
+      </h1>
+      <p style={{ color: "var(--text-muted)", fontSize: 13 }}>
+        Run {run.run_id} · started {new Date(run.started_at).toLocaleString()}
+        {run.completed_at && ` · completed ${new Date(run.completed_at).toLocaleString()}`}
+      </p>
+
+      {run.error && <div className="error-banner">{run.error}</div>}
+
+      <PipelineStages stages={stages} runId={run.run_id} />
+
+      {context ? (
+        <>
+          <h2>Agent timeline</h2>
+          {AGENT_SECTIONS.filter((s) => context[s.key] != null).map((section) => (
+            <details key={section.key} className="agent-section">
+              <summary>{section.label}</summary>
+              <pre>{JSON.stringify(context[section.key], null, 2)}</pre>
+            </details>
+          ))}
+
+          {changeImpactReport && (
+            <>
+              <h2>Report</h2>
+              <pre className="report">{changeImpactReport}</pre>
+            </>
+          )}
+        </>
+      ) : (
+        <p className="empty-state">No context snapshot recorded for this run.</p>
+      )}
+    </div>
+  );
+}

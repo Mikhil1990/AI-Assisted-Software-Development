@@ -1,5 +1,10 @@
 # Feature Planning Agent
 
+> **🟢 This agent is built — but this page is its *long-term spec*, not what the code does.**
+> For the as-built description: [`architecture/blocks/feature-planning.md`](../../architecture/blocks/feature-planning.md).
+> Capabilities below go well beyond the current implementation.
+
+
 **Goal:** Convert business intent into implementation plans.
 
 ## What to build

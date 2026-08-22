@@ -32,6 +32,8 @@ a *second* `claude` process with no access to the calling session's context.
   once native invocation is the common path, and it directly contradicts dashboard-first HITL
   ([0001](0001-dashboard-first-hitl-with-pr-sync.md)) for anyone using the plugin.
 - The plugin is not published anywhere real yet.
-- Whether these agents should also ship as MCP tools is unresolved.
+- Whether these agents should also ship as MCP tools is unresolved as of this ADR (2026-08-22);
+  resolved the same day by [0011](0011-multi-tool-plugin-distribution-mcp-scoped-to-agents.md) —
+  MCP is scoped to individual agents, not the platform's distribution surface.
 - This is a distribution decision only. Nothing in `agent_core` may depend on Claude Code being the
   caller ([0005](0005-llmclient-protocol-as-model-agnostic-seam.md)).

@@ -98,8 +98,9 @@ synced. See [ADR 0001](../decisions/0001-dashboard-first-hitl-with-pr-sync.md).
 
 Before any agent can say anything useful about a repo, the substrate has to exist.
 
-1. `tools/graphify/` parses the target repo; `scripts/graphify_to_codebase_map.py` emits
-   `codebase-map.json` — the dependency graph every deterministic score is derived from.
+1. `codebase-memory-mcp` indexes the target repo; `scripts/codebase_memory_to_codebase_map.py`
+   projects that graph into `codebase-map.json` — the dependency graph every deterministic
+   score is derived from ([ADR 0010](../decisions/0010-codebase-memory-mcp-replaces-graphify-as-map-generator.md)).
 2. A human writes `constitution/product/product-rules.md` by hand. There is no CMS and no
    generation step; this is a deliberate cheap-substrate choice.
 3. Optionally `agent-cli sync-docs --source confluence|notion` pulls pages into
@@ -137,9 +138,11 @@ future review warns about. Detail: [blocks/incident-learning.md](blocks/incident
    not a new comment per run).
 
 **Divergence from the local path:** this path posts to the PR and writes run history, but no human
-is waiting in a dashboard — it is analysis-and-report, not analysis-and-gate. Reconciling the hosted
-path with dashboard-first HITL is unresolved; see
-[11-risks-and-technical-debt.md](11-risks-and-technical-debt.md).
+is waiting in a dashboard — it is analysis-and-report, not analysis-and-gate. **Decided 2026-08-22,
+not yet built:** per [ADR 0012](../decisions/0012-hosted-webhook-path-gets-a-dashboard-hitl-gate.md),
+the hosted path should gate on the same dashboard approval the local path does, closing this
+divergence — see [11-risks-and-technical-debt.md](11-risks-and-technical-debt.md) for what remains to
+build.
 
 ## Scenario F — Eval / drift detection (built)
 
@@ -173,8 +176,8 @@ POST /api/approvals/{id}/reject
         │
         ├─▶ the run stays in whatever status it held         ⚠️ no 'rejected' run state
         │
-        ├─▶ nothing is written back to the PR                ⬜ gap
-        │       (approval pushes to GitHub; rejection doesn't)
+        ├─▶ nothing is written back to the PR                ⬜ gap — decided, ADR 0013
+        │       (approval pushes to GitHub; rejection doesn't; target: blocking PR comment)
         │
         ├─▶ nothing regenerates from the reason              ⬜ gap
         │       no re-plan, no revised patch, no retry

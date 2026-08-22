@@ -81,8 +81,27 @@ repo-specific override, e.g. this repo's eShop demo prompt naming .NET/EF Core/E
 specifics), read and follow that instead of the generic rules above — it takes
 precedence for that repo.
 
-Write the finished report to `impact-report.md` in the repo root (or the path the user
-asked for) using the Write tool.
+If the user asked for a specific Detection Mode, apply it as an extra rule on top of the
+above rather than replacing it: **Prefer Coverage** — flag borderline cases rather than
+staying silent; **Prefer Precision** — only flag 🔴/🟡 when the diff/edges/entities give
+clear, specific evidence. Default (no mode requested) is balanced judgment, as above.
+
+After writing the narrative sections, append one more section verbatim from the gathered
+context — do **not** re-derive these numbers yourself, they're computed deterministically
+(not an LLM guess) so they must match exactly what `agent-cli context` returned:
+
+```
+## Deterministic Blast-Radius Score
+
+- **Blast radius:** {product_understanding.blast_radius_score.blast_radius} related file(s) reachable from the diff
+- **Severity:** {blast_radius_score.severity_label} (max whole-map degree among modified files: {blast_radius_score.severity_score})
+- **Keystones touched:** {comma-separated `file` (degree N) from blast_radius_score.keystones_touched, or "none"}
+- **Confidence notes:** (bullet each entry in blast_radius_score.confidence_notes, omit this line if empty)
+- **Incident correlation blind spots:** (bullet each entry in the context JSON's top-level `incident_blind_spots` list, omit this line if empty)
+```
+
+Write the finished report (narrative + this appended section) to `impact-report.md` in the
+repo root (or the path the user asked for) using the Write tool.
 
 ## Output
 

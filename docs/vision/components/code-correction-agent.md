@@ -1,5 +1,10 @@
 # Code Correction Agent
 
+> **🟢 This agent is built — but this page is its *long-term spec*, not what the code does.**
+> For the as-built description: [`architecture/blocks/code-correction.md`](../../architecture/blocks/code-correction.md).
+> Capabilities below go well beyond the current implementation.
+
+
 **Goal:** Automatically remediate identified issues.
 
 ## What to build

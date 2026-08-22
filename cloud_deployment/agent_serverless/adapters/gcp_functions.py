@@ -1,6 +1,6 @@
 """GCP Cloud Functions (2nd gen, HTTP trigger) adapter for Model B (vendor-hosted
 webhook) — reprioritized near-term 2026-08-16 for the wedge's first external tester, who
-deploys on Google Cloud + Supabase (see docs/current-implementation.md § "Deployment
+deploys on Google Cloud + Supabase (see docs/status/current-implementation.md § "Deployment
 target: GCP + Supabase").
 
 Thin event-normalization + HTTP wrapper only, per objective.md's delivery-layer rule: no

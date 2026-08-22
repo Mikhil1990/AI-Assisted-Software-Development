@@ -144,98 +144,25 @@ def setup_fork_and_clone(repo_url: str, clone_dir_arg: str | None) -> Tuple[Path
     return clone_dir, username
 
 
-def run_graphify_extraction(clone_dir: Path, scan_root: str, llm_config: Dict[str, Any]) -> Path:
-    """Run Graphify extraction on the cloned repository."""
+def generate_codebase_map(clone_dir: Path, scan_root: str) -> Path:
+    """Build codebase-map.json for the clone via the codebase-memory-mcp graph.
+
+    Replaces the previous Graphify pipeline (extract -> adapter) per ADR 0010: same map
+    schema, static analysis instead of an LLM-backed extraction, one installed binary
+    instead of a 379 MB vendored checkout and a Fireworks provider config.
+    """
     scan_path = clone_dir / scan_root
     if not scan_path.exists():
         raise FileNotFoundError(f"Scan root {scan_path} does not exist.")
 
-    graph_json_path = scan_path / "graphify-out" / "graph.json"
-    if graph_json_path.is_file():
-        print(f"Found existing graph.json at {graph_json_path}. Skipping Graphify extraction to avoid rate limits.")
-        return graph_json_path
-
-    # 1. Ensure global ~/.graphify/providers.json is configured with fireworks
-    global_providers_dir = Path.home() / ".graphify"
-    global_providers_dir.mkdir(parents=True, exist_ok=True)
-    global_providers_path = global_providers_dir / "providers.json"
-    
-    providers_data = {}
-    if global_providers_path.is_file():
-        try:
-            with open(global_providers_path, "r", encoding="utf-8") as f:
-                providers_data = json.load(f)
-        except Exception:
-            pass
-
-    providers_data["fireworks"] = {
-        "base_url": "https://api.fireworks.ai/inference/v1",
-        "default_model": "accounts/fireworks/models/qwen3p7-plus",
-        "env_key": "FIREWORKS_API_KEY",
-        "pricing": {"input": 0.40, "output": 1.60},
-        "temperature": 0,
-        "vision": True
-    }
-
-    try:
-        with open(global_providers_path, "w", encoding="utf-8") as f:
-            json.dump(providers_data, f, indent=2)
-        print(f"Configured global Graphify provider at {global_providers_path}")
-    except Exception as e:
-        print(f"Warning: Could not write global providers.json: {e}")
-
-    print(f"Running Graphify extraction on {scan_path}...")
-    
-    # Set environment variables for the command
-    env = os.environ.copy()
-    env["FIREWORKS_API_KEY"] = llm_config["api_key"]
-
-    # Run graphify extract with fireworks backend
-    try:
-        res = subprocess.run(
-            [
-                "uv",
-                "run",
-                "--directory",
-                str(META_REPO_ROOT / "tools" / "graphify"),
-                "graphify",
-                "extract",
-                str(scan_path),
-                "--no-cluster",
-                "--backend",
-                "fireworks",
-                "--max-concurrency",
-                "1"  # Sequential execution to avoid Fireworks 429 rate limits
-            ],
-            capture_output=True,
-            text=True,
-            check=False,
-            env=env
-        )
-        code, out, err = res.returncode, res.stdout, res.stderr
-    except Exception as e:
-        code, out, err = -1, "", str(e)
-
-    if code != 0:
-        raise RuntimeError(f"Graphify extraction failed: {err or out}")
-
-    if not graph_json_path.is_file():
-        raise FileNotFoundError(f"Expected graph.json not found at {graph_json_path}")
-
-    print(f"Graphify extraction completed successfully. Output at {graph_json_path}")
-    return graph_json_path
-
-
-def generate_codebase_map(graph_json_path: Path, clone_dir: Path, scan_root: str) -> Path:
-    """Normalize graph.json to codebase-map.json using the adapter script."""
     output_map_path = clone_dir / "codebase-map.json"
     print(f"Generating codebase-map.json at {output_map_path}...")
 
     code, out, err = run_command(
         [
             sys.executable,
-            str(META_REPO_ROOT / "scripts" / "graphify_to_codebase_map.py"),
-            str(graph_json_path),
+            str(META_REPO_ROOT / "scripts" / "codebase_memory_to_codebase_map.py"),
+            str(clone_dir),
             "-o",
             str(output_map_path),
             "--root",
@@ -571,15 +498,13 @@ def main() -> int:
             print(f"Error: {e}", file=sys.stderr)
             return 1
 
-    # 3. Run Graphify
+    # 3. Build the codebase graph -> codebase-map.json (ADR 0010)
     if args.dry_run:
-        print(f"[Dry Run] Would run Graphify extraction on {clone_dir}/{args.scan_root}")
-        graph_json_path = clone_dir / args.scan_root / "graphify-out" / "graph.json"
+        print(f"[Dry Run] Would index {clone_dir}/{args.scan_root} with codebase-memory-mcp")
         codebase_map_path = clone_dir / "codebase-map.json"
     else:
         try:
-            graph_json_path = run_graphify_extraction(clone_dir, args.scan_root, llm_config)
-            codebase_map_path = generate_codebase_map(graph_json_path, clone_dir, args.scan_root)
+            codebase_map_path = generate_codebase_map(clone_dir, args.scan_root)
         except Exception as e:
             print(f"Error: {e}", file=sys.stderr)
             return 1

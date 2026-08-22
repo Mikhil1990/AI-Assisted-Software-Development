@@ -8,7 +8,9 @@ disable-model-invocation: false
 
 Resolves scoped architectural metadata and product rules for a set of modified files in
 a repo that has already been onboarded (`agent-cli deploy --repo-url ...` — produces
-`codebase-map.json` via `tools/graphify/` and `constitution/product/product-rules.md`).
+`codebase-map.json`, generated from the codebase-memory-mcp graph by
+`scripts/codebase_memory_to_codebase_map.py` — ADR 0010 — and
+`constitution/product/product-rules.md`).
 
 This skill wraps `agent_core/agents/product_understanding.py` directly — no LLM call, no
 API key required. It is the context supplier the `change-impact` skill depends on, and can

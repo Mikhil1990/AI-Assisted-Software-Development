@@ -2,7 +2,7 @@
 
 MVP: API-token auth (Confluence Cloud's basic-auth-with-token model), fetch by page ID
 or list+fetch a whole space. No write-back, no webhook/live-sync — see
-docs/current-implementation.md's "Connectors not yet built" table for the on-demand
+docs/status/current-implementation.md's "Connectors not yet built" table for the on-demand
 sync decision this matches.
 """
 

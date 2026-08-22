@@ -3,10 +3,57 @@ import logging
 from pathlib import Path
 from typing import Optional
 from agent_core.agents.base import BaseAgent
-from agent_core.context.context_bus import ContextBus
+from agent_core.context.context_bus import BlastRadiusScore, ContextBus
 from agent_core.models.client import LLMClient
 
 logger = logging.getLogger(__name__)
+
+# Prefix on the deterministic section appended after the LLM narrative — a stable marker
+# so callers (e.g. the eval harness) can split it back off without re-deriving the format.
+DETERMINISTIC_SECTION_MARKER = "\n\n## Deterministic Blast-Radius Score"
+
+# Extra system-prompt instructions per Detection Mode (Macroscope-style "Prefer Coverage"
+# vs "Prefer Precision" toggle) — appended to whichever system prompt is in effect, not a
+# separate prompt file, so a repo's own prompt override still applies.
+_DETECTION_MODE_INSTRUCTIONS = {
+    "coverage": (
+        "\n\nDetection Mode: Prefer Coverage. When in doubt about whether a change is "
+        "breaking, flag it (raise severity) rather than staying silent — false positives "
+        "here are cheaper than a missed breaking change."
+    ),
+    "precision": (
+        "\n\nDetection Mode: Prefer Precision. Only flag a change as breaking/high-severity "
+        "when the diff, edges, or entities give clear, specific evidence — do not raise "
+        "severity on speculation. Prefer 🟢/🟡 over 🔴 when evidence is ambiguous."
+    ),
+}
+
+
+def format_deterministic_section(score: Optional[BlastRadiusScore], incident_blind_spots: Optional[list] = None) -> str:
+    """Render the deterministic, graph-degree-based blast-radius section — computed
+    directly from codebase-map.json, not by the LLM, so it's reproducible across runs on
+    the same diff. Appended after the LLM narrative rather than folded into its prompt
+    output, so its numbers can never drift from what was actually computed."""
+    lines = ["## Deterministic Blast-Radius Score", ""]
+    if score is None:
+        lines.append("_(unavailable — no Product Understanding context)_")
+    else:
+        lines.append(f"- **Blast radius:** {score.blast_radius} related file(s) reachable from the diff")
+        lines.append(f"- **Severity:** {score.severity_label} (max whole-map degree among modified files: {score.severity_score})")
+        if score.keystones_touched:
+            keystone_list = ", ".join(f"`{k['file']}` (degree {k['degree']})" for k in score.keystones_touched)
+            lines.append(f"- **Keystones touched:** {keystone_list}")
+        else:
+            lines.append("- **Keystones touched:** none")
+        if score.confidence_notes:
+            lines.append("- **Confidence notes:**")
+            for note in score.confidence_notes:
+                lines.append(f"  - {note}")
+    if incident_blind_spots:
+        lines.append("- **Incident correlation blind spots:**")
+        for note in incident_blind_spots:
+            lines.append(f"  - {note}")
+    return "\n".join(lines)
 
 DEFAULT_SYSTEM_PROMPT = """You are the Change Impact Analysis Agent.
 
@@ -52,9 +99,12 @@ class ChangeImpactAnalysisAgent(BaseAgent):
     radius and downstream impacts of code changes.
     """
 
-    def __init__(self, llm_client: LLMClient, prompt_dir: Optional[Path] = None):
+    def __init__(self, llm_client: LLMClient, prompt_dir: Optional[Path] = None, detection_mode: Optional[str] = None):
         super().__init__(llm_client)
         self.prompt_dir = prompt_dir
+        if detection_mode is not None and detection_mode not in _DETECTION_MODE_INSTRUCTIONS:
+            raise ValueError(f"detection_mode must be one of {list(_DETECTION_MODE_INSTRUCTIONS)} or None, got {detection_mode!r}")
+        self.detection_mode = detection_mode
 
     def execute(self, context: ContextBus) -> None:
         """Analyze the git diff and product understanding context, generating the report."""
@@ -83,6 +133,9 @@ class ChangeImpactAnalysisAgent(BaseAgent):
             except Exception as e:
                 logger.warning(f"Failed to read user template file: {e}")
 
+        if self.detection_mode:
+            system_prompt += _DETECTION_MODE_INSTRUCTIONS[self.detection_mode]
+
         # 2. Format user content
         pu_context_json = context.product_understanding.model_dump_json(indent=2)
         past_incidents_json = (
@@ -100,5 +153,9 @@ class ChangeImpactAnalysisAgent(BaseAgent):
         logger.info(f"Calling LLM ({self.llm_client.config.model}) for Change Impact Analysis...")
         report = self.llm_client.call(system_prompt, user_content)
 
-        # 4. Save report back to context bus
-        context.change_impact_report = report
+        # 4. Append the deterministic (non-LLM) blast-radius section and save to context bus
+        deterministic_section = format_deterministic_section(
+            context.product_understanding.blast_radius_score if context.product_understanding else None,
+            context.metadata.get("incident_blind_spots"),
+        )
+        context.change_impact_report = f"{report}\n\n{deterministic_section}\n"

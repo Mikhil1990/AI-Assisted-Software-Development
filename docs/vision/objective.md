@@ -487,6 +487,8 @@ answered differently, not a general risk list.
    "Pro" tier for team-shared "Blueprints" (shared graph/context config) and hosted memory
    encryption — monetizing *team collaboration and security posture* on top of an otherwise-
    free single-user tool, a third distinct shape from GrapeRoot's proprietary-engine split.
+   **Parked 2026-08-22:** still no decision — deliberately left open, not a prerequisite for the
+   wedge. Revisit once there are real users to price for.
 2. **The wedge distributes as a Claude Code plugin only.** `codebase-memory-mcp` — the
    tool this platform already depends on for code-graph queries — proves that a single
    MCP server reaches 43 different agent client surfaces (Cursor, Windsurf, Copilot, etc.)
@@ -502,6 +504,12 @@ answered differently, not a general risk list.
    names and one-line descriptions, the same shelf `codebase-memory-mcp` already occupies
    for code graphs. Losing on discoverability against a well-funded, single-purpose,
    already-trusted competitor is a real risk this document doesn't currently address.
+   **Resolved 2026-08-22, see [ADR 0011](../decisions/0011-multi-tool-plugin-distribution-mcp-scoped-to-agents.md):**
+   questions #2 and #3 no longer apply to the primary distribution path. Distribution is plugins for
+   popular coding tools (Claude Code, Cursor, Codex, and similarly popular tools), not a single MCP
+   server reaching every client — MCP is scoped to individual agents shipping as MCP tools, not the
+   ecosystem-wide surface. The discoverability risk in #3 still applies, narrower, to whichever
+   individual agents get an MCP wrapper — that set is not yet decided.
 4. **Enterprises installing an MCP server broadly expect the trust/security packaging
    `codebase-memory-mcp` itself demonstrates** — signed and checksummed releases, SLSA 3,
    OpenSSF Scorecard, every release artifact scanned and published with a 0/N-malicious
@@ -509,6 +517,9 @@ answered differently, not a general risk list.
    trust signals today. Is that a blocker to monetizing an MCP-distributed path directly,
    or something a hosted SaaS wrapper (Model B) can absorb instead — i.e. sell the hosted
    version to enterprises and let the local/MCP path stay lower-trust-bar, open-source-only?
+   **Resolved 2026-08-22:** the hosted SaaS (Model B) absorbs trust/security packaging. The
+   local/plugin-distributed path stays lower-trust-bar, open-source-only — not a blocker to plugin
+   distribution. Consistent with question #1's monetization split remaining otherwise undecided.
 
 ### Comparable-tool patterns worth weighing (found 2026-08-12, via GrapeRoot)
 
@@ -522,6 +533,9 @@ answered differently, not a general risk list.
    Worth asking directly: does our per-PR/per-diff analysis shape even benefit from a
    compounding session cache the way an interactive IDE assistant does, or is push-style
    pre-loading solving a problem (many-turn interactive sessions) we don't have?
+   **Parked 2026-08-22:** deliberately not resolved now. Current behavior is confirmed as the
+   intended near-term shape — per-PR/per-diff analysis based on that PR's diff, not a compounding
+   cross-session cache. Kept here as a problem to revisit later, not abandoned.
 6. **No mechanism updates the Product Constitution from agent activity.** This document's
    own Product Understanding Agent responsibilities (above) already name "update knowledge
    from PRs, incidents, and feature releases" as a goal, but nothing implements it —
@@ -537,12 +551,16 @@ answered differently, not a general risk list.
    concrete failure case — an agent giving a wrong or incomplete answer specifically
    because it couldn't see a doc-to-code link — before spending the (now understood to be
    small) effort to build it?
+   **Moot — built 2026-08-16:** this question was overtaken by events; see
+   [roadmap/phase-c-docs-code-bridge.md](../roadmap/phase-c-docs-code-bridge.md). Left here, marked
+   resolved, rather than deleted, so the original judgment call stays visible.
 8. **The wedge still has no defined "proven itself" threshold.** Every long-term-phase
    item in this document and the implementation plan is gated on "once the wedge has real
    users," but nothing specifies what that means concretely — N real runs, one external
    adopter, a specific measured outcome. Left deliberately undefined as of 2026-08-12 at
    the user's choice, but it will eventually block a real go/no-go on the long-term phases
    without one.
+   **Reaffirmed 2026-08-22:** stays deliberately undefined, by choice — not an oversight.
 9. **Native-path monitoring parity is an accepted gap, not a decision.** The 2026-08-12
    native SDK skill rewrite means change-impact/code-correction runs invoked as Claude
    Code skills don't appear in the Phase B run history/approval inbox — only the

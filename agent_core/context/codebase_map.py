@@ -124,6 +124,32 @@ class CodebaseMap:
                 relevant.append(edge)
         return relevant
 
+    def compute_degrees(self) -> Dict[str, int]:
+        """Total degree (in + out, deduped per neighbor) for every file that appears in
+        an edge, computed across the whole map — the raw signal behind the deterministic
+        blast-radius/severity score and keystone flagging (Spiderbrain-style: structurally
+        load-bearing files, derived from graph degree rather than an LLM guess)."""
+        neighbors: Dict[str, Set[str]] = {}
+        for edge in self.data.edges:
+            f, t = edge.from_file, edge.to_file
+            if not f or not t:
+                continue
+            neighbors.setdefault(f, set()).add(t)
+            neighbors.setdefault(t, set()).add(f)
+        return {file: len(neighbor_set) for file, neighbor_set in neighbors.items()}
+
+    def get_keystones(self, min_degree: int = 8, limit: int = 10) -> List[Dict[str, Any]]:
+        """Files with degree >= min_degree across the whole map — structurally load-bearing
+        hubs everything depends on, sorted by degree descending."""
+        degrees = self.compute_degrees()
+        keystones = [
+            {"file": file, "degree": degree}
+            for file, degree in degrees.items()
+            if degree >= min_degree
+        ]
+        keystones.sort(key=lambda k: k["degree"], reverse=True)
+        return keystones[:limit]
+
 
 class ProductRules:
     """Parser and extractor for constitution/product/product-rules.md."""

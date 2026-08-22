@@ -2,7 +2,7 @@
 
 MVP: integration-token auth (no OAuth flow), fetch a page's properties + block children
 and render to markdown. No write-back, no database queries yet (only explicit page IDs)
-— see docs/current-implementation.md's "Connectors not yet built" table.
+— see docs/status/current-implementation.md's "Connectors not yet built" table.
 """
 
 import os

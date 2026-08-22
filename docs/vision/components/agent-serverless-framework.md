@@ -1,5 +1,12 @@
 # Agent Serverless Framework
 
+> **⚪ Long-term scope — not built.** Written under an earlier framing that predates the
+> dashboard-first, persona-routed HITL model. Where this disagrees with
+> [`architecture/`](../../architecture/01-introduction-and-goals.md) or
+> [`product/`](../../product/hitl-decision-model.md), those win.
+> Catalog: [README.md](README.md).
+
+
 **Goal:** Enable developers to build trigger-agnostic agents locally and deploy them instantly to Azure Functions, AWS Lambda, or GCP Cloud Functions with support for multiple operational triggers.
 
 ---

@@ -1,7 +1,7 @@
 # sdlc-agent-loop (Claude Code plugin)
 
 Claude Code plugin distribution for the AI-Assisted-Software-Development closed loop.
-See [../docs/current-implementation.md § Direction: Claude Code ecosystem wedge](../docs/current-implementation.md#direction-claude-code-ecosystem-wedge-current-priority)
+See [../docs/status/current-implementation.md § Direction: Claude Code ecosystem wedge](../docs/status/current-implementation.md#direction-claude-code-ecosystem-wedge-current-priority)
 for the full plan.
 
 ## Status
@@ -18,7 +18,7 @@ All six skills are implemented:
 | `feature-build` | `agent_core/agents/feature_build.py` + reuses `change_impact.py`'s rules for self-check | **native** — `agent-cli plan-context`/`apply-patch` do the deterministic parts, this session writes the patch + self-check | ✅ implemented |
 
 `feature-planning`/`feature-build` were pulled forward from the platform's Phase 2 into
-the wedge (2026-08-16 decision, see `docs/current-implementation.md` § "six-agent closed
+the wedge (2026-08-16 decision, see `docs/status/current-implementation.md` § "six-agent closed
 loop") and built natively from the start, following the same pattern `change-impact`/
 `code-correction` were rewritten into. `feature-build` never merges or marks a PR ready
 for review — it opens a **draft** PR (`gh pr create --draft`) after a passing self-check

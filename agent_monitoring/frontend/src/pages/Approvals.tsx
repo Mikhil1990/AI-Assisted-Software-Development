@@ -1,0 +1,132 @@
+import { useEffect, useState } from "react";
+import { approveApproval, fetchApprovals, rejectApproval } from "../api";
+import type { Approval } from "../types";
+
+function ApprovalCard({ approval, onResolved }: { approval: Approval; onResolved: () => void }) {
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const isPatch = approval.type === "code_correction_patch";
+  let patch = "";
+  let explanation = "";
+  if (isPatch && approval.patch_data) {
+    try {
+      const data = JSON.parse(approval.patch_data);
+      patch = data.patch ?? "";
+      explanation = data.explanation ?? "";
+    } catch {
+      // patch_data wasn't valid JSON — leave the diff viewer empty rather than crash
+    }
+  }
+
+  async function handleApprove() {
+    setBusy(true);
+    setError(null);
+    try {
+      await approveApproval(approval.id);
+      onResolved();
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleReject() {
+    if (!reason.trim()) {
+      setError("A reject reason is required.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await rejectApproval(approval.id, reason);
+      onResolved();
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div id={`run-${approval.run_id}`} className="card approval-card">
+      <div>
+        <strong>{isPatch ? "Patch pending pre-apply approval" : "PR pending merge approval"}</strong>
+        <span style={{ color: "var(--text-muted)", marginLeft: 8, fontSize: 13 }}>
+          run {approval.run_id} · created {new Date(approval.created_at).toLocaleString()}
+        </span>
+      </div>
+
+      {approval.pr_url && (
+        <p>
+          <a href={approval.pr_url} target="_blank" rel="noreferrer">
+            {approval.pr_url}
+          </a>
+        </p>
+      )}
+
+      {explanation && <p>{explanation}</p>}
+      {patch && <pre className="report">{patch}</pre>}
+
+      {error && <div className="error-banner">{error}</div>}
+
+      <div className="approval-actions">
+        <button className="approve" disabled={busy} onClick={handleApprove}>
+          {isPatch ? "Approve & apply" : "Approve & merge"}
+        </button>
+        <input
+          type="text"
+          placeholder="Reason for rejecting"
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+        />
+        <button className="reject" disabled={busy} onClick={handleReject}>
+          Reject
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export default function Approvals() {
+  const [approvals, setApprovals] = useState<Approval[]>([]);
+  const [status, setStatus] = useState("pending");
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  function load() {
+    setLoading(true);
+    fetchApprovals(status || undefined)
+      .then(setApprovals)
+      .catch((e) => setError(String(e)))
+      .finally(() => setLoading(false));
+  }
+
+  useEffect(load, [status]);
+
+  return (
+    <div>
+      <h1>Approval Inbox</h1>
+      <div className="filters">
+        <select value={status} onChange={(e) => setStatus(e.target.value)}>
+          <option value="pending">Pending</option>
+          <option value="">All</option>
+          <option value="approved">Approved</option>
+          <option value="rejected">Rejected</option>
+        </select>
+      </div>
+
+      {error && <div className="error-banner">{error}</div>}
+
+      {loading ? (
+        <p>Loading…</p>
+      ) : approvals.length === 0 ? (
+        <p className="empty-state">No approvals in this view.</p>
+      ) : (
+        approvals.map((a) => <ApprovalCard key={a.id} approval={a} onResolved={load} />)
+      )}
+    </div>
+  );
+}

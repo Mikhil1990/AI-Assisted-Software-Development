@@ -1,0 +1,283 @@
+"""Orchestrator v1 — job queue, concurrency limits, retry/backoff, and a lifecycle
+manager (start/pause/terminate/timeout), built against the wedge's actual shape rather
+than an imagined multi-tenant scheduler.
+
+Where each piece actually earns its keep:
+- `retry_with_backoff()` / `ClaudeAgentSDKClient.call()` wiring: the default LLM engine
+  had zero retry logic — one transient subprocess/network hiccup failed an entire run.
+- `RepoLock`: `agent_monitoring/api.py`'s approval-resume path
+  (`POST /api/approvals/{id}/approve` for a `code_correction_patch` item) runs
+  `apply_and_propose_patch()` inside an HTTP request handler, and a separate `agent-cli
+  correct`/`build` CLI invocation can run the exact same function against the exact same
+  checkout at the same time — both do `git checkout -b <branch>` on the shared working
+  tree. That's a real correctness bug, not a hypothetical one.
+- `JobWorkerPool`: a background dispatcher (in `agent-cli serve`'s process — the only
+  long-running process this wedge has) that runs queued `agent-cli` invocations as
+  subprocesses, enforcing a global concurrency limit and a per-tenant cap (so one noisy
+  tenant can't starve everyone else's runs), a hard wall-clock timeout/budget per job
+  (kills the subprocess on expiry), and start/pause/resume/cancel lifecycle control. Jobs
+  live in `agent_monitoring`'s existing SQLite/Postgres store (a `jobs` table, same
+  backend-router pattern as `runs`/`approvals`) rather than a new queue technology — no
+  Redis/Celery/cron dependency for a tool whose only durable process is `agent-cli serve`.
+"""
+
+import json
+import logging
+import os
+import shlex
+import shutil
+import subprocess
+import threading
+import time
+from pathlib import Path
+from typing import Callable, List, Optional, TypeVar
+
+logger = logging.getLogger(__name__)
+
+T = TypeVar("T")
+
+
+def retry_with_backoff(
+    fn: Callable[[], T],
+    max_attempts: int = 3,
+    base_delay: float = 2.0,
+    exceptions: tuple = (Exception,),
+    description: str = "operation",
+) -> T:
+    """Run `fn()`, retrying with exponential backoff on any of `exceptions`. Mirrors
+    `agent_core/models/client.py::UnifiedLLMClient._call_with_retry`'s backoff shape
+    (same doubling delay) so retry behavior is consistent across both LLM engines,
+    without forcing a shared base class on two clients that otherwise have very
+    different call mechanics (HTTP request vs. subprocess query)."""
+    delay = base_delay
+    for attempt in range(1, max_attempts + 1):
+        try:
+            return fn()
+        except exceptions as exc:
+            if attempt >= max_attempts:
+                raise
+            logger.warning(
+                "%s failed (attempt %d/%d): %s — retrying in %.1fs...",
+                description, attempt, max_attempts, exc, delay,
+            )
+            time.sleep(delay)
+            delay *= 2
+    raise AssertionError("unreachable")  # loop always returns or raises
+
+
+class RepoLockTimeout(RuntimeError):
+    """Raised when a repo lock can't be acquired within the given timeout — another
+    agent run is currently mutating this same repo checkout."""
+
+
+class RepoLock:
+    """Advisory, cross-platform per-repo lock serializing git-mutating operations
+    (checkout/apply/commit/push) against the same working tree.
+
+    Implementation: an atomic `os.mkdir()` inside `<repo_root>/.git` as the lock —
+    `mkdir` is atomic on every platform Python targets (no `fcntl`/`msvcrt` platform
+    branching needed), and living under `.git/` keeps it out of the tracked working
+    tree and colocated with the repo it guards rather than a separate global lock
+    directory that would serialize unrelated repos against each other.
+    """
+
+    def __init__(self, repo_root: Path, timeout_seconds: float = 300.0, poll_interval: float = 0.5):
+        self.repo_root = Path(repo_root)
+        self.lock_dir = self.repo_root / ".git" / "agent-platform.lock"
+        self.timeout_seconds = timeout_seconds
+        self.poll_interval = poll_interval
+        self._acquired = False
+
+    def acquire(self) -> None:
+        deadline = time.monotonic() + self.timeout_seconds
+        while True:
+            try:
+                os.mkdir(self.lock_dir)
+                self._acquired = True
+                return
+            except FileExistsError:
+                if time.monotonic() >= deadline:
+                    raise RepoLockTimeout(
+                        f"Could not acquire repo lock for {self.repo_root} within "
+                        f"{self.timeout_seconds}s — another agent run appears to be "
+                        f"mutating this repo (stale lock? remove {self.lock_dir} manually "
+                        "if you're sure no run is actually in progress)."
+                    )
+                time.sleep(self.poll_interval)
+
+    def release(self) -> None:
+        if self._acquired:
+            shutil.rmtree(self.lock_dir, ignore_errors=True)
+            self._acquired = False
+
+    def __enter__(self) -> "RepoLock":
+        self.acquire()
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb) -> None:
+        self.release()
+
+
+def _terminate_process(proc: "subprocess.Popen") -> None:
+    """SIGTERM, escalating to SIGKILL if the process doesn't exit within 10s — used for
+    both timeout and cancellation, since both need the same "stop this now" behavior."""
+    proc.terminate()
+    try:
+        proc.wait(timeout=10)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            logger.error("Process %s did not exit even after SIGKILL", proc.pid)
+
+
+class JobWorkerPool:
+    """Background dispatcher for the `jobs` table (agent_monitoring/db.py) — polls for
+    eligible queued jobs, runs each as an `agent-cli <action> <argv...>` subprocess, and
+    enforces concurrency limits, a per-job timeout/budget, and cancellation.
+
+    Runs inside `agent-cli serve`'s process (the only long-running process this wedge
+    has) via `start()`/`stop()` on the FastAPI app's lifespan. A standalone `agent-cli
+    worker` command also runs this loop directly for headless use without the HTTP API.
+    """
+
+    def __init__(
+        self,
+        max_workers: int = 2,
+        max_per_tenant: int = 1,
+        poll_interval: float = 1.0,
+        agent_cli_command: str = "agent-cli",
+        db_path: Optional[Path] = None,
+    ):
+        self.max_workers = max_workers
+        self.max_per_tenant = max_per_tenant
+        self.poll_interval = poll_interval
+        self.agent_cli_command = agent_cli_command
+        self.db_path = db_path
+        self._stop_event = threading.Event()
+        self._dispatch_thread: Optional[threading.Thread] = None
+
+    def start(self) -> None:
+        if self._dispatch_thread and self._dispatch_thread.is_alive():
+            return
+        self._stop_event.clear()
+        self._dispatch_thread = threading.Thread(
+            target=self._dispatch_loop, daemon=True, name="agent-platform-job-dispatcher"
+        )
+        self._dispatch_thread.start()
+        logger.info(
+            "Job worker pool started (max_workers=%d, max_per_tenant=%d)",
+            self.max_workers, self.max_per_tenant,
+        )
+
+    def stop(self) -> None:
+        self._stop_event.set()
+        if self._dispatch_thread:
+            self._dispatch_thread.join(timeout=5)
+
+    def run_forever(self) -> None:
+        """Blocking variant of start() — used by `agent-cli worker` (headless, no HTTP
+        API) instead of a fire-and-forget background thread."""
+        self._stop_event.clear()
+        self._dispatch_loop()
+
+    def _dispatch_loop(self) -> None:
+        from agent_monitoring import db as monitoring_db
+
+        while not self._stop_event.is_set():
+            conn = monitoring_db.get_connection(self.db_path)
+            try:
+                job = monitoring_db.claim_next_job(conn, self.max_workers, self.max_per_tenant)
+            finally:
+                conn.close()
+
+            if job:
+                threading.Thread(
+                    target=self._run_job, args=(job,), daemon=True,
+                    name=f"agent-platform-job-{job['job_id'][:8]}",
+                ).start()
+            else:
+                self._stop_event.wait(self.poll_interval)
+
+    def _run_job(self, job: dict) -> None:
+        from agent_monitoring import db as monitoring_db
+
+        job_id = job["job_id"]
+        args = json.loads(job["args_json"])
+        argv = args.get("argv", [])
+        cmd = shlex.split(self.agent_cli_command) + [job["action"]] + argv
+        logger.info("Job %s starting: %s", job_id, " ".join(cmd))
+
+        conn = monitoring_db.get_connection(self.db_path)
+        try:
+            try:
+                proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            except Exception as exc:
+                monitoring_db.complete_job(conn, job_id, status="failed", error=f"Failed to start subprocess: {exc}")
+                return
+
+            monitoring_db.set_job_pid(conn, job_id, proc.pid)
+            timeout_seconds = job.get("timeout_seconds") or 1800
+            deadline = time.monotonic() + timeout_seconds
+            status: Optional[str] = None
+            error: Optional[str] = None
+
+            while proc.poll() is None:
+                current = monitoring_db.get_job(conn, job_id)
+                if current and current["status"] == "cancel_requested":
+                    _terminate_process(proc)
+                    status = "cancelled"
+                    break
+                if time.monotonic() >= deadline:
+                    _terminate_process(proc)
+                    status = "timed_out"
+                    error = f"Job exceeded timeout_seconds={timeout_seconds}"
+                    break
+                time.sleep(self.poll_interval)
+
+            try:
+                stdout_text, _ = proc.communicate(timeout=15)
+            except Exception:
+                stdout_text = ""
+
+            if status is None:
+                status = "succeeded" if proc.returncode == 0 else "failed"
+                if status == "failed" and not error:
+                    error = (stdout_text or "")[-4000:] or f"exit code {proc.returncode}"
+
+            monitoring_db.complete_job(conn, job_id, status=status, error=error)
+            logger.info("Job %s finished: %s", job_id, status)
+        finally:
+            conn.close()
+
+
+def enqueue_job(
+    action: str,
+    argv: List[str],
+    tenant_id: str = "local",
+    priority: int = 0,
+    timeout_seconds: int = 1800,
+    db_path: Optional[Path] = None,
+) -> str:
+    """Submit a job to the queue — doesn't require `agent-cli serve` (or any worker) to
+    be running to *submit*; the job just sits `queued` until a JobWorkerPool picks it up.
+    `argv` is the exact CLI args that would follow `agent-cli <action>` from a terminal
+    (e.g. `["--local", "--repo-path", "/path/to/repo"]` for `agent-cli impact --local
+    --repo-path /path/to/repo`) — passed through verbatim rather than re-derived from a
+    second flag-mapping layer that would drift from agent_core/cli.py's actual argparse
+    definitions."""
+    from agent_monitoring import db as monitoring_db
+
+    conn = monitoring_db.get_connection(db_path)
+    try:
+        return monitoring_db.create_job(
+            conn,
+            action=action,
+            args_json=json.dumps({"argv": argv}),
+            tenant_id=tenant_id,
+            priority=priority,
+            timeout_seconds=timeout_seconds,
+        )
+    finally:
+        conn.close()

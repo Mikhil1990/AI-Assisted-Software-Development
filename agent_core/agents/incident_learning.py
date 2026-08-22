@@ -79,6 +79,7 @@ class IncidentLearningAgent(BaseAgent):
         candidate_basenames = {Path(f).name for f in candidate_files}
 
         records: List[IncidentRecord] = []
+        blind_spots: List[str] = []
         for postmortem_path in sorted(incidents_dir.glob("*.md")):
             data = _parse_postmortem(postmortem_path)
             if not data:
@@ -88,6 +89,13 @@ class IncidentLearningAgent(BaseAgent):
             commit = str(data.get("commit") or "")
             if not files and commit:
                 files = _files_from_commit(repo_root, commit)
+
+            if not files:
+                blind_spots.append(
+                    f"postmortem '{data.get('title', postmortem_path.stem)}' ({postmortem_path.name}) has no "
+                    "'files' frontmatter and no resolvable 'commit' — it cannot be correlated against this diff."
+                )
+                continue
 
             matched = sorted(
                 f for f in files
@@ -110,3 +118,5 @@ class IncidentLearningAgent(BaseAgent):
             )
 
         context.past_incidents = records
+        if blind_spots:
+            context.metadata["incident_blind_spots"] = blind_spots

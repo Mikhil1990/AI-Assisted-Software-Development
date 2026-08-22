@@ -38,7 +38,7 @@ and persists run/approval history to SQLite (default) or Supabase/Postgres.
 
 | # | Agent | Role | Code |
 |---|---|---|---|
-| 1 | **Product Understanding** | Repo knowledge substrate — dependency graph, business rules, past incidents. Feeds every other agent. | `agent_core/agents/product_understanding.py`, `tools/graphify/` |
+| 1 | **Product Understanding** | Repo knowledge substrate — dependency graph, business rules, past incidents. Feeds every other agent. | `agent_core/agents/product_understanding.py`, `codebase-memory-mcp` |
 | 2 | **Change Impact Analysis** | Blast-radius/risk prediction on a PR diff, citing past incidents. | `agent_core/agents/change_impact.py` |
 | 3 | **Incident Learning** | Postmortem ingestion; correlates root cause to the responsible commit/PR. | `agent_core/agents/incident_learning.py` |
 | 4 | **Code Correction** | Proposes a safeguard patch (not just a warning) when Change Impact flags a risky change against a past incident. | `agent_core/agents/code_correction.py` |
