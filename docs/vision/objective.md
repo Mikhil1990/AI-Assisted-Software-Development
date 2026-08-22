@@ -1,4 +1,12 @@
-This is how we frame the platform at a **long-term** level — the full ~20-agent, multi-cloud vision. It is **not** the near-term build spec. For what to actually build right now, see [status/current-implementation.md § Direction: Claude Code ecosystem wedge](../status/current-implementation.md#direction-claude-code-ecosystem-wedge-current-priority): a **six-agent closed loop** (Product Understanding, Change Impact Analysis, Incident Learning, Code Correction, and — pulled forward 2026-08-16 — Feature Planning, Feature Build) built on the **Claude Agent SDK** and distributed as a **Claude Code skill/plugin** — not the multi-cloud SDK/deployment-template/agent-template/monitoring-platform layering described below, and not the GitHub Actions / Azure Functions distribution models described below. Those remain the long-term direction once the wedge has real users, not a prerequisite for it. **Exception, decided 2026-08-10:** the backend/UI slice of §2 (Agent Monitoring Platform) and §3 (Agent Human Platform) below — run history, an approval inbox — is pulled forward as [roadmap/implementation-plan.md § Phase B](../roadmap/implementation-plan.md#phase-b-agent-monitoring--human-platform-backendui), scoped to a single-tenant v1 that fits the wedge; the multi-tenant/RBAC/orchestrator parts of those sections stay long-term (v2+ in Phase B). **Exception, decided 2026-08-16:** the GCP Cloud Functions adapter (part of §"Multi-cloud delivery" below) and a Supabase/Postgres storage backend for Phase B are also pulled forward near-term, scoped to reaching the wedge's first external tester (deploys on Google Cloud + Supabase) rather than general multi-cloud support — see [status/current-implementation.md § Deployment target: GCP + Supabase](../status/current-implementation.md#deployment-target-gcp--supabase-2026-08-16). **Also decided 2026-08-16:** Fireworks AI is a formally supported alternate model provider for wedge agents, swappable via the existing `LLMClient` protocol config (not inside the Claude Agent SDK's own `claude` CLI subprocess, which stays Anthropic-only) — see [status/current-implementation.md § Model provider: Fireworks](../status/current-implementation.md#model-provider-fireworks-as-a-first-class-option-2026-08-16). See [roadmap/implementation-plan.md](../roadmap/implementation-plan.md) for phase ordering.
+This document frames the platform at a **long-term** level — the full ~20-agent, multi-cloud
+vision: **what** the platform is made of. For **why** it exists at all — the thesis about specs
+replacing code as the unit stakeholders manage — see [product-vision.md](product-vision.md); for
+**how** intent is represented and negotiated, see [spec-ontology.md](spec-ontology.md).
+
+It is **not** the near-term build spec: for what's actually being built now, and the
+exceptions pulled forward from this vision, see
+[status/direction-wedge.md](../status/direction-wedge.md) and
+[roadmap/implementation-plan.md](../roadmap/implementation-plan.md).
 
 ---
 
@@ -116,56 +124,24 @@ Templates are the catalog for an agent builder UI and the input to the serverles
 
 ### Goal
 
-One standalone application that a team installs regardless of which AI coding tools they
-already use — a control plane and dashboard that sits *above* individual coding assistants,
-not inside one of them.
-
-This platform's own six-agent loop is **one connector among several**, not the center of this
-platform. The dashboard's value comes from aggregating and governing agent activity across
-whatever tools an org has actually adopted — starting with **Claude Code, Cursor, and GitHub
-Copilot** — not from requiring an org to standardize on this platform's own agents first. A
-team gets value from day one even if none of the six SDLC agents above have ever run.
-
-This reframes, rather than duplicates, Platforms 2 and 3 below: the monitoring spine and the
-human-approval layer they describe are the same spine this Command Center runs on — but fed
-by many external connectors, with this platform's own agents as the reference connector
-rather than the only source.
+A standalone application, independent of any single coding tool's plugin ecosystem, that gives
+a team one dashboard and approval layer over AI coding activity — starting with **Claude Code,
+Cursor, and GitHub Copilot**. This platform's own six-agent loop is one connector among several,
+not the center: a team gets value from the dashboard even if none of those agents have run.
 
 ### Responsibilities
 
-* **Tool connectors** — ingest session/run activity from Claude Code, Cursor, GitHub Copilot,
-  and (over time) other coding tools, each normalized into the same `AgentRunRecord` telemetry
-  shape already used internally (see Artifact taxonomy above) so one dashboard, one approval
-  inbox, and one analytics view work regardless of source tool
-* **Unified run history** — every session/PR/diff a connected tool touched, in one timeline,
-  not one dashboard per tool
-* **Cross-tool approval inbox** — the same approval/escalation model as Platform 3 (Agent
-  Human Platform), but scoped to *any* connected tool's proposed change, not only this
-  platform's own agents
-* **Cross-tool analytics** — adoption, override rate, and outcome tracking per tool, per team,
-  per repo — the basis for an eventual "which coding tool is actually working for us" view
-* **Governance surface** — policy and guardrails that apply uniformly regardless of which
-  underlying coding tool produced the change
+* **Tool connectors** — ingest session/run activity from each coding tool, normalized into the
+  same `AgentRunRecord` shape used internally (see Artifact taxonomy above)
+* **Unified run history** — every session/PR/diff, across tools, in one timeline
+* **Cross-tool approval inbox** — the Platform 3 approval/escalation model, scoped to any
+  connected tool's proposed change, not only this platform's own agents
+* **Cross-tool analytics** — adoption, override rate, and outcome per tool, team, and repo
+* **Governance surface** — policy and guardrails applied uniformly regardless of source tool
 
-### Why standalone, not a plugin
-
-A plugin lives inside one tool's ecosystem (see "Two ways work arrives here" and the plugin
-distribution model in [ADR 0011](../decisions/0011-multi-tool-plugin-distribution-mcp-scoped-to-agents.md)).
-A standalone application is not scoped to any one tool's plugin marketplace — it is the layer
-an org runs once, and every connector (including this platform's own plugin) reports into it.
-The plugin distribution decided in ADR 0011 is how this platform's *own* agents reach a
-developer's editor; the Command Center is the separate, longer-lived surface that outlives any
-single tool's plugin API.
-
-### Relationship to the near-term wedge
-
-Long-term scope, like Platforms 1–3 below — **not** part of the near-term wedge (see banner at
-top of this document). Phase B's single-tenant backend/UI
-([roadmap/implementation-plan.md § Phase B](../roadmap/implementation-plan.md#phase-b-agent-monitoring--human-platform-backendui))
-is the nearest built thing to this today, but it has exactly one connector (this platform's own
-agents) and no tool-agnostic ingestion. See [open-questions.md](open-questions.md) for the
-unresolved question of whether Phase B becomes this Command Center's first connector or stays
-a separate product.
+Long-term scope, like Platforms 1–3 below — not part of the near-term wedge.
+[roadmap/implementation-plan.md § Phase B](../roadmap/implementation-plan.md#phase-b-agent-monitoring--human-platform-backendui)
+is the nearest built thing today, with exactly one connector (this platform's own agents).
 
 ---
 
@@ -498,9 +474,14 @@ Pulled forward alongside 1–4 as of 2026-08-16, closing the cycle from analysis
    works across Claude Code, Cursor, Copilot, and this platform's own agents alike, not
    generic coding-agent output itself; long-term, not part of the near-term wedge
 
-The near-term wedge (see [status/current-implementation.md](../status/current-implementation.md)) builds **1–4, 6, 7** on the Claude Agent SDK (with Fireworks AI as a formally supported alternate model provider — see the banner above), as a Claude Code skill. The Agent Evaluation Engine and the multi-tenant/RBAC/orchestrator parts of the monitoring/human platforms are still long-term — they grow out of the wedge once it has real users. The single-tenant backend/UI slice of those platforms (run history, approval inbox) is the exception: planned now as [roadmap/implementation-plan.md § Phase B](../roadmap/implementation-plan.md#phase-b-agent-monitoring--human-platform-backendui) rather than deferred, since it removes real operator friction (reading JSONL directly, approving via bare `gh pr` commands) before the wedge has any users beyond its own operator. Feature Planning/Build are scoped narrow (single-repo, draft PR only, human-approved) rather than the long-term Cases 4/5 SaaS workflow — see [roadmap/implementation-plan.md § Phase 2](../roadmap/implementation-plan.md#phase-2-ai-powered-specs--code-generation-skus-cases-4--5).
+The near-term wedge builds **1–4, 6, 7**; everything else here — the Agent Evaluation Engine,
+multi-tenant/RBAC/orchestrator monitoring, the full agent template/multi-cloud delivery layer —
+is long-term, grown out of the wedge once it has real users. See
+[status/direction-wedge.md](../status/direction-wedge.md) for what's pulled forward and why.
 
-**Delivery layer** (SDK + templates + multi-cloud adapters) is how those differentiators reach customers **at scale, long-term** — it is not itself the moat, but it must stay thin and consistent so implementation effort stays on agent quality, not redeployment plumbing. It is explicitly **not** the near-term delivery path (see banner at top of this document).
+The delivery layer (SDK + templates + multi-cloud adapters) is how these differentiators reach
+customers at scale, long-term. It is not itself the moat — implementation effort should stay on
+agent quality, not redeployment plumbing.
 
 Implementation must not:
 
@@ -517,6 +498,23 @@ Implementation must:
 * Map each minimum viable case to one agent template over time
 
 ---
+
+## The document layer the agents work inside
+
+The agents in §1–§3 above are executors. What they execute against is a **live architecture
+description**: one product-level arc42 baseline, plus a per-feature change set against it (a *Feature
+Dossier*), with each arc42 section accountable to a named persona rather than the document as a whole
+belonging to anyone. Agents draft sections; personas ratify them. Correspondence between sections is
+what makes cross-feature impact visible, and staleness propagation across those links — when an
+upstream section moves, what is now ratified against a version that no longer holds — is the
+capability an approval queue cannot provide.
+
+Formalized in [spec-ontology.md](spec-ontology.md), built on ISO/IEC/IEEE 42010 and arc42 rather than
+on a coding-tool artifact model. It names four gaps in this document's agent catalog: nothing drafts
+architecture sections (02, 04, 08, 09), nothing owns post-QA business validation or post-release
+go-to-market, and two personas the catalog implies but never names — Security / Compliance and
+SRE / Ops — are accountable for sections no current agent produces. Long-term framing, same status as
+the rest of this document — not the near-term build spec.
 
 ## Open questions and debate
 

@@ -5,6 +5,18 @@ This roadmap is structured entirely around the **Minimum Viable Cases** (defined
 > **Near-term priority override:** see [status/current-implementation.md § Direction: Claude Code ecosystem wedge](../status/current-implementation.md#direction-claude-code-ecosystem-wedge-current-priority). Incident Learning and Code Correction (Phase 3 below) are pulled forward and built alongside Change Impact Analysis as a four-agent closed loop, distributed as a Claude Code skill/plugin rather than the GitHub Action/Azure webhook SaaS model this document otherwise assumes. **2026-08-16: Feature Planning/Build (Phase 2 below) is also pulled forward into the wedge**, scoped narrow (single-repo, draft PR only, no ticketing webhook) rather than the full Case 4/5 SaaS workflow described below — see [status/current-implementation.md § six-agent closed loop](../status/current-implementation.md#direction-claude-code-ecosystem-wedge-current-priority). **Phase B (Agent Monitoring + Human Platform backend/UI, below) is now also pulled forward** — planned ahead of the wedge having real users, per an explicit 2026-08-10 decision to plan toward the full platform spec rather than wait; **2026-08-16: a Supabase/Postgres storage option and the GCP Cloud Functions adapter (Phase 1 below) are reprioritized near-term** alongside it, driven by the wedge's first external tester deploying on Google Cloud + Supabase — see [status/current-implementation.md § Deployment target: GCP + Supabase](../status/current-implementation.md#deployment-target-gcp--supabase-2026-08-16). This document remains the reference for the longer-term SaaS phase sequence once the wedge has proven itself.
 
 
+> **Not on this roadmap: the document layer.** [vision/product-vision.md](../vision/product-vision.md)
+> and [vision/spec-ontology.md](../vision/spec-ontology.md) describe personas negotiating a live arc42
+> document set rather than approving agent output. **No phase below delivers any of it, and none is
+> being added.** Recorded here only so the question "where would that attach?" has a written answer:
+> the *realization edge* (a document section pointing at the code that satisfies it) is Phase C
+> extended from this repo's own docs to a customer's; the *drafting* of document sections is Phase 2's
+> agents pointed at arc42 sections instead of task files; the *review edges* are rows 1–6 of
+> [product/hitl-decision-model.md](../product/hitl-decision-model.md). All three are re-aimings of work
+> already in this plan, not new phases — which is the argument for not scheduling one. Gated on
+> [open question #8](../vision/open-questions.md) (no defined "wedge has proven itself" threshold);
+> the specific calls are #11–#16.
+
 ---
 
 **This file is an index.** It was ~6,300 words in one page; as of 2026-08-22 each phase is its own

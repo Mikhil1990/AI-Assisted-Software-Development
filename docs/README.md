@@ -45,7 +45,9 @@ one topic can be opened without loading the whole ledger (2026-08-22):
 | What's built vs. not | [status/current-implementation.md](status/current-implementation.md) |
 | What's known-broken or undecided | [11 — Risks & technical debt](architecture/11-risks-and-technical-debt.md) |
 | Which numbers we still owe | [10 — Quality requirements](architecture/10-quality-requirements.md) § Numbers still owed |
+| Why this platform exists at all — the thesis and the bet | [vision/product-vision.md](vision/product-vision.md) |
 | The long-term ~20-agent catalog | [vision/components/](vision/components/README.md) |
+| The persona-owned arc42 document layer the agents work inside, long-term | [vision/spec-ontology.md](vision/spec-ontology.md) |
 
 ## arc42 sections
 

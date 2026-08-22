@@ -90,3 +90,23 @@ all.
 | QA / Test Owner | Test adequacy | After Feature Build, before merge approval | ⬜ |
 | Business Stakeholder | Scope/priority worth building | Before Feature Planning starts | ⬜ |
 | UX Designer | UI/UX correctness | After Feature Build, for frontend-touching diffs | ⬜ |
+
+## Beyond these eight
+
+These eight are the roles the **near-term dashboard routes decisions to**. They are not a claim that
+eight is the complete set of roles a product organization has. The long-term model in
+[vision/spec-ontology.md](../vision/spec-ontology.md) needs four more, each accountable for arc42
+sections that no persona here owns:
+
+| Persona | Would own | Why it is not here |
+|---|---|---|
+| **Architect** | Architecture decisions (arc42 02, 04, 05, 06, 08, 09) | Tech Lead today owns *escalation on a flagged change*, which is a narrower job. Nothing owns the decision itself — [open question #11](../vision/open-questions.md) |
+| **Security / Compliance** | Non-negotiable constraints; consulted on 02, 07, 08, 11 | Typically the hardest release gate for an enterprise buyer, and absent from every row of [hitl-decision-model.md](hitl-decision-model.md) — [open question #15](../vision/open-questions.md) |
+| **SRE / Ops** | Deployment view (07); operability of what ships | The Release path today routes to Developer and Tech Lead; nobody who runs the system in production is consulted — [open question #15](../vision/open-questions.md) |
+| **Customer Success / Marketing** | Market-fit feasibility before build, adoption readiness after release | Nothing closes the loop from a shipped release back to adoption feedback — [open question #13](../vision/open-questions.md) |
+
+**None of these is decided.** Adding any of them to this file is a `product/` decision that has not
+been made; they are listed so a reader does not mistake "eight" for "all." Note also that the long-term
+model treats a persona as a **role, not a person** — one human commonly plays several, which is the
+same concern as [approval-model.md](approval-model.md) open question 7 ("small teams will not staff
+eight personas").

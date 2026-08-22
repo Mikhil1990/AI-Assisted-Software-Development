@@ -1,0 +1,207 @@
+Long-term vision, split out of [objective.md](objective.md) on 2026-08-22, reworked 2026-08-22 — same
+status as the rest of that document: **not** the near-term build spec, and never written as though it
+were built (see [docs/README.md § Conventions](../README.md#conventions)). Where this doc names
+something concrete that already exists in the near-term system —
+[product/personas.md](../product/personas.md),
+[product/hitl-decision-model.md](../product/hitl-decision-model.md),
+[product/approval-model.md](../product/approval-model.md) — it says so explicitly; treat everything
+else here as aspirational framing, not a roadmap item.
+
+---
+
+## Why this exists
+
+The argument this document is the mechanism for — why specs rather than code become the unit
+stakeholders manage — is [product-vision.md](product-vision.md). This document assumes it and gets
+concrete.
+
+The rest of this vision describes ~20 **agents**. This document describes the layer those agents sit
+inside: not code review or build automation as the product, but a **live architecture description per
+feature**, owned section by section by the personas who are accountable for those sections. Coding
+tools, doc systems, and cloud deployment are executors that operate *inside* this structure — they are
+not the structure itself.
+
+The long-term bet: stakeholders increasingly work by authoring, negotiating, and ratifying documents,
+not by writing code directly. Code is one output of a settled document set, not the unit anyone
+reasons about. If that's right, the platform's job is to make the document set — who owns which part,
+what depends on what, what goes stale when something upstream moves — a first-class, queryable thing,
+the same way `codebase-map.json` makes the code dependency graph a first-class, queryable thing.
+
+## Use the standards that exist
+
+This is deliberately **not** modeled as a coding-tool artifact. The vocabulary below is borrowed from
+architecture-description and configuration-management practice, which has already solved most of it.
+Exactly one term is new.
+
+| Concept | Existing standard / practice | Used here for |
+|---|---|---|
+| Stakeholder → concern → viewpoint → view, plus **correspondence rules** between views | **ISO/IEC/IEEE 42010** (architecture description) | The meta-model. Persona = stakeholder; arc42 section = view; "requires review from" = a correspondence rule with an accountable human |
+| The concrete section set | **arc42** (already this repo's own structure, [docs/architecture/](../architecture/01-introduction-and-goals.md) 01–12) | What a document set actually contains |
+| Decision records | **ADR / MADR** (already [docs/decisions/](../decisions/)) | Section 09's unit |
+| **Baseline** + **change set** against it | Configuration management (IEEE 828, ISO 10007) | A live product-level description, plus per-feature amendments proposed against it |
+| Traceability matrix | Requirements traceability (SWEBOK, ISO/IEC/IEEE 12207) | Feature → sections → code → tests, and therefore feature ↔ feature collision |
+| Responsible / Accountable / Consulted / Informed | **RACI** | Why a review edge is blocking, advisory, or notification-only |
+| **Feature Dossier** | *(new — no good industry name)* | The single object a feature *is*: its change set against the baseline. Alternatives considered: "feature baseline", "architecture delta", "change proposal" |
+
+## The model
+
+**Two long-lived structures, three entity types, three relationship types.**
+
+### Structures
+
+**Product Architecture Baseline** — one per product. The full arc42 set (01–12) describing the system
+as it is *today*, ratified. Long-lived, versioned, never owned by a single persona: each section has
+its own accountable persona (table below). This is the "live set" — it is never finished, only
+re-baselined.
+
+**Feature Dossier** — one per feature, and the single object the feature *is*. Not a copy of arc42;
+a **change set against the baseline**: the subset of sections this feature amends, each with proposed
+new text, plus the sections it merely depends on (read-only). Opens at Ideation, stays live through
+Go-to-market, and merges into the baseline at ratification. A feature that touches nothing structural
+still has a dossier — it just amends sections 01 and 10 only.
+
+> **Assumption, flagged:** arc42 is a system-level template, so "an arc42 set per feature" is read
+> here as a delta against one product baseline rather than N standalone copies. This is also the only
+> shape in which two features amending the same section is a detectable collision rather than two
+> unrelated documents. See [open-questions.md](open-questions.md) #14 if the intent was a fuller copy.
+
+### Entities
+
+| Entity | What it is |
+|---|---|
+| **Persona** | A *role* accountable for one or more arc42 sections — never a named person. One human commonly plays several (Tech Lead and Architect); one persona is commonly a team. Assignment of a real human to a persona-edge is a separate, per-feature act. [product/personas.md](../product/personas.md) names eight built ones; this vision needs four more — **Architect**, **Security / Compliance**, **SRE / Ops**, and **Customer Success / Marketing** (see the ownership table). |
+| **Section** | One arc42 section *instance* — either the baseline's or a dossier's amendment of it. Carries: accountable persona, drafting agent, status (`draft` / `pending-review` / `ratified` / `stale` / `superseded`), and the baseline version it was written against. |
+| **Stage** | A projection, **not** a cursor. A feature has no single stage; its stage is read off which sections are still unratified. Several stages are live at once whenever their sections are. The stage table below is a rendering of the model, not the model. |
+
+### Relationships
+
+| Relationship | Meaning |
+|---|---|
+| **Correspondence** (section ↔ section) | Two sections must stay consistent — 04 Solution Strategy with 05 Building Block View, 07 Deployment View with 11 Risks. Ratifying one while the other contradicts it is the error condition this relationship exists to detect. Spans dossiers, which is how **cross-feature impact** is expressed: two dossiers amending or corresponding on the same baseline section are in contact, whether or not their owners know it. |
+| **Review** (section → persona), typed **blocking / advisory / informed** | Who must weigh in before ratification, who may, and who is merely told. Untyped, this deadlocks: with twelve personas and "a decision in one area often needs feedback from others," the default becomes everyone signs everything — the failure mode that killed heavyweight SDLC process. Blocking edges are the scarce resource and are named per section, not per persona. |
+| **Realization** (section → artifact) | The code, PR, test run, or deployment that makes a ratified section true. This is the join to [`codebase-map.json`](../architecture/05-building-block-view.md) and the Phase C docs↔code bridge index (`.agent-docs-bridge.db`) — the mechanism that already exists in this repo for exactly this edge, pointed at a customer's product instead of at ours. |
+
+### Who drafts, who ratifies
+
+**Agents draft; personas ratify.** Every section has both a drafting agent and an accountable persona,
+and they are different fields. A persona is never expected to type an arc42 section from a blank page
+— an agent proposes it from the baseline, the dossier's upstream sections, and the codebase graph; the
+persona edits, questions, or signs. Accountability sits entirely with the human; authorship does not.
+
+Agents also supply **evidence on review edges** without satisfying them: Change Impact Analysis
+attaches a blast-radius score to the Tech Lead's blocking edge on section 11, Feature Build attaches a
+sandboxed test run to QA's edge on section 10. Evidence informs a decision; it never closes one. A
+blocking edge is closed by a human or it is not closed.
+
+## Section ownership
+
+The persona ↔ arc42 mapping. "Drafting agent" names the nearest agent in
+[objective.md](objective.md)'s catalog; *(gap)* means nothing in the catalog produces it today.
+
+| arc42 section | Accountable persona | Typically consulted (blocking) | Drafting agent |
+|---|---|---|---|
+| 01 Introduction & Goals | Product Manager | Business Stakeholder, Customer Success / Marketing | Product Understanding |
+| 02 Constraints | Architect | Security / Compliance, SRE / Ops | *(gap)* |
+| 03 Context & Scope | Product Manager | Architect, UX Designer | Product Understanding |
+| 04 Solution Strategy | Architect | Tech Lead | *(gap)* |
+| 05 Building Block View | Architect | Developer | Frontend / Backend Architecture, Database |
+| 06 Runtime View | Architect | Developer, SRE / Ops | Frontend Runtime |
+| 07 Deployment View | SRE / Ops | Infrastructure, Security / Compliance | Infrastructure, DevOps |
+| 08 Cross-cutting Concepts | Architect | Security / Compliance, UX Designer | *(gap)* |
+| 09 Architecture Decisions | Architect | Tech Lead, Domain Expert | *(gap)* |
+| 10 Quality Requirements | QA / Test Owner | Business Stakeholder, SRE / Ops | Feature Build (test run as evidence), PR Review |
+| 11 Risks & Technical Debt | Tech Lead | Security / Compliance, Architect | Change Impact Analysis, Incident Learning |
+| 12 Glossary | Domain Expert | Product Manager | Product Understanding |
+
+Two things this table makes visible that a flat persona list did not:
+
+- **Architect is not one owner of one artifact.** Sections 02, 04, 05, 06, 08, 09 are architecture, and
+  `objective.md` already splits their drafting across Frontend Architecture, Backend Architecture,
+  Database, and Infrastructure agents. Architecture specs are domain-typed; the accountable persona is
+  singular, the drafting is not.
+- **Tech Lead's real job is routing, and it isn't a section.** Deciding *which sections this feature
+  amends, and who must sign them* is a judgment made per dossier, before any section is drafted. It is
+  the one persona function that is not section ownership. Tech Lead is additionally accountable for 11.
+
+Personas not in the table own dossier-level artifacts rather than baseline sections: **Business
+Stakeholder** and **Customer Success / Marketing** (see the stage projection), **Developer** (the
+realization edge — code satisfying a ratified section), **Platform Admin** (the section templates and
+drafting-agent prompts themselves, across tenants — a meta-level owner, per
+[vision/components/platform-operations.md](components/platform-operations.md)).
+
+## Staleness is the point
+
+The single capability that a document graph has and an approval queue does not:
+
+> When a section changes, every section that corresponds to it, and every realization derived from it,
+> becomes **stale** — not rejected, not re-opened from scratch, but marked as ratified against a
+> version that no longer holds, with its accountable persona notified and the delta shown.
+
+This is [Change Impact Analysis](../architecture/blocks/README.md)'s blast-radius calculation run over
+the correspondence graph instead of the call graph, and it is the same shape as the existing
+`codebase-map.json` scoring. Concretely: `01 Introduction & Goals` is amended → `04 Solution Strategy`
+goes stale → `05 Building Block View` goes stale → the merged PR realizing 05 is flagged as
+unverified. Re-ratification is a **delta review** against what actually changed, not a full re-read;
+without that distinction the graph produces more work than it saves.
+
+Three statuses do different jobs and must not collapse into one: **amended** (new version proposed,
+old still ratified), **stale** (still ratified, but against a superseded upstream), **superseded**
+(replaced, kept for audit). [approval-model.md](../product/approval-model.md) already identifies the
+missing `supersedes` column and open question 3 — "the difference between a gate and a conversation" —
+as the built system's version of exactly this problem.
+
+## Stage projection
+
+Not a pipeline. This is what you get when you group unratified sections by when their personas
+typically first engage — useful as a view, misleading as a gate sequence. Several rows are commonly
+live simultaneously; a dossier moves backwards routinely.
+
+| Projection | Personas engaged | Dossier sections in play | Nearest agent |
+|---|---|---|---|
+| **Ideation / Intent** | Business Stakeholder, Product Manager, Customer Success / Marketing, **UX Designer** | 01, 03, 12 + market-fit / GTM-feasibility note | Product Understanding |
+| **Architecture & Design** | Architect, Tech Lead, Security / Compliance | 02, 04, 05, 06, 08, 09 | *(gap)* |
+| **Planning / Breakdown** | Tech Lead, Product Manager, Domain Expert | task breakdown against 05 | Feature Planning |
+| **Build** | Developer, UX Designer | realization edges on 05, 06 | Feature Build |
+| **QA / Validation** | QA / Test Owner | 10 | Feature Build sandbox (evidence), PR Review |
+| **Business validation** | Business Stakeholder | go/no-go against ratified 01 and 10 | *(gap)* |
+| **Release** | SRE / Ops, Developer, Tech Lead | 07, 11 | Infrastructure, DevOps |
+| **Go-to-market** | Customer Success / Marketing | adoption-readiness note | *(gap)* |
+| **Incident / Learning** | Domain Expert, Product Manager, Architect, SRE / Ops | 09, 11, 12 re-amendment; re-baseline | Incident Learning |
+
+**UX Designer engages at Ideation, not only at Build.** Interaction intent belongs upstream of
+architecture — as a consulted owner on 03 and 08 — not as a diff review after code exists. That is the
+correction this projection makes against
+[hitl-decision-model.md](../product/hitl-decision-model.md) row 6, which is the only place UX appears
+in the built routing today.
+
+**Bookending is the general shape, not two special personas.** Business Stakeholder gives priority
+intent at Ideation and go/no-go after QA; Customer Success / Marketing gives market-fit feasibility
+before build cost is spent and adoption readiness after release; Product Manager owns 01 at Ideation
+and accepts against it at validation; QA sets 10's targets at Architecture & Design and validates
+against them at QA. Every one of these is the same mechanism — **one persona, two engagements with the
+same section at different ratification points** — not a persona that appears once.
+
+## What this changes about the built system
+
+Nothing is built or scheduled by this document. What it reframes:
+
+1. **`hitl-decision-model.md` is a queue over agent output; this is a graph over documents.** Both are
+   correct at their own scope. The queue's rows become review edges on sections — row 5 is QA's
+   blocking edge on 10, row 6 is UX's on 03/08, row 7 is Tech Lead's on 11.
+2. **`approval-model.md` is already converging on this from below.** Its "What the schema does not
+   have" table — `persona`, `decided_by`, `assigned_to`, `expires_at`, `payload`/`thread`,
+   `supersedes` — is a list of what a document graph needs, arrived at by building an approval inbox
+   and hitting the limits. That is a stronger argument for this model than any of the reasoning above.
+3. **The realization edge is the near-term-shaped piece.** Sections pointing at the code that satisfies
+   them is `.agent-docs-bridge.db` and `codebase-map.json`, which this repo already runs against its
+   own arc42 docs. The vision is that mechanism pointed at a customer's product.
+4. **Personas are roles, and the system cannot yet express even one.** `personas.md` already flags
+   that the `approvals` table has no `persona` and no `decided_by`. Role-vs-assignee is a further
+   split beyond that.
+
+## Open questions
+
+Tracked in [open-questions.md](open-questions.md), not decided here: #11 (Architect as a built
+persona), #12 (QA/UX authoring upstream), #13 (Customer Success / Marketing, and Business-validation /
+Go-to-market agents), #14 (dossier as delta vs. full per-feature set), #15 (Security / Compliance and
+SRE / Ops as built personas), #16 (blocking-edge budget and what breaks a review deadlock).

@@ -91,9 +91,8 @@ cloud_deployment/   # Azure/GCP/AWS webhook adapters (GitHubWebhookHandler), ser
 github_action/      # GitHub Actions composite action distribution
 vscode_extension/   # VS Code extension
 scripts/            # repo bootstrap, codebase_memory_to_codebase_map.py (graph -> codebase-map.json)
-constitution/        # product-rules.md and other onboarded-repo output, plus templates
 docs/               # architecture, decisions, status, roadmap, vision — see docs/README.md
-specs/              # early phase spec plans and tasks
+docs/constitution/  # the rulebook agents draft against, plus specs/<phase>/ spec plans and tasks
 ```
 
 ## Tests

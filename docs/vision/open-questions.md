@@ -119,3 +119,50 @@ direction if answered differently, not a general risk list.
     and Copilot sessions, Phase B's UI may become the first connector's reference implementation
     rather than a separate product. Not resolved — flagged because it changes what "Phase B v2"
     means once written down.
+
+### From the 2026-08-22 session (spec graph / persona ontology)
+
+11. **Does Architect become a ninth persona in [product/personas.md](../product/personas.md)?**
+    [spec-ontology.md](spec-ontology.md) splits "architecture decision owner" (Architect) out from
+    "escalation approver on a flagged change" (Tech Lead, already built as row 7 of
+    [hitl-decision-model.md](../product/hitl-decision-model.md)) — today no persona or agent owns an
+    architecture-decision spec at all. Adding a ninth persona to the built system's routing table is a
+    `product/` decision, not a `vision/` one — not made here, flagged so it isn't lost.
+12. **Is QA/UX authoring a spec upstream of build (not just reviewing a diff downstream of it) worth
+    building before an external tester asks for it?** `product/personas.md` already has QA/Test Owner
+    and UX Designer as review gates (rows 5–6 of `hitl-decision-model.md`); `spec-ontology.md` proposes
+    they also author a spec earlier in the cycle. Deliberately left as vision-only for now, same
+    reasoning as question #8 (no defined threshold for pulling long-term items forward).
+13. **Does Customer Success/Marketing become a tenth persona, and do "Business validation"
+    (post-QA, pre-release) and "Go-to-market" (post-release) get dedicated agents?**
+    [spec-ontology.md](spec-ontology.md) adds these from the 2026-08-22 discussion of the full product
+    development lifecycle — today nothing in `objective.md`'s agent list or `product/personas.md`'s
+    persona list represents post-release adoption/support feedback closing the loop back to Ideation,
+    the way Incident Learning closes the loop back from a failure. Not decided — flagged as the same
+    kind of gap as Architect (question #11), further from the near-term wedge.
+
+### From the 2026-08-22 session (arc42 dossier rework of the spec ontology)
+
+14. **Is a feature's document set a delta against one product-level arc42 baseline, or a fuller
+    per-feature arc42 set?** [spec-ontology.md](spec-ontology.md) assumes the former — a **Feature
+    Dossier** amending named baseline sections — because arc42 is a system-level template and because
+    only the delta shape makes "two features touching the same section" a detectable collision rather
+    than two unrelated documents. Written as a flagged assumption, not a decision; if the intent was
+    closer to a standalone set per feature, the correspondence-and-collision half of that document
+    needs rework.
+15. **Do Security / Compliance and SRE / Ops become built personas in
+    [product/personas.md](../product/personas.md)?** Added to the vision on 2026-08-22 as accountable
+    owners of arc42 sections (Security/Compliance consulted on 02, 07, 08, 11; SRE/Ops accountable for
+    07 and consulted on 06, 10). For an enterprise buyer these are typically harder release gates than
+    anything currently in the eight built personas — Security/Compliance is often regulatory and
+    blocking. Same class of question as #11 and #13, and probably ahead of #13 in priority; not
+    decided here.
+16. **What is the blocking-edge budget, and what breaks a review deadlock?** With twelve personas and
+    a "requires review from" relationship, the default failure mode is that everything needs everyone's
+    signature — historically what killed heavyweight SDLC process. `spec-ontology.md` types review
+    edges blocking / advisory / informed to contain this, but sets no budget (how many blocking edges
+    may one section carry?) and no deadlock rule (does silence become consent after N days, does an
+    edge expire, does Tech Lead have override authority?).
+    [product/approval-model.md](../product/approval-model.md) already asks the near-term half of this
+    as its open questions 4 (delegation) and 5 (expiry — escalate or fail closed). Unresolved in both
+    layers, and the answer should be the same one.

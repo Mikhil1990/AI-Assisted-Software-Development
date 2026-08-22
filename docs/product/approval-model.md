@@ -120,6 +120,15 @@ Product decisions, not implementation gaps. Each one changes what gets built.
 | 6 | Do sequential gates (spec → build → QA → UX → merge) run in series or parallel? | Five serial human gates on one feature may be unusable in practice |
 | 7 | Can a gate be waived per-repo, and who may waive it? | Small teams will not staff eight personas |
 
+Questions 3, 4, 6 and 7 are the near-term half of
+[vision/open-questions.md](../vision/open-questions.md) #16 (blocking-edge budget and deadlock rule).
+Q3 (gate vs. conversation), Q4 (delegation), Q6 (serial gates), and Q7 (waivers for small teams) are
+the same problem asked of an approval queue that #16 asks of a document graph — **they should get one
+answer, not two.** Likewise, the "What the schema does not have" table above (`persona`, `decided_by`,
+`assigned_to`, `expires_at`, `payload`/`thread`, `supersedes`) is, field for field, what the long-term
+model in [vision/spec-ontology.md](../vision/spec-ontology.md) needs — arrived at here from below, by
+building the inbox and hitting its limits.
+
 Question 6 is the one most likely to invalidate the current design: the model in
 [hitl-decision-model.md](hitl-decision-model.md) is drawn as a serial chain, and no journey in
 [journeys.md](journeys.md) has yet been walked with real wall-clock time attached to it.

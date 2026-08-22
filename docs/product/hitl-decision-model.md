@@ -25,6 +25,18 @@ machine behind every row here (including what happens on **reject**);
 | 10 | Any time | Reject with a reason (any of the above) | Same persona as the row being rejected | Reject-reason field, persisted on the `ApprovalItem` | ✅ (mechanism); ⬜ (rows 1–6 don't exist to reject yet) |
 | — | Cross-cutting, not tied to a run | Approve a prompt/model/workflow change for all tenants | Platform Admin | *(new)* Internal review inbox, separate auth boundary | ⬜ |
 
+## What this table becomes, long-term
+
+Every row here is a **gate on an agent's output**. [vision/spec-ontology.md](../vision/spec-ontology.md)
+reframes the same decisions as **review edges on arc42 document sections** — row 5 is QA's blocking
+edge on section 10 (Quality Requirements), row 6 is UX's on 03/08, row 7 is Tech Lead's on 11 (Risks).
+The practical differences are that a document can be reviewed *before* code exists, and that a change
+upstream can mark a signed decision stale rather than leaving it silently wrong.
+
+Nothing about that is scheduled, and this table stays the operational truth for the near-term system.
+Recorded here only so the two models are known to be the same decisions at different scopes — see
+[vision/open-questions.md](../vision/open-questions.md) #11–#16.
+
 ## Hosted tenants get the same gates
 
 **Decided 2026-08-22, not yet built:** per
