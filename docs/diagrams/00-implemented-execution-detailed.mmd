@@ -26,12 +26,12 @@ flowchart TB
 
     E1["review\nagent-cli · cmd_review"]:::done
     E2["impact\nagent-cli · cmd_impact"]:::done
-    E3["GitHub Action\ngithub_action/action.yml"]:::partial
-    E4["Azure webhook\nazure_functions · GitHubWebhookHandler"]:::partial
+    E3["GitHub Action\ngithub_action/action.yml + .github/workflows/change-impact.yml"]:::done
+    E4["Azure webhook\nazure_functions · GitHubWebhookHandler · main()"]:::done
 
     READY --> E1 & E2 & E3 & E4
 
-    GA["PR event · pip install agent-platform"]:::partial
+    GA["PR event · install agent-platform\nfrom checkout, git ref fallback"]:::done
     GQ{"PR URL?\naction.yml input pr_url"}
 
     E3 --> GA --> GQ
@@ -40,11 +40,11 @@ flowchart TB
 
     D1["Get diff · gh\nintegrations/github_pr · parse_pr_url · fetch_pr_diff"]:::done
     D2["Get diff · git\ngit_context · resolve_impact_diff"]:::done
-    D3["Get diff · API\nintegrations/github_api · fetch_pr_diff_via_api"]:::partial
+    D3["Get diff · API\nintegrations/github_api · fetch_pr_diff_via_api"]:::done
 
     E1 --> D1
     E2 --> D2
-    E4 --> AZ["Auth & fetch diff\nvalidate · tenant_registry · github_app\npipeline · run_change_impact_pipeline"]:::partial
+    E4 --> AZ["Auth & fetch diff\nvalidate · tenant_registry · github_app\npipeline · run_change_impact_pipeline"]:::done
     AZ --> D3
 
     CTX["Build context\nContextBus · cli_config load_config · truncate_diff"]:::done

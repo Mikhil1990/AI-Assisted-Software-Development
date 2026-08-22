@@ -192,3 +192,78 @@ class GitHubWebhookHandler:
         if installation_id is not None:
             return self.tenant_registry.lookup_by_installation(installation_id)
         return None
+
+
+# --- Azure Functions v2 (Python programming model) HTTP entry point ---
+#
+# Everything above this point is the cloud-agnostic Model B pipeline, imported directly
+# by the GCP/AWS adapters and local_runner.py with no Azure SDK involved. `azure.functions`
+# is imported lazily so this module stays importable without the `azure-functions` package
+# installed — the same "thin per-cloud wrapper, no forked agent logic" pattern as
+# gcp_functions.py::main() / aws_lambda.py::handler(), just written into this file since
+# it's the one actually named for Azure.
+try:
+    import azure.functions as func
+except ImportError:  # azure-functions not installed — GitHubWebhookHandler is still usable
+    func = None
+
+_azure_handler: Optional[GitHubWebhookHandler] = None
+
+
+def _get_azure_handler() -> GitHubWebhookHandler:
+    global _azure_handler
+    if _azure_handler is None:
+        webhook_secret = os.environ.get("GITHUB_WEBHOOK_SECRET", "")
+        if not webhook_secret:
+            raise RuntimeError("GITHUB_WEBHOOK_SECRET is required for the Azure Functions adapter")
+        _azure_handler = GitHubWebhookHandler(
+            webhook_secret=webhook_secret,
+            fireworks_api_key=os.environ.get("FIREWORKS_API_KEY", ""),
+        )
+    return _azure_handler
+
+
+def _status_code_for(result: Dict[str, Any]) -> int:
+    status = result.get("status")
+    if status in ("success", "ignored"):
+        return 200
+    message = str(result.get("message", "")).lower()
+    if "signature" in message:
+        return 401
+    if "not configured" in message or "not found" in message:
+        return 404
+    return 400
+
+
+if func is not None:
+    app = func.FunctionApp(http_auth_level=func.AuthLevel.FUNCTION)
+
+    @app.route(route="github-webhook", methods=["POST"])
+    def main(req: func.HttpRequest) -> func.HttpResponse:
+        """Azure Functions v2 HTTP trigger entry point. Deploy by wiring this file as the
+        function app's entry point (`func init` / host.json `scriptFile`) with a
+        `requirements.txt` listing `azure-functions` plus the agent-platform packages —
+        same manual vendoring/packaging step documented for the GCP/AWS adapters in this
+        package's README, since Azure's build has no `uv pip install -e ..` equivalent for
+        an unpublished local package either. Set `GITHUB_WEBHOOK_SECRET`, `FIREWORKS_API_KEY`,
+        `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY` as Function App application settings.
+        """
+        signature = req.headers.get("X-Hub-Signature-256", "")
+        body_bytes = req.get_body()
+
+        try:
+            handler = _get_azure_handler()
+        except RuntimeError as exc:
+            logger.error("Azure Functions adapter misconfigured: %s", exc)
+            return func.HttpResponse(
+                json.dumps({"status": "error", "message": str(exc)}),
+                status_code=500,
+                mimetype="application/json",
+            )
+
+        result = handler.handle_request(body_bytes, signature)
+        return func.HttpResponse(
+            json.dumps(result),
+            status_code=_status_code_for(result),
+            mimetype="application/json",
+        )

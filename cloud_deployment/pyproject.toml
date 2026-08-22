@@ -12,5 +12,10 @@ dependencies = [
     # Requires agent-platform core package to be installed in the environment
 ]
 
+[project.optional-dependencies]
+azure = [
+    "azure-functions>=1.20.0",
+]
+
 [tool.setuptools]
 packages = ["agent_serverless"]

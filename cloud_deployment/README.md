@@ -27,9 +27,10 @@ Understanding + Change Impact Analysis, posting the sticky PR comment — lives 
 despite the filename it's cloud-agnostic — takes only raw bytes and a signature string).
 Each cloud adapter is a thin wrapper that normalizes that cloud's HTTP event into a
 `(body_bytes, signature)` call and its result back into that cloud's expected response
-shape. `gcp_functions.py::main()` is that wrapper for GCP; an equivalent Azure Functions
-`def main(req: func.HttpRequest)` entry point doesn't exist yet in this repo (only the
-shared handler it would call does) — same pattern applies if/when that's written.
+shape. `gcp_functions.py::main()` is that wrapper for GCP, `aws_lambda.py::handler()` for
+AWS, and — since 2026-08-22 — `azure_functions.py::main()` itself (a real Azure Functions
+v2 HTTP trigger, `@app.route`-decorated) for Azure, living in the same file as the shared
+handler since it's the one actually named for Azure.
 
 ## Setup & Running
 
@@ -53,7 +54,37 @@ To test the cloud webhook logic offline without deploying anywhere:
 uv run python agent_serverless/local_runner.py       # calls GitHubWebhookHandler directly
 uv run python agent_serverless/gcp_local_runner.py    # exercises the GCP request-parsing wrapper
 uv run python agent_serverless/aws_local_runner.py    # exercises the AWS Lambda event-parsing wrapper
+uv run python agent_serverless/azure_local_runner.py  # exercises the Azure Functions HTTP trigger (needs the `azure` extra)
 ```
+
+## Azure Functions adapter
+
+`adapters/azure_functions.py::main()` is a real Azure Functions v2 (Python programming
+model) HTTP trigger — `func.FunctionApp(http_auth_level=func.AuthLevel.FUNCTION)` with an
+`@app.route(route="github-webhook", methods=["POST"])`-decorated `main(req: func.HttpRequest)`
+— sitting in the same file as the shared `GitHubWebhookHandler` it wraps. `azure.functions`
+is imported lazily (`try/except ImportError`) so this module stays importable without the
+SDK installed for the GCP/AWS adapters and `local_runner.py`, which only need
+`GitHubWebhookHandler` itself.
+
+Install the SDK (needed to run `azure_local_runner.py` or to deploy for real):
+
+```bash
+uv pip install -e ".[azure]"
+```
+
+Deploy by wiring this file as the function app's entry point (`func init`, then point
+`host.json`/the project layout at it) with a `requirements.txt` listing `azure-functions`
+plus the `agent-platform`/`agent-platform-cloud` packages, and set `GITHUB_WEBHOOK_SECRET`,
+`FIREWORKS_API_KEY`, `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY` as Function App application
+settings.
+
+**Same known packaging gap as GCP/AWS:** Azure's Functions build has no
+`uv pip install -e ..` equivalent for an unpublished local package either — deploying
+needs the same manual vendoring/wheel step documented in the GCP and AWS sections below.
+The adapter code itself and its local simulator (`azure_local_runner.py`, verified against
+a real `func.HttpRequest`/`func.HttpResponse` — signature-reject and tenant-not-configured
+paths both checked) are complete and tested.
 
 ## GCP Cloud Functions adapter
 

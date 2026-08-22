@@ -112,6 +112,63 @@ Templates are the catalog for an agent builder UI and the input to the serverles
 
 ---
 
+# 0. Standalone Command Center (tool-agnostic dashboard)
+
+### Goal
+
+One standalone application that a team installs regardless of which AI coding tools they
+already use — a control plane and dashboard that sits *above* individual coding assistants,
+not inside one of them.
+
+This platform's own six-agent loop is **one connector among several**, not the center of this
+platform. The dashboard's value comes from aggregating and governing agent activity across
+whatever tools an org has actually adopted — starting with **Claude Code, Cursor, and GitHub
+Copilot** — not from requiring an org to standardize on this platform's own agents first. A
+team gets value from day one even if none of the six SDLC agents above have ever run.
+
+This reframes, rather than duplicates, Platforms 2 and 3 below: the monitoring spine and the
+human-approval layer they describe are the same spine this Command Center runs on — but fed
+by many external connectors, with this platform's own agents as the reference connector
+rather than the only source.
+
+### Responsibilities
+
+* **Tool connectors** — ingest session/run activity from Claude Code, Cursor, GitHub Copilot,
+  and (over time) other coding tools, each normalized into the same `AgentRunRecord` telemetry
+  shape already used internally (see Artifact taxonomy above) so one dashboard, one approval
+  inbox, and one analytics view work regardless of source tool
+* **Unified run history** — every session/PR/diff a connected tool touched, in one timeline,
+  not one dashboard per tool
+* **Cross-tool approval inbox** — the same approval/escalation model as Platform 3 (Agent
+  Human Platform), but scoped to *any* connected tool's proposed change, not only this
+  platform's own agents
+* **Cross-tool analytics** — adoption, override rate, and outcome tracking per tool, per team,
+  per repo — the basis for an eventual "which coding tool is actually working for us" view
+* **Governance surface** — policy and guardrails that apply uniformly regardless of which
+  underlying coding tool produced the change
+
+### Why standalone, not a plugin
+
+A plugin lives inside one tool's ecosystem (see "Two ways work arrives here" and the plugin
+distribution model in [ADR 0011](../decisions/0011-multi-tool-plugin-distribution-mcp-scoped-to-agents.md)).
+A standalone application is not scoped to any one tool's plugin marketplace — it is the layer
+an org runs once, and every connector (including this platform's own plugin) reports into it.
+The plugin distribution decided in ADR 0011 is how this platform's *own* agents reach a
+developer's editor; the Command Center is the separate, longer-lived surface that outlives any
+single tool's plugin API.
+
+### Relationship to the near-term wedge
+
+Long-term scope, like Platforms 1–3 below — **not** part of the near-term wedge (see banner at
+top of this document). Phase B's single-tenant backend/UI
+([roadmap/implementation-plan.md § Phase B](../roadmap/implementation-plan.md#phase-b-agent-monitoring--human-platform-backendui))
+is the nearest built thing to this today, but it has exactly one connector (this platform's own
+agents) and no tool-agnostic ingestion. See [open-questions.md](open-questions.md) for the
+unresolved question of whether Phase B becomes this Command Center's first connector or stays
+a separate product.
+
+---
+
 # 1. Software Development Platform
 
 ### Goal
@@ -437,6 +494,10 @@ Pulled forward alongside 1–4 as of 2026-08-16, closing the cycle from analysis
 6. **Feature Planning Agent** — turns a plain-language feature request into a scoped spec + task breakdown, using Product Understanding's repo context
 7. **Feature Build Agent** — implements an approved task file, self-checks its own diff through Change Impact Analysis, and opens a draft PR for human approval
 
+8. **Standalone Command Center** (§0 above) — a tool-agnostic dashboard and approval layer that
+   works across Claude Code, Cursor, Copilot, and this platform's own agents alike, not
+   generic coding-agent output itself; long-term, not part of the near-term wedge
+
 The near-term wedge (see [status/current-implementation.md](../status/current-implementation.md)) builds **1–4, 6, 7** on the Claude Agent SDK (with Fireworks AI as a formally supported alternate model provider — see the banner above), as a Claude Code skill. The Agent Evaluation Engine and the multi-tenant/RBAC/orchestrator parts of the monitoring/human platforms are still long-term — they grow out of the wedge once it has real users. The single-tenant backend/UI slice of those platforms (run history, approval inbox) is the exception: planned now as [roadmap/implementation-plan.md § Phase B](../roadmap/implementation-plan.md#phase-b-agent-monitoring--human-platform-backendui) rather than deferred, since it removes real operator friction (reading JSONL directly, approving via bare `gh pr` commands) before the wedge has any users beyond its own operator. Feature Planning/Build are scoped narrow (single-repo, draft PR only, human-approved) rather than the long-term Cases 4/5 SaaS workflow — see [roadmap/implementation-plan.md § Phase 2](../roadmap/implementation-plan.md#phase-2-ai-powered-specs--code-generation-skus-cases-4--5).
 
 **Delivery layer** (SDK + templates + multi-cloud adapters) is how those differentiators reach customers **at scale, long-term** — it is not itself the moat, but it must stay thin and consistent so implementation effort stays on agent quality, not redeployment plumbing. It is explicitly **not** the near-term delivery path (see banner at top of this document).
@@ -457,112 +518,10 @@ Implementation must:
 
 ---
 
-## Open Questions
+## Open questions and debate
 
-Not tracked gaps (those live in [status/current-implementation.md](../status/current-implementation.md) and
-[roadmap/implementation-plan.md](../roadmap/implementation-plan.md)) — these are unresolved judgment calls
-that change what gets built next, kept here because they bear on the platform's framing,
-not just its task list. Deliberately short: only items that would change direction if
-answered differently, not a general risk list.
-
-### Monetization × enterprise SDLC adoption, with a focus on MCP
-
-1. **No pricing/monetization model is written down anywhere in this document**, despite
-   this section's own header naming monetization as the goal. Is the paid product the
-   hosted Model B / Phase B backend (multi-tenant SaaS), a licensed/enterprise tier of an
-   MCP server, support-and-integration services on top of an open core, or something else?
-   This determines which layer (SDK core vs. hosted backend vs. MCP packaging) is worth
-   building next — right now nothing in the plan is sequenced *because* it earns money,
-   only because it unblocks the next feature.
-   **Working precedent found 2026-08-12:** [GrapeRoot](https://github.com/kunal12203/GrapeRoot)
-   (1,016 stars, ~6 months old) runs exactly one version of this split today — an Apache-2.0
-   CLI launcher (open) wrapping a proprietary graph-engine package sold via PyPI, installed
-   across 12 different AI coding tools with one command. Not a hypothetical shape to weigh;
-   a real, currently-operating comparable for "open launcher, closed/paid engine."
-   **Two more concrete pricing comparables, also found 2026-08-12:** Macroscope's usage-based
-   pricing is fully itemized, not just "usage-based" in the abstract — $0.01/Agent-credit
-   (1,000 free/month/workspace), $0.05/KB for code review (min $0.50/review), $0.05/commit
-   for status updates, with default spend caps ($10/review, $50/PR) and $100 free credit to
-   start; no per-seat fee at all. Spiderbrain instead gates a free core tool behind a paid
-   "Pro" tier for team-shared "Blueprints" (shared graph/context config) and hosted memory
-   encryption — monetizing *team collaboration and security posture* on top of an otherwise-
-   free single-user tool, a third distinct shape from GrapeRoot's proprietary-engine split.
-   **Parked 2026-08-22:** still no decision — deliberately left open, not a prerequisite for the
-   wedge. Revisit once there are real users to price for.
-2. **The wedge distributes as a Claude Code plugin only.** `codebase-memory-mcp` — the
-   tool this platform already depends on for code-graph queries — proves that a single
-   MCP server reaches 43 different agent client surfaces (Cursor, Windsurf, Copilot, etc.)
-   with one build, not just one editor's plugin ecosystem. Enterprises standardizing SDLC
-   agents don't standardize on one client. Should Change Impact Analysis / Incident
-   Learning / Code Correction (read-only query and propose-only actions, not the
-   apply/test/push step) also ship as MCP tools, not just Claude Code skills — and does
-   that supersede the plugin distribution or sit alongside it?
-3. **If MCP becomes the distribution surface, does the differentiation still read as
-   differentiated at the point of discovery?** This document's own "Strategic
-   differentiators" section (above) names the incident-learning/governance loop as the
-   moat, not generic code intelligence — but an MCP marketplace listing competes on tool
-   names and one-line descriptions, the same shelf `codebase-memory-mcp` already occupies
-   for code graphs. Losing on discoverability against a well-funded, single-purpose,
-   already-trusted competitor is a real risk this document doesn't currently address.
-   **Resolved 2026-08-22, see [ADR 0011](../decisions/0011-multi-tool-plugin-distribution-mcp-scoped-to-agents.md):**
-   questions #2 and #3 no longer apply to the primary distribution path. Distribution is plugins for
-   popular coding tools (Claude Code, Cursor, Codex, and similarly popular tools), not a single MCP
-   server reaching every client — MCP is scoped to individual agents shipping as MCP tools, not the
-   ecosystem-wide surface. The discoverability risk in #3 still applies, narrower, to whichever
-   individual agents get an MCP wrapper — that set is not yet decided.
-4. **Enterprises installing an MCP server broadly expect the trust/security packaging
-   `codebase-memory-mcp` itself demonstrates** — signed and checksummed releases, SLSA 3,
-   OpenSSF Scorecard, every release artifact scanned and published with a 0/N-malicious
-   VirusTotal result. Nothing in this platform's delivery layer addresses supply-chain
-   trust signals today. Is that a blocker to monetizing an MCP-distributed path directly,
-   or something a hosted SaaS wrapper (Model B) can absorb instead — i.e. sell the hosted
-   version to enterprises and let the local/MCP path stay lower-trust-bar, open-source-only?
-   **Resolved 2026-08-22:** the hosted SaaS (Model B) absorbs trust/security packaging. The
-   local/plugin-distributed path stays lower-trust-bar, open-source-only — not a blocker to plugin
-   distribution. Consistent with question #1's monetization split remaining otherwise undecided.
-
-### Comparable-tool patterns worth weighing (found 2026-08-12, via GrapeRoot)
-
-5. **Push vs. pull context delivery.** `codebase-memory-mcp` and this platform's own
-   agents are both "pull": an agent calls a tool on demand and explores. GrapeRoot is
-   "push": it ranks and pre-loads the relevant files into the prompt *before* the model
-   sees the question, using a graph plus a per-session memory of what's been read/edited/
-   queried — no exploration turns spent. `ProductUnderstandingAgent` already does a
-   one-shot version of this (scopes context to modified files before the Change Impact
-   LLM call), but doesn't persist or compound across turns/runs the way GrapeRoot's does.
-   Worth asking directly: does our per-PR/per-diff analysis shape even benefit from a
-   compounding session cache the way an interactive IDE assistant does, or is push-style
-   pre-loading solving a problem (many-turn interactive sessions) we don't have?
-   **Parked 2026-08-22:** deliberately not resolved now. Current behavior is confirmed as the
-   intended near-term shape — per-PR/per-diff analysis based on that PR's diff, not a compounding
-   cross-session cache. Kept here as a problem to revisit later, not abandoned.
-6. **No mechanism updates the Product Constitution from agent activity.** This document's
-   own Product Understanding Agent responsibilities (above) already name "update knowledge
-   from PRs, incidents, and feature releases" as a goal, but nothing implements it —
-   `constitution/product/product-rules.md` today is a static file a human edits by hand.
-   GrapeRoot's `context-store.json` (persistent decisions/tasks/facts that evolve per
-   project across sessions, separate from its code graph) is a concrete, working pattern
-   for closing this gap, not just aspirational prose. Cost/implementation sizing of this
-   is deliberately not assessed here yet — noted as a pattern to weigh, not a build decision.
-
-### From the 2026-08-12 session (docs graph, connectors, native rewrite)
-
-7. **Is the Docs↔Code Bridge Index (Phase C) worth building now**, or should it wait for a
-   concrete failure case — an agent giving a wrong or incomplete answer specifically
-   because it couldn't see a doc-to-code link — before spending the (now understood to be
-   small) effort to build it?
-   **Moot — built 2026-08-16:** this question was overtaken by events; see
-   [roadmap/phase-c-docs-code-bridge.md](../roadmap/phase-c-docs-code-bridge.md). Left here, marked
-   resolved, rather than deleted, so the original judgment call stays visible.
-8. **The wedge still has no defined "proven itself" threshold.** Every long-term-phase
-   item in this document and the implementation plan is gated on "once the wedge has real
-   users," but nothing specifies what that means concretely — N real runs, one external
-   adopter, a specific measured outcome. Left deliberately undefined as of 2026-08-12 at
-   the user's choice, but it will eventually block a real go/no-go on the long-term phases
-   without one.
-   **Reaffirmed 2026-08-22:** stays deliberately undefined, by choice — not an oversight.
-9. **Native-path monitoring parity is an accepted gap, not a decision.** The 2026-08-12
-   native SDK skill rewrite means change-impact/code-correction runs invoked as Claude
-   Code skills don't appear in the Phase B run history/approval inbox — only the
-   subprocess-based `agent-cli impact`/`agent-cli correct` paths do. Fine while usage is
-   low; worth revisiting once native invocation is the common path, not the exception.
+Unresolved judgment calls and comparable-tool discussion that bear on this document's framing
+have moved to [open-questions.md](open-questions.md), split out 2026-08-22 to keep this
+document to the platform's actual shape. Not tracked gaps — those live in
+[status/current-implementation.md](../status/current-implementation.md) and
+[roadmap/implementation-plan.md](../roadmap/implementation-plan.md).

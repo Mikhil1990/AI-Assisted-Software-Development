@@ -3,7 +3,10 @@ pyproject.toml
 agent_platform_cloud.egg-info/PKG-INFO
 agent_platform_cloud.egg-info/SOURCES.txt
 agent_platform_cloud.egg-info/dependency_links.txt
+agent_platform_cloud.egg-info/requires.txt
 agent_platform_cloud.egg-info/top_level.txt
 agent_serverless/__init__.py
+agent_serverless/aws_local_runner.py
+agent_serverless/azure_local_runner.py
 agent_serverless/gcp_local_runner.py
 agent_serverless/local_runner.py
