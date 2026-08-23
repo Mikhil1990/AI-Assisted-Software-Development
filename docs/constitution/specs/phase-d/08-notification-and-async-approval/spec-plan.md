@@ -4,7 +4,8 @@
 **Sequence:** D3
 **Depends on:** [01-accounts-orgs-and-repo-connections](../01-accounts-orgs-and-repo-connections/spec-plan.md), [03-actor-chain-and-attribution](../03-actor-chain-and-attribution/spec-plan.md), [04-workspace-shell-and-navigation](../04-workspace-shell-and-navigation/spec-plan.md)
 **Reference pattern:** Slack — inbox/thread grammar, and a decision actionable where the message arrives
-**Status:** 🟡 `tasks/01` done and verified (2026-08-24); `tasks/02` written, not yet implemented
+**Status:** ✅ `tasks/01` and `tasks/02` done and verified (2026-08-24) — spec complete for v1 scope
+(steps 5–6 are permanently out of scope per D1, not a gap)
 
 ---
 
@@ -28,10 +29,19 @@
   SQLite DB migrated through `init_db`, a real throwaway Postgres container migrated to the same
   head, and a real (if minimal, hand-rolled) TCP SMTP server actually receiving the sent messages —
   see the task file's Evaluation Criteria for exactly what each check covers.
-- `tasks/02` (digest scheduler, PR rejection write-back, preferences UI — Implementation Plan steps
-  7–9) is written, not yet implemented — the next session on this spec. Implementation Plan steps
-  5–6 (Slack app + signed callback) are **not** in either task file — D1 took them out of this
-  spec's v1 scope entirely; they belong to a follow-on spec once notify-and-link is proven.
+- **`tasks/02` is done and verified (2026-08-24)** — Implementation Plan steps 7–9 (digest scheduler,
+  PR rejection write-back, preferences UI). Step 1 (digest scheduler) hit a real seam first: no
+  periodic/scheduled-job mechanism existed anywhere in the codebase, and the task file's own
+  instruction was to stop rather than invent one (K1). [ADR 0023](../../../../decisions/0023-digest-scheduler-is-a-thread-in-the-existing-process.md)
+  resolved it — a second daemon thread (`agent_core/orchestrator.py::DigestScheduler`), structurally
+  identical to the existing `JobWorkerPool`, started/stopped from the same `agent-cli serve` lifespan.
+  Step 2 (rejection write-back) found the codebase already closed the PR with a comment on
+  rejection — more than [ADR 0013](../../../../decisions/0013-rejection-pushes-back-to-the-pr-as-a-blocker.md)
+  actually decided (comment only, PR stays open); fixed to `gh pr comment` instead of `gh pr close`.
+  Step 3 (preferences UI) is a new `Notifications` section on `Settings.tsx`, calling the new
+  `GET`/`PUT /api/me/notification-preferences` routes. Implementation Plan steps 5–6 (Slack app +
+  signed callback) remain **not** in either task file — D1 took them out of this spec's v1 scope
+  entirely; they belong to a follow-on spec once notify-and-link is proven.
 
 ---
 
@@ -64,13 +74,13 @@ actionable from wherever it reaches the human.
 | # | Requirement | Status | Notes |
 |---|---|---|---|
 | 1 | Route a notification to the right people, not one channel | ✅ Built (email only) | `tasks/01`, 2026-08-24 — every org member ([01](../01-accounts-orgs-and-repo-connections/spec-plan.md), D5), email channel only per D2; Slack stays the old unrouted broadcast |
-| 2 | Per-user delivery preferences | ✅ Built | `tasks/01` — `notification_preferences` table + `get_notification_preference`/`upsert_notification_preference`; no UI yet to set them (`tasks/02`) |
-| 3 | Immediate vs digest | 🟡 Partial | `tasks/01` reads the preference and skips non-immediate sends; the digest scheduler that actually delivers them is `tasks/02` |
+| 2 | Per-user delivery preferences | ✅ Built | `tasks/01` — `notification_preferences` table; `tasks/02` — `Settings` UI + `GET`/`PUT /api/me/notification-preferences` to set them |
+| 3 | Immediate vs digest | ✅ Built | `tasks/01` reads the preference and queues non-immediate sends; `tasks/02` — `DigestScheduler` ([ADR 0023](../../../../decisions/0023-digest-scheduler-is-a-thread-in-the-existing-process.md)) delivers them hourly, one bundled email per user |
 | 4 | ~~**Approve / reject from the notification itself**~~ | — | **Out of scope for v1** (D1) — notify-and-link only |
 | 5 | Dedupe per run | ✅ Built | `tasks/01` — one run = one email per recipient, not one per approval. No message-thread update-in-place (that needs a channel that supports it, which v1's don't) |
 | 6 | Slack delivery | 🟡 Partial (unchanged) | Still one incoming webhook, no per-user targeting (`agent_core/integrations/slack.py`) — D2 keeps this as-is for v1 |
 | 7 | Email delivery | ✅ Built | `tasks/01` — `agent_core/integrations/email.py`, stdlib SMTP, no new dependency |
-| 8 | PR comment as a notification surface | 🟡 Partial | Approval already writes back ([ADR 0001](../../../../decisions/0001-dashboard-first-hitl-with-pr-sync.md)); rejection write-back is `tasks/02` ([ADR 0013](../../../../decisions/0013-rejection-pushes-back-to-the-pr-as-a-blocker.md)) |
+| 8 | PR comment as a notification surface | ✅ Built | Approval writes back ([ADR 0001](../../../../decisions/0001-dashboard-first-hitl-with-pr-sync.md)); `tasks/02` built rejection write-back per [ADR 0013](../../../../decisions/0013-rejection-pushes-back-to-the-pr-as-a-blocker.md) — `gh pr comment` (not `gh pr close`), reason included, no action link (D6) |
 | 9 | Teams / other channels | ❌ Not built | [phase-b/10](../../phase-b/10-governance-and-rbac/spec-plan.md) item 6 |
 | 10 | Escalation and SLA timers | — | **Out of scope.** [phase-b/10](../../phase-b/10-governance-and-rbac/spec-plan.md) items 4–5, behind its trigger — routing to a person is the prerequisite this spec supplies |
 | 11 | Team routing rules | — | Out of scope — needs roles ([phase-b/10](../../phase-b/10-governance-and-rbac/spec-plan.md) item 3, [ADR 0003](../../../../decisions/0003-persona-based-approval-routing.md)) |
@@ -174,9 +184,9 @@ Both backends, per [ADR 0007](../../../../decisions/0007-storage-backend-router.
 | 4 | ✅ Email channel | `agent_core/integrations/email.py` | Done `tasks/01` — stdlib `smtplib`, no new dependency |
 | 5 | ~~Slack app with interactivity~~ | — | **Out of scope for this spec's v1** (D1) — no action-from-notification anywhere means no interactivity endpoint is needed. Would belong to a follow-on spec |
 | 6 | ~~Signed callback → identity mapping → existing approve/reject~~ | — | **Out of scope for this spec's v1** (D1), same reasoning as step 5 |
-| 7 | Digest scheduler | `agent_core/orchestrator.py` consumers | `tasks/02` — not yet implemented |
-| 8 | Rejection → PR write-back per [ADR 0013](../../../../decisions/0013-rejection-pushes-back-to-the-pr-as-a-blocker.md) | the PR-sync path | `tasks/02` — not yet implemented |
-| 9 | Preferences UI | `frontend/src/pages/` | `tasks/02` — not yet implemented, under Settings per [04](../04-workspace-shell-and-navigation/spec-plan.md) |
+| 7 | ✅ Digest scheduler | `agent_core/orchestrator.py::DigestScheduler`, `notifications.py::run_digest_pass`, `api.py` lifespan | Done `tasks/02`, 2026-08-24 — hit a K1 seam (no periodic mechanism existed); resolved by [ADR 0023](../../../../decisions/0023-digest-scheduler-is-a-thread-in-the-existing-process.md) |
+| 8 | ✅ Rejection → PR write-back per [ADR 0013](../../../../decisions/0013-rejection-pushes-back-to-the-pr-as-a-blocker.md) | `agent_monitoring/api.py::reject_approval` | Done `tasks/02`, 2026-08-24 — found the codebase already did `gh pr close --comment`, which over-reached the ADR (closes the PR); fixed to `gh pr comment` (no close) |
+| 9 | ✅ Preferences UI | `frontend/src/pages/Settings.tsx`, `api.ts`, `types.ts`, `agent_monitoring/api.py` | Done `tasks/02`, 2026-08-24 — `Notifications` section under Settings per [04](../04-workspace-shell-and-navigation/spec-plan.md) |
 
 ### The invariant to encode in code, not prompt
 
@@ -242,6 +252,16 @@ approve-from-notification follow-on, not to a `tasks/02` gap):
   notification path can raise into the caller
 - [ ] ~~A forged callback cannot resolve an approval~~ — **out of scope for v1** (D1); there is no
   callback to forge
+- [x] A digest-frequency recipient receives exactly one bundled email per scheduler pass, not one
+  per event — verified `tasks/02`, 2026-08-24: two approval events queued for one digest user
+  produced one email containing both, a second pass with nothing queued sent zero
+- [x] Rejecting an approval whose run has a PR posts a comment readable as a blocker, containing the
+  reason, with no approve/reject affordance — verified `tasks/02`, 2026-08-24, against a real
+  `TestClient` request with `_run_gh` intercepted: `gh pr comment` (not `pr close`) called with the
+  reason in the body and no markdown action link
+- [x] `GET`/`PUT /api/me/notification-preferences` round-trips and the Settings UI renders/persists
+  it — verified `tasks/02`, 2026-08-24, against a real running `uvicorn` server (not `TestClient`)
+  serving the built SPA at `/app`: GET empty → PUT digest → GET reflects it across a second request
 
 ---
 

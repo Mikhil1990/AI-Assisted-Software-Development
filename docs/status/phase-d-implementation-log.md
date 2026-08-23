@@ -1771,3 +1771,92 @@ spec's v1 scope entirely.
 **Next session starts:** `tasks/02` (digest scheduler, PR rejection write-back per ADR 0013,
 preferences UI) — depends on `tasks/01`, which is done. Otherwise pick a different spec: 05, 09
 remain Mode A (open decisions, no `tasks/`).
+
+---
+
+## 2026-08-24 — phase-d/08 Mode B, `tasks/02` (digest scheduler, rejection write-back, preferences UI)
+
+**Session scope:** `tasks/02` — Implementation Plan steps 7 (digest scheduler), 8 (rejection → PR
+write-back per [ADR 0013](../decisions/0013-rejection-pushes-back-to-the-pr-as-a-blocker.md)), 9
+(preferences UI). `tasks/01` was already done and verified (previous session). This closes the
+spec — steps 5–6 (Slack app, signed callback) stay permanently out of scope per D1, not a remaining
+gap.
+
+**Step 1 hit a real seam before any code was written.** The task file's own instruction: if
+`agent_core/orchestrator.py` has no periodic-job mechanism, stop and raise it as a K1 seam rather
+than invent one. Recon confirmed there is none — `JobWorkerPool` is a work-queue poller
+(`claim_next_job`), not a wall-clock scheduler; `notifications.py`'s "digest delivery is handled by
+the scheduler, not here" comment described not-yet-built functionality. Per CLAUDE.md §3.3
+(escalation protocol), stopped and asked the user rather than deciding unilaterally; the user chose
+to write the ADR in-session and proceed. [ADR 0023](../decisions/0023-digest-scheduler-is-a-thread-in-the-existing-process.md)
+resolves it: `DigestScheduler`, a second daemon thread structurally identical to `JobWorkerPool`
+(same `threading.Event`-gated sleep loop, started/stopped from the same `agent-cli serve` FastAPI
+lifespan), no new process/service/dependency.
+
+**Test baseline:** `uv run pytest` → 77 passed before this session (matches `tasks/01`'s closing
+count, confirmed via `uv sync --extra dev --extra monitoring && uv run pytest`, not assumed). 77
+passed after — this task adds new functions and a new thread class; it does not change existing
+call paths for any caller that doesn't opt in.
+
+- **Files touched:**
+  `agent_monitoring/db_sqlite.py`/`db_postgres.py` (two new mirrored functions:
+  `list_queued_notification_deliveries`, `mark_notification_delivery_status`), `agent_monitoring/db.py`
+  (both added to both backends' explicit re-export lists), `agent_monitoring/notifications.py`
+  (`_notify_email_recipients` now records a `status="queued"` delivery for non-immediate frequency
+  instead of silently skipping, and skips entirely — no record — for a new `"off"` frequency value;
+  new `run_digest_pass(conn)` function), `agent_core/orchestrator.py` (new `DigestScheduler` class),
+  `agent_monitoring/api.py` (`create_app` gained `enable_digest_scheduler` param wired into the
+  lifespan alongside `worker_pool`; `reject_approval`'s generic branch changed from `gh pr close
+  --comment reason` to `gh pr comment ... --body <blocker text>` — see below; new
+  `NotificationPreferenceUpdateRequest` model and `GET`/`PUT /api/me/notification-preferences`
+  routes, thin wrappers over the task 01 db functions), `agent_monitoring/frontend/src/types.ts`
+  (`NotificationPreference`), `agent_monitoring/frontend/src/api.ts`
+  (`fetchNotificationPreferences`/`updateNotificationPreference`), `agent_monitoring/frontend/src/pages/Settings.tsx`
+  (new `NotificationPreferencesSection`, a `Notifications` card added to the page).
+- **A correctness finding, not just a gap:** step 2's task file said "extend the reject path... to
+  post a PR comment" (implying nothing existed). Reading the actual code first (as the task file
+  instructed) found `reject_approval`'s generic branch already called `gh pr close --comment reason`
+  — since the very first commit of `api.py`, predating ADR 0013 (2026-08-22) by ten days. That
+  **closes** the PR, which ADR 0013's Consequences section explicitly says rejection should not do
+  ("does not by itself close a PR... those are larger decisions left open"). `docs/status/not-built.md`'s
+  "Decided, not built" row for this was therefore wrong — the write-back existed, it just did more
+  than decided. Fixed by changing `_run_gh(["pr", "close", ..., "--comment", reason])` to
+  `_run_gh(["pr", "comment", pr_url, "--body", <blocker markdown>])` — the PR stays open, the comment
+  reads as a blocker, includes the reason, and (D6) contains no approve/reject link, only a plain
+  `AGENT_MONITORING_APP_BASE_URL` link when that env var is set.
+- **Evaluation criteria — what was verified and how, against real infrastructure, not mocks:**
+  - Digest: two `notify_approval_created(...)` calls for a user with an explicit
+    `frequency="digest"` preference produced zero immediate sends and two `status="queued"` delivery
+    rows (verified against a real SQLite DB migrated through `init_db`/Alembic). `run_digest_pass`
+    sent exactly one email containing both `run-1` and `run-2`, returned `sent=1`, and flipped both
+    rows off the queue; a second pass with nothing queued sent zero. Same `list_queued_notification_deliveries`/
+    `mark_notification_delivery_status` pair re-verified against a real throwaway Postgres 16
+    container migrated to the same Alembic head (container removed after).
+  - Rejection: a real FastAPI `TestClient` request to `POST /api/approvals/{id}/reject` on a
+    `code_correction_pr`-type approval, with `_run_gh` intercepted (not the DB or the route), called
+    `gh pr comment <pr_url> --body <text>` — never `pr close` — with the rejection reason in the body
+    and no markdown action link.
+  - Preferences: `GET`/`PUT /api/me/notification-preferences` round-tripped through a real running
+    `uvicorn` server (not `TestClient`) also serving the built SPA at `/app` — GET empty list → PUT
+    `frequency="digest"` → GET reflects it on a fresh request. The built JS bundle was confirmed to
+    contain the new `notification-preferences` fetch calls and the `Notifications` section text,
+    ruling out a stale build. `npx tsc -b` and `npx vite build` both passed clean.
+  - **Not verified in a real browser** — no display in this environment, and Playwright needs Node
+    ≥20 while this environment has Node 18. The HTTP-level round-trip above and the bundle-content
+    check are the closest available substitute; actual DOM rendering/interaction is unconfirmed.
+  - `git status --short` confined to the files listed above plus the new ADR — no schema change
+    beyond what `tasks/01` already added, matching the task's last Evaluation Criterion.
+- **Docs reconciled:** this spec's `spec-plan.md` (Status line, Start here, Planned Scope rows 2/3/8,
+  Implementation Plan steps 7–9, Success Criteria), `docs/architecture/08-crosscutting-concepts.md`
+  (§Notifications), `docs/constitution/product/map/01-feature-map.md` (F9), `.../map/02-module-graph.md`
+  (notifications.py edge row), `.../map/03-runtime-flows.md` (new R9), `.../map/04-data-contracts.md`
+  (§3, `notification_preferences`/`notification_deliveries`), `.../map/05-surface-map.md` (§5 new env
+  var, §6 email surface row), `product-rules.md` (§2, `DigestScheduler` added), `docs/status/connectors.md`
+  (notification-routing row), `docs/status/not-built.md` (removed the now-stale "rejection write-back
+  not built" row).
+- **Decision made this session, recorded as an ADR (not just in this log):** whether the digest
+  scheduler could be a new daemon thread in the existing process — [ADR 0023](../decisions/0023-digest-scheduler-is-a-thread-in-the-existing-process.md),
+  user confirmed via AskUserQuestion before writing it.
+
+**Spec 08 is now complete for its v1 scope.** No further sessions needed on this spec unless the
+deferred Slack-app/interactivity work (D1) is picked up as a follow-on spec later.

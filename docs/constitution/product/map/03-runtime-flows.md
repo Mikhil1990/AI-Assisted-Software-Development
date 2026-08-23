@@ -127,3 +127,25 @@ installed plugin copy. Change it and old installs break silently.
    → `parse_sections` (heading + line span) → `resolve_file_mentions` (frontmatter `files:` + literal paths validated against `codebase-map.json`) → `.agent-docs-bridge.db`
 2. **PostToolUse hook** `scripts/hooks/docs_sync_nudge.py` → `docs_relevant_to_files({edited files})` → prints the governing doc sections
 3. That printed list **is the reconcile set** for the `/tech-change` loop ([../guardrails.md](../guardrails.md) A4)
+
+---
+
+## R9 — Digest scheduler + rejection write-back ✅
+
+1. `notify_approval_created(..., conn, org_id, approval_id)` resolves each org member's `frequency`
+   for `event_type="approval"`/`channel="email"`: `"off"` → nothing recorded; `"immediate"` → sent now;
+   otherwise → `db.record_notification_delivery(status="queued")` and no send yet (D4 default: digest
+   for anything but approvals)
+2. `agent_core/orchestrator.py::DigestScheduler` — a daemon thread started/stopped from
+   `agent_monitoring/api.py::create_app`'s lifespan alongside `JobWorkerPool`
+   (`AGENT_DIGEST_INTERVAL_SECONDS`, default 3600) — wakes on interval → `notifications.run_digest_pass(conn)`
+3. `run_digest_pass` → `db.list_queued_notification_deliveries` (join to `users`/`approvals` for email +
+   label/link) → groups by `user_id` → one email per user via `email_client_from_env().send(...)` →
+   `db.mark_notification_delivery_status(id, "sent"|"failed")` per bundled row — a "queued" row *is* the
+   digest cursor, so no separate last-sent timestamp is needed
+4. `reject_approval`'s generic (non-patch, non-dossier-gate) branch: `_run_gh(["pr", "comment", pr_url,
+   "--body", <blocker text + reason + app link only>])` — [ADR 0013](../../../decisions/0013-rejection-pushes-back-to-the-pr-as-a-blocker.md);
+   does not call `gh pr close` (a prior over-reach fixed 2026-08-24), no approve/reject link (D6)
+5. `GET`/`PUT /api/me/notification-preferences` → `db.list_notification_preferences` /
+   `db.upsert_notification_preference` — thin wrappers, no approval logic; surfaced as the
+   `Notifications` section on the Settings screen

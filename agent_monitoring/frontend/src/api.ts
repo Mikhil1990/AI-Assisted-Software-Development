@@ -6,6 +6,7 @@ import type {
   Dossier,
   Me,
   MintedApiToken,
+  NotificationPreference,
   OnboardingChecklist,
   Org,
   OrgMember,
@@ -260,6 +261,24 @@ export function claimDossierPersona(dossierId: string, persona: string): Promise
 
 export function ratifyDossierSection(dossierId: string, section: string): Promise<Dossier> {
   return request<Dossier>(`/dossiers/${dossierId}/sections/${section}/ratify`, { method: "POST" });
+}
+
+// --- Notification preferences (Phase D spec 08, task 02) -----------------
+
+export function fetchNotificationPreferences(): Promise<NotificationPreference[]> {
+  return request<NotificationPreference[]>("/me/notification-preferences");
+}
+
+export function updateNotificationPreference(
+  eventType: string,
+  channel: string,
+  frequency: string
+): Promise<NotificationPreference[]> {
+  return request<NotificationPreference[]>("/me/notification-preferences", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ event_type: eventType, channel, frequency }),
+  });
 }
 
 // --- Agent registry (Phase D spec 02) -------------------------------------

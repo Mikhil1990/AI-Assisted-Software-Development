@@ -152,6 +152,15 @@ export interface MintedApiToken extends ApiToken {
   token: string;
 }
 
+export interface NotificationPreference {
+  user_id: string;
+  org_id: string;
+  event_type: string;
+  channel: string;
+  frequency: string;
+  created_at: string;
+}
+
 export interface AgentCard {
   name: string;
   skill_path: string | null;

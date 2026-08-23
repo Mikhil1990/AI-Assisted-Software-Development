@@ -930,3 +930,32 @@ def record_notification_delivery(
             (delivery_id, approval_id, run_id, user_id, channel, external_ref, status, _now()),
         )
     conn.commit()
+
+
+def list_queued_notification_deliveries(conn) -> List[dict]:
+    """Digest-frequency deliveries (ADR 0023): rows a digest-preference recipient is
+    still owed. A "queued" row *is* the cursor — the digest pass sends one bundled email
+    per user for everything queued, then flips each row to "sent" via
+    `mark_notification_delivery_status`, so there is no separate last-digest-sent column."""
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT d.*, u.email AS user_email, a.type AS approval_type,
+                   a.pr_url AS pr_url, a.tenant_id AS org_id
+            FROM notification_deliveries d
+            JOIN users u ON u.id = d.user_id
+            LEFT JOIN approvals a ON a.id = d.approval_id
+            WHERE d.status = 'queued'
+            ORDER BY d.user_id, d.sent_at ASC
+            """
+        )
+        rows = cur.fetchall()
+    return [dict(row) for row in rows]
+
+
+def mark_notification_delivery_status(conn, delivery_id: str, status: str) -> None:
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE notification_deliveries SET status = %s WHERE id = %s", (status, delivery_id)
+        )
+    conn.commit()

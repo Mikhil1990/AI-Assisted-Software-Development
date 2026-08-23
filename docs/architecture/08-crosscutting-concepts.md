@@ -48,12 +48,24 @@ screen, not a new subsystem.
 pull-based dashboard, never blocking a run. Slack stays an unrouted single-webhook broadcast
 ([phase-d/08](../constitution/specs/phase-d/08-notification-and-async-approval/spec-plan.md) D2);
 email is routed per recipient — every org member (D5), immediate by default for approvals, digest for
-everything else (D4) — via the `notification_preferences`/`notification_deliveries` tables (migration
-`0009_notification_preferences`) and stdlib SMTP (`SMTP_HOST`/`SMTP_PORT`/`SMTP_FROM`, no new
-dependency). Recipient resolution and email delivery only run when a caller supplies `conn`/`org_id`
-— the local no-login CLI path never does (ADR 0016), so it still only gets the Slack broadcast, exactly
-as before. Notification-driven approve/reject actions, Slack interactivity, Teams, and SLA tracking are
-not built — phase-d/08 v1 is notify-and-link only (D1).
+everything else (D4, a per-event-type/channel preference that can also be set to `"off"`) — via the
+`notification_preferences`/`notification_deliveries` tables (migration `0009_notification_preferences`)
+and stdlib SMTP (`SMTP_HOST`/`SMTP_PORT`/`SMTP_FROM`, no new dependency). Recipient resolution and email
+delivery only run when a caller supplies `conn`/`org_id` — the local no-login CLI path never does
+(ADR 0016), so it still only gets the Slack broadcast, exactly as before. A digest-frequency recipient's
+send is recorded as `notification_deliveries.status="queued"` rather than sent immediately;
+`agent_core/orchestrator.py::DigestScheduler` — a second daemon thread in `agent-cli serve`'s process,
+structurally identical to `JobWorkerPool` below, wired into the same FastAPI lifespan
+(`AGENT_DIGEST_INTERVAL_SECONDS`, default 3600) — wakes on that interval and sends one bundled email per
+user for everything queued via `notifications.py::run_digest_pass()`, per
+[ADR 0023](../decisions/0023-digest-scheduler-is-a-thread-in-the-existing-process.md). Rejecting a
+PR-backed approval posts a `gh pr comment` (not `gh pr close`) marking it a blocker with the rejection
+reason, reusing the same `_run_gh` helper the approval path already calls, per
+[ADR 0013](../decisions/0013-rejection-pushes-back-to-the-pr-as-a-blocker.md) — no PR is closed, and no
+approve/reject action link appears in the comment (D6). A user sets per-event-type/channel frequency via
+`GET`/`PUT /api/me/notification-preferences`, surfaced as a `Notifications` section on the Settings
+screen. Notification-driven approve/reject actions, Slack interactivity, Teams, and SLA tracking are not
+built — phase-d/08 v1 is notify-and-link only (D1).
 
 ## Run history and audit trail
 

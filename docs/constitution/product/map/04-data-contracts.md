@@ -168,13 +168,22 @@ and `tenant_id`
 - **`notification_preferences`** — `(user_id, org_id, event_type, channel)` composite PK →
   `users`/`orgs` · `frequency` · `created_at`. No row means "use the default" (D4: immediate for
   `event_type="approval"`, digest for everything else) — an empty table is a valid, working state.
+  `frequency` is one of `"immediate"`/`"digest"`/`"off"` (`"off"` added in
+  [phase-d/08 task 02](../../specs/phase-d/08-notification-and-async-approval/tasks/02-digest-rejection-writeback-preferences-ui.md)
+  — no delivery is even queued). Read/written by `GET`/`PUT /api/me/notification-preferences`
+  (thin wrappers over `db.list_notification_preferences`/`upsert_notification_preference`, no
+  approval logic).
 - **`notification_deliveries`** — `id` PK · `approval_id` → `approvals` (nullable) · `run_id` →
   `runs` · `user_id` → `users` · `channel` · `external_ref` (nullable — reserved for a future
   channel that needs a message/thread id to update in place, e.g. Slack once D1's deferred
   interactivity work happens; unused by email in v1) · `status` · `sent_at`. Read by
   `notify_approval_created`'s dedupe check (`find_recent_delivery`): a `run_id`/`user_id`/`channel`
-  with an existing `status="sent"` row is not notified again — one run collapses to one email per
-  recipient, not one per approval.
+  with an existing `status="sent"` **or `"queued"`** row is not notified again — one run collapses
+  to one email per recipient, not one per approval. `status="queued"` (task 02) marks a
+  digest-frequency delivery not yet sent — it *is* the digest cursor: `db.list_queued_notification_deliveries`
+  (join to `users`/`approvals` for the recipient's email + a label/link) reads every queued row,
+  `run_digest_pass` bundles them per user into one email, and `db.mark_notification_delivery_status`
+  flips each to `"sent"`/`"failed"` — no separate last-digest-sent timestamp exists.
 
 No separate channel-identity mapping table exists: D3 resolves the email channel identity to the
 existing `users.email` (the same OIDC-verified address the user logs in with), and D5 resolves

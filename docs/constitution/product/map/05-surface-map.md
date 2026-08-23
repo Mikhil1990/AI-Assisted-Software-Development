@@ -159,6 +159,7 @@ Agent-override keys: `product_understanding`, `change_impact`, `incident_learnin
 | **Audit** | `AGENT_HISTORY_PATH` | JSONL location |
 | **Sandbox** | `AGENT_SANDBOX_DOCKER_IMAGE`, `_TIMEOUT_SECONDS`, `_MEMORY`, `_CPUS`, `_NETWORK` | test-run limits; loosening is ask-first (K10) |
 | **Orchestrator** | `AGENT_ORCHESTRATOR_CLI_COMMAND`, `_MAX_WORKERS`, `_MAX_PER_TENANT` | how jobs are shelled and throttled |
+| **Digest scheduler** | `AGENT_DIGEST_INTERVAL_SECONDS` (default `3600`) | `DigestScheduler`'s wake interval — phase-d/08 task 02, [ADR 0023](../../../decisions/0023-digest-scheduler-is-a-thread-in-the-existing-process.md) |
 | **Secrets** | `AGENT_SECRETS_VAULT_PATH`, `VAULT_ADDR`, `VAULT_TOKEN` | `secrets.SecretResolver` |
 | **GitHub** | `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`, `GITHUB_WEBHOOK_SECRET` | App auth + webhook signature |
 | **Connectors** | `CONFLUENCE_BASE_URL`, `CONFLUENCE_EMAIL`, `CONFLUENCE_API_TOKEN`, `NOTION_API_KEY`, `SLACK_WEBHOOK_URL`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`, `SMTP_USER`, `SMTP_PASSWORD` | F13 |
@@ -181,7 +182,7 @@ property the seams exist to protect.
 | Cloud webhooks | `cloud_deployment/agent_serverless/adapters/*.py` | `GitHubWebhookHandler` → `pipeline.py` |
 | Local cloud emulation | `{azure,gcp,aws}_local_runner.py` | same handler, local HTTP |
 | Slack | `agent_monitoring/notifications.py` | outbound webhook only, unrouted broadcast (phase-d/08 D2) |
-| Email | `agent_monitoring/notifications.py` + `agent_core/integrations/email.py` | per-org-member, stdlib SMTP; only fires when a caller passes `conn`/`org_id` (hosted mode) |
+| Email | `agent_monitoring/notifications.py` + `agent_core/integrations/email.py` | per-org-member, stdlib SMTP; only fires when a caller passes `conn`/`org_id` (hosted mode) — immediate sends fire from the request path, digest-frequency sends are bundled by `DigestScheduler` and sent from its own thread (phase-d/08 task 02) |
 
 ---
 

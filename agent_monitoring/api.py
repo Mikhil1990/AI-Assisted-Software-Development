@@ -123,6 +123,14 @@ class ApiTokenCreateRequest(BaseModel):
     expires_in_days: Optional[int] = None
 
 
+class NotificationPreferenceUpdateRequest(BaseModel):
+    """PUT /api/me/notification-preferences body (Phase D spec 08, task 02, D4/D5)."""
+
+    event_type: str
+    channel: str
+    frequency: str
+
+
 class AgentSettingUpdateRequest(BaseModel):
     """PATCH /api/orgs/{org_id}/agents/{name} body — enabled is the only writable state
     (D2): no `repo_scope`, per D2's org-wide-only resolution."""
@@ -352,9 +360,25 @@ def reject_approval(
         _require_persona_claim(dossier, approval["persona"], actor_user_id)
         return _reject_dossier_gate(conn, approval, org_id, reason, resolved_by)
 
-    code, out, err = _run_gh(["pr", "close", approval["pr_url"], "--comment", reason])
+    # ADR 0013: rejection pushes a blocking comment back to the PR — the same write-back
+    # channel approval already uses (ADR 0001) — but does not close the PR or otherwise
+    # act on it; that's a larger decision the ADR explicitly leaves open. D6: link to the
+    # app only, no approve/reject affordance in the comment itself.
+    comment_lines = [
+        "🚫 **Rejected — blocking**",
+        "",
+        "This change was rejected during human review in the Agent Platform and should "
+        "not be merged as-is.",
+        "",
+        f"**Reason:** {reason}",
+    ]
+    app_base_url = os.environ.get("AGENT_MONITORING_APP_BASE_URL")
+    if app_base_url:
+        comment_lines += ["", f"View in Agent Platform: {app_base_url}/orgs/{org_id}/approvals"]
+
+    code, out, err = _run_gh(["pr", "comment", approval["pr_url"], "--body", "\n".join(comment_lines)])
     if code != 0:
-        raise RuntimeError(f"gh pr close failed: {err or out}")
+        raise RuntimeError(f"gh pr comment failed: {err or out}")
 
     db.resolve_approval(conn, approval_id, status="rejected", reason=reason, resolved_by=resolved_by)
     return db.get_approval(conn, org_id, approval_id)
@@ -387,7 +411,11 @@ def _require_org_membership(conn, identity: Identity, org_id: str) -> dict:
 SPA_DIST_DIR = Path(__file__).parent / "frontend" / "dist"
 
 
-def create_app(db_path: Optional[Path] = None, enable_worker_pool: bool = True) -> FastAPI:
+def create_app(
+    db_path: Optional[Path] = None,
+    enable_worker_pool: bool = True,
+    enable_digest_scheduler: bool = True,
+) -> FastAPI:
     # Orchestrator v1's JobWorkerPool (agent_core/orchestrator.py) runs inside this
     # process — `agent-cli serve` is the only long-running process this wedge has, so
     # that's where the background job dispatcher lives too, started/stopped via the
@@ -405,13 +433,30 @@ def create_app(db_path: Optional[Path] = None, enable_worker_pool: bool = True) 
             db_path=db_path,
         )
 
+    # ADR 0023: digest-frequency notification email is a second daemon thread in this
+    # same process, started/stopped the same way as worker_pool. In local/CLI mode (ADR
+    # 0016) no conn/org_id ever reach notify_approval_created, so nothing is ever queued
+    # and each pass is a harmless no-op — no need to gate this on auth mode.
+    digest_scheduler = None
+    if enable_digest_scheduler:
+        from agent_core.orchestrator import DigestScheduler
+
+        digest_scheduler = DigestScheduler(
+            interval_seconds=float(os.environ.get("AGENT_DIGEST_INTERVAL_SECONDS", "3600")),
+            db_path=db_path,
+        )
+
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
         if worker_pool:
             worker_pool.start()
+        if digest_scheduler:
+            digest_scheduler.start()
         yield
         if worker_pool:
             worker_pool.stop()
+        if digest_scheduler:
+            digest_scheduler.stop()
 
     # Read once at process start (D11) — every request below consults this same
     # cached value, never re-reads config, never infers the mode from OIDC presence.
@@ -422,6 +467,7 @@ def create_app(db_path: Optional[Path] = None, enable_worker_pool: bool = True) 
     app = FastAPI(title="Agent Monitoring Platform", lifespan=lifespan)
     app.state.db_path = db_path
     app.state.worker_pool = worker_pool
+    app.state.digest_scheduler = digest_scheduler
     app.state.auth_config = auth_config
 
     # CORS for the Vite dev server (`npm run dev`, default port 5173) hitting /api/* on
@@ -920,6 +966,32 @@ def create_app(db_path: Optional[Path] = None, enable_worker_pool: bool = True) 
             if not db.revoke_api_token(conn, identity.user_id, token_id):
                 raise HTTPException(status_code=404, detail="Token not found")
             return {"ok": True}
+        finally:
+            conn.close()
+
+    # --- Notification preferences (Phase D spec 08, task 02, D4/D5) -------
+    # Thin wrappers over task 01's db_sqlite.py/db_postgres.py functions — no new
+    # approval logic per the spec's API Contract section. An empty list from GET is
+    # valid: it means "all defaults" (D4: immediate for approvals, digest otherwise).
+
+    @app.get("/api/me/notification-preferences")
+    def api_list_notification_preferences(identity: Identity = Depends(get_identity)):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            return db.list_notification_preferences(conn, identity.user_id, identity.org_id)
+        finally:
+            conn.close()
+
+    @app.put("/api/me/notification-preferences")
+    def api_update_notification_preference(
+        body: NotificationPreferenceUpdateRequest, identity: Identity = Depends(require_csrf_header)
+    ):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            db.upsert_notification_preference(
+                conn, identity.user_id, identity.org_id, body.event_type, body.channel, body.frequency
+            )
+            return db.list_notification_preferences(conn, identity.user_id, identity.org_id)
         finally:
             conn.close()
 

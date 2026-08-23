@@ -38,7 +38,7 @@ React/Vite SPA, TypeScript VS Code extension, Docker-based GitHub Action.
 | `agent_core/integrations/` | `github_api.py`, `github_app.py`, `github_pr.py`, `confluence.py`, `notion.py`, `slack.py`, `email.py`, `html_markdown.py` |
 | `agent_core/cli.py` | Single argparse entry point (`agent-cli`); one `cmd_*` per subcommand |
 | `agent_core/cli_config.py` | `load_config` / `build_llm_client` / `resolve_sandbox_config` — the only place provider choice is decided |
-| `agent_core/orchestrator.py` | `JobWorkerPool`, `RepoLock`, `enqueue_job`, retry/backoff |
+| `agent_core/orchestrator.py` | `JobWorkerPool`, `DigestScheduler`, `RepoLock`, `enqueue_job`, retry/backoff |
 | `agent_core/pipeline.py`, `sandbox.py`, `secrets.py`, `tenant_registry.py`, `eval_harness.py`, `git_context.py` | Pipeline glue, sandboxed test runs, secret resolution, multi-tenant registry, evals, git helpers |
 | `agent_monitoring/` | `api.py` (FastAPI routes + UI), `db.py` (**backend router**), `db_sqlite.py`, `db_postgres.py`, `history.py` (JSONL), `instrumentation.py`, `notifications.py`, `templates/`, `frontend/` (React/Vite) |
 | `cloud_deployment/agent_serverless/` | `adapters/{azure_functions,gcp_functions,aws_lambda}.py` over one `GitHubWebhookHandler`; `*_local_runner.py`; separate `pyproject.toml` |

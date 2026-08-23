@@ -107,12 +107,20 @@ def _notify_email_recipients(
         frequency = db.get_notification_preference(conn, user_id, org_id, "approval", "email")
         if frequency is None:
             frequency = _DEFAULT_FREQUENCY["approval"]
-        if frequency != "immediate":
-            continue  # digest delivery is handled by the scheduler, not here
+        if frequency == "off":
+            continue  # channel disabled for this event type — no delivery recorded at all
 
         existing = db.find_recent_delivery(conn, run_id, user_id, "email")
-        if existing and existing["status"] == "sent":
+        if existing and existing["status"] in ("sent", "queued"):
             continue  # one run = one notification per recipient, not one per approval
+
+        if frequency != "immediate":
+            # Recorded as "queued" rather than sent — run_digest_pass() bundles every
+            # queued row for this user into one digest email and flips it to "sent".
+            db.record_notification_delivery(
+                conn, str(uuid.uuid4()), run_id, user_id, "email", "queued", approval_id=approval_id
+            )
+            continue
 
         try:
             client.send(email, subject, body)
@@ -124,3 +132,49 @@ def _notify_email_recipients(
         db.record_notification_delivery(
             conn, str(uuid.uuid4()), run_id, user_id, "email", status, approval_id=approval_id
         )
+
+
+def run_digest_pass(conn) -> int:
+    """Send one bundled email per user for everything queued at digest frequency
+    (ADR 0023), then mark those deliveries "sent". Called directly by tests and by
+    `agent_core.orchestrator.DigestScheduler`'s periodic thread — never on a per-event
+    basis, unlike `notify_approval_created`. Returns the number of digest emails sent."""
+    client = email_client_from_env()
+    if not client:
+        return 0
+
+    from agent_monitoring import db
+
+    queued = db.list_queued_notification_deliveries(conn)
+    by_user: dict = {}
+    for row in queued:
+        by_user.setdefault(row["user_id"], []).append(row)
+
+    app_base_url = os.environ.get("AGENT_MONITORING_APP_BASE_URL")
+    sent = 0
+    for user_id, entries in by_user.items():
+        email = entries[0]["user_email"]
+        subject = f"[Agent Platform] Digest: {len(entries)} update(s)"
+        body_lines = [f"{len(entries)} update(s) since your last digest:", ""]
+        for entry in entries:
+            label = _LABELS.get(entry["approval_type"], f"New {entry['approval_type']} approval") \
+                if entry["approval_type"] else "Update"
+            line = f"- {label} (run {entry['run_id']})"
+            if app_base_url and entry.get("org_id"):
+                line += f" — {app_base_url}/orgs/{entry['org_id']}/approvals#run-{entry['run_id']}"
+            body_lines.append(line)
+        body = "\n".join(body_lines)
+
+        try:
+            client.send(email, subject, body)
+            status = "sent"
+        except Exception as exc:
+            logger.error("Digest email to %s failed: %s", email, exc)
+            status = "failed"
+
+        for entry in entries:
+            db.mark_notification_delivery_status(conn, entry["id"], status)
+        if status == "sent":
+            sent += 1
+
+    return sent

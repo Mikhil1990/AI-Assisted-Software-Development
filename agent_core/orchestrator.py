@@ -255,6 +255,52 @@ class JobWorkerPool:
             conn.close()
 
 
+class DigestScheduler:
+    """Background dispatcher for digest-frequency notification email (Phase D spec 08,
+    task 02; [ADR 0023](../docs/decisions/0023-digest-scheduler-is-a-thread-in-the-existing-process.md)).
+    Structurally identical to `JobWorkerPool` above — a daemon thread with a
+    `threading.Event`-gated sleep loop, started/stopped from the same `agent-cli serve`
+    FastAPI lifespan — deliberately not shared as a base class with `JobWorkerPool` since
+    the two trigger on different things (queue availability vs. wall-clock interval), not
+    a new service, process, or scheduling dependency.
+    """
+
+    def __init__(self, interval_seconds: float = 3600.0, db_path: Optional[Path] = None):
+        self.interval_seconds = interval_seconds
+        self.db_path = db_path
+        self._stop_event = threading.Event()
+        self._thread: Optional[threading.Thread] = None
+
+    def start(self) -> None:
+        if self._thread and self._thread.is_alive():
+            return
+        self._stop_event.clear()
+        self._thread = threading.Thread(
+            target=self._loop, daemon=True, name="agent-platform-digest-scheduler"
+        )
+        self._thread.start()
+        logger.info("Digest scheduler started (interval_seconds=%.0f)", self.interval_seconds)
+
+    def stop(self) -> None:
+        self._stop_event.set()
+        if self._thread:
+            self._thread.join(timeout=5)
+
+    def _loop(self) -> None:
+        from agent_monitoring import db as monitoring_db
+        from agent_monitoring.notifications import run_digest_pass
+
+        while not self._stop_event.is_set():
+            conn = monitoring_db.get_connection(self.db_path)
+            try:
+                run_digest_pass(conn)
+            except Exception:
+                logger.exception("Digest pass failed")
+            finally:
+                conn.close()
+            self._stop_event.wait(self.interval_seconds)
+
+
 def enqueue_job(
     action: str,
     argv: List[str],
