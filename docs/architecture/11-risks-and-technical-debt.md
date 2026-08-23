@@ -20,20 +20,25 @@ a human commenting directly on the PR) back into the dashboard. Per
 authoritative, so this is a lower-severity gap than it would be under a PR-first model, but it means a
 reviewer who works from GitHub habit today can silently diverge from the dashboard's record.
 
-## No auth on the dashboard
+## No auth on the dashboard — resolved 2026-08-23
 
-Binds to `127.0.0.1` only; fine for a single trusted operator, not fine the moment a second real
-persona (e.g. an external tester's Product Manager) needs their own login. Must be built before the
-dashboard is exposed beyond localhost.
+**Closed** by [phase-d/01 — Accounts, Organizations & Repo
+Connections](../constitution/specs/phase-d/01-accounts-orgs-and-repo-connections/spec-plan.md) task
+02: `AGENT_MONITORING_AUTH_MODE=hosted` requires a real OIDC session cookie or bearer PAT on every
+`/api/*` route (`agent_monitoring/auth.py`), `local` mode (still binds `127.0.0.1` only) is unchanged.
+Every accessor requires the caller's `org_id` as a positional argument (task 01, D10) — no client can
+name another tenant's data via a query parameter any more. Verified against a real OIDC provider
+(Dex, containerized) end to end. See
+[phase-d-implementation-log.md](../status/phase-d-implementation-log.md) for the session record.
 
-**Owned as of 2026-08-23** by [phase-d/01 — Accounts, Organizations & Repo
-Connections](../constitution/specs/phase-d/01-accounts-orgs-and-repo-connections/spec-plan.md), per
-[ADR 0014](../decisions/0014-product-surfaces-as-one-platform-three-surfaces.md). It stops being
-standing debt and becomes a scheduled deliverable — but the spec has unanswered blocking decisions
-(identity provider, and whether the hosted app executes agents or only observes them), so nothing is
-buildable yet. This one gap also blocks [phase-b/10](../constitution/specs/phase-b/10-governance-and-rbac/spec-plan.md),
-[phase-2/04](../constitution/specs/phase-2/04-spec-approval-ui/spec-plan.md) and
-[ADR 0012](../decisions/0012-hosted-webhook-path-gets-a-dashboard-hitl-gate.md)'s hosted HITL gate.
+**Task 03 closed the screens**: sign-in, org rename, members/invites, connected repos, and API token
+screens all now exist in the SPA (`App.tsx` waits on `GET /api/me` before rendering, shows a sign-in
+screen on 401). **Still not closed**: an org switcher (see "Org switcher" below — creating a second
+org from Settings does not let a session switch into it) and persona-level RBAC within an org (see
+"No RBAC" below, and [phase-b/10](../constitution/specs/phase-b/10-governance-and-rbac/spec-plan.md),
+which this unblocks now that a second real signed-in identity can exist). [ADR 0012](../decisions/0012-hosted-webhook-path-gets-a-dashboard-hitl-gate.md)'s
+hosted HITL gate and [phase-2/04](../constitution/specs/phase-2/04-spec-approval-ui/spec-plan.md) are
+similarly unblocked but not yet built.
 
 ## Native Claude Code skill runs don't appear in dashboard history
 
@@ -48,14 +53,17 @@ No pricing model is written down; whether Change Impact/Incident Learning/Code C
 ship as MCP tools (not just Claude Code skills) is undecided. Full discussion:
 [../vision/objective.md](../vision/objective.md) § Open Questions.
 
-## No RBAC — any caller can resolve any approval
+## No RBAC — any member of an org can resolve any of that org's approvals
 
-Distinct from "no auth" above. Even once a login exists, nothing in the approval store records
-*which persona* an item belongs to or *who* resolved it: the `approvals` table has `type`, `status`,
-`reason`, and timestamps, but **no persona column and no `decided_by`**. Persona routing per
-[ADR 0003](../decisions/0003-persona-based-approval-routing.md) is therefore a documentation
-convention, not something the system enforces or audits. See
-[../product/approval-model.md](../product/approval-model.md).
+Distinct from "no auth" above, which is now resolved. A login exists and `approvals.tenant_id`
+scopes every read/write to the caller's own org (no cross-org access), but nothing in the approval
+store records *which persona* an item belongs to or *who* resolved it: the `approvals` table has
+`type`, `status`, `reason`, and timestamps, but **no persona column and no `decided_by`**, and D6
+deliberately ships no role column on `org_members` — every member of an org has identical standing.
+Persona routing per [ADR 0003](../decisions/0003-persona-based-approval-routing.md) is therefore
+still a documentation convention, not something the system enforces or audits, within an org. See
+[../product/approval-model.md](../product/approval-model.md) and
+[phase-b/10](../constitution/specs/phase-b/10-governance-and-rbac/spec-plan.md).
 
 ## The hosted webhook path has no HITL gate
 
@@ -112,8 +120,13 @@ connector tables.
 
 - RBAC/multi-user, notification SLA tracking, cost/token capture, prompt-version stamping — see
   [roadmap/implementation-plan.md](../roadmap/implementation-plan.md) § Phase B v2+.
-- Tenant switcher (dropdown of known tenants) — `RunList.tsx` has a text filter, not a switcher; no
-  `GET /api/tenants` endpoint yet.
+- Org switcher (dropdown for a user who belongs to more than one org) — `RunList.tsx`'s client-chosen
+  tenant text filter was removed in phase-d/01 task 02 (it let a caller name another tenant; the org
+  now comes only from the caller's credential). `GET /api/orgs` lists the identity's orgs, and
+  Settings (task 03) can create an additional one, but nothing switches a session's active org —
+  the session cookie's `org_id` is fixed at sign-in and re-login always resolves the caller's oldest
+  membership. Tracked as [phase-d/04](../constitution/specs/phase-d/04-workspace-shell-and-navigation/spec-plan.md)
+  D4 ("org switcher, or one org per login context?"), still open.
 - Docs↔Code Bridge Index (Phase C) — deliberately not built until a concrete failure case justifies it.
 - "Proven itself" threshold for the wedge is left undefined — every long-term-phase item is gated on
   "once the wedge has real users" with no concrete N.

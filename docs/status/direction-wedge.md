@@ -229,3 +229,14 @@ against the previous draft. Five corrections, one of them material.
   package; `api.py` has **20** routes at `213-458`, not ~18.
 
 **Test baseline for the next session: `uv run pytest` → 81 passed** (2026-08-23, pre-change).
+
+### Phase D spec 02 decisions closed (2026-08-23)
+
+[02 — Agent Registry & Capability Card](../constitution/specs/phase-d/02-agent-registry-and-capability-card/spec-plan.md)
+is now decision-complete: D1 (derived, not authored — links to `architecture/blocks/` and
+`hitl-decision-model.md` rather than restating them), D4 (all 8 modules in `agent_core/agents/`
+appear, including `pr_review` and `deployment`, not only the six named in
+[ADR 0002](../decisions/0002-six-agent-loop-as-current-architecture.md)), and D5 (model/provider is
+visible on the card, read-only, sourced from `load_config()`). D2 and D3 were already resolved in an
+earlier pass. One `tasks/01` file written covering all six implementation-plan steps. **Spec 02 is
+buildable; 03, 04, 05, 06, 07, 08, 09 are not.**

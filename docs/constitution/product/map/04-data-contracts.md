@@ -115,17 +115,59 @@ argument) · `action` · `args_json` · `status` · `priority` · `timeout_secon
   `access_token` column, the shape [ADR 0015](../../../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md)
   rejected) · `created_at` · `last_verified_at`
 
+- **`org_agent_settings`** — `(org_id, agent_name)` composite PK → `orgs` · `enabled` (bool) ·
+  `updated_by` · `updated_at`. Added by revision `0004` (Phase D spec 02 — agent registry &
+  capability card). **Org-wide only — no `repo_scope` column** (D2). A missing row for an
+  `(org_id, agent_name)` pair means default-enabled, enforced entirely in
+  `agent_monitoring/api.py::api_create_job` (D3 — `agent_core/` never queries this table; hosted-only
+  enforcement, so `agent-cli` run locally is unaffected by an org's setting).
+
 **Scoping is structural (D10):** every SQL accessor in `db_sqlite.py`/`db_postgres.py` that reads or
 writes `runs`/`approvals`/`jobs` takes `org_id` as a **required positional parameter** (no default,
 no `Optional`) — `get_run`, `list_runs`, `get_approval`, `list_approvals`, `get_stats`, `list_jobs`,
-`create_job`. Same treatment for the JSONL path's `AgentHistoryEngine.list_runs` (`history.py`) —
-its `org_id` filter is no longer optional. `agent_monitoring/api.py` has **no auth boundary yet**
-(that's [phase-d/01 task 02](../../specs/phase-d/01-accounts-orgs-and-repo-connections/tasks/02-auth-boundary-and-default-deny-scoping.md)):
-its routes still take a caller-supplied `tenant_id` query param and fall back to the default org
-(`"local"`) when it's absent, rather than deriving `org_id` from a verified credential.
+`create_job`, and — closed in [phase-d/01 task 02](../../specs/phase-d/01-accounts-orgs-and-repo-connections/tasks/02-auth-boundary-and-default-deny-scoping.md),
+since task 01 left them unscoped despite being routed — `get_job`, `pause_job`, `resume_job`,
+`cancel_job`. Same treatment for the JSONL path's `AgentHistoryEngine.list_runs` (`history.py`) —
+its `org_id` filter is no longer optional.
+
+**The auth boundary is built** (task 02): every `/api/*` route, plus `/`, `/runs/{id}`, `/approvals`
+and `/ui/approvals/*`, resolves `org_id` from `agent_monitoring/auth.py`'s `get_identity` dependency
+— a session cookie or bearer PAT in `hosted` mode, a synthetic local identity in `local` mode. No
+route accepts `tenant_id`/`org_id` from the client any more; the `_UNSCOPED_ORG_ID` fallback and
+every caller-supplied `tenant_id` query parameter from the interim state task 01 left behind are
+gone. New identity-side accessors (`get_user*`, `create_user`, `create_org`, `get_org`,
+`add_org_member`, `is_org_member`, `list_orgs_for_user`, `*_repo_connection*`, `*_api_token*`)
+follow the same "no default" discipline where they take a caller-controlled id at all.
 
 **Adding a column** means editing `db_sqlite.py`, `db_postgres.py`, and any re-exported accessor in
 `db.py` together — see [../skills-handbook.md](../skills-handbook.md) §S5.
+
+**The Settings UI is built** ([phase-d/01 task 03](../../specs/phase-d/01-accounts-orgs-and-repo-connections/tasks/03-sign-in-and-org-screens.md)):
+`GET /api/orgs/{org_id}/members` (backed by a new `list_org_members` join) and `PATCH /api/orgs/{org_id}`
+(backed by a new `update_org_name`) were added alongside the existing invite/repo/token routes to
+power `frontend/src/pages/Settings.tsx` — org rename, member list, invite, connect/disconnect a
+repo, and mint/list/revoke API tokens, all client-scoped to `identity.org_id` from `GET /api/me`,
+never a client-supplied org. `App.tsx` now resolves identity before rendering anything (`fetchMe()`
+→ signed-out screen on 401, else the shell); `frontend/src/identity.tsx` provides it via context.
+`frontend/src/api.ts`'s `request()` sends `credentials: "include"` and echoes the non-HttpOnly
+`agent_platform_csrf` cookie back as `X-CSRF-Token` (JSON bodies) or a `csrf_token` field (`FormData`
+bodies) on every state-changing call — the SPA never stores a token itself (ADR 0020).
+`components/ErrorState.tsx` renders 401/403/404 as distinct explained states, not a generic error
+banner. **Settings sits behind a flat `Nav.tsx` link, not a four-location shell** — that shell is
+[phase-d/04](../../specs/phase-d/04-workspace-shell-and-navigation/spec-plan.md)'s job and hasn't
+been scheduled; task 03 was explicitly asked to use the existing nav rather than build one.
+
+**The Agent Registry is built** ([phase-d/02 task 01](../../specs/phase-d/02-agent-registry-and-capability-card/tasks/01-registry-routes-and-agents-screen.md)):
+`GET /api/agents` and `GET /api/agents/{name}` join `agent_core/agents/registry.py::get_agent_registry`'s
+derived inventory (D1 — walks `agent_core/agents/`, no hand-listed names; adding/removing a module
+changes the registry with no other code touched) with the caller's org's `org_agent_settings` rows.
+`PATCH /api/orgs/{org_id}/agents/{name}` is the only writable state (`{enabled: bool}`, D2).
+`api_create_job` rejects a disabled agent's job with 403 before a job row exists. The SPA's
+`frontend/src/pages/Agents.tsx` renders one card per registry entry — name, model/provider (D5, via
+the existing `cli_config.py::load_config` override path), links to the architecture-blocks page and
+HITL doc rows (no prose description, D1), an enable/disable toggle, and a "recent runs" link that
+deep-links to `/runs?action=<name>` (`RunList.tsx` now reads an `action` query param and filters
+client-side — no second backend query path).
 
 ---
 

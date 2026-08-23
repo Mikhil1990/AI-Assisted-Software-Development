@@ -4,6 +4,18 @@ Copy one row's prompt into a fresh session. Work top to bottom. That's the whole
 
 `CLAUDE.md` carries the process; this carries the order. Written 2026-08-23.
 
+### Thinking effort (set on the session before you paste)
+
+Each paste below is its own session. Pick effort from the prompt kind, not from habit.
+
+| Session you are pasting | Effort | Why |
+|---|---|---|
+| Any **Mode A** prompt (`decision session` … `No code`) | **high** | Open decisions; guessing here encodes into `tasks/` |
+| **phase-d/01** Mode B (all four sessions: Alembic, tables/scoping, auth/OIDC, sign-in UI) | **high** | Auth, default-deny, dual-store scoping |
+| Later Mode B (`task 01`, `task 02`, …) once that spec's Mode A is done and the task file has evaluation criteria | **medium** | The task file is the worklist; still run pytest and close the docs loop |
+
+Do not drop verification because effort is medium. If a Mode B session hits a seam, an open decision, or a closed decision offered as a fork, stop and treat it as high (or go back to Mode A).
+
 ---
 
 ## Phase D — Product Surfaces (do this first; it's sequenced ahead of Phases 2–4)

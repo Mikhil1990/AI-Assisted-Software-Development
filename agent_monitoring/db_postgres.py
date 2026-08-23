@@ -352,9 +352,9 @@ def create_job(conn, org_id: str, action: str, args_json: str, priority: int = 0
     return job_id
 
 
-def get_job(conn, job_id: str) -> Optional[dict]:
+def get_job(conn, org_id: str, job_id: str) -> Optional[dict]:
     with conn.cursor() as cur:
-        cur.execute("SELECT * FROM jobs WHERE job_id = %s", (job_id,))
+        cur.execute("SELECT * FROM jobs WHERE job_id = %s AND tenant_id = %s", (job_id, org_id))
         row = cur.fetchone()
     return dict(row) if row else None
 
@@ -417,24 +417,30 @@ def complete_job(conn, job_id: str, status: str, run_id: Optional[str] = None, e
     conn.commit()
 
 
-def pause_job(conn, job_id: str) -> bool:
+def pause_job(conn, org_id: str, job_id: str) -> bool:
     with conn.cursor() as cur:
-        cur.execute("UPDATE jobs SET status = 'paused' WHERE job_id = %s AND status = 'queued'", (job_id,))
+        cur.execute(
+            "UPDATE jobs SET status = 'paused' WHERE job_id = %s AND tenant_id = %s AND status = 'queued'",
+            (job_id, org_id),
+        )
         changed = cur.rowcount > 0
     conn.commit()
     return changed
 
 
-def resume_job(conn, job_id: str) -> bool:
+def resume_job(conn, org_id: str, job_id: str) -> bool:
     with conn.cursor() as cur:
-        cur.execute("UPDATE jobs SET status = 'queued' WHERE job_id = %s AND status = 'paused'", (job_id,))
+        cur.execute(
+            "UPDATE jobs SET status = 'queued' WHERE job_id = %s AND tenant_id = %s AND status = 'paused'",
+            (job_id, org_id),
+        )
         changed = cur.rowcount > 0
     conn.commit()
     return changed
 
 
-def cancel_job(conn, job_id: str) -> Optional[str]:
-    job = get_job(conn, job_id)
+def cancel_job(conn, org_id: str, job_id: str) -> Optional[str]:
+    job = get_job(conn, org_id, job_id)
     if not job:
         return None
     if job["status"] in ("queued", "paused"):
@@ -448,3 +454,243 @@ def cancel_job(conn, job_id: str) -> Optional[str]:
         conn.commit()
         return "cancel_requested"
     return job["status"]
+
+
+# --- Identity: users, orgs, memberships (Phase D spec 01, task 02) ---------
+# Mirrors db_sqlite.py's identity/repo-connection/api-token functions exactly —
+# same schema, same semantics, %s placeholders instead of ?.
+
+def get_user_by_oidc_subject(conn, oidc_subject: str) -> Optional[dict]:
+    with conn.cursor() as cur:
+        cur.execute("SELECT * FROM users WHERE oidc_subject = %s", (oidc_subject,))
+        row = cur.fetchone()
+    return dict(row) if row else None
+
+
+def get_user_by_email(conn, email: str) -> Optional[dict]:
+    with conn.cursor() as cur:
+        cur.execute("SELECT * FROM users WHERE email = %s", (email,))
+        row = cur.fetchone()
+    return dict(row) if row else None
+
+
+def get_user(conn, user_id: str) -> Optional[dict]:
+    with conn.cursor() as cur:
+        cur.execute("SELECT * FROM users WHERE id = %s", (user_id,))
+        row = cur.fetchone()
+    return dict(row) if row else None
+
+
+def create_user(conn, user_id: str, email: str, oidc_subject: Optional[str], display_name: Optional[str] = None) -> None:
+    with conn.cursor() as cur:
+        cur.execute(
+            "INSERT INTO users (id, email, display_name, oidc_subject, created_at) VALUES (%s, %s, %s, %s, %s)",
+            (user_id, email, display_name, oidc_subject, _now()),
+        )
+    conn.commit()
+
+
+def create_org(conn, org_id: str, name: str) -> None:
+    with conn.cursor() as cur:
+        cur.execute("INSERT INTO orgs (id, name, created_at) VALUES (%s, %s, %s)", (org_id, name, _now()))
+    conn.commit()
+
+
+def get_org(conn, org_id: str) -> Optional[dict]:
+    with conn.cursor() as cur:
+        cur.execute("SELECT * FROM orgs WHERE id = %s", (org_id,))
+        row = cur.fetchone()
+    return dict(row) if row else None
+
+
+def update_org_name(conn, org_id: str, name: str) -> bool:
+    with conn.cursor() as cur:
+        cur.execute("UPDATE orgs SET name = %s WHERE id = %s", (name, org_id))
+        updated = cur.rowcount > 0
+    conn.commit()
+    return updated
+
+
+def add_org_member(conn, org_id: str, user_id: str) -> None:
+    with conn.cursor() as cur:
+        cur.execute(
+            "INSERT INTO org_members (org_id, user_id, created_at) VALUES (%s, %s, %s) ON CONFLICT DO NOTHING",
+            (org_id, user_id, _now()),
+        )
+    conn.commit()
+
+
+def is_org_member(conn, org_id: str, user_id: str) -> bool:
+    with conn.cursor() as cur:
+        cur.execute("SELECT 1 FROM org_members WHERE org_id = %s AND user_id = %s", (org_id, user_id))
+        row = cur.fetchone()
+    return row is not None
+
+
+def list_org_members(conn, org_id: str) -> List[dict]:
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT u.id AS user_id, u.email, u.display_name, m.created_at AS joined_at
+            FROM org_members m
+            JOIN users u ON u.id = m.user_id
+            WHERE m.org_id = %s
+            ORDER BY m.created_at ASC
+            """,
+            (org_id,),
+        )
+        rows = cur.fetchall()
+    return [dict(row) for row in rows]
+
+
+def list_orgs_for_user(conn, user_id: str) -> List[dict]:
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT o.* FROM orgs o
+            JOIN org_members m ON m.org_id = o.id
+            WHERE m.user_id = %s
+            ORDER BY m.created_at ASC
+            """,
+            (user_id,),
+        )
+        rows = cur.fetchall()
+    return [dict(row) for row in rows]
+
+
+# --- Repo connections -------------------------------------------------------
+
+def create_repo_connection(
+    conn,
+    connection_id: str,
+    org_id: str,
+    provider: str,
+    remote_url: str,
+    default_branch: Optional[str],
+    cache_mode: str,
+    cache_config: Optional[str],
+) -> None:
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO repo_connections
+                (id, org_id, provider, remote_url, default_branch, cache_mode, cache_config, created_at, last_verified_at)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, NULL)
+            """,
+            (connection_id, org_id, provider, remote_url, default_branch, cache_mode, cache_config, _now()),
+        )
+    conn.commit()
+
+
+def list_repo_connections(conn, org_id: str) -> List[dict]:
+    with conn.cursor() as cur:
+        cur.execute("SELECT * FROM repo_connections WHERE org_id = %s ORDER BY created_at DESC", (org_id,))
+        rows = cur.fetchall()
+    return [dict(row) for row in rows]
+
+
+def get_repo_connection(conn, org_id: str, connection_id: str) -> Optional[dict]:
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM repo_connections WHERE id = %s AND org_id = %s", (connection_id, org_id)
+        )
+        row = cur.fetchone()
+    return dict(row) if row else None
+
+
+def delete_repo_connection(conn, org_id: str, connection_id: str) -> bool:
+    with conn.cursor() as cur:
+        cur.execute("DELETE FROM repo_connections WHERE id = %s AND org_id = %s", (connection_id, org_id))
+        changed = cur.rowcount > 0
+    conn.commit()
+    return changed
+
+
+# --- Org agent settings (Phase D spec 02, D2/D3) ----------------------------
+
+def get_org_agent_setting(conn, org_id: str, agent_name: str) -> Optional[dict]:
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM org_agent_settings WHERE org_id = %s AND agent_name = %s", (org_id, agent_name)
+        )
+        row = cur.fetchone()
+    return dict(row) if row else None
+
+
+def list_org_agent_settings(conn, org_id: str) -> List[dict]:
+    with conn.cursor() as cur:
+        cur.execute("SELECT * FROM org_agent_settings WHERE org_id = %s", (org_id,))
+        rows = cur.fetchall()
+    return [dict(row) for row in rows]
+
+
+def set_org_agent_setting(conn, org_id: str, agent_name: str, enabled: bool, updated_by: str) -> dict:
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO org_agent_settings (org_id, agent_name, enabled, updated_by, updated_at)
+            VALUES (%s, %s, %s, %s, %s)
+            ON CONFLICT (org_id, agent_name) DO UPDATE SET
+                enabled = EXCLUDED.enabled,
+                updated_by = EXCLUDED.updated_by,
+                updated_at = EXCLUDED.updated_at
+            """,
+            (org_id, agent_name, enabled, updated_by, _now()),
+        )
+    conn.commit()
+    return get_org_agent_setting(conn, org_id, agent_name)
+
+
+# --- API tokens (bearer PAT, ADR 0020) ---------------------------------------
+
+def create_api_token(
+    conn,
+    token_id: str,
+    user_id: str,
+    org_id: str,
+    name: str,
+    token_hash: str,
+    prefix: str,
+    expires_at: Optional[str],
+) -> None:
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO api_tokens
+                (id, user_id, org_id, name, token_hash, prefix, created_at, last_used_at, expires_at, revoked_at)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, NULL, %s, NULL)
+            """,
+            (token_id, user_id, org_id, name, token_hash, prefix, _now(), expires_at),
+        )
+    conn.commit()
+
+
+def list_api_tokens(conn, user_id: str) -> List[dict]:
+    with conn.cursor() as cur:
+        cur.execute("SELECT * FROM api_tokens WHERE user_id = %s ORDER BY created_at DESC", (user_id,))
+        rows = cur.fetchall()
+    return [dict(row) for row in rows]
+
+
+def get_api_token_by_hash(conn, token_hash: str) -> Optional[dict]:
+    with conn.cursor() as cur:
+        cur.execute("SELECT * FROM api_tokens WHERE token_hash = %s AND revoked_at IS NULL", (token_hash,))
+        row = cur.fetchone()
+    return dict(row) if row else None
+
+
+def touch_api_token(conn, token_id: str) -> None:
+    with conn.cursor() as cur:
+        cur.execute("UPDATE api_tokens SET last_used_at = %s WHERE id = %s", (_now(), token_id))
+    conn.commit()
+
+
+def revoke_api_token(conn, user_id: str, token_id: str) -> bool:
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE api_tokens SET revoked_at = %s WHERE id = %s AND user_id = %s AND revoked_at IS NULL",
+            (_now(), token_id, user_id),
+        )
+        changed = cur.rowcount > 0
+    conn.commit()
+    return changed

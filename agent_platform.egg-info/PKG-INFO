@@ -15,6 +15,8 @@ Requires-Dist: uvicorn[standard]>=0.27.0; extra == "monitoring"
 Requires-Dist: jinja2>=3.1.0; extra == "monitoring"
 Requires-Dist: python-multipart>=0.0.9; extra == "monitoring"
 Requires-Dist: alembic>=1.13.0; extra == "monitoring"
+Requires-Dist: authlib>=1.3.0; extra == "monitoring"
+Requires-Dist: itsdangerous>=2.1.0; extra == "monitoring"
 Provides-Extra: supabase
 Requires-Dist: psycopg[binary]>=3.1.0; extra == "supabase"
 Provides-Extra: aws-secrets

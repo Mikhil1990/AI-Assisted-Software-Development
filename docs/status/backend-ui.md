@@ -57,3 +57,32 @@ playground, LLM-judge scoring, drag-and-drop graph editor) in
 [roadmap/implementation-plan.md § Phase B v1.5](../roadmap/implementation-plan.md#v15--reactvite-spa-frontend--built-2026-08-16).
 
 Full specs for what these would eventually become: [agent-human-platform.md](../vision/components/agent-human-platform.md), [agent-monitoring-platform.md](../vision/components/agent-monitoring-platform.md).
+
+**2026-08-23 — auth boundary built (phase-d/01 task 02).** The "binds `127.0.0.1` only, no
+auth" line above and the 2026-08-16 entry's "tenant text-filter on the run list" are now
+stale: `agent_monitoring/auth.py` adds `AGENT_MONITORING_AUTH_MODE=local` (default, unchanged
+no-login behavior, still `127.0.0.1`-only) \| `hosted` (OIDC session cookie or bearer PAT
+required on every `/api/*` route, plus `/`, `/runs/{id}`, `/approvals`, `/ui/approvals/*`).
+The run-list tenant text-filter was removed (`RunList.tsx`, `api.ts`) — it let a caller name
+another tenant's data via a query parameter, which the auth boundary now forbids outright; a
+real org switcher is still open (task 03, tracked in
+[11-risks-and-technical-debt.md](../architecture/11-risks-and-technical-debt.md)). Full
+detail: [phase-d-implementation-log.md](phase-d-implementation-log.md).
+
+**2026-08-23 — sign-in, org & token screens built (phase-d/01 task 03), spec 01 now
+complete.** The SPA now waits on `GET /api/me` before rendering anything and shows a sign-in
+screen on 401 (`App.tsx`, `identity.tsx`); requests carry `credentials: "include"` and echo
+the CSRF cookie back on state-changing calls (`api.ts`); `Nav.tsx` shows the signed-in org
+and a sign-out control; a new `Settings.tsx` page (org rename, members/invites, connected
+repos, API tokens — mint/copy-once/revoke) lives behind a **flat nav link**, not a
+four-location shell — that shell is [phase-d/04](../constitution/specs/phase-d/04-workspace-shell-and-navigation/spec-plan.md)'s
+job and hasn't been scheduled. Two small backend additions power it:
+`GET /api/orgs/{org_id}/members` and `PATCH /api/orgs/{org_id}` (`list_org_members`,
+`update_org_name` in both `db_sqlite.py`/`db_postgres.py`). The org switcher gap noted above
+is still open — creating a second org from Settings does not let a session switch into it
+(no switch mechanism exists yet; [phase-d/04](../constitution/specs/phase-d/04-workspace-shell-and-navigation/spec-plan.md)
+D4 owns that). The VS Code extension does not yet call the monitoring API at all, so "a
+minted PAT authenticates the extension" is verified only at the backend-contract level
+(mint/list/revoke, bearer auth accepts/rejects correctly) — the extension-side wiring is
+[phase-d/07](../constitution/specs/phase-d/07-vscode-surface-parity/spec-plan.md)'s job. Full
+detail: [phase-d-implementation-log.md](phase-d-implementation-log.md).

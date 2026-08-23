@@ -12,8 +12,8 @@ half the register. It is a worksheet, not a spec — the authoritative wording o
 in its own spec plan, and this page never overrides one.
 
 **All nine root decisions (R1–R9) are now answered** — see the table below for what was decided and
-where it's recorded. Of the 53 original decisions: **20 are resolved** (recorded as Verified Decisions
-in their spec plans, or as ADRs 0015–0020), and the remaining ~33 are genuinely local to a spec
+where it's recorded. Of the 53 original decisions: **23 are resolved** (recorded as Verified Decisions
+in their spec plans, or as ADRs 0015–0020), and the remaining ~30 are genuinely local to a spec
 (session-as-entity, live transport, mid-run feedback, etc.) and get answered when that spec is
 scheduled.
 
@@ -70,7 +70,7 @@ scheduled.
 | Spec | Decisions still open after the roots |
 |---|---|
 | [01 — Accounts & Orgs](01-accounts-orgs-and-repo-connections/spec-plan.md) | **None — decision-complete.** D3 resolved to *auto-create a personal org on first sign-in*; D9–D11 added and resolved in the same pass |
-| [02 — Agent Registry](02-agent-registry-and-capability-card/spec-plan.md) | D1 derived vs. authored card · D4 which agents appear (`agent_core/agents/` vs. the six in [ADR 0002](../../../decisions/0002-six-agent-loop-as-current-architecture.md)) · D5 is model/provider user-visible |
+| [02 — Agent Registry](02-agent-registry-and-capability-card/spec-plan.md) | **None — decision-complete.** D1 resolved to *derived, not authored*; D4 resolved to *all 8 modules, not only ADR 0002's six*; D5 resolved to *model/provider visible, read-only* |
 | [03 — Actor Chain](03-actor-chain-and-attribution/spec-plan.md) | D2 attribution in public PR comments · D3 chain depth (run→agent vs. run→agent→tool) · D4 re-attribution on resume |
 | [04 — Workspace Shell](04-workspace-shell-and-navigation/spec-plan.md) | D3 is `session` a first-class entity now · D4 org switcher vs. org-per-URL |
 | [05 — Command Center](05-command-center-fleet-view/spec-plan.md) | D2 live transport (SSE / WebSocket / polling) · D3 mid-run feedback in v1 |

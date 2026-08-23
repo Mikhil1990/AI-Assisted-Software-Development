@@ -13,6 +13,7 @@ agent_core/tenant_registry.py
 agent_human/__init__.py
 agent_monitoring/__init__.py
 agent_monitoring/api.py
+agent_monitoring/auth.py
 agent_monitoring/db.py
 agent_monitoring/db_postgres.py
 agent_monitoring/db_sqlite.py

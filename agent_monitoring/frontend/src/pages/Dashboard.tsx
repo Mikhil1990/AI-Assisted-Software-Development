@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { fetchStats } from "../api";
+import ErrorState from "../components/ErrorState";
 import type { Stats } from "../types";
 
 function StatTile({ value, label }: { value: string | number; label: string }) {
@@ -13,13 +14,13 @@ function StatTile({ value, label }: { value: string | number; label: string }) {
 
 export default function Dashboard() {
   const [stats, setStats] = useState<Stats | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
 
   useEffect(() => {
-    fetchStats().then(setStats).catch((e) => setError(String(e)));
+    fetchStats().then(setStats).catch(setError);
   }, []);
 
-  if (error) return <div className="error-banner">Failed to load stats: {error}</div>;
+  if (error) return <ErrorState error={error} />;
   if (!stats) return <p>Loading…</p>;
 
   const turnaround =

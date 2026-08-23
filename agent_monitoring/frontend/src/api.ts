@@ -1,4 +1,17 @@
-import type { Approval, Run, RunContextResponse, Stats } from "./types";
+import type {
+  AgentCard,
+  AgentDetail,
+  ApiToken,
+  Approval,
+  Me,
+  MintedApiToken,
+  Org,
+  OrgMember,
+  RepoConnection,
+  Run,
+  RunContextResponse,
+  Stats,
+} from "./types";
 
 // Relative paths only: in prod the SPA is served by the same FastAPI process (mounted
 // at /app, API at /api — see agent_monitoring/api.py), and in dev vite.config.ts
@@ -6,9 +19,44 @@ import type { Approval, Run, RunContextResponse, Stats } from "./types";
 // hardcoding a host/port.
 const BASE = "/api";
 
+// The session is an HttpOnly cookie the JavaScript cannot read (ADR 0020) — the SPA
+// never holds a token itself. `agent_platform_csrf` is the one cookie deliberately NOT
+// HttpOnly, readable here only to echo back on state-changing requests (task 03 step 1).
+const CSRF_COOKIE_NAME = "agent_platform_csrf";
+
+function readCookie(name: string): string | null {
+  const match = document.cookie.match(new RegExp(`(?:^|; )${name}=([^;]*)`));
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
+export class ApiError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+const STATE_CHANGING = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const method = (init?.method ?? "GET").toUpperCase();
+  const headers: Record<string, string> = { Accept: "application/json", ...(init?.headers as Record<string, string> | undefined) };
+  // Attach the CSRF token on state-changing calls. It's a no-op (and harmless) when the
+  // caller authenticated via `local` mode or a bearer PAT — CSRF is only enforced for
+  // cookie-authenticated requests (agent_monitoring/api.py::_check_csrf), and the cookie
+  // itself is only ever set in `hosted` mode, so the header is simply absent otherwise.
+  if (STATE_CHANGING.has(method) && !(init?.body instanceof FormData)) {
+    const csrf = readCookie(CSRF_COOKIE_NAME);
+    if (csrf) headers["X-CSRF-Token"] = csrf;
+  } else if (STATE_CHANGING.has(method)) {
+    const csrf = readCookie(CSRF_COOKIE_NAME);
+    if (csrf) (init!.body as FormData).set("csrf_token", csrf);
+  }
+
   const res = await fetch(`${BASE}${path}`, {
-    headers: { Accept: "application/json", ...(init?.headers ?? {}) },
+    credentials: "include",
+    headers,
     ...init,
   });
   if (!res.ok) {
@@ -19,18 +67,100 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     } catch {
       // response body wasn't JSON — keep statusText
     }
-    throw new Error(`${res.status}: ${detail}`);
+    throw new ApiError(res.status, detail);
   }
+  if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
 }
+
+// --- Identity / auth ---------------------------------------------------
+
+export function fetchMe(): Promise<Me> {
+  return request<Me>("/me");
+}
+
+// /auth/* lives outside the /api prefix (agent_monitoring/api.py) — login is a full
+// browser navigation (the OIDC redirect), not a fetch, so it's a plain URL, not a
+// request() call.
+export function loginUrl(): string {
+  return "/auth/login";
+}
+
+export async function logout(): Promise<{ ok: boolean }> {
+  const res = await fetch("/auth/logout", { method: "POST", credentials: "include", headers: { Accept: "application/json" } });
+  if (!res.ok) throw new ApiError(res.status, res.statusText);
+  return res.json();
+}
+
+// --- Orgs, members, invites --------------------------------------------
+
+export function fetchOrgs(): Promise<Org[]> {
+  return request<Org[]>("/orgs");
+}
+
+export function createOrg(name: string): Promise<Org> {
+  return request<Org>("/orgs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) });
+}
+
+export function renameOrg(orgId: string, name: string): Promise<Org> {
+  return request<Org>(`/orgs/${orgId}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) });
+}
+
+export function fetchOrgMembers(orgId: string): Promise<OrgMember[]> {
+  return request<OrgMember[]>(`/orgs/${orgId}/members`);
+}
+
+export function inviteMember(orgId: string, email: string): Promise<{ org_id: string; user_id: string; email: string }> {
+  return request(`/orgs/${orgId}/invites`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email }) });
+}
+
+// --- Repo connections ----------------------------------------------------
+
+export function fetchRepoConnections(orgId: string): Promise<RepoConnection[]> {
+  return request<RepoConnection[]>(`/orgs/${orgId}/repos`);
+}
+
+export function createRepoConnection(
+  orgId: string,
+  body: { provider: string; remote_url: string; default_branch?: string; cache_mode?: string; cache_config_ref?: string }
+): Promise<RepoConnection> {
+  return request<RepoConnection>(`/orgs/${orgId}/repos`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export function deleteRepoConnection(orgId: string, repoId: string): Promise<{ ok: boolean }> {
+  return request(`/orgs/${orgId}/repos/${repoId}`, { method: "DELETE" });
+}
+
+// --- API tokens (PATs, ADR 0020) ----------------------------------------
+
+export function fetchApiTokens(): Promise<ApiToken[]> {
+  return request<ApiToken[]>("/tokens");
+}
+
+export function createApiToken(name: string, expiresInDays?: number): Promise<MintedApiToken> {
+  return request<MintedApiToken>("/tokens", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name, expires_in_days: expiresInDays ?? null }),
+  });
+}
+
+export function revokeApiToken(tokenId: string): Promise<{ ok: boolean }> {
+  return request(`/tokens/${tokenId}`, { method: "DELETE" });
+}
+
+// --- Runs / stats / approvals --------------------------------------------
 
 export function fetchStats(): Promise<Stats> {
   return request<Stats>("/stats");
 }
 
-export function fetchRuns(params: { tenant_id?: string; status?: string } = {}): Promise<Run[]> {
+export function fetchRuns(params: { status?: string } = {}): Promise<Run[]> {
   const qs = new URLSearchParams();
-  if (params.tenant_id) qs.set("tenant_id", params.tenant_id);
   if (params.status) qs.set("status", params.status);
   const suffix = qs.toString() ? `?${qs.toString()}` : "";
   return request<Run[]>(`/runs${suffix}`);
@@ -57,4 +187,22 @@ export function rejectApproval(id: string, reason: string): Promise<Approval> {
   const form = new FormData();
   form.set("reason", reason);
   return request<Approval>(`/approvals/${id}/reject`, { method: "POST", body: form });
+}
+
+// --- Agent registry (Phase D spec 02) -------------------------------------
+
+export function fetchAgents(): Promise<AgentCard[]> {
+  return request<AgentCard[]>("/agents");
+}
+
+export function fetchAgent(name: string): Promise<AgentDetail> {
+  return request<AgentDetail>(`/agents/${name}`);
+}
+
+export function setAgentEnabled(orgId: string, name: string, enabled: boolean): Promise<AgentCard> {
+  return request<AgentCard>(`/orgs/${orgId}/agents/${name}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ enabled }),
+  });
 }

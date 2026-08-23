@@ -19,9 +19,11 @@
   <p><strong>Run:</strong> <a href="/runs/{{ approval.run_id }}">{{ approval.run_id }}</a></p>
   {% if approval.status == "pending" %}
   <form class="inline" method="post" action="/ui/approvals/{{ approval.id }}/approve">
+    {% if csrf_token %}<input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% endif %}
     <button type="submit">{{ "Approve & apply" if approval.type == "code_correction_patch" else "Approve & merge" }}</button>
   </form>
   <form method="post" action="/ui/approvals/{{ approval.id }}/reject">
+    {% if csrf_token %}<input type="hidden" name="csrf_token" value="{{ csrf_token }}">{% endif %}
     <textarea name="reason" placeholder="Reason for rejecting (required)" required></textarea>
     <button type="submit" class="reject">Reject</button>
   </form>

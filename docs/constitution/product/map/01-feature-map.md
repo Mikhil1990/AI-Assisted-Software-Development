@@ -171,6 +171,28 @@ Status legend: ✅ implemented & runnable · ⚠️ code-complete, needs live en
 | **Tests** | `tests/agent_core/test_eval_harness.py` |
 | **Gap** | ⬜ Fireworks-vs-Claude side-by-side comparison never run |
 
+## F16 — Accounts, orgs & auth boundary ⚠️
+
+| | |
+|---|---|
+| **Invoked by** | Every `/api/*` route, `/`/`/runs/{id}`/`/approvals`/`/ui/approvals/*` (via `get_identity`); `/auth/login`\|`/callback`\|`/logout` |
+| **Core** | `agent_monitoring/auth.py` — `load_auth_config`, `Identity`, session JWT + PAT helpers, `ensure_local_identity`; OIDC client wired in `agent_monitoring/api.py::create_app` (`authlib`) |
+| **Mechanism** | `AGENT_MONITORING_AUTH_MODE=local` (default, no login) \| `hosted` (OIDC session cookie or bearer PAT required; refuses to boot without OIDC config + a ≥32-byte session secret) — [ADR 0016](../../../decisions/0016-local-first-path-stays-independent-of-hosted-accounts.md), [ADR 0020](../../../decisions/0020-web-session-is-a-cookie-ide-uses-a-revocable-pat.md) |
+| **Persists** | `users`, `orgs`, `org_members`, `platform_roles` (reserved, unread — [ADR 0017](../../../decisions/0017-platform-admin-boundary-reserved-not-built.md)), `api_tokens`, `repo_connections` |
+| **Docs** | [phase-d/01 spec-plan](../../specs/phase-d/01-accounts-orgs-and-repo-connections/spec-plan.md), [phase-d-implementation-log.md](../../../status/phase-d-implementation-log.md) |
+| **Gap** | ⬜ No sign-in/org/repo/token screens yet (task 03 — the SPA has no UI to drive this flow); no roles within an org (D6, deliberate) |
+
+## F17 — Agent registry & capability card ✅
+
+| | |
+|---|---|
+| **Invoked by** | `/agents`, `/agents/:name` UI; `GET /api/agents`, `GET /api/agents/{name}`, `PATCH /api/orgs/{org_id}/agents/{name}`; `POST /api/jobs` (enforcement) |
+| **Core** | `agent_core/agents/registry.py::get_agent_registry` — derived inventory (D1): walks `agent_core/agents/` for module names, resolves each one's skill path/architecture-blocks link by directory/file existence (not hand-listed), curates only the HITL row links; `agent_monitoring/api.py::_agent_card` joins a registry entry with the org's `org_agent_settings` row |
+| **Mechanism** | Model/provider resolved per agent via the existing `agent_core/cli_config.py::load_config(repo_root, agent=<name>)` override path (D5) — no new resolution logic. Enforcement is hosted-only (D3): `agent_core/` never queries `org_agent_settings`; `api_create_job` rejects a disabled agent's job with 403 before a job row exists. Org-wide enable/disable only — no `repo_scope` field anywhere (D2). |
+| **Persists** | `org_agent_settings (org_id, agent_name, enabled, updated_by, updated_at)` — PK `(org_id, agent_name)`; missing row = enabled (migration `0004_org_agent_settings`) |
+| **Docs** | [phase-d/02 spec-plan](../../specs/phase-d/02-agent-registry-and-capability-card/spec-plan.md), [phase-d-implementation-log.md](../../../status/phase-d-implementation-log.md) |
+| **Tests** | Verified this session via standalone `TestClient` scripts (K7 — not committed); no automated test added |
+
 ---
 
 ## Reverse index — file → features (shared-fate table)
@@ -181,13 +203,14 @@ Files reached by more than one feature are where a change ripples. Sorted by rea
 |---|---|---|
 | `agent_core/context/context_bus.py` | F1–F6, F8, F11 | **every agent + the audit log + `/api/runs/{id}/context`** |
 | `agent_core/cli.py` | F1–F8, F10, F12, F14, F15 | every surface; the plugin skills parse its JSON output |
-| `agent_core/cli_config.py` | F1, F3, F4, F5, F6 | provider/model/sandbox resolution for all LLM agents |
+| `agent_core/cli_config.py` | F1, F3, F4, F5, F6, F17 | provider/model/sandbox resolution for all LLM agents, plus F17's read-only display |
 | `agent_core/models/client.py` | F1, F3, F4, F5, F6 | the `LLMClient` seam — **ADR required** |
-| `agent_monitoring/db.py` | F8, F9, F10 | the storage router — **ADR required** |
+| `agent_monitoring/db.py` | F8, F9, F10, F16, F17 | the storage router — **ADR required** |
 | `agent_core/context/codebase_map.py` | F1, F3, F7 | every deterministic score |
 | `agent_core/sandbox.py` | F4, F6 | the only untrusted-code boundary |
 | `agent_core/orchestrator.py` (`RepoLock`) | F4, F6, F10 | serializes checkout mutation |
 | `agent_core/integrations/github_pr.py` | F3, F4, F6, F11 | diff fetch + PR creation |
-| `agent_monitoring/api.py` | F8, F9, F10 | all HTTP surface |
+| `agent_monitoring/api.py` | F8, F9, F10, F16, F17 | all HTTP surface — every route now resolves its org through F16's `get_identity` |
+| `agent_monitoring/auth.py` | F16 | auth mode, session/PAT, local-mode bootstrap — **ADR-governed seam** (D9/D11, ADR 0020) |
 | `agent_core/pipeline.py` | F11 (→ F1, F2, F3) | hosted path into the loop |
 | `codebase-map.json` | F1, F3, F7, F12 | shared input artifact |

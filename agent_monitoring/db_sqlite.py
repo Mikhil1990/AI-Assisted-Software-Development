@@ -318,8 +318,10 @@ def create_job(
     return job_id
 
 
-def get_job(conn: sqlite3.Connection, job_id: str) -> Optional[dict]:
-    row = conn.execute("SELECT * FROM jobs WHERE job_id = ?", (job_id,)).fetchone()
+def get_job(conn: sqlite3.Connection, org_id: str, job_id: str) -> Optional[dict]:
+    row = conn.execute(
+        "SELECT * FROM jobs WHERE job_id = ? AND tenant_id = ?", (job_id, org_id)
+    ).fetchone()
     return dict(row) if row else None
 
 
@@ -386,28 +388,34 @@ def complete_job(conn: sqlite3.Connection, job_id: str, status: str, run_id: Opt
     conn.commit()
 
 
-def pause_job(conn: sqlite3.Connection, job_id: str) -> bool:
+def pause_job(conn: sqlite3.Connection, org_id: str, job_id: str) -> bool:
     """Pause a still-queued job so the worker pool skips it — no effect on a job that's
     already running (pausing mid-execution would need cooperative checkpointing the
     underlying agent-cli subprocess doesn't support; use cancel_job to stop a running one)."""
-    cur = conn.execute("UPDATE jobs SET status = 'paused' WHERE job_id = ? AND status = 'queued'", (job_id,))
+    cur = conn.execute(
+        "UPDATE jobs SET status = 'paused' WHERE job_id = ? AND tenant_id = ? AND status = 'queued'",
+        (job_id, org_id),
+    )
     conn.commit()
     return cur.rowcount > 0
 
 
-def resume_job(conn: sqlite3.Connection, job_id: str) -> bool:
-    cur = conn.execute("UPDATE jobs SET status = 'queued' WHERE job_id = ? AND status = 'paused'", (job_id,))
+def resume_job(conn: sqlite3.Connection, org_id: str, job_id: str) -> bool:
+    cur = conn.execute(
+        "UPDATE jobs SET status = 'queued' WHERE job_id = ? AND tenant_id = ? AND status = 'paused'",
+        (job_id, org_id),
+    )
     conn.commit()
     return cur.rowcount > 0
 
 
-def cancel_job(conn: sqlite3.Connection, job_id: str) -> Optional[str]:
+def cancel_job(conn: sqlite3.Connection, org_id: str, job_id: str) -> Optional[str]:
     """Cancel a job. Queued/paused -> 'cancelled' immediately (never ran). Running ->
     'cancel_requested' — the worker pool polls for this status and sends the subprocess
     a kill signal, then marks it 'cancelled' itself once the process actually exits
     (cancellation of a running subprocess isn't synchronous from the caller's side).
     Returns the resulting status, or None if the job doesn't exist or already finished."""
-    job = get_job(conn, job_id)
+    job = get_job(conn, org_id, job_id)
     if not job:
         return None
     if job["status"] in ("queued", "paused"):
@@ -419,3 +427,227 @@ def cancel_job(conn: sqlite3.Connection, job_id: str) -> Optional[str]:
         conn.commit()
         return "cancel_requested"
     return job["status"]  # already in a terminal state
+
+
+# --- Identity: users, orgs, memberships (Phase D spec 01, task 02) ---------
+
+def get_user_by_oidc_subject(conn: sqlite3.Connection, oidc_subject: str) -> Optional[dict]:
+    row = conn.execute("SELECT * FROM users WHERE oidc_subject = ?", (oidc_subject,)).fetchone()
+    return dict(row) if row else None
+
+
+def get_user_by_email(conn: sqlite3.Connection, email: str) -> Optional[dict]:
+    row = conn.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
+    return dict(row) if row else None
+
+
+def get_user(conn: sqlite3.Connection, user_id: str) -> Optional[dict]:
+    row = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+    return dict(row) if row else None
+
+
+def create_user(
+    conn: sqlite3.Connection, user_id: str, email: str, oidc_subject: Optional[str], display_name: Optional[str] = None
+) -> None:
+    conn.execute(
+        "INSERT INTO users (id, email, display_name, oidc_subject, created_at) VALUES (?, ?, ?, ?, ?)",
+        (user_id, email, display_name, oidc_subject, _now()),
+    )
+    conn.commit()
+
+
+def create_org(conn: sqlite3.Connection, org_id: str, name: str) -> None:
+    conn.execute("INSERT INTO orgs (id, name, created_at) VALUES (?, ?, ?)", (org_id, name, _now()))
+    conn.commit()
+
+
+def get_org(conn: sqlite3.Connection, org_id: str) -> Optional[dict]:
+    row = conn.execute("SELECT * FROM orgs WHERE id = ?", (org_id,)).fetchone()
+    return dict(row) if row else None
+
+
+def update_org_name(conn: sqlite3.Connection, org_id: str, name: str) -> bool:
+    cur = conn.execute("UPDATE orgs SET name = ? WHERE id = ?", (name, org_id))
+    conn.commit()
+    return cur.rowcount > 0
+
+
+def add_org_member(conn: sqlite3.Connection, org_id: str, user_id: str) -> None:
+    conn.execute(
+        "INSERT OR IGNORE INTO org_members (org_id, user_id, created_at) VALUES (?, ?, ?)",
+        (org_id, user_id, _now()),
+    )
+    conn.commit()
+
+
+def is_org_member(conn: sqlite3.Connection, org_id: str, user_id: str) -> bool:
+    row = conn.execute(
+        "SELECT 1 FROM org_members WHERE org_id = ? AND user_id = ?", (org_id, user_id)
+    ).fetchone()
+    return row is not None
+
+
+def list_org_members(conn: sqlite3.Connection, org_id: str) -> List[dict]:
+    rows = conn.execute(
+        """
+        SELECT u.id AS user_id, u.email, u.display_name, m.created_at AS joined_at
+        FROM org_members m
+        JOIN users u ON u.id = m.user_id
+        WHERE m.org_id = ?
+        ORDER BY m.created_at ASC
+        """,
+        (org_id,),
+    ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def list_orgs_for_user(conn: sqlite3.Connection, user_id: str) -> List[dict]:
+    rows = conn.execute(
+        """
+        SELECT o.* FROM orgs o
+        JOIN org_members m ON m.org_id = o.id
+        WHERE m.user_id = ?
+        ORDER BY m.created_at ASC
+        """,
+        (user_id,),
+    ).fetchall()
+    return [dict(row) for row in rows]
+
+
+# --- Repo connections -------------------------------------------------------
+
+def create_repo_connection(
+    conn: sqlite3.Connection,
+    connection_id: str,
+    org_id: str,
+    provider: str,
+    remote_url: str,
+    default_branch: Optional[str],
+    cache_mode: str,
+    cache_config: Optional[str],
+) -> None:
+    conn.execute(
+        """
+        INSERT INTO repo_connections
+            (id, org_id, provider, remote_url, default_branch, cache_mode, cache_config, created_at, last_verified_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)
+        """,
+        (connection_id, org_id, provider, remote_url, default_branch, cache_mode, cache_config, _now()),
+    )
+    conn.commit()
+
+
+def list_repo_connections(conn: sqlite3.Connection, org_id: str) -> List[dict]:
+    rows = conn.execute(
+        "SELECT * FROM repo_connections WHERE org_id = ? ORDER BY created_at DESC", (org_id,)
+    ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def get_repo_connection(conn: sqlite3.Connection, org_id: str, connection_id: str) -> Optional[dict]:
+    row = conn.execute(
+        "SELECT * FROM repo_connections WHERE id = ? AND org_id = ?", (connection_id, org_id)
+    ).fetchone()
+    return dict(row) if row else None
+
+
+def delete_repo_connection(conn: sqlite3.Connection, org_id: str, connection_id: str) -> bool:
+    cur = conn.execute(
+        "DELETE FROM repo_connections WHERE id = ? AND org_id = ?", (connection_id, org_id)
+    )
+    conn.commit()
+    return cur.rowcount > 0
+
+
+# --- Org agent settings (Phase D spec 02, D2/D3) ----------------------------
+
+def _coerce_agent_setting(row: sqlite3.Row) -> dict:
+    # SQLite has no native boolean type — the column round-trips as 0/1 (sqlite3.Row),
+    # so cast it back to bool at the accessor boundary rather than leaking an int where
+    # every caller (the API's `enabled: bool` contract, the SPA's TS type) expects bool.
+    d = dict(row)
+    d["enabled"] = bool(d["enabled"])
+    return d
+
+
+def get_org_agent_setting(conn: sqlite3.Connection, org_id: str, agent_name: str) -> Optional[dict]:
+    row = conn.execute(
+        "SELECT * FROM org_agent_settings WHERE org_id = ? AND agent_name = ?", (org_id, agent_name)
+    ).fetchone()
+    return _coerce_agent_setting(row) if row else None
+
+
+def list_org_agent_settings(conn: sqlite3.Connection, org_id: str) -> List[dict]:
+    rows = conn.execute(
+        "SELECT * FROM org_agent_settings WHERE org_id = ?", (org_id,)
+    ).fetchall()
+    return [_coerce_agent_setting(row) for row in rows]
+
+
+def set_org_agent_setting(
+    conn: sqlite3.Connection, org_id: str, agent_name: str, enabled: bool, updated_by: str
+) -> dict:
+    conn.execute(
+        """
+        INSERT INTO org_agent_settings (org_id, agent_name, enabled, updated_by, updated_at)
+        VALUES (?, ?, ?, ?, ?)
+        ON CONFLICT (org_id, agent_name) DO UPDATE SET
+            enabled = excluded.enabled,
+            updated_by = excluded.updated_by,
+            updated_at = excluded.updated_at
+        """,
+        (org_id, agent_name, enabled, updated_by, _now()),
+    )
+    conn.commit()
+    return get_org_agent_setting(conn, org_id, agent_name)
+
+
+# --- API tokens (bearer PAT, ADR 0020) ---------------------------------------
+
+def create_api_token(
+    conn: sqlite3.Connection,
+    token_id: str,
+    user_id: str,
+    org_id: str,
+    name: str,
+    token_hash: str,
+    prefix: str,
+    expires_at: Optional[str],
+) -> None:
+    conn.execute(
+        """
+        INSERT INTO api_tokens
+            (id, user_id, org_id, name, token_hash, prefix, created_at, last_used_at, expires_at, revoked_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, NULL)
+        """,
+        (token_id, user_id, org_id, name, token_hash, prefix, _now(), expires_at),
+    )
+    conn.commit()
+
+
+def list_api_tokens(conn: sqlite3.Connection, user_id: str) -> List[dict]:
+    rows = conn.execute(
+        "SELECT * FROM api_tokens WHERE user_id = ? ORDER BY created_at DESC", (user_id,)
+    ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def get_api_token_by_hash(conn: sqlite3.Connection, token_hash: str) -> Optional[dict]:
+    row = conn.execute(
+        "SELECT * FROM api_tokens WHERE token_hash = ? AND revoked_at IS NULL", (token_hash,)
+    ).fetchone()
+    return dict(row) if row else None
+
+
+def touch_api_token(conn: sqlite3.Connection, token_id: str) -> None:
+    conn.execute("UPDATE api_tokens SET last_used_at = ? WHERE id = ?", (_now(), token_id))
+    conn.commit()
+
+
+def revoke_api_token(conn: sqlite3.Connection, user_id: str, token_id: str) -> bool:
+    cur = conn.execute(
+        "UPDATE api_tokens SET revoked_at = ? WHERE id = ? AND user_id = ? AND revoked_at IS NULL",
+        (_now(), token_id, user_id),
+    )
+    conn.commit()
+    return cur.rowcount > 0

@@ -754,18 +754,18 @@ def cmd_jobs(args: argparse.Namespace) -> int:
 
         job_id = args.job_id
         if args.jobs_action == "show":
-            job = monitoring_db.get_job(conn, job_id)
+            job = monitoring_db.get_job(conn, args.tenant_id, job_id)
             if not job:
                 print(f"Job {job_id} not found.", file=sys.stderr)
                 return 1
             print(json.dumps(job, indent=2))
             return 0
         if args.jobs_action == "pause":
-            ok = monitoring_db.pause_job(conn, job_id)
+            ok = monitoring_db.pause_job(conn, args.tenant_id, job_id)
         elif args.jobs_action == "resume":
-            ok = monitoring_db.resume_job(conn, job_id)
+            ok = monitoring_db.resume_job(conn, args.tenant_id, job_id)
         elif args.jobs_action == "cancel":
-            result = monitoring_db.cancel_job(conn, job_id)
+            result = monitoring_db.cancel_job(conn, args.tenant_id, job_id)
             if result is None:
                 print(f"Job {job_id} not found.", file=sys.stderr)
                 return 1
@@ -1094,15 +1094,19 @@ def main() -> int:
 
     jobs_show_parser = jobs_subparsers.add_parser("show", help="Show full job details as JSON")
     jobs_show_parser.add_argument("job_id")
+    jobs_show_parser.add_argument("--tenant-id", default="local", help="Tenant id the job belongs to (default: local)")
 
     jobs_pause_parser = jobs_subparsers.add_parser("pause", help="Pause a still-queued job")
     jobs_pause_parser.add_argument("job_id")
+    jobs_pause_parser.add_argument("--tenant-id", default="local", help="Tenant id the job belongs to (default: local)")
 
     jobs_resume_parser = jobs_subparsers.add_parser("resume", help="Resume a paused job")
     jobs_resume_parser.add_argument("job_id")
+    jobs_resume_parser.add_argument("--tenant-id", default="local", help="Tenant id the job belongs to (default: local)")
 
     jobs_cancel_parser = jobs_subparsers.add_parser("cancel", help="Cancel a queued/paused job, or terminate a running one")
     jobs_cancel_parser.add_argument("job_id")
+    jobs_cancel_parser.add_argument("--tenant-id", default="local", help="Tenant id the job belongs to (default: local)")
 
     jobs_parser.set_defaults(func=cmd_jobs)
 

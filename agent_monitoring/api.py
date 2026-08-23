@@ -1,17 +1,20 @@
+import hmac
 import json
 import os
 import subprocess
+import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import List, Optional, Tuple
 
-from fastapi import FastAPI, Form, HTTPException, Request
+from fastapi import Depends, FastAPI, Form, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 
-from agent_monitoring import db
+from agent_monitoring import auth, db
+from agent_monitoring.auth import AuthConfig, Identity
 
 TEMPLATES_DIR = Path(__file__).parent / "templates"
 
@@ -22,13 +25,51 @@ class JobCreateRequest(BaseModel):
     """POST /api/jobs body — `argv` is the exact CLI args that would follow `agent-cli
     <action>` from a terminal (see agent_core/orchestrator.py::enqueue_job's docstring
     for why: passed through verbatim rather than re-derived from a second flag-mapping
-    layer that would drift from agent_core/cli.py's actual argparse definitions)."""
+    layer that would drift from agent_core/cli.py's actual argparse definitions). No
+    `tenant_id`/`org_id` field: the org is the caller's authenticated org and nothing
+    else (spec-plan.md § Review Notes #1) — allowing the client to name one here would
+    reopen the exact hole this task closes on the query-param routes."""
 
     action: str
     argv: List[str] = Field(default_factory=list)
-    tenant_id: str = "local"
     priority: int = 0
     timeout_seconds: int = 1800
+
+
+class OrgCreateRequest(BaseModel):
+    name: str
+
+
+class OrgUpdateRequest(BaseModel):
+    name: str
+
+
+class InviteCreateRequest(BaseModel):
+    email: str
+
+
+class RepoConnectionCreateRequest(BaseModel):
+    """`cache_config_ref` is a name resolved through agent_core/secrets.py::SecretResolver
+    at use time — never a plaintext credential (ADR 0015). There is deliberately no
+    `access_token` field."""
+
+    provider: str
+    remote_url: str
+    default_branch: Optional[str] = None
+    cache_mode: str = "customer_vpc"
+    cache_config_ref: Optional[str] = None
+
+
+class ApiTokenCreateRequest(BaseModel):
+    name: str
+    expires_in_days: Optional[int] = None
+
+
+class AgentSettingUpdateRequest(BaseModel):
+    """PATCH /api/orgs/{org_id}/agents/{name} body — enabled is the only writable state
+    (D2): no `repo_scope`, per D2's org-wide-only resolution."""
+
+    enabled: bool
 
 
 def _run_gh(args: List[str]) -> Tuple[int, str, str]:
@@ -79,10 +120,11 @@ def derive_pipeline_stages(action: str, context: Optional[dict], run_status: str
     return stages
 
 
-# No auth boundary yet (task 02, phase-d/01) — "local" is the only org that exists
-# pre-hosted-onboarding, so it stands in for the authenticated org until the auth
-# boundary derives a real one from the caller's credential.
-_UNSCOPED_ORG_ID = "local"
+def _agent_card(entry: dict, org_id: str, org_setting: Optional[dict]) -> dict:
+    """Join a registry.py entry (spec: phase-d/02, D1) with this org's
+    org_agent_settings row — a missing row means default-enabled (spec's Data Changes
+    note)."""
+    return {**entry, "enabled": org_setting["enabled"] if org_setting else True}
 
 
 def _approve_patch_approval(conn, approval: dict, org_id: str) -> dict:
@@ -118,7 +160,7 @@ def _approve_patch_approval(conn, approval: dict, org_id: str) -> dict:
     return db.get_approval(conn, org_id, approval["id"])
 
 
-def approve_approval(conn, approval_id: str, org_id: str = _UNSCOPED_ORG_ID) -> dict:
+def approve_approval(conn, org_id: str, approval_id: str) -> dict:
     approval = db.get_approval(conn, org_id, approval_id)
     if not approval:
         raise LookupError(f"Approval {approval_id} not found")
@@ -136,7 +178,7 @@ def approve_approval(conn, approval_id: str, org_id: str = _UNSCOPED_ORG_ID) -> 
     return db.get_approval(conn, org_id, approval_id)
 
 
-def reject_approval(conn, approval_id: str, reason: str, org_id: str = _UNSCOPED_ORG_ID) -> dict:
+def reject_approval(conn, org_id: str, approval_id: str, reason: str) -> dict:
     if not reason or not reason.strip():
         raise ValueError("A reject reason is required")
 
@@ -159,6 +201,30 @@ def reject_approval(conn, approval_id: str, reason: str, org_id: str = _UNSCOPED
 
     db.resolve_approval(conn, approval_id, status="rejected", reason=reason)
     return db.get_approval(conn, org_id, approval_id)
+
+
+def _check_csrf(identity: Identity, provided: Optional[str]) -> None:
+    """CSRF only applies to cookie-authenticated requests (D9/ADR 0020) — `local` never
+    issues a session cookie at all, and a bearer PAT has no ambient browser credential
+    for a forged cross-site request to ride on, so both are exempt by construction."""
+    if identity.auth_source != "cookie":
+        return
+    if not provided or not identity.csrf or not hmac.compare_digest(provided, identity.csrf):
+        raise HTTPException(status_code=403, detail="CSRF token missing or invalid")
+
+
+def _require_org_membership(conn, identity: Identity, org_id: str) -> dict:
+    """Permission-denied distinguishable from not-found (spec-plan.md Implementation
+    Plan step 8): an org that doesn't exist is 404; an org that exists but the caller
+    isn't a member of is 403. Only used for routes that name an org explicitly in the
+    path — the run/job/approval routes never let the caller name an org at all, so
+    there's no "exists but not yours" case to distinguish there."""
+    org = db.get_org(conn, org_id)
+    if not org:
+        raise HTTPException(status_code=404, detail="Org not found")
+    if not db.is_org_member(conn, org_id, identity.user_id):
+        raise HTTPException(status_code=403, detail="Not a member of this org")
+    return org
 
 
 SPA_DIST_DIR = Path(__file__).parent / "frontend" / "dist"
@@ -190,9 +256,16 @@ def create_app(db_path: Optional[Path] = None, enable_worker_pool: bool = True) 
         if worker_pool:
             worker_pool.stop()
 
+    # Read once at process start (D11) — every request below consults this same
+    # cached value, never re-reads config, never infers the mode from OIDC presence.
+    # `hosted` with incomplete OIDC config raises here, failing the app's construction
+    # (and therefore `agent-cli serve`'s boot) rather than serving unauthenticated.
+    auth_config: AuthConfig = auth.load_auth_config()
+
     app = FastAPI(title="Agent Monitoring Platform", lifespan=lifespan)
     app.state.db_path = db_path
     app.state.worker_pool = worker_pool
+    app.state.auth_config = auth_config
     templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
     templates.env.filters["fromjson"] = json.loads
 
@@ -205,7 +278,35 @@ def create_app(db_path: Optional[Path] = None, enable_worker_pool: bool = True) 
         allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
         allow_methods=["*"],
         allow_headers=["*"],
+        allow_credentials=True,
     )
+
+    oauth_client = None
+    if auth_config.mode == "hosted":
+        from authlib.integrations.starlette_client import OAuth
+        from starlette.middleware.sessions import SessionMiddleware
+
+        # Transient storage for the OIDC authorization-code+PKCE round trip's
+        # state/nonce/code_verifier only — unrelated to, and a different cookie than,
+        # the long-lived HttpOnly session cookie auth.py issues on a successful callback.
+        app.add_middleware(
+            SessionMiddleware,
+            secret_key=auth_config.session_secret,
+            session_cookie="agent_platform_oauth_state",
+            max_age=600,
+            same_site="lax",
+            https_only=True,
+        )
+
+        oauth = OAuth()
+        oauth.register(
+            name="oidc",
+            server_metadata_url=f"{auth_config.oidc_issuer.rstrip('/')}/.well-known/openid-configuration",
+            client_id=auth_config.oidc_client_id,
+            client_secret=auth_config.oidc_client_secret,
+            client_kwargs={"scope": "openid email profile", "code_challenge_method": "S256"},
+        )
+        oauth_client = oauth.oidc
 
     def get_conn():
         conn = db.get_connection(app.state.db_path)
@@ -214,21 +315,313 @@ def create_app(db_path: Optional[Path] = None, enable_worker_pool: bool = True) 
         finally:
             conn.close()
 
+    def get_identity(request: Request) -> Identity:
+        """One dependency, two extractors (spec-plan.md step 5): a session cookie or a
+        `Authorization: Bearer` PAT, both resolving to the same (user, org) shape.
+        Nothing downstream knows which surface the caller came in on except via
+        `auth_source`, which only gates CSRF enforcement."""
+        if auth_config.mode == "local":
+            conn = db.get_connection(app.state.db_path)
+            try:
+                auth.ensure_local_identity(conn)
+            finally:
+                conn.close()
+            return Identity(org_id=auth.LOCAL_ORG_ID, user_id=auth.LOCAL_USER_ID, email=None, auth_source="local")
+
+        cookie_token = request.cookies.get(auth.SESSION_COOKIE_NAME)
+        if cookie_token:
+            payload = auth.decode_session_token(auth_config, cookie_token)
+            if payload:
+                return Identity(
+                    org_id=payload["org_id"],
+                    user_id=payload["sub"],
+                    email=None,
+                    auth_source="cookie",
+                    csrf=payload.get("csrf"),
+                )
+
+        authz_header = request.headers.get("authorization", "")
+        if authz_header.lower().startswith("bearer "):
+            token = authz_header[len("bearer "):].strip()
+            token_hash = auth.hash_api_token(token)
+            conn = db.get_connection(app.state.db_path)
+            try:
+                token_row = db.get_api_token_by_hash(conn, token_hash)
+                if token_row and (not token_row["expires_at"] or token_row["expires_at"] > _now_iso()):
+                    db.touch_api_token(conn, token_row["id"])
+                    return Identity(
+                        org_id=token_row["org_id"], user_id=token_row["user_id"], email=None, auth_source="bearer"
+                    )
+            finally:
+                conn.close()
+
+        raise HTTPException(status_code=401, detail="Authentication required")
+
+    def require_csrf_header(request: Request, identity: Identity = Depends(get_identity)) -> Identity:
+        _check_csrf(identity, request.headers.get("x-csrf-token"))
+        return identity
+
+    def require_csrf_form(identity: Identity = Depends(get_identity), csrf_token: Optional[str] = Form(None)) -> Identity:
+        _check_csrf(identity, csrf_token)
+        return identity
+
+    # --- Auth (D1/D9/D11, ADR 0020) --------------------------------------
+
+    @app.get("/api/me")
+    def api_me(identity: Identity = Depends(get_identity)):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            orgs = [{"id": auth.LOCAL_ORG_ID, "name": "Local"}] if identity.auth_source == "local" else [
+                {"id": o["id"], "name": o["name"]} for o in db.list_orgs_for_user(conn, identity.user_id)
+            ]
+        finally:
+            conn.close()
+        return {
+            "user_id": identity.user_id,
+            "org_id": identity.org_id,
+            "auth_mode": auth_config.mode,
+            "orgs": orgs,
+        }
+
+    @app.post("/auth/logout")
+    def auth_logout():
+        resp = JSONResponse({"ok": True})
+        resp.delete_cookie(auth.SESSION_COOKIE_NAME)
+        resp.delete_cookie(auth.CSRF_COOKIE_NAME)
+        return resp
+
+    if oauth_client is not None:
+
+        @app.get("/auth/login")
+        async def auth_login(request: Request):
+            redirect_uri = request.url_for("auth_callback")
+            return await oauth_client.authorize_redirect(request, redirect_uri)
+
+        @app.get("/auth/callback")
+        async def auth_callback(request: Request):
+            token = await oauth_client.authorize_access_token(request)
+            userinfo = token.get("userinfo")
+            if not userinfo:
+                userinfo = await oauth_client.userinfo(token=token)
+            oidc_subject = userinfo["sub"]
+            email = userinfo.get("email") or f"{oidc_subject}@unknown"
+
+            conn = db.get_connection(app.state.db_path)
+            try:
+                user = db.get_user_by_oidc_subject(conn, oidc_subject)
+                if user is None:
+                    # First sign-in (D3): a personal org is created in the same pass,
+                    # so a solo user never sees an org-creation step.
+                    user_id = str(uuid.uuid4())
+                    db.create_user(
+                        conn, user_id, email=email, oidc_subject=oidc_subject, display_name=userinfo.get("name")
+                    )
+                    org_id = str(uuid.uuid4())
+                    db.create_org(conn, org_id, name=f"{email}'s Org")
+                    db.add_org_member(conn, org_id, user_id)
+                else:
+                    user_id = user["id"]
+                    orgs = db.list_orgs_for_user(conn, user_id)
+                    org_id = orgs[0]["id"]
+            finally:
+                conn.close()
+
+            csrf_value = auth.new_csrf_token()
+            session_token = auth.create_session_token(auth_config, user_id, org_id, csrf_value)
+            resp = RedirectResponse(url="/app")
+            resp.set_cookie(
+                auth.SESSION_COOKIE_NAME,
+                session_token,
+                httponly=True,
+                secure=True,
+                samesite="lax",
+                max_age=auth.SESSION_TTL_SECONDS,
+            )
+            resp.set_cookie(
+                auth.CSRF_COOKIE_NAME,
+                csrf_value,
+                httponly=False,
+                secure=True,
+                samesite="lax",
+                max_age=auth.SESSION_TTL_SECONDS,
+            )
+            return resp
+
+    # --- Orgs, members, invites, repo connections ------------------------
+
+    @app.get("/api/orgs")
+    def api_list_orgs(identity: Identity = Depends(get_identity)):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            if identity.auth_source == "local":
+                return [{"id": auth.LOCAL_ORG_ID, "name": "Local"}]
+            return db.list_orgs_for_user(conn, identity.user_id)
+        finally:
+            conn.close()
+
+    @app.post("/api/orgs")
+    def api_create_org(body: OrgCreateRequest, identity: Identity = Depends(require_csrf_header)):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            org_id = str(uuid.uuid4())
+            db.create_org(conn, org_id, body.name)
+            db.add_org_member(conn, org_id, identity.user_id)
+            return db.get_org(conn, org_id)
+        finally:
+            conn.close()
+
+    @app.patch("/api/orgs/{org_id}")
+    def api_update_org(org_id: str, body: OrgUpdateRequest, identity: Identity = Depends(require_csrf_header)):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_membership(conn, identity, org_id)
+            if not body.name.strip():
+                raise HTTPException(status_code=422, detail="Org name cannot be empty")
+            db.update_org_name(conn, org_id, body.name.strip())
+            return db.get_org(conn, org_id)
+        finally:
+            conn.close()
+
+    @app.get("/api/orgs/{org_id}/members")
+    def api_list_members(org_id: str, identity: Identity = Depends(get_identity)):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_membership(conn, identity, org_id)
+            return db.list_org_members(conn, org_id)
+        finally:
+            conn.close()
+
+    @app.post("/api/orgs/{org_id}/invites")
+    def api_create_invite(org_id: str, body: InviteCreateRequest, identity: Identity = Depends(require_csrf_header)):
+        """No roles in v1 (D6) — an invite is membership grant, nothing more. A teammate
+        who has never signed in yet has no `users` row (users are created only via OIDC
+        sign-in, matched on `oidc_subject`), so there is nothing to add to `org_members`
+        until they sign in themselves; this route only completes for an email that
+        already has an account."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_membership(conn, identity, org_id)
+            invitee = db.get_user_by_email(conn, body.email)
+            if not invitee:
+                raise HTTPException(
+                    status_code=404,
+                    detail="No account exists yet for that email — they must sign in once before they can be added.",
+                )
+            db.add_org_member(conn, org_id, invitee["id"])
+            return {"org_id": org_id, "user_id": invitee["id"], "email": body.email}
+        finally:
+            conn.close()
+
+    @app.get("/api/orgs/{org_id}/repos")
+    def api_list_repos(org_id: str, identity: Identity = Depends(get_identity)):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_membership(conn, identity, org_id)
+            return db.list_repo_connections(conn, org_id)
+        finally:
+            conn.close()
+
+    @app.post("/api/orgs/{org_id}/repos")
+    def api_create_repo(org_id: str, body: RepoConnectionCreateRequest, identity: Identity = Depends(require_csrf_header)):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_membership(conn, identity, org_id)
+            connection_id = str(uuid.uuid4())
+            db.create_repo_connection(
+                conn,
+                connection_id,
+                org_id,
+                provider=body.provider,
+                remote_url=body.remote_url,
+                default_branch=body.default_branch,
+                cache_mode=body.cache_mode,
+                cache_config=body.cache_config_ref,
+            )
+            return db.get_repo_connection(conn, org_id, connection_id)
+        finally:
+            conn.close()
+
+    @app.delete("/api/orgs/{org_id}/repos/{repo_id}")
+    def api_delete_repo(org_id: str, repo_id: str, identity: Identity = Depends(require_csrf_header)):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_membership(conn, identity, org_id)
+            if not db.delete_repo_connection(conn, org_id, repo_id):
+                raise HTTPException(status_code=404, detail="Repo connection not found")
+            return {"ok": True}
+        finally:
+            conn.close()
+
+    # --- Bearer PATs (D9, ADR 0020) ---------------------------------------
+
+    @app.get("/api/tokens")
+    def api_list_tokens(identity: Identity = Depends(get_identity)):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            tokens = db.list_api_tokens(conn, identity.user_id)
+        finally:
+            conn.close()
+        # Never the secret — prefix + created/last-used only (API Contract).
+        return [
+            {
+                "id": t["id"],
+                "name": t["name"],
+                "prefix": t["prefix"],
+                "created_at": t["created_at"],
+                "last_used_at": t["last_used_at"],
+                "expires_at": t["expires_at"],
+                "revoked_at": t["revoked_at"],
+            }
+            for t in tokens
+        ]
+
+    @app.post("/api/tokens")
+    def api_create_token(body: ApiTokenCreateRequest, identity: Identity = Depends(require_csrf_header)):
+        plaintext, prefix, token_hash = auth.generate_api_token()
+        expires_at = None
+        if body.expires_in_days:
+            from datetime import datetime, timedelta, timezone
+
+            expires_at = (datetime.now(timezone.utc) + timedelta(days=body.expires_in_days)).isoformat()
+
+        conn = db.get_connection(app.state.db_path)
+        try:
+            if identity.auth_source == "local":
+                auth.ensure_local_identity(conn)
+            token_id = str(uuid.uuid4())
+            db.create_api_token(
+                conn, token_id, identity.user_id, identity.org_id, body.name, token_hash, prefix, expires_at
+            )
+        finally:
+            conn.close()
+        # The plaintext appears exactly once, here, and is never recoverable afterward.
+        return {"id": token_id, "name": body.name, "prefix": prefix, "token": plaintext, "expires_at": expires_at}
+
+    @app.delete("/api/tokens/{token_id}")
+    def api_revoke_token(token_id: str, identity: Identity = Depends(require_csrf_header)):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            if not db.revoke_api_token(conn, identity.user_id, token_id):
+                raise HTTPException(status_code=404, detail="Token not found")
+            return {"ok": True}
+        finally:
+            conn.close()
+
     # --- JSON API -----------------------------------------------------
 
     @app.get("/api/runs")
-    def api_list_runs(tenant_id: Optional[str] = None, status: Optional[str] = None, limit: int = 50, offset: int = 0):
+    def api_list_runs(status: Optional[str] = None, limit: int = 50, offset: int = 0, identity: Identity = Depends(get_identity)):
         conn = db.get_connection(app.state.db_path)
         try:
-            return db.list_runs(conn, tenant_id or _UNSCOPED_ORG_ID, status=status, limit=limit, offset=offset)
+            return db.list_runs(conn, identity.org_id, status=status, limit=limit, offset=offset)
         finally:
             conn.close()
 
     @app.get("/api/runs/{run_id}")
-    def api_get_run(run_id: str, tenant_id: Optional[str] = None):
+    def api_get_run(run_id: str, identity: Identity = Depends(get_identity)):
         conn = db.get_connection(app.state.db_path)
         try:
-            run = db.get_run(conn, tenant_id or _UNSCOPED_ORG_ID, run_id)
+            run = db.get_run(conn, identity.org_id, run_id)
         finally:
             conn.close()
         if not run:
@@ -236,11 +629,11 @@ def create_app(db_path: Optional[Path] = None, enable_worker_pool: bool = True) 
         return run
 
     @app.get("/api/runs/{run_id}/context")
-    def api_get_run_context(run_id: str, tenant_id: Optional[str] = None):
+    def api_get_run_context(run_id: str, identity: Identity = Depends(get_identity)):
         conn = db.get_connection(app.state.db_path)
         try:
-            run = db.get_run(conn, tenant_id or _UNSCOPED_ORG_ID, run_id)
-            snapshot = db.get_context_snapshot(conn, run_id)
+            run = db.get_run(conn, identity.org_id, run_id)
+            snapshot = db.get_context_snapshot(conn, run_id) if run else None
         finally:
             conn.close()
         if not run:
@@ -252,44 +645,102 @@ def create_app(db_path: Optional[Path] = None, enable_worker_pool: bool = True) 
         return {"context": context, "pipeline_stages": stages}
 
     @app.get("/api/stats")
-    def api_stats(tenant_id: Optional[str] = None):
+    def api_stats(identity: Identity = Depends(get_identity)):
         conn = db.get_connection(app.state.db_path)
         try:
-            return db.get_stats(conn, tenant_id or _UNSCOPED_ORG_ID)
+            return db.get_stats(conn, identity.org_id)
+        finally:
+            conn.close()
+
+    # --- Agent registry (Phase D spec 02) --------------------------------
+
+    @app.get("/api/agents")
+    def api_list_agents(identity: Identity = Depends(get_identity)):
+        from agent_core.agents.registry import get_agent_registry
+
+        conn = db.get_connection(app.state.db_path)
+        try:
+            settings_by_name = {
+                s["agent_name"]: s for s in db.list_org_agent_settings(conn, identity.org_id)
+            }
+            return [
+                _agent_card(entry, identity.org_id, settings_by_name.get(entry["name"]))
+                for entry in get_agent_registry()
+            ]
+        finally:
+            conn.close()
+
+    @app.get("/api/agents/{name}")
+    def api_get_agent(name: str, identity: Identity = Depends(get_identity)):
+        from agent_core.agents.registry import get_agent_registry
+
+        entry = next((e for e in get_agent_registry() if e["name"] == name), None)
+        if not entry:
+            raise HTTPException(status_code=404, detail="Agent not found")
+        conn = db.get_connection(app.state.db_path)
+        try:
+            setting = db.get_org_agent_setting(conn, identity.org_id, name)
+            recent_runs = [
+                r for r in db.list_runs(conn, identity.org_id, limit=200) if r.get("action") == name
+            ][:10]
+        finally:
+            conn.close()
+        card = _agent_card(entry, identity.org_id, setting)
+        card["recent_runs"] = recent_runs
+        return card
+
+    @app.patch("/api/orgs/{org_id}/agents/{name}")
+    def api_update_agent_setting(
+        org_id: str,
+        name: str,
+        body: AgentSettingUpdateRequest,
+        identity: Identity = Depends(require_csrf_header),
+    ):
+        from agent_core.agents.registry import get_agent_registry
+
+        if not any(e["name"] == name for e in get_agent_registry()):
+            raise HTTPException(status_code=404, detail="Agent not found")
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_membership(conn, identity, org_id)
+            return db.set_org_agent_setting(conn, org_id, name, body.enabled, identity.user_id)
         finally:
             conn.close()
 
     # --- Job queue (Orchestrator v1) ------------------------------------
 
     @app.post("/api/jobs")
-    def api_create_job(job: JobCreateRequest):
+    def api_create_job(job: JobCreateRequest, identity: Identity = Depends(require_csrf_header)):
         conn = db.get_connection(app.state.db_path)
         try:
+            setting = db.get_org_agent_setting(conn, identity.org_id, job.action)
+            if setting and not setting["enabled"]:
+                raise HTTPException(status_code=403, detail=f"Agent '{job.action}' is disabled for this org")
             job_id = db.create_job(
                 conn,
-                job.tenant_id,
+                identity.org_id,
                 action=job.action,
                 args_json=json.dumps({"argv": job.argv}),
                 priority=job.priority,
                 timeout_seconds=job.timeout_seconds,
             )
-            return db.get_job(conn, job_id)
+            return db.get_job(conn, identity.org_id, job_id)
         finally:
             conn.close()
 
     @app.get("/api/jobs")
-    def api_list_jobs(status: Optional[str] = None, tenant_id: Optional[str] = None):
+    def api_list_jobs(status: Optional[str] = None, identity: Identity = Depends(get_identity)):
         conn = db.get_connection(app.state.db_path)
         try:
-            return db.list_jobs(conn, tenant_id or _UNSCOPED_ORG_ID, status=status)
+            return db.list_jobs(conn, identity.org_id, status=status)
         finally:
             conn.close()
 
     @app.get("/api/jobs/{job_id}")
-    def api_get_job(job_id: str):
+    def api_get_job(job_id: str, identity: Identity = Depends(get_identity)):
         conn = db.get_connection(app.state.db_path)
         try:
-            job = db.get_job(conn, job_id)
+            job = db.get_job(conn, identity.org_id, job_id)
         finally:
             conn.close()
         if not job:
@@ -297,50 +748,50 @@ def create_app(db_path: Optional[Path] = None, enable_worker_pool: bool = True) 
         return job
 
     @app.post("/api/jobs/{job_id}/pause")
-    def api_pause_job(job_id: str):
+    def api_pause_job(job_id: str, identity: Identity = Depends(require_csrf_header)):
         conn = db.get_connection(app.state.db_path)
         try:
-            if not db.pause_job(conn, job_id):
+            if not db.pause_job(conn, identity.org_id, job_id):
                 raise HTTPException(status_code=409, detail="Job is not queued (already running/paused/finished)")
-            return db.get_job(conn, job_id)
+            return db.get_job(conn, identity.org_id, job_id)
         finally:
             conn.close()
 
     @app.post("/api/jobs/{job_id}/resume")
-    def api_resume_job(job_id: str):
+    def api_resume_job(job_id: str, identity: Identity = Depends(require_csrf_header)):
         conn = db.get_connection(app.state.db_path)
         try:
-            if not db.resume_job(conn, job_id):
+            if not db.resume_job(conn, identity.org_id, job_id):
                 raise HTTPException(status_code=409, detail="Job is not paused")
-            return db.get_job(conn, job_id)
+            return db.get_job(conn, identity.org_id, job_id)
         finally:
             conn.close()
 
     @app.post("/api/jobs/{job_id}/cancel")
-    def api_cancel_job(job_id: str):
+    def api_cancel_job(job_id: str, identity: Identity = Depends(require_csrf_header)):
         conn = db.get_connection(app.state.db_path)
         try:
-            result = db.cancel_job(conn, job_id)
+            result = db.cancel_job(conn, identity.org_id, job_id)
             if result is None:
                 raise HTTPException(status_code=404, detail="Job not found")
-            return db.get_job(conn, job_id)
+            return db.get_job(conn, identity.org_id, job_id)
         finally:
             conn.close()
 
     @app.get("/api/approvals")
-    def api_list_approvals(status: Optional[str] = None, tenant_id: Optional[str] = None):
+    def api_list_approvals(status: Optional[str] = None, identity: Identity = Depends(get_identity)):
         conn = db.get_connection(app.state.db_path)
         try:
-            return db.list_approvals(conn, tenant_id or _UNSCOPED_ORG_ID, status=status)
+            return db.list_approvals(conn, identity.org_id, status=status)
         finally:
             conn.close()
 
     @app.post("/api/approvals/{approval_id}/approve")
-    def api_approve(approval_id: str):
+    def api_approve(approval_id: str, identity: Identity = Depends(require_csrf_header)):
         conn = db.get_connection(app.state.db_path)
         try:
             try:
-                return approve_approval(conn, approval_id)
+                return approve_approval(conn, identity.org_id, approval_id)
             except LookupError as exc:
                 raise HTTPException(status_code=404, detail=str(exc))
             except ValueError as exc:
@@ -351,11 +802,17 @@ def create_app(db_path: Optional[Path] = None, enable_worker_pool: bool = True) 
             conn.close()
 
     @app.post("/api/approvals/{approval_id}/reject")
-    def api_reject(approval_id: str, reason: str = Form(...)):
+    def api_reject(
+        approval_id: str,
+        reason: str = Form(...),
+        identity: Identity = Depends(get_identity),
+        csrf_token: Optional[str] = Form(None),
+    ):
+        _check_csrf(identity, csrf_token)
         conn = db.get_connection(app.state.db_path)
         try:
             try:
-                return reject_approval(conn, approval_id, reason)
+                return reject_approval(conn, identity.org_id, approval_id, reason)
             except LookupError as exc:
                 raise HTTPException(status_code=404, detail=str(exc))
             except ValueError as exc:
@@ -372,22 +829,22 @@ def create_app(db_path: Optional[Path] = None, enable_worker_pool: bool = True) 
     # without pulling in htmx as an external asset.
 
     @app.get("/")
-    def ui_run_list(request: Request, tenant_id: Optional[str] = None, status: Optional[str] = None):
+    def ui_run_list(request: Request, status: Optional[str] = None, identity: Identity = Depends(get_identity)):
         conn = db.get_connection(app.state.db_path)
         try:
-            runs = db.list_runs(conn, tenant_id or _UNSCOPED_ORG_ID, status=status, limit=100)
+            runs = db.list_runs(conn, identity.org_id, status=status, limit=100)
         finally:
             conn.close()
         return templates.TemplateResponse(
-            request, "run_list.html", {"runs": runs, "tenant_id": tenant_id, "status": status}
+            request, "run_list.html", {"runs": runs, "status": status}
         )
 
     @app.get("/runs/{run_id}")
-    def ui_run_detail(request: Request, run_id: str, tenant_id: Optional[str] = None):
+    def ui_run_detail(request: Request, run_id: str, identity: Identity = Depends(get_identity)):
         conn = db.get_connection(app.state.db_path)
         try:
-            run = db.get_run(conn, tenant_id or _UNSCOPED_ORG_ID, run_id)
-            snapshot = db.get_context_snapshot(conn, run_id)
+            run = db.get_run(conn, identity.org_id, run_id)
+            snapshot = db.get_context_snapshot(conn, run_id) if run else None
         finally:
             conn.close()
         if not run:
@@ -406,19 +863,22 @@ def create_app(db_path: Optional[Path] = None, enable_worker_pool: bool = True) 
         )
 
     @app.get("/approvals")
-    def ui_approvals(request: Request, status: Optional[str] = "pending", tenant_id: Optional[str] = None):
+    def ui_approvals(request: Request, status: Optional[str] = "pending", identity: Identity = Depends(get_identity)):
         conn = db.get_connection(app.state.db_path)
         try:
-            approvals = db.list_approvals(conn, tenant_id or _UNSCOPED_ORG_ID, status=status if status else None)
+            approvals = db.list_approvals(conn, identity.org_id, status=status if status else None)
         finally:
             conn.close()
-        return templates.TemplateResponse(request, "approvals.html", {"approvals": approvals, "status": status})
+        csrf_token = identity.csrf if identity.auth_source == "cookie" else None
+        return templates.TemplateResponse(
+            request, "approvals.html", {"approvals": approvals, "status": status, "csrf_token": csrf_token}
+        )
 
     @app.post("/ui/approvals/{approval_id}/approve")
-    def ui_approve(approval_id: str):
+    def ui_approve(approval_id: str, identity: Identity = Depends(require_csrf_form)):
         conn = db.get_connection(app.state.db_path)
         try:
-            approve_approval(conn, approval_id)
+            approve_approval(conn, identity.org_id, approval_id)
         except (LookupError, ValueError, RuntimeError):
             pass  # surfaced via status staying pending on the inbox page for v1
         finally:
@@ -426,10 +886,16 @@ def create_app(db_path: Optional[Path] = None, enable_worker_pool: bool = True) 
         return RedirectResponse(url="/approvals", status_code=303)
 
     @app.post("/ui/approvals/{approval_id}/reject")
-    def ui_reject(approval_id: str, reason: str = Form(...)):
+    def ui_reject(
+        approval_id: str,
+        reason: str = Form(...),
+        identity: Identity = Depends(get_identity),
+        csrf_token: Optional[str] = Form(None),
+    ):
+        _check_csrf(identity, csrf_token)
         conn = db.get_connection(app.state.db_path)
         try:
-            reject_approval(conn, approval_id, reason)
+            reject_approval(conn, identity.org_id, approval_id, reason)
         except (LookupError, ValueError, RuntimeError):
             pass
         finally:
@@ -466,3 +932,9 @@ def create_app(db_path: Optional[Path] = None, enable_worker_pool: bool = True) 
             return HTMLResponse(index_html)
 
     return app
+
+
+def _now_iso() -> str:
+    from datetime import datetime, timezone
+
+    return datetime.now(timezone.utc).isoformat()

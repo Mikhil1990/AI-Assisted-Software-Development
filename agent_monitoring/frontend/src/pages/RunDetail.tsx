@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { fetchRun, fetchRunContext } from "../api";
+import ErrorState from "../components/ErrorState";
 import PipelineStages from "../components/PipelineStages";
 import StatusBadge from "../components/StatusBadge";
 import type { PipelineStage, Run } from "../types";
@@ -24,7 +25,7 @@ export default function RunDetail() {
   const [run, setRun] = useState<Run | null>(null);
   const [context, setContext] = useState<Record<string, unknown> | null>(null);
   const [stages, setStages] = useState<PipelineStage[]>([]);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
 
   useEffect(() => {
     if (!runId) return;
@@ -34,10 +35,10 @@ export default function RunDetail() {
         setContext(contextData.context);
         setStages(contextData.pipeline_stages);
       })
-      .catch((e) => setError(String(e)));
+      .catch(setError);
   }, [runId]);
 
-  if (error) return <div className="error-banner">{error}</div>;
+  if (error) return <ErrorState error={error} />;
   if (!run) return <p>Loading…</p>;
 
   const changeImpactReport = context?.change_impact_report as string | undefined;

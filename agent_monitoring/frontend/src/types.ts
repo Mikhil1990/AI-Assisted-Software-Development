@@ -44,3 +44,68 @@ export interface Stats {
   pending_approvals: number;
   avg_approval_turnaround_seconds: number | null;
 }
+
+export interface OrgSummary {
+  id: string;
+  name: string;
+}
+
+export interface Me {
+  user_id: string | null;
+  org_id: string;
+  auth_mode: "local" | "hosted";
+  orgs: OrgSummary[];
+}
+
+export interface Org {
+  id: string;
+  name: string;
+  created_at: string;
+}
+
+export interface OrgMember {
+  user_id: string;
+  email: string;
+  display_name: string | null;
+  joined_at: string;
+}
+
+export interface RepoConnection {
+  id: string;
+  org_id: string;
+  provider: string;
+  remote_url: string;
+  default_branch: string | null;
+  cache_mode: string;
+  cache_config: string | null;
+  created_at: string;
+}
+
+export interface ApiToken {
+  id: string;
+  name: string;
+  prefix: string;
+  created_at: string;
+  last_used_at: string | null;
+  expires_at: string | null;
+  revoked_at: string | null;
+}
+
+export interface MintedApiToken extends ApiToken {
+  token: string;
+}
+
+export interface AgentCard {
+  name: string;
+  skill_path: string | null;
+  architecture_blocks_link: string | null;
+  hitl_doc: string;
+  hitl_rows: number[];
+  provider: string;
+  model: string | null;
+  enabled: boolean;
+}
+
+export interface AgentDetail extends AgentCard {
+  recent_runs: Run[];
+}

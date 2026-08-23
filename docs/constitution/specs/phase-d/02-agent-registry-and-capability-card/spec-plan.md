@@ -4,7 +4,16 @@
 **Sequence:** D1
 **Depends on:** [01-accounts-orgs-and-repo-connections](../01-accounts-orgs-and-repo-connections/spec-plan.md)
 **Reference pattern:** Uber, *Solving the agent identity crisis* — a central registry as the source of truth for which agents exist and what they are authorized to do
-**Status:** ❌ Not built — forward spec
+**Status:** ✅ Built 2026-08-23 — task 01 complete, all Evaluation Criteria verified; see [phase-d-implementation-log.md](../../../status/phase-d-implementation-log.md)
+
+## Start here
+
+- Task 01 covers all six implementation steps (registry module, model resolution, `org_agent_settings`
+  table, registry routes, enforcement at run/job creation, Agents screen). It is not pre-split into
+  more than one task file — see that file's own note on whether it should be worked in one sitting.
+- Before starting: read [phase-d/01](../01-accounts-orgs-and-repo-connections/spec-plan.md)'s
+  `org_id`-scoping work (task 02) — this spec's routes and `org_agent_settings` table both hang off
+  that org context.
 
 ---
 
@@ -36,7 +45,7 @@ surprise.
 | 3 | "What it must ask a human before doing" shown per agent | ❌ Not built | Sourced from [product/hitl-decision-model.md](../../../../product/hitl-decision-model.md) — the gates already exist, they are just not visible in-product |
 | 4 | Which model/provider each agent resolves to | ❌ Not built | Per-agent override already exists and is invisible: `agent_core/cli_config.py::load_config(repo_root, agent=...)` |
 | 5 | Enable/disable an agent per org | ❌ Not built | Needs the org from [01](../01-accounts-orgs-and-repo-connections/spec-plan.md) |
-| 6 | Scope an agent to specific repos in the org | ❌ Not built | The authorization half of the Uber pattern |
+| 6 | Scope an agent to specific repos in the org | — | **Out of scope for v1 — D2.** Needs roles to be meaningful, and [01](../01-accounts-orgs-and-repo-connections/spec-plan.md) D6 decided no roles in v1 |
 | 7 | Per-agent run history and success rate | 🟡 Partial | `runs.action` already records which action ran; `get_stats` aggregates globally, not per agent |
 | 8 | Agent-to-agent authorization policy | — | **Out of scope.** The loop's agent sequence is fixed in code ([ADR 0002](../../../../decisions/0002-six-agent-loop-as-current-architecture.md)); a policy engine over it is speculative |
 | 9 | Cryptographic agent credentials | — | **Out of scope.** Uber issues per-agent JWTs because agents call services across a fleet; here agents are in-process steps of one run |
@@ -69,10 +78,10 @@ above; only the per-org enable/disable/scope state is new stored data.
 
 ```
 Open "Agents" in the org
-  → six cards, each: name, what it does, what it reads, what it writes,
-    what it will ask you before doing, which model it runs on, recent runs
-  → toggle an agent off for this org        → no run of that type can be started
-  → scope an agent to repos A and B         → it cannot be started against repo C
+  → eight cards (D4 — all of agent_core/agents/, not only the six-agent loop), each: name,
+    what it does, what it reads, what it writes, what it will ask you before doing, which
+    model it runs on (D5), recent runs
+  → toggle an agent off for this org        → no run of that type can be started, org-wide (D2 — no per-repo scoping)
   → click through to its runs               → filtered fleet view (spec 05)
   → click through to its architecture page  → the narrative doc, not a copy of it
 ```
@@ -85,15 +94,15 @@ Open "Agents" in the org
 |---|---|---|
 | `GET` | `/api/agents` | The registry for the caller's org — cards plus enabled/scoped state |
 | `GET` | `/api/agents/{name}` | One card, including resolved model and recent-run summary |
-| `PATCH` | `/api/orgs/{id}/agents/{name}` | `{enabled, repo_scope}` — the only writable state |
+| `PATCH` | `/api/orgs/{id}/agents/{name}` | `{enabled}` — the only writable state (D2 — no `repo_scope`) |
 
 ---
 
 ## Data Changes
 
-One new table in both backends: `org_agent_settings` — `(org_id, agent_name, enabled,
-repo_scope_json, updated_by, updated_at)`. Absence of a row means default-enabled, so the
-registry works before anyone configures anything.
+One new table in both backends: `org_agent_settings` — `(org_id, agent_name, enabled, updated_by,
+updated_at)`. No `repo_scope_json` column — per D2, per-repo scoping is out of v1. Absence of a row
+means default-enabled, so the registry works before anyone configures anything.
 
 No change to `runs`; `runs.action` already identifies the agent.
 
@@ -145,18 +154,17 @@ No change to `runs`; `runs.action` already identifies the agent.
 
 | # | Decision | Options | Why it can't be defaulted |
 |---|---|---|---|
-| 1 | **Is the card derived from code, or authored content?** | Derived inventory + links to `architecture/blocks/`; or a curated per-agent description stored in the registry | Derived stays true and reads thin; curated reads well and rots. The docs already carry the good prose — the question is whether the product renders it or restates it |
-| 2 | ~~**Is per-repo agent scoping in v1?**~~ **RESOLVED 2026-08-23 — see Verified Decisions** | Yes; or org-wide enable/disable only | Scoping is the authorization half of the reference pattern, and also the half that needs roles to be meaningful |
-| 3 | ~~**Does disabling an agent break the local CLI path?**~~ **RESOLVED 2026-08-23 — see Verified Decisions** | Hosted-only enforcement; or `agent-cli` also consults org settings | Enforcing locally means the CLI needs org context, which contradicts [01](../01-accounts-orgs-and-repo-connections/spec-plan.md) Decision 5's no-login local path |
-| 4 | **Are `pr_review` and `deployment` agents on the card?** | Show all modules in `agent_core/agents/`; or only the six named in [ADR 0002](../../../../decisions/0002-six-agent-loop-as-current-architecture.md) | The module list and the documented loop do not match; picking one silently makes the registry either surprising or incomplete |
-| 5 | **Do users see the model/provider?** | Yes; or internal-only | Useful and honest, but it exposes a cost/vendor detail on every card and invites "can I change it here?" — which the `LLMClient` seam says is config, not UI |
+~~All five decisions below are resolved — see Verified Decisions.~~
 
 ## Verified Decisions
 
 | ID | Decision | Verified by | Date |
 |----|----------|---------------|------|
+| D1 | **Derived, not authored.** The card is a projection: agent identity from `agent_core/agents/` plus its skill counterpart in `claude_plugin/skills/`, narrative from a link to `architecture/blocks/` (not copied), human gates from a link to [hitl-decision-model.md](../../../../product/hitl-decision-model.md) rows 1–6, model/provider from `load_config()`. Only per-org `enabled` state is stored data (D2 — no `repo_scope`). Chosen to avoid the hand-maintained-list drift the spec's own Risks section names as the likely regression | User | 2026-08-23 |
 | D2 | **Org-wide enable/disable only** — per-repo scoping needs roles to be meaningful, and [phase-d/01](../01-accounts-orgs-and-repo-connections/spec-plan.md) D6 decided no roles in v1 | User | 2026-08-23 |
 | D3 | **Hosted-only enforcement** — `agent-cli` never consults org settings; a hosted admin disabling an agent stops it being invoked through the hosted platform only. Local CLI usage stays fully independent per [ADR 0016](../../../../decisions/0016-local-first-path-stays-independent-of-hosted-accounts.md) | User | 2026-08-23 |
+| D4 | **All 8 modules in `agent_core/agents/` appear**, including `pr_review` and `deployment`, not only the six named in [ADR 0002](../../../../decisions/0002-six-agent-loop-as-current-architecture.md). Consistent with D1: the registry reflects what code can actually run against a repo, not what one narrative doc names. ADR 0002 describes arc42's narrative scope, not the module inventory, so this does not amend it | User | 2026-08-23 |
+| D5 | **Model/provider is visible on the card**, read-only, sourced from `load_config(repo_root, agent=...)`. Answers the Problem section's "which model is this one running on?" without adding a way to change it in-product — the `LLMClient` seam ([ADR 0005](../../../../decisions/0005-llmclient-protocol-as-model-agnostic-seam.md)) stays config-only | User | 2026-08-23 |
 
 ---
 
@@ -183,3 +191,22 @@ No change to `runs`; `runs.action` already identifies the agent.
 
 When picked up: check that the registry is derived. A hard-coded list of six agent names in a
 new module is the regression this spec exists to prevent.
+
+**Built 2026-08-23.** Verified mechanically (not by reading the diff): a throwaway 9th module
+added to `agent_core/agents/` made `get_agent_registry()` return 9 entries with zero code changed
+outside that one file; removing it dropped back to 8.
+
+**`repo_scope_json` is absent by design**, not by omission — this spec's own Data Changes section
+predates D2's resolution to org-wide-only; the migration (`0004_org_agent_settings.py`) and the
+`PATCH` route's body (`{enabled: bool}` only) never carried it. Do not read the Data Changes
+section above as still describing the shipped schema on that point.
+
+**The HITL row mapping (`registry.py::_HITL_ROWS`) is curated, not derived** — linking an agent to
+specific rows in `docs/product/hitl-decision-model.md` inherently requires judgment the module
+walk can't produce. Only the agent-name inventory itself is mechanical (D1); an agent with no
+entry in `_HITL_ROWS` gets an empty list, not an error.
+
+**Module-graph exception recorded**, not silently taken: `agent_core/agents/registry.py` calls
+`cli_config.load_config()` (D5), which the existing edge table forbids for `agent_core/agents/*.py`
+generally — `docs/constitution/product/map/02-module-graph.md`'s Edge Table now carries an explicit
+carve-out row explaining why (registry.py is a derived inventory, not an agent that executes).

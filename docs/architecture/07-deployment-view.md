@@ -6,9 +6,10 @@
 
 The primary deployment is **local**: `agent-cli` (Python) plus the Claude Code plugin
 (`claude_plugin/`, six skills) run on a developer's machine or in customer CI. No cloud deployment is
-required to use the wedge. The dashboard (`agent-cli serve`) binds to `127.0.0.1` only and is meant to
-be run locally or on a trusted internal host — it has no auth yet (see
-[02-constraints.md](02-constraints.md)).
+required to use the wedge. The dashboard (`agent-cli serve`) binds to `127.0.0.1` only and runs in
+`AGENT_MONITORING_AUTH_MODE=local` (the default) — no login, every request resolves the pre-existing
+default org. A `hosted` mode with a real OIDC session/PAT boundary exists (`agent_monitoring/auth.py`,
+see [02-constraints.md](02-constraints.md)) for a non-local deployment; it is not what "today" runs.
 
 ```
 Developer's machine / CI runner

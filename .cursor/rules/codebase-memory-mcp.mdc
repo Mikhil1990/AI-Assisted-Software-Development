@@ -1,0 +1,43 @@
+---
+description: Always use codebase-memory MCP first for code discovery in this repo
+alwaysApply: true
+---
+
+# Codebase Memory MCP — use first for code
+
+Namespace: `user-codebase-memory-mcp`  
+Project id: `home-mikhil-shetty-Desktop-Files-sldcBuildingSoftware-AI-Assisted-Software-Development`
+
+## Hard rule
+
+For **any** code question (where is X, who calls X, how does Y work, impact of changing Z, find symbol, architecture of a package):
+
+1. Call codebase-memory MCP **before** Grep, Glob, or reading whole source files.
+2. Prefer graph tools over dumping large modules (`agent_core/cli.py`, `agent_monitoring/api.py`, etc.).
+3. Only fall back to Grep/Read when the graph misses the symbol, the change is brand-new and unindexed, or you already have the exact path/line from the graph.
+
+Editing still uses Read → edit → verify. Discovery must start on the graph.
+
+## Tool order
+
+| Need | Call first |
+|---|---|
+| Find a symbol / feature | `search_graph` (`query` or `name_pattern`, always pass `limit` ≤ 15) |
+| Exact source of one symbol | `get_code_snippet(qualified_name=...)` after search |
+| Callers / callees / impact | `trace_path(function_name=..., mode="calls")` |
+| Text pattern ranked by structure | `search_code(pattern=..., mode="compact", limit=10)` |
+| Package / route overview | `get_architecture(aspects=["overview"])` — skip `file_tree` |
+| Doc heading → which markdown slab | `search_graph(label="Section", name_pattern=...)` then `sed`/`Read` that range only |
+| Multi-hop / counts | `query_graph` (Cypher); keep queries narrow |
+
+## Do not
+
+- Re-index via CLI or set `auto_index: true` (N2). Re-index only with MCP `index_repository` when the user asks or the graph is clearly stale vs known edits.
+- Pass `search_graph` without `limit` (default is huge and expensive).
+- Read an entire large file to “find” a function when `get_code_snippet` works.
+- Skip the graph for “quick” greps on code — graph first, then narrow Read.
+
+## Docs vs code
+
+- **Code / wiring / callers:** MCP graph first (this rule).
+- **Product intent / status / ADRs:** still route via `docs/` status and constitution; use Section search to open the right slab, not the whole ledger.

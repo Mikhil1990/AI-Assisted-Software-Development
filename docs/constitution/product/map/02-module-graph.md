@@ -16,7 +16,8 @@ The import graph as law. If an edge is not listed, it is not allowed without an 
   contracts     context/context_bus.py · models/client.py            ← the two protocols
                                    │
   capabilities  context/codebase_map.py · context/docs_bridge.py · integrations/* ·
-                sandbox.py · secrets.py · git_context.py · cli_config.py · tenant_registry.py
+                sandbox.py · secrets.py · git_context.py · cli_config.py · tenant_registry.py ·
+                agent_monitoring/auth.py (auth mode, session/PAT — no FastAPI import)
                                    │
   storage       agent_monitoring/db.py → db_sqlite.py | db_postgres.py · history.py
 ```
@@ -31,13 +32,15 @@ agent, is a cycle and a design error.
 | From | May import | Must not import |
 |---|---|---|
 | `agent_core/agents/*.py` | `agents/base.py`, `context/context_bus.py`, `models/client.py`, `context/codebase_map.py`, `sandbox.py`, `integrations/github_pr.py`, `orchestrator.RepoLock` | `cli.py`, `cli_config.py`, `agent_monitoring/*`, any concrete LLM client |
+| `agent_core/agents/registry.py` | `cli_config.load_config` (D5, phase-d/02 — read-only model/provider display; not agent execution) | `cli.py`, `agent_monitoring/*`, any concrete LLM client. **Deliberate exception to the row above**: this module is a derived inventory of the `agents/` package, not an agent itself (extends nothing, runs no LLM call) |
 | `agent_core/agents/base.py` | `context/context_bus.py`, `models/client.py` | everything else |
 | `agent_core/cli.py` | all agents, `cli_config`, `git_context`, `integrations/github_pr`, `agent_monitoring.db`, `agent_monitoring.instrumentation` | nothing forbidden — it is the top |
 | `agent_core/cli_config.py` | `models/{client,providers}` | agents |
 | `agent_core/context/context_bus.py` | pydantic only | **everything** — it is the contract, it must stay leaf-like |
 | `agent_core/models/client.py` | `requests`, pydantic | agents, cli, monitoring |
 | `agent_core/pipeline.py` | agents, `context_bus`, `integrations/*`, `tenant_registry` | `cli.py` |
-| `agent_monitoring/api.py` | `agent_monitoring.db`, `notifications`, and — **lazily, inside the function** — `agent_core.agents.code_correction` | any agent at module import time (keeps the API importable without agent deps) |
+| `agent_monitoring/api.py` | `agent_monitoring.db`, `agent_monitoring.auth`, `notifications`, and — **lazily, inside the function/`create_app`'s hosted-mode branch** — `agent_core.agents.code_correction`, `authlib`, `starlette.middleware.sessions` | any agent at module import time (keeps the API importable without agent deps); `authlib`/`itsdangerous` at module top level (keeps `local` mode importable without a real OIDC config) |
+| `agent_monitoring/auth.py` | `agent_core.secrets`, `jwt` (base install — `PyJWT[crypto]`) | `fastapi`, `agent_monitoring.api` — stays importable without the `monitoring` extra even though nothing outside `agent_monitoring/api.py` currently imports it |
 | `agent_monitoring/instrumentation.py` | `history.py`, `db.py` | agents |
 | `agent_monitoring/history.py` | `db.py` | api, agents |
 | `agent_monitoring/db.py` | `db_sqlite` **or** `db_postgres` (chosen by env) | anything else |
@@ -78,7 +81,7 @@ The blast-radius ranking to consult before editing. "Seam" = an ADR is required
 | `claude_plugin/` | not a Python package | talks to the platform **only** through the `agent-cli` command line |
 | `vscode_extension/`, `agent_monitoring/frontend/` | npm, separate lockfiles | talk over the CLI / HTTP API only |
 
-Optional-extra edges: `monitoring` → FastAPI/uvicorn/jinja2/alembic · `supabase` → psycopg ·
+Optional-extra edges: `monitoring` → FastAPI/uvicorn/jinja2/alembic/authlib/itsdangerous · `supabase` → psycopg ·
 `{aws,gcp,azure}-secrets` → that cloud's SDK · `dev` → pytest/httpx. **Code behind an extra must
 degrade, not crash, when the extra is absent.** `db_sqlite.py`/`db_postgres.py::init_db` import
 `alembic` lazily (inside the function, not at module top) for exactly this reason — both modules

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { approveApproval, fetchApprovals, rejectApproval } from "../api";
+import ErrorState from "../components/ErrorState";
 import type { Approval } from "../types";
 
 function ApprovalCard({ approval, onResolved }: { approval: Approval; onResolved: () => void }) {
@@ -93,14 +94,14 @@ function ApprovalCard({ approval, onResolved }: { approval: Approval; onResolved
 export default function Approvals() {
   const [approvals, setApprovals] = useState<Approval[]>([]);
   const [status, setStatus] = useState("pending");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
 
   function load() {
     setLoading(true);
     fetchApprovals(status || undefined)
       .then(setApprovals)
-      .catch((e) => setError(String(e)))
+      .catch(setError)
       .finally(() => setLoading(false));
   }
 
@@ -118,7 +119,7 @@ export default function Approvals() {
         </select>
       </div>
 
-      {error && <div className="error-banner">{error}</div>}
+      {error ? <ErrorState error={error} /> : null}
 
       {loading ? (
         <p>Loading…</p>

@@ -78,7 +78,8 @@ system's point of view.
 | I12 | **Slack** | Push nudge when an approval is created | HTTPS Incoming Webhook | out | `SLACK_WEBHOOK_URL` | `agent_core/integrations/slack.py` | ✅ (webhook only, no bot/OAuth) |
 | I13 | **Managed secret stores** | Fallback credential resolution when env vars are absent | Vendor SDK | out (pull) | Ambient cloud identity / `VAULT_TOKEN` | `agent_core/secrets.py` | ✅ |
 | I14 | **Docker daemon** | Real isolation for `--test-command` runs | local socket | out | host Docker access | `agent_core/sandbox.py` | ✅ (opt-in) |
-| I15 | **Browser (the personas)** | The dashboard — primary decision surface | HTTP on `127.0.0.1` | **in** | **none — no auth yet** | `agent_monitoring/api.py` | ⚠️ see [11](11-risks-and-technical-debt.md) |
+| I15 | **Browser (the personas)** | The dashboard — primary decision surface | HTTP on `127.0.0.1` (local) or HTTPS (hosted) | **in** | `local`: none (default org, no login). `hosted`: OIDC session cookie or bearer PAT, required on every `/api/*` route — `agent_monitoring/auth.py` | `agent_monitoring/api.py` | ✅ boundary built; sign-in/org screens are task 03 |
+| I16 | **OIDC identity provider** | Authorization-code + PKCE sign-in, `hosted` mode only | HTTPS/OIDC (`authlib`) | out | Client id + secret (secret via `agent_core/secrets.py::SecretResolver`) | `agent_monitoring/api.py::create_app` (OAuth client), `agent_monitoring/auth.py` (config/session) | ✅ generic OIDC (D1); verified against a Dex container |
 
 ### Interfaces deliberately absent
 

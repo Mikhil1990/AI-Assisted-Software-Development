@@ -1,25 +1,32 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { fetchRuns } from "../api";
+import ErrorState from "../components/ErrorState";
 import StatusBadge from "../components/StatusBadge";
 import type { Run } from "../types";
 
 const STATUS_OPTIONS = ["", "running", "succeeded", "failed", "pending_approval", "pending_clarification", "rejected"];
 
 export default function RunList() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  // `?action=` deep-links here from the Agents screen (spec: phase-d/02 step 6) — runs
+  // are already fetched org-scoped, so the action filter is client-side rather than a
+  // second backend query path.
+  const action = searchParams.get("action") ?? "";
   const [runs, setRuns] = useState<Run[]>([]);
   const [status, setStatus] = useState("");
-  const [tenantId, setTenantId] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     setLoading(true);
-    fetchRuns({ status: status || undefined, tenant_id: tenantId || undefined })
+    fetchRuns({ status: status || undefined })
       .then(setRuns)
-      .catch((e) => setError(String(e)))
+      .catch(setError)
       .finally(() => setLoading(false));
-  }, [status, tenantId]);
+  }, [status]);
+
+  const visibleRuns = action ? runs.filter((r) => r.action === action) : runs;
 
   return (
     <div>
@@ -32,15 +39,17 @@ export default function RunList() {
             </option>
           ))}
         </select>
-        <input
-          type="text"
-          placeholder="Filter by tenant"
-          value={tenantId}
-          onChange={(e) => setTenantId(e.target.value)}
-        />
+        {action && (
+          <span className="hint">
+            Filtered to agent: <strong>{action}</strong>{" "}
+            <button className="link-button" onClick={() => setSearchParams({})}>
+              clear
+            </button>
+          </span>
+        )}
       </div>
 
-      {error && <div className="error-banner">{error}</div>}
+      {error ? <ErrorState error={error} /> : null}
 
       <div className="card">
         <table>
@@ -60,14 +69,14 @@ export default function RunList() {
                   Loading…
                 </td>
               </tr>
-            ) : runs.length === 0 ? (
+            ) : visibleRuns.length === 0 ? (
               <tr>
                 <td colSpan={5} className="empty-state">
                   No runs recorded yet.
                 </td>
               </tr>
             ) : (
-              runs.map((run) => (
+              visibleRuns.map((run) => (
                 <tr key={run.run_id}>
                   <td>
                     <Link to={`/runs/${run.run_id}`}>{run.repo}</Link>

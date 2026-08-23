@@ -204,6 +204,7 @@ class JobWorkerPool:
         from agent_monitoring import db as monitoring_db
 
         job_id = job["job_id"]
+        job_org_id = job["tenant_id"]
         args = json.loads(job["args_json"])
         argv = args.get("argv", [])
         cmd = shlex.split(self.agent_cli_command) + [job["action"]] + argv
@@ -224,7 +225,7 @@ class JobWorkerPool:
             error: Optional[str] = None
 
             while proc.poll() is None:
-                current = monitoring_db.get_job(conn, job_id)
+                current = monitoring_db.get_job(conn, job_org_id, job_id)
                 if current and current["status"] == "cancel_requested":
                     _terminate_process(proc)
                     status = "cancelled"
