@@ -730,3 +730,406 @@ or pushed (K8 — not asked).
 
 **Phase-d/02 is now fully complete.** Next spec per runbook.md: phase-d/03 (Actor Chain &
 Attribution) — Mode A decision session first, per the runbook's "Specs 02–09" section.
+
+## 2026-08-23 — phase-d/03, task 01 (run initiator, per-agent stamps, approval resolver, actor filter) — spec complete
+
+**Spec:** [Actor Chain & Attribution Trail](../constitution/specs/phase-d/03-actor-chain-and-attribution/spec-plan.md).
+**Task file:** [01-run-and-approval-attribution.md](../constitution/specs/phase-d/03-actor-chain-and-attribution/tasks/01-run-and-approval-attribution.md) —
+all six Steps done in one session (the task file's own "Before you start" note said to stop
+after step 4 only if the session ran out of room; it didn't). D1–D6 governed every choice —
+no decision reopened.
+
+**Test count before and after:** 81 passed both times (`uv run pytest`) — this task adds no
+automated tests (K7, not asked).
+
+**Steps completed:**
+
+- **Step 1 — `initiated_by`/`resolved_by` columns, migration + accessors, both backends.**
+  New revision `agent_monitoring/migrations/versions/0005_actor_attribution.py`, chained
+  after `0004_org_agent_settings` — three additive nullable-text columns
+  (`runs.initiated_by`, `jobs.initiated_by`, `approvals.resolved_by`), no enforced FK (D5).
+  `AgentRunRecord` gained `initiated_by`; `AgentHistoryEngine.start_run` and
+  `instrumentation.start_run_record` gained an `initiated_by` parameter threaded into
+  `record_run_start` in both `db_sqlite.py`/`db_postgres.py`. Verified: fresh SQLite reaches
+  head through `0005`; a full upgrade/downgrade round trip works.
+- **Step 2 — populated from the boundary, `unknown` when absent.** **Gap found and fixed
+  before this step could work at all:** `agent_monitoring/api.py::get_identity` had set
+  `email=None` unconditionally on all three of its branches (`local`/`cookie`/`bearer`) since
+  phase-d/01 task 02 — `identity.email`, which the spec-plan's own "Start here" section and
+  this task's Before-you-start block both reference as already available, was in fact never
+  populated anywhere in the codebase. Fixed by looking up `db.get_user(conn, user_id)["email"]`
+  in each branch (the `local` branch already has a `users` row via `ensure_local_identity`).
+  `api_create_job` now passes `identity.email or "unknown"` into `db.create_job(...,
+  initiated_by=...)`; `JobWorkerPool._run_job` reads `job["initiated_by"]` back and prepends
+  `--initiated-by <value>` to the subprocess argv, before the caller's own `argv`. `cli.py`
+  gained a `--initiated-by` flag on `review`/`impact`/`correct`/`plan`/`build` and a
+  `_resolve_initiated_by(args, repo_root)` helper: uses the flag verbatim if given, otherwise
+  shells `git config user.email` in the repo root, falling back to the literal `"unknown"`
+  (D1) — never a "look up the current user" call, matching the boundary-capture invariant.
+  Verified directly: a job created through `POST /api/jobs` in `local` mode records
+  `initiated_by="local@localhost"`; `_resolve_initiated_by` returns the git-configured email
+  when set and `"unknown"` in a git-config-less temp directory.
+- **Step 3 — actor stamp on result models.** `ContextBus.metadata["produced_by"]` (a
+  `Dict[str, str]`, not a new Pydantic field on any of the four typed result models — task's
+  own instruction against per-model special-casing), set by each of `cli.py`'s five `cmd_*`
+  functions immediately after the line(s) that assign the corresponding field. Convention
+  adopted: a field that is the run's own primary output is stamped with the CLI action name
+  (`change_impact_report` → `"impact"` in `cmd_impact`, `"correct"`'s own `code_correction` →
+  `"correct"`, `feature_plan` → `"plan"`, `feature_build` → `"build"`); a field computed as a
+  supporting step toward that output is stamped with the producing sub-agent's own
+  `agent_core/agents/registry.py` name instead (`product_understanding`, `past_incidents` →
+  `"incident_learning"`, and `cmd_correct`'s own `change_impact_report` → `"change_impact"`,
+  since there it's a supporting step toward `code_correction`, not the run's primary output).
+  `cmd_review`'s real (non-dry-run) path runs only `PRReviewAgent`, which writes
+  `metadata["pr_review_report"]` — not one of the six `AGENT_SECTIONS` fields — so nothing is
+  stamped there; confirmed none of the five commands load a prior `ContextBus` from JSON (all
+  construct one fresh), so the "don't overwrite a carried-forward stamp" caution in the task
+  text never triggers for any of the five (A15 — assumption stated). Verified: a hand-built
+  context with `metadata.produced_by` round-trips correctly through
+  `GET /api/runs/{id}/context`.
+- **Step 4 — `resolved_by` threaded through all three resolve sites.** `resolve_approval`
+  (both backends) gained `resolved_by: Optional[str] = None`; `approve_approval`,
+  `reject_approval`, and `_approve_patch_approval` each gained a required `resolved_by: str`
+  parameter and pass it to every `resolve_approval` call they make (`_approve_patch_approval`
+  has two — success and `apply_failed` branches, both threaded). The four route handlers
+  (`api_approve`, `api_reject`, `ui_approve`, `ui_reject`) all pass `identity.email or
+  "unknown"`. Verified with real HTTP round trips (`TestClient`, gh-call mocked out via a
+  `code_correction_patch`/`code_correction_pr` approval so no real `gh` binary is needed):
+  approve, reject, and the patch-approval resume path (`_approve_patch_approval`'s success
+  branch) each recorded `resolved_by`; the parent run's `initiated_by` was confirmed
+  unchanged after the resume (D4).
+- **Step 5 — rendered on Run Detail and Approvals.** `RunDetail.tsx` shows
+  `run.initiated_by ?? "unknown"` next to the started/completed timestamps; the existing
+  `AGENT_SECTIONS` loop now reads `context.metadata?.produced_by?.[section.key]` and renders
+  it as a small label next to the section heading when present, unlabeled otherwise (carried
+  forward, not produced this run). `Approvals.tsx` and the server-rendered
+  `templates/approvals.html` (task explicitly named both the SPA and the HTML template path)
+  both show `resolved_by` next to `resolved_at` when an approval is resolved. `types.ts`
+  gained `Run.initiated_by`/`Approval.resolved_by`.
+- **Step 6 — actor filter.** `GET /api/runs` gained an optional `actor` query param,
+  threaded into `db.list_runs` (`AND initiated_by = ?`/`%s`, same pattern as the existing
+  `status` filter) in both backends. `RunList.tsx` gained an actor `<select>` (options sourced
+  from the currently-loaded runs' distinct `initiated_by` values, not a new distinct-actors
+  endpoint — task's explicit instruction) that triggers a real refetch through the new query
+  param, same UX pattern the existing `status` dropdown already uses; also added an Actor
+  column to the run table itself, not required by the task text but directly serving the
+  spec's own Success Criteria ("every run answers who caused this without reading logs").
+
+**Evaluation criteria verified this session, with signal** (standalone scripts against a
+real `TestClient` + temp SQLite DB, not committed — K7 — plus `npx tsc --noEmit` and
+`npm run build`):
+
+- A run started through `POST /api/jobs` records `initiated_by` = the caller's
+  `identity.email` — verified (`local@localhost` in `local` mode, after the `get_identity`
+  fix above; without that fix this criterion could not have passed at all).
+- A local `agent-cli` run with git `user.email` configured records that email in both the
+  JSONL line and the `runs` row; unset records `"unknown"` — verified both cases directly
+  against `instrumentation.start_run_record` and `_resolve_initiated_by`.
+- `runs.initiated_by` is never an empty string or `null` where knowable — by construction,
+  every call site passes `identity.email or "unknown"` / `_resolve_initiated_by`'s fallback,
+  never a bare possibly-empty value.
+- Approving, rejecting, and the patch-approval resume path all record `resolved_by` —
+  verified for all three (see Step 4).
+- `GET /api/runs/{id}/context` shows `metadata.produced_by` mapping a field name to the
+  producing agent — verified with a hand-built context.
+- `GET /api/runs?actor=<value>` returns only matching runs; omitting the param is unchanged —
+  verified: two runs seeded with different `initiated_by`, `?actor=alice@example.com`
+  returned only Alice's, the unfiltered call returned both.
+- Resuming an approval never changes the parent run's `initiated_by` — verified directly
+  (`record_run_complete`'s `UPDATE` was already, and remains, silent on `initiated_by`; no
+  code path added touches it after `record_run_start`).
+- No PR-comment write path changed (D2) — verified: `git diff --stat` touches no file under
+  `agent_core/integrations/`, `agent_core/pipeline.py`, or `agent_monitoring/notifications.py`.
+- No tool/action-call-level attribution added (D3) — verified: `git diff --name-only` shows
+  no file under `agent_core/agents/` touched; the stamp exists only at the `cli.py` /
+  `ContextBus.metadata` level.
+- `uv run pytest` passes — 81 passed, confirmed above (also `npx tsc --noEmit` clean and
+  `npm run build` succeeds in `agent_monitoring/frontend/`).
+
+**Not verified — stated plainly:**
+
+- **No live browser was driven against the running app** — same limitation as every prior
+  phase-d session (no browser tool in this sandbox). The actor `<select>`'s refetch wiring
+  and the per-section `produced_by` label are verified only via `tsc`/`npm run build` plus
+  `TestClient`-level HTTP checks against the JSON contract, not a real click-through.
+- **`db_postgres.py`'s changes were not exercised against a live Postgres** this session —
+  mirror exactly `db_sqlite.py`'s signatures (same pattern every prior accessor pair in this
+  file follows, ADR 0007), but only the SQLite path ran end-to-end.
+
+**Decided by the user this session:** none — D1–D6 were already closed before this session
+started (a prior, uncommitted Mode A session had already written the task file). The only
+in-session finding was the `identity.email` gap above, which was a bug fix required to make
+the task's own stated contract true, not a product decision.
+
+**Files touched:** `agent_monitoring/migrations/versions/0005_actor_attribution.py` (new),
+`agent_monitoring/history.py`, `agent_monitoring/instrumentation.py`,
+`agent_monitoring/db_sqlite.py`, `agent_monitoring/db_postgres.py`, `agent_monitoring/api.py`,
+`agent_core/orchestrator.py`, `agent_core/cli.py`,
+`agent_monitoring/frontend/src/types.ts`, `agent_monitoring/frontend/src/api.ts`,
+`agent_monitoring/frontend/src/pages/RunDetail.tsx`,
+`agent_monitoring/frontend/src/pages/Approvals.tsx`,
+`agent_monitoring/frontend/src/pages/RunList.tsx`, `agent_monitoring/templates/approvals.html`.
+
+**Docs reconciled** (per the `docs_sync` hook's section list for every edited file):
+[docs/constitution/product/map/04-data-contracts.md](../constitution/product/map/04-data-contracts.md)
+§§ 2 (`metadata` keys — new `produced_by` row) and 3 (Relational schema — the three new
+columns, a new paragraph documenting this spec's build), the spec's own Status line, Planned
+Scope table, and Success Criteria checkboxes (now ✅ Built),
+[docs/constitution/specs/README.md](../constitution/specs/README.md) (row now ✅ Built), this
+file, and [docs/status/not-built.md](not-built.md) (dated append-note on the Product Surfaces
+row). Checked `docs/architecture/05-building-block-view.md` § Level 2a/2b,
+`docs/architecture/08-crosscutting-concepts.md` §§ Run history and audit trail / Job
+orchestration, `docs/constitution/product/map/01-feature-map.md` §§ F4/F8/F10, `map/02-module-graph.md`
+§§ Layers/Edge table/fan-in, `docs/constitution/product/guardrails.md` § Always Do, and
+`docs/status/backend-ui.md` — none named a concrete fact (a count, a signature, a "not built"
+claim) this session's additive columns and threaded parameters made false, and the
+`docs_sync` hook did not point at `backend-ui.md` for any file this session touched, so all
+left unchanged.
+
+**Phase-d/03 is now fully complete.** Next spec per runbook.md: phase-d/04 (Workspace Shell &
+Navigation) — Mode A decision session first, per the runbook's "Specs 02–09" section (only
+D3/D4 remain open there per the phase-d/01 task 03 entry above).
+
+## 2026-08-23 — phase-d/04 Mode A: decisions closed, task files written
+
+D1 (server-rendered pages), D3 (`session` entity), D4 (org switcher) — the three genuinely open
+local decisions left after the roots and the earlier D2/D5/D6/D7 pass — were closed with the user.
+D1 resolved to **retire, SPA only**, recorded as [ADR 0021](../decisions/0021-retire-server-rendered-ui-spa-only.md)
+(with an amendment note added to [ADR 0008](../decisions/0008-local-first-distribution-via-claude-code-plugin.md),
+narrowing but not superseding its local-first guarantee for the agent platform itself). D3 resolved
+to **reserve `session` as a first-class entity now**, no UI until spec 09. D4 resolved to **org
+switcher in the shell**, matching spec 01's existing multi-org membership model. Spec plan's Status
+line flipped to "decisions closed"; a **Start here** section added. Two `tasks/` files written,
+split like spec 01's task 01 (backend plumbing, then the dependent frontend rebuild) because task
+02's frontend scope is comparably large to spec 03's single task: `01-org-switch-route-and-retire-
+server-pages.md` (backend only) and `02-entity-model-nav-and-shared-states.md` (frontend shell,
+depends on 01). Writing task 01 surfaced that D4 isn't satisfiable by a URL change alone —
+`identity.org_id` is baked into the session cookie/PAT at mint time — so the spec plan's API
+Contract was amended from "no new routes" to name the one route this requires
+(`POST /api/session/switch-org`).
+
+## 2026-08-23 — phase-d/04 task 01: org-switch route & server-page retirement — Steps 1–5 done, verified
+
+**Test baseline before this session's edits: `uv run pytest` → 81 passed** (matches the count the
+spec's Start here section names).
+
+- **Step 1 — `POST /api/session/switch-org`.** New route in `agent_monitoring/api.py`, placed after
+  `api_update_org`. Rejects (`403`) unless `identity.auth_source == "cookie"` — a bearer PAT is
+  already minted per-org (phase-d/07's model) and `local` mode has exactly one org, so both are
+  out of scope by construction, not silently no-op'd. Reuses `_require_org_membership` (404 for a
+  nonexistent org, 403 for one the caller isn't a member of) before minting anything. Re-mints both
+  the session and CSRF cookies the same way `auth_callback` does at first sign-in. A shared
+  `_me_payload(conn, identity, org_id=None)` helper was factored out of `api_me` so the switch
+  route's response body and `GET /api/me`'s are the same representation, not two.
+- **Steps 2–4 — server-rendered pages retired.** Deleted `GET /`, `GET /runs/{run_id}`,
+  `GET /approvals`, `POST /ui/approvals/{id}/approve|reject` and their now-dead
+  `require_csrf_form` dependency; deleted `agent_monitoring/templates/` (all four `.html` files)
+  and the `Jinja2Templates` setup/import/`TEMPLATES_DIR` constant. `GET /` now
+  `RedirectResponse(url="/app")`. Also dropped the now-dead `agent_monitoring = ["templates/*.html"]`
+  package-data line from `pyproject.toml`, and corrected a stale comment on the SPA mount block
+  that still described the retired "rollback path" reasoning.
+- **Step 5 — docs reconciliation.** `docs/status/backend-ui.md` (new dated entry — every earlier
+  entry describing the Jinja2 UI is now stale, not rewritten, per the append-only convention) and
+  `docs/constitution/product/map/05-surface-map.md` § *Web UI — SPA only* (renamed from *Server-
+  rendered UI and SPA*) updated. `docs/architecture/05-building-block-view.md`'s `agent_monitoring/`
+  tree and the `api.py`/`frontend/src/` table rows updated (`docs_sync` hook's flagged set); the
+  other three flagged sections (`03-context-and-scope.md`, `07-deployment-view.md`,
+  `08-crosscutting-concepts.md`) don't name the retired routes specifically and needed no edit.
+
+**Test suite update, not part of the task's numbered steps but required by the deletion:** six
+`test_ui_*` tests in `tests/agent_monitoring/test_api.py` exercised the now-deleted routes and were
+removed (dead tests for deleted functionality, not new test authorship — K7 doesn't apply to
+deleting coverage for code that no longer exists). No replacement test was added for the new
+`switch-org` route or the `/` redirect, per K7 (adding tests needs asking first) and this repo's
+standing preference for ad-hoc verification scripts over committed tests when the task itself
+doesn't call for new coverage.
+
+**Evaluation criteria verified this session, with signal** (a standalone script, not committed —
+K7 — built on a hand-minted `hosted`-mode session cookie, no real IdP needed, same approach task
+03's session used for its hosted-mode checks):
+
+- `GET /` redirects to `/app` (307); `GET /runs/nope` and `GET /approvals` (no `/api` prefix) both
+  404 — the routes are gone, not just unlinked.
+- `agent_monitoring/templates/` no longer exists; `grep -r Jinja2Templates agent_monitoring/`
+  returns nothing.
+- A cookie session for a user in two orgs: `POST /api/session/switch-org` to the second org returns
+  `200`, the **new** cookie decodes to the second org's id (`auth.decode_session_token`), and a
+  subsequent `GET /api/me` with the new cookie confirms it.
+- The same call to an org the caller isn't a member of → `403`; to a nonexistent org id → `404`;
+  missing `X-CSRF-Token` → `403`; called with a bearer PAT (fresh client, no session cookie in the
+  jar) → `403` naming that PATs don't switch this way; called in `local` mode → `403`.
+
+**Test count after this session: `uv run pytest` → 74 passed** (81 baseline − 6 dead UI tests
+removed − 1 net, since one `test_ui_run_detail_missing_404` coincidentally still passed against the
+new 404 before removal; 81 − 7 removed = 74, matches exactly).
+
+**Not started this session:** task 02 (frontend shell — `/orgs/:orgId/...` routing, four-location
+nav, org switcher UI, shared loading/empty states, pending-work badge, extension-rule doc links).
+Task 01's own "session split" note names this as the natural stopping point — task 02 is a separate,
+comparably-sized frontend session that depends on this one's route existing. **Next session starts
+at task 02**, `docs/constitution/specs/phase-d/04-workspace-shell-and-navigation/tasks/02-entity-
+model-nav-and-shared-states.md`, starting with its own ⚠️ Before-you-start block and re-checking the
+`uv run pytest` baseline (74) plus `npx tsc --noEmit`/`npm run build` in `frontend/`.
+
+## 2026-08-23 — phase-d/04 task 02: entity model, four-location nav, org-scoped routes & shared states — Steps 1–6 done, verified; spec 04 complete
+
+**Test baseline before this session's edits: `uv run pytest` → 74 passed** (matches task 01's
+close-out count exactly).
+
+- **Step 1 — entity model.** `Session` (id, run_id, created_at — placeholder per D3) added to
+  `types.ts`; no other new types needed, per the task's own note that `Run`/`Approval`/`AgentCard`/
+  `Org`/`OrgMember` already match the model closely enough.
+- **Step 2 — org-scoped routes.** `App.tsx` restructured: `/` redirects to `/orgs/{me.org_id}/`; a
+  new `/orgs/:orgId` layout route (`OrgShell`) wraps `index` (Dashboard/Activity), `runs`,
+  `runs/:runId`, `approvals`, `agents`, `agents/:name`, `settings`, and `sessions/:sessionId`
+  (placeholder, no backing route). `OrgShell` compares the URL's `:orgId` to `identity.org_id` on
+  mount; on mismatch it calls the new `api.ts::switchOrg` (task 01's `POST /api/session/switch-org`)
+  and, on success, does a **full reload** to `/app/orgs/{orgId}/` rather than an in-place refetch
+  (Before-you-start #5's explicit guidance) — the same reload path the nav switcher (step 3) uses.
+  A 403 from the switch renders `ErrorState`, not a blank page. Every internal link that named an
+  entity (`RunList` → `RunDetail`, `Agents`/`AgentDetailPage` → runs/agents) now carries the current
+  `:orgId`.
+- **Step 3 — nav restructure + org switcher.** `Nav.tsx` rebuilt to exactly four `NavLink`s (Inbox →
+  `/approvals`, Activity → index, Agents, Settings), replacing the old five flat links
+  (Dashboard/Runs/Approvals/Agents/Settings — Dashboard and Runs both fold under Activity, matching
+  Before-you-start #4; no component file was renamed). The org name display becomes a `<select>`
+  when `identity.orgs.length > 1` (plain text for the single-org case, confirmed live in local
+  mode), calling `switchOrg` on change and reloading to the new org's root on success.
+- **Step 4 — shared states.** New `components/Loading.tsx` and `components/EmptyState.tsx`
+  (message-prop `<p>`s reusing the existing `.empty-state`/new `.loading-state` CSS classes); wired
+  into every inline `"Loading…"`/ad-hoc empty-list string across `Dashboard`, `RunList`,
+  `RunDetail`, `Approvals`, `Agents` (both the list and detail views), and `Settings` (all three
+  data-backed sections) — including table-embedded rows (`<td><Loading/></td>` etc.), which the
+  Before-you-start block didn't name individually but the eval criterion's grep covers. Also fixed
+  `Settings.tsx`'s `CreateOrgControl` copy, which still said "there's no way to switch into it
+  yet — org switching isn't built"; it now points at the nav switcher this session added.
+  `ErrorState.tsx` itself was not touched, per the task's explicit instruction.
+- **Step 5 — pending-work badge.** `Nav.tsx` fetches `GET /api/stats` independently (re-fetched on
+  `identity.org_id` change) and renders `stats.pending_approvals` as a `.nav-badge` count on the
+  Inbox link; `0`/absent renders no badge (`!!pendingApprovals &&` guard), verified live with zero
+  approvals. No new backend field — reuses the existing org-scoped `pending_approvals`.
+- **Step 6 — extension rule pointer.** The rule text itself already lived in the spec plan's
+  Contracts section (written when the decisions closed). Added a one-line "Where this screen goes"
+  pointer, naming Inbox/Activity per each spec's own shape, to the three not-yet-scheduled Phase
+  2–4 specs that explicitly raise a screen-placement question:
+  [phase-2/04](../constitution/specs/phase-2/04-spec-approval-ui/spec-plan.md) (Inbox, a
+  `feature_spec` approval type), [phase-3/04](../constitution/specs/phase-3/04-frontend-error-digest/spec-plan.md)
+  and [phase-4/01](../constitution/specs/phase-4/01-architecture-compliance-audit/spec-plan.md)
+  (Activity, since a digest/report isn't a decision — their own shared "inbox vs. own surface"
+  open question is unaffected, just now scoped to stay inside the four locations).
+
+**Evaluation criteria verified this session, with signal** (a temporary local-mode server —
+`agent_monitoring/api.py::create_app`, not committed, scratch DB — plus headless
+`google-chrome --dump-dom`, since no browser-automation tool was available in this environment):
+
+- Every route rendered its existing page content at the new `/orgs/:orgId/...` shape: `/`,
+  `/orgs/local/`, `/orgs/local/runs`, `/orgs/local/approvals`, `/orgs/local/agents`,
+  `/orgs/local/agents/pr_review`, `/orgs/local/settings`, `/orgs/local/sessions/abc` (placeholder)
+  all confirmed via rendered DOM.
+- `/orgs/nope` (not a member) renders `ErrorState`'s 403 view (`<h2>You don't have access</h2>`),
+  not a blank page — confirmed live, exercising `OrgShell`'s switch-then-403 path end to end.
+- `grep -c "<NavLink" Nav.tsx` → 4.
+- `grep -rn "Loading…\|empty-state\">"` over `pages/`/`components/` (excluding the two new shared
+  components) → no matches.
+- Zero-pending-approvals renders no Inbox badge, confirmed live.
+- `npx tsc --noEmit` and `npm run build` (frontend/) both clean.
+- `uv run pytest` → **74 passed**, unchanged (no backend code touched this session).
+
+**Not verified this session, stated explicitly:**
+- The org-switch **success** path (switching to a second org one *is* a member of) and the org
+  switcher `<select>`'s live rendering with 2+ orgs — local mode has exactly one org by
+  construction, and standing up hosted mode (OIDC) plus a multi-org membership fixture was out of
+  reach with the tools available this session. Verified by code review and `tsc`/build only; the
+  single-org branch (no `<select>`, plain org name) was confirmed live.
+- The IDE status bar showing the same pending-work count — `vscode_extension/` has no HTTP client
+  yet ([spec 07](../constitution/specs/phase-d/07-vscode-surface-parity/spec-plan.md)), matching
+  what task 02's own Before-you-start block already named as out of reach this session.
+
+**Docs reconciled** (`docs_sync` hook's flagged set plus the spec's own close-out requirements):
+`docs/constitution/product/map/05-surface-map.md` § *Web UI* (new subsection on the SPA's
+client-side routing shape) and `docs/constitution/product/map/04-data-contracts.md` (corrected a
+now-false sentence claiming Settings still sat behind a flat nav). Task 02's own Evaluation
+Criteria checkboxes and the spec plan's Status line (→ built) and Success Criteria were updated in
+place. `docs/constitution/specs/README.md`'s phase-d/04 row flipped to built.
+
+**Stray issue caught and reverted, not part of this task's diff:** an earlier attempt to stand up
+the verification server with `db_path=None` wrote migration state into the repo's real
+`data/agent_monitoring.db` before the script was corrected to use a scratch path; `git checkout --
+data/agent_monitoring.db` reverted it before anything was staged.
+
+**Next session:** phase-d/01, 02, 03, and 04 are now all built. 05–09 are still forward specs with
+no decisions closed and no task files (Mode A). The next spec session should close decisions for
+one of those (start with whichever the direction-wedge log names next) or pick up a Mode B task
+elsewhere in the repo if one exists.
+
+### Phase D spec 06 — task 01, Step 1 only (2026-08-23)
+
+**Mode A (decisions) completed first, same session:** all six decisions closed (D1 already resolved;
+D2–D6 closed this session), [ADR 0022](../decisions/0022-feature-dossier-ratification-narrows-r3-for-onboarding-first-run.md)
+written (D5 narrows root decision R3 for the Feature Dossier ratification flow only), spec-plan.md
+rewritten (Status → decisions closed), `decisions-required.md` and `direction-wedge.md` updated,
+`tasks/01` and `tasks/02` written. See `direction-wedge.md`'s own 2026-08-23 entry for the full D2–D6
+text and D5's scope (which sections/personas are in play).
+
+**Mode B started on `tasks/01`, Step 1 only** — the ephemeral-clone-and-index mechanism, deliberately
+stopped there rather than continuing into Steps 2–6 this session, because Step 1 surfaced two real
+findings that changed the task file mid-implementation (Spec Lock: stop, ask, update spec — done both
+times, both confirmed by the user before proceeding):
+
+1. **`agent-cli deploy`/`bootstrap_repo.py` turned out to be Phase 0's guinea-pig test-fixture
+   pipeline, not general onboarding** — it forks the target repo to the *operator's own* GitHub
+   account, hardcodes a specific developer's git identity into commits, and deliberately injects a
+   synthetic breaking change. None of that is reusable for onboarding a real connected org's repo.
+   What *is* reusable, unchanged: `generate_codebase_map()` and `generate_product_constitution()`
+   (`bootstrap_repo.py`), already generic over a plain `clone_dir`. Corrected spec-plan.md's
+   Contracts section and task 01's Before-you-start #1 to say so before writing any code.
+2. **`codebase-memory-mcp` has no per-invocation DB-path flag** — D2's "isolated per-run instance" is
+   achieved by overriding `$HOME` for the subprocess (confirmed via `strings` on the installed
+   binary, then live). A further live-only finding: a fresh override `$HOME` fails `list_projects`
+   hard ("cannot read cache directory") because the binary doesn't create
+   `$HOME/.cache/codebase-memory-mcp` itself — fixed by having `run_tool()` pre-create that directory
+   whenever `home_override` is set.
+
+**Built and verified this session, with real signal (not self-report):**
+- `scripts/codebase_memory_to_codebase_map.py`: `--home-override` flag; `run_tool`/`find_project`/
+  `rows`/`build_map`/`main()` all thread it through; the server-liveness guard is skipped when it's
+  set (a fresh override `$HOME` provably has no live server holding its DB open).
+- `scripts/bootstrap_repo.py::generate_codebase_map()` gained an optional `home_override` passthrough
+  — its own Phase-0 caller (`main()`) never sets it, unchanged behavior confirmed by inspection (not
+  re-run live this session — no code path changed for the no-override case beyond an added `if`).
+- New `agent_core/agents/onboarding.py::RepoOnboarder` — plain `git clone --depth 1` (no fork), calls
+  the map script with an isolated `$HOME`, returns map summary + full JSON, deletes both temp dirs in
+  `finally` (win or fail).
+- New `agent-cli onboard-repo --repo-url <url> [--scan-root]` (`cli.py::cmd_onboard_repo`).
+- **Live end-to-end run against the real binary** (background job, ~1 min): a 1-file local repo
+  cloned, indexed under an isolated temp `$HOME`, `codebase-map.json` produced correctly (1 file, 0
+  edges/endpoints/entities — correct for the fixture); confirmed after the run that the temp `$HOME`'s
+  `.cache/codebase-memory-mcp/*.db` held the project and the **real** `$HOME`'s `list_projects` never
+  saw it — D2's isolation claim is not just plausible, it's demonstrated.
+- `tests/agent_core/test_onboarding.py` (3 tests, user confirmed adding tests was OK per K7 before
+  writing them): clone→map→cleanup happy path, cleanup-on-failure, clone-failure error path. All
+  mocked at the `_generate_map` boundary (fast, no binary/network dependency) — the binary-level
+  claim above was verified separately, live, not by these tests.
+- `uv run pytest`: **74 → 77 passed** (74 inherited from spec 04's close-out, +3 new).
+
+**Docs reconciled this checkpoint** (docs_sync hook's flagged set, the parts actually touched by this
+step): `docs/constitution/product/map/04-data-contracts.md` §6 (`--home-override` mechanism, the
+cache-dir caveat), `docs/constitution/product/map/01-feature-map.md` (new F7b row, marked 🟡
+in-progress — only Step 1 exists). Not yet touched: `05-surface-map.md`, `02-module-graph.md`,
+`knowledge-architecture.md`, `product-rules.md`, `skills-handbook.md` §S7, and the architecture docs
+docs_sync also flagged for `cli.py` — deferred to this task's own close-out once Steps 2–6 land,
+matching how spec 04's session reconciled once at the end rather than per-step; flagging here so it
+isn't lost.
+
+**Not done, stated plainly:** `tasks/01` Steps 2–6 (onboarding API route + job wiring, per-step
+progress persistence + new Alembic revision, checklist endpoint, connect/checklist UI, product-rules
+bootstrap UI) and all of `tasks/02` (the Feature Dossier/ratification flow, D5/D6, ADR 0022's actual
+build-out). This was one checkpoint of a ten-step, two-task-file spec — stopped here deliberately
+rather than pushing further steps through unverified in the same sitting (CLAUDE.md §2.3: "verify
+each checkpoint... do not start the next step until the current one's criteria are met").
+
+**Next session starts at:** `tasks/01` Step 2 (`POST /api/orgs/{id}/repos/{repo_id}/onboard` calling
+`enqueue_job(action="onboard-repo", ...)`) — `JobWorkerPool._run_job` already runs arbitrary
+`agent-cli` subcommands as jobs (`agent_core/orchestrator.py:203`), so this should be a small route,
+not new orchestrator machinery. Re-check the Alembic chain (currently ends at
+`0005_actor_attribution`) before adding the per-step-progress migration in Step 3.

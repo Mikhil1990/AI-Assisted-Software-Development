@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { fetchAgent, fetchAgents, setAgentEnabled } from "../api";
 import ErrorState from "../components/ErrorState";
+import Loading from "../components/Loading";
+import EmptyState from "../components/EmptyState";
 import StatusBadge from "../components/StatusBadge";
 import { useIdentity } from "../identity";
 import type { AgentCard, AgentDetail } from "../types";
@@ -31,7 +33,7 @@ function AgentTile({ agent, onToggled }: { agent: AgentCard; onToggled: (a: Agen
     <div className="card agent-tile">
       <div className="agent-tile-header">
         <h2>
-          <Link to={`/agents/${agent.name}`}>{agent.name.replace(/_/g, " ")}</Link>
+          <Link to={`/orgs/${identity.org_id}/agents/${agent.name}`}>{agent.name.replace(/_/g, " ")}</Link>
         </h2>
         <label className="agent-toggle">
           <input type="checkbox" checked={agent.enabled} disabled={busy} onChange={handleToggle} />
@@ -48,7 +50,7 @@ function AgentTile({ agent, onToggled }: { agent: AgentCard; onToggled: (a: Agen
           {agent.architecture_blocks_link ? <code>{agent.architecture_blocks_link}</code> : "no architecture page yet"}
         </span>
         {agent.hitl_rows.length > 0 && <span className="hint">HITL rows: {agent.hitl_rows.join(", ")}</span>}
-        <Link to={`/runs?action=${agent.name}`} className="hint">
+        <Link to={`/orgs/${identity.org_id}/runs?action=${agent.name}`} className="hint">
           Recent runs →
         </Link>
       </div>
@@ -81,7 +83,9 @@ export default function Agents() {
       <h1>Agents</h1>
       {error ? <ErrorState error={error} /> : null}
       {loading ? (
-        <p>Loading…</p>
+        <Loading />
+      ) : agents.length === 0 ? (
+        <EmptyState message="No agents registered yet." />
       ) : (
         <div className="agent-grid">
           {agents.map((a) => (
@@ -94,6 +98,7 @@ export default function Agents() {
 }
 
 export function AgentDetailPage() {
+  const identity = useIdentity();
   const { name } = useParams<{ name: string }>();
   const [agent, setAgent] = useState<AgentDetail | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -109,7 +114,7 @@ export function AgentDetailPage() {
       .finally(() => setLoading(false));
   }, [name]);
 
-  if (loading) return <p>Loading…</p>;
+  if (loading) return <Loading />;
   if (error) return <ErrorState error={error} />;
   if (!agent) return null;
 
@@ -130,7 +135,7 @@ export function AgentDetailPage() {
       <h2>Recent runs</h2>
       <div className="card">
         {agent.recent_runs.length === 0 ? (
-          <p className="empty-state">No runs recorded yet.</p>
+          <EmptyState message="No runs recorded yet." />
         ) : (
           <table>
             <thead>
@@ -145,7 +150,7 @@ export function AgentDetailPage() {
               {agent.recent_runs.map((run) => (
                 <tr key={run.run_id}>
                   <td>
-                    <Link to={`/runs/${run.run_id}`}>{run.repo}</Link>
+                    <Link to={`/orgs/${identity.org_id}/runs/${run.run_id}`}>{run.repo}</Link>
                   </td>
                   <td>{run.pr_number ? `#${run.pr_number}` : "—"}</td>
                   <td>

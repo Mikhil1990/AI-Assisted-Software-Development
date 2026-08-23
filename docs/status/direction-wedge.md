@@ -240,3 +240,72 @@ appear, including `pr_review` and `deployment`, not only the six named in
 visible on the card, read-only, sourced from `load_config()`). D2 and D3 were already resolved in an
 earlier pass. One `tasks/01` file written covering all six implementation-plan steps. **Spec 02 is
 buildable; 03, 04, 05, 06, 07, 08, 09 are not.**
+
+### Phase D spec 03 decisions closed (2026-08-23)
+
+[03 — Actor Chain & Attribution Trail](../constitution/specs/phase-d/03-actor-chain-and-attribution/spec-plan.md)
+is now decision-complete: D2 (attribution stays **internal-only** — the human → agent chain is
+visible on the run detail UI and in the JSONL trail, but outward PR comments are unchanged;
+Implementation Plan step 6 and Planned Scope item 6 are dropped), D3 (chain depth is **run → agent
+only** — an actor stamp on each `ContextBus` result, no tool/action-call-level instrumentation;
+Planned Scope item 3 is out of scope), D4 (a resumed run **keeps its original `initiated_by`**; the
+resumer is captured separately via the pre-existing `approvals.resolved_by` field, matching the
+spec's "attribution is append-only" contract and the boundary-capture invariant — no mid-run "who is
+the current user" lookup). D1 and D5 were already resolved in an earlier pass. One incidental
+naming collision this spec's Data Changes section had flagged against
+[product/dashboard-spec.md](../../product/dashboard-spec.md) (`resolved_by` vs. `decided_by`+
+`persona`) is now moot — [ADR 0018](../decisions/0018-phase-d-four-location-nav-supersedes-dashboard-spec.md)
+supersedes that document in full — and recorded as D6: the column is `resolved_by`, no `persona`
+column ships from this spec.
+
+One `tasks/01` file written covering Implementation Plan steps 1–5 and 7 (step 6 dropped per D2).
+The task's Before-you-start block spells out the one piece of real design work this spec needed: a
+hosted run's initiating human is known at `POST /api/jobs` (`agent_monitoring/api.py:713`) but the
+run itself starts later, in a different process (`JobWorkerPool._run_job`,
+`agent_core/orchestrator.py:203`) with no live `Identity` — so the actor has to be persisted onto the
+`jobs` row and passed down as an explicit `--initiated-by` CLI flag, never re-resolved mid-run.
+**Spec 03 is buildable; 04, 05, 06, 07, 08, 09 are not.**
+
+### Phase D spec 04 decisions closed (2026-08-23)
+
+[04 — Workspace Shell & Navigation Model](../constitution/specs/phase-d/04-workspace-shell-and-navigation/spec-plan.md)
+is now decision-complete: D1 (**retire the server-rendered pages** — `GET /`, `GET /runs/{run_id}`,
+`GET /approvals`, `POST /ui/approvals/{id}/approve|reject`, and `agent_monitoring/templates/` are
+removed; the SPA becomes the only web UI, since carrying both through the four-location shell and
+every screen queued behind it in Phases D/2/3/4 doubles the cost of each one — recorded as
+[ADR 0021](../decisions/0021-retire-server-rendered-ui-spa-only.md), which narrows but does not
+supersede [ADR 0008](../decisions/0008-local-first-distribution-via-claude-code-plugin.md)'s
+local-first guarantee for the agent platform itself), D3 (`session` is **reserved as a first-class
+entity now**, with its deep-link scheme declared, even though [09](../constitution/specs/phase-d/09-session-and-org-context-memory/spec-plan.md)
+isn't scheduled — no UI ships for it until 09 lands), and D4 (**org switcher in the shell**, matching
+spec 01's existing multi-org membership model — `GET /api/me` already returns a plural `orgs` list and
+users join additional orgs via Settings invites). D2, D5, D6, D7 were already resolved in an earlier
+pass. One `tasks/01` file written covering the eight Implementation Plan steps (including the two D1/D4
+resolutions added). **Spec 04 is buildable; 05, 06, 07, 08, 09 are not.**
+
+### Phase D spec 06 decisions closed (2026-08-23)
+
+[06 — Onboarding & First-Run Experience](../constitution/specs/phase-d/06-onboarding-and-first-run/spec-plan.md)
+is now decision-complete: D2 (server-side map generation is an **isolated per-run
+`codebase-memory-mcp` instance**, scoped to ADR 0015's ephemeral cache pod — never the shared,
+single-writer dev-machine DB), D3 (product rules are **optional, with a visible quality warning** —
+matching the spec's own "degrade, don't block" contract), D4 (**no in-product demo repo** in this
+spec — the `dotnet/eShop` fork stays a phase-0 dev fixture), D6 (staleness policy is **re-index on
+webhook push, plus manual** — no scheduled cron, reusing the existing `GitHubWebhookHandler`). D1 was
+already resolved.
+
+D5 (what the guided first run is) resolved to something larger than originally scoped: the guided
+first run **opens a Feature Dossier** — the change-set-against-a-baseline object from
+[vision/spec-ontology.md](../vision/spec-ontology.md) — and runs the six built agents against it,
+amending only the arc42 sections a built agent actually drafts or evidences (01, 03, 12, 11, 10),
+closing on a Business Stakeholder go/no-go. This required **narrowing root decision R3** ("no roles
+in v1") for the ratification gates on this one flow, recorded as
+[ADR 0022](../decisions/0022-feature-dossier-ratification-narrows-r3-for-onboarding-first-run.md) —
+R3 stands unchanged everywhere else. The fuller spec-ontology.md machinery (Architect /
+Security-Compliance / SRE-Ops / Customer-Success personas, sections 02/04/06/08/09, the
+`Section`/correspondence/staleness graph) stays vision-layer and out of scope.
+
+One `tasks/` set written covering the ten Implementation Plan steps (onboarding-as-a-job, per-step
+progress, checklist endpoint and UI, product-rules bootstrap, the `approvals` schema extension and
+new gate types, dossier open + agent sequencing, dossier + ratification UI, webhook-driven
+re-indexing, next-steps handoffs). **Spec 06 is buildable; 05, 07, 08, 09 are not.**

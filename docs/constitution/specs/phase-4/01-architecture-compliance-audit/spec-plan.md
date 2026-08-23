@@ -5,6 +5,12 @@
 **Depends on:** Phase 0 Spec 03 (product constitution), Phase 1 Spec 01 (codebase map), [03-scheduled-audit-runner](../03-scheduled-audit-runner/spec-plan.md)
 **Status:** ❌ Not built — forward spec
 
+**Where this screen goes:** [phase-d/04](../../phase-d/04-workspace-shell-and-navigation/spec-plan.md)'s
+extension rule — a compliance report is a run type in **Activity**, not a decision, so not
+Inbox, and never a fifth top-level location. Settle the inbox-vs-own-surface question (§
+Decisions Required #3, shared with [phase-3/04](../../phase-3/04-frontend-error-digest/spec-plan.md))
+within that constraint.
+
 ---
 
 ## Problem

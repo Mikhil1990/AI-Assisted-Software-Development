@@ -12,6 +12,8 @@ import {
   revokeApiToken,
 } from "../api";
 import ErrorState from "../components/ErrorState";
+import Loading from "../components/Loading";
+import EmptyState from "../components/EmptyState";
 import { useIdentity } from "../identity";
 import type { ApiToken, MintedApiToken, OrgMember, RepoConnection } from "../types";
 
@@ -99,8 +101,7 @@ function CreateOrgControl() {
       </div>
       {created && (
         <p className="hint">
-          Created, and you&apos;re a member. There&apos;s no way to switch into it yet — org switching isn&apos;t
-          built (still open for a later spec).
+          Created, and you&apos;re a member. Use the org switcher in the top nav to switch into it.
         </p>
       )}
     </>
@@ -147,9 +148,9 @@ function MembersSection() {
       <h2>Members</h2>
       {error ? <ErrorState error={error} /> : null}
       {loading ? (
-        <p>Loading…</p>
+        <Loading />
       ) : members.length === 0 ? (
-        <p className="empty-state">No members yet.</p>
+        <EmptyState message="No members yet." />
       ) : (
         <table>
           <thead>
@@ -240,9 +241,9 @@ function ReposSection() {
       <h2>Connected repos</h2>
       {error ? <ErrorState error={error} /> : null}
       {loading ? (
-        <p>Loading…</p>
+        <Loading />
       ) : repos.length === 0 ? (
-        <p className="empty-state">No repos connected yet.</p>
+        <EmptyState message="No repos connected yet." />
       ) : (
         <table>
           <thead>
@@ -377,9 +378,9 @@ function TokensSection() {
       )}
 
       {loading ? (
-        <p>Loading…</p>
+        <Loading />
       ) : tokens.length === 0 ? (
-        <p className="empty-state">No tokens minted yet.</p>
+        <EmptyState message="No tokens minted yet." />
       ) : (
         <table>
           <thead>

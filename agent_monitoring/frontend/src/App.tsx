@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
-import { ApiError, fetchMe, loginUrl } from "./api";
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useParams } from "react-router-dom";
+import { ApiError, fetchMe, loginUrl, switchOrg } from "./api";
 import Nav from "./components/Nav";
 import ErrorState from "./components/ErrorState";
+import Loading from "./components/Loading";
 import { IdentityContext } from "./identity";
 import Agents, { AgentDetailPage } from "./pages/Agents";
 import Dashboard from "./pages/Dashboard";
@@ -26,6 +27,42 @@ function SignInScreen() {
       </div>
     </div>
   );
+}
+
+// Reserved entity (D3, spec 09) — the route exists so a later spec doesn't reshape
+// navigation, but nothing renders yet: there is no backing API route.
+function SessionPlaceholder() {
+  return <p className="empty-state">Sessions aren&apos;t available yet.</p>;
+}
+
+// The `:orgId` in the URL is a display/deep-link concern, never an independent
+// authorization boundary (task 02 Before-you-start #2) — it must always be kept in
+// sync with `identity.org_id`, the org the session is actually scoped to. A deep link
+// minted for a different org silently switches the session (if the caller is a member)
+// or renders permission-denied, rather than ever loading the wrong org's data.
+//
+// After a successful switch, a full reload (not a partial in-place refetch) picks up
+// the new org everywhere — the nav's org switcher relies on this same path (Before-you-
+// start #5).
+function OrgShell({ me }: { me: Me }) {
+  const { orgId } = useParams<{ orgId: string }>();
+  const mismatched = orgId !== undefined && orgId !== me.org_id;
+  const [switchError, setSwitchError] = useState<unknown>(null);
+
+  useEffect(() => {
+    if (!mismatched || !orgId) return;
+    switchOrg(orgId)
+      .then(() => {
+        window.location.href = `/app/orgs/${orgId}/`;
+      })
+      .catch(setSwitchError);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orgId, mismatched]);
+
+  if (switchError) return <ErrorState error={switchError} />;
+  if (mismatched) return <Loading />;
+
+  return <Outlet />;
 }
 
 export default function App() {
@@ -55,7 +92,7 @@ export default function App() {
   if (status === "loading") {
     return (
       <div className="app-shell">
-        <p>Loading…</p>
+        <Loading />
       </div>
     );
   }
@@ -70,22 +107,29 @@ export default function App() {
     );
   }
 
+  const identity = me as Me;
+
   return (
     // basename="/app" matches where agent_monitoring/api.py mounts this build
     // (StaticFiles at /app) — see vite.config.ts's `base` option for the asset-URL half
     // of the same requirement.
     <BrowserRouter basename="/app">
-      <IdentityContext.Provider value={me}>
+      <IdentityContext.Provider value={identity}>
         <div className="app-shell">
           <Nav />
           <Routes>
-            <Route path="/" element={<Dashboard />} />
-            <Route path="/runs" element={<RunList />} />
-            <Route path="/runs/:runId" element={<RunDetail />} />
-            <Route path="/approvals" element={<Approvals />} />
-            <Route path="/agents" element={<Agents />} />
-            <Route path="/agents/:name" element={<AgentDetailPage />} />
-            <Route path="/settings" element={<Settings />} />
+            <Route path="/" element={<Navigate to={`/orgs/${identity.org_id}/`} replace />} />
+            <Route path="/orgs/:orgId" element={<OrgShell me={identity} />}>
+              <Route index element={<Dashboard />} />
+              <Route path="runs" element={<RunList />} />
+              <Route path="runs/:runId" element={<RunDetail />} />
+              <Route path="approvals" element={<Approvals />} />
+              <Route path="agents" element={<Agents />} />
+              <Route path="agents/:name" element={<AgentDetailPage />} />
+              <Route path="settings" element={<Settings />} />
+              <Route path="sessions/:sessionId" element={<SessionPlaceholder />} />
+            </Route>
+            <Route path="*" element={<Navigate to={`/orgs/${identity.org_id}/`} replace />} />
           </Routes>
         </div>
       </IdentityContext.Provider>

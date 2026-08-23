@@ -104,8 +104,9 @@ def record_run_start(conn, record: AgentRunRecord) -> None:
             """
             INSERT INTO runs
                 (run_id, tenant_id, repo, pr_number, action, deployment_model,
-                 status, started_at, completed_at, error, report_chars, comment_action)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                 status, started_at, completed_at, error, report_chars, comment_action,
+                 initiated_by)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             ON CONFLICT (run_id) DO UPDATE SET
                 tenant_id = EXCLUDED.tenant_id,
                 repo = EXCLUDED.repo,
@@ -117,7 +118,8 @@ def record_run_start(conn, record: AgentRunRecord) -> None:
                 completed_at = EXCLUDED.completed_at,
                 error = EXCLUDED.error,
                 report_chars = EXCLUDED.report_chars,
-                comment_action = EXCLUDED.comment_action
+                comment_action = EXCLUDED.comment_action,
+                initiated_by = EXCLUDED.initiated_by
             """,
             (
                 record.run_id,
@@ -132,6 +134,7 @@ def record_run_start(conn, record: AgentRunRecord) -> None:
                 record.error,
                 record.report_chars,
                 record.comment_action,
+                record.initiated_by,
             ),
         )
     conn.commit()
@@ -192,12 +195,16 @@ def list_runs(
     status: Optional[str] = None,
     limit: int = 50,
     offset: int = 0,
+    actor: Optional[str] = None,
 ) -> List[dict]:
     query = "SELECT * FROM runs WHERE tenant_id = %s"
     params: List[object] = [org_id]
     if status:
         query += " AND status = %s"
         params.append(status)
+    if actor:
+        query += " AND initiated_by = %s"
+        params.append(actor)
     query += " ORDER BY started_at DESC LIMIT %s OFFSET %s"
     params.extend([limit, offset])
     with conn.cursor() as cur:
@@ -269,11 +276,17 @@ def get_approval(conn, org_id: str, approval_id: str) -> Optional[dict]:
     return dict(row) if row else None
 
 
-def resolve_approval(conn, approval_id: str, status: str, reason: Optional[str] = None) -> None:
+def resolve_approval(
+    conn,
+    approval_id: str,
+    status: str,
+    reason: Optional[str] = None,
+    resolved_by: Optional[str] = None,
+) -> None:
     with conn.cursor() as cur:
         cur.execute(
-            "UPDATE approvals SET status = %s, reason = %s, resolved_at = %s WHERE id = %s",
-            (status, reason, _now(), approval_id),
+            "UPDATE approvals SET status = %s, reason = %s, resolved_at = %s, resolved_by = %s WHERE id = %s",
+            (status, reason, _now(), resolved_by, approval_id),
         )
     conn.commit()
 
@@ -338,15 +351,23 @@ def get_stats(conn, org_id: str) -> dict:
 # Mirrors db_sqlite.py's job-queue functions exactly (see there for the fuller
 # docstrings) — same schema, same semantics, %s placeholders instead of ?.
 
-def create_job(conn, org_id: str, action: str, args_json: str, priority: int = 0, timeout_seconds: int = 1800) -> str:
+def create_job(
+    conn,
+    org_id: str,
+    action: str,
+    args_json: str,
+    priority: int = 0,
+    timeout_seconds: int = 1800,
+    initiated_by: Optional[str] = None,
+) -> str:
     job_id = str(uuid.uuid4())
     with conn.cursor() as cur:
         cur.execute(
             """
-            INSERT INTO jobs (job_id, tenant_id, action, args_json, status, priority, timeout_seconds, submitted_at)
-            VALUES (%s, %s, %s, %s, 'queued', %s, %s, %s)
+            INSERT INTO jobs (job_id, tenant_id, action, args_json, status, priority, timeout_seconds, submitted_at, initiated_by)
+            VALUES (%s, %s, %s, %s, 'queued', %s, %s, %s, %s)
             """,
-            (job_id, org_id, action, args_json, priority, timeout_seconds, _now()),
+            (job_id, org_id, action, args_json, priority, timeout_seconds, _now(), initiated_by),
         )
     conn.commit()
     return job_id

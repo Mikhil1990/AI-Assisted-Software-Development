@@ -113,15 +113,15 @@ those are answered.
 
 | # | Spec | Status |
 |---|------|--------|
-| 01 | [Accounts, Organizations & Repo Connections](phase-d/01-accounts-orgs-and-repo-connections/spec-plan.md) | ❌ Not built — **gates the rest of the phase**; closes the "no dashboard authentication" gap below |
-| 02 | [Agent Registry & Capability Card](phase-d/02-agent-registry-and-capability-card/spec-plan.md) | ❌ Not built — the six agents are invisible in-product today |
-| 03 | [Actor Chain & Attribution Trail](phase-d/03-actor-chain-and-attribution/spec-plan.md) | ❌ Not built — no run records who caused it; no approval records who decided |
+| 01 | [Accounts, Organizations & Repo Connections](phase-d/01-accounts-orgs-and-repo-connections/spec-plan.md) | ✅ Built 2026-08-23 — **gated the rest of the phase**; closed the "no dashboard authentication" gap below |
+| 02 | [Agent Registry & Capability Card](phase-d/02-agent-registry-and-capability-card/spec-plan.md) | ✅ Built 2026-08-23 — the six agents render as registry cards in `/agents` |
+| 03 | [Actor Chain & Attribution Trail](phase-d/03-actor-chain-and-attribution/spec-plan.md) | ✅ Built 2026-08-23 — `initiated_by`/`resolved_by`, per-agent `produced_by` stamps, actor filter |
 
 *D2 — the surface*
 
 | # | Spec | Status |
 |---|------|--------|
-| 04 | [Workspace Shell & Navigation Model](phase-d/04-workspace-shell-and-navigation/spec-plan.md) | ❌ Not built — the entity model and the four locations both surfaces render |
+| 04 | [Workspace Shell & Navigation Model](phase-d/04-workspace-shell-and-navigation/spec-plan.md) | ✅ Built 2026-08-23 — the entity model and the four locations both surfaces render |
 | 05 | [Command Center — Multi-Run Fleet View](phase-d/05-command-center-fleet-view/spec-plan.md) | ❌ Not built — surface over the built orchestrator; blocked behind the "nothing submits to the job queue" gap |
 | 06 | [Onboarding & First-Run Experience](phase-d/06-onboarding-and-first-run/spec-plan.md) | ❌ Not built — every onboarding step exists; none is sequenced or observable |
 

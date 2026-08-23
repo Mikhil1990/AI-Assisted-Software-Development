@@ -72,18 +72,30 @@ def resolve_binary(explicit: Optional[str]) -> str:
     )
 
 
-def run_tool(binary: str, tool: str, timeout: int = 1800, **flags: str) -> Any:
+def run_tool(binary: str, tool: str, timeout: int = 1800, home_override: Optional[str] = None, **flags: str) -> Any:
     """Run one `codebase-memory-mcp cli <tool>` call and return its parsed JSON result.
 
     The binary writes progress lines (`level=info msg=...`) to the same stream, so the
     result is the last line that parses as JSON.
+
+    `home_override`, when set, runs the subprocess with `HOME` pointed at that directory —
+    the binary resolves its cache root relative to `$HOME` (confirmed against the installed
+    binary: `~/.cache/codebase-memory-mcp`), so this is how a caller gets an isolated,
+    per-invocation store instead of the real `$HOME`'s shared one (see phase-d/06 Verified
+    Decision D2). The binary does not create that cache directory itself — a fresh `$HOME`
+    with nothing under it fails `list_projects` with "cannot read cache directory" instead
+    of returning an empty list (confirmed live), so this pre-creates it every call.
     """
     cmd = [binary, "cli", tool]
     for key, value in flags.items():
         if value is None:
             continue
         cmd += ["--" + key.replace("_", "-"), str(value)]
-    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    env = None
+    if home_override:
+        Path(home_override, ".cache", "codebase-memory-mcp").mkdir(parents=True, exist_ok=True)
+        env = {**os.environ, "HOME": home_override}
+    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=env)
     for line in reversed((proc.stdout or "").strip().splitlines()):
         try:
             return json.loads(line)
@@ -101,6 +113,12 @@ def server_running(binary: str) -> bool:
     Indexing from here while a server is live gives the SQLite graph two writers and
     corrupts it — the failure ADR 0010 records. `cli ...` calls carry extra argv, so an
     exact full-cmdline match identifies servers only.
+
+    This check is process-table-wide, not `$HOME`-scoped — it cannot tell an isolated
+    `home_override` run apart from a server on the real `$HOME`'s DB. Callers using
+    `home_override` skip this check entirely (see `main()`): a freshly created, per-job
+    `$HOME` has no DB yet for any server to hold open, so the collision this guards
+    against is provably impossible there.
     """
     try:
         proc = subprocess.run(["pgrep", "-x", "-f", binary], capture_output=True, text=True, timeout=5)
@@ -109,9 +127,9 @@ def server_running(binary: str) -> bool:
         return True                      # cannot tell -> assume yes and refuse to index
 
 
-def find_project(binary: str, repo_path: Path) -> Optional[str]:
+def find_project(binary: str, repo_path: Path, home_override: Optional[str] = None) -> Optional[str]:
     # Cold start plus lock contention with a running server can make even a listing slow.
-    listing = run_tool(binary, "list_projects", timeout=300)
+    listing = run_tool(binary, "list_projects", timeout=300, home_override=home_override)
     target = str(repo_path.resolve())
     for project in listing.get("projects", []):
         if str(Path(project.get("root_path", "")).resolve()) == target:
@@ -119,13 +137,13 @@ def find_project(binary: str, repo_path: Path) -> Optional[str]:
     return None
 
 
-def rows(binary: str, project: str, query: str) -> List[List[Any]]:
-    return run_tool(binary, "query_graph", project=project, query=query).get("rows", [])
+def rows(binary: str, project: str, query: str, home_override: Optional[str] = None) -> List[List[Any]]:
+    return run_tool(binary, "query_graph", project=project, query=query, home_override=home_override).get("rows", [])
 
 
-def build_map(binary: str, project: str, root: str) -> Dict[str, Any]:
+def build_map(binary: str, project: str, root: str, home_override: Optional[str] = None) -> Dict[str, Any]:
     files: Dict[str, Dict[str, Any]] = {}
-    for (path,) in rows(binary, project, "MATCH (f:File) RETURN f.file_path AS path"):
+    for (path,) in rows(binary, project, "MATCH (f:File) RETURN f.file_path AS path", home_override=home_override):
         if not is_mappable(path):
             continue
         suffix = Path(path).suffix
@@ -143,7 +161,7 @@ def build_map(binary: str, project: str, root: str) -> Dict[str, Any]:
             "WHERE a.file_path IS NOT NULL AND b.file_path IS NOT NULL "
             "RETURN a.file_path AS src, b.file_path AS dst"
         )
-        for src, dst in rows(binary, project, query):
+        for src, dst in rows(binary, project, query, home_override=home_override):
             # Same-file coupling tells blast radius nothing — the file is already in the diff.
             if src == dst or not is_mappable(src) or not is_mappable(dst):
                 continue
@@ -155,6 +173,7 @@ def build_map(binary: str, project: str, root: str) -> Dict[str, Any]:
     for route, method, file_path in rows(
         binary, project,
         "MATCH (r:Route) RETURN r.name AS route, r.method AS method, r.file_path AS file",
+        home_override=home_override,
     ):
         if not route or (file_path and not is_mappable(file_path)):
             continue
@@ -167,7 +186,8 @@ def build_map(binary: str, project: str, root: str) -> Dict[str, Any]:
 
     entities = []
     for name, file_path in rows(
-        binary, project, "MATCH (c:Class) RETURN c.name AS name, c.file_path AS file"
+        binary, project, "MATCH (c:Class) RETURN c.name AS name, c.file_path AS file",
+        home_override=home_override,
     ):
         if name and is_mappable(file_path):
             entities.append({"name": name, "file": file_path, "type": "class", "fields": []})
@@ -203,6 +223,11 @@ def main() -> int:
                         help="Re-index before generating, even if the project is already indexed")
     parser.add_argument("--force", action="store_true",
                         help="Index even when an MCP server is live (risks corrupting the graph)")
+    parser.add_argument("--home-override",
+                        help="Run codebase-memory-mcp with HOME set to this directory instead of the "
+                             "real one, giving it an isolated storage root (phase-d/06 D2). A fresh "
+                             "override directory has no DB for any server to hold open, so the "
+                             "server-liveness guard below is skipped when this is set.")
     args = parser.parse_args()
 
     repo_path = args.repo_path.resolve()
@@ -212,22 +237,23 @@ def main() -> int:
 
     try:
         binary = resolve_binary(args.binary)
-        project = args.project or find_project(binary, repo_path)
+        project = args.project or find_project(binary, repo_path, home_override=args.home_override)
 
         if project is None or args.reindex:
-            if server_running(binary) and not args.force:
+            if not args.home_override and server_running(binary) and not args.force:
                 what = "re-index" if project else "index"
                 print(f"error: refusing to {what} while a codebase-memory-mcp server is running — "
                       "two writers corrupt the graph DB (ADR 0010). Close the Claude Code session, "
                       "or pass --force if you are certain no server holds this project.",
                       file=sys.stderr)
                 return 3
-            run_tool(binary, "index_repository", repo_path=str(repo_path), mode=args.mode)
-            project = args.project or find_project(binary, repo_path)
+            run_tool(binary, "index_repository", repo_path=str(repo_path), mode=args.mode,
+                      home_override=args.home_override)
+            project = args.project or find_project(binary, repo_path, home_override=args.home_override)
             if project is None:
                 raise GeneratorError(f"indexing did not register a project for {repo_path}")
 
-        data = build_map(binary, project, args.root)
+        data = build_map(binary, project, args.root, home_override=args.home_override)
     except (GeneratorError, subprocess.TimeoutExpired) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1

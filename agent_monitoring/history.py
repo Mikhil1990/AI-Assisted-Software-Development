@@ -26,6 +26,7 @@ class AgentRunRecord(BaseModel):
     error: Optional[str] = None
     report_chars: Optional[int] = None
     comment_action: Optional[str] = None
+    initiated_by: Optional[str] = None
 
 
 class AgentHistoryEngine:
@@ -49,6 +50,7 @@ class AgentHistoryEngine:
         pr_number: int,
         action: str,
         deployment_model: str = "B",
+        initiated_by: Optional[str] = None,
     ) -> AgentRunRecord:
         record = AgentRunRecord(
             run_id=str(uuid.uuid4()),
@@ -59,6 +61,7 @@ class AgentHistoryEngine:
             deployment_model=deployment_model,
             status="running",
             started_at=datetime.now(timezone.utc).isoformat(),
+            initiated_by=initiated_by,
         )
         self._append(record)
         self._write_sqlite_start(record)

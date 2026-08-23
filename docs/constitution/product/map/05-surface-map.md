@@ -56,18 +56,30 @@ Common flags on the diff-taking commands: `--repo-path`, `--local`, `--base`, `-
 **Error mapping (consistent across both approval routes):** `LookupError` → 404 · `ValueError` →
 409 on approve / 400 on reject · `RuntimeError` (a `gh` failure) → 502.
 
-### Server-rendered UI and SPA
+### Web UI — SPA only (server-rendered pages retired)
 
 | Path | Purpose |
 |---|---|
-| `GET /` | run list (Jinja2, `agent_monitoring/templates/`) |
-| `GET /runs/{run_id}` | run detail + stage timeline (`_stages`) |
-| `GET /approvals` | approval inbox |
-| `POST /ui/approvals/{id}/approve\|reject` | plain HTML forms → same core functions → redirect |
-| `GET /app`, `/app/{full_path}` | React/Vite SPA from `agent_monitoring/frontend/dist` |
+| `GET /` | redirects to `/app` |
+| `POST /api/session/switch-org` | re-mints the session cookie for a different org the caller is a member of (cookie sessions only) |
+| `GET /app`, `/app/{full_path}` | React/Vite SPA from `agent_monitoring/frontend/dist` — the only web UI |
 
-The server-rendered pages use **no JS framework and no CDN asset** — deliberate, so the dashboard
-works with no build step ([ADR 0008](../../../decisions/0008-local-first-distribution-via-claude-code-plugin.md) local-first).
+The Jinja2 server-rendered pages (`GET /`, `GET /runs/{run_id}`, `GET /approvals`,
+`POST /ui/approvals/{id}/approve\|reject`, `agent_monitoring/templates/`) are **retired**
+([ADR 0021](../../../decisions/0021-retire-server-rendered-ui-spa-only.md), phase-d/04 D1) — carrying
+both UIs through the four-location shell and every screen queued behind it would have doubled the
+cost of each one. This narrows, but does not supersede, [ADR 0008](../../../decisions/0008-local-first-distribution-via-claude-code-plugin.md)'s
+local-first guarantee, which is about the agent platform (plugin/`agent-cli`), not this fallback UI.
+
+**SPA client-side routing (phase-d/04 spec 04 task 02):** every entity route is org-scoped —
+`/app/orgs/:orgId/{runs, runs/:runId, approvals, agents, agents/:name, settings,
+sessions/:sessionId}`, plus the index (`/app/orgs/:orgId/`) for Activity/Dashboard. `:orgId` is a
+display/deep-link concern only, never an authorization boundary — `App.tsx`'s `OrgShell` compares
+it to `identity.org_id` on mount and calls `POST /api/session/switch-org` to resync (or renders
+`ErrorState`'s 403 view if the caller isn't a member). Four top-level nav locations (`Nav.tsx`):
+Inbox (`/approvals`, badged with `stats.pending_approvals`), Activity (index + `/runs`), Agents,
+Settings. `session` is a reserved entity (D3) — its route exists and renders a placeholder; no
+backing API route until [spec 09](../../specs/phase-d/09-session-and-org-context-memory/spec-plan.md).
 
 ---
 

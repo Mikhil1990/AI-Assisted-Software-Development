@@ -37,3 +37,9 @@ a *second* `claude` process with no access to the calling session's context.
   MCP is scoped to individual agents, not the platform's distribution surface.
 - This is a distribution decision only. Nothing in `agent_core` may depend on Claude Code being the
   caller ([0005](0005-llmclient-protocol-as-model-agnostic-seam.md)).
+
+**Amendment (2026-08-23, see [0021](0021-retire-server-rendered-ui-spa-only.md)):** this ADR's
+local-first guarantee for the **agent platform** (plugin, `agent-cli`, the six-agent loop) is
+unaffected and stays fully independent of any hosted account. What's narrowed is the no-build-step,
+no-JS-framework *dashboard fallback* this ADR's context motivated — those server-rendered pages are
+retired; the SPA is now the only web UI.

@@ -80,8 +80,9 @@ def record_run_start(conn: sqlite3.Connection, record: AgentRunRecord) -> None:
         """
         INSERT OR REPLACE INTO runs
             (run_id, tenant_id, repo, pr_number, action, deployment_model,
-             status, started_at, completed_at, error, report_chars, comment_action)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             status, started_at, completed_at, error, report_chars, comment_action,
+             initiated_by)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             record.run_id,
@@ -96,6 +97,7 @@ def record_run_start(conn: sqlite3.Connection, record: AgentRunRecord) -> None:
             record.error,
             record.report_chars,
             record.comment_action,
+            record.initiated_by,
         ),
     )
     conn.commit()
@@ -151,12 +153,16 @@ def list_runs(
     status: Optional[str] = None,
     limit: int = 50,
     offset: int = 0,
+    actor: Optional[str] = None,
 ) -> List[dict]:
     query = "SELECT * FROM runs WHERE tenant_id = ?"
     params: List[object] = [org_id]
     if status:
         query += " AND status = ?"
         params.append(status)
+    if actor:
+        query += " AND initiated_by = ?"
+        params.append(actor)
     query += " ORDER BY started_at DESC LIMIT ? OFFSET ?"
     params.extend([limit, offset])
     rows = conn.execute(query, params).fetchall()
@@ -220,11 +226,15 @@ def get_approval(conn: sqlite3.Connection, org_id: str, approval_id: str) -> Opt
 
 
 def resolve_approval(
-    conn: sqlite3.Connection, approval_id: str, status: str, reason: Optional[str] = None
+    conn: sqlite3.Connection,
+    approval_id: str,
+    status: str,
+    reason: Optional[str] = None,
+    resolved_by: Optional[str] = None,
 ) -> None:
     conn.execute(
-        "UPDATE approvals SET status = ?, reason = ?, resolved_at = ? WHERE id = ?",
-        (status, reason, _now(), approval_id),
+        "UPDATE approvals SET status = ?, reason = ?, resolved_at = ?, resolved_by = ? WHERE id = ?",
+        (status, reason, _now(), resolved_by, approval_id),
     )
     conn.commit()
 
@@ -305,14 +315,15 @@ def create_job(
     args_json: str,
     priority: int = 0,
     timeout_seconds: int = 1800,
+    initiated_by: Optional[str] = None,
 ) -> str:
     job_id = str(uuid.uuid4())
     conn.execute(
         """
-        INSERT INTO jobs (job_id, tenant_id, action, args_json, status, priority, timeout_seconds, submitted_at)
-        VALUES (?, ?, ?, ?, 'queued', ?, ?, ?)
+        INSERT INTO jobs (job_id, tenant_id, action, args_json, status, priority, timeout_seconds, submitted_at, initiated_by)
+        VALUES (?, ?, ?, ?, 'queued', ?, ?, ?, ?)
         """,
-        (job_id, org_id, action, args_json, priority, timeout_seconds, _now()),
+        (job_id, org_id, action, args_json, priority, timeout_seconds, _now(), initiated_by),
     )
     conn.commit()
     return job_id

@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { fetchStats } from "../api";
 import ErrorState from "../components/ErrorState";
+import Loading from "../components/Loading";
+import EmptyState from "../components/EmptyState";
 import type { Stats } from "../types";
 
 function StatTile({ value, label }: { value: string | number; label: string }) {
@@ -21,7 +23,7 @@ export default function Dashboard() {
   }, []);
 
   if (error) return <ErrorState error={error} />;
-  if (!stats) return <p>Loading…</p>;
+  if (!stats) return <Loading />;
 
   const turnaround =
     stats.avg_approval_turnaround_seconds == null
@@ -53,8 +55,8 @@ export default function Dashboard() {
           <tbody>
             {Object.keys(stats.runs_by_action).length === 0 ? (
               <tr>
-                <td colSpan={4} className="empty-state">
-                  No runs yet.
+                <td colSpan={4}>
+                  <EmptyState message="No runs yet." />
                 </td>
               </tr>
             ) : (

@@ -11,6 +11,7 @@ export interface Run {
   error: string | null;
   report_chars: number | null;
   comment_action: string | null;
+  initiated_by: string | null;
 }
 
 export interface Approval {
@@ -23,6 +24,7 @@ export interface Approval {
   patch_data: string | null;
   created_at: string;
   resolved_at: string | null;
+  resolved_by: string | null;
 }
 
 export interface PipelineStage {
@@ -108,4 +110,13 @@ export interface AgentCard {
 
 export interface AgentDetail extends AgentCard {
   recent_runs: Run[];
+}
+
+// Reserved entity (phase-d/04 D3): the durable context a run leaves behind (spec 09).
+// Placeholder shape only — no backing API route exists yet, so the fields beyond id/
+// run_id/created_at are not named here until 09 defines them.
+export interface Session {
+  id: string;
+  run_id: string;
+  created_at: string;
 }

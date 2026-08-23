@@ -16,6 +16,7 @@ def start_run_record(
     deployment_model: str = "A",
     storage_path: Optional[Path] = None,
     sqlite_path: Optional[Path] = None,
+    initiated_by: Optional[str] = None,
 ) -> AgentRunRecord:
     """Start a run record (JSONL + SQLite dual-write via AgentHistoryEngine)."""
     engine = AgentHistoryEngine(storage_path=storage_path, sqlite_path=sqlite_path)
@@ -25,6 +26,7 @@ def start_run_record(
         pr_number=pr_number,
         action=action,
         deployment_model=deployment_model,
+        initiated_by=initiated_by,
     )
 
 

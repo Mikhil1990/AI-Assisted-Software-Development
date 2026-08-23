@@ -50,8 +50,5 @@ agent-cli = "agent_core.cli:main"
 [tool.setuptools]
 packages = ["agent_core", "agent_monitoring", "agent_human"]
 
-[tool.setuptools.package-data]
-agent_monitoring = ["templates/*.html"]
-
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -74,6 +74,26 @@ nav.top-nav a.nav-link.active {
   font-weight: 600;
 }
 
+.nav-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--bg);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.org-switcher {
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+}
+
 h1 {
   font-size: 22px;
   margin: 0 0 16px;
@@ -241,7 +261,8 @@ pre.report {
   color: var(--text);
 }
 
-.empty-state {
+.empty-state,
+.loading-state {
   color: var(--text-muted);
   padding: 24px;
   text-align: center;

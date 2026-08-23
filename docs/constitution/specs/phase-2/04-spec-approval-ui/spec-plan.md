@@ -5,6 +5,9 @@
 **Depends on:** [01-feature-planning-agent](../01-feature-planning-agent/spec-plan.md), [phase-b/03-approval-inbox](../../phase-b/03-approval-inbox/spec-plan.md)
 **Status:** ❌ Not built — forward spec; the inbox it would extend does exist
 
+**Where this screen goes:** [phase-d/04](../../phase-d/04-workspace-shell-and-navigation/spec-plan.md)'s
+extension rule — a `feature_spec` approval type in **Inbox**, not a fifth top-level location.
+
 ---
 
 ## Problem

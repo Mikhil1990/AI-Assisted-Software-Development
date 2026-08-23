@@ -207,7 +207,9 @@ class JobWorkerPool:
         job_org_id = job["tenant_id"]
         args = json.loads(job["args_json"])
         argv = args.get("argv", [])
-        cmd = shlex.split(self.agent_cli_command) + [job["action"]] + argv
+        initiated_by = job.get("initiated_by")
+        extra = ["--initiated-by", initiated_by] if initiated_by else []
+        cmd = shlex.split(self.agent_cli_command) + [job["action"]] + extra + argv
         logger.info("Job %s starting: %s", job_id, " ".join(cmd))
 
         conn = monitoring_db.get_connection(self.db_path)

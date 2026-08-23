@@ -18,6 +18,7 @@ from agent_core.agents.feature_planning import FeaturePlanningAgent
 from agent_core.agents.feature_build import FeatureBuildAgent
 from agent_core.agents.pr_review import PRReviewAgent
 from agent_core.agents.deployment import DeploymentAgent
+from agent_core.agents.onboarding import RepoOnboarder
 from agent_core.integrations.github_pr import (
     fetch_pr_diff,
     parse_pr_url,
@@ -48,6 +49,22 @@ def _patch_approval_sink(run_id: str):
         return approval_id
 
     return sink
+
+
+def _resolve_initiated_by(args: argparse.Namespace, repo_root: Path) -> str:
+    """The actor who started this run. `--initiated-by` (set by the job orchestrator from
+    `jobs.initiated_by`, itself captured once at `POST /api/jobs`) wins verbatim when
+    present — a direct CLI invocation with no orchestrator behind it never had that flag
+    set, so it resolves the local git identity itself (D1), falling back to the literal
+    "unknown". This must never look up "the current user" mid-run for any other reason —
+    that would give a different answer on a resumed run and couple this module to the
+    hosted platform (spec-plan.md's boundary-capture invariant)."""
+    given = getattr(args, "initiated_by", None)
+    if given:
+        return given
+    code, out, _err = run_command(["git", "config", "user.email"], cwd=repo_root)
+    email = out.strip() if code == 0 else ""
+    return email or "unknown"
 
 
 def run_command(cmd: List[str], cwd: Path) -> Tuple[int, str, str]:
@@ -110,7 +127,11 @@ def cmd_review(args: argparse.Namespace) -> int:
 
     logger.info("Running PR Review Agent (offline)...")
     run_record = start_run_record(
-        tenant_id="local", repo=pr_ref.full_name, pr_number=pr_ref.number, action="review"
+        tenant_id="local",
+        repo=pr_ref.full_name,
+        pr_number=pr_ref.number,
+        action="review",
+        initiated_by=_resolve_initiated_by(args, repo_root),
     )
     try:
         review_agent = PRReviewAgent(build_llm_client(load_config(repo_root, agent="pr_review")))
@@ -143,6 +164,25 @@ def cmd_deploy(args: argparse.Namespace) -> int:
     )
 
 
+def cmd_onboard_repo(args: argparse.Namespace) -> int:
+    """Ephemeral repo onboarding: plain clone, isolated-storage index, no durable copy (phase-d/06 D1/D2).
+
+    Distinct from `deploy` — this never forks, never injects a synthetic breaking change,
+    and holds nothing past the run. Not the code path used by Phase 0's guinea-pig setup.
+    """
+    onboarder = RepoOnboarder()
+    try:
+        result = onboarder.run(repo_url=args.repo_url, scan_root=args.scan_root)
+    except Exception as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    print(json.dumps(
+        {k: v for k, v in result.items() if k != "codebase_map"},
+        indent=2,
+    ))
+    return 0
+
+
 def cmd_impact(args: argparse.Namespace) -> int:
     """Run Change Impact Analysis on a local checkout (CI / legacy mode)."""
     repo_root = Path(args.repo_path).resolve()
@@ -170,10 +210,14 @@ def cmd_impact(args: argparse.Namespace) -> int:
     logger.info("Running Product Understanding Agent...")
     pu_agent = ProductUnderstandingAgent(build_llm_client(load_config(repo_root, agent="product_understanding")))
     pu_agent.execute(context)
+    if context.product_understanding:
+        context.metadata.setdefault("produced_by", {})["product_understanding"] = "product_understanding"
 
     logger.info("Running Incident Learning Agent...")
     incident_agent = IncidentLearningAgent()
     incident_agent.execute(context)
+    if context.past_incidents:
+        context.metadata.setdefault("produced_by", {})["past_incidents"] = "incident_learning"
 
     if args.dry_run:
         print("=== DRY RUN — CHANGE IMPACT ===")
@@ -195,11 +239,14 @@ def cmd_impact(args: argparse.Namespace) -> int:
         repo=diff_meta.get("repo") or repo_root.name,
         pr_number=diff_meta.get("number", 0),
         action="impact",
+        initiated_by=_resolve_initiated_by(args, repo_root),
     )
     try:
         cia_client = build_llm_client(load_config(repo_root, agent="change_impact"))
         cia_agent = ChangeImpactAnalysisAgent(cia_client, detection_mode=getattr(args, "detection_mode", None))
         cia_agent.execute(context)
+        if context.change_impact_report:
+            context.metadata.setdefault("produced_by", {})["change_impact_report"] = "impact"
 
         report = context.change_impact_report or "No report generated."
         print("\n=== CHANGE IMPACT REPORT ===\n")
@@ -246,10 +293,14 @@ def cmd_correct(args: argparse.Namespace) -> int:
     logger.info("Running Product Understanding Agent...")
     pu_agent = ProductUnderstandingAgent(build_llm_client(load_config(repo_root, agent="product_understanding")))
     pu_agent.execute(context)
+    if context.product_understanding:
+        context.metadata.setdefault("produced_by", {})["product_understanding"] = "product_understanding"
 
     logger.info("Running Incident Learning Agent...")
     incident_agent = IncidentLearningAgent()
     incident_agent.execute(context)
+    if context.past_incidents:
+        context.metadata.setdefault("produced_by", {})["past_incidents"] = "incident_learning"
 
     if not context.past_incidents:
         print("No past incidents implicated by this diff; nothing to correct.")
@@ -265,11 +316,14 @@ def cmd_correct(args: argparse.Namespace) -> int:
         repo=diff_meta.get("repo") or repo_root.name,
         pr_number=diff_meta.get("number", 0),
         action="correct",
+        initiated_by=_resolve_initiated_by(args, repo_root),
     )
     try:
         cia_client = build_llm_client(load_config(repo_root, agent="change_impact"))
         cia_agent = ChangeImpactAnalysisAgent(cia_client, detection_mode=getattr(args, "detection_mode", None))
         cia_agent.execute(context)
+        if context.change_impact_report:
+            context.metadata.setdefault("produced_by", {})["change_impact_report"] = "change_impact"
 
         print("\n=== CHANGE IMPACT REPORT ===\n")
         print(context.change_impact_report or "No report generated.")
@@ -295,6 +349,8 @@ def cmd_correct(args: argparse.Namespace) -> int:
             approval_sink=_patch_approval_sink(run_record.run_id) if require_patch_approval else None,
         )
         correction_agent.execute(context)
+        if context.code_correction:
+            context.metadata.setdefault("produced_by", {})["code_correction"] = "correct"
 
         result = context.code_correction
         print("\n=== CODE CORRECTION ===\n")
@@ -380,12 +436,22 @@ def cmd_plan(args: argparse.Namespace) -> int:
 
     logger.info("Running Product Understanding Agent...")
     ProductUnderstandingAgent().execute(context)
+    if context.product_understanding:
+        context.metadata.setdefault("produced_by", {})["product_understanding"] = "product_understanding"
 
     logger.info("Running Feature Planning Agent...")
-    run_record = start_run_record(tenant_id="local", repo=repo_root.name, pr_number=0, action="plan")
+    run_record = start_run_record(
+        tenant_id="local",
+        repo=repo_root.name,
+        pr_number=0,
+        action="plan",
+        initiated_by=_resolve_initiated_by(args, repo_root),
+    )
     try:
         planning_agent = FeaturePlanningAgent(build_llm_client(load_config(repo_root, agent="feature_planning")))
         planning_agent.execute(context)
+        if context.feature_plan:
+            context.metadata.setdefault("produced_by", {})["feature_plan"] = "plan"
 
         result = context.feature_plan
         if not result:
@@ -439,9 +505,17 @@ def cmd_build(args: argparse.Namespace) -> int:
 
     logger.info("Running Product Understanding Agent...")
     ProductUnderstandingAgent().execute(context)
+    if context.product_understanding:
+        context.metadata.setdefault("produced_by", {})["product_understanding"] = "product_understanding"
 
     logger.info("Running Feature Build Agent...")
-    run_record = start_run_record(tenant_id="local", repo=repo_root.name, pr_number=0, action="build")
+    run_record = start_run_record(
+        tenant_id="local",
+        repo=repo_root.name,
+        pr_number=0,
+        action="build",
+        initiated_by=_resolve_initiated_by(args, repo_root),
+    )
     try:
         build_agent = FeatureBuildAgent(
             build_llm_client(load_config(repo_root, agent="feature_build")),
@@ -450,6 +524,8 @@ def cmd_build(args: argparse.Namespace) -> int:
             self_check=not args.no_self_check,
         )
         build_agent.execute(context)
+        if context.feature_build:
+            context.metadata.setdefault("produced_by", {})["feature_build"] = "build"
 
         result = context.feature_build
         print("\n=== FEATURE BUILD ===\n")
@@ -850,6 +926,9 @@ def main() -> int:
     review_parser.add_argument("--repo-path", help="Local clone path (for codebase-map.json and product-rules.md)")
     review_parser.add_argument("--output", default="pr-review-report.md", help="Output report file path")
     review_parser.add_argument("--dry-run", action="store_true", help="Fetch PR and build context only; no LLM call")
+    review_parser.add_argument(
+        "--initiated-by", help="Actor who started this run (set by the job orchestrator; falls back to git user.email when absent)"
+    )
     review_parser.set_defaults(func=cmd_review)
 
     deploy_parser = subparsers.add_parser("deploy", help="Deploy/onboard a repository from a GitHub URL")
@@ -858,6 +937,14 @@ def main() -> int:
     deploy_parser.add_argument("--scan-root", default="src", help="Scan root inside the repository")
     deploy_parser.add_argument("--dry-run", action="store_true", help="Print planned steps only")
     deploy_parser.set_defaults(func=cmd_deploy)
+
+    onboard_repo_parser = subparsers.add_parser(
+        "onboard-repo",
+        help="Ephemeral repo onboarding: plain clone, isolated-storage index, no durable copy (phase-d/06)",
+    )
+    onboard_repo_parser.add_argument("--repo-url", required=True, help="Repository URL, e.g. https://github.com/org/repo")
+    onboard_repo_parser.add_argument("--scan-root", default="src", help="Scan root inside the repository")
+    onboard_repo_parser.set_defaults(func=cmd_onboard_repo)
 
     impact_parser = subparsers.add_parser("impact", help="Change impact analysis on a local checkout (CI mode)")
     impact_parser.add_argument("--local", action="store_true", help="Local mode (diff vs HEAD)")
@@ -880,6 +967,9 @@ def main() -> int:
         choices=["coverage", "precision"],
         help="Prefer Coverage (flag borderline cases) or Prefer Precision (only flag clear-evidence "
         "breaking changes). Omit for the default balanced behavior.",
+    )
+    impact_parser.add_argument(
+        "--initiated-by", help="Actor who started this run (set by the job orchestrator; falls back to git user.email when absent)"
     )
     impact_parser.set_defaults(func=cmd_impact)
 
@@ -930,6 +1020,9 @@ def main() -> int:
         help="Force --require-patch-approval on for this run if the deterministic blast-radius "
         "score (related-file count) exceeds N, even if --require-patch-approval wasn't passed.",
     )
+    correct_parser.add_argument(
+        "--initiated-by", help="Actor who started this run (set by the job orchestrator; falls back to git user.email when absent)"
+    )
     correct_parser.set_defaults(func=cmd_correct)
 
     plan_parser = subparsers.add_parser(
@@ -952,6 +1045,9 @@ def main() -> int:
     plan_parser.add_argument(
         "--output-dir", default="feature-plans", help="Directory to write spec.md/task.md into (relative to --repo-path unless absolute)"
     )
+    plan_parser.add_argument(
+        "--initiated-by", help="Actor who started this run (set by the job orchestrator; falls back to git user.email when absent)"
+    )
     plan_parser.set_defaults(func=cmd_plan)
 
     build_parser = subparsers.add_parser(
@@ -967,6 +1063,9 @@ def main() -> int:
     )
     build_parser.add_argument(
         "--no-self-check", action="store_true", help="Skip the Change Impact self-check on the generated diff"
+    )
+    build_parser.add_argument(
+        "--initiated-by", help="Actor who started this run (set by the job orchestrator; falls back to git user.email when absent)"
     )
     build_parser.set_defaults(func=cmd_build)
 

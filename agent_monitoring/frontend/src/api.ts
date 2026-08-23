@@ -98,6 +98,18 @@ export function fetchOrgs(): Promise<Org[]> {
   return request<Org[]>("/orgs");
 }
 
+// Re-scopes the cookie session to a different org the caller is a member of
+// (agent_monitoring/api.py::api_switch_org, phase-d/04 task 01) and returns the same
+// shape as GET /me for the new org. Bearer-PAT sessions 403 here — a PAT is already
+// minted per-org, matching spec 07's model.
+export function switchOrg(orgId: string): Promise<Me> {
+  return request<Me>("/session/switch-org", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ org_id: orgId }),
+  });
+}
+
 export function createOrg(name: string): Promise<Org> {
   return request<Org>("/orgs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name }) });
 }
@@ -159,9 +171,10 @@ export function fetchStats(): Promise<Stats> {
   return request<Stats>("/stats");
 }
 
-export function fetchRuns(params: { status?: string } = {}): Promise<Run[]> {
+export function fetchRuns(params: { status?: string; actor?: string } = {}): Promise<Run[]> {
   const qs = new URLSearchParams();
   if (params.status) qs.set("status", params.status);
+  if (params.actor) qs.set("actor", params.actor);
   const suffix = qs.toString() ? `?${qs.toString()}` : "";
   return request<Run[]>(`/runs${suffix}`);
 }

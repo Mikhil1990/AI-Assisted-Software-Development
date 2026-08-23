@@ -20,10 +20,6 @@ agent_monitoring/db_sqlite.py
 agent_monitoring/history.py
 agent_monitoring/instrumentation.py
 agent_monitoring/notifications.py
-agent_monitoring/templates/approvals.html
-agent_monitoring/templates/base.html
-agent_monitoring/templates/run_detail.html
-agent_monitoring/templates/run_list.html
 agent_platform.egg-info/PKG-INFO
 agent_platform.egg-info/SOURCES.txt
 agent_platform.egg-info/dependency_links.txt

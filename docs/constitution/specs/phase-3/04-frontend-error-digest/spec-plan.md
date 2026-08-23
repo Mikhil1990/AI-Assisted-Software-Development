@@ -5,6 +5,11 @@
 **Depends on:** [03-incident-alert-ingestion](../03-incident-alert-ingestion/spec-plan.md) (shares the observability connector), a scheduler ([phase-4/03](../../phase-4/03-scheduled-audit-runner/spec-plan.md))
 **Status:** ❌ Not built — forward spec
 
+**Where this screen goes:** [phase-d/04](../../phase-d/04-workspace-shell-and-navigation/spec-plan.md)'s
+extension rule — a digest is a run type in **Activity** (not a decision, so not Inbox) or a view
+within it, never a fifth top-level location. Settle the inbox-vs-own-view question (§ Decisions
+Required #3) within that constraint.
+
 ---
 
 ## Problem

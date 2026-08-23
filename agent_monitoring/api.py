@@ -10,13 +10,10 @@ from typing import List, Optional, Tuple
 from fastapi import Depends, FastAPI, Form, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse
-from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
 
 from agent_monitoring import auth, db
 from agent_monitoring.auth import AuthConfig, Identity
-
-TEMPLATES_DIR = Path(__file__).parent / "templates"
 
 PIPELINE_STAGES = ["product_understanding", "incident_learning", "change_impact", "code_correction"]
 
@@ -42,6 +39,10 @@ class OrgCreateRequest(BaseModel):
 
 class OrgUpdateRequest(BaseModel):
     name: str
+
+
+class OrgSwitchRequest(BaseModel):
+    org_id: str
 
 
 class InviteCreateRequest(BaseModel):
@@ -127,7 +128,7 @@ def _agent_card(entry: dict, org_id: str, org_setting: Optional[dict]) -> dict:
     return {**entry, "enabled": org_setting["enabled"] if org_setting else True}
 
 
-def _approve_patch_approval(conn, approval: dict, org_id: str) -> dict:
+def _approve_patch_approval(conn, approval: dict, org_id: str, resolved_by: str) -> dict:
     """Resume the pre-apply gate: a human approved the patch, so now actually apply it
     on a branch, run the sandbox test command, and open a PR if it passes. On success,
     chains a new `code_correction_pr` approval for the usual merge-approval step; on
@@ -148,19 +149,21 @@ def _approve_patch_approval(conn, approval: dict, org_id: str) -> dict:
     )
 
     if result.status == "proposed" and result.pr_url:
-        db.resolve_approval(conn, approval["id"], status="approved")
+        db.resolve_approval(conn, approval["id"], status="approved", resolved_by=resolved_by)
         if approval["run_id"]:
             db.create_approval(conn, approval["run_id"], "code_correction_pr", result.pr_url)
             db.record_run_complete(conn, approval["run_id"], status="succeeded")
             notify_approval_created("code_correction_pr", approval["run_id"], pr_url=result.pr_url)
     else:
-        db.resolve_approval(conn, approval["id"], status="apply_failed", reason=result.detail or result.status)
+        db.resolve_approval(
+            conn, approval["id"], status="apply_failed", reason=result.detail or result.status, resolved_by=resolved_by
+        )
         if approval["run_id"]:
             db.record_run_complete(conn, approval["run_id"], status="failed", error=result.detail or result.status)
     return db.get_approval(conn, org_id, approval["id"])
 
 
-def approve_approval(conn, org_id: str, approval_id: str) -> dict:
+def approve_approval(conn, org_id: str, approval_id: str, resolved_by: str) -> dict:
     approval = db.get_approval(conn, org_id, approval_id)
     if not approval:
         raise LookupError(f"Approval {approval_id} not found")
@@ -168,17 +171,17 @@ def approve_approval(conn, org_id: str, approval_id: str) -> dict:
         raise ValueError(f"Approval {approval_id} is not pending (status={approval['status']})")
 
     if approval["type"] == "code_correction_patch":
-        return _approve_patch_approval(conn, approval, org_id)
+        return _approve_patch_approval(conn, approval, org_id, resolved_by)
 
     code, out, err = _run_gh(["pr", "merge", approval["pr_url"], "--merge"])
     if code != 0:
         raise RuntimeError(f"gh pr merge failed: {err or out}")
 
-    db.resolve_approval(conn, approval_id, status="approved")
+    db.resolve_approval(conn, approval_id, status="approved", resolved_by=resolved_by)
     return db.get_approval(conn, org_id, approval_id)
 
 
-def reject_approval(conn, org_id: str, approval_id: str, reason: str) -> dict:
+def reject_approval(conn, org_id: str, approval_id: str, reason: str, resolved_by: str) -> dict:
     if not reason or not reason.strip():
         raise ValueError("A reject reason is required")
 
@@ -190,7 +193,7 @@ def reject_approval(conn, org_id: str, approval_id: str, reason: str) -> dict:
 
     if approval["type"] == "code_correction_patch":
         # No branch/PR exists yet at this stage — nothing to close on GitHub, just record it.
-        db.resolve_approval(conn, approval_id, status="rejected", reason=reason)
+        db.resolve_approval(conn, approval_id, status="rejected", reason=reason, resolved_by=resolved_by)
         if approval["run_id"]:
             db.record_run_complete(conn, approval["run_id"], status="rejected", error=f"Patch rejected: {reason}")
         return db.get_approval(conn, org_id, approval_id)
@@ -199,7 +202,7 @@ def reject_approval(conn, org_id: str, approval_id: str, reason: str) -> dict:
     if code != 0:
         raise RuntimeError(f"gh pr close failed: {err or out}")
 
-    db.resolve_approval(conn, approval_id, status="rejected", reason=reason)
+    db.resolve_approval(conn, approval_id, status="rejected", reason=reason, resolved_by=resolved_by)
     return db.get_approval(conn, org_id, approval_id)
 
 
@@ -266,8 +269,6 @@ def create_app(db_path: Optional[Path] = None, enable_worker_pool: bool = True) 
     app.state.db_path = db_path
     app.state.worker_pool = worker_pool
     app.state.auth_config = auth_config
-    templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
-    templates.env.filters["fromjson"] = json.loads
 
     # CORS for the Vite dev server (`npm run dev`, default port 5173) hitting /api/* on
     # this process's port (default 8000) during local frontend development. Backend still
@@ -324,18 +325,29 @@ def create_app(db_path: Optional[Path] = None, enable_worker_pool: bool = True) 
             conn = db.get_connection(app.state.db_path)
             try:
                 auth.ensure_local_identity(conn)
+                user = db.get_user(conn, auth.LOCAL_USER_ID)
             finally:
                 conn.close()
-            return Identity(org_id=auth.LOCAL_ORG_ID, user_id=auth.LOCAL_USER_ID, email=None, auth_source="local")
+            return Identity(
+                org_id=auth.LOCAL_ORG_ID,
+                user_id=auth.LOCAL_USER_ID,
+                email=user["email"] if user else None,
+                auth_source="local",
+            )
 
         cookie_token = request.cookies.get(auth.SESSION_COOKIE_NAME)
         if cookie_token:
             payload = auth.decode_session_token(auth_config, cookie_token)
             if payload:
+                conn = db.get_connection(app.state.db_path)
+                try:
+                    user = db.get_user(conn, payload["sub"])
+                finally:
+                    conn.close()
                 return Identity(
                     org_id=payload["org_id"],
                     user_id=payload["sub"],
-                    email=None,
+                    email=user["email"] if user else None,
                     auth_source="cookie",
                     csrf=payload.get("csrf"),
                 )
@@ -349,8 +361,12 @@ def create_app(db_path: Optional[Path] = None, enable_worker_pool: bool = True) 
                 token_row = db.get_api_token_by_hash(conn, token_hash)
                 if token_row and (not token_row["expires_at"] or token_row["expires_at"] > _now_iso()):
                     db.touch_api_token(conn, token_row["id"])
+                    user = db.get_user(conn, token_row["user_id"])
                     return Identity(
-                        org_id=token_row["org_id"], user_id=token_row["user_id"], email=None, auth_source="bearer"
+                        org_id=token_row["org_id"],
+                        user_id=token_row["user_id"],
+                        email=user["email"] if user else None,
+                        auth_source="bearer",
                     )
             finally:
                 conn.close()
@@ -361,27 +377,31 @@ def create_app(db_path: Optional[Path] = None, enable_worker_pool: bool = True) 
         _check_csrf(identity, request.headers.get("x-csrf-token"))
         return identity
 
-    def require_csrf_form(identity: Identity = Depends(get_identity), csrf_token: Optional[str] = Form(None)) -> Identity:
-        _check_csrf(identity, csrf_token)
-        return identity
-
     # --- Auth (D1/D9/D11, ADR 0020) --------------------------------------
+
+    def _me_payload(conn, identity: Identity, org_id: Optional[str] = None) -> dict:
+        """Shared by `GET /api/me` and `POST /api/session/switch-org` so there is one
+        representation of the identity shape, not two (spec-plan.md task 01 step 1).
+        `org_id` overrides `identity.org_id` for the switch-org response, where the new
+        cookie's org differs from the `Identity` resolved from the *old* cookie earlier
+        in the same request."""
+        orgs = [{"id": auth.LOCAL_ORG_ID, "name": "Local"}] if identity.auth_source == "local" else [
+            {"id": o["id"], "name": o["name"]} for o in db.list_orgs_for_user(conn, identity.user_id)
+        ]
+        return {
+            "user_id": identity.user_id,
+            "org_id": org_id or identity.org_id,
+            "auth_mode": auth_config.mode,
+            "orgs": orgs,
+        }
 
     @app.get("/api/me")
     def api_me(identity: Identity = Depends(get_identity)):
         conn = db.get_connection(app.state.db_path)
         try:
-            orgs = [{"id": auth.LOCAL_ORG_ID, "name": "Local"}] if identity.auth_source == "local" else [
-                {"id": o["id"], "name": o["name"]} for o in db.list_orgs_for_user(conn, identity.user_id)
-            ]
+            return _me_payload(conn, identity)
         finally:
             conn.close()
-        return {
-            "user_id": identity.user_id,
-            "org_id": identity.org_id,
-            "auth_mode": auth_config.mode,
-            "orgs": orgs,
-        }
 
     @app.post("/auth/logout")
     def auth_logout():
@@ -481,6 +501,46 @@ def create_app(db_path: Optional[Path] = None, enable_worker_pool: bool = True) 
             return db.get_org(conn, org_id)
         finally:
             conn.close()
+
+    @app.post("/api/session/switch-org")
+    def api_switch_org(body: OrgSwitchRequest, identity: Identity = Depends(require_csrf_header)):
+        """Re-mints the session cookie for a different org (phase-d/04 D4, task 01 step 1).
+        `identity.org_id` is baked into the cookie/PAT at mint time (auth.py's
+        create_session_token) — there is no other way to change which org a session is
+        scoped to. Cookie sessions only: a PAT is already minted per-org (spec 07's
+        model), and `local` mode has exactly one org, so both 403 rather than switching."""
+        if identity.auth_source != "cookie":
+            raise HTTPException(
+                status_code=403,
+                detail="Only a cookie-authenticated web session can switch org. A PAT is minted for one org — mint a new one for the target org instead.",
+            )
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_membership(conn, identity, body.org_id)
+            payload = _me_payload(conn, identity, org_id=body.org_id)
+        finally:
+            conn.close()
+
+        csrf_value = auth.new_csrf_token()
+        session_token = auth.create_session_token(auth_config, identity.user_id, body.org_id, csrf_value)
+        resp = JSONResponse(payload)
+        resp.set_cookie(
+            auth.SESSION_COOKIE_NAME,
+            session_token,
+            httponly=True,
+            secure=True,
+            samesite="lax",
+            max_age=auth.SESSION_TTL_SECONDS,
+        )
+        resp.set_cookie(
+            auth.CSRF_COOKIE_NAME,
+            csrf_value,
+            httponly=False,
+            secure=True,
+            samesite="lax",
+            max_age=auth.SESSION_TTL_SECONDS,
+        )
+        return resp
 
     @app.get("/api/orgs/{org_id}/members")
     def api_list_members(org_id: str, identity: Identity = Depends(get_identity)):
@@ -610,10 +670,16 @@ def create_app(db_path: Optional[Path] = None, enable_worker_pool: bool = True) 
     # --- JSON API -----------------------------------------------------
 
     @app.get("/api/runs")
-    def api_list_runs(status: Optional[str] = None, limit: int = 50, offset: int = 0, identity: Identity = Depends(get_identity)):
+    def api_list_runs(
+        status: Optional[str] = None,
+        limit: int = 50,
+        offset: int = 0,
+        actor: Optional[str] = None,
+        identity: Identity = Depends(get_identity),
+    ):
         conn = db.get_connection(app.state.db_path)
         try:
-            return db.list_runs(conn, identity.org_id, status=status, limit=limit, offset=offset)
+            return db.list_runs(conn, identity.org_id, status=status, limit=limit, offset=offset, actor=actor)
         finally:
             conn.close()
 
@@ -723,6 +789,7 @@ def create_app(db_path: Optional[Path] = None, enable_worker_pool: bool = True) 
                 args_json=json.dumps({"argv": job.argv}),
                 priority=job.priority,
                 timeout_seconds=job.timeout_seconds,
+                initiated_by=identity.email or "unknown",
             )
             return db.get_job(conn, identity.org_id, job_id)
         finally:
@@ -791,7 +858,7 @@ def create_app(db_path: Optional[Path] = None, enable_worker_pool: bool = True) 
         conn = db.get_connection(app.state.db_path)
         try:
             try:
-                return approve_approval(conn, identity.org_id, approval_id)
+                return approve_approval(conn, identity.org_id, approval_id, identity.email or "unknown")
             except LookupError as exc:
                 raise HTTPException(status_code=404, detail=str(exc))
             except ValueError as exc:
@@ -812,7 +879,7 @@ def create_app(db_path: Optional[Path] = None, enable_worker_pool: bool = True) 
         conn = db.get_connection(app.state.db_path)
         try:
             try:
-                return reject_approval(conn, identity.org_id, approval_id, reason)
+                return reject_approval(conn, identity.org_id, approval_id, reason, identity.email or "unknown")
             except LookupError as exc:
                 raise HTTPException(status_code=404, detail=str(exc))
             except ValueError as exc:
@@ -822,94 +889,23 @@ def create_app(db_path: Optional[Path] = None, enable_worker_pool: bool = True) 
         finally:
             conn.close()
 
-    # --- Server-rendered UI --------------------------------------------
-    # Plain HTML forms (no JS framework/CDN dependency) posting to the /ui/*
-    # routes below, which call the same core functions as the JSON API and
-    # redirect back — matches the "no build step, local-first" decision
-    # without pulling in htmx as an external asset.
+    # --- Web UI ----------------------------------------------------------
+    # The server-rendered Jinja2 pages (phase-b/06) are retired (phase-d/04 D1,
+    # ADR 0021) — the SPA mounted below is the only web UI. `/` redirects there.
 
     @app.get("/")
-    def ui_run_list(request: Request, status: Optional[str] = None, identity: Identity = Depends(get_identity)):
-        conn = db.get_connection(app.state.db_path)
-        try:
-            runs = db.list_runs(conn, identity.org_id, status=status, limit=100)
-        finally:
-            conn.close()
-        return templates.TemplateResponse(
-            request, "run_list.html", {"runs": runs, "status": status}
-        )
-
-    @app.get("/runs/{run_id}")
-    def ui_run_detail(request: Request, run_id: str, identity: Identity = Depends(get_identity)):
-        conn = db.get_connection(app.state.db_path)
-        try:
-            run = db.get_run(conn, identity.org_id, run_id)
-            snapshot = db.get_context_snapshot(conn, run_id) if run else None
-        finally:
-            conn.close()
-        if not run:
-            raise HTTPException(status_code=404, detail="Run not found")
-        context = json.loads(snapshot) if snapshot else None
-        stages = derive_pipeline_stages(run.get("action", ""), context, run.get("status", ""))
-        return templates.TemplateResponse(
-            request,
-            "run_detail.html",
-            {
-                "run": run,
-                "context": context,
-                "context_json": json.dumps(context, indent=2) if context else None,
-                "stages": stages,
-            },
-        )
-
-    @app.get("/approvals")
-    def ui_approvals(request: Request, status: Optional[str] = "pending", identity: Identity = Depends(get_identity)):
-        conn = db.get_connection(app.state.db_path)
-        try:
-            approvals = db.list_approvals(conn, identity.org_id, status=status if status else None)
-        finally:
-            conn.close()
-        csrf_token = identity.csrf if identity.auth_source == "cookie" else None
-        return templates.TemplateResponse(
-            request, "approvals.html", {"approvals": approvals, "status": status, "csrf_token": csrf_token}
-        )
-
-    @app.post("/ui/approvals/{approval_id}/approve")
-    def ui_approve(approval_id: str, identity: Identity = Depends(require_csrf_form)):
-        conn = db.get_connection(app.state.db_path)
-        try:
-            approve_approval(conn, identity.org_id, approval_id)
-        except (LookupError, ValueError, RuntimeError):
-            pass  # surfaced via status staying pending on the inbox page for v1
-        finally:
-            conn.close()
-        return RedirectResponse(url="/approvals", status_code=303)
-
-    @app.post("/ui/approvals/{approval_id}/reject")
-    def ui_reject(
-        approval_id: str,
-        reason: str = Form(...),
-        identity: Identity = Depends(get_identity),
-        csrf_token: Optional[str] = Form(None),
-    ):
-        _check_csrf(identity, csrf_token)
-        conn = db.get_connection(app.state.db_path)
-        try:
-            reject_approval(conn, identity.org_id, approval_id, reason)
-        except (LookupError, ValueError, RuntimeError):
-            pass
-        finally:
-            conn.close()
-        return RedirectResponse(url="/approvals", status_code=303)
+    def root_redirect():
+        return RedirectResponse(url="/app")
 
     # --- React/Vite SPA (Phase B v1.5) ----------------------------------
-    # Mounted at /app, not at "/" — the plan calls for the SPA to eventually replace the
-    # Jinja2 UI, but "not in the same pass — keeps a rollback path": the /, /runs/{id},
-    # /approvals routes above stay exactly as they are so nothing that already works
-    # today changes behavior. Serves the built static bundle only if `npm run build` has
-    # been run (agent_monitoring/frontend/dist exists) — absent in a fresh checkout, so
-    # this mount is skipped rather than erroring. See agent_monitoring/frontend/README.md
-    # for the dev-mode (Vite dev server + this API's CORS) vs. build-and-mount workflow.
+    # Mounted at /app, not at "/" — see the `basename="/app"` BrowserRouter contract in
+    # frontend/src/App.tsx and vite.config.ts's `base` option (phase-d/04 D1 kept the
+    # mount point unchanged when it retired the Jinja2 UI, to avoid also moving the
+    # asset-path contract in the same pass). Serves the built static bundle only if
+    # `npm run build` has been run (agent_monitoring/frontend/dist exists) — absent in a
+    # fresh checkout, so this mount is skipped rather than erroring. See
+    # agent_monitoring/frontend/README.md for the dev-mode (Vite dev server + this API's
+    # CORS) vs. build-and-mount workflow.
     if SPA_DIST_DIR.is_dir():
         from fastapi.responses import HTMLResponse
         from fastapi.staticfiles import StaticFiles

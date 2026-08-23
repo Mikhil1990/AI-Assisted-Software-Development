@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { approveApproval, fetchApprovals, rejectApproval } from "../api";
 import ErrorState from "../components/ErrorState";
+import Loading from "../components/Loading";
+import EmptyState from "../components/EmptyState";
 import type { Approval } from "../types";
 
 function ApprovalCard({ approval, onResolved }: { approval: Approval; onResolved: () => void }) {
@@ -71,6 +73,13 @@ function ApprovalCard({ approval, onResolved }: { approval: Approval; onResolved
       {explanation && <p>{explanation}</p>}
       {patch && <pre className="report">{patch}</pre>}
 
+      {approval.resolved_at && (
+        <p style={{ color: "var(--text-muted)", fontSize: 13 }}>
+          Resolved {new Date(approval.resolved_at).toLocaleString()} by{" "}
+          <strong>{approval.resolved_by ?? "unknown"}</strong>
+        </p>
+      )}
+
       {error && <div className="error-banner">{error}</div>}
 
       <div className="approval-actions">
@@ -122,9 +131,9 @@ export default function Approvals() {
       {error ? <ErrorState error={error} /> : null}
 
       {loading ? (
-        <p>Loading…</p>
+        <Loading />
       ) : approvals.length === 0 ? (
-        <p className="empty-state">No approvals in this view.</p>
+        <EmptyState message="No approvals in this view." />
       ) : (
         approvals.map((a) => <ApprovalCard key={a.id} approval={a} onResolved={load} />)
       )}

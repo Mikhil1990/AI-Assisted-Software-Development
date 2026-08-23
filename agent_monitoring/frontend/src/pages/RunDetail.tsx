@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { fetchRun, fetchRunContext } from "../api";
 import ErrorState from "../components/ErrorState";
+import Loading from "../components/Loading";
+import EmptyState from "../components/EmptyState";
 import PipelineStages from "../components/PipelineStages";
 import StatusBadge from "../components/StatusBadge";
 import type { PipelineStage, Run } from "../types";
@@ -39,9 +41,12 @@ export default function RunDetail() {
   }, [runId]);
 
   if (error) return <ErrorState error={error} />;
-  if (!run) return <p>Loading…</p>;
+  if (!run) return <Loading />;
 
   const changeImpactReport = context?.change_impact_report as string | undefined;
+  const producedBy = (context?.metadata as Record<string, unknown> | undefined)?.produced_by as
+    | Record<string, string>
+    | undefined;
 
   return (
     <div>
@@ -51,6 +56,8 @@ export default function RunDetail() {
       <p style={{ color: "var(--text-muted)", fontSize: 13 }}>
         Run {run.run_id} · started {new Date(run.started_at).toLocaleString()}
         {run.completed_at && ` · completed ${new Date(run.completed_at).toLocaleString()}`}
+        {" · initiated by "}
+        <strong>{run.initiated_by ?? "unknown"}</strong>
       </p>
 
       {run.error && <div className="error-banner">{run.error}</div>}
@@ -62,7 +69,14 @@ export default function RunDetail() {
           <h2>Agent timeline</h2>
           {AGENT_SECTIONS.filter((s) => context[s.key] != null).map((section) => (
             <details key={section.key} className="agent-section">
-              <summary>{section.label}</summary>
+              <summary>
+                {section.label}
+                {producedBy?.[section.key] && (
+                  <span style={{ color: "var(--text-muted)", fontSize: 12, marginLeft: 8 }}>
+                    produced by {producedBy[section.key]}
+                  </span>
+                )}
+              </summary>
               <pre>{JSON.stringify(context[section.key], null, 2)}</pre>
             </details>
           ))}
@@ -75,7 +89,7 @@ export default function RunDetail() {
           )}
         </>
       ) : (
-        <p className="empty-state">No context snapshot recorded for this run.</p>
+        <EmptyState message="No context snapshot recorded for this run." />
       )}
     </div>
   );

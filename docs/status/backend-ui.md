@@ -86,3 +86,17 @@ minted PAT authenticates the extension" is verified only at the backend-contract
 (mint/list/revoke, bearer auth accepts/rejects correctly) — the extension-side wiring is
 [phase-d/07](../constitution/specs/phase-d/07-vscode-surface-parity/spec-plan.md)'s job. Full
 detail: [phase-d-implementation-log.md](phase-d-implementation-log.md).
+
+**2026-08-23 — server-rendered UI retired; `POST /api/session/switch-org` added (phase-d/04
+task 01).** Every line above describing the v1 Jinja2 UI is now stale: `/`, `/runs/{id}`,
+`/approvals`, `POST /ui/approvals/{id}/approve|reject`, and `agent_monitoring/templates/` are
+deleted — the SPA at `/app` is the only web UI ([ADR 0021](../decisions/0021-retire-server-rendered-ui-spa-only.md)).
+`GET /` now redirects to `/app`. The "org switcher gap" and "real org switcher is still open"
+notes in the two entries above are closed: `identity.org_id` is baked into the session cookie
+at mint time with no prior way to change it, so `POST /api/session/switch-org` (body
+`{org_id}`) re-mints the cookie after checking `_require_org_membership` — cookie sessions
+only, a bearer PAT stays fixed to the org it was minted for (matches phase-d/07's model), and
+`local` mode has nothing to switch. The frontend half — org-scoped `/orgs/:orgId/...` routes,
+the four-location nav, and the switcher control — is
+[phase-d/04](../constitution/specs/phase-d/04-workspace-shell-and-navigation/spec-plan.md)
+task 02, not yet built. Full detail: [phase-d-implementation-log.md](phase-d-implementation-log.md).

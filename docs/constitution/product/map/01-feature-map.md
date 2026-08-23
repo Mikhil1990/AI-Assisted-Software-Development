@@ -88,6 +88,16 @@ Status legend: ✅ implemented & runnable · ⚠️ code-complete, needs live en
 | **Docs** | [diagrams/05-repo-onboarding.mmd](../../../diagrams/05-repo-onboarding.mmd), [spec 03](../../specs/phase-0/03-product-constitution/spec-plan.md) |
 | **Note** | The prerequisite F1–F6 assume; every `SKILL.md` states it. **Carries two known deviations (D1, D2)** — see [05-surface-map.md](05-surface-map.md) §7 |
 
+## F7b — Ephemeral repo onboarding 🟡 (phase-d/06, in progress)
+
+| | |
+|---|---|
+| **Invoked by** | `agent-cli onboard-repo --repo-url <url>` |
+| **Core** | `agent_core/agents/onboarding.py::RepoOnboarder` |
+| **Produces** | Nothing durable — `codebase-map.json` content is returned in-process, never written into a persistent clone |
+| **Uses** | Plain `git clone --depth 1` (no fork), `scripts/codebase_memory_to_codebase_map.py --home-override <tmp>` for isolated-storage indexing |
+| **Note** | Distinct from F7: no fork-to-operator's-account, no synthetic breaking change, no durable clone — [ADR 0015](../../../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md), phase-d/06 D1/D2. Task 01 Step 1 only; the onboarding job/API/UI wiring around it is not yet built |
+
 ## F8 — Run history & audit ✅
 
 | | |

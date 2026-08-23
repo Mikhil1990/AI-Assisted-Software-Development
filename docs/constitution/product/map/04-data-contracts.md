@@ -63,6 +63,7 @@ Untyped by design, which makes it the easiest thing to break. Known keys:
 | `incident_blind_spots` | F2 | F3's deterministic section |
 | `clarifying_answers` | `cli.py::cmd_plan` | F5 |
 | `pr_review_report` | F7-review | `cli.py` output |
+| `produced_by` (`Dict[str, str]`, phase-d/03 D3) | `cli.py`'s five `cmd_*` functions, one entry per `ContextBus` field they compute this run, keyed by the same field names `RunDetail.tsx`'s `AGENT_SECTIONS` uses | `RunDetail.tsx` — labels each agent-timeline section with what produced it; unset means the field was carried forward, not produced this run |
 
 **Rule:** if a key gets a second consumer, promote it to a typed `ContextBus` field.
 
@@ -79,20 +80,31 @@ lazily inside `init_db` so the base install (`agent-cli` with no extras) stays i
 Schema changes are now revisions, one per logical change, never edits to `init_db`.
 
 **`runs`** — `run_id` PK · `tenant_id` · `repo` · `pr_number` · `action` · `deployment_model` ·
-`status` · `started_at` · `completed_at` · `error` · `report_chars` · `comment_action`
+`status` · `started_at` · `completed_at` · `error` · `report_chars` · `comment_action` ·
+`initiated_by` (added by revision `0005`, nullable text — phase-d/03 D5; a `users.id` for a
+hosted/signed-in run, a free-text label such as a git email or the literal `"unknown"` for a
+local/anonymous one. Set once by `record_run_start`, **never rewritten** — D4, append-only; a
+resumed run keeps its original initiator, the resumer is captured separately on the approval it
+resolves)
 
 **`context_snapshots`** — `run_id` PK → `runs(run_id)` · `context_json` (a whole `ContextBus`) · `created_at`
 
 **`approvals`** — `id` PK · `run_id` → `runs` · `type` · `status` (default `pending`) · `pr_url` ·
-`reason` · `patch_data` (JSON blob, see §4) · `created_at` · `resolved_at` · `tenant_id` (added by
-revision `0003`, `NOT NULL`, backfilled from the parent run — set at insert time by
-`create_approval`/`create_patch_approval`, which look up the run's `tenant_id` themselves rather
-than taking it as a caller-supplied argument)
+`reason` · `patch_data` (JSON blob, see §4) · `created_at` · `resolved_at` · `resolved_by` (added by
+revision `0005`, nullable text, phase-d/03 D6 — no paired `persona` column; set by
+`approve_approval`/`reject_approval`/`_approve_patch_approval`, all three threaded from the
+resolving `identity.email`) · `tenant_id` (added by revision `0003`, `NOT NULL`, backfilled from the
+parent run — set at insert time by `create_approval`/`create_patch_approval`, which look up the
+run's `tenant_id` themselves rather than taking it as a caller-supplied argument)
 
 **`jobs`** — `job_id` PK · `tenant_id` (`NOT NULL`, **no default** as of revision `0003` — D10;
 `create_job`'s Python-level `tenant_id="local"` default is gone too, replaced by a required `org_id`
 argument) · `action` · `args_json` · `status` · `priority` · `timeout_seconds` · `run_id` → `runs` ·
-`pid` · `error` · `submitted_at` · `started_at` · `completed_at` · indexes on `status` and `tenant_id`
+`pid` · `error` · `submitted_at` · `started_at` · `completed_at` · `initiated_by` (added by revision
+`0005`, nullable text — the carrier `api_create_job` fills from `identity.email` and
+`JobWorkerPool._run_job` reads back to pass `agent-cli <action> --initiated-by <value>` to the
+subprocess it spawns, since that subprocess has no live `Identity` of its own) · indexes on `status`
+and `tenant_id`
 
 **Identity tables** (revision `0002`, Phase D spec 01 — accounts, orgs & repo connections):
 
@@ -153,9 +165,10 @@ never a client-supplied org. `App.tsx` now resolves identity before rendering an
 `agent_platform_csrf` cookie back as `X-CSRF-Token` (JSON bodies) or a `csrf_token` field (`FormData`
 bodies) on every state-changing call — the SPA never stores a token itself (ADR 0020).
 `components/ErrorState.tsx` renders 401/403/404 as distinct explained states, not a generic error
-banner. **Settings sits behind a flat `Nav.tsx` link, not a four-location shell** — that shell is
-[phase-d/04](../../specs/phase-d/04-workspace-shell-and-navigation/spec-plan.md)'s job and hasn't
-been scheduled; task 03 was explicitly asked to use the existing nav rather than build one.
+banner. **The four-location shell is built** ([phase-d/04 task 02](../../specs/phase-d/04-workspace-shell-and-navigation/tasks/02-entity-model-nav-and-shared-states.md)):
+Settings is one of `Nav.tsx`'s four top-level links (Inbox / Activity / Agents / Settings), reached
+at the org-scoped `/orgs/:orgId/settings` — see [05-surface-map.md](05-surface-map.md) § *SPA
+client-side routing*.
 
 **The Agent Registry is built** ([phase-d/02 task 01](../../specs/phase-d/02-agent-registry-and-capability-card/tasks/01-registry-routes-and-agents-screen.md)):
 `GET /api/agents` and `GET /api/agents/{name}` join `agent_core/agents/registry.py::get_agent_registry`'s
@@ -168,6 +181,17 @@ the existing `cli_config.py::load_config` override path), links to the architect
 HITL doc rows (no prose description, D1), an enable/disable toggle, and a "recent runs" link that
 deep-links to `/runs?action=<name>` (`RunList.tsx` now reads an `action` query param and filters
 client-side — no second backend query path).
+
+**Actor chain & attribution is built** ([phase-d/03 task 01](../../specs/phase-d/03-actor-chain-and-attribution/tasks/01-run-and-approval-attribution.md)):
+`runs.initiated_by`/`jobs.initiated_by`/`approvals.resolved_by` (revision `0005`). `identity.email`
+— previously always `None` regardless of `auth_source`, a gap found and fixed this session — is now
+populated in all three of `get_identity`'s branches via `db.get_user`. Chain depth is run → agent
+only (D3) — no `agent_core/` module was touched; `agent_core/cli.py`'s five `cmd_*` functions stamp
+`ContextBus.metadata["produced_by"]` themselves after each `ContextBus` field they compute.
+Attribution stays internal-only (D2) — no PR-comment/outward-artifact code path changed. `GET
+/api/runs` gained an optional `actor` query param, threaded into `db.list_runs`'s `AND initiated_by =
+?`; `RunList.tsx`'s actor dropdown is sourced from the currently-loaded runs, not a new
+distinct-actors endpoint.
 
 ---
 
@@ -198,6 +222,14 @@ write is a secondary index and a SQL failure is logged and swallowed
 
 Produced by `scripts/codebase_memory_to_codebase_map.py` from the `codebase-memory-mcp` graph;
 consumed by `agent_core/context/codebase_map.py`.
+
+**`--home-override <dir>`** (phase-d/06 D2): runs the `codebase-memory-mcp` subprocess with `HOME`
+pointed at `<dir>` instead of the real one, giving it an isolated storage root — confirmed live
+against the installed binary that its cache lives at `$HOME/.cache/codebase-memory-mcp` and that a
+fresh override directory needs that path pre-created (`list_projects` otherwise fails hard rather
+than returning empty). Used by `agent_core/agents/onboarding.py::RepoOnboarder` (`agent-cli
+onboard-repo`) for ephemeral, no-durable-copy onboarding — never by the default (no-flag) path,
+which still indexes against the real `$HOME` as before.
 
 `CodebaseMapData` = `files` + `edges` (`Edge`) + `endpoints` (`Endpoint`, with a `_coerce_route`
 validator) + `entities` (`Entity`). API: `trace_dependencies(files, max_depth=2)`,
