@@ -18,8 +18,8 @@ D4 — see [ADR 0021](../../../decisions/0021-retire-server-rendered-ui-spa-only
 01, 02, 03, and 04 are decision-complete; 05–09 are not.**
 
 **All nine root decisions (R1–R9) are now answered** — see the table below for what was decided and
-where it's recorded. Of the 53 original decisions: **26 are resolved** (recorded as Verified Decisions
-in their spec plans, or as ADRs 0015–0021), and the remaining ~27 are genuinely local to a spec
+where it's recorded. Of the 53 original decisions: **31 are resolved** (recorded as Verified Decisions
+in their spec plans, or as ADRs 0015–0021), and the remaining ~22 are genuinely local to a spec
 (live transport, mid-run feedback, session boundary, etc.) and get answered when that spec is
 scheduled.
 
@@ -35,6 +35,13 @@ closing [vision open-question #18](../../../vision/open-questions.md)). D2, D3 w
 One `tasks/01` file written covering Implementation Plan steps 1–3; steps 4–9 (inbox, actioning,
 deep links, entry points) are a second task file, written when that session starts. **Specs 01, 02,
 03, 04, 06, and 07 are now decision-complete; 05, 08, 09 are not.**
+
+**Spec 08's decisions were closed 2026-08-24** (D1, D2, D3, D4, D6; D5 was already resolved
+2026-08-23). D1 resolved to *notify-and-link only for v1* — no actionable Slack app or signed
+callbacks — which simplified D3 down to "the account's OIDC-verified email is the authenticated
+link," since D2 resolved to email shipping first with real per-user routing while Slack stays its
+existing unrouted single-webhook broadcast. **Specs 01, 02, 03, 04, 06, 07, and 08 are now
+decision-complete; 05, 09 are not.**
 
 **Spec 01 has no open decisions left.** A follow-up pass on 2026-08-23 closed its last register item
 (D3, org creation model) *and* the five implementation gaps the answered roots had left underspecified
@@ -95,7 +102,7 @@ scheduled.
 | [05 — Command Center](05-command-center-fleet-view/spec-plan.md) | D2 live transport (SSE / WebSocket / polling) · D3 mid-run feedback in v1 |
 | [06 — Onboarding](06-onboarding-and-first-run/spec-plan.md) | **None — decision-complete (2026-08-23).** D2 resolved to *isolated per-run `codebase-memory-mcp` instance*; D3 resolved to *optional, visible quality warning*; D4 resolved to *no in-product demo repo*; D5 resolved to *opens a Feature Dossier and runs the six built agents against sections 01/03/12/11/10, closing on Business Stakeholder go/no-go* — this one narrows root decision R3 for the dossier flow only, recorded as [ADR 0022](../../../decisions/0022-feature-dossier-ratification-narrows-r3-for-onboarding-first-run.md); D6 resolved to *webhook push + manual, no scheduled cron* |
 | [07 — VS Code Parity](07-vscode-surface-parity/spec-plan.md) | **None — decision-complete (2026-08-24).** D1 resolved to *paste-only acquisition for v1* (device-code/auth-provider stay later upgrades); D4 resolved to *webview*, reusing `markdown.ts`; D5 resolved to *stays separate* — the Claude Code plugin does not become a fourth surface, recorded as an amendment to [ADR 0014](../../../decisions/0014-product-surfaces-as-one-platform-three-surfaces.md) and closing [vision #18](../../../vision/open-questions.md). D2, D3 were already resolved in an earlier pass. `tasks/01` covers Implementation Plan steps 1–3 |
-| [08 — Notifications](08-notification-and-async-approval/spec-plan.md) | D1 approve-from-notification in v1 · D2 which channels ship first · D3 exact per-channel identity-linking flow (its precondition is now settled — a channel can be linked to a server-issued PAT, [ADR 0020](../../../decisions/0020-web-session-is-a-cookie-ide-uses-a-revocable-pat.md); which channels and which flow stay open) · D4 default frequency · D6 action links in PR comments |
+| [08 — Notifications](08-notification-and-async-approval/spec-plan.md) | **None — decision-complete (2026-08-24).** D1 resolved to *notify-and-link only for v1*, no actions from the notification; D2 resolved to *email first, real per-user routing*, Slack stays an unchanged broadcast, PR comment gains the ADR 0013 rejection write-back; D3 resolved to *the account's OIDC-verified email is the authenticated link*, no per-channel linking flow needed since only email is routed per-user in v1; D4 resolved to *immediate for approvals, digest for everything else*; D6 resolved to *link to the app only*, no inline action links. D5 was already resolved 2026-08-23 |
 | [09 — Session Memory](09-session-and-org-context-memory/spec-plan.md) | D1 session boundary · D2 where a digest lives · D3 is human review required before a digest feeds later runs · D4 source of ownership context · D5 which agents consume digests · D6 retention |
 
 ---

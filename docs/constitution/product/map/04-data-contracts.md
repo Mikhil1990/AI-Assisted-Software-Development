@@ -163,6 +163,28 @@ and `tenant_id`
   `agent_monitoring/api.py::api_create_job` (D3 — `agent_core/` never queries this table; hosted-only
   enforcement, so `agent-cli` run locally is unaffected by an org's setting).
 
+**Notification preferences + delivery ledger** (revision `0009`, [phase-d/08 task 01](../../specs/phase-d/08-notification-and-async-approval/tasks/01-schema-recipients-email.md)):
+
+- **`notification_preferences`** — `(user_id, org_id, event_type, channel)` composite PK →
+  `users`/`orgs` · `frequency` · `created_at`. No row means "use the default" (D4: immediate for
+  `event_type="approval"`, digest for everything else) — an empty table is a valid, working state.
+- **`notification_deliveries`** — `id` PK · `approval_id` → `approvals` (nullable) · `run_id` →
+  `runs` · `user_id` → `users` · `channel` · `external_ref` (nullable — reserved for a future
+  channel that needs a message/thread id to update in place, e.g. Slack once D1's deferred
+  interactivity work happens; unused by email in v1) · `status` · `sent_at`. Read by
+  `notify_approval_created`'s dedupe check (`find_recent_delivery`): a `run_id`/`user_id`/`channel`
+  with an existing `status="sent"` row is not notified again — one run collapses to one email per
+  recipient, not one per approval.
+
+No separate channel-identity mapping table exists: D3 resolves the email channel identity to the
+existing `users.email` (the same OIDC-verified address the user logs in with), and D5 resolves
+recipients to "everyone in the org" via the existing `org_members`/`users` join
+(`list_org_members`) — no new recipient-resolution schema was needed. Recipient
+resolution/email delivery in `notifications.py::notify_approval_created` only runs when a caller
+supplies `conn`/`org_id`; the local no-login CLI path never does
+([ADR 0016](../../../decisions/0016-local-first-path-stays-independent-of-hosted-accounts.md)), so
+it is unaffected and keeps getting only the unrouted Slack broadcast it always has.
+
 **Scoping is structural (D10):** every SQL accessor in `db_sqlite.py`/`db_postgres.py` that reads or
 writes `runs`/`approvals`/`jobs` takes `org_id` as a **required positional parameter** (no default,
 no `Optional`) — `get_run`, `list_runs`, `get_approval`, `list_approvals`, `get_stats`, `list_jobs`,

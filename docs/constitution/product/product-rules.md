@@ -35,7 +35,7 @@ React/Vite SPA, TypeScript VS Code extension, Docker-based GitHub Action.
 | `agent_core/agents/` | The six loop agents + `pr_review.py`, `deployment.py`; all extend `BaseAgent` |
 | `agent_core/models/` | `client.py` (**`LLMClient` protocol** + `UnifiedLLMClient`), `agent_sdk_client.py`, `providers.py`, `tenant.py` |
 | `agent_core/context/` | `context_bus.py` (the shared pydantic payload), `codebase_map.py`, `docs_bridge.py` |
-| `agent_core/integrations/` | `github_api.py`, `github_app.py`, `github_pr.py`, `confluence.py`, `notion.py`, `slack.py`, `html_markdown.py` |
+| `agent_core/integrations/` | `github_api.py`, `github_app.py`, `github_pr.py`, `confluence.py`, `notion.py`, `slack.py`, `email.py`, `html_markdown.py` |
 | `agent_core/cli.py` | Single argparse entry point (`agent-cli`); one `cmd_*` per subcommand |
 | `agent_core/cli_config.py` | `load_config` / `build_llm_client` / `resolve_sandbox_config` — the only place provider choice is decided |
 | `agent_core/orchestrator.py` | `JobWorkerPool`, `RepoLock`, `enqueue_job`, retry/backoff |

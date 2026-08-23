@@ -43,9 +43,17 @@ screen, not a new subsystem.
 
 ## Notifications
 
-`agent_core/integrations/slack.py` + `agent_monitoring/notifications.py::notify_approval_created()` —
-best-effort push nudge (Incoming Webhook only) alongside the pull-based dashboard; wired into every
-approval-creation path. Teams/email and SLA tracking are not built.
+`agent_core/integrations/slack.py` + `agent_core/integrations/email.py` +
+`agent_monitoring/notifications.py::notify_approval_created()` — best-effort push nudge alongside the
+pull-based dashboard, never blocking a run. Slack stays an unrouted single-webhook broadcast
+([phase-d/08](../constitution/specs/phase-d/08-notification-and-async-approval/spec-plan.md) D2);
+email is routed per recipient — every org member (D5), immediate by default for approvals, digest for
+everything else (D4) — via the `notification_preferences`/`notification_deliveries` tables (migration
+`0009_notification_preferences`) and stdlib SMTP (`SMTP_HOST`/`SMTP_PORT`/`SMTP_FROM`, no new
+dependency). Recipient resolution and email delivery only run when a caller supplies `conn`/`org_id`
+— the local no-login CLI path never does (ADR 0016), so it still only gets the Slack broadcast, exactly
+as before. Notification-driven approve/reject actions, Slack interactivity, Teams, and SLA tracking are
+not built — phase-d/08 v1 is notify-and-link only (D1).
 
 ## Run history and audit trail
 

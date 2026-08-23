@@ -208,9 +208,18 @@ def _approve_patch_approval(conn, approval: dict, org_id: str, resolved_by: str)
     if result.status == "proposed" and result.pr_url:
         db.resolve_approval(conn, approval["id"], status="approved", resolved_by=resolved_by)
         if approval["run_id"]:
-            db.create_approval(conn, approval["run_id"], "code_correction_pr", result.pr_url, persona="tech_lead")
+            new_approval_id = db.create_approval(
+                conn, approval["run_id"], "code_correction_pr", result.pr_url, persona="tech_lead"
+            )
             db.record_run_complete(conn, approval["run_id"], status="succeeded")
-            notify_approval_created("code_correction_pr", approval["run_id"], pr_url=result.pr_url)
+            notify_approval_created(
+                "code_correction_pr",
+                approval["run_id"],
+                pr_url=result.pr_url,
+                conn=conn,
+                org_id=org_id,
+                approval_id=new_approval_id,
+            )
     else:
         db.resolve_approval(
             conn, approval["id"], status="apply_failed", reason=result.detail or result.status, resolved_by=resolved_by

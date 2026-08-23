@@ -130,9 +130,10 @@ Status legend: ✅ implemented & runnable · ⚠️ code-complete, needs live en
 | **Invoked by** | `/approvals` UI, `/api/approvals*`, `/ui/approvals/*` |
 | **Core** | `agent_monitoring/api.py` — `approve_approval`, `reject_approval`, `_approve_patch_approval`; `agent_monitoring/notifications.py::notify_approval_created` |
 | **Types** | `code_correction_patch` (pre-apply gate) → `code_correction_pr` (merge gate, persona `tech_lead`); phase-d/06 F7c's dossier gates: `feature_scope` (`business_stakeholder`), `feature_spec` (`product_manager`), `test_coverage` (`qa_test_owner`) |
-| **Persists** | `approvals` table (`persona` column, ADR 0022 — populated only on the four types above; `resolved_by` continues to record *who* resolved a gate for all types, so no separate `decided_by` column was added) |
+| **Persists** | `approvals` table (`persona` column, ADR 0022 — populated only on the four types above; `resolved_by` continues to record *who* resolved a gate for all types, so no separate `decided_by` column was added); `notification_preferences` / `notification_deliveries` (migration `0009_notification_preferences`, phase-d/08 task 01) |
 | **Escalates to** | `gh pr merge` / `gh pr close` via `_run_gh` |
-| **Docs** | [product/hitl-decision-model.md](../../../product/hitl-decision-model.md), [approval-model.md](../../../product/approval-model.md), ADRs [0001](../../../decisions/0001-dashboard-first-hitl-with-pr-sync.md) · [0012](../../../decisions/0012-hosted-webhook-path-gets-a-dashboard-hitl-gate.md) · [0013](../../../decisions/0013-rejection-pushes-back-to-the-pr-as-a-blocker.md) |
+| **Docs** | [product/hitl-decision-model.md](../../../product/hitl-decision-model.md), [approval-model.md](../../../product/approval-model.md), ADRs [0001](../../../decisions/0001-dashboard-first-hitl-with-pr-sync.md) · [0012](../../../decisions/0012-hosted-webhook-path-gets-a-dashboard-hitl-gate.md) · [0013](../../../decisions/0013-rejection-pushes-back-to-the-pr-as-a-blocker.md); [phase-d/08 spec-plan.md](../../specs/phase-d/08-notification-and-async-approval/spec-plan.md) |
+| **Gap** | ⬜ Notification-driven approve/reject, Slack interactivity, digest scheduler, PR rejection write-back, preferences UI — phase-d/08 tasks/01 shipped schema + recipient resolution + email only; `tasks/02` (digest, ADR 0013 write-back, Settings UI) not yet implemented |
 | **Tests** | `tests/agent_monitoring/test_api.py` |
 
 ## F10 — Job queue / orchestrator ⚠️
@@ -170,8 +171,8 @@ Status legend: ✅ implemented & runnable · ⚠️ code-complete, needs live en
 
 | | |
 |---|---|
-| **Core** | `agent_core/integrations/` — `confluence.py`, `notion.py` (sources), `slack.py` (sink), `html_markdown.py` (shared converter), `github_api.py`, `github_app.py`, `github_pr.py` |
-| **Surfaces** | `agent-cli sync-docs`; `notifications.py` → Slack |
+| **Core** | `agent_core/integrations/` — `confluence.py`, `notion.py` (sources), `slack.py`, `email.py` (sinks), `html_markdown.py` (shared converter), `github_api.py`, `github_app.py`, `github_pr.py` |
+| **Surfaces** | `agent-cli sync-docs`; `notifications.py` → Slack (unrouted broadcast) + email (per-org-member, stdlib SMTP, phase-d/08 D2) |
 | **Docs** | [status/connectors.md](../../../status/connectors.md) |
 | **Tests** | `tests/agent_core/test_integrations_connectors.py`, `test_html_markdown.py` |
 | **Gap** | ⬜ Jira / Azure DevOps / Linear |

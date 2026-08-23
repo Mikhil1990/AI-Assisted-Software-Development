@@ -4,7 +4,34 @@
 **Sequence:** D3
 **Depends on:** [01-accounts-orgs-and-repo-connections](../01-accounts-orgs-and-repo-connections/spec-plan.md), [03-actor-chain-and-attribution](../03-actor-chain-and-attribution/spec-plan.md), [04-workspace-shell-and-navigation](../04-workspace-shell-and-navigation/spec-plan.md)
 **Reference pattern:** Slack — inbox/thread grammar, and a decision actionable where the message arrives
-**Status:** ❌ Not built — forward spec
+**Status:** 🟡 `tasks/01` done and verified (2026-08-24); `tasks/02` written, not yet implemented
+
+---
+
+## Start here
+
+- All six open decisions are closed (Verified Decisions D1–D6 below). D5 was already resolved
+  2026-08-23 (root R3). D1–D4, D6 were closed 2026-08-24.
+- **v1 scope, in one sentence:** notify-and-link only (no actions from the notification itself),
+  email as the one real per-user-routed channel, Slack stays today's unchanged single-webhook
+  broadcast with a deep link appended, PR comment gains the ADR 0013 rejection write-back — link to
+  the app only, no inline action links. Per-user Slack routing, Slack interactivity, and
+  approve/reject-from-notification are explicitly deferred, not cut — they need a Slack OAuth app,
+  which is real integration work this session chose not to open yet.
+- **`tasks/01` is done and verified (2026-08-24)** — see
+  [phase-d-implementation-log.md](../../../../status/phase-d-implementation-log.md)'s dated entry.
+  Implementation Plan steps 1–4 (preferences/delivery schema via Alembic migration
+  `0009_notification_preferences`, recipient resolution + dedupe in `notifications.py`, the email
+  channel) are built: `agent_monitoring/migrations/versions/0009_notification_preferences.py`,
+  new functions in `db_sqlite.py`/`db_postgres.py`/`db.py`, `agent_core/integrations/email.py`, and
+  `notify_approval_created`'s rewrite. Verified against real infrastructure, not mocks: a real
+  SQLite DB migrated through `init_db`, a real throwaway Postgres container migrated to the same
+  head, and a real (if minimal, hand-rolled) TCP SMTP server actually receiving the sent messages —
+  see the task file's Evaluation Criteria for exactly what each check covers.
+- `tasks/02` (digest scheduler, PR rejection write-back, preferences UI — Implementation Plan steps
+  7–9) is written, not yet implemented — the next session on this spec. Implementation Plan steps
+  5–6 (Slack app + signed callback) are **not** in either task file — D1 took them out of this
+  spec's v1 scope entirely; they belong to a follow-on spec once notify-and-link is proven.
 
 ---
 
@@ -36,14 +63,14 @@ actionable from wherever it reaches the human.
 
 | # | Requirement | Status | Notes |
 |---|---|---|---|
-| 1 | Route a notification to the right people, not one channel | ❌ Not built | Needs org membership from [01](../01-accounts-orgs-and-repo-connections/spec-plan.md) |
-| 2 | Per-user delivery preferences | ❌ Not built | Which events, which channel, how immediate |
-| 3 | Immediate vs digest | ❌ Not built | Digest is what makes a chatty loop tolerable |
-| 4 | **Approve / reject from the notification itself** | ❌ Not built | The spec's central claim |
-| 5 | Dedupe and threading per run | ❌ Not built | One run's approvals belong on one thread |
-| 6 | Slack delivery | 🟡 Partial | One incoming webhook, no per-user targeting (`agent_core/integrations/slack.py`) |
-| 7 | Email delivery | ❌ Not built | The only channel that needs no prior integration |
-| 8 | PR comment as a notification surface | 🟡 Partial | Approval already writes back ([ADR 0001](../../../../decisions/0001-dashboard-first-hitl-with-pr-sync.md)); rejection is decided but unbuilt ([ADR 0013](../../../../decisions/0013-rejection-pushes-back-to-the-pr-as-a-blocker.md)) |
+| 1 | Route a notification to the right people, not one channel | ✅ Built (email only) | `tasks/01`, 2026-08-24 — every org member ([01](../01-accounts-orgs-and-repo-connections/spec-plan.md), D5), email channel only per D2; Slack stays the old unrouted broadcast |
+| 2 | Per-user delivery preferences | ✅ Built | `tasks/01` — `notification_preferences` table + `get_notification_preference`/`upsert_notification_preference`; no UI yet to set them (`tasks/02`) |
+| 3 | Immediate vs digest | 🟡 Partial | `tasks/01` reads the preference and skips non-immediate sends; the digest scheduler that actually delivers them is `tasks/02` |
+| 4 | ~~**Approve / reject from the notification itself**~~ | — | **Out of scope for v1** (D1) — notify-and-link only |
+| 5 | Dedupe per run | ✅ Built | `tasks/01` — one run = one email per recipient, not one per approval. No message-thread update-in-place (that needs a channel that supports it, which v1's don't) |
+| 6 | Slack delivery | 🟡 Partial (unchanged) | Still one incoming webhook, no per-user targeting (`agent_core/integrations/slack.py`) — D2 keeps this as-is for v1 |
+| 7 | Email delivery | ✅ Built | `tasks/01` — `agent_core/integrations/email.py`, stdlib SMTP, no new dependency |
+| 8 | PR comment as a notification surface | 🟡 Partial | Approval already writes back ([ADR 0001](../../../../decisions/0001-dashboard-first-hitl-with-pr-sync.md)); rejection write-back is `tasks/02` ([ADR 0013](../../../../decisions/0013-rejection-pushes-back-to-the-pr-as-a-blocker.md)) |
 | 9 | Teams / other channels | ❌ Not built | [phase-b/10](../../phase-b/10-governance-and-rbac/spec-plan.md) item 6 |
 | 10 | Escalation and SLA timers | — | **Out of scope.** [phase-b/10](../../phase-b/10-governance-and-rbac/spec-plan.md) items 4–5, behind its trigger — routing to a person is the prerequisite this spec supplies |
 | 11 | Team routing rules | — | Out of scope — needs roles ([phase-b/10](../../phase-b/10-governance-and-rbac/spec-plan.md) item 3, [ADR 0003](../../../../decisions/0003-persona-based-approval-routing.md)) |
@@ -141,15 +168,15 @@ Both backends, per [ADR 0007](../../../../decisions/0007-storage-backend-router.
 | # | Step | Files touched | Done when |
 |---|---|---|---|
 | 0 | Resolve the decisions below | — | Answers recorded here |
-| 1 | Preferences + delivery + channel-identity tables | `agent_monitoring/db_sqlite.py`, `db_postgres.py` | Both backends |
-| 2 | Recipient resolution from org membership + preferences | `agent_monitoring/notifications.py` | Replaces the single-webhook assumption |
-| 3 | Delivery record with `external_ref`, threading and dedupe | `notifications.py` | One run = one thread; no duplicate sends |
-| 4 | Email channel | `agent_core/integrations/` | The channel that needs no prior setup |
-| 5 | Slack app with interactivity | `agent_core/integrations/slack.py` | Buttons post back to the callback |
-| 6 | Signed callback → identity mapping → existing approve/reject | `agent_monitoring/api.py` | An unsigned or unmapped callback is rejected |
-| 7 | Digest scheduler | `agent_core/orchestrator.py` consumers | Digest users get one message per interval |
-| 8 | Rejection → PR write-back per [ADR 0013](../../../../decisions/0013-rejection-pushes-back-to-the-pr-as-a-blocker.md) | the PR-sync path | Rejection is visible on the PR as a blocker |
-| 9 | Preferences UI | `frontend/src/pages/` | Under Settings, per [04](../04-workspace-shell-and-navigation/spec-plan.md) |
+| 1 | ✅ Preferences + delivery tables | `agent_monitoring/db_sqlite.py`, `db_postgres.py`, migration `0009_notification_preferences` | Both backends — done and verified `tasks/01`, 2026-08-24. No channel-identity table needed (D3: email uses `users.email` directly) |
+| 2 | ✅ Recipient resolution from org membership + preferences | `agent_monitoring/notifications.py` | Done `tasks/01` — replaces the single-webhook assumption for email; Slack stays the unrouted broadcast per D2 |
+| 3 | ✅ Delivery record with dedupe | `notifications.py` | Done `tasks/01` — one run = one email per recipient, not one per approval. No threading built (`external_ref` column reserved, unused) — threading only matters once a channel supports updating a message in place, which v1's channels don't |
+| 4 | ✅ Email channel | `agent_core/integrations/email.py` | Done `tasks/01` — stdlib `smtplib`, no new dependency |
+| 5 | ~~Slack app with interactivity~~ | — | **Out of scope for this spec's v1** (D1) — no action-from-notification anywhere means no interactivity endpoint is needed. Would belong to a follow-on spec |
+| 6 | ~~Signed callback → identity mapping → existing approve/reject~~ | — | **Out of scope for this spec's v1** (D1), same reasoning as step 5 |
+| 7 | Digest scheduler | `agent_core/orchestrator.py` consumers | `tasks/02` — not yet implemented |
+| 8 | Rejection → PR write-back per [ADR 0013](../../../../decisions/0013-rejection-pushes-back-to-the-pr-as-a-blocker.md) | the PR-sync path | `tasks/02` — not yet implemented |
+| 9 | Preferences UI | `frontend/src/pages/` | `tasks/02` — not yet implemented, under Settings per [04](../04-workspace-shell-and-navigation/spec-plan.md) |
 
 ### The invariant to encode in code, not prompt
 
@@ -161,23 +188,27 @@ inside the callback is a second, unaudited gate.
 
 ## Decisions Required Before Implementation
 
-**STOP.** Ask; do not default.
+**None — decision-complete.** All six rows below are closed; see Verified Decisions.
 
 | # | Decision | Options | Why it can't be defaulted |
 |---|---|---|---|
-| 1 | **Is approve-from-notification in v1?** | Yes (needs a Slack app + signed callbacks); or notify-and-link only | The spec's whole value versus its whole risk. Notify-and-link is a fraction of the work and keeps every decision behind the web session |
-| 2 | **Which channels ship first?** | Email; Slack; PR comment; some combination | Email needs no integration and reaches everyone; Slack is where the team already is and needs an app; PR comment reuses a built path |
-| 3 | **How is a channel identity mapped to a platform user?** *(constrained, not fully resolved — see Verified Decisions)* | Slack OAuth per user; email match; admin-configured mapping | Email matching is easy and spoofable; per-user OAuth is correct and adds an onboarding step |
-| 4 | **Default frequency** | Immediate for approvals, digest for everything else; all digest; all immediate | Determines whether the gate is respected or ignored. Wrong defaults teach people to mute the channel |
-| 5 | ~~**Who is notified without roles?**~~ **RESOLVED 2026-08-23 — see Verified Decisions** | Everyone in the org; the run initiator only; org-configured list | Roles are deferred ([phase-b/10](../../phase-b/10-governance-and-rbac/spec-plan.md)). "Initiator only" is quiet but wrong for a gate whose point is a *second* pair of eyes |
-| 6 | **Does the PR comment carry action links?** | Yes; or link to the app only | Anyone who can comment on the PR can see the link — a materially wider audience than an org member |
+| ~~1~~ | ~~**Is approve-from-notification in v1?**~~ **RESOLVED 2026-08-24** | Yes (needs a Slack app + signed callbacks); or notify-and-link only | The spec's whole value versus its whole risk. Notify-and-link is a fraction of the work and keeps every decision behind the web session |
+| ~~2~~ | ~~**Which channels ship first?**~~ **RESOLVED 2026-08-24** | Email; Slack; PR comment; some combination | Email needs no integration and reaches everyone; Slack is where the team already is and needs an app; PR comment reuses a built path |
+| ~~3~~ | ~~**How is a channel identity mapped to a platform user?**~~ **RESOLVED 2026-08-24** | Slack OAuth per user; email match; admin-configured mapping | Email matching is easy and spoofable; per-user OAuth is correct and adds an onboarding step |
+| ~~4~~ | ~~**Default frequency**~~ **RESOLVED 2026-08-24** | Immediate for approvals, digest for everything else; all digest; all immediate | Determines whether the gate is respected or ignored. Wrong defaults teach people to mute the channel |
+| ~~5~~ | ~~**Who is notified without roles?**~~ **RESOLVED 2026-08-23 — see Verified Decisions** | Everyone in the org; the run initiator only; org-configured list | Roles are deferred ([phase-b/10](../../phase-b/10-governance-and-rbac/spec-plan.md)). "Initiator only" is quiet but wrong for a gate whose point is a *second* pair of eyes |
+| ~~6~~ | ~~**Does the PR comment carry action links?**~~ **RESOLVED 2026-08-24** | Yes; or link to the app only | Anyone who can comment on the PR can see the link — a materially wider audience than an org member |
 
 ## Verified Decisions
 
 | ID | Decision | Verified by | Date |
 |----|----------|---------------|------|
-| D3 | *Constrained by [phase-d/01](../01-accounts-orgs-and-repo-connections/spec-plan.md) D1 (generic OIDC)*: per-user, authenticated linking is the direction (the OIDC-based analog of "Slack OAuth per user"), not email-match or admin-configured mapping. The exact per-channel flow is left to this spec's scheduling | User | 2026-08-23 |
+| D1 | **Notify-and-link only for v1** — no approve/reject action inside the notification itself, on any channel. No Slack app, no interactivity endpoint, no signed callbacks in this spec. Matches the minimal-slice pattern the rest of Phase D already took ([07](../07-vscode-surface-parity/spec-plan.md) D1 paste-only PAT over device-code; [06](../06-onboarding-and-first-run/spec-plan.md) no roles beyond its one narrow exception). Approve/reject-from-notification is deferred to a follow-on spec once routing itself is proven, and belongs alongside [phase-b/10](../../phase-b/10-governance-and-rbac/spec-plan.md) items 4–6 (SLA/escalation/Teams), which already assume a Slack app exists | User | 2026-08-24 |
+| D2 | **Email ships first**, with real per-user routing. Slack stays exactly as it is today — the existing single-webhook broadcast (`agent_core/integrations/slack.py`), unchanged except for a deep link appended to the message — no per-user Slack routing until D1's deferred Slack app exists. PR comment gains the [ADR 0013](../../../../decisions/0013-rejection-pushes-back-to-the-pr-as-a-blocker.md) rejection write-back (already decided, not yet built) | User | 2026-08-24 |
+| D3 | *Constrained by [phase-d/01](../01-accounts-orgs-and-repo-connections/spec-plan.md) D1 (generic OIDC)*: per-user, authenticated linking is the direction, not email-match or admin-configured mapping. **Resolved for v1's actual channel set (D2):** for email, the account's own OIDC-verified email *is* the authenticated link — no separate linking flow, since it's the same identity the user already logged in with. Slack needs no per-user link in v1 because D2 keeps Slack as an unrouted broadcast. A per-user Slack link (via a Slack OAuth app) is deferred alongside D1's Slack app work | User | 2026-08-24 |
+| D4 | **Immediate for approvals, digest for everything else.** The option the spec names as the one that keeps the HITL gate respected; all-immediate risks the "channel becomes noise and the gate gets ignored" failure the spec's Risks section calls out, all-digest defeats the point of a time-sensitive gate | User | 2026-08-24 |
 | D5 | **Everyone in the org**, consistent with [phase-d/01](../01-accounts-orgs-and-repo-connections/spec-plan.md) D6 (no roles in v1, anyone in the org has full access) | User | 2026-08-23 |
+| D6 | **Link to the app only** — no inline approve/reject action links in the PR comment. Consistent with D1 (no action-from-notification anywhere in v1) and avoids exposing approval affordances to anyone with PR-comment access, a materially wider audience than an org member | User | 2026-08-24 |
 
 ---
 
@@ -194,11 +225,23 @@ inside the callback is a second, unaudited gate.
 
 ## Success Criteria
 
-- [ ] An approver who never opens the dashboard can still approve or reject, with a reason
-- [ ] Every notification-driven resolution is attributed to a verified human
-- [ ] One run's approvals arrive as one thread, not several messages
-- [ ] A channel outage degrades to the pull-based inbox with no run affected
-- [ ] A forged callback cannot resolve an approval
+These were written for the spec's original full scope; D1 narrowed v1 to notify-and-link only, so
+two no longer apply to this spec at all (struck through — they belong to the deferred
+approve-from-notification follow-on, not to a `tasks/02` gap):
+
+- [ ] ~~An approver who never opens the dashboard can still approve or reject, with a reason~~ —
+  **out of scope for v1** (D1); notify-and-link only
+- N/A — "every notification-driven resolution is attributed to a verified human" has no
+  notification-driven resolution to attribute in v1, since none exists (D1)
+- [x] One run's approvals arrive as one notification per recipient, not several — verified `tasks/01`
+  2026-08-24 (dedupe check against `notification_deliveries`). Not literally "one thread": no v1
+  channel supports updating a sent message in place, so this is "one email," not a thread with
+  updates — the practical equivalent given the channels D2 chose
+- [x] A channel outage degrades to the pull-based inbox with no run affected — verified `tasks/01`:
+  no SMTP config is a no-op, not an exception; Slack's existing no-op behavior is unchanged. Neither
+  notification path can raise into the caller
+- [ ] ~~A forged callback cannot resolve an approval~~ — **out of scope for v1** (D1); there is no
+  callback to forge
 
 ---
 

@@ -1689,3 +1689,85 @@ Implementation Plan steps are now ✅ and every Success Criteria box is checked.
 
 **Next session starts:** pick a different spec — 05, 08, 09 remain Mode A (open decisions, no
 `tasks/`); phase-d/07 needs no further sessions.
+
+---
+
+## 2026-08-24 — phase-d/08 Mode A (decisions D1–D6 closed) then Mode B tasks/01 (schema, recipients, email)
+
+**Mode A, same session:** all six open decisions on
+[08 — Notification & Async Approval](../constitution/specs/phase-d/08-notification-and-async-approval/spec-plan.md)
+closed (D5 was already resolved 2026-08-23; D1–D4, D6 closed here). D1 resolved to
+**notify-and-link only for v1** — no Slack app, no signed callbacks, no action-from-notification —
+matching the minimal-slice pattern the rest of Phase D already took. D2 resolved to **email ships
+first**, with real per-user routing; Slack stays its existing unrouted single-webhook broadcast; PR
+comment gains the ADR 0013 rejection write-back. D3 collapsed as a consequence of D1/D2: the
+account's own OIDC-verified `users.email` *is* the authenticated link, no new linking flow. D4
+resolved to immediate-for-approvals/digest-for-everything-else. D6 resolved to link-to-the-app-only
+in the PR comment. No new ADR needed — all six recorded as Verified Decisions D1–D6 in the spec plan
+directly. `tasks/01` (this session's Implementation Plan steps 1–4) and `tasks/02` (steps 7–9) were
+both written; steps 5–6 (Slack app, signed callback) are in neither — D1 took them out of this
+spec's v1 scope entirely.
+
+**Mode B, same session:** `tasks/01` implemented and verified.
+
+- **Test baseline:** `uv run pytest` → 77 passed before this session, confirmed via
+  `uv sync --extra dev --extra monitoring && uv run pytest`, not assumed (§2.3 step 3). 77 passed
+  after, unchanged — this task adds new functions and one new call-site argument, it does not
+  change existing behavior for any caller that doesn't opt in.
+- **Files touched (new):** `agent_monitoring/migrations/versions/0009_notification_preferences.py`,
+  `agent_core/integrations/email.py`.
+  **Files touched (modified):** `agent_monitoring/db_sqlite.py` and `db_postgres.py` (six new
+  mirrored functions: `get_notification_preference`, `upsert_notification_preference`,
+  `list_notification_preferences`, `find_recent_delivery`, `record_notification_delivery` — plus
+  reuse of the existing `list_org_members` for D5's recipient resolution, no new function needed for
+  that), `agent_monitoring/db.py` (the five new functions added to both backends' explicit
+  re-export lists), `agent_monitoring/notifications.py` (rewritten: `notify_approval_created` gained
+  optional `conn`/`org_id`/`approval_id` params; Slack path unchanged and unconditional; email path
+  only runs when `conn`/`org_id` are supplied, preserving ADR 0016 for the local CLI path, which
+  never passes them), `agent_monitoring/api.py` (`_approve_patch_approval` now passes
+  `conn`/`org_id`/the newly-created approval id into `notify_approval_created` — the one call site
+  wired in this task; other approval-creation call sites, e.g. the dossier `feature_scope` approval
+  at api.py:267, were not touched — pre-existing gap, out of this task's scope).
+- **Evaluation criteria — what was verified and how, against real infrastructure, not mocks:**
+  - A fresh SQLite file migrated through `agent_monitoring.db_sqlite.get_connection` (which calls
+    `init_db`) ran all nine Alembic revisions including the new `0009_notification_preferences` and
+    produced both new tables with the documented columns — verified directly via
+    `PRAGMA table_info`.
+  - A real throwaway Postgres 16 container (`docker run postgres:16-alpine`) migrated to the same
+    head via `db_postgres.get_connection` produced the same two tables from the same revision file
+    — verified via `information_schema.columns`. Container removed after verification.
+  - With `SMTP_HOST` unset, calling `notify_approval_created(..., conn=conn, org_id=org_id)` against
+    a real SQLite DB with a seeded org/two users completed without raising and inserted zero
+    `notification_deliveries` rows — verified directly.
+  - With SMTP env vars pointed at a hand-rolled TCP socket server implementing the minimal SMTP
+    command sequence (no `aiosmtpd`/`smtpd` dependency available in this environment — stdlib
+    `smtpd` is removed in Python 3.12, and adding a dev-only SMTP-sink dependency wasn't
+    justified for a spot check), triggering `notify_approval_created` for an org with two members
+    produced exactly two received messages, each containing the run id and the
+    `AGENT_MONITORING_APP_BASE_URL` deep link — verified by asserting on the fake server's received
+    buffer.
+  - A second call for the same `run_id` produced **zero** additional messages (2 total, not 4) —
+    proving the `find_recent_delivery` dedupe check.
+  - A user with an explicit `frequency="digest"` preference for `event_type="approval"` was excluded
+    from the immediate send on a third run (3 total received messages, not 4 — only the other
+    member, on the default "immediate," got one) — proving the preference read/honor path;
+    digest delivery itself is `tasks/02`, not built or claimed here.
+  - `git status --short` confined to the files listed above, matching (with two additions —
+    `db.py`'s re-export list and one line in `api.py` — noted and folded into the task file's own
+    Evaluation Criteria, which under-specified both) the "no new routes" constraint from D1.
+- **Docs reconciled:** this spec's `spec-plan.md` (Status line, Start here, Planned Scope rows
+  1–8, Implementation Plan steps 1–9, Success Criteria — two struck through as out-of-scope for v1
+  per D1, two re-verified against the notify-and-link-only shape), `decisions-required.md` (spec 08
+  row, root counts), `docs/architecture/08-crosscutting-concepts.md` (§Notifications rewritten),
+  `docs/constitution/product/map/01-feature-map.md` (F9, F13), `.../map/02-module-graph.md` (new
+  `notifications.py` edge-table row), `.../map/04-data-contracts.md` (§3, new tables),
+  `.../map/05-surface-map.md` (§5 env vars, §6 other surfaces), `product-rules.md` (§2 repository
+  layout), `docs/status/connectors.md` (notification-routing row).
+- **Nothing unverified was left unstated.** Threading (spec's literal "one thread" language) was not
+  built as a message-thread update — no v1 channel supports updating a sent message in place; the
+  dedupe check is the practical equivalent for email, and is called out as such in Success Criteria
+  rather than checked as if it were literally threading.
+
+**Next session starts:** `tasks/02` (digest scheduler, PR rejection write-back per ADR 0013,
+preferences UI) — depends on `tasks/01`, which is done. Otherwise pick a different spec: 05, 09
+remain Mode A (open decisions, no `tasks/`).

@@ -851,3 +851,82 @@ def revoke_api_token(conn, user_id: str, token_id: str) -> bool:
         changed = cur.rowcount > 0
     conn.commit()
     return changed
+
+
+# --- Notification preferences + delivery ledger (Phase D spec 08, task 01) -
+
+def get_notification_preference(
+    conn, user_id: str, org_id: str, event_type: str, channel: str
+) -> Optional[str]:
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT frequency FROM notification_preferences
+            WHERE user_id = %s AND org_id = %s AND event_type = %s AND channel = %s
+            """,
+            (user_id, org_id, event_type, channel),
+        )
+        row = cur.fetchone()
+    return row["frequency"] if row else None
+
+
+def upsert_notification_preference(
+    conn, user_id: str, org_id: str, event_type: str, channel: str, frequency: str
+) -> None:
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO notification_preferences (user_id, org_id, event_type, channel, frequency, created_at)
+            VALUES (%s, %s, %s, %s, %s, %s)
+            ON CONFLICT (user_id, org_id, event_type, channel) DO UPDATE SET
+                frequency = EXCLUDED.frequency
+            """,
+            (user_id, org_id, event_type, channel, frequency, _now()),
+        )
+    conn.commit()
+
+
+def list_notification_preferences(conn, user_id: str, org_id: str) -> List[dict]:
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM notification_preferences WHERE user_id = %s AND org_id = %s",
+            (user_id, org_id),
+        )
+        rows = cur.fetchall()
+    return [dict(row) for row in rows]
+
+
+def find_recent_delivery(conn, run_id: str, user_id: str, channel: str) -> Optional[dict]:
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT * FROM notification_deliveries
+            WHERE run_id = %s AND user_id = %s AND channel = %s
+            ORDER BY sent_at DESC LIMIT 1
+            """,
+            (run_id, user_id, channel),
+        )
+        row = cur.fetchone()
+    return dict(row) if row else None
+
+
+def record_notification_delivery(
+    conn,
+    delivery_id: str,
+    run_id: str,
+    user_id: str,
+    channel: str,
+    status: str,
+    approval_id: Optional[str] = None,
+    external_ref: Optional[str] = None,
+) -> None:
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO notification_deliveries
+                (id, approval_id, run_id, user_id, channel, external_ref, status, sent_at)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+            """,
+            (delivery_id, approval_id, run_id, user_id, channel, external_ref, status, _now()),
+        )
+    conn.commit()

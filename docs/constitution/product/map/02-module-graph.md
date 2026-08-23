@@ -42,6 +42,7 @@ agent, is a cycle and a design error.
 | `agent_monitoring/api.py` | `agent_monitoring.db`, `agent_monitoring.auth`, `notifications`, and — **lazily, inside the function/`create_app`'s hosted-mode branch** — `agent_core.agents.code_correction`, `authlib`, `starlette.middleware.sessions` | any agent at module import time (keeps the API importable without agent deps); `authlib`/`itsdangerous` at module top level (keeps `local` mode importable without a real OIDC config) |
 | `agent_monitoring/auth.py` | `agent_core.secrets`, `jwt` (base install — `PyJWT[crypto]`) | `fastapi`, `agent_monitoring.api` — stays importable without the `monitoring` extra even though nothing outside `agent_monitoring/api.py` currently imports it |
 | `agent_monitoring/instrumentation.py` | `history.py`, `db.py` | agents |
+| `agent_monitoring/notifications.py` | `integrations/slack.py`, `integrations/email.py`, and — **lazily, inside `_notify_email_recipients`, only reached when a caller passes `conn`/`org_id`** — `agent_monitoring.db` (recipient resolution, preference lookup, delivery ledger) | any agent; `agent_monitoring.db` at module top level — the local no-login CLI path (ADR 0016) must keep importing this module without ever touching storage |
 | `agent_monitoring/history.py` | `db.py` | api, agents |
 | `agent_monitoring/db.py` | `db_sqlite` **or** `db_postgres` (chosen by env) | anything else |
 | `cloud_deployment/agent_serverless/adapters/*` | `GitHubWebhookHandler`, `agent_core.pipeline` | another adapter's provider-specific code |

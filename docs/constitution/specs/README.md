@@ -130,7 +130,7 @@ those are answered.
 | # | Spec | Status |
 |---|------|--------|
 | 07 | [VS Code Surface Parity](phase-d/07-vscode-surface-parity/spec-plan.md) | ✅ Built 2026-08-24 — `tasks/01`–`03` all done: sign-in/PAT session/status-bar count, approval inbox/actioning, in-flight runs, deep links, entry points beyond the palette |
-| 08 | [Notification & Async Approval Surface](phase-d/08-notification-and-async-approval/spec-plan.md) | ❌ Not built — one Slack webhook, no routing, no action from the message |
+| 08 | [Notification & Async Approval Surface](phase-d/08-notification-and-async-approval/spec-plan.md) | 🟡 `tasks/01` done — email routed per org member, notify-and-link only (v1 scope, D1); `tasks/02` (digest, PR rejection write-back, preferences UI) written, not built |
 | 09 | [Session & Organizational Context Memory](phase-d/09-session-and-org-context-memory/spec-plan.md) | ❌ Not built — Phase C retrieves docs into a run; nothing writes back |
 
 **All 53 blocking decisions are collected in

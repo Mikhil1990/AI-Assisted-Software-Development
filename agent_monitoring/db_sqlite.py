@@ -789,3 +789,79 @@ def revoke_api_token(conn: sqlite3.Connection, user_id: str, token_id: str) -> b
     )
     conn.commit()
     return cur.rowcount > 0
+
+
+# --- Notification preferences + delivery ledger (Phase D spec 08, task 01) -
+
+def get_notification_preference(
+    conn: sqlite3.Connection, user_id: str, org_id: str, event_type: str, channel: str
+) -> Optional[str]:
+    row = conn.execute(
+        """
+        SELECT frequency FROM notification_preferences
+        WHERE user_id = ? AND org_id = ? AND event_type = ? AND channel = ?
+        """,
+        (user_id, org_id, event_type, channel),
+    ).fetchone()
+    return row["frequency"] if row else None
+
+
+def upsert_notification_preference(
+    conn: sqlite3.Connection, user_id: str, org_id: str, event_type: str, channel: str, frequency: str
+) -> None:
+    conn.execute(
+        """
+        INSERT INTO notification_preferences (user_id, org_id, event_type, channel, frequency, created_at)
+        VALUES (?, ?, ?, ?, ?, ?)
+        ON CONFLICT (user_id, org_id, event_type, channel)
+        DO UPDATE SET frequency = excluded.frequency
+        """,
+        (user_id, org_id, event_type, channel, frequency, _now()),
+    )
+    conn.commit()
+
+
+def list_notification_preferences(conn: sqlite3.Connection, user_id: str, org_id: str) -> List[dict]:
+    rows = conn.execute(
+        "SELECT * FROM notification_preferences WHERE user_id = ? AND org_id = ?",
+        (user_id, org_id),
+    ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def find_recent_delivery(
+    conn: sqlite3.Connection, run_id: str, user_id: str, channel: str
+) -> Optional[dict]:
+    """The dedupe check: is there already an open notification for this (run, user,
+    channel)? One run's several approvals collapse into one delivery per recipient
+    rather than one per approval."""
+    row = conn.execute(
+        """
+        SELECT * FROM notification_deliveries
+        WHERE run_id = ? AND user_id = ? AND channel = ?
+        ORDER BY sent_at DESC LIMIT 1
+        """,
+        (run_id, user_id, channel),
+    ).fetchone()
+    return dict(row) if row else None
+
+
+def record_notification_delivery(
+    conn: sqlite3.Connection,
+    delivery_id: str,
+    run_id: str,
+    user_id: str,
+    channel: str,
+    status: str,
+    approval_id: Optional[str] = None,
+    external_ref: Optional[str] = None,
+) -> None:
+    conn.execute(
+        """
+        INSERT INTO notification_deliveries
+            (id, approval_id, run_id, user_id, channel, external_ref, status, sent_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (delivery_id, approval_id, run_id, user_id, channel, external_ref, status, _now()),
+    )
+    conn.commit()

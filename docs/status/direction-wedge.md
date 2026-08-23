@@ -353,3 +353,23 @@ repo") is a **client-side join** against `GET /api/runs`, not a new server query
 carries only `run_id`, and this spec's Data Changes section rules out new storage. `tasks/03` (not yet
 written) will cover steps 6–8 — in-flight runs in the panel, deep links both directions, and entry
 points beyond the palette — once `tasks/02` is verified working.
+
+### Phase D spec 08 decisions closed (2026-08-24)
+
+[08 — Notification & Async Approval](../constitution/specs/phase-d/08-notification-and-async-approval/spec-plan.md)
+is now decision-complete: **D1** resolved to **notify-and-link only for v1** — no Slack app, no
+signed callbacks, no action-from-notification anywhere, matching the minimal-slice pattern the rest
+of Phase D already took (07's paste-only PAT, 06's no-roles default). **D2** resolved to **email
+ships first**, with real per-user routing; Slack stays exactly its existing unrouted single-webhook
+broadcast (`agent_core/integrations/slack.py`), just gaining a deep link; PR comment gains the
+[ADR 0013](../decisions/0013-rejection-pushes-back-to-the-pr-as-a-blocker.md) rejection write-back.
+**D3** collapsed as a consequence: since only email is routed per-user in v1, the account's own
+OIDC-verified email *is* the authenticated link — no new per-channel linking flow needed. **D4**
+resolved to **immediate for approvals, digest for everything else**. **D6** resolved to **link to
+the app only**, no inline PR-comment action links. D5 was already resolved 2026-08-23 (root R3).
+No new ADR was needed — all six are spec-local, recorded as Verified Decisions D1–D6 in the spec
+plan directly. `tasks/01` (schema, recipient resolution, email channel) and `tasks/02` (digest
+scheduler, PR rejection write-back, preferences UI) were written in the same session — Implementation
+Plan steps 5–6 (Slack app, signed callback) are in neither, since D1 took action-from-notification
+out of this spec's v1 scope entirely. **Specs 01, 02, 03, 04, 06, 07, and 08 are now
+decision-complete; 05, 09 are not.**
