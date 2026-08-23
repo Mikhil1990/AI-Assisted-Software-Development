@@ -186,36 +186,21 @@ Rules live in 1–4; **wiring lives in `map/`**. Rules change rarely; the map ch
 surface, contract, module edge, agent, skill, adapter, or env var does — that trigger list is exactly
 the Ask-First list, so **if a change needed an ask, it needs a map edit.**
 
-### 3.2 Guardrails — the ones that bite most often
+### 3.2 Guardrails — where the full list lives
 
-Full set with rationale in [guardrails.md](docs/constitution/product/guardrails.md); binding summary
-in `product-rules.md` §6. **Always Do** = autopilot-safe. **Ask First** = do the work, surface the
-decision before it lands. **Never Do** = a boundary; if the task requires it, stop and say so.
+The full Always Do / Ask First / Never Do table, with rationale, lives in
+[guardrails.md](docs/constitution/product/guardrails.md) — that is the source of truth, load it
+before writing anything. `product-rules.md` §6 carries a binding summary alongside it because
+`agent_core/context/codebase_map.py::ProductRules` parses that file programmatically; this file does
+not restate the table a third time, since nothing here parses it and a copy here would just be
+another place for it to drift out of sync with `guardrails.md`.
 
-- **Always:** graph before file reads (A1) · read the governing doc slab before editing (A2) · close a
-  code change with a dated `docs/status/` entry (A3) · treat the `docs_sync` hook's section list as the
-  reconcile set (A4) · extend before creating (A5) · type against `LLMClient` (A6) · add store
-  functions to `db.py` + `db_sqlite.py` + `db_postgres.py` together (A7) · keep deterministic scoring
-  out of the prompt (A8) · keep `agent-cli context`/`plan-context`/`apply-patch` no-LLM and no-network
-  (A9) · run the suite and report the real result (A10) · `claude plugin validate --strict` after
-  touching the plugin (A11) · state assumptions explicitly (A15).
-- **Ask first:** any **seam** — `LLMClient`, `agent_monitoring/db.py`, the JSONL writer, `ContextBus`,
-  `codebase_map` scoring, the webhook adapters, the plugin contract, the orchestrator — **an ADR is
-  required** (K1) · new dependency or extra (K2) · new `agent-cli` subcommand or `/api/*` route family
-  (K3) · plugin version bump (K4) · a `SKILL.md` `description`, which *is* the trigger contract (K5) ·
-  default model/provider/temperature/budget (K6) · adding tests (K7) · **any commit, push, PR, or
-  publish** (K8) · another agent's prompt files (K9) · sandbox limits (K10) · anything multi-tenant or
-  RBAC-shaped (K11) · a new cloud adapter or deploy packaging (K12).
-- **Never:** assume the `claude` CLI exists in agent logic (N1) · re-index the graph from the CLI or
-  set `auto_index: true` (N2) · hardcode a provider/model/key/endpoint (N3) · instantiate a concrete
-  LLM client in an agent (N4) · import `db_sqlite`/`db_postgres` outside `db.py` (N5) · let a SQL
-  failure break the JSONL write (N6) · run target-repo tests outside `agent_core/sandbox.py` (N7) ·
-  auto-merge/auto-push/self-approve a patch or bypass the pre-apply HITL gate (N8) · add a service,
-  datastore, queue, cache, broker or framework without an ADR (N9) · build a parallel implementation
-  of something that exists (N10) · speculative abstraction without a second caller (N11) · rewrite or
-  re-argue history in `docs/status/*` (N12) · edit an existing ADR's decision — supersede instead
-  (N13) · edit the core constitution unasked (N14) · claim ⬜/⚠️ work as ✅ (N15) · commit secrets,
-  `config/local.json`, or `data/*.db` (N16) · generate code in Discovery or Synthesis mode (N17).
+**Always Do** = autopilot-safe. **Ask First** = do the work, surface the decision before it lands.
+**Never Do** = a boundary; if the task requires it, stop and say so. The handful of rule IDs cited
+elsewhere in this file — N2 (never re-index the graph from the CLI), K1 (a seam requires an ADR), K7
+(ask before adding tests), K8 (ask before any commit/push/PR/publish), N14 (never edit the core
+constitution unasked), N17 (never generate code in Discovery or Synthesis mode) — are the ones you'll
+hit most often; the rest are in `guardrails.md`.
 
 ### 3.3 Escalation protocol
 
