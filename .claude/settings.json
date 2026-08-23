@@ -1,4 +1,7 @@
 {
+  "enabledMcpjsonServers": [
+    "Azure MCP Server"
+  ],
   "hooks": {
     "PostToolUse": [
       {
