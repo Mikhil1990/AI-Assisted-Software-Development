@@ -26,6 +26,15 @@ Binds to `127.0.0.1` only; fine for a single trusted operator, not fine the mome
 persona (e.g. an external tester's Product Manager) needs their own login. Must be built before the
 dashboard is exposed beyond localhost.
 
+**Owned as of 2026-08-23** by [phase-d/01 — Accounts, Organizations & Repo
+Connections](../constitution/specs/phase-d/01-accounts-orgs-and-repo-connections/spec-plan.md), per
+[ADR 0014](../decisions/0014-product-surfaces-as-one-platform-three-surfaces.md). It stops being
+standing debt and becomes a scheduled deliverable — but the spec has unanswered blocking decisions
+(identity provider, and whether the hosted app executes agents or only observes them), so nothing is
+buildable yet. This one gap also blocks [phase-b/10](../constitution/specs/phase-b/10-governance-and-rbac/spec-plan.md),
+[phase-2/04](../constitution/specs/phase-2/04-spec-approval-ui/spec-plan.md) and
+[ADR 0012](../decisions/0012-hosted-webhook-path-gets-a-dashboard-hitl-gate.md)'s hosted HITL gate.
+
 ## Native Claude Code skill runs don't appear in dashboard history
 
 The 2026-08-12 native SDK skill rewrite (`change-impact`/`code-correction` invoked directly as Claude

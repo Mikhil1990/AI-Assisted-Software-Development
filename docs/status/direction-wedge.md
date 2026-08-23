@@ -86,3 +86,61 @@ codebase-memory graph — decision and mapping table in
   banner with the new generator behaviour documented in place.
 - **New prerequisite:** the `codebase-memory-mcp` binary must be installed to onboard a repo.
 
+
+### Product surfaces become their own phase (2026-08-23)
+
+The near-term sequence changed shape. Everything above stays true — the wedge is still a Claude
+Code plugin over a six-agent loop — but **the human-facing product is now specified once, as
+[Phase D](../roadmap/phase-d-product-surfaces.md), and sequenced ahead of Phases 2, 3 and 4**
+([ADR 0014](../decisions/0014-product-surfaces-as-one-platform-three-surfaces.md)).
+
+- **Why now.** Four unbuilt phases each carried a UI requirement of their own (spec approval
+  screen, SRE inbox, audit digest), and no document said what "the product surface" is — so each
+  would have answered it again, differently. Meanwhile the dashboard binds to `127.0.0.1` with no
+  auth, so every screen those phases propose is specced for a user who cannot reach it.
+- **What it is.** One platform, three surfaces: a hosted web app you sign into, a VS Code
+  extension rendering the same entity model, and a notification channel an approval can be
+  actioned from — over one identity, one session, one context model. Nine specs under
+  [constitution/specs/phase-d/](../constitution/specs/phase-d/).
+- **What it absorbs.** Dashboard authentication and `tenant_id` enforcement — the single blocker
+  behind [phase-b/10](../constitution/specs/phase-b/10-governance-and-rbac/spec-plan.md),
+  [phase-2/04](../constitution/specs/phase-2/04-spec-approval-ui/spec-plan.md) and
+  [ADR 0012](../decisions/0012-hosted-webhook-path-gets-a-dashboard-hitl-gate.md)'s hosted gate.
+- **What it does not change.** The plugin/CLI local path stays the shipping product
+  ([ADR 0008](../decisions/0008-local-first-distribution-via-claude-code-plugin.md)); whether it
+  keeps working with no login is an open decision, not an assumption.
+- **Nothing is buildable yet.** Every Phase D spec stops at **Decisions Required Before
+  Implementation** — 53 blocking questions, consolidated and ordered in
+  [phase-d/decisions-required.md](../constitution/specs/phase-d/decisions-required.md). Nine of
+  them are cross-cutting; answering those unlocks most of the rest.
+
+### Phase D's nine root decisions answered (2026-08-23)
+
+Same day, later session, with the user. All nine root decisions (R1–R9) in
+[phase-d/decisions-required.md](../constitution/specs/phase-d/decisions-required.md) are resolved:
+
+- **R1 — hosting model:** the hosted app never executes and never holds a durable clone. A
+  read-only, per-run/evicted cache stands in — customer-VPC by default with our control plane
+  orchestrating it, our own pods opt-in, scoped to Azure/AWS/GCP only (the same three clouds the
+  Phase 1/07 webhook adapters already integrate with). [ADR 0015](../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md)
+- **R2 — local path:** stays fully independent of the hosted account model, exactly as it ships
+  today. [ADR 0016](../decisions/0016-local-first-path-stays-independent-of-hosted-accounts.md)
+- **R3:** no roles in v1 — anyone in the org has full access.
+- **R4:** generic OIDC identity provider from day one, not GitHub OAuth.
+- **R5:** an org **is** the tenant_id — one identifier, not two.
+- **R6:** a real migration framework (e.g. Alembic) is introduced now, in the accounts/orgs spec.
+- **R7 — Platform Admin boundary:** deferred, but the schema reserves room for it so it's additive
+  later, not a retrofit. [ADR 0017](../decisions/0017-platform-admin-boundary-reserved-not-built.md)
+- **R8 — navigation model:** Phase D's four-location model wins. [dashboard-spec.md](../product/dashboard-spec.md)
+  and [ADR 0003](../decisions/0003-persona-based-approval-routing.md)'s per-persona rendering
+  consequence are superseded (ADR 0003's approval-*routing* decision itself stands).
+  [ADR 0018](../decisions/0018-phase-d-four-location-nav-supersedes-dashboard-spec.md)
+- **R9:** Phase D wires agent runs through the existing job queue instead of running them
+  synchronously, so Command Center has something to show.
+
+**What this unblocks:** [phase-d/01](../constitution/specs/phase-d/01-accounts-orgs-and-repo-connections/spec-plan.md)
+now has one open decision left (org creation model) instead of eight — it can be scheduled once
+that's picked. 18 of the 53 original blocking decisions across all nine specs are now resolved
+(recorded as Verified Decisions in each spec plan, or as ADRs 0015–0018); the rest are genuinely
+per-spec and get answered when that spec is scheduled. Full record:
+[phase-d/decisions-required.md](../constitution/specs/phase-d/decisions-required.md).

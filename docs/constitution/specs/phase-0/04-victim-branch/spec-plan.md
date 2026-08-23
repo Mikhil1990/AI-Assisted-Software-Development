@@ -1,9 +1,25 @@
 # Spec Plan: Victim Branch & Breaking Change Test Case
 
 **Phase:** 0 — Bootstrapping  
-**Reference:** [`phase-0-bootstrapping.md`](../../../docs/vision/phase-0-bootstrapping.md) §3  
+**Reference:** [`phase-0-bootstrapping.md`](../../../../vision/phase-0-bootstrapping.md) §3  
 **Depends on:** Spec 01 (guinea pig baseline verified)  
 **Blocks:** Spec 05 (`run_check.py` end-to-end test), Spec 06 (CI on PR)
+
+---
+
+## Implementation Status (reviewed 2026-08-23)
+
+**✅ Delivered, and its role narrowed.** `test/breaking-change` is created by
+`agent-cli deploy` as a **demo fixture** for repos with nothing to review yet — it is not
+required for testing. Any existing PR works via `agent-cli review --pr-url`.
+
+| # | Requirement | Status | Evidence / deviation |
+|---|---|---|---|
+| 1 | Branch with a deliberate breaking change | ✅ Built | Created by `scripts/bootstrap_repo.py` |
+| 2 | Change exploits real cross-file dependencies | ✅ Built | |
+| 3 | Downstream breakage left unfixed — the break is the signal | ✅ Built | |
+| 4 | Fixtures for regression testing | ✅ Superseded | `tests/fixtures/eval_cases/<case>/` serves this purpose now — see [phase-b/05-eval-harness](../../phase-b/05-eval-harness/spec-plan.md) |
+| 5 | D-10 / D-11 recorded, expected-impact appendix filled | ❌ Not done | Still `_pending_` below — the human-written expected-impact summary was never written, which is why fixture-based evals replaced it |
 
 ---
 

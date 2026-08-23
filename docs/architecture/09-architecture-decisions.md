@@ -18,6 +18,7 @@ written there, not inline here.*
 | [0011](../decisions/0011-multi-tool-plugin-distribution-mcp-scoped-to-agents.md) | Distribution is multi-tool plugins (Claude Code, Cursor, Codex, ...); MCP is scoped to individual agents, not the ecosystem surface | Accepted |
 | [0012](../decisions/0012-hosted-webhook-path-gets-a-dashboard-hitl-gate.md) | The hosted webhook path gates on the same dashboard approval as the local path | Accepted (decision recorded; not yet built) |
 | [0013](../decisions/0013-rejection-pushes-back-to-the-pr-as-a-blocker.md) | Rejecting an approval pushes a blocking comment back to the PR | Accepted (decision recorded; not yet built) |
+| [0014](../decisions/0014-product-surfaces-as-one-platform-three-surfaces.md) | The human-facing surfaces are one platform — hosted web, VS Code, notifications — specified once as Phase D and sequenced ahead of Phases 2–4 | Accepted (decision recorded; nothing built) |
 
 ## How these group
 
@@ -30,6 +31,10 @@ written there, not inline here.*
 - **0008, 0011** — how it reaches users: local-first plugin, then multi-tool plugins with MCP scoped
   to individual agents.
 - **0009, 0010** — how it proves what it did and how the codebase graph is generated.
+- **0014** — what the human-facing product *is*: one platform, three surfaces, specified as
+  [Phase D](../roadmap/phase-d-product-surfaces.md) ahead of Phases 2–4. It is the delivery vehicle
+  for 0001/0003's HITL model and the owner of the "no auth on the dashboard" debt in
+  [11-risks-and-technical-debt.md](11-risks-and-technical-debt.md).
 - **0002, 0004** — how this documentation set is organized.
 
 ## Retrofitted ADRs

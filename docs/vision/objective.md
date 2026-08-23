@@ -36,7 +36,7 @@ Repo onboarding prepares **knowledge artifacts** agents need. Runtime deployment
 
 ### Deployment models (trust boundaries)
 
-Customers adopt under different trust models. All three remain first-class — see [specs/phase-0/06-ci-trigger/spec-plan.md](../../specs/phase-0/06-ci-trigger/spec-plan.md).
+Customers adopt under different trust models. All three remain first-class — see [specs/phase-0/06-ci-trigger/spec-plan.md](../constitution/specs/phase-0/06-ci-trigger/spec-plan.md).
 
 | Model | Who runs compute | Typical trigger | Agent IP / prompts |
 |-------|------------------|-----------------|-------------------|

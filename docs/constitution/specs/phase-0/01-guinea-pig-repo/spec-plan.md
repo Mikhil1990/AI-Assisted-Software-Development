@@ -7,6 +7,23 @@
 
 ---
 
+## Implementation Status (reviewed 2026-08-23)
+
+**✅ Delivered as planned.** The eShop fork is the guinea pig and every later spec builds on it.
+
+| # | Requirement | Status | Evidence / deviation |
+|---|---|---|---|
+| 1 | Fork a real OSS repo (D-01: `dotnet/eShop`) | ✅ Built | Decision holds; nothing since has needed a second guinea pig |
+| 2 | Clone locally, verify the build | ✅ Built | |
+| 3 | Agent scripts live in the fork, not merged into this meta-repo | ✅ Built | Still true — `agent-cli deploy` writes into the fork |
+| 4 | Scan scope limited to `src/` service projects | ✅ Built | The graph is still scoped this way |
+| 5 | Live CI validation on the fork | ❌ Not done | The one Phase 0 checkpoint never closed — see [phase-1/03-pr-impact-report](../../phase-1/03-pr-impact-report/spec-plan.md) |
+
+**Note:** onboarding is no longer manual — `agent-cli deploy --repo-url` performs fork, map
+generation, constitution, CI workflow and victim branch in one command (`scripts/bootstrap_repo.py`).
+
+---
+
 ## Problem
 
 Phase 0 validates the PR → Product Understanding → Change Impact → PR comment workflow against a **real** open-source codebase. We need a forked, locally cloned repository with authentic file trees, imports, schemas, and API layers — not a synthetic stub.
@@ -19,8 +36,8 @@ This repo (`AI-Assisted-Software-Development`) holds constitution, specs, and ag
 
 Reuse:
 
-- Candidate list and rationale from [`phase-0-bootstrapping.md`](../../../docs/vision/phase-0-bootstrapping.md) §1
-- Phase 0 scope from [`implementation-plan.md`](../../../docs/roadmap/implementation-plan.md)
+- Candidate list and rationale from [`phase-0-bootstrapping.md`](../../../../vision/phase-0-bootstrapping.md) §1
+- Phase 0 scope from [`implementation-plan.md`](../../../../roadmap/implementation-plan.md)
 
 Do **not** create a monorepo merge unless explicitly decided later.
 

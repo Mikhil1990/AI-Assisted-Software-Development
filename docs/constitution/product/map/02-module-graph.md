@@ -1,0 +1,83 @@
+# Module Graph — allowed edges and fan-in
+
+The import graph as law. If an edge is not listed, it is not allowed without an ADR.
+
+---
+
+## Layers (imports point downward only)
+
+```
+  surfaces      cli.py · api.py · adapters/ · vscode_extension · github_action · claude_plugin
+                                   │
+  orchestration pipeline.py · orchestrator.py · instrumentation.py
+                                   │
+  agents        agents/*.py  (all extend agents/base.py)
+                                   │
+  contracts     context/context_bus.py · models/client.py            ← the two protocols
+                                   │
+  capabilities  context/codebase_map.py · context/docs_bridge.py · integrations/* ·
+                sandbox.py · secrets.py · git_context.py · cli_config.py · tenant_registry.py
+                                   │
+  storage       agent_monitoring/db.py → db_sqlite.py | db_postgres.py · history.py
+```
+
+**Never invert an edge.** An agent importing `agent_core/cli.py`, or `context_bus.py` importing an
+agent, is a cycle and a design error.
+
+---
+
+## Edge table
+
+| From | May import | Must not import |
+|---|---|---|
+| `agent_core/agents/*.py` | `agents/base.py`, `context/context_bus.py`, `models/client.py`, `context/codebase_map.py`, `sandbox.py`, `integrations/github_pr.py`, `orchestrator.RepoLock` | `cli.py`, `cli_config.py`, `agent_monitoring/*`, any concrete LLM client |
+| `agent_core/agents/base.py` | `context/context_bus.py`, `models/client.py` | everything else |
+| `agent_core/cli.py` | all agents, `cli_config`, `git_context`, `integrations/github_pr`, `agent_monitoring.db`, `agent_monitoring.instrumentation` | nothing forbidden — it is the top |
+| `agent_core/cli_config.py` | `models/{client,providers}` | agents |
+| `agent_core/context/context_bus.py` | pydantic only | **everything** — it is the contract, it must stay leaf-like |
+| `agent_core/models/client.py` | `requests`, pydantic | agents, cli, monitoring |
+| `agent_core/pipeline.py` | agents, `context_bus`, `integrations/*`, `tenant_registry` | `cli.py` |
+| `agent_monitoring/api.py` | `agent_monitoring.db`, `notifications`, and — **lazily, inside the function** — `agent_core.agents.code_correction` | any agent at module import time (keeps the API importable without agent deps) |
+| `agent_monitoring/instrumentation.py` | `history.py`, `db.py` | agents |
+| `agent_monitoring/history.py` | `db.py` | api, agents |
+| `agent_monitoring/db.py` | `db_sqlite` **or** `db_postgres` (chosen by env) | anything else |
+| `cloud_deployment/agent_serverless/adapters/*` | `GitHubWebhookHandler`, `agent_core.pipeline` | another adapter's provider-specific code |
+| `scripts/hooks/*` | stdlib + `agent_core.context.docs_bridge` | agents, monitoring |
+| `scripts/bootstrap_repo.py` | `agent_core.context.codebase_map`, git/subprocess | **should** import `cli_config` for LLM access — today it does not (deviation D1, [05-surface-map.md](05-surface-map.md) §7) |
+
+---
+
+## Node fan-in — what has the most dependents
+
+The blast-radius ranking to consult before editing. "Seam" = an ADR is required
+([../guardrails.md](../guardrails.md) K1).
+
+| Node | Kind | Dependents | Seam? |
+|---|---|---|---|
+| `context/context_bus.py::ContextBus` | contract | all 7 agents, `cli.py`, `pipeline.py`, `instrumentation.py`, `api.py` (via snapshot JSON) | ✅ |
+| `models/client.py::LLMClient` | protocol | 5 LLM agents, `cli_config.build_llm_client`, both concrete clients, every test double | ✅ [ADR 0005](../../../decisions/0005-llmclient-protocol-as-model-agnostic-seam.md) |
+| `agent_monitoring/db.py` | router | `api.py`, `history.py`, `instrumentation.py`, `cli.py`, `orchestrator.py` | ✅ [ADR 0007](../../../decisions/0007-storage-backend-router.md) |
+| `agents/base.py::BaseAgent` | ABC | all 7 agents | ⚠️ signature change = all agents |
+| `context/codebase_map.py::CodebaseMap` | capability | F1, F3, F7 + every deterministic score | ✅ [ADR 0006](../../../decisions/0006-deterministic-scoring-split-from-llm-narrative.md) |
+| `cli.py` JSON output (`context`, `plan-context`, `apply-patch`) | contract | 4 plugin skills, in every installed copy | ✅ |
+| `history.py` JSONL record | contract | audit log, `list_runs`, replay | ✅ [ADR 0009](../../../decisions/0009-jsonl-as-source-of-truth-audit-log.md) |
+| `orchestrator.py::RepoLock` | capability | F4, F6, F10 | ✅ |
+| `sandbox.py::run_test_command` | boundary | F4, F6 | ✅ security posture |
+| `GitHubWebhookHandler` | contract | 3 cloud adapters | ✅ |
+| `cli_config.py::load_config` | capability | every LLM agent invocation | — |
+| `integrations/html_markdown.py` | helper | `confluence.py`, `notion.py` | — |
+
+---
+
+## Package boundaries
+
+| Package | Installed how | Boundary rule |
+|---|---|---|
+| `agent_core`, `agent_monitoring`, `agent_human` | root `pyproject.toml`, `packages = [...]` | `agent_core` must import cleanly **without** the `monitoring` extra installed |
+| `cloud_deployment/` | its **own** `pyproject.toml` + `uv.lock` | depends on `agent_core`; nothing in `agent_core` may import it |
+| `claude_plugin/` | not a Python package | talks to the platform **only** through the `agent-cli` command line |
+| `vscode_extension/`, `agent_monitoring/frontend/` | npm, separate lockfiles | talk over the CLI / HTTP API only |
+
+Optional-extra edges: `monitoring` → FastAPI/uvicorn/jinja2 · `supabase` → psycopg ·
+`{aws,gcp,azure}-secrets` → that cloud's SDK · `dev` → pytest/httpx. **Code behind an extra must
+degrade, not crash, when the extra is absent.**

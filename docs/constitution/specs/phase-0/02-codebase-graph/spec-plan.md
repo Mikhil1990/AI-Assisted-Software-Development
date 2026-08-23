@@ -4,13 +4,37 @@
 > extension/CLI (sections "Existing System Fit", "Input", D-04 below still describe it, kept as
 > the planning record). The generator is now `codebase-memory-mcp` +
 > `scripts/codebase_memory_to_codebase_map.py` — see "Generator behavior" below and
-> [ADR 0010](../../../docs/decisions/0010-codebase-memory-mcp-replaces-graphify-as-map-generator.md).
+> [ADR 0010](../../../../decisions/0010-codebase-memory-mcp-replaces-graphify-as-map-generator.md).
 > The `codebase-map.json` schema this spec defines is unchanged and still authoritative.
 
 **Phase:** 0 — Bootstrapping  
 **itemList:** #3 (graphify Mapping Tool)  
 **Depends on:** Spec 01 (guinea pig cloned)  
 **Blocks:** Spec 03 (Product Constitution merge), Spec 05 (`run_check.py` PU context)
+
+---
+
+## Implementation Status (reviewed 2026-08-23)
+
+**✅ Delivered; engine replaced, schema unchanged.** The `codebase-map.json` this spec defines
+is still the single input every deterministic score in the platform reads. What changed is only
+what fills it.
+
+| # | Requirement | Status | Evidence / deviation |
+|---|---|---|---|
+| 1 | `codebase-map.json` at repo root (D-05) | ✅ Built | Decision holds; every consumer expects this path |
+| 2 | Mandatory `edges` / `endpoints` / `entities` sections | ✅ Built | Schema unchanged since Phase 0 |
+| 3 | **Graphify as the generator (D-04)** | ✅ Superseded 2026-08-22 | `codebase-memory-mcp` + `scripts/codebase_memory_to_codebase_map.py` — [ADR 0010](../../../../decisions/0010-codebase-memory-mcp-replaces-graphify-as-map-generator.md). graphify is deleted. One engine, not two |
+| 4 | Adapter requires no LLM key | ✅ Improved | The Graphify path needed a Fireworks provider config; the adapter needs none |
+| 5 | Deterministic — same input, same map | ✅ Built | Given a fixed index |
+| 6 | Rerunnable / regenerable | ✅ Built | `--reindex`; refuses to run while a Claude Code session holds the graph DB open, since two writers corrupt it |
+| 7 | Run during onboarding | ✅ Built | `scripts/bootstrap_repo.py::generate_codebase_map()` |
+| 8 | Degree/keystone computation over the map | ✅ Built (2026-08-16) | Not foreseen here — see [phase-1/05](../../phase-1/05-deterministic-blast-radius-score/spec-plan.md) |
+| 9 | Known limitations documented (DI, dynamic registration) | 🟡 Partial | Surfaced at runtime as `confidence_notes` rather than in the map file |
+| 10 | Staleness detection | ❌ Not built | A stale map silently under-reports blast radius |
+
+> The sections below that describe Graphify (Existing System Fit, Input, D-04) are kept as the
+> planning record. "Generator behavior" documents the engine actually in use.
 
 ---
 
@@ -24,7 +48,7 @@ The Product Understanding Agent needs a **structural memory** of the guinea pig 
 
 - Phase 0 doc references a `graphify` tool/extension — **no implementation exists yet** in this workspace.
 - Agent logic will **consume** the map; generation can live in the guinea pig repo or a small script copied into it during bootstrap.
-- [`docs/vision/components/product-understanding-agent.md`](../../../docs/vision/components/product-understanding-agent.md): Phase 0 needs only a **static graph**, not full ingestion pipelines.
+- [`docs/vision/components/product-understanding-agent.md`](../../../../vision/components/product-understanding-agent.md): Phase 0 needs only a **static graph**, not full ingestion pipelines.
 
 Prefer: minimal custom generator over new frameworks (Simplicity Guardrails).
 
@@ -75,7 +99,7 @@ Exact fields may vary by stack; **edges**, **endpoints**, and **entities** are m
 ### Generator behavior (codebase-memory-mcp + adapter)
 
 Superseded the Graphify pipeline on 2026-08-22 — see
-[ADR 0010](../../../docs/decisions/0010-codebase-memory-mcp-replaces-graphify-as-map-generator.md).
+[ADR 0010](../../../../decisions/0010-codebase-memory-mcp-replaces-graphify-as-map-generator.md).
 The map schema below is unchanged; only the engine that fills it changed.
 
 1. **Index the target repo** (done for you by step 2 when the repo is not indexed yet):

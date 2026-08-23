@@ -7,6 +7,27 @@
 
 ---
 
+## Implementation Status (reviewed 2026-08-23)
+
+**✅ Delivered, then substantially superseded.** This spec's pipeline is exactly what the
+platform still does; almost every *mechanism* it names has since been replaced by a more
+general one. Read it as the origin of the design, not as a description of today's code.
+
+| # | Requirement | Status | Evidence / deviation |
+|---|---|---|---|
+| 1 | Diff → PU → CIA → Markdown pipeline | ✅ Built | The pipeline shape survived intact |
+| 2 | Standalone `run_check.py` in the guinea pig fork | ✅ Superseded | Became the installable `agent-platform` package and `agent-cli` — no script copied into the fork |
+| 3 | `pu_context.py` module | ✅ Superseded | `agent_core/agents/product_understanding.py` — [phase-1/01](../../phase-1/01-product-understanding-agent/spec-plan.md) |
+| 4 | Deterministic PU with no LLM call (D-15 era design) | ✅ Built | Still true, and now the basis of the native-skill path (`agent-cli context`) |
+| 5 | Report sections: summary, severity, API impact, schema impact, affected files, actions | ✅ Built | The section set is unchanged |
+| 6 | `--dry-run` with no LLM spend | ✅ Built | Present on every agent command |
+| 7 | **Fireworks-specific client** (D-11/D-12/D-13) | ✅ Superseded | Provider is now config-only behind the `LLMClient` protocol ([ADR 0005](../../../../decisions/0005-llmclient-protocol-as-model-agnostic-seam.md)); the **default engine is the Claude Agent SDK**, with Fireworks/OpenAI/Anthropic available via `AGENT_LLM_PROVIDER`. Per-agent overrides added 2026-08-16 |
+| 8 | Config at `config/local.json`, key never committed (D-14) | ✅ Built | Still the resolution path, now via `agent_core/cli_config.py::load_config` |
+| 9 | Diff truncation for large PRs | ✅ Built | Still a blunt mitigation |
+| 10 | Prompts versioned in the meta-repo | ✅ Built | `agent_core/prompts/*/system.md`, with per-repo override support |
+
+---
+
 ## Problem
 
 Phase 0 needs a standalone script in the **guinea pig fork** that orchestrates:

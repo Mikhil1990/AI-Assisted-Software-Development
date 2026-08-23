@@ -1,31 +1,206 @@
-# Spec Index — Phase 0 & Phase 1
+# Spec Index — all phases
 
-Specs are written incrementally using **Constitutional Synthesis Mode** (`constitution/coding-tool-prompt.md`). Each segment has a **Spec Plan** and **Task Files** per `constitution/90-spec-synthesizer.md`.
+**Last reviewed: 2026-08-23.**
 
-Open decisions from [`item-list.md`](../docs/vision/item-list.md) are tracked per spec. Resolve them before implementation.
+One **spec plan** per shippable capability, grouped by the phase that owns it. Written per
+[`constitution/90-spec-synthesizer.md`](../90-spec-synthesizer.md).
 
-## Phase 0 — Bootstrapping
+**Two kinds of spec live here — read the status mark first, it tells you which you have:**
 
-| # | Spec | itemList refs | Status |
-|---|------|---------------|--------|
-| 01 | [Guinea Pig Repository Setup](phase-0/01-guinea-pig-repo/spec-plan.md) | #1 | Draft — **eShop** verified |
-| 02 | [Codebase Graph Generation](phase-0/02-codebase-graph/spec-plan.md) | #3 | Draft — **Graphify installed** |
-| 03 | [Product Constitution Bootstrap](phase-0/03-product-constitution/spec-plan.md) | #4 | Draft — **eShop template ready** |
-| 04 | [Victim Branch & Breaking Change](phase-0/04-victim-branch/spec-plan.md) | — | Draft |
-| 05 | [Local Script Runner](phase-0/05-run-check/spec-plan.md) | #2, #12, #13 | Draft — **Fireworks verified** |
-| 06 | [CI Trigger & Deployment Topology](phase-0/06-ci-trigger/spec-plan.md) | #13–#15 | Draft — **Model A + B** |
+| Kind | Which specs | What it is | Sections |
+|---|---|---|---|
+| **Review baseline** | ✅ Built / ✅ Superseded | Retrospective record of a shipped capability. The code is the source of truth; this explains *why* it is shaped that way | Problem, Planned Scope, Functional Behavior, Contracts, Risks, Review Notes |
+| **Build spec** | ❌ Not built / 🟡 Partial | Executable instructions for work not yet done, plus `tasks/` files | The above **plus** Existing System Fit, API Contract, Data Changes, Implementation Plan, and **Decisions Required Before Implementation** |
 
-## Phase 1 — Change Impact SKUs
+Phase 0's specs also carry `tasks/` files; those were written retrospectively as review
+baselines, not build instructions.
 
-| # | Spec | itemList refs | Status |
-|---|------|---------------|--------|
-| 07 | Case 1 — PR Impact Report (PU + CIA agents) | #10, #12, #15 | Not started |
-| 08 | Case 2 — On-Demand IDE Check | #10, #11, #16 | Not started |
-| 09 | Azure Functions / Serverless Framework | #5–#9, #14, #15 | Not started |
-| 10 | Multi-Tenant Scope | #17 | Not started |
+### If you are a coding tool executing a build spec
 
-## Objectives
+1. **Read `Existing System Fit` before writing anything.** It names the exact modules,
+   signatures, and file:line anchors to reuse. Most of these capabilities are smaller than they
+   look because the machinery already exists — a duplicate mechanism is the failure mode.
+2. **Stop at `Decisions Required Before Implementation` and ask the user.** Those questions are
+   deliberately unresolved. Per
+   [`99-execution-enforcement.md`](../99-execution-enforcement.md): *"For ambiguous requests:
+   respond with questions. Not code."* Guessing at these points is what the section exists to
+   prevent.
+3. Then follow `Implementation Plan` step by step, and check each `tasks/` file's
+   **Evaluation Criteria** before calling a step done.
 
-- **Phase 0:** [`phase-0-bootstrapping.md`](../docs/vision/phase-0-bootstrapping.md), [`implementation-plan.md`](../docs/roadmap/implementation-plan.md)
-- **Phase 1:** Case 1 & 2 in [`docs/minimum-viable-cases.md`](../docs/vision/minimum-viable-cases.md)
-- **Platform vision:** [`objective.md`](../docs/vision/objective.md)
+## How to read a spec here
+
+Each spec states its **planned intent** — what the phase set out to deliver, from
+[`docs/roadmap/`](../../roadmap/implementation-plan.md) and
+[`docs/vision/minimum-viable-cases.md`](../../vision/minimum-viable-cases.md) — followed by a
+**Planned Scope** table marking every requirement:
+
+| Mark | Meaning |
+|---|---|
+| ✅ Built | Shipped; the Evidence column names the module or command |
+| ✅ Superseded | Delivered, then replaced by a more general mechanism (named in Evidence) |
+| 🟡 Partial | Partly delivered; the gap is stated |
+| ❌ Not built | Not delivered — deliberately deferred, or open |
+
+Each spec ends with **Review Notes**: what to check when reviewing the implementation against
+it, including the invariants that would break silently.
+
+**Phase naming:** 0, 1, 2, 3, 4 are the use-case SKU phases;
+**B**, **C** and **D** are platform phases sequenced outside that numbering. This matches
+[`docs/roadmap/implementation-plan.md`](../../roadmap/implementation-plan.md), which is the
+authority on phase scope.
+
+**Status ledgers live elsewhere.** These specs record what a capability *is*; for what changed
+when, see [`docs/status/`](../../status/current-implementation.md). For why a design is the way
+it is, see [`docs/decisions/`](../../decisions/).
+
+---
+
+## Phase 0 — Bootstrapping the Dev Sandbox
+
+Delivered. Status tables reviewed 2026-08-23 — several mechanisms here have been superseded
+while their contracts survive unchanged.
+
+| # | Spec | Status |
+|---|------|--------|
+| 01 | [Guinea Pig Repository Setup](phase-0/01-guinea-pig-repo/spec-plan.md) | ✅ Built — `dotnet/eShop` fork; onboarding now automated via `agent-cli deploy` |
+| 02 | [Codebase Graph Generation](phase-0/02-codebase-graph/spec-plan.md) | ✅ Built — **engine replaced** by `codebase-memory-mcp` ([ADR 0010](../../decisions/0010-codebase-memory-mcp-replaces-graphify-as-map-generator.md)); map schema unchanged |
+| 03 | [Product Constitution Bootstrap](phase-0/03-product-constitution/spec-plan.md) | ✅ Built — `product-rules.md` is read on every run by four agents |
+| 04 | [Victim Branch & Breaking Change](phase-0/04-victim-branch/spec-plan.md) | ✅ Built — now a demo fixture only; eval fixtures superseded its test role |
+| 05 | [Local Script Runner](phase-0/05-run-check/spec-plan.md) | ✅ Built — **superseded** by `agent-cli`; Fireworks-specific client replaced by the `LLMClient` seam |
+| 06 | [CI Trigger & Deployment Topology](phase-0/06-ci-trigger/spec-plan.md) | ✅ Built — Model A + Model B; live end-to-end run still open |
+
+## Phase B — Agent Monitoring + Human Platform
+
+Backend and UI for the loop. v1 and v1.5 built; governance and telemetry deferred with stated triggers.
+
+| # | Spec | Status |
+|---|------|--------|
+| 01 | [Run History Store](phase-b/01-run-history-store/spec-plan.md) | ✅ Built — SQLite dual-write beside the JSONL trail |
+| 02 | [Monitoring Read API](phase-b/02-read-api/spec-plan.md) | ✅ Built — `/api/*`, localhost-only, **no auth** |
+| 03 | [Approval Inbox](phase-b/03-approval-inbox/spec-plan.md) | ✅ Built — reject reasons persisted; single-operator |
+| 04 | [Pre-Apply HITL Gate](phase-b/04-pre-apply-hitl-gate/spec-plan.md) | ✅ Built — pauses before the repo is touched |
+| 05 | [Eval / Regression Harness](phase-b/05-eval-harness/spec-plan.md) | ✅ Built — drift detection only; nothing runs it automatically |
+| 06 | [Server-Rendered UI v1](phase-b/06-web-ui-v1/spec-plan.md) | ✅ Built — kept as the SPA's rollback path |
+| 07 | [React/Vite SPA Frontend](phase-b/07-spa-frontend/spec-plan.md) | ✅ Built — mounted at `/app`; tenant switcher open |
+| 08 | [Postgres / Supabase Backend](phase-b/08-postgres-backend/spec-plan.md) | ✅ Built — opt-in behind the storage router ([ADR 0007](../../decisions/0007-storage-backend-router.md)) |
+| 09 | [Orchestrator — Job Queue, Locking, Retry](phase-b/09-orchestrator-job-queue/spec-plan.md) | ✅ Built — complete queue; **nothing submits to it automatically** |
+| 10 | [Governance, RBAC & Escalation](phase-b/10-governance-and-rbac/spec-plan.md) | ❌ Deferred — gated on a second real approver; auth is the prerequisite |
+| 11 | [Cost, Token & Prompt-Version Telemetry](phase-b/11-cost-and-prompt-telemetry/spec-plan.md) | ❌ Deferred — blocks any eval work beyond fixture replay |
+
+## Phase C — Docs↔Code Bridge
+
+| # | Spec | Status |
+|---|------|--------|
+| 01 | [Docs↔Code Bridge Index](phase-c/01-docs-bridge-index/spec-plan.md) | ✅ Built — a join table, not a second graph |
+| 02 | [Relevance-Filtered Doc Context](phase-c/02-relevance-filtered-context/spec-plan.md) | ✅ Built — falls back to unfiltered when un-indexed |
+| 03 | [Docs Sync Hooks](phase-c/03-docs-sync-hooks/spec-plan.md) | ✅ Built — this repo's own docs→code→docs loop |
+
+## Phase D — Product Surfaces
+
+The human-facing product as one platform with three surfaces: a hosted web app you sign into,
+a VS Code extension rendering the same entity model, and a notification channel an approval can
+be actioned from. **Sequenced ahead of Phases 2, 3 and 4** — each of those carries a UI
+requirement Phase D exists to absorb. Per
+[ADR 0014](../../decisions/0014-product-surfaces-as-one-platform-three-surfaces.md); roadmap in
+[phase-d-product-surfaces.md](../../roadmap/phase-d-product-surfaces.md).
+
+Scope here is **feature and workflow, not visual design**. Every spec is a build spec and every
+one stops at **Decisions Required Before Implementation** — none should be picked up before
+those are answered.
+
+*D1 — identity*
+
+| # | Spec | Status |
+|---|------|--------|
+| 01 | [Accounts, Organizations & Repo Connections](phase-d/01-accounts-orgs-and-repo-connections/spec-plan.md) | ❌ Not built — **gates the rest of the phase**; closes the "no dashboard authentication" gap below |
+| 02 | [Agent Registry & Capability Card](phase-d/02-agent-registry-and-capability-card/spec-plan.md) | ❌ Not built — the six agents are invisible in-product today |
+| 03 | [Actor Chain & Attribution Trail](phase-d/03-actor-chain-and-attribution/spec-plan.md) | ❌ Not built — no run records who caused it; no approval records who decided |
+
+*D2 — the surface*
+
+| # | Spec | Status |
+|---|------|--------|
+| 04 | [Workspace Shell & Navigation Model](phase-d/04-workspace-shell-and-navigation/spec-plan.md) | ❌ Not built — the entity model and the four locations both surfaces render |
+| 05 | [Command Center — Multi-Run Fleet View](phase-d/05-command-center-fleet-view/spec-plan.md) | ❌ Not built — surface over the built orchestrator; blocked behind the "nothing submits to the job queue" gap |
+| 06 | [Onboarding & First-Run Experience](phase-d/06-onboarding-and-first-run/spec-plan.md) | ❌ Not built — every onboarding step exists; none is sequenced or observable |
+
+*D3 — reach*
+
+| # | Spec | Status |
+|---|------|--------|
+| 07 | [VS Code Surface Parity](phase-d/07-vscode-surface-parity/spec-plan.md) | ❌ Not built — the extension shares no session or state with the web app |
+| 08 | [Notification & Async Approval Surface](phase-d/08-notification-and-async-approval/spec-plan.md) | ❌ Not built — one Slack webhook, no routing, no action from the message |
+| 09 | [Session & Organizational Context Memory](phase-d/09-session-and-org-context-memory/spec-plan.md) | ❌ Not built — Phase C retrieves docs into a run; nothing writes back |
+
+**All 53 blocking decisions are collected in
+[phase-d/decisions-required.md](phase-d/decisions-required.md)** — they are not 53 independent
+questions. Nine root decisions are each asked by several specs; answering those first collapses
+about half the register. Start there, not in the individual specs.
+
+**`tasks/` files are written when a spec is scheduled**, not up front — every Phase D spec has
+unresolved blocking decisions, and task files written before those are answered would encode
+guesses. [01](phase-d/01-accounts-orgs-and-repo-connections/tasks/) has its tasks because it
+gates the phase.
+
+---
+
+## Phase 1 — Change Impact Analysis (Cases 1 & 2)
+
+| # | Spec | Status |
+|---|------|--------|
+| 01 | [Product Understanding Agent](phase-1/01-product-understanding-agent/spec-plan.md) | ✅ Built — deterministic context supplier for all six agents |
+| 02 | [Change Impact Analysis Agent](phase-1/02-change-impact-agent/spec-plan.md) | ✅ Built — subprocess and native paths |
+| 03 | [PR Impact Report (Case 1)](phase-1/03-pr-impact-report/spec-plan.md) | ✅ Built — live CI validation still open |
+| 04 | [On-Demand IDE Check (Case 2)](phase-1/04-ide-on-demand-check/spec-plan.md) | ✅ Built — VS Code extension; not published |
+| 05 | [Deterministic Blast-Radius Score](phase-1/05-deterministic-blast-radius-score/spec-plan.md) | ✅ Built — [ADR 0006](../../decisions/0006-deterministic-scoring-split-from-llm-narrative.md) |
+| 06 | [Detection Mode Toggle](phase-1/06-detection-mode-toggle/spec-plan.md) | ✅ Built — coverage vs. precision |
+| 07 | [Serverless Webhook Adapters (Model B)](phase-1/07-serverless-webhook-adapters/spec-plan.md) | ✅ Built — Azure/GCP/AWS over one handler; deploy packaging manual |
+| 08 | [Multi-Tenant Registry & Scope](phase-1/08-multi-tenant-registry/spec-plan.md) | 🟡 Partial — JSON store built; production registry deferred |
+
+## Phase 2 — Specs & Code Generation (Cases 4 & 5)
+
+Pulled forward into the wedge, scoped deliberately narrower than the original SaaS framing.
+
+| # | Spec | Status |
+|---|------|--------|
+| 01 | [Feature Planning Agent](phase-2/01-feature-planning-agent/spec-plan.md) | ✅ Built — plain-language / document input |
+| 02 | [Feature Build Agent](phase-2/02-feature-build-agent/spec-plan.md) | ✅ Built — draft PR only, never merges |
+| 03 | [Ticketing Intake](phase-2/03-ticketing-intake/spec-plan.md) | ❌ Not built — the input half |
+| 04 | [Spec Approval UI](phase-2/04-spec-approval-ui/spec-plan.md) | ❌ Not built — the approval half; blocked on auth |
+
+## Phase 3 — Production Diagnostics & Remediation (Cases 3, 8, 9)
+
+Cases 3 and 9's agents were pulled forward into the wedge; their live-ingestion triggers were not.
+
+| # | Spec | Status |
+|---|------|--------|
+| 01 | [Incident Learning Agent](phase-3/01-incident-learning-agent/spec-plan.md) | ✅ Built — local postmortems; blind spots surfaced |
+| 02 | [Code Correction Agent](phase-3/02-code-correction-agent/spec-plan.md) | ✅ Built — tests gate the push, a human gates the merge |
+| 03 | [Live Incident Ingestion](phase-3/03-incident-alert-ingestion/spec-plan.md) | ❌ Deferred — until a customer needs it |
+| 04 | [Prod UX Error Digest (Case 8)](phase-3/04-frontend-error-digest/spec-plan.md) | ❌ Not built — needs an observability source and a scheduler |
+| 05 | [RCA → Policy Guardrail Flow](phase-3/05-policy-guardrail-flow/spec-plan.md) | ❌ Not built — **the loop's missing feedback edge** |
+
+## Phase 4 — Operational & Compliance Audits (Cases 6 & 7)
+
+Not started. Specified as forward specs; the shared blocker is a scheduler.
+
+| # | Spec | Status |
+|---|------|--------|
+| 01 | [Compliance & Architecture Audit](phase-4/01-architecture-compliance-audit/spec-plan.md) | ❌ Not built — first whole-repo consumer |
+| 02 | [Infra & Messaging Digest](phase-4/02-infra-health-digest/spec-plan.md) | ❌ Not built — furthest from the wedge |
+| 03 | [Scheduled Audit Runner](phase-4/03-scheduled-audit-runner/spec-plan.md) | ❌ Not built — queue exists, submitter does not |
+
+---
+
+## Cross-cutting gaps (visible only across specs)
+
+Recorded here because each is a single cause behind several specs' ❌ rows:
+
+| Gap | Blocks |
+|-----|--------|
+| **No dashboard authentication** | phase-b/10, phase-b/02, phase-2/04, [ADR 0012](../../decisions/0012-hosted-webhook-path-gets-a-dashboard-hitl-gate.md)'s hosted HITL gate, any remote or multi-user use — **owned by [phase-d/01](phase-d/01-accounts-orgs-and-repo-connections/spec-plan.md)** as of 2026-08-23 |
+| **Nothing submits to the job queue** | phase-4/03, phase-1/07 (webhooks still run synchronously), phase-3/03, phase-d/05 (a fleet view over a queue nobody enqueues into is empty) |
+| **No live end-to-end run against a real repo + real model** | phase-0/01, phase-0/06, phase-1/03, phase-2/01, phase-2/02 |
+| **No automatic eval gate** | phase-b/05, phase-b/11 — prompt changes ship unverified |
+| **Native-skill runs bypass monitoring** | phase-b/01, phase-b/11 — the most-used path is the least observed |

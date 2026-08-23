@@ -4,6 +4,14 @@ Last reviewed: 2026-06-15
 
 ---
 
+> **⚠️ Stale below this line.** Everything after this banner is the 2026-06-15 snapshot, kept as
+> the historical record. Several claims in it are no longer true — graphify, Fireworks-only
+> config, and the "not started" cloud adapters in particular. See
+> **[2026-08-23 correction](#2026-08-23-correction)** at the end of this file, and
+> [`../README.md`](../README.md) for per-capability status across every phase.
+
+---
+
 ## Summary
 
 Phase 0 is a **fully functional local workflow** with a **Model B cloud scaffold that is code-complete but not yet deployed live**.
@@ -359,3 +367,40 @@ Quick reference — see **Runnability → Optional CI** for step-by-step pass cr
 | GitHub App token exchange | ✅ Done | — |
 | Agent History / audit trail | ✅ JSONL engine | Orchestrator + evaluation |
 | Multi-tenant scope | Not started | Spec 10 |
+
+
+---
+
+## 2026-08-23 correction
+
+Appended, not rewritten — the snapshot above stands as what was true on 2026-06-15. These are
+the claims that have since changed. Per-capability status now lives in the spec plans indexed
+at [`../README.md`](../README.md).
+
+### Corrections to the ❌ / ⚠️ tables above
+
+| Claim above (2026-06-15) | True as of 2026-08-23 |
+|---|---|
+| "graphify in `tools/graphify/`" is a hard requirement of `deploy` | **Wrong.** graphify is deleted. The generator is `codebase-memory-mcp` + `scripts/codebase_memory_to_codebase_map.py` ([ADR 0010](../../../decisions/0010-codebase-memory-mcp-replaces-graphify-as-map-generator.md)). The adapter needs no LLM key at all |
+| `FIREWORKS_API_KEY` required everywhere | **Wrong.** Provider is config-only behind the `LLMClient` protocol ([ADR 0005](../../../decisions/0005-llmclient-protocol-as-model-agnostic-seam.md)). The **default engine is the Claude Agent SDK**; Fireworks/OpenAI/Anthropic via `AGENT_LLM_PROVIDER`. Per-agent overrides since 2026-08-16 |
+| AWS Lambda adapter "❌ Does not exist" | **Built** 2026-08-17 — `adapters/aws_lambda.py` |
+| GCP Cloud Functions adapter "❌ Does not exist" | **Built** 2026-08-16 — `adapters/gcp_functions.py` |
+| Azure Functions "code complete, no real entry point" | **Built** 2026-08-22 — real v2 (`func.FunctionApp` + `@app.route`) entry point |
+| Agent Monitoring "orchestrator / evaluation not implemented" | **Built** — orchestrator + job queue 2026-08-17 (`agent_core/orchestrator.py`); minimal eval harness 2026-08-10 (`agent_core/eval_harness.py`). A full evaluation *engine* remains deferred |
+| "Multi-tenant production registry — Spec 10" | Still a JSON file store. Now specced as [phase-1/08](../phase-1/08-multi-tenant-registry/spec-plan.md) |
+| Phase 1 = "not started" | Phase 1, 2, B and C are built; Phase 3 is built for Incident Learning and Code Correction only. See [`../README.md`](../README.md) |
+
+### What did **not** change
+
+The runnability guidance above (Path 1 / Path 2, the `review --pr-url` and `deploy` flows, the
+troubleshooting table) is still accurate — allowing for graphify and Fireworks no longer being
+prerequisites. The Phase 0 gap it names is also still open: **no live end-to-end run** against a
+real repo with Actions enabled has ever happened, in either deployment model.
+
+### Where status is maintained now
+
+| Question | Go to |
+|---|---|
+| Per-capability status, any phase | [`../README.md`](../README.md) and the spec plans it indexes |
+| What changed when | [`docs/status/`](../../../status/current-implementation.md) |
+| Why a design is the way it is | [`docs/decisions/`](../../../decisions/) |

@@ -20,6 +20,7 @@ Every document lives in a folder named for its volatility and audience — nothi
 | **[decisions/](decisions/)** | Why is it like this? | append-only | [09 — ADR index](architecture/09-architecture-decisions.md) |
 | **[status/](status/current-implementation.md)** | What's true today? | weekly | [status/current-implementation.md](status/current-implementation.md) |
 | **[roadmap/](roadmap/implementation-plan.md)** | What's next? | per phase | [roadmap/implementation-plan.md](roadmap/implementation-plan.md) |
+| **[constitution/specs/](constitution/specs/README.md)** | What was each feature meant to do, and what shipped? | per feature | [spec index — all phases](constitution/specs/README.md) |
 | **[vision/](vision/objective.md)** | Where does this end up? | rarely | [objective.md](vision/objective.md) |
 | **[diagrams/](diagrams/README.md)** | Show me. | with the code | [diagram index](diagrams/README.md) |
 
@@ -27,7 +28,7 @@ Every document lives in a folder named for its volatility and audience — nothi
 one topic can be opened without loading the whole ledger (2026-08-22):
 
 - **status/** → [direction-wedge](status/direction-wedge.md) · [connectors](status/connectors.md) · [backend-ui](status/backend-ui.md) · [plugin-packaging](status/plugin-packaging.md) · [spec-map-and-diagrams](status/spec-map-and-diagrams.md) · [not-built](status/not-built.md)
-- **roadmap/** → [phase 0](roadmap/phase-0-dev-sandbox.md) · [phase B](roadmap/phase-b-monitoring-and-human-platform.md) · [phase C](roadmap/phase-c-docs-code-bridge.md) · [phase 1](roadmap/phase-1-change-impact.md) · [phase 2](roadmap/phase-2-specs-and-codegen.md) · [phase 3](roadmap/phase-3-diagnostics.md) · [phase 4](roadmap/phase-4-audits.md)
+- **roadmap/** → [phase 0](roadmap/phase-0-dev-sandbox.md) · [phase B](roadmap/phase-b-monitoring-and-human-platform.md) · [phase C](roadmap/phase-c-docs-code-bridge.md) · [phase D](roadmap/phase-d-product-surfaces.md) · [phase 1](roadmap/phase-1-change-impact.md) · [phase 2](roadmap/phase-2-specs-and-codegen.md) · [phase 3](roadmap/phase-3-diagnostics.md) · [phase 4](roadmap/phase-4-audits.md)
 
 ## By question
 
@@ -43,6 +44,8 @@ one topic can be opened without loading the whole ledger (2026-08-22):
 | How an approval works as a data structure | [product/approval-model.md](product/approval-model.md) |
 | Why a design is the way it is | [decisions/](decisions/) |
 | What's built vs. not | [status/current-implementation.md](status/current-implementation.md) |
+| What one feature was specced to do, requirement by requirement | [constitution/specs/](constitution/specs/README.md) |
+| What to check when reviewing a feature against its spec | that feature's spec plan § Review Notes |
 | What's known-broken or undecided | [11 — Risks & technical debt](architecture/11-risks-and-technical-debt.md) |
 | Which numbers we still owe | [10 — Quality requirements](architecture/10-quality-requirements.md) § Numbers still owed |
 | Why this platform exists at all — the thesis and the bet | [vision/product-vision.md](vision/product-vision.md) |

@@ -7,9 +7,28 @@
 
 ---
 
+## Implementation Status (reviewed 2026-08-23)
+
+**✅ Delivered as planned**, and the artifact this spec defines turned out to be the most
+widely consumed thing in the platform — `product-rules.md` is read by Product Understanding on
+every single run, by Change Impact, Code Correction and Feature Planning.
+
+| # | Requirement | Status | Evidence / deviation |
+|---|---|---|---|
+| 1 | Git-native storage at `constitution/product/product-rules.md` (D-07 Option A) | ✅ Built | Decision holds; no CMS was ever needed |
+| 2 | Required section set, incl. Always Do / Ask First / Never Do guardrails | ✅ Built | |
+| 3 | eShop template | ✅ Built | `templates/eshop-product-rules.md` |
+| 4 | Linked to `codebase-map.json`, not duplicating it | ✅ Built | The two-artifact split held up |
+| 5 | Written by `agent-cli deploy` during onboarding | ✅ Built | `scripts/bootstrap_repo.py` |
+| 6 | AI-assisted authoring with human review (D-09) | ✅ Built | |
+| 7 | Rules updated automatically from incidents | ❌ Not built | The loop's missing feedback edge — [phase-3/05-policy-guardrail-flow](../../phase-3/05-policy-guardrail-flow/spec-plan.md) |
+| 8 | Rule extraction is semantic | ❌ Not built | Substring matching — precise but brittle to rewording |
+
+---
+
 ## Problem
 
-The Product Understanding Agent needs a **Product Constitution** — repo-specific rules, architectural boundaries, and knowledge pointers — merged with the structural codebase map. This is the long-term "cognitive memory" referenced in [`objective.md`](../../../docs/vision/objective.md) for the Product Understanding Agent.
+The Product Understanding Agent needs a **Product Constitution** — repo-specific rules, architectural boundaries, and knowledge pointers — merged with the structural codebase map. This is the long-term "cognitive memory" referenced in [`objective.md`](../../../../vision/objective.md) for the Product Understanding Agent.
 
 Phase 0 requires an **initial** constitution authored from Core Constitution + guinea pig evidence, not a full ingestion pipeline.
 

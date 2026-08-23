@@ -15,6 +15,11 @@ monitoring/HITL backend. Python (`uv`), FastAPI, SQLite-or-Postgres, React/Vite 
   React SPA at `/app`; Postgres/Supabase backend router; Azure/GCP/AWS webhook adapters over
   one cloud-agnostic `GitHubWebhookHandler`; job queue/orchestrator; sandboxed test runner;
   secret resolver; VS Code extension; Confluence/Notion/Slack connectors.
+- **Product surfaces (Phase D, specced 2026-08-23, not built):** the web UI + VS Code extension
+  are now specified as **one platform, three surfaces** (hosted web, IDE, notifications) —
+  [ADR 0014](docs/decisions/0014-product-surfaces-as-one-platform-three-surfaces.md), nine specs
+  under `docs/constitution/specs/phase-d/`, sequenced **ahead of Phases 2–4**. Phase D owns the
+  dashboard-auth blocker. Nothing is buildable until each spec's blocking decisions are answered.
 - **Not built:** plugin never published; nothing auto-submits to the job queue; ticketing
   (Jira/ADO/Linear); live incident ingestion (PagerDuty/Sentry); RBAC/multi-tenant;
   Fireworks-vs-Claude side-by-side evals; GCP/AWS deploy packaging of the local package.

@@ -1,6 +1,12 @@
 > Part of [roadmap/implementation-plan.md](implementation-plan.md) — split out 2026-08-22 so an agent can read one section instead of the whole ledger.
 
 # Phase 3: "Production Diagnostics & Remediation" SKUs (Cases 3, 8 & 9)
+
+> **Sequenced behind [Phase D](phase-d-product-surfaces.md) as of 2026-08-23**
+> ([ADR 0014](../decisions/0014-product-surfaces-as-one-platform-three-surfaces.md)). The SRE inbox this phase assumes is a *view inside* Phase D's Inbox location, not a screen of its own.
+> Phase D builds the shell, the identity model and the inbox once, so this phase adds a view
+> rather than a product. Do not spec a standalone surface here.
+
 **Goal:** Connect live runtime and error observations directly to automated code fixes.
 
 ### Case 8: Prod UX Error Digest (Observability Watcher)

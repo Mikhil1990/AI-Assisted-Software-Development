@@ -60,12 +60,21 @@ The Developer/Tech Lead approval slice is built. The other six personas' decisio
 Do **not** build one inbox or one approval flow for both — different auth, UI, and data boundaries
 ([../../architecture/02-constraints.md](../../architecture/02-constraints.md)).
 
+> **Phase D specs the tenant-operations half (2026-08-23).**
+> [ADR 0014](../../decisions/0014-product-surfaces-as-one-platform-three-surfaces.md) turns the
+> three rows below into nine build specs under
+> [constitution/specs/phase-d/](../../constitution/specs/phase-d/) — the first part of this catalog
+> to leave the "long-term scope" status this page otherwise carries. **Platform Operations is not
+> in Phase D**; whether its separate boundary is built alongside tenant identity or deferred is
+> [phase-d/01](../../constitution/specs/phase-d/01-accounts-orgs-and-repo-connections/spec-plan.md)
+> Decision 7. The rule above is exactly what that decision exists to protect.
+
 | Component | Spec | Audience |
 |---|---|---|
-| Human Collaboration Layer | [agent-human-platform.md](agent-human-platform.md) | Client |
-| VS Code Extension (thin client) | [agent-vscode-extension.md](agent-vscode-extension.md) | Client (devs) |
-| Platform Operations | [platform-operations.md](platform-operations.md) | Internal |
-| Constitution Management | [constitution-management.md](constitution-management.md) | Both |
+| Human Collaboration Layer | [agent-human-platform.md](agent-human-platform.md) | Client — specced as [phase-d/01](../../constitution/specs/phase-d/01-accounts-orgs-and-repo-connections/spec-plan.md), [04](../../constitution/specs/phase-d/04-workspace-shell-and-navigation/spec-plan.md), [05](../../constitution/specs/phase-d/05-command-center-fleet-view/spec-plan.md), [08](../../constitution/specs/phase-d/08-notification-and-async-approval/spec-plan.md) |
+| VS Code Extension (thin client) | [agent-vscode-extension.md](agent-vscode-extension.md) | Client (devs) — specced as [phase-d/07](../../constitution/specs/phase-d/07-vscode-surface-parity/spec-plan.md) |
+| Platform Operations | [platform-operations.md](platform-operations.md) | Internal — **not** in Phase D; see the boundary note above |
+| Constitution Management | [constitution-management.md](constitution-management.md) | Both — the write-back half is [phase-d/09](../../constitution/specs/phase-d/09-session-and-org-context-memory/spec-plan.md) |
 | Feedback Intelligence | [feedback-intelligence.md](feedback-intelligence.md) | Both — the intended consumer of every rejection `reason` collected today |
 | Agent Performance Reviews | [agent-performance-reviews.md](agent-performance-reviews.md) | Both — blocked on cost/token capture, which is [discarded today](../../architecture/10-quality-requirements.md) |
 

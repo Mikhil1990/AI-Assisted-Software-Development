@@ -7,6 +7,27 @@
 
 ---
 
+## Implementation Status (reviewed 2026-08-23)
+
+**✅ Both models delivered.** This spec's most consequential decision was D-19 — keeping Model A
+and Model B as co-equal rather than choosing one. Model B grew from one Azure sketch into three
+cloud adapters over a single shared handler, and no agent logic forked per cloud.
+
+| # | Requirement | Status | Evidence / deviation |
+|---|---|---|---|
+| 1 | Model A: composite GitHub Action (D-16, D-22) | ✅ Built | `github_action/action.yml` + Docker fallback |
+| 2 | Model A: LLM key as a repository secret (D-17) | ✅ Built | Provider is no longer Fireworks-specific |
+| 3 | Sticky PR comment (D-18) | ✅ Built | Same `<!-- change-impact -->` marker in both models — the contract that keeps them interchangeable |
+| 4 | Model B: webhook signature validation (D-20) | ✅ Built | HMAC SHA-256 |
+| 5 | Model B: Azure Function webhook (D-21) | ✅ Built | Real v2 entry point added 2026-08-22 |
+| 6 | Model B: GCP and AWS | ✅ Built | 2026-08-16 / 2026-08-17 — beyond this spec's scope, same shared handler |
+| 7 | Both models coexist (D-19) | ✅ Built | Vindicated — see [phase-1/07-serverless-webhook-adapters](../../phase-1/07-serverless-webhook-adapters/spec-plan.md) |
+| 8 | GitHub App token exchange | ✅ Built | `agent_core/integrations/github_app.py` |
+| 9 | Live end-to-end run on a real repo | ❌ Not done | Neither model has run live; deploy packaging is the Model B blocker |
+| 10 | Model B pauses for a dashboard HITL gate | ❌ Not built | Decided 2026-08-22, [ADR 0012](../../../../decisions/0012-hosted-webhook-path-gets-a-dashboard-hitl-gate.md); blocked on dashboard auth |
+
+---
+
 ## Problem
 
 Automate change-impact analysis on every Pull Request: detect diff → run PU + CIA agents → deliver Markdown report to the PR thread.

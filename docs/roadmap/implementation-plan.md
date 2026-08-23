@@ -28,6 +28,7 @@ resolve.
 | 0 | [phase-0-dev-sandbox.md](phase-0-dev-sandbox.md) | Dev sandbox + Product Understanding |
 | B | [phase-b-monitoring-and-human-platform.md](phase-b-monitoring-and-human-platform.md) | Run history, approval inbox, SPA frontend, job queue |
 | C | [phase-c-docs-code-bridge.md](phase-c-docs-code-bridge.md) | Docs↔Code bridge index |
+| D | [phase-d-product-surfaces.md](phase-d-product-surfaces.md) | Product surfaces — hosted web app, VS Code, notifications |
 | 1 | [phase-1-change-impact.md](phase-1-change-impact.md) | Change Impact Analysis SKUs (Cases 1 & 2) |
 | 2 | [phase-2-specs-and-codegen.md](phase-2-specs-and-codegen.md) | Specs & code generation SKUs (Cases 4 & 5) |
 | 3 | [phase-3-diagnostics.md](phase-3-diagnostics.md) | Production diagnostics & remediation (Cases 3, 8, 9) |
@@ -59,6 +60,13 @@ resolve.
 
 → [phase-c-docs-code-bridge.md](phase-c-docs-code-bridge.md)
 
+## Phase D: Product Surfaces — ❌ not built
+
+→ [phase-d-product-surfaces.md](phase-d-product-surfaces.md) — hosted multi-tenant web app,
+VS Code extension, and notification surface as one platform. **Sequenced ahead of Phases 2, 3
+and 4**, which each carry a UI requirement that Phase D exists to absorb. Per
+[ADR 0014](../decisions/0014-product-surfaces-as-one-platform-three-surfaces.md).
+
 ## Phase 1: "Change Impact Analysis" SKUs (Cases 1 & 2)
 
 → [phase-1-change-impact.md](phase-1-change-impact.md) — includes Case 1 (automated PR report),
@@ -84,6 +92,7 @@ Case 2 (on-demand IDE check), and the 2026-08-12 planned enhancements.
 | **Phase 0** | Bootstrap & Product Brain | Benchmark failure cases, write PU Agent scoped-context queries | Set up Forked Repo, run `graphify` map, script runner wrapper |
 | **Phase B** | Monitoring + Human Platform (Backend/UI) | Agent History Engine → SQLite, ContextBus persistence, read API | Approval inbox UI, run history UI, `gh pr merge`/`close` wiring |
 | **Phase 1** | Change Impact (Cases 1 & 2) | Blast-radius LLM logic, dependency parsing, PR Agent prompts | Git actions, VS Code extension Webviews & gutters |
+| **Phase D** | Product Surfaces (all cases' human surface) | Agent registry, actor-chain attribution, session context digests | Hosted web app + auth, VS Code parity, notification/approval routing |
 | **Phase 2** | Spec & Build (Cases 4 & 5) | Feature Planning & Build agent logic | Ticket webhook glue, approval UX flow |
 | **Phase 3** | Diagnostic & Fix (Cases 3, 8, 9) | Sentry trace links, incident RCA prompts, narrow patch gen | Alert triggers, SRE inbox, safety guardrail enforcement |
 | **Phase 4** | scheduled Audits (Cases 6 & 7) | Compliance prompt rule checkers, IaC scanners | Cron scheduler triggers, Azure Function deployment wrappers |

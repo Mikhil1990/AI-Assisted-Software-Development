@@ -37,3 +37,14 @@ than a single generic approval queue.
   the tenant-facing inbox.
 - This is a routing/addressing model, not an auth model — RBAC enforcement of "only a Tech Lead can
   approve this" is still unbuilt (see [02-constraints.md](../architecture/02-constraints.md)).
+
+## Amendment (2026-08-23) — rendering consequence superseded, routing decision stands
+
+[ADR 0018](0018-phase-d-four-location-nav-supersedes-dashboard-spec.md) retires the first Consequence
+above: Phase D's four-location shell renders the same for every user in v1, so
+[product/dashboard-spec.md](../product/dashboard-spec.md)'s per-persona "must show / must not show"
+view rules are superseded, not built. This ADR's actual **Decision** — that approval routing addresses
+eight named personas rather than one generic human — is unaffected and stays Accepted; only the
+UI-rendering consequence built on top of it changes. Per-persona rendering can be revisited once roles
+exist (root question R3 in [phase-d/decisions-required.md](../constitution/specs/phase-d/decisions-required.md)
+currently says no roles in v1).

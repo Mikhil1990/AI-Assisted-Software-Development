@@ -166,3 +166,60 @@ direction if answered differently, not a general risk list.
     [product/approval-model.md](../product/approval-model.md) already asks the near-term half of this
     as its open questions 4 (delegation) and 5 (expiry — escalate or fail closed). Unresolved in both
     layers, and the answer should be the same one.
+
+### From the 2026-08-23 session (Phase D — product surfaces)
+
+[ADR 0014](../decisions/0014-product-surfaces-as-one-platform-three-surfaces.md) and the nine specs
+under [constitution/specs/phase-d/](../constitution/specs/phase-d/) raise ~50 blocking decisions,
+collected in [phase-d/decisions-required.md](../constitution/specs/phase-d/decisions-required.md).
+Most are spec-level and belong there. **Four are vision-level** — they change what the product *is*,
+not how a screen behaves, and no spec can settle them alone:
+
+17. **Does the platform ever hold customer source code?** The single highest-consequence question in
+    Phase D, and it is asked three separate times as a spec decision —
+    [01](../constitution/specs/phase-d/01-accounts-orgs-and-repo-connections/spec-plan.md) D2
+    (hosted execution vs. hosted UI over local runs),
+    [06](../constitution/specs/phase-d/06-onboarding-and-first-run/spec-plan.md) D1 (server-side
+    clone vs. client-side index and upload), and
+    [07](../constitution/specs/phase-d/07-vscode-surface-parity/spec-plan.md) D2. It decides the
+    security surface, the per-org cost model, whether the trust-model taxonomy in
+    [objective.md](objective.md) § Deployment models still holds, and what an enterprise buyer's
+    security review is actually reviewing. Answer it once, at this layer, and three specs collapse.
+    **Resolved 2026-08-23, see [ADR 0015](../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md):**
+    no — the hosted app never executes on its own compute against a durable clone and never holds a
+    long-lived at-rest copy of customer code. A read-only, per-run/evicted cache stands in, deployable
+    either in the customer's own cloud (our control plane orchestrating it) or in our hosted pods if the
+    customer opts in, scoped to Azure/AWS/GCP only.
+18. **Does the local-first plugin remain the product, or become the free tier of a hosted one?**
+    [ADR 0008](../decisions/0008-local-first-distribution-via-claude-code-plugin.md) says local-first
+    distribution; ADR 0014 says the web app is "a product you sign into." Both can be true, but
+    nothing says how they relate, whether the plugin is a *fourth* surface
+    ([07](../constitution/specs/phase-d/07-vscode-surface-parity/spec-plan.md) D5), or what happens to
+    a user who never signs in ([01](../constitution/specs/phase-d/01-accounts-orgs-and-repo-connections/spec-plan.md) D5).
+    **Resolved 2026-08-23, see [ADR 0016](../decisions/0016-local-first-path-stays-independent-of-hosted-accounts.md):**
+    the local-first plugin remains the product, fully independent — never becomes a free tier gated by
+    the hosted account model. The hosted web app is an optional layer on top. Whether the plugin becomes
+    a *fourth* named surface stays open ([07](../constitution/specs/phase-d/07-vscode-surface-parity/spec-plan.md) D5) —
+    this ADR answers the dependency question, not the naming question.
+19. **Is the eight-persona model still the product's spine, or was it an artifact of the
+    dashboard-first framing?** [ADR 0003](../decisions/0003-persona-based-approval-routing.md) is
+    Accepted and [product/dashboard-spec.md](../product/dashboard-spec.md) specs per-persona "must
+    show / must not show" rendering — but Phase D's nine specs mention personas essentially nowhere,
+    and its four-location model is persona-neutral. Either Phase D is under-specified or ADR 0003 is
+    quietly being retired; both are defensible and neither is written down. Related to #15.
+    **Resolved 2026-08-23, see [ADR 0018](../decisions/0018-phase-d-four-location-nav-supersedes-dashboard-spec.md):**
+    Phase D's four-location model wins. [dashboard-spec.md](../product/dashboard-spec.md) and
+    ADR 0003's per-persona *rendering* consequence are superseded — every user in an org sees the same
+    shell in v1. ADR 0003's underlying *decision* (approval routing addresses eight named personas, not
+    one generic human) is unaffected and stays Accepted; only the UI-rendering layer built on top of it
+    was retired, and can be revisited once roles exist.
+20. **Is Phase D one phase or a program?** Nine specs covering auth, multi-tenancy, a shell, a live
+    fleet view, onboarding, an IDE client, a notification service, and a context-memory layer is
+    larger than Phases 0, B and C combined. Sequencing it ahead of Phases 2–4 is correct if it is
+    D1-only; if all nine ship first, SKU capability stops for a long time. The
+    [roadmap](../roadmap/phase-d-product-surfaces.md) groups D1/D2/D3 but sets no cut line, and
+    open question #8 above (no defined "wedge has proven itself" threshold) is the same question one layer up.
+    **Still open as of 2026-08-23** — the nine root decisions (R1–R9) resolved this session were about
+    *what* Phase D decides, not whether it ships as one phase or a program with a cut line. Left open
+    deliberately; revisit once D1 ([01](../constitution/specs/phase-d/01-accounts-orgs-and-repo-connections/spec-plan.md)–[03](../constitution/specs/phase-d/03-actor-chain-and-attribution/spec-plan.md))
+    is built and there's a real basis for judging whether D2/D3 are still worth building next.

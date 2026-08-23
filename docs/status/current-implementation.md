@@ -4,7 +4,7 @@
 (arc42) and [product/](../product/personas.md) (personas, journeys, HITL decision model) — this file
 stays the frequently-updated, dated build-status ledger those sections link out to.
 
-Maps [specs/phase-0/](../../specs/phase-0/) to what is built today. Diagram scope follows [diagrams/README.md](../diagrams/README.md) (Tier A + B + C items for Phase 0–1). Detailed runnability: [specs/phase-0/implementation-status.md](../../specs/phase-0/implementation-status.md).
+Maps [specs/phase-0/](../constitution/specs/phase-0/) to what is built today. Diagram scope follows [diagrams/README.md](../diagrams/README.md) (Tier A + B + C items for Phase 0–1). Detailed runnability: [specs/phase-0/implementation-status.md](../constitution/specs/phase-0/implementation-status.md).
 
 **Mermaid sources:** [docs/diagrams/](../diagrams/README.md) — start with [**00-implemented-execution-detailed.mmd**](../diagrams/00-implemented-execution-detailed.mmd) for the full executed flow
 

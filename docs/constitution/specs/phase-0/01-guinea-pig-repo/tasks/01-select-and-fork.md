@@ -13,7 +13,7 @@ Choose the guinea pig repository and create a GitHub fork.
 
 ## Steps
 
-1. Review candidates in [`phase-0-bootstrapping.md`](../../../../docs/vision/phase-0-bootstrapping.md) §1.
+1. Review candidates in [`phase-0-bootstrapping.md`](../../../../../vision/phase-0-bootstrapping.md) §1.
 2. Confirm choice with team (resolve **D-01** in spec plan).
 3. Fork the upstream repository to the agreed GitHub account/org.
 4. Update **Verified Decisions** in `spec-plan.md` with repo URL and option letter.

@@ -7,6 +7,21 @@ built for the six unbuilt gates in [hitl-decision-model.md](hitl-decision-model.
 
 **Legend:** ✅ built · ⚠️ partial · ⬜ not built.
 
+> **⚠️ Read with [Phase D](../roadmap/phase-d-product-surfaces.md) (2026-08-23).** This document
+> and [phase-d/04 — Workspace Shell & Navigation](../constitution/specs/phase-d/04-workspace-shell-and-navigation/spec-plan.md)
+> both specify the product surface, with **different navigation models**: the route list below
+> versus four top-level locations (Inbox / Activity / Agents / Settings). Which one is
+> authoritative is [phase-d/04 Decision 7](../constitution/specs/phase-d/04-workspace-shell-and-navigation/spec-plan.md#decisions-required-before-implementation)
+> — **unanswered**. Until it is answered:
+>
+> - **Phase D absorbs** the auth prerequisite named in § Build order, the inbox as a location,
+>   deep links, and permission-denied states.
+> - **Only this document carries** the § Per-persona view specification "must show / must not
+>   show" rules ([ADR 0003](../decisions/0003-persona-based-approval-routing.md)) and the
+>   `/features/new`, `/features/{id}/questions` and `/platform/*` screens. Phase D's entity model
+>   has no slot for those three, which is the substance of that decision.
+> - **Do not implement a screen from either document alone.** Reconcile them first.
+
 ## Design principles
 
 1. **One decision per screen.** A persona arrives to answer one question and leaves. The inbox is a
@@ -160,5 +175,12 @@ Ranked by value per unit of work — cheap items first only where they unblock s
 **Auth gates all of this in practice.** Every screen above assumes a logged-in persona, and the
 dashboard binds to `127.0.0.1` with no auth today
 ([../architecture/11-risks-and-technical-debt.md](../architecture/11-risks-and-technical-debt.md)).
+That gate is now owned by
+[phase-d/01](../constitution/specs/phase-d/01-accounts-orgs-and-repo-connections/spec-plan.md), and
+item 1's `decided_by` column is the same field
+[phase-d/03](../constitution/specs/phase-d/03-actor-chain-and-attribution/spec-plan.md) § Data
+Changes calls **`approvals.resolved_by`** — one column, two names across two specs. **Build it
+once, from phase-d/03**, and settle the name there. Item 3 (`feature_spec` gate) is
+[phase-2/04](../constitution/specs/phase-2/04-spec-approval-ui/spec-plan.md).
 Items 1–2 can be built and used single-operator; items 3 onward describe a multi-person workflow
 that cannot ship without it.
