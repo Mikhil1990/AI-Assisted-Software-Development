@@ -4,9 +4,8 @@
 **Sequence:** D3
 **Depends on:** [01-accounts-orgs-and-repo-connections](../01-accounts-orgs-and-repo-connections/spec-plan.md), [04-workspace-shell-and-navigation](../04-workspace-shell-and-navigation/spec-plan.md), [05-command-center-fleet-view](../05-command-center-fleet-view/spec-plan.md)
 **Supersedes in scope:** the "thin CLI wrapper" posture of [phase-1/04](../../phase-1/04-ide-on-demand-check/spec-plan.md)
-**Status:** 🟡 Partially built 2026-08-24 — `tasks/01` (steps 1–3) and `tasks/02` (steps 4, 5, 9 —
-inbox panel, approve/reject, local-only regression check) done and verified; `tasks/03` (steps 6–8 —
-in-flight runs, deep links, entry points) not yet written
+**Status:** ✅ Built 2026-08-24 — `tasks/01`, `tasks/02`, and `tasks/03` all done and verified. All
+nine Implementation Plan steps complete.
 
 ## Start here
 
@@ -37,8 +36,25 @@ in-flight runs, deep links, entry points) not yet written
   instead by exercising the compiled `apiClient.js`/`repoFilter.js` against a real running
   `hosted`-mode server, including a real `gh pr merge` failure for the approve-error path, plus code
   reading for the Webview-only paths. See `tasks/02`'s Evaluation Criteria for exactly which is which.
-- **Next session: write `tasks/03`** for steps 6–8 (in-flight runs in the panel, deep links both
-  directions, entry points beyond the palette) — not written yet.
+- **`tasks/03` is done and verified (2026-08-24)** — covers Implementation Plan steps 6, 7, 8
+  (in-flight runs in the panel, deep links both directions, entry points beyond the palette). Spec 05
+  ("Command Center — Multi-Run Fleet View") is a forward spec with no `/api/activity` or live
+  transport built yet, so step 6 uses `GET /api/runs` filtered to `status === "running"` (already
+  fetched for task 02's repo-filter join) instead — a straight swap for `/api/activity` once spec 05
+  ships, not a redesign. Web → IDE deep link is a `vscode://agent-platform.
+  agent-platform-change-impact/openRun?runId=<id>` URI handler that reuses the local on-demand check's
+  `parseDiffHunks`/`applyDecorationsFromContext` against `GET /api/runs/{run_id}/context`'s
+  `git_diff` — there is no separate "finding" entity in the data model. IDE → web reuses spec 04's
+  canonical `/orgs/{org}/runs/{id}` URL for runs; approvals have no per-id route yet (spec 04 Planned
+  Scope row 3, still partial) so that link uses the `#run-{run_id}` anchor `Approvals.tsx` already
+  renders rather than inventing a new frontend route. Entry point beyond the palette:
+  `contributes.menus["scm/title"]`. `vscode_extension/src/{apiClient,repoFilter,platformSession,
+  inboxPanel,extension}.ts` and `package.json` gained the above; `agent_monitoring/frontend/src/
+  pages/RunDetail.tsx` gained the "Open in IDE" link. **Not live-verified in a real Extension
+  Development Host** (same constraint as tasks 01/02) — verified instead by exercising the compiled
+  `apiClient.js`/`repoFilter.js` against a real running `hosted`-mode server with a seeded in-flight
+  run and a real `git_diff` context snapshot, plus code reading for the Webview/URI-handler/manifest-
+  only paths. See `tasks/03`'s Evaluation Criteria for exactly which is which.
 - Before starting task 02: read [01](../01-accounts-orgs-and-repo-connections/spec-plan.md)'s PAT mint/list/
   revoke routes (its step 7, per ADR 0020) and [04](../04-workspace-shell-and-navigation/spec-plan.md)'s
   entity model — this spec mirrors both rather than inventing its own.
@@ -72,12 +88,12 @@ It does not become a second dashboard.
 | 1 | Sign in from the IDE, sharing the web session | ✅ Built 2026-08-24 | `agentPlatform.signIn`/`signOut`, bearer PAT pasted into `SecretStorage` (`platformSession.ts`) |
 | 2 | Approval inbox in the editor, actionable | ✅ Built 2026-08-24 | Webview reusing `markdown.ts`, repo-scoped via a client-side join, approve/reject through the existing routes; `tasks/02` |
 | 3 | Pending-work count in the status bar | ✅ Built 2026-08-24 | Polls `GET /api/approvals?status=pending`, same endpoint as the web nav badge |
-| 4 | Runs in flight visible in the IDE | ❌ Not built | A compact projection of [05](../05-command-center-fleet-view/spec-plan.md), not a re-implementation |
+| 4 | Runs in flight visible in the IDE | ✅ Built 2026-08-24 | `GET /api/runs` filtered to `status === "running"`, repo-scoped — stand-in for [05](../05-command-center-fleet-view/spec-plan.md)'s not-yet-built `/api/activity`; `tasks/03` |
 | 5 | On-demand check on the current diff | ✅ Built | `agentPlatform.runChangeImpact` → `agent-cli context --local` then `impact --local` |
 | 6 | Gutter decorations by severity | ✅ Built | `src/diffHunks.ts` parses real unified-diff hunks; colored by deterministic blast-radius label |
 | 7 | Report rendering | ✅ Built | Side Webview via `src/markdown.ts` (hand-rolled Markdown→HTML, no external dep) |
-| 8 | Entry points beyond the command palette | ❌ Not built | Status bar and CodeLens are explicitly absent today |
-| 9 | Deep-link handoff web ↔ IDE | ❌ Not built | Open this run's file/line in the editor; open this run in the web |
+| 8 | Entry points beyond the command palette | ✅ Built 2026-08-24 | Status bar (`tasks/02`) plus `contributes.menus["scm/title"]`; `tasks/03` |
+| 9 | Deep-link handoff web ↔ IDE | ✅ Built 2026-08-24 | Web → IDE via a `vscode://` URI handler jumping to the run's first changed file/line; IDE → web via the canonical `/orgs/{org}/runs/{id}` URL for runs and the existing `#run-{run_id}` anchor for approvals (no per-id approval route yet — spec 04 row 3); `tasks/03` |
 | 10 | Offline / local-only mode still works | ✅ Built | Must **stay** working — see Contracts |
 | 11 | Marketplace publication | ❌ Not built | Dev host or hand-built `.vsix` today; see [status/plugin-packaging.md](../../../../status/plugin-packaging.md) |
 | 12 | Authoring/editing agent output in the IDE | — | **Out of scope.** Edit-before-approve is [phase-2/04](../../phase-2/04-spec-approval-ui/spec-plan.md)'s open decision, not a surface question |
@@ -179,10 +195,10 @@ None. This spec adds a consumer, not storage.
 | 3 | Status-bar item with the pending count | `src/extension.ts`, `package.json` | ✅ 2026-08-24 — Same number as the web (same endpoint) |
 | 4 | Inbox panel (tree or webview) | `vscode_extension/src/{inboxPanel,repoFilter}.ts` | ✅ 2026-08-24 — Webview per D4, pending approvals for this repo readable (repo-scoped via `repoFilter.ts`'s client-side join — see `tasks/02`) |
 | 5 | Approve / reject through the existing endpoints | `vscode_extension/src/{apiClient,inboxPanel}.ts` | ✅ 2026-08-24 — `apiClient.approve()`/`.reject()` verified against a real server (real `gh pr merge` failure and a real DB resolve — see `tasks/02`); attribution/web visibility follow from reusing the existing routes unchanged |
-| 6 | In-flight runs in the panel | `vscode_extension/src/` | Live where the transport allows, polled otherwise |
-| 7 | Deep links both directions | `src/extension.ts`, web `App.tsx` | Finding → file:line; entity → web URL |
-| 8 | Entry points beyond the palette | `package.json` § `contributes` | Status bar and at least one contextual entry point |
-| 9 | Verify local-only mode is unchanged | `vscode_extension/` | ✅ 2026-08-24 — Confirmed by code reading: all task 02 additions are additive, `runChangeImpact`/`clearDecorations` untouched (see `tasks/02`) |
+| 6 | In-flight runs in the panel | `vscode_extension/src/{inboxPanel,repoFilter,apiClient}.ts` | ✅ 2026-08-24 — Polled (spec 05's live transport doesn't exist yet), `GET /api/runs` filtered to `status === "running"` and repo-scoped, verified against a real server — see `tasks/03` |
+| 7 | Deep links both directions | `src/extension.ts`, web `RunDetail.tsx` | ✅ 2026-08-24 — Web → IDE: `vscode://` URI handler jumps to the run's first changed file/line via `getRunContext`/`parseDiffHunks`. IDE → web: canonical `/orgs/{org}/runs/{id}` for runs, the existing `#run-{run_id}` anchor for approvals (no per-id approval route exists — spec 04 row 3, not this spec's gap to close) — see `tasks/03` |
+| 8 | Entry points beyond the palette | `package.json` § `contributes` | ✅ 2026-08-24 — Status bar (`tasks/02`) plus `contributes.menus["scm/title"]` — see `tasks/03` |
+| 9 | Verify local-only mode is unchanged | `vscode_extension/` | ✅ 2026-08-24 — Confirmed by code reading: all task 02/03 additions are additive, `runChangeImpact`/`clearDecorations` untouched (see `tasks/02`, `tasks/03`) |
 
 ### The invariant to encode in code, not prompt
 
@@ -228,11 +244,17 @@ tree directly bypasses `RepoLock` and re-introduces the concurrent-checkout race
 
 ## Success Criteria
 
-- [ ] An approval raised by a hosted run can be actioned from the editor and appears resolved in the web
-- [ ] The status-bar count matches the web nav exactly
-- [ ] A finding opens the right file and line
-- [ ] Signed-out on-demand check behaves exactly as it does today
-- [ ] No patch is applied to the working tree outside the API
+- [x] An approval raised by a hosted run can be actioned from the editor and appears resolved in the
+      web — `tasks/02`, verified against a real server's `approve`/`reject` routes
+- [x] The status-bar count matches the web nav exactly — `tasks/01`/`tasks/02`, same
+      `GET /api/approvals?status=pending` endpoint
+- [x] A finding opens the right file and line — `tasks/03`; "finding" is the run's `git_diff`
+      (no separate finding entity exists), verified by code reading (no Extension Development Host
+      in this environment — see `tasks/03`'s Evaluation Criteria)
+- [x] Signed-out on-demand check behaves exactly as it does today — verified by code reading each
+      task (01/02/03); every new code path gates on a PAT being present
+- [x] No patch is applied to the working tree outside the API — `apiClient.approve()`/`.reject()`
+      remain the only mutation path; `tasks/03`'s URI handler only opens files for reading
 
 ---
 

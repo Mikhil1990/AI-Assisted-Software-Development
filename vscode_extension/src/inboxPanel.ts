@@ -1,8 +1,8 @@
 import * as vscode from "vscode";
 import { ApiClient, ApiError } from "./apiClient";
 import { renderMarkdown } from "./markdown";
-import { filterApprovalsForRepo } from "./repoFilter";
-import { Approval } from "./types";
+import { filterApprovalsForRepo, filterRunsForRepo } from "./repoFilter";
+import { Approval, Run } from "./types";
 
 // The Webview inbox (spec 07 D4, task 02 steps 4-5): reuses markdown.ts to render approval
 // artifacts properly rather than a native tree view, which can't show enough of a patch/spec
@@ -18,7 +18,14 @@ function escapeHtml(text: string): string {
     .replace(/"/g, "&quot;");
 }
 
-function renderApprovalHtml(approval: Approval): string {
+// "Open in web" links (task 03 Before-you-start #3-#5): built only when both the api base
+// URL and org id are known — omitted rather than pointing at a broken URL otherwise.
+function webLink(webBaseUrl: string | undefined, path: string, label: string): string {
+  if (!webBaseUrl) return "";
+  return `<a class="open-web" data-url="${escapeHtml(webBaseUrl + path)}" href="#">${label}</a>`;
+}
+
+function renderApprovalHtml(approval: Approval, webBaseUrl: string | undefined): string {
   const isPatch = approval.type === "code_correction_patch";
   let bodyHtml = "";
   if (isPatch && approval.patch_data) {
@@ -34,6 +41,10 @@ function renderApprovalHtml(approval: Approval): string {
     bodyHtml = `<p><a href="${escapeHtml(approval.pr_url)}">${escapeHtml(approval.pr_url)}</a></p>`;
   }
 
+  // No per-approval canonical route exists yet (spec 04 Planned Scope row 3) — reuse the
+  // `run-${run_id}` anchor Approvals.tsx already renders instead of inventing a new route.
+  const openInWeb = webLink(webBaseUrl, `/approvals#run-${approval.run_id}`, "Open in web");
+
   return `
     <div class="approval" data-id="${escapeHtml(approval.id)}">
       <div class="approval-header">
@@ -45,16 +56,33 @@ function renderApprovalHtml(approval: Approval): string {
         <button class="approve" data-id="${escapeHtml(approval.id)}">Approve</button>
         <input class="reason" type="text" placeholder="Reason (required to reject)" />
         <button class="reject" data-id="${escapeHtml(approval.id)}">Reject</button>
+        ${openInWeb}
       </div>
       <div class="error" data-error-for="${escapeHtml(approval.id)}"></div>
     </div>`;
 }
 
-function renderPanelHtml(approvals: Approval[]): string {
-  const body =
+function renderRunHtml(run: Run, webBaseUrl: string | undefined): string {
+  const openInWeb = webLink(webBaseUrl, `/runs/${run.run_id}`, "Open in web");
+  return `
+    <div class="run">
+      <div class="approval-header">
+        <strong>${escapeHtml(run.repo)} — ${escapeHtml(run.action)}</strong>
+        <span class="muted">started ${escapeHtml(run.started_at)}</span>
+      </div>
+      <div class="actions">${openInWeb}</div>
+    </div>`;
+}
+
+function renderPanelHtml(approvals: Approval[], runs: Run[], webBaseUrl: string | undefined): string {
+  const approvalsBody =
     approvals.length === 0
       ? '<p class="muted">No pending approvals for this repo.</p>'
-      : approvals.map(renderApprovalHtml).join("\n");
+      : approvals.map((a) => renderApprovalHtml(a, webBaseUrl)).join("\n");
+  const runsBody =
+    runs.length === 0
+      ? '<p class="muted">No runs in flight for this repo.</p>'
+      : runs.map((r) => renderRunHtml(r, webBaseUrl)).join("\n");
 
   return `<!doctype html>
 <html>
@@ -62,20 +90,25 @@ function renderPanelHtml(approvals: Approval[]): string {
 <meta charset="utf-8" />
 <style>
   body { font-family: var(--vscode-font-family); padding: 12px 16px; line-height: 1.5; }
-  .approval { border: 1px solid var(--vscode-panel-border); border-radius: 4px; padding: 10px 12px; margin-bottom: 12px; }
+  h2 { font-size: 13px; text-transform: uppercase; color: var(--vscode-descriptionForeground); margin: 16px 0 8px; }
+  .approval, .run { border: 1px solid var(--vscode-panel-border); border-radius: 4px; padding: 10px 12px; margin-bottom: 12px; }
   .approval-header { display: flex; justify-content: space-between; margin-bottom: 6px; }
   .muted { color: var(--vscode-descriptionForeground); font-size: 12px; }
   pre { background: var(--vscode-textCodeBlock-background); padding: 8px; overflow-x: auto; border-radius: 4px; }
   .actions { display: flex; gap: 8px; margin-top: 8px; align-items: center; }
   .reason { flex: 1; }
   .error { color: var(--vscode-errorForeground); font-size: 12px; margin-top: 4px; }
+  .open-web { font-size: 12px; }
 </style>
 </head>
 <body>
-  <div id="root">${body}</div>
+  <h2>Runs in flight</h2>
+  <div id="runs">${runsBody}</div>
+  <h2>Pending approvals</h2>
+  <div id="root">${approvalsBody}</div>
   <script>
     const vscodeApi = acquireVsCodeApi();
-    document.getElementById("root").addEventListener("click", (event) => {
+    document.body.addEventListener("click", (event) => {
       const target = event.target;
       if (target.classList.contains("approve")) {
         vscodeApi.postMessage({ command: "approve", id: target.dataset.id });
@@ -83,6 +116,9 @@ function renderPanelHtml(approvals: Approval[]): string {
         const container = target.closest(".approval");
         const reason = container.querySelector(".reason").value;
         vscodeApi.postMessage({ command: "reject", id: target.dataset.id, reason });
+      } else if (target.classList.contains("open-web")) {
+        event.preventDefault();
+        vscodeApi.postMessage({ command: "openExternal", url: target.dataset.url });
       }
     });
   </script>
@@ -97,6 +133,8 @@ export class InboxPanel implements vscode.Disposable {
     private readonly getClient: () => Promise<ApiClient | undefined>,
     private readonly resolveRepoRoot: () => string | undefined,
     private readonly onActioned: () => Promise<void>,
+    private readonly getOrgId: () => Promise<string | undefined>,
+    private readonly getApiBaseUrl: () => string,
   ) {}
 
   async show(): Promise<void> {
@@ -110,34 +148,55 @@ export class InboxPanel implements vscode.Disposable {
       this.panel.onDidDispose(() => {
         this.panel = undefined;
       });
-      this.panel.webview.onDidReceiveMessage(async (message: { command: string; id: string; reason?: string }) => {
-        await this.handleMessage(message);
-      });
+      this.panel.webview.onDidReceiveMessage(
+        async (message: { command: string; id: string; reason?: string; url?: string }) => {
+          await this.handleMessage(message);
+        },
+      );
     } else {
       this.panel.reveal(vscode.ViewColumn.Beside);
     }
     await this.refresh();
   }
 
+  /** `{apiBaseUrl}/app/orgs/{orgId}` — undefined when either half is unknown, so links are
+   * omitted rather than built broken (task 03 Before-you-start #4). */
+  private async webOrgBase(): Promise<string | undefined> {
+    const apiBaseUrl = this.getApiBaseUrl();
+    if (!apiBaseUrl.trim()) return undefined;
+    const orgId = await this.getOrgId();
+    if (!orgId) return undefined;
+    return `${apiBaseUrl}/app/orgs/${orgId}`;
+  }
+
   async refresh(): Promise<void> {
     if (!this.panel) return;
     const client = await this.getClient();
     if (!client) {
-      this.panel.webview.html = renderPanelHtml([]);
+      this.panel.webview.html = renderPanelHtml([], [], undefined);
       return;
     }
     try {
-      const [approvals, runs] = await Promise.all([client.listPendingApprovals(), client.listRuns()]);
+      const [approvals, runs, webOrgBase] = await Promise.all([
+        client.listPendingApprovals(),
+        client.listRuns(),
+        this.webOrgBase(),
+      ]);
       const repoRoot = this.resolveRepoRoot();
-      const scoped = repoRoot ? filterApprovalsForRepo(approvals, runs, repoRoot) : approvals;
-      this.panel.webview.html = renderPanelHtml(scoped);
+      const scopedApprovals = repoRoot ? filterApprovalsForRepo(approvals, runs, repoRoot) : approvals;
+      const scopedRuns = repoRoot ? filterRunsForRepo(runs, repoRoot) : runs.filter((r) => r.status === "running");
+      this.panel.webview.html = renderPanelHtml(scopedApprovals, scopedRuns, webOrgBase);
     } catch (err) {
       const detail = err instanceof ApiError ? err.message : String(err);
       vscode.window.showErrorMessage(`Agent Platform: could not load approvals — ${detail}`);
     }
   }
 
-  private async handleMessage(message: { command: string; id: string; reason?: string }): Promise<void> {
+  private async handleMessage(message: { command: string; id: string; reason?: string; url?: string }): Promise<void> {
+    if (message.command === "openExternal") {
+      if (message.url) void vscode.env.openExternal(vscode.Uri.parse(message.url));
+      return;
+    }
     const client = await this.getClient();
     if (!client) return;
     try {

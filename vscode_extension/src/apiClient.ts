@@ -1,4 +1,4 @@
-import { Approval, Me, Run } from "./types";
+import { Approval, Me, Run, RunContextResponse } from "./types";
 
 // Thin client over the hosted platform's read API (agent_monitoring/api.py). Uses the Node
 // runtime's global `fetch` (bundled with VS Code 1.85+) rather than a new npm dependency —
@@ -43,6 +43,10 @@ export class ApiClient {
 
   listRuns(): Promise<Run[]> {
     return this.request<Run[]>("/api/runs");
+  }
+
+  getRunContext(runId: string): Promise<RunContextResponse> {
+    return this.request<RunContextResponse>(`/api/runs/${runId}/context`);
   }
 
   // No CSRF token: a bearer PAT has auth_source == "token", which api.py's _check_csrf

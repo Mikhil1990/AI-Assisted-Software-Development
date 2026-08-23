@@ -58,6 +58,10 @@ export default function RunDetail() {
         {run.completed_at && ` · completed ${new Date(run.completed_at).toLocaleString()}`}
         {" · initiated by "}
         <strong>{run.initiated_by ?? "unknown"}</strong>
+        {" · "}
+        <a href={`vscode://agent-platform.agent-platform-change-impact/openRun?runId=${run.run_id}`}>
+          Open in IDE
+        </a>
       </p>
 
       {run.error && <div className="error-banner">{run.error}</div>}

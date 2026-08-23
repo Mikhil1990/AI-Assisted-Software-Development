@@ -102,6 +102,28 @@ function applyDecorationsFromContext(repoRoot: string, contextData: any) {
   applyDecorations(fileMap, color);
 }
 
+// Web -> IDE deep link (spec 07 task 03 step 6): "a finding" is the run's git_diff, the same
+// field applyDecorationsFromContext already parses for the local on-demand check — there is no
+// separate "finding" entity anywhere in the data model (see tasks/03 Before-you-start #2).
+async function openFirstChangedLocation(repoRoot: string, contextData: any): Promise<boolean> {
+  const diff: string = contextData.git_diff || "";
+  const hunks = parseDiffHunks(diff).filter((h) => h.changedLines.length > 0);
+  if (hunks.length === 0) return false;
+
+  applyDecorationsFromContext(repoRoot, contextData);
+
+  const first = hunks[0];
+  const absolutePath = path.isAbsolute(first.path) ? first.path : path.join(repoRoot, first.path);
+  const line = Math.max(0, first.changedLines[0] - 1); // agent-cli's diff is 1-based.
+
+  const document = await vscode.workspace.openTextDocument(absolutePath);
+  const editor = await vscode.window.showTextDocument(document, vscode.ViewColumn.Active);
+  const range = new vscode.Range(line, 0, line, 0);
+  editor.selection = new vscode.Selection(range.start, range.end);
+  editor.revealRange(range, vscode.TextEditorRevealType.InCenter);
+  return true;
+}
+
 function showReportWebview(reportMarkdown: string) {
   const panel = vscode.window.createWebviewPanel(
     "agentPlatformChangeImpact",
@@ -220,11 +242,44 @@ export function activate(context: vscode.ExtensionContext) {
   const inboxPanel = new InboxPanel(
     () => session.getClient(),
     () => resolveRepoRoot(getConfig().repoPath),
-    () => session.refreshCount()
+    () => session.refreshCount(),
+    () => session.getOrgId(),
+    () => session.getApiBaseUrl()
   );
   context.subscriptions.push(inboxPanel);
   context.subscriptions.push(
     vscode.commands.registerCommand("agentPlatform.openInbox", () => inboxPanel.show())
+  );
+
+  // Web -> IDE deep link (spec 07 task 03 step 7): vscode://agent-platform.
+  // agent-platform-change-impact/openRun?runId=<id>, matching package.json's publisher/name.
+  context.subscriptions.push(
+    vscode.window.registerUriHandler({
+      handleUri: async (uri: vscode.Uri) => {
+        if (uri.path !== "/openRun") return;
+        const runId = new URLSearchParams(uri.query).get("runId");
+        if (!runId) return;
+
+        const client = await session.getClient();
+        if (!client) {
+          vscode.window.showErrorMessage("Agent Platform: sign in to open this run's finding.");
+          return;
+        }
+        const repoRoot = resolveRepoRoot(getConfig().repoPath);
+        if (!repoRoot) {
+          vscode.window.showErrorMessage("Agent Platform: no workspace folder open to open this run's finding in.");
+          return;
+        }
+        try {
+          const { context: contextData } = await client.getRunContext(runId);
+          if (!contextData || !(await openFirstChangedLocation(repoRoot, contextData))) {
+            vscode.window.showInformationMessage("Agent Platform: this run has no diff to jump to.");
+          }
+        } catch (err: any) {
+          vscode.window.showErrorMessage(`Agent Platform: could not open run — ${err.message ?? err}`);
+        }
+      },
+    })
   );
 
   void session.restore();

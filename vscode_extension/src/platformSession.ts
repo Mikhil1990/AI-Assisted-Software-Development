@@ -13,10 +13,11 @@ const POLL_INTERVAL_MS = 60_000;
 export class PlatformSession implements vscode.Disposable {
   private statusBarItem: vscode.StatusBarItem | undefined;
   private pollTimer: ReturnType<typeof setInterval> | undefined;
+  private orgId: string | undefined;
 
   constructor(private readonly context: vscode.ExtensionContext) {}
 
-  private getApiBaseUrl(): string {
+  getApiBaseUrl(): string {
     return vscode.workspace.getConfiguration("agentPlatform").get<string>("apiBaseUrl", "");
   }
 
@@ -52,15 +53,17 @@ export class PlatformSession implements vscode.Disposable {
     });
     if (!token) return;
 
+    let me;
     try {
       const client = new ApiClient(baseUrl, token);
-      await client.getMe();
+      me = await client.getMe();
     } catch (err) {
       const detail = err instanceof ApiError ? err.message : String(err);
       vscode.window.showErrorMessage(`Agent Platform: sign-in failed — ${detail}`);
       return;
     }
 
+    this.orgId = me.org_id;
     await this.context.secrets.store(SECRET_KEY, token);
     this.startStatusBar();
     await this.refreshCount();
@@ -69,7 +72,23 @@ export class PlatformSession implements vscode.Disposable {
 
   async signOut(): Promise<void> {
     await this.context.secrets.delete(SECRET_KEY);
+    this.orgId = undefined;
     this.stopStatusBar();
+  }
+
+  /** Cached after signIn()/restore(); resolved lazily on a cold restore so task 03's deep
+   * links (web URL needs the org id) don't force every activation to make an extra call. */
+  async getOrgId(): Promise<string | undefined> {
+    if (this.orgId) return this.orgId;
+    const client = await this.getClient();
+    if (!client) return undefined;
+    try {
+      const me = await client.getMe();
+      this.orgId = me.org_id;
+      return this.orgId;
+    } catch {
+      return undefined;
+    }
   }
 
   private startStatusBar(): void {

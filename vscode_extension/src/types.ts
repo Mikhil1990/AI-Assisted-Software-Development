@@ -49,3 +49,8 @@ export interface Run {
   comment_action: string | null;
   initiated_by: string | null;
 }
+
+export interface RunContextResponse {
+  context: Record<string, unknown> | null;
+  pipeline_stages: unknown[];
+}

@@ -129,7 +129,7 @@ those are answered.
 
 | # | Spec | Status |
 |---|------|--------|
-| 07 | [VS Code Surface Parity](phase-d/07-vscode-surface-parity/spec-plan.md) | 🟡 Partially built 2026-08-24 — sign-in, PAT session, status-bar count done (`tasks/01`); inbox/actioning/deep-links not started |
+| 07 | [VS Code Surface Parity](phase-d/07-vscode-surface-parity/spec-plan.md) | ✅ Built 2026-08-24 — `tasks/01`–`03` all done: sign-in/PAT session/status-bar count, approval inbox/actioning, in-flight runs, deep links, entry points beyond the palette |
 | 08 | [Notification & Async Approval Surface](phase-d/08-notification-and-async-approval/spec-plan.md) | ❌ Not built — one Slack webhook, no routing, no action from the message |
 | 09 | [Session & Organizational Context Memory](phase-d/09-session-and-org-context-memory/spec-plan.md) | ❌ Not built — Phase C retrieves docs into a run; nothing writes back |
 

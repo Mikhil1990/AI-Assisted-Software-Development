@@ -1614,3 +1614,78 @@ session — so this was task-file writing, not a fresh Mode A round.
 
 **Next session starts:** write `tasks/03` for phase-d/07 (steps 6–8), or pick a different spec —
 05, 08, 09 remain Mode A (open decisions, no `tasks/`).
+
+## 2026-08-24 — phase-d/07, `tasks/03` written then implemented (steps 6, 7, 8) — spec closes
+
+**Task-writing (no code):** `tasks/03` written for [07 — VS Code Surface Parity](../constitution/specs/phase-d/07-vscode-surface-parity/spec-plan.md),
+covering the last three Implementation Plan steps: in-flight runs in the panel (6), deep links both
+directions (7), entry points beyond the palette (8). No open decisions remained — D1–D5 were already
+closed in the prior session — so this was a continuation task file, not a Mode A decision session, per
+the Start-here table's own "next session" line.
+
+Two scoping calls made while writing the task, both recorded in `tasks/03`'s own Before-you-start
+block rather than treated as new spec decisions:
+- **Spec 05** ("Command Center — Multi-Run Fleet View") is confirmed still a forward spec — no
+  `/api/activity` route and no live transport exist (`grep -rn "api/activity" agent_monitoring/`
+  returns nothing). Step 6 uses `GET /api/runs` filtered to `status === "running"` instead, polled on
+  the existing 60s cycle — a straight swap for `/api/activity` once spec 05 ships, not a redesign,
+  since both would read the same `Run.status` field.
+- **"A finding" has no entity in the data model** — nothing named `Finding` exists anywhere in the
+  codebase. What Planned Scope row 9 actually means is the run's `git_diff` (via
+  `GET /api/runs/{run_id}/context`), the same field the local on-demand check's
+  `applyDecorationsFromContext`/`parseDiffHunks` already parse — task 03 reuses those rather than
+  inventing a second concept.
+- **No new frontend route for approvals.** Spec 04's own Planned Scope row 3 already records
+  per-id approval URLs as a partial gap (`App.tsx` routes `approvals` as a list only, no `:id`) — that
+  gap belongs to spec 04, not 07. Task 03's IDE → web link for an approval reuses the
+  `id={`run-${approval.run_id}`}` anchor `Approvals.tsx`'s `ApprovalCard` already renders (unused
+  until now) instead of adding a route this spec doesn't own deciding.
+
+**Mode B, same session:** `tasks/03` implemented and verified — this closes phase-d/07; all nine
+Implementation Plan steps are now ✅ and every Success Criteria box is checked.
+
+- **Test baseline:** `uv run pytest` → 77 passed before this session (unchanged from tasks/01/02's
+  close-out), confirmed, not assumed (§2.3 step 3).
+- **Files touched (new):** none.
+  **Files touched (modified):** `vscode_extension/src/types.ts` (`RunContextResponse`, mirroring
+  `agent_monitoring/frontend/src/types.ts:36-39`), `vscode_extension/src/apiClient.ts`
+  (`getRunContext()`), `vscode_extension/src/repoFilter.ts` (`filterRunsForRepo`, and a shared
+  `matchesRepo` helper both filter functions now call instead of duplicating the basename join),
+  `vscode_extension/src/platformSession.ts` (`signIn()` now caches `Me.org_id`; new `getOrgId()` and
+  public `getApiBaseUrl()`), `vscode_extension/src/inboxPanel.ts` (a "Runs in flight" section,
+  "Open in web" links on both approval and run cards via a new `openExternal` `postMessage` command),
+  `vscode_extension/src/extension.ts` (`openFirstChangedLocation()` reusing `parseDiffHunks`;
+  `vscode.window.registerUriHandler` for `vscode://agent-platform.agent-platform-change-impact/
+  openRun?runId=<id>`; `InboxPanel` construction passes the two new callbacks), `vscode_extension/
+  package.json` (`contributes.menus["scm/title"]`), `agent_monitoring/frontend/src/pages/
+  RunDetail.tsx` (the matching "Open in IDE" anchor).
+- **Evaluation criteria — what was verified and how:**
+  - `npx tsc -p ./` (vscode_extension) and `npx tsc --noEmit -p .` (frontend) both compile clean —
+    verified directly.
+  - `RunContextResponse` matches the frontend's field-for-field — verified by manual diff.
+  - Against a **real running server**, not a mock: `AGENT_MONITORING_AUTH_MODE=hosted` with dummy
+    OIDC config, Alembic migrated to head via `get_connection`, one org/user/PAT seeded directly via
+    `db_sqlite.py`, a `status="running"` run in this checkout's own repo name with a context snapshot
+    carrying a real unified `git_diff` touching `foo.py`, and a second `status="running"` run in a
+    different repo — the **compiled** `out/apiClient.js`/`out/repoFilter.js` were exercised from a
+    standalone Node script: `getMe()` matched the seeded identity; `listRuns()` returned both;
+    `filterRunsForRepo()` returned exactly the matching-repo run; `getRunContext()` returned the
+    seeded `git_diff`; a garbage bearer token threw `ApiError("Authentication required")`.
+  - `matchesRepo` is shared between `filterRunsForRepo`/`filterApprovalsForRepo` — verified by
+    reading `repoFilter.ts`.
+  - `uv run pytest` — 77 passed, unchanged (this task touches no Python).
+  - **Not verified live, by code reading only** (same no-GUI constraint tasks 01/02 recorded):
+    `platformSession.ts`'s `getOrgId()` (imports `vscode`, can't run in the plain-Node harness the
+    other checks used); the Webview's "Open in web" → `vscode.env.openExternal` round-trip through
+    the extension host; the URI handler's file-open path; `RunDetail.tsx`'s anchor URI shape;
+    `package.json`'s `scm/title` menu entry. `tasks/03`'s own Evaluation Criteria section marks
+    exactly which check got which treatment.
+- **Docs reconciled:** this spec's `spec-plan.md` (Status line, Start here, Planned Scope rows 4/8/9,
+  Implementation Plan steps 6–8, Success Criteria), `tasks/03`'s own Evaluation Criteria checkboxes,
+  `docs/constitution/specs/README.md` (phase-d/07 row), `docs/constitution/product/map/
+  01-feature-map.md` (F14 VS Code row) and `docs/constitution/product/map/05-surface-map.md` (§6 VS
+  Code extension row).
+- **Nothing left unbuilt in this spec.** phase-d/07 is fully closed.
+
+**Next session starts:** pick a different spec — 05, 08, 09 remain Mode A (open decisions, no
+`tasks/`); phase-d/07 needs no further sessions.
