@@ -17,6 +17,40 @@ from agent_monitoring.auth import AuthConfig, Identity
 
 PIPELINE_STAGES = ["product_understanding", "incident_learning", "change_impact", "code_correction"]
 
+# Placeholder starter file for the "start from a template" onboarding action (D3) — not
+# LLM-generated (that's scripts/bootstrap_repo.py::generate_product_constitution, a
+# separate, slower, network-dependent path this synchronous UI action deliberately
+# doesn't call). A generic starting point the org edits, matching what the task asked
+# for ("writes a starter product-rules.md"), not a customized one.
+STARTER_PRODUCT_RULES_TEMPLATE = """# Product Overview
+
+Describe what this application does and its core domain here.
+
+# Repository Layout
+
+Name the key directories and where important layers live.
+
+# Coding Conventions
+
+State the conventions the four agents that read this file should follow.
+
+# Seams / Extension Points
+
+Name anywhere a change needs an ADR or a human decision before proceeding.
+
+# Anti-Patterns
+
+Name what NOT to do in this codebase.
+
+# Testing Expectations
+
+State what "tested" means here.
+
+# Glossary
+
+Define domain terms a newcomer would not know.
+"""
+
 
 class JobCreateRequest(BaseModel):
     """POST /api/jobs body — `argv` is the exact CLI args that would follow `agent-cli
@@ -59,6 +93,29 @@ class RepoConnectionCreateRequest(BaseModel):
     default_branch: Optional[str] = None
     cache_mode: str = "customer_vpc"
     cache_config_ref: Optional[str] = None
+
+
+class ProductRulesActionRequest(BaseModel):
+    """POST /api/orgs/{org_id}/repos/{repo_id}/product-rules body — D3's "start from a
+    template, or skip" choice. `action="template"` seeds a starter file (applied into the
+    ephemeral clone on the next onboarding/reindex run — there is no durable clone to
+    write into now, D1/D2); `action="skip"` just records the explicit acknowledgment.
+    Neither ever blocks onboarding (spec-plan.md Contracts: "degrade, don't block")."""
+
+    action: str
+
+
+class DossierOpenRequest(BaseModel):
+    """POST /api/orgs/{org_id}/repos/{repo_id}/dossiers body (phase-d/06 task 02, D5).
+    `pr_url` is optional — a dossier can open against the repo as a whole before any PR
+    exists (Before-you-start #7); sections 11/10 stay a real "waiting for a PR" partial
+    state rather than erroring."""
+
+    pr_url: Optional[str] = None
+
+
+class DossierClaimRequest(BaseModel):
+    persona: str
 
 
 class ApiTokenCreateRequest(BaseModel):
@@ -151,7 +208,7 @@ def _approve_patch_approval(conn, approval: dict, org_id: str, resolved_by: str)
     if result.status == "proposed" and result.pr_url:
         db.resolve_approval(conn, approval["id"], status="approved", resolved_by=resolved_by)
         if approval["run_id"]:
-            db.create_approval(conn, approval["run_id"], "code_correction_pr", result.pr_url)
+            db.create_approval(conn, approval["run_id"], "code_correction_pr", result.pr_url, persona="tech_lead")
             db.record_run_complete(conn, approval["run_id"], status="succeeded")
             notify_approval_created("code_correction_pr", approval["run_id"], pr_url=result.pr_url)
     else:
@@ -163,7 +220,85 @@ def _approve_patch_approval(conn, approval: dict, org_id: str, resolved_by: str)
     return db.get_approval(conn, org_id, approval["id"])
 
 
-def approve_approval(conn, org_id: str, approval_id: str, resolved_by: str) -> dict:
+DOSSIER_GATE_TYPES = ("feature_scope", "feature_spec", "test_coverage")
+DOSSIER_GATE_SECTION = {"feature_spec": "03", "test_coverage": "10"}
+DOSSIER_RATIFIABLE_SECTIONS = ("11", "12")
+DOSSIER_SECTION_PERSONA = {"11": "tech_lead", "12": "domain_expert"}
+
+
+class DossierGateForbidden(PermissionError):
+    pass
+
+
+def _require_persona_claim(dossier: dict, persona: str, actor_user_id: Optional[str]) -> None:
+    """ADR 0022's self-service access control: a user may resolve a dossier gate only for
+    a persona slot they have personally claimed (`POST /api/dossiers/{id}/claim`) — no
+    role/permission system, per R3. Confined to the dossier flow's own gate types; no
+    other route or screen checks `persona` (Review Notes)."""
+    claims = json.loads(dossier["claims_json"] or "{}")
+    if not actor_user_id or claims.get(persona) != actor_user_id:
+        raise DossierGateForbidden(
+            f"Persona '{persona}' has not been claimed by you on dossier {dossier['id']}"
+        )
+
+
+def _maybe_open_closing_gate(conn, org_id: str, dossier_id: str) -> None:
+    """Business Stakeholder's go/no-go (D5's "bookending" pattern) is the last gate
+    resolved, once every other section is ratified — a second `feature_scope` approval,
+    created only when 03/11/12/10 are all `ratified` and no such closing gate is open or
+    already resolved yet."""
+    dossier = db.get_dossier(conn, org_id, dossier_id)
+    if not dossier or dossier["status"] != "open" or not dossier["primary_run_id"]:
+        return
+    sections = json.loads(dossier["sections_json"])
+    if any(sections.get(s) != "ratified" for s in ("03", "11", "12", "10")):
+        return
+    existing = [
+        a for a in db.list_approvals(conn, org_id)
+        if a["run_id"] == dossier["primary_run_id"] and a["type"] == "feature_scope"
+    ]
+    if not existing or any(g["status"] == "pending" for g in existing):
+        # No opening gate yet (shouldn't happen — it's created alongside feature_spec),
+        # or it's still unresolved: the closing go/no-go can't be the next gate to act
+        # on while an earlier feature_scope approval is still open.
+        return
+    if len(existing) >= 2:
+        return  # the opening gate plus the closing gate already exist
+    db.create_approval(conn, dossier["primary_run_id"], "feature_scope", None, persona="business_stakeholder")
+
+
+def _approve_dossier_gate(conn, approval: dict, org_id: str, resolved_by: str, actor_user_id: Optional[str]) -> dict:
+    dossier = db.get_dossier_by_run_id(conn, org_id, approval["run_id"]) if approval["run_id"] else None
+    if not dossier:
+        raise LookupError(f"No dossier found for approval {approval['id']}")
+    _require_persona_claim(dossier, approval["persona"], actor_user_id)
+
+    db.resolve_approval(conn, approval["id"], status="approved", resolved_by=resolved_by)
+
+    if approval["type"] == "feature_scope":
+        sections = json.loads(dossier["sections_json"])
+        if sections.get("01") == "ratified":
+            # A second feature_scope approval on this dossier is the closing go/no-go —
+            # the first one (created at open) already ratified section 01.
+            db.close_dossier(conn, org_id, dossier["id"])
+        else:
+            sections["01"] = "ratified"
+            db.update_dossier_sections(conn, org_id, dossier["id"], sections)
+    else:
+        sections = json.loads(dossier["sections_json"])
+        sections[DOSSIER_GATE_SECTION[approval["type"]]] = "ratified"
+        db.update_dossier_sections(conn, org_id, dossier["id"], sections)
+        _maybe_open_closing_gate(conn, org_id, dossier["id"])
+
+    return db.get_approval(conn, org_id, approval["id"])
+
+
+def _reject_dossier_gate(conn, approval: dict, org_id: str, reason: str, resolved_by: str) -> dict:
+    db.resolve_approval(conn, approval["id"], status="rejected", reason=reason, resolved_by=resolved_by)
+    return db.get_approval(conn, org_id, approval["id"])
+
+
+def approve_approval(conn, org_id: str, approval_id: str, resolved_by: str, actor_user_id: Optional[str] = None) -> dict:
     approval = db.get_approval(conn, org_id, approval_id)
     if not approval:
         raise LookupError(f"Approval {approval_id} not found")
@@ -172,6 +307,8 @@ def approve_approval(conn, org_id: str, approval_id: str, resolved_by: str) -> d
 
     if approval["type"] == "code_correction_patch":
         return _approve_patch_approval(conn, approval, org_id, resolved_by)
+    if approval["type"] in DOSSIER_GATE_TYPES:
+        return _approve_dossier_gate(conn, approval, org_id, resolved_by, actor_user_id)
 
     code, out, err = _run_gh(["pr", "merge", approval["pr_url"], "--merge"])
     if code != 0:
@@ -181,7 +318,9 @@ def approve_approval(conn, org_id: str, approval_id: str, resolved_by: str) -> d
     return db.get_approval(conn, org_id, approval_id)
 
 
-def reject_approval(conn, org_id: str, approval_id: str, reason: str, resolved_by: str) -> dict:
+def reject_approval(
+    conn, org_id: str, approval_id: str, reason: str, resolved_by: str, actor_user_id: Optional[str] = None
+) -> dict:
     if not reason or not reason.strip():
         raise ValueError("A reject reason is required")
 
@@ -197,6 +336,12 @@ def reject_approval(conn, org_id: str, approval_id: str, reason: str, resolved_b
         if approval["run_id"]:
             db.record_run_complete(conn, approval["run_id"], status="rejected", error=f"Patch rejected: {reason}")
         return db.get_approval(conn, org_id, approval_id)
+    if approval["type"] in DOSSIER_GATE_TYPES:
+        dossier = db.get_dossier_by_run_id(conn, org_id, approval["run_id"]) if approval["run_id"] else None
+        if not dossier:
+            raise LookupError(f"No dossier found for approval {approval['id']}")
+        _require_persona_claim(dossier, approval["persona"], actor_user_id)
+        return _reject_dossier_gate(conn, approval, org_id, reason, resolved_by)
 
     code, out, err = _run_gh(["pr", "close", approval["pr_url"], "--comment", reason])
     if code != 0:
@@ -612,6 +757,108 @@ def create_app(db_path: Optional[Path] = None, enable_worker_pool: bool = True) 
         finally:
             conn.close()
 
+    # --- Onboarding (Phase D spec 06, D1/D2/D3/D6) ------------------------
+
+    def _enqueue_reindex_job(conn, org_id: str, repo: dict, initiated_by: str) -> str:
+        """Shared by the checklist's initial onboard, the manual `/reindex` action, and
+        `GitHubWebhookHandler`'s push-triggered reindex (Step 8) — one job-enqueue path,
+        matching Before-you-start #8's "extend the handler, don't fork a second
+        implementation" instruction. Re-running is idempotent (D6): the checklist/
+        onboarding_state just overwrites in place."""
+        return db.create_job(
+            conn,
+            org_id,
+            action="onboard-repo",
+            args_json=json.dumps({
+                "argv": [
+                    "--repo-url", repo["remote_url"],
+                    "--scan-root", "src",
+                    "--org-id", org_id,
+                    "--connection-id", repo["id"],
+                ]
+            }),
+            initiated_by=initiated_by,
+        )
+
+    @app.post("/api/orgs/{org_id}/repos/{repo_id}/onboard")
+    def api_onboard_repo(org_id: str, repo_id: str, identity: Identity = Depends(require_csrf_header)):
+        """Enqueues `agent-cli onboard-repo` as a job (Orchestrator v1) — indexing a real
+        repo exceeds any sane HTTP timeout."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_membership(conn, identity, org_id)
+            repo = db.get_repo_connection(conn, org_id, repo_id)
+            if not repo:
+                raise HTTPException(status_code=404, detail="Repo connection not found")
+            job_id = _enqueue_reindex_job(conn, org_id, repo, identity.email or "unknown")
+            return db.get_job(conn, org_id, job_id)
+        finally:
+            conn.close()
+
+    @app.post("/api/orgs/{org_id}/repos/{repo_id}/reindex")
+    def api_reindex_repo(org_id: str, repo_id: str, identity: Identity = Depends(require_csrf_header)):
+        """Manual re-index trigger (Step 8) for an already-onboarded repo — same job as
+        `/onboard`, exposed under its own name so the UI's "reindex now" action doesn't
+        read like re-running first-run onboarding. Doesn't touch `last_push_seen_at`:
+        that column tracks webhook push delivery specifically."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_membership(conn, identity, org_id)
+            repo = db.get_repo_connection(conn, org_id, repo_id)
+            if not repo:
+                raise HTTPException(status_code=404, detail="Repo connection not found")
+            job_id = _enqueue_reindex_job(conn, org_id, repo, identity.email or "unknown")
+            return db.get_job(conn, org_id, job_id)
+        finally:
+            conn.close()
+
+    @app.get("/api/orgs/{org_id}/repos/{repo_id}/onboarding")
+    def api_get_onboarding(org_id: str, repo_id: str, identity: Identity = Depends(get_identity)):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_membership(conn, identity, org_id)
+            repo = db.get_repo_connection(conn, org_id, repo_id)
+            if not repo:
+                raise HTTPException(status_code=404, detail="Repo connection not found")
+            state = json.loads(repo["onboarding_state"]) if repo.get("onboarding_state") else {"status": "not_started", "steps": {}}
+            last_push_seen_at = repo.get("last_push_seen_at")
+            last_reindexed_at = repo.get("last_reindexed_at")
+            # Step 9's "simple threshold" staleness signal: a push arrived that no
+            # completed reindex has caught up to yet (e.g. webhook-triggered job still
+            # running, or delivery never resulted in a queued job at all).
+            stale = bool(last_push_seen_at) and (
+                not last_reindexed_at or last_push_seen_at > last_reindexed_at
+            )
+            return {
+                "repo_id": repo_id,
+                "status": state.get("status", "not_started"),
+                "steps": state.get("steps", {}),
+                "error": state.get("error"),
+                "has_product_rules_override": bool(repo.get("product_rules_override")),
+                "last_push_seen_at": last_push_seen_at,
+                "last_reindexed_at": last_reindexed_at,
+                "stale": stale,
+            }
+        finally:
+            conn.close()
+
+    @app.post("/api/orgs/{org_id}/repos/{repo_id}/product-rules")
+    def api_repo_product_rules_action(
+        org_id: str, repo_id: str, body: ProductRulesActionRequest, identity: Identity = Depends(require_csrf_header)
+    ):
+        if body.action not in ("template", "skip"):
+            raise HTTPException(status_code=422, detail="action must be 'template' or 'skip'")
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_membership(conn, identity, org_id)
+            if not db.get_repo_connection(conn, org_id, repo_id):
+                raise HTTPException(status_code=404, detail="Repo connection not found")
+            content = STARTER_PRODUCT_RULES_TEMPLATE if body.action == "template" else None
+            db.set_repo_connection_product_rules_override(conn, org_id, repo_id, content)
+            return {"repo_id": repo_id, "action": body.action}
+        finally:
+            conn.close()
+
     # --- Bearer PATs (D9, ADR 0020) ---------------------------------------
 
     @app.get("/api/tokens")
@@ -858,9 +1105,13 @@ def create_app(db_path: Optional[Path] = None, enable_worker_pool: bool = True) 
         conn = db.get_connection(app.state.db_path)
         try:
             try:
-                return approve_approval(conn, identity.org_id, approval_id, identity.email or "unknown")
+                return approve_approval(
+                    conn, identity.org_id, approval_id, identity.email or "unknown", identity.user_id
+                )
             except LookupError as exc:
                 raise HTTPException(status_code=404, detail=str(exc))
+            except DossierGateForbidden as exc:
+                raise HTTPException(status_code=403, detail=str(exc))
             except ValueError as exc:
                 raise HTTPException(status_code=409, detail=str(exc))
             except RuntimeError as exc:
@@ -879,13 +1130,123 @@ def create_app(db_path: Optional[Path] = None, enable_worker_pool: bool = True) 
         conn = db.get_connection(app.state.db_path)
         try:
             try:
-                return reject_approval(conn, identity.org_id, approval_id, reason, identity.email or "unknown")
+                return reject_approval(
+                    conn, identity.org_id, approval_id, reason, identity.email or "unknown", identity.user_id
+                )
             except LookupError as exc:
                 raise HTTPException(status_code=404, detail=str(exc))
+            except DossierGateForbidden as exc:
+                raise HTTPException(status_code=403, detail=str(exc))
             except ValueError as exc:
                 raise HTTPException(status_code=400, detail=str(exc))
             except RuntimeError as exc:
                 raise HTTPException(status_code=502, detail=str(exc))
+        finally:
+            conn.close()
+
+    # --- Feature Dossiers (Phase D spec 06 task 02, D5/ADR 0022) ----------
+
+    @app.post("/api/orgs/{org_id}/repos/{repo_id}/dossiers")
+    def api_open_dossier(
+        org_id: str, repo_id: str, body: DossierOpenRequest, identity: Identity = Depends(require_csrf_header)
+    ):
+        """Opens a dossier and enqueues the Product Understanding / Change Impact /
+        Incident Learning sequencing job (`agent-cli open-dossier`) against an ephemeral
+        clone — the same no-durable-copy model task 01's onboarding job uses (D1/D2).
+        Feature Build's own entry point is never re-invoked here (Before-you-start #6):
+        section 10's evidence is looked up from an existing `runs` row for the same PR."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_membership(conn, identity, org_id)
+            repo = db.get_repo_connection(conn, org_id, repo_id)
+            if not repo:
+                raise HTTPException(status_code=404, detail="Repo connection not found")
+            dossier_id = str(uuid.uuid4())
+            db.create_dossier(conn, dossier_id, org_id, repo_id, body.pr_url)
+            argv = [
+                "--repo-url", repo["remote_url"],
+                "--scan-root", "src",
+                "--org-id", org_id,
+                "--dossier-id", dossier_id,
+            ]
+            if body.pr_url:
+                argv += ["--pr-url", body.pr_url]
+            job_id = db.create_job(
+                conn, org_id, action="open-dossier", args_json=json.dumps({"argv": argv}),
+                initiated_by=identity.email or "unknown",
+            )
+            dossier = db.get_dossier(conn, org_id, dossier_id)
+            dossier["job_id"] = job_id
+            return dossier
+        finally:
+            conn.close()
+
+    @app.get("/api/dossiers/{dossier_id}")
+    def api_get_dossier(dossier_id: str, identity: Identity = Depends(get_identity)):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            dossier = db.get_dossier(conn, identity.org_id, dossier_id)
+            if not dossier:
+                raise HTTPException(status_code=404, detail="Dossier not found")
+            gate_approvals = []
+            if dossier["primary_run_id"]:
+                gate_approvals = [
+                    a for a in db.list_approvals(conn, identity.org_id) if a["run_id"] == dossier["primary_run_id"]
+                ]
+            return {
+                **dossier,
+                "sections": json.loads(dossier["sections_json"]),
+                "claims": json.loads(dossier["claims_json"]),
+                "approvals": gate_approvals,
+            }
+        finally:
+            conn.close()
+
+    @app.post("/api/dossiers/{dossier_id}/claim")
+    def api_claim_dossier_persona(
+        dossier_id: str, body: DossierClaimRequest, identity: Identity = Depends(require_csrf_header)
+    ):
+        """Self-service persona claiming (ADR 0022) — no admin UI, no roster: any org
+        member may claim an open slot; the same user may hold more than one (solo-
+        onboarding case, spec-plan.md Risks). Claiming an already-claimed slot for
+        someone else 409s; re-claiming your own is a no-op."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            dossier = db.get_dossier(conn, identity.org_id, dossier_id)
+            if not dossier:
+                raise HTTPException(status_code=404, detail="Dossier not found")
+            claims = json.loads(dossier["claims_json"])
+            existing = claims.get(body.persona)
+            if existing and existing != identity.user_id:
+                raise HTTPException(status_code=409, detail=f"Persona '{body.persona}' is already claimed")
+            claims[body.persona] = identity.user_id
+            db.update_dossier_claims(conn, identity.org_id, dossier_id, claims)
+            return {"dossier_id": dossier_id, "persona": body.persona, "claimed_by": identity.user_id}
+        finally:
+            conn.close()
+
+    @app.post("/api/dossiers/{dossier_id}/sections/{section}/ratify")
+    def api_ratify_dossier_section(dossier_id: str, section: str, identity: Identity = Depends(require_csrf_header)):
+        """Sections 11 (Tech Lead) and 12 (Domain Expert) are ratified as a plain status
+        flip, not a blocking `approvals` row (D5's ratification-without-a-gate for
+        lower-stakes sections) — still persona-claim-gated (ADR 0022), same as the three
+        `approvals`-backed gates."""
+        if section not in DOSSIER_RATIFIABLE_SECTIONS:
+            raise HTTPException(status_code=422, detail=f"Section '{section}' has no direct ratify action")
+        conn = db.get_connection(app.state.db_path)
+        try:
+            dossier = db.get_dossier(conn, identity.org_id, dossier_id)
+            if not dossier:
+                raise HTTPException(status_code=404, detail="Dossier not found")
+            try:
+                _require_persona_claim(dossier, DOSSIER_SECTION_PERSONA[section], identity.user_id)
+            except DossierGateForbidden as exc:
+                raise HTTPException(status_code=403, detail=str(exc))
+            sections = json.loads(dossier["sections_json"])
+            sections[section] = "ratified"
+            db.update_dossier_sections(conn, identity.org_id, dossier_id, sections)
+            _maybe_open_closing_gate(conn, identity.org_id, dossier_id)
+            return db.get_dossier(conn, identity.org_id, dossier_id)
         finally:
             conn.close()
 

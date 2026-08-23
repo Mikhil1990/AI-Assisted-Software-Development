@@ -88,15 +88,29 @@ Status legend: ✅ implemented & runnable · ⚠️ code-complete, needs live en
 | **Docs** | [diagrams/05-repo-onboarding.mmd](../../../diagrams/05-repo-onboarding.mmd), [spec 03](../../specs/phase-0/03-product-constitution/spec-plan.md) |
 | **Note** | The prerequisite F1–F6 assume; every `SKILL.md` states it. **Carries two known deviations (D1, D2)** — see [05-surface-map.md](05-surface-map.md) §7 |
 
-## F7b — Ephemeral repo onboarding 🟡 (phase-d/06, in progress)
+## F7b — Ephemeral repo onboarding ✅ (phase-d/06 task 01, done 2026-08-24)
 
 | | |
 |---|---|
-| **Invoked by** | `agent-cli onboard-repo --repo-url <url>` |
-| **Core** | `agent_core/agents/onboarding.py::RepoOnboarder` |
-| **Produces** | Nothing durable — `codebase-map.json` content is returned in-process, never written into a persistent clone |
-| **Uses** | Plain `git clone --depth 1` (no fork), `scripts/codebase_memory_to_codebase_map.py --home-override <tmp>` for isolated-storage indexing |
-| **Note** | Distinct from F7: no fork-to-operator's-account, no synthetic breaking change, no durable clone — [ADR 0015](../../../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md), phase-d/06 D1/D2. Task 01 Step 1 only; the onboarding job/API/UI wiring around it is not yet built |
+| **Invoked by** | `POST /api/orgs/{id}/repos/{repo_id}/onboard` (web, enqueues a job) or `agent-cli onboard-repo --repo-url <url>` directly |
+| **Core** | `agent_core/agents/onboarding.py::RepoOnboarder`, `agent_core/cli.py::cmd_onboard_repo` |
+| **Produces** | Nothing durable in the target repo — `codebase-map.json` content is returned in-process, never written into a persistent clone. Per-step checklist state persists in `repo_connections.onboarding_state` (JSON); an accepted product-rules template persists in `repo_connections.product_rules_override` and is written into the *next* ephemeral clone before map generation |
+| **Uses** | Plain `git clone --depth 1` (no fork), `scripts/codebase_memory_to_codebase_map.py --home-override <tmp>` for isolated-storage indexing, `agent_core/context/docs_bridge.py::build_index` against the ephemeral clone, `agent_core/orchestrator.py::JobWorkerPool`/`enqueue_job` for the web path |
+| **UI** | `agent_monitoring/frontend/src/pages/Settings.tsx::OnboardingPanel` — per-repo checklist (☑/☐/⚠️ with counts/errors), "Onboard"/"Re-index" trigger, product-rules "start from a template"/"skip" actions |
+| **Note** | Distinct from F7: no fork-to-operator's-account, no synthetic breaking change, no durable clone — [ADR 0015](../../../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md), phase-d/06 D1/D2/D3. Not the same code path as `agent-cli deploy` (F7) — see phase-d/06 spec-plan.md § Contracts for why reusing `deploy`'s fork/breaking-change pipeline would be actively wrong for a real org's repo. Re-indexing a stale repo (D6, Implementation Plan step 9 — staleness indicator + webhook trigger) is **not yet built**; the same onboard endpoint re-runs cleanly but nothing calls it automatically or flags staleness |
+
+## F7c — Feature Dossier & persona ratification ✅ (phase-d/06 task 02, done 2026-08-24)
+
+| | |
+|---|---|
+| **Invoked by** | `POST /api/orgs/{id}/repos/{repo_id}/dossiers` (web, enqueues a job) or `agent-cli open-dossier --repo-url <url> --org-id <id> --dossier-id <id> [--pr-url <url>]` directly |
+| **Core** | `agent_core/cli.py::cmd_open_dossier` — ephemeral-clones the repo (reuses `RepoOnboarder`'s clone/map helpers, D1/D2), always runs `ProductUnderstandingAgent` (deterministic, drafts sections 01/03/12), and — only when a PR is given — `IncidentLearningAgent` + `ChangeImpactAnalysisAgent` (section 11 evidence), the same sequence `cmd_impact` already runs. Section 10 (Feature Build evidence) is looked up from an existing successful `build` run matching the PR number, never re-invoked |
+| **Persists** | `dossiers` table: `sections_json` (five fixed sections' statuses: unstarted → drafted/pending_review → ratified, or `waiting_for_pr`/`waiting_for_build` partial states), `claims_json` (self-service persona claims), `primary_run_id` (the PU/CIA/IL sequencing run) |
+| **Ratification gates** | Three new `approvals` types, persona-labeled (ADR 0022): `feature_scope` (Business Stakeholder — opened at dossier-open to ratify section 01, and again as the closing go/no-go once 03/11/12/10 are all ratified), `feature_spec` (Product Manager — ratifies section 03), `test_coverage` (QA/Test Owner — ratifies section 10, created once Feature Build evidence exists). Sections 11 (Tech Lead) and 12 (Domain Expert) ratify as a plain status flip via `POST /api/dossiers/{id}/sections/{11,12}/ratify` — no blocking `approvals` row (D5) |
+| **Access control** | `persona` claim required to resolve a gate or ratify 11/12 (`POST /api/dossiers/{id}/claim`, ADR 0022) — self-service, no roles/admin UI, narrows root decision R3 for this flow only; a user who hasn't claimed the slot gets `403`. Confined to `/api/dossiers/*` and the three new gate types — no other route checks `persona` (R3 holds everywhere else) |
+| **UI** | `frontend/src/pages/Dossier.tsx` (`/orgs/{orgId}/dossiers/{dossierId}`, wired from Settings' "Open Dossier" repo action): polls the dossier while `open`, lets a member claim a persona slot, approve/reject the three `approvals`-backed gates or ratify sections 11/12 directly, shows the closing Business Stakeholder go/no-go, and — once closed — the Step 10 next-steps handoffs (invite a teammate; VS Code/Slack stated as not yet available, specs 07/08) |
+| **Re-index & staleness** | `GitHubWebhookHandler._handle_push` (`cloud_deployment/agent_serverless/adapters/azure_functions.py`) matches a push event's `repository.full_name` against `repo_connections.remote_url` (`db.find_repo_connections_by_remote_url`, cross-org — a push carries no org_id) and enqueues the same `onboard-repo` job `POST /api/orgs/{id}/repos/{repo_id}/reindex` does manually (`api.py::_enqueue_reindex_job`, shared by both). `repo_connections.last_push_seen_at`/`last_reindexed_at` (migration `0008_reindex_staleness`) drive a computed `stale` flag on `GET .../onboarding`, surfaced in Settings' onboarding panel — no scoring mechanism, per D6 |
+| **Note** | The `code_correction_pr` gate (spec 03's Tech Lead blast-radius escalation) is now persona-labeled `tech_lead` too, but is unrelated to the dossier flow — it gates code-correction's own PR merge, not a dossier section. See [ADR 0022](../../../decisions/0022-feature-dossier-ratification-narrows-r3-for-onboarding-first-run.md) |
 
 ## F8 — Run history & audit ✅
 
@@ -115,8 +129,8 @@ Status legend: ✅ implemented & runnable · ⚠️ code-complete, needs live en
 |---|---|
 | **Invoked by** | `/approvals` UI, `/api/approvals*`, `/ui/approvals/*` |
 | **Core** | `agent_monitoring/api.py` — `approve_approval`, `reject_approval`, `_approve_patch_approval`; `agent_monitoring/notifications.py::notify_approval_created` |
-| **Types** | `code_correction_patch` (pre-apply gate) → `code_correction_pr` (merge gate) |
-| **Persists** | `approvals` table |
+| **Types** | `code_correction_patch` (pre-apply gate) → `code_correction_pr` (merge gate, persona `tech_lead`); phase-d/06 F7c's dossier gates: `feature_scope` (`business_stakeholder`), `feature_spec` (`product_manager`), `test_coverage` (`qa_test_owner`) |
+| **Persists** | `approvals` table (`persona` column, ADR 0022 — populated only on the four types above; `resolved_by` continues to record *who* resolved a gate for all types, so no separate `decided_by` column was added) |
 | **Escalates to** | `gh pr merge` / `gh pr close` via `_run_gh` |
 | **Docs** | [product/hitl-decision-model.md](../../../product/hitl-decision-model.md), [approval-model.md](../../../product/approval-model.md), ADRs [0001](../../../decisions/0001-dashboard-first-hitl-with-pr-sync.md) · [0012](../../../decisions/0012-hosted-webhook-path-gets-a-dashboard-hitl-gate.md) · [0013](../../../decisions/0013-rejection-pushes-back-to-the-pr-as-a-blocker.md) |
 | **Tests** | `tests/agent_monitoring/test_api.py` |
@@ -166,7 +180,7 @@ Status legend: ✅ implemented & runnable · ⚠️ code-complete, needs live en
 
 | | |
 |---|---|
-| **VS Code** | `vscode_extension/src/{extension,markdown,diffHunks}.ts` → shells `agent-cli` |
+| **VS Code** | `vscode_extension/src/{extension,markdown,diffHunks}.ts` → shells `agent-cli` (on-demand check, unchanged); `{apiClient,platformSession,types}.ts` → bearer PAT sign-in + status-bar pending count against the hosted API (phase-d/07 task 01); `inboxPanel.ts` + `repoFilter.ts` → Webview approval inbox, repo-scoped via a client-side join against `GET /api/runs`, approve/reject through the existing routes, `agentPlatform.openInbox` command (task 02). In-flight runs/deep-links still ❌, task 03 |
 | **GitHub Action** | `github_action/action.yml` + `docker/{Dockerfile,entrypoint.sh}` |
 | **Plugin** | `claude_plugin/.claude-plugin/plugin.json` (`sdlc-agent-loop` 0.4.0) + 6 `SKILL.md` |
 | **Docs** | [status/plugin-packaging.md](../../../status/plugin-packaging.md), [ADR 0008](../../../decisions/0008-local-first-distribution-via-claude-code-plugin.md), [ADR 0011](../../../decisions/0011-multi-tool-plugin-distribution-mcp-scoped-to-agents.md) |
@@ -212,15 +226,16 @@ Files reached by more than one feature are where a change ripples. Sorted by rea
 | File | Features | Reach |
 |---|---|---|
 | `agent_core/context/context_bus.py` | F1–F6, F8, F11 | **every agent + the audit log + `/api/runs/{id}/context`** |
-| `agent_core/cli.py` | F1–F8, F10, F12, F14, F15 | every surface; the plugin skills parse its JSON output |
+| `agent_core/cli.py` | F1–F8, F7c, F10, F12, F14, F15 | every surface; the plugin skills parse its JSON output |
 | `agent_core/cli_config.py` | F1, F3, F4, F5, F6, F17 | provider/model/sandbox resolution for all LLM agents, plus F17's read-only display |
 | `agent_core/models/client.py` | F1, F3, F4, F5, F6 | the `LLMClient` seam — **ADR required** |
-| `agent_monitoring/db.py` | F8, F9, F10, F16, F17 | the storage router — **ADR required** |
+| `agent_monitoring/db.py` | F7c, F8, F9, F10, F16, F17 | the storage router — **ADR required** |
 | `agent_core/context/codebase_map.py` | F1, F3, F7 | every deterministic score |
 | `agent_core/sandbox.py` | F4, F6 | the only untrusted-code boundary |
 | `agent_core/orchestrator.py` (`RepoLock`) | F4, F6, F10 | serializes checkout mutation |
 | `agent_core/integrations/github_pr.py` | F3, F4, F6, F11 | diff fetch + PR creation |
-| `agent_monitoring/api.py` | F8, F9, F10, F16, F17 | all HTTP surface — every route now resolves its org through F16's `get_identity` |
+| `agent_monitoring/api.py` | F7c, F8, F9, F10, F16, F17 | all HTTP surface — every route now resolves its org through F16's `get_identity` |
 | `agent_monitoring/auth.py` | F16 | auth mode, session/PAT, local-mode bootstrap — **ADR-governed seam** (D9/D11, ADR 0020) |
 | `agent_core/pipeline.py` | F11 (→ F1, F2, F3) | hosted path into the loop |
+| `cloud_deployment/agent_serverless/adapters/azure_functions.py` (`GitHubWebhookHandler`) | F11, F7c | one webhook entry point now serves both the Model B PR pipeline (F11) and Phase D's push-triggered re-index (F7c, Step 8) — a push event and a PR event are two branches of the same `handle_request`, never forked per-cloud |
 | `codebase-map.json` | F1, F3, F7, F12 | shared input artifact |

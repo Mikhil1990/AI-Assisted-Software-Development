@@ -4,7 +4,9 @@ import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
 import { parseDiffHunks } from "./diffHunks";
+import { InboxPanel } from "./inboxPanel";
 import { renderMarkdown } from "./markdown";
+import { PlatformSession } from "./platformSession";
 
 // State for the current run's gutter decorations — re-created per run since the
 // severity color (and therefore the decoration type) can change between runs.
@@ -201,6 +203,31 @@ export function activate(context: vscode.ExtensionContext) {
   context.subscriptions.push(
     vscode.commands.registerCommand("agentPlatform.runChangeImpact", runChangeImpact)
   );
+
+  // Shared-platform session (spec 07 task 01) — additive; on-demand check above is unaffected
+  // whether or not the user ever signs in.
+  const session = new PlatformSession(context);
+  context.subscriptions.push(session);
+  context.subscriptions.push(
+    vscode.commands.registerCommand("agentPlatform.signIn", () => session.signIn())
+  );
+  context.subscriptions.push(
+    vscode.commands.registerCommand("agentPlatform.signOut", () => session.signOut())
+  );
+
+  // Webview inbox (spec 07 task 02) — the status-bar item's click target, wired here since task
+  // 01 left it as command: undefined pending this panel's existence.
+  const inboxPanel = new InboxPanel(
+    () => session.getClient(),
+    () => resolveRepoRoot(getConfig().repoPath),
+    () => session.refreshCount()
+  );
+  context.subscriptions.push(inboxPanel);
+  context.subscriptions.push(
+    vscode.commands.registerCommand("agentPlatform.openInbox", () => inboxPanel.show())
+  );
+
+  void session.restore();
 }
 
 export function deactivate() {

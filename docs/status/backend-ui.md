@@ -100,3 +100,69 @@ only, a bearer PAT stays fixed to the org it was minted for (matches phase-d/07'
 the four-location nav, and the switcher control — is
 [phase-d/04](../constitution/specs/phase-d/04-workspace-shell-and-navigation/spec-plan.md)
 task 02, not yet built. Full detail: [phase-d-implementation-log.md](phase-d-implementation-log.md).
+
+**2026-08-24 — onboarding checklist built (phase-d/06 task 01, complete).** Connecting a repo in
+Settings now pairs with an "Onboard"/"Re-index" trigger and a live checklist: `POST
+/api/orgs/{org_id}/repos/{repo_id}/onboard` enqueues `agent-cli onboard-repo` as a job (Orchestrator
+v1); `GET .../onboarding` reports each step (`repo_reachable`, `map_built`, `product_rules`,
+`docs_bridge`) independently, not all-or-nothing, from a new `repo_connections.onboarding_state`
+JSON column (migration `0006`). Missing product rules never blocks — the checklist offers `POST
+.../product-rules {action: "template"|"skip"}`; a starter file persists in the new
+`product_rules_override` column and is written into the *next* ephemeral clone before map
+generation (there's no durable clone to write into now, per D1/D2). `agent_core/agents/onboarding.py::RepoOnboarder`
+now also runs `docs_bridge.build_index()` against the ephemeral clone automatically — the "docs
+bridge built as part of onboarding" gap this spec named is closed. `Settings.tsx::OnboardingPanel`
+is the UI, polling every 2s while a job is running. Not built by this session: the Feature Dossier/
+ratification flow (`tasks/02`) and staleness detection / webhook-triggered re-index (Implementation
+Plan step 9). A **pre-existing, unrelated** thread-safety issue was surfaced (not fixed): concurrent
+requests in the same `agent-cli serve` process can race inside `alembic`'s `EnvironmentContext`
+during `db_sqlite.py::init_db()`'s per-connection `upgrade(cfg, "head")`, occasionally 500ing —
+reproduced against the existing `GET /api/orgs/{id}/members` route too, so it predates this task.
+Full detail: [phase-d-implementation-log.md](phase-d-implementation-log.md).
+
+**2026-08-24 — Feature Dossier backend built (phase-d/06 task 02, Steps 1–6 of 10; UI/webhook/
+staleness still open).** `POST /api/orgs/{org_id}/repos/{repo_id}/dossiers` opens a dossier (new
+`dossiers` table, migration `0007`) and enqueues `agent-cli open-dossier` — an ephemeral-clone job
+that always drafts sections 01/03/12 via the deterministic Product Understanding agent and, when a
+PR is given, evidences section 11 via Change Impact/Incident Learning (the same sequence
+`cmd_impact` already runs). Section 10 (Feature Build test-run evidence) is never re-run: it's
+looked up from an existing successful `build` run matching the PR number. Three new persona-labeled
+`approvals` gate types ratify sections 01 (`feature_scope`/Business Stakeholder, opened again as the
+closing go/no-go once every other section is ratified), 03 (`feature_spec`/Product Manager), and 10
+(`test_coverage`/QA-Test Owner); sections 11 (Tech Lead) and 12 (Domain Expert) ratify as a plain
+status flip via `POST /api/dossiers/{id}/sections/{11,12}/ratify` — a design decision confirmed with
+the user this session, since the task's Before-you-start block named only 3 new `approvals` types.
+Access is persona-claim-gated (`POST /api/dossiers/{id}/claim`, `GET /api/dossiers/{id}`) per
+[ADR 0022](../decisions/0022-feature-dossier-ratification-narrows-r3-for-onboarding-first-run.md) —
+an unclaimed persona gets `403`; grep confirms no other route checks `persona` (R3 holds everywhere
+else). A real bug was found and fixed during verification: the closing `feature_scope` approval
+could be resolved before the opening one, incorrectly closing the dossier without ratifying section
+01. Not built this session: the dossier/ratification UI, webhook-triggered re-index, staleness
+indicator, and next-steps handoffs (Steps 7–10). The **same pre-existing** `db_sqlite.py::init_db()`
+concurrency bug noted above was re-encountered running the job through the real HTTP job queue (not
+fixed — not this task's seam). Full detail: [phase-d-implementation-log.md](phase-d-implementation-log.md).
+
+**2026-08-24 — Feature Dossier UI, webhook re-index, staleness, handoffs built (phase-d/06 task 02,
+Steps 7–10, spec complete).** `frontend/src/pages/Dossier.tsx` (`/app/orgs/:orgId/dossiers/:dossierId`,
+opened from Settings' new "Open Dossier" repo action) renders the five sections, lets a member claim
+a persona slot and approve/reject the three `approvals`-backed gates or ratify sections 11/12
+directly, and shows Step 10's next-steps handoffs once the dossier closes — a working invite link
+into Settings, and honest "not yet available" text for the VS Code extension (spec 07) and Slack
+(spec 08), since neither is built. `GitHubWebhookHandler` (`cloud_deployment/agent_serverless/
+adapters/azure_functions.py`, shared by all three cloud adapters) gained a push-event branch:
+`action is None` + `commits`/`ref` present is now recognized as a push, matched against
+`repo_connections.remote_url` across every org (`db.find_repo_connections_by_remote_url` — a push
+carries no org_id), and enqueues the same `onboard-repo` job `POST /api/orgs/{id}/repos/{repo_id}
+/reindex` triggers manually. Two new nullable columns on `repo_connections` (migration
+`0008_reindex_staleness`) — `last_push_seen_at` (stamped by the webhook branch) and
+`last_reindexed_at` (stamped by `cmd_onboard_repo` on success) — drive a computed `stale` boolean on
+`GET .../onboarding` (push seen, no newer completed reindex), surfaced in `Settings.tsx`'s onboarding
+panel alongside a last-reindexed timestamp; no new scoring mechanism, per D6/this task's own
+instruction. Verified live: a signed synthetic push payload through `GitHubWebhookHandler
+.handle_request` matched a seeded connection and enqueued a real job; `POST .../reindex` and the
+`stale` flag's transitions verified separately via `TestClient`; the dossier UI's exact API sequence
+(open → claim → approve → sections update → claim → ratify) verified live against the real routes,
+and `npx tsc --noEmit` / `npm run build` both clean — not click-tested in a real browser (no way to
+drive one in this environment). `uv run pytest`: 77 passed, unchanged. **This closes phase-d/06** —
+both task files, all ten Implementation Plan steps, done and verified. Full detail:
+[phase-d-implementation-log.md](phase-d-implementation-log.md).

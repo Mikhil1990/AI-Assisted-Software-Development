@@ -22,31 +22,34 @@ a resume*, not *a checkbox after the fact*.
 |---|---|---|---|
 | `id` | TEXT PK | UUID4 | |
 | `run_id` | TEXT FK → `runs` | Which run produced this decision | |
-| `type` | TEXT | The gate — `code_correction_patch`, `code_correction_pr` | **The extension point.** A new persona gate is a new value here. |
+| `type` | TEXT | The gate — `code_correction_patch`, `code_correction_pr`, plus phase-d/06's `feature_scope`/`feature_spec`/`test_coverage` | **The extension point.** A new persona gate is a new value here. |
 | `status` | TEXT | `pending` \| `approved` \| `rejected` | Default `pending` |
 | `pr_url` | TEXT | Set for PR-merge gates | |
 | `reason` | TEXT | Free text, set on reject | |
 | `patch_data` | TEXT | JSON: everything needed to **resume** the apply/test/push/PR flow | This is what makes approval a control action |
 | `created_at` | TEXT | | |
 | `resolved_at` | TEXT | | |
+| `resolved_by` | TEXT | *Who* resolved it (added revision `0005`, phase-d/03 D6) | Free text or a `users.id` — no hard FK |
+| `persona` | TEXT | *Which persona this gate is for* (added revision `0007`, [ADR 0022](../decisions/0022-feature-dossier-ratification-narrows-r3-for-onboarding-first-run.md)) | `NULL` except on `code_correction_pr` (`tech_lead`) and the three dossier gate types below |
 
 ### What the schema does not have
 
 This list is the gap between [ADR 0003](../decisions/0003-persona-based-approval-routing.md) and the
-database, and it is short enough to be worth fixing early:
+database:
 
 | Missing field | Consequence today | Needed for |
 |---|---|---|
-| **`persona`** | Routing to eight personas is a documentation convention the system cannot express or enforce | Every row 1–7 |
-| **`decided_by`** | The audit trail records *that* something was approved, never *who* approved it | Any multi-user use |
 | **`assigned_to`** | Nothing can render "your inbox" — there is only one global queue | Per-persona views |
 | **`expires_at`** | An approval can sit pending forever with no escalation | Notification SLA (Q26) |
 | **`payload` / `thread`** | Only patches have structured data; a spec, question, or UI diff has nowhere to live | Rows 1–6 |
 | **`supersedes`** | A revised patch cannot be linked to the one it replaces | Iteration after reject |
 
-Two of these — `persona` and `decided_by` — are additive columns in a schema that has **no migration
-framework and grows by additive columns on purpose**. They are cheap now and expensive after real
-multi-user data exists.
+`persona` is now **built**, scoped to phase-d/06's dossier flow plus the pre-existing
+`code_correction_pr` escalation (ADR 0022 — narrows root decision R3 for this flow only; every other
+route stays role-free). `decided_by` was **not** added as a separate column: the existing
+`resolved_by` (added by spec 03, revision `0005`) already records *who* resolved any gate, including
+the four persona-labeled ones — a second column recording the same fact would have been redundant
+(phase-d/06 task 02 Before-you-start #2).
 
 ## State machine
 
@@ -83,17 +86,22 @@ until a human acts.
 |---|---|---|---|---|
 | `code_correction_patch` | Developer | patch diff + resume args | Applies, tests, pushes, opens PR, chains the next gate | ✅ |
 | `code_correction_pr` | Developer / Tech Lead | `pr_url` | `gh pr merge` | ✅ |
-| `feature_scope` | Business Stakeholder | plain-language intent | Unblocks Feature Planning | ⬜ |
+| `feature_scope` | Business Stakeholder | — (dossier ratification, no payload) | phase-d/06 only: ratifies dossier section 01 at open, then the closing go/no-go once every other section is ratified | ✅ (dossier flow only) |
 | `planning_question` | Product Manager / Domain Expert | question text + context excerpt | Feeds the answer back into planning | ⬜ |
-| `feature_spec` | Product Manager | spec + task file | Unblocks Feature Build | ⬜ |
-| `test_coverage` | QA / Test Owner | tests, `test_output`, coverage delta | Unblocks merge approval | ⬜ |
+| `feature_spec` | Product Manager | — (dossier ratification, no payload) | phase-d/06 only: ratifies dossier section 03 | ✅ (dossier flow only) |
+| `test_coverage` | QA / Test Owner | — (dossier ratification, no payload) | phase-d/06 only: ratifies dossier section 10, created once a prior Feature Build run's evidence is found for the PR | ✅ (dossier flow only) |
 | `ui_review` | UX Designer | rendered/annotated UI diff | Unblocks merge approval | ⬜ |
 | `platform_rollout` | Platform Admin | prompt/template/eval diff | Promotes across tenants — **separate auth boundary** | ⬜ |
 
-Three of these (`feature_spec`, `test_coverage`, `planning_question`) need only a payload column and
-a screen: the agent-side data already exists in `ContextBus`. `ui_review` needs a classification
-mechanism first — nothing today marks a diff as UI-touching. `feature_scope` needs an intake path
-upstream of any run, which is the only one that doesn't fit "pause an existing pipeline."
+`feature_scope`/`feature_spec`/`test_coverage` are now built, but **only for phase-d/06's Feature
+Dossier ratification flow** — a plain status-flip gate on a `dossiers` row, no `payload` column, no
+resume-a-pipeline behavior (unlike `code_correction_patch`). Their originally-scoped meaning here
+("Unblocks Feature Planning" / "Unblocks Feature Build" / "Unblocks merge approval" on the general
+six-agent loop, outside a dossier) is **still ⬜** — building that is a separate decision, per
+[ADR 0022](../decisions/0022-feature-dossier-ratification-narrows-r3-for-onboarding-first-run.md)'s
+own scoping. `planning_question` remains ⬜ and would still need a payload column + screen: the
+agent-side data already exists in `ContextBus`. `ui_review` needs a classification mechanism first —
+nothing today marks a diff as UI-touching.
 
 ## Rules for adding a gate
 

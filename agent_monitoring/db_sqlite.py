@@ -4,6 +4,7 @@ Import this module directly only from tests/tooling that specifically need the S
 implementation; everything else should go through agent_monitoring/db.py's router so it
 respects the configured backend."""
 
+import json
 import os
 import sqlite3
 import uuid
@@ -174,14 +175,16 @@ def _run_tenant_id(conn: sqlite3.Connection, run_id: str) -> Optional[str]:
     return row["tenant_id"] if row else None
 
 
-def create_approval(conn: sqlite3.Connection, run_id: str, type_: str, pr_url: str) -> str:
+def create_approval(
+    conn: sqlite3.Connection, run_id: str, type_: str, pr_url: str, persona: Optional[str] = None
+) -> str:
     approval_id = str(uuid.uuid4())
     conn.execute(
         """
-        INSERT INTO approvals (id, run_id, type, status, pr_url, reason, patch_data, created_at, resolved_at, tenant_id)
-        VALUES (?, ?, ?, 'pending', ?, NULL, NULL, ?, NULL, ?)
+        INSERT INTO approvals (id, run_id, type, status, pr_url, reason, patch_data, created_at, resolved_at, tenant_id, persona)
+        VALUES (?, ?, ?, 'pending', ?, NULL, NULL, ?, NULL, ?, ?)
         """,
-        (approval_id, run_id, type_, pr_url, _now(), _run_tenant_id(conn, run_id)),
+        (approval_id, run_id, type_, pr_url, _now(), _run_tenant_id(conn, run_id), persona),
     )
     conn.commit()
     return approval_id
@@ -565,6 +568,130 @@ def get_repo_connection(conn: sqlite3.Connection, org_id: str, connection_id: st
 def delete_repo_connection(conn: sqlite3.Connection, org_id: str, connection_id: str) -> bool:
     cur = conn.execute(
         "DELETE FROM repo_connections WHERE id = ? AND org_id = ?", (connection_id, org_id)
+    )
+    conn.commit()
+    return cur.rowcount > 0
+
+
+def update_repo_connection_onboarding_state(
+    conn: sqlite3.Connection, org_id: str, connection_id: str, onboarding_state: str
+) -> bool:
+    cur = conn.execute(
+        "UPDATE repo_connections SET onboarding_state = ? WHERE id = ? AND org_id = ?",
+        (onboarding_state, connection_id, org_id),
+    )
+    conn.commit()
+    return cur.rowcount > 0
+
+
+def set_repo_connection_product_rules_override(
+    conn: sqlite3.Connection, org_id: str, connection_id: str, content: Optional[str]
+) -> bool:
+    cur = conn.execute(
+        "UPDATE repo_connections SET product_rules_override = ? WHERE id = ? AND org_id = ?",
+        (content, connection_id, org_id),
+    )
+    conn.commit()
+    return cur.rowcount > 0
+
+
+def find_repo_connections_by_remote_url(conn: sqlite3.Connection, remote_urls: List[str]) -> List[dict]:
+    """Cross-org lookup used only by `GitHubWebhookHandler` (phase-d/06 task 02, Step 8):
+    a push event carries no `org_id`, so matching has to go by `remote_url` against every
+    connection that could plausibly refer to the same repo (caller passes the small set of
+    URL-form variants, e.g. `https://...`, `https://....git`, `git@...:...`)."""
+    if not remote_urls:
+        return []
+    placeholders = ",".join("?" for _ in remote_urls)
+    rows = conn.execute(
+        f"SELECT * FROM repo_connections WHERE remote_url IN ({placeholders})", remote_urls
+    ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def record_repo_connection_push_seen(conn: sqlite3.Connection, org_id: str, connection_id: str) -> bool:
+    cur = conn.execute(
+        "UPDATE repo_connections SET last_push_seen_at = ? WHERE id = ? AND org_id = ?",
+        (_now(), connection_id, org_id),
+    )
+    conn.commit()
+    return cur.rowcount > 0
+
+
+def record_repo_connection_reindexed(conn: sqlite3.Connection, org_id: str, connection_id: str) -> bool:
+    cur = conn.execute(
+        "UPDATE repo_connections SET last_reindexed_at = ? WHERE id = ? AND org_id = ?",
+        (_now(), connection_id, org_id),
+    )
+    conn.commit()
+    return cur.rowcount > 0
+
+
+# --- Feature Dossiers (Phase D spec 06 task 02, D5/ADR 0022) ----------------
+
+DOSSIER_SECTIONS = ("01", "03", "12", "11", "10")
+
+
+def create_dossier(
+    conn: sqlite3.Connection, dossier_id: str, org_id: str, repo_connection_id: str, pr_url: Optional[str]
+) -> None:
+    sections = {section: "unstarted" for section in DOSSIER_SECTIONS}
+    conn.execute(
+        """
+        INSERT INTO dossiers
+            (id, tenant_id, repo_connection_id, pr_url, status, primary_run_id, sections_json, claims_json, opened_at, closed_at)
+        VALUES (?, ?, ?, ?, 'open', NULL, ?, '{}', ?, NULL)
+        """,
+        (dossier_id, org_id, repo_connection_id, pr_url, json.dumps(sections), _now()),
+    )
+    conn.commit()
+
+
+def get_dossier(conn: sqlite3.Connection, org_id: str, dossier_id: str) -> Optional[dict]:
+    row = conn.execute(
+        "SELECT * FROM dossiers WHERE id = ? AND tenant_id = ?", (dossier_id, org_id)
+    ).fetchone()
+    return dict(row) if row else None
+
+
+def get_dossier_by_run_id(conn: sqlite3.Connection, org_id: str, run_id: str) -> Optional[dict]:
+    row = conn.execute(
+        "SELECT * FROM dossiers WHERE primary_run_id = ? AND tenant_id = ?", (run_id, org_id)
+    ).fetchone()
+    return dict(row) if row else None
+
+
+def set_dossier_primary_run_id(conn: sqlite3.Connection, org_id: str, dossier_id: str, run_id: str) -> bool:
+    cur = conn.execute(
+        "UPDATE dossiers SET primary_run_id = ? WHERE id = ? AND tenant_id = ?",
+        (run_id, dossier_id, org_id),
+    )
+    conn.commit()
+    return cur.rowcount > 0
+
+
+def update_dossier_sections(conn: sqlite3.Connection, org_id: str, dossier_id: str, sections: dict) -> bool:
+    cur = conn.execute(
+        "UPDATE dossiers SET sections_json = ? WHERE id = ? AND tenant_id = ?",
+        (json.dumps(sections), dossier_id, org_id),
+    )
+    conn.commit()
+    return cur.rowcount > 0
+
+
+def update_dossier_claims(conn: sqlite3.Connection, org_id: str, dossier_id: str, claims: dict) -> bool:
+    cur = conn.execute(
+        "UPDATE dossiers SET claims_json = ? WHERE id = ? AND tenant_id = ?",
+        (json.dumps(claims), dossier_id, org_id),
+    )
+    conn.commit()
+    return cur.rowcount > 0
+
+
+def close_dossier(conn: sqlite3.Connection, org_id: str, dossier_id: str) -> bool:
+    cur = conn.execute(
+        "UPDATE dossiers SET status = 'closed', closed_at = ? WHERE id = ? AND tenant_id = ?",
+        (_now(), dossier_id, org_id),
     )
     conn.commit()
     return cur.rowcount > 0

@@ -20,6 +20,18 @@
       {
         "command": "agentPlatform.clearDecorations",
         "title": "Agent Platform: Clear Change Impact Decorations"
+      },
+      {
+        "command": "agentPlatform.signIn",
+        "title": "Agent Platform: Sign In"
+      },
+      {
+        "command": "agentPlatform.signOut",
+        "title": "Agent Platform: Sign Out"
+      },
+      {
+        "command": "agentPlatform.openInbox",
+        "title": "Agent Platform: Open Approvals Inbox"
       }
     ],
     "configuration": {
@@ -40,6 +52,11 @@
           "enum": ["", "coverage", "precision"],
           "default": "",
           "description": "Optional --detection-mode passed to agent-cli impact (see docs/roadmap/implementation-plan.md § Phase 1 planned enhancements). Empty = default balanced behavior."
+        },
+        "agentPlatform.apiBaseUrl": {
+          "type": "string",
+          "default": "",
+          "description": "Base URL of the hosted Agent Platform API (e.g. \"https://agent-platform.example.com\"), used for Agent Platform: Sign In and the shared-state status bar count. Empty = signed-in features are unavailable; on-demand local checks are unaffected."
         }
       }
     }

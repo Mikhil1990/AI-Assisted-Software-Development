@@ -83,12 +83,12 @@ all.
 | Persona | Decides | Pipeline stage | Status |
 |---|---|---|---|
 | Developer | Patch/PR merge safety | Post-generation, pre-merge | ✅ |
-| Tech Lead | Escalation on high blast-radius changes | Post-generation, pre-merge | ⚠️ mechanism exists, not persona-labeled |
+| Tech Lead | Escalation on high blast-radius changes; ratifies dossier section 11 (Change Impact/Incident Learning) | Post-generation, pre-merge | ✅ persona-labeled (phase-d/06, ADR 0022) — the escalation gate itself (`code_correction_pr`) and the dossier's section-11 ratification are two separate mechanisms sharing this persona |
 | Platform Admin | Prompt/template/eval rollout safety | Platform-wide, cross-run | ⬜ |
-| Product Manager | Spec matches intent | After Feature Planning, before Feature Build | ⬜ |
-| Domain Expert | Business-rule correctness | During Feature Planning's clarifying questions | ⬜ |
-| QA / Test Owner | Test adequacy | After Feature Build, before merge approval | ⬜ |
-| Business Stakeholder | Scope/priority worth building | Before Feature Planning starts | ⬜ |
+| Product Manager | Spec matches intent; ratifies dossier sections 01 & 03 | After Feature Planning, before Feature Build | ✅ built for the Feature Dossier flow only (phase-d/06) — general Feature Planning/Build gating still ⬜ |
+| Domain Expert | Business-rule correctness; ratifies dossier section 12 (Glossary) | During Feature Planning's clarifying questions | ✅ built for the Feature Dossier flow only (phase-d/06) — general clarifying-question gating still ⬜ |
+| QA / Test Owner | Test adequacy; ratifies dossier section 10 (Feature Build evidence) | After Feature Build, before merge approval | ✅ built for the Feature Dossier flow only (phase-d/06) — general merge-approval gating still ⬜ |
+| Business Stakeholder | Scope/priority worth building; opens and closes the dossier (go/no-go) | Before Feature Planning starts | ✅ built for the Feature Dossier flow only (phase-d/06) — general Feature-Planning intake gating still ⬜ |
 | UX Designer | UI/UX correctness | After Feature Build, for frontend-touching diffs | ⬜ |
 
 ## Beyond these eight

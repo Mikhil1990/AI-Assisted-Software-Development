@@ -1133,3 +1133,484 @@ each checkpoint... do not start the next step until the current one's criteria a
 `agent-cli` subcommands as jobs (`agent_core/orchestrator.py:203`), so this should be a small route,
 not new orchestrator machinery. Re-check the Alembic chain (currently ends at
 `0005_actor_attribution`) before adding the per-step-progress migration in Step 3.
+
+### Phase D spec 06 — task 01 Steps 2–6, task complete (2026-08-24)
+
+**Test baseline before this session's edits:** `uv run pytest` → **77 passed**, matching the prior
+session's Step-1 close-out exactly (`uv sync --extra dev --extra monitoring` re-run first).
+
+**Steps done and verified, with real signal:**
+
+- **Step 2 — per-step onboarding state.** New Alembic revision `0006_onboarding_state.py`
+  (`down_revision = 0005_actor_attribution`) adds two nullable text columns to
+  `repo_connections`: `onboarding_state` (one JSON blob — `{"status", "steps": {name:
+  {"status", "error"?, ...counts}}}` — matching `context_snapshots.context_json`'s existing
+  structured-JSON-in-a-text-column convention rather than a column per checklist step, per
+  Before-you-start #4's either/or) and `product_rules_override` (a user-accepted starter
+  `product-rules.md` body — see Step 5). `update_repo_connection_onboarding_state` and
+  `set_repo_connection_product_rules_override` added to `db_sqlite.py`, `db_postgres.py`
+  (identical signatures, A7), and re-exported from `db.py`'s router. Verified: migrating a scratch
+  DB from `0005` prints `... -> 0006_onboarding_state` and `PRAGMA table_info(repo_connections)`
+  shows both new columns.
+- **Step 1 extended — `RepoOnboarder`/`cmd_onboard_repo` now report progress and consume the
+  override.** `RepoOnboarder.run()` gained an `on_progress(step, status, detail)` callback, called
+  after each of `repo_reachable` / `map_built` (with file/edge/endpoint/entity counts) /
+  `product_rules` (`found: bool` — no LLM call, just an existence check on
+  `constitution/product/product-rules.md` in the ephemeral clone) / `docs_bridge` (now also runs
+  `agent_core.context.docs_bridge.build_index()` against the clone — closing Planned Scope item 4,
+  "docs bridge indexed" was previously a separate manual `agent-cli index-docs` step). A
+  `product_rules_override` param, when set, is written into the clone at
+  `constitution/product/product-rules.md` **before** map generation. `cmd_onboard_repo` gained
+  `--org-id`/`--connection-id`/`--initiated-by` args (the last needed because `JobWorkerPool._run_job`
+  always appends `--initiated-by` when a job has one, and the subparser would otherwise reject the
+  unrecognized flag); when both org/connection are set it persists `on_progress` calls to
+  `repo_connections.onboarding_state` via `monitoring_db` (already imported at module level in
+  `cli.py`, same pattern `start_run_record`/`finish_run_record` use) and reads
+  `product_rules_override` from the connection row before starting. The 3 existing
+  `tests/agent_core/test_onboarding.py` tests (mocked at the `_generate_map` boundary) still pass
+  unmodified — `docs_bridge.build_index()` against a doc-root-less fixture just returns zero counts.
+- **Step 2 (API) — `POST /api/orgs/{id}/repos/{repo_id}/onboard`.** Membership-checked like every
+  other `/api/orgs/{org_id}/...` route (`_require_org_membership`), 404s on an unknown repo,
+  enqueues `action="onboard-repo"` with `argv=["--repo-url", ..., "--scan-root", "src", "--org-id",
+  ..., "--connection-id", ...]`, `initiated_by=identity.email`. Reused for re-onboarding/reindexing
+  (D6) — same endpoint, idempotent, no separate route.
+- **Step 4 (in task numbering, done alongside Step 2) — `GET .../onboarding`.** Reads
+  `repo_connections.onboarding_state`, returns `{repo_id, status, steps, error,
+  has_product_rules_override}`; `{"status": "not_started", "steps": {}}` when the column is still
+  null (never onboarded). 404 on an unknown repo, matching the create/delete routes' precedent.
+- **Step 5 — Connect + checklist UI.** The "Connect a repo" form already existed
+  (`Settings.tsx::ReposSection`, spec 01) — this step added an `OnboardingPanel` under each repo row:
+  an "Onboard"/"Re-index" button (label switches once `checklist.status !== "not_started"`), a
+  checklist (`☑`/`☐`/`⚠️` per step with counts/errors via `stepIcon`/`stepDetail`), and 2-second
+  polling (`setInterval`, cleared on unmount and once `status` leaves `"running"`) against `GET
+  .../onboarding`. New `types.ts::OnboardingStep`/`OnboardingChecklist`, new `api.ts::startOnboarding`/
+  `fetchOnboarding`/`productRulesAction`.
+- **Step 6 — Product-rules bootstrap UI.** When `product_rules.found === false` and no override is
+  already queued, the panel offers "start from a template" (`POST .../product-rules {action:
+  "template"}` — seeds `product_rules_override` with a static, non-LLM-generated 7-section starter
+  Markdown constant, `STARTER_PRODUCT_RULES_TEMPLATE` in `api.py`; deliberately **not**
+  `bootstrap_repo.py::generate_product_constitution`, which is LLM-backed, slower, and
+  network-dependent — wrong shape for a synchronous UI action) or "skip" (`{action: "skip"}` — clears
+  any pending override, recorded implicitly by its absence, never blocking either way).
+
+**Evaluation criteria verified this session, with real signal (a standalone script, not committed —
+K7 — plus a live `agent-cli serve` process against a scratch DB and a real tiny git fixture repo,
+`google-chrome --headless --dump-dom` for the UI, same tooling approach prior Phase D sessions used):**
+
+- Migrating a fresh scratch DB reaches `0006_onboarding_state` cleanly; `repo_connections` gains both
+  new columns.
+- End-to-end via the real FastAPI app + a real `agent-cli onboard-repo` subprocess (not mocked): `POST
+  .../onboard` returns a job whose `argv` matches the route's construction; running that exact `argv`
+  through the CLI leaves `GET .../onboarding` reporting `status: "succeeded"` with all four steps
+  `"done"` and real counts (`files: 1`, `docs_indexed: 0` for a repo with no `constitution/`/`docs/`/
+  `incidents/` root — correctly zero, not an error).
+- A repo with no `product-rules.md` completes onboarding (`status: "succeeded"`, not blocked) with
+  `product_rules: {found: false}` — the "degrade, don't block" contract holds all the way through the
+  job, not just at the `ProductRules` read-path level.
+- `POST .../product-rules {action: "template"}` sets `has_product_rules_override: true`; the
+  **next** `agent-cli onboard-repo` run (same repo) writes the starter file into the fresh ephemeral
+  clone before map generation, and that run's checklist correctly flips `product_rules.found` to
+  `true` — confirms the override survives across separate ephemeral-clone runs via the DB column, as
+  designed (there's no durable clone to have written it into directly).
+- `POST .../product-rules {action: "skip"}` clears the override (verified via a follow-up `GET
+  .../onboarding` → `has_product_rules_override: false`).
+- 404s confirmed on both `POST .../onboard` and `GET .../onboarding` for a nonexistent repo id.
+- `agent-cli deploy` (Phase 0's command) — confirmed **untouched** via `git diff`: zero lines changed
+  in `cmd_deploy`, `DeploymentAgent`, or `bootstrap_repo.py`'s fork/commit/breaking-change functions.
+  A live fork run needs `gh`/GitHub write credentials not available in this environment (same
+  constraint the Step 1 session noted for its own verification).
+- Frontend: `npx tsc --noEmit` and `npm run build` (`agent_monitoring/frontend/`) both clean.
+  `google-chrome --headless --dump-dom` against a live local-mode server rendered the checklist
+  exactly as built — `☑ Repository reachable`, `☑ Codebase map built — 2 file(s), 0 edge(s), 0
+  endpoint(s), 0 entities`, `☑ Product rules — found`, `☑ Docs bridge indexed — 1 doc(s), 7
+  section(s), 0 link(s)` for an already-onboarded repo, and a bare "Onboard" button with no checklist
+  for a freshly-connected, not-yet-onboarded one.
+- `uv run pytest` → **77 passed**, unchanged (no new tests — not asked this session, K7; the 3
+  existing `test_onboarding.py` tests still pass against the extended `RepoOnboarder`).
+
+**Pre-existing, unrelated issue surfaced during frontend live verification, not fixed:**
+`agent_monitoring/db_sqlite.py::init_db()` calls `alembic.command.upgrade(cfg, "head")` on **every**
+`get_connection()`, not just the first — and this is not thread-safe: two concurrent requests in the
+same `agent-cli serve` process can both enter alembic's `EnvironmentContext` at once, and one raises
+`KeyError` in `alembic/util/langhelpers.py::_remove_proxy`, surfacing as an HTTP 500. First noticed
+because the new checklist UI fires one `GET .../onboarding` per connected-repo row on page load
+(genuinely concurrent); reproduced against an **existing, unrelated** route to confirm it predates
+this task — `for i in 1..5; do curl .../api/orgs/local/members & done` reliably 500s some of the
+five. Not fixed here: no seam this task owns, and the fix (e.g. a module-level lock around the
+`init_db`/upgrade call, or upgrading once at process start instead of per-connection) is a
+`db_sqlite.py`/`db_postgres.py`-wide change outside this task's diff. Worth a follow-up `/tech-change`
+or its own small spec.
+
+**Docs reconciled this session** (`docs_sync` hook's flagged set across all files touched, plus this
+task's own close-out requirements): `docs/constitution/product/map/01-feature-map.md` (F7b flipped
+🟡→✅, UI row added, re-indexing caveat named), `04-data-contracts.md` §3 (`onboarding_state`/
+`product_rules_override` columns), `05-surface-map.md` (three new routes in the JSON API table, new
+"Onboarding checklist" paragraph under the SPA section), `docs/status/backend-ui.md` (dated entry).
+Task 01's own file: progress note flipped to "done", all 7 Evaluation Criteria checked with
+verification notes, the pre-existing alembic issue flagged inline. Spec-plan.md: Start here now
+points at task 02, Planned Scope items 1/2/3/4/6 flipped to ✅ (item 7 to 🟡 — reindex trigger exists,
+staleness detection doesn't), Implementation Plan steps 1–5 struck through as done, and the Success
+Criteria list's stale "web path calls the same onboarding code as `agent-cli deploy`" bullet corrected
+to what Step 1's own Before-you-start findings already established (reuses the same *generic
+functions* `deploy` also calls, not `deploy`'s pipeline itself) — the old wording was never updated
+after that finding closed, `docs/constitution/specs/README.md`'s phase-d/06 row flipped to 🟡 Partial.
+
+**Nothing new decided this session** — task 01 executed the six Verified Decisions (D1–D4, D6) closed
+in the 2026-08-23 session; no new ADR or Verified Decision was needed.
+
+**Next session starts at:** `tasks/02` — the Feature Dossier / ratification flow (D5, [ADR
+0022](../decisions/0022-feature-dossier-ratification-narrows-r3-for-onboarding-first-run.md)):
+`approvals.persona`/`decided_by` schema extension + three new gate types (Implementation Plan step
+6), dossier open + six-agent sequencing (`agent_core/orchestrator.py`, `agent_monitoring/api.py`,
+step 7), and the dossier/ratification UI (step 8). Re-check the `uv run pytest` baseline (77) and
+`npx tsc --noEmit`/`npm run build` before starting. Read `tasks/02-feature-dossier-and-ratification.md`'s
+own ⚠️ Before-you-start block first — this is a materially different kind of work (persona gating,
+agent sequencing) from task 01's job/checklist plumbing, and per this spec's own Review Notes, watch
+that persona gating stays confined to the five new/extended gate types this spec names, never
+spreading to any other Phase D route or screen (R3 holds everywhere else).
+
+---
+
+## 2026-08-24 — tasks/02 Steps 1–6 (Feature Dossier backend: schema, sequencing job, persona gates)
+
+Per the user's requested split (this task's 10 steps clearly exceed one sitting, similar in size to
+task 01), this session built the **backend half**: Steps 1–6. Steps 7–10 (dossier/ratification UI,
+webhook-triggered re-index, staleness indicator, next-steps handoffs) are the next session.
+
+**Steps completed, all verified live (not self-reported):**
+
+- **Step 1 — migration `0007_dossier_persona_gates`** (chained after `0006_onboarding_state`):
+  `approvals.persona` (nullable text) and a new `dossiers` table (`id`, `tenant_id`,
+  `repo_connection_id`, `pr_url`, `status`, `primary_run_id` → `runs`, `sections_json`,
+  `claims_json`, `opened_at`, `closed_at`). Verified: `uv run python -c "db.get_connection()"`
+  applies cleanly from a fresh DB through `0007` (alembic log inspected), and downgrades cleanly.
+- **Step 2 — DB CRUD**, mirrored in `db_sqlite.py`/`db_postgres.py`/`db.py`'s router:
+  `create_dossier`, `get_dossier`, `get_dossier_by_run_id`, `set_dossier_primary_run_id`,
+  `update_dossier_sections`, `update_dossier_claims`, `close_dossier`; `create_approval` gained an
+  optional `persona` parameter (both backends, default `None` — no existing caller's behavior
+  changed). Verified: a standalone smoke script exercised every function against a real SQLite file.
+- **Step 3 — `POST /api/orgs/{id}/repos/{repo_id}/dossiers`**: creates the `dossiers` row and
+  enqueues `agent-cli open-dossier` as an Orchestrator v1 job (mirrors task 01's `onboard-repo`
+  pattern exactly). New CLI command `agent_core/cli.py::cmd_open_dossier` does the real work:
+  ephemeral-clones the repo (reuses `RepoOnboarder`'s clone/map-generation methods — no second
+  onboarding implementation), always runs `ProductUnderstandingAgent` (deterministic, no LLM call —
+  safe even with zero modified files), and — only when `--pr-url` is given — runs
+  `IncidentLearningAgent` + `ChangeImpactAnalysisAgent` against the PR's diff, the *exact* sequence
+  `cmd_impact` already runs (traced `agent_core/cli.py:231-303` before writing this, per
+  Before-you-start #6). Feature Build is **never re-invoked**: section 10's evidence is a best-effort
+  lookup (`action='build'`, matching `pr_number`, `status='succeeded'`) against existing `runs` rows,
+  since Feature Build's own entry point (`cmd_build`) requires an approved Task File and belongs to
+  the normal six-agent loop, not dossier-open. Verified: `agent-cli open-dossier --repo-url
+  file://<this repo> --scan-root agent_core --org-id org1 --dossier-id d1` (no `--pr-url`) run
+  directly against a real local clone — produced sections `{"01": "pending_review", "03":
+  "pending_review", "12": "pending_review", "11": "waiting_for_pr", "10": "waiting_for_pr"}` and
+  created the `feature_scope`/`feature_spec` approvals with the right personas, confirmed by
+  querying the resulting SQLite file directly. **Not verified against a real GitHub PR** — no
+  `gh`/GitHub write credentials in this environment (same constraint task 01's session noted).
+- **Step 4 — `GET /api/dossiers/{id}`**: returns the dossier row plus parsed `sections`/`claims` and
+  the `approvals` rows matching its `primary_run_id`.
+- **Step 5 — `POST /api/dossiers/{id}/claim`**: self-service (`{persona}` → `identity.user_id`);
+  409 if claimed by someone else, no-op (200) if re-claimed by the same user.
+- **Step 6 — gate wiring**: `approve_approval`/`reject_approval` branch on the three new types
+  (`feature_scope`/`feature_spec`/`test_coverage`) via new helpers `_approve_dossier_gate`/
+  `_reject_dossier_gate`, gated by `_require_persona_claim` (raises `DossierGateForbidden` → HTTP
+  403, mapped in both `api_approve`/`api_reject`). `code_correction_pr`'s two `create_approval` call
+  sites (`agent_core/cli.py`, `agent_monitoring/api.py`) now pass `persona="tech_lead"`.
+  **One addition beyond the task's literal Steps list**, confirmed with the user before building
+  (see *Decided this session* below): sections 11/12 have no `approvals`-row gate named anywhere in
+  the task text, so they ratify via a new `POST /api/dossiers/{id}/sections/{11,12}/ratify` —
+  persona-claim-gated, no blocking queue row, per D5's own distinction for Domain Expert.
+
+**Verified live via the full FastAPI `TestClient` app** (`create_app`, `enable_worker_pool=False`,
+manually seeding a real `runs` row via `start_run_record` to satisfy `approvals.tenant_id`'s
+NOT NULL — a fake `run_id` fails that constraint, which is correct behavior, not a bug):
+open → get → claim → approve-before-claim (403) → claim → approve-after-claim (200) → ratify 12
+unclaimed (403) → claim → ratify (200) → ratify 11 → approve `test_coverage` → all five sections
+`ratified` → closing `feature_scope` gate auto-created → approved → `dossier.status == "closed"`.
+Also verified: two different personas claimed by the same (local-mode) user both succeed; 404s on a
+nonexistent repo/dossier; `grep -rn '"persona"' agent_monitoring/api.py agent_core/cli.py` confirms
+the check is confined to the dossier claim/ratify/gate-approval paths (R3 holds everywhere else).
+
+**Bug found and fixed during verification:** the closing `feature_scope` approval could be resolved
+*before* the opening one — `_maybe_open_closing_gate` created it correctly once 03/11/12/10 were all
+ratified, but `_approve_dossier_gate`'s own logic ("is section 01 already ratified, or is this the
+closing gate") didn't check whether the *opening* gate had actually been resolved, so approving the
+newer (closing) gate first flipped section 01 to ratified via the wrong branch instead of closing the
+dossier. Fixed: `_maybe_open_closing_gate` now also requires the existing `feature_scope` approval to
+be non-`pending` before creating a second one.
+
+**Pre-existing, unrelated issue re-encountered, still not fixed:** running the job through the real
+HTTP job queue (`enable_worker_pool=True`) reproduces the exact `db_sqlite.py::init_db()` concurrency
+bug task 01's session flagged — the dispatcher thread's `get_connection()` races another thread's
+Alembic upgrade and crashes with `KeyError: 'script'`. Confirmed this is the same bug, not a new one,
+by reproducing it against the pre-existing `open-dossier` job path the same way task 01 reproduced it
+against `GET /api/orgs/{id}/members`. Still not this task's seam to fix.
+
+**Decided this session (not previously specified):** section 11 (Tech Lead) and section 12 (Domain
+Expert) ratify via a plain persona-claim-gated status flip, not a `code_correction_pr`-typed
+approval — asked the user directly rather than guessing, since reusing `code_correction_pr` (which
+approval-model.md documents as "`gh pr merge`") for an unrelated ratification action risked exactly
+the R3-creep the spec's own Review Notes warn against. Recorded in `tasks/02`'s own text (not a new
+ADR — this is an implementation-shape clarification of D5, not a new product decision).
+
+**Test count:** 77 before, 77 after (unchanged — no new tests written, not asked this session, K7).
+
+**Files touched:** `agent_monitoring/migrations/versions/0007_dossier_persona_gates.py` (new),
+`agent_monitoring/db_sqlite.py`, `agent_monitoring/db_postgres.py`, `agent_monitoring/db.py`,
+`agent_core/cli.py`, `agent_monitoring/api.py`. **Docs reconciled:**
+`docs/constitution/product/map/01-feature-map.md` (new F7c row, shared-fate table entries for
+`cli.py`/`db.py`/`api.py`), `04-data-contracts.md` (`dossiers` table, `approvals.persona`),
+`05-surface-map.md` (five new/changed routes), `docs/product/approval-model.md` (schema table,
+*What the schema does not have*, *Gate types*), `docs/product/personas.md` (summary table),
+`docs/status/backend-ui.md` (dated entry), `docs/constitution/specs/README.md` (phase-d/06 row),
+this spec's `spec-plan.md` (Start here, Planned Scope rows 6–8, Success Criteria), and `tasks/02`'s
+own Steps/Evaluation Criteria checkboxes.
+
+**Next session starts at:** `tasks/02` Steps 7–10 — the dossier/ratification UI
+(`frontend/src/pages/`, watching sections fill in, claim/approve/reject/ratify actions, the closing
+go/no-go), webhook-triggered re-index (extend `GitHubWebhookHandler`, per Before-you-start #8 —
+don't touch the per-cloud adapters), a staleness indicator, and next-steps handoff links (invite /
+VS Code / Slack). Re-check the `uv run pytest` baseline (77) and `npx tsc --noEmit`/`npm run build`
+before starting. The real GitHub-PR path (`cmd_open_dossier` with `--pr-url`) and the real
+job-queue path (`POST .../dossiers` actually executing via `JobWorkerPool`) are both unverified live
+in this environment — the former needs `gh`/GitHub write credentials, the latter is blocked by the
+pre-existing `init_db()` concurrency bug flagged above and in task 01's session; consider whether
+fixing that bug (out of either task's stated scope) is worth a small standalone `/tech-change` before
+it blocks verification again.
+
+## 2026-08-24 — tasks/02 Steps 7–10 (Dossier UI, webhook re-index, staleness, handoffs) — spec complete
+
+Continuation of the same day's earlier session (Steps 1–6). Baseline re-checked before the first
+edit: `uv run pytest` → 77 passed (unchanged from the Steps 1–6 close-out).
+
+**Step 8 — webhook-triggered re-index, built first (backend, no UI dependency):**
+
+- **Migration `0008_reindex_staleness`** (chained after `0007_dossier_persona_gates`): two nullable
+  text columns on `repo_connections` — `last_push_seen_at`, `last_reindexed_at`. Verified: fresh-DB
+  upgrade through `0008` and downgrade both clean (`uv run python -c "db.get_connection(...)"`,
+  Alembic log inspected).
+- **DB functions**, mirrored in `db_sqlite.py`/`db_postgres.py`/`db.py`'s router:
+  `find_repo_connections_by_remote_url` (cross-org — a webhook push carries no `org_id`, so matching
+  goes by `remote_url` against a caller-supplied list of URL-form variants), `record_repo_connection_
+  push_seen`, `record_repo_connection_reindexed`. Verified with a standalone script against a real
+  SQLite file.
+- **`agent_monitoring/api.py`**: factored the existing `/onboard` route's job-enqueue logic into
+  `_enqueue_reindex_job`, reused by a new `POST /api/orgs/{id}/repos/{repo_id}/reindex` route (manual
+  trigger, Step 8's own name for it — same job as `/onboard`, kept as a separate route so the UI's
+  "reindex now" action doesn't read like re-running first-run onboarding).
+- **`agent_core/cli.py::cmd_onboard_repo`**: calls `record_repo_connection_reindexed` on success
+  (only when `org_id`/`connection_id` are set — the job-queue invocation, matching the existing
+  `persist()` pattern's guard).
+- **`GitHubWebhookHandler.handle_request`** (`cloud_deployment/agent_serverless/adapters/
+  azure_functions.py` — canonical, reused by the GCP/AWS adapters per Before-you-start #8, neither
+  adapter touched): a GitHub push payload has no `action` field, only `ref`/`commits` — detected as
+  `action is None and "commits" in event_data and ref starts with "refs/heads/"`, dispatched to a new
+  `_handle_push` method before the existing PR-action filter runs. `_handle_push` builds three
+  URL-form candidates for the payload's `repository.full_name`, looks up matching `repo_connections`
+  via the new cross-org DB function, and for each match stamps `last_push_seen_at` and enqueues the
+  same `onboard-repo` job shape `_enqueue_reindex_job` creates (duplicated inline rather than
+  importing `agent_monitoring.api`, to avoid pulling FastAPI's app-construction machinery into a
+  webhook adapter module). Verified live: a real HMAC-signed synthetic push payload through
+  `handle_request` against a seeded `repo_connections` row matched by `remote_url` and returned a
+  real `job_id`; a push matching no connection returns `{"status": "ignored"}` rather than erroring.
+- **`GET /api/orgs/{id}/repos/{repo_id}/onboarding`** now also returns `last_push_seen_at`,
+  `last_reindexed_at`, and a computed `stale` boolean (Step 9): `last_push_seen_at` set and
+  (`last_reindexed_at` null or older). No new scoring mechanism — a direct threshold comparison of
+  two timestamps, per D6 and this task's own instruction. Verified live via `TestClient`: `stale`
+  false at creation, `true` after simulating a push with no reindex yet, `false` again once a reindex
+  was recorded.
+
+**Step 7 — Dossier + ratification UI:**
+
+- **`frontend/src/pages/Dossier.tsx`** (new): fetches `GET /api/dossiers/{id}` on mount and polls
+  every 3s while `status: "open"`; renders the five fixed sections (01/03/12/11/10) with their
+  status, persona-claim state, and the appropriate action — claim a persona slot (`POST .../claim`),
+  approve/reject the three `approvals`-backed gates (reuses `approveApproval`/`rejectApproval`,
+  `Approvals.tsx`'s existing pattern) for sections 01/03/10, or ratify directly (`POST
+  .../sections/{s}/ratify`) for sections 11/12. Once `status: "closed"`, renders Step 10's
+  next-steps handoffs (below).
+- **`Settings.tsx`**: `ReposSection` gained an "Open Dossier" button per connected repo (`POST
+  .../dossiers` with no `pr_url` — the repo-as-a-whole case, task's Before-you-start #7), navigating
+  to the new dossier route on success. `OnboardingPanel`'s trigger button now calls `reindexRepo`
+  (the new `/reindex` route) once already onboarded, instead of always calling `/onboard`; a "⚠
+  stale" hint and last-reindexed timestamp render from the enriched `GET .../onboarding` response.
+- **`App.tsx`**: new route `dossiers/:dossierId` under the org-scoped shell.
+- **`types.ts`**: new `Dossier`/`DossierSectionStatus` types; `OnboardingChecklist` extended with
+  `last_push_seen_at`/`last_reindexed_at`/`stale`.
+- **`api.ts`**: `openDossier`, `fetchDossier`, `claimDossierPersona`, `ratifyDossierSection`,
+  `reindexRepo`.
+- Verified: `npx tsc --noEmit` clean, `npm run build` clean (201.93 kB bundle). A live `TestClient`
+  sequence exercised the exact API shape the page consumes — open (seeded directly, since the real
+  job-queue path hits the pre-existing `init_db()` concurrency bug noted below) → `GET` → claim
+  `business_stakeholder` → approve `feature_scope` (section 01 → `ratified`) → claim `domain_expert`
+  → ratify `12` — confirming the `Dossier`/`Approval` type shapes match what the backend actually
+  returns. **Not click-tested in a real browser** — no way to drive a browser session in this
+  environment, the same constraint task 01's and the Steps 1–6 session both noted for the equivalent
+  gap.
+
+**Step 10 — next-steps handoffs:** built into `Dossier.tsx`'s closed-state view — a working link to
+Settings for inviting a teammate ([spec 01](../constitution/specs/phase-d/01-accounts-orgs-and-repo-connections/spec-plan.md),
+already built), and plain text stating the VS Code extension ([spec 07](../constitution/specs/phase-d/07-vscode-surface-parity/spec-plan.md))
+and Slack ([spec 08](../constitution/specs/phase-d/08-notification-and-async-approval/spec-plan.md))
+aren't available yet, rather than linking to a route that doesn't exist — both specs are unbuilt.
+
+**Test count:** 77 before, 77 after (unchanged — no new tests written, not asked this session, K7).
+
+**Files touched:** `agent_monitoring/migrations/versions/0008_reindex_staleness.py` (new),
+`agent_monitoring/db_sqlite.py`, `agent_monitoring/db_postgres.py`, `agent_monitoring/db.py`,
+`agent_core/cli.py`, `agent_monitoring/api.py`,
+`cloud_deployment/agent_serverless/adapters/azure_functions.py`,
+`agent_monitoring/frontend/src/pages/Dossier.tsx` (new),
+`agent_monitoring/frontend/src/pages/Settings.tsx`, `agent_monitoring/frontend/src/App.tsx`,
+`agent_monitoring/frontend/src/types.ts`, `agent_monitoring/frontend/src/api.ts`. **Docs
+reconciled:** `docs/constitution/product/map/01-feature-map.md` (F7c flipped to ✅, new "Re-index &
+staleness" row, new reverse-index row for `azure_functions.py`), `04-data-contracts.md`
+(`repo_connections`'s two new columns), `05-surface-map.md` (the `/reindex` route, the enriched
+`/onboarding` response, the new dossier SPA route, the Dossier UI description), this spec's
+`spec-plan.md` (Start here, Implementation Plan Steps 8–10, Success Criteria, Status line flipped to
+complete), `tasks/02`'s own Steps/Evaluation Criteria checkboxes and progress line,
+`docs/constitution/specs/README.md` (phase-d/06 row flipped to ✅ Complete), and
+`docs/status/backend-ui.md` (this dated entry).
+
+**Not fixed, not this task's seam (same as both prior sessions flagged):** the
+`db_sqlite.py::init_db()` concurrency bug (two threads racing Alembic's `EnvironmentContext` via the
+real job queue) still stands. `cmd_open_dossier`'s no-PR path and direct DB seeding are what verified
+every criterion above; the real `POST .../dossiers` → `JobWorkerPool` path remains unverified live in
+this environment for the same reason task 01 and the Steps 1–6 session both recorded.
+
+**Next session starts:** phase-d/06 is complete — nothing left in this spec. The next Mode A/B
+session picks a different spec from [decisions-required.md](../constitution/specs/phase-d/decisions-required.md)'s
+"what remains per spec after the roots" list (phase-d/02–05, 07–09 are all still Mode A — no
+`tasks/` written yet).
+
+## 2026-08-24 — phase-d/07, Mode A (decisions closed) then task 01 (steps 1–3)
+
+**Mode A:** [07 — VS Code Surface Parity](../constitution/specs/phase-d/07-vscode-surface-parity/spec-plan.md)'s
+three remaining open decisions were closed with the user: D1's acquisition ergonomics resolved to
+**paste-only for v1** (device-code flow and VS Code's built-in `AuthenticationProvider` API stay
+later, non-blocking upgrades — D1's credential *type* was already settled by
+[ADR 0020](../decisions/0020-web-session-is-a-cookie-ide-uses-a-revocable-pat.md)); D4 resolved to
+**webview**, reusing `vscode_extension/src/markdown.ts`; D5 resolved to **stays separate** — the
+extension does not absorb the Claude Code plugin's six skills. D5's answer is recorded as an
+amendment to [ADR 0014](../decisions/0014-product-surfaces-as-one-platform-three-surfaces.md) (it
+declines to open a new seam rather than creating one) and closes
+[vision open-question #18](../vision/open-questions.md). `decisions-required.md` and
+`direction-wedge.md` both updated with dated entries; `tasks/01` written covering Implementation
+Plan steps 1–3.
+
+**Mode B, same session:** `tasks/01` (HTTP client, session storage, entity model, status-bar count)
+implemented and verified, stopping before the inbox panel per the task's own two-session split.
+
+- **Test baseline:** `uv run pytest` → 77 passed before this session (unchanged from spec 06's
+  close-out), confirmed, not assumed (§2.3 step 3).
+- **Files touched (new):** `vscode_extension/src/types.ts` (`Me`/`Org`/`Approval`, mirroring
+  `agent_monitoring/frontend/src/types.ts` field-for-field), `vscode_extension/src/apiClient.ts`
+  (thin `fetch`-based client — no new npm dependency, matching `diffHunks.ts`/`markdown.ts`'s
+  dependency-free posture), `vscode_extension/src/platformSession.ts` (`SecretStorage`-backed PAT,
+  sign-in/out, a polling status-bar item off `GET /api/approvals?status=pending`).
+  **Files touched (modified):** `vscode_extension/src/extension.ts` (two new command
+  registrations, additive only — `runChangeImpact`/`clearDecorations` and their registrations
+  untouched), `vscode_extension/package.json` (`agentPlatform.signIn`/`signOut` commands,
+  `agentPlatform.apiBaseUrl` setting).
+- **Evaluation criteria — what was verified and how:**
+  - `npx tsc -p ./` compiles clean — verified directly.
+  - `types.ts` fields match the frontend's field-for-field — verified by manual diff.
+  - The `ApiClient`↔server contract (`getMe`, `listPendingApprovals`, error-detail extraction on a
+    bad token) — verified against a **real running server**, not a mock: `AGENT_MONITORING_AUTH_MODE=
+    hosted` with dummy OIDC config (never exercises `/auth/login`), Alembic migrated to head, a
+    user/org/PAT/pending-approval seeded directly via `db.py`, then the **compiled**
+    `out/apiClient.js` exercised from a standalone Node script — `getMe()` returned the exact `Me`
+    shape, `listPendingApprovals()` matched a direct `curl` against the same endpoint, and a garbage
+    bearer token threw `ApiError("Authentication required")`.
+  - `uv run pytest` — 77 passed, unchanged (this task touches no Python).
+  - **Not verified live, by code reading only:** everything that requires an actual VS Code
+    Extension Development Host — the `showInputBox` → `SecretStorage` → status-bar text path, sign-
+    out's cleanup, `restore()`'s behavior across a simulated restart, and re-running
+    `runChangeImpact`/`clearDecorations` in a real editor. No way to drive a VS Code GUI session in
+    this environment — the same constraint every prior Phase D frontend session in this log has
+    recorded (spec 06, spec 04) for the equivalent gap. The task file's own Evaluation Criteria
+    section marks exactly which checks got which treatment.
+- **Docs reconciled:** this spec's `spec-plan.md` (Status line, Start here, Planned Scope rows 1/3,
+  Implementation Plan steps 0–3, Verified Decisions D1/D4/D5), `tasks/01`'s own Evaluation Criteria
+  checkboxes, `docs/constitution/specs/README.md` (phase-d/07 row), `docs/constitution/specs/phase-d/decisions-required.md`
+  (spec 07 marked decision-complete, counts updated), `docs/status/direction-wedge.md` (dated entry),
+  `docs/decisions/0014-...md` (amendment), `docs/vision/open-questions.md` (#18 fully closed),
+  `docs/constitution/product/map/01-feature-map.md` (F14 VS Code row) and
+  `docs/constitution/product/map/05-surface-map.md` (§6 Other surfaces VS Code row).
+- **Not this task's scope, left for `tasks/02`:** the webview inbox, approve/reject wiring,
+  in-flight runs, deep links, and entry points beyond the palette (Implementation Plan steps 4–9).
+  Not written yet — this spec's own two-session split calls for writing it once task 01 is verified
+  working, which this entry does.
+
+**Next session starts:** write `tasks/02` for phase-d/07 (steps 4–9), or pick a different spec —
+05, 08, 09 remain Mode A (open decisions, no `tasks/`).
+
+## 2026-08-24 — phase-d/07, `tasks/02` written then implemented (steps 4, 5, 9)
+
+**Task-writing (no code):** `tasks/02` written for [07 — VS Code Surface Parity](../constitution/specs/phase-d/07-vscode-surface-parity/spec-plan.md).
+Steps 4–9's single "second task file" (per task 01's own note) turned out to be more than one
+session once scoped concretely, so it split further: `tasks/02` covers steps 4, 5, 9 (Webview
+inbox per D4, approve/reject through the existing routes, the local-only regression check);
+`tasks/03` (not yet written) will cover steps 6–8 (in-flight runs, deep links, entry points) once
+02 is verified. No open decisions remained to ask about — D1–D5 were already closed the prior
+session — so this was task-file writing, not a fresh Mode A round.
+
+**Mode B, same session:** `tasks/02` implemented and verified.
+
+- **Test baseline:** `uv run pytest` → 77 passed before this session, confirmed via a fresh run
+  (§2.3 step 3), unchanged from task 01's close-out.
+- **Files touched (new):** `vscode_extension/src/inboxPanel.ts` (the Webview panel — HTML
+  generation reusing `markdown.ts` for patch explanations, a `postMessage` protocol for
+  approve/reject, `show()`/`refresh()` called from `extension.ts`), `vscode_extension/src/
+  repoFilter.ts` (the client-side "approvals for this repo" join against `GET /api/runs`, kept out
+  of `inboxPanel.ts` specifically so it has no `vscode` import and can be exercised in a plain Node
+  process). **Files touched (modified):** `vscode_extension/src/apiClient.ts` (`listRuns()`,
+  `approve()`, `reject()` — the latter two POST, `reject()` form-encoded per the server's `Form(...)`
+  parameter; the shared `request()` helper now accepts a `RequestInit` for method/headers/body),
+  `vscode_extension/src/types.ts` (`Run` interface, ported from `agent_monitoring/frontend/src/
+  types.ts` lines 1–15), `vscode_extension/src/platformSession.ts` (`getClient()`/`refreshCount()`
+  made public so `InboxPanel` can share the session and trigger a same-action count refresh; the
+  status-bar item's `command` now points at `agentPlatform.openInbox`, replacing task 01's
+  placeholder `undefined`), `vscode_extension/src/extension.ts` (constructs `InboxPanel`, registers
+  `agentPlatform.openInbox`, additive only), `vscode_extension/package.json` (the new command).
+- **Evaluation criteria — what was verified and how:**
+  - `npx tsc -p ./` compiles clean — verified directly, twice (before and after the `repoFilter.ts`
+    extraction).
+  - `types.ts`'s `Run` matches the frontend's field-for-field — verified by manual diff.
+  - **Against a real running `hosted`-mode server** (`AGENT_MONITORING_AUTH_MODE=hosted`, dummy OIDC
+    config, Alembic migrated to head, seeded directly via `db.py`: one org/user/PAT, two runs in
+    different repos, a `code_correction_patch` approval on the matching run and a `code_correction_pr`
+    approval — real fake PR URL — on the other): the **compiled** `out/apiClient.js` and
+    `out/repoFilter.js` were exercised from a Node script. `listRuns()` returned both seeded runs.
+    `filterApprovalsForRepo()` (no `vscode` import, so it loads outside the extension host) isolated
+    exactly the approval belonging to the workspace-matching repo. `reject(id, reason)` against the
+    `code_correction_patch` approval — whose reject path is a pure DB resolve, no external call —
+    returned `status: "rejected"` with the given reason, confirmed absent from a follow-up
+    `listPendingApprovals()`. `approve(id)` against the `code_correction_pr` approval's real fake PR
+    URL hit the server's actual `gh pr merge` call, which failed for real (`gh`'s GraphQL "could not
+    resolve to a Repository" error) — `apiClient.approve()` correctly surfaced that as `ApiError` with
+    the real detail string, the non-2xx propagation path exercised against a genuine failure rather
+    than a mock. A garbage token still threw `ApiError("Authentication required")`, consistent with
+    task 01.
+  - `uv run pytest` — 77 passed, unchanged (this task touches no Python).
+  - **Not verified live, by code reading only:** everything requiring an actual VS Code Extension
+    Development Host — the Webview's rendered HTML/postMessage round-trip, the status-bar item's
+    click actually opening the panel, `retainContextWhenHidden` behavior. Confirmed instead by
+    reading: the panel's inline `<script>` only calls `acquireVsCodeApi().postMessage`, never `fetch`
+    (`grep fetch vscode_extension/src/inboxPanel.ts` matches only the file's own explanatory
+    comment); the pre-existing `showReportWebview` panel is untouched at `enableScripts: false`; only
+    the new inbox panel sets `enableScripts: true`; `runChangeImpact`/`clearDecorations` and task 01's
+    sign-in/out code are unchanged except for the one new command registration and the status-bar
+    item's `command` field. The task file's own Evaluation Criteria section marks exactly which check
+    got which treatment.
+- **Docs reconciled:** this spec's `spec-plan.md` (Status line, Start here, Planned Scope row 2,
+  Implementation Plan rows 4/5/9), `tasks/02`'s own Steps §3 wording (corrected to name
+  `repoFilter.ts` once that extraction was made) and Evaluation Criteria checkboxes,
+  `docs/constitution/product/map/01-feature-map.md` (F14 VS Code row) and
+  `docs/constitution/product/map/05-surface-map.md` (§6 VS Code extension row).
+- **Not this task's scope, left for `tasks/03`:** in-flight runs in the panel, deep links both
+  directions, entry points beyond the palette (Implementation Plan steps 6–8). Not written yet —
+  write it once this task's own two-session-plus split calls for it, i.e. now that 02 is verified.
+
+**Next session starts:** write `tasks/03` for phase-d/07 (steps 6–8), or pick a different spec —
+05, 08, 09 remain Mode A (open decisions, no `tasks/`).

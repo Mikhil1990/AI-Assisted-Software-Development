@@ -9,6 +9,7 @@ agent_core/cli_config.py::build_llm_client uses for the LLMClient protocol.
 Needs the 'supabase' extra: `uv sync --extra supabase` (installs psycopg[binary]).
 """
 
+import json
 import os
 import uuid
 from datetime import datetime, timezone
@@ -220,16 +221,16 @@ def _run_tenant_id(conn, run_id: str) -> Optional[str]:
     return row["tenant_id"] if row else None
 
 
-def create_approval(conn, run_id: str, type_: str, pr_url: str) -> str:
+def create_approval(conn, run_id: str, type_: str, pr_url: str, persona: Optional[str] = None) -> str:
     approval_id = str(uuid.uuid4())
     tenant_id = _run_tenant_id(conn, run_id)
     with conn.cursor() as cur:
         cur.execute(
             """
-            INSERT INTO approvals (id, run_id, type, status, pr_url, reason, patch_data, created_at, resolved_at, tenant_id)
-            VALUES (%s, %s, %s, 'pending', %s, NULL, NULL, %s, NULL, %s)
+            INSERT INTO approvals (id, run_id, type, status, pr_url, reason, patch_data, created_at, resolved_at, tenant_id, persona)
+            VALUES (%s, %s, %s, 'pending', %s, NULL, NULL, %s, NULL, %s, %s)
             """,
-            (approval_id, run_id, type_, pr_url, _now(), tenant_id),
+            (approval_id, run_id, type_, pr_url, _now(), tenant_id, persona),
         )
     conn.commit()
     return approval_id
@@ -622,6 +623,141 @@ def get_repo_connection(conn, org_id: str, connection_id: str) -> Optional[dict]
 def delete_repo_connection(conn, org_id: str, connection_id: str) -> bool:
     with conn.cursor() as cur:
         cur.execute("DELETE FROM repo_connections WHERE id = %s AND org_id = %s", (connection_id, org_id))
+        changed = cur.rowcount > 0
+    conn.commit()
+    return changed
+
+
+def update_repo_connection_onboarding_state(conn, org_id: str, connection_id: str, onboarding_state: str) -> bool:
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE repo_connections SET onboarding_state = %s WHERE id = %s AND org_id = %s",
+            (onboarding_state, connection_id, org_id),
+        )
+        changed = cur.rowcount > 0
+    conn.commit()
+    return changed
+
+
+def set_repo_connection_product_rules_override(conn, org_id: str, connection_id: str, content: Optional[str]) -> bool:
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE repo_connections SET product_rules_override = %s WHERE id = %s AND org_id = %s",
+            (content, connection_id, org_id),
+        )
+        changed = cur.rowcount > 0
+    conn.commit()
+    return changed
+
+
+def find_repo_connections_by_remote_url(conn, remote_urls: List[str]) -> List[dict]:
+    """Cross-org lookup used only by `GitHubWebhookHandler` (phase-d/06 task 02, Step 8) —
+    see db_sqlite.py's twin for the reasoning."""
+    if not remote_urls:
+        return []
+    with conn.cursor() as cur:
+        placeholders = ",".join(["%s"] * len(remote_urls))
+        cur.execute(f"SELECT * FROM repo_connections WHERE remote_url IN ({placeholders})", remote_urls)
+        rows = cur.fetchall()
+    return [dict(row) for row in rows]
+
+
+def record_repo_connection_push_seen(conn, org_id: str, connection_id: str) -> bool:
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE repo_connections SET last_push_seen_at = %s WHERE id = %s AND org_id = %s",
+            (_now(), connection_id, org_id),
+        )
+        changed = cur.rowcount > 0
+    conn.commit()
+    return changed
+
+
+def record_repo_connection_reindexed(conn, org_id: str, connection_id: str) -> bool:
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE repo_connections SET last_reindexed_at = %s WHERE id = %s AND org_id = %s",
+            (_now(), connection_id, org_id),
+        )
+        changed = cur.rowcount > 0
+    conn.commit()
+    return changed
+
+
+# --- Feature Dossiers (Phase D spec 06 task 02, D5/ADR 0022) ----------------
+
+DOSSIER_SECTIONS = ("01", "03", "12", "11", "10")
+
+
+def create_dossier(conn, dossier_id: str, org_id: str, repo_connection_id: str, pr_url: Optional[str]) -> None:
+    sections = {section: "unstarted" for section in DOSSIER_SECTIONS}
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO dossiers
+                (id, tenant_id, repo_connection_id, pr_url, status, primary_run_id, sections_json, claims_json, opened_at, closed_at)
+            VALUES (%s, %s, %s, %s, 'open', NULL, %s, '{}', %s, NULL)
+            """,
+            (dossier_id, org_id, repo_connection_id, pr_url, json.dumps(sections), _now()),
+        )
+    conn.commit()
+
+
+def get_dossier(conn, org_id: str, dossier_id: str) -> Optional[dict]:
+    with conn.cursor() as cur:
+        cur.execute("SELECT * FROM dossiers WHERE id = %s AND tenant_id = %s", (dossier_id, org_id))
+        row = cur.fetchone()
+    return dict(row) if row else None
+
+
+def get_dossier_by_run_id(conn, org_id: str, run_id: str) -> Optional[dict]:
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM dossiers WHERE primary_run_id = %s AND tenant_id = %s", (run_id, org_id)
+        )
+        row = cur.fetchone()
+    return dict(row) if row else None
+
+
+def set_dossier_primary_run_id(conn, org_id: str, dossier_id: str, run_id: str) -> bool:
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE dossiers SET primary_run_id = %s WHERE id = %s AND tenant_id = %s",
+            (run_id, dossier_id, org_id),
+        )
+        changed = cur.rowcount > 0
+    conn.commit()
+    return changed
+
+
+def update_dossier_sections(conn, org_id: str, dossier_id: str, sections: dict) -> bool:
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE dossiers SET sections_json = %s WHERE id = %s AND tenant_id = %s",
+            (json.dumps(sections), dossier_id, org_id),
+        )
+        changed = cur.rowcount > 0
+    conn.commit()
+    return changed
+
+
+def update_dossier_claims(conn, org_id: str, dossier_id: str, claims: dict) -> bool:
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE dossiers SET claims_json = %s WHERE id = %s AND tenant_id = %s",
+            (json.dumps(claims), dossier_id, org_id),
+        )
+        changed = cur.rowcount > 0
+    conn.commit()
+    return changed
+
+
+def close_dossier(conn, org_id: str, dossier_id: str) -> bool:
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE dossiers SET status = 'closed', closed_at = %s WHERE id = %s AND tenant_id = %s",
+            (_now(), dossier_id, org_id),
+        )
         changed = cur.rowcount > 0
     conn.commit()
     return changed

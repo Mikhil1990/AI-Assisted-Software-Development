@@ -309,3 +309,47 @@ One `tasks/` set written covering the ten Implementation Plan steps (onboarding-
 progress, checklist endpoint and UI, product-rules bootstrap, the `approvals` schema extension and
 new gate types, dossier open + agent sequencing, dossier + ratification UI, webhook-driven
 re-indexing, next-steps handoffs). **Spec 06 is buildable; 05, 07, 08, 09 are not.**
+
+### Phase D spec 07 decisions closed (2026-08-24)
+
+[07 — VS Code Surface Parity](../constitution/specs/phase-d/07-vscode-surface-parity/spec-plan.md) is
+now decision-complete: D1's remaining *acquisition ergonomics* (D1's credential type was already
+settled by [ADR 0020](../decisions/0020-web-session-is-a-cookie-ide-uses-a-revocable-pat.md)) resolved
+to **paste-only for v1** — a PAT minted on the web Settings screen, pasted into a VS Code input box,
+stored in `SecretStorage`; device-code flow and VS Code's built-in `AuthenticationProvider` API stay
+valid later ergonomic upgrades, not required to ship. D4 resolved to **webview**, reusing the existing
+`vscode_extension/src/markdown.ts` to render approval artifacts (patches, specs) properly — a tree
+view can't show enough of one to decide on. D5 resolved to **stays separate**: the extension does not
+absorb the Claude Code plugin's six skills; the plugin remains a distinct local-first distribution
+([ADR 0008](../decisions/0008-local-first-distribution-via-claude-code-plugin.md)/[ADR 0011](../decisions/0011-multi-tool-plugin-distribution-mcp-scoped-to-agents.md)).
+D5's answer is recorded as an amendment to
+[ADR 0014](../decisions/0014-product-surfaces-as-one-platform-three-surfaces.md) (rather than a new
+ADR — it declines to open a new seam, not create one) and closes
+[vision open-question #18](../vision/open-questions.md). D2, D3 were already resolved in an earlier
+pass.
+
+One `tasks/01` file written covering Implementation Plan steps 1–3 (HTTP client using global `fetch`
+— no new npm dependency — PAT session storage and verification via `GET /api/me`, entity-model types
+mirroring `agent_monitoring/frontend/src/types.ts`, and a polling status-bar count off
+`GET /api/approvals?status=pending`). Steps 4–9 (webview inbox, approve/reject, in-flight runs, deep
+links, entry points beyond the palette) are a second task file, written when that session is
+scheduled — not before, since none of those steps' decisions are still open, but the inbox's Webview
+implementation itself is real design work better scoped once task 01 is verified working. **Spec 07 is
+buildable; 05, 08, 09 are not.**
+
+### Phase D spec 07 task 01 verified; task 02 written (2026-08-24)
+
+`tasks/01` (HTTP client, PAT session storage, entity-model types, polling status-bar count) was
+implemented and verified against a real running `hosted`-mode server — see
+[phase-d-implementation-log.md](phase-d-implementation-log.md)'s dated entry for exactly which
+criteria were live-verified versus code-reading only (no Extension Development Host GUI in this
+environment).
+
+Steps 4–9's single "second task file" turned out to be more than one session's worth once scoped
+concretely, so it split further: `tasks/02` (written, not yet implemented) covers steps 4, 5, 9 — the
+Webview inbox panel (D4) and approve/reject through the existing `/api/approvals/{id}/approve|reject`
+routes, plus the cheap local-only regression check. Repo-scoped filtering ("pending approvals for this
+repo") is a **client-side join** against `GET /api/runs`, not a new server query parameter — `Approval`
+carries only `run_id`, and this spec's Data Changes section rules out new storage. `tasks/03` (not yet
+written) will cover steps 6–8 — in-flight runs in the panel, deep links both directions, and entry
+points beyond the palette — once `tasks/02` is verified working.

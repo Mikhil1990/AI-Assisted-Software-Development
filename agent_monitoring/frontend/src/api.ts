@@ -3,8 +3,10 @@ import type {
   AgentDetail,
   ApiToken,
   Approval,
+  Dossier,
   Me,
   MintedApiToken,
+  OnboardingChecklist,
   Org,
   OrgMember,
   RepoConnection,
@@ -147,6 +149,38 @@ export function deleteRepoConnection(orgId: string, repoId: string): Promise<{ o
   return request(`/orgs/${orgId}/repos/${repoId}`, { method: "DELETE" });
 }
 
+// --- Onboarding (Phase D spec 06, D1/D2/D3/D6) --------------------------
+
+// Enqueues the onboarding job (agent-cli onboard-repo) and returns the job row; also
+// used to re-onboard/reindex an already-connected repo (D6 — same endpoint, idempotent).
+export function startOnboarding(orgId: string, repoId: string): Promise<{ job_id: string; status: string }> {
+  return request(`/orgs/${orgId}/repos/${repoId}/onboard`, { method: "POST" });
+}
+
+export function fetchOnboarding(orgId: string, repoId: string): Promise<OnboardingChecklist> {
+  return request<OnboardingChecklist>(`/orgs/${orgId}/repos/${repoId}/onboarding`);
+}
+
+// Manual re-index (Step 8) for an already-onboarded repo — its own route, distinct from
+// `/onboard`'s first-run job, though both enqueue the same `onboard-repo` job
+// (agent_monitoring/api.py::_enqueue_reindex_job). A push to the repo triggers the same
+// job via `GitHubWebhookHandler` (D6) — this is the "plus manual" half of that policy.
+export function reindexRepo(orgId: string, repoId: string): Promise<{ job_id: string; status: string }> {
+  return request(`/orgs/${orgId}/repos/${repoId}/reindex`, { method: "POST" });
+}
+
+export function productRulesAction(
+  orgId: string,
+  repoId: string,
+  action: "template" | "skip"
+): Promise<{ repo_id: string; action: string }> {
+  return request(`/orgs/${orgId}/repos/${repoId}/product-rules`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action }),
+  });
+}
+
 // --- API tokens (PATs, ADR 0020) ----------------------------------------
 
 export function fetchApiTokens(): Promise<ApiToken[]> {
@@ -200,6 +234,32 @@ export function rejectApproval(id: string, reason: string): Promise<Approval> {
   const form = new FormData();
   form.set("reason", reason);
   return request<Approval>(`/approvals/${id}/reject`, { method: "POST", body: form });
+}
+
+// --- Feature Dossiers (Phase D spec 06 task 02, D5/ADR 0022) --------------
+
+export function openDossier(orgId: string, repoId: string, prUrl?: string): Promise<Dossier> {
+  return request<Dossier>(`/orgs/${orgId}/repos/${repoId}/dossiers`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ pr_url: prUrl || null }),
+  });
+}
+
+export function fetchDossier(dossierId: string): Promise<Dossier> {
+  return request<Dossier>(`/dossiers/${dossierId}`);
+}
+
+export function claimDossierPersona(dossierId: string, persona: string): Promise<{ persona: string; claimed_by: string }> {
+  return request(`/dossiers/${dossierId}/claim`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ persona }),
+  });
+}
+
+export function ratifyDossierSection(dossierId: string, section: string): Promise<Dossier> {
+  return request<Dossier>(`/dossiers/${dossierId}/sections/${section}/ratify`, { method: "POST" });
 }
 
 // --- Agent registry (Phase D spec 02) -------------------------------------

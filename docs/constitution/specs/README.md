@@ -123,13 +123,13 @@ those are answered.
 |---|------|--------|
 | 04 | [Workspace Shell & Navigation Model](phase-d/04-workspace-shell-and-navigation/spec-plan.md) | ✅ Built 2026-08-23 — the entity model and the four locations both surfaces render |
 | 05 | [Command Center — Multi-Run Fleet View](phase-d/05-command-center-fleet-view/spec-plan.md) | ❌ Not built — surface over the built orchestrator; blocked behind the "nothing submits to the job queue" gap |
-| 06 | [Onboarding & First-Run Experience](phase-d/06-onboarding-and-first-run/spec-plan.md) | ❌ Not built — every onboarding step exists; none is sequenced or observable |
+| 06 | [Onboarding & First-Run Experience](phase-d/06-onboarding-and-first-run/spec-plan.md) | ✅ Complete 2026-08-24 — task 01 (connect, ephemeral indexing, checklist, product-rules bootstrap) and task 02 (Feature Dossier schema, sequencing job, persona-gated ratification, dossier/ratification UI, webhook re-index, staleness indicator, next-steps handoffs) both built and verified |
 
 *D3 — reach*
 
 | # | Spec | Status |
 |---|------|--------|
-| 07 | [VS Code Surface Parity](phase-d/07-vscode-surface-parity/spec-plan.md) | ❌ Not built — the extension shares no session or state with the web app |
+| 07 | [VS Code Surface Parity](phase-d/07-vscode-surface-parity/spec-plan.md) | 🟡 Partially built 2026-08-24 — sign-in, PAT session, status-bar count done (`tasks/01`); inbox/actioning/deep-links not started |
 | 08 | [Notification & Async Approval Surface](phase-d/08-notification-and-async-approval/spec-plan.md) | ❌ Not built — one Slack webhook, no routing, no action from the message |
 | 09 | [Session & Organizational Context Memory](phase-d/09-session-and-org-context-memory/spec-plan.md) | ❌ Not built — Phase C retrieves docs into a run; nothing writes back |
 

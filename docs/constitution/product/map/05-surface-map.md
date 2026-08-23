@@ -52,9 +52,20 @@ Common flags on the diff-taking commands: `--repo-path`, `--local`, `--base`, `-
 | `GET /api/approvals` | `db.list_approvals(status)` | inbox |
 | `POST /api/approvals/{id}/approve` | `approve_approval` | patch type → apply+test+PR; PR type → `gh pr merge` |
 | `POST /api/approvals/{id}/reject` | `reject_approval` | `reason` form field **required** |
+| `POST /api/orgs/{org_id}/repos/{repo_id}/onboard` | `db.create_job(action="onboard-repo", ...)` | phase-d/06 task 01 — enqueues `agent-cli onboard-repo`, first-run onboarding |
+| `POST /api/orgs/{org_id}/repos/{repo_id}/reindex` | `_enqueue_reindex_job` (same job as `/onboard`) | phase-d/06 task 02 Step 8 — the manual half of D6's "re-index on webhook push, plus manual"; the push half is `GitHubWebhookHandler._handle_push` |
+| `GET /api/orgs/{org_id}/repos/{repo_id}/onboarding` | reads `repo_connections.onboarding_state`/`last_push_seen_at`/`last_reindexed_at` | checklist state — per-step status/counts/errors, not all-or-nothing; plus a computed `stale` boolean (Step 9) |
+| `POST /api/orgs/{org_id}/repos/{repo_id}/product-rules` | `db.set_repo_connection_product_rules_override` | `{action: "template"\|"skip"}` — D3, never blocks onboarding |
+| `POST /api/orgs/{org_id}/repos/{repo_id}/dossiers` | `db.create_dossier` + `db.create_job(action="open-dossier", ...)` | phase-d/06 task 02 — enqueues `agent-cli open-dossier`; `{pr_url}` optional (body) |
+| `GET /api/dossiers/{dossier_id}` | `db.get_dossier` + `db.list_approvals` (filtered to the dossier's `primary_run_id`) | sections, claims, and the dossier's own gate approvals |
+| `POST /api/dossiers/{dossier_id}/claim` | `db.update_dossier_claims` | `{persona}` — self-service (ADR 0022); 409 if claimed by someone else, no-op if by you |
+| `POST /api/dossiers/{dossier_id}/sections/{section}/ratify` | `db.update_dossier_sections` | `section` must be `11` or `12` (422 otherwise) — persona-claim-gated status flip, no `approvals` row (D5) |
 
-**Error mapping (consistent across both approval routes):** `LookupError` → 404 · `ValueError` →
-409 on approve / 400 on reject · `RuntimeError` (a `gh` failure) → 502.
+**Error mapping (consistent across both approval routes):** `LookupError` → 404 · `DossierGateForbidden`
+(an unclaimed persona resolving a dossier gate) → 403 · `ValueError` → 409 on approve / 400 on reject
+· `RuntimeError` (a `gh` failure) → 502. `POST /api/approvals/{id}/approve\|reject` now also handles
+the three dossier gate types (`feature_scope`/`feature_spec`/`test_coverage`) — no new approval
+routes, per phase-d/06 task 02's Before-you-start #3.
 
 ### Web UI — SPA only (server-rendered pages retired)
 
@@ -73,13 +84,34 @@ local-first guarantee, which is about the agent platform (plugin/`agent-cli`), n
 
 **SPA client-side routing (phase-d/04 spec 04 task 02):** every entity route is org-scoped —
 `/app/orgs/:orgId/{runs, runs/:runId, approvals, agents, agents/:name, settings,
-sessions/:sessionId}`, plus the index (`/app/orgs/:orgId/`) for Activity/Dashboard. `:orgId` is a
+sessions/:sessionId, dossiers/:dossierId}`, plus the index (`/app/orgs/:orgId/`) for
+Activity/Dashboard. `:orgId` is a
 display/deep-link concern only, never an authorization boundary — `App.tsx`'s `OrgShell` compares
 it to `identity.org_id` on mount and calls `POST /api/session/switch-org` to resync (or renders
 `ErrorState`'s 403 view if the caller isn't a member). Four top-level nav locations (`Nav.tsx`):
 Inbox (`/approvals`, badged with `stats.pending_approvals`), Activity (index + `/runs`), Agents,
 Settings. `session` is a reserved entity (D3) — its route exists and renders a placeholder; no
 backing API route until [spec 09](../../specs/phase-d/09-session-and-org-context-memory/spec-plan.md).
+
+**Onboarding checklist (phase-d/06 task 01, done 2026-08-24):** `Settings.tsx::OnboardingPanel`
+renders under each connected-repo row — an "Onboard"/"Re-index" trigger and a polling (2s interval
+while `status: "running"`) per-step checklist (☑/☐/⚠️ with counts/errors) against
+`GET .../onboarding`. When the `product_rules` step reports `found: false`, the panel offers
+"start from a template" / "skip" (`POST .../product-rules`), matching D3's never-blocks contract.
+The panel's trigger button reads "Onboard" on first run (`POST .../onboard`) and "Re-index" once
+already onboarded (`POST .../reindex`, Step 8) — same underlying job, two routes for UI clarity —
+and shows a "⚠ stale" hint plus last-reindexed timestamp when `GET .../onboarding`'s `stale` flag is
+set (Step 9).
+
+**Feature Dossier UI (phase-d/06 task 02 Step 7, done 2026-08-24):** `Dossier.tsx`
+(`/app/orgs/:orgId/dossiers/:dossierId`), reached from Settings' per-repo "Open Dossier" button
+(`POST .../dossiers`, no `pr_url` — the repo-as-a-whole case, Before-you-start #7). Polls
+`GET /api/dossiers/{id}` every 3s while `status: "open"`; renders the five sections with
+claim/approve/reject (the three `approvals`-backed gates, reusing `approveApproval`/`rejectApproval`
+from `Approvals.tsx`'s pattern) or claim/ratify (sections 11/12, `POST .../sections/{s}/ratify`).
+Once `status: "closed"`, shows Step 10's next-steps handoffs — a link to Settings' invite flow, and
+honest "not yet available" text for the VS Code extension (spec 07) and Slack (spec 08), both
+unbuilt.
 
 ---
 
@@ -143,7 +175,7 @@ property the seams exist to protect.
 
 | Surface | Entry file | Talks to the platform via |
 |---|---|---|
-| VS Code extension | `vscode_extension/src/extension.ts` | shells `agent-cli` |
+| VS Code extension | `vscode_extension/src/extension.ts` | shells `agent-cli` for on-demand checks (unchanged); `vscode_extension/src/apiClient.ts` (global `fetch`, no new dependency) + `platformSession.ts` (bearer PAT in `SecretStorage`, `agentPlatform.signIn`/`signOut`) hit `GET /api/me` and `GET /api/approvals?status=pending` for the signed-in status-bar count — phase-d/07 task 01. `inboxPanel.ts` (Webview, reuses `markdown.ts`) + `repoFilter.ts` (client-side join against `GET /api/runs`, since `Approval` carries only `run_id`) add the approval inbox, actioned through the existing `/api/approvals/{id}/approve\|reject` — `agentPlatform.openInbox` is the status-bar item's click target — phase-d/07 task 02 |
 | GitHub Action | `github_action/action.yml`, `docker/entrypoint.sh` | runs `agent-cli impact` in a container |
 | Cloud webhooks | `cloud_deployment/agent_serverless/adapters/*.py` | `GitHubWebhookHandler` → `pipeline.py` |
 | Local cloud emulation | `{azure,gcp,aws}_local_runner.py` | same handler, local HTTP |

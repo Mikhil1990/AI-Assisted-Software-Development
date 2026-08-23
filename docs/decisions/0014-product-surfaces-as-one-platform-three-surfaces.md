@@ -147,3 +147,18 @@ migration framework now, R9 runs flow through the job queue) are implementation-
 per-spec as Verified Decisions rather than as ADRs — see
 [phase-d/decisions-required.md](../constitution/specs/phase-d/decisions-required.md) for the full
 record and pointers.
+
+## Amendment (2026-08-24) — the "fourth surface" question is closed; three stands
+
+The open item this ADR's Consequences section raised — whether the Claude Code plugin
+(`claude_plugin/skills/`, six skills) becomes a fourth surface, stays a separate distribution, or is
+absorbed — is resolved: **it stays separate.** Recorded as
+[phase-d/07](../constitution/specs/phase-d/07-vscode-surface-parity/spec-plan.md) Verified Decision D5
+during that spec's Mode A session. The Claude Code plugin remains the distinct local-first
+distribution [ADR 0008](0008-local-first-distribution-via-claude-code-plugin.md)/[ADR 0011](0011-multi-tool-plugin-distribution-mcp-scoped-to-agents.md)
+already commit to; folding its skills into the VS Code extension would have doubled spec 07's scope
+(HTTP client, session storage, inbox, deep links) for a question nothing forced answering now. "Three
+surfaces" (web, IDE, notification channel) reads as the final count for Phase D, not a placeholder.
+This also closes [vision open-question #18](../vision/open-questions.md) for Phase D's purposes — the
+plugin stays local-first and independent per [ADR 0016](0016-local-first-path-stays-independent-of-hosted-accounts.md);
+whether it converges with the hosted product further out is unchanged vision-layer territory.

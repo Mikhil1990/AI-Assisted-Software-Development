@@ -5,11 +5,13 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any, Callable, Dict, Optional
 
 logger = logging.getLogger(__name__)
 
 META_REPO_ROOT = Path(__file__).resolve().parent.parent.parent
+
+ProgressCallback = Callable[[str, str, Dict[str, Any]], None]
 
 
 class RepoOnboarderError(RuntimeError):
@@ -27,21 +29,67 @@ class RepoOnboarder:
     uses (`scripts/codebase_memory_to_codebase_map.py`), not a second implementation.
     """
 
-    def run(self, repo_url: str, scan_root: str = "src") -> Dict[str, Any]:
+    def run(
+        self,
+        repo_url: str,
+        scan_root: str = "src",
+        product_rules_override: Optional[str] = None,
+        on_progress: Optional[ProgressCallback] = None,
+    ) -> Dict[str, Any]:
+        """Runs the checklist steps in order, calling `on_progress(step, status, detail)`
+        after each one (spec-plan.md Implementation Plan step 2 — per-step progress).
+        `step` is one of "repo_reachable", "map_built", "product_rules", "docs_bridge";
+        `status` is "done" or "error"."""
+        notify = on_progress or (lambda step, status, detail: None)
         clone_dir = Path(tempfile.mkdtemp(prefix="onboard-clone-"))
         home_override = Path(tempfile.mkdtemp(prefix="onboard-home-"))
         try:
-            self._clone(repo_url, clone_dir)
-            map_path = self._generate_map(clone_dir, scan_root, home_override)
-            data = json.loads(map_path.read_text(encoding="utf-8"))
+            try:
+                self._clone(repo_url, clone_dir)
+            except Exception as exc:
+                notify("repo_reachable", "error", {"error": str(exc)})
+                raise
+            notify("repo_reachable", "done", {})
+
+            if product_rules_override:
+                rules_path = clone_dir / "constitution" / "product" / "product-rules.md"
+                rules_path.parent.mkdir(parents=True, exist_ok=True)
+                rules_path.write_text(product_rules_override, encoding="utf-8")
+
+            try:
+                map_path = self._generate_map(clone_dir, scan_root, home_override)
+                map_data = json.loads(map_path.read_text(encoding="utf-8"))
+            except Exception as exc:
+                notify("map_built", "error", {"error": str(exc)})
+                raise
+            map_detail = {
+                "files": len(map_data.get("files", [])),
+                "edges": len(map_data.get("edges", [])),
+                "endpoints": len(map_data.get("endpoints", [])),
+                "entities": len(map_data.get("entities", [])),
+            }
+            notify("map_built", "done", map_detail)
+
+            rules_file = clone_dir / "constitution" / "product" / "product-rules.md"
+            if rules_file.is_file():
+                notify("product_rules", "done", {"found": True})
+            else:
+                notify("product_rules", "done", {"found": False})
+
+            try:
+                docs_detail = self._build_docs_bridge(clone_dir)
+            except Exception as exc:
+                notify("docs_bridge", "error", {"error": str(exc)})
+                docs_detail = {"error": str(exc)}
+            else:
+                notify("docs_bridge", "done", docs_detail)
+
             return {
                 "repo_url": repo_url,
                 "scan_root": scan_root,
-                "files": len(data.get("files", [])),
-                "edges": len(data.get("edges", [])),
-                "endpoints": len(data.get("endpoints", [])),
-                "entities": len(data.get("entities", [])),
-                "codebase_map": data,
+                **map_detail,
+                "docs_bridge": docs_detail,
+                "codebase_map": map_data,
             }
         finally:
             shutil.rmtree(clone_dir, ignore_errors=True)
@@ -76,3 +124,11 @@ class RepoOnboarder:
             )
         logger.info(result.stdout.strip())
         return output_map_path
+
+    def _build_docs_bridge(self, clone_dir: Path) -> Dict[str, int]:
+        """Indexes the cloned repo's own doc roots (constitution/incidents/docs, if
+        present) against the map just generated — the bridge DB lives inside `clone_dir`
+        and is deleted with it (D1: no durable server-side artifact beyond the map)."""
+        from agent_core.context import docs_bridge
+
+        return docs_bridge.build_index(clone_dir)

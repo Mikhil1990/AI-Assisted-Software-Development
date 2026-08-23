@@ -4,7 +4,44 @@
 **Sequence:** D3
 **Depends on:** [01-accounts-orgs-and-repo-connections](../01-accounts-orgs-and-repo-connections/spec-plan.md), [04-workspace-shell-and-navigation](../04-workspace-shell-and-navigation/spec-plan.md), [05-command-center-fleet-view](../05-command-center-fleet-view/spec-plan.md)
 **Supersedes in scope:** the "thin CLI wrapper" posture of [phase-1/04](../../phase-1/04-ide-on-demand-check/spec-plan.md)
-**Status:** ❌ Not built — forward spec
+**Status:** 🟡 Partially built 2026-08-24 — `tasks/01` (steps 1–3) and `tasks/02` (steps 4, 5, 9 —
+inbox panel, approve/reject, local-only regression check) done and verified; `tasks/03` (steps 6–8 —
+in-flight runs, deep links, entry points) not yet written
+
+## Start here
+
+- All five open decisions are closed (Verified Decisions D1–D5 below). D1's credential *type* was
+  already settled by [ADR 0020](../../../../decisions/0020-web-session-is-a-cookie-ide-uses-a-revocable-pat.md);
+  2026-08-24 closed the remaining acquisition-ergonomics question (paste-only for v1). D4 and D5 were
+  decided fresh that same session.
+- **`tasks/01` is done and verified (2026-08-24)** — see
+  [phase-d-implementation-log.md](../../../../status/phase-d-implementation-log.md)'s dated entry.
+  Implementation Plan steps 1–3 (HTTP client, session storage via paste-a-PAT, entity model mirroring
+  [04](../04-workspace-shell-and-navigation/spec-plan.md), status-bar count) are built:
+  `vscode_extension/src/{apiClient,platformSession,types}.ts`, two new commands
+  (`agentPlatform.signIn`/`signOut`), and the `agentPlatform.apiBaseUrl` setting. **Not live-verified
+  in a real Extension Development Host** — no GUI in this environment, same constraint prior Phase D
+  sessions hit; verified instead by compiling and exercising the compiled `apiClient.js` against a
+  real running `hosted`-mode server, plus code reading for the VS Code-API-only paths (`SecretStorage`,
+  status-bar lifecycle). See the task file's Evaluation Criteria for exactly which is which.
+- **`tasks/02` is done and verified (2026-08-24)** — covers Implementation Plan steps 4, 5, 9
+  (Webview inbox per D4 reusing `markdown.ts`, approve/reject via the existing `/api/approvals/{id}/
+  approve|reject` routes with a client-side repo-filter join since no server route/column changes are
+  in scope, and the local-only regression check). Splits steps 6–9 further than the original
+  two-session estimate: the inbox is substantial enough (Webview message-passing protocol, two new API
+  calls, repo-scoped filtering) to verify on its own before layering in-flight runs and deep links on
+  top — see the task file's own framing note. `vscode_extension/src/{inboxPanel,repoFilter}.ts` are
+  new; `apiClient.ts` gained `listRuns`/`approve`/`reject`; `types.ts` gained `Run`;
+  `platformSession.ts`'s status-bar item now targets the new `agentPlatform.openInbox` command.
+  **Not live-verified in a real Extension Development Host** (same constraint as task 01) — verified
+  instead by exercising the compiled `apiClient.js`/`repoFilter.js` against a real running
+  `hosted`-mode server, including a real `gh pr merge` failure for the approve-error path, plus code
+  reading for the Webview-only paths. See `tasks/02`'s Evaluation Criteria for exactly which is which.
+- **Next session: write `tasks/03`** for steps 6–8 (in-flight runs in the panel, deep links both
+  directions, entry points beyond the palette) — not written yet.
+- Before starting task 02: read [01](../01-accounts-orgs-and-repo-connections/spec-plan.md)'s PAT mint/list/
+  revoke routes (its step 7, per ADR 0020) and [04](../04-workspace-shell-and-navigation/spec-plan.md)'s
+  entity model — this spec mirrors both rather than inventing its own.
 
 ---
 
@@ -32,9 +69,9 @@ It does not become a second dashboard.
 
 | # | Requirement | Status | Notes |
 |---|---|---|---|
-| 1 | Sign in from the IDE, sharing the web session | ❌ Not built | Credentials resolve from the environment exactly as for `agent-cli` today |
-| 2 | Approval inbox in the editor, actionable | ❌ Not built | The IDE's highest-value addition — decisions arrive where the work is |
-| 3 | Pending-work count in the status bar | ❌ Not built | Same number as the web nav, per [04](../04-workspace-shell-and-navigation/spec-plan.md) item 6 |
+| 1 | Sign in from the IDE, sharing the web session | ✅ Built 2026-08-24 | `agentPlatform.signIn`/`signOut`, bearer PAT pasted into `SecretStorage` (`platformSession.ts`) |
+| 2 | Approval inbox in the editor, actionable | ✅ Built 2026-08-24 | Webview reusing `markdown.ts`, repo-scoped via a client-side join, approve/reject through the existing routes; `tasks/02` |
+| 3 | Pending-work count in the status bar | ✅ Built 2026-08-24 | Polls `GET /api/approvals?status=pending`, same endpoint as the web nav badge |
 | 4 | Runs in flight visible in the IDE | ❌ Not built | A compact projection of [05](../05-command-center-fleet-view/spec-plan.md), not a re-implementation |
 | 5 | On-demand check on the current diff | ✅ Built | `agentPlatform.runChangeImpact` → `agent-cli context --local` then `impact --local` |
 | 6 | Gutter decorations by severity | ✅ Built | `src/diffHunks.ts` parses real unified-diff hunks; colored by deterministic blast-radius label |
@@ -136,16 +173,16 @@ None. This spec adds a consumer, not storage.
 
 | # | Step | Files touched | Done when |
 |---|---|---|---|
-| 0 | Resolve the decisions below | — | Answers recorded here |
-| 1 | HTTP client + session storage | `vscode_extension/src/` | `GET /api/me` succeeds from the IDE |
-| 2 | Mirror the entity model | `vscode_extension/src/` | Types match [04](../04-workspace-shell-and-navigation/spec-plan.md)'s |
-| 3 | Status-bar item with the pending count | `src/extension.ts`, `package.json` | Same number as the web |
-| 4 | Inbox panel (tree or webview) | `vscode_extension/src/` | Pending approvals for this repo, readable |
-| 5 | Approve / reject through the existing endpoints | `vscode_extension/src/` | Resolution is attributed and appears in the web |
+| 0 | Resolve the decisions below | — | ✅ 2026-08-24 — Verified Decisions D1–D5 |
+| 1 | HTTP client + session storage | `vscode_extension/src/{apiClient,platformSession}.ts` | ✅ 2026-08-24 — `GET /api/me` succeeds from the IDE (verified against the compiled client, not a live GUI session — see `tasks/01`) |
+| 2 | Mirror the entity model | `vscode_extension/src/types.ts` | ✅ 2026-08-24 — Types match [04](../04-workspace-shell-and-navigation/spec-plan.md)'s field-for-field |
+| 3 | Status-bar item with the pending count | `src/extension.ts`, `package.json` | ✅ 2026-08-24 — Same number as the web (same endpoint) |
+| 4 | Inbox panel (tree or webview) | `vscode_extension/src/{inboxPanel,repoFilter}.ts` | ✅ 2026-08-24 — Webview per D4, pending approvals for this repo readable (repo-scoped via `repoFilter.ts`'s client-side join — see `tasks/02`) |
+| 5 | Approve / reject through the existing endpoints | `vscode_extension/src/{apiClient,inboxPanel}.ts` | ✅ 2026-08-24 — `apiClient.approve()`/`.reject()` verified against a real server (real `gh pr merge` failure and a real DB resolve — see `tasks/02`); attribution/web visibility follow from reusing the existing routes unchanged |
 | 6 | In-flight runs in the panel | `vscode_extension/src/` | Live where the transport allows, polled otherwise |
 | 7 | Deep links both directions | `src/extension.ts`, web `App.tsx` | Finding → file:line; entity → web URL |
 | 8 | Entry points beyond the palette | `package.json` § `contributes` | Status bar and at least one contextual entry point |
-| 9 | Verify local-only mode is unchanged | `vscode_extension/` | Signed-out on-demand check behaves exactly as before |
+| 9 | Verify local-only mode is unchanged | `vscode_extension/` | ✅ 2026-08-24 — Confirmed by code reading: all task 02 additions are additive, `runChangeImpact`/`clearDecorations` untouched (see `tasks/02`) |
 
 ### The invariant to encode in code, not prompt
 
@@ -161,19 +198,21 @@ tree directly bypasses `RepoLock` and re-introduces the concurrent-checkout race
 
 | # | Decision | Options | Why it can't be defaulted |
 |---|---|---|---|
-| 1 | ~~**How does the IDE authenticate?**~~ **RESOLVED 2026-08-23 — see Verified Decisions.** Only the *acquisition ergonomics* remain, and they block nothing | VS Code's built-in auth provider API; paste a minted token; device-code flow | Determines security posture and how much of [01](../01-accounts-orgs-and-repo-connections/spec-plan.md)'s identity choice leaks into the client |
+| 1 | ~~**How does the IDE authenticate?**~~ **RESOLVED 2026-08-24 — see Verified Decisions.** | VS Code's built-in auth provider API; paste a minted token; device-code flow | Determines security posture and how much of [01](../01-accounts-orgs-and-repo-connections/spec-plan.md)'s identity choice leaks into the client |
 | 2 | ~~**What does a signed-in extension run against?**~~ **RESOLVED 2026-08-23 — see Verified Decisions** | Always local `agent-cli`, using the API only for shared state; or run server-side when connected | Local keeps the current model and needs the CLI installed; server-side makes the extension a thin client and requires hosted execution ([01](../01-accounts-orgs-and-repo-connections/spec-plan.md) Decision 2) |
 | 3 | ~~**Is the CLI still a hard prerequisite?**~~ **RESOLVED 2026-08-23 — see Verified Decisions** | Yes, as today; or the connected extension works with no local install | This is the difference between a developer tool and a product anyone on the team can install |
-| 4 | **Inbox panel: tree view or webview?** | Tree (native, cheap, limited rendering); webview (renders artifacts properly, reuses `markdown.ts`) | Approvals carry patches and specs that need real rendering; a tree view may not be able to show enough to decide on |
-| 5 | **Does the extension gain a Claude Code plugin equivalent?** | Keep them separate; or one surface spec covering both | The plugin ([ADR 0008](../../../../decisions/0008-local-first-distribution-via-claude-code-plugin.md)) is the currently-shipping product and has its own six skills — leaving it out of Phase D may be the third surface gap |
+| 4 | ~~**Inbox panel: tree view or webview?**~~ **RESOLVED 2026-08-24 — see Verified Decisions** | Tree (native, cheap, limited rendering); webview (renders artifacts properly, reuses `markdown.ts`) | Approvals carry patches and specs that need real rendering; a tree view may not be able to show enough to decide on |
+| 5 | ~~**Does the extension gain a Claude Code plugin equivalent?**~~ **RESOLVED 2026-08-24 — see Verified Decisions** | Keep them separate; or one surface spec covering both | The plugin ([ADR 0008](../../../../decisions/0008-local-first-distribution-via-claude-code-plugin.md)) is the currently-shipping product and has its own six skills — leaving it out of Phase D may be the third surface gap |
 
 ## Verified Decisions
 
 | ID | Decision | Verified by | Date |
 |----|----------|---------------|------|
-| D1 | **The extension holds a revocable bearer PAT**, minted from the web Settings screen by an already-signed-in user and stored in VS Code `SecretStorage` — sent as `Authorization: Bearer`. It is *not* a raw OIDC token and *not* a value in settings JSON. See [ADR 0020](../../../../decisions/0020-web-session-is-a-cookie-ide-uses-a-revocable-pat.md), which also breaks the circular deferral this row had with [01](../01-accounts-orgs-and-repo-connections/spec-plan.md) step 7. **Still open, but blocking nothing:** how the token *gets* there — paste, device-code flow, or VS Code's built-in auth provider API. All three produce the same credential | User | 2026-08-23 |
+| D1 | **The extension holds a revocable bearer PAT**, minted from the web Settings screen by an already-signed-in user and stored in VS Code `SecretStorage` — sent as `Authorization: Bearer`. It is *not* a raw OIDC token and *not* a value in settings JSON. See [ADR 0020](../../../../decisions/0020-web-session-is-a-cookie-ide-uses-a-revocable-pat.md), which also breaks the circular deferral this row had with [01](../01-accounts-orgs-and-repo-connections/spec-plan.md) step 7. **Acquisition in v1 is paste-only:** the user mints a PAT on the web Settings screen and pastes it into a VS Code input box, stored via `SecretStorage`. Device-code flow and VS Code's built-in `AuthenticationProvider` API remain valid ergonomic upgrades later — both would produce the same credential, and neither is required to ship v1 | User | 2026-08-23 (paste-only ergonomics decided 2026-08-24) |
 | D2 | **Always local `agent-cli`; the hosted API is for shared state only** (approvals, run history, fleet view), never server-side execution — the hosted app never executes per [ADR 0015](../../../../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md) | User | 2026-08-23 |
 | D3 | **Yes, the CLI stays a hard prerequisite for running agents.** Signed-in-only features (shared approvals state, fleet view) may work without a local install; executing an agent always requires the CLI, per [ADR 0016](../../../../decisions/0016-local-first-path-stays-independent-of-hosted-accounts.md) | User | 2026-08-23 |
+| D4 | **The inbox panel is a Webview**, not a native tree view — it reuses `vscode_extension/src/markdown.ts` (already built, dependency-free) to render approval artifacts (patches, specs) properly. A tree view cannot show enough of an artifact to decide on, per this spec's own Risks note | User | 2026-08-24 |
+| D5 | **The extension and the Claude Code plugin stay separate distributions.** This spec does not fold the plugin's six skills (`claude_plugin/skills/`) into the VS Code extension. The plugin remains a distinct distribution for a different host per [ADR 0008](../../../../decisions/0008-local-first-distribution-via-claude-code-plugin.md)/[ADR 0011](../../../../decisions/0011-multi-tool-plugin-distribution-mcp-scoped-to-agents.md); absorbing it would double this spec's already-substantial scope (HTTP client, session storage, inbox, deep links) without new information forcing the call. This resolves [ADR 0014](../../../../decisions/0014-product-surfaces-as-one-platform-three-surfaces.md)'s open "fourth surface" question and [vision open-question #18](../../../../vision/open-questions.md) for Phase D's purposes: "three surfaces" stands | User | 2026-08-24 |
 
 ---
 

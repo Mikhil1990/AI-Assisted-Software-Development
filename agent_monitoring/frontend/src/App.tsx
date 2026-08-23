@@ -10,6 +10,7 @@ import Dashboard from "./pages/Dashboard";
 import RunList from "./pages/RunList";
 import RunDetail from "./pages/RunDetail";
 import Approvals from "./pages/Approvals";
+import DossierPage from "./pages/Dossier";
 import Settings from "./pages/Settings";
 import type { Me } from "./types";
 
@@ -127,6 +128,7 @@ export default function App() {
               <Route path="agents" element={<Agents />} />
               <Route path="agents/:name" element={<AgentDetailPage />} />
               <Route path="settings" element={<Settings />} />
+              <Route path="dossiers/:dossierId" element={<DossierPage />} />
               <Route path="sessions/:sessionId" element={<SessionPlaceholder />} />
             </Route>
             <Route path="*" element={<Navigate to={`/orgs/${identity.org_id}/`} replace />} />

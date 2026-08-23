@@ -29,6 +29,13 @@ ADR — [0022](../../../decisions/0022-feature-dossier-ratification-narrows-r3-f
 specifically; R3's answer stands unchanged everywhere else. **Specs 01, 02, 03, 04, and 06 are now
 decision-complete; 05, 07, 08, 09 are not.**
 
+**Spec 07's remaining decisions were closed 2026-08-24** (D1's acquisition ergonomics, D4, D5 — D5
+required an amendment to [ADR 0014](../../../decisions/0014-product-surfaces-as-one-platform-three-surfaces.md),
+closing [vision open-question #18](../../../vision/open-questions.md)). D2, D3 were already resolved.
+One `tasks/01` file written covering Implementation Plan steps 1–3; steps 4–9 (inbox, actioning,
+deep links, entry points) are a second task file, written when that session starts. **Specs 01, 02,
+03, 04, 06, and 07 are now decision-complete; 05, 08, 09 are not.**
+
 **Spec 01 has no open decisions left.** A follow-up pass on 2026-08-23 closed its last register item
 (D3, org creation model) *and* the five implementation gaps the answered roots had left underspecified
 — the Alembic adoption plan, the OIDC session/token form, the hosted-vs-local mode switch, the
@@ -87,7 +94,7 @@ scheduled.
 | [04 — Workspace Shell](04-workspace-shell-and-navigation/spec-plan.md) | **None — decision-complete.** D1 resolved to *retire the server-rendered pages, SPA only* ([ADR 0021](../../../decisions/0021-retire-server-rendered-ui-spa-only.md)); D3 resolved to *reserve `session` as a first-class entity now*; D4 resolved to *org switcher in the shell*. D2, D5, D6, D7 were already resolved in an earlier pass |
 | [05 — Command Center](05-command-center-fleet-view/spec-plan.md) | D2 live transport (SSE / WebSocket / polling) · D3 mid-run feedback in v1 |
 | [06 — Onboarding](06-onboarding-and-first-run/spec-plan.md) | **None — decision-complete (2026-08-23).** D2 resolved to *isolated per-run `codebase-memory-mcp` instance*; D3 resolved to *optional, visible quality warning*; D4 resolved to *no in-product demo repo*; D5 resolved to *opens a Feature Dossier and runs the six built agents against sections 01/03/12/11/10, closing on Business Stakeholder go/no-go* — this one narrows root decision R3 for the dossier flow only, recorded as [ADR 0022](../../../decisions/0022-feature-dossier-ratification-narrows-r3-for-onboarding-first-run.md); D6 resolved to *webhook push + manual, no scheduled cron* |
-| [07 — VS Code Parity](07-vscode-surface-parity/spec-plan.md) | D1 **resolved** — the IDE holds a revocable bearer PAT ([ADR 0020](../../../decisions/0020-web-session-is-a-cookie-ide-uses-a-revocable-pat.md)); only the *acquisition ergonomics* (paste vs. device code vs. VS Code auth provider) stay open, and they block nothing · D4 tree view vs. webview for the inbox · D5 does the Claude Code plugin become a fourth surface ([ADR 0014](../../../decisions/0014-product-surfaces-as-one-platform-three-surfaces.md) leaves this open; [vision #18](../../../vision/open-questions.md)) |
+| [07 — VS Code Parity](07-vscode-surface-parity/spec-plan.md) | **None — decision-complete (2026-08-24).** D1 resolved to *paste-only acquisition for v1* (device-code/auth-provider stay later upgrades); D4 resolved to *webview*, reusing `markdown.ts`; D5 resolved to *stays separate* — the Claude Code plugin does not become a fourth surface, recorded as an amendment to [ADR 0014](../../../decisions/0014-product-surfaces-as-one-platform-three-surfaces.md) and closing [vision #18](../../../vision/open-questions.md). D2, D3 were already resolved in an earlier pass. `tasks/01` covers Implementation Plan steps 1–3 |
 | [08 — Notifications](08-notification-and-async-approval/spec-plan.md) | D1 approve-from-notification in v1 · D2 which channels ship first · D3 exact per-channel identity-linking flow (its precondition is now settled — a channel can be linked to a server-issued PAT, [ADR 0020](../../../decisions/0020-web-session-is-a-cookie-ide-uses-a-revocable-pat.md); which channels and which flow stay open) · D4 default frequency · D6 action links in PR comments |
 | [09 — Session Memory](09-session-and-org-context-memory/spec-plan.md) | D1 session boundary · D2 where a digest lives · D3 is human review required before a digest feeds later runs · D4 source of ownership context · D5 which agents consume digests · D6 retention |
 
@@ -101,10 +108,11 @@ re-scoped or cut without invalidating D1 — see [vision open question #20](../.
 here.
 
 [01](01-accounts-orgs-and-repo-connections/tasks/), [02](02-agent-registry-and-capability-card/tasks/),
-[03](03-actor-chain-and-attribution/tasks/), and
-[04](04-workspace-shell-and-navigation/tasks/) have `tasks/` files now. The other five get theirs
-when they are scheduled, and **not before their own decisions are answered** — the roots no longer
-block them, but task files written over open spec-local decisions still encode guesses.
+[03](03-actor-chain-and-attribution/tasks/), [04](04-workspace-shell-and-navigation/tasks/),
+[06](06-onboarding-and-first-run/tasks/), and [07](07-vscode-surface-parity/tasks/) have `tasks/`
+files now. The other three get theirs when they are scheduled, and **not before their own decisions
+are answered** — the roots no longer block them, but task files written over open spec-local
+decisions still encode guesses.
 
 **A note on how the first draft of 01's tasks failed, so the next eight don't repeat it:** they
 restated resolved decisions as forks ("either introduce the migration tool that was chosen, or add

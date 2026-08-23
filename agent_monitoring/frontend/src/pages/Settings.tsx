@@ -1,21 +1,166 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   createApiToken,
   createOrg,
   createRepoConnection,
   deleteRepoConnection,
   fetchApiTokens,
+  fetchOnboarding,
   fetchOrgMembers,
   fetchRepoConnections,
   inviteMember,
+  openDossier,
+  productRulesAction,
+  reindexRepo,
   renameOrg,
   revokeApiToken,
+  startOnboarding,
 } from "../api";
 import ErrorState from "../components/ErrorState";
 import Loading from "../components/Loading";
 import EmptyState from "../components/EmptyState";
 import { useIdentity } from "../identity";
-import type { ApiToken, MintedApiToken, OrgMember, RepoConnection } from "../types";
+import type { ApiToken, MintedApiToken, OnboardingChecklist, OrgMember, RepoConnection } from "../types";
+
+const CHECKLIST_STEP_LABELS: Record<string, string> = {
+  repo_reachable: "Repository reachable",
+  map_built: "Codebase map built",
+  product_rules: "Product rules",
+  docs_bridge: "Docs bridge indexed",
+};
+
+function stepIcon(step: { status: string; error?: string; found?: boolean } | undefined): string {
+  if (!step) return "☐";
+  if (step.status === "error") return "⚠️";
+  if ("found" in step && step.found === false) return "⚠️";
+  return step.status === "done" ? "☑" : "☐";
+}
+
+function stepDetail(name: string, step: { error?: string; found?: boolean; files?: number; edges?: number; endpoints?: number; entities?: number; docs_indexed?: number; sections_indexed?: number; mentions_indexed?: number }): string {
+  if (step.error) return step.error;
+  if (name === "map_built" && step.files !== undefined) {
+    return `${step.files} file(s), ${step.edges} edge(s), ${step.endpoints} endpoint(s), ${step.entities} entit${step.entities === 1 ? "y" : "ies"}`;
+  }
+  if (name === "product_rules") {
+    return step.found ? "found" : "none found — start from a template, or skip";
+  }
+  if (name === "docs_bridge" && step.docs_indexed !== undefined) {
+    return `${step.docs_indexed} doc(s), ${step.sections_indexed} section(s), ${step.mentions_indexed} link(s)`;
+  }
+  return "";
+}
+
+function OnboardingPanel({ orgId, repoId }: { orgId: string; repoId: string }) {
+  const [checklist, setChecklist] = useState<OnboardingChecklist | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [starting, setStarting] = useState(false);
+  const [productRulesBusy, setProductRulesBusy] = useState(false);
+  const pollRef = useRef<number | null>(null);
+
+  function load() {
+    fetchOnboarding(orgId, repoId).then(setChecklist).catch(setError);
+  }
+
+  useEffect(() => {
+    load();
+    return () => {
+      if (pollRef.current) window.clearInterval(pollRef.current);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orgId, repoId]);
+
+  useEffect(() => {
+    const running = checklist?.status === "running";
+    if (running && pollRef.current === null) {
+      pollRef.current = window.setInterval(load, 2000);
+    } else if (!running && pollRef.current !== null) {
+      window.clearInterval(pollRef.current);
+      pollRef.current = null;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [checklist?.status]);
+
+  async function handleStart() {
+    const alreadyOnboarded = checklist && checklist.status !== "not_started";
+    setStarting(true);
+    setError(null);
+    try {
+      // First run uses /onboard; an already-onboarded repo's "Re-index" button uses the
+      // dedicated /reindex route (Step 8) — same underlying job either way (D6).
+      if (alreadyOnboarded) {
+        await reindexRepo(orgId, repoId);
+      } else {
+        await startOnboarding(orgId, repoId);
+      }
+      load();
+    } catch (e) {
+      setError(e);
+    } finally {
+      setStarting(false);
+    }
+  }
+
+  async function handleProductRules(action: "template" | "skip") {
+    setProductRulesBusy(true);
+    try {
+      await productRulesAction(orgId, repoId, action);
+      load();
+    } catch (e) {
+      setError(e);
+    } finally {
+      setProductRulesBusy(false);
+    }
+  }
+
+  const productRulesStep = checklist?.steps.product_rules;
+  const productRulesMissing = productRulesStep?.status === "done" && productRulesStep.found === false;
+
+  return (
+    <div className="onboarding-panel">
+      {error ? <ErrorState error={error} /> : null}
+      <div className="settings-row">
+        <button disabled={starting || checklist?.status === "running"} onClick={handleStart}>
+          {checklist?.status === "running" ? "Onboarding…" : checklist && checklist.status !== "not_started" ? "Re-index" : "Onboard"}
+        </button>
+        {checklist && checklist.status !== "not_started" && <span className="hint">status: {checklist.status}</span>}
+        {checklist?.stale && <span className="hint" style={{ color: "var(--warning, #b45309)" }}>⚠ stale — a push arrived since the last successful reindex</span>}
+        {checklist?.last_reindexed_at && (
+          <span className="hint">last reindexed {new Date(checklist.last_reindexed_at).toLocaleString()}</span>
+        )}
+      </div>
+      {checklist && checklist.status !== "not_started" && (
+        <ul className="onboarding-checklist">
+          {Object.keys(CHECKLIST_STEP_LABELS).map((name) => {
+            const step = checklist.steps[name];
+            return (
+              <li key={name}>
+                <span>{stepIcon(step)}</span> {CHECKLIST_STEP_LABELS[name]}
+                {step && <span className="hint"> — {stepDetail(name, step)}</span>}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {productRulesMissing && !checklist?.has_product_rules_override && (
+        <div className="settings-row">
+          <span className="hint">Product rules missing — degrades quality but never blocks onboarding.</span>
+          <button disabled={productRulesBusy} onClick={() => handleProductRules("template")}>
+            Start from a template
+          </button>
+          <button disabled={productRulesBusy} onClick={() => handleProductRules("skip")}>
+            Skip
+          </button>
+        </div>
+      )}
+      {checklist?.has_product_rules_override && (
+        <p className="hint">
+          A starter product-rules.md is queued — it will be applied on the next onboard/re-index run.
+        </p>
+      )}
+    </div>
+  );
+}
 
 function OrgSection() {
   const identity = useIdentity();
@@ -190,6 +335,7 @@ function MembersSection() {
 
 function ReposSection() {
   const identity = useIdentity();
+  const navigate = useNavigate();
   const [repos, setRepos] = useState<RepoConnection[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
@@ -197,6 +343,7 @@ function ReposSection() {
   const [provider, setProvider] = useState("github");
   const [busy, setBusy] = useState(false);
   const [createError, setCreateError] = useState<unknown>(null);
+  const [dossierBusy, setDossierBusy] = useState<string | null>(null);
 
   function load() {
     setLoading(true);
@@ -236,6 +383,21 @@ function ReposSection() {
     }
   }
 
+  // Opens the guided first-run dossier (D5) against the repo as a whole — no PR yet,
+  // so sections 11/10 come back "waiting for a PR" (Before-you-start #7), which the
+  // Dossier page renders as a real partial state.
+  async function handleOpenDossier(repoId: string) {
+    setDossierBusy(repoId);
+    try {
+      const dossier = await openDossier(identity.org_id, repoId);
+      navigate(`/orgs/${identity.org_id}/dossiers/${dossier.id}`);
+    } catch (e) {
+      setError(e);
+    } finally {
+      setDossierBusy(null);
+    }
+  }
+
   return (
     <section className="card settings-section">
       <h2>Connected repos</h2>
@@ -256,16 +418,26 @@ function ReposSection() {
           </thead>
           <tbody>
             {repos.map((r) => (
-              <tr key={r.id}>
-                <td>{r.provider}</td>
-                <td>{r.remote_url}</td>
-                <td>{r.default_branch ?? "—"}</td>
-                <td>
-                  <button disabled={busy} onClick={() => handleDisconnect(r.id)}>
-                    Disconnect
-                  </button>
-                </td>
-              </tr>
+              <Fragment key={r.id}>
+                <tr>
+                  <td>{r.provider}</td>
+                  <td>{r.remote_url}</td>
+                  <td>{r.default_branch ?? "—"}</td>
+                  <td>
+                    <button disabled={busy} onClick={() => handleDisconnect(r.id)}>
+                      Disconnect
+                    </button>
+                    <button disabled={dossierBusy === r.id} onClick={() => handleOpenDossier(r.id)}>
+                      {dossierBusy === r.id ? "Opening…" : "Open Dossier"}
+                    </button>
+                  </td>
+                </tr>
+                <tr>
+                  <td colSpan={4}>
+                    <OnboardingPanel orgId={identity.org_id} repoId={r.id} />
+                  </td>
+                </tr>
+              </Fragment>
             ))}
           </tbody>
         </table>

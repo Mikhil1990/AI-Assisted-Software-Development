@@ -83,6 +83,61 @@ export interface RepoConnection {
   created_at: string;
 }
 
+// Phase D spec 06 (onboarding) — one checklist step's outcome. Fields beyond
+// status/error vary per step (map_built carries counts, product_rules carries `found`,
+// docs_bridge carries index counts) so this stays loosely typed rather than one variant
+// per step name.
+export interface OnboardingStep {
+  status: string;
+  error?: string;
+  found?: boolean;
+  files?: number;
+  edges?: number;
+  endpoints?: number;
+  entities?: number;
+  docs_indexed?: number;
+  sections_indexed?: number;
+  mentions_indexed?: number;
+}
+
+export interface OnboardingChecklist {
+  repo_id: string;
+  status: string;
+  steps: Record<string, OnboardingStep>;
+  error: string | null;
+  has_product_rules_override: boolean;
+  // Phase D spec 06 task 02, Steps 8-9: webhook-triggered re-index + staleness.
+  last_push_seen_at: string | null;
+  last_reindexed_at: string | null;
+  stale: boolean;
+}
+
+// Feature Dossier (Phase D spec 06 task 02, D5/ADR 0022) — the five fixed arc42 sections
+// a dossier amends: 01 Product Understanding, 03 Change Impact, 12 Glossary (Domain
+// Expert), 11 Risks (Tech Lead), 10 Feature Build test-run evidence. Not the fuller
+// spec-ontology.md Section/correspondence graph — D5 explicitly excludes that.
+export type DossierSectionStatus =
+  | "unstarted"
+  | "waiting_for_pr"
+  | "waiting_for_build"
+  | "pending_review"
+  | "ratified";
+
+export interface Dossier {
+  id: string;
+  tenant_id: string;
+  repo_connection_id: string;
+  pr_url: string | null;
+  status: "open" | "closed";
+  primary_run_id: string | null;
+  sections: Record<string, DossierSectionStatus>;
+  claims: Record<string, string>;
+  approvals: Approval[];
+  opened_at: string;
+  closed_at: string | null;
+  job_id?: string;
+}
+
 export interface ApiToken {
   id: string;
   name: string;

@@ -3,18 +3,24 @@
 **Phase:** D — Product Surfaces
 **Sequence:** D2
 **Depends on:** [01-accounts-orgs-and-repo-connections](../01-accounts-orgs-and-repo-connections/spec-plan.md), [02-agent-registry-and-capability-card](../02-agent-registry-and-capability-card/spec-plan.md), [04-workspace-shell-and-navigation](../04-workspace-shell-and-navigation/spec-plan.md)
-**Status:** decisions closed 2026-08-23; ready to schedule
+**Status:** complete 2026-08-24 — both task files done and verified; see Success Criteria
 
 ## Start here
 
-- **This session picks up at:** implementing `tasks/01` (Steps 1–3: onboarding-as-a-job, per-step
-  progress, checklist endpoint) — see [tasks/](tasks/).
-- **Read first:** this spec's Decisions/Verified Decisions below, [ADR 0015](../../../../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md)
+- **This spec is done.** All ten Implementation Plan steps across `tasks/01` and `tasks/02` are
+  built and verified (2026-08-24) — see the Success Criteria below and
+  `docs/status/phase-d-implementation-log.md`'s dated entries for what was verified each session.
+  A future session picking this back up is doing maintenance or a follow-on, not finishing the spec.
+- **Read first if extending this flow:** this spec's Verified Decisions below, [ADR 0015](../../../../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md)
   (the cache model D1/D2 rest on), [ADR 0022](../../../../decisions/0022-feature-dossier-ratification-narrows-r3-for-onboarding-first-run.md)
   (the persona-gate exception D5 rests on), and [vision/spec-ontology.md](../../../../vision/spec-ontology.md)
-  §*The model* for the Feature Dossier vocabulary this spec borrows a slice of.
-- **Test baseline:** `uv run pytest` → 81 passed (2026-08-23, inherited from spec 01's close-out;
-  re-run before your first edit and say so if it differs).
+  §*The model* for the Feature Dossier vocabulary this spec borrows a slice of. Also read `tasks/02`'s
+  own text on section 11's ratification mechanism (confirmed with the user during the 2026-08-24
+  session, not literally spelled out in the task's original Before-you-start block).
+- **Test baseline:** `uv run pytest` → 77 passed (2026-08-24, unchanged through all ten steps).
+- **Known gap, not this spec's seam to fix:** the `db_sqlite.py::init_db()` concurrency bug (two
+  threads racing Alembic's `EnvironmentContext` via the real job queue) both task files' sessions
+  flagged and worked around — see `tasks/02`'s closing note.
 
 ---
 
@@ -39,13 +45,13 @@ This spec is the path from "signed in" to "read something an agent produced abou
 
 | # | Requirement | Status | Notes |
 |---|---|---|---|
-| 1 | Connect a repo from the web, no terminal | ❌ Not built | `agent-cli deploy` does the work; nothing exposes it |
-| 2 | Visible indexing progress | ❌ Not built | Graph/map generation is the slow step and is currently silent |
-| 3 | Product rules bootstrapped or requested | 🟡 Partial | [phase-0/03](../../phase-0/03-product-constitution/spec-plan.md) built the file and its read path; nothing helps a new org author one |
-| 4 | Docs bridge built as part of onboarding | 🟡 Partial | `agent-cli index-docs` exists; it is a separate manual step |
-| 5 | A guided first run producing a real artifact | ❌ Not built | Opens a **Feature Dossier** (a slice of [vision/spec-ontology.md](../../../../vision/spec-ontology.md)) and runs the six built agents against it, ending on a Business Stakeholder go/no-go — see Verified Decision D5 |
-| 6 | A checklist showing what is done and what is missing | ❌ Not built | Onboarding fails partially and silently today |
-| 7 | Re-onboarding / re-indexing a stale repo | ❌ Not built | The map goes stale; nothing surfaces that |
+| 1 | Connect a repo from the web, no terminal | ✅ Built | `tasks/01` step 5 — the Settings screen's "Connect a repo" form (from spec 01) now pairs with an "Onboard" trigger; no `agent-cli deploy` involved (see Contracts) |
+| 2 | Visible indexing progress | ✅ Built | `tasks/01` steps 2–5 — `GET .../onboarding` polled from the checklist UI while the job runs |
+| 3 | Product rules bootstrapped or requested | ✅ Built | `tasks/01` step 6 — "start from a template" / "skip" actions, never blocking (D3) |
+| 4 | Docs bridge built as part of onboarding | ✅ Built | `tasks/01` step 1 — `RepoOnboarder` runs `docs_bridge.build_index()` against the ephemeral clone automatically, no separate manual step |
+| 5 | A guided first run producing a real artifact | ❌ Not built | Opens a **Feature Dossier** (a slice of [vision/spec-ontology.md](../../../../vision/spec-ontology.md)) and runs the six built agents against it, ending on a Business Stakeholder go/no-go — see Verified Decision D5; `tasks/02` |
+| 6 | A checklist showing what is done and what is missing | ✅ Built | `tasks/01` steps 3–5 — per-step ☑/☐/⚠️ with counts and errors, persisted in `repo_connections.onboarding_state` |
+| 7 | Re-onboarding / re-indexing a stale repo | 🟡 Partial | The same "Onboard"/"Re-index" trigger re-runs cleanly (idempotent) and a webhook-triggered re-index is D6's design — but nothing yet calls it from `GitHubWebhookHandler`, and there is no staleness *indicator*. Implementation Plan step 9, not part of `tasks/01`/`tasks/02` |
 | 8 | Sample/demo repo for evaluation without connecting code | **Out of scope** | D4: not offered in-product by this spec. The `dotnet/eShop` fork stays a phase-0 dev fixture only |
 | 9 | Installing the VS Code extension as part of onboarding | ❌ Not built | Handoff into [07](../07-vscode-surface-parity/spec-plan.md) |
 | 10 | Marketplace/plugin publication | — | Out of scope — tracked in [status/plugin-packaging.md](../../../../status/plugin-packaging.md) |
@@ -192,16 +198,16 @@ persona. **No `Section`/correspondence/staleness graph** — that is the fuller
 | # | Step | Files touched | Done when |
 |---|---|---|---|
 | 0 | ~~Resolve the decisions below~~ | — | Done — see Verified Decisions and [ADR 0022](../../../../decisions/0022-feature-dossier-ratification-narrows-r3-for-onboarding-first-run.md) |
-| 1 | Onboarding as a job action | `agent_core/orchestrator.py` consumers, `agent_core/cli.py` | `agent-cli deploy` runs as an enqueued job, map generation using an isolated per-run `codebase-memory-mcp` instance (D2) |
-| 2 | Per-step progress persisted | `agent_monitoring/db_*.py` | Each step's status/count/error is readable |
-| 3 | Checklist endpoint | `agent_monitoring/api.py` | The table above responds |
-| 4 | Connect + checklist UI | `frontend/src/pages/` | A user connects a repo without a terminal |
-| 5 | Product-rules bootstrap or template, optional-with-warning | `agent_core/context/codebase_map.py` consumers, UI | A new org gets a starting rules file or an explicit skip; skipping never blocks (D3) |
-| 6 | `approvals` schema extension | `agent_monitoring/db_*.py` | `persona`, `decided_by` columns added; `feature_scope`/`feature_spec`/`test_coverage` gate types added; Tech Lead escalation gets its `persona` populated (D5, ADR 0022) |
-| 7 | Dossier open + agent sequencing | `agent_core/orchestrator.py`, `agent_monitoring/api.py` | Opening a dossier enqueues Product Understanding → Change Impact/Incident Learning → Feature Build in sequence against sections 01/03/12/11/10 (D5) |
-| 8 | Dossier + ratification UI | `frontend/src/pages/` | A user opens a dossier, sees section status, claims a persona slot, ratifies or rejects a gate, and reaches Business Stakeholder go/no-go |
-| 9 | Re-index on webhook push + manual, staleness indicator | `api.py`, existing `GitHubWebhookHandler`, UI | A push event triggers reindex; a user can force one; a stale map is visible before it silently degrades a score (D6) |
-| 10 | Next-steps handoffs (invite / extension / Slack) | UI | Links into [01](../01-accounts-orgs-and-repo-connections/spec-plan.md), [07](../07-vscode-surface-parity/spec-plan.md), [08](../08-notification-and-async-approval/spec-plan.md) |
+| 1 | ~~Onboarding as a job action~~ | `agent_core/agents/onboarding.py`, `agent_core/cli.py` | ✅ Done 2026-08-23 — a new ephemeral `RepoOnboarder`/`agent-cli onboard-repo` (not `agent-cli deploy` — see Contracts), map generation using an isolated per-run `codebase-memory-mcp` instance (D2) |
+| 2 | ~~Per-step progress persisted~~ | `agent_monitoring/migrations/versions/0006_onboarding_state.py`, `agent_monitoring/db_*.py` | ✅ Done 2026-08-24 — `repo_connections.onboarding_state` (JSON), each step's status/count/error is readable |
+| 3 | ~~Checklist endpoint~~ | `agent_monitoring/api.py` | ✅ Done 2026-08-24 — `GET /api/orgs/{id}/repos/{repo_id}/onboarding` |
+| 4 | ~~Connect + checklist UI~~ | `agent_monitoring/frontend/src/pages/Settings.tsx` | ✅ Done 2026-08-24 — connect form (from spec 01) paired with a polling checklist panel per repo row |
+| 5 | ~~Product-rules bootstrap or template, optional-with-warning~~ | `agent_monitoring/api.py`, `agent_core/agents/onboarding.py`, UI | ✅ Done 2026-08-24 — "start from a template" seeds `repo_connections.product_rules_override`, applied into the ephemeral clone on the next run; "skip" clears it; neither blocks (D3) |
+| 6 | `approvals` schema extension | `agent_monitoring/db_*.py`, `agent_monitoring/migrations/versions/0007_dossier_persona_gates.py` | ✅ Done 2026-08-24 — `persona` column added (`decided_by` was **not**: the existing `resolved_by` already records who resolved a gate, so a second column would be redundant); `feature_scope`/`feature_spec`/`test_coverage` gate types added; Tech Lead escalation (`code_correction_pr`) gets its `persona` populated (D5, ADR 0022) |
+| 7 | Dossier open + agent sequencing | `agent_core/cli.py::cmd_open_dossier`, `agent_monitoring/api.py`, `agent_monitoring/db_*.py` | ✅ Done 2026-08-24 — opening a dossier enqueues `agent-cli open-dossier`, which runs Product Understanding always and Change Impact/Incident Learning when a PR is given (the same sequence `cmd_impact` already runs); Feature Build is **looked up**, never re-invoked, from an existing successful `build` run for the PR |
+| 8 | ~~Dossier + ratification UI~~ | `frontend/src/pages/Dossier.tsx` | ✅ Done 2026-08-24 — a user opens a dossier, sees section status, claims a persona slot, ratifies or rejects a gate, and reaches Business Stakeholder go/no-go |
+| 9 | ~~Re-index on webhook push + manual, staleness indicator~~ | `api.py`, `GitHubWebhookHandler`, `migrations/versions/0008_reindex_staleness.py`, `Settings.tsx` | ✅ Done 2026-08-24 — a push event triggers reindex; a user can force one (`POST .../reindex`); a stale map is visible (`GET .../onboarding`'s `stale` flag) before it silently degrades a score (D6) |
+| 10 | ~~Next-steps handoffs (invite / extension / Slack)~~ | `frontend/src/pages/Dossier.tsx` | ✅ Done 2026-08-24 — links into [01](../01-accounts-orgs-and-repo-connections/spec-plan.md) (a working invite link); [07](../07-vscode-surface-parity/spec-plan.md)/[08](../08-notification-and-async-approval/spec-plan.md) stated as not yet available (both specs unbuilt) rather than linked |
 
 ---
 
@@ -236,14 +242,32 @@ persona. **No `Section`/correspondence/staleness graph** — that is the fuller
 
 ## Success Criteria
 
-- [ ] A new user goes from sign-up to a rendered agent report without opening a terminal
-- [ ] Every onboarding step's success, failure, or skip is visible on the checklist
-- [ ] Skipping product rules is allowed and its quality cost is stated
-- [ ] A stale codebase map is visible before it degrades a score
-- [ ] The web path calls the same onboarding code as `agent-cli deploy`
-- [ ] A user can open a Feature Dossier, watch sections 01/03/12/11/10 fill in as the six agents
-      run, claim a persona slot, and resolve every gate, ending on a Business Stakeholder go/no-go
-- [ ] No user outside the dossier flow is ever blocked by a persona check — R3 holds everywhere else
+- [x] A new user goes from sign-up to a rendered agent report without opening a terminal —
+      onboarding (connect → indexed → checklist) plus the Feature Dossier UI (`tasks/02`) close this
+      loop end to end — **done 2026-08-24**
+- [x] Every onboarding step's success, failure, or skip is visible on the checklist — **done, verified
+      live 2026-08-24** (`tasks/01`)
+- [x] Skipping product rules is allowed and its quality cost is stated — **done, verified live
+      2026-08-24** (`tasks/01` step 6)
+- [x] A stale codebase map is visible before it degrades a score — **done, verified live 2026-08-24**
+      (`tasks/02` Steps 8–9): `repo_connections.last_push_seen_at`/`last_reindexed_at`
+      (migration `0008`) drive a computed `stale` flag on `GET .../onboarding`, surfaced in Settings
+- [x] ~~The web path calls the same onboarding code as `agent-cli deploy`~~ — **superseded by a
+      corrected understanding recorded during `tasks/01` Step 1** (see Contracts § "No second
+      implementation of map/product-rules generation"): `agent-cli deploy` is Phase 0's guinea-pig
+      test-fixture pipeline (forks to the operator's account, injects a synthetic breaking change) and
+      running it against a real org's repo would be wrong, not just non-compliant with D1/D2. The
+      correct criterion, met: **the web path calls the same *reusable* functions `agent-cli deploy`
+      calls** (`generate_codebase_map`, `generate_product_constitution`'s target path convention),
+      via a new, narrowly-scoped ephemeral clone helper — not a second implementation of map/rules
+      generation, and not a duplicate of `deploy`'s fork/commit/breaking-change machinery
+- [x] A user can open a Feature Dossier, watch sections 01/03/12/11/10 fill in as the six agents
+      run, claim a persona slot, and resolve every gate, ending on a Business Stakeholder go/no-go —
+      **done and verified 2026-08-24** (`tasks/02` Steps 1–6 backend; Step 7 UI — `Dossier.tsx`,
+      typechecked, built, and exercised live against the real API sequence, though not click-tested
+      in a real browser — no way to drive one in this environment)
+- [x] No user outside the dossier flow is ever blocked by a persona check — R3 holds everywhere else —
+      **verified 2026-08-24** via grep (`tasks/02` Step 6)
 
 ---
 

@@ -3,8 +3,10 @@ import argparse
 import json
 import logging
 import os
+import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from typing import List, Tuple
 
@@ -169,18 +171,225 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
 
     Distinct from `deploy` — this never forks, never injects a synthetic breaking change,
     and holds nothing past the run. Not the code path used by Phase 0's guinea-pig setup.
+
+    When `--org-id`/`--connection-id` are set (the job-queue invocation from
+    `POST /api/orgs/{id}/repos/{repo_id}/onboard`), each step's outcome is persisted to
+    `repo_connections.onboarding_state` as it happens (Implementation Plan step 2 — the
+    checklist endpoint reads this same column). Plain standalone CLI use (no org/
+    connection) skips persistence and behaves as before.
     """
     onboarder = RepoOnboarder()
+    org_id = args.org_id
+    connection_id = args.connection_id
+    overall = {"status": "running", "steps": {}}
+
+    def persist() -> None:
+        if not (org_id and connection_id):
+            return
+        conn = monitoring_db.get_connection()
+        try:
+            monitoring_db.update_repo_connection_onboarding_state(
+                conn, org_id, connection_id, json.dumps(overall)
+            )
+        finally:
+            conn.close()
+
+    def on_progress(step: str, status: str, detail: dict) -> None:
+        overall["steps"][step] = {"status": status, **detail}
+        persist()
+
+    product_rules_override = None
+    if org_id and connection_id:
+        conn = monitoring_db.get_connection()
+        try:
+            connection = monitoring_db.get_repo_connection(conn, org_id, connection_id)
+        finally:
+            conn.close()
+        product_rules_override = connection.get("product_rules_override") if connection else None
+        persist()
+
     try:
-        result = onboarder.run(repo_url=args.repo_url, scan_root=args.scan_root)
+        result = onboarder.run(
+            repo_url=args.repo_url,
+            scan_root=args.scan_root,
+            product_rules_override=product_rules_override,
+            on_progress=on_progress,
+        )
     except Exception as exc:
+        overall["status"] = "failed"
+        overall["error"] = str(exc)
+        persist()
         print(f"error: {exc}", file=sys.stderr)
         return 1
+    overall["status"] = "succeeded"
+    persist()
+    if org_id and connection_id:
+        conn = monitoring_db.get_connection()
+        try:
+            monitoring_db.record_repo_connection_reindexed(conn, org_id, connection_id)
+        finally:
+            conn.close()
     print(json.dumps(
         {k: v for k, v in result.items() if k != "codebase_map"},
         indent=2,
     ))
     return 0
+
+
+def cmd_open_dossier(args: argparse.Namespace) -> int:
+    """Open a Feature Dossier (phase-d/06 task 02, D5/ADR 0022): ephemeral-clone the repo
+    (D1/D2 — no durable server copy, regenerated fresh each time, matching
+    `RepoOnboarder`), run Product Understanding always, and — only when a PR is given —
+    Incident Learning + Change Impact Analysis against its diff, exactly the sequence
+    `cmd_impact` already runs (Before-you-start #6: reuse the agents' entry points,
+    don't reimplement them). Section 10 (Feature Build test-run evidence) is never
+    re-run: Feature Build's own entry point (`agent-cli build`) requires an approved
+    Task File and is invoked by the normal six-agent loop elsewhere; this only looks up
+    a prior successful `build` run for the same PR. A repo with no PR yet still opens,
+    with sections 11/10 left in a real "waiting for a PR" partial state (Before-you-
+    start #7) rather than erroring.
+    """
+    org_id = args.org_id
+    dossier_id = args.dossier_id
+    pr_url = args.pr_url
+
+    def get_state() -> dict:
+        conn = monitoring_db.get_connection()
+        try:
+            return json.loads(monitoring_db.get_dossier(conn, org_id, dossier_id)["sections_json"])
+        finally:
+            conn.close()
+
+    def persist_state(state: dict) -> None:
+        conn = monitoring_db.get_connection()
+        try:
+            monitoring_db.update_dossier_sections(conn, org_id, dossier_id, state)
+        finally:
+            conn.close()
+
+    state = get_state()
+    onboarder = RepoOnboarder()
+    clone_dir = Path(tempfile.mkdtemp(prefix="dossier-clone-"))
+    home_override = Path(tempfile.mkdtemp(prefix="dossier-home-"))
+    try:
+        try:
+            onboarder._clone(args.repo_url, clone_dir)
+            onboarder._generate_map(clone_dir, args.scan_root, home_override)
+        except Exception as exc:
+            state = {k: "error" for k in state}
+            persist_state(state)
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+
+        modified_files: List[str] = []
+        diff = ""
+        pr_number = 0
+        repo_label = args.repo_url
+        if pr_url:
+            pr_ref = parse_pr_url(pr_url)
+            diff, modified_files, _pr_metadata = fetch_pr_diff(pr_ref, repo_path=clone_dir)
+            diff = truncate_diff(diff)
+            pr_number = pr_ref.number
+            repo_label = pr_ref.full_name
+
+        context = ContextBus(
+            git_diff=diff,
+            modified_files=modified_files,
+            metadata={"repo_root": str(clone_dir)},
+        )
+
+        # Product Understanding is deterministic (no LLM call) — safe to run even with
+        # zero modified files, drafting sections 01/03/12 against the repo as a whole.
+        ProductUnderstandingAgent().execute(context)
+        state["01"] = "pending_review"
+        state["03"] = "pending_review"
+        state["12"] = "pending_review"
+        persist_state(state)
+
+        run_record = start_run_record(
+            tenant_id=org_id,
+            repo=repo_label,
+            pr_number=pr_number,
+            action="open-dossier",
+            initiated_by=_resolve_initiated_by(args, clone_dir),
+        )
+        conn = monitoring_db.get_connection()
+        try:
+            monitoring_db.set_dossier_primary_run_id(conn, org_id, dossier_id, run_record.run_id)
+        finally:
+            conn.close()
+
+        if not modified_files:
+            state["11"] = "waiting_for_pr"
+            state["10"] = "waiting_for_pr"
+            persist_state(state)
+            finish_run_record(
+                run_record.run_id, status="succeeded", context=context,
+                report="No PR given: sections 01/03/12 drafted against the repo as a whole; 11/10 waiting for a PR.",
+            )
+            _open_dossier_scope_and_spec_gates(org_id, run_record.run_id)
+            print(json.dumps({"dossier_id": dossier_id, "run_id": run_record.run_id, "sections": state}, indent=2))
+            return 0
+
+        IncidentLearningAgent().execute(context)
+
+        config = load_config(clone_dir)
+        if not config_has_credentials(config):
+            state["11"] = "error"
+            persist_state(state)
+            finish_run_record(run_record.run_id, status="failed", context=context, error="LLM API key not found")
+            print("Error: LLM API key not found in environment or config files.", file=sys.stderr)
+            return 1
+
+        cia_agent = ChangeImpactAnalysisAgent(build_llm_client(load_config(clone_dir, agent="change_impact")))
+        cia_agent.execute(context)
+        state["11"] = "pending_review"
+        persist_state(state)
+
+        # Section 10's evidence: an existing, successful Feature Build run against this
+        # same PR — never re-invoked here (Before-you-start #6). Best-effort match on
+        # (org, action='build', pr_number): `runs.repo` isn't a consistent identifier
+        # across call sites (cmd_build stores just the clone dirname), so pr_number is
+        # the only reliable join key available without a schema change.
+        conn = monitoring_db.get_connection()
+        try:
+            build_runs = [
+                r for r in monitoring_db.list_runs(conn, org_id, status="succeeded", limit=200)
+                if r.get("action") == "build" and r.get("pr_number") == pr_number
+            ]
+        finally:
+            conn.close()
+        state["10"] = "pending_review" if build_runs else "waiting_for_build"
+        persist_state(state)
+
+        report = context.change_impact_report or "No change impact report generated."
+        finish_run_record(run_record.run_id, status="succeeded", context=context, report=report)
+
+        _open_dossier_scope_and_spec_gates(org_id, run_record.run_id)
+        if build_runs:
+            conn = monitoring_db.get_connection()
+            try:
+                monitoring_db.create_approval(conn, run_record.run_id, "test_coverage", pr_url, persona="qa_test_owner")
+            finally:
+                conn.close()
+
+        print(json.dumps({"dossier_id": dossier_id, "run_id": run_record.run_id, "sections": state}, indent=2))
+        return 0
+    finally:
+        shutil.rmtree(clone_dir, ignore_errors=True)
+        shutil.rmtree(home_override, ignore_errors=True)
+
+
+def _open_dossier_scope_and_spec_gates(org_id: str, run_id: str) -> None:
+    """The two gates always opened once Product Understanding has drafted 01/03
+    (Before-you-start #3): `feature_scope` (Business Stakeholder ratifies 01 at open —
+    D5's "bookending") and `feature_spec` (Product Manager ratifies 01 & 03)."""
+    conn = monitoring_db.get_connection()
+    try:
+        monitoring_db.create_approval(conn, run_id, "feature_scope", None, persona="business_stakeholder")
+        monitoring_db.create_approval(conn, run_id, "feature_spec", None, persona="product_manager")
+    finally:
+        conn.close()
 
 
 def cmd_impact(args: argparse.Namespace) -> int:
@@ -397,7 +606,9 @@ def cmd_correct(args: argparse.Namespace) -> int:
 
         conn = monitoring_db.get_connection()
         try:
-            monitoring_db.create_approval(conn, run_record.run_id, "code_correction_pr", result.pr_url)
+            monitoring_db.create_approval(
+                conn, run_record.run_id, "code_correction_pr", result.pr_url, persona="tech_lead"
+            )
         finally:
             conn.close()
         notify_approval_created("code_correction_pr", run_record.run_id, pr_url=result.pr_url)
@@ -944,7 +1155,30 @@ def main() -> int:
     )
     onboard_repo_parser.add_argument("--repo-url", required=True, help="Repository URL, e.g. https://github.com/org/repo")
     onboard_repo_parser.add_argument("--scan-root", default="src", help="Scan root inside the repository")
+    onboard_repo_parser.add_argument(
+        "--org-id", help="Org owning the repo connection (job-queue invocation only — persists per-step checklist state)"
+    )
+    onboard_repo_parser.add_argument(
+        "--connection-id", help="repo_connections.id to persist checklist state onto (job-queue invocation only)"
+    )
+    onboard_repo_parser.add_argument(
+        "--initiated-by", help="Actor who started this run (set by the job orchestrator)"
+    )
     onboard_repo_parser.set_defaults(func=cmd_onboard_repo)
+
+    open_dossier_parser = subparsers.add_parser(
+        "open-dossier",
+        help="Open a Feature Dossier: sequence Product Understanding / Change Impact / Incident Learning against an ephemeral clone (phase-d/06 task 02)",
+    )
+    open_dossier_parser.add_argument("--repo-url", required=True, help="Repository URL, e.g. https://github.com/org/repo")
+    open_dossier_parser.add_argument("--scan-root", default="src", help="Scan root inside the repository")
+    open_dossier_parser.add_argument("--org-id", required=True, help="Org owning the dossier")
+    open_dossier_parser.add_argument("--dossier-id", required=True, help="dossiers.id to persist section state onto")
+    open_dossier_parser.add_argument("--pr-url", help="GitHub PR URL to evidence sections 11/10 against (optional)")
+    open_dossier_parser.add_argument(
+        "--initiated-by", help="Actor who started this run (set by the job orchestrator)"
+    )
+    open_dossier_parser.set_defaults(func=cmd_open_dossier)
 
     impact_parser = subparsers.add_parser("impact", help="Change impact analysis on a local checkout (CI mode)")
     impact_parser.add_argument("--local", action="store_true", help="Local mode (diff vs HEAD)")

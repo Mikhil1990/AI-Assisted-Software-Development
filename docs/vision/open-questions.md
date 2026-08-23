@@ -198,9 +198,10 @@ not how a screen behaves, and no spec can settle them alone:
     a user who never signs in ([01](../constitution/specs/phase-d/01-accounts-orgs-and-repo-connections/spec-plan.md) D5).
     **Resolved 2026-08-23, see [ADR 0016](../decisions/0016-local-first-path-stays-independent-of-hosted-accounts.md):**
     the local-first plugin remains the product, fully independent — never becomes a free tier gated by
-    the hosted account model. The hosted web app is an optional layer on top. Whether the plugin becomes
-    a *fourth* named surface stays open ([07](../constitution/specs/phase-d/07-vscode-surface-parity/spec-plan.md) D5) —
-    this ADR answers the dependency question, not the naming question.
+    the hosted account model. The hosted web app is an optional layer on top. **The naming question is
+    now resolved too, 2026-08-24, see [ADR 0014](../decisions/0014-product-surfaces-as-one-platform-three-surfaces.md)'s
+    amendment:** the plugin does not become a fourth surface — it stays a separate distribution
+    ([07](../constitution/specs/phase-d/07-vscode-surface-parity/spec-plan.md) D5).
 19. **Is the eight-persona model still the product's spine, or was it an artifact of the
     dashboard-first framing?** [ADR 0003](../decisions/0003-persona-based-approval-routing.md) is
     Accepted and [product/dashboard-spec.md](../product/dashboard-spec.md) specs per-persona "must

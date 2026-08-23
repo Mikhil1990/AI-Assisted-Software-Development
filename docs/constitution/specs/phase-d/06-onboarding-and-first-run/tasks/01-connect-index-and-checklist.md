@@ -17,11 +17,11 @@ this task's job-action and checklist plumbing existing first.
 All decisions answered — see spec-plan.md § Verified Decisions D1–D4, D6. This task covers D1, D2,
 D3, D6. (D4 is "no demo repo" — nothing to build. D5's dossier work is task 02.)
 
-**Progress: Step 1 done and verified live (2026-08-23)** — see
-[phase-d-implementation-log.md](../../../../../status/phase-d-implementation-log.md) 2026-08-23 for
-the full account, including two findings that changed this task's approach mid-session (both
-recorded in this file's Before-you-start #1 and #2 below, and confirmed with the user before
-proceeding). **Steps 2–6 are not started.** Next session picks up at Step 2.
+**Progress: Steps 1–6 done and verified (2026-08-23/24)** — see
+[phase-d-implementation-log.md](../../../../../status/phase-d-implementation-log.md) for the full
+account of both sessions, including two findings that changed this task's approach mid-Step-1
+(recorded in this file's Before-you-start #1 and #2 below, confirmed with the user before
+proceeding). Task 01 is complete; next session picks up at [task 02](02-feature-dossier-and-ratification.md).
 
 ---
 
@@ -132,16 +132,40 @@ count, don't assume it still holds after specs 02–04.
 - [x] `agent-cli onboard-repo <url>` run against a real small repo leaves no durable clone or
       `codebase-memory-mcp` DB behind afterward — **verified live 2026-08-23** against the installed
       binary, isolated `.db` file confirmed and confirmed absent from the real `$HOME`'s store
-- [ ] `agent-cli deploy` (the existing Phase-0 command) is untouched — a quick local run against the
-      eShop fork still forks to the operator's account, injects the breaking change, and commits
-      exactly as before this task
-- [ ] `POST /api/orgs/{id}/repos/{repo_id}/onboard` enqueues a job and returns its id; the job appears
-      via the existing `GET /api/jobs/{id}` (or equivalent) with status transitioning
-      pending → running → succeeded/failed
-- [ ] `GET /api/orgs/{id}/repos/{repo_id}/onboarding` reflects each step's real status as the job
-      progresses — not all-or-nothing
-- [ ] A repo connected with no `product-rules.md` completes onboarding (does not block), and the
-      checklist shows the missing-rules warning
-- [ ] The template-seed action produces a starter file the next agent run's `ProductRules` picks up
-- [ ] `uv run pytest` passes at the pre-change baseline count or higher
-- [ ] `docs/status/backend-ui.md` and any `map/` rows for the new routes/columns are reconciled (A3/A4)
+- [x] `agent-cli deploy` (the existing Phase-0 command) is untouched — **verified 2026-08-24 by
+      diff**: `git diff` against `cmd_deploy` and `DeploymentAgent`/`bootstrap_repo.py`'s
+      fork/commit/breaking-change functions shows zero lines changed by this task. A live fork run
+      against the eShop fork needs `gh`/GitHub write credentials not available in this environment —
+      same constraint noted for Step 1's own verification
+- [x] `POST /api/orgs/{id}/repos/{repo_id}/onboard` enqueues a job and returns its id; the job appears
+      via the existing `GET /api/jobs/{id}` with status transitioning
+      pending → running → succeeded/failed — **verified live 2026-08-24** end-to-end against a real
+      local-mode server and a tiny fixture git repo
+- [x] `GET /api/orgs/{id}/repos/{repo_id}/onboarding` reflects each step's real status as the job
+      progresses — not all-or-nothing — **verified live 2026-08-24**: `repo_reachable`, `map_built`
+      (with counts), `product_rules` (`found: true/false`), `docs_bridge` (with counts) each update
+      independently as `agent-cli onboard-repo` progresses
+- [x] A repo connected with no `product-rules.md` completes onboarding (does not block), and the
+      checklist shows the missing-rules warning — **verified live 2026-08-24**: `status: "succeeded"`
+      with `product_rules: {found: false}`; the Settings UI renders "none found — start from a
+      template, or skip" and offers both actions, never disabling Onboard/Re-index
+- [x] The template-seed action produces a starter file the next agent run's `ProductRules` picks up —
+      **verified live 2026-08-24**: `POST .../product-rules {action: "template"}` sets
+      `product_rules_override`; the next `agent-cli onboard-repo` run writes it into the fresh
+      ephemeral clone at `constitution/product/product-rules.md` before map generation, and the
+      checklist's next `product_rules` step correctly reports `found: true`
+- [x] `uv run pytest` passes at the pre-change baseline count or higher — **77 passed**, unchanged
+      (no new tests added per K7 — not asked this session; existing 3 onboarding tests still pass
+      against the extended `RepoOnboarder`)
+- [x] `docs/status/backend-ui.md` and any `map/` rows for the new routes/columns are reconciled (A3/A4)
+      — see the 2026-08-24 implementation log entry for the full list of doc sections touched
+
+**Known pre-existing issue surfaced, not fixed (out of this task's scope):**
+`agent_monitoring/db_sqlite.py::init_db()` runs `alembic.command.upgrade(cfg, "head")` on *every*
+`get_connection()` call, and this is not thread-safe — two concurrent requests hitting the same
+`agent-cli serve` process can both enter `alembic`'s `EnvironmentContext` at once and one gets a
+`KeyError` in `alembic/util/langhelpers.py::_remove_proxy`, surfacing as a 500. Reproduced against an
+**existing, unrelated** route (`GET /api/orgs/{id}/members`, 5 concurrent `curl`s → 2×500) — this
+predates this task and is not something Step 1–6's changes introduced, but the checklist UI now fires
+one `GET .../onboarding` per connected repo row on page load, which will hit this more often in
+practice than before. Worth a follow-up spec/fix; out of scope here (no seam this task owns).

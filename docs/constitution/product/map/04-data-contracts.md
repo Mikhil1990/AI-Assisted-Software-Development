@@ -91,11 +91,30 @@ resolves)
 
 **`approvals`** — `id` PK · `run_id` → `runs` · `type` · `status` (default `pending`) · `pr_url` ·
 `reason` · `patch_data` (JSON blob, see §4) · `created_at` · `resolved_at` · `resolved_by` (added by
-revision `0005`, nullable text, phase-d/03 D6 — no paired `persona` column; set by
+revision `0005`, nullable text, phase-d/03 D6; set by
 `approve_approval`/`reject_approval`/`_approve_patch_approval`, all three threaded from the
-resolving `identity.email`) · `tenant_id` (added by revision `0003`, `NOT NULL`, backfilled from the
-parent run — set at insert time by `create_approval`/`create_patch_approval`, which look up the
-run's `tenant_id` themselves rather than taking it as a caller-supplied argument)
+resolving `identity.email` — continues to be the record of *who* resolved a gate for every type,
+including the four persona-labeled ones below; no separate `decided_by` column was added, per
+phase-d/06 task 02's Before-you-start #2) · `persona` (added by revision `0007`, nullable text,
+[ADR 0022](../../../decisions/0022-feature-dossier-ratification-narrows-r3-for-onboarding-first-run.md) —
+populated only on `code_correction_pr` (`tech_lead`) and the three dossier gate types
+`feature_scope`/`feature_spec`/`test_coverage` (`business_stakeholder`/`product_manager`/
+`qa_test_owner`); `NULL` on every other type) · `tenant_id` (added by revision `0003`, `NOT NULL`,
+backfilled from the parent run — set at insert time by `create_approval`/`create_patch_approval`,
+which look up the run's `tenant_id` themselves rather than taking it as a caller-supplied argument)
+
+**`dossiers`** (added by revision `0007`, phase-d/06 task 02, D5) — `id` PK · `tenant_id`
+(`NOT NULL`) · `repo_connection_id` → `repo_connections` · `pr_url` (nullable) · `status`
+(`open` → `closed`, default `open`) · `primary_run_id` → `runs` (nullable — set once
+`cmd_open_dossier`'s Product Understanding/Change Impact/Incident Learning sequencing job has
+actually started a run; `NULL` while the job is still queued) · `sections_json` (JSON text, five
+fixed keys `01`/`03`/`12`/`11`/`10` per D5's arc42-section scope, each `unstarted` →
+`drafted`/`pending_review` → `ratified`, or the partial states `waiting_for_pr`/`waiting_for_build`
+when there's no PR yet or no matching Feature Build run found) · `claims_json` (JSON text,
+`{persona: user_id}` — self-service claims, ADR 0022; a value may repeat across personas for the
+solo-onboarding case) · `opened_at` · `closed_at` (nullable). Not a `Section`/correspondence-graph
+table — D5 explicitly excludes that fuller [vision/spec-ontology.md](../../../vision/spec-ontology.md)
+mechanism; five known, fixed sections live as JSON, not a generic entity table.
 
 **`jobs`** — `job_id` PK · `tenant_id` (`NOT NULL`, **no default** as of revision `0003` — D10;
 `create_job`'s Python-level `tenant_id="local"` default is gone too, replaced by a required `org_id`
@@ -125,7 +144,17 @@ and `tenant_id`
   `default_branch` · `cache_mode` (`customer_vpc` \| `our_pods`) · `cache_config` (a
   `agent_core/secrets.py::SecretResolver` reference, never a plaintext credential — no
   `access_token` column, the shape [ADR 0015](../../../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md)
-  rejected) · `created_at` · `last_verified_at`
+  rejected) · `created_at` · `last_verified_at` · `onboarding_state` (JSON text, added by revision
+  `0006` — phase-d/06 task 01: `{"status": ..., "steps": {step_name: {"status", "error"?, ...
+  counts}}}`, one blob rather than a column per checklist step, matching `context_snapshots`'
+  existing structured-JSON-in-text convention) · `product_rules_override` (text, added by revision
+  `0006` — a user-accepted starter `product-rules.md` body, applied into the ephemeral clone before
+  map generation on the *next* onboarding/reindex run; there is no durable clone to write it into
+  now, D1/D2) · `last_push_seen_at`, `last_reindexed_at` (text timestamps, added by revision `0008`
+  — phase-d/06 task 02, Steps 8-9: stamped by `GitHubWebhookHandler`'s push-event branch and by
+  `cmd_onboard_repo` on success respectively; `GET .../onboarding` derives a `stale` boolean from
+  the two — `last_push_seen_at` set and newer than (or `last_reindexed_at` still null) — no separate
+  scoring column, per D6's "no scheduled cron" / this task's "no new scoring mechanism" instruction)
 
 - **`org_agent_settings`** — `(org_id, agent_name)` composite PK → `orgs` · `enabled` (bool) ·
   `updated_by` · `updated_at`. Added by revision `0004` (Phase D spec 02 — agent registry &

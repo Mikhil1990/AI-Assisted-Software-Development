@@ -61,6 +61,17 @@ class GitHubWebhookHandler:
             return {"status": "error", "message": "Invalid JSON"}
 
         action = event_data.get("action")
+
+        # A GitHub push payload carries no `action` field (that's a PR-event thing) but
+        # always has `ref`/`commits` — phase-d/06 task 02 Step 8: this handler is the one
+        # place both the Model B PR pipeline below *and* Phase D's onboarded-repo re-index
+        # are triggered from a webhook delivery, per Before-you-start #8 ("extend the
+        # handler, don't fork per-adapter logic"). Independent of Model A/B tenant
+        # registry lookups — a repo can be a Phase D `repo_connections` row, a Model B
+        # tenant, both, or neither.
+        if action is None and "commits" in event_data and str(event_data.get("ref", "")).startswith("refs/heads/"):
+            return self._handle_push(event_data)
+
         if action not in ("opened", "synchronize", "reopened"):
             logger.info("Ignoring non-PR trigger action: %s", action)
             return {"status": "ignored", "message": f"Action '{action}' ignored"}
@@ -192,6 +203,62 @@ class GitHubWebhookHandler:
         if installation_id is not None:
             return self.tenant_registry.lookup_by_installation(installation_id)
         return None
+
+    def _handle_push(self, event_data: Dict[str, Any]) -> Dict[str, Any]:
+        """Phase D spec 06's D6 staleness policy: "re-index on webhook push, plus
+        manual — no scheduled cron." A push carries no org_id, so matching goes by
+        `remote_url` against every plausible URL form for the pushed repo
+        (`agent_monitoring.db.find_repo_connections_by_remote_url`) rather than the
+        tenant registry, which is Model B-specific and unrelated to Phase D's
+        `repo_connections` table. Every matching connection (there can be more than one,
+        e.g. the same GitHub repo connected from two orgs) gets `last_push_seen_at`
+        stamped and a reindex job enqueued — reuses the exact `onboard-repo` job shape
+        `agent_monitoring/api.py::_enqueue_reindex_job` creates, so the checklist/
+        onboarding_state persistence path (`agent_core/cli.py::cmd_onboard_repo`) doesn't
+        need to know its trigger was a webhook rather than a button."""
+        repo = event_data.get("repository", {})
+        repo_full_name = repo.get("full_name", "")
+        if not repo_full_name:
+            return {"status": "error", "message": "Missing repository in push payload"}
+
+        from agent_monitoring import db as monitoring_db
+
+        candidates = [
+            f"https://github.com/{repo_full_name}",
+            f"https://github.com/{repo_full_name}.git",
+            f"git@github.com:{repo_full_name}.git",
+        ]
+        conn = monitoring_db.get_connection()
+        try:
+            matches = monitoring_db.find_repo_connections_by_remote_url(conn, candidates)
+            reindexed = []
+            for connection in matches:
+                org_id = connection["org_id"]
+                connection_id = connection["id"]
+                monitoring_db.record_repo_connection_push_seen(conn, org_id, connection_id)
+                job_id = monitoring_db.create_job(
+                    conn,
+                    org_id,
+                    action="onboard-repo",
+                    args_json=json.dumps({
+                        "argv": [
+                            "--repo-url", connection["remote_url"],
+                            "--scan-root", "src",
+                            "--org-id", org_id,
+                            "--connection-id", connection_id,
+                        ]
+                    }),
+                    initiated_by="github-webhook",
+                )
+                reindexed.append({"org_id": org_id, "repo_connection_id": connection_id, "job_id": job_id})
+        finally:
+            conn.close()
+
+        if not reindexed:
+            logger.info("Push for %s matched no connected repo_connections — nothing to reindex", repo_full_name)
+            return {"status": "ignored", "message": f"No repo_connections match '{repo_full_name}'"}
+
+        return {"status": "success", "message": f"Reindex queued for {repo_full_name}", "details": {"reindexed": reindexed}}
 
 
 # --- Azure Functions v2 (Python programming model) HTTP entry point ---
