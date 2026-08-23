@@ -70,8 +70,13 @@ Untyped by design, which makes it the easiest thing to break. Known keys:
 
 ## 3. Relational schema
 
-`agent_monitoring/db_sqlite.py::init_db` (mirrored in `db_postgres.py`). **No migration
-framework** — v1 changes are additive columns only.
+`agent_monitoring/db_sqlite.py::init_db` (mirrored in `db_postgres.py`). **Alembic owns the
+schema** (`agent_monitoring/migrations/`, `alembic.ini` at repo root — [ADR 0019](../../../decisions/0019-alembic-is-the-schema-change-mechanism-for-both-backends.md)).
+`init_db` upgrades to head rather than authoring DDL; a pre-Alembic database is detected and
+stamped at `0001_baseline` rather than re-run. `alembic` lives in the `monitoring` extra, imported
+lazily inside `init_db` so the base install (`agent-cli` with no extras) stays import-clean
+([ADR 0016](../../../decisions/0016-local-first-path-stays-independent-of-hosted-accounts.md)).
+Schema changes are now revisions, one per logical change, never edits to `init_db`.
 
 **`runs`** — `run_id` PK · `tenant_id` · `repo` · `pr_number` · `action` · `deployment_model` ·
 `status` · `started_at` · `completed_at` · `error` · `report_chars` · `comment_action`

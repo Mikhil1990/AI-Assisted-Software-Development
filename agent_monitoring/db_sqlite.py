@@ -14,6 +14,9 @@ from typing import List, Optional
 from agent_monitoring.history import AgentRunRecord
 
 DEFAULT_DB_PATH = Path(__file__).resolve().parent.parent / "data" / "agent_monitoring.db"
+_MIGRATIONS_DIR = Path(__file__).resolve().parent / "migrations"
+_ALEMBIC_INI = Path(__file__).resolve().parent.parent / "alembic.ini"
+_BASELINE_REVISION = "0001_baseline"
 
 
 def resolve_db_path(path: Optional[Path] = None) -> Path:
@@ -23,72 +26,39 @@ def resolve_db_path(path: Optional[Path] = None) -> Path:
     return Path(env_path) if env_path else DEFAULT_DB_PATH
 
 
+def _alembic_config(sqlalchemy_url: str):
+    from alembic.config import Config
+
+    cfg = Config(str(_ALEMBIC_INI))
+    cfg.set_main_option("script_location", str(_MIGRATIONS_DIR))
+    cfg.set_main_option("sqlalchemy.url", sqlalchemy_url)
+    return cfg
+
+
 def init_db(conn: sqlite3.Connection) -> None:
-    """Create tables if they don't exist. No migration framework for v1 —
-    single SQLite file, single tenant; schema changes are additive columns."""
-    conn.execute(
-        """
-        CREATE TABLE IF NOT EXISTS runs (
-            run_id TEXT PRIMARY KEY,
-            tenant_id TEXT,
-            repo TEXT,
-            pr_number INTEGER,
-            action TEXT,
-            deployment_model TEXT,
-            status TEXT,
-            started_at TEXT,
-            completed_at TEXT,
-            error TEXT,
-            report_chars INTEGER,
-            comment_action TEXT
-        )
-        """
-    )
-    conn.execute(
-        """
-        CREATE TABLE IF NOT EXISTS context_snapshots (
-            run_id TEXT PRIMARY KEY REFERENCES runs(run_id),
-            context_json TEXT NOT NULL,
-            created_at TEXT NOT NULL
-        )
-        """
-    )
-    conn.execute(
-        """
-        CREATE TABLE IF NOT EXISTS approvals (
-            id TEXT PRIMARY KEY,
-            run_id TEXT REFERENCES runs(run_id),
-            type TEXT NOT NULL,
-            status TEXT NOT NULL DEFAULT 'pending',
-            pr_url TEXT,
-            reason TEXT,
-            patch_data TEXT,
-            created_at TEXT NOT NULL,
-            resolved_at TEXT
-        )
-        """
-    )
-    conn.execute(
-        """
-        CREATE TABLE IF NOT EXISTS jobs (
-            job_id TEXT PRIMARY KEY,
-            tenant_id TEXT NOT NULL DEFAULT 'local',
-            action TEXT NOT NULL,
-            args_json TEXT NOT NULL,
-            status TEXT NOT NULL DEFAULT 'queued',
-            priority INTEGER NOT NULL DEFAULT 0,
-            timeout_seconds INTEGER NOT NULL DEFAULT 1800,
-            run_id TEXT REFERENCES runs(run_id),
-            pid INTEGER,
-            error TEXT,
-            submitted_at TEXT NOT NULL,
-            started_at TEXT,
-            completed_at TEXT
-        )
-        """
-    )
-    conn.execute("CREATE INDEX IF NOT EXISTS idx_jobs_status ON jobs(status)")
-    conn.execute("CREATE INDEX IF NOT EXISTS idx_jobs_tenant ON jobs(tenant_id)")
+    """Bring the schema to the current Alembic head (agent_monitoring/migrations/,
+    ADR 0019). A database that already has the pre-Alembic tables but no
+    alembic_version table is stamped at 0001_baseline instead of re-running its
+    CREATE TABLE ops — adoption must not touch an existing deployment's data.
+
+    Imports alembic lazily: this module is imported eagerly by agent_core/cli.py
+    via agent_monitoring/db.py, and alembic lives in the `monitoring` extra, not
+    the base install (ADR 0016) — a top-level import here would break `agent-cli`
+    for anyone without that extra."""
+    from alembic import command
+
+    db_path = conn.execute("PRAGMA database_list").fetchone()[2]
+    cfg = _alembic_config(f"sqlite:///{db_path}")
+    existing_tables = {
+        row[0]
+        for row in conn.execute(
+            "SELECT name FROM sqlite_master WHERE type = 'table'"
+        ).fetchall()
+    }
+    if "alembic_version" not in existing_tables and "runs" in existing_tables:
+        command.stamp(cfg, _BASELINE_REVISION)
+    else:
+        command.upgrade(cfg, "head")
     conn.commit()
 
 

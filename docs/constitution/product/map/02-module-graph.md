@@ -78,6 +78,9 @@ The blast-radius ranking to consult before editing. "Seam" = an ADR is required
 | `claude_plugin/` | not a Python package | talks to the platform **only** through the `agent-cli` command line |
 | `vscode_extension/`, `agent_monitoring/frontend/` | npm, separate lockfiles | talk over the CLI / HTTP API only |
 
-Optional-extra edges: `monitoring` → FastAPI/uvicorn/jinja2 · `supabase` → psycopg ·
+Optional-extra edges: `monitoring` → FastAPI/uvicorn/jinja2/alembic · `supabase` → psycopg ·
 `{aws,gcp,azure}-secrets` → that cloud's SDK · `dev` → pytest/httpx. **Code behind an extra must
-degrade, not crash, when the extra is absent.**
+degrade, not crash, when the extra is absent.** `db_sqlite.py`/`db_postgres.py::init_db` import
+`alembic` lazily (inside the function, not at module top) for exactly this reason — both modules
+are imported eagerly via `db.py` from `cli.py`, which must stay importable with only the base
+install.

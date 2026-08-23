@@ -24,6 +24,10 @@ except ImportError:  # pragma: no cover - only exercised without the 'supabase' 
     psycopg = None
     dict_row = None
 
+_MIGRATIONS_DIR = Path(__file__).resolve().parent / "migrations"
+_ALEMBIC_INI = Path(__file__).resolve().parent.parent / "alembic.ini"
+_BASELINE_REVISION = "0001_baseline"
+
 
 def _dsn() -> str:
     dsn = os.environ.get("SUPABASE_DB_URL") or os.environ.get("DATABASE_URL")
@@ -36,75 +40,42 @@ def _dsn() -> str:
     return dsn
 
 
+def _sqlalchemy_url(dsn: str) -> str:
+    """SQLAlchemy needs the psycopg3 driver named explicitly; the plain
+    postgres(ql):// scheme defaults to psycopg2, which this project doesn't install."""
+    for prefix in ("postgresql://", "postgres://"):
+        if dsn.startswith(prefix):
+            return "postgresql+psycopg://" + dsn[len(prefix):]
+    return dsn
+
+
+def _alembic_config(sqlalchemy_url: str):
+    from alembic.config import Config
+
+    cfg = Config(str(_ALEMBIC_INI))
+    cfg.set_main_option("script_location", str(_MIGRATIONS_DIR))
+    cfg.set_main_option("sqlalchemy.url", sqlalchemy_url)
+    return cfg
+
+
 def init_db(conn) -> None:
-    """Create tables if they don't exist. Same additive-only philosophy as the SQLite
-    schema — no migration framework, CREATE TABLE IF NOT EXISTS only, columns match
-    db_sqlite.py's schema so a context/approval row means the same thing in either
-    backend."""
+    """Bring the schema to the current Alembic head (agent_monitoring/migrations/,
+    ADR 0019) — mirrors db_sqlite.py::init_db(). A database that already has the
+    pre-Alembic tables but no alembic_version table is stamped at 0001_baseline
+    instead of re-running its CREATE TABLE ops.
+
+    Imports alembic lazily, mirroring db_sqlite.py: alembic lives in the
+    `monitoring` extra, not the base install (ADR 0016)."""
+    from alembic import command
+
+    cfg = _alembic_config(_sqlalchemy_url(_dsn()))
     with conn.cursor() as cur:
-        cur.execute(
-            """
-            CREATE TABLE IF NOT EXISTS runs (
-                run_id TEXT PRIMARY KEY,
-                tenant_id TEXT,
-                repo TEXT,
-                pr_number INTEGER,
-                action TEXT,
-                deployment_model TEXT,
-                status TEXT,
-                started_at TEXT,
-                completed_at TEXT,
-                error TEXT,
-                report_chars INTEGER,
-                comment_action TEXT
-            )
-            """
-        )
-        cur.execute(
-            """
-            CREATE TABLE IF NOT EXISTS context_snapshots (
-                run_id TEXT PRIMARY KEY REFERENCES runs(run_id),
-                context_json TEXT NOT NULL,
-                created_at TEXT NOT NULL
-            )
-            """
-        )
-        cur.execute(
-            """
-            CREATE TABLE IF NOT EXISTS approvals (
-                id TEXT PRIMARY KEY,
-                run_id TEXT REFERENCES runs(run_id),
-                type TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'pending',
-                pr_url TEXT,
-                reason TEXT,
-                patch_data TEXT,
-                created_at TEXT NOT NULL,
-                resolved_at TEXT
-            )
-            """
-        )
-        cur.execute(
-            """
-            CREATE TABLE IF NOT EXISTS jobs (
-                job_id TEXT PRIMARY KEY,
-                tenant_id TEXT NOT NULL DEFAULT 'local',
-                action TEXT NOT NULL,
-                args_json TEXT NOT NULL,
-                status TEXT NOT NULL DEFAULT 'queued',
-                priority INTEGER NOT NULL DEFAULT 0,
-                timeout_seconds INTEGER NOT NULL DEFAULT 1800,
-                run_id TEXT REFERENCES runs(run_id),
-                pid INTEGER,
-                error TEXT,
-                submitted_at TEXT NOT NULL,
-                started_at TEXT,
-                completed_at TEXT
-            )
-            """
-        )
-        cur.execute("CREATE INDEX IF NOT EXISTS idx_jobs_status ON jobs(status)")
-        cur.execute("CREATE INDEX IF NOT EXISTS idx_jobs_tenant ON jobs(tenant_id)")
+        cur.execute("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")
+        existing_tables = {row["tablename"] for row in cur.fetchall()}
+    if "alembic_version" not in existing_tables and "runs" in existing_tables:
+        command.stamp(cfg, _BASELINE_REVISION)
+    else:
+        command.upgrade(cfg, "head")
     conn.commit()
 
 

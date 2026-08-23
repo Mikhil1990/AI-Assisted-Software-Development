@@ -1,42 +1,277 @@
-# CLAUDE.md
+# CLAUDE.md — how a session runs here
 
 Agent-platform monorepo: a six-agent SDLC loop shipped as a Claude Code plugin, plus a
 monitoring/HITL backend. Python (`uv`), FastAPI, SQLite-or-Postgres, React/Vite SPA.
 
-## State of the world (2026-08-22 — don't re-derive this by reading the ledger)
+**This file is the entry point for every session.** It does not restate the docs — it routes you
+into them and names the process you must follow. Read §1, pick your lane, then follow that lane's
+document. Improvising a process instead of following one is the failure this file exists to stop.
 
-- **Six-agent closed loop, all code-complete:** Product Understanding → Change Impact →
-  Incident Learning → Code Correction → Feature Planning → Feature Build
-  (`agent_core/agents/`). Six matching skills in `claude_plugin/skills/` (plugin 0.4.0,
-  `claude plugin validate --strict` passes). `change-impact`/`code-correction`/
-  `feature-planning`/`feature-build` run natively in the calling session using deterministic
-  no-LLM CLI helpers (`agent-cli context`, `plan-context`, `apply-patch`).
-- **Also built:** Phase B v1 (run history + approval inbox + pre-apply HITL gate) and the
-  React SPA at `/app`; Postgres/Supabase backend router; Azure/GCP/AWS webhook adapters over
-  one cloud-agnostic `GitHubWebhookHandler`; job queue/orchestrator; sandboxed test runner;
-  secret resolver; VS Code extension; Confluence/Notion/Slack connectors.
-- **Product surfaces (Phase D, specced 2026-08-23, not built):** the web UI + VS Code extension
-  are now specified as **one platform, three surfaces** (hosted web, IDE, notifications) —
-  [ADR 0014](docs/decisions/0014-product-surfaces-as-one-platform-three-surfaces.md), nine specs
-  under `docs/constitution/specs/phase-d/`, sequenced **ahead of Phases 2–4**. Phase D owns the
-  dashboard-auth blocker. All nine root decisions are answered (ADRs 0015–0018).
-  **Spec 01 (accounts/orgs/repo connections) is decision-complete and buildable** — D1–D11 resolved,
-  three `tasks/` files written against the resolved text, plus ADR 0019 (Alembic owns the schema;
-  `init_db` stops authoring DDL) and ADR 0020 (HttpOnly cookie for web, revocable bearer PAT for the
-  IDE). **Specs 02–09 are not buildable** — 3–6 spec-local decisions each, no `tasks/`. ADRs are now
-  0001–0020.
-- **Not built:** plugin never published; nothing auto-submits to the job queue; ticketing
-  (Jira/ADO/Linear); live incident ingestion (PagerDuty/Sentry); RBAC/multi-tenant;
-  Fireworks-vs-Claude side-by-side evals; GCP/AWS deploy packaging of the local package.
-- **Codebase graph (2026-08-22):** one engine, not two. `codebase-memory-mcp` indexes the repo;
-  `scripts/codebase_memory_to_codebase_map.py` projects that graph into `codebase-map.json`
-  (the input every deterministic score uses). graphify is deleted — ADR 0010.
-- **Seams to respect:** every agent depends on the `LLMClient` protocol
-  (`agent_core/models/client.py`), never a concrete client — provider choice is config-only
-  (`agent_core/cli_config.py::load_config`, per-agent overrides supported). Storage swaps the
-  same way via `agent_monitoring/db.py`. No agent logic may assume the `claude` CLI is present.
+---
 
-## Where the answer lives (route here before searching)
+## 1. Start here — classify the session before doing anything
+
+| The request is… | Lane | Follow |
+|---|---|---|
+| Build or finish a spec under `docs/constitution/specs/` | **Spec lane** | §2 — check A-vs-B first, it is one `ls` |
+| A change to source (`agent_core/`, `agent_monitoring/`, `cloud_deployment/`, `claude_plugin/`, `vscode_extension/`, `scripts/`) that is *not* part of a scheduled spec | **Code lane** | `/tech-change` → §4 |
+| A change of intent — scope, priority, who approves, what's true today | **Docs lane** | `/product-change` → §4 |
+| A question about the system | **Answer lane** | §6 routing table; graph first, doc slab second |
+
+Whichever lane you are in, the Product Constitution (§3) and the guardrails bind you. Load them
+before you write anything.
+
+**The three universal rules, before any lane:**
+
+1. **Never generate code in a discovery or synthesis session** (N17). Those end at questions and specs.
+2. **For ambiguous requests: questions, not code** (`99-execution-enforcement.md`). Ambiguity is a
+   trigger to stop and ask, not to pick the likely branch.
+3. **Verify with external signal, never self-report** (§5). A checkpoint is not done because you
+   believe it is.
+
+---
+
+## 2. The spec lane — the main way work happens here
+
+All planned work is specified as one **spec plan** per shippable capability under
+`docs/constitution/specs/<phase>/<NN-slug>/`, with `tasks/` files for the executable steps. Index:
+[specs/README.md](docs/constitution/specs/README.md).
+
+**The session unit is one task file — not one spec.** Never more than one spec in a session, but a
+spec is normally several sessions, and a task file may itself be split when its spec says so
+(phase-d/01's task 01 is explicitly **two** sessions: Alembic adoption first, verified against the
+baseline, *then* tables + scoping). Sizing a session to a whole spec is how a session ends with code
+written and docs unreconciled. If the task file's Steps plainly exceed what you can implement *and
+verify* in one sitting, say so at the start and propose the split — do not start and hope.
+
+**The one thing this file cannot tell you is which spec and task you are on.** The user names it; if
+they haven't, ask before reading anything else.
+
+### 2.1 Decide which kind of session this is — do this first
+
+A spec session is one of exactly two kinds, and the spec itself tells you which. Check before
+anything else; it is one `ls` and one `sed`:
+
+```bash
+ls docs/constitution/specs/<PHASE>/<SPEC-DIR>/tasks/ 2>/dev/null
+sed -n '1,12p' docs/constitution/specs/<PHASE>/<SPEC-DIR>/spec-plan.md   # the Status line
+```
+
+| The spec has… | The session is | It ends with |
+|---|---|---|
+| `tasks/` files **and** a Status line saying decisions are closed | **Mode B — Implementation** (§2.3) | code, verified per checkpoint, a dated status entry, log appended |
+| no `tasks/`, or open rows in its *Decisions Required Before Implementation* table | **Mode A — Decision & Task Synthesis** (§2.2) | ADRs / Verified Decisions and `tasks/` files — **no code** |
+
+**Running Mode B against a spec with open decisions is the known failure mode**: the model answers
+them silently and encodes the guess. If the two checks disagree, treat the spec as not buildable.
+
+§2.2 and §2.3 below are the whole process — there is no separate prompt file to paste from, and you
+do not need one. `docs/constitution/coding-tool-prompt.md` holds only the four product-neutral modes
+these two map onto; **do not re-inline spec content into it, and do not write a per-spec prompt.**
+
+### 2.2 Mode A — a decision session (spec not yet buildable)
+
+Constitutional **Synthesis Mode** (`coding-tool-prompt.md` §2). Scope is that one spec's decisions
+and task files; no implementation code.
+
+- Read the spec plan in full (§*Decisions Required* is the worklist, §*Verified Decisions* is what is
+  already closed), the phase's `decisions-required.md`, `90-spec-synthesizer.md`,
+  `99-execution-enforcement.md`, the last two entries of `docs/status/direction-wedge.md`, and every
+  ADR the spec links. **A decision already carried by an ADR is closed — do not re-ask it.**
+- **Interrogate progressively, grounded in repository evidence.** No questionnaire dumps. Reuse prior
+  answers, challenge contradictions, name the option you recommend and why.
+- **Record each answer where §*Recording answers* says it goes**: a product-shape answer becomes a new
+  ADR in `docs/decisions/` (next free number); an implementation-shape answer strikes its row from
+  *Decisions Required* and is restated in *Verified Decisions*. Then update the register's counts and
+  add a dated line to `docs/status/direction-wedge.md`.
+- **Only once no decision rows remain**, write `tasks/` files in dependency order, each with a
+  **⚠️ Before you start** block, explicit **Steps**, and **measurable Evaluation Criteria** (exact
+  counts, structural properties, named commands and expected output). Phase D spec 01's three task
+  files are the template.
+- **A task file states what was decided; it never re-opens it.** Never phrase a settled decision as a
+  fork ("either use the migration tool that was chosen, or a one-off script") — offering a coding
+  model the cheap branch of a closed decision guarantees the cheap branch. That is precisely how
+  spec 01's first task draft failed.
+- Finish by flipping the spec's **Status** line to *decisions closed <date>; ready to schedule* and
+  adding its §*Start here* table. **Stop. Do not implement.**
+
+**Open the session by telling the user** which decisions this spec still has open, which of them you
+can close from existing ADRs or repo evidence without asking, and which genuinely need their answer.
+
+### 2.3 Mode B — an implementation session (spec is decision-complete)
+
+Constitutional **Implementation Mode** (`coding-tool-prompt.md` §3).
+
+1. Read, before any code: the spec plan's **§Start here** and **§Review Notes** (the Review Notes name
+   the regressions that pass a naive reading of the success criteria — read them now, not at review
+   time); the **task file** for the step you're on, starting with its **⚠️ Before you start** block;
+   the last two entries of `docs/status/direction-wedge.md`.
+2. Read `docs/status/<phase>-implementation-log.md` (create it if absent) for what is already done. It
+   is the source of truth for progress — **append a dated entry after each completed step, never
+   rewrite an earlier one.**
+3. **Record the test baseline before your first edit**: `uv sync --extra dev --extra monitoring && uv
+   run pytest`. The spec's §Start here names the count expected at close-out (phase-d/01: **81
+   passed**, 2026-08-23). If yours differs, say so before starting rather than absorbing it.
+4. Implement in **small, testable segments matching the spec's checkpoints** — no monolithic dumps.
+5. **Verify each checkpoint as you finish it** against the task file's Evaluation Criteria, with real
+   signals (tests, linters, exit codes, terminal output). Do not start the next step until the
+   current one's criteria are met.
+6. **A closed decision is not a choice.** A struck-through *Decisions Required* row is closed; the
+   rejected alternative is named in the linked ADR. Never re-open one, never take the cheaper branch.
+7. **A seam requires an ADR** (§3.2 K1) — stop and raise it rather than editing through.
+8. **Close the loop before the session ends** (§9): the dated `docs/status/` entry `/tech-change`
+   requires, the implementation-log entry (§2.3.1), and — when the spec's last task is done — its
+   Status line.
+9. **Report honestly.** If an acceptance criterion could not be verified, say which and why — in the
+   implementation log as well as to the user.
+
+**Open the session by telling the user** which step is next according to the implementation log, what
+its task file's Before-you-start block asks you to settle, and what you need from them before you
+begin. If the work leads into another spec, stop and say so — answering another spec's open decisions
+in passing is the failure this lane is built to prevent.
+
+**Stopping mid-task is normal; stopping badly is not.** Finish the step you are on to its criteria,
+do not begin a step you cannot verify in the room you have left, and close the loop (§9) for the work
+you did — a session that ends with unreconciled docs has to be re-derived by the next one. Then write
+the hand-off.
+
+### 2.3.1 The implementation log — what an entry must contain
+
+`docs/status/<phase>-implementation-log.md` is the only thing carrying state between sessions, so an
+entry is written for a reader who has none. **Append; never rewrite an earlier entry.** Each one:
+
+- **Date, spec, task file, and which Steps** of it are now done — by number, not by description.
+- **Evaluation criteria: which are met and verified, and by what signal** (the command and its real
+  output). Any criterion **not** verified, named individually, with why.
+- **Test count before and after** (`uv run pytest`), so the next session inherits a true baseline
+  rather than the one the spec recorded at close-out.
+- **Files touched**, and any doc section reconciled or `map/` row updated.
+- **Anything the user decided during the session** — plus where it was recorded (an ADR or the spec's
+  *Verified Decisions*). A decision that lives only in the log is lost.
+- **Exactly where the next session starts**, and what it must settle first.
+
+### 2.4 Where the spec lane stands (2026-08-23)
+
+Phase D is sequenced **ahead of Phases 2–4** ([ADR 0014](docs/decisions/0014-product-surfaces-as-one-platform-three-surfaces.md));
+it owns the dashboard-auth blocker. All nine root decisions are answered (ADRs 0015–0018).
+
+- **Mode B (buildable): only** [phase-d/01 — accounts, orgs & repo connections](docs/constitution/specs/phase-d/01-accounts-orgs-and-repo-connections/spec-plan.md).
+  D1–D11 closed, three `tasks/` files rewritten against the resolved text, verified against the code.
+  Task 01 is explicitly **two sessions** (Alembic adoption, then tables + scoping).
+- **Mode A (needs a decision session): phase-d/02–09** — 3–6 spec-local decisions each, no `tasks/`.
+  [decisions-required.md](docs/constitution/specs/phase-d/decisions-required.md) §*What remains per
+  spec after the roots* lists what is open in each. Task files are written when a spec is scheduled,
+  never before its decisions are answered.
+- Phases 0/1/B/C specs are **review baselines** (retrospective records of shipped code), not build
+  instructions. Phases 2–4 hold forward specs behind Phase D.
+
+---
+
+## 3. The Product Constitution — the workshop you load before writing
+
+Two layers, both binding. The **core constitution** (`docs/constitution/00`–`99`,
+`coding-tool-prompt.md`) says *how to ask and decide* and is product-neutral — **never edit it to make
+a product rule fit** (N14). The **product constitution**
+([docs/constitution/product/](docs/constitution/product/README.md)) says *what is true here*.
+
+### 3.1 Load order
+
+1. [guardrails.md](docs/constitution/product/guardrails.md) — adopt the boundaries before writing anything.
+2. [product-rules.md](docs/constitution/product/product-rules.md) — layout, seams, change-impact hints (also the file `agent_core/context/codebase_map.py::ProductRules` parses).
+3. [knowledge-architecture.md](docs/constitution/product/knowledge-architecture.md) — route to the doc slab you need.
+4. [skills-handbook.md](docs/constitution/product/skills-handbook.md) — S1–S11, the procedure for a task you've done before.
+5. [map/](docs/constitution/product/map/README.md) — the implementation graph: feature→file, module edges, runtime flows, data contracts, public surfaces. **Read before changing code**, and answer "what breaks if I touch this?" by joining its edge tables rather than grepping.
+
+Rules live in 1–4; **wiring lives in `map/`**. Rules change rarely; the map changes whenever a
+surface, contract, module edge, agent, skill, adapter, or env var does — that trigger list is exactly
+the Ask-First list, so **if a change needed an ask, it needs a map edit.**
+
+### 3.2 Guardrails — the ones that bite most often
+
+Full set with rationale in [guardrails.md](docs/constitution/product/guardrails.md); binding summary
+in `product-rules.md` §6. **Always Do** = autopilot-safe. **Ask First** = do the work, surface the
+decision before it lands. **Never Do** = a boundary; if the task requires it, stop and say so.
+
+- **Always:** graph before file reads (A1) · read the governing doc slab before editing (A2) · close a
+  code change with a dated `docs/status/` entry (A3) · treat the `docs_sync` hook's section list as the
+  reconcile set (A4) · extend before creating (A5) · type against `LLMClient` (A6) · add store
+  functions to `db.py` + `db_sqlite.py` + `db_postgres.py` together (A7) · keep deterministic scoring
+  out of the prompt (A8) · keep `agent-cli context`/`plan-context`/`apply-patch` no-LLM and no-network
+  (A9) · run the suite and report the real result (A10) · `claude plugin validate --strict` after
+  touching the plugin (A11) · state assumptions explicitly (A15).
+- **Ask first:** any **seam** — `LLMClient`, `agent_monitoring/db.py`, the JSONL writer, `ContextBus`,
+  `codebase_map` scoring, the webhook adapters, the plugin contract, the orchestrator — **an ADR is
+  required** (K1) · new dependency or extra (K2) · new `agent-cli` subcommand or `/api/*` route family
+  (K3) · plugin version bump (K4) · a `SKILL.md` `description`, which *is* the trigger contract (K5) ·
+  default model/provider/temperature/budget (K6) · adding tests (K7) · **any commit, push, PR, or
+  publish** (K8) · another agent's prompt files (K9) · sandbox limits (K10) · anything multi-tenant or
+  RBAC-shaped (K11) · a new cloud adapter or deploy packaging (K12).
+- **Never:** assume the `claude` CLI exists in agent logic (N1) · re-index the graph from the CLI or
+  set `auto_index: true` (N2) · hardcode a provider/model/key/endpoint (N3) · instantiate a concrete
+  LLM client in an agent (N4) · import `db_sqlite`/`db_postgres` outside `db.py` (N5) · let a SQL
+  failure break the JSONL write (N6) · run target-repo tests outside `agent_core/sandbox.py` (N7) ·
+  auto-merge/auto-push/self-approve a patch or bypass the pre-apply HITL gate (N8) · add a service,
+  datastore, queue, cache, broker or framework without an ADR (N9) · build a parallel implementation
+  of something that exists (N10) · speculative abstraction without a second caller (N11) · rewrite or
+  re-argue history in `docs/status/*` (N12) · edit an existing ADR's decision — supersede instead
+  (N13) · edit the core constitution unasked (N14) · claim ⬜/⚠️ work as ✅ (N15) · commit secrets,
+  `config/local.json`, or `data/*.db` (N16) · generate code in Discovery or Synthesis mode (N17).
+
+### 3.3 Escalation protocol
+
+When a task appears to require a **Never Do** or an unresolved **Ask First**:
+
+1. Stop before the boundary; **do every part of the task that does not cross it.**
+2. Name the rule (`N9`), the evidence, and the smallest alternative that stays inside it.
+3. If the user reaffirms, that is the decision — proceed, and record it as an ADR when the rule was
+   seam-shaped (K1/N9).
+
+---
+
+## 4. The non-spec lanes
+
+| The request is… | Skill | Loop |
+|---|---|---|
+| A change of intent — scope, priority, who approves, what's true today | `/product-change` | place it in the right layer → write it in **one** place → refresh the bridge index |
+| A change to the code | `/tech-change` | **docs → code → docs**, never code first |
+
+`/tech-change` is not advisory — it is S1 in the handbook: route to the governing doc slab and read
+it → locate via `map/01-feature-map.md` then the graph → check reach via `map/02-module-graph.md`
+fan-in and `product-rules.md` §7 (seam → ADR → ask) → check `map/04-data-contracts.md` if a contract
+is involved → smallest diff that works → `uv sync --extra dev --extra monitoring && uv run pytest`
+→ reconcile every doc section the hook named and append a dated `docs/status/` entry.
+
+`/product-change` is S2: decide the layer (scope/priority → `status/` or `roadmap/`; who-approves-what
+→ `product/`; why → a new ADR; long-term → `vision/`), write it once, link from the others, and
+**never re-argue a decision inside `status/`.**
+
+The `docs_sync` PostToolUse hook (`scripts/hooks/docs_sync_nudge.py`) names the doc sections bound to
+each file you edit, from the Phase C bridge index (`.agent-docs-bridge.db`, rebuilt by
+`scripts/hooks/docs_bridge_refresh.py` on Stop). **That list is the reconcile set, not a suggestion.**
+
+Other recurring procedures are S3–S11 in the [skills handbook](docs/constitution/product/skills-handbook.md):
+add/modify an agent (S3), a plugin skill (S4), a store function (S5), an API route (S6), onboard a
+target repo (S7), refresh the graph (S8), write a spec (S9), verify (S10), add a cloud adapter (S11).
+
+---
+
+## 5. Verification — the Verifier is not optional
+
+`coding-tool-prompt.md` §4. Models are statistical simulations; systematic verification, not
+diligence, is what raises quality.
+
+- **Criteria up front.** Measurable — exact counts, structural properties, named commands and their
+  expected output — defined in the spec before implementation, never qualitative.
+- **External signal only.** `uv run pytest` exit code and output, `claude plugin validate --strict`,
+  `git status`/`diff`, the actual JSON a CLI helper emits. Never LLM self-report.
+- **Peer critique.** Run a critic pass against the stated criteria — consistency check, devil's
+  advocate — before calling a checkpoint done.
+- **No checkpoint is complete until every criterion is met and verified.** Say which criteria you
+  could not verify and why, rather than letting them pass silently.
+
+---
+
+## 6. Where the answer lives (route here before searching)
 
 | Question | File |
 |---|---|
@@ -45,35 +280,50 @@ monitoring/HITL backend. Python (`uv`), FastAPI, SQLite-or-Postgres, React/Vite 
 | What the backend/UI ships | [docs/status/backend-ui.md](docs/status/backend-ui.md) |
 | Plugin layout / test / publish flow | [docs/status/plugin-packaging.md](docs/status/plugin-packaging.md) |
 | What's still open | [docs/status/not-built.md](docs/status/not-built.md) |
+| What is specified, and its build status | [docs/constitution/specs/README.md](docs/constitution/specs/README.md) |
+| What a spec is still waiting on | `docs/constitution/specs/<phase>/decisions-required.md` |
 | Roadmap for one phase | `docs/roadmap/phase-*.md` (index: [implementation-plan.md](docs/roadmap/implementation-plan.md)) |
 | How the system works (arc42) | [docs/architecture/](docs/architecture/01-introduction-and-goals.md) |
 | What one agent does | [docs/architecture/blocks/](docs/architecture/blocks/README.md) |
+| How the code is wired | [docs/constitution/product/map/](docs/constitution/product/map/README.md) |
 | Why a design is the way it is | [docs/decisions/](docs/decisions/) (ADRs 0001–0020) |
 | Who approves what | [docs/product/hitl-decision-model.md](docs/product/hitl-decision-model.md) |
 
-`docs/README.md` is the full map. Prefer one sub-page over a whole ledger.
+`docs/README.md` is the full map. Prefer one sub-page over a whole ledger. **`docs/product/dashboard-spec.md`
+is superseded** by Phase D's four-location navigation ([ADR 0018](docs/decisions/0018-phase-d-four-location-nav-supersedes-dashboard-spec.md))
+— it is still the most detailed screen inventory in the repo, and must not be followed.
 
-## Code discovery — use the graph, then read narrowly
+**Docs layering law** ([ADR 0004](docs/decisions/0004-docs-layered-by-volatility-and-audience.md)):
+`architecture/` = how it works, links to status rather than inlining it · `product/` = who decides
+what · `decisions/` = why, **append-only** · `status/` = what's true today, **dated ledgers** ·
+`roadmap/` = what's next · `vision/` = where this ends up, never written as though built (when it
+disagrees with `architecture/`, architecture wins) · `constitution/` = how to ask, decide, specify.
+
+---
+
+## 7. Code discovery — use the graph, then read narrowly
 
 The repo is indexed in `codebase-memory-mcp` (project
 `home-mikhil-shetty-Desktop-Files-sldcBuildingSoftware-AI-Assisted-Software-Development`,
-~2.8k nodes / 7.7k edges). Graph first, file reads second. `auto_index` is **false** and must
-stay false: several MCP servers run against one SQLite DB that tolerates a single writer, so
-re-index only through the MCP `index_repository` tool, never the CLI, while a session is open.
+~2.8k nodes / 7.7k edges). **Graph first, doc slab second, whole-file read last.** `auto_index` is
+**false** and must stay false: several MCP servers run against one SQLite DB that tolerates a single
+writer, so re-index only through the MCP `index_repository` tool, never the CLI, while a session is
+open (N2, [ADR 0010](docs/decisions/0010-codebase-memory-mcp-replaces-graphify-as-map-generator.md)).
 
-- `search_graph(query=..., limit=15)` — **always pass `limit`**; the default is 200 and costs
-  ~1.6k tokens per call.
-- `get_code_snippet(qualified_name)` — exact symbol source. Cheaper and more precise than
-  reading the file; `agent_core/cli.py` is ~7.5k tokens whole.
+- `search_graph(query=..., limit=15)` — **always pass `limit`**; the default is 200 and costs ~1.6k
+  tokens per call.
+- `get_code_snippet(qualified_name)` — exact symbol source. Cheaper and more precise than reading the
+  file; `agent_core/cli.py` is ~7.5k tokens whole.
 - `trace_path(function_name, mode=calls|data_flow)` — call chains instead of repeated greps.
 - `search_code(pattern, mode="compact", limit=10)` — graph-ranked grep when you need text.
 - `get_architecture(aspects=["overview"])` — structure; skip `file_tree`.
-- `manage_adr(mode="sections")` — the ADR digest (0001–0010). It is a **convenience copy**:
-  a graph rebuild wipes it. If it returns `[]`, re-register a condensed index of
-  `docs/decisions/` through the **MCP tool** — never the CLI, which is not the DB's writer.
+- `manage_adr(mode="sections")` — the ADR digest. It is a **convenience copy**: a graph rebuild wipes
+  it. If it returns `[]`, re-register a condensed index of `docs/decisions/` through the **MCP tool**.
 
-**Docs live in the graph too** (129 `.md` files, ~1,055 `Section` nodes = every heading).
-Use them as a router, then read only the slab you need:
+`Read` a whole module only when you are about to edit it (and you must Read before editing).
+
+**Docs live in the graph too** (129 `.md` files, ~1,055 `Section` nodes = every heading). Use them as
+a router, then read only the slab you need:
 
 ```
 search_graph(label="Section", name_pattern=".*[Aa]pproval.*", limit=10)
@@ -82,30 +332,58 @@ query_graph("MATCH (s:Section) WHERE s.file_path = 'docs/status/backend-ui.md'
 sed -n '<start>,<next-start>p' docs/status/backend-ui.md
 ```
 
-`Section` nodes carry the heading and its line number, not the body — that is exactly what
-makes them cheap. Whole-file `Read` on a doc is the last resort, not the first move.
+`Section` nodes carry the heading and its line number, not the body — that is what makes them cheap.
 
-## Two ways work arrives here — follow the matching skill
+After a graph refresh, re-project the map: `uv run python scripts/codebase_memory_to_codebase_map.py`
+(S8). `codebase-map.json` is the input every deterministic score reads.
 
-| The request is… | Skill | Loop |
-|---|---|---|
-| A change of intent — scope, priority, who approves, what's true today | `/product-change` | place it in the right layer → write → refresh the bridge index |
-| A change to the code | `/tech-change` | **docs → code → docs**, never code first |
+---
 
-`tech-change` is not advisory: read the doc slab that governs the file before editing it,
-check the seam list (an ADR is required for `LLMClient`, the `db` router, the JSONL writer,
-`codebase_map` scoring, the webhook adapters, the plugin contract, the orchestrator), then
-close the loop with a dated `docs/status/` entry.
+## 8. State of the world (2026-08-23 — don't re-derive this by reading the ledger)
 
-The `docs_sync` PostToolUse hook (`scripts/hooks/docs_sync_nudge.py`) names the doc sections
-bound to each file you edit, sourced from the Phase C bridge index
-(`.agent-docs-bridge.db`, rebuilt by `scripts/hooks/docs_bridge_refresh.py` on Stop). Treat
-that list as the reconcile set, not as a suggestion.
+- **Six-agent closed loop, all code-complete:** Product Understanding → Change Impact → Incident
+  Learning → Code Correction → Feature Planning → Feature Build (`agent_core/agents/`). Six matching
+  skills in `claude_plugin/skills/` (plugin 0.4.0, `claude plugin validate --strict` passes).
+  `change-impact`/`code-correction`/`feature-planning`/`feature-build` run natively in the calling
+  session using deterministic no-LLM CLI helpers (`agent-cli context`, `plan-context`, `apply-patch`).
+- **Also built:** Phase B v1 (run history + approval inbox + pre-apply HITL gate) and the React SPA at
+  `/app`; Postgres/Supabase backend router; Azure/GCP/AWS webhook adapters over one cloud-agnostic
+  `GitHubWebhookHandler`; job queue/orchestrator; sandboxed test runner; secret resolver; VS Code
+  extension; Confluence/Notion/Slack connectors.
+- **Specs now cover every phase** (0, 1, 2, 3, 4, B, C, D) — [specs/README.md](docs/constitution/specs/README.md).
+  Phases 0/1/B/C are review baselines; Phase D and Phases 2–4 are build specs. See §2.4 for what is
+  actually buildable today.
+- **Product Constitution written 2026-08-22** under `docs/constitution/product/` (rules + guardrails +
+  skills handbook + the five-file implementation map) — §3.
+- **Not built:** plugin never published; nothing auto-submits to the job queue; ticketing
+  (Jira/ADO/Linear); live incident ingestion (PagerDuty/Sentry); RBAC/multi-tenant; auth on the
+  monitoring API (owned by phase-d/01); Fireworks-vs-Claude side-by-side evals; GCP/AWS deploy
+  packaging of the local package.
+- **Codebase graph:** one engine, not two. `codebase-memory-mcp` indexes the repo;
+  `scripts/codebase_memory_to_codebase_map.py` projects that graph into `codebase-map.json`. graphify
+  is deleted — ADR 0010.
+- **Seams to respect:** every agent depends on the `LLMClient` protocol
+  (`agent_core/models/client.py`), never a concrete client — provider choice is config-only
+  (`agent_core/cli_config.py::load_config`, per-agent overrides supported). Storage swaps the same way
+  via `agent_monitoring/db.py`. No agent logic may assume the `claude` CLI is present.
 
-## Conventions
+---
 
-- Don't add tests unless asked; do run the existing suite:
-  `uv sync --extra dev --extra monitoring && uv run pytest`.
-- Don't commit or push without being asked.
-- Status docs are dated ledgers — append a dated entry, don't rewrite history; never re-argue
-  a decision there, link to `docs/decisions/`.
+## 9. Conventions and session close
+
+- Don't add tests unless asked (K7); do run the existing suite:
+  `uv sync --extra dev --extra monitoring && uv run pytest`, and report the real result.
+- **Don't commit or push without being asked** (K8).
+- Status docs are dated ledgers — append a dated entry, don't rewrite history; never re-argue a
+  decision there, link to `docs/decisions/`.
+- ADRs are append-only and numbered sequentially — supersede, never edit a decision.
+
+**Before you end a session, close the loop — every session, including one that stopped mid-spec:**
+
+1. Every doc section the `docs_sync` hook named is reconciled.
+2. A dated entry is appended to the right `docs/status/` file — and, in the spec lane, to
+   `docs/status/<phase>-implementation-log.md`.
+3. If a surface, contract, module edge, agent, skill, adapter, or env var changed, the matching row in
+   `docs/constitution/product/map/` is updated.
+4. If a decision was made, it lives in an ADR or a spec's *Verified Decisions* — not in prose.
+5. Anything you could not verify is stated plainly, to the user and in the log.
