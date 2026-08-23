@@ -255,7 +255,7 @@ class JobWorkerPool:
 def enqueue_job(
     action: str,
     argv: List[str],
-    tenant_id: str = "local",
+    org_id: str = "local",
     priority: int = 0,
     timeout_seconds: int = 1800,
     db_path: Optional[Path] = None,
@@ -266,16 +266,18 @@ def enqueue_job(
     (e.g. `["--local", "--repo-path", "/path/to/repo"]` for `agent-cli impact --local
     --repo-path /path/to/repo`) — passed through verbatim rather than re-derived from a
     second flag-mapping layer that would drift from agent_core/cli.py's actual argparse
-    definitions."""
+    definitions. `org_id` defaults to "local" — a caller-level convenience, not the
+    banned unscoped default: agent_monitoring.db.create_job's own org_id has no default
+    and every call below supplies one explicitly."""
     from agent_monitoring import db as monitoring_db
 
     conn = monitoring_db.get_connection(db_path)
     try:
         return monitoring_db.create_job(
             conn,
+            org_id,
             action=action,
             args_json=json.dumps({"argv": argv}),
-            tenant_id=tenant_id,
             priority=priority,
             timeout_seconds=timeout_seconds,
         )

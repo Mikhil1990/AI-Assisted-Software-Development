@@ -22,7 +22,7 @@ def test_start_run_record_persists_run(tmp_path):
 
     conn = db.get_connection(sqlite_path)
     try:
-        row = db.get_run(conn, record.run_id)
+        row = db.get_run(conn, "local", record.run_id)
     finally:
         conn.close()
     assert row is not None
@@ -53,7 +53,7 @@ def test_finish_run_record_completes_run_and_saves_context(tmp_path):
 
     conn = db.get_connection(sqlite_path)
     try:
-        row = db.get_run(conn, record.run_id)
+        row = db.get_run(conn, "local", record.run_id)
         snapshot = db.get_context_snapshot(conn, record.run_id)
     finally:
         conn.close()
@@ -88,7 +88,7 @@ def test_finish_run_record_on_failure_still_saves_context(tmp_path):
 
     conn = db.get_connection(sqlite_path)
     try:
-        row = db.get_run(conn, record.run_id)
+        row = db.get_run(conn, "local", record.run_id)
         snapshot = db.get_context_snapshot(conn, record.run_id)
     finally:
         conn.close()

@@ -179,25 +179,22 @@ def get_context_snapshot(conn, run_id: str) -> Optional[str]:
     return row["context_json"] if row else None
 
 
-def get_run(conn, run_id: str) -> Optional[dict]:
+def get_run(conn, org_id: str, run_id: str) -> Optional[dict]:
     with conn.cursor() as cur:
-        cur.execute("SELECT * FROM runs WHERE run_id = %s", (run_id,))
+        cur.execute("SELECT * FROM runs WHERE run_id = %s AND tenant_id = %s", (run_id, org_id))
         row = cur.fetchone()
     return dict(row) if row else None
 
 
 def list_runs(
     conn,
-    tenant_id: Optional[str] = None,
+    org_id: str,
     status: Optional[str] = None,
     limit: int = 50,
     offset: int = 0,
 ) -> List[dict]:
-    query = "SELECT * FROM runs WHERE 1=1"
-    params: List[object] = []
-    if tenant_id:
-        query += " AND tenant_id = %s"
-        params.append(tenant_id)
+    query = "SELECT * FROM runs WHERE tenant_id = %s"
+    params: List[object] = [org_id]
     if status:
         query += " AND status = %s"
         params.append(status)
@@ -209,15 +206,23 @@ def list_runs(
     return [dict(row) for row in rows]
 
 
+def _run_tenant_id(conn, run_id: str) -> Optional[str]:
+    with conn.cursor() as cur:
+        cur.execute("SELECT tenant_id FROM runs WHERE run_id = %s", (run_id,))
+        row = cur.fetchone()
+    return row["tenant_id"] if row else None
+
+
 def create_approval(conn, run_id: str, type_: str, pr_url: str) -> str:
     approval_id = str(uuid.uuid4())
+    tenant_id = _run_tenant_id(conn, run_id)
     with conn.cursor() as cur:
         cur.execute(
             """
-            INSERT INTO approvals (id, run_id, type, status, pr_url, reason, patch_data, created_at, resolved_at)
-            VALUES (%s, %s, %s, 'pending', %s, NULL, NULL, %s, NULL)
+            INSERT INTO approvals (id, run_id, type, status, pr_url, reason, patch_data, created_at, resolved_at, tenant_id)
+            VALUES (%s, %s, %s, 'pending', %s, NULL, NULL, %s, NULL, %s)
             """,
-            (approval_id, run_id, type_, pr_url, _now()),
+            (approval_id, run_id, type_, pr_url, _now(), tenant_id),
         )
     conn.commit()
     return approval_id
@@ -227,31 +232,39 @@ def create_patch_approval(conn, run_id: str, patch_data_json: str) -> str:
     """Create a pre-apply approval item (type='code_correction_patch') — see
     db_sqlite.py's version of this function for the full rationale, unchanged here."""
     approval_id = str(uuid.uuid4())
+    tenant_id = _run_tenant_id(conn, run_id)
     with conn.cursor() as cur:
         cur.execute(
             """
-            INSERT INTO approvals (id, run_id, type, status, pr_url, reason, patch_data, created_at, resolved_at)
-            VALUES (%s, %s, 'code_correction_patch', 'pending', NULL, NULL, %s, %s, NULL)
+            INSERT INTO approvals (id, run_id, type, status, pr_url, reason, patch_data, created_at, resolved_at, tenant_id)
+            VALUES (%s, %s, 'code_correction_patch', 'pending', NULL, NULL, %s, %s, NULL, %s)
             """,
-            (approval_id, run_id, patch_data_json, _now()),
+            (approval_id, run_id, patch_data_json, _now(), tenant_id),
         )
     conn.commit()
     return approval_id
 
 
-def list_approvals(conn, status: Optional[str] = None) -> List[dict]:
+def list_approvals(conn, org_id: str, status: Optional[str] = None) -> List[dict]:
     with conn.cursor() as cur:
         if status:
-            cur.execute("SELECT * FROM approvals WHERE status = %s ORDER BY created_at DESC", (status,))
+            cur.execute(
+                "SELECT * FROM approvals WHERE tenant_id = %s AND status = %s ORDER BY created_at DESC",
+                (org_id, status),
+            )
         else:
-            cur.execute("SELECT * FROM approvals ORDER BY created_at DESC")
+            cur.execute(
+                "SELECT * FROM approvals WHERE tenant_id = %s ORDER BY created_at DESC", (org_id,)
+            )
         rows = cur.fetchall()
     return [dict(row) for row in rows]
 
 
-def get_approval(conn, approval_id: str) -> Optional[dict]:
+def get_approval(conn, org_id: str, approval_id: str) -> Optional[dict]:
     with conn.cursor() as cur:
-        cur.execute("SELECT * FROM approvals WHERE id = %s", (approval_id,))
+        cur.execute(
+            "SELECT * FROM approvals WHERE id = %s AND tenant_id = %s", (approval_id, org_id)
+        )
         row = cur.fetchone()
     return dict(row) if row else None
 
@@ -265,30 +278,40 @@ def resolve_approval(conn, approval_id: str, status: str, reason: Optional[str] 
     conn.commit()
 
 
-def get_stats(conn) -> dict:
+def get_stats(conn, org_id: str) -> dict:
     """Aggregate metrics for the dashboard/landing page (Phase B v1.5) — mirrors
     db_sqlite.py::get_stats() exactly; same TEXT/ISO-string schema in both backends."""
     with conn.cursor() as cur:
-        cur.execute("SELECT COUNT(*) AS c FROM runs")
+        cur.execute("SELECT COUNT(*) AS c FROM runs WHERE tenant_id = %s", (org_id,))
         total_runs = cur.fetchone()["c"]
 
-        cur.execute("SELECT status, COUNT(*) AS c FROM runs GROUP BY status")
+        cur.execute(
+            "SELECT status, COUNT(*) AS c FROM runs WHERE tenant_id = %s GROUP BY status", (org_id,)
+        )
         runs_by_status = {row["status"]: row["c"] for row in cur.fetchall()}
 
-        cur.execute("SELECT action, COUNT(*) AS c FROM runs GROUP BY action")
+        cur.execute(
+            "SELECT action, COUNT(*) AS c FROM runs WHERE tenant_id = %s GROUP BY action", (org_id,)
+        )
         runs_by_action = {row["action"]: row["c"] for row in cur.fetchall()}
 
         cur.execute(
-            "SELECT action, status, COUNT(*) AS c FROM runs WHERE status IN ('succeeded', 'failed') GROUP BY action, status"
+            "SELECT action, status, COUNT(*) AS c FROM runs WHERE tenant_id = %s AND status IN ('succeeded', 'failed') GROUP BY action, status",
+            (org_id,),
         )
         pass_fail_by_action: dict = {}
         for row in cur.fetchall():
             pass_fail_by_action.setdefault(row["action"], {"succeeded": 0, "failed": 0})[row["status"]] = row["c"]
 
-        cur.execute("SELECT COUNT(*) AS c FROM approvals WHERE status = 'pending'")
+        cur.execute(
+            "SELECT COUNT(*) AS c FROM approvals WHERE status = 'pending' AND tenant_id = %s", (org_id,)
+        )
         pending_approvals = cur.fetchone()["c"]
 
-        cur.execute("SELECT created_at, resolved_at FROM approvals WHERE resolved_at IS NOT NULL")
+        cur.execute(
+            "SELECT created_at, resolved_at FROM approvals WHERE resolved_at IS NOT NULL AND tenant_id = %s",
+            (org_id,),
+        )
         turnaround_rows = cur.fetchall()
 
     deltas = []
@@ -315,7 +338,7 @@ def get_stats(conn) -> dict:
 # Mirrors db_sqlite.py's job-queue functions exactly (see there for the fuller
 # docstrings) — same schema, same semantics, %s placeholders instead of ?.
 
-def create_job(conn, action: str, args_json: str, tenant_id: str = "local", priority: int = 0, timeout_seconds: int = 1800) -> str:
+def create_job(conn, org_id: str, action: str, args_json: str, priority: int = 0, timeout_seconds: int = 1800) -> str:
     job_id = str(uuid.uuid4())
     with conn.cursor() as cur:
         cur.execute(
@@ -323,7 +346,7 @@ def create_job(conn, action: str, args_json: str, tenant_id: str = "local", prio
             INSERT INTO jobs (job_id, tenant_id, action, args_json, status, priority, timeout_seconds, submitted_at)
             VALUES (%s, %s, %s, %s, 'queued', %s, %s, %s)
             """,
-            (job_id, tenant_id, action, args_json, priority, timeout_seconds, _now()),
+            (job_id, org_id, action, args_json, priority, timeout_seconds, _now()),
         )
     conn.commit()
     return job_id
@@ -336,15 +359,12 @@ def get_job(conn, job_id: str) -> Optional[dict]:
     return dict(row) if row else None
 
 
-def list_jobs(conn, status: Optional[str] = None, tenant_id: Optional[str] = None) -> List[dict]:
-    query = "SELECT * FROM jobs WHERE 1=1"
-    params: List[object] = []
+def list_jobs(conn, org_id: str, status: Optional[str] = None) -> List[dict]:
+    query = "SELECT * FROM jobs WHERE tenant_id = %s"
+    params: List[object] = [org_id]
     if status:
         query += " AND status = %s"
         params.append(status)
-    if tenant_id:
-        query += " AND tenant_id = %s"
-        params.append(tenant_id)
     query += " ORDER BY priority DESC, submitted_at ASC"
     with conn.cursor() as cur:
         cur.execute(query, params)

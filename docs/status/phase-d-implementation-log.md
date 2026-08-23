@@ -108,3 +108,143 @@ Nothing committed or pushed (K8 — not asked).
 tenant backfill, required-positional `org_id` scoping). Read task 01's "Before you start"
 item 4 (the two-`list_runs` trap and the `db.py:30-61` re-export trap) before the first
 edit — neither was relevant to this session's steps but both are live for the next one.
+
+---
+
+## 2026-08-23 — phase-d/01, task 01, steps 4–6 (identity tables, backfill, org_id scoping)
+
+**Session scope:** second of task 01's two required sessions ([spec-plan.md § Start
+here](../constitution/specs/phase-d/01-accounts-orgs-and-repo-connections/spec-plan.md),
+[task 01 § Before you start](../constitution/specs/phase-d/01-accounts-orgs-and-repo-connections/tasks/01-identity-tables-and-tenant-backfill.md)).
+Steps 4–6 — identity tables, the tenant-scoping backfill, and required-positional
+`org_id` on every SQL accessor. This closes out task 01; task 02 (auth boundary, OIDC,
+tokens, scoped routes) is next. No decisions reopened — D6 (no role column), D7/ADR 0017
+(`platform_roles` reserved), D8 (`orgs.id` is the tenant id), D9/ADR 0020 (`api_tokens`
+shape), D10 (required positional `org_id`), and ADR 0015 (no plaintext credential column)
+governed every choice.
+
+**Test baseline:** `uv run pytest` → **81 passed** (recorded before the first edit,
+matches session 1a's post-change count). **After:** `uv run pytest` → **81 passed**, no
+new tests added (K7 — none requested; existing tests updated in place for the new
+signatures).
+
+**Steps completed:**
+
+- **Step 4 — Revision `0002_identity_tables`.** `users`, `orgs`, `org_members` (composite
+  PK `(org_id, user_id)`, no role column per D6), `platform_roles` (composite PK
+  `(user_id, role)`, separate table from `org_members`, code comment naming ADR 0017),
+  `api_tokens`, `repo_connections` (`cache_mode`/`cache_config` per ADR 0015, no
+  `access_token` column). Backend-neutral `op.create_table` only; working `downgrade()`.
+- **Step 5 — Revision `0003_tenant_scoping_backfill`.** Creates the default org with
+  `id='local'` (matching the only `tenant_id` value that existed pre-Phase-D, so no
+  mapping table and no rewrite of existing `runs`/`jobs` rows was needed — D8). Adds
+  `approvals.tenant_id`, backfills it from each approval's parent run via a portable
+  scalar-subquery `UPDATE` (falls back to `'local'` for any approval with no matching
+  run), then sets it `NOT NULL` via `batch_alter_table`. Drops `jobs.tenant_id`'s SQL
+  `server_default='local'` via the same mechanism, keeping `NOT NULL`. Working
+  `downgrade()` (restores the default, drops the column, deletes the default org).
+- **Step 6 — `org_id` made required-positional** on every SQL accessor named in the task:
+  `get_run`, `list_runs`, `get_approval`, `list_approvals`, `get_stats`, `list_jobs`,
+  `create_job` (in both `db_sqlite.py` and `db_postgres.py`), and the JSONL path's
+  `AgentHistoryEngine.list_runs` (`history.py`). Convention adopted: `org_id` is always
+  the first parameter after `conn`, no default, `Optional` nowhere on it. `create_approval`
+  and `create_patch_approval` were **not** given a new `org_id` parameter — per the
+  pre-existing phase-1/08 task note ("set `tenant_id` in `create_approval` and
+  `create_patch_approval`") they instead look up the parent run's `tenant_id` themselves
+  at insert time (new `_run_tenant_id` helper in both backends), so a caller can't create
+  an approval that's unscoped. Every caller updated: `agent_monitoring/api.py` (all
+  routes — `tenant_id` stays a query param for now, defaulting to `_UNSCOPED_ORG_ID =
+  "local"` when absent; deleting that param for real auth-derived scoping is task 02's
+  job, named explicitly in its own "Before you start"), `agent_core/orchestrator.py`
+  (`enqueue_job`'s `tenant_id` param renamed to `org_id`, default `"local"` kept — a
+  caller-level convenience, not the banned accessor-level default), `agent_core/cli.py`
+  (`cmd_enqueue`, `cmd_jobs`; `jobs list`'s `--tenant-id` now defaults to `"local"`
+  instead of leaving org unscoped when omitted), and every test that called one of these
+  functions positionally or by the old `tenant_id=` keyword.
+
+**Evaluation criteria verified this session, with signal:**
+
+- Fresh SQLite and fresh Postgres installs reach the **same** head
+  (`0003_tenant_scoping_backfill`) through the same three revisions — verified against a
+  throwaway `postgres:16-alpine` Docker container: identical table sets (11 tables incl.
+  `alembic_version`), identical `version_num`, identical `approvals`/`repo_connections`
+  column lists between backends.
+- No `access_token` (or any plaintext-credential-shaped) column on `repo_connections` —
+  verified via `PRAGMA table_info`/`information_schema.columns` on both backends.
+- Existing run history survives, and every `approvals` row has a `tenant_id` after the
+  backfill — verified against a hand-built legacy (pre-Alembic) SQLite file with one
+  `runs` row and one `approvals` row with no `tenant_id` column at all: first
+  `get_connection()` call stamps at `0001_baseline` (existing rows untouched, matching
+  session 1a's established stamp-only-on-first-call behavior); a second call runs the
+  pending upgrade through `0003`, and the approval's `tenant_id` backfilled to `'local'`
+  from its parent run, scoped `get_run`/`get_approval` both found the pre-existing rows.
+- `jobs.tenant_id` has no default and enqueuing with no org fails rather than filing to
+  `'local'` — verified: `PRAGMA table_info`/`information_schema.columns` show
+  `notnull=1`/`is_nullable='NO'` with `dflt_value`/`column_default` both `None` on fresh
+  installs of both backends; `create_job(conn, action, args_json)` (org_id omitted)
+  raises `TypeError: missing 1 required positional argument`, same for `get_run`.
+- `platform_roles` exists at head, separate from `org_members`, with its ADR 0017 comment
+  — verified via table listing above and by reading the revision file.
+- Removing the `org_id` argument from any of the seven accessor call sites raises
+  `TypeError` — verified directly for `get_run`/`create_job`; the other five follow the
+  same "no default" construction and are exercised without `org_id` nowhere in the
+  updated call sites (confirmed by the full-repo `grep` sweep below).
+- `db.py`'s router imports resolve for both backends — implied by `uv run pytest` passing
+  (SQLite default path) plus the manual Postgres exercise above using the same
+  `db_postgres` module `db.py` would import under `AGENT_MONITORING_DB_BACKEND=postgres`;
+  `db.py` itself needed no changes (no re-exported name was added or removed, only
+  signatures behind existing names).
+- `agent-cli` still runs locally with no login and without `alembic`/`supabase` in the
+  base install — verified: fresh venv, `pip install -e .` (no extras), confirmed `import
+  agent_core.cli` succeeds, `alembic` is absent, and `agent-cli context --repo-path .
+  --local` runs to completion end-to-end against this repo.
+- Both Alembic revisions' `downgrade()`s work — verified full downgrade-then-upgrade
+  round trips on both SQLite (via `batch_alter_table`'s recreate mode) and Postgres.
+- `uv run pytest` passes — 81 passed, confirmed above.
+- A full-repo `grep` for every call site of the seven accessors plus `enqueue_job`
+  confirmed none were missed (two were caught only by this second sweep after the first
+  pass: `tests/agent_monitoring/test_instrumentation.py` and `test_history.py`, both
+  calling `db.get_run` positionally).
+
+**Files touched:** `agent_monitoring/migrations/versions/0002_identity_tables.py` (new),
+`agent_monitoring/migrations/versions/0003_tenant_scoping_backfill.py` (new),
+`agent_monitoring/db_sqlite.py`, `agent_monitoring/db_postgres.py`,
+`agent_monitoring/history.py`, `agent_monitoring/api.py`, `agent_core/orchestrator.py`,
+`agent_core/cli.py`, `tests/agent_monitoring/test_db.py`, `tests/agent_monitoring/test_api.py`,
+`tests/agent_monitoring/test_history.py`, `tests/agent_monitoring/test_instrumentation.py`,
+`tests/agent_core/test_cli_instrumentation.py`.
+
+**Docs reconciled:** `docs/constitution/product/map/04-data-contracts.md` § 3. Relational
+schema (documented all six identity tables, the `approvals.tenant_id`/`jobs.tenant_id`
+changes, and the required-positional-`org_id` convention) and
+`docs/architecture/05-building-block-view.md` § Level 2b (four tables → ten, "identical
+signatures" → "mirrored signatures" + the `org_id` requirement). Checked
+`docs/architecture/03-context-and-scope.md` §§ Technical scope/context,
+`docs/architecture/07-deployment-view.md` § Today, `docs/architecture/08-crosscutting-concepts.md`
+§§ Run history / Job orchestration, `docs/architecture/11-risks-and-technical-debt.md` §
+Orchestrator, `docs/constitution/product/guardrails.md` § Always Do, and
+`docs/constitution/product/map/01-feature-map.md` §§ F4/F8/F10 — none asserted anything
+this session's changes made false (none described exact table counts, signatures, or
+the tenant-scoping mechanism), so left unchanged.
+
+**Interim state worth flagging for task 02:** `agent_monitoring/api.py` now has a
+module-level `_UNSCOPED_ORG_ID = "local"` used as the fallback everywhere a route
+doesn't yet have a real identity to scope by — every route added a `tenant_id` query
+param (or, for the approve/reject flow, a hardcoded `"local"` inside
+`approve_approval`/`reject_approval`/`_approve_patch_approval`) rather than leaving
+`org_id` unscoped, since the accessor layer no longer allows that. This is exactly the
+caller-supplied-`tenant_id` shape task 02's own "Before you start" block and the spec's
+§ Review Notes regression #1 describe as needing deletion in favor of an
+auth/credential-derived org — task 02 should delete `_UNSCOPED_ORG_ID` and every
+`tenant_id` query param this session added or left in place, not just the ones session
+1a touched.
+
+**Nothing was decided by the user this session** — every choice was already closed by
+D6/D7/D8/D9/D10 and ADRs 0015/0017/0019/0020. Nothing committed or pushed (K8 — not
+asked).
+
+**Task 01 is now complete** (all three sessions across steps 1–6 verified against the
+task file's Evaluation Criteria). **Next session starts:** phase-d/01, task 02 (auth
+mode, OIDC, tokens, scoped routes) — read its "Before you start" block first, in
+particular "delete the caller-supplied `tenant_id` query params first," which now
+applies to every route this session touched, not only the ones already scoped before it.

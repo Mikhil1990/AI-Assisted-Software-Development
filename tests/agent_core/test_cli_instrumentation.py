@@ -65,7 +65,7 @@ def test_cmd_impact_records_a_succeeded_run(tmp_path, monkeypatch, monitoring_pa
     assert exit_code == 0
     conn = db.get_connection(db_path)
     try:
-        runs = db.list_runs(conn)
+        runs = db.list_runs(conn, "local")
     finally:
         conn.close()
     assert len(runs) == 1
@@ -99,7 +99,7 @@ def test_cmd_impact_records_a_failed_run_on_agent_error(tmp_path, monkeypatch, m
 
     conn = db.get_connection(db_path)
     try:
-        runs = db.list_runs(conn)
+        runs = db.list_runs(conn, "local")
     finally:
         conn.close()
     assert len(runs) == 1
@@ -161,8 +161,8 @@ def test_cmd_correct_creates_approval_when_pr_proposed(tmp_path, monkeypatch, mo
     assert exit_code == 0
     conn = db.get_connection(db_path)
     try:
-        runs = db.list_runs(conn)
-        approvals = db.list_approvals(conn)
+        runs = db.list_runs(conn, "local")
+        approvals = db.list_approvals(conn, "local")
     finally:
         conn.close()
     assert len(runs) == 1
@@ -221,8 +221,8 @@ def test_cmd_correct_require_patch_approval_pauses_before_apply(tmp_path, monkey
     assert exit_code == 0
     conn = db.get_connection(db_path)
     try:
-        runs = db.list_runs(conn)
-        approvals = db.list_approvals(conn)
+        runs = db.list_runs(conn, "local")
+        approvals = db.list_approvals(conn, "local")
     finally:
         conn.close()
     assert len(runs) == 1

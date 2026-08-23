@@ -29,7 +29,7 @@ def _run_record(run_id="run-1", tenant_id="local", status="running") -> AgentRun
 def test_record_run_start_and_get(conn):
     db.record_run_start(conn, _run_record())
 
-    run = db.get_run(conn, "run-1")
+    run = db.get_run(conn, "local", "run-1")
 
     assert run is not None
     assert run["tenant_id"] == "local"
@@ -39,7 +39,7 @@ def test_record_run_start_and_get(conn):
 
 
 def test_get_run_missing_returns_none(conn):
-    assert db.get_run(conn, "nope") is None
+    assert db.get_run(conn, "local", "nope") is None
 
 
 def test_record_run_complete_updates_status(conn):
@@ -47,7 +47,7 @@ def test_record_run_complete_updates_status(conn):
 
     db.record_run_complete(conn, "run-1", status="succeeded", report_chars=120)
 
-    run = db.get_run(conn, "run-1")
+    run = db.get_run(conn, "local", "run-1")
     assert run["status"] == "succeeded"
     assert run["report_chars"] == 120
     assert run["completed_at"] is not None
@@ -58,7 +58,7 @@ def test_record_run_complete_with_error(conn):
 
     db.record_run_complete(conn, "run-1", status="failed", error="boom")
 
-    run = db.get_run(conn, "run-1")
+    run = db.get_run(conn, "local", "run-1")
     assert run["status"] == "failed"
     assert run["error"] == "boom"
 
@@ -68,10 +68,10 @@ def test_list_runs_filters_and_orders(conn):
     db.record_run_start(conn, _run_record(run_id="run-2", tenant_id="other"))
     db.record_run_start(conn, _run_record(run_id="run-3", tenant_id="local", status="failed"))
 
-    local_runs = db.list_runs(conn, tenant_id="local")
+    local_runs = db.list_runs(conn, "local")
     assert {r["run_id"] for r in local_runs} == {"run-1", "run-3"}
 
-    failed_runs = db.list_runs(conn, status="failed")
+    failed_runs = db.list_runs(conn, "local", status="failed")
     assert [r["run_id"] for r in failed_runs] == ["run-3"]
 
 
@@ -79,7 +79,7 @@ def test_list_runs_respects_limit_and_offset(conn):
     for i in range(5):
         db.record_run_start(conn, _run_record(run_id=f"run-{i}"))
 
-    page = db.list_runs(conn, limit=2, offset=1)
+    page = db.list_runs(conn, "local", limit=2, offset=1)
     assert len(page) == 2
 
 
@@ -107,12 +107,13 @@ def test_create_and_get_approval(conn):
 
     approval_id = db.create_approval(conn, "run-1", "code_correction_pr", "https://example.com/pr/1")
 
-    approval = db.get_approval(conn, approval_id)
+    approval = db.get_approval(conn, "local", approval_id)
     assert approval["run_id"] == "run-1"
     assert approval["type"] == "code_correction_pr"
     assert approval["status"] == "pending"
     assert approval["pr_url"] == "https://example.com/pr/1"
     assert approval["reason"] is None
+    assert approval["tenant_id"] == "local"
 
 
 def test_list_approvals_filters_by_status(conn):
@@ -121,8 +122,8 @@ def test_list_approvals_filters_by_status(conn):
     a2 = db.create_approval(conn, "run-1", "code_correction_pr", "https://example.com/pr/2")
     db.resolve_approval(conn, a2, status="approved")
 
-    pending = db.list_approvals(conn, status="pending")
-    approved = db.list_approvals(conn, status="approved")
+    pending = db.list_approvals(conn, "local", status="pending")
+    approved = db.list_approvals(conn, "local", status="approved")
 
     assert [a["id"] for a in pending] == [a1]
     assert [a["id"] for a in approved] == [a2]
@@ -134,14 +135,14 @@ def test_resolve_approval_reject_requires_reason_is_caller_responsibility(conn):
 
     db.resolve_approval(conn, approval_id, status="rejected", reason="flaky test coverage")
 
-    approval = db.get_approval(conn, approval_id)
+    approval = db.get_approval(conn, "local", approval_id)
     assert approval["status"] == "rejected"
     assert approval["reason"] == "flaky test coverage"
     assert approval["resolved_at"] is not None
 
 
 def test_get_approval_missing_returns_none(conn):
-    assert db.get_approval(conn, "nope") is None
+    assert db.get_approval(conn, "local", "nope") is None
 
 
 def test_init_db_is_idempotent(tmp_path):

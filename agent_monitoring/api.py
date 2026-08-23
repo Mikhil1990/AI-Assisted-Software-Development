@@ -79,7 +79,13 @@ def derive_pipeline_stages(action: str, context: Optional[dict], run_status: str
     return stages
 
 
-def _approve_patch_approval(conn, approval: dict) -> dict:
+# No auth boundary yet (task 02, phase-d/01) — "local" is the only org that exists
+# pre-hosted-onboarding, so it stands in for the authenticated org until the auth
+# boundary derives a real one from the caller's credential.
+_UNSCOPED_ORG_ID = "local"
+
+
+def _approve_patch_approval(conn, approval: dict, org_id: str) -> dict:
     """Resume the pre-apply gate: a human approved the patch, so now actually apply it
     on a branch, run the sandbox test command, and open a PR if it passes. On success,
     chains a new `code_correction_pr` approval for the usual merge-approval step; on
@@ -109,32 +115,32 @@ def _approve_patch_approval(conn, approval: dict) -> dict:
         db.resolve_approval(conn, approval["id"], status="apply_failed", reason=result.detail or result.status)
         if approval["run_id"]:
             db.record_run_complete(conn, approval["run_id"], status="failed", error=result.detail or result.status)
-    return db.get_approval(conn, approval["id"])
+    return db.get_approval(conn, org_id, approval["id"])
 
 
-def approve_approval(conn, approval_id: str) -> dict:
-    approval = db.get_approval(conn, approval_id)
+def approve_approval(conn, approval_id: str, org_id: str = _UNSCOPED_ORG_ID) -> dict:
+    approval = db.get_approval(conn, org_id, approval_id)
     if not approval:
         raise LookupError(f"Approval {approval_id} not found")
     if approval["status"] != "pending":
         raise ValueError(f"Approval {approval_id} is not pending (status={approval['status']})")
 
     if approval["type"] == "code_correction_patch":
-        return _approve_patch_approval(conn, approval)
+        return _approve_patch_approval(conn, approval, org_id)
 
     code, out, err = _run_gh(["pr", "merge", approval["pr_url"], "--merge"])
     if code != 0:
         raise RuntimeError(f"gh pr merge failed: {err or out}")
 
     db.resolve_approval(conn, approval_id, status="approved")
-    return db.get_approval(conn, approval_id)
+    return db.get_approval(conn, org_id, approval_id)
 
 
-def reject_approval(conn, approval_id: str, reason: str) -> dict:
+def reject_approval(conn, approval_id: str, reason: str, org_id: str = _UNSCOPED_ORG_ID) -> dict:
     if not reason or not reason.strip():
         raise ValueError("A reject reason is required")
 
-    approval = db.get_approval(conn, approval_id)
+    approval = db.get_approval(conn, org_id, approval_id)
     if not approval:
         raise LookupError(f"Approval {approval_id} not found")
     if approval["status"] != "pending":
@@ -145,14 +151,14 @@ def reject_approval(conn, approval_id: str, reason: str) -> dict:
         db.resolve_approval(conn, approval_id, status="rejected", reason=reason)
         if approval["run_id"]:
             db.record_run_complete(conn, approval["run_id"], status="rejected", error=f"Patch rejected: {reason}")
-        return db.get_approval(conn, approval_id)
+        return db.get_approval(conn, org_id, approval_id)
 
     code, out, err = _run_gh(["pr", "close", approval["pr_url"], "--comment", reason])
     if code != 0:
         raise RuntimeError(f"gh pr close failed: {err or out}")
 
     db.resolve_approval(conn, approval_id, status="rejected", reason=reason)
-    return db.get_approval(conn, approval_id)
+    return db.get_approval(conn, org_id, approval_id)
 
 
 SPA_DIST_DIR = Path(__file__).parent / "frontend" / "dist"
@@ -214,15 +220,15 @@ def create_app(db_path: Optional[Path] = None, enable_worker_pool: bool = True) 
     def api_list_runs(tenant_id: Optional[str] = None, status: Optional[str] = None, limit: int = 50, offset: int = 0):
         conn = db.get_connection(app.state.db_path)
         try:
-            return db.list_runs(conn, tenant_id=tenant_id, status=status, limit=limit, offset=offset)
+            return db.list_runs(conn, tenant_id or _UNSCOPED_ORG_ID, status=status, limit=limit, offset=offset)
         finally:
             conn.close()
 
     @app.get("/api/runs/{run_id}")
-    def api_get_run(run_id: str):
+    def api_get_run(run_id: str, tenant_id: Optional[str] = None):
         conn = db.get_connection(app.state.db_path)
         try:
-            run = db.get_run(conn, run_id)
+            run = db.get_run(conn, tenant_id or _UNSCOPED_ORG_ID, run_id)
         finally:
             conn.close()
         if not run:
@@ -230,10 +236,10 @@ def create_app(db_path: Optional[Path] = None, enable_worker_pool: bool = True) 
         return run
 
     @app.get("/api/runs/{run_id}/context")
-    def api_get_run_context(run_id: str):
+    def api_get_run_context(run_id: str, tenant_id: Optional[str] = None):
         conn = db.get_connection(app.state.db_path)
         try:
-            run = db.get_run(conn, run_id)
+            run = db.get_run(conn, tenant_id or _UNSCOPED_ORG_ID, run_id)
             snapshot = db.get_context_snapshot(conn, run_id)
         finally:
             conn.close()
@@ -246,10 +252,10 @@ def create_app(db_path: Optional[Path] = None, enable_worker_pool: bool = True) 
         return {"context": context, "pipeline_stages": stages}
 
     @app.get("/api/stats")
-    def api_stats():
+    def api_stats(tenant_id: Optional[str] = None):
         conn = db.get_connection(app.state.db_path)
         try:
-            return db.get_stats(conn)
+            return db.get_stats(conn, tenant_id or _UNSCOPED_ORG_ID)
         finally:
             conn.close()
 
@@ -261,9 +267,9 @@ def create_app(db_path: Optional[Path] = None, enable_worker_pool: bool = True) 
         try:
             job_id = db.create_job(
                 conn,
+                job.tenant_id,
                 action=job.action,
                 args_json=json.dumps({"argv": job.argv}),
-                tenant_id=job.tenant_id,
                 priority=job.priority,
                 timeout_seconds=job.timeout_seconds,
             )
@@ -275,7 +281,7 @@ def create_app(db_path: Optional[Path] = None, enable_worker_pool: bool = True) 
     def api_list_jobs(status: Optional[str] = None, tenant_id: Optional[str] = None):
         conn = db.get_connection(app.state.db_path)
         try:
-            return db.list_jobs(conn, status=status, tenant_id=tenant_id)
+            return db.list_jobs(conn, tenant_id or _UNSCOPED_ORG_ID, status=status)
         finally:
             conn.close()
 
@@ -322,10 +328,10 @@ def create_app(db_path: Optional[Path] = None, enable_worker_pool: bool = True) 
             conn.close()
 
     @app.get("/api/approvals")
-    def api_list_approvals(status: Optional[str] = None):
+    def api_list_approvals(status: Optional[str] = None, tenant_id: Optional[str] = None):
         conn = db.get_connection(app.state.db_path)
         try:
-            return db.list_approvals(conn, status=status)
+            return db.list_approvals(conn, tenant_id or _UNSCOPED_ORG_ID, status=status)
         finally:
             conn.close()
 
@@ -369,7 +375,7 @@ def create_app(db_path: Optional[Path] = None, enable_worker_pool: bool = True) 
     def ui_run_list(request: Request, tenant_id: Optional[str] = None, status: Optional[str] = None):
         conn = db.get_connection(app.state.db_path)
         try:
-            runs = db.list_runs(conn, tenant_id=tenant_id, status=status, limit=100)
+            runs = db.list_runs(conn, tenant_id or _UNSCOPED_ORG_ID, status=status, limit=100)
         finally:
             conn.close()
         return templates.TemplateResponse(
@@ -377,10 +383,10 @@ def create_app(db_path: Optional[Path] = None, enable_worker_pool: bool = True) 
         )
 
     @app.get("/runs/{run_id}")
-    def ui_run_detail(request: Request, run_id: str):
+    def ui_run_detail(request: Request, run_id: str, tenant_id: Optional[str] = None):
         conn = db.get_connection(app.state.db_path)
         try:
-            run = db.get_run(conn, run_id)
+            run = db.get_run(conn, tenant_id or _UNSCOPED_ORG_ID, run_id)
             snapshot = db.get_context_snapshot(conn, run_id)
         finally:
             conn.close()
@@ -400,10 +406,10 @@ def create_app(db_path: Optional[Path] = None, enable_worker_pool: bool = True) 
         )
 
     @app.get("/approvals")
-    def ui_approvals(request: Request, status: Optional[str] = "pending"):
+    def ui_approvals(request: Request, status: Optional[str] = "pending", tenant_id: Optional[str] = None):
         conn = db.get_connection(app.state.db_path)
         try:
-            approvals = db.list_approvals(conn, status=status if status else None)
+            approvals = db.list_approvals(conn, tenant_id or _UNSCOPED_ORG_ID, status=status if status else None)
         finally:
             conn.close()
         return templates.TemplateResponse(request, "approvals.html", {"approvals": approvals, "status": status})

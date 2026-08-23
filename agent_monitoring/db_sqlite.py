@@ -138,23 +138,22 @@ def get_context_snapshot(conn: sqlite3.Connection, run_id: str) -> Optional[str]
     return row["context_json"] if row else None
 
 
-def get_run(conn: sqlite3.Connection, run_id: str) -> Optional[dict]:
-    row = conn.execute("SELECT * FROM runs WHERE run_id = ?", (run_id,)).fetchone()
+def get_run(conn: sqlite3.Connection, org_id: str, run_id: str) -> Optional[dict]:
+    row = conn.execute(
+        "SELECT * FROM runs WHERE run_id = ? AND tenant_id = ?", (run_id, org_id)
+    ).fetchone()
     return dict(row) if row else None
 
 
 def list_runs(
     conn: sqlite3.Connection,
-    tenant_id: Optional[str] = None,
+    org_id: str,
     status: Optional[str] = None,
     limit: int = 50,
     offset: int = 0,
 ) -> List[dict]:
-    query = "SELECT * FROM runs WHERE 1=1"
-    params: List[object] = []
-    if tenant_id:
-        query += " AND tenant_id = ?"
-        params.append(tenant_id)
+    query = "SELECT * FROM runs WHERE tenant_id = ?"
+    params: List[object] = [org_id]
     if status:
         query += " AND status = ?"
         params.append(status)
@@ -164,14 +163,19 @@ def list_runs(
     return [dict(row) for row in rows]
 
 
+def _run_tenant_id(conn: sqlite3.Connection, run_id: str) -> Optional[str]:
+    row = conn.execute("SELECT tenant_id FROM runs WHERE run_id = ?", (run_id,)).fetchone()
+    return row["tenant_id"] if row else None
+
+
 def create_approval(conn: sqlite3.Connection, run_id: str, type_: str, pr_url: str) -> str:
     approval_id = str(uuid.uuid4())
     conn.execute(
         """
-        INSERT INTO approvals (id, run_id, type, status, pr_url, reason, patch_data, created_at, resolved_at)
-        VALUES (?, ?, ?, 'pending', ?, NULL, NULL, ?, NULL)
+        INSERT INTO approvals (id, run_id, type, status, pr_url, reason, patch_data, created_at, resolved_at, tenant_id)
+        VALUES (?, ?, ?, 'pending', ?, NULL, NULL, ?, NULL, ?)
         """,
-        (approval_id, run_id, type_, pr_url, _now()),
+        (approval_id, run_id, type_, pr_url, _now(), _run_tenant_id(conn, run_id)),
     )
     conn.commit()
     return approval_id
@@ -186,27 +190,32 @@ def create_patch_approval(conn: sqlite3.Connection, run_id: str, patch_data_json
     approval_id = str(uuid.uuid4())
     conn.execute(
         """
-        INSERT INTO approvals (id, run_id, type, status, pr_url, reason, patch_data, created_at, resolved_at)
-        VALUES (?, ?, 'code_correction_patch', 'pending', NULL, NULL, ?, ?, NULL)
+        INSERT INTO approvals (id, run_id, type, status, pr_url, reason, patch_data, created_at, resolved_at, tenant_id)
+        VALUES (?, ?, 'code_correction_patch', 'pending', NULL, NULL, ?, ?, NULL, ?)
         """,
-        (approval_id, run_id, patch_data_json, _now()),
+        (approval_id, run_id, patch_data_json, _now(), _run_tenant_id(conn, run_id)),
     )
     conn.commit()
     return approval_id
 
 
-def list_approvals(conn: sqlite3.Connection, status: Optional[str] = None) -> List[dict]:
+def list_approvals(conn: sqlite3.Connection, org_id: str, status: Optional[str] = None) -> List[dict]:
     if status:
         rows = conn.execute(
-            "SELECT * FROM approvals WHERE status = ? ORDER BY created_at DESC", (status,)
+            "SELECT * FROM approvals WHERE tenant_id = ? AND status = ? ORDER BY created_at DESC",
+            (org_id, status),
         ).fetchall()
     else:
-        rows = conn.execute("SELECT * FROM approvals ORDER BY created_at DESC").fetchall()
+        rows = conn.execute(
+            "SELECT * FROM approvals WHERE tenant_id = ? ORDER BY created_at DESC", (org_id,)
+        ).fetchall()
     return [dict(row) for row in rows]
 
 
-def get_approval(conn: sqlite3.Connection, approval_id: str) -> Optional[dict]:
-    row = conn.execute("SELECT * FROM approvals WHERE id = ?", (approval_id,)).fetchone()
+def get_approval(conn: sqlite3.Connection, org_id: str, approval_id: str) -> Optional[dict]:
+    row = conn.execute(
+        "SELECT * FROM approvals WHERE id = ? AND tenant_id = ?", (approval_id, org_id)
+    ).fetchone()
     return dict(row) if row else None
 
 
@@ -220,36 +229,44 @@ def resolve_approval(
     conn.commit()
 
 
-def get_stats(conn: sqlite3.Connection) -> dict:
+def get_stats(conn: sqlite3.Connection, org_id: str) -> dict:
     """Aggregate metrics for the dashboard/landing page (Phase B v1.5) — run volume,
     per-action pass/fail, pending-approval count, and average approval turnaround.
     Small COUNT/AVG queries against the existing runs/approvals tables, no new schema."""
-    total_runs = conn.execute("SELECT COUNT(*) AS c FROM runs").fetchone()["c"]
+    total_runs = conn.execute(
+        "SELECT COUNT(*) AS c FROM runs WHERE tenant_id = ?", (org_id,)
+    ).fetchone()["c"]
 
     runs_by_status = {
         row["status"]: row["c"]
-        for row in conn.execute("SELECT status, COUNT(*) AS c FROM runs GROUP BY status").fetchall()
+        for row in conn.execute(
+            "SELECT status, COUNT(*) AS c FROM runs WHERE tenant_id = ? GROUP BY status", (org_id,)
+        ).fetchall()
     }
     runs_by_action = {
         row["action"]: row["c"]
-        for row in conn.execute("SELECT action, COUNT(*) AS c FROM runs GROUP BY action").fetchall()
+        for row in conn.execute(
+            "SELECT action, COUNT(*) AS c FROM runs WHERE tenant_id = ? GROUP BY action", (org_id,)
+        ).fetchall()
     }
 
     pass_fail_by_action: dict = {}
     for row in conn.execute(
-        "SELECT action, status, COUNT(*) AS c FROM runs WHERE status IN ('succeeded', 'failed') GROUP BY action, status"
+        "SELECT action, status, COUNT(*) AS c FROM runs WHERE tenant_id = ? AND status IN ('succeeded', 'failed') GROUP BY action, status",
+        (org_id,),
     ).fetchall():
         pass_fail_by_action.setdefault(row["action"], {"succeeded": 0, "failed": 0})[row["status"]] = row["c"]
 
     pending_approvals = conn.execute(
-        "SELECT COUNT(*) AS c FROM approvals WHERE status = 'pending'"
+        "SELECT COUNT(*) AS c FROM approvals WHERE status = 'pending' AND tenant_id = ?", (org_id,)
     ).fetchone()["c"]
 
     # SQLite has no native interval arithmetic; compute the average turnaround in Python
     # over resolved approvals' ISO timestamps rather than a DB-specific julianday() hack
     # that wouldn't port to the Postgres backend's equivalent query.
     turnaround_rows = conn.execute(
-        "SELECT created_at, resolved_at FROM approvals WHERE resolved_at IS NOT NULL"
+        "SELECT created_at, resolved_at FROM approvals WHERE resolved_at IS NOT NULL AND tenant_id = ?",
+        (org_id,),
     ).fetchall()
     avg_turnaround_seconds = _avg_turnaround_seconds(
         [(row["created_at"], row["resolved_at"]) for row in turnaround_rows]
@@ -283,9 +300,9 @@ def _avg_turnaround_seconds(pairs: List[tuple]) -> Optional[float]:
 
 def create_job(
     conn: sqlite3.Connection,
+    org_id: str,
     action: str,
     args_json: str,
-    tenant_id: str = "local",
     priority: int = 0,
     timeout_seconds: int = 1800,
 ) -> str:
@@ -295,7 +312,7 @@ def create_job(
         INSERT INTO jobs (job_id, tenant_id, action, args_json, status, priority, timeout_seconds, submitted_at)
         VALUES (?, ?, ?, ?, 'queued', ?, ?, ?)
         """,
-        (job_id, tenant_id, action, args_json, priority, timeout_seconds, _now()),
+        (job_id, org_id, action, args_json, priority, timeout_seconds, _now()),
     )
     conn.commit()
     return job_id
@@ -306,15 +323,12 @@ def get_job(conn: sqlite3.Connection, job_id: str) -> Optional[dict]:
     return dict(row) if row else None
 
 
-def list_jobs(conn: sqlite3.Connection, status: Optional[str] = None, tenant_id: Optional[str] = None) -> List[dict]:
-    query = "SELECT * FROM jobs WHERE 1=1"
-    params: List[object] = []
+def list_jobs(conn: sqlite3.Connection, org_id: str, status: Optional[str] = None) -> List[dict]:
+    query = "SELECT * FROM jobs WHERE tenant_id = ?"
+    params: List[object] = [org_id]
     if status:
         query += " AND status = ?"
         params.append(status)
-    if tenant_id:
-        query += " AND tenant_id = ?"
-        params.append(tenant_id)
     query += " ORDER BY priority DESC, submitted_at ASC"
     rows = conn.execute(query, params).fetchall()
     return [dict(row) for row in rows]

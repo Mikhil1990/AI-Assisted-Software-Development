@@ -727,7 +727,7 @@ def cmd_enqueue(args: argparse.Namespace) -> int:
     job_id = enqueue_job(
         action=args.action,
         argv=args.argv,
-        tenant_id=args.tenant_id,
+        org_id=args.tenant_id,
         priority=args.priority,
         timeout_seconds=args.timeout_seconds,
     )
@@ -741,7 +741,7 @@ def cmd_jobs(args: argparse.Namespace) -> int:
     conn = monitoring_db.get_connection()
     try:
         if args.jobs_action == "list":
-            jobs = monitoring_db.list_jobs(conn, status=args.status, tenant_id=args.tenant_id)
+            jobs = monitoring_db.list_jobs(conn, args.tenant_id, status=args.status)
             if not jobs:
                 print("No jobs match.")
                 return 0
@@ -1090,7 +1090,7 @@ def main() -> int:
 
     jobs_list_parser = jobs_subparsers.add_parser("list", help="List jobs")
     jobs_list_parser.add_argument("--status", help="Filter by status (queued/running/paused/succeeded/failed/timed_out/cancelled)")
-    jobs_list_parser.add_argument("--tenant-id", help="Filter by tenant id")
+    jobs_list_parser.add_argument("--tenant-id", default="local", help="Tenant id to list jobs for (default: local)")
 
     jobs_show_parser = jobs_subparsers.add_parser("show", help="Show full job details as JSON")
     jobs_show_parser.add_argument("job_id")

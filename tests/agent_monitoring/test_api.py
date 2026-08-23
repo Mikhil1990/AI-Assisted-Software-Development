@@ -323,7 +323,7 @@ def test_ui_approve_form_redirects(client):
 
     conn = db.get_connection(db_path)
     try:
-        approval = db.get_approval(conn, approval_id)
+        approval = db.get_approval(conn, "local", approval_id)
     finally:
         conn.close()
     assert approval["status"] == "approved"
@@ -345,7 +345,7 @@ def test_ui_reject_form_redirects(client):
 
     conn = db.get_connection(db_path)
     try:
-        approval = db.get_approval(conn, approval_id)
+        approval = db.get_approval(conn, "local", approval_id)
     finally:
         conn.close()
     assert approval["status"] == "rejected"

@@ -23,7 +23,7 @@ def test_start_run_dual_writes_jsonl_and_sqlite(tmp_path):
 
     conn = db.get_connection(tmp_path / "monitoring.db")
     try:
-        row = db.get_run(conn, record.run_id)
+        row = db.get_run(conn, "local", record.run_id)
     finally:
         conn.close()
     assert row is not None
@@ -45,7 +45,7 @@ def test_complete_run_dual_writes_jsonl_and_sqlite(tmp_path):
 
     conn = db.get_connection(tmp_path / "monitoring.db")
     try:
-        row = db.get_run(conn, record.run_id)
+        row = db.get_run(conn, "local", record.run_id)
     finally:
         conn.close()
     assert row["status"] == "succeeded"

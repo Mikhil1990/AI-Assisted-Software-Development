@@ -137,7 +137,7 @@ class AgentHistoryEngine:
         except Exception as exc:
             logger.error("Failed to dual-write agent run completion to SQLite: %s", exc)
 
-    def list_runs(self, tenant_id: Optional[str] = None, limit: int = 50) -> List[dict]:
+    def list_runs(self, org_id: str, limit: int = 50) -> List[dict]:
         if not self.storage_path.is_file():
             return []
 
@@ -163,7 +163,5 @@ class AgentHistoryEngine:
                             }
                         )
 
-        result = list(runs.values())
-        if tenant_id:
-            result = [r for r in result if r.get("tenant_id") == tenant_id]
+        result = [r for r in runs.values() if r.get("tenant_id") == org_id]
         return sorted(result, key=lambda r: r.get("started_at", ""), reverse=True)[:limit]
