@@ -31,15 +31,25 @@ They do not specify layout, component libraries, or styling.
 
 ---
 
-## Nothing here is buildable yet
+## What is buildable (2026-08-23)
 
-All nine specs stop at **Decisions Required Before Implementation** — 53 questions, collected and
-de-duplicated in
+The nine specs opened with **53** blocking decisions, collected and de-duplicated in
 [constitution/specs/phase-d/decisions-required.md](../constitution/specs/phase-d/decisions-required.md).
-Nine of them are roots asked by several specs at once (does the platform hold customer source? does
-the local no-login path survive? are roles in v1?); the rest follow from those. The four that change
-what the product *is*, rather than how a screen behaves, are also logged as
-[vision open questions #17–#20](../vision/open-questions.md).
+Nine of those were *roots* asked by several specs at once (does the platform hold customer source?
+does the local no-login path survive? are roles in v1?). **All nine roots are now answered**, and the
+four that changed what the product *is* became [ADR 0015](../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md),
+[ADR 0016](../decisions/0016-local-first-path-stays-independent-of-hosted-accounts.md),
+[ADR 0017](../decisions/0017-platform-admin-boundary-reserved-not-built.md) and
+[ADR 0018](../decisions/0018-phase-d-four-location-nav-supersedes-dashboard-spec.md), closing
+[vision open questions #17–#19](../vision/open-questions.md).
+
+| | Status |
+|---|---|
+| **[01 — Accounts, Organizations & Repo Connections](../constitution/specs/phase-d/01-accounts-orgs-and-repo-connections/spec-plan.md)** | ✅ **Buildable.** Every decision it owned is answered (D1–D11), three `tasks/` files are written against the resolved text, and the schema/auth/migration gaps its earlier draft left open are closed — [ADR 0019](../decisions/0019-alembic-is-the-schema-change-mechanism-for-both-backends.md) (Alembic owns the schema) and [ADR 0020](../decisions/0020-web-session-is-a-cookie-ide-uses-a-revocable-pat.md) (cookie session + revocable bearer PAT) |
+| **02–09** | ⛔ **Not yet.** Each still carries 3–6 decisions genuinely local to it, and none has `tasks/`. The roots no longer block them — a decision session per spec does. See [decisions-required.md § What remains per spec](../constitution/specs/phase-d/decisions-required.md) |
+
+Spec 01 is the phase's hard gate: 02–09 all sit behind its identity boundary, so it is also the
+right thing to build first.
 
 ---
 

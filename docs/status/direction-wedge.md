@@ -144,3 +144,88 @@ that's picked. 18 of the 53 original blocking decisions across all nine specs ar
 (recorded as Verified Decisions in each spec plan, or as ADRs 0015–0018); the rest are genuinely
 per-spec and get answered when that spec is scheduled. Full record:
 [phase-d/decisions-required.md](../constitution/specs/phase-d/decisions-required.md).
+
+### Phase D spec 01 closed out and made buildable (2026-08-23)
+
+A review of the Phase D tree after the roots landed found the answers had not fully propagated: four
+documents and all three task files still described decisions as open, and five implementation gaps
+sat between "the root is answered" and "a session can build this". Both are now closed.
+
+**Stale text corrected** (the answers were right; these four just hadn't caught up):
+
+- [roadmap/phase-d-product-surfaces.md](../roadmap/phase-d-product-surfaces.md) § *"Nothing here is
+  buildable yet"* declared all 53 decisions open. Replaced with a per-spec buildability table. This
+  is the file `CLAUDE.md` routes "roadmap for one phase" to, so a fresh session hit it first and stopped.
+- [not-built.md](not-built.md)'s Phase D row said "nothing is buildable without answering them first".
+- [product/dashboard-spec.md](../product/dashboard-spec.md) was a live contradiction, not just stale:
+  its banner claimed phase-d/04 Decision 7 was *unanswered* and that "only this document carries" the
+  per-persona view rules — while [ADR 0018](../decisions/0018-phase-d-four-location-nav-supersedes-dashboard-spec.md)
+  had already superseded both, and ADR 0018's own Consequences asserted the file *was* marked
+  superseded. It now carries a SUPERSEDED banner, and design principle 2 ("a Business Stakeholder and
+  a Developer must not see the same page") is explicitly called out as superseded with it.
+- The three [tasks/](../constitution/specs/phase-d/01-accounts-orgs-and-repo-connections/tasks/) files
+  presented resolved decisions as forks — task 01 offered *"either introduce the migration tool that
+  was chosen, or add the backfill as a one-off script"*, which hands a coding model the cheap branch
+  of a decision already made. Task dependency headers also listed answered decisions as blockers, and
+  task 01 claimed a dependency on D3 that none of its steps used while task 03, which does need it,
+  didn't list it. All three rewritten.
+
+**Gaps closed** — these were not stale text, they were things no document said:
+
+- **Alembic was chosen but never designed.** Nothing said where migrations live, whether existing
+  tables get baselined, what happens to `init_db`, or how one history serves two backends.
+  [ADR 0019](../decisions/0019-alembic-is-the-schema-change-mechanism-for-both-backends.md): one
+  revision history, `0001_baseline` reflects today's schema, existing databases are *stamped*,
+  `init_db` stops authoring DDL and every `CREATE TABLE IF NOT EXISTS` leaves both backend modules.
+  Keeping `IF NOT EXISTS` alongside Alembic was the real wrong answer available — it drifts SQLite
+  from Postgres silently.
+- **"Generic OIDC" is a provider choice, not a session contract**, and specs 01 and 07 were each
+  deferring the token's form to the other.
+  [ADR 0020](../decisions/0020-web-session-is-a-cookie-ide-uses-a-revocable-pat.md): auth code + PKCE
+  via `authlib`; HttpOnly cookie for the browser; a revocable bearer PAT (minted in Settings, stored
+  hashed, in `SecretStorage` on the IDE side) for non-browser clients. Closes [07](../constitution/specs/phase-d/07-vscode-surface-parity/spec-plan.md)
+  D1 and gives [08](../constitution/specs/phase-d/08-notification-and-async-approval/spec-plan.md) D3 its precondition.
+- **`platform_role` was mandated by [ADR 0017](../decisions/0017-platform-admin-boundary-reserved-not-built.md)
+  and appeared in no spec.** It is now a required `platform_roles` table in 01's Data Changes, shipped
+  unread with an ADR-referencing comment, and "omitted as unused" is listed as a review rejection.
+- **`repo_connections` was one line of hand-wave** and its Risks bullet predated ADR 0015. Now columned
+  out with a `cache_mode` of `customer_vpc` | `our_pods`, credentials as secret-resolver references,
+  and an explicit "no `access_token` column" — the shape ADR 0015 rejected.
+- **Two invariants had no mechanism.** Hosted-vs-local was load-bearing in three places with no
+  definition → an explicit `AGENT_MONITORING_AUTH_MODE` that refuses to boot `hosted` without OIDC
+  config (inferring from config presence fails open). "Scope where the query is built" → a **required
+  positional `org_id`** on every accessor, so omitting it is a `TypeError`; `org_id: Optional = None`
+  is named as the regression to reject.
+- **R9's consequence for 01 had no owner.** Routing hosted runs through the job queue makes
+  `jobs.tenant_id NOT NULL DEFAULT 'local'` a cross-tenant leak; 01 now drops that default.
+
+**Where this leaves the phase:** [01](../constitution/specs/phase-d/01-accounts-orgs-and-repo-connections/spec-plan.md)
+is decision-complete (D1–D11) with buildable tasks — 20 of the original 53 decisions resolved.
+Specs 02–09 each still carry 3–6 spec-local decisions and have no `tasks/`; the roots no longer block
+them, but each needs its own decision session before it is buildable.
+
+### Phase D spec 01 verified against the code before scheduling (2026-08-23)
+
+A read-back pass over the closed-out spec, checking each claim against the source rather than
+against the previous draft. Five corrections, one of them material.
+
+- **Material — the tenant is currently a client-supplied query parameter.**
+  `api_list_runs` (`agent_monitoring/api.py:214`) and `api_list_jobs` (`:275`) both accept
+  `tenant_id` **from the caller**. No document mentioned it, so "thread the resolved org through
+  every route" could have been satisfied while leaving a boundary any caller walks around with
+  `?tenant_id=<other-org>`. Spec 01 and task 02 now require the parameter **deleted** — not
+  defaulted, not validated against the session — and it is the first item in § Review Notes.
+- **Two different `list_runs` were conflated.** `db_sqlite.py:176` / `db_postgres.py:218` is the
+  module function taking `conn` that the API actually uses; `history.py:140` is a *method* on
+  `AgentHistoryEngine` reading the JSONL trail. The task file described one and cited the other.
+  Both now named separately, both in scope for D10.
+- **The genuinely unscoped accessors are now named:** `get_run`, `get_approval`, `list_approvals`
+  and `get_stats` take no tenant argument at all today. `db.py:30-61` re-exports every accessor by
+  name, so a signature change has to land in both backends *and* both import lists.
+- **`jobs.tenant_id`'s default exists twice** — the SQL `DEFAULT 'local'` and a Python-level
+  `tenant_id: str = "local"` on `create_job` (`db_sqlite.py:314`). Dropping only the SQL default
+  changes nothing. Both now required to go.
+- **Path corrections:** the secret resolver is `agent_core/secrets.py::SecretResolver`, not a
+  package; `api.py` has **20** routes at `213-458`, not ~18.
+
+**Test baseline for the next session: `uv run pytest` → 81 passed** (2026-08-23, pre-change).

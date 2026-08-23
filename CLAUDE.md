@@ -19,7 +19,12 @@ monitoring/HITL backend. Python (`uv`), FastAPI, SQLite-or-Postgres, React/Vite 
   are now specified as **one platform, three surfaces** (hosted web, IDE, notifications) —
   [ADR 0014](docs/decisions/0014-product-surfaces-as-one-platform-three-surfaces.md), nine specs
   under `docs/constitution/specs/phase-d/`, sequenced **ahead of Phases 2–4**. Phase D owns the
-  dashboard-auth blocker. Nothing is buildable until each spec's blocking decisions are answered.
+  dashboard-auth blocker. All nine root decisions are answered (ADRs 0015–0018).
+  **Spec 01 (accounts/orgs/repo connections) is decision-complete and buildable** — D1–D11 resolved,
+  three `tasks/` files written against the resolved text, plus ADR 0019 (Alembic owns the schema;
+  `init_db` stops authoring DDL) and ADR 0020 (HttpOnly cookie for web, revocable bearer PAT for the
+  IDE). **Specs 02–09 are not buildable** — 3–6 spec-local decisions each, no `tasks/`. ADRs are now
+  0001–0020.
 - **Not built:** plugin never published; nothing auto-submits to the job queue; ticketing
   (Jira/ADO/Linear); live incident ingestion (PagerDuty/Sentry); RBAC/multi-tenant;
   Fireworks-vs-Claude side-by-side evals; GCP/AWS deploy packaging of the local package.
@@ -43,7 +48,7 @@ monitoring/HITL backend. Python (`uv`), FastAPI, SQLite-or-Postgres, React/Vite 
 | Roadmap for one phase | `docs/roadmap/phase-*.md` (index: [implementation-plan.md](docs/roadmap/implementation-plan.md)) |
 | How the system works (arc42) | [docs/architecture/](docs/architecture/01-introduction-and-goals.md) |
 | What one agent does | [docs/architecture/blocks/](docs/architecture/blocks/README.md) |
-| Why a design is the way it is | [docs/decisions/](docs/decisions/) (ADRs 0001–0010) |
+| Why a design is the way it is | [docs/decisions/](docs/decisions/) (ADRs 0001–0020) |
 | Who approves what | [docs/product/hitl-decision-model.md](docs/product/hitl-decision-model.md) |
 
 `docs/README.md` is the full map. Prefer one sub-page over a whole ledger.

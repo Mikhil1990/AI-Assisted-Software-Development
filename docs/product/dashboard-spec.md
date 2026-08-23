@@ -7,20 +7,37 @@ built for the six unbuilt gates in [hitl-decision-model.md](hitl-decision-model.
 
 **Legend:** ✅ built · ⚠️ partial · ⬜ not built.
 
-> **⚠️ Read with [Phase D](../roadmap/phase-d-product-surfaces.md) (2026-08-23).** This document
-> and [phase-d/04 — Workspace Shell & Navigation](../constitution/specs/phase-d/04-workspace-shell-and-navigation/spec-plan.md)
-> both specify the product surface, with **different navigation models**: the route list below
-> versus four top-level locations (Inbox / Activity / Agents / Settings). Which one is
-> authoritative is [phase-d/04 Decision 7](../constitution/specs/phase-d/04-workspace-shell-and-navigation/spec-plan.md#decisions-required-before-implementation)
-> — **unanswered**. Until it is answered:
+> # ⛔ SUPERSEDED (2026-08-23) — not authoritative
 >
-> - **Phase D absorbs** the auth prerequisite named in § Build order, the inbox as a location,
->   deep links, and permission-denied states.
-> - **Only this document carries** the § Per-persona view specification "must show / must not
->   show" rules ([ADR 0003](../decisions/0003-persona-based-approval-routing.md)) and the
->   `/features/new`, `/features/{id}/questions` and `/platform/*` screens. Phase D's entity model
->   has no slot for those three, which is the substance of that decision.
-> - **Do not implement a screen from either document alone.** Reconcile them first.
+> **[ADR 0018](../decisions/0018-phase-d-four-location-nav-supersedes-dashboard-spec.md) supersedes
+> this document.** The product's navigation grammar is
+> [phase-d/04](../constitution/specs/phase-d/04-workspace-shell-and-navigation/spec-plan.md)'s four
+> locations — **Inbox / Activity / Agents / Settings** — rendered identically for every user in an
+> org. This page stays in the tree as the prior information architecture (this repo's decision
+> convention is append-only), but **do not implement a screen from it.**
+>
+> What specifically no longer holds:
+>
+> - **§ Per-persona view specification is retired.** Its "must show / must not show" rules are
+>   superseded. Per-persona rendering needs a role system to gate it, and there are no roles in v1
+>   ([R3](../constitution/specs/phase-d/decisions-required.md); [phase-d/01](../constitution/specs/phase-d/01-accounts-orgs-and-repo-connections/spec-plan.md) D6).
+>   [ADR 0003](../decisions/0003-persona-based-approval-routing.md)'s decision to route *approval
+>   decisions* to named personas **still stands** — only the rendering consequence is retired. Also
+>   note design principle 2 below ("A Business Stakeholder and a Developer … must not see the same
+>   page"), which is superseded along with it.
+> - **The route list is superseded.** `/features/new` and `/features/{id}/questions` become states
+>   within Inbox/Activity, not screens of their own.
+> - **`/platform/*` is out of scope entirely** —
+>   [ADR 0017](../decisions/0017-platform-admin-boundary-reserved-not-built.md) defers the Platform
+>   Admin boundary; [phase-d/01](../constitution/specs/phase-d/01-accounts-orgs-and-repo-connections/spec-plan.md)
+>   only reserves a `platform_roles` table for it.
+> - The auth prerequisite named in § Build order is owned by
+>   [phase-d/01](../constitution/specs/phase-d/01-accounts-orgs-and-repo-connections/spec-plan.md),
+>   which is decision-complete as of 2026-08-23.
+>
+> The ⚠️ banner that previously stood here said phase-d/04 Decision 7 was *unanswered* and that
+> "only this document carries" the per-persona rules. Both statements were true when written and
+> are false now; ADR 0018 answered that decision.
 
 ## Design principles
 
