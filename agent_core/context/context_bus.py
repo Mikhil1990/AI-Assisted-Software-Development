@@ -22,6 +22,12 @@ class ProductUnderstandingContext(BaseModel):
     entities: List[Dict[str, Any]] = Field(default_factory=list)
     rules: List[str] = Field(default_factory=list)
     synced_docs: List[Dict[str, str]] = Field(default_factory=list)
+    # Phase D spec 09 (task 02, D5): session digests are a distinct provenance from
+    # synced_docs (session-generated vs. human/synced-tool) — kept as a separate field
+    # rather than folded into synced_docs so the UI/prompts can tell them apart. `reviewed`
+    # is a real bool (Dict[str, Any], not Dict[str, str] like synced_docs) since the
+    # unreviewed marker (D3) must survive as a bool for callers that branch on it.
+    session_digests: List[Dict[str, Any]] = Field(default_factory=list)
     blast_radius_score: Optional[BlastRadiusScore] = None
 
 

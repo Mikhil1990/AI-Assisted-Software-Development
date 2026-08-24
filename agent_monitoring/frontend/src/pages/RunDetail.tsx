@@ -4,6 +4,7 @@ import { fetchRun, fetchRunContext } from "../api";
 import ErrorState from "../components/ErrorState";
 import Loading from "../components/Loading";
 import EmptyState from "../components/EmptyState";
+import FileSessionHistory from "../components/FileSessionHistory";
 import PipelineStages from "../components/PipelineStages";
 import StatusBadge from "../components/StatusBadge";
 import type { PipelineStage, Run } from "../types";
@@ -47,6 +48,9 @@ export default function RunDetail() {
   const producedBy = (context?.metadata as Record<string, unknown> | undefined)?.produced_by as
     | Record<string, string>
     | undefined;
+  const modifiedFiles = (
+    context?.product_understanding as { modified_files?: string[] } | undefined
+  )?.modified_files;
 
   return (
     <div>
@@ -91,6 +95,8 @@ export default function RunDetail() {
               <pre className="report">{changeImpactReport}</pre>
             </>
           )}
+
+          {modifiedFiles && <FileSessionHistory files={modifiedFiles} />}
         </>
       ) : (
         <EmptyState message="No context snapshot recorded for this run." />

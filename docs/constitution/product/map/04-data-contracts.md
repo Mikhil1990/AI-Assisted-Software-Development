@@ -31,7 +31,7 @@ snapshots and the SPA's run-detail view.
 
 ### Nested shapes
 
-- `ProductUnderstandingContext`: `modified_files`, `related_files`, `edges`, `endpoints`, `entities`, `rules`, `synced_docs`, `blast_radius_score`
+- `ProductUnderstandingContext`: `modified_files`, `related_files`, `edges`, `endpoints`, `entities`, `rules`, `synced_docs`, `session_digests` (phase-d/09 task 02 — `List[Dict]`, each carrying a real `reviewed: bool`, unlike `synced_docs`'s `Dict[str, str]`), `blast_radius_score`
 - `BlastRadiusScore`: `blast_radius` (files reachable within `trace_dependencies` depth), `severity_score` (highest whole-map in+out degree among modified files), `severity_label` (`🟢/🟡/🔴`), `keystones_touched`, `confidence_notes` (**blind spots — files the graph has no data for**)
 - `IncidentRecord`: `title`, `date`, `severity`, `summary`, `files`, `commit`, `postmortem_path`, `matched_files`
 - `CodeCorrectionResult` / `FeatureBuildResult`: `status`, `branch`, `patch`, `explanation`, `test_command`, `tests_passed`, `test_output`, `pr_url`, `detail` (+ `self_check_report` on build)
@@ -252,6 +252,27 @@ Attribution stays internal-only (D2) — no PR-comment/outward-artifact code pat
 /api/runs` gained an optional `actor` query param, threaded into `db.list_runs`'s `AND initiated_by =
 ?`; `RunList.tsx`'s actor dropdown is sourced from the currently-loaded runs, not a new
 distinct-actors endpoint.
+
+**Session & org context memory is built** ([phase-d/09](../../specs/phase-d/09-session-and-org-context-memory/spec-plan.md), tasks 01+02, done 2026-08-24):
+
+**`sessions`** (added by revision `0010`) — `id` PK · `org_id` · `repo` · `title` · `opened_by` ·
+`opened_at` · `closed_at` (null while open, D1: explicit open/close) · `digest_markdown` (null until
+closed) · `digest_path` (repo-relative, e.g. `session-digests/<id>.md`) · `expires_at` (D6, computed
+at close time by `session_digest.compute_expires_at`) · `reviewed_by` / `reviewed_at` (null until a
+human `PATCH`es the digest, D3: optional, not a gate).
+
+**`session_runs`** — `session_id` → `sessions`, `run_id` → `runs`, a run belongs to at most one
+session (`add_run_to_session` no-ops rather than moving a run already claimed elsewhere).
+
+The digest itself is **not** a DB blob's whole story — `db.save_session_digest`/`review_session_digest`
+write `sessions.digest_markdown` (the source of record), and `docs_bridge.materialize_session_digests`
+projects every session with a non-null digest onto `<repo>/session-digests/<id>.md` so `build_index()`
+can index it like any other doc (one retrieval path — spec-plan.md Contracts). `POST
+/api/sessions/{id}/close` and `PATCH /api/sessions/{id}/digest` (`agent_monitoring/api.py`) both
+re-run materialize+index after writing the DB row; retrieval only ever reads the projected file, via
+`agent_core/agents/product_understanding.py::_load_session_digests` (D5: Product Understanding only).
+See [05-surface-map.md](05-surface-map.md) §2/§5 for the routes and the `AGENT_REPO_ROOT` env var
+those three routes need.
 
 ---
 

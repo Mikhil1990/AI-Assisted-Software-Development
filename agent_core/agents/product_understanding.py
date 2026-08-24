@@ -106,6 +106,54 @@ def _load_synced_docs(docs_dir: Path, repo_root: Optional[Path] = None, relevant
     ]
 
 
+def _load_session_digests(digests_dir: Path, repo_root: Path, relevant_files: set) -> List[Dict[str, object]]:
+    """List session digests (Phase D spec 09, task 02) materialized by
+    `docs_bridge.materialize_session_digests()` under `<repo_root>/session-digests/`,
+    relevance-filtered through the same `docs_bridge.docs_relevant_to_files()` bridge
+    `_load_synced_docs` uses above — one retrieval path, no second index (spec-plan.md
+    Contracts, ADR 0010's "one engine, not two" reasoning).
+
+    Unlike `_load_synced_docs`, a missing bridge index degrades to *no digests* here
+    rather than *unfiltered digests* (Before-you-start: "for digests specifically, to
+    'no digests' rather than erroring") — an unindexed digest has no evidence it is
+    relevant to this run's files at all, whereas synced docs predate the bridge and
+    default to being shown."""
+    if not digests_dir.is_dir():
+        return []
+    digests = []
+    for path in sorted(digests_dir.glob("*.md")):
+        try:
+            text = path.read_text(encoding="utf-8")
+        except Exception:
+            continue
+        match = _FRONTMATTER_RE.match(text)
+        if not match:
+            continue
+        try:
+            frontmatter = yaml.safe_load(match.group(1)) or {}
+        except yaml.YAMLError:
+            continue
+        if not isinstance(frontmatter, dict):
+            continue
+        digests.append(
+            {
+                "title": str(frontmatter.get("title", path.stem)),
+                "session_id": str(frontmatter.get("session_id", path.stem)),
+                "reviewed": bool(frontmatter.get("reviewed", False)),
+                "path": str(path),
+            }
+        )
+
+    relevant_doc_paths = docs_bridge.docs_relevant_to_files(repo_root, relevant_files)
+    if relevant_doc_paths is None:  # bridge index not built yet for this repo
+        return []
+
+    return [
+        d for d in digests
+        if str(Path(d["path"]).resolve().relative_to(repo_root.resolve())) in relevant_doc_paths
+    ]
+
+
 class ProductUnderstandingAgent(BaseAgent):
     """Product Understanding Agent.
 
@@ -119,11 +167,13 @@ class ProductUnderstandingAgent(BaseAgent):
         map_path: Optional[Path] = None,
         rules_path: Optional[Path] = None,
         docs_dir: Optional[Path] = None,
+        digests_dir: Optional[Path] = None,
     ):
         super().__init__(llm_client)
         self.map_path = map_path
         self.rules_path = rules_path
         self.docs_dir = docs_dir
+        self.digests_dir = digests_dir
 
     def execute(self, context: ContextBus) -> None:
         """Resolve product understanding context for modified files and update the context bus."""
@@ -132,6 +182,7 @@ class ProductUnderstandingAgent(BaseAgent):
         map_file = self.map_path or (repo_root / "codebase-map.json")
         rules_file = self.rules_path or (repo_root / "constitution" / "product" / "product-rules.md")
         docs_dir = self.docs_dir or (repo_root / "constitution" / "docs")
+        digests_dir = self.digests_dir or (repo_root / docs_bridge.SESSION_DIGESTS_ROOT)
 
         # 2. Load codebase map and product rules
         codebase_map = CodebaseMap(map_file)
@@ -170,5 +221,6 @@ class ProductUnderstandingAgent(BaseAgent):
             entities=[ent.model_dump() for ent in relevant_entities],
             rules=rules,
             synced_docs=_load_synced_docs(docs_dir, repo_root=repo_root, relevant_files=all_scanned_files),
+            session_digests=_load_session_digests(digests_dir, repo_root=repo_root, relevant_files=all_scanned_files),
             blast_radius_score=blast_radius_score,
         )

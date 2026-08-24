@@ -14,6 +14,42 @@ export interface Run {
   initiated_by: string | null;
 }
 
+// Phase D spec 09 (task 02): a session's DB row (agent_monitoring/db_sqlite.py
+// `sessions` table) — `digest_markdown` is null until the session is closed;
+// `reviewed_by`/`reviewed_at` stay null until a human PATCHes the digest (D3: optional,
+// not a gate).
+export interface Session {
+  id: string;
+  org_id: string;
+  repo: string;
+  title: string;
+  opened_by: string | null;
+  opened_at: string;
+  closed_at: string | null;
+  digest_markdown: string | null;
+  digest_path: string | null;
+  expires_at: string | null;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+}
+
+export interface SessionDetail extends Session {
+  runs: Run[];
+  participants: string[];
+}
+
+export interface FileContextDigest {
+  session_id: string;
+  title: string;
+  digest_markdown: string;
+  reviewed: boolean;
+}
+
+export interface FileContextResponse {
+  digests: FileContextDigest[];
+  docs: string[];
+}
+
 export interface Approval {
   id: string;
   run_id: string;

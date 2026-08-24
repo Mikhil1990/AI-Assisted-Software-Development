@@ -14,8 +14,8 @@ Status legend: ✅ implemented & runnable · ⚠️ code-complete, needs live en
 |---|---|
 | **Invoked by** | `agent-cli impact\|correct\|plan\|build` (in-process, first stage); plugin skill `product-understanding` via `skills/product-understanding/scripts/run_pu.py` |
 | **Core** | `agent_core/agents/product_understanding.py::ProductUnderstandingAgent` |
-| **Depends on** | `agent_core/context/codebase_map.py` (`CodebaseMap`, `ProductRules`), `codebase-map.json`, target repo's `constitution/product/product-rules.md`, `agent_core/context/docs_bridge.py` (synced docs) |
-| **Writes** | `ContextBus.product_understanding` (`ProductUnderstandingContext`, incl. deterministic `BlastRadiusScore`) |
+| **Depends on** | `agent_core/context/codebase_map.py` (`CodebaseMap`, `ProductRules`), `codebase-map.json`, target repo's `constitution/product/product-rules.md`, `agent_core/context/docs_bridge.py` (synced docs; session digests under `<repo>/session-digests/`, phase-d/09 task 02, D5 — the only agent that retrieves them) |
+| **Writes** | `ContextBus.product_understanding` (`ProductUnderstandingContext`, incl. deterministic `BlastRadiusScore` and `session_digests: List[Dict]`, each carrying `reviewed: bool`) |
 | **Docs** | [blocks/product-understanding.md](../../../architecture/blocks/product-understanding.md) |
 | **Tests** | `tests/agent_core/test_product_understanding_synced_docs.py` |
 | **Note** | The blast-radius score comes from graph degrees, **not** the LLM ([ADR 0006](../../../decisions/0006-deterministic-scoring-split-from-llm-narrative.md)) |
@@ -157,16 +157,16 @@ Status legend: ✅ implemented & runnable · ⚠️ code-complete, needs live en
 | **Secrets** | `GITHUB_WEBHOOK_SECRET`, GitHub App creds via `agent_core/integrations/github_app.py` |
 | **Gap** | ⬜ GCP/AWS deploy packaging of the local package |
 
-## F12 — Docs↔code bridge ✅ (🟡 session digests: phase-d/09 task 01 done 2026-08-24; retrieval/UI is task 02)
+## F12 — Docs↔code bridge ✅ (session digests: phase-d/09 done 2026-08-24, tasks 01+02)
 
 | | |
 |---|---|
-| **Invoked by** | `agent-cli index-docs` / `sync-docs`; hooks `scripts/hooks/docs_bridge_refresh.py` (Stop) and `docs_sync_nudge.py` (PostToolUse); `agent-cli materialize-session-digests --org-id <id>` (phase-d/09) |
-| **Core** | `agent_core/context/docs_bridge.py` — `parse_sections`, `resolve_file_mentions`, `build_index`, `docs_relevant_to_files`, `materialize_session_digests` (phase-d/09 D2: projects a session's digest from platform-side storage onto `<repo>/session-digests/*.md`, a *second doc root* `build_index()` walks explicitly — `DEFAULT_DOC_ROOTS` itself is unchanged); `agent_core/agents/session_digest.py` — `render_digest` (deterministic Markdown+frontmatter from a session's linked runs' `ContextBus` snapshots, no LLM call), `compute_expires_at` (D6: expiry, `SESSION_DIGEST_RETENTION_MONTHS` env var, default 6) |
+| **Invoked by** | `agent-cli index-docs` / `sync-docs`; hooks `scripts/hooks/docs_bridge_refresh.py` (Stop) and `docs_sync_nudge.py` (PostToolUse); `agent-cli materialize-session-digests --org-id <id>` (CLI/offline path); `POST /api/sessions/{id}/close` and `PATCH /api/sessions/{id}/digest` (`agent_monitoring/api.py`, phase-d/09 task 02 — the API-triggered path, needs `AGENT_REPO_ROOT`) |
+| **Core** | `agent_core/context/docs_bridge.py` — `parse_sections`, `resolve_file_mentions`, `build_index`, `docs_relevant_to_files`, `materialize_session_digests` (phase-d/09 D2: projects a session's digest from platform-side storage onto `<repo>/session-digests/*.md`, a *second doc root* `build_index()` walks explicitly — `DEFAULT_DOC_ROOTS` itself is unchanged); `agent_core/agents/session_digest.py` — `render_digest` (deterministic Markdown+frontmatter from a session's linked runs' `ContextBus` snapshots, no LLM call), `compute_expires_at` (D6: expiry, `SESSION_DIGEST_RETENTION_MONTHS` env var, default 6); `agent_core/agents/product_understanding.py::_load_session_digests` (task 02 Step 1 — the retrieval half, D5: Product Understanding only, degrades to `[]` rather than unfiltered when the bridge isn't indexed) |
 | **Persists** | `.agent-docs-bridge.db`; `agent_monitoring` `sessions`/`session_runs` tables (migration `0010_sessions`) are the digest's source of record — the materialized `.md` file is a projection, not the source of truth |
 | **Docs** | [roadmap/phase-c-docs-code-bridge.md](../../../roadmap/phase-c-docs-code-bridge.md), [specs/phase-d/09](../../specs/phase-d/09-session-and-org-context-memory/spec-plan.md) |
 | **Tests** | `tests/agent_core/test_cli_sync_docs.py`, `tests/agent_core/test_docs_bridge_sessions.py`, `tests/agent_core/test_session_digest.py`, `tests/agent_monitoring/test_sessions_db.py` |
-| **Gap** | ⬜ Retrieval into Product Understanding, session/file-context UI, review-digest API route — phase-d/09 task 02 |
+| **Note** | The API-triggered path (`close`/`PATCH .../digest`) needs a real filesystem `repo_root` — no per-org/per-repo path resolver exists anywhere else in this codebase (`repo_connections` only stores a `remote_url`), so this reads a single `AGENT_REPO_ROOT` env var, local/single-repo deployments only (user-confirmed scope, 2026-08-24) |
 
 ## F13 — External connectors ⚠️
 
@@ -236,7 +236,7 @@ Files reached by more than one feature are where a change ripples. Sorted by rea
 | `agent_core/sandbox.py` | F4, F6 | the only untrusted-code boundary |
 | `agent_core/orchestrator.py` (`RepoLock`) | F4, F6, F10 | serializes checkout mutation |
 | `agent_core/integrations/github_pr.py` | F3, F4, F6, F11 | diff fetch + PR creation |
-| `agent_monitoring/api.py` | F7c, F8, F9, F10, F16, F17 | all HTTP surface — every route now resolves its org through F16's `get_identity` |
+| `agent_monitoring/api.py` | F7c, F8, F9, F10, F12, F16, F17 | all HTTP surface — every route now resolves its org through F16's `get_identity`; F12 since phase-d/09 task 02 (session close/digest-PATCH/`/api/files/context`) |
 | `agent_monitoring/auth.py` | F16 | auth mode, session/PAT, local-mode bootstrap — **ADR-governed seam** (D9/D11, ADR 0020) |
 | `agent_core/pipeline.py` | F11 (→ F1, F2, F3) | hosted path into the loop |
 | `cloud_deployment/agent_serverless/adapters/azure_functions.py` (`GitHubWebhookHandler`) | F11, F7c | one webhook entry point now serves both the Model B PR pipeline (F11) and Phase D's push-triggered re-index (F7c, Step 8) — a push event and a PR event are two branches of the same `handle_request`, never forked per-cloud |

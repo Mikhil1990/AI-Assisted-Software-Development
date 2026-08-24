@@ -395,3 +395,18 @@ Decisions D1–D6 in the spec plan directly. `tasks/01` (session entity + lifecy
 bridge indexing via the new doc root) and `tasks/02` (retrieval into Product Understanding,
 session/file-context UI, the review/correct-digest flow) were written in the same session.
 **Specs 01, 02, 03, 04, 06, 07, 08, and 09 are now decision-complete; only 05 is not.**
+
+### Phase D spec 09 built (2026-08-24)
+
+`tasks/01` and `tasks/02` are both implemented and verified — [09 — Session & Org Context
+Memory](../constitution/specs/phase-d/09-session-and-org-context-memory/spec-plan.md) is
+**complete for its v1 scope**. Task 02 hit one seam neither the spec text nor the task file had
+settled: three of its API routes (`POST /api/sessions/{id}/close`, `PATCH
+/api/sessions/{id}/digest`, `GET /api/files/context`) need a real filesystem path to the connected
+repo to read/write `session-digests/*.md`, and no per-org/per-repo path resolver exists anywhere
+else in this codebase — `repo_connections` only stores a `remote_url`, never a local checkout
+path. Raised to the user rather than invented; **resolved to a single `AGENT_REPO_ROOT` env var**,
+read once at `create_app()` — local/single-repo deployments only. Those three routes return a
+clean 503 when it's unset rather than guessing a path. A per-repo resolver (e.g. a new column on
+`repo_connections`) is explicitly deferred to whenever this ships to a real multi-repo hosted
+deployment — noted in the spec-plan's Start here for the next session that touches this area.

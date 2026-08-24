@@ -4,7 +4,7 @@
 **Sequence:** D3
 **Depends on:** [03-actor-chain-and-attribution](../03-actor-chain-and-attribution/spec-plan.md), [04-workspace-shell-and-navigation](../04-workspace-shell-and-navigation/spec-plan.md), [phase-c/01](../../phase-c/01-docs-bridge-index/spec-plan.md)
 **Reference pattern:** Spotify Xirp — sessions that carry organizational context (who owns the upstream service, what depends on it, why it was built this way), auto-generate documentation that stays current, and hand that context to the next person or agent
-**Status:** `tasks/01` done and verified 2026-08-24; `tasks/02` not started
+**Status:** `tasks/01` and `tasks/02` done and verified 2026-08-24. **Spec 09 is complete for its v1 scope.**
 
 ---
 
@@ -26,7 +26,15 @@
   [phase-d-implementation-log.md](../../../../status/phase-d-implementation-log.md)'s dated entry
   for exactly which criteria were live-verified (a real throwaway Postgres 16 container, an
   `alembic downgrade -1`/`upgrade head` round-trip, an end-to-end `agent-cli
-  materialize-session-digests` run) versus test-only. **Start the next session on `tasks/02`.**
+  materialize-session-digests` run) versus test-only.
+- **`tasks/02` is done and verified (2026-08-24)** — same log, next dated entry. One seam neither
+  this spec's text nor `tasks/02` itself had settled: the three routes that touch
+  `session-digests/*.md` at request time (`close`, digest `PATCH`, `/api/files/context`) need a
+  real filesystem `repo_root`, and no per-org/per-repo path resolver exists anywhere else in this
+  codebase (`repo_connections` only stores a `remote_url`). User-confirmed for this pass: a single
+  `AGENT_REPO_ROOT` env var, read once at `create_app()` — local/single-repo deployments only; those
+  three routes 503 cleanly when it's unset. A per-org resolver (e.g. a `repo_connections` column)
+  is future scope if/when this ships to a real multi-repo hosted deployment.
 
 ---
 
@@ -57,11 +65,11 @@ second knowledge store.
 | 1 | A **session** as a first-class entity, spanning related runs | ✅ Built (task 01) | `sessions`/`session_runs` (migration `0010_sessions`); explicit open/close (D1) |
 | 2 | A durable digest written when a session ends | ✅ Built (task 01) | `agent_core/agents/session_digest.py::render_digest` — deterministic, no LLM call |
 | 3 | The digest is attributed | ✅ Built (task 01) | `sessions.opened_by`; `reviewed_by`/`reviewed_at` once task 02's review route lands |
-| 4 | The next run on the same code sees prior digests | ❌ Not built | Task 02 — extends `_load_synced_docs()`'s filtering into a new `_load_session_digests()` |
+| 4 | The next run on the same code sees prior digests | ✅ Built (task 02) | `product_understanding.py::_load_session_digests()`, mirrors `_load_synced_docs()`'s filtering |
 | 5 | Digests are indexed into the docs bridge like any other doc | ✅ Built (task 01) | `docs_bridge.materialize_session_digests()` + extended `build_index()` call; **no second store** |
-| 6 | A human can read the session history for a file or area | ❌ Not built | Task 02 — `GET /api/files/context`, session/file-context UI |
+| 6 | A human can read the session history for a file or area | ✅ Built (task 02) | `GET /api/files/context`, `Sessions.tsx`/`SessionDetail.tsx`, `RunDetail.tsx`'s new "Session history" section |
 | 7 | Ownership / dependency context surfaced in-session | — Dropped for v1 (D4) | No CODEOWNERS/service-catalog integration exists in this codebase to back it |
-| 8 | Editing or correcting a digest | ❌ Not built | Task 02 — `PATCH /api/sessions/{id}/digest`; D3: optional, not a gate |
+| 8 | Editing or correcting a digest | ✅ Built (task 02) | `PATCH /api/sessions/{id}/digest`; D3: optional, not a gate |
 | 9 | Retrieval of existing docs into a run | ✅ Built | Phase C — `docs_relevant_to_files()`, wired into Product Understanding |
 | 10 | A separate vector store or memory service | — | **Out of scope.** [ADR 0010](../../../../decisions/0010-codebase-memory-mcp-replaces-graphify-as-map-generator.md) settled "one engine, not two"; that reasoning applies here |
 | 11 | Cross-org knowledge sharing | — | Out of scope; the org is the isolation boundary |
@@ -153,6 +161,17 @@ No change to `.agent-docs-bridge.db`'s schema; digests are ordinary doc sections
 
 ## Risks & Open Questions
 
+- **Open: no route ever opens a session.** Neither this spec's API Contract nor `tasks/02`'s Steps
+  list specifies a `POST /api/sessions`. `open_session` (DB layer, `tasks/01`) exists and is
+  tested, but nothing in the product calls it — the only way a session currently gets created is
+  `db.open_session` invoked directly (CLI/tests). This means `SessionDetail.tsx`'s "Close session"
+  button (`tasks/02`, done 2026-08-24) is reachable only for a session opened out-of-band; there is
+  no UI or API path to start one. D1 (explicit open/close by the user) implies a user-facing way to
+  open a session, but no spec has scoped it — whoever picks this up needs to decide where a session
+  gets opened from (a dedicated "start session" action? tied to the first run against a repo? tied
+  to an IDE/CLI command?) before adding the route. Found during `tasks/02`'s implementation
+  (2026-08-24); see [phase-d-implementation-log.md](../../../../status/phase-d-implementation-log.md)'s
+  dated entry for the full context.
 - **Compounding errors.** The whole value is that digests feed later runs — which means a wrong
   digest silently degrades every future run on those files. This is the strongest argument for
   human review (scope item 8) being in v1, not deferred.
@@ -178,9 +197,9 @@ No change to `.agent-docs-bridge.db`'s schema; digests are ordinary doc sections
 | 2 | Open/close lifecycle + run association | `agent_monitoring/db_sqlite.py`/`db_postgres.py`/`db.py` (DB layer only — the API route is task 02) | ✅ Done — `open_session`/`close_session`/`add_run_to_session` (rejects a run already claimed by another session) |
 | 3 | Digest writer, modelled on `_parse_postmortem`'s artifact | `agent_core/agents/session_digest.py` | ✅ Done — `render_digest`, deterministic, no LLM call |
 | 4 | Index digests via the existing bridge | `agent_core/context/docs_bridge.py` (`materialize_session_digests`), `agent_core/cli.py` (`materialize-session-digests` subcommand) | ✅ Done — a materialized digest is retrievable via `docs_relevant_to_files()`; `DEFAULT_DOC_ROOTS` unchanged. **Not yet wired to `docs_bridge_refresh.py`'s Stop hook or to `close_session`'s API route** — task 02 |
-| 5 | Retrieval into Product Understanding | `agent_core/agents/product_understanding.py` | ❌ Not built — task 02 |
-| 6 | Session views + file context view | `frontend/src/pages/` | ❌ Not built — task 02 |
-| 7 | *(conditional)* review/correct a digest | `api.py`, UI | ❌ Not built — task 02 |
+| 5 | Retrieval into Product Understanding | `agent_core/agents/product_understanding.py` | ✅ Done — `_load_session_digests`, degrades to `[]` when unindexed |
+| 6 | Session views + file context view | `frontend/src/pages/` | ✅ Done — `Sessions.tsx`, `SessionDetail.tsx`, `RunDetail.tsx`'s new session-history section |
+| 7 | *(conditional)* review/correct a digest | `api.py`, UI | ✅ Done — `PATCH /api/sessions/{id}/digest`, `SessionDetail.tsx`'s edit-and-save |
 
 ### The invariant to encode in code, not prompt
 
@@ -231,11 +250,11 @@ was written about.
 
 ## Success Criteria
 
-- [ ] A finished session leaves a digest a human can read and act on
-- [ ] A later run on the same files surfaces that digest
-- [ ] Digests are retrieved through the existing bridge, with no second index
-- [ ] A missing or unbuilt index degrades quality without breaking a run
-- [ ] Every digest names its author — human, agent, or both — and whether it was reviewed
+- [x] A finished session leaves a digest a human can read and act on
+- [x] A later run on the same files surfaces that digest
+- [x] Digests are retrieved through the existing bridge, with no second index
+- [x] A missing or unbuilt index degrades quality without breaking a run
+- [x] Every digest names its author — human, agent, or both — and whether it was reviewed
 
 ---
 

@@ -4,6 +4,7 @@ import type {
   ApiToken,
   Approval,
   Dossier,
+  FileContextResponse,
   Me,
   MintedApiToken,
   NotificationPreference,
@@ -13,6 +14,8 @@ import type {
   RepoConnection,
   Run,
   RunContextResponse,
+  Session,
+  SessionDetail,
   Stats,
 } from "./types";
 
@@ -235,6 +238,37 @@ export function rejectApproval(id: string, reason: string): Promise<Approval> {
   const form = new FormData();
   form.set("reason", reason);
   return request<Approval>(`/approvals/${id}/reject`, { method: "POST", body: form });
+}
+
+// --- Sessions & digests (Phase D spec 09, task 02) ------------------------
+
+export function fetchSessions(params: { repo?: string; file?: string; actor?: string } = {}): Promise<Session[]> {
+  const qs = new URLSearchParams();
+  if (params.repo) qs.set("repo", params.repo);
+  if (params.file) qs.set("file", params.file);
+  if (params.actor) qs.set("actor", params.actor);
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  return request<Session[]>(`/sessions${suffix}`);
+}
+
+export function fetchSession(sessionId: string): Promise<SessionDetail> {
+  return request<SessionDetail>(`/sessions/${sessionId}`);
+}
+
+export function closeSession(sessionId: string): Promise<Session> {
+  return request<Session>(`/sessions/${sessionId}/close`, { method: "POST" });
+}
+
+export function updateSessionDigest(sessionId: string, digestMarkdown: string): Promise<Session> {
+  return request<Session>(`/sessions/${sessionId}/digest`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ digest_markdown: digestMarkdown }),
+  });
+}
+
+export function fetchFileContext(path: string): Promise<FileContextResponse> {
+  return request<FileContextResponse>(`/files/context?path=${encodeURIComponent(path)}`);
 }
 
 // --- Feature Dossiers (Phase D spec 06 task 02, D5/ADR 0022) --------------

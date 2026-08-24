@@ -20,6 +20,7 @@ reaches, so a surface question never needs a grep.
 | **`apply-patch`** | `cmd_apply_patch` | ❌ | branch + test run | **skills `code-correction`, `feature-build`** |
 | `sync-docs` | `cmd_sync_docs` | ❌ | local markdown from Confluence/Notion | F13 |
 | `index-docs` | `cmd_index_docs` | ❌ | `.agent-docs-bridge.db` | F12, Stop hook |
+| `materialize-session-digests` | `cmd_materialize_session_digests` | ❌ | `<repo>/session-digests/*.md` + `.agent-docs-bridge.db` | F12, phase-d/09 |
 | `eval` | `cmd_eval` | ✅ | eval output | F15 |
 | `enqueue` | `cmd_enqueue` | ❌ | `jobs` row | F10 |
 | `jobs {list,show,pause,resume,cancel}` | `cmd_jobs` | ❌ | `jobs` row | F10 |
@@ -60,6 +61,11 @@ Common flags on the diff-taking commands: `--repo-path`, `--local`, `--base`, `-
 | `GET /api/dossiers/{dossier_id}` | `db.get_dossier` + `db.list_approvals` (filtered to the dossier's `primary_run_id`) | sections, claims, and the dossier's own gate approvals |
 | `POST /api/dossiers/{dossier_id}/claim` | `db.update_dossier_claims` | `{persona}` — self-service (ADR 0022); 409 if claimed by someone else, no-op if by you |
 | `POST /api/dossiers/{dossier_id}/sections/{section}/ratify` | `db.update_dossier_sections` | `section` must be `11` or `12` (422 otherwise) — persona-claim-gated status flip, no `approvals` row (D5) |
+| `GET /api/sessions` | `db.list_sessions` (+ `docs_bridge.docs_relevant_to_files` when `?file=` given) | phase-d/09 task 02 — `repo`/`file`/`actor` filters; `file` needs `AGENT_REPO_ROOT` (503 otherwise) |
+| `GET /api/sessions/{id}` | `db.get_session` + `db.list_session_runs` | 404 outside caller's org; `participants` = opener + every linked run's `initiated_by` |
+| `POST /api/sessions/{id}/close` | `db.close_session` → `session_digest.render_digest` → `db.save_session_digest` → `docs_bridge.materialize_session_digests`+`build_index` | needs `AGENT_REPO_ROOT` (503 otherwise) |
+| `PATCH /api/sessions/{id}/digest` | `db.review_session_digest` → re-runs `materialize_session_digests`+`build_index` | sets `reviewed_by`/`reviewed_at`; D3 — optional, not a gate |
+| `GET /api/files/context?path=…` | `docs_bridge.docs_relevant_to_files` (one retrieval path — no second query) | needs `AGENT_REPO_ROOT`; returns `{digests, docs}` split on the `session-digests/` prefix |
 
 **Error mapping (consistent across both approval routes):** `LookupError` → 404 · `DossierGateForbidden`
 (an unclaimed persona resolving a dossier gate) → 403 · `ValueError` → 409 on approve / 400 on reject
@@ -84,14 +90,22 @@ local-first guarantee, which is about the agent platform (plugin/`agent-cli`), n
 
 **SPA client-side routing (phase-d/04 spec 04 task 02):** every entity route is org-scoped —
 `/app/orgs/:orgId/{runs, runs/:runId, approvals, agents, agents/:name, settings,
-sessions/:sessionId, dossiers/:dossierId}`, plus the index (`/app/orgs/:orgId/`) for
+sessions, sessions/:sessionId, dossiers/:dossierId}`, plus the index (`/app/orgs/:orgId/`) for
 Activity/Dashboard. `:orgId` is a
 display/deep-link concern only, never an authorization boundary — `App.tsx`'s `OrgShell` compares
 it to `identity.org_id` on mount and calls `POST /api/session/switch-org` to resync (or renders
-`ErrorState`'s 403 view if the caller isn't a member). Four top-level nav locations (`Nav.tsx`):
+`ErrorState`'s 403 view if the caller isn't a member). Five top-level nav locations (`Nav.tsx`):
 Inbox (`/approvals`, badged with `stats.pending_approvals`), Activity (index + `/runs`), Agents,
-Settings. `session` is a reserved entity (D3) — its route exists and renders a placeholder; no
-backing API route until [spec 09](../../specs/phase-d/09-session-and-org-context-memory/spec-plan.md).
+Sessions, Settings.
+
+**Sessions UI (phase-d/09 task 02, done 2026-08-24):** `Sessions.tsx` (list, `RunList.tsx`'s
+fetch/filter pattern) and `SessionDetail.tsx` (digest as preformatted text — no Markdown renderer
+dependency exists in this frontend yet — participants, linked runs, reviewed/unreviewed marker,
+and an edit-and-save control that `PATCH`es the digest; D3: reviewing as-is is a save with the text
+unchanged, there is no separate approve action). `RunDetail.tsx` gained a "Session history" section
+(`components/FileSessionHistory.tsx`) listing the run's modified files — no dedicated per-file view
+exists elsewhere to reuse — each backed by `GET /api/files/context`. All four routes 503 cleanly
+when `AGENT_REPO_ROOT` is unset rather than erroring past it.
 
 **Onboarding checklist (phase-d/06 task 01, done 2026-08-24):** `Settings.tsx::OnboardingPanel`
 renders under each connected-repo row — an "Onboard"/"Re-index" trigger and a polling (2s interval
@@ -160,6 +174,7 @@ Agent-override keys: `product_understanding`, `change_impact`, `incident_learnin
 | **Sandbox** | `AGENT_SANDBOX_DOCKER_IMAGE`, `_TIMEOUT_SECONDS`, `_MEMORY`, `_CPUS`, `_NETWORK` | test-run limits; loosening is ask-first (K10) |
 | **Orchestrator** | `AGENT_ORCHESTRATOR_CLI_COMMAND`, `_MAX_WORKERS`, `_MAX_PER_TENANT` | how jobs are shelled and throttled |
 | **Digest scheduler** | `AGENT_DIGEST_INTERVAL_SECONDS` (default `3600`) | `DigestScheduler`'s wake interval — phase-d/08 task 02, [ADR 0023](../../../decisions/0023-digest-scheduler-is-a-thread-in-the-existing-process.md) |
+| **Sessions** | `AGENT_REPO_ROOT` | filesystem path to the connected repo, read once at `create_app()` — phase-d/09 task 02's local-mode-only resolution for the routes that touch `session-digests/*.md` (`close`, digest `PATCH`, `/api/files/context`); unset → those routes 503 rather than guessing a path. `SESSION_DIGEST_RETENTION_MONTHS` (default `6`) — `session_digest.compute_expires_at`, phase-d/09 task 01 D6 |
 | **Secrets** | `AGENT_SECRETS_VAULT_PATH`, `VAULT_ADDR`, `VAULT_TOKEN` | `secrets.SecretResolver` |
 | **GitHub** | `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`, `GITHUB_WEBHOOK_SECRET` | App auth + webhook signature |
 | **Connectors** | `CONFLUENCE_BASE_URL`, `CONFLUENCE_EMAIL`, `CONFLUENCE_API_TOKEN`, `NOTION_API_KEY`, `SLACK_WEBHOOK_URL`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`, `SMTP_USER`, `SMTP_PASSWORD` | F13 |

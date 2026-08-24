@@ -1926,3 +1926,96 @@ UI and `/api/sessions*`/`/api/files/context` routes, and the `PATCH /api/session
 review flow. Read `tasks/02`'s § Before you start in full — it depends on this session's
 `materialize_session_digests`/`list_org_sessions_with_digests` functions existing, which they now
 do.
+
+## 2026-08-24 — phase-d/09, task 02 (digest retrieval, session UI, review flow)
+
+**Session scope:** Mode B implementation of `tasks/02`
+([spec-plan.md](../constitution/specs/phase-d/09-session-and-org-context-memory/spec-plan.md)),
+covering Implementation Plan Steps 5–7 (retrieval into Product Understanding, session/file-context
+UI, review/correct-digest flow). Spec 09 is now complete for its v1 scope.
+
+**Test baseline:** `uv run pytest` → **98 passed** (recorded before the first edit, matching
+`tasks/01`'s close-out count). **After:** `uv run pytest` → **98 passed**, no regressions — no new
+automated tests were added this session (K7: ask-first on tests; not asked). All new behavior was
+verified manually against the task file's Evaluation Criteria — see below.
+
+**A real blocker surfaced before Steps 2–6 of `tasks/02`'s own Steps list (routes/UI), stopped and
+raised to the user rather than guessed through:** `POST /api/sessions/{id}/close`, `PATCH
+/api/sessions/{id}/digest`, and `GET /api/files/context` all need a filesystem `repo_root` to call
+`docs_bridge.materialize_session_digests`/`build_index`/`docs_relevant_to_files`. Checked the
+codebase for an existing per-org/per-repo path resolver — none exists (`repo_connections` stores
+only a `remote_url` and a secrets-ref; `agent-cli serve`/`create_app()` take no repo-root argument;
+the CLI's own `materialize-session-digests` command sidesteps this with an operator-supplied
+`--repo-path`). Presented three options (env var / new `repo_connections` column / stop and defer);
+**user chose the env var** — `AGENT_REPO_ROOT`, read once at `create_app()` into
+`app.state.session_repo_root`, local/single-repo deployments only. The three routes 503 cleanly
+when it's unset via a new `_require_session_repo_root` helper, rather than defaulting to `"."` or
+raising an unhandled exception.
+
+**Evaluation criteria — met and verified (manually, via a throwaway `TestClient` + a Python
+harness exercising `ProductUnderstandingAgent` directly — no new pytest files):**
+- `uv run pytest` passes at the same count (98) as the recorded baseline; no regression.
+- With a bridge index built linking a digest to file `X`, `ProductUnderstandingAgent.execute()`
+  with `X` among modified files produces `product_understanding.session_digests` containing that
+  digest's title and `reviewed: False` (a real Python bool, not a string — confirmed by typing the
+  new `ProductUnderstandingContext.session_digests` field `List[Dict[str, Any]]`, not the literal
+  `Dict[str, str]` the task file's prose suggested, which would have coerced the bool to a string
+  under Pydantic v2 field validation — noted as a deliberate deviation). A run touching only
+  unrelated files produces `[]`.
+- With no bridge index at all, the same agent run completes without raising and `session_digests`
+  is `[]` — the degrade-cleanly contract (distinct from `_load_synced_docs`, which falls back to
+  *unfiltered* when unindexed; digests fall back to *none*, since an unindexed digest has no
+  evidence of relevance at all).
+- `POST /api/sessions/{id}/close` on a session with a linked run returns a response with
+  non-empty `digest_markdown`; a subsequent `GET /api/sessions/{id}` returns the same digest with
+  `reviewed_by: null` and lists the run's `initiated_by` in `participants`.
+  `PATCH /api/sessions/{id}/digest` with edited text updates `reviewed_by`/`reviewed_at` to the
+  calling identity/current time, and a following `GET /api/files/context?path=X` (for a file the
+  digest names) returns the **edited** text with `reviewed: true` — proving materialization
+  re-runs on review, and that retrieval never reads the DB row directly.
+- Every new session route rejects a caller from a different org with 404 (`GET`/`POST
+  .../close`/`PATCH .../digest` all checked directly against a session seeded under a second org).
+- `GET /api/sessions?file=X` filters to only sessions whose materialized digest is bridge-linked
+  to `X`; `?file=` for an unrelated file returns `[]`.
+- `git diff --stat` confined to: `product_understanding.py`, `context_bus.py`, `api.py` (per the
+  task's named files), plus `agent_monitoring/frontend/src/{App.tsx, api.ts, types.ts,
+  components/Nav.tsx, components/FileSessionHistory.tsx (new), pages/Sessions.tsx (new),
+  pages/SessionDetail.tsx (new), pages/RunDetail.tsx}` — the frontend touches beyond bare
+  `pages/` (routing, API client, types, nav reachability) are the unavoidable scaffolding any new
+  SPA page needs, not scope creep. **No schema changes** — no migration file touched; every column
+  `tasks/02` needed came from `tasks/01`'s migration `0010_sessions`, matching its own criterion.
+  `npx tsc --noEmit` and `npm run build` (Vite) both pass clean.
+
+**Deviations from the task file (beyond the `AGENT_REPO_ROOT` seam above):**
+- `ProductUnderstandingContext.session_digests` is typed `List[Dict[str, Any]]`, not the task
+  file's literal `List[Dict[str, str]]` — see the eval-criteria bullet above; the real bool matters
+  for the eval criterion itself.
+- No dedicated per-file view existed anywhere in this frontend to extend for scope item 6
+  ("whatever view already shows a file"). Added a `FileSessionHistory` component to
+  `RunDetail.tsx` (the closest existing view listing a run's touched files) rather than inventing
+  a new page — matches the task's own fallback instruction ("reuse it if one exists").
+- The digest body renders as preformatted text (`<pre>`), not parsed Markdown — no Markdown
+  renderer dependency exists anywhere in this frontend yet, and adding one is a bigger call
+  (new npm dependency) than this task's stated scope. Matches how `change_impact_report` is
+  already rendered in `RunDetail.tsx`.
+- `tasks/02`'s own Steps list never specifies a `POST /api/sessions` (open) route, and neither does
+  the spec's API Contract table — none was added. Sessions are opened via `db.open_session`
+  directly (as `tasks/01`'s own tests already do); no UI or API path opens one yet. Flagged here
+  since it means `SessionDetail.tsx`'s "Close session" button is currently reachable only for a
+  session opened out-of-band (CLI/tests) — a real gap if this UI is exercised standalone, worth a
+  decision in whichever spec eventually drives session creation (this one didn't scope it).
+
+**Docs reconciled:** `spec-plan.md` (Status line, Start here, Planned Scope rows 4/6/8,
+Implementation Plan Steps 5–7, Success Criteria — all five now checked),
+`docs/constitution/product/map/01-feature-map.md` (F1's Depends-on/Writes, F12 flipped to fully
+built with a Note on the `AGENT_REPO_ROOT` seam, reverse-index row for `api.py`),
+`.../map/04-data-contracts.md` (§1 `ProductUnderstandingContext.session_digests`, new §3
+`sessions`/`session_runs` prose block — missing from `tasks/01`'s own reconciliation, backfilled
+here), `.../map/05-surface-map.md` (§1 `materialize-session-digests` CLI row — also backfilled;
+§2 five new JSON API rows; §2 Web UI section's session routes/UI; §5 `AGENT_REPO_ROOT` +
+`SESSION_DIGEST_RETENTION_MONTHS` env var row), `docs/status/direction-wedge.md`.
+
+**Not yet done / open for a future session:** a `POST /api/sessions` (open) route/UI action (see
+deviation above — genuinely unscoped by this spec, not deferred by choice); a per-org/per-repo
+`repo_root` resolver for multi-repo hosted deployments (currently `AGENT_REPO_ROOT`,
+single-repo-only); a Markdown renderer for digest bodies (currently preformatted text).

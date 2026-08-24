@@ -12,6 +12,8 @@ import RunDetail from "./pages/RunDetail";
 import Approvals from "./pages/Approvals";
 import DossierPage from "./pages/Dossier";
 import Settings from "./pages/Settings";
+import Sessions from "./pages/Sessions";
+import SessionDetail from "./pages/SessionDetail";
 import type { Me } from "./types";
 
 type BootStatus = "loading" | "ready" | "signed-out" | "error";
@@ -28,12 +30,6 @@ function SignInScreen() {
       </div>
     </div>
   );
-}
-
-// Reserved entity (D3, spec 09) — the route exists so a later spec doesn't reshape
-// navigation, but nothing renders yet: there is no backing API route.
-function SessionPlaceholder() {
-  return <p className="empty-state">Sessions aren&apos;t available yet.</p>;
 }
 
 // The `:orgId` in the URL is a display/deep-link concern, never an independent
@@ -129,7 +125,8 @@ export default function App() {
               <Route path="agents/:name" element={<AgentDetailPage />} />
               <Route path="settings" element={<Settings />} />
               <Route path="dossiers/:dossierId" element={<DossierPage />} />
-              <Route path="sessions/:sessionId" element={<SessionPlaceholder />} />
+              <Route path="sessions" element={<Sessions />} />
+              <Route path="sessions/:sessionId" element={<SessionDetail />} />
             </Route>
             <Route path="*" element={<Navigate to={`/orgs/${identity.org_id}/`} replace />} />
           </Routes>

@@ -408,6 +408,21 @@ def _require_org_membership(conn, identity: Identity, org_id: str) -> dict:
     return org
 
 
+def _require_session_repo_root(app: FastAPI) -> Path:
+    """Phase D spec 09 (task 02): the three session routes that touch the repo's
+    `session-digests/` doc root (close, digest PATCH, /api/files/context) need a real
+    filesystem path. User-confirmed for this pass: a single `AGENT_REPO_ROOT` env var,
+    read once at process start into `app.state.session_repo_root` — local/single-repo
+    deployments only, not a per-org resolver (none exists in this codebase yet)."""
+    repo_root = app.state.session_repo_root
+    if repo_root is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Session digests are unavailable: AGENT_REPO_ROOT is not configured on this server",
+        )
+    return repo_root
+
+
 SPA_DIST_DIR = Path(__file__).parent / "frontend" / "dist"
 
 
@@ -464,11 +479,23 @@ def create_app(
     # (and therefore `agent-cli serve`'s boot) rather than serving unauthenticated.
     auth_config: AuthConfig = auth.load_auth_config()
 
+    # Phase D spec 09 (task 02): session digests and file-context retrieval need a
+    # filesystem path to the repo being worked on (to write/read `session-digests/*.md`
+    # so docs_bridge can index them) — no per-org/per-repo filesystem resolver exists
+    # anywhere else in this codebase (repo_connections only stores a remote_url and a
+    # secrets-ref, never a local checkout path). Read once at process start, same
+    # single-config-read convention as auth_config just above. `None` when unset — the
+    # three routes that need it degrade to a clear 503 rather than a repo_root of ".".
+    # User-confirmed scope for this pass: local/single-repo deployments only.
+    repo_root_env = os.environ.get("AGENT_REPO_ROOT")
+    session_repo_root: Optional[Path] = Path(repo_root_env).resolve() if repo_root_env else None
+
     app = FastAPI(title="Agent Monitoring Platform", lifespan=lifespan)
     app.state.db_path = db_path
     app.state.worker_pool = worker_pool
     app.state.digest_scheduler = digest_scheduler
     app.state.auth_config = auth_config
+    app.state.session_repo_root = session_repo_root
 
     # CORS for the Vite dev server (`npm run dev`, default port 5173) hitting /api/* on
     # this process's port (default 8000) during local frontend development. Backend still
@@ -1045,6 +1072,157 @@ def create_app(
             return db.get_stats(conn, identity.org_id)
         finally:
             conn.close()
+
+    # --- Sessions & digests (Phase D spec 09, task 02) --------------------
+
+    class SessionDigestUpdateRequest(BaseModel):
+        digest_markdown: str
+
+    @app.get("/api/sessions")
+    def api_list_sessions(
+        repo: Optional[str] = None,
+        file: Optional[str] = None,
+        actor: Optional[str] = None,
+        identity: Identity = Depends(get_identity),
+    ):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            sessions = db.list_sessions(conn, identity.org_id, repo=repo, actor=actor)
+        finally:
+            conn.close()
+
+        if file:
+            from agent_core.context import docs_bridge
+
+            repo_root = _require_session_repo_root(app)
+            relevant = docs_bridge.docs_relevant_to_files(repo_root, {file}) or set()
+            sessions = [
+                s for s in sessions
+                if f"{docs_bridge.SESSION_DIGESTS_ROOT}/{s['id']}.md" in relevant
+            ]
+
+        return sessions
+
+    @app.get("/api/sessions/{session_id}")
+    def api_get_session(session_id: str, identity: Identity = Depends(get_identity)):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            session = db.get_session(conn, identity.org_id, session_id)
+            runs = db.list_session_runs(conn, session_id) if session else []
+        finally:
+            conn.close()
+        if not session:
+            raise HTTPException(status_code=404, detail="Session not found")
+        # Participants (spec-plan.md step 3): the opener plus every linked run's
+        # attributed initiator (03-actor-chain-and-attribution's `initiated_by`).
+        participants = sorted({
+            p for p in ([session.get("opened_by")] + [r.get("initiated_by") for r in runs]) if p
+        })
+        return {**session, "runs": runs, "participants": participants}
+
+    @app.post("/api/sessions/{session_id}/close")
+    def api_close_session(session_id: str, identity: Identity = Depends(require_csrf_header)):
+        from agent_core.agents import session_digest as session_digest_mod
+        from agent_core.context import docs_bridge
+
+        repo_root = _require_session_repo_root(app)
+        conn = db.get_connection(app.state.db_path)
+        try:
+            existing = db.get_session(conn, identity.org_id, session_id)
+            if not existing:
+                raise HTTPException(status_code=404, detail="Session not found")
+            closed_at = _now_iso()
+            session = db.close_session(conn, session_id, identity.org_id, closed_at)
+            runs = db.list_session_runs(conn, session_id)
+            context_jsons = [db.get_context_snapshot(conn, r["run_id"]) for r in runs]
+            digest_markdown = session_digest_mod.render_digest(session, runs, context_jsons)
+            expires_at = session_digest_mod.compute_expires_at(closed_at)
+            db.save_session_digest(
+                conn, session_id, digest_markdown,
+                digest_path=f"{docs_bridge.SESSION_DIGESTS_ROOT}/{session_id}.md",
+                expires_at=expires_at,
+            )
+            session = db.get_session(conn, identity.org_id, session_id)
+            sessions_with_digests = db.list_org_sessions_with_digests(conn, identity.org_id)
+        finally:
+            conn.close()
+
+        # Re-materialize+re-index every session in the org, not just this one — matches
+        # materialize_session_digests's own idempotent-replace contract and picks up any
+        # newly-expired sessions (D6) in the same pass.
+        docs_bridge.materialize_session_digests(repo_root, sessions_with_digests)
+        docs_bridge.build_index(
+            repo_root, doc_roots=docs_bridge.DEFAULT_DOC_ROOTS + (docs_bridge.SESSION_DIGESTS_ROOT,)
+        )
+        return session
+
+    @app.patch("/api/sessions/{session_id}/digest")
+    def api_update_session_digest(
+        session_id: str,
+        body: SessionDigestUpdateRequest,
+        identity: Identity = Depends(require_csrf_header),
+    ):
+        from agent_core.context import docs_bridge
+
+        repo_root = _require_session_repo_root(app)
+        conn = db.get_connection(app.state.db_path)
+        try:
+            existing = db.get_session(conn, identity.org_id, session_id)
+            if not existing:
+                raise HTTPException(status_code=404, detail="Session not found")
+            session = db.review_session_digest(
+                conn, session_id, identity.org_id, body.digest_markdown,
+                reviewed_by=identity.email or "unknown", reviewed_at=_now_iso(),
+            )
+            sessions_with_digests = db.list_org_sessions_with_digests(conn, identity.org_id)
+        finally:
+            conn.close()
+
+        # Re-materializing here (not just updating the DB row) is what D3's "correction"
+        # actually means: the next run's retrieval must see the edited text, and
+        # retrieval only ever reads the projected file (spec-plan.md Contracts — one
+        # retrieval path).
+        docs_bridge.materialize_session_digests(repo_root, sessions_with_digests)
+        docs_bridge.build_index(
+            repo_root, doc_roots=docs_bridge.DEFAULT_DOC_ROOTS + (docs_bridge.SESSION_DIGESTS_ROOT,)
+        )
+        return session
+
+    @app.get("/api/files/context")
+    def api_file_context(path: str, identity: Identity = Depends(get_identity)):
+        from agent_core.context import docs_bridge
+
+        repo_root = _require_session_repo_root(app)
+        relevant = docs_bridge.docs_relevant_to_files(repo_root, {path})
+        if relevant is None:
+            return {"digests": [], "docs": []}
+
+        digest_prefix = f"{docs_bridge.SESSION_DIGESTS_ROOT}/"
+        digest_doc_paths = sorted(p for p in relevant if p.startswith(digest_prefix))
+        doc_paths = sorted(p for p in relevant if not p.startswith(digest_prefix))
+
+        conn = db.get_connection(app.state.db_path)
+        try:
+            sessions_by_id = {
+                s["id"]: s for s in db.list_org_sessions_with_digests(conn, identity.org_id)
+            }
+        finally:
+            conn.close()
+
+        digests = []
+        for doc_path in digest_doc_paths:
+            session_id = Path(doc_path).stem
+            session = sessions_by_id.get(session_id)
+            if not session:
+                continue
+            digests.append({
+                "session_id": session_id,
+                "title": session["title"],
+                "digest_markdown": session["digest_markdown"],
+                "reviewed": bool(session.get("reviewed_by")),
+            })
+
+        return {"digests": digests, "docs": doc_paths}
 
     # --- Agent registry (Phase D spec 02) --------------------------------
 

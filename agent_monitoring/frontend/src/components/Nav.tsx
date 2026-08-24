@@ -49,6 +49,9 @@ export default function Nav() {
       <NavLink to={`/orgs/${identity.org_id}/agents`} className={linkClass}>
         Agents
       </NavLink>
+      <NavLink to={`/orgs/${identity.org_id}/sessions`} className={linkClass}>
+        Sessions
+      </NavLink>
       <NavLink to={`/orgs/${identity.org_id}/settings`} className={linkClass}>
         Settings
       </NavLink>
