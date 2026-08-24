@@ -183,13 +183,14 @@ Cases 3 and 9's agents were pulled forward into the wedge; their live-ingestion 
 
 ## Phase 4 — Operational & Compliance Audits (Cases 6 & 7)
 
-Not started. Specified as forward specs; the shared blocker is a scheduler.
+The shared scheduler blocker (03) is resolved. 01 and 03 are done; 02 is decision-complete for a
+template-only slice, not yet built.
 
 | # | Spec | Status |
 |---|------|--------|
 | 01 | [Compliance & Architecture Audit](phase-4/01-architecture-compliance-audit/spec-plan.md) | ✅ Done 2026-08-25 — first whole-repo consumer, manual `agent-cli audit` (not yet scheduler-wired) |
-| 02 | [Infra & Messaging Digest](phase-4/02-infra-health-digest/spec-plan.md) | ❌ Not built — furthest from the wedge |
-| 03 | [Scheduled Audit Runner](phase-4/03-scheduled-audit-runner/spec-plan.md) | Decisions closed 2026-08-25; task 01/4 done — `schedules` table live, scheduler loop not yet built |
+| 02 | [Infra & Messaging Digest](phase-4/02-infra-health-digest/spec-plan.md) | ✅ Done 2026-08-25 — Task 01 (`agent-cli infra-audit`, Bicep template parsing) and Task 02 (`--live`, Azure live query, presence/absence drift) both built |
+| 03 | [Scheduled Audit Runner](phase-4/03-scheduled-audit-runner/spec-plan.md) | ✅ Done 2026-08-25 — all four tasks: `schedules` table, `SchedulerLoop`, REST/CLI, SPA visibility + e2e validation |
 
 ---
 
@@ -200,7 +201,7 @@ Recorded here because each is a single cause behind several specs' ❌ rows:
 | Gap | Blocks |
 |-----|--------|
 | **No dashboard authentication** | phase-b/10, phase-b/02, [ADR 0012](../../decisions/0012-hosted-webhook-path-gets-a-dashboard-hitl-gate.md)'s hosted HITL gate, any remote or multi-user use — **built by [phase-d/01](phase-d/01-accounts-orgs-and-repo-connections/spec-plan.md)** 2026-08-23; phase-2/04 no longer blocked (its decisions build against it, see [status/direction-wedge.md](../../status/direction-wedge.md)) |
-| **Nothing submits to the job queue** | phase-4/03, phase-1/07 (webhooks still run synchronously), phase-3/03, phase-d/05 (a fleet view over a queue nobody enqueues into is empty) |
+| **Nothing submits to the job queue** | ~~phase-4/03~~ — **done 2026-08-25**, `SchedulerLoop` now submits automatically on cron; phase-1/07 (webhooks still run synchronously), phase-3/03, phase-d/05 (a fleet view over a queue nobody enqueues into is empty) |
 | **No live end-to-end run against a real repo + real model** | phase-0/01, phase-0/06, phase-1/03, phase-2/01, phase-2/02 |
 | **No automatic eval gate** | phase-b/05, phase-b/11 — prompt changes ship unverified |
 | **Native-skill runs bypass monitoring** | phase-b/01, phase-b/11 — the most-used path is the least observed |

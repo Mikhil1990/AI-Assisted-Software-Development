@@ -23,7 +23,10 @@ from agent_core.agents.pr_review import PRReviewAgent
 from agent_core.agents.deployment import DeploymentAgent
 from agent_core.agents.onboarding import RepoOnboarder
 from agent_core.agents.audit import ArchitectureAuditAgent
+from agent_core.agents.infra_audit import InfraDigestAgent
 from agent_core.audit import run_deterministic_pass
+from agent_core.infra_audit import run_template_parsing, run_live_drift_check
+from agent_core.models.tenant import AzureEnvironment, TenantEnvironment
 from agent_core.context.codebase_map import CodebaseMap
 from agent_core.integrations.github_pr import (
     fetch_pr_diff,
@@ -589,6 +592,159 @@ def cmd_audit(args: argparse.Namespace) -> int:
 
     finish_run_record(run_record.run_id, status="succeeded", context=context, report=report)
 
+    return 0
+
+
+def cmd_infra_audit(args: argparse.Namespace) -> int:
+    """Run the Infra & Messaging Digest. Without --live (Phase 4 spec 02, Task 01): discover
+    and parse Bicep templates into a normalized declared-resource set, no cloud SDK import, no
+    cloud credentials required — unchanged from before Task 02. With --live (Task 02): also
+    query live Azure resources (Verified Decision 4), diff for presence/absence drift only
+    (Verified Decision 5), and narrate via the LLM — crosses the credential boundary, needs
+    Azure read credentials configured."""
+    repo_root = Path(args.repo_path).resolve()
+    kind = "infra"
+
+    if not args.live:
+        report = run_template_parsing(repo_root)
+        findings = [
+            {
+                "file": r.file,
+                "symbolic_name": r.symbolic_name,
+                "resource_type": r.resource_type,
+                "api_version": r.api_version,
+            }
+            for r in report.resources
+        ]
+        fingerprint = report.fingerprint
+
+        if args.dry_run:
+            print("=== DRY RUN — INFRA AUDIT ===")
+            print(f"Fingerprint: {fingerprint}")
+            print(f"Declared resources ({len(findings)}):")
+            for f in findings:
+                print(f"  - {f['file']}: {f['symbolic_name']} ({f['resource_type']}@{f['api_version']})")
+            return 0
+
+        logger.info("Running Infra Audit (template-only)...")
+        run_record = start_run_record(
+            tenant_id="local",
+            repo=repo_root.name,
+            pr_number=0,
+            action="infra-audit",
+            initiated_by=_resolve_initiated_by(args, repo_root),
+        )
+        context = ContextBus(audit_findings=findings, metadata={"repo_root": str(repo_root)})
+        try:
+            conn = monitoring_db.get_connection()
+            try:
+                monitoring_db.create_audit_report(
+                    conn,
+                    kind=kind,
+                    findings_json=json.dumps(findings),
+                    fingerprint=fingerprint,
+                    run_id=run_record.run_id,
+                    narrative=None,
+                )
+            finally:
+                conn.close()
+        except Exception as exc:
+            finish_run_record(run_record.run_id, status="failed", context=context, error=str(exc))
+            raise
+
+        report_text = "(no narrative — template-only slice; pass --live for drift narration)"
+        print("\n=== INFRA AUDIT REPORT (template-only) ===\n")
+        print(f"Declared resources ({len(findings)}):")
+        for f in findings:
+            print(f"  - {f['file']}: {f['symbolic_name']} ({f['resource_type']}@{f['api_version']})")
+
+        finish_run_record(run_record.run_id, status="succeeded", context=context, report=report_text)
+        return 0
+
+    # --live: crosses the credential boundary (Task 02).
+    if not args.subscription_id or not args.resource_group:
+        print("Error: --live requires --subscription-id and --resource-group.", file=sys.stderr)
+        return 1
+
+    tenant_env = TenantEnvironment(
+        tenant_id="local",
+        cloud_provider="azure",
+        azure=AzureEnvironment(
+            subscription_id=args.subscription_id,
+            resource_group=args.resource_group,
+            key_vault_uri=args.key_vault_uri,
+        ),
+    )
+
+    if args.dry_run:
+        drift_report = run_live_drift_check(repo_root, tenant_env)
+        print("=== DRY RUN — INFRA AUDIT (live) ===")
+        print(f"Fingerprint: {drift_report.fingerprint}")
+        print(f"Missing ({len(drift_report.missing)}):")
+        for d in drift_report.missing:
+            print(f"  - {d.symbolic_name} ({d.resource_type}) declared in {d.file}")
+        print(f"Undeclared ({len(drift_report.undeclared)}):")
+        for d in drift_report.undeclared:
+            print(f"  - {d.symbolic_name} ({d.resource_type})")
+        return 0
+
+    logger.info("Running Infra Audit (live drift)...")
+    run_record = start_run_record(
+        tenant_id="local",
+        repo=repo_root.name,
+        pr_number=0,
+        action="infra-audit-live",
+        initiated_by=_resolve_initiated_by(args, repo_root),
+    )
+    drift_report = run_live_drift_check(repo_root, tenant_env)
+    findings = [
+        {
+            "drift_kind": d.drift_kind,
+            "resource_type": d.resource_type,
+            "symbolic_name": d.symbolic_name,
+            "file": d.file,
+        }
+        for d in [*drift_report.missing, *drift_report.undeclared]
+    ]
+    context = ContextBus(audit_findings=findings, metadata={"repo_root": str(repo_root)})
+    narrative = None
+    try:
+        config = load_config(repo_root, agent="infra_audit")
+        if config_has_credentials(config):
+            try:
+                digest_client = build_llm_client(config)
+                digest_agent = InfraDigestAgent(digest_client)
+                digest_agent.execute(context)
+                narrative = context.audit_narrative
+            except Exception as exc:
+                # Same degrade-not-lose pattern as cmd_audit: a failed LLM pass still
+                # persists the deterministic drift.
+                logger.warning(f"LLM narration failed; persisting drift-only report: {exc}")
+        else:
+            logger.warning("LLM API key not found; persisting drift-only report (no narration).")
+
+        conn = monitoring_db.get_connection()
+        try:
+            monitoring_db.create_audit_report(
+                conn,
+                kind=kind,
+                findings_json=json.dumps(findings),
+                fingerprint=drift_report.fingerprint,
+                run_id=run_record.run_id,
+                narrative=narrative,
+            )
+        finally:
+            conn.close()
+    except Exception as exc:
+        finish_run_record(run_record.run_id, status="failed", context=context, error=str(exc))
+        raise
+
+    report_text = narrative or "(no narrative — LLM pass unavailable; drift findings only)"
+    print("\n=== INFRA AUDIT REPORT (live drift) ===\n")
+    print(report_text)
+    print(f"\nMissing ({len(drift_report.missing)}), Undeclared ({len(drift_report.undeclared)})")
+
+    finish_run_record(run_record.run_id, status="succeeded", context=context, report=report_text)
     return 0
 
 
@@ -1569,6 +1725,28 @@ def main() -> int:
         "--initiated-by", help="Actor who started this run (set by the job orchestrator; falls back to git user.email when absent)"
     )
     audit_parser.set_defaults(func=cmd_audit)
+
+    infra_audit_parser = subparsers.add_parser(
+        "infra-audit",
+        help="Infra & Messaging Digest, template-only slice: parse Bicep templates into declared resources (Phase 4 spec 02)",
+    )
+    infra_audit_parser.add_argument("--repo-path", default=".", help="Path to target repository")
+    infra_audit_parser.add_argument("--dry-run", action="store_true", help="Print findings only, no persistence")
+    infra_audit_parser.add_argument(
+        "--live",
+        action="store_true",
+        help="Also query live Azure resources and report presence/absence drift (Task 02; needs "
+        "--subscription-id/--resource-group and Azure credentials — crosses the credential boundary)",
+    )
+    infra_audit_parser.add_argument("--subscription-id", help="Azure subscription id (required with --live)")
+    infra_audit_parser.add_argument("--resource-group", help="Azure resource group (required with --live)")
+    infra_audit_parser.add_argument(
+        "--key-vault-uri", help="Azure Key Vault URI to resolve azure-client-secret from (optional with --live)"
+    )
+    infra_audit_parser.add_argument(
+        "--initiated-by", help="Actor who started this run (set by the job orchestrator; falls back to git user.email when absent)"
+    )
+    infra_audit_parser.set_defaults(func=cmd_infra_audit)
 
     correct_parser = subparsers.add_parser(
         "correct", help="Propose a safeguard PR when a diff is flagged against a past incident"

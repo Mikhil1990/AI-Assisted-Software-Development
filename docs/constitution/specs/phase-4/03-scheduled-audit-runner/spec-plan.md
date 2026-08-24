@@ -4,7 +4,7 @@
 **Cases:** 6 and 7 — the shared trigger both depend on
 **Depends on:** [phase-b/09-orchestrator-job-queue](../../phase-b/09-orchestrator-job-queue/spec-plan.md)
 **Blocks:** [01-architecture-compliance-audit](../01-architecture-compliance-audit/spec-plan.md), [02-infra-health-digest](../02-infra-health-digest/spec-plan.md)
-**Status:** decisions closed 2026-08-25; tasks 01–03 done 2026-08-25
+**Status:** done 2026-08-25 — all four tasks complete, see [phase-4-implementation-log.md](../../../../status/phase-4-implementation-log.md)
 
 ---
 
@@ -19,7 +19,7 @@
 | 1 | [01 — `schedules` Table (Alembic revision)](tasks/01-schedules-table.md) | ✅ **Done 2026-08-25.** Revision `0012_schedules`, both backends' query helpers, router export. See [phase-4-implementation-log.md](../../../../status/phase-4-implementation-log.md)'s dated entry. |
 | 2 | [02 — Scheduler Loop](tasks/02-scheduler-loop.md) | Depends on Task 01 |
 | 3 | [03 — REST Routes and CLI](tasks/03-api-and-cli.md) | ✅ **Done 2026-08-25.** Six `/api/schedules*` routes, `agent-cli schedules {list,show,add,remove,enable,disable}`. See [phase-4-implementation-log.md](../../../../status/phase-4-implementation-log.md)'s dated entry. |
-| 4 | [04 — Schedule Visibility and End-to-End Validation](tasks/04-ui-and-validation.md) | Depends on Tasks 01–03; validated against a trivial no-op action per Verified Decision 4, not a real audit (neither consumer spec is built yet) |
+| 4 | [04 — Schedule Visibility and End-to-End Validation](tasks/04-ui-and-validation.md) | ✅ **Done 2026-08-25.** `Settings.tsx::SchedulesSection`, `next_fire_at`/`last_job_status`/`last_run_id` computed server-side in `api.py`. See [phase-4-implementation-log.md](../../../../status/phase-4-implementation-log.md)'s dated entry. |
 
 ---
 

@@ -27,7 +27,11 @@ from croniter import croniter
 logger = logging.getLogger(__name__)
 
 
-def _next_fire_after_last(schedule: dict) -> datetime:
+def next_fire_after_last(schedule: dict) -> datetime:
+    """The next cron slot after a schedule's last recorded firing (or its creation, if it
+    has never fired). Public — also used by `agent_monitoring/api.py`'s schedule routes
+    (Task 04) to surface `next_fire_at` in the SPA, so the UI shows the same value this
+    loop actually acts on rather than a client-side re-derivation that could drift."""
     base_str = schedule["last_fired_at"] or schedule["created_at"]
     base = datetime.fromisoformat(base_str)
     return croniter(schedule["cron"], base).get_next(datetime)
@@ -43,7 +47,7 @@ def run_scheduler_pass(conn, now: datetime, db_path: Optional[Path] = None) -> i
 
     fired = 0
     for schedule in monitoring_db.due_schedules(conn, now.isoformat()):
-        if _next_fire_after_last(schedule) > now:
+        if next_fire_after_last(schedule) > now:
             continue
 
         tenant_id = schedule["tenant_id"]

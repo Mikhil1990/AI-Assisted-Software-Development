@@ -222,6 +222,28 @@ export interface NotificationPreference {
   created_at: string;
 }
 
+// Phase 4 spec 03 task 04 — the raw `schedules` row plus three fields the API computes
+// server-side rather than the SPA re-deriving them: `next_fire_at` (same value
+// SchedulerLoop itself acts on) and `last_job_status`/`last_run_id` (resolved from
+// `last_job_id` so a scheduled run links through to the existing run-detail view).
+export interface Schedule {
+  schedule_id: string;
+  tenant_id: string;
+  name: string;
+  cron: string;
+  action: string;
+  args_json: string;
+  overlap_policy: string;
+  timeout_seconds: number;
+  enabled: boolean;
+  last_fired_at: string | null;
+  last_job_id: string | null;
+  created_at: string;
+  next_fire_at: string;
+  last_job_status: string | null;
+  last_run_id: string | null;
+}
+
 export interface AgentCard {
   name: string;
   skill_path: string | null;

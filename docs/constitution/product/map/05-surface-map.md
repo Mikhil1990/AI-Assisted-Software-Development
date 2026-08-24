@@ -146,6 +146,21 @@ already onboarded (`POST .../reindex`, Step 8) — same underlying job, two rout
 and shows a "⚠ stale" hint plus last-reindexed timestamp when `GET .../onboarding`'s `stale` flag is
 set (Step 9).
 
+**Schedules UI (phase-4/03 task 04, done 2026-08-25):** `Settings.tsx::SchedulesSection` — a
+table (name, cron, next fire, last fired, last job status linked to `RunDetail.tsx` via
+`last_run_id`, overlap policy, enabled toggle) fed by `GET /api/schedules`. `next_fire_at`/
+`last_job_status`/`last_run_id` are computed server-side by `api.py::_enrich_schedule` (the
+former via `agent_core/scheduler.py::next_fire_after_last`, the same function `SchedulerLoop`
+itself acts on — not a client-side cron re-derivation that could drift) rather than in the SPA.
+Toggling enabled calls `PATCH /api/schedules/{id}`. No create-schedule form — Task 04's own
+Steps only ask for visibility + the enabled toggle, schedule creation stays a CLI/API-only
+action (`agent-cli schedules add`, Task 03). End-to-end (schedule → `run_scheduler_pass` →
+`enqueue_job` → real `JobWorkerPool` subprocess → `succeeded`, three consecutive firings with
+no duplicates/gaps, downtime-spanning-one-slot resumes at the next future slot without
+backfilling the missed one, a disabled schedule doesn't fire) verified via a real `JobWorkerPool`
+draining a real `agent-cli jobs list` subprocess against a scratch DB, not self-report — see
+[phase-4-implementation-log.md](../../../status/phase-4-implementation-log.md)'s dated entry.
+
 **Feature Dossier UI (phase-d/06 task 02 Step 7, done 2026-08-24):** `Dossier.tsx`
 (`/app/orgs/:orgId/dossiers/:dossierId`), reached from Settings' per-repo "Open Dossier" button
 (`POST .../dossiers`, no `pr_url` — the repo-as-a-whole case, Before-you-start #7). Polls

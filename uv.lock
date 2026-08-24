@@ -26,6 +26,10 @@ dependencies = [
 aws-secrets = [
     { name = "boto3" },
 ]
+azure-mgmt = [
+    { name = "azure-identity" },
+    { name = "azure-mgmt-resource" },
+]
 azure-secrets = [
     { name = "azure-identity" },
     { name = "azure-keyvault-secrets" },
@@ -55,8 +59,10 @@ supabase = [
 requires-dist = [
     { name = "alembic", marker = "extra == 'monitoring'", specifier = ">=1.13.0" },
     { name = "authlib", marker = "extra == 'monitoring'", specifier = ">=1.3.0" },
+    { name = "azure-identity", marker = "extra == 'azure-mgmt'", specifier = ">=1.16.0" },
     { name = "azure-identity", marker = "extra == 'azure-secrets'", specifier = ">=1.16.0" },
     { name = "azure-keyvault-secrets", marker = "extra == 'azure-secrets'", specifier = ">=4.8.0" },
+    { name = "azure-mgmt-resource", marker = "extra == 'azure-mgmt'", specifier = ">=23.0.0" },
     { name = "boto3", marker = "extra == 'aws-secrets'", specifier = ">=1.34.0" },
     { name = "claude-agent-sdk", specifier = ">=0.2.0" },
     { name = "croniter", marker = "extra == 'monitoring'", specifier = ">=2.0.0" },
@@ -74,7 +80,7 @@ requires-dist = [
     { name = "requests", specifier = ">=2.31.0" },
     { name = "uvicorn", extras = ["standard"], marker = "extra == 'monitoring'", specifier = ">=0.27.0" },
 ]
-provides-extras = ["monitoring", "supabase", "aws-secrets", "gcp-secrets", "azure-secrets", "dev"]
+provides-extras = ["monitoring", "supabase", "aws-secrets", "gcp-secrets", "azure-secrets", "azure-mgmt", "dev"]
 
 [[package]]
 name = "alembic"
@@ -186,6 +192,32 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/5e/ee/c875370169d708fdfa2302078d8506cc8df40645f46c2b8cc7466d7cb1f6/azure_keyvault_secrets-4.11.1.tar.gz", hash = "sha256:23b11cbecf4525081121e68a82d7f3a4211556f6dbb4ddbb390a94db8b72c938", size = 115813, upload-time = "2026-08-12T16:40:52.468Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/57/79/32aa77853e694711233a2f36af9ad0a7eaae2cc5e57804055192a3a0eac2/azure_keyvault_secrets-4.11.1-py3-none-any.whl", hash = "sha256:a5745d17d56061130cc56aa53c02c783e5d597031faf551b1873948461e8e700", size = 103733, upload-time = "2026-08-12T16:40:53.777Z" },
+]
+
+[[package]]
+name = "azure-mgmt-core"
+version = "1.6.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "azure-core" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/3e/99/fa9e7551313d8c7099c89ebf3b03cd31beb12e1b498d575aa19bb59a5d04/azure_mgmt_core-1.6.0.tar.gz", hash = "sha256:b26232af857b021e61d813d9f4ae530465255cb10b3dde945ad3743f7a58e79c", size = 30818, upload-time = "2025-07-03T02:02:24.093Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/a0/26/c79f962fd3172b577b6f38685724de58b6b4337a51d3aad316a43a4558c6/azure_mgmt_core-1.6.0-py3-none-any.whl", hash = "sha256:0460d11e85c408b71c727ee1981f74432bc641bb25dfcf1bb4e90a49e776dbc4", size = 29310, upload-time = "2025-07-03T02:02:25.203Z" },
+]
+
+[[package]]
+name = "azure-mgmt-resource"
+version = "26.0.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "azure-mgmt-core" },
+    { name = "isodate" },
+    { name = "typing-extensions" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/61/e1/c6196381cc6bb3eff9e24f5bf31b7fd962651ddbd6120bc2a4c482a7af16/azure_mgmt_resource-26.0.0.tar.gz", hash = "sha256:54227c5db06d3be4dd4b77ad885b273e9eb2606d1de653c5b534066cfbb60c0c", size = 117372, upload-time = "2026-06-24T09:48:29.546Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/e6/6e/3e776a0817ebe3558fbd8d3f98b1bd8fa75a46596e5cf9bb4377960c4611/azure_mgmt_resource-26.0.0-py3-none-any.whl", hash = "sha256:ef36559a4c0843b4272aa584efb455c686e4c3f6357421b38c82f405c01a9a9f", size = 102492, upload-time = "2026-06-24T09:48:30.854Z" },
 ]
 
 [[package]]

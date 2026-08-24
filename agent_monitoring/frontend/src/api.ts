@@ -15,6 +15,7 @@ import type {
   RepoConnection,
   Run,
   RunContextResponse,
+  Schedule,
   Session,
   SessionDetail,
   Stats,
@@ -362,6 +363,20 @@ export function updateNotificationPreference(
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ event_type: eventType, channel, frequency }),
+  });
+}
+
+// --- Schedules (Phase 4 spec 03, task 04) ---------------------------------
+
+export function fetchSchedules(): Promise<Schedule[]> {
+  return request<Schedule[]>("/schedules");
+}
+
+export function setScheduleEnabled(scheduleId: string, enabled: boolean): Promise<Schedule> {
+  return request<Schedule>(`/schedules/${scheduleId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ enabled }),
   });
 }
 

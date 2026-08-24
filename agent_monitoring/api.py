@@ -1671,6 +1671,25 @@ def create_app(
 
     # --- Schedules (Phase 4 spec 03: Scheduled Audit Runner) -------------
 
+    def _enrich_schedule(conn, schedule: dict) -> dict:
+        """Attach the same `next_fire_at` value `SchedulerLoop` itself acts on (Task 04:
+        "next-fire time shown in the UI matches what the loop actually does" — computed
+        via the same `next_fire_after_last`, not a client-side re-derivation that could
+        drift), plus `last_job_status`/`last_run_id` so the SPA can link a scheduled run
+        through to the existing run-detail view exactly like a manual one."""
+        from agent_core.scheduler import next_fire_after_last
+
+        view = dict(schedule)
+        view["next_fire_at"] = next_fire_after_last(schedule).isoformat()
+        view["last_job_status"] = None
+        view["last_run_id"] = None
+        if schedule["last_job_id"]:
+            last_job = db.get_job(conn, schedule["tenant_id"], schedule["last_job_id"])
+            if last_job:
+                view["last_job_status"] = last_job["status"]
+                view["last_run_id"] = last_job["run_id"]
+        return view
+
     def _org_schedule_or_404(conn, identity: Identity, schedule_id: str) -> dict:
         """Same 404-not-403 scoping as api_get_job: `get_schedule`/`update_schedule`/
         `delete_schedule` (Task 01) aren't tenant-scoped at the query layer the way
@@ -1699,7 +1718,7 @@ def create_app(
             )
             if not schedule.enabled:
                 db.update_schedule(conn, schedule_id, enabled=False)
-            return db.get_schedule(conn, schedule_id)
+            return _enrich_schedule(conn, db.get_schedule(conn, schedule_id))
         finally:
             conn.close()
 
@@ -1707,7 +1726,7 @@ def create_app(
     def api_list_schedules(enabled: Optional[bool] = None, identity: Identity = Depends(get_identity)):
         conn = db.get_connection(app.state.db_path)
         try:
-            return db.list_schedules(conn, tenant_id=identity.org_id, enabled=enabled)
+            return [_enrich_schedule(conn, s) for s in db.list_schedules(conn, tenant_id=identity.org_id, enabled=enabled)]
         finally:
             conn.close()
 
@@ -1715,7 +1734,7 @@ def create_app(
     def api_get_schedule(schedule_id: str, identity: Identity = Depends(get_identity)):
         conn = db.get_connection(app.state.db_path)
         try:
-            return _org_schedule_or_404(conn, identity, schedule_id)
+            return _enrich_schedule(conn, _org_schedule_or_404(conn, identity, schedule_id))
         finally:
             conn.close()
 
@@ -1733,7 +1752,7 @@ def create_app(
                 fields["args_json"] = json.dumps({"argv": fields.pop("argv")})
             if fields:
                 db.update_schedule(conn, schedule_id, **fields)
-            return db.get_schedule(conn, schedule_id)
+            return _enrich_schedule(conn, db.get_schedule(conn, schedule_id))
         finally:
             conn.close()
 

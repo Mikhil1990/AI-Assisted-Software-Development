@@ -404,3 +404,268 @@ phase-4/03's scheduler (deliberately out of scope per Verified Decision 6).
 **Phase-4/01 is now closed** — both tasks done, spec-plan.md Status line reflects it. Nothing
 further scheduled under this spec; phase-4/03 (Scheduled Audit Runner) still has its Task 04
 open (see the entry above this one) as the only other open thread in Phase 4.
+
+### 2026-08-25 — phase-4/03 (Scheduled Audit Runner), task 04, all steps
+
+**Spec:** [phase-4/03 — Scheduled Audit Runner](../constitution/specs/phase-4/03-scheduled-audit-runner/spec-plan.md)
+**Task:** [04 — Schedule Visibility and End-to-End Validation](../constitution/specs/phase-4/03-scheduled-audit-runner/tasks/04-ui-and-validation.md)
+**Steps done:** all (1–5). This closes phase-4/03 — **spec-plan.md Status flipped to "done
+2026-08-25."** Task 04's Before-you-start block still named phase-4/01 as "❌ Not built"
+(stale — phase-4/01 closed earlier this same session); the substantive instruction it carries
+is Verified Decision 4 (validate against a trivial no-op/CLI action, not a real audit), which
+isn't conditional on that status, so it was followed as written. Step 1 also pointed at
+`RunList.tsx` for table/fetch/empty-state conventions — that file no longer exists
+(phase-d/05 task 02 replaced it with `Activity.tsx`); followed `Settings.tsx`'s existing
+`NotificationPreferencesSection` pattern instead, since a schedules view is org-configuration,
+not a run-history view, and Settings already composes exactly this shape of section.
+
+**What was built:**
+
+- `agent_core/scheduler.py` — `_next_fire_after_last` renamed to public
+  `next_fire_after_last` (docstring updated) so it has one definition, reused by both
+  `run_scheduler_pass`'s own tick logic and the new API enrichment below — the UI's
+  "next fire" value can't drift from what the loop actually computes if both call the same
+  function.
+- `agent_monitoring/api.py` — new `_enrich_schedule(conn, schedule)` helper (lazy import of
+  `next_fire_after_last`, matching this file's existing lazy-import convention), wired into
+  `GET /api/schedules`, `GET /api/schedules/{id}`, `POST /api/schedules`, and
+  `PATCH /api/schedules/{id}`'s responses. Adds three computed fields: `next_fire_at` (Step 2),
+  `last_job_status`/`last_run_id` (resolved from `last_job_id` via `db.get_job`, so a scheduled
+  run links through to the existing run-detail view — Step 3).
+- `agent_monitoring/frontend/src/types.ts` — new `Schedule` interface matching the enriched
+  API shape. `agent_monitoring/frontend/src/api.ts` — `fetchSchedules`/`setScheduleEnabled`.
+- `agent_monitoring/frontend/src/pages/Settings.tsx` — new `SchedulesSection` (Steps 1–3):
+  table of name/cron/next-fire/last-fired/last-job-status(linked)/overlap-policy/enabled-toggle,
+  mounted in `Settings`'s render alongside the other sections. No create-schedule form — Task
+  04's own Steps only ask for visibility + the enabled toggle; creation stays CLI/API-only
+  (`agent-cli schedules add`, Task 03).
+
+**Evaluation criteria — met and verified, by what signal:**
+
+- [x] Scheduled runs appear in the existing run history with no special-casing — verified via
+  a real `JobWorkerPool` (not a mock): enqueued a job through `run_scheduler_pass` for a
+  schedule on the trivial action `agent-cli jobs list` (Verified Decision 4: side-effect-free,
+  no repo/credentials needed, distinct from `audit`/an infra digest), let the pool actually
+  spawn the subprocess and drain it to `succeeded`, then compared its `db.list_activity` row
+  against a manually-created job's row via `set(scheduled_row.keys()) == set(manual_row.keys())`
+  — identical shape.
+- [x] Next-fire time shown in the UI matches what the loop actually does — verified via
+  `TestClient`: `GET /api/schedules`'s `next_fire_at` compared byte-for-byte against a direct
+  call to `next_fire_after_last` on the same row — same function, so no drift is possible by
+  construction, and the equality check confirms the wiring.
+- [x] Three consecutive firings produce three jobs — no duplicates, no gaps — verified: three
+  calls to `run_scheduler_pass` with synthetic `now` advanced to each schedule's own next slot
+  (the module's own docstring: "Called directly by tests (no real clock wait)" — the
+  established pattern this codebase already uses for time-based logic) produced three distinct
+  `last_job_id`s.
+- [x] After downtime spanning one slot, the schedule fires at the next future slot only — the
+  missed slot is not backfired — verified: computed the "missed" slot, advanced synthetic `now`
+  to one slot past it (simulating the process coming back up late), confirmed exactly one job
+  fired and `last_fired_at` landed after the missed slot (not at it); a second pass at the same
+  `now` fired zero more jobs (no backfill).
+- [x] A disabled schedule does not fire — verified: disabled the schedule, advanced `now` past
+  its next slot, `run_scheduler_pass` returned `0`.
+
+**Test count:** 122 passed before this session's edits, 122 passed after (`uv run pytest`; no
+regressions; no tests added — K7, none were requested). Frontend: `tsc -b && vite build`
+(the real `npm run build`) succeeded with zero type errors. All five criteria above verified
+via a single scratch script combining synthetic-time calls to the real `run_scheduler_pass`,
+a real `JobWorkerPool` draining a real subprocess against a scratch Alembic-migrated SQLite DB,
+and a real `TestClient` against `create_app`.
+
+**A real, already-flagged issue was hit, not introduced, during this verification**: calling
+`monitoring_db.get_connection()` repeatedly while `JobWorkerPool`'s background threads are
+also calling it (each `get_connection()` unconditionally re-runs `init_db`'s
+`command.upgrade`) hits the pre-existing Alembic migration race documented in
+`map/01-feature-map.md`'s F10 Gap row (`docs/status/direction-wedge.md`,
+`docs/status/phase-d-implementation-log.md`) — `KeyError: 'config'` from Alembic's global
+`EnvironmentContext` proxy. Worked around **in the verification script only** (no-op'd
+`agent_monitoring.db_sqlite.init_db` after confirming the schema was at head) — production
+code (`db_sqlite.py::get_connection`/`init_db`) was **not** touched; the race is still open,
+same as every prior session that hit it. F10's Gap row updated to note this recurrence.
+
+**Files touched:** `agent_core/scheduler.py`, `agent_monitoring/api.py`,
+`agent_monitoring/frontend/src/types.ts`, `agent_monitoring/frontend/src/api.ts`,
+`agent_monitoring/frontend/src/pages/Settings.tsx`,
+`docs/constitution/specs/phase-4/03-scheduled-audit-runner/spec-plan.md` (Status line,
+Start-here table), `docs/constitution/specs/README.md` (phase-4/03 row, stale
+"nothing submits to the job queue" gap-list entry corrected),
+`docs/constitution/product/map/01-feature-map.md` (F10 header/Invoked-by/Gap rows),
+`docs/constitution/product/map/02-module-graph.md` (`api.py`'s lazy-import row),
+`docs/constitution/product/map/05-surface-map.md` (new Schedules UI paragraph), and this log.
+
+**Not verified in this session:** a literal SIGKILL-and-restart of a real `agent-cli serve`/
+`agent-cli worker` OS process spanning a real wall-clock minute — the downtime/skip-slot
+criterion was verified by calling `run_scheduler_pass` (the exact function `SchedulerLoop._loop`
+calls each tick) with a synthetic clock instead, which exercises the same production code path
+a restarted process's first tick would run; process-level restart mechanics (a killed thread
+not corrupting the DB, a new process picking up queued state) are generic queue properties
+`JobWorkerPool` already carries independent of this schedule-specific logic. The Postgres
+backend specifically, and a live browser check of `SchedulesSection` (same sandbox limitation
+F10's Gap row already names for `Activity.tsx`).
+
+**Phase-4/03 is now closed** — all four tasks done, spec-plan.md Status line reflects it.
+**Both Phase 4 specs scheduled so far (01 and 03) are now complete.** phase-4/02 (Infra Health
+Digest) remains a forward spec with no `tasks/` yet — needs a Mode A decision session before
+it's buildable; nothing else is open under Phase 4.
+
+### 2026-08-25 — phase-4/02 (Infra & Messaging Digest), task 01, all steps
+
+**Spec:** [phase-4/02 — Infra & Messaging Digest](../constitution/specs/phase-4/02-infra-health-digest/spec-plan.md)
+**Task:** [01 — IaC Template Parsing (No Cloud Credentials)](../constitution/specs/phase-4/02-infra-health-digest/tasks/01-iac-template-parsing.md)
+**Steps done:** all. Same session first ran Mode A (decisions closed — see
+[direction-wedge.md](direction-wedge.md)'s dated entry: build/template-only, Bicep, live-query
+half deferred), then switched to Mode B and built this task against the resolved text.
+
+**What was built:**
+
+- `agent_core/infra_audit.py` — `run_template_parsing(repo_root)`: `discover_bicep_files`
+  (sorted `rglob("*.bicep")`) → `_parse_bicep_resources` (the single Bicep-specific adapter
+  function, regex over `resource <symbolicName> '<Type>@<apiVersion>' = {`) →
+  `DeclaredResource(file, symbolic_name, resource_type, api_version)`, ranked and fingerprinted
+  the same way `agent_core/audit.py::run_deterministic_pass` fingerprints its findings (stable
+  hash over sorted JSON, nothing time-dependent). No cloud SDK import, no `agent_monitoring`
+  import, no LLM import — this module is the credential boundary (Verified Decision 3) enforced
+  structurally, not by convention.
+- `agent_core/cli.py` — `cmd_infra_audit` (new `agent-cli infra-audit --repo-path . [--dry-run]`
+  subcommand), same shape as `cmd_audit` (F18) minus the LLM pass: persists via the existing
+  `monitoring_db.create_audit_report(kind="infra", ...)` with `narrative=None` (nullable by
+  design, same as a failed LLM pass on F18). Considered reusing `cmd_audit`'s
+  `_format_audit_delta` helper for a delta view but rejected it: that helper dedupes by
+  `f["file"]`, which would silently collapse multiple resources declared in one Bicep file —
+  not asked for by this task's Evaluation Criteria, and would have been a correctness bug, not
+  a feature. Findings print as a flat list instead.
+
+**Evaluation criteria — met and verified, by what signal:**
+
+- [x] Runs end to end with no cloud credentials configured — `agent-cli infra-audit --repo-path .`
+  run against a fresh Alembic-migrated scratch SQLite DB (`AGENT_MONITORING_DB_PATH` pointed at
+  a throwaway file), no `ANTHROPIC_API_KEY`/cloud env vars set, exited 0.
+- [x] Bicep parses correctly; no second format was started — parsed the repo's one existing
+  Bicep file, `website/infra/main.bicep` (the marketing site's own infra, not a product
+  fixture — the only Bicep anywhere in this repo), correctly extracting its one resource
+  (`staticWebApp`, `Microsoft.Web/staticSites@2022-09-01`) via both a standalone script and
+  `agent-cli infra-audit --dry-run`. Grepped `infra_audit.py` for any Terraform/CloudFormation/
+  Pulumi handling — none.
+- [x] Format-specific logic is confined to one adapter function — `_parse_bicep_resources` is
+  the only function in the module that touches Bicep syntax; `discover_bicep_files` is
+  format-agnostic glob, `run_template_parsing`/`_fingerprint` are generic orchestration/hashing.
+- [x] No cloud SDK is imported anywhere in this module — `grep -inE
+  "boto3|azure|google.cloud|azure-mgmt" agent_core/infra_audit.py` returned nothing.
+- [x] Reuses `audit_reports` — queried the scratch DB directly after a real run:
+  `('infra', '[{"file": "website/infra/main.bicep", ...}]', '<fingerprint>', None)` — same
+  table F18 (`kind='compliance'`) writes to, no second table created.
+
+**Test count:** 122 passed before this session's edits, 122 passed after (`uv run pytest`; no
+regressions; no tests added — K7, none requested).
+
+**Files touched:** `agent_core/infra_audit.py` (new), `agent_core/cli.py` (`cmd_infra_audit` +
+`infra-audit` subparser + import). Docs: `spec-plan.md` (Status line, Start-here table, Decisions
+Required → Verified Decisions, Review Notes), `tasks/01-iac-template-parsing.md` (rewritten
+against the resolved decisions), `tasks/02-live-query-and-drift.md` (marked deferred, not
+rewritten — its governing decision resolved to "not now," so there was nothing decision-complete
+to write against, same handling phase-3/04 used for its own held task files),
+`docs/constitution/specs/README.md` (phase-4/02 row + stale Phase 4 intro line), `direction-wedge.md`
+(two dated entries: decisions closed, then this build), `map/01-feature-map.md` (new F19 row +
+reverse-index updates for `context_bus.py`/`cli.py`/`agent_monitoring/db.py`),
+`map/02-module-graph.md` (new `agent_core/infra_audit.py` edge-table row), and this log.
+
+**Not verified in this session:** the live-query/drift half (Task 02) — deliberately deferred,
+not attempted. The Postgres backend specifically (same gap every other Phase 4 task has carried).
+
+**Where this leaves the phase:** phase-4/02 Task 01 is done; Task 02 stays deferred pending a
+future Mode A session that answers Decisions 4 and 5. All three Phase 4 specs now have at least
+their buildable slice complete.
+
+### 2026-08-25 — phase-4/02 (Infra & Messaging Digest), task 02, all steps
+
+**Spec:** [phase-4/02 — Infra & Messaging Digest](../constitution/specs/phase-4/02-infra-health-digest/spec-plan.md)
+**Task:** [02 — Live Cloud Queries and Drift Detection (Azure, Presence/Absence)](../constitution/specs/phase-4/02-infra-health-digest/tasks/02-live-query-and-drift.md)
+**Steps done:** all six. Same day's session first ran Mode A to close Decisions 4 and 5 (see
+[direction-wedge.md](direction-wedge.md)'s dated entry: Azure only, presence/absence drift),
+rewrote the task file against the resolved text, then switched to Mode B and built it.
+
+**What was built:**
+
+- `agent_core/integrations/azure_resource_query.py` (new file) — `query_live_resources
+  (tenant_env, resolver=None) -> List[LiveResource]`, the **only** module in the repo allowed
+  to import an Azure resource-management SDK. Resolves `azure-tenant-id`/`azure-client-id`/
+  `azure-client-secret` only via `SecretResolver` (env vars `AGENT_AZURE_TENANT_ID`/
+  `AGENT_AZURE_CLIENT_ID`/`AGENT_AZURE_CLIENT_SECRET`, or `tenant_env.azure.key_vault_uri`'s
+  store) + `TenantEnvironment.azure.subscription_id`/`resource_group` — no new
+  `TenantEnvironment` fields. `azure-identity`/`azure-mgmt-resource` are lazy imports inside
+  the function body (new `azure-mgmt` extra in `pyproject.toml`, mirroring `secrets.py`'s
+  per-backend lazy-import convention); calls only `.resources.list_by_resource_group` — no
+  write/update/delete method appears anywhere in the module.
+- `agent_core/infra_audit.py` — added `DriftItem`, `LiveDriftReport` dataclasses,
+  `diff_declared_vs_actual(declared, actual)` (pure, presence/absence only, keyed on
+  `(resource_type, symbolic_name)`), `_fingerprint_drift`, and
+  `run_live_drift_check(repo_root, tenant_env)` orchestrating Task 01's
+  `run_template_parsing` → `query_live_resources` → the diff. Imports `LiveResource`/
+  `query_live_resources` from the new integrations module for typing/orchestration only — the
+  azure SDK import itself stays lazy inside that module, so `infra_audit.py` still requires no
+  cloud SDK installed to import (verified).
+- `agent_core/agents/infra_audit.py` (new file) — `InfraDigestAgent`, mirroring
+  `agents/audit.py::ArchitectureAuditAgent`'s shape. Prompt text (system + user template) is
+  deliberately cloud-agnostic — no "Azure"/"ARM"/"resource group" — so a future Decision 4
+  reopening (AWS/GCP) wouldn't require rewriting it. Auto-discovered by
+  `agent_core/agents/registry.py`'s directory walk; no registry code changed.
+- `agent_core/cli.py` — extended `cmd_infra_audit` with `--live`/`--subscription-id`/
+  `--resource-group`/`--key-vault-uri`. Without `--live`, behavior is byte-for-byte unchanged
+  from Task 01 (verified). With `--live`, builds a `TenantEnvironment` from the new flags, runs
+  `run_live_drift_check`, narrates via `InfraDigestAgent` with the same degrade-not-lose
+  pattern `cmd_audit` uses for a failed LLM pass, and persists to `audit_reports`
+  (`kind='infra'`, same table, findings flattened with a `drift_kind` field).
+- `pyproject.toml` — new `azure-mgmt` optional-dependency group (`azure-identity`,
+  `azure-mgmt-resource`), separate from the existing `azure-secrets` group (Key Vault only).
+
+**Evaluation criteria — met and verified, by what signal:**
+
+- [x] `azure_resource_query.py` is the only file importing an Azure resource SDK —
+  `grep -rl "azure.mgmt" agent_core/` returned exactly that one path.
+- [x] No method call in that module can mutate a resource — read every SDK call site; only
+  `.resources.list_by_resource_group`, and grepped for `create|update|delete|begin_` — none
+  found.
+- [x] `diff_declared_vs_actual` returns presence/absence only — checked `DriftItem`'s
+  dataclass fields programmatically: exactly `{drift_kind, resource_type, symbolic_name,
+  file}`, no property-comparison field.
+- [x] `agent-cli infra-audit --repo-path . --dry-run` (no `--live`) still runs with zero cloud
+  credentials and produces identical output to Task 01 — ran it with `AGENT_AZURE_*` and
+  `ANTHROPIC_API_KEY` unset against the repo's real `website/infra/main.bicep`, exit 0, same
+  one-resource output as Task 01's own verification.
+- [x] `agent-cli infra-audit --live` with mocked Azure client credentials persists a report
+  with both `missing` and `undeclared` populated — monkeypatched
+  `cli.run_live_drift_check` to a fixture with one of each kind, ran `cmd_infra_audit`
+  directly, confirmed the persisted `audit_reports` row (`kind='infra'`) contains both drift
+  items and a real LLM narrative.
+- [x] Narration prompt text contains no Azure-specific vocabulary —
+  `grep -inE "azure|arm template|resource group" agent_core/agents/infra_audit.py` matches
+  only the module docstring's own note about staying cloud-agnostic, not
+  `DEFAULT_SYSTEM_PROMPT`/`DEFAULT_USER_TEMPLATE`. (The LLM's *generated output* did mention
+  "Azure Policy" once, inferring the cloud from the Microsoft resource-type strings in the
+  data — the criterion is about the prompt template we control, not the model's inference, and
+  is unaffected.)
+
+**Test count:** 122 passed before this session's edits, 122 passed after (`uv run pytest`; no
+regressions; no tests added — K7, none requested).
+
+**Files touched:** `agent_core/integrations/azure_resource_query.py` (new),
+`agent_core/agents/infra_audit.py` (new), `agent_core/infra_audit.py` (extended),
+`agent_core/cli.py` (`cmd_infra_audit` extended + `--live` flags + imports), `pyproject.toml`
+(`azure-mgmt` extra). Docs: `spec-plan.md` (Status line, Start-here table, Decisions 4/5 →
+Verified Decisions, Review Notes), `tasks/02-live-query-and-drift.md` (rewritten against the
+resolved decisions), `docs/constitution/specs/README.md` (phase-4/02 row),
+`direction-wedge.md` (Mode A decision-closing entry), `map/01-feature-map.md` (F19 row
+rewritten for task 02), `map/02-module-graph.md` (two new module rows + `infra_audit.py`'s row
+updated), and this log.
+
+**Not verified in this session:** a real Azure subscription/API call — no customer has agreed
+to grant Azure read credentials (Verified Decision 3's original concern still stands); verified
+only via a monkeypatched `run_live_drift_check` fixture and a credential-missing error path.
+The Postgres backend specifically (same gap every other Phase 4 task has carried). AWS/GCP live
+queries and property-level drift — out of scope per Verified Decisions 4/5, not partially
+built.
+
+**Where this leaves the phase:** phase-4/02 is now fully built — both Task 01 (template
+parsing) and Task 02 (Azure live-query, presence/absence drift) are done. All Phase 4 specs
+(01, 02, 03) now have their scheduled slices complete; nothing else is open under Phase 4.

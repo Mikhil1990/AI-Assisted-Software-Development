@@ -657,3 +657,105 @@ added, K7, none requested). Full evidence in
 edge-table row) updated to match. Spec's Start-here table marks Task 01 done; **Task 02 (LLM
 narration, `audit_reports` persistence via Alembic, delta view, `agent-cli audit` registration)
 is next**, unstarted.
+
+### Phase 4 spec 02 (Infra & Messaging Digest) decisions closed — template-only slice (2026-08-25)
+
+[02 — Infra & Messaging Digest](../constitution/specs/phase-4/02-infra-health-digest/spec-plan.md)
+is now decision-complete for a template-only slice; the live-query half is deferred, not decided.
+All six rows closed, none rising to a new ADR (Decisions 1 and 3 are scope/priority calls, the
+rest reuse existing seams). **D1** (does this belong in the product at all) — **build,
+template-only** — the user's call, distinguished from phase-3/04's hold: that spec was blocked on
+an unbuilt scheduler dependency and no real production traffic, while this spec's scheduler
+dependency ([phase-4/03](../constitution/specs/phase-4/03-scheduled-audit-runner/spec-plan.md)) is
+now done and template parsing needs zero cloud credentials — a genuinely buildable slice with no
+external blocker. **D2** (which IaC format first) — **Bicep** — the only IaC file anywhere in the
+repo (`website/infra/main.bicep`, weak evidence since it's the marketing site's own infra, not a
+customer-repo fixture) plus the Azure-first adapter precedent
+([phase-1/07](../constitution/specs/phase-1/07-serverless-webhook-adapters/spec-plan.md)). **D3**
+(is the live-query half in scope) — **no, template-only for this build** — cloud read credentials
+are a materially bigger adoption ask than repo access, with no customer yet who has agreed to
+grant them; matches phase-4/01's own precedent (Verified Decision 5) of shipping one narrow,
+fully-supported slice before widening scope. **D4** (which cloud first) and **D5** (what counts as
+actionable drift) — **deferred, not answered** — both are moot while D3 keeps the live-query half
+out of scope; reopening them needs its own future Mode A session, not a default. **D6** (where the
+digest lands) — **its own surface within Activity**, closed from existing evidence
+([ADR 0018](../decisions/0018-phase-d-four-location-nav-supersedes-dashboard-spec.md)), same
+precedent already applied to phase-4/01 and phase-3/04.
+
+Both `tasks/` files existed from an earlier draft. `tasks/01-iac-template-parsing.md` was gated on
+"confirm Decision 1 with the user" as its first step and left the IaC format as an open choice —
+rewritten in place against the resolved text (Bicep only, no confirmation step) — same failure
+mode CLAUDE.md §2.1 warns against. `tasks/02-live-query-and-drift.md` was **not** rewritten: unlike
+phase-4/01 and phase-4/03's task rewrites, its governing decision (D3) resolved to "deferred," not
+"build," so there is nothing decision-complete to write against — it now carries a banner marking
+it deferred, same handling phase-3/04 used for its own stale, decision-gated tasks. Spec status
+flipped to *decisions closed 2026-08-25 (template-only slice); live-query half deferred; ready to
+schedule (Task 01 only)*. **No code was written in this session (Mode A).**
+
+### Phase 4 spec 02 (Infra & Messaging Digest) task 01 built (2026-08-25)
+
+Same session then switched to Mode B and built
+[Task 01](../constitution/specs/phase-4/02-infra-health-digest/tasks/01-iac-template-parsing.md)
+against the decisions closed above: `agent_core/infra_audit.py::run_template_parsing` discovers
+and parses Bicep templates into a normalized `DeclaredResource` set (no cloud SDK import, no
+LLM import — the credential boundary enforced structurally), wired into a new
+`agent-cli infra-audit` command that persists into the shared `audit_reports` table
+(`kind='infra'`) the same way [phase-4/01](../constitution/specs/phase-4/01-architecture-compliance-audit/spec-plan.md)'s
+`agent-cli audit` does. Verified against the repo's one real Bicep file
+(`website/infra/main.bicep`) end to end on a fresh Alembic-migrated scratch DB with no cloud
+credentials set; grepped clean for cloud-SDK imports. `uv run pytest` stayed at 122 passed (no
+tests added, K7, none requested). Full evidence in
+[phase-4-implementation-log.md](../status/phase-4-implementation-log.md)'s dated entry.
+`map/01-feature-map.md` (new F19 row) and `map/02-module-graph.md` (new
+`agent_core/infra_audit.py` edge-table row) updated to match. Spec's Start-here table marks
+Task 01 done; **Task 02 (live cloud queries, drift detection, narration) stays deferred**,
+pending a future Mode A session that answers Decisions 4 and 5.
+
+### Phase 4 spec 02 (Infra & Messaging Digest) — Decisions 4 and 5 reopened and closed (2026-08-25)
+
+The 2026-08-25 Task-01 session had deferred Decisions 4 (which cloud first for live queries) and
+5 (what counts as actionable drift), moot while Decision 3 kept the live-query half out of scope,
+and explicitly said reopening them "needs its own future Mode A session, not a default." The user
+chose to reopen that session the same day rather than leave Task 02 deferred.
+
+**D4** (which cloud first) — **Azure** — Task 01 already picked Bicep, Azure's own IaC language,
+as the declared-resource source; a live-query diff only makes sense against the cloud whose
+resources Bicep actually declares. AWS/GCP would either require a second IaC format (reopening
+Decision 2) or compare Bicep-declared Azure resources against the wrong cloud's live state.
+`TenantEnvironment.azure` and the `azure_functions.py` adapter precedent already exist.
+
+**D5** (what is actionable drift) — **presence/absence only** — declared-in-Bicep-but-missing,
+and present-in-Azure-but-undeclared. No property-level diffing (SKU, tier, config values) in this
+slice; that needs a per-resource-type comparison schema, a materially larger lift, and matches
+this spec's own precedent (Decision 3) of shipping one narrow slice before widening.
+
+Neither rose to a new ADR — both reuse existing seams (`TenantEnvironment.azure`,
+`SecretResolver`, the adapter precedent). `tasks/02-live-query-and-drift.md` was rewritten in
+place against the resolved text (Azure-only, presence/absence, six explicit Steps, six measurable
+Evaluation Criteria) — no longer carries the "deferred, do not build against this" banner.
+Note: closing these decisions does not by itself satisfy Verified Decision 3's original
+concern — a customer still needs to agree to grant Azure read credentials before Task 02 is
+*run* against a real subscription; the task can be built and verified against a
+mocked/stubbed Azure client in the meantime. Spec's Status line and Start-here table updated to
+"ready to schedule." **No code was written in this session (Mode A).**
+
+### Phase 4 spec 02 (Infra & Messaging Digest) task 02 built (2026-08-25)
+
+Same session then switched to Mode B and built
+[Task 02](../constitution/specs/phase-4/02-infra-health-digest/tasks/02-live-query-and-drift.md)
+against the decisions closed above: `agent_core/integrations/azure_resource_query.py` (the only
+module allowed to import an Azure resource SDK, lazy-imported, read-only by construction) →
+`agent_core/infra_audit.py::run_live_drift_check` (orchestrates Task 01's parsing, the live
+query, and a new presence/absence-only `diff_declared_vs_actual`) →
+`agent_core/agents/infra_audit.py::InfraDigestAgent` (cloud-agnostic narration prompt) → wired
+into `agent-cli infra-audit --live`. Verified: no-`--live` behavior unchanged (zero cloud
+credentials, identical output); `grep -rl azure.mgmt agent_core/` returns exactly the one new
+integrations file; no write-shaped SDK method referenced; a monkeypatched fixture round-tripped
+both `missing` and `undeclared` drift through persistence and narration. `uv run pytest` stayed
+at 122 passed (no tests added, K7, none requested). Full evidence in
+[phase-4-implementation-log.md](phase-4-implementation-log.md)'s dated entry.
+`map/01-feature-map.md` (F19 rewritten) and `map/02-module-graph.md` (two new rows, one updated)
+reconciled to match. Spec's Status line and Start-here table now mark both tasks done.
+**Phase-4/02 is complete — all three Phase 4 specs (01, 02, 03) now have their scheduled slices
+built.** Not run against a real Azure subscription — no customer has agreed to grant read
+credentials yet (Verified Decision 3's original concern, unchanged by this session).

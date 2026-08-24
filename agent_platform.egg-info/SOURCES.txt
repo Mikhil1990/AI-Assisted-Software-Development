@@ -1,10 +1,12 @@
 README.md
 pyproject.toml
 agent_core/__init__.py
+agent_core/audit.py
 agent_core/cli.py
 agent_core/cli_config.py
 agent_core/eval_harness.py
 agent_core/git_context.py
+agent_core/infra_audit.py
 agent_core/orchestrator.py
 agent_core/pipeline.py
 agent_core/sandbox.py
