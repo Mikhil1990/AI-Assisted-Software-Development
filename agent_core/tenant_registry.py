@@ -47,5 +47,13 @@ class TenantRegistry:
                 return tenant
         return None
 
+    def lookup_by_ado_project(self, project: str) -> Optional[TenantConfig]:
+        """ADO Boards service hook payloads carry the project name but not the
+        organization name (unlike GitHub's `full_name`), so lookup keys off project."""
+        for tenant in self._tenants:
+            if tenant.ado_project == project:
+                return tenant
+        return None
+
     def list_tenants(self) -> List[TenantConfig]:
         return list(self._tenants)

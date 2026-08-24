@@ -46,7 +46,8 @@ snapshots and the SPA's run-detail view.
 | `FeaturePlanResult.status` | `needs_clarification` · `planned` |
 | `runs.status` | `running` · `succeeded` · `failed` · `rejected` |
 | `approvals.status` | `pending` · `approved` · `rejected` · `apply_failed` |
-| `jobs.status` | `queued` · `running` · `paused` · `succeeded` · `failed` · `cancelled` |
+| `jobs.status` | `queued` · `running` · `paused` · `cancel_requested` · `timed_out` · `succeeded` · `failed` · `cancelled` |
+| `db.list_activity`'s `unified_status` (phase-d/05 task 01) | `queued` · `running` · `waiting_on_human` · `paused` · `succeeded` · `failed` · `cancelled` · `rejected` — collapses `jobs.status`/`runs.status` above into one vocabulary for `GET /api/activity`; `cancel_requested`/`timed_out` fold into `running`/`failed` respectively (a caller never needs the job-side transient distinction), and `waiting_on_human` is derived (a `running` run with an unresolved `approvals` row), not stored anywhere |
 
 ---
 

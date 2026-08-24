@@ -2,12 +2,12 @@ import { useEffect, useState } from "react";
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useParams } from "react-router-dom";
 import { ApiError, fetchMe, loginUrl, switchOrg } from "./api";
 import Nav from "./components/Nav";
+import CommandPalette from "./components/CommandPalette";
 import ErrorState from "./components/ErrorState";
 import Loading from "./components/Loading";
 import { IdentityContext } from "./identity";
 import Agents, { AgentDetailPage } from "./pages/Agents";
-import Dashboard from "./pages/Dashboard";
-import RunList from "./pages/RunList";
+import Activity from "./pages/Activity";
 import RunDetail from "./pages/RunDetail";
 import Approvals from "./pages/Approvals";
 import DossierPage from "./pages/Dossier";
@@ -114,11 +114,11 @@ export default function App() {
       <IdentityContext.Provider value={identity}>
         <div className="app-shell">
           <Nav />
+          <CommandPalette />
           <Routes>
             <Route path="/" element={<Navigate to={`/orgs/${identity.org_id}/`} replace />} />
             <Route path="/orgs/:orgId" element={<OrgShell me={identity} />}>
-              <Route index element={<Dashboard />} />
-              <Route path="runs" element={<RunList />} />
+              <Route index element={<Activity />} />
               <Route path="runs/:runId" element={<RunDetail />} />
               <Route path="approvals" element={<Approvals />} />
               <Route path="agents" element={<Agents />} />

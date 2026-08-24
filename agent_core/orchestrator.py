@@ -24,6 +24,7 @@ Where each piece actually earns its keep:
 import json
 import logging
 import os
+import re
 import shlex
 import shutil
 import subprocess
@@ -35,6 +36,20 @@ from typing import Callable, List, Optional, TypeVar
 logger = logging.getLogger(__name__)
 
 T = TypeVar("T")
+
+
+def _extract_run_id_marker(stdout_text: str) -> Optional[str]:
+    """Recover the run_id a job's subprocess produced from its captured output.
+
+    `agent_monitoring/instrumentation.py::start_run_record` prints
+    `AGENT_PLATFORM_RUN_ID:<id>` to stderr (merged into this captured stdout, see
+    `_run_job`'s `subprocess.Popen(..., stderr=subprocess.STDOUT)`) — the only link
+    between a queued job and the run its subprocess creates, since the two are
+    otherwise independent rows written by independent processes. Takes the last match:
+    a subprocess that starts more than one run record (e.g. onboarding) should link the
+    job to the run it actually completed against, not the first one it happened to open."""
+    matches = re.findall(r"AGENT_PLATFORM_RUN_ID:(\S+)", stdout_text)
+    return matches[-1] if matches else None
 
 
 def retry_with_backoff(
@@ -215,12 +230,45 @@ class JobWorkerPool:
         conn = monitoring_db.get_connection(self.db_path)
         try:
             try:
-                proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+                proc = subprocess.Popen(
+                    cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1
+                )
             except Exception as exc:
                 monitoring_db.complete_job(conn, job_id, status="failed", error=f"Failed to start subprocess: {exc}")
                 return
 
             monitoring_db.set_job_pid(conn, job_id, proc.pid)
+
+            # Read stdout on a separate thread, as it fills, rather than waiting for
+            # proc.communicate() at the end — the run_id marker (printed early, at
+            # start_run_record time) needs to reach jobs.run_id while the job is still
+            # 'running', not only once it completes, or the merged activity feed
+            # (phase-d/05) shows the in-flight job and its already-created run as two
+            # disconnected rows for the entire time the subprocess is executing. A
+            # second connection because SQLite connections aren't safe to share across
+            # threads with the main polling loop's `conn`.
+            stdout_lines: List[str] = []
+            run_id_holder: dict = {"value": None}
+
+            def _read_stdout() -> None:
+                assert proc.stdout is not None
+                reader_conn = monitoring_db.get_connection(self.db_path)
+                try:
+                    for line in proc.stdout:
+                        stdout_lines.append(line)
+                        if run_id_holder["value"] is None:
+                            found = _extract_run_id_marker(line)
+                            if found:
+                                run_id_holder["value"] = found
+                                monitoring_db.set_job_run_id(reader_conn, job_id, found)
+                finally:
+                    reader_conn.close()
+
+            reader_thread = threading.Thread(
+                target=_read_stdout, daemon=True, name=f"agent-platform-job-{job_id[:8]}-stdout"
+            )
+            reader_thread.start()
+
             timeout_seconds = job.get("timeout_seconds") or 1800
             deadline = time.monotonic() + timeout_seconds
             status: Optional[str] = None
@@ -239,17 +287,15 @@ class JobWorkerPool:
                     break
                 time.sleep(self.poll_interval)
 
-            try:
-                stdout_text, _ = proc.communicate(timeout=15)
-            except Exception:
-                stdout_text = ""
+            reader_thread.join(timeout=15)
+            stdout_text = "".join(stdout_lines)
 
             if status is None:
                 status = "succeeded" if proc.returncode == 0 else "failed"
                 if status == "failed" and not error:
-                    error = (stdout_text or "")[-4000:] or f"exit code {proc.returncode}"
+                    error = stdout_text[-4000:] or f"exit code {proc.returncode}"
 
-            monitoring_db.complete_job(conn, job_id, status=status, error=error)
+            monitoring_db.complete_job(conn, job_id, status=status, error=error, run_id=run_id_holder["value"])
             logger.info("Job %s finished: %s", job_id, status)
         finally:
             conn.close()

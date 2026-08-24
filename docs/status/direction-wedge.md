@@ -410,3 +410,74 @@ read once at `create_app()` — local/single-repo deployments only. Those three 
 clean 503 when it's unset rather than guessing a path. A per-repo resolver (e.g. a new column on
 `repo_connections`) is explicitly deferred to whenever this ships to a real multi-repo hosted
 deployment — noted in the spec-plan's Start here for the next session that touches this area.
+
+### Phase D spec 05 decisions closed (2026-08-24)
+
+[05 — Command Center: Multi-Run Fleet View](../constitution/specs/phase-d/05-command-center-fleet-view/spec-plan.md)
+is now decision-complete: **D2** resolved to **SSE** for live status updates — no WebSocket
+infrastructure exists anywhere in this codebase today (confirmed by search across
+`agent_monitoring/` and the frontend), and every write this spec makes (enqueue, pause, resume,
+cancel) already goes through a POST to the existing job endpoints, so a one-way server→client
+stream is the smallest real answer rather than a compromise; falls back to polling `/api/activity`
+on a dropped connection. **D3** resolved to **defer** mid-run feedback into a running agent
+entirely for v1 — no agent in this codebase polls for input mid-execution today (every agent is a
+batch process over `ContextBus`, confirmed by reading `agent_core/context/context_bus.py` and the
+orchestrator), so shipping it would mean modifying every agent's execution loop, not adding a UI
+feature; the terminal approve/reject gate stays the only feedback channel. Scope item 8, the
+`POST /api/runs/{id}/feedback` route, and the `run_feedback` table are all cut from this spec's v1
+as a consequence. D1 (runs flow through the job queue), D4 (replaces `Dashboard`+`RunList`), and D5
+(anyone in the org can cancel) were already resolved 2026-08-23. No new ADR was needed — both are
+spec-local, recorded as Verified Decisions D2/D3 in the spec plan directly. `tasks/01` (unified
+status vocabulary across jobs/runs, `/api/activity` merged feed, SQL-side filters on
+repo/agent/actor/status — Implementation Plan steps 1–3) was written in the same session; steps 4–8
+(SSE transport, the fleet view UI replacing `Dashboard`+`RunList`, row controls, persisted view
+state, command palette) are frontend scope for a second task file, written once `tasks/01` is
+verified working. **All nine Phase D specs (01–09) are now decision-complete** — see
+[decisions-required.md](../constitution/specs/phase-d/decisions-required.md) for the full register.
+
+### Phase D spec 05 task 02 written; session 2a implemented (2026-08-24)
+
+`tasks/02-fleet-view-frontend.md` (Implementation Plan steps 4–8) written, split into session 2a
+(steps 4–5) and 2b (steps 6–8), mirroring phase-d/01 task 01's two-session pattern since a new SSE
+route plus a page rewrite replacing two existing pages is not one sitting. Session 2a implemented
+the same session: `GET /api/activity/stream` (SSE, poll-and-diff — no pub/sub exists anywhere in
+this codebase, per D2) and `Activity.tsx`, which replaces `Dashboard.tsx`/`RunList.tsx` at the org
+index route (both deleted). `uv run pytest` stayed at 98 passed; `tsc`/`build` clean. One
+verification gap, flagged rather than silently passed: this session's sandbox could not bind a
+listening port, so live SSE push and the polling fallback were verified only via the extracted
+diff logic against real DB state transitions, not an end-to-end browser session — see
+[phase-d-implementation-log.md](phase-d-implementation-log.md)'s dated entry for the full
+evidence and the recommended manual follow-up check.
+
+**2026-08-24 — phase-d/05 task 02 session 2b done: row controls, persisted view state, command
+palette.** Row Pause/Resume/Cancel wired to the existing job endpoints (gated by `unified_status`
+to match the backend's real valid-transition rules), scroll position persisted per-org via
+`sessionStorage` (filters/grouping were already URL-persisted from 2a), and a new ⌘K command
+palette jumping to runs/repos/agents/approvals and starting onboarding/reindex on a repo. Backend
+untouched (frontend-only scope, per the task's Before-you-start). `uv run pytest` 98 passed
+(unchanged), `tsc`/`vite build` clean. Live-browser criteria (SSE push, click-through, reload
+restore, ⌘K) remain unverified — same sandbox limitation as 2a, now identified as a concurrent
+Alembic-migration race in `db_sqlite.py::init_db` across the orchestrator's background threads and
+the request thread, not a port-binding issue as first suspected; see the implementation log's
+dated entry. **Phase D spec 05 is now feature-complete pending that one manual/browser check.**
+
+### Phase 2 spec 03 (Ticketing Intake) decisions closed (2026-08-24)
+
+[03 — Ticketing Intake](../constitution/specs/phase-2/03-ticketing-intake/spec-plan.md) is now
+decision-complete: **D1** provider = **ADO Boards** (best repo-fit — existing Azure integration
+work, no existing Jira/Linear code); **D2** trigger = a **named status transition** (e.g. "Ready
+for Spec"), not a label or comment command; **D3** write-back **is** in v1 (a ticket comment,
+required to meet the spec's own Success Criteria item 2); **D5** thin tickets are **planned
+anyway with a low-confidence flag**, not rejected or bounced back for more info (no calibration
+data exists yet to set a reject threshold, and an ask-back loop would double v1's surface); **D6**
+PR↔ticket linkage is **in this spec**, not deferred (without it, the spec would ship short of its
+own Success Criteria item 3). **D4** (is this the job queue's first automatic submitter — yes) is
+architecturally significant beyond this one spec — it sets a pattern [phase-4/03](../constitution/specs/phase-4/03-scheduled-audit-runner/spec-plan.md)
+can reuse and closes [phase-1/07](../constitution/specs/phase-1/07-serverless-webhook-adapters/spec-plan.md)'s
+own documented gap (item 12) for the ADO path — so it was recorded as
+[ADR 0024](../decisions/0024-ticketing-webhook-is-first-auto-submitter-to-job-queue.md) rather than
+only in this spec's Verified Decisions; D1/D2/D3/D5/D6 are spec-local and recorded there instead.
+The spec's three `tasks/` files existed from an earlier draft but still branched on the open
+decisions ("only if Decision 3...") — rewritten in place against the resolved text in the same
+session; no decision was silently defaulted. Spec status flipped to *decisions closed 2026-08-24;
+ready to schedule*.

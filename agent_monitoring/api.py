@@ -7,9 +7,11 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import List, Optional, Tuple
 
+import asyncio
+
 from fastapi import Depends, FastAPI, Form, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from agent_monitoring import auth, db
@@ -1300,6 +1302,70 @@ def create_app(
             return db.get_job(conn, identity.org_id, job_id)
         finally:
             conn.close()
+
+    @app.get("/api/activity")
+    def api_list_activity(
+        repo: Optional[str] = None,
+        agent: Optional[str] = None,
+        actor: Optional[str] = None,
+        status: Optional[str] = None,
+        limit: int = 50,
+        offset: int = 0,
+        identity: Identity = Depends(get_identity),
+    ):
+        """Phase D spec 05: one merged, org-scoped feed of jobs + runs with a unified
+        status vocabulary — see db.list_activity's docstring for the merge/filter rules."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            return db.list_activity(
+                conn, identity.org_id, repo=repo, agent=agent, actor=actor, status=status,
+                limit=limit, offset=offset,
+            )
+        finally:
+            conn.close()
+
+    ACTIVITY_STREAM_POLL_SECONDS = 2.5
+
+    @app.get("/api/activity/stream")
+    async def api_activity_stream(request: Request, identity: Identity = Depends(get_identity)):
+        """Phase D spec 05, task 02 step 4: SSE per D2 — one-way, org-scoped push of
+        `/api/activity` row changes. No pub/sub exists anywhere in this codebase, so this
+        is a poll-and-diff loop over the same `db.list_activity` query the plain GET
+        route uses, not a new mechanism — matches D2's "smallest real answer." Emits only
+        rows whose `unified_status` changed since the last tick (plus every row on the
+        first tick), keyed by `(kind, id)` since a job and the run it produces are never
+        the same row (`_ACTIVITY_CTE` already drops a job's row once it has a `run_id`).
+        A dropped/blocked connection has no effect on correctness — the frontend falls
+        back to polling the plain GET route, which reads the same source of truth."""
+
+        async def event_stream():
+            last_status: dict = {}
+            first_tick = True
+            while True:
+                if await request.is_disconnected():
+                    break
+                conn = db.get_connection(app.state.db_path)
+                try:
+                    rows = db.list_activity(conn, identity.org_id, limit=200)
+                finally:
+                    conn.close()
+                changed = []
+                seen_keys = set()
+                for row in rows:
+                    key = (row.get("kind"), row.get("id"))
+                    seen_keys.add(key)
+                    if first_tick or last_status.get(key) != row.get("unified_status"):
+                        changed.append(row)
+                    last_status[key] = row.get("unified_status")
+                last_status = {k: v for k, v in last_status.items() if k in seen_keys}
+                first_tick = False
+                if changed:
+                    yield f"data: {json.dumps(changed)}\n\n"
+                else:
+                    yield ": keep-alive\n\n"
+                await asyncio.sleep(ACTIVITY_STREAM_POLL_SECONDS)
+
+        return StreamingResponse(event_stream(), media_type="text/event-stream")
 
     @app.get("/api/jobs")
     def api_list_jobs(status: Optional[str] = None, identity: Identity = Depends(get_identity)):

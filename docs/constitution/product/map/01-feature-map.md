@@ -54,7 +54,7 @@ Status legend: ✅ implemented & runnable · ⚠️ code-complete, needs live en
 | **Writes** | `ContextBus.code_correction: CodeCorrectionResult`; optionally an `approvals` row of type `code_correction_patch` via the `_patch_approval_sink` callback in `cli.py` |
 | **Statuses** | `skipped_no_incident \| no_patch_proposed \| dry_run \| pending_patch_approval \| apply_failed \| tests_failed \| proposed` |
 | **Docs** | [blocks/code-correction.md](../../../architecture/blocks/code-correction.md), [product/approval-model.md](../../../product/approval-model.md) |
-| **Note** | `--require-patch-approval` splits this feature across a human decision — see flow R3 |
+| **Note** | `--require-patch-approval` splits this feature across a human decision — see flow R3. `apply_and_propose_patch()` takes optional `ticket_key`/`ticket_url` (phase-2/03 task 03, D6) — if set, they're sanitized into the branch name and referenced in the PR title/body. `CodeCorrectionAgent` never sets them today (no ticket-triggered path into `agent-cli correct` exists yet); the plumbing is shared with F6 below since both call the same function. |
 
 ## F5 — Feature Planning ✅
 
@@ -65,6 +65,7 @@ Status legend: ✅ implemented & runnable · ⚠️ code-complete, needs live en
 | **Reads** | `ContextBus.feature_request`, `.product_understanding`, `metadata["clarifying_answers"]` |
 | **Writes** | `ContextBus.feature_plan: FeaturePlanResult` (`needs_clarification \| planned`, spec plan + task file) |
 | **Docs** | [blocks/feature-planning.md](../../../architecture/blocks/feature-planning.md) |
+| **Ticketing intake (phase-2/03 task 03, D3/D6, 2026-08-24)** | `cmd_plan --ticket-key/--ticket-url/--ticket-provider/--ticket-thin`: after writing `spec.md`/`task.md`, calls `agent_core/integrations/ado_boards.py::post_spec(ticket, spec_plan, thin=...)` to write the spec back as a work-item comment (`AGENT_COMMENT_MARKER` prefix, non-fatal — a write-back failure never fails the run) and appends a `<!-- agent-platform:ticket key=... url=... -->` marker to `task.md` so `agent-cli build` can recover the ticket without a second flag. See F6/F4 for the PR-linkage half. |
 
 ## F6 — Feature Build ✅
 
@@ -76,6 +77,7 @@ Status legend: ✅ implemented & runnable · ⚠️ code-complete, needs live en
 | **Writes** | `ContextBus.feature_build: FeatureBuildResult` (incl. `self_check_report`) |
 | **Shares with F4** | sandbox test run, `RepoLock`, PR creation path |
 | **Docs** | [blocks/feature-build.md](../../../architecture/blocks/feature-build.md) |
+| **Ticketing intake (phase-2/03 task 03, D6, 2026-08-24)** | `cmd_build` extracts the `<!-- agent-platform:ticket key=... url=... -->` marker (if any) from `--task-file`'s content and passes `ticket_key`/`ticket_url` into `FeatureBuildAgent`, which threads them into its `apply_and_propose_patch()` call — sanitized into the branch name (e.g. `feature-build/ADO-412-<ts>`) and referenced in the PR title/body. |
 
 ## F7 — Repo onboarding / deploy ✅
 
@@ -136,15 +138,16 @@ Status legend: ✅ implemented & runnable · ⚠️ code-complete, needs live en
 | **Gap** | ⬜ Notification-driven approve/reject and Slack interactivity — out of scope for phase-d/08 v1 (D1), deferred to a follow-on spec. Digest scheduler, PR rejection write-back, and a Settings preferences UI are now built (`tasks/02`, 2026-08-24) |
 | **Tests** | `tests/agent_monitoring/test_api.py` |
 
-## F10 — Job queue / orchestrator ⚠️
+## F10 — Job queue / orchestrator ⚠️ (phase-d/05 task 02 session 2b done 2026-08-24)
 
 | | |
 |---|---|
-| **Invoked by** | `agent-cli enqueue`, `agent-cli jobs {list,show,pause,resume,cancel}`, `agent-cli worker`; `/api/jobs*` |
+| **Invoked by** | `agent-cli enqueue`, `agent-cli jobs {list,show,pause,resume,cancel}`, `agent-cli worker`; `/api/jobs*`, `GET /api/activity`, `GET /api/activity/stream`; `frontend/src/pages/Activity.tsx`, `frontend/src/components/CommandPalette.tsx` |
 | **Core** | `agent_core/orchestrator.py` — `JobWorkerPool`, `RepoLock`, `enqueue_job`, `retry_with_backoff` |
-| **Mechanism** | A job is `{action, args_json:{argv}}`; the pool shells `agent-cli <action> <argv…>` as a subprocess and records its pid |
+| **Mechanism** | A job is `{action, args_json:{argv}}`; the pool shells `agent-cli <action> <argv…>` as a subprocess and records its pid. `_run_job` now reads the subprocess's stdout on a separate thread and links `jobs.run_id` to the run the subprocess creates as soon as it prints `AGENT_PLATFORM_RUN_ID:<id>` (from `agent_monitoring/instrumentation.py::start_run_record`), not only at completion — the only correlation between a queued job and the run it produces, added by phase-d/05 task 01 after finding `jobs.run_id` was never populated |
 | **Persists** | `jobs` table (+ `idx_jobs_status`, `idx_jobs_tenant`) |
-| **Gap** | ⬜ **Nothing auto-submits to this queue** — every job is enqueued by hand today |
+| **New** | `db.list_activity` (`db_sqlite.py`/`db_postgres.py`) merges `jobs` + `runs` into one org-scoped feed with a unified status vocabulary (queued/running/waiting_on_human/paused/succeeded/failed/cancelled/rejected), filterable by repo/agent/actor/status — exposed at `GET /api/activity`. `GET /api/activity/stream` (task 02 step 4) is a `StreamingResponse` SSE poll-and-diff over the same query, org-scoped, falling back cleanly if the connection drops. `frontend/src/pages/Activity.tsx` (task 02 step 5) replaces `Dashboard.tsx`/`RunList.tsx` at the org index route: in-flight + history sections, filters/grouping in the URL, live rows merged from the SSE stream with a polling fallback. **Session 2b (2026-08-24, steps 6–8):** per-row Pause/Resume/Cancel buttons in `Activity.tsx` gated on `unified_status` to match `db_sqlite.py::pause_job`/`resume_job`/`cancel_job`'s actual valid-state rules (pause only from queued, resume only from paused, cancel from queued/paused/running/waiting_on_human), calling the existing `POST /api/jobs/{id}/pause|resume|cancel` via `api.ts`'s `pauseJob`/`resumeJob`/`cancelJob`; cancel requires a native `confirm()` (no existing confirm pattern elsewhere to reuse). Scroll position persisted per-org via `sessionStorage` (filters/grouping were already URL-param-persisted since session 2a). New `frontend/src/components/CommandPalette.tsx`, opened by ⌘K/Ctrl+K from `App.tsx`'s shell (mounted alongside `Nav`): jumps to a run/repo/agent, deep-links an unresolved approval (`waiting_on_human` activity rows) to `/approvals#run-{id}`, and "starts a run" via the existing `startOnboarding`/`reindexRepo` entry points per repo connection — the only job-enqueuing path this codebase already exposes to the frontend; a raw `POST /api/jobs` form was deliberately not built since `argv`'s shape is agent-specific and undefined for arbitrary actions from the hosted UI (no `repo_id`→`argv` mapping exists outside the `onboard-repo` action's own server-side resolution) |
+| **Gap** | ⬜ ~~Nothing auto-submits to this queue~~ — phase-2/03 task 02's `AdoBoardsWebhookHandler` (see F11) is the queue's first automatic submitter (ADR 0024), enqueuing a `plan` job on a configured ADO Boards work-item state transition; not yet wired to a deployed HTTP endpoint, so it fires only via its local simulator or direct test calls today. ⬜ The live SSE path, and session 2b's row-control/persistence/palette criteria, were verified by direct logic/build/test checks (diff-logic against real DB transitions, `tsc`/`vite build`, `pytest`), not an end-to-end browser session — this sandbox cannot hold a live server: `agent-cli serve` starts but `agent_monitoring/db_sqlite.py::init_db`'s Alembic migration races across the orchestrator's dispatch/digest-scheduler threads and the request thread (each calls `get_connection` → `init_db` independently, no migration lock), corrupting the SQLite file under concurrent startup and 500ing every request. Pre-existing, unrelated to this session's frontend-only changes; not fixed here (would touch `db_sqlite.py`, out of task 02's frontend scope) — flagged for a dedicated session, and recommend the next manual/browser check either fix that race first or point `--db-path` at a fresh file and single-thread the startup path |
 
 ## F11 — Webhook / cloud entry ⚠️
 
@@ -156,6 +159,8 @@ Status legend: ✅ implemented & runnable · ⚠️ code-complete, needs live en
 | **Local dev** | `{azure,gcp,aws}_local_runner.py` |
 | **Secrets** | `GITHUB_WEBHOOK_SECRET`, GitHub App creds via `agent_core/integrations/github_app.py` |
 | **Gap** | ⬜ GCP/AWS deploy packaging of the local package |
+
+**Ticketing intake (phase-2/03 task 02, 2026-08-24):** `cloud_deployment/agent_serverless/adapters/ado_boards_webhook.py::AdoBoardsWebhookHandler` — same signature-first shape as `GitHubWebhookHandler.handle_request`, but for ADO Boards work-item-updated service hooks, not a fork of it (different event source, D4/ADR 0024). Validates a shared-secret `Authorization` header (constant-time compare — ADO service hooks use Basic Auth, not GitHub's HMAC), filters to a configured trigger-state transition (`ADO_TRIGGER_STATE` env var, default `"Ready for Spec"`, D2), resolves the tenant via `TenantRegistry.lookup_by_ado_project` (new — ADO payloads carry the project name but not the org name, so lookup keys off `TenantConfig.ado_project`; `TenantConfig.ado_organization` is carried along for `ado_boards.get_ticket()`), fetches+normalizes the ticket, and calls `enqueue_job("plan", argv, org_id=tenant.tenant_id)` — never runs Feature Planning inline. Carries Verified Decision D5's thinness signal (`Ticket.is_thin`) as a prefix note inside the `--request` text (no second flag-mapping layer on `agent-cli plan`). Local simulator: `local_runner.py::simulate_ado_webhook`. Tests: `tests/cloud_deployment/test_ado_boards_webhook.py`. **Not yet wired to a deployed HTTP endpoint** — no Azure Functions `@app.route` entrypoint exists for it yet (task 02's Steps stop at the local simulator). **Write-back + PR linkage (task 03, 2026-08-24):** the webhook now also passes `--ticket-key`/`--ticket-url`/`--ticket-provider ado`/`--ticket-thin` in the enqueued `plan` job's argv. See F4/F6 for the write-back and PR-linkage mechanics themselves.
 
 ## F12 — Docs↔code bridge ✅ (session digests: phase-d/09 done 2026-08-24, tasks 01+02)
 

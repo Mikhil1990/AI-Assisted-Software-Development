@@ -166,7 +166,7 @@ Pulled forward into the wedge, scoped deliberately narrower than the original Sa
 |---|------|--------|
 | 01 | [Feature Planning Agent](phase-2/01-feature-planning-agent/spec-plan.md) | ✅ Built — plain-language / document input |
 | 02 | [Feature Build Agent](phase-2/02-feature-build-agent/spec-plan.md) | ✅ Built — draft PR only, never merges |
-| 03 | [Ticketing Intake](phase-2/03-ticketing-intake/spec-plan.md) | ❌ Not built — the input half |
+| 03 | [Ticketing Intake](phase-2/03-ticketing-intake/spec-plan.md) | ✅ Built — ADO Boards only; not wired to a deployed HTTP endpoint |
 | 04 | [Spec Approval UI](phase-2/04-spec-approval-ui/spec-plan.md) | ❌ Not built — the approval half; blocked on auth |
 
 ## Phase 3 — Production Diagnostics & Remediation (Cases 3, 8, 9)

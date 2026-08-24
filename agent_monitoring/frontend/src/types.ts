@@ -74,6 +74,31 @@ export interface RunContextResponse {
   pipeline_stages: PipelineStage[];
 }
 
+// Phase D spec 05: one merged row from GET /api/activity — a job with no run yet, or a
+// run (job-produced or CLI-direct). `unified_status` collapses jobs.status/runs.status
+// into one vocabulary (see agent_monitoring/db_sqlite.py::list_activity's docstring).
+export type UnifiedStatus =
+  | "queued"
+  | "running"
+  | "waiting_on_human"
+  | "paused"
+  | "succeeded"
+  | "failed"
+  | "cancelled"
+  | "rejected";
+
+export interface ActivityItem {
+  id: string;
+  kind: "run" | "job";
+  unified_status: UnifiedStatus;
+  repo: string | null;
+  action: string;
+  actor: string | null;
+  started_at: string;
+  run_id: string | null;
+  job_id: string | null;
+}
+
 export interface Stats {
   total_runs: number;
   runs_by_status: Record<string, number>;

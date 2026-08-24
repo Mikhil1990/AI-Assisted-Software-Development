@@ -224,6 +224,8 @@ def apply_and_propose_patch(
     pr_title: Optional[str] = None,
     commit_message: Optional[str] = None,
     pr_body_intro: Optional[str] = None,
+    ticket_key: Optional[str] = None,
+    ticket_url: Optional[str] = None,
 ) -> CodeCorrectionResult:
     """Apply `patch` on a new branch, run `test_command`, and open a PR if it passes —
     serialized per repo_root via RepoLock (agent_core/orchestrator.py) so a concurrent
@@ -240,6 +242,7 @@ def apply_and_propose_patch(
             return _apply_and_propose_patch_locked(
                 repo_root, patch, explanation, test_command, incident_titles,
                 change_impact_report, branch_prefix, draft, pr_title, commit_message, pr_body_intro,
+                ticket_key, ticket_url,
             )
     except RepoLockTimeout as exc:
         return CodeCorrectionResult(
@@ -262,13 +265,22 @@ def _apply_and_propose_patch_locked(
     pr_title: Optional[str],
     commit_message: Optional[str],
     pr_body_intro: Optional[str],
+    ticket_key: Optional[str] = None,
+    ticket_url: Optional[str] = None,
 ) -> CodeCorrectionResult:
     """The actual apply/test/push/PR sequence — see apply_and_propose_patch() above for
     the RepoLock wrapper and why it's needed. Split out only so the lock-acquisition
     wrapper and the sequence itself are each easy to read on their own."""
     code, original_branch, _ = run_command(["git", "rev-parse", "--abbrev-ref", "HEAD"], repo_root)
     original_branch = original_branch.strip() if code == 0 else ""
-    branch = f"{branch_prefix}/{int(time.time())}"
+    if ticket_key:
+        # Verified Decision D6 (phase-2/03): a ticket-triggered run's PR carries the
+        # ticket key through to the branch name, not just the PR body — so it's visible
+        # in `git branch`/CI logs too, not only on the GitHub PR page.
+        safe_key = re.sub(r"[^A-Za-z0-9_.-]+", "-", ticket_key).strip("-")
+        branch = f"{branch_prefix}/{safe_key}-{int(time.time())}"
+    else:
+        branch = f"{branch_prefix}/{int(time.time())}"
 
     code, _, err = run_command(["git", "checkout", "-b", branch], repo_root)
     if code != 0:
@@ -352,8 +364,10 @@ def _apply_and_propose_patch_locked(
 
         pr_body_intro = pr_body_intro or "Automated safeguard proposed by the Code Correction Agent."
         incident_line = f"**Past incidents addressed:** {incident_titles}\n\n" if incident_titles else ""
+        ticket_line = f"**Ticket:** [{ticket_key}]({ticket_url})\n\n" if ticket_key else ""
         pr_body = (
             f"{pr_body_intro}\n\n"
+            f"{ticket_line}"
             f"{incident_line}"
             f"## Explanation\n{explanation}\n\n"
             f"## Change Impact context\n{change_impact_report}\n\n"
@@ -361,6 +375,8 @@ def _apply_and_propose_patch_locked(
             f"This PR was generated automatically — review before merging."
         )
         pr_title = pr_title or f"Code correction: {incident_titles}"
+        if ticket_key:
+            pr_title = f"[{ticket_key}] {pr_title}"
         pr_create_cmd = [
             "gh", "pr", "create",
             "--title", pr_title,

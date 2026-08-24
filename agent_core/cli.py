@@ -3,6 +3,7 @@ import argparse
 import json
 import logging
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -33,6 +34,22 @@ from agent_monitoring.instrumentation import finish_run_record, start_run_record
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 logger = logging.getLogger("agent_core.cli")
+
+# `agent-cli plan --ticket-key ...` appends this marker to the task file it writes so a
+# later `agent-cli build --task-file ...` can carry the ticket key/url through to the PR
+# without a second manual flag (phase-2/03 task 03, Verified Decision D6).
+TICKET_MARKER_PREFIX = "<!-- agent-platform:ticket "
+_TICKET_MARKER_RE = re.compile(r"<!-- agent-platform:ticket key=(?P<key>\S*) url=(?P<url>\S*) -->")
+
+
+def _extract_ticket_marker(task_file_content: str) -> Tuple[str, str]:
+    """Pull the (ticket_key, ticket_url) `agent-cli plan` embedded in a task file, if
+    any. Returns ("", "") when the task file wasn't produced from a ticket-triggered
+    plan run."""
+    match = _TICKET_MARKER_RE.search(task_file_content)
+    if not match:
+        return "", ""
+    return match.group("key"), match.group("url")
 
 
 def _patch_approval_sink(run_id: str):
@@ -683,14 +700,45 @@ def cmd_plan(args: argparse.Namespace) -> int:
         output_dir.mkdir(parents=True, exist_ok=True)
         spec_path = output_dir / "spec.md"
         task_path = output_dir / "task.md"
+
+        task_file_text = result.task_file
+        if args.ticket_key:
+            # Carries the ticket through to `agent-cli build --task-file ...` without a
+            # second flag a human would have to remember to pass — build extracts this
+            # marker straight back out of the task file it already reads (Verified
+            # Decision D6, phase-2/03 task 03 step 4).
+            task_file_text += (
+                f"\n\n{TICKET_MARKER_PREFIX}key={args.ticket_key} "
+                f"url={args.ticket_url or ''} -->\n"
+            )
         spec_path.write_text(result.spec_plan, encoding="utf-8")
-        task_path.write_text(result.task_file, encoding="utf-8")
+        task_path.write_text(task_file_text, encoding="utf-8")
 
         print("\n=== SPEC PLAN ===\n")
         print(result.spec_plan)
         print("\n=== TASK FILE ===\n")
         print(result.task_file)
         print(f"\nWritten to {spec_path} and {task_path}")
+
+        if args.ticket_key and args.ticket_url and args.ticket_provider:
+            # Non-fatal by design (task 03 step 3) — the spec artifact above already
+            # exists whether or not the write-back comment lands.
+            if args.ticket_provider == "ado":
+                try:
+                    from agent_core.integrations import ado_boards
+                    from agent_core.models.ticket import Ticket
+
+                    ticket = Ticket(
+                        id=args.ticket_key, key=args.ticket_key, title="",
+                        url=args.ticket_url, provider="ado",
+                    )
+                    ado_boards.post_spec(ticket, result.spec_plan, thin=args.ticket_thin)
+                    print(f"Spec written back as a comment on {args.ticket_key}.")
+                except Exception as exc:
+                    logger.warning("Ticket write-back to %s failed (spec artifact still saved): %s", args.ticket_key, exc)
+                    print(f"Warning: could not write the spec back to {args.ticket_key}: {exc}", file=sys.stderr)
+            else:
+                logger.warning("No write-back client for ticket provider '%s'; skipping.", args.ticket_provider)
     except Exception as exc:
         finish_run_record(run_record.run_id, status="failed", context=context, error=str(exc))
         raise
@@ -727,12 +775,15 @@ def cmd_build(args: argparse.Namespace) -> int:
         action="build",
         initiated_by=_resolve_initiated_by(args, repo_root),
     )
+    ticket_key, ticket_url = _extract_ticket_marker(task_file_content)
     try:
         build_agent = FeatureBuildAgent(
             build_llm_client(load_config(repo_root, agent="feature_build")),
             test_command=args.test_command,
             dry_run=args.dry_run,
             self_check=not args.no_self_check,
+            ticket_key=ticket_key or None,
+            ticket_url=ticket_url or None,
         )
         build_agent.execute(context)
         if context.feature_build:
@@ -1311,6 +1362,19 @@ def main() -> int:
     )
     plan_parser.add_argument(
         "--initiated-by", help="Actor who started this run (set by the job orchestrator; falls back to git user.email when absent)"
+    )
+    plan_parser.add_argument(
+        "--ticket-key", help="Ticket key/id this run originated from (ticketing intake, phase-2/03 D3/D6)"
+    )
+    plan_parser.add_argument(
+        "--ticket-url", help="Ticket URL — required alongside --ticket-key to write the spec back as a comment"
+    )
+    plan_parser.add_argument(
+        "--ticket-provider", choices=["jira", "ado", "linear"], help="Ticketing provider to write the spec back to"
+    )
+    plan_parser.add_argument(
+        "--ticket-thin", action="store_true",
+        help="This ticket was flagged thin (D5) — the write-back comment notes it so a PM knows to double-check",
     )
     plan_parser.set_defaults(func=cmd_plan)
 

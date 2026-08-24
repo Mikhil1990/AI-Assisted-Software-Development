@@ -1,0 +1,10 @@
+{
+  "name": "vyomgrid-website",
+  "private": true,
+  "version": "1.0.0",
+  "description": "vyomgrid.com — static marketing site for Azure Static Web Apps",
+  "scripts": {
+    "build": "echo 'static site, no build step'",
+    "start": "npx --yes @azure/static-web-apps-cli start . --port 4280"
+  }
+}

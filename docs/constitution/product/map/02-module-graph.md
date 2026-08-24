@@ -66,6 +66,7 @@ The blast-radius ranking to consult before editing. "Seam" = an ADR is required
 | `cli.py` JSON output (`context`, `plan-context`, `apply-patch`) | contract | 4 plugin skills, in every installed copy | ✅ |
 | `history.py` JSONL record | contract | audit log, `list_runs`, replay | ✅ [ADR 0009](../../../decisions/0009-jsonl-as-source-of-truth-audit-log.md) |
 | `orchestrator.py::RepoLock` | capability | F4, F6, F10 | ✅ |
+| `instrumentation.py::RUN_ID_MARKER_PREFIX` | stdout-text contract (not an import) | `orchestrator.py::_extract_run_id_marker`/`_read_stdout` — the only link between `jobs.run_id` and the run its subprocess produces (phase-d/05 task 01) | ⚠️ change the marker format in one place without the other and job/run correlation silently breaks — no import ties them, so nothing else catches it |
 | `sandbox.py::run_test_command` | boundary | F4, F6 | ✅ security posture |
 | `GitHubWebhookHandler` | contract | 3 cloud adapters | ✅ |
 | `cli_config.py::load_config` | capability | every LLM agent invocation | — |

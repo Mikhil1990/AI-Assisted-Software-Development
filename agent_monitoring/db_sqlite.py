@@ -170,6 +170,94 @@ def list_runs(
     return [dict(row) for row in rows]
 
 
+_ACTIVITY_CTE = """
+    WITH activity AS (
+        SELECT
+            runs.run_id AS id, 'run' AS kind, runs.repo AS repo, runs.action AS action,
+            runs.initiated_by AS actor, runs.started_at AS started_at, runs.run_id AS run_id,
+            jobs.job_id AS job_id,
+            CASE
+                WHEN runs.status = 'running' AND EXISTS (
+                    SELECT 1 FROM approvals
+                    WHERE approvals.run_id = runs.run_id AND approvals.status = 'pending'
+                ) THEN 'waiting_on_human'
+                ELSE runs.status
+            END AS unified_status
+        FROM runs
+        LEFT JOIN jobs ON jobs.run_id = runs.run_id
+        WHERE runs.tenant_id = {p}
+        UNION ALL
+        SELECT
+            jobs.job_id AS id, 'job' AS kind, NULL AS repo, jobs.action AS action,
+            jobs.initiated_by AS actor, jobs.submitted_at AS started_at, NULL AS run_id,
+            jobs.job_id AS job_id,
+            CASE jobs.status
+                WHEN 'cancel_requested' THEN 'running'
+                WHEN 'timed_out' THEN 'failed'
+                ELSE jobs.status
+            END AS unified_status
+        FROM jobs
+        WHERE jobs.tenant_id = {p} AND jobs.run_id IS NULL
+    )
+"""
+
+
+def list_activity(
+    conn: sqlite3.Connection,
+    org_id: str,
+    repo: Optional[str] = None,
+    agent: Optional[str] = None,
+    actor: Optional[str] = None,
+    status: Optional[str] = None,
+    limit: int = 50,
+    offset: int = 0,
+) -> List[dict]:
+    """Phase D spec 05, task 01: one merged, org-scoped feed of everything in flight or
+    historical, backed by `runs` (a run gets exactly one row, whether it was CLI-initiated
+    directly or produced by a job) plus `jobs` that have no run yet (queued/paused, or a
+    running job whose subprocess hasn't printed its run_id marker to `set_job_run_id`
+    yet — see `agent_core/orchestrator.py::_run_job`'s stdout reader thread). A job's own
+    row disappears once `jobs.run_id` is set, so a completed job isn't double-counted
+    alongside the run row it produced.
+
+    `unified_status` collapses `jobs.status` and `runs.status` into one vocabulary:
+    queued, running, waiting_on_human (a running run with an unresolved approval),
+    paused, succeeded, failed, cancelled, rejected. `cancel_requested` (job-side only, a
+    kill signal in flight) reports as `running`, and `timed_out` (job-side only) reports
+    as `failed` — neither is a state a caller needs to branch on separately.
+
+    `agent` filters on `action` — there is no separate agent-registry table
+    (phase-d/02 D1: capability cards are derived, not authored, so "agent" here just
+    means the same `action` value `runs`/`jobs` already carry).
+
+    Filtering and merging happen entirely in this query — see the spec's named
+    invariant ("Filtering and merging happen in the query, not by fetching everything
+    and filtering in the browser")."""
+    filters = []
+    params: List[object] = [org_id, org_id]
+    if repo:
+        filters.append("repo = ?")
+        params.append(repo)
+    if agent:
+        filters.append("action = ?")
+        params.append(agent)
+    if actor:
+        filters.append("actor = ?")
+        params.append(actor)
+    if status:
+        filters.append("unified_status = ?")
+        params.append(status)
+    where_clause = f"WHERE {' AND '.join(filters)}" if filters else ""
+
+    query = (
+        _ACTIVITY_CTE.format(p="?")
+        + f"SELECT * FROM activity {where_clause} ORDER BY started_at DESC LIMIT ? OFFSET ?"
+    )
+    params.extend([limit, offset])
+    rows = conn.execute(query, params).fetchall()
+    return [dict(row) for row in rows]
+
+
 def _run_tenant_id(conn: sqlite3.Connection, run_id: str) -> Optional[str]:
     row = conn.execute("SELECT tenant_id FROM runs WHERE run_id = ?", (run_id,)).fetchone()
     return row["tenant_id"] if row else None
@@ -391,6 +479,17 @@ def claim_next_job(conn: sqlite3.Connection, max_workers: int, max_per_tenant: i
 
 def set_job_pid(conn: sqlite3.Connection, job_id: str, pid: int) -> None:
     conn.execute("UPDATE jobs SET pid = ? WHERE job_id = ?", (pid, job_id))
+    conn.commit()
+
+
+def set_job_run_id(conn: sqlite3.Connection, job_id: str, run_id: str) -> None:
+    """Link a still-running job to the run its subprocess just created, as soon as the
+    orchestrator observes the run_id marker (agent_core/orchestrator.py's stdout reader
+    thread) — not only at completion. Without this, a job in flight and the run row it
+    already created (started at record_run_start, well before the job finishes) show up
+    as two disconnected rows in the phase-d/05 merged activity feed for the entire time
+    the job is running, which is the case that matters most for "what's in flight"."""
+    conn.execute("UPDATE jobs SET run_id = ? WHERE job_id = ?", (run_id, job_id))
     conn.commit()
 
 

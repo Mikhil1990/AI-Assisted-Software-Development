@@ -2019,3 +2019,328 @@ here), `.../map/05-surface-map.md` (§1 `materialize-session-digests` CLI row �
 deviation above — genuinely unscoped by this spec, not deferred by choice); a per-org/per-repo
 `repo_root` resolver for multi-repo hosted deployments (currently `AGENT_REPO_ROOT`,
 single-repo-only); a Markdown renderer for digest bodies (currently preformatted text).
+
+### Phase D spec 05 decisions closed and task 01 implemented (2026-08-24)
+
+**Mode A (decisions):** [05 — Command Center: Multi-Run Fleet
+View](../constitution/specs/phase-d/05-command-center-fleet-view/spec-plan.md) is now
+decision-complete. D2 resolved to **SSE** (no WebSocket infrastructure exists anywhere in this
+codebase, and every write in this spec stays a POST); D3 resolved to **defer** mid-run feedback
+entirely (no agent polls for input mid-execution — every agent is a batch process over
+`ContextBus`). D1/D4/D5 were already closed 2026-08-23. Both recorded as Verified Decisions D2/D3
+in the spec plan; no new ADR needed (spec-local, implementation-shape). Full rationale in
+[direction-wedge.md](direction-wedge.md)'s dated entry. **All nine Phase D specs (01–09) are now
+decision-complete** — see [decisions-required.md](../constitution/specs/phase-d/decisions-required.md).
+
+**Mode B (implementation):** `tasks/01` — Implementation Plan Steps 1–3 (unified status vocabulary,
+`GET /api/activity` merged feed, SQL-side filters on repo/agent/actor/status) — implemented and
+verified in the same session.
+
+**A real gap found mid-task, raised to the user, and fixed (not scoped by the task file as
+written):** `jobs.run_id` was never populated anywhere in this codebase — traced
+`agent_core/orchestrator.py::_run_job`'s two `complete_job(...)` call sites and confirmed neither
+ever passes `run_id`; the queued job spawns `agent-cli <action>` as a subprocess, and that
+subprocess creates its own independent `runs` row via `record_run_start`, with nothing writing the
+resulting `run_id` back onto the job. Without a fix, `/api/activity`'s merge would show a completed
+job and the run it produced as two permanently disconnected rows — the opposite of "one merged
+view." Raised via AskUserQuestion; user chose **fix the orchestrator** over the two alternatives
+(show them uncorrelated, or a fragile tenant+action+timestamp heuristic). Fix, in two parts so the
+job-run link closes during the *running* window too, not only at completion (a job in flight and
+its already-created run — `record_run_start` runs well before the subprocess finishes — would
+otherwise duplicate for the entire time the job runs):
+- `agent_monitoring/instrumentation.py::start_run_record` now prints `AGENT_PLATFORM_RUN_ID:<id>`
+  to stderr as soon as the run record is created (`RUN_ID_MARKER_PREFIX`).
+- `agent_core/orchestrator.py::_run_job` now reads the subprocess's merged stdout/stderr on a
+  separate thread (instead of a single `proc.communicate()` at the end) and calls the new
+  `db.set_job_run_id(job_id, run_id)` the instant it sees the marker — not deferred to
+  `complete_job`. `_extract_run_id_marker` takes the *last* match in case a subprocess opens more
+  than one run record (e.g. a dossier flow) — links to the run it actually finished against.
+- New `db.set_job_run_id` in both `db_sqlite.py` and `db_postgres.py`, re-exported in `db.py`.
+
+**Evaluation criteria — met and verified, by what signal:**
+- Merged feed, org-scoped, no cross-org leakage: verified via a direct `db.list_activity` call
+  against two orgs' fixtures — org B's job never appeared in org A's feed (script run, not a
+  committed test — K7, not asked to add tests).
+- `waiting_on_human` derivation: a `running` run with a `pending` approval returned
+  `unified_status == "waiting_on_human"`; the same run with no pending approval returned
+  `"running"` — verified directly.
+- A queued job with no `run_id` yet: appeared exactly once, `"queued"`, no run fields populated —
+  verified directly.
+- Job-to-run linkage, no duplicate row: `db.set_job_run_id` called mid-flight (simulating the
+  reader thread's live update) produced exactly one feed row for that unit of work, carrying both
+  `run_id` and `job_id` — verified directly. End-to-end through the real orchestrator (a fake
+  `agent-cli` subprocess printing the marker, run through `JobWorkerPool._run_job`) also verified:
+  `jobs.run_id` ended up set to the printed id, job status `succeeded`.
+- Filters (`repo`, `agent`, `actor`, `status`) each produce the exact expected row set against a
+  4-row fixture — verified directly, all four.
+- `GET /api/activity` — verified via `TestClient`: 200, correct shape, `unified_status` present.
+- **A bug the first draft introduced, caught before commit, and fixed**: `jobs.status` can be
+  `timed_out` (`orchestrator.py`'s deadline branch), which the initial `unified_status` `CASE` left
+  unmapped — it would have leaked `"timed_out"` as a literal into a feed whose docstring promised
+  an 8-value closed vocabulary. Fixed in both backends (`timed_out` → `failed`); the corrected
+  mapping (`jobs.status` now documented as 8 real values, including `cancel_requested`/`timed_out`
+  which the pre-existing `04-data-contracts.md` row omitted) verified directly and full suite
+  re-run.
+- `uv run pytest`: **98 passed** before this session's edits, **98 passed** after (no test added,
+  per K7 — not asked).
+
+**Not verified in this session:** SSE transport, the fleet view UI, row controls, persisted view
+state, command palette (Implementation Plan Steps 4–8) — genuinely not built yet, not a gap in this
+task's own verification.
+
+**Files touched:** `agent_monitoring/db_sqlite.py` (`list_activity`, `set_job_run_id`),
+`agent_monitoring/db_postgres.py` (mirrors), `agent_monitoring/db.py` (re-exports),
+`agent_monitoring/api.py` (`GET /api/activity`), `agent_monitoring/instrumentation.py`
+(`RUN_ID_MARKER_PREFIX`, `start_run_record` marker print), `agent_core/orchestrator.py`
+(`_extract_run_id_marker`, threaded stdout reader in `_run_job`).
+
+**Decided during the session:** the `jobs.run_id` fix approach (fix the orchestrator, not the two
+alternatives) — user's choice via AskUserQuestion, recorded here since it's a mid-task
+implementation call, not a spec decision (no spec-plan Verified Decisions row for it).
+
+**Docs reconciled:** `spec-plan.md` (Status line, Start here, Implementation Plan Steps 0–3,
+Decisions Required table, Verified Decisions D2/D3, Planned Scope row 8, API Contract, Data
+Changes, Implementation Plan step list, Risks), `decisions-required.md` (spec 05's row and closing
+note), `direction-wedge.md` (dated entry), `.../map/01-feature-map.md` (F10), `.../map/02-module-graph.md`
+(new `instrumentation.py::RUN_ID_MARKER_PREFIX` fan-in row), `.../map/04-data-contracts.md`
+(§Status vocabularies — `jobs.status` corrected, new `unified_status` row), `.../map/05-surface-map.md`
+(§2 new `GET /api/activity` row; §6 VS Code note updated now that the backend exists).
+
+**Exactly where the next session starts:** write `tasks/02` for phase-d/05 (Implementation Plan
+Steps 4–8 — SSE transport, the fleet view UI replacing `Dashboard`+`RunList`, row controls,
+persisted view state, command palette) and implement it. `/api/activity` is ready for it to consume.
+
+### Phase D spec 05 — `tasks/02` written (2026-08-24)
+
+**Task-file authoring, no code.** Decisions were already closed (see the entry above); this
+session wrote [tasks/02-fleet-view-frontend.md](../constitution/specs/phase-d/05-command-center-fleet-view/tasks/02-fleet-view-frontend.md)
+covering Implementation Plan Steps 4–8 (SSE transport, the fleet view page replacing
+`Dashboard`+`RunList`, row controls, persisted view state, command palette).
+
+Read `agent_monitoring/api.py`'s existing routes (`get_identity`, `require_csrf_header`,
+`api_pause_job`/`api_resume_job`/`api_cancel_job` at `api.py:1344,1354,1364`) and the frontend
+(`api.ts`, `App.tsx`, `Nav.tsx`, `Dashboard.tsx`, `RunList.tsx`, `PipelineStages.tsx`) to ground the
+task file in what already exists — `Nav.tsx` already links the org root to an "Activity" label with
+no page behind it yet; `PipelineStages.tsx` and `StatusBadge` are named for reuse rather than
+reinvention.
+
+**Split into two sessions within the task file itself** (mirroring `phase-d/01`'s task 01 pattern),
+since five steps spanning a new backend streaming route, a full page rewrite replacing two existing
+pages, and three more frontend features is not one sitting:
+- **2a** — Step 4 (SSE via `GET /api/activity/stream`, `StreamingResponse`, poll-and-diff since
+  this codebase has no pub/sub mechanism, with an explicit polling fallback on disconnect) + Step 5
+  (new `Activity` page at the org index route, `Dashboard.tsx`/`RunList.tsx` removed).
+- **2b** — Step 6 (row controls: pause/resume/cancel with a confirm on cancel) + Step 7 (persisted
+  view state via `URLSearchParams` + `sessionStorage` for scroll) + Step 8 (⌘K command palette).
+
+**Docs reconciled:** `spec-plan.md` (Status line, Start here section).
+
+**Not yet done:** the implementation itself — Session 2a has not started.
+
+**Exactly where the next session starts:** implement `tasks/02` Session 2a (SSE transport + the
+`Activity` page) per its own Evaluation Criteria. Record the `uv run pytest` and frontend
+`tsc`/`build` baseline before the first edit, per the task file's Before-you-start #2.
+
+### Phase D spec 05 — `tasks/02` Session 2a implemented (2026-08-24)
+
+**Same session as the task-file authoring above** (continued rather than stopped, since the
+decisions were already closed and the task file was just written). Implemented Implementation
+Plan Steps 4–5: SSE live transport, and the `Activity` page replacing `Dashboard` + `RunList`.
+
+**Baseline recorded first, per Before-you-start #2:** `uv run pytest` → **98 passed**;
+`npx tsc -b` and `npm run build` (in `agent_monitoring/frontend/`) both clean, 52 modules.
+
+**Step 4 — `GET /api/activity/stream`** (`agent_monitoring/api.py`): a `StreamingResponse`
+(`text/event-stream`), org-scoped via the same `Depends(get_identity)` every other route uses.
+Poll-and-diff loop over `db.list_activity(conn, identity.org_id, limit=200)` every 2.5s
+(`ACTIVITY_STREAM_POLL_SECONDS`) — no pub/sub mechanism exists anywhere in this codebase, matching
+D2's "smallest real answer." Emits only rows whose `unified_status` changed since the last tick
+(every row on the first tick), keyed by `(kind, id)`; a `: keep-alive` comment line is sent on
+ticks with no change so the connection stays visibly alive. Checks
+`await request.is_disconnected()` each loop and exits cleanly. `frontend/src/api.ts::subscribeToActivity`
+wraps `EventSource` (cookie auth is automatic on same-origin requests — no header wiring needed)
+and returns an unsubscribe function; `onerror` is wired by the caller to fall back to polling.
+
+**Step 5 — `Activity.tsx`** (`agent_monitoring/frontend/src/pages/Activity.tsx`, new): mounted at
+the org index route in `App.tsx`, replacing `Dashboard`/`RunList` (D4). In-flight section
+(`queued`/`running`/`waiting_on_human`/`paused`) above a history section, both fed by
+`fetchActivity()` on load and merged with live rows arriving via `subscribeToActivity` — a
+`live-indicator` shows live vs. polling state. Filters (`repo`/`agent`/`actor`/`status`, all
+SQL-side per `tasks/01`) and grouping (`repo`/`action`/`actor`, client-side over the already-scoped
+result set) live in the URL query string via `useSearchParams`, the same pattern `RunList.tsx`
+used for its old `?action=` deep link. `Dashboard.tsx` and `RunList.tsx` deleted outright (not left
+dead); `Agents.tsx`'s "Recent runs →" link updated from `/orgs/:orgId/runs?action=X` (route no
+longer exists) to `/orgs/:orgId/?agent=X`, matching `Activity.tsx`'s filter param name. Added
+`ActivityItem`/`UnifiedStatus` to `types.ts` and badge CSS for the four unified statuses that had
+no existing `.badge-*` rule (`queued`, `waiting_on_human`, `paused`, `cancelled`/`rejected`).
+
+**A real gap found, not closed in this session (flagged for 2b or later):** the spec's Functional
+Behavior section calls for reusing `PipelineStages.tsx` in compact form per row for stage
+progress (Planned Scope item 3). `GET /api/activity`'s response (fixed by `tasks/01`, already
+implemented and verified — not reopened here) carries no per-row stage data, only
+`unified_status`; adding it would mean extending a closed, verified task's contract. `Activity.tsx`
+instead shows `StatusBadge` per row only. Left as an open item rather than silently dropped or
+worked around by reopening `tasks/01`.
+
+**Evaluation criteria — met and verified, by what signal:**
+- `GET /api/activity/stream` is a `StreamingResponse` (confirmed via direct route inspection:
+  `[r.path for r in app.routes]` includes `/api/activity/stream`), org-scoped via
+  `Depends(get_identity)` (same dependency as the plain `GET /api/activity` route, read directly).
+- The diff/change-detection algorithm itself — the actual new logic, independent of the ASGI
+  transport — verified directly against a real SQLite DB: seeded one run via
+  `db.record_run_start`, ticked the extracted diff function four times: tick 1 emitted the row
+  (`running`), tick 2 emitted nothing (no change), then `db.record_run_complete(..., "succeeded")`
+  was called and tick 3 emitted the row again (`succeeded`), tick 4 emitted nothing. Confirms the
+  emit-on-change / silent-on-no-change / re-emit-on-flip behavior the route's loop implements.
+- `Dashboard.tsx`/`RunList.tsx` no longer exist (`ls agent_monitoring/frontend/src/pages/`); no
+  remaining import/reference in `App.tsx` (grep confirmed clean); the one dangling link in
+  `Agents.tsx` was found and fixed.
+- Org index route renders `Activity` — confirmed by reading the updated `App.tsx` route table.
+- `npx tsc -b` — clean, zero errors. `npm run build` — clean, 51 modules (one fewer than the
+  52-module baseline, consistent with two pages collapsing into one).
+- `uv run pytest` — **98 passed** after, same as the recorded baseline (no test added, per K7 —
+  not asked).
+
+**Not verified in this session, and why:** live SSE push observed end-to-end in a running browser,
+and the polling-fallback-on-dropped-connection behavior, per the task's own Evaluation Criteria for
+2a. This sandbox could not bind a listening TCP port — every attempt to run `uvicorn`/the app as a
+real server (via `nohup`, `setsid`, and plain backgrounding) exited immediately (code 139 or 144)
+before serving a single request, including a minimal reproduction with the worker pool and digest
+scheduler disabled; a `TestClient`/`httpx.ASGITransport` stream against the async generator also
+never yielded a first chunk within an 8s timeout, which looks like a test-harness streaming
+limitation rather than a route defect (the extracted diff logic behaves correctly against the same
+DB calls the route makes). This is a genuine verification gap, not a claimed pass — flagging per
+CLAUDE.md §5's "say which criteria you could not verify and why" rather than letting it pass
+silently. Recommend the next session (or a manual check) open the real dev server
+(`agent-cli serve` / `npm run dev`) in a normal terminal and confirm live updates and the polling
+fallback in an actual browser before this line item is called verified.
+
+**Files touched:** `agent_monitoring/api.py` (`GET /api/activity/stream`, `StreamingResponse`
+import, `asyncio` import), `agent_monitoring/frontend/src/types.ts` (`ActivityItem`,
+`UnifiedStatus`), `agent_monitoring/frontend/src/api.ts` (`fetchActivity`, `subscribeToActivity`,
+`pauseJob`/`resumeJob`/`cancelJob` — the latter three added now since `api.ts` already needed the
+import touch-up, wired into the UI in session 2b), `agent_monitoring/frontend/src/pages/Activity.tsx`
+(new), `agent_monitoring/frontend/src/pages/Dashboard.tsx` (deleted),
+`agent_monitoring/frontend/src/pages/RunList.tsx` (deleted), `agent_monitoring/frontend/src/App.tsx`
+(routing), `agent_monitoring/frontend/src/pages/Agents.tsx` (fixed dangling link),
+`agent_monitoring/frontend/src/index.css` (badge colors, `.live-indicator`).
+
+**Docs reconciled:** `spec-plan.md` (Status line, Start here section),
+`.../map/01-feature-map.md` (F10 — Invoked-by, Mechanism note, New, Gap),
+`.../map/05-surface-map.md` (§2 new `GET /api/activity/stream` row and `GET /api/activity`
+consumer note; §2 Web UI SPA-routing paragraph — `/runs` route removal, index now `Activity.tsx`;
+new Activity/fleet-view-UI paragraph; Sessions UI paragraph's stale `RunList.tsx` reference reworded
+past tense; VS Code extension row's stale "not built yet" claim about the web fleet view corrected).
+
+**Not yet done / open for a future session:** Session 2b (row controls wired to
+`pauseJob`/`resumeJob`/`cancelJob` — already added to `api.ts` but not yet called from any
+component —, persisted scroll position, command palette); per-row stage progress (needs either a
+richer `/api/activity` response or a per-row fetch, neither built); a real browser/dev-server check
+of the live SSE path, per the verification gap above; the VS Code extension's fleet-view stand-in
+panel still points at polling `GET /api/runs`, not the new web `Activity.tsx`/`/api/activity/stream`.
+
+**Exactly where the next session starts:** either (a) a manual/dev-server check of session 2a's
+unverified SSE criteria (`npm run dev` + `agent-cli serve`, open two browser tabs, pause a job in
+one, confirm the other updates live; then block the stream and confirm polling picks up), or
+(b) go straight into `tasks/02` Session 2b (row controls, persisted view state, command palette)
+per its own Evaluation Criteria — its Before-you-start block does not require 2a's live-browser
+check to be done first, only that 2a's own criteria it *can* verify (page renders, builds clean)
+are met, which they are.
+
+---
+
+## 2026-08-24 — phase-d/05, tasks/02 session 2b (row controls, persisted view state, command palette)
+
+**Steps 6–8 done**, per `tasks/02-fleet-view-frontend.md`. Frontend-only, per Before-you-start #3 —
+no backend route/table touched.
+
+**Baseline recorded first:** `uv run pytest` → **98 passed**; `npx tsc --noEmit` and `npm run
+build` (in `agent_monitoring/frontend/`) both clean, 51 modules (same as 2a's close-out).
+
+**Step 6 — row controls** (`agent_monitoring/frontend/src/pages/Activity.tsx`, new
+`RowControls`): Pause/Resume/Cancel buttons per in-flight row, calling the existing
+`pauseJob`/`resumeJob`/`cancelJob` (`api.ts`, already added in 2a but unwired). Read
+`db_sqlite.py::pause_job`/`resume_job`/`cancel_job` directly to gate which button renders by
+`unified_status`, rather than always showing all three and relying on the backend's 409: pause
+only from `queued`, resume only from `paused`, cancel from `queued`/`paused`/`running`/
+`waiting_on_human` (cancel still applies to a running subprocess under an unresolved approval).
+Cancel requires `window.confirm()` — checked `Approvals.tsx`'s reject flow first per the task's
+instruction; it uses a required-reason text field, not a confirm dialog, so there was no existing
+confirm pattern to reuse. On success, calls the page's existing `load()` to refetch immediately
+rather than waiting on the next SSE/poll tick.
+
+**Step 7 — persisted view state**: filters/grouping were already persisted via `useSearchParams`
+in session 2a (session 2a's own work, not re-done here). Added scroll position via
+`sessionStorage`, keyed per org (`activity-scroll:{orgId}`) — restored once on first render after
+data loads (not while `loading`, so it doesn't scroll against an empty page), saved on every
+`scroll` event.
+
+**Step 8 — command palette** (`agent_monitoring/frontend/src/components/CommandPalette.tsx`,
+new; mounted in `App.tsx` next to `Nav`): ⌘K/Ctrl+K toggles it open (global `keydown` listener),
+Escape closes. Lazy-loads `fetchActivity({})`, `fetchAgents()`, `fetchRepoConnections(orgId)` on
+first open (not on every keystroke). Entries: a run jumps to `/orgs/:orgId/runs/:runId`; a repo
+sets the Activity page's `?repo=` filter param (reusing step 7's URL-state, not a second filter
+mechanism); an agent jumps to `/orgs/:orgId/agents/:name`; an approval is derived from activity
+rows with `unified_status === "waiting_on_human"`, deep-linking to
+`/orgs/:orgId/approvals#run-{run_id}` the way `PipelineStages.tsx` already does — no separate
+`fetchApprovals()` call needed. **"Start a run" decision, made in this session, not asked of the
+user first (documented here since it's an implementation-shape call within the task's own stated
+discretion, not a product decision):** the task allowed either reusing an existing entry point or
+building a minimal repo+agent-picker form posting to `POST /api/jobs`. Read
+`agent_core/orchestrator.py`'s `enqueue_job` docstring and `agent_monitoring/api.py`'s
+`_enqueue_reindex_job` — `POST /api/jobs`'s `argv` is passed verbatim to `agent-cli <action>`, and
+is agent-specific (some actions want `--repo-path` to a local checkout, `onboard-repo`/`deploy`
+want `--repo-url`); there is no existing `repo_id → argv` mapping in this codebase outside
+`onboard-repo`'s own server-side resolution (`_enqueue_reindex_job`), and the frontend has never
+called raw `POST /api/jobs` anywhere (`grep` confirmed). Building a generic picker would mean
+guessing an argv contract this task never defined. Used the existing `startOnboarding`/
+`reindexRepo` entry points instead (one per connected repo) — the smallest existing entry point,
+per the task's own wording, and the only one with a real backend contract already verified.
+
+**Evaluation criteria — met and verified, by what signal:**
+- Row control gating matches the backend's actual valid-transition rules — verified by reading
+  `pause_job`/`resume_job`/`cancel_job` directly (`db_sqlite.py:504-541`) and confirming
+  `RowControls`'s `unified_status` conditions line up (`grep -n "unified_status" Activity.tsx`).
+- Cancel requires `window.confirm()` before `cancelJob` fires — read directly in
+  `RowControls.handleCancel`.
+- `npx tsc --noEmit` and `npm run build` — both clean, 52 modules (one more than 2a's 51, the new
+  `CommandPalette.tsx`).
+- `uv run pytest` — **98 passed** after, same as baseline (no backend change, no test added, K7).
+
+**Not verified in this session, and why:** the four live-browser criteria (SSE-driven row update
+after pause/resume/cancel, cancel's confirm step in an actual click, reload-restores-filters/
+scroll, ⌘K opening and its jump targets navigating correctly). Same gap 2a flagged, but this
+session narrowed the cause: `agent-cli serve` does start and bind its port here (unlike 2a's
+report of an immediate crash) — three attempts to hit `GET /api/me` after startup all 500'd. The
+server log shows `agent_core/orchestrator.py`'s dispatch-loop and digest-scheduler background
+threads each independently call `db_sqlite.py::get_connection` → `init_db` on their own first use,
+racing Alembic's `command.stamp`/`command.upgrade` against each other and the request thread with
+no migration lock; one run left `duplicate column name: tenant_id` (a migration re-applied) and
+`KeyError` inside Alembic's own `EnvironmentContext.__exit__` (`_remove_proxy` racing a concurrent
+context). This is a pre-existing concurrency bug in `init_db`'s startup path, not something this
+session's frontend-only edits touched or could fix within task 02's scope (fixing it means editing
+`db_sqlite.py`, explicitly out of bounds per Before-you-start #3). Flagging per CLAUDE.md §5
+rather than letting it pass silently — recommend a dedicated session add a migration lock (or run
+migrations once at process start before the worker/scheduler threads start) before the next
+attempt at this manual check.
+
+**Files touched:** `agent_monitoring/frontend/src/pages/Activity.tsx` (`RowControls`, scroll
+persistence), `agent_monitoring/frontend/src/components/CommandPalette.tsx` (new),
+`agent_monitoring/frontend/src/App.tsx` (mounts `CommandPalette`), `agent_monitoring/frontend/src/index.css`
+(`.row-controls`, `.command-palette*`).
+
+**Docs reconciled:** `spec-plan.md` (Status line), `.../map/01-feature-map.md` (F10 — heading,
+Invoked-by, New, Gap rows), `.../map/05-surface-map.md` (§2 Activity/fleet-view-UI paragraph),
+`docs/status/direction-wedge.md` (dated entry).
+
+**Not yet done / open for a future session:** the live-browser verification above (blocked on the
+Alembic race, not on any session-2b-specific behavior); "Nothing auto-submits to this queue" (F10's
+long-standing gap, out of this spec's scope); the VS Code extension's fleet-view stand-in panel
+still not pointed at the web `Activity.tsx`/SSE stream (F10 gap, phase-d/07's scope, not 05's).
+
+**Exactly where the next session starts:** phase-d/05's frontend task is code-complete. Either (a)
+fix the `init_db` migration race (a dedicated session — touches `db_sqlite.py`, likely wants an ADR
+per K1 since it's a startup-sequencing seam) and then run the manual browser check this and the
+prior session both deferred, or (b) move to the next spec in the D2-onward sequence
+([decisions-required.md](../constitution/specs/phase-d/decisions-required.md) for what's still
+open per spec) — phase-d/05 itself has no further Mode B work queued.

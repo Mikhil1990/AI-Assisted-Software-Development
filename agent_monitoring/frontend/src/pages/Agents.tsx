@@ -50,7 +50,7 @@ function AgentTile({ agent, onToggled }: { agent: AgentCard; onToggled: (a: Agen
           {agent.architecture_blocks_link ? <code>{agent.architecture_blocks_link}</code> : "no architecture page yet"}
         </span>
         {agent.hitl_rows.length > 0 && <span className="hint">HITL rows: {agent.hitl_rows.join(", ")}</span>}
-        <Link to={`/orgs/${identity.org_id}/runs?action=${agent.name}`} className="hint">
+        <Link to={`/orgs/${identity.org_id}/?agent=${agent.name}`} className="hint">
           Recent runs →
         </Link>
       </div>

@@ -214,6 +214,74 @@ def list_runs(
     return [dict(row) for row in rows]
 
 
+_ACTIVITY_CTE = """
+    WITH activity AS (
+        SELECT
+            runs.run_id AS id, 'run' AS kind, runs.repo AS repo, runs.action AS action,
+            runs.initiated_by AS actor, runs.started_at AS started_at, runs.run_id AS run_id,
+            jobs.job_id AS job_id,
+            CASE
+                WHEN runs.status = 'running' AND EXISTS (
+                    SELECT 1 FROM approvals
+                    WHERE approvals.run_id = runs.run_id AND approvals.status = 'pending'
+                ) THEN 'waiting_on_human'
+                ELSE runs.status
+            END AS unified_status
+        FROM runs
+        LEFT JOIN jobs ON jobs.run_id = runs.run_id
+        WHERE runs.tenant_id = %s
+        UNION ALL
+        SELECT
+            jobs.job_id AS id, 'job' AS kind, NULL AS repo, jobs.action AS action,
+            jobs.initiated_by AS actor, jobs.submitted_at AS started_at, NULL AS run_id,
+            jobs.job_id AS job_id,
+            CASE jobs.status
+                WHEN 'cancel_requested' THEN 'running'
+                WHEN 'timed_out' THEN 'failed'
+                ELSE jobs.status
+            END AS unified_status
+        FROM jobs
+        WHERE jobs.tenant_id = %s AND jobs.run_id IS NULL
+    )
+"""
+
+
+def list_activity(
+    conn,
+    org_id: str,
+    repo: Optional[str] = None,
+    agent: Optional[str] = None,
+    actor: Optional[str] = None,
+    status: Optional[str] = None,
+    limit: int = 50,
+    offset: int = 0,
+) -> List[dict]:
+    """Mirrors db_sqlite.py::list_activity — see its docstring for the full rationale
+    behind the merge, the unified_status vocabulary, and the `agent`=`action` filter."""
+    filters = []
+    params: List[object] = [org_id, org_id]
+    if repo:
+        filters.append("repo = %s")
+        params.append(repo)
+    if agent:
+        filters.append("action = %s")
+        params.append(agent)
+    if actor:
+        filters.append("actor = %s")
+        params.append(actor)
+    if status:
+        filters.append("unified_status = %s")
+        params.append(status)
+    where_clause = f"WHERE {' AND '.join(filters)}" if filters else ""
+
+    query = _ACTIVITY_CTE + f"SELECT * FROM activity {where_clause} ORDER BY started_at DESC LIMIT %s OFFSET %s"
+    params.extend([limit, offset])
+    with conn.cursor() as cur:
+        cur.execute(query, params)
+        rows = cur.fetchall()
+    return [dict(row) for row in rows]
+
+
 def _run_tenant_id(conn, run_id: str) -> Optional[str]:
     with conn.cursor() as cur:
         cur.execute("SELECT tenant_id FROM runs WHERE run_id = %s", (run_id,))
@@ -427,6 +495,13 @@ def claim_next_job(conn, max_workers: int, max_per_tenant: int) -> Optional[dict
 def set_job_pid(conn, job_id: str, pid: int) -> None:
     with conn.cursor() as cur:
         cur.execute("UPDATE jobs SET pid = %s WHERE job_id = %s", (pid, job_id))
+    conn.commit()
+
+
+def set_job_run_id(conn, job_id: str, run_id: str) -> None:
+    """Mirrors db_sqlite.py::set_job_run_id — see its docstring for why this exists."""
+    with conn.cursor() as cur:
+        cur.execute("UPDATE jobs SET run_id = %s WHERE job_id = %s", (run_id, job_id))
     conn.commit()
 
 

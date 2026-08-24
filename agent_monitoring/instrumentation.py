@@ -1,4 +1,5 @@
 import logging
+import sys
 from pathlib import Path
 from typing import Optional
 
@@ -6,6 +7,13 @@ from agent_core.context.context_bus import ContextBus
 from agent_monitoring.history import AgentHistoryEngine, AgentRunRecord
 
 logger = logging.getLogger(__name__)
+
+# Printed to stderr by every start_run_record() call so a caller that only has the CLI
+# subprocess's captured output (agent_core/orchestrator.py::_run_job, which merges
+# stderr into stdout) can recover the run_id without a second query. This is the only
+# link between a queued job and the run its subprocess produces — jobs.run_id is set
+# from this marker in complete_job(), see orchestrator.py's _extract_run_id_marker().
+RUN_ID_MARKER_PREFIX = "AGENT_PLATFORM_RUN_ID:"
 
 
 def start_run_record(
@@ -20,7 +28,7 @@ def start_run_record(
 ) -> AgentRunRecord:
     """Start a run record (JSONL + SQLite dual-write via AgentHistoryEngine)."""
     engine = AgentHistoryEngine(storage_path=storage_path, sqlite_path=sqlite_path)
-    return engine.start_run(
+    record = engine.start_run(
         tenant_id=tenant_id,
         repo=repo,
         pr_number=pr_number,
@@ -28,6 +36,8 @@ def start_run_record(
         deployment_model=deployment_model,
         initiated_by=initiated_by,
     )
+    print(f"{RUN_ID_MARKER_PREFIX}{record.run_id}", file=sys.stderr, flush=True)
+    return record
 
 
 def finish_run_record(

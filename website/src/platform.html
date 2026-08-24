@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Platform — VyomGrid</title>
+  <meta name="description" content="The VyomGrid agent catalog: Product Understanding, Change Impact, Incident Learning, Code Correction, Feature Planning, Feature Build — plus monitoring and the human platform." />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/assets/css/styles.css" />
+</head>
+<body>
+  <div class="noise" aria-hidden="true"></div>
+
+  <header class="nav" id="nav">
+    <a class="nav-brand" href="/">
+      <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <circle cx="16" cy="6" r="3.2" fill="url(#g1)"/>
+        <circle cx="6" cy="24" r="3.2" fill="url(#g1)"/>
+        <circle cx="26" cy="24" r="3.2" fill="url(#g1)"/>
+        <path d="M16 9.5 7.4 21.5M16 9.5l8.6 12M9.2 24h13.6" stroke="url(#g1)" stroke-width="1.6"/>
+        <defs><linearGradient id="g1" x1="0" y1="0" x2="32" y2="32"><stop stop-color="#7c6cff"/><stop offset="1" stop-color="#38e1ff"/></linearGradient></defs>
+      </svg>
+      <span>VyomGrid</span>
+    </a>
+    <nav class="nav-links">
+      <a href="/">Home</a>
+      <a href="/platform" class="active">Platform</a>
+      <a href="/vision">Vision</a>
+    </nav>
+    <button type="button" class="btn btn-small" data-open-modal>Get early access</button>
+  </header>
+
+  <main>
+    <section class="page-hero">
+      <div class="hero-glow small" aria-hidden="true"></div>
+      <p class="eyebrow reveal">The platform</p>
+      <h1 class="reveal delay-1">Agents that own the work<br /><span class="grad-text">around the code.</span></h1>
+      <p class="hero-sub reveal delay-2">
+        A closed loop of specialized agents running over one SDK core — delivered into your CI,
+        your cloud, or ours. Agent logic never forks per cloud or per git provider.
+      </p>
+    </section>
+
+    <!-- SIX AGENT LOOP -->
+    <section class="section">
+      <div class="section-head reveal">
+        <p class="eyebrow">The wedge — live today</p>
+        <h2>The six-agent loop</h2>
+      </div>
+      <div class="agent-list">
+        <article class="agent-row reveal">
+          <span class="agent-idx">01</span>
+          <div class="agent-body">
+            <h3>Product Understanding</h3>
+            <p>The long-term brain of the product. Maintains the product constitution, tracks business rules and architectural decisions, and supplies context to every other agent.</p>
+          </div>
+          <span class="agent-tag">Context supplier</span>
+        </article>
+        <article class="agent-row reveal">
+          <span class="agent-idx">02</span>
+          <div class="agent-body">
+            <h3>Change Impact Analysis</h3>
+            <p>Predicts consequences before changes occur — dependency, API, service, database and customer impact — and generates a release risk score before merge.</p>
+          </div>
+          <span class="agent-tag">Blast radius</span>
+        </article>
+        <article class="agent-row reveal">
+          <span class="agent-idx">03</span>
+          <div class="agent-body">
+            <h3>Incident Learning</h3>
+            <p>Ensures failures permanently improve the system: root-cause discovery, links incidents to code and PRs, and updates constitutions and review policies.</p>
+          </div>
+          <span class="agent-tag">Memory</span>
+        </article>
+        <article class="agent-row reveal">
+          <span class="agent-idx">04</span>
+          <div class="agent-body">
+            <h3>Code Correction</h3>
+            <p>Closes the loop from flagged risk to proposed safeguard — generates fixes, creates patch proposals, and submits them through a human approval workflow.</p>
+          </div>
+          <span class="agent-tag">Remediation</span>
+        </article>
+        <article class="agent-row reveal">
+          <span class="agent-idx">05</span>
+          <div class="agent-body">
+            <h3>Feature Planning</h3>
+            <p>Turns a plain-language feature request into a scoped specification and task breakdown, grounded in Product Understanding's repository context.</p>
+          </div>
+          <span class="agent-tag">Intent → spec</span>
+        </article>
+        <article class="agent-row reveal">
+          <span class="agent-idx">06</span>
+          <div class="agent-body">
+            <h3>Feature Build</h3>
+            <p>Implements an approved task file, self-checks its own diff through Change Impact Analysis, and opens a draft PR for human approval.</p>
+          </div>
+          <span class="agent-tag">Spec → PR</span>
+        </article>
+      </div>
+    </section>
+
+    <!-- MONITORING + HUMAN -->
+    <section class="section">
+      <div class="section-head reveal">
+        <p class="eyebrow">Operate &amp; govern</p>
+        <h2>Built to run hundreds of agents — safely.</h2>
+      </div>
+      <div class="card-grid three">
+        <div class="card feature reveal">
+          <span class="card-tag">Monitor</span>
+          <h3>Agent Monitoring Platform</h3>
+          <p>Orchestration, run history and evaluation across every deployment model. One standardized run record from every entry point — local CLI, customer CI, or vendor cloud — so observability never fragments.</p>
+        </div>
+        <div class="card feature reveal delay-1">
+          <span class="card-tag">Govern</span>
+          <h3>Agent Human Platform</h3>
+          <p>A controlled collaboration layer: approvals, escalations, supervision, analytics and governance. Evidence informs a human's decision — it never closes one.</p>
+        </div>
+        <div class="card feature reveal delay-2">
+          <span class="card-tag">Command</span>
+          <h3>Standalone Command Center</h3>
+          <p>A tool-agnostic dashboard and approval layer across Claude Code, Cursor, GitHub Copilot and VyomGrid's own agents — unified run history, cross-tool inbox, uniform guardrails.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- DELIVERY -->
+    <section class="section">
+      <div class="section-head reveal">
+        <p class="eyebrow">Delivery</p>
+        <h2>Your trust model, your boundary.</h2>
+        <p class="section-sub">Three deployment models, one shared pipeline. Agent logic never forks.</p>
+      </div>
+      <div class="card-grid three">
+        <div class="card reveal">
+          <span class="card-tag">Model A</span>
+          <h3>Customer-hosted</h3>
+          <p>Agents run inside your CI — GitHub Actions, Azure DevOps, your Function App. Prompts and IP stay inspectable, inside your boundary.</p>
+        </div>
+        <div class="card reveal delay-1">
+          <span class="card-tag">Model B</span>
+          <h3>Vendor-hosted</h3>
+          <p>Git provider webhook → our serverless endpoint on Azure, AWS or GCP. Closed-source, fully managed, zero infrastructure for you.</p>
+        </div>
+        <div class="card reveal delay-2">
+          <span class="card-tag">Model A′</span>
+          <h3>Hybrid</h3>
+          <p>Your CI triggers, our platform computes. Customer trigger, vendor compute — the middle path for regulated teams.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section cta-final">
+      <div class="cta-box reveal">
+        <div class="cta-glow" aria-hidden="true"></div>
+        <h2>See the loop run on your repo.</h2>
+        <p>Onboarding prepares the knowledge artifacts — codebase map, product constitution, CI workflow — in one command.</p>
+        <button type="button" class="btn btn-primary" data-open-modal>Request early access</button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <span class="brand-text">VyomGrid</span>
+        <p>The connective substrate for persona-owned decisions in software delivery.</p>
+      </div>
+      <div class="footer-links">
+        <a href="/">Home</a>
+        <a href="/platform">Platform</a>
+        <a href="/vision">Vision</a>
+        <button type="button" class="copy-email footer-copy" data-copy="mikhil.shetty@vyomgrid.com">mikhil.shetty@vyomgrid.com</button>
+      </div>
+    </div>
+    <p class="footer-line">© 2026 VyomGrid. Humans decide. Agents execute.</p>
+  </footer>
+
+  <div class="modal" id="access-modal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-backdrop" data-close-modal></div>
+    <div class="modal-card">
+      <button type="button" class="modal-close" data-close-modal aria-label="Close dialog">&times;</button>
+      <p class="eyebrow">Early access</p>
+      <h2 id="modal-title">Request early access</h2>
+      <p class="modal-sub">Tell us about your team — this opens a prefilled draft in your mail client.</p>
+      <form id="access-form">
+        <div class="field">
+          <label for="af-name">Name</label>
+          <input id="af-name" name="name" type="text" required autocomplete="name" />
+        </div>
+        <div class="field">
+          <label for="af-email">Work email</label>
+          <input id="af-email" name="email" type="email" required autocomplete="email" />
+        </div>
+        <div class="field">
+          <label for="af-company">Company</label>
+          <input id="af-company" name="company" type="text" autocomplete="organization" />
+        </div>
+        <div class="field">
+          <label for="af-message">What would you use VyomGrid for?</label>
+          <textarea id="af-message" name="message" rows="3" placeholder="e.g. impact analysis on PRs across ~40 repos"></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary modal-submit">Open prefilled mail draft →</button>
+      </form>
+      <p class="modal-alt">Prefer plain email? <button type="button" class="copy-email" data-copy="mikhil.shetty@vyomgrid.com">mikhil.shetty@vyomgrid.com</button></p>
+    </div>
+  </div>
+
+  <script src="/assets/js/main.js" defer></script>
+</body>
+</html>

@@ -1,4 +1,5 @@
 import type {
+  ActivityItem,
   AgentCard,
   AgentDetail,
   ApiToken,
@@ -215,6 +216,55 @@ export function fetchRuns(params: { status?: string; actor?: string } = {}): Pro
   if (params.actor) qs.set("actor", params.actor);
   const suffix = qs.toString() ? `?${qs.toString()}` : "";
   return request<Run[]>(`/runs${suffix}`);
+}
+
+// --- Activity (Phase D spec 05, task 02) --------------------------------
+
+export function fetchActivity(
+  params: { repo?: string; agent?: string; actor?: string; status?: string } = {}
+): Promise<ActivityItem[]> {
+  const qs = new URLSearchParams();
+  if (params.repo) qs.set("repo", params.repo);
+  if (params.agent) qs.set("agent", params.agent);
+  if (params.actor) qs.set("actor", params.actor);
+  if (params.status) qs.set("status", params.status);
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  return request<ActivityItem[]>(`/activity${suffix}`);
+}
+
+// Live updates over GET /api/activity/stream (D2 — SSE, one-way). `EventSource` sends
+// the session cookie automatically on same-origin requests, so no auth wiring is needed
+// here beyond the relative URL. Returns an unsubscribe function; callers own falling
+// back to polling `fetchActivity` on `onError` (the stream is an optimization, not the
+// source of truth — spec-plan.md's Contracts section).
+export function subscribeToActivity(
+  onEvent: (items: ActivityItem[]) => void,
+  onError: () => void
+): () => void {
+  const source = new EventSource(`${BASE}/activity/stream`);
+  source.onmessage = (ev) => {
+    try {
+      onEvent(JSON.parse(ev.data) as ActivityItem[]);
+    } catch {
+      // a keep-alive comment or malformed payload — ignore, next message carries data
+    }
+  };
+  source.onerror = () => {
+    onError();
+  };
+  return () => source.close();
+}
+
+export function pauseJob(jobId: string): Promise<{ status: string }> {
+  return request(`/jobs/${jobId}/pause`, { method: "POST" });
+}
+
+export function resumeJob(jobId: string): Promise<{ status: string }> {
+  return request(`/jobs/${jobId}/resume`, { method: "POST" });
+}
+
+export function cancelJob(jobId: string): Promise<{ status: string }> {
+  return request(`/jobs/${jobId}/cancel`, { method: "POST" });
 }
 
 export function fetchRun(runId: string): Promise<Run> {

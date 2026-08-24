@@ -88,6 +88,8 @@ class FeatureBuildAgent(BaseAgent):
         prompt_dir: Optional[Path] = None,
         branch_prefix: str = "feature-build",
         self_check: bool = True,
+        ticket_key: Optional[str] = None,
+        ticket_url: Optional[str] = None,
     ):
         super().__init__(llm_client)
         self.test_command = test_command
@@ -95,6 +97,8 @@ class FeatureBuildAgent(BaseAgent):
         self.prompt_dir = prompt_dir
         self.branch_prefix = branch_prefix
         self.self_check = self_check
+        self.ticket_key = ticket_key
+        self.ticket_url = ticket_url
 
     def execute(self, context: ContextBus) -> None:
         if not context.task_file_content:
@@ -151,6 +155,8 @@ class FeatureBuildAgent(BaseAgent):
             pr_title=f"Feature build: {summary_line}",
             commit_message=f"feature-build: {summary_line}",
             pr_body_intro="Automated feature implementation proposed by the Feature Build Agent (draft — not ready for review until a human confirms).",
+            ticket_key=self.ticket_key,
+            ticket_url=self.ticket_url,
         )
         context.feature_build = FeatureBuildResult(
             status=result.status,

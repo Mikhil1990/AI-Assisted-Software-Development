@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vision — VyomGrid</title>
+  <meta name="description" content="The VyomGrid thesis: software delivery is a dependency graph of persona-owned decisions, not an approval inbox. Staleness propagation, the join to code, agents draft and humans ratify." />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/assets/css/styles.css" />
+</head>
+<body>
+  <div class="noise" aria-hidden="true"></div>
+
+  <header class="nav" id="nav">
+    <a class="nav-brand" href="/">
+      <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <circle cx="16" cy="6" r="3.2" fill="url(#g1)"/>
+        <circle cx="6" cy="24" r="3.2" fill="url(#g1)"/>
+        <circle cx="26" cy="24" r="3.2" fill="url(#g1)"/>
+        <path d="M16 9.5 7.4 21.5M16 9.5l8.6 12M9.2 24h13.6" stroke="url(#g1)" stroke-width="1.6"/>
+        <defs><linearGradient id="g1" x1="0" y1="0" x2="32" y2="32"><stop stop-color="#7c6cff"/><stop offset="1" stop-color="#38e1ff"/></linearGradient></defs>
+      </svg>
+      <span>VyomGrid</span>
+    </a>
+    <nav class="nav-links">
+      <a href="/">Home</a>
+      <a href="/platform">Platform</a>
+      <a href="/vision" class="active">Vision</a>
+    </nav>
+    <button type="button" class="btn btn-small" data-open-modal>Get early access</button>
+  </header>
+
+  <main>
+    <section class="page-hero">
+      <div class="hero-glow small" aria-hidden="true"></div>
+      <p class="eyebrow reveal">The vision</p>
+      <h1 class="reveal delay-1">Delivery is a <span class="grad-text">graph</span>,<br />not a queue.</h1>
+      <p class="hero-sub reveal delay-2">
+        An inbox asks "who signs this?" A graph answers "what else does this touch, what did it
+        just invalidate, and who now has to look again?" — the question that actually costs teams
+        their cycle time.
+      </p>
+    </section>
+
+    <!-- PERSONAS -->
+    <section class="section">
+      <div class="section-head reveal">
+        <p class="eyebrow">Who decides</p>
+        <h2>Twelve personas. One graph of decisions.</h2>
+        <p class="section-sub">
+          A spec is any persona-owned document expressing intent in that persona's domain.
+          Roles collapse gracefully onto small teams — the graph cares about accountability, not headcount.
+        </p>
+      </div>
+      <div class="persona-cloud reveal">
+        <span class="persona">Product Manager</span>
+        <span class="persona">Business Stakeholder</span>
+        <span class="persona">UX Designer</span>
+        <span class="persona">Tech Lead</span>
+        <span class="persona">Architect</span>
+        <span class="persona">Developer</span>
+        <span class="persona">QA / Test Owner</span>
+        <span class="persona">Security / Compliance</span>
+        <span class="persona">SRE / Ops</span>
+        <span class="persona">Domain Expert</span>
+        <span class="persona">Customer Success</span>
+        <span class="persona">Marketing</span>
+      </div>
+    </section>
+
+    <!-- BOOKENDS -->
+    <section class="section">
+      <div class="section-head reveal">
+        <p class="eyebrow">The lifecycle bookends</p>
+        <h2>Strong personas appear twice.</h2>
+        <p class="section-sub">
+          Early and late engagement are separate decision instances — the thing now exists,
+          and the late one can raise objections the early one had no way to anticipate.
+        </p>
+      </div>
+      <div class="bookend-grid">
+        <div class="bookend reveal">
+          <p class="bookend-when">Early</p>
+          <h3>"Is this worth building, at this priority?"</h3>
+          <p>Business and market feasibility belong before architecture — not only after release.</p>
+        </div>
+        <div class="bookend-arrow reveal delay-1" aria-hidden="true">
+          <svg viewBox="0 0 120 24" fill="none" stroke="url(#g2)" stroke-width="2">
+            <path d="M2 12h108m0 0-8-8m8 8-8 8" stroke-linecap="round"/>
+            <defs><linearGradient id="g2" x1="0" y1="0" x2="120" y2="0"><stop stop-color="#7c6cff"/><stop offset="1" stop-color="#38e1ff"/></linearGradient></defs>
+          </svg>
+          <span>the thing gets built</span>
+        </div>
+        <div class="bookend reveal delay-2">
+          <p class="bookend-when">Late</p>
+          <h3>"Now that it's real — is it worth shipping?"</h3>
+          <p>A separate decision instance, with evidence the early one never had.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- DEFENSIBILITY -->
+    <section class="section">
+      <div class="section-head reveal">
+        <p class="eyebrow">Why a graph wins</p>
+        <h2>What a wiki plus an approval queue cannot do.</h2>
+      </div>
+      <div class="card-grid three">
+        <div class="card feature reveal">
+          <span class="card-tag">6.1</span>
+          <h3>Staleness propagation</h3>
+          <p>Upstream document changes mark every downstream ratification stale — with the delta — and route them back for a delta review, never a full re-read. The same computation as blast-radius over a call graph, run over decisions.</p>
+        </div>
+        <div class="card feature reveal delay-1">
+          <span class="card-tag">6.2</span>
+          <h3>The join to code</h3>
+          <p>Documents point at the code realizing them. "These files changed — which decisions are now unverified?" and "this decision changed — what has to move?" become answerable.</p>
+        </div>
+        <div class="card feature reveal delay-2">
+          <span class="card-tag">6.3</span>
+          <h3>Agents draft, humans ratify</h3>
+          <p>Nobody wants to write architecture documents from a blank page. Agents propose from the baseline and the codebase graph; personas edit, challenge, or sign.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- IS / IS NOT -->
+    <section class="section">
+      <div class="isnot-grid reveal">
+        <div class="isnot-col is">
+          <h3>VyomGrid <span class="grad-text">is</span></h3>
+          <p>The connective substrate for a graph of persona-owned decisions — who owns what, what depends on what, what went stale, who has to look again.</p>
+        </div>
+        <div class="isnot-col not">
+          <h3>VyomGrid is <span style="color:#ff7a90">not</span></h3>
+          <p>A coding tool, a documentation wiki, a ticketing system, or an approval inbox. Those are executors plugged in underneath, or one edge type within the graph.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- HONEST RISKS -->
+    <section class="section">
+      <div class="section-head reveal">
+        <p class="eyebrow">Stated plainly</p>
+        <h2>What would make this fail.</h2>
+        <p class="section-sub">A vision that can't fail isn't a bet. We track these openly.</p>
+      </div>
+      <div class="risk-list">
+        <div class="risk reveal"><strong>Review deadlock</strong><span>Twelve personas defaulting to everyone signing everything is what killed heavyweight SDLC process. Requires a blocking-edge budget and a deadlock rule.</span></div>
+        <div class="risk reveal delay-1"><strong>Documents nobody trusts</strong><span>Nobody compiles a document. The bar for agent-drafted quality is higher than for agent-drafted code.</span></div>
+        <div class="risk reveal delay-2"><strong>Ceremony without leverage</strong><span>If the graph never answers a question someone actually had, it's process theater with better tooling.</span></div>
+        <div class="risk reveal delay-3"><strong>The premise is wrong</strong><span>If coding-tool gains arrive at scale, the constraint moves back to code. We're watching for it.</span></div>
+      </div>
+    </section>
+
+    <section class="section cta-final">
+      <div class="cta-box reveal">
+        <div class="cta-glow" aria-hidden="true"></div>
+        <h2>Help us prove the bet.</h2>
+        <p>The wedge is live: six agents, one human gate. The graph grows from real usage.</p>
+        <button type="button" class="btn btn-primary" data-open-modal>Request early access</button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <span class="brand-text">VyomGrid</span>
+        <p>The connective substrate for persona-owned decisions in software delivery.</p>
+      </div>
+      <div class="footer-links">
+        <a href="/">Home</a>
+        <a href="/platform">Platform</a>
+        <a href="/vision">Vision</a>
+        <button type="button" class="copy-email footer-copy" data-copy="mikhil.shetty@vyomgrid.com">mikhil.shetty@vyomgrid.com</button>
+      </div>
+    </div>
+    <p class="footer-line">© 2026 VyomGrid. Humans decide. Agents execute.</p>
+  </footer>
+
+  <div class="modal" id="access-modal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-backdrop" data-close-modal></div>
+    <div class="modal-card">
+      <button type="button" class="modal-close" data-close-modal aria-label="Close dialog">&times;</button>
+      <p class="eyebrow">Early access</p>
+      <h2 id="modal-title">Request early access</h2>
+      <p class="modal-sub">Tell us about your team — this opens a prefilled draft in your mail client.</p>
+      <form id="access-form">
+        <div class="field">
+          <label for="af-name">Name</label>
+          <input id="af-name" name="name" type="text" required autocomplete="name" />
+        </div>
+        <div class="field">
+          <label for="af-email">Work email</label>
+          <input id="af-email" name="email" type="email" required autocomplete="email" />
+        </div>
+        <div class="field">
+          <label for="af-company">Company</label>
+          <input id="af-company" name="company" type="text" autocomplete="organization" />
+        </div>
+        <div class="field">
+          <label for="af-message">What would you use VyomGrid for?</label>
+          <textarea id="af-message" name="message" rows="3" placeholder="e.g. impact analysis on PRs across ~40 repos"></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary modal-submit">Open prefilled mail draft →</button>
+      </form>
+      <p class="modal-alt">Prefer plain email? <button type="button" class="copy-email" data-copy="mikhil.shetty@vyomgrid.com">mikhil.shetty@vyomgrid.com</button></p>
+    </div>
+  </div>
+
+  <script src="/assets/js/main.js" defer></script>
+</body>
+</html>

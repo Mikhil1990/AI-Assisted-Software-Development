@@ -6,6 +6,8 @@
     "repos": ["your-org/eshop-fork"],
     "codebase_map_uri": "https://storage.example.com/maps/codebase-map.json",
     "constitution_uri": "https://storage.example.com/constitutions/product-rules.md",
+    "ado_organization": "your-org",
+    "ado_project": "eShop",
     "environment": {
       "tenant_id": "tenant-demo",
       "cloud_provider": "azure",

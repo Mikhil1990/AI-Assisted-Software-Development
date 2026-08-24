@@ -3,7 +3,8 @@
 **Phase:** 2 — AI-Powered Specs & Code Generation
 **Case:** 4 — the input half the wedge deliberately skipped
 **Depends on:** [01-feature-planning-agent](../01-feature-planning-agent/spec-plan.md)
-**Status:** ❌ Not built — forward spec
+**Status:** built 2026-08-24 — tasks 01–03 all done and verified; ADO Boards only, not wired to a
+deployed HTTP endpoint
 
 ---
 
@@ -147,19 +148,78 @@ argv)` call and the resulting spec is the artifact. If ticket↔run linkage is l
 
 ---
 
-## Decisions Required Before Implementation
+## Verified Decisions
 
-**STOP.** Per [`99-execution-enforcement.md`](../../../99-execution-enforcement.md) — *"For
-ambiguous requests: respond with questions. Not code."* Ask the user; do not pick a default.
+Closed 2026-08-24, with the user, grounded in the repo evidence cited below. None of these reopen:
+a task file states what was decided, it does not re-offer the rejected branch.
 
-| # | Decision | Options | Why it can't be defaulted |
+| # | Decision | Answer | Evidence / rationale |
 |---|---|---|---|
-| 1 | **Which provider first?** | Jira (most market coverage); ADO Boards (most affinity with existing Azure work); Linear | The spec explicitly says *"nothing in the repo commits to one."* Every other step depends on this. **This is the blocking question** |
-| 2 | **Which trigger state starts planning?** | A named status transition, a label, or an explicit command comment | A wrong guess means either planning never fires or it fires on every ticket edit |
-| 3 | **Is write-back in v1?** | Read-only intake; or comment/attach the spec back | Write permissions turn a read-only integration into one that *"can spam a team's board"* — a trust decision, not a technical one |
-| 4 | **Is this the queue's first automatic submitter?** | Yes, accept that commitment; or run synchronously for now | Nothing currently auto-submits to the queue. This would be first, and the same gap blocks [phase-4/03](../../phase-4/03-scheduled-audit-runner/spec-plan.md) and [phase-1/07](../../phase-1/07-serverless-webhook-adapters/spec-plan.md) |
-| 5 | **Quality floor for thin tickets** | Reject below a threshold, plan anyway, or ask back on the ticket | The spec warns planning quality *"may be worse from a real ticket than from the curated request documents used so far"* — unresolved |
-| 6 | **PR↔ticket linkage scope** | This spec, or a follow-up covering Code Correction and Feature Build too | Item 5 of Planned Scope spans PRs this spec does not otherwise touch |
+| D1 | Which provider first? | **ADO Boards** | Best repo-fit — this repo already has Azure integration (Azure MCP server, and the Azure Functions adapter built in [phase-1/07](../../phase-1/07-serverless-webhook-adapters/spec-plan.md)). Jira and Linear are deferred until ADO is proven end to end (Success Criteria item 4) |
+| D2 | Which trigger state starts planning? | **A named status transition** (e.g. ticket moves to "Ready for Spec") | Matches this spec's own Functional Behavior example; a workflow-state signal, not an ad-hoc label or comment-parsing path |
+| D3 | Is write-back in v1? | **Yes** — comment/attach the spec back to the ticket | Required to meet this spec's own Success Criteria item 2 ("the spec is visible to the PM in their own tool"); Implementation Plan step 8 and `tasks/03` already scope it |
+| D4 | Is this the queue's first automatic submitter? | **Yes** | Recorded as [ADR 0024](../../../../decisions/0024-ticketing-webhook-is-first-auto-submitter-to-job-queue.md) — the answer sets a pattern [phase-4/03](../../phase-4/03-scheduled-audit-runner/spec-plan.md) and [phase-1/07](../../phase-1/07-serverless-webhook-adapters/spec-plan.md)'s own item 12 gap can cite, so it lives as an ADR rather than only in this spec |
+| D5 | Quality floor for thin tickets | **Plan anyway, flag thinness** | Feature Planning already runs on plain language; no calibration data exists in this repo yet to set a numeric reject threshold, and an ask-back loop would double this spec's v1 surface (a second write-back path plus an answer-detection mechanism) |
+| D6 | PR↔ticket linkage scope | **In this spec** | The normalized `Ticket.key` is available at intake time; without threading it through, this spec would ship without meeting its own Success Criteria item 3 ("the resulting PR references the ticket") |
+
+---
+
+## Start here
+
+Decisions D1–D6 closed 2026-08-24 — see Verified Decisions above; D4 additionally recorded as
+[ADR 0024](../../../../decisions/0024-ticketing-webhook-is-first-auto-submitter-to-job-queue.md).
+`tasks/01-normalized-ticket-and-client.md`, `tasks/02-webhook-receiver-and-submit.md`, and
+`tasks/03-writeback-and-linkage.md` existed from an earlier draft but were written *before* these
+decisions closed and still branched on them ("Decision 1 must be answered first", "*(Only if
+Decision 3...)*") — exactly the anti-pattern `99-execution-enforcement.md` and this repo's
+`CLAUDE.md` warn against (a task file states what was decided, it never re-opens it as a fork).
+All three were rewritten in place against the resolved text above.
+
+**`tasks/01` (Implementation Plan steps 1–3) is done and verified** — `agent_core/models/ticket.py`
+(the `Ticket` model) and `agent_core/integrations/ado_boards.py` (`get_ticket`, credentials via
+`SecretResolver` only) exist, with `tests/agent_core/test_ado_boards.py` covering the round-trip
+and acceptance-criteria-mapping criteria against an anonymized fixture. `uv run pytest`: 98 → 105
+passed. Full evidence in
+[phase-2-implementation-log.md](../../../../status/phase-2-implementation-log.md)'s dated entry,
+which also explains why the `map/` files were **not** touched this session (no runtime path calls
+`get_ticket` yet — nothing to record until task 02 wires it in).
+
+**`tasks/02` (Implementation Plan steps 4–6, plus 7) is done and verified** —
+`cloud_deployment/agent_serverless/adapters/ado_boards_webhook.py::AdoBoardsWebhookHandler`
+(signature-first validation, D2 trigger-state filter, tenant resolution via the new
+`TenantRegistry.lookup_by_ado_project`/`TenantConfig.ado_organization`/`ado_project`, D5 thinness
+signal folded into the `--request` text, `enqueue_job("plan", ...)` submission) and
+`local_runner.py::simulate_ado_webhook`, with `tests/cloud_deployment/test_ado_boards_webhook.py`
+covering all seven Evaluation Criteria. `uv run pytest`: 105 → 111 passed. Not yet wired to a
+deployed HTTP endpoint (no Azure Functions route) — task 02's own Steps stop at the local
+simulator. Full evidence in
+[phase-2-implementation-log.md](../../../../status/phase-2-implementation-log.md)'s dated entry.
+
+**`tasks/03` (Implementation Plan step 8, D3 + D6) is done and verified** —
+`agent_core/integrations/ado_boards.py::post_spec` (D3: writes the spec back as a work-item
+comment, `AGENT_COMMENT_MARKER` prefix so agent-authored comments are greppable, thin-ticket note
+prepended per D5, non-fatal by design — raises, and every caller catches); `agent-cli plan
+--ticket-key/--ticket-url/--ticket-provider/--ticket-thin` calls it after writing `spec.md`/
+`task.md`, and embeds a `<!-- agent-platform:ticket key=... url=... -->` marker in `task.md` so a
+later `agent-cli build --task-file ...` carries the ticket through without a second manual flag;
+`cmd_build` extracts that marker and passes `ticket_key`/`ticket_url` into `FeatureBuildAgent`,
+which threads them into `apply_and_propose_patch()`'s branch name (sanitized, e.g.
+`feature-build/ADO-412-<ts>`) and PR title/body (D6) — the same shared function
+`CodeCorrectionAgent` calls, so Code Correction gets the same linkage for free once a
+ticket-triggered path into it exists (none does today; not wired to a CLI flag there, per
+CLAUDE.md's guidance against building for a path that doesn't exist yet).
+`AdoBoardsWebhookHandler` (task 02) now also passes `--ticket-key`/`--ticket-url`/
+`--ticket-provider ado`/`--ticket-thin` when it enqueues the `plan` job. Tests: 11 new across
+`tests/agent_core/test_ado_boards.py` (post_spec), `tests/agent_core/test_cli_ticket_writeback.py`
+(cmd_plan write-back + marker, cmd_build extraction), and
+`tests/agent_core/test_code_correction_ticket_linkage.py` (branch/PR threading) — added after
+asking the user per K7. `uv run pytest`: 111 → 122 passed. Full evidence in
+[phase-2-implementation-log.md](../../../../status/phase-2-implementation-log.md)'s dated entry.
+
+This spec is now fully built (tasks 01–03). Remaining gaps, both pre-existing and out of this
+spec's scope: no Azure Functions HTTP entrypoint for `AdoBoardsWebhookHandler` (task 02's own
+Steps stop at the local simulator — nothing to smoke-test against a real ADO board in this
+environment), and only ADO Boards is implemented (Jira/Linear clients don't exist).
 
 ---
 

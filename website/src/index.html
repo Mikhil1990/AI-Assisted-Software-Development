@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VyomGrid — The Decision Graph for Software Delivery</title>
+  <meta name="description" content="VyomGrid is the connective substrate for persona-owned decisions in software delivery. Agents draft, gather context, execute and verify. Humans decide." />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/assets/css/styles.css" />
+</head>
+<body>
+  <div class="noise" aria-hidden="true"></div>
+
+  <header class="nav" id="nav">
+    <a class="nav-brand" href="/">
+      <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+        <circle cx="16" cy="6" r="3.2" fill="url(#g1)"/>
+        <circle cx="6" cy="24" r="3.2" fill="url(#g1)"/>
+        <circle cx="26" cy="24" r="3.2" fill="url(#g1)"/>
+        <path d="M16 9.5 7.4 21.5M16 9.5l8.6 12M9.2 24h13.6" stroke="url(#g1)" stroke-width="1.6"/>
+        <defs><linearGradient id="g1" x1="0" y1="0" x2="32" y2="32"><stop stop-color="#7c6cff"/><stop offset="1" stop-color="#38e1ff"/></linearGradient></defs>
+      </svg>
+      <span>VyomGrid</span>
+    </a>
+    <nav class="nav-links">
+      <a href="/" class="active">Home</a>
+      <a href="/platform">Platform</a>
+      <a href="/vision">Vision</a>
+    </nav>
+    <button type="button" class="btn btn-small" data-open-modal>Get early access</button>
+  </header>
+
+  <main>
+    <!-- HERO -->
+    <section class="hero">
+      <canvas id="graph-canvas" aria-hidden="true"></canvas>
+      <div class="hero-glow" aria-hidden="true"></div>
+      <div class="hero-content">
+        <p class="eyebrow reveal">The connective substrate for software delivery</p>
+        <h1 class="reveal delay-1">
+          Code was never the<br /><span class="grad-text">bottleneck.</span>
+        </h1>
+        <p class="hero-sub reveal delay-2">
+          Delivery cycles are consumed by everything around the code — deciding what to build,
+          aligning the people who know, and rediscovering context that was never written down.
+          VyomGrid is the platform where <strong>humans manage decisions and agents do the execution.</strong>
+        </p>
+        <div class="hero-cta reveal delay-3">
+          <button type="button" class="btn btn-primary" data-open-modal>Request early access</button>
+          <a href="/vision" class="btn btn-ghost">Read the thesis →</a>
+        </div>
+        <div class="hero-stats reveal delay-4">
+          <div class="stat"><span class="stat-num" data-count="6">0</span><span class="stat-label">agents in the loop</span></div>
+          <div class="stat"><span class="stat-num" data-count="12">0</span><span class="stat-label">personas, one graph</span></div>
+          <div class="stat"><span class="stat-num" data-count="1">0</span><span class="stat-label">approval layer</span></div>
+        </div>
+      </div>
+      <div class="scroll-hint" aria-hidden="true"><span></span></div>
+    </section>
+
+    <!-- PROBLEM -->
+    <section class="section" id="problem">
+      <div class="section-head reveal">
+        <p class="eyebrow">The problem</p>
+        <h2>Faster typing didn't fix<br />slow delivery.</h2>
+        <p class="section-sub">
+          Completion, chat-in-editor, agentic coders — they all work. The gains still disappoint,
+          because code production was never the binding constraint.
+        </p>
+      </div>
+      <div class="card-grid four">
+        <div class="card reveal">
+          <div class="card-icon">◇</div>
+          <h3>Unsettled intent</h3>
+          <p>Deciding what should be built — and whether it's worth building now — happens in threads nobody can retrieve.</p>
+        </div>
+        <div class="card reveal delay-1">
+          <div class="card-icon">⬡</div>
+          <h3>Alignment cost</h3>
+          <p>Product, domain, architecture, security, ops, design, QA, business — getting them to agree on what "it" is.</p>
+        </div>
+        <div class="card reveal delay-2">
+          <div class="card-icon">✕</div>
+          <h3>Late invalidation</h3>
+          <p>Discovering, late and expensively, that a decision in one area silently invalidated a decision in another.</p>
+        </div>
+        <div class="card reveal delay-3">
+          <div class="card-icon">↻</div>
+          <h3>Lost context</h3>
+          <p>Re-establishing context that already existed but wasn't written down anywhere retrievable.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- THESIS -->
+    <section class="section thesis">
+      <div class="thesis-inner reveal">
+        <p class="eyebrow">The bet</p>
+        <blockquote>
+          "The future is not people writing code. It is people
+          <span class="grad-text">managing specs</span>, with agents doing the execution."
+        </blockquote>
+        <p class="thesis-note">
+          A spec is any persona-owned document expressing intent or a decision in that persona's domain.
+          Humans make the decisions. Agents draft, gather context, execute, and verify.
+          Coding tools plug in <em>underneath</em> as executors — inputs to the platform, not the product.
+        </p>
+      </div>
+    </section>
+
+    <!-- AGENT LOOP -->
+    <section class="section" id="loop">
+      <div class="section-head reveal">
+        <p class="eyebrow">Shipping today</p>
+        <h2>A six-agent closed loop,<br />with a human gate.</h2>
+        <p class="section-sub">
+          Every change flows through understanding, impact analysis, planning and build —
+          and nothing lands without a human approval.
+        </p>
+      </div>
+      <div class="loop-wrap reveal">
+        <div class="loop-diagram" id="loop-diagram">
+          <svg viewBox="0 0 600 600" class="loop-svg" aria-hidden="true">
+            <circle cx="300" cy="300" r="218" fill="none" stroke="rgba(124,108,255,.18)" stroke-width="1.5" stroke-dasharray="4 7" class="loop-ring"/>
+            <circle id="loop-pulse" cx="300" cy="82" r="5" fill="#38e1ff" class="loop-pulse"/>
+          </svg>
+          <div class="loop-node" data-angle="0"><span>Product<br />Understanding</span></div>
+          <div class="loop-node" data-angle="60"><span>Change<br />Impact</span></div>
+          <div class="loop-node" data-angle="120"><span>Incident<br />Learning</span></div>
+          <div class="loop-node" data-angle="180"><span>Code<br />Correction</span></div>
+          <div class="loop-node" data-angle="240"><span>Feature<br />Planning</span></div>
+          <div class="loop-node" data-angle="300"><span>Feature<br />Build</span></div>
+          <div class="loop-center">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="26" height="26" aria-hidden="true">
+              <path d="M12 3l7 4v5c0 4.4-3 8.4-7 9-4-.6-7-4.6-7-9V7l7-4z"/><path d="M9 12l2 2 4-4"/>
+            </svg>
+            <strong>Human<br />approval</strong>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- DIFFERENTIATORS -->
+    <section class="section" id="why">
+      <div class="section-head reveal">
+        <p class="eyebrow">Why VyomGrid</p>
+        <h2>Not another coding agent.</h2>
+        <p class="section-sub">
+          Generic coding agents are becoming commodities. VyomGrid competes on how much of a
+          delivery cycle it removes — a different market, and not currently well served.
+        </p>
+      </div>
+      <div class="card-grid three">
+        <div class="card feature reveal">
+          <span class="card-tag">01</span>
+          <h3>Staleness propagation</h3>
+          <p>When an upstream decision changes, every downstream sign-off becomes stale — still signed, but against something that no longer holds. VyomGrid names them, with the delta, and routes them back to the accountable persona.</p>
+        </div>
+        <div class="card feature reveal delay-1">
+          <span class="card-tag">02</span>
+          <h3>The join to code</h3>
+          <p>Documents point at the code realizing them. "These files changed — which decisions are now unverified?" becomes an answerable question, via blast-radius analysis over the document graph.</p>
+        </div>
+        <div class="card feature reveal delay-2">
+          <span class="card-tag">03</span>
+          <h3>Agents draft, humans ratify</h3>
+          <p>Authorship and accountability are separate. Agents propose documents from the baseline, upstream decisions and the codebase graph. Personas edit, challenge, or sign. Evidence informs — never closes — a human's decision.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- COMMAND CENTER STRIP -->
+    <section class="section strip reveal">
+      <div class="strip-inner">
+        <div>
+          <p class="eyebrow">One dashboard, every tool</p>
+          <h2>A command center over all AI coding activity.</h2>
+          <p class="section-sub">
+            Claude Code, Cursor, GitHub Copilot, and VyomGrid's own agents — one unified run history,
+            one cross-tool approval inbox, one governance surface. Tool-agnostic by design.
+          </p>
+        </div>
+        <a href="/platform" class="btn btn-ghost">Explore the platform →</a>
+      </div>
+    </section>
+
+    <!-- CTA -->
+    <section class="section cta-final">
+      <div class="cta-box reveal">
+        <div class="cta-glow" aria-hidden="true"></div>
+        <h2>The graph is being built.<br />Be there when it lights up.</h2>
+        <p>We're onboarding a small number of teams onto the wedge: the six-agent loop with a human approval gate.</p>
+        <button type="button" class="btn btn-primary" data-open-modal>Request early access</button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <span class="brand-text">VyomGrid</span>
+        <p>The connective substrate for persona-owned decisions in software delivery.</p>
+      </div>
+      <div class="footer-links">
+        <a href="/">Home</a>
+        <a href="/platform">Platform</a>
+        <a href="/vision">Vision</a>
+        <button type="button" class="copy-email footer-copy" data-copy="mikhil.shetty@vyomgrid.com">mikhil.shetty@vyomgrid.com</button>
+      </div>
+    </div>
+    <p class="footer-line">© 2026 VyomGrid. Humans decide. Agents execute.</p>
+  </footer>
+
+  <div class="modal" id="access-modal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-backdrop" data-close-modal></div>
+    <div class="modal-card">
+      <button type="button" class="modal-close" data-close-modal aria-label="Close dialog">&times;</button>
+      <p class="eyebrow">Early access</p>
+      <h2 id="modal-title">Request early access</h2>
+      <p class="modal-sub">Tell us about your team — this opens a prefilled draft in your mail client.</p>
+      <form id="access-form">
+        <div class="field">
+          <label for="af-name">Name</label>
+          <input id="af-name" name="name" type="text" required autocomplete="name" />
+        </div>
+        <div class="field">
+          <label for="af-email">Work email</label>
+          <input id="af-email" name="email" type="email" required autocomplete="email" />
+        </div>
+        <div class="field">
+          <label for="af-company">Company</label>
+          <input id="af-company" name="company" type="text" autocomplete="organization" />
+        </div>
+        <div class="field">
+          <label for="af-message">What would you use VyomGrid for?</label>
+          <textarea id="af-message" name="message" rows="3" placeholder="e.g. impact analysis on PRs across ~40 repos"></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary modal-submit">Open prefilled mail draft →</button>
+      </form>
+      <p class="modal-alt">Prefer plain email? <button type="button" class="copy-email" data-copy="mikhil.shetty@vyomgrid.com">mikhil.shetty@vyomgrid.com</button></p>
+    </div>
+  </div>
+
+  <script src="/assets/js/main.js" defer></script>
+</body>
+</html>

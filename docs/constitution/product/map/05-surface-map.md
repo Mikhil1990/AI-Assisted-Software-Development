@@ -50,6 +50,8 @@ Common flags on the diff-taking commands: `--repo-path`, `--local`, `--base`, `-
 | `GET /api/jobs/{job_id}` | `db.get_job` | |
 | `POST /api/jobs/{job_id}/pause\|resume` | `db.pause_job` / `db.resume_job` | queued jobs only |
 | `POST /api/jobs/{job_id}/cancel` | `db.cancel_job` | terminates a running job by pid |
+| `GET /api/activity` | `db.list_activity(org_id, repo, agent, actor, status, limit, offset)` | phase-d/05 task 01: merges `jobs`+`runs` into one unified-status feed, filtered/paginated in SQL. Consumed by `frontend/src/pages/Activity.tsx` (task 02, session 2a) |
+| `GET /api/activity/stream` | `db.list_activity(org_id, limit=200)` polled every 2.5s | phase-d/05 task 02 step 4 (D2 — SSE): `StreamingResponse` (`text/event-stream`), org-scoped via `get_identity`, poll-and-diff over the same query (no pub/sub exists in this codebase). Emits only rows whose `unified_status` changed since the last tick, keyed by `(kind, id)`. `frontend/src/api.ts::subscribeToActivity` wraps `EventSource` (cookie auth, no header wiring needed); falls back to polling `GET /api/activity` on `onerror`, per the spec's Contracts section |
 | `GET /api/approvals` | `db.list_approvals(status)` | inbox |
 | `POST /api/approvals/{id}/approve` | `approve_approval` | patch type → apply+test+PR; PR type → `gh pr merge` |
 | `POST /api/approvals/{id}/reject` | `reject_approval` | `reason` form field **required** |
@@ -88,19 +90,40 @@ both UIs through the four-location shell and every screen queued behind it would
 cost of each one. This narrows, but does not supersede, [ADR 0008](../../../decisions/0008-local-first-distribution-via-claude-code-plugin.md)'s
 local-first guarantee, which is about the agent platform (plugin/`agent-cli`), not this fallback UI.
 
-**SPA client-side routing (phase-d/04 spec 04 task 02):** every entity route is org-scoped —
-`/app/orgs/:orgId/{runs, runs/:runId, approvals, agents, agents/:name, settings,
-sessions, sessions/:sessionId, dossiers/:dossierId}`, plus the index (`/app/orgs/:orgId/`) for
-Activity/Dashboard. `:orgId` is a
+**SPA client-side routing (phase-d/04 spec 04 task 02; index route updated phase-d/05 task 02
+session 2a):** every entity route is org-scoped — `/app/orgs/:orgId/{runs/:runId, approvals,
+agents, agents/:name, settings, sessions, sessions/:sessionId, dossiers/:dossierId}`, plus the
+index (`/app/orgs/:orgId/`) for `Activity.tsx` — the standalone `/runs` list route and
+`Dashboard.tsx` are **removed** (D4: Activity absorbs both). `:orgId` is a
 display/deep-link concern only, never an authorization boundary — `App.tsx`'s `OrgShell` compares
 it to `identity.org_id` on mount and calls `POST /api/session/switch-org` to resync (or renders
 `ErrorState`'s 403 view if the caller isn't a member). Five top-level nav locations (`Nav.tsx`):
-Inbox (`/approvals`, badged with `stats.pending_approvals`), Activity (index + `/runs`), Agents,
+Inbox (`/approvals`, badged with `stats.pending_approvals`), Activity (index only), Agents,
 Sessions, Settings.
 
-**Sessions UI (phase-d/09 task 02, done 2026-08-24):** `Sessions.tsx` (list, `RunList.tsx`'s
-fetch/filter pattern) and `SessionDetail.tsx` (digest as preformatted text — no Markdown renderer
-dependency exists in this frontend yet — participants, linked runs, reviewed/unreviewed marker,
+**Activity/fleet view UI (phase-d/05 task 02, sessions 2a+2b done 2026-08-24 — spec's frontend task
+complete):** `Activity.tsx` replaces `Dashboard.tsx` and `RunList.tsx` at the org index route.
+Renders an in-flight section (`queued`/`running`/`waiting_on_human`/`paused`) above a history
+section, both fed by `GET /api/activity` on load and merged with live rows from
+`subscribeToActivity` (SSE); a `live-indicator` shows live vs. polling. Filters
+(`repo`/`agent`/`actor`/`status`) and grouping (`repo`/`action`/`actor`) persist in the URL query
+string (`useSearchParams`, same pattern `RunList.tsx` used); scroll position persists per-org via
+`sessionStorage` (session 2b). Each in-flight row gets Pause/Resume/Cancel buttons, shown only for
+the `unified_status` values the backend actually accepts for that action (`pauseJob`/`resumeJob`/
+`cancelJob` in `api.ts` → existing `POST /api/jobs/{id}/pause\|resume\|cancel`), cancel gated by a
+native `confirm()`. New `components/CommandPalette.tsx` (⌘K/Ctrl+K, mounted in `App.tsx`'s shell)
+jumps to a run/repo/agent, deep-links a `waiting_on_human` row to `/approvals#run-{id}`, and starts
+onboarding/reindex on a connected repo — reusing the existing `startOnboarding`/`reindexRepo`
+entry points rather than a new raw `POST /api/jobs` form, since that endpoint's `argv` contract is
+agent-specific and has no defined repo→argv mapping for arbitrary actions. **Unverified:** the
+live-browser criteria (SSE push, row-control clicks, reload-restores-state, ⌘K) — this sandbox
+cannot hold a live `agent-cli serve` process long enough to check (see F10's Gap row in
+`01-feature-map.md` for the underlying Alembic-migration race); build/typecheck/pytest all pass.
+
+**Sessions UI (phase-d/09 task 02, done 2026-08-24):** `Sessions.tsx` (list, the same
+fetch/filter pattern the old `RunList.tsx` used) and `SessionDetail.tsx` (digest as preformatted
+text — no Markdown renderer dependency exists in this frontend yet — participants, linked runs,
+reviewed/unreviewed marker,
 and an edit-and-save control that `PATCH`es the digest; D3: reviewing as-is is a save with the text
 unchanged, there is no separate approve action). `RunDetail.tsx` gained a "Session history" section
 (`components/FileSessionHistory.tsx`) listing the run's modified files — no dedicated per-file view
@@ -177,6 +200,7 @@ Agent-override keys: `product_understanding`, `change_impact`, `incident_learnin
 | **Sessions** | `AGENT_REPO_ROOT` | filesystem path to the connected repo, read once at `create_app()` — phase-d/09 task 02's local-mode-only resolution for the routes that touch `session-digests/*.md` (`close`, digest `PATCH`, `/api/files/context`); unset → those routes 503 rather than guessing a path. `SESSION_DIGEST_RETENTION_MONTHS` (default `6`) — `session_digest.compute_expires_at`, phase-d/09 task 01 D6 |
 | **Secrets** | `AGENT_SECRETS_VAULT_PATH`, `VAULT_ADDR`, `VAULT_TOKEN` | `secrets.SecretResolver` |
 | **GitHub** | `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`, `GITHUB_WEBHOOK_SECRET` | App auth + webhook signature |
+| **ADO Boards** | `ADO_PAT` (via `SecretResolver`), `ADO_TRIGGER_STATE` (default `"Ready for Spec"`) | `ado_boards.get_ticket` credential; `AdoBoardsWebhookHandler`'s configured trigger state (D2) — phase-2/03 task 02 |
 | **Connectors** | `CONFLUENCE_BASE_URL`, `CONFLUENCE_EMAIL`, `CONFLUENCE_API_TOKEN`, `NOTION_API_KEY`, `SLACK_WEBHOOK_URL`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`, `SMTP_USER`, `SMTP_PASSWORD` | F13 |
 | **Notification links** | `AGENT_MONITORING_APP_BASE_URL` | deep link appended to an email/Slack notification body — phase-d/08 D6 |
 | **Tenancy** | `TENANT_REGISTRY_PATH` | `tenant_registry.TenantRegistry` |
@@ -192,9 +216,10 @@ property the seams exist to protect.
 
 | Surface | Entry file | Talks to the platform via |
 |---|---|---|
-| VS Code extension | `vscode_extension/src/extension.ts` | shells `agent-cli` for on-demand checks (unchanged); `vscode_extension/src/apiClient.ts` (global `fetch`, no new dependency) + `platformSession.ts` (bearer PAT in `SecretStorage`, `agentPlatform.signIn`/`signOut`) hit `GET /api/me` and `GET /api/approvals?status=pending` for the signed-in status-bar count — phase-d/07 task 01. `inboxPanel.ts` (Webview, reuses `markdown.ts`) + `repoFilter.ts` (client-side join against `GET /api/runs`, since `Approval` carries only `run_id`) add the approval inbox, actioned through the existing `/api/approvals/{id}/approve\|reject` — `agentPlatform.openInbox` is the status-bar item's click target — phase-d/07 task 02. Task 03 (spec now fully built): `repoFilter.ts`'s `filterRunsForRepo` surfaces in-flight (`status === "running"`) runs in the same panel, polled — a stand-in for spec 05's not-yet-built `/api/activity`/live transport; `extension.ts` registers a `vscode://agent-platform.agent-platform-change-impact/openRun` URI handler that fetches `GET /api/runs/{id}/context` and reuses `parseDiffHunks` to jump to the run's first changed file/line (web → IDE); "Open in web" links use the canonical `/orgs/{org}/runs/{id}` URL for runs and the `#run-{run_id}` anchor `agent_monitoring/frontend/src/pages/Approvals.tsx` already renders for approvals (no per-id approval route exists yet, per spec 04); `agent_monitoring/frontend/src/pages/RunDetail.tsx` gets the matching "Open in IDE" link; `package.json`'s `contributes.menus["scm/title"]` adds a palette-independent entry point |
+| VS Code extension | `vscode_extension/src/extension.ts` | shells `agent-cli` for on-demand checks (unchanged); `vscode_extension/src/apiClient.ts` (global `fetch`, no new dependency) + `platformSession.ts` (bearer PAT in `SecretStorage`, `agentPlatform.signIn`/`signOut`) hit `GET /api/me` and `GET /api/approvals?status=pending` for the signed-in status-bar count — phase-d/07 task 01. `inboxPanel.ts` (Webview, reuses `markdown.ts`) + `repoFilter.ts` (client-side join against `GET /api/runs`, since `Approval` carries only `run_id`) add the approval inbox, actioned through the existing `/api/approvals/{id}/approve\|reject` — `agentPlatform.openInbox` is the status-bar item's click target — phase-d/07 task 02. Task 03 (spec now fully built): `repoFilter.ts`'s `filterRunsForRepo` surfaces in-flight (`status === "running"`) runs in the same panel, polled — a stand-in for spec 05's fleet-view UI — the web `Activity.tsx` view now exists (task 02 session 2a), but this extension panel has not been updated to point at it or at the live `/api/activity/stream`; `extension.ts` registers a `vscode://agent-platform.agent-platform-change-impact/openRun` URI handler that fetches `GET /api/runs/{id}/context` and reuses `parseDiffHunks` to jump to the run's first changed file/line (web → IDE); "Open in web" links use the canonical `/orgs/{org}/runs/{id}` URL for runs and the `#run-{run_id}` anchor `agent_monitoring/frontend/src/pages/Approvals.tsx` already renders for approvals (no per-id approval route exists yet, per spec 04); `agent_monitoring/frontend/src/pages/RunDetail.tsx` gets the matching "Open in IDE" link; `package.json`'s `contributes.menus["scm/title"]` adds a palette-independent entry point |
 | GitHub Action | `github_action/action.yml`, `docker/entrypoint.sh` | runs `agent-cli impact` in a container |
 | Cloud webhooks | `cloud_deployment/agent_serverless/adapters/*.py` | `GitHubWebhookHandler` → `pipeline.py` |
+| Ticketing intake webhook (phase-2/03 task 02) | `cloud_deployment/agent_serverless/adapters/ado_boards_webhook.py` | `AdoBoardsWebhookHandler` → `agent_core.integrations.ado_boards.get_ticket` → `orchestrator.enqueue_job("plan", ...)` — enqueues only, no deployed HTTP entrypoint yet |
 | Local cloud emulation | `{azure,gcp,aws}_local_runner.py` | same handler, local HTTP |
 | Slack | `agent_monitoring/notifications.py` | outbound webhook only, unrouted broadcast (phase-d/08 D2) |
 | Email | `agent_monitoring/notifications.py` + `agent_core/integrations/email.py` | per-org-member, stdlib SMTP; only fires when a caller passes `conn`/`org_id` (hosted mode) — immediate sends fire from the request path, digest-frequency sends are bundled by `DigestScheduler` and sent from its own thread (phase-d/08 task 02) |

@@ -1,0 +1,8 @@
+# vyomgrid.com — static site on Azure Static Web Apps
+name: vyomgrid-website
+
+services:
+  web:
+    project: ./src
+    language: js
+    host: staticwebapp
