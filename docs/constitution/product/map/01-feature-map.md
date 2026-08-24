@@ -157,15 +157,16 @@ Status legend: ✅ implemented & runnable · ⚠️ code-complete, needs live en
 | **Secrets** | `GITHUB_WEBHOOK_SECRET`, GitHub App creds via `agent_core/integrations/github_app.py` |
 | **Gap** | ⬜ GCP/AWS deploy packaging of the local package |
 
-## F12 — Docs↔code bridge ✅
+## F12 — Docs↔code bridge ✅ (🟡 session digests: phase-d/09 task 01 done 2026-08-24; retrieval/UI is task 02)
 
 | | |
 |---|---|
-| **Invoked by** | `agent-cli index-docs` / `sync-docs`; hooks `scripts/hooks/docs_bridge_refresh.py` (Stop) and `docs_sync_nudge.py` (PostToolUse) |
-| **Core** | `agent_core/context/docs_bridge.py` — `parse_sections`, `resolve_file_mentions`, `build_index`, `docs_relevant_to_files` |
-| **Persists** | `.agent-docs-bridge.db` |
-| **Docs** | [roadmap/phase-c-docs-code-bridge.md](../../../roadmap/phase-c-docs-code-bridge.md) |
-| **Tests** | `tests/agent_core/test_cli_sync_docs.py` |
+| **Invoked by** | `agent-cli index-docs` / `sync-docs`; hooks `scripts/hooks/docs_bridge_refresh.py` (Stop) and `docs_sync_nudge.py` (PostToolUse); `agent-cli materialize-session-digests --org-id <id>` (phase-d/09) |
+| **Core** | `agent_core/context/docs_bridge.py` — `parse_sections`, `resolve_file_mentions`, `build_index`, `docs_relevant_to_files`, `materialize_session_digests` (phase-d/09 D2: projects a session's digest from platform-side storage onto `<repo>/session-digests/*.md`, a *second doc root* `build_index()` walks explicitly — `DEFAULT_DOC_ROOTS` itself is unchanged); `agent_core/agents/session_digest.py` — `render_digest` (deterministic Markdown+frontmatter from a session's linked runs' `ContextBus` snapshots, no LLM call), `compute_expires_at` (D6: expiry, `SESSION_DIGEST_RETENTION_MONTHS` env var, default 6) |
+| **Persists** | `.agent-docs-bridge.db`; `agent_monitoring` `sessions`/`session_runs` tables (migration `0010_sessions`) are the digest's source of record — the materialized `.md` file is a projection, not the source of truth |
+| **Docs** | [roadmap/phase-c-docs-code-bridge.md](../../../roadmap/phase-c-docs-code-bridge.md), [specs/phase-d/09](../../specs/phase-d/09-session-and-org-context-memory/spec-plan.md) |
+| **Tests** | `tests/agent_core/test_cli_sync_docs.py`, `tests/agent_core/test_docs_bridge_sessions.py`, `tests/agent_core/test_session_digest.py`, `tests/agent_monitoring/test_sessions_db.py` |
+| **Gap** | ⬜ Retrieval into Product Understanding, session/file-context UI, review-digest API route — phase-d/09 task 02 |
 
 ## F13 — External connectors ⚠️
 
@@ -230,7 +231,7 @@ Files reached by more than one feature are where a change ripples. Sorted by rea
 | `agent_core/cli.py` | F1–F8, F7c, F10, F12, F14, F15 | every surface; the plugin skills parse its JSON output |
 | `agent_core/cli_config.py` | F1, F3, F4, F5, F6, F17 | provider/model/sandbox resolution for all LLM agents, plus F17's read-only display |
 | `agent_core/models/client.py` | F1, F3, F4, F5, F6 | the `LLMClient` seam — **ADR required** |
-| `agent_monitoring/db.py` | F7c, F8, F9, F10, F16, F17 | the storage router — **ADR required** |
+| `agent_monitoring/db.py` | F7c, F8, F9, F10, F12, F16, F17 | the storage router — **ADR required** |
 | `agent_core/context/codebase_map.py` | F1, F3, F7 | every deterministic score |
 | `agent_core/sandbox.py` | F4, F6 | the only untrusted-code boundary |
 | `agent_core/orchestrator.py` (`RepoLock`) | F4, F6, F10 | serializes checkout mutation |

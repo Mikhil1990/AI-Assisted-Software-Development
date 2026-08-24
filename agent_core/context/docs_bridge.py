@@ -270,3 +270,67 @@ def docs_relevant_to_files(repo_root: Path, files: Set[str], db_path: Optional[P
         return {row[0] for row in cur.fetchall()}
     finally:
         conn.close()
+
+
+SESSION_DIGESTS_ROOT = "session-digests"
+
+
+def materialize_session_digests(repo_root: Path, sessions: List[Dict], now: Optional[str] = None) -> int:
+    """Project session digests (Phase D spec 09) from their platform-side source of
+    record onto disk, under `<repo_root>/session-digests/`, so `build_index()` can walk
+    them like any other doc root — D2 (Verified Decisions, spec 09): platform-side
+    storage, a *second doc root*, not a commit into the customer's repo tree.
+
+    `sessions` is the caller-fetched list of session rows with a non-null
+    `digest_markdown` (e.g. `agent_monitoring.db.list_org_sessions_with_digests`) — this
+    function stays storage-agnostic and does not import `agent_monitoring` itself
+    (`docs_bridge.py` is a `capabilities`-layer module; only `agent_core/cli.py` may
+    import `agent_monitoring.db`, per `docs/constitution/product/map/02-module-graph.md`).
+
+    A session whose `expires_at` has passed (D6: expire after N months) is skipped, and
+    any existing file for it is removed — enforcing expiry here, at materialization time,
+    rather than deleting the row (the row is the durable record; the file is a
+    projection). Returns the number of files written.
+
+    Idempotent: re-running replaces the digest file for every session encountered and
+    removes stale ones for sessions no longer eligible, matching `build_index()`'s own
+    idempotency contract just above."""
+    from datetime import datetime, timezone
+
+    def _naive_utc(dt: datetime) -> datetime:
+        # Timestamps in this store mix naive and UTC-aware ISO strings (SQLite stores
+        # what it's given; Postgres round-trips tz-aware). Compare on naive UTC wall-clock
+        # values so a session written by either backend expires consistently.
+        if dt.tzinfo is not None:
+            return dt.astimezone(timezone.utc).replace(tzinfo=None)
+        return dt
+
+    now_dt = _naive_utc(datetime.fromisoformat(now) if now else datetime.now(timezone.utc))
+
+    digests_dir = repo_root / SESSION_DIGESTS_ROOT
+    digests_dir.mkdir(parents=True, exist_ok=True)
+
+    written_ids = set()
+    written = 0
+    for session in sessions:
+        expires_at = session.get("expires_at")
+        if expires_at:
+            try:
+                if _naive_utc(datetime.fromisoformat(expires_at)) <= now_dt:
+                    continue
+            except ValueError:
+                pass
+        digest_markdown = session.get("digest_markdown")
+        if not digest_markdown:
+            continue
+        session_id = session["id"]
+        (digests_dir / f"{session_id}.md").write_text(digest_markdown, encoding="utf-8")
+        written_ids.add(session_id)
+        written += 1
+
+    if digests_dir.is_dir():
+        for existing in digests_dir.glob("*.md"):
+            if existing.stem not in written_ids:
+                existing.unlink()
+
+    return written

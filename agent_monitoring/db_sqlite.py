@@ -891,3 +891,123 @@ def mark_notification_delivery_status(conn: sqlite3.Connection, delivery_id: str
         "UPDATE notification_deliveries SET status = ? WHERE id = ?", (status, delivery_id)
     )
     conn.commit()
+
+
+# --- Sessions & digests (Phase D spec 09, task 01) -------------------------
+
+def open_session(
+    conn: sqlite3.Connection, session_id: str, org_id: str, repo: str, title: str,
+    opened_by: Optional[str], opened_at: str,
+) -> dict:
+    conn.execute(
+        """
+        INSERT INTO sessions (id, org_id, repo, title, opened_by, opened_at)
+        VALUES (?, ?, ?, ?, ?, ?)
+        """,
+        (session_id, org_id, repo, title, opened_by, opened_at),
+    )
+    conn.commit()
+    return get_session(conn, org_id, session_id)
+
+
+def close_session(conn: sqlite3.Connection, session_id: str, org_id: str, closed_at: str) -> Optional[dict]:
+    conn.execute(
+        "UPDATE sessions SET closed_at = ? WHERE id = ? AND org_id = ?",
+        (closed_at, session_id, org_id),
+    )
+    conn.commit()
+    return get_session(conn, org_id, session_id)
+
+
+def add_run_to_session(conn: sqlite3.Connection, session_id: str, run_id: str) -> bool:
+    """A run belongs to at most one session. Returns False (no-ops) if the run is
+    already linked to a *different* session; re-linking to the same session is a
+    harmless no-op that returns True."""
+    row = conn.execute(
+        "SELECT session_id FROM session_runs WHERE run_id = ?", (run_id,)
+    ).fetchone()
+    if row is not None:
+        return row["session_id"] == session_id
+    conn.execute(
+        "INSERT INTO session_runs (session_id, run_id) VALUES (?, ?)", (session_id, run_id)
+    )
+    conn.commit()
+    return True
+
+
+def get_session(conn: sqlite3.Connection, org_id: str, session_id: str) -> Optional[dict]:
+    row = conn.execute(
+        "SELECT * FROM sessions WHERE id = ? AND org_id = ?", (session_id, org_id)
+    ).fetchone()
+    return dict(row) if row else None
+
+
+def list_sessions(
+    conn: sqlite3.Connection, org_id: str, repo: Optional[str] = None,
+    actor: Optional[str] = None,
+) -> List[dict]:
+    query = "SELECT * FROM sessions WHERE org_id = ?"
+    params: List[str] = [org_id]
+    if repo:
+        query += " AND repo = ?"
+        params.append(repo)
+    if actor:
+        query += " AND opened_by = ?"
+        params.append(actor)
+    query += " ORDER BY opened_at DESC"
+    rows = conn.execute(query, params).fetchall()
+    return [dict(row) for row in rows]
+
+
+def list_session_runs(conn: sqlite3.Connection, session_id: str) -> List[dict]:
+    rows = conn.execute(
+        """
+        SELECT r.* FROM runs r
+        JOIN session_runs sr ON sr.run_id = r.run_id
+        WHERE sr.session_id = ?
+        ORDER BY r.started_at ASC
+        """,
+        (session_id,),
+    ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def save_session_digest(
+    conn: sqlite3.Connection, session_id: str, digest_markdown: str,
+    digest_path: Optional[str], expires_at: Optional[str],
+) -> None:
+    conn.execute(
+        """
+        UPDATE sessions
+        SET digest_markdown = ?, digest_path = ?, expires_at = ?
+        WHERE id = ?
+        """,
+        (digest_markdown, digest_path, expires_at, session_id),
+    )
+    conn.commit()
+
+
+def review_session_digest(
+    conn: sqlite3.Connection, session_id: str, org_id: str, digest_markdown: str,
+    reviewed_by: str, reviewed_at: str,
+) -> Optional[dict]:
+    conn.execute(
+        """
+        UPDATE sessions
+        SET digest_markdown = ?, reviewed_by = ?, reviewed_at = ?
+        WHERE id = ? AND org_id = ?
+        """,
+        (digest_markdown, reviewed_by, reviewed_at, session_id, org_id),
+    )
+    conn.commit()
+    return get_session(conn, org_id, session_id)
+
+
+def list_org_sessions_with_digests(conn: sqlite3.Connection, org_id: str) -> List[dict]:
+    """Every session in the org with a non-null digest — what
+    docs_bridge.materialize_session_digests walks to (re)write session-digests/*.md."""
+    rows = conn.execute(
+        "SELECT * FROM sessions WHERE org_id = ? AND digest_markdown IS NOT NULL",
+        (org_id,),
+    ).fetchall()
+    return [dict(row) for row in rows]

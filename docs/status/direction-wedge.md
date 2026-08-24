@@ -373,3 +373,25 @@ scheduler, PR rejection write-back, preferences UI) were written in the same ses
 Plan steps 5–6 (Slack app, signed callback) are in neither, since D1 took action-from-notification
 out of this spec's v1 scope entirely. **Specs 01, 02, 03, 04, 06, 07, and 08 are now
 decision-complete; 05, 09 are not.**
+
+### Phase D spec 09 decisions closed (2026-08-24)
+
+[09 — Session & Org Context Memory](../constitution/specs/phase-d/09-session-and-org-context-memory/spec-plan.md)
+is now decision-complete: **D1** resolved to **explicit open/close by the user**, matching the
+`POST /api/sessions/{id}/close` this spec's own API Contract already sketched — no inactivity
+timeout, no per-PR/branch derivation. **D2** resolved to **platform-side storage, a second doc
+root** `build_index()` walks — not a commit into the customer's repo, since that needs a write
+path this system doesn't have and conflicts with
+[ADR 0015](../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md)'s read-only,
+evicted-after-run cache. **D3** resolved to **optional review with an unreviewed marker** rather
+than a hard gate, avoiding a second mandatory approval on top of the existing pre-apply patch gate
+([phase-2/04](../constitution/specs/phase-2/04-spec-approval-ui/spec-plan.md)'s approval-fatigue
+concern). **D4** resolved to **drop scope item 7** (ownership/dependency context) — no
+CODEOWNERS or service-catalog integration exists anywhere in this codebase to back it. **D5**
+resolved to **Product Understanding only** consumes digests, the established context-loader seam.
+**D6** resolved to **expire after N months** — no conflict-detection mechanism exists to support
+"supersede on conflict." No new ADR was needed — all six are spec-local, recorded as Verified
+Decisions D1–D6 in the spec plan directly. `tasks/01` (session entity + lifecycle, digest writer,
+bridge indexing via the new doc root) and `tasks/02` (retrieval into Product Understanding,
+session/file-context UI, the review/correct-digest flow) were written in the same session.
+**Specs 01, 02, 03, 04, 06, 07, 08, and 09 are now decision-complete; only 05 is not.**

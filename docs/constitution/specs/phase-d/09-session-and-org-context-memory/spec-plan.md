@@ -4,7 +4,29 @@
 **Sequence:** D3
 **Depends on:** [03-actor-chain-and-attribution](../03-actor-chain-and-attribution/spec-plan.md), [04-workspace-shell-and-navigation](../04-workspace-shell-and-navigation/spec-plan.md), [phase-c/01](../../phase-c/01-docs-bridge-index/spec-plan.md)
 **Reference pattern:** Spotify Xirp — sessions that carry organizational context (who owns the upstream service, what depends on it, why it was built this way), auto-generate documentation that stays current, and hand that context to the next person or agent
-**Status:** ❌ Not built — forward spec
+**Status:** `tasks/01` done and verified 2026-08-24; `tasks/02` not started
+
+---
+
+## Start here
+
+- All six open decisions are closed (Verified Decisions D1–D6 below), all in this session,
+  2026-08-24.
+- **v1 scope, in one sentence:** explicit user-opened/closed sessions; a digest is written to
+  platform-side storage and projected into a local doc root so `build_index()` indexes it with no
+  second retrieval path; unreviewed digests are retrievable but marked as such rather than gated;
+  only Product Understanding retrieves digests; digests expire after N months; ownership/dependency
+  context (scope item 7) is dropped for v1 — no CODEOWNERS/service-catalog source exists in this
+  codebase to back it.
+- `tasks/01` covers Implementation Plan steps 1–4 (session entity + lifecycle, digest writer,
+  bridge indexing via the new doc root). `tasks/02` covers steps 5–7 (retrieval into Product
+  Understanding, session/file-context UI, the review/correct-digest flow that D3's "optional with
+  a marker" needs).
+- **`tasks/01` is done and verified (2026-08-24)** — see
+  [phase-d-implementation-log.md](../../../../status/phase-d-implementation-log.md)'s dated entry
+  for exactly which criteria were live-verified (a real throwaway Postgres 16 container, an
+  `alembic downgrade -1`/`upgrade head` round-trip, an end-to-end `agent-cli
+  materialize-session-digests` run) versus test-only. **Start the next session on `tasks/02`.**
 
 ---
 
@@ -32,14 +54,14 @@ second knowledge store.
 
 | # | Requirement | Status | Notes |
 |---|---|---|---|
-| 1 | A **session** as a first-class entity, spanning related runs | ❌ Not built | Reserved in [04](../04-workspace-shell-and-navigation/spec-plan.md) Decision 3 |
-| 2 | A durable digest written when a session ends | ❌ Not built | What was investigated, what was decided, what is still open |
-| 3 | The digest is attributed | ❌ Not built | Humans and agents both, per [03](../03-actor-chain-and-attribution/spec-plan.md) |
-| 4 | The next run on the same code sees prior digests | ❌ Not built | The compounding claim; extends `docs_relevant_to_files()`'s filtering |
-| 5 | Digests are indexed into the docs bridge like any other doc | ❌ Not built | Reuses `build_index()`; **no second store** |
-| 6 | A human can read the session history for a file or area | ❌ Not built | "Why is this shaped this way?" answered from past sessions |
-| 7 | Ownership / dependency context surfaced in-session | 🟡 Partial | The codebase map has dependencies; *ownership* is not modelled anywhere |
-| 8 | Editing or correcting a digest | ❌ Not built | An unreviewed agent-authored digest that feeds later runs compounds errors too |
+| 1 | A **session** as a first-class entity, spanning related runs | ✅ Built (task 01) | `sessions`/`session_runs` (migration `0010_sessions`); explicit open/close (D1) |
+| 2 | A durable digest written when a session ends | ✅ Built (task 01) | `agent_core/agents/session_digest.py::render_digest` — deterministic, no LLM call |
+| 3 | The digest is attributed | ✅ Built (task 01) | `sessions.opened_by`; `reviewed_by`/`reviewed_at` once task 02's review route lands |
+| 4 | The next run on the same code sees prior digests | ❌ Not built | Task 02 — extends `_load_synced_docs()`'s filtering into a new `_load_session_digests()` |
+| 5 | Digests are indexed into the docs bridge like any other doc | ✅ Built (task 01) | `docs_bridge.materialize_session_digests()` + extended `build_index()` call; **no second store** |
+| 6 | A human can read the session history for a file or area | ❌ Not built | Task 02 — `GET /api/files/context`, session/file-context UI |
+| 7 | Ownership / dependency context surfaced in-session | — Dropped for v1 (D4) | No CODEOWNERS/service-catalog integration exists in this codebase to back it |
+| 8 | Editing or correcting a digest | ❌ Not built | Task 02 — `PATCH /api/sessions/{id}/digest`; D3: optional, not a gate |
 | 9 | Retrieval of existing docs into a run | ✅ Built | Phase C — `docs_relevant_to_files()`, wired into Product Understanding |
 | 10 | A separate vector store or memory service | — | **Out of scope.** [ADR 0010](../../../../decisions/0010-codebase-memory-mcp-replaces-graphify-as-map-generator.md) settled "one engine, not two"; that reasoning applies here |
 | 11 | Cross-org knowledge sharing | — | Out of scope; the org is the isolation boundary |
@@ -151,14 +173,14 @@ No change to `.agent-docs-bridge.db`'s schema; digests are ordinary doc sections
 
 | # | Step | Files touched | Done when |
 |---|---|---|---|
-| 0 | Resolve the decisions below | — | Answers recorded here |
-| 1 | `sessions` / `session_runs` in both backends | `agent_monitoring/db_sqlite.py`, `db_postgres.py` | Runs can be grouped |
-| 2 | Open/close lifecycle + run association | `agent_monitoring/api.py`, `agent_core/` | Every run belongs to at most one session |
-| 3 | Digest writer, modelled on `_parse_postmortem`'s artifact | `agent_core/agents/` | Markdown + `files:` frontmatter, attributed |
-| 4 | Index digests via the existing bridge | `agent_core/context/docs_bridge.py` (doc roots), `scripts/hooks/docs_bridge_refresh.py` | A new digest is retrievable with no new store |
-| 5 | Retrieval into Product Understanding | `agent_core/agents/product_understanding.py` | Prior digests appear alongside synced docs; unindexed degrades cleanly |
-| 6 | Session views + file context view | `frontend/src/pages/` | Session history readable per file |
-| 7 | *(conditional)* review/correct a digest | `api.py`, UI | A reviewed digest is marked as reviewed |
+| 0 | Resolve the decisions below | — | ✅ Done 2026-08-24 — see Verified Decisions |
+| 1 | `sessions` / `session_runs` in both backends | `agent_monitoring/db_sqlite.py`, `db_postgres.py` | ✅ Done — migration `0010_sessions`, verified against SQLite + a throwaway Postgres 16 |
+| 2 | Open/close lifecycle + run association | `agent_monitoring/db_sqlite.py`/`db_postgres.py`/`db.py` (DB layer only — the API route is task 02) | ✅ Done — `open_session`/`close_session`/`add_run_to_session` (rejects a run already claimed by another session) |
+| 3 | Digest writer, modelled on `_parse_postmortem`'s artifact | `agent_core/agents/session_digest.py` | ✅ Done — `render_digest`, deterministic, no LLM call |
+| 4 | Index digests via the existing bridge | `agent_core/context/docs_bridge.py` (`materialize_session_digests`), `agent_core/cli.py` (`materialize-session-digests` subcommand) | ✅ Done — a materialized digest is retrievable via `docs_relevant_to_files()`; `DEFAULT_DOC_ROOTS` unchanged. **Not yet wired to `docs_bridge_refresh.py`'s Stop hook or to `close_session`'s API route** — task 02 |
+| 5 | Retrieval into Product Understanding | `agent_core/agents/product_understanding.py` | ❌ Not built — task 02 |
+| 6 | Session views + file context view | `frontend/src/pages/` | ❌ Not built — task 02 |
+| 7 | *(conditional)* review/correct a digest | `api.py`, UI | ❌ Not built — task 02 |
 
 ### The invariant to encode in code, not prompt
 
@@ -171,16 +193,29 @@ was written about.
 
 ## Decisions Required Before Implementation
 
-**STOP.** Ask; do not default.
+**No open decisions left. Spec 09 is decision-complete.**
 
 | # | Decision | Options | Why it can't be defaulted |
 |---|---|---|---|
-| 1 | **What defines a session's boundary?** | Explicit open/close by the user; per-PR/branch; inactivity timeout; per-run (no grouping) | Determines whether digests are useful or noise, and whether users must manage a concept at all |
-| 2 | **Where does a digest live?** | In the customer's repo doc tree (indexable, intrusive); platform-side with a second doc root; both | Writing into a customer repo is a product decision with a consent question attached |
-| 3 | **Is human review required before a digest feeds later runs?** | Required; optional with an unreviewed marker; not required | The compounding-error risk. Requiring review adds a gate to a loop that already has one ([phase-2/04](../../phase-2/04-spec-approval-ui/spec-plan.md)'s approval-fatigue concern) |
-| 4 | **Where does ownership context come from?** | CODEOWNERS; an external service catalog; org-declared; drop scope item 7 | The reference pattern's most-cited value has no data source here. Claiming it without one produces a plausible, wrong answer |
-| 5 | **Which agents consume digests?** | Product Understanding only (one seam, matches Phase C); all agents | Product Understanding is the established context loader; widening it multiplies prompt size and cost |
-| 6 | **Retention** | Keep all; expire after N months; supersede on conflict | Old digests describing code that has since changed are actively misleading — and there is no mechanism to notice |
+| 1 | ~~**What defines a session's boundary?**~~ **RESOLVED 2026-08-24 — see Verified Decisions** | Explicit open/close by the user; per-PR/branch; inactivity timeout; per-run (no grouping) | Determines whether digests are useful or noise, and whether users must manage a concept at all |
+| 2 | ~~**Where does a digest live?**~~ **RESOLVED 2026-08-24 — see Verified Decisions** | In the customer's repo doc tree (indexable, intrusive); platform-side with a second doc root; both | Writing into a customer repo is a product decision with a consent question attached |
+| 3 | ~~**Is human review required before a digest feeds later runs?**~~ **RESOLVED 2026-08-24 — see Verified Decisions** | Required; optional with an unreviewed marker; not required | The compounding-error risk. Requiring review adds a gate to a loop that already has one ([phase-2/04](../../phase-2/04-spec-approval-ui/spec-plan.md)'s approval-fatigue concern) |
+| 4 | ~~**Where does ownership context come from?**~~ **RESOLVED 2026-08-24 — see Verified Decisions** | CODEOWNERS; an external service catalog; org-declared; drop scope item 7 | The reference pattern's most-cited value has no data source here. Claiming it without one produces a plausible, wrong answer |
+| 5 | ~~**Which agents consume digests?**~~ **RESOLVED 2026-08-24 — see Verified Decisions** | Product Understanding only (one seam, matches Phase C); all agents | Product Understanding is the established context loader; widening it multiplies prompt size and cost |
+| 6 | ~~**Retention**~~ **RESOLVED 2026-08-24 — see Verified Decisions** | Keep all; expire after N months; supersede on conflict | Old digests describing code that has since changed are actively misleading — and there is no mechanism to notice |
+
+---
+
+## Verified Decisions
+
+| ID | Decision | Verified by | Date |
+|----|----------|---------------|------|
+| D1 | **Session boundary is explicit open/close by the user.** Matches the API Contract already sketched here (`POST /api/sessions/{id}/close`). No inactivity-timeout heuristic, no per-PR/branch derivation — a session can span multiple PRs or none | User | 2026-08-24 |
+| D2 | **A digest lives platform-side, indexed via a second doc root.** Stored in the monitoring backend, materialized into a local doc-root directory (e.g. alongside `.agent-docs-bridge.db`) before `build_index()` runs — same one-engine index, no second retrieval path, just one more root directory `build_index()` walks. No commit-back-to-customer-repo workflow is built; that would need a write path this system doesn't have, and conflicts with [ADR 0015](../../../../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md)'s read-only, evicted-after-run cache in hosted mode | User | 2026-08-24 |
+| D3 | **Human review is optional; unreviewed digests are retrievable but marked unreviewed.** Retrieval and the file-context UI (scope item 6) surface the marker so the compounding-error risk (Risks & Open Questions) stays visible rather than gating every session close — a second mandatory gate, on top of the existing pre-apply patch gate, is the approval-fatigue failure [phase-2/04](../../phase-2/04-spec-approval-ui/spec-plan.md) already named | User | 2026-08-24 |
+| D4 | **Scope item 7 (ownership/dependency context) is dropped for v1.** No CODEOWNERS parsing, service-catalog integration, or org-declared ownership model exists anywhere in this codebase today. Per the spec's own warning, claiming ownership context with no real data source produces a plausible, wrong answer — worse than staying silent on it | User | 2026-08-24 |
+| D5 | **Only Product Understanding consumes digests.** It is the established context-loader seam (`_load_synced_docs()`), matching the spec's "small if it reuses the bridge" framing. Widening to all agents is deferred — no other agent has an established doc-retrieval seam to extend, and it would multiply prompt size/cost across the loop for a v1 feature | User | 2026-08-24 |
+| D6 | **Digests expire after N months.** A simple time-based cutoff at retrieval/index time — no conflict-detection mechanism exists in this codebase, and building one ("supersede on conflict") is new scope beyond the digest writer. "Keep all" was rejected because the spec's own Risks section flags stale digests as actively misleading with no mechanism to notice; expiry is the cheapest fix that addresses it | User | 2026-08-24 |
 
 ---
 

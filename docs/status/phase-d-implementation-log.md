@@ -1860,3 +1860,69 @@ call paths for any caller that doesn't opt in.
 
 **Spec 08 is now complete for its v1 scope.** No further sessions needed on this spec unless the
 deferred Slack-app/interactivity work (D1) is picked up as a follow-on spec later.
+
+## 2026-08-24 — phase-d/09, task 01 (session entity, digest writer, bridge indexing)
+
+**Session scope:** a Mode A decision session (D1–D6 closed, recorded as Verified Decisions in
+[spec-plan.md](../constitution/specs/phase-d/09-session-and-org-context-memory/spec-plan.md),
+`tasks/01` and `tasks/02` written), immediately followed by Mode B implementation of `tasks/01`
+([§ Before you start](../constitution/specs/phase-d/09-session-and-org-context-memory/tasks/01-session-entity-digest-writer-indexing.md)),
+covering Implementation Plan Steps 1–4. Steps 5–7 (retrieval into Product Understanding,
+session/file-context UI, review-digest API route) are `tasks/02`, not started.
+
+**Test baseline:** `uv run pytest` → **77 passed** (recorded before the first edit). **After:**
+`uv run pytest` → **98 passed** (21 new tests, 0 regressions).
+
+**Evaluation criteria — met and verified:**
+- `sessions`/`session_runs` created by a fresh `alembic upgrade head`, same revision
+  (`0010_sessions`), in **both backends** — verified with a clean SQLite file
+  (`PRAGMA table_info(sessions)` showed all 12 columns) and a throwaway Postgres 16 container
+  (`information_schema.columns` matched; container removed after). `alembic downgrade -1` then
+  `upgrade head` on the SQLite file round-tripped cleanly (tables dropped, then recreated).
+- `render_digest` produces valid YAML frontmatter with a non-empty `files:` list and all four
+  body headings present, with `_none recorded_` for a section with nothing to report —
+  `tests/agent_core/test_session_digest.py`.
+- `materialize_session_digests` writes one file per non-expired session under
+  `session-digests/`, and the extended `build_index(doc_roots=DEFAULT_DOC_ROOTS +
+  ("session-digests",))` call makes it retrievable via `docs_relevant_to_files` —
+  `tests/agent_core/test_docs_bridge_sessions.py::test_materialized_digest_is_indexed_and_retrievable`.
+  A session past `expires_at` is excluded from `session-digests/` after materialization —
+  `test_materialize_skips_expired_sessions`. **`DEFAULT_DOC_ROOTS` itself is confirmed unchanged**
+  — `test_default_build_index_call_unaffected_by_session_digests` shows a bare `build_index()` call
+  does not walk `session-digests/`.
+- `add_run_to_session` rejects linking a run already claimed by a different session (returns
+  `False`, does not move the row) — `tests/agent_monitoring/test_sessions_db.py`.
+- The CLI entry point (`agent-cli materialize-session-digests --repo-path <p> --org-id <id>`) was
+  run end-to-end against a real SQLite DB and a scratch repo directory, confirming the digest file
+  lands on disk and the command reports indexed counts.
+- `git status --short` confined to: `agent_monitoring/migrations/versions/0010_sessions.py` (new),
+  `db_sqlite.py`, `db_postgres.py`, `db.py` (re-export list), `agent_core/agents/session_digest.py`
+  (new), `agent_core/context/docs_bridge.py` (`materialize_session_digests`), `agent_core/cli.py`
+  (new subcommand) — plus this session's decision-session docs and three new test files. **No API
+  routes, no frontend changes** — matches the task's last Evaluation Criterion.
+
+**Bug found and fixed during verification (not in the task file, found by running the CLI
+end-to-end):** `materialize_session_digests`'s expiry comparison raised `TypeError: can't compare
+offset-naive and offset-aware datetimes` — SQLite round-trips whatever string it's given while
+Postgres/`compute_expires_at` callers may pass either naive or UTC-aware ISO timestamps. Fixed by
+normalizing both sides to naive UTC before comparing (`docs_bridge.py`'s `_naive_utc` helper).
+
+**Deviation from the task file:** `SESSION_DIGEST_RETENTION_MONTHS` was read directly via
+`os.environ.get` in `session_digest.py::compute_expires_at`, not added to
+`cli_config.py::load_config` as the task file suggested — `load_config` only produces LLM/sandbox
+config, and `agent_monitoring/notifications.py`'s `SMTP_HOST` etc. already established
+direct-env-var reads as the convention for feature-local config outside that struct.
+
+**Docs reconciled:** `docs/constitution/product/map/01-feature-map.md` (F12 row extended — session
+digests ride the existing bridge, no new F-number, matching how spec 08 folded into F9's existing
+row; `db.py`'s reverse-index row gained F12). `spec-plan.md`'s Status line, Start here, and
+Decisions Required/Verified Decisions sections were written in the decision half of this session.
+`docs/status/direction-wedge.md` and `docs/constitution/specs/phase-d/decisions-required.md` were
+updated in the same decision session.
+
+**Not yet done / next session starts here:** `tasks/02` — retrieval into
+`ProductUnderstandingAgent` (D5: Product Understanding only), the `Sessions.tsx`/`SessionDetail.tsx`
+UI and `/api/sessions*`/`/api/files/context` routes, and the `PATCH /api/sessions/{id}/digest`
+review flow. Read `tasks/02`'s § Before you start in full — it depends on this session's
+`materialize_session_digests`/`list_org_sessions_with_digests` functions existing, which they now
+do.

@@ -43,6 +43,24 @@ link," since D2 resolved to email shipping first with real per-user routing whil
 existing unrouted single-webhook broadcast. **Specs 01, 02, 03, 04, 06, 07, and 08 are now
 decision-complete; 05, 09 are not.**
 
+**Spec 09's decisions were closed 2026-08-24** (D1–D6, all six). D1 resolved to *explicit
+open/close by the user*, matching the `POST /api/sessions/{id}/close` already sketched in the
+spec's own API Contract. D2 resolved to *platform-side storage, projected into a second doc root*
+`build_index()` walks — not a commit into the customer's repo, which would need a write path this
+system doesn't have and conflicts with [ADR 0015](../../../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md)'s
+read-only, evicted cache. D3 resolved to *optional review with an unreviewed marker*, avoiding a
+second mandatory gate on top of the existing pre-apply patch gate. D4 resolved to *drop scope item
+7* (ownership/dependency context) — no CODEOWNERS or service-catalog integration exists anywhere
+in this codebase to back it. D5 resolved to *Product Understanding only*, the established
+context-loader seam. D6 resolved to *expire after N months*, since no conflict-detection mechanism
+exists to support "supersede on conflict." No new ADR was needed — all six are spec-local,
+recorded as Verified Decisions D1–D6 in the spec plan directly. `tasks/01` (session entity +
+lifecycle, digest writer, bridge indexing) and `tasks/02` (retrieval into Product Understanding,
+session/file-context UI, review/correct-digest flow) were written in the same session, and
+**`tasks/01` was implemented and verified in the same session** — see
+[phase-d-implementation-log.md](../../../status/phase-d-implementation-log.md)'s dated entry.
+**Specs 01, 02, 03, 04, 06, 07, 08, and 09 are now decision-complete; only 05 is not.**
+
 **Spec 01 has no open decisions left.** A follow-up pass on 2026-08-23 closed its last register item
 (D3, org creation model) *and* the five implementation gaps the answered roots had left underspecified
 — the Alembic adoption plan, the OIDC session/token form, the hosted-vs-local mode switch, the
@@ -103,7 +121,7 @@ scheduled.
 | [06 — Onboarding](06-onboarding-and-first-run/spec-plan.md) | **None — decision-complete (2026-08-23).** D2 resolved to *isolated per-run `codebase-memory-mcp` instance*; D3 resolved to *optional, visible quality warning*; D4 resolved to *no in-product demo repo*; D5 resolved to *opens a Feature Dossier and runs the six built agents against sections 01/03/12/11/10, closing on Business Stakeholder go/no-go* — this one narrows root decision R3 for the dossier flow only, recorded as [ADR 0022](../../../decisions/0022-feature-dossier-ratification-narrows-r3-for-onboarding-first-run.md); D6 resolved to *webhook push + manual, no scheduled cron* |
 | [07 — VS Code Parity](07-vscode-surface-parity/spec-plan.md) | **None — decision-complete (2026-08-24).** D1 resolved to *paste-only acquisition for v1* (device-code/auth-provider stay later upgrades); D4 resolved to *webview*, reusing `markdown.ts`; D5 resolved to *stays separate* — the Claude Code plugin does not become a fourth surface, recorded as an amendment to [ADR 0014](../../../decisions/0014-product-surfaces-as-one-platform-three-surfaces.md) and closing [vision #18](../../../vision/open-questions.md). D2, D3 were already resolved in an earlier pass. `tasks/01` covers Implementation Plan steps 1–3 |
 | [08 — Notifications](08-notification-and-async-approval/spec-plan.md) | **None — decision-complete (2026-08-24).** D1 resolved to *notify-and-link only for v1*, no actions from the notification; D2 resolved to *email first, real per-user routing*, Slack stays an unchanged broadcast, PR comment gains the ADR 0013 rejection write-back; D3 resolved to *the account's OIDC-verified email is the authenticated link*, no per-channel linking flow needed since only email is routed per-user in v1; D4 resolved to *immediate for approvals, digest for everything else*; D6 resolved to *link to the app only*, no inline action links. D5 was already resolved 2026-08-23 |
-| [09 — Session Memory](09-session-and-org-context-memory/spec-plan.md) | D1 session boundary · D2 where a digest lives · D3 is human review required before a digest feeds later runs · D4 source of ownership context · D5 which agents consume digests · D6 retention |
+| [09 — Session Memory](09-session-and-org-context-memory/spec-plan.md) | **None — decision-complete (2026-08-24).** D1 resolved to *explicit open/close by the user*; D2 resolved to *platform-side storage, a second doc root*; D3 resolved to *optional review with an unreviewed marker*; D4 resolved to *drop scope item 7*, no ownership data source exists; D5 resolved to *Product Understanding only*; D6 resolved to *expire after N months* |
 
 ---
 
@@ -116,10 +134,11 @@ here.
 
 [01](01-accounts-orgs-and-repo-connections/tasks/), [02](02-agent-registry-and-capability-card/tasks/),
 [03](03-actor-chain-and-attribution/tasks/), [04](04-workspace-shell-and-navigation/tasks/),
-[06](06-onboarding-and-first-run/tasks/), and [07](07-vscode-surface-parity/tasks/) have `tasks/`
-files now. The other three get theirs when they are scheduled, and **not before their own decisions
-are answered** — the roots no longer block them, but task files written over open spec-local
-decisions still encode guesses.
+[06](06-onboarding-and-first-run/tasks/), [07](07-vscode-surface-parity/tasks/),
+[08](08-notification-and-async-approval/tasks/), and [09](09-session-and-org-context-memory/tasks/)
+have `tasks/` files now. Only [05](05-command-center-fleet-view/spec-plan.md) is left — it gets its
+`tasks/` when it is scheduled, and **not before its own decisions are answered** — the roots no
+longer block it, but task files written over open spec-local decisions still encode guesses.
 
 **A note on how the first draft of 01's tasks failed, so the next eight don't repeat it:** they
 restated resolved decisions as forks ("either introduce the migration tool that was chosen, or add

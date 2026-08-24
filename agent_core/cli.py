@@ -988,6 +988,36 @@ def cmd_index_docs(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_materialize_session_digests(args: argparse.Namespace) -> int:
+    """Project closed sessions' digests (Phase D spec 09) onto
+    `<repo>/session-digests/*.md` and re-index the bridge with that root included, so
+    Product Understanding can retrieve them (D2/D5, Verified Decisions). Does not change
+    `docs_bridge.DEFAULT_DOC_ROOTS` — the extra root is passed explicitly here only,
+    per the task's own invariant that other `build_index()` callers stay unaffected."""
+    from agent_core.context import docs_bridge
+
+    repo_root = Path(args.repo_path).resolve()
+    db_path = Path(args.db_path) if args.db_path else None
+    if db_path and not db_path.is_absolute():
+        db_path = repo_root / db_path
+
+    conn = monitoring_db.get_connection()
+    try:
+        sessions = monitoring_db.list_org_sessions_with_digests(conn, args.org_id)
+    finally:
+        conn.close()
+
+    written = docs_bridge.materialize_session_digests(repo_root, sessions)
+    stats = docs_bridge.build_index(
+        repo_root, doc_roots=docs_bridge.DEFAULT_DOC_ROOTS + ("session-digests",), db_path=db_path
+    )
+    print(
+        f"Materialized {written} session digest(s) -> {repo_root / 'session-digests'}; "
+        f"indexed {stats['docs_indexed']} doc(s), {stats['sections_indexed']} section(s)"
+    )
+    return 0
+
+
 def cmd_eval(args: argparse.Namespace) -> int:
     """Replay fixture diffs through Change Impact Analysis and diff against saved-good output."""
     from agent_core.eval_harness import format_results, run_eval
@@ -1393,6 +1423,17 @@ def main() -> int:
         "--db-path", help="Path to the bridge SQLite file (default: <repo-path>/.agent-docs-bridge.db)"
     )
     index_docs_parser.set_defaults(func=cmd_index_docs)
+
+    materialize_digests_parser = subparsers.add_parser(
+        "materialize-session-digests",
+        help="Project an org's closed-session digests (Phase D spec 09) onto session-digests/ and re-index the bridge",
+    )
+    materialize_digests_parser.add_argument("--repo-path", default=".", help="Path to target repository")
+    materialize_digests_parser.add_argument("--org-id", required=True, help="Org whose session digests to materialize")
+    materialize_digests_parser.add_argument(
+        "--db-path", help="Path to the bridge SQLite file (default: <repo-path>/.agent-docs-bridge.db)"
+    )
+    materialize_digests_parser.set_defaults(func=cmd_materialize_session_digests)
 
     eval_parser = subparsers.add_parser(
         "eval", help="Replay fixture diffs through Change Impact Analysis; diff vs. saved-good output"
