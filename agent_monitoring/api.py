@@ -239,6 +239,38 @@ def _approve_patch_approval(conn, approval: dict, org_id: str, resolved_by: str)
     return db.get_approval(conn, org_id, approval["id"])
 
 
+def _approve_feature_spec_build_approval(conn, approval: dict, org_id: str, resolved_by: str) -> dict:
+    """Resume the spec-approval gate: a PM approved the generated spec, so submit
+    `agent-cli build` to the job queue rather than running it inline (Verified Decision 2,
+    ADR 0024's call shape). `task_file_content` is written fresh to a file scoped to this
+    approval — the original `task.md` on disk can't be trusted to still hold this exact
+    content by approval time (Task 02's Before-you-start note)."""
+    from agent_core.context.context_bus import FeatureSpecBuildApproval
+    from agent_core.orchestrator import enqueue_job
+
+    data = FeatureSpecBuildApproval.model_validate_json(approval["patch_data"] or "{}")
+
+    approved_dir = Path(data.repo_root) / "feature-plans" / "approved"
+    approved_dir.mkdir(parents=True, exist_ok=True)
+    task_file_path = approved_dir / f"{approval['id']}.md"
+    task_file_path.write_text(data.task_file_content)
+
+    build_argv = ["--task-file", str(task_file_path)] + data.build_argv_extra
+
+    try:
+        job_id = enqueue_job("build", build_argv, org_id)
+    except Exception as exc:
+        db.resolve_approval(
+            conn, approval["id"], status="enqueue_failed", reason=str(exc), resolved_by=resolved_by
+        )
+        if approval["run_id"]:
+            db.record_run_complete(conn, approval["run_id"], status="failed", error=str(exc))
+        return db.get_approval(conn, org_id, approval["id"])
+
+    db.resolve_approval(conn, approval["id"], status="approved", resolved_by=resolved_by, job_id=job_id)
+    return db.get_approval(conn, org_id, approval["id"])
+
+
 DOSSIER_GATE_TYPES = ("feature_scope", "feature_spec", "test_coverage")
 DOSSIER_GATE_SECTION = {"feature_spec": "03", "test_coverage": "10"}
 DOSSIER_RATIFIABLE_SECTIONS = ("11", "12")
@@ -326,6 +358,8 @@ def approve_approval(conn, org_id: str, approval_id: str, resolved_by: str, acto
 
     if approval["type"] == "code_correction_patch":
         return _approve_patch_approval(conn, approval, org_id, resolved_by)
+    if approval["type"] == "feature_spec_build":
+        return _approve_feature_spec_build_approval(conn, approval, org_id, resolved_by)
     if approval["type"] in DOSSIER_GATE_TYPES:
         return _approve_dossier_gate(conn, approval, org_id, resolved_by, actor_user_id)
 
@@ -349,11 +383,13 @@ def reject_approval(
     if approval["status"] != "pending":
         raise ValueError(f"Approval {approval_id} is not pending (status={approval['status']})")
 
-    if approval["type"] == "code_correction_patch":
-        # No branch/PR exists yet at this stage — nothing to close on GitHub, just record it.
+    if approval["type"] in ("code_correction_patch", "feature_spec_build"):
+        # No branch/PR exists yet at this stage — nothing to close on GitHub, just record
+        # it. `feature_spec_build` shares this path with `code_correction_patch`: the
+        # generic fallthrough below assumes a `pr_url`, which neither type has yet.
         db.resolve_approval(conn, approval_id, status="rejected", reason=reason, resolved_by=resolved_by)
         if approval["run_id"]:
-            db.record_run_complete(conn, approval["run_id"], status="rejected", error=f"Patch rejected: {reason}")
+            db.record_run_complete(conn, approval["run_id"], status="rejected", error=f"Rejected: {reason}")
         return db.get_approval(conn, org_id, approval_id)
     if approval["type"] in DOSSIER_GATE_TYPES:
         dossier = db.get_dossier_by_run_id(conn, org_id, approval["run_id"]) if approval["run_id"] else None

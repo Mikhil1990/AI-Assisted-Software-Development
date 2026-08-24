@@ -3,10 +3,24 @@
 **Phase:** 2 — AI-Powered Specs & Code Generation
 **Case:** 4 — the approval half the wedge deliberately skipped
 **Depends on:** [01-feature-planning-agent](../01-feature-planning-agent/spec-plan.md), [phase-b/03-approval-inbox](../../phase-b/03-approval-inbox/spec-plan.md)
-**Status:** ❌ Not built — forward spec; the inbox it would extend does exist
+**Status:** decisions closed 2026-08-24; tasks 01–03 done 2026-08-24 — spec feature-complete
 
 **Where this screen goes:** [phase-d/04](../../phase-d/04-workspace-shell-and-navigation/spec-plan.md)'s
-extension rule — a `feature_spec` approval type in **Inbox**, not a fifth top-level location.
+extension rule — a `feature_spec_build` approval type in **Inbox**, not a fifth top-level location.
+
+---
+
+## ⚠️ Start here — how to run this spec
+
+**Do not implement from this page.** It is the contract. The work is in
+[`tasks/`](tasks/), in order, and **each task file opens with its own
+"Before you start" block naming what to settle before the first edit.** Read that block first.
+
+| Order | Task | Settle before starting |
+|---|---|---|
+| 1 | [01 — `feature_spec_build` Approval Type](tasks/01-feature-spec-approval-type.md) | ✅ **Done 2026-08-24.** `FeatureSpecBuildApproval` model, `create_feature_spec_build_approval` (both backends + `db.py` router), created unconditionally by `cmd_plan` on a `planned` result, verified against a live `agent-cli plan` run |
+| 2 | [02 — Approve Triggers the Build](tasks/02-approve-triggers-build.md) | ✅ **Done 2026-08-24.** `_approve_feature_spec_build_approval` submits via `enqueue_job("build", ...)`, matching ADR 0024's call shape; `approvals.job_id` added (migration `0011`); reject given its own no-PR branch (shared with `code_correction_patch`) since the task file's claim that reject "already works generically" was stale — the generic fallthrough assumes a `pr_url`, which this type doesn't have |
+| 3 | [03 — Spec Renderer, Approve/Reject Only](tasks/03-spec-renderer.md) | ✅ **Done 2026-08-24.** `Approvals.tsx` renders `spec_markdown` and `task_file_content` inline for `feature_spec_build`; no edit affordance; the inbox route is already gated by `App.tsx`'s identity boot (401 → sign-in), so no separate auth change was needed |
 
 ---
 
@@ -26,11 +40,11 @@ agent run after approval. What is missing is an approval **type** for specs.
 
 | # | Requirement | Status | Notes |
 |---|---|---|---|
-| 1 | A `feature_spec` approval type | ❌ Not built | `approvals.type` is already free-text — additive, no schema reshape (same as `code_correction_patch` was) |
-| 2 | Render the spec plan + task file for review in the UI | ❌ Not built | The inbox already renders patch diffs inline; this is a second renderer |
-| 3 | Approve → trigger the build | ❌ Not built | The resume-on-approve mechanism already exists in `agent_monitoring/api.py` for patch approvals |
+| 1 | A `feature_spec_build` approval type | ❌ Not built | `approvals.type` is already free-text — additive, no schema reshape (same as `code_correction_patch` was) |
+| 2 | Render the spec plan + task file for review in the UI | ✅ Built (task 03, 2026-08-24) | `Approvals.tsx` renders `spec_markdown` and `task_file_content` alongside the existing patch-diff renderer |
+| 3 | Approve → trigger the build | ✅ Built (task 02, 2026-08-24) | The resume-on-approve mechanism already exists in `agent_monitoring/api.py` for patch approvals |
 | 4 | Reject with a reason | — | Already built generically for every approval type |
-| 5 | Edit-before-approve | ❌ Not built | The genuinely new capability — no approval type today is editable |
+| 5 | Edit-before-approve | ❌ Out of v1 scope | Deferred to v2 per Verified Decision 3 — not a gap |
 | 6 | Notification to the approver | 🟡 Partial | Slack incoming-webhook nudge exists for new approvals; no routing/targeting |
 | 7 | RBAC — a PM approves specs, not patches | ❌ Not built | See [phase-b/10](../../phase-b/10-governance-and-rbac/spec-plan.md); there are no roles at all today |
 
@@ -40,17 +54,19 @@ agent run after approval. What is missing is an approval **type** for specs.
 
 The approval machinery this extends is fully built. The `code_correction_patch` type is the
 precedent to copy **exactly**; a second resume path is the regression this spec must avoid.
+**Updated during implementation (2026-08-24)** — line numbers below drift, read the functions
+fresh; call shapes now carry `org_id`/`resolved_by`/`actor_user_id` per phase-d/01's auth model.
 
 | Concern | Existing module | What you call |
 |---|---|---|
-| Create an approval carrying a payload | `agent_monitoring/db_sqlite.py:210` | `create_patch_approval(conn, run_id, patch_data_json)` — copy this shape for a new typed creator |
-| Create a plain approval | `agent_monitoring/db_sqlite.py:197` | `create_approval(conn, run_id, type_, pr_url)` — `type_` is free text, so a new type is additive |
-| Approve dispatch | `agent_monitoring/api.py:115` | `approve_approval(conn, approval_id)` — branches on `approval["type"]`; add a branch, do not add a route |
-| Type-specific resume | `agent_monitoring/api.py:82` | `_approve_patch_approval(conn, approval)` — the template: parse `patch_data`, act, resolve, chain |
-| Reject with reason | `agent_monitoring/api.py:133` | `reject_approval(conn, approval_id, reason)` — already generic across all types |
-| Resolve | `agent_monitoring/db_sqlite.py:243` | `resolve_approval(conn, approval_id, status, reason=None)` |
-| Notify | `agent_monitoring/notifications.py:21` | `notify_approval_created(type, run_id, pr_url=...)` |
-| Rules source | `agent_core/context/codebase_map.py:154` | `ProductRules(rules_path)`; `extract_rules_for_files(files)` |
+| Create an approval carrying a payload | `agent_monitoring/db_sqlite.py`, `db_postgres.py` | `create_patch_approval(conn, run_id, patch_data_json)` — copy this shape for a new typed creator |
+| Create a plain approval | same | `create_approval(conn, run_id, type_, pr_url, persona=None)` — `type_` is free text, so a new type is additive |
+| Approve dispatch | `agent_monitoring/api.py` | `approve_approval(conn, org_id, approval_id, resolved_by, actor_user_id=None)` — branches on `approval["type"]`; add a branch, do not add a route |
+| Type-specific resume | `agent_monitoring/api.py` | `_approve_patch_approval(conn, approval, org_id, resolved_by)` — the template: parse `patch_data`, act, resolve, chain |
+| Reject with reason | `agent_monitoring/api.py` | `reject_approval(conn, org_id, approval_id, reason, resolved_by, actor_user_id=None)` — already generic across all types |
+| Resolve | `agent_monitoring/db_sqlite.py`, `db_postgres.py` | `resolve_approval(conn, approval_id, status, reason=None, resolved_by=None)` |
+| Notify | `agent_monitoring/notifications.py` | `notify_approval_created(approval_type, run_id, pr_url="", detail="", conn=None, org_id=None, approval_id=None)` |
+| Rules source | `agent_core/context/codebase_map.py` | `ProductRules(rules_path)`; `extract_rules_for_files(files)` |
 
 **The resume pattern, from `_approve_patch_approval`:** the approval row carries everything
 needed to finish the work in `patch_data` (a JSON blob). On approve, the handler deserializes
@@ -58,10 +74,16 @@ it, performs the action, then either `resolve_approval(status="approved")` **and
 next approval**, or `resolve_approval(status="<failure>")` with a reason. No live `ContextBus`
 is required — this is what makes approvals survive a process restart. Preserve that property.
 
-**Schema note:** `approvals` has columns `id, run_id, type, status, pr_url, reason,
-patch_data, created_at, resolved_at` — and **no `tenant_id`**. Any per-tenant behaviour here
-needs that column added to both backends first (see the correction noted in
-[phase-1/08](../../phase-1/08-multi-tenant-registry/spec-plan.md)).
+**Schema note:** `approvals` has columns `id, run_id, type, status, pr_url, reason, patch_data,
+created_at, resolved_at, tenant_id` (added by revision `0003`) and `persona` (added by revision
+`0007`, ADR 0022). No `job_id` column — Task 02 adds one via Alembic migration.
+
+**Type-collision warning, found during implementation:** `"feature_spec"` is already used by
+`DOSSIER_GATE_TYPES` (`agent_monitoring/api.py`) for the Feature Dossier's PM ratification gate
+on section 03 (`_open_dossier_scope_and_spec_gates`, ADR 0022) — same persona
+(`product_manager`), a completely different mechanism. This spec's type is
+**`feature_spec_build`**. Grep for `"feature_spec"` before adding any new approval type near this
+one to confirm the collision hasn't crept back.
 
 ---
 
@@ -69,7 +91,7 @@ needs that column added to both backends first (see the correction noted in
 
 ```
 Feature Planning completes
-  → create approval { type: "feature_spec", run_id, spec artifacts }
+  → create approval { type: "feature_spec_build", run_id, spec artifacts }
   → PM opens the inbox, reads spec + task file
   → Approve → apply the same resume pattern patch approvals use → agent-cli build
   → Reject  → reason captured, run marked rejected, nothing built
@@ -116,12 +138,13 @@ approval rather than merging steps.
 
 ## Risks & Open Questions
 
-- **Auth is the real blocker.** The dashboard has none and binds to localhost; a PM approving
-  from their own machine requires the same auth work that blocks
-  [ADR 0012](../../../../decisions/0012-hosted-webhook-path-gets-a-dashboard-hitl-gate.md).
-- Edit-before-approve introduces a second author for an artifact the agent will consume —
-  the task-file contract has no schema to validate an edited version against.
-- Approval fatigue: adding a second mandatory human gate to a loop that already has one.
+- **Resolved:** auth was the real blocker; [phase-d/01](../../phase-d/01-accounts-orgs-and-repo-connections/spec-plan.md)
+  and [ADR 0020](../../../../decisions/0020-web-session-is-a-cookie-ide-uses-a-revocable-pat.md)
+  close it (see Verified Decisions #1).
+- **Deferred, not a v1 risk:** edit-before-approve (and the validation story it would need) is out
+  of v1 scope (see Verified Decisions #3–4).
+- **Resolved:** approval fatigue is not a v1 risk — the two gates are for different personas at
+  different pipeline stages (see Verified Decisions #5).
 
 ---
 
@@ -149,39 +172,54 @@ approval that reads `approved` when nothing happened is worse than an error.
 
 ---
 
-## Payload Shape (`type = "feature_spec"`)
+## Payload Shape (`type = "feature_spec_build"`)
 
-Stored as JSON in `approvals.patch_data`:
+**Corrected against the built code** (`FeaturePlanResult` in `context_bus.py`, `cmd_plan`/
+`cmd_build` in `cli.py`): Feature Planning produces exactly **one** task file, not an array, and
+`agent-cli build` takes `--task-file <path>` — there is no `--spec` flag. **The type is
+`feature_spec_build`, not `feature_spec`** — that string was already taken by the Feature
+Dossier's PM ratification gate on section 03 (`DOSSIER_GATE_TYPES` in `agent_monitoring/api.py`,
+ADR 0022) by the time this spec was implemented; same persona, unrelated mechanism, discovered
+and fixed during the same implementation session that wrote this section. Stored as JSON in
+`approvals.patch_data`:
 
 ```json
 {
   "spec_markdown": "# Spec Plan: ...",
-  "task_files": [{"path": "tasks/01-....md", "content": "..."}],
+  "task_file_content": "## Task File\n...",
   "repo_root": "/srv/eshop",
   "request_summary": "Add saved-cart expiry",
-  "build_argv": ["--repo-path", "/srv/eshop", "--spec", "..."]
+  "build_argv_extra": ["--repo-path", "/srv/eshop"]
 }
 ```
 
-`build_argv` is the key field: on approve, the handler submits
-`enqueue_job("build", build_argv, tenant_id)` rather than shelling out synchronously — an
-approval handler must not block the HTTP request on a full build. This differs deliberately
-from `_approve_patch_approval`, which runs inline because applying a patch is fast.
+`build_argv_extra` deliberately excludes `--task-file`: the path it would point to
+(`<repo_root>/feature-plans/task.md`, from `cmd_plan`'s `--output-dir` default) can't be trusted
+to still hold this exact content by approval time — another `plan` run could have overwritten it,
+or a human could have edited the file on disk. On approve (Task 02), the handler writes the
+approval's stored `task_file_content` fresh to a dedicated path
+(`<repo_root>/feature-plans/approved/<approval_id>.md`), prepends `--task-file <that path>` to
+`build_argv_extra`, and submits the result via `enqueue_job("build", build_argv, org_id)` — an
+approval handler must not block the HTTP request on a full build. This differs deliberately from
+`_approve_patch_approval`, which runs inline because applying a patch is fast.
 
 ---
 
 ## Decisions Required Before Implementation
 
-**STOP.** Per [`99-execution-enforcement.md`](../../../99-execution-enforcement.md) — *"For
-ambiguous requests: respond with questions. Not code."* Ask the user; do not pick a default.
+None — see **Verified Decisions** below.
 
-| # | Decision | Options | Why it can't be defaulted |
+---
+
+## Verified Decisions
+
+| # | Decision | Answer | Basis |
 |---|---|---|---|
-| 1 | **Is auth in scope here, or a prerequisite?** | Build against the current localhost/no-auth model and accept a PM cannot use it; or block on auth | The spec calls auth *"the real blocker"*. Building the type without auth is buildable and useless for the stated user; blocking means this ships nothing. This is a product call. **Narrowed 2026-08-23:** auth is now owned by [phase-d/01](../../phase-d/01-accounts-orgs-and-repo-connections/spec-plan.md), and [ADR 0014](../../../../decisions/0014-product-surfaces-as-one-platform-three-surfaces.md) sequences Phase D **ahead of Phase 2** — so "block on auth" now means "wait for a scheduled deliverable", not "wait indefinitely". The approval *screen* is also a view inside Phase D's Inbox location ([phase-d/04](../../phase-d/04-workspace-shell-and-navigation/spec-plan.md)), not a screen of its own |
-| 2 | **Inline build or enqueue?** | `enqueue_job("build", ...)`; or run inline like the patch handler | Enqueue is recommended above, but **nothing currently submits to the queue automatically** — this would be its first automatic submitter, which is a bigger commitment than it appears |
-| 3 | **Is edit-before-approve in v1?** | Yes (needs the `edited_payload` columns and a validation story); or approve/reject only | The spec calls it *"the genuinely new capability"*, and also notes the task-file contract *"has no schema to validate an edited version against"*. Shipping editing without validation lets a human hand the build agent a malformed spec |
-| 4 | **What validates an edited spec?** | JSON/markdown schema, agent re-read, or nothing | Follows from 3; unanswerable until 3 is |
-| 5 | **Approval fatigue** | Both the spec gate and the existing pre-apply patch gate; or make one conditional | The loop already has one mandatory human gate; this adds a second. The [HITL decision model](../../../../product/hitl-decision-model.md) defines who approves what but not how many gates one change crosses |
+| 1 | Is auth in scope here, or a prerequisite? | **In scope — require it.** The screen requires an authenticated session; no localhost/no-auth fallback. | [phase-d/01](../../phase-d/01-accounts-orgs-and-repo-connections/spec-plan.md) (accounts/orgs/auth) shipped 2026-08-23; [ADR 0020](../../../../decisions/0020-web-session-is-a-cookie-ide-uses-a-revocable-pat.md) defines the cookie-session model the dashboard now has. The spec's "real blocker" is resolved — Success Criteria item 4 ("the approver is authenticated") is now buildable, not aspirational. |
+| 2 | Inline build or enqueue? | **`enqueue_job("build", build_argv, tenant_id)`**, per the spec's own Payload Shape section. | [ADR 0024](../../../../decisions/0024-ticketing-webhook-is-first-auto-submitter-to-job-queue.md) (2026-08-24) already established this pattern for auto-submission from a webhook context — this spec is a second caller of the same mechanism, not a new commitment. |
+| 3 | Is edit-before-approve in v1? | **No — approve/reject only.** Ships the smaller surface that matches `code_correction_patch` exactly. | User decision, 2026-08-24. Editing (new `edited_at`/`edited_payload` columns, a `PATCH /api/approvals/{id}/payload` route, and a validation story) is deferred to v2. |
+| 4 | What validates an edited spec? | **Moot for v1** — falls away with Decision 3, not defaulted. Re-open when editing is scheduled. | Follows from 3. |
+| 5 | Approval fatigue — one gate or two? | **Two separate, unconditional gates.** The spec-approval gate (PM, after planning) and the patch-approval gate (Developer, after build) both stand. | [HITL decision model](../../../../product/hitl-decision-model.md) rows 4 and 8 already treat these as different personas at different pipeline stages, not one person double-gated — confirmed by user, 2026-08-24. |
 
 ---
 
@@ -196,15 +234,21 @@ ambiguous requests: respond with questions. Not code."* Ask the user; do not pic
 
 ## Success Criteria
 
-- [ ] A generated spec appears as a pending approval
-- [ ] Approving it starts the build without a CLI invocation
-- [ ] Rejecting it captures a reason and builds nothing
-- [ ] The approver is authenticated
+- [x] A generated spec appears as a pending approval
+- [x] Approving it starts the build without a CLI invocation
+- [x] Rejecting it captures a reason and builds nothing
+- [x] The approver is authenticated
 
 ---
 
 ## Review Notes
 
-Nothing to review yet. When picked up: the review question is whether this reuses the
-patch-approval resume machinery or grows a parallel one — a second resume path would be the
-regression.
+**Task 03 (2026-08-24):** the inbox route (`/orgs/:orgId/approvals`) was already gated by
+`App.tsx`'s identity boot — every route waits on `fetchMe()` and renders `SignInScreen` on a 401
+before any route content mounts, and `GET /api/approvals` already requires `get_identity`. No
+separate auth change was needed for this task's Step 2; verified by reading the existing code, not
+a live unauthenticated request (same sandbox limitation noted in phase-d/05's task 02 entries — no
+listening port available in this environment). The review question from task 01/02 (does this
+reuse the patch-approval resume machinery, or grow a parallel one) was answered in task 02: yes,
+`_approve_feature_spec_build_approval` is a sibling branch, not a parallel mechanism — no
+regression there.

@@ -11,7 +11,7 @@ import tempfile
 from pathlib import Path
 from typing import List, Tuple
 
-from agent_core.context.context_bus import ContextBus
+from agent_core.context.context_bus import ContextBus, FeatureSpecBuildApproval
 from agent_core.models.providers import create_config_from_dict
 from agent_core.agents.product_understanding import ProductUnderstandingAgent
 from agent_core.agents.change_impact import ChangeImpactAnalysisAgent
@@ -739,6 +739,39 @@ def cmd_plan(args: argparse.Namespace) -> int:
                     print(f"Warning: could not write the spec back to {args.ticket_key}: {exc}", file=sys.stderr)
             else:
                 logger.warning("No write-back client for ticket provider '%s'; skipping.", args.ticket_provider)
+
+        # phase-2/04: a PM approves the generated spec before Feature Build ever runs.
+        # `feature_spec_build` approval created unconditionally on a successful plan,
+        # mirroring cmd_build's unconditional `feature_build_pr` creation below. Named
+        # `feature_spec_build`, not `feature_spec` — that string is already
+        # _open_dossier_scope_and_spec_gates' PM ratification gate on dossier section 03
+        # (ADR 0022); same persona, different mechanism, would silently misroute if reused.
+        # build_argv_extra excludes --task-file deliberately — task.md on disk can't be
+        # trusted to still hold this exact content by approval time; the approve handler
+        # (Task 02) writes task_file_text fresh instead.
+        spec_approval = FeatureSpecBuildApproval(
+            spec_markdown=result.spec_plan,
+            task_file_content=task_file_text,
+            repo_root=str(repo_root),
+            request_summary=feature_request.strip().splitlines()[0][:200] if feature_request.strip() else "",
+            build_argv_extra=["--repo-path", str(repo_root)],
+        )
+        from agent_monitoring.notifications import notify_approval_created
+
+        conn = monitoring_db.get_connection()
+        try:
+            approval_id = monitoring_db.create_feature_spec_build_approval(
+                conn, run_record.run_id, spec_approval.model_dump_json()
+            )
+            notify_approval_created(
+                "feature_spec_build",
+                run_record.run_id,
+                conn=conn,
+                org_id=run_record.tenant_id,
+                approval_id=approval_id,
+            )
+        finally:
+            conn.close()
     except Exception as exc:
         finish_run_record(run_record.run_id, status="failed", context=context, error=str(exc))
         raise

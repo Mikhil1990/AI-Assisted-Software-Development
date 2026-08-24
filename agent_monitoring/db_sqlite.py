@@ -296,6 +296,26 @@ def create_patch_approval(conn: sqlite3.Connection, run_id: str, patch_data_json
     return approval_id
 
 
+def create_feature_spec_build_approval(conn: sqlite3.Connection, run_id: str, spec_json: str) -> str:
+    """Create a `type='feature_spec_build'` approval gating an approve-triggers-build step: a
+    PM reviews the generated spec + task file and approves before Feature Build ever runs.
+    Named `feature_spec_build`, not `feature_spec` — that string is already
+    `DOSSIER_GATE_TYPES`' PM ratification gate on dossier section 03 (ADR 0022); reusing it
+    would collide. `spec_json` is a `FeatureSpecBuildApproval.model_dump_json()` blob —
+    everything Task 02's approve handler needs to resume without a live ContextBus (see
+    agent_core.context.context_bus.FeatureSpecBuildApproval)."""
+    approval_id = str(uuid.uuid4())
+    conn.execute(
+        """
+        INSERT INTO approvals (id, run_id, type, status, pr_url, reason, patch_data, created_at, resolved_at, tenant_id, persona)
+        VALUES (?, ?, 'feature_spec_build', 'pending', NULL, NULL, ?, ?, NULL, ?, 'product_manager')
+        """,
+        (approval_id, run_id, spec_json, _now(), _run_tenant_id(conn, run_id)),
+    )
+    conn.commit()
+    return approval_id
+
+
 def list_approvals(conn: sqlite3.Connection, org_id: str, status: Optional[str] = None) -> List[dict]:
     if status:
         rows = conn.execute(
@@ -322,10 +342,11 @@ def resolve_approval(
     status: str,
     reason: Optional[str] = None,
     resolved_by: Optional[str] = None,
+    job_id: Optional[str] = None,
 ) -> None:
     conn.execute(
-        "UPDATE approvals SET status = ?, reason = ?, resolved_at = ?, resolved_by = ? WHERE id = ?",
-        (status, reason, _now(), resolved_by, approval_id),
+        "UPDATE approvals SET status = ?, reason = ?, resolved_at = ?, resolved_by = ?, job_id = ? WHERE id = ?",
+        (status, reason, _now(), resolved_by, job_id, approval_id),
     )
     conn.commit()
 

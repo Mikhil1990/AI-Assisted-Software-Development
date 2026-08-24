@@ -189,6 +189,10 @@
   }
 
   /* ---- early-access modal ---- */
+  /* Recipient is obfuscated so it is never shown on the page or as plain text in source. */
+  const inbox = () =>
+    atob("bWlraGlsLnNoZXR0eUB2eW9tZ3JpZC5jb20=");
+
   const modal = document.getElementById("access-modal");
   if (modal) {
     const firstInput = modal.querySelector("input");
@@ -236,33 +240,9 @@
           message || "(no message)",
         ].filter((l) => l !== null).join("\n");
         window.location.href =
-          `mailto:mikhil.shetty@vyomgrid.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+          `mailto:${inbox()}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
         closeModal();
       });
     }
   }
-
-  /* ---- copy-to-clipboard email ---- */
-  document.querySelectorAll("[data-copy]").forEach((btn) => {
-    const original = btn.textContent;
-    btn.addEventListener("click", async () => {
-      const text = btn.dataset.copy;
-      try {
-        await navigator.clipboard.writeText(text);
-      } catch {
-        const ta = document.createElement("textarea");
-        ta.value = text;
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand("copy");
-        ta.remove();
-      }
-      btn.classList.add("copied");
-      btn.textContent = "Copied!";
-      setTimeout(() => {
-        btn.classList.remove("copied");
-        btn.textContent = original;
-      }, 1600);
-    });
-  });
 })();

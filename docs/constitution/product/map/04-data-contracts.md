@@ -45,7 +45,7 @@ snapshots and the SPA's run-detail view.
 | `FeatureBuildResult.status` | `no_patch_proposed` · `dry_run` · `apply_failed` · `tests_failed` · `proposed` |
 | `FeaturePlanResult.status` | `needs_clarification` · `planned` |
 | `runs.status` | `running` · `succeeded` · `failed` · `rejected` |
-| `approvals.status` | `pending` · `approved` · `rejected` · `apply_failed` |
+| `approvals.status` | `pending` · `approved` · `rejected` · `apply_failed` · `enqueue_failed` (phase-2/04 task 02 — `_approve_feature_spec_build_approval`'s failure status when `enqueue_job` raises; distinct from `apply_failed`, which is `code_correction_patch`'s own failure status) |
 | `jobs.status` | `queued` · `running` · `paused` · `cancel_requested` · `timed_out` · `succeeded` · `failed` · `cancelled` |
 | `db.list_activity`'s `unified_status` (phase-d/05 task 01) | `queued` · `running` · `waiting_on_human` · `paused` · `succeeded` · `failed` · `cancelled` · `rejected` — collapses `jobs.status`/`runs.status` above into one vocabulary for `GET /api/activity`; `cancel_requested`/`timed_out` fold into `running`/`failed` respectively (a caller never needs the job-side transient distinction), and `waiting_on_human` is derived (a `running` run with an unresolved `approvals` row), not stored anywhere |
 
@@ -98,11 +98,19 @@ resolving `identity.email` — continues to be the record of *who* resolved a ga
 including the four persona-labeled ones below; no separate `decided_by` column was added, per
 phase-d/06 task 02's Before-you-start #2) · `persona` (added by revision `0007`, nullable text,
 [ADR 0022](../../../decisions/0022-feature-dossier-ratification-narrows-r3-for-onboarding-first-run.md) —
-populated only on `code_correction_pr` (`tech_lead`) and the three dossier gate types
+populated only on `code_correction_pr` (`tech_lead`), the three dossier gate types
 `feature_scope`/`feature_spec`/`test_coverage` (`business_stakeholder`/`product_manager`/
-`qa_test_owner`); `NULL` on every other type) · `tenant_id` (added by revision `0003`, `NOT NULL`,
+`qa_test_owner`), and `feature_spec_build` (`product_manager`, phase-2/04, task 01 done
+2026-08-24 — **not** the same type as the dossier's `feature_spec`, despite the identical
+persona; see §4's `feature_spec_build` payload note); `NULL` on every other type) · `tenant_id`
+(added by revision `0003`, `NOT NULL`,
 backfilled from the parent run — set at insert time by `create_approval`/`create_patch_approval`,
 which look up the run's `tenant_id` themselves rather than taking it as a caller-supplied argument)
+· `job_id` (added by revision `0011`, nullable text, phase-2/04 task 02 — the `jobs.job_id` a
+`feature_spec_build` approval's build was submitted as; `resolve_approval` accepts it as an
+optional kwarg, both backends mirrored; `NULL` for every other type today, since
+`code_correction_patch` still acts inline via `apply_and_propose_patch` rather than through
+`enqueue_job`)
 
 **`dossiers`** (added by revision `0007`, phase-d/06 task 02, D5) — `id` PK · `tenant_id`
 (`NOT NULL`) · `repo_connection_id` → `repo_connections` · `pr_url` (nullable) · `status`
@@ -288,6 +296,22 @@ The JSON that lets `_approve_patch_approval` finish a run started by a different
 
 Its keys are read positionally into `apply_and_propose_patch(**)`. **Renaming a key here breaks
 approvals already sitting in the inbox** — old rows carry the old shape. Treat it as versioned data.
+
+**`type='feature_spec_build'` payload** (phase-2/04 task 01, 2026-08-24) — a second, unrelated
+shape in the same free-text `patch_data` column, `FeatureSpecBuildApproval.model_dump_json()`
+(`agent_core/context/context_bus.py`), created by `cmd_plan` on every successful plan:
+
+```json
+{"spec_markdown": "...", "task_file_content": "...", "repo_root": "...",
+ "request_summary": "...", "build_argv_extra": ["--repo-path", "..."]}
+```
+
+Deliberately excludes `--task-file` from `build_argv_extra` — the on-disk `task.md` can't be
+trusted to still hold this exact content by approval time (another `plan` run, or a human edit,
+could overwrite it). Task 02 (not yet built) writes `task_file_content` fresh at approve time and
+prepends `--task-file <that path>` before calling `enqueue_job("build", ...)`. **Type is
+`feature_spec_build`, not `feature_spec`** — see §3's `approvals.persona` note below for the
+collision this avoided.
 
 ---
 

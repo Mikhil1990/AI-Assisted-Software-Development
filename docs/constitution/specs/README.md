@@ -167,7 +167,7 @@ Pulled forward into the wedge, scoped deliberately narrower than the original Sa
 | 01 | [Feature Planning Agent](phase-2/01-feature-planning-agent/spec-plan.md) | ✅ Built — plain-language / document input |
 | 02 | [Feature Build Agent](phase-2/02-feature-build-agent/spec-plan.md) | ✅ Built — draft PR only, never merges |
 | 03 | [Ticketing Intake](phase-2/03-ticketing-intake/spec-plan.md) | ✅ Built — ADO Boards only; not wired to a deployed HTTP endpoint |
-| 04 | [Spec Approval UI](phase-2/04-spec-approval-ui/spec-plan.md) | ❌ Not built — the approval half; blocked on auth |
+| 04 | [Spec Approval UI](phase-2/04-spec-approval-ui/spec-plan.md) | ✅ Feature-complete 2026-08-24 — `feature_spec_build` approval type, approve-triggers-build via `enqueue_job`, inline spec/task-file renderer, approve/reject only |
 
 ## Phase 3 — Production Diagnostics & Remediation (Cases 3, 8, 9)
 
@@ -199,7 +199,7 @@ Recorded here because each is a single cause behind several specs' ❌ rows:
 
 | Gap | Blocks |
 |-----|--------|
-| **No dashboard authentication** | phase-b/10, phase-b/02, phase-2/04, [ADR 0012](../../decisions/0012-hosted-webhook-path-gets-a-dashboard-hitl-gate.md)'s hosted HITL gate, any remote or multi-user use — **owned by [phase-d/01](phase-d/01-accounts-orgs-and-repo-connections/spec-plan.md)** as of 2026-08-23 |
+| **No dashboard authentication** | phase-b/10, phase-b/02, [ADR 0012](../../decisions/0012-hosted-webhook-path-gets-a-dashboard-hitl-gate.md)'s hosted HITL gate, any remote or multi-user use — **built by [phase-d/01](phase-d/01-accounts-orgs-and-repo-connections/spec-plan.md)** 2026-08-23; phase-2/04 no longer blocked (its decisions build against it, see [status/direction-wedge.md](../../status/direction-wedge.md)) |
 | **Nothing submits to the job queue** | phase-4/03, phase-1/07 (webhooks still run synchronously), phase-3/03, phase-d/05 (a fleet view over a queue nobody enqueues into is empty) |
 | **No live end-to-end run against a real repo + real model** | phase-0/01, phase-0/06, phase-1/03, phase-2/01, phase-2/02 |
 | **No automatic eval gate** | phase-b/05, phase-b/11 — prompt changes ship unverified |

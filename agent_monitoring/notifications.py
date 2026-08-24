@@ -29,6 +29,7 @@ logger = logging.getLogger(__name__)
 _LABELS = {
     "code_correction_pr": "Code Correction PR ready for review",
     "code_correction_patch": "Code Correction patch awaiting pre-apply approval",
+    "feature_spec_build": "Feature spec awaiting PM approval before build",
 }
 
 _DEFAULT_FREQUENCY = {

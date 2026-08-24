@@ -11,6 +11,7 @@ function ApprovalCard({ approval, onResolved }: { approval: Approval; onResolved
   const [error, setError] = useState<string | null>(null);
 
   const isPatch = approval.type === "code_correction_patch";
+  const isFeatureSpecBuild = approval.type === "feature_spec_build";
   let patch = "";
   let explanation = "";
   if (isPatch && approval.patch_data) {
@@ -20,6 +21,22 @@ function ApprovalCard({ approval, onResolved }: { approval: Approval; onResolved
       explanation = data.explanation ?? "";
     } catch {
       // patch_data wasn't valid JSON — leave the diff viewer empty rather than crash
+    }
+  }
+
+  let specMarkdown = "";
+  let taskFileContent = "";
+  let requestSummary = "";
+  let repoRoot = "";
+  if (isFeatureSpecBuild && approval.patch_data) {
+    try {
+      const data = JSON.parse(approval.patch_data);
+      specMarkdown = data.spec_markdown ?? "";
+      taskFileContent = data.task_file_content ?? "";
+      requestSummary = data.request_summary ?? "";
+      repoRoot = data.repo_root ?? "";
+    } catch {
+      // patch_data wasn't valid JSON — leave the spec viewer empty rather than crash
     }
   }
 
@@ -56,7 +73,13 @@ function ApprovalCard({ approval, onResolved }: { approval: Approval; onResolved
   return (
     <div id={`run-${approval.run_id}`} className="card approval-card">
       <div>
-        <strong>{isPatch ? "Patch pending pre-apply approval" : "PR pending merge approval"}</strong>
+        <strong>
+          {isPatch
+            ? "Patch pending pre-apply approval"
+            : isFeatureSpecBuild
+              ? "Spec pending approval to build"
+              : "PR pending merge approval"}
+        </strong>
         <span style={{ color: "var(--text-muted)", marginLeft: 8, fontSize: 13 }}>
           run {approval.run_id} · created {new Date(approval.created_at).toLocaleString()}
         </span>
@@ -73,6 +96,27 @@ function ApprovalCard({ approval, onResolved }: { approval: Approval; onResolved
       {explanation && <p>{explanation}</p>}
       {patch && <pre className="report">{patch}</pre>}
 
+      {isFeatureSpecBuild && (
+        <div className="feature-spec-build">
+          {requestSummary && <p>{requestSummary}</p>}
+          {repoRoot && (
+            <p style={{ color: "var(--text-muted)", fontSize: 13 }}>repo: {repoRoot}</p>
+          )}
+          {specMarkdown && (
+            <>
+              <h3>Spec</h3>
+              <pre className="report">{specMarkdown}</pre>
+            </>
+          )}
+          {taskFileContent && (
+            <>
+              <h3>Task file</h3>
+              <pre className="report">{taskFileContent}</pre>
+            </>
+          )}
+        </div>
+      )}
+
       {approval.resolved_at && (
         <p style={{ color: "var(--text-muted)", fontSize: 13 }}>
           Resolved {new Date(approval.resolved_at).toLocaleString()} by{" "}
@@ -84,7 +128,7 @@ function ApprovalCard({ approval, onResolved }: { approval: Approval; onResolved
 
       <div className="approval-actions">
         <button className="approve" disabled={busy} onClick={handleApprove}>
-          {isPatch ? "Approve & apply" : "Approve & merge"}
+          {isPatch ? "Approve & apply" : isFeatureSpecBuild ? "Approve & build" : "Approve & merge"}
         </button>
         <input
           type="text"

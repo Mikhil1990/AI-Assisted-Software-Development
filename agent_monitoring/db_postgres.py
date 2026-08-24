@@ -321,6 +321,23 @@ def create_patch_approval(conn, run_id: str, patch_data_json: str) -> str:
     return approval_id
 
 
+def create_feature_spec_build_approval(conn, run_id: str, spec_json: str) -> str:
+    """Create a `type='feature_spec_build'` approval — see db_sqlite.py's version of this
+    function for the full rationale, unchanged here."""
+    approval_id = str(uuid.uuid4())
+    tenant_id = _run_tenant_id(conn, run_id)
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO approvals (id, run_id, type, status, pr_url, reason, patch_data, created_at, resolved_at, tenant_id, persona)
+            VALUES (%s, %s, 'feature_spec_build', 'pending', NULL, NULL, %s, %s, NULL, %s, 'product_manager')
+            """,
+            (approval_id, run_id, spec_json, _now(), tenant_id),
+        )
+    conn.commit()
+    return approval_id
+
+
 def list_approvals(conn, org_id: str, status: Optional[str] = None) -> List[dict]:
     with conn.cursor() as cur:
         if status:
@@ -351,11 +368,12 @@ def resolve_approval(
     status: str,
     reason: Optional[str] = None,
     resolved_by: Optional[str] = None,
+    job_id: Optional[str] = None,
 ) -> None:
     with conn.cursor() as cur:
         cur.execute(
-            "UPDATE approvals SET status = %s, reason = %s, resolved_at = %s, resolved_by = %s WHERE id = %s",
-            (status, reason, _now(), resolved_by, approval_id),
+            "UPDATE approvals SET status = %s, reason = %s, resolved_at = %s, resolved_by = %s, job_id = %s WHERE id = %s",
+            (status, reason, _now(), resolved_by, job_id, approval_id),
         )
     conn.commit()
 

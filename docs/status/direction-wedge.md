@@ -481,3 +481,37 @@ The spec's three `tasks/` files existed from an earlier draft but still branched
 decisions ("only if Decision 3...") — rewritten in place against the resolved text in the same
 session; no decision was silently defaulted. Spec status flipped to *decisions closed 2026-08-24;
 ready to schedule*.
+
+### Phase 2 spec 04 (Spec Approval UI) decisions closed (2026-08-24)
+
+[04 — Spec Approval UI](../constitution/specs/phase-2/04-spec-approval-ui/spec-plan.md) is now
+decision-complete. All five open rows closed without a new ADR — each either applies an
+already-decided root or is a spec-local scope call: **D1** (auth in scope) — **yes, required**;
+resolved by [phase-d/01](../constitution/specs/phase-d/01-accounts-orgs-and-repo-connections/spec-plan.md)
+shipping 2026-08-23 and [ADR 0020](../decisions/0020-web-session-is-a-cookie-ide-uses-a-revocable-pat.md)'s
+cookie-session model — the spec's own "real blocker" is gone. **D2** (inline vs. enqueue) —
+**`enqueue_job`**, now de-risked by [ADR 0024](../decisions/0024-ticketing-webhook-is-first-auto-submitter-to-job-queue.md)
+(same session, phase-2/03) establishing the pattern a day earlier. **D3** (edit-before-approve in
+v1) — **no**, approve/reject only; ships the smaller surface matching `code_correction_patch`
+exactly, defers editing (and its validation story) to v2. **D4** (edit validation) — moot,
+falls away with D3. **D5** (approval fatigue — one gate or two) — **two, unconditional**; the
+[HITL decision model](../product/hitl-decision-model.md)'s rows 4 (PM, after planning) and 8
+(Developer, after build) were already different personas at different stages, not one person
+double-gated. Three `tasks/` files rewritten against the resolved text (task 03 renamed from
+`03-spec-renderer-and-editing.md` to `03-spec-renderer.md` since editing is out of scope). Spec
+status flipped to *decisions closed 2026-08-24; ready to schedule*.
+
+### Phase 2 spec 04 (Spec Approval UI) feature-complete (2026-08-24)
+
+Task 03 (spec/task-file renderer, approve/reject only) implemented, closing out
+[04 — Spec Approval UI](../constitution/specs/phase-2/04-spec-approval-ui/spec-plan.md): all three
+task files done, all Success Criteria met. `Approvals.tsx` gained a `feature_spec_build` branch
+rendering `spec_markdown`/`task_file_content` inline, alongside the existing patch-diff branch; no
+edit affordance, no new endpoints. The inbox's auth gate needed no new code — `App.tsx`'s identity
+boot already blocks all route content behind a resolved session, and `GET /api/approvals` already
+requires `get_identity`. `uv run pytest` stayed at 122 passed; `tsc`/`vite build` clean. One
+verification gap, flagged rather than silently passed: the unauthenticated-request criterion was
+checked by reading the auth code, not a live unauthenticated request or browser session — this
+session's sandbox cannot bind a listening port (same limitation noted in phase-d/05's task 02
+entries). See [phase-2-implementation-log.md](phase-2-implementation-log.md)'s dated entry for the
+full evidence.
