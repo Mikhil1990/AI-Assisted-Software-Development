@@ -11,7 +11,7 @@ import tempfile
 from pathlib import Path
 from typing import List, Tuple
 
-from agent_core.context.context_bus import ContextBus, FeatureSpecBuildApproval
+from agent_core.context.context_bus import ContextBus, FeatureSpecBuildApproval, PolicyGuardrailCandidate
 from agent_core.models.providers import create_config_from_dict
 from agent_core.agents.product_understanding import ProductUnderstandingAgent
 from agent_core.agents.change_impact import ChangeImpactAnalysisAgent
@@ -22,6 +22,9 @@ from agent_core.agents.feature_build import FeatureBuildAgent
 from agent_core.agents.pr_review import PRReviewAgent
 from agent_core.agents.deployment import DeploymentAgent
 from agent_core.agents.onboarding import RepoOnboarder
+from agent_core.agents.audit import ArchitectureAuditAgent
+from agent_core.audit import run_deterministic_pass
+from agent_core.context.codebase_map import CodebaseMap
 from agent_core.integrations.github_pr import (
     fetch_pr_diff,
     parse_pr_url,
@@ -485,6 +488,105 @@ def cmd_impact(args: argparse.Namespace) -> int:
     except Exception as exc:
         finish_run_record(run_record.run_id, status="failed", context=context, error=str(exc))
         raise
+    finish_run_record(run_record.run_id, status="succeeded", context=context, report=report)
+
+    return 0
+
+
+def _format_audit_delta(findings: List[dict], previous: object) -> str:
+    """Delta view (Task 02 step 6): lead with new/resolved findings against the previous
+    `audit_reports` row of the same kind, not a full listing every time."""
+    current_files = {f["file"] for f in findings}
+    if previous is None:
+        return f"\n=== DELTA ===\n\nNo previous report of this kind — {len(current_files)} finding(s), all new."
+    previous_files = {f["file"] for f in json.loads(previous["findings_json"])}
+    new_files = sorted(current_files - previous_files)
+    resolved_files = sorted(previous_files - current_files)
+    if not new_files and not resolved_files:
+        return "\n=== DELTA ===\n\nNo change since the previous report of this kind."
+    lines = ["\n=== DELTA ==="]
+    lines.append(f"\nNew findings ({len(new_files)}):")
+    lines.extend(f"  - {f}" for f in new_files) if new_files else lines.append("  (none)")
+    lines.append(f"\nResolved findings ({len(resolved_files)}):")
+    lines.extend(f"  - {f}" for f in resolved_files) if resolved_files else lines.append("  (none)")
+    return "\n".join(lines)
+
+
+def cmd_audit(args: argparse.Namespace) -> int:
+    """Run the Compliance & Architecture Audit (Phase 4 spec 01): Task 01's deterministic
+    keystone/layering-concentration pass, then Task 02's LLM narration over the capped
+    candidates, persisted with a delta view against the previous report of the same kind.
+    Standalone `agent-cli` action (Verified Decision 6) — no scheduler dependency."""
+    repo_root = Path(args.repo_path).resolve()
+    map_path = repo_root / "codebase-map.json"
+    if not map_path.is_file():
+        print(f"Error: {map_path} not found. Generate the codebase map first.", file=sys.stderr)
+        return 1
+
+    codebase_map = CodebaseMap(map_path)
+    deterministic = run_deterministic_pass(codebase_map)
+    findings = [{"file": f.file, "degree": f.degree} for f in deterministic.findings]
+    kind = args.kind
+
+    if args.dry_run:
+        print("=== DRY RUN — ARCHITECTURE AUDIT ===")
+        print(f"Fingerprint: {deterministic.fingerprint}")
+        print(f"Findings ({len(findings)}):")
+        for f in findings:
+            print(f"  - {f['file']} (degree {f['degree']})")
+        return 0
+
+    config = load_config(repo_root, agent="audit")
+    if not config_has_credentials(config):
+        print("Error: LLM API key not found in environment or config files.", file=sys.stderr)
+        return 1
+
+    logger.info("Running Architecture Audit Agent...")
+    run_record = start_run_record(
+        tenant_id="local",
+        repo=repo_root.name,
+        pr_number=0,
+        action="audit",
+        initiated_by=_resolve_initiated_by(args, repo_root),
+    )
+    context = ContextBus(
+        audit_findings=findings,
+        metadata={"repo_root": str(repo_root)},
+    )
+    narrative = None
+    try:
+        try:
+            audit_client = build_llm_client(config)
+            audit_agent = ArchitectureAuditAgent(audit_client)
+            audit_agent.execute(context)
+            narrative = context.audit_narrative
+        except Exception as exc:
+            # Per Task 02 step 5: narrative is nullable — a failed LLM pass degrades the
+            # report, it does not lose it. The deterministic findings still get persisted.
+            logger.warning(f"LLM narration failed; persisting deterministic-only report: {exc}")
+
+        conn = monitoring_db.get_connection()
+        try:
+            previous = monitoring_db.get_latest_audit_report(conn, kind=kind)
+            monitoring_db.create_audit_report(
+                conn,
+                kind=kind,
+                findings_json=json.dumps(findings),
+                fingerprint=deterministic.fingerprint,
+                run_id=run_record.run_id,
+                narrative=narrative,
+            )
+        finally:
+            conn.close()
+    except Exception as exc:
+        finish_run_record(run_record.run_id, status="failed", context=context, error=str(exc))
+        raise
+
+    report = narrative or "(no narrative — LLM pass unavailable; deterministic findings only)"
+    print("\n=== ARCHITECTURE AUDIT REPORT ===\n")
+    print(report)
+    print(_format_audit_delta(findings, previous))
+
     finish_run_record(run_record.run_id, status="succeeded", context=context, report=report)
 
     return 0
@@ -984,6 +1086,57 @@ def cmd_apply_patch(args: argparse.Namespace) -> int:
     return 0 if result.status == "proposed" else 1
 
 
+def cmd_propose_guardrail(args: argparse.Namespace) -> int:
+    """Deterministic guardrail-approval step (no LLM call) — persists a candidate
+    constitution rule authored elsewhere (natively, by a Claude Code incident-learning
+    skill session reasoning about an RCA) as a `policy_guardrail` approval. Mirrors
+    apply-patch: this agent never derives the rule itself, incident_learning.py stays
+    deterministic (phase-3/01), and the RCA narrative that produced this rule is not a
+    separate report artifact (phase-3/05 Task 01 Step 3 correction, 2026-08-24)."""
+    repo_root = Path(args.repo_path).resolve()
+    candidate = PolicyGuardrailCandidate(
+        category=args.category,
+        rule_text=args.rule_text,
+        source_incident=args.source_incident,
+        implicated_files=args.implicated_files or [],
+        rationale=args.rationale or "",
+        repo_root=str(repo_root),
+        rules_path=args.rules_path,
+    )
+
+    run_record = start_run_record(
+        tenant_id="local",
+        repo=repo_root.name,
+        pr_number=0,
+        action="propose-guardrail",
+        initiated_by=_resolve_initiated_by(args, repo_root),
+    )
+    conn = monitoring_db.get_connection()
+    try:
+        approval_id = monitoring_db.create_guardrail_approval(
+            conn, run_record.run_id, candidate.model_dump_json()
+        )
+        from agent_monitoring.notifications import notify_approval_created
+
+        notify_approval_created(
+            "policy_guardrail",
+            run_record.run_id,
+            conn=conn,
+            org_id=run_record.tenant_id,
+            approval_id=approval_id,
+        )
+    finally:
+        conn.close()
+
+    finish_run_record(
+        run_record.run_id,
+        status="pending_approval",
+        context=ContextBus(metadata={"repo_root": str(repo_root), "guardrail_candidate": candidate.model_dump()}),
+    )
+    print(json.dumps({"approval_id": approval_id, "run_id": run_record.run_id}, indent=2))
+    return 0
+
+
 def cmd_sync_docs(args: argparse.Namespace) -> int:
     """Sync Confluence/Notion pages into local markdown under constitution/docs/ — a
     one-time/on-demand pull, not a live query on every agent run. Matches the wedge's
@@ -1185,11 +1338,85 @@ def cmd_jobs(args: argparse.Namespace) -> int:
         conn.close()
 
 
+def cmd_schedules(args: argparse.Namespace) -> int:
+    """List/inspect/add/remove/enable/disable schedules for the Scheduled Audit Runner
+    (Phase 4 spec 03) — mirrors cmd_jobs's structure. `get_schedule`/`update_schedule`/
+    `delete_schedule` aren't tenant-scoped at the query layer (unlike `get_job`), so
+    `show`/`remove`/`enable`/`disable` take a bare schedule_id, same as this CLI already
+    trusts a local operator with full DB access for other unscoped local admin actions."""
+    conn = monitoring_db.get_connection()
+    try:
+        if args.schedules_action == "list":
+            enabled = True if args.enabled_only else None
+            schedules = monitoring_db.list_schedules(conn, tenant_id=args.tenant_id, enabled=enabled)
+            if not schedules:
+                print("No schedules match.")
+                return 0
+            for s in schedules:
+                state = "enabled" if s["enabled"] else "disabled"
+                print(
+                    f"{s['schedule_id']}  {state:<8} {s['cron']:<14} {s['action']:<10} "
+                    f"tenant={s['tenant_id']:<12} name={s['name']}"
+                )
+            return 0
+
+        if args.schedules_action == "add":
+            from croniter import croniter
+
+            if not croniter.is_valid(args.cron):
+                print(f"Invalid cron expression: {args.cron!r}", file=sys.stderr)
+                return 1
+            schedule_id = monitoring_db.create_schedule(
+                conn,
+                args.name,
+                args.cron,
+                args.action,
+                json.dumps({"argv": args.argv}),
+                tenant_id=args.tenant_id,
+                overlap_policy=args.overlap_policy,
+                timeout_seconds=args.timeout_seconds,
+            )
+            if args.disabled:
+                monitoring_db.update_schedule(conn, schedule_id, enabled=False)
+            print(f"Created schedule {schedule_id} (cron={args.cron!r}, action={args.action}, tenant_id={args.tenant_id})")
+            return 0
+
+        schedule_id = args.schedule_id
+        schedule = monitoring_db.get_schedule(conn, schedule_id)
+        if not schedule:
+            print(f"Schedule {schedule_id} not found.", file=sys.stderr)
+            return 1
+
+        if args.schedules_action == "show":
+            print(json.dumps(schedule, indent=2))
+            return 0
+        if args.schedules_action == "remove":
+            monitoring_db.delete_schedule(conn, schedule_id)
+            print(f"Schedule {schedule_id} removed.")
+            return 0
+        if args.schedules_action == "enable":
+            monitoring_db.update_schedule(conn, schedule_id, enabled=True)
+            print(f"Schedule {schedule_id} enabled.")
+            return 0
+        if args.schedules_action == "disable":
+            monitoring_db.update_schedule(conn, schedule_id, enabled=False)
+            print(f"Schedule {schedule_id} disabled.")
+            return 0
+
+        print(f"Unknown schedules subcommand: {args.schedules_action}", file=sys.stderr)
+        return 1
+    finally:
+        conn.close()
+
+
 def cmd_worker(args: argparse.Namespace) -> int:
     """Run the Orchestrator v1 job dispatcher headlessly (no HTTP API) — polls
     agent_monitoring's `jobs` table and executes eligible ones as `agent-cli` subprocesses.
     `agent-cli serve` already runs this same pool inside its own process; use this
-    command instead when you want the worker without the monitoring UI/API listening."""
+    command instead when you want the worker without the monitoring UI/API listening.
+    Also starts the Scheduled Audit Runner's `SchedulerLoop` (Phase 4 spec 03) as a
+    background thread alongside it, unless `--no-scheduler` is passed — `agent-cli serve`
+    runs both the same way, via its FastAPI lifespan."""
     from agent_core.orchestrator import JobWorkerPool
 
     pool = JobWorkerPool(
@@ -1197,11 +1424,22 @@ def cmd_worker(args: argparse.Namespace) -> int:
         max_per_tenant=args.max_per_tenant,
         agent_cli_command=args.agent_cli_command,
     )
+
+    scheduler_loop = None
+    if not args.no_scheduler:
+        from agent_core.scheduler import SchedulerLoop
+
+        scheduler_loop = SchedulerLoop()
+        scheduler_loop.start()
+
     print(f"Starting job worker pool (max_workers={args.max_workers}, max_per_tenant={args.max_per_tenant})... Ctrl-C to stop.")
     try:
         pool.run_forever()
     except KeyboardInterrupt:
         print("\nStopping.")
+    finally:
+        if scheduler_loop:
+            scheduler_loop.stop()
     return 0
 
 
@@ -1320,6 +1558,17 @@ def main() -> int:
         "--initiated-by", help="Actor who started this run (set by the job orchestrator; falls back to git user.email when absent)"
     )
     impact_parser.set_defaults(func=cmd_impact)
+
+    audit_parser = subparsers.add_parser(
+        "audit", help="Compliance & Architecture Audit: deterministic keystone pass + LLM narration (Phase 4 spec 01)"
+    )
+    audit_parser.add_argument("--repo-path", default=".", help="Path to target repository")
+    audit_parser.add_argument("--kind", default="compliance", help="Audit kind, e.g. 'compliance' (default)")
+    audit_parser.add_argument("--dry-run", action="store_true", help="Run the deterministic pass only (no LLM call, no persistence)")
+    audit_parser.add_argument(
+        "--initiated-by", help="Actor who started this run (set by the job orchestrator; falls back to git user.email when absent)"
+    )
+    audit_parser.set_defaults(func=cmd_audit)
 
     correct_parser = subparsers.add_parser(
         "correct", help="Propose a safeguard PR when a diff is flagged against a past incident"
@@ -1495,6 +1744,30 @@ def main() -> int:
     )
     apply_patch_parser.set_defaults(func=cmd_apply_patch)
 
+    propose_guardrail_parser = subparsers.add_parser(
+        "propose-guardrail",
+        help="Persist a candidate constitution rule (authored natively by the calling "
+        "session) as a policy_guardrail approval (no LLM call)",
+    )
+    propose_guardrail_parser.add_argument("--repo-path", default=".", help="Path to target repository")
+    propose_guardrail_parser.add_argument(
+        "--category", required=True, choices=["always_do", "ask_first", "never_do"], help="Rule category"
+    )
+    propose_guardrail_parser.add_argument("--rule-text", required=True, help="The rule text itself")
+    propose_guardrail_parser.add_argument(
+        "--source-incident", required=True, help="Path or identifier of the postmortem this rule came from"
+    )
+    propose_guardrail_parser.add_argument(
+        "--implicated-files", nargs="*", default=[], help="Repo-relative files the incident implicated"
+    )
+    propose_guardrail_parser.add_argument("--rationale", help="Why this rule follows from the incident")
+    propose_guardrail_parser.add_argument(
+        "--rules-path",
+        default="constitution/product/product-rules.md",
+        help="Path (relative to --repo-path) of the rules file to append to on approval",
+    )
+    propose_guardrail_parser.set_defaults(func=cmd_propose_guardrail)
+
     sync_docs_parser = subparsers.add_parser(
         "sync-docs",
         help="Sync Confluence/Notion pages into local markdown (constitution/docs/) for Product Understanding to read",
@@ -1581,6 +1854,44 @@ def main() -> int:
 
     jobs_parser.set_defaults(func=cmd_jobs)
 
+    schedules_parser = subparsers.add_parser(
+        "schedules", help="List/inspect/add/remove/enable/disable schedules for the Scheduled Audit Runner"
+    )
+    schedules_subparsers = schedules_parser.add_subparsers(dest="schedules_action", required=True)
+
+    schedules_list_parser = schedules_subparsers.add_parser("list", help="List schedules")
+    schedules_list_parser.add_argument("--tenant-id", default="local", help="Tenant id to list schedules for (default: local)")
+    schedules_list_parser.add_argument("--enabled-only", action="store_true", help="Only show enabled schedules")
+
+    schedules_show_parser = schedules_subparsers.add_parser("show", help="Show full schedule details as JSON")
+    schedules_show_parser.add_argument("schedule_id")
+
+    schedules_add_parser = schedules_subparsers.add_parser("add", help="Create a schedule")
+    schedules_add_parser.add_argument("name", help="Human-readable schedule name")
+    schedules_add_parser.add_argument("cron", help="Cron expression, e.g. '0 6 * * *'")
+    schedules_add_parser.add_argument("action", help="agent-cli subcommand to run, e.g. impact, correct, plan, build, review")
+    schedules_add_parser.add_argument(
+        "argv",
+        nargs=argparse.REMAINDER,
+        help="Everything after ACTION is passed through verbatim to `agent-cli ACTION` when the schedule fires, "
+        "e.g. `agent-cli schedules add nightly-impact '0 6 * * *' impact --local --repo-path /path/to/repo`",
+    )
+    schedules_add_parser.add_argument("--tenant-id", default="local", help="Tenant id for concurrency-limit grouping (default: local)")
+    schedules_add_parser.add_argument("--overlap-policy", default="skip", choices=["skip", "queue", "cancel_previous"], help="Behavior when the previous run is still queued/running (default: skip)")
+    schedules_add_parser.add_argument("--timeout-seconds", type=int, default=1800, help="Hard wall-clock budget before a fired job is killed (default: 1800)")
+    schedules_add_parser.add_argument("--disabled", action="store_true", help="Create the schedule disabled")
+
+    schedules_remove_parser = schedules_subparsers.add_parser("remove", help="Delete a schedule")
+    schedules_remove_parser.add_argument("schedule_id")
+
+    schedules_enable_parser = schedules_subparsers.add_parser("enable", help="Enable a schedule")
+    schedules_enable_parser.add_argument("schedule_id")
+
+    schedules_disable_parser = schedules_subparsers.add_parser("disable", help="Disable a schedule")
+    schedules_disable_parser.add_argument("schedule_id")
+
+    schedules_parser.set_defaults(func=cmd_schedules)
+
     worker_parser = subparsers.add_parser(
         "worker", help="Run the Orchestrator v1 job dispatcher headlessly (no HTTP API — see also `agent-cli serve`)"
     )
@@ -1588,6 +1899,10 @@ def main() -> int:
     worker_parser.add_argument("--max-per-tenant", type=int, default=1, help="Per-tenant concurrency cap (default: 1)")
     worker_parser.add_argument(
         "--agent-cli-command", default="agent-cli", help="Command used to invoke agent-cli for each job (default: agent-cli)"
+    )
+    worker_parser.add_argument(
+        "--no-scheduler", action="store_true",
+        help="Don't also start the Scheduled Audit Runner's SchedulerLoop (Phase 4 spec 03) alongside the job worker",
     )
     worker_parser.set_defaults(func=cmd_worker)
 

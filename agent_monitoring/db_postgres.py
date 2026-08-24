@@ -321,6 +321,23 @@ def create_patch_approval(conn, run_id: str, patch_data_json: str) -> str:
     return approval_id
 
 
+def create_guardrail_approval(conn, run_id: str, guardrail_json: str) -> str:
+    """Create a `type='policy_guardrail'` approval — see db_sqlite.py's version of this
+    function for the full rationale, unchanged here."""
+    approval_id = str(uuid.uuid4())
+    tenant_id = _run_tenant_id(conn, run_id)
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO approvals (id, run_id, type, status, pr_url, reason, patch_data, created_at, resolved_at, tenant_id)
+            VALUES (%s, %s, 'policy_guardrail', 'pending', NULL, NULL, %s, %s, NULL, %s)
+            """,
+            (approval_id, run_id, guardrail_json, _now(), tenant_id),
+        )
+    conn.commit()
+    return approval_id
+
+
 def create_feature_spec_build_approval(conn, run_id: str, spec_json: str) -> str:
     """Create a `type='feature_spec_build'` approval — see db_sqlite.py's version of this
     function for the full rationale, unchanged here."""
@@ -569,6 +586,128 @@ def cancel_job(conn, org_id: str, job_id: str) -> Optional[str]:
         conn.commit()
         return "cancel_requested"
     return job["status"]
+
+
+# --- Schedules (Phase 4 spec 03 — Scheduled Audit Runner, task 01) ---------
+
+def create_schedule(
+    conn,
+    name: str,
+    cron: str,
+    action: str,
+    args_json: str,
+    tenant_id: str = "local",
+    overlap_policy: str = "skip",
+    timeout_seconds: int = 1800,
+) -> str:
+    schedule_id = str(uuid.uuid4())
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO schedules (schedule_id, tenant_id, name, cron, action, args_json, overlap_policy, timeout_seconds, enabled, created_at)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, true, %s)
+            """,
+            (schedule_id, tenant_id, name, cron, action, args_json, overlap_policy, timeout_seconds, _now()),
+        )
+    conn.commit()
+    return schedule_id
+
+
+def get_schedule(conn, schedule_id: str) -> Optional[dict]:
+    with conn.cursor() as cur:
+        cur.execute("SELECT * FROM schedules WHERE schedule_id = %s", (schedule_id,))
+        row = cur.fetchone()
+    return dict(row) if row else None
+
+
+def list_schedules(conn, tenant_id: Optional[str] = None, enabled: Optional[bool] = None) -> List[dict]:
+    query = "SELECT * FROM schedules WHERE 1 = 1"
+    params: List[object] = []
+    if tenant_id is not None:
+        query += " AND tenant_id = %s"
+        params.append(tenant_id)
+    if enabled is not None:
+        query += " AND enabled = %s"
+        params.append(enabled)
+    query += " ORDER BY created_at ASC"
+    with conn.cursor() as cur:
+        cur.execute(query, params)
+        rows = cur.fetchall()
+    return [dict(row) for row in rows]
+
+
+def update_schedule(conn, schedule_id: str, **fields) -> None:
+    if not fields:
+        return
+    assignments = ", ".join(f"{key} = %s" for key in fields)
+    with conn.cursor() as cur:
+        cur.execute(
+            f"UPDATE schedules SET {assignments} WHERE schedule_id = %s",
+            (*fields.values(), schedule_id),
+        )
+    conn.commit()
+
+
+def delete_schedule(conn, schedule_id: str) -> None:
+    with conn.cursor() as cur:
+        cur.execute("DELETE FROM schedules WHERE schedule_id = %s", (schedule_id,))
+    conn.commit()
+
+
+def due_schedules(conn, now: str) -> List[dict]:
+    """Enabled schedules whose cron should be evaluated for a tick at `now`. This is not
+    itself the cron match — agent_core/scheduler.py's next-fire computation (via croniter)
+    decides which of these rows are actually due; this just narrows to candidates worth
+    evaluating (enabled=true), same split as claim_next_job narrowing to status='queued'."""
+    with conn.cursor() as cur:
+        cur.execute("SELECT * FROM schedules WHERE enabled = true")
+        rows = cur.fetchall()
+    return [dict(row) for row in rows]
+
+
+def mark_schedule_fired(conn, schedule_id: str, job_id: str, fired_at: str) -> None:
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE schedules SET last_fired_at = %s, last_job_id = %s WHERE schedule_id = %s",
+            (fired_at, job_id, schedule_id),
+        )
+    conn.commit()
+
+
+# --- Audit reports (Phase 4 spec 01 — Compliance & Architecture Audit, task 02) ---------
+# Mirrors db_sqlite.py's audit-report functions exactly — same schema, same semantics,
+# %s placeholders instead of ?.
+
+def create_audit_report(
+    conn,
+    kind: str,
+    findings_json: str,
+    fingerprint: str,
+    tenant_id: str = "local",
+    run_id: Optional[str] = None,
+    narrative: Optional[str] = None,
+) -> str:
+    report_id = str(uuid.uuid4())
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO audit_reports (report_id, tenant_id, run_id, kind, findings_json, narrative, fingerprint, created_at)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+            """,
+            (report_id, tenant_id, run_id, kind, findings_json, narrative, fingerprint, _now()),
+        )
+    conn.commit()
+    return report_id
+
+
+def get_latest_audit_report(conn, kind: str, tenant_id: str = "local") -> Optional[dict]:
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM audit_reports WHERE kind = %s AND tenant_id = %s ORDER BY created_at DESC LIMIT 1",
+            (kind, tenant_id),
+        )
+        row = cur.fetchone()
+    return dict(row) if row else None
 
 
 # --- Identity: users, orgs, memberships (Phase D spec 01, task 02) ---------

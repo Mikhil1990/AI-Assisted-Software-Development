@@ -2,6 +2,7 @@ import hmac
 import json
 import os
 import subprocess
+import time
 import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -9,6 +10,7 @@ from typing import List, Optional, Tuple
 
 import asyncio
 
+from croniter import croniter
 from fastapi import Depends, FastAPI, Form, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse, StreamingResponse
@@ -67,6 +69,34 @@ class JobCreateRequest(BaseModel):
     argv: List[str] = Field(default_factory=list)
     priority: int = 0
     timeout_seconds: int = 1800
+
+
+class ScheduleCreateRequest(BaseModel):
+    """POST /api/schedules body (Phase 4 spec 03). No `tenant_id` field, same reasoning
+    as JobCreateRequest above: the org is the caller's authenticated org. `name` is not
+    in the spec's API Contract table but is a NOT NULL column on `schedules` (Task 01's
+    migration, matching the spec's own Data Changes section) — required here for the
+    same reason."""
+
+    name: str
+    cron: str
+    action: str
+    argv: List[str] = Field(default_factory=list)
+    overlap_policy: str = "skip"
+    timeout_seconds: int = 1800
+    enabled: bool = True
+
+
+class ScheduleUpdateRequest(BaseModel):
+    """PATCH /api/schedules/{id} body — any subset of mutable fields."""
+
+    name: Optional[str] = None
+    cron: Optional[str] = None
+    action: Optional[str] = None
+    argv: Optional[List[str]] = None
+    overlap_policy: Optional[str] = None
+    timeout_seconds: Optional[int] = None
+    enabled: Optional[bool] = None
 
 
 class OrgCreateRequest(BaseModel):
@@ -239,6 +269,170 @@ def _approve_patch_approval(conn, approval: dict, org_id: str, resolved_by: str)
     return db.get_approval(conn, org_id, approval["id"])
 
 
+_GUARDRAIL_CATEGORY_HEADINGS = {
+    "always_do": "Always Do",
+    "ask_first": "Ask First",
+    "never_do": "Never Do",
+}
+
+
+def _guardrail_entry_text(data) -> str:
+    lines = [f"- {data.rule_text}", f"  - Source incident: {data.source_incident}"]
+    if data.implicated_files:
+        lines.append(f"  - Implicated files: {', '.join(data.implicated_files)}")
+    if data.rationale:
+        lines.append(f"  - Rationale: {data.rationale}")
+    return "\n".join(lines) + "\n"
+
+
+def _append_guardrail_entry(rules_path: Path, category: str, data) -> None:
+    """Insert the rule as a bullet with a provenance trail directly under its category
+    heading (matching the vocabulary Phase 0 Spec 03 already defines); appends a new
+    heading at the end of the file when the category isn't present yet. A bullet list
+    rather than a table row so this works whether or not the target repo's
+    product-rules.md formats its guardrails as a table (Step 3)."""
+    heading = _GUARDRAIL_CATEGORY_HEADINGS[category]
+    content = rules_path.read_text(encoding="utf-8") if rules_path.is_file() else ""
+    entry = _guardrail_entry_text(data)
+
+    lines = content.splitlines(keepends=True)
+    heading_idx = None
+    for i, line in enumerate(lines):
+        stripped = line.strip().strip("#").strip("*").strip()
+        if stripped.lower() == heading.lower():
+            heading_idx = i
+            break
+
+    if heading_idx is None:
+        if content and not content.endswith("\n"):
+            content += "\n"
+        new_content = content + f"\n## {heading}\n\n{entry}"
+    else:
+        insert_at = heading_idx + 1
+        while insert_at < len(lines) and lines[insert_at].strip() == "":
+            insert_at += 1
+        new_content = "".join(lines[:insert_at] + [entry] + lines[insert_at:])
+
+    rules_path.parent.mkdir(parents=True, exist_ok=True)
+    rules_path.write_text(new_content, encoding="utf-8")
+
+
+def _write_guardrail_rule_locked(repo_root: Path, rules_path: Path, data, branch_prefix: str):
+    from agent_core.context.codebase_map import ProductRules
+    from agent_core.context.context_bus import GuardrailWriteResult
+    from agent_core.git_context import run_command
+
+    branch = f"{branch_prefix}/{int(time.time())}"
+    code, _, err = run_command(["git", "checkout", "-b", branch], repo_root)
+    if code != 0:
+        return GuardrailWriteResult(status="write_failed", detail=f"Could not create branch {branch}: {err}")
+
+    _append_guardrail_entry(rules_path, data.category, data)
+
+    try:
+        parsed = ProductRules(rules_path)
+        if not parsed.content.strip():
+            raise ValueError("product-rules.md parsed as empty after the edit")
+    except Exception as exc:
+        # Parse check failed — abort before commit, same treatment as a failed test
+        # command (Task 02 Step 3/Decision 1): revert the edit and leave no commit,
+        # no push, no PR.
+        run_command(["git", "checkout", "--", str(rules_path)], repo_root)
+        return GuardrailWriteResult(status="write_failed", detail=f"product-rules.md failed to parse after edit: {exc}")
+
+    commit_message = f"policy-guardrail: {data.category} rule from {data.source_incident}"
+    run_command(["git", "add", "-A"], repo_root)
+    code, _, err = run_command(["git", "commit", "-m", commit_message], repo_root)
+    if code != 0:
+        return GuardrailWriteResult(status="write_failed", branch=branch, detail=f"Commit failed: {err}")
+
+    code, _, err = run_command(["git", "push", "-u", "origin", branch], repo_root)
+    if code != 0:
+        return GuardrailWriteResult(status="write_failed", branch=branch, detail=f"Push failed: {err}")
+
+    pr_body = (
+        "Automated constitution guardrail proposed from an incident, approved by a human "
+        "reviewer in the Agent Platform.\n\n"
+        f"**Category:** {data.category}\n\n"
+        f"**Source incident:** {data.source_incident}\n\n"
+        f"**Rationale:** {data.rationale or '(none given)'}\n\n"
+        "This PR was generated automatically after human approval — review before merging."
+    )
+    code, out, err = _run_gh([
+        "pr", "create",
+        "--title", f"Policy guardrail: {data.category} — {data.source_incident}",
+        "--body", pr_body,
+        "--head", branch,
+    ])
+    if code != 0:
+        return GuardrailWriteResult(status="write_failed", branch=branch, detail=f"PR creation failed: {err or out}")
+
+    return GuardrailWriteResult(status="proposed", branch=branch, pr_url=out.strip())
+
+
+def _write_guardrail_rule(conn, org_id: str, approval_id: str, branch_prefix: str = "policy-guardrail"):
+    """The only path that may write product-rules.md for a guardrail. Independently
+    re-fetches and re-verifies the approval is a pending `policy_guardrail` row before
+    touching the file — even though `approve_approval` already checked this — so the
+    write can never be reached with anything but a resolved-pending approval (spec's
+    non-negotiable: enforced in code, not by trusting the caller). Serialized via
+    RepoLock exactly like `apply_and_propose_patch`, for the same reason: an approval
+    resume racing a concurrent CLI invocation against the same checkout."""
+    from agent_core.context.context_bus import GuardrailWriteResult, PolicyGuardrailCandidate
+    from agent_core.orchestrator import RepoLock, RepoLockTimeout
+
+    approval = db.get_approval(conn, org_id, approval_id)
+    if not approval or approval["type"] != "policy_guardrail":
+        return GuardrailWriteResult(status="write_failed", detail=f"No policy_guardrail approval {approval_id}")
+    if approval["status"] != "pending":
+        return GuardrailWriteResult(
+            status="write_failed", detail=f"Approval {approval_id} is not pending (status={approval['status']})"
+        )
+
+    data = PolicyGuardrailCandidate.model_validate_json(approval["patch_data"] or "{}")
+    repo_root = Path(data.repo_root)
+    rules_path = repo_root / data.rules_path
+
+    try:
+        with RepoLock(repo_root):
+            return _write_guardrail_rule_locked(repo_root, rules_path, data, branch_prefix)
+    except RepoLockTimeout as exc:
+        return GuardrailWriteResult(status="write_failed", detail=str(exc))
+
+
+def _approve_guardrail_approval(conn, approval: dict, org_id: str, resolved_by: str) -> dict:
+    """Resume the guarded write path: a human approved the candidate rule, so now
+    actually append it to product-rules.md on a branch, run the ProductRules parse
+    check in place of a test command, and open a PR if it passes. On success, chains a
+    `policy_guardrail_pr` approval for the merge-approval step, mirroring how
+    `_approve_patch_approval` chains `code_correction_pr`; on failure, resolves this
+    approval as 'write_failed' rather than 'approved' — nothing was written."""
+    from agent_monitoring.notifications import notify_approval_created
+
+    result = _write_guardrail_rule(conn, org_id, approval["id"])
+
+    if result.status == "proposed" and result.pr_url:
+        db.resolve_approval(conn, approval["id"], status="approved", resolved_by=resolved_by)
+        if approval["run_id"]:
+            new_approval_id = db.create_approval(
+                conn, approval["run_id"], "policy_guardrail_pr", result.pr_url, persona="tech_lead"
+            )
+            db.record_run_complete(conn, approval["run_id"], status="succeeded")
+            notify_approval_created(
+                "policy_guardrail_pr",
+                approval["run_id"],
+                pr_url=result.pr_url,
+                conn=conn,
+                org_id=org_id,
+                approval_id=new_approval_id,
+            )
+    else:
+        db.resolve_approval(conn, approval["id"], status="write_failed", reason=result.detail, resolved_by=resolved_by)
+        if approval["run_id"]:
+            db.record_run_complete(conn, approval["run_id"], status="failed", error=result.detail)
+    return db.get_approval(conn, org_id, approval["id"])
+
+
 def _approve_feature_spec_build_approval(conn, approval: dict, org_id: str, resolved_by: str) -> dict:
     """Resume the spec-approval gate: a PM approved the generated spec, so submit
     `agent-cli build` to the job queue rather than running it inline (Verified Decision 2,
@@ -358,6 +552,8 @@ def approve_approval(conn, org_id: str, approval_id: str, resolved_by: str, acto
 
     if approval["type"] == "code_correction_patch":
         return _approve_patch_approval(conn, approval, org_id, resolved_by)
+    if approval["type"] == "policy_guardrail":
+        return _approve_guardrail_approval(conn, approval, org_id, resolved_by)
     if approval["type"] == "feature_spec_build":
         return _approve_feature_spec_build_approval(conn, approval, org_id, resolved_by)
     if approval["type"] in DOSSIER_GATE_TYPES:
@@ -383,10 +579,11 @@ def reject_approval(
     if approval["status"] != "pending":
         raise ValueError(f"Approval {approval_id} is not pending (status={approval['status']})")
 
-    if approval["type"] in ("code_correction_patch", "feature_spec_build"):
+    if approval["type"] in ("code_correction_patch", "feature_spec_build", "policy_guardrail"):
         # No branch/PR exists yet at this stage — nothing to close on GitHub, just record
-        # it. `feature_spec_build` shares this path with `code_correction_patch`: the
-        # generic fallthrough below assumes a `pr_url`, which neither type has yet.
+        # it. `feature_spec_build`/`policy_guardrail` share this path with
+        # `code_correction_patch`: the generic fallthrough below assumes a `pr_url`,
+        # which none of the three have yet.
         db.resolve_approval(conn, approval_id, status="rejected", reason=reason, resolved_by=resolved_by)
         if approval["run_id"]:
             db.record_run_complete(conn, approval["run_id"], status="rejected", error=f"Rejected: {reason}")
@@ -468,6 +665,7 @@ def create_app(
     db_path: Optional[Path] = None,
     enable_worker_pool: bool = True,
     enable_digest_scheduler: bool = True,
+    enable_scheduler_loop: bool = True,
 ) -> FastAPI:
     # Orchestrator v1's JobWorkerPool (agent_core/orchestrator.py) runs inside this
     # process — `agent-cli serve` is the only long-running process this wedge has, so
@@ -499,17 +697,34 @@ def create_app(
             db_path=db_path,
         )
 
+    # Phase 4 spec 03 (Scheduled Audit Runner): a third daemon thread in this same
+    # process, started/stopped the same way as worker_pool and digest_scheduler — the
+    # shared cron trigger Cases 6/7 depend on. Only ever writes `jobs` rows via
+    # enqueue_job(); never executes a scheduled action directly.
+    scheduler_loop = None
+    if enable_scheduler_loop:
+        from agent_core.scheduler import SchedulerLoop
+
+        scheduler_loop = SchedulerLoop(
+            poll_interval=float(os.environ.get("AGENT_SCHEDULER_POLL_INTERVAL_SECONDS", "60")),
+            db_path=db_path,
+        )
+
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
         if worker_pool:
             worker_pool.start()
         if digest_scheduler:
             digest_scheduler.start()
+        if scheduler_loop:
+            scheduler_loop.start()
         yield
         if worker_pool:
             worker_pool.stop()
         if digest_scheduler:
             digest_scheduler.stop()
+        if scheduler_loop:
+            scheduler_loop.stop()
 
     # Read once at process start (D11) — every request below consults this same
     # cached value, never re-reads config, never infers the mode from OIDC presence.
@@ -532,6 +747,7 @@ def create_app(
     app.state.db_path = db_path
     app.state.worker_pool = worker_pool
     app.state.digest_scheduler = digest_scheduler
+    app.state.scheduler_loop = scheduler_loop
     app.state.auth_config = auth_config
     app.state.session_repo_root = session_repo_root
 
@@ -1450,6 +1666,103 @@ def create_app(
             if result is None:
                 raise HTTPException(status_code=404, detail="Job not found")
             return db.get_job(conn, identity.org_id, job_id)
+        finally:
+            conn.close()
+
+    # --- Schedules (Phase 4 spec 03: Scheduled Audit Runner) -------------
+
+    def _org_schedule_or_404(conn, identity: Identity, schedule_id: str) -> dict:
+        """Same 404-not-403 scoping as api_get_job: `get_schedule`/`update_schedule`/
+        `delete_schedule` (Task 01) aren't tenant-scoped at the query layer the way
+        `get_job` is, so the route layer enforces it here rather than leaking another
+        org's schedule by id."""
+        schedule = db.get_schedule(conn, schedule_id)
+        if not schedule or schedule["tenant_id"] != identity.org_id:
+            raise HTTPException(status_code=404, detail="Schedule not found")
+        return schedule
+
+    @app.post("/api/schedules", status_code=201)
+    def api_create_schedule(schedule: ScheduleCreateRequest, identity: Identity = Depends(require_csrf_header)):
+        if not croniter.is_valid(schedule.cron):
+            raise HTTPException(status_code=400, detail=f"Invalid cron expression: {schedule.cron!r}")
+        conn = db.get_connection(app.state.db_path)
+        try:
+            schedule_id = db.create_schedule(
+                conn,
+                schedule.name,
+                schedule.cron,
+                schedule.action,
+                json.dumps({"argv": schedule.argv}),
+                tenant_id=identity.org_id,
+                overlap_policy=schedule.overlap_policy,
+                timeout_seconds=schedule.timeout_seconds,
+            )
+            if not schedule.enabled:
+                db.update_schedule(conn, schedule_id, enabled=False)
+            return db.get_schedule(conn, schedule_id)
+        finally:
+            conn.close()
+
+    @app.get("/api/schedules")
+    def api_list_schedules(enabled: Optional[bool] = None, identity: Identity = Depends(get_identity)):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            return db.list_schedules(conn, tenant_id=identity.org_id, enabled=enabled)
+        finally:
+            conn.close()
+
+    @app.get("/api/schedules/{schedule_id}")
+    def api_get_schedule(schedule_id: str, identity: Identity = Depends(get_identity)):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            return _org_schedule_or_404(conn, identity, schedule_id)
+        finally:
+            conn.close()
+
+    @app.patch("/api/schedules/{schedule_id}")
+    def api_update_schedule(
+        schedule_id: str, body: ScheduleUpdateRequest, identity: Identity = Depends(require_csrf_header)
+    ):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _org_schedule_or_404(conn, identity, schedule_id)
+            fields = body.model_dump(exclude_unset=True)
+            if "cron" in fields and not croniter.is_valid(fields["cron"]):
+                raise HTTPException(status_code=400, detail=f"Invalid cron expression: {fields['cron']!r}")
+            if "argv" in fields:
+                fields["args_json"] = json.dumps({"argv": fields.pop("argv")})
+            if fields:
+                db.update_schedule(conn, schedule_id, **fields)
+            return db.get_schedule(conn, schedule_id)
+        finally:
+            conn.close()
+
+    @app.delete("/api/schedules/{schedule_id}", status_code=204)
+    def api_delete_schedule(schedule_id: str, identity: Identity = Depends(require_csrf_header)):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _org_schedule_or_404(conn, identity, schedule_id)
+            db.delete_schedule(conn, schedule_id)
+        finally:
+            conn.close()
+        return None
+
+    @app.post("/api/schedules/{schedule_id}/run-now", status_code=202)
+    def api_run_schedule_now(schedule_id: str, identity: Identity = Depends(require_csrf_header)):
+        from agent_core.orchestrator import enqueue_job
+
+        conn = db.get_connection(app.state.db_path)
+        try:
+            schedule = _org_schedule_or_404(conn, identity, schedule_id)
+            args = json.loads(schedule["args_json"])
+            job_id = enqueue_job(
+                schedule["action"],
+                args.get("argv", []),
+                identity.org_id,
+                timeout_seconds=schedule["timeout_seconds"],
+                db_path=app.state.db_path,
+            )
+            return {"job_id": job_id}
         finally:
             conn.close()
 

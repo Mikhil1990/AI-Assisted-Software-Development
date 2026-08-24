@@ -89,7 +89,9 @@ infrastructure:
 - **`RepoLock`** — `agent_monitoring/api.py`'s approval-resume path runs `apply_and_propose_patch()`
   inside an HTTP request handler, and a concurrent `agent-cli correct`/`build` can run the same
   function against the same checkout. Both do `git checkout -b` on one shared working tree. The lock
-  is on the shared function, so every caller inherits it.
+  is on the shared function, so every caller inherits it. `_write_guardrail_rule` (phase-3/05 task
+  02) is a second `RepoLock` caller for the same reason — its branch/append/commit/push/PR sequence
+  against `product-rules.md` can race the same CLI-vs-approval-resume interleaving.
 - **`JobWorkerPool`** — a background dispatcher inside `agent-cli serve` (the only long-running
   process this system has) that runs queued `agent-cli` invocations as subprocesses under a global
   concurrency limit, a per-tenant cap (so one noisy tenant can't starve others), and a hard
@@ -100,6 +102,18 @@ infrastructure:
 
 Jobs live in a `jobs` table in the **existing** store, behind the same backend router as
 `runs`/`approvals` — no Redis, Celery, or cron dependency was added.
+
+`agent_core/scheduler.py::SchedulerLoop` (Phase 4 spec 03, task 02) is a third daemon thread in the
+same `agent-cli serve` process, structurally identical to `JobWorkerPool` and `DigestScheduler`, wired
+into the same FastAPI lifespan (`AGENT_SCHEDULER_POLL_INTERVAL_SECONDS`, default 60) and started
+alongside `JobWorkerPool` from `agent-cli worker` (unless `--no-scheduler`). It is the shared
+cron/timer trigger Case 6 (Compliance & Architecture Audit) and Case 7 (Infra & Messaging Digest) both
+depend on: a `schedules` table row is a `(cron, action, argv, overlap_policy)` tuple, and each tick's
+`run_scheduler_pass(conn, now)` computes the next cron slot via `croniter` from `last_fired_at` (or
+`created_at`) and, if due, submits through `orchestrator.enqueue_job()` — never executing a scheduled
+action directly, so the queue's existing concurrency/per-tenant caps apply to scheduled work exactly
+as they do to manually-submitted jobs. A schedule missed while the process was down resumes at its
+next future slot rather than being backfilled.
 
 ## Docs↔Code Bridge index
 

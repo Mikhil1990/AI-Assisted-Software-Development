@@ -32,6 +32,19 @@ Status legend: ✅ implemented & runnable · ⚠️ code-complete, needs live en
 | **Docs** | [blocks/incident-learning.md](../../../architecture/blocks/incident-learning.md) |
 | **Note** | No LLM call. Live feeds (PagerDuty/Sentry) ⬜ not built |
 
+## F2b — Policy Guardrail Proposal ✅ (phase-3/05 tasks 01–02 done 2026-08-24)
+
+| | |
+|---|---|
+| **Invoked by** | `agent-cli propose-guardrail` — native, session-authored: a Claude Code session reasons about an RCA (no separate report artifact, same as F2 above) during/after an `incident-learning` skill run, then calls this command with the rule it concluded |
+| **Core** | `agent_core/cli.py::cmd_propose_guardrail` (no LLM call — mirrors `cmd_apply_patch`'s "produced elsewhere" pattern) |
+| **Writes** | `agent_core.context.context_bus.PolicyGuardrailCandidate` serialized into a `type='policy_guardrail'` approval (`agent_monitoring/db_sqlite.py` / `db_postgres.py::create_guardrail_approval`) |
+| **Approve handler** | `agent_monitoring/api.py::_approve_guardrail_approval`, dispatched from `approve_approval`. Its guarded write path — `_write_guardrail_rule` (re-verifies the approval is a *pending* `policy_guardrail` row before touching anything, independent of `approve_approval`'s own check) → `_write_guardrail_rule_locked` (RepoLock-serialized: branch → append the rule under its category heading via `_append_guardrail_entry` → `ProductRules(rules_path)` parse check in place of a test command → abort-before-commit on failure, else commit/push/`gh pr create`) — is the **only** function that may write `product-rules.md` for a guardrail |
+| **On success** | Resolves `approved`, chains a `type='policy_guardrail_pr'` approval (`persona="tech_lead"`, same as `code_correction_pr`) carrying the PR URL, notifies |
+| **On failure** | Resolves `write_failed` (parse check, apply, push, or PR-creation failure — never `approved` when nothing was written) |
+| **Docs** | [phase-3/05 spec-plan](../../specs/phase-3/05-policy-guardrail-flow/spec-plan.md) |
+| **Note** | No retroactive re-evaluation (Verified Decision 4): an approved rule applies to future Product Understanding runs only, which already re-read `product-rules.md` every run with no further wiring needed |
+
 ## F3 — Change Impact Analysis ✅
 
 | | |
@@ -130,7 +143,7 @@ Status legend: ✅ implemented & runnable · ⚠️ code-complete, needs live en
 | | |
 |---|---|
 | **Invoked by** | `/approvals` UI, `/api/approvals*`, `/ui/approvals/*` |
-| **Core** | `agent_monitoring/api.py` — `approve_approval`, `reject_approval`, `_approve_patch_approval`, `_approve_feature_spec_build_approval` (phase-2/04 task 02, 2026-08-24 — submits via `agent_core/orchestrator.py::enqueue_job`, not inline); `agent_monitoring/notifications.py::notify_approval_created`/`run_digest_pass`; `agent_core/orchestrator.py::DigestScheduler` |
+| **Core** | `agent_monitoring/api.py` — `approve_approval`, `reject_approval`, `_approve_patch_approval`, `_approve_feature_spec_build_approval` (phase-2/04 task 02, 2026-08-24 — submits via `agent_core/orchestrator.py::enqueue_job`, not inline), `_approve_guardrail_approval`/`_write_guardrail_rule` (phase-3/05 task 02, 2026-08-24 — see F2b); `agent_monitoring/notifications.py::notify_approval_created`/`run_digest_pass`; `agent_core/orchestrator.py::DigestScheduler` |
 | **Types** | `code_correction_patch` (pre-apply gate) → `code_correction_pr` (merge gate, persona `tech_lead`); phase-d/06 F7c's dossier gates: `feature_scope` (`business_stakeholder`), `feature_spec` (`product_manager`), `test_coverage` (`qa_test_owner`); phase-2/04 (task 01 done 2026-08-24): `feature_spec_build` (`product_manager`) — created unconditionally by `cmd_plan` on a successful plan, gates Feature Build behind PM approval. **Not** `feature_spec` — that string was already taken by the dossier gate above; same persona, unrelated mechanism (see phase-2/04 spec-plan.md's Existing System Fit) |
 | **Persists** | `approvals` table (`persona` column, ADR 0022 — populated only on the four types above; `resolved_by` continues to record *who* resolved a gate for all types, so no separate `decided_by` column was added; `job_id` column, migration `0011_approval_job_id`, phase-2/04 task 02 — nullable, populated only when the approve action submits via `enqueue_job`, currently `feature_spec_build` only) |
 | **Escalates to** | `gh pr merge` (approve, generic types) / `gh pr comment` (reject, generic types, ADR 0013 — not `gh pr close`) via `_run_gh`; `feature_spec_build` escalates to `enqueue_job("build", ...)` instead (no PR exists at this gate) — its reject path shares `code_correction_patch`'s no-PR branch since neither type has a `pr_url` yet |
@@ -142,8 +155,8 @@ Status legend: ✅ implemented & runnable · ⚠️ code-complete, needs live en
 
 | | |
 |---|---|
-| **Invoked by** | `agent-cli enqueue`, `agent-cli jobs {list,show,pause,resume,cancel}`, `agent-cli worker`; `/api/jobs*`, `GET /api/activity`, `GET /api/activity/stream`; `frontend/src/pages/Activity.tsx`, `frontend/src/components/CommandPalette.tsx` |
-| **Core** | `agent_core/orchestrator.py` — `JobWorkerPool`, `RepoLock`, `enqueue_job`, `retry_with_backoff` |
+| **Invoked by** | `agent-cli enqueue`, `agent-cli jobs {list,show,pause,resume,cancel}`, `agent-cli worker`; `agent-cli schedules {list,show,add,remove,enable,disable}` (Phase 4 spec 03 task 03, 2026-08-25); `/api/jobs*`, `/api/schedules*` (`POST /api/schedules`, `GET /api/schedules`, `GET /api/schedules/{id}`, `PATCH /api/schedules/{id}`, `DELETE /api/schedules/{id}`, `POST /api/schedules/{id}/run-now` — same task), `GET /api/activity`, `GET /api/activity/stream`; `frontend/src/pages/Activity.tsx`, `frontend/src/components/CommandPalette.tsx` |
+| **Core** | `agent_core/orchestrator.py` — `JobWorkerPool`, `RepoLock`, `enqueue_job`, `retry_with_backoff`; `agent_core/scheduler.py::SchedulerLoop`/`run_scheduler_pass` (Phase 4 spec 03 task 02, 2026-08-25 — the `schedules`-table cron trigger Cases 6/7 depend on; a third daemon thread on the same `create_app` lifespan, submitting via `enqueue_job` on a `croniter`-computed due slot, never executing directly — see [03-runtime-flows.md](03-runtime-flows.md) R10). Task 03 (2026-08-25) added the CRUD surface over the same table: `agent_monitoring/api.py`'s six `/api/schedules*` routes validate the cron at write time (`croniter.is_valid`, `400` on failure) and scope every read/write to `identity.org_id` in the route layer (`_org_schedule_or_404`) since `get_schedule`/`update_schedule`/`delete_schedule` (Task 01) aren't tenant-scoped at the query layer the way `get_job` is; `run-now` calls `enqueue_job` directly and never touches `last_fired_at`. `agent_core/cli.py::cmd_schedules` mirrors `cmd_jobs`'s structure for CLI parity, trusting a local operator with an unscoped `schedule_id` for `show`/`remove`/`enable`/`disable` the same way the rest of this CLI does for local admin actions |
 | **Mechanism** | A job is `{action, args_json:{argv}}`; the pool shells `agent-cli <action> <argv…>` as a subprocess and records its pid. `_run_job` now reads the subprocess's stdout on a separate thread and links `jobs.run_id` to the run the subprocess creates as soon as it prints `AGENT_PLATFORM_RUN_ID:<id>` (from `agent_monitoring/instrumentation.py::start_run_record`), not only at completion — the only correlation between a queued job and the run it produces, added by phase-d/05 task 01 after finding `jobs.run_id` was never populated |
 | **Persists** | `jobs` table (+ `idx_jobs_status`, `idx_jobs_tenant`) |
 | **New** | `db.list_activity` (`db_sqlite.py`/`db_postgres.py`) merges `jobs` + `runs` into one org-scoped feed with a unified status vocabulary (queued/running/waiting_on_human/paused/succeeded/failed/cancelled/rejected), filterable by repo/agent/actor/status — exposed at `GET /api/activity`. `GET /api/activity/stream` (task 02 step 4) is a `StreamingResponse` SSE poll-and-diff over the same query, org-scoped, falling back cleanly if the connection drops. `frontend/src/pages/Activity.tsx` (task 02 step 5) replaces `Dashboard.tsx`/`RunList.tsx` at the org index route: in-flight + history sections, filters/grouping in the URL, live rows merged from the SSE stream with a polling fallback. **Session 2b (2026-08-24, steps 6–8):** per-row Pause/Resume/Cancel buttons in `Activity.tsx` gated on `unified_status` to match `db_sqlite.py::pause_job`/`resume_job`/`cancel_job`'s actual valid-state rules (pause only from queued, resume only from paused, cancel from queued/paused/running/waiting_on_human), calling the existing `POST /api/jobs/{id}/pause|resume|cancel` via `api.ts`'s `pauseJob`/`resumeJob`/`cancelJob`; cancel requires a native `confirm()` (no existing confirm pattern elsewhere to reuse). Scroll position persisted per-org via `sessionStorage` (filters/grouping were already URL-param-persisted since session 2a). New `frontend/src/components/CommandPalette.tsx`, opened by ⌘K/Ctrl+K from `App.tsx`'s shell (mounted alongside `Nav`): jumps to a run/repo/agent, deep-links an unresolved approval (`waiting_on_human` activity rows) to `/approvals#run-{id}`, and "starts a run" via the existing `startOnboarding`/`reindexRepo` entry points per repo connection — the only job-enqueuing path this codebase already exposes to the frontend; a raw `POST /api/jobs` form was deliberately not built since `argv`'s shape is agent-specific and undefined for arbitrary actions from the hosted UI (no `repo_id`→`argv` mapping exists outside the `onboard-repo` action's own server-side resolution) |
@@ -226,22 +239,36 @@ Status legend: ✅ implemented & runnable · ⚠️ code-complete, needs live en
 
 ---
 
+## F18 — Compliance & Architecture Audit ✅ (phase-4/01 tasks 01–02 done 2026-08-25)
+
+| | |
+|---|---|
+| **Invoked by** | `agent-cli audit --repo-path . [--kind compliance] [--dry-run]` (`agent_core/cli.py::cmd_audit`) — standalone (Verified Decision 6: no scheduler wiring in this spec; enqueueable by name once phase-4/03's remaining tasks land) |
+| **Core** | `agent_core/audit.py::run_deterministic_pass` — the deterministic reduction pass (Implementation Plan steps 1–3): loads `codebase-map.json` via the existing `CodebaseMap.compute_degrees()` (no new `CodebaseMap` methods), flags files whose whole-map degree crosses `MIN_KEYSTONE_DEGREE`, ranks them descending with file-path tiebreak, caps at `MAX_CANDIDATES = 20`. `agent_core/agents/audit.py::ArchitectureAuditAgent` (extends `BaseAgent`) narrates only that capped set via the `LLMClient` protocol — never the repository, the full map, or `product-rules.md` text (Task 02 step 3) |
+| **Mechanism** | Verified Decision 1 (graph-structural only) + Decision 5 (v1 scope: keystone/layering concentration only, not the full guardrail set): the deterministic module surfaces structural **candidates**; `ArchitectureAuditAgent` judges whether each reads as an expected seam or a real concern, never blended into the deterministic numbers (ADR 0006). `MAX_CANDIDATES` is the audit's cost ceiling (Verified Decision 4) — the LLM call's input size is bounded by construction, not a metered budget. A failed LLM call is caught in `cmd_audit` and degrades the report (`narrative` null) rather than losing it (Task 02 step 5) |
+| **Persists** | `audit_reports` table (revision `0013`, modeled on `0012_schedules`, per ADR 0019) via `db.create_audit_report`/`db.get_latest_audit_report` (both backends). `fingerprint` hashes the deterministic findings only, never the narrative — the delta view (`cmd_audit`'s `_format_audit_delta`) diffs the current findings' file set against the previous row of the same `kind`, leading with new/resolved rather than a full listing. The run itself is a normal `AgentRunRecord` (`action="audit"`) via `start_run_record`/`finish_run_record`, visible in Activity like `impact`/`correct` — no new UI surface (Verified Decision 3) |
+| **Docs** | [phase-4/01 spec-plan](../../specs/phase-4/01-architecture-compliance-audit/spec-plan.md) (Verified Decisions), [phase-4-implementation-log.md](../../../status/phase-4-implementation-log.md) |
+| **Tests** | Verified this session via standalone scripts against a fresh Alembic-migrated scratch SQLite DB and a fake `LLMClient` (determinism across two runs; LLM prompt never contains map/repo text; report persists with narrative; a failed LLM call still persists a usable report with `narrative` null and findings intact; two consecutive runs on an unchanged repo produce an empty delta; `cmd_audit` invoked directly produces a `succeeded` `AgentRunRecord` visible via `list_runs`, same as `impact`/`correct`) and `uv run pytest` (122 passed, unchanged); no automated test added (K7 — not requested) |
+| **Gap** | None for v1's scope. Not yet wired to [phase-4/03](../../specs/phase-4/03-scheduled-audit-runner/spec-plan.md)'s scheduler (deliberate per Verified Decision 6) and not run against the Postgres backend live (same gap phase-4/03's tasks already carry) |
+
+---
+
 ## Reverse index — file → features (shared-fate table)
 
 Files reached by more than one feature are where a change ripples. Sorted by reach.
 
 | File | Features | Reach |
 |---|---|---|
-| `agent_core/context/context_bus.py` | F1–F6, F8, F11 | **every agent + the audit log + `/api/runs/{id}/context`** |
-| `agent_core/cli.py` | F1–F8, F7c, F10, F12, F14, F15 | every surface; the plugin skills parse its JSON output |
-| `agent_core/cli_config.py` | F1, F3, F4, F5, F6, F17 | provider/model/sandbox resolution for all LLM agents, plus F17's read-only display |
-| `agent_core/models/client.py` | F1, F3, F4, F5, F6 | the `LLMClient` seam — **ADR required** |
-| `agent_monitoring/db.py` | F7c, F8, F9, F10, F12, F16, F17 | the storage router — **ADR required** |
-| `agent_core/context/codebase_map.py` | F1, F3, F7 | every deterministic score |
+| `agent_core/context/context_bus.py` | F1–F6, F2b, F8, F11, F18 | **every agent + the audit log + `/api/runs/{id}/context`** |
+| `agent_core/cli.py` | F1–F8, F2b, F7c, F10, F12, F14, F15, F18 | every surface; the plugin skills parse its JSON output |
+| `agent_core/cli_config.py` | F1, F3, F4, F5, F6, F17, F18 | provider/model/sandbox resolution for all LLM agents, plus F17's read-only display |
+| `agent_core/models/client.py` | F1, F3, F4, F5, F6, F18 | the `LLMClient` seam — **ADR required** |
+| `agent_monitoring/db.py` | F2b, F7c, F8, F9, F10, F12, F16, F17, F18 | the storage router — **ADR required** |
+| `agent_core/context/codebase_map.py` | F1, F3, F7, F18 | every deterministic score |
 | `agent_core/sandbox.py` | F4, F6 | the only untrusted-code boundary |
 | `agent_core/orchestrator.py` (`RepoLock`) | F4, F6, F10 | serializes checkout mutation |
 | `agent_core/integrations/github_pr.py` | F3, F4, F6, F11 | diff fetch + PR creation |
-| `agent_monitoring/api.py` | F7c, F8, F9, F10, F12, F16, F17 | all HTTP surface — every route now resolves its org through F16's `get_identity`; F12 since phase-d/09 task 02 (session close/digest-PATCH/`/api/files/context`) |
+| `agent_monitoring/api.py` | F2b, F7c, F8, F9, F10, F12, F16, F17 | all HTTP surface — every route now resolves its org through F16's `get_identity`; F12 since phase-d/09 task 02 (session close/digest-PATCH/`/api/files/context`); F2b since phase-3/05 task 02 (guardrail approve/write path) |
 | `agent_monitoring/auth.py` | F16 | auth mode, session/PAT, local-mode bootstrap — **ADR-governed seam** (D9/D11, ADR 0020) |
 | `agent_core/pipeline.py` | F11 (→ F1, F2, F3) | hosted path into the loop |
 | `cloud_deployment/agent_serverless/adapters/azure_functions.py` (`GitHubWebhookHandler`) | F11, F7c | one webhook entry point now serves both the Model B PR pipeline (F11) and Phase D's push-triggered re-index (F7c, Step 8) — a push event and a PR event are two branches of the same `handle_request`, never forked per-cloud |

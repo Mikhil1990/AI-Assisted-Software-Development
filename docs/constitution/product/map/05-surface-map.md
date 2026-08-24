@@ -50,6 +50,12 @@ Common flags on the diff-taking commands: `--repo-path`, `--local`, `--base`, `-
 | `GET /api/jobs/{job_id}` | `db.get_job` | |
 | `POST /api/jobs/{job_id}/pause\|resume` | `db.pause_job` / `db.resume_job` | queued jobs only |
 | `POST /api/jobs/{job_id}/cancel` | `db.cancel_job` | terminates a running job by pid |
+| `POST /api/schedules` | `db.create_schedule` → `db.get_schedule` | Phase 4 spec 03 task 03: `400` if `croniter.is_valid(cron)` fails; `tenant_id` always `identity.org_id`, never client-supplied (JobCreateRequest's convention) |
+| `GET /api/schedules` | `db.list_schedules(tenant_id=identity.org_id, enabled)` | |
+| `GET /api/schedules/{schedule_id}` | `db.get_schedule` + route-layer tenant check | `404` (not `403`) if the schedule belongs to another org — `get_schedule` itself isn't tenant-scoped |
+| `PATCH /api/schedules/{schedule_id}` | `db.update_schedule` | any subset of mutable fields; `400` if a new `cron` fails `croniter.is_valid` |
+| `DELETE /api/schedules/{schedule_id}` | `db.delete_schedule` | `204` |
+| `POST /api/schedules/{schedule_id}/run-now` | `agent_core.orchestrator.enqueue_job` | `202 {job_id}`; does not touch `last_fired_at` — the scheduler loop's own next tick is unaffected |
 | `GET /api/activity` | `db.list_activity(org_id, repo, agent, actor, status, limit, offset)` | phase-d/05 task 01: merges `jobs`+`runs` into one unified-status feed, filtered/paginated in SQL. Consumed by `frontend/src/pages/Activity.tsx` (task 02, session 2a) |
 | `GET /api/activity/stream` | `db.list_activity(org_id, limit=200)` polled every 2.5s | phase-d/05 task 02 step 4 (D2 — SSE): `StreamingResponse` (`text/event-stream`), org-scoped via `get_identity`, poll-and-diff over the same query (no pub/sub exists in this codebase). Emits only rows whose `unified_status` changed since the last tick, keyed by `(kind, id)`. `frontend/src/api.ts::subscribeToActivity` wraps `EventSource` (cookie auth, no header wiring needed); falls back to polling `GET /api/activity` on `onerror`, per the spec's Contracts section |
 | `GET /api/approvals` | `db.list_approvals(status)` | inbox |
@@ -197,6 +203,7 @@ Agent-override keys: `product_understanding`, `change_impact`, `incident_learnin
 | **Sandbox** | `AGENT_SANDBOX_DOCKER_IMAGE`, `_TIMEOUT_SECONDS`, `_MEMORY`, `_CPUS`, `_NETWORK` | test-run limits; loosening is ask-first (K10) |
 | **Orchestrator** | `AGENT_ORCHESTRATOR_CLI_COMMAND`, `_MAX_WORKERS`, `_MAX_PER_TENANT` | how jobs are shelled and throttled |
 | **Digest scheduler** | `AGENT_DIGEST_INTERVAL_SECONDS` (default `3600`) | `DigestScheduler`'s wake interval — phase-d/08 task 02, [ADR 0023](../../../decisions/0023-digest-scheduler-is-a-thread-in-the-existing-process.md) |
+| **Scheduled audit runner** | `AGENT_SCHEDULER_POLL_INTERVAL_SECONDS` (default `60`) | `agent_core/scheduler.py::SchedulerLoop`'s wake interval — phase-4/03 task 02, mirrors ADR 0023's shape for `schedules` rows |
 | **Sessions** | `AGENT_REPO_ROOT` | filesystem path to the connected repo, read once at `create_app()` — phase-d/09 task 02's local-mode-only resolution for the routes that touch `session-digests/*.md` (`close`, digest `PATCH`, `/api/files/context`); unset → those routes 503 rather than guessing a path. `SESSION_DIGEST_RETENTION_MONTHS` (default `6`) — `session_digest.compute_expires_at`, phase-d/09 task 01 D6 |
 | **Secrets** | `AGENT_SECRETS_VAULT_PATH`, `VAULT_ADDR`, `VAULT_TOKEN` | `secrets.SecretResolver` |
 | **GitHub** | `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`, `GITHUB_WEBHOOK_SECRET` | App auth + webhook signature |

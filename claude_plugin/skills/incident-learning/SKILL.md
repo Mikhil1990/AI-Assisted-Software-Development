@@ -84,3 +84,29 @@ Print the JSON and summarize in prose: which incidents matched, their severity a
 date, and which of the given files triggered the match. If the result feeds into a
 change-impact review, mention that explicitly rather than treating this as a
 standalone final answer.
+
+## Proposing a constitution guardrail from an incident
+
+If, while reasoning about a matched incident, you conclude the codebase should carry
+a new rule (e.g. "renaming a field consumed by three services should require a
+cross-service check"), propose it as a human-reviewed approval rather than editing
+`product-rules.md` yourself — no code path may write it without approval
+([phase-3/05](../../../docs/constitution/specs/phase-3/05-policy-guardrail-flow/spec-plan.md)).
+This agent stays deterministic; the RCA reasoning and the guardrail wording are yours
+to produce, not a model call inside the agent:
+
+```bash
+python3 -m agent_core.cli propose-guardrail \
+  --repo-path /path/to/onboarded/repo \
+  --category ask_first \
+  --rule-text "Renaming a field on a shared contract requires a cross-service check." \
+  --source-incident incidents/2026-07-14-checkout-500s.md \
+  --implicated-files src/Ordering/Domain/Order.cs \
+  --rationale "Three services consumed this field; none were updated."
+```
+
+`--category` is one of `always_do` | `ask_first` | `never_do` — the vocabulary
+`product-rules.md` already uses. This creates a pending `policy_guardrail` approval
+in the inbox and returns its id; it does not write anything itself. Only propose a
+rule when the incident clearly implies one — an incident that doesn't isn't required
+to produce a guardrail.

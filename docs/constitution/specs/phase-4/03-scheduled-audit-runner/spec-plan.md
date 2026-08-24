@@ -4,7 +4,22 @@
 **Cases:** 6 and 7 — the shared trigger both depend on
 **Depends on:** [phase-b/09-orchestrator-job-queue](../../phase-b/09-orchestrator-job-queue/spec-plan.md)
 **Blocks:** [01-architecture-compliance-audit](../01-architecture-compliance-audit/spec-plan.md), [02-infra-health-digest](../02-infra-health-digest/spec-plan.md)
-**Status:** ❌ Not built — but the hard half already exists
+**Status:** decisions closed 2026-08-25; tasks 01–03 done 2026-08-25
+
+---
+
+## ⚠️ Start here — how to run this spec
+
+**Do not implement from this page.** It is the contract. The work is in
+[`tasks/`](tasks/), in order, and **each task file opens with its own
+"Before you start" block naming what to settle before the first edit.** Read that block first.
+
+| Order | Task | Settle before starting |
+|---|---|---|
+| 1 | [01 — `schedules` Table (Alembic revision)](tasks/01-schedules-table.md) | ✅ **Done 2026-08-25.** Revision `0012_schedules`, both backends' query helpers, router export. See [phase-4-implementation-log.md](../../../../status/phase-4-implementation-log.md)'s dated entry. |
+| 2 | [02 — Scheduler Loop](tasks/02-scheduler-loop.md) | Depends on Task 01 |
+| 3 | [03 — REST Routes and CLI](tasks/03-api-and-cli.md) | ✅ **Done 2026-08-25.** Six `/api/schedules*` routes, `agent-cli schedules {list,show,add,remove,enable,disable}`. See [phase-4-implementation-log.md](../../../../status/phase-4-implementation-log.md)'s dated entry. |
+| 4 | [04 — Schedule Visibility and End-to-End Validation](tasks/04-ui-and-validation.md) | Depends on Tasks 01–03; validated against a trivial no-op action per Verified Decision 4, not a real audit (neither consumer spec is built yet) |
 
 ---
 
@@ -99,39 +114,50 @@ CLI parity (matching `agent-cli jobs` subcommands at `agent_core/cli.py:1088`):
 
 ## Data Changes
 
-One new table, added to **both** backends — `agent_monitoring/db_sqlite.py` (beside `jobs`,
-line 73) and `agent_monitoring/db_postgres.py` (line 89). Columns mirror `jobs` conventions:
-TEXT primary key, TEXT timestamps, `tenant_id TEXT NOT NULL DEFAULT 'local'`.
+**Corrected 2026-08-25 — this section originally predated [ADR 0019](../../../../decisions/0019-alembic-is-the-schema-change-mechanism-for-both-backends.md).**
+Alembic now owns all schema (`init_db` in both backends is a thin call into
+`command.upgrade(cfg, "head")`; see `agent_monitoring/db_sqlite.py`). The `schedules` table is
+**one new Alembic revision**, not per-backend `CREATE TABLE IF NOT EXISTS` — the text below
+supersedes the original raw-DDL version.
 
-```sql
-CREATE TABLE IF NOT EXISTS schedules (
-    schedule_id      TEXT PRIMARY KEY,
-    tenant_id        TEXT NOT NULL DEFAULT 'local',
-    name             TEXT NOT NULL,
-    cron             TEXT NOT NULL,
-    action           TEXT NOT NULL,
-    args_json        TEXT NOT NULL,
-    overlap_policy   TEXT NOT NULL DEFAULT 'skip',   -- skip | queue | cancel_previous
-    timeout_seconds  INTEGER NOT NULL DEFAULT 1800,
-    enabled          INTEGER NOT NULL DEFAULT 1,
-    last_fired_at    TEXT,
-    last_job_id      TEXT REFERENCES jobs(job_id),
-    created_at       TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_schedules_enabled ON schedules(enabled);
-CREATE INDEX IF NOT EXISTS idx_schedules_tenant  ON schedules(tenant_id);
+One new table, one revision, both backends (a single migration history serves both dialects per
+ADR 0019 point 1). Next free revision id is `0012_schedules` (`Revises: 0011_approval_job_id`,
+the latest file in `agent_monitoring/migrations/versions/`). Columns mirror `jobs` conventions:
+TEXT primary key, TEXT timestamps, `tenant_id` defaulting to `'local'`. Model the revision file
+on `0009_notification_preferences.py` (a comparable additive-new-table revision) — module
+docstring naming this spec, `revision`/`down_revision` identifiers, `upgrade()` with
+`op.create_table` + `op.create_index`, and a working `downgrade()` that drops the table.
+
+```python
+op.create_table(
+    "schedules",
+    sa.Column("schedule_id", sa.Text(), primary_key=True),
+    sa.Column("tenant_id", sa.Text(), nullable=False, server_default="local"),
+    sa.Column("name", sa.Text(), nullable=False),
+    sa.Column("cron", sa.Text(), nullable=False),
+    sa.Column("action", sa.Text(), nullable=False),
+    sa.Column("args_json", sa.Text(), nullable=False),
+    sa.Column("overlap_policy", sa.Text(), nullable=False, server_default="skip"),
+    sa.Column("timeout_seconds", sa.Integer(), nullable=False, server_default="1800"),
+    sa.Column("enabled", sa.Boolean(), nullable=False, server_default=sa.true()),
+    sa.Column("last_fired_at", sa.Text()),
+    sa.Column("last_job_id", sa.Text(), sa.ForeignKey("jobs.job_id")),
+    sa.Column("created_at", sa.Text(), nullable=False),
+)
+op.create_index("idx_schedules_enabled", "schedules", ["enabled"])
+op.create_index("idx_schedules_tenant", "schedules", ["tenant_id"])
 ```
 
-`enabled` is `INTEGER` for SQLite; use `BOOLEAN` in the Postgres DDL as that file already does
-for its own types. `last_fired_at` is what makes catch-up decidable after downtime.
+SQLAlchemy's `sa.Boolean()` renders as `INTEGER` under SQLite and a real boolean under Postgres —
+the same dialect-neutral operation produces the right column on both, no branching needed for
+this table. `last_fired_at` is what makes catch-up decidable after downtime (Verified Decision 2).
 
 Matching helpers in both `db_sqlite.py` and `db_postgres.py`, named to match the existing
 `create_job` / `get_job` / `list_jobs` family:
 `create_schedule`, `get_schedule`, `list_schedules`, `update_schedule`, `delete_schedule`,
-`due_schedules(conn, now)`, `mark_schedule_fired(conn, schedule_id, job_id, fired_at)`.
-
-**No migration framework exists in this repo** — tables are created via
-`CREATE TABLE IF NOT EXISTS` at init. Follow that; do not introduce Alembic.
+`due_schedules(conn, now)`, `mark_schedule_fired(conn, schedule_id, job_id, fired_at)`. These are
+query helpers against the table the revision creates — the revision owns DDL, the helpers own
+DML, per ADR 0019's split.
 
 ---
 
@@ -145,44 +171,41 @@ Matching helpers in both `db_sqlite.py` and `db_postgres.py`, named to match the
 
 ## Risks & Open Questions
 
-- Where does the scheduler live? Inside `agent-cli serve` is simplest and matches the worker
-  pool's precedent; a cloud timer trigger is what Case 7 originally assumed.
-- A scheduler is the first component that runs unattended with no human in the loop at all —
-  cost controls matter more here than anywhere else.
-- Same missing submitter blocks the webhook path ([phase-1/07](../../phase-1/07-serverless-webhook-adapters/spec-plan.md) item 12);
-  building this for audits alone would leave that gap open.
+- A scheduler is the first component that runs unattended with no human in the loop at all — see
+  Verified Decision 3 on cost controls.
+- Same missing submitter blocks the webhook path ([phase-1/07](../../phase-1/07-serverless-webhook-adapters/spec-plan.md) item 12)
+  and [phase-3/03](../../phase-3/03-incident-alert-ingestion/spec-plan.md); building this for
+  audits alone leaves those gaps open, per Verified Decision 4.
 
 ---
 
 ## Implementation Plan
 
 Atomic steps, in dependency order. Each is independently reviewable; none is larger than one
-file. **Step 0 is mandatory** — see *Decisions Required* below.
+file.
 
 | # | Step | Files touched | Done when |
 |---|---|---|---|
-| 0 | Resolve the open decisions with the user | — | Answers recorded in this spec |
-| 1 | Add the `schedules` DDL + helpers to SQLite | `agent_monitoring/db_sqlite.py` | Table created on init; helpers round-trip a row |
-| 2 | Mirror DDL + helpers in Postgres | `agent_monitoring/db_postgres.py` | Same helper names, same semantics |
-| 3 | Export the helpers through the router | `agent_monitoring/db.py` | Both backends reachable via `db.create_schedule` etc. |
-| 4 | Cron parsing + next-fire computation | `agent_core/scheduler.py` (new) | `due_schedules()` returns exactly the schedules whose cron matched since `last_fired_at` |
-| 5 | `SchedulerLoop` — tick, evaluate, `enqueue_job()` | `agent_core/scheduler.py` | A due schedule produces a `jobs` row; `last_fired_at`/`last_job_id` updated |
-| 6 | Overlap policy enforcement | `agent_core/scheduler.py` | `skip` / `queue` / `cancel_previous` each behave per the table below |
-| 7 | Bind the loop to the host process | `agent_core/cli.py`, `agent_monitoring/api.py` | Starts/stops with `JobWorkerPool` on the same lifespan |
-| 8 | REST routes | `agent_monitoring/api.py` | All six routes; invalid cron rejected at write time |
-| 9 | `agent-cli schedules` subcommands | `agent_core/cli.py` | Parity with `agent-cli jobs` |
-| 10 | Schedule visibility in the SPA | `agent_monitoring/frontend/src/` | Schedules list with next-fire time and last outcome |
+| 1 | Write the `schedules` Alembic revision + query helpers, both backends | `agent_monitoring/migrations/versions/0012_schedules.py`, `agent_monitoring/db_sqlite.py`, `agent_monitoring/db_postgres.py` | `alembic upgrade head` creates the table on both dialects; helpers round-trip a row on both |
+| 2 | Export the helpers through the router | `agent_monitoring/db.py` | Both backends reachable via `db.create_schedule` etc. |
+| 3 | Cron parsing + next-fire computation | `agent_core/scheduler.py` (new) | `due_schedules()` returns exactly the schedules whose cron matched since `last_fired_at` |
+| 4 | `SchedulerLoop` — tick, evaluate, `enqueue_job()` | `agent_core/scheduler.py` | A due schedule produces a `jobs` row; `last_fired_at`/`last_job_id` updated |
+| 5 | Overlap policy enforcement | `agent_core/scheduler.py` | `skip` / `queue` / `cancel_previous` each behave per the table below |
+| 6 | Bind the loop to the host process | `agent_core/cli.py`, `agent_monitoring/api.py` | Starts/stops with `JobWorkerPool` on the same lifespan, as a daemon thread per Verified Decision 1 / ADR 0023 |
+| 7 | REST routes | `agent_monitoring/api.py` | All six routes; invalid cron rejected at write time |
+| 8 | `agent-cli schedules` subcommands | `agent_core/cli.py` | Parity with `agent-cli jobs` |
+| 9 | Schedule visibility in the SPA | `agent_monitoring/frontend/src/` | Schedules list with next-fire time and last outcome |
 
-**File-count check:** this adds **one** new module (`agent_core/scheduler.py`); everything else
-is an edit to an existing file. That stays inside `99-execution-enforcement.md`'s 5-file limit
-and requires no new framework, datastore, or service.
+**File-count check:** this adds **two** new files (`agent_core/scheduler.py`, the migration
+revision); everything else is an edit to an existing file. That stays inside
+`99-execution-enforcement.md`'s 5-file limit and requires no new framework, datastore, or service.
 
 ### Cron parsing — do not hand-roll
 
 Use `croniter` (single small pure-Python dependency, no scheduler runtime attached) added to
-`pyproject.toml`. A hand-written cron parser is the classic source of "fired twice at DST" bugs.
-This is a library, not a framework, so it does not trip the anti-bloat limit — but confirm it
-in Step 0 anyway.
+`pyproject.toml`, per Verified Decision 5. A hand-written cron parser is the classic source of
+"fired twice at DST" bugs. This is a library, not a framework, so it does not trip the anti-bloat
+limit.
 
 ### Overlap policy semantics
 
@@ -205,17 +228,28 @@ asked for here, since a scheduler with no test for its firing logic cannot be re
 
 ## Decisions Required Before Implementation
 
-**STOP.** Per [`99-execution-enforcement.md`](../../../99-execution-enforcement.md) — *"For
-ambiguous requests: respond with questions. Not code."* These are unresolved by design. A
-coding tool reaching this section must ask the user, not choose a default and proceed.
+None remain open — see **Verified Decisions** below.
 
-| # | Decision | Options | Why it can't be defaulted |
+**Non-negotiable regardless of the answers:** no execution path bypasses `enqueue_job()` —
+scheduled work goes through the same queue, per-tenant caps, and run history as manual and
+webhook-triggered work.
+
+---
+
+## Verified Decisions
+
+| # | Decision | Answer | Basis |
 |---|---|---|---|
-| 1 | **Where does the scheduler run?** | (a) a thread inside `agent-cli serve`, matching `JobWorkerPool`'s precedent; (b) a cloud timer trigger (Azure Timer binding / EventBridge / Cloud Scheduler), which is what Case 7 originally assumed | Changes whether this is one in-process module or a per-cloud deployment artifact — Step 7 is unwritable until it's settled. Note (a) means no schedule fires unless a long-running process is up, which nothing currently guarantees |
-| 2 | **Catch-up after downtime** | Fire once on restart for a missed slot, or skip to the next future slot | Determines whether `last_fired_at` is a catch-up cursor or just an audit field |
-| 3 | **Cost ceiling for unattended runs** | Per-schedule budget, global cap, or none | This is the first component that runs with **no human in the loop at all**; the repo has no cost telemetry ([phase-b/11](../../phase-b/11-cost-and-prompt-telemetry/spec-plan.md) is deferred), so there is nothing to enforce a budget against today |
-| 4 | **Does this ship with a consumer?** | Build alongside [phase-4/01](../01-architecture-compliance-audit/spec-plan.md), or ship the scheduler alone | A scheduler with nothing scheduled cannot be validated end to end |
-| 5 | **Add `croniter`?** | Approve the dependency, or restrict to fixed intervals (hourly/daily/weekly) with no cron syntax | New dependencies need explicit approval under the anti-bloat limits |
+| 1 | Where does the scheduler run? | **A daemon thread inside `agent-cli serve`**, sharing the FastAPI `lifespan` that already starts/stops `JobWorkerPool` | [ADR 0023](../../../decisions/0023-digest-scheduler-is-a-thread-in-the-existing-process.md) already put the structurally identical digest scheduler here — same repo, same constraint (no periodic mechanism exists outside this pattern, anti-bloat rules out a new service). No new ADR needed; this spec applies the established pattern rather than re-deciding it |
+| 2 | Catch-up after downtime | **Skip to the next future slot** — `last_fired_at` is an audit field, not a catch-up cursor | Simplest; avoids firing a stale audit run against a window that no longer reflects "now"; consistent with the `skip` default already chosen for the overlap policy |
+| 3 | Cost ceiling for unattended runs | **None in v1** — tracked as a known gap | [phase-b/11](../../phase-b/11-cost-and-prompt-telemetry/spec-plan.md) (cost/token telemetry) is deferred v2+, so there is nothing to measure a budget against today. Per-tenant concurrency caps in `claim_next_job` still bound blast radius. Revisit when phase-b/11 ships |
+| 4 | Does this ship with a consumer? | **Ship the scheduler alone.** Both potential consumers ([phase-4/01](../01-architecture-compliance-audit/spec-plan.md), [phase-4/02](../02-infra-health-digest/spec-plan.md)) are themselves `❌ Not built`, still needing their own Mode A sessions | Neither consumer can be built in this session; end-to-end validation (Task 04) uses `run-now` against a trivial no-op/CLI action, not a real audit. A consumer spec is scheduled and built separately once decision-complete |
+| 5 | Add `croniter`? | **Approved** | Small, pure-Python, no scheduler runtime attached — a library, not a framework, so it doesn't trip the anti-bloat limit. Avoids hand-rolling cron parsing, the classic source of DST double-fire bugs |
+
+**Correction recorded alongside these answers:** the spec's original **Data Changes** section
+(raw `CREATE TABLE IF NOT EXISTS` per backend) predated [ADR 0019](../../../decisions/0019-alembic-is-the-schema-change-mechanism-for-both-backends.md)
+and is now stale evidence — corrected above and in Task 01 to a single Alembic revision. Not a
+new decision (ADR 0019 already closed it), just a rewrite against current repo state.
 
 **Related non-decision:** the same missing submitter also blocks the webhook path
 ([phase-1/07](../../phase-1/07-serverless-webhook-adapters/spec-plan.md) item 12) and
@@ -244,4 +278,13 @@ alone leaves those open — worth raising with the user, but it does not change 
 
 ## Review Notes
 
-Nothing to review yet. The one thing to get right: no execution path that bypasses the queue.
+The one thing to get right: no execution path that bypasses the queue.
+
+A naive reading of Task 01 could reach for `CREATE TABLE IF NOT EXISTS` on the strength of the
+original (now-corrected) Data Changes text — that would silently no-op against Alembic-managed
+schema and produce exactly the two-sources-of-truth drift ADR 0019 exists to prevent. Write the
+Alembic revision; do not touch `init_db`'s body.
+
+Task 04's validation deliberately does not exercise a real audit action (Verified Decision 4) —
+confirming `run-now` and the scheduler loop against a no-op/CLI action is a legitimate end-to-end
+check of this spec's own scope, not a shortcut. Do not block Task 04 on phase-4/01 or /02.

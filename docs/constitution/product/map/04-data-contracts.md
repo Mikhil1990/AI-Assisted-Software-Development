@@ -18,6 +18,8 @@ form is persisted in `context_snapshots` and returned by `GET /api/runs/{id}/con
 | `product_understanding` | `ProductUnderstandingContext?` | **F1** | F2, F3, F5, F6 |
 | `past_incidents` | `List[IncidentRecord]` | **F2** | F3, F4, F6 |
 | `change_impact_report` | `str?` | **F3** | F4, F6, `api.py::_stages`, report file |
+| `audit_findings` | `List[Dict[str, Any]]` | `cli.py::cmd_audit` (Task 01's `run_deterministic_pass` output, serialized) | **F18** (`ArchitectureAuditAgent`) |
+| `audit_narrative` | `str?` | **F18** | `cli.py::cmd_audit` output, `audit_reports.narrative` |
 | `code_correction` | `CodeCorrectionResult?` | **F4** | `cli.py` output, `api.py::_stages` |
 | `feature_request` | `str` | `cli.py::cmd_plan` | F5 |
 | `feature_plan` | `FeaturePlanResult?` | **F5** | `cli.py` output, human |
@@ -44,8 +46,9 @@ snapshots and the SPA's run-detail view.
 | `CodeCorrectionResult.status` | `skipped_no_incident` · `no_patch_proposed` · `dry_run` · `pending_patch_approval` · `apply_failed` · `tests_failed` · `proposed` |
 | `FeatureBuildResult.status` | `no_patch_proposed` · `dry_run` · `apply_failed` · `tests_failed` · `proposed` |
 | `FeaturePlanResult.status` | `needs_clarification` · `planned` |
+| `GuardrailWriteResult.status` (phase-3/05 task 02) | `write_failed` · `proposed` — mirrors `CodeCorrectionResult`'s branch/pr_url/detail shape, with `ProductRules(rules_path)` parsing the edited file substituted for the test-command step |
 | `runs.status` | `running` · `succeeded` · `failed` · `rejected` |
-| `approvals.status` | `pending` · `approved` · `rejected` · `apply_failed` · `enqueue_failed` (phase-2/04 task 02 — `_approve_feature_spec_build_approval`'s failure status when `enqueue_job` raises; distinct from `apply_failed`, which is `code_correction_patch`'s own failure status) |
+| `approvals.status` | `pending` · `approved` · `rejected` · `apply_failed` · `enqueue_failed` (phase-2/04 task 02 — `_approve_feature_spec_build_approval`'s failure status when `enqueue_job` raises; distinct from `apply_failed`, which is `code_correction_patch`'s own failure status) · `write_failed` (phase-3/05 task 02 — `_approve_guardrail_approval`'s failure status when the guarded write path doesn't produce a PR; the approval is never resolved `approved` when nothing was written) |
 | `jobs.status` | `queued` · `running` · `paused` · `cancel_requested` · `timed_out` · `succeeded` · `failed` · `cancelled` |
 | `db.list_activity`'s `unified_status` (phase-d/05 task 01) | `queued` · `running` · `waiting_on_human` · `paused` · `succeeded` · `failed` · `cancelled` · `rejected` — collapses `jobs.status`/`runs.status` above into one vocabulary for `GET /api/activity`; `cancel_requested`/`timed_out` fold into `running`/`failed` respectively (a caller never needs the job-side transient distinction), and `waiting_on_human` is derived (a `running` run with an unresolved `approvals` row), not stored anywhere |
 
@@ -98,7 +101,7 @@ resolving `identity.email` — continues to be the record of *who* resolved a ga
 including the four persona-labeled ones below; no separate `decided_by` column was added, per
 phase-d/06 task 02's Before-you-start #2) · `persona` (added by revision `0007`, nullable text,
 [ADR 0022](../../../decisions/0022-feature-dossier-ratification-narrows-r3-for-onboarding-first-run.md) —
-populated only on `code_correction_pr` (`tech_lead`), the three dossier gate types
+populated on `code_correction_pr` and `policy_guardrail_pr` (both `tech_lead` — phase-3/05 task 02, 2026-08-24), the three dossier gate types
 `feature_scope`/`feature_spec`/`test_coverage` (`business_stakeholder`/`product_manager`/
 `qa_test_owner`), and `feature_spec_build` (`product_manager`, phase-2/04, task 01 done
 2026-08-24 — **not** the same type as the dossier's `feature_spec`, despite the identical
@@ -133,6 +136,29 @@ argument) · `action` · `args_json` · `status` · `priority` · `timeout_secon
 `JobWorkerPool._run_job` reads back to pass `agent-cli <action> --initiated-by <value>` to the
 subprocess it spawns, since that subprocess has no live `Identity` of its own) · indexes on `status`
 and `tenant_id`
+
+**`schedules`** (added by revision `0012`, [phase-4/03 task 01](../../specs/phase-4/03-scheduled-audit-runner/tasks/01-schedules-table.md)) —
+`schedule_id` PK · `tenant_id` (`NOT NULL`, default `'local'`) · `name` · `cron` · `action` ·
+`args_json` · `overlap_policy` (`NOT NULL`, default `'skip'` — `skip` \| `queue` \|
+`cancel_previous`, spec-plan.md Verified Decision 2's overlap-policy table) · `timeout_seconds`
+(`NOT NULL`, default `1800`) · `enabled` (bool, `NOT NULL`, default `true`) · `last_fired_at`
+(nullable text — an audit field only, **not** a catch-up cursor: a schedule missed while the
+process was down fires at its next future slot rather than being replayed, Verified Decision 2) ·
+`last_job_id` (nullable) → `jobs(job_id)` · `created_at` · indexes on `enabled` and `tenant_id`. No
+execution path bypasses `enqueue_job()` — a schedule's only side effect is a `jobs` row, submitted
+by `agent_core/scheduler.py`'s `SchedulerLoop` (phase-4/03 task 02, not yet built), a daemon thread
+on the same FastAPI lifespan as `JobWorkerPool` per [ADR 0023](../../../decisions/0023-digest-scheduler-is-a-thread-in-the-existing-process.md).
+
+**`audit_reports`** (added by revision `0013`, [phase-4/01 task 02](../../specs/phase-4/01-architecture-compliance-audit/tasks/02-llm-narration-and-report.md)) —
+`report_id` PK · `tenant_id` (`NOT NULL`, default `'local'`) · `run_id` (nullable) → `runs(run_id)` ·
+`kind` (`NOT NULL` — `'compliance'` is the only kind Task 02 writes; `'infra'`/`'ux_errors'` are
+future audit types sharing this table's shape) · `findings_json` (`NOT NULL` — Task 01's
+deterministic findings, stable ordering) · `narrative` (nullable — the LLM pass's output; null
+when that pass fails or wasn't run, the report degrades rather than disappearing) · `fingerprint`
+(`NOT NULL` — hashes the deterministic findings only, never the narrative, so "nothing changed
+this week" is a computable claim) · `created_at` · index on `(kind, created_at)`. Written by
+`cli.py::cmd_audit` via `db.create_audit_report`; the delta view reads the previous row of the
+same `kind` via `db.get_latest_audit_report` before writing the new one.
 
 **Identity tables** (revision `0002`, Phase D spec 01 — accounts, orgs & repo connections):
 

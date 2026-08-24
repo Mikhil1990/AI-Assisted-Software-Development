@@ -1,7 +1,7 @@
 # Task 03: REST Routes and CLI
 
-**Spec:** [Scheduled Audit Runner](../spec-plan.md) — Implementation Plan steps 8–9
-**Depends on:** Tasks 01–02
+**Spec:** [Scheduled Audit Runner](../spec-plan.md) — Implementation Plan steps 7–8
+**Depends on:** Tasks 01–02 — all decisions closed 2026-08-25, see the spec's *Verified Decisions*
 
 ---
 

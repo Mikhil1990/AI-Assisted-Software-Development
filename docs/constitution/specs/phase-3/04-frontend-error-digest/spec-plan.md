@@ -3,12 +3,15 @@
 **Phase:** 3 — Production Diagnostics & Remediation
 **Case:** 8 — Prod UX Error Digest (Observability Watcher)
 **Depends on:** [03-incident-alert-ingestion](../03-incident-alert-ingestion/spec-plan.md) (shares the observability connector), a scheduler ([phase-4/03](../../phase-4/03-scheduled-audit-runner/spec-plan.md))
-**Status:** ❌ Not built — forward spec
+**Status:** 🟡 On hold — Decision 1 closed 2026-08-24 (hold); decisions 2–6 not yet asked, see
+*Verified Decisions*. Not ready to schedule.
 
 **Where this screen goes:** [phase-d/04](../../phase-d/04-workspace-shell-and-navigation/spec-plan.md)'s
 extension rule — a digest is a run type in **Activity** (not a decision, so not Inbox) or a view
-within it, never a fifth top-level location. Settle the inbox-vs-own-view question (§ Decisions
-Required #3) within that constraint.
+within it, never a fifth top-level location. This closes Decision 3 below without asking:
+[ADR 0018](../../../../decisions/0018-phase-d-four-location-nav-supersedes-dashboard-spec.md) states
+*"Phases 2, 3 and 4 land as approval types in Inbox and run types in Activity"* — a digest is not an
+approval, so it lands in Activity. Left open only pending Decision 1 like the rest.
 
 ---
 
@@ -155,12 +158,28 @@ ambiguous requests: respond with questions. Not code."* Ask the user; do not pic
 
 | # | Decision | Options | Why it can't be defaulted |
 |---|---|---|---|
-| 1 | **Is this in scope at all right now?** | Build; or hold | The spec notes this *"requires a real production app with real traffic to be worth anything — the wedge has none."* Building it against no traffic validates nothing |
-| 2 | **Which observability source?** | Sentry, Datadog, or both | No observability connector exists; shares the connector with [phase-3/03](../03-incident-alert-ingestion/spec-plan.md), so pick jointly with that spec's provider decision |
-| 3 | **Where does a digest land?** | Approval inbox with a non-decision item type; or its own surface | The spec's Review Notes: *"settle the surface question (inbox vs. its own view) before building."* Shared with [phase-4/01](../../phase-4/01-architecture-compliance-audit/spec-plan.md) — decide once for both |
-| 4 | **What counts as a trend?** | Absolute delta, rate-of-change, or statistical significance | *"Trend detection on sparse data produces noise dressed as signal"* — with low traffic, naive deltas are meaningless |
-| 5 | **Route mapping when it fails** | Report the error ungrouped; or drop it | `endpoints[].handler_file` will not match every runtime error (minified frontend stacks especially). Silent dropping hides the errors you most need |
-| 6 | **Frontend errors vs. `endpoints[]`** | Map via API calls the frontend makes; or accept partial coverage | Planned Scope item 3 assumes `codebase-map.json`'s `endpoints[]` is the trace target, but those are **backend** routes — a frontend console error may have no endpoint at all. This assumption needs testing before it is built on |
+| 1 | ~~**Is this in scope at all right now?**~~ **RESOLVED 2026-08-24 — see Verified Decisions** | Build; or hold | The spec notes this *"requires a real production app with real traffic to be worth anything — the wedge has none."* Building it against no traffic validates nothing |
+| 2 | **Which observability source?** | Sentry, Datadog, or both | Not asked this session — moot while on hold. Still shared with [phase-3/03](../03-incident-alert-ingestion/spec-plan.md), itself undecided; pick jointly with that spec's provider decision when this is reopened |
+| 3 | **Where does a digest land?** | Approval inbox with a non-decision item type; or its own surface | Not asked this session — moot while on hold, but **effectively pre-answered** by [ADR 0018](../../../../decisions/0018-phase-d-four-location-nav-supersedes-dashboard-spec.md)/phase-d/04's extension rule: a digest is a run type in **Activity**, not the Inbox. Confirm this still holds when reopened, don't re-litigate it |
+| 4 | **What counts as a trend?** | Absolute delta, rate-of-change, or statistical significance | Not asked this session — moot while on hold. *"Trend detection on sparse data produces noise dressed as signal"* — with low traffic, naive deltas are meaningless |
+| 5 | **Route mapping when it fails** | Report the error ungrouped; or drop it | Not asked this session — moot while on hold. `endpoints[].handler_file` will not match every runtime error (minified frontend stacks especially). Silent dropping hides the errors you most need |
+| 6 | **Frontend errors vs. `endpoints[]`** | Map via API calls the frontend makes; or accept partial coverage | Not asked this session — moot while on hold. Planned Scope item 3 assumes `codebase-map.json`'s `endpoints[]` is the trace target, but those are **backend** routes — a frontend console error may have no endpoint at all. This assumption needs testing before it is built on |
+
+---
+
+## Verified Decisions
+
+**Decision 1 — in scope right now? RESOLVED: hold, 2026-08-24.** Two independent blockers stack:
+(a) the spec's own text — *"requires a real production app with real traffic to be worth anything —
+the wedge has none"* — building against no traffic validates nothing; (b) its scheduler dependency,
+[phase-4/03](../../phase-4/03-scheduled-audit-runner/spec-plan.md), is itself `❌ Not built`, so
+there is nowhere to register this as a job action yet even if built. Closed with the user rather than
+defaulted, since it is a scope/priority call. Decisions 2–6 were **not** asked this session — they
+are contingent on 1 and would be wasted effort against a spec not being scheduled. **No task files
+were written**; the two existing `tasks/` files predate this decision and are marked stale (see
+below) rather than rewritten, since there is nothing decision-complete to write against yet.
+Reopen this spec by re-running Mode A once either blocker clears (real traffic exists, or
+phase-4/03 ships) — start from Decision 2, not from scratch.
 
 ---
 
@@ -183,4 +202,13 @@ ambiguous requests: respond with questions. Not code."* Ask the user; do not pic
 
 ## Review Notes
 
-Nothing to review yet. Settle the surface question (inbox vs. its own view) before building.
+Nothing to review yet. Settle the surface question (inbox vs. its own view) before building —
+though see *Verified Decisions*: ADR 0018 pre-answers this to Activity.
+
+**2026-08-24:** Decision 1 closed to **hold**. The `tasks/01-observability-source.md` and
+`tasks/02-route-mapping-and-digest.md` files in this spec's `tasks/` directory predate this
+session, are phrased as forks against decisions that were never actually closed ("Confirm Decision
+1 before writing code", "handle per Decision 5"), and are now marked stale at their top. Do not
+implement from them as-is when this spec reopens — Mode A must re-run through Decisions 2–6 first
+and the task files rewritten against the resolved text, per the pattern
+[phase-3/05](../05-policy-guardrail-flow/spec-plan.md) used.

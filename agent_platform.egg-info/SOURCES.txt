@@ -8,6 +8,7 @@ agent_core/git_context.py
 agent_core/orchestrator.py
 agent_core/pipeline.py
 agent_core/sandbox.py
+agent_core/scheduler.py
 agent_core/secrets.py
 agent_core/tenant_registry.py
 agent_human/__init__.py

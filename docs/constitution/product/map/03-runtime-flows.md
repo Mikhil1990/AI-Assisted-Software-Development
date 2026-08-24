@@ -149,3 +149,26 @@ installed plugin copy. Change it and old installs break silently.
 5. `GET`/`PUT /api/me/notification-preferences` → `db.list_notification_preferences` /
    `db.upsert_notification_preference` — thin wrappers, no approval logic; surfaced as the
    `Notifications` section on the Settings screen
+
+---
+
+## R10 — Scheduled audit runner ⚠️
+
+1. `db.create_schedule(name, cron, action, args_json, tenant_id, overlap_policy, timeout_seconds)` writes
+   a `schedules` row (Phase 4 spec 03, task 01) — the shared trigger Case 6 (Compliance & Architecture
+   Audit) and Case 7 (Infra & Messaging Digest) both depend on; neither consumer is built yet (both
+   `❌ Not built`, own Mode A pending), so today only a trivial/no-op action can be scheduled end-to-end.
+2. `agent_core/scheduler.py::SchedulerLoop` — a third daemon thread started/stopped from
+   `agent_monitoring/api.py::create_app`'s lifespan alongside `JobWorkerPool`/`DigestScheduler`
+   (`AGENT_SCHEDULER_POLL_INTERVAL_SECONDS`, default 60) and from `agent-cli worker` (unless
+   `--no-scheduler`) — wakes on `poll_interval` → `scheduler.run_scheduler_pass(conn, now)`
+3. `run_scheduler_pass` → `db.due_schedules(conn, now)` (all `enabled=1` rows) → for each, computes the
+   next cron slot via `croniter(cron, last_fired_at or created_at).get_next()`; due only if that slot is
+   `<= now` — a schedule missed while the process was down resumes at its next future slot, never
+   backfilled (Verified Decision 2, [spec-plan.md](../../../specs/phase-4/03-scheduled-audit-runner/spec-plan.md))
+4. Overlap policy (against `last_job_id`'s current status): `skip` (default) — don't enqueue if still
+   `queued`/`running`; `queue` — enqueue anyway, `claim_next_job`'s per-tenant caps still throttle
+   execution; `cancel_previous` — `db.cancel_job(last_job_id)` then enqueue
+5. `orchestrator.enqueue_job(action, argv, tenant_id, timeout_seconds)` → `db.create_job(...)` — the same
+   queue every other job source uses; a tick never executes a job directly
+6. `db.mark_schedule_fired(schedule_id, job_id, fired_at)` on successful enqueue

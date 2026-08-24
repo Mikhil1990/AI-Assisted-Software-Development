@@ -3,13 +3,28 @@
 **Phase:** 4 — Operational & Compliance Audits
 **Case:** 6 — Weekly Health Check
 **Depends on:** Phase 0 Spec 03 (product constitution), Phase 1 Spec 01 (codebase map), [03-scheduled-audit-runner](../03-scheduled-audit-runner/spec-plan.md)
-**Status:** ❌ Not built — forward spec
+**Status:** done 2026-08-25 — both tasks complete, see [phase-4-implementation-log.md](../../../../status/phase-4-implementation-log.md)
 
 **Where this screen goes:** [phase-d/04](../../phase-d/04-workspace-shell-and-navigation/spec-plan.md)'s
 extension rule — a compliance report is a run type in **Activity**, not a decision, so not
-Inbox, and never a fifth top-level location. Settle the inbox-vs-own-surface question (§
-Decisions Required #3, shared with [phase-3/04](../../phase-3/04-frontend-error-digest/spec-plan.md))
-within that constraint.
+Inbox, and never a fifth top-level location. This forecloses Decision 3 (below): the report gets
+its own surface within Activity, not the approval inbox.
+
+---
+
+## ⚠️ Start here — how to run this spec
+
+**Do not implement from this page.** It is the contract. The work is in [`tasks/`](tasks/), in
+order, and each task file opens with its own "Before you start" block.
+
+| Order | Task | Settle before starting |
+|---|---|---|
+| 1 | [01 — Deterministic Reduction Pass](tasks/01-deterministic-reduction.md) | ✅ **Done 2026-08-25.** `agent_core/audit.py`, `run_deterministic_pass()`. See [phase-4-implementation-log.md](../../../../status/phase-4-implementation-log.md)'s dated entry. |
+| 2 | [02 — LLM Narration, Persistence, and Delta](tasks/02-llm-narration-and-report.md) | ✅ **Done 2026-08-25.** `agent_core/agents/audit.py::ArchitectureAuditAgent`, `audit_reports` table (revision `0013`), `agent-cli audit`. See [phase-4-implementation-log.md](../../../../status/phase-4-implementation-log.md)'s dated entry. |
+
+Ships as a **manual `agent-cli` job action** (Verified Decision 6) — it does not need
+[phase-4/03](../../phase-4/03-scheduled-audit-runner/spec-plan.md)'s scheduler loop to be
+useful or testable; wire it to the scheduler once that spec's remaining tasks land.
 
 ---
 
@@ -28,13 +43,13 @@ of the repo's own stated technology-decision boundaries.
 
 | # | Requirement | Status | Notes |
 |---|---|---|---|
-| 1 | Scan the whole codebase, not a diff | ❌ Not built | Every agent today is diff-scoped; this is the first whole-repo consumer |
-| 2 | Check against the Product Constitution's guardrails | ❌ Not built | `product-rules.md`'s Never Do / Ask First tables are the rule source |
-| 3 | Detect technology-decision-boundary violations | ❌ Not built | e.g. a parallel ORM, a new microservice, an unapproved dependency |
-| 4 | Produce a violation scorecard | ❌ Not built | Ranked, not a flat list |
-| 5 | Deliver to the operator inbox | 🟡 Partial | Inbox exists; holds decisions, not reports — same surface question as [phase-3/04](../../phase-3/04-frontend-error-digest/spec-plan.md) |
-| 6 | Weekly scheduled trigger | ❌ Not built | See [03-scheduled-audit-runner](../03-scheduled-audit-runner/spec-plan.md) |
-| 7 | Deterministic checks separated from LLM judgment | ❌ Not built | Should follow [ADR 0006](../../../../decisions/0006-deterministic-scoring-split-from-llm-narrative.md)'s split |
+| 1 | Scan the whole codebase, not a diff | ✅ Built | `run_deterministic_pass` reads `codebase-map.json` whole, not a diff (Task 01) |
+| 2 | Check against the Product Constitution's guardrails | 🟡 Partial by design (v1 scope) | Verified Decision 2: structural rules only for v1 — graph-structural keystone/layering concentration, not prose guardrail assertions |
+| 3 | Detect technology-decision-boundary violations | 🟡 Partial by design (v1 scope) | Verified Decision 5: v1 ships one category (keystone/layering concentration) end to end, not the full violation taxonomy |
+| 4 | Produce a violation scorecard | ✅ Built | Ranked, capped candidate findings (Task 01) narrated by `ArchitectureAuditAgent` (Task 02) |
+| 5 | Deliver to the operator inbox | ✅ Built — not the inbox | Verified Decision 3: lands in **Activity** as a run (`AgentRunRecord`, `action="audit"`), not the approval inbox — closed from ADR 0018, not built as originally proposed here |
+| 6 | Weekly scheduled trigger | ❌ Not built | Verified Decision 6: manual `agent-cli audit` first; scheduler wiring is [03-scheduled-audit-runner](../03-scheduled-audit-runner/spec-plan.md)'s own remaining work |
+| 7 | Deterministic checks separated from LLM judgment | ✅ Built | `agent_core/audit.py` (Task 01, no LLM import) → `agent_core/agents/audit.py::ArchitectureAuditAgent` (Task 02, narrates only the capped candidates) per [ADR 0006](../../../../decisions/0006-deterministic-scoring-split-from-llm-narrative.md) |
 
 ---
 
@@ -126,6 +141,10 @@ today to catch it ([phase-b/11](../../phase-b/11-cost-and-prompt-telemetry/spec-
 A report must be persisted to make the delta view (Success Criteria) possible — a report that
 cannot be compared to last week's cannot show "new since last week".
 
+**Via an Alembic revision** ([ADR 0019](../../../../decisions/0019-alembic-is-the-schema-change-mechanism-for-both-backends.md)
+— this repo's schema-change mechanism as of 2026-08-25; the table shape below is unchanged from
+the original draft, only the delivery mechanism is corrected):
+
 ```sql
 CREATE TABLE IF NOT EXISTS audit_reports (
     report_id     TEXT PRIMARY KEY,
@@ -140,8 +159,9 @@ CREATE TABLE IF NOT EXISTS audit_reports (
 CREATE INDEX IF NOT EXISTS idx_audit_reports_kind ON audit_reports(kind, created_at);
 ```
 
-Add to **both** `agent_monitoring/db_sqlite.py` and `db_postgres.py`, via
-`CREATE TABLE IF NOT EXISTS` — this repo has no migration framework and must not gain one.
+Add via a single Alembic revision modeled on `0012_schedules`
+(`agent_monitoring/migrations/versions/`), with matching query helpers in **both**
+`agent_monitoring/db_sqlite.py` and `db_postgres.py`.
 
 `fingerprint` hashes **only** the deterministic findings, never the narrative. That is what
 makes "nothing changed this week" a computable claim rather than a model opinion, and it is
@@ -154,17 +174,22 @@ the report degrades rather than disappearing.
 
 ## Decisions Required Before Implementation
 
-**STOP.** Per [`99-execution-enforcement.md`](../../../99-execution-enforcement.md) — *"For
-ambiguous requests: respond with questions. Not code."* Ask the user; do not pick a default.
+All six rows closed this session (2026-08-25) — see **Verified Decisions** below. None rose to a
+new ADR: all six are implementation-shape (reuse existing seams, scope a v1) rather than
+introducing or changing a seam.
 
-| # | Decision | Options | Why it can't be defaulted |
+---
+
+## Verified Decisions
+
+| # | Decision | Answer | Why |
 |---|---|---|---|
-| 1 | **The reduction strategy** | Graph-structural only (cycles, layering, fan-in); dependency-manifest diffing; sampled file review; or a combination | The spec's Review Notes say plainly: *"the first design decision is the reduction strategy — everything else follows from it."* Steps 1–4 are unwritable until it is settled |
-| 2 | **How are prose rules made checkable?** | Add machine-readable assertions to `product-rules.md`; keep rules prose and let the LLM pass judge; or check only structural rules | *"Rules in `product-rules.md` are prose, not assertions — mechanically checking them is harder than the case description implies."* Option (a) changes a Phase 0 artifact's format |
-| 3 | **Where does a report land?** | The approval inbox with a non-decision item type; or its own surface | Shared with [phase-3/04](../../phase-3/04-frontend-error-digest/spec-plan.md). A digest is **not** an approval — putting it in the inbox dilutes "something is waiting on a human decision" into a notification feed |
-| 4 | **Cost ceiling per run** | A hard token/cost budget; or unbounded | Success Criteria require *"cost per audit is bounded and known before the first scheduled run"*, and no cost telemetry exists to measure it |
-| 5 | **Scope of the first audit** | One rule category proven end to end; or the full guardrail set | Anti-bloat favours the narrow version; the case description implies the broad one |
-| 6 | **Does this ship before the scheduler?** | Manual `agent-cli` invocation first; or wait for [phase-4/03](../../phase-4/03-scheduled-audit-runner/spec-plan.md) | A manually-run audit is testable and useful; "weekly" is not a hard requirement of the reasoning |
+| 1 | **The reduction strategy** | **Graph-structural only** — cycles, layering breaches, fan-in/keystone concentration | `get_keystones()`, `compute_degrees()`, `get_relevant_edges()` (`agent_core/context/codebase_map.py:127-151`) already do exactly this, deterministically, with zero new infra. Dependency-manifest diffing needs data the map doesn't track; sampled file review is non-deterministic and violates [ADR 0006](../../../../decisions/0006-deterministic-scoring-split-from-llm-narrative.md)'s split |
+| 2 | **How prose rules become checkable** | **Structural rules only** — mechanically check what's expressible as graph structure; prose judgment rules are out of scope for v1 | `extract_rules_for_files()` (line 171) does keyword/section text extraction today, not assertion evaluation. Implementation Plan step 4 already has the LLM narrating reduced candidates, not independently judging the repo — having it "judge" prose rules directly would contradict that design. Adding machine-readable assertions to `product-rules.md` is a larger lift (changes a Phase 0 artifact's format) deferred past v1 |
+| 3 | **Where does a report land** | **Its own surface within Activity** (a run type, not an approval) | Pre-answered by [ADR 0018](../../../../decisions/0018-phase-d-four-location-nav-supersedes-dashboard-spec.md) and this spec's own header — closed from existing evidence, not asked |
+| 4 | **Cost ceiling per run** | **Structural bound via the candidate-set cap** — bounded by construction (fixed cap + one LLM call), not a metered dollar/token budget | No cost telemetry exists ([phase-b/11](../../phase-b/11-cost-and-prompt-telemetry/spec-plan.md) is deferred), so a metered ceiling can't be enforced. Step 3's bounded candidate set + a single LLM call over it satisfies the Success Criterion ("bounded and known before the first scheduled run") without needing telemetry |
+| 5 | **Scope of the first audit** | **One category, proven end to end: keystone/layering-breach detection** | Anti-bloat favors narrow; [phase-3/04](../../phase-3/04-frontend-error-digest/spec-plan.md) was just held partly for scope exceeding the wedge's current maturity. Keystone/layering detection is the one category the existing primitives already fully support |
+| 6 | **Ship before the scheduler?** | **Yes — manual `agent-cli` invocation first** | [phase-4/03](../../phase-4/03-scheduled-audit-runner/spec-plan.md) is decisions-closed but only tasks 01 and 03 of 4 are done (loop + e2e validation still open); its own Verified Decision 4 already said this spec needs its own Mode A session and that its e2e validation will use a trivial no-op, not a real audit. Matches Implementation Plan step 8, which registers this as a standalone job action |
 
 ---
 

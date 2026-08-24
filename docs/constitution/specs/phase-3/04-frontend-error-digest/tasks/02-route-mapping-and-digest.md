@@ -1,3 +1,8 @@
+> **STALE — 2026-08-24.** Spec Decision 1 (in scope now?) resolved to **hold**; decisions 3, 5, and 6
+> below were never actually closed, despite this file being phrased as if they were pending
+> confirmation. Do not implement from this file. When the spec reopens, re-run Mode A through
+> decisions 2–6 and rewrite this file against the resolved text — see the spec's Review Notes.
+
 # Task 02: Route Mapping and Digest Delivery
 
 **Spec:** [Prod UX Error Digest](../spec-plan.md) — Implementation Plan steps 4–8

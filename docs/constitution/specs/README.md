@@ -187,9 +187,9 @@ Not started. Specified as forward specs; the shared blocker is a scheduler.
 
 | # | Spec | Status |
 |---|------|--------|
-| 01 | [Compliance & Architecture Audit](phase-4/01-architecture-compliance-audit/spec-plan.md) | ❌ Not built — first whole-repo consumer |
+| 01 | [Compliance & Architecture Audit](phase-4/01-architecture-compliance-audit/spec-plan.md) | ✅ Done 2026-08-25 — first whole-repo consumer, manual `agent-cli audit` (not yet scheduler-wired) |
 | 02 | [Infra & Messaging Digest](phase-4/02-infra-health-digest/spec-plan.md) | ❌ Not built — furthest from the wedge |
-| 03 | [Scheduled Audit Runner](phase-4/03-scheduled-audit-runner/spec-plan.md) | ❌ Not built — queue exists, submitter does not |
+| 03 | [Scheduled Audit Runner](phase-4/03-scheduled-audit-runner/spec-plan.md) | Decisions closed 2026-08-25; task 01/4 done — `schedules` table live, scheduler loop not yet built |
 
 ---
 

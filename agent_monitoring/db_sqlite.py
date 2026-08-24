@@ -316,6 +316,25 @@ def create_feature_spec_build_approval(conn: sqlite3.Connection, run_id: str, sp
     return approval_id
 
 
+def create_guardrail_approval(conn: sqlite3.Connection, run_id: str, guardrail_json: str) -> str:
+    """Create a `type='policy_guardrail'` approval gating a candidate constitution rule
+    before it's appended to product-rules.md — see db_sqlite.py's create_patch_approval
+    for the shape this copies. `guardrail_json` is a
+    `PolicyGuardrailCandidate.model_dump_json()` blob (see
+    agent_core.context.context_bus.PolicyGuardrailCandidate); the approve handler
+    (Task 02) needs no live ContextBus to resume."""
+    approval_id = str(uuid.uuid4())
+    conn.execute(
+        """
+        INSERT INTO approvals (id, run_id, type, status, pr_url, reason, patch_data, created_at, resolved_at, tenant_id)
+        VALUES (?, ?, 'policy_guardrail', 'pending', NULL, NULL, ?, ?, NULL, ?)
+        """,
+        (approval_id, run_id, guardrail_json, _now(), _run_tenant_id(conn, run_id)),
+    )
+    conn.commit()
+    return approval_id
+
+
 def list_approvals(conn: sqlite3.Connection, org_id: str, status: Optional[str] = None) -> List[dict]:
     if status:
         rows = conn.execute(
@@ -561,6 +580,115 @@ def cancel_job(conn: sqlite3.Connection, org_id: str, job_id: str) -> Optional[s
         conn.commit()
         return "cancel_requested"
     return job["status"]  # already in a terminal state
+
+
+# --- Schedules (Phase 4 spec 03 — Scheduled Audit Runner, task 01) ---------
+
+def create_schedule(
+    conn: sqlite3.Connection,
+    name: str,
+    cron: str,
+    action: str,
+    args_json: str,
+    tenant_id: str = "local",
+    overlap_policy: str = "skip",
+    timeout_seconds: int = 1800,
+) -> str:
+    schedule_id = str(uuid.uuid4())
+    conn.execute(
+        """
+        INSERT INTO schedules (schedule_id, tenant_id, name, cron, action, args_json, overlap_policy, timeout_seconds, enabled, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+        """,
+        (schedule_id, tenant_id, name, cron, action, args_json, overlap_policy, timeout_seconds, _now()),
+    )
+    conn.commit()
+    return schedule_id
+
+
+def get_schedule(conn: sqlite3.Connection, schedule_id: str) -> Optional[dict]:
+    row = conn.execute("SELECT * FROM schedules WHERE schedule_id = ?", (schedule_id,)).fetchone()
+    return dict(row) if row else None
+
+
+def list_schedules(conn: sqlite3.Connection, tenant_id: Optional[str] = None, enabled: Optional[bool] = None) -> List[dict]:
+    query = "SELECT * FROM schedules WHERE 1 = 1"
+    params: List[object] = []
+    if tenant_id is not None:
+        query += " AND tenant_id = ?"
+        params.append(tenant_id)
+    if enabled is not None:
+        query += " AND enabled = ?"
+        params.append(1 if enabled else 0)
+    query += " ORDER BY created_at ASC"
+    rows = conn.execute(query, params).fetchall()
+    return [dict(row) for row in rows]
+
+
+def update_schedule(conn: sqlite3.Connection, schedule_id: str, **fields) -> None:
+    if not fields:
+        return
+    assignments = ", ".join(f"{key} = ?" for key in fields)
+    conn.execute(
+        f"UPDATE schedules SET {assignments} WHERE schedule_id = ?",
+        (*fields.values(), schedule_id),
+    )
+    conn.commit()
+
+
+def delete_schedule(conn: sqlite3.Connection, schedule_id: str) -> None:
+    conn.execute("DELETE FROM schedules WHERE schedule_id = ?", (schedule_id,))
+    conn.commit()
+
+
+def due_schedules(conn: sqlite3.Connection, now: str) -> List[dict]:
+    """Enabled schedules whose cron should be evaluated for a tick at `now`. This is not
+    itself the cron match — agent_core/scheduler.py's next-fire computation (via croniter)
+    decides which of these rows are actually due; this just narrows to candidates worth
+    evaluating (enabled=1), same split as claim_next_job narrowing to status='queued'."""
+    rows = conn.execute("SELECT * FROM schedules WHERE enabled = 1").fetchall()
+    return [dict(row) for row in rows]
+
+
+def mark_schedule_fired(conn: sqlite3.Connection, schedule_id: str, job_id: str, fired_at: str) -> None:
+    conn.execute(
+        "UPDATE schedules SET last_fired_at = ?, last_job_id = ? WHERE schedule_id = ?",
+        (fired_at, job_id, schedule_id),
+    )
+    conn.commit()
+
+
+# --- Audit reports (Phase 4 spec 01 — Compliance & Architecture Audit, task 02) ---------
+
+def create_audit_report(
+    conn: sqlite3.Connection,
+    kind: str,
+    findings_json: str,
+    fingerprint: str,
+    tenant_id: str = "local",
+    run_id: Optional[str] = None,
+    narrative: Optional[str] = None,
+) -> str:
+    report_id = str(uuid.uuid4())
+    conn.execute(
+        """
+        INSERT INTO audit_reports (report_id, tenant_id, run_id, kind, findings_json, narrative, fingerprint, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (report_id, tenant_id, run_id, kind, findings_json, narrative, fingerprint, _now()),
+    )
+    conn.commit()
+    return report_id
+
+
+def get_latest_audit_report(conn: sqlite3.Connection, kind: str, tenant_id: str = "local") -> Optional[dict]:
+    """Most recent prior report of the same `kind`, for the delta view — the row a new run
+    compares its fingerprint/findings against, never including the run being written now."""
+    row = conn.execute(
+        "SELECT * FROM audit_reports WHERE kind = ? AND tenant_id = ? ORDER BY created_at DESC LIMIT 1",
+        (kind, tenant_id),
+    ).fetchone()
+    return dict(row) if row else None
 
 
 # --- Identity: users, orgs, memberships (Phase D spec 01, task 02) ---------

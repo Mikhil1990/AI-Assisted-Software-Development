@@ -1,4 +1,4 @@
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 from pydantic import BaseModel, Field
 
 
@@ -54,6 +54,33 @@ class CodeCorrectionResult(BaseModel):
     detail: str = ""
 
 
+class PolicyGuardrailCandidate(BaseModel):
+    """Payload for a `type='policy_guardrail'` approval — carries everything Task 02's
+    approve handler needs to append the rule to product-rules.md and open a PR with no
+    live ContextBus (phase-3/05's Payload Shape). `category` is constrained to the
+    vocabulary Phase 0 Spec 03 already defines for product-rules.md. `repo_root` and
+    `rules_path` are carried rather than assumed so the approve handler can act standalone."""
+
+    category: Literal["always_do", "ask_first", "never_do"]
+    rule_text: str
+    source_incident: str
+    implicated_files: List[str] = Field(default_factory=list)
+    rationale: str = ""
+    repo_root: str
+    rules_path: str = "constitution/product/product-rules.md"
+
+
+class GuardrailWriteResult(BaseModel):
+    """Result of Task 02's guarded write path — mirrors CodeCorrectionResult's shape
+    (branch/pr_url/detail) since it follows the same branch/commit/push/PR sequence,
+    with a `ProductRules` parse check substituted for the test-command step."""
+
+    status: str  # write_failed | proposed
+    branch: str = ""
+    pr_url: str = ""
+    detail: str = ""
+
+
 class FeaturePlanResult(BaseModel):
     status: str  # needs_clarification | planned
     questions: List[str] = Field(default_factory=list)
@@ -102,6 +129,8 @@ class ContextBus(BaseModel):
     product_understanding: Optional[ProductUnderstandingContext] = None
     past_incidents: List[IncidentRecord] = Field(default_factory=list)
     change_impact_report: Optional[str] = None
+    audit_findings: List[Dict[str, Any]] = Field(default_factory=list)
+    audit_narrative: Optional[str] = None
     code_correction: Optional[CodeCorrectionResult] = None
     feature_request: str = ""
     feature_plan: Optional[FeaturePlanResult] = None

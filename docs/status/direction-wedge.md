@@ -515,3 +515,145 @@ checked by reading the auth code, not a live unauthenticated request or browser 
 session's sandbox cannot bind a listening port (same limitation noted in phase-d/05's task 02
 entries). See [phase-2-implementation-log.md](phase-2-implementation-log.md)'s dated entry for the
 full evidence.
+
+### Phase 3 spec 05 (Policy Guardrail Flow) decisions closed (2026-08-24)
+
+[05 — RCA → Policy Guardrail Flow](../constitution/specs/phase-3/05-policy-guardrail-flow/spec-plan.md)
+is now decision-complete. All five open rows closed, none rising to ADR — each is spec-local or
+applies an already-decided root: **D1** (PR vs. direct commit) — **PR**, reusing
+`apply_and_propose_patch`'s branch/commit/push/PR sequence with `ProductRules(rules_path)`
+parsing the edited file substituted for the test-command step, since a prose file has no test
+suite but does have the parser that already consumes it every run. **D2** (pruning) —
+**unbounded in v1**, tracked as a known gap; no usage data yet to size an expiry/review
+mechanism against, and no scheduled-job runner exists outside phase-4/03 (not built) to run one
+on. **D3** (who may approve) — **same single operator as patches**; closed from existing
+evidence rather than asked, since [phase-b/10](../constitution/specs/phase-b/10-governance-and-rbac/spec-plan.md)
+already documents RBAC as deferred to v2+ with an unmet trigger. **D4** (retroactivity) — **no,
+future runs only**, matching how `product-rules.md` is already read fresh every run. **D5**
+(bad-rule detection) — **manual review only**, no eval-fixture infra in v1. The spec's two
+`tasks/` files existed from an earlier draft but both still gated on "Decisions 1–3 answered" —
+rewritten in place against the resolved text in the same session. Spec status flipped to
+*decisions closed 2026-08-24; ready to schedule*.
+
+### Phase 3 spec 05 (Policy Guardrail Flow) complete (2026-08-24)
+
+Both task files done in the same day the decisions closed. Task 01 built `agent-cli
+propose-guardrail` (a `PolicyGuardrailCandidate` payload persisted as a `type='policy_guardrail'`
+approval — no LLM call, mirrors `cmd_apply_patch`'s "produced elsewhere" pattern; the spec's own
+Implementation Plan had named the wrong derivation point, `incident_learning.py`, corrected during
+the session — see its Review Notes). Task 02 built the guarded write path:
+`_approve_guardrail_approval`/`_write_guardrail_rule`/`_write_guardrail_rule_locked` in
+`agent_monitoring/api.py` — the write function re-verifies the approval is pending independently
+of `approve_approval`'s own check, appends the rule under its category heading with provenance,
+runs `ProductRules(rules_path)` as the correctness check (D1), aborts before commit on parse
+failure, and on success opens a PR chaining a `policy_guardrail_pr` approval. All three Success
+Criteria verified against a scratch repo/DB, not asserted from the happy path alone. `uv run
+pytest` stayed at 122 passed (no tests added, K7). Full evidence in
+[phase-3-implementation-log.md](phase-3-implementation-log.md)'s two dated entries.
+
+### Phase 3 spec 04 (Prod UX Error Digest) held, not decision-complete (2026-08-24)
+
+[04 — Prod UX Error Digest](../constitution/specs/phase-3/04-frontend-error-digest/spec-plan.md)'s
+Mode A session closed only **Decision 1** (is this in scope right now?) and stopped there rather
+than working through all six rows. Answer: **hold**, given by the user against two stacked
+blockers found during recon — the spec's own text says it *"requires a real production app with
+real traffic to be worth anything — the wedge has none,"* and separately its scheduler dependency,
+[phase-4/03](../constitution/specs/phase-4/03-scheduled-audit-runner/spec-plan.md), is itself
+`❌ Not built`, so there is nowhere to register it as a job action even if built today. Decisions
+2–6 (observability source, digest surface, trend definition, route-mapping-failure handling,
+frontend-to-`endpoints[]` coverage) were **not asked** — contingent on 1 and moot while held.
+Decision 3 (surface) is worth noting as effectively pre-answered by [ADR 0018](../decisions/0018-phase-d-four-location-nav-supersedes-dashboard-spec.md)
+/phase-d/04's extension rule (Activity, not Inbox) whenever this reopens. **No task files were
+written or rewritten** — the spec's existing `tasks/01` and `tasks/02` predate this session, were
+found phrased as forks against decisions that were never actually closed (the same failure mode
+CLAUDE.md §2.1 warns about), and are now marked stale at their top rather than rewritten, since
+there is nothing decision-complete to write against. Spec status flipped to *on hold — Decision 1
+closed 2026-08-24; not ready to schedule*. Recorded in the spec's own *Verified Decisions* section,
+not as a new ADR (a scope/priority call, not a seam). Reopening this spec restarts Mode A from
+Decision 2, not from scratch.
+
+### Phase 4 spec 03 (Scheduled Audit Runner) decisions closed (2026-08-25)
+
+[03 — Scheduled Audit Runner](../constitution/specs/phase-4/03-scheduled-audit-runner/spec-plan.md)
+is now decision-complete. All five open rows closed, none rising to a new ADR — **D1** (where the
+scheduler runs) — **a daemon thread inside `agent-cli serve`**, sharing the FastAPI lifespan that
+already starts/stops `JobWorkerPool`; closed from existing evidence rather than freshly decided,
+since [ADR 0023](../decisions/0023-digest-scheduler-is-a-thread-in-the-existing-process.md) already
+put the structurally identical digest scheduler in exactly this shape. **D2** (catch-up after
+downtime) — **skip to the next future slot**; `last_fired_at` is an audit field, not a replay
+cursor. **D3** (cost ceiling) — **none in v1**, tracked as a known gap; no cost telemetry exists
+to enforce a budget against ([phase-b/11](../constitution/specs/phase-b/11-cost-and-prompt-telemetry/spec-plan.md)
+is deferred v2+). **D4** (ship with a consumer?) — **scheduler ships alone**; both candidate
+consumers ([phase-4/01](../constitution/specs/phase-4/01-architecture-compliance-audit/spec-plan.md),
+[phase-4/02](../constitution/specs/phase-4/02-infra-health-digest/spec-plan.md)) are themselves
+`❌ Not built` and still need their own Mode A sessions, so end-to-end validation (Task 04) uses a
+trivial no-op/CLI action instead. **D5** (add `croniter`) — **approved**; small, pure-Python, no
+scheduler runtime attached.
+
+A stale-evidence correction was also made and recorded, not asked as a new decision: the spec's
+original **Data Changes** section specified per-backend `CREATE TABLE IF NOT EXISTS`, written
+before [ADR 0019](../decisions/0019-alembic-is-the-schema-change-mechanism-for-both-backends.md)
+landed. Recon this session confirmed Alembic adoption is now live in the codebase
+(`agent_monitoring/migrations/`, `init_db` in both backends now calls `command.upgrade(cfg,
+"head")` instead of creating tables) — the spec's Data Changes section and all four `tasks/` files
+were rewritten against a single Alembic revision (`0012_schedules`, modeled on
+`0009_notification_preferences.py`) rather than raw per-backend DDL. The four `tasks/` files
+existed from an earlier draft, each still gated on unanswered decisions (e.g. task 02: "pending
+Decision 5") — rewritten in place against the resolved text in the same session, same failure
+mode CLAUDE.md §2.1 warns about. Spec status flipped to *decisions closed 2026-08-25; ready to
+schedule*.
+
+### Phase 4 spec 01 (Compliance & Architecture Audit) decisions closed (2026-08-25)
+
+[01 — Compliance & Architecture Audit](../constitution/specs/phase-4/01-architecture-compliance-audit/spec-plan.md)
+is now decision-complete, in the Mode A session phase-4/03's own Verified Decision 4 flagged as
+still needed. All six rows closed; none rose to a new ADR (all six reuse existing seams or scope
+a v1, none change a seam). **D1** (reduction strategy) — **graph-structural only**, reusing
+`compute_degrees()`/`get_keystones()`/`get_relevant_edges()` (`agent_core/context/codebase_map.py:127-151`)
+exactly as they exist; dependency-manifest diffing and sampled file review were rejected (the
+latter for violating [ADR 0006](../decisions/0006-deterministic-scoring-split-from-llm-narrative.md)'s
+determinism split). **D2** (prose rules → checkable) — **structural rules only** for v1;
+`extract_rules_for_files()` does text extraction, not assertion evaluation, and the Implementation
+Plan's LLM pass already narrates candidates rather than independently judging the repo, so having
+it "judge" prose rules would contradict that design. **D3** (report surface) — **closed without
+asking**, from existing evidence: [ADR 0018](../decisions/0018-phase-d-four-location-nav-supersedes-dashboard-spec.md)
+and the spec's own header already settle it as a run type within Activity, not the inbox. **D4**
+(cost ceiling) — **structural bound via the reduction pass's candidate-set cap** (fixed size +
+one LLM call), not a metered dollar/token budget — no cost telemetry exists to enforce one
+([phase-b/11](../constitution/specs/phase-b/11-cost-and-prompt-telemetry/spec-plan.md) is
+deferred). **D5** (first-audit scope) — **one category, proven end to end: keystone/layering-breach
+detection** — the only category the existing primitives already fully support, and anti-bloat
+plus [phase-3/04](../constitution/specs/phase-3/04-frontend-error-digest/spec-plan.md)'s
+recent scope-driven hold both favor narrow. **D6** (ship order) — **manual `agent-cli` invocation
+first**; phase-4/03's scheduler is decisions-closed but only 2 of 4 tasks done, and its own D4
+already said this spec's audit will be validated with a trivial no-op in the scheduler's own e2e
+task, not vice versa.
+
+A stale-evidence correction was also made, not asked as a decision: the spec's Data Changes
+section still specified raw per-backend `CREATE TABLE IF NOT EXISTS`, written before
+[ADR 0019](../decisions/0019-alembic-is-the-schema-change-mechanism-for-both-backends.md) landed
+— corrected to route through an Alembic revision modeled on `0012_schedules`, same correction
+phase-4/03 made to its own spec the session before. Both `tasks/` files existed from an earlier
+draft gated on the now-closed decisions (task 01: "Do not begin without it [Decision 1]"; task 02:
+"Depends on... Decisions 2–4") — rewritten in place against the resolved text, same failure mode
+CLAUDE.md §2.1 warns against. Spec status flipped to *decisions closed 2026-08-25; ready to
+schedule*. **No code was written in the decision half of this session** (Mode A).
+
+### Phase 4 spec 01 task 01 (Deterministic Reduction Pass) implemented (2026-08-25)
+
+Same session then switched to Mode B and built
+[Task 01](../constitution/specs/phase-4/01-architecture-compliance-audit/tasks/01-deterministic-reduction.md)
+against the decisions closed above: `agent_core/audit.py::run_deterministic_pass` — loads
+`codebase-map.json` via `CodebaseMap.compute_degrees()` (no new `CodebaseMap` methods, no LLM
+import, no repo file reads beyond the map), flags keystone candidates, ranks them stably, caps
+at `MAX_CANDIDATES = 20` (documented as the audit's cost ceiling per Verified Decision 4, not a
+display limit). All six Evaluation Criteria verified by direct script/grep, not self-report:
+identical fingerprint/findings across two runs and across `PYTHONHASHSEED` 0/1/42, no LLM
+reference in the module, 20/20 findings within the cap against `codebase-map.json`'s 513 edges,
+all 20 findings' file paths resolve on disk. `uv run pytest` stayed at 122 passed (no tests
+added, K7, none requested). Full evidence in
+[phase-4-implementation-log.md](phase-4-implementation-log.md)'s dated entry. `map/01-feature-map.md`
+(new F18 row + reverse-index update) and `map/02-module-graph.md` (new `agent_core/audit.py`
+edge-table row) updated to match. Spec's Start-here table marks Task 01 done; **Task 02 (LLM
+narration, `audit_reports` persistence via Alembic, delta view, `agent-cli audit` registration)
+is next**, unstarted.
