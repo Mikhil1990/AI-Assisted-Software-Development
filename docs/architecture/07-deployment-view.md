@@ -9,7 +9,8 @@ The primary deployment is **local**: `agent-cli` (Python) plus the Claude Code p
 required to use the wedge. The dashboard (`agent-cli serve`) binds to `127.0.0.1` only and runs in
 `AGENT_MONITORING_AUTH_MODE=local` (the default) — no login, every request resolves the pre-existing
 default org. A `hosted` mode with a real OIDC session/PAT boundary exists (`agent_monitoring/auth.py`,
-see [02-constraints.md](02-constraints.md)) for a non-local deployment; it is not what "today" runs.
+see [02-constraints.md](02-constraints.md)) for a non-local deployment; it is not what a fresh local
+checkout runs by default, though a hosted instance is now live — see the next section.
 
 ```
 Developer's machine / CI runner
@@ -20,6 +21,52 @@ Developer's machine / CI runner
 │   └── api.py + frontend/     # dashboard — agent-cli serve → http://127.0.0.1:PORT
 └── constitution/               # local markdown — product rules, synced docs
 ```
+
+## Hosted — app.vyomgrid.com (Azure App Service)
+
+A second, hosted deployment of `agent_monitoring` (API + built React SPA, single process,
+same-origin) now runs on Azure, alongside the existing `website/` static site in the same
+resource group. Reused rather than duplicated: `AGENT_MONITORING_AUTH_MODE=hosted`,
+`agent_monitoring/auth.py`'s OIDC boundary, `db_sqlite.py` (SQLite stays the store — no
+managed Postgres for this target), and phase-d/01's org-scoped multi-tenancy.
+
+- **Resource group**: `rg-vyomgrid-prod`, region **`centralindia`** (matches the group's actual
+  region — not `eastasia`, which an earlier plan draft assumed before checking).
+- **Compute**: App Service Plan `vyomgrid-dashboard-plan` (B1 Linux, always-on — avoids
+  cold-start latency on approval actions) running the "Web App for Containers" site
+  `vyomgrid-dashboard`, IaC in [`infra/dashboard/main.bicep`](../../infra/dashboard/main.bicep).
+- **Image**: built by [`Dockerfile`](../../Dockerfile) (multi-stage: `node:20-slim` builds the
+  frontend, `python:3.12-slim` + `uv sync --extra monitoring` runs it), pushed to
+  `ghcr.io/mikhil1990/agent-monitoring-dashboard` (public, no registry credentials needed to
+  pull) by [`.github/workflows/deploy-dashboard.yml`](../../.github/workflows/deploy-dashboard.yml)
+  on every push to `main` touching `agent_monitoring/`, `agent_core/`, `agent_human/`, or the
+  Dockerfile. The workflow authenticates to Azure via OIDC federated credential (app
+  `vyomgrid-dashboard-deploy`, trusts `repo:Mikhil1990/AI-Assisted-Software-Development:ref:refs/heads/main`) —
+  no long-lived Azure secret stored in GitHub.
+- **Persistence**: SQLite file at `/home/data/agent_monitoring.db` — App Service's `/home` mount
+  survives restarts and redeploys; anywhere else on the container filesystem does not.
+- **Identity provider**: Entra ID app `VyomGrid Dashboard` (single-tenant, redirect URI
+  `https://app.vyomgrid.com/auth/callback`), generic OIDC per `agent_monitoring/auth.py` (issuer +
+  client id/secret, scope `openid email profile`). The `email` optional claim is explicitly
+  enabled on the app registration — Entra ID does not include it by default.
+- **Health probe**: `GET /healthz` (`agent_monitoring/api.py`) — plain `{"status": "ok"}`, no
+  auth/DB dependency, added specifically because `/` 302-redirects to `/app` and 404s until the
+  SPA is built, which a platform health check can't use.
+- **Key Vault** (`vyomgriddashboardkv`, Standard tier) — secret **names and purpose** for agent
+  reference; values are never committed or logged:
+  | Secret name | Purpose | Consumed by |
+  |---|---|---|
+  | `oidc-client-secret` | Entra ID app's client secret for the OIDC authorization-code flow | App Service setting `AGENT_MONITORING_OIDC_CLIENT_SECRET`, via `@Microsoft.KeyVault(...)` reference |
+  | `session-secret` | Signs the long-lived session cookie (`agent_monitoring/auth.py`); generated once via `openssl rand -base64 32`, ≥32 bytes per `auth.py`'s boot check | App Service setting `AGENT_MONITORING_SESSION_SECRET` |
+
+  The App Service's system-assigned managed identity holds `get`/`list` access; no other
+  principal has standing access by default — a deploy session that needs to rotate a secret
+  grants itself `set` temporarily rather than leaving broad access configured.
+- **DNS**: `vyomgrid.com` is *not* on Azure DNS — it's managed at the registrar (Hostinger).
+  `app.vyomgrid.com` is a CNAME to `vyomgrid-dashboard.azurewebsites.net`, verified by a TXT
+  record at `asuid.app.vyomgrid.com`, with the App Service's free managed certificate for TLS.
+- **Cost**: ~$14–17/month (B1 plan ~$13, Key Vault ~$1, App Insights ~$0–3; the Entra ID app and
+  public GHCR image are both $0).
 
 ## First external-tester target — GCP + Supabase
 

@@ -11,11 +11,11 @@ param location string = resourceGroup().location
 @description('Public GHCR image reference, e.g. ghcr.io/mikhil1990/agent-monitoring-dashboard:latest. Deploys a placeholder Microsoft quickstart image until the first CI push publishes the real one.')
 param containerImage string = 'DOCKER|mcr.microsoft.com/appsvc/staticsite:latest'
 
-@description('OIDC issuer URL for hosted-mode auth (non-secret).')
-param oidcIssuer string = ''
+@description('OIDC issuer URL for hosted-mode auth (non-secret). Defaults to the VyomGrid Dashboard Entra ID app tenant v2.0 endpoint.')
+param oidcIssuer string = 'https://login.microsoftonline.com/749804a2-0e3b-4948-9a96-f692566fc8cb/v2.0'
 
-@description('OIDC client ID for hosted-mode auth (non-secret).')
-param oidcClientId string = ''
+@description('OIDC client ID for hosted-mode auth (non-secret). Defaults to the VyomGrid Dashboard Entra ID app registration.')
+param oidcClientId string = '2c093197-5041-437e-9a06-444001c6749a'
 
 @description('OIDC client secret — stored in Key Vault, passed in at deploy time, never committed.')
 @secure()
@@ -112,6 +112,13 @@ resource site 'Microsoft.Web/sites@2023-12-01' = {
         {
           name: 'WEBSITES_PORT'
           value: '8000'
+        }
+        {
+          // Custom containers default this to false, which makes /home ephemeral —
+          // without it, the SQLite file at AGENT_MONITORING_DB_PATH would not survive
+          // a restart or redeploy.
+          name: 'WEBSITES_ENABLE_APP_SERVICE_STORAGE'
+          value: 'true'
         }
         {
           name: 'AGENT_MONITORING_AUTH_MODE'

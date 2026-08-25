@@ -242,3 +242,14 @@ on the sign-in title only.
 dependency, added ahead of the Azure App Service deployment plan (`app.vyomgrid.com`):
 `/` 302-redirects to `/app` and 404s if the SPA isn't built, which a probe target can't use.
 Verified: `uv run pytest` 122 passed (unchanged from baseline).
+
+**2026-08-26 (later session) — hosted dashboard deployed to `app.vyomgrid.com`.** Full
+details in [architecture/07-deployment-view.md § Hosted](../architecture/07-deployment-view.md)
+(infra, Key Vault secret names/purposes, DNS, cost). Summary: Azure App Service (B1, container,
+`rg-vyomgrid-prod`/`centralindia`), Entra ID OIDC app registered, GitHub Actions deploys on
+push to `main` via OIDC (no stored Azure secret), custom domain + managed TLS cert bound.
+Verified: container built and run locally (Alembic migrations applied, `/healthz` → 200)
+before first cloud deploy; first GitHub Actions run completed successfully; DNS resolves
+(`app.vyomgrid.com` CNAME + `asuid.app` TXT verified). Not yet verified: OIDC login round-trip
+against the live domain, SQLite persistence across a restart on the real deployment (both
+pending TLS cert issuance finishing).
