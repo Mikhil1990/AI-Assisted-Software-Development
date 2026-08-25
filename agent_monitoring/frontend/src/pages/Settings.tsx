@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { AlertTriangle, CheckCircle2, CircleDashed } from "lucide-react";
 import {
   createApiToken,
   createOrg,
@@ -25,6 +26,8 @@ import ErrorState from "../components/ErrorState";
 import Loading from "../components/Loading";
 import EmptyState from "../components/EmptyState";
 import StatusBadge from "../components/StatusBadge";
+import { PageHeader } from "../components/ui";
+import { formatDateTime, relativeTime } from "../format";
 import { useIdentity } from "../identity";
 import type {
   ApiToken,
@@ -47,11 +50,13 @@ const CHECKLIST_STEP_LABELS: Record<string, string> = {
   docs_bridge: "Docs bridge indexed",
 };
 
-function stepIcon(step: { status: string; error?: string; found?: boolean } | undefined): string {
-  if (!step) return "☐";
-  if (step.status === "error") return "⚠️";
-  if ("found" in step && step.found === false) return "⚠️";
-  return step.status === "done" ? "☑" : "☐";
+function stepIcon(step: { status: string; error?: string; found?: boolean } | undefined) {
+  if (!step) return <span className="step-icon todo"><CircleDashed size={14} /></span>;
+  if (step.status === "error") return <span className="step-icon warn"><AlertTriangle size={14} /></span>;
+  if ("found" in step && step.found === false) return <span className="step-icon warn"><AlertTriangle size={14} /></span>;
+  return step.status === "done"
+    ? <span className="step-icon done"><CheckCircle2 size={14} /></span>
+    : <span className="step-icon todo"><CircleDashed size={14} /></span>;
 }
 
 function stepDetail(name: string, step: { error?: string; found?: boolean; files?: number; edges?: number; endpoints?: number; entities?: number; docs_indexed?: number; sections_indexed?: number; mentions_indexed?: number }): string {
@@ -137,13 +142,13 @@ function OnboardingPanel({ orgId, repoId }: { orgId: string; repoId: string }) {
     <div className="onboarding-panel">
       {error ? <ErrorState error={error} /> : null}
       <div className="settings-row">
-        <button disabled={starting || checklist?.status === "running"} onClick={handleStart}>
+        <button className="btn btn-primary" disabled={starting || checklist?.status === "running"} onClick={handleStart}>
           {checklist?.status === "running" ? "Onboarding…" : checklist && checklist.status !== "not_started" ? "Re-index" : "Onboard"}
         </button>
         {checklist && checklist.status !== "not_started" && <span className="hint">status: {checklist.status}</span>}
-        {checklist?.stale && <span className="hint" style={{ color: "var(--warning, #b45309)" }}>⚠ stale — a push arrived since the last successful reindex</span>}
+        {checklist?.stale && <span className="hint" style={{ color: "var(--yellow)" }}>stale — a push arrived since the last successful reindex</span>}
         {checklist?.last_reindexed_at && (
-          <span className="hint">last reindexed {new Date(checklist.last_reindexed_at).toLocaleString()}</span>
+          <span className="hint">last reindexed {relativeTime(checklist.last_reindexed_at)}</span>
         )}
       </div>
       {checklist && checklist.status !== "not_started" && (
@@ -152,8 +157,8 @@ function OnboardingPanel({ orgId, repoId }: { orgId: string; repoId: string }) {
             const step = checklist.steps[name];
             return (
               <li key={name}>
-                <span>{stepIcon(step)}</span> {CHECKLIST_STEP_LABELS[name]}
-                {step && <span className="hint"> — {stepDetail(name, step)}</span>}
+                {stepIcon(step)} {CHECKLIST_STEP_LABELS[name]}
+                {step && <span className="hint" style={{ margin: 0 }}> — {stepDetail(name, step)}</span>}
               </li>
             );
           })}
@@ -162,10 +167,10 @@ function OnboardingPanel({ orgId, repoId }: { orgId: string; repoId: string }) {
       {productRulesMissing && !checklist?.has_product_rules_override && (
         <div className="settings-row">
           <span className="hint">Product rules missing — degrades quality but never blocks onboarding.</span>
-          <button disabled={productRulesBusy} onClick={() => handleProductRules("template")}>
+          <button className="btn btn-sm" disabled={productRulesBusy} onClick={() => handleProductRules("template")}>
             Start from a template
           </button>
-          <button disabled={productRulesBusy} onClick={() => handleProductRules("skip")}>
+          <button className="btn btn-sm btn-ghost" disabled={productRulesBusy} onClick={() => handleProductRules("skip")}>
             Skip
           </button>
         </div>
@@ -209,6 +214,7 @@ function OrgSection() {
       {error ? <ErrorState error={error} /> : null}
       <div className="settings-row">
         <input
+          className="input"
           type="text"
           value={name}
           disabled={readOnly}
@@ -217,7 +223,7 @@ function OrgSection() {
             setSaved(false);
           }}
         />
-        <button disabled={readOnly || busy || !name.trim() || name.trim() === currentOrg?.name} onClick={handleSave}>
+        <button className="btn" disabled={readOnly || busy || !name.trim() || name.trim() === currentOrg?.name} onClick={handleSave}>
           {busy ? "Saving…" : "Rename"}
         </button>
       </div>
@@ -256,14 +262,14 @@ function CreateOrgControl() {
       <h3>Create another organization</h3>
       {error ? <ErrorState error={error} /> : null}
       <div className="settings-row">
-        <input type="text" placeholder="New org name" value={newOrgName} onChange={(e) => setNewOrgName(e.target.value)} />
-        <button disabled={busy || !newOrgName.trim()} onClick={handleCreate}>
+        <input className="input" type="text" placeholder="New org name" value={newOrgName} onChange={(e) => setNewOrgName(e.target.value)} />
+        <button className="btn" disabled={busy || !newOrgName.trim()} onClick={handleCreate}>
           {busy ? "Creating…" : "Create"}
         </button>
       </div>
       {created && (
         <p className="hint">
-          Created, and you&apos;re a member. Use the org switcher in the top nav to switch into it.
+          Created, and you&apos;re a member. Use the org switcher in the sidebar to switch into it.
         </p>
       )}
     </>
@@ -326,8 +332,8 @@ function MembersSection() {
             {members.map((m) => (
               <tr key={m.user_id}>
                 <td>{m.email}</td>
-                <td>{m.display_name ?? "—"}</td>
-                <td>{new Date(m.joined_at).toLocaleString()}</td>
+                <td className="cell-muted">{m.display_name ?? "—"}</td>
+                <td className="cell-muted num">{formatDateTime(m.joined_at)}</td>
               </tr>
             ))}
           </tbody>
@@ -341,8 +347,8 @@ function MembersSection() {
       </p>
       {inviteError ? <ErrorState error={inviteError} /> : null}
       <div className="settings-row">
-        <input type="email" placeholder="teammate@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
-        <button disabled={busy || !email.trim()} onClick={handleInvite}>
+        <input className="input" type="email" placeholder="teammate@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+        <button className="btn" disabled={busy || !email.trim()} onClick={handleInvite}>
           {busy ? "Inviting…" : "Invite"}
         </button>
       </div>
@@ -438,15 +444,17 @@ function ReposSection() {
               <Fragment key={r.id}>
                 <tr>
                   <td>{r.provider}</td>
-                  <td>{r.remote_url}</td>
-                  <td>{r.default_branch ?? "—"}</td>
+                  <td className="cell-muted">{r.remote_url}</td>
+                  <td className="cell-muted">{r.default_branch ?? "—"}</td>
                   <td>
-                    <button disabled={busy} onClick={() => handleDisconnect(r.id)}>
-                      Disconnect
-                    </button>
-                    <button disabled={dossierBusy === r.id} onClick={() => handleOpenDossier(r.id)}>
-                      {dossierBusy === r.id ? "Opening…" : "Open Dossier"}
-                    </button>
+                    <span className="row-controls">
+                      <button className="btn btn-sm" disabled={dossierBusy === r.id} onClick={() => handleOpenDossier(r.id)}>
+                        {dossierBusy === r.id ? "Opening…" : "Open Dossier"}
+                      </button>
+                      <button className="btn btn-sm btn-danger" disabled={busy} onClick={() => handleDisconnect(r.id)}>
+                        Disconnect
+                      </button>
+                    </span>
                   </td>
                 </tr>
                 <tr>
@@ -463,18 +471,19 @@ function ReposSection() {
       <h3>Connect a repo</h3>
       {createError ? <ErrorState error={createError} /> : null}
       <div className="settings-row">
-        <select value={provider} onChange={(e) => setProvider(e.target.value)}>
+        <select className="select" style={{ flex: "0 0 auto" }} value={provider} onChange={(e) => setProvider(e.target.value)}>
           <option value="github">GitHub</option>
           <option value="gitlab">GitLab</option>
           <option value="bitbucket">Bitbucket</option>
         </select>
         <input
+          className="input"
           type="text"
           placeholder="https://github.com/org/repo"
           value={remoteUrl}
           onChange={(e) => setRemoteUrl(e.target.value)}
         />
-        <button disabled={busy || !remoteUrl.trim()} onClick={handleConnect}>
+        <button className="btn btn-primary" disabled={busy || !remoteUrl.trim()} onClick={handleConnect}>
           {busy ? "Connecting…" : "Connect"}
         </button>
       </div>
@@ -561,7 +570,7 @@ function TokensSection() {
           </p>
           <div className="settings-row">
             <code className="token-plaintext">{minted.token}</code>
-            <button onClick={handleCopy}>{copied ? "Copied!" : "Copy"}</button>
+            <button className="btn btn-sm" onClick={handleCopy}>{copied ? "Copied!" : "Copy"}</button>
           </div>
         </div>
       )}
@@ -589,12 +598,17 @@ function TokensSection() {
                 <td>
                   <code>{t.prefix}…</code>
                 </td>
-                <td>{new Date(t.created_at).toLocaleString()}</td>
-                <td>{t.last_used_at ? new Date(t.last_used_at).toLocaleString() : "never"}</td>
-                <td>{t.revoked_at ? "Revoked" : "Active"}</td>
+                <td className="cell-muted num">{formatDateTime(t.created_at)}</td>
+                <td className="cell-muted num">{t.last_used_at ? relativeTime(t.last_used_at) : "never"}</td>
+                <td>
+                  <span className={`badge ${t.revoked_at ? "badge-cancelled" : "badge-succeeded"}`}>
+                    <span className="badge-dot" />
+                    {t.revoked_at ? "Revoked" : "Active"}
+                  </span>
+                </td>
                 <td>
                   {!t.revoked_at && (
-                    <button disabled={busy} onClick={() => handleRevoke(t.id)}>
+                    <button className="btn btn-sm btn-danger" disabled={busy} onClick={() => handleRevoke(t.id)}>
                       Revoke
                     </button>
                   )}
@@ -608,8 +622,8 @@ function TokensSection() {
       <h3>Mint a new token</h3>
       {createError ? <ErrorState error={createError} /> : null}
       <div className="settings-row">
-        <input type="text" placeholder="e.g. laptop VS Code" value={name} onChange={(e) => setName(e.target.value)} />
-        <button disabled={busy || !name.trim()} onClick={handleCreate}>
+        <input className="input" type="text" placeholder="e.g. laptop VS Code" value={name} onChange={(e) => setName(e.target.value)} />
+        <button className="btn" disabled={busy || !name.trim()} onClick={handleCreate}>
           {busy ? "Minting…" : "Mint token"}
         </button>
       </div>
@@ -686,8 +700,8 @@ function SchedulesSection() {
                 <td>
                   <code>{schedule.cron}</code>
                 </td>
-                <td>{new Date(schedule.next_fire_at).toLocaleString()}</td>
-                <td>{schedule.last_fired_at ? new Date(schedule.last_fired_at).toLocaleString() : "never"}</td>
+                <td className="cell-muted num">{formatDateTime(schedule.next_fire_at)}</td>
+                <td className="cell-muted num">{schedule.last_fired_at ? relativeTime(schedule.last_fired_at) : "never"}</td>
                 <td>
                   {schedule.last_job_status ? (
                     schedule.last_run_id ? (
@@ -701,16 +715,16 @@ function SchedulesSection() {
                     "—"
                   )}
                 </td>
-                <td>{schedule.overlap_policy}</td>
+                <td className="cell-muted">{schedule.overlap_policy}</td>
                 <td>
-                  <label>
+                  <label className="toggle" aria-label={schedule.enabled ? "Disable schedule" : "Enable schedule"}>
                     <input
                       type="checkbox"
                       checked={schedule.enabled}
                       disabled={busyId === schedule.schedule_id}
                       onChange={() => handleToggle(schedule)}
-                    />{" "}
-                    {schedule.enabled ? "enabled" : "disabled"}
+                    />
+                    <span className="toggle-track" />
                   </label>
                 </td>
               </tr>
@@ -788,6 +802,7 @@ function NotificationPreferencesSection() {
                   <td>{channel}</td>
                   <td>
                     <select
+                      className="select"
                       value={frequency}
                       disabled={busyKey === key}
                       onChange={(e) => handleChange(event_type, channel, e.target.value)}
@@ -810,7 +825,10 @@ function NotificationPreferencesSection() {
 export default function Settings() {
   return (
     <div>
-      <h1>Settings</h1>
+      <PageHeader
+        title="Settings"
+        description="Organization, members, connected repos, API tokens, schedules, and notifications."
+      />
       <OrgSection />
       <MembersSection />
       <ReposSection />

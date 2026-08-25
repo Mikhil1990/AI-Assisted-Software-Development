@@ -51,7 +51,7 @@ agent, is a cycle and a design error.
 | `agent_monitoring/notifications.py` | `integrations/slack.py`, `integrations/email.py`, and — **lazily, inside `_notify_email_recipients`/`run_digest_pass`, only reached when a caller passes `conn`/`org_id` or actually runs a digest pass** — `agent_monitoring.db` (recipient resolution, preference lookup, delivery ledger) | any agent; `agent_monitoring.db` at module top level — the local no-login CLI path (ADR 0016) must keep importing this module without ever touching storage; `agent_core/orchestrator.py::DigestScheduler` (lazily, inside its loop) |
 | `agent_monitoring/history.py` | `db.py` | api, agents |
 | `agent_monitoring/db.py` | `db_sqlite` **or** `db_postgres` (chosen by env) | anything else |
-| `cloud_deployment/agent_serverless/adapters/*` | `GitHubWebhookHandler`, `agent_core.pipeline` | another adapter's provider-specific code |
+| `cloud_deployment/agent_serverless/adapters/*` | `GitHubWebhookHandler`, and — **lazily, inside `handle_request`** — `agent_core.orchestrator.enqueue_job` (ADR 0026: enqueues `impact-pr`, no longer imports `agent_core.pipeline` directly — that pipeline logic moved to `agent_core.pipeline::run_model_b_pr_pipeline`, called by `agent_core/cli.py::cmd_impact_pr` instead) | another adapter's provider-specific code |
 | `scripts/hooks/*` | stdlib + `agent_core.context.docs_bridge` | agents, monitoring |
 | `scripts/bootstrap_repo.py` | `agent_core.context.codebase_map`, git/subprocess | **should** import `cli_config` for LLM access — today it does not (deviation D1, [05-surface-map.md](05-surface-map.md) §7) |
 

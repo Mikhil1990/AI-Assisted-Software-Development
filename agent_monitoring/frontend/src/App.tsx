@@ -5,6 +5,8 @@ import Nav from "./components/Nav";
 import CommandPalette from "./components/CommandPalette";
 import ErrorState from "./components/ErrorState";
 import Loading from "./components/Loading";
+import { ToastProvider } from "./components/Toast";
+import { BrandMark } from "./components/ui";
 import { IdentityContext } from "./identity";
 import Agents, { AgentDetailPage } from "./pages/Agents";
 import Activity from "./pages/Activity";
@@ -20,9 +22,10 @@ type BootStatus = "loading" | "ready" | "signed-out" | "error";
 
 function SignInScreen() {
   return (
-    <div className="app-shell">
-      <div className="permission-state sign-in-screen">
-        <h1>Agent Monitoring</h1>
+    <div className="sign-in-screen">
+      <div className="sign-in-card">
+        <BrandMark size={22} />
+        <h1>VyomGrid</h1>
         <p>Sign in to see your organization&apos;s runs and approvals.</p>
         <a className="sign-in-button" href={loginUrl()}>
           Sign in
@@ -88,7 +91,7 @@ export default function App() {
 
   if (status === "loading") {
     return (
-      <div className="app-shell">
+      <div className="page" style={{ margin: "0 auto" }}>
         <Loading />
       </div>
     );
@@ -98,7 +101,7 @@ export default function App() {
   }
   if (status === "error") {
     return (
-      <div className="app-shell">
+      <div className="page" style={{ margin: "0 auto" }}>
         <ErrorState error={bootError} />
       </div>
     );
@@ -112,25 +115,31 @@ export default function App() {
     // of the same requirement.
     <BrowserRouter basename="/app">
       <IdentityContext.Provider value={identity}>
-        <div className="app-shell">
-          <Nav />
-          <CommandPalette />
-          <Routes>
-            <Route path="/" element={<Navigate to={`/orgs/${identity.org_id}/`} replace />} />
-            <Route path="/orgs/:orgId" element={<OrgShell me={identity} />}>
-              <Route index element={<Activity />} />
-              <Route path="runs/:runId" element={<RunDetail />} />
-              <Route path="approvals" element={<Approvals />} />
-              <Route path="agents" element={<Agents />} />
-              <Route path="agents/:name" element={<AgentDetailPage />} />
-              <Route path="settings" element={<Settings />} />
-              <Route path="dossiers/:dossierId" element={<DossierPage />} />
-              <Route path="sessions" element={<Sessions />} />
-              <Route path="sessions/:sessionId" element={<SessionDetail />} />
-            </Route>
-            <Route path="*" element={<Navigate to={`/orgs/${identity.org_id}/`} replace />} />
-          </Routes>
-        </div>
+        <ToastProvider>
+          <div className="app-shell">
+            <Nav />
+            <main className="app-main">
+              <div className="page">
+                <Routes>
+                  <Route path="/" element={<Navigate to={`/orgs/${identity.org_id}/`} replace />} />
+                  <Route path="/orgs/:orgId" element={<OrgShell me={identity} />}>
+                    <Route index element={<Activity />} />
+                    <Route path="runs/:runId" element={<RunDetail />} />
+                    <Route path="approvals" element={<Approvals />} />
+                    <Route path="agents" element={<Agents />} />
+                    <Route path="agents/:name" element={<AgentDetailPage />} />
+                    <Route path="settings" element={<Settings />} />
+                    <Route path="dossiers/:dossierId" element={<DossierPage />} />
+                    <Route path="sessions" element={<Sessions />} />
+                    <Route path="sessions/:sessionId" element={<SessionDetail />} />
+                  </Route>
+                  <Route path="*" element={<Navigate to={`/orgs/${identity.org_id}/`} replace />} />
+                </Routes>
+              </div>
+            </main>
+            <CommandPalette />
+          </div>
+        </ToastProvider>
       </IdentityContext.Provider>
     </BrowserRouter>
   );

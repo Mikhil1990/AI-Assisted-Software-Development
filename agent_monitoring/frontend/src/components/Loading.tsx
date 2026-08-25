@@ -1,3 +1,5 @@
+import { SkeletonRows } from "./ui";
+
 export default function Loading() {
-  return <p className="loading-state">Loading…</p>;
+  return <SkeletonRows />;
 }

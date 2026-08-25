@@ -53,7 +53,7 @@ It is deliberately unglamorous. It is also the difference between a product and 
 | 8 | Search across entities | ❌ Not built | Deferred to [05](../05-command-center-fleet-view/spec-plan.md)'s command palette |
 | 10 | **Per-persona rendering of the same entity** | ❌ Not built | [ADR 0003](../../../../decisions/0003-persona-based-approval-routing.md) and [product/dashboard-spec.md](../../../../product/dashboard-spec.md) § Per-persona view specification define "must show / must not show" for all eight [personas](../../../../product/personas.md). That is a *rendering* rule, not a role or routing rule, so it belongs to this spec — but nothing in Phase D currently carries it. Decision 6 |
 | 11 | A home for the non-run, non-approval screens `dashboard-spec.md` already specs | ❌ Not built | `/features/new` (scope intake), `/features/{id}/questions` (clarification thread) and `/platform/*` (Platform Admin) are neither runs nor approvals, so the four-location model has no slot for them. Decision 7 |
-| 9 | Visual design, component library, theming | — | **Out of scope** for all of Phase D |
+| 9 | Visual design, component library, theming | — | **Out of scope** for Phase D's scheduled work. **Pulled forward 2026-08-26 by direct product-owner request** (not via this spec): the SPA got a dark-first design system + sidebar shell as a `/tech-change`; see [backend-ui.md](../../../../status/backend-ui.md). This row stays as the record that no Phase D spec owns visual design |
 
 ---
 

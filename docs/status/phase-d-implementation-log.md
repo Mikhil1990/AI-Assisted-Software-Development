@@ -2400,3 +2400,79 @@ env var was added; the fix is entirely inside an existing seam's existing behavi
 browser access rather than a broken boot — needs a session with an actual browser (or Playwright/
 similar) available. Separately, Phase D (01–09) is fully built; the next tier of unstarted work is
 Phases 2–4's forward specs, still Mode A (undecided) except where already closed.
+
+### phase-d/05's four live-browser criteria — verified with bootstrapped Playwright (2026-08-26)
+
+Picked up the prior entry's "next session starts" line: the four live-browser Evaluation Criteria
+in `tasks/02-fleet-view-frontend.md` (SSE-driven row updates, pause/resume/cancel-with-confirm,
+persisted filters/scroll across reload, ⌘K command palette) that two prior sessions deferred for
+lack of a browser-automation tool in this environment.
+
+**Environment check, repeated first:** confirmed again that `chromium-cli` is not installed, Node
+is 18.19.1 (Playwright's JS driver requires 20+), and no Python `playwright` package is present —
+matches the prior session's finding exactly. `google-chrome-stable` (151.0.7922.173) **is**
+installed system-wide, and PyPI is reachable, so the fix was to bootstrap Playwright's Python
+binding rather than its JS one: `python3 -m venv` + `pip install playwright` in an isolated scratch
+venv (not added to `pyproject.toml`/project deps), then `chromium.launch(executable_path=
+"/usr/bin/google-chrome-stable")` — skips Playwright's own browser download entirely, drives the
+real installed Chrome. Confirmed with the user before installing anything, since it's a new tool
+in the environment.
+
+**Setup:** rebuilt the frontend (`npm run build` — 52 modules, clean, matching 2b's count) to make
+sure `/app` serves current code, then `agent-cli serve --port 8123` against a fresh
+`AGENT_MONITORING_DB_PATH` (default `local` auth mode — no sign-in screen needed, matches
+phase-d/01's no-login local path). Seeded jobs directly via `agent_monitoring.db_sqlite`'s own
+`create_job`/status-update functions rather than real subprocesses — the task's own Evaluation
+Criteria explicitly names this as valid ("changing a job's status elsewhere, e.g. via a direct
+`db.update_job_status` call"). One job seeded `running` (fake, no real PID) and one `paused` (not
+`queued`, so `claim_next_job`'s real dispatch loop — still running live in the same `agent-cli
+serve` process — never claims it and starts a real subprocess mid-test); 15 more seeded directly to
+`succeeded` so History had enough rows to make the page scrollable.
+
+**Per-criterion result, each with the real signal observed:**
+- **SSE live update, no reload:** flipped the `running` job to `waiting_on_human` via a direct DB
+  write from outside the browser session; the open page showed the new status within one ~2.5s
+  poll tick (`ACTIVITY_STREAM_POLL_SECONDS` in `api.py`) with no reload — confirmed both directions
+  (flip and revert back to `running`).
+- **Polling fallback:** monkey-patched `window.EventSource` in the page to close every stream
+  immediately on construction (simulating a dropped/blocked SSE connection), flipped the job's
+  status again, and the row still updated within one polling interval — confirms the documented
+  degrade-to-polling path, not just the SSE path.
+- **Pause/resume:** clicked Resume on the paused job (→ `queued`), then Pause on it again
+  (→ `paused`) — both row-control clicks called the right endpoint and the displayed status
+  updated to match.
+- **Cancel confirm gate:** clicked Cancel, dismissed the native `confirm()` dialog — job stayed
+  un-cancelled (verified via table text) — then clicked Cancel again and accepted — job disappeared
+  from "In flight" and appeared in "History" as `cancelled`. Confirms the POST only fires after
+  explicit confirmation, not before.
+- **Persisted filters + scroll:** set an agent filter (row reflected in the URL as `?agent=...`),
+  reloaded the page for real (`page.reload()`, not a SPA-internal navigation) — filter survived.
+  Separately (an agent-filtered view had too few rows to actually scroll, so isolated this one):
+  filtered to `status=succeeded` (16 matching rows, enough to scroll), scrolled to `y=500`,
+  reloaded — `window.scrollY` was `500` again after reload, confirming the `sessionStorage`-backed
+  restore in `Activity.tsx` actually re-applies on load rather than only saving.
+- **Command palette:** ⌘K opened `.command-palette` from the Activity page; typing "review"
+  surfaced both a matching run and a matching agent, grouped correctly (`RUNS` / `AGENTS`).
+
+**Console/network check:** the only console error across the whole session was a `404` for
+`/favicon.ico` (confirmed via direct `curl` — unrelated to any of this, browsers request it
+automatically); zero application-level console or network errors.
+
+**Files touched:** none in the repo — `agent_monitoring/frontend/dist/` was rebuilt locally
+(gitignored, already untracked) and the test DB/scripts lived entirely in the scratch directory
+outside the repo. `docs/constitution/specs/phase-d/05-command-center-fleet-view/spec-plan.md`'s
+Status line updated to reflect full verification.
+
+**Not verified / known limitation of this method:** the seeded "running"/"paused" jobs were direct
+DB rows, not real dispatched subprocesses, so this did not re-verify the underlying job-execution
+path itself (`JobWorkerPool`, already covered by orchestrator tests) — only the frontend's reaction
+to status changes, which is what these four criteria are actually about. The Playwright venv and
+downloaded nothing beyond the `playwright` pip package itself (no bundled Chromium download — it
+drove the pre-existing system Chrome), and was left in the scratch directory, not installed
+anywhere persistent.
+
+**Exactly where the next session starts:** phase-d/05 is now fully verified — no open work remains
+on it. Phase D (01–09) is fully built and verified end to end. The next tier of unstarted work is
+Phases 2–4's forward specs, still Mode A (undecided) except where already closed by root ADRs — see
+[decisions-required.md](../constitution/specs/phase-d/decisions-required.md) and the phase-2/3/4
+spec directories for what each still needs a decision session on before it has `tasks/`.

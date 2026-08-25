@@ -3,16 +3,9 @@ import hmac
 import json
 import logging
 import os
-from pathlib import Path
 from typing import Any, Dict, Optional
 
-from agent_core.cli_config import load_config
-from agent_core.integrations.github_api import fetch_pr_diff_via_api, upsert_sticky_pr_comment
-from agent_core.integrations.github_app import get_installation_token
-from agent_core.models.client import UnifiedLLMClient
-from agent_core.pipeline import build_context_from_pr, prepare_tenant_artifacts, run_change_impact_pipeline
 from agent_core.tenant_registry import TenantRegistry
-from agent_monitoring.history import AgentHistoryEngine
 
 logger = logging.getLogger("agent_serverless.azure_functions")
 
@@ -37,17 +30,18 @@ class GitHubWebhookHandler:
         github_app_id: Optional[str] = None,
         github_app_private_key: Optional[str] = None,
         tenant_registry: Optional[TenantRegistry] = None,
-        history_engine: Optional[AgentHistoryEngine] = None,
     ):
         self.webhook_secret = webhook_secret
         self.fireworks_api_key = fireworks_api_key
         self.github_app_id = github_app_id or os.environ.get("GITHUB_APP_ID", "")
         self.github_app_private_key = github_app_private_key or os.environ.get("GITHUB_APP_PRIVATE_KEY", "")
         self.tenant_registry = tenant_registry or TenantRegistry()
-        self.history_engine = history_engine or AgentHistoryEngine()
 
     def handle_request(self, body_bytes: bytes, signature: str) -> Dict[str, Any]:
-        """Process incoming GitHub webhook request (7-step Model B pipeline)."""
+        """Process an incoming GitHub webhook request: validate, filter, resolve tenant,
+        enqueue. The Model B pipeline itself (token exchange, diff fetch, PU+CIA, sticky
+        comment) runs later, out of request, as the `agent-cli impact-pr` job the queue
+        dispatches — see `agent_core.pipeline.run_model_b_pr_pipeline` (ADR 0026)."""
         # 1. Validate signature
         if not validate_github_signature(body_bytes, signature, self.webhook_secret):
             logger.warning("Invalid webhook signature rejected.")
@@ -85,7 +79,6 @@ class GitHubWebhookHandler:
         if not repo_full_name or not pr_number:
             return {"status": "error", "message": "Missing repository or PR number in payload"}
 
-        owner, repo_name = repo_full_name.split("/", 1)
         logger.info("Processing PR #%s for repo %s (action: %s)", pr_number, repo_full_name, action)
 
         # 3. Tenant registry lookup
@@ -101,100 +94,33 @@ class GitHubWebhookHandler:
         if not tenant_config.codebase_map_uri or not tenant_config.constitution_uri:
             return {"status": "error", "message": "Tenant missing codebase_map_uri or constitution_uri"}
 
-        run_record = self.history_engine.start_run(
-            tenant_id=tenant_config.tenant_id,
-            repo=repo_full_name,
-            pr_number=pr_number,
-            action=action,
-            deployment_model=tenant_config.deployment_model,
-        )
+        # 4. Enqueue — never run the pipeline inline (mirrors the ADO Boards webhook's
+        # enqueue-only pattern, ADR 0024, extended to this path by ADR 0026). The
+        # `agent-cli impact-pr` subprocess `JobWorkerPool` dispatches re-derives the
+        # tenant from `--tenant-id` and runs `agent_core.pipeline.run_model_b_pr_pipeline`
+        # (steps 4-7 of the old inline pipeline: token exchange, diff fetch, PU+CIA,
+        # sticky comment) — this handler's job is signature validation, action filtering,
+        # tenant resolution, and one `enqueue_job()` call.
+        from agent_core.orchestrator import enqueue_job
 
-        try:
-            # 4. Exchange GitHub App credentials for installation token — falls back to
-            # the tenant's configured secret store (Vault/AWS/GCP/Azure) when the
-            # GITHUB_APP_ID/GITHUB_APP_PRIVATE_KEY env vars aren't set, instead of
-            # failing outright (see agent_core/secrets.py).
-            github_app_id = self.github_app_id
-            github_app_private_key = self.github_app_private_key
-            if not github_app_id or not github_app_private_key:
-                from agent_core.secrets import default_resolver
+        argv = [
+            "--repo-full-name", repo_full_name,
+            "--pr", str(pr_number),
+            "--action", action,
+            "--tenant-id", tenant_config.tenant_id,
+        ]
+        job_id = enqueue_job("impact-pr", argv, org_id=tenant_config.tenant_id)
 
-                resolver = default_resolver()
-                github_app_id = github_app_id or resolver.resolve(
-                    "github-app-id", env_var="GITHUB_APP_ID", tenant_env=tenant_config.environment
-                )
-                github_app_private_key = github_app_private_key or resolver.resolve(
-                    "github-app-private-key", env_var="GITHUB_APP_PRIVATE_KEY", tenant_env=tenant_config.environment
-                )
-            if not github_app_id or not github_app_private_key:
-                raise RuntimeError(
-                    "GITHUB_APP_ID and GITHUB_APP_PRIVATE_KEY are required for Model B "
-                    "(set as env vars, or configure a secret store on this tenant's "
-                    "`environment` in the tenant registry)"
-                )
-
-            token = get_installation_token(
-                github_app_id,
-                github_app_private_key,
-                tenant_config.github_installation_id,
-                repositories=[repo_full_name],
-            )
-
-            # 5. Fetch PR diff via GitHub API
-            diff, modified_files, pr_metadata = fetch_pr_diff_via_api(
-                token, owner, repo_name, pr_number
-            )
-            if not modified_files:
-                self.history_engine.complete_run(run_record.run_id, status="skipped", error="No modified files")
-                return {"status": "ignored", "message": "No modified files in PR"}
-
-            # 6. Load tenant artifacts and run PU + CIA agents
-            map_path, rules_path, temp_dir = prepare_tenant_artifacts(
-                tenant_config.codebase_map_uri,
-                tenant_config.constitution_uri,
-            )
-            with temp_dir:
-                context = build_context_from_pr(diff, modified_files, pr_metadata)
-                llm_config = load_config(Path(__file__).resolve().parent.parent.parent.parent)
-                llm_config.api_key = llm_config.api_key or self.fireworks_api_key
-                if not llm_config.api_key:
-                    raise RuntimeError("LLM API key not configured")
-
-                llm_client = UnifiedLLMClient(llm_config)
-                report = run_change_impact_pipeline(
-                    context,
-                    llm_client,
-                    map_path=map_path,
-                    rules_path=rules_path,
-                )
-
-            # 7. Upsert sticky PR comment via GitHub API
-            comment_result = upsert_sticky_pr_comment(token, owner, repo_name, pr_number, report)
-            comment_action = comment_result.get("_action", "posted")
-
-            self.history_engine.complete_run(
-                run_record.run_id,
-                status="success",
-                report=report,
-                comment_action=comment_action,
-            )
-
-            return {
-                "status": "success",
-                "message": f"Change Impact Analysis posted for {repo_full_name} PR #{pr_number}",
-                "details": {
-                    "repo": repo_full_name,
-                    "pr": pr_number,
-                    "tenant_id": tenant_config.tenant_id,
-                    "run_id": run_record.run_id,
-                    "comment_action": comment_action,
-                },
-            }
-
-        except Exception as exc:
-            logger.exception("Model B pipeline failed for %s PR #%s", repo_full_name, pr_number)
-            self.history_engine.complete_run(run_record.run_id, status="error", error=str(exc))
-            return {"status": "error", "message": str(exc)}
+        return {
+            "status": "success",
+            "message": f"Change Impact Analysis queued for {repo_full_name} PR #{pr_number}",
+            "details": {
+                "repo": repo_full_name,
+                "pr": pr_number,
+                "tenant_id": tenant_config.tenant_id,
+                "job_id": job_id,
+            },
+        }
 
     def _lookup_tenant(self, repo_full_name: str, installation_id: Optional[int]):
         tenant = self.tenant_registry.lookup_by_repo(repo_full_name)

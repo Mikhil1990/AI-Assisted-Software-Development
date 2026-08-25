@@ -193,3 +193,46 @@ before waiting, so idle handles sat on the file during `0003`'s SQLite DDL. Obse
 connect+migrate in `get_connection` (sqlite and postgres). A DB left half-migrated must be
 deleted (`data/agent_monitoring.db`) before the next serve — SQLite DDL is not rolled back.
 See [ADR 0025](../decisions/0025-init-db-serializes-alembic-with-a-process-lock.md) amendment.
+
+**2026-08-26 — SPA visual redesign: dark-first design system + sidebar shell (direct
+product-owner request, `/tech-change` — not a scheduled spec).** phase-d/04 spec row 9
+declared visual design out of scope for Phase D; the owner pulled it forward, so that row is
+annotated and the change is recorded here. No route, contract, or API shape moved — this is
+presentation only. What changed in `agent_monitoring/frontend/`: `src/index.css` rewritten as
+a token-based dark-first design system (CSS variables, light theme via `prefers-color-scheme`,
+responsive collapsing sidebar); `Nav.tsx` is now a left sidebar (brand mark, ⌘K search
+trigger, the same five locations with icons, org switcher + sign-out in the footer);
+`App.tsx` wraps content in `app-main`/`page` and a new `ToastProvider`; the sign-in screen is
+a branded card ("Agent Platform", `index.html` title updated). New modules: `src/format.ts`
+(`relativeTime`/`formatDateTime`/`formatDuration`), `src/components/ui.tsx` (`PageHeader`,
+`SkeletonRows`), `src/components/Toast.tsx`, `src/components/ConfirmDialog.tsx` (replaces the
+native `confirm()` on job cancel). All eight pages + `CommandPalette` restyled onto the
+system (status-dot badges, icon pipeline stages, styled tables/forms/toggles, skeleton
+loading, empty states with icons, toasts for action feedback). One new dependency:
+`lucide-react` (icons). Verified: `npm run build` (tsc) clean; `uv run pytest` 122 passed;
+live-browser pass over Activity, Inbox, Agents, Settings, Run Detail, Sessions, the ⌘K
+palette, the cancel dialog, and light mode — which also closes the "live-browser unverified"
+note in [map/05-surface-map.md](../constitution/product/map/05-surface-map.md) (scroll-restore
+re-verified by code path only).
+
+**2026-08-26 (later session) — SPA rebranded to VyomGrid; dark is now the default, light is
+opt-in.** The redesign's tokens are re-based on the vyomgrid.com brand: canvas `#05060b`,
+text `#e8eaf2`/`#9aa3b8`/`#6b7387`, accent cyan `#38e1ff` with violet `#7c6cff` and the
+site's 100° gradient on the brand mark and sign-in title; accent-fill buttons (`.btn-primary`,
+`.nav-badge`, `.sign-in-button`) now take dark text (`--accent-contrast`) since cyan doesn't
+carry white. The product name in the UI is **VyomGrid** (sidebar brand, sign-in card,
+`index.html` title) — "Agent Platform" is retired as the display name. **Dark is no longer
+`prefers-color-scheme`-driven**: the media query is replaced by `:root[data-theme="light"]`,
+so Chrome users who saw an unwanted light UI now get dark by default; a Sun/Moon toggle in
+the sidebar footer opts into light, persisted in `localStorage` (`vyomgrid-theme`) and
+applied pre-render in `main.tsx`. Real-estate pass: `.page` widened from 1080px to 1440px
+with tighter padding (28/32/56). Verified: `npm run build` clean, `uv run pytest` 122 passed,
+live-browser check of dark default, toggle round-trip with persistence, and both themes at
+1600px.
+
+**2026-08-26 (later session) — brand mark swapped to a geometric V.** The robot-in-a-gradient
+square is replaced by Lucide's [`ChevronsDown`](https://lucide.dev/icons/chevrons-down)
+(already a dependency; overlapping V strokes, closest public match to a light-trail V
+without using a custom raster). Rendered white on `#05060b` via `BrandMark` in
+`components/ui.tsx`, used in the sidebar and the sign-in card. The 100° gradient remains
+on the sign-in title only.

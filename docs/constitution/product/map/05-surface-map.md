@@ -116,15 +116,16 @@ section, both fed by `GET /api/activity` on load and merged with live rows from
 string (`useSearchParams`, same pattern `RunList.tsx` used); scroll position persists per-org via
 `sessionStorage` (session 2b). Each in-flight row gets Pause/Resume/Cancel buttons, shown only for
 the `unified_status` values the backend actually accepts for that action (`pauseJob`/`resumeJob`/
-`cancelJob` in `api.ts` → existing `POST /api/jobs/{id}/pause\|resume\|cancel`), cancel gated by a
-native `confirm()`. New `components/CommandPalette.tsx` (⌘K/Ctrl+K, mounted in `App.tsx`'s shell)
+`cancelJob` in `api.ts` → existing `POST /api/jobs/{id}/pause\|resume\|cancel`), cancel gated by an
+in-product `ConfirmDialog` modal (the native `confirm()` was retired in the 2026-08-26 visual
+redesign). New `components/CommandPalette.tsx` (⌘K/Ctrl+K, mounted in `App.tsx`'s shell)
 jumps to a run/repo/agent, deep-links a `waiting_on_human` row to `/approvals#run-{id}`, and starts
 onboarding/reindex on a connected repo — reusing the existing `startOnboarding`/`reindexRepo`
 entry points rather than a new raw `POST /api/jobs` form, since that endpoint's `argv` contract is
-agent-specific and has no defined repo→argv mapping for arbitrary actions. **Unverified:** the
-live-browser criteria (SSE push, row-control clicks, reload-restores-state, ⌘K) — this sandbox
-cannot hold a live `agent-cli serve` process long enough to check (see F10's Gap row in
-`01-feature-map.md` for the underlying Alembic-migration race); build/typecheck/pytest all pass.
+agent-specific and has no defined repo→argv mapping for arbitrary actions. **Live-browser verified
+2026-08-26** (SSE live indicator, row controls, the cancel dialog, ⌘K palette via the sidebar
+search trigger — see [backend-ui.md](../../../status/backend-ui.md)); scroll-restore was
+re-verified only by code path, not by hand. Build/typecheck/pytest all pass.
 
 **Sessions UI (phase-d/09 task 02, done 2026-08-24):** `Sessions.tsx` (list, the same
 fetch/filter pattern the old `RunList.tsx` used) and `SessionDetail.tsx` (digest as preformatted

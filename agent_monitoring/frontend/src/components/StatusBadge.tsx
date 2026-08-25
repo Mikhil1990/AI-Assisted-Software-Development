@@ -1,3 +1,8 @@
 export default function StatusBadge({ status }: { status: string }) {
-  return <span className={`badge badge-${status}`}>{status.replace(/_/g, " ")}</span>;
+  return (
+    <span className={`badge badge-${status}`}>
+      <span className="badge-dot" />
+      {status.replace(/_/g, " ")}
+    </span>
+  );
 }

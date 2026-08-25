@@ -47,6 +47,15 @@ class TenantRegistry:
                 return tenant
         return None
 
+    def lookup_by_tenant_id(self, tenant_id: str) -> Optional[TenantConfig]:
+        """Resolve a tenant already identified by `handle_request` (e.g. from an
+        `enqueue_job` argv) — the job-queue subprocess re-derives the full tenant config
+        without re-deriving which tenant it is."""
+        for tenant in self._tenants:
+            if tenant.tenant_id == tenant_id:
+                return tenant
+        return None
+
     def lookup_by_ado_project(self, project: str) -> Optional[TenantConfig]:
         """ADO Boards service hook payloads carry the project name but not the
         organization name (unlike GitHub's `full_name`), so lookup keys off project."""

@@ -29,11 +29,11 @@ export default function FileSessionHistory({ files }: { files: string[] }) {
   return (
     <div>
       <h2>Session history</h2>
-      <div className="filters">
+      <div className="file-chips">
         {files.map((f) => (
           <button
             key={f}
-            className={`link-button${selected === f ? " active" : ""}`}
+            className={`file-chip${selected === f ? " active" : ""}`}
             onClick={() => handleSelect(f)}
           >
             {f}

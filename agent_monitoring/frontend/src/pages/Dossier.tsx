@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { CheckCircle2, CircleDashed, CircleEllipsis, Loader } from "lucide-react";
 import {
   approveApproval,
   claimDossierPersona,
@@ -9,6 +10,8 @@ import {
 } from "../api";
 import ErrorState from "../components/ErrorState";
 import Loading from "../components/Loading";
+import { PageHeader } from "../components/ui";
+import { formatDateTime } from "../format";
 import { useIdentity } from "../identity";
 import type { Approval, Dossier, DossierSectionStatus } from "../types";
 
@@ -42,11 +45,12 @@ function statusLabel(status: DossierSectionStatus | undefined): string {
   }
 }
 
-function statusIcon(status: DossierSectionStatus | undefined): string {
-  if (status === "ratified") return "☑";
-  if (status === "pending_review") return "◐";
-  if (status === "waiting_for_pr" || status === "waiting_for_build") return "…";
-  return "☐";
+function statusIcon(status: DossierSectionStatus | undefined) {
+  if (status === "ratified") return <CheckCircle2 size={15} color="var(--green)" />;
+  if (status === "pending_review") return <CircleEllipsis size={15} color="var(--yellow)" />;
+  if (status === "waiting_for_pr" || status === "waiting_for_build")
+    return <Loader size={15} color="var(--text-faint)" />;
+  return <CircleDashed size={15} color="var(--text-faint)" />;
 }
 
 function findGateApproval(approvals: Approval[], sectionKey: string): Approval | undefined {
@@ -147,7 +151,7 @@ function SectionRow({
 
       {canActDirectly && (
         <div className="approval-actions">
-          <button className="approve" disabled={busy} onClick={handleRatify}>
+          <button className="btn btn-success" disabled={busy} onClick={handleRatify}>
             Ratify
           </button>
         </div>
@@ -155,16 +159,17 @@ function SectionRow({
 
       {canActOnGate && (
         <div className="approval-actions">
-          <button className="approve" disabled={busy} onClick={handleApproveGate}>
+          <button className="btn btn-success" disabled={busy} onClick={handleApproveGate}>
             {section.key === "01" && status === "ratified" ? "Approve (go/no-go)" : "Approve"}
           </button>
           <input
+            className="input"
             type="text"
             placeholder="Reason for rejecting"
             value={reason}
             onChange={(e) => setReason(e.target.value)}
           />
-          <button className="reject" disabled={busy} onClick={handleRejectGate}>
+          <button className="btn btn-danger" disabled={busy} onClick={handleRejectGate}>
             Reject
           </button>
         </div>
@@ -240,24 +245,40 @@ export default function DossierPage() {
 
   return (
     <div>
-      <h1>Feature Dossier</h1>
+      <PageHeader
+        title="Feature Dossier"
+        description="The five arc42 sections this feature amends, and the persona gates that ratify them."
+        actions={
+          <button className="btn" onClick={() => navigate(`/orgs/${orgId}/settings`)}>
+            Back to Settings
+          </button>
+        }
+      />
       <div className="card settings-section">
         <div className="settings-row">
-          <span className="hint">Status: {dossier.status}</span>
+          <span className={`badge ${dossier.status === "open" ? "badge-running" : ""}`}>
+            <span className="badge-dot" />
+            {dossier.status}
+          </span>
           {dossier.pr_url && (
             <a href={dossier.pr_url} target="_blank" rel="noreferrer">
               {dossier.pr_url}
             </a>
           )}
-          <span className="hint">Opened {new Date(dossier.opened_at).toLocaleString()}</span>
-          {dossier.closed_at && <span className="hint">Closed {new Date(dossier.closed_at).toLocaleString()}</span>}
+          <span className="hint">Opened {formatDateTime(dossier.opened_at)}</span>
+          {dossier.closed_at && <span className="hint">Closed {formatDateTime(dossier.closed_at)}</span>}
         </div>
 
         {unclaimedPersonas.length > 0 && dossier.status === "open" && (
           <div className="settings-row">
             <span className="hint">Claim a persona slot:</span>
             {unclaimedPersonas.map((s) => (
-              <button key={s.persona} disabled={claimBusy === s.persona} onClick={() => handleClaim(s.persona)}>
+              <button
+                key={s.persona}
+                className="btn btn-sm"
+                disabled={claimBusy === s.persona}
+                onClick={() => handleClaim(s.persona)}
+              >
                 {claimBusy === s.persona ? "Claiming…" : s.personaLabel}
               </button>
             ))}
@@ -270,10 +291,6 @@ export default function DossierPage() {
       ))}
 
       {dossier.status === "closed" && orgId && <NextStepsHandoffs orgId={orgId} />}
-
-      <p>
-        <button onClick={() => navigate(`/orgs/${orgId}/settings`)}>Back to Settings</button>
-      </p>
     </div>
   );
 }

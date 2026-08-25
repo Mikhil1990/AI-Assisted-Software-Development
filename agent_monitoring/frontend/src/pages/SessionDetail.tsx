@@ -4,6 +4,10 @@ import { closeSession, fetchSession, updateSessionDigest } from "../api";
 import ErrorState from "../components/ErrorState";
 import Loading from "../components/Loading";
 import EmptyState from "../components/EmptyState";
+import StatusBadge from "../components/StatusBadge";
+import { PageHeader } from "../components/ui";
+import { useToast } from "../components/Toast";
+import { formatDateTime, relativeTime } from "../format";
 import type { SessionDetail as SessionDetailType } from "../types";
 
 export default function SessionDetail() {
@@ -13,6 +17,7 @@ export default function SessionDetail() {
   const [draft, setDraft] = useState("");
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
+  const toast = useToast();
 
   function load() {
     if (!sessionId) return;
@@ -34,6 +39,7 @@ export default function SessionDetail() {
     setSaving(true);
     try {
       await closeSession(sessionId);
+      toast("Session closed — digest written");
       load();
     } catch (e) {
       setError(e);
@@ -51,6 +57,7 @@ export default function SessionDetail() {
       const updated = await updateSessionDigest(sessionId, draft);
       setSession((prev) => (prev ? { ...prev, ...updated } : prev));
       setEditing(false);
+      toast("Digest reviewed and saved");
     } catch (e) {
       setError(e);
     } finally {
@@ -60,12 +67,23 @@ export default function SessionDetail() {
 
   return (
     <div>
-      <h1>{session.title}</h1>
-      <p style={{ color: "var(--text-muted)", fontSize: 13 }}>
-        {session.repo} · opened by <strong>{session.opened_by ?? "unknown"}</strong> ·{" "}
-        {new Date(session.opened_at).toLocaleString()}
-        {session.closed_at && ` · closed ${new Date(session.closed_at).toLocaleString()}`}
-      </p>
+      <PageHeader
+        title={session.title}
+        description={
+          <>
+            {session.repo} · opened by <strong>{session.opened_by ?? "unknown"}</strong> ·{" "}
+            {formatDateTime(session.opened_at)}
+            {session.closed_at && ` · closed ${formatDateTime(session.closed_at)}`}
+          </>
+        }
+        actions={
+          !session.closed_at ? (
+            <button className="btn" onClick={handleClose} disabled={saving}>
+              {saving ? "Closing…" : "Close session"}
+            </button>
+          ) : undefined
+        }
+      />
 
       {/* A digest is evidence, not instruction (spec-plan.md Contracts) — this view is
           read-only context plus an optional human correction, never an "apply this"
@@ -74,34 +92,33 @@ export default function SessionDetail() {
         session.reviewed_by ? (
           <p className="hint">
             Reviewed by <strong>{session.reviewed_by}</strong> ·{" "}
-            {session.reviewed_at && new Date(session.reviewed_at).toLocaleString()}
+            {session.reviewed_at && relativeTime(session.reviewed_at)}
           </p>
         ) : (
           <p className="hint">Not yet reviewed</p>
         )
       ) : null}
 
-      {!session.closed_at && (
-        <button onClick={handleClose} disabled={saving}>
-          Close session
-        </button>
-      )}
-
       <h2>Digest</h2>
       {session.digest_markdown ? (
         editing ? (
           <>
             <textarea
+              className="input"
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               rows={20}
-              style={{ width: "100%", fontFamily: "monospace" }}
+              style={{ width: "100%", fontFamily: "var(--font-mono)", fontSize: 12.5 }}
             />
-            <div>
-              <button onClick={handleSaveDigest} disabled={saving}>
-                Save
+            <div className="approval-actions">
+              <button className="btn btn-primary" onClick={handleSaveDigest} disabled={saving}>
+                {saving ? "Saving…" : "Save"}
               </button>
-              <button onClick={() => { setEditing(false); setDraft(session.digest_markdown ?? ""); }} disabled={saving}>
+              <button
+                className="btn"
+                onClick={() => { setEditing(false); setDraft(session.digest_markdown ?? ""); }}
+                disabled={saving}
+              >
                 Cancel
               </button>
             </div>
@@ -109,14 +126,18 @@ export default function SessionDetail() {
         ) : (
           <>
             <pre className="report">{session.digest_markdown}</pre>
-            <button onClick={() => setEditing(true)}>Edit and review</button>
+            <button className="btn" onClick={() => setEditing(true)}>
+              Edit and review
+            </button>
           </>
         )
       ) : (
         <EmptyState message="No digest yet — close the session to write one." />
       )}
 
-      <h2>Participants</h2>
+      <h2>
+        Participants <span className="count-pill">{session.participants.length}</span>
+      </h2>
       {session.participants.length === 0 ? (
         <EmptyState message="No participants recorded." />
       ) : (
@@ -127,11 +148,13 @@ export default function SessionDetail() {
         </ul>
       )}
 
-      <h2>Linked runs</h2>
+      <h2>
+        Linked runs <span className="count-pill">{session.runs.length}</span>
+      </h2>
       {session.runs.length === 0 ? (
         <EmptyState message="No runs linked to this session yet." />
       ) : (
-        <div className="card">
+        <div className="table-card">
           <table>
             <thead>
               <tr>
@@ -144,10 +167,16 @@ export default function SessionDetail() {
               {session.runs.map((run) => (
                 <tr key={run.run_id}>
                   <td>
-                    <Link to={`/orgs/${orgId}/runs/${run.run_id}`}>{run.action}</Link>
+                    <Link to={`/orgs/${orgId}/runs/${run.run_id}`} className="cell-primary">
+                      {run.action}
+                    </Link>
                   </td>
-                  <td>{run.status}</td>
-                  <td>{new Date(run.started_at).toLocaleString()}</td>
+                  <td>
+                    <StatusBadge status={run.status} />
+                  </td>
+                  <td className="cell-muted num" title={new Date(run.started_at).toLocaleString()}>
+                    {relativeTime(run.started_at)}
+                  </td>
                 </tr>
               ))}
             </tbody>

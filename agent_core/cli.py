@@ -496,6 +496,36 @@ def cmd_impact(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_impact_pr(args: argparse.Namespace) -> int:
+    """Model B (hosted webhook) Change Impact Analysis for one PR — the job-queue
+    subprocess `JobWorkerPool` dispatches for the `impact-pr` action that
+    `GitHubWebhookHandler.handle_request` enqueues instead of running inline (ADR 0026).
+    Re-derives the tenant from `--tenant-id` (already resolved once by the webhook
+    handler before it enqueued) and runs the same steps 4-7 the inline pipeline used to
+    run synchronously inside the webhook request."""
+    from agent_core.pipeline import run_model_b_pr_pipeline
+    from agent_core.tenant_registry import TenantRegistry
+    from agent_monitoring.history import AgentHistoryEngine
+
+    tenant_config = TenantRegistry().lookup_by_tenant_id(args.tenant_id)
+    if not tenant_config:
+        print(f"Error: no tenant found for tenant-id '{args.tenant_id}'", file=sys.stderr)
+        return 1
+
+    result = run_model_b_pr_pipeline(
+        tenant_config,
+        repo_full_name=args.repo_full_name,
+        pr_number=args.pr,
+        action=args.action,
+        fireworks_api_key=os.environ.get("FIREWORKS_API_KEY", ""),
+        github_app_id=os.environ.get("GITHUB_APP_ID", ""),
+        github_app_private_key=os.environ.get("GITHUB_APP_PRIVATE_KEY", ""),
+        history_engine=AgentHistoryEngine(),
+    )
+    print(json.dumps(result))
+    return 0 if result.get("status") in ("success", "ignored") else 1
+
+
 def _format_audit_delta(findings: List[dict], previous: object) -> str:
     """Delta view (Task 02 step 6): lead with new/resolved findings against the previous
     `audit_reports` row of the same kind, not a full listing every time."""
@@ -1714,6 +1744,19 @@ def main() -> int:
         "--initiated-by", help="Actor who started this run (set by the job orchestrator; falls back to git user.email when absent)"
     )
     impact_parser.set_defaults(func=cmd_impact)
+
+    impact_pr_parser = subparsers.add_parser(
+        "impact-pr",
+        help="Model B hosted-webhook Change Impact Analysis for one PR (job-queue subprocess, ADR 0026)",
+    )
+    impact_pr_parser.add_argument("--repo-full-name", required=True, help="owner/repo")
+    impact_pr_parser.add_argument("--pr", type=int, required=True, metavar="NUMBER", help="PR number")
+    impact_pr_parser.add_argument("--action", default="opened", help="GitHub PR action that triggered this run")
+    impact_pr_parser.add_argument("--tenant-id", required=True, help="Model B tenant registry tenant_id")
+    impact_pr_parser.add_argument(
+        "--initiated-by", help="Actor who started this run (set by the job orchestrator)"
+    )
+    impact_pr_parser.set_defaults(func=cmd_impact_pr)
 
     audit_parser = subparsers.add_parser(
         "audit", help="Compliance & Architecture Audit: deterministic keystone pass + LLM narration (Phase 4 spec 01)"

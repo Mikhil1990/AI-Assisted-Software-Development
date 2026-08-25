@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { Bot, FolderGit2, Inbox, Play, Search, Timer } from "lucide-react";
 import { fetchActivity, fetchAgents, fetchRepoConnections, reindexRepo, startOnboarding } from "../api";
 import { useIdentity } from "../identity";
 import type { ActivityItem, AgentCard, RepoConnection } from "../types";
@@ -40,8 +41,17 @@ export default function CommandPalette() {
         setOpen(false);
       }
     }
+    // The sidebar's search button opens the palette through this event — the palette
+    // owns its own state, so the trigger is a fire-and-forget signal, not lifted state.
+    function handleOpenEvent() {
+      setOpen(true);
+    }
     window.addEventListener("keydown", handleKeydown);
-    return () => window.removeEventListener("keydown", handleKeydown);
+    window.addEventListener("agent-platform:open-palette", handleOpenEvent);
+    return () => {
+      window.removeEventListener("keydown", handleKeydown);
+      window.removeEventListener("agent-platform:open-palette", handleOpenEvent);
+    };
   }, []);
 
   useEffect(() => {
@@ -122,19 +132,30 @@ export default function CommandPalette() {
   const filtered = q ? entries.filter((e) => e.label.toLowerCase().includes(q)) : entries;
 
   const groups: Entry["group"][] = ["Runs", "Approvals", "Repos", "Agents", "Start a run"];
+  const GROUP_ICONS: Record<Entry["group"], React.ReactNode> = {
+    Runs: <Timer size={14} />,
+    Approvals: <Inbox size={14} />,
+    Repos: <FolderGit2 size={14} />,
+    Agents: <Bot size={14} />,
+    "Start a run": <Play size={14} />,
+  };
 
   if (!open) return null;
 
   return (
     <div className="command-palette-overlay" onClick={() => setOpen(false)}>
       <div className="command-palette" onClick={(e) => e.stopPropagation()}>
-        <input
-          ref={inputRef}
-          className="command-palette-input"
-          placeholder="Jump to a run, repo, agent, or approval…"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
+        <div className="command-palette-input-wrap">
+          <Search size={15} />
+          <input
+            ref={inputRef}
+            className="command-palette-input"
+            placeholder="Jump to a run, repo, agent, or approval…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          <kbd>esc</kbd>
+        </div>
         <div className="command-palette-list">
           {filtered.length === 0 ? (
             <div className="hint command-palette-empty">No matches.</div>
@@ -147,14 +168,23 @@ export default function CommandPalette() {
                   <div className="command-palette-group">{group}</div>
                   {rows.map((entry) => (
                     <button key={entry.key} className="command-palette-item" onClick={entry.run}>
+                      {GROUP_ICONS[group]}
                       <span>{entry.label}</span>
-                      {entry.hint && <span className="hint">{entry.hint.replace(/_/g, " ")}</span>}
+                      {entry.hint && <span className="item-hint">{entry.hint.replace(/_/g, " ")}</span>}
                     </button>
                   ))}
                 </div>
               );
             })
           )}
+        </div>
+        <div className="command-palette-footer">
+          <span>
+            <kbd>↵</kbd> open
+          </span>
+          <span>
+            <kbd>esc</kbd> close
+          </span>
         </div>
       </div>
     </div>

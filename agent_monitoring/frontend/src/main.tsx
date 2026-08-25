@@ -3,6 +3,10 @@ import ReactDOM from "react-dom/client";
 import App from "./App";
 import "./index.css";
 
+if (localStorage.getItem("vyomgrid-theme") === "light") {
+  document.documentElement.dataset.theme = "light";
+}
+
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <App />

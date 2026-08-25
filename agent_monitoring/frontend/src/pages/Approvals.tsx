@@ -1,14 +1,26 @@
 import { useEffect, useState } from "react";
+import { FileWarning, GitPullRequest, ShieldQuestion } from "lucide-react";
 import { approveApproval, fetchApprovals, rejectApproval } from "../api";
 import ErrorState from "../components/ErrorState";
 import Loading from "../components/Loading";
 import EmptyState from "../components/EmptyState";
+import { PageHeader } from "../components/ui";
+import { useToast } from "../components/Toast";
+import { relativeTime } from "../format";
 import type { Approval } from "../types";
+
+const STATUS_TABS = [
+  { value: "pending", label: "Pending" },
+  { value: "", label: "All" },
+  { value: "approved", label: "Approved" },
+  { value: "rejected", label: "Rejected" },
+];
 
 function ApprovalCard({ approval, onResolved }: { approval: Approval; onResolved: () => void }) {
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const toast = useToast();
 
   const isPatch = approval.type === "code_correction_patch";
   const isFeatureSpecBuild = approval.type === "feature_spec_build";
@@ -45,6 +57,7 @@ function ApprovalCard({ approval, onResolved }: { approval: Approval; onResolved
     setError(null);
     try {
       await approveApproval(approval.id);
+      toast("Approved");
       onResolved();
     } catch (e) {
       setError(String(e));
@@ -62,6 +75,7 @@ function ApprovalCard({ approval, onResolved }: { approval: Approval; onResolved
     setError(null);
     try {
       await rejectApproval(approval.id, reason);
+      toast("Rejected", "info");
       onResolved();
     } catch (e) {
       setError(String(e));
@@ -70,20 +84,22 @@ function ApprovalCard({ approval, onResolved }: { approval: Approval; onResolved
     }
   }
 
+  const title = isPatch
+    ? "Patch pending pre-apply approval"
+    : isFeatureSpecBuild
+      ? "Spec pending approval to build"
+      : "PR pending merge approval";
+  const icon = isPatch ? <FileWarning size={15} /> : isFeatureSpecBuild ? <ShieldQuestion size={15} /> : <GitPullRequest size={15} />;
+
   return (
     <div id={`run-${approval.run_id}`} className="card approval-card">
-      <div>
-        <strong>
-          {isPatch
-            ? "Patch pending pre-apply approval"
-            : isFeatureSpecBuild
-              ? "Spec pending approval to build"
-              : "PR pending merge approval"}
-        </strong>
-        <span style={{ color: "var(--text-muted)", marginLeft: 8, fontSize: 13 }}>
-          run {approval.run_id} · created {new Date(approval.created_at).toLocaleString()}
-        </span>
+      <div className="approval-card-header">
+        <span className="approval-icon">{icon}</span>
+        <strong>{title}</strong>
       </div>
+      <p className="approval-card-meta">
+        run <code>{approval.run_id}</code> · created {relativeTime(approval.created_at)}
+      </p>
 
       {approval.pr_url && (
         <p>
@@ -99,9 +115,7 @@ function ApprovalCard({ approval, onResolved }: { approval: Approval; onResolved
       {isFeatureSpecBuild && (
         <div className="feature-spec-build">
           {requestSummary && <p>{requestSummary}</p>}
-          {repoRoot && (
-            <p style={{ color: "var(--text-muted)", fontSize: 13 }}>repo: {repoRoot}</p>
-          )}
+          {repoRoot && <p className="hint">repo: {repoRoot}</p>}
           {specMarkdown && (
             <>
               <h3>Spec</h3>
@@ -118,28 +132,30 @@ function ApprovalCard({ approval, onResolved }: { approval: Approval; onResolved
       )}
 
       {approval.resolved_at && (
-        <p style={{ color: "var(--text-muted)", fontSize: 13 }}>
-          Resolved {new Date(approval.resolved_at).toLocaleString()} by{" "}
-          <strong>{approval.resolved_by ?? "unknown"}</strong>
+        <p className="hint">
+          Resolved {relativeTime(approval.resolved_at)} by <strong>{approval.resolved_by ?? "unknown"}</strong>
         </p>
       )}
 
       {error && <div className="error-banner">{error}</div>}
 
-      <div className="approval-actions">
-        <button className="approve" disabled={busy} onClick={handleApprove}>
-          {isPatch ? "Approve & apply" : isFeatureSpecBuild ? "Approve & build" : "Approve & merge"}
-        </button>
-        <input
-          type="text"
-          placeholder="Reason for rejecting"
-          value={reason}
-          onChange={(e) => setReason(e.target.value)}
-        />
-        <button className="reject" disabled={busy} onClick={handleReject}>
-          Reject
-        </button>
-      </div>
+      {!approval.resolved_at && (
+        <div className="approval-actions">
+          <button className="btn btn-success" disabled={busy} onClick={handleApprove}>
+            {isPatch ? "Approve & apply" : isFeatureSpecBuild ? "Approve & build" : "Approve & merge"}
+          </button>
+          <input
+            className="input"
+            type="text"
+            placeholder="Reason for rejecting"
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
+          <button className="btn btn-danger" disabled={busy} onClick={handleReject}>
+            Reject
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -162,22 +178,33 @@ export default function Approvals() {
 
   return (
     <div>
-      <h1>Approval Inbox</h1>
-      <div className="filters">
-        <select value={status} onChange={(e) => setStatus(e.target.value)}>
-          <option value="pending">Pending</option>
-          <option value="">All</option>
-          <option value="approved">Approved</option>
-          <option value="rejected">Rejected</option>
-        </select>
-      </div>
+      <PageHeader
+        title="Inbox"
+        description="Decisions waiting on a human. Approving here unblocks the run."
+        actions={
+          <div className="segmented">
+            {STATUS_TABS.map((tab) => (
+              <button
+                key={tab.value}
+                className={status === tab.value ? "active" : ""}
+                onClick={() => setStatus(tab.value)}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        }
+      />
 
       {error ? <ErrorState error={error} /> : null}
 
       {loading ? (
         <Loading />
       ) : approvals.length === 0 ? (
-        <EmptyState message="No approvals in this view." />
+        <EmptyState
+          title="All clear"
+          message="No approvals in this view. When agents need a human decision, requests appear here."
+        />
       ) : (
         approvals.map((a) => <ApprovalCard key={a.id} approval={a} onResolved={load} />)
       )}

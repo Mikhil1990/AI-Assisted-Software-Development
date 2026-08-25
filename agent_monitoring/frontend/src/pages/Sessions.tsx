@@ -1,14 +1,23 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { MessagesSquare } from "lucide-react";
 import { fetchSessions } from "../api";
 import ErrorState from "../components/ErrorState";
 import Loading from "../components/Loading";
 import EmptyState from "../components/EmptyState";
+import { PageHeader } from "../components/ui";
+import { relativeTime } from "../format";
 import type { Session } from "../types";
 
 // Mirrors RunList.tsx's structure/fetch pattern (task 02 Step 7) — a session has no
 // status filter (only open/closed, visible via `closed_at`), so the filter row is
 // narrower than RunList's.
+function sessionStatusLabel(session: Session): string {
+  if (!session.closed_at) return "Open";
+  if (session.digest_markdown) return session.reviewed_by ? "Closed · reviewed" : "Closed · unreviewed";
+  return "Closed";
+}
+
 export default function Sessions() {
   const { orgId } = useParams<{ orgId: string }>();
   const [sessions, setSessions] = useState<Session[]>([]);
@@ -30,9 +39,12 @@ export default function Sessions() {
 
   return (
     <div>
-      <h1>Sessions</h1>
+      <PageHeader
+        title="Sessions"
+        description="Durable context a run leaves behind — digests a human can review and correct."
+      />
       <div className="filters">
-        <select value={repo} onChange={(e) => setRepo(e.target.value)}>
+        <select className="select" value={repo} onChange={(e) => setRepo(e.target.value)}>
           <option value="">All repos</option>
           {repoOptions.map((r) => (
             <option key={r} value={r}>
@@ -40,7 +52,7 @@ export default function Sessions() {
             </option>
           ))}
         </select>
-        <select value={actor} onChange={(e) => setActor(e.target.value)}>
+        <select className="select" value={actor} onChange={(e) => setActor(e.target.value)}>
           <option value="">All actors</option>
           {actorOptions.map((a) => (
             <option key={a} value={a}>
@@ -52,7 +64,7 @@ export default function Sessions() {
 
       {error ? <ErrorState error={error} /> : null}
 
-      <div className="card">
+      <div className="table-card">
         <table>
           <thead>
             <tr>
@@ -73,28 +85,31 @@ export default function Sessions() {
             ) : sessions.length === 0 ? (
               <tr>
                 <td colSpan={5}>
-                  <EmptyState message="No sessions recorded yet." />
+                  <EmptyState
+                    title="No sessions yet"
+                    message="Sessions appear here when runs leave durable context behind."
+                    icon={<MessagesSquare size={18} />}
+                  />
                 </td>
               </tr>
             ) : (
               sessions.map((session) => (
                 <tr key={session.id}>
                   <td>
-                    <Link to={`/orgs/${orgId}/sessions/${session.id}`}>{session.title}</Link>
+                    <Link to={`/orgs/${orgId}/sessions/${session.id}`} className="cell-primary">
+                      {session.title}
+                    </Link>
                   </td>
-                  <td>{session.repo}</td>
-                  <td>{session.opened_by ?? "unknown"}</td>
-                  <td>{new Date(session.opened_at).toLocaleString()}</td>
+                  <td className="cell-muted">{session.repo}</td>
+                  <td className="cell-muted">{session.opened_by ?? "unknown"}</td>
+                  <td className="cell-muted num" title={new Date(session.opened_at).toLocaleString()}>
+                    {relativeTime(session.opened_at)}
+                  </td>
                   <td>
-                    {session.closed_at ? (
-                      session.digest_markdown ? (
-                        session.reviewed_by ? "Closed · reviewed" : "Closed · unreviewed"
-                      ) : (
-                        "Closed"
-                      )
-                    ) : (
-                      "Open"
-                    )}
+                    <span className={`badge ${session.closed_at ? "" : "badge-running"}`}>
+                      <span className="badge-dot" />
+                      {sessionStatusLabel(session)}
+                    </span>
                   </td>
                 </tr>
               ))

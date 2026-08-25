@@ -1,10 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Pause, Play, Search, XCircle } from "lucide-react";
 import { cancelJob, fetchActivity, pauseJob, resumeJob, subscribeToActivity } from "../api";
 import ErrorState from "../components/ErrorState";
 import Loading from "../components/Loading";
 import EmptyState from "../components/EmptyState";
 import StatusBadge from "../components/StatusBadge";
+import ConfirmDialog from "../components/ConfirmDialog";
+import { PageHeader } from "../components/ui";
+import { useToast } from "../components/Toast";
+import { relativeTime } from "../format";
 import type { ActivityItem, UnifiedStatus } from "../types";
 
 // Scroll position is per-tab, not meaningfully a URL concern (task 02 step 7) — keyed by
@@ -45,50 +50,56 @@ const POLL_INTERVAL_MS = 3000;
 // (still a running subprocess underneath an unresolved approval).
 function RowControls({ item, onChanged }: { item: ActivityItem; onChanged: () => void }) {
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<unknown>(null);
+  const [confirming, setConfirming] = useState(false);
+  const toast = useToast();
 
   if (!item.job_id) return null;
   const jobId = item.job_id;
 
-  async function run(action: () => Promise<unknown>) {
+  async function run(action: () => Promise<unknown>, verb: string) {
     setBusy(true);
-    setError(null);
     try {
       await action();
+      toast(`${verb} ${item.action} on ${item.repo ?? "repo"}`);
       onChanged();
     } catch (e) {
-      setError(e);
+      toast(String(e instanceof Error ? e.message : e), "error");
     } finally {
       setBusy(false);
     }
   }
 
-  function handleCancel() {
-    if (!window.confirm("Cancel this run? A running subprocess will be killed.")) return;
-    run(() => cancelJob(jobId));
-  }
-
   return (
     <span className="row-controls">
       {item.unified_status === "queued" && (
-        <button disabled={busy} onClick={() => run(() => pauseJob(jobId))}>
-          Pause
+        <button className="btn btn-sm" disabled={busy} onClick={() => run(() => pauseJob(jobId), "Paused")}>
+          <Pause size={12} /> Pause
         </button>
       )}
       {item.unified_status === "paused" && (
-        <button disabled={busy} onClick={() => run(() => resumeJob(jobId))}>
-          Resume
+        <button className="btn btn-sm" disabled={busy} onClick={() => run(() => resumeJob(jobId), "Resumed")}>
+          <Play size={12} /> Resume
         </button>
       )}
       {(item.unified_status === "queued" ||
         item.unified_status === "paused" ||
         item.unified_status === "running" ||
         item.unified_status === "waiting_on_human") && (
-        <button disabled={busy} onClick={handleCancel}>
-          Cancel
+        <button className="btn btn-sm btn-ghost" disabled={busy} onClick={() => setConfirming(true)}>
+          <XCircle size={12} /> Cancel
         </button>
       )}
-      {error ? <span className="hint row-controls-error">{String(error)}</span> : null}
+      <ConfirmDialog
+        open={confirming}
+        title="Cancel this run?"
+        body={`${item.action} on ${item.repo ?? "this repo"} will be cancelled. A running subprocess will be killed.`}
+        confirmLabel="Cancel run"
+        onCancel={() => setConfirming(false)}
+        onConfirm={() => {
+          setConfirming(false);
+          run(() => cancelJob(jobId), "Cancelled");
+        }}
+      />
     </span>
   );
 }
@@ -97,14 +108,32 @@ function ActivityRow({ item, orgId, onChanged }: { item: ActivityItem; orgId: st
   const detailPath = item.run_id ? `/orgs/${orgId}/runs/${item.run_id}` : null;
   return (
     <tr>
-      <td>{item.repo ?? "—"}</td>
-      <td>{item.action}</td>
+      <td>
+        {detailPath ? (
+          <Link to={detailPath} className="cell-primary">
+            {item.repo ?? "—"}
+          </Link>
+        ) : (
+          <span className="cell-primary">{item.repo ?? "—"}</span>
+        )}
+      </td>
+      <td className="cell-muted">{item.action}</td>
       <td>
         <StatusBadge status={item.unified_status} />
       </td>
-      <td>{item.actor ?? "unknown"}</td>
-      <td>{new Date(item.started_at).toLocaleString()}</td>
-      <td>{detailPath ? <Link to={detailPath}>Open</Link> : <span className="hint">queued</span>}</td>
+      <td className="cell-muted">{item.actor ?? "unknown"}</td>
+      <td className="cell-muted num" title={new Date(item.started_at).toLocaleString()}>
+        {relativeTime(item.started_at)}
+      </td>
+      <td>
+        {detailPath ? (
+          <Link to={detailPath} className="cell-muted">
+            Open →
+          </Link>
+        ) : (
+          <span className="hint">queued</span>
+        )}
+      </td>
       <td>
         <RowControls item={item} onChanged={onChanged} />
       </td>
@@ -124,7 +153,7 @@ function ActivityTable({
   onChanged: () => void;
 }) {
   return (
-    <div className="card">
+    <div className="table-card">
       <table>
         <thead>
           <tr>
@@ -163,6 +192,7 @@ export default function Activity() {
   const actor = searchParams.get("actor") ?? "";
   const status = searchParams.get("status") ?? "";
   const group = searchParams.get("group") ?? "";
+  const [query, setQuery] = useState("");
 
   const [items, setItems] = useState<ActivityItem[]>([]);
   const [error, setError] = useState<unknown>(null);
@@ -267,8 +297,17 @@ export default function Activity() {
   );
   const agentOptions = useMemo(() => Array.from(new Set(items.map((i) => i.action))).sort(), [items]);
 
-  const inFlight = items.filter((i) => IN_FLIGHT.includes(i.unified_status));
-  const history = items.filter((i) => !IN_FLIGHT.includes(i.unified_status));
+  // Client-side text search over the already-loaded rows — narrows repo/agent/actor
+  // text without another round-trip; the dropdown filters stay server-side.
+  const q = query.trim().toLowerCase();
+  const searched = q
+    ? items.filter((i) =>
+        [i.repo, i.action, i.actor].some((v) => v?.toLowerCase().includes(q))
+      )
+    : items;
+
+  const inFlight = searched.filter((i) => IN_FLIGHT.includes(i.unified_status));
+  const history = searched.filter((i) => !IN_FLIGHT.includes(i.unified_status));
 
   function groupKey(item: ActivityItem): string {
     if (group === "repo") return item.repo ?? "(no repo yet)";
@@ -292,15 +331,30 @@ export default function Activity() {
 
   return (
     <div>
-      <h1>
-        Activity
-        <span className={`live-indicator ${live ? "live" : "polling"}`} title={live ? "Live" : "Polling"}>
-          {live ? "● live" : "○ polling"}
-        </span>
-      </h1>
+      <PageHeader
+        title={
+          <>
+            Activity
+            <span className={`live-indicator ${live ? "live" : "polling"}`} title={live ? "Live via SSE" : "Polling"}>
+              <span className="badge-dot" />
+              {live ? "Live" : "Polling"}
+            </span>
+          </>
+        }
+        description="Everything your agents are doing, in flight and finished."
+      />
 
       <div className="filters">
-        <select value={repo} onChange={(e) => setParam("repo", e.target.value)}>
+        <span className="search-input">
+          <Search size={13} />
+          <input
+            className="input"
+            placeholder="Filter by text…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </span>
+        <select className="select" value={repo} onChange={(e) => setParam("repo", e.target.value)}>
           <option value="">All repos</option>
           {repoOptions.map((r) => (
             <option key={r} value={r}>
@@ -308,7 +362,7 @@ export default function Activity() {
             </option>
           ))}
         </select>
-        <select value={agent} onChange={(e) => setParam("agent", e.target.value)}>
+        <select className="select" value={agent} onChange={(e) => setParam("agent", e.target.value)}>
           <option value="">All agents</option>
           {agentOptions.map((a) => (
             <option key={a} value={a}>
@@ -316,7 +370,7 @@ export default function Activity() {
             </option>
           ))}
         </select>
-        <select value={actor} onChange={(e) => setParam("actor", e.target.value)}>
+        <select className="select" value={actor} onChange={(e) => setParam("actor", e.target.value)}>
           <option value="">All actors</option>
           {actorOptions.map((a) => (
             <option key={a} value={a}>
@@ -324,14 +378,14 @@ export default function Activity() {
             </option>
           ))}
         </select>
-        <select value={status} onChange={(e) => setParam("status", e.target.value)}>
+        <select className="select" value={status} onChange={(e) => setParam("status", e.target.value)}>
           {STATUS_OPTIONS.map((s) => (
             <option key={s} value={s}>
               {s === "" ? "All statuses" : s.replace(/_/g, " ")}
             </option>
           ))}
         </select>
-        <select value={group} onChange={(e) => setParam("group", e.target.value)}>
+        <select className="select" value={group} onChange={(e) => setParam("group", e.target.value)}>
           {GROUP_OPTIONS.map((g) => (
             <option key={g.value} value={g.value}>
               {g.label}
@@ -346,7 +400,9 @@ export default function Activity() {
         <Loading />
       ) : (
         <>
-          <h2>In flight</h2>
+          <h2>
+            In flight <span className="count-pill">{inFlight.length}</span>
+          </h2>
           {groupRows(inFlight).map(([key, rows]) => (
             <div key={key || "in-flight"}>
               {key && <h3>{key}</h3>}
@@ -354,7 +410,9 @@ export default function Activity() {
             </div>
           ))}
 
-          <h2>History</h2>
+          <h2>
+            History <span className="count-pill">{history.length}</span>
+          </h2>
           {groupRows(history).map(([key, rows]) => (
             <div key={key || "history"}>
               {key && <h3>{key}</h3>}

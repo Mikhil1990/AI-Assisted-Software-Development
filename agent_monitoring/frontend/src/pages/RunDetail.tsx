@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
+import { ExternalLink } from "lucide-react";
 import { fetchRun, fetchRunContext } from "../api";
 import ErrorState from "../components/ErrorState";
 import Loading from "../components/Loading";
@@ -7,6 +8,8 @@ import EmptyState from "../components/EmptyState";
 import FileSessionHistory from "../components/FileSessionHistory";
 import PipelineStages from "../components/PipelineStages";
 import StatusBadge from "../components/StatusBadge";
+import { PageHeader } from "../components/ui";
+import { formatDateTime, formatDuration } from "../format";
 import type { PipelineStage, Run } from "../types";
 
 // Per-agent sections carved out of the ContextBus JSON blob client-side — the
@@ -52,21 +55,34 @@ export default function RunDetail() {
     context?.product_understanding as { modified_files?: string[] } | undefined
   )?.modified_files;
 
+  const duration = formatDuration(run.started_at, run.completed_at);
+
   return (
     <div>
-      <h1>
-        {run.repo} — {run.action} <StatusBadge status={run.status} />
-      </h1>
-      <p style={{ color: "var(--text-muted)", fontSize: 13 }}>
-        Run {run.run_id} · started {new Date(run.started_at).toLocaleString()}
-        {run.completed_at && ` · completed ${new Date(run.completed_at).toLocaleString()}`}
-        {" · initiated by "}
-        <strong>{run.initiated_by ?? "unknown"}</strong>
-        {" · "}
-        <a href={`vscode://agent-platform.agent-platform-change-impact/openRun?runId=${run.run_id}`}>
-          Open in IDE
-        </a>
-      </p>
+      <PageHeader
+        title={
+          <>
+            {run.repo} — {run.action} <StatusBadge status={run.status} />
+          </>
+        }
+        description={
+          <>
+            Run <code>{run.run_id}</code> · started {formatDateTime(run.started_at)}
+            {run.completed_at && ` · completed ${formatDateTime(run.completed_at)}`}
+            {duration && ` · took ${duration}`}
+            {" · initiated by "}
+            <strong>{run.initiated_by ?? "unknown"}</strong>
+          </>
+        }
+        actions={
+          <a
+            className="btn btn-sm"
+            href={`vscode://agent-platform.agent-platform-change-impact/openRun?runId=${run.run_id}`}
+          >
+            <ExternalLink size={12} /> Open in IDE
+          </a>
+        }
+      />
 
       {run.error && <div className="error-banner">{run.error}</div>}
 
@@ -80,7 +96,7 @@ export default function RunDetail() {
               <summary>
                 {section.label}
                 {producedBy?.[section.key] && (
-                  <span style={{ color: "var(--text-muted)", fontSize: 12, marginLeft: 8 }}>
+                  <span className="hint" style={{ margin: "0 0 0 8px" }}>
                     produced by {producedBy[section.key]}
                   </span>
                 )}

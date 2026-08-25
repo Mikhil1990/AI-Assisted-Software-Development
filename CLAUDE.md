@@ -340,8 +340,8 @@ After a graph refresh, re-project the map: `uv run python scripts/codebase_memor
   actually buildable today.
 - **Product Constitution written 2026-08-22** under `docs/constitution/product/` (rules + guardrails +
   skills handbook + the five-file implementation map) — §3.
-- **Not built:** plugin never published; nothing auto-submits to the job queue; ticketing
-  (Jira/ADO/Linear); live incident ingestion (PagerDuty/Sentry); RBAC/multi-tenant; auth on the
+- **Not built:** plugin never published; ticketing (Jira/Linear — ADO is built); live incident
+  ingestion (PagerDuty/Sentry); RBAC/multi-tenant; auth on the
   monitoring API (owned by phase-d/01); Fireworks-vs-Claude side-by-side evals; GCP/AWS deploy
   packaging of the local package.
 - **Codebase graph:** one engine, not two. `codebase-memory-mcp` indexes the repo;
