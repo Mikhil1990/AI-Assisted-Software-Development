@@ -1951,6 +1951,12 @@ def create_app(
     def root_redirect():
         return RedirectResponse(url="/app")
 
+    @app.get("/healthz")
+    def healthz():
+        # No auth/DB dependency — this is the deploy platform's health probe target;
+        # "/" 302s and 404s if the SPA isn't built, which a probe can't use.
+        return {"status": "ok"}
+
     # --- React/Vite SPA (Phase B v1.5) ----------------------------------
     # Mounted at /app, not at "/" — see the `basename="/app"` BrowserRouter contract in
     # frontend/src/App.tsx and vite.config.ts's `base` option (phase-d/04 D1 kept the

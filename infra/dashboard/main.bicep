@@ -1,0 +1,171 @@
+// Dashboard/API deployment: agent_monitoring served as a single-process container on
+// Azure App Service, at app.vyomgrid.com. Reuses rg-vyomgrid-prod (already hosts the
+// vyomgrid.com marketing site). See docs/status/... entry from the deploy session for context.
+
+@description('Base name used to derive resource names (App Service, plan, Key Vault, App Insights).')
+param baseName string = 'vyomgrid-dashboard'
+
+@description('Region for all resources in this file — must match rg-vyomgrid-prod (centralindia).')
+param location string = resourceGroup().location
+
+@description('Public GHCR image reference, e.g. ghcr.io/mikhil1990/agent-monitoring-dashboard:latest. Deploys a placeholder Microsoft quickstart image until the first CI push publishes the real one.')
+param containerImage string = 'DOCKER|mcr.microsoft.com/appsvc/staticsite:latest'
+
+@description('OIDC issuer URL for hosted-mode auth (non-secret).')
+param oidcIssuer string = ''
+
+@description('OIDC client ID for hosted-mode auth (non-secret).')
+param oidcClientId string = ''
+
+@description('OIDC client secret — stored in Key Vault, passed in at deploy time, never committed.')
+@secure()
+param oidcClientSecret string = ''
+
+@description('Session signing secret (>=32 bytes) — stored in Key Vault, passed in at deploy time, never committed.')
+@secure()
+param sessionSecret string = ''
+
+var planName = '${baseName}-plan'
+var siteName = baseName
+var kvName = replace('${baseName}-kv', '-', '')
+var logAnalyticsName = '${baseName}-logs'
+var appInsightsName = '${baseName}-ai'
+
+resource logAnalytics 'Microsoft.OperationalInsights/workspaces@2023-09-01' = {
+  name: logAnalyticsName
+  location: location
+  properties: {
+    sku: {
+      name: 'PerGB2018'
+    }
+    retentionInDays: 30
+  }
+}
+
+resource appInsights 'Microsoft.Insights/components@2020-02-02' = {
+  name: appInsightsName
+  location: location
+  kind: 'web'
+  properties: {
+    Application_Type: 'web'
+    WorkspaceResourceId: logAnalytics.id
+  }
+}
+
+resource keyVault 'Microsoft.KeyVault/vaults@2023-07-01' = {
+  name: kvName
+  location: location
+  properties: {
+    sku: {
+      family: 'A'
+      name: 'standard'
+    }
+    tenantId: subscription().tenantId
+    enableRbacAuthorization: false
+    accessPolicies: []
+  }
+}
+
+resource kvSecretClientSecret 'Microsoft.KeyVault/vaults/secrets@2023-07-01' = {
+  parent: keyVault
+  name: 'oidc-client-secret'
+  properties: {
+    value: oidcClientSecret
+  }
+}
+
+resource kvSecretSessionSecret 'Microsoft.KeyVault/vaults/secrets@2023-07-01' = {
+  parent: keyVault
+  name: 'session-secret'
+  properties: {
+    value: sessionSecret
+  }
+}
+
+resource plan 'Microsoft.Web/serverfarms@2023-12-01' = {
+  name: planName
+  location: location
+  sku: {
+    name: 'B1'
+    tier: 'Basic'
+  }
+  kind: 'linux'
+  properties: {
+    reserved: true
+  }
+}
+
+resource site 'Microsoft.Web/sites@2023-12-01' = {
+  name: siteName
+  location: location
+  kind: 'app,linux,container'
+  identity: {
+    type: 'SystemAssigned'
+  }
+  properties: {
+    serverFarmId: plan.id
+    httpsOnly: true
+    siteConfig: {
+      linuxFxVersion: containerImage
+      alwaysOn: true
+      appSettings: [
+        {
+          name: 'WEBSITES_PORT'
+          value: '8000'
+        }
+        {
+          name: 'AGENT_MONITORING_AUTH_MODE'
+          value: 'hosted'
+        }
+        {
+          name: 'AGENT_MONITORING_DB_PATH'
+          value: '/home/data/agent_monitoring.db'
+        }
+        {
+          name: 'AGENT_MONITORING_OIDC_ISSUER'
+          value: oidcIssuer
+        }
+        {
+          name: 'AGENT_MONITORING_OIDC_CLIENT_ID'
+          value: oidcClientId
+        }
+        {
+          name: 'AGENT_MONITORING_OIDC_CLIENT_SECRET'
+          value: '@Microsoft.KeyVault(VaultName=${kvName};SecretName=oidc-client-secret)'
+        }
+        {
+          name: 'AGENT_MONITORING_SESSION_SECRET'
+          value: '@Microsoft.KeyVault(VaultName=${kvName};SecretName=session-secret)'
+        }
+        {
+          name: 'APPLICATIONINSIGHTS_CONNECTION_STRING'
+          value: appInsights.properties.ConnectionString
+        }
+      ]
+    }
+  }
+}
+
+resource kvAccessPolicy 'Microsoft.KeyVault/vaults/accessPolicies@2023-07-01' = {
+  parent: keyVault
+  name: 'add'
+  properties: {
+    accessPolicies: [
+      {
+        tenantId: subscription().tenantId
+        objectId: site.identity.principalId
+        permissions: {
+          secrets: [
+            'get'
+            'list'
+          ]
+        }
+      }
+    ]
+  }
+}
+
+output siteName string = site.name
+output defaultHostName string = site.properties.defaultHostName
+output principalId string = site.identity.principalId
+output keyVaultName string = keyVault.name

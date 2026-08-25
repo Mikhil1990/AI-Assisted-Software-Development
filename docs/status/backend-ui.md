@@ -236,3 +236,9 @@ square is replaced by Lucide's [`ChevronsDown`](https://lucide.dev/icons/chevron
 without using a custom raster). Rendered white on `#05060b` via `BrandMark` in
 `components/ui.tsx`, used in the sidebar and the sign-in card. The 100° gradient remains
 on the sign-in title only.
+
+**2026-08-26 (later session) — `GET /healthz` added for deploy-platform health probes.**
+`agent_monitoring/api.py` gets a plain `{"status": "ok"}` route with no auth or DB
+dependency, added ahead of the Azure App Service deployment plan (`app.vyomgrid.com`):
+`/` 302-redirects to `/app` and 404s if the SPA isn't built, which a probe target can't use.
+Verified: `uv run pytest` 122 passed (unchanged from baseline).

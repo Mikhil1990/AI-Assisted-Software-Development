@@ -1,0 +1,14 @@
+.venv
+.git
+**/__pycache__
+**/*.pyc
+agent_monitoring/frontend/node_modules
+agent_monitoring/frontend/dist
+*.db
+docs/
+docs_output/
+website/
+vscode_extension/
+claude_plugin/
+tests/
+.pytest_cache
