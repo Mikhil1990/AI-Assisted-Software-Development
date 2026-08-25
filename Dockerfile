@@ -11,6 +11,18 @@ RUN npm run build
 FROM python:3.12-slim AS runtime
 WORKDIR /app
 
+# SSH server for Azure App Service's built-in web SSH (`az webapp ssh` / Kudu). Port 2222 is
+# App Service's documented convention for custom Linux containers and is reachable only through
+# the platform's authenticated SCM/Kudu tunnel, never the public internet — so a fixed root
+# password here (Microsoft's own quickstart pattern) doesn't expose a public attack surface.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends openssh-server \
+    && rm -rf /var/lib/apt/lists/* \
+    && mkdir -p /run/sshd \
+    && echo "root:Docker!" | chpasswd \
+    && sed -i 's/#PermitRootLogin.*/PermitRootLogin yes/' /etc/ssh/sshd_config \
+    && sed -i 's/#Port 22/Port 2222/' /etc/ssh/sshd_config
+
 RUN pip install --no-cache-dir uv
 
 COPY pyproject.toml uv.lock README.md alembic.ini ./
@@ -22,11 +34,10 @@ RUN uv sync --extra monitoring --no-dev
 
 COPY --from=frontend /frontend/dist/ agent_monitoring/frontend/dist/
 
-ENV PORT=8000
-EXPOSE 8000
+COPY docker-entrypoint.sh /docker-entrypoint.sh
+RUN chmod +x /docker-entrypoint.sh
 
-# proxy_headers/forwarded_allow_ips: Azure App Service terminates TLS at its front end and
-# forwards plain HTTP with X-Forwarded-Proto: https — without this, uvicorn builds
-# http:// redirect_uris (e.g. the OIDC callback), which won't match the https:// URI
-# registered on the Entra ID app.
-CMD ["uv", "run", "python", "-c", "from agent_monitoring.api import create_app; import uvicorn, os; uvicorn.run(create_app(), host='0.0.0.0', port=int(os.environ.get('PORT', 8000)), proxy_headers=True, forwarded_allow_ips='*')"]
+ENV PORT=8000
+EXPOSE 8000 2222
+
+ENTRYPOINT ["/docker-entrypoint.sh"]

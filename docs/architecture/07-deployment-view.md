@@ -52,6 +52,14 @@ managed Postgres for this target), and phase-d/01's org-scoped multi-tenancy.
 - **Health probe**: `GET /healthz` (`agent_monitoring/api.py`) — plain `{"status": "ok"}`, no
   auth/DB dependency, added specifically because `/` 302-redirects to `/app` and 404s until the
   SPA is built, which a platform health check can't use.
+- **SSH access** (`az webapp ssh` / VS Code "Azure App Service" attach) — the container runs
+  `sshd` on port 2222 (App Service's documented convention for custom Linux containers), started
+  by [`docker-entrypoint.sh`](../../docker-entrypoint.sh) alongside uvicorn. Root login uses a
+  fixed password (`Docker!`, Microsoft's own quickstart pattern) — safe only because port 2222 is
+  reachable exclusively through the platform's authenticated SCM/Kudu tunnel, never the public
+  internet. Used for scratch live-editing/debugging inside the running container — see
+  [docs/operations/pod-testing-workflow.md](../operations/pod-testing-workflow.md); anything
+  edited this way must still be committed through the normal path to persist past a redeploy.
 - **Key Vault** (`vyomgriddashboardkv`, Standard tier) — secret **names and purpose** for agent
   reference; values are never committed or logged:
   | Secret name | Purpose | Consumed by |
