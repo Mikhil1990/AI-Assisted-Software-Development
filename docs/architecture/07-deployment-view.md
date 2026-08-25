@@ -67,6 +67,15 @@ managed Postgres for this target), and phase-d/01's org-scoped multi-tenancy.
   record at `asuid.app.vyomgrid.com`, with the App Service's free managed certificate for TLS.
 - **Cost**: ~$14–17/month (B1 plan ~$13, Key Vault ~$1, App Insights ~$0–3; the Entra ID app and
   public GHCR image are both $0).
+- **Non-secret identifiers** (not secrets, but not discoverable by reading code — recorded here so
+  a future session doesn't have to re-run `az` to find them):
+
+  | Identifier | Value | Where it's used |
+  |---|---|---|
+  | Azure tenant ID | `749804a2-0e3b-4948-9a96-f692566fc8cb` | `infra/dashboard/main.bicep`'s `oidcIssuer` default; GitHub secret `AZURE_TENANT_ID` |
+  | Azure subscription ID | `bad15a45-0303-4974-8c5c-560b6071d1e4` | GitHub secret `AZURE_SUBSCRIPTION_ID`; scope for the deploy identity's role assignment |
+  | Entra ID app — `VyomGrid Dashboard` (OIDC login) | appId `2c093197-5041-437e-9a06-444001c6749a` | `infra/dashboard/main.bicep`'s `oidcClientId` default; has a client secret (Key Vault `oidc-client-secret`) and the `email` optional claim set |
+  | Entra ID app — `vyomgrid-dashboard-deploy` (CI/CD identity) | appId `792a5823-72b6-42e5-a88a-38cf9df556e2` | GitHub secret `AZURE_CLIENT_ID`; passwordless — trusts `repo:Mikhil1990/AI-Assisted-Software-Development:ref:refs/heads/main` via a federated credential, Contributor on `rg-vyomgrid-prod` only |
 
 ## First external-tester target — GCP + Supabase
 
