@@ -70,6 +70,15 @@ managed Postgres for this target), and phase-d/01's org-scoped multi-tenancy.
   The App Service's system-assigned managed identity holds `get`/`list` access; no other
   principal has standing access by default — a deploy session that needs to rotate a secret
   grants itself `set` temporarily rather than leaving broad access configured.
+- **Application Insights** (`vyomgrid-dashboard-ai`, linked to Log Analytics workspace
+  `vyomgrid-dashboard-logs`) — the connection string was an app setting from the first deploy, but
+  nothing in the process read it until [ADR 0027](../decisions/0027-azure-monitor-opentelemetry-for-hosted-request-telemetry.md):
+  `agent_monitoring/telemetry.py::configure_azure_monitor` wires `azure-monitor-opentelemetry` into
+  `create_app` whenever `APPLICATIONINSIGHTS_CONNECTION_STRING` is set, giving real server-side
+  request/exception telemetry. No-op (and the dependency unused) on local/CLI runs, where the env
+  var is never set. The same module also carries `configure_debug_capture`, gated on
+  `AGENT_MONITORING_DEBUG_CAPTURE` — a temporary, redacted request-header logger for a live-repro
+  window, meant to be turned off again once used (default off).
 - **DNS**: `vyomgrid.com` is *not* on Azure DNS — it's managed at the registrar (Hostinger).
   `app.vyomgrid.com` is a CNAME to `vyomgrid-dashboard.azurewebsites.net`, verified by a TXT
   record at `asuid.app.vyomgrid.com`, with the App Service's free managed certificate for TLS.

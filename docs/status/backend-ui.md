@@ -253,3 +253,55 @@ before first cloud deploy; first GitHub Actions run completed successfully; DNS 
 (`app.vyomgrid.com` CNAME + `asuid.app` TXT verified). Not yet verified: OIDC login round-trip
 against the live domain, SQLite persistence across a restart on the real deployment (both
 pending TLS cert issuance finishing).
+
+**2026-08-26 (later session) — hosted dashboard end-to-end verified; one real bug found and
+fixed, one traced and left open.** Live checks against `app.vyomgrid.com`: OIDC login
+round-trip clean (landed signed in, org data visible); session/data survived
+`az webapp restart` (confirms `/home/data/agent_monitoring.db` persistence); logout clears
+the session (`/api/me` 401s after); `vyomgrid.com` marketing site unaffected; last 3
+"Deploy dashboard" GitHub Actions runs green.
+
+CSRF-protected write (`POST /api/tokens`) failed live with `403
+{"detail":"CSRF token missing or invalid"}`. Traced: the session and `agent_platform_csrf`
+cookies were both valid and matching (JWT `csrf` claim == cookie value), the cookie was
+present, non-`HttpOnly`, and sent with the request — but the browser-observed request had
+no `X-CSRF-Token` header. Downloaded the live-served bundle
+(`/app/assets/index-By4k1jtg.js`) and diffed it byte-for-byte against the repo's built
+`frontend/dist/` — **identical** — so `frontend/src/api.ts`'s cookie-read/header-attach
+logic is not the cause; this looks like browser-side state (extension, stale tab, or a
+DevTools "provisional headers" artifact) rather than a code defect, and needs a fresh
+hard-refreshed/incognito repro to pin down further.
+
+Separately, and fixed this session: `frontend/src/components/ErrorState.tsx` rendered
+*every* 403 as "You're signed in, but not a member of this organization," which is what
+sent the CSRF failure above through a misleading UI message in the first place — a 403
+from `_check_csrf` (`agent_monitoring/api.py`) is a different failure than org-membership
+denial and shares only the status code. `ErrorState` now shows the CSRF detail message
+when `error.message` matches `/csrf/i`, leaving the org-membership message as the default
+for other 403s. Verified: `uv run pytest` 122 passed (frontend has no test suite to run
+here — verify visually on next login).
+
+**2026-08-26 (later session) — request telemetry wired in; debug-capture mode added; the
+CSRF root cause is still not confirmed.** The prior session's dead end — App Insights
+provisioned but inert, zero rows in `AppRequests` — is fixed:
+`agent_monitoring/telemetry.py` (new module) adds `configure_azure_monitor`, wiring
+`azure-monitor-opentelemetry` (the current Microsoft-recommended SDK) into `create_app`
+whenever `APPLICATIONINSIGHTS_CONNECTION_STRING` is set; a no-op everywhere else. New
+dependency in the `monitoring` extra ([ADR 0027](../decisions/0027-azure-monitor-opentelemetry-for-hosted-request-telemetry.md) —
+seam-adjacent, K2). The same module adds `configure_debug_capture`: a
+`AGENT_MONITORING_DEBUG_CAPTURE`-gated `@app.middleware("http")` handler that logs every
+request's method, path, and headers (Cookie/Authorization redacted, everything else
+including `X-CSRF-Token` logged verbatim) — off by default, meant only for the live-repro
+window that step 3 below still needs. Verified: `uv sync --extra dev --extra monitoring`
+installed the new dependency tree cleanly; `uv run pytest` 122 passed, unchanged baseline;
+manual `TestClient` smoke test confirmed the debug-capture middleware logs headers with
+`cookie` redacted and `x-csrf-token` shown in plain text.
+
+**Not done this session — this is deliberate, not an oversight:** the CSRF failure itself
+is still unresolved. Wiring the instrumentation was the whole scope; using it (redeploy,
+turn `AGENT_MONITORING_DEBUG_CAPTURE` on, have a human reproduce the `POST /api/tokens`
+403 live, then read the captured request from Application Insights or the debug log) is
+the next session's job. Do not guess at the root cause without that captured evidence —
+last session's byte-identical bundle diff already ruled out `frontend/src/api.ts` being
+visibly wrong, but did not rule out browser-side state, so the header capture is what
+actually settles it either way.

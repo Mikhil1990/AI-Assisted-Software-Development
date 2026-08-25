@@ -16,7 +16,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
-from agent_monitoring import auth, db
+from agent_monitoring import auth, db, telemetry
 from agent_monitoring.auth import AuthConfig, Identity
 
 PIPELINE_STAGES = ["product_understanding", "incident_learning", "change_impact", "code_correction"]
@@ -750,6 +750,10 @@ def create_app(
     app.state.scheduler_loop = scheduler_loop
     app.state.auth_config = auth_config
     app.state.session_repo_root = session_repo_root
+
+    # Both no-ops unless their env var is set — see agent_monitoring/telemetry.py.
+    telemetry.configure_azure_monitor(app)
+    telemetry.configure_debug_capture(app)
 
     # CORS for the Vite dev server (`npm run dev`, default port 5173) hitting /api/* on
     # this process's port (default 8000) during local frontend development. Backend still

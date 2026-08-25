@@ -73,6 +73,7 @@ system's point of view.
 | I7 | **LLM — direct HTTP** | Agent reasoning (Fireworks / OpenAI / Anthropic-direct) | HTTPS/JSON | out | Provider API key | `agent_core/models/client.py` | ✅ |
 | I8 | **SQLite** | Default run/approval/job store | local file | bidirectional | filesystem | `agent_monitoring/db_sqlite.py` | ✅ |
 | I9 | **Supabase / Postgres** | Shared run/approval/job store | TCP, `psycopg` | bidirectional | `SUPABASE_DB_URL` / `DATABASE_URL` | `agent_monitoring/db_postgres.py` | ✅ |
+| I10 | **Azure Monitor / Application Insights** | Hosted-deployment request/exception telemetry | HTTPS/OTLP via `azure-monitor-opentelemetry` | out | `APPLICATIONINSIGHTS_CONNECTION_STRING` | `agent_monitoring/telemetry.py` | ✅ hosted only — no-op when the connection string is unset ([ADR 0027](../decisions/0027-azure-monitor-opentelemetry-for-hosted-request-telemetry.md)) |
 | I10 | **Confluence** | One-shot doc sync into `constitution/docs/` | HTTPS/REST | in (pull) | API token | `agent_core/integrations/confluence.py` | ✅ |
 | I11 | **Notion** | One-shot doc sync into `constitution/docs/` | HTTPS/REST | in (pull) | API token | `agent_core/integrations/notion.py` | ✅ |
 | I12 | **Slack** | Push nudge when an approval is created | HTTPS Incoming Webhook | out | `SLACK_WEBHOOK_URL` | `agent_core/integrations/slack.py` | ✅ (webhook only, no bot/OAuth) |

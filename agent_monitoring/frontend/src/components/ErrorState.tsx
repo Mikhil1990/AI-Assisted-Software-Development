@@ -15,6 +15,18 @@ export default function ErrorState({ error }: { error: unknown }) {
       </div>
     );
   }
+  // A 403 from `_check_csrf` (agent_monitoring/api.py) shares the status code with
+  // org-membership denial but is a different failure: the session is fine, only the
+  // CSRF round-trip failed. Collapsing both into "not a member" hid the real cause
+  // during hosted-deployment verification (2026-08-26) — distinguish by message.
+  if (error instanceof ApiError && error.status === 403 && /csrf/i.test(error.message)) {
+    return (
+      <div className="permission-state">
+        <h2>Action failed</h2>
+        <p>{error.message} — try reloading the page and retrying.</p>
+      </div>
+    );
+  }
   if (error instanceof ApiError && error.status === 403) {
     return (
       <div className="permission-state">
