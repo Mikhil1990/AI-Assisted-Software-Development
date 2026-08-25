@@ -166,3 +166,30 @@ and `npx tsc --noEmit` / `npm run build` both clean — not click-tested in a re
 drive one in this environment). `uv run pytest`: 77 passed, unchanged. **This closes phase-d/06** —
 both task files, all ten Implementation Plan steps, done and verified. Full detail:
 [phase-d-implementation-log.md](phase-d-implementation-log.md).
+
+### `agent-cli serve` boot race fixed (2026-08-26)
+
+`GET /api/me` was intermittently 500ing right after boot — traced to `agent_monitoring/db_sqlite.py`
+/`db_postgres.py`'s `init_db` running Alembic with no lock, so `JobWorkerPool`, `DigestScheduler`,
+`SchedulerLoop`, and the first request thread (all started by `create_app`'s `lifespan`) could call it
+concurrently and race the same DB file. Fixed with a `threading.Lock` per backend module serializing
+`init_db` (no signature change, both backends mirrored) — see
+[ADR 0025](../decisions/0025-init-db-serializes-alembic-with-a-process-lock.md) for the full
+reasoning, including why a boot-time-only migration step was rejected. Verified by starting
+`agent-cli serve` against 5 separate fresh SQLite databases (the scenario most likely to trigger the
+race, since all 13 migrations run from empty) — every boot logged clean, `GET /api/me` returned 200
+each time, no `duplicate column name` or Alembic `KeyError`. `uv run pytest` stayed at 122 passed (no
+tests added, K7). This directly unblocks [phase-d/05](../constitution/specs/phase-d/05-command-center-fleet-view/spec-plan.md)'s
+deferred live-browser verification — the server is now reliably reachable; what's left is that this
+environment still can't drive an actual browser, a separate and narrower gap. Full detail:
+[phase-d-implementation-log.md](phase-d-implementation-log.md).
+
+### `agent-cli serve` lock must cover connect, not only Alembic (2026-08-26)
+
+The ADR 0025 lock around `init_db` was not enough: lifespan threads still `sqlite3.connect`
+before waiting, so idle handles sat on the file during `0003`'s SQLite DDL. Observed:
+`duplicate column name: tenant_id` and overlapping `Running upgrade 0002 → 0003` from
+`agent-platform-scheduler` and `agent-platform-digest-scheduler`. Fix: `RLock` held across
+connect+migrate in `get_connection` (sqlite and postgres). A DB left half-migrated must be
+deleted (`data/agent_monitoring.db`) before the next serve — SQLite DDL is not rolled back.
+See [ADR 0025](../decisions/0025-init-db-serializes-alembic-with-a-process-lock.md) amendment.

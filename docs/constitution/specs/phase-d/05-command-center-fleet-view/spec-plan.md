@@ -7,8 +7,16 @@
 **Status:** decisions closed 2026-08-24; `tasks/01` (backend: unified feed) implemented and verified
 2026-08-24; `tasks/02` session 2a (SSE transport + fleet view page replacing `Dashboard`+`RunList`)
 implemented 2026-08-24; session 2b (row controls, persisted view state, command palette)
-implemented 2026-08-24 — build/typecheck/pytest verified, live-browser criteria unverified (sandbox
-cannot hold a live server, same gap as 2a). Spec complete pending that manual check.
+implemented 2026-08-24 — build/typecheck/pytest verified, live-browser criteria unverified. **2b's
+stated cause was wrong**: `agent-cli serve` does start and bind in this environment; what actually
+blocked verification was a boot-time race in `init_db` (`GET /api/me` intermittently 500'd), fixed
+2026-08-26 by [ADR 0025](../../../../decisions/0025-init-db-serializes-alembic-with-a-process-lock.md)
+— 5/5 fresh-DB boots now return 200 with no error, see
+[phase-d-implementation-log.md](../../../../status/phase-d-implementation-log.md)'s dated entry. The
+remaining gap is narrower than before: the server is reliably reachable now, but this environment
+still has no way to drive an actual browser (click, reload, observe SSE updates) — that part of the
+verification needs a session with browser access, not another backend fix. Spec complete pending
+that manual check.
 
 ---
 

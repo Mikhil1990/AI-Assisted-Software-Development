@@ -2344,3 +2344,59 @@ per K1 since it's a startup-sequencing seam) and then run the manual browser che
 prior session both deferred, or (b) move to the next spec in the D2-onward sequence
 ([decisions-required.md](../constitution/specs/phase-d/decisions-required.md) for what's still
 open per spec) — phase-d/05 itself has no further Mode B work queued.
+
+### `agent-cli serve` init_db race fixed — code-lane session, not a spec task (2026-08-26)
+
+Picked up option (a) from the prior entry's "next session starts" line: the `init_db` migration
+race blocking phase-d/05's four deferred live-browser criteria. This was a `/tech-change` session
+against a named seam (`agent_monitoring/db_sqlite.py`/`db_postgres.py`), not a spec task file, so
+tracked here rather than against a task number.
+
+**Root cause, confirmed by tracing the call graph:** `agent_monitoring/api.py::create_app`'s
+`lifespan` starts three daemon threads before serving (`JobWorkerPool`, `DigestScheduler`,
+`SchedulerLoop`) via plain `.start()` calls that return immediately without waiting for each
+thread's own first DB connection. Every `get_connection()` call — 37 call sites across the
+codebase — runs `init_db(conn)` unconditionally, which is Alembic's `command.stamp`/
+`command.upgrade`. With no coordination, the three background threads and the first request
+thread could all invoke Alembic concurrently against the same SQLite file, producing
+`duplicate column name: tenant_id` (a migration re-applied mid-race) and a `KeyError` inside
+Alembic's `EnvironmentContext.__exit__`.
+
+**Fix — written up first as [ADR 0025](../decisions/0025-init-db-serializes-alembic-with-a-process-lock.md)
+per K1 before editing the seam:** a module-level `threading.Lock` in each backend module
+(`_INIT_DB_LOCK`), guarding only the body of `init_db()`. No signature change in either module —
+ADR 0007's mirrored-signature contract is untouched. Scope is explicitly intra-process only
+(matches the existing single-process assumption already in `JobWorkerPool`/`DigestScheduler`); a
+future horizontal-scaling spec would need to address this and the other two threads' lack of
+leader-election together, not as an implied consequence of this fix.
+
+**Evaluation — met and verified, by what signal:**
+- `uv run pytest` — **122 passed**, same as the phase-3/05 baseline this repo currently sits at
+  (no test added, K7).
+- Started `agent-cli serve` against **5 separate fresh SQLite databases** (`AGENT_MONITORING_DB_PATH`
+  pointed at an empty file each time) — the scenario most likely to trigger the race, since all 13
+  Alembic revisions run from `0001_baseline` to head on every boot. All 5 logged a clean linear
+  migration run (`0001_baseline` → ... → `0013_audit_reports`) with no interleaved/duplicate log
+  lines, and `GET /api/me` returned `200` on every boot. Zero tracebacks, zero `duplicate column`
+  or `KeyError` occurrences across all 5 server logs (grepped directly).
+
+**Not verified, and why:** this fix makes the server reliably reachable, but does **not** perform
+phase-d/05's actual live-browser checks (SSE-driven row updates after pause/resume/cancel, the
+`window.confirm()` step on cancel, reload-restores-filters/scroll, ⌘K jump targets). This
+environment has no browser-automation tool available (checked; none configured) — a real browser
+is still required for those four criteria, independent of the boot fix. phase-d/05's Status line
+updated to say so precisely, rather than repeating 2b's "sandbox cannot hold a live server" framing,
+which this session's recon showed was not the actual blocker.
+
+**Files touched:** `agent_monitoring/db_sqlite.py`, `agent_monitoring/db_postgres.py` (each: one
+lock declaration, one `with` block around `init_db`'s existing body — no other change).
+
+**Docs reconciled:** `docs/decisions/0025-*.md` (new ADR), `docs/status/backend-ui.md` (dated
+entry), `docs/constitution/specs/phase-d/05-command-center-fleet-view/spec-plan.md` (Status line
+corrected). No `map/` row changed — no surface, contract, module edge, agent, skill, adapter, or
+env var was added; the fix is entirely inside an existing seam's existing behavior.
+
+**Exactly where the next session starts:** phase-d/05's four live-browser criteria, now blocked on
+browser access rather than a broken boot — needs a session with an actual browser (or Playwright/
+similar) available. Separately, Phase D (01–09) is fully built; the next tier of unstarted work is
+Phases 2–4's forward specs, still Mode A (undecided) except where already closed.

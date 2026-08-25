@@ -7,6 +7,7 @@ respects the configured backend."""
 import json
 import os
 import sqlite3
+import threading
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -18,6 +19,13 @@ DEFAULT_DB_PATH = Path(__file__).resolve().parent.parent / "data" / "agent_monit
 _MIGRATIONS_DIR = Path(__file__).resolve().parent / "migrations"
 _ALEMBIC_INI = Path(__file__).resolve().parent.parent / "alembic.ini"
 _BASELINE_REVISION = "0001_baseline"
+# ADR 0025: serialize schema bring-up. Must be an RLock so get_connection() can
+# hold it across connect+migrate while init_db() (tests / direct callers) also
+# takes it. A plain Lock around only init_db() is not enough: callers open a
+# sqlite3 connection *before* init_db, so three idle connections sit on the
+# file while Alembic's separate SQLAlchemy connection runs SQLite DDL
+# (non-transactional). That is the duplicate-column / batch_alter race.
+_INIT_DB_LOCK = threading.RLock()
 
 
 def resolve_db_path(path: Optional[Path] = None) -> Path:
@@ -45,7 +53,16 @@ def init_db(conn: sqlite3.Connection) -> None:
     Imports alembic lazily: this module is imported eagerly by agent_core/cli.py
     via agent_monitoring/db.py, and alembic lives in the `monitoring` extra, not
     the base install (ADR 0016) — a top-level import here would break `agent-cli`
-    for anyone without that extra."""
+    for anyone without that extra.
+
+    Serialized by `_INIT_DB_LOCK` (ADR 0025). `get_connection` takes the same
+    lock *before* `sqlite3.connect` so no extra connections exist during the
+    first upgrade."""
+    with _INIT_DB_LOCK:
+        _run_migrations(conn)
+
+
+def _run_migrations(conn: sqlite3.Connection) -> None:
     from alembic import command
 
     db_path = conn.execute("PRAGMA database_list").fetchone()[2]
@@ -66,10 +83,13 @@ def init_db(conn: sqlite3.Connection) -> None:
 def get_connection(path: Optional[Path] = None) -> sqlite3.Connection:
     db_path = resolve_db_path(path)
     db_path.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(str(db_path))
-    conn.row_factory = sqlite3.Row
-    init_db(conn)
-    return conn
+    # Hold the lock across connect+migrate so lifespan threads cannot open a
+    # second SQLite handle while Alembic is rewriting tables (ADR 0025 amendment).
+    with _INIT_DB_LOCK:
+        conn = sqlite3.connect(str(db_path))
+        conn.row_factory = sqlite3.Row
+        _run_migrations(conn)
+        return conn
 
 
 def _now() -> str:

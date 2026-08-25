@@ -11,6 +11,7 @@ Needs the 'supabase' extra: `uv sync --extra supabase` (installs psycopg[binary]
 
 import json
 import os
+import threading
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -28,6 +29,11 @@ except ImportError:  # pragma: no cover - only exercised without the 'supabase' 
 _MIGRATIONS_DIR = Path(__file__).resolve().parent / "migrations"
 _ALEMBIC_INI = Path(__file__).resolve().parent.parent / "alembic.ini"
 _BASELINE_REVISION = "0001_baseline"
+# ADR 0025: mirrors db_sqlite.py's _INIT_DB_LOCK — serializes Alembic against this
+# process's own concurrent connections. Does not coordinate across separate processes
+# (e.g. multiple agent-cli serve instances against the same Postgres); out of scope,
+# see the ADR.
+_INIT_DB_LOCK = threading.RLock()
 
 
 def _dsn() -> str:
@@ -66,7 +72,14 @@ def init_db(conn) -> None:
     instead of re-running its CREATE TABLE ops.
 
     Imports alembic lazily, mirroring db_sqlite.py: alembic lives in the
-    `monitoring` extra, not the base install (ADR 0016)."""
+    `monitoring` extra, not the base install (ADR 0016).
+
+    Serialized by `_INIT_DB_LOCK` (ADR 0025), mirroring db_sqlite.py::init_db()."""
+    with _INIT_DB_LOCK:
+        _run_migrations(conn)
+
+
+def _run_migrations(conn) -> None:
     from alembic import command
 
     cfg = _alembic_config(_sqlalchemy_url(_dsn()))
@@ -90,9 +103,10 @@ def get_connection(path: Optional[Path] = None):
             "AGENT_MONITORING_DB_BACKEND=postgres needs the 'supabase' extra: "
             "uv sync --extra supabase"
         )
-    conn = psycopg.connect(_dsn(), row_factory=dict_row)
-    init_db(conn)
-    return conn
+    with _INIT_DB_LOCK:
+        conn = psycopg.connect(_dsn(), row_factory=dict_row)
+        _run_migrations(conn)
+        return conn
 
 
 def _now() -> str:
