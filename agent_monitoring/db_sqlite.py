@@ -26,6 +26,13 @@ _BASELINE_REVISION = "0001_baseline"
 # file while Alembic's separate SQLAlchemy connection runs SQLite DDL
 # (non-transactional). That is the duplicate-column / batch_alter race.
 _INIT_DB_LOCK = threading.RLock()
+# ADR 0028: databases this process has already brought to head. `get_connection` runs
+# Alembic on the first connection to a given path and then skips it for the life of the
+# process — a schema can only advance while this process runs if this process advances
+# it, which is the same single-process assumption ADR 0025 already scoped to. Keyed by
+# path (not a bare bool) so a test suite opening several tmp_path databases in one
+# interpreter still migrates each one.
+_MIGRATED_PATHS: set = set()
 
 
 def resolve_db_path(path: Optional[Path] = None) -> Path:
@@ -80,16 +87,38 @@ def _run_migrations(conn: sqlite3.Connection) -> None:
     conn.commit()
 
 
+def _connect(db_path: Path) -> sqlite3.Connection:
+    conn = sqlite3.connect(str(db_path))
+    conn.row_factory = sqlite3.Row
+    # The hosted deployment keeps this file on App Service's /home mount, which is Azure
+    # Files over SMB (docs/architecture/07-deployment-view.md) — lock handoffs there are
+    # far slower than on local disk, and the driver default (5s) turns a slow handoff
+    # into a 500 rather than a wait. Deliberately NOT WAL: WAL needs a shared-memory
+    # -shm file, which SQLite cannot mmap on an SMB/NFS mount.
+    conn.execute("PRAGMA busy_timeout = 30000")
+    return conn
+
+
 def get_connection(path: Optional[Path] = None) -> sqlite3.Connection:
+    """Open a connection, bringing the schema to head on this process's *first*
+    connection to `db_path` only (ADR 0028). Every call site keeps the guarantee ADR 0025
+    protected — that `get_connection()` alone means an up-to-date schema — without paying
+    a full Alembic `upgrade` per connection, which `JobWorkerPool` (1s poll) and the
+    activity SSE stream (2.5s per open tab) were doing forever."""
     db_path = resolve_db_path(path)
-    db_path.parent.mkdir(parents=True, exist_ok=True)
-    # Hold the lock across connect+migrate so lifespan threads cannot open a
-    # second SQLite handle while Alembic is rewriting tables (ADR 0025 amendment).
-    with _INIT_DB_LOCK:
-        conn = sqlite3.connect(str(db_path))
-        conn.row_factory = sqlite3.Row
-        _run_migrations(conn)
-        return conn
+    key = str(db_path)
+    if key not in _MIGRATED_PATHS:
+        db_path.parent.mkdir(parents=True, exist_ok=True)
+        # Hold the lock across connect+migrate so lifespan threads cannot open a
+        # second SQLite handle while Alembic is rewriting tables (ADR 0025 amendment).
+        # Re-checked inside: the first thread through migrates, the rest fall past.
+        with _INIT_DB_LOCK:
+            if key not in _MIGRATED_PATHS:
+                conn = _connect(db_path)
+                _run_migrations(conn)
+                _MIGRATED_PATHS.add(key)
+                return conn
+    return _connect(db_path)
 
 
 def _now() -> str:

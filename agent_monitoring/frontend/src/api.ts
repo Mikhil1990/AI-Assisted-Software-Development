@@ -47,6 +47,13 @@ export class ApiError extends Error {
 
 const STATE_CHANGING = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 
+// `fetch` has no default timeout. Without this, a backend that accepts the socket but
+// never answers (the event-loop stalls ADR 0028 fixes) left App.tsx's boot `fetchMe()`
+// pending forever and the whole SPA showed its spinner with no error and no retry —
+// the "page stuck" report. A timeout turns that into an ApiError the existing
+// ErrorState/Retry path already renders.
+const REQUEST_TIMEOUT_MS = 20000;
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const method = (init?.method ?? "GET").toUpperCase();
   const headers: Record<string, string> = { Accept: "application/json", ...(init?.headers as Record<string, string> | undefined) };
@@ -62,11 +69,25 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     if (csrf) (init!.body as FormData).set("csrf_token", csrf);
   }
 
-  const res = await fetch(`${BASE}${path}`, {
-    credentials: "include",
-    headers,
-    ...init,
-  });
+  let res: Response;
+  try {
+    // `...init` first, then the computed values: spreading it last put `init.headers`
+    // back over the merged `headers` above, dropping both Accept and the X-CSRF-Token
+    // this function had just attached — so every cookie-auth POST/PATCH/DELETE that
+    // passes a Content-Type (i.e. all the JSON ones) 403'd on _check_csrf.
+    res = await fetch(`${BASE}${path}`, {
+      ...init,
+      credentials: "include",
+      headers,
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+  } catch (e) {
+    // AbortError (our timeout) and TypeError (offline / connection refused) both surface
+    // as ApiError so callers have one error shape to handle. 0 = "never reached a
+    // status", distinct from any real HTTP code.
+    const timedOut = e instanceof DOMException && e.name === "TimeoutError";
+    throw new ApiError(0, timedOut ? `Request timed out after ${REQUEST_TIMEOUT_MS / 1000}s` : "Network error — could not reach the server");
+  }
   if (!res.ok) {
     let detail = res.statusText;
     try {

@@ -305,3 +305,75 @@ the next session's job. Do not guess at the root cause without that captured evi
 last session's byte-identical bundle diff already ruled out `frontend/src/api.ts` being
 visibly wrong, but did not rule out browser-side state, so the header capture is what
 actually settles it either way.
+
+**2026-08-26 (later session) — commit `a97ee12` deployed to app.vyomgrid.com; Azure Monitor
+telemetry confirmed live.** Push to `main` auto-triggered `Deploy dashboard`
+(run `32912489088`): image built, pushed to GHCR, App Service repointed at
+`ghcr.io/mikhil1990/agent-monitoring-dashboard:a97ee1222b0eaa1c21dd541e4021e892034b85bc`,
+restarted — all green, `GET /healthz` → 200 post-restart. Verified telemetry is actually
+flowing (not just wired): queried the `vyomgrid-dashboard-logs` workspace's `AppRequests`
+table directly and saw real rows within ~90s of hitting the live site — `/healthz`, `/app`,
+`/`, and Azure's own `robots933456.txt` probe, with correct URLs and result codes. This
+closes the gap the session that added [ADR 0027](../decisions/0027-azure-monitor-opentelemetry-for-hosted-request-telemetry.md)
+left unverified in production. `AGENT_MONITORING_DEBUG_CAPTURE` was **not** turned on this
+session — it's still off in the live app setting, waiting for a deliberate live-repro
+session per the plan above.
+
+Incidentally noticed while tailing container logs: `agent_monitoring/db_sqlite.py`'s
+Alembic `get_connection()` check is firing roughly once every 1.3s continuously (not just
+at boot), well outside anything this session touched — worth a look separately, since
+it's unrelated to the ADR 0025/lock fix already recorded above and predates this session's
+changes.
+
+**2026-08-26 (later session) — dashboard "page stuck" stalls, the once-a-second Alembic
+re-run, and the CSRF 403 all root-caused and fixed.** [ADR 0028](../decisions/0028-migrations-run-once-per-process-not-per-connection.md).
+Three separate bugs, two of them the open items the entry above left standing.
+
+1. **Alembic ran on every `get_connection()`, not once.** The entry above spotted this in
+   the container logs (~1.3 s cadence) — it is `agent_core/orchestrator.py::_dispatch_loop`'s
+   1 s job poll, which opens a fresh connection per poll, each paying a full
+   `command.upgrade(cfg, "head")`. Measured at ~5.6 ms against ~0.03 µs for the query it
+   guarded. `db_sqlite.py`/`db_postgres.py` now memoize the migrated path/DSN per process
+   (double-checked under the existing ADR 0025 `RLock`): **warm `get_connection` 5.6 ms →
+   0.05 ms, ~110×**, and the log spam stops. Verified a fresh process against a database
+   deliberately built at revision `0002_identity_tables` still upgrades it to
+   `0013_audit_reports`, so deploy-time migration is intact.
+2. **The "page stuck" spinner had two causes, both fixed.** `GET /api/activity/stream`
+   (SSE) and `GET /auth/callback` are `async def` but called blocking `db.get_connection`
+   **directly on the asyncio event loop** — the stream doing so every 2.5 s *per open tab*,
+   with `EventSource` auto-reconnecting so tabs accumulate. Blocking that loop stalls every
+   request, including static assets and `/healthz`. Both now use `asyncio.to_thread`. And
+   `frontend/src/api.ts` used bare `fetch`, which has **no default timeout**, so `App.tsx`'s
+   boot `fetchMe()` could hang forever behind its `<Loading />` with no error and no retry;
+   it now uses a 20 s `AbortSignal.timeout` that surfaces as the existing `ErrorState`.
+3. **The `POST /api/tokens` CSRF 403 is solved — it *was* `frontend/src/api.ts`.** The
+   previous entry recorded it unresolved and noted a byte-identical bundle diff had "ruled
+   out `api.ts` being visibly wrong". It had not: `request()` built `headers` (Accept +
+   `X-CSRF-Token`), then passed `{ credentials, headers, ...init }` — spreading `init`
+   **last**, so `init.headers` overwrote the merged object and dropped both. Any
+   state-changing call that passes a `Content-Type` therefore sent *only* `Content-Type`,
+   and `_check_csrf` 403'd it. That is **13 of the 25** state-changing calls; the other 12
+   pass no `headers` (so nothing overwrote them) or use the FormData `csrf_token` field —
+   which is exactly why approvals worked while token creation did not. Fixed by spreading
+   `...init` first. Proven directly: with the old ordering the object sent
+   `{"Content-Type":"application/json"}`, with the fix
+   `{"Accept":...,"Content-Type":...,"X-CSRF-Token":"tok"}`.
+
+Also set `PRAGMA busy_timeout = 30000` on SQLite connections — the hosted file lives on
+App Service's `/home`, i.e. Azure Files over SMB, where lock handoffs are far slower than
+the driver's 5 s default allows. **WAL was deliberately not enabled**: it needs a
+shared-memory `-shm` file SQLite cannot mmap on an SMB mount, so it would break the hosted
+deployment rather than help it.
+
+Verified: `uv run pytest` **122 passed**, unchanged from the pre-change baseline; `tsc
+--noEmit` clean; `npm run build` clean. Live uvicorn smoke test with 4 concurrent SSE
+streams open — `/api/me` median 2.6 ms, max 4.8 ms, SSE emitting keep-alives normally.
+
+**Not verified — stated plainly:** none of this has been exercised against the live
+`app.vyomgrid.com` deployment; it is not deployed and not committed. The CSRF fix is proven
+at the level of the object `request()` builds, **not** by a live browser reproducing
+`POST /api/tokens` and now getting a 200 — that live confirmation is still owed, and
+`AGENT_MONITORING_DEBUG_CAPTURE` remains off. The event-loop fix's benefit was demonstrated
+on a synthetic server with storage latency simulated at 300 ms (old: 26.8 ms tail latency
+vs new: 5.5 ms); the synthetic clients did not fully drain their streams, so that
+understates the real effect rather than proving its magnitude on Azure Files.

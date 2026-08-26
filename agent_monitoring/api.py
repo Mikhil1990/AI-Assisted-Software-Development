@@ -911,25 +911,30 @@ def create_app(
             oidc_subject = userinfo["sub"]
             email = userinfo.get("email") or f"{oidc_subject}@unknown"
 
-            conn = db.get_connection(app.state.db_path)
-            try:
-                user = db.get_user_by_oidc_subject(conn, oidc_subject)
-                if user is None:
-                    # First sign-in (D3): a personal org is created in the same pass,
-                    # so a solo user never sees an org-creation step.
-                    user_id = str(uuid.uuid4())
-                    db.create_user(
-                        conn, user_id, email=email, oidc_subject=oidc_subject, display_name=userinfo.get("name")
-                    )
-                    org_id = str(uuid.uuid4())
-                    db.create_org(conn, org_id, name=f"{email}'s Org")
-                    db.add_org_member(conn, org_id, user_id)
-                else:
-                    user_id = user["id"]
-                    orgs = db.list_orgs_for_user(conn, user_id)
-                    org_id = orgs[0]["id"]
-            finally:
-                conn.close()
+            def _resolve_user() -> Tuple[str, str]:
+                conn = db.get_connection(app.state.db_path)
+                try:
+                    user = db.get_user_by_oidc_subject(conn, oidc_subject)
+                    if user is None:
+                        # First sign-in (D3): a personal org is created in the same pass,
+                        # so a solo user never sees an org-creation step.
+                        user_id = str(uuid.uuid4())
+                        db.create_user(
+                            conn, user_id, email=email, oidc_subject=oidc_subject, display_name=userinfo.get("name")
+                        )
+                        org_id = str(uuid.uuid4())
+                        db.create_org(conn, org_id, name=f"{email}'s Org")
+                        db.add_org_member(conn, org_id, user_id)
+                        return user_id, org_id
+                    orgs = db.list_orgs_for_user(conn, user["id"])
+                    return user["id"], orgs[0]["id"]
+                finally:
+                    conn.close()
+
+            # Blocking DB work in an async route — off the event loop, same reason as
+            # the activity stream above. This one runs on every sign-in, and on a first
+            # sign-in it does three writes.
+            user_id, org_id = await asyncio.to_thread(_resolve_user)
 
             csrf_value = auth.new_csrf_token()
             session_token = auth.create_session_token(auth_config, user_id, org_id, csrf_value)
@@ -1582,6 +1587,13 @@ def create_app(
 
     ACTIVITY_STREAM_POLL_SECONDS = 2.5
 
+    def _read_activity(org_id: str):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            return db.list_activity(conn, org_id, limit=200)
+        finally:
+            conn.close()
+
     @app.get("/api/activity/stream")
     async def api_activity_stream(request: Request, identity: Identity = Depends(get_identity)):
         """Phase D spec 05, task 02 step 4: SSE per D2 — one-way, org-scoped push of
@@ -1600,11 +1612,12 @@ def create_app(
             while True:
                 if await request.is_disconnected():
                     break
-                conn = db.get_connection(app.state.db_path)
-                try:
-                    rows = db.list_activity(conn, identity.org_id, limit=200)
-                finally:
-                    conn.close()
+                # `db.get_connection` + `list_activity` are blocking (a SQLite file on
+                # App Service's Azure Files mount, plus Alembic on the first call). This
+                # generator runs *on the event loop*, so calling them directly froze the
+                # whole server for the duration of every tick, on every open tab — the
+                # dashboard's "page stuck" stalls. `to_thread` keeps the loop free.
+                rows = await asyncio.to_thread(_read_activity, identity.org_id)
                 changed = []
                 seen_keys = set()
                 for row in rows:

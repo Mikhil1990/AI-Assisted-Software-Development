@@ -34,6 +34,10 @@ _BASELINE_REVISION = "0001_baseline"
 # (e.g. multiple agent-cli serve instances against the same Postgres); out of scope,
 # see the ADR.
 _INIT_DB_LOCK = threading.RLock()
+# ADR 0028: DSNs this process has already brought to head — mirrors db_sqlite.py's
+# `_MIGRATED_PATHS`. Keyed by DSN rather than path since `get_connection`'s `path` is
+# ignored here; the database is always whichever SUPABASE_DB_URL/DATABASE_URL names.
+_MIGRATED_DSNS: set = set()
 
 
 def _dsn() -> str:
@@ -103,10 +107,17 @@ def get_connection(path: Optional[Path] = None):
             "AGENT_MONITORING_DB_BACKEND=postgres needs the 'supabase' extra: "
             "uv sync --extra supabase"
         )
-    with _INIT_DB_LOCK:
-        conn = psycopg.connect(_dsn(), row_factory=dict_row)
-        _run_migrations(conn)
-        return conn
+    dsn = _dsn()
+    if dsn not in _MIGRATED_DSNS:
+        # Re-checked inside the lock: the first caller through migrates, the rest fall
+        # past to a plain connect (ADR 0028). Same shape as db_sqlite.get_connection.
+        with _INIT_DB_LOCK:
+            if dsn not in _MIGRATED_DSNS:
+                conn = psycopg.connect(dsn, row_factory=dict_row)
+                _run_migrations(conn)
+                _MIGRATED_DSNS.add(dsn)
+                return conn
+    return psycopg.connect(dsn, row_factory=dict_row)
 
 
 def _now() -> str:
