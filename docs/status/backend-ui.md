@@ -377,3 +377,50 @@ at the level of the object `request()` builds, **not** by a live browser reprodu
 on a synthetic server with storage latency simulated at 300 ms (old: 26.8 ms tail latency
 vs new: 5.5 ms); the synthetic clients did not fully drain their streams, so that
 understates the real effect rather than proving its magnitude on Azure Files.
+
+**2026-08-26 (later session) — cold-load performance: compression, caching, code-splitting,
+HTTP/2.** The stalls fixed in the entry above are confirmed gone on the live deployment, but
+first load was still slow. Measured `app.vyomgrid.com` rather than guessing: server time was
+never the problem (`/app` TTFB 170 ms, `/api/me` 278 ms, `alwaysOn` already `true`, so no cold
+start). The cost was bytes and round trips.
+
+- **Nothing was compressed.** No `Content-Encoding` on any response — the bundle shipped
+  **242 KB raw**. Added `GZipMiddleware(minimum_size=500)`. Verified: 203,894 → 64,636 bytes
+  on the wire (3.15×). **SSE checked explicitly** because Starlette's gzip responder can buffer
+  a streaming response: `/api/activity/stream` delivers byte-identically with and without
+  `Accept-Encoding: gzip` (4 keep-alives / 56 bytes in 9 s both ways), so `text/event-stream`
+  is not affected.
+- **Hashed assets had no `Cache-Control`.** Vite content-hashes every filename, so those bytes
+  can never change, yet only an ETag was sent — every reload paid a revalidation round trip per
+  asset. `/app/assets` now serves `public, max-age=31536000, immutable`, and `index.html` gets an
+  explicit `no-cache` (it names the current bundle, so caching it would pin the browser to a
+  bundle the next deploy deletes).
+- **Every route was eagerly imported**, so a cold load parsed Settings, Dossier and Session
+  Detail before painting anything. All routes are now `React.lazy` behind one `Suspense`;
+  Activity stays eager because lazy-loading the landing route only moves the waterfall.
+  Initial chunk 242.10 KB → 203.87 KB, with 8 route chunks split out (0.75–16 KB each).
+- **`/api/me` was serial with the bundle download.** Nothing renders until it resolves
+  (`App.tsx` gates on it), and it could only start after the bundle parsed. `index.html` now
+  starts the request inline at parse time and `fetchMe()` adopts the in-flight response; it
+  falls back to a normal request when absent, and races the same 20 s timeout so a hung preload
+  cannot re-create the infinite spinner.
+- **The site negotiated HTTP/1.1** — `http20Enabled` is off by default on App Service. Set to
+  `true` in `infra/dashboard/main.bicep`. This matters more than usual here: the SSE stream is
+  held open for the life of the tab and permanently occupies one of HTTP/1.1's six connections
+  per host.
+
+Net on the cold-load critical path: ~267 KB uncompressed (html + JS + CSS) → ~71 KB compressed,
+with identity resolution overlapping the download instead of following it. Repeat visits skip
+the asset round trips entirely.
+
+Verified: `uv run pytest` **122 passed** (unchanged); `tsc --noEmit` clean; `npm run build`
+clean; `az bicep build` clean; gzip, both `Cache-Control` headers and the inline preload all
+confirmed on a live local uvicorn server.
+
+**Not verified:** none of this is deployed or committed. The numbers above are wire bytes and
+local server measurements — **no real-browser cold-load timing** (Lighthouse/devtools against
+`app.vyomgrid.com`) was taken before or after, so the end-to-end improvement is inferred from
+transfer size and round trips, not measured as perceived load time. The `/api/me` preload's
+adoption path in particular is proven only by type-check and code reading, not by a browser run.
+`http20Enabled` takes effect on the next `main.bicep` deploy; setting it on the existing site
+also needs that deploy (or an `az webapp config set --http20-enabled true`).

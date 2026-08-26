@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { BrowserRouter, Navigate, Outlet, Route, Routes, useParams } from "react-router-dom";
 import { ApiError, fetchMe, loginUrl, switchOrg } from "./api";
 import Nav from "./components/Nav";
@@ -8,14 +8,22 @@ import Loading from "./components/Loading";
 import { ToastProvider } from "./components/Toast";
 import { BrandMark } from "./components/ui";
 import { IdentityContext } from "./identity";
-import Agents, { AgentDetailPage } from "./pages/Agents";
 import Activity from "./pages/Activity";
-import RunDetail from "./pages/RunDetail";
-import Approvals from "./pages/Approvals";
-import DossierPage from "./pages/Dossier";
-import Settings from "./pages/Settings";
-import Sessions from "./pages/Sessions";
-import SessionDetail from "./pages/SessionDetail";
+
+// Code-split every route except the landing one (Activity). These were all eagerly
+// imported, so a cold load downloaded and parsed every screen in the app — settings,
+// dossiers, session detail — before it could paint the one the user asked for. Activity
+// stays eager on purpose: lazy-loading the default route would only move the waterfall.
+const Agents = lazy(() => import("./pages/Agents"));
+const AgentDetailPage = lazy(() =>
+  import("./pages/Agents").then((m) => ({ default: m.AgentDetailPage }))
+);
+const RunDetail = lazy(() => import("./pages/RunDetail"));
+const Approvals = lazy(() => import("./pages/Approvals"));
+const DossierPage = lazy(() => import("./pages/Dossier"));
+const Settings = lazy(() => import("./pages/Settings"));
+const Sessions = lazy(() => import("./pages/Sessions"));
+const SessionDetail = lazy(() => import("./pages/SessionDetail"));
 import type { Me } from "./types";
 
 type BootStatus = "loading" | "ready" | "signed-out" | "error";
@@ -120,6 +128,7 @@ export default function App() {
             <Nav />
             <main className="app-main">
               <div className="page">
+                <Suspense fallback={<Loading />}>
                 <Routes>
                   <Route path="/" element={<Navigate to={`/orgs/${identity.org_id}/`} replace />} />
                   <Route path="/orgs/:orgId" element={<OrgShell me={identity} />}>
@@ -135,6 +144,7 @@ export default function App() {
                   </Route>
                   <Route path="*" element={<Navigate to={`/orgs/${identity.org_id}/`} replace />} />
                 </Routes>
+                </Suspense>
               </div>
             </main>
             <CommandPalette />

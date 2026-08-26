@@ -4,6 +4,25 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>VyomGrid</title>
+    <script>
+      // Kick the identity request off before the module bundle has even finished
+      // downloading. Nothing in the SPA renders until GET /api/me resolves (App.tsx
+      // gates on it), so leaving it until after parse made the two costs serial:
+      // bundle download -> /api/me -> first paint. Started here they overlap, and
+      // api.ts's fetchMe() adopts this in-flight response instead of issuing a second
+      // one. Deliberately dependency-free and inline so it runs at parse time.
+      try {
+        window.__meBoot = fetch("/api/me", {
+          credentials: "include",
+          headers: { Accept: "application/json" },
+        });
+        // The consumer attaches the real handler; this only stops an early rejection
+        // from surfacing as an unhandled promise rejection in the console.
+        window.__meBoot.catch(function () {});
+      } catch (e) {
+        window.__meBoot = undefined;
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

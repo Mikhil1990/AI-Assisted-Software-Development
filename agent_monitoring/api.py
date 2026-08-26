@@ -13,6 +13,7 @@ import asyncio
 from croniter import croniter
 from fastapi import Depends, FastAPI, Form, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
@@ -754,6 +755,12 @@ def create_app(
     # Both no-ops unless their env var is set — see agent_monitoring/telemetry.py.
     telemetry.configure_azure_monitor(app)
     telemetry.configure_debug_capture(app)
+
+    # The SPA bundle shipped ~242 KB uncompressed (~73 KB gzipped) because nothing
+    # compressed it — the single biggest item on a cold dashboard load. 500 bytes is
+    # above the point where framing overhead stops paying for itself, and text/event-stream
+    # is excluded automatically by Starlette (it never buffers a streaming response).
+    app.add_middleware(GZipMiddleware, minimum_size=500)
 
     # CORS for the Vite dev server (`npm run dev`, default port 5173) hitting /api/* on
     # this process's port (default 8000) during local frontend development. Backend still
@@ -1988,9 +1995,19 @@ def create_app(
         from fastapi.staticfiles import StaticFiles
 
         # Hashed assets (JS/CSS) get their own mount, served as real static files.
+        # Vite content-hashes every filename here (index-BivPMQIn.js), so a given URL's
+        # bytes can never change — the file is replaced, not edited. Without an explicit
+        # Cache-Control the browser only got an ETag, so every reload still paid a
+        # revalidation round trip for each asset. `immutable` removes even that.
+        class _ImmutableAssets(StaticFiles):
+            def file_response(self, *args, **kwargs):
+                resp = super().file_response(*args, **kwargs)
+                resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+                return resp
+
         assets_dir = SPA_DIST_DIR / "assets"
         if assets_dir.is_dir():
-            app.mount("/app/assets", StaticFiles(directory=str(assets_dir)), name="spa-assets")
+            app.mount("/app/assets", _ImmutableAssets(directory=str(assets_dir)), name="spa-assets")
 
         # Everything else under /app/* (including deep client-side routes like
         # /app/runs/<id> on a hard refresh) serves the same index.html and lets
@@ -2002,7 +2019,9 @@ def create_app(
         @app.get("/app")
         @app.get("/app/{full_path:path}")
         def spa_fallback(full_path: str = ""):
-            return HTMLResponse(index_html)
+            # The one file that must NOT be cached: it names the current hashed bundle,
+            # so a cached copy would pin the browser to a bundle a deploy has deleted.
+            return HTMLResponse(index_html, headers={"Cache-Control": "no-cache"})
 
     return app
 

@@ -108,6 +108,12 @@ resource site 'Microsoft.Web/sites@2023-12-01' = {
     siteConfig: {
       linuxFxVersion: containerImage
       alwaysOn: true
+      // Off by default on App Service. The SPA pulls index.html, a JS bundle, a CSS
+      // file and several lazy route chunks, and then holds an SSE connection open for
+      // as long as the tab lives — under HTTP/1.1's 6-connections-per-host limit that
+      // open stream permanently occupies one of the six. HTTP/2 multiplexes them all
+      // over a single connection.
+      http20Enabled: true
       appSettings: [
         {
           name: 'WEBSITES_PORT'

@@ -88,6 +88,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     const timedOut = e instanceof DOMException && e.name === "TimeoutError";
     throw new ApiError(0, timedOut ? `Request timed out after ${REQUEST_TIMEOUT_MS / 1000}s` : "Network error — could not reach the server");
   }
+  return handleResponse<T>(res);
+}
+
+async function handleResponse<T>(res: Response): Promise<T> {
   if (!res.ok) {
     let detail = res.statusText;
     try {
@@ -104,8 +108,28 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 // --- Identity / auth ---------------------------------------------------
 
+// Adopts the in-flight GET /api/me that index.html's inline script started at parse
+// time, so identity resolution overlaps the bundle download rather than following it.
+// Single-use: a later fetchMe() (e.g. after switchOrg) issues a normal request. Falls
+// back to a fresh request if the preload is absent (dev server, or it failed outright),
+// and races the same timeout as request() so a hung preload can't strand the boot
+// spinner the way the missing timeout used to.
 export function fetchMe(): Promise<Me> {
-  return request<Me>("/me");
+  const boot = window.__meBoot;
+  if (!boot) return request<Me>("/me");
+  window.__meBoot = undefined;
+
+  const timeout = new Promise<never>((_, reject) =>
+    setTimeout(
+      () => reject(new ApiError(0, `Request timed out after ${REQUEST_TIMEOUT_MS / 1000}s`)),
+      REQUEST_TIMEOUT_MS
+    )
+  );
+  return Promise.race([boot.then((res) => handleResponse<Me>(res)), timeout]).catch((e) => {
+    if (e instanceof ApiError) throw e;
+    // The preload itself failed (offline at parse time) — retry through the normal path.
+    return request<Me>("/me");
+  });
 }
 
 // /auth/* lives outside the /api prefix (agent_monitoring/api.py) — login is a full
