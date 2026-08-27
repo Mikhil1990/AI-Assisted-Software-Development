@@ -7,9 +7,20 @@ Eight named human roles who make decisions through the dashboard
 per pipeline stage: [hitl-decision-model.md](hitl-decision-model.md). What each persona must (and
 must not) see on screen: [dashboard-spec.md](dashboard-spec.md).
 
-> **The system cannot currently enforce any of this.** The `approvals` table has no `persona` and no
-> `decided_by` column — persona routing is a documentation convention, not something the code
-> expresses or audits. See [approval-model.md](approval-model.md) § What the schema does not have.
+> **The system enforces this in exactly one flow (updated 2026-08-27).** `approvals.persona` was built
+> by [ADR 0022](../decisions/0022-feature-dossier-ratification-narrows-r3-for-onboarding-first-run.md)
+> (migration `0007`) for [phase-d/06](../constitution/specs/phase-d/06-onboarding-and-first-run/spec-plan.md)'s
+> **Feature Dossier** flow, plus the pre-existing `code_correction_pr` escalation. There, a gate can only
+> be resolved by whoever claimed that persona slot. **Everywhere else persona routing is still a
+> documentation convention**, not something the code expresses or audits — and even in the dossier flow,
+> persona↔human assignment is self-service (any org member claims an open slot), because there is no
+> role system to assign through. `decided_by` was deliberately not added — the existing `resolved_by`
+> already records who resolved a gate. See [approval-model.md](approval-model.md) § What the schema does
+> not have for what is still missing (`assigned_to`, `expires_at`, `payload`/`thread`, `supersedes`).
+
+> **`dashboard-spec.md` is superseded** by [ADR 0018](../decisions/0018-phase-d-four-location-nav-supersedes-dashboard-spec.md)
+> — its per-persona "must show / must not show" rendering rules no longer hold. The link above is to the
+> prior information architecture, kept for the record; do not implement a screen from it.
 
 **Legend:** ✅ this persona's decision point exists in the dashboard today · ⬜ not built yet.
 
@@ -26,8 +37,10 @@ must not) see on screen: [dashboard-spec.md](dashboard-spec.md).
 **Where:** Approval inbox, auto-routed here instead of Developer when blast radius exceeds a
 configured threshold (`--require-patch-approval-if-blast-radius-exceeds`).
 **View:** Same as Developer, plus the deterministic severity score surfaced prominently.
-**Status:** ✅ mechanism exists (the threshold flag); ⬜ no dashboard concept of "this routes to Tech
-Lead specifically" — today it's still one undifferentiated approval queue, not persona-labeled.
+**Status:** ✅ mechanism exists (the threshold flag), and as of ADR 0022 the `code_correction_pr`
+escalation carries `persona = tech_lead`, so the queue *is* persona-labeled for this row. What is still
+⬜ is a dashboard concept of "**my** inbox" — there is no `assigned_to`, so the queue is labeled but not
+filtered per person.
 
 ### Platform Admin
 **Decides:** Are prompt/model/workflow changes safe to roll out to every tenant? Do eval regressions

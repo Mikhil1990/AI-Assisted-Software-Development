@@ -253,7 +253,7 @@ resumer is captured separately via the pre-existing `approvals.resolved_by` fiel
 spec's "attribution is append-only" contract and the boundary-capture invariant — no mid-run "who is
 the current user" lookup). D1 and D5 were already resolved in an earlier pass. One incidental
 naming collision this spec's Data Changes section had flagged against
-[product/dashboard-spec.md](../../product/dashboard-spec.md) (`resolved_by` vs. `decided_by`+
+[product/dashboard-spec.md](../product/dashboard-spec.md) (`resolved_by` vs. `decided_by`+
 `persona`) is now moot — [ADR 0018](../decisions/0018-phase-d-four-location-nav-supersedes-dashboard-spec.md)
 supersedes that document in full — and recorded as D6: the column is `resolved_by`, no `persona`
 column ships from this spec.
@@ -759,3 +759,61 @@ reconciled to match. Spec's Status line and Start-here table now mark both tasks
 **Phase-4/02 is complete — all three Phase 4 specs (01, 02, 03) now have their scheduled slices
 built.** Not run against a real Azure subscription — no customer has agreed to grant read
 credentials yet (Verified Decision 3's original concern, unchanged by this session).
+
+### Session model: four streams, a queue, apps do docs only (2026-08-27)
+
+The repo is now a Claude Code desktop-app project, so sessions can start from desktop and
+(via cloud sessions) mobile. Rules recorded in [CLAUDE.md §10](../../CLAUDE.md) and
+[ADR 0029](../decisions/0029-app-sessions-restricted-to-docs-lane.md): app/mobile sessions run the
+**docs lane only** (`/product-change`, spec Mode A) — the code lane stays local where the
+`codebase-memory` graph and docs-sync hooks exist. Work is organised into four sequential
+streams, each with a `docs/status/` ledger — `frontend-ux.md`, `agent-context.md`,
+`deployment.md`, `stakeholder-sync.md` — plus [`backlog.md`](backlog.md) as the queue. Sessions
+run one at a time; no parallelism. This is a process change, not a scope change — the six-agent
+wedge and Phase D sequencing above are unaffected.
+
+### Vision reframed to two halves, and the docs reconciled to it (2026-08-27)
+
+**The thesis changed shape.** [product-vision.md §1](../vision/product-vision.md) had said the
+delivery cycle is consumed by everything *before* the code. It now names **two** sync problems, one
+either side of the code: getting stakeholders agreed on what's needed before it, and getting a built
+feature deployed and adopted after it — infra, release sequencing, ops readiness, security sign-off,
+rollback, with the same stakeholders still out of sync. The bet is unchanged in kind (people manage
+specs, agents execute and surface decisions) but now covers both halves. Recorded in `product-vision.md`
+§1 and §6.4, and in [spec-ontology.md](../vision/spec-ontology.md)'s framing of sections 07/11 and the
+Release projection as first-class. **This is a scope statement in `vision/`, not a commitment** — no
+phase owns the after-code half today, and `roadmap/` says so.
+
+**A review of the whole vision→plan chain then found one large defect and several small ones.**
+
+- **The document layer stopped being unbuilt on 2026-08-24 and nine documents still said it was.**
+  phase-d/06 `tasks/02` shipped a **Feature Dossier** (a change set amending baseline sections
+  01/03/12/11/10), **five blocking persona ratification gates**, and `approvals.persona`, per
+  [ADR 0022](../decisions/0022-feature-dossier-ratification-narrows-r3-for-onboarding-first-run.md).
+  Meanwhile [implementation-plan.md](../roadmap/implementation-plan.md) still read *"no phase below
+  delivers any of it, and none is being added"*, `product-vision.md` and `spec-ontology.md` both said
+  nothing in them was built, and `personas.md` said the system *"cannot currently enforce any of this"*
+  two paragraphs above its own table marking five personas built. All corrected today.
+- **What is genuinely still not built** — and now stated in one place, `not-built.md`: no stored arc42
+  **baseline object** (the dossier amends a baseline that is not itself a thing), no `Section` entity or
+  correspondence edges, **no staleness propagation**, no persisted realization edge, and nothing for the
+  after-code half. Note the vocabulary collision: phase-d/06's "staleness indicator" is a
+  **codebase-map freshness flag**, not document staleness. Two of the six things the vision's own MVP
+  needs are built, and they were the two cheapest.
+- **`open question #8` never fired.** The deliberately-undefined "wedge has proven itself" threshold was
+  the stated gate on pulling any document-layer work forward. A slice was pulled forward through a
+  spec-level decision (phase-d/06 D5) without it. Reopening #8 and #20 (Phase D's cut line, whose own
+  revisit condition has now passed) is proposed and not yet done.
+- **Smaller fixes:** `architecture/09`'s ADR index stopped at 0014 — 0015–0029 added; two inbound links
+  still cited the superseded `dashboard-spec.md` as authoritative (`docs/README.md`, `architecture/01`)
+  — both marked; `CLAUDE.md` §2.4/§8 refreshed from 2026-08-23 to today; `docs/README.md` status index
+  gained the stream ledgers and phase logs; `phase-d/06`'s own Planned Scope rows 5 and 7 contradicted
+  its Implementation Plan — reconciled; `vision/phase-0-bootstrapping.md` moved to
+  `roadmap/phase-0-bootstrapping-flows.md` (it is roadmap material, ADR 0004); `vision/item-list.md`
+  marked fully superseded; `not-built.md` table reset with the old table frozen below it.
+
+**Still open after this session** — questions raised, deliberately not answered here: is the Feature
+Dossier the product's primary work object or an onboarding fixture; what is the blocking-edge budget and
+deadlock rule (#16, = `approval-model.md` Q4/Q5 — one answer, not two, and the shipped flow chains five
+blocking gates in series); where is Phase D's cut line (#20); does the after-code half get a scheduled
+home. Plus the cheap closers #10, #11, #14, #15. See [stakeholder-sync.md](stakeholder-sync.md).

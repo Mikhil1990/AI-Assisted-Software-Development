@@ -1,5 +1,18 @@
 # Comprehensive Questions & Decisions List for Phase 0 & Phase 1
 
+> # ⛔ FULLY SUPERSEDED (2026-08-27) — historical record only
+>
+> Every question below has since been answered elsewhere, or belongs to a path that was decided
+> against. **Do not treat any question here as open**, and do not answer one from this file.
+>
+> | This file's part | Where it was actually settled |
+> |---|---|
+> | Part 1–2 (guinea pig repo, LLM provider, map generator, constitution storage) | [specs/phase-0/](../constitution/specs/phase-0/) 01–03; [ADR 0005](../decisions/0005-llmclient-protocol-as-model-agnostic-seam.md) (provider is a seam, not a choice), [ADR 0010](../decisions/0010-codebase-memory-mcp-replaces-graphify-as-map-generator.md) (graphify replaced) |
+> | Parts 3, 5, 7–10 (Azure Functions / multi-cloud / VS Code / GitHub Actions distribution) | [ADR 0008](../decisions/0008-local-first-distribution-via-claude-code-plugin.md), [ADR 0011](../decisions/0011-multi-tool-plugin-distribution-mcp-scoped-to-agents.md), [ADR 0015](../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md), [ADR 0016](../decisions/0016-local-first-path-stays-independent-of-hosted-accounts.md); [specs/phase-1/07](../constitution/specs/phase-1/07-serverless-webhook-adapters/spec-plan.md) built the adapters |
+>
+> Genuinely open questions live in [open-questions.md](open-questions.md). This file is kept only so
+> the original framing of Phase 0/1 stays visible.
+
 > **⚠️ Legacy / deferred.** These questions are about the Azure Functions / multi-cloud / VS Code extension / GitHub Actions distribution path (Model A/B). That path is **not** the near-term build — the current priority is a Claude Agent SDK + Claude Code skill wedge (see [status/current-implementation.md § Direction](../status/current-implementation.md#direction-claude-code-ecosystem-wedge-current-priority)), which needs none of Parts 3, 5, 7, 8, 9, or 10 below. Part 1–2 (guinea pig repo, LLM provider, graphify, constitution storage) are still relevant background. Revisit the rest only when the wedge has proven itself and the platform expands to hosted/multi-cloud distribution.
 
 To make sure we capture 100% of the details needed to execute Phase 0 and Phase 1, we must resolve these specific architectural and deployment questions. Answering these will form our complete, unambiguous build spec.

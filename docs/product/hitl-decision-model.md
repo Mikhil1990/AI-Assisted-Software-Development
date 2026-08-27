@@ -19,7 +19,7 @@ machine behind every row here (including what happens on **reject**);
 | 4 | After Feature Planning produces a spec | Does the spec + task breakdown match intent? | Product Manager | *(new)* Spec approval screen | ⬜ |
 | 5 | After Feature Build opens a draft PR | Is test coverage adequate? | QA / Test Owner | *(new)* Test-coverage gate on run detail | ⬜ |
 | 6 | After Feature Build opens a draft PR, if UI files touched | Does this respect intended UI/UX? | UX Designer | *(new)* UI-diff review, conditional on file paths | ⬜ |
-| 7 | After Change Impact Analysis scores a diff, if blast radius exceeds threshold | Escalate for extra scrutiny before merge? | Tech Lead | Approval inbox (existing queue, not yet persona-labeled) | ⚠️ |
+| 7 | After Change Impact Analysis scores a diff, if blast radius exceeds threshold | Escalate for extra scrutiny before merge? | Tech Lead | Approval inbox — `code_correction_pr` now carries `persona = tech_lead` ([ADR 0022](../decisions/0022-feature-dossier-ratification-narrows-r3-for-onboarding-first-run.md)) | ✅ persona-labeled; ⬜ no per-person inbox (no `assigned_to`) |
 | 8 | After Code Correction generates a patch (`--require-patch-approval`) | Apply this patch to the repo? | Developer | Approval inbox — patch diff viewer | ✅ |
 | 9 | After apply/test/push (`code_correction_pr` / draft PR ready) | Merge this PR? | Developer (or Tech Lead if escalated per row 7) | Approval inbox — PR approval | ✅ |
 | 10 | Any time | Reject with a reason (any of the above) | Same persona as the row being rejected | Reject-reason field, persisted on the `ApprovalItem` | ✅ (mechanism); ⬜ (rows 1–6 don't exist to reject yet) |
@@ -56,10 +56,21 @@ not silently assumed bidirectional.
 
 ## Reading this table
 
-Rows 8–9 are the only ones that exist end-to-end today — they're the Developer's patch/PR approval
-path already built in `agent_monitoring/`. Rows 1–6 are the concrete gap between the old "company
-brain" scope and the new "full execution with product-cycle personas" scope: the pipeline stages that
-would produce these decisions largely already exist in the agents (Feature Planning's clarifying
-questions, Feature Build's test run), they just have no dashboard screen surfacing them as a distinct,
-persona-routed approval yet. Building rows 1–6, in roughly that order, is what closes the gap this
-restructure was written to make visible.
+Rows 8–9 are the Developer's patch/PR approval path already built in `agent_monitoring/`. Rows 1–6 are
+the concrete gap between the old "company brain" scope and the new "full execution with product-cycle
+personas" scope: the pipeline stages that would produce these decisions largely already exist in the
+agents (Feature Planning's clarifying questions, Feature Build's test run), they just have no dashboard
+screen surfacing them as a distinct, persona-routed approval yet. Building rows 1–6, in roughly that
+order, is what closes the gap this restructure was written to make visible.
+
+**Update 2026-08-27 — rows 1, 4 and 5 now exist inside one flow.**
+[phase-d/06](../constitution/specs/phase-d/06-onboarding-and-first-run/spec-plan.md)'s **Feature
+Dossier** ([ADR 0022](../decisions/0022-feature-dossier-ratification-narrows-r3-for-onboarding-first-run.md))
+built `feature_scope` (Business Stakeholder — row 1, plus the closing go/no-go), `feature_spec` (Product
+Manager — row 4), and `test_coverage` (QA / Test Owner — row 5) as blocking, persona-gated ratifications
+on dossier sections, and populated row 7's persona. **The rows above stay ⬜** because they describe
+these gates on the *general* pipeline — an ordinary Feature Planning or Feature Build run outside a
+dossier still has no persona gate. Rows 2, 3 and 6 (Business Stakeholder intake, Domain Expert
+clarification, UX Designer diff review) have no equivalent in the dossier flow either, though the
+dossier does give Domain Expert a section-12 ratification. Making any of these general is a separate
+decision, per ADR 0022's own scoping.

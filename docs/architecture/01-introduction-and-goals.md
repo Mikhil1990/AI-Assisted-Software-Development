@@ -26,6 +26,13 @@ named people approving each step:
 7. **Decide** — surface every one of the above to the right person, in a dashboard first (PR kept in
    sync as a secondary surface), so nothing merges without an explicit human decision.
 
+**Where this loop stops.** It runs from a feature idea to a merged, tested change and ends there.
+[../vision/product-vision.md](../vision/product-vision.md) §1 names *two* sync problems either side of
+the code — getting to "what is needed" before it, and getting a built feature deployed and adopted
+after it. This system addresses the first and the code itself; the after-the-code half (release
+sequencing, ops readiness, security sign-off, rollback) is deliberately out of scope for the wedge and
+has no owner in the architecture below.
+
 **Why this, not the broader platform first:** the full ~20-agent platform
 ([../vision/objective.md](../vision/objective.md)) competes head-on with well-funded incumbents
 (Devin, Cursor, Sourcegraph, CodeRabbit) on their strongest ground — generic coding agents. The
@@ -47,9 +54,10 @@ every decision instead of scattering approvals across PR comments and bare `gh` 
 
 The system has no single "human" actor — it has eight named personas, each deciding something
 different at a different pipeline stage. See [../product/personas.md](../product/personas.md) for the
-full list, [../product/hitl-decision-model.md](../product/hitl-decision-model.md) for exactly who
-decides what and whether it's built yet, and [../product/dashboard-spec.md](../product/dashboard-spec.md)
-for what each of them must see on screen.
+full list and [../product/hitl-decision-model.md](../product/hitl-decision-model.md) for exactly who
+decides what and whether it's built yet. (`dashboard-spec.md`'s per-persona screen rules are
+**superseded** by [ADR 0018](../decisions/0018-phase-d-four-location-nav-supersedes-dashboard-spec.md)
+— every user in an org sees the same four-location shell; do not implement a screen from it.)
 
 | Role | One-line concern |
 |---|---|

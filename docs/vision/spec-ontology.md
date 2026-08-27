@@ -19,7 +19,10 @@ The rest of this vision describes ~20 **agents**. This document describes the la
 inside: not code review or build automation as the product, but a **live architecture description per
 feature**, owned section by section by the personas who are accountable for those sections. Coding
 tools, doc systems, and cloud deployment are executors that operate *inside* this structure — they are
-not the structure itself.
+not the structure itself. The deployment half of the cycle — sections 07 and 11, the SRE / Ops and
+Security personas, the Release stage projection — is a first-class part of this model, not an
+afterthought bolted on after "build": getting a built feature live is one of the two sync problems the
+platform exists to absorb ([product-vision.md §1](product-vision.md)).
 
 The long-term bet: stakeholders increasingly work by authoring, negotiating, and ratifying documents,
 not by writing code directly. Code is one output of a settled document set, not the unit anyone
@@ -64,6 +67,8 @@ still has a dossier — it just amends sections 01 and 10 only.
 > here as a delta against one product baseline rather than N standalone copies. This is also the only
 > shape in which two features amending the same section is a detectable collision rather than two
 > unrelated documents. See [open-questions.md](open-questions.md) #14 if the intent was a fuller copy.
+> **Update 2026-08-27:** `phase-d/06` built the delta shape, so this assumption is now the built
+> shape — #14 remains formally open only because it has not been closed on the record.
 
 ### Entities
 
@@ -148,7 +153,9 @@ Three statuses do different jobs and must not collapse into one: **amended** (ne
 old still ratified), **stale** (still ratified, but against a superseded upstream), **superseded**
 (replaced, kept for audit). [approval-model.md](../product/approval-model.md) already identifies the
 missing `supersedes` column and open question 3 — "the difference between a gate and a conversation" —
-as the built system's version of exactly this problem.
+as the built system's version of exactly this problem. Note that **none of the three statuses is
+built**: `phase-d/06`'s dossier gates are a plain ratified/rejected flip, and the "staleness indicator"
+that shipped with it is a codebase-map freshness flag, not document staleness.
 
 ## Stage projection
 
@@ -183,7 +190,17 @@ same section at different ratification points** — not a persona that appears o
 
 ## What this changes about the built system
 
-Nothing is built or scheduled by this document. What it reframes:
+**One slice of this document is now built** — [phase-d/06](../constitution/specs/phase-d/06-onboarding-and-first-run/spec-plan.md)'s
+guided first run, authorized by [ADR 0022](../decisions/0022-feature-dossier-ratification-narrows-r3-for-onboarding-first-run.md):
+a Feature Dossier amending baseline sections **01/03/12/11/10**, with **blocking persona ratification**
+on each and a Business Stakeholder go/no-go closing it. The *dossier* and the *review edges*, for that
+one flow. Explicitly **not** built by it: the `Section` entity, correspondence edges, staleness
+propagation, the Architect / Security-Compliance / SRE-Ops / Customer-Success personas, sections
+02/04/05/06/08/09, and the Architecture-&-Design / Business-validation / Go-to-market / **Release**
+stage projections — i.e. the whole after-code half. Nothing else here is built or scheduled by being
+written down.
+
+What this document reframes:
 
 1. **`hitl-decision-model.md` is a queue over agent output; this is a graph over documents.** Both are
    correct at their own scope. The queue's rows become review edges on sections — row 5 is QA's
@@ -195,13 +212,19 @@ Nothing is built or scheduled by this document. What it reframes:
 3. **The realization edge is the near-term-shaped piece.** Sections pointing at the code that satisfies
    them is `.agent-docs-bridge.db` and `codebase-map.json`, which this repo already runs against its
    own arc42 docs. The vision is that mechanism pointed at a customer's product.
-4. **Personas are roles, and the system cannot yet express even one.** `personas.md` already flags
-   that the `approvals` table has no `persona` and no `decided_by`. Role-vs-assignee is a further
-   split beyond that.
+4. **Personas are roles; the system can now express one, narrowly.** `approvals.persona` was built by
+   [ADR 0022](../decisions/0022-feature-dossier-ratification-narrows-r3-for-onboarding-first-run.md)
+   (migration `0007`) for the dossier flow, and persona↔human assignment there is **self-service** —
+   any org member claims an open slot, because there is no role system to assign through. So the
+   role-vs-assignee split this model needs exists in exactly one flow and by the weakest possible
+   mechanism. `assigned_to`, `expires_at`, `payload`/`thread` and `supersedes` remain missing.
 
 ## Open questions
 
 Tracked in [open-questions.md](open-questions.md), not decided here: #11 (Architect as a built
 persona), #12 (QA/UX authoring upstream), #13 (Customer Success / Marketing, and Business-validation /
-Go-to-market agents), #14 (dossier as delta vs. full per-feature set), #15 (Security / Compliance and
-SRE / Ops as built personas), #16 (blocking-edge budget and what breaks a review deadlock).
+Go-to-market agents), #15 (Security / Compliance and SRE / Ops as built personas), #16 (blocking-edge
+budget and what breaks a review deadlock). **#14 — dossier as a delta against one baseline vs. a fuller
+per-feature set — is still formally open, but was answered in practice**: `phase-d/06` built the delta
+shape, so the assumption flagged in §*The model* is now the built shape. Closing the question on the
+record is pending.

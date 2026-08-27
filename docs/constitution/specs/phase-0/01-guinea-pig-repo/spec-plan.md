@@ -36,7 +36,7 @@ This repo (`AI-Assisted-Software-Development`) holds constitution, specs, and ag
 
 Reuse:
 
-- Candidate list and rationale from [`phase-0-bootstrapping.md`](../../../../vision/phase-0-bootstrapping.md) §1
+- Candidate list and rationale from [`phase-0-bootstrapping.md`](../../../../roadmap/phase-0-bootstrapping-flows.md) §1
 - Phase 0 scope from [`implementation-plan.md`](../../../../roadmap/implementation-plan.md)
 
 Do **not** create a monorepo merge unless explicitly decided later.

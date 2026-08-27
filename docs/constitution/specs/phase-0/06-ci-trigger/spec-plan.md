@@ -116,7 +116,7 @@ flowchart LR
 | D-16 | Phase 0 guinea pig implements **Model A** (GitHub Actions runs `agent-cli` via composite action) | Spec | 2026-06-13 |
 | D-22 | Model A default runner: **composite action** (`github_action/`); Docker optional (`github_action/docker/`) | Spec | 2026-06-14 |
 | D-17 | Model A LLM key: GitHub Repository Secret `FIREWORKS_API_KEY` (itemList #13 Option A) | Spec | 2026-06-13 |
-| D-18 | Model A PR comment: `marocchino/sticky-pull-request-comment@v2` | phase-0-bootstrapping.md | 2026-06-13 |
+| D-18 | Model A PR comment: `marocchino/sticky-pull-request-comment@v2` | roadmap/phase-0-bootstrapping-flows.md | 2026-06-13 |
 | D-19 | **Both Model A and Model B remain in product spec** — not mutually exclusive | User | 2026-06-13 |
 | D-20 | Model B webhook: validate `X-Hub-Signature-256` (itemList #14 Option A) | Spec | 2026-06-13 |
 | D-21 | Model B Phase 1 trigger: Azure Function HTTP webhook (defer to Spec 09) | Spec | 2026-06-13 |

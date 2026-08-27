@@ -150,20 +150,28 @@ entry is written for a reader who has none. **Append; never rewrite an earlier e
   *Verified Decisions*). A decision that lives only in the log is lost.
 - **Exactly where the next session starts**, and what it must settle first.
 
-### 2.4 Where the spec lane stands (2026-08-23)
+### 2.4 Where the spec lane stands (2026-08-27)
 
-Phase D is sequenced **ahead of Phases 2–4** ([ADR 0014](docs/decisions/0014-product-surfaces-as-one-platform-three-surfaces.md));
-it owns the dashboard-auth blocker. All nine root decisions are answered (ADRs 0015–0018).
+Phase D was sequenced **ahead of Phases 2–4** ([ADR 0014](docs/decisions/0014-product-surfaces-as-one-platform-three-surfaces.md))
+and has largely shipped; Phase 4 is done. **Always confirm against
+[specs/README.md](docs/constitution/specs/README.md)** — that table is the authority, this is the
+summary.
 
-- **Mode B (buildable): only** [phase-d/01 — accounts, orgs & repo connections](docs/constitution/specs/phase-d/01-accounts-orgs-and-repo-connections/spec-plan.md).
-  D1–D11 closed, three `tasks/` files rewritten against the resolved text, verified against the code.
-  Task 01 is explicitly **two sessions** (Alembic adoption, then tables + scoping).
-- **Mode A (needs a decision session): phase-d/02–09** — 3–6 spec-local decisions each, no `tasks/`.
-  [decisions-required.md](docs/constitution/specs/phase-d/decisions-required.md) §*What remains per
-  spec after the roots* lists what is open in each. Task files are written when a spec is scheduled,
-  never before its decisions are answered.
+- **Built:** phase-d **01, 02, 03, 04** (2026-08-23), **06, 07** (2026-08-24); phase-4 **01, 02, 03**
+  (2026-08-25); phase-2 **04** (2026-08-24). The dashboard-auth blocker is closed.
+- **Mode B (buildable now):** nothing is decision-complete-and-unbuilt. **phase-d/08** is the nearest —
+  `tasks/02` (digest, PR rejection write-back, preferences UI) is written and not built.
+- **Mode A (needs a decision session): phase-d/05 and phase-d/09**, plus **phase-3/04** and
+  **phase-3/05**. phase-d/05 (fleet view) is additionally blocked behind whether anything enqueues
+  enough runs to make a fleet view non-empty.
+- **Phase D's cut line is an open question** ([#20](docs/vision/open-questions.md)) — its own revisit
+  condition ("once D1 is built") has passed. Don't schedule 05/08/09 as though the phase must complete.
 - Phases 0/1/B/C specs are **review baselines** (retrospective records of shipped code), not build
-  instructions. Phases 2–4 hold forward specs behind Phase D.
+  instructions.
+- **phase-d/06 built the first slice of the vision's document layer** — a Feature Dossier with
+  blocking persona ratification ([ADR 0022](docs/decisions/0022-feature-dossier-ratification-narrows-r3-for-onboarding-first-run.md)).
+  Scoped to that one flow. No `Section` graph, no correspondence edges, no staleness propagation. If a
+  request sounds like the document graph, read that ADR before assuming it's unbuilt or assuming it's built.
 
 ---
 
@@ -260,18 +268,20 @@ diligence, is what raises quality.
 
 | Question | File |
 |---|---|
+| **Why this product exists at all** — the thesis, the bet, the two sync problems | [docs/vision/product-vision.md](docs/vision/product-vision.md) (then `objective.md`, `spec-ontology.md`) |
 | Why this scope / what's being built now | [docs/status/direction-wedge.md](docs/status/direction-wedge.md) |
 | Which integrations exist or are missing | [docs/status/connectors.md](docs/status/connectors.md) |
 | What the backend/UI ships | [docs/status/backend-ui.md](docs/status/backend-ui.md) |
 | Plugin layout / test / publish flow | [docs/status/plugin-packaging.md](docs/status/plugin-packaging.md) |
 | What's still open | [docs/status/not-built.md](docs/status/not-built.md) |
+| The session queue / per-stream ledgers | [docs/status/backlog.md](docs/status/backlog.md); `docs/status/{frontend-ux,agent-context,deployment,stakeholder-sync}.md` (§10) |
 | What is specified, and its build status | [docs/constitution/specs/README.md](docs/constitution/specs/README.md) |
 | What a spec is still waiting on | `docs/constitution/specs/<phase>/decisions-required.md` |
 | Roadmap for one phase | `docs/roadmap/phase-*.md` (index: [implementation-plan.md](docs/roadmap/implementation-plan.md)) |
 | How the system works (arc42) | [docs/architecture/](docs/architecture/01-introduction-and-goals.md) |
 | What one agent does | [docs/architecture/blocks/](docs/architecture/blocks/README.md) |
 | How the code is wired | [docs/constitution/product/map/](docs/constitution/product/map/README.md) |
-| Why a design is the way it is | [docs/decisions/](docs/decisions/) (ADRs 0001–0020) |
+| Why a design is the way it is | [docs/decisions/](docs/decisions/) (ADRs 0001–0029) |
 | Who approves what | [docs/product/hitl-decision-model.md](docs/product/hitl-decision-model.md) |
 
 `docs/README.md` is the full map. Prefer one sub-page over a whole ledger. **`docs/product/dashboard-spec.md`
@@ -324,7 +334,7 @@ After a graph refresh, re-project the map: `uv run python scripts/codebase_memor
 
 ---
 
-## 8. State of the world (2026-08-23 — don't re-derive this by reading the ledger)
+## 8. State of the world (2026-08-27 — don't re-derive this by reading the ledger)
 
 - **Six-agent closed loop, all code-complete:** Product Understanding → Change Impact → Incident
   Learning → Code Correction → Feature Planning → Feature Build (`agent_core/agents/`). Six matching
@@ -332,18 +342,37 @@ After a graph refresh, re-project the map: `uv run python scripts/codebase_memor
   `change-impact`/`code-correction`/`feature-planning`/`feature-build` run natively in the calling
   session using deterministic no-LLM CLI helpers (`agent-cli context`, `plan-context`, `apply-patch`).
 - **Also built:** Phase B v1 (run history + approval inbox + pre-apply HITL gate) and the React SPA at
-  `/app`; Postgres/Supabase backend router; Azure/GCP/AWS webhook adapters over one cloud-agnostic
+  `/app` (the Jinja2 UI is retired — [ADR 0021](docs/decisions/0021-retire-server-rendered-ui-spa-only.md));
+  Postgres/Supabase backend router; Azure/GCP/AWS webhook adapters over one cloud-agnostic
   `GitHubWebhookHandler`; job queue/orchestrator; sandboxed test runner; secret resolver; VS Code
   extension; Confluence/Notion/Slack connectors.
+- **Phase D mostly shipped (2026-08-23/24):** hosted auth + orgs + repo connections, agent registry,
+  actor-chain attribution, the four-location workspace shell, onboarding, and VS Code surface parity.
+  **Auth on the monitoring API is built** (`AGENT_MONITORING_AUTH_MODE`; cookie for web, revocable PAT
+  for the IDE — [ADR 0020](docs/decisions/0020-web-session-is-a-cookie-ide-uses-a-revocable-pat.md)).
+- **Phase 4 shipped (2026-08-25):** compliance/architecture audit, infra digest (incl. Azure live
+  query), and the scheduled audit runner. **Three things now submit to the job queue automatically** —
+  the ADO ticketing webhook, `SchedulerLoop`'s cron, and the GitHub PR webhook
+  ([ADRs 0024](docs/decisions/0024-ticketing-webhook-is-first-auto-submitter-to-job-queue.md), [0026](docs/decisions/0026-github-pr-webhook-enqueues-instead-of-running-inline.md)).
+- **The first slice of the vision's document layer is built (2026-08-24):** phase-d/06's **Feature
+  Dossier** — a change set amending baseline sections 01/03/12/11/10, with five **blocking persona
+  ratification gates** and an `approvals.persona` column
+  ([ADR 0022](docs/decisions/0022-feature-dossier-ratification-narrows-r3-for-onboarding-first-run.md)).
+  Scoped to that one flow. **Not** built: a stored arc42 baseline object, a `Section` entity,
+  correspondence edges, **staleness propagation** (the "staleness indicator" that shipped is a
+  codebase-map freshness flag), or anything for the after-the-code half of
+  [product-vision.md](docs/vision/product-vision.md) §1.
 - **Specs now cover every phase** (0, 1, 2, 3, 4, B, C, D) — [specs/README.md](docs/constitution/specs/README.md).
   Phases 0/1/B/C are review baselines; Phase D and Phases 2–4 are build specs. See §2.4 for what is
   actually buildable today.
 - **Product Constitution written 2026-08-22** under `docs/constitution/product/` (rules + guardrails +
   skills handbook + the five-file implementation map) — §3.
 - **Not built:** plugin never published; ticketing (Jira/Linear — ADO is built); live incident
-  ingestion (PagerDuty/Sentry); RBAC/multi-tenant; auth on the
-  monitoring API (owned by phase-d/01); Fireworks-vs-Claude side-by-side evals; GCP/AWS deploy
-  packaging of the local package.
+  ingestion (PagerDuty/Sentry); RBAC and per-person inboxes (`approvals` has `persona` but no
+  `assigned_to`); Fireworks-vs-Claude side-by-side evals; GCP/AWS deploy packaging of the local
+  package; phase-d/05 (fleet view), phase-d/08 `tasks/02` (digest, PR rejection write-back),
+  phase-d/09 (context memory); phase-3/04 and phase-3/05 — the latter is **the loop's missing
+  feedback edge**.
 - **Codebase graph:** one engine, not two. `codebase-memory-mcp` indexes the repo;
   `scripts/codebase_memory_to_codebase_map.py` projects that graph into `codebase-map.json`. graphify
   is deleted — ADR 0010.
@@ -372,3 +401,35 @@ After a graph refresh, re-project the map: `uv run python scripts/codebase_memor
    `docs/constitution/product/map/` is updated.
 4. If a decision was made, it lives in an ADR or a spec's *Verified Decisions* — not in prose.
 5. Anything you could not verify is stated plainly, to the user and in the log.
+
+
+## 10. Where sessions run
+
+Sessions run one at a time. A queue is fine; parallelism is not needed.
+The why is [ADR 0029](docs/decisions/0029-app-sessions-restricted-to-docs-lane.md).
+
+**Desktop app and mobile app: docs lane only.** From either app, run only
+`/product-change` sessions and Mode A decision/synthesis work — anything that ends
+at questions, ADRs, specs, or `docs/` edits. Never source under `agent_core/`,
+`agent_monitoring/`, `cloud_deployment/`, `claude_plugin/`, `vscode_extension/`,
+`scripts/`. Code lanes (`/tech-change`, Mode B) run in the local VS Code extension
+only, where the graph and the docs-sync hooks are present. This is a hard line:
+N17 already forbids code in discovery/synthesis; this extends it to say the apps
+don't do the Code lane either. App sessions also never run `index_repository`.
+
+**Streams.** Every session declares one of: `frontend-ux`, `agent-context`,
+`deployment`, `stakeholder-sync`. It reads that stream's ledger
+(`docs/status/<stream>.md`) and this file first, and appends a dated entry there
+before it ends. Streams do not share a session.
+
+**Queue.** [`docs/status/backlog.md`](docs/status/backlog.md) lists pending items in
+order, each tagged with its stream. A session with no named task takes the top
+unchecked item for its stream, does it, and checks it off.
+
+**Async (app-initiated) sessions.** The codebase-memory graph and the docs-sync
+hooks are absent in the cloud environment. Make the reasonable call on doc-shape
+questions, record every assumption and open question in the stream ledger, keep
+going, and end with a hand-off: branch name, what changed, what needs the user.
+Still never emit code.
+
+

@@ -18,24 +18,46 @@ written there, not inline here.*
 | [0011](../decisions/0011-multi-tool-plugin-distribution-mcp-scoped-to-agents.md) | Distribution is multi-tool plugins (Claude Code, Cursor, Codex, ...); MCP is scoped to individual agents, not the ecosystem surface | Accepted |
 | [0012](../decisions/0012-hosted-webhook-path-gets-a-dashboard-hitl-gate.md) | The hosted webhook path gates on the same dashboard approval as the local path | Accepted (decision recorded; not yet built) |
 | [0013](../decisions/0013-rejection-pushes-back-to-the-pr-as-a-blocker.md) | Rejecting an approval pushes a blocking comment back to the PR | Accepted (decision recorded; not yet built) |
-| [0014](../decisions/0014-product-surfaces-as-one-platform-three-surfaces.md) | The human-facing surfaces are one platform — hosted web, VS Code, notifications — specified once as Phase D and sequenced ahead of Phases 2–4 | Accepted (decision recorded; nothing built) |
+| [0014](../decisions/0014-product-surfaces-as-one-platform-three-surfaces.md) | The human-facing surfaces are one platform — hosted web, VS Code, notifications — specified once as Phase D and sequenced ahead of Phases 2–4 | Accepted — six of its nine specs are now built |
+| [0015](../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md) | The hosted app never executes against a durable clone of customer code; a read-only, per-run/evicted cache stands in | Accepted |
+| [0016](../decisions/0016-local-first-path-stays-independent-of-hosted-accounts.md) | The local-first plugin stays the product and stays independent — it never becomes a free tier gated by hosted accounts | Accepted |
+| [0017](../decisions/0017-platform-admin-boundary-reserved-not-built.md) | The Platform Admin boundary is reserved in the model but not built in v1 | Accepted |
+| [0018](../decisions/0018-phase-d-four-location-nav-supersedes-dashboard-spec.md) | Phase D's four-location nav (Inbox / Activity / Agents / Settings) supersedes `dashboard-spec.md`'s per-persona rendering | Accepted (supersedes a consequence of 0003) |
+| [0019](../decisions/0019-alembic-is-the-schema-change-mechanism-for-both-backends.md) | Alembic owns the schema for both SQLite and Postgres; `init_db` stops authoring DDL | Accepted |
+| [0020](../decisions/0020-web-session-is-a-cookie-ide-uses-a-revocable-pat.md) | The web session is an HttpOnly cookie; the IDE uses a revocable bearer PAT | Accepted |
+| [0021](../decisions/0021-retire-server-rendered-ui-spa-only.md) | The server-rendered Jinja2 UI is retired; the SPA is the only frontend | Accepted |
+| [0022](../decisions/0022-feature-dossier-ratification-narrows-r3-for-onboarding-first-run.md) | Feature Dossier ratification is persona-gated, narrowing "no roles in v1" for that one flow — the first built slice of the [vision's](../vision/spec-ontology.md) document layer | Accepted |
+| [0023](../decisions/0023-digest-scheduler-is-a-thread-in-the-existing-process.md) | The notification digest scheduler is a daemon thread in the existing API process, not a new service | Accepted |
+| [0024](../decisions/0024-ticketing-webhook-is-first-auto-submitter-to-job-queue.md) | Ticketing webhook intake is the job queue's first automatic submitter | Accepted |
+| [0025](../decisions/0025-init-db-serializes-alembic-with-a-process-lock.md) | `init_db` serializes Alembic with an in-process lock, not a boot-time migration step | Accepted |
+| [0026](../decisions/0026-github-pr-webhook-enqueues-instead-of-running-inline.md) | The GitHub PR webhook enqueues a job instead of running Change Impact inline | Accepted |
+| [0027](../decisions/0027-azure-monitor-opentelemetry-for-hosted-request-telemetry.md) | Azure Monitor OpenTelemetry provides request telemetry for the hosted dashboard | Accepted |
+| [0028](../decisions/0028-migrations-run-once-per-process-not-per-connection.md) | Migrations run once per process per database, not on every `get_connection` | Accepted |
+| [0029](../decisions/0029-app-sessions-restricted-to-docs-lane.md) | Desktop-app and mobile-app sessions are restricted to the docs lane; the code lane stays local | Accepted |
 
 ## How these group
 
-- **0001, 0003, 0012, 0013** — the HITL model: dashboard-first, persona-routed, extended to the
-  hosted path and to rejection. Operationalized in
-  [../product/hitl-decision-model.md](../product/hitl-decision-model.md) and
-  [../product/dashboard-spec.md](../product/dashboard-spec.md).
+- **0001, 0003, 0012, 0013, 0018, 0022** — the HITL model: dashboard-first, persona-routed, extended to
+  the hosted path and to rejection. Operationalized in
+  [../product/hitl-decision-model.md](../product/hitl-decision-model.md). 0018 retires
+  `dashboard-spec.md`'s per-persona *rendering* (that document is **superseded** — do not implement a
+  screen from it) while leaving 0003's routing decision standing; 0022 is the first place the code
+  actually enforces a persona.
 - **0005, 0006, 0007** — the three seams that keep the system decomposable: provider, determinism,
   storage. 0005 and 0007 are deliberately the same shape.
 - **0008, 0011** — how it reaches users: local-first plugin, then multi-tool plugins with MCP scoped
   to individual agents.
 - **0009, 0010** — how it proves what it did and how the codebase graph is generated.
-- **0014** — what the human-facing product *is*: one platform, three surfaces, specified as
-  [Phase D](../roadmap/phase-d-product-surfaces.md) ahead of Phases 2–4. It is the delivery vehicle
-  for 0001/0003's HITL model and the owner of the "no auth on the dashboard" debt in
-  [11-risks-and-technical-debt.md](11-risks-and-technical-debt.md).
-- **0002, 0004** — how this documentation set is organized.
+- **0014, 0015, 0016, 0017, 0018, 0020, 0021** — what the human-facing product *is* and where it runs:
+  one platform, three surfaces ([Phase D](../roadmap/phase-d-product-surfaces.md), ahead of Phases 2–4),
+  hosted but never holding a durable copy of customer code (0015), with the local-first path staying
+  independent (0016). 0014 is the delivery vehicle for 0001/0003's HITL model and owned the "no auth on
+  the dashboard" debt in [11-risks-and-technical-debt.md](11-risks-and-technical-debt.md) — now closed
+  by phase-d/01 and 0020.
+- **0019, 0025, 0028** — how the schema changes and when migrations run.
+- **0023, 0024, 0026, 0027** — how work reaches the job queue, and how the hosted process is observed.
+- **0002, 0004, 0029** — how this documentation set is organized, and which sessions may write to which
+  part of it.
 
 ## Retrofitted ADRs
 
@@ -64,6 +86,10 @@ Open questions that will need an ADR once resolved — tracked so their absence 
 |---|---|
 | Do sequential persona gates run in series or parallel? | [../product/approval-model.md](../product/approval-model.md) Q6 |
 | Should rejection regenerate a revised artifact? | [../product/approval-model.md](../product/approval-model.md) Q3 |
-| Pricing / monetization model | [../vision/objective.md](../vision/objective.md) § Open Questions |
+| Pricing / monetization model | [../vision/open-questions.md](../vision/open-questions.md) #1 |
+| Is the Feature Dossier the primary work object, or an onboarding fixture? | [ADR 0022](../decisions/0022-feature-dossier-ratification-narrows-r3-for-onboarding-first-run.md) scopes it to one flow; nothing says what it becomes |
+| Blocking-edge budget and deadlock rule | [../vision/open-questions.md](../vision/open-questions.md) #16 = [../product/approval-model.md](../product/approval-model.md) Q4/Q5 — one answer, not two |
+| Is Phase D one phase or a program, and where is the cut line? | [../vision/open-questions.md](../vision/open-questions.md) #20 — its own revisit condition (D1 built) has now passed |
+| Does the after-the-code half get a scheduled home? | [../vision/product-vision.md](../vision/product-vision.md) §6.4; nothing on the roadmap owns it |
 | Open-source licensing | [../status/current-implementation.md](../status/current-implementation.md) § gap review |
 | Which individual agents (if any) get an MCP wrapper | [ADR 0011](../decisions/0011-multi-tool-plugin-distribution-mcp-scoped-to-agents.md) — narrower than "should agents ship as MCP tools," which 0011 already resolved |

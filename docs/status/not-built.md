@@ -2,6 +2,53 @@
 
 # What is not built yet
 
+## Table reset (2026-08-27)
+
+The table below this section is the **current** answer. The original table follows it, unedited, under
+*Superseded table*.
+
+Why it was reset: by 2026-08-27 most of its rows said "✅ Done" with several paragraphs of
+implementation narrative attached — duplicating [direction-wedge.md](direction-wedge.md) and the
+per-phase implementation logs — while the rows that were still *actually* open had gone stale (the
+Phase D row read "Specced 2026-08-23, not built" after six of its nine specs had shipped). A page
+called *What is not built yet* that mostly lists what is built cannot do its job. Nothing is deleted;
+the old table is kept below because this is an append-only ledger.
+
+**Authority for build status is [specs/README.md](../constitution/specs/README.md)** and the phase
+implementation logs. This page is the short answer, one line per gap.
+
+## Open gaps (2026-08-27)
+
+| Gap | Owner / where it's tracked |
+|---|---|
+| **Plugin never published** | [plugin-packaging.md](plugin-packaging.md); validates `--strict`, no marketplace release |
+| **VS Code extension never published** | `vscode_extension/`; dev host or manual `.vsix` only |
+| **No live end-to-end run** against a real repo + real model + real `gh`/push/PR | phase-0/01, phase-0/06, phase-1/03, phase-2/01, phase-2/02 |
+| **GCP / AWS / Azure deploy packaging** of the unpublished local package | adapters are built and tested locally; the zip/wheel vendoring step is manual — `cloud_deployment/README.md` |
+| **Hosted webhook path has no HITL gate** | [ADR 0012](../decisions/0012-hosted-webhook-path-gets-a-dashboard-hitl-gate.md) decided, not built. Auth (its old blocker) is built; [ADR 0026](../decisions/0026-github-pr-webhook-enqueues-instead-of-running-inline.md) made the run visible as a job. The pause-and-resume gate itself is the remaining piece |
+| **Rejection does not push back to the PR** | [ADR 0013](../decisions/0013-rejection-pushes-back-to-the-pr-as-a-blocker.md) decided, not built; phase-d/08 `tasks/02` |
+| **RBAC, per-person inboxes, escalation routing** | `approvals` has `persona` ([ADR 0022](../decisions/0022-feature-dossier-ratification-narrows-r3-for-onboarding-first-run.md)) but no `assigned_to`/`expires_at`/`supersedes` — [approval-model.md](../product/approval-model.md); phase-b/10 deferred behind a second real approver |
+| **No automatic eval gate; no cost/token/prompt-version telemetry** | phase-b/05, phase-b/11 — prompt changes ship unverified, and this blocks eval work beyond fixture replay |
+| **Fireworks-vs-Claude side-by-side evals** | `agent_core/eval_harness.py` runs one resolved engine at a time |
+| **Native-skill runs bypass monitoring** | the most-used path is the least observed — [open question #9](../vision/open-questions.md) |
+| **Multi-tenant production registry** | phase-1/08 — JSON store built, production registry deferred |
+| **Live incident ingestion** (PagerDuty/Sentry) | phase-3/03 — deferred until a customer needs it |
+| **Prod UX error digest** | phase-3/04 — needs an observability source |
+| **RCA → policy guardrail flow** | phase-3/05 — **the loop's missing feedback edge** |
+| **Ticketing beyond ADO** (Jira, Linear) | [connectors.md](connectors.md) |
+| **phase-d/05 — command center fleet view** | needs a decision session; also thin until more runs are enqueued |
+| **phase-d/08 `tasks/02`** — digest, PR rejection write-back, preferences UI | written, not built |
+| **phase-d/09 — session & org context memory** | needs a decision session; overlaps the document-graph question |
+| **The document layer beyond one slice** | phase-d/06 built the Feature Dossier + persona ratification ([ADR 0022](../decisions/0022-feature-dossier-ratification-narrows-r3-for-onboarding-first-run.md)). **Not built:** a stored arc42 baseline object, a `Section` entity, correspondence edges, staleness propagation (the shipped "staleness indicator" is codebase-map freshness), a persisted realization edge |
+| **The after-the-code half** — release readiness, ops/security sign-off as ratifiable sections | [product-vision.md](../vision/product-vision.md) §6.4. No spec, no roadmap phase, and Security / Compliance and SRE / Ops are not built personas ([open question #15](../vision/open-questions.md)) |
+
+---
+
+## Superseded table (frozen 2026-08-27)
+
+Kept unedited for the record. **Do not read build status from here** — several rows are stale and the
+✅ rows duplicate the implementation logs.
+
 | Area | Status |
 |------|--------|
 | **Incident Learning + Code Correction** | **✅ Done** — four-agent closed loop is code-complete; see connectors table above. |

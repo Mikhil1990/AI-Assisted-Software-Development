@@ -20,23 +20,31 @@ can be argued with independently.
 
 ## 1. The problem ⟨thesis⟩
 
-**Coding tools alone have not moved productivity as much as expected.**
+**Coding tools alone have not moved productivity as much as expected — because writing the code was
+never the slow part.**
 
-The industry's response to "software is slow to build" has been to make *typing code* faster —
-completion, chat-in-editor, agentic coders. Those tools work. The gains have still disappointed
-relative to the noise, and the reason is that code production was never the binding constraint.
+Once everyone agrees on what is needed, writing the code is *fast*, and agentic coders make it
+faster still. Those tools work. The delivery cycle has still not compressed the way that predicts,
+because the two things that actually consume it sit on either side of the code, not in it:
 
-What actually consumes a delivery cycle is everything around the code:
+- **Before the code — getting to "what is needed."** Getting the people who know different things —
+  product, domain, architecture, security, ops, design, QA, business — into sync on what "it" is;
+  deciding whether it's worth building now; discovering late and expensively that a decision in one
+  area invalidated a decision in another; re-establishing context that existed but wasn't written
+  down anywhere retrievable.
+- **After the code — getting it deployed and adopted.** A feature that works in a local system still
+  has to clear the deployment pipeline and everything around it: infra, release sequencing, ops
+  readiness, security sign-off, rollback plans, and the same set of stakeholders who were never in
+  sync in the first place. This half is routinely underweighted and is where "it's built" and "it's
+  live" drift weeks apart.
 
-- deciding what should be built, and whether it's worth building now
-- getting the people who know different things — product, domain, architecture, security, ops,
-  design, QA, business — to agree on what "it" is
-- discovering, late and expensively, that a decision made in one area invalidated a decision made in
-  another
-- re-establishing context that already existed but wasn't written down anywhere retrievable
+Making code appear faster leaves both of these untouched. Worse, it can make them harder: more code
+produced against unsettled intent means more rework when the intent settles, and more built features
+queued against an unresolved deployment story.
 
-Making code appear faster leaves every one of these untouched. Worse, it can make them harder: more
-code produced against unsettled intent means more rework when the intent settles.
+The bet in §2 is that agents can carry the *work* of both halves — drafting, gathering context,
+chasing consistency, preparing the deployment — and hand stakeholders the decisions to make, so the
+agents are working on the stakeholders' behalf rather than the stakeholders working the process.
 
 ## 2. The bet ⟨thesis⟩
 
@@ -142,6 +150,23 @@ challenges, or signs.
 Agents may also attach **evidence** to a decision — a blast-radius score, a sandboxed test run — but
 evidence never closes a human's decision. It informs one.
 
+### 6.4 The after-the-code half is inside the same graph
+
+§1's second bullet — getting a built feature deployed and adopted — is not a separate product bolted
+on after "build". It is the same three capabilities above, run over the sections that describe how the
+system *runs*: 07 Deployment View and 11 Risks, accountable to SRE / Ops and consulted by Security /
+Compliance ([spec-ontology.md § Section ownership](spec-ontology.md)).
+
+That is what makes it defensible rather than a second feature. A release sign-off is a ratification
+like any other, so it goes **stale** the same way: ops signed off against a deployment view that has
+since moved, security signed off against a risk register a later feature amended. Deploy pipelines and
+change-advisory boards record that a sign-off *happened*; none of them can answer *what it was signed
+against, and whether that still holds* — which is exactly §6.1 pointed at the other end of the cycle.
+
+It is also where the bookending in §4 earns its keep: the Business Stakeholder's "is it worth
+shipping?" and Customer Success / Marketing's "is the org ready?" are late-engagement decisions that
+have no home at all in a model that ends at merge.
+
 ## 7. What would make this fail ⟨analysis⟩
 
 Stated plainly, because a vision that can't fail isn't a bet.
@@ -152,6 +177,7 @@ Stated plainly, because a vision that can't fail isn't a bet.
 | **Documents nobody trusts** | If drafts are mediocre and staleness is noisy, people stop reading and start routing around. The bar for agent-drafted quality is higher than for agent-drafted code, because nobody compiles a document |
 | **Ceremony without leverage** | If the graph is filled in but never used to answer a question someone actually had, it's process theater with better tooling |
 | **The premise is wrong** | If coding-tool productivity gains do arrive at scale, the constraint moves back to code and this is over-built |
+| **The after-code half is already owned** | Deploy pipelines, change-advisory boards, and release-management tools already sit where §6.4 wants to sit, and are entrenched. The claim there is narrow — not "we run your release", but "we can tell you what your sign-off was signed against" — and a narrow claim against an entrenched incumbent is a harder sell than a novel one |
 | **Personas are aspirational** | Most teams don't have a named Architect, Security owner, and SRE. A model requiring twelve distinct humans doesn't fit the market it's sold to; roles must collapse gracefully onto few people |
 
 ## 8. What the platform is, and is not ⟨thesis⟩
@@ -168,18 +194,35 @@ it removes*, which is a different market and is not currently well served.
 
 ## 9. How this connects to what's actually being built ⟨analysis⟩
 
-Nothing in this document is built or scheduled by writing it down.
+Writing something down here does not build or schedule it — **with one exception, as of 2026-08-24.**
 
 The near-term wedge ([status/direction-wedge.md](../status/direction-wedge.md)) is a six-agent code
 loop with a human approval gate — narrow, and correct to be narrow. Its relationship to this vision is
 that it is building the **executor layer and the evidence layer first**: the agents that would draft
 documents, the blast-radius scoring that would compute staleness, the docs↔code bridge that would
 carry the realization edge, and an approval inbox whose known schema gaps
-([product/approval-model.md](../product/approval-model.md) § What the schema does not have —
-`persona`, `decided_by`, `assigned_to`, `expires_at`, `thread`, `supersedes`) are the same fields the
-document graph needs.
+([product/approval-model.md](../product/approval-model.md) § What the schema does not have)
+are the same fields the document graph needs.
 
-That is a real argument, arrived at from below by building and hitting limits — not a retrofit. It is
-also not a commitment to build the graph. The judgment calls about pulling any of it forward are
-tracked in [open-questions.md](open-questions.md) #11–#16, and the deliberate absence of a "the wedge
-has proven itself" threshold (#8) means none of them is due yet.
+**The exception — one slice of §3's graph is now built.**
+[phase-d/06](../constitution/specs/phase-d/06-onboarding-and-first-run/spec-plan.md)'s guided first run
+opens a **Feature Dossier** amending baseline sections 01/03/12/11/10 and closes five **blocking
+persona ratification gates** on it, ending on a Business Stakeholder go/no-go — authorized by
+[ADR 0022](../decisions/0022-feature-dossier-ratification-narrows-r3-for-onboarding-first-run.md),
+which also built `approvals.persona`, one of the schema gaps named above. That is the *dossier* and the
+*review edges* of §3, for that one flow.
+
+**What is still not built** is most of what makes §6 true: there is no stored Product Architecture
+Baseline (the dossier amends a baseline that is not itself an object), no `Section` entity or
+correspondence graph, **no staleness propagation** (§6.1 — the "staleness indicator" that shipped is a
+codebase-map freshness flag, not this), no persisted realization edge (§6.2 — the mechanism exists,
+pointed at this repo's own docs), and nothing at all for §6.4's after-code half. See
+[roadmap/implementation-plan.md](../roadmap/implementation-plan.md)'s document-layer note for the
+current line between the two.
+
+The argument above was arrived at from below, by building and hitting limits — not a retrofit, and the
+slice that shipped attached exactly where that argument predicted it would. It is still not a
+commitment to build the rest of the graph. The judgment calls are tracked in
+[open-questions.md](open-questions.md) #11–#16 and #20. Note that #8 — the deliberately undefined "the
+wedge has proven itself" threshold — was the stated gate on all of them, and the slice above shipped
+through a spec-level decision without it ever firing.
