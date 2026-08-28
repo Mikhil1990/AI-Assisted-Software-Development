@@ -25,7 +25,7 @@ spec's v1 per Verified Decision D1 and are not in either task file.
   `users.email` (already on the table since [migration 0002](../../../../../agent_monitoring/migrations/versions/0002_identity_tables.py)).
   If you find yourself designing a "verify this address" step, stop — that is solving a problem D3
   already closed.
-- **Schema changes go through Alembic**, per [ADR 0019](../../../../decisions/0019-alembic-is-the-schema-change-mechanism-for-both-backends.md) —
+- **Schema changes go through Alembic**, per [ADR 0019](../../../../../decisions/0019-alembic-is-the-schema-change-mechanism-for-both-backends.md) —
   do not hand-edit `db_sqlite.py`/`db_postgres.py` `CREATE TABLE` blocks the way pre-Alembic code
   did. Follow the pattern in `agent_monitoring/migrations/versions/0002_identity_tables.py` and
   `.../0005_actor_attribution.py`: one new revision file, `op.create_table`/`op.add_column`, a real
@@ -100,7 +100,7 @@ spec's v1 per Verified Decision D1 and are not in either task file.
 - `uv run pytest` passes with the same or higher count than the recorded baseline; no existing test
   regresses.
 - A fresh `alembic upgrade head` (both a clean SQLite file and a throwaway Postgres, per the
-  precedent in [ADR 0007](../../../../decisions/0007-storage-backend-router.md)'s verification
+  precedent in [ADR 0007](../../../../../decisions/0007-storage-backend-router.md)'s verification
   note) creates `notification_preferences` and `notification_deliveries` with the columns above, in
   both backends, from the same revision file.
 - With `SMTP_HOST` unset, `notify_approval_created` for a run with an org and members completes

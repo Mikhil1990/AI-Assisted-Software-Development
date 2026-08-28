@@ -9,7 +9,7 @@
 ## ⚠️ Before you start
 
 The table is created via **one Alembic revision**, not per-backend
-`CREATE TABLE IF NOT EXISTS` — the spec's original text predated [ADR 0019](../../../../decisions/0019-alembic-is-the-schema-change-mechanism-for-both-backends.md)
+`CREATE TABLE IF NOT EXISTS` — the spec's original text predated [ADR 0019](../../../../../decisions/0019-alembic-is-the-schema-change-mechanism-for-both-backends.md)
 and has been corrected. `init_db` in `agent_monitoring/db_sqlite.py` and `db_postgres.py` no
 longer creates tables; it calls `command.upgrade(cfg, "head")`. Do not add a
 `CREATE TABLE IF NOT EXISTS schedules` anywhere — it would silently no-op against a table the

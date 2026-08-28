@@ -197,7 +197,22 @@ it removes*, which is a different market and is not currently well served.
 Writing something down here does not build or schedule it — **with one exception, as of 2026-08-24.**
 
 The near-term wedge ([status/direction-wedge.md](../status/direction-wedge.md)) is a six-agent code
-loop with a human approval gate — narrow, and correct to be narrow. Its relationship to this vision is
+loop with a human approval gate — narrow, and correct to be narrow. As of
+[ADR 0030](../decisions/0030-hosted-web-app-is-the-product-plugin-is-a-support-surface.md) it is a
+**hosted** wedge with a local runtime: the product is the web app you sign into, and the plugin/CLI is
+what actually executes agents (the hosted app never does —
+[ADR 0015](../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md)) and how the platform
+reaches a developer in the editor. That ordering follows this section's own logic: personas, shared
+approval state, and a decision graph cannot exist in a single-operator local tool.
+
+Two further decisions the same day put the rest of §2's logic into the product's shape:
+[ADR 0031](../decisions/0031-the-org-connection-is-the-unit-plugins-are-tool-agnostic-means.md) makes the
+**organization connection** the unit — coding tools are interchangeable executors the product attaches
+to none of, exactly as §2 and §8 describe — and
+[ADR 0032](../decisions/0032-all-surfaces-authenticate-through-the-hosted-app.md) routes **all**
+authentication through the hosted app, so every run, including a native in-editor one, reports back and
+is attributable to a person and an org. Attribution is the precondition for routing anything to a
+persona, which is the mechanism §3 depends on. Its relationship to this vision is
 that it is building the **executor layer and the evidence layer first**: the agents that would draft
 documents, the blast-radius scoring that would compute staleness, the docs↔code bridge that would
 carry the realization edge, and an approval inbox whose known schema gaps

@@ -1,6 +1,13 @@
 # Spec Index — all phases
 
-**Last reviewed: 2026-08-23.**
+**Last reviewed: 2026-08-28.**
+
+> **Phases are retired as a plan.** Work is now organised as a flat catalog of independent units —
+> [ADR 0041](../../decisions/0041-phases-are-replaced-by-a-flat-catalog-of-independent-units.md),
+> catalog at [roadmap/unit-catalog.md](../../roadmap/unit-catalog.md). **This file remains the
+> authority on build status**; the phase groupings below are historical grouping, not scheduling.
+> Every spec here maps to a unit in the catalog's [spec mapping table](../../roadmap/unit-catalog.md#spec-mapping)
+> — specs are never renumbered.
 
 One **spec plan** per shippable capability, grouped by the phase that owns it. Written per
 [`constitution/90-spec-synthesizer.md`](../90-spec-synthesizer.md).
@@ -45,10 +52,12 @@ Each spec states its **planned intent** — what the phase set out to deliver, f
 Each spec ends with **Review Notes**: what to check when reviewing the implementation against
 it, including the invariants that would break silently.
 
-**Phase naming:** 0, 1, 2, 3, 4 are the use-case SKU phases;
-**B**, **C** and **D** are platform phases sequenced outside that numbering. This matches
-[`docs/roadmap/implementation-plan.md`](../../roadmap/implementation-plan.md), which is the
-authority on phase scope.
+**Phase naming:** 0, 1, 2, 3, 4 were the use-case SKU phases; **B**, **C** and **D** were platform
+phases sequenced outside that numbering. That two-axis split is exactly why no phase was independently
+schedulable, and it is what [ADR 0041](../../decisions/0041-phases-are-replaced-by-a-flat-catalog-of-independent-units.md)
+retired. [`docs/roadmap/implementation-plan.md`](../../roadmap/implementation-plan.md) and its per-phase
+files are kept as the historical record of what each phase set out to deliver; **what to pick up next
+comes from [roadmap/unit-catalog.md](../../roadmap/unit-catalog.md)**.
 
 **Status ledgers live elsewhere.** These specs record what a capability *is*; for what changed
 when, see [`docs/status/`](../../status/current-implementation.md). For why a design is the way
@@ -85,7 +94,7 @@ Backend and UI for the loop. v1 and v1.5 built; governance and telemetry deferre
 | 07 | [React/Vite SPA Frontend](phase-b/07-spa-frontend/spec-plan.md) | ✅ Built — mounted at `/app`; tenant switcher open |
 | 08 | [Postgres / Supabase Backend](phase-b/08-postgres-backend/spec-plan.md) | ✅ Built — opt-in behind the storage router ([ADR 0007](../../decisions/0007-storage-backend-router.md)) |
 | 09 | [Orchestrator — Job Queue, Locking, Retry](phase-b/09-orchestrator-job-queue/spec-plan.md) | ✅ Built — complete queue; **nothing submits to it automatically** |
-| 10 | [Governance, RBAC & Escalation](phase-b/10-governance-and-rbac/spec-plan.md) | ❌ Deferred — gated on a second real approver; auth is the prerequisite |
+| 10 | [Governance, RBAC & Escalation](phase-b/10-governance-and-rbac/spec-plan.md) | ❌ Not built — **no longer deferred.** Its gate ("a second real approver") was passed by decision: [ADR 0037](../../decisions/0037-persona-slots-are-admin-assigned-display-is-open-to-all.md) makes slot assignment an admin act, so an admin role is a prerequisite. Unit **S1** |
 | 11 | [Cost, Token & Prompt-Version Telemetry](phase-b/11-cost-and-prompt-telemetry/spec-plan.md) | ❌ Deferred — blocks any eval work beyond fixture replay |
 
 ## Phase C — Docs↔Code Bridge
@@ -100,10 +109,15 @@ Backend and UI for the loop. v1 and v1.5 built; governance and telemetry deferre
 
 The human-facing product as one platform with three surfaces: a hosted web app you sign into,
 a VS Code extension rendering the same entity model, and a notification channel an approval can
-be actioned from. **Sequenced ahead of Phases 2, 3 and 4** — each of those carries a UI
-requirement Phase D exists to absorb. Per
-[ADR 0014](../../decisions/0014-product-surfaces-as-one-platform-three-surfaces.md); roadmap in
-[phase-d-product-surfaces.md](../../roadmap/phase-d-product-surfaces.md).
+be actioned from. Per [ADR 0014](../../decisions/0014-product-surfaces-as-one-platform-three-surfaces.md);
+roadmap in [phase-d-product-surfaces.md](../../roadmap/phase-d-product-surfaces.md).
+
+**Phase D no longer exists as a phase (2026-08-28).** ADR 0014's product claim — one platform, three
+surfaces — stands; its "sequenced ahead of Phases 2, 3 and 4" framing is retired with the phase model
+([ADR 0041](../../decisions/0041-phases-are-replaced-by-a-flat-catalog-of-independent-units.md), which
+closes [open question #20](../../vision/open-questions.md)). The six built specs below are history; the
+three unbuilt ones are units **P3**, **P4** and **P5** in the catalog, with no residual claim to be
+built together or first.
 
 Scope here is **feature and workflow, not visual design**. Every spec is a build spec and every
 one stops at **Decisions Required Before Implementation** — none should be picked up before
@@ -122,7 +136,7 @@ those are answered.
 | # | Spec | Status |
 |---|------|--------|
 | 04 | [Workspace Shell & Navigation Model](phase-d/04-workspace-shell-and-navigation/spec-plan.md) | ✅ Built 2026-08-23 — the entity model and the four locations both surfaces render |
-| 05 | [Command Center — Multi-Run Fleet View](phase-d/05-command-center-fleet-view/spec-plan.md) | ❌ Not built — surface over the built orchestrator; blocked behind the "nothing submits to the job queue" gap |
+| 05 | [Command Center — Multi-Run Fleet View](phase-d/05-command-center-fleet-view/spec-plan.md) | ❌ Not built — surface over the built orchestrator. **Blocker closed 2026-08-28**: the "nothing submits to the job queue" gap is gone (ADO webhook, `SchedulerLoop`, PR webhook). Needs a Mode A session; unit **P3** |
 | 06 | [Onboarding & First-Run Experience](phase-d/06-onboarding-and-first-run/spec-plan.md) | ✅ Complete 2026-08-24 — task 01 (connect, ephemeral indexing, checklist, product-rules bootstrap) and task 02 (Feature Dossier schema, sequencing job, persona-gated ratification, dossier/ratification UI, webhook re-index, staleness indicator, next-steps handoffs) both built and verified |
 
 *D3 — reach*
@@ -172,14 +186,15 @@ Pulled forward into the wedge, scoped deliberately narrower than the original Sa
 ## Phase 3 — Production Diagnostics & Remediation (Cases 3, 8, 9)
 
 Cases 3 and 9's agents were pulled forward into the wedge; their live-ingestion triggers were not.
+01, 02 and 05 are built; 03 is deferred and 04 is on hold.
 
 | # | Spec | Status |
 |---|------|--------|
 | 01 | [Incident Learning Agent](phase-3/01-incident-learning-agent/spec-plan.md) | ✅ Built — local postmortems; blind spots surfaced |
 | 02 | [Code Correction Agent](phase-3/02-code-correction-agent/spec-plan.md) | ✅ Built — tests gate the push, a human gates the merge |
 | 03 | [Live Incident Ingestion](phase-3/03-incident-alert-ingestion/spec-plan.md) | ❌ Deferred — until a customer needs it |
-| 04 | [Prod UX Error Digest (Case 8)](phase-3/04-frontend-error-digest/spec-plan.md) | ❌ Not built — needs an observability source and a scheduler |
-| 05 | [RCA → Policy Guardrail Flow](phase-3/05-policy-guardrail-flow/spec-plan.md) | ❌ Not built — **the loop's missing feedback edge** |
+| 04 | [Prod UX Error Digest (Case 8)](phase-3/04-frontend-error-digest/spec-plan.md) | ⏸ On hold — Decision 1 closed 2026-08-24; reopening restarts Mode A at Decision 2. **Row corrected 2026-08-28**: the scheduler half of its blocker was built by phase-4/03 on 2026-08-25; the real-production-traffic half stands |
+| 05 | [RCA → Policy Guardrail Flow](phase-3/05-policy-guardrail-flow/spec-plan.md) | ✅ Built 2026-08-24 — `agent-cli propose-guardrail` + the guarded write path. **Row corrected 2026-08-28**: it read `❌ Not built — the loop's missing feedback edge` while the spec's own Status line, [phase-3-implementation-log.md](../../status/phase-3-implementation-log.md) and [direction-wedge.md](../../status/direction-wedge.md) all recorded it complete |
 
 ## Phase 4 — Operational & Compliance Audits (Cases 6 & 7)
 
@@ -196,12 +211,14 @@ template-only slice, not yet built.
 
 ## Cross-cutting gaps (visible only across specs)
 
-Recorded here because each is a single cause behind several specs' ❌ rows:
+Recorded here because each is a single cause behind several specs' ❌ rows. **Each now has a named
+owner** — see the catalog's [gap table](../../roadmap/unit-catalog.md#cross-cutting-gaps-and-which-unit-closes-each),
+which is where the owning unit is recorded.
 
 | Gap | Blocks |
 |-----|--------|
 | **No dashboard authentication** | phase-b/10, phase-b/02, [ADR 0012](../../decisions/0012-hosted-webhook-path-gets-a-dashboard-hitl-gate.md)'s hosted HITL gate, any remote or multi-user use — **built by [phase-d/01](phase-d/01-accounts-orgs-and-repo-connections/spec-plan.md)** 2026-08-23; phase-2/04 no longer blocked (its decisions build against it, see [status/direction-wedge.md](../../status/direction-wedge.md)) |
-| **Nothing submits to the job queue** | ~~phase-4/03~~ — **done 2026-08-25**, `SchedulerLoop` now submits automatically on cron; phase-1/07 (webhooks still run synchronously), phase-3/03, phase-d/05 (a fleet view over a queue nobody enqueues into is empty) |
+| **Nothing submits to the job queue** | ~~phase-4/03~~ · ~~phase-d/05~~ — **gap closed 2026-08-28.** Three things now submit automatically: the ADO ticketing webhook, `SchedulerLoop`'s cron, and the GitHub PR webhook (ADRs [0024](../../decisions/0024-ticketing-webhook-is-first-auto-submitter-to-job-queue.md)/[0026](../../decisions/0026-github-pr-webhook-enqueues-instead-of-running-inline.md)). What remains is narrower and is its own unit: phase-1/07's adapters still run synchronously (unit **R3**) |
 | **No live end-to-end run against a real repo + real model** | phase-0/01, phase-0/06, phase-1/03, phase-2/01, phase-2/02 |
 | **No automatic eval gate** | phase-b/05, phase-b/11 — prompt changes ship unverified |
 | **Native-skill runs bypass monitoring** | phase-b/01, phase-b/11 — the most-used path is the least observed |

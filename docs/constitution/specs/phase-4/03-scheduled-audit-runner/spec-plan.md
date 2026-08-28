@@ -240,14 +240,14 @@ webhook-triggered work.
 
 | # | Decision | Answer | Basis |
 |---|---|---|---|
-| 1 | Where does the scheduler run? | **A daemon thread inside `agent-cli serve`**, sharing the FastAPI `lifespan` that already starts/stops `JobWorkerPool` | [ADR 0023](../../../decisions/0023-digest-scheduler-is-a-thread-in-the-existing-process.md) already put the structurally identical digest scheduler here — same repo, same constraint (no periodic mechanism exists outside this pattern, anti-bloat rules out a new service). No new ADR needed; this spec applies the established pattern rather than re-deciding it |
+| 1 | Where does the scheduler run? | **A daemon thread inside `agent-cli serve`**, sharing the FastAPI `lifespan` that already starts/stops `JobWorkerPool` | [ADR 0023](../../../../decisions/0023-digest-scheduler-is-a-thread-in-the-existing-process.md) already put the structurally identical digest scheduler here — same repo, same constraint (no periodic mechanism exists outside this pattern, anti-bloat rules out a new service). No new ADR needed; this spec applies the established pattern rather than re-deciding it |
 | 2 | Catch-up after downtime | **Skip to the next future slot** — `last_fired_at` is an audit field, not a catch-up cursor | Simplest; avoids firing a stale audit run against a window that no longer reflects "now"; consistent with the `skip` default already chosen for the overlap policy |
 | 3 | Cost ceiling for unattended runs | **None in v1** — tracked as a known gap | [phase-b/11](../../phase-b/11-cost-and-prompt-telemetry/spec-plan.md) (cost/token telemetry) is deferred v2+, so there is nothing to measure a budget against today. Per-tenant concurrency caps in `claim_next_job` still bound blast radius. Revisit when phase-b/11 ships |
 | 4 | Does this ship with a consumer? | **Ship the scheduler alone.** Both potential consumers ([phase-4/01](../01-architecture-compliance-audit/spec-plan.md), [phase-4/02](../02-infra-health-digest/spec-plan.md)) are themselves `❌ Not built`, still needing their own Mode A sessions | Neither consumer can be built in this session; end-to-end validation (Task 04) uses `run-now` against a trivial no-op/CLI action, not a real audit. A consumer spec is scheduled and built separately once decision-complete |
 | 5 | Add `croniter`? | **Approved** | Small, pure-Python, no scheduler runtime attached — a library, not a framework, so it doesn't trip the anti-bloat limit. Avoids hand-rolling cron parsing, the classic source of DST double-fire bugs |
 
 **Correction recorded alongside these answers:** the spec's original **Data Changes** section
-(raw `CREATE TABLE IF NOT EXISTS` per backend) predated [ADR 0019](../../../decisions/0019-alembic-is-the-schema-change-mechanism-for-both-backends.md)
+(raw `CREATE TABLE IF NOT EXISTS` per backend) predated [ADR 0019](../../../../decisions/0019-alembic-is-the-schema-change-mechanism-for-both-backends.md)
 and is now stale evidence — corrected above and in Task 01 to a single Alembic revision. Not a
 new decision (ADR 0019 already closed it), just a rewrite against current repo state.
 

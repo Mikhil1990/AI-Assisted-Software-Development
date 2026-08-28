@@ -46,7 +46,7 @@ the behaviour; Level 3 is one page per built agent, in [blocks/](blocks/).*
 | **`agent_core`** | All agent logic, shared run state, provider/integration seams, job orchestration | `agent_core/` | [below](#level-2a--agent_core-whitebox) |
 | **`agent_monitoring`** | Run history, approval store, dashboard API + SPA — the HITL layer | `agent_monitoring/` | [below](#level-2b--agent_monitoring-whitebox) |
 | **`cloud_deployment`** | Thin per-cloud webhook adapters over one cloud-agnostic handler | `cloud_deployment/agent_serverless/` | [07-deployment-view.md](07-deployment-view.md) |
-| **`claude_plugin`** | Six Claude Code skills — the near-term distribution surface | `claude_plugin/skills/` | [ADR 0008](../decisions/0008-local-first-distribution-via-claude-code-plugin.md) |
+| **`claude_plugin`** | Six Claude Code skills — the local execution surface and in-editor reach, offered as team tooling alongside the hosted app | `claude_plugin/skills/` | [ADR 0008](../decisions/0008-local-first-distribution-via-claude-code-plugin.md), [ADR 0030](../decisions/0030-hosted-web-app-is-the-product-plugin-is-a-support-surface.md) |
 | **`constitution/`** | Product rules + synced docs, read by agents as ground truth | `constitution/` | [08-crosscutting-concepts.md](08-crosscutting-concepts.md) |
 
 ---

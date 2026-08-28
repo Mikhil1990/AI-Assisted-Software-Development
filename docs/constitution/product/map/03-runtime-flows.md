@@ -165,7 +165,7 @@ installed plugin copy. Change it and old installs break silently.
 3. `run_scheduler_pass` → `db.due_schedules(conn, now)` (all `enabled=1` rows) → for each, computes the
    next cron slot via `croniter(cron, last_fired_at or created_at).get_next()`; due only if that slot is
    `<= now` — a schedule missed while the process was down resumes at its next future slot, never
-   backfilled (Verified Decision 2, [spec-plan.md](../../../specs/phase-4/03-scheduled-audit-runner/spec-plan.md))
+   backfilled (Verified Decision 2, [spec-plan.md](../../specs/phase-4/03-scheduled-audit-runner/spec-plan.md))
 4. Overlap policy (against `last_job_id`'s current status): `skip` (default) — don't enqueue if still
    `queued`/`running`; `queue` — enqueue anyway, `claim_next_job`'s per-tenant caps still throttle
    execution; `cancel_previous` — `db.cancel_job(last_job_id)` then enqueue

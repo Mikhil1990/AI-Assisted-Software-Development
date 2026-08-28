@@ -57,6 +57,24 @@ as it is *today*, ratified. Long-lived, versioned, never owned by a single perso
 its own accountable persona (table below). This is the "live set" — it is never finished, only
 re-baselined.
 
+> **A baseline is current state, never an ideal reference**
+> ([ADR 0034](../decisions/0034-the-baseline-is-derived-current-state-not-an-ideal-reference.md)).
+> Nothing in this model holds "what the architecture ought to be." It is **derived from what exists and
+> maintained by agents**, per section, using the drafting-agent mapping below — not authored by hand as a
+> precondition for using the product. Two entry modes, one object: for an **existing product**, agents
+> derive it from the code, the codebase graph, and whatever documentation is there, and a new feature
+> arrives as a dossier amending it; for a **greenfield** product, it starts from the documentation that
+> comes with the intent and grows as the product does. A thin true baseline beats a rich aspirational
+> one, and partial is a valid state — four sections (02, 04, 08, 09) have no drafting agent at all
+> today. Where reality and intent disagree, the gap lives in a *dossier* or in section 11, never in a
+> second competing baseline.
+>
+> **Open, and load-bearing:** if the baseline is continuously re-derived and never ratified, then
+> nothing downstream can ever be *stale* — staleness is defined below as "ratified against a version
+> that no longer holds," which needs a human signature to be relative to. When and by whom a derived
+> baseline is ratified is [question #21](open-questions.md), and it must be answered before any
+> staleness work is specified.
+
 **Feature Dossier** — one per feature, and the single object the feature *is*. Not a copy of arc42;
 a **change set against the baseline**: the subset of sections this feature amends, each with proposed
 new text, plus the sections it merely depends on (read-only). Opens at Ideation, stays live through

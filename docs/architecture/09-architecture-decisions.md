@@ -20,7 +20,7 @@ written there, not inline here.*
 | [0013](../decisions/0013-rejection-pushes-back-to-the-pr-as-a-blocker.md) | Rejecting an approval pushes a blocking comment back to the PR | Accepted (decision recorded; not yet built) |
 | [0014](../decisions/0014-product-surfaces-as-one-platform-three-surfaces.md) | The human-facing surfaces are one platform — hosted web, VS Code, notifications — specified once as Phase D and sequenced ahead of Phases 2–4 | Accepted — six of its nine specs are now built |
 | [0015](../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md) | The hosted app never executes against a durable clone of customer code; a read-only, per-run/evicted cache stands in | Accepted |
-| [0016](../decisions/0016-local-first-path-stays-independent-of-hosted-accounts.md) | The local-first plugin stays the product and stays independent — it never becomes a free tier gated by hosted accounts | Accepted |
+| [0016](../decisions/0016-local-first-path-stays-independent-of-hosted-accounts.md) | The local-first plugin stays the product and stays independent — it never becomes a free tier gated by hosted accounts | **Fully superseded** — primacy by [0030](../decisions/0030-hosted-web-app-is-the-product-plugin-is-a-support-surface.md), the anonymous-local rules by [0032](../decisions/0032-all-surfaces-authenticate-through-the-hosted-app.md) |
 | [0017](../decisions/0017-platform-admin-boundary-reserved-not-built.md) | The Platform Admin boundary is reserved in the model but not built in v1 | Accepted |
 | [0018](../decisions/0018-phase-d-four-location-nav-supersedes-dashboard-spec.md) | Phase D's four-location nav (Inbox / Activity / Agents / Settings) supersedes `dashboard-spec.md`'s per-persona rendering | Accepted (supersedes a consequence of 0003) |
 | [0019](../decisions/0019-alembic-is-the-schema-change-mechanism-for-both-backends.md) | Alembic owns the schema for both SQLite and Postgres; `init_db` stops authoring DDL | Accepted |
@@ -34,6 +34,15 @@ written there, not inline here.*
 | [0027](../decisions/0027-azure-monitor-opentelemetry-for-hosted-request-telemetry.md) | Azure Monitor OpenTelemetry provides request telemetry for the hosted dashboard | Accepted |
 | [0028](../decisions/0028-migrations-run-once-per-process-not-per-connection.md) | Migrations run once per process per database, not on every `get_connection` | Accepted |
 | [0029](../decisions/0029-app-sessions-restricted-to-docs-lane.md) | Desktop-app and mobile-app sessions are restricted to the docs lane; the code lane stays local | Accepted |
+| [0030](../decisions/0030-hosted-web-app-is-the-product-plugin-is-a-support-surface.md) | The hosted web app is the product; the local plugin/CLI is its execution runtime and in-editor reach, offered as team tooling | Accepted (supersedes 0016 on primacy) |
+| [0031](../decisions/0031-the-org-connection-is-the-unit-plugins-are-tool-agnostic-means.md) | The organization connection is the unit of the product; plugins are org-provisioned and tool-agnostic means, never the product | Accepted |
+| [0032](../decisions/0032-all-surfaces-authenticate-through-the-hosted-app.md) | Every surface — plugin and native skills included — authenticates through the hosted web app; no anonymous local path; all runs report to the hosted backend | Accepted (**code does not match yet**) |
+| [0033](../decisions/0033-wedge-proven-threshold-is-one-external-org-connected-and-running.md) | "The wedge has proven itself" = one org other than the author, connected and running | Accepted (closes #8); **amended same day — a marker, not a brake: sign an org, then build what it needs** |
+| [0034](../decisions/0034-the-baseline-is-derived-current-state-not-an-ideal-reference.md) | The Product Architecture Baseline is derived current state maintained by agents, never an authored ideal reference | Accepted (vision-layer; nothing built) |
+| [0035](../decisions/0035-only-human-decisions-ratify-each-persona-has-a-decision-queue.md) | Only human decisions ratify (agent output is `observed`, never signed); each stakeholder holds a to-decide/decided queue and stays engaged for the feature's lifetime | Accepted (closes #21) |
+| [0036](../decisions/0036-azure-gcp-and-aws-are-all-first-class-deployment-targets.md) | Azure, GCP and AWS are all first-class customer deployment targets; the packaging gap closes for all three | Accepted (packaging unbuilt) |
+| [0037](../decisions/0037-persona-slots-are-admin-assigned-display-is-open-to-all.md) | Persona slots are admin-assigned per feature; display open to all; anyone may recommend, one person decides, the decider is recorded | Accepted (**supersedes R3 — RBAC now required**) |
+| [0038](../decisions/0038-persona-coverage-falls-back-to-paid-consultant-then-admin-enabled-auto.md) | An uncovered persona slot falls back to a paid consultant, then to admin-enabled auto with a SOTA-model recommendation; the admin's delegation is the ratifying human act | Accepted |
 
 ## How these group
 
@@ -45,15 +54,32 @@ written there, not inline here.*
   actually enforces a persona.
 - **0005, 0006, 0007** — the three seams that keep the system decomposable: provider, determinism,
   storage. 0005 and 0007 are deliberately the same shape.
-- **0008, 0011** — how it reaches users: local-first plugin, then multi-tool plugins with MCP scoped
-  to individual agents.
+- **0008, 0011, 0030, 0031, 0032** — how it reaches users, and the arc that inverted. 0008 chose a local
+  plugin over a deployment for time-to-first-feedback; 0011 widened that to multi-tool plugins; **0030
+  flipped which surface is the product** (hosted web app; plugin is its runtime); **0031 made the
+  *organization connection* the unit**, with plugins as tool-agnostic means the product never attaches
+  to; **0032 routed all authentication through the hosted app** and ended the anonymous local path.
+  Read as one story: coding tools are interchangeable executors, the org account is what is won, and
+  every run reports back. 0008's technical content (the deterministic-context split, `agent_core` never
+  assuming a Claude Code caller) is untouched — and 0031 makes that last rule load-bearing.
 - **0009, 0010** — how it proves what it did and how the codebase graph is generated.
 - **0014, 0015, 0016, 0017, 0018, 0020, 0021** — what the human-facing product *is* and where it runs:
   one platform, three surfaces ([Phase D](../roadmap/phase-d-product-surfaces.md), ahead of Phases 2–4),
   hosted but never holding a durable copy of customer code (0015), with the local-first path staying
   independent (0016). 0014 is the delivery vehicle for 0001/0003's HITL model and owned the "no auth on
   the dashboard" debt in [11-risks-and-technical-debt.md](11-risks-and-technical-debt.md) — now closed
-  by phase-d/01 and 0020.
+  by phase-d/01 and 0020. **0030 makes this group the product**, and 0016 the odd one out: its
+  engineering rules survive, its "local is the product" positioning does not.
+- **0022, 0034, 0035, 0037, 0038** — the document layer, and who signs it. 0022 is the one slice that is
+  built (persona-gated dossier ratification); 0034 says what a baseline is (derived current state, never
+  an ideal); **0035 supplies the missing anchor** — only a human decision ratifies, agent output is
+  `observed`, each stakeholder holds a lifetime queue. **0037** replaces 0022's self-service claiming with
+  admin assignment from the org's people, keeps display open to everyone, and lets anyone recommend while
+  one person decides. **0038** covers the slot nobody fills — paid consultant, then admin-enabled auto,
+  with the admin's up-front delegation as the ratifying human act so 0035 still holds. Read together they
+  make staleness definable *and* survivable.
+- **0033** — the gate on long-term work: one external org, connected and running. Overriding it needs
+  its own ADR, which is the point of having it.
 - **0019, 0025, 0028** — how the schema changes and when migrations run.
 - **0023, 0024, 0026, 0027** — how work reaches the job queue, and how the hosted process is observed.
 - **0002, 0004, 0029** — how this documentation set is organized, and which sessions may write to which
@@ -91,5 +117,11 @@ Open questions that will need an ADR once resolved — tracked so their absence 
 | Blocking-edge budget and deadlock rule | [../vision/open-questions.md](../vision/open-questions.md) #16 = [../product/approval-model.md](../product/approval-model.md) Q4/Q5 — one answer, not two |
 | Is Phase D one phase or a program, and where is the cut line? | [../vision/open-questions.md](../vision/open-questions.md) #20 — its own revisit condition (D1 built) has now passed |
 | Does the after-the-code half get a scheduled home? | [../vision/product-vision.md](../vision/product-vision.md) §6.4; nothing on the roadmap owns it |
+| Blocking-edge **budget** (how many blocking edges may one section carry?) — **the highest-priority open question**. The *deadlock* half is answered by [ADR 0038](../decisions/0038-persona-coverage-falls-back-to-paid-consultant-then-admin-enabled-auto.md) | [../vision/open-questions.md](../vision/open-questions.md) #16 = [../product/approval-model.md](../product/approval-model.md) Q4/Q5 |
+| Who are the paid consultants, how are they qualified, and how much context must they see? | [ADR 0038](../decisions/0038-persona-coverage-falls-back-to-paid-consultant-then-admin-enabled-auto.md) § Consequences — interacts with [ADR 0015](../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md) |
+| Is the Feature Dossier the primary work object or an onboarding fixture? | [../vision/open-questions.md](../vision/open-questions.md) #22 |
+| What does a *development* checkout of this repo run, once `local` auth mode is retired? | [ADR 0032](../decisions/0032-all-surfaces-authenticate-through-the-hosted-app.md) § Consequences |
+| What does a plugin do when the hosted app is unreachable mid-run (offline / degraded)? | [ADR 0032](../decisions/0032-all-surfaces-authenticate-through-the-hosted-app.md) § Consequences — most likely source of a bad first experience |
+| Pricing and tiering for an org connection | [../vision/open-questions.md](../vision/open-questions.md) #1 — *what* is sold is settled by [ADR 0031](../decisions/0031-the-org-connection-is-the-unit-plugins-are-tool-agnostic-means.md); the price is not |
 | Open-source licensing | [../status/current-implementation.md](../status/current-implementation.md) § gap review |
 | Which individual agents (if any) get an MCP wrapper | [ADR 0011](../decisions/0011-multi-tool-plugin-distribution-mcp-scoped-to-agents.md) — narrower than "should agents ship as MCP tools," which 0011 already resolved |

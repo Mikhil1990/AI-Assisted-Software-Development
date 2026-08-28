@@ -15,7 +15,7 @@ ADR 0013), 9 (preferences UI)
   client.
 - **Rejection write-back is a comment, not an action.** Per D1/D6, nothing about this task adds a
   clickable approve/reject to the PR — it is symmetric to the *existing* approval write-back
-  ([ADR 0001](../../../../decisions/0001-dashboard-first-hitl-with-pr-sync.md)), which already
+  ([ADR 0001](../../../../../decisions/0001-dashboard-first-hitl-with-pr-sync.md)), which already
   posts a comment/status-check on approval. Read that existing approval-side code path first (in
   `agent_monitoring/api.py`'s approve handler and whatever GitHub-sync helper it calls) and mirror
   it for rejection — do not design a new write-back mechanism.
@@ -44,7 +44,7 @@ ADR 0013), 9 (preferences UI)
 2. **Rejection write-back**: extend the reject path (`agent_monitoring/api.py`'s
    `reject_approval`/`api_reject`) to post a PR comment marking the item as a blocker, reusing the
    same GitHub-sync helper the approval path already calls, per
-   [ADR 0013](../../../../decisions/0013-rejection-pushes-back-to-the-pr-as-a-blocker.md). Comment
+   [ADR 0013](../../../../../decisions/0013-rejection-pushes-back-to-the-pr-as-a-blocker.md). Comment
    text includes the rejection reason and reads as clearly blocking (not merely informational), per
    the ADR's consequences section. **Link to the app only** (D6) — no action affordance in the
    comment.

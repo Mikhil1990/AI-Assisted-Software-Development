@@ -2,11 +2,14 @@
 
 *arc42 section 7.*
 
-## Today — local-first
+## Today — a hosted app over a local runtime
 
-The primary deployment is **local**: `agent-cli` (Python) plus the Claude Code plugin
-(`claude_plugin/`, six skills) run on a developer's machine or in customer CI. No cloud deployment is
-required to use the wedge. The dashboard (`agent-cli serve`) binds to `127.0.0.1` only and runs in
+The **product** is the hosted web app ([ADR 0030](../decisions/0030-hosted-web-app-is-the-product-plugin-is-a-support-surface.md));
+the **execution** is always local, because [ADR 0015](../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md)
+forbids the hosted app from running agents on its own compute against a durable clone. `agent-cli`
+(Python) plus the Claude Code plugin (`claude_plugin/`, six skills) run on a developer's machine or in
+customer CI, and that path also still works entirely standalone — no cloud deployment and no login
+required. The dashboard (`agent-cli serve`) binds to `127.0.0.1` only and runs in
 `AGENT_MONITORING_AUTH_MODE=local` (the default) — no login, every request resolves the pre-existing
 default org. A `hosted` mode with a real OIDC session/PAT boundary exists (`agent_monitoring/auth.py`,
 see [02-constraints.md](02-constraints.md)) for a non-local deployment; it is not what a fresh local
@@ -107,7 +110,7 @@ non-local target:
   signatures as SQLite, config-only swap (`AGENT_MONITORING_DB_BACKEND=postgres`). This is what lets
   the dashboard serve more than one real user's run/approval history.
 - **Not in scope yet:** multi-tenant RBAC, Supabase Auth integration, treating GCP as the primary
-  target over local-first.
+  cloud target.
 
 ## Long-term — multi-cloud (deferred)
 

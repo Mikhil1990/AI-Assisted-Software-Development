@@ -32,6 +32,21 @@ direction if answered differently, not a general risk list.
    free single-user tool, a third distinct shape from GrapeRoot's proprietary-engine split.
    **Parked 2026-08-22:** still no decision — deliberately left open, not a prerequisite for the
    wedge. Revisit once there are real users to price for.
+   **Narrowed 2026-08-27 by [ADR 0030](../decisions/0030-hosted-web-app-is-the-product-plugin-is-a-support-surface.md):**
+   the paid thing, if there is one, is the **hosted platform** — which makes GrapeRoot's "open launcher,
+   closed engine" split a poorer fit than it looked, because the engine that matters here (personas, the
+   decision graph, shared state) is inherently hosted rather than a local library. **What is sold is now decided, 2026-08-27, see
+   [ADR 0031](../decisions/0031-the-org-connection-is-the-unit-plugins-are-tool-agnostic-means.md):** the
+   unit of sale is an **organization connection to the hosted platform**, with local execution surfaces
+   provisioned to that org (an "org team plugin"). A bundled Claude licence is **additional and optional,
+   never the mechanism** — attaching the commercial model to one vendor's coding tool was rejected,
+   because coding tools are interchangeable executors under this platform, not the product.
+   **Second revenue line added 2026-08-27, see [ADR 0038](../decisions/0038-persona-coverage-falls-back-to-paid-consultant-then-admin-enabled-auto.md):**
+   a **paid consultant service** — when a customer org has a persona slot nobody fills, a human from our
+   organisation decides, billed to the customer. That is a services line alongside the platform
+   subscription, and it is an operational commitment (staffing, qualification, and how much context a
+   consultant must see) as much as a commercial one. **Still open: price, tiers, seat model, and the
+   consultant engagement model.**
 2. **The wedge distributes as a Claude Code plugin only.** `codebase-memory-mcp` — the
    tool this platform already depends on for code-graph queries — proves that a single
    MCP server reaches 43 different agent client surfaces (Cursor, Windsurf, Copilot, etc.)
@@ -104,11 +119,24 @@ direction if answered differently, not a general risk list.
    the user's choice, but it will eventually block a real go/no-go on the long-term phases
    without one.
    **Reaffirmed 2026-08-22:** stays deliberately undefined, by choice — not an oversight.
+   **Closed 2026-08-27, see [ADR 0033](../decisions/0033-wedge-proven-threshold-is-one-external-org-connected-and-running.md):**
+   the wedge has proven itself when **one organization other than the author is connected to the hosted
+   platform and running** — an org with a repo connected through normal onboarding, whose agent runs are
+   actually reaching the hosted backend. Deliberately the same unit as the sale
+   ([ADR 0031](../decisions/0031-the-org-connection-is-the-unit-plugins-are-tool-agnostic-means.md)).
+   Usage counts were rejected (the author can generate them), revenue was rejected (pricing is still
+   open), and "decide case by case" was rejected — it is what produced the phase-d/06 crossing that no
+   document noticed for three days. **Not met today**; the 2026-08-16 external tester predates the
+   hosted org model. Overriding the gate is allowed and requires its own ADR.
 9. **Native-path monitoring parity is an accepted gap, not a decision.** The 2026-08-12
    native SDK skill rewrite means change-impact/code-correction runs invoked as Claude
    Code skills don't appear in the Phase B run history/approval inbox — only the
    subprocess-based `agent-cli impact`/`agent-cli correct` paths do. Fine while usage is
    low; worth revisiting once native invocation is the common path, not the exception.
+   **Decided 2026-08-27, see [ADR 0032](../decisions/0032-all-surfaces-authenticate-through-the-hosted-app.md):**
+   native runs sign in through the hosted web app like every other surface and **report to the hosted
+   backend** — one run history, no invisible path. This moves from *open judgment call* to **unbuilt
+   work**: the ADR decides it, no code implements it yet.
 
 ### From the 2026-08-22 session (standalone dashboard app)
 
@@ -157,7 +185,16 @@ direction if answered differently, not a general risk list.
     anything currently in the eight built personas — Security/Compliance is often regulatory and
     blocking. Same class of question as #11 and #13, and probably ahead of #13 in priority; not
     decided here.
-16. **What is the blocking-edge budget, and what breaks a review deadlock?** With twelve personas and
+16. **What is the blocking-edge budget, and what breaks a review deadlock?** *(Escalated 2026-08-27 by
+    [ADR 0035](../decisions/0035-only-human-decisions-ratify-each-persona-has-a-decision-queue.md) — a
+    queue that only fills is worse than no queue. The **budget** half is now the highest-priority open
+    question here; the **deadlock** half is answered — see below.)*
+    **Deadlock half answered 2026-08-27, see [ADR 0038](../decisions/0038-persona-coverage-falls-back-to-paid-consultant-then-admin-enabled-auto.md):**
+    an uncovered or stalled slot falls back to a **paid consultant** from our organisation, and failing
+    that to **admin-enabled auto** where a SOTA model's recommendation stands under a delegation the admin
+    signed in advance. Timeout-consent ("silence becomes approval after N days") was rejected — it turns
+    inattention into approval, the exact failure the platform claims to prevent. **Still open: the budget**
+    — how many blocking edges one section may carry. With twelve personas and
     a "requires review from" relationship, the default failure mode is that everything needs everyone's
     signature — historically what killed heavyweight SDLC process. `spec-ontology.md` types review
     edges blocking / advisory / informed to contain this, but sets no budget (how many blocking edges
@@ -166,6 +203,20 @@ direction if answered differently, not a general risk list.
     [product/approval-model.md](../product/approval-model.md) already asks the near-term half of this
     as its open questions 4 (delegation) and 5 (expiry — escalate or fail closed). Unresolved in both
     layers, and the answer should be the same one.
+    **Budget half closed 2026-08-28 — question CLOSED, see [ADR 0039](../decisions/0039-blocking-edges-have-no-budget-staleness-is-surfaced-not-enforced.md):**
+    **there is no budget, and no mechanism resolves a pending or stale decision on the org's behalf.** A
+    section may carry as many blocking edges as its structure implies; a stale section is a legitimate
+    steady state, not an error; the platform surfaces state and the organization acts on it. Not
+    everything is the platform's responsibility to resolve — the claim is *"we can tell you what your
+    sign-off was signed against and whether that still holds"*, not a claim to make anyone act on it.
+    Caps (hard and soft), edge expiry, and escalation ladders were all rejected — the last as an
+    accountability leak, since it moves a decision off the person the sign-off will name. The deadlock
+    risk in [product-vision.md §7](product-vision.md) is instead controlled by
+    [ADR 0037](../decisions/0037-persona-slots-are-admin-assigned-display-is-open-to-all.md): an admin
+    assigns slots per feature, so the number of blocking signatures is a named human's choice rather than
+    a default. **This unblocks staleness propagation** (unit **D3** in
+    [unit-catalog.md](../roadmap/unit-catalog.md)), which had been unspecifiable while an enforcement
+    branch might have been required.
 
 ### From the 2026-08-23 session (Phase D — product surfaces)
 
@@ -198,7 +249,19 @@ not how a screen behaves, and no spec can settle them alone:
     a user who never signs in ([01](../constitution/specs/phase-d/01-accounts-orgs-and-repo-connections/spec-plan.md) D5).
     **Resolved 2026-08-23, see [ADR 0016](../decisions/0016-local-first-path-stays-independent-of-hosted-accounts.md):**
     the local-first plugin remains the product, fully independent — never becomes a free tier gated by
-    the hosted account model. The hosted web app is an optional layer on top. **The naming question is
+    the hosted account model. The hosted web app is an optional layer on top.
+    **Re-answered the other way 2026-08-27, see [ADR 0030](../decisions/0030-hosted-web-app-is-the-product-plugin-is-a-support-surface.md):**
+    the **hosted web app is the product**; the plugin/CLI is its execution runtime (forced by
+    [ADR 0015](../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md) — the hosted app
+    may never execute) and its in-editor reach, offered to an organization as team tooling. The reason
+    the 2026-08-23 answer did not hold: the thesis is a multi-persona decision graph, and Phase D built
+    the first slice of it (personas, orgs, shared approval state, the Feature Dossier) in the hosted app,
+    where a single-operator CLI cannot express any of it. ADR 0016's *engineering* consequences survive
+    unchanged; only its positioning is superseded. **Closed 2026-08-27, see [ADR 0032](../decisions/0032-all-surfaces-authenticate-through-the-hosted-app.md):**
+    the no-login local path is **retired** — every surface, plugin and native skills included,
+    authenticates through the hosted web app, which is also how org scoping and attribution are
+    managed. ADR 0016 is now fully superseded. The built code still ships
+    `AGENT_MONITORING_AUTH_MODE=local` and does not match this yet. **The naming question is
     now resolved too, 2026-08-24, see [ADR 0014](../decisions/0014-product-surfaces-as-one-platform-three-surfaces.md)'s
     amendment:** the plugin does not become a fourth surface — it stays a separate distribution
     ([07](../constitution/specs/phase-d/07-vscode-surface-parity/spec-plan.md) D5).
@@ -224,3 +287,54 @@ not how a screen behaves, and no spec can settle them alone:
     *what* Phase D decides, not whether it ships as one phase or a program with a cut line. Left open
     deliberately; revisit once D1 ([01](../constitution/specs/phase-d/01-accounts-orgs-and-repo-connections/spec-plan.md)–[03](../constitution/specs/phase-d/03-actor-chain-and-attribution/spec-plan.md))
     is built and there's a real basis for judging whether D2/D3 are still worth building next.
+    **Closed 2026-08-28, see [ADR 0041](../decisions/0041-phases-are-replaced-by-a-flat-catalog-of-independent-units.md):**
+    it was a program, and **the answer is not a cut line but the dissolution of the container.** Drawing a
+    line through Phase D would have fixed one lump and left the mechanism that produced it — eight phases
+    sitting on two orthogonal axes (0–4 SKU-shaped, B/C/D layer-shaped), where every SKU drags a slab of
+    platform behind it and every slab was sized to serve all the SKUs. All eight phases are retired as a
+    plan in favour of a flat, unordered catalog of independently startable units
+    ([unit-catalog.md](../roadmap/unit-catalog.md)); Phase D's three unbuilt specs become units **P3**,
+    **P4** and **P5** with no residual claim to be built together or first. Ordering is deliberately
+    absent so that [ADR 0033](../decisions/0033-wedge-proven-threshold-is-one-external-org-connected-and-running.md)
+    as amended can drive it — sign an org, then build what that org needs.
+
+### From the 2026-08-27 session (vision review, product shape, baseline semantics)
+
+21. **When, and by whom, is a derived Product Architecture Baseline ratified?**
+    [ADR 0034](../decisions/0034-the-baseline-is-derived-current-state-not-an-ideal-reference.md) settles
+    that the baseline is **current state derived by agents**, never an authored ideal — which removes the
+    adoption blocker but opens this. [spec-ontology.md](spec-ontology.md) defines **stale** as *"still
+    ratified, but against a version that no longer holds."* Staleness is therefore relative to a human
+    signature. If the baseline is continuously re-derived and never signed, nothing downstream can go
+    stale and [product-vision.md §6.1](product-vision.md)'s core capability has no anchor. Candidate
+    shapes, none chosen: ratify sections individually on first derivation and again on material change ·
+    ratify only when a dossier merges into the baseline · give agent-derived sections a distinct
+    *observed* status that is explicitly **not** a ratification. **Must be answered before any staleness
+    work is specified.**
+    **Closed 2026-08-27, see [ADR 0035](../decisions/0035-only-human-decisions-ratify-each-persona-has-a-decision-queue.md):**
+    **only a human decision ratifies.** Agent-derived content is `observed` and can never be stale — it is
+    simply re-derived. A human signature records *what version it was signed against*, and that is what
+    goes stale. Each stakeholder holds a queue with two halves (to be decided / decided) and stays
+    engaged with a feature until its lifecycle closes, rather than exiting after one gate. Consequences:
+    `assigned_to` becomes required work, sections need a `ratified_against_version` field, and
+    **#16 below becomes the most load-bearing open question in the model** — keeping stakeholders
+    engaged for a whole lifecycle multiplies open items per person.
+22. **Is the Feature Dossier the product's primary work object, or an onboarding fixture?**
+    [ADR 0022](../decisions/0022-feature-dossier-ratification-narrows-r3-for-onboarding-first-run.md)
+    scopes it to phase-d/06's guided first run only, and nothing says what it becomes. It is the only
+    built object that matches the vision's unit — a decision with a named owner rather than a task with a
+    status. Raised in the 2026-08-27 review with a recommendation to promote it in intent while keeping
+    ADR 0022's build scope; not decided. Left open because the answer changes whether phase-d/05,
+    phase-2/04 and phase-3/05 are dossier-scoped or run-scoped.
+    **Closed 2026-08-28, see [ADR 0040](../decisions/0040-feature-dossier-is-the-work-object-greenfield-gets-a-vision-section.md):**
+    **the dossier is the primary work object for changing an existing product**, promoted from onboarding
+    fixture — ADR 0022's *build* scope is unchanged, and generalising it beyond phase-d/06's flow is
+    scheduled as its own units rather than assumed done. **And a greenfield product gets a vision section
+    instead**: where there is nothing to derive a baseline from, the org writes the intent for the thing
+    that does not exist yet, and the feature dossiers are written from it. That is not the authored ideal
+    [ADR 0034](../decisions/0034-the-baseline-is-derived-current-state-not-an-ideal-reference.md) rejects
+    — a vision section is never scored against, and once sections become derivable they appear as
+    `observed` in the normal way. It also fills a gap ADR 0034 left open: it named no object holding
+    intent before any product exists. Consequence: units **S2**, **S3** and **P3** in
+    [unit-catalog.md](../roadmap/unit-catalog.md) are dossier-scoped, and the vision section is a new
+    unit (**D5**) that no existing spec covers.

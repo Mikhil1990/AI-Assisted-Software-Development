@@ -10,7 +10,7 @@ consumes them as-is, no server changes.
 
 **Session split:** this spec's Implementation Plan is at least two sessions. This task stops before
 the inbox panel — it gets the extension from "no HTTP client at all" to "signed in, and the status
-bar shows the same pending count as the web nav." [Task 02](02-inbox-panel-and-runs.md) (not yet
+bar shows the same pending count as the web nav." [Task 02](02-inbox-panel-and-actioning.md) (not yet
 written — write it only once this task is verified) covers steps 4–9: the Webview inbox (D4),
 approve/reject, in-flight runs, deep links, and the palette-only → status-bar/CodeLens entry points.
 

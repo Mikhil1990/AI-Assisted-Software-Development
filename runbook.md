@@ -2,7 +2,7 @@
 
 Copy one row's prompt into a fresh session. Work top to bottom. That's the whole file.
 
-`CLAUDE.md` carries the process; this carries the order. Written 2026-08-23.
+`CLAUDE.md` carries the process; this carries the order. Updated 2026-08-29.
 
 ### Thinking effort (set on the session before you paste)
 
@@ -18,167 +18,93 @@ Do not drop verification because effort is medium. If a Mode B session hits a se
 
 ---
 
-## Phase D — Product Surfaces (do this first; it's sequenced ahead of Phases 2–4)
+## Phase D — Product Surfaces — MOSTLY COMPLETE
 
-### Spec 01 — Accounts, Orgs & Repo Connections — buildable now, 4 sessions
+**Status:** 01, 02, 03 ✅ Built. 04 🟡 In Progress. 05, 09 ❌ Need Mode A. 06, 07 ✅ Built. 08 🟡 `tasks/02` ready to code.
+
+Work is now **catalog-based** per [ADR 0041](docs/decisions/0041-phases-are-replaced-by-a-flat-catalog-of-independent-units.md).
+See [roadmap/unit-catalog.md](docs/roadmap/unit-catalog.md) for the full unit list and dependencies.
+
+### IMMEDIATE: phase-d/04 — Workspace Shell & Navigation — IN PROGRESS
+
+**Status:** Mode A complete (decisions closed 2026-08-23); both task files written. Task 01 partially done (Steps 1–5 complete; Steps 6–8 remain).
 
 ```
-Refer to CLAUDE.md and runbook.md. Run phase-d/01, task 01 — FIRST SESSION ONLY: steps 1-3 (Alembic adoption). Stop before step 4.
+Refer to CLAUDE.md and runbook.md. Run phase-d/04, task 01 — CONTINUE SESSION: steps 6-8 (permissions, role-conditional routes, SPA URL state). This session continues unfinished Mode B work.
 ```
 ```
-Refer to CLAUDE.md and runbook.md. Run phase-d/01, task 01 — SECOND SESSION: steps 4-6 (identity tables, tenant backfill, required-positional org_id scoping).
-```
-```
-Refer to CLAUDE.md and runbook.md. Run phase-d/01, task 02 (auth mode, OIDC, tokens, scoped routes).
-```
-```
-Refer to CLAUDE.md and runbook.md. Run phase-d/01, task 03 (sign-in, org, repo & token screens).
-```
-
-### Specs 02–09 — decision session first, then one session per task file
-
-For each spec below, paste the **A** prompt. When it finishes it tells you how many task files it
-wrote — then paste the **B** prompt once per task file, `task 01`, `task 02`, …
-
-**02 — Agent Registry & Capability Card**
-```
-Refer to CLAUDE.md and runbook.md. Run phase-d/02 — Mode A decision session. Close its open decisions with me, then write the task files. No code.
-```
-```
-Refer to CLAUDE.md and runbook.md. Run phase-d/02, task 01.
+Refer to CLAUDE.md and runbook.md. Run phase-d/04, task 02 (entity model, four-location shell, org switcher, shared nav state).
 ```
 
-**03 — Actor Chain & Attribution**
+### NEXT: phase-d/08 task 02 — Notification Digest & PR Rejection Write-back
+
+**Status:** Task 01 (email notify-and-link) ✅ shipped. Task 02 (digest, preferences) written but not built — decision-complete, ready to code.
+
 ```
-Refer to CLAUDE.md and runbook.md. Run phase-d/03 — Mode A decision session. Close its open decisions with me, then write the task files. No code.
-```
-```
-Refer to CLAUDE.md and runbook.md. Run phase-d/03, task 01.
+Refer to CLAUDE.md and runbook.md. Run phase-d/08, task 02 (digest scheduling, PR rejection write-back, notification preferences UI).
 ```
 
-**04 — Workspace Shell & Navigation**
-```
-Refer to CLAUDE.md and runbook.md. Run phase-d/04 — Mode A decision session. Close its open decisions with me, then write the task files. No code.
-```
-```
-Refer to CLAUDE.md and runbook.md. Run phase-d/04, task 01.
-```
+### DECISION-NEEDED: phase-d/05 & phase-d/09 — Mode A sessions required first
 
-**06 — Onboarding & First-Run**
 ```
-Refer to CLAUDE.md and runbook.md. Run phase-d/06 — Mode A decision session. Close its open decisions with me, then write the task files. No code.
-```
-```
-Refer to CLAUDE.md and runbook.md. Run phase-d/06, task 01.
-```
-
-**07 — VS Code Surface Parity**
-```
-Refer to CLAUDE.md and runbook.md. Run phase-d/07 — Mode A decision session. Close its open decisions with me, then write the task files. No code.
+Refer to CLAUDE.md and runbook.md. Run phase-d/05 — Mode A decision session. Fleet view is buildable now (its historical blocker is closed); answer the remaining spec-level decisions. No code.
 ```
 ```
-Refer to CLAUDE.md and runbook.md. Run phase-d/07, task 01.
-```
-
-**08 — Notification & Async Approval**
-```
-Refer to CLAUDE.md and runbook.md. Run phase-d/08 — Mode A decision session. Close its open decisions with me, then write the task files. No code.
-```
-```
-Refer to CLAUDE.md and runbook.md. Run phase-d/08, task 01.
-```
-
-**09 — Session & Org Context Memory**
-```
-Refer to CLAUDE.md and runbook.md. Run phase-d/09 — Mode A decision session. Close its open decisions with me, then write the task files. No code.
-```
-```
-Refer to CLAUDE.md and runbook.md. Run phase-d/09, task 01.
-```
-
-**05 — Command Center (Fleet View) — run this LAST in Phase D**
-```
-Refer to CLAUDE.md and runbook.md. Run phase-d/05 — Mode A decision session. Close its open decisions with me, then write the task files. No code.
-```
-```
-Refer to CLAUDE.md and runbook.md. Run phase-d/05, task 01.
-```
-A fleet view over a queue nobody submits to is empty. Run it after something enqueues — either
-phase-2/03 or phase-4/03 below, whichever you reach first.
-
----
-
-## Phase 2 — Specs & Code Generation
-
-Both specs already have `tasks/` files, **but their decisions are still open** — so each still needs
-a Mode A session first, which may rewrite those task files.
-
-**phase-2/03 — Ticketing Intake** *(6 open decisions; #1 "which provider first — Jira / ADO / Linear" blocks the rest)*
-```
-Refer to CLAUDE.md and runbook.md. Run phase-2/03 — Mode A decision session. Close its open decisions with me, then write the task files. No code.
-```
-```
-Refer to CLAUDE.md and runbook.md. Run phase-2/03, task 01.
-```
-
-**phase-2/04 — Spec Approval UI** *(needs phase-d/01's auth done first)*
-```
-Refer to CLAUDE.md and runbook.md. Run phase-2/04 — Mode A decision session. Close its open decisions with me, then write the task files. No code.
-```
-```
-Refer to CLAUDE.md and runbook.md. Run phase-2/04, task 01.
+Refer to CLAUDE.md and runbook.md. Run phase-d/09 — Mode A decision session. Session & org context memory: close decisions on the write-back half of Phase C's retrieval loop. No code.
 ```
 
 ---
 
-## Phase 3 — Production Diagnostics
+## Phases 2–4 — Remaining specs (decision-complete, ready for Mode B)
 
-**phase-3/05 — RCA → Policy Guardrail Flow** *(the loop's missing feedback edge — highest value here)*
-```
-Refer to CLAUDE.md and runbook.md. Run phase-3/05 — Mode A decision session. Close its open decisions with me, then write the task files. No code.
-```
-```
-Refer to CLAUDE.md and runbook.md. Run phase-3/05, task 01.
-```
-
-**phase-3/04 — Prod UX Error Digest** *(needs an observability source and a scheduler)*
-```
-Refer to CLAUDE.md and runbook.md. Run phase-3/04 — Mode A decision session. Close its open decisions with me, then write the task files. No code.
-```
-```
-Refer to CLAUDE.md and runbook.md. Run phase-3/04, task 01.
-```
-
-**phase-3/03 — Live Incident Ingestion** — deferred on purpose until a customer needs it. Skip unless
-that changes.
+All three phases' key specs are ✅ **Built** (2026-08-25). Unless you're reopening decisions,
+these are review baselines now. See [docs/constitution/specs/README.md](docs/constitution/specs/README.md)
+for the full status table.
 
 ---
 
-## Phase 4 — Operational & Compliance Audits
+## Catalog Units — Next Work (no existing specs yet; need Mode A first)
 
-**phase-4/03 — Scheduled Audit Runner** *(run first in this phase — 01 and 02 both need the scheduler)*
-```
-Refer to CLAUDE.md and runbook.md. Run phase-4/03 — Mode A decision session. Close its open decisions with me, then write the task files. No code.
-```
-```
-Refer to CLAUDE.md and runbook.md. Run phase-4/03, task 01.
-```
+**Phases are retired.** Pick from the [unit-catalog.md](docs/roadmap/unit-catalog.md) using one
+of these strategies:
 
-**phase-4/01 — Compliance & Architecture Audit**
+### Recommended entry points (small, independent, no declared chains)
+
+**S1 — Roles & admin** *(prerequisite for the S1→S3→S6 chain)*
 ```
-Refer to CLAUDE.md and runbook.md. Run phase-4/01 — Mode A decision session. Close its open decisions with me, then write the task files. No code.
-```
-```
-Refer to CLAUDE.md and runbook.md. Run phase-4/01, task 01.
+Refer to CLAUDE.md and runbook.md. Run the unit-catalog entry S1 (Roles & Admin) — Mode A decision session. Close decisions, write a spec-plan and tasks files under docs/constitution/specs/new-S1/. No code.
 ```
 
-**phase-4/02 — Infra & Messaging Digest** *(furthest from the wedge — last)*
+**P1 — Retire the anonymous local auth path** *(ADR 0032 defect; enables P2)*
 ```
-Refer to CLAUDE.md and runbook.md. Run phase-4/02 — Mode A decision session. Close its open decisions with me, then write the task files. No code.
+Refer to CLAUDE.md and runbook.md. Run unit-catalog entry P1 — Mode A decision session for the P1 spec (Retire anonymous local auth). This closes an ADR defect where AGENT_MONITORING_AUTH_MODE=local still ships as default. No code.
 ```
+
+**R2 — Publish the runtime distribution** *(plugin never published; blocks R1 builds)*
 ```
-Refer to CLAUDE.md and runbook.md. Run phase-4/02, task 01.
+Refer to CLAUDE.md and runbook.md. Run unit-catalog entry R2 — Mode A decision session. Spec-plan and tasks for publishing the plugin and verified install. No code.
 ```
+
+**D1 — Baseline object & Section entity** *(first of document layer; starts three chains)*
+```
+Refer to CLAUDE.md and runbook.md. Run unit-catalog entry D1 (Baseline object & Section entity) — Mode A decision session. Close decisions on stored versioned baseline, section records, ratification tracking. No code.
+```
+
+### Customer-driven units (start only when a signed org requests)
+
+**A1 — Ticketing beyond ADO** (Jira, Linear)  
+**A2 — Live incident ingestion** (PagerDuty, Sentry)  
+**X1 — First external org connected & running** (onboarding milestone)
+
+---
+
+## How to write a new unit spec
+
+1. Pick a unit from [unit-catalog.md](docs/roadmap/unit-catalog.md)
+2. Create `docs/constitution/specs/<phase-or-track>/<NN-slug>/` matching the unit's name
+3. Write `spec-plan.md` following the template at [phase-0/01/spec-plan.md](docs/constitution/specs/phase-0/01-guinea-pig-repo/spec-plan.md)
+4. Follow Mode A (§2.2 in CLAUDE.md) to close decisions and write `tasks/` files
+5. Update [specs/README.md](docs/constitution/specs/README.md) and [unit-catalog.md](docs/roadmap/unit-catalog.md) with the new spec
 
 ---
 
@@ -186,12 +112,17 @@ Refer to CLAUDE.md and runbook.md. Run phase-4/02, task 01.
 
 One spec per session · never commit or push unasked · never add tests unasked · seam change means
 stop and write an ADR · a closed decision is not a choice · every session appends to
-`docs/status/<phase>-implementation-log.md` and closes its docs loop before ending.
+`docs/status/<phase>-implementation-log.md` (or a new stream ledger for catalog units) and closes its docs loop before ending.
 
-Test baseline as of 2026-08-23: `uv run pytest` → **81 passed**.
+Test baseline as of 2026-08-29: `uv run pytest` → **81 passed** (unchanged).
+
+---
 
 ## Stop the session if
 
-It writes code in a Mode A session · it offers a settled decision as a fork · it reports a checkpoint
-done without showing the command output · it ends with code written but no log entry · it wanders
-into a second spec.
+- It writes code in a Mode A session
+- It offers a settled decision as a fork
+- It reports a checkpoint done without showing the command output
+- It ends with code written but no log entry
+- It wanders into a second spec
+- A task file's Evaluation Criteria cannot be verified (note which, why, and stop)

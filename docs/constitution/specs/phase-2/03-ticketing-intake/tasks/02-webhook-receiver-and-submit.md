@@ -12,7 +12,7 @@ Per Verified Decision D2, the trigger is a **named work-item status transition**
 "Ready for Spec" state, or whatever equivalent state the connected board is configured with —
 make the state name a config value, not a hardcoded string, since different ADO projects name
 their states differently; do not build a label- or comment-based trigger). Per D4 and
-[ADR 0024](../../../../decisions/0024-ticketing-webhook-is-first-auto-submitter-to-job-queue.md),
+[ADR 0024](../../../../../decisions/0024-ticketing-webhook-is-first-auto-submitter-to-job-queue.md),
 this receiver enqueues; it never calls Feature Planning inline.
 
 ---

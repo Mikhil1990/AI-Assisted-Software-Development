@@ -8,7 +8,7 @@
 ## ⚠️ Before you start
 
 Per Verified Decision 6, this ships as a **manual `agent-cli` action**, standalone — do not wire
-it into [phase-4/03](../../phase-4/03-scheduled-audit-runner/spec-plan.md)'s scheduler in this
+it into [phase-4/03](../../../phase-4/03-scheduled-audit-runner/spec-plan.md)'s scheduler in this
 task. It only needs to be `enqueue_job`-able by name; the scheduler wiring is that spec's own
 work once its remaining tasks land.
 
@@ -34,7 +34,7 @@ capped findings, never the full map or repository, to the LLM.
    exists to satisfy (Verified Decisions 1, 4, 5).
 4. Add the `audit_reports` table from the spec's **Data Changes** section via an Alembic
    revision (this repo's schema-change mechanism per
-   [ADR 0019](../../../../decisions/0019-alembic-is-the-schema-change-mechanism-for-both-backends.md)
+   [ADR 0019](../../../../../decisions/0019-alembic-is-the-schema-change-mechanism-for-both-backends.md)
    — not raw `CREATE TABLE IF NOT EXISTS`; the spec's SQL block predates that ADR). Model the
    revision on `0012_schedules` (`agent_monitoring/migrations/versions/`), and add matching
    query helpers to both `agent_monitoring/db_sqlite.py` and `db_postgres.py`.

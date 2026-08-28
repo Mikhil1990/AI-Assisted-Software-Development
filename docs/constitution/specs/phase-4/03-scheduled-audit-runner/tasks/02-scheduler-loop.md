@@ -9,7 +9,7 @@
 
 Per Verified Decision 1, the scheduler is a `threading.Thread` daemon bound to the same FastAPI
 `lifespan` that already starts/stops `JobWorkerPool` — no cloud timer trigger, no new process.
-This mirrors [ADR 0023](../../../../decisions/0023-digest-scheduler-is-a-thread-in-the-existing-process.md)'s
+This mirrors [ADR 0023](../../../../../decisions/0023-digest-scheduler-is-a-thread-in-the-existing-process.md)'s
 digest scheduler exactly; read that ADR before writing `SchedulerLoop` — same `_stop_event` +
 sleep-loop shape, same lifespan-binding pattern in `agent_monitoring/api.py`.
 
@@ -18,7 +18,7 @@ Per Verified Decision 2, catch-up after downtime is **skip to the next future sl
 slots. Do not implement fire-once-on-restart logic.
 
 Per Verified Decision 5, `croniter` is approved — add it to `pyproject.toml`'s `monitoring`
-extra (alongside `alembic`, per [ADR 0019](../../../../decisions/0019-alembic-is-the-schema-change-mechanism-for-both-backends.md)
+extra (alongside `alembic`, per [ADR 0019](../../../../../decisions/0019-alembic-is-the-schema-change-mechanism-for-both-backends.md)
 point 6, which sets the precedent for where scheduler-only dependencies belong).
 
 ---

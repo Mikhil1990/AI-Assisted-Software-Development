@@ -38,7 +38,7 @@ context UI), step 7 (review/correct a digest) — `tasks/02`.
   - **D5 — only Product Understanding will ever consume digests** — this task does not touch
     `product_understanding.py` at all (that's `tasks/02` step 5); just be aware the digest template
     (Step 3) is being written for that one consumer, not a general-purpose report.
-- **Schema changes go through Alembic**, per [ADR 0019](../../../../decisions/0019-alembic-is-the-schema-change-mechanism-for-both-backends.md).
+- **Schema changes go through Alembic**, per [ADR 0019](../../../../../decisions/0019-alembic-is-the-schema-change-mechanism-for-both-backends.md).
   Follow `agent_monitoring/migrations/versions/0005_actor_attribution.py`'s pattern: one new
   revision file (next number after `0009_notification_preferences.py`, i.e.
   `0010_sessions.py`), `op.create_table`, a real `downgrade()`. Both backends come from the same
@@ -144,7 +144,7 @@ context UI), step 7 (review/correct a digest) — `tasks/02`.
 - `uv run pytest` passes with the same or higher count than the recorded baseline; no existing
   test regresses.
 - A fresh `alembic upgrade head` (clean SQLite file and a throwaway Postgres, per the verification
-  pattern [ADR 0007](../../../../decisions/0007-storage-backend-router.md) established) creates
+  pattern [ADR 0007](../../../../../decisions/0007-storage-backend-router.md) established) creates
   `sessions` and `session_runs` with the columns above, in both backends, from the same revision
   file. `alembic downgrade -1` then `upgrade head` again succeeds without error.
 - Opening a session, linking two runs, then calling `close_session` and `render_digest` on it

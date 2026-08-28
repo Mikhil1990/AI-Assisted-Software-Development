@@ -72,3 +72,25 @@ this ADR — both its route list and its § Per-persona view specification. Conc
   no-roles-in-v1 stance changes) is a new spec decision, not a reversal of this one — this ADR is about
   the shell's default state, not a permanent ban on persona-aware UI.
 - [vision/open-questions.md](../vision/open-questions.md) #19 is resolved by this ADR.
+
+## Amendment (2026-08-27) — same shell, but not every control is live for every user
+
+This ADR's "every user in an org sees the same shell in v1" is a statement about **navigation and
+information architecture**: the same four locations, in the same order, with the same content, for
+everyone. It was never a claim that every *control* on a screen is actionable by everyone.
+
+That distinction became load-bearing when
+[ADR 0022](0022-feature-dossier-ratification-narrows-r3-for-onboarding-first-run.md) built persona-gated
+ratification for the Feature Dossier flow: a user who has not claimed a dossier's Product Manager slot
+sees the section-03 gate — same screen, same data, R3's "anyone in the org has full access to viewing"
+intact — but cannot resolve it. That is the same asymmetry the pre-existing `code_correction_patch`
+gate already had between seeing a run and approving its patch; ADR 0022 only made the accountable
+party a *named persona* rather than an implicit one.
+
+**So: this ADR governs rendering; ADR 0022 governs who may act.** Neither reverses the other, and
+neither reopens R3 (no roles in v1) — persona↔human assignment in the dossier flow is self-service
+precisely because there is no role system to assign through. What would reverse this ADR is a screen
+whose *content or navigation* differs by persona; nothing has proposed one.
+
+Recorded because the two ADRs were read as contradictory in the 2026-08-27 vision review, and the
+reconciliation existed only as reasoning, not as text.

@@ -25,7 +25,7 @@ Every document lives in a folder named for its volatility and audience — nothi
 | **[product/](product/hitl-decision-model.md)** | Who decides what, and where? | rarely | [HITL decision model](product/hitl-decision-model.md) |
 | **[decisions/](decisions/)** | Why is it like this? | append-only | [09 — ADR index](architecture/09-architecture-decisions.md) |
 | **[status/](status/current-implementation.md)** | What's true today? | weekly | [status/current-implementation.md](status/current-implementation.md) |
-| **[roadmap/](roadmap/implementation-plan.md)** | What's next? | per phase | [roadmap/implementation-plan.md](roadmap/implementation-plan.md) |
+| **[roadmap/](roadmap/unit-catalog.md)** | What's next? | per unit | **[roadmap/unit-catalog.md](roadmap/unit-catalog.md)** — the flat catalog of independent units that replaced the phases ([ADR 0041](decisions/0041-phases-are-replaced-by-a-flat-catalog-of-independent-units.md)) |
 | **[constitution/specs/](constitution/specs/README.md)** | What was each feature meant to do, and what shipped? | per feature | [spec index — all phases](constitution/specs/README.md) |
 | **[vision/](vision/product-vision.md)** | Where does this end up? | rarely | [product-vision.md](vision/product-vision.md) — then [objective.md](vision/objective.md) (what it's made of) and [spec-ontology.md](vision/spec-ontology.md) (how intent is represented) |
 | **[diagrams/](diagrams/README.md)** | Show me. | with the code | [diagram index](diagrams/README.md) |
@@ -36,7 +36,7 @@ one topic can be opened without loading the whole ledger (2026-08-22):
 - **status/** → [direction-wedge](status/direction-wedge.md) · [connectors](status/connectors.md) · [backend-ui](status/backend-ui.md) · [plugin-packaging](status/plugin-packaging.md) · [spec-map-and-diagrams](status/spec-map-and-diagrams.md) · [not-built](status/not-built.md)
 - **status/ — session queue and per-stream ledgers** (2026-08-27, [CLAUDE.md §10](../CLAUDE.md)) → [backlog](status/backlog.md) · [frontend-ux](status/frontend-ux.md) · [agent-context](status/agent-context.md) · [deployment](status/deployment.md) · [stakeholder-sync](status/stakeholder-sync.md)
 - **status/ — per-phase implementation logs** → [phase-2](status/phase-2-implementation-log.md) · [phase-3](status/phase-3-implementation-log.md) · [phase-4](status/phase-4-implementation-log.md) · [phase-d](status/phase-d-implementation-log.md)
-- **roadmap/** → [phase 0](roadmap/phase-0-dev-sandbox.md) (+ [phase-0 flows](roadmap/phase-0-bootstrapping-flows.md)) · [phase B](roadmap/phase-b-monitoring-and-human-platform.md) · [phase C](roadmap/phase-c-docs-code-bridge.md) · [phase D](roadmap/phase-d-product-surfaces.md) · [phase 1](roadmap/phase-1-change-impact.md) · [phase 2](roadmap/phase-2-specs-and-codegen.md) · [phase 3](roadmap/phase-3-diagnostics.md) · [phase 4](roadmap/phase-4-audits.md)
+- **roadmap/** → **[unit catalog](roadmap/unit-catalog.md)** (current) · the per-phase files below are the **historical record** of what each phase set out to deliver, superseded as a plan 2026-08-28: [phase 0](roadmap/phase-0-dev-sandbox.md) (+ [phase-0 flows](roadmap/phase-0-bootstrapping-flows.md)) · [phase B](roadmap/phase-b-monitoring-and-human-platform.md) · [phase C](roadmap/phase-c-docs-code-bridge.md) · [phase D](roadmap/phase-d-product-surfaces.md) · [phase 1](roadmap/phase-1-change-impact.md) · [phase 2](roadmap/phase-2-specs-and-codegen.md) · [phase 3](roadmap/phase-3-diagnostics.md) · [phase 4](roadmap/phase-4-audits.md)
 
 ## By question
 
@@ -57,6 +57,9 @@ one topic can be opened without loading the whole ledger (2026-08-22):
 | What's known-broken or undecided | [11 — Risks & technical debt](architecture/11-risks-and-technical-debt.md) |
 | Which numbers we still owe | [10 — Quality requirements](architecture/10-quality-requirements.md) § Numbers still owed |
 | Why this platform exists at all — the thesis and the bet | [vision/product-vision.md](vision/product-vision.md) |
+| Which surface is *the product* | [ADR 0030](decisions/0030-hosted-web-app-is-the-product-plugin-is-a-support-surface.md) — the hosted web app; the plugin/CLI is its runtime |
+| What is actually sold, and why we don't bet on one coding tool | [ADR 0031](decisions/0031-the-org-connection-is-the-unit-plugins-are-tool-agnostic-means.md) — an org connection |
+| How anything signs in | [ADR 0032](decisions/0032-all-surfaces-authenticate-through-the-hosted-app.md) — through the hosted web app, always |
 | The long-term ~20-agent catalog | [vision/components/](vision/components/README.md) |
 | The persona-owned arc42 document layer the agents work inside, long-term | [vision/spec-ontology.md](vision/spec-ontology.md) |
 

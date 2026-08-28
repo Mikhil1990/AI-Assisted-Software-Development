@@ -510,10 +510,19 @@ upstream section moves, what is now ratified against a version that no longer ho
 capability an approval queue cannot provide.
 
 Formalized in [spec-ontology.md](spec-ontology.md), built on ISO/IEC/IEEE 42010 and arc42 rather than
-on a coding-tool artifact model. It names four gaps in this document's agent catalog: nothing drafts
-architecture sections (02, 04, 08, 09), nothing owns post-QA business validation or post-release
-go-to-market, and two personas the catalog implies but never names — Security / Compliance and
-SRE / Ops — are accountable for sections no current agent produces. Long-term framing, same status as
+on a coding-tool artifact model. It names **five** gaps in this document's agent catalog: nothing drafts
+architecture sections (02, 04, 08, 09); nothing owns post-QA business validation or post-release
+go-to-market; two personas the catalog implies but never names — Security / Compliance and
+SRE / Ops — are accountable for sections no current agent produces; and (added 2026-08-27,
+[ADR 0035](../decisions/0035-only-human-decisions-ratify-each-persona-has-a-decision-queue.md))
+**nothing triages a stalled decision queue.** Every agent above operates on repository artifacts; triage
+operates on people and pending decisions, which is a different shape. §3 *Agent Human Platform* names
+escalation as a platform responsibility, but no agent does it. Deliberately not created — the queue's
+visible behaviour (ageing, colour, urgency with a reason) is deterministic and needs no model;
+**assignment is an admin act, not an inference**
+([ADR 0037](../decisions/0037-persona-slots-are-admin-assigned-display-is-open-to-all.md)); and an
+uncovered or stalled slot already has a defined fallback
+([ADR 0038](../decisions/0038-persona-coverage-falls-back-to-paid-consultant-then-admin-enabled-auto.md)). Long-term framing, same status as
 the rest of this document — not the near-term build spec.
 
 ## Open questions and debate
