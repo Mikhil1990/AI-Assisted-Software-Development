@@ -280,7 +280,10 @@ client-side — no second backend query path).
 **Actor chain & attribution is built** ([phase-d/03 task 01](../../specs/phase-d/03-actor-chain-and-attribution/tasks/01-run-and-approval-attribution.md)):
 `runs.initiated_by`/`jobs.initiated_by`/`approvals.resolved_by` (revision `0005`). `identity.email`
 — previously always `None` regardless of `auth_source`, a gap found and fixed this session — is now
-populated in all three of `get_identity`'s branches via `db.get_user`. Chain depth is run → agent
+populated in both of `get_identity`'s branches via `db.get_user` (the third, `local`, branch was
+deleted by phase-b/12 — `auth_source` is now `"cookie" | "bearer"`; `get_identity` /
+`require_csrf_header` are module-level in `api.py`; `GET /api/me` no longer returns `auth_mode`).
+Chain depth is run → agent
 only (D3) — no `agent_core/` module was touched; `agent_core/cli.py`'s five `cmd_*` functions stamp
 `ContextBus.metadata["produced_by"]` themselves after each `ContextBus` field they compute.
 Attribution stays internal-only (D2) — no PR-comment/outward-artifact code path changed. `GET

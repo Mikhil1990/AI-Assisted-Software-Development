@@ -116,7 +116,6 @@ export interface OrgSummary {
 export interface Me {
   user_id: string | null;
   org_id: string;
-  auth_mode: "local" | "hosted";
   orgs: OrgSummary[];
 }
 

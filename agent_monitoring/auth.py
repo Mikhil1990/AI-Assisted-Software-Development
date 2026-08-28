@@ -1,22 +1,18 @@
-"""Auth boundary for the Agent Monitoring API (Phase D spec 01, task 02).
+"""Auth boundary for the Agent Monitoring API.
 
-Two postures in one codebase, made explicit rather than inferred (D11,
-spec-plan.md § "The two auth modes"):
+There is exactly one posture: every `/api/*` request authenticates through the
+hosted identity boundary ([ADR 0032](../docs/decisions/0032-all-surfaces-authenticate-through-the-hosted-app.md)).
+The former `AGENT_MONITORING_AUTH_MODE=local` no-login path — where every request
+silently resolved a synthetic identity in a pre-existing default org — was retired
+outright (phase-b/12, VD1). It was **not** renamed: there is no configuration value
+that serves `/api/*` without a credential. Tests inject a synthetic `Identity`
+through `app.dependency_overrides`, which is test scaffolding, not a runtime mode.
 
-- `local` (default): no OIDC configuration required, `/api/*` never 401s, every
-  request resolves a synthetic local identity in the pre-existing default org
-  (`id="local"`, created by migration 0003). This preserves today's no-login
-  behaviour for `agent-cli` on a developer machine (ADR 0016).
-- `hosted`: OIDC issuer/client id/client secret are required at process start —
-  the app refuses to boot without them, rather than silently behaving like
-  `local`. Every `/api/*` route requires a session cookie or bearer PAT.
-
-`load_auth_config()` reads `AGENT_MONITORING_AUTH_MODE` once, through the same
-layered config (`config/local.json` -> env var) `agent_core/cli_config.py`
-uses for the LLM engine, and is cached for the lifetime of the process — the
-auth dependency in `agent_monitoring/api.py` always consults this cached
-value, never re-reads config, and never infers the mode from whether OIDC
-settings happen to be present.
+OIDC issuer/client id/client secret and a session-signing secret are required at
+process start — the app refuses to boot without them rather than serving
+unauthenticated. `load_auth_config()` reads them once, through the same layered
+config (`config/local.json` -> env var) `agent_core/cli_config.py` uses for the
+LLM engine, and is cached for the lifetime of the process.
 
 The client secret and the session-signing secret resolve through the existing
 `agent_core/secrets.py::SecretResolver` (`default_resolver()`), never a new
@@ -44,26 +40,17 @@ CSRF_COOKIE_NAME = "agent_platform_csrf"
 SESSION_TTL_SECONDS = 8 * 3600
 API_TOKEN_PREFIX = "agtp_"
 
-# The synthetic identity every request resolves to in `local` mode. `LOCAL_ORG_ID`
-# matches the default org migration 0003 always creates (`orgs.id = "local"`,
-# the pre-existing `tenant_id` value); `LOCAL_USER_ID` is a `users` row created
-# lazily on first use so api_tokens' `user_id` foreign key stays satisfiable even
-# in local mode (see `ensure_local_identity`).
-LOCAL_ORG_ID = "local"
-LOCAL_USER_ID = "local"
-
 
 class AuthConfigError(RuntimeError):
-    """Raised at startup when `hosted` mode is selected without complete OIDC config."""
+    """Raised at startup when the OIDC / session-secret configuration is incomplete."""
 
 
 @dataclass
 class AuthConfig:
-    mode: str  # "local" | "hosted"
-    oidc_issuer: Optional[str] = None
-    oidc_client_id: Optional[str] = None
-    oidc_client_secret: Optional[str] = None
-    session_secret: str = ""
+    oidc_issuer: str
+    oidc_client_id: str
+    oidc_client_secret: str
+    session_secret: str
 
 
 @dataclass
@@ -75,7 +62,7 @@ class Identity:
     org_id: str
     user_id: Optional[str]
     email: Optional[str]
-    auth_source: str  # "local" | "cookie" | "bearer"
+    auth_source: str  # "cookie" | "bearer"
     csrf: Optional[str] = None
 
 
@@ -99,46 +86,37 @@ def load_auth_config() -> AuthConfig:
     config_data = _load_layered_config(REPO_ROOT)
     resolver = default_resolver()
 
-    mode = (os.environ.get("AGENT_MONITORING_AUTH_MODE") or config_data.get("mode") or "local").strip().lower()
-    if mode not in ("local", "hosted"):
-        raise AuthConfigError(f"Unknown AGENT_MONITORING_AUTH_MODE={mode!r} (expected 'local' or 'hosted')")
-
     oidc_data = config_data.get("oidc", {}) or {}
     oidc_issuer = os.environ.get("AGENT_MONITORING_OIDC_ISSUER") or oidc_data.get("issuer")
     oidc_client_id = os.environ.get("AGENT_MONITORING_OIDC_CLIENT_ID") or oidc_data.get("client_id")
     oidc_client_secret = resolver.resolve("oidc_client_secret", env_var="AGENT_MONITORING_OIDC_CLIENT_SECRET")
     session_secret = resolver.resolve("session_secret", env_var="AGENT_MONITORING_SESSION_SECRET")
 
-    if mode == "hosted":
-        missing = [
-            name
-            for name, value in (
-                ("AGENT_MONITORING_OIDC_ISSUER", oidc_issuer),
-                ("AGENT_MONITORING_OIDC_CLIENT_ID", oidc_client_id),
-                ("AGENT_MONITORING_OIDC_CLIENT_SECRET", oidc_client_secret),
-                ("AGENT_MONITORING_SESSION_SECRET", session_secret),
-            )
-            if not value
-        ]
-        if missing:
-            raise AuthConfigError(
-                "AGENT_MONITORING_AUTH_MODE=hosted requires OIDC issuer/client id/client "
-                f"secret and a session-signing secret. Missing: {', '.join(missing)}. "
-                "Refusing to boot rather than falling back to local mode (ADR 0016/D11)."
-            )
-        if len(session_secret) < 32:
-            raise AuthConfigError(
-                "AGENT_MONITORING_SESSION_SECRET is shorter than the 32-byte minimum "
-                "recommended for HMAC-SHA256 (RFC 7518 § 3.2) — generate one with e.g. "
-                "`openssl rand -base64 32` rather than boot with a weak signing key."
-            )
-    else:
-        # local mode never issues a real session, but generating a per-process
-        # placeholder means jwt.encode/decode never see an empty key if exercised.
-        session_secret = session_secret or _secrets.token_urlsafe(32)
+    missing = [
+        name
+        for name, value in (
+            ("AGENT_MONITORING_OIDC_ISSUER", oidc_issuer),
+            ("AGENT_MONITORING_OIDC_CLIENT_ID", oidc_client_id),
+            ("AGENT_MONITORING_OIDC_CLIENT_SECRET", oidc_client_secret),
+            ("AGENT_MONITORING_SESSION_SECRET", session_secret),
+        )
+        if not value
+    ]
+    if missing:
+        raise AuthConfigError(
+            "The monitoring API authenticates every /api/* request through the hosted "
+            "identity boundary (ADR 0032). It requires an OIDC issuer/client id/client "
+            f"secret and a session-signing secret. Missing: {', '.join(missing)}. "
+            "Refusing to boot rather than serving unauthenticated."
+        )
+    if len(session_secret) < 32:
+        raise AuthConfigError(
+            "AGENT_MONITORING_SESSION_SECRET is shorter than the 32-byte minimum "
+            "recommended for HMAC-SHA256 (RFC 7518 § 3.2) — generate one with e.g. "
+            "`openssl rand -base64 32` rather than boot with a weak signing key."
+        )
 
     return AuthConfig(
-        mode=mode,
         oidc_issuer=oidc_issuer,
         oidc_client_id=oidc_client_id,
         oidc_client_secret=oidc_client_secret,
@@ -189,19 +167,3 @@ def generate_api_token() -> "tuple[str, str, str]":
 
 def new_csrf_token() -> str:
     return _secrets.token_urlsafe(24)
-
-
-# --- Local-mode bootstrap ----------------------------------------------------
-
-def ensure_local_identity(conn) -> None:
-    """Idempotently ensure the synthetic local user exists and is a member of
-    the default org. The default org itself (`id="local"`) is guaranteed to
-    exist at Alembic head — migration 0003 creates it unconditionally — so
-    only the user row and membership are created here, lazily, the first time
-    `local` mode needs to satisfy `api_tokens.user_id`'s foreign key (e.g.
-    minting a PAT locally). Every other local-mode request never touches this."""
-    from agent_monitoring import db
-
-    if db.get_user(conn, LOCAL_USER_ID) is None:
-        db.create_user(conn, LOCAL_USER_ID, email="local@localhost", oidc_subject=None, display_name="Local")
-    db.add_org_member(conn, LOCAL_ORG_ID, LOCAL_USER_ID)

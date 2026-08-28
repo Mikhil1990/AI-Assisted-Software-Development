@@ -119,14 +119,12 @@ export default function Nav() {
             {theme === "light" ? <Moon size={14} /> : <Sun size={14} />}
           </button>
         </div>
-        {identity.auth_mode === "hosted" && (
-          <div className="sidebar-user">
-            <span className="user-email">{identity.user_id ?? "signed in"}</span>
-            <button onClick={handleSignOut} title="Sign out" aria-label="Sign out">
-              <LogOut size={14} />
-            </button>
-          </div>
-        )}
+        <div className="sidebar-user">
+          <span className="user-email">{identity.user_id ?? "signed in"}</span>
+          <button onClick={handleSignOut} title="Sign out" aria-label="Sign out">
+            <LogOut size={14} />
+          </button>
+        </div>
       </div>
     </nav>
   );

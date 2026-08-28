@@ -37,3 +37,63 @@ A Mode A decision session closed unit P1 and wrote
   `tenant_id="local"`. Post-cutover, real users in personal orgs won't see that history. `tasks/03`
   records whether a one-off backfill to a named org is wanted or the history is written off.
 - Not yet done: Auth0 account/tenant creation (a billing decision — `tasks/02` Before-you-start #1).
+
+### 2026-08-29 (later session) — Unit P1 task 01 built (Mode B): `local` auth mode deleted
+
+`AGENT_MONITORING_AUTH_MODE=local` is gone from the code. `agent_monitoring/auth.py` now requires
+OIDC issuer/client id/secret + a ≥32-byte session secret unconditionally and **refuses to boot
+without them** (verified: `AuthConfigError` raised with all four unset). `get_identity` /
+`require_csrf_header` hoisted to module scope in `api.py`; fail-closed 503 on a credential-verification
+DB error ([ADR 0042](../decisions/0042-credential-verification-is-local-degraded-mode-fails-closed.md)).
+SPA drops every `auth_mode` read. Tests: 122 → 126 (`+4` auth-boundary tests in
+`tests/agent_monitoring/test_auth_boundary.py`, no dependency override; the rest of the monitoring
+suite moved onto a `dependency_overrides[get_identity]` fixture in `tests/agent_monitoring/conftest.py`).
+Frontend `tsc --noEmit` + `npm run build` pass.
+
+- **`app.vyomgrid.com` is untouched** — still the pre-cutover build with `AGENT_MONITORING_AUTH_MODE=local`
+  in `infra/dashboard/main.bicep` (~L130). It will **break on the next deploy of this code** until
+  OIDC config is set. Do not deploy `main` to that App Service before `tasks/02`+`tasks/03`.
+- **Next:** `tasks/02` — needs an Auth0 account first (billing decision, still open).
+- Full detail: [phase-b-implementation-log.md](phase-b-implementation-log.md).
+
+### 2026-08-29 (later session) — Unit P1 task 02 built (Mode B): Auth0 provisioned, OIDC config wired
+
+The user created the Auth0 tenant `vyomgrid` (EU, issuer `https://vyomgrid.eu.auth0.com/`) with two
+Regular Web Applications — `vyomgrid-prod` (client id `9Vq7FcTtwJ0ndzu2x4df5MLCJq5ZrGYN`, callback
+`https://app.vyomgrid.com/auth/callback`) and `vyomgrid-local` (client id
+`z846Yt2RPuRWh4mem27KLekeL1cgegsP`, callback `http://localhost:8000/auth/callback`). Free tier, $0.
+
+- **`infra/dashboard/main.bicep`**: `oidcIssuer` / `oidcClientId` param defaults repointed from the
+  Entra ID login app to Auth0 `vyomgrid-prod`. The OIDC param plumbing, App Service settings, and
+  Key Vault references (`oidc-client-secret`, `session-secret`) **already existed** — a prior deploy
+  session (commit `e983889`, ~2026-08-26) had already converted the bicep to `AGENT_MONITORING_AUTH_MODE=hosted`
+  with full Entra OIDC wiring. The P1 spec + the task-01 ledger entries above (written 2026-08-29
+  from a stale reading) say the bicep still sets `…=local` at ~L130 — **it does not; it sets
+  `hosted`**. `tasks/03` still owns removing that now-inert `AGENT_MONITORING_AUTH_MODE` line and the
+  live deploy.
+- **Prod Key Vault secrets are NOT yet populated** — `oidc-client-secret` / `session-secret` in
+  `vyomgriddashboardkv` still hold the Entra-era values (or none). `tasks/03` sets them at deploy
+  time. `app.vyomgrid.com` remains untouched — do not deploy `main` there before `tasks/03`.
+- **Local config**: `config/local.json` `auth.oidc` block (issuer + `vyomgrid-local` client id);
+  `config/config.example.json` gets a documented `auth` block; client + session secrets are env
+  vars (`AGENT_MONITORING_OIDC_CLIENT_SECRET`, `AGENT_MONITORING_SESSION_SECRET`). Session secret
+  generated with `openssl rand -base64 32`. How-to: `local-dev-auth.md` in the spec dir.
+- **Verified locally**: OIDC discovery doc resolves; `agent_monitoring.api.create_app` boots with
+  the dev config; `GET /auth/login` → 302 to `https://vyomgrid.eu.auth0.com/authorize` with
+  authorization-code + PKCE S256 and the local client id; `GET /api/me` unauthenticated → 401;
+  `uv run pytest` still 126. **Full round trip verified in a browser** against `vyomgrid-local`:
+  Auth0 login → session cookie → `/api/me` returns `{user_id, org_id, orgs}` (no `auth_mode`),
+  personal org auto-created on first sign-in, returning user matched on `sub` (same `user_id`, no
+  duplicate).
+- **Next:** `tasks/03` — live cutover (deploy the build to `app.vyomgrid.com`, populate Key Vault,
+  drop `AGENT_MONITORING_AUTH_MODE` from bicep, verify prod sign-in + PAT + 401).
+
+### 2026-08-29 (decision only) — `tenant_id="local"` history: backfill to `vyomgrid-prod`
+
+The open sub-item above is closed. The user decided the pre-cutover `tenant_id="local"`
+runs/jobs/approvals are **backfilled to the `vyomgrid-prod` org** during `tasks/03` — a one-off
+reassignment of the `orgs.id="local"` rows to the real production org id, so the history stays
+visible in the connected-org view. Not orphaned, not deleted. Recorded as **VD8** in the P1 spec
+plan; `tasks/03` gained a step 10b for the backfill (capture per-table row counts) and its
+Before-you-start #4 / last eval criterion updated. The `orgs.id="local"` seed row stays in place.
+No code changed this session.

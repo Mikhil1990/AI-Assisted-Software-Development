@@ -8,12 +8,18 @@ The **product** is the hosted web app ([ADR 0030](../decisions/0030-hosted-web-a
 the **execution** is always local, because [ADR 0015](../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md)
 forbids the hosted app from running agents on its own compute against a durable clone. `agent-cli`
 (Python) plus the Claude Code plugin (`claude_plugin/`, six skills) run on a developer's machine or in
-customer CI, and that path also still works entirely standalone — no cloud deployment and no login
-required. The dashboard (`agent-cli serve`) binds to `127.0.0.1` only and runs in
-`AGENT_MONITORING_AUTH_MODE=local` (the default) — no login, every request resolves the pre-existing
-default org. A `hosted` mode with a real OIDC session/PAT boundary exists (`agent_monitoring/auth.py`,
-see [02-constraints.md](02-constraints.md)) for a non-local deployment; it is not what a fresh local
-checkout runs by default, though a hosted instance is now live — see the next section.
+customer CI. The `agent-cli` execution path (`impact` / `correct` / …) still works standalone — it
+writes run history through the direct-DB path, not `/api/*`. **The dashboard (`agent-cli serve`) no
+longer has a no-login mode** — phase-b/12 deleted `AGENT_MONITORING_AUTH_MODE=local`; `create_app`
+now refuses to boot without an OIDC issuer/client id/secret and a ≥32-byte session secret
+(`agent_monitoring/auth.py`, see [02-constraints.md](02-constraints.md)). Running the dashboard
+locally means pointing it at an OIDC provider. phase-b/12 **task 02** (2026-08-29) stood up the Auth0
+tenant `vyomgrid` (EU) and repointed `infra/dashboard/main.bicep`'s OIDC defaults + `config/*.json` at
+it ([ADR 0043](../decisions/0043-auth0-is-the-identity-provider-for-the-hosted-deployment.md)); see
+[local-dev-auth.md](../constitution/specs/phase-b/12-retire-anonymous-local-path/local-dev-auth.md) to
+run the dashboard locally against the Auth0 dev application. `app.vyomgrid.com` still runs the
+pre-cutover build — see the next section — until **task 03** deploys the new build and populates the
+Key Vault secrets.
 
 ```
 Developer's machine / CI runner
@@ -48,10 +54,13 @@ managed Postgres for this target), and phase-d/01's org-scoped multi-tenancy.
   no long-lived Azure secret stored in GitHub.
 - **Persistence**: SQLite file at `/home/data/agent_monitoring.db` — App Service's `/home` mount
   survives restarts and redeploys; anywhere else on the container filesystem does not.
-- **Identity provider**: Entra ID app `VyomGrid Dashboard` (single-tenant, redirect URI
-  `https://app.vyomgrid.com/auth/callback`), generic OIDC per `agent_monitoring/auth.py` (issuer +
-  client id/secret, scope `openid email profile`). The `email` optional claim is explicitly
-  enabled on the app registration — Entra ID does not include it by default.
+- **Identity provider**: Auth0 tenant `vyomgrid` (EU region, issuer `https://vyomgrid.eu.auth0.com/`),
+  application `vyomgrid-prod` (Regular Web Application, callback `https://app.vyomgrid.com/auth/callback`,
+  logout `https://app.vyomgrid.com/`), generic OIDC per `agent_monitoring/auth.py` (issuer + client
+  id/secret, scope `openid email profile`, PKCE S256) — [ADR 0043](../decisions/0043-auth0-is-the-identity-provider-for-the-hosted-deployment.md).
+  A second application `vyomgrid-local` (callback `http://localhost:8000/auth/callback`) covers local
+  development. No code names Auth0; it is the configured OIDC value only. *(Pre-cutover this was the
+  Entra ID app `VyomGrid Dashboard`, appId `2c093197-…`; task 03 completes the switch.)*
 - **Health probe**: `GET /healthz` (`agent_monitoring/api.py`) — plain `{"status": "ok"}`, no
   auth/DB dependency, added specifically because `/` 302-redirects to `/app` and 404s until the
   SPA is built, which a platform health check can't use.
@@ -67,7 +76,7 @@ managed Postgres for this target), and phase-d/01's org-scoped multi-tenancy.
   reference; values are never committed or logged:
   | Secret name | Purpose | Consumed by |
   |---|---|---|
-  | `oidc-client-secret` | Entra ID app's client secret for the OIDC authorization-code flow | App Service setting `AGENT_MONITORING_OIDC_CLIENT_SECRET`, via `@Microsoft.KeyVault(...)` reference |
+  | `oidc-client-secret` | Auth0 `vyomgrid-prod` application's client secret for the OIDC authorization-code flow (populated at task 03 deploy) | App Service setting `AGENT_MONITORING_OIDC_CLIENT_SECRET`, via `@Microsoft.KeyVault(...)` reference |
   | `session-secret` | Signs the long-lived session cookie (`agent_monitoring/auth.py`); generated once via `openssl rand -base64 32`, ≥32 bytes per `auth.py`'s boot check | App Service setting `AGENT_MONITORING_SESSION_SECRET` |
 
   The App Service's system-assigned managed identity holds `get`/`list` access; no other
@@ -85,16 +94,17 @@ managed Postgres for this target), and phase-d/01's org-scoped multi-tenancy.
 - **DNS**: `vyomgrid.com` is *not* on Azure DNS — it's managed at the registrar (Hostinger).
   `app.vyomgrid.com` is a CNAME to `vyomgrid-dashboard.azurewebsites.net`, verified by a TXT
   record at `asuid.app.vyomgrid.com`, with the App Service's free managed certificate for TLS.
-- **Cost**: ~$14–17/month (B1 plan ~$13, Key Vault ~$1, App Insights ~$0–3; the Entra ID app and
-  public GHCR image are both $0).
+- **Cost**: ~$14–17/month (B1 plan ~$13, Key Vault ~$1, App Insights ~$0–3; the Auth0 free tier,
+  the CI/CD Entra ID app and the public GHCR image are all $0).
 - **Non-secret identifiers** (not secrets, but not discoverable by reading code — recorded here so
   a future session doesn't have to re-run `az` to find them):
 
   | Identifier | Value | Where it's used |
   |---|---|---|
-  | Azure tenant ID | `749804a2-0e3b-4948-9a96-f692566fc8cb` | `infra/dashboard/main.bicep`'s `oidcIssuer` default; GitHub secret `AZURE_TENANT_ID` |
+  | Azure tenant ID | `749804a2-0e3b-4948-9a96-f692566fc8cb` | GitHub secret `AZURE_TENANT_ID` (no longer the `oidcIssuer` default — that is now Auth0) |
   | Azure subscription ID | `bad15a45-0303-4974-8c5c-560b6071d1e4` | GitHub secret `AZURE_SUBSCRIPTION_ID`; scope for the deploy identity's role assignment |
-  | Entra ID app — `VyomGrid Dashboard` (OIDC login) | appId `2c093197-5041-437e-9a06-444001c6749a` | `infra/dashboard/main.bicep`'s `oidcClientId` default; has a client secret (Key Vault `oidc-client-secret`) and the `email` optional claim set |
+  | Auth0 tenant `vyomgrid` (EU) — OIDC login ([ADR 0043](../decisions/0043-auth0-is-the-identity-provider-for-the-hosted-deployment.md)) | issuer `https://vyomgrid.eu.auth0.com/`; prod client id `9Vq7FcTtwJ0ndzu2x4df5MLCJq5ZrGYN` (app `vyomgrid-prod`), local-dev client id `z846Yt2RPuRWh4mem27KLekeL1cgegsP` (app `vyomgrid-local`) | `infra/dashboard/main.bicep`'s `oidcIssuer`/`oidcClientId` defaults (prod); `config/local.json` (local-dev). Client secrets in Key Vault `oidc-client-secret` (prod) / env `AGENT_MONITORING_OIDC_CLIENT_SECRET` (local) |
+  | Entra ID app — `VyomGrid Dashboard` (former OIDC login, pre-cutover) | appId `2c093197-5041-437e-9a06-444001c6749a` | Superseded by Auth0 for login; retained in the directory until task 03 cutover is verified |
   | Entra ID app — `vyomgrid-dashboard-deploy` (CI/CD identity) | appId `792a5823-72b6-42e5-a88a-38cf9df556e2` | GitHub secret `AZURE_CLIENT_ID`; passwordless — trusts `repo:Mikhil1990/AI-Assisted-Software-Development:ref:refs/heads/main` via a federated credential, Contributor on `rg-vyomgrid-prod` only |
 
 ## First external-tester target — GCP + Supabase

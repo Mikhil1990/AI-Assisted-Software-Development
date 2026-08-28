@@ -220,11 +220,11 @@ Status legend: ✅ implemented & runnable · ⚠️ code-complete, needs live en
 | | |
 |---|---|
 | **Invoked by** | Every `/api/*` route, `/`/`/runs/{id}`/`/approvals`/`/ui/approvals/*` (via `get_identity`); `/auth/login`\|`/callback`\|`/logout` |
-| **Core** | `agent_monitoring/auth.py` — `load_auth_config`, `Identity`, session JWT + PAT helpers, `ensure_local_identity`; OIDC client wired in `agent_monitoring/api.py::create_app` (`authlib`) |
-| **Mechanism** | `AGENT_MONITORING_AUTH_MODE=local` (default, no login) \| `hosted` (OIDC session cookie or bearer PAT required; refuses to boot without OIDC config + a ≥32-byte session secret) — [ADR 0016](../../../decisions/0016-local-first-path-stays-independent-of-hosted-accounts.md), [ADR 0020](../../../decisions/0020-web-session-is-a-cookie-ide-uses-a-revocable-pat.md) |
+| **Core** | `agent_monitoring/auth.py` — `load_auth_config`, `Identity`, session JWT + PAT helpers; `get_identity` / `require_csrf_header` module-level in `agent_monitoring/api.py`; OIDC client wired in `api.py::create_app` (`authlib`) |
+| **Mechanism** | Every `/api/*` request needs an OIDC session cookie or a bearer PAT. OIDC config + a ≥32-byte session secret are unconditionally required — the app refuses to boot without them. No `local` / no-login mode (retired outright, phase-b/12) — [ADR 0032](../../../decisions/0032-all-surfaces-authenticate-through-the-hosted-app.md), [ADR 0042](../../../decisions/0042-credential-verification-is-local-degraded-mode-fails-closed.md) (fail-closed: an unverifiable credential → 503, never a resolved identity), [ADR 0020](../../../decisions/0020-web-session-is-a-cookie-ide-uses-a-revocable-pat.md) |
 | **Persists** | `users`, `orgs`, `org_members`, `platform_roles` (reserved, unread — [ADR 0017](../../../decisions/0017-platform-admin-boundary-reserved-not-built.md)), `api_tokens`, `repo_connections` |
-| **Docs** | [phase-d/01 spec-plan](../../specs/phase-d/01-accounts-orgs-and-repo-connections/spec-plan.md), [phase-d-implementation-log.md](../../../status/phase-d-implementation-log.md) |
-| **Gap** | ⬜ No sign-in/org/repo/token screens yet (task 03 — the SPA has no UI to drive this flow); no roles within an org (D6, deliberate) |
+| **Docs** | [phase-b/12 spec-plan](../../specs/phase-b/12-retire-anonymous-local-path/spec-plan.md), [phase-d/01 spec-plan](../../specs/phase-d/01-accounts-orgs-and-repo-connections/spec-plan.md), [phase-b-implementation-log.md](../../../status/phase-b-implementation-log.md) |
+| **Gap** | ⬜ `app.vyomgrid.com` still runs the pre-cutover build — Auth0 stand-up and the live cutover are phase-b/12 tasks 02–03; no roles within an org (D6, deliberate) |
 
 ## F17 — Agent registry & capability card ✅
 

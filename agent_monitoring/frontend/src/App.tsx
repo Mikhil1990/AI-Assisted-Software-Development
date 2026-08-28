@@ -74,9 +74,9 @@ function OrgShell({ me }: { me: Me }) {
 }
 
 export default function App() {
-  // Every page waits on the resolved identity before rendering (task 03 step 1) — the
-  // SPA never assumes a session exists just because it's `hosted` mode, and in `local`
-  // mode this always resolves (agent_monitoring/auth.py never 401s there).
+  // Every page waits on the resolved identity before rendering (task 03 step 1). Every
+  // `/api/*` request authenticates through the hosted boundary (phase-b/12); a request
+  // with no valid session cookie gets a 401 and the SPA renders <SignInScreen />.
   const [me, setMe] = useState<Me | null>(null);
   const [status, setStatus] = useState<BootStatus>("loading");
   const [bootError, setBootError] = useState<unknown>(null);

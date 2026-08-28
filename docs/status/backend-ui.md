@@ -424,3 +424,17 @@ transfer size and round trips, not measured as perceived load time. The `/api/me
 adoption path in particular is proven only by type-check and code reading, not by a browser run.
 `http20Enabled` takes effect on the next `main.bicep` deploy; setting it on the existing site
 also needs that deploy (or an `az webapp config set --http20-enabled true`).
+
+**2026-08-29 — `local` auth mode deleted (phase-b/12 task 01).** Every entry above that
+describes `AGENT_MONITORING_AUTH_MODE=local` as the default no-login mode is now stale: the
+`local` value is gone. `agent_monitoring/auth.py::load_auth_config` requires OIDC issuer/client
+id/secret and a ≥32-byte session secret **unconditionally** and refuses to boot without them;
+`Identity.auth_source` is now `"cookie" | "bearer"` only; `GET /api/me` no longer returns an
+`auth_mode` key and the SPA (`types.ts`, `Nav.tsx`, `Settings.tsx`, `App.tsx`) no longer reads
+it — org rename is always available to a signed-in user. `get_identity` / `require_csrf_header`
+are now module-level in `api.py` (the test suite injects a synthetic `Identity` via
+`app.dependency_overrides`; the auth boundary itself is covered by `tests/agent_monitoring/test_auth_boundary.py`,
+which mints a real PAT). Fail-closed per [ADR 0042](../decisions/0042-credential-verification-is-local-degraded-mode-fails-closed.md):
+a DB error while verifying a credential returns `503`, never a resolved identity. `app.vyomgrid.com`
+is unchanged — the live cutover to Auth0 is tasks 02–03. Test count 122 → 126. Full detail:
+[phase-b-implementation-log.md](phase-b-implementation-log.md).

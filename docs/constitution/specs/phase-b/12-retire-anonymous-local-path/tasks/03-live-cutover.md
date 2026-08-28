@@ -18,11 +18,11 @@
    build.
 3. **Have a rollback plan.** The previous container revision (with `AGENT_MONITORING_AUTH_MODE=local`)
    is the rollback. Know how to swap back before you start.
-4. **Existing data.** `app.vyomgrid.com` has been running in `local` mode, so all existing runs /
-   jobs / approvals carry `tenant_id="local"`. After cutover, real users land in their own personal
-   orgs and will **not** see that history. Decide with the user whether that history matters — if it
-   does, a one-off backfill assigning `orgs.id="local"` rows to a named real org is a follow-up, not
-   part of this task. Note the decision in the status entry.
+4. **Existing data — decided (VD8).** `app.vyomgrid.com` has been running in `local` mode, so all
+   existing runs / jobs / approvals carry `tenant_id="local"`. **This task backfills them to the
+   `vyomgrid-prod` org**: a one-off assignment of the `orgs.id="local"` rows to the real production
+   org id so the history stays visible in the connected-org view. Not orphaned, not deleted. Do the
+   backfill as part of the cutover and record row counts in the status entry.
 
 ---
 
@@ -36,6 +36,11 @@
       live App Service settings.
     - Deploy the task-01 build.
     - Confirm the process booted (it will not, if config is incomplete — that is the safety net).
+
+10b. **Backfill `tenant_id="local"` history (VD8).** Once signed in and the real `vyomgrid-prod` org
+    id is known, run a one-off `UPDATE` reassigning the `orgs.id="local"` runs / jobs / approvals
+    rows to that org id. Capture per-table row counts for the status entry. Leave the `orgs.id="local"`
+    seed row itself in place (harmless once the `local` branch is gone).
 
 11. **Verify production.**
     - Anonymous `curl -s -o /dev/null -w '%{http_code}' https://app.vyomgrid.com/api/runs` → `401`.
@@ -71,7 +76,7 @@
 - [ ] The App Service has no `AGENT_MONITORING_AUTH_MODE=local` setting
 - [ ] A deliberately incomplete config causes a **failed deploy**, not an unauthenticated site (verify in a staging slot if available, else reason about it from `load_auth_config`)
 - [ ] `runbook.md` and `docs/architecture/07-deployment-view.md` reflect the shipped state
-- [ ] The `tenant_id="local"` history question is recorded (backfill or accept), with the user's call
+- [ ] `tenant_id="local"` rows backfilled to the `vyomgrid-prod` org (VD8); per-table row counts in the status entry
 
 ---
 

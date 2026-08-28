@@ -32,5 +32,12 @@
     "binary": "codebase-memory-mcp",
     "map_path": "codebase-map.json",
     "index_mode": "fast"
+  },
+  "auth": {
+    "_comment": "Monitoring API auth boundary (agent_monitoring/auth.py::load_auth_config). Every /api/* request authenticates through the hosted OIDC identity boundary (ADR 0032); the app refuses to boot without all four values. issuer + client_id are non-secret and may live here or in AGENT_MONITORING_OIDC_ISSUER / AGENT_MONITORING_OIDC_CLIENT_ID. The client secret and a >=32-byte session-signing secret are NOT read from this file — set AGENT_MONITORING_OIDC_CLIENT_SECRET and AGENT_MONITORING_SESSION_SECRET (env / Vault / cloud secret store via agent_core/secrets.py). Generate the session secret with `openssl rand -base64 32`. For local dev, register an Auth0 Regular Web Application with callback http://localhost:8000/auth/callback and use its client_id here.",
+    "oidc": {
+      "issuer": "https://YOUR_TENANT.eu.auth0.com/",
+      "client_id": "YOUR_AUTH0_LOCAL_DEV_CLIENT_ID"
+    }
   }
 }

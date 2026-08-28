@@ -1,19 +1,14 @@
 from pathlib import Path
 
-import pytest
 from fastapi.testclient import TestClient
 
 from agent_monitoring import api, db
 from agent_monitoring.history import AgentRunRecord
 
+from .conftest import SEED_CSRF, override_identity, seed_identity_member
 
-@pytest.fixture
-def client(tmp_path: Path, monkeypatch):
-    db_path = tmp_path / "monitoring.db"
-    # gh calls must never hit the network in tests.
-    monkeypatch.setattr(api, "_run_gh", lambda args: (0, "", ""))
-    app = api.create_app(db_path=db_path)
-    return TestClient(app), db_path
+# `client` is defined in conftest.py — it seeds a member identity and overrides the
+# auth dependencies (phase-b/12: there is no unauthenticated path any more).
 
 
 def _seed_run(db_path: Path, run_id="run-1", action="correct", status="succeeded") -> None:
@@ -119,7 +114,9 @@ def test_api_reject_with_reason_updates_status(client):
     finally:
         conn.close()
 
-    resp = test_client.post(f"/api/approvals/{approval_id}/reject", data={"reason": "flaky coverage"})
+    resp = test_client.post(
+        f"/api/approvals/{approval_id}/reject", data={"reason": "flaky coverage", "csrf_token": SEED_CSRF}
+    )
 
     assert resp.status_code == 200
     body = resp.json()
@@ -151,6 +148,8 @@ def test_api_approve_gh_failure_502(tmp_path, monkeypatch):
     db_path = tmp_path / "monitoring.db"
     monkeypatch.setattr(api, "_run_gh", lambda args: (1, "", "merge conflict"))
     app = api.create_app(db_path=db_path)
+    seed_identity_member(db_path)
+    override_identity(app)
     test_client = TestClient(app)
     _seed_run(db_path)
     conn = db.get_connection(db_path)
@@ -246,7 +245,9 @@ def test_api_reject_patch_approval_does_not_call_gh(client, monkeypatch):
     calls = []
     monkeypatch.setattr(api, "_run_gh", lambda args: calls.append(args) or (0, "", ""))
 
-    resp = test_client.post(f"/api/approvals/{approval_id}/reject", data={"reason": "not worth it"})
+    resp = test_client.post(
+        f"/api/approvals/{approval_id}/reject", data={"reason": "not worth it", "csrf_token": SEED_CSRF}
+    )
 
     assert resp.status_code == 200
     body = resp.json()

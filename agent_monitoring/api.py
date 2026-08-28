@@ -621,13 +621,83 @@ def reject_approval(
 
 
 def _check_csrf(identity: Identity, provided: Optional[str]) -> None:
-    """CSRF only applies to cookie-authenticated requests (D9/ADR 0020) — `local` never
-    issues a session cookie at all, and a bearer PAT has no ambient browser credential
-    for a forged cross-site request to ride on, so both are exempt by construction."""
+    """CSRF only applies to cookie-authenticated requests (D9/ADR 0020) — a bearer PAT
+    has no ambient browser credential for a forged cross-site request to ride on, so it
+    is exempt by construction."""
     if identity.auth_source != "cookie":
         return
     if not provided or not identity.csrf or not hmac.compare_digest(provided, identity.csrf):
         raise HTTPException(status_code=403, detail="CSRF token missing or invalid")
+
+
+def get_identity(request: Request) -> Identity:
+    """The one auth dependency for every `/api/*` route (phase-b/12). Two extractors —
+    a session cookie or an `Authorization: Bearer` PAT — both resolving to the same
+    (user, org) shape; `auth_source` only gates CSRF enforcement. There is no
+    unauthenticated path: a request with neither credential is a 401.
+
+    Hoisted to module scope (not a closure over `create_app`) so the test suite can
+    target this exact callable in `app.dependency_overrides[get_identity]` (VD2).
+
+    Fail-closed (ADR 0042 decision 2): credential verification is a local DB read; if
+    that read *raises* (DB unreachable, partial outage) the request gets a 503, never a
+    fall-through to a resolved identity and never a silent 401 that hides an infra fault.
+    """
+    auth_config: AuthConfig = request.app.state.auth_config
+    db_path = request.app.state.db_path
+
+    cookie_token = request.cookies.get(auth.SESSION_COOKIE_NAME)
+    if cookie_token:
+        payload = auth.decode_session_token(auth_config, cookie_token)
+        if payload:
+            try:
+                conn = db.get_connection(db_path)
+                try:
+                    user = db.get_user(conn, payload["sub"])
+                finally:
+                    conn.close()
+            except Exception as exc:  # noqa: BLE001 — fail closed, never a partial Identity
+                raise HTTPException(status_code=503, detail="Cannot verify credential") from exc
+            return Identity(
+                org_id=payload["org_id"],
+                user_id=payload["sub"],
+                email=user["email"] if user else None,
+                auth_source="cookie",
+                csrf=payload.get("csrf"),
+            )
+
+    authz_header = request.headers.get("authorization", "")
+    if authz_header.lower().startswith("bearer "):
+        token = authz_header[len("bearer "):].strip()
+        token_hash = auth.hash_api_token(token)
+        try:
+            conn = db.get_connection(db_path)
+            try:
+                token_row = db.get_api_token_by_hash(conn, token_hash)
+                if token_row and (not token_row["expires_at"] or token_row["expires_at"] > _now_iso()):
+                    db.touch_api_token(conn, token_row["id"])
+                    user = db.get_user(conn, token_row["user_id"])
+                    identity = Identity(
+                        org_id=token_row["org_id"],
+                        user_id=token_row["user_id"],
+                        email=user["email"] if user else None,
+                        auth_source="bearer",
+                    )
+                else:
+                    identity = None
+            finally:
+                conn.close()
+        except Exception as exc:  # noqa: BLE001 — fail closed on an unverifiable credential
+            raise HTTPException(status_code=503, detail="Cannot verify credential") from exc
+        if identity is not None:
+            return identity
+
+    raise HTTPException(status_code=401, detail="Authentication required")
+
+
+def require_csrf_header(request: Request, identity: Identity = Depends(get_identity)) -> Identity:
+    _check_csrf(identity, request.headers.get("x-csrf-token"))
+    return identity
 
 
 def _require_org_membership(conn, identity: Identity, org_id: str) -> dict:
@@ -774,32 +844,30 @@ def create_app(
         allow_credentials=True,
     )
 
-    oauth_client = None
-    if auth_config.mode == "hosted":
-        from authlib.integrations.starlette_client import OAuth
-        from starlette.middleware.sessions import SessionMiddleware
+    from authlib.integrations.starlette_client import OAuth
+    from starlette.middleware.sessions import SessionMiddleware
 
-        # Transient storage for the OIDC authorization-code+PKCE round trip's
-        # state/nonce/code_verifier only — unrelated to, and a different cookie than,
-        # the long-lived HttpOnly session cookie auth.py issues on a successful callback.
-        app.add_middleware(
-            SessionMiddleware,
-            secret_key=auth_config.session_secret,
-            session_cookie="agent_platform_oauth_state",
-            max_age=600,
-            same_site="lax",
-            https_only=True,
-        )
+    # Transient storage for the OIDC authorization-code+PKCE round trip's
+    # state/nonce/code_verifier only — unrelated to, and a different cookie than,
+    # the long-lived HttpOnly session cookie auth.py issues on a successful callback.
+    app.add_middleware(
+        SessionMiddleware,
+        secret_key=auth_config.session_secret,
+        session_cookie="agent_platform_oauth_state",
+        max_age=600,
+        same_site="lax",
+        https_only=True,
+    )
 
-        oauth = OAuth()
-        oauth.register(
-            name="oidc",
-            server_metadata_url=f"{auth_config.oidc_issuer.rstrip('/')}/.well-known/openid-configuration",
-            client_id=auth_config.oidc_client_id,
-            client_secret=auth_config.oidc_client_secret,
-            client_kwargs={"scope": "openid email profile", "code_challenge_method": "S256"},
-        )
-        oauth_client = oauth.oidc
+    oauth = OAuth()
+    oauth.register(
+        name="oidc",
+        server_metadata_url=f"{auth_config.oidc_issuer.rstrip('/')}/.well-known/openid-configuration",
+        client_id=auth_config.oidc_client_id,
+        client_secret=auth_config.oidc_client_secret,
+        client_kwargs={"scope": "openid email profile", "code_challenge_method": "S256"},
+    )
+    oauth_client = oauth.oidc
 
     def get_conn():
         conn = db.get_connection(app.state.db_path)
@@ -807,67 +875,6 @@ def create_app(
             yield conn
         finally:
             conn.close()
-
-    def get_identity(request: Request) -> Identity:
-        """One dependency, two extractors (spec-plan.md step 5): a session cookie or a
-        `Authorization: Bearer` PAT, both resolving to the same (user, org) shape.
-        Nothing downstream knows which surface the caller came in on except via
-        `auth_source`, which only gates CSRF enforcement."""
-        if auth_config.mode == "local":
-            conn = db.get_connection(app.state.db_path)
-            try:
-                auth.ensure_local_identity(conn)
-                user = db.get_user(conn, auth.LOCAL_USER_ID)
-            finally:
-                conn.close()
-            return Identity(
-                org_id=auth.LOCAL_ORG_ID,
-                user_id=auth.LOCAL_USER_ID,
-                email=user["email"] if user else None,
-                auth_source="local",
-            )
-
-        cookie_token = request.cookies.get(auth.SESSION_COOKIE_NAME)
-        if cookie_token:
-            payload = auth.decode_session_token(auth_config, cookie_token)
-            if payload:
-                conn = db.get_connection(app.state.db_path)
-                try:
-                    user = db.get_user(conn, payload["sub"])
-                finally:
-                    conn.close()
-                return Identity(
-                    org_id=payload["org_id"],
-                    user_id=payload["sub"],
-                    email=user["email"] if user else None,
-                    auth_source="cookie",
-                    csrf=payload.get("csrf"),
-                )
-
-        authz_header = request.headers.get("authorization", "")
-        if authz_header.lower().startswith("bearer "):
-            token = authz_header[len("bearer "):].strip()
-            token_hash = auth.hash_api_token(token)
-            conn = db.get_connection(app.state.db_path)
-            try:
-                token_row = db.get_api_token_by_hash(conn, token_hash)
-                if token_row and (not token_row["expires_at"] or token_row["expires_at"] > _now_iso()):
-                    db.touch_api_token(conn, token_row["id"])
-                    user = db.get_user(conn, token_row["user_id"])
-                    return Identity(
-                        org_id=token_row["org_id"],
-                        user_id=token_row["user_id"],
-                        email=user["email"] if user else None,
-                        auth_source="bearer",
-                    )
-            finally:
-                conn.close()
-
-        raise HTTPException(status_code=401, detail="Authentication required")
-
-    def require_csrf_header(request: Request, identity: Identity = Depends(get_identity)) -> Identity:
-        _check_csrf(identity, request.headers.get("x-csrf-token"))
-        return identity
 
     # --- Auth (D1/D9/D11, ADR 0020) --------------------------------------
 
@@ -877,13 +884,12 @@ def create_app(
         `org_id` overrides `identity.org_id` for the switch-org response, where the new
         cookie's org differs from the `Identity` resolved from the *old* cookie earlier
         in the same request."""
-        orgs = [{"id": auth.LOCAL_ORG_ID, "name": "Local"}] if identity.auth_source == "local" else [
+        orgs = [
             {"id": o["id"], "name": o["name"]} for o in db.list_orgs_for_user(conn, identity.user_id)
         ]
         return {
             "user_id": identity.user_id,
             "org_id": org_id or identity.org_id,
-            "auth_mode": auth_config.mode,
             "orgs": orgs,
         }
 
@@ -902,67 +908,65 @@ def create_app(
         resp.delete_cookie(auth.CSRF_COOKIE_NAME)
         return resp
 
-    if oauth_client is not None:
+    @app.get("/auth/login")
+    async def auth_login(request: Request):
+        redirect_uri = request.url_for("auth_callback")
+        return await oauth_client.authorize_redirect(request, redirect_uri)
 
-        @app.get("/auth/login")
-        async def auth_login(request: Request):
-            redirect_uri = request.url_for("auth_callback")
-            return await oauth_client.authorize_redirect(request, redirect_uri)
+    @app.get("/auth/callback")
+    async def auth_callback(request: Request):
+        token = await oauth_client.authorize_access_token(request)
+        userinfo = token.get("userinfo")
+        if not userinfo:
+            userinfo = await oauth_client.userinfo(token=token)
+        oidc_subject = userinfo["sub"]
+        email = userinfo.get("email") or f"{oidc_subject}@unknown"
 
-        @app.get("/auth/callback")
-        async def auth_callback(request: Request):
-            token = await oauth_client.authorize_access_token(request)
-            userinfo = token.get("userinfo")
-            if not userinfo:
-                userinfo = await oauth_client.userinfo(token=token)
-            oidc_subject = userinfo["sub"]
-            email = userinfo.get("email") or f"{oidc_subject}@unknown"
+        def _resolve_user() -> Tuple[str, str]:
+            conn = db.get_connection(app.state.db_path)
+            try:
+                user = db.get_user_by_oidc_subject(conn, oidc_subject)
+                if user is None:
+                    # First sign-in (D3): a personal org is created in the same pass,
+                    # so a solo user never sees an org-creation step.
+                    user_id = str(uuid.uuid4())
+                    db.create_user(
+                        conn, user_id, email=email, oidc_subject=oidc_subject, display_name=userinfo.get("name")
+                    )
+                    org_id = str(uuid.uuid4())
+                    db.create_org(conn, org_id, name=f"{email}'s Org")
+                    db.add_org_member(conn, org_id, user_id)
+                    return user_id, org_id
+                orgs = db.list_orgs_for_user(conn, user["id"])
+                return user["id"], orgs[0]["id"]
+            finally:
+                conn.close()
 
-            def _resolve_user() -> Tuple[str, str]:
-                conn = db.get_connection(app.state.db_path)
-                try:
-                    user = db.get_user_by_oidc_subject(conn, oidc_subject)
-                    if user is None:
-                        # First sign-in (D3): a personal org is created in the same pass,
-                        # so a solo user never sees an org-creation step.
-                        user_id = str(uuid.uuid4())
-                        db.create_user(
-                            conn, user_id, email=email, oidc_subject=oidc_subject, display_name=userinfo.get("name")
-                        )
-                        org_id = str(uuid.uuid4())
-                        db.create_org(conn, org_id, name=f"{email}'s Org")
-                        db.add_org_member(conn, org_id, user_id)
-                        return user_id, org_id
-                    orgs = db.list_orgs_for_user(conn, user["id"])
-                    return user["id"], orgs[0]["id"]
-                finally:
-                    conn.close()
+        # Blocking DB work in an async route — off the event loop, same reason as
+        # the activity stream above. This one runs on every sign-in, and on a first
+        # sign-in it does three writes.
+        user_id, org_id = await asyncio.to_thread(_resolve_user)
 
-            # Blocking DB work in an async route — off the event loop, same reason as
-            # the activity stream above. This one runs on every sign-in, and on a first
-            # sign-in it does three writes.
-            user_id, org_id = await asyncio.to_thread(_resolve_user)
-
-            csrf_value = auth.new_csrf_token()
-            session_token = auth.create_session_token(auth_config, user_id, org_id, csrf_value)
-            resp = RedirectResponse(url="/app")
-            resp.set_cookie(
-                auth.SESSION_COOKIE_NAME,
-                session_token,
-                httponly=True,
-                secure=True,
-                samesite="lax",
-                max_age=auth.SESSION_TTL_SECONDS,
-            )
-            resp.set_cookie(
-                auth.CSRF_COOKIE_NAME,
-                csrf_value,
-                httponly=False,
-                secure=True,
-                samesite="lax",
-                max_age=auth.SESSION_TTL_SECONDS,
-            )
-            return resp
+        csrf_value = auth.new_csrf_token()
+        session_token = auth.create_session_token(auth_config, user_id, org_id, csrf_value)
+        resp = RedirectResponse(url="/app")
+        resp.set_cookie(
+            auth.SESSION_COOKIE_NAME,
+            session_token,
+            httponly=True,
+            secure=True,
+            samesite="lax",
+            max_age=auth.SESSION_TTL_SECONDS,
+        )
+        resp.set_cookie(
+            auth.CSRF_COOKIE_NAME,
+            csrf_value,
+            httponly=False,
+            secure=True,
+            samesite="lax",
+            max_age=auth.SESSION_TTL_SECONDS,
+        )
+        return resp
 
     # --- Orgs, members, invites, repo connections ------------------------
 
@@ -970,8 +974,6 @@ def create_app(
     def api_list_orgs(identity: Identity = Depends(get_identity)):
         conn = db.get_connection(app.state.db_path)
         try:
-            if identity.auth_source == "local":
-                return [{"id": auth.LOCAL_ORG_ID, "name": "Local"}]
             return db.list_orgs_for_user(conn, identity.user_id)
         finally:
             conn.close()
@@ -1245,8 +1247,6 @@ def create_app(
 
         conn = db.get_connection(app.state.db_path)
         try:
-            if identity.auth_source == "local":
-                auth.ensure_local_identity(conn)
             token_id = str(uuid.uuid4())
             db.create_api_token(
                 conn, token_id, identity.user_id, identity.org_id, body.name, token_hash, prefix, expires_at

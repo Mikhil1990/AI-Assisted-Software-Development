@@ -191,7 +191,6 @@ function OrgSection() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [saved, setSaved] = useState(false);
-  const readOnly = identity.auth_mode === "local";
 
   async function handleSave() {
     if (!name.trim()) return;
@@ -217,20 +216,18 @@ function OrgSection() {
           className="input"
           type="text"
           value={name}
-          disabled={readOnly}
           onChange={(e) => {
             setName(e.target.value);
             setSaved(false);
           }}
         />
-        <button className="btn" disabled={readOnly || busy || !name.trim() || name.trim() === currentOrg?.name} onClick={handleSave}>
+        <button className="btn" disabled={busy || !name.trim() || name.trim() === currentOrg?.name} onClick={handleSave}>
           {busy ? "Saving…" : "Rename"}
         </button>
       </div>
       {saved && <p className="hint">Saved.</p>}
-      {readOnly && <p className="hint">Local mode uses a single fixed org — rename is unavailable.</p>}
 
-      {!readOnly && <CreateOrgControl />}
+      <CreateOrgControl />
     </section>
   );
 }

@@ -87,15 +87,15 @@ has no authentication at all.
 
 | Requirement | Status | Note |
 |---|---|---|
-| `AGENT_MONITORING_AUTH_MODE=local` removed as a runtime mode | ❌ Not built | Task 01 |
-| `hosted` behaviour becomes unconditional (mode branch collapsed) | ❌ Not built | Task 01 |
-| `ensure_local_identity`, `LOCAL_ORG_ID`, `LOCAL_USER_ID` deleted | ❌ Not built | Task 01 |
-| `_me_payload` drops `auth_mode` and the `"local"` org branch | ❌ Not built | Task 01 |
-| SPA drops `identity.auth_mode` reads (`Settings.tsx`, `types.ts`, `App.tsx`) | ❌ Not built | Task 01 |
-| Test suite runs green with no `local` mode (dependency-override fixture) | ❌ Not built | Task 01 |
-| Auth-boundary tests: 401 without credential, 200 with PAT, cross-org denial | ❌ Not built | Task 01 — **new tests, K7** |
-| Auth0 tenant + production application + dev application provisioned | ❌ Not built | Task 02 |
-| OIDC issuer/client-id in Bicep/config; client secret + session secret via Key Vault / `SecretResolver` | ❌ Not built | Task 02 |
+| `AGENT_MONITORING_AUTH_MODE=local` removed as a runtime mode | ✅ Built 2026-08-29 (task 01) | env var no longer read |
+| `hosted` behaviour becomes unconditional (mode branch collapsed) | ✅ Built 2026-08-29 (task 01) | |
+| `ensure_local_identity`, `LOCAL_ORG_ID`, `LOCAL_USER_ID` deleted | ✅ Built 2026-08-29 (task 01) | |
+| `_me_payload` drops `auth_mode` and the `"local"` org branch | ✅ Built 2026-08-29 (task 01) | |
+| SPA drops `identity.auth_mode` reads (`Settings.tsx`, `types.ts`, `App.tsx`, `Nav.tsx`) | ✅ Built 2026-08-29 (task 01) | `Nav.tsx` also had a read |
+| Test suite runs green with no `local` mode (dependency-override fixture) | ✅ Built 2026-08-29 (task 01) | `tests/agent_monitoring/conftest.py` |
+| Auth-boundary tests: 401 without credential, 200 with PAT, cross-org denial, 503 fail-closed | ✅ Built 2026-08-29 (task 01) | `tests/agent_monitoring/test_auth_boundary.py`; K7 approved |
+| Auth0 tenant + production application + dev application provisioned | ✅ Built 2026-08-29 (task 02) | Tenant `vyomgrid` (EU); apps `vyomgrid-prod` / `vyomgrid-local` |
+| OIDC issuer/client-id in Bicep/config; client secret + session secret via Key Vault / `SecretResolver` | ✅ Built 2026-08-29 (task 02) | Bicep defaults + `config/*.json`; prod KV secret *values* set at task 03 deploy. Interactive round trip verified against `vyomgrid-local` |
 | `app.vyomgrid.com` cut over to Auth0 sign-in; `local` removed from Bicep | ❌ Not built | Task 03 |
 | Offline/degraded posture (local verification, fail-closed, no offline cache) | ✅ Decided | [ADR 0042](../../../../decisions/0042-credential-verification-is-local-degraded-mode-fails-closed.md) — already true in code, task 01 adds the fail-closed guard if the PAT lookup can throw |
 
@@ -189,6 +189,7 @@ the record; every row is struck. See § Verified Decisions.
 | VD5 | **Offline/degraded posture at the auth boundary is [ADR 0042](../../../../decisions/0042-credential-verification-is-local-degraded-mode-fails-closed.md):** credential verification is local (no IdP call on the request path); on inability to verify, fail closed; no offline credential cache or action queue in any surface. | User | 2026-08-29 |
 | VD6 | **P1 owns the full live cutover of `app.vyomgrid.com`**, not just the code default — including selecting and standing up the IdP and migrating the live deployment. P1 is therefore a multi-session spec. | User | 2026-08-29 |
 | VD7 | **Auth0 is the identity provider for `app.vyomgrid.com`** ([ADR 0043](../../../../decisions/0043-auth0-is-the-identity-provider-for-the-hosted-deployment.md)). No code names Auth0; it is the configured OIDC value. A customer self-hosting still brings their own issuer (ADR 0020 D1). | User | 2026-08-29 |
+| VD8 | **Existing `tenant_id="local"` history is backfilled to the `vyomgrid-prod` org** during the cutover — a one-off assignment of the `orgs.id="local"` runs / jobs / approvals rows to the real production org id, so pre-cutover history stays visible in the connected-org view. Not left orphaned, not deleted. Task 03 owns the backfill. | User | 2026-08-29 |
 
 ---
 
@@ -206,13 +207,13 @@ the record; every row is struck. See § Verified Decisions.
 
 ## Success Criteria
 
-- [ ] `grep -rn 'local' agent_monitoring/auth.py agent_monitoring/api.py` shows no auth-mode `local` branch
-- [ ] `AGENT_MONITORING_AUTH_MODE` accepts no value that serves `/api/*` unauthenticated
-- [ ] `curl -s -o /dev/null -w '%{http_code}' localhost:8000/api/runs` → `401` with no credential
-- [ ] Same `curl` with `Authorization: Bearer <valid PAT>` → `200`
-- [ ] A request whose PAT names another org gets that org's data: never
-- [ ] `uv run pytest` passes at or above the 122 baseline
-- [ ] A full authorization-code + PKCE round trip against Auth0 lands a session cookie; `GET /api/me` answers
+- [x] `grep -rn 'local' agent_monitoring/auth.py agent_monitoring/api.py` shows no auth-mode `local` branch _(task 01, 2026-08-29)_
+- [x] `AGENT_MONITORING_AUTH_MODE` accepts no value that serves `/api/*` unauthenticated _(task 01 — env var not read)_
+- [x] `curl … /api/runs` → `401` with no credential _(task 01 — `test_auth_boundary.py`)_
+- [x] Same with `Authorization: Bearer <valid PAT>` → `200` _(task 01 — `test_auth_boundary.py`)_
+- [x] A request whose PAT names another org gets that org's data: never _(task 01 — 403, `test_auth_boundary.py`)_
+- [x] `uv run pytest` passes at or above the 122 baseline _(task 01 — 126 passed)_
+- [x] A full authorization-code + PKCE round trip against Auth0 lands a session cookie; `GET /api/me` answers _(task 02, 2026-08-29 — verified in a browser against `vyomgrid-local`: cookie set, `/api/me` returns `{user_id, org_id, orgs}` with no `auth_mode`, personal org auto-created, returning user matched on `sub`)_
 - [ ] Anonymous visit to `app.vyomgrid.com` renders the sign-in screen
 - [ ] First production sign-in lands in a personal org with no org-creation step
 - [ ] A PAT minted in the production SPA authenticates the VS Code extension

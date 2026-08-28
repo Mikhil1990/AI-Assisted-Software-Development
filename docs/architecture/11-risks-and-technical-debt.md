@@ -24,10 +24,10 @@ reviewer who works from GitHub habit today can silently diverge from the dashboa
 
 **Closed** by [phase-d/01 — Accounts, Organizations & Repo
 Connections](../constitution/specs/phase-d/01-accounts-orgs-and-repo-connections/spec-plan.md) task
-02: `AGENT_MONITORING_AUTH_MODE=hosted` requires a real OIDC session cookie or bearer PAT on every
-`/api/*` route (`agent_monitoring/auth.py`), `local` mode (still binds `127.0.0.1` only) is unchanged.
+02: every `/api/*` route requires a real OIDC session cookie or bearer PAT (`agent_monitoring/auth.py`).
 Every accessor requires the caller's `org_id` as a positional argument (task 01, D10) — no client can
-name another tenant's data via a query parameter any more. Verified against a real OIDC provider
+name another tenant's data via a query parameter any more. **phase-b/12 (2026-08-29) then deleted the
+`local` no-login mode outright** — there is no configuration left that serves `/api/*` unauthenticated. Verified against a real OIDC provider
 (Dex, containerized) end to end. See
 [phase-d-implementation-log.md](../status/phase-d-implementation-log.md) for the session record.
 
