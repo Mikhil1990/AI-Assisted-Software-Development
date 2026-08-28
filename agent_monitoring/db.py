@@ -102,6 +102,7 @@ if _BACKEND == "postgres":
         update_org_name,
         update_repo_connection_onboarding_state,
         update_schedule,
+        update_user_oidc_subject,
         upsert_notification_preference,
     )
 elif _BACKEND == "sqlite":
@@ -193,6 +194,7 @@ elif _BACKEND == "sqlite":
         update_org_name,
         update_repo_connection_onboarding_state,
         update_schedule,
+        update_user_oidc_subject,
         upsert_notification_preference,
     )
 else:

@@ -753,6 +753,16 @@ def get_user_by_email(conn, email: str) -> Optional[dict]:
     return dict(row) if row else None
 
 
+def update_user_oidc_subject(conn, user_id: str, oidc_subject: str) -> None:
+    """Re-bind an existing user row to a new OIDC subject. Needed when the identity
+    provider changes (the Entra ID -> Auth0 cutover): the same person comes back with a
+    different `sub`, and the row must be adopted rather than re-inserted, which would
+    violate the UNIQUE constraint on users.email."""
+    with conn.cursor() as cur:
+        cur.execute("UPDATE users SET oidc_subject = %s WHERE id = %s", (oidc_subject, user_id))
+    conn.commit()
+
+
 def get_user(conn, user_id: str) -> Optional[dict]:
     with conn.cursor() as cur:
         cur.execute("SELECT * FROM users WHERE id = %s", (user_id,))

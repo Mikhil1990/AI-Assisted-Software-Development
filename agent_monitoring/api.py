@@ -926,6 +926,10 @@ def create_app(
         return it in the response body only when AGENT_MONITORING_DEBUG_AUTH_ERRORS is set."""
         try:
             return await _auth_callback_impl(request)
+        except HTTPException:
+            # A deliberate, already-meaningful status (e.g. the 403 for an unverified
+            # address trying to adopt an account) — not an unexpected failure.
+            raise
         except Exception:
             tb = traceback.format_exc()
             logger.exception("OIDC callback failed")
@@ -945,25 +949,53 @@ def create_app(
         if not userinfo:
             userinfo = await oauth_client.userinfo(token=token)
         oidc_subject = userinfo["sub"]
-        email = userinfo.get("email") or f"{oidc_subject}@unknown"
+        raw_email = userinfo.get("email")
+        email = raw_email or f"{oidc_subject}@unknown"
+        # Only a provider-verified address may adopt an existing account (see below).
+        email_verified = bool(raw_email) and userinfo.get("email_verified") is True
+
+        def _personal_org(conn, user_id: str) -> str:
+            org_id = str(uuid.uuid4())
+            db.create_org(conn, org_id, name=f"{email}'s Org")
+            db.add_org_member(conn, org_id, user_id)
+            return org_id
 
         def _resolve_user() -> Tuple[str, str]:
             conn = db.get_connection(app.state.db_path)
             try:
                 user = db.get_user_by_oidc_subject(conn, oidc_subject)
                 if user is None:
+                    # The identity provider changed (Entra ID -> Auth0, phase-b/12): the same
+                    # person returns with a new `sub`, so no row matches on subject even though
+                    # their account exists. Adopt it instead of inserting a duplicate, which
+                    # violated UNIQUE(users.email) and broke sign-in in production.
+                    #
+                    # Linking on email is only safe for a provider-verified address, so an
+                    # unverified one must never adopt an account — that would be an account
+                    # takeover. Exactly one issuer is configured, so a verified address here
+                    # identifies the same person across connections.
+                    existing = db.get_user_by_email(conn, email)
+                    if existing is not None:
+                        if not email_verified:
+                            raise HTTPException(
+                                status_code=403,
+                                detail="An account with this email already exists, but the "
+                                "identity provider did not report the address as verified.",
+                            )
+                        db.update_user_oidc_subject(conn, existing["id"], oidc_subject)
+                        orgs = db.list_orgs_for_user(conn, existing["id"])
+                        org_id = orgs[0]["id"] if orgs else _personal_org(conn, existing["id"])
+                        return existing["id"], org_id
                     # First sign-in (D3): a personal org is created in the same pass,
                     # so a solo user never sees an org-creation step.
                     user_id = str(uuid.uuid4())
                     db.create_user(
                         conn, user_id, email=email, oidc_subject=oidc_subject, display_name=userinfo.get("name")
                     )
-                    org_id = str(uuid.uuid4())
-                    db.create_org(conn, org_id, name=f"{email}'s Org")
-                    db.add_org_member(conn, org_id, user_id)
-                    return user_id, org_id
+                    return user_id, _personal_org(conn, user_id)
                 orgs = db.list_orgs_for_user(conn, user["id"])
-                return user["id"], orgs[0]["id"]
+                org_id = orgs[0]["id"] if orgs else _personal_org(conn, user["id"])
+                return user["id"], org_id
             finally:
                 conn.close()
 
