@@ -1,8 +1,10 @@
 import hmac
 import json
+import logging
 import os
 import subprocess
 import time
+import traceback
 import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -19,6 +21,8 @@ from pydantic import BaseModel, Field
 
 from agent_monitoring import auth, db, telemetry
 from agent_monitoring.auth import AuthConfig, Identity
+
+logger = logging.getLogger(__name__)
 
 PIPELINE_STAGES = ["product_understanding", "incident_learning", "change_impact", "code_correction"]
 
@@ -915,6 +919,27 @@ def create_app(
 
     @app.get("/auth/callback")
     async def auth_callback(request: Request):
+        """Thin wrapper around the real callback. This route used to fail as a bare 500 with
+        no logging anywhere, which made a production sign-in outage undiagnosable — the
+        container's stdout is block-buffered on App Service, so nothing reached the log
+        stream either. Log the traceback (flushed, so buffering cannot swallow it) and
+        return it in the response body only when AGENT_MONITORING_DEBUG_AUTH_ERRORS is set."""
+        try:
+            return await _auth_callback_impl(request)
+        except Exception:
+            tb = traceback.format_exc()
+            logger.exception("OIDC callback failed")
+            # print(flush=True) because uvicorn's stdout is block-buffered in the container;
+            # logger alone has been observed not to reach the platform log stream.
+            print("OIDC callback failed:\n" + tb, flush=True)
+            if os.environ.get("AGENT_MONITORING_DEBUG_AUTH_ERRORS"):
+                return JSONResponse(
+                    status_code=500,
+                    content={"error": "oidc_callback_failed", "traceback": tb.splitlines()[-30:]},
+                )
+            raise
+
+    async def _auth_callback_impl(request: Request):
         token = await oauth_client.authorize_access_token(request)
         userinfo = token.get("userinfo")
         if not userinfo:
