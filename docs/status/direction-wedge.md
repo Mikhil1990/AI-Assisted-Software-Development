@@ -1122,3 +1122,30 @@ blocker was built by phase-4/03 on 2026-08-25; and **phase-d/05's "nothing submi
 blocker is closed** — three things now enqueue automatically, so the fleet view is no longer a surface
 over an empty queue and is startable today. `phase-b/10` is likewise no longer "deferred": ADR 0037
 passed its gate by decision. No ledger history was rewritten.
+
+### 2026-08-29 — Unit P1 decisions closed; the anonymous local auth path is scheduled for removal
+
+A Mode A session closed every decision for **unit P1 — retire the anonymous local auth path**, and
+wrote its spec ([phase-b/12](../constitution/specs/phase-b/12-retire-anonymous-local-path/spec-plan.md),
+`tasks/01`–`03`). [ADR 0032](../decisions/0032-all-surfaces-authenticate-through-the-hosted-app.md)
+retired `AGENT_MONITORING_AUTH_MODE=local` as a decision on 2026-08-27; the code never matched it. P1
+is now buildable (Mode B).
+
+- **The `local` mode is deleted outright**, not renamed. No runtime configuration will serve `/api/*`
+  without a credential. Tests bypass auth with a FastAPI dependency override (test scaffolding, not a
+  mode); auth-boundary tests mint a real credential.
+- **P1's scope was widened to the full live cutover** of `app.vyomgrid.com` — the user chose to have
+  P1 own IdP selection and stand-up, not just the code default. P1 is a multi-session spec now.
+- **[ADR 0043](../decisions/0043-auth0-is-the-identity-provider-for-the-hosted-deployment.md) — Auth0
+  is the identity provider for `app.vyomgrid.com`.** Supabase Auth, Entra ID and self-hosted Keycloak
+  were the rejected alternatives. No code names Auth0; it is the configured OIDC value, and a customer
+  self-hosting still brings their own issuer ([ADR 0020](../decisions/0020-web-session-is-a-cookie-ide-uses-a-revocable-pat.md) D1).
+- **[ADR 0042](../decisions/0042-credential-verification-is-local-degraded-mode-fails-closed.md) —
+  credential verification is local to the API; degraded mode fails closed.** No IdP call on the
+  request path (a session cookie is a local HMAC check, a PAT a local DB lookup); on inability to
+  verify, deny; no offline credential cache or action queue in any surface. This answers
+  ADR 0032's item 3 for the auth boundary — the execution runtime's mid-run reporting resilience
+  stays with unit P2.
+- **Out of scope (confirmed):** the `agent-cli` → history-engine direct-DB run-write path. It never
+  touches `/api/*`; carrying identity there is P2's concern.
+

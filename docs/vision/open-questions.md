@@ -261,7 +261,14 @@ not how a screen behaves, and no spec can settle them alone:
     the no-login local path is **retired** — every surface, plugin and native skills included,
     authenticates through the hosted web app, which is also how org scoping and attribution are
     managed. ADR 0016 is now fully superseded. The built code still ships
-    `AGENT_MONITORING_AUTH_MODE=local` and does not match this yet. **The naming question is
+    `AGENT_MONITORING_AUTH_MODE=local` and does not match this yet — **but as of 2026-08-29 that gap is
+    scheduled work, not an open question**: unit **P1**'s spec
+    ([phase-b/12](../constitution/specs/phase-b/12-retire-anonymous-local-path/spec-plan.md), decisions
+    closed) deletes the `local` mode and cuts `app.vyomgrid.com` over to Auth0
+    ([ADR 0043](../decisions/0043-auth0-is-the-identity-provider-for-the-hosted-deployment.md)); the
+    degraded-mode behaviour ADR 0032 left open is closed by
+    [ADR 0042](../decisions/0042-credential-verification-is-local-degraded-mode-fails-closed.md). The
+    native-skill-runs-report half is unit **P2**. **The naming question is
     now resolved too, 2026-08-24, see [ADR 0014](../decisions/0014-product-surfaces-as-one-platform-three-surfaces.md)'s
     amendment:** the plugin does not become a fourth surface — it stays a separate distribution
     ([07](../constitution/specs/phase-d/07-vscode-surface-parity/spec-plan.md) D5).

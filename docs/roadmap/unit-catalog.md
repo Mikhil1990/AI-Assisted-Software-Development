@@ -115,7 +115,16 @@ as the default. **This is a defect against a decision, not an accepted gap.**
 (3) Abandonable — half-done leaves the current permissive default in place. (4) One session.
 
 **Done.** With no env override, `curl /api/runs` without credentials returns `401`; with a valid PAT,
-`200`. `uv run pytest` passes at or above the recorded baseline.
+`200`. `uv run pytest` passes at or above the recorded baseline. **Full scope** (2026-08-29 decision
+session): P1 also owns the live cutover of `app.vyomgrid.com` — selecting and standing up the IdP,
+migrating the deployment — so it ends with the live site actually authenticated, not just the code
+default flipped.
+
+**Spec:** [phase-b/12](../constitution/specs/phase-b/12-retire-anonymous-local-path/spec-plan.md) —
+**decisions closed 2026-08-29**, `tasks/01`–`03` written, ready to schedule (Mode B). Multi-session.
+New ADRs: [0042](../decisions/0042-credential-verification-is-local-degraded-mode-fails-closed.md)
+(degraded-mode posture) and [0043](../decisions/0043-auth0-is-the-identity-provider-for-the-hosted-deployment.md)
+(Auth0 is the hosted IdP).
 
 **Inherits.** `phase-b/02`. **Stream:** `deployment`.
 
@@ -504,7 +513,7 @@ Built specs are listed as history and need no unit.
 | phase-3/05 RCA → policy guardrail | ✅ **Built 2026-08-24** | — |
 | phase-4/01, 02, 03 | ✅ Done | — (01 and 02's output is consumed by **D4**) |
 | phase-b/01 Run history store | ✅ Built | **P2** (its bypass gap) |
-| phase-b/02 Monitoring read API | ✅ Built, no auth | **P1** |
+| phase-b/02 Monitoring read API | ✅ Built, no auth | **P1** (spec [phase-b/12](../constitution/specs/phase-b/12-retire-anonymous-local-path/spec-plan.md), decisions closed 2026-08-29) |
 | phase-b/03 Approval inbox | ✅ Built, single-operator | **S2** |
 | phase-b/04 Pre-apply HITL gate | ✅ Built | — |
 | phase-b/05 Eval harness | ✅ Built, nothing runs it | **A4** |
