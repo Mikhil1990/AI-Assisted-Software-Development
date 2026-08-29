@@ -43,6 +43,9 @@ written there, not inline here.*
 | [0036](../decisions/0036-azure-gcp-and-aws-are-all-first-class-deployment-targets.md) | Azure, GCP and AWS are all first-class customer deployment targets; the packaging gap closes for all three | Accepted (packaging unbuilt) |
 | [0037](../decisions/0037-persona-slots-are-admin-assigned-display-is-open-to-all.md) | Persona slots are admin-assigned per feature; display open to all; anyone may recommend, one person decides, the decider is recorded | Accepted (**supersedes R3 — RBAC now required**) |
 | [0038](../decisions/0038-persona-coverage-falls-back-to-paid-consultant-then-admin-enabled-auto.md) | An uncovered persona slot falls back to a paid consultant, then to admin-enabled auto with a SOTA-model recommendation; the admin's delegation is the ratifying human act | Accepted |
+| [0050](../decisions/0050-persona-slot-assignment-replaces-self-service-claiming-with-admin-assignment.md) | Persona slots are assigned by an org admin (`POST /api/dossiers/{id}/assignments`, reuses `claims_json`, no migration); the self-service claim route is deleted; an org admin may act as tier-1b substitute decider on any dossier gate, unenforced, flagged by inference (`resolved_by` ≠ `assigned_to`) | Accepted; **built** as unit S3 / `phase-b/15` (2026-08-30) |
+
+> ADRs 0039–0049, 0051–0054 are accepted and in `docs/decisions/` but not yet folded into this index table (pre-existing drift). 0052: runtime distribution is a private, org-scoped plugin marketplace + a pinned-Git-ref `agent-platform` install (unit R2). 0053: admin-enabled persona auto-coverage is a standing delegation (ADR 0038 tier 3). 0054: a connected org is granted read access to the platform monorepo so the R2 install resolves (amends 0052 §1).
 
 ## How these group
 
@@ -75,7 +78,7 @@ written there, not inline here.*
   an ideal); **0035 supplies the missing anchor** — only a human decision ratifies, agent output is
   `observed`, each stakeholder holds a lifetime queue. **0037** replaces 0022's self-service claiming with
   admin assignment from the org's people, keeps display open to everyone, and lets anyone recommend while
-  one person decides. **0038** covers the slot nobody fills — paid consultant, then admin-enabled auto,
+  one person decides — **built as unit S3 ([0050](../decisions/0050-persona-slot-assignment-replaces-self-service-claiming-with-admin-assignment.md), 2026-08-30)**, which also builds the tier-1b admin-substitute-decider path ([0045](../decisions/0045-the-org-admin-role-gates-configuration-and-is-the-first-substitute-approver.md) §5). **0038** covers the slot nobody fills — paid consultant, then admin-enabled auto,
   with the admin's up-front delegation as the ratifying human act so 0035 still holds. Read together they
   make staleness definable *and* survivable.
 - **0033** — the gate on long-term work: one external org, connected and running. Overriding it needs

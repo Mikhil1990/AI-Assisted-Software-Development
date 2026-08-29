@@ -4,7 +4,7 @@
 **Case:** 9 — "Fix It For Me" (Automatic Patch Proposals)
 **Depends on:** [01-incident-learning-agent](../01-incident-learning-agent/spec-plan.md), Phase 1 Spec 02 (Change Impact)
 **Blocks:** [phase-b/04-pre-apply-hitl-gate](../../phase-b/04-pre-apply-hitl-gate/spec-plan.md)
-**Status:** ✅ Built — `agent_core/agents/code_correction.py`
+**Status:** `built` · tests gate the push, a human gates the merge
 
 ---
 

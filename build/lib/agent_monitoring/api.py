@@ -1,0 +1,2549 @@
+import hmac
+import json
+import logging
+import os
+import subprocess
+import time
+import traceback
+import uuid
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import List, Optional, Tuple
+
+import asyncio
+
+from croniter import croniter
+from fastapi import Depends, FastAPI, Form, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
+from fastapi.responses import JSONResponse, RedirectResponse, StreamingResponse
+from pydantic import BaseModel, Field
+
+from agent_monitoring import auth, db, telemetry
+from agent_monitoring.auth import AuthConfig, Identity
+
+logger = logging.getLogger(__name__)
+
+PIPELINE_STAGES = ["product_understanding", "incident_learning", "change_impact", "code_correction"]
+
+# Placeholder starter file for the "start from a template" onboarding action (D3) — not
+# LLM-generated (that's scripts/bootstrap_repo.py::generate_product_constitution, a
+# separate, slower, network-dependent path this synchronous UI action deliberately
+# doesn't call). A generic starting point the org edits, matching what the task asked
+# for ("writes a starter product-rules.md"), not a customized one.
+STARTER_PRODUCT_RULES_TEMPLATE = """# Product Overview
+
+Describe what this application does and its core domain here.
+
+# Repository Layout
+
+Name the key directories and where important layers live.
+
+# Coding Conventions
+
+State the conventions the four agents that read this file should follow.
+
+# Seams / Extension Points
+
+Name anywhere a change needs an ADR or a human decision before proceeding.
+
+# Anti-Patterns
+
+Name what NOT to do in this codebase.
+
+# Testing Expectations
+
+State what "tested" means here.
+
+# Glossary
+
+Define domain terms a newcomer would not know.
+"""
+
+
+class JobCreateRequest(BaseModel):
+    """POST /api/jobs body — `argv` is the exact CLI args that would follow `agent-cli
+    <action>` from a terminal (see agent_core/orchestrator.py::enqueue_job's docstring
+    for why: passed through verbatim rather than re-derived from a second flag-mapping
+    layer that would drift from agent_core/cli.py's actual argparse definitions). No
+    `tenant_id`/`org_id` field: the org is the caller's authenticated org and nothing
+    else (spec-plan.md § Review Notes #1) — allowing the client to name one here would
+    reopen the exact hole this task closes on the query-param routes."""
+
+    action: str
+    argv: List[str] = Field(default_factory=list)
+    priority: int = 0
+    timeout_seconds: int = 1800
+
+
+class ScheduleCreateRequest(BaseModel):
+    """POST /api/schedules body (Phase 4 spec 03). No `tenant_id` field, same reasoning
+    as JobCreateRequest above: the org is the caller's authenticated org. `name` is not
+    in the spec's API Contract table but is a NOT NULL column on `schedules` (Task 01's
+    migration, matching the spec's own Data Changes section) — required here for the
+    same reason."""
+
+    name: str
+    cron: str
+    action: str
+    argv: List[str] = Field(default_factory=list)
+    overlap_policy: str = "skip"
+    timeout_seconds: int = 1800
+    enabled: bool = True
+
+
+class ScheduleUpdateRequest(BaseModel):
+    """PATCH /api/schedules/{id} body — any subset of mutable fields."""
+
+    name: Optional[str] = None
+    cron: Optional[str] = None
+    action: Optional[str] = None
+    argv: Optional[List[str]] = None
+    overlap_policy: Optional[str] = None
+    timeout_seconds: Optional[int] = None
+    enabled: Optional[bool] = None
+
+
+class OrgCreateRequest(BaseModel):
+    name: str
+
+
+class OrgUpdateRequest(BaseModel):
+    name: str
+
+
+class OrgSwitchRequest(BaseModel):
+    org_id: str
+
+
+class InviteCreateRequest(BaseModel):
+    email: str
+
+
+class MemberRoleUpdateRequest(BaseModel):
+    """phase-b/10 unit S1 (VD6). Binary role — the route 422s anything but the two
+    values, so the model itself stays a plain `str`."""
+    role: str
+
+
+class RepoConnectionCreateRequest(BaseModel):
+    """`cache_config_ref` is a name resolved through agent_core/secrets.py::SecretResolver
+    at use time — never a plaintext credential (ADR 0015). There is deliberately no
+    `access_token` field."""
+
+    provider: str
+    remote_url: str
+    default_branch: Optional[str] = None
+    cache_mode: str = "customer_vpc"
+    cache_config_ref: Optional[str] = None
+
+
+class ProductRulesActionRequest(BaseModel):
+    """POST /api/orgs/{org_id}/repos/{repo_id}/product-rules body — D3's "start from a
+    template, or skip" choice. `action="template"` seeds a starter file (applied into the
+    ephemeral clone on the next onboarding/reindex run — there is no durable clone to
+    write into now, D1/D2); `action="skip"` just records the explicit acknowledgment.
+    Neither ever blocks onboarding (spec-plan.md Contracts: "degrade, don't block")."""
+
+    action: str
+
+
+class DossierOpenRequest(BaseModel):
+    """POST /api/orgs/{org_id}/repos/{repo_id}/dossiers body (phase-d/06 task 02, D5).
+    `pr_url` is optional — a dossier can open against the repo as a whole before any PR
+    exists (Before-you-start #7); sections 11/10 stay a real "waiting for a PR" partial
+    state rather than erroring."""
+
+    pr_url: Optional[str] = None
+
+
+class AssignPersonaRequest(BaseModel):
+    """POST /api/dossiers/{id}/assignments body (phase-b/15 unit S3, ADR 0050 §1). An
+    admin assigns a persona slot on a dossier to an org member — replaces ADR 0022's
+    self-service claim."""
+
+    persona: str
+    user_id: str
+
+
+class ApiTokenCreateRequest(BaseModel):
+    name: str
+    expires_in_days: Optional[int] = None
+
+
+class NotificationPreferenceUpdateRequest(BaseModel):
+    """PUT /api/me/notification-preferences body (Phase D spec 08, task 02, D4/D5)."""
+
+    event_type: str
+    channel: str
+    frequency: str
+
+
+class AgentSettingUpdateRequest(BaseModel):
+    """PATCH /api/orgs/{org_id}/agents/{name} body — enabled is the only writable state
+    (D2): no `repo_scope`, per D2's org-wide-only resolution."""
+
+    enabled: bool
+
+
+# Terminal states only — a native run has already executed elsewhere by the time it is
+# reported (phase-b/13 VD3); "running" is rejected with 422.
+_TERMINAL_RUN_STATES = {"succeeded", "failed", "pending_approval"}
+
+
+class RunIngestRequest(BaseModel):
+    """POST /api/runs body (phase-b/13, ADR 0044) — a completed native-skill run reported
+    to the hosted backend after the fact. `initiated_by` and `tenant_id` are NOT fields:
+    the server stamps them from the authenticated Identity (Review Note 1). `deployment_model`
+    is likewise server-controlled (`"native"`)."""
+
+    action: str
+    repo: str
+    status: str
+    started_at: str
+    completed_at: str
+    pr_number: int = 0
+    report: Optional[str] = None
+    error: Optional[str] = None
+    context_snapshot: Optional[dict] = None
+    # phase-b/11 (P6, ADR 0046 §1) — optional cost/token passthrough so a future native
+    # mechanism needs no endpoint change. `agent-cli report-run` does not populate these
+    # yet (nothing on the native side can). No `prompt_hash` — a native run has no single
+    # effective prompt our code composed (VD10).
+    cost_usd: Optional[float] = None
+    input_tokens: Optional[int] = None
+    output_tokens: Optional[int] = None
+
+
+class BaselineSectionIngestRequest(BaseModel):
+    """POST /api/baseline/sections body (unit D1, ADR 0047) — one derived arc42 section
+    reported from the runtime by `agent-cli report-baseline`. `tenant_id` is NOT a field:
+    the server stamps it from the authenticated Identity and the connection it names.
+    `status`/`version` are server-controlled — a re-derivation only ever writes `observed`
+    (ratification is the approval-resolve path, tasks/02)."""
+
+    repo_connection_id: str
+    arc42_section: str
+    text: str
+    produced_by: Optional[str] = None
+    # sha256(canonical_json(input_document) + "\n" + prompt_version) — the input-gate
+    # (ADR 0048 §2). A stored-digest match makes the upsert a no-op (no version bump).
+    input_digest: Optional[str] = None
+
+
+class SectionRatificationOpenRequest(BaseModel):
+    """POST /api/baseline/sections/{section_id}/ratification body (unit D1, ADR 0047 §5).
+    `persona` is a self-service claim (ADR 0022 mechanism) — recorded on the approval,
+    not permission-checked. The section's current `version` is the ratification target,
+    read server-side, never from the body."""
+
+    persona: Optional[str] = None
+
+
+def _run_gh(args: List[str]) -> Tuple[int, str, str]:
+    """Shell out to the `gh` CLI. Isolated so tests can monkeypatch it."""
+    try:
+        result = subprocess.run(["gh", *args], capture_output=True, text=True, check=False)
+        return result.returncode, result.stdout, result.stderr
+    except Exception as exc:
+        return -1, "", str(exc)
+
+
+def derive_pipeline_stages(action: str, context: Optional[dict], run_status: str) -> List[dict]:
+    """Derive per-stage reached/skipped/failed status from a persisted ContextBus snapshot.
+
+    Only meaningful for `impact`/`correct` actions (the four-agent loop). A run record is
+    only ever created *after* Product Understanding and Incident Learning have already
+    completed (see agent_core/cli.py) — an earlier failure there means no run row exists
+    at all — so both stages are "reached" whenever a run row exists for these actions.
+    """
+    if action not in ("impact", "correct"):
+        return []
+
+    context = context or {}
+    stages = [
+        {"name": "product_understanding", "label": "Product Understanding", "status": "reached"},
+        {"name": "incident_learning", "label": "Incident Learning", "status": "reached"},
+    ]
+
+    change_impact_report = context.get("change_impact_report")
+    if change_impact_report:
+        cia_status = "reached"
+    elif run_status == "failed":
+        cia_status = "failed"
+    else:
+        cia_status = "skipped"
+    stages.append({"name": "change_impact", "label": "Change Impact Analysis", "status": cia_status})
+
+    if action == "correct":
+        code_correction = context.get("code_correction")
+        if code_correction:
+            cc_status = "reached"
+        elif run_status == "failed" and cia_status == "reached":
+            cc_status = "failed"
+        else:
+            cc_status = "skipped"
+        stages.append({"name": "code_correction", "label": "Code Correction", "status": cc_status})
+
+    return stages
+
+
+def _agent_card(entry: dict, org_id: str, org_setting: Optional[dict]) -> dict:
+    """Join a registry.py entry (spec: phase-d/02, D1) with this org's
+    org_agent_settings row — a missing row means default-enabled (spec's Data Changes
+    note)."""
+    return {**entry, "enabled": org_setting["enabled"] if org_setting else True}
+
+
+def _approve_patch_approval(conn, approval: dict, org_id: str, resolved_by: str) -> dict:
+    """Resume the pre-apply gate: a human approved the patch, so now actually apply it
+    on a branch, run the sandbox test command, and open a PR if it passes. On success,
+    chains a new `code_correction_pr` approval for the usual merge-approval step; on
+    failure, resolves this approval as 'apply_failed' rather than 'approved' since the
+    human's approval didn't actually result in a PR to review."""
+    from agent_core.agents.code_correction import apply_and_propose_patch
+    from agent_monitoring.notifications import notify_approval_created
+
+    data = json.loads(approval["patch_data"] or "{}")
+    result = apply_and_propose_patch(
+        repo_root=Path(data["repo_root"]),
+        patch=data["patch"],
+        explanation=data["explanation"],
+        test_command=data["test_command"],
+        incident_titles=data["incident_titles"],
+        change_impact_report=data["change_impact_report"],
+        branch_prefix=data.get("branch_prefix", "code-correction"),
+    )
+
+    if result.status == "proposed" and result.pr_url:
+        db.resolve_approval(conn, approval["id"], status="approved", resolved_by=resolved_by)
+        if approval["run_id"]:
+            new_approval_id = db.create_approval(
+                conn, approval["run_id"], "code_correction_pr", result.pr_url, persona="tech_lead"
+            )
+            db.record_run_complete(conn, approval["run_id"], status="succeeded")
+            notify_approval_created(
+                "code_correction_pr",
+                approval["run_id"],
+                pr_url=result.pr_url,
+                conn=conn,
+                org_id=org_id,
+                approval_id=new_approval_id,
+            )
+    else:
+        db.resolve_approval(
+            conn, approval["id"], status="apply_failed", reason=result.detail or result.status, resolved_by=resolved_by
+        )
+        if approval["run_id"]:
+            db.record_run_complete(conn, approval["run_id"], status="failed", error=result.detail or result.status)
+    return db.get_approval(conn, org_id, approval["id"])
+
+
+_GUARDRAIL_CATEGORY_HEADINGS = {
+    "always_do": "Always Do",
+    "ask_first": "Ask First",
+    "never_do": "Never Do",
+}
+
+
+def _guardrail_entry_text(data) -> str:
+    lines = [f"- {data.rule_text}", f"  - Source incident: {data.source_incident}"]
+    if data.implicated_files:
+        lines.append(f"  - Implicated files: {', '.join(data.implicated_files)}")
+    if data.rationale:
+        lines.append(f"  - Rationale: {data.rationale}")
+    return "\n".join(lines) + "\n"
+
+
+def _append_guardrail_entry(rules_path: Path, category: str, data) -> None:
+    """Insert the rule as a bullet with a provenance trail directly under its category
+    heading (matching the vocabulary Phase 0 Spec 03 already defines); appends a new
+    heading at the end of the file when the category isn't present yet. A bullet list
+    rather than a table row so this works whether or not the target repo's
+    product-rules.md formats its guardrails as a table (Step 3)."""
+    heading = _GUARDRAIL_CATEGORY_HEADINGS[category]
+    content = rules_path.read_text(encoding="utf-8") if rules_path.is_file() else ""
+    entry = _guardrail_entry_text(data)
+
+    lines = content.splitlines(keepends=True)
+    heading_idx = None
+    for i, line in enumerate(lines):
+        stripped = line.strip().strip("#").strip("*").strip()
+        if stripped.lower() == heading.lower():
+            heading_idx = i
+            break
+
+    if heading_idx is None:
+        if content and not content.endswith("\n"):
+            content += "\n"
+        new_content = content + f"\n## {heading}\n\n{entry}"
+    else:
+        insert_at = heading_idx + 1
+        while insert_at < len(lines) and lines[insert_at].strip() == "":
+            insert_at += 1
+        new_content = "".join(lines[:insert_at] + [entry] + lines[insert_at:])
+
+    rules_path.parent.mkdir(parents=True, exist_ok=True)
+    rules_path.write_text(new_content, encoding="utf-8")
+
+
+def _write_guardrail_rule_locked(repo_root: Path, rules_path: Path, data, branch_prefix: str):
+    from agent_core.context.codebase_map import ProductRules
+    from agent_core.context.context_bus import GuardrailWriteResult
+    from agent_core.git_context import run_command
+
+    branch = f"{branch_prefix}/{int(time.time())}"
+    code, _, err = run_command(["git", "checkout", "-b", branch], repo_root)
+    if code != 0:
+        return GuardrailWriteResult(status="write_failed", detail=f"Could not create branch {branch}: {err}")
+
+    _append_guardrail_entry(rules_path, data.category, data)
+
+    try:
+        parsed = ProductRules(rules_path)
+        if not parsed.content.strip():
+            raise ValueError("product-rules.md parsed as empty after the edit")
+    except Exception as exc:
+        # Parse check failed — abort before commit, same treatment as a failed test
+        # command (Task 02 Step 3/Decision 1): revert the edit and leave no commit,
+        # no push, no PR.
+        run_command(["git", "checkout", "--", str(rules_path)], repo_root)
+        return GuardrailWriteResult(status="write_failed", detail=f"product-rules.md failed to parse after edit: {exc}")
+
+    commit_message = f"policy-guardrail: {data.category} rule from {data.source_incident}"
+    run_command(["git", "add", "-A"], repo_root)
+    code, _, err = run_command(["git", "commit", "-m", commit_message], repo_root)
+    if code != 0:
+        return GuardrailWriteResult(status="write_failed", branch=branch, detail=f"Commit failed: {err}")
+
+    code, _, err = run_command(["git", "push", "-u", "origin", branch], repo_root)
+    if code != 0:
+        return GuardrailWriteResult(status="write_failed", branch=branch, detail=f"Push failed: {err}")
+
+    pr_body = (
+        "Automated constitution guardrail proposed from an incident, approved by a human "
+        "reviewer in the Agent Platform.\n\n"
+        f"**Category:** {data.category}\n\n"
+        f"**Source incident:** {data.source_incident}\n\n"
+        f"**Rationale:** {data.rationale or '(none given)'}\n\n"
+        "This PR was generated automatically after human approval — review before merging."
+    )
+    code, out, err = _run_gh([
+        "pr", "create",
+        "--title", f"Policy guardrail: {data.category} — {data.source_incident}",
+        "--body", pr_body,
+        "--head", branch,
+    ])
+    if code != 0:
+        return GuardrailWriteResult(status="write_failed", branch=branch, detail=f"PR creation failed: {err or out}")
+
+    return GuardrailWriteResult(status="proposed", branch=branch, pr_url=out.strip())
+
+
+def _write_guardrail_rule(conn, org_id: str, approval_id: str, branch_prefix: str = "policy-guardrail"):
+    """The only path that may write product-rules.md for a guardrail. Independently
+    re-fetches and re-verifies the approval is a pending `policy_guardrail` row before
+    touching the file — even though `approve_approval` already checked this — so the
+    write can never be reached with anything but a resolved-pending approval (spec's
+    non-negotiable: enforced in code, not by trusting the caller). Serialized via
+    RepoLock exactly like `apply_and_propose_patch`, for the same reason: an approval
+    resume racing a concurrent CLI invocation against the same checkout."""
+    from agent_core.context.context_bus import GuardrailWriteResult, PolicyGuardrailCandidate
+    from agent_core.orchestrator import RepoLock, RepoLockTimeout
+
+    approval = db.get_approval(conn, org_id, approval_id)
+    if not approval or approval["type"] != "policy_guardrail":
+        return GuardrailWriteResult(status="write_failed", detail=f"No policy_guardrail approval {approval_id}")
+    if approval["status"] != "pending":
+        return GuardrailWriteResult(
+            status="write_failed", detail=f"Approval {approval_id} is not pending (status={approval['status']})"
+        )
+
+    data = PolicyGuardrailCandidate.model_validate_json(approval["patch_data"] or "{}")
+    repo_root = Path(data.repo_root)
+    rules_path = repo_root / data.rules_path
+
+    try:
+        with RepoLock(repo_root):
+            return _write_guardrail_rule_locked(repo_root, rules_path, data, branch_prefix)
+    except RepoLockTimeout as exc:
+        return GuardrailWriteResult(status="write_failed", detail=str(exc))
+
+
+def _approve_guardrail_approval(conn, approval: dict, org_id: str, resolved_by: str) -> dict:
+    """Resume the guarded write path: a human approved the candidate rule, so now
+    actually append it to product-rules.md on a branch, run the ProductRules parse
+    check in place of a test command, and open a PR if it passes. On success, chains a
+    `policy_guardrail_pr` approval for the merge-approval step, mirroring how
+    `_approve_patch_approval` chains `code_correction_pr`; on failure, resolves this
+    approval as 'write_failed' rather than 'approved' — nothing was written."""
+    from agent_monitoring.notifications import notify_approval_created
+
+    result = _write_guardrail_rule(conn, org_id, approval["id"])
+
+    if result.status == "proposed" and result.pr_url:
+        db.resolve_approval(conn, approval["id"], status="approved", resolved_by=resolved_by)
+        if approval["run_id"]:
+            new_approval_id = db.create_approval(
+                conn, approval["run_id"], "policy_guardrail_pr", result.pr_url, persona="tech_lead"
+            )
+            db.record_run_complete(conn, approval["run_id"], status="succeeded")
+            notify_approval_created(
+                "policy_guardrail_pr",
+                approval["run_id"],
+                pr_url=result.pr_url,
+                conn=conn,
+                org_id=org_id,
+                approval_id=new_approval_id,
+            )
+    else:
+        db.resolve_approval(conn, approval["id"], status="write_failed", reason=result.detail, resolved_by=resolved_by)
+        if approval["run_id"]:
+            db.record_run_complete(conn, approval["run_id"], status="failed", error=result.detail)
+    return db.get_approval(conn, org_id, approval["id"])
+
+
+def _approve_feature_spec_build_approval(conn, approval: dict, org_id: str, resolved_by: str) -> dict:
+    """Resume the spec-approval gate: a PM approved the generated spec, so submit
+    `agent-cli build` to the job queue rather than running it inline (Verified Decision 2,
+    ADR 0024's call shape). `task_file_content` is written fresh to a file scoped to this
+    approval — the original `task.md` on disk can't be trusted to still hold this exact
+    content by approval time (Task 02's Before-you-start note)."""
+    from agent_core.context.context_bus import FeatureSpecBuildApproval
+    from agent_core.orchestrator import enqueue_job
+
+    data = FeatureSpecBuildApproval.model_validate_json(approval["patch_data"] or "{}")
+
+    approved_dir = Path(data.repo_root) / "feature-plans" / "approved"
+    approved_dir.mkdir(parents=True, exist_ok=True)
+    task_file_path = approved_dir / f"{approval['id']}.md"
+    task_file_path.write_text(data.task_file_content)
+
+    build_argv = ["--task-file", str(task_file_path)] + data.build_argv_extra
+
+    try:
+        job_id = enqueue_job("build", build_argv, org_id)
+    except Exception as exc:
+        db.resolve_approval(
+            conn, approval["id"], status="enqueue_failed", reason=str(exc), resolved_by=resolved_by
+        )
+        if approval["run_id"]:
+            db.record_run_complete(conn, approval["run_id"], status="failed", error=str(exc))
+        return db.get_approval(conn, org_id, approval["id"])
+
+    db.resolve_approval(conn, approval["id"], status="approved", resolved_by=resolved_by, job_id=job_id)
+    return db.get_approval(conn, org_id, approval["id"])
+
+
+SECTION_RATIFICATION_GATE = "section_ratification"
+
+DOSSIER_GATE_TYPES = ("feature_scope", "feature_spec", "test_coverage")
+DOSSIER_GATE_SECTION = {"feature_spec": "03", "test_coverage": "10"}
+DOSSIER_RATIFIABLE_SECTIONS = ("11", "12")
+DOSSIER_SECTION_PERSONA = {"11": "tech_lead", "12": "domain_expert"}
+DOSSIER_PERSONAS = (
+    "business_stakeholder",
+    "product_manager",
+    "domain_expert",
+    "tech_lead",
+    "qa_test_owner",
+)
+
+
+class DossierGateForbidden(PermissionError):
+    pass
+
+
+def _require_assigned_or_substitute(conn, dossier: dict, persona: str, identity: Identity) -> None:
+    """phase-b/15 unit S3 / ADR 0050 §2: a dossier gate may be resolved by the person
+    assigned to its persona slot (`dossiers.claims_json`, set by an admin via
+    `POST /api/dossiers/{id}/assignments`) OR by any org admin acting as substitute
+    decider (ADR 0045 §5, tier 1b) — unenforced: the admin self-certifies that the
+    assigned person cannot act (ADR 0039, "surfaced not enforced"). Confined to the
+    dossier flow's own gate types; no other route checks `persona`."""
+    if identity is None:
+        raise DossierGateForbidden("No acting identity for this dossier gate")
+    claims = json.loads(dossier["claims_json"] or "{}")
+    if identity.user_id and claims.get(persona) == identity.user_id:
+        return
+    if identity.user_id and db.get_org_role(conn, identity.org_id, identity.user_id) == "admin":
+        return
+    raise DossierGateForbidden(
+        f"Persona '{persona}' on dossier {dossier['id']} is not assigned to you, "
+        f"and you are not an org admin"
+    )
+
+
+def _maybe_open_closing_gate(conn, org_id: str, dossier_id: str) -> None:
+    """Business Stakeholder's go/no-go (D5's "bookending" pattern) is the last gate
+    resolved, once every other section is ratified — a second `feature_scope` approval,
+    created only when 03/11/12/10 are all `ratified` and no such closing gate is open or
+    already resolved yet."""
+    dossier = db.get_dossier(conn, org_id, dossier_id)
+    if not dossier or dossier["status"] != "open" or not dossier["primary_run_id"]:
+        return
+    sections = json.loads(dossier["sections_json"])
+    if any(sections.get(s) != "ratified" for s in ("03", "11", "12", "10")):
+        return
+    existing = [
+        a for a in db.list_approvals(conn, org_id)
+        if a["run_id"] == dossier["primary_run_id"] and a["type"] == "feature_scope"
+    ]
+    if not existing or any(g["status"] == "pending" for g in existing):
+        # No opening gate yet (shouldn't happen — it's created alongside feature_spec),
+        # or it's still unresolved: the closing go/no-go can't be the next gate to act
+        # on while an earlier feature_scope approval is still open.
+        return
+    if len(existing) >= 2:
+        return  # the opening gate plus the closing gate already exist
+    claims = json.loads(dossier["claims_json"] or "{}")
+    db.create_approval(
+        conn, dossier["primary_run_id"], "feature_scope", None,
+        persona="business_stakeholder", assigned_to=claims.get("business_stakeholder"),
+    )
+
+
+def _approve_dossier_gate(conn, approval: dict, org_id: str, resolved_by: str, identity: "Identity") -> dict:
+    dossier = db.get_dossier_by_run_id(conn, org_id, approval["run_id"]) if approval["run_id"] else None
+    if not dossier:
+        raise LookupError(f"No dossier found for approval {approval['id']}")
+    _require_assigned_or_substitute(conn, dossier, approval["persona"], identity)
+
+    db.resolve_approval(conn, approval["id"], status="approved", resolved_by=resolved_by)
+
+    if approval["type"] == "feature_scope":
+        sections = json.loads(dossier["sections_json"])
+        if sections.get("01") == "ratified":
+            # A second feature_scope approval on this dossier is the closing go/no-go —
+            # the first one (created at open) already ratified section 01.
+            db.close_dossier(conn, org_id, dossier["id"])
+        else:
+            sections["01"] = "ratified"
+            db.update_dossier_sections(conn, org_id, dossier["id"], sections)
+    else:
+        sections = json.loads(dossier["sections_json"])
+        sections[DOSSIER_GATE_SECTION[approval["type"]]] = "ratified"
+        db.update_dossier_sections(conn, org_id, dossier["id"], sections)
+        _maybe_open_closing_gate(conn, org_id, dossier["id"])
+
+    return db.get_approval(conn, org_id, approval["id"])
+
+
+def _approve_section_ratification(conn, approval: dict, org_id: str, resolved_by: str) -> dict:
+    """Resolve a `section_ratification` gate (unit D1, ADR 0047 §5). The **only** code
+    path that moves a `baseline_sections` row to `status='ratified'`, and it writes
+    `ratified_against_version` = the section's `version` at resolve time.
+
+    If the section's `version` has moved since the gate opened, the gate is
+    stale-on-arrival: refuse the resolve rather than ratify against the old version
+    (tasks/02 Before-you-start #2). This is a hard refuse, not staleness *behaviour* —
+    nothing is re-queued, flagged, or annotated (ADR 0039, unit D3)."""
+    payload = json.loads(approval["patch_data"] or "{}")
+    section = db.get_baseline_section_by_id(conn, org_id, payload.get("baseline_section_id"))
+    if not section:
+        raise LookupError(
+            f"baseline section {payload.get('baseline_section_id')!r} for this ratification gate not found"
+        )
+    if section["version"] != payload.get("target_version"):
+        raise ValueError(
+            f"section {section['arc42_section']} is now v{section['version']}, but this "
+            f"ratification gate was opened against v{payload.get('target_version')} — open a "
+            f"fresh gate against the current version"
+        )
+    db.ratify_baseline_section(
+        conn,
+        org_id,
+        section_id=section["id"],
+        ratified_against_version=section["version"],
+        ratified_by=resolved_by,
+    )
+    db.resolve_approval(conn, approval["id"], status="approved", resolved_by=resolved_by)
+    return db.get_approval(conn, org_id, approval["id"])
+
+
+def _reject_dossier_gate(conn, approval: dict, org_id: str, reason: str, resolved_by: str) -> dict:
+    db.resolve_approval(conn, approval["id"], status="rejected", reason=reason, resolved_by=resolved_by)
+    return db.get_approval(conn, org_id, approval["id"])
+
+
+def approve_approval(conn, org_id: str, approval_id: str, resolved_by: str, identity: Optional["Identity"] = None) -> dict:
+    approval = db.get_approval(conn, org_id, approval_id)
+    if not approval:
+        raise LookupError(f"Approval {approval_id} not found")
+    if approval["status"] != "pending":
+        raise ValueError(f"Approval {approval_id} is not pending (status={approval['status']})")
+
+    if approval["type"] == "code_correction_patch":
+        return _approve_patch_approval(conn, approval, org_id, resolved_by)
+    if approval["type"] == "policy_guardrail":
+        return _approve_guardrail_approval(conn, approval, org_id, resolved_by)
+    if approval["type"] == "feature_spec_build":
+        return _approve_feature_spec_build_approval(conn, approval, org_id, resolved_by)
+    if approval["type"] in DOSSIER_GATE_TYPES:
+        return _approve_dossier_gate(conn, approval, org_id, resolved_by, identity)
+    if approval["type"] == SECTION_RATIFICATION_GATE:
+        return _approve_section_ratification(conn, approval, org_id, resolved_by)
+
+    code, out, err = _run_gh(["pr", "merge", approval["pr_url"], "--merge"])
+    if code != 0:
+        raise RuntimeError(f"gh pr merge failed: {err or out}")
+
+    db.resolve_approval(conn, approval_id, status="approved", resolved_by=resolved_by)
+    return db.get_approval(conn, org_id, approval_id)
+
+
+def reject_approval(
+    conn, org_id: str, approval_id: str, reason: str, resolved_by: str, identity: Optional["Identity"] = None
+) -> dict:
+    if not reason or not reason.strip():
+        raise ValueError("A reject reason is required")
+
+    approval = db.get_approval(conn, org_id, approval_id)
+    if not approval:
+        raise LookupError(f"Approval {approval_id} not found")
+    if approval["status"] != "pending":
+        raise ValueError(f"Approval {approval_id} is not pending (status={approval['status']})")
+
+    if approval["type"] in (
+        "code_correction_patch",
+        "feature_spec_build",
+        "policy_guardrail",
+        SECTION_RATIFICATION_GATE,
+    ):
+        # section_ratification: rejecting closes the approval; the section stays
+        # `observed`, no version change, nothing else touched (unit D1, ADR 0047 §5).
+        # No branch/PR exists yet at this stage — nothing to close on GitHub, just record
+        # it. `feature_spec_build`/`policy_guardrail` share this path with
+        # `code_correction_patch`: the generic fallthrough below assumes a `pr_url`,
+        # which none of the three have yet.
+        db.resolve_approval(conn, approval_id, status="rejected", reason=reason, resolved_by=resolved_by)
+        if approval["run_id"]:
+            db.record_run_complete(conn, approval["run_id"], status="rejected", error=f"Rejected: {reason}")
+        return db.get_approval(conn, org_id, approval_id)
+    if approval["type"] in DOSSIER_GATE_TYPES:
+        dossier = db.get_dossier_by_run_id(conn, org_id, approval["run_id"]) if approval["run_id"] else None
+        if not dossier:
+            raise LookupError(f"No dossier found for approval {approval['id']}")
+        _require_assigned_or_substitute(conn, dossier, approval["persona"], identity)
+        return _reject_dossier_gate(conn, approval, org_id, reason, resolved_by)
+
+    # ADR 0013: rejection pushes a blocking comment back to the PR — the same write-back
+    # channel approval already uses (ADR 0001) — but does not close the PR or otherwise
+    # act on it; that's a larger decision the ADR explicitly leaves open. D6: link to the
+    # app only, no approve/reject affordance in the comment itself.
+    comment_lines = [
+        "🚫 **Rejected — blocking**",
+        "",
+        "This change was rejected during human review in the Agent Platform and should "
+        "not be merged as-is.",
+        "",
+        f"**Reason:** {reason}",
+    ]
+    app_base_url = os.environ.get("AGENT_MONITORING_APP_BASE_URL")
+    if app_base_url:
+        comment_lines += ["", f"View in Agent Platform: {app_base_url}/orgs/{org_id}/approvals"]
+
+    code, out, err = _run_gh(["pr", "comment", approval["pr_url"], "--body", "\n".join(comment_lines)])
+    if code != 0:
+        raise RuntimeError(f"gh pr comment failed: {err or out}")
+
+    db.resolve_approval(conn, approval_id, status="rejected", reason=reason, resolved_by=resolved_by)
+    return db.get_approval(conn, org_id, approval_id)
+
+
+def _check_csrf(identity: Identity, provided: Optional[str]) -> None:
+    """CSRF only applies to cookie-authenticated requests (D9/ADR 0020) — a bearer PAT
+    has no ambient browser credential for a forged cross-site request to ride on, so it
+    is exempt by construction."""
+    if identity.auth_source != "cookie":
+        return
+    if not provided or not identity.csrf or not hmac.compare_digest(provided, identity.csrf):
+        raise HTTPException(status_code=403, detail="CSRF token missing or invalid")
+
+
+def get_identity(request: Request) -> Identity:
+    """The one auth dependency for every `/api/*` route (phase-b/12). Two extractors —
+    a session cookie or an `Authorization: Bearer` PAT — both resolving to the same
+    (user, org) shape; `auth_source` only gates CSRF enforcement. There is no
+    unauthenticated path: a request with neither credential is a 401.
+
+    Hoisted to module scope (not a closure over `create_app`) so the test suite can
+    target this exact callable in `app.dependency_overrides[get_identity]` (VD2).
+
+    Fail-closed (ADR 0042 decision 2): credential verification is a local DB read; if
+    that read *raises* (DB unreachable, partial outage) the request gets a 503, never a
+    fall-through to a resolved identity and never a silent 401 that hides an infra fault.
+    """
+    auth_config: AuthConfig = request.app.state.auth_config
+    db_path = request.app.state.db_path
+
+    cookie_token = request.cookies.get(auth.SESSION_COOKIE_NAME)
+    if cookie_token:
+        payload = auth.decode_session_token(auth_config, cookie_token)
+        if payload:
+            try:
+                conn = db.get_connection(db_path)
+                try:
+                    user = db.get_user(conn, payload["sub"])
+                finally:
+                    conn.close()
+            except Exception as exc:  # noqa: BLE001 — fail closed, never a partial Identity
+                raise HTTPException(status_code=503, detail="Cannot verify credential") from exc
+            return Identity(
+                org_id=payload["org_id"],
+                user_id=payload["sub"],
+                email=user["email"] if user else None,
+                auth_source="cookie",
+                csrf=payload.get("csrf"),
+            )
+
+    authz_header = request.headers.get("authorization", "")
+    if authz_header.lower().startswith("bearer "):
+        token = authz_header[len("bearer "):].strip()
+        token_hash = auth.hash_api_token(token)
+        try:
+            conn = db.get_connection(db_path)
+            try:
+                token_row = db.get_api_token_by_hash(conn, token_hash)
+                if token_row and (not token_row["expires_at"] or token_row["expires_at"] > _now_iso()):
+                    db.touch_api_token(conn, token_row["id"])
+                    user = db.get_user(conn, token_row["user_id"])
+                    identity = Identity(
+                        org_id=token_row["org_id"],
+                        user_id=token_row["user_id"],
+                        email=user["email"] if user else None,
+                        auth_source="bearer",
+                    )
+                else:
+                    identity = None
+            finally:
+                conn.close()
+        except Exception as exc:  # noqa: BLE001 — fail closed on an unverifiable credential
+            raise HTTPException(status_code=503, detail="Cannot verify credential") from exc
+        if identity is not None:
+            return identity
+
+    raise HTTPException(status_code=401, detail="Authentication required")
+
+
+def require_csrf_header(request: Request, identity: Identity = Depends(get_identity)) -> Identity:
+    _check_csrf(identity, request.headers.get("x-csrf-token"))
+    return identity
+
+
+def _require_org_membership(conn, identity: Identity, org_id: str) -> dict:
+    """Permission-denied distinguishable from not-found (spec-plan.md Implementation
+    Plan step 8): an org that doesn't exist is 404; an org that exists but the caller
+    isn't a member of is 403. Only used for routes that name an org explicitly in the
+    path — the run/job/approval routes never let the caller name an org at all, so
+    there's no "exists but not yours" case to distinguish there."""
+    org = db.get_org(conn, org_id)
+    if not org:
+        raise HTTPException(status_code=404, detail="Org not found")
+    if not db.is_org_member(conn, org_id, identity.user_id):
+        raise HTTPException(status_code=403, detail="Not a member of this org")
+    return org
+
+
+def _require_org_admin(conn, identity: Identity, org_id: str) -> dict:
+    """Admin-only org-configuration mutations (phase-b/10 unit S1, VD3/VD4). Keeps
+    `_require_org_membership`'s 404-vs-403 split: an absent org is 404; a member who
+    is not an admin — and a non-member — is 403 (the membership check runs first).
+    Reads and approval resolve/reject deliberately do NOT use this (VD3 — who decides
+    an approval is unit S3's call)."""
+    org = _require_org_membership(conn, identity, org_id)
+    if db.get_org_role(conn, org_id, identity.user_id) != "admin":
+        raise HTTPException(status_code=403, detail="Admin role required")
+    return org
+
+
+def _require_session_repo_root(app: FastAPI) -> Path:
+    """Phase D spec 09 (task 02): the three session routes that touch the repo's
+    `session-digests/` doc root (close, digest PATCH, /api/files/context) need a real
+    filesystem path. User-confirmed for this pass: a single `AGENT_REPO_ROOT` env var,
+    read once at process start into `app.state.session_repo_root` — local/single-repo
+    deployments only, not a per-org resolver (none exists in this codebase yet)."""
+    repo_root = app.state.session_repo_root
+    if repo_root is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Session digests are unavailable: AGENT_REPO_ROOT is not configured on this server",
+        )
+    return repo_root
+
+
+def _materialize_and_index_session_digests(repo_root: Path, sessions_with_digests: list) -> None:
+    """The one materialisation+reindex sequence shared by every session-digest write path
+    (standalone close route, digest PATCH, and the dossier-close hook). Re-projects every
+    session in the org and rebuilds the bridge with the `session-digests/` root added —
+    `DEFAULT_DOC_ROOTS` itself is never mutated (spec 09 task 01 invariant)."""
+    from agent_core.context import docs_bridge
+
+    docs_bridge.materialize_session_digests(repo_root, sessions_with_digests)
+    docs_bridge.build_index(
+        repo_root,
+        doc_roots=docs_bridge.DEFAULT_DOC_ROOTS + (docs_bridge.SESSION_DIGESTS_ROOT,),
+    )
+
+
+def _write_session_digest_stage1(conn, org_id: str, session_id: str, closed_at: str):
+    """Stage 1 (spec 09 task 03, D9 / ADR 0049): render the deterministic digest for a
+    just-closed session and persist it. Returns `(session_row, sessions_with_digests)`;
+    the caller materialises once it has a `repo_root`. Never calls a model."""
+    from agent_core.agents import session_digest as session_digest_mod
+    from agent_core.context import docs_bridge
+
+    runs = db.list_session_runs(conn, session_id)
+    context_jsons = [db.get_context_snapshot(conn, r["run_id"]) for r in runs]
+    session = db.get_session(conn, org_id, session_id)
+    digest_markdown = session_digest_mod.render_digest(session, runs, context_jsons)
+    expires_at = session_digest_mod.compute_expires_at(closed_at)
+    db.save_session_digest(
+        conn,
+        session_id,
+        digest_markdown,
+        digest_path=f"{docs_bridge.SESSION_DIGESTS_ROOT}/{session_id}.md",
+        expires_at=expires_at,
+    )
+    session = db.get_session(conn, org_id, session_id)
+    return session, db.list_org_sessions_with_digests(conn, org_id)
+
+
+def _close_bound_session_for_dossier(conn, app: FastAPI, org_id: str, dossier: dict, resolved_by: str) -> None:
+    """A session binds 1:1 to a Feature Dossier (D7 / ADR 0049): when the dossier's
+    closing go/no-go gate is approved, close the bound session, write the Stage-1
+    deterministic digest inline (never blocking, never failing the gate), and enqueue the
+    Stage-2 `write-session-digest` job. Every failure path here is swallowed — the gate
+    approval is the user's action; the digest is a side effect."""
+    session = db.get_session_by_dossier_id(conn, org_id, dossier["id"])
+    if not session or session.get("closed_at"):
+        return  # no bound session (dossier predates task 03), or already closed
+
+    closed_at = _now_iso()
+    db.close_session(conn, session["id"], org_id, closed_at)
+
+    sessions_with_digests = None
+    try:
+        _session, sessions_with_digests = _write_session_digest_stage1(
+            conn, org_id, session["id"], closed_at
+        )
+    except Exception:
+        logger.exception(
+            "Stage-1 session digest failed for dossier %s; session %s closed without a digest",
+            dossier["id"], session["id"],
+        )
+
+    repo_root = app.state.session_repo_root
+    if repo_root is None:
+        logger.warning(
+            "AGENT_REPO_ROOT unset — session digest for dossier %s not materialised", dossier["id"]
+        )
+    elif sessions_with_digests is not None:
+        try:
+            _materialize_and_index_session_digests(repo_root, sessions_with_digests)
+        except Exception:
+            logger.exception("session-digest materialisation failed for dossier %s", dossier["id"])
+
+    try:
+        db.create_job(
+            conn, org_id, action="write-session-digest",
+            args_json=json.dumps({"argv": ["--session-id", session["id"], "--org-id", org_id]}),
+            initiated_by=resolved_by,
+        )
+    except Exception:
+        logger.exception("failed to enqueue write-session-digest job for dossier %s", dossier["id"])
+
+
+SPA_DIST_DIR = Path(__file__).parent / "frontend" / "dist"
+
+
+def create_app(
+    db_path: Optional[Path] = None,
+    enable_worker_pool: bool = True,
+    enable_digest_scheduler: bool = True,
+    enable_scheduler_loop: bool = True,
+) -> FastAPI:
+    # Orchestrator v1's JobWorkerPool (agent_core/orchestrator.py) runs inside this
+    # process — `agent-cli serve` is the only long-running process this wedge has, so
+    # that's where the background job dispatcher lives too, started/stopped via the
+    # app's lifespan. `enable_worker_pool=False` lets callers (or tests, if they ever
+    # start using TestClient's context-manager form, which triggers lifespan) opt out
+    # without needing a separate create_app variant.
+    worker_pool = None
+    if enable_worker_pool:
+        from agent_core.orchestrator import JobWorkerPool
+
+        worker_pool = JobWorkerPool(
+            max_workers=int(os.environ.get("AGENT_ORCHESTRATOR_MAX_WORKERS", "2")),
+            max_per_tenant=int(os.environ.get("AGENT_ORCHESTRATOR_MAX_PER_TENANT", "1")),
+            agent_cli_command=os.environ.get("AGENT_ORCHESTRATOR_CLI_COMMAND", "agent-cli"),
+            db_path=db_path,
+        )
+
+    # ADR 0023: digest-frequency notification email is a second daemon thread in this
+    # same process, started/stopped the same way as worker_pool. In local/CLI mode (ADR
+    # 0016) no conn/org_id ever reach notify_approval_created, so nothing is ever queued
+    # and each pass is a harmless no-op — no need to gate this on auth mode.
+    digest_scheduler = None
+    if enable_digest_scheduler:
+        from agent_core.orchestrator import DigestScheduler
+
+        digest_scheduler = DigestScheduler(
+            interval_seconds=float(os.environ.get("AGENT_DIGEST_INTERVAL_SECONDS", "3600")),
+            db_path=db_path,
+        )
+
+    # Phase 4 spec 03 (Scheduled Audit Runner): a third daemon thread in this same
+    # process, started/stopped the same way as worker_pool and digest_scheduler — the
+    # shared cron trigger Cases 6/7 depend on. Only ever writes `jobs` rows via
+    # enqueue_job(); never executes a scheduled action directly.
+    scheduler_loop = None
+    if enable_scheduler_loop:
+        from agent_core.scheduler import SchedulerLoop
+
+        scheduler_loop = SchedulerLoop(
+            poll_interval=float(os.environ.get("AGENT_SCHEDULER_POLL_INTERVAL_SECONDS", "60")),
+            db_path=db_path,
+        )
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        if worker_pool:
+            worker_pool.start()
+        if digest_scheduler:
+            digest_scheduler.start()
+        if scheduler_loop:
+            scheduler_loop.start()
+        yield
+        if worker_pool:
+            worker_pool.stop()
+        if digest_scheduler:
+            digest_scheduler.stop()
+        if scheduler_loop:
+            scheduler_loop.stop()
+
+    # Read once at process start (D11) — every request below consults this same
+    # cached value, never re-reads config, never infers the mode from OIDC presence.
+    # `hosted` with incomplete OIDC config raises here, failing the app's construction
+    # (and therefore `agent-cli serve`'s boot) rather than serving unauthenticated.
+    auth_config: AuthConfig = auth.load_auth_config()
+
+    # Phase D spec 09 (task 02): session digests and file-context retrieval need a
+    # filesystem path to the repo being worked on (to write/read `session-digests/*.md`
+    # so docs_bridge can index them) — no per-org/per-repo filesystem resolver exists
+    # anywhere else in this codebase (repo_connections only stores a remote_url and a
+    # secrets-ref, never a local checkout path). Read once at process start, same
+    # single-config-read convention as auth_config just above. `None` when unset — the
+    # three routes that need it degrade to a clear 503 rather than a repo_root of ".".
+    # User-confirmed scope for this pass: local/single-repo deployments only.
+    repo_root_env = os.environ.get("AGENT_REPO_ROOT")
+    session_repo_root: Optional[Path] = Path(repo_root_env).resolve() if repo_root_env else None
+
+    app = FastAPI(title="Agent Monitoring Platform", lifespan=lifespan)
+    app.state.db_path = db_path
+    app.state.worker_pool = worker_pool
+    app.state.digest_scheduler = digest_scheduler
+    app.state.scheduler_loop = scheduler_loop
+    app.state.auth_config = auth_config
+    app.state.session_repo_root = session_repo_root
+
+    # Both no-ops unless their env var is set — see agent_monitoring/telemetry.py.
+    telemetry.configure_azure_monitor(app)
+    telemetry.configure_debug_capture(app)
+
+    # The SPA bundle shipped ~242 KB uncompressed (~73 KB gzipped) because nothing
+    # compressed it — the single biggest item on a cold dashboard load. 500 bytes is
+    # above the point where framing overhead stops paying for itself, and text/event-stream
+    # is excluded automatically by Starlette (it never buffers a streaming response).
+    app.add_middleware(GZipMiddleware, minimum_size=500)
+
+    # CORS for the Vite dev server (`npm run dev`, default port 5173) hitting /api/* on
+    # this process's port (default 8000) during local frontend development. Backend still
+    # binds 127.0.0.1 only (see agent-cli serve) — this only widens which *origins* on the
+    # same machine may call it, not which hosts can reach it.
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+        allow_methods=["*"],
+        allow_headers=["*"],
+        allow_credentials=True,
+    )
+
+    from authlib.integrations.starlette_client import OAuth
+    from starlette.middleware.sessions import SessionMiddleware
+
+    # Transient storage for the OIDC authorization-code+PKCE round trip's
+    # state/nonce/code_verifier only — unrelated to, and a different cookie than,
+    # the long-lived HttpOnly session cookie auth.py issues on a successful callback.
+    app.add_middleware(
+        SessionMiddleware,
+        secret_key=auth_config.session_secret,
+        session_cookie="agent_platform_oauth_state",
+        max_age=600,
+        same_site="lax",
+        https_only=True,
+    )
+
+    oauth = OAuth()
+    oauth.register(
+        name="oidc",
+        server_metadata_url=f"{auth_config.oidc_issuer.rstrip('/')}/.well-known/openid-configuration",
+        client_id=auth_config.oidc_client_id,
+        client_secret=auth_config.oidc_client_secret,
+        client_kwargs={"scope": "openid email profile", "code_challenge_method": "S256"},
+    )
+    oauth_client = oauth.oidc
+
+    def get_conn():
+        conn = db.get_connection(app.state.db_path)
+        try:
+            yield conn
+        finally:
+            conn.close()
+
+    # --- Auth (D1/D9/D11, ADR 0020) --------------------------------------
+
+    def _me_payload(conn, identity: Identity, org_id: Optional[str] = None) -> dict:
+        """Shared by `GET /api/me` and `POST /api/session/switch-org` so there is one
+        representation of the identity shape, not two (spec-plan.md task 01 step 1).
+        `org_id` overrides `identity.org_id` for the switch-org response, where the new
+        cookie's org differs from the `Identity` resolved from the *old* cookie earlier
+        in the same request."""
+        effective_org = org_id or identity.org_id
+        orgs = [
+            {
+                "id": o["id"],
+                "name": o["name"],
+                "role": db.get_org_role(conn, o["id"], identity.user_id),
+            }
+            for o in db.list_orgs_for_user(conn, identity.user_id)
+        ]
+        return {
+            "user_id": identity.user_id,
+            "org_id": effective_org,
+            # Caller's role in the *effective* org (Review Note 7 — per-current-org, not
+            # global). Drives the SPA's admin-control gating; server-enforced by
+            # `_require_org_admin` (ADR 0045, spec phase-b/10).
+            "role": db.get_org_role(conn, effective_org, identity.user_id),
+            "orgs": orgs,
+        }
+
+    @app.get("/api/me")
+    def api_me(identity: Identity = Depends(get_identity)):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            return _me_payload(conn, identity)
+        finally:
+            conn.close()
+
+    @app.post("/auth/logout")
+    def auth_logout():
+        resp = JSONResponse({"ok": True})
+        resp.delete_cookie(auth.SESSION_COOKIE_NAME)
+        resp.delete_cookie(auth.CSRF_COOKIE_NAME)
+        return resp
+
+    @app.get("/auth/login")
+    async def auth_login(request: Request):
+        redirect_uri = request.url_for("auth_callback")
+        return await oauth_client.authorize_redirect(request, redirect_uri)
+
+    @app.get("/auth/callback")
+    async def auth_callback(request: Request):
+        """Thin wrapper around the real callback. This route used to fail as a bare 500 with
+        no logging anywhere, which made a production sign-in outage undiagnosable — the
+        container's stdout is block-buffered on App Service, so nothing reached the log
+        stream either. Log the traceback (flushed, so buffering cannot swallow it) and
+        return it in the response body only when AGENT_MONITORING_DEBUG_AUTH_ERRORS is set."""
+        try:
+            return await _auth_callback_impl(request)
+        except HTTPException:
+            # A deliberate, already-meaningful status (e.g. the 403 for an unverified
+            # address trying to adopt an account) — not an unexpected failure.
+            raise
+        except Exception:
+            tb = traceback.format_exc()
+            logger.exception("OIDC callback failed")
+            # print(flush=True) because uvicorn's stdout is block-buffered in the container;
+            # logger alone has been observed not to reach the platform log stream.
+            print("OIDC callback failed:\n" + tb, flush=True)
+            if os.environ.get("AGENT_MONITORING_DEBUG_AUTH_ERRORS"):
+                return JSONResponse(
+                    status_code=500,
+                    content={"error": "oidc_callback_failed", "traceback": tb.splitlines()[-30:]},
+                )
+            raise
+
+    async def _auth_callback_impl(request: Request):
+        token = await oauth_client.authorize_access_token(request)
+        userinfo = token.get("userinfo")
+        if not userinfo:
+            userinfo = await oauth_client.userinfo(token=token)
+        oidc_subject = userinfo["sub"]
+        raw_email = userinfo.get("email")
+        email = raw_email or f"{oidc_subject}@unknown"
+        # Only a provider-verified address may adopt an existing account (see below).
+        email_verified = bool(raw_email) and userinfo.get("email_verified") is True
+
+        def _personal_org(conn, user_id: str) -> str:
+            org_id = str(uuid.uuid4())
+            db.create_org(conn, org_id, name=f"{email}'s Org")
+            db.add_org_member(conn, org_id, user_id, role="admin")
+            return org_id
+
+        def _resolve_user() -> Tuple[str, str]:
+            conn = db.get_connection(app.state.db_path)
+            try:
+                user = db.get_user_by_oidc_subject(conn, oidc_subject)
+                if user is None:
+                    # The identity provider changed (Entra ID -> Auth0, phase-b/12): the same
+                    # person returns with a new `sub`, so no row matches on subject even though
+                    # their account exists. Adopt it instead of inserting a duplicate, which
+                    # violated UNIQUE(users.email) and broke sign-in in production.
+                    #
+                    # Linking on email is only safe for a provider-verified address, so an
+                    # unverified one must never adopt an account — that would be an account
+                    # takeover. Exactly one issuer is configured, so a verified address here
+                    # identifies the same person across connections.
+                    existing = db.get_user_by_email(conn, email)
+                    if existing is not None:
+                        if not email_verified:
+                            raise HTTPException(
+                                status_code=403,
+                                detail="An account with this email already exists, but the "
+                                "identity provider did not report the address as verified.",
+                            )
+                        db.update_user_oidc_subject(conn, existing["id"], oidc_subject)
+                        orgs = db.list_orgs_for_user(conn, existing["id"])
+                        org_id = orgs[0]["id"] if orgs else _personal_org(conn, existing["id"])
+                        return existing["id"], org_id
+                    # First sign-in (D3): a personal org is created in the same pass,
+                    # so a solo user never sees an org-creation step.
+                    user_id = str(uuid.uuid4())
+                    db.create_user(
+                        conn, user_id, email=email, oidc_subject=oidc_subject, display_name=userinfo.get("name")
+                    )
+                    return user_id, _personal_org(conn, user_id)
+                orgs = db.list_orgs_for_user(conn, user["id"])
+                org_id = orgs[0]["id"] if orgs else _personal_org(conn, user["id"])
+                return user["id"], org_id
+            finally:
+                conn.close()
+
+        # Blocking DB work in an async route — off the event loop, same reason as
+        # the activity stream above. This one runs on every sign-in, and on a first
+        # sign-in it does three writes.
+        user_id, org_id = await asyncio.to_thread(_resolve_user)
+
+        csrf_value = auth.new_csrf_token()
+        session_token = auth.create_session_token(auth_config, user_id, org_id, csrf_value)
+        resp = RedirectResponse(url="/app")
+        resp.set_cookie(
+            auth.SESSION_COOKIE_NAME,
+            session_token,
+            httponly=True,
+            secure=True,
+            samesite="lax",
+            max_age=auth.SESSION_TTL_SECONDS,
+        )
+        resp.set_cookie(
+            auth.CSRF_COOKIE_NAME,
+            csrf_value,
+            httponly=False,
+            secure=True,
+            samesite="lax",
+            max_age=auth.SESSION_TTL_SECONDS,
+        )
+        return resp
+
+    # --- Orgs, members, invites, repo connections ------------------------
+
+    @app.get("/api/orgs")
+    def api_list_orgs(identity: Identity = Depends(get_identity)):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            return db.list_orgs_for_user(conn, identity.user_id)
+        finally:
+            conn.close()
+
+    @app.post("/api/orgs")
+    def api_create_org(body: OrgCreateRequest, identity: Identity = Depends(require_csrf_header)):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            org_id = str(uuid.uuid4())
+            db.create_org(conn, org_id, body.name)
+            db.add_org_member(conn, org_id, identity.user_id, role="admin")
+            return db.get_org(conn, org_id)
+        finally:
+            conn.close()
+
+    @app.patch("/api/orgs/{org_id}")
+    def api_update_org(org_id: str, body: OrgUpdateRequest, identity: Identity = Depends(require_csrf_header)):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_admin(conn, identity, org_id)
+            if not body.name.strip():
+                raise HTTPException(status_code=422, detail="Org name cannot be empty")
+            db.update_org_name(conn, org_id, body.name.strip())
+            return db.get_org(conn, org_id)
+        finally:
+            conn.close()
+
+    @app.post("/api/session/switch-org")
+    def api_switch_org(body: OrgSwitchRequest, identity: Identity = Depends(require_csrf_header)):
+        """Re-mints the session cookie for a different org (phase-d/04 D4, task 01 step 1).
+        `identity.org_id` is baked into the cookie/PAT at mint time (auth.py's
+        create_session_token) — there is no other way to change which org a session is
+        scoped to. Cookie sessions only: a PAT is already minted per-org (spec 07's
+        model), and `local` mode has exactly one org, so both 403 rather than switching."""
+        if identity.auth_source != "cookie":
+            raise HTTPException(
+                status_code=403,
+                detail="Only a cookie-authenticated web session can switch org. A PAT is minted for one org — mint a new one for the target org instead.",
+            )
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_membership(conn, identity, body.org_id)
+            payload = _me_payload(conn, identity, org_id=body.org_id)
+        finally:
+            conn.close()
+
+        csrf_value = auth.new_csrf_token()
+        session_token = auth.create_session_token(auth_config, identity.user_id, body.org_id, csrf_value)
+        resp = JSONResponse(payload)
+        resp.set_cookie(
+            auth.SESSION_COOKIE_NAME,
+            session_token,
+            httponly=True,
+            secure=True,
+            samesite="lax",
+            max_age=auth.SESSION_TTL_SECONDS,
+        )
+        resp.set_cookie(
+            auth.CSRF_COOKIE_NAME,
+            csrf_value,
+            httponly=False,
+            secure=True,
+            samesite="lax",
+            max_age=auth.SESSION_TTL_SECONDS,
+        )
+        return resp
+
+    @app.get("/api/orgs/{org_id}/members")
+    def api_list_members(org_id: str, identity: Identity = Depends(get_identity)):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_membership(conn, identity, org_id)
+            return db.list_org_members(conn, org_id)
+        finally:
+            conn.close()
+
+    @app.post("/api/orgs/{org_id}/invites")
+    def api_create_invite(org_id: str, body: InviteCreateRequest, identity: Identity = Depends(require_csrf_header)):
+        """No roles in v1 (D6) — an invite is membership grant, nothing more. A teammate
+        who has never signed in yet has no `users` row (users are created only via OIDC
+        sign-in, matched on `oidc_subject`), so there is nothing to add to `org_members`
+        until they sign in themselves; this route only completes for an email that
+        already has an account."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_admin(conn, identity, org_id)
+            invitee = db.get_user_by_email(conn, body.email)
+            if not invitee:
+                raise HTTPException(
+                    status_code=404,
+                    detail="No account exists yet for that email — they must sign in once before they can be added.",
+                )
+            db.add_org_member(conn, org_id, invitee["id"])
+            return {"org_id": org_id, "user_id": invitee["id"], "email": body.email}
+        finally:
+            conn.close()
+
+    @app.put("/api/orgs/{org_id}/members/{user_id}")
+    def api_set_member_role(
+        org_id: str,
+        user_id: str,
+        body: MemberRoleUpdateRequest,
+        identity: Identity = Depends(require_csrf_header),
+    ):
+        """Change a member's org role (phase-b/10 unit S1, VD6). Admin-only. The last
+        admin cannot be demoted — demoting the sole admin (or, for any future member-
+        removal path, removing them) would make the org unrecoverable through the API,
+        so it 409s. An admin may demote themselves while another admin remains."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_admin(conn, identity, org_id)
+            if body.role not in ("admin", "member"):
+                raise HTTPException(status_code=422, detail="role must be 'admin' or 'member'")
+            current = db.get_org_role(conn, org_id, user_id)
+            if current is None:
+                raise HTTPException(status_code=404, detail="Not a member of this org")
+            if body.role == "member" and current == "admin" and db.count_org_admins(conn, org_id) <= 1:
+                raise HTTPException(status_code=409, detail="Cannot remove the last admin")
+            db.set_org_role(conn, org_id, user_id, body.role)
+            return {"user_id": user_id, "role": body.role}
+        finally:
+            conn.close()
+
+    @app.get("/api/orgs/{org_id}/repos")
+    def api_list_repos(org_id: str, identity: Identity = Depends(get_identity)):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_membership(conn, identity, org_id)
+            return db.list_repo_connections(conn, org_id)
+        finally:
+            conn.close()
+
+    @app.post("/api/orgs/{org_id}/repos")
+    def api_create_repo(org_id: str, body: RepoConnectionCreateRequest, identity: Identity = Depends(require_csrf_header)):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_admin(conn, identity, org_id)
+            connection_id = str(uuid.uuid4())
+            db.create_repo_connection(
+                conn,
+                connection_id,
+                org_id,
+                provider=body.provider,
+                remote_url=body.remote_url,
+                default_branch=body.default_branch,
+                cache_mode=body.cache_mode,
+                cache_config=body.cache_config_ref,
+            )
+            return db.get_repo_connection(conn, org_id, connection_id)
+        finally:
+            conn.close()
+
+    @app.delete("/api/orgs/{org_id}/repos/{repo_id}")
+    def api_delete_repo(org_id: str, repo_id: str, identity: Identity = Depends(require_csrf_header)):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_admin(conn, identity, org_id)
+            if not db.delete_repo_connection(conn, org_id, repo_id):
+                raise HTTPException(status_code=404, detail="Repo connection not found")
+            return {"ok": True}
+        finally:
+            conn.close()
+
+    # --- Onboarding (Phase D spec 06, D1/D2/D3/D6) ------------------------
+
+    def _enqueue_reindex_job(conn, org_id: str, repo: dict, initiated_by: str) -> str:
+        """Shared by the checklist's initial onboard, the manual `/reindex` action, and
+        `GitHubWebhookHandler`'s push-triggered reindex (Step 8) — one job-enqueue path,
+        matching Before-you-start #8's "extend the handler, don't fork a second
+        implementation" instruction. Re-running is idempotent (D6): the checklist/
+        onboarding_state just overwrites in place."""
+        return db.create_job(
+            conn,
+            org_id,
+            action="onboard-repo",
+            args_json=json.dumps({
+                "argv": [
+                    "--repo-url", repo["remote_url"],
+                    "--scan-root", "src",
+                    "--org-id", org_id,
+                    "--connection-id", repo["id"],
+                ]
+            }),
+            initiated_by=initiated_by,
+        )
+
+    @app.post("/api/orgs/{org_id}/repos/{repo_id}/onboard")
+    def api_onboard_repo(org_id: str, repo_id: str, identity: Identity = Depends(require_csrf_header)):
+        """Enqueues `agent-cli onboard-repo` as a job (Orchestrator v1) — indexing a real
+        repo exceeds any sane HTTP timeout."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_admin(conn, identity, org_id)
+            repo = db.get_repo_connection(conn, org_id, repo_id)
+            if not repo:
+                raise HTTPException(status_code=404, detail="Repo connection not found")
+            job_id = _enqueue_reindex_job(conn, org_id, repo, identity.email or "unknown")
+            return db.get_job(conn, org_id, job_id)
+        finally:
+            conn.close()
+
+    @app.post("/api/orgs/{org_id}/repos/{repo_id}/reindex")
+    def api_reindex_repo(org_id: str, repo_id: str, identity: Identity = Depends(require_csrf_header)):
+        """Manual re-index trigger (Step 8) for an already-onboarded repo — same job as
+        `/onboard`, exposed under its own name so the UI's "reindex now" action doesn't
+        read like re-running first-run onboarding. Doesn't touch `last_push_seen_at`:
+        that column tracks webhook push delivery specifically."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_admin(conn, identity, org_id)
+            repo = db.get_repo_connection(conn, org_id, repo_id)
+            if not repo:
+                raise HTTPException(status_code=404, detail="Repo connection not found")
+            job_id = _enqueue_reindex_job(conn, org_id, repo, identity.email or "unknown")
+            return db.get_job(conn, org_id, job_id)
+        finally:
+            conn.close()
+
+    @app.get("/api/orgs/{org_id}/repos/{repo_id}/onboarding")
+    def api_get_onboarding(org_id: str, repo_id: str, identity: Identity = Depends(get_identity)):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_membership(conn, identity, org_id)
+            repo = db.get_repo_connection(conn, org_id, repo_id)
+            if not repo:
+                raise HTTPException(status_code=404, detail="Repo connection not found")
+            state = json.loads(repo["onboarding_state"]) if repo.get("onboarding_state") else {"status": "not_started", "steps": {}}
+            last_push_seen_at = repo.get("last_push_seen_at")
+            last_reindexed_at = repo.get("last_reindexed_at")
+            # Step 9's "simple threshold" staleness signal: a push arrived that no
+            # completed reindex has caught up to yet (e.g. webhook-triggered job still
+            # running, or delivery never resulted in a queued job at all).
+            stale = bool(last_push_seen_at) and (
+                not last_reindexed_at or last_push_seen_at > last_reindexed_at
+            )
+            return {
+                "repo_id": repo_id,
+                "status": state.get("status", "not_started"),
+                "steps": state.get("steps", {}),
+                "error": state.get("error"),
+                "has_product_rules_override": bool(repo.get("product_rules_override")),
+                "last_push_seen_at": last_push_seen_at,
+                "last_reindexed_at": last_reindexed_at,
+                "stale": stale,
+            }
+        finally:
+            conn.close()
+
+    @app.post("/api/orgs/{org_id}/repos/{repo_id}/product-rules")
+    def api_repo_product_rules_action(
+        org_id: str, repo_id: str, body: ProductRulesActionRequest, identity: Identity = Depends(require_csrf_header)
+    ):
+        if body.action not in ("template", "skip"):
+            raise HTTPException(status_code=422, detail="action must be 'template' or 'skip'")
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_membership(conn, identity, org_id)
+            if not db.get_repo_connection(conn, org_id, repo_id):
+                raise HTTPException(status_code=404, detail="Repo connection not found")
+            content = STARTER_PRODUCT_RULES_TEMPLATE if body.action == "template" else None
+            db.set_repo_connection_product_rules_override(conn, org_id, repo_id, content)
+            return {"repo_id": repo_id, "action": body.action}
+        finally:
+            conn.close()
+
+    # --- Bearer PATs (D9, ADR 0020) ---------------------------------------
+
+    @app.get("/api/tokens")
+    def api_list_tokens(identity: Identity = Depends(get_identity)):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            tokens = db.list_api_tokens(conn, identity.user_id)
+        finally:
+            conn.close()
+        # Never the secret — prefix + created/last-used only (API Contract).
+        return [
+            {
+                "id": t["id"],
+                "name": t["name"],
+                "prefix": t["prefix"],
+                "created_at": t["created_at"],
+                "last_used_at": t["last_used_at"],
+                "expires_at": t["expires_at"],
+                "revoked_at": t["revoked_at"],
+            }
+            for t in tokens
+        ]
+
+    @app.post("/api/tokens")
+    def api_create_token(body: ApiTokenCreateRequest, identity: Identity = Depends(require_csrf_header)):
+        plaintext, prefix, token_hash = auth.generate_api_token()
+        expires_at = None
+        if body.expires_in_days:
+            from datetime import datetime, timedelta, timezone
+
+            expires_at = (datetime.now(timezone.utc) + timedelta(days=body.expires_in_days)).isoformat()
+
+        conn = db.get_connection(app.state.db_path)
+        try:
+            token_id = str(uuid.uuid4())
+            db.create_api_token(
+                conn, token_id, identity.user_id, identity.org_id, body.name, token_hash, prefix, expires_at
+            )
+        finally:
+            conn.close()
+        # The plaintext appears exactly once, here, and is never recoverable afterward.
+        return {"id": token_id, "name": body.name, "prefix": prefix, "token": plaintext, "expires_at": expires_at}
+
+    @app.delete("/api/tokens/{token_id}")
+    def api_revoke_token(token_id: str, identity: Identity = Depends(require_csrf_header)):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            if not db.revoke_api_token(conn, identity.user_id, token_id):
+                raise HTTPException(status_code=404, detail="Token not found")
+            return {"ok": True}
+        finally:
+            conn.close()
+
+    # --- Notification preferences (Phase D spec 08, task 02, D4/D5) -------
+    # Thin wrappers over task 01's db_sqlite.py/db_postgres.py functions — no new
+    # approval logic per the spec's API Contract section. An empty list from GET is
+    # valid: it means "all defaults" (D4: immediate for approvals, digest otherwise).
+
+    @app.get("/api/me/notification-preferences")
+    def api_list_notification_preferences(identity: Identity = Depends(get_identity)):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            return db.list_notification_preferences(conn, identity.user_id, identity.org_id)
+        finally:
+            conn.close()
+
+    @app.put("/api/me/notification-preferences")
+    def api_update_notification_preference(
+        body: NotificationPreferenceUpdateRequest, identity: Identity = Depends(require_csrf_header)
+    ):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            db.upsert_notification_preference(
+                conn, identity.user_id, identity.org_id, body.event_type, body.channel, body.frequency
+            )
+            return db.list_notification_preferences(conn, identity.user_id, identity.org_id)
+        finally:
+            conn.close()
+
+    # --- JSON API -----------------------------------------------------
+
+    @app.post("/api/runs", status_code=201)
+    def api_ingest_run(body: RunIngestRequest, identity: Identity = Depends(get_identity)):
+        """Ingest an already-completed native-skill run (phase-b/13, ADR 0044).
+
+        `initiated_by` and `tenant_id` are stamped from the authenticated Identity — never
+        read from the body (Review Note 1). Only terminal `status` values are accepted;
+        there is no companion "start"/"running" call (VD3).
+        """
+        if body.status not in _TERMINAL_RUN_STATES:
+            raise HTTPException(
+                status_code=422,
+                detail=f"status must be one of {sorted(_TERMINAL_RUN_STATES)}, not {body.status!r}",
+            )
+
+        from agent_monitoring.history import AgentHistoryEngine, AgentRunRecord
+
+        record = AgentRunRecord(
+            run_id=str(uuid.uuid4()),
+            tenant_id=identity.org_id,
+            repo=body.repo,
+            pr_number=body.pr_number,
+            action=body.action,
+            deployment_model="native",
+            status=body.status,
+            started_at=body.started_at,
+            completed_at=body.completed_at,
+            error=body.error,
+            report_chars=len(body.report) if body.report else None,
+            initiated_by=identity.email or identity.user_id,
+            cost_usd=body.cost_usd,
+            input_tokens=body.input_tokens,
+            output_tokens=body.output_tokens,
+        )
+
+        engine = AgentHistoryEngine(sqlite_path=app.state.db_path)
+        engine.record_terminal_run(record)
+
+        if body.context_snapshot is not None:
+            conn = db.get_connection(app.state.db_path)
+            try:
+                db.save_context_snapshot(conn, record.run_id, json.dumps(body.context_snapshot))
+            finally:
+                conn.close()
+
+        return {"run_id": record.run_id}
+
+    @app.post("/api/baseline/sections", status_code=201)
+    def api_ingest_baseline_section(
+        body: BaselineSectionIngestRequest, identity: Identity = Depends(get_identity)
+    ):
+        """Ingest one derived arc42 baseline section (unit D1, ADR 0047).
+
+        Idempotent on content hash: the same text twice yields one row with an unchanged
+        `version`; changed text bumps `version` and stays `observed`. `tenant_id` comes
+        from the authenticated Identity, never the body.
+        """
+        conn = db.get_connection(app.state.db_path)
+        try:
+            connection = db.get_repo_connection(conn, identity.org_id, body.repo_connection_id)
+            if not connection:
+                raise HTTPException(
+                    status_code=404,
+                    detail=f"repo connection {body.repo_connection_id!r} not found",
+                )
+            row = db.upsert_baseline_section(
+                conn,
+                identity.org_id,
+                id=str(uuid.uuid4()),
+                repo_connection_id=body.repo_connection_id,
+                arc42_section=body.arc42_section,
+                text=body.text,
+                produced_by=body.produced_by,
+                input_digest=body.input_digest,
+            )
+        finally:
+            conn.close()
+        return {
+            "arc42_section": row["arc42_section"],
+            "version": row["version"],
+            "status": row["status"],
+        }
+
+    @app.get("/api/baseline/sections/digest")
+    def api_get_baseline_section_digest(
+        repo_connection_id: str,
+        arc42_section: str,
+        identity: Identity = Depends(get_identity),
+    ):
+        """The runtime's pre-draft input-gate (ADR 0048 §2): return the stored
+        `input_digest` for one section so `agent-cli report-baseline` can skip the LLM
+        pass when its locally-computed digest matches. `404` when the section has no row
+        yet (or the connection is not the caller's — same shape as the ingest handler)."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            connection = db.get_repo_connection(conn, identity.org_id, repo_connection_id)
+            if not connection:
+                raise HTTPException(
+                    status_code=404,
+                    detail=f"repo connection {repo_connection_id!r} not found",
+                )
+            row = db.get_baseline_section(conn, identity.org_id, repo_connection_id, arc42_section)
+        finally:
+            conn.close()
+        if not row:
+            raise HTTPException(status_code=404, detail="baseline section not derived yet")
+        return {"input_digest": row["input_digest"], "version": row["version"]}
+
+    @app.post("/api/baseline/sections/{section_id}/ratification", status_code=201)
+    def api_open_section_ratification(
+        section_id: str,
+        body: SectionRatificationOpenRequest,
+        identity: Identity = Depends(require_csrf_header),
+    ):
+        """Open a `section_ratification` approval for one baseline section (unit D1,
+        ADR 0047 §5). The section's *current* version is recorded as the ratification
+        target; resolving the gate through `POST /api/approvals/{id}/approve` denormalizes
+        the outcome onto the row and refuses if the version has since moved."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            section = db.get_baseline_section_by_id(conn, identity.org_id, section_id)
+            if not section:
+                raise HTTPException(status_code=404, detail="baseline section not found")
+            approval_id = db.create_section_ratification_approval(
+                conn,
+                identity.org_id,
+                baseline_section_id=section_id,
+                arc42_section=section["arc42_section"],
+                target_version=section["version"],
+                persona=body.persona,
+            )
+            return db.get_approval(conn, identity.org_id, approval_id)
+        finally:
+            conn.close()
+
+    def _baseline_row_public(row: dict) -> dict:
+        return {
+            "arc42_section": row["arc42_section"],
+            "version": row["version"],
+            "status": row["status"],
+            "ratified_against_version": row["ratified_against_version"],
+            "updated_at": row["updated_at"],
+        }
+
+    @app.get("/api/orgs/{org_id}/repos/{repo_id}/baseline")
+    def api_get_repo_baseline(
+        org_id: str, repo_id: str, identity: Identity = Depends(get_identity)
+    ):
+        """The Product Architecture Baseline for one repo connection (unit D1, ADR 0047):
+        one row per arc42 section a built agent has derived, each with its version and
+        `observed`/`ratified` status. Org-scoped — another org's token gets a 404."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_membership(conn, identity, org_id)
+            if not db.get_repo_connection(conn, org_id, repo_id):
+                raise HTTPException(status_code=404, detail="Repo connection not found")
+            rows = db.get_baseline_sections(conn, org_id, repo_id)
+        finally:
+            conn.close()
+        return [_baseline_row_public(r) for r in rows]
+
+    @app.get("/api/orgs/{org_id}/repos/{repo_id}/baseline/{arc42_section}")
+    def api_get_repo_baseline_section(
+        org_id: str, repo_id: str, arc42_section: str, identity: Identity = Depends(get_identity)
+    ):
+        """One baseline section including its current derived `text` (unit D1)."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_membership(conn, identity, org_id)
+            if not db.get_repo_connection(conn, org_id, repo_id):
+                raise HTTPException(status_code=404, detail="Repo connection not found")
+            row = db.get_baseline_section(conn, org_id, repo_id, arc42_section)
+        finally:
+            conn.close()
+        if not row:
+            raise HTTPException(status_code=404, detail="baseline section not derived yet")
+        return {**_baseline_row_public(row), "text": row["text"]}
+
+    @app.get("/api/runs")
+    def api_list_runs(
+        status: Optional[str] = None,
+        limit: int = 50,
+        offset: int = 0,
+        actor: Optional[str] = None,
+        identity: Identity = Depends(get_identity),
+    ):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            return db.list_runs(conn, identity.org_id, status=status, limit=limit, offset=offset, actor=actor)
+        finally:
+            conn.close()
+
+    @app.get("/api/runs/{run_id}")
+    def api_get_run(run_id: str, identity: Identity = Depends(get_identity)):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            run = db.get_run(conn, identity.org_id, run_id)
+        finally:
+            conn.close()
+        if not run:
+            raise HTTPException(status_code=404, detail="Run not found")
+        return run
+
+    @app.get("/api/runs/{run_id}/context")
+    def api_get_run_context(run_id: str, identity: Identity = Depends(get_identity)):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            run = db.get_run(conn, identity.org_id, run_id)
+            snapshot = db.get_context_snapshot(conn, run_id) if run else None
+        finally:
+            conn.close()
+        if not run:
+            raise HTTPException(status_code=404, detail="Run not found")
+        if not snapshot:
+            return JSONResponse({"context": None, "pipeline_stages": []})
+        context = json.loads(snapshot)
+        stages = derive_pipeline_stages(run.get("action", ""), context, run.get("status", ""))
+        return {"context": context, "pipeline_stages": stages}
+
+    @app.get("/api/stats")
+    def api_stats(identity: Identity = Depends(get_identity)):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            return db.get_stats(conn, identity.org_id)
+        finally:
+            conn.close()
+
+    # --- Sessions & digests (Phase D spec 09, task 02) --------------------
+
+    class SessionDigestUpdateRequest(BaseModel):
+        digest_markdown: str
+
+    @app.get("/api/sessions")
+    def api_list_sessions(
+        repo: Optional[str] = None,
+        file: Optional[str] = None,
+        actor: Optional[str] = None,
+        identity: Identity = Depends(get_identity),
+    ):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            sessions = db.list_sessions(conn, identity.org_id, repo=repo, actor=actor)
+        finally:
+            conn.close()
+
+        if file:
+            from agent_core.context import docs_bridge
+
+            repo_root = _require_session_repo_root(app)
+            relevant = docs_bridge.docs_relevant_to_files(repo_root, {file}) or set()
+            sessions = [
+                s for s in sessions
+                if f"{docs_bridge.SESSION_DIGESTS_ROOT}/{s['id']}.md" in relevant
+            ]
+
+        return sessions
+
+    @app.get("/api/sessions/{session_id}")
+    def api_get_session(session_id: str, identity: Identity = Depends(get_identity)):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            session = db.get_session(conn, identity.org_id, session_id)
+            runs = db.list_session_runs(conn, session_id) if session else []
+        finally:
+            conn.close()
+        if not session:
+            raise HTTPException(status_code=404, detail="Session not found")
+        # Participants (spec-plan.md step 3): the opener plus every linked run's
+        # attributed initiator (03-actor-chain-and-attribution's `initiated_by`).
+        participants = sorted({
+            p for p in ([session.get("opened_by")] + [r.get("initiated_by") for r in runs]) if p
+        })
+        return {**session, "runs": runs, "participants": participants}
+
+    @app.post("/api/sessions/{session_id}/close")
+    def api_close_session(session_id: str, identity: Identity = Depends(require_csrf_header)):
+        repo_root = _require_session_repo_root(app)
+        conn = db.get_connection(app.state.db_path)
+        try:
+            existing = db.get_session(conn, identity.org_id, session_id)
+            if not existing:
+                raise HTTPException(status_code=404, detail="Session not found")
+            closed_at = _now_iso()
+            db.close_session(conn, session_id, identity.org_id, closed_at)
+            # Stage 1 — the exact deterministic sequence the dossier-close hook runs
+            # (spec 09 task 03, step 5: one helper, not a copy-paste).
+            session, sessions_with_digests = _write_session_digest_stage1(
+                conn, identity.org_id, session_id, closed_at
+            )
+        finally:
+            conn.close()
+
+        # Re-materialize+re-index every session in the org, not just this one — matches
+        # materialize_session_digests's own idempotent-replace contract and picks up any
+        # newly-expired sessions (D6) in the same pass.
+        _materialize_and_index_session_digests(repo_root, sessions_with_digests)
+        return session
+
+    @app.patch("/api/sessions/{session_id}/digest")
+    def api_update_session_digest(
+        session_id: str,
+        body: SessionDigestUpdateRequest,
+        identity: Identity = Depends(require_csrf_header),
+    ):
+        repo_root = _require_session_repo_root(app)
+        conn = db.get_connection(app.state.db_path)
+        try:
+            existing = db.get_session(conn, identity.org_id, session_id)
+            if not existing:
+                raise HTTPException(status_code=404, detail="Session not found")
+            session = db.review_session_digest(
+                conn, session_id, identity.org_id, body.digest_markdown,
+                reviewed_by=identity.email or "unknown", reviewed_at=_now_iso(),
+            )
+            sessions_with_digests = db.list_org_sessions_with_digests(conn, identity.org_id)
+        finally:
+            conn.close()
+
+        # Re-materializing here (not just updating the DB row) is what D3's "correction"
+        # actually means: the next run's retrieval must see the edited text, and
+        # retrieval only ever reads the projected file (spec-plan.md Contracts — one
+        # retrieval path).
+        _materialize_and_index_session_digests(repo_root, sessions_with_digests)
+        return session
+
+    @app.get("/api/files/context")
+    def api_file_context(path: str, identity: Identity = Depends(get_identity)):
+        from agent_core.context import docs_bridge
+
+        repo_root = _require_session_repo_root(app)
+        relevant = docs_bridge.docs_relevant_to_files(repo_root, {path})
+        if relevant is None:
+            return {"digests": [], "docs": []}
+
+        digest_prefix = f"{docs_bridge.SESSION_DIGESTS_ROOT}/"
+        digest_doc_paths = sorted(p for p in relevant if p.startswith(digest_prefix))
+        doc_paths = sorted(p for p in relevant if not p.startswith(digest_prefix))
+
+        conn = db.get_connection(app.state.db_path)
+        try:
+            sessions_by_id = {
+                s["id"]: s for s in db.list_org_sessions_with_digests(conn, identity.org_id)
+            }
+        finally:
+            conn.close()
+
+        digests = []
+        for doc_path in digest_doc_paths:
+            session_id = Path(doc_path).stem
+            session = sessions_by_id.get(session_id)
+            if not session:
+                continue
+            digests.append({
+                "session_id": session_id,
+                "title": session["title"],
+                "digest_markdown": session["digest_markdown"],
+                "reviewed": bool(session.get("reviewed_by")),
+            })
+
+        return {"digests": digests, "docs": doc_paths}
+
+    # --- Agent registry (Phase D spec 02) --------------------------------
+
+    @app.get("/api/agents")
+    def api_list_agents(identity: Identity = Depends(get_identity)):
+        from agent_core.agents.registry import get_agent_registry
+
+        conn = db.get_connection(app.state.db_path)
+        try:
+            settings_by_name = {
+                s["agent_name"]: s for s in db.list_org_agent_settings(conn, identity.org_id)
+            }
+            return [
+                _agent_card(entry, identity.org_id, settings_by_name.get(entry["name"]))
+                for entry in get_agent_registry()
+            ]
+        finally:
+            conn.close()
+
+    @app.get("/api/agents/{name}")
+    def api_get_agent(name: str, identity: Identity = Depends(get_identity)):
+        from agent_core.agents.registry import get_agent_registry
+
+        entry = next((e for e in get_agent_registry() if e["name"] == name), None)
+        if not entry:
+            raise HTTPException(status_code=404, detail="Agent not found")
+        conn = db.get_connection(app.state.db_path)
+        try:
+            setting = db.get_org_agent_setting(conn, identity.org_id, name)
+            recent_runs = [
+                r for r in db.list_runs(conn, identity.org_id, limit=200) if r.get("action") == name
+            ][:10]
+        finally:
+            conn.close()
+        card = _agent_card(entry, identity.org_id, setting)
+        card["recent_runs"] = recent_runs
+        return card
+
+    @app.patch("/api/orgs/{org_id}/agents/{name}")
+    def api_update_agent_setting(
+        org_id: str,
+        name: str,
+        body: AgentSettingUpdateRequest,
+        identity: Identity = Depends(require_csrf_header),
+    ):
+        from agent_core.agents.registry import get_agent_registry
+
+        if not any(e["name"] == name for e in get_agent_registry()):
+            raise HTTPException(status_code=404, detail="Agent not found")
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_membership(conn, identity, org_id)
+            return db.set_org_agent_setting(conn, org_id, name, body.enabled, identity.user_id)
+        finally:
+            conn.close()
+
+    # --- Job queue (Orchestrator v1) ------------------------------------
+
+    @app.post("/api/jobs")
+    def api_create_job(job: JobCreateRequest, identity: Identity = Depends(require_csrf_header)):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            setting = db.get_org_agent_setting(conn, identity.org_id, job.action)
+            if setting and not setting["enabled"]:
+                raise HTTPException(status_code=403, detail=f"Agent '{job.action}' is disabled for this org")
+            job_id = db.create_job(
+                conn,
+                identity.org_id,
+                action=job.action,
+                args_json=json.dumps({"argv": job.argv}),
+                priority=job.priority,
+                timeout_seconds=job.timeout_seconds,
+                initiated_by=identity.email or "unknown",
+            )
+            return db.get_job(conn, identity.org_id, job_id)
+        finally:
+            conn.close()
+
+    @app.get("/api/activity")
+    def api_list_activity(
+        repo: Optional[str] = None,
+        agent: Optional[str] = None,
+        actor: Optional[str] = None,
+        status: Optional[str] = None,
+        limit: int = 50,
+        offset: int = 0,
+        identity: Identity = Depends(get_identity),
+    ):
+        """Phase D spec 05: one merged, org-scoped feed of jobs + runs with a unified
+        status vocabulary — see db.list_activity's docstring for the merge/filter rules."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            return db.list_activity(
+                conn, identity.org_id, repo=repo, agent=agent, actor=actor, status=status,
+                limit=limit, offset=offset,
+            )
+        finally:
+            conn.close()
+
+    ACTIVITY_STREAM_POLL_SECONDS = 2.5
+
+    def _read_activity(org_id: str):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            return db.list_activity(conn, org_id, limit=200)
+        finally:
+            conn.close()
+
+    @app.get("/api/activity/stream")
+    async def api_activity_stream(request: Request, identity: Identity = Depends(get_identity)):
+        """Phase D spec 05, task 02 step 4: SSE per D2 — one-way, org-scoped push of
+        `/api/activity` row changes. No pub/sub exists anywhere in this codebase, so this
+        is a poll-and-diff loop over the same `db.list_activity` query the plain GET
+        route uses, not a new mechanism — matches D2's "smallest real answer." Emits only
+        rows whose `unified_status` changed since the last tick (plus every row on the
+        first tick), keyed by `(kind, id)` since a job and the run it produces are never
+        the same row (`_ACTIVITY_CTE` already drops a job's row once it has a `run_id`).
+        A dropped/blocked connection has no effect on correctness — the frontend falls
+        back to polling the plain GET route, which reads the same source of truth."""
+
+        async def event_stream():
+            last_status: dict = {}
+            first_tick = True
+            while True:
+                if await request.is_disconnected():
+                    break
+                # `db.get_connection` + `list_activity` are blocking (a SQLite file on
+                # App Service's Azure Files mount, plus Alembic on the first call). This
+                # generator runs *on the event loop*, so calling them directly froze the
+                # whole server for the duration of every tick, on every open tab — the
+                # dashboard's "page stuck" stalls. `to_thread` keeps the loop free.
+                rows = await asyncio.to_thread(_read_activity, identity.org_id)
+                changed = []
+                seen_keys = set()
+                for row in rows:
+                    key = (row.get("kind"), row.get("id"))
+                    seen_keys.add(key)
+                    if first_tick or last_status.get(key) != row.get("unified_status"):
+                        changed.append(row)
+                    last_status[key] = row.get("unified_status")
+                last_status = {k: v for k, v in last_status.items() if k in seen_keys}
+                first_tick = False
+                if changed:
+                    yield f"data: {json.dumps(changed)}\n\n"
+                else:
+                    yield ": keep-alive\n\n"
+                await asyncio.sleep(ACTIVITY_STREAM_POLL_SECONDS)
+
+        return StreamingResponse(event_stream(), media_type="text/event-stream")
+
+    @app.get("/api/jobs")
+    def api_list_jobs(status: Optional[str] = None, identity: Identity = Depends(get_identity)):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            return db.list_jobs(conn, identity.org_id, status=status)
+        finally:
+            conn.close()
+
+    @app.get("/api/jobs/{job_id}")
+    def api_get_job(job_id: str, identity: Identity = Depends(get_identity)):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            job = db.get_job(conn, identity.org_id, job_id)
+        finally:
+            conn.close()
+        if not job:
+            raise HTTPException(status_code=404, detail="Job not found")
+        return job
+
+    @app.post("/api/jobs/{job_id}/pause")
+    def api_pause_job(job_id: str, identity: Identity = Depends(require_csrf_header)):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            if not db.pause_job(conn, identity.org_id, job_id):
+                raise HTTPException(status_code=409, detail="Job is not queued (already running/paused/finished)")
+            return db.get_job(conn, identity.org_id, job_id)
+        finally:
+            conn.close()
+
+    @app.post("/api/jobs/{job_id}/resume")
+    def api_resume_job(job_id: str, identity: Identity = Depends(require_csrf_header)):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            if not db.resume_job(conn, identity.org_id, job_id):
+                raise HTTPException(status_code=409, detail="Job is not paused")
+            return db.get_job(conn, identity.org_id, job_id)
+        finally:
+            conn.close()
+
+    @app.post("/api/jobs/{job_id}/cancel")
+    def api_cancel_job(job_id: str, identity: Identity = Depends(require_csrf_header)):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            result = db.cancel_job(conn, identity.org_id, job_id)
+            if result is None:
+                raise HTTPException(status_code=404, detail="Job not found")
+            return db.get_job(conn, identity.org_id, job_id)
+        finally:
+            conn.close()
+
+    # --- Schedules (Phase 4 spec 03: Scheduled Audit Runner) -------------
+
+    def _enrich_schedule(conn, schedule: dict) -> dict:
+        """Attach the same `next_fire_at` value `SchedulerLoop` itself acts on (Task 04:
+        "next-fire time shown in the UI matches what the loop actually does" — computed
+        via the same `next_fire_after_last`, not a client-side re-derivation that could
+        drift), plus `last_job_status`/`last_run_id` so the SPA can link a scheduled run
+        through to the existing run-detail view exactly like a manual one."""
+        from agent_core.scheduler import next_fire_after_last
+
+        view = dict(schedule)
+        view["next_fire_at"] = next_fire_after_last(schedule).isoformat()
+        view["last_job_status"] = None
+        view["last_run_id"] = None
+        if schedule["last_job_id"]:
+            last_job = db.get_job(conn, schedule["tenant_id"], schedule["last_job_id"])
+            if last_job:
+                view["last_job_status"] = last_job["status"]
+                view["last_run_id"] = last_job["run_id"]
+        return view
+
+    def _org_schedule_or_404(conn, identity: Identity, schedule_id: str) -> dict:
+        """Same 404-not-403 scoping as api_get_job: `get_schedule`/`update_schedule`/
+        `delete_schedule` (Task 01) aren't tenant-scoped at the query layer the way
+        `get_job` is, so the route layer enforces it here rather than leaking another
+        org's schedule by id."""
+        schedule = db.get_schedule(conn, schedule_id)
+        if not schedule or schedule["tenant_id"] != identity.org_id:
+            raise HTTPException(status_code=404, detail="Schedule not found")
+        return schedule
+
+    @app.post("/api/schedules", status_code=201)
+    def api_create_schedule(schedule: ScheduleCreateRequest, identity: Identity = Depends(require_csrf_header)):
+        if not croniter.is_valid(schedule.cron):
+            raise HTTPException(status_code=400, detail=f"Invalid cron expression: {schedule.cron!r}")
+        conn = db.get_connection(app.state.db_path)
+        try:
+            schedule_id = db.create_schedule(
+                conn,
+                schedule.name,
+                schedule.cron,
+                schedule.action,
+                json.dumps({"argv": schedule.argv}),
+                tenant_id=identity.org_id,
+                overlap_policy=schedule.overlap_policy,
+                timeout_seconds=schedule.timeout_seconds,
+            )
+            if not schedule.enabled:
+                db.update_schedule(conn, schedule_id, enabled=False)
+            return _enrich_schedule(conn, db.get_schedule(conn, schedule_id))
+        finally:
+            conn.close()
+
+    @app.get("/api/schedules")
+    def api_list_schedules(enabled: Optional[bool] = None, identity: Identity = Depends(get_identity)):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            return [_enrich_schedule(conn, s) for s in db.list_schedules(conn, tenant_id=identity.org_id, enabled=enabled)]
+        finally:
+            conn.close()
+
+    @app.get("/api/schedules/{schedule_id}")
+    def api_get_schedule(schedule_id: str, identity: Identity = Depends(get_identity)):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            return _enrich_schedule(conn, _org_schedule_or_404(conn, identity, schedule_id))
+        finally:
+            conn.close()
+
+    @app.patch("/api/schedules/{schedule_id}")
+    def api_update_schedule(
+        schedule_id: str, body: ScheduleUpdateRequest, identity: Identity = Depends(require_csrf_header)
+    ):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _org_schedule_or_404(conn, identity, schedule_id)
+            fields = body.model_dump(exclude_unset=True)
+            if "cron" in fields and not croniter.is_valid(fields["cron"]):
+                raise HTTPException(status_code=400, detail=f"Invalid cron expression: {fields['cron']!r}")
+            if "argv" in fields:
+                fields["args_json"] = json.dumps({"argv": fields.pop("argv")})
+            if fields:
+                db.update_schedule(conn, schedule_id, **fields)
+            return _enrich_schedule(conn, db.get_schedule(conn, schedule_id))
+        finally:
+            conn.close()
+
+    @app.delete("/api/schedules/{schedule_id}", status_code=204)
+    def api_delete_schedule(schedule_id: str, identity: Identity = Depends(require_csrf_header)):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _org_schedule_or_404(conn, identity, schedule_id)
+            db.delete_schedule(conn, schedule_id)
+        finally:
+            conn.close()
+        return None
+
+    @app.post("/api/schedules/{schedule_id}/run-now", status_code=202)
+    def api_run_schedule_now(schedule_id: str, identity: Identity = Depends(require_csrf_header)):
+        from agent_core.orchestrator import enqueue_job
+
+        conn = db.get_connection(app.state.db_path)
+        try:
+            schedule = _org_schedule_or_404(conn, identity, schedule_id)
+            args = json.loads(schedule["args_json"])
+            job_id = enqueue_job(
+                schedule["action"],
+                args.get("argv", []),
+                identity.org_id,
+                timeout_seconds=schedule["timeout_seconds"],
+                db_path=app.state.db_path,
+            )
+            return {"job_id": job_id}
+        finally:
+            conn.close()
+
+    @app.get("/api/approvals")
+    def api_list_approvals(
+        status: Optional[str] = None,
+        assigned_to: Optional[str] = None,
+        identity: Identity = Depends(get_identity),
+    ):
+        # phase-b/14 / VD3: only the literal "me" is honored, resolved against the
+        # caller's own id. Any other value is ignored (falls back to unfiltered),
+        # matching this route's existing permissive query-param style — no 422 branch.
+        me = identity.user_id if assigned_to == "me" else None
+        conn = db.get_connection(app.state.db_path)
+        try:
+            return db.list_approvals(conn, identity.org_id, status=status, assigned_to=me)
+        finally:
+            conn.close()
+
+    @app.post("/api/approvals/{approval_id}/approve")
+    def api_approve(approval_id: str, identity: Identity = Depends(require_csrf_header)):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            try:
+                result = approve_approval(
+                    conn, identity.org_id, approval_id, identity.email or "unknown", identity
+                )
+            except LookupError as exc:
+                raise HTTPException(status_code=404, detail=str(exc))
+            except DossierGateForbidden as exc:
+                raise HTTPException(status_code=403, detail=str(exc))
+            except ValueError as exc:
+                raise HTTPException(status_code=409, detail=str(exc))
+            except RuntimeError as exc:
+                raise HTTPException(status_code=502, detail=str(exc))
+            # Spec 09 task 03 (D7 / ADR 0049): if this approval was the closing go/no-go
+            # that closed a dossier, close its bound session and write the Stage-1 digest.
+            # A side effect of the gate — never allowed to fail the approval.
+            dossier = (
+                db.get_dossier_by_run_id(conn, identity.org_id, result["run_id"])
+                if result.get("run_id") else None
+            )
+            if dossier and dossier["status"] == "closed":
+                _close_bound_session_for_dossier(
+                    conn, app, identity.org_id, dossier, identity.email or "unknown"
+                )
+            return result
+        finally:
+            conn.close()
+
+    @app.post("/api/approvals/{approval_id}/reject")
+    def api_reject(
+        approval_id: str,
+        reason: str = Form(...),
+        identity: Identity = Depends(get_identity),
+        csrf_token: Optional[str] = Form(None),
+    ):
+        _check_csrf(identity, csrf_token)
+        conn = db.get_connection(app.state.db_path)
+        try:
+            try:
+                return reject_approval(
+                    conn, identity.org_id, approval_id, reason, identity.email or "unknown", identity
+                )
+            except LookupError as exc:
+                raise HTTPException(status_code=404, detail=str(exc))
+            except DossierGateForbidden as exc:
+                raise HTTPException(status_code=403, detail=str(exc))
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc))
+            except RuntimeError as exc:
+                raise HTTPException(status_code=502, detail=str(exc))
+        finally:
+            conn.close()
+
+    # --- Feature Dossiers (Phase D spec 06 task 02, D5/ADR 0022) ----------
+
+    @app.post("/api/orgs/{org_id}/repos/{repo_id}/dossiers")
+    def api_open_dossier(
+        org_id: str, repo_id: str, body: DossierOpenRequest, identity: Identity = Depends(require_csrf_header)
+    ):
+        """Opens a dossier and enqueues the Product Understanding / Change Impact /
+        Incident Learning sequencing job (`agent-cli open-dossier`) against an ephemeral
+        clone — the same no-durable-copy model task 01's onboarding job uses (D1/D2).
+        Feature Build's own entry point is never re-invoked here (Before-you-start #6):
+        section 10's evidence is looked up from an existing `runs` row for the same PR."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_membership(conn, identity, org_id)
+            repo = db.get_repo_connection(conn, org_id, repo_id)
+            if not repo:
+                raise HTTPException(status_code=404, detail="Repo connection not found")
+            dossier_id = str(uuid.uuid4())
+            db.create_dossier(conn, dossier_id, org_id, repo_id, body.pr_url)
+            # A session binds 1:1 to this dossier (spec 09 task 03, D7 / ADR 0049):
+            # opened here, closed on the dossier's go/no-go gate. No standalone "start
+            # session" surface exists (the rejected alternative in ADR 0049).
+            db.open_session(
+                conn,
+                session_id=str(uuid.uuid4()),
+                org_id=org_id,
+                repo=repo["remote_url"] or repo_id,
+                title=body.pr_url or f"Dossier {dossier_id[:8]}",
+                opened_by=identity.email or identity.user_id,
+                opened_at=_now_iso(),
+                dossier_id=dossier_id,
+            )
+            argv = [
+                "--repo-url", repo["remote_url"],
+                "--scan-root", "src",
+                "--org-id", org_id,
+                "--dossier-id", dossier_id,
+            ]
+            if body.pr_url:
+                argv += ["--pr-url", body.pr_url]
+            job_id = db.create_job(
+                conn, org_id, action="open-dossier", args_json=json.dumps({"argv": argv}),
+                initiated_by=identity.email or "unknown",
+            )
+            dossier = db.get_dossier(conn, org_id, dossier_id)
+            dossier["job_id"] = job_id
+            return dossier
+        finally:
+            conn.close()
+
+    @app.get("/api/dossiers/{dossier_id}")
+    def api_get_dossier(dossier_id: str, identity: Identity = Depends(get_identity)):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            dossier = db.get_dossier(conn, identity.org_id, dossier_id)
+            if not dossier:
+                raise HTTPException(status_code=404, detail="Dossier not found")
+            gate_approvals = []
+            if dossier["primary_run_id"]:
+                gate_approvals = [
+                    a for a in db.list_approvals(conn, identity.org_id) if a["run_id"] == dossier["primary_run_id"]
+                ]
+            return {
+                **dossier,
+                "sections": json.loads(dossier["sections_json"]),
+                "claims": json.loads(dossier["claims_json"]),
+                "approvals": gate_approvals,
+            }
+        finally:
+            conn.close()
+
+    @app.post("/api/dossiers/{dossier_id}/assignments")
+    def api_assign_dossier_persona(
+        dossier_id: str, body: AssignPersonaRequest, identity: Identity = Depends(require_csrf_header)
+    ):
+        """phase-b/15 unit S3 / ADR 0037 / ADR 0050 §1: an org admin assigns a persona
+        slot on a dossier to one of the org's members — per feature, from the roster, not
+        a standing role. Replaces ADR 0022's self-service claim. Reassigning an
+        already-assigned persona is a legitimate admin act, not a conflict — it overwrites
+        and re-backfills the persona's pending approvals (Review Notes 4–5). Resolved
+        approvals keep their historical assignee (`set_pending_approvals_assignee` filters
+        `status = 'pending'`)."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_admin(conn, identity, identity.org_id)
+            if body.persona not in DOSSIER_PERSONAS:
+                raise HTTPException(status_code=422, detail=f"Unknown persona '{body.persona}'")
+            dossier = db.get_dossier(conn, identity.org_id, dossier_id)
+            if not dossier:
+                raise HTTPException(status_code=404, detail="Dossier not found")
+            members = {m["user_id"] for m in db.list_org_members(conn, identity.org_id)}
+            if body.user_id not in members:
+                raise HTTPException(status_code=422, detail="user_id is not a member of this org")
+            claims = json.loads(dossier["claims_json"] or "{}")
+            claims[body.persona] = body.user_id
+            db.update_dossier_claims(conn, identity.org_id, dossier_id, claims)
+            if dossier["primary_run_id"]:
+                db.set_pending_approvals_assignee(
+                    conn, identity.org_id, dossier["primary_run_id"], body.persona, body.user_id
+                )
+            return {"dossier_id": dossier_id, "persona": body.persona, "assigned_to": body.user_id}
+        finally:
+            conn.close()
+
+    @app.post("/api/dossiers/{dossier_id}/sections/{section}/ratify")
+    def api_ratify_dossier_section(dossier_id: str, section: str, identity: Identity = Depends(require_csrf_header)):
+        """Sections 11 (Tech Lead) and 12 (Domain Expert) are ratified as a plain status
+        flip, not a blocking `approvals` row (D5's ratification-without-a-gate for
+        lower-stakes sections) — still persona-claim-gated (ADR 0022), same as the three
+        `approvals`-backed gates."""
+        if section not in DOSSIER_RATIFIABLE_SECTIONS:
+            raise HTTPException(status_code=422, detail=f"Section '{section}' has no direct ratify action")
+        conn = db.get_connection(app.state.db_path)
+        try:
+            dossier = db.get_dossier(conn, identity.org_id, dossier_id)
+            if not dossier:
+                raise HTTPException(status_code=404, detail="Dossier not found")
+            try:
+                _require_assigned_or_substitute(conn, dossier, DOSSIER_SECTION_PERSONA[section], identity)
+            except DossierGateForbidden as exc:
+                raise HTTPException(status_code=403, detail=str(exc))
+            sections = json.loads(dossier["sections_json"])
+            sections[section] = "ratified"
+            db.update_dossier_sections(conn, identity.org_id, dossier_id, sections)
+            _maybe_open_closing_gate(conn, identity.org_id, dossier_id)
+            return db.get_dossier(conn, identity.org_id, dossier_id)
+        finally:
+            conn.close()
+
+    # --- Web UI ----------------------------------------------------------
+    # The server-rendered Jinja2 pages (phase-b/06) are retired (phase-d/04 D1,
+    # ADR 0021) — the SPA mounted below is the only web UI. `/` redirects there.
+
+    @app.get("/")
+    def root_redirect():
+        return RedirectResponse(url="/app")
+
+    @app.get("/healthz")
+    def healthz():
+        # No auth/DB dependency — this is the deploy platform's health probe target;
+        # "/" 302s and 404s if the SPA isn't built, which a probe can't use.
+        return {"status": "ok"}
+
+    # --- React/Vite SPA (Phase B v1.5) ----------------------------------
+    # Mounted at /app, not at "/" — see the `basename="/app"` BrowserRouter contract in
+    # frontend/src/App.tsx and vite.config.ts's `base` option (phase-d/04 D1 kept the
+    # mount point unchanged when it retired the Jinja2 UI, to avoid also moving the
+    # asset-path contract in the same pass). Serves the built static bundle only if
+    # `npm run build` has been run (agent_monitoring/frontend/dist exists) — absent in a
+    # fresh checkout, so this mount is skipped rather than erroring. See
+    # agent_monitoring/frontend/README.md for the dev-mode (Vite dev server + this API's
+    # CORS) vs. build-and-mount workflow.
+    if SPA_DIST_DIR.is_dir():
+        from fastapi.responses import HTMLResponse
+        from fastapi.staticfiles import StaticFiles
+
+        # Hashed assets (JS/CSS) get their own mount, served as real static files.
+        # Vite content-hashes every filename here (index-BivPMQIn.js), so a given URL's
+        # bytes can never change — the file is replaced, not edited. Without an explicit
+        # Cache-Control the browser only got an ETag, so every reload still paid a
+        # revalidation round trip for each asset. `immutable` removes even that.
+        class _ImmutableAssets(StaticFiles):
+            def file_response(self, *args, **kwargs):
+                resp = super().file_response(*args, **kwargs)
+                resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+                return resp
+
+        assets_dir = SPA_DIST_DIR / "assets"
+        if assets_dir.is_dir():
+            app.mount("/app/assets", _ImmutableAssets(directory=str(assets_dir)), name="spa-assets")
+
+        # Everything else under /app/* (including deep client-side routes like
+        # /app/runs/<id> on a hard refresh) serves the same index.html and lets
+        # react-router-dom's client-side routing take over — StaticFiles(html=True)'s
+        # index-serving only covers the mount root, not arbitrary sub-paths, so a plain
+        # mount alone would 404 on refresh of any route but "/app/".
+        index_html = (SPA_DIST_DIR / "index.html").read_text(encoding="utf-8")
+
+        @app.get("/app")
+        @app.get("/app/{full_path:path}")
+        def spa_fallback(full_path: str = ""):
+            # The one file that must NOT be cached: it names the current hashed bundle,
+            # so a cached copy would pin the browser to a bundle a deploy has deleted.
+            return HTMLResponse(index_html, headers={"Cache-Control": "no-cache"})
+
+    return app
+
+
+def _now_iso() -> str:
+    from datetime import datetime, timezone
+
+    return datetime.now(timezone.utc).isoformat()

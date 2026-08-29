@@ -3,7 +3,7 @@
 **Phase:** 1 — Change Impact Analysis
 **Case:** 1 — Skeptical Eng Lead (Automated PR Report)
 **Depends on:** [01-product-understanding-agent](../01-product-understanding-agent/spec-plan.md), [02-change-impact-agent](../02-change-impact-agent/spec-plan.md), Phase 0 Spec 06 (CI topology)
-**Status:** ✅ Built — local + Model A paths; Model B path see [07-serverless-webhook-adapters](../07-serverless-webhook-adapters/spec-plan.md)
+**Status:** `built` · local + Model A paths; Model B path see [07-serverless-webhook-adapters](../07-serverless-webhook-adapters/spec-plan.md)
 
 ---
 

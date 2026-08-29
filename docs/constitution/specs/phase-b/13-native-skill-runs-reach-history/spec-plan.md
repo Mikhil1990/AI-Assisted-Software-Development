@@ -1,14 +1,7 @@
 # Spec Plan — Native Skill Runs Reach Run History
 
 **Unit:** [P2](../../../../roadmap/unit-catalog.md#p2--native-skill-runs-reach-run-history) · **Track P — Platform spine** · **Stream:** `agent-context`
-**Status:** **built 2026-08-29** — all three tasks done. `POST /api/runs` + `agent-cli report-run` + fail-open spool + a "report the run" step in all four native SKILL.md files (plugin `0.5.0`). Verified end to end against a live local `agent-cli serve` with a real minted bearer PAT: a native run reaches `GET /api/runs` with `deployment_model="native"` and `initiated_by` populated.
-**Implements:** [ADR 0044](../../../../decisions/0044-native-skill-runs-report-through-an-authenticated-ingest-endpoint.md)
-(the transport and degraded-mode decision) and [ADR 0032](../../../../decisions/0032-all-surfaces-authenticate-through-the-hosted-app.md)
-item 2. Closes the build half of [open question #9](../../../../vision/open-questions.md).
-**Inherits:** [phase-b/01 — Run History Store](../01-run-history-store/spec-plan.md) (requirement 8,
-"native-skill runs recorded", is the ❌ this spec closes) and
-[phase-b/11 — Cost & Prompt Telemetry](../11-cost-and-prompt-telemetry/spec-plan.md) (the cross-cutting
-"native-skill runs bypass monitoring" gap; **cost/token capture stays with phase-b/11**, VD7).
+**Status:** `built` · 2026-08-29 · unit P2 · task 01 `POST /api/runs` (bearer PAT, server-stamps `initiated_by`/`tenant_id`); task 02 `agent-cli report-run` + `agent_core/hosted_client.py` + fail-open `~/.agent-platform/spool/runs.jsonl`; task 03 wired the "report the run" step into all four native SKILL.md files (plugin `0.5.0`), verified end to end against a live local `agent-cli serve`. Closes the build half of [open question #9](../../../../vision/open-questions.md)
 
 ---
 

@@ -1,5 +1,7 @@
 # Spec Plan: Approval Inbox
 
+**Status:** `built` · reject reasons persisted; single-operator
+
 **Phase:** B — Agent Monitoring + Human Platform
 **Version:** v1 — ✅ built 2026-08-10
 **Depends on:** [01-run-history-store](../01-run-history-store/spec-plan.md), [02-read-api](../02-read-api/spec-plan.md)

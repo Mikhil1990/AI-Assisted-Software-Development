@@ -1,5 +1,7 @@
 # Spec Plan: Pre-Apply HITL Gate
 
+**Status:** `built` · pauses before the repo is touched
+
 **Phase:** B — Agent Monitoring + Human Platform
 **Version:** v1 — ✅ built 2026-08-11
 **Origin:** Gap 5 of the 2026-08-10 review — the OpenAI Agents SDK pattern of pausing *before* the risky action

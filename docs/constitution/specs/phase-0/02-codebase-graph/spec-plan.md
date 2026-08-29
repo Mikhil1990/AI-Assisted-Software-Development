@@ -1,5 +1,7 @@
 # Spec Plan: Codebase Graph Generation (`graphify`)
 
+**Status:** `built` · engine **replaced** by `codebase-memory-mcp` ([ADR 0010](../../../../decisions/0010-codebase-memory-mcp-replaces-graphify-as-map-generator.md)); map schema unchanged
+
 > **⚠️ Engine superseded 2026-08-22.** This spec was written around the Graphify VS Code
 > extension/CLI (sections "Existing System Fit", "Input", D-04 below still describe it, kept as
 > the planning record). The generator is now `codebase-memory-mcp` +

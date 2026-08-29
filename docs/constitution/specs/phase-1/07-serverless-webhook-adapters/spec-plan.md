@@ -3,7 +3,7 @@
 **Phase:** 1 — Change Impact Analysis (formerly "Spec 09 — Azure Functions / Serverless Framework")
 **Depends on:** Phase 0 Spec 06 (deployment topology, D-19/D-20/D-21)
 **Blocks:** [08-multi-tenant-registry](../08-multi-tenant-registry/spec-plan.md), the hosted HITL gate ([ADR 0012](../../../../decisions/0012-hosted-webhook-path-gets-a-dashboard-hitl-gate.md))
-**Status:** ✅ Built — Azure, GCP and AWS adapters over one shared handler; deploy packaging still manual
+**Status:** `built` · Azure, GCP and AWS adapters over one shared handler; deploy packaging still manual
 
 ---
 

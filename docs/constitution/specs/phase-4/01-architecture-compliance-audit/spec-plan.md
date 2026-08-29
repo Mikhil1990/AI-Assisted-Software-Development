@@ -3,7 +3,7 @@
 **Phase:** 4 — Operational & Compliance Audits
 **Case:** 6 — Weekly Health Check
 **Depends on:** Phase 0 Spec 03 (product constitution), Phase 1 Spec 01 (codebase map), [03-scheduled-audit-runner](../03-scheduled-audit-runner/spec-plan.md)
-**Status:** done 2026-08-25 — both tasks complete, see [phase-4-implementation-log.md](../../../../status/phase-4-implementation-log.md)
+**Status:** `built` · 2026-08-25 · both tasks complete, see [phase-4-implementation-log.md](../../../../status/phase-4-implementation-log.md)
 
 **Where this screen goes:** [phase-d/04](../../phase-d/04-workspace-shell-and-navigation/spec-plan.md)'s
 extension rule — a compliance report is a run type in **Activity**, not a decision, so not

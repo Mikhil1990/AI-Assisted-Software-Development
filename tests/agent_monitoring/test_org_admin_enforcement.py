@@ -10,6 +10,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from agent_monitoring import api, auth, db
+from agent_monitoring.history import AgentRunRecord
 
 
 def _app(tmp_path: Path):
@@ -144,3 +145,218 @@ def test_me_role_is_per_current_org(tmp_path):
 
     roles_by_org = {o["id"]: o["role"] for o in me_a["orgs"]}
     assert roles_by_org == {"org-a": "admin", "org-b": "member"}
+
+
+# --- phase-b/15 (unit S3) — admin persona assignment + admin substitute decider ---
+
+
+def _seed_dossier_with_scope_gate(db_path: Path, org_id: str) -> tuple[str, str]:
+    """A dossier with a primary run and one pending, unassigned `feature_scope` gate —
+    the common tier-1b case (nobody assigned, the admin steps in)."""
+    conn = db.get_connection(db_path)
+    try:
+        db.create_dossier(conn, "dos-1", org_id, "rc-1", pr_url=None)
+        db.record_run_start(
+            conn,
+            AgentRunRecord(
+                run_id="run-dos-1",
+                tenant_id=org_id,
+                repo="octo/demo",
+                pr_number=1,
+                action="open-dossier",
+                deployment_model="A",
+                status="running",
+                started_at="2026-08-30T00:00:00+00:00",
+            ),
+        )
+        db.set_dossier_primary_run_id(conn, org_id, "dos-1", "run-dos-1")
+        gate = db.create_approval(
+            conn, "run-dos-1", "feature_scope", None, persona="business_stakeholder"
+        )
+        return "dos-1", gate
+    finally:
+        conn.close()
+
+
+def test_persona_assignment_is_admin_only_and_writes_both_stores(tmp_path):
+    app, db_path = _app(tmp_path)
+    client = TestClient(app)
+    admin = _mint_pat(db_path, "org-s", "admin-u", role="admin")
+    member = _mint_pat(db_path, "org-s", "member-u", role="member")
+    dossier_id, gate = _seed_dossier_with_scope_gate(db_path, "org-s")
+
+    # member cannot assign
+    r = client.post(
+        f"/api/dossiers/{dossier_id}/assignments",
+        json={"persona": "business_stakeholder", "user_id": "member-u"},
+        headers=_h(member),
+    )
+    assert r.status_code == 403
+
+    # admin assigns the member -> 200, claims_json set, pending gate backfilled
+    r = client.post(
+        f"/api/dossiers/{dossier_id}/assignments",
+        json={"persona": "business_stakeholder", "user_id": "member-u"},
+        headers=_h(admin),
+    )
+    assert r.status_code == 200
+    assert r.json()["assigned_to"] == "member-u"
+    conn = db.get_connection(db_path)
+    try:
+        import json as _json
+
+        assert _json.loads(db.get_dossier(conn, "org-s", dossier_id)["claims_json"]) == {
+            "business_stakeholder": "member-u"
+        }
+        assert db.get_approval(conn, "org-s", gate)["assigned_to"] == "member-u"
+    finally:
+        conn.close()
+
+    # bad persona -> 422; non-member user_id -> 422
+    assert client.post(
+        f"/api/dossiers/{dossier_id}/assignments",
+        json={"persona": "nope", "user_id": "member-u"},
+        headers=_h(admin),
+    ).status_code == 422
+    assert client.post(
+        f"/api/dossiers/{dossier_id}/assignments",
+        json={"persona": "business_stakeholder", "user_id": "ghost"},
+        headers=_h(admin),
+    ).status_code == 422
+
+    # the deleted self-service claim route is gone
+    assert client.post(
+        f"/api/dossiers/{dossier_id}/claim",
+        json={"persona": "business_stakeholder"},
+        headers=_h(member),
+    ).status_code == 404
+
+
+def test_org_admin_may_substitute_on_an_unassigned_dossier_gate(tmp_path):
+    app, db_path = _app(tmp_path)
+    client = TestClient(app)
+    admin = _mint_pat(db_path, "org-t", "admin-u", role="admin")
+    member = _mint_pat(db_path, "org-t", "member-u", role="member")
+    _dossier_id, gate = _seed_dossier_with_scope_gate(db_path, "org-t")
+
+    # a non-admin who does not hold the slot is refused
+    assert client.post(f"/api/approvals/{gate}/approve", headers=_h(member)).status_code == 403
+
+    # an org admin who does not hold the slot may act as substitute decider
+    assert client.post(f"/api/approvals/{gate}/approve", headers=_h(admin)).status_code == 200
+
+
+# --- phase-b/17 (unit S6) — admin-enabled auto coverage delegation (task 01) ---
+
+
+def test_auto_delegation_enable_disable_and_matrix(tmp_path):
+    """VD7 core case: an admin enables auto and it round-trips through GET; a non-admin
+    cannot enable; an out-of-scope persona is 422; DELETE removes it and leaves a
+    resolved approval untouched."""
+    import json as _json
+
+    app, db_path = _app(tmp_path)
+    client = TestClient(app)
+    admin = _mint_pat(db_path, "org-a6", "admin-u", role="admin")
+    member = _mint_pat(db_path, "org-a6", "member-u", role="member")
+    other = _mint_pat(db_path, "org-other", "out-u", role="admin")
+    dossier_id, gate = _seed_dossier_with_scope_gate(db_path, "org-a6")
+
+    # non-admin member -> 403
+    assert client.post(
+        f"/api/dossiers/{dossier_id}/auto-delegations",
+        json={"persona": "product_manager"}, headers=_h(member),
+    ).status_code == 403
+
+    # admin of another org (dossier not theirs) -> 404
+    assert client.post(
+        f"/api/dossiers/{dossier_id}/auto-delegations",
+        json={"persona": "product_manager"}, headers=_h(other),
+    ).status_code == 404
+
+    # out-of-scope / unknown persona -> 422
+    assert client.post(
+        f"/api/dossiers/{dossier_id}/auto-delegations",
+        json={"persona": "tech_lead"}, headers=_h(admin),
+    ).status_code == 422
+    assert client.post(
+        f"/api/dossiers/{dossier_id}/auto-delegations",
+        json={"persona": "nope"}, headers=_h(admin),
+    ).status_code == 422
+
+    # admin enables -> 200, enabled_by == caller, enabled_at set
+    r = client.post(
+        f"/api/dossiers/{dossier_id}/auto-delegations",
+        json={"persona": "product_manager"}, headers=_h(admin),
+    )
+    assert r.status_code == 200
+    assert r.json()["enabled_by"] == "admin-u"
+    assert r.json()["enabled_at"]
+
+    conn = db.get_connection(db_path)
+    try:
+        rows = db.list_persona_delegations(conn, dossier_id)
+        assert [x["persona"] for x in rows] == ["product_manager"]
+        assert rows[0]["enabled_by"] == "admin-u"
+    finally:
+        conn.close()
+
+    # GET reflects it (member-open)
+    got = client.get(f"/api/dossiers/{dossier_id}", headers=_h(member)).json()
+    assert "product_manager" in got["auto_delegations"]
+    assert got["auto_delegations"]["product_manager"]["enabled_by"] == "admin-u"
+
+    # resolve the seeded feature_scope gate, then confirm DELETE does not touch it
+    assert client.post(f"/api/approvals/{gate}/approve", headers=_h(admin)).status_code == 200
+    conn = db.get_connection(db_path)
+    try:
+        before = db.get_approval(conn, "org-a6", gate)
+    finally:
+        conn.close()
+
+    # DELETE -> 200; second DELETE -> 404; GET no longer lists it
+    assert client.delete(
+        f"/api/dossiers/{dossier_id}/auto-delegations/product_manager", headers=_h(admin)
+    ).status_code == 200
+    assert client.delete(
+        f"/api/dossiers/{dossier_id}/auto-delegations/product_manager", headers=_h(admin)
+    ).status_code == 404
+    got2 = client.get(f"/api/dossiers/{dossier_id}", headers=_h(member)).json()
+    assert got2["auto_delegations"] == {}
+
+    conn = db.get_connection(db_path)
+    try:
+        after = db.get_approval(conn, "org-a6", gate)
+    finally:
+        conn.close()
+    assert _json.dumps(before, sort_keys=True) == _json.dumps(after, sort_keys=True)
+
+
+def test_enabling_auto_enqueues_one_job_per_pending_covered_gate(tmp_path):
+    """Trigger 1 (Review Note 6): enabling auto resolves *pending* covered gates now —
+    one `auto-persona-decision` job each — but does not itself resolve anything."""
+    app, db_path = _app(tmp_path)
+    client = TestClient(app)
+    admin = _mint_pat(db_path, "org-trg", "admin-u", role="admin")
+    # seed a dossier whose business_stakeholder feature_scope gate is pending
+    dossier_id, _gate = _seed_dossier_with_scope_gate(db_path, "org-trg")
+
+    r = client.post(
+        f"/api/dossiers/{dossier_id}/auto-delegations",
+        json={"persona": "business_stakeholder"}, headers=_h(admin),
+    )
+    assert r.status_code == 200
+
+    conn = db.get_connection(db_path)
+    try:
+        jobs = [j for j in db.list_jobs(conn, "org-trg") if j["action"] == "auto-persona-decision"]
+        # a persona with no pending gate enqueues nothing
+        client.post(
+            f"/api/dossiers/{dossier_id}/auto-delegations",
+            json={"persona": "qa_test_owner"}, headers=_h(admin),
+        )
+        jobs_after = [j for j in db.list_jobs(conn, "org-trg") if j["action"] == "auto-persona-decision"]
+    finally:
+        conn.close()
+    assert len(jobs) == 1
+    assert len(jobs_after) == 1  # qa_test_owner had no pending gate

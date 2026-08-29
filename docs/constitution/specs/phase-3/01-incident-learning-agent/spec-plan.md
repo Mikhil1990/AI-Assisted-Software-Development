@@ -4,7 +4,7 @@
 **Case:** 3 — Post-Incident RCA (SRE Root Cause Analysis)
 **Depends on:** Phase 1 Spec 01 (Product Understanding), local git history
 **Blocks:** [02-code-correction-agent](../02-code-correction-agent/spec-plan.md), [05-policy-guardrail-flow](../05-policy-guardrail-flow/spec-plan.md)
-**Status:** ✅ Built — `agent_core/agents/incident_learning.py`; local postmortems only
+**Status:** `built` · `agent_core/agents/incident_learning.py`; local postmortems only
 
 ---
 

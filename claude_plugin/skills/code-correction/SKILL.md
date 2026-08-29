@@ -20,10 +20,14 @@ the correction pipeline — reasoning with none of this conversation's context.
   `constitution/product/product-rules.md` must exist, and it needs an `incidents/*.md`
   postmortem folder for there to be anything to correlate against (see the
   `incident-learning` skill for the postmortem format).
-- `agent-cli` must be installed (`uv pip install -e .` from the
-  `AI-Assisted-Software-Development` repo root) and `gh` authenticated for the target repo.
-  `agent-cli context` and `agent-cli apply-patch` do no LLM/network call themselves — only
-  git, the local codebase-map/product-rules/incidents files, and (for `apply-patch`) `gh`.
+- `agent-cli` must be installed from the pinned release ref (**not** an editable checkout):
+  `pip install "agent-platform @ git+https://github.com/Mikhil1990/AI-Assisted-Software-Development@v0.6.0"`,
+  and `gh` authenticated for the target repo. See
+  [the plugin README § Prerequisites](../../README.md#prerequisites) for the full list
+  (`codebase-memory-mcp`, `AGENT_PLATFORM_API_URL` / `_PAT`, an onboarded repo);
+  `agent-cli doctor` checks them. `agent-cli context` and `agent-cli apply-patch` do no
+  LLM/network call themselves — only git, the local codebase-map/product-rules/incidents
+  files, and (for `apply-patch`) `gh`.
 - A test command that actually validates the target repo (e.g. `dotnet test`, `pytest -q`,
   `npm test`). Without one, generate and show the patch but don't apply it — ask the user
   for the right test command if they haven't given one.

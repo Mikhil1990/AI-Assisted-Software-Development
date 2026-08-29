@@ -44,13 +44,45 @@ history/approval inbox, which the native skill path does not yet report into —
 
 ## Prerequisites
 
-- Python env with the repo installed: from the repo root, `uv pip install -e .`
-- Target repo onboarded via `uv run agent-cli deploy --repo-url <url>` (produces
-  `codebase-map.json` and `constitution/product/product-rules.md`) — required by all
-  six skills.
-- No API key is needed for any skill: `product-understanding`/`incident-learning` never
-  call an LLM, and `change-impact`/`code-correction`/`feature-planning`/`feature-build`
-  now reason natively in this session rather than calling one out-of-band.
+The plugin is distributed through a **private, org-scoped marketplace**
+([ADR 0052](../docs/decisions/0052-runtime-distribution-is-a-private-org-scoped-marketplace.md)) —
+you do **not** need a checkout of this monorepo. A working install needs:
+
+1. **Python ≥ 3.10 with [`uv`](https://docs.astral.sh/uv/)** on `PATH`.
+2. **`codebase-memory-mcp`** on `PATH` — the codebase-graph engine that `agent-cli deploy`
+   and the native context commands read. Installed separately (not bundled).
+3. **A hosted-platform account.** Native skill runs report to the hosted backend
+   ([ADR 0044](../docs/decisions/0044-native-skill-runs-report-through-an-authenticated-ingest-endpoint.md)),
+   so set:
+   - `AGENT_PLATFORM_API_URL` — e.g. `https://app.vyomgrid.com`
+   - `AGENT_PLATFORM_PAT` — a personal access token minted from the hosted app's Settings
+
+   A transient outage mid-run is tolerated (the run spools to
+   `~/.agent-platform/spool/runs.jsonl`); there is no offline / anonymous mode
+   ([ADR 0032](../docs/decisions/0032-all-surfaces-authenticate-through-the-hosted-app.md)).
+4. **The `agent-platform` package** (provides `agent-cli`), installed from the pinned
+   release ref — **not** from PyPI, **not** an editable checkout:
+   ```bash
+   pip install "agent-platform @ git+https://github.com/Mikhil1990/AI-Assisted-Software-Development@v0.6.0"
+   ```
+   The plugin and this package release as a **locked pair** — one git tag fixes both
+   versions (ADR 0052 §3). The same org-scoped git credential that grants marketplace
+   access resolves this ref.
+5. **The plugin**, from the private marketplace:
+   ```bash
+   claude plugin marketplace add Mikhil1990/sdlc-agent-loop-marketplace
+   claude plugin install sdlc-agent-loop@sdlc-agent-loop-marketplace
+   ```
+6. **The target repo onboarded** via `agent-cli deploy --repo-url <url>` (produces
+   `codebase-map.json` and `constitution/product/product-rules.md`) — required by all six
+   skills.
+
+Run **`agent-cli doctor --repo-path <target repo>`** to check items 2, 3 and 6 before
+invoking a skill — it prints each missing item and exits non-zero.
+
+- No LLM API key is needed for any skill: `product-understanding`/`incident-learning`
+  never call an LLM, and `change-impact`/`code-correction`/`feature-planning`/`feature-build`
+  reason natively in the calling session rather than calling one out-of-band.
 - `code-correction`/`feature-build` additionally need `gh` authenticated for the target
   repo (to open the PR) and a working test command for that repo.
 

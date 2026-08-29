@@ -3,8 +3,7 @@
 **Phase:** 2 — AI-Powered Specs & Code Generation
 **Case:** 4 — the input half the wedge deliberately skipped
 **Depends on:** [01-feature-planning-agent](../01-feature-planning-agent/spec-plan.md)
-**Status:** built 2026-08-24 — tasks 01–03 all done and verified; ADO Boards only, not wired to a
-deployed HTTP endpoint
+**Status:** `built` · 2026-08-24 · tasks 01–03 all done and verified; ADO Boards only, not wired to a deployed HTTP endpoint
 
 ---
 

@@ -370,6 +370,13 @@ def cmd_open_dossier(args: argparse.Namespace) -> int:
         conn = monitoring_db.get_connection()
         try:
             monitoring_db.set_dossier_primary_run_id(conn, org_id, dossier_id, run_record.run_id)
+            # Spec 09 task 03 (D8 / ADR 0049): link this run to the dossier's bound
+            # session so its digest is drawn from the run's ContextBus. A v1 session
+            # spans one or two runs; a missing session (dossier opened before task 03)
+            # is a no-op.
+            _session = monitoring_db.get_session_by_dossier_id(conn, org_id, dossier_id)
+            if _session:
+                monitoring_db.add_run_to_session(conn, _session["id"], run_record.run_id)
         finally:
             conn.close()
 
@@ -479,11 +486,13 @@ def cmd_open_dossier(args: argparse.Namespace) -> int:
         if build_runs:
             conn = monitoring_db.get_connection()
             try:
-                claims = _dossier_claims(conn, org_id, run_record.run_id)
-                monitoring_db.create_approval(
+                dossier = monitoring_db.get_dossier_by_run_id(conn, org_id, run_record.run_id)
+                claims = json.loads(dossier["claims_json"] or "{}") if dossier else {}
+                tc_id = monitoring_db.create_approval(
                     conn, run_record.run_id, "test_coverage", pr_url,
                     persona="qa_test_owner", assigned_to=claims.get("qa_test_owner"),
                 )
+                _enqueue_auto_decision_if_delegated(conn, org_id, dossier, "qa_test_owner", tc_id)
             finally:
                 conn.close()
 
@@ -504,15 +513,18 @@ def _open_dossier_scope_and_spec_gates(org_id: str, run_id: str) -> None:
     backfilled by `POST /api/dossiers/{id}/claim` (Review Note 3)."""
     conn = monitoring_db.get_connection()
     try:
-        claims = _dossier_claims(conn, org_id, run_id)
-        monitoring_db.create_approval(
+        dossier = monitoring_db.get_dossier_by_run_id(conn, org_id, run_id)
+        claims = json.loads(dossier["claims_json"] or "{}") if dossier else {}
+        scope_id = monitoring_db.create_approval(
             conn, run_id, "feature_scope", None,
             persona="business_stakeholder", assigned_to=claims.get("business_stakeholder"),
         )
-        monitoring_db.create_approval(
+        spec_id = monitoring_db.create_approval(
             conn, run_id, "feature_spec", None,
             persona="product_manager", assigned_to=claims.get("product_manager"),
         )
+        _enqueue_auto_decision_if_delegated(conn, org_id, dossier, "business_stakeholder", scope_id)
+        _enqueue_auto_decision_if_delegated(conn, org_id, dossier, "product_manager", spec_id)
     finally:
         conn.close()
 
@@ -523,6 +535,183 @@ def _dossier_claims(conn, org_id: str, run_id: str) -> dict:
     if not dossier:
         return {}
     return json.loads(dossier["claims_json"] or "{}")
+
+
+def _enqueue_auto_decision_if_delegated(conn, org_id: str, dossier: Optional[dict], persona: str, approval_id: str) -> None:
+    """unit S6 task 02 trigger 2: after a dossier gate's `create_approval`, if that
+    persona is on auto for the dossier, enqueue one `auto-persona-decision` job. Shares
+    the shape of `agent_monitoring.api._enqueue_auto_persona_decision` — a covered gate
+    that opens under an active delegation is resolved from a model recommendation, not
+    left waiting for a human who is not coming (ADR 0053 §4)."""
+    if not dossier:
+        return
+    delegated = {d["persona"] for d in monitoring_db.list_persona_delegations(conn, dossier["id"])}
+    if persona not in delegated:
+        return
+    monitoring_db.create_job(
+        conn, org_id, action="auto-persona-decision",
+        args_json=json.dumps({"argv": [
+            "--dossier-id", dossier["id"], "--persona", persona,
+            "--org-id", org_id, "--approval-id", approval_id,
+        ]}),
+        initiated_by="auto-delegation",
+    )
+
+
+# --- unit S6: admin-enabled auto persona coverage (ADR 0053 §4) --------------
+
+_AUTO_PERSONA_GATE_SECTIONS = {
+    "feature_scope": ("01",),
+    "feature_spec": ("01", "03"),
+    "test_coverage": ("10",),
+}
+
+_AUTO_PERSONA_MANDATE = {
+    "business_stakeholder": (
+        "the Business Stakeholder — owns whether the feature's scope and intent are worth "
+        "building and match what the business asked for"
+    ),
+    "product_manager": (
+        "the Product Manager — owns whether the feature spec is complete, coherent, and "
+        "implementable as written"
+    ),
+    "qa_test_owner": (
+        "the QA / Test Owner — owns whether the test coverage evidence is sufficient for "
+        "this change to ship"
+    ),
+}
+
+_AUTO_PERSONA_PROMPT = """You are standing in for {mandate}.
+
+An org admin has delegated this one ratification decision to you in advance, on this one
+feature. Read the dossier context below and decide whether to APPROVE or REJECT the
+{gate} gate.
+
+Reply with exactly one line `VERDICT: APPROVE` or `VERDICT: REJECT`, then one short
+paragraph of rationale. If the context is too thin to decide, REJECT — never guess.
+
+--- DOSSIER CONTEXT ---
+{context}
+--- END CONTEXT ---
+"""
+
+
+def _auto_persona_gate_context(conn, org_id: str, dossier: dict, approval: dict) -> str:
+    sections = _AUTO_PERSONA_GATE_SECTIONS.get(approval["type"], ())
+    parts: List[str] = []
+    for arc42 in sections:
+        row = monitoring_db.get_baseline_section(
+            conn, org_id, dossier["repo_connection_id"], arc42
+        )
+        text = (row or {}).get("text") or "(no baseline text for this section yet)"
+        parts.append(f"## arc42 section {arc42}\n{text}")
+    if dossier.get("pr_url"):
+        parts.append(f"PR under review: {dossier['pr_url']}")
+    return truncate_diff("\n\n".join(parts), limit=20000)
+
+
+def _parse_auto_verdict(response: str) -> Tuple[str, str]:
+    """`(verdict, rationale)` from the model reply. Raises on anything unparseable or
+    hedged — fail-closed, never 'default to approve' (ADR 0053 §4)."""
+    match = re.search(r"VERDICT:\s*(APPROVE|REJECT)\b", response, re.IGNORECASE)
+    if not match:
+        raise ValueError(f"auto-persona verdict not parseable from model reply: {response[:200]!r}")
+    verdict = "approve" if match.group(1).lower() == "approve" else "reject"
+    rationale = response[match.end():].strip() or response.strip()
+    return verdict, rationale
+
+
+def _auto_persona_recommendation(conn, org_id: str, dossier: dict, approval: dict, persona: str, model_ref: Optional[str]):
+    """Ask the configured `LLMClient` (ADR 0005 — provider is config) for a verdict +
+    rationale. Returns `(verdict, rationale, model_id)`. Any failure raises — the caller
+    leaves the gate pending."""
+    repo_root = Path(os.environ.get("AGENT_REPO_ROOT") or ".")
+    config = load_config(repo_root, agent="auto_persona_decision")
+    if model_ref:
+        setattr(config, "model", model_ref)
+    if not config_has_credentials(config):
+        raise RuntimeError(
+            "no LLM credentials for auto-persona-decision (ADR 0053 §4 — fail-closed)"
+        )
+    client = build_llm_client(config)
+    context = _auto_persona_gate_context(conn, org_id, dossier, approval)
+    prompt = _AUTO_PERSONA_PROMPT.format(
+        mandate=_AUTO_PERSONA_MANDATE.get(persona, persona),
+        gate=approval["type"], context=context,
+    )
+    response = client.call("You are a careful ratification reviewer.", prompt)
+    verdict, rationale = _parse_auto_verdict(response)
+    return verdict, rationale, getattr(config, "model", None) or "unknown"
+
+
+def cmd_auto_persona_decision(args: argparse.Namespace) -> int:
+    """unit S6 / ADR 0053 §4: resolve a covered dossier gate from a model recommendation,
+    under the standing delegation the enabling admin signed. Enqueued when an admin turns
+    a persona to auto (for each pending covered gate) and when a covered gate opens under
+    an active delegation.
+
+    Resolves through `approve_approval` / `reject_approval` with a synthetic identity for
+    the enabling admin — so section-flipping and `_maybe_open_closing_gate` behave exactly
+    as for a human. **Fail-closed:** a model error leaves the gate `pending` and the job
+    exits non-zero; it never approves or rejects on error."""
+    from datetime import datetime, timezone
+
+    org_id = args.org_id
+    conn = monitoring_db.get_connection()
+    try:
+        dossier = monitoring_db.get_dossier(conn, org_id, args.dossier_id)
+        approval = monitoring_db.get_approval(conn, org_id, args.approval_id)
+        if not dossier or not approval or approval["status"] != "pending":
+            print(json.dumps({"skipped": "gate not pending or dossier missing"}))
+            return 0
+        deleg = {
+            d["persona"]: d
+            for d in monitoring_db.list_persona_delegations(conn, args.dossier_id)
+        }.get(args.persona)
+        if not deleg:
+            print(json.dumps({"skipped": "auto delegation no longer set"}))
+            return 0
+
+        try:
+            verdict, rationale, model_id = _auto_persona_recommendation(
+                conn, org_id, dossier, approval, args.persona, deleg.get("model_ref")
+            )
+        except Exception as exc:  # noqa: BLE001 — a decision that cannot be produced stays pending
+            logger.error("auto-persona-decision model call failed: %s", exc)
+            print(json.dumps({"failed": str(exc)}))
+            return 1
+
+        payload = {
+            "auto": True,
+            "enabled_by": deleg["enabled_by"],
+            "model": model_id,
+            "verdict": verdict,
+            "rationale": rationale,
+            "recommended_at": datetime.now(timezone.utc).isoformat(),
+        }
+        monitoring_db.update_approval_patch_data(conn, args.approval_id, json.dumps(payload))
+
+        from agent_monitoring.api import approve_approval, reject_approval
+        from agent_monitoring.auth import Identity
+
+        identity = Identity(
+            org_id=org_id, user_id=deleg["enabled_by"], email=None, auth_source="bearer"
+        )
+        if verdict == "approve":
+            approve_approval(
+                conn, org_id, args.approval_id,
+                resolved_by=deleg["enabled_by"], identity=identity,
+            )
+        else:
+            reject_approval(
+                conn, org_id, args.approval_id,
+                reason=f"Auto (delegated by {deleg['enabled_by']}): {rationale}",
+                resolved_by=deleg["enabled_by"], identity=identity,
+            )
+        print(json.dumps({"resolved": verdict, "approval_id": args.approval_id}))
+        return 0
+    finally:
+        conn.close()
 
 
 def cmd_impact(args: argparse.Namespace) -> int:
@@ -1960,6 +2149,91 @@ def cmd_materialize_session_digests(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_write_session_digest(args: argparse.Namespace) -> int:
+    """Stage 2 of the two-stage session digest (Phase D spec 09 task 03, D9 / ADR 0049).
+    Async job enqueued by the dossier-close path. Assembles a deterministic input
+    document from the session's linked runs + bound dossier, computes its input digest,
+    and **no-ops on a stored-digest match** — an unchanged re-run makes zero LLM calls.
+    Otherwise it re-drafts the four narrative sections with an `LLMClient`, keeps the
+    deterministic frontmatter, re-materialises, and stores the new input digest.
+
+    Fail-open (unlike `cmd_onboard_repo`'s hard-fail): no LLM credentials, an LLM error,
+    or an ingest failure all log and exit 0 — the Stage-1 deterministic digest stands. A
+    dossier close must never be held hostage to this job."""
+    from agent_core.agents import session_digest as sd
+    from agent_core.context import docs_bridge
+
+    org_id = args.org_id
+    session_id = args.session_id
+    repo_path = args.repo_path or os.environ.get("AGENT_REPO_ROOT")
+
+    conn = monitoring_db.get_connection()
+    try:
+        session = monitoring_db.get_session(conn, org_id, session_id)
+        if not session:
+            print(f"session {session_id} not found for org {org_id}", file=sys.stderr)
+            return 0
+        runs = monitoring_db.list_session_runs(conn, session_id)
+        context_jsons = [monitoring_db.get_context_snapshot(conn, r["run_id"]) for r in runs]
+        dossier = (
+            monitoring_db.get_dossier(conn, org_id, session["dossier_id"])
+            if session.get("dossier_id") else None
+        )
+        closing_resolved_by = None
+        if dossier and dossier.get("primary_run_id"):
+            fs = [
+                a for a in monitoring_db.list_approvals(conn, org_id)
+                if a["run_id"] == dossier["primary_run_id"]
+                and a["type"] == "feature_scope" and a["status"] == "approved"
+            ]
+            if fs:
+                closing_resolved_by = fs[-1].get("resolved_by")
+
+        input_document = sd.assemble_session_input_document(
+            session, runs, context_jsons, dossier=dossier,
+            closing_gate_resolved_by=closing_resolved_by,
+        )
+        _system, _user, prompt_version = sd.load_session_digest_prompt()
+        computed = sd.compute_session_input_digest(input_document, prompt_version)
+
+        if session.get("input_digest") == computed:
+            print("write-session-digest: input unchanged; skipping (no LLM call)")
+            return 0
+
+        config = load_config(Path(repo_path) if repo_path else Path("."), agent="session_digest")
+        if not config_has_credentials(config):
+            print("write-session-digest: no LLM configured; keeping the deterministic digest")
+            return 0
+
+        try:
+            draft = sd.SessionDigestDeriver(build_llm_client(config)).derive(input_document)
+            new_markdown = sd.splice_llm_body(session["digest_markdown"], draft)
+            monitoring_db.save_session_digest(
+                conn, session_id, new_markdown,
+                digest_path=session.get("digest_path"),
+                expires_at=session.get("expires_at"),
+            )
+            monitoring_db.set_session_input_digest(conn, session_id, computed)
+            sessions = monitoring_db.list_org_sessions_with_digests(conn, org_id)
+        except Exception as exc:  # fail-open
+            print(f"write-session-digest: draft/ingest failed ({exc}); Stage-1 digest stands", file=sys.stderr)
+            return 0
+    finally:
+        conn.close()
+
+    if repo_path:
+        try:
+            docs_bridge.materialize_session_digests(Path(repo_path).resolve(), sessions)
+            docs_bridge.build_index(
+                Path(repo_path).resolve(),
+                doc_roots=docs_bridge.DEFAULT_DOC_ROOTS + (docs_bridge.SESSION_DIGESTS_ROOT,),
+            )
+        except Exception as exc:  # fail-open
+            print(f"write-session-digest: re-index failed ({exc}); digest saved, index stale", file=sys.stderr)
+    print(f"write-session-digest: re-drafted digest for session {session_id}")
+    return 0
+
+
 def cmd_eval(args: argparse.Namespace) -> int:
     """Replay fixture diffs through Change Impact Analysis and diff against saved-good output."""
     from agent_core.eval_harness import format_results, run_eval
@@ -2172,6 +2446,57 @@ def cmd_serve(args: argparse.Namespace) -> int:
             "agent_monitoring/frontend/ to also serve it at /app (optional; the / UI below works either way)."
         )
     uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="info")
+    return 0
+
+
+def cmd_doctor(args: argparse.Namespace) -> int:
+    """Preflight check for a runtime install (unit R2 / ADR 0052): report which of the
+    documented prerequisites are missing so an operator can fix them before invoking a
+    skill. Checks only — no install, no network, no agent logic. Exits non-zero if any
+    check fails."""
+    checks: List[Tuple[str, bool, str]] = []
+
+    mcp = shutil.which("codebase-memory-mcp")
+    checks.append((
+        "codebase-memory-mcp on PATH",
+        mcp is not None,
+        mcp or "not found — the codebase graph engine is required by `agent-cli deploy` and the native context commands",
+    ))
+
+    api_url = os.environ.get("AGENT_PLATFORM_API_URL", "").strip()
+    checks.append((
+        "AGENT_PLATFORM_API_URL set",
+        bool(api_url),
+        api_url or "unset — native skill runs report here (ADR 0044); e.g. https://app.vyomgrid.com",
+    ))
+
+    pat = os.environ.get("AGENT_PLATFORM_PAT", "").strip()
+    checks.append((
+        "AGENT_PLATFORM_PAT set",
+        bool(pat),
+        (f"set ({len(pat)} chars)" if pat else "unset — mint a personal access token from the hosted app's Settings"),
+    ))
+
+    repo_path = Path(args.repo_path).resolve() if args.repo_path else None
+    if repo_path is not None:
+        onboarded = (repo_path / "codebase-map.json").is_file()
+        checks.append((
+            f"target repo onboarded ({repo_path})",
+            onboarded,
+            "codebase-map.json present" if onboarded else "no codebase-map.json — run `agent-cli deploy --repo-url <url>` for this repo first",
+        ))
+
+    width = max(len(name) for name, _, _ in checks)
+    all_ok = True
+    for name, ok, detail in checks:
+        marker = "OK  " if ok else "FAIL"
+        all_ok = all_ok and ok
+        print(f"[{marker}] {name.ljust(width)}  {detail}")
+
+    if not all_ok:
+        print("\nOne or more prerequisites are missing — see claude_plugin/README.md § Prerequisites.", file=sys.stderr)
+        return 1
+    print("\nAll checked prerequisites are satisfied.")
     return 0
 
 
@@ -2609,6 +2934,35 @@ def main() -> int:
     )
     materialize_digests_parser.set_defaults(func=cmd_materialize_session_digests)
 
+    write_session_digest_parser = subparsers.add_parser(
+        "write-session-digest",
+        help="Stage 2 of the session digest (Phase D spec 09 task 03): input-gated LLM re-draft for one closed session",
+    )
+    write_session_digest_parser.add_argument("--session-id", required=True, help="sessions.id to re-draft")
+    write_session_digest_parser.add_argument("--org-id", required=True, help="Org owning the session")
+    write_session_digest_parser.add_argument(
+        "--repo-path", help="Repo root for re-indexing (default: $AGENT_REPO_ROOT)"
+    )
+    write_session_digest_parser.add_argument(
+        "--initiated-by", help="Actor who started this run (set by the job orchestrator; unused here)"
+    )
+    write_session_digest_parser.set_defaults(func=cmd_write_session_digest)
+
+    auto_persona_parser = subparsers.add_parser(
+        "auto-persona-decision",
+        help="unit S6: resolve a covered dossier gate from a model recommendation under an admin's standing auto delegation (ADR 0053)",
+    )
+    auto_persona_parser.add_argument("--dossier-id", required=True, help="Feature Dossier the gate belongs to")
+    auto_persona_parser.add_argument(
+        "--persona", required=True,
+        choices=["business_stakeholder", "product_manager", "qa_test_owner"],
+        help="The persona slot on auto",
+    )
+    auto_persona_parser.add_argument("--org-id", required=True, help="Org owning the dossier")
+    auto_persona_parser.add_argument("--approval-id", required=True, help="The pending approvals row to resolve")
+    auto_persona_parser.add_argument("--initiated-by", default=None, help="Set by the orchestrator; unused")
+    auto_persona_parser.set_defaults(func=cmd_auto_persona_decision)
+
     eval_parser = subparsers.add_parser(
         "eval", help="Replay fixture diffs through Change Impact Analysis; diff vs. saved-good output"
     )
@@ -2715,6 +3069,16 @@ def main() -> int:
     )
     serve_parser.add_argument("--port", type=int, default=8000, help="Port to bind (default: 8000)")
     serve_parser.set_defaults(func=cmd_serve)
+
+    doctor_parser = subparsers.add_parser(
+        "doctor",
+        help="Preflight-check a runtime install: report missing prerequisites (codebase-memory-mcp, AGENT_PLATFORM_* env, onboarded repo) — unit R2 / ADR 0052",
+    )
+    doctor_parser.add_argument(
+        "--repo-path",
+        help="Target repo to check for onboarding (codebase-map.json present); omit to skip that check",
+    )
+    doctor_parser.set_defaults(func=cmd_doctor)
 
     args = parser.parse_args()
     return args.func(args)

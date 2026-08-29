@@ -1,5 +1,7 @@
 # Spec Plan: Server-Rendered UI v1
 
+**Status:** `built` · kept as the SPA's rollback path
+
 **Phase:** B — Agent Monitoring + Human Platform
 **Version:** v1 — ✅ built 2026-08-10; superseded by [07-spa-frontend](../07-spa-frontend/spec-plan.md), kept running as a rollback path
 **Depends on:** [02-read-api](../02-read-api/spec-plan.md), [03-approval-inbox](../03-approval-inbox/spec-plan.md)

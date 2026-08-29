@@ -494,6 +494,18 @@ def resolve_approval(
     conn.commit()
 
 
+def update_approval_patch_data(conn, approval_id: str, patch_data_json: str) -> None:
+    """Overwrite just `approvals.patch_data` for one row (unit S6, ADR 0053 §4). The
+    auto-persona-decision job writes the recommendation payload here *before* it resolves
+    the approval, so the record survives even if the resolve path errors."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE approvals SET patch_data = %s WHERE id = %s",
+            (patch_data_json, approval_id),
+        )
+    conn.commit()
+
+
 def get_stats(conn, org_id: str) -> dict:
     """Aggregate metrics for the dashboard/landing page (Phase B v1.5) — mirrors
     db_sqlite.py::get_stats() exactly; same TEXT/ISO-string schema in both backends."""
@@ -1287,6 +1299,59 @@ def close_dossier(conn, org_id: str, dossier_id: str) -> bool:
     return changed
 
 
+# --- Persona auto-coverage delegations (unit S6, ADR 0053 §2) --------------
+
+def set_persona_delegation(
+    conn,
+    dossier_id: str,
+    persona: str,
+    enabled_by: str,
+    enabled_at: str,
+    model_ref: Optional[str] = None,
+) -> None:
+    """Upsert the `(dossier_id, persona)` auto delegation. Re-enabling an
+    already-auto persona overwrites `enabled_by` / `enabled_at` / `model_ref`."""
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO dossier_persona_delegations
+                (dossier_id, persona, enabled_by, enabled_at, model_ref)
+            VALUES (%s, %s, %s, %s, %s)
+            ON CONFLICT (dossier_id, persona) DO UPDATE SET
+                enabled_by = EXCLUDED.enabled_by,
+                enabled_at = EXCLUDED.enabled_at,
+                model_ref = EXCLUDED.model_ref
+            """,
+            (dossier_id, persona, enabled_by, enabled_at, model_ref),
+        )
+    conn.commit()
+
+
+def delete_persona_delegation(conn, dossier_id: str, persona: str) -> bool:
+    """Delete the delegation row. Returns True if a row was removed, False if none existed."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "DELETE FROM dossier_persona_delegations WHERE dossier_id = %s AND persona = %s",
+            (dossier_id, persona),
+        )
+        removed = cur.rowcount > 0
+    conn.commit()
+    return removed
+
+
+def list_persona_delegations(conn, dossier_id: str) -> List[dict]:
+    """All auto delegations for a dossier:
+    `[{persona, enabled_by, enabled_at, model_ref}, ...]`."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT persona, enabled_by, enabled_at, model_ref "
+            "FROM dossier_persona_delegations WHERE dossier_id = %s ORDER BY persona",
+            (dossier_id,),
+        )
+        rows = cur.fetchall()
+    return [dict(row) for row in rows]
+
+
 # --- Org agent settings (Phase D spec 02, D2/D3) ----------------------------
 
 def get_org_agent_setting(conn, org_id: str, agent_name: str) -> Optional[dict]:
@@ -1489,18 +1554,39 @@ def mark_notification_delivery_status(conn, delivery_id: str, status: str) -> No
 
 def open_session(
     conn, session_id: str, org_id: str, repo: str, title: str,
-    opened_by: Optional[str], opened_at: str,
+    opened_by: Optional[str], opened_at: str, dossier_id: Optional[str] = None,
 ) -> dict:
     with conn.cursor() as cur:
         cur.execute(
             """
-            INSERT INTO sessions (id, org_id, repo, title, opened_by, opened_at)
-            VALUES (%s, %s, %s, %s, %s, %s)
+            INSERT INTO sessions (id, org_id, repo, title, opened_by, opened_at, dossier_id)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
             """,
-            (session_id, org_id, repo, title, opened_by, opened_at),
+            (session_id, org_id, repo, title, opened_by, opened_at, dossier_id),
         )
     conn.commit()
     return get_session(conn, org_id, session_id)
+
+
+def get_session_by_dossier_id(conn, org_id: str, dossier_id: str) -> Optional[dict]:
+    """The session bound 1:1 to a Feature Dossier (D7/ADR 0049). Returns None for a
+    dossier opened before task 03 shipped (no session row)."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM sessions WHERE org_id = %s AND dossier_id = %s", (org_id, dossier_id)
+        )
+        row = cur.fetchone()
+    return dict(row) if row else None
+
+
+def set_session_input_digest(conn, session_id: str, input_digest: str) -> None:
+    """The Stage-2 gate (D9): stored after a `write-session-digest` job re-drafts, so an
+    unchanged re-run recomputes the same digest and no-ops without an LLM call."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE sessions SET input_digest = %s WHERE id = %s", (input_digest, session_id)
+        )
+    conn.commit()
 
 
 def close_session(conn, session_id: str, org_id: str, closed_at: str) -> Optional[dict]:

@@ -40,6 +40,12 @@ decision, and the open-source agent-studio gap review.
 
 → [direction-wedge.md § Deployment target](direction-wedge.md#deployment-target-gcp--supabase-2026-08-16)
 
+> **Superseded — heading kept so existing deep links resolve.** We host on **Azure**
+> (`app.vyomgrid.com`); Azure, GCP and AWS are all first-class *customer* deployment targets
+> ([ADR 0036](../decisions/0036-azure-gcp-and-aws-are-all-first-class-deployment-targets.md)).
+> Current deployment state: [deployment.md](deployment.md) and
+> [architecture/07-deployment-view.md](../architecture/07-deployment-view.md).
+
 ### Connectors required for the closed loop
 
 → [connectors.md](connectors.md)

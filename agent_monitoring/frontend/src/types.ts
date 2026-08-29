@@ -66,6 +66,10 @@ export interface Approval {
   created_at: string;
   resolved_at: string | null;
   resolved_by: string | null;
+  // Dossier persona gates (phase-d/06 / phase-b/14 / phase-b/15): which persona slot
+  // owns the gate, and the user it is assigned to (denormalised from claims_json).
+  persona?: string | null;
+  assigned_to?: string | null;
 }
 
 export interface PipelineStage {
@@ -206,9 +210,29 @@ export interface Dossier {
   sections: Record<string, DossierSectionStatus>;
   claims: Record<string, string>;
   approvals: Approval[];
+  // phase-b/17 (unit S6, ADR 0053): persona slots turned to auto for this feature by an
+  // admin. Member-open (read); only an admin mutates it.
+  auto_delegations: Record<string, AutoDelegation>;
   opened_at: string;
   closed_at: string | null;
   job_id?: string;
+}
+
+export interface AutoDelegation {
+  enabled_by: string;
+  enabled_at: string;
+  model_ref: string | null;
+}
+
+// The `patch_data` payload the auto-persona-decision job writes onto an auto-resolved
+// gate (phase-b/17, ADR 0053 §5). `patch_data` is a JSON string — parse where used.
+export interface AutoDecisionPayload {
+  auto: true;
+  enabled_by: string;
+  model: string;
+  verdict: "approve" | "reject";
+  rationale: string;
+  recommended_at: string;
 }
 
 export interface ApiToken {

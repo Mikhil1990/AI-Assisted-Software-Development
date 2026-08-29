@@ -23,11 +23,13 @@ reaches, so a surface question never needs a grep.
 | `sync-docs` | `cmd_sync_docs` | ❌ | local markdown from Confluence/Notion | F13 |
 | `index-docs` | `cmd_index_docs` | ❌ | `.agent-docs-bridge.db` | F12, Stop hook |
 | `materialize-session-digests` | `cmd_materialize_session_digests` | ❌ | `<repo>/session-digests/*.md` + `.agent-docs-bridge.db` | F12, phase-d/09 |
+| `write-session-digest` | `cmd_write_session_digest` | ❌ | `sessions.digest_markdown` / `.input_digest` + `<repo>/session-digests/*.md` | phase-d/09 task 03 ([ADR 0049](../../../decisions/0049-session-context-memory-binds-to-the-feature-dossier-with-a-two-stage-digest.md)). Stage 2 of the digest, enqueued as a `write-session-digest` job by the dossier-close path. `--session-id`, `--org-id`, `--repo-path` (default `$AGENT_REPO_ROOT`). Input-gated: no-ops (zero LLM calls) when the recomputed `input_digest` matches `sessions.input_digest`. Fail-open — no LLM creds / draft error / ingest error all exit 0 and leave the Stage-1 digest. Prompt: `agent_core/prompts/session_digest/` (`prompt_version` marker). |
 | `eval` | `cmd_eval` | ✅ | eval output | F15 |
 | `enqueue` | `cmd_enqueue` | ❌ | `jobs` row | F10 |
 | `jobs {list,show,pause,resume,cancel}` | `cmd_jobs` | ❌ | `jobs` row | F10 |
 | `worker` | `cmd_worker` | ❌ | runs jobs as subprocesses | F10 |
 | `serve` | `cmd_serve` | ❌ | starts uvicorn | F8/F9 dashboard |
+| `doctor` | `cmd_doctor` | ❌ | stdout only (no writes) | unit R2 / [ADR 0052](../../../decisions/0052-runtime-distribution-is-a-private-org-scoped-marketplace.md). Preflight check for a runtime install: reports whether `codebase-memory-mcp` is on `PATH`, `AGENT_PLATFORM_API_URL` / `AGENT_PLATFORM_PAT` are set, and (with `--repo-path`) the target repo has `codebase-map.json`. One line per check; exits non-zero if any fails. No network, no agent logic. Pointed at from `claude_plugin/README.md` § Prerequisites |
 
 The three **bold** commands are the plugin's deterministic contract: **no LLM, no network** ever
 ([../guardrails.md](../guardrails.md) A9). Adding a subcommand = `cmd_*` + `add_parser` + `set_defaults(func=…)`, and it is ask-first (K3).
@@ -67,7 +69,7 @@ Common flags on the diff-taking commands: `--repo-path`, `--local`, `--base`, `-
 | `GET /api/activity` | `db.list_activity(org_id, repo, agent, actor, status, limit, offset)` | phase-d/05 task 01: merges `jobs`+`runs` into one unified-status feed, filtered/paginated in SQL. Consumed by `frontend/src/pages/Activity.tsx` (task 02, session 2a) |
 | `GET /api/activity/stream` | `db.list_activity(org_id, limit=200)` polled every 2.5s | phase-d/05 task 02 step 4 (D2 — SSE): `StreamingResponse` (`text/event-stream`), org-scoped via `get_identity`, poll-and-diff over the same query (no pub/sub exists in this codebase). Emits only rows whose `unified_status` changed since the last tick, keyed by `(kind, id)`. `frontend/src/api.ts::subscribeToActivity` wraps `EventSource` (cookie auth, no header wiring needed); falls back to polling `GET /api/activity` on `onerror`, per the spec's Contracts section |
 | `GET /api/approvals` | `db.list_approvals(status, assigned_to)` | inbox; `?assigned_to=me` (phase-b/14) filters to the caller's `identity.user_id` — only the literal `"me"` is honored, any other value ignored (permissive param, no 422) |
-| `POST /api/approvals/{id}/approve` | `approve_approval` | patch type → apply+test+PR; PR type → `gh pr merge` |
+| `POST /api/approvals/{id}/approve` | `approve_approval` | patch type → apply+test+PR; PR type → `gh pr merge`. dossier closing go/no-go → also closes the bound session, writes the Stage-1 digest, and enqueues a `write-session-digest` job (phase-d/09 task 03, `_close_bound_session_for_dossier` — a side effect, never fails the approval) |
 | `POST /api/approvals/{id}/reject` | `reject_approval` | `reason` form field **required** |
 | `POST /api/orgs/{org_id}/invites` | `db.add_org_member` | **admin-only** (phase-b/10 S1) — `_require_org_admin`; `403` for a non-admin member |
 | `PATCH /api/orgs/{org_id}` | `db.update_org_name` | **admin-only** (phase-b/10 S1); org rename |
@@ -77,13 +79,13 @@ Common flags on the diff-taking commands: `--repo-path`, `--local`, `--base`, `-
 | `POST /api/orgs/{org_id}/repos/{repo_id}/reindex` | `_enqueue_reindex_job` (same job as `/onboard`) | phase-d/06 task 02 Step 8 — the manual half of D6's "re-index on webhook push, plus manual"; the push half is `GitHubWebhookHandler._handle_push`. **admin-only** (phase-b/10 S1) |
 | `GET /api/orgs/{org_id}/repos/{repo_id}/onboarding` | reads `repo_connections.onboarding_state`/`last_push_seen_at`/`last_reindexed_at` | checklist state — per-step status/counts/errors, not all-or-nothing; plus a computed `stale` boolean (Step 9) |
 | `POST /api/orgs/{org_id}/repos/{repo_id}/product-rules` | `db.set_repo_connection_product_rules_override` | `{action: "template"\|"skip"}` — D3, never blocks onboarding |
-| `POST /api/orgs/{org_id}/repos/{repo_id}/dossiers` | `db.create_dossier` + `db.create_job(action="open-dossier", ...)` | phase-d/06 task 02 — enqueues `agent-cli open-dossier`; `{pr_url}` optional (body) |
+| `POST /api/orgs/{org_id}/repos/{repo_id}/dossiers` | `db.create_dossier` + `db.open_session(dossier_id=…)` + `db.create_job(action="open-dossier", ...)` | phase-d/06 task 02 — enqueues `agent-cli open-dossier`; `{pr_url}` optional (body). phase-d/09 task 03: also opens the session bound 1:1 to this dossier (D7/ADR 0049) |
 | `GET /api/dossiers/{dossier_id}` | `db.get_dossier` + `db.list_approvals` (filtered to the dossier's `primary_run_id`) | sections, claims, and the dossier's own gate approvals |
-| `POST /api/dossiers/{dossier_id}/claim` | `db.update_dossier_claims` | `{persona}` — self-service (ADR 0022); 409 if claimed by someone else, no-op if by you |
-| `POST /api/dossiers/{dossier_id}/sections/{section}/ratify` | `db.update_dossier_sections` | `section` must be `11` or `12` (422 otherwise) — persona-claim-gated status flip, no `approvals` row (D5) |
+| `POST /api/dossiers/{dossier_id}/assignments` | `db.update_dossier_claims` + `db.set_pending_approvals_assignee` | phase-b/15 (unit S3, [ADR 0050](../../../decisions/0050-persona-slot-assignment-replaces-self-service-claiming-with-admin-assignment.md)) — **admin-only** (`_require_org_admin`), CSRF. `{persona, user_id}`; `422` bad persona or non-member `user_id`, `404` dossier not the caller's. Reassignment overwrites (`200`, not `409`) and re-backfills the persona's **pending** approvals. Replaces `POST .../claim` (deleted with `DossierClaimRequest` / `claimDossierPersona`). |
+| `POST /api/dossiers/{dossier_id}/sections/{section}/ratify` | `db.update_dossier_sections` | `section` must be `11` or `12` (422 otherwise) — gated by `_require_assigned_or_substitute` (the assignee **or** any org admin), status flip, no `approvals` row (D5) |
 | `GET /api/sessions` | `db.list_sessions` (+ `docs_bridge.docs_relevant_to_files` when `?file=` given) | phase-d/09 task 02 — `repo`/`file`/`actor` filters; `file` needs `AGENT_REPO_ROOT` (503 otherwise) |
 | `GET /api/sessions/{id}` | `db.get_session` + `db.list_session_runs` | 404 outside caller's org; `participants` = opener + every linked run's `initiated_by` |
-| `POST /api/sessions/{id}/close` | `db.close_session` → `session_digest.render_digest` → `db.save_session_digest` → `docs_bridge.materialize_session_digests`+`build_index` | needs `AGENT_REPO_ROOT` (503 otherwise) |
+| `POST /api/sessions/{id}/close` | `db.close_session` → `_write_session_digest_stage1` (`render_digest` → `save_session_digest`) → `_materialize_and_index_session_digests` | needs `AGENT_REPO_ROOT` (503 otherwise). Standalone path for manual re-materialisation; the primary close path is the dossier's go/no-go gate (task 03) |
 | `PATCH /api/sessions/{id}/digest` | `db.review_session_digest` → re-runs `materialize_session_digests`+`build_index` | sets `reviewed_by`/`reviewed_at`; D3 — optional, not a gate |
 | `GET /api/files/context?path=…` | `docs_bridge.docs_relevant_to_files` (one retrieval path — no second query) | needs `AGENT_REPO_ROOT`; returns `{digests, docs}` split on the `session-digests/` prefix |
 
@@ -91,14 +93,18 @@ Common flags on the diff-taking commands: `--repo-path`, `--local`, `--base`, `-
 `_require_org_membership` then a `db.get_org_role == "admin"` check, keeping the `404` absent-org /
 `403` non-member split) gates the six org-config mutation routes above plus
 `PUT /api/orgs/{org_id}/members/{user_id}`. Every `GET`, `POST /api/session/switch-org`, and
-**`POST /api/approvals/{id}/approve｜reject`** stay open to any member — who decides an approval is
-unit S3's call, not S1's. **(task 03)** `GET /api/me` and the `switch-org` response (`_me_payload`)
+**`POST /api/approvals/{id}/approve｜reject`** stay open to any member at the route layer; for the
+three dossier gate types they are gated by `_require_assigned_or_substitute` (phase-b/15 / ADR 0050
+§2) — the user assigned to the gate's persona slot, **or** any org admin acting as tier-1b substitute
+decider ([ADR 0045](../../../decisions/0045-the-org-admin-role-gates-configuration-and-is-the-first-substitute-approver.md) §5),
+unenforced. The acting human is `resolved_by`; a substitution is inferred (`resolved_by` is an admin
+and `!= assigned_to`), never a stored column. **(task 03)** `GET /api/me` and the `switch-org` response (`_me_payload`)
 expose `role` = the caller's role in the effective org, and `role` on each `orgs[]` entry; the SPA
 gates admin-only controls on it (`Settings.tsx`, `CommandPalette.tsx`) — cosmetic, the routes above
 are the real boundary.
 
 **Error mapping (consistent across both approval routes):** `LookupError` → 404 · `DossierGateForbidden`
-(an unclaimed persona resolving a dossier gate) → 403 · `ValueError` → 409 on approve / 400 on reject
+(neither the assigned persona nor an org admin resolving a dossier gate) → 403 · `ValueError` → 409 on approve / 400 on reject
 · `RuntimeError` (a `gh` failure) → 502. `POST /api/approvals/{id}/approve\|reject` now also handles
 the three dossier gate types (`feature_scope`/`feature_spec`/`test_coverage`) — no new approval
 routes, per phase-d/06 task 02's Before-you-start #3.
@@ -190,8 +196,14 @@ draining a real `agent-cli jobs list` subprocess against a scratch DB, not self-
 (`/app/orgs/:orgId/dossiers/:dossierId`), reached from Settings' per-repo "Open Dossier" button
 (`POST .../dossiers`, no `pr_url` — the repo-as-a-whole case, Before-you-start #7). Polls
 `GET /api/dossiers/{id}` every 3s while `status: "open"`; renders the five sections with
-claim/approve/reject (the three `approvals`-backed gates, reusing `approveApproval`/`rejectApproval`
-from `Approvals.tsx`'s pattern) or claim/ratify (sections 11/12, `POST .../sections/{s}/ratify`).
+approve/reject (the three `approvals`-backed gates, reusing `approveApproval`/`rejectApproval`
+from `Approvals.tsx`'s pattern) or ratify (sections 11/12, `POST .../sections/{s}/ratify`).
+**phase-b/15 (unit S3):** each persona line is an admin-only assignee `<select>` from
+`GET /api/orgs/{id}/members` (`assignDossierPersona` → `POST .../assignments`); a non-admin sees the
+assignee read-only. The Approve/Reject/Ratify controls are enabled for the assignee **or** any org
+admin (`canAct`); a gate resolved by an admin who is not its assignee renders "Resolved by ‹name›
+(substitute)" (inferred from `resolved_by`/`assigned_to`, no API flag). The self-service claim row
+and `claimDossierPersona` are deleted.
 Once `status: "closed"`, shows Step 10's next-steps handoffs — a link to Settings' invite flow, and
 honest "not yet available" text for the VS Code extension (spec 07) and Slack (spec 08), both
 unbuilt.
@@ -217,7 +229,11 @@ record to the hosted backend (`POST /api/runs`, bearer PAT from `AGENT_PLATFORM_
 `0.5.0`, phase-b/13 / [ADR 0044](../../../decisions/0044-native-skill-runs-report-through-an-authenticated-ingest-endpoint.md).
 
 Prerequisites every skill states: the target repo is onboarded (`codebase-map.json` +
-`constitution/product/product-rules.md`) and `agent-cli` is installed (`uv pip install -e .`).
+`constitution/product/product-rules.md`) and `agent-cli` is installed from the pinned release
+ref — `pip install "agent-platform @ git+…@<tag>"`, **not** an editable checkout (unit R2 /
+[ADR 0052](../../../decisions/0052-runtime-distribution-is-a-private-org-scoped-marketplace.md),
+[ADR 0054](../../../decisions/0054-connected-orgs-get-read-access-to-the-monorepo-for-runtime-resolution.md)).
+`claude_plugin/README.md` § Prerequisites is the canonical list; `agent-cli doctor` checks it.
 
 ---
 

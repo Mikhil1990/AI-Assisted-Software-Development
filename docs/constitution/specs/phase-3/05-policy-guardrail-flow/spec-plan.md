@@ -3,7 +3,7 @@
 **Phase:** 3 — Production Diagnostics & Remediation
 **Case:** 3 — the "recommended constitution policy guardrail" output
 **Depends on:** [01-incident-learning-agent](../01-incident-learning-agent/spec-plan.md), Phase 0 Spec 03 (product constitution)
-**Status:** decisions closed 2026-08-24; tasks 01–02 both done 2026-08-24 — spec complete
+**Status:** `built` · 2026-08-24 · `agent-cli propose-guardrail` + the guarded write path — the loop's feedback edge from RCA back into policy
 
 ---
 

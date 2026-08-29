@@ -4,7 +4,7 @@
 **Cases:** 6 and 7 — the shared trigger both depend on
 **Depends on:** [phase-b/09-orchestrator-job-queue](../../phase-b/09-orchestrator-job-queue/spec-plan.md)
 **Blocks:** [01-architecture-compliance-audit](../01-architecture-compliance-audit/spec-plan.md), [02-infra-health-digest](../02-infra-health-digest/spec-plan.md)
-**Status:** done 2026-08-25 — all four tasks complete, see [phase-4-implementation-log.md](../../../../status/phase-4-implementation-log.md)
+**Status:** `built` · 2026-08-25 · all four tasks complete, see [phase-4-implementation-log.md](../../../../status/phase-4-implementation-log.md)
 
 ---
 

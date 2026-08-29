@@ -1,5 +1,7 @@
 # Spec Plan: Postgres / Supabase Storage Backend
 
+**Status:** `built` · opt-in behind the storage router ([ADR 0007](../../../../decisions/0007-storage-backend-router.md))
+
 **Phase:** B — Agent Monitoring + Human Platform
 **Version:** v2 storage item, pulled forward — ✅ built 2026-08-16
 **Driver:** The wedge's first external tester deploying on Google Cloud + Supabase

@@ -1,15 +1,7 @@
 # Spec Plan — `assigned_to` and the Per-Person Approval Queue
 
 **Unit:** [S2](../../../../roadmap/unit-catalog.md#s2--assigned_to-and-the-per-person-decision-queue) · **Track S — Stakeholder governance** · **Stream:** `agent-context`
-**Status:** **built 2026-08-29** (`140 passed`; migration `0015_approvals_assigned_to`). Task 01 complete — see [phase-b implementation log](../../../../status/phase-b-implementation-log.md).
-**Implements:** [ADR 0035](../../../../decisions/0035-only-human-decisions-ratify-each-persona-has-a-decision-queue.md)
-(`assigned_to` is required work, not an optional gap) and its scope is narrowed by
-[ADR 0040](../../../../decisions/0040-feature-dossier-is-the-work-object-greenfield-gets-a-vision-section.md)
-("S2 is dossier-scoped, not run-scoped").
-**Inherits:** [phase-b/03 — Approval Inbox](../03-approval-inbox/spec-plan.md) (the `approvals` table and
-`GET /api/approvals` this extends) and the self-claim flow built by
-[ADR 0022](../../../../decisions/0022-feature-dossier-ratification-narrows-r3-for-onboarding-first-run.md)
-(`POST /api/dossiers/{id}/claim`, `dossiers.claims_json`).
+**Status:** `built` · 2026-08-29 · unit S2 · tests 140 · migration `0015_approvals_assigned_to`. `approvals.assigned_to` populated for the three dossier persona gates (`feature_scope`/`feature_spec`/`test_coverage`) from `dossiers.claims_json` at gate creation + backfilled on `POST /api/dossiers/{id}/claim`; `GET /api/approvals?assigned_to=me` filters to the caller. Non-dossier gate types, an oversight view of another user's queue, and any SPA change were out of scope (VD1/VD3/VD4)
 
 ---
 

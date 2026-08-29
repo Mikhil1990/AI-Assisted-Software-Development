@@ -3,9 +3,7 @@
 **Phase:** 4 — Operational & Compliance Audits
 **Case:** 7 — Platform Health
 **Depends on:** [03-scheduled-audit-runner](../03-scheduled-audit-runner/spec-plan.md)
-**Status:** Both tasks done 2026-08-25. Task 01 (template-only slice) and Task 02 (Azure
-live-query, presence/absence drift) built and verified same day. See
-[phase-4-implementation-log.md](../../../../status/phase-4-implementation-log.md)
+**Status:** `built` · 2026-08-25 · Both tasks done 2026-08-25. Task 01 (template-only slice) and Task 02 (Azure live-query, presence/absence drift) built and verified same day. See [phase-4-implementation-log.md](../../../../status/phase-4-implementation-log.md)
 
 **Where this screen goes:** [phase-d/04](../../phase-d/04-workspace-shell-and-navigation/spec-plan.md)'s
 extension rule — an infra digest is a run type in **Activity**, not a decision, so not Inbox, and

@@ -7,30 +7,7 @@
 **Governing ADRs:** [ADR 0047](../../../../decisions/0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md)
 (the object) and [ADR 0048](../../../../decisions/0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtime.md)
 (what produces the text) — read both before this spec.
-**Status:** **built 2026-08-29** — all three task files (`tasks/03`, `tasks/01`, `tasks/02`) built and
-verified; `uv run pytest` **145 passed**. Postgres migrations/store branches and live-model derivation
-are dialect-neutral / stub-verified only (no local PG, no provider creds) — noted per task in the
-implementation log. Decisions closed 2026-08-29 (two Mode A sessions — ADR 0047 + Verified Decisions
-D1–D8; then ADR 0048 + Verified Decisions D9–D12 after step 6 reopened).
-**Build progress (2026-08-29):** `tasks/01` **steps 1–5 built and verified** — the `baseline_sections`
-table (Alembic `0017`, rebased onto `0016`), the normalization/hash helper, the store fns (both
-backends), `POST /api/baseline/sections`, and `agent-cli report-baseline`. Step 6 was reopened and
-closed by [ADR 0048](../../../../decisions/0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtime.md):
-no built agent emits arc42 prose, so a thin `BaselineDeriver` helper runs an input-gated LLM drafting
-pass per section. **`tasks/03` built & verified 2026-08-29** — `agent_core/baseline_deriver.py`, the
-5 prompt templates, `baseline_sections.input_digest` (Alembic `0018`), `GET
-/api/baseline/sections/digest`, and `cli.derive_and_report_baseline_section` (the input-gate).
-`uv run pytest` 142 → 144. **`tasks/01` step 6a built & verified 2026-08-29** —
-`RepoOnboarder.run(derive_baseline=…)` + `cli._derive_onboarding_baseline_sections` draw 01/03/12
-through the input-gated deriver during the org-scoped onboard, with the LLM-config **hard-fail** (D11);
-pytest still 144. **`tasks/02` built & verified 2026-08-29** — `cmd_open_dossier` derives 11/10 from
-the Change Impact + Incident Learning / Feature Build outputs (best-effort); the `section_ratification`
-`approvals` gate type (app-level, no migration), `POST …/{id}/ratification` opener,
-`api._approve_section_ratification` resolve path (denormalizes + refuses a stale gate with `409`),
-`db.ratify_baseline_section` as the sole `'ratified'` writer + the `upsert` `status`-guard
-(`ValueError`, test ships), `GET …/baseline[/{arc42_section}]` read routes, `Settings.tsx::BaselinePanel`
-(display-only). `uv run pytest` 144 → **145**. **Unit D1 is complete.** See the five 2026-08-29
-phase-d implementation-log entries and [direction-wedge.md](../../../../status/direction-wedge.md).
+**Status:** `built` · 2026-08-29 · unit D1 · tests 145 · [ADR 0047](../../../../decisions/0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md) + [ADR 0048](../../../../decisions/0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtime.md). All three task files built and verified: `tasks/03` (`BaselineDeriver` + `input_digest` input-gate, Alembic `0017`/`0018`), `tasks/01` (schema, store, `POST /api/baseline/sections`, `agent-cli report-baseline`, incl. step 6a onboarding derivation of 01/03/12), `tasks/02` (dossier derivation of 11/10, the `section_ratification` gate + version-match guard + `409` on a stale gate, the `GET …/baseline[/{section}]` routes, the display-only `Settings.tsx::BaselinePanel`). Postgres + live-model stub-verified only. First link of the D1→D3 / D1→D4 / D1→D5 chains
 
 ---
 

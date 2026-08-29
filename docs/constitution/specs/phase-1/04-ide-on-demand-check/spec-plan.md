@@ -3,7 +3,7 @@
 **Phase:** 1 — Change Impact Analysis
 **Case:** 2 — Bold Team / Anti-Bot (On-Demand IDE Check)
 **Depends on:** [02-change-impact-agent](../02-change-impact-agent/spec-plan.md)
-**Status:** ✅ Built (2026-08-17) — `vscode_extension/`; not published to the Marketplace
+**Status:** `built` · 2026-08-17 · `vscode_extension/`; not published to the Marketplace
 
 ---
 

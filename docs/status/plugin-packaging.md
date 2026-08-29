@@ -37,5 +37,16 @@ claude_plugin/                        # new top-level dir, sibling to agent_core
 2. `/plugin marketplace add /path/to/claude_plugin` then `/plugin install <name>` — tests real install behavior; `/reload-plugins` after live edits.
 3. `claude plugin validate /path/to/claude_plugin` — run before every publish; catches schema errors, misplaced files, missing manifest fields.
 
-**Publish path (once the wedge works end-to-end):** push to a public GitHub repo → users install via `claude plugin add github:<user>/<repo>`, or submit to the `claude-community` marketplace (platform.claude.com/plugins/submit) for `/plugin install` discoverability. Not needed until local testing (`claude --plugin-dir`) proves the loop works — don't build for publish before that.
+**Publish path — private, org-scoped marketplace** ([ADR 0052](../decisions/0052-runtime-distribution-is-a-private-org-scoped-marketplace.md), unit R2 / spec [phase-b/16](../constitution/specs/phase-b/16-publish-runtime-distribution/spec-plan.md)):
+
+- **Not** a public GitHub repo, **not** a `claude-community` submission, **not** PyPI, **not** open-sourcing — each re-exposes platform source ahead of [ADR 0033](../decisions/0033-wedge-proven-threshold-is-one-external-org-connected-and-running.md)'s unmet threshold.
+- Distribution is a **separate private repo `Mikhil1990/sdlc-agent-loop-marketplace`** carrying only `.claude-plugin/marketplace.json` + a pinned release reference. A connected org is granted read access to it — and, because the plugin's `git-subdir` source and the `agent-platform` package both live in this monorepo, **read access to the monorepo itself** ([ADR 0054](../decisions/0054-connected-orgs-get-read-access-to-the-monorepo-for-runtime-resolution.md), amends ADR 0052 §1).
+- Install: `claude plugin marketplace add Mikhil1990/sdlc-agent-loop-marketplace` → `claude plugin install sdlc-agent-loop@sdlc-agent-loop-marketplace`.
+- Runtime package: `pip install "agent-platform @ git+https://github.com/Mikhil1990/AI-Assisted-Software-Development@<release-tag>"` (pinned Git ref, resolved over the same org-scoped git credential). `pyproject.toml` fixed to package all `agent_core` subpackages + `prompts/**/*.md` (was a flat `packages` list that broke non-editable installs).
+- **Locked-pair release:** one git tag `v<version>` fixes `plugin.json` `version`, the `agent-platform` version the SKILL prerequisites pin, and `marketplace.json`'s `source.ref`/`source.sha` (ADR 0052 §3).
+- Preflight: `agent-cli doctor --repo-path <repo>` reports missing prerequisites (`codebase-memory-mcp` on `PATH`, `AGENT_PLATFORM_API_URL`/`_PAT`, onboarded repo).
+
+**Status (2026-08-30):** tasks 01–02 built and verified (manifest `--strict` clean, marketplace add/install verified locally, `agent-platform` git-ref install + `agent-cli`/`doctor` verified in a clean no-checkout container). Task 03 (real-remote clean-container end-to-end skill run reaching `GET /api/runs`, and cutting the paired release tag) is **not done** — needs the branch/tag pushed and Claude Code auth in the verification container. The spec is not `built`.
+
+The `name`/`version`/`description`/`author`/`repository`/`license` list above stands; `license` is now `LicenseRef-Proprietary` (SPDX-valid proprietary), not `UNLICENSED`.
 

@@ -235,10 +235,10 @@ if func is not None:
     def main(req: func.HttpRequest) -> func.HttpResponse:
         """Azure Functions v2 HTTP trigger entry point. Deploy by wiring this file as the
         function app's entry point (`func init` / host.json `scriptFile`) with a
-        `requirements.txt` listing `azure-functions` plus the agent-platform packages —
-        same manual vendoring/packaging step documented for the GCP/AWS adapters in this
-        package's README, since Azure's build has no `uv pip install -e ..` equivalent for
-        an unpublished local package either. Set `GITHUB_WEBHOOK_SECRET`, `FIREWORKS_API_KEY`,
+        `requirements.txt` listing `azure-functions` plus the pinned `agent-platform` Git
+        ref (`agent-platform @ git+https://github.com/Mikhil1990/AI-Assisted-Software-Development@<release-tag>`),
+        resolved over the org-scoped git credential — see this package's README (unit R2 /
+        ADR 0052). Set `GITHUB_WEBHOOK_SECRET`, `FIREWORKS_API_KEY`,
         `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY` as Function App application settings.
         """
         signature = req.headers.get("X-Hub-Signature-256", "")

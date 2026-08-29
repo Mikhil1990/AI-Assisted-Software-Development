@@ -4,7 +4,7 @@
 **Sequence:** D1
 **Depends on:** [01-accounts-orgs-and-repo-connections](../01-accounts-orgs-and-repo-connections/spec-plan.md), [02-agent-registry-and-capability-card](../02-agent-registry-and-capability-card/spec-plan.md)
 **Reference pattern:** Uber, *Solving the agent identity crisis* — preserve the full actor chain (user → agent → sub-agent) instead of collapsing it into a service account, and attribute pull requests to the originating human
-**Status:** ✅ Built 2026-08-23 — see [phase-d-implementation-log.md](../../../../status/phase-d-implementation-log.md)
+**Status:** `built` · 2026-08-23 · see [phase-d-implementation-log.md](../../../../status/phase-d-implementation-log.md)
 
 ---
 

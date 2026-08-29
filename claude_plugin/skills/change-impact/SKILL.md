@@ -21,9 +21,12 @@ whatever the one-shot subprocess call produced.
 - The target repo must be onboarded: `codebase-map.json` and
   `constitution/product/product-rules.md` must exist (run `uv run agent-cli deploy
   --repo-url <url>` first if not).
-- `agent-cli` must be installed in the environment running this skill: `uv pip install -e .`
-  from the `AI-Assisted-Software-Development` repo root. Only `agent-cli context` is used
-  here — it does no LLM/network call, just git + the local codebase-map/product-rules files.
+- `agent-cli` must be installed in the environment running this skill, from the pinned
+  release ref (**not** an editable checkout): `pip install "agent-platform @ git+https://github.com/Mikhil1990/AI-Assisted-Software-Development@v0.6.0"`.
+  See [the plugin README § Prerequisites](../../README.md#prerequisites) for the full list
+  (Python + `uv`, `codebase-memory-mcp` on `PATH`, `AGENT_PLATFORM_API_URL` / `_PAT`, an
+  onboarded repo); `agent-cli doctor` checks them. Only `agent-cli context` is used here —
+  it does no LLM/network call, just git + the local codebase-map/product-rules files.
 
 ## Step 1 — gather context (deterministic, no LLM call)
 

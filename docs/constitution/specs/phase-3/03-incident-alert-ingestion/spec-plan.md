@@ -3,7 +3,7 @@
 **Phase:** 3 — Production Diagnostics & Remediation
 **Case:** 3 — the trigger half of Post-Incident RCA
 **Depends on:** [01-incident-learning-agent](../01-incident-learning-agent/spec-plan.md)
-**Status:** ❌ Not built — deferred on purpose, not overlooked
+**Status:** `not-built` · deferred until a customer needs it — the agent exists, the live trigger does not
 
 ---
 

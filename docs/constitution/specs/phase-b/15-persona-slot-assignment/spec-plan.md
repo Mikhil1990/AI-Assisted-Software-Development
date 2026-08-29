@@ -1,18 +1,7 @@
 # Spec Plan — Persona Slot Assignment per Feature
 
 **Unit:** [S3](../../../../roadmap/unit-catalog.md#s3--persona-slot-assignment-per-feature) · **Track S — Stakeholder graph** · **Stream:** `stakeholder-sync`
-**Status:** decisions closed 2026-08-29 ([ADR 0050](../../../../decisions/0050-persona-slot-assignment-replaces-self-service-claiming-with-admin-assignment.md)); ready to schedule — Mode B, `tasks/01` first.
-**Implements:** [ADR 0037](../../../../decisions/0037-persona-slots-are-admin-assigned-display-is-open-to-all.md)
-(persona↔human assignment is an admin act, per feature, from the org's members) and the tier-1b
-substitute-decider obligation [ADR 0045](../../../../decisions/0045-the-org-admin-role-gates-configuration-and-is-the-first-substitute-approver.md)
-§5 placed on S3 (phase-b/10 VD8). Scoped by [ADR 0040](../../../../decisions/0040-feature-dossier-is-the-work-object-greenfield-gets-a-vision-section.md)
-(dossier-scoped) and [ADR 0050](../../../../decisions/0050-persona-slot-assignment-replaces-self-service-claiming-with-admin-assignment.md)
-(reuse `claims_json`; eligibility + third-party delegation deferred).
-**Inherits:** [ADR 0022](../../../../decisions/0022-feature-dossier-ratification-narrows-r3-for-onboarding-first-run.md)'s
-dossier flow (`dossiers.claims_json`, `_require_persona_claim`, the `Dossier.tsx` claim control — all
-**replaced** here), [phase-b/10](../10-governance-and-rbac/spec-plan.md) (`org_members.role`,
-`_require_org_admin`, `db.get_org_role`), [phase-b/14](../14-per-person-approval-queue/spec-plan.md)
-(`approvals.assigned_to`, `set_pending_approvals_assignee`, `GET /api/approvals?assigned_to=me`).
+**Status:** `built` · 2026-08-30 · unit S3 · [ADR 0050](../../../../decisions/0050-persona-slot-assignment-replaces-self-service-claiming-with-admin-assignment.md). Second link of S1→S3→S6. `tasks/01` (backend) + `tasks/02` (`Dossier.tsx`) built and verified — `pytest 147` (+2 tests), frontend `tsc -b && vite build` clean. `POST /api/dossiers/{id}/assignments` (admin-only) reuses `dossiers.claims_json` (no migration); `_require_assigned_or_substitute` admits the assignee or any org admin (tier-1b substitute, inferred flag); `POST .../claim` + `DossierClaimRequest` + `claimDossierPersona` + the SPA claim row deleted. Persona eligibility and third-party delegation **deferred** (ADR 0050 §3–4). **Unverified:** the in-app two-account walkthrough (`tasks/02` step 6) — needs a live OIDC deployment.
 
 ---
 
@@ -40,10 +29,10 @@ Do not re-open them. In particular:
 - this unit **does** change the SPA (VD3) — unlike S2 — because "an admin assigns a member to a slot"
   is a UI act and the claim control being removed already lives on `Dossier.tsx`.
 
-| Task | Session ends with | Stream |
-|---|---|---|
-| [01 — admin-assignment route, substitute auth, delete the claim path](tasks/01-admin-assignment-and-substitute-auth.md) | `POST /api/dossiers/{id}/assignments` (admin-only) sets `claims_json[persona]` for any org member and backfills `approvals.assigned_to`; `_require_persona_claim` → `_require_assigned_or_substitute` (assigned user **or** org admin) at its three call sites; `POST /api/dossiers/{id}/claim` + `DossierClaimRequest` removed. `uv run pytest` green at/above baseline. | `stakeholder-sync` |
-| [02 — `Dossier.tsx` assignee select + substitute marker](tasks/02-dossier-assignment-ui.md) | The claim-button row is replaced by an admin-only `<select>` per persona populated from `GET /api/orgs/{id}/members`; a non-admin sees assignments read-only; an admin can act on any gate; a resolution where the resolver is an admin ≠ the assignee renders "(substitute)". Frontend typecheck/build passes. | `stakeholder-sync` |
+| Task | Session ends with | Stream | State |
+|---|---|---|---|
+| [01 — admin-assignment route, substitute auth, delete the claim path](tasks/01-admin-assignment-and-substitute-auth.md) | `POST /api/dossiers/{id}/assignments` (admin-only) sets `claims_json[persona]` for any org member and backfills `approvals.assigned_to`; `_require_persona_claim` → `_require_assigned_or_substitute` (assigned user **or** org admin) at its three call sites; `POST /api/dossiers/{id}/claim` + `DossierClaimRequest` removed. `uv run pytest` green at/above baseline. | `stakeholder-sync` | ✅ built 2026-08-30 (`pytest 147`) |
+| [02 — `Dossier.tsx` assignee select + substitute marker](tasks/02-dossier-assignment-ui.md) | The claim-button row is replaced by an admin-only `<select>` per persona populated from `GET /api/orgs/{id}/members`; a non-admin sees assignments read-only; an admin can act on any gate; a resolution where the resolver is an admin ≠ the assignee renders "(substitute)". Frontend typecheck/build passes. | `stakeholder-sync` | ✅ built 2026-08-30 (build clean; in-app step 6 walkthrough unverified — no live OIDC deployment) |
 
 **Two tasks.** 01 is a backend auth rewrite verifiable with `pytest` + TestClient status codes
 before any UI exists; 02 is the SPA change and depends on 01's route. Splitting further would

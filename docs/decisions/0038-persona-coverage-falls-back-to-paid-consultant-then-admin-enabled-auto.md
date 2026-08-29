@@ -9,6 +9,11 @@ revenue line to [#1](../vision/open-questions.md).
 **Amended by:** [0045](0045-the-org-admin-role-gates-configuration-and-is-the-first-substitute-approver.md) —
 the tier order gains a step: assigned human → **admin substitute (1b)** → paid consultant → admin-enabled
 auto. The consultant and auto tiers and their accountability reasoning are unchanged.
+**Tier 3 implemented by:** [0053](0053-persona-auto-coverage-is-a-standing-admin-delegation-attributed-to-the-admin.md)
+(unit S6) — auto is a standing per-feature delegation in its own table, attributed to the enabling
+admin; a background job produces the recommendation and resolves the gate, fail-closed. **Tier 2
+(paid consultant) is deferred there with a record** — it is an operational commitment, not a coding
+decision.
 
 ## Context
 

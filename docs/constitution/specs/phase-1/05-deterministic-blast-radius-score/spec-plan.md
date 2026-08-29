@@ -3,7 +3,7 @@
 **Phase:** 1 — Change Impact Analysis (2026-08-12 enhancement pass)
 **Origin:** Competitive review of Spiderbrain and Macroscope, 2026-08-12
 **Depends on:** [01-product-understanding-agent](../01-product-understanding-agent/spec-plan.md), [02-change-impact-agent](../02-change-impact-agent/spec-plan.md)
-**Status:** ✅ Built 2026-08-16 — [ADR 0006](../../../../decisions/0006-deterministic-scoring-split-from-llm-narrative.md)
+**Status:** `built` · 2026-08-16 · [ADR 0006](../../../../decisions/0006-deterministic-scoring-split-from-llm-narrative.md)
 
 ---
 

@@ -36,13 +36,19 @@ handler since it's the one actually named for Azure.
 
 This package requires the core `agent-platform` SDK to be installed.
 
-### 1. Install Core SDK (from repository root)
+### 1. Install Core SDK
+
+**Deploying (no checkout):** install from the pinned release ref
+([ADR 0052](../docs/decisions/0052-runtime-distribution-is-a-private-org-scoped-marketplace.md) §2) —
+this is the same ref the plugin's `agent-cli` prerequisite uses, released as a locked pair:
 ```bash
-cd ..
-uv pip install -e .
+pip install "agent-platform @ git+https://github.com/Mikhil1990/AI-Assisted-Software-Development@v0.6.0"
 ```
 
-### 2. Install Cloud Deployment (from this directory)
+**Developing this repo:** an editable install from the repo root also works
+(`cd .. && uv pip install -e .`).
+
+### 2. Install Cloud Deployment (from this directory, for local development)
 ```bash
 cd cloud_deployment
 uv pip install -e .
@@ -67,21 +73,22 @@ is imported lazily (`try/except ImportError`) so this module stays importable wi
 SDK installed for the GCP/AWS adapters and `local_runner.py`, which only need
 `GitHubWebhookHandler` itself.
 
-Install the SDK (needed to run `azure_local_runner.py` or to deploy for real):
-
-```bash
-uv pip install -e ".[azure]"
-```
+Install the SDK with the `azure` extra — for local development, `uv pip install -e ".[azure]"`
+from the repo root; for a real deploy, the pinned Git ref
+`agent-platform[azure] @ git+https://github.com/Mikhil1990/AI-Assisted-Software-Development@v0.6.0`
+in the function's `requirements.txt`.
 
 Deploy by wiring this file as the function app's entry point (`func init`, then point
 `host.json`/the project layout at it) with a `requirements.txt` listing `azure-functions`
-plus the `agent-platform`/`agent-platform-cloud` packages, and set `GITHUB_WEBHOOK_SECRET`,
+plus the pinned `agent-platform` Git ref above, and set `GITHUB_WEBHOOK_SECRET`,
 `FIREWORKS_API_KEY`, `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY` as Function App application
 settings.
 
-**Same known packaging gap as GCP/AWS:** Azure's Functions build has no
-`uv pip install -e ..` equivalent for an unpublished local package either — deploying
-needs the same manual vendoring/wheel step documented in the GCP and AWS sections below.
+**Packaging (resolved — unit R2 / [ADR 0052](../docs/decisions/0052-runtime-distribution-is-a-private-org-scoped-marketplace.md) §2):**
+Azure's Functions build installs from `requirements.txt`; add the pinned Git ref
+`agent-platform @ git+https://github.com/Mikhil1990/AI-Assisted-Software-Development@v0.6.0`
+(resolved over the org-scoped git credential) instead of vendoring or a manual wheel. This
+closes the dependency-resolution gap that was unit **R1**'s stated cause.
 The adapter code itself and its local simulator (`azure_local_runner.py`, verified against
 a real `func.HttpRequest`/`func.HttpResponse` — signature-reject and tenant-not-configured
 paths both checked) are complete and tested.
@@ -102,16 +109,14 @@ gcloud functions deploy github-webhook \
   --set-env-vars=GITHUB_WEBHOOK_SECRET=...,FIREWORKS_API_KEY=...,GITHUB_APP_ID=...,GITHUB_APP_PRIVATE_KEY=...
 ```
 
-**Known packaging gap:** GCP Cloud Functions installs Python dependencies from a
-`requirements.txt` in `--source`, resolved against PyPI — it has no equivalent of
-`uv pip install -e ..` for a local, unpublished package. Until `agent-platform`/
-`agent-platform-cloud` are published (or vendored into the function's source directory),
-deploying this function needs a manual packaging step (e.g. building and including a
-wheel, or vendoring `agent_core`/`agent_monitoring`/`agent_serverless` alongside
-`gcp_functions.py` in the deploy source) — not yet automated here. The adapter code
-itself and its local simulator are complete and tested; only the "make it installable on
-GCP's build system" step remains a manual/documented gap, tracked the same way the Azure
-side has never had a real deployed entry point either.
+**Packaging (resolved — unit R2 / [ADR 0052](../docs/decisions/0052-runtime-distribution-is-a-private-org-scoped-marketplace.md) §2):**
+GCP Cloud Functions installs dependencies from a `requirements.txt` in `--source`. List
+the pinned Git ref
+`agent-platform @ git+https://github.com/Mikhil1990/AI-Assisted-Software-Development@v0.6.0`
+there (build machine configured with the org-scoped git credential); no wheel-building or
+vendoring of `agent_core`/`agent_monitoring`/`agent_serverless` is needed. This is the
+concrete close of the dependency-resolution gap that was unit **R1**'s stated cause. The
+adapter code and its local simulator are complete and tested.
 
 ## AWS Lambda adapter
 
@@ -143,13 +148,13 @@ signature check, never a re-serialized JSON parse — same reasoning as the GCP 
 `request.get_data()` vs `request.get_json()` choice, verified in `aws_local_runner.py`'s
 base64-body test case.
 
-**Same known packaging gap as GCP:** Lambda's `--zip-file` (or a container image) needs
-`agent_core`/`agent_monitoring`/`agent_serverless` actually present in the deployment
-package — there's no `uv pip install -e ..` equivalent for an unpublished local package
-inside AWS's build system either. Building that zip/image (vendoring the packages or
-publishing a wheel first) is a manual step, not yet automated here — same gap, same
-reasoning as the GCP adapter's README section above. The adapter code itself and its
-local simulator are complete and tested.
+**Packaging (resolved — unit R2 / [ADR 0052](../docs/decisions/0052-runtime-distribution-is-a-private-org-scoped-marketplace.md) §2):**
+build the Lambda zip/image with `pip install` against a `requirements.txt` that lists the
+pinned Git ref
+`agent-platform @ git+https://github.com/Mikhil1990/AI-Assisted-Software-Development@v0.6.0`
+(build environment configured with the org-scoped git credential) — no separate vendoring
+or wheel-publish step. Same resolution as the GCP section; closes unit **R1**'s stated
+cause. The adapter code and its local simulator are complete and tested.
 
 ## Supabase (Postgres) backend for the Agent Monitoring store
 

@@ -4,11 +4,7 @@
 **Sequence:** D3
 **Depends on:** [03-actor-chain-and-attribution](../03-actor-chain-and-attribution/spec-plan.md), [04-workspace-shell-and-navigation](../04-workspace-shell-and-navigation/spec-plan.md), [phase-c/01](../../phase-c/01-docs-bridge-index/spec-plan.md)
 **Reference pattern:** Spotify Xirp — sessions that carry organizational context (who owns the upstream service, what depends on it, why it was built this way), auto-generate documentation that stays current, and hand that context to the next person or agent
-**Status:** `tasks/01` and `tasks/02` done and verified 2026-08-24. **Reopened 2026-08-29 (unit P5
-Mode A):** the machinery had no trigger — nothing opened a session. [ADR 0049](../../../../decisions/0049-session-context-memory-binds-to-the-feature-dossier-with-a-two-stage-digest.md)
-binds a session to a Feature Dossier and makes the digest a two-stage write (deterministic at close,
-input-gated LLM draft asynchronously). `tasks/03` closes it — **Mode B**, `tasks/01`/`tasks/02`
-unchanged.
+**Status:** `built` · 2026-08-30 · unit P5 · `tasks/01`+`tasks/02` built 2026-08-24 (D1–D6); `tasks/03` — the dossier-binding trigger (D7/D8) + two-stage digest (D9) + `AGENT_REPO_ROOT` seam (D10) — built and verified 2026-08-30 ([ADR 0049](../../../../decisions/0049-session-context-memory-binds-to-the-feature-dossier-with-a-two-stage-digest.md)): `sessions.dossier_id`/`input_digest` (migration `0019`), `api_open_dossier` opens the bound session, the closing go/no-go gate closes it + writes the Stage-1 deterministic digest inline, and enqueues the input-gated `write-session-digest` Stage-2 job (fail-open). Greenfield / multi-dossier / ad-hoc sessions remain deferred (ADR 0049 §1).
 
 ---
 
@@ -74,8 +70,8 @@ second knowledge store.
 
 | # | Requirement | Status | Notes |
 |---|---|---|---|
-| 1 | A **session** as a first-class entity, spanning related runs | ✅ Built (task 01); **trigger added task 03** | `sessions`/`session_runs` (migration `0010_sessions`); bound 1:1 to a Feature Dossier (D7/ADR 0049) — opens with the dossier, closes with its go/no-go gate; 1–2 runs in v1 (D8) |
-| 2 | A durable digest written when a session ends | ✅ Built (task 01); **Stage 2 added task 03** | Two stages (D9/ADR 0049): `render_digest` deterministic synchronously at dossier close, then an input-gated LLM re-draft via a `write-session-digest` job; fail-open to the deterministic digest |
+| 1 | A **session** as a first-class entity, spanning related runs | ✅ Built (tasks 01+03) | `sessions`/`session_runs` (migration `0010_sessions`; `dossier_id`/`input_digest` by `0019`); bound 1:1 to a Feature Dossier (D7/ADR 0049) — opened in `api_open_dossier`, closed by its go/no-go gate; 1–2 runs in v1 (D8, linked in `cmd_open_dossier`) |
+| 2 | A durable digest written when a session ends | ✅ Built (tasks 01+03) | Two stages (D9/ADR 0049): `render_digest` deterministic synchronously at dossier close (`_close_bound_session_for_dossier`), then an input-gated LLM re-draft via the `write-session-digest` job (`cmd_write_session_digest`); fail-open to the deterministic digest |
 | 3 | The digest is attributed | ✅ Built (task 01) | `sessions.opened_by`; `reviewed_by`/`reviewed_at` once task 02's review route lands |
 | 4 | The next run on the same code sees prior digests | ✅ Built (task 02) | `product_understanding.py::_load_session_digests()`, mirrors `_load_synced_docs()`'s filtering |
 | 5 | Digests are indexed into the docs bridge like any other doc | ✅ Built (task 01) | `docs_bridge.materialize_session_digests()` + extended `build_index()` call; **no second store** |
@@ -221,9 +217,9 @@ No change to `.agent-docs-bridge.db`'s schema; digests are ordinary doc sections
 | 5 | Retrieval into Product Understanding | `agent_core/agents/product_understanding.py` | ✅ Done — `_load_session_digests`, degrades to `[]` when unindexed |
 | 6 | Session views + file context view | `frontend/src/pages/` | ✅ Done — `Sessions.tsx`, `SessionDetail.tsx`, `RunDetail.tsx`'s new session-history section |
 | 7 | *(conditional)* review/correct a digest | `api.py`, UI | ✅ Done — `PATCH /api/sessions/{id}/digest`, `SessionDetail.tsx`'s edit-and-save |
-| 8 | `sessions.dossier_id` + `sessions.input_digest` columns; open a session in `api_open_dossier`, close it on the dossier-close path, link runs where `set_dossier_primary_run_id` is called | new Alembic revision, `agent_monitoring/db_*.py`, `agent_monitoring/api.py`, `agent_core/cli.py` | **task 03** — opening a dossier creates a session row with its `dossier_id`; approving the closing go/no-go gate closes it and a deterministic digest exists immediately |
-| 9 | `write-session-digest` job + `agent_core` entry point: assemble input document, compute `input_digest`, no-op on match, else LLM re-draft + `PATCH` back | `agent_core/cli.py`, `agent_core/agents/session_digest.py` (+ `agent_core/prompts/session_digest/`), orchestrator action registration | **task 03** — an unchanged re-run makes zero LLM calls; a changed run replaces the digest body, `reviewed` stays false; every failure path leaves the Stage-1 digest |
-| 10 | fail-open + degradation checks | — | **task 03** — no LLM config → dossier close still succeeds, digest is the deterministic one; job failure never surfaces to the close caller |
+| 8 | `sessions.dossier_id` + `sessions.input_digest` columns; open a session in `api_open_dossier`, close it on the dossier-close path, link runs where `set_dossier_primary_run_id` is called | new Alembic revision, `agent_monitoring/db_*.py`, `agent_monitoring/api.py`, `agent_core/cli.py` | ✅ Done (task 03) — migration `0019_session_dossier_binding` (both backends, SQLite + PG-16 verified, downgrade/upgrade round-trip); `open_session(dossier_id=…)` in `api_open_dossier`; `_close_bound_session_for_dossier` on the `api_approve` dossier-close path; runs linked in `cmd_open_dossier` |
+| 9 | `write-session-digest` job + `agent_core` entry point: assemble input document, compute `input_digest`, no-op on match, else LLM re-draft + write back | `agent_core/cli.py`, `agent_core/agents/session_digest.py` (+ `agent_core/prompts/session_digest/`) | ✅ Done (task 03) — `cmd_write_session_digest` + `write-session-digest` subparser (the orchestrator dispatches any action string; no registry to edit); an unchanged re-run makes zero LLM calls; a changed run replaces the body via `splice_llm_body` keeping the frontmatter, `reviewed` stays false; every failure path leaves the Stage-1 digest |
+| 10 | fail-open + degradation checks | — | ✅ Done (task 03) — no LLM config → dossier close still succeeds, digest is the deterministic one; job draft/ingest failure exits 0; `AGENT_REPO_ROOT` unset → gate still returns 200, materialisation skipped with a warning |
 
 ### The invariant to encode in code, not prompt
 
@@ -285,15 +281,21 @@ resolving the "nothing opens a session" gap `tasks/01`/`tasks/02` surfaced. `tas
 - [x] Digests are retrieved through the existing bridge, with no second index
 - [x] A missing or unbuilt index degrades quality without breaking a run
 - [x] Every digest names its author — human, agent, or both — and whether it was reviewed
-- [ ] **(task 03)** Opening a Feature Dossier opens a session bound to it; closing the dossier (the
+- [x] **(task 03)** Opening a Feature Dossier opens a session bound to it; closing the dossier (the
   go/no-go gate) closes the session and writes a deterministic digest **synchronously** — dossier
-  close never fails on digest generation
-- [ ] **(task 03)** A closed dossier whose linked runs' context is unchanged from a prior close
-  triggers **zero** LLM calls for the digest (the input-digest gate holds)
-- [ ] **(task 03)** With an LLM configured, a closed dossier's digest body is replaced by the LLM
+  close never fails on digest generation *(verified 2026-08-30 via `TestClient` — `api_open_dossier`
+  creates the bound `sessions` row; approving the closing `feature_scope` gate returns 200, closes the
+  session, and `digest_markdown` with the four headings + `reviewed: false` exists immediately; gate
+  still returns 200 with `AGENT_REPO_ROOT` unset, digest not materialised, warning logged)*
+- [x] **(task 03)** A closed dossier whose linked runs' context is unchanged from a prior close
+  triggers **zero** LLM calls for the digest (the input-digest gate holds) *(verified — second
+  `agent-cli write-session-digest` run with a `RaisingLLM` that asserts on call: no call, digest
+  byte-unchanged; `sessions.input_digest` non-null after the first run)*
+- [x] **(task 03)** With an LLM configured, a closed dossier's digest body is replaced by the LLM
   draft within one job cycle, `reviewed` stays `false`, and `docs_relevant_to_files` returns the
   redrafted text; with **no** LLM configured, the deterministic digest stands and the run still
-  completes
+  completes *(verified — fake `LLMClient` draft spliced into the body, Stage-1 frontmatter
+  byte-identical, `reviewed_by` still null; no-creds path exits 0 leaving the Stage-1 digest)*
 
 ---
 

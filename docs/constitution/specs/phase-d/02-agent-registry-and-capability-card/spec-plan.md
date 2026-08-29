@@ -4,7 +4,7 @@
 **Sequence:** D1
 **Depends on:** [01-accounts-orgs-and-repo-connections](../01-accounts-orgs-and-repo-connections/spec-plan.md)
 **Reference pattern:** Uber, *Solving the agent identity crisis* — a central registry as the source of truth for which agents exist and what they are authorized to do
-**Status:** ✅ Built 2026-08-23 — task 01 complete, all Evaluation Criteria verified; see [phase-d-implementation-log.md](../../../../status/phase-d-implementation-log.md)
+**Status:** `built` · 2026-08-23 · task 01 complete, all Evaluation Criteria verified; see [phase-d-implementation-log.md](../../../../status/phase-d-implementation-log.md)
 
 ## Start here
 

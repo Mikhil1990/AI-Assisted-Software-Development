@@ -1,0 +1,1634 @@
+"""Postgres backend for the Agent Monitoring store — an opt-in alternative to the
+default SQLite backend (agent_monitoring/db_sqlite.py), for a shared/hosted run history
+(e.g. Supabase). Selected via AGENT_MONITORING_DB_BACKEND=postgres (see
+agent_monitoring/db.py's router). Mirrors db_sqlite.py's function signatures exactly —
+every caller goes through agent_monitoring/db.py and never imports this module directly,
+so swapping backends is a config-only change, the same pattern
+agent_core/cli_config.py::build_llm_client uses for the LLMClient protocol.
+
+Needs the 'supabase' extra: `uv sync --extra supabase` (installs psycopg[binary]).
+"""
+
+import json
+import os
+import threading
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import List, Optional
+
+from agent_monitoring.history import AgentRunRecord
+
+try:
+    import psycopg
+    from psycopg.rows import dict_row
+except ImportError:  # pragma: no cover - only exercised without the 'supabase' extra installed
+    psycopg = None
+    dict_row = None
+
+_MIGRATIONS_DIR = Path(__file__).resolve().parent / "migrations"
+_ALEMBIC_INI = Path(__file__).resolve().parent.parent / "alembic.ini"
+_BASELINE_REVISION = "0001_baseline"
+# ADR 0025: mirrors db_sqlite.py's _INIT_DB_LOCK — serializes Alembic against this
+# process's own concurrent connections. Does not coordinate across separate processes
+# (e.g. multiple agent-cli serve instances against the same Postgres); out of scope,
+# see the ADR.
+_INIT_DB_LOCK = threading.RLock()
+# ADR 0028: DSNs this process has already brought to head — mirrors db_sqlite.py's
+# `_MIGRATED_PATHS`. Keyed by DSN rather than path since `get_connection`'s `path` is
+# ignored here; the database is always whichever SUPABASE_DB_URL/DATABASE_URL names.
+_MIGRATED_DSNS: set = set()
+
+
+def _dsn() -> str:
+    dsn = os.environ.get("SUPABASE_DB_URL") or os.environ.get("DATABASE_URL")
+    if not dsn:
+        raise RuntimeError(
+            "Postgres backend selected (AGENT_MONITORING_DB_BACKEND=postgres) but neither "
+            "SUPABASE_DB_URL nor DATABASE_URL is set. Get the connection string from your "
+            "Supabase project's Database settings (Connection string, URI format)."
+        )
+    return dsn
+
+
+def _sqlalchemy_url(dsn: str) -> str:
+    """SQLAlchemy needs the psycopg3 driver named explicitly; the plain
+    postgres(ql):// scheme defaults to psycopg2, which this project doesn't install."""
+    for prefix in ("postgresql://", "postgres://"):
+        if dsn.startswith(prefix):
+            return "postgresql+psycopg://" + dsn[len(prefix):]
+    return dsn
+
+
+def _alembic_config(sqlalchemy_url: str):
+    from alembic.config import Config
+
+    cfg = Config(str(_ALEMBIC_INI))
+    cfg.set_main_option("script_location", str(_MIGRATIONS_DIR))
+    cfg.set_main_option("sqlalchemy.url", sqlalchemy_url)
+    return cfg
+
+
+def init_db(conn) -> None:
+    """Bring the schema to the current Alembic head (agent_monitoring/migrations/,
+    ADR 0019) — mirrors db_sqlite.py::init_db(). A database that already has the
+    pre-Alembic tables but no alembic_version table is stamped at 0001_baseline
+    instead of re-running its CREATE TABLE ops.
+
+    Imports alembic lazily, mirroring db_sqlite.py: alembic lives in the
+    `monitoring` extra, not the base install (ADR 0016).
+
+    Serialized by `_INIT_DB_LOCK` (ADR 0025), mirroring db_sqlite.py::init_db()."""
+    with _INIT_DB_LOCK:
+        _run_migrations(conn)
+
+
+def _run_migrations(conn) -> None:
+    from alembic import command
+
+    cfg = _alembic_config(_sqlalchemy_url(_dsn()))
+    with conn.cursor() as cur:
+        cur.execute("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")
+        existing_tables = {row["tablename"] for row in cur.fetchall()}
+    if "alembic_version" not in existing_tables and "runs" in existing_tables:
+        command.stamp(cfg, _BASELINE_REVISION)
+    else:
+        command.upgrade(cfg, "head")
+    conn.commit()
+
+
+def get_connection(path: Optional[Path] = None):
+    """`path` is accepted only for call-signature parity with the SQLite backend's
+    `get_connection(sqlite_path)` — every caller in this codebase passes it positionally
+    without checking which backend is active. It's ignored here: the Postgres connection
+    string always comes from SUPABASE_DB_URL/DATABASE_URL, never a local file path."""
+    if psycopg is None:
+        raise RuntimeError(
+            "AGENT_MONITORING_DB_BACKEND=postgres needs the 'supabase' extra: "
+            "uv sync --extra supabase"
+        )
+    dsn = _dsn()
+    if dsn not in _MIGRATED_DSNS:
+        # Re-checked inside the lock: the first caller through migrates, the rest fall
+        # past to a plain connect (ADR 0028). Same shape as db_sqlite.get_connection.
+        with _INIT_DB_LOCK:
+            if dsn not in _MIGRATED_DSNS:
+                conn = psycopg.connect(dsn, row_factory=dict_row)
+                _run_migrations(conn)
+                _MIGRATED_DSNS.add(dsn)
+                return conn
+    return psycopg.connect(dsn, row_factory=dict_row)
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def record_run_start(conn, record: AgentRunRecord) -> None:
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO runs
+                (run_id, tenant_id, repo, pr_number, action, deployment_model,
+                 status, started_at, completed_at, error, report_chars, comment_action,
+                 initiated_by, cost_usd, input_tokens, output_tokens, prompt_hash)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            ON CONFLICT (run_id) DO UPDATE SET
+                tenant_id = EXCLUDED.tenant_id,
+                repo = EXCLUDED.repo,
+                pr_number = EXCLUDED.pr_number,
+                action = EXCLUDED.action,
+                deployment_model = EXCLUDED.deployment_model,
+                status = EXCLUDED.status,
+                started_at = EXCLUDED.started_at,
+                completed_at = EXCLUDED.completed_at,
+                error = EXCLUDED.error,
+                report_chars = EXCLUDED.report_chars,
+                comment_action = EXCLUDED.comment_action,
+                initiated_by = EXCLUDED.initiated_by,
+                cost_usd = EXCLUDED.cost_usd,
+                input_tokens = EXCLUDED.input_tokens,
+                output_tokens = EXCLUDED.output_tokens,
+                prompt_hash = EXCLUDED.prompt_hash
+            """,
+            (
+                record.run_id,
+                record.tenant_id,
+                record.repo,
+                record.pr_number,
+                record.action,
+                record.deployment_model,
+                record.status,
+                record.started_at,
+                record.completed_at,
+                record.error,
+                record.report_chars,
+                record.comment_action,
+                record.initiated_by,
+                record.cost_usd,
+                record.input_tokens,
+                record.output_tokens,
+                record.prompt_hash,
+            ),
+        )
+    conn.commit()
+
+
+def record_run_complete(
+    conn,
+    run_id: str,
+    status: str,
+    error: Optional[str] = None,
+    report_chars: Optional[int] = None,
+    comment_action: Optional[str] = None,
+    cost_usd: Optional[float] = None,
+    input_tokens: Optional[int] = None,
+    output_tokens: Optional[int] = None,
+    prompt_hash: Optional[str] = None,
+) -> None:
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            UPDATE runs
+            SET status = %s, completed_at = %s, error = %s, report_chars = %s, comment_action = %s,
+                cost_usd = %s, input_tokens = %s, output_tokens = %s, prompt_hash = %s
+            WHERE run_id = %s
+            """,
+            (
+                status, _now(), error, report_chars, comment_action,
+                cost_usd, input_tokens, output_tokens, prompt_hash, run_id,
+            ),
+        )
+    conn.commit()
+
+
+def save_context_snapshot(conn, run_id: str, context_json: str) -> None:
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO context_snapshots (run_id, context_json, created_at)
+            VALUES (%s, %s, %s)
+            ON CONFLICT (run_id) DO UPDATE SET
+                context_json = EXCLUDED.context_json,
+                created_at = EXCLUDED.created_at
+            """,
+            (run_id, context_json, _now()),
+        )
+    conn.commit()
+
+
+def get_context_snapshot(conn, run_id: str) -> Optional[str]:
+    with conn.cursor() as cur:
+        cur.execute("SELECT context_json FROM context_snapshots WHERE run_id = %s", (run_id,))
+        row = cur.fetchone()
+    return row["context_json"] if row else None
+
+
+def get_run(conn, org_id: str, run_id: str) -> Optional[dict]:
+    with conn.cursor() as cur:
+        cur.execute("SELECT * FROM runs WHERE run_id = %s AND tenant_id = %s", (run_id, org_id))
+        row = cur.fetchone()
+    return dict(row) if row else None
+
+
+def list_runs(
+    conn,
+    org_id: str,
+    status: Optional[str] = None,
+    limit: int = 50,
+    offset: int = 0,
+    actor: Optional[str] = None,
+) -> List[dict]:
+    query = "SELECT * FROM runs WHERE tenant_id = %s"
+    params: List[object] = [org_id]
+    if status:
+        query += " AND status = %s"
+        params.append(status)
+    if actor:
+        query += " AND initiated_by = %s"
+        params.append(actor)
+    query += " ORDER BY started_at DESC LIMIT %s OFFSET %s"
+    params.extend([limit, offset])
+    with conn.cursor() as cur:
+        cur.execute(query, params)
+        rows = cur.fetchall()
+    return [dict(row) for row in rows]
+
+
+_ACTIVITY_CTE = """
+    WITH activity AS (
+        SELECT
+            runs.run_id AS id, 'run' AS kind, runs.repo AS repo, runs.action AS action,
+            runs.initiated_by AS actor, runs.started_at AS started_at, runs.run_id AS run_id,
+            jobs.job_id AS job_id,
+            CASE
+                WHEN runs.status = 'running' AND EXISTS (
+                    SELECT 1 FROM approvals
+                    WHERE approvals.run_id = runs.run_id AND approvals.status = 'pending'
+                ) THEN 'waiting_on_human'
+                ELSE runs.status
+            END AS unified_status
+        FROM runs
+        LEFT JOIN jobs ON jobs.run_id = runs.run_id
+        WHERE runs.tenant_id = %s
+        UNION ALL
+        SELECT
+            jobs.job_id AS id, 'job' AS kind, NULL AS repo, jobs.action AS action,
+            jobs.initiated_by AS actor, jobs.submitted_at AS started_at, NULL AS run_id,
+            jobs.job_id AS job_id,
+            CASE jobs.status
+                WHEN 'cancel_requested' THEN 'running'
+                WHEN 'timed_out' THEN 'failed'
+                ELSE jobs.status
+            END AS unified_status
+        FROM jobs
+        WHERE jobs.tenant_id = %s AND jobs.run_id IS NULL
+    )
+"""
+
+
+def list_activity(
+    conn,
+    org_id: str,
+    repo: Optional[str] = None,
+    agent: Optional[str] = None,
+    actor: Optional[str] = None,
+    status: Optional[str] = None,
+    limit: int = 50,
+    offset: int = 0,
+) -> List[dict]:
+    """Mirrors db_sqlite.py::list_activity — see its docstring for the full rationale
+    behind the merge, the unified_status vocabulary, and the `agent`=`action` filter."""
+    filters = []
+    params: List[object] = [org_id, org_id]
+    if repo:
+        filters.append("repo = %s")
+        params.append(repo)
+    if agent:
+        filters.append("action = %s")
+        params.append(agent)
+    if actor:
+        filters.append("actor = %s")
+        params.append(actor)
+    if status:
+        filters.append("unified_status = %s")
+        params.append(status)
+    where_clause = f"WHERE {' AND '.join(filters)}" if filters else ""
+
+    query = _ACTIVITY_CTE + f"SELECT * FROM activity {where_clause} ORDER BY started_at DESC LIMIT %s OFFSET %s"
+    params.extend([limit, offset])
+    with conn.cursor() as cur:
+        cur.execute(query, params)
+        rows = cur.fetchall()
+    return [dict(row) for row in rows]
+
+
+def _run_tenant_id(conn, run_id: str) -> Optional[str]:
+    with conn.cursor() as cur:
+        cur.execute("SELECT tenant_id FROM runs WHERE run_id = %s", (run_id,))
+        row = cur.fetchone()
+    return row["tenant_id"] if row else None
+
+
+def create_approval(
+    conn,
+    run_id: str,
+    type_: str,
+    pr_url: str,
+    persona: Optional[str] = None,
+    assigned_to: Optional[str] = None,
+) -> str:
+    approval_id = str(uuid.uuid4())
+    tenant_id = _run_tenant_id(conn, run_id)
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO approvals (id, run_id, type, status, pr_url, reason, patch_data, created_at, resolved_at, tenant_id, persona, assigned_to)
+            VALUES (%s, %s, %s, 'pending', %s, NULL, NULL, %s, NULL, %s, %s, %s)
+            """,
+            (approval_id, run_id, type_, pr_url, _now(), tenant_id, persona, assigned_to),
+        )
+    conn.commit()
+    return approval_id
+
+
+def create_patch_approval(conn, run_id: str, patch_data_json: str) -> str:
+    """Create a pre-apply approval item (type='code_correction_patch') — see
+    db_sqlite.py's version of this function for the full rationale, unchanged here."""
+    approval_id = str(uuid.uuid4())
+    tenant_id = _run_tenant_id(conn, run_id)
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO approvals (id, run_id, type, status, pr_url, reason, patch_data, created_at, resolved_at, tenant_id)
+            VALUES (%s, %s, 'code_correction_patch', 'pending', NULL, NULL, %s, %s, NULL, %s)
+            """,
+            (approval_id, run_id, patch_data_json, _now(), tenant_id),
+        )
+    conn.commit()
+    return approval_id
+
+
+def create_guardrail_approval(conn, run_id: str, guardrail_json: str) -> str:
+    """Create a `type='policy_guardrail'` approval — see db_sqlite.py's version of this
+    function for the full rationale, unchanged here."""
+    approval_id = str(uuid.uuid4())
+    tenant_id = _run_tenant_id(conn, run_id)
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO approvals (id, run_id, type, status, pr_url, reason, patch_data, created_at, resolved_at, tenant_id)
+            VALUES (%s, %s, 'policy_guardrail', 'pending', NULL, NULL, %s, %s, NULL, %s)
+            """,
+            (approval_id, run_id, guardrail_json, _now(), tenant_id),
+        )
+    conn.commit()
+    return approval_id
+
+
+def create_section_ratification_approval(
+    conn,
+    org_id: str,
+    *,
+    baseline_section_id: str,
+    arc42_section: str,
+    target_version: int,
+    persona: Optional[str] = None,
+) -> str:
+    """Open a `section_ratification` gate — see `db_sqlite.create_section_ratification_approval`
+    for the contract (unit D1, ADR 0047 §5). `run_id` NULL, `tenant_id` = org directly."""
+    approval_id = str(uuid.uuid4())
+    payload = json.dumps(
+        {
+            "baseline_section_id": baseline_section_id,
+            "arc42_section": arc42_section,
+            "target_version": target_version,
+        }
+    )
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO approvals (id, run_id, type, status, pr_url, reason, patch_data, created_at, resolved_at, tenant_id, persona)
+            VALUES (%s, NULL, 'section_ratification', 'pending', NULL, NULL, %s, %s, NULL, %s, %s)
+            """,
+            (approval_id, payload, _now(), org_id, persona),
+        )
+    conn.commit()
+    return approval_id
+
+
+def create_feature_spec_build_approval(conn, run_id: str, spec_json: str) -> str:
+    """Create a `type='feature_spec_build'` approval — see db_sqlite.py's version of this
+    function for the full rationale, unchanged here."""
+    approval_id = str(uuid.uuid4())
+    tenant_id = _run_tenant_id(conn, run_id)
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO approvals (id, run_id, type, status, pr_url, reason, patch_data, created_at, resolved_at, tenant_id, persona)
+            VALUES (%s, %s, 'feature_spec_build', 'pending', NULL, NULL, %s, %s, NULL, %s, 'product_manager')
+            """,
+            (approval_id, run_id, spec_json, _now(), tenant_id),
+        )
+    conn.commit()
+    return approval_id
+
+
+def list_approvals(
+    conn, org_id: str, status: Optional[str] = None, assigned_to: Optional[str] = None
+) -> List[dict]:
+    clauses = ["tenant_id = %s"]
+    params: list = [org_id]
+    if status:
+        clauses.append("status = %s")
+        params.append(status)
+    if assigned_to is not None:
+        clauses.append("assigned_to = %s")
+        params.append(assigned_to)
+    with conn.cursor() as cur:
+        cur.execute(
+            f"SELECT * FROM approvals WHERE {' AND '.join(clauses)} ORDER BY created_at DESC",
+            params,
+        )
+        rows = cur.fetchall()
+    return [dict(row) for row in rows]
+
+
+def set_pending_approvals_assignee(
+    conn, org_id: str, run_id: str, persona: str, user_id: str
+) -> None:
+    """Backfill `assigned_to` on every still-pending approval for one dossier persona
+    gate — see db_sqlite.py's version for the rationale (the `status = 'pending'`
+    clause protects an already-resolved approval's historical record)."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE approvals SET assigned_to = %s "
+            "WHERE tenant_id = %s AND run_id = %s AND persona = %s AND status = 'pending'",
+            (user_id, org_id, run_id, persona),
+        )
+    conn.commit()
+
+
+def get_approval(conn, org_id: str, approval_id: str) -> Optional[dict]:
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM approvals WHERE id = %s AND tenant_id = %s", (approval_id, org_id)
+        )
+        row = cur.fetchone()
+    return dict(row) if row else None
+
+
+def resolve_approval(
+    conn,
+    approval_id: str,
+    status: str,
+    reason: Optional[str] = None,
+    resolved_by: Optional[str] = None,
+    job_id: Optional[str] = None,
+) -> None:
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE approvals SET status = %s, reason = %s, resolved_at = %s, resolved_by = %s, job_id = %s WHERE id = %s",
+            (status, reason, _now(), resolved_by, job_id, approval_id),
+        )
+    conn.commit()
+
+
+def get_stats(conn, org_id: str) -> dict:
+    """Aggregate metrics for the dashboard/landing page (Phase B v1.5) — mirrors
+    db_sqlite.py::get_stats() exactly; same TEXT/ISO-string schema in both backends."""
+    with conn.cursor() as cur:
+        cur.execute("SELECT COUNT(*) AS c FROM runs WHERE tenant_id = %s", (org_id,))
+        total_runs = cur.fetchone()["c"]
+
+        cur.execute(
+            "SELECT status, COUNT(*) AS c FROM runs WHERE tenant_id = %s GROUP BY status", (org_id,)
+        )
+        runs_by_status = {row["status"]: row["c"] for row in cur.fetchall()}
+
+        cur.execute(
+            "SELECT action, COUNT(*) AS c FROM runs WHERE tenant_id = %s GROUP BY action", (org_id,)
+        )
+        runs_by_action = {row["action"]: row["c"] for row in cur.fetchall()}
+
+        cur.execute(
+            "SELECT action, status, COUNT(*) AS c FROM runs WHERE tenant_id = %s AND status IN ('succeeded', 'failed') GROUP BY action, status",
+            (org_id,),
+        )
+        pass_fail_by_action: dict = {}
+        for row in cur.fetchall():
+            pass_fail_by_action.setdefault(row["action"], {"succeeded": 0, "failed": 0})[row["status"]] = row["c"]
+
+        cur.execute(
+            "SELECT COUNT(*) AS c FROM approvals WHERE status = 'pending' AND tenant_id = %s", (org_id,)
+        )
+        pending_approvals = cur.fetchone()["c"]
+
+        cur.execute(
+            "SELECT created_at, resolved_at FROM approvals WHERE resolved_at IS NOT NULL AND tenant_id = %s",
+            (org_id,),
+        )
+        turnaround_rows = cur.fetchall()
+
+        # phase-b/11 (P6, VD11) — SUM ignores NULL; None when every row is NULL.
+        cur.execute("SELECT SUM(cost_usd) AS s FROM runs WHERE tenant_id = %s", (org_id,))
+        total_cost_usd = cur.fetchone()["s"]
+
+    deltas = []
+    for row in turnaround_rows:
+        try:
+            created = datetime.fromisoformat(row["created_at"])
+            resolved = datetime.fromisoformat(row["resolved_at"])
+            deltas.append((resolved - created).total_seconds())
+        except (TypeError, ValueError):
+            continue
+    avg_turnaround_seconds = sum(deltas) / len(deltas) if deltas else None
+
+    return {
+        "total_runs": total_runs,
+        "runs_by_status": runs_by_status,
+        "runs_by_action": runs_by_action,
+        "pass_fail_by_action": pass_fail_by_action,
+        "pending_approvals": pending_approvals,
+        "avg_approval_turnaround_seconds": avg_turnaround_seconds,
+        "total_cost_usd": total_cost_usd,
+    }
+
+
+# --- Job queue (Orchestrator v1) -------------------------------------------
+# Mirrors db_sqlite.py's job-queue functions exactly (see there for the fuller
+# docstrings) — same schema, same semantics, %s placeholders instead of ?.
+
+def create_job(
+    conn,
+    org_id: str,
+    action: str,
+    args_json: str,
+    priority: int = 0,
+    timeout_seconds: int = 1800,
+    initiated_by: Optional[str] = None,
+) -> str:
+    job_id = str(uuid.uuid4())
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO jobs (job_id, tenant_id, action, args_json, status, priority, timeout_seconds, submitted_at, initiated_by)
+            VALUES (%s, %s, %s, %s, 'queued', %s, %s, %s, %s)
+            """,
+            (job_id, org_id, action, args_json, priority, timeout_seconds, _now(), initiated_by),
+        )
+    conn.commit()
+    return job_id
+
+
+def get_job(conn, org_id: str, job_id: str) -> Optional[dict]:
+    with conn.cursor() as cur:
+        cur.execute("SELECT * FROM jobs WHERE job_id = %s AND tenant_id = %s", (job_id, org_id))
+        row = cur.fetchone()
+    return dict(row) if row else None
+
+
+def list_jobs(conn, org_id: str, status: Optional[str] = None) -> List[dict]:
+    query = "SELECT * FROM jobs WHERE tenant_id = %s"
+    params: List[object] = [org_id]
+    if status:
+        query += " AND status = %s"
+        params.append(status)
+    query += " ORDER BY priority DESC, submitted_at ASC"
+    with conn.cursor() as cur:
+        cur.execute(query, params)
+        rows = cur.fetchall()
+    return [dict(row) for row in rows]
+
+
+def _running_counts_by_tenant(conn) -> dict:
+    with conn.cursor() as cur:
+        cur.execute("SELECT tenant_id, COUNT(*) AS c FROM jobs WHERE status = 'running' GROUP BY tenant_id")
+        rows = cur.fetchall()
+    return {row["tenant_id"]: row["c"] for row in rows}
+
+
+def claim_next_job(conn, max_workers: int, max_per_tenant: int) -> Optional[dict]:
+    running_counts = _running_counts_by_tenant(conn)
+    if sum(running_counts.values()) >= max_workers:
+        return None
+
+    with conn.cursor() as cur:
+        cur.execute("SELECT * FROM jobs WHERE status = 'queued' ORDER BY priority DESC, submitted_at ASC")
+        rows = cur.fetchall()
+        for row in rows:
+            job = dict(row)
+            if running_counts.get(job["tenant_id"], 0) >= max_per_tenant:
+                continue
+            cur.execute(
+                "UPDATE jobs SET status = 'running', started_at = %s WHERE job_id = %s AND status = 'queued'",
+                (_now(), job["job_id"]),
+            )
+            if cur.rowcount:
+                conn.commit()
+                job["status"] = "running"
+                return job
+    return None
+
+
+def set_job_pid(conn, job_id: str, pid: int) -> None:
+    with conn.cursor() as cur:
+        cur.execute("UPDATE jobs SET pid = %s WHERE job_id = %s", (pid, job_id))
+    conn.commit()
+
+
+def set_job_run_id(conn, job_id: str, run_id: str) -> None:
+    """Mirrors db_sqlite.py::set_job_run_id — see its docstring for why this exists."""
+    with conn.cursor() as cur:
+        cur.execute("UPDATE jobs SET run_id = %s WHERE job_id = %s", (run_id, job_id))
+    conn.commit()
+
+
+def complete_job(conn, job_id: str, status: str, run_id: Optional[str] = None, error: Optional[str] = None) -> None:
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE jobs SET status = %s, run_id = %s, error = %s, completed_at = %s, pid = NULL WHERE job_id = %s",
+            (status, run_id, error, _now(), job_id),
+        )
+    conn.commit()
+
+
+def pause_job(conn, org_id: str, job_id: str) -> bool:
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE jobs SET status = 'paused' WHERE job_id = %s AND tenant_id = %s AND status = 'queued'",
+            (job_id, org_id),
+        )
+        changed = cur.rowcount > 0
+    conn.commit()
+    return changed
+
+
+def resume_job(conn, org_id: str, job_id: str) -> bool:
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE jobs SET status = 'queued' WHERE job_id = %s AND tenant_id = %s AND status = 'paused'",
+            (job_id, org_id),
+        )
+        changed = cur.rowcount > 0
+    conn.commit()
+    return changed
+
+
+def cancel_job(conn, org_id: str, job_id: str) -> Optional[str]:
+    job = get_job(conn, org_id, job_id)
+    if not job:
+        return None
+    if job["status"] in ("queued", "paused"):
+        with conn.cursor() as cur:
+            cur.execute("UPDATE jobs SET status = 'cancelled', completed_at = %s WHERE job_id = %s", (_now(), job_id))
+        conn.commit()
+        return "cancelled"
+    if job["status"] == "running":
+        with conn.cursor() as cur:
+            cur.execute("UPDATE jobs SET status = 'cancel_requested' WHERE job_id = %s", (job_id,))
+        conn.commit()
+        return "cancel_requested"
+    return job["status"]
+
+
+# --- Schedules (Phase 4 spec 03 — Scheduled Audit Runner, task 01) ---------
+
+def create_schedule(
+    conn,
+    name: str,
+    cron: str,
+    action: str,
+    args_json: str,
+    tenant_id: str = "local",
+    overlap_policy: str = "skip",
+    timeout_seconds: int = 1800,
+) -> str:
+    schedule_id = str(uuid.uuid4())
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO schedules (schedule_id, tenant_id, name, cron, action, args_json, overlap_policy, timeout_seconds, enabled, created_at)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, true, %s)
+            """,
+            (schedule_id, tenant_id, name, cron, action, args_json, overlap_policy, timeout_seconds, _now()),
+        )
+    conn.commit()
+    return schedule_id
+
+
+def get_schedule(conn, schedule_id: str) -> Optional[dict]:
+    with conn.cursor() as cur:
+        cur.execute("SELECT * FROM schedules WHERE schedule_id = %s", (schedule_id,))
+        row = cur.fetchone()
+    return dict(row) if row else None
+
+
+def list_schedules(conn, tenant_id: Optional[str] = None, enabled: Optional[bool] = None) -> List[dict]:
+    query = "SELECT * FROM schedules WHERE 1 = 1"
+    params: List[object] = []
+    if tenant_id is not None:
+        query += " AND tenant_id = %s"
+        params.append(tenant_id)
+    if enabled is not None:
+        query += " AND enabled = %s"
+        params.append(enabled)
+    query += " ORDER BY created_at ASC"
+    with conn.cursor() as cur:
+        cur.execute(query, params)
+        rows = cur.fetchall()
+    return [dict(row) for row in rows]
+
+
+def update_schedule(conn, schedule_id: str, **fields) -> None:
+    if not fields:
+        return
+    assignments = ", ".join(f"{key} = %s" for key in fields)
+    with conn.cursor() as cur:
+        cur.execute(
+            f"UPDATE schedules SET {assignments} WHERE schedule_id = %s",
+            (*fields.values(), schedule_id),
+        )
+    conn.commit()
+
+
+def delete_schedule(conn, schedule_id: str) -> None:
+    with conn.cursor() as cur:
+        cur.execute("DELETE FROM schedules WHERE schedule_id = %s", (schedule_id,))
+    conn.commit()
+
+
+def due_schedules(conn, now: str) -> List[dict]:
+    """Enabled schedules whose cron should be evaluated for a tick at `now`. This is not
+    itself the cron match — agent_core/scheduler.py's next-fire computation (via croniter)
+    decides which of these rows are actually due; this just narrows to candidates worth
+    evaluating (enabled=true), same split as claim_next_job narrowing to status='queued'."""
+    with conn.cursor() as cur:
+        cur.execute("SELECT * FROM schedules WHERE enabled = true")
+        rows = cur.fetchall()
+    return [dict(row) for row in rows]
+
+
+def mark_schedule_fired(conn, schedule_id: str, job_id: str, fired_at: str) -> None:
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE schedules SET last_fired_at = %s, last_job_id = %s WHERE schedule_id = %s",
+            (fired_at, job_id, schedule_id),
+        )
+    conn.commit()
+
+
+# --- Audit reports (Phase 4 spec 01 — Compliance & Architecture Audit, task 02) ---------
+# Mirrors db_sqlite.py's audit-report functions exactly — same schema, same semantics,
+# %s placeholders instead of ?.
+
+def create_audit_report(
+    conn,
+    kind: str,
+    findings_json: str,
+    fingerprint: str,
+    tenant_id: str = "local",
+    run_id: Optional[str] = None,
+    narrative: Optional[str] = None,
+) -> str:
+    report_id = str(uuid.uuid4())
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO audit_reports (report_id, tenant_id, run_id, kind, findings_json, narrative, fingerprint, created_at)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+            """,
+            (report_id, tenant_id, run_id, kind, findings_json, narrative, fingerprint, _now()),
+        )
+    conn.commit()
+    return report_id
+
+
+def get_latest_audit_report(conn, kind: str, tenant_id: str = "local") -> Optional[dict]:
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM audit_reports WHERE kind = %s AND tenant_id = %s ORDER BY created_at DESC LIMIT 1",
+            (kind, tenant_id),
+        )
+        row = cur.fetchone()
+    return dict(row) if row else None
+
+
+# --- Identity: users, orgs, memberships (Phase D spec 01, task 02) ---------
+# Mirrors db_sqlite.py's identity/repo-connection/api-token functions exactly —
+# same schema, same semantics, %s placeholders instead of ?.
+
+def get_user_by_oidc_subject(conn, oidc_subject: str) -> Optional[dict]:
+    with conn.cursor() as cur:
+        cur.execute("SELECT * FROM users WHERE oidc_subject = %s", (oidc_subject,))
+        row = cur.fetchone()
+    return dict(row) if row else None
+
+
+def get_user_by_email(conn, email: str) -> Optional[dict]:
+    with conn.cursor() as cur:
+        cur.execute("SELECT * FROM users WHERE email = %s", (email,))
+        row = cur.fetchone()
+    return dict(row) if row else None
+
+
+def update_user_oidc_subject(conn, user_id: str, oidc_subject: str) -> None:
+    """Re-bind an existing user row to a new OIDC subject. Needed when the identity
+    provider changes (the Entra ID -> Auth0 cutover): the same person comes back with a
+    different `sub`, and the row must be adopted rather than re-inserted, which would
+    violate the UNIQUE constraint on users.email."""
+    with conn.cursor() as cur:
+        cur.execute("UPDATE users SET oidc_subject = %s WHERE id = %s", (oidc_subject, user_id))
+    conn.commit()
+
+
+def get_user(conn, user_id: str) -> Optional[dict]:
+    with conn.cursor() as cur:
+        cur.execute("SELECT * FROM users WHERE id = %s", (user_id,))
+        row = cur.fetchone()
+    return dict(row) if row else None
+
+
+def create_user(conn, user_id: str, email: str, oidc_subject: Optional[str], display_name: Optional[str] = None) -> None:
+    with conn.cursor() as cur:
+        cur.execute(
+            "INSERT INTO users (id, email, display_name, oidc_subject, created_at) VALUES (%s, %s, %s, %s, %s)",
+            (user_id, email, display_name, oidc_subject, _now()),
+        )
+    conn.commit()
+
+
+def create_org(conn, org_id: str, name: str) -> None:
+    with conn.cursor() as cur:
+        cur.execute("INSERT INTO orgs (id, name, created_at) VALUES (%s, %s, %s)", (org_id, name, _now()))
+    conn.commit()
+
+
+def get_org(conn, org_id: str) -> Optional[dict]:
+    with conn.cursor() as cur:
+        cur.execute("SELECT * FROM orgs WHERE id = %s", (org_id,))
+        row = cur.fetchone()
+    return dict(row) if row else None
+
+
+def update_org_name(conn, org_id: str, name: str) -> bool:
+    with conn.cursor() as cur:
+        cur.execute("UPDATE orgs SET name = %s WHERE id = %s", (name, org_id))
+        updated = cur.rowcount > 0
+    conn.commit()
+    return updated
+
+
+def add_org_member(conn, org_id: str, user_id: str, role: str = "member") -> None:
+    with conn.cursor() as cur:
+        cur.execute(
+            "INSERT INTO org_members (org_id, user_id, created_at, role) VALUES (%s, %s, %s, %s) ON CONFLICT DO NOTHING",
+            (org_id, user_id, _now(), role),
+        )
+    conn.commit()
+
+
+def is_org_member(conn, org_id: str, user_id: str) -> bool:
+    with conn.cursor() as cur:
+        cur.execute("SELECT 1 FROM org_members WHERE org_id = %s AND user_id = %s", (org_id, user_id))
+        row = cur.fetchone()
+    return row is not None
+
+
+def get_org_role(conn, org_id: str, user_id: str) -> Optional[str]:
+    """The caller's role in `org_id` — `'admin'` / `'member'` / `None` if not a member
+    (VD4). Analogous single-row lookup to `is_org_member`."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT role FROM org_members WHERE org_id = %s AND user_id = %s", (org_id, user_id)
+        )
+        row = cur.fetchone()
+    return row["role"] if row else None
+
+
+def set_org_role(conn, org_id: str, user_id: str, role: str) -> bool:
+    """Set an existing member's role (phase-b/10 unit S1, VD6). Returns `False` if no
+    row matched — the target is not a member of this org. Callers guard the last-admin
+    case with `count_org_admins` before calling."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE org_members SET role = %s WHERE org_id = %s AND user_id = %s",
+            (role, org_id, user_id),
+        )
+        matched = cur.rowcount > 0
+    conn.commit()
+    return matched
+
+
+def count_org_admins(conn, org_id: str) -> int:
+    """Number of `admin`-role members in `org_id` (phase-b/10 unit S1). Used to refuse
+    demoting or removing the last admin (VD6)."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT COUNT(*) AS n FROM org_members WHERE org_id = %s AND role = 'admin'",
+            (org_id,),
+        )
+        row = cur.fetchone()
+    return row["n"]
+
+
+def list_org_members(conn, org_id: str) -> List[dict]:
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT u.id AS user_id, u.email, u.display_name, m.created_at AS joined_at, m.role
+            FROM org_members m
+            JOIN users u ON u.id = m.user_id
+            WHERE m.org_id = %s
+            ORDER BY m.created_at ASC
+            """,
+            (org_id,),
+        )
+        rows = cur.fetchall()
+    return [dict(row) for row in rows]
+
+
+def list_orgs_for_user(conn, user_id: str) -> List[dict]:
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT o.* FROM orgs o
+            JOIN org_members m ON m.org_id = o.id
+            WHERE m.user_id = %s
+            ORDER BY m.created_at ASC
+            """,
+            (user_id,),
+        )
+        rows = cur.fetchall()
+    return [dict(row) for row in rows]
+
+
+# --- Repo connections -------------------------------------------------------
+
+def create_repo_connection(
+    conn,
+    connection_id: str,
+    org_id: str,
+    provider: str,
+    remote_url: str,
+    default_branch: Optional[str],
+    cache_mode: str,
+    cache_config: Optional[str],
+) -> None:
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO repo_connections
+                (id, org_id, provider, remote_url, default_branch, cache_mode, cache_config, created_at, last_verified_at)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, NULL)
+            """,
+            (connection_id, org_id, provider, remote_url, default_branch, cache_mode, cache_config, _now()),
+        )
+    conn.commit()
+
+
+def list_repo_connections(conn, org_id: str) -> List[dict]:
+    with conn.cursor() as cur:
+        cur.execute("SELECT * FROM repo_connections WHERE org_id = %s ORDER BY created_at DESC", (org_id,))
+        rows = cur.fetchall()
+    return [dict(row) for row in rows]
+
+
+def get_repo_connection(conn, org_id: str, connection_id: str) -> Optional[dict]:
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM repo_connections WHERE id = %s AND org_id = %s", (connection_id, org_id)
+        )
+        row = cur.fetchone()
+    return dict(row) if row else None
+
+
+def delete_repo_connection(conn, org_id: str, connection_id: str) -> bool:
+    with conn.cursor() as cur:
+        cur.execute("DELETE FROM repo_connections WHERE id = %s AND org_id = %s", (connection_id, org_id))
+        changed = cur.rowcount > 0
+    conn.commit()
+    return changed
+
+
+def update_repo_connection_onboarding_state(conn, org_id: str, connection_id: str, onboarding_state: str) -> bool:
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE repo_connections SET onboarding_state = %s WHERE id = %s AND org_id = %s",
+            (onboarding_state, connection_id, org_id),
+        )
+        changed = cur.rowcount > 0
+    conn.commit()
+    return changed
+
+
+def set_repo_connection_product_rules_override(conn, org_id: str, connection_id: str, content: Optional[str]) -> bool:
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE repo_connections SET product_rules_override = %s WHERE id = %s AND org_id = %s",
+            (content, connection_id, org_id),
+        )
+        changed = cur.rowcount > 0
+    conn.commit()
+    return changed
+
+
+def find_repo_connections_by_remote_url(conn, remote_urls: List[str]) -> List[dict]:
+    """Cross-org lookup used only by `GitHubWebhookHandler` (phase-d/06 task 02, Step 8) —
+    see db_sqlite.py's twin for the reasoning."""
+    if not remote_urls:
+        return []
+    with conn.cursor() as cur:
+        placeholders = ",".join(["%s"] * len(remote_urls))
+        cur.execute(f"SELECT * FROM repo_connections WHERE remote_url IN ({placeholders})", remote_urls)
+        rows = cur.fetchall()
+    return [dict(row) for row in rows]
+
+
+def record_repo_connection_push_seen(conn, org_id: str, connection_id: str) -> bool:
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE repo_connections SET last_push_seen_at = %s WHERE id = %s AND org_id = %s",
+            (_now(), connection_id, org_id),
+        )
+        changed = cur.rowcount > 0
+    conn.commit()
+    return changed
+
+
+def record_repo_connection_reindexed(conn, org_id: str, connection_id: str) -> bool:
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE repo_connections SET last_reindexed_at = %s WHERE id = %s AND org_id = %s",
+            (_now(), connection_id, org_id),
+        )
+        changed = cur.rowcount > 0
+    conn.commit()
+    return changed
+
+
+# --- Feature Dossiers (Phase D spec 06 task 02, D5/ADR 0022) ----------------
+
+DOSSIER_SECTIONS = ("01", "03", "12", "11", "10")
+
+
+def create_dossier(conn, dossier_id: str, org_id: str, repo_connection_id: str, pr_url: Optional[str]) -> None:
+    sections = {section: "unstarted" for section in DOSSIER_SECTIONS}
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO dossiers
+                (id, tenant_id, repo_connection_id, pr_url, status, primary_run_id, sections_json, claims_json, opened_at, closed_at)
+            VALUES (%s, %s, %s, %s, 'open', NULL, %s, '{}', %s, NULL)
+            """,
+            (dossier_id, org_id, repo_connection_id, pr_url, json.dumps(sections), _now()),
+        )
+    conn.commit()
+
+
+def get_dossier(conn, org_id: str, dossier_id: str) -> Optional[dict]:
+    with conn.cursor() as cur:
+        cur.execute("SELECT * FROM dossiers WHERE id = %s AND tenant_id = %s", (dossier_id, org_id))
+        row = cur.fetchone()
+    return dict(row) if row else None
+
+
+def get_dossier_by_run_id(conn, org_id: str, run_id: str) -> Optional[dict]:
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM dossiers WHERE primary_run_id = %s AND tenant_id = %s", (run_id, org_id)
+        )
+        row = cur.fetchone()
+    return dict(row) if row else None
+
+
+def set_dossier_primary_run_id(conn, org_id: str, dossier_id: str, run_id: str) -> bool:
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE dossiers SET primary_run_id = %s WHERE id = %s AND tenant_id = %s",
+            (run_id, dossier_id, org_id),
+        )
+        changed = cur.rowcount > 0
+    conn.commit()
+    return changed
+
+
+def update_dossier_sections(conn, org_id: str, dossier_id: str, sections: dict) -> bool:
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE dossiers SET sections_json = %s WHERE id = %s AND tenant_id = %s",
+            (json.dumps(sections), dossier_id, org_id),
+        )
+        changed = cur.rowcount > 0
+    conn.commit()
+    return changed
+
+
+# --- Baseline sections (unit D1, ADR 0047) ---------------------------------
+
+def upsert_baseline_section(
+    conn,
+    org_id: str,
+    *,
+    id: str,
+    repo_connection_id: str,
+    arc42_section: str,
+    text: str,
+    produced_by: Optional[str] = None,
+    input_digest: Optional[str] = None,
+    status: Optional[str] = None,
+) -> dict:
+    """See `db_sqlite.upsert_baseline_section` — same contract, ADR 0047 §2 + ADR 0048 §2."""
+    from agent_monitoring.baseline_sections import section_content_hash
+
+    if status is not None and status != "observed":
+        raise ValueError(
+            f"upsert_baseline_section cannot set status={status!r}: 'ratified' is written "
+            "only by the section_ratification approval-resolve path (unit D1 invariant)"
+        )
+
+    content_hash = section_content_hash(text)
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM baseline_sections WHERE repo_connection_id = %s AND arc42_section = %s AND tenant_id = %s",
+            (repo_connection_id, arc42_section, org_id),
+        )
+        existing = cur.fetchone()
+
+        if (
+            existing is not None
+            and input_digest is not None
+            and existing["input_digest"] == input_digest
+        ):
+            conn.commit()
+            return dict(existing)
+
+        if existing is None:
+            now = _now()
+            cur.execute(
+                """
+                INSERT INTO baseline_sections
+                    (id, tenant_id, repo_connection_id, arc42_section, version, content_hash,
+                     text, status, ratified_against_version, ratified_by, ratified_at,
+                     produced_by, input_digest, created_at, updated_at)
+                VALUES (%s, %s, %s, %s, 1, %s, %s, 'observed', NULL, NULL, NULL, %s, %s, %s, %s)
+                """,
+                (id, org_id, repo_connection_id, arc42_section, content_hash, text, produced_by, input_digest, now, now),
+            )
+        elif existing["content_hash"] != content_hash:
+            cur.execute(
+                """
+                UPDATE baseline_sections
+                   SET version = version + 1, content_hash = %s, text = %s, produced_by = %s,
+                       input_digest = %s, updated_at = %s
+                 WHERE id = %s
+                """,
+                (content_hash, text, produced_by, input_digest, _now(), existing["id"]),
+            )
+        elif input_digest is not None and existing["input_digest"] != input_digest:
+            cur.execute(
+                "UPDATE baseline_sections SET input_digest = %s, updated_at = %s WHERE id = %s",
+                (input_digest, _now(), existing["id"]),
+            )
+        else:
+            conn.commit()
+            return dict(existing)
+
+        cur.execute(
+            "SELECT * FROM baseline_sections WHERE repo_connection_id = %s AND arc42_section = %s AND tenant_id = %s",
+            (repo_connection_id, arc42_section, org_id),
+        )
+        row = cur.fetchone()
+    conn.commit()
+    return dict(row)
+
+
+def get_baseline_sections(conn, org_id: str, repo_connection_id: str) -> List[dict]:
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM baseline_sections WHERE repo_connection_id = %s AND tenant_id = %s ORDER BY arc42_section",
+            (repo_connection_id, org_id),
+        )
+        rows = cur.fetchall()
+    return [dict(r) for r in rows]
+
+
+def get_baseline_section(
+    conn, org_id: str, repo_connection_id: str, arc42_section: str
+) -> Optional[dict]:
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM baseline_sections WHERE repo_connection_id = %s AND arc42_section = %s AND tenant_id = %s",
+            (repo_connection_id, arc42_section, org_id),
+        )
+        row = cur.fetchone()
+    return dict(row) if row else None
+
+
+def get_baseline_section_by_id(conn, org_id: str, section_id: str) -> Optional[dict]:
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM baseline_sections WHERE id = %s AND tenant_id = %s",
+            (section_id, org_id),
+        )
+        row = cur.fetchone()
+    return dict(row) if row else None
+
+
+def ratify_baseline_section(
+    conn,
+    org_id: str,
+    *,
+    section_id: str,
+    ratified_against_version: int,
+    ratified_by: Optional[str],
+) -> dict:
+    """The **only** write path that moves a baseline section to `status='ratified'`
+    (unit D1 invariant, ADR 0047 §5) — see `db_sqlite.ratify_baseline_section`."""
+    now = _now()
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            UPDATE baseline_sections
+               SET status = 'ratified', ratified_against_version = %s, ratified_by = %s,
+                   ratified_at = %s, updated_at = %s
+             WHERE id = %s AND tenant_id = %s
+            """,
+            (ratified_against_version, ratified_by, now, now, section_id, org_id),
+        )
+        cur.execute(
+            "SELECT * FROM baseline_sections WHERE id = %s AND tenant_id = %s",
+            (section_id, org_id),
+        )
+        row = cur.fetchone()
+    conn.commit()
+    return dict(row)
+
+
+def update_dossier_claims(conn, org_id: str, dossier_id: str, claims: dict) -> bool:
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE dossiers SET claims_json = %s WHERE id = %s AND tenant_id = %s",
+            (json.dumps(claims), dossier_id, org_id),
+        )
+        changed = cur.rowcount > 0
+    conn.commit()
+    return changed
+
+
+def close_dossier(conn, org_id: str, dossier_id: str) -> bool:
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE dossiers SET status = 'closed', closed_at = %s WHERE id = %s AND tenant_id = %s",
+            (_now(), dossier_id, org_id),
+        )
+        changed = cur.rowcount > 0
+    conn.commit()
+    return changed
+
+
+# --- Org agent settings (Phase D spec 02, D2/D3) ----------------------------
+
+def get_org_agent_setting(conn, org_id: str, agent_name: str) -> Optional[dict]:
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM org_agent_settings WHERE org_id = %s AND agent_name = %s", (org_id, agent_name)
+        )
+        row = cur.fetchone()
+    return dict(row) if row else None
+
+
+def list_org_agent_settings(conn, org_id: str) -> List[dict]:
+    with conn.cursor() as cur:
+        cur.execute("SELECT * FROM org_agent_settings WHERE org_id = %s", (org_id,))
+        rows = cur.fetchall()
+    return [dict(row) for row in rows]
+
+
+def set_org_agent_setting(conn, org_id: str, agent_name: str, enabled: bool, updated_by: str) -> dict:
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO org_agent_settings (org_id, agent_name, enabled, updated_by, updated_at)
+            VALUES (%s, %s, %s, %s, %s)
+            ON CONFLICT (org_id, agent_name) DO UPDATE SET
+                enabled = EXCLUDED.enabled,
+                updated_by = EXCLUDED.updated_by,
+                updated_at = EXCLUDED.updated_at
+            """,
+            (org_id, agent_name, enabled, updated_by, _now()),
+        )
+    conn.commit()
+    return get_org_agent_setting(conn, org_id, agent_name)
+
+
+# --- API tokens (bearer PAT, ADR 0020) ---------------------------------------
+
+def create_api_token(
+    conn,
+    token_id: str,
+    user_id: str,
+    org_id: str,
+    name: str,
+    token_hash: str,
+    prefix: str,
+    expires_at: Optional[str],
+) -> None:
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO api_tokens
+                (id, user_id, org_id, name, token_hash, prefix, created_at, last_used_at, expires_at, revoked_at)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, NULL, %s, NULL)
+            """,
+            (token_id, user_id, org_id, name, token_hash, prefix, _now(), expires_at),
+        )
+    conn.commit()
+
+
+def list_api_tokens(conn, user_id: str) -> List[dict]:
+    with conn.cursor() as cur:
+        cur.execute("SELECT * FROM api_tokens WHERE user_id = %s ORDER BY created_at DESC", (user_id,))
+        rows = cur.fetchall()
+    return [dict(row) for row in rows]
+
+
+def get_api_token_by_hash(conn, token_hash: str) -> Optional[dict]:
+    with conn.cursor() as cur:
+        cur.execute("SELECT * FROM api_tokens WHERE token_hash = %s AND revoked_at IS NULL", (token_hash,))
+        row = cur.fetchone()
+    return dict(row) if row else None
+
+
+def touch_api_token(conn, token_id: str) -> None:
+    with conn.cursor() as cur:
+        cur.execute("UPDATE api_tokens SET last_used_at = %s WHERE id = %s", (_now(), token_id))
+    conn.commit()
+
+
+def revoke_api_token(conn, user_id: str, token_id: str) -> bool:
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE api_tokens SET revoked_at = %s WHERE id = %s AND user_id = %s AND revoked_at IS NULL",
+            (_now(), token_id, user_id),
+        )
+        changed = cur.rowcount > 0
+    conn.commit()
+    return changed
+
+
+# --- Notification preferences + delivery ledger (Phase D spec 08, task 01) -
+
+def get_notification_preference(
+    conn, user_id: str, org_id: str, event_type: str, channel: str
+) -> Optional[str]:
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT frequency FROM notification_preferences
+            WHERE user_id = %s AND org_id = %s AND event_type = %s AND channel = %s
+            """,
+            (user_id, org_id, event_type, channel),
+        )
+        row = cur.fetchone()
+    return row["frequency"] if row else None
+
+
+def upsert_notification_preference(
+    conn, user_id: str, org_id: str, event_type: str, channel: str, frequency: str
+) -> None:
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO notification_preferences (user_id, org_id, event_type, channel, frequency, created_at)
+            VALUES (%s, %s, %s, %s, %s, %s)
+            ON CONFLICT (user_id, org_id, event_type, channel) DO UPDATE SET
+                frequency = EXCLUDED.frequency
+            """,
+            (user_id, org_id, event_type, channel, frequency, _now()),
+        )
+    conn.commit()
+
+
+def list_notification_preferences(conn, user_id: str, org_id: str) -> List[dict]:
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM notification_preferences WHERE user_id = %s AND org_id = %s",
+            (user_id, org_id),
+        )
+        rows = cur.fetchall()
+    return [dict(row) for row in rows]
+
+
+def find_recent_delivery(conn, run_id: str, user_id: str, channel: str) -> Optional[dict]:
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT * FROM notification_deliveries
+            WHERE run_id = %s AND user_id = %s AND channel = %s
+            ORDER BY sent_at DESC LIMIT 1
+            """,
+            (run_id, user_id, channel),
+        )
+        row = cur.fetchone()
+    return dict(row) if row else None
+
+
+def record_notification_delivery(
+    conn,
+    delivery_id: str,
+    run_id: str,
+    user_id: str,
+    channel: str,
+    status: str,
+    approval_id: Optional[str] = None,
+    external_ref: Optional[str] = None,
+) -> None:
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO notification_deliveries
+                (id, approval_id, run_id, user_id, channel, external_ref, status, sent_at)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+            """,
+            (delivery_id, approval_id, run_id, user_id, channel, external_ref, status, _now()),
+        )
+    conn.commit()
+
+
+def list_queued_notification_deliveries(conn) -> List[dict]:
+    """Digest-frequency deliveries (ADR 0023): rows a digest-preference recipient is
+    still owed. A "queued" row *is* the cursor — the digest pass sends one bundled email
+    per user for everything queued, then flips each row to "sent" via
+    `mark_notification_delivery_status`, so there is no separate last-digest-sent column."""
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT d.*, u.email AS user_email, a.type AS approval_type,
+                   a.pr_url AS pr_url, a.tenant_id AS org_id
+            FROM notification_deliveries d
+            JOIN users u ON u.id = d.user_id
+            LEFT JOIN approvals a ON a.id = d.approval_id
+            WHERE d.status = 'queued'
+            ORDER BY d.user_id, d.sent_at ASC
+            """
+        )
+        rows = cur.fetchall()
+    return [dict(row) for row in rows]
+
+
+def mark_notification_delivery_status(conn, delivery_id: str, status: str) -> None:
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE notification_deliveries SET status = %s WHERE id = %s", (status, delivery_id)
+        )
+    conn.commit()
+
+
+# --- Sessions & digests (Phase D spec 09, task 01) -------------------------
+
+def open_session(
+    conn, session_id: str, org_id: str, repo: str, title: str,
+    opened_by: Optional[str], opened_at: str, dossier_id: Optional[str] = None,
+) -> dict:
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO sessions (id, org_id, repo, title, opened_by, opened_at, dossier_id)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
+            """,
+            (session_id, org_id, repo, title, opened_by, opened_at, dossier_id),
+        )
+    conn.commit()
+    return get_session(conn, org_id, session_id)
+
+
+def get_session_by_dossier_id(conn, org_id: str, dossier_id: str) -> Optional[dict]:
+    """The session bound 1:1 to a Feature Dossier (D7/ADR 0049). Returns None for a
+    dossier opened before task 03 shipped (no session row)."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM sessions WHERE org_id = %s AND dossier_id = %s", (org_id, dossier_id)
+        )
+        row = cur.fetchone()
+    return dict(row) if row else None
+
+
+def set_session_input_digest(conn, session_id: str, input_digest: str) -> None:
+    """The Stage-2 gate (D9): stored after a `write-session-digest` job re-drafts, so an
+    unchanged re-run recomputes the same digest and no-ops without an LLM call."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE sessions SET input_digest = %s WHERE id = %s", (input_digest, session_id)
+        )
+    conn.commit()
+
+
+def close_session(conn, session_id: str, org_id: str, closed_at: str) -> Optional[dict]:
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE sessions SET closed_at = %s WHERE id = %s AND org_id = %s",
+            (closed_at, session_id, org_id),
+        )
+    conn.commit()
+    return get_session(conn, org_id, session_id)
+
+
+def add_run_to_session(conn, session_id: str, run_id: str) -> bool:
+    """A run belongs to at most one session. Returns False (no-ops) if the run is
+    already linked to a *different* session; re-linking to the same session is a
+    harmless no-op that returns True."""
+    with conn.cursor() as cur:
+        cur.execute("SELECT session_id FROM session_runs WHERE run_id = %s", (run_id,))
+        row = cur.fetchone()
+        if row is not None:
+            return row["session_id"] == session_id
+        cur.execute(
+            "INSERT INTO session_runs (session_id, run_id) VALUES (%s, %s)", (session_id, run_id)
+        )
+    conn.commit()
+    return True
+
+
+def get_session(conn, org_id: str, session_id: str) -> Optional[dict]:
+    with conn.cursor() as cur:
+        cur.execute("SELECT * FROM sessions WHERE id = %s AND org_id = %s", (session_id, org_id))
+        row = cur.fetchone()
+    return dict(row) if row else None
+
+
+def list_sessions(
+    conn, org_id: str, repo: Optional[str] = None, actor: Optional[str] = None,
+) -> List[dict]:
+    query = "SELECT * FROM sessions WHERE org_id = %s"
+    params: List[str] = [org_id]
+    if repo:
+        query += " AND repo = %s"
+        params.append(repo)
+    if actor:
+        query += " AND opened_by = %s"
+        params.append(actor)
+    query += " ORDER BY opened_at DESC"
+    with conn.cursor() as cur:
+        cur.execute(query, params)
+        rows = cur.fetchall()
+    return [dict(row) for row in rows]
+
+
+def list_session_runs(conn, session_id: str) -> List[dict]:
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT r.* FROM runs r
+            JOIN session_runs sr ON sr.run_id = r.run_id
+            WHERE sr.session_id = %s
+            ORDER BY r.started_at ASC
+            """,
+            (session_id,),
+        )
+        rows = cur.fetchall()
+    return [dict(row) for row in rows]
+
+
+def save_session_digest(
+    conn, session_id: str, digest_markdown: str, digest_path: Optional[str],
+    expires_at: Optional[str],
+) -> None:
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            UPDATE sessions
+            SET digest_markdown = %s, digest_path = %s, expires_at = %s
+            WHERE id = %s
+            """,
+            (digest_markdown, digest_path, expires_at, session_id),
+        )
+    conn.commit()
+
+
+def review_session_digest(
+    conn, session_id: str, org_id: str, digest_markdown: str, reviewed_by: str, reviewed_at: str,
+) -> Optional[dict]:
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            UPDATE sessions
+            SET digest_markdown = %s, reviewed_by = %s, reviewed_at = %s
+            WHERE id = %s AND org_id = %s
+            """,
+            (digest_markdown, reviewed_by, reviewed_at, session_id, org_id),
+        )
+    conn.commit()
+    return get_session(conn, org_id, session_id)
+
+
+def list_org_sessions_with_digests(conn, org_id: str) -> List[dict]:
+    """Every session in the org with a non-null digest — what
+    docs_bridge.materialize_session_digests walks to (re)write session-digests/*.md."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM sessions WHERE org_id = %s AND digest_markdown IS NOT NULL",
+            (org_id,),
+        )
+        rows = cur.fetchall()
+    return [dict(row) for row in rows]

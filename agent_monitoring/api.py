@@ -157,8 +157,23 @@ class DossierOpenRequest(BaseModel):
     pr_url: Optional[str] = None
 
 
-class DossierClaimRequest(BaseModel):
+class AssignPersonaRequest(BaseModel):
+    """POST /api/dossiers/{id}/assignments body (phase-b/15 unit S3, ADR 0050 §1). An
+    admin assigns a persona slot on a dossier to an org member — replaces ADR 0022's
+    self-service claim."""
+
     persona: str
+    user_id: str
+
+
+class AutoDelegationRequest(BaseModel):
+    """POST /api/dossiers/{id}/auto-delegations body (unit S6, ADR 0053 §2). An admin
+    turns a persona slot to *auto* for one Feature Dossier — a standing delegation,
+    attributed to the admin. `model_ref` is an optional pin of the model config; `null`
+    ⇒ the org's configured default at decision time."""
+
+    persona: str
+    model_ref: Optional[str] = None
 
 
 class ApiTokenCreateRequest(BaseModel):
@@ -533,25 +548,45 @@ def _approve_feature_spec_build_approval(conn, approval: dict, org_id: str, reso
 SECTION_RATIFICATION_GATE = "section_ratification"
 
 DOSSIER_GATE_TYPES = ("feature_scope", "feature_spec", "test_coverage")
+# unit S6 (ADR 0053 §3): auto coverage applies only to the three approvals-backed gates,
+# keyed here by persona. tech_lead / domain_expert (sections 11/12) ratify with no
+# approvals row — nowhere to hang the accountability payload — so auto for them is
+# deferred with a record and the enable route returns 422.
+COVERED_AUTO_PERSONAS = ("business_stakeholder", "product_manager", "qa_test_owner")
 DOSSIER_GATE_SECTION = {"feature_spec": "03", "test_coverage": "10"}
 DOSSIER_RATIFIABLE_SECTIONS = ("11", "12")
 DOSSIER_SECTION_PERSONA = {"11": "tech_lead", "12": "domain_expert"}
+DOSSIER_PERSONAS = (
+    "business_stakeholder",
+    "product_manager",
+    "domain_expert",
+    "tech_lead",
+    "qa_test_owner",
+)
 
 
 class DossierGateForbidden(PermissionError):
     pass
 
 
-def _require_persona_claim(dossier: dict, persona: str, actor_user_id: Optional[str]) -> None:
-    """ADR 0022's self-service access control: a user may resolve a dossier gate only for
-    a persona slot they have personally claimed (`POST /api/dossiers/{id}/claim`) — no
-    role/permission system, per R3. Confined to the dossier flow's own gate types; no
-    other route or screen checks `persona` (Review Notes)."""
+def _require_assigned_or_substitute(conn, dossier: dict, persona: str, identity: Identity) -> None:
+    """phase-b/15 unit S3 / ADR 0050 §2: a dossier gate may be resolved by the person
+    assigned to its persona slot (`dossiers.claims_json`, set by an admin via
+    `POST /api/dossiers/{id}/assignments`) OR by any org admin acting as substitute
+    decider (ADR 0045 §5, tier 1b) — unenforced: the admin self-certifies that the
+    assigned person cannot act (ADR 0039, "surfaced not enforced"). Confined to the
+    dossier flow's own gate types; no other route checks `persona`."""
+    if identity is None:
+        raise DossierGateForbidden("No acting identity for this dossier gate")
     claims = json.loads(dossier["claims_json"] or "{}")
-    if not actor_user_id or claims.get(persona) != actor_user_id:
-        raise DossierGateForbidden(
-            f"Persona '{persona}' has not been claimed by you on dossier {dossier['id']}"
-        )
+    if identity.user_id and claims.get(persona) == identity.user_id:
+        return
+    if identity.user_id and db.get_org_role(conn, identity.org_id, identity.user_id) == "admin":
+        return
+    raise DossierGateForbidden(
+        f"Persona '{persona}' on dossier {dossier['id']} is not assigned to you, "
+        f"and you are not an org admin"
+    )
 
 
 def _maybe_open_closing_gate(conn, org_id: str, dossier_id: str) -> None:
@@ -577,17 +612,54 @@ def _maybe_open_closing_gate(conn, org_id: str, dossier_id: str) -> None:
     if len(existing) >= 2:
         return  # the opening gate plus the closing gate already exist
     claims = json.loads(dossier["claims_json"] or "{}")
-    db.create_approval(
+    closing_gate_id = db.create_approval(
         conn, dossier["primary_run_id"], "feature_scope", None,
         persona="business_stakeholder", assigned_to=claims.get("business_stakeholder"),
     )
+    # unit S6 trigger 2 (Review Note 12): the closing go/no-go is a covered gate too — if
+    # business_stakeholder is on auto, it is auto-resolved like the opening one.
+    _enqueue_auto_persona_decision(
+        conn, org_id, dossier["id"], "business_stakeholder", closing_gate_id
+    )
 
 
-def _approve_dossier_gate(conn, approval: dict, org_id: str, resolved_by: str, actor_user_id: Optional[str]) -> dict:
+def _enqueue_auto_persona_decision(
+    conn, org_id: str, dossier_id: str, persona: str, approval_id: str, initiated_by: Optional[str] = None
+) -> Optional[str]:
+    """unit S6 (ADR 0053 §4): if `persona` is on auto for this dossier, enqueue one
+    `auto-persona-decision` job to resolve `approval_id` from a model recommendation
+    under the standing delegation. No-op (returns None) when no delegation exists — a
+    covered gate on a non-auto persona is resolved by a human as before.
+
+    Called from two places: `POST .../auto-delegations` (for gates already pending when
+    auto is switched on) and every dossier-gate `create_approval` site (for gates that
+    open while a delegation is active — task 02 trigger 2)."""
+    delegations = {d["persona"] for d in db.list_persona_delegations(conn, dossier_id)}
+    if persona not in delegations:
+        return None
+    return db.create_job(
+        conn,
+        org_id,
+        action="auto-persona-decision",
+        args_json=json.dumps(
+            {
+                "argv": [
+                    "--dossier-id", dossier_id,
+                    "--persona", persona,
+                    "--org-id", org_id,
+                    "--approval-id", approval_id,
+                ]
+            }
+        ),
+        initiated_by=initiated_by or "auto-delegation",
+    )
+
+
+def _approve_dossier_gate(conn, approval: dict, org_id: str, resolved_by: str, identity: "Identity") -> dict:
     dossier = db.get_dossier_by_run_id(conn, org_id, approval["run_id"]) if approval["run_id"] else None
     if not dossier:
         raise LookupError(f"No dossier found for approval {approval['id']}")
-    _require_persona_claim(dossier, approval["persona"], actor_user_id)
+    _require_assigned_or_substitute(conn, dossier, approval["persona"], identity)
 
     db.resolve_approval(conn, approval["id"], status="approved", resolved_by=resolved_by)
 
@@ -646,7 +718,7 @@ def _reject_dossier_gate(conn, approval: dict, org_id: str, reason: str, resolve
     return db.get_approval(conn, org_id, approval["id"])
 
 
-def approve_approval(conn, org_id: str, approval_id: str, resolved_by: str, actor_user_id: Optional[str] = None) -> dict:
+def approve_approval(conn, org_id: str, approval_id: str, resolved_by: str, identity: Optional["Identity"] = None) -> dict:
     approval = db.get_approval(conn, org_id, approval_id)
     if not approval:
         raise LookupError(f"Approval {approval_id} not found")
@@ -660,7 +732,7 @@ def approve_approval(conn, org_id: str, approval_id: str, resolved_by: str, acto
     if approval["type"] == "feature_spec_build":
         return _approve_feature_spec_build_approval(conn, approval, org_id, resolved_by)
     if approval["type"] in DOSSIER_GATE_TYPES:
-        return _approve_dossier_gate(conn, approval, org_id, resolved_by, actor_user_id)
+        return _approve_dossier_gate(conn, approval, org_id, resolved_by, identity)
     if approval["type"] == SECTION_RATIFICATION_GATE:
         return _approve_section_ratification(conn, approval, org_id, resolved_by)
 
@@ -673,7 +745,7 @@ def approve_approval(conn, org_id: str, approval_id: str, resolved_by: str, acto
 
 
 def reject_approval(
-    conn, org_id: str, approval_id: str, reason: str, resolved_by: str, actor_user_id: Optional[str] = None
+    conn, org_id: str, approval_id: str, reason: str, resolved_by: str, identity: Optional["Identity"] = None
 ) -> dict:
     if not reason or not reason.strip():
         raise ValueError("A reject reason is required")
@@ -704,7 +776,7 @@ def reject_approval(
         dossier = db.get_dossier_by_run_id(conn, org_id, approval["run_id"]) if approval["run_id"] else None
         if not dossier:
             raise LookupError(f"No dossier found for approval {approval['id']}")
-        _require_persona_claim(dossier, approval["persona"], actor_user_id)
+        _require_assigned_or_substitute(conn, dossier, approval["persona"], identity)
         return _reject_dossier_gate(conn, approval, org_id, reason, resolved_by)
 
     # ADR 0013: rejection pushes a blocking comment back to the PR — the same write-back
@@ -850,6 +922,88 @@ def _require_session_repo_root(app: FastAPI) -> Path:
             detail="Session digests are unavailable: AGENT_REPO_ROOT is not configured on this server",
         )
     return repo_root
+
+
+def _materialize_and_index_session_digests(repo_root: Path, sessions_with_digests: list) -> None:
+    """The one materialisation+reindex sequence shared by every session-digest write path
+    (standalone close route, digest PATCH, and the dossier-close hook). Re-projects every
+    session in the org and rebuilds the bridge with the `session-digests/` root added —
+    `DEFAULT_DOC_ROOTS` itself is never mutated (spec 09 task 01 invariant)."""
+    from agent_core.context import docs_bridge
+
+    docs_bridge.materialize_session_digests(repo_root, sessions_with_digests)
+    docs_bridge.build_index(
+        repo_root,
+        doc_roots=docs_bridge.DEFAULT_DOC_ROOTS + (docs_bridge.SESSION_DIGESTS_ROOT,),
+    )
+
+
+def _write_session_digest_stage1(conn, org_id: str, session_id: str, closed_at: str):
+    """Stage 1 (spec 09 task 03, D9 / ADR 0049): render the deterministic digest for a
+    just-closed session and persist it. Returns `(session_row, sessions_with_digests)`;
+    the caller materialises once it has a `repo_root`. Never calls a model."""
+    from agent_core.agents import session_digest as session_digest_mod
+    from agent_core.context import docs_bridge
+
+    runs = db.list_session_runs(conn, session_id)
+    context_jsons = [db.get_context_snapshot(conn, r["run_id"]) for r in runs]
+    session = db.get_session(conn, org_id, session_id)
+    digest_markdown = session_digest_mod.render_digest(session, runs, context_jsons)
+    expires_at = session_digest_mod.compute_expires_at(closed_at)
+    db.save_session_digest(
+        conn,
+        session_id,
+        digest_markdown,
+        digest_path=f"{docs_bridge.SESSION_DIGESTS_ROOT}/{session_id}.md",
+        expires_at=expires_at,
+    )
+    session = db.get_session(conn, org_id, session_id)
+    return session, db.list_org_sessions_with_digests(conn, org_id)
+
+
+def _close_bound_session_for_dossier(conn, app: FastAPI, org_id: str, dossier: dict, resolved_by: str) -> None:
+    """A session binds 1:1 to a Feature Dossier (D7 / ADR 0049): when the dossier's
+    closing go/no-go gate is approved, close the bound session, write the Stage-1
+    deterministic digest inline (never blocking, never failing the gate), and enqueue the
+    Stage-2 `write-session-digest` job. Every failure path here is swallowed — the gate
+    approval is the user's action; the digest is a side effect."""
+    session = db.get_session_by_dossier_id(conn, org_id, dossier["id"])
+    if not session or session.get("closed_at"):
+        return  # no bound session (dossier predates task 03), or already closed
+
+    closed_at = _now_iso()
+    db.close_session(conn, session["id"], org_id, closed_at)
+
+    sessions_with_digests = None
+    try:
+        _session, sessions_with_digests = _write_session_digest_stage1(
+            conn, org_id, session["id"], closed_at
+        )
+    except Exception:
+        logger.exception(
+            "Stage-1 session digest failed for dossier %s; session %s closed without a digest",
+            dossier["id"], session["id"],
+        )
+
+    repo_root = app.state.session_repo_root
+    if repo_root is None:
+        logger.warning(
+            "AGENT_REPO_ROOT unset — session digest for dossier %s not materialised", dossier["id"]
+        )
+    elif sessions_with_digests is not None:
+        try:
+            _materialize_and_index_session_digests(repo_root, sessions_with_digests)
+        except Exception:
+            logger.exception("session-digest materialisation failed for dossier %s", dossier["id"])
+
+    try:
+        db.create_job(
+            conn, org_id, action="write-session-digest",
+            args_json=json.dumps({"argv": ["--session-id", session["id"], "--org-id", org_id]}),
+            initiated_by=resolved_by,
+        )
+    except Exception:
+        logger.exception("failed to enqueue write-session-digest job for dossier %s", dossier["id"])
 
 
 SPA_DIST_DIR = Path(__file__).parent / "frontend" / "dist"
@@ -1781,9 +1935,6 @@ def create_app(
 
     @app.post("/api/sessions/{session_id}/close")
     def api_close_session(session_id: str, identity: Identity = Depends(require_csrf_header)):
-        from agent_core.agents import session_digest as session_digest_mod
-        from agent_core.context import docs_bridge
-
         repo_root = _require_session_repo_root(app)
         conn = db.get_connection(app.state.db_path)
         try:
@@ -1791,28 +1942,19 @@ def create_app(
             if not existing:
                 raise HTTPException(status_code=404, detail="Session not found")
             closed_at = _now_iso()
-            session = db.close_session(conn, session_id, identity.org_id, closed_at)
-            runs = db.list_session_runs(conn, session_id)
-            context_jsons = [db.get_context_snapshot(conn, r["run_id"]) for r in runs]
-            digest_markdown = session_digest_mod.render_digest(session, runs, context_jsons)
-            expires_at = session_digest_mod.compute_expires_at(closed_at)
-            db.save_session_digest(
-                conn, session_id, digest_markdown,
-                digest_path=f"{docs_bridge.SESSION_DIGESTS_ROOT}/{session_id}.md",
-                expires_at=expires_at,
+            db.close_session(conn, session_id, identity.org_id, closed_at)
+            # Stage 1 — the exact deterministic sequence the dossier-close hook runs
+            # (spec 09 task 03, step 5: one helper, not a copy-paste).
+            session, sessions_with_digests = _write_session_digest_stage1(
+                conn, identity.org_id, session_id, closed_at
             )
-            session = db.get_session(conn, identity.org_id, session_id)
-            sessions_with_digests = db.list_org_sessions_with_digests(conn, identity.org_id)
         finally:
             conn.close()
 
         # Re-materialize+re-index every session in the org, not just this one — matches
         # materialize_session_digests's own idempotent-replace contract and picks up any
         # newly-expired sessions (D6) in the same pass.
-        docs_bridge.materialize_session_digests(repo_root, sessions_with_digests)
-        docs_bridge.build_index(
-            repo_root, doc_roots=docs_bridge.DEFAULT_DOC_ROOTS + (docs_bridge.SESSION_DIGESTS_ROOT,)
-        )
+        _materialize_and_index_session_digests(repo_root, sessions_with_digests)
         return session
 
     @app.patch("/api/sessions/{session_id}/digest")
@@ -1821,8 +1963,6 @@ def create_app(
         body: SessionDigestUpdateRequest,
         identity: Identity = Depends(require_csrf_header),
     ):
-        from agent_core.context import docs_bridge
-
         repo_root = _require_session_repo_root(app)
         conn = db.get_connection(app.state.db_path)
         try:
@@ -1841,10 +1981,7 @@ def create_app(
         # actually means: the next run's retrieval must see the edited text, and
         # retrieval only ever reads the projected file (spec-plan.md Contracts — one
         # retrieval path).
-        docs_bridge.materialize_session_digests(repo_root, sessions_with_digests)
-        docs_bridge.build_index(
-            repo_root, doc_roots=docs_bridge.DEFAULT_DOC_ROOTS + (docs_bridge.SESSION_DIGESTS_ROOT,)
-        )
+        _materialize_and_index_session_digests(repo_root, sessions_with_digests)
         return session
 
     @app.get("/api/files/context")
@@ -2219,8 +2356,8 @@ def create_app(
         conn = db.get_connection(app.state.db_path)
         try:
             try:
-                return approve_approval(
-                    conn, identity.org_id, approval_id, identity.email or "unknown", identity.user_id
+                result = approve_approval(
+                    conn, identity.org_id, approval_id, identity.email or "unknown", identity
                 )
             except LookupError as exc:
                 raise HTTPException(status_code=404, detail=str(exc))
@@ -2230,6 +2367,18 @@ def create_app(
                 raise HTTPException(status_code=409, detail=str(exc))
             except RuntimeError as exc:
                 raise HTTPException(status_code=502, detail=str(exc))
+            # Spec 09 task 03 (D7 / ADR 0049): if this approval was the closing go/no-go
+            # that closed a dossier, close its bound session and write the Stage-1 digest.
+            # A side effect of the gate — never allowed to fail the approval.
+            dossier = (
+                db.get_dossier_by_run_id(conn, identity.org_id, result["run_id"])
+                if result.get("run_id") else None
+            )
+            if dossier and dossier["status"] == "closed":
+                _close_bound_session_for_dossier(
+                    conn, app, identity.org_id, dossier, identity.email or "unknown"
+                )
+            return result
         finally:
             conn.close()
 
@@ -2245,7 +2394,7 @@ def create_app(
         try:
             try:
                 return reject_approval(
-                    conn, identity.org_id, approval_id, reason, identity.email or "unknown", identity.user_id
+                    conn, identity.org_id, approval_id, reason, identity.email or "unknown", identity
                 )
             except LookupError as exc:
                 raise HTTPException(status_code=404, detail=str(exc))
@@ -2277,6 +2426,19 @@ def create_app(
                 raise HTTPException(status_code=404, detail="Repo connection not found")
             dossier_id = str(uuid.uuid4())
             db.create_dossier(conn, dossier_id, org_id, repo_id, body.pr_url)
+            # A session binds 1:1 to this dossier (spec 09 task 03, D7 / ADR 0049):
+            # opened here, closed on the dossier's go/no-go gate. No standalone "start
+            # session" surface exists (the rejected alternative in ADR 0049).
+            db.open_session(
+                conn,
+                session_id=str(uuid.uuid4()),
+                org_id=org_id,
+                repo=repo["remote_url"] or repo_id,
+                title=body.pr_url or f"Dossier {dossier_id[:8]}",
+                opened_by=identity.email or identity.user_id,
+                opened_at=_now_iso(),
+                dossier_id=dossier_id,
+            )
             argv = [
                 "--repo-url", repo["remote_url"],
                 "--scan-root", "src",
@@ -2312,38 +2474,117 @@ def create_app(
                 "sections": json.loads(dossier["sections_json"]),
                 "claims": json.loads(dossier["claims_json"]),
                 "approvals": gate_approvals,
+                # unit S6 (ADR 0053 §2): the standing auto delegations for this dossier.
+                # Member-open, same as `claims` (Review Note 10) — a non-admin sees the
+                # state read-only; only an admin can mutate it via the routes below.
+                "auto_delegations": {
+                    d["persona"]: {
+                        "enabled_by": d["enabled_by"],
+                        "enabled_at": d["enabled_at"],
+                        "model_ref": d["model_ref"],
+                    }
+                    for d in db.list_persona_delegations(conn, dossier_id)
+                },
             }
         finally:
             conn.close()
 
-    @app.post("/api/dossiers/{dossier_id}/claim")
-    def api_claim_dossier_persona(
-        dossier_id: str, body: DossierClaimRequest, identity: Identity = Depends(require_csrf_header)
+    @app.post("/api/dossiers/{dossier_id}/assignments")
+    def api_assign_dossier_persona(
+        dossier_id: str, body: AssignPersonaRequest, identity: Identity = Depends(require_csrf_header)
     ):
-        """Self-service persona claiming (ADR 0022) — no admin UI, no roster: any org
-        member may claim an open slot; the same user may hold more than one (solo-
-        onboarding case, spec-plan.md Risks). Claiming an already-claimed slot for
-        someone else 409s; re-claiming your own is a no-op."""
+        """phase-b/15 unit S3 / ADR 0037 / ADR 0050 §1: an org admin assigns a persona
+        slot on a dossier to one of the org's members — per feature, from the roster, not
+        a standing role. Replaces ADR 0022's self-service claim. Reassigning an
+        already-assigned persona is a legitimate admin act, not a conflict — it overwrites
+        and re-backfills the persona's pending approvals (Review Notes 4–5). Resolved
+        approvals keep their historical assignee (`set_pending_approvals_assignee` filters
+        `status = 'pending'`)."""
         conn = db.get_connection(app.state.db_path)
         try:
+            _require_org_admin(conn, identity, identity.org_id)
+            if body.persona not in DOSSIER_PERSONAS:
+                raise HTTPException(status_code=422, detail=f"Unknown persona '{body.persona}'")
             dossier = db.get_dossier(conn, identity.org_id, dossier_id)
             if not dossier:
                 raise HTTPException(status_code=404, detail="Dossier not found")
-            claims = json.loads(dossier["claims_json"])
-            existing = claims.get(body.persona)
-            if existing and existing != identity.user_id:
-                raise HTTPException(status_code=409, detail=f"Persona '{body.persona}' is already claimed")
-            claims[body.persona] = identity.user_id
+            members = {m["user_id"] for m in db.list_org_members(conn, identity.org_id)}
+            if body.user_id not in members:
+                raise HTTPException(status_code=422, detail="user_id is not a member of this org")
+            claims = json.loads(dossier["claims_json"] or "{}")
+            claims[body.persona] = body.user_id
             db.update_dossier_claims(conn, identity.org_id, dossier_id, claims)
-            # phase-b/14 / Review Note 3: carry the claim onto any gate row that already
-            # exists for this persona (feature_scope/feature_spec are opened together,
-            # before either is claimed). Only pending rows — a resolved row's assignee
-            # is historical (Review Note 4). `WHERE status = 'pending'` in the store.
             if dossier["primary_run_id"]:
                 db.set_pending_approvals_assignee(
-                    conn, identity.org_id, dossier["primary_run_id"], body.persona, identity.user_id
+                    conn, identity.org_id, dossier["primary_run_id"], body.persona, body.user_id
                 )
-            return {"dossier_id": dossier_id, "persona": body.persona, "claimed_by": identity.user_id}
+            return {"dossier_id": dossier_id, "persona": body.persona, "assigned_to": body.user_id}
+        finally:
+            conn.close()
+
+    @app.post("/api/dossiers/{dossier_id}/auto-delegations")
+    def api_enable_auto_delegation(
+        dossier_id: str, body: AutoDelegationRequest, identity: Identity = Depends(require_csrf_header)
+    ):
+        """unit S6 / ADR 0038 tier 3 / ADR 0053 §2: an org admin turns a persona slot to
+        *auto* for this feature — a standing delegation, recorded, revocable, attributed
+        to the admin. No precondition (ADR 0053 §6). Covers the three approvals-backed
+        gates only; `tech_lead` / `domain_expert` are 422 (ADR 0053 §3). Re-enabling an
+        already-auto persona overwrites `enabled_by` / `enabled_at` / `model_ref` (200).
+
+        On enable, any covered gate for that persona that is already pending is picked up
+        now — one `auto-persona-decision` job each (trigger 1)."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_admin(conn, identity, identity.org_id)
+            if body.persona not in COVERED_AUTO_PERSONAS:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Auto is not available for persona '{body.persona}' in this unit",
+                )
+            dossier = db.get_dossier(conn, identity.org_id, dossier_id)
+            if not dossier:
+                raise HTTPException(status_code=404, detail="Dossier not found")
+            now = _now_iso()
+            db.set_persona_delegation(
+                conn, dossier_id, body.persona,
+                enabled_by=identity.user_id, enabled_at=now, model_ref=body.model_ref,
+            )
+            if dossier["primary_run_id"]:
+                for a in db.list_approvals(conn, identity.org_id):
+                    if (
+                        a["run_id"] == dossier["primary_run_id"]
+                        and a["type"] in DOSSIER_GATE_TYPES
+                        and a["persona"] == body.persona
+                        and a["status"] == "pending"
+                    ):
+                        _enqueue_auto_persona_decision(
+                            conn, identity.org_id, dossier_id, body.persona, a["id"],
+                            initiated_by=identity.email or "auto-delegation",
+                        )
+            return {
+                "dossier_id": dossier_id, "persona": body.persona,
+                "enabled_by": identity.user_id, "enabled_at": now, "model_ref": body.model_ref,
+            }
+        finally:
+            conn.close()
+
+    @app.delete("/api/dossiers/{dossier_id}/auto-delegations/{persona}")
+    def api_disable_auto_delegation(
+        dossier_id: str, persona: str, identity: Identity = Depends(require_csrf_header)
+    ):
+        """Remove the standing auto delegation (unit S6, ADR 0053 §5–6). Admin-only. Does
+        **not** touch any already-resolved approval — a past auto decision keeps its
+        `patch_data` payload and stands."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_admin(conn, identity, identity.org_id)
+            dossier = db.get_dossier(conn, identity.org_id, dossier_id)
+            if not dossier:
+                raise HTTPException(status_code=404, detail="Dossier not found")
+            if not db.delete_persona_delegation(conn, dossier_id, persona):
+                raise HTTPException(status_code=404, detail="No auto delegation for that persona")
+            return {"dossier_id": dossier_id, "persona": persona, "disabled": True}
         finally:
             conn.close()
 
@@ -2361,7 +2602,7 @@ def create_app(
             if not dossier:
                 raise HTTPException(status_code=404, detail="Dossier not found")
             try:
-                _require_persona_claim(dossier, DOSSIER_SECTION_PERSONA[section], identity.user_id)
+                _require_assigned_or_substitute(conn, dossier, DOSSIER_SECTION_PERSONA[section], identity)
             except DossierGateForbidden as exc:
                 raise HTTPException(status_code=403, detail=str(exc))
             sections = json.loads(dossier["sections_json"])

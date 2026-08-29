@@ -2,6 +2,8 @@ Metadata-Version: 2.4
 Name: agent-platform
 Version: 0.1.0
 Summary: Centralized multi-agent software engineering platform
+Project-URL: Homepage, https://github.com/Mikhil1990/AI-Assisted-Software-Development
+Project-URL: Repository, https://github.com/Mikhil1990/AI-Assisted-Software-Development
 Requires-Python: >=3.10
 Description-Content-Type: text/markdown
 Requires-Dist: requests>=2.31.0

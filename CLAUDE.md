@@ -138,7 +138,14 @@ the hand-off.
 ### 2.3.1 The implementation log — what an entry must contain
 
 `docs/status/<phase>-implementation-log.md` is the only thing carrying state between sessions, so an
-entry is written for a reader who has none. **Append; never rewrite an earlier entry.** Each one:
+entry is written for a reader who has none. **Append; never rewrite an earlier entry.**
+
+**Read it through its index, not front to back.** Each ledger opens with a generated, newest-first
+**Entry index** giving every entry's date, title and **line range** — the phase-d log alone is 2,827
+lines. Read the ~35-line table, then `sed -n '<start>,<end>p'` the two or three entries you need.
+The index is regenerated on Stop; never hand-edit it.
+
+Each entry:
 
 - **Date, spec, task file, and which Steps** of it are now done — by number, not by description.
 - **Evaluation criteria: which are met and verified, and by what signal** (the command and its real
@@ -150,57 +157,32 @@ entry is written for a reader who has none. **Append; never rewrite an earlier e
   *Verified Decisions*). A decision that lives only in the log is lost.
 - **Exactly where the next session starts**, and what it must settle first.
 
-### 2.4 Where the spec lane stands (2026-08-28; reconciled 2026-08-29)
+### 2.4 Where the spec lane stands
 
-**Phases are retired as a plan** ([ADR 0041](docs/decisions/0041-phases-are-replaced-by-a-flat-catalog-of-independent-units.md)).
-What to pick up next comes from the **[unit catalog](docs/roadmap/unit-catalog.md)** — a flat, unordered
-set of independently startable units, each with its own done-condition. Every existing spec maps to a
-unit there; specs are never renumbered. **Always confirm build status against
-[specs/README.md](docs/constitution/specs/README.md)** — that table is the authority, this is the
-summary.
+**This is deliberately a pointer, not a summary.** It used to restate build status in prose and went
+stale between sessions — it is the second place that told sessions to rebuild work already done.
 
-- **Built:** phase-d **01, 02, 03, 04** (2026-08-23), **06, 07** (2026-08-24); phase-4 **01, 02, 03**
-  (2026-08-25); phase-2 **04** (2026-08-24); phase-b **12** (unit P1 — anonymous local auth path
-  retired, `app.vyomgrid.com` on Auth0, 2026-08-29); phase-b **13** (unit P2 — native skill runs reach
-  run history, 2026-08-29); phase-b **10** (unit **S1** — org admin role: binary `admin｜member` on
-  `org_members`, `_require_org_admin` on the six config-mutation routes + `PUT …/members/{user_id}`,
-  `/me` per-org `role` field, minimal SPA gating; migration `0014`;
-  [ADR 0045](docs/decisions/0045-the-org-admin-role-gates-configuration-and-is-the-first-substitute-approver.md),
-  2026-08-29); phase-b **11** (unit **P6** — cost/token/prompt-version telemetry: SDK real cost+tokens
-  from `ResultMessage`, legacy tokens-only, native null + `POST /api/runs` passthrough; one `prompt_hash`
-  per run over the four LLM-calling primaries' effective prompt; `GET /api/stats.total_cost_usd` +
-  `RunDetail.tsx` line + Activity "Total spend"; Alembic `0016`; ADR 0046; `142 passed`; one live-model
-  run still owed, 2026-08-29); phase-b **14** (unit **S2** — `approvals.assigned_to`, migration `0015`,
-  populated for the three dossier persona gates from `dossiers.claims_json` + backfilled on claim,
-  `GET /api/approvals?assigned_to=me`; no SPA change; `140 passed`, 2026-08-29); phase-d **10**
-  `tasks/01` (incl. step 6a onboarding derivation of sections 01/03/12) + `tasks/03`
-  (`BaselineDeriver` + input-gate, Alembic `0017`/`0018`) — unit **D1**, built and verified
-  2026-08-29, `144 passed` ([ADR 0047](docs/decisions/0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md) +
-  [ADR 0048](docs/decisions/0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtime.md)).
-  The dashboard-auth blocker is closed.
-- **Mode B (buildable now): phase-d/10 `tasks/02`** (unit D1 — the one remaining D1 task: dossier
-  derivation of sections 11/10, the `section_ratification` gate + invariant guard, the baseline read
-  routes, the SPA "Baseline" panel); **phase-d/09 `tasks/03`** (unit P5 — the session-open trigger;
-  [ADR 0049](docs/decisions/0049-session-context-memory-binds-to-the-feature-dossier-with-a-two-stage-digest.md);
-  under active development in a separate session as of 2026-08-29).
-- **phase-d/05 (unit P3) is built and verified** (2026-08-24; live-browser criteria 2026-08-26 via
-  Playwright) — this file, `specs/README.md`, `runbook.md` and `unit-catalog.md` had listed it as
-  open Mode A until reconciled 2026-08-29. **phase-d/09 (unit P5): `tasks/01`+`tasks/02` built and
-  verified 2026-08-24, but the session machinery had no opener** — the same "infrastructure with no
-  caller" shape as `phase-d/10` step 6. **D7–D10 closed 2026-08-29** ([ADR 0049](docs/decisions/0049-session-context-memory-binds-to-the-feature-dossier-with-a-two-stage-digest.md)):
-  a session binds 1:1 to a Feature Dossier; the digest is a two-stage write (deterministic at close +
-  input-gated LLM re-draft job). `tasks/03` is Mode B. **Of Phase D specs 01–09, only P5's `tasks/03`
-  is unbuilt (in progress in a separate session); D1 (`phase-d/10`) has one task left — `tasks/02`
-  (its `tasks/01` and `tasks/03` were built and verified 2026-08-29, `144 passed`).** **phase-3/05 is built** (2026-08-24 — `specs/README.md` said otherwise until
-  2026-08-28); **phase-3/04 is on hold**, and reopening it restarts Mode A at Decision 2.
-- **Phase D's cut line is closed** ([#20](docs/vision/open-questions.md)) — the answer was not a cut line
-  but the dissolution of the phase.
+- **What is built, and what is left:** the generated table in [§8](#8-state-of-the-world), and the
+  full per-spec table in [specs/README.md](docs/constitution/specs/README.md). Both are rendered from
+  each spec-plan's `**Status:**` line by `scripts/spec_status_rollup.py`, so neither can drift from
+  the specs. **Never hand-edit either one** — edit the spec-plan's Status line and let the Stop hook
+  regenerate.
+- **What to pick up next:** the [unit catalog](docs/roadmap/unit-catalog.md) — a flat, unordered set of
+  independently startable units, each with its own done-condition
+  ([ADR 0041](docs/decisions/0041-phases-are-replaced-by-a-flat-catalog-of-independent-units.md)).
+  Phases are retired as a plan; every existing spec maps to a unit there, and specs are never
+  renumbered. **This is the only "what's next" document** — the root `runbook.md` was retired into it
+  ([ADR 0055](docs/decisions/0055-the-unit-catalog-is-the-single-planning-document-the-runbook-is-retired.md));
+  its prompt seeds and stop-conditions now live in the catalog's *How to use this file*.
+- **Which mode a given spec is in:** its own `tasks/` directory and Status line — the §2.1 check.
+  A spec listed as `decisions-closed` is Mode B; one with open rows in its *Decisions Required*
+  table is Mode A.
 - Phases 0/1/B/C specs are **review baselines** (retrospective records of shipped code), not build
-  instructions.
+  instructions. **phase-3/04 is on hold**, and reopening it restarts Mode A at Decision 2.
 - **phase-d/06 built the first slice of the vision's document layer** — a Feature Dossier with
-  blocking persona ratification ([ADR 0022](docs/decisions/0022-feature-dossier-ratification-narrows-r3-for-onboarding-first-run.md)).
-  Scoped to that one flow. No `Section` graph, no correspondence edges, no staleness propagation. If a
-  request sounds like the document graph, read that ADR before assuming it's unbuilt or assuming it's built.
+  blocking persona ratification ([ADR 0022](docs/decisions/0022-feature-dossier-ratification-narrows-r3-for-onboarding-first-run.md)),
+  scoped to that one flow. No correspondence edges, no staleness propagation. If a request sounds
+  like the document graph, read that ADR before assuming it is unbuilt *or* built.
 
 ---
 
@@ -364,129 +346,86 @@ After a graph refresh, re-project the map: `uv run python scripts/codebase_memor
 
 ---
 
-## 8. State of the world (2026-08-27 — don't re-derive this by reading the ledger)
+## 8. State of the world
+
+**The build-status half of this section is generated — do not hand-edit it.** It used to be 125
+lines of hand-maintained prose, and it drifted: on 2026-08-29 it told sessions to rebuild
+`phase-d/10 tasks/02`, which the implementation log had recorded as built. Build status now has
+exactly one source — each spec-plan's `**Status:**` line — and everything else is rendered from it
+by `scripts/spec_status_rollup.py`, which the Stop hook runs in `--check` mode.
+
+<!-- BEGIN GENERATED: spec-status -->
+<!-- Generated by scripts/spec_status_rollup.py from each spec-plan's Status line. Do not hand-edit: run `uv run python scripts/spec_status_rollup.py --write`. -->
+
+**51 of 56 specs are built.** Test baseline: `147 passed`.
+
+Everything still open, and nothing else, is listed here — generated from each spec-plan's Status line, so it cannot drift from the specs the way a hand-written summary did:
+
+| Spec | Unit | State | Detail |
+|---|---|---|---|
+| [phase-1/08](docs/constitution/specs/phase-1/08-multi-tenant-registry/spec-plan.md) | — | 🟡 Partial | JSON file store built and in use; production registry deferred |
+| [phase-3/03](docs/constitution/specs/phase-3/03-incident-alert-ingestion/spec-plan.md) | — | ❌ Not built | deferred until a customer needs it — the agent exists, the live trigger does not |
+| [phase-3/04](docs/constitution/specs/phase-3/04-frontend-error-digest/spec-plan.md) | — | ⏸ On hold | Decision 1 closed 2026-08-24 (hold); decisions 2–6 not yet asked — reopening restarts Mode A at Decision 2. The scheduler half of its blocker was built by phase-4/03; the real-production-traffic half stands |
+| [phase-b/16](docs/constitution/specs/phase-b/16-publish-runtime-distribution/spec-plan.md) | R2 | 🟡 Partial | Mode B: `tasks/01`+`tasks/02` **built and verified** (manifest `--strict` clean, `license` → `LicenseRef-Proprietary`, private marketplace repo `Mikhil1990/sdlc-agent-loop-marketplace` created + validated, `pyproject.toml` packaging fixed so `git+` install of `agent-platform` produces a working `agent-cli` — verified in a clean no-checkout container, `agent-cli doctor` preflight added, all consumer `uv pip install -e .` prerequisite text rewritten to the pinned Git ref). `tasks/03` **not done** — the real-remote `claude plugin install`, `agent-cli deploy` + one `change-impact` run reaching `GET /api/runs`, and the locked-pair release tag all need the branch/tag pushed (K8) and Claude Code auth in the verification container. [ADR 0052](docs/decisions/0052-runtime-distribution-is-a-private-org-scoped-marketplace.md) + [ADR 0054](docs/decisions/0054-connected-orgs-get-read-access-to-the-monorepo-for-runtime-resolution.md) (orgs get monorepo read access — VD8). No migration, no `agent_core` logic change. |
+| [phase-b/17](docs/constitution/specs/phase-b/17-persona-coverage-fallback/spec-plan.md) | S6 | 🟡 Decisions closed | ready to schedule (Mode B). [ADR 0053](docs/decisions/0053-persona-auto-coverage-is-a-standing-admin-delegation-attributed-to-the-admin.md) (implements ADR 0038 tier 3). Last link of **S1 → S3 → S6**. `tasks/01`–`03` written. One migration (`0020_dossier_persona_delegations`), one new CLI job (`agent-cli auto-persona-decision`), a new `Dossier.tsx` state. Tier 2 (paid consultant) and third-party delegation **deferred with a record** (ADR 0053 §1). Auto covers the three approvals-backed gates only; sections 11/12 deferred (ADR 0053 §3). |
+
+Full table with the built specs: [specs/README.md](docs/constitution/specs/README.md). What to pick up next: [unit-catalog.md](docs/roadmap/unit-catalog.md).
+
+<!-- END GENERATED: spec-status -->
+
+### What is settled (not derivable from spec status — read before proposing a change)
 
 - **The hosted web app is the product; the org connection is the unit; all auth is hosted** — ADRs
   [0030](docs/decisions/0030-hosted-web-app-is-the-product-plugin-is-a-support-surface.md),
   [0031](docs/decisions/0031-the-org-connection-is-the-unit-plugins-are-tool-agnostic-means.md),
-  [0032](docs/decisions/0032-all-surfaces-authenticate-through-the-hosted-app.md) (2026-08-27, together
-  fully superseding ADR 0016). The plugin / `agent-cli` is the **execution runtime** (the hosted app
-  never executes — ADR 0015) and is provisioned to an **organization**; coding tools are interchangeable
-  executors, so nothing may be reachable through one vendor's plugin only. **Every surface, native skills
-  included, signs in through the web app and reports its runs to the hosted backend** — no anonymous
-  local path. **ADR 0032's item 1 is shipped (2026-08-29, phase-b/12 / unit P1):** the `local` no-login
-  mode is deleted, Auth0 is the IdP ([ADR 0043](docs/decisions/0043-auth0-is-the-identity-provider-for-the-hosted-deployment.md)),
-  and `app.vyomgrid.com` is cut over — anonymous `/api/*` → `401`. **ADR 0032's item 2 is shipped
-  (2026-08-29, phase-b/13 / unit P2):** native skill runs report to a bearer-PAT `POST /api/runs` ingest
-  endpoint via `agent-cli report-run` (fail-open `~/.agent-platform/spool/runs.jsonl`); all four native
-  SKILL.md files end with a "report the run" step (plugin `0.5.0`). A native run reaches `GET /api/runs`
-  with `deployment_model="native"` and `initiated_by` populated — verified end to end against a live
-  local `agent-cli serve`. Cost/token capture for native runs stays with phase-b/11 / unit P6.
+  [0032](docs/decisions/0032-all-surfaces-authenticate-through-the-hosted-app.md). The plugin /
+  `agent-cli` is the **execution runtime** (the hosted app never executes — [ADR 0015](docs/decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md));
+  coding tools are interchangeable, so nothing may be reachable through one vendor's plugin only.
+  Auth0 is the IdP ([ADR 0043](docs/decisions/0043-auth0-is-the-identity-provider-for-the-hosted-deployment.md));
+  there is no anonymous local path.
 - **"Proven itself" = one org other than the author, connected and running**
-  ([ADR 0033](docs/decisions/0033-wedge-proven-threshold-is-one-external-org-connected-and-running.md)).
-  **Amended the same day: it is a marker, not a brake.** The intended direction is to sign an org and
-  build what that org needs — a real requirement outranks the counter. Speculative pull-forward still
-  needs an ADR; serving a signed customer does not.
+  ([ADR 0033](docs/decisions/0033-wedge-proven-threshold-is-one-external-org-connected-and-running.md)) —
+  **a marker, not a brake.** A real requirement from a signed org outranks the counter; speculative
+  pull-forward still needs an ADR.
 - **A baseline is derived current state, not an ideal reference**
-  ([ADR 0034](docs/decisions/0034-the-baseline-is-derived-current-state-not-an-ideal-reference.md)).
-  Agents derive it per section from the existing product; greenfield starts thin and grows. Nobody
-  authors a target architecture. **Only a human decision ratifies**
-  ([ADR 0035](docs/decisions/0035-only-human-decisions-ratify-each-persona-has-a-decision-queue.md)):
-  agent-derived sections are `observed` and can never be stale; a human signature records the version it
-  was signed against, and *that* is what goes stale. Each stakeholder holds a to-decide/decided queue and
-  stays with a feature until it closes. **Persona slots are admin-assigned per feature from the org's
-  people** ([ADR 0037](docs/decisions/0037-persona-slots-are-admin-assigned-display-is-open-to-all.md) —
-  **supersedes R3; RBAC and phase-b/10 are now required work**), display stays open to everyone, anyone
-  may recommend, one person decides, and the decider is recorded. An uncovered slot falls back to a **paid
-  consultant**, then to **admin-enabled auto** where a SOTA recommendation stands under a delegation the
-  admin signed — the admin is the ratifying human, so ADR 0035 holds
-  ([ADR 0038](docs/decisions/0038-persona-coverage-falls-back-to-paid-consultant-then-admin-enabled-auto.md)).
-  **Amended by [ADR 0045](docs/decisions/0045-the-org-admin-role-gates-configuration-and-is-the-first-substitute-approver.md)
-  (2026-08-29, unit S1 decisions):** the org role is binary `admin｜member` on `org_members`; admin gates
-  org-config mutation routes only (reads + approval resolve/reject stay member-open — S3's call); an
-  org's first admin is its earliest member; the admin is also the **first substitute approver** (tier 1b,
-  before consultant/auto), recorded now and built by S3/S6. **`phase-b/10` (unit S1) is built
-  2026-08-29** — `tasks/01`–`03`, `137 passed`; the substitute-approver capability is recorded only,
-  no enforcement yet (S3/S6). **`phase-b/14` (unit S2) is built 2026-08-29** — `approvals.assigned_to`
-  (migration `0015`), populated for the three dossier persona gates from `dossiers.claims_json` at
-  creation + backfilled on `POST /api/dossiers/{id}/claim`; `GET /api/approvals?assigned_to=me` filters
-  to the caller (`140 passed`). No SPA change, no oversight-of-another's-queue view (deferred).
-  Consequences: `assigned_to` and `ratified_against_version` are required, recommendations are a new
-  record type, and **[#16](docs/vision/open-questions.md)'s blocking-edge *budget* is the highest-priority
-  open question** (its deadlock half is now answered).
+  ([ADR 0034](docs/decisions/0034-the-baseline-is-derived-current-state-not-an-ideal-reference.md)),
+  stored per section and versioned by content hash ([ADR 0047](docs/decisions/0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md)),
+  drafted by an input-gated LLM pass ([ADR 0048](docs/decisions/0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtime.md)).
+  **Only a human decision ratifies** ([ADR 0035](docs/decisions/0035-only-human-decisions-ratify-each-persona-has-a-decision-queue.md)):
+  agent-derived sections are `observed` and can never be stale; a human signature records the version
+  it was signed against, and *that* goes stale.
+- **Persona slots are admin-assigned, not self-claimed** ([ADR 0037](docs/decisions/0037-persona-slots-are-admin-assigned-display-is-open-to-all.md),
+  [0050](docs/decisions/0050-persona-slot-assignment-replaces-self-service-claiming-with-admin-assignment.md));
+  coverage falls back to paid consultant, then admin-enabled auto ([ADR 0038](docs/decisions/0038-persona-coverage-falls-back-to-paid-consultant-then-admin-enabled-auto.md)).
+  The org role is binary `admin｜member`, gating config mutation only, and the admin is the first
+  substitute approver ([ADR 0045](docs/decisions/0045-the-org-admin-role-gates-configuration-and-is-the-first-substitute-approver.md)).
+- **Staleness is surfaced, never enforced or auto-resolved; there is no blocking-edge budget**
+  ([ADR 0039](docs/decisions/0039-blocking-edges-have-no-budget-staleness-is-surfaced-not-enforced.md)).
+  **The Feature Dossier is the work object** for an existing product; greenfield gets a vision section
+  ([ADR 0040](docs/decisions/0040-feature-dossier-is-the-work-object-greenfield-gets-a-vision-section.md)).
+- **Phases are retired as a plan** ([ADR 0041](docs/decisions/0041-phases-are-replaced-by-a-flat-catalog-of-independent-units.md)) —
+  work is the flat [unit catalog](docs/roadmap/unit-catalog.md). Phases 0/1/B/C specs are **review
+  baselines** (retrospective records), not build instructions.
 - **Azure, GCP and AWS are all first-class customer targets**
-  ([ADR 0036](docs/decisions/0036-azure-gcp-and-aws-are-all-first-class-deployment-targets.md)). Adapters
-  exist for all three over one handler; the **deploy packaging gap must close for all three together**.
-  Separate question from where *we* host (Azure).
+  ([ADR 0036](docs/decisions/0036-azure-gcp-and-aws-are-all-first-class-deployment-targets.md)) — the
+  deploy packaging gap must close for all three together. Separate from where *we* host (Azure).
 - **Six-agent closed loop, all code-complete:** Product Understanding → Change Impact → Incident
-  Learning → Code Correction → Feature Planning → Feature Build (`agent_core/agents/`). Six matching
-  skills in `claude_plugin/skills/` (plugin 0.4.0, `claude plugin validate --strict` passes).
-  `change-impact`/`code-correction`/`feature-planning`/`feature-build` run natively in the calling
-  session using deterministic no-LLM CLI helpers (`agent-cli context`, `plan-context`, `apply-patch`).
-- **Also built:** Phase B v1 (run history + approval inbox + pre-apply HITL gate) and the React SPA at
-  `/app` (the Jinja2 UI is retired — [ADR 0021](docs/decisions/0021-retire-server-rendered-ui-spa-only.md));
-  Postgres/Supabase backend router; Azure/GCP/AWS webhook adapters over one cloud-agnostic
-  `GitHubWebhookHandler`; job queue/orchestrator; sandboxed test runner; secret resolver; VS Code
-  extension; Confluence/Notion/Slack connectors.
-- **Phase D mostly shipped (2026-08-23/24):** hosted auth + orgs + repo connections, agent registry,
-  actor-chain attribution, the four-location workspace shell, onboarding, and VS Code surface parity.
-  **Auth on the monitoring API is built** (cookie for web, revocable PAT for the IDE —
-  [ADR 0020](docs/decisions/0020-web-session-is-a-cookie-ide-uses-a-revocable-pat.md)); since
-  phase-b/12 (2026-08-29) there is no `AGENT_MONITORING_AUTH_MODE` — OIDC is the only path and the
-  app refuses to boot without it.
-- **Phase 4 shipped (2026-08-25):** compliance/architecture audit, infra digest (incl. Azure live
-  query), and the scheduled audit runner. **Three things now submit to the job queue automatically** —
-  the ADO ticketing webhook, `SchedulerLoop`'s cron, and the GitHub PR webhook
-  ([ADRs 0024](docs/decisions/0024-ticketing-webhook-is-first-auto-submitter-to-job-queue.md), [0026](docs/decisions/0026-github-pr-webhook-enqueues-instead-of-running-inline.md)).
-- **The first slice of the vision's document layer is built (2026-08-24):** phase-d/06's **Feature
-  Dossier** — a change set amending baseline sections 01/03/12/11/10, with five **blocking persona
-  ratification gates** and an `approvals.persona` column
-  ([ADR 0022](docs/decisions/0022-feature-dossier-ratification-narrows-r3-for-onboarding-first-run.md)).
-  Scoped to that one flow. **Partly built (unit D1, 2026-08-29):** a stored, per-section, content-hash-
-  versioned `baseline_sections` table with an input-gated `BaselineDeriver` LLM pass, wired into
-  org-scoped onboarding for arc42 sections 01/03/12 (`phase-d/10` `tasks/01` + `tasks/03`, Alembic
-  `0017`/`0018`, ADRs 0047 + 0048). **Still not built:** dossier derivation of sections 11/10, the
-  `section_ratification` gate, the baseline read API and SPA panel (`phase-d/10` `tasks/02`);
-  correspondence edges; **staleness propagation** (the "staleness indicator" that shipped is a
-  codebase-map freshness flag); anything for the after-the-code half of
-  [product-vision.md](docs/vision/product-vision.md) §1.
-- **Specs now cover every phase** (0, 1, 2, 3, 4, B, C, D) — [specs/README.md](docs/constitution/specs/README.md).
-  Phases 0/1/B/C are review baselines; Phase D and Phases 2–4 are build specs. See §2.4 for what is
-  actually buildable today.
-- **Product Constitution written 2026-08-22** under `docs/constitution/product/` (rules + guardrails +
-  skills handbook + the five-file implementation map) — §3.
-- **Not built:** plugin never published; ticketing (Jira/Linear — ADO is built); live incident
-  ingestion (PagerDuty/Sentry); Fireworks-vs-Claude side-by-side evals; GCP/AWS deploy packaging of
-  the local package; phase-3/04 (on hold); **phase-d/09 `tasks/03`** (unit P5 — the session-open
-  trigger, Mode B, [ADR 0049](docs/decisions/0049-session-context-memory-binds-to-the-feature-dossier-with-a-two-stage-digest.md);
-  under active development in a separate session as of 2026-08-29); **phase-d/10 `tasks/02`** (unit D1
-  — the one remaining D1 task; `tasks/01` + `tasks/03` built 2026-08-29, `144 passed`).
-  **Reconciled 2026-08-29: phase-d/05 (fleet view, unit P3) and phase-d/08 `tasks/02` (digest + PR
-  rejection write-back, unit P4) are built and verified** — this line had listed them as unbuilt
-  while their spec Status lines and the Phase D implementation log recorded them complete (P4 on
-  2026-08-24, P3 verified 2026-08-26). **phase-d/09 (unit P5) `tasks/01`+`tasks/02` are built
-  (2026-08-24); its `tasks/03` — the session-open trigger the first two tasks lacked — is not.**
-  **Corrected 2026-08-28: phase-3/05 is built.**
-- **Phases are retired; work is a flat catalog of units** ([ADR 0041](docs/decisions/0041-phases-are-replaced-by-a-flat-catalog-of-independent-units.md),
-  2026-08-28 — closes [#20](docs/vision/open-questions.md)). The eight phases sat on two orthogonal axes
-  (0–4 SKU-shaped, B/C/D layer-shaped), so no phase was independently schedulable and Phase D grew larger
-  than 0, B and C combined. [unit-catalog.md](docs/roadmap/unit-catalog.md) holds 28 units across six
-  navigational tracks with **no order**: 23 startable cold, 5 in four declared chains. Two decisions landed with
-  it — [ADR 0039](docs/decisions/0039-blocking-edges-have-no-budget-staleness-is-surfaced-not-enforced.md)
-  (**no blocking-edge budget, no deadlock mechanism**; staleness is surfaced, never enforced or
-  auto-resolved — closes [#16](docs/vision/open-questions.md) and unblocks staleness propagation) and
-  [ADR 0040](docs/decisions/0040-feature-dossier-is-the-work-object-greenfield-gets-a-vision-section.md)
-  (**the Feature Dossier is the work object for an existing product; greenfield gets a vision section** —
-  closes [#22](docs/vision/open-questions.md)).
-- **Codebase graph:** one engine, not two. `codebase-memory-mcp` indexes the repo;
-  `scripts/codebase_memory_to_codebase_map.py` projects that graph into `codebase-map.json`. graphify
-  is deleted — ADR 0010.
+  Learning → Code Correction → Feature Planning → Feature Build (`agent_core/agents/`), with six
+  matching skills in `claude_plugin/skills/`. `change-impact` / `code-correction` /
+  `feature-planning` / `feature-build` run natively via deterministic no-LLM CLI helpers
+  (`agent-cli context`, `plan-context`, `apply-patch`).
+- **Codebase graph: one engine, not two.** `codebase-memory-mcp` indexes;
+  `scripts/codebase_memory_to_codebase_map.py` projects it into `codebase-map.json`. graphify is
+  deleted ([ADR 0010](docs/decisions/0010-codebase-memory-mcp-replaces-graphify-as-map-generator.md)).
 - **Seams to respect:** every agent depends on the `LLMClient` protocol
   (`agent_core/models/client.py`), never a concrete client — provider choice is config-only
-  (`agent_core/cli_config.py::load_config`, per-agent overrides supported). Storage swaps the same way
-  via `agent_monitoring/db.py`. No agent logic may assume the `claude` CLI is present.
-
----
+  (`agent_core/cli_config.py::load_config`). Storage swaps the same way via `agent_monitoring/db.py`.
+  No agent logic may assume the `claude` CLI is present.
+- **The first slice of the vision's document layer is built** — phase-d/06's **Feature Dossier** with
+  blocking persona ratification ([ADR 0022](docs/decisions/0022-feature-dossier-ratification-narrows-r3-for-onboarding-first-run.md)),
+  plus D1's stored baseline. **Still absent:** correspondence edges, staleness propagation (the
+  shipped "staleness indicator" is a codebase-map freshness flag), and the after-the-code half of
+  [product-vision.md](docs/vision/product-vision.md) §1.
 
 ## 9. Conventions and session close
 
@@ -494,7 +433,13 @@ After a graph refresh, re-project the map: `uv run python scripts/codebase_memor
   `uv sync --extra dev --extra monitoring && uv run pytest`, and report the real result.
 - **Don't commit or push without being asked** (K8).
 - Status docs are dated ledgers — append a dated entry, don't rewrite history; never re-argue a
-  decision there, link to `docs/decisions/`.
+  decision there, link to `docs/decisions/`. **`direction-wedge.md` records changes of direction
+  only** — what we decided to pursue or stop pursuing, and why; per-session build narration belongs
+  in the implementation log and the stream ledger ([ADR 0051](docs/decisions/0051-derived-doc-views-are-generated-from-one-source-and-ledgers-are-indexed-not-trimmed.md)).
+- **Never hand-edit anything between `<!-- BEGIN/END GENERATED: … -->` markers.** Build status has
+  one authored source — the spec-plan's `**Status:**` line — and `scripts/spec_status_rollup.py`
+  renders it into `specs/README.md`, `not-built.md`, `unit-catalog.md` and §8 on Stop. To change what
+  a table says, edit the Status line. `--check` exits non-zero on drift.
 - ADRs are append-only and numbered sequentially — supersede, never edit a decision.
 
 **Before you end a session, close the loop — every session, including one that stopped mid-spec:**

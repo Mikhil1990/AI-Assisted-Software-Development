@@ -4,7 +4,7 @@
 **Case:** 4 — Product Manager Spec Engine (PBI → Technical Spec)
 **Depends on:** Phase 1 Spec 01 (Product Understanding), Phase 0 Spec 03 (product constitution)
 **Blocks:** [02-feature-build-agent](../02-feature-build-agent/spec-plan.md)
-**Status:** ✅ Built 2026-08-16 — scoped narrower than Case 4 as originally written
+**Status:** `built` · 2026-08-16 · scoped narrower than Case 4 as originally written
 
 ---
 

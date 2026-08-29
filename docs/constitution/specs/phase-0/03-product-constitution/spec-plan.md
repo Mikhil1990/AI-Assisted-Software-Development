@@ -1,5 +1,7 @@
 # Spec Plan: Product Constitution Bootstrap
 
+**Status:** `built` · `product-rules.md` is read on every run by four agents
+
 **Phase:** 0 — Bootstrapping  
 **itemList:** #4 (Product Constitution Storage)  
 **Depends on:** Spec 01 (guinea pig), Spec 02 (`codebase-map.json`)  

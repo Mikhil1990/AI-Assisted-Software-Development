@@ -11,11 +11,15 @@ must not) see on screen: [dashboard-spec.md](dashboard-spec.md).
 > by [ADR 0022](../decisions/0022-feature-dossier-ratification-narrows-r3-for-onboarding-first-run.md)
 > (migration `0007`) for [phase-d/06](../constitution/specs/phase-d/06-onboarding-and-first-run/spec-plan.md)'s
 > **Feature Dossier** flow, plus the pre-existing `code_correction_pr` escalation. There, a gate can only
-> be resolved by whoever claimed that persona slot. **Everywhere else persona routing is still a
-> documentation convention**, not something the code expresses or audits — and even in the dossier flow,
-> persona↔human assignment is self-service (any org member claims an open slot), because there is no
-> role system to assign through. `decided_by` was deliberately not added — the existing `resolved_by`
-> already records who resolved a gate. See [approval-model.md](approval-model.md) § What the schema does
+> be resolved by the person assigned to that persona slot, **or** by an org admin acting as tier-1b
+> substitute decider ([ADR 0045](../decisions/0045-the-org-admin-role-gates-configuration-and-is-the-first-substitute-approver.md) §5,
+> [ADR 0050](../decisions/0050-persona-slot-assignment-replaces-self-service-claiming-with-admin-assignment.md) §2 —
+> unenforced; a substitution is inferred from `resolved_by` ≠ `assigned_to`, not stored). **Everywhere
+> else persona routing is still a documentation convention**, not something the code expresses or audits.
+> persona↔human assignment is **admin-set** per feature (`POST /api/dossiers/{id}/assignments`,
+> phase-b/15 unit S3) from the org roster — it replaced the self-service claim mechanism once the
+> `admin｜member` role existed (phase-b/10). `decided_by` was deliberately not added — the existing
+> `resolved_by` already records who resolved a gate. See [approval-model.md](approval-model.md) § What the schema does
 > not have for what is still missing (`assigned_to`, `expires_at`, `payload`/`thread`, `supersedes`).
 
 > **`dashboard-spec.md` is superseded** by [ADR 0018](../decisions/0018-phase-d-four-location-nav-supersedes-dashboard-spec.md)

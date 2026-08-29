@@ -4,7 +4,7 @@
 **Cases:** 1 (Automated PR Report), 2 (On-Demand IDE Check) — context supplier for both
 **Depends on:** Phase 0 Spec 02 (`codebase-map.json`), Phase 0 Spec 03 (`product-rules.md`)
 **Blocks:** Every other agent in the loop — all six consume its context
-**Status:** ✅ Built — `agent_core/agents/product_understanding.py`
+**Status:** `built` · deterministic context supplier for all six agents
 
 ---
 

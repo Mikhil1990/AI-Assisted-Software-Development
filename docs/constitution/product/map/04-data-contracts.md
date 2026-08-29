@@ -122,7 +122,8 @@ persona; see §4's `feature_spec_build` payload note); `NULL` on every other typ
 (added by revision `0015`, nullable free text — no FK, matches `resolved_by`;
 [phase-b/14](../../specs/phase-b/14-per-person-approval-queue/spec-plan.md) unit S2 / ADR 0035 —
 the specific person a gate is assigned to, resolved from `dossiers.claims_json` at gate-creation
-time and backfilled by `POST /api/dossiers/{id}/claim`; set **only** on the three dossier gate types
+time and backfilled by `POST /api/dossiers/{id}/assignments` (phase-b/15 unit S3 — admin assignment
+replaced the self-service claim route); set **only** on the three dossier gate types
 `feature_scope`/`feature_spec`/`test_coverage`, `NULL` on every other type) · `tenant_id`
 (added by revision `0003`, `NOT NULL`,
 backfilled from the parent run — set at insert time by `create_approval`/`create_patch_approval`,
@@ -138,8 +139,8 @@ built 2026-08-29) — the gate that ratifies one `baseline_sections` row. **No n
 migration** (the `approvals.type` set is an app-level constant, not schema-enforced). A `Section`
 row — not a run — is the subject, so `run_id` is `NULL` and `tenant_id` is the org directly;
 `patch_data` carries `{baseline_section_id, arc42_section, target_version}` (the section's `version`
-at gate-open time). `persona` is a recorded self-service claim (ADR 0022 mechanism), **not**
-permission-checked — the R3 persona-claim enforcement stays confined to the dossier gate types.
+at gate-open time). `persona` is recorded, **not** permission-checked — the `_require_assigned_or_substitute` check
+(phase-b/15 unit S3) stays confined to the dossier gate types.
 Opened by `POST /api/baseline/sections/{id}/ratification`; resolved through the existing
 `POST /api/approvals/{id}/approve|reject` — approve calls `db.ratify_baseline_section` (the sole
 writer of `status='ratified'`) after asserting `version` still equals `target_version` (a stale
@@ -154,8 +155,9 @@ actually started a run; `NULL` while the job is still queued) · `sections_json`
 fixed keys `01`/`03`/`12`/`11`/`10` per D5's arc42-section scope, each `unstarted` →
 `drafted`/`pending_review` → `ratified`, or the partial states `waiting_for_pr`/`waiting_for_build`
 when there's no PR yet or no matching Feature Build run found) · `claims_json` (JSON text,
-`{persona: user_id}` — self-service claims, ADR 0022; a value may repeat across personas for the
-solo-onboarding case) · `opened_at` · `closed_at` (nullable). Not a `Section`/correspondence-graph
+`{persona: user_id}` — written by admin assignment (`POST /api/dossiers/{id}/assignments`,
+phase-b/15 unit S3 / [ADR 0050](../../../decisions/0050-persona-slot-assignment-replaces-self-service-claiming-with-admin-assignment.md)),
+not self-claim; a value may repeat across personas) · `opened_at` · `closed_at` (nullable). Not a `Section`/correspondence-graph
 table — D5 explicitly excludes that fuller [vision/spec-ontology.md](../../../vision/spec-ontology.md)
 mechanism; five known, fixed sections live as JSON, not a generic entity table.
 
@@ -378,16 +380,36 @@ Persisted via `AgentHistoryEngine.record_terminal_run` (JSONL start+complete eve
 `INSERT OR REPLACE` SQLite row); `context_snapshot` via `db.save_context_snapshot`, readable at
 `GET /api/runs/{id}/context`. No schema change (`runs.deployment_model` is free text).
 
-**Session & org context memory is built** ([phase-d/09](../../specs/phase-d/09-session-and-org-context-memory/spec-plan.md), tasks 01+02, done 2026-08-24):
+**Session & org context memory is built** ([phase-d/09](../../specs/phase-d/09-session-and-org-context-memory/spec-plan.md), tasks 01+02 done 2026-08-24; task 03 — the dossier-binding trigger + two-stage digest — done 2026-08-30, [ADR 0049](../../../decisions/0049-session-context-memory-binds-to-the-feature-dossier-with-a-two-stage-digest.md)):
 
-**`sessions`** (added by revision `0010`) — `id` PK · `org_id` · `repo` · `title` · `opened_by` ·
-`opened_at` · `closed_at` (null while open, D1: explicit open/close) · `digest_markdown` (null until
-closed) · `digest_path` (repo-relative, e.g. `session-digests/<id>.md`) · `expires_at` (D6, computed
-at close time by `session_digest.compute_expires_at`) · `reviewed_by` / `reviewed_at` (null until a
-human `PATCH`es the digest, D3: optional, not a gate).
+**`sessions`** (added by revision `0010`; `dossier_id`/`input_digest` by `0019`) — `id` PK · `org_id` ·
+`repo` · `title` · `opened_by` · `opened_at` · `closed_at` (null while open) · `digest_markdown` (null
+until closed) · `digest_path` (repo-relative, e.g. `session-digests/<id>.md`) · `expires_at` (D6,
+computed at close time by `session_digest.compute_expires_at`) · `reviewed_by` / `reviewed_at` (null
+until a human `PATCH`es the digest, D3: optional, not a gate) · **`dossier_id`** (nullable, unique via
+`idx_sessions_dossier_id` — the Feature Dossier a session binds 1:1 to, D7/ADR 0049; null for
+pre-task-03 or standalone sessions) · **`input_digest`** (nullable — `"sha256:" +
+sha256(canonical_json(input_document) + "\n" + prompt_version)`, the Stage-2 gate D9; the
+`write-session-digest` job no-ops on a match).
 
 **`session_runs`** — `session_id` → `sessions`, `run_id` → `runs`, a run belongs to at most one
-session (`add_run_to_session` no-ops rather than moving a run already claimed elsewhere).
+session (`add_run_to_session` no-ops rather than moving a run already claimed elsewhere). D8: a v1
+session holds the bound dossier's runs (one or two) — linked in `agent_core/cli.py::cmd_open_dossier`
+next to `set_dossier_primary_run_id`.
+
+**Binding & the two-stage digest (task 03, ADR 0049):** `api_open_dossier` opens a session alongside
+`create_dossier`; approving the dossier's closing go/no-go gate (`api_approve` → dossier `status ==
+"closed"`) closes the session and writes the **Stage-1** deterministic digest inline
+(`_close_bound_session_for_dossier` — never blocks or fails the gate; if `AGENT_REPO_ROOT` is unset it
+skips materialisation with a logged warning) and enqueues a **`write-session-digest`** job.
+**Stage 2** (`agent_core/cli.py::cmd_write_session_digest`) assembles a deterministic input document
+from the linked runs' `ContextBus` + the dossier's ratified sections, computes `input_digest`, and
+**no-ops on a stored-digest match** (zero LLM calls); otherwise it re-drafts the four narrative
+sections with an `LLMClient` (`load_config(repo_root, agent="session_digest")`), keeps the
+deterministic frontmatter (`session_digest.splice_llm_body`), re-materialises, and stores the new
+`input_digest`. Fail-open: no credentials / draft error / ingest error all leave the Stage-1 digest
+standing. `reviewed` stays false throughout (a re-draft is not a review). Prompt:
+`agent_core/prompts/session_digest/{system,user}.md` with a `<!-- prompt_version: 1 -->` marker.
 
 The digest itself is **not** a DB blob's whole story — `db.save_session_digest`/`review_session_digest`
 write `sessions.digest_markdown` (the source of record), and `docs_bridge.materialize_session_digests`

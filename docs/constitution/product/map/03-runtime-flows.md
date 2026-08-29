@@ -128,6 +128,18 @@ installed plugin copy. Change it and old installs break silently.
 2. **PostToolUse hook** `scripts/hooks/docs_sync_nudge.py` → `docs_relevant_to_files({edited files})` → prints the governing doc sections
 3. That printed list **is the reconcile set** for the `/tech-change` loop ([../guardrails.md](../guardrails.md) A4)
 
+## R8b — Spec-status rollup ✅
+
+1. **Stop hook** `scripts/spec_status_rollup.py --write` (stdlib only, no repo imports) parses the
+   `**Status:**` line of every `docs/constitution/specs/*/*/spec-plan.md`
+2. Regenerates, between `<!-- BEGIN/END GENERATED: spec-status -->` markers: `specs/README.md`'s
+   status columns, `status/not-built.md`, `roadmap/unit-catalog.md`'s unit table, `CLAUDE.md` §8
+3. Regenerates the newest-first **entry index** (`<!-- BEGIN/END GENERATED: log-index -->`, with
+   per-entry line ranges) at the top of every `docs/status/*-implementation-log.md` and
+   `direction-wedge.md` — additive only, no entry is moved or deleted (guardrail N12)
+4. `--check` exits non-zero on drift; `--migrate` was the one-off seeding pass.
+   **The spec-plan Status line is the only authored source** ([ADR 0051](../../../decisions/0051-derived-doc-views-are-generated-from-one-source-and-ledgers-are-indexed-not-trimmed.md))
+
 ---
 
 ## R9 — Digest scheduler + rejection write-back ✅

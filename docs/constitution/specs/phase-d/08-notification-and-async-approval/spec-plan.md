@@ -4,8 +4,7 @@
 **Sequence:** D3
 **Depends on:** [01-accounts-orgs-and-repo-connections](../01-accounts-orgs-and-repo-connections/spec-plan.md), [03-actor-chain-and-attribution](../03-actor-chain-and-attribution/spec-plan.md), [04-workspace-shell-and-navigation](../04-workspace-shell-and-navigation/spec-plan.md)
 **Reference pattern:** Slack — inbox/thread grammar, and a decision actionable where the message arrives
-**Status:** ✅ `tasks/01` and `tasks/02` done and verified (2026-08-24) — spec complete for v1 scope
-(steps 5–6 are permanently out of scope per D1, not a gap)
+**Status:** `built` · 2026-08-24 · unit P4 · `tasks/01` (email routed per org member, notify-and-link only, D1) + `tasks/02` (digest scheduler, PR rejection write-back per [ADR 0013](../../../../decisions/0013-rejection-pushes-back-to-the-pr-as-a-blocker.md), notification-preferences UI) both built and verified; steps 5–6 (Slack app, signed callbacks) permanently out of scope per D1. Unit **P4
 
 ---
 

@@ -1,5 +1,7 @@
 # Spec Plan: Cost, Token & Prompt-Version Telemetry
 
+**Status:** `built` · 2026-08-29 · unit P6 · tests 142 · [ADR 0046](../../../../decisions/0046-cost-and-prompt-version-telemetry-what-v1-captures-and-its-deliberate-gaps.md). SDK-engine runs get real cost + tokens from `ResultMessage`; legacy-engine gets tokens only (`cost_usd` null — no rate table, deliberate); native gets nulls + optional `POST /api/runs` passthrough. One `prompt_hash` per run over the four LLM-calling primaries' effective prompt. Additive nullable columns, Alembic `0016`. `GET /api/stats.total_cost_usd` + `RunDetail.tsx` line + Activity "Total spend". **Open:** one live-model end-to-end run (no credentials in the build env)
+
 **Phase:** B — Agent Monitoring + Human Platform · **Unit:** P6 (track P)
 **Version:** v2+ — **BUILT 2026-08-29** (tasks 01–03; ADR 0046). All Success Criteria met except one live-model end-to-end run (no SDK/provider credentials in the build environment — engine capture, agent wiring and the record path are each verified in isolation).
 **Depends on:** [01-run-history-store](../01-run-history-store/spec-plan.md)

@@ -1,0 +1,2830 @@
+#!/usr/bin/env python3
+import argparse
+import json
+import logging
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from typing import List, Optional, Tuple
+
+from agent_core.context.context_bus import ContextBus, FeatureSpecBuildApproval, PolicyGuardrailCandidate
+from agent_core.models.providers import create_config_from_dict
+from agent_core.agents.product_understanding import ProductUnderstandingAgent
+from agent_core.agents.change_impact import ChangeImpactAnalysisAgent
+from agent_core.agents.incident_learning import IncidentLearningAgent
+from agent_core.agents.code_correction import CodeCorrectionAgent, apply_and_propose_patch
+from agent_core.agents.feature_planning import FeaturePlanningAgent
+from agent_core.agents.feature_build import FeatureBuildAgent
+from agent_core.agents.pr_review import PRReviewAgent
+from agent_core.agents.deployment import DeploymentAgent
+from agent_core.agents.onboarding import RepoOnboarder
+from agent_core.agents.audit import ArchitectureAuditAgent
+from agent_core.agents.infra_audit import InfraDigestAgent
+from agent_core.audit import run_deterministic_pass
+from agent_core.infra_audit import run_template_parsing, run_live_drift_check
+from agent_core.models.tenant import AzureEnvironment, TenantEnvironment
+from agent_core.context.codebase_map import CodebaseMap
+from agent_core.integrations.github_pr import (
+    fetch_pr_diff,
+    parse_pr_url,
+    resolve_local_repo_path,
+)
+from agent_core.git_context import format_no_diff_help, resolve_impact_diff
+from agent_core.cli_config import build_llm_client, config_has_credentials, load_config, truncate_diff
+from agent_monitoring import db as monitoring_db
+from agent_monitoring.instrumentation import finish_run_record, start_run_record
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
+logger = logging.getLogger("agent_core.cli")
+
+# `agent-cli plan --ticket-key ...` appends this marker to the task file it writes so a
+# later `agent-cli build --task-file ...` can carry the ticket key/url through to the PR
+# without a second manual flag (phase-2/03 task 03, Verified Decision D6).
+TICKET_MARKER_PREFIX = "<!-- agent-platform:ticket "
+_TICKET_MARKER_RE = re.compile(r"<!-- agent-platform:ticket key=(?P<key>\S*) url=(?P<url>\S*) -->")
+
+
+def _extract_ticket_marker(task_file_content: str) -> Tuple[str, str]:
+    """Pull the (ticket_key, ticket_url) `agent-cli plan` embedded in a task file, if
+    any. Returns ("", "") when the task file wasn't produced from a ticket-triggered
+    plan run."""
+    match = _TICKET_MARKER_RE.search(task_file_content)
+    if not match:
+        return "", ""
+    return match.group("key"), match.group("url")
+
+
+def _patch_approval_sink(run_id: str):
+    """Build the callback CodeCorrectionAgent uses to persist a pre-apply approval item
+    when --require-patch-approval is set."""
+
+    def sink(patch_data: dict) -> str:
+        from agent_monitoring.notifications import notify_approval_created
+
+        conn = monitoring_db.get_connection()
+        try:
+            approval_id = monitoring_db.create_patch_approval(conn, run_id, json.dumps(patch_data))
+        finally:
+            conn.close()
+        notify_approval_created("code_correction_patch", run_id, detail=f"Approval ID: {approval_id}")
+        return approval_id
+
+    return sink
+
+
+def _resolve_initiated_by(args: argparse.Namespace, repo_root: Path) -> str:
+    """The actor who started this run. `--initiated-by` (set by the job orchestrator from
+    `jobs.initiated_by`, itself captured once at `POST /api/jobs`) wins verbatim when
+    present — a direct CLI invocation with no orchestrator behind it never had that flag
+    set, so it resolves the local git identity itself (D1), falling back to the literal
+    "unknown". This must never look up "the current user" mid-run for any other reason —
+    that would give a different answer on a resumed run and couple this module to the
+    hosted platform (spec-plan.md's boundary-capture invariant)."""
+    given = getattr(args, "initiated_by", None)
+    if given:
+        return given
+    code, out, _err = run_command(["git", "config", "user.email"], cwd=repo_root)
+    email = out.strip() if code == 0 else ""
+    return email or "unknown"
+
+
+def run_command(cmd: List[str], cwd: Path) -> Tuple[int, str, str]:
+    try:
+        res = subprocess.run(
+            cmd, cwd=str(cwd), capture_output=True, text=True, check=False
+        )
+        return res.returncode, res.stdout, res.stderr
+    except Exception as e:
+        return -1, "", str(e)
+
+
+def _write_report(report: str, output_path: Path, repo_root: Path) -> None:
+    if not output_path.is_absolute():
+        output_path = repo_root / output_path
+    output_path.write_text(report, encoding="utf-8")
+    print(f"\nReport successfully saved to {output_path}")
+
+
+def cmd_review(args: argparse.Namespace) -> int:
+    """Offline PR Review from a GitHub PR link."""
+    pr_ref = parse_pr_url(args.pr_url)
+    repo_root = resolve_local_repo_path(pr_ref, Path(args.repo_path) if args.repo_path else None)
+
+    if not repo_root:
+        print(
+            "Warning: No local clone found for constitution/map. "
+            "Run `agent-cli deploy --repo-url ...` first, or pass --repo-path.",
+            file=sys.stderr,
+        )
+        repo_root = Path(args.repo_path or ".").resolve()
+
+    diff, modified_files, pr_metadata = fetch_pr_diff(pr_ref, repo_path=repo_root)
+    if not modified_files:
+        print("No modified files found in PR. Nothing to review.")
+        return 0
+
+    diff = truncate_diff(diff)
+    context = ContextBus(
+        git_diff=diff,
+        modified_files=modified_files,
+        metadata={"repo_root": str(repo_root), "pr": pr_metadata},
+    )
+
+    config = load_config(repo_root)
+
+    if args.dry_run:
+        print("=== DRY RUN — PR REVIEW ===")
+        print(f"PR: {pr_ref.url}")
+        print(f"Repo path: {repo_root}")
+        print(f"Modified files: {modified_files}")
+        pu_agent = ProductUnderstandingAgent(build_llm_client(config))
+        pu_agent.execute(context)
+        print(f"Related files: {context.product_understanding.related_files if context.product_understanding else []}")
+        return 0
+
+    if not config_has_credentials(config):
+        print("Error: LLM API key not found in environment or config files.", file=sys.stderr)
+        return 1
+
+    logger.info("Running PR Review Agent (offline)...")
+    run_record = start_run_record(
+        tenant_id="local",
+        repo=pr_ref.full_name,
+        pr_number=pr_ref.number,
+        action="review",
+        initiated_by=_resolve_initiated_by(args, repo_root),
+    )
+    try:
+        review_agent = PRReviewAgent(build_llm_client(load_config(repo_root, agent="pr_review")))
+        review_agent.execute(context)
+
+        report = context.metadata.get("pr_review_report") or "No PR review report generated."
+        print("\n=== PR REVIEW REPORT ===\n")
+        print(report)
+
+        try:
+            _write_report(report, Path(args.output), repo_root)
+        except Exception as e:
+            print(f"Warning: Could not save report file: {e}", file=sys.stderr)
+    except Exception as exc:
+        finish_run_record(run_record.run_id, status="failed", context=context, error=str(exc))
+        raise
+    finish_run_record(run_record.run_id, status="succeeded", context=context, report=report)
+
+    return 0
+
+
+def cmd_deploy(args: argparse.Namespace) -> int:
+    """Deploy/onboard a GitHub repository (fork, map, constitution, CI, victim branch)."""
+    agent = DeploymentAgent()
+    return agent.run(
+        repo_url=args.repo_url,
+        clone_dir=args.clone_dir,
+        scan_root=args.scan_root,
+        dry_run=args.dry_run,
+    )
+
+
+def cmd_onboard_repo(args: argparse.Namespace) -> int:
+    """Ephemeral repo onboarding: plain clone, isolated-storage index, no durable copy (phase-d/06 D1/D2).
+
+    Distinct from `deploy` — this never forks, never injects a synthetic breaking change,
+    and holds nothing past the run. Not the code path used by Phase 0's guinea-pig setup.
+
+    When `--org-id`/`--connection-id` are set (the job-queue invocation from
+    `POST /api/orgs/{id}/repos/{repo_id}/onboard`), each step's outcome is persisted to
+    `repo_connections.onboarding_state` as it happens (Implementation Plan step 2 — the
+    checklist endpoint reads this same column). Plain standalone CLI use (no org/
+    connection) skips persistence and behaves as before.
+    """
+    onboarder = RepoOnboarder()
+    org_id = args.org_id
+    connection_id = args.connection_id
+    overall = {"status": "running", "steps": {}}
+
+    def persist() -> None:
+        if not (org_id and connection_id):
+            return
+        conn = monitoring_db.get_connection()
+        try:
+            monitoring_db.update_repo_connection_onboarding_state(
+                conn, org_id, connection_id, json.dumps(overall)
+            )
+        finally:
+            conn.close()
+
+    def on_progress(step: str, status: str, detail: dict) -> None:
+        overall["steps"][step] = {"status": status, **detail}
+        persist()
+
+    product_rules_override = None
+    if org_id and connection_id:
+        conn = monitoring_db.get_connection()
+        try:
+            connection = monitoring_db.get_repo_connection(conn, org_id, connection_id)
+        finally:
+            conn.close()
+        product_rules_override = connection.get("product_rules_override") if connection else None
+        persist()
+
+    # Unit D1 / ADR 0048 step 6a: the org-scoped job-queue invocation derives baseline
+    # sections 01/03/12; standalone CLI use (no org/connection to scope a baseline to)
+    # skips it, same as the persistence skip above.
+    derive_baseline = None
+    if org_id and connection_id:
+        def derive_baseline(clone_dir: Path, codebase_map: dict) -> dict:
+            return _derive_onboarding_baseline_sections(clone_dir, codebase_map, connection_id)
+
+    try:
+        result = onboarder.run(
+            repo_url=args.repo_url,
+            scan_root=args.scan_root,
+            product_rules_override=product_rules_override,
+            on_progress=on_progress,
+            derive_baseline=derive_baseline,
+        )
+    except Exception as exc:
+        overall["status"] = "failed"
+        overall["error"] = str(exc)
+        persist()
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+    overall["status"] = "succeeded"
+    persist()
+    if org_id and connection_id:
+        conn = monitoring_db.get_connection()
+        try:
+            monitoring_db.record_repo_connection_reindexed(conn, org_id, connection_id)
+        finally:
+            conn.close()
+    print(json.dumps(
+        {k: v for k, v in result.items() if k != "codebase_map"},
+        indent=2,
+    ))
+    return 0
+
+
+def _derive_dossier_baseline_section(
+    section: str, doc: dict, *, clone_dir: Path, repo_connection_id: str, produced_by: str
+) -> None:
+    """Best-effort baseline derivation for a dossier/PR section (unit D1 `tasks/02` step
+    6b, ADR 0048). `cmd_open_dossier` has already hard-failed without a model, so
+    credentials are present; a drafting or transport failure here is logged, not fatal
+    to opening the dossier — the input-gated fail-open spool is the retry mechanism."""
+    try:
+        llm_client = build_llm_client(load_config(clone_dir, agent="baseline_deriver"))
+        derive_and_report_baseline_section(
+            section,
+            doc,
+            llm_client=llm_client,
+            repo_connection_id=repo_connection_id,
+            produced_by=produced_by,
+        )
+    except Exception as exc:  # noqa: BLE001 - baseline derivation must not break dossier open
+        logger.warning(
+            "Baseline section %s derivation skipped during dossier open: %s", section, exc
+        )
+
+
+def cmd_open_dossier(args: argparse.Namespace) -> int:
+    """Open a Feature Dossier (phase-d/06 task 02, D5/ADR 0022): ephemeral-clone the repo
+    (D1/D2 — no durable server copy, regenerated fresh each time, matching
+    `RepoOnboarder`), run Product Understanding always, and — only when a PR is given —
+    Incident Learning + Change Impact Analysis against its diff, exactly the sequence
+    `cmd_impact` already runs (Before-you-start #6: reuse the agents' entry points,
+    don't reimplement them). Section 10 (Feature Build test-run evidence) is never
+    re-run: Feature Build's own entry point (`agent-cli build`) requires an approved
+    Task File and is invoked by the normal six-agent loop elsewhere; this only looks up
+    a prior successful `build` run for the same PR. A repo with no PR yet still opens,
+    with sections 11/10 left in a real "waiting for a PR" partial state (Before-you-
+    start #7) rather than erroring.
+    """
+    org_id = args.org_id
+    dossier_id = args.dossier_id
+    pr_url = args.pr_url
+
+    def get_state() -> dict:
+        conn = monitoring_db.get_connection()
+        try:
+            return json.loads(monitoring_db.get_dossier(conn, org_id, dossier_id)["sections_json"])
+        finally:
+            conn.close()
+
+    def persist_state(state: dict) -> None:
+        conn = monitoring_db.get_connection()
+        try:
+            monitoring_db.update_dossier_sections(conn, org_id, dossier_id, state)
+        finally:
+            conn.close()
+
+    state = get_state()
+    onboarder = RepoOnboarder()
+    clone_dir = Path(tempfile.mkdtemp(prefix="dossier-clone-"))
+    home_override = Path(tempfile.mkdtemp(prefix="dossier-home-"))
+    try:
+        try:
+            onboarder._clone(args.repo_url, clone_dir)
+            onboarder._generate_map(clone_dir, args.scan_root, home_override)
+        except Exception as exc:
+            state = {k: "error" for k in state}
+            persist_state(state)
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+
+        modified_files: List[str] = []
+        diff = ""
+        pr_number = 0
+        repo_label = args.repo_url
+        if pr_url:
+            pr_ref = parse_pr_url(pr_url)
+            diff, modified_files, _pr_metadata = fetch_pr_diff(pr_ref, repo_path=clone_dir)
+            diff = truncate_diff(diff)
+            pr_number = pr_ref.number
+            repo_label = pr_ref.full_name
+
+        context = ContextBus(
+            git_diff=diff,
+            modified_files=modified_files,
+            metadata={"repo_root": str(clone_dir)},
+        )
+
+        # Product Understanding is deterministic (no LLM call) — safe to run even with
+        # zero modified files, drafting sections 01/03/12 against the repo as a whole.
+        ProductUnderstandingAgent().execute(context)
+        state["01"] = "pending_review"
+        state["03"] = "pending_review"
+        state["12"] = "pending_review"
+        persist_state(state)
+
+        run_record = start_run_record(
+            tenant_id=org_id,
+            repo=repo_label,
+            pr_number=pr_number,
+            action="open-dossier",
+            initiated_by=_resolve_initiated_by(args, clone_dir),
+        )
+        conn = monitoring_db.get_connection()
+        try:
+            monitoring_db.set_dossier_primary_run_id(conn, org_id, dossier_id, run_record.run_id)
+            # Spec 09 task 03 (D8 / ADR 0049): link this run to the dossier's bound
+            # session so its digest is drawn from the run's ContextBus. A v1 session
+            # spans one or two runs; a missing session (dossier opened before task 03)
+            # is a no-op.
+            _session = monitoring_db.get_session_by_dossier_id(conn, org_id, dossier_id)
+            if _session:
+                monitoring_db.add_run_to_session(conn, _session["id"], run_record.run_id)
+        finally:
+            conn.close()
+
+        if not modified_files:
+            state["11"] = "waiting_for_pr"
+            state["10"] = "waiting_for_pr"
+            persist_state(state)
+            finish_run_record(
+                run_record.run_id, status="succeeded", context=context,
+                report="No PR given: sections 01/03/12 drafted against the repo as a whole; 11/10 waiting for a PR.",
+            )
+            _open_dossier_scope_and_spec_gates(org_id, run_record.run_id)
+            print(json.dumps({"dossier_id": dossier_id, "run_id": run_record.run_id, "sections": state}, indent=2))
+            return 0
+
+        IncidentLearningAgent().execute(context)
+
+        config = load_config(clone_dir)
+        if not config_has_credentials(config):
+            state["11"] = "error"
+            persist_state(state)
+            finish_run_record(run_record.run_id, status="failed", context=context, error="LLM API key not found")
+            print("Error: LLM API key not found in environment or config files.", file=sys.stderr)
+            return 1
+
+        cia_agent = ChangeImpactAnalysisAgent(build_llm_client(load_config(clone_dir, agent="change_impact")))
+        cia_agent.execute(context)
+        state["11"] = "pending_review"
+        persist_state(state)
+
+        # Unit D1 (tasks/02 step 6b): capture section 11 into the Product Architecture
+        # Baseline from the Change Impact + Incident Learning output this run already
+        # produced — assembled into a deterministic input document, then the input-gated
+        # BaselineDeriver. Lands `observed`. Not a re-invocation of either agent.
+        from agent_core.baseline_deriver import assemble_input_document
+
+        conn = monitoring_db.get_connection()
+        try:
+            _dossier_row = monitoring_db.get_dossier(conn, org_id, dossier_id)
+        finally:
+            conn.close()
+        repo_connection_id = _dossier_row["repo_connection_id"] if _dossier_row else None
+
+        if repo_connection_id:
+            _blast = (
+                context.product_understanding.blast_radius_score
+                if context.product_understanding
+                else None
+            )
+            doc_11 = assemble_input_document(
+                "11",
+                change_impact={
+                    "report": context.change_impact_report or "",
+                    "blast_radius_score": _blast.model_dump() if _blast else {},
+                },
+                incident_records=[r.model_dump() for r in context.past_incidents],
+            )
+            _derive_dossier_baseline_section(
+                "11",
+                doc_11,
+                clone_dir=clone_dir,
+                repo_connection_id=repo_connection_id,
+                produced_by="baseline-deriver:change-impact+incident-learning",
+            )
+
+        # Section 10's evidence: an existing, successful Feature Build run against this
+        # same PR — never re-invoked here (Before-you-start #6). Best-effort match on
+        # (org, action='build', pr_number): `runs.repo` isn't a consistent identifier
+        # across call sites (cmd_build stores just the clone dirname), so pr_number is
+        # the only reliable join key available without a schema change.
+        conn = monitoring_db.get_connection()
+        try:
+            build_runs = [
+                r for r in monitoring_db.list_runs(conn, org_id, status="succeeded", limit=200)
+                if r.get("action") == "build" and r.get("pr_number") == pr_number
+            ]
+        finally:
+            conn.close()
+        state["10"] = "pending_review" if build_runs else "waiting_for_build"
+        persist_state(state)
+
+        # Unit D1 (tasks/02 step 6b): section 10 from the matched Feature Build run's
+        # test-run evidence — never re-invoking Feature Build (Before-you-start #6).
+        if repo_connection_id and build_runs:
+            _ev = build_runs[0]
+            doc_10 = assemble_input_document(
+                "10",
+                feature_build_evidence={
+                    "run_id": _ev.get("run_id"),
+                    "status": _ev.get("status"),
+                    "report": _ev.get("report") or "",
+                    "pr_number": _ev.get("pr_number"),
+                },
+            )
+            _derive_dossier_baseline_section(
+                "10",
+                doc_10,
+                clone_dir=clone_dir,
+                repo_connection_id=repo_connection_id,
+                produced_by="baseline-deriver:feature-build",
+            )
+
+        report = context.change_impact_report or "No change impact report generated."
+        finish_run_record(run_record.run_id, status="succeeded", context=context, report=report)
+
+        _open_dossier_scope_and_spec_gates(org_id, run_record.run_id)
+        if build_runs:
+            conn = monitoring_db.get_connection()
+            try:
+                claims = _dossier_claims(conn, org_id, run_record.run_id)
+                monitoring_db.create_approval(
+                    conn, run_record.run_id, "test_coverage", pr_url,
+                    persona="qa_test_owner", assigned_to=claims.get("qa_test_owner"),
+                )
+            finally:
+                conn.close()
+
+        print(json.dumps({"dossier_id": dossier_id, "run_id": run_record.run_id, "sections": state}, indent=2))
+        return 0
+    finally:
+        shutil.rmtree(clone_dir, ignore_errors=True)
+        shutil.rmtree(home_override, ignore_errors=True)
+
+
+def _open_dossier_scope_and_spec_gates(org_id: str, run_id: str) -> None:
+    """The two gates always opened once Product Understanding has drafted 01/03
+    (Before-you-start #3): `feature_scope` (Business Stakeholder ratifies 01 at open —
+    D5's "bookending") and `feature_spec` (Product Manager ratifies 01 & 03).
+
+    `assigned_to` (phase-b/14) is resolved from any persona already claimed on the
+    dossier; normally nothing is claimed yet at open, so both start NULL and are
+    backfilled by `POST /api/dossiers/{id}/claim` (Review Note 3)."""
+    conn = monitoring_db.get_connection()
+    try:
+        claims = _dossier_claims(conn, org_id, run_id)
+        monitoring_db.create_approval(
+            conn, run_id, "feature_scope", None,
+            persona="business_stakeholder", assigned_to=claims.get("business_stakeholder"),
+        )
+        monitoring_db.create_approval(
+            conn, run_id, "feature_spec", None,
+            persona="product_manager", assigned_to=claims.get("product_manager"),
+        )
+    finally:
+        conn.close()
+
+
+def _dossier_claims(conn, org_id: str, run_id: str) -> dict:
+    """The `{persona: user_id}` claim map for the dossier owning `run_id`, or `{}`."""
+    dossier = monitoring_db.get_dossier_by_run_id(conn, org_id, run_id)
+    if not dossier:
+        return {}
+    return json.loads(dossier["claims_json"] or "{}")
+
+
+def cmd_impact(args: argparse.Namespace) -> int:
+    """Run Change Impact Analysis on a local checkout (CI / legacy mode)."""
+    repo_root = Path(args.repo_path).resolve()
+    diff, modified_files, diff_meta = resolve_impact_diff(
+        repo_root,
+        base_branch=args.base,
+        local_mode=args.local,
+        head_branch=args.head,
+        pr_number=args.pr,
+    )
+
+    if not modified_files:
+        print(format_no_diff_help(diff_meta))
+        return 0
+
+    diff = truncate_diff(diff)
+    context = ContextBus(
+        git_diff=diff,
+        modified_files=modified_files,
+        metadata={"repo_root": str(repo_root), "diff": diff_meta},
+    )
+
+    config = load_config(repo_root)
+
+    logger.info("Running Product Understanding Agent...")
+    pu_agent = ProductUnderstandingAgent(build_llm_client(load_config(repo_root, agent="product_understanding")))
+    pu_agent.execute(context)
+    if context.product_understanding:
+        context.metadata.setdefault("produced_by", {})["product_understanding"] = "product_understanding"
+
+    logger.info("Running Incident Learning Agent...")
+    incident_agent = IncidentLearningAgent()
+    incident_agent.execute(context)
+    if context.past_incidents:
+        context.metadata.setdefault("produced_by", {})["past_incidents"] = "incident_learning"
+
+    if args.dry_run:
+        print("=== DRY RUN — CHANGE IMPACT ===")
+        print(f"Diff source: {diff_meta.get('diff_source', 'unknown')}")
+        if diff_meta.get("fork_parent"):
+            print(f"Fork parent: {diff_meta['fork_parent']}")
+        print(f"Modified files: {context.modified_files}")
+        if context.past_incidents:
+            print(f"Past incidents cited: {[i.title for i in context.past_incidents]}")
+        return 0
+
+    if not config_has_credentials(config):
+        print("Error: LLM API key not found in environment or config files.", file=sys.stderr)
+        return 1
+
+    logger.info("Running Change Impact Analysis Agent...")
+    run_record = start_run_record(
+        tenant_id="local",
+        repo=diff_meta.get("repo") or repo_root.name,
+        pr_number=diff_meta.get("number", 0),
+        action="impact",
+        initiated_by=_resolve_initiated_by(args, repo_root),
+    )
+    try:
+        cia_client = build_llm_client(load_config(repo_root, agent="change_impact"))
+        cia_agent = ChangeImpactAnalysisAgent(cia_client, detection_mode=getattr(args, "detection_mode", None))
+        cia_agent.execute(context)
+        if context.change_impact_report:
+            context.metadata.setdefault("produced_by", {})["change_impact_report"] = "impact"
+
+        report = context.change_impact_report or "No report generated."
+        print("\n=== CHANGE IMPACT REPORT ===\n")
+        print(report)
+
+        try:
+            _write_report(report, Path(args.output), repo_root)
+        except Exception as e:
+            print(f"Warning: Could not save report file: {e}", file=sys.stderr)
+    except Exception as exc:
+        finish_run_record(run_record.run_id, status="failed", context=context, error=str(exc))
+        raise
+    finish_run_record(run_record.run_id, status="succeeded", context=context, report=report)
+
+    return 0
+
+
+def cmd_impact_pr(args: argparse.Namespace) -> int:
+    """Model B (hosted webhook) Change Impact Analysis for one PR — the job-queue
+    subprocess `JobWorkerPool` dispatches for the `impact-pr` action that
+    `GitHubWebhookHandler.handle_request` enqueues instead of running inline (ADR 0026).
+    Re-derives the tenant from `--tenant-id` (already resolved once by the webhook
+    handler before it enqueued) and runs the same steps 4-7 the inline pipeline used to
+    run synchronously inside the webhook request."""
+    from agent_core.pipeline import run_model_b_pr_pipeline
+    from agent_core.tenant_registry import TenantRegistry
+    from agent_monitoring.history import AgentHistoryEngine
+
+    tenant_config = TenantRegistry().lookup_by_tenant_id(args.tenant_id)
+    if not tenant_config:
+        print(f"Error: no tenant found for tenant-id '{args.tenant_id}'", file=sys.stderr)
+        return 1
+
+    result = run_model_b_pr_pipeline(
+        tenant_config,
+        repo_full_name=args.repo_full_name,
+        pr_number=args.pr,
+        action=args.action,
+        fireworks_api_key=os.environ.get("FIREWORKS_API_KEY", ""),
+        github_app_id=os.environ.get("GITHUB_APP_ID", ""),
+        github_app_private_key=os.environ.get("GITHUB_APP_PRIVATE_KEY", ""),
+        history_engine=AgentHistoryEngine(),
+    )
+    print(json.dumps(result))
+    return 0 if result.get("status") in ("success", "ignored") else 1
+
+
+def _format_audit_delta(findings: List[dict], previous: object) -> str:
+    """Delta view (Task 02 step 6): lead with new/resolved findings against the previous
+    `audit_reports` row of the same kind, not a full listing every time."""
+    current_files = {f["file"] for f in findings}
+    if previous is None:
+        return f"\n=== DELTA ===\n\nNo previous report of this kind — {len(current_files)} finding(s), all new."
+    previous_files = {f["file"] for f in json.loads(previous["findings_json"])}
+    new_files = sorted(current_files - previous_files)
+    resolved_files = sorted(previous_files - current_files)
+    if not new_files and not resolved_files:
+        return "\n=== DELTA ===\n\nNo change since the previous report of this kind."
+    lines = ["\n=== DELTA ==="]
+    lines.append(f"\nNew findings ({len(new_files)}):")
+    lines.extend(f"  - {f}" for f in new_files) if new_files else lines.append("  (none)")
+    lines.append(f"\nResolved findings ({len(resolved_files)}):")
+    lines.extend(f"  - {f}" for f in resolved_files) if resolved_files else lines.append("  (none)")
+    return "\n".join(lines)
+
+
+def cmd_audit(args: argparse.Namespace) -> int:
+    """Run the Compliance & Architecture Audit (Phase 4 spec 01): Task 01's deterministic
+    keystone/layering-concentration pass, then Task 02's LLM narration over the capped
+    candidates, persisted with a delta view against the previous report of the same kind.
+    Standalone `agent-cli` action (Verified Decision 6) — no scheduler dependency."""
+    repo_root = Path(args.repo_path).resolve()
+    map_path = repo_root / "codebase-map.json"
+    if not map_path.is_file():
+        print(f"Error: {map_path} not found. Generate the codebase map first.", file=sys.stderr)
+        return 1
+
+    codebase_map = CodebaseMap(map_path)
+    deterministic = run_deterministic_pass(codebase_map)
+    findings = [{"file": f.file, "degree": f.degree} for f in deterministic.findings]
+    kind = args.kind
+
+    if args.dry_run:
+        print("=== DRY RUN — ARCHITECTURE AUDIT ===")
+        print(f"Fingerprint: {deterministic.fingerprint}")
+        print(f"Findings ({len(findings)}):")
+        for f in findings:
+            print(f"  - {f['file']} (degree {f['degree']})")
+        return 0
+
+    config = load_config(repo_root, agent="audit")
+    if not config_has_credentials(config):
+        print("Error: LLM API key not found in environment or config files.", file=sys.stderr)
+        return 1
+
+    logger.info("Running Architecture Audit Agent...")
+    run_record = start_run_record(
+        tenant_id="local",
+        repo=repo_root.name,
+        pr_number=0,
+        action="audit",
+        initiated_by=_resolve_initiated_by(args, repo_root),
+    )
+    context = ContextBus(
+        audit_findings=findings,
+        metadata={"repo_root": str(repo_root)},
+    )
+    narrative = None
+    try:
+        try:
+            audit_client = build_llm_client(config)
+            audit_agent = ArchitectureAuditAgent(audit_client)
+            audit_agent.execute(context)
+            narrative = context.audit_narrative
+        except Exception as exc:
+            # Per Task 02 step 5: narrative is nullable — a failed LLM pass degrades the
+            # report, it does not lose it. The deterministic findings still get persisted.
+            logger.warning(f"LLM narration failed; persisting deterministic-only report: {exc}")
+
+        conn = monitoring_db.get_connection()
+        try:
+            previous = monitoring_db.get_latest_audit_report(conn, kind=kind)
+            monitoring_db.create_audit_report(
+                conn,
+                kind=kind,
+                findings_json=json.dumps(findings),
+                fingerprint=deterministic.fingerprint,
+                run_id=run_record.run_id,
+                narrative=narrative,
+            )
+        finally:
+            conn.close()
+    except Exception as exc:
+        finish_run_record(run_record.run_id, status="failed", context=context, error=str(exc))
+        raise
+
+    report = narrative or "(no narrative — LLM pass unavailable; deterministic findings only)"
+    print("\n=== ARCHITECTURE AUDIT REPORT ===\n")
+    print(report)
+    print(_format_audit_delta(findings, previous))
+
+    finish_run_record(run_record.run_id, status="succeeded", context=context, report=report)
+
+    return 0
+
+
+def cmd_infra_audit(args: argparse.Namespace) -> int:
+    """Run the Infra & Messaging Digest. Without --live (Phase 4 spec 02, Task 01): discover
+    and parse Bicep templates into a normalized declared-resource set, no cloud SDK import, no
+    cloud credentials required — unchanged from before Task 02. With --live (Task 02): also
+    query live Azure resources (Verified Decision 4), diff for presence/absence drift only
+    (Verified Decision 5), and narrate via the LLM — crosses the credential boundary, needs
+    Azure read credentials configured."""
+    repo_root = Path(args.repo_path).resolve()
+    kind = "infra"
+
+    if not args.live:
+        report = run_template_parsing(repo_root)
+        findings = [
+            {
+                "file": r.file,
+                "symbolic_name": r.symbolic_name,
+                "resource_type": r.resource_type,
+                "api_version": r.api_version,
+            }
+            for r in report.resources
+        ]
+        fingerprint = report.fingerprint
+
+        if args.dry_run:
+            print("=== DRY RUN — INFRA AUDIT ===")
+            print(f"Fingerprint: {fingerprint}")
+            print(f"Declared resources ({len(findings)}):")
+            for f in findings:
+                print(f"  - {f['file']}: {f['symbolic_name']} ({f['resource_type']}@{f['api_version']})")
+            return 0
+
+        logger.info("Running Infra Audit (template-only)...")
+        run_record = start_run_record(
+            tenant_id="local",
+            repo=repo_root.name,
+            pr_number=0,
+            action="infra-audit",
+            initiated_by=_resolve_initiated_by(args, repo_root),
+        )
+        context = ContextBus(audit_findings=findings, metadata={"repo_root": str(repo_root)})
+        try:
+            conn = monitoring_db.get_connection()
+            try:
+                monitoring_db.create_audit_report(
+                    conn,
+                    kind=kind,
+                    findings_json=json.dumps(findings),
+                    fingerprint=fingerprint,
+                    run_id=run_record.run_id,
+                    narrative=None,
+                )
+            finally:
+                conn.close()
+        except Exception as exc:
+            finish_run_record(run_record.run_id, status="failed", context=context, error=str(exc))
+            raise
+
+        report_text = "(no narrative — template-only slice; pass --live for drift narration)"
+        print("\n=== INFRA AUDIT REPORT (template-only) ===\n")
+        print(f"Declared resources ({len(findings)}):")
+        for f in findings:
+            print(f"  - {f['file']}: {f['symbolic_name']} ({f['resource_type']}@{f['api_version']})")
+
+        finish_run_record(run_record.run_id, status="succeeded", context=context, report=report_text)
+        return 0
+
+    # --live: crosses the credential boundary (Task 02).
+    if not args.subscription_id or not args.resource_group:
+        print("Error: --live requires --subscription-id and --resource-group.", file=sys.stderr)
+        return 1
+
+    tenant_env = TenantEnvironment(
+        tenant_id="local",
+        cloud_provider="azure",
+        azure=AzureEnvironment(
+            subscription_id=args.subscription_id,
+            resource_group=args.resource_group,
+            key_vault_uri=args.key_vault_uri,
+        ),
+    )
+
+    if args.dry_run:
+        drift_report = run_live_drift_check(repo_root, tenant_env)
+        print("=== DRY RUN — INFRA AUDIT (live) ===")
+        print(f"Fingerprint: {drift_report.fingerprint}")
+        print(f"Missing ({len(drift_report.missing)}):")
+        for d in drift_report.missing:
+            print(f"  - {d.symbolic_name} ({d.resource_type}) declared in {d.file}")
+        print(f"Undeclared ({len(drift_report.undeclared)}):")
+        for d in drift_report.undeclared:
+            print(f"  - {d.symbolic_name} ({d.resource_type})")
+        return 0
+
+    logger.info("Running Infra Audit (live drift)...")
+    run_record = start_run_record(
+        tenant_id="local",
+        repo=repo_root.name,
+        pr_number=0,
+        action="infra-audit-live",
+        initiated_by=_resolve_initiated_by(args, repo_root),
+    )
+    drift_report = run_live_drift_check(repo_root, tenant_env)
+    findings = [
+        {
+            "drift_kind": d.drift_kind,
+            "resource_type": d.resource_type,
+            "symbolic_name": d.symbolic_name,
+            "file": d.file,
+        }
+        for d in [*drift_report.missing, *drift_report.undeclared]
+    ]
+    context = ContextBus(audit_findings=findings, metadata={"repo_root": str(repo_root)})
+    narrative = None
+    try:
+        config = load_config(repo_root, agent="infra_audit")
+        if config_has_credentials(config):
+            try:
+                digest_client = build_llm_client(config)
+                digest_agent = InfraDigestAgent(digest_client)
+                digest_agent.execute(context)
+                narrative = context.audit_narrative
+            except Exception as exc:
+                # Same degrade-not-lose pattern as cmd_audit: a failed LLM pass still
+                # persists the deterministic drift.
+                logger.warning(f"LLM narration failed; persisting drift-only report: {exc}")
+        else:
+            logger.warning("LLM API key not found; persisting drift-only report (no narration).")
+
+        conn = monitoring_db.get_connection()
+        try:
+            monitoring_db.create_audit_report(
+                conn,
+                kind=kind,
+                findings_json=json.dumps(findings),
+                fingerprint=drift_report.fingerprint,
+                run_id=run_record.run_id,
+                narrative=narrative,
+            )
+        finally:
+            conn.close()
+    except Exception as exc:
+        finish_run_record(run_record.run_id, status="failed", context=context, error=str(exc))
+        raise
+
+    report_text = narrative or "(no narrative — LLM pass unavailable; drift findings only)"
+    print("\n=== INFRA AUDIT REPORT (live drift) ===\n")
+    print(report_text)
+    print(f"\nMissing ({len(drift_report.missing)}), Undeclared ({len(drift_report.undeclared)})")
+
+    finish_run_record(run_record.run_id, status="succeeded", context=context, report=report_text)
+    return 0
+
+
+def cmd_correct(args: argparse.Namespace) -> int:
+    """Run the closed loop (Product Understanding -> Incident Learning -> Change Impact ->
+    Code Correction) on a local checkout, proposing a safeguard PR when a past incident
+    is implicated."""
+    repo_root = Path(args.repo_path).resolve()
+    diff, modified_files, diff_meta = resolve_impact_diff(
+        repo_root,
+        base_branch=args.base,
+        local_mode=args.local,
+        head_branch=args.head,
+        pr_number=args.pr,
+    )
+
+    if not modified_files:
+        print(format_no_diff_help(diff_meta))
+        return 0
+
+    diff = truncate_diff(diff)
+    context = ContextBus(
+        git_diff=diff,
+        modified_files=modified_files,
+        metadata={"repo_root": str(repo_root), "diff": diff_meta},
+    )
+
+    config = load_config(repo_root)
+
+    logger.info("Running Product Understanding Agent...")
+    pu_agent = ProductUnderstandingAgent(build_llm_client(load_config(repo_root, agent="product_understanding")))
+    pu_agent.execute(context)
+    if context.product_understanding:
+        context.metadata.setdefault("produced_by", {})["product_understanding"] = "product_understanding"
+
+    logger.info("Running Incident Learning Agent...")
+    incident_agent = IncidentLearningAgent()
+    incident_agent.execute(context)
+    if context.past_incidents:
+        context.metadata.setdefault("produced_by", {})["past_incidents"] = "incident_learning"
+
+    if not context.past_incidents:
+        print("No past incidents implicated by this diff; nothing to correct.")
+        return 0
+
+    if not config_has_credentials(config):
+        print("Error: LLM API key not found in environment or config files.", file=sys.stderr)
+        return 1
+
+    logger.info("Running Change Impact Analysis Agent...")
+    run_record = start_run_record(
+        tenant_id="local",
+        repo=diff_meta.get("repo") or repo_root.name,
+        pr_number=diff_meta.get("number", 0),
+        action="correct",
+        initiated_by=_resolve_initiated_by(args, repo_root),
+    )
+    try:
+        cia_client = build_llm_client(load_config(repo_root, agent="change_impact"))
+        cia_agent = ChangeImpactAnalysisAgent(cia_client, detection_mode=getattr(args, "detection_mode", None))
+        cia_agent.execute(context)
+        if context.change_impact_report:
+            context.metadata.setdefault("produced_by", {})["change_impact_report"] = "change_impact"
+
+        print("\n=== CHANGE IMPACT REPORT ===\n")
+        print(context.change_impact_report or "No report generated.")
+
+        require_patch_approval = getattr(args, "require_patch_approval", False)
+        blast_radius_gate = getattr(args, "require_patch_approval_if_blast_radius_exceeds", None)
+        score = context.product_understanding.blast_radius_score if context.product_understanding else None
+        if blast_radius_gate is not None and score is not None and score.blast_radius > blast_radius_gate:
+            if not require_patch_approval:
+                logger.info(
+                    "Blast radius %d exceeds --require-patch-approval-if-blast-radius-exceeds %d; "
+                    "forcing --require-patch-approval on for this run.",
+                    score.blast_radius, blast_radius_gate,
+                )
+            require_patch_approval = True
+        logger.info("Running Code Correction Agent...")
+        correction_client = build_llm_client(load_config(repo_root, agent="code_correction"))
+        correction_agent = CodeCorrectionAgent(
+            correction_client,
+            test_command=args.test_command,
+            dry_run=args.dry_run,
+            require_patch_approval=require_patch_approval,
+            approval_sink=_patch_approval_sink(run_record.run_id) if require_patch_approval else None,
+        )
+        correction_agent.execute(context)
+        if context.code_correction:
+            context.metadata.setdefault("produced_by", {})["code_correction"] = "correct"
+
+        result = context.code_correction
+        print("\n=== CODE CORRECTION ===\n")
+        if not result:
+            finish_run_record(run_record.run_id, status="failed", context=context, error="No result produced.")
+            print("No result produced.")
+            return 1
+
+        print(f"Status: {result.status}")
+        if result.detail:
+            print(result.detail)
+        if result.patch:
+            print("\n--- Proposed patch ---\n")
+            print(result.patch)
+        if result.explanation:
+            print("\n--- Explanation ---\n")
+            print(result.explanation)
+        if result.test_output:
+            print("\n--- Test output (tail) ---\n")
+            print(result.test_output)
+        if result.pr_url:
+            print(f"\nPR opened: {result.pr_url}")
+    except Exception as exc:
+        finish_run_record(run_record.run_id, status="failed", context=context, error=str(exc))
+        raise
+
+    exit_code = 0 if result.status in (
+        "dry_run", "proposed", "skipped_no_incident", "no_patch_proposed", "pending_patch_approval"
+    ) else 1
+    if result.status == "pending_patch_approval":
+        # Run is marked pending, not succeeded/failed yet — agent_monitoring/api.py's
+        # approve/reject flow for the code_correction_patch item updates the run's final
+        # status (succeeded/failed/rejected) once a human resolves the approval.
+        finish_run_record(run_record.run_id, status="pending_approval", context=context)
+        return exit_code
+    finish_run_record(
+        run_record.run_id,
+        status="succeeded" if exit_code == 0 else "failed",
+        context=context,
+        error=None if exit_code == 0 else result.detail,
+    )
+    if result.status == "proposed" and result.pr_url:
+        from agent_monitoring.notifications import notify_approval_created
+
+        conn = monitoring_db.get_connection()
+        try:
+            monitoring_db.create_approval(
+                conn, run_record.run_id, "code_correction_pr", result.pr_url, persona="tech_lead"
+            )
+        finally:
+            conn.close()
+        notify_approval_created("code_correction_pr", run_record.run_id, pr_url=result.pr_url)
+
+    return exit_code
+
+
+def cmd_plan(args: argparse.Namespace) -> int:
+    """Feature Planning: turn a plain-language feature request into a Spec Plan + Task
+    File, or a short list of clarifying questions if the request is underspecified."""
+    repo_root = Path(args.repo_path).resolve()
+
+    if args.request_file:
+        request_path = Path(args.request_file)
+        if not request_path.is_absolute():
+            request_path = repo_root / request_path
+        if not request_path.is_file():
+            print(f"Error: --request-file not found: {request_path}", file=sys.stderr)
+            return 1
+        feature_request = request_path.read_text(encoding="utf-8")
+    else:
+        feature_request = args.request
+
+    config = load_config(repo_root)
+    if not config_has_credentials(config):
+        print("Error: LLM API key not found in environment or config files.", file=sys.stderr)
+        return 1
+
+    context = ContextBus(
+        modified_files=args.files or [],
+        feature_request=feature_request,
+        metadata={"repo_root": str(repo_root)},
+    )
+    if args.clarifying_answers:
+        context.metadata["clarifying_answers"] = Path(args.clarifying_answers).read_text(encoding="utf-8")
+
+    logger.info("Running Product Understanding Agent...")
+    ProductUnderstandingAgent().execute(context)
+    if context.product_understanding:
+        context.metadata.setdefault("produced_by", {})["product_understanding"] = "product_understanding"
+
+    logger.info("Running Feature Planning Agent...")
+    run_record = start_run_record(
+        tenant_id="local",
+        repo=repo_root.name,
+        pr_number=0,
+        action="plan",
+        initiated_by=_resolve_initiated_by(args, repo_root),
+    )
+    try:
+        planning_agent = FeaturePlanningAgent(build_llm_client(load_config(repo_root, agent="feature_planning")))
+        planning_agent.execute(context)
+        if context.feature_plan:
+            context.metadata.setdefault("produced_by", {})["feature_plan"] = "plan"
+
+        result = context.feature_plan
+        if not result:
+            finish_run_record(run_record.run_id, status="failed", context=context, error="No result produced.")
+            print("No result produced.")
+            return 1
+
+        if result.status == "needs_clarification":
+            print("\n=== CLARIFYING QUESTIONS ===\n")
+            for q in result.questions:
+                print(f"- {q}")
+            finish_run_record(run_record.run_id, status="pending_clarification", context=context)
+            return 0
+
+        output_dir = Path(args.output_dir)
+        if not output_dir.is_absolute():
+            output_dir = repo_root / output_dir
+        output_dir.mkdir(parents=True, exist_ok=True)
+        spec_path = output_dir / "spec.md"
+        task_path = output_dir / "task.md"
+
+        task_file_text = result.task_file
+        if args.ticket_key:
+            # Carries the ticket through to `agent-cli build --task-file ...` without a
+            # second flag a human would have to remember to pass — build extracts this
+            # marker straight back out of the task file it already reads (Verified
+            # Decision D6, phase-2/03 task 03 step 4).
+            task_file_text += (
+                f"\n\n{TICKET_MARKER_PREFIX}key={args.ticket_key} "
+                f"url={args.ticket_url or ''} -->\n"
+            )
+        spec_path.write_text(result.spec_plan, encoding="utf-8")
+        task_path.write_text(task_file_text, encoding="utf-8")
+
+        print("\n=== SPEC PLAN ===\n")
+        print(result.spec_plan)
+        print("\n=== TASK FILE ===\n")
+        print(result.task_file)
+        print(f"\nWritten to {spec_path} and {task_path}")
+
+        if args.ticket_key and args.ticket_url and args.ticket_provider:
+            # Non-fatal by design (task 03 step 3) — the spec artifact above already
+            # exists whether or not the write-back comment lands.
+            if args.ticket_provider == "ado":
+                try:
+                    from agent_core.integrations import ado_boards
+                    from agent_core.models.ticket import Ticket
+
+                    ticket = Ticket(
+                        id=args.ticket_key, key=args.ticket_key, title="",
+                        url=args.ticket_url, provider="ado",
+                    )
+                    ado_boards.post_spec(ticket, result.spec_plan, thin=args.ticket_thin)
+                    print(f"Spec written back as a comment on {args.ticket_key}.")
+                except Exception as exc:
+                    logger.warning("Ticket write-back to %s failed (spec artifact still saved): %s", args.ticket_key, exc)
+                    print(f"Warning: could not write the spec back to {args.ticket_key}: {exc}", file=sys.stderr)
+            else:
+                logger.warning("No write-back client for ticket provider '%s'; skipping.", args.ticket_provider)
+
+        # phase-2/04: a PM approves the generated spec before Feature Build ever runs.
+        # `feature_spec_build` approval created unconditionally on a successful plan,
+        # mirroring cmd_build's unconditional `feature_build_pr` creation below. Named
+        # `feature_spec_build`, not `feature_spec` — that string is already
+        # _open_dossier_scope_and_spec_gates' PM ratification gate on dossier section 03
+        # (ADR 0022); same persona, different mechanism, would silently misroute if reused.
+        # build_argv_extra excludes --task-file deliberately — task.md on disk can't be
+        # trusted to still hold this exact content by approval time; the approve handler
+        # (Task 02) writes task_file_text fresh instead.
+        spec_approval = FeatureSpecBuildApproval(
+            spec_markdown=result.spec_plan,
+            task_file_content=task_file_text,
+            repo_root=str(repo_root),
+            request_summary=feature_request.strip().splitlines()[0][:200] if feature_request.strip() else "",
+            build_argv_extra=["--repo-path", str(repo_root)],
+        )
+        from agent_monitoring.notifications import notify_approval_created
+
+        conn = monitoring_db.get_connection()
+        try:
+            approval_id = monitoring_db.create_feature_spec_build_approval(
+                conn, run_record.run_id, spec_approval.model_dump_json()
+            )
+            notify_approval_created(
+                "feature_spec_build",
+                run_record.run_id,
+                conn=conn,
+                org_id=run_record.tenant_id,
+                approval_id=approval_id,
+            )
+        finally:
+            conn.close()
+    except Exception as exc:
+        finish_run_record(run_record.run_id, status="failed", context=context, error=str(exc))
+        raise
+    finish_run_record(run_record.run_id, status="succeeded", context=context)
+    return 0
+
+
+def cmd_build(args: argparse.Namespace) -> int:
+    """Feature Build: implement an approved Task File as code + tests, self-check the
+    diff via Change Impact Analysis, and open a draft PR if the sandbox tests pass."""
+    repo_root = Path(args.repo_path).resolve()
+    task_file_content = Path(args.task_file).read_text(encoding="utf-8")
+
+    config = load_config(repo_root)
+    if not config_has_credentials(config):
+        print("Error: LLM API key not found in environment or config files.", file=sys.stderr)
+        return 1
+
+    context = ContextBus(
+        task_file_content=task_file_content,
+        metadata={"repo_root": str(repo_root)},
+    )
+
+    logger.info("Running Product Understanding Agent...")
+    ProductUnderstandingAgent().execute(context)
+    if context.product_understanding:
+        context.metadata.setdefault("produced_by", {})["product_understanding"] = "product_understanding"
+
+    logger.info("Running Feature Build Agent...")
+    run_record = start_run_record(
+        tenant_id="local",
+        repo=repo_root.name,
+        pr_number=0,
+        action="build",
+        initiated_by=_resolve_initiated_by(args, repo_root),
+    )
+    ticket_key, ticket_url = _extract_ticket_marker(task_file_content)
+    try:
+        build_agent = FeatureBuildAgent(
+            build_llm_client(load_config(repo_root, agent="feature_build")),
+            test_command=args.test_command,
+            dry_run=args.dry_run,
+            self_check=not args.no_self_check,
+            ticket_key=ticket_key or None,
+            ticket_url=ticket_url or None,
+        )
+        build_agent.execute(context)
+        if context.feature_build:
+            context.metadata.setdefault("produced_by", {})["feature_build"] = "build"
+
+        result = context.feature_build
+        print("\n=== FEATURE BUILD ===\n")
+        if not result:
+            finish_run_record(run_record.run_id, status="failed", context=context, error="No result produced.")
+            print("No result produced.")
+            return 1
+
+        print(f"Status: {result.status}")
+        if result.detail:
+            print(result.detail)
+        if result.patch:
+            print("\n--- Proposed patch ---\n")
+            print(result.patch)
+        if result.explanation:
+            print("\n--- Explanation ---\n")
+            print(result.explanation)
+        if result.self_check_report:
+            print("\n--- Self-check (Change Impact on own diff) ---\n")
+            print(result.self_check_report)
+        if result.test_output:
+            print("\n--- Test output (tail) ---\n")
+            print(result.test_output)
+        if result.pr_url:
+            print(f"\nDraft PR opened: {result.pr_url}")
+    except Exception as exc:
+        finish_run_record(run_record.run_id, status="failed", context=context, error=str(exc))
+        raise
+
+    exit_code = 0 if result.status in ("dry_run", "proposed", "no_patch_proposed") else 1
+    finish_run_record(
+        run_record.run_id,
+        status="succeeded" if exit_code == 0 else "failed",
+        context=context,
+        error=None if exit_code == 0 else result.detail,
+    )
+    if result.status == "proposed" and result.pr_url:
+        from agent_monitoring.notifications import notify_approval_created
+
+        conn = monitoring_db.get_connection()
+        try:
+            monitoring_db.create_approval(conn, run_record.run_id, "feature_build_pr", result.pr_url)
+        finally:
+            conn.close()
+        notify_approval_created("feature_build_pr", run_record.run_id, pr_url=result.pr_url)
+
+    return exit_code
+
+
+def cmd_context(args: argparse.Namespace) -> int:
+    """Deterministic context gathering (diff + Product Understanding + Incident Learning) —
+    no LLM call. Used by the claude_plugin change-impact/code-correction skills so the
+    calling Claude Code session can do the actual Change Impact / Code Correction reasoning
+    natively (this same conversation, no nested `claude` CLI subprocess) instead of shelling
+    out to `agent-cli impact`/`agent-cli correct`, which spawn their own single-shot LLM call.
+    """
+    repo_root = Path(args.repo_path).resolve()
+    diff, modified_files, diff_meta = resolve_impact_diff(
+        repo_root,
+        base_branch=args.base,
+        local_mode=args.local,
+        head_branch=args.head,
+        pr_number=args.pr,
+    )
+
+    if not modified_files:
+        print(format_no_diff_help(diff_meta))
+        return 0
+
+    diff = truncate_diff(diff)
+    context = ContextBus(
+        git_diff=diff,
+        modified_files=modified_files,
+        metadata={"repo_root": str(repo_root), "diff": diff_meta},
+    )
+
+    ProductUnderstandingAgent().execute(context)
+    IncidentLearningAgent().execute(context)
+
+    output = {
+        "git_diff": context.git_diff,
+        "modified_files": context.modified_files,
+        "product_understanding": context.product_understanding.model_dump() if context.product_understanding else None,
+        "past_incidents": [record.model_dump() for record in context.past_incidents],
+        "incident_blind_spots": context.metadata.get("incident_blind_spots", []),
+        "diff_meta": diff_meta,
+    }
+    text = json.dumps(output, indent=2)
+    if args.output:
+        output_path = Path(args.output)
+        if not output_path.is_absolute():
+            output_path = repo_root / output_path
+        output_path.write_text(text, encoding="utf-8")
+        print(f"Context written to {output_path}")
+    else:
+        print(text)
+    return 0
+
+
+def cmd_plan_context(args: argparse.Namespace) -> int:
+    """Deterministic context gathering for Feature Planning (no LLM call) — Product
+    Understanding context scoped to any files the caller already suspects are related
+    (from earlier conversation, if any), plus the full product-rules.md so the planner
+    still has something to ground on when no files are known yet. Used by the
+    claude_plugin feature-planning skill so the calling Claude Code session can ask
+    clarifying questions and write the Spec Plan/Task File itself instead of via an
+    `agent-cli plan` subprocess call."""
+    repo_root = Path(args.repo_path).resolve()
+    context = ContextBus(modified_files=args.files or [], metadata={"repo_root": str(repo_root)})
+    ProductUnderstandingAgent().execute(context)
+
+    rules_file = repo_root / "constitution" / "product" / "product-rules.md"
+    product_rules_full = rules_file.read_text(encoding="utf-8") if rules_file.is_file() else ""
+
+    output = {
+        "product_understanding": context.product_understanding.model_dump() if context.product_understanding else None,
+        "product_rules_full": product_rules_full,
+    }
+    text = json.dumps(output, indent=2)
+    if args.output:
+        output_path = Path(args.output)
+        if not output_path.is_absolute():
+            output_path = repo_root / output_path
+        output_path.write_text(text, encoding="utf-8")
+        print(f"Context written to {output_path}")
+    else:
+        print(text)
+    return 0
+
+
+def cmd_apply_patch(args: argparse.Namespace) -> int:
+    """Deterministic apply/test/push/PR step (no LLM call) — applies a patch produced
+    elsewhere (e.g. natively by a Claude Code skill session) on a new branch, runs the
+    sandbox test command, and opens a PR only if it passes. Wraps the same
+    apply_and_propose_patch() the CodeCorrectionAgent itself uses. --draft/--pr-title/
+    --commit-message let feature-build reuse this same step for its own draft PRs
+    instead of forking the apply/test/push/PR logic."""
+    repo_root = Path(args.repo_path).resolve()
+    patch = Path(args.patch_file).read_text(encoding="utf-8")
+    explanation = Path(args.explanation_file).read_text(encoding="utf-8") if args.explanation_file else ""
+    change_impact_report = (
+        Path(args.impact_report_file).read_text(encoding="utf-8") if args.impact_report_file else "(none)"
+    )
+
+    result = apply_and_propose_patch(
+        repo_root=repo_root,
+        patch=patch,
+        explanation=explanation,
+        test_command=args.test_command,
+        incident_titles=args.incident_titles or "",
+        draft=getattr(args, "draft", False),
+        pr_title=getattr(args, "pr_title", None),
+        commit_message=getattr(args, "commit_message", None),
+        change_impact_report=change_impact_report,
+        branch_prefix=args.branch_prefix,
+    )
+
+    print(json.dumps(result.model_dump(), indent=2))
+    if result.detail:
+        print(f"\n{result.detail}", file=sys.stderr if result.status != "proposed" else sys.stdout)
+    return 0 if result.status == "proposed" else 1
+
+
+SPOOL_PATH = Path.home() / ".agent-platform" / "spool" / "runs.jsonl"
+# Sibling spool for `agent-cli report-baseline` (unit D1, ADR 0047) — same directory and
+# same fail-open discipline as the runs spool, a separate file so the two flushers stay
+# independent (each posts to its own endpoint).
+BASELINE_SPOOL_PATH = Path.home() / ".agent-platform" / "spool" / "baseline.jsonl"
+_SPOOL_MAX_LINES = 500
+_SPOOL_MAX_BYTES = 5 * 1024 * 1024
+
+
+def _spool_lines(path: Path = SPOOL_PATH) -> List[str]:
+    if not path.is_file():
+        return []
+    return [ln for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip()]
+
+
+def _write_spool(lines: List[str], path: Path = SPOOL_PATH) -> None:
+    """Replace the spool file atomically with exactly `lines` (one JSON object per line)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text("".join(ln + "\n" for ln in lines), encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def _append_spool(body: dict, path: Path = SPOOL_PATH) -> int:
+    """Append one record; if the spool exceeds the cap, drop the oldest lines to fit.
+    Returns the number of records dropped."""
+    lines = _spool_lines(path)
+    lines.append(json.dumps(body))
+    dropped = 0
+    while len(lines) > 1 and (
+        len(lines) > _SPOOL_MAX_LINES
+        or sum(len(ln) + 1 for ln in lines) > _SPOOL_MAX_BYTES
+    ):
+        lines.pop(0)
+        dropped += 1
+    _write_spool(lines, path)
+    return dropped
+
+
+def _flush_spool(api_url: str, pat: str) -> Tuple[int, int, str]:
+    """POST every spooled record oldest-first. Stop at the first failure, keeping that
+    record and all after it. Rewrite the spool with exactly the un-sent remainder.
+    Returns (flushed, still_pending, error_or_empty)."""
+    from agent_core.hosted_client import HostedClientError, post_run
+
+    lines = _spool_lines()
+    if not lines:
+        return 0, 0, ""
+
+    flushed = 0
+    error = ""
+    for line in lines:
+        try:
+            body = json.loads(line)
+        except ValueError:
+            flushed += 1  # drop an unparseable line rather than wedge the spool forever
+            continue
+        try:
+            post_run(body, api_url=api_url, pat=pat)
+        except HostedClientError as exc:
+            error = str(exc)
+            break
+        flushed += 1
+
+    remainder = lines[flushed:]
+    _write_spool(remainder)
+    return flushed, len(remainder), error
+
+
+def cmd_report_run(args: argparse.Namespace) -> int:
+    """Report an already-completed native-skill run to the hosted backend (phase-b/13,
+    ADR 0044). Fail-open: the ONLY non-zero exit is a usage error (argparse). A rejected
+    PAT, an unreachable host, a 5xx, a timeout — all append the record to
+    ~/.agent-platform/spool/runs.jsonl and exit 0. Reads AGENT_PLATFORM_API_URL and
+    AGENT_PLATFORM_PAT from the environment; both unset ⇒ spool silently (the developer
+    has not opted in). Every invocation flushes the spool oldest-first before posting."""
+    from datetime import datetime, timezone
+
+    api_url = os.environ.get("AGENT_PLATFORM_API_URL")
+    pat = os.environ.get("AGENT_PLATFORM_PAT")
+    have_creds = bool(api_url and pat)
+
+    flush_error = ""
+    if have_creds:
+        flushed, pending, flush_error = _flush_spool(api_url, pat)
+        if flushed or pending:
+            print(f"flushed {flushed} spooled run(s); {pending} still pending")
+
+    if getattr(args, "flush_only", False):
+        return 0
+
+    missing = [
+        name
+        for name, val in (("--action", args.action), ("--status", args.status), ("--started-at", args.started_at))
+        if not val
+    ]
+    if missing:
+        report_run_parser_error = f"report-run: the following arguments are required: {', '.join(missing)}"
+        print(report_run_parser_error, file=sys.stderr)
+        return 2
+
+    repo = args.repo or Path(args.repo_path).resolve().name
+    body: dict = {
+        "action": args.action,
+        "repo": repo,
+        "pr_number": args.pr,
+        "status": args.status,
+        "started_at": args.started_at,
+        "completed_at": args.completed_at or datetime.now(timezone.utc).isoformat(),
+    }
+    if args.report_file:
+        body["report"] = Path(args.report_file).read_text(encoding="utf-8")
+    if args.error:
+        body["error"] = args.error
+    if args.context_file:
+        body["context_snapshot"] = json.loads(Path(args.context_file).read_text(encoding="utf-8"))
+
+    run_id = None
+    reason = ""
+    if have_creds and not flush_error:
+        from agent_core.hosted_client import HostedClientError, post_run
+
+        try:
+            run_id = post_run(body, api_url=api_url, pat=pat)
+        except HostedClientError as exc:
+            reason = str(exc)
+    elif flush_error:
+        reason = f"spool flush failed ({flush_error})"
+    else:
+        reason = "AGENT_PLATFORM_API_URL / AGENT_PLATFORM_PAT not set"
+
+    if run_id is not None:
+        # Mirrors instrumentation.RUN_ID_MARKER_PREFIX so the skill can cite the run.
+        print(f"AGENT_PLATFORM_RUN_ID:{run_id}")
+        return 0
+
+    dropped = _append_spool(body)
+    if pat:
+        msg = (
+            f"run not reported ({reason}); spooled to ~/.agent-platform/spool/runs.jsonl, "
+            "will retry on the next agent-cli report-run"
+        )
+        if dropped:
+            msg += f" — spool cap reached, dropped {dropped} oldest record(s)"
+        print(msg, file=sys.stderr)
+    return 0
+
+
+def _flush_baseline_spool(api_url: str, pat: str) -> Tuple[int, int, str]:
+    """POST every spooled baseline section oldest-first (sibling of `_flush_spool`).
+    Stop at the first failure, keeping that record and all after it."""
+    from agent_core.hosted_client import HostedClientError, post_baseline_section
+
+    lines = _spool_lines(BASELINE_SPOOL_PATH)
+    if not lines:
+        return 0, 0, ""
+
+    flushed = 0
+    error = ""
+    for line in lines:
+        try:
+            body = json.loads(line)
+        except ValueError:
+            flushed += 1  # drop an unparseable line rather than wedge the spool forever
+            continue
+        try:
+            post_baseline_section(body, api_url=api_url, pat=pat)
+        except HostedClientError as exc:
+            error = str(exc)
+            break
+        flushed += 1
+
+    remainder = lines[flushed:]
+    _write_spool(remainder, BASELINE_SPOOL_PATH)
+    return flushed, len(remainder), error
+
+
+def cmd_report_baseline(args: argparse.Namespace) -> int:
+    """Report one derived arc42 baseline section to the hosted backend (unit D1,
+    ADR 0047 — sibling of `agent-cli report-run`). Fail-open: the ONLY non-zero exit is a
+    usage error. A rejected PAT, an unreachable host, a 5xx, a timeout — all append the
+    record to ~/.agent-platform/spool/baseline.jsonl and exit 0. Reads
+    AGENT_PLATFORM_API_URL and AGENT_PLATFORM_PAT; both unset ⇒ spool silently. Every
+    invocation flushes the spool oldest-first before posting."""
+    api_url = os.environ.get("AGENT_PLATFORM_API_URL")
+    pat = os.environ.get("AGENT_PLATFORM_PAT")
+    have_creds = bool(api_url and pat)
+
+    flush_error = ""
+    if have_creds:
+        flushed, pending, flush_error = _flush_baseline_spool(api_url, pat)
+        if flushed or pending:
+            print(f"flushed {flushed} spooled section(s); {pending} still pending")
+
+    if getattr(args, "flush_only", False):
+        return 0
+
+    text = args.text
+    if args.text_file:
+        text = Path(args.text_file).read_text(encoding="utf-8")
+
+    missing = [
+        name
+        for name, val in (
+            ("--repo-connection-id", args.repo_connection_id),
+            ("--arc42-section", args.arc42_section),
+            ("--text/--text-file", text),
+        )
+        if not val
+    ]
+    if missing:
+        print(
+            f"report-baseline: the following arguments are required: {', '.join(missing)}",
+            file=sys.stderr,
+        )
+        return 2
+
+    body: dict = {
+        "repo_connection_id": args.repo_connection_id,
+        "arc42_section": args.arc42_section,
+        "text": text,
+    }
+    if args.produced_by:
+        body["produced_by"] = args.produced_by
+    if getattr(args, "input_digest", None):
+        body["input_digest"] = args.input_digest
+
+    result = _post_or_spool_baseline(body, api_url=api_url, pat=pat, flush_error=flush_error)
+    if result is not None:
+        print(
+            f"baseline section {result.get('arc42_section')} "
+            f"v{result.get('version')} ({result.get('status')})"
+        )
+    return 0
+
+
+def _post_or_spool_baseline(
+    body: dict, *, api_url: Optional[str], pat: Optional[str], flush_error: str = ""
+) -> Optional[dict]:
+    """Fail-open POST of one baseline section to `POST /api/baseline/sections` (unit D1).
+
+    Returns the server's `{arc42_section, version, status}` on success, else `None` after
+    appending `body` to `~/.agent-platform/spool/baseline.jsonl` for the next flush. Never
+    raises for a transport/auth/5xx failure — the spool is the retry mechanism (ADR 0044
+    style). Shared by `agent-cli report-baseline` and `derive_and_report_baseline_section`.
+    """
+    have_creds = bool(api_url and pat)
+    reason = ""
+    if have_creds and not flush_error:
+        from agent_core.hosted_client import HostedClientError, post_baseline_section
+
+        try:
+            return post_baseline_section(body, api_url=api_url, pat=pat)
+        except HostedClientError as exc:
+            reason = str(exc)
+    elif flush_error:
+        reason = f"spool flush failed ({flush_error})"
+    else:
+        reason = "AGENT_PLATFORM_API_URL / AGENT_PLATFORM_PAT not set"
+
+    dropped = _append_spool(body, BASELINE_SPOOL_PATH)
+    if pat:
+        msg = (
+            f"baseline section not reported ({reason}); spooled to "
+            "~/.agent-platform/spool/baseline.jsonl, will retry on the next "
+            "agent-cli report-baseline"
+        )
+        if dropped:
+            msg += f" — spool cap reached, dropped {dropped} oldest record(s)"
+        print(msg, file=sys.stderr)
+    return None
+
+
+def derive_and_report_baseline_section(
+    section: str,
+    input_doc: dict,
+    *,
+    llm_client,
+    repo_connection_id: str,
+    produced_by: Optional[str] = None,
+) -> dict:
+    """Input-gated draft-and-report of one arc42 baseline section (unit D1, ADR 0048).
+
+    1. compute `input_digest` from `input_doc` + the section's `prompt_version`
+    2. if the backend already holds that digest for this section → **skip** (no LLM call,
+       no POST) and return `{"arc42_section", "input_digest", "skipped": True}`
+    3. otherwise draft the prose with `BaselineDeriver(llm_client)` and report it through
+       the same fail-open spool path `agent-cli report-baseline` uses
+
+    A digest-GET transport failure is treated as "proceed to draft" (fail-open). Callers:
+    `cmd_onboard_repo` (01/03/12) and `cmd_open_dossier` (11/10).
+    """
+    from agent_core.baseline_deriver import (
+        BaselineDeriver,
+        PRODUCED_BY,
+        compute_input_digest,
+        load_section_prompt,
+    )
+    from agent_core.hosted_client import HostedClientError, get_baseline_section_digest
+
+    _sys, _user, prompt_version = load_section_prompt(section)
+    digest = compute_input_digest(section, input_doc, prompt_version)
+
+    api_url = os.environ.get("AGENT_PLATFORM_API_URL")
+    pat = os.environ.get("AGENT_PLATFORM_PAT")
+
+    if api_url and pat:
+        try:
+            stored = get_baseline_section_digest(
+                api_url=api_url, pat=pat,
+                repo_connection_id=repo_connection_id, arc42_section=section,
+            )
+            if stored is not None and stored == digest:
+                return {"arc42_section": section, "input_digest": digest, "skipped": True}
+        except HostedClientError:
+            pass  # fail-open: draft anyway
+
+    text = BaselineDeriver(llm_client).derive(section, input_doc)
+
+    body = {
+        "repo_connection_id": repo_connection_id,
+        "arc42_section": section,
+        "text": text,
+        "produced_by": produced_by or PRODUCED_BY.get(section),
+        "input_digest": digest,
+    }
+
+    flushed_error = ""
+    if api_url and pat:
+        _f, _p, flushed_error = _flush_baseline_spool(api_url, pat)
+    result = _post_or_spool_baseline(body, api_url=api_url, pat=pat, flush_error=flushed_error)
+    if result is None:
+        return {"arc42_section": section, "input_digest": digest, "spooled": True}
+    return {**result, "input_digest": digest, "skipped": False}
+
+
+def _read_first_file(root: Path, rel_paths: list) -> str:
+    for rel in rel_paths:
+        p = root / rel
+        if p.is_file():
+            try:
+                return p.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+    return ""
+
+
+def _derive_onboarding_baseline_sections(
+    clone_dir: Path, codebase_map: dict, repo_connection_id: str
+) -> dict:
+    """Onboarding's baseline-derivation step (unit D1, `tasks/01` step 6a / ADR 0048 §4).
+
+    Draws arc42 sections 01/03/12 through the input-gated `BaselineDeriver`. **Raises**
+    when no LLM credentials are configured — onboarding is expected to run a real model,
+    and a "successful" onboard with a silently empty baseline is the worse state
+    (Verified Decision D11), matching `cmd_open_dossier`'s section-11 hard-fail.
+    """
+    from agent_core.baseline_deriver import assemble_input_document
+
+    config = load_config(clone_dir, agent="baseline_deriver")
+    if not config_has_credentials(config):
+        raise RuntimeError(
+            "LLM API key not found in environment or config files — onboarding requires a "
+            "model to derive the baseline (ADR 0048 §4)"
+        )
+    llm_client = build_llm_client(config)
+
+    product_rules_text = _read_first_file(
+        clone_dir, ["constitution/product/product-rules.md"]
+    )
+    readme_text = _read_first_file(
+        clone_dir, ["README.md", "README.rst", "README.txt", "README", "readme.md"]
+    )
+
+    # Product Understanding is deterministic (no LLM call); with no modified files it
+    # drafts a whole-repo structured context. Best-effort — a failure here must not block
+    # derivation, which leans mainly on product-rules / README / the codebase map.
+    product_understanding = None
+    try:
+        pu_context = ContextBus(
+            git_diff="", modified_files=[], metadata={"repo_root": str(clone_dir)}
+        )
+        ProductUnderstandingAgent().execute(pu_context)
+        if pu_context.product_understanding is not None:
+            product_understanding = pu_context.product_understanding.model_dump()
+    except Exception as exc:  # noqa: BLE001 - best-effort structured input only
+        logger.warning("Product Understanding skipped during baseline derivation: %s", exc)
+
+    sections: dict = {}
+    for section in ("01", "03", "12"):
+        doc = assemble_input_document(
+            section,
+            product_understanding=product_understanding,
+            product_rules_text=product_rules_text,
+            readme_text=readme_text,
+            codebase_map=codebase_map,
+        )
+        outcome = derive_and_report_baseline_section(
+            section, doc, llm_client=llm_client, repo_connection_id=repo_connection_id
+        )
+        if outcome.get("skipped"):
+            sections[section] = "skipped"
+        elif outcome.get("spooled"):
+            sections[section] = "spooled"
+        else:
+            sections[section] = f"v{outcome.get('version')}"
+    return {"sections": sections}
+
+
+def cmd_propose_guardrail(args: argparse.Namespace) -> int:
+    """Deterministic guardrail-approval step (no LLM call) — persists a candidate
+    constitution rule authored elsewhere (natively, by a Claude Code incident-learning
+    skill session reasoning about an RCA) as a `policy_guardrail` approval. Mirrors
+    apply-patch: this agent never derives the rule itself, incident_learning.py stays
+    deterministic (phase-3/01), and the RCA narrative that produced this rule is not a
+    separate report artifact (phase-3/05 Task 01 Step 3 correction, 2026-08-24)."""
+    repo_root = Path(args.repo_path).resolve()
+    candidate = PolicyGuardrailCandidate(
+        category=args.category,
+        rule_text=args.rule_text,
+        source_incident=args.source_incident,
+        implicated_files=args.implicated_files or [],
+        rationale=args.rationale or "",
+        repo_root=str(repo_root),
+        rules_path=args.rules_path,
+    )
+
+    run_record = start_run_record(
+        tenant_id="local",
+        repo=repo_root.name,
+        pr_number=0,
+        action="propose-guardrail",
+        initiated_by=_resolve_initiated_by(args, repo_root),
+    )
+    conn = monitoring_db.get_connection()
+    try:
+        approval_id = monitoring_db.create_guardrail_approval(
+            conn, run_record.run_id, candidate.model_dump_json()
+        )
+        from agent_monitoring.notifications import notify_approval_created
+
+        notify_approval_created(
+            "policy_guardrail",
+            run_record.run_id,
+            conn=conn,
+            org_id=run_record.tenant_id,
+            approval_id=approval_id,
+        )
+    finally:
+        conn.close()
+
+    finish_run_record(
+        run_record.run_id,
+        status="pending_approval",
+        context=ContextBus(metadata={"repo_root": str(repo_root), "guardrail_candidate": candidate.model_dump()}),
+    )
+    print(json.dumps({"approval_id": approval_id, "run_id": run_record.run_id}, indent=2))
+    return 0
+
+
+def cmd_sync_docs(args: argparse.Namespace) -> int:
+    """Sync Confluence/Notion pages into local markdown under constitution/docs/ — a
+    one-time/on-demand pull, not a live query on every agent run. Matches the wedge's
+    local-first architecture: ProductUnderstandingAgent already only reads local files
+    (codebase-map.json, product-rules.md), and now also lists constitution/docs/*.md."""
+    repo_root = Path(args.repo_path).resolve()
+    output_dir = Path(args.output_dir)
+    if not output_dir.is_absolute():
+        output_dir = repo_root / output_dir
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    written: List[Path] = []
+
+    if args.source == "confluence":
+        from agent_core.integrations.confluence import confluence_client_from_env, page_to_markdown_doc
+
+        client = confluence_client_from_env()
+        if not client:
+            print(
+                "Error: set CONFLUENCE_BASE_URL, CONFLUENCE_EMAIL, and CONFLUENCE_API_TOKEN.",
+                file=sys.stderr,
+            )
+            return 1
+        if args.page_id:
+            pages = [client.get_page(pid) for pid in args.page_id]
+        elif args.space_key:
+            pages = [client.get_page(p["id"]) for p in client.list_space_pages(args.space_key, limit=args.limit)]
+        else:
+            print("Error: --page-id or --space-key is required for --source confluence", file=sys.stderr)
+            return 1
+        for page in pages:
+            doc = page_to_markdown_doc(page, client.base_url)
+            path = output_dir / f"confluence-{page.get('id')}.md"
+            path.write_text(doc, encoding="utf-8")
+            written.append(path)
+
+    elif args.source == "notion":
+        from agent_core.integrations.notion import blocks_to_markdown, notion_client_from_env, page_to_markdown_doc
+
+        client = notion_client_from_env()
+        if not client:
+            print("Error: set NOTION_API_KEY.", file=sys.stderr)
+            return 1
+        if not args.page_id:
+            print("Error: --page-id is required for --source notion", file=sys.stderr)
+            return 1
+        for page_id in args.page_id:
+            page = client.get_page(page_id)
+            body_md = blocks_to_markdown(client.get_block_children(page_id))
+            doc = page_to_markdown_doc(page, body_md)
+            path = output_dir / f"notion-{page_id}.md"
+            path.write_text(doc, encoding="utf-8")
+            written.append(path)
+
+    else:
+        print(f"Error: unknown --source {args.source!r} (expected confluence or notion)", file=sys.stderr)
+        return 1
+
+    for path in written:
+        print(f"Wrote {path}")
+    print(f"\nSynced {len(written)} doc(s) to {output_dir}")
+    return 0
+
+
+def cmd_index_docs(args: argparse.Namespace) -> int:
+    """Build the Docs<->Code Bridge Index (Phase C): parse Markdown headings under
+    constitution/, incidents/, docs/ into sections, resolve which codebase-map.json
+    files each section discusses, and write the result to a small local SQLite bridge
+    table. ProductUnderstandingAgent then uses it to filter synced_docs by relevance to
+    the current diff instead of listing every synced doc unconditionally. No LLM call;
+    re-run any time docs or codebase-map.json change (idempotent — replaces prior
+    entries per doc, not additive)."""
+    from agent_core.context import docs_bridge
+
+    repo_root = Path(args.repo_path).resolve()
+    db_path = Path(args.db_path) if args.db_path else None
+    if db_path and not db_path.is_absolute():
+        db_path = repo_root / db_path
+
+    stats = docs_bridge.build_index(repo_root, db_path=db_path)
+    resolved_path = docs_bridge.resolve_db_path(repo_root, db_path)
+    print(
+        f"Indexed {stats['docs_indexed']} doc(s), {stats['sections_indexed']} section(s), "
+        f"{stats['mentions_indexed']} file mention(s) -> {resolved_path}"
+    )
+    return 0
+
+
+def cmd_materialize_session_digests(args: argparse.Namespace) -> int:
+    """Project closed sessions' digests (Phase D spec 09) onto
+    `<repo>/session-digests/*.md` and re-index the bridge with that root included, so
+    Product Understanding can retrieve them (D2/D5, Verified Decisions). Does not change
+    `docs_bridge.DEFAULT_DOC_ROOTS` — the extra root is passed explicitly here only,
+    per the task's own invariant that other `build_index()` callers stay unaffected."""
+    from agent_core.context import docs_bridge
+
+    repo_root = Path(args.repo_path).resolve()
+    db_path = Path(args.db_path) if args.db_path else None
+    if db_path and not db_path.is_absolute():
+        db_path = repo_root / db_path
+
+    conn = monitoring_db.get_connection()
+    try:
+        sessions = monitoring_db.list_org_sessions_with_digests(conn, args.org_id)
+    finally:
+        conn.close()
+
+    written = docs_bridge.materialize_session_digests(repo_root, sessions)
+    stats = docs_bridge.build_index(
+        repo_root, doc_roots=docs_bridge.DEFAULT_DOC_ROOTS + ("session-digests",), db_path=db_path
+    )
+    print(
+        f"Materialized {written} session digest(s) -> {repo_root / 'session-digests'}; "
+        f"indexed {stats['docs_indexed']} doc(s), {stats['sections_indexed']} section(s)"
+    )
+    return 0
+
+
+def cmd_write_session_digest(args: argparse.Namespace) -> int:
+    """Stage 2 of the two-stage session digest (Phase D spec 09 task 03, D9 / ADR 0049).
+    Async job enqueued by the dossier-close path. Assembles a deterministic input
+    document from the session's linked runs + bound dossier, computes its input digest,
+    and **no-ops on a stored-digest match** — an unchanged re-run makes zero LLM calls.
+    Otherwise it re-drafts the four narrative sections with an `LLMClient`, keeps the
+    deterministic frontmatter, re-materialises, and stores the new input digest.
+
+    Fail-open (unlike `cmd_onboard_repo`'s hard-fail): no LLM credentials, an LLM error,
+    or an ingest failure all log and exit 0 — the Stage-1 deterministic digest stands. A
+    dossier close must never be held hostage to this job."""
+    from agent_core.agents import session_digest as sd
+    from agent_core.context import docs_bridge
+
+    org_id = args.org_id
+    session_id = args.session_id
+    repo_path = args.repo_path or os.environ.get("AGENT_REPO_ROOT")
+
+    conn = monitoring_db.get_connection()
+    try:
+        session = monitoring_db.get_session(conn, org_id, session_id)
+        if not session:
+            print(f"session {session_id} not found for org {org_id}", file=sys.stderr)
+            return 0
+        runs = monitoring_db.list_session_runs(conn, session_id)
+        context_jsons = [monitoring_db.get_context_snapshot(conn, r["run_id"]) for r in runs]
+        dossier = (
+            monitoring_db.get_dossier(conn, org_id, session["dossier_id"])
+            if session.get("dossier_id") else None
+        )
+        closing_resolved_by = None
+        if dossier and dossier.get("primary_run_id"):
+            fs = [
+                a for a in monitoring_db.list_approvals(conn, org_id)
+                if a["run_id"] == dossier["primary_run_id"]
+                and a["type"] == "feature_scope" and a["status"] == "approved"
+            ]
+            if fs:
+                closing_resolved_by = fs[-1].get("resolved_by")
+
+        input_document = sd.assemble_session_input_document(
+            session, runs, context_jsons, dossier=dossier,
+            closing_gate_resolved_by=closing_resolved_by,
+        )
+        _system, _user, prompt_version = sd.load_session_digest_prompt()
+        computed = sd.compute_session_input_digest(input_document, prompt_version)
+
+        if session.get("input_digest") == computed:
+            print("write-session-digest: input unchanged; skipping (no LLM call)")
+            return 0
+
+        config = load_config(Path(repo_path) if repo_path else Path("."), agent="session_digest")
+        if not config_has_credentials(config):
+            print("write-session-digest: no LLM configured; keeping the deterministic digest")
+            return 0
+
+        try:
+            draft = sd.SessionDigestDeriver(build_llm_client(config)).derive(input_document)
+            new_markdown = sd.splice_llm_body(session["digest_markdown"], draft)
+            monitoring_db.save_session_digest(
+                conn, session_id, new_markdown,
+                digest_path=session.get("digest_path"),
+                expires_at=session.get("expires_at"),
+            )
+            monitoring_db.set_session_input_digest(conn, session_id, computed)
+            sessions = monitoring_db.list_org_sessions_with_digests(conn, org_id)
+        except Exception as exc:  # fail-open
+            print(f"write-session-digest: draft/ingest failed ({exc}); Stage-1 digest stands", file=sys.stderr)
+            return 0
+    finally:
+        conn.close()
+
+    if repo_path:
+        try:
+            docs_bridge.materialize_session_digests(Path(repo_path).resolve(), sessions)
+            docs_bridge.build_index(
+                Path(repo_path).resolve(),
+                doc_roots=docs_bridge.DEFAULT_DOC_ROOTS + (docs_bridge.SESSION_DIGESTS_ROOT,),
+            )
+        except Exception as exc:  # fail-open
+            print(f"write-session-digest: re-index failed ({exc}); digest saved, index stale", file=sys.stderr)
+    print(f"write-session-digest: re-drafted digest for session {session_id}")
+    return 0
+
+
+def cmd_eval(args: argparse.Namespace) -> int:
+    """Replay fixture diffs through Change Impact Analysis and diff against saved-good output."""
+    from agent_core.eval_harness import format_results, run_eval
+
+    cases_dir = Path(args.cases_dir)
+    repo_root = Path(".").resolve()
+    llm_client = build_llm_client(load_config(repo_root, agent="change_impact"))
+
+    results = run_eval(cases_dir, llm_client)
+    if not results:
+        print(f"No eval cases found under {cases_dir}")
+        return 0
+
+    print(format_results(results))
+    return 0 if all(r.passed for r in results) else 1
+
+
+def cmd_enqueue(args: argparse.Namespace) -> int:
+    """Submit a job to the Orchestrator v1 queue (agent_core/orchestrator.py) — doesn't
+    require `agent-cli serve` (or `agent-cli worker`) to be running yet to *submit*; the
+    job just sits 'queued' in agent_monitoring's store until a worker picks it up."""
+    from agent_core.orchestrator import enqueue_job
+
+    job_id = enqueue_job(
+        action=args.action,
+        argv=args.argv,
+        org_id=args.tenant_id,
+        priority=args.priority,
+        timeout_seconds=args.timeout_seconds,
+    )
+    print(f"Enqueued job {job_id} (action={args.action}, tenant_id={args.tenant_id})")
+    print("Run `agent-cli worker` (headless) or `agent-cli serve` (also runs a worker pool) to execute it.")
+    return 0
+
+
+def cmd_jobs(args: argparse.Namespace) -> int:
+    """List/inspect/pause/resume/cancel jobs in the Orchestrator v1 queue."""
+    conn = monitoring_db.get_connection()
+    try:
+        if args.jobs_action == "list":
+            jobs = monitoring_db.list_jobs(conn, args.tenant_id, status=args.status)
+            if not jobs:
+                print("No jobs match.")
+                return 0
+            for job in jobs:
+                print(
+                    f"{job['job_id']}  {job['status']:<16} {job['action']:<10} "
+                    f"tenant={job['tenant_id']:<12} submitted={job['submitted_at']}"
+                )
+            return 0
+
+        job_id = args.job_id
+        if args.jobs_action == "show":
+            job = monitoring_db.get_job(conn, args.tenant_id, job_id)
+            if not job:
+                print(f"Job {job_id} not found.", file=sys.stderr)
+                return 1
+            print(json.dumps(job, indent=2))
+            return 0
+        if args.jobs_action == "pause":
+            ok = monitoring_db.pause_job(conn, args.tenant_id, job_id)
+        elif args.jobs_action == "resume":
+            ok = monitoring_db.resume_job(conn, args.tenant_id, job_id)
+        elif args.jobs_action == "cancel":
+            result = monitoring_db.cancel_job(conn, args.tenant_id, job_id)
+            if result is None:
+                print(f"Job {job_id} not found.", file=sys.stderr)
+                return 1
+            print(f"Job {job_id} -> {result}")
+            return 0
+        else:
+            print(f"Unknown jobs subcommand: {args.jobs_action}", file=sys.stderr)
+            return 1
+
+        if not ok:
+            print(f"Job {job_id} could not be {args.jobs_action}d (wrong state — see `agent-cli jobs show {job_id}`).", file=sys.stderr)
+            return 1
+        print(f"Job {job_id} {args.jobs_action}d.")
+        return 0
+    finally:
+        conn.close()
+
+
+def cmd_schedules(args: argparse.Namespace) -> int:
+    """List/inspect/add/remove/enable/disable schedules for the Scheduled Audit Runner
+    (Phase 4 spec 03) — mirrors cmd_jobs's structure. `get_schedule`/`update_schedule`/
+    `delete_schedule` aren't tenant-scoped at the query layer (unlike `get_job`), so
+    `show`/`remove`/`enable`/`disable` take a bare schedule_id, same as this CLI already
+    trusts a local operator with full DB access for other unscoped local admin actions."""
+    conn = monitoring_db.get_connection()
+    try:
+        if args.schedules_action == "list":
+            enabled = True if args.enabled_only else None
+            schedules = monitoring_db.list_schedules(conn, tenant_id=args.tenant_id, enabled=enabled)
+            if not schedules:
+                print("No schedules match.")
+                return 0
+            for s in schedules:
+                state = "enabled" if s["enabled"] else "disabled"
+                print(
+                    f"{s['schedule_id']}  {state:<8} {s['cron']:<14} {s['action']:<10} "
+                    f"tenant={s['tenant_id']:<12} name={s['name']}"
+                )
+            return 0
+
+        if args.schedules_action == "add":
+            from croniter import croniter
+
+            if not croniter.is_valid(args.cron):
+                print(f"Invalid cron expression: {args.cron!r}", file=sys.stderr)
+                return 1
+            schedule_id = monitoring_db.create_schedule(
+                conn,
+                args.name,
+                args.cron,
+                args.action,
+                json.dumps({"argv": args.argv}),
+                tenant_id=args.tenant_id,
+                overlap_policy=args.overlap_policy,
+                timeout_seconds=args.timeout_seconds,
+            )
+            if args.disabled:
+                monitoring_db.update_schedule(conn, schedule_id, enabled=False)
+            print(f"Created schedule {schedule_id} (cron={args.cron!r}, action={args.action}, tenant_id={args.tenant_id})")
+            return 0
+
+        schedule_id = args.schedule_id
+        schedule = monitoring_db.get_schedule(conn, schedule_id)
+        if not schedule:
+            print(f"Schedule {schedule_id} not found.", file=sys.stderr)
+            return 1
+
+        if args.schedules_action == "show":
+            print(json.dumps(schedule, indent=2))
+            return 0
+        if args.schedules_action == "remove":
+            monitoring_db.delete_schedule(conn, schedule_id)
+            print(f"Schedule {schedule_id} removed.")
+            return 0
+        if args.schedules_action == "enable":
+            monitoring_db.update_schedule(conn, schedule_id, enabled=True)
+            print(f"Schedule {schedule_id} enabled.")
+            return 0
+        if args.schedules_action == "disable":
+            monitoring_db.update_schedule(conn, schedule_id, enabled=False)
+            print(f"Schedule {schedule_id} disabled.")
+            return 0
+
+        print(f"Unknown schedules subcommand: {args.schedules_action}", file=sys.stderr)
+        return 1
+    finally:
+        conn.close()
+
+
+def cmd_worker(args: argparse.Namespace) -> int:
+    """Run the Orchestrator v1 job dispatcher headlessly (no HTTP API) — polls
+    agent_monitoring's `jobs` table and executes eligible ones as `agent-cli` subprocesses.
+    `agent-cli serve` already runs this same pool inside its own process; use this
+    command instead when you want the worker without the monitoring UI/API listening.
+    Also starts the Scheduled Audit Runner's `SchedulerLoop` (Phase 4 spec 03) as a
+    background thread alongside it, unless `--no-scheduler` is passed — `agent-cli serve`
+    runs both the same way, via its FastAPI lifespan."""
+    from agent_core.orchestrator import JobWorkerPool
+
+    pool = JobWorkerPool(
+        max_workers=args.max_workers,
+        max_per_tenant=args.max_per_tenant,
+        agent_cli_command=args.agent_cli_command,
+    )
+
+    scheduler_loop = None
+    if not args.no_scheduler:
+        from agent_core.scheduler import SchedulerLoop
+
+        scheduler_loop = SchedulerLoop()
+        scheduler_loop.start()
+
+    print(f"Starting job worker pool (max_workers={args.max_workers}, max_per_tenant={args.max_per_tenant})... Ctrl-C to stop.")
+    try:
+        pool.run_forever()
+    except KeyboardInterrupt:
+        print("\nStopping.")
+    finally:
+        if scheduler_loop:
+            scheduler_loop.stop()
+    return 0
+
+
+def cmd_serve(args: argparse.Namespace) -> int:
+    """Launch the local Agent Monitoring Platform UI/API (run history, approval inbox)."""
+    try:
+        import uvicorn
+    except ImportError:
+        print(
+            "Error: the monitoring UI needs extra dependencies. Install with:\n"
+            "  uv sync --extra monitoring",
+            file=sys.stderr,
+        )
+        return 1
+
+    from agent_monitoring.api import SPA_DIST_DIR, create_app
+
+    app = create_app()
+    print(f"Serving Agent Monitoring Platform at http://127.0.0.1:{args.port}")
+    if SPA_DIST_DIR.is_dir():
+        print(f"React SPA (Phase B v1.5) also available at http://127.0.0.1:{args.port}/app")
+    else:
+        print(
+            "React SPA not built yet — run `npm install && npm run build` in "
+            "agent_monitoring/frontend/ to also serve it at /app (optional; the / UI below works either way)."
+        )
+    uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="info")
+    return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Central Agent Platform CLI",
+        epilog=(
+            "Phase 0 entry points:\n"
+            "  review  — offline PR review from a PR link\n"
+            "  deploy  — onboard a repo from a GitHub URL\n"
+            "  impact  — change impact on a local checkout (CI mode)\n"
+            "  correct — propose a safeguard PR when a diff hits a past incident"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    subparsers = parser.add_subparsers(dest="command", required=True)
+
+    review_parser = subparsers.add_parser("review", help="Offline PR review from a GitHub PR link")
+    review_parser.add_argument("--pr-url", required=True, help="GitHub PR URL, e.g. https://github.com/org/repo/pull/42")
+    review_parser.add_argument("--repo-path", help="Local clone path (for codebase-map.json and product-rules.md)")
+    review_parser.add_argument("--output", default="pr-review-report.md", help="Output report file path")
+    review_parser.add_argument("--dry-run", action="store_true", help="Fetch PR and build context only; no LLM call")
+    review_parser.add_argument(
+        "--initiated-by", help="Actor who started this run (set by the job orchestrator; falls back to git user.email when absent)"
+    )
+    review_parser.set_defaults(func=cmd_review)
+
+    deploy_parser = subparsers.add_parser("deploy", help="Deploy/onboard a repository from a GitHub URL")
+    deploy_parser.add_argument("--repo-url", required=True, help="GitHub repository URL, e.g. https://github.com/dotnet/eShop")
+    deploy_parser.add_argument("--clone-dir", help="Custom local clone directory")
+    deploy_parser.add_argument("--scan-root", default="src", help="Scan root inside the repository")
+    deploy_parser.add_argument("--dry-run", action="store_true", help="Print planned steps only")
+    deploy_parser.set_defaults(func=cmd_deploy)
+
+    onboard_repo_parser = subparsers.add_parser(
+        "onboard-repo",
+        help="Ephemeral repo onboarding: plain clone, isolated-storage index, no durable copy (phase-d/06)",
+    )
+    onboard_repo_parser.add_argument("--repo-url", required=True, help="Repository URL, e.g. https://github.com/org/repo")
+    onboard_repo_parser.add_argument("--scan-root", default="src", help="Scan root inside the repository")
+    onboard_repo_parser.add_argument(
+        "--org-id", help="Org owning the repo connection (job-queue invocation only — persists per-step checklist state)"
+    )
+    onboard_repo_parser.add_argument(
+        "--connection-id", help="repo_connections.id to persist checklist state onto (job-queue invocation only)"
+    )
+    onboard_repo_parser.add_argument(
+        "--initiated-by", help="Actor who started this run (set by the job orchestrator)"
+    )
+    onboard_repo_parser.set_defaults(func=cmd_onboard_repo)
+
+    open_dossier_parser = subparsers.add_parser(
+        "open-dossier",
+        help="Open a Feature Dossier: sequence Product Understanding / Change Impact / Incident Learning against an ephemeral clone (phase-d/06 task 02)",
+    )
+    open_dossier_parser.add_argument("--repo-url", required=True, help="Repository URL, e.g. https://github.com/org/repo")
+    open_dossier_parser.add_argument("--scan-root", default="src", help="Scan root inside the repository")
+    open_dossier_parser.add_argument("--org-id", required=True, help="Org owning the dossier")
+    open_dossier_parser.add_argument("--dossier-id", required=True, help="dossiers.id to persist section state onto")
+    open_dossier_parser.add_argument("--pr-url", help="GitHub PR URL to evidence sections 11/10 against (optional)")
+    open_dossier_parser.add_argument(
+        "--initiated-by", help="Actor who started this run (set by the job orchestrator)"
+    )
+    open_dossier_parser.set_defaults(func=cmd_open_dossier)
+
+    impact_parser = subparsers.add_parser("impact", help="Change impact analysis on a local checkout (CI mode)")
+    impact_parser.add_argument("--local", action="store_true", help="Local mode (diff vs HEAD)")
+    impact_parser.add_argument("--base", default="main", help="Base branch on your fork (PR target)")
+    impact_parser.add_argument(
+        "--head",
+        help="Head branch to analyze vs --base (e.g. test/breaking-change). Use when still on main.",
+    )
+    impact_parser.add_argument(
+        "--pr",
+        type=int,
+        metavar="NUMBER",
+        help="Analyze an open PR on this fork via gh (e.g. --pr 3)",
+    )
+    impact_parser.add_argument("--dry-run", action="store_true", help="Dry run mode (no LLM call)")
+    impact_parser.add_argument("--repo-path", default=".", help="Path to target repository")
+    impact_parser.add_argument("--output", default="impact-report.md", help="Output report file path")
+    impact_parser.add_argument(
+        "--detection-mode",
+        choices=["coverage", "precision"],
+        help="Prefer Coverage (flag borderline cases) or Prefer Precision (only flag clear-evidence "
+        "breaking changes). Omit for the default balanced behavior.",
+    )
+    impact_parser.add_argument(
+        "--initiated-by", help="Actor who started this run (set by the job orchestrator; falls back to git user.email when absent)"
+    )
+    impact_parser.set_defaults(func=cmd_impact)
+
+    impact_pr_parser = subparsers.add_parser(
+        "impact-pr",
+        help="Model B hosted-webhook Change Impact Analysis for one PR (job-queue subprocess, ADR 0026)",
+    )
+    impact_pr_parser.add_argument("--repo-full-name", required=True, help="owner/repo")
+    impact_pr_parser.add_argument("--pr", type=int, required=True, metavar="NUMBER", help="PR number")
+    impact_pr_parser.add_argument("--action", default="opened", help="GitHub PR action that triggered this run")
+    impact_pr_parser.add_argument("--tenant-id", required=True, help="Model B tenant registry tenant_id")
+    impact_pr_parser.add_argument(
+        "--initiated-by", help="Actor who started this run (set by the job orchestrator)"
+    )
+    impact_pr_parser.set_defaults(func=cmd_impact_pr)
+
+    audit_parser = subparsers.add_parser(
+        "audit", help="Compliance & Architecture Audit: deterministic keystone pass + LLM narration (Phase 4 spec 01)"
+    )
+    audit_parser.add_argument("--repo-path", default=".", help="Path to target repository")
+    audit_parser.add_argument("--kind", default="compliance", help="Audit kind, e.g. 'compliance' (default)")
+    audit_parser.add_argument("--dry-run", action="store_true", help="Run the deterministic pass only (no LLM call, no persistence)")
+    audit_parser.add_argument(
+        "--initiated-by", help="Actor who started this run (set by the job orchestrator; falls back to git user.email when absent)"
+    )
+    audit_parser.set_defaults(func=cmd_audit)
+
+    infra_audit_parser = subparsers.add_parser(
+        "infra-audit",
+        help="Infra & Messaging Digest, template-only slice: parse Bicep templates into declared resources (Phase 4 spec 02)",
+    )
+    infra_audit_parser.add_argument("--repo-path", default=".", help="Path to target repository")
+    infra_audit_parser.add_argument("--dry-run", action="store_true", help="Print findings only, no persistence")
+    infra_audit_parser.add_argument(
+        "--live",
+        action="store_true",
+        help="Also query live Azure resources and report presence/absence drift (Task 02; needs "
+        "--subscription-id/--resource-group and Azure credentials — crosses the credential boundary)",
+    )
+    infra_audit_parser.add_argument("--subscription-id", help="Azure subscription id (required with --live)")
+    infra_audit_parser.add_argument("--resource-group", help="Azure resource group (required with --live)")
+    infra_audit_parser.add_argument(
+        "--key-vault-uri", help="Azure Key Vault URI to resolve azure-client-secret from (optional with --live)"
+    )
+    infra_audit_parser.add_argument(
+        "--initiated-by", help="Actor who started this run (set by the job orchestrator; falls back to git user.email when absent)"
+    )
+    infra_audit_parser.set_defaults(func=cmd_infra_audit)
+
+    correct_parser = subparsers.add_parser(
+        "correct", help="Propose a safeguard PR when a diff is flagged against a past incident"
+    )
+    correct_parser.add_argument("--local", action="store_true", help="Local mode (diff vs HEAD)")
+    correct_parser.add_argument("--base", default="main", help="Base branch on your fork (PR target)")
+    correct_parser.add_argument(
+        "--head",
+        help="Head branch to analyze vs --base (e.g. test/breaking-change). Use when still on main.",
+    )
+    correct_parser.add_argument(
+        "--pr",
+        type=int,
+        metavar="NUMBER",
+        help="Analyze an open PR on this fork via gh (e.g. --pr 3)",
+    )
+    correct_parser.add_argument("--repo-path", default=".", help="Path to target repository")
+    correct_parser.add_argument(
+        "--test-command",
+        nargs="+",
+        help="Sandbox test command to run on the proposed patch before opening a PR "
+        "(required to open a PR; without it the patch is generated but not applied)",
+    )
+    correct_parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Generate and print the proposed patch only; no branch/apply/tests/PR",
+    )
+    correct_parser.add_argument(
+        "--require-patch-approval",
+        action="store_true",
+        help="Pause for human approval before applying/testing the patch, not just before PR "
+        "merge. Creates a pending 'code_correction_patch' item in the approval inbox "
+        "(`agent-cli serve` / /approvals); apply/test/push/PR only runs after it's approved.",
+    )
+    correct_parser.add_argument(
+        "--detection-mode",
+        choices=["coverage", "precision"],
+        help="Prefer Coverage (flag borderline cases) or Prefer Precision (only flag clear-evidence "
+        "breaking changes). Omit for the default balanced behavior.",
+    )
+    correct_parser.add_argument(
+        "--require-patch-approval-if-blast-radius-exceeds",
+        type=int,
+        metavar="N",
+        help="Force --require-patch-approval on for this run if the deterministic blast-radius "
+        "score (related-file count) exceeds N, even if --require-patch-approval wasn't passed.",
+    )
+    correct_parser.add_argument(
+        "--initiated-by", help="Actor who started this run (set by the job orchestrator; falls back to git user.email when absent)"
+    )
+    correct_parser.set_defaults(func=cmd_correct)
+
+    plan_parser = subparsers.add_parser(
+        "plan", help="Feature Planning: turn a plain-language request into a spec + task file"
+    )
+    plan_request_group = plan_parser.add_mutually_exclusive_group(required=True)
+    plan_request_group.add_argument("--request", help="Plain-language feature request, given inline")
+    plan_request_group.add_argument(
+        "--request-file",
+        help="Path to a feature request document (e.g. a PBI/ticket export or a written-out "
+        "spec draft) to read as the feature request instead of a short --request string",
+    )
+    plan_parser.add_argument(
+        "--files", nargs="*", default=[], help="Repo-relative files likely related to this feature (optional, scopes PU context)"
+    )
+    plan_parser.add_argument(
+        "--clarifying-answers", help="Path to a text file with answers to previously asked clarifying questions"
+    )
+    plan_parser.add_argument("--repo-path", default=".", help="Path to target repository")
+    plan_parser.add_argument(
+        "--output-dir", default="feature-plans", help="Directory to write spec.md/task.md into (relative to --repo-path unless absolute)"
+    )
+    plan_parser.add_argument(
+        "--initiated-by", help="Actor who started this run (set by the job orchestrator; falls back to git user.email when absent)"
+    )
+    plan_parser.add_argument(
+        "--ticket-key", help="Ticket key/id this run originated from (ticketing intake, phase-2/03 D3/D6)"
+    )
+    plan_parser.add_argument(
+        "--ticket-url", help="Ticket URL — required alongside --ticket-key to write the spec back as a comment"
+    )
+    plan_parser.add_argument(
+        "--ticket-provider", choices=["jira", "ado", "linear"], help="Ticketing provider to write the spec back to"
+    )
+    plan_parser.add_argument(
+        "--ticket-thin", action="store_true",
+        help="This ticket was flagged thin (D5) — the write-back comment notes it so a PM knows to double-check",
+    )
+    plan_parser.set_defaults(func=cmd_plan)
+
+    build_parser = subparsers.add_parser(
+        "build", help="Feature Build: implement an approved task file as code+tests and open a draft PR"
+    )
+    build_parser.add_argument("--task-file", required=True, help="Path to an approved task file (e.g. feature-plans/task.md)")
+    build_parser.add_argument("--repo-path", default=".", help="Path to target repository")
+    build_parser.add_argument(
+        "--test-command", nargs="+", help="Sandbox test command to run on the implementation before opening a draft PR"
+    )
+    build_parser.add_argument(
+        "--dry-run", action="store_true", help="Generate and print the proposed patch + self-check only; no branch/apply/tests/PR"
+    )
+    build_parser.add_argument(
+        "--no-self-check", action="store_true", help="Skip the Change Impact self-check on the generated diff"
+    )
+    build_parser.add_argument(
+        "--initiated-by", help="Actor who started this run (set by the job orchestrator; falls back to git user.email when absent)"
+    )
+    build_parser.set_defaults(func=cmd_build)
+
+    plan_context_parser = subparsers.add_parser(
+        "plan-context",
+        help="Deterministic Product Understanding context for Feature Planning, as JSON (no LLM call)",
+    )
+    plan_context_parser.add_argument(
+        "--files", nargs="*", default=[], help="Repo-relative files likely related to the feature (optional)"
+    )
+    plan_context_parser.add_argument("--repo-path", default=".", help="Path to target repository")
+    plan_context_parser.add_argument(
+        "--output", help="Write JSON context to this file instead of stdout (relative to --repo-path unless absolute)"
+    )
+    plan_context_parser.set_defaults(func=cmd_plan_context)
+
+    context_parser = subparsers.add_parser(
+        "context",
+        help="Deterministic diff + Product Understanding + Incident Learning context, as JSON (no LLM call)",
+    )
+    context_parser.add_argument("--local", action="store_true", help="Local mode (diff vs HEAD)")
+    context_parser.add_argument("--base", default="main", help="Base branch on your fork (PR target)")
+    context_parser.add_argument(
+        "--head",
+        help="Head branch to analyze vs --base (e.g. test/breaking-change). Use when still on main.",
+    )
+    context_parser.add_argument(
+        "--pr",
+        type=int,
+        metavar="NUMBER",
+        help="Analyze an open PR on this fork via gh (e.g. --pr 3)",
+    )
+    context_parser.add_argument("--repo-path", default=".", help="Path to target repository")
+    context_parser.add_argument(
+        "--output", help="Write JSON context to this file instead of stdout (relative to --repo-path unless absolute)"
+    )
+    context_parser.set_defaults(func=cmd_context)
+
+    apply_patch_parser = subparsers.add_parser(
+        "apply-patch",
+        help="Apply a patch on a new branch, run a test command, and open a PR if it passes (no LLM call)",
+    )
+    apply_patch_parser.add_argument("--repo-path", default=".", help="Path to target repository")
+    apply_patch_parser.add_argument("--patch-file", required=True, help="Path to a unified diff file to apply")
+    apply_patch_parser.add_argument(
+        "--test-command", nargs="+", required=True, help="Sandbox test command to run before opening a PR"
+    )
+    apply_patch_parser.add_argument(
+        "--explanation-file", help="Path to a text file explaining the patch (used in the PR body)"
+    )
+    apply_patch_parser.add_argument(
+        "--impact-report-file", help="Path to the Change Impact report text (used in the PR body)"
+    )
+    apply_patch_parser.add_argument(
+        "--incident-titles", help="Comma/semicolon-separated titles of the past incident(s) this patch addresses"
+    )
+    apply_patch_parser.add_argument(
+        "--branch-prefix", default="code-correction", help="Prefix for the generated branch name"
+    )
+    apply_patch_parser.add_argument(
+        "--draft", action="store_true", help="Open the PR as a draft (feature-build uses this; code-correction does not)"
+    )
+    apply_patch_parser.add_argument("--pr-title", help="Override the PR title (default derives from --incident-titles)")
+    apply_patch_parser.add_argument(
+        "--commit-message", help="Override the commit message (default derives from --incident-titles)"
+    )
+    apply_patch_parser.set_defaults(func=cmd_apply_patch)
+
+    report_run_parser = subparsers.add_parser(
+        "report-run",
+        help="Report an already-completed native-skill run to the hosted backend "
+        "(phase-b/13; fail-open + local spool; needs AGENT_PLATFORM_API_URL + AGENT_PLATFORM_PAT)",
+    )
+    report_run_parser.add_argument(
+        "--action",
+        help="change-impact | code-correction | feature-build | incident-learning "
+        "(required unless --flush-only)",
+    )
+    report_run_parser.add_argument(
+        "--repo", help="Repo name (not a path/URL); defaults to the --repo-path directory name"
+    )
+    report_run_parser.add_argument(
+        "--repo-path", default=".",
+        help="Only used to default --repo to the checkout's directory name (no identity is resolved from it)",
+    )
+    report_run_parser.add_argument("--pr", type=int, default=0, help="PR number the run produced (0 if none)")
+    report_run_parser.add_argument(
+        "--status", choices=["succeeded", "failed", "pending_approval"],
+        help="Terminal state only (required unless --flush-only)",
+    )
+    report_run_parser.add_argument(
+        "--started-at",
+        help="ISO 8601 timestamp captured when the skill began (required unless --flush-only)",
+    )
+    report_run_parser.add_argument("--completed-at", help="ISO 8601 timestamp (default: now, UTC)")
+    report_run_parser.add_argument("--report-file", help="Path to the Markdown report the skill wrote")
+    report_run_parser.add_argument("--error", help="Failure detail (present iff --status failed)")
+    report_run_parser.add_argument(
+        "--context-file",
+        help="Path to the agent-cli context / plan-context JSON — sent as context_snapshot",
+    )
+    report_run_parser.add_argument(
+        "--flush-only", action="store_true",
+        help="Attempt a spool flush and post nothing (manual recovery)",
+    )
+    report_run_parser.set_defaults(func=cmd_report_run)
+
+    report_baseline_parser = subparsers.add_parser(
+        "report-baseline",
+        help="Report one derived arc42 baseline section to the hosted backend "
+        "(unit D1, ADR 0047; fail-open + local spool; needs AGENT_PLATFORM_API_URL + AGENT_PLATFORM_PAT)",
+    )
+    report_baseline_parser.add_argument(
+        "--repo-connection-id", help="The hosted repo connection this baseline belongs to (required unless --flush-only)"
+    )
+    report_baseline_parser.add_argument(
+        "--arc42-section", help='arc42 section number, e.g. "01" (required unless --flush-only)'
+    )
+    report_baseline_parser.add_argument("--text", help="The derived section prose (or use --text-file)")
+    report_baseline_parser.add_argument("--text-file", help="Path to a file holding the derived section prose")
+    report_baseline_parser.add_argument("--produced-by", help="Drafting agent(s), e.g. product-understanding")
+    report_baseline_parser.add_argument(
+        "--input-digest",
+        help="sha256(canonical_json(input_document) + prompt_version) — the input-gate (ADR 0048); "
+        "a stored-digest match makes the upsert a no-op",
+    )
+    report_baseline_parser.add_argument(
+        "--flush-only", action="store_true",
+        help="Attempt a spool flush and post nothing (manual recovery)",
+    )
+    report_baseline_parser.set_defaults(func=cmd_report_baseline)
+
+    propose_guardrail_parser = subparsers.add_parser(
+        "propose-guardrail",
+        help="Persist a candidate constitution rule (authored natively by the calling "
+        "session) as a policy_guardrail approval (no LLM call)",
+    )
+    propose_guardrail_parser.add_argument("--repo-path", default=".", help="Path to target repository")
+    propose_guardrail_parser.add_argument(
+        "--category", required=True, choices=["always_do", "ask_first", "never_do"], help="Rule category"
+    )
+    propose_guardrail_parser.add_argument("--rule-text", required=True, help="The rule text itself")
+    propose_guardrail_parser.add_argument(
+        "--source-incident", required=True, help="Path or identifier of the postmortem this rule came from"
+    )
+    propose_guardrail_parser.add_argument(
+        "--implicated-files", nargs="*", default=[], help="Repo-relative files the incident implicated"
+    )
+    propose_guardrail_parser.add_argument("--rationale", help="Why this rule follows from the incident")
+    propose_guardrail_parser.add_argument(
+        "--rules-path",
+        default="constitution/product/product-rules.md",
+        help="Path (relative to --repo-path) of the rules file to append to on approval",
+    )
+    propose_guardrail_parser.set_defaults(func=cmd_propose_guardrail)
+
+    sync_docs_parser = subparsers.add_parser(
+        "sync-docs",
+        help="Sync Confluence/Notion pages into local markdown (constitution/docs/) for Product Understanding to read",
+    )
+    sync_docs_parser.add_argument("--source", required=True, choices=["confluence", "notion"])
+    sync_docs_parser.add_argument("--page-id", nargs="+", help="Page ID(s) to sync")
+    sync_docs_parser.add_argument(
+        "--space-key", help="Confluence space key to sync all pages from (confluence only, ignored for notion)"
+    )
+    sync_docs_parser.add_argument("--limit", type=int, default=50, help="Max pages when using --space-key")
+    sync_docs_parser.add_argument("--repo-path", default=".", help="Repo root --output-dir is relative to")
+    sync_docs_parser.add_argument(
+        "--output-dir", default="constitution/docs", help="Where to write synced markdown files"
+    )
+    sync_docs_parser.set_defaults(func=cmd_sync_docs)
+
+    index_docs_parser = subparsers.add_parser(
+        "index-docs",
+        help="Build the Docs<->Code Bridge Index (Phase C) linking doc sections to the files they discuss",
+    )
+    index_docs_parser.add_argument("--repo-path", default=".", help="Path to target repository")
+    index_docs_parser.add_argument(
+        "--db-path", help="Path to the bridge SQLite file (default: <repo-path>/.agent-docs-bridge.db)"
+    )
+    index_docs_parser.set_defaults(func=cmd_index_docs)
+
+    materialize_digests_parser = subparsers.add_parser(
+        "materialize-session-digests",
+        help="Project an org's closed-session digests (Phase D spec 09) onto session-digests/ and re-index the bridge",
+    )
+    materialize_digests_parser.add_argument("--repo-path", default=".", help="Path to target repository")
+    materialize_digests_parser.add_argument("--org-id", required=True, help="Org whose session digests to materialize")
+    materialize_digests_parser.add_argument(
+        "--db-path", help="Path to the bridge SQLite file (default: <repo-path>/.agent-docs-bridge.db)"
+    )
+    materialize_digests_parser.set_defaults(func=cmd_materialize_session_digests)
+
+    write_session_digest_parser = subparsers.add_parser(
+        "write-session-digest",
+        help="Stage 2 of the session digest (Phase D spec 09 task 03): input-gated LLM re-draft for one closed session",
+    )
+    write_session_digest_parser.add_argument("--session-id", required=True, help="sessions.id to re-draft")
+    write_session_digest_parser.add_argument("--org-id", required=True, help="Org owning the session")
+    write_session_digest_parser.add_argument(
+        "--repo-path", help="Repo root for re-indexing (default: $AGENT_REPO_ROOT)"
+    )
+    write_session_digest_parser.add_argument(
+        "--initiated-by", help="Actor who started this run (set by the job orchestrator; unused here)"
+    )
+    write_session_digest_parser.set_defaults(func=cmd_write_session_digest)
+
+    eval_parser = subparsers.add_parser(
+        "eval", help="Replay fixture diffs through Change Impact Analysis; diff vs. saved-good output"
+    )
+    eval_parser.add_argument(
+        "--cases-dir", default="tests/fixtures/eval_cases", help="Directory of eval fixture cases"
+    )
+    eval_parser.set_defaults(func=cmd_eval)
+
+    enqueue_parser = subparsers.add_parser(
+        "enqueue",
+        help="Submit a job to the Orchestrator v1 queue (Orchestrator v1: agent_core/orchestrator.py)",
+    )
+    enqueue_parser.add_argument("action", help="agent-cli subcommand to run, e.g. impact, correct, plan, build, review")
+    enqueue_parser.add_argument(
+        "argv",
+        nargs=argparse.REMAINDER,
+        help="Everything after ACTION is passed through verbatim to `agent-cli ACTION` when the job runs, "
+        "e.g. `agent-cli enqueue impact --local --repo-path /path/to/repo`",
+    )
+    enqueue_parser.add_argument("--tenant-id", default="local", help="Tenant id for concurrency-limit grouping (default: local)")
+    enqueue_parser.add_argument("--priority", type=int, default=0, help="Higher runs first among eligible queued jobs (default: 0)")
+    enqueue_parser.add_argument("--timeout-seconds", type=int, default=1800, help="Hard wall-clock budget before the job is killed (default: 1800)")
+    enqueue_parser.set_defaults(func=cmd_enqueue)
+
+    jobs_parser = subparsers.add_parser("jobs", help="List/inspect/pause/resume/cancel jobs in the Orchestrator v1 queue")
+    jobs_subparsers = jobs_parser.add_subparsers(dest="jobs_action", required=True)
+
+    jobs_list_parser = jobs_subparsers.add_parser("list", help="List jobs")
+    jobs_list_parser.add_argument("--status", help="Filter by status (queued/running/paused/succeeded/failed/timed_out/cancelled)")
+    jobs_list_parser.add_argument("--tenant-id", default="local", help="Tenant id to list jobs for (default: local)")
+
+    jobs_show_parser = jobs_subparsers.add_parser("show", help="Show full job details as JSON")
+    jobs_show_parser.add_argument("job_id")
+    jobs_show_parser.add_argument("--tenant-id", default="local", help="Tenant id the job belongs to (default: local)")
+
+    jobs_pause_parser = jobs_subparsers.add_parser("pause", help="Pause a still-queued job")
+    jobs_pause_parser.add_argument("job_id")
+    jobs_pause_parser.add_argument("--tenant-id", default="local", help="Tenant id the job belongs to (default: local)")
+
+    jobs_resume_parser = jobs_subparsers.add_parser("resume", help="Resume a paused job")
+    jobs_resume_parser.add_argument("job_id")
+    jobs_resume_parser.add_argument("--tenant-id", default="local", help="Tenant id the job belongs to (default: local)")
+
+    jobs_cancel_parser = jobs_subparsers.add_parser("cancel", help="Cancel a queued/paused job, or terminate a running one")
+    jobs_cancel_parser.add_argument("job_id")
+    jobs_cancel_parser.add_argument("--tenant-id", default="local", help="Tenant id the job belongs to (default: local)")
+
+    jobs_parser.set_defaults(func=cmd_jobs)
+
+    schedules_parser = subparsers.add_parser(
+        "schedules", help="List/inspect/add/remove/enable/disable schedules for the Scheduled Audit Runner"
+    )
+    schedules_subparsers = schedules_parser.add_subparsers(dest="schedules_action", required=True)
+
+    schedules_list_parser = schedules_subparsers.add_parser("list", help="List schedules")
+    schedules_list_parser.add_argument("--tenant-id", default="local", help="Tenant id to list schedules for (default: local)")
+    schedules_list_parser.add_argument("--enabled-only", action="store_true", help="Only show enabled schedules")
+
+    schedules_show_parser = schedules_subparsers.add_parser("show", help="Show full schedule details as JSON")
+    schedules_show_parser.add_argument("schedule_id")
+
+    schedules_add_parser = schedules_subparsers.add_parser("add", help="Create a schedule")
+    schedules_add_parser.add_argument("name", help="Human-readable schedule name")
+    schedules_add_parser.add_argument("cron", help="Cron expression, e.g. '0 6 * * *'")
+    schedules_add_parser.add_argument("action", help="agent-cli subcommand to run, e.g. impact, correct, plan, build, review")
+    schedules_add_parser.add_argument(
+        "argv",
+        nargs=argparse.REMAINDER,
+        help="Everything after ACTION is passed through verbatim to `agent-cli ACTION` when the schedule fires, "
+        "e.g. `agent-cli schedules add nightly-impact '0 6 * * *' impact --local --repo-path /path/to/repo`",
+    )
+    schedules_add_parser.add_argument("--tenant-id", default="local", help="Tenant id for concurrency-limit grouping (default: local)")
+    schedules_add_parser.add_argument("--overlap-policy", default="skip", choices=["skip", "queue", "cancel_previous"], help="Behavior when the previous run is still queued/running (default: skip)")
+    schedules_add_parser.add_argument("--timeout-seconds", type=int, default=1800, help="Hard wall-clock budget before a fired job is killed (default: 1800)")
+    schedules_add_parser.add_argument("--disabled", action="store_true", help="Create the schedule disabled")
+
+    schedules_remove_parser = schedules_subparsers.add_parser("remove", help="Delete a schedule")
+    schedules_remove_parser.add_argument("schedule_id")
+
+    schedules_enable_parser = schedules_subparsers.add_parser("enable", help="Enable a schedule")
+    schedules_enable_parser.add_argument("schedule_id")
+
+    schedules_disable_parser = schedules_subparsers.add_parser("disable", help="Disable a schedule")
+    schedules_disable_parser.add_argument("schedule_id")
+
+    schedules_parser.set_defaults(func=cmd_schedules)
+
+    worker_parser = subparsers.add_parser(
+        "worker", help="Run the Orchestrator v1 job dispatcher headlessly (no HTTP API — see also `agent-cli serve`)"
+    )
+    worker_parser.add_argument("--max-workers", type=int, default=2, help="Global concurrency limit (default: 2)")
+    worker_parser.add_argument("--max-per-tenant", type=int, default=1, help="Per-tenant concurrency cap (default: 1)")
+    worker_parser.add_argument(
+        "--agent-cli-command", default="agent-cli", help="Command used to invoke agent-cli for each job (default: agent-cli)"
+    )
+    worker_parser.add_argument(
+        "--no-scheduler", action="store_true",
+        help="Don't also start the Scheduled Audit Runner's SchedulerLoop (Phase 4 spec 03) alongside the job worker",
+    )
+    worker_parser.set_defaults(func=cmd_worker)
+
+    serve_parser = subparsers.add_parser(
+        "serve", help="Launch the local Agent Monitoring Platform UI/API (needs `uv sync --extra monitoring`)"
+    )
+    serve_parser.add_argument("--port", type=int, default=8000, help="Port to bind (default: 8000)")
+    serve_parser.set_defaults(func=cmd_serve)
+
+    args = parser.parse_args()
+    return args.func(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

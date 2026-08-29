@@ -1,5 +1,7 @@
 # Spec Plan: Guinea Pig Repository Setup
 
+**Status:** `built` · `dotnet/eShop` fork; onboarding now automated via `agent-cli deploy`
+
 **Phase:** 0 — Bootstrapping  
 **itemList:** #1 (Guinea Pig Repository Selection)  
 **Depends on:** None  

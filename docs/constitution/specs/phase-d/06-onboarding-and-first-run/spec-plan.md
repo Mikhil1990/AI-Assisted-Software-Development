@@ -3,7 +3,7 @@
 **Phase:** D — Product Surfaces
 **Sequence:** D2
 **Depends on:** [01-accounts-orgs-and-repo-connections](../01-accounts-orgs-and-repo-connections/spec-plan.md), [02-agent-registry-and-capability-card](../02-agent-registry-and-capability-card/spec-plan.md), [04-workspace-shell-and-navigation](../04-workspace-shell-and-navigation/spec-plan.md)
-**Status:** complete 2026-08-24 — both task files done and verified; see Success Criteria
+**Status:** `built` · 2026-08-24 · task 01 (connect, ephemeral indexing, checklist, product-rules bootstrap) and task 02 (Feature Dossier schema, sequencing job, persona-gated ratification, dossier/ratification UI, webhook re-index, staleness indicator, next-steps handoffs) both built and verified
 
 ## Start here
 

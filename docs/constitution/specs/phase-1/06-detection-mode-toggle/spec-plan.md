@@ -3,7 +3,7 @@
 **Phase:** 1 — Change Impact Analysis (2026-08-12 enhancement pass)
 **Origin:** Macroscope's "Prefer Coverage" / "Prefer Precision" control
 **Depends on:** [02-change-impact-agent](../02-change-impact-agent/spec-plan.md)
-**Status:** ✅ Built 2026-08-16
+**Status:** `built` · 2026-08-16 · coverage vs. precision
 
 ---
 

@@ -4,7 +4,7 @@
 **Cases:** 1 (Automated PR Report), 2 (On-Demand IDE Check)
 **Depends on:** [01-product-understanding-agent](../01-product-understanding-agent/spec-plan.md)
 **Blocks:** [03-pr-impact-report](../03-pr-impact-report/spec-plan.md), Code Correction (Phase 3), Feature Build's self-check (Phase 2)
-**Status:** ✅ Built — `agent_core/agents/change_impact.py`
+**Status:** `built` · `agent_core/agents/change_impact.py`
 
 ---
 

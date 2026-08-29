@@ -1,5 +1,7 @@
 # Spec Plan: Local Script Runner (`run_check.py`)
 
+**Status:** `built` · **superseded** by `agent-cli`; the Fireworks-specific client was replaced by the `LLMClient` seam
+
 **Phase:** 0 — Bootstrapping  
 **itemList:** #2 (LLM Provider), #12 (Report sections), #13 (GitHub secrets)  
 **Depends on:** Specs 02, 03 (map + constitution in guinea pig fork)  

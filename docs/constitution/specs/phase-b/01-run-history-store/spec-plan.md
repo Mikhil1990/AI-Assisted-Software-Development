@@ -1,5 +1,7 @@
 # Spec Plan: Run History Store
 
+**Status:** `built` · SQLite dual-write beside the JSONL trail
+
 **Phase:** B — Agent Monitoring + Human Platform
 **Version:** v1 — ✅ built 2026-08-10
 **Depends on:** the existing JSONL audit trail (`agent_monitoring/history.py`)

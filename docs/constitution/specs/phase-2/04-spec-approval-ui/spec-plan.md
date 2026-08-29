@@ -3,7 +3,7 @@
 **Phase:** 2 — AI-Powered Specs & Code Generation
 **Case:** 4 — the approval half the wedge deliberately skipped
 **Depends on:** [01-feature-planning-agent](../01-feature-planning-agent/spec-plan.md), [phase-b/03-approval-inbox](../../phase-b/03-approval-inbox/spec-plan.md)
-**Status:** decisions closed 2026-08-24; tasks 01–03 done 2026-08-24 — spec feature-complete
+**Status:** `built` · 2026-08-24 · `feature_spec_build` approval type, approve-triggers-build via `enqueue_job`, inline spec/task-file renderer, approve/reject only
 
 **Where this screen goes:** [phase-d/04](../../phase-d/04-workspace-shell-and-navigation/spec-plan.md)'s
 extension rule — a `feature_spec_build` approval type in **Inbox**, not a fifth top-level location.

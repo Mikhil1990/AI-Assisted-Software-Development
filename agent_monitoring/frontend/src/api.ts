@@ -396,12 +396,39 @@ export function fetchDossier(dossierId: string): Promise<Dossier> {
   return request<Dossier>(`/dossiers/${dossierId}`);
 }
 
-export function claimDossierPersona(dossierId: string, persona: string): Promise<{ persona: string; claimed_by: string }> {
-  return request(`/dossiers/${dossierId}/claim`, {
+// phase-b/15 (unit S3, ADR 0050): persona slots are admin-assigned from the org roster,
+// not self-claimed. Replaces claimDossierPersona / POST /dossiers/{id}/claim.
+export function assignDossierPersona(
+  dossierId: string,
+  persona: string,
+  userId: string
+): Promise<{ dossier_id: string; persona: string; assigned_to: string }> {
+  return request(`/dossiers/${dossierId}/assignments`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ persona }),
+    body: JSON.stringify({ persona, user_id: userId }),
   });
+}
+
+// phase-b/17 (unit S6, ADR 0053): an admin turns a persona slot to auto for one feature.
+// A standing delegation — recorded, revocable, attributed to the admin.
+export function setAutoDelegation(
+  dossierId: string,
+  persona: string,
+  modelRef?: string | null
+): Promise<{ dossier_id: string; persona: string; enabled_by: string; enabled_at: string }> {
+  return request(`/dossiers/${dossierId}/auto-delegations`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ persona, model_ref: modelRef ?? null }),
+  });
+}
+
+export function clearAutoDelegation(
+  dossierId: string,
+  persona: string
+): Promise<{ dossier_id: string; persona: string; disabled: true }> {
+  return request(`/dossiers/${dossierId}/auto-delegations/${persona}`, { method: "DELETE" });
 }
 
 export function ratifyDossierSection(dossierId: string, section: string): Promise<Dossier> {

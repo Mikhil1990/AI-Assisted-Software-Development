@@ -2,7 +2,7 @@
 
 **Phase:** 1 — Change Impact Analysis (formerly "Spec 10 — Multi-Tenant Scope")
 **Depends on:** [07-serverless-webhook-adapters](../07-serverless-webhook-adapters/spec-plan.md)
-**Status:** 🟡 Partial — JSON file store built and in use; production registry deferred
+**Status:** `partial` · JSON file store built and in use; production registry deferred
 
 ---
 

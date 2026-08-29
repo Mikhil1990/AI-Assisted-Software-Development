@@ -1,8 +1,7 @@
 # Spec Plan: Docs Sync Hooks (this repo's own loop)
 
 **Phase:** C — Docs↔Code Bridge
-**Status:** ✅ Built — `scripts/hooks/`; applies to this repo, not to onboarded target repos
-**Depends on:** [01-docs-bridge-index](../01-docs-bridge-index/spec-plan.md)
+**Status:** `built` · `scripts/hooks/`; applies to this repo, not to onboarded target repos
 
 ---
 

@@ -21,8 +21,12 @@ call reasoning with none of this conversation's context.
 - An approved task file — normally `feature-plans/<slug>/task.md` from the
   `feature-planning` skill, confirmed by the user. Don't build from an unconfirmed task
   file; ask first if it's unclear whether the plan was approved.
-- `agent-cli` must be installed (`uv pip install -e .` from the
-  `AI-Assisted-Software-Development` repo root) and `gh` authenticated for the target repo.
+- `agent-cli` must be installed from the pinned release ref (**not** an editable checkout):
+  `pip install "agent-platform @ git+https://github.com/Mikhil1990/AI-Assisted-Software-Development@v0.6.0"`,
+  and `gh` authenticated for the target repo. See
+  [the plugin README § Prerequisites](../../README.md#prerequisites) for the full list
+  (`codebase-memory-mcp`, `AGENT_PLATFORM_API_URL` / `_PAT`, an onboarded repo);
+  `agent-cli doctor` checks them.
 - A test command that actually validates the target repo (e.g. `dotnet test`, `pytest -q`,
   `npm test`). Without one, write and show the patch but don't apply it — ask the user for
   the right test command.

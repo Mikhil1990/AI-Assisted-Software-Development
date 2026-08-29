@@ -50,11 +50,19 @@ dev = [
     "httpx>=0.27.0",
 ]
 
+[project.urls]
+Homepage = "https://github.com/Mikhil1990/AI-Assisted-Software-Development"
+Repository = "https://github.com/Mikhil1990/AI-Assisted-Software-Development"
+
 [project.scripts]
 agent-cli = "agent_core.cli:main"
 
-[tool.setuptools]
-packages = ["agent_core", "agent_monitoring", "agent_human"]
+[tool.setuptools.packages.find]
+include = ["agent_core*", "agent_monitoring*", "agent_human*"]
+exclude = ["agent_monitoring.frontend*", "tests*"]
+
+[tool.setuptools.package-data]
+agent_core = ["prompts/**/*.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

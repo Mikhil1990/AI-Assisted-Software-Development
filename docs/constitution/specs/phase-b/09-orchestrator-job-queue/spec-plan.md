@@ -1,5 +1,7 @@
 # Spec Plan: Orchestrator — Job Queue, Locking, Retry
 
+**Status:** `built` · complete queue with locking and retry. The "nothing submits to it automatically" gap is **closed** — the ADO ticketing webhook, `SchedulerLoop`'s cron and the GitHub PR webhook all enqueue
+
 **Phase:** B — Agent Monitoring + Human Platform
 **Version:** v2+ — ✅ fully built 2026-08-17
 **Depends on:** [01-run-history-store](../01-run-history-store/spec-plan.md), [08-postgres-backend](../08-postgres-backend/spec-plan.md)

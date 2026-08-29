@@ -1,5 +1,7 @@
 # Spec Plan: CI Trigger & Agent Deployment Topology
 
+**Status:** `built` · Model A + Model B; live end-to-end run still open
+
 **Phase:** 0 (guinea pig) → Phase 1 (production SKUs)  
 **itemList:** #13 (GitHub Actions secrets), #14 (webhook signature), #15 (runner model)  
 **Depends on:** Spec 05 (`run_check.py`)  

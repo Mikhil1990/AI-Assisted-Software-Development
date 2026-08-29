@@ -1,9 +1,7 @@
 # Spec Plan: Docs↔Code Bridge Index
 
 **Phase:** C — Docs↔Code Bridge
-**Status:** ✅ Built 2026-08-16
-**Depends on:** `codebase-map.json` (Phase 0 Spec 02), Incident Learning's postmortem parsing
-**Blocks:** [02-relevance-filtered-context](../02-relevance-filtered-context/spec-plan.md), [03-docs-sync-hooks](../03-docs-sync-hooks/spec-plan.md)
+**Status:** `built` · 2026-08-16 · a join table, not a second graph
 
 ---
 

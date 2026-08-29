@@ -1,5 +1,7 @@
 # Spec Plan: React/Vite SPA Frontend
 
+**Status:** `built` · mounted at `/app`; tenant switcher open
+
 **Phase:** B — Agent Monitoring + Human Platform
 **Version:** v1.5 — ✅ built 2026-08-16
 **Depends on:** [02-read-api](../02-read-api/spec-plan.md) (consumed as-is), [06-web-ui-v1](../06-web-ui-v1/spec-plan.md) (kept as rollback)

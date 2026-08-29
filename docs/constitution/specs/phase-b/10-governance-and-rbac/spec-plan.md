@@ -2,19 +2,7 @@
 
 **Unit:** [S1 — Roles & admin](../../../../roadmap/unit-catalog.md#s1--roles--admin) · **Track S — Stakeholder graph** · **Stream:** `stakeholder-sync`
 **Phase:** B — Agent Monitoring + Human Platform
-**Status:** **built 2026-08-29** (all three tasks; `137 passed`). Scope is unit **S1 only** —
-the org **admin role** and its enforcement. Items 3–8 of Planned Scope (routing, SLA, escalation,
-extra notification channels, supervision console) **stay deferred** with their stated trigger.
-**Implements:** [ADR 0045](../../../../decisions/0045-the-org-admin-role-gates-configuration-and-is-the-first-substitute-approver.md)
-(the role model, route boundary, backfill, and the substitute-approver capability) and the
-consequence [ADR 0037](../../../../decisions/0037-persona-slots-are-admin-assigned-display-is-open-to-all.md)
-named ("an admin role is a prerequisite, not a future nicety").
-**Depends on:** [phase-d/01 — Accounts, Orgs & Repo Connections](../../phase-d/01-accounts-orgs-and-repo-connections/spec-plan.md)
-(built — `org_members`, `_require_org_membership`, `GET /api/me`),
-[phase-b/12](../12-retire-anonymous-local-path/spec-plan.md) (built — auth is enforced, there is a
-real `Identity` on every request).
-**First link of chain S1 → S3 → S6.** S3 (per-feature persona-slot assignment) and S6 (consultant /
-auto coverage fallback) both need this admin role to exist first.
+**Status:** `built` · 2026-08-29 · unit S1 · tests 137 · [ADR 0045](../../../../decisions/0045-the-org-admin-role-gates-configuration-and-is-the-first-substitute-approver.md). Binary `admin｜member` role on `org_members` (migration `0014`, earliest member backfilled to admin), `_require_org_admin` on the six org-config mutation routes + `PUT …/members/{user_id}`, `/me` exposes the caller's per-org `role`, SPA hides admin-only controls. Planned-scope items 3–8 (routing, SLA, escalation, extra channels, console) stay deferred as units S2–S6
 
 ---
 

@@ -1,5 +1,7 @@
 # Spec Plan: Monitoring Read API
 
+**Status:** `built` · `/api/*` read API. Originally localhost-only with **no auth**; hosted auth arrived with phase-d/01 and the anonymous path was retired by phase-b/12
+
 **Phase:** B — Agent Monitoring + Human Platform
 **Version:** v1 — ✅ built 2026-08-10 (`/api/stats` added in v1.5)
 **Depends on:** [01-run-history-store](../01-run-history-store/spec-plan.md)

@@ -5,7 +5,7 @@
 **Depends on:** [01-accounts-orgs-and-repo-connections](../01-accounts-orgs-and-repo-connections/spec-plan.md)
 **Consumed by:** [05](../05-command-center-fleet-view/spec-plan.md), [06](../06-onboarding-and-first-run/spec-plan.md), [07](../07-vscode-surface-parity/spec-plan.md), and every screen Phases 2–4 propose
 **Reference pattern:** Spotify Xirp's Workspace — "holds your work items, sessions, and docs in one place"; Slack for the inbox/unread grammar
-**Status:** ✅ Built 2026-08-23 — both tasks implemented and verified
+**Status:** `built` · 2026-08-23 · the entity model and the four locations both surfaces render
 
 ## Start here
 

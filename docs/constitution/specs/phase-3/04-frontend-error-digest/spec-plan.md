@@ -3,8 +3,7 @@
 **Phase:** 3 — Production Diagnostics & Remediation
 **Case:** 8 — Prod UX Error Digest (Observability Watcher)
 **Depends on:** [03-incident-alert-ingestion](../03-incident-alert-ingestion/spec-plan.md) (shares the observability connector), a scheduler ([phase-4/03](../../phase-4/03-scheduled-audit-runner/spec-plan.md))
-**Status:** 🟡 On hold — Decision 1 closed 2026-08-24 (hold); decisions 2–6 not yet asked, see
-*Verified Decisions*. Not ready to schedule.
+**Status:** `on-hold` · 2026-08-24 · Decision 1 closed 2026-08-24 (hold); decisions 2–6 not yet asked — reopening restarts Mode A at Decision 2. The scheduler half of its blocker was built by phase-4/03; the real-production-traffic half stands
 
 **Where this screen goes:** [phase-d/04](../../phase-d/04-workspace-shell-and-navigation/spec-plan.md)'s
 extension rule — a digest is a run type in **Activity** (not a decision, so not Inbox) or a view

@@ -4,21 +4,7 @@
 **Sequence:** D2
 **Depends on:** [03-actor-chain-and-attribution](../03-actor-chain-and-attribution/spec-plan.md), [04-workspace-shell-and-navigation](../04-workspace-shell-and-navigation/spec-plan.md)
 **Reference pattern:** Vorn — an agent command center: parallel runs with real-time status, session persistence across restarts, a command palette, and structured feedback sent into a running agent
-**Status:** ✅ Built and fully verified 2026-08-26 — decisions closed 2026-08-24; `tasks/01`
-(backend: unified feed) and `tasks/02` (sessions 2a and 2b: SSE transport + fleet view page
-replacing `Dashboard`+`RunList`, row controls, persisted view state, command palette) all
-implemented 2026-08-24; build/typecheck/pytest verified at the time. The four live-browser
-Evaluation Criteria that two prior sessions had to defer (no browser-automation tool available)
-were verified 2026-08-26 by bootstrapping Playwright (Python package, pointed at the host's
-existing `google-chrome-stable`, isolated in a scratch venv — not added to project deps) against a
-real `agent-cli serve` process on a fresh SQLite DB: SSE-driven row updates with no manual reload
-(and the documented polling fallback when `EventSource` is forced closed client-side), pause/
-resume working from row controls, cancel gated behind an actual `window.confirm()` (dismiss leaves
-the job un-cancelled, accept moves it to History), filter/grouping state and scroll position both
-surviving a real page reload via the same URL, and ⌘K opening the command palette with working
-run/agent search and navigation. See
-[phase-d-implementation-log.md](../../../../status/phase-d-implementation-log.md)'s dated entry
-for the full method and per-criterion evidence. Spec complete, no open work.
+**Status:** `built` · 2026-08-26 · unit P3 · decisions closed 2026-08-24; `tasks/01` (backend: unified feed) and `tasks/02` (sessions 2a and 2b: SSE transport + fleet view page replacing `Dashboard`+`RunList`, row controls, persisted view state, command palette) all implemented 2026-08-24; build/typecheck/pytest verified at the time. The four live-browser Evaluation Criteria that two prior sessions had to defer (no browser-automation tool available) were verified 2026-08-26 by bootstrapping Playwright (Python package, pointed at the host's existing `google-chrome-stable`, isolated in a scratch venv — not added to project deps) against a real `agent-cli serve` process on a fresh SQLite DB: SSE-driven row updates with no manual reload (and the documented polling fallback when `EventSource` is forced closed client-side), pause/ resume working from row controls, cancel gated behind an actual `window.confirm()` (dismiss leaves the job un-cancelled, accept moves it to History), filter/grouping state and scroll position both surviving a real page reload via the same URL, and ⌘K opening the command palette with working run/agent search and navigation. See [phase-d-implementation-log.md](../../../../status/phase-d-implementation-log.md)'s dated entry for the full method and per-criterion evidence. Spec complete, no open work.
 
 ---
 

@@ -51,7 +51,8 @@ network/auth failure appends the record to that spool and the skill still exits 
 `agent-cli report-run` flushes the spool oldest-first before posting. This is a deliberate departure
 from [ADR 0042](../decisions/0042-credential-verification-is-local-degraded-mode-fails-closed.md)'s
 fail-closed posture, scoped to the execution runtime only — the API's auth boundary is unchanged.
-See [runbook.md](../../runbook.md) for clearing the spool.
+The spool is a plain JSONL file; deleting it discards unsent records, and the next successful
+`agent-cli report-run` drains it.
 
 ## Hosted — app.vyomgrid.com (Azure App Service)
 

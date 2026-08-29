@@ -4,11 +4,7 @@
 **Sequence:** D1 — the prerequisite for every other spec in this phase
 **Depends on:** [phase-b/02](../../phase-b/02-read-api/spec-plan.md) (the API this puts a boundary around), [phase-1/08](../../phase-1/08-multi-tenant-registry/spec-plan.md) (tenant registry)
 **Unblocks:** [ADR 0012](../../../../decisions/0012-hosted-webhook-path-gets-a-dashboard-hitl-gate.md), [phase-2/04](../../phase-2/04-spec-approval-ui/spec-plan.md) Decision 1, [phase-b/10](../../phase-b/10-governance-and-rbac/spec-plan.md) trigger
-**Status:** ✅ Built 2026-08-23 — all three tasks complete (see
-[docs/status/phase-d-implementation-log.md](../../../../status/phase-d-implementation-log.md) for the
-four dated session entries and what each verified). The Settings screens (task 03 step 3) sit under a
-flat nav link, not the four-location shell — [phase-d/04](../04-workspace-shell-and-navigation/spec-plan.md)
-is what builds that shell and has not been scheduled yet.
+**Status:** `built` · 2026-08-23 · all three tasks complete (see [docs/status/phase-d-implementation-log.md](../../../../status/phase-d-implementation-log.md) for the four dated session entries and what each verified). The Settings screens (task 03 step 3) sit under a flat nav link, not the four-location shell — [phase-d/04](../04-workspace-shell-and-navigation/spec-plan.md) is what builds that shell and has not been scheduled yet.
 
 ---
 

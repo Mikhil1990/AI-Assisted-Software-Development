@@ -3,17 +3,33 @@ import { useNavigate, useParams } from "react-router-dom";
 import { CheckCircle2, CircleDashed, CircleEllipsis, Loader } from "lucide-react";
 import {
   approveApproval,
-  claimDossierPersona,
+  assignDossierPersona,
+  clearAutoDelegation,
   fetchDossier,
+  fetchOrgMembers,
   rejectApproval,
   ratifyDossierSection,
+  setAutoDelegation,
 } from "../api";
 import ErrorState from "../components/ErrorState";
 import Loading from "../components/Loading";
 import { PageHeader } from "../components/ui";
 import { formatDateTime } from "../format";
 import { useIdentity } from "../identity";
-import type { Approval, Dossier, DossierSectionStatus } from "../types";
+import type { Approval, AutoDecisionPayload, Dossier, DossierSectionStatus, OrgMember } from "../types";
+
+// phase-b/17 (unit S6, ADR 0053 §3): auto coverage is available only for the three
+// approvals-backed persona gates. Mirrors the backend `COVERED_AUTO_PERSONAS`.
+const COVERED_AUTO_PERSONAS = new Set(["business_stakeholder", "product_manager", "qa_test_owner"]);
+
+function safeParse<T>(raw: string | null): T | null {
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return null;
+  }
+}
 
 // The five fixed arc42 sections a dossier amends (D5) — never a generic Section graph.
 const SECTIONS: { key: string; label: string; persona: string; personaLabel: string }[] = [
@@ -28,6 +44,11 @@ const SECTIONS: { key: string; label: string; persona: string; personaLabel: str
 // blocking `approvals` row, D5). Sections 01/03/10 ratify only by resolving their
 // `approvals`-backed gate (feature_scope/feature_spec/test_coverage).
 const DIRECT_RATIFY_SECTIONS = new Set(["11", "12"]);
+
+function memberName(member: OrgMember | undefined, fallback: string): string {
+  if (!member) return fallback;
+  return member.display_name || member.email || member.user_id;
+}
 
 function statusLabel(status: DossierSectionStatus | undefined): string {
   switch (status) {
@@ -65,15 +86,41 @@ function findGateApproval(approvals: Approval[], sectionKey: string): Approval |
   return (pending[pending.length - 1] ?? candidates[candidates.length - 1]);
 }
 
+// phase-b/15 / VD5: a substitute decision is inferred, never a stored flag. A gate whose
+// resolver is an org admin who is NOT its assignee (assigned_to null counts as different)
+// was decided by the admin acting as tier-1b substitute (ADR 0045 §5) — never rendered as
+// the persona deciding.
+function resolverLabel(a: Approval, membersById: Map<string, OrgMember>): string {
+  if (!a.resolved_by) return "";
+  // phase-b/17 / VD5, Review Note 2: an auto decision is keyed on `patch_data.auto === true`,
+  // NEVER on "resolver is an admin" (that is the S3 substitute case). It must be impossible
+  // to mistake an auto decision for a person having individually considered the gate.
+  const payload = safeParse<AutoDecisionPayload>(a.patch_data);
+  if (payload?.auto === true) {
+    const admin = memberName(membersById.get(payload.enabled_by), payload.enabled_by);
+    return `Decided by auto — delegated by ${admin} · ${payload.model}`;
+  }
+  const who = membersById.get(a.resolved_by);
+  const name = memberName(who, a.resolved_by);
+  const isSubstitute = who?.role === "admin" && a.resolved_by !== a.assigned_to;
+  return `Resolved by ${name}${isSubstitute ? " (substitute)" : ""}`;
+}
+
 function SectionRow({
   section,
   dossier,
-  myClaims,
+  assignedToMe,
+  isAdmin,
+  members,
+  membersById,
   onAction,
 }: {
   section: (typeof SECTIONS)[number];
   dossier: Dossier;
-  myClaims: Set<string>;
+  assignedToMe: Set<string>;
+  isAdmin: boolean;
+  members: OrgMember[];
+  membersById: Map<string, OrgMember>;
   onAction: () => void;
 }) {
   const [busy, setBusy] = useState(false);
@@ -81,10 +128,45 @@ function SectionRow({
   const [reason, setReason] = useState("");
 
   const status = dossier.sections[section.key];
-  const claimedBy = dossier.claims[section.persona];
-  const iHaveClaimed = myClaims.has(section.persona);
+  const assignedUserId = dossier.claims[section.persona];
+  const iAmAssigned = assignedToMe.has(section.persona);
   const gate = findGateApproval(dossier.approvals, section.key);
   const isDirectRatify = DIRECT_RATIFY_SECTIONS.has(section.key);
+  const canAct = iAmAssigned || isAdmin;
+
+  // phase-b/17 (unit S6): the standing auto delegation for this persona, if any. An
+  // assigned human or an admin can still act on an unresolved gate (VD6) — auto locks
+  // no one out — so `canAct` is untouched.
+  const autoDeleg = dossier.auto_delegations?.[section.persona];
+  const autoEligible = COVERED_AUTO_PERSONAS.has(section.persona);
+
+  async function handleToggleAuto(enable: boolean) {
+    setBusy(true);
+    setError(null);
+    try {
+      if (enable) await setAutoDelegation(dossier.id, section.persona);
+      else await clearAutoDelegation(dossier.id, section.persona);
+      onAction();
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleAssign(userId: string) {
+    if (!userId) return; // S3 has no "unassign" route — ignore the blank option (known limitation, VD3 "minimal")
+    setBusy(true);
+    setError(null);
+    try {
+      await assignDossierPersona(dossier.id, section.persona, userId);
+      onAction();
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function handleRatify() {
     setBusy(true);
@@ -131,8 +213,11 @@ function SectionRow({
     }
   }
 
-  const canActDirectly = isDirectRatify && status === "pending_review" && iHaveClaimed;
-  const canActOnGate = !isDirectRatify && gate && gate.status === "pending" && iHaveClaimed;
+  const canActDirectly = isDirectRatify && status === "pending_review" && canAct;
+  const canActOnGate = !isDirectRatify && gate && gate.status === "pending" && canAct;
+  const resolved = resolverLabel(gate ?? ({} as Approval), membersById);
+  const parsedPayload = gate ? safeParse<AutoDecisionPayload>(gate.patch_data) : null;
+  const autoPayload = parsedPayload?.auto === true ? parsedPayload : null;
 
   return (
     <div className="card dossier-section-card">
@@ -142,10 +227,59 @@ function SectionRow({
         <span className="hint">— {statusLabel(status)}</span>
       </div>
       <div className="settings-row">
-        <span className="hint">
-          {section.personaLabel}: {claimedBy ? `claimed (${iHaveClaimed ? "you" : claimedBy})` : "unclaimed"}
-        </span>
+        <span className="hint">{section.personaLabel}:</span>
+        {autoDeleg ? (
+          <span className="hint">
+            ⚙️ Auto — enabled by{" "}
+            {memberName(membersById.get(autoDeleg.enabled_by), autoDeleg.enabled_by)}
+          </span>
+        ) : isAdmin ? (
+          <select
+            className="input"
+            disabled={busy}
+            value={assignedUserId ?? ""}
+            onChange={(e) => handleAssign(e.target.value)}
+          >
+            <option value="">— unassigned —</option>
+            {members.map((m) => (
+              <option key={m.user_id} value={m.user_id}>
+                {memberName(m, m.user_id)}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <span className="hint">
+            Assigned: {assignedUserId ? memberName(membersById.get(assignedUserId), assignedUserId) : "unassigned"}
+          </span>
+        )}
+        {isAdmin && autoEligible && (
+          <label className="hint" style={{ display: "flex", alignItems: "center", gap: 4 }}>
+            <input
+              type="checkbox"
+              disabled={busy}
+              checked={Boolean(autoDeleg)}
+              onChange={(e) => handleToggleAuto(e.target.checked)}
+            />
+            Auto
+          </label>
+        )}
       </div>
+
+      {gate && gate.status !== "pending" && resolved && (
+        <div className="settings-row">
+          <span className="hint" style={autoPayload ? { color: "var(--yellow)" } : undefined}>
+            {autoPayload ? "⚙️ " : ""}
+            {resolved}
+          </span>
+        </div>
+      )}
+
+      {gate && autoPayload && (
+        <details className="settings-row" style={{ display: "block" }}>
+          <summary className="hint">Model recommendation</summary>
+          <p className="hint" style={{ whiteSpace: "pre-wrap" }}>{autoPayload.rationale}</p>
+        </details>
+      )}
 
       {error && <div className="error-banner">{error}</div>}
 
@@ -175,8 +309,10 @@ function SectionRow({
         </div>
       )}
 
-      {!iHaveClaimed && !claimedBy && status !== "unstarted" && status !== "waiting_for_pr" && status !== "waiting_for_build" && (
-        <p className="hint">Claim the {section.personaLabel} slot above to act on this section.</p>
+      {!canAct && status !== "unstarted" && status !== "waiting_for_pr" && status !== "waiting_for_build" && (
+        <p className="hint">
+          Only the assigned {section.personaLabel} or an org admin can act on this section.
+        </p>
       )}
     </div>
   );
@@ -187,9 +323,9 @@ export default function DossierPage() {
   const identity = useIdentity();
   const navigate = useNavigate();
   const [dossier, setDossier] = useState<Dossier | null>(null);
+  const [members, setMembers] = useState<OrgMember[]>([]);
   const [error, setError] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
-  const [claimBusy, setClaimBusy] = useState<string | null>(null);
   const pollRef = useRef<number | null>(null);
 
   function load() {
@@ -209,6 +345,12 @@ export default function DossierPage() {
   }, [dossierId]);
 
   useEffect(() => {
+    // The roster (member-open, Review Note 9) resolves a user_id to a name for both the
+    // admin <select> and the non-admin read-only line — fetched once per page.
+    if (orgId) fetchOrgMembers(orgId).then(setMembers).catch(() => setMembers([]));
+  }, [orgId]);
+
+  useEffect(() => {
     const running = dossier?.status === "open";
     if (running && pollRef.current === null) {
       pollRef.current = window.setInterval(load, 3000);
@@ -219,29 +361,17 @@ export default function DossierPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dossier?.status]);
 
-  async function handleClaim(persona: string) {
-    if (!dossierId) return;
-    setClaimBusy(persona);
-    try {
-      await claimDossierPersona(dossierId, persona);
-      load();
-    } catch (e) {
-      setError(e);
-    } finally {
-      setClaimBusy(null);
-    }
-  }
-
   if (loading) return <Loading />;
   if (error) return <ErrorState error={error} />;
   if (!dossier) return <ErrorState error="Dossier not found" />;
 
-  const myClaims = new Set(
+  const isAdmin = identity.role === "admin";
+  const membersById = new Map(members.map((m) => [m.user_id, m]));
+  const assignedToMe = new Set(
     Object.entries(dossier.claims)
       .filter(([, userId]) => userId === identity.user_id)
       .map(([persona]) => persona)
   );
-  const unclaimedPersonas = SECTIONS.filter((s) => !dossier.claims[s.persona]).map((s) => s);
 
   return (
     <div>
@@ -268,26 +398,28 @@ export default function DossierPage() {
           <span className="hint">Opened {formatDateTime(dossier.opened_at)}</span>
           {dossier.closed_at && <span className="hint">Closed {formatDateTime(dossier.closed_at)}</span>}
         </div>
-
-        {unclaimedPersonas.length > 0 && dossier.status === "open" && (
+        {dossier.status === "open" && (
           <div className="settings-row">
-            <span className="hint">Claim a persona slot:</span>
-            {unclaimedPersonas.map((s) => (
-              <button
-                key={s.persona}
-                className="btn btn-sm"
-                disabled={claimBusy === s.persona}
-                onClick={() => handleClaim(s.persona)}
-              >
-                {claimBusy === s.persona ? "Claiming…" : s.personaLabel}
-              </button>
-            ))}
+            <span className="hint">
+              {isAdmin
+                ? "Assign each persona slot to an org member below."
+                : "Persona slots are assigned by an org admin."}
+            </span>
           </div>
         )}
       </div>
 
       {SECTIONS.map((section) => (
-        <SectionRow key={section.key} section={section} dossier={dossier} myClaims={myClaims} onAction={load} />
+        <SectionRow
+          key={section.key}
+          section={section}
+          dossier={dossier}
+          assignedToMe={assignedToMe}
+          isAdmin={isAdmin}
+          members={members}
+          membersById={membersById}
+          onAction={load}
+        />
       ))}
 
       {dossier.status === "closed" && orgId && <NextStepsHandoffs orgId={orgId} />}

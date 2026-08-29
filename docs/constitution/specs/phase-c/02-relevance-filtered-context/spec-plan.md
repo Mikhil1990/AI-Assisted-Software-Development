@@ -1,8 +1,7 @@
 # Spec Plan: Relevance-Filtered Doc Context
 
 **Phase:** C — Docs↔Code Bridge
-**Status:** ✅ Built 2026-08-16
-**Depends on:** [01-docs-bridge-index](../01-docs-bridge-index/spec-plan.md), Phase 1 Spec 01 (Product Understanding)
+**Status:** `built` · 2026-08-16 · falls back to unfiltered when un-indexed
 
 ---
 

@@ -1,5 +1,7 @@
 # Spec Plan: Eval / Regression Harness
 
+**Status:** `built` · drift detection only; nothing runs it automatically
+
 **Phase:** B — Agent Monitoring + Human Platform
 **Version:** v1 — ✅ built 2026-08-10 (sized down from the reviewed scope)
 **Origin:** Gap 3 of the 2026-08-10 review — Braintrust-style eval-gated CI

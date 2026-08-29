@@ -3,7 +3,7 @@
 **Phase:** 2 — AI-Powered Specs & Code Generation
 **Case:** 5 — Move-Fast Code Build (Plan → Draft PR)
 **Depends on:** [01-feature-planning-agent](../01-feature-planning-agent/spec-plan.md), Phase 3 Spec 02 (shared apply/test/push/PR path)
-**Status:** ✅ Built 2026-08-16 — single-repo, draft-PR-only
+**Status:** `built` · 2026-08-16 · draft PR only, never merges
 
 ---
 

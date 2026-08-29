@@ -491,6 +491,17 @@ def resolve_approval(
     conn.commit()
 
 
+def update_approval_patch_data(conn: sqlite3.Connection, approval_id: str, patch_data_json: str) -> None:
+    """Overwrite just `approvals.patch_data` for one row (unit S6, ADR 0053 §4). The
+    auto-persona-decision job writes the recommendation payload here *before* it resolves
+    the approval, so the record survives even if the resolve path errors."""
+    conn.execute(
+        "UPDATE approvals SET patch_data = ? WHERE id = ?",
+        (patch_data_json, approval_id),
+    )
+    conn.commit()
+
+
 def get_stats(conn: sqlite3.Connection, org_id: str) -> dict:
     """Aggregate metrics for the dashboard/landing page (Phase B v1.5) — run volume,
     per-action pass/fail, pending-approval count, and average approval turnaround.
@@ -1115,6 +1126,54 @@ def close_dossier(conn: sqlite3.Connection, org_id: str, dossier_id: str) -> boo
     return cur.rowcount > 0
 
 
+# --- Persona auto-coverage delegations (unit S6, ADR 0053 §2) --------------
+
+def set_persona_delegation(
+    conn: sqlite3.Connection,
+    dossier_id: str,
+    persona: str,
+    enabled_by: str,
+    enabled_at: str,
+    model_ref: Optional[str] = None,
+) -> None:
+    """Upsert the `(dossier_id, persona)` auto delegation. Re-enabling an
+    already-auto persona overwrites `enabled_by` / `enabled_at` / `model_ref`."""
+    conn.execute(
+        """
+        INSERT INTO dossier_persona_delegations
+            (dossier_id, persona, enabled_by, enabled_at, model_ref)
+        VALUES (?, ?, ?, ?, ?)
+        ON CONFLICT(dossier_id, persona) DO UPDATE SET
+            enabled_by = excluded.enabled_by,
+            enabled_at = excluded.enabled_at,
+            model_ref = excluded.model_ref
+        """,
+        (dossier_id, persona, enabled_by, enabled_at, model_ref),
+    )
+    conn.commit()
+
+
+def delete_persona_delegation(conn: sqlite3.Connection, dossier_id: str, persona: str) -> bool:
+    """Delete the delegation row. Returns True if a row was removed, False if none existed."""
+    cur = conn.execute(
+        "DELETE FROM dossier_persona_delegations WHERE dossier_id = ? AND persona = ?",
+        (dossier_id, persona),
+    )
+    conn.commit()
+    return cur.rowcount > 0
+
+
+def list_persona_delegations(conn: sqlite3.Connection, dossier_id: str) -> List[dict]:
+    """All auto delegations for a dossier:
+    `[{persona, enabled_by, enabled_at, model_ref}, ...]`."""
+    rows = conn.execute(
+        "SELECT persona, enabled_by, enabled_at, model_ref "
+        "FROM dossier_persona_delegations WHERE dossier_id = ? ORDER BY persona",
+        (dossier_id,),
+    ).fetchall()
+    return [dict(row) for row in rows]
+
+
 # --- Baseline sections (unit D1, ADR 0047) ---------------------------------
 
 def upsert_baseline_section(
@@ -1466,17 +1525,39 @@ def mark_notification_delivery_status(conn: sqlite3.Connection, delivery_id: str
 
 def open_session(
     conn: sqlite3.Connection, session_id: str, org_id: str, repo: str, title: str,
-    opened_by: Optional[str], opened_at: str,
+    opened_by: Optional[str], opened_at: str, dossier_id: Optional[str] = None,
 ) -> dict:
     conn.execute(
         """
-        INSERT INTO sessions (id, org_id, repo, title, opened_by, opened_at)
-        VALUES (?, ?, ?, ?, ?, ?)
+        INSERT INTO sessions (id, org_id, repo, title, opened_by, opened_at, dossier_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
         """,
-        (session_id, org_id, repo, title, opened_by, opened_at),
+        (session_id, org_id, repo, title, opened_by, opened_at, dossier_id),
     )
     conn.commit()
     return get_session(conn, org_id, session_id)
+
+
+def get_session_by_dossier_id(
+    conn: sqlite3.Connection, org_id: str, dossier_id: str
+) -> Optional[dict]:
+    """The session bound 1:1 to a Feature Dossier (D7/ADR 0049). Returns None for a
+    dossier opened before task 03 shipped (no session row)."""
+    row = conn.execute(
+        "SELECT * FROM sessions WHERE org_id = ? AND dossier_id = ?", (org_id, dossier_id)
+    ).fetchone()
+    return dict(row) if row else None
+
+
+def set_session_input_digest(
+    conn: sqlite3.Connection, session_id: str, input_digest: str
+) -> None:
+    """The Stage-2 gate (D9): stored after a `write-session-digest` job re-drafts, so an
+    unchanged re-run recomputes the same digest and no-ops without an LLM call."""
+    conn.execute(
+        "UPDATE sessions SET input_digest = ? WHERE id = ?", (input_digest, session_id)
+    )
+    conn.commit()
 
 
 def close_session(conn: sqlite3.Connection, session_id: str, org_id: str, closed_at: str) -> Optional[dict]:

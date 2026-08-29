@@ -232,6 +232,9 @@ direction if answered differently, not a general risk list.
     a default. **This unblocks staleness propagation** (unit **D3** in
     [unit-catalog.md](../roadmap/unit-catalog.md)), which had been unspecifiable while an enforcement
     branch might have been required.
+    **2026-08-30 — unchanged by unit S6.** S6 ([ADR 0053](../decisions/0053-persona-auto-coverage-is-a-standing-admin-delegation-attributed-to-the-admin.md))
+    implements tier 3 of the escape hatch ADR 0038 already decided (admin-enabled auto as a standing
+    per-feature delegation). It adds no new deadlock or budget mechanism — this question stays CLOSED.
 
 ### From the 2026-08-23 session (Phase D — product surfaces)
 

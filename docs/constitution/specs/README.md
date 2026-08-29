@@ -74,12 +74,12 @@ while their contracts survive unchanged.
 
 | # | Spec | Status |
 |---|------|--------|
-| 01 | [Guinea Pig Repository Setup](phase-0/01-guinea-pig-repo/spec-plan.md) | ✅ Built — `dotnet/eShop` fork; onboarding now automated via `agent-cli deploy` |
-| 02 | [Codebase Graph Generation](phase-0/02-codebase-graph/spec-plan.md) | ✅ Built — **engine replaced** by `codebase-memory-mcp` ([ADR 0010](../../decisions/0010-codebase-memory-mcp-replaces-graphify-as-map-generator.md)); map schema unchanged |
-| 03 | [Product Constitution Bootstrap](phase-0/03-product-constitution/spec-plan.md) | ✅ Built — `product-rules.md` is read on every run by four agents |
-| 04 | [Victim Branch & Breaking Change](phase-0/04-victim-branch/spec-plan.md) | ✅ Built — now a demo fixture only; eval fixtures superseded its test role |
-| 05 | [Local Script Runner](phase-0/05-run-check/spec-plan.md) | ✅ Built — **superseded** by `agent-cli`; Fireworks-specific client replaced by the `LLMClient` seam |
-| 06 | [CI Trigger & Deployment Topology](phase-0/06-ci-trigger/spec-plan.md) | ✅ Built — Model A + Model B; live end-to-end run still open |
+| 01 | [Guinea Pig Repository Setup](phase-0/01-guinea-pig-repo/spec-plan.md) | ✅ **Built** — `dotnet/eShop` fork; onboarding now automated via `agent-cli deploy` |
+| 02 | [Codebase Graph Generation](phase-0/02-codebase-graph/spec-plan.md) | ✅ **Built** — engine **replaced** by `codebase-memory-mcp` ([ADR 0010](../../decisions/0010-codebase-memory-mcp-replaces-graphify-as-map-generator.md)); map schema unchanged |
+| 03 | [Product Constitution Bootstrap](phase-0/03-product-constitution/spec-plan.md) | ✅ **Built** — `product-rules.md` is read on every run by four agents |
+| 04 | [Victim Branch & Breaking Change](phase-0/04-victim-branch/spec-plan.md) | ✅ **Built** — now a demo fixture only; eval fixtures superseded its test role |
+| 05 | [Local Script Runner](phase-0/05-run-check/spec-plan.md) | ✅ **Built** — **superseded** by `agent-cli`; the Fireworks-specific client was replaced by the `LLMClient` seam |
+| 06 | [CI Trigger & Deployment Topology](phase-0/06-ci-trigger/spec-plan.md) | ✅ **Built** — Model A + Model B; live end-to-end run still open |
 
 ## Phase B — Agent Monitoring + Human Platform
 
@@ -87,29 +87,31 @@ Backend and UI for the loop. v1 and v1.5 built; governance and telemetry deferre
 
 | # | Spec | Status |
 |---|------|--------|
-| 01 | [Run History Store](phase-b/01-run-history-store/spec-plan.md) | ✅ Built — SQLite dual-write beside the JSONL trail |
-| 02 | [Monitoring Read API](phase-b/02-read-api/spec-plan.md) | ✅ Built — `/api/*`, localhost-only, **no auth** |
-| 03 | [Approval Inbox](phase-b/03-approval-inbox/spec-plan.md) | ✅ Built — reject reasons persisted; single-operator |
-| 04 | [Pre-Apply HITL Gate](phase-b/04-pre-apply-hitl-gate/spec-plan.md) | ✅ Built — pauses before the repo is touched |
-| 05 | [Eval / Regression Harness](phase-b/05-eval-harness/spec-plan.md) | ✅ Built — drift detection only; nothing runs it automatically |
-| 06 | [Server-Rendered UI v1](phase-b/06-web-ui-v1/spec-plan.md) | ✅ Built — kept as the SPA's rollback path |
-| 07 | [React/Vite SPA Frontend](phase-b/07-spa-frontend/spec-plan.md) | ✅ Built — mounted at `/app`; tenant switcher open |
-| 08 | [Postgres / Supabase Backend](phase-b/08-postgres-backend/spec-plan.md) | ✅ Built — opt-in behind the storage router ([ADR 0007](../../decisions/0007-storage-backend-router.md)) |
-| 09 | [Orchestrator — Job Queue, Locking, Retry](phase-b/09-orchestrator-job-queue/spec-plan.md) | ✅ Built — complete queue; **nothing submits to it automatically** |
-| 10 | [Governance, RBAC & Escalation](phase-b/10-governance-and-rbac/spec-plan.md) | ✅ **Built 2026-08-29 ([ADR 0045](../../decisions/0045-the-org-admin-role-gates-configuration-and-is-the-first-substitute-approver.md)); `tasks/01`–`03`, `137 passed`.** Unit **S1** shipped — binary `admin\|member` role on `org_members` (migration `0014`, earliest member backfilled to admin), `_require_org_admin` on the six org-config mutation routes + `PUT …/members/{user_id}`, `/me` exposes the caller's per-org `role`, SPA hides admin-only controls. Planned-scope items 3–8 (routing, SLA, escalation, extra channels, console) stay deferred and are scheduled as units S2–S6. |
-| 11 | [Cost, Token & Prompt-Version Telemetry](phase-b/11-cost-and-prompt-telemetry/spec-plan.md) | ✅ **BUILT 2026-08-29 ([ADR 0046](../../decisions/0046-cost-and-prompt-version-telemetry-what-v1-captures-and-its-deliberate-gaps.md)); `tasks/01`–`03`, `142 passed`.** Unit **P6**. SDK-engine runs get real cost + tokens from `ResultMessage`; legacy-engine gets tokens only (`cost_usd` null — no rate table, deliberate); native gets nulls + optional `POST /api/runs` passthrough. One `prompt_hash` per run over the effective prompt of the four LLM-calling primaries (hash-only; PU deterministic, PR-review inherits). Additive nullable columns, Alembic `0016`. `GET /api/stats.total_cost_usd` + `RunDetail.tsx` cost/token/hash line + Activity "Total spend". Evaluation Engine + Fireworks-vs-Claude side-by-side stay OUT. **Open:** one live-model end-to-end run (no credentials in the build env). |
-| 12 | [Retire the Anonymous Local Auth Path](phase-b/12-retire-anonymous-local-path/spec-plan.md) | ✅ **built 2026-08-29** ([phase-b-implementation-log.md](../../status/phase-b-implementation-log.md)): task 01 deleted `local` mode (tests 122→126); task 02 provisioned Auth0 (tenant `vyomgrid`, apps `vyomgrid-prod`/`vyomgrid-local`); task 03 cut `app.vyomgrid.com` over — hosted-only build deployed, prod Key Vault secrets populated, `AGENT_MONITORING_AUTH_MODE` removed from `main.bicep` + App Service, anonymous `/api/*` → `401`, `/auth/login` → Auth0. `tenant_id="local"` backfill (VD8) was a no-op (prod DB empty). Unit **P1** |
-| 13 | [Native Skill Runs Reach Run History](phase-b/13-native-skill-runs-reach-history/spec-plan.md) | ✅ **built 2026-08-29** ([phase-b-implementation-log.md](../../status/phase-b-implementation-log.md)): task 01 `POST /api/runs` (bearer PAT, server-stamps `initiated_by`/`tenant_id`); task 02 `agent-cli report-run` + `agent_core/hosted_client.py` + fail-open `~/.agent-platform/spool/runs.jsonl`; task 03 wired the "report the run" step into all four native SKILL.md files (plugin `0.4.0`→`0.5.0`), verified end to end against a live local `agent-cli serve` — a native run reaches `GET /api/runs` with `deployment_model="native"`. Unit **P2**; closes the build half of [open question #9](../../vision/open-questions.md) |
-| 14 | [`assigned_to` and the Per-Person Approval Queue](phase-b/14-per-person-approval-queue/spec-plan.md) | ✅ **Built 2026-08-29** (`140 passed`; migration `0015_approvals_assigned_to`). Unit **S2**. `approvals.assigned_to` populated for the three dossier persona gates (`feature_scope`/`feature_spec`/`test_coverage`) from `dossiers.claims_json` at gate creation + backfilled on `POST /api/dossiers/{id}/claim`; `GET /api/approvals?assigned_to=me` filters to the caller. Non-dossier gate types, an oversight view of another user's queue, and any SPA change were out of scope (VD1/VD3/VD4). |
-| 15 | [Persona Slot Assignment per Feature](phase-b/15-persona-slot-assignment/spec-plan.md) | 🟡 **Decisions closed 2026-08-29 ([ADR 0050](../../decisions/0050-persona-slot-assignment-replaces-self-service-claiming-with-admin-assignment.md)); Mode B, not yet built.** Unit **S3** (second link of S1→S3→S6). Replaces ADR 0022's self-service persona claiming with **admin assignment** from the org roster — `POST /api/dossiers/{id}/assignments` (admin-only) reusing `dossiers.claims_json` (no migration); `POST .../claim` + its SPA buttons deleted. Builds the **tier-1b admin-as-substitute-decider** flow phase-b/10 recorded (VD8): `_require_assigned_or_substitute` admits the assignee **or** any org admin, unenforced, flagged by inference (`resolved_by` is an admin ≠ `assigned_to`). Persona eligibility on profiles and third-party delegation are **deferred** (ADR 0050 §3–4). `tasks/01` backend, `tasks/02` `Dossier.tsx`. |
+| 01 | [Run History Store](phase-b/01-run-history-store/spec-plan.md) | ✅ **Built** — SQLite dual-write beside the JSONL trail |
+| 02 | [Monitoring Read API](phase-b/02-read-api/spec-plan.md) | ✅ **Built** — `/api/*` read API. Originally localhost-only with **no auth**; hosted auth arrived with phase-d/01 and the anonymous path was retired by phase-b/12 |
+| 03 | [Approval Inbox](phase-b/03-approval-inbox/spec-plan.md) | ✅ **Built** — reject reasons persisted; single-operator |
+| 04 | [Pre-Apply HITL Gate](phase-b/04-pre-apply-hitl-gate/spec-plan.md) | ✅ **Built** — pauses before the repo is touched |
+| 05 | [Eval / Regression Harness](phase-b/05-eval-harness/spec-plan.md) | ✅ **Built** — drift detection only; nothing runs it automatically |
+| 06 | [Server-Rendered UI v1](phase-b/06-web-ui-v1/spec-plan.md) | ✅ **Built** — kept as the SPA's rollback path |
+| 07 | [React/Vite SPA Frontend](phase-b/07-spa-frontend/spec-plan.md) | ✅ **Built** — mounted at `/app`; tenant switcher open |
+| 08 | [Postgres / Supabase Backend](phase-b/08-postgres-backend/spec-plan.md) | ✅ **Built** — opt-in behind the storage router ([ADR 0007](../../decisions/0007-storage-backend-router.md)) |
+| 09 | [Orchestrator — Job Queue, Locking, Retry](phase-b/09-orchestrator-job-queue/spec-plan.md) | ✅ **Built** — complete queue with locking and retry. The "nothing submits to it automatically" gap is **closed** — the ADO ticketing webhook, `SchedulerLoop`'s cron and the GitHub PR webhook all enqueue |
+| 10 | [Governance, RBAC & Escalation](phase-b/10-governance-and-rbac/spec-plan.md) | ✅ **Built 2026-08-29** (unit **S1**, `137 passed`) — [ADR 0045](../../decisions/0045-the-org-admin-role-gates-configuration-and-is-the-first-substitute-approver.md). Binary `admin｜member` role on `org_members` (migration `0014`, earliest member backfilled to admin), `_require_org_admin` on the six org-config mutation routes + `PUT …/members/{user_id}`, `/me` exposes the caller's per-org `role`, SPA hides admin-only controls. Planned-scope items 3–8 (routing, SLA, escalation, extra channels, console) stay deferred as units S2–S6 |
+| 11 | [Cost, Token & Prompt-Version Telemetry](phase-b/11-cost-and-prompt-telemetry/spec-plan.md) | ✅ **Built 2026-08-29** (unit **P6**, `142 passed`) — [ADR 0046](../../decisions/0046-cost-and-prompt-version-telemetry-what-v1-captures-and-its-deliberate-gaps.md). SDK-engine runs get real cost + tokens from `ResultMessage`; legacy-engine gets tokens only (`cost_usd` null — no rate table, deliberate); native gets nulls + optional `POST /api/runs` passthrough. One `prompt_hash` per run over the four LLM-calling primaries' effective prompt. Additive nullable columns, Alembic `0016`. `GET /api/stats.total_cost_usd` + `RunDetail.tsx` line + Activity "Total spend". **Open:** one live-model end-to-end run (no credentials in the build env) |
+| 12 | [Retire the Anonymous Local Auth Path](phase-b/12-retire-anonymous-local-path/spec-plan.md) | ✅ **Built 2026-08-29** (unit **P1**) — task 01 deleted `local` mode; task 02 provisioned Auth0 (tenant `vyomgrid`); task 03 cut `app.vyomgrid.com` over — hosted-only build deployed, prod Key Vault secrets populated, `AGENT_MONITORING_AUTH_MODE` removed from `main.bicep` + App Service, anonymous `/api/*` → `401`, `/auth/login` → Auth0 |
+| 13 | [Native Skill Runs Reach Run History](phase-b/13-native-skill-runs-reach-history/spec-plan.md) | ✅ **Built 2026-08-29** (unit **P2**) — task 01 `POST /api/runs` (bearer PAT, server-stamps `initiated_by`/`tenant_id`); task 02 `agent-cli report-run` + `agent_core/hosted_client.py` + fail-open `~/.agent-platform/spool/runs.jsonl`; task 03 wired the "report the run" step into all four native SKILL.md files (plugin `0.5.0`), verified end to end against a live local `agent-cli serve`. Closes the build half of [open question #9](../../vision/open-questions.md) |
+| 14 | [`assigned_to` and the Per-Person Approval Queue](phase-b/14-per-person-approval-queue/spec-plan.md) | ✅ **Built 2026-08-29** (unit **S2**, `140 passed`) — migration `0015_approvals_assigned_to`. `approvals.assigned_to` populated for the three dossier persona gates (`feature_scope`/`feature_spec`/`test_coverage`) from `dossiers.claims_json` at gate creation + backfilled on `POST /api/dossiers/{id}/claim`; `GET /api/approvals?assigned_to=me` filters to the caller. Non-dossier gate types, an oversight view of another user's queue, and any SPA change were out of scope (VD1/VD3/VD4) |
+| 15 | [Persona Slot Assignment per Feature](phase-b/15-persona-slot-assignment/spec-plan.md) | ✅ **Built 2026-08-30** (unit **S3**) — [ADR 0050](../../decisions/0050-persona-slot-assignment-replaces-self-service-claiming-with-admin-assignment.md). Second link of S1→S3→S6. `tasks/01` (backend) + `tasks/02` (`Dossier.tsx`) built and verified — `pytest 147` (+2 tests), frontend `tsc -b && vite build` clean. `POST /api/dossiers/{id}/assignments` (admin-only) reuses `dossiers.claims_json` (no migration); `_require_assigned_or_substitute` admits the assignee or any org admin (tier-1b substitute, inferred flag); `POST .../claim` + `DossierClaimRequest` + `claimDossierPersona` + the SPA claim row deleted. Persona eligibility and third-party delegation **deferred** (ADR 0050 §3–4). **Unverified:** the in-app two-account walkthrough (`tasks/02` step 6) — needs a live OIDC deployment. |
+| 16 | [Publish the Runtime Distribution](phase-b/16-publish-runtime-distribution/spec-plan.md) | 🟡 **Partial 2026-08-30** (unit **R2**, `147 passed`) — Mode B: `tasks/01`+`tasks/02` **built and verified** (manifest `--strict` clean, `license` → `LicenseRef-Proprietary`, private marketplace repo `Mikhil1990/sdlc-agent-loop-marketplace` created + validated, `pyproject.toml` packaging fixed so `git+` install of `agent-platform` produces a working `agent-cli` — verified in a clean no-checkout container, `agent-cli doctor` preflight added, all consumer `uv pip install -e .` prerequisite text rewritten to the pinned Git ref). `tasks/03` **not done** — the real-remote `claude plugin install`, `agent-cli deploy` + one `change-impact` run reaching `GET /api/runs`, and the locked-pair release tag all need the branch/tag pushed (K8) and Claude Code auth in the verification container. [ADR 0052](../../decisions/0052-runtime-distribution-is-a-private-org-scoped-marketplace.md) + [ADR 0054](../../decisions/0054-connected-orgs-get-read-access-to-the-monorepo-for-runtime-resolution.md) (orgs get monorepo read access — VD8). No migration, no `agent_core` logic change. |
+| 17 | [Persona Coverage Fallback: Admin-Enabled Auto](phase-b/17-persona-coverage-fallback/spec-plan.md) | 🟡 **Decisions closed 2026-08-30** (unit **S6**) — ready to schedule (Mode B). [ADR 0053](../../decisions/0053-persona-auto-coverage-is-a-standing-admin-delegation-attributed-to-the-admin.md) (implements ADR 0038 tier 3). Last link of **S1 → S3 → S6**. `tasks/01`–`03` written. One migration (`0020_dossier_persona_delegations`), one new CLI job (`agent-cli auto-persona-decision`), a new `Dossier.tsx` state. Tier 2 (paid consultant) and third-party delegation **deferred with a record** (ADR 0053 §1). Auto covers the three approvals-backed gates only; sections 11/12 deferred (ADR 0053 §3). |
 
 ## Phase C — Docs↔Code Bridge
 
 | # | Spec | Status |
 |---|------|--------|
-| 01 | [Docs↔Code Bridge Index](phase-c/01-docs-bridge-index/spec-plan.md) | ✅ Built — a join table, not a second graph |
-| 02 | [Relevance-Filtered Doc Context](phase-c/02-relevance-filtered-context/spec-plan.md) | ✅ Built — falls back to unfiltered when un-indexed |
-| 03 | [Docs Sync Hooks](phase-c/03-docs-sync-hooks/spec-plan.md) | ✅ Built — this repo's own docs→code→docs loop |
+| 01 | [Docs↔Code Bridge Index](phase-c/01-docs-bridge-index/spec-plan.md) | ✅ **Built 2026-08-16** — a join table, not a second graph |
+| 02 | [Relevance-Filtered Doc Context](phase-c/02-relevance-filtered-context/spec-plan.md) | ✅ **Built 2026-08-16** — falls back to unfiltered when un-indexed |
+| 03 | [Docs Sync Hooks](phase-c/03-docs-sync-hooks/spec-plan.md) | ✅ **Built** — `scripts/hooks/`; applies to this repo, not to onboarded target repos |
 
 ## Phase D — Product Surfaces
 
@@ -134,31 +136,31 @@ Scope here is **feature and workflow, not visual design**.
 
 | # | Spec | Status |
 |---|------|--------|
-| 01 | [Accounts, Organizations & Repo Connections](phase-d/01-accounts-orgs-and-repo-connections/spec-plan.md) | ✅ Built 2026-08-23 — **gated the rest of the phase**; closed the "no dashboard authentication" gap below |
-| 02 | [Agent Registry & Capability Card](phase-d/02-agent-registry-and-capability-card/spec-plan.md) | ✅ Built 2026-08-23 — the six agents render as registry cards in `/agents` |
-| 03 | [Actor Chain & Attribution Trail](phase-d/03-actor-chain-and-attribution/spec-plan.md) | ✅ Built 2026-08-23 — `initiated_by`/`resolved_by`, per-agent `produced_by` stamps, actor filter |
+| 01 | [Accounts, Organizations & Repo Connections](phase-d/01-accounts-orgs-and-repo-connections/spec-plan.md) | ✅ **Built 2026-08-23** — all three tasks complete (see [docs/status/phase-d-implementation-log.md](../../status/phase-d-implementation-log.md) for the four dated session entries and what each verified). The Settings screens (task 03 step 3) sit under a flat nav link, not the four-location shell — [phase-d/04](phase-d/04-workspace-shell-and-navigation/spec-plan.md) is what builds that shell and has not been scheduled yet. |
+| 02 | [Agent Registry & Capability Card](phase-d/02-agent-registry-and-capability-card/spec-plan.md) | ✅ **Built 2026-08-23** — task 01 complete, all Evaluation Criteria verified; see [phase-d-implementation-log.md](../../status/phase-d-implementation-log.md) |
+| 03 | [Actor Chain & Attribution Trail](phase-d/03-actor-chain-and-attribution/spec-plan.md) | ✅ **Built 2026-08-23** — see [phase-d-implementation-log.md](../../status/phase-d-implementation-log.md) |
 
 *D2 — the surface*
 
 | # | Spec | Status |
 |---|------|--------|
-| 04 | [Workspace Shell & Navigation Model](phase-d/04-workspace-shell-and-navigation/spec-plan.md) | ✅ Built 2026-08-23 — the entity model and the four locations both surfaces render |
-| 05 | [Command Center — Multi-Run Fleet View](phase-d/05-command-center-fleet-view/spec-plan.md) | ✅ Built and fully verified 2026-08-26 — decisions closed 2026-08-24 (D2 = SSE, D3 = defer mid-run feedback; D1/D4/D5 closed 2026-08-23, no new ADR); `tasks/01` (unified activity feed) + `tasks/02` (SSE transport, fleet-view page replacing `Dashboard`+`RunList`, row controls, persisted view state, ⌘K palette) built 2026-08-24; the four live-browser Evaluation Criteria verified 2026-08-26 via bootstrapped Playwright — see [phase-d-implementation-log.md](../../status/phase-d-implementation-log.md). Unit **P3** |
-| 06 | [Onboarding & First-Run Experience](phase-d/06-onboarding-and-first-run/spec-plan.md) | ✅ Complete 2026-08-24 — task 01 (connect, ephemeral indexing, checklist, product-rules bootstrap) and task 02 (Feature Dossier schema, sequencing job, persona-gated ratification, dossier/ratification UI, webhook re-index, staleness indicator, next-steps handoffs) both built and verified |
+| 04 | [Workspace Shell & Navigation Model](phase-d/04-workspace-shell-and-navigation/spec-plan.md) | ✅ **Built 2026-08-23** — the entity model and the four locations both surfaces render |
+| 05 | [Command Center — Multi-Run Fleet View](phase-d/05-command-center-fleet-view/spec-plan.md) | ✅ **Built 2026-08-26** (unit **P3**) — decisions closed 2026-08-24; `tasks/01` (backend: unified feed) and `tasks/02` (sessions 2a and 2b: SSE transport + fleet view page replacing `Dashboard`+`RunList`, row controls, persisted view state, command palette) all implemented 2026-08-24; build/typecheck/pytest verified at the time. The four live-browser Evaluation Criteria that two prior sessions had to defer (no browser-automation tool available) were verified 2026-08-26 by bootstrapping Playwright (Python package, pointed at the host's existing `google-chrome-stable`, isolated in a scratch venv — not added to project deps) against a real `agent-cli serve` process on a fresh SQLite DB: SSE-driven row updates with no manual reload (and the documented polling fallback when `EventSource` is forced closed client-side), pause/ resume working from row controls, cancel gated behind an actual `window.confirm()` (dismiss leaves the job un-cancelled, accept moves it to History), filter/grouping state and scroll position both surviving a real page reload via the same URL, and ⌘K opening the command palette with working run/agent search and navigation. See [phase-d-implementation-log.md](../../status/phase-d-implementation-log.md)'s dated entry for the full method and per-criterion evidence. Spec complete, no open work. |
+| 06 | [Onboarding & First-Run Experience](phase-d/06-onboarding-and-first-run/spec-plan.md) | ✅ **Built 2026-08-24** — task 01 (connect, ephemeral indexing, checklist, product-rules bootstrap) and task 02 (Feature Dossier schema, sequencing job, persona-gated ratification, dossier/ratification UI, webhook re-index, staleness indicator, next-steps handoffs) both built and verified |
 
 *D3 — reach*
 
 | # | Spec | Status |
 |---|------|--------|
-| 07 | [VS Code Surface Parity](phase-d/07-vscode-surface-parity/spec-plan.md) | ✅ Built 2026-08-24 — `tasks/01`–`03` all done: sign-in/PAT session/status-bar count, approval inbox/actioning, in-flight runs, deep links, entry points beyond the palette |
-| 08 | [Notification & Async Approval Surface](phase-d/08-notification-and-async-approval/spec-plan.md) | ✅ Complete for v1 scope 2026-08-24 — `tasks/01` (email routed per org member, notify-and-link only, D1) + `tasks/02` (digest scheduler, PR rejection write-back per [ADR 0013](../../decisions/0013-rejection-pushes-back-to-the-pr-as-a-blocker.md), notification-preferences UI) both built and verified; steps 5–6 (Slack app, signed callbacks) permanently out of scope per D1. Unit **P4** |
-| 09 | [Session & Organizational Context Memory](phase-d/09-session-and-org-context-memory/spec-plan.md) | 🟡 `tasks/01` (session entity + lifecycle, digest writer, bridge indexing) + `tasks/02` (retrieval into Product Understanding, UI, review flow) **built and verified 2026-08-24** (D1–D6) — but the machinery had no trigger (nothing opened a session). **D7–D10 closed 2026-08-29** ([ADR 0049](../../decisions/0049-session-context-memory-binds-to-the-feature-dossier-with-a-two-stage-digest.md)): a session binds 1:1 to a Feature Dossier; the digest is a two-stage write (deterministic at close + input-gated LLM re-draft job). `tasks/03` written — **Mode B, under active development in a separate session as of 2026-08-29**. `AGENT_REPO_ROOT` single-repo seam stays (D10). Unit **P5** |
+| 07 | [VS Code Surface Parity](phase-d/07-vscode-surface-parity/spec-plan.md) | ✅ **Built 2026-08-24** — `tasks/01`–`03` all done: sign-in/PAT session/status-bar count, approval inbox/actioning, in-flight runs, deep links, entry points beyond the palette |
+| 08 | [Notification & Async Approval Surface](phase-d/08-notification-and-async-approval/spec-plan.md) | ✅ **Built 2026-08-24** (unit **P4**) — `tasks/01` (email routed per org member, notify-and-link only, D1) + `tasks/02` (digest scheduler, PR rejection write-back per [ADR 0013](../../decisions/0013-rejection-pushes-back-to-the-pr-as-a-blocker.md), notification-preferences UI) both built and verified; steps 5–6 (Slack app, signed callbacks) permanently out of scope per D1. Unit **P4 |
+| 09 | [Session & Organizational Context Memory](phase-d/09-session-and-org-context-memory/spec-plan.md) | ✅ **Built 2026-08-30** (unit **P5**) — `tasks/01`+`tasks/02` built 2026-08-24 (D1–D6); `tasks/03` — the dossier-binding trigger (D7/D8) + two-stage digest (D9) + `AGENT_REPO_ROOT` seam (D10) — built and verified 2026-08-30 ([ADR 0049](../../decisions/0049-session-context-memory-binds-to-the-feature-dossier-with-a-two-stage-digest.md)): `sessions.dossier_id`/`input_digest` (migration `0019`), `api_open_dossier` opens the bound session, the closing go/no-go gate closes it + writes the Stage-1 deterministic digest inline, and enqueues the input-gated `write-session-digest` Stage-2 job (fail-open). Greenfield / multi-dossier / ad-hoc sessions remain deferred (ADR 0049 §1). |
 
 *D4 — the document layer (new specs, not part of the original Phase D)*
 
 | # | Spec | Status |
 |---|------|--------|
-| 10 | [The Baseline Object & the `Section` Entity](phase-d/10-baseline-object-and-section-entity/spec-plan.md) | 🟡 Decisions closed 2026-08-29 ([ADR 0047](../../decisions/0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md) + [ADR 0048](../../decisions/0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtime.md)); ✅ **Complete 2026-08-29 — all three task files built and verified (`145 passed`).** `tasks/03` (`BaselineDeriver` + `input_digest` input-gate, Alembic `0017`/`0018`), `tasks/01` (schema, store, `POST /api/baseline/sections`, `agent-cli report-baseline`, **incl. step 6a — onboarding derives sections 01/03/12 with the LLM-config hard-fail per D11**), and `tasks/02` (dossier derivation of 11/10 in `cmd_open_dossier`, the `section_ratification` `approvals` gate + version-match invariant guard + `409` on a stale gate, the `GET …/baseline[/{section}]` read routes, the `Settings.tsx::BaselinePanel` display-only SPA panel). Postgres + live-model stub-verified only. unit **D1** — first link of the D1→D3 / D1→D4 / D1→D5 chains; extends phase-d/06 |
+| 10 | [The Baseline Object & the `Section` Entity](phase-d/10-baseline-object-and-section-entity/spec-plan.md) | ✅ **Built 2026-08-29** (unit **D1**, `145 passed`) — [ADR 0047](../../decisions/0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md) + [ADR 0048](../../decisions/0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtime.md). All three task files built and verified: `tasks/03` (`BaselineDeriver` + `input_digest` input-gate, Alembic `0017`/`0018`), `tasks/01` (schema, store, `POST /api/baseline/sections`, `agent-cli report-baseline`, incl. step 6a onboarding derivation of 01/03/12), `tasks/02` (dossier derivation of 11/10, the `section_ratification` gate + version-match guard + `409` on a stale gate, the `GET …/baseline[/{section}]` routes, the display-only `Settings.tsx::BaselinePanel`). Postgres + live-model stub-verified only. First link of the D1→D3 / D1→D4 / D1→D5 chains |
 
 **All 53 blocking decisions are collected in
 [phase-d/decisions-required.md](phase-d/decisions-required.md)** — they are not 53 independent
@@ -176,14 +178,14 @@ gates the phase.
 
 | # | Spec | Status |
 |---|------|--------|
-| 01 | [Product Understanding Agent](phase-1/01-product-understanding-agent/spec-plan.md) | ✅ Built — deterministic context supplier for all six agents |
-| 02 | [Change Impact Analysis Agent](phase-1/02-change-impact-agent/spec-plan.md) | ✅ Built — subprocess and native paths |
-| 03 | [PR Impact Report (Case 1)](phase-1/03-pr-impact-report/spec-plan.md) | ✅ Built — live CI validation still open |
-| 04 | [On-Demand IDE Check (Case 2)](phase-1/04-ide-on-demand-check/spec-plan.md) | ✅ Built — VS Code extension; not published |
-| 05 | [Deterministic Blast-Radius Score](phase-1/05-deterministic-blast-radius-score/spec-plan.md) | ✅ Built — [ADR 0006](../../decisions/0006-deterministic-scoring-split-from-llm-narrative.md) |
-| 06 | [Detection Mode Toggle](phase-1/06-detection-mode-toggle/spec-plan.md) | ✅ Built — coverage vs. precision |
-| 07 | [Serverless Webhook Adapters (Model B)](phase-1/07-serverless-webhook-adapters/spec-plan.md) | ✅ Built — Azure/GCP/AWS over one handler; deploy packaging manual |
-| 08 | [Multi-Tenant Registry & Scope](phase-1/08-multi-tenant-registry/spec-plan.md) | 🟡 Partial — JSON store built; production registry deferred |
+| 01 | [Product Understanding Agent](phase-1/01-product-understanding-agent/spec-plan.md) | ✅ **Built** — deterministic context supplier for all six agents |
+| 02 | [Change Impact Analysis Agent](phase-1/02-change-impact-agent/spec-plan.md) | ✅ **Built** — `agent_core/agents/change_impact.py` |
+| 03 | [PR Impact Report (Case 1)](phase-1/03-pr-impact-report/spec-plan.md) | ✅ **Built** — local + Model A paths; Model B path see [07-serverless-webhook-adapters](phase-1/07-serverless-webhook-adapters/spec-plan.md) |
+| 04 | [On-Demand IDE Check (Case 2)](phase-1/04-ide-on-demand-check/spec-plan.md) | ✅ **Built 2026-08-17** — `vscode_extension/`; not published to the Marketplace |
+| 05 | [Deterministic Blast-Radius Score](phase-1/05-deterministic-blast-radius-score/spec-plan.md) | ✅ **Built 2026-08-16** — [ADR 0006](../../decisions/0006-deterministic-scoring-split-from-llm-narrative.md) |
+| 06 | [Detection Mode Toggle](phase-1/06-detection-mode-toggle/spec-plan.md) | ✅ **Built 2026-08-16** — coverage vs. precision |
+| 07 | [Serverless Webhook Adapters (Model B)](phase-1/07-serverless-webhook-adapters/spec-plan.md) | ✅ **Built** — Azure, GCP and AWS adapters over one shared handler; deploy packaging still manual |
+| 08 | [Multi-Tenant Registry & Scope](phase-1/08-multi-tenant-registry/spec-plan.md) | 🟡 **Partial** — JSON file store built and in use; production registry deferred |
 
 ## Phase 2 — Specs & Code Generation (Cases 4 & 5)
 
@@ -191,10 +193,10 @@ Pulled forward into the wedge, scoped deliberately narrower than the original Sa
 
 | # | Spec | Status |
 |---|------|--------|
-| 01 | [Feature Planning Agent](phase-2/01-feature-planning-agent/spec-plan.md) | ✅ Built — plain-language / document input |
-| 02 | [Feature Build Agent](phase-2/02-feature-build-agent/spec-plan.md) | ✅ Built — draft PR only, never merges |
-| 03 | [Ticketing Intake](phase-2/03-ticketing-intake/spec-plan.md) | ✅ Built — ADO Boards only; not wired to a deployed HTTP endpoint |
-| 04 | [Spec Approval UI](phase-2/04-spec-approval-ui/spec-plan.md) | ✅ Feature-complete 2026-08-24 — `feature_spec_build` approval type, approve-triggers-build via `enqueue_job`, inline spec/task-file renderer, approve/reject only |
+| 01 | [Feature Planning Agent](phase-2/01-feature-planning-agent/spec-plan.md) | ✅ **Built 2026-08-16** — scoped narrower than Case 4 as originally written |
+| 02 | [Feature Build Agent](phase-2/02-feature-build-agent/spec-plan.md) | ✅ **Built 2026-08-16** — draft PR only, never merges |
+| 03 | [Ticketing Intake](phase-2/03-ticketing-intake/spec-plan.md) | ✅ **Built 2026-08-24** — tasks 01–03 all done and verified; ADO Boards only, not wired to a deployed HTTP endpoint |
+| 04 | [Spec Approval UI](phase-2/04-spec-approval-ui/spec-plan.md) | ✅ **Built 2026-08-24** — `feature_spec_build` approval type, approve-triggers-build via `enqueue_job`, inline spec/task-file renderer, approve/reject only |
 
 ## Phase 3 — Production Diagnostics & Remediation (Cases 3, 8, 9)
 
@@ -203,11 +205,11 @@ Cases 3 and 9's agents were pulled forward into the wedge; their live-ingestion 
 
 | # | Spec | Status |
 |---|------|--------|
-| 01 | [Incident Learning Agent](phase-3/01-incident-learning-agent/spec-plan.md) | ✅ Built — local postmortems; blind spots surfaced |
-| 02 | [Code Correction Agent](phase-3/02-code-correction-agent/spec-plan.md) | ✅ Built — tests gate the push, a human gates the merge |
-| 03 | [Live Incident Ingestion](phase-3/03-incident-alert-ingestion/spec-plan.md) | ❌ Deferred — until a customer needs it |
-| 04 | [Prod UX Error Digest (Case 8)](phase-3/04-frontend-error-digest/spec-plan.md) | ⏸ On hold — Decision 1 closed 2026-08-24; reopening restarts Mode A at Decision 2. **Row corrected 2026-08-28**: the scheduler half of its blocker was built by phase-4/03 on 2026-08-25; the real-production-traffic half stands |
-| 05 | [RCA → Policy Guardrail Flow](phase-3/05-policy-guardrail-flow/spec-plan.md) | ✅ Built 2026-08-24 — `agent-cli propose-guardrail` + the guarded write path. **Row corrected 2026-08-28**: it read `❌ Not built — the loop's missing feedback edge` while the spec's own Status line, [phase-3-implementation-log.md](../../status/phase-3-implementation-log.md) and [direction-wedge.md](../../status/direction-wedge.md) all recorded it complete |
+| 01 | [Incident Learning Agent](phase-3/01-incident-learning-agent/spec-plan.md) | ✅ **Built** — `agent_core/agents/incident_learning.py`; local postmortems only |
+| 02 | [Code Correction Agent](phase-3/02-code-correction-agent/spec-plan.md) | ✅ **Built** — tests gate the push, a human gates the merge |
+| 03 | [Live Incident Ingestion](phase-3/03-incident-alert-ingestion/spec-plan.md) | ❌ **Not built** — deferred until a customer needs it — the agent exists, the live trigger does not |
+| 04 | [Prod UX Error Digest (Case 8)](phase-3/04-frontend-error-digest/spec-plan.md) | ⏸ **On hold 2026-08-24** — Decision 1 closed 2026-08-24 (hold); decisions 2–6 not yet asked — reopening restarts Mode A at Decision 2. The scheduler half of its blocker was built by phase-4/03; the real-production-traffic half stands |
+| 05 | [RCA → Policy Guardrail Flow](phase-3/05-policy-guardrail-flow/spec-plan.md) | ✅ **Built 2026-08-24** — `agent-cli propose-guardrail` + the guarded write path — the loop's feedback edge from RCA back into policy |
 
 ## Phase 4 — Operational & Compliance Audits (Cases 6 & 7)
 
@@ -216,9 +218,9 @@ template-only slice, not yet built.
 
 | # | Spec | Status |
 |---|------|--------|
-| 01 | [Compliance & Architecture Audit](phase-4/01-architecture-compliance-audit/spec-plan.md) | ✅ Done 2026-08-25 — first whole-repo consumer, manual `agent-cli audit` (not yet scheduler-wired) |
-| 02 | [Infra & Messaging Digest](phase-4/02-infra-health-digest/spec-plan.md) | ✅ Done 2026-08-25 — Task 01 (`agent-cli infra-audit`, Bicep template parsing) and Task 02 (`--live`, Azure live query, presence/absence drift) both built |
-| 03 | [Scheduled Audit Runner](phase-4/03-scheduled-audit-runner/spec-plan.md) | ✅ Done 2026-08-25 — all four tasks: `schedules` table, `SchedulerLoop`, REST/CLI, SPA visibility + e2e validation |
+| 01 | [Compliance & Architecture Audit](phase-4/01-architecture-compliance-audit/spec-plan.md) | ✅ **Built 2026-08-25** — both tasks complete, see [phase-4-implementation-log.md](../../status/phase-4-implementation-log.md) |
+| 02 | [Infra & Messaging Digest](phase-4/02-infra-health-digest/spec-plan.md) | ✅ **Built 2026-08-25** — Both tasks done 2026-08-25. Task 01 (template-only slice) and Task 02 (Azure live-query, presence/absence drift) built and verified same day. See [phase-4-implementation-log.md](../../status/phase-4-implementation-log.md) |
+| 03 | [Scheduled Audit Runner](phase-4/03-scheduled-audit-runner/spec-plan.md) | ✅ **Built 2026-08-25** — all four tasks complete, see [phase-4-implementation-log.md](../../status/phase-4-implementation-log.md) |
 
 ---
 

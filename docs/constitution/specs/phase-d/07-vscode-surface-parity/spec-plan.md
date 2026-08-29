@@ -4,8 +4,7 @@
 **Sequence:** D3
 **Depends on:** [01-accounts-orgs-and-repo-connections](../01-accounts-orgs-and-repo-connections/spec-plan.md), [04-workspace-shell-and-navigation](../04-workspace-shell-and-navigation/spec-plan.md), [05-command-center-fleet-view](../05-command-center-fleet-view/spec-plan.md)
 **Supersedes in scope:** the "thin CLI wrapper" posture of [phase-1/04](../../phase-1/04-ide-on-demand-check/spec-plan.md)
-**Status:** ✅ Built 2026-08-24 — `tasks/01`, `tasks/02`, and `tasks/03` all done and verified. All
-nine Implementation Plan steps complete.
+**Status:** `built` · 2026-08-24 · `tasks/01`–`03` all done: sign-in/PAT session/status-bar count, approval inbox/actioning, in-flight runs, deep links, entry points beyond the palette
 
 ## Start here
 
