@@ -2563,3 +2563,84 @@ sections 01/03/12 (and 11/10). Once that closes, `tasks/01` step 6 + `tasks/02` 
 of 11/10, the `section_ratification` gate + guard, read API, SPA) become buildable. The table, the
 hash rule, the store fns, `POST /api/baseline/sections` and `agent-cli report-baseline` are all in
 place and verified; they have no caller yet.
+
+---
+
+## 2026-08-29 — phase-d/10 (unit D1), tasks/03 (the BaselineDeriver + the input-gate)
+
+**Session scope:** Mode B against [phase-d/10](../constitution/specs/phase-d/10-baseline-object-and-section-entity/spec-plan.md)
+`tasks/03` — Implementation Plan steps D1–D3, per [ADR 0048](../decisions/0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtime.md).
+The onboarding / dossier callers (step 6a / 6b) are **not** in this task — they are `tasks/01`
+and `tasks/02`. `tasks/01` steps 1–5 and `tasks/02` untouched.
+
+**Test baseline:** `uv run pytest` → **142 passed** (recorded before the first edit; matches
+runbook.md). **After:** **144 passed** — the two tests `tasks/03`'s Evaluation Criteria name
+(`tests/agent_core/test_baseline_deriver.py`: input-document determinism; the input-gate skips the
+LLM on an unchanged re-derivation). No regressions.
+
+**Concurrency note:** the working tree still carries another session's uncommitted phase-b/11 (P6)
+`tasks/02` work (`agent_core/agents/*`, `agent_monitoring/api.py`, frontend). Nothing in this task
+touches P6's columns or code paths. Migration head at session start was `0017_baseline_sections`;
+this task adds `0018`.
+
+**Steps completed (D1–D3):**
+
+- **D1 — the deriver + prompts.** `agent_core/baseline_deriver.py`: `assemble_input_document(section,
+  …)` (deterministic dict from the loop agents' outputs — product-rules/README/codebase-map summary
+  for 01/03/12, Change Impact + incidents for 11, Feature Build evidence for 10);
+  `canonical_json` (sorted keys, volatile fields like `generated_at`/`mtime` stripped);
+  `compute_input_digest(section, doc, prompt_version)` = `"sha256:" + sha256(canonical_json + "\n" +
+  prompt_version)`; `load_section_prompt` (reads a `<!-- prompt_version: N -->` marker from
+  `system.md`); `BaselineDeriver(llm_client).derive(section, doc)` — one `LLMClient.call` per section.
+  `PRODUCED_BY` map. Prompt templates `agent_core/prompts/baseline/{01,03,12,11,10}/{system,user}.md`,
+  all `prompt_version: 1`. **Not** a registered agent — not in `agent_core/agents/registry.py`, no
+  capability card (grep-verified). **Verified:** `assemble_input_document` with keys supplied in two
+  different orders → identical `canonical_json` → identical digest; a changed field → different
+  digest; a changed `prompt_version` → different digest.
+- **D2 — `input_digest` column + backend no-op.** Migration `0018_baseline_section_input_digest`
+  (nullable text, additive, `drop_column` on downgrade). `upsert_baseline_section` (both backends,
+  both `db.py` import lists — signature-compatible kwarg add) gains `input_digest`: a stored-digest
+  match short-circuits to a no-op (no version bump, any text) **before** the content-hash rule; on a
+  content-hash bump the new digest is stored; on identical content with a new digest the digest is
+  refreshed without a bump; a null digest falls through to the old behaviour. `BaselineSectionIngestRequest`
+  + `api_ingest_baseline_section` pass it through. **Verified (SQLite):** `alembic upgrade head`
+  applies `0018`; `downgrade -1` drops the column with no residue; re-`upgrade` clean. Store-level:
+  insert v1 → same digest + different text → still v1, text unchanged → new digest + new text → v2 →
+  new digest + identical text → v2, digest refreshed → legacy call (no digest) → content-hash rule
+  only. **Postgres NOT verified** — no local PG; SQL is parameterised and dialect-neutral, mirrors
+  the sqlite branch exactly.
+- **D3 — digest GET + runtime pre-check.** `GET /api/baseline/sections/digest` (`agent_monitoring/api.py`,
+  cookie or bearer PAT, `?repo_connection_id&arc42_section` → `{input_digest, version}` / `404`).
+  `agent_core/hosted_client.py::get_baseline_section_digest` (stdlib `urllib`, `404` → `None`, any
+  other failure → `HostedClientError` = "proceed to draft"). `agent_core/cli.py`:
+  `_post_or_spool_baseline` extracted from `cmd_report_baseline` (shared fail-open POST+spool);
+  `derive_and_report_baseline_section(section, input_doc, *, llm_client, repo_connection_id,
+  produced_by=None)` — computes the digest, GETs the stored one, **skips the LLM call + POST** on a
+  match, else drafts and reports through the spool path. New `--input-digest` flag on `report-baseline`
+  (flows into the body and the spool record). **Verified via `TestClient`:** digest before any row →
+  `401` (no auth) / `404` (no row) / `404` (unknown connection); after ingest → `200
+  {input_digest, version}`; ingest with a matching `input_digest` and different text → `version`
+  stays `1`; changed digest+text → `version` `2`. **Verified via the CLI:** `report-baseline` with
+  `AGENT_PLATFORM_API_URL` unset → spools `baseline.jsonl` (incl. `input_digest`), exit `0`; bad URL
+  → fail-open spool, exit `0`. The counting-stub test drives `derive_and_report_baseline_section`
+  three times: 1 LLM call, then 0 (digest match), then 1 (changed input) — total 2.
+
+**Files touched:** `agent_core/baseline_deriver.py` (new), `agent_core/prompts/baseline/**` (new, 10
+files), `agent_monitoring/migrations/versions/0018_baseline_section_input_digest.py` (new),
+`agent_monitoring/db_sqlite.py`, `agent_monitoring/db_postgres.py`, `agent_monitoring/api.py`,
+`agent_core/hosted_client.py`, `agent_core/cli.py`, `tests/agent_core/test_baseline_deriver.py`
+(new). Docs: `map/02-module-graph.md`, `map/04-data-contracts.md`, `map/05-surface-map.md`, the
+spec-plan Planned-Scope rows, `runbook.md`, `docs/status/agent-context.md`.
+
+**Criteria NOT met / not verified, individually:**
+- Postgres migration + Postgres `upsert_baseline_section` no-op branch — no local Postgres. Code is
+  dialect-neutral and mirrors the verified SQLite path.
+- Every criterion that depends on **step 6a / 6b** (onboarding writes 3 rows; a re-onboard makes no
+  LLM call end-to-end; a dossier run writes 11/10) — those are `tasks/01` / `tasks/02`, not this
+  task. The gate mechanism they rely on is verified here at the unit and API level.
+
+**Exactly where the next session starts:** `tasks/01` step 6a — wire `derive_and_report_baseline_section`
+into `cmd_onboard_repo` / `RepoOnboarder` for sections 01/03/12, with the LLM-config hard-fail
+(Verified Decision D11). Then `tasks/02` (step 6b + the `section_ratification` gate/guard + read API
++ SPA). `BaselineDeriver`, the prompts, `input_digest` (migration `0018`), `GET
+/api/baseline/sections/digest` and `derive_and_report_baseline_section` are all in place and verified.

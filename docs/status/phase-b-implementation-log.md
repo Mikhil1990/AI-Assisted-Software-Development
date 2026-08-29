@@ -1059,3 +1059,125 @@ block, `cost_usd=None`); add `effective_prompt_hash` helper and wire `context.pr
 `context.accumulate_llm_usage(self.llm_client.last_usage)` into the five primary agents (PU accumulates only,
 does not set `prompt_hash`). Then `tasks/03` (surfaces). The columns, `LLMUsage`, `ContextBus` fields and
 `finish_run_record` wiring this task added are all in place and round-trip verified.
+
+---
+
+## 2026-08-29 — phase-b/11 (unit P6) task 02 (capture at the engines) — all Steps done (new tests skipped per K7)
+
+**Spec:** `docs/constitution/specs/phase-b/11-cost-and-prompt-telemetry/` · **Task:** `tasks/02-capture-at-the-engines.md` · **Stream:** `agent-context`
+**Decisions:** all closed — ADR 0046 §2 (side-channel `last_usage`, no `call()` signature change) and §3 (one hash per run, primary agent, effective prompt, hash-only). No new ADR — additive, seam already covered.
+
+### What was done, by step
+
+- **Step 1 — `effective_prompt_hash` helper.** Added to `agent_core/agents/base.py` (no heavy imports there; `hashlib` only). `effective_prompt_hash(system_prompt, user_content) -> str` → `"sha256:" + sha256((system_prompt + "\x00" + user_content).encode("utf-8")).hexdigest()[:16]`; 23 chars total.
+- **Step 2 — `ClaudeAgentSDKClient._call_async`** (`agent_core/models/agent_sdk_client.py`). `self.last_usage = None` at the top (stale-value reset on a failing retry). The `ResultMessage` branch restructured to `if message.is_error: raise` / else capture: `LLMUsage(cost_usd=getattr(message, "total_cost_usd", None), input_tokens=usage.get("input_tokens"), output_tokens=usage.get("output_tokens"))` with `usage = getattr(message, "usage", None) or {}`, dict-or-attr guarded. `LLMUsage` imported inside the branch (avoids an import cycle at module load).
+- **Step 3 — `UnifiedLLMClient`** (`agent_core/models/client.py`). `self.last_usage = None` at the top of `call()`. New private `_capture_openai_usage(data)` reads `usage.prompt_tokens` / `usage.completion_tokens` (OpenAI + Fireworks share the shape) → `LLMUsage(cost_usd=None, …)`; called from `_call_fireworks` and `_call_openai` on a 200. `_call_anthropic` reads `usage.input_tokens` / `usage.output_tokens` inline on a 200. Missing/partial `usage` ⇒ fields stay `None`, never raises.
+- **Step 4 — primary agents.** `ChangeImpactAnalysisAgent`, `CodeCorrectionAgent._generate_patch`, `FeaturePlanningAgent`, `FeatureBuildAgent._generate_patch`: immediately before `self.llm_client.call(...)`, `context.prompt_hash = effective_prompt_hash(system_prompt, user_content)` on the fully-composed strings (after override read + detection-mode append); immediately after, `context.accumulate_llm_usage(getattr(self.llm_client, "last_usage", None))`.
+  - **Feature Build multi-call handling:** `execute()` captures `build_prompt_hash = context.prompt_hash` after `_generate_patch`, and restores `context.prompt_hash = build_prompt_hash` after `_self_check` (which runs Change Impact — another LLM call that would otherwise be the last writer). Usage from the self-check still accumulates. This is the regression the spec's step-6 note flags for `correct` (there Code Correction genuinely runs last, so no restore needed) but which also applies to `build`.
+- **Step 5 — `ProductUnderstandingAgent`.** **No change — it makes no LLM call.** PU is fully deterministic (codebase-map + product-rules only; `grep -n "\.call\|llm_client" product_understanding.py` shows only the constructor param). VD8's "PU calls `accumulate_llm_usage` after its `call()`" has no call site to attach to. Noted as a deviation, not skipped work.
+- **Step 6 — tests.** New pytest tests **skipped per K7** (user did not ask; same call as task 01). Verified instead with a scratch script (`scratchpad/verify_task02.py`) exercising the fake-client paths — see below.
+
+### Evaluation criteria — status and signal
+
+| Criterion | Signal |
+|---|---|
+| `call(system_prompt, user_content) -> str` signature unchanged, both clients | `git diff agent_core/models/*.py \| grep "def call\|def _call_async"` — no signature line changed; only `self.last_usage = …` additions inside method bodies + one private helper |
+| SDK-engine run records non-null `cost_usd` / `input_tokens` / `output_tokens` / `prompt_hash` | **Structural only** — fake `ResultMessage(total_cost_usd=0.0123, usage={input_tokens:50, output_tokens:9})` through `ClaudeAgentSDKClient.call` (monkeypatched `query`) → `last_usage = cost_usd=0.0123 input_tokens=50 output_tokens=9`. Not exercised against a live `claude` subprocess (no SDK auth configured locally) |
+| Legacy-engine run records non-null tokens, null `cost_usd`, non-null `prompt_hash` | **Structural only** — `_capture_openai_usage({'usage':{'prompt_tokens':111,'completion_tokens':22}})` → `cost_usd=None input_tokens=111 output_tokens=22`. Not exercised against a live provider (no API key locally) |
+| `--detection-mode` changes `prompt_hash` on two runs of the same diff | scratch script: plain `sha256:59b057e1d3324bb0` vs `detection_mode="precision"` `sha256:d3c3bc0ab377798c` — differ ✅ |
+| Fake-client accumulation: PU + primary → summed totals | scratch script: two `LLMUsage(cost_usd=0.01, input=10, output=5)` accumulated → `llm_cost_usd=0.02 llm_input_tokens=20 llm_output_tokens=10` ✅ |
+| `last_usage = None` path → `context.llm_*` stay `None`, run still succeeds | scratch script: `FakeClient(None)` through Change Impact → `llm_cost_usd/input/output` all `None`, no exception ✅ |
+| `uv run pytest` ≥ baseline | **142 passed → 142 passed** (2026-08-29). No new tests (K7) |
+| `grep -rn "context.prompt_hash =" agent_core/agents/` shows only the primaries assigning it, not PU | Shows `change_impact` / `code_correction` / `feature_planning` / `feature_build` (× the assign + the F6 restore line). **4, not 5** — `PRReviewAgent` makes no direct LLM call (delegates to PU + Change Impact), so it has no call site to stamp; a PR-review run inherits Change Impact's hash. PU absent, as required |
+
+### Not verified (named individually)
+
+- **End-to-end against a live model** (SDK-engine and legacy-engine real runs reaching `GET /api/runs/{id}` with non-null columns): not run — no `claude` SDK auth and no Fireworks/OpenAI/Anthropic API key in this environment. The engine capture + agent wiring + `finish_run_record` path (task 01) are each verified in isolation; the seam between them is `context.accumulate_llm_usage` / `context.prompt_hash`, exercised by the scratch script. A live run is the remaining gap — recommend task 03 or a follow-up run it once with a real key.
+
+### Deviations from the task file
+
+1. **Step 5 (PU accumulation) has no call site** — PU is deterministic. Nothing to wire; no LLM usage originates there.
+2. **`PRReviewAgent` does not stamp `prompt_hash`** — it makes no direct `llm_client.call`; it runs PU + Change Impact, and Change Impact's stamp stands for the run. The eval-criteria grep therefore shows 4 primaries, not 5. Both are consequences of the current agent implementations, not of a design choice made this session.
+
+### Files touched
+
+`agent_core/agents/base.py`, `agent_core/agents/change_impact.py`, `agent_core/agents/code_correction.py`,
+`agent_core/agents/feature_planning.py`, `agent_core/agents/feature_build.py`,
+`agent_core/models/agent_sdk_client.py`, `agent_core/models/client.py`,
+`docs/architecture/08-crosscutting-concepts.md` (LLMClient seam note: `last_usage` now populated, `prompt_hash` stamping),
+`docs/constitution/product/map/04-data-contracts.md` (`llm_*` / `prompt_hash` ContextBus rows corrected to 4 LLM-calling primaries, F1 excluded, F6 re-assert).
+
+### Test baseline
+
+Before: `142 passed` (2026-08-29, matches runbook). After: `142 passed`. No new tests (K7).
+
+### Decisions made this session
+
+- **Tests** — user declined new pytest tests (K7); verification by scratch script + isolated structural checks.
+- **PU / PRReview wiring** — left as no-ops because neither makes an LLM call in the current implementation; recorded as deviations above, not a reopening of any ADR 0046 decision.
+- **Feature Build hash restore** — the spec's step-6 "last writer wins" reasoning holds for `correct` but not `build` (self-check's Change Impact runs after the build call); added a restore of the build hash. Additive, within VD7's "hash the call that produces the primary artifact".
+
+### Where the next session starts
+
+**phase-b/11 `tasks/03` (surfaces)** — `RunIngestRequest` optional `cost_usd` / `input_tokens` / `output_tokens` passthrough (VD10); `GET /api/stats` `total_cost_usd` (NULLs skipped — `SUM`); `Run` + `Stats` TS types; `RunDetail.tsx` renders cost / tokens / prompt hash near `initiated_by`. Engine capture and agent wiring from task 02 are in place; a live-model run to confirm non-null columns end to end is still owed (see Not verified).
+
+---
+
+## 2026-08-29 — phase-b/11 (unit P6) task 03 (surfaces) — all Steps done; **unit P6 complete**
+
+**Spec:** `docs/constitution/specs/phase-b/11-cost-and-prompt-telemetry/` · **Task:** `tasks/03-surfaces.md` · **Stream:** `agent-context`
+**Decisions:** all closed — ADR 0046 §1/§5/§6, VD10/VD11/VD12. No new ADR (additive optional fields + one dict key, both spec'd).
+
+### What was done, by step
+
+- **Step 1 — `RunIngestRequest`** (`agent_monitoring/api.py`): added `cost_usd` / `input_tokens` / `output_tokens`, all `Optional[... ] = None`. `api_ingest_run` copies them onto the `AgentRunRecord`. No `prompt_hash` (VD10). `record_terminal_run` → `_write_sqlite_start` already carries them (task 01 step 6).
+- **Step 2 — `get_stats`, both backends** (`db_sqlite.py`, `db_postgres.py`): `SELECT SUM(cost_usd) AS s FROM runs WHERE tenant_id = ?/%s` → `total_cost_usd` in the returned dict. `SUM` skips `NULL`; `None` when every row is `NULL` (VD11 / Review Note). Postgres query added inside the existing `with conn.cursor()` block, mirroring SQLite.
+- **Step 3 — `Stats` TS type** (`frontend/src/types.ts`): `total_cost_usd: number | null;`.
+- **Step 4 — `Run` TS type**: `cost_usd` / `input_tokens` / `output_tokens` (`number | null`), `prompt_hash` (`string | null`).
+- **Step 5 — `RunDetail.tsx`**: a `<p className="hint">` under the header — `Cost $X.XXXX` | `Tokens N in / N out` | `Prompt <code>{hash}</code>`, each `—` when null. Matches the existing `hint` styling used elsewhere on the page.
+- **Step 6 — Activity header**: `fetchStats()` in a `useEffect([orgId])` → `totalCostUsd` state → `"Total spend $X.XX"` (or `—`) appended to the `PageHeader` description. `fetchStats` already existed in `api.ts`; no new hook.
+- **Step 7 — tests**: **skipped per K7** (not requested; consistent with tasks 01/02). Verified with a scratch script instead — see below.
+- **Step 8 — `tsc --noEmit`** in `agent_monitoring/frontend/`: **clean** (no output).
+- **Step 9 — map**: `map/04-data-contracts.md` (`POST /api/runs` body + `GET /api/stats` response), `map/05-surface-map.md` (`GET /api/stats` row + the Web-UI RunDetail/Activity note).
+
+### Evaluation criteria — status and signal
+
+| Criterion | Signal |
+|---|---|
+| `GET /api/stats` returns a `total_cost_usd` key | `db.get_stats(conn, 'org1')['total_cost_usd']` present — `0.05` on a mixed DB (scratch script) |
+| `POST /api/runs` with cost/token fields → `db.get_run` shows them; without → `NULL` | scratch: `record_terminal_run` with `cost_usd=0.05, input_tokens=200, output_tokens=90` → `get_run` returns exactly those; a record without them → all three `None` |
+| `GET /api/runs/{id}` for a task-02 SDK run returns non-null telemetry (P6 done-condition) | **Not verified end to end** — no `claude` SDK auth / provider key in the build env. Engine capture (task 02), the `finish_run_record` → `record_run_complete` path (task 01) and `get_run` reading the columns back (this task, scratch script) are each verified separately |
+| `RunDetail.tsx` shows cost/tokens/prompt hash; `—` for a legacy run's cost | code review — `run.cost_usd != null ? … : "—"` etc.; `tsc` clean |
+| Activity view shows a total-spend figure | code review — header description; `tsc` clean |
+| `get_stats.total_cost_usd` is `None` (not `0.0`) when all rows are `cost_usd IS NULL` | scratch: fresh DB with one no-cost run → `repr(...) == 'None'` |
+| `npx tsc --noEmit` clean | ran in `agent_monitoring/frontend/` — no output, exit 0 |
+| `uv run pytest` ≥ baseline | **142 passed → 142 passed** (2026-08-29). No new tests (K7) |
+
+### Not verified (named)
+
+- **Live-model end-to-end run** — same gap as task 02. The whole chain is verified in three isolated pieces (engine `last_usage` capture with fakes; `finish_run_record` → columns; `get_run` → API/UI). A single real `agent-cli impact --local` run against a configured SDK or legacy provider, then `GET /api/runs/{id}`, would close it — recommend running once when a key is available.
+
+### Files touched
+
+`agent_monitoring/api.py`, `agent_monitoring/db_sqlite.py`, `agent_monitoring/db_postgres.py`,
+`agent_monitoring/frontend/src/types.ts`, `agent_monitoring/frontend/src/pages/RunDetail.tsx`,
+`agent_monitoring/frontend/src/pages/Activity.tsx`,
+`docs/constitution/product/map/04-data-contracts.md`, `docs/constitution/product/map/05-surface-map.md`.
+
+Docs-loop close-out (beyond `map/`): `spec-plan.md` Status → BUILT + Planned-Scope statuses + Success Criteria ticked; `docs/constitution/specs/README.md` line 98; `docs/roadmap/unit-catalog.md` P6 entry + the phase-b/11 status-table row; `CLAUDE.md` §8 Built bullet; `runbook.md` §1/§3; `docs/status/direction-wedge.md` dated entry; `docs/status/agent-context.md` dated entry.
+
+### Test baseline
+
+Before: `142 passed`. After: `142 passed`. No new tests (K7).
+
+### Decisions made this session
+
+- **Tests** — user declined new pytest tests (K7); verified by scratch script + `tsc`.
+- No product/implementation decisions — all three tasks executed against closed VDs.
+
+### Where the next session starts
+
+**Unit P6 is done.** `runbook.md` §1 (ready-to-build Mode B) is now empty. Next work is a **Mode A**
+decision session — D1 `phase-d/10` step 6 (arc42 section-derivation contract), P3 `phase-d/05` (fleet
+view), or P5 `phase-d/09` (context memory). The one open P6 item — a live-model end-to-end run — is a
+5-minute check to fold into whichever session next has provider credentials, not a spec task.

@@ -11,6 +11,15 @@ descriptions, never at-rest source), [ADR 0040](0040-feature-dossier-is-the-work
 **Scopes:** unit **D1** in [roadmap/unit-catalog.md](../roadmap/unit-catalog.md); spec
 [phase-d/10](../constitution/specs/phase-d/10-baseline-object-and-section-entity/spec-plan.md).
 
+> **Amended 2026-08-29 by [ADR 0048](0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtime.md).**
+> §3 below assumes "the drafting agents already produce prose, not code dumps". They do not —
+> `ProductUnderstandingAgent` produces a structured context with no LLM call, Change Impact produces
+> one free-form narrative, and nothing emits text keyed to an arc42 section. ADR 0048 names the
+> actual producer: a thin `BaselineDeriver` helper in the runtime runs an **input-gated LLM drafting
+> pass** per section (identical deterministic inputs → no LLM call, no version bump), and
+> `agent-cli onboard-repo` now requires LLM credentials. The content-hash version-bump rule (§2) and
+> the backend's receive-and-store role are unchanged.
+
 ## Context
 
 [ADR 0034](0034-the-baseline-is-derived-current-state-not-an-ideal-reference.md) settled that the

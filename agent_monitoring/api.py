@@ -201,6 +201,13 @@ class RunIngestRequest(BaseModel):
     report: Optional[str] = None
     error: Optional[str] = None
     context_snapshot: Optional[dict] = None
+    # phase-b/11 (P6, ADR 0046 §1) — optional cost/token passthrough so a future native
+    # mechanism needs no endpoint change. `agent-cli report-run` does not populate these
+    # yet (nothing on the native side can). No `prompt_hash` — a native run has no single
+    # effective prompt our code composed (VD10).
+    cost_usd: Optional[float] = None
+    input_tokens: Optional[int] = None
+    output_tokens: Optional[int] = None
 
 
 class BaselineSectionIngestRequest(BaseModel):
@@ -214,6 +221,9 @@ class BaselineSectionIngestRequest(BaseModel):
     arc42_section: str
     text: str
     produced_by: Optional[str] = None
+    # sha256(canonical_json(input_document) + "\n" + prompt_version) — the input-gate
+    # (ADR 0048 §2). A stored-digest match makes the upsert a no-op (no version bump).
+    input_digest: Optional[str] = None
 
 
 def _run_gh(args: List[str]) -> Tuple[int, str, str]:
@@ -1473,6 +1483,9 @@ def create_app(
             error=body.error,
             report_chars=len(body.report) if body.report else None,
             initiated_by=identity.email or identity.user_id,
+            cost_usd=body.cost_usd,
+            input_tokens=body.input_tokens,
+            output_tokens=body.output_tokens,
         )
 
         engine = AgentHistoryEngine(sqlite_path=app.state.db_path)
@@ -1513,6 +1526,7 @@ def create_app(
                 arc42_section=body.arc42_section,
                 text=body.text,
                 produced_by=body.produced_by,
+                input_digest=body.input_digest,
             )
         finally:
             conn.close()
@@ -1521,6 +1535,31 @@ def create_app(
             "version": row["version"],
             "status": row["status"],
         }
+
+    @app.get("/api/baseline/sections/digest")
+    def api_get_baseline_section_digest(
+        repo_connection_id: str,
+        arc42_section: str,
+        identity: Identity = Depends(get_identity),
+    ):
+        """The runtime's pre-draft input-gate (ADR 0048 §2): return the stored
+        `input_digest` for one section so `agent-cli report-baseline` can skip the LLM
+        pass when its locally-computed digest matches. `404` when the section has no row
+        yet (or the connection is not the caller's — same shape as the ingest handler)."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            connection = db.get_repo_connection(conn, identity.org_id, repo_connection_id)
+            if not connection:
+                raise HTTPException(
+                    status_code=404,
+                    detail=f"repo connection {repo_connection_id!r} not found",
+                )
+            row = db.get_baseline_section(conn, identity.org_id, repo_connection_id, arc42_section)
+        finally:
+            conn.close()
+        if not row:
+            raise HTTPException(status_code=404, detail="baseline section not derived yet")
+        return {"input_digest": row["input_digest"], "version": row["version"]}
 
     @app.get("/api/runs")
     def api_list_runs(

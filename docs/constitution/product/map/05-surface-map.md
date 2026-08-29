@@ -19,7 +19,7 @@ reaches, so a surface question never needs a grep.
 | **`plan-context`** | `cmd_plan_context` | ❌ | JSON | **skills `feature-planning`, `feature-build`** |
 | **`apply-patch`** | `cmd_apply_patch` | ❌ | branch + test run | **skills `code-correction`, `feature-build`** |
 | **`report-run`** | `cmd_report_run` → `agent_core.hosted_client.post_run` | ❌ | `POST /api/runs` (hosted); `~/.agent-platform/spool/runs.jsonl` on failure | **skills `change-impact`, `code-correction`, `feature-build`, `incident-learning`** (phase-b/13). Reads `AGENT_PLATFORM_API_URL` + `AGENT_PLATFORM_PAT`; both unset ⇒ spool silently. Fail-open: only a usage error exits non-zero. Flushes the spool oldest-first at the start of every call; `--flush-only` for manual recovery |
-| **`report-baseline`** | `cmd_report_baseline` → `agent_core.hosted_client.post_baseline_section` | ❌ | `POST /api/baseline/sections` (hosted); `~/.agent-platform/spool/baseline.jsonl` on failure | unit D1 / [ADR 0047](../../../decisions/0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md). One derived arc42 section per call (`--repo-connection-id`, `--arc42-section`, `--text`/`--text-file`, `--produced-by`). Same fail-open + spool + `--flush-only` discipline as `report-run` (separate spool file, separate flusher). **No caller wired yet** — the onboarding/dossier derivation step is deferred pending a Mode A decision on how an agent produces arc42 section prose |
+| **`report-baseline`** | `cmd_report_baseline` → `agent_core.hosted_client.post_baseline_section` | ❌ | `POST /api/baseline/sections` (hosted); `~/.agent-platform/spool/baseline.jsonl` on failure | unit D1 / [ADR 0047](../../../decisions/0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md). One derived arc42 section per call (`--repo-connection-id`, `--arc42-section`, `--text`/`--text-file`, `--produced-by`, `--input-digest`). Same fail-open + spool + `--flush-only` discipline as `report-run` (separate spool file, separate flusher). **Caller: `cli.derive_and_report_baseline_section`** (`tasks/03`, ADR 0048) — computes `input_digest`, GETs `/api/baseline/sections/digest` to skip the LLM pass on a match, else `agent_core.baseline_deriver.BaselineDeriver(llm_client).derive(...)` then reports. Wired into `cmd_onboard_repo` (01/03/12) / `cmd_open_dossier` (11/10) by `tasks/01` step 6a / `tasks/02` step 6b |
 | `sync-docs` | `cmd_sync_docs` | ❌ | local markdown from Confluence/Notion | F13 |
 | `index-docs` | `cmd_index_docs` | ❌ | `.agent-docs-bridge.db` | F12, Stop hook |
 | `materialize-session-digests` | `cmd_materialize_session_digests` | ❌ | `<repo>/session-digests/*.md` + `.agent-docs-bridge.db` | F12, phase-d/09 |
@@ -45,10 +45,11 @@ Common flags on the diff-taking commands: `--repo-path`, `--local`, `--base`, `-
 |---|---|---|
 | `GET /api/runs` | `db.list_runs(tenant_id, status, limit, offset)` | filters + paging |
 | `POST /api/runs` | `AgentHistoryEngine.record_terminal_run` (+ `db.save_context_snapshot`) | bearer PAT; ingest an already-completed **native-skill** run (phase-b/13, ADR 0044). `initiated_by`/`tenant_id`/`deployment_model="native"` stamped server-side from the `Identity`, never the body. Terminal `status` only (`succeeded`/`failed`/`pending_approval`) — `422` for `running`. `201 {run_id}` |
-| `POST /api/baseline/sections` | `db.upsert_baseline_section` | bearer PAT; ingest one derived arc42 **baseline section** (unit D1, [ADR 0047](../../../decisions/0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md)). `tenant_id` from the `Identity`; `404` if the named `repo_connection_id` is not the caller's. Idempotent on `sha256(normalize(text))` — same text twice → one row, unchanged `version`; changed text → `version+1`, still `observed`. `201 {arc42_section, version, status}` |
+| `POST /api/baseline/sections` | `db.upsert_baseline_section` | bearer PAT; ingest one derived arc42 **baseline section** (unit D1, [ADR 0047](../../../decisions/0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md)). `tenant_id` from the `Identity`; `404` if the named `repo_connection_id` is not the caller's. Body `{repo_connection_id, arc42_section, text, produced_by, input_digest}`. No-ops on a stored `input_digest` match (ADR 0048); else idempotent on `sha256(normalize(text))` — same text twice → one row, unchanged `version`; changed text → `version+1`, still `observed`. `201 {arc42_section, version, status}` |
+| `GET /api/baseline/sections/digest` | `db.get_baseline_section` | cookie or bearer PAT; `?repo_connection_id&arc42_section` → `{input_digest, version}` or `404` (no row / not the caller's connection). The runtime's pre-draft input-gate (unit D1, [ADR 0048](../../../decisions/0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtime.md) §2) — a match means `report-baseline` skips the LLM pass |
 | `GET /api/runs/{run_id}` | `db.get_run` | 404 if missing |
 | `GET /api/runs/{run_id}/context` | `db.get_run` + `db.get_context_snapshot` | returns a whole serialized `ContextBus` + `_stages` |
-| `GET /api/stats` | `db.get_stats` | dashboard tiles |
+| `GET /api/stats` | `db.get_stats` | dashboard tiles; `total_cost_usd` = `SUM(runs.cost_usd)` (NULLs skipped, `null` when all-NULL) added phase-b/11 task 03 — surfaced as "Total spend" in the Activity header |
 | `POST /api/jobs` | `db.create_job` → `db.get_job` | enqueue |
 | `GET /api/jobs` | `db.list_jobs(status, tenant_id)` | |
 | `GET /api/jobs/{job_id}` | `db.get_job` | |
@@ -150,7 +151,9 @@ fetch/filter pattern the old `RunList.tsx` used) and `SessionDetail.tsx` (digest
 text — no Markdown renderer dependency exists in this frontend yet — participants, linked runs,
 reviewed/unreviewed marker,
 and an edit-and-save control that `PATCH`es the digest; D3: reviewing as-is is a save with the text
-unchanged, there is no separate approve action). `RunDetail.tsx` gained a "Session history" section
+unchanged, there is no separate approve action). **phase-b/11 task 03:** `RunDetail.tsx` shows a
+cost / tokens / prompt-hash line under the header ("—" when not captured); `Activity.tsx` shows
+"Total spend" from `fetchStats().total_cost_usd`. `RunDetail.tsx` gained a "Session history" section
 (`components/FileSessionHistory.tsx`) listing the run's modified files — no dedicated per-file view
 exists elsewhere to reuse — each backed by `GET /api/files/context`. All four routes 503 cleanly
 when `AGENT_REPO_ROOT` is unset rather than erroring past it.

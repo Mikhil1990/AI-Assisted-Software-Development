@@ -59,6 +59,8 @@ class UnifiedLLMClient:
 
     def call(self, system_prompt: str, user_content: str) -> str:
         """Call the LLM with retry logic."""
+        # Reset so a failed call leaves no stale receipt (task 02).
+        self.last_usage = None
         if not self.config.api_key:
             raise ValueError(f"API key is missing for provider '{self.config.provider}'")
 
@@ -112,6 +114,18 @@ class UnifiedLLMClient:
         # If we exhausted retries, make one final call to let it raise or return the error
         return requests.post(url, headers=headers, json=payload, timeout=90)
 
+    def _capture_openai_usage(self, data: Dict[str, Any]) -> None:
+        """Read the OpenAI/Fireworks `usage` block off a 200 response into `last_usage`
+        (task 02 / VD4). `cost_usd` stays None on this engine — no rate table (ADR 0046
+        §1). A missing or partial `usage` block leaves the fields it lacks None; never
+        raises — a telemetry gap must not fail a run."""
+        u = data.get("usage") or {}
+        self.last_usage = LLMUsage(
+            cost_usd=None,
+            input_tokens=u.get("prompt_tokens"),
+            output_tokens=u.get("completion_tokens"),
+        )
+
     def _call_fireworks(self, system_prompt: str, user_content: str) -> str:
         headers = {
             "Authorization": f"Bearer {self.config.api_key}",
@@ -134,6 +148,7 @@ class UnifiedLLMClient:
         response = self._call_with_retry(self.config.api_url, headers, payload)
         if response.status_code == 200:
             data = response.json()
+            self._capture_openai_usage(data)
             return data["choices"][0]["message"]["content"]
         else:
             raise RuntimeError(f"Fireworks API returned status code {response.status_code}: {response.text}")
@@ -155,6 +170,7 @@ class UnifiedLLMClient:
         response = self._call_with_retry(self.config.api_url, headers, payload)
         if response.status_code == 200:
             data = response.json()
+            self._capture_openai_usage(data)
             return data["choices"][0]["message"]["content"]
         else:
             raise RuntimeError(f"OpenAI API returned status code {response.status_code}: {response.text}")
@@ -178,6 +194,12 @@ class UnifiedLLMClient:
         response = self._call_with_retry(self.config.api_url, headers, payload)
         if response.status_code == 200:
             data = response.json()
+            u = data.get("usage") or {}
+            self.last_usage = LLMUsage(
+                cost_usd=None,
+                input_tokens=u.get("input_tokens"),
+                output_tokens=u.get("output_tokens"),
+            )
             return data["content"][0]["text"]
         else:
             raise RuntimeError(f"Anthropic API returned status code {response.status_code}: {response.text}")

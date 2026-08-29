@@ -1,9 +1,11 @@
 # Task 02: dossier/PR derivation of 11/10, the ratification gate + guard, the read API and SPA surface
 
-**Spec:** [The Baseline Object & the `Section` Entity](../spec-plan.md) — Implementation Plan steps 6–11
-**Governing ADR:** [0047](../../../../../decisions/0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md)
-**Depends on:** `tasks/01` done and verified — the table, `upsert_baseline_section`, the ingest
-endpoint and `agent-cli report-baseline` all exist and pass.
+**Spec:** [The Baseline Object & the `Section` Entity](../spec-plan.md) — Implementation Plan steps 6b–11
+**Governing ADRs:** [0047](../../../../../decisions/0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md)
+· [0048](../../../../../decisions/0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtime.md) (step 6b uses the `BaselineDeriver`).
+**Depends on:** `tasks/03` **and** `tasks/01` step 6a done and verified — the table,
+`upsert_baseline_section` (with `input_digest`), the ingest + digest endpoints, `agent-cli
+report-baseline` and the `BaselineDeriver` all exist and pass.
 
 ## ⚠️ Before you start — address these first
 
@@ -47,11 +49,15 @@ named — it ships with the guard. Run the full suite regardless.
 
 ## Steps
 
-6. **Capture sections 11 and 10 in the dossier/PR run.** In `cmd_open_dossier` (and
-   `_open_dossier_scope_and_spec_gates` where 11/10 become available): when Change Impact + Incident
-   Learning produce section 11 text, call `report-baseline` (`produced_by="change-impact+incident-learning"`);
-   when the Feature Build test-run evidence for section 10 is resolved, call `report-baseline`
-   (`produced_by="feature-build"`). Both `observed`.
+6b. **Capture sections 11 and 10 in the dossier/PR run.** In `cmd_open_dossier`: Change Impact +
+   Incident Learning already run — take `context.change_impact_report`, `blast_radius_score`, the
+   `IncidentRecord` list and blind spots, `assemble_input_document("11", …)`, then the
+   `report-baseline` path (digest-GET skip → `BaselineDeriver.derive` → POST with `input_digest`),
+   `produced_by="baseline-deriver:change-impact+incident-learning"`. When a successful Feature Build
+   run for the PR is found, `assemble_input_document("10", feature_build_evidence=…)` → same path,
+   `produced_by="baseline-deriver:feature-build"`. Both land `observed`. `cmd_open_dossier` already
+   hard-fails without a model, so no new guard is needed here. **Do not** invoke the agents
+   differently — you are consuming their existing outputs.
 
 7. **`section_ratification` gate type.** Add it to the allowed `approvals` gate-type set (migration
    `0017` — the same revision, in its `upgrade` alongside the table, if the set is enforced in the

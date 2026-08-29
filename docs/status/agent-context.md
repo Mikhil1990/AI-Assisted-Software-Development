@@ -358,3 +358,112 @@ Cost/token/prompt-version telemetry, step 1 of 3. **Additive nullable columns on
 - **Docs reconciled:** `map/04-data-contracts.md`, `docs/architecture/08-crosscutting-concepts.md`.
 
 **Next `agent-context` work:** phase-b/11 `tasks/02` (capture at the engines), then `tasks/03` (surfaces).
+
+---
+
+## 2026-08-29 — phase-b/11 `tasks/02` built (unit P6, Mode B) — capture at the engines
+
+Populated the telemetry side-channel task 01 declared, and stamped the effective-prompt hash.
+
+- **`effective_prompt_hash(system_prompt, user_content)`** helper in `agent_core/agents/base.py` →
+  `"sha256:" + sha256(sys + "\x00" + user)[:16]` (23 chars).
+- **`ClaudeAgentSDKClient._call_async`** — reset `last_usage = None` on entry; on a non-error
+  `ResultMessage` set `LLMUsage(cost_usd=total_cost_usd, input_tokens/output_tokens from .usage)`, all
+  `getattr`/`.get` guarded (absent → `None`, never raises).
+- **`UnifiedLLMClient`** — reset `last_usage = None` at the top of `call()`; new `_capture_openai_usage`
+  (OpenAI + Fireworks: `prompt_tokens`/`completion_tokens`), inline Anthropic parse
+  (`input_tokens`/`output_tokens`); `cost_usd` stays `None` (no rate table).
+- **Four LLM-calling primaries** (Change Impact, Code Correction, Feature Planning, Feature Build):
+  `context.prompt_hash = effective_prompt_hash(...)` before the call, `context.accumulate_llm_usage(
+  self.llm_client.last_usage)` after. Feature Build captures its hash and re-asserts it after the
+  self-check's Change Impact call (that call would otherwise be last writer).
+- **Product Understanding + PR Review: no change** — neither makes an LLM call in the current code
+  (PU deterministic; PR Review delegates to PU + Change Impact). VD8's PU wiring / VD7's 5th stamp
+  have no call site — recorded as deviations, not skipped.
+- **Verified:** scratch script — accumulation `0.02 / 20 / 10`; 23-char `sha256:` hash; `None`-usage
+  path leaves totals `None` with no exception; `--detection-mode` flips the hash. SDK + legacy capture
+  checked structurally with fakes. `uv run pytest` **142 → 142** (no new tests — K7).
+- **Not verified:** end-to-end against a live model (no SDK auth / provider key locally). Engine
+  capture, agent wiring, and `finish_run_record` are each verified in isolation.
+- **Docs reconciled:** `docs/architecture/08-crosscutting-concepts.md`,
+  `docs/constitution/product/map/04-data-contracts.md`.
+
+**Next `agent-context` work:** phase-b/11 `tasks/03` (surfaces: `RunIngestRequest` passthrough,
+`GET /api/stats` `total_cost_usd`, `RunDetail.tsx`), plus one live-model run to confirm non-null
+columns end to end.
+
+---
+
+## 2026-08-29 — phase-b/11 `tasks/03` built (unit P6, Mode B) — surfaces; **unit P6 complete**
+
+- **`RunIngestRequest`** — optional `cost_usd` / `input_tokens` / `output_tokens` passthrough onto the
+  `AgentRunRecord` (`api_ingest_run`). No `prompt_hash`. `agent-cli report-run` unchanged (nothing to
+  populate them yet).
+- **`get_stats` (both backends)** — `total_cost_usd = SUM(cost_usd) WHERE tenant_id = …`; `NULL` skipped,
+  `None`/`null` when every row is `NULL` (UI renders "—", never "$0").
+- **Frontend** — `Run` type gains `cost_usd`/`input_tokens`/`output_tokens`/`prompt_hash`; `Stats` gains
+  `total_cost_usd`. `RunDetail.tsx` shows a cost / tokens / prompt-hash line under the header (`—` when
+  not captured). `Activity.tsx` shows "Total spend" in the header from `fetchStats()`. `tsc --noEmit`
+  clean.
+- **Verified:** scratch script — ingest with fields → `get_run` returns them; without → `NULL`; stats
+  `SUM` over a mixed DB → `0.05`; all-null DB → `None`. `uv run pytest` **142 → 142** (no new tests — K7).
+- **Not verified:** one live-model end-to-end run (`agent-cli impact` → `GET /api/runs/{id}` non-null) —
+  no SDK/provider credentials in the build env; the chain is verified in three isolated pieces.
+- **Docs:** `map/04-data-contracts.md`, `map/05-surface-map.md`, plus the full unit close-out
+  (`spec-plan.md`, `specs/README.md`, `unit-catalog.md`, `CLAUDE.md` §8, `runbook.md`,
+  `direction-wedge.md`).
+
+**Next `agent-context` work:** none in the Mode-B queue — unit P6 is done. Next is a Mode A session
+(D1 step 6 / P3 / P5). Fold the one P6 live-model check into whichever session next has provider keys.
+
+---
+
+## 2026-08-29 — unit D1 (`phase-d/10`) step-6 decision closed (Mode A) — [ADR 0048](../decisions/0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtime.md)
+
+- **The gap:** `tasks/01` steps 1–5 shipped a working `baseline_sections` table + ingest + `agent-cli
+  report-baseline` with **no caller** — the spec assumed an agent drafts arc42 prose for 01/03/12.
+  None does (`ProductUnderstandingAgent` = structured context, no LLM; Change Impact = one free-form
+  narrative; the dossier flow flips status strings).
+- **Decided:** section text is drafted by a thin **`BaselineDeriver`** helper (`agent_core/baseline_deriver.py`)
+  — an `LLMClient` + per-section prompt templates, **not** a seventh agent, no capability card.
+  Drafting is **input-gated**: a deterministic per-section input document → `input_digest`; the
+  runtime skips the LLM call on a `GET /api/baseline/sections/digest` match, the backend no-ops
+  `upsert_baseline_section` on a stored-digest match — an unchanged re-index costs no LLM call and
+  bumps no version (the churn ADR 0047 §2 rejected). New nullable `input_digest` column (additive
+  migration). `agent-cli onboard-repo` **now requires LLM credentials** (hard-fail).
+- **Recorded gap (user asked to review):** hosted onboarding makes **zero** LLM calls today;
+  `generate_product_constitution` (LLM product-constitution generation) is stranded in
+  `scripts/bootstrap_repo.py`, never wired into `RepoOnboarder`. Logged in [not-built.md](not-built.md)
+  as a separate unspecced unit — ADR 0048 wires only the baseline derivation.
+- **Output:** ADR 0048, Verified Decisions D9–D12 in `phase-d/10/spec-plan.md`, `tasks/03` (new, build
+  first) + `tasks/01` step 6→6a + `tasks/02` step 6→6b rewritten. specs/README, unit-catalog,
+  runbook, direction-wedge, spec-ontology reconciled. **No code.** `pytest` not run (no code change;
+  tree carries another session's in-progress P6 work).
+- **Next:** Mode B on `phase-d/10` — `tasks/03` first (`BaselineDeriver` + input-gate + migration +
+  digest endpoint), then step 6a, then `tasks/02`.
+
+---
+
+## 2026-08-29 — unit D1 (`phase-d/10`) `tasks/03` built (Mode B) — the BaselineDeriver + input-gate
+
+- **`agent_core/baseline_deriver.py`** (new) — `assemble_input_document` (deterministic dict from the
+  loop agents' outputs), `canonical_json` + `compute_input_digest`, `load_section_prompt` (reads a
+  `<!-- prompt_version: N -->` marker), `BaselineDeriver(llm_client).derive` (one `LLMClient.call`
+  per section), `PRODUCED_BY`. Prompts `agent_core/prompts/baseline/{01,03,12,11,10}/`. **Not** a
+  registered agent, no capability card (ADR 0048 §3).
+- **Input-gate** — `baseline_sections.input_digest` (Alembic `0018`, nullable). `upsert_baseline_section`
+  no-ops on a stored-digest match (no version bump, any text) *before* the content-hash rule.
+  `GET /api/baseline/sections/digest` + `hosted_client.get_baseline_section_digest` +
+  `cli.derive_and_report_baseline_section` (computes digest → GET → skip LLM on match, else draft →
+  fail-open spool). `report-baseline` gains `--input-digest`.
+- **Verified:** `uv run pytest` 142 → 144 (the 2 named tests: input-doc determinism, "no 2nd LLM call
+  on unchanged re-derivation"). Alembic `0018` up/down clean on SQLite. API via `TestClient`: digest
+  `401`/`404`/`200`, no-op ingest keeps `version` at 1, changed digest+text bumps to 2. CLI fail-open
+  spool (incl. `input_digest`) exit 0. **Postgres not verified** (no local PG; dialect-neutral).
+- **Not in this task:** the onboarding/dossier callers (step 6a/6b) — `tasks/01`/`tasks/02`.
+- **Files:** `agent_core/baseline_deriver.py`, `agent_core/prompts/baseline/**`,
+  `agent_monitoring/migrations/versions/0018_*.py`, `db_sqlite.py`, `db_postgres.py`, `api.py`,
+  `agent_core/hosted_client.py`, `agent_core/cli.py`, `tests/agent_core/test_baseline_deriver.py`;
+  `map/02`,`map/04`,`map/05`, spec-plan, phase-d impl log, runbook.
+- **Next `agent-context` work:** `tasks/01` step 6a — wire `derive_and_report_baseline_section` into
+  `cmd_onboard_repo`/`RepoOnboarder` for 01/03/12 with the LLM-config hard-fail (D11), then `tasks/02`.

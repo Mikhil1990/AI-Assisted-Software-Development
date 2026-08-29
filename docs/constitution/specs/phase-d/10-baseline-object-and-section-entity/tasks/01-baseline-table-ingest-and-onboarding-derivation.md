@@ -1,16 +1,23 @@
 # Task 01: `baseline_sections` table, the ingest path, and onboarding derivation of 01/03/12
 
-**Spec:** [The Baseline Object & the `Section` Entity](../spec-plan.md) — Implementation Plan steps 1–5
-**Governing ADR:** [0047](../../../../../decisions/0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md)
-**Depends on:** Nothing new. Every decision is closed — Verified Decisions D1–D8, ADR 0047. This task
-does **not** touch `approvals`, ratification, the read API, or the SPA — that is `tasks/02`.
+**Spec:** [The Baseline Object & the `Section` Entity](../spec-plan.md) — Implementation Plan steps 1–5 + step 6a
+**Governing ADRs:** [0047](../../../../../decisions/0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md)
+(the object) · [0048](../../../../../decisions/0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtime.md)
+(step 6a — the deriver).
+**Status:** **steps 1–5 built & verified 2026-08-29** (see the phase-d implementation log). **Step 6a
+is all that remains here**, and it depends on `tasks/03`.
+**Depends on:** `tasks/03` (the `BaselineDeriver`, the input-gate, `GET /api/baseline/sections/digest`)
+must be built and verified first. This task does **not** touch `approvals`, ratification, the read
+API, or the SPA — that is `tasks/02`.
 
 ## ⚠️ Before you start — address these first
 
-**1. Record the baseline.** `uv run pytest` → expected **≈137 passed** (post phase-b/10 / unit S1,
-2026-08-29). `uv run alembic heads` → confirm the head and the next free revision number. The spec
-expects **`0017`**; unit P6 / `phase-b/11` now plans `0016`, and `phase-b/14` took `0015`. If `0015` is not yet in
-the tree, still take `0017` (0015 = phase-b/14 built 2026-08-29, 0016 = P6 planned). Any test failure after
+**0. Steps 1–5 are built (2026-08-29). Only step 6a is left, and it needs `tasks/03` done first.**
+Everything below about the migration, the hash helper, the store fns, the ingest endpoint and
+`report-baseline` is a record of what shipped — read it for context, do not re-implement it.
+
+**1. Record the baseline.** `uv run pytest` → **142 passed** (2026-08-29, after `tasks/01` steps 1–5
+and, if built, `tasks/03`). `uv run alembic heads` → confirm the current head. Any test failure after
 your first edit is yours.
 
 **2. There are no forks.** Where a step reads like a choice, the alternative is named and rejected in
@@ -73,11 +80,20 @@ your first edit is yours.
    existing `runs.jsonl` flush — pick whichever is the smaller change to phase-b/13's flusher) and the
    caller still exits `0`. `--flush-only` flushes the spool without a new section.
 
-6. **New onboarding step.** In `cmd_onboard_repo` / `RepoOnboarder.run`, after indexing and
-   product-rules bootstrap, add a `derive_baseline` step reported through the existing `on_progress`
-   callback: run Product Understanding (already deterministic, no LLM, repo-only) and take its
-   sections **01, 03, 12**; for each, call `report-baseline`. Standalone CLI use (no `--org-id`) skips
-   this step, same as the existing persistence skip.
+6a. **New onboarding step (needs `tasks/03`).** In `cmd_onboard_repo` / `RepoOnboarder.run`, after
+   indexing and the product-rules step, add a `derive_baseline` step reported through the existing
+   `on_progress` callback:
+   - **Load LLM config** (`load_config(clone_dir, agent="baseline_deriver")`). **No credentials →
+     the step fails and onboarding fails (exit 1)**, `on_progress("derive_baseline", "error", …)`,
+     matching `cmd_open_dossier`'s section-11 hard-fail. This is a deliberate new dependency —
+     onboarding is LLM-free today (Verified Decision D11, ADR 0048 §4).
+   - Run `ProductUnderstandingAgent` (deterministic) against the clone; read `product-rules.md`,
+     `README`, `codebase-map.json`.
+   - For each of sections **01, 03, 12**: `assemble_input_document(section, …)` →
+     `agent-cli report-baseline` path (which does the digest-GET skip check, then
+     `BaselineDeriver.derive`, then the POST with `input_digest`) — all from `tasks/03`.
+   - Standalone CLI use with no `--org-id`/`--connection-id` skips this step, same as the existing
+     persistence skip (nothing to scope the baseline to).
 
 ---
 
@@ -90,9 +106,11 @@ your first edit is yours.
 - [ ] Calling `upsert_baseline_section` twice with identical text → one row, `version == 1`, one INSERT.
 - [ ] Calling it again with changed text → `version == 2`, `status` still `'observed'`.
 - [ ] `POST /api/baseline/sections` without a valid PAT → `401`. With one → row created; same body again → `version` unchanged.
-- [ ] After `agent-cli onboard-repo --org-id … --connection-id …` against a small test repo: the DB has exactly **3** `baseline_sections` rows — `01`, `03`, `12` — all `status='observed'`, `version=1`, `ratified_against_version` NULL.
+- [ ] `agent-cli onboard-repo --org-id … --connection-id …` with **no LLM credentials configured** → onboarding exits non-zero, `onboarding_state` shows `derive_baseline: error`, **no** baseline rows.
+- [ ] After `agent-cli onboard-repo --org-id … --connection-id …` **with** a model, against a small test repo: the DB has exactly **3** `baseline_sections` rows — `01`, `03`, `12` — all `status='observed'`, `version=1`, `ratified_against_version` NULL, `input_digest` non-null.
+- [ ] Re-running that onboard with no repo change: still 3 rows, all `version=1`, and a counting stub `LLMClient` records **zero** new calls (digest GET matched — `tasks/03` gate).
 - [ ] `agent-cli report-baseline` with `AGENT_PLATFORM_API_URL` unset writes `baseline.jsonl` and exits `0`; with a bad URL set, same (fail-open).
-- [ ] Standalone `agent-cli onboard-repo` (no org) still works and writes no baseline rows.
+- [ ] Standalone `agent-cli onboard-repo` (no org) still works and writes no baseline rows (derive step skipped, not failed).
 - [ ] Removing the `org_id` argument from any `get_baseline_section(s)` call site raises `TypeError`.
 - [ ] `uv run pytest` — baseline count + the 2 new tests, no regressions. Report the real number.
 - [ ] A dated entry appended to `docs/status/phase-d-implementation-log.md` per spec § 2.3.1 (steps 1–5 done, criteria met + signal, test count before/after, files touched, where task 02 starts).

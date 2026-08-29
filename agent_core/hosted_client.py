@@ -11,7 +11,9 @@ from __future__ import annotations
 
 import json
 import urllib.error
+import urllib.parse
 import urllib.request
+from typing import Optional
 
 
 class HostedClientError(Exception):
@@ -111,6 +113,52 @@ def post_baseline_section(body: dict, *, api_url: str, pat: str, timeout: float 
     if not isinstance(parsed, dict) or "version" not in parsed:
         raise HostedClientError(f"201 response missing 'version': {payload[:200]!r}")
     return parsed
+
+
+def get_baseline_section_digest(
+    *,
+    api_url: str,
+    pat: str,
+    repo_connection_id: str,
+    arc42_section: str,
+    timeout: float = 10.0,
+) -> Optional[str]:
+    """GET `{api_url}/api/baseline/sections/digest` — the runtime's pre-draft input-gate
+    (unit D1, ADR 0048 §2).
+
+    Returns the stored `input_digest` string, or `None` when the section has no row yet
+    (`404`). Raises `HostedClientError` on any transport failure or non-404 error status —
+    the caller treats that as "proceed to draft" (fail-open).
+    """
+    query = urllib.parse.urlencode(
+        {"repo_connection_id": repo_connection_id, "arc42_section": arc42_section}
+    )
+    url = api_url.rstrip("/") + "/api/baseline/sections/digest?" + query
+    request = urllib.request.Request(
+        url, method="GET", headers={"Authorization": f"Bearer {pat}"}
+    )
+
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            payload = response.read().decode("utf-8")
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            return None
+        detail = _detail_from(exc.read())
+        raise HostedClientError(
+            f"{exc.code} {exc.reason}" + (f": {detail}" if detail else "")
+        ) from exc
+    except urllib.error.URLError as exc:
+        raise HostedClientError(f"could not reach {url}: {exc.reason}") from exc
+    except TimeoutError as exc:
+        raise HostedClientError(f"timed out getting {url}") from exc
+
+    try:
+        parsed = json.loads(payload)
+    except ValueError as exc:
+        raise HostedClientError(f"digest response was not JSON: {payload[:200]!r}") from exc
+    digest = parsed.get("input_digest") if isinstance(parsed, dict) else None
+    return str(digest) if digest else None
 
 
 def _detail_from(raw: bytes) -> str:

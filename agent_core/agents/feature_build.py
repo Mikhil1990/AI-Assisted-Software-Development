@@ -3,7 +3,7 @@ import re
 from pathlib import Path
 from typing import List, Optional, Tuple
 
-from agent_core.agents.base import BaseAgent
+from agent_core.agents.base import BaseAgent, effective_prompt_hash
 from agent_core.agents.change_impact import ChangeImpactAnalysisAgent
 from agent_core.agents.code_correction import apply_and_propose_patch
 from agent_core.context.context_bus import ContextBus, FeatureBuildResult
@@ -112,6 +112,11 @@ class FeatureBuildAgent(BaseAgent):
         repo_root = Path(context.metadata.get("repo_root", ".")).resolve()
 
         patch, explanation = self._generate_patch(context)
+        # The build patch is this run's headline artifact — keep its hash even though the
+        # self-check below runs Change Impact (another LLM call) and would otherwise be the
+        # last writer of context.prompt_hash (VD7: hash the call that produces the primary
+        # artifact). Usage from the self-check still accumulates.
+        build_prompt_hash = context.prompt_hash
         if not patch:
             context.feature_build = FeatureBuildResult(
                 status="no_patch_proposed",
@@ -121,6 +126,7 @@ class FeatureBuildAgent(BaseAgent):
             return
 
         self_check_report = self._self_check(context, patch) if self.self_check else ""
+        context.prompt_hash = build_prompt_hash
 
         if self.dry_run:
             context.feature_build = FeatureBuildResult(
@@ -198,7 +204,9 @@ class FeatureBuildAgent(BaseAgent):
         )
 
         logger.info(f"Calling LLM ({self.llm_client.config.model}) to implement the task file...")
+        context.prompt_hash = effective_prompt_hash(system_prompt, user_content)
         output = self.llm_client.call(system_prompt, user_content)
+        context.accumulate_llm_usage(getattr(self.llm_client, "last_usage", None))
         return _extract_patch(output)
 
     def _self_check(self, context: ContextBus, patch: str) -> str:

@@ -502,6 +502,12 @@ def get_stats(conn: sqlite3.Connection, org_id: str) -> dict:
         [(row["created_at"], row["resolved_at"]) for row in turnaround_rows]
     )
 
+    # phase-b/11 (P6, VD11) — SUM ignores NULL (legacy/native/pre-unit runs); stays None
+    # when every row is NULL, and the UI renders "—" rather than "$0".
+    total_cost_usd = conn.execute(
+        "SELECT SUM(cost_usd) AS s FROM runs WHERE tenant_id = ?", (org_id,)
+    ).fetchone()["s"]
+
     return {
         "total_runs": total_runs,
         "runs_by_status": runs_by_status,
@@ -509,6 +515,7 @@ def get_stats(conn: sqlite3.Connection, org_id: str) -> dict:
         "pass_fail_by_action": pass_fail_by_action,
         "pending_approvals": pending_approvals,
         "avg_approval_turnaround_seconds": avg_turnaround_seconds,
+        "total_cost_usd": total_cost_usd,
     }
 
 
@@ -1087,14 +1094,18 @@ def upsert_baseline_section(
     arc42_section: str,
     text: str,
     produced_by: Optional[str] = None,
+    input_digest: Optional[str] = None,
 ) -> dict:
-    """Insert or content-hash-diff a baseline section (ADR 0047 §2).
+    """Insert or content-hash-diff a baseline section (ADR 0047 §2, ADR 0048 §2).
 
+    - existing row **and** its stored `input_digest` is non-null **and** equals the
+      incoming `input_digest` → **no-op**, return the row unchanged (any `text`). This
+      is the input-gate: an unchanged derivation costs no version bump.
     - no existing row → INSERT `version=1`, `status='observed'`
-    - existing row, hash differs → `version = version + 1`, update text/hash/produced_by/
-      updated_at; `status` **unchanged** (a re-derivation never touches ratification — that
-      is unit D3, and D1 does nothing)
-    - existing row, hash identical → no write, return the row
+    - existing row, content hash differs → `version = version + 1`, update
+      text/hash/produced_by/input_digest/updated_at; `status` **unchanged**
+    - existing row, content hash identical → refresh `input_digest`/`updated_at` only,
+      **no** version bump
 
     Never writes `status='ratified'` — that transition lives only in the approval-resolve
     path (tasks/02).
@@ -1107,6 +1118,13 @@ def upsert_baseline_section(
         (repo_connection_id, arc42_section, org_id),
     ).fetchone()
 
+    if (
+        existing is not None
+        and input_digest is not None
+        and existing["input_digest"] == input_digest
+    ):
+        return dict(existing)
+
     if existing is None:
         now = _now()
         conn.execute(
@@ -1114,20 +1132,27 @@ def upsert_baseline_section(
             INSERT INTO baseline_sections
                 (id, tenant_id, repo_connection_id, arc42_section, version, content_hash,
                  text, status, ratified_against_version, ratified_by, ratified_at,
-                 produced_by, created_at, updated_at)
-            VALUES (?, ?, ?, ?, 1, ?, ?, 'observed', NULL, NULL, NULL, ?, ?, ?)
+                 produced_by, input_digest, created_at, updated_at)
+            VALUES (?, ?, ?, ?, 1, ?, ?, 'observed', NULL, NULL, NULL, ?, ?, ?, ?)
             """,
-            (id, org_id, repo_connection_id, arc42_section, content_hash, text, produced_by, now, now),
+            (id, org_id, repo_connection_id, arc42_section, content_hash, text, produced_by, input_digest, now, now),
         )
         conn.commit()
     elif existing["content_hash"] != content_hash:
         conn.execute(
             """
             UPDATE baseline_sections
-               SET version = version + 1, content_hash = ?, text = ?, produced_by = ?, updated_at = ?
+               SET version = version + 1, content_hash = ?, text = ?, produced_by = ?,
+                   input_digest = ?, updated_at = ?
              WHERE id = ?
             """,
-            (content_hash, text, produced_by, _now(), existing["id"]),
+            (content_hash, text, produced_by, input_digest, _now(), existing["id"]),
+        )
+        conn.commit()
+    elif input_digest is not None and existing["input_digest"] != input_digest:
+        conn.execute(
+            "UPDATE baseline_sections SET input_digest = ?, updated_at = ? WHERE id = ?",
+            (input_digest, _now(), existing["id"]),
         )
         conn.commit()
     else:

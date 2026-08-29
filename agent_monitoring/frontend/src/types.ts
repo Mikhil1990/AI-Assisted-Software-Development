@@ -12,6 +12,11 @@ export interface Run {
   report_chars: number | null;
   comment_action: string | null;
   initiated_by: string | null;
+  // phase-b/11 (P6, VD12) — null on legacy-engine runs (cost) / native + pre-unit runs (all).
+  cost_usd: number | null;
+  input_tokens: number | null;
+  output_tokens: number | null;
+  prompt_hash: string | null;
 }
 
 // Phase D spec 09 (task 02): a session's DB row (agent_monitoring/db_sqlite.py
@@ -106,6 +111,10 @@ export interface Stats {
   pass_fail_by_action: Record<string, { succeeded: number; failed: number }>;
   pending_approvals: number;
   avg_approval_turnaround_seconds: number | null;
+  // phase-b/11 (P6, VD11) — SUM(cost_usd) over the org's runs; null when every run
+  // predates the unit or ran on the legacy/native engine (no cost captured). "$0" is
+  // never shown for null.
+  total_cost_usd: number | null;
 }
 
 export interface OrgSummary {

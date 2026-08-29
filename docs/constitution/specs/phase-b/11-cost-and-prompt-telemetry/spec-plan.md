@@ -1,7 +1,7 @@
 # Spec Plan: Cost, Token & Prompt-Version Telemetry
 
 **Phase:** B — Agent Monitoring + Human Platform · **Unit:** P6 (track P)
-**Version:** v2+ — **decisions closed 2026-08-29; ready to schedule (Mode B)** ([ADR 0046](../../../../decisions/0046-cost-and-prompt-version-telemetry-what-v1-captures-and-its-deliberate-gaps.md))
+**Version:** v2+ — **BUILT 2026-08-29** (tasks 01–03; ADR 0046). All Success Criteria met except one live-model end-to-end run (no SDK/provider credentials in the build environment — engine capture, agent wiring and the record path are each verified in isolation).
 **Depends on:** [01-run-history-store](../01-run-history-store/spec-plan.md)
 **Blocks:** a real evaluation engine beyond [05-eval-harness](../05-eval-harness/spec-plan.md)
 
@@ -25,11 +25,11 @@ from v1 as good-to-haves:
 
 | # | Requirement | Status | Notes |
 |---|---|---|---|
-| 1 | `cost_usd` / token usage on `AgentRunRecord` | 🔜 Scheduled (Mode B, task 01/02) | SDK: real from `ResultMessage`. Legacy: tokens only, `cost_usd` null (no rate table — ADR 0046 §1). Native: null passthrough (VD10) |
-| 2 | Cost visible per run in the UI | 🔜 Scheduled (task 03) | `RunDetail.tsx` — cost, tokens, prompt hash (VD12) |
-| 3 | Aggregate cost on the dashboard | 🔜 Scheduled (task 03) | `GET /api/stats` `total_cost_usd`, NULLs skipped (VD11) |
-| 4 | Hash/tag of the effective prompt per run | 🔜 Scheduled (task 02) | One `prompt_hash` per run — primary agent, effective prompt, hash-only (ADR 0046 §3, VD7) |
-| 5 | Correlate runs to prompt revisions | 🔜 Partial (task 02) | Hash identifies *that* the effective prompt changed; resolving a hash → text needs a prompt registry — a later unit, not this one |
+| 1 | `cost_usd` / token usage on `AgentRunRecord` | ✅ Built (tasks 01/02) | SDK: real from `ResultMessage`. Legacy: tokens only, `cost_usd` null (no rate table — ADR 0046 §1). Native: null passthrough (VD10) |
+| 2 | Cost visible per run in the UI | ✅ Built (task 03) | `RunDetail.tsx` — cost, tokens, prompt hash (VD12) |
+| 3 | Aggregate cost on the dashboard | ✅ Built (task 03) | `GET /api/stats` `total_cost_usd`, NULLs skipped; "Total spend" in the Activity header (VD11) |
+| 4 | Hash/tag of the effective prompt per run | ✅ Built (task 02) | One `prompt_hash` per run — the four LLM-calling primaries stamp it (PU is deterministic; PR-review inherits Change Impact's), effective prompt, hash-only (ADR 0046 §3, VD7) |
+| 5 | Correlate runs to prompt revisions | ✅ Partial, as designed (task 02) | Hash identifies *that* the effective prompt changed; resolving a hash → text needs a prompt registry — a later unit, not this one |
 | 6 | Agent Evaluation Engine — drift, regression, prompt effectiveness | ⛔ Out of scope | ADR 0046 §6 — keeps its trigger; grows out of [05](../05-eval-harness/spec-plan.md) once this data exists |
 | 7 | Fireworks-vs-Claude side-by-side comparison | ⛔ Out of scope | ADR 0046 §6 — keeps its trigger; cost comparison is token-based where either config is legacy-engine |
 | 8 | Per-agent provider config (the thing that makes cost comparison actionable) | ✅ Built (2026-08-16) | `load_config(repo_root, agent=...)` — per-agent overrides via `llm.agents.<agent>` or env; wired into every multi-agent command |
@@ -137,11 +137,11 @@ repo-specific overrides and the detection-mode block — or the stamp identifies
 
 ## Success Criteria
 
-- [ ] Every SDK-engine run records cost and token usage; every legacy-engine run records token usage (cost null)
-- [ ] `GET /api/stats` returns `total_cost_usd` (NULLs skipped) and it is surfaced in the run-stats view
-- [ ] A run's `prompt_hash` identifies the exact effective prompt that produced it (changes when an override or `--detection-mode` changes)
-- [ ] Two provider configs can be compared on tokens always, and on cost where both run on the SDK engine (documented limit — ADR 0046)
-- [ ] No run that succeeds today fails because of these additive columns (dual-write still best-effort)
+- [x] Every SDK-engine run records cost and token usage; every legacy-engine run records token usage (cost null) — *engine capture verified with fakes; live-model run still owed*
+- [x] `GET /api/stats` returns `total_cost_usd` (NULLs skipped, `null` when all-NULL) and it is surfaced as "Total spend" in the Activity header
+- [x] A run's `prompt_hash` identifies the exact effective prompt that produced it (changes when `--detection-mode` changes — verified)
+- [x] Two provider configs can be compared on tokens always, and on cost where both run on the SDK engine (documented limit — ADR 0046)
+- [x] No run that succeeds today fails because of these additive columns (dual-write still best-effort) — `142 passed`, unchanged across all three tasks
 
 ---
 

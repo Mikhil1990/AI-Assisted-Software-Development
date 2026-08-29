@@ -86,6 +86,20 @@ export default function RunDetail() {
 
       {run.error && <div className="error-banner">{run.error}</div>}
 
+      {/* phase-b/11 (P6, VD12) — cost/token/prompt telemetry. "—" when not captured
+          (legacy-engine cost, native runs, runs predating the unit). */}
+      <p className="hint" style={{ margin: "8px 0 0" }}>
+        Cost <strong>{run.cost_usd != null ? `$${run.cost_usd.toFixed(4)}` : "—"}</strong>
+        {" · Tokens "}
+        <strong>
+          {run.input_tokens != null || run.output_tokens != null
+            ? `${run.input_tokens ?? "?"} in / ${run.output_tokens ?? "?"} out`
+            : "—"}
+        </strong>
+        {" · Prompt "}
+        {run.prompt_hash ? <code>{run.prompt_hash}</code> : <strong>—</strong>}
+      </p>
+
       <PipelineStages stages={stages} runId={run.run_id} />
 
       {context ? (

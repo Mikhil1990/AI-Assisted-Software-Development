@@ -25,8 +25,8 @@ form is persisted in `context_snapshots` and returned by `GET /api/runs/{id}/con
 | `feature_plan` | `FeaturePlanResult?` | **F5** | `cli.py` output, human |
 | `task_file_content` | `str` | `cli.py::cmd_build` | F6 |
 | `feature_build` | `FeatureBuildResult?` | **F6** | `cli.py` output |
-| `llm_cost_usd` / `llm_input_tokens` / `llm_output_tokens` | `float?` / `int?` / `int?` | any LLM agent, via `accumulate_llm_usage(client.last_usage)` (phase-b/11 P6 — F1 + the five primaries) | `finish_run_record` → `runs.cost_usd` / `input_tokens` / `output_tokens` |
-| `prompt_hash` | `str?` | the run's **primary** agent (F3/F4/F5/F6/F7-review), last-writer-wins; **not** F1 | `finish_run_record` → `runs.prompt_hash` |
+| `llm_cost_usd` / `llm_input_tokens` / `llm_output_tokens` | `float?` / `int?` / `int?` | each LLM-calling agent, via `accumulate_llm_usage(client.last_usage)` after every `call()` (phase-b/11 P6 task 02 — the four LLM-calling primaries F3/F4/F5/F6; F1/Product Understanding is deterministic and makes no LLM call) | `finish_run_record` → `runs.cost_usd` / `input_tokens` / `output_tokens` |
+| `prompt_hash` | `str?` | the run's **primary** agent, last-writer-wins — F3/F4/F5/F6 stamp `effective_prompt_hash(system_prompt, user_content)` before the call; a PR-review run (F7) inherits F3's; **not** F1. F6 re-asserts its own hash after the self-check's F3 call | `finish_run_record` → `runs.prompt_hash` |
 | `metadata` | `Dict[str, Any]` | everyone | everyone — see §2 |
 
 **Rules.** New fields must have a default (old snapshots must still deserialize). Never make a
@@ -98,9 +98,11 @@ resolves) · `cost_usd` (`REAL`/`DOUBLE PRECISION`, nullable), `input_tokens` / 
 Written from the `ContextBus` totals by `finish_run_record` → `record_run_complete` (both backends).
 **`NULL` means "not captured for this engine", never `$0` / `0 tokens`:** SDK engine → cost +
 tokens; legacy HTTP engine → tokens only (`cost_usd` `NULL`, no rate table); native-skill and
-pre-`0016` runs → all four `NULL`. `POST /api/runs` gains optional `cost_usd` / `input_tokens` /
-`output_tokens` passthrough in task 03 (no `prompt_hash` — a native run has no single effective
-prompt our code composed)
+pre-`0016` runs → all four `NULL`. `POST /api/runs` (`RunIngestRequest`) takes optional `cost_usd` /
+`input_tokens` / `output_tokens` passthrough (task 03; no `prompt_hash` — a native run has no single
+effective prompt our code composed; `agent-cli report-run` has no flags to populate them yet).
+`GET /api/stats` returns `total_cost_usd` = `SUM(cost_usd)` over the org's runs (both backends), `NULL`
+skipped, `None`/`null` when every row is `NULL` (the UI shows "—", never "$0")
 
 **`context_snapshots`** — `run_id` PK → `runs(run_id)` · `context_json` (a whole `ContextBus`) · `created_at`
 
@@ -154,11 +156,18 @@ connection. `id` PK · `tenant_id` (`NOT NULL`, index) · `repo_connection_id` (
 default `observed` — the **only** transition D1 builds; no `stale`/`superseded`) ·
 `ratified_against_version` / `ratified_by` / `ratified_at` (all nullable — set only by the
 `section_ratification` approval-resolve path, unit D1 `tasks/02`, not yet built) · `produced_by`
-(nullable — drafting agent(s)) · `created_at` / `updated_at`. Written only via a runtime → backend
-ingest call (`POST /api/baseline/sections`, from `agent-cli report-baseline`); a re-derivation bumps
+(nullable — `baseline-deriver:<source-agent(s)>`) · `input_digest` (nullable, revision `0018`,
+unit D1 / [ADR 0048](../../../decisions/0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtime.md)
+— `"sha256:"` + hex of `canonical_json(input_document) + "\n" + prompt_version`; the input-gate)
+· `created_at` / `updated_at`. Written only via a runtime → backend ingest call
+(`POST /api/baseline/sections`, from `agent-cli report-baseline`); a re-derivation bumps
 `version` **iff** `content_hash` changed and never touches `status` (staleness is unit D3 — ADR 0039:
-nothing quietly clears a decision). `db.upsert_baseline_section` / `get_baseline_sections` /
-`get_baseline_section` (both backends, `org_id` a required positional — D10). **Not** a
+nothing quietly clears a decision). **Input-gate (ADR 0048 §2):** `upsert_baseline_section` no-ops
+when the stored `input_digest` equals the incoming one (no version bump, any `text`); the runtime
+skips the LLM pass entirely on a `GET /api/baseline/sections/digest` match. A null digest falls
+through to the content-hash rule. `db.upsert_baseline_section` (now with an `input_digest` kwarg) /
+`get_baseline_sections` / `get_baseline_section` (both backends, `org_id` a required positional —
+D10). **Not** a
 `Section`/correspondence/staleness graph — a flat table of the 3–5 sections an agent can derive
 (01/03/12 at onboarding, 11/10 on the first dossier run), no placeholder rows for the rest.
 
@@ -344,8 +353,10 @@ distinct-actors endpoint.
 **Native-skill run ingest is built** ([phase-b/13 task 01](../../specs/phase-b/13-native-skill-runs-reach-history/tasks/01-run-ingest-endpoint.md), ADR 0044):
 `POST /api/runs` (`RunIngestRequest`) — bearer PAT. Body: `action`, `repo`, `status`
 (`succeeded`/`failed`/`pending_approval` — terminal only, `422` otherwise), `started_at`,
-`completed_at` (all required), `pr_number` (default `0`), `report`, `error`, `context_snapshot`
-(all optional). **Server-controlled, ignored if sent in the body:** `run_id` (generated),
+`completed_at` (all required), `pr_number` (default `0`), `report`, `error`, `context_snapshot`,
+and — added by [phase-b/11 task 03](../../specs/phase-b/11-cost-and-prompt-telemetry/tasks/03-surfaces.md) —
+`cost_usd` / `input_tokens` / `output_tokens` (all optional; copied straight onto the `AgentRunRecord`;
+no `prompt_hash`). **Server-controlled, ignored if sent in the body:** `run_id` (generated),
 `initiated_by` (= `identity.email or identity.user_id`), `tenant_id` (= `identity.org_id`),
 `deployment_model` (`"native"` — a third value on `AgentRunRecord` alongside `"A"`/`"B"`).
 Persisted via `AgentHistoryEngine.record_terminal_run` (JSONL start+complete events + one

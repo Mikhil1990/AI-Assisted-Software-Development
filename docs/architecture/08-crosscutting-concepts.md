@@ -13,8 +13,15 @@ is a first-class supported alternate provider, not just a fallback.
 `call(system_prompt, user_content) -> str` is unchanged by phase-b/11 (unit P6, [ADR 0046](../decisions/0046-cost-and-prompt-version-telemetry-what-v1-captures-and-its-deliberate-gaps.md));
 usage crosses the seam by a side-channel `last_usage: Optional[LLMUsage]` attribute the client sets
 after each call (`{cost_usd, input_tokens, output_tokens}` — `cost_usd` is `None` on `UnifiedLLMClient`,
-which has no rate table). Agents accumulate it onto the `ContextBus` (`accumulate_llm_usage`); populating
-`last_usage` lands in task 02.
+which has no rate table). Agents accumulate it onto the `ContextBus` (`accumulate_llm_usage`).
+As of task 02 both clients populate `last_usage` after each successful `call()` — `ClaudeAgentSDKClient`
+from the non-error `ResultMessage` (`total_cost_usd` + `usage`), `UnifiedLLMClient` from each provider's
+`usage` block (tokens only). A response with no usage data leaves the fields `None`; a telemetry gap
+never fails a run. The four LLM-calling primary agents (Change Impact, Code Correction, Feature Planning,
+Feature Build) also stamp `context.prompt_hash = effective_prompt_hash(system_prompt, user_content)`
+(`agent_core/agents/base.py`, `"sha256:" + 16 hex`) on the fully-composed effective prompt — after any
+repo override and detection-mode block — immediately before the call. Product Understanding is
+deterministic (no LLM call) and does not participate; a PR-review run inherits Change Impact's hash.
 
 ## Constitution store
 

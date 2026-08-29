@@ -4,7 +4,7 @@ import time
 from pathlib import Path
 from typing import Callable, List, Optional, Tuple
 
-from agent_core.agents.base import BaseAgent
+from agent_core.agents.base import BaseAgent, effective_prompt_hash
 from agent_core.cli_config import resolve_sandbox_config
 from agent_core.context.context_bus import CodeCorrectionResult, ContextBus
 from agent_core.git_context import run_command
@@ -194,7 +194,9 @@ class CodeCorrectionAgent(BaseAgent):
         )
 
         logger.info(f"Calling LLM ({self.llm_client.config.model}) to generate a correction patch...")
+        context.prompt_hash = effective_prompt_hash(system_prompt, user_content)
         output = self.llm_client.call(system_prompt, user_content)
+        context.accumulate_llm_usage(getattr(self.llm_client, "last_usage", None))
         return _extract_patch(output)
 
     def _apply_validate_and_propose(

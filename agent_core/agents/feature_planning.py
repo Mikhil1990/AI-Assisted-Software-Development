@@ -3,7 +3,7 @@ import re
 from pathlib import Path
 from typing import Optional
 
-from agent_core.agents.base import BaseAgent
+from agent_core.agents.base import BaseAgent, effective_prompt_hash
 from agent_core.context.context_bus import ContextBus, FeaturePlanResult
 from agent_core.models.client import LLMClient
 
@@ -134,7 +134,9 @@ class FeaturePlanningAgent(BaseAgent):
         )
 
         logger.info(f"Calling LLM ({self.llm_client.config.model}) for Feature Planning...")
+        context.prompt_hash = effective_prompt_hash(system_prompt, user_content)
         output = self.llm_client.call(system_prompt, user_content)
+        context.accumulate_llm_usage(getattr(self.llm_client, "last_usage", None))
         context.feature_plan = _parse_plan_output(output)
 
     def _full_rules_fallback(self, context: ContextBus) -> str:

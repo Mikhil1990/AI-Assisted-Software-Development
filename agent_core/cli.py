@@ -9,7 +9,7 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from typing import List, Tuple
+from typing import List, Optional, Tuple
 
 from agent_core.context.context_bus import ContextBus, FeatureSpecBuildApproval, PolicyGuardrailCandidate
 from agent_core.models.providers import create_config_from_dict
@@ -1519,27 +1519,41 @@ def cmd_report_baseline(args: argparse.Namespace) -> int:
     }
     if args.produced_by:
         body["produced_by"] = args.produced_by
+    if getattr(args, "input_digest", None):
+        body["input_digest"] = args.input_digest
 
-    result = None
+    result = _post_or_spool_baseline(body, api_url=api_url, pat=pat, flush_error=flush_error)
+    if result is not None:
+        print(
+            f"baseline section {result.get('arc42_section')} "
+            f"v{result.get('version')} ({result.get('status')})"
+        )
+    return 0
+
+
+def _post_or_spool_baseline(
+    body: dict, *, api_url: Optional[str], pat: Optional[str], flush_error: str = ""
+) -> Optional[dict]:
+    """Fail-open POST of one baseline section to `POST /api/baseline/sections` (unit D1).
+
+    Returns the server's `{arc42_section, version, status}` on success, else `None` after
+    appending `body` to `~/.agent-platform/spool/baseline.jsonl` for the next flush. Never
+    raises for a transport/auth/5xx failure — the spool is the retry mechanism (ADR 0044
+    style). Shared by `agent-cli report-baseline` and `derive_and_report_baseline_section`.
+    """
+    have_creds = bool(api_url and pat)
     reason = ""
     if have_creds and not flush_error:
         from agent_core.hosted_client import HostedClientError, post_baseline_section
 
         try:
-            result = post_baseline_section(body, api_url=api_url, pat=pat)
+            return post_baseline_section(body, api_url=api_url, pat=pat)
         except HostedClientError as exc:
             reason = str(exc)
     elif flush_error:
         reason = f"spool flush failed ({flush_error})"
     else:
         reason = "AGENT_PLATFORM_API_URL / AGENT_PLATFORM_PAT not set"
-
-    if result is not None:
-        print(
-            f"baseline section {result.get('arc42_section')} "
-            f"v{result.get('version')} ({result.get('status')})"
-        )
-        return 0
 
     dropped = _append_spool(body, BASELINE_SPOOL_PATH)
     if pat:
@@ -1551,7 +1565,70 @@ def cmd_report_baseline(args: argparse.Namespace) -> int:
         if dropped:
             msg += f" — spool cap reached, dropped {dropped} oldest record(s)"
         print(msg, file=sys.stderr)
-    return 0
+    return None
+
+
+def derive_and_report_baseline_section(
+    section: str,
+    input_doc: dict,
+    *,
+    llm_client,
+    repo_connection_id: str,
+    produced_by: Optional[str] = None,
+) -> dict:
+    """Input-gated draft-and-report of one arc42 baseline section (unit D1, ADR 0048).
+
+    1. compute `input_digest` from `input_doc` + the section's `prompt_version`
+    2. if the backend already holds that digest for this section → **skip** (no LLM call,
+       no POST) and return `{"arc42_section", "input_digest", "skipped": True}`
+    3. otherwise draft the prose with `BaselineDeriver(llm_client)` and report it through
+       the same fail-open spool path `agent-cli report-baseline` uses
+
+    A digest-GET transport failure is treated as "proceed to draft" (fail-open). Callers:
+    `cmd_onboard_repo` (01/03/12) and `cmd_open_dossier` (11/10).
+    """
+    from agent_core.baseline_deriver import (
+        BaselineDeriver,
+        PRODUCED_BY,
+        compute_input_digest,
+        load_section_prompt,
+    )
+    from agent_core.hosted_client import HostedClientError, get_baseline_section_digest
+
+    _sys, _user, prompt_version = load_section_prompt(section)
+    digest = compute_input_digest(section, input_doc, prompt_version)
+
+    api_url = os.environ.get("AGENT_PLATFORM_API_URL")
+    pat = os.environ.get("AGENT_PLATFORM_PAT")
+
+    if api_url and pat:
+        try:
+            stored = get_baseline_section_digest(
+                api_url=api_url, pat=pat,
+                repo_connection_id=repo_connection_id, arc42_section=section,
+            )
+            if stored is not None and stored == digest:
+                return {"arc42_section": section, "input_digest": digest, "skipped": True}
+        except HostedClientError:
+            pass  # fail-open: draft anyway
+
+    text = BaselineDeriver(llm_client).derive(section, input_doc)
+
+    body = {
+        "repo_connection_id": repo_connection_id,
+        "arc42_section": section,
+        "text": text,
+        "produced_by": produced_by or PRODUCED_BY.get(section),
+        "input_digest": digest,
+    }
+
+    flushed_error = ""
+    if api_url and pat:
+        _f, _p, flushed_error = _flush_baseline_spool(api_url, pat)
+    result = _post_or_spool_baseline(body, api_url=api_url, pat=pat, flush_error=flushed_error)
+    if result is None:
+        return {"arc42_section": section, "input_digest": digest, "spooled": True}
+    return {**result, "input_digest": digest, "skipped": False}
 
 
 def cmd_propose_guardrail(args: argparse.Namespace) -> int:
@@ -2300,6 +2377,11 @@ def main() -> int:
     report_baseline_parser.add_argument("--text", help="The derived section prose (or use --text-file)")
     report_baseline_parser.add_argument("--text-file", help="Path to a file holding the derived section prose")
     report_baseline_parser.add_argument("--produced-by", help="Drafting agent(s), e.g. product-understanding")
+    report_baseline_parser.add_argument(
+        "--input-digest",
+        help="sha256(canonical_json(input_document) + prompt_version) — the input-gate (ADR 0048); "
+        "a stored-digest match makes the upsert a no-op",
+    )
     report_baseline_parser.add_argument(
         "--flush-only", action="store_true",
         help="Attempt a spool flush and post nothing (manual recovery)",

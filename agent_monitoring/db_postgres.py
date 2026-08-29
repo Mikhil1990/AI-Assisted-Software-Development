@@ -499,6 +499,10 @@ def get_stats(conn, org_id: str) -> dict:
         )
         turnaround_rows = cur.fetchall()
 
+        # phase-b/11 (P6, VD11) — SUM ignores NULL; None when every row is NULL.
+        cur.execute("SELECT SUM(cost_usd) AS s FROM runs WHERE tenant_id = %s", (org_id,))
+        total_cost_usd = cur.fetchone()["s"]
+
     deltas = []
     for row in turnaround_rows:
         try:
@@ -516,6 +520,7 @@ def get_stats(conn, org_id: str) -> dict:
         "pass_fail_by_action": pass_fail_by_action,
         "pending_approvals": pending_approvals,
         "avg_approval_turnaround_seconds": avg_turnaround_seconds,
+        "total_cost_usd": total_cost_usd,
     }
 
 
@@ -1099,8 +1104,9 @@ def upsert_baseline_section(
     arc42_section: str,
     text: str,
     produced_by: Optional[str] = None,
+    input_digest: Optional[str] = None,
 ) -> dict:
-    """See `db_sqlite.upsert_baseline_section` — same contract, ADR 0047 §2."""
+    """See `db_sqlite.upsert_baseline_section` — same contract, ADR 0047 §2 + ADR 0048 §2."""
     from agent_monitoring.baseline_sections import section_content_hash
 
     content_hash = section_content_hash(text)
@@ -1111,6 +1117,14 @@ def upsert_baseline_section(
         )
         existing = cur.fetchone()
 
+        if (
+            existing is not None
+            and input_digest is not None
+            and existing["input_digest"] == input_digest
+        ):
+            conn.commit()
+            return dict(existing)
+
         if existing is None:
             now = _now()
             cur.execute(
@@ -1118,19 +1132,25 @@ def upsert_baseline_section(
                 INSERT INTO baseline_sections
                     (id, tenant_id, repo_connection_id, arc42_section, version, content_hash,
                      text, status, ratified_against_version, ratified_by, ratified_at,
-                     produced_by, created_at, updated_at)
-                VALUES (%s, %s, %s, %s, 1, %s, %s, 'observed', NULL, NULL, NULL, %s, %s, %s)
+                     produced_by, input_digest, created_at, updated_at)
+                VALUES (%s, %s, %s, %s, 1, %s, %s, 'observed', NULL, NULL, NULL, %s, %s, %s, %s)
                 """,
-                (id, org_id, repo_connection_id, arc42_section, content_hash, text, produced_by, now, now),
+                (id, org_id, repo_connection_id, arc42_section, content_hash, text, produced_by, input_digest, now, now),
             )
         elif existing["content_hash"] != content_hash:
             cur.execute(
                 """
                 UPDATE baseline_sections
-                   SET version = version + 1, content_hash = %s, text = %s, produced_by = %s, updated_at = %s
+                   SET version = version + 1, content_hash = %s, text = %s, produced_by = %s,
+                       input_digest = %s, updated_at = %s
                  WHERE id = %s
                 """,
-                (content_hash, text, produced_by, _now(), existing["id"]),
+                (content_hash, text, produced_by, input_digest, _now(), existing["id"]),
+            )
+        elif input_digest is not None and existing["input_digest"] != input_digest:
+            cur.execute(
+                "UPDATE baseline_sections SET input_digest = %s, updated_at = %s WHERE id = %s",
+                (input_digest, _now(), existing["id"]),
             )
         else:
             conn.commit()

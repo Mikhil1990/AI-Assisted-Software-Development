@@ -67,6 +67,8 @@ class ClaudeAgentSDKClient:
         )
 
     async def _call_async(self, system_prompt: str, user_content: str) -> str:
+        # Reset so a retry that ultimately fails does not leave a stale receipt (task 02).
+        self.last_usage = None
         options = ClaudeAgentOptions(
             system_prompt=system_prompt,
             model=self.config.model,
@@ -83,8 +85,28 @@ class ClaudeAgentSDKClient:
                 for block in message.content:
                     if isinstance(block, TextBlock):
                         text_parts.append(block.text)
-            elif isinstance(message, ResultMessage) and message.is_error:
-                raise RuntimeError(f"Claude Agent SDK query failed: {message.result or message.subtype}")
+            elif isinstance(message, ResultMessage):
+                if message.is_error:
+                    raise RuntimeError(f"Claude Agent SDK query failed: {message.result or message.subtype}")
+                # Non-error result: capture the real cost + token receipt for this engine
+                # (task 02 / VD5). Every access guarded — an absent attribute or a missing
+                # `usage` block leaves the field None and never fails the run.
+                from agent_core.models.client import LLMUsage
+
+                usage = getattr(message, "usage", None) or {}
+                self.last_usage = LLMUsage(
+                    cost_usd=getattr(message, "total_cost_usd", None),
+                    input_tokens=(
+                        usage.get("input_tokens")
+                        if isinstance(usage, dict)
+                        else getattr(usage, "input_tokens", None)
+                    ),
+                    output_tokens=(
+                        usage.get("output_tokens")
+                        if isinstance(usage, dict)
+                        else getattr(usage, "output_tokens", None)
+                    ),
+                )
 
         if not text_parts:
             raise RuntimeError("Claude Agent SDK query returned no assistant text.")

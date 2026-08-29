@@ -1354,3 +1354,71 @@ deterministic arc42-section-derivation contract (01/03/12 at onboarding; 11/10 o
 an ADR 0047 amendment or a new decisions-required row. Until it closes, step 6 + all of `tasks/02`
 (11/10 derivation, the `section_ratification` gate + guard, read API, SPA) stay unbuilt. The ingest
 infrastructure is in place with no caller.
+
+### 2026-08-29 — Unit D1 step 6 reopened decision closed ([ADR 0048](../decisions/0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtime.md))
+
+A Mode A session answered "what produces `baseline_sections.text`", wrote
+[ADR 0048](../decisions/0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtime.md),
+added Verified Decisions **D9–D12** to spec `phase-d/10`, and rewrote its task files
+(`tasks/03` new + first to build, `tasks/01` step 6 → 6a, `tasks/02` step 6 → 6b). D1 is buildable
+again.
+
+- **No agent emits arc42 prose** — confirmed against the code (`ProductUnderstandingAgent` is
+  deterministic/no-LLM; Change Impact emits one free-form narrative; the dossier flow only flips
+  status strings). Section text is drafted by a **thin `BaselineDeriver` helper** in the runtime
+  (`agent_core/baseline_deriver.py`) that takes an `LLMClient` + per-section prompt templates. Not a
+  seventh agent, no capability card. ADR 0006 permits this — narrative is the LLM's job.
+- **Input-gated drafting** kills the churn ADR 0047 §2 rejected: a deterministic per-section input
+  document (assembled from the loop agents' outputs) → `input_digest = sha256(canonical_json + "\n" +
+  prompt_version)`. Runtime skips the LLM call on a `GET /api/baseline/sections/digest` match;
+  backend `upsert_baseline_section` no-ops on a stored `input_digest` match. An unchanged re-index
+  makes **zero** LLM calls and bumps **no** version. `baseline_sections.input_digest` is a new
+  nullable column (additive migration; `0017` shipped without it).
+- **`agent-cli onboard-repo` now requires LLM credentials** — the derive step hard-fails without a
+  model (like `cmd_open_dossier` for section 11). Deliberate change: onboarding is LLM-free today,
+  and the user's call is that a "successful" onboard with a silently empty baseline is the worse
+  state. ADR 0047 §4's coverage table is unchanged.
+- **Recorded gap (user-requested review):** hosted onboarding (`RepoOnboarder.run`) makes **no LLM
+  call at all** today — it clones, maps deterministically, and only *checks* for a `product-rules.md`.
+  The LLM product-constitution generator (`generate_product_constitution`) is stranded in
+  `scripts/bootstrap_repo.py` (Phase 0 guinea-pig pipeline), never wired into hosted onboarding. A
+  real customer org onboarding gets nothing generated. ADR 0048 wires the *baseline* derivation in;
+  wiring the product-constitution generation (and any later LLM-backed onboarding derivation —
+  glossary enrichment, section 02/04 drafts once those agents exist) is a **separate open unit**,
+  now logged in [not-built.md](not-built.md).
+- **Scope:** stays inside `phase-d/10` (D12) — the schema/ingest/CLI half is already built and
+  verified; splitting a dependent unit would strand it.
+
+### 2026-08-29 — Runbook correction: P4 (`phase-d/08`) was already built
+
+`runbook.md` §1 "Ready to build now" listed **P4 / `phase-d/08` `tasks/02`** (digest scheduler, PR
+rejection write-back, notification-preferences UI) as pending. It is not — both task files were
+built and verified **2026-08-24** (see `phase-d-implementation-log.md`, the two 2026-08-24
+`phase-d/08` entries; `spec-plan.md` Status: "✅ `tasks/01` and `tasks/02` done and verified —
+spec complete for v1 scope"). Runbook updated: P4 row removed from §1, added to §3 (already done).
+§1 now carries only **P6 / `phase-b/11`** (`tasks/02` then `tasks/03`) as ready-to-build Mode B.
+No code touched.
+
+### 2026-08-29 — Unit P6 (`phase-b/11`) fully built
+
+All three task files done and verified in two Mode B sessions:
+
+- **`tasks/01`** (schema + record plumbing) — `runs.cost_usd`/`input_tokens`/`output_tokens`/`prompt_hash`
+  nullable columns, Alembic `0016`, `LLMUsage` + `ContextBus` totals + `finish_run_record` wiring.
+- **`tasks/02`** (capture at the engines) — `last_usage` populated in `ClaudeAgentSDKClient` (from the
+  non-error `ResultMessage`) and `UnifiedLLMClient` (each provider's `usage` block, cost null);
+  `effective_prompt_hash` helper; the four LLM-calling primary agents stamp `context.prompt_hash` and
+  accumulate usage. Product Understanding is deterministic (no LLM call) and PR-review delegates, so
+  neither has a call site — both are no-ops, recorded as deviations from VD7/VD8's wording, not
+  reopenings.
+- **`tasks/03`** (surfaces) — `RunIngestRequest` optional `cost_usd`/`input_tokens`/`output_tokens`
+  passthrough; `GET /api/stats.total_cost_usd` = `SUM(cost_usd)` (NULLs skipped, `null` when all-NULL)
+  on both backends; `RunDetail.tsx` cost/token/prompt-hash line; `Activity.tsx` "Total spend" header
+  figure. `Run` + `Stats` TS types extended; `tsc --noEmit` clean.
+
+`uv run pytest` **142 → 142** across all three (new tests declined per K7; verified with scratch
+scripts + isolated structural checks). **One item still owed:** a live-model end-to-end run to confirm
+non-null `cost_usd`/`tokens`/`prompt_hash` reach `GET /api/runs/{id}` — no SDK/provider credentials in
+the build environment; engine capture, agent wiring and the record path are each verified separately.
+`runbook.md` §1 is now empty of ready-to-build Mode B work; next is a Mode A session (D1 step 6, P3,
+or P5).

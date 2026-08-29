@@ -9,9 +9,12 @@ Copy one prompt into a fresh session. One spec per session. Work top to bottom.
 — if this file and that table ever disagree, the table wins and this file is stale.
 
 Updated 2026-08-29 — reconciled against `specs/README.md`, the phase-b/phase-d implementation logs,
-and the unit catalog.
+and the unit catalog. Latest: phase-d/10 (D1) `tasks/03` built & verified 2026-08-29 (ADR 0048 —
+`BaselineDeriver` + input-gate; pytest 142→144); next is `tasks/01` step 6a. phase-b/11 (P6) fully
+built (`tasks/01`–`03`). Earlier: P4 (`phase-d/08` `tasks/02`) was already built & verified
+2026-08-24 (was listed as ready-to-build in error; moved to §3).
 
-**Test baseline: `uv sync --extra dev --extra monitoring && uv run pytest` → 140 passed.**
+**Test baseline: `uv sync --extra dev --extra monitoring && uv run pytest` → 144 passed (D1 tasks/03 added 2 tests 2026-08-29).**
 
 ---
 
@@ -31,13 +34,12 @@ or a closed decision offered as a fork — stop and treat it as high.
 
 | Unit | Spec (phase / subsection) | Task files | Notes |
 |---|---|---|---|
-| **P6** | `phase-b/11` — Cost, Token & Prompt-Version Telemetry | `tasks/01`–`03` | ADR 0046. Additive nullable columns, **Alembic `0016`**. SDK-engine runs get cost+tokens; legacy gets tokens only; native gets nulls. Eval engine stays OUT. |
-| **D1** | `phase-d/10` — The Baseline Object & the `Section` Entity | `tasks/01`–`02` | ADR 0047. **Alembic `0017`**. Per-section content-hash versioning; on-demand ratification via `approvals`; 5 agent-derived sections. First link of D1→D3 / D1→D4 / D1→D5. |
-| **P4** | `phase-d/08` — Notification & Async Approval Surface | `tasks/02` | `tasks/01` is done (per-org email, notify-and-link). `tasks/02` = digest + PR rejection write-back + preferences UI. |
+| **D1** | `phase-d/10` — The Baseline Object & the `Section` Entity | `tasks/01` step 6a → `tasks/02` | ADRs 0047 + 0048. **`tasks/01` steps 1–5 and `tasks/03` built & verified 2026-08-29** (`BaselineDeriver` + prompts + `input_digest` Alembic `0018` + `GET /api/baseline/sections/digest` + `cli.derive_and_report_baseline_section`; pytest 142→144). **Next: `tasks/01` step 6a** — wire `derive_and_report_baseline_section` into `cmd_onboard_repo`/`RepoOnboarder` for sections 01/03/12 with the LLM-config **hard-fail** (D11). Then `tasks/02` (11/10 derivation, `section_ratification` gate + guard, read API, SPA). First link of D1→D3 / D1→D4 / D1→D5. |
+| _(then)_ | — | — | **P6 / `phase-b/11` fully built 2026-08-29** (moved to §3). P4 / `phase-d/08` built 2026-08-24. After D1, pick the next unit from §2 (Mode A). |
 
 Prompt seed (fill the blanks):
 ```
-Refer to CLAUDE.md and runbook.md. Mode B implementation session for <unit> — spec <phase>/<NN>, task file <tasks/NN>. Read the spec's Start here + Review Notes and the task's Before-you-start block. Record the pytest baseline (140 passed) before the first edit. Implement and verify per checkpoint. Close the docs loop and append to the implementation log.
+Refer to CLAUDE.md and runbook.md. Mode B implementation session for <unit> — spec <phase>/<NN>, task file <tasks/NN>. Read the spec's Start here + Review Notes and the task's Before-you-start block. Record the pytest baseline (144 passed) before the first edit. Implement and verify per checkpoint. Close the docs loop and append to the implementation log.
 ```
 
 ---
@@ -100,9 +102,15 @@ Refer to CLAUDE.md and runbook.md. Mode A decision session for unit-catalog entr
 | **P2** | `phase-b/13` — Native skill runs reach run history | 2026-08-29, all 3 tasks. `POST /api/runs` bearer-PAT ingest + `agent-cli report-run` + fail-open spool `~/.agent-platform/spool/runs.jsonl`; all four SKILL.md wired (plugin `0.5.0`). ADR 0044. |
 | **S1** | `phase-b/10` — Roles & admin | 2026-08-29, all 3 tasks, 137 passed. Binary `admin｜member` on `org_members` (migration `0014`); gates config-mutation routes only; earliest member = admin; admin is first substitute approver (recorded, not enforced). ADR 0045. |
 | **S2** | `phase-b/14` — `assigned_to` + per-person queue | 2026-08-29, 140 passed. `approvals.assigned_to` (migration `0015`); resolved from `claims_json` at gate creation + backfilled on claim; `GET /api/approvals?assigned_to=me`. No SPA change. |
+| **P4** | `phase-d/08` — Notification & Async Approval Surface | 2026-08-24, both task files. `tasks/01` = per-org email, recipients, notify-and-link; `tasks/02` = digest scheduler, PR rejection write-back (ADR 0013), notification-preferences UI. Spec-plan Status: complete for v1 scope (steps 5–6 permanently out of scope per D1). |
+| **P6** | `phase-b/11` — Cost, Token & Prompt-Version Telemetry | 2026-08-29, all 3 tasks, `142 passed`. Alembic `0016`; SDK real cost+tokens from `ResultMessage`, legacy tokens-only, native null + `POST /api/runs` passthrough; `prompt_hash` on the four LLM-calling primaries; `GET /api/stats.total_cost_usd` + `RunDetail.tsx` + Activity "Total spend". ADR 0046. **Owed:** one live-model end-to-end run (no credentials in the build env). |
 
-Mode A is also **already closed** for **P6** (`phase-b/11`, ADR 0046) and **D1** (`phase-d/10`, ADR
-0047) — both are in section 1 above, ready for Mode B.
+Mode A is **already closed** for **P6** (`phase-b/11`, ADR 0046) and the unit is now **fully built**
+(`tasks/01`–`03`, 2026-08-29). Mode A for **D1** (`phase-d/10`) is now **fully closed too** —
+[ADR 0048](docs/decisions/0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtime.md)
+(2026-08-29) answered the reopened step-6 decision (a `BaselineDeriver` helper runs an input-gated
+LLM pass; onboarding now needs LLM creds). `tasks/03` built & verified 2026-08-29; D1 is in §1,
+ready for Mode B, `tasks/01` step 6a first.
 
 > The authority docs (`specs/README.md` reviewed 2026-08-28, `CLAUDE.md` §2.4/§8,
 > `unit-catalog.md`) still describe some of the 2026-08-29 work as unbuilt. A `/product-change`

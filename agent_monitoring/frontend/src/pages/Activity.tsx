@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { Pause, Play, Search, XCircle } from "lucide-react";
-import { cancelJob, fetchActivity, pauseJob, resumeJob, subscribeToActivity } from "../api";
+import { cancelJob, fetchActivity, fetchStats, pauseJob, resumeJob, subscribeToActivity } from "../api";
 import ErrorState from "../components/ErrorState";
 import Loading from "../components/Loading";
 import EmptyState from "../components/EmptyState";
@@ -10,7 +10,7 @@ import ConfirmDialog from "../components/ConfirmDialog";
 import { PageHeader } from "../components/ui";
 import { useToast } from "../components/Toast";
 import { relativeTime } from "../format";
-import type { ActivityItem, UnifiedStatus } from "../types";
+import type { ActivityItem, Stats, UnifiedStatus } from "../types";
 
 // Scroll position is per-tab, not meaningfully a URL concern (task 02 step 7) — keyed by
 // org so switching orgs doesn't restore the wrong scroll offset.
@@ -198,6 +198,8 @@ export default function Activity() {
   const [error, setError] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
   const [live, setLive] = useState(false);
+  // phase-b/11 (P6, VD11) — org-wide total spend, shown compactly in the header.
+  const [totalCostUsd, setTotalCostUsd] = useState<number | null>(null);
   const itemsRef = useRef<ActivityItem[]>([]);
   itemsRef.current = items;
 
@@ -226,6 +228,12 @@ export default function Activity() {
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(load, [repo, agent, actor, status]);
+
+  useEffect(() => {
+    fetchStats()
+      .then((s: Stats) => setTotalCostUsd(s.total_cost_usd))
+      .catch(() => setTotalCostUsd(null));
+  }, [orgId]);
 
   // Live updates via SSE, merged into the current row set by (kind, id). Falls back to
   // polling `fetchActivity` on any stream error, since the backend's push is an
@@ -341,7 +349,13 @@ export default function Activity() {
             </span>
           </>
         }
-        description="Everything your agents are doing, in flight and finished."
+        description={
+          <>
+            Everything your agents are doing, in flight and finished.
+            {" · Total spend "}
+            <strong>{totalCostUsd == null ? "—" : `$${totalCostUsd.toFixed(2)}`}</strong>
+          </>
+        }
       />
 
       <div className="filters">

@@ -148,6 +148,14 @@ Two things this table makes visible that a flat persona list did not:
   amends, and who must sign them* is a judgment made per dossier, before any section is drafted. It is
   the one persona function that is not section ownership. Tech Lead is additionally accountable for 11.
 
+> **How "drafting agent" actually works (built 2026-08-29, [ADR 0048](../decisions/0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtime.md)).**
+> None of the six loop agents emit arc42 prose — Product Understanding produces a structured context,
+> Change Impact one free-form narrative, etc. For the baseline side (unit D1), the "Drafting agent"
+> column means: a thin `BaselineDeriver` helper assembles that agent's *output* into a deterministic
+> per-section input document and runs an **input-gated LLM pass** over it (identical inputs → no LLM
+> call, no version bump). The helper is not a seventh agent and has no capability card. The
+> dossier-amendment side and sections without a source agent are still unbuilt.
+
 Personas not in the table own dossier-level artifacts rather than baseline sections: **Business
 Stakeholder** and **Customer Success / Marketing** (see the stage projection), **Developer** (the
 realization edge — code satisfying a ratified section), **Platform Admin** (the section templates and

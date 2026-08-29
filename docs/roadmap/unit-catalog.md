@@ -197,8 +197,9 @@ done-condition can be honest until then. (3) Abandonable. (4) Short chain after 
 ### P6 — Cost, token & prompt-version telemetry
 
 **What.** Deferred in Phase B; it blocks any eval work beyond fixture replay.
-**Decisions closed 2026-08-29** ([ADR 0046](../decisions/0046-cost-and-prompt-version-telemetry-what-v1-captures-and-its-deliberate-gaps.md));
-Mode B, `phase-b/11` `tasks/01`–`03`.
+**BUILT 2026-08-29** ([ADR 0046](../decisions/0046-cost-and-prompt-version-telemetry-what-v1-captures-and-its-deliberate-gaps.md));
+`phase-b/11` `tasks/01`–`03`, `142 passed`. One live-model end-to-end run still owed (no credentials
+in the build env; engine capture + wiring + record path each verified in isolation).
 
 **Separability.** (1) Startable. (2) Verifiable. (3) Abandonable — null fields today.
 (4) Short chain.
@@ -353,8 +354,12 @@ admin and the delegation, and the UI renders it visibly distinctly from a human-
 > **Decisions closed 2026-08-29** — spec [phase-d/10](../constitution/specs/phase-d/10-baseline-object-and-section-entity/spec-plan.md),
 > [ADR 0047](../decisions/0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md)
 > (per-section versioning, content-hash bump rule, section-by-section on-demand ratification, hosted
-> storage as derived prose via a runtime ingest call — closing ADR 0034's three open items). `tasks/01`–`02`
-> written; **Mode B**.
+> storage as derived prose via a runtime ingest call — closing ADR 0034's three open items). `tasks/01`
+> steps 1–5 **built 2026-08-29**; step 6 reopened (no agent emits arc42 prose) and was closed by
+> [ADR 0048](../decisions/0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtime.md)
+> — a thin `BaselineDeriver` helper runs an **input-gated LLM drafting pass** in the runtime, and
+> `agent-cli onboard-repo` now requires LLM credentials. `tasks/03` (new) is the first to build;
+> then `tasks/01` step 6a, then `tasks/02`. **Mode B.**
 
 **What.** A stored, versioned **Product Architecture Baseline** made of `Section` rows, each carrying a
 status (`observed` vs. ratified per [ADR 0035](../decisions/0035-only-human-decisions-ratify-each-persona-has-a-decision-queue.md))
@@ -563,7 +568,7 @@ Built specs are listed as history and need no unit.
 | phase-b/08 Postgres/Supabase | ✅ Built | — |
 | phase-b/09 Orchestrator job queue | ✅ Built | **R3** |
 | phase-b/10 Governance, RBAC & escalation | ✅ Built 2026-08-29 (ADR 0045); S1 scope — role + admin-gating + `/me` role field + SPA gating | **S1** |
-| phase-b/11 Cost & prompt telemetry | 🟡 Decisions closed 2026-08-29 (ADR 0046); Mode B | **P6**, **P2** |
+| phase-b/11 Cost & prompt telemetry | ✅ Built 2026-08-29 (ADR 0046); `tasks/01`–`03` | **P6**, **P2** |
 | phase-c/01, 02 Bridge index & filtered context | ✅ Built | **D2** (re-aimed at a customer repo) |
 | phase-c/03 Docs sync hooks | ✅ Built | — |
 | phase-d/01 Accounts, orgs, repo connections | ✅ Built | — |
@@ -575,7 +580,7 @@ Built specs are listed as history and need no unit.
 | phase-d/07 VS Code surface parity | ✅ Built | — |
 | phase-d/08 Notification & async approval | 🟡 `tasks/01` done | **P4** |
 | phase-d/09 Session & org context memory | ❌ Not built | **P5** |
-| phase-d/10 Baseline object & `Section` entity | 🟡 Decisions closed 2026-08-29 (ADR 0047); Mode B | **D1** |
+| phase-d/10 Baseline object & `Section` entity | 🟡 Decisions closed 2026-08-29 (ADRs 0047 + 0048); `tasks/01` steps 1–5 built; Mode B (`tasks/03` next) | **D1** |
 
 **Units with no existing spec** — new work created by decisions, not inherited: **S3**, **S4**,
 **S5**, **S6** (ADRs 0035/0037/0038), **D3**, **D4**, **D5** (ADRs 0034/0035/0039/0040 and

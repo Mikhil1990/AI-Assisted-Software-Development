@@ -2,7 +2,7 @@ import json
 import logging
 from pathlib import Path
 from typing import Optional
-from agent_core.agents.base import BaseAgent
+from agent_core.agents.base import BaseAgent, effective_prompt_hash
 from agent_core.context.context_bus import BlastRadiusScore, ContextBus
 from agent_core.models.client import LLMClient
 
@@ -151,7 +151,9 @@ class ChangeImpactAnalysisAgent(BaseAgent):
 
         # 3. Call LLM
         logger.info(f"Calling LLM ({self.llm_client.config.model}) for Change Impact Analysis...")
+        context.prompt_hash = effective_prompt_hash(system_prompt, user_content)
         report = self.llm_client.call(system_prompt, user_content)
+        context.accumulate_llm_usage(getattr(self.llm_client, "last_usage", None))
 
         # 4. Append the deterministic (non-LLM) blast-radius section and save to context bus
         deterministic_section = format_deterministic_section(

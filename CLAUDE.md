@@ -166,7 +166,11 @@ summary.
   `org_members`, `_require_org_admin` on the six config-mutation routes + `PUT …/members/{user_id}`,
   `/me` per-org `role` field, minimal SPA gating; migration `0014`;
   [ADR 0045](docs/decisions/0045-the-org-admin-role-gates-configuration-and-is-the-first-substitute-approver.md),
-  2026-08-29). The dashboard-auth blocker is closed.
+  2026-08-29); phase-b **11** (unit **P6** — cost/token/prompt-version telemetry: SDK real cost+tokens
+  from `ResultMessage`, legacy tokens-only, native null + `POST /api/runs` passthrough; one `prompt_hash`
+  per run over the four LLM-calling primaries' effective prompt; `GET /api/stats.total_cost_usd` +
+  `RunDetail.tsx` line + Activity "Total spend"; Alembic `0016`; ADR 0046; `142 passed`; one live-model
+  run still owed, 2026-08-29). The dashboard-auth blocker is closed.
 - **Mode B (buildable now): phase-d/08** `tasks/02` (digest, PR rejection write-back, preferences UI).
 - **Mode A (needs a decision session): phase-d/05** (unit P3) **and phase-d/09** (unit P5).
   **phase-3/05 is built** (2026-08-24 — `specs/README.md` said otherwise until 2026-08-28); **phase-3/04
