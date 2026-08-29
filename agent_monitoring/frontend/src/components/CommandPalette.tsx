@@ -119,13 +119,17 @@ export default function CommandPalette() {
       run: () => go(() => navigate(`/orgs/${identity.org_id}/agents/${agent.name}`)),
     });
   }
-  for (const repo of repos) {
-    entries.push({
-      key: `start-${repo.id}`,
-      group: "Start a run",
-      label: `Onboard / re-index ${repo.remote_url}`,
-      run: () => go(() => startOnboarding(identity.org_id, repo.id).catch(() => reindexRepo(identity.org_id, repo.id))),
-    });
+  // Onboard / re-index is an admin-only config mutation (ADR 0045 / spec phase-b/10) —
+  // server-enforced by `_require_org_admin`; hidden here so a member isn't offered a 403.
+  if (identity.role === "admin") {
+    for (const repo of repos) {
+      entries.push({
+        key: `start-${repo.id}`,
+        group: "Start a run",
+        label: `Onboard / re-index ${repo.remote_url}`,
+        run: () => go(() => startOnboarding(identity.org_id, repo.id).catch(() => reindexRepo(identity.org_id, repo.id))),
+      });
+    }
   }
 
   const q = query.trim().toLowerCase();

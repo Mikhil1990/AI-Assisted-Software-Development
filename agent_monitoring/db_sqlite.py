@@ -131,8 +131,8 @@ def record_run_start(conn: sqlite3.Connection, record: AgentRunRecord) -> None:
         INSERT OR REPLACE INTO runs
             (run_id, tenant_id, repo, pr_number, action, deployment_model,
              status, started_at, completed_at, error, report_chars, comment_action,
-             initiated_by)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             initiated_by, cost_usd, input_tokens, output_tokens, prompt_hash)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             record.run_id,
@@ -148,6 +148,10 @@ def record_run_start(conn: sqlite3.Connection, record: AgentRunRecord) -> None:
             record.report_chars,
             record.comment_action,
             record.initiated_by,
+            record.cost_usd,
+            record.input_tokens,
+            record.output_tokens,
+            record.prompt_hash,
         ),
     )
     conn.commit()
@@ -160,14 +164,22 @@ def record_run_complete(
     error: Optional[str] = None,
     report_chars: Optional[int] = None,
     comment_action: Optional[str] = None,
+    cost_usd: Optional[float] = None,
+    input_tokens: Optional[int] = None,
+    output_tokens: Optional[int] = None,
+    prompt_hash: Optional[str] = None,
 ) -> None:
     conn.execute(
         """
         UPDATE runs
-        SET status = ?, completed_at = ?, error = ?, report_chars = ?, comment_action = ?
+        SET status = ?, completed_at = ?, error = ?, report_chars = ?, comment_action = ?,
+            cost_usd = ?, input_tokens = ?, output_tokens = ?, prompt_hash = ?
         WHERE run_id = ?
         """,
-        (status, _now(), error, report_chars, comment_action, run_id),
+        (
+            status, _now(), error, report_chars, comment_action,
+            cost_usd, input_tokens, output_tokens, prompt_hash, run_id,
+        ),
     )
     conn.commit()
 
@@ -313,15 +325,20 @@ def _run_tenant_id(conn: sqlite3.Connection, run_id: str) -> Optional[str]:
 
 
 def create_approval(
-    conn: sqlite3.Connection, run_id: str, type_: str, pr_url: str, persona: Optional[str] = None
+    conn: sqlite3.Connection,
+    run_id: str,
+    type_: str,
+    pr_url: str,
+    persona: Optional[str] = None,
+    assigned_to: Optional[str] = None,
 ) -> str:
     approval_id = str(uuid.uuid4())
     conn.execute(
         """
-        INSERT INTO approvals (id, run_id, type, status, pr_url, reason, patch_data, created_at, resolved_at, tenant_id, persona)
-        VALUES (?, ?, ?, 'pending', ?, NULL, NULL, ?, NULL, ?, ?)
+        INSERT INTO approvals (id, run_id, type, status, pr_url, reason, patch_data, created_at, resolved_at, tenant_id, persona, assigned_to)
+        VALUES (?, ?, ?, 'pending', ?, NULL, NULL, ?, NULL, ?, ?, ?)
         """,
-        (approval_id, run_id, type_, pr_url, _now(), _run_tenant_id(conn, run_id), persona),
+        (approval_id, run_id, type_, pr_url, _now(), _run_tenant_id(conn, run_id), persona, assigned_to),
     )
     conn.commit()
     return approval_id
@@ -384,17 +401,40 @@ def create_guardrail_approval(conn: sqlite3.Connection, run_id: str, guardrail_j
     return approval_id
 
 
-def list_approvals(conn: sqlite3.Connection, org_id: str, status: Optional[str] = None) -> List[dict]:
+def list_approvals(
+    conn: sqlite3.Connection,
+    org_id: str,
+    status: Optional[str] = None,
+    assigned_to: Optional[str] = None,
+) -> List[dict]:
+    clauses = ["tenant_id = ?"]
+    params: list = [org_id]
     if status:
-        rows = conn.execute(
-            "SELECT * FROM approvals WHERE tenant_id = ? AND status = ? ORDER BY created_at DESC",
-            (org_id, status),
-        ).fetchall()
-    else:
-        rows = conn.execute(
-            "SELECT * FROM approvals WHERE tenant_id = ? ORDER BY created_at DESC", (org_id,)
-        ).fetchall()
+        clauses.append("status = ?")
+        params.append(status)
+    if assigned_to is not None:
+        clauses.append("assigned_to = ?")
+        params.append(assigned_to)
+    rows = conn.execute(
+        f"SELECT * FROM approvals WHERE {' AND '.join(clauses)} ORDER BY created_at DESC",
+        params,
+    ).fetchall()
     return [dict(row) for row in rows]
+
+
+def set_pending_approvals_assignee(
+    conn: sqlite3.Connection, org_id: str, run_id: str, persona: str, user_id: str
+) -> None:
+    """Backfill `assigned_to` on every still-pending approval for one dossier persona
+    gate — called after a successful `POST /api/dossiers/{id}/claim` (phase-b/14). The
+    `status = 'pending'` clause is load-bearing: a resolved approval's `assigned_to` is
+    part of its historical record and must not change when a persona is re-claimed."""
+    conn.execute(
+        "UPDATE approvals SET assigned_to = ? "
+        "WHERE tenant_id = ? AND run_id = ? AND persona = ? AND status = 'pending'",
+        (user_id, org_id, run_id, persona),
+    )
+    conn.commit()
 
 
 def get_approval(conn: sqlite3.Connection, org_id: str, approval_id: str) -> Optional[dict]:
@@ -818,10 +858,32 @@ def get_org_role(conn: sqlite3.Connection, org_id: str, user_id: str) -> Optiona
     return row["role"] if row else None
 
 
+def set_org_role(conn: sqlite3.Connection, org_id: str, user_id: str, role: str) -> bool:
+    """Set an existing member's role (phase-b/10 unit S1, VD6). Returns `False` if no
+    row matched — the target is not a member of this org. Callers guard the last-admin
+    case with `count_org_admins` before calling."""
+    cur = conn.execute(
+        "UPDATE org_members SET role = ? WHERE org_id = ? AND user_id = ?",
+        (role, org_id, user_id),
+    )
+    conn.commit()
+    return cur.rowcount > 0
+
+
+def count_org_admins(conn: sqlite3.Connection, org_id: str) -> int:
+    """Number of `admin`-role members in `org_id` (phase-b/10 unit S1). Used to refuse
+    demoting or removing the last admin (VD6)."""
+    row = conn.execute(
+        "SELECT COUNT(*) AS n FROM org_members WHERE org_id = ? AND role = 'admin'",
+        (org_id,),
+    ).fetchone()
+    return row["n"]
+
+
 def list_org_members(conn: sqlite3.Connection, org_id: str) -> List[dict]:
     rows = conn.execute(
         """
-        SELECT u.id AS user_id, u.email, u.display_name, m.created_at AS joined_at
+        SELECT u.id AS user_id, u.email, u.display_name, m.created_at AS joined_at, m.role
         FROM org_members m
         JOIN users u ON u.id = m.user_id
         WHERE m.org_id = ?
@@ -1012,6 +1074,90 @@ def close_dossier(conn: sqlite3.Connection, org_id: str, dossier_id: str) -> boo
     )
     conn.commit()
     return cur.rowcount > 0
+
+
+# --- Baseline sections (unit D1, ADR 0047) ---------------------------------
+
+def upsert_baseline_section(
+    conn: sqlite3.Connection,
+    org_id: str,
+    *,
+    id: str,
+    repo_connection_id: str,
+    arc42_section: str,
+    text: str,
+    produced_by: Optional[str] = None,
+) -> dict:
+    """Insert or content-hash-diff a baseline section (ADR 0047 §2).
+
+    - no existing row → INSERT `version=1`, `status='observed'`
+    - existing row, hash differs → `version = version + 1`, update text/hash/produced_by/
+      updated_at; `status` **unchanged** (a re-derivation never touches ratification — that
+      is unit D3, and D1 does nothing)
+    - existing row, hash identical → no write, return the row
+
+    Never writes `status='ratified'` — that transition lives only in the approval-resolve
+    path (tasks/02).
+    """
+    from agent_monitoring.baseline_sections import section_content_hash
+
+    content_hash = section_content_hash(text)
+    existing = conn.execute(
+        "SELECT * FROM baseline_sections WHERE repo_connection_id = ? AND arc42_section = ? AND tenant_id = ?",
+        (repo_connection_id, arc42_section, org_id),
+    ).fetchone()
+
+    if existing is None:
+        now = _now()
+        conn.execute(
+            """
+            INSERT INTO baseline_sections
+                (id, tenant_id, repo_connection_id, arc42_section, version, content_hash,
+                 text, status, ratified_against_version, ratified_by, ratified_at,
+                 produced_by, created_at, updated_at)
+            VALUES (?, ?, ?, ?, 1, ?, ?, 'observed', NULL, NULL, NULL, ?, ?, ?)
+            """,
+            (id, org_id, repo_connection_id, arc42_section, content_hash, text, produced_by, now, now),
+        )
+        conn.commit()
+    elif existing["content_hash"] != content_hash:
+        conn.execute(
+            """
+            UPDATE baseline_sections
+               SET version = version + 1, content_hash = ?, text = ?, produced_by = ?, updated_at = ?
+             WHERE id = ?
+            """,
+            (content_hash, text, produced_by, _now(), existing["id"]),
+        )
+        conn.commit()
+    else:
+        return dict(existing)
+
+    row = conn.execute(
+        "SELECT * FROM baseline_sections WHERE repo_connection_id = ? AND arc42_section = ? AND tenant_id = ?",
+        (repo_connection_id, arc42_section, org_id),
+    ).fetchone()
+    return dict(row)
+
+
+def get_baseline_sections(
+    conn: sqlite3.Connection, org_id: str, repo_connection_id: str
+) -> List[dict]:
+    rows = conn.execute(
+        "SELECT * FROM baseline_sections WHERE repo_connection_id = ? AND tenant_id = ? ORDER BY arc42_section",
+        (repo_connection_id, org_id),
+    ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def get_baseline_section(
+    conn: sqlite3.Connection, org_id: str, repo_connection_id: str, arc42_section: str
+) -> Optional[dict]:
+    row = conn.execute(
+        "SELECT * FROM baseline_sections WHERE repo_connection_id = ? AND arc42_section = ? AND tenant_id = ?",
+        (repo_connection_id, arc42_section, org_id),
+    ).fetchone()
+    return dict(row) if row else None
 
 
 # --- Org agent settings (Phase D spec 02, D2/D3) ----------------------------

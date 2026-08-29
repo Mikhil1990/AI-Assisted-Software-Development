@@ -1,5 +1,8 @@
-from typing import Any, Dict, List, Literal, Optional
+from typing import TYPE_CHECKING, Any, Dict, List, Literal, Optional
 from pydantic import BaseModel, Field
+
+if TYPE_CHECKING:
+    from agent_core.models.client import LLMUsage
 
 
 class BlastRadiusScore(BaseModel):
@@ -137,6 +140,28 @@ class ContextBus(BaseModel):
     task_file_content: str = ""
     feature_build: Optional[FeatureBuildResult] = None
     metadata: Dict[str, Any] = Field(default_factory=dict)
+
+    # phase-b/11 (P6, ADR 0046): LLM usage totals accumulated across every agent that
+    # calls an LLM in a run, plus the effective-prompt hash of the run's primary agent.
+    # All Optional — `None` means "not captured" (legacy engine, native, or no LLM call),
+    # never zero. `finish_run_record` writes them onto the run record at completion.
+    llm_cost_usd: Optional[float] = None
+    llm_input_tokens: Optional[int] = None
+    llm_output_tokens: Optional[int] = None
+    prompt_hash: Optional[str] = None
+
+    def accumulate_llm_usage(self, usage: "Optional[LLMUsage]") -> None:
+        """Add one client's ``last_usage`` into the running totals. Each numeric field
+        stays ``None`` until some call supplies a real number, then accumulates. A
+        ``None`` usage (telemetry gap) is a no-op — never an error (ADR 0046 §2)."""
+        if usage is None:
+            return
+        if usage.cost_usd is not None:
+            self.llm_cost_usd = (self.llm_cost_usd or 0.0) + usage.cost_usd
+        if usage.input_tokens is not None:
+            self.llm_input_tokens = (self.llm_input_tokens or 0) + usage.input_tokens
+        if usage.output_tokens is not None:
+            self.llm_output_tokens = (self.llm_output_tokens or 0) + usage.output_tokens
 
     def to_json(self) -> str:
         """Serialize the context bus to a JSON string."""

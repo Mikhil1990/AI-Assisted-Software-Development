@@ -13,7 +13,8 @@ else here as aspirational framing, not a roadmap item.
 
 The argument this document is the mechanism for — why specs rather than code become the unit
 stakeholders manage — is [product-vision.md](product-vision.md). This document assumes it and gets
-concrete.
+concrete. **Where** those documents sit (hosted product brain vs git vs our process) is
+[knowledge-placement.md](knowledge-placement.md) — vision only, 2026-08-29, not built.
 
 The rest of this vision describes ~20 **agents**. This document describes the layer those agents sit
 inside: not code review or build automation as the product, but a **live architecture description per
@@ -55,7 +56,9 @@ Exactly one term is new.
 **Product Architecture Baseline** — one per product. The full arc42 set (01–12) describing the system
 as it is *today*, ratified. Long-lived, versioned, never owned by a single persona: each section has
 its own accountable persona (table below). This is the "live set" — it is never finished, only
-re-baselined.
+re-baselined. **One object per product**, not one copy per repository — a product may span many
+repos; the baseline is not duplicated into each
+([knowledge-placement.md](knowledge-placement.md)).
 
 > **A baseline is current state, never an ideal reference**
 > ([ADR 0034](../decisions/0034-the-baseline-is-derived-current-state-not-an-ideal-reference.md)).
@@ -69,11 +72,10 @@ re-baselined.
 > today. Where reality and intent disagree, the gap lives in a *dossier* or in section 11, never in a
 > second competing baseline.
 >
-> **Open, and load-bearing:** if the baseline is continuously re-derived and never ratified, then
-> nothing downstream can ever be *stale* — staleness is defined below as "ratified against a version
-> that no longer holds," which needs a human signature to be relative to. When and by whom a derived
-> baseline is ratified is [question #21](open-questions.md), and it must be answered before any
-> staleness work is specified.
+> **Ratification (closed 2026-08-27):** only a human decision ratifies; agent-derived content is
+> `observed` — [question #21](open-questions.md), [ADR 0035](../decisions/0035-only-human-decisions-ratify-each-persona-has-a-decision-queue.md).
+> **Placement (vision 2026-08-29, not built):** the baseline is the hosted product brain, not a file
+> copied into every connected repo — [knowledge-placement.md](knowledge-placement.md).
 
 **Feature Dossier** — one per feature, and the single object the feature *is*. Not a copy of arc42;
 a **change set against the baseline**: the subset of sections this feature amends, each with proposed
@@ -93,7 +95,7 @@ still has a dossier — it just amends sections 01 and 10 only.
 | Entity | What it is |
 |---|---|
 | **Persona** | A *role* accountable for one or more arc42 sections — never a named person. One human commonly plays several (Tech Lead and Architect); one persona is commonly a team. Assignment of a real human to a persona-edge is a separate, per-feature act. [product/personas.md](../product/personas.md) names eight built ones; this vision needs four more — **Architect**, **Security / Compliance**, **SRE / Ops**, and **Customer Success / Marketing** (see the ownership table). |
-| **Section** | One arc42 section *instance* — either the baseline's or a dossier's amendment of it. Carries: accountable persona, drafting agent, status (`draft` / `pending-review` / `ratified` / `stale` / `superseded`), and the baseline version it was written against. |
+| **Section** | One arc42 section *instance* — either the baseline's or a dossier's amendment of it. Carries: accountable persona, drafting agent, status (`draft` / `pending-review` / `ratified` / `stale` / `superseded`), and the baseline version it was written against. **Partly built (2026-08-29, unit D1 / [phase-d/10](../constitution/specs/phase-d/10-baseline-object-and-section-entity/spec-plan.md), [ADR 0047](../decisions/0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md)):** the *baseline* side is a `baseline_sections` table — per-section monotonic `version` (bumped on a normalized-text content-hash change), `observed` vs `ratified` status, `ratified_against_version`. Coverage is the 5 sections a built agent derives (01/03/12/11/10); the dossier-amendment side, correspondence edges, and `stale`/`superseded` are still unbuilt (units D2/D3). |
 | **Stage** | A projection, **not** a cursor. A feature has no single stage; its stage is read off which sections are still unratified. Several stages are live at once whenever their sections are. The stage table below is a rendering of the model, not the model. |
 
 ### Relationships

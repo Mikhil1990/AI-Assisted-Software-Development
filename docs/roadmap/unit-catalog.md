@@ -197,12 +197,21 @@ done-condition can be honest until then. (3) Abandonable. (4) Short chain after 
 ### P6 — Cost, token & prompt-version telemetry
 
 **What.** Deferred in Phase B; it blocks any eval work beyond fixture replay.
+**Decisions closed 2026-08-29** ([ADR 0046](../decisions/0046-cost-and-prompt-version-telemetry-what-v1-captures-and-its-deliberate-gaps.md));
+Mode B, `phase-b/11` `tasks/01`–`03`.
 
 **Separability.** (1) Startable. (2) Verifiable. (3) Abandonable — null fields today.
 (4) Short chain.
 
-**Done.** `GET /api/runs/{id}` returns non-null token counts, cost, and prompt version for a run
-executed after the change.
+**Done.** `GET /api/runs/{id}` returns non-null token counts and prompt version for a run executed
+after the change; non-null `cost_usd` for an **SDK-engine** run (legacy-engine `cost_usd` is null by
+decision — no rate table; native runs stay null). `GET /api/stats` returns `total_cost_usd`.
+
+**Decisions (ADR 0046).** SDK real cost+tokens; legacy tokens-only; native null + optional
+`POST /api/runs` passthrough. Usage crosses the `LLMClient` seam via a `last_usage` side-channel, not a
+`call()` return-type change. One `prompt_hash` per run = the primary agent's effective prompt
+(override + detection-mode block + user template), hash-only. Additive nullable columns, dual-write
+best-effort. Evaluation Engine + Fireworks-vs-Claude side-by-side stay out.
 
 **Inherits.** `phase-b/11`. **Stream:** `agent-context`.
 
@@ -238,12 +247,14 @@ single-role org is today's state. (4) Short chain.
 **Done.** A non-admin org member receives `403` on an admin-only route; an admin receives `200`;
 `uv run pytest` passes.
 
-**Status.** Decisions closed 2026-08-29 —
+**Status.** ✅ **Built 2026-08-29** —
 [ADR 0045](../decisions/0045-the-org-admin-role-gates-configuration-and-is-the-first-substitute-approver.md)
 (binary `admin｜member` on `org_members`; admin gates org-config mutations only; earliest member is
 the first admin; the admin is also the first *substitute approver* — a capability recorded now, built
-by S3/S6, inserted as tier 1b in ADR 0038's fallback order). Spec is Mode B:
-[phase-b/10](../constitution/specs/phase-b/10-governance-and-rbac/spec-plan.md) `tasks/01`–`03`.
+by S3/S6, inserted as tier 1b in ADR 0038's fallback order).
+[phase-b/10](../constitution/specs/phase-b/10-governance-and-rbac/spec-plan.md) `tasks/01`–`03` shipped
+(`137 passed`): migration `0014` + `get_org_role`/`set_org_role`/`count_org_admins`, `_require_org_admin`
+on the six config routes + `PUT …/members/{user_id}`, `/me` per-org `role` field, minimal SPA gating.
 
 **Inherits.** `phase-b/10`. **First link of chain S1 → S3 → S6** — S3 must build the substitute-decider
 flow + its attribution flag; S6 implements the tier-1b step.
@@ -264,6 +275,13 @@ disjoint inboxes for the same org.
 **Scoped by ADR 0040:** **dossier-scoped.**
 
 **Inherits.** New work from ADR 0035; touches `phase-b/03`.
+
+**Status.** ✅ **Built 2026-08-29** —
+[phase-b/14](../constitution/specs/phase-b/14-per-person-approval-queue/spec-plan.md) `tasks/01`,
+`140 passed`, migration `0015_approvals_assigned_to`. `assigned_to` populated only for the three
+dossier persona gates (creation-time resolve from `dossiers.claims_json` + backfill on claim);
+`GET /api/approvals?assigned_to=me` filters to the caller. No admin/oversight view of another
+user's queue and no SPA change in this unit (deferred, not dropped).
 
 ### S3 — Persona slot assignment per feature
 
@@ -331,6 +349,12 @@ admin and the delegation, and the UI renders it visibly distinctly from a human-
 *The baseline, its sections, their correspondence to code, and what goes stale.* **Stream: `agent-context`.**
 
 ### D1 — The baseline object and the `Section` entity
+
+> **Decisions closed 2026-08-29** — spec [phase-d/10](../constitution/specs/phase-d/10-baseline-object-and-section-entity/spec-plan.md),
+> [ADR 0047](../decisions/0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md)
+> (per-section versioning, content-hash bump rule, section-by-section on-demand ratification, hosted
+> storage as derived prose via a runtime ingest call — closing ADR 0034's three open items). `tasks/01`–`02`
+> written; **Mode B**.
 
 **What.** A stored, versioned **Product Architecture Baseline** made of `Section` rows, each carrying a
 status (`observed` vs. ratified per [ADR 0035](../decisions/0035-only-human-decisions-ratify-each-persona-has-a-decision-queue.md))
@@ -538,8 +562,8 @@ Built specs are listed as history and need no unit.
 | phase-b/07 SPA frontend | ✅ Built | — |
 | phase-b/08 Postgres/Supabase | ✅ Built | — |
 | phase-b/09 Orchestrator job queue | ✅ Built | **R3** |
-| phase-b/10 Governance, RBAC & escalation | 🟢 Decisions closed 2026-08-29 (ADR 0045); Mode B, S1 scope | **S1** |
-| phase-b/11 Cost & prompt telemetry | ❌ Deferred | **P6**, **P2** |
+| phase-b/10 Governance, RBAC & escalation | ✅ Built 2026-08-29 (ADR 0045); S1 scope — role + admin-gating + `/me` role field + SPA gating | **S1** |
+| phase-b/11 Cost & prompt telemetry | 🟡 Decisions closed 2026-08-29 (ADR 0046); Mode B | **P6**, **P2** |
 | phase-c/01, 02 Bridge index & filtered context | ✅ Built | **D2** (re-aimed at a customer repo) |
 | phase-c/03 Docs sync hooks | ✅ Built | — |
 | phase-d/01 Accounts, orgs, repo connections | ✅ Built | — |
@@ -551,10 +575,14 @@ Built specs are listed as history and need no unit.
 | phase-d/07 VS Code surface parity | ✅ Built | — |
 | phase-d/08 Notification & async approval | 🟡 `tasks/01` done | **P4** |
 | phase-d/09 Session & org context memory | ❌ Not built | **P5** |
+| phase-d/10 Baseline object & `Section` entity | 🟡 Decisions closed 2026-08-29 (ADR 0047); Mode B | **D1** |
 
-**Units with no existing spec** — new work created by decisions, not inherited: **S2**, **S3**, **S4**,
-**S5**, **S6** (ADRs 0035/0037/0038), **D1**, **D3**, **D4**, **D5** (ADRs 0034/0035/0039/0040 and
-product-vision §6.4), **R2**, **X1**, **X2**.
+**Units with no existing spec** — new work created by decisions, not inherited: **S3**, **S4**,
+**S5**, **S6** (ADRs 0035/0037/0038), **D3**, **D4**, **D5** (ADRs 0034/0035/0039/0040 and
+product-vision §6.4), **R2**, **X1**, **X2**. **D1** now has a spec — `phase-d/10`
+([ADR 0047](../decisions/0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md)).
+**S2** is built — [`phase-b/14`](../constitution/specs/phase-b/14-per-person-approval-queue/spec-plan.md),
+2026-08-29.
 
 ### Homeless by decision
 

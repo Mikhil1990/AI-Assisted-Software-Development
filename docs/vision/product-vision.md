@@ -4,13 +4,14 @@ Long-term framing, written 2026-08-22. **Not** the near-term build spec, and not
 as built — for what exists today see [status/current-implementation.md](../status/current-implementation.md)
 and [status/direction-wedge.md](../status/direction-wedge.md).
 
-This is the topmost of three vision documents, and answers a different question from the other two:
+This is the topmost of four vision documents, and answers a different question from the other three:
 
 | Document | Answers |
 |---|---|
 | **product-vision.md** *(this file)* | **Why** build this at all — the thesis, the bet, and what would prove it wrong |
 | [objective.md](objective.md) | **What** the platform is made of — delivery layers, the ~20-agent catalog |
 | [spec-ontology.md](spec-ontology.md) | **How** intent is represented and negotiated — the arc42 document layer |
+| [knowledge-placement.md](knowledge-placement.md) | **Where** those documents sit — process vs product vs repo, hosted vs git (2026-08-29; not built) |
 
 Sections marked **⟨thesis⟩** are the founding argument as stated. Sections marked **⟨analysis⟩** are
 consequences and risks drawn out from it — they are reasoning about the thesis, not part of it, and
@@ -191,6 +192,10 @@ those is either an executor plugged in underneath, or one edge type within the g
 The distinction matters commercially. Coding tools compete on code quality per token, a race with
 well-funded incumbents and a shrinking moat. The substrate competes on *how much of a delivery cycle
 it removes*, which is a different market and is not currently well served.
+
+Where the documents of that substrate *live* — our process on the host only, one product brain per
+product (not copied per repo), a thin file in git per repo — is
+[knowledge-placement.md](knowledge-placement.md). That file is vision, not a build commitment.
 
 ## 9. How this connects to what's actually being built ⟨analysis⟩
 

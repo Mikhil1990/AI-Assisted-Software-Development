@@ -58,6 +58,13 @@ Every agent run depends on three artifact classes:
 
 Model A: committed in repo. Model B: referenced by URI (blob storage), fetched at runtime.
 
+> **Vision update 2026-08-29 — intended placement, not built.** The list above is the *current*
+> onboarding shape. [knowledge-placement.md](knowledge-placement.md) replaces it in intent: Product
+> Understanding is **one hosted object per product** (a product may have many repos; the brain is not
+> copied into each). Git keeps **code** and a **thin per-repo file**. Our process never lands in
+> customer git. Org-wide knowledge is deferred. `decisions/` and specs are left drifting until the
+> current implementation set completes.
+
 **2. Runtime package (per deployment)**
 
 - `agent-platform` Python package — agents, pipeline, monitoring hooks

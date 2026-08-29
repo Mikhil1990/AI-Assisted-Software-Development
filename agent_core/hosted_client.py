@@ -65,6 +65,54 @@ def post_run(body: dict, *, api_url: str, pat: str, timeout: float = 10.0) -> st
     return str(run_id)
 
 
+def post_baseline_section(body: dict, *, api_url: str, pat: str, timeout: float = 10.0) -> dict:
+    """POST `body` as JSON to `{api_url}/api/baseline/sections` with a bearer PAT
+    (unit D1, ADR 0047 — sibling of `post_run`).
+
+    Returns the server's `{arc42_section, version, status}` dict on `201`. Raises
+    `HostedClientError` on anything else, with the server's `detail` when present.
+    """
+    url = api_url.rstrip("/") + "/api/baseline/sections"
+    data = json.dumps(body).encode("utf-8")
+    request = urllib.request.Request(
+        url,
+        data=data,
+        method="POST",
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {pat}",
+        },
+    )
+
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            status = response.getcode()
+            payload = response.read().decode("utf-8")
+    except urllib.error.HTTPError as exc:
+        detail = _detail_from(exc.read())
+        raise HostedClientError(
+            f"{exc.code} {exc.reason}" + (f": {detail}" if detail else "")
+        ) from exc
+    except urllib.error.URLError as exc:
+        raise HostedClientError(f"could not reach {url}: {exc.reason}") from exc
+    except TimeoutError as exc:
+        raise HostedClientError(f"timed out posting to {url}") from exc
+
+    if status != 201:
+        detail = _detail_from(payload.encode("utf-8"))
+        raise HostedClientError(
+            f"unexpected status {status}" + (f": {detail}" if detail else "")
+        )
+
+    try:
+        parsed = json.loads(payload)
+    except ValueError as exc:
+        raise HostedClientError(f"201 response was not JSON: {payload[:200]!r}") from exc
+    if not isinstance(parsed, dict) or "version" not in parsed:
+        raise HostedClientError(f"201 response missing 'version': {payload[:200]!r}")
+    return parsed
+
+
 def _detail_from(raw: bytes) -> str:
     """Best-effort extraction of a FastAPI `{"detail": ...}` message from a response body."""
     try:

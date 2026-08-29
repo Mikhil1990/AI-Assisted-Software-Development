@@ -1,5 +1,5 @@
 import logging
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
 import anyio
 from pydantic import BaseModel, Field
@@ -11,6 +11,9 @@ from claude_agent_sdk import (
     TextBlock,
     query,
 )
+
+if TYPE_CHECKING:
+    from agent_core.models.client import LLMUsage
 
 logger = logging.getLogger(__name__)
 
@@ -43,6 +46,9 @@ class ClaudeAgentSDKClient:
 
     def __init__(self, config: AgentSDKConfig):
         self.config = config
+        # Set after each call() from the non-error ResultMessage (task 02):
+        # real cost + tokens for this engine (ADR 0046 §2).
+        self.last_usage: "Optional[LLMUsage]" = None
 
     def call(self, system_prompt: str, user_content: str) -> str:
         """Call the SDK, retrying on failure — the SDK itself has no retry logic (a

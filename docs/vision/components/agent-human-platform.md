@@ -15,6 +15,7 @@
 
 ### Core capabilities
 - **Approval inbox** — Queue tenant items: impact reports, specs, fix PRs, merge decisions, **tenant** constitution updates.
+- **Stakeholder decisions (vision 2026-08-29)** — A non-developer surface is decision-only (options, ratify, reject) and amends hosted product/repo docs, never source; session lock while those docs are open — [knowledge-placement.md](../knowledge-placement.md). Not built.
 - **Escalation router** — Send blocked or high-risk agent decisions to the right person/team.
 - **Supervision console** — Live view of running agents, workflows, and kill switches.
 - **Analytics dashboard** — Human intervention rates, approval latency, override patterns.

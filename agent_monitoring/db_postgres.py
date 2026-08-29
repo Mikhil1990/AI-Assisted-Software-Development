@@ -131,8 +131,8 @@ def record_run_start(conn, record: AgentRunRecord) -> None:
             INSERT INTO runs
                 (run_id, tenant_id, repo, pr_number, action, deployment_model,
                  status, started_at, completed_at, error, report_chars, comment_action,
-                 initiated_by)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                 initiated_by, cost_usd, input_tokens, output_tokens, prompt_hash)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             ON CONFLICT (run_id) DO UPDATE SET
                 tenant_id = EXCLUDED.tenant_id,
                 repo = EXCLUDED.repo,
@@ -145,7 +145,11 @@ def record_run_start(conn, record: AgentRunRecord) -> None:
                 error = EXCLUDED.error,
                 report_chars = EXCLUDED.report_chars,
                 comment_action = EXCLUDED.comment_action,
-                initiated_by = EXCLUDED.initiated_by
+                initiated_by = EXCLUDED.initiated_by,
+                cost_usd = EXCLUDED.cost_usd,
+                input_tokens = EXCLUDED.input_tokens,
+                output_tokens = EXCLUDED.output_tokens,
+                prompt_hash = EXCLUDED.prompt_hash
             """,
             (
                 record.run_id,
@@ -161,6 +165,10 @@ def record_run_start(conn, record: AgentRunRecord) -> None:
                 record.report_chars,
                 record.comment_action,
                 record.initiated_by,
+                record.cost_usd,
+                record.input_tokens,
+                record.output_tokens,
+                record.prompt_hash,
             ),
         )
     conn.commit()
@@ -173,15 +181,23 @@ def record_run_complete(
     error: Optional[str] = None,
     report_chars: Optional[int] = None,
     comment_action: Optional[str] = None,
+    cost_usd: Optional[float] = None,
+    input_tokens: Optional[int] = None,
+    output_tokens: Optional[int] = None,
+    prompt_hash: Optional[str] = None,
 ) -> None:
     with conn.cursor() as cur:
         cur.execute(
             """
             UPDATE runs
-            SET status = %s, completed_at = %s, error = %s, report_chars = %s, comment_action = %s
+            SET status = %s, completed_at = %s, error = %s, report_chars = %s, comment_action = %s,
+                cost_usd = %s, input_tokens = %s, output_tokens = %s, prompt_hash = %s
             WHERE run_id = %s
             """,
-            (status, _now(), error, report_chars, comment_action, run_id),
+            (
+                status, _now(), error, report_chars, comment_action,
+                cost_usd, input_tokens, output_tokens, prompt_hash, run_id,
+            ),
         )
     conn.commit()
 
@@ -314,16 +330,23 @@ def _run_tenant_id(conn, run_id: str) -> Optional[str]:
     return row["tenant_id"] if row else None
 
 
-def create_approval(conn, run_id: str, type_: str, pr_url: str, persona: Optional[str] = None) -> str:
+def create_approval(
+    conn,
+    run_id: str,
+    type_: str,
+    pr_url: str,
+    persona: Optional[str] = None,
+    assigned_to: Optional[str] = None,
+) -> str:
     approval_id = str(uuid.uuid4())
     tenant_id = _run_tenant_id(conn, run_id)
     with conn.cursor() as cur:
         cur.execute(
             """
-            INSERT INTO approvals (id, run_id, type, status, pr_url, reason, patch_data, created_at, resolved_at, tenant_id, persona)
-            VALUES (%s, %s, %s, 'pending', %s, NULL, NULL, %s, NULL, %s, %s)
+            INSERT INTO approvals (id, run_id, type, status, pr_url, reason, patch_data, created_at, resolved_at, tenant_id, persona, assigned_to)
+            VALUES (%s, %s, %s, 'pending', %s, NULL, NULL, %s, NULL, %s, %s, %s)
             """,
-            (approval_id, run_id, type_, pr_url, _now(), tenant_id, persona),
+            (approval_id, run_id, type_, pr_url, _now(), tenant_id, persona, assigned_to),
         )
     conn.commit()
     return approval_id
@@ -380,19 +403,39 @@ def create_feature_spec_build_approval(conn, run_id: str, spec_json: str) -> str
     return approval_id
 
 
-def list_approvals(conn, org_id: str, status: Optional[str] = None) -> List[dict]:
+def list_approvals(
+    conn, org_id: str, status: Optional[str] = None, assigned_to: Optional[str] = None
+) -> List[dict]:
+    clauses = ["tenant_id = %s"]
+    params: list = [org_id]
+    if status:
+        clauses.append("status = %s")
+        params.append(status)
+    if assigned_to is not None:
+        clauses.append("assigned_to = %s")
+        params.append(assigned_to)
     with conn.cursor() as cur:
-        if status:
-            cur.execute(
-                "SELECT * FROM approvals WHERE tenant_id = %s AND status = %s ORDER BY created_at DESC",
-                (org_id, status),
-            )
-        else:
-            cur.execute(
-                "SELECT * FROM approvals WHERE tenant_id = %s ORDER BY created_at DESC", (org_id,)
-            )
+        cur.execute(
+            f"SELECT * FROM approvals WHERE {' AND '.join(clauses)} ORDER BY created_at DESC",
+            params,
+        )
         rows = cur.fetchall()
     return [dict(row) for row in rows]
+
+
+def set_pending_approvals_assignee(
+    conn, org_id: str, run_id: str, persona: str, user_id: str
+) -> None:
+    """Backfill `assigned_to` on every still-pending approval for one dossier persona
+    gate — see db_sqlite.py's version for the rationale (the `status = 'pending'`
+    clause protects an already-resolved approval's historical record)."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE approvals SET assigned_to = %s "
+            "WHERE tenant_id = %s AND run_id = %s AND persona = %s AND status = 'pending'",
+            (user_id, org_id, run_id, persona),
+        )
+    conn.commit()
 
 
 def get_approval(conn, org_id: str, approval_id: str) -> Optional[dict]:
@@ -827,11 +870,37 @@ def get_org_role(conn, org_id: str, user_id: str) -> Optional[str]:
     return row["role"] if row else None
 
 
+def set_org_role(conn, org_id: str, user_id: str, role: str) -> bool:
+    """Set an existing member's role (phase-b/10 unit S1, VD6). Returns `False` if no
+    row matched — the target is not a member of this org. Callers guard the last-admin
+    case with `count_org_admins` before calling."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE org_members SET role = %s WHERE org_id = %s AND user_id = %s",
+            (role, org_id, user_id),
+        )
+        matched = cur.rowcount > 0
+    conn.commit()
+    return matched
+
+
+def count_org_admins(conn, org_id: str) -> int:
+    """Number of `admin`-role members in `org_id` (phase-b/10 unit S1). Used to refuse
+    demoting or removing the last admin (VD6)."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT COUNT(*) AS n FROM org_members WHERE org_id = %s AND role = 'admin'",
+            (org_id,),
+        )
+        row = cur.fetchone()
+    return row["n"]
+
+
 def list_org_members(conn, org_id: str) -> List[dict]:
     with conn.cursor() as cur:
         cur.execute(
             """
-            SELECT u.id AS user_id, u.email, u.display_name, m.created_at AS joined_at
+            SELECT u.id AS user_id, u.email, u.display_name, m.created_at AS joined_at, m.role
             FROM org_members m
             JOIN users u ON u.id = m.user_id
             WHERE m.org_id = %s
@@ -1017,6 +1086,85 @@ def update_dossier_sections(conn, org_id: str, dossier_id: str, sections: dict) 
         changed = cur.rowcount > 0
     conn.commit()
     return changed
+
+
+# --- Baseline sections (unit D1, ADR 0047) ---------------------------------
+
+def upsert_baseline_section(
+    conn,
+    org_id: str,
+    *,
+    id: str,
+    repo_connection_id: str,
+    arc42_section: str,
+    text: str,
+    produced_by: Optional[str] = None,
+) -> dict:
+    """See `db_sqlite.upsert_baseline_section` — same contract, ADR 0047 §2."""
+    from agent_monitoring.baseline_sections import section_content_hash
+
+    content_hash = section_content_hash(text)
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM baseline_sections WHERE repo_connection_id = %s AND arc42_section = %s AND tenant_id = %s",
+            (repo_connection_id, arc42_section, org_id),
+        )
+        existing = cur.fetchone()
+
+        if existing is None:
+            now = _now()
+            cur.execute(
+                """
+                INSERT INTO baseline_sections
+                    (id, tenant_id, repo_connection_id, arc42_section, version, content_hash,
+                     text, status, ratified_against_version, ratified_by, ratified_at,
+                     produced_by, created_at, updated_at)
+                VALUES (%s, %s, %s, %s, 1, %s, %s, 'observed', NULL, NULL, NULL, %s, %s, %s)
+                """,
+                (id, org_id, repo_connection_id, arc42_section, content_hash, text, produced_by, now, now),
+            )
+        elif existing["content_hash"] != content_hash:
+            cur.execute(
+                """
+                UPDATE baseline_sections
+                   SET version = version + 1, content_hash = %s, text = %s, produced_by = %s, updated_at = %s
+                 WHERE id = %s
+                """,
+                (content_hash, text, produced_by, _now(), existing["id"]),
+            )
+        else:
+            conn.commit()
+            return dict(existing)
+
+        cur.execute(
+            "SELECT * FROM baseline_sections WHERE repo_connection_id = %s AND arc42_section = %s AND tenant_id = %s",
+            (repo_connection_id, arc42_section, org_id),
+        )
+        row = cur.fetchone()
+    conn.commit()
+    return dict(row)
+
+
+def get_baseline_sections(conn, org_id: str, repo_connection_id: str) -> List[dict]:
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM baseline_sections WHERE repo_connection_id = %s AND tenant_id = %s ORDER BY arc42_section",
+            (repo_connection_id, org_id),
+        )
+        rows = cur.fetchall()
+    return [dict(r) for r in rows]
+
+
+def get_baseline_section(
+    conn, org_id: str, repo_connection_id: str, arc42_section: str
+) -> Optional[dict]:
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM baseline_sections WHERE repo_connection_id = %s AND arc42_section = %s AND tenant_id = %s",
+            (repo_connection_id, arc42_section, org_id),
+        )
+        row = cur.fetchone()
+    return dict(row) if row else None
 
 
 def update_dossier_claims(conn, org_id: str, dossier_id: str, claims: dict) -> bool:

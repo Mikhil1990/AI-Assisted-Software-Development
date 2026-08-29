@@ -73,7 +73,11 @@ function stepDetail(name: string, step: { error?: string; found?: boolean; files
   return "";
 }
 
-function OnboardingPanel({ orgId, repoId }: { orgId: string; repoId: string }) {
+// Admin-only control gating (VD5, ADR 0045 / spec phase-b/10). These are cosmetic —
+// every gated action is already server-enforced by `_require_org_admin`; a non-admin
+// who reached the endpoint anyway would get 403. `me.role` is the caller's role in the
+// *current* org.
+function OnboardingPanel({ orgId, repoId, isAdmin }: { orgId: string; repoId: string; isAdmin: boolean }) {
   const [checklist, setChecklist] = useState<OnboardingChecklist | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [starting, setStarting] = useState(false);
@@ -142,9 +146,11 @@ function OnboardingPanel({ orgId, repoId }: { orgId: string; repoId: string }) {
     <div className="onboarding-panel">
       {error ? <ErrorState error={error} /> : null}
       <div className="settings-row">
-        <button className="btn btn-primary" disabled={starting || checklist?.status === "running"} onClick={handleStart}>
-          {checklist?.status === "running" ? "Onboarding…" : checklist && checklist.status !== "not_started" ? "Re-index" : "Onboard"}
-        </button>
+        {isAdmin && (
+          <button className="btn btn-primary" disabled={starting || checklist?.status === "running"} onClick={handleStart}>
+            {checklist?.status === "running" ? "Onboarding…" : checklist && checklist.status !== "not_started" ? "Re-index" : "Onboard"}
+          </button>
+        )}
         {checklist && checklist.status !== "not_started" && <span className="hint">status: {checklist.status}</span>}
         {checklist?.stale && <span className="hint" style={{ color: "var(--yellow)" }}>stale — a push arrived since the last successful reindex</span>}
         {checklist?.last_reindexed_at && (
@@ -164,7 +170,7 @@ function OnboardingPanel({ orgId, repoId }: { orgId: string; repoId: string }) {
           })}
         </ul>
       )}
-      {productRulesMissing && !checklist?.has_product_rules_override && (
+      {isAdmin && productRulesMissing && !checklist?.has_product_rules_override && (
         <div className="settings-row">
           <span className="hint">Product rules missing — degrades quality but never blocks onboarding.</span>
           <button className="btn btn-sm" disabled={productRulesBusy} onClick={() => handleProductRules("template")}>
@@ -186,6 +192,7 @@ function OnboardingPanel({ orgId, repoId }: { orgId: string; repoId: string }) {
 
 function OrgSection() {
   const identity = useIdentity();
+  const isAdmin = identity.role === "admin";
   const currentOrg = identity.orgs.find((o) => o.id === identity.org_id);
   const [name, setName] = useState(currentOrg?.name ?? "");
   const [busy, setBusy] = useState(false);
@@ -211,21 +218,27 @@ function OrgSection() {
     <section className="card settings-section">
       <h2>Organization</h2>
       {error ? <ErrorState error={error} /> : null}
-      <div className="settings-row">
-        <input
-          className="input"
-          type="text"
-          value={name}
-          onChange={(e) => {
-            setName(e.target.value);
-            setSaved(false);
-          }}
-        />
-        <button className="btn" disabled={busy || !name.trim() || name.trim() === currentOrg?.name} onClick={handleSave}>
-          {busy ? "Saving…" : "Rename"}
-        </button>
-      </div>
-      {saved && <p className="hint">Saved.</p>}
+      {isAdmin ? (
+        <>
+          <div className="settings-row">
+            <input
+              className="input"
+              type="text"
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value);
+                setSaved(false);
+              }}
+            />
+            <button className="btn" disabled={busy || !name.trim() || name.trim() === currentOrg?.name} onClick={handleSave}>
+              {busy ? "Saving…" : "Rename"}
+            </button>
+          </div>
+          {saved && <p className="hint">Saved.</p>}
+        </>
+      ) : (
+        <p className="settings-row">{currentOrg?.name}</p>
+      )}
 
       <CreateOrgControl />
     </section>
@@ -275,6 +288,7 @@ function CreateOrgControl() {
 
 function MembersSection() {
   const identity = useIdentity();
+  const isAdmin = identity.role === "admin";
   const [members, setMembers] = useState<OrgMember[]>([]);
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(true);
@@ -337,24 +351,29 @@ function MembersSection() {
         </table>
       )}
 
-      <h3>Invite a teammate</h3>
-      <p className="hint">
-        They must have signed in at least once (to any org) before they can be added here — an invite is an
-        immediate membership grant, not a pending state.
-      </p>
-      {inviteError ? <ErrorState error={inviteError} /> : null}
-      <div className="settings-row">
-        <input className="input" type="email" placeholder="teammate@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
-        <button className="btn" disabled={busy || !email.trim()} onClick={handleInvite}>
-          {busy ? "Inviting…" : "Invite"}
-        </button>
-      </div>
+      {isAdmin && (
+        <>
+          <h3>Invite a teammate</h3>
+          <p className="hint">
+            They must have signed in at least once (to any org) before they can be added here — an invite is an
+            immediate membership grant, not a pending state.
+          </p>
+          {inviteError ? <ErrorState error={inviteError} /> : null}
+          <div className="settings-row">
+            <input className="input" type="email" placeholder="teammate@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+            <button className="btn" disabled={busy || !email.trim()} onClick={handleInvite}>
+              {busy ? "Inviting…" : "Invite"}
+            </button>
+          </div>
+        </>
+      )}
     </section>
   );
 }
 
 function ReposSection() {
   const identity = useIdentity();
+  const isAdmin = identity.role === "admin";
   const navigate = useNavigate();
   const [repos, setRepos] = useState<RepoConnection[]>([]);
   const [loading, setLoading] = useState(true);
@@ -448,15 +467,17 @@ function ReposSection() {
                       <button className="btn btn-sm" disabled={dossierBusy === r.id} onClick={() => handleOpenDossier(r.id)}>
                         {dossierBusy === r.id ? "Opening…" : "Open Dossier"}
                       </button>
-                      <button className="btn btn-sm btn-danger" disabled={busy} onClick={() => handleDisconnect(r.id)}>
-                        Disconnect
-                      </button>
+                      {isAdmin && (
+                        <button className="btn btn-sm btn-danger" disabled={busy} onClick={() => handleDisconnect(r.id)}>
+                          Disconnect
+                        </button>
+                      )}
                     </span>
                   </td>
                 </tr>
                 <tr>
                   <td colSpan={4}>
-                    <OnboardingPanel orgId={identity.org_id} repoId={r.id} />
+                    <OnboardingPanel orgId={identity.org_id} repoId={r.id} isAdmin={isAdmin} />
                   </td>
                 </tr>
               </Fragment>
@@ -465,25 +486,29 @@ function ReposSection() {
         </table>
       )}
 
-      <h3>Connect a repo</h3>
-      {createError ? <ErrorState error={createError} /> : null}
-      <div className="settings-row">
-        <select className="select" style={{ flex: "0 0 auto" }} value={provider} onChange={(e) => setProvider(e.target.value)}>
-          <option value="github">GitHub</option>
-          <option value="gitlab">GitLab</option>
-          <option value="bitbucket">Bitbucket</option>
-        </select>
-        <input
-          className="input"
-          type="text"
-          placeholder="https://github.com/org/repo"
-          value={remoteUrl}
-          onChange={(e) => setRemoteUrl(e.target.value)}
-        />
-        <button className="btn btn-primary" disabled={busy || !remoteUrl.trim()} onClick={handleConnect}>
-          {busy ? "Connecting…" : "Connect"}
-        </button>
-      </div>
+      {isAdmin && (
+        <>
+          <h3>Connect a repo</h3>
+          {createError ? <ErrorState error={createError} /> : null}
+          <div className="settings-row">
+            <select className="select" style={{ flex: "0 0 auto" }} value={provider} onChange={(e) => setProvider(e.target.value)}>
+              <option value="github">GitHub</option>
+              <option value="gitlab">GitLab</option>
+              <option value="bitbucket">Bitbucket</option>
+            </select>
+            <input
+              className="input"
+              type="text"
+              placeholder="https://github.com/org/repo"
+              value={remoteUrl}
+              onChange={(e) => setRemoteUrl(e.target.value)}
+            />
+            <button className="btn btn-primary" disabled={busy || !remoteUrl.trim()} onClick={handleConnect}>
+              {busy ? "Connecting…" : "Connect"}
+            </button>
+          </div>
+        </>
+      )}
     </section>
   );
 }

@@ -1227,3 +1227,130 @@ admin role is a prerequisite for the stakeholder graph. **First link of chain S1
 - **Spec stays at `phase-b/10`, not renumbered.** Planned-scope items 3–8 (routing, SLA, escalation,
   extra notification channels, supervision console) keep their explicit trigger and are scheduled as
   units S2–S6.
+
+
+### 2026-08-29 — Unit P6 decisions closed; cost, token & prompt-version telemetry is scheduled
+
+A Mode A session closed every decision for **unit P6 — cost, token & prompt-version telemetry**, wrote
+[ADR 0046](../decisions/0046-cost-and-prompt-version-telemetry-what-v1-captures-and-its-deliberate-gaps.md),
+and rewrote [phase-b/11](../constitution/specs/phase-b/11-cost-and-prompt-telemetry/spec-plan.md) from
+"❌ deferred" to a Mode B plan (`tasks/01`–`03`, 11 Verified Decisions). This closes gaps 1 and 2 of the
+2026-08-10 Phase B review and is the data prerequisite for any eval work beyond fixture replay.
+
+- **[ADR 0046](../decisions/0046-cost-and-prompt-version-telemetry-what-v1-captures-and-its-deliberate-gaps.md)
+  — what v1 captures, and the gaps it leaves deliberate.**
+- **Coverage by engine:** SDK-engine runs get real `cost_usd` + token counts from `ResultMessage`;
+  legacy-engine runs (Fireworks/OpenAI/Anthropic HTTP) get **token counts only, `cost_usd` null** — no
+  per-model USD rate table in this unit (a standing maintenance chore for a pre-customer product; token
+  counts already answer the cheap-model-vs-Claude question). Native-skill runs get null for both. **All
+  three nulls are recorded as intentional** — a consumer reads `cost_usd is None` as "not captured",
+  never "$0". A rate table is a later unit if a customer needs dollar-accurate cross-vendor numbers.
+- **Usage crosses the `LLMClient` seam via a side-channel attribute** (`client.last_usage: LLMUsage`),
+  **not** a `call() -> str` return-type change. K1 seam, hence the ADR. Rejected: `call() -> {text,
+  usage}` — cleaner shape, but rewrites every agent + call site + test at once, against the
+  never-break-a-run rule for a v1 telemetry add. The side-channel is additive; code that ignores it is
+  unchanged. Multi-call runs **accumulate** usage onto the `ContextBus`.
+- **One prompt-version hash per run** = `sha256:` + 16 hex of the **effective** prompt (override-or-
+  packaged `system.md` + appended detection-mode block + resolved `user_template.md`) of the run's
+  **primary reasoning agent**. Computed in the agent just before the LLM call; last writer wins and the
+  primary agent runs last, so no action→agent map is needed. **Hash only** — no prompt registry to
+  resolve it back to text (a later unit); per-agent effective prompts are already in the `ContextBus`
+  snapshot. Rejected: full prompt text on every row, per-agent hash map on the row.
+- **Schema:** four additive **nullable** columns on `runs` (both backends) + `AgentRunRecord` +
+  `ContextBus`; one Alembic revision `0015`, no backfill; dual-write stays best-effort (never break a
+  run). `POST /api/runs` gains three **optional** cost/token passthrough fields now (no `prompt_hash`)
+  so a future native mechanism needs no endpoint change — consistent with ADR 0044 §5.
+- **UI v1:** `RunDetail.tsx` shows per-run cost / tokens / prompt hash; `GET /api/stats` gains
+  `total_cost_usd` (NULLs skipped, `None` not `0.0` when all-null), surfaced as a compact total-spend
+  figure on the Activity view.
+- **Out of scope, triggers kept:** the Agent Evaluation Engine (scope item 6) and the
+  Fireworks-vs-Claude side-by-side (item 7). This unit delivers the data they need and nothing that
+  consumes it beyond display + one aggregate.
+- **Spec home: `phase-b/11`** — unit P6, track P. Not renumbered.
+
+### 2026-08-29 — Unit S2 decisions closed; `assigned_to` and the per-person approval queue is scheduled
+
+A Mode A session closed all four decisions for **unit S2 — `assigned_to` and the per-person decision
+queue** and wrote [phase-b/14](../constitution/specs/phase-b/14-per-person-approval-queue/spec-plan.md)
+(one task file, `tasks/01`, Mode B ready). No new ADR — every call was implementation-shaped, closed
+against ADR 0035 (which requires the field) and ADR 0040 (which scopes it to dossiers), not a new
+product-shape decision.
+
+- **Scope: the three dossier persona gates only** (`feature_scope`/`feature_spec`/`test_coverage`).
+  `code_correction_patch` and the other non-dossier types have no persona and no claim map to resolve
+  an assignee from, and stay globally visible exactly as today — consistent with ADR 0040's "S2 is
+  dossier-scoped, not run-scoped."
+- **`assigned_to` is a stored column** on `approvals` (nullable, no hard FK — matches `resolved_by`'s
+  pattern), written at gate-creation time from the dossier's existing `claims_json` and backfilled on
+  `POST /api/dossiers/{id}/claim` for any pending gate whose persona was just claimed. A join-at-read
+  design was considered and rejected: a stored column is the shape `expires_at`/`supersedes` will need
+  too if those units are ever scheduled, and a join would have to be unwound to add them.
+- **`GET /api/approvals?assigned_to=` honors only the literal `me`**, resolved against the caller's own
+  `identity.user_id`. An admin/oversight view of another user's queue is deliberately deferred — it
+  would need its own authorization decision (who may view whose queue) that this unit's own
+  done-condition doesn't require answering.
+- **No SPA change in this unit.** `Approvals.tsx` is untouched; this is an API/store-only vertical
+  slice. A "my queue" toggle is a follow-on task against this same API, not a reason to widen this one.
+- **Spec home: `phase-b/14`** — unit S2, track S. Not renumbered.
+
+
+### 2026-08-29 — Unit D1 decisions closed; the baseline object & `Section` entity are scheduled
+
+A Mode A session closed every decision for **unit D1 — the baseline object and the `Section` entity**,
+wrote [ADR 0047](../decisions/0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md),
+and created spec [phase-d/10](../constitution/specs/phase-d/10-baseline-object-and-section-entity/spec-plan.md)
+(`spec-plan.md` + `tasks/01`–`02`, 8 Verified Decisions). D1 is the **first link of three
+document-layer chains** — D1→D3 (staleness propagation), D1→D4 (release sign-off), D1→D5 (greenfield
+vision section) — so this unblocks the after-the-code half of [product-vision.md §6](../vision/product-vision.md).
+
+- **[ADR 0047](../decisions/0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md)
+  closes [ADR 0034](../decisions/0034-the-baseline-is-derived-current-state-not-an-ideal-reference.md)'s
+  three "deliberately not decided" items.**
+- **Version grain is per-section.** Each `baseline_sections` row has its own monotonic integer
+  `version`; `ratified_against_version` points at a section version. No whole-baseline version in this
+  unit (additive later if D4 needs a snapshot). Rejected: one baseline-wide version — it would make
+  every section write look like it staled every ratification, forcing D3 to diff for real impact.
+- **A version bumps iff the normalized section text changed** (`sha256` delta). No semantic
+  materiality threshold, no agent judgement on the signature trust path (ADR 0006 / ADR 0035).
+  Identical re-derivation is a no-op. This is ADR 0034 Q2's answer: *"material" = the text is
+  different.*
+- **Ratification is section-by-section, on demand, never forced by derivation.** Agent-derived
+  sections are `observed`; a human signs one section and the signature records its version. There is
+  no "ratify the baseline" moment — that is the documentation project ADR 0034 ruled out. Reuses
+  `approvals` (new `section_ratification` gate type, A5/A7); the per-stakeholder queue is unit S2.
+- **Coverage = sections a built agent derives.** 01/03/12 at onboarding (Product Understanding,
+  deterministic, repo-only), 11 + 10 on the first dossier/PR run (Change Impact + Incident Learning;
+  Feature Build evidence). Sections 02/04/05/06/07/08/09 get **no row** until a drafting agent exists —
+  no placeholder rows, no third status. Partial is the normal state.
+- **Stored hosted-side as derived arc42 prose**, written only via a runtime→backend ingest call
+  (`agent-cli report-baseline` → `POST /api/baseline/sections`, PAT-auth, fail-open-spooled — ADR 0044
+  style). The backend receives and stores; it never computes (ADR 0015). Review-note guard against
+  pasted source in section text.
+- **D1 does nothing about staleness.** A `version` past a `ratified_against_version` is left sitting;
+  computing/rendering/routing that is unit D3. No queue, no notification, no auto-clear (ADR 0039).
+- **Scope kept tight:** D1 builds the baseline side + a read API + a minimal SPA panel. The dossier
+  keeps `dossiers.sections_json` untouched; wiring a dossier amendment to a baseline row is a
+  follow-on unit.
+- **Schema:** new `baseline_sections` table (both backends), Alembic **`0016`** (`0015` reserved by
+  P6 / `phase-b/11`), additive, no backfill.
+- **Spec home: `phase-d/10`** — unit D1, track D. New spec; phases are retired, specs never
+  renumbered. Extends `phase-d/06`.
+
+### 2026-08-29 — Unit D1 (`phase-d/10`) partially built; step 6 sent back to Mode A
+
+`tasks/01` **steps 1–5 are built and verified** (Mode B session): the `baseline_sections` table
+(Alembic `0017`, rebased onto P6's `0016` which landed concurrently), the deterministic
+normalization + `sha256` content-hash helper, the store fns on both backends, the PAT-authenticated
+`POST /api/baseline/sections` ingest, and `agent-cli report-baseline` (fail-open, own spool file).
+`uv run pytest` 140 → 142 (the two named tests), no regressions.
+
+**Step 6 is blocked and needs a Mode A decision session.** The spec's *Existing System Fit* and
+`tasks/01` step 6 assume "Product Understanding drafts sections 01/03/12" as arc42 prose that
+`report-baseline` ships. It does not: `ProductUnderstandingAgent.execute` produces a structured
+`ProductUnderstandingContext` (edges/endpoints/entities/rules/blast-radius), and the dossier flow
+only flips `sections_json` status strings — nothing anywhere renders per-section arc42 prose. So
+`baseline_sections.text` has no defined source. **Open question for Mode A:** what is the
+deterministic arc42-section-derivation contract (01/03/12 at onboarding; 11/10 on a dossier run) —
+an ADR 0047 amendment or a new decisions-required row. Until it closes, step 6 + all of `tasks/02`
+(11/10 derivation, the `section_ratification` gate + guard, read API, SPA) stay unbuilt. The ingest
+infrastructure is in place with no caller.

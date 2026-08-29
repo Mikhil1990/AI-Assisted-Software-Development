@@ -145,6 +145,56 @@ def test_get_approval_missing_returns_none(conn):
     assert db.get_approval(conn, "local", "nope") is None
 
 
+# --- phase-b/14 (unit S2) — assigned_to / per-person approval queue -------------
+
+
+def test_assigned_to_filter_isolates_two_users(conn):
+    """create_approval carries assigned_to; list_approvals(assigned_to=) returns only
+    that user's rows — the core "disjoint inboxes for the same org" done-condition."""
+    db.record_run_start(conn, _run_record())
+    a_user_a = db.create_approval(
+        conn, "run-1", "feature_scope", None, persona="business_stakeholder", assigned_to="user-a"
+    )
+    a_user_b = db.create_approval(
+        conn, "run-1", "feature_spec", None, persona="product_manager", assigned_to="user-b"
+    )
+    unassigned = db.create_approval(conn, "run-1", "code_correction_pr", "https://x/pr/1")
+
+    assert [a["id"] for a in db.list_approvals(conn, "local", assigned_to="user-a")] == [a_user_a]
+    assert [a["id"] for a in db.list_approvals(conn, "local", assigned_to="user-b")] == [a_user_b]
+    # the unassigned (non-dossier) row is in nobody's filtered queue but still in the full list
+    all_ids = {a["id"] for a in db.list_approvals(conn, "local")}
+    assert {a_user_a, a_user_b, unassigned} <= all_ids
+
+
+def test_set_pending_approvals_assignee_backfills_only_matching_pending_rows(conn):
+    """A gate created before its persona is claimed starts NULL and is backfilled on
+    claim; a different persona's gate and a resolved row are left alone."""
+    db.record_run_start(conn, _run_record())
+    scope = db.create_approval(conn, "run-1", "feature_scope", None, persona="business_stakeholder")
+    spec = db.create_approval(conn, "run-1", "feature_spec", None, persona="product_manager")
+    assert db.get_approval(conn, "local", scope)["assigned_to"] is None
+
+    db.set_pending_approvals_assignee(conn, "local", "run-1", "business_stakeholder", "user-a")
+
+    assert db.get_approval(conn, "local", scope)["assigned_to"] == "user-a"
+    assert db.get_approval(conn, "local", spec)["assigned_to"] is None  # other persona untouched
+
+
+def test_set_pending_approvals_assignee_does_not_touch_resolved_rows(conn):
+    """A resolved approval's assigned_to is historical — re-claiming the persona later
+    must not rewrite it. The WHERE status = 'pending' clause is what protects this."""
+    db.record_run_start(conn, _run_record())
+    scope = db.create_approval(
+        conn, "run-1", "feature_scope", None, persona="business_stakeholder", assigned_to="user-a"
+    )
+    db.resolve_approval(conn, scope, status="approved", resolved_by="user-a")
+
+    db.set_pending_approvals_assignee(conn, "local", "run-1", "business_stakeholder", "user-b")
+
+    assert db.get_approval(conn, "local", scope)["assigned_to"] == "user-a"
+
+
 def test_init_db_is_idempotent(tmp_path):
     path = tmp_path / "idempotent.db"
     conn1 = db.get_connection(path)

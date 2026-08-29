@@ -10,6 +10,12 @@ concrete class. `ClaudeAgentSDKClient` (spawns the `claude` CLI subprocess) and 
 (`AGENT_LLM_PROVIDER` or `llm.provider` in `config/local.json`), never an agent code change. Fireworks
 is a first-class supported alternate provider, not just a fallback.
 
+`call(system_prompt, user_content) -> str` is unchanged by phase-b/11 (unit P6, [ADR 0046](../decisions/0046-cost-and-prompt-version-telemetry-what-v1-captures-and-its-deliberate-gaps.md));
+usage crosses the seam by a side-channel `last_usage: Optional[LLMUsage]` attribute the client sets
+after each call (`{cost_usd, input_tokens, output_tokens}` — `cost_usd` is `None` on `UnifiedLLMClient`,
+which has no rate table). Agents accumulate it onto the `ContextBus` (`accumulate_llm_usage`); populating
+`last_usage` lands in task 02.
+
 ## Constitution store
 
 `constitution/` — lightweight markdown files (`product/product-rules.md`, synced docs under

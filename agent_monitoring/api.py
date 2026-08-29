@@ -120,6 +120,12 @@ class InviteCreateRequest(BaseModel):
     email: str
 
 
+class MemberRoleUpdateRequest(BaseModel):
+    """phase-b/10 unit S1 (VD6). Binary role — the route 422s anything but the two
+    values, so the model itself stays a plain `str`."""
+    role: str
+
+
 class RepoConnectionCreateRequest(BaseModel):
     """`cache_config_ref` is a name resolved through agent_core/secrets.py::SecretResolver
     at use time — never a plaintext credential (ADR 0015). There is deliberately no
@@ -195,6 +201,19 @@ class RunIngestRequest(BaseModel):
     report: Optional[str] = None
     error: Optional[str] = None
     context_snapshot: Optional[dict] = None
+
+
+class BaselineSectionIngestRequest(BaseModel):
+    """POST /api/baseline/sections body (unit D1, ADR 0047) — one derived arc42 section
+    reported from the runtime by `agent-cli report-baseline`. `tenant_id` is NOT a field:
+    the server stamps it from the authenticated Identity and the connection it names.
+    `status`/`version` are server-controlled — a re-derivation only ever writes `observed`
+    (ratification is the approval-resolve path, tasks/02)."""
+
+    repo_connection_id: str
+    arc42_section: str
+    text: str
+    produced_by: Optional[str] = None
 
 
 def _run_gh(args: List[str]) -> Tuple[int, str, str]:
@@ -536,7 +555,11 @@ def _maybe_open_closing_gate(conn, org_id: str, dossier_id: str) -> None:
         return
     if len(existing) >= 2:
         return  # the opening gate plus the closing gate already exist
-    db.create_approval(conn, dossier["primary_run_id"], "feature_scope", None, persona="business_stakeholder")
+    claims = json.loads(dossier["claims_json"] or "{}")
+    db.create_approval(
+        conn, dossier["primary_run_id"], "feature_scope", None,
+        persona="business_stakeholder", assigned_to=claims.get("business_stakeholder"),
+    )
 
 
 def _approve_dossier_gate(conn, approval: dict, org_id: str, resolved_by: str, actor_user_id: Optional[str]) -> dict:
@@ -922,12 +945,22 @@ def create_app(
         `org_id` overrides `identity.org_id` for the switch-org response, where the new
         cookie's org differs from the `Identity` resolved from the *old* cookie earlier
         in the same request."""
+        effective_org = org_id or identity.org_id
         orgs = [
-            {"id": o["id"], "name": o["name"]} for o in db.list_orgs_for_user(conn, identity.user_id)
+            {
+                "id": o["id"],
+                "name": o["name"],
+                "role": db.get_org_role(conn, o["id"], identity.user_id),
+            }
+            for o in db.list_orgs_for_user(conn, identity.user_id)
         ]
         return {
             "user_id": identity.user_id,
-            "org_id": org_id or identity.org_id,
+            "org_id": effective_org,
+            # Caller's role in the *effective* org (Review Note 7 — per-current-org, not
+            # global). Drives the SPA's admin-control gating; server-enforced by
+            # `_require_org_admin` (ADR 0045, spec phase-b/10).
+            "role": db.get_org_role(conn, effective_org, identity.user_id),
             "orgs": orgs,
         }
 
@@ -1084,7 +1117,7 @@ def create_app(
     def api_update_org(org_id: str, body: OrgUpdateRequest, identity: Identity = Depends(require_csrf_header)):
         conn = db.get_connection(app.state.db_path)
         try:
-            _require_org_membership(conn, identity, org_id)
+            _require_org_admin(conn, identity, org_id)
             if not body.name.strip():
                 raise HTTPException(status_code=422, detail="Org name cannot be empty")
             db.update_org_name(conn, org_id, body.name.strip())
@@ -1150,7 +1183,7 @@ def create_app(
         already has an account."""
         conn = db.get_connection(app.state.db_path)
         try:
-            _require_org_membership(conn, identity, org_id)
+            _require_org_admin(conn, identity, org_id)
             invitee = db.get_user_by_email(conn, body.email)
             if not invitee:
                 raise HTTPException(
@@ -1159,6 +1192,32 @@ def create_app(
                 )
             db.add_org_member(conn, org_id, invitee["id"])
             return {"org_id": org_id, "user_id": invitee["id"], "email": body.email}
+        finally:
+            conn.close()
+
+    @app.put("/api/orgs/{org_id}/members/{user_id}")
+    def api_set_member_role(
+        org_id: str,
+        user_id: str,
+        body: MemberRoleUpdateRequest,
+        identity: Identity = Depends(require_csrf_header),
+    ):
+        """Change a member's org role (phase-b/10 unit S1, VD6). Admin-only. The last
+        admin cannot be demoted — demoting the sole admin (or, for any future member-
+        removal path, removing them) would make the org unrecoverable through the API,
+        so it 409s. An admin may demote themselves while another admin remains."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_admin(conn, identity, org_id)
+            if body.role not in ("admin", "member"):
+                raise HTTPException(status_code=422, detail="role must be 'admin' or 'member'")
+            current = db.get_org_role(conn, org_id, user_id)
+            if current is None:
+                raise HTTPException(status_code=404, detail="Not a member of this org")
+            if body.role == "member" and current == "admin" and db.count_org_admins(conn, org_id) <= 1:
+                raise HTTPException(status_code=409, detail="Cannot remove the last admin")
+            db.set_org_role(conn, org_id, user_id, body.role)
+            return {"user_id": user_id, "role": body.role}
         finally:
             conn.close()
 
@@ -1175,7 +1234,7 @@ def create_app(
     def api_create_repo(org_id: str, body: RepoConnectionCreateRequest, identity: Identity = Depends(require_csrf_header)):
         conn = db.get_connection(app.state.db_path)
         try:
-            _require_org_membership(conn, identity, org_id)
+            _require_org_admin(conn, identity, org_id)
             connection_id = str(uuid.uuid4())
             db.create_repo_connection(
                 conn,
@@ -1195,7 +1254,7 @@ def create_app(
     def api_delete_repo(org_id: str, repo_id: str, identity: Identity = Depends(require_csrf_header)):
         conn = db.get_connection(app.state.db_path)
         try:
-            _require_org_membership(conn, identity, org_id)
+            _require_org_admin(conn, identity, org_id)
             if not db.delete_repo_connection(conn, org_id, repo_id):
                 raise HTTPException(status_code=404, detail="Repo connection not found")
             return {"ok": True}
@@ -1231,7 +1290,7 @@ def create_app(
         repo exceeds any sane HTTP timeout."""
         conn = db.get_connection(app.state.db_path)
         try:
-            _require_org_membership(conn, identity, org_id)
+            _require_org_admin(conn, identity, org_id)
             repo = db.get_repo_connection(conn, org_id, repo_id)
             if not repo:
                 raise HTTPException(status_code=404, detail="Repo connection not found")
@@ -1248,7 +1307,7 @@ def create_app(
         that column tracks webhook push delivery specifically."""
         conn = db.get_connection(app.state.db_path)
         try:
-            _require_org_membership(conn, identity, org_id)
+            _require_org_admin(conn, identity, org_id)
             repo = db.get_repo_connection(conn, org_id, repo_id)
             if not repo:
                 raise HTTPException(status_code=404, detail="Repo connection not found")
@@ -1427,6 +1486,41 @@ def create_app(
                 conn.close()
 
         return {"run_id": record.run_id}
+
+    @app.post("/api/baseline/sections", status_code=201)
+    def api_ingest_baseline_section(
+        body: BaselineSectionIngestRequest, identity: Identity = Depends(get_identity)
+    ):
+        """Ingest one derived arc42 baseline section (unit D1, ADR 0047).
+
+        Idempotent on content hash: the same text twice yields one row with an unchanged
+        `version`; changed text bumps `version` and stays `observed`. `tenant_id` comes
+        from the authenticated Identity, never the body.
+        """
+        conn = db.get_connection(app.state.db_path)
+        try:
+            connection = db.get_repo_connection(conn, identity.org_id, body.repo_connection_id)
+            if not connection:
+                raise HTTPException(
+                    status_code=404,
+                    detail=f"repo connection {body.repo_connection_id!r} not found",
+                )
+            row = db.upsert_baseline_section(
+                conn,
+                identity.org_id,
+                id=str(uuid.uuid4()),
+                repo_connection_id=body.repo_connection_id,
+                arc42_section=body.arc42_section,
+                text=body.text,
+                produced_by=body.produced_by,
+            )
+        finally:
+            conn.close()
+        return {
+            "arc42_section": row["arc42_section"],
+            "version": row["version"],
+            "status": row["status"],
+        }
 
     @app.get("/api/runs")
     def api_list_runs(
@@ -1944,10 +2038,18 @@ def create_app(
             conn.close()
 
     @app.get("/api/approvals")
-    def api_list_approvals(status: Optional[str] = None, identity: Identity = Depends(get_identity)):
+    def api_list_approvals(
+        status: Optional[str] = None,
+        assigned_to: Optional[str] = None,
+        identity: Identity = Depends(get_identity),
+    ):
+        # phase-b/14 / VD3: only the literal "me" is honored, resolved against the
+        # caller's own id. Any other value is ignored (falls back to unfiltered),
+        # matching this route's existing permissive query-param style — no 422 branch.
+        me = identity.user_id if assigned_to == "me" else None
         conn = db.get_connection(app.state.db_path)
         try:
-            return db.list_approvals(conn, identity.org_id, status=status)
+            return db.list_approvals(conn, identity.org_id, status=status, assigned_to=me)
         finally:
             conn.close()
 
@@ -2072,6 +2174,14 @@ def create_app(
                 raise HTTPException(status_code=409, detail=f"Persona '{body.persona}' is already claimed")
             claims[body.persona] = identity.user_id
             db.update_dossier_claims(conn, identity.org_id, dossier_id, claims)
+            # phase-b/14 / Review Note 3: carry the claim onto any gate row that already
+            # exists for this persona (feature_scope/feature_spec are opened together,
+            # before either is claimed). Only pending rows — a resolved row's assignee
+            # is historical (Review Note 4). `WHERE status = 'pending'` in the store.
+            if dossier["primary_run_id"]:
+                db.set_pending_approvals_assignee(
+                    conn, identity.org_id, dossier["primary_run_id"], body.persona, identity.user_id
+                )
             return {"dossier_id": dossier_id, "persona": body.persona, "claimed_by": identity.user_id}
         finally:
             conn.close()

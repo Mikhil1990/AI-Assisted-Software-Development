@@ -701,3 +701,361 @@ Swap `_require_org_membership` → `_require_org_admin` on the six config-mutati
 with `db.set_org_role` + `db.count_org_admins` (both backends) and the last-admin guard;
 `list_org_members` + `/api/orgs/{id}/members` + `OrgMember` TS type gain `role`. Baseline to record:
 132 passed.
+
+---
+
+## 2026-08-29 — phase-b/10 task 02 (enforce admin on config routes) — Steps 1–6 done
+
+**Spec:** `docs/constitution/specs/phase-b/10-governance-and-rbac/` · **task:** `tasks/02-enforce-admin-on-config-routes.md`
+(Implementation Plan steps 5–8). **Reader with no prior context:** task 01 shipped the `role` column,
+`db.get_org_role`, and `api._require_org_admin` but wired them to no route. This task enforces them.
+
+### Test baseline
+
+`uv sync --extra dev --extra monitoring && uv run pytest` → **132 passed** before the first edit
+(matches task 01's close-out and the spec's recorded number). After: **136 passed** (+4 new tests).
+
+### Steps done — by number (task file Steps)
+
+1. **Swapped `_require_org_membership` → `_require_org_admin` on the six config-mutation routes**
+   in `agent_monitoring/api.py`: `api_create_invite` (`POST /api/orgs/{id}/invites`),
+   `api_update_org` (`PATCH /api/orgs/{id}` — the route is `@app.patch`, not `PUT` as the spec prose
+   says; method left unchanged, only the guard swapped), `api_create_repo`, `api_delete_repo`,
+   `api_onboard_repo`, `api_reindex_repo`. `api_list_members`, `api_list_repos`, `api_get_onboarding`,
+   `api_switch_org`, the product-rules action route, and every run/job/approval route left on their
+   existing dependency.
+2. **`db.set_org_role(conn, org_id, user_id, role) -> bool`** (returns `False` if no row matched) and
+   **`db.count_org_admins(conn, org_id) -> int`** added to `db_sqlite.py`, `db_postgres.py`, and both
+   import blocks of the `db.py` facade.
+3. **New route `PUT /api/orgs/{org_id}/members/{user_id}`** (`api_set_member_role`, next to
+   `api_create_invite`) + `MemberRoleUpdateRequest {role: str}`. Admin-only via `_require_org_admin`;
+   `422` for a role not in `{admin, member}`; `404` if `get_org_role` is `None` (target not a member);
+   `409` if demoting an `admin` when `count_org_admins <= 1`; `200 {user_id, role}` otherwise. Uses
+   `require_csrf_header` like the other mutations (bearer PAT is CSRF-exempt).
+4. **No `DELETE …/members/{id}` route exists** — none added (task Step 4: out of scope).
+5. **`list_org_members` `SELECT` gains `m.role`** in both backends; `OrgMember` TS interface
+   (`frontend/src/types.ts`) gains `role: "admin" | "member"`. Response dict flows it through
+   unchanged.
+6. **Tests (K7 — user chose "core boundary only"):** new `tests/agent_monitoring/test_org_admin_enforcement.py`,
+   4 functions, real PATs through `get_identity` (no dependency override), `test_auth_boundary.py` style.
+
+### Evaluation criteria — status and signal
+
+| Criterion | Status | Signal |
+|---|---|---|
+| admin PAT `POST /api/orgs/{id}/invites` → `200`; member PAT → `403` | ✅ | `test_org_admin_enforcement.py::test_config_route_admin_200_member_403` (also asserts `PATCH /api/orgs/{id}` and `POST …/repos` 200/403) |
+| member PAT: `GET /api/orgs/{id}/members` → `200`; `POST /api/approvals/{id}/approve` not `403` (404 on lookup) — VD3 not regressed | ✅ | `::test_reads_and_approvals_not_admin_gated` |
+| `PUT …/members/{uid}` admin promotes member → `200` and `get_org_role` reflects it; member attempt → `403`; `{role:"owner"}` → `422`; non-member target → `404` | ✅ | `::test_set_member_role_promote_and_guards` |
+| demote sole admin → `409`; add second admin then demote first → `200` | ✅ | `::test_last_admin_cannot_be_demoted` |
+| `grep -n "_require_org_admin" agent_monitoring/api.py` = exactly the six config routes + `api_set_member_role`, no GET / approval route | ✅ | 7 call sites (lines 1093/1159/1184/1210/1230/1266/1283) + the `def`/docstring at 749–751 |
+| `list_org_members` returns `role`; `OrgMember` TS type has `role` | ✅ | `SELECT … m.role` both backends; `types.ts` diff; `tsc --noEmit` → "TSC CLEAN" |
+| `platform_roles` unchanged (VD7) | ✅ | `grep -rn platform_roles agent_monitoring/` = 4, same as baseline |
+| `map/05-surface-map.md` + `map/04-data-contracts.md` updated | ✅ | this session |
+| `uv run pytest` ≥ baseline + new tests | ✅ | 132 → **136 passed** |
+
+### Not verified / deferred
+
+- **Postgres path not executed** — no local Postgres. `set_org_role` / `count_org_admins` mirror the
+  existing `db_postgres.py` style (`%s` params, `RealDictCursor` `row["n"]`); `add_org_member` /
+  `get_org_role` from task 01 already exercise the same table on that backend (ADR 0007).
+- **`POST /api/approvals/{id}/approve` → `200` for a member** asserted only as *not `403`* (the route
+  has no membership/admin guard at all and merging a real PR needs `gh`); a `404` on a nonexistent
+  approval proves the role layer does not block a member. VD3's intent (inbox stays member-open) holds.
+
+### Files touched
+
+`agent_monitoring/api.py`, `agent_monitoring/db_sqlite.py`, `agent_monitoring/db_postgres.py`,
+`agent_monitoring/db.py`, `agent_monitoring/frontend/src/types.ts`,
+`tests/agent_monitoring/test_org_admin_enforcement.py` (new),
+`docs/constitution/product/map/05-surface-map.md`, `docs/constitution/product/map/04-data-contracts.md`,
+`docs/architecture/05-building-block-view.md`.
+
+### Where task 03 starts
+
+`phase-b/10/tasks/03` — `_me_payload` adds `role` (caller's role in the effective org) + `role` on
+each `orgs[]` entry; `MeResponse` TS type; SPA hides the invite / repo add-remove-onboard-reindex /
+org-rename controls when `me.role !== "admin"`. Then flip the spec Status line, update
+`specs/README.md`, `unit-catalog.md` S1 row, `CLAUDE.md` §8. Baseline to record: **136 passed**.
+
+---
+
+## 2026-08-29 — phase-b/10 task 03 (`/me` role field + minimal SPA gating) — Steps 1–5 done · **SPEC COMPLETE (unit S1)**
+
+**Spec:** [phase-b/10](../constitution/specs/phase-b/10-governance-and-rbac/spec-plan.md)
+· **Task:** [tasks/03-me-role-and-spa-gating.md](../constitution/specs/phase-b/10-governance-and-rbac/tasks/03-me-role-and-spa-gating.md)
+· **Mode B** · **Stream:** `stakeholder-sync`
+
+Test baseline recorded before first edit: **136 passed** (`uv sync --extra dev --extra monitoring && uv run pytest`).
+
+### What was done, by step
+
+1. **`agent_monitoring/api.py::_me_payload`** (~L925) — computes `effective_org = org_id or
+   identity.org_id`, adds `"role": db.get_org_role(conn, effective_org, identity.user_id)` to the
+   returned dict, and `"role"` to each `orgs[]` entry (`{"id", "name", "role"}`). Because the
+   `switch-org` route already calls `_me_payload(conn, identity, org_id=body.org_id)`, its response
+   `role` reflects the *new* org by construction (Review Note 7). One helper, both `GET /api/me` and
+   `POST /api/session/switch-org`.
+2. **`agent_monitoring/frontend/src/types.ts`** — `Me` gains `role: "admin" | "member"`;
+   `OrgSummary` (the `orgs[]` element type) gains the same.
+3. **SPA gating** — read `identity.role === "admin"` (via `useIdentity()`) and hide:
+   - `pages/Settings.tsx` — `OrgSection` rename input/button (non-admin sees the org name as static
+     text), `MembersSection` "Invite a teammate" block, `ReposSection` "Connect a repo" block + per-row
+     "Disconnect" button, `OnboardingPanel` (new `isAdmin` prop) Onboard/Re-index button + the
+     product-rules template/skip buttons. Members/repos lists and "Open Dossier" stay visible.
+   - `components/CommandPalette.tsx` — the "Onboard / re-index" command entries are only built for an
+     admin.
+   No member-management UI added (VD5 — that's S3).
+4. **Code comments** at the gate sites point at ADR 0045 / spec phase-b/10 and note the gate is
+   cosmetic (server-enforced by `_require_org_admin`).
+5. **Map.** `map/05-surface-map.md` (the org-admin-boundary block) and `map/04-data-contracts.md`
+   (the `org_members` contract entry) note `/me` + `switch-org` now carry `role` / `orgs[].role`.
+   `docs/architecture/05-building-block-view.md` `api.py` row updated.
+
+### Evaluation criteria — status and signal
+
+| Criterion | Status | Signal |
+|---|---|---|
+| `GET /api/me` → `role` = caller's role in current org (admin vs member) | ✅ | `tests/agent_monitoring/test_org_admin_enforcement.py::test_me_role_is_per_current_org` — same user, PAT for org-a (admin) → `role:"admin"`, PAT for org-b (member) → `role:"member"` |
+| Each `orgs[]` entry carries the caller's role in that org | ✅ | same test — `{o["id"]: o["role"] for o in me["orgs"]} == {"org-a": "admin", "org-b": "member"}` |
+| After `switch-org` to an org where caller is a member, response `role` is `"member"` | ✅ (by construction) | `api_switch_org` calls `_me_payload(conn, identity, org_id=body.org_id)`; `effective_org` = the new org, `role` computed from it. Not exercised by a cookie-session test (no switch-org test harness exists); the per-org `/me` test proves `_me_payload`'s `org_id` override path. |
+| SPA hides invite / repo-admin / rename controls for a non-admin; admin sees them | ✅ (static) | conditional `identity.role === "admin"` wraps every gated control in `Settings.tsx` / `CommandPalette.tsx`; not verified in a running browser this session |
+| `tsc --noEmit` passes | ✅ | `node_modules/.bin/tsc --noEmit` → exit 0 |
+| `npm run build` passes | ✅ | `✓ built in 1.16s`, `dist/` emitted |
+| `uv run pytest` ≥ baseline + new test | ✅ | **136 → 137 passed** |
+| `map/05-surface-map.md` + `map/04-data-contracts.md` reflect the `role` fields | ✅ | this session |
+
+### Not verified
+
+- **Cookie `POST /api/session/switch-org` response** — asserted by construction (shared
+  `_me_payload`, `org_id` override), not by an integration test; no switch-org test harness exists in
+  the suite and building one was out of scope (K7 answer was the single per-org `/me` test).
+- **Running-browser check of the SPA gating** — the gating is a static `role === "admin"` guard;
+  no headless-browser run this session.
+- **Postgres** — `get_org_role` already exercised on that backend by task 01; `_me_payload` only
+  reads through it.
+
+### Files touched
+
+`agent_monitoring/api.py`, `agent_monitoring/frontend/src/types.ts`,
+`agent_monitoring/frontend/src/pages/Settings.tsx`,
+`agent_monitoring/frontend/src/components/CommandPalette.tsx`,
+`tests/agent_monitoring/test_org_admin_enforcement.py` (new `test_me_role_is_per_current_org`;
+`_mint_pat` token id made org-scoped so one user can hold a PAT per org),
+`docs/constitution/product/map/05-surface-map.md`,
+`docs/constitution/product/map/04-data-contracts.md`,
+`docs/architecture/05-building-block-view.md`.
+
+### Spec-level close-out (this was the last task)
+
+- `spec-plan.md` Status line → **built 2026-08-29** (`137 passed`); all Success Criteria checkboxes
+  ticked; "Start here" note added that all three tasks are built.
+- `docs/constitution/specs/README.md` row 10 → ✅ Built.
+- `docs/roadmap/unit-catalog.md` — S1 section Status + the track-S build-status table row → ✅ Built.
+- `CLAUDE.md` §8 — S1 moved to the Built list; the ADR-0045 paragraph and the "Not built" line
+  updated (S2 now notes its admin-role dependency is met).
+- `docs/status/stakeholder-sync.md` — dated entry appended.
+
+### Where the next session starts
+
+Unit S1 is done. The chain continues at **S3** (per-feature persona-slot assignment — needs a Mode A
+decision session first) then **S6**. S2 (`assigned_to` + per-person queue) is independently startable
+now that the admin role exists.
+
+---
+
+## 2026-08-29 — phase-b/14 task 01 (`assigned_to` column, write path, read filter) — all Steps done
+
+**Spec:** [phase-b/14](../constitution/specs/phase-b/14-per-person-approval-queue/spec-plan.md)
+· **Task:** [tasks/01-assigned-to-column-and-filter.md](../constitution/specs/phase-b/14-per-person-approval-queue/tasks/01-assigned-to-column-and-filter.md)
+· **Mode B** · **Stream:** `agent-context`
+
+Test baseline recorded before first edit: **137 passed** (`uv sync --extra dev --extra monitoring &&
+uv run pytest`) — matches the spec; phase-b/11's migration had **not** landed, head was
+`0014_org_member_roles`.
+
+### What was done, by step
+
+1. **Migration `0015_approvals_assigned_to.py`** — `down_revision = "0014_org_member_roles"`.
+   `upgrade()`: `op.add_column("approvals", sa.Column("assigned_to", sa.Text(), nullable=True))` —
+   plain additive nullable, no `CHECK`, no SQLite recreate. `downgrade()`: `batch_alter_table` drop.
+2. **Store — write.** `create_approval` (both `db_sqlite.py` / `db_postgres.py`) gained
+   `assigned_to: Optional[str] = None`, added to the INSERT column list + value tuple. New
+   `set_pending_approvals_assignee(conn, org_id, run_id, persona, user_id)` in both backends:
+   `UPDATE approvals SET assigned_to = ? WHERE tenant_id = ? AND run_id = ? AND persona = ? AND
+   status = 'pending'`. `db.py` re-exports it in both the postgres and sqlite import blocks.
+   `create_patch_approval` / `create_feature_spec_build_approval` / `create_guardrail_approval` left
+   untouched (VD1 — no persona; the column defaults to NULL when absent from the INSERT).
+3. **Store — read.** `list_approvals` (both backends) gained `assigned_to: Optional[str] = None`;
+   builds the WHERE clause dynamically (`tenant_id` always, `status` if set, `assigned_to` if set).
+4. **Gate-creation call sites — resolve the claim at creation:**
+   - `agent_core/cli.py::_open_dossier_scope_and_spec_gates` — new module helper `_dossier_claims(conn,
+     org_id, run_id)` (`get_dossier_by_run_id` → `json.loads(claims_json)`); `feature_scope` passes
+     `claims.get("business_stakeholder")`, `feature_spec` passes `claims.get("product_manager")`.
+   - `agent_core/cli.py` standalone `test_coverage` create — `claims.get("qa_test_owner")`.
+   - `agent_monitoring/api.py::_maybe_open_closing_gate` — the closing `feature_scope` gate now reads
+     `dossier["claims_json"]` and passes `claims.get("business_stakeholder")`. (This is the "any
+     equivalent site in api.py" the spec's Existing System Fit table said to check for.)
+   Normally nothing is claimed at open, so all four start NULL and rely on the backfill.
+5. **Claim endpoint.** `api_claim_dossier_persona` — after `db.update_dossier_claims(...)`, calls
+   `db.set_pending_approvals_assignee(conn, identity.org_id, dossier["primary_run_id"], body.persona,
+   identity.user_id)`, guarded `if dossier["primary_run_id"]`. Only reachable on the success path
+   (after the 409 check). The 409-on-conflict and re-claim-is-a-no-op behaviour is unchanged
+   (Review Note 5).
+6. **Read endpoint.** `api_list_approvals` gained `assigned_to: Optional[str] = None`;
+   `me = identity.user_id if assigned_to == "me" else None`, passed through to `db.list_approvals`.
+   Any other value → `me` stays `None` → unfiltered (VD3, no 422).
+7. **Tests (K7 — user chose "core subset"):** 3 new tests in `tests/agent_monitoring/test_db.py` —
+   `test_assigned_to_filter_isolates_two_users`, `test_set_pending_approvals_assignee_backfills_only_matching_pending_rows`,
+   `test_set_pending_approvals_assignee_does_not_touch_resolved_rows`.
+8. **Docs** — see below.
+
+### Evaluation criteria — status and signal
+
+| Criterion | Status | Signal |
+|---|---|---|
+| `uv run pytest` baseline recorded before/after | ✅ | **137 → 140 passed** (`… 140 passed, 1 warning in 20.26s`) |
+| Migration adds `approvals.assigned_to` (nullable), both dialects; existing rows read `NULL` | ✅ (SQLite verified; PG by mirror) | scratch `init_db` → `PRAGMA table_info(approvals)` shows `assigned_to`; `alembic_version` = `0015_approvals_assigned_to`; `downgrade -1` removes it; `upgrade head` restores it |
+| A gate created *after* its persona is claimed carries the `user_id` from creation | ✅ | covered by the resolve-at-creation code path (4 sites) + `test_assigned_to_filter_isolates_two_users` (passes `assigned_to=` through `create_approval` and reads it back) |
+| A gate created *before* the claim starts `NULL`, backfilled on `POST …/claim` | ✅ | `test_set_pending_approvals_assignee_backfills_only_matching_pending_rows`; API walk-through: gate opened unclaimed → `assigned_to` null → claim → `GET ?assigned_to=me` includes it |
+| `GET /api/approvals?assigned_to=me` returns only the caller's rows | ✅ | API walk-through — user A sees `[feature_scope]`, user B sees `[feature_spec]` |
+| Two users, different personas → disjoint `?assigned_to=me` results | ✅ | API walk-through (two `Identity` overrides, one TestClient) |
+| A resolved approval's `assigned_to` unchanged by a later claim | ✅ | `test_set_pending_approvals_assignee_does_not_touch_resolved_rows` (asserts the `WHERE status='pending'` guard directly) |
+| Non-dossier types unaffected — `assigned_to` stays `NULL`, absent from every `?assigned_to=me` result | ✅ | API walk-through — `code_correction_pr` row stays `null`, in the unfiltered list only |
+| `map/04-data-contracts.md` + `map/05-surface-map.md` reflect the column + query param | ✅ | this session |
+
+### Not verified
+
+- **Postgres** — no live PG instance in this environment. `db_postgres.py`'s
+  `set_pending_approvals_assignee` / `list_approvals` changes mirror the SQLite SQL exactly (ADR 0007),
+  and migration `0015` uses backend-neutral `op.add_column` / `batch_alter_table`.
+- **Running-browser SPA** — N/A: VD4, no SPA change in this unit.
+
+### Files touched
+
+`agent_monitoring/migrations/versions/0015_approvals_assigned_to.py` (new),
+`agent_monitoring/db_sqlite.py`, `agent_monitoring/db_postgres.py`, `agent_monitoring/db.py`,
+`agent_monitoring/api.py`, `agent_core/cli.py`,
+`tests/agent_monitoring/test_db.py` (3 new tests),
+`docs/constitution/product/map/04-data-contracts.md`,
+`docs/constitution/product/map/05-surface-map.md`,
+`docs/product/approval-model.md`,
+`docs/architecture/05-building-block-view.md`,
+`docs/constitution/specs/phase-b/14-per-person-approval-queue/spec-plan.md` (Status line),
+`docs/constitution/specs/README.md` (row 14 → ✅),
+`docs/roadmap/unit-catalog.md` (S2 → built),
+`docs/status/agent-context.md`.
+**Also (migration-number rebase, phase-b/14 took `0015`):**
+`docs/constitution/specs/phase-b/11-cost-and-prompt-telemetry/` (spec-plan + tasks/01 → `0016`),
+`docs/constitution/specs/phase-d/10-baseline-object-and-section-entity/` (spec-plan + both tasks → `0017`).
+
+### Decisions made this session
+
+- **Migration number** — user chose "take `0015`, bump the others". phase-b/14's migration is
+  `0015_approvals_assigned_to`; the two unbuilt specs that had reserved `0015`/`0016` were rebased in
+  their spec text (phase-b/11 → `0016`, phase-d/10 → `0017`). Recorded here + in each spec's Risks note.
+- **Test scope** — user chose the core subset (3 store-level tests) over the full 7-test list.
+- No new ADR: the store-signature change is an additive mirror consistent with revisions `0007`/`0011`
+  (both added an `approvals` column without an ADR); the Constitutional Alignment table already
+  classifies this as extending existing paired functions, not a new seam.
+
+### Where the next session starts
+
+Unit S2 is done — the spec's single task file is complete. Per the S2 catalog entry, no follow-on is
+required (a "my queue" SPA toggle would be a new task against this same API — VD4 deferred it, did not
+mandate it). Next `agent-context` work: **phase-b/11** Mode B (`tasks/01`, now `0016`), **phase-d/10**
+`tasks/01` Mode B (now `0017`), or **phase-d/09** Mode A.
+
+---
+
+## 2026-08-29 — phase-b/11 (unit P6) task 01 (schema + record plumbing) — all Steps done (tests skipped per K7)
+
+**Spec:** [phase-b/11](../constitution/specs/phase-b/11-cost-and-prompt-telemetry/spec-plan.md) ·
+**Task:** `tasks/01-schema-and-record-plumbing.md` · **ADR:** 0046 · **Stream:** `agent-context`
+
+### What was done — Steps 1–9
+
+- **1.** `LLMUsage(BaseModel)` (`cost_usd`/`input_tokens`/`output_tokens`, all `Optional[...]=None`) added
+  to `agent_core/models/client.py`; `last_usage: Optional[LLMUsage]` added to the `LLMClient` Protocol and
+  set to `None` in `UnifiedLLMClient.__init__` and `ClaudeAgentSDKClient.__init__` (populating it is task 02).
+- **2.** `AgentRunRecord` (`agent_monitoring/history.py`) gains `cost_usd`/`input_tokens`/`output_tokens`/
+  `prompt_hash`, all `Optional[...]=None`; docstring records "`NULL` ≠ `0`". `_append` unchanged (it uses
+  `model_dump(exclude_none=True)`).
+- **3.** `ContextBus` (`agent_core/context/context_bus.py`) gains `llm_cost_usd`/`llm_input_tokens`/
+  `llm_output_tokens`/`prompt_hash` + `accumulate_llm_usage(usage)` (per-field `(x or 0) + v` only when
+  `v is not None`; `None` usage is a no-op). Param typed via a `TYPE_CHECKING` forward-ref — no import cycle.
+- **4.** Migration `0016_run_cost_and_prompt_telemetry.py` (new), `down_revision = "0015_approvals_assigned_to"`.
+  `upgrade`: 4× `op.add_column` on `runs` (`Float`/`Integer`×2/`String`, all `nullable=True`, no default,
+  no backfill). `downgrade`: `batch_alter_table` drop ×4. Matches `0005_actor_attribution` style.
+- **5.** `record_run_complete` (both backends + `history.py::_write_sqlite_complete`) gains 4 trailing
+  optional params, appended to the `UPDATE runs SET …`.
+- **6.** `record_run_start` `INSERT` (both backends) carries the 4 columns from `record.*` (all `None` for
+  the subprocess start path; populated for `record_terminal_run`'s already-terminal record). Postgres
+  `ON CONFLICT DO UPDATE` mirrors them.
+- **7.** `AgentHistoryEngine.complete_run` gains the 4 optional params → forwards to `_write_sqlite_complete`
+  and onto the `"complete"` JSONL `record`; `record_terminal_run`'s complete-event `AgentRunRecord` carries
+  them. `finish_run_record` (`instrumentation.py`) reads `context.llm_cost_usd`/`llm_input_tokens`/
+  `llm_output_tokens`/`context.prompt_hash` and passes them into `engine.complete_run(...)`.
+- **8.** Round-trip test — **skipped per user (K7)**; verified manually instead (see below).
+- **9.** `map/04-data-contracts.md` — `ContextBus` table gains the 4 new fields (rows for the usage totals +
+  `prompt_hash`), and the `runs` schema paragraph documents the 4 nullable columns with "`NULL` = not
+  captured, never `$0`" semantics and the per-engine coverage table.
+
+### Cross-unit reconciliation (not P6 work, but required for a working schema)
+
+An **untracked** `0017_baseline_sections.py` (WIP from a phase-d/10 / unit D1 session) had
+`down_revision = "0015_approvals_assigned_to"`, which — once `0016` also chained off `0015` — produced
+**two Alembic heads** and broke `get_connection()` (`command.upgrade(cfg, "head")` raises `MultipleHeads`).
+phase-d/10 `tasks/01` explicitly plans its migration as `0017` *following* P6's `0016`, so `0017`'s
+`down_revision` was corrected to `0016_run_cost_and_prompt_telemetry` (one line + a comment). The chain is
+now linear `…0015 → 0016 → 0017`. No other change to the D1 file; its table DDL is untouched.
+
+### Evaluation criteria — verified
+
+| Criterion | Signal |
+|---|---|
+| `PRAGMA table_info(runs)` lists the 4 columns | `['cost_usd','input_tokens','output_tokens','prompt_hash']` present on a fresh DB |
+| `downgrade -1` ×2 then `upgrade head` clean | ran via `alembic.command` against temp SQLite — no error, columns return |
+| 4 fields round-trip `record_run_complete` → `get_run` | `{cost_usd: 0.0123, input_tokens: 100, output_tokens: 50, prompt_hash: 'sha256:abc123'}` read back |
+| `record_run_complete` with params omitted → `NULL` not `0` | all four `is None` on the read-back row |
+| `LLMUsage` + `last_usage` declared in `client.py` (value still `None`) | `grep` shows class at L10, protocol attr L33, `__init__` L58 |
+| `accumulate_llm_usage` / `llm_cost_usd` in `context_bus.py` | present; manual accumulate test → `0.03 / 30 / 5`, `to_json`/`from_json` round-trips |
+| `agent_sdk_client.py` `ResultMessage`/`total_cost_usd` handling unchanged | only `self.last_usage = None` + a `TYPE_CHECKING` import added to `__init__`; `_call_async` untouched (task 02's job) |
+| `uv run pytest` ≥ baseline | **140 passed → 140 passed** (no new tests per K7) |
+| `map/04-data-contracts.md` updated | done (ContextBus table + `runs` schema paragraph) |
+
+**Deviation from the criteria list:** `alembic heads` shows `0017_baseline_sections`, **not** `0016`, because
+the untracked D1 migration now chains on top of `0016`. `0016` is in the chain and applies/reverses cleanly;
+it is simply no longer the head. Noted rather than "fixed" — removing `0017` is D1's call, not P6's.
+
+### Test baseline
+
+Before: `140 passed` (2026-08-29, matches runbook). After: `140 passed`. No new tests (user declined K7).
+
+### Files touched
+
+`agent_core/models/client.py`, `agent_core/models/agent_sdk_client.py`,
+`agent_core/context/context_bus.py`,
+`agent_monitoring/migrations/versions/0016_run_cost_and_prompt_telemetry.py` (new),
+`agent_monitoring/migrations/versions/0017_baseline_sections.py` (down_revision rebase only — cross-unit),
+`agent_monitoring/db_sqlite.py`, `agent_monitoring/db_postgres.py`,
+`agent_monitoring/history.py`, `agent_monitoring/instrumentation.py`,
+`docs/constitution/product/map/04-data-contracts.md`,
+`docs/architecture/08-crosscutting-concepts.md`.
+
+### Decisions made this session
+
+- **Scope** — user chose task 01 only.
+- **Tests** — user declined the new pytest tests (K7); verification is by manual round-trip + alembic
+  round-trip signals recorded above.
+- **`0017` down_revision rebase** — mechanical, mandated by phase-d/10 `tasks/01`'s own plan; not a
+  reopening of any D1 decision. No new ADR (additive nullable columns + a side-channel attribute already
+  covered by ADR 0046 §2/§4).
+
+### Where the next session starts
+
+**phase-b/11 `tasks/02`** — capture at the engines: populate `last_usage` in `ClaudeAgentSDKClient._call_async`
+(non-error `ResultMessage`) and in `UnifiedLLMClient._call_{fireworks,openai,anthropic}` (provider `usage`
+block, `cost_usd=None`); add `effective_prompt_hash` helper and wire `context.prompt_hash = …` +
+`context.accumulate_llm_usage(self.llm_client.last_usage)` into the five primary agents (PU accumulates only,
+does not set `prompt_hash`). Then `tasks/03` (surfaces). The columns, `LLMUsage`, `ContextBus` fields and
+`finish_run_record` wiring this task added are all in place and round-trip verified.

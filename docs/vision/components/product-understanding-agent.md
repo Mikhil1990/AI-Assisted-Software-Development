@@ -50,3 +50,7 @@ Other agents can answer “what does this product do and why?” without re-scan
 | Ingestion sources | Repos, releases, incidents tagged to this app |
 
 All knowledge entries carry `app_id`; one agent serves all apps with scoped queries.
+
+> **Vision update 2026-08-29.** "Per-app" here means **per product**, and that constitution slice is
+> **one hosted object**, not a file copied into every repo of that product —
+> [knowledge-placement.md](../knowledge-placement.md). Not built.

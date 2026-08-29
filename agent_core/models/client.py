@@ -7,6 +7,20 @@ import requests
 logger = logging.getLogger(__name__)
 
 
+class LLMUsage(BaseModel):
+    """Per-call usage receipt, set on a client as ``last_usage`` after each ``call()``
+    (phase-b/11 / ADR 0046 §2). A side-channel — ``call()`` still returns a bare string.
+
+    ``None`` on any field means "not captured for this engine", never "$0" / "0 tokens":
+    the legacy HTTP engine leaves ``cost_usd`` ``None`` (no rate table — ADR 0046 §1),
+    and any provider that omits a ``usage`` block leaves the token fields ``None``.
+    """
+
+    cost_usd: Optional[float] = None
+    input_tokens: Optional[int] = None
+    output_tokens: Optional[int] = None
+
+
 @runtime_checkable
 class LLMClient(Protocol):
     """Structural type satisfied by both UnifiedLLMClient and ClaudeAgentSDKClient.
@@ -16,6 +30,7 @@ class LLMClient(Protocol):
     """
 
     config: Any
+    last_usage: Optional[LLMUsage]
 
     def call(self, system_prompt: str, user_content: str) -> str: ...
 
@@ -38,6 +53,9 @@ class UnifiedLLMClient:
 
     def __init__(self, config: LLMConfig):
         self.config = config
+        # Set after each call() from the provider's `usage` block (task 02); `cost_usd`
+        # stays None on this engine — no rate table (ADR 0046 §1).
+        self.last_usage: Optional[LLMUsage] = None
 
     def call(self, system_prompt: str, user_content: str) -> str:
         """Call the LLM with retry logic."""

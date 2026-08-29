@@ -25,6 +25,8 @@ form is persisted in `context_snapshots` and returned by `GET /api/runs/{id}/con
 | `feature_plan` | `FeaturePlanResult?` | **F5** | `cli.py` output, human |
 | `task_file_content` | `str` | `cli.py::cmd_build` | F6 |
 | `feature_build` | `FeatureBuildResult?` | **F6** | `cli.py` output |
+| `llm_cost_usd` / `llm_input_tokens` / `llm_output_tokens` | `float?` / `int?` / `int?` | any LLM agent, via `accumulate_llm_usage(client.last_usage)` (phase-b/11 P6 — F1 + the five primaries) | `finish_run_record` → `runs.cost_usd` / `input_tokens` / `output_tokens` |
+| `prompt_hash` | `str?` | the run's **primary** agent (F3/F4/F5/F6/F7-review), last-writer-wins; **not** F1 | `finish_run_record` → `runs.prompt_hash` |
 | `metadata` | `Dict[str, Any]` | everyone | everyone — see §2 |
 
 **Rules.** New fields must have a default (old snapshots must still deserialize). Never make a
@@ -89,7 +91,16 @@ Schema changes are now revisions, one per logical change, never edits to `init_d
 hosted/signed-in run, a free-text label such as a git email or the literal `"unknown"` for a
 local/anonymous one. Set once by `record_run_start`, **never rewritten** — D4, append-only; a
 resumed run keeps its original initiator, the resumer is captured separately on the approval it
-resolves)
+resolves) · `cost_usd` (`REAL`/`DOUBLE PRECISION`, nullable), `input_tokens` / `output_tokens`
+(`INTEGER`, nullable), `prompt_hash` (`TEXT`, nullable) — all added by revision `0016`
+([phase-b/11](../../specs/phase-b/11-cost-and-prompt-telemetry/spec-plan.md) unit P6,
+[ADR 0046](../../../decisions/0046-cost-and-prompt-version-telemetry-what-v1-captures-and-its-deliberate-gaps.md)).
+Written from the `ContextBus` totals by `finish_run_record` → `record_run_complete` (both backends).
+**`NULL` means "not captured for this engine", never `$0` / `0 tokens`:** SDK engine → cost +
+tokens; legacy HTTP engine → tokens only (`cost_usd` `NULL`, no rate table); native-skill and
+pre-`0016` runs → all four `NULL`. `POST /api/runs` gains optional `cost_usd` / `input_tokens` /
+`output_tokens` passthrough in task 03 (no `prompt_hash` — a native run has no single effective
+prompt our code composed)
 
 **`context_snapshots`** — `run_id` PK → `runs(run_id)` · `context_json` (a whole `ContextBus`) · `created_at`
 
@@ -105,7 +116,12 @@ populated on `code_correction_pr` and `policy_guardrail_pr` (both `tech_lead` �
 `feature_scope`/`feature_spec`/`test_coverage` (`business_stakeholder`/`product_manager`/
 `qa_test_owner`), and `feature_spec_build` (`product_manager`, phase-2/04, task 01 done
 2026-08-24 — **not** the same type as the dossier's `feature_spec`, despite the identical
-persona; see §4's `feature_spec_build` payload note); `NULL` on every other type) · `tenant_id`
+persona; see §4's `feature_spec_build` payload note); `NULL` on every other type) · `assigned_to`
+(added by revision `0015`, nullable free text — no FK, matches `resolved_by`;
+[phase-b/14](../../specs/phase-b/14-per-person-approval-queue/spec-plan.md) unit S2 / ADR 0035 —
+the specific person a gate is assigned to, resolved from `dossiers.claims_json` at gate-creation
+time and backfilled by `POST /api/dossiers/{id}/claim`; set **only** on the three dossier gate types
+`feature_scope`/`feature_spec`/`test_coverage`, `NULL` on every other type) · `tenant_id`
 (added by revision `0003`, `NOT NULL`,
 backfilled from the parent run — set at insert time by `create_approval`/`create_patch_approval`,
 which look up the run's `tenant_id` themselves rather than taking it as a caller-supplied argument)
@@ -127,6 +143,24 @@ when there's no PR yet or no matching Feature Build run found) · `claims_json` 
 solo-onboarding case) · `opened_at` · `closed_at` (nullable). Not a `Section`/correspondence-graph
 table — D5 explicitly excludes that fuller [vision/spec-ontology.md](../../../vision/spec-ontology.md)
 mechanism; five known, fixed sections live as JSON, not a generic entity table.
+
+**`baseline_sections`** (added by revision `0017`, unit D1 / [ADR 0047](../../../decisions/0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md))
+— the Baseline Object as one versioned row per arc42 section a *built* agent derives for a repo
+connection. `id` PK · `tenant_id` (`NOT NULL`, index) · `repo_connection_id` (`NOT NULL`, index;
+`UNIQUE(repo_connection_id, arc42_section)` — **one baseline per connection**) · `arc42_section`
+(`"01"`…`"12"`) · `version` (integer, starts at 1, monotonic per row) · `content_hash`
+(`"sha256:"` + hex of `agent_monitoring/baseline_sections.py::normalize_section_text`) · `text`
+(derived arc42 **prose**, never a source dump — ADR 0047 §3) · `status` (`observed` → `ratified`,
+default `observed` — the **only** transition D1 builds; no `stale`/`superseded`) ·
+`ratified_against_version` / `ratified_by` / `ratified_at` (all nullable — set only by the
+`section_ratification` approval-resolve path, unit D1 `tasks/02`, not yet built) · `produced_by`
+(nullable — drafting agent(s)) · `created_at` / `updated_at`. Written only via a runtime → backend
+ingest call (`POST /api/baseline/sections`, from `agent-cli report-baseline`); a re-derivation bumps
+`version` **iff** `content_hash` changed and never touches `status` (staleness is unit D3 — ADR 0039:
+nothing quietly clears a decision). `db.upsert_baseline_section` / `get_baseline_sections` /
+`get_baseline_section` (both backends, `org_id` a required positional — D10). **Not** a
+`Section`/correspondence/staleness graph — a flat table of the 3–5 sections an agent can derive
+(01/03/12 at onboarding, 11/10 on the first dossier run), no placeholder rows for the rest.
 
 **`jobs`** — `job_id` PK · `tenant_id` (`NOT NULL`, **no default** as of revision `0003` — D10;
 `create_job`'s Python-level `tenant_id="local"` default is gone too, replaced by a required `org_id`
@@ -175,7 +209,16 @@ same `kind` via `db.get_latest_audit_report` before writing the new one.
   (`create_org` writes the creator as `admin`; `0014` backfills `MIN(created_at)`, tie-broken by
   `user_id`, per org). `admin` gates org-configuration mutation routes only; reads and approval
   resolve/reject stay member-open. Not a `viewer`/`owner` tier — the `CHECK` can widen later without
-  a data migration.
+  a data migration. **Wire contracts (phase-b/10 task 02):** `GET /api/orgs/{org_id}/members` rows
+  carry `role` (`list_org_members` `SELECT`s `m.role`; `OrgMember` TS type gains it);
+  `PUT /api/orgs/{org_id}/members/{user_id}` takes `{role: "admin"｜"member"}` and returns
+  `{user_id, role}` (`db.set_org_role` / `db.count_org_admins`, both backends — the last-admin guard
+  refuses to drop an org's `admin` count below 1). **(phase-b/10 task 03):** `GET /api/me` and the
+  `POST /api/session/switch-org` response (both built by `_me_payload`) carry `role` = the caller's
+  role in the *effective* org (Review Note 7 — per-current-org, not global; the switch-org override
+  reports the new org's role), and each `orgs[]` entry carries `{id, name, role}` — the caller's role
+  in that org. The `Me` / `OrgSummary` TS types gain `role`; the SPA hides admin-only controls when
+  `me.role !== "admin"` (`Settings.tsx`, `CommandPalette.tsx` — cosmetic, server-enforced).
 - **`platform_roles`** — `(user_id, role)` composite PK → `users` · `created_at`. Reserved per
   [ADR 0017](../../../decisions/0017-platform-admin-boundary-reserved-not-built.md): a table
   separate from `org_members`, written and read by nothing in v1 — do not delete as dead schema.

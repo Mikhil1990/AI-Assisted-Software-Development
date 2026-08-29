@@ -392,7 +392,11 @@ def cmd_open_dossier(args: argparse.Namespace) -> int:
         if build_runs:
             conn = monitoring_db.get_connection()
             try:
-                monitoring_db.create_approval(conn, run_record.run_id, "test_coverage", pr_url, persona="qa_test_owner")
+                claims = _dossier_claims(conn, org_id, run_record.run_id)
+                monitoring_db.create_approval(
+                    conn, run_record.run_id, "test_coverage", pr_url,
+                    persona="qa_test_owner", assigned_to=claims.get("qa_test_owner"),
+                )
             finally:
                 conn.close()
 
@@ -406,13 +410,32 @@ def cmd_open_dossier(args: argparse.Namespace) -> int:
 def _open_dossier_scope_and_spec_gates(org_id: str, run_id: str) -> None:
     """The two gates always opened once Product Understanding has drafted 01/03
     (Before-you-start #3): `feature_scope` (Business Stakeholder ratifies 01 at open —
-    D5's "bookending") and `feature_spec` (Product Manager ratifies 01 & 03)."""
+    D5's "bookending") and `feature_spec` (Product Manager ratifies 01 & 03).
+
+    `assigned_to` (phase-b/14) is resolved from any persona already claimed on the
+    dossier; normally nothing is claimed yet at open, so both start NULL and are
+    backfilled by `POST /api/dossiers/{id}/claim` (Review Note 3)."""
     conn = monitoring_db.get_connection()
     try:
-        monitoring_db.create_approval(conn, run_id, "feature_scope", None, persona="business_stakeholder")
-        monitoring_db.create_approval(conn, run_id, "feature_spec", None, persona="product_manager")
+        claims = _dossier_claims(conn, org_id, run_id)
+        monitoring_db.create_approval(
+            conn, run_id, "feature_scope", None,
+            persona="business_stakeholder", assigned_to=claims.get("business_stakeholder"),
+        )
+        monitoring_db.create_approval(
+            conn, run_id, "feature_spec", None,
+            persona="product_manager", assigned_to=claims.get("product_manager"),
+        )
     finally:
         conn.close()
+
+
+def _dossier_claims(conn, org_id: str, run_id: str) -> dict:
+    """The `{persona: user_id}` claim map for the dossier owning `run_id`, or `{}`."""
+    dossier = monitoring_db.get_dossier_by_run_id(conn, org_id, run_id)
+    if not dossier:
+        return {}
+    return json.loads(dossier["claims_json"] or "{}")
 
 
 def cmd_impact(args: argparse.Namespace) -> int:
@@ -1273,28 +1296,32 @@ def cmd_apply_patch(args: argparse.Namespace) -> int:
 
 
 SPOOL_PATH = Path.home() / ".agent-platform" / "spool" / "runs.jsonl"
+# Sibling spool for `agent-cli report-baseline` (unit D1, ADR 0047) — same directory and
+# same fail-open discipline as the runs spool, a separate file so the two flushers stay
+# independent (each posts to its own endpoint).
+BASELINE_SPOOL_PATH = Path.home() / ".agent-platform" / "spool" / "baseline.jsonl"
 _SPOOL_MAX_LINES = 500
 _SPOOL_MAX_BYTES = 5 * 1024 * 1024
 
 
-def _spool_lines() -> List[str]:
-    if not SPOOL_PATH.is_file():
+def _spool_lines(path: Path = SPOOL_PATH) -> List[str]:
+    if not path.is_file():
         return []
-    return [ln for ln in SPOOL_PATH.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    return [ln for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip()]
 
 
-def _write_spool(lines: List[str]) -> None:
+def _write_spool(lines: List[str], path: Path = SPOOL_PATH) -> None:
     """Replace the spool file atomically with exactly `lines` (one JSON object per line)."""
-    SPOOL_PATH.parent.mkdir(parents=True, exist_ok=True)
-    tmp = SPOOL_PATH.with_name(SPOOL_PATH.name + ".tmp")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
     tmp.write_text("".join(ln + "\n" for ln in lines), encoding="utf-8")
-    os.replace(tmp, SPOOL_PATH)
+    os.replace(tmp, path)
 
 
-def _append_spool(body: dict) -> int:
+def _append_spool(body: dict, path: Path = SPOOL_PATH) -> int:
     """Append one record; if the spool exceeds the cap, drop the oldest lines to fit.
     Returns the number of records dropped."""
-    lines = _spool_lines()
+    lines = _spool_lines(path)
     lines.append(json.dumps(body))
     dropped = 0
     while len(lines) > 1 and (
@@ -1303,7 +1330,7 @@ def _append_spool(body: dict) -> int:
     ):
         lines.pop(0)
         dropped += 1
-    _write_spool(lines)
+    _write_spool(lines, path)
     return dropped
 
 
@@ -1409,6 +1436,117 @@ def cmd_report_run(args: argparse.Namespace) -> int:
         msg = (
             f"run not reported ({reason}); spooled to ~/.agent-platform/spool/runs.jsonl, "
             "will retry on the next agent-cli report-run"
+        )
+        if dropped:
+            msg += f" — spool cap reached, dropped {dropped} oldest record(s)"
+        print(msg, file=sys.stderr)
+    return 0
+
+
+def _flush_baseline_spool(api_url: str, pat: str) -> Tuple[int, int, str]:
+    """POST every spooled baseline section oldest-first (sibling of `_flush_spool`).
+    Stop at the first failure, keeping that record and all after it."""
+    from agent_core.hosted_client import HostedClientError, post_baseline_section
+
+    lines = _spool_lines(BASELINE_SPOOL_PATH)
+    if not lines:
+        return 0, 0, ""
+
+    flushed = 0
+    error = ""
+    for line in lines:
+        try:
+            body = json.loads(line)
+        except ValueError:
+            flushed += 1  # drop an unparseable line rather than wedge the spool forever
+            continue
+        try:
+            post_baseline_section(body, api_url=api_url, pat=pat)
+        except HostedClientError as exc:
+            error = str(exc)
+            break
+        flushed += 1
+
+    remainder = lines[flushed:]
+    _write_spool(remainder, BASELINE_SPOOL_PATH)
+    return flushed, len(remainder), error
+
+
+def cmd_report_baseline(args: argparse.Namespace) -> int:
+    """Report one derived arc42 baseline section to the hosted backend (unit D1,
+    ADR 0047 — sibling of `agent-cli report-run`). Fail-open: the ONLY non-zero exit is a
+    usage error. A rejected PAT, an unreachable host, a 5xx, a timeout — all append the
+    record to ~/.agent-platform/spool/baseline.jsonl and exit 0. Reads
+    AGENT_PLATFORM_API_URL and AGENT_PLATFORM_PAT; both unset ⇒ spool silently. Every
+    invocation flushes the spool oldest-first before posting."""
+    api_url = os.environ.get("AGENT_PLATFORM_API_URL")
+    pat = os.environ.get("AGENT_PLATFORM_PAT")
+    have_creds = bool(api_url and pat)
+
+    flush_error = ""
+    if have_creds:
+        flushed, pending, flush_error = _flush_baseline_spool(api_url, pat)
+        if flushed or pending:
+            print(f"flushed {flushed} spooled section(s); {pending} still pending")
+
+    if getattr(args, "flush_only", False):
+        return 0
+
+    text = args.text
+    if args.text_file:
+        text = Path(args.text_file).read_text(encoding="utf-8")
+
+    missing = [
+        name
+        for name, val in (
+            ("--repo-connection-id", args.repo_connection_id),
+            ("--arc42-section", args.arc42_section),
+            ("--text/--text-file", text),
+        )
+        if not val
+    ]
+    if missing:
+        print(
+            f"report-baseline: the following arguments are required: {', '.join(missing)}",
+            file=sys.stderr,
+        )
+        return 2
+
+    body: dict = {
+        "repo_connection_id": args.repo_connection_id,
+        "arc42_section": args.arc42_section,
+        "text": text,
+    }
+    if args.produced_by:
+        body["produced_by"] = args.produced_by
+
+    result = None
+    reason = ""
+    if have_creds and not flush_error:
+        from agent_core.hosted_client import HostedClientError, post_baseline_section
+
+        try:
+            result = post_baseline_section(body, api_url=api_url, pat=pat)
+        except HostedClientError as exc:
+            reason = str(exc)
+    elif flush_error:
+        reason = f"spool flush failed ({flush_error})"
+    else:
+        reason = "AGENT_PLATFORM_API_URL / AGENT_PLATFORM_PAT not set"
+
+    if result is not None:
+        print(
+            f"baseline section {result.get('arc42_section')} "
+            f"v{result.get('version')} ({result.get('status')})"
+        )
+        return 0
+
+    dropped = _append_spool(body, BASELINE_SPOOL_PATH)
+    if pat:
+        msg = (
+            f"baseline section not reported ({reason}); spooled to "
+            "~/.agent-platform/spool/baseline.jsonl, will retry on the next "
+            "agent-cli report-baseline"
         )
         if dropped:
             msg += f" — spool cap reached, dropped {dropped} oldest record(s)"
@@ -2147,6 +2285,26 @@ def main() -> int:
         help="Attempt a spool flush and post nothing (manual recovery)",
     )
     report_run_parser.set_defaults(func=cmd_report_run)
+
+    report_baseline_parser = subparsers.add_parser(
+        "report-baseline",
+        help="Report one derived arc42 baseline section to the hosted backend "
+        "(unit D1, ADR 0047; fail-open + local spool; needs AGENT_PLATFORM_API_URL + AGENT_PLATFORM_PAT)",
+    )
+    report_baseline_parser.add_argument(
+        "--repo-connection-id", help="The hosted repo connection this baseline belongs to (required unless --flush-only)"
+    )
+    report_baseline_parser.add_argument(
+        "--arc42-section", help='arc42 section number, e.g. "01" (required unless --flush-only)'
+    )
+    report_baseline_parser.add_argument("--text", help="The derived section prose (or use --text-file)")
+    report_baseline_parser.add_argument("--text-file", help="Path to a file holding the derived section prose")
+    report_baseline_parser.add_argument("--produced-by", help="Drafting agent(s), e.g. product-understanding")
+    report_baseline_parser.add_argument(
+        "--flush-only", action="store_true",
+        help="Attempt a spool flush and post nothing (manual recovery)",
+    )
+    report_baseline_parser.set_defaults(func=cmd_report_baseline)
 
     propose_guardrail_parser = subparsers.add_parser(
         "propose-guardrail",

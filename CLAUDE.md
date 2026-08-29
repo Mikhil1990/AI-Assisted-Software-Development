@@ -162,11 +162,12 @@ summary.
 - **Built:** phase-d **01, 02, 03, 04** (2026-08-23), **06, 07** (2026-08-24); phase-4 **01, 02, 03**
   (2026-08-25); phase-2 **04** (2026-08-24); phase-b **12** (unit P1 — anonymous local auth path
   retired, `app.vyomgrid.com` on Auth0, 2026-08-29); phase-b **13** (unit P2 — native skill runs reach
-  run history, 2026-08-29). The dashboard-auth blocker is closed.
-- **Mode B (buildable now): phase-d/08** `tasks/02` (digest, PR rejection write-back, preferences UI);
-  **phase-b/10** `tasks/01`–`03` (unit **S1** — org admin role, decisions closed 2026-08-29,
-  [ADR 0045](docs/decisions/0045-the-org-admin-role-gates-configuration-and-is-the-first-substitute-approver.md);
-  scope is the binary `admin｜member` role + config-route gating + `/me` role field, nothing downstream).
+  run history, 2026-08-29); phase-b **10** (unit **S1** — org admin role: binary `admin｜member` on
+  `org_members`, `_require_org_admin` on the six config-mutation routes + `PUT …/members/{user_id}`,
+  `/me` per-org `role` field, minimal SPA gating; migration `0014`;
+  [ADR 0045](docs/decisions/0045-the-org-admin-role-gates-configuration-and-is-the-first-substitute-approver.md),
+  2026-08-29). The dashboard-auth blocker is closed.
+- **Mode B (buildable now): phase-d/08** `tasks/02` (digest, PR rejection write-back, preferences UI).
 - **Mode A (needs a decision session): phase-d/05** (unit P3) **and phase-d/09** (unit P5).
   **phase-3/05 is built** (2026-08-24 — `specs/README.md` said otherwise until 2026-08-28); **phase-3/04
   is on hold**, and reopening it restarts Mode A at Decision 2. **phase-d/05's old blocker is closed** —
@@ -383,8 +384,12 @@ After a graph refresh, re-project the map: `uv run python scripts/codebase_memor
   (2026-08-29, unit S1 decisions):** the org role is binary `admin｜member` on `org_members`; admin gates
   org-config mutation routes only (reads + approval resolve/reject stay member-open — S3's call); an
   org's first admin is its earliest member; the admin is also the **first substitute approver** (tier 1b,
-  before consultant/auto), recorded now and built by S3/S6. `phase-b/10` is rewritten deferred → Mode B
-  (`tasks/01`–`03`), S1 scope only.
+  before consultant/auto), recorded now and built by S3/S6. **`phase-b/10` (unit S1) is built
+  2026-08-29** — `tasks/01`–`03`, `137 passed`; the substitute-approver capability is recorded only,
+  no enforcement yet (S3/S6). **`phase-b/14` (unit S2) is built 2026-08-29** — `approvals.assigned_to`
+  (migration `0015`), populated for the three dossier persona gates from `dossiers.claims_json` at
+  creation + backfilled on `POST /api/dossiers/{id}/claim`; `GET /api/approvals?assigned_to=me` filters
+  to the caller (`140 passed`). No SPA change, no oversight-of-another's-queue view (deferred).
   Consequences: `assigned_to` and `ratified_against_version` are required, recommendations are a new
   record type, and **[#16](docs/vision/open-questions.md)'s blocking-edge *budget* is the highest-priority
   open question** (its deadlock half is now answered).
@@ -426,8 +431,7 @@ After a graph refresh, re-project the map: `uv run python scripts/codebase_memor
 - **Product Constitution written 2026-08-22** under `docs/constitution/product/` (rules + guardrails +
   skills handbook + the five-file implementation map) — §3.
 - **Not built:** plugin never published; ticketing (Jira/Linear — ADO is built); live incident
-  ingestion (PagerDuty/Sentry); per-person inboxes (`approvals` has `persona` but no `assigned_to` —
-  unit S2); the **org admin role** has decisions closed (unit S1, ADR 0045) but is not yet built;
+  ingestion (PagerDuty/Sentry);
   Fireworks-vs-Claude side-by-side evals; GCP/AWS deploy packaging of the local
   package; phase-d/05 (fleet view), phase-d/08 `tasks/02` (digest, PR rejection write-back),
   phase-d/09 (context memory); phase-3/04 (on hold). **Corrected 2026-08-28: phase-3/05 is built** —

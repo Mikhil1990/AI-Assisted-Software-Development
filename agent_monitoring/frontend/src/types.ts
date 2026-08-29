@@ -111,11 +111,14 @@ export interface Stats {
 export interface OrgSummary {
   id: string;
   name: string;
+  role: "admin" | "member";
 }
 
 export interface Me {
   user_id: string | null;
   org_id: string;
+  // Caller's role in the current org (per-org, not global — ADR 0045, spec phase-b/10).
+  role: "admin" | "member";
   orgs: OrgSummary[];
 }
 
@@ -130,6 +133,7 @@ export interface OrgMember {
   email: string;
   display_name: string | null;
   joined_at: string;
+  role: "admin" | "member";
 }
 
 export interface RepoConnection {

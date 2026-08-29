@@ -27,6 +27,14 @@ class AgentRunRecord(BaseModel):
     report_chars: Optional[int] = None
     comment_action: Optional[str] = None
     initiated_by: Optional[str] = None
+    # phase-b/11 (P6, ADR 0046). All nullable; `None` = "not captured for this engine",
+    # never "$0" / "0 tokens". SDK engine → cost + tokens; legacy → tokens only
+    # (cost_usd None, no rate table); native → all None. prompt_hash is the effective
+    # prompt of the run's primary agent ("sha256:" + 16 hex chars).
+    cost_usd: Optional[float] = None
+    input_tokens: Optional[int] = None
+    output_tokens: Optional[int] = None
+    prompt_hash: Optional[str] = None
 
 
 class AgentHistoryEngine:
@@ -74,6 +82,10 @@ class AgentHistoryEngine:
         report: Optional[str] = None,
         error: Optional[str] = None,
         comment_action: Optional[str] = None,
+        cost_usd: Optional[float] = None,
+        input_tokens: Optional[int] = None,
+        output_tokens: Optional[int] = None,
+        prompt_hash: Optional[str] = None,
     ) -> None:
         report_chars = len(report) if report else None
         record = AgentRunRecord(
@@ -88,9 +100,16 @@ class AgentHistoryEngine:
             error=error,
             report_chars=report_chars,
             comment_action=comment_action,
+            cost_usd=cost_usd,
+            input_tokens=input_tokens,
+            output_tokens=output_tokens,
+            prompt_hash=prompt_hash,
         )
         self._append(record, event_type="complete", patch_run_id=run_id)
-        self._write_sqlite_complete(run_id, status, error, report_chars, comment_action)
+        self._write_sqlite_complete(
+            run_id, status, error, report_chars, comment_action,
+            cost_usd, input_tokens, output_tokens, prompt_hash,
+        )
 
     def record_terminal_run(self, record: AgentRunRecord) -> None:
         """Persist an already-completed run in one call — both JSONL events plus SQLite.
@@ -115,6 +134,10 @@ class AgentHistoryEngine:
                 completed_at=record.completed_at,
                 error=record.error,
                 report_chars=record.report_chars,
+                cost_usd=record.cost_usd,
+                input_tokens=record.input_tokens,
+                output_tokens=record.output_tokens,
+                prompt_hash=record.prompt_hash,
             ),
             event_type="complete",
             patch_run_id=record.run_id,
@@ -157,6 +180,10 @@ class AgentHistoryEngine:
         error: Optional[str],
         report_chars: Optional[int],
         comment_action: Optional[str],
+        cost_usd: Optional[float] = None,
+        input_tokens: Optional[int] = None,
+        output_tokens: Optional[int] = None,
+        prompt_hash: Optional[str] = None,
     ) -> None:
         try:
             from agent_monitoring import db
@@ -164,7 +191,10 @@ class AgentHistoryEngine:
             conn = db.get_connection(self.sqlite_path)
             try:
                 db.record_run_complete(
-                    conn, run_id, status, error=error, report_chars=report_chars, comment_action=comment_action
+                    conn, run_id, status, error=error, report_chars=report_chars,
+                    comment_action=comment_action, cost_usd=cost_usd,
+                    input_tokens=input_tokens, output_tokens=output_tokens,
+                    prompt_hash=prompt_hash,
                 )
             finally:
                 conn.close()

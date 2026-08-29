@@ -18,6 +18,11 @@
 
 Tenant agents consume **tenant constitution**. Platform templates define **structure only** — never client business rules.
 
+> **Vision update 2026-08-29.** "Tenant constitution" is the **hosted product brain** (one per
+> product, many repos subscribe). Platform templates are **our process** and never go into customer
+> git. A thin per-repo file in git is not this table's tenant constitution —
+> [knowledge-placement.md](../knowledge-placement.md). Org-wide tenant knowledge is deferred. Not built.
+
 ## What to build
 
 ### Core capabilities

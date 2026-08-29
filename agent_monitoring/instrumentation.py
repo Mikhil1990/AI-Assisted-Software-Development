@@ -56,7 +56,19 @@ def finish_run_record(
     tolerance as the underlying JSONL/SQLite dual-write.
     """
     engine = AgentHistoryEngine(storage_path=storage_path, sqlite_path=sqlite_path)
-    engine.complete_run(run_id, status=status, report=report, error=error, comment_action=comment_action)
+    engine.complete_run(
+        run_id,
+        status=status,
+        report=report,
+        error=error,
+        comment_action=comment_action,
+        # phase-b/11 (P6): LLM usage totals + effective-prompt hash accumulated on the
+        # ContextBus during the run. All Optional — None when nothing supplied a value.
+        cost_usd=context.llm_cost_usd,
+        input_tokens=context.llm_input_tokens,
+        output_tokens=context.llm_output_tokens,
+        prompt_hash=context.prompt_hash,
+    )
 
     try:
         from agent_monitoring import db

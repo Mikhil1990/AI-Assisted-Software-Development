@@ -178,3 +178,183 @@ transited the chat in plaintext → **rotate it in Auth0 and re-set the KV secre
 **Next:** phase-b/13 is done. Per CLAUDE.md §2.4, next `agent-context` work is phase-d/09 (unit P5,
 Mode A — context memory) or phase-b/11 (unit P6 — native-run cost/token capture, which this spec
 deliberately left out).
+
+---
+
+## 2026-08-29 — Unit P6 (phase-b/11) decisions closed — Mode A session
+
+Closed every decision for **unit P6 — cost, token & prompt-version telemetry**. Wrote
+[ADR 0046](../decisions/0046-cost-and-prompt-version-telemetry-what-v1-captures-and-its-deliberate-gaps.md)
+(product-shape) and an 11-row **Verified Decisions** table + **Start here** + **Review Notes** in
+[phase-b/11/spec-plan.md](../constitution/specs/phase-b/11-cost-and-prompt-telemetry/spec-plan.md);
+Status flipped ❌ deferred → *decisions closed 2026-08-29; ready to schedule (Mode B)*. Wrote three
+task files (`tasks/01`–`03`).
+
+**Decisions (user answered 4 forks):**
+- **Q1 engine coverage → Option A.** SDK-engine: real cost + tokens. Legacy-engine: tokens only,
+  `cost_usd` null (no rate table — deliberate gap). Native: both null; `POST /api/runs` gains optional
+  passthrough fields for a future mechanism. All nulls recorded as intentional in the ADR.
+- **Q2 seam → side-channel `client.last_usage`.** `call() -> str` unchanged (K1 seam, ADR-covered).
+  Multi-call runs accumulate onto the `ContextBus`.
+- **Q3 prompt stamp → one hash/run, primary agent, effective prompt, hash-only.** `sha256:`+16 hex over
+  resolved system.md (+detection-mode block) + resolved user template. Last-writer-wins; primary agent
+  runs last, no action→agent map. No prompt registry (later unit).
+- **Q4 UI → per-run detail + dashboard aggregate.** `RunDetail.tsx` cost/tokens/hash; `GET /api/stats`
+  `total_cost_usd` (NULLs skipped) surfaced on the Activity view.
+- **Confirmed OUT:** Evaluation Engine (scope item 6), Fireworks-vs-Claude side-by-side (item 7) —
+  triggers kept.
+
+**Task order:** 01 schema + record plumbing (columns, `LLMUsage`, `ContextBus` fields, Alembic `0015`,
+`finish_run_record` wiring) → 02 capture at the engines (SDK `ResultMessage`, legacy `usage` block,
+`effective_prompt_hash` into the 5 primary agents) → 03 surfaces (native passthrough, stats aggregate,
+run-detail UI). Baseline to record at task 01: ≈ **137 passed** (phase-b/10 unit S1 closed there).
+
+**Files:** `docs/decisions/0046-*.md` (new); `docs/constitution/specs/phase-b/11-cost-and-prompt-telemetry/`
+(`spec-plan.md`, `tasks/01`–`03` new); `docs/status/direction-wedge.md`; `docs/constitution/specs/README.md`
+(phase-b/11 row → 🟡 decisions closed); `docs/roadmap/unit-catalog.md` (P6 entry + status table row);
+this file. The parallel phase-b/10 session had already landed (unit S1 built, `137 passed`) by the time
+these edits ran — no write race. Did **not** touch `CLAUDE.md` §8 (its P6 "Not built" line is fair
+until the unit ships; the S1 line is another session's).
+
+**No code** (Mode A / N17). No `decisions-required.md` register exists for phase-b, so no counts to
+update.
+
+**Next `agent-context` work:** phase-b/11 is now Mode B (buildable). Or phase-d/09 (unit P5, Mode A —
+context memory).
+
+## 2026-08-29 — Unit D1 (phase-d/10) decisions closed — Mode A session
+
+Closed every decision for **D1 — the baseline object and the `Section` entity**. Wrote
+[ADR 0047](../decisions/0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md),
+created spec [phase-d/10](../constitution/specs/phase-d/10-baseline-object-and-section-entity/spec-plan.md)
+(`spec-plan.md` + `tasks/01`–`02`, Verified Decisions D1–D8). Full rationale in
+[direction-wedge.md](direction-wedge.md) 2026-08-29 entry; the context-stream-relevant parts:
+
+- **Baseline sections are a new context source with a stored, versioned identity** — separate from
+  `codebase-map.json` (code graph) and the Phase C docs bridge. `baseline_sections` holds derived
+  arc42 prose per section, hosted-side, `observed` until a human signs.
+- **Derivation runs in the runtime, not hosted-side** (ADR 0015). New `agent-cli report-baseline`
+  reports section text to `POST /api/baseline/sections` (PAT-auth, fail-open spool) — sibling of
+  phase-b/13's `report-run`. The agents whose output is captured: Product Understanding (01/03/12),
+  Change Impact + Incident Learning (11), Feature Build evidence (10). **They are not invoked
+  differently** — this captures existing output.
+- **The version-bump rule is a pure content hash** — no LLM "is this material?" judgement on the
+  signature trust path (ADR 0006 / ADR 0035). Normalization of section text must be deterministic or
+  the hash churns; `tasks/01` pins and tests it.
+- **No `LLMClient` seam change.** Derivation uses the agents as they are; the new surface is store +
+  API + CLI subcommand.
+- **Coverage is deliberately partial** — 5 sections max today, 3 straight after onboarding (11/10
+  need a PR). Seven sections have no drafting agent and get no row. A future drafting agent for
+  02/04/05/06/07/08/09 is what extends coverage.
+
+**No code** (Mode A / N17). No `decisions-required.md` register for this new spec — its Decisions
+Required table ships resolved. `specs/README.md`, `unit-catalog.md` (spec-mapping + D1 entry),
+`direction-wedge.md`, ADR 0034 (forward-pointer) all updated.
+
+**Next `agent-context` work:** phase-d/10 is now Mode B (start `tasks/01` — schema + ingest +
+onboarding derivation, local VS Code only). Or phase-b/11 Mode B, or phase-d/09 Mode A.
+
+## 2026-08-29 — Unit S2 decisions closed — Mode A session
+
+Checked S2's build status first (per CLAUDE.md §2.1): no spec directory existed, so this ran as a
+Mode A session rather than the Mode B implementation the user initially asked for. Closed all four of
+S2's decisions and wrote spec
+[phase-b/14](../constitution/specs/phase-b/14-per-person-approval-queue/spec-plan.md) (`spec-plan.md` +
+one task file, `tasks/01`, Verified Decisions VD1–VD4). No new ADR — every call was
+implementation-shaped against ADR 0035 (requires `assigned_to`) and ADR 0040 (scopes S2 to dossiers),
+not a new product-shape decision.
+
+- Two questions asked of the user and answered (both took the recommended, narrower option): (1)
+  `?assigned_to=` supports only the literal `"me"`, not an arbitrary user id — no admin/oversight view
+  in this unit; (2) no SPA change — API/store only.
+- Traced the actual write sites by reading code rather than assuming: `feature_scope`/`feature_spec`
+  gates are created together in `agent_core/cli.py::_open_dossier_scope_and_spec_gates`; `test_coverage`
+  is created separately, also in `agent_core/cli.py`; the claim endpoint
+  (`agent_monitoring/api.py::api_claim_dossier_persona`) already writes `dossiers.claims_json` and is
+  where the backfill side-effect attaches. This is what let the task file cite real call sites instead
+  of a vague "wherever gates are created."
+- Full rationale in [direction-wedge.md](direction-wedge.md) 2026-08-29 entry.
+
+**No code** (Mode A / N17). `specs/README.md` (new row 14), `unit-catalog.md` (S2 entry + "no existing
+spec" list), `direction-wedge.md` updated. `docs/product/approval-model.md`'s "What the schema does not
+have" table still lists `assigned_to` as missing — correctly, since it isn't built yet; task 01 strikes
+it when the column ships.
+
+**Next `agent-context` work:** phase-b/14 `tasks/01` is now Mode B (buildable — local VS Code only:
+touches `agent_monitoring/` and `agent_core/`). Or phase-b/11 Mode B, or phase-d/10 `tasks/01` Mode B,
+or phase-d/09 Mode A.
+
+---
+
+## 2026-08-29 — phase-b/14 `tasks/01` built (unit S2, Mode B)
+
+`approvals.assigned_to` and the per-person queue filter shipped in one session. **Test baseline
+137 → 140 passed** (`uv sync --extra dev --extra monitoring && uv run pytest`).
+
+- **Migration `0015_approvals_assigned_to`** — plain additive nullable `ADD COLUMN` on both dialects,
+  `down_revision = "0014_org_member_roles"`, `downgrade` drops via `batch_alter_table`. Verified:
+  fresh `init_db` → column present, head `0015_approvals_assigned_to`; `downgrade -1` removes it;
+  `upgrade head` restores it.
+- **Store (both backends, mirrored — ADR 0007):** `create_approval` gained `assigned_to: Optional[str]
+  = None` (included in the INSERT). New `set_pending_approvals_assignee(conn, org_id, run_id, persona,
+  user_id)` — `UPDATE approvals SET assigned_to=? WHERE tenant_id=? AND run_id=? AND persona=? AND
+  status='pending'`. `list_approvals` gained an optional `assigned_to` filter (dynamic WHERE-clause
+  build). `db.py` re-exports `set_pending_approvals_assignee` in both backend blocks. The other three
+  `create_*_approval` helpers were left untouched (VD1 — no persona; NULL is the column default).
+- **Write path — 4 call sites** resolve the persona's existing claim from `dossiers.claims_json`:
+  `agent_core/cli.py::_open_dossier_scope_and_spec_gates` (new `_dossier_claims` helper) for
+  `feature_scope`/`feature_spec`; the standalone `test_coverage` create in `cli.py` (`qa_test_owner`);
+  and `agent_monitoring/api.py::_maybe_open_closing_gate` (the closing `feature_scope` gate).
+- **Backfill:** `api_claim_dossier_persona` calls `set_pending_approvals_assignee` after
+  `update_dossier_claims`, guarded by `if dossier["primary_run_id"]`. Only pending rows change
+  (Review Note 4).
+- **Read:** `api_list_approvals` gained `assigned_to: Optional[str] = None`; `"me"` → `identity.user_id`,
+  any other value ignored (permissive param, no 422 — VD3).
+- **Tests (K7 — user chose "core subset"):** 3 new store-level tests in `tests/agent_monitoring/test_db.py`
+  — two-user filter isolation, backfill-only-matching-pending-rows, resolved-row-untouched.
+- **API walk-through** (scratch script, not committed): two real users claim different personas on one
+  dossier; `GET /api/approvals?assigned_to=me` returns disjoint single-row results; the non-dossier
+  `code_correction_pr` row stays `assigned_to=null` and out of both filtered views; a junk
+  `?assigned_to=<id>` value falls back to unfiltered. All asserts pass.
+
+**Docs reconciled:** `map/04-data-contracts.md` (`approvals` column), `map/05-surface-map.md` (query
+param), `docs/product/approval-model.md` (struck `assigned_to` from "What the schema does not have",
+added schema-table row), `docs/architecture/05-building-block-view.md` (`api.py` row), spec Status
+line, `specs/README.md` row 14, `unit-catalog.md` S2. **Migration-number bump:** phase-b/14 took
+`0015`, so `phase-b/11`'s unbuilt plan was rebased to `0016` and `phase-d/10`'s to `0017` (both are
+defensively written to re-check `alembic heads` at build time).
+
+**Not verified:** Postgres (no live PG in this env — `set_pending_approvals_assignee` / `list_approvals`
+mirror the SQLite SQL exactly and the migration uses backend-neutral `op.add_column`). Running-browser
+SPA — N/A, VD4 (no SPA change).
+
+**Next `agent-context` work:** phase-b/11 Mode B (`tasks/01`, now `0016`), or phase-d/10 `tasks/01`
+Mode B (now `0017`), or phase-d/09 Mode A.
+
+---
+
+## 2026-08-29 — phase-b/11 `tasks/01` built (unit P6, Mode B) — schema + record plumbing
+
+Cost/token/prompt-version telemetry, step 1 of 3. **Additive nullable columns only — no capture yet**
+(task 02 populates them). Full detail: `phase-b-implementation-log.md` entry of the same date.
+
+- **Schema:** migration `0016_run_cost_and_prompt_telemetry` — `runs.cost_usd` (`Float`),
+  `input_tokens`/`output_tokens` (`Integer`), `prompt_hash` (`String`), all `nullable=True`, no default,
+  no backfill. `down_revision = 0015`.
+- **`LLMUsage`** value object + `last_usage: Optional[LLMUsage]` attr on the `LLMClient` protocol and both
+  concrete clients (set to `None` — task 02 populates).
+- **`ContextBus`** gains `llm_cost_usd`/`llm_input_tokens`/`llm_output_tokens`/`prompt_hash` +
+  `accumulate_llm_usage()` (per-field null-safe sum).
+- **Record path:** `record_run_complete` (both backends), `AgentHistoryEngine.complete_run`,
+  `_write_sqlite_complete`, `record_run_start` INSERTs, `record_terminal_run` and
+  `instrumentation.finish_run_record` all thread the 4 values from the `ContextBus` totals.
+- **Cross-unit fix:** an untracked `0017_baseline_sections` (D1 WIP) had `down_revision = 0015`, creating
+  two heads once `0016` also chained off `0015`. Rebased `0017` onto `0016` (one line) — exactly what
+  phase-d/10 `tasks/01` plans. Chain is now linear `0015 → 0016 → 0017`.
+- **Verified:** `PRAGMA` shows 4 cols; alembic `downgrade -1 ×2 / upgrade head` clean; 4 fields round-trip
+  `record_run_complete → get_run`; omitted params → `NULL` not `0`; `accumulate_llm_usage` sums + survives
+  `to_json`/`from_json`. `uv run pytest` **140 → 140** (no new tests — user declined K7).
+- **Not verified:** Postgres (no live PG; SQL mirrored exactly, migration backend-neutral).
+- **Docs reconciled:** `map/04-data-contracts.md`, `docs/architecture/08-crosscutting-concepts.md`.
+
+**Next `agent-context` work:** phase-b/11 `tasks/02` (capture at the engines), then `tasks/03` (surfaces).

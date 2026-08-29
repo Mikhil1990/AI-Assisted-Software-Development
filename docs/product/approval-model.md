@@ -31,6 +31,7 @@ a resume*, not *a checkbox after the fact*.
 | `resolved_at` | TEXT | | |
 | `resolved_by` | TEXT | *Who* resolved it (added revision `0005`, phase-d/03 D6) | Free text or a `users.id` — no hard FK |
 | `persona` | TEXT | *Which persona this gate is for* (added revision `0007`, [ADR 0022](../decisions/0022-feature-dossier-ratification-narrows-r3-for-onboarding-first-run.md)) | `NULL` except on `code_correction_pr` (`tech_lead`) and the three dossier gate types below |
+| `assigned_to` | TEXT | *Which person this gate is assigned to* (added revision `0015`, [phase-b/14](../constitution/specs/phase-b/14-per-person-approval-queue/spec-plan.md) unit S2 / [ADR 0035](../decisions/0035-only-human-decisions-ratify-each-persona-has-a-decision-queue.md)) — resolved from `dossiers.claims_json`, backfilled on claim | `NULL` except on `feature_scope`/`feature_spec`/`test_coverage`; `GET /api/approvals?assigned_to=me` filters on it |
 
 ### What the schema does not have
 
@@ -39,7 +40,6 @@ database:
 
 | Missing field | Consequence today | Needed for |
 |---|---|---|
-| **`assigned_to`** | Nothing can render "your inbox" — there is only one global queue | Per-persona views |
 | **`expires_at`** | An approval can sit pending forever with no escalation | Notification SLA (Q26) |
 | **`payload` / `thread`** | Only patches have structured data; a spec, question, or UI diff has nowhere to live | Rows 1–6 |
 | **`supersedes`** | A revised patch cannot be linked to the one it replaces | Iteration after reject |
@@ -135,7 +135,9 @@ the same problem asked of an approval queue that #16 asks of a document graph �
 answer, not two.** Likewise, the "What the schema does not have" table above (`persona`, `decided_by`,
 `assigned_to`, `expires_at`, `payload`/`thread`, `supersedes`) is, field for field, what the long-term
 model in [vision/spec-ontology.md](../vision/spec-ontology.md) needs — arrived at here from below, by
-building the inbox and hitting its limits.
+building the inbox and hitting its limits. (`assigned_to` was the first of these to land — revision
+`0015`, [phase-b/14](../constitution/specs/phase-b/14-per-person-approval-queue/spec-plan.md), scoped
+to the three dossier gate types.)
 
 Question 6 is the one most likely to invalidate the current design: the model in
 [hitl-decision-model.md](hitl-decision-model.md) is drawn as a serial chain, and no journey in

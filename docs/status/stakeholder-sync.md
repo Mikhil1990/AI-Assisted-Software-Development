@@ -287,3 +287,59 @@ SPA hiding are tasks 02–03.
 config-mutation routes, add `PUT /api/orgs/{id}/members/{user_id}` with the last-admin `409` guard
 (`db.set_org_role` / `db.count_org_admins`, both backends), and `role` on the members list. Record
 baseline 132 passed.
+
+### Unit S1 task 02 — admin enforced on org-config routes (built 2026-08-29)
+
+`phase-b/10/tasks/02` is done. The org `admin` role now **does something**: a non-admin member gets
+`403` on the six org-configuration mutations — inviting people, renaming the org, and connecting /
+removing / onboarding / re-indexing a repo. An admin gets `200`. Everything else — every read, and
+resolving or rejecting an approval — stays open to any member (that boundary is unit S3's to decide,
+not this one's).
+
+New endpoint `PUT /api/orgs/{id}/members/{user_id}` lets an admin promote or demote a member. The
+**last admin is protected**: demoting the only admin returns `409`, so an org can't lock itself out.
+An admin may step down once a second admin exists.
+
+- Tests: 132 → **136 passed** (4 new boundary tests with real PATs; K7 — user chose "core boundary
+  only").
+- Route method note: `api_update_org` is `PATCH /api/orgs/{id}` in code (the spec prose says `PUT`);
+  method left unchanged, only the auth guard swapped.
+- Postgres path not run here (no local Postgres); mirrors the existing dual-backend style.
+- Full detail + eval-criteria signals: `status/phase-b-implementation-log.md` 2026-08-29 task-02 entry.
+
+**Docs reconciled:** `constitution/product/map/05-surface-map.md` (admin boundary + the new route),
+`constitution/product/map/04-data-contracts.md` (member-row `role` + PUT contract),
+`architecture/05-building-block-view.md` (`_require_org_admin` in the `api.py` whitebox),
+`status/phase-b-implementation-log.md`, this ledger.
+
+**Next session for S1:** `phase-b/10/tasks/03` — `/me` gains the caller's `role`, the SPA hides the
+admin-only controls for a non-admin, then flip the spec Status line and the `specs/README.md` /
+`unit-catalog.md` / `CLAUDE.md §8` rows. Record baseline 136 passed.
+
+### Unit S1 task 03 — `/me` role field + SPA gating (built 2026-08-29) · **UNIT S1 COMPLETE**
+
+`phase-b/10/tasks/03` is done, and with it the whole spec (all three tasks). `GET /api/me` — and the
+org-switcher's response — now tell the SPA the caller's role **in the org they're currently looking
+at** (admin of one org, plain member of another: the field flips when you switch). The `orgs[]` list
+each carries its own role too.
+
+The dashboard now hides what a non-admin can't use: the "Invite a teammate" form, the connect /
+disconnect / onboard / re-index repo controls, and the org-rename field. A member still sees the
+members list and the repo list, read-only, and can still open a Dossier. This is cosmetic polish —
+the real lock is server-side (task 02); a member who somehow reached the endpoint still gets `403`.
+No promote/demote UI was added — that's unit S3's call (VD5).
+
+- Tests: 136 → **137 passed** (one new test: same user is admin in org A / member in org B, assert
+  `/me` role reflects the current org). Frontend `tsc --noEmit` + `npm run build` both clean.
+- The cookie switch-org response is covered by construction (shared `_me_payload`), not by an
+  integration test — no switch-org test harness exists. Noted in the implementation log.
+- Full detail + eval-criteria signals: `status/phase-b-implementation-log.md` 2026-08-29 task-03 entry.
+
+**Docs reconciled:** `constitution/product/map/05-surface-map.md`,
+`constitution/product/map/04-data-contracts.md`, `architecture/05-building-block-view.md`,
+`constitution/specs/phase-b/10-governance-and-rbac/spec-plan.md` (Status → built; all Success Criteria
+ticked), `constitution/specs/README.md` row 10, `roadmap/unit-catalog.md` (S1 section + track-S
+table), `CLAUDE.md §8`, `status/phase-b-implementation-log.md`, this ledger.
+
+**Where S1's chain goes next:** S3 (per-feature persona-slot assignment) needs a Mode A decision
+session; S2 (`assigned_to` + per-person decision queue) is independently startable now.

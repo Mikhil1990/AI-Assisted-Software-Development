@@ -2,7 +2,7 @@
 
 **Unit:** [S1 — Roles & admin](../../../../roadmap/unit-catalog.md#s1--roles--admin) · **Track S — Stakeholder graph** · **Stream:** `stakeholder-sync`
 **Phase:** B — Agent Monitoring + Human Platform
-**Status:** **decisions closed 2026-08-29; ready to schedule (Mode B).** Scope is unit **S1 only** —
+**Status:** **built 2026-08-29** (all three tasks; `137 passed`). Scope is unit **S1 only** —
 the org **admin role** and its enforcement. Items 3–8 of Planned Scope (routing, SLA, escalation,
 extra notification channels, supervision console) **stay deferred** with their stated trigger.
 **Implements:** [ADR 0045](../../../../decisions/0045-the-org-admin-role-gates-configuration-and-is-the-first-substitute-approver.md)
@@ -48,6 +48,9 @@ Do not re-open them. In particular:
 | [01 — role column, migration, backfill, helpers](tasks/01-role-column-and-helpers.md) | `org_members.role` exists (`admin`\|`member`, `NOT NULL DEFAULT 'member'`, `CHECK`); migration `0014` backfills the earliest member of each org to `admin`; `db.get_org_role` and `api._require_org_admin` exist and are unit-tested; no route uses them yet. `uv run pytest` green at/above baseline. | `stakeholder-sync` |
 | [02 — enforce admin on config-mutation routes](tasks/02-enforce-admin-on-config-routes.md) | `POST /api/orgs/{id}/invites`, the repo-connection routes, `PUT /api/orgs/{id}`, and the new `PUT /api/orgs/{id}/members/{user_id}` all `403` a non-admin and `200`/`204` an admin. Last-admin demotion → `409`. Reads and approval actions unchanged. | `stakeholder-sync` |
 | [03 — `/me` role field + minimal SPA gating](tasks/03-me-role-and-spa-gating.md) | `GET /api/me` and the switch-org response carry `role`; the SPA hides invite / repo-admin / rename controls for a non-admin. `claude plugin validate` N/A; frontend typecheck/build passes. | `stakeholder-sync` |
+
+**All three tasks are built (2026-08-29)** — see `docs/status/phase-b-implementation-log.md`. Task 01
+= commit `ad63987`; tasks 02–03 landed together. Nothing below is open work.
 
 **Do task 01 first and verify it in isolation** — the column, migration and helpers are testable with
 `pytest` and `alembic upgrade head` before any route changes. 02 depends on 01; 03 depends on 02.
@@ -270,17 +273,17 @@ Kept for the record; every row struck.
 
 ## Success Criteria
 
-- [ ] `alembic upgrade head` on a DB with a two-member org sets the earlier member to `role='admin'`, the other to `'member'`
-- [ ] `agent_monitoring.db.get_org_role` returns `'admin'` / `'member'` / `None` correctly for member, non-member, absent-org
-- [ ] A non-admin member's PAT gets `403` on `POST /api/orgs/{id}/invites`; an admin's PAT gets `200`
-- [ ] The same `403` / `200` split on `PUT /api/orgs/{id}` and the repo-connection routes
-- [ ] `GET /api/runs`, `GET /api/orgs/{id}/members`, and `POST /api/approvals/{id}/approve` still succeed for a non-admin member (VD3 — not regressed)
-- [ ] `PUT /api/orgs/{id}/members/{user_id}` `{role:"admin"}` by an admin → `200`; by a member → `403`; demoting the sole admin → `409`; unknown role → `422`
-- [ ] `GET /api/me` returns `role` = the caller's role in `org_id`; after `switch-org` to an org where they are a member, `role` is `"member"`
-- [ ] The SPA hides the invite / repo-admin / rename controls when `me.role !== "admin"`; the frontend build/typecheck passes
-- [ ] `map/05-surface-map.md` and `map/04-data-contracts.md` reflect the new route, the admin-gating, and the `role` fields
-- [ ] `uv run pytest` passes at ≥ the recorded baseline + the new tests
-- [ ] `platform_roles` has no new reads or writes (`grep -rn platform_roles agent_monitoring/` unchanged from baseline)
+- [x] `alembic upgrade head` on a DB with a two-member org sets the earlier member to `role='admin'`, the other to `'member'`
+- [x] `agent_monitoring.db.get_org_role` returns `'admin'` / `'member'` / `None` correctly for member, non-member, absent-org
+- [x] A non-admin member's PAT gets `403` on `POST /api/orgs/{id}/invites`; an admin's PAT gets `200`
+- [x] The same `403` / `200` split on `PUT /api/orgs/{id}` and the repo-connection routes
+- [x] `GET /api/runs`, `GET /api/orgs/{id}/members`, and `POST /api/approvals/{id}/approve` still succeed for a non-admin member (VD3 — not regressed)
+- [x] `PUT /api/orgs/{id}/members/{user_id}` `{role:"admin"}` by an admin → `200`; by a member → `403`; demoting the sole admin → `409`; unknown role → `422`
+- [x] `GET /api/me` returns `role` = the caller's role in `org_id`; after `switch-org` to an org where they are a member, `role` is `"member"`
+- [x] The SPA hides the invite / repo-admin / rename controls when `me.role !== "admin"`; the frontend build/typecheck passes
+- [x] `map/05-surface-map.md` and `map/04-data-contracts.md` reflect the new route, the admin-gating, and the `role` fields
+- [x] `uv run pytest` passes at ≥ the recorded baseline + the new tests
+- [x] `platform_roles` has no new reads or writes (`grep -rn platform_roles agent_monitoring/` unchanged from baseline)
 
 ---
 

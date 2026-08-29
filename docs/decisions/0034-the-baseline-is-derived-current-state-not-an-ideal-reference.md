@@ -56,6 +56,14 @@ Consequences of that framing, stated so they are not re-litigated:
 
 ## Deliberately not decided — and one of these is load-bearing
 
+> **Closed 2026-08-29 by [ADR 0047](0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md)**
+> (unit D1 / spec [phase-d/10](../constitution/specs/phase-d/10-baseline-object-and-section-entity/spec-plan.md)):
+> (1) ratification is **section-by-section, on demand**, never forced by derivation — building on
+> [ADR 0035](0035-only-human-decisions-ratify-each-persona-has-a-decision-queue.md); (2) "material
+> change" is **a normalized-text content-hash delta** — no semantic threshold, no agent judgement;
+> (3) the baseline **is** stored hosted-side, per section, as derived arc42 prose written only via a
+> runtime→backend ingest call, with a review-note guard against pasted source.
+
 1. **When, and by whom, is a derived baseline ratified?** This is the sharp one.
    [spec-ontology.md](../vision/spec-ontology.md) defines **stale** as *"still ratified, but against a
    version that no longer holds"* — staleness only has meaning relative to something a human signed. If

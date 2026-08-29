@@ -102,6 +102,11 @@ direction if answered differently, not a general risk list.
    project across sessions, separate from its code graph) is a concrete, working pattern
    for closing this gap, not just aspirational prose. Cost/implementation sizing of this
    is deliberately not assessed here yet — noted as a pattern to weigh, not a build decision.
+   **Vision update 2026-08-29:** the *target* for that evolving constitution is no longer "a git file
+   per repo." [knowledge-placement.md](knowledge-placement.md) places Product Understanding as **one
+   hosted object per product** (many repos subscribe; none own a copy). The "nothing updates it from
+   agent activity" gap is unchanged; only where the living copy is *supposed* to sit has moved.
+   Not an ADR — `decisions/` left drifting until the current implementation set completes.
 
 ### From the 2026-08-12 session (docs graph, connectors, native rewrite)
 
@@ -353,3 +358,17 @@ not how a screen behaves, and no spec can settle them alone:
     intent before any product exists. Consequence: units **S2**, **S3** and **P3** in
     [unit-catalog.md](../roadmap/unit-catalog.md) are dossier-scoped, and the vision section is a new
     unit (**D5**) that no existing spec covers.
+
+### From the 2026-08-29 session (knowledge placement — vision only)
+
+Framing in [knowledge-placement.md](knowledge-placement.md). **Not an ADR.** Other folders left
+drifting on purpose.
+
+23. **When a customer leaves, do they get a dump of their product docs?** The hosted product brain
+    (pile B) is their story; our process (pile A) is not. Repo thin files they already have in git.
+    Export vs retain is commercial and trust, and it was not closed in the session that wrote the
+    placement file.
+24. **What is the stakeholder phone?** Same hosted SPA on a small screen; a first-party native app;
+    or an existing coding-tool mobile client (Claude/Cursor) talking to our API. ADR 0029 is
+    operator sessions on *this* repo, not a customer product surface. Unanswered; a phone is named
+    only as a later viewport onto the decision queue, not as a second product.

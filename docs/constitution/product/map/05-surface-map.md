@@ -19,6 +19,7 @@ reaches, so a surface question never needs a grep.
 | **`plan-context`** | `cmd_plan_context` | ❌ | JSON | **skills `feature-planning`, `feature-build`** |
 | **`apply-patch`** | `cmd_apply_patch` | ❌ | branch + test run | **skills `code-correction`, `feature-build`** |
 | **`report-run`** | `cmd_report_run` → `agent_core.hosted_client.post_run` | ❌ | `POST /api/runs` (hosted); `~/.agent-platform/spool/runs.jsonl` on failure | **skills `change-impact`, `code-correction`, `feature-build`, `incident-learning`** (phase-b/13). Reads `AGENT_PLATFORM_API_URL` + `AGENT_PLATFORM_PAT`; both unset ⇒ spool silently. Fail-open: only a usage error exits non-zero. Flushes the spool oldest-first at the start of every call; `--flush-only` for manual recovery |
+| **`report-baseline`** | `cmd_report_baseline` → `agent_core.hosted_client.post_baseline_section` | ❌ | `POST /api/baseline/sections` (hosted); `~/.agent-platform/spool/baseline.jsonl` on failure | unit D1 / [ADR 0047](../../../decisions/0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md). One derived arc42 section per call (`--repo-connection-id`, `--arc42-section`, `--text`/`--text-file`, `--produced-by`). Same fail-open + spool + `--flush-only` discipline as `report-run` (separate spool file, separate flusher). **No caller wired yet** — the onboarding/dossier derivation step is deferred pending a Mode A decision on how an agent produces arc42 section prose |
 | `sync-docs` | `cmd_sync_docs` | ❌ | local markdown from Confluence/Notion | F13 |
 | `index-docs` | `cmd_index_docs` | ❌ | `.agent-docs-bridge.db` | F12, Stop hook |
 | `materialize-session-digests` | `cmd_materialize_session_digests` | ❌ | `<repo>/session-digests/*.md` + `.agent-docs-bridge.db` | F12, phase-d/09 |
@@ -44,6 +45,7 @@ Common flags on the diff-taking commands: `--repo-path`, `--local`, `--base`, `-
 |---|---|---|
 | `GET /api/runs` | `db.list_runs(tenant_id, status, limit, offset)` | filters + paging |
 | `POST /api/runs` | `AgentHistoryEngine.record_terminal_run` (+ `db.save_context_snapshot`) | bearer PAT; ingest an already-completed **native-skill** run (phase-b/13, ADR 0044). `initiated_by`/`tenant_id`/`deployment_model="native"` stamped server-side from the `Identity`, never the body. Terminal `status` only (`succeeded`/`failed`/`pending_approval`) — `422` for `running`. `201 {run_id}` |
+| `POST /api/baseline/sections` | `db.upsert_baseline_section` | bearer PAT; ingest one derived arc42 **baseline section** (unit D1, [ADR 0047](../../../decisions/0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md)). `tenant_id` from the `Identity`; `404` if the named `repo_connection_id` is not the caller's. Idempotent on `sha256(normalize(text))` — same text twice → one row, unchanged `version`; changed text → `version+1`, still `observed`. `201 {arc42_section, version, status}` |
 | `GET /api/runs/{run_id}` | `db.get_run` | 404 if missing |
 | `GET /api/runs/{run_id}/context` | `db.get_run` + `db.get_context_snapshot` | returns a whole serialized `ContextBus` + `_stages` |
 | `GET /api/stats` | `db.get_stats` | dashboard tiles |
@@ -60,11 +62,15 @@ Common flags on the diff-taking commands: `--repo-path`, `--local`, `--base`, `-
 | `POST /api/schedules/{schedule_id}/run-now` | `agent_core.orchestrator.enqueue_job` | `202 {job_id}`; does not touch `last_fired_at` — the scheduler loop's own next tick is unaffected |
 | `GET /api/activity` | `db.list_activity(org_id, repo, agent, actor, status, limit, offset)` | phase-d/05 task 01: merges `jobs`+`runs` into one unified-status feed, filtered/paginated in SQL. Consumed by `frontend/src/pages/Activity.tsx` (task 02, session 2a) |
 | `GET /api/activity/stream` | `db.list_activity(org_id, limit=200)` polled every 2.5s | phase-d/05 task 02 step 4 (D2 — SSE): `StreamingResponse` (`text/event-stream`), org-scoped via `get_identity`, poll-and-diff over the same query (no pub/sub exists in this codebase). Emits only rows whose `unified_status` changed since the last tick, keyed by `(kind, id)`. `frontend/src/api.ts::subscribeToActivity` wraps `EventSource` (cookie auth, no header wiring needed); falls back to polling `GET /api/activity` on `onerror`, per the spec's Contracts section |
-| `GET /api/approvals` | `db.list_approvals(status)` | inbox |
+| `GET /api/approvals` | `db.list_approvals(status, assigned_to)` | inbox; `?assigned_to=me` (phase-b/14) filters to the caller's `identity.user_id` — only the literal `"me"` is honored, any other value ignored (permissive param, no 422) |
 | `POST /api/approvals/{id}/approve` | `approve_approval` | patch type → apply+test+PR; PR type → `gh pr merge` |
 | `POST /api/approvals/{id}/reject` | `reject_approval` | `reason` form field **required** |
-| `POST /api/orgs/{org_id}/repos/{repo_id}/onboard` | `db.create_job(action="onboard-repo", ...)` | phase-d/06 task 01 — enqueues `agent-cli onboard-repo`, first-run onboarding |
-| `POST /api/orgs/{org_id}/repos/{repo_id}/reindex` | `_enqueue_reindex_job` (same job as `/onboard`) | phase-d/06 task 02 Step 8 — the manual half of D6's "re-index on webhook push, plus manual"; the push half is `GitHubWebhookHandler._handle_push` |
+| `POST /api/orgs/{org_id}/invites` | `db.add_org_member` | **admin-only** (phase-b/10 S1) — `_require_org_admin`; `403` for a non-admin member |
+| `PATCH /api/orgs/{org_id}` | `db.update_org_name` | **admin-only** (phase-b/10 S1); org rename |
+| `PUT /api/orgs/{org_id}/members/{user_id}` | `db.get_org_role` + `db.count_org_admins` + `db.set_org_role` | **admin-only** (phase-b/10 S1, VD6). Body `{role: "admin"｜"member"}`. `422` bad role · `404` target not a member · `409` would leave the org with zero admins · `200 {user_id, role}` |
+| `POST /api/orgs/{org_id}/repos` · `DELETE /api/orgs/{org_id}/repos/{repo_id}` | `db.create_repo_connection` / `db.delete_repo_connection` | **admin-only** (phase-b/10 S1) |
+| `POST /api/orgs/{org_id}/repos/{repo_id}/onboard` | `db.create_job(action="onboard-repo", ...)` | phase-d/06 task 01 — enqueues `agent-cli onboard-repo`, first-run onboarding. **admin-only** (phase-b/10 S1) |
+| `POST /api/orgs/{org_id}/repos/{repo_id}/reindex` | `_enqueue_reindex_job` (same job as `/onboard`) | phase-d/06 task 02 Step 8 — the manual half of D6's "re-index on webhook push, plus manual"; the push half is `GitHubWebhookHandler._handle_push`. **admin-only** (phase-b/10 S1) |
 | `GET /api/orgs/{org_id}/repos/{repo_id}/onboarding` | reads `repo_connections.onboarding_state`/`last_push_seen_at`/`last_reindexed_at` | checklist state — per-step status/counts/errors, not all-or-nothing; plus a computed `stale` boolean (Step 9) |
 | `POST /api/orgs/{org_id}/repos/{repo_id}/product-rules` | `db.set_repo_connection_product_rules_override` | `{action: "template"\|"skip"}` — D3, never blocks onboarding |
 | `POST /api/orgs/{org_id}/repos/{repo_id}/dossiers` | `db.create_dossier` + `db.create_job(action="open-dossier", ...)` | phase-d/06 task 02 — enqueues `agent-cli open-dossier`; `{pr_url}` optional (body) |
@@ -76,6 +82,16 @@ Common flags on the diff-taking commands: `--repo-path`, `--local`, `--base`, `-
 | `POST /api/sessions/{id}/close` | `db.close_session` → `session_digest.render_digest` → `db.save_session_digest` → `docs_bridge.materialize_session_digests`+`build_index` | needs `AGENT_REPO_ROOT` (503 otherwise) |
 | `PATCH /api/sessions/{id}/digest` | `db.review_session_digest` → re-runs `materialize_session_digests`+`build_index` | sets `reviewed_by`/`reviewed_at`; D3 — optional, not a gate |
 | `GET /api/files/context?path=…` | `docs_bridge.docs_relevant_to_files` (one retrieval path — no second query) | needs `AGENT_REPO_ROOT`; returns `{digests, docs}` split on the `session-digests/` prefix |
+
+**Org-configuration admin boundary (phase-b/10 unit S1, VD3):** `_require_org_admin` (=
+`_require_org_membership` then a `db.get_org_role == "admin"` check, keeping the `404` absent-org /
+`403` non-member split) gates the six org-config mutation routes above plus
+`PUT /api/orgs/{org_id}/members/{user_id}`. Every `GET`, `POST /api/session/switch-org`, and
+**`POST /api/approvals/{id}/approve｜reject`** stay open to any member — who decides an approval is
+unit S3's call, not S1's. **(task 03)** `GET /api/me` and the `switch-org` response (`_me_payload`)
+expose `role` = the caller's role in the effective org, and `role` on each `orgs[]` entry; the SPA
+gates admin-only controls on it (`Settings.tsx`, `CommandPalette.tsx`) — cosmetic, the routes above
+are the real boundary.
 
 **Error mapping (consistent across both approval routes):** `LookupError` → 404 · `DossierGateForbidden`
 (an unclaimed persona resolving a dossier gate) → 403 · `ValueError` → 409 on approve / 400 on reject

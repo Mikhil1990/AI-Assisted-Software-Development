@@ -2476,3 +2476,90 @@ on it. Phase D (01–09) is fully built and verified end to end. The next tier o
 Phases 2–4's forward specs, still Mode A (undecided) except where already closed by root ADRs — see
 [decisions-required.md](../constitution/specs/phase-d/decisions-required.md) and the phase-2/3/4
 spec directories for what each still needs a decision session on before it has `tasks/`.
+
+---
+
+## 2026-08-29 — phase-d/10 (unit D1), tasks/01 steps 1–5 (schema, hash helper, store, ingest, CLI)
+
+**Session scope:** Mode B against [phase-d/10](../constitution/specs/phase-d/10-baseline-object-and-section-entity/spec-plan.md)
+— the Baseline Object as versioned `Section` rows ([ADR 0047](../decisions/0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md)).
+`tasks/01` is steps 1–5 of the Implementation Plan; **step 6 (the onboarding derive step) was NOT
+done** — see the blocker below. `tasks/02` untouched.
+
+**Test baseline:** `uv run pytest` → **140 passed** (recorded before the first edit; matches
+runbook.md). **After:** **142 passed** — the two tests the spec's Success Criteria name
+(`tests/agent_monitoring/test_baseline_sections.py`: normalization stability, real-change
+detection). No regressions.
+
+**Concurrency note — a second session landed migration `0016` mid-session.** `uv run alembic heads`
+at session start reported `0015_approvals_assigned_to`. Partway through, `0016_run_cost_and_prompt_telemetry.py`
+(phase-b/11 / unit P6, task 01) appeared on disk (untracked, no commit) and this session's `0017`
+was rebased onto it (`down_revision = "0016_run_cost_and_prompt_telemetry"`). `alembic heads` is
+linear and clean at `0017_baseline_sections`. P6's columns are additive-nullable on `runs` and do
+not interact with D1. Flagged for the user — CLAUDE.md §10 says sessions run one at a time.
+
+**Steps completed (1–5):**
+
+- **Step 1 — migration `0017_baseline_sections`** (`agent_monitoring/migrations/versions/0017_baseline_sections.py`).
+  Table columns exactly per spec § Data Changes; `UNIQUE(repo_connection_id, arc42_section)`;
+  indexes `idx_baseline_sections_tenant`, `idx_baseline_sections_repo_connection`; `status` default
+  `'observed'`. `downgrade()` drops both indexes then the table. Backend-neutral `op.*` (template:
+  `0007`). **Verified (SQLite):** `alembic upgrade head` applies it; `downgrade -1` leaves no
+  `baseline%` object; re-`upgrade head` clean. **Postgres NOT verified** — no local PG; ops are
+  dialect-neutral, no branch on `dialect.name`.
+- **Step 2 — `agent_monitoring/baseline_sections.py`** — `normalize_section_text()` (CRLF→LF, strip
+  a leading agent banner, rstrip each line, collapse 3+ blank lines, single trailing newline) and
+  `section_content_hash()` = `"sha256:" + sha256(normalize(...)).hexdigest()`. Importable by both
+  backends and the API. **Verified:** `section_content_hash(t) == …(t+"\n\n") == …("  "+t) ==
+  …(CRLF variant)`; `!= …(t + " …extra")`.
+- **Step 3 — store fns, both backends, both `db.py` import lists:** `upsert_baseline_section(conn,
+  org_id, *, id, repo_connection_id, arc42_section, text, produced_by=None)` — INSERT `version=1
+  status='observed'` when absent; `version+1` + text/hash/produced_by/updated_at when the hash
+  differs (`status` untouched); no-op return when the hash matches. `get_baseline_sections(conn,
+  org_id, repo_connection_id)`, `get_baseline_section(conn, org_id, repo_connection_id,
+  arc42_section)`. `org_id` a required positional (D10). **Verified:** router resolves
+  `db.upsert_baseline_section` / `get_baseline_sections` / `get_baseline_section` under the sqlite
+  backend; `db_postgres` defines all three; both parse. `upsert` twice identical → 1 row `version==1`;
+  changed → `version==2 status='observed'`. `get_baseline_section` with the `org_id` arg dropped →
+  `TypeError`.
+- **Step 4 — `POST /api/baseline/sections`** (`agent_monitoring/api.py`, `BaselineSectionIngestRequest`
+  + `api_ingest_baseline_section`). Same `get_identity` bearer-PAT dependency as `POST /api/runs`;
+  `tenant_id` from the Identity; `404` when `repo_connection_id` is not the caller's. **Verified via
+  a `TestClient` run:** no PAT → `401`; with PAT → `201 {arc42_section, version:1, status:"observed"}`;
+  same body again → `version` still `1`; changed text → `version:2`; unknown connection → `404`.
+- **Step 5 — `agent-cli report-baseline`** (`cmd_report_baseline` + `post_baseline_section` in
+  `agent_core/hosted_client.py`). Sibling of `report-run`: reads `AGENT_PLATFORM_API_URL` +
+  `AGENT_PLATFORM_PAT`; both unset ⇒ spool silently; fail-open to `~/.agent-platform/spool/baseline.jsonl`
+  (separate file + `_flush_baseline_spool`, the smaller change vs. retrofitting the runs flusher);
+  `--flush-only`. The shared spool helpers now take an optional `path` (default `SPOOL_PATH`).
+  **Verified:** unset URL → writes `baseline.jsonl`, exit 0; bad URL → same (fail-open), exit 0.
+
+**Files touched:** `agent_monitoring/migrations/versions/0017_baseline_sections.py` (new),
+`agent_monitoring/baseline_sections.py` (new), `agent_monitoring/db_sqlite.py`,
+`agent_monitoring/db_postgres.py`, `agent_monitoring/db.py`, `agent_monitoring/api.py`,
+`agent_core/hosted_client.py`, `agent_core/cli.py`, `tests/agent_monitoring/test_baseline_sections.py`
+(new). Docs: `docs/constitution/product/map/04-data-contracts.md` (the `baseline_sections`
+contract), `map/05-surface-map.md` (the route + the `report-baseline` subcommand).
+
+**Criteria NOT met / not verified, individually:**
+- Postgres migration (no local PG) — code is dialect-neutral.
+- Every criterion that depends on **step 6** (onboarding writes 3 rows `01/03/12`; re-onboard
+  no-op; edit section 03 → `version 2`; standalone onboard writes no rows) — step 6 is deferred
+  (blocker below).
+
+**Blocker sending step 6 back to Mode A (user decision this session):** `tasks/01` step 6 and the
+spec's *Existing System Fit* both assume "Product Understanding drafts sections 01/03/12" as arc42
+prose. No built agent produces per-section arc42 prose — `ProductUnderstandingAgent.execute` builds a
+structured `ProductUnderstandingContext`, and the dossier flow only flips `sections_json` status
+strings, never content. There is no defined source text for `report-baseline` to ship. The user's
+call: **stop and treat this as a Mode A question** (what is a baseline section's text / how does an
+agent derive arc42 prose per section) — an ADR 0047 amendment or a new decisions-required row —
+before wiring step 6 or any of `tasks/02`. Recorded in `direction-wedge.md` and the spec's Status
+line.
+
+**Exactly where the next session starts:** a **Mode A decision session on phase-d/10** to answer
+"how is a `baseline_sections.text` produced" — the deterministic-derivation contract for arc42
+sections 01/03/12 (and 11/10). Once that closes, `tasks/01` step 6 + `tasks/02` (dossier derivation
+of 11/10, the `section_ratification` gate + guard, read API, SPA) become buildable. The table, the
+hash rule, the store fns, `POST /api/baseline/sections` and `agent-cli report-baseline` are all in
+place and verified; they have no caller yet.
