@@ -7,7 +7,7 @@
 
 ### Specs not finished
 
-5 of 56 specs are not in the `built` state, as declared by each spec-plan's own Status line.
+4 of 56 specs are not in the `built` state, as declared by each spec-plan's own Status line.
 
 | Spec | Unit | State | Detail |
 |---|---|---|---|
@@ -15,7 +15,6 @@
 | [phase-3/03](../constitution/specs/phase-3/03-incident-alert-ingestion/spec-plan.md) | — | ❌ Not built | deferred until a customer needs it — the agent exists, the live trigger does not |
 | [phase-3/04](../constitution/specs/phase-3/04-frontend-error-digest/spec-plan.md) | — | ⏸ On hold | Decision 1 closed 2026-08-24 (hold); decisions 2–6 not yet asked — reopening restarts Mode A at Decision 2. The scheduler half of its blocker was built by phase-4/03; the real-production-traffic half stands |
 | [phase-b/16](../constitution/specs/phase-b/16-publish-runtime-distribution/spec-plan.md) | R2 | 🟡 Partial | Mode B: `tasks/01`+`tasks/02` **built and verified** (manifest `--strict` clean, `license` → `LicenseRef-Proprietary`, private marketplace repo `Mikhil1990/sdlc-agent-loop-marketplace` created + validated, `pyproject.toml` packaging fixed so `git+` install of `agent-platform` produces a working `agent-cli` — verified in a clean no-checkout container, `agent-cli doctor` preflight added, all consumer `uv pip install -e .` prerequisite text rewritten to the pinned Git ref). `tasks/03` **not done** — the real-remote `claude plugin install`, `agent-cli deploy` + one `change-impact` run reaching `GET /api/runs`, and the locked-pair release tag all need the branch/tag pushed (K8) and Claude Code auth in the verification container. [ADR 0052](../decisions/0052-runtime-distribution-is-a-private-org-scoped-marketplace.md) + [ADR 0054](../decisions/0054-connected-orgs-get-read-access-to-the-monorepo-for-runtime-resolution.md) (orgs get monorepo read access — VD8). No migration, no `agent_core` logic change. |
-| [phase-b/17](../constitution/specs/phase-b/17-persona-coverage-fallback/spec-plan.md) | S6 | 🟡 Decisions closed | ready to schedule (Mode B). [ADR 0053](../decisions/0053-persona-auto-coverage-is-a-standing-admin-delegation-attributed-to-the-admin.md) (implements ADR 0038 tier 3). Last link of **S1 → S3 → S6**. `tasks/01`–`03` written. One migration (`0020_dossier_persona_delegations`), one new CLI job (`agent-cli auto-persona-decision`), a new `Dossier.tsx` state. Tier 2 (paid consultant) and third-party delegation **deferred with a record** (ADR 0053 §1). Auto covers the three approvals-backed gates only; sections 11/12 deferred (ADR 0053 §3). |
 
 <!-- END GENERATED: spec-status -->
 

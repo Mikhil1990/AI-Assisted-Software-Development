@@ -5,23 +5,24 @@
 
 ### Entry index — newest first
 
-13 entries, 382 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+14 entries, 421 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-08-30 | [Unit S3 — persona slot assignment per feature (built ) · **UNIT S3 COMPLETE**](#unit-s3-persona-slot-assignment-per-feature-built-2026-08-30-unit-s3-complete) | 372–408 |
-| 2026-08-29 | [Unit S1 task 03 — `/me` role field + SPA gating (built ) · **UNIT S1 COMPLETE**](#unit-s1-task-03-me-role-field-spa-gating-built-2026-08-29-unit-s1-complete) | 344–371 |
-| 2026-08-29 | [Unit S1 task 02 — admin enforced on org-config routes (built )](#unit-s1-task-02-admin-enforced-on-org-config-routes-built-2026-08-29) | 316–343 |
-| 2026-08-29 | [Unit S1 task 01 — role column, migration, helpers (built )](#unit-s1-task-01-role-column-migration-helpers-built-2026-08-29) | 292–315 |
-| 2026-08-29 | [Unit S1 (Roles & admin) — decisions closed ()](#unit-s1-roles-admin-decisions-closed-2026-08-29) | 264–291 |
-| 2026-08-27 | [Assignment, recommendation, and coverage fallback ()](#assignment-recommendation-and-coverage-fallback-2026-08-27) | 239–263 |
-| 2026-08-27 | [Queue display amendment; no new agent ()](#queue-display-amendment-no-new-agent-2026-08-27) | 224–238 |
-| 2026-08-27 | [Ratification anchored, threshold demoted, three clouds; phase re-cut queued ()](#ratification-anchored-threshold-demoted-three-clouds-phase-re-cut-queued-2026-08-27) | 196–223 |
-| 2026-08-27 | [Threshold defined, baseline semantics corrected ()](#threshold-defined-baseline-semantics-corrected-2026-08-27) | 164–195 |
-| 2026-08-27 | [Org connection as the unit, and hosted-only authentication ()](#org-connection-as-the-unit-and-hosted-only-authentication-2026-08-27) | 131–163 |
-| 2026-08-27 | [Two decisions recorded: dossier gating vs. shell rendering, and hosted-app primacy ()](#two-decisions-recorded-dossier-gating-vs-shell-rendering-and-hosted-app-primacy-2026-08-27) | 97–130 |
-| 2026-08-27 | [Vision review — sync audit and doc reconciliation ()](#vision-review-sync-audit-and-doc-reconciliation-2026-08-27) | 47–96 |
-| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 43–46 |
+| 2026-08-30 | [Unit S6 — admin-enabled auto persona coverage (built ) · **UNIT S6 COMPLETE**](#unit-s6-admin-enabled-auto-persona-coverage-built-2026-08-30-unit-s6-complete) | 413–448 |
+| 2026-08-30 | [Unit S3 — persona slot assignment per feature (built ) · **UNIT S3 COMPLETE**](#unit-s3-persona-slot-assignment-per-feature-built-2026-08-30-unit-s3-complete) | 373–412 |
+| 2026-08-29 | [Unit S1 task 03 — `/me` role field + SPA gating (built ) · **UNIT S1 COMPLETE**](#unit-s1-task-03-me-role-field-spa-gating-built-2026-08-29-unit-s1-complete) | 345–372 |
+| 2026-08-29 | [Unit S1 task 02 — admin enforced on org-config routes (built )](#unit-s1-task-02-admin-enforced-on-org-config-routes-built-2026-08-29) | 317–344 |
+| 2026-08-29 | [Unit S1 task 01 — role column, migration, helpers (built )](#unit-s1-task-01-role-column-migration-helpers-built-2026-08-29) | 293–316 |
+| 2026-08-29 | [Unit S1 (Roles & admin) — decisions closed ()](#unit-s1-roles-admin-decisions-closed-2026-08-29) | 265–292 |
+| 2026-08-27 | [Assignment, recommendation, and coverage fallback ()](#assignment-recommendation-and-coverage-fallback-2026-08-27) | 240–264 |
+| 2026-08-27 | [Queue display amendment; no new agent ()](#queue-display-amendment-no-new-agent-2026-08-27) | 225–239 |
+| 2026-08-27 | [Ratification anchored, threshold demoted, three clouds; phase re-cut queued ()](#ratification-anchored-threshold-demoted-three-clouds-phase-re-cut-queued-2026-08-27) | 197–224 |
+| 2026-08-27 | [Threshold defined, baseline semantics corrected ()](#threshold-defined-baseline-semantics-corrected-2026-08-27) | 165–196 |
+| 2026-08-27 | [Org connection as the unit, and hosted-only authentication ()](#org-connection-as-the-unit-and-hosted-only-authentication-2026-08-27) | 132–164 |
+| 2026-08-27 | [Two decisions recorded: dossier gating vs. shell rendering, and hosted-app primacy ()](#two-decisions-recorded-dossier-gating-vs-shell-rendering-and-hosted-app-primacy-2026-08-27) | 98–131 |
+| 2026-08-27 | [Vision review — sync audit and doc reconciliation ()](#vision-review-sync-audit-and-doc-reconciliation-2026-08-27) | 48–97 |
+| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 44–47 |
 
 <!-- END GENERATED: log-index -->
 
@@ -406,3 +407,42 @@ any admin.
 
 **Where S3's chain goes next:** **S6** — persona coverage fallback (paid consultant → admin-enabled
 auto, ADR 0038); needs a slot to be *un*covered, which S3 now provides.
+
+---
+
+## Unit S6 — admin-enabled auto persona coverage (built 2026-08-30) · **UNIT S6 COMPLETE**
+
+**Spec:** [phase-b/17](../constitution/specs/phase-b/17-persona-coverage-fallback/spec-plan.md) ·
+Mode B · all three task files in one session (user's explicit call) · [ADR 0053](../decisions/0053-persona-auto-coverage-is-a-standing-admin-delegation-attributed-to-the-admin.md)
+(implements ADR 0038 tier 3). **This closes the S1 → S3 → S6 chain.**
+
+Tier 3 of the persona coverage fallback: for the three approvals-backed persona gates
+(`feature_scope`/`feature_spec`/`test_coverage`) an org admin can turn a slot to **auto** for one
+Feature Dossier. A background job (`agent-cli auto-persona-decision`) then produces a model
+recommendation and resolves the gate through the same `approve_approval`/`reject_approval` path a
+human uses — attributed to the enabling admin (`resolved_by`), with the recommendation on
+`patch_data`, rendered visibly differently from an individual sign-off. **Fail-closed:** a model
+error leaves the gate pending.
+
+- **One migration** `0020_dossier_persona_delegations` (composite PK `(dossier_id, persona)`;
+  `enabled_by`/`enabled_at`/`model_ref`), both backends, alembic round-trip verified on SQLite.
+- **Routes:** `POST /api/dossiers/{id}/auto-delegations` + `DELETE …/{persona}` (admin-only, CSRF);
+  `GET /api/dossiers/{id}` gains `auto_delegations` (member-open). `422` for `tech_lead`/`domain_expert`.
+- **CLI job** `agent-cli auto-persona-decision` + `cmd_auto_persona_decision`; enqueued on enable
+  (per pending covered gate) and on covered-gate creation under an active delegation.
+- **SPA:** `Dossier.tsx` — admin "Auto" toggle per covered persona; auto state replaces the assignee
+  control; a gate with `patch_data.auto === true` renders "⚙️ Decided by auto — delegated by ‹admin›"
+  + rationale, distinct from "(substitute)". `canAct` unchanged — auto locks no human out.
+- **Tests (K7 — core case, user approved up front):** `147 → 152 passed`. Route matrix + trigger
+  test in `test_org_admin_enforcement.py`; three job tests (approve-as-admin, fail-closed on raise,
+  fail-closed on unparseable) in the new `tests/agent_core/test_auto_persona_decision.py`. Frontend
+  `tsc -b && vite build` clean.
+- **Unverified:** Postgres executed against a live DB (code mirrored); a real LLM provider call
+  (stub only); the in-app two-account walkthrough (needs a live OIDC deployment — same as S3).
+- **Deferred with a record** (ADR 0053 §1): the paid-consultant tier (ADR 0038 tier 2) and
+  third-party delegation — each becomes its own unit when the business case is real.
+
+**Docs reconciled:** `constitution/product/map/{02-module-graph,03-runtime-flows,04-data-contracts,05-surface-map}.md`,
+`product/{personas,approval-model,hitl-decision-model}.md`,
+`constitution/specs/phase-b/17/spec-plan.md` (Status → built), `status/phase-b-implementation-log.md`,
+this ledger. `specs/README.md` / `unit-catalog.md` / `runbook.md` / `CLAUDE.md §8` regenerate on Stop.

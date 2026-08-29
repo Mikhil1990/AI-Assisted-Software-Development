@@ -80,8 +80,10 @@ Common flags on the diff-taking commands: `--repo-path`, `--local`, `--base`, `-
 | `GET /api/orgs/{org_id}/repos/{repo_id}/onboarding` | reads `repo_connections.onboarding_state`/`last_push_seen_at`/`last_reindexed_at` | checklist state — per-step status/counts/errors, not all-or-nothing; plus a computed `stale` boolean (Step 9) |
 | `POST /api/orgs/{org_id}/repos/{repo_id}/product-rules` | `db.set_repo_connection_product_rules_override` | `{action: "template"\|"skip"}` — D3, never blocks onboarding |
 | `POST /api/orgs/{org_id}/repos/{repo_id}/dossiers` | `db.create_dossier` + `db.open_session(dossier_id=…)` + `db.create_job(action="open-dossier", ...)` | phase-d/06 task 02 — enqueues `agent-cli open-dossier`; `{pr_url}` optional (body). phase-d/09 task 03: also opens the session bound 1:1 to this dossier (D7/ADR 0049) |
-| `GET /api/dossiers/{dossier_id}` | `db.get_dossier` + `db.list_approvals` (filtered to the dossier's `primary_run_id`) | sections, claims, and the dossier's own gate approvals |
+| `GET /api/dossiers/{dossier_id}` | `db.get_dossier` + `db.list_approvals` (filtered to the dossier's `primary_run_id`) + `db.list_persona_delegations` | sections, claims, the dossier's own gate approvals, and `auto_delegations` (`{persona: {enabled_by, enabled_at, model_ref}}` — phase-b/17, member-open like `claims`) |
 | `POST /api/dossiers/{dossier_id}/assignments` | `db.update_dossier_claims` + `db.set_pending_approvals_assignee` | phase-b/15 (unit S3, [ADR 0050](../../../decisions/0050-persona-slot-assignment-replaces-self-service-claiming-with-admin-assignment.md)) — **admin-only** (`_require_org_admin`), CSRF. `{persona, user_id}`; `422` bad persona or non-member `user_id`, `404` dossier not the caller's. Reassignment overwrites (`200`, not `409`) and re-backfills the persona's **pending** approvals. Replaces `POST .../claim` (deleted with `DossierClaimRequest` / `claimDossierPersona`). |
+| `POST /api/dossiers/{dossier_id}/auto-delegations` | `db.set_persona_delegation` (+ `db.create_job` per pending covered gate) | phase-b/17 (unit S6, [ADR 0053](../../../decisions/0053-persona-auto-coverage-is-a-standing-admin-delegation-attributed-to-the-admin.md)) — **admin-only** (`_require_org_admin`), CSRF. `{persona, model_ref?}`; persona ∈ `business_stakeholder`/`product_manager`/`qa_test_owner` (`422` for `tech_lead`/`domain_expert` or unknown — auto is not available for sections 11/12). `404` dossier not the caller's. Re-enabling overwrites (`200`). No precondition (ADR 0053 §6). Enqueues one `auto-persona-decision` job for each already-pending covered gate of that persona. |
+| `DELETE /api/dossiers/{dossier_id}/auto-delegations/{persona}` | `db.delete_persona_delegation` | phase-b/17 — **admin-only**, CSRF. `200 {disabled: true}`; `404` if no delegation exists. Removes the standing delegation only — a past auto decision keeps its `patch_data` payload and stands (ADR 0053 §5–6). |
 | `POST /api/dossiers/{dossier_id}/sections/{section}/ratify` | `db.update_dossier_sections` | `section` must be `11` or `12` (422 otherwise) — gated by `_require_assigned_or_substitute` (the assignee **or** any org admin), status flip, no `approvals` row (D5) |
 | `GET /api/sessions` | `db.list_sessions` (+ `docs_bridge.docs_relevant_to_files` when `?file=` given) | phase-d/09 task 02 — `repo`/`file`/`actor` filters; `file` needs `AGENT_REPO_ROOT` (503 otherwise) |
 | `GET /api/sessions/{id}` | `db.get_session` + `db.list_session_runs` | 404 outside caller's org; `participants` = opener + every linked run's `initiated_by` |
@@ -98,7 +100,11 @@ three dossier gate types they are gated by `_require_assigned_or_substitute` (ph
 §2) — the user assigned to the gate's persona slot, **or** any org admin acting as tier-1b substitute
 decider ([ADR 0045](../../../decisions/0045-the-org-admin-role-gates-configuration-and-is-the-first-substitute-approver.md) §5),
 unenforced. The acting human is `resolved_by`; a substitution is inferred (`resolved_by` is an admin
-and `!= assigned_to`), never a stored column. **(task 03)** `GET /api/me` and the `switch-org` response (`_me_payload`)
+and `!= assigned_to`), never a stored column. **(phase-b/17 / unit S6)** a covered gate on a persona the
+admin has turned to *auto* may instead be resolved by the `auto-persona-decision` job — through these
+same routes, with a synthetic identity for the enabling admin, `resolved_by` = that admin, and
+`patch_data.auto === true` carrying the model recommendation. Auto vs substitute is read from
+`patch_data.auto`, not from "resolver is an admin". **(task 03)** `GET /api/me` and the `switch-org` response (`_me_payload`)
 expose `role` = the caller's role in the effective org, and `role` on each `orgs[]` entry; the SPA
 gates admin-only controls on it (`Settings.tsx`, `CommandPalette.tsx`) — cosmetic, the routes above
 are the real boundary.
@@ -204,6 +210,13 @@ assignee read-only. The Approve/Reject/Ratify controls are enabled for the assig
 admin (`canAct`); a gate resolved by an admin who is not its assignee renders "Resolved by ‹name›
 (substitute)" (inferred from `resolved_by`/`assigned_to`, no API flag). The self-service claim row
 and `claimDossierPersona` are deleted.
+**phase-b/17 (unit S6):** for the three covered personas an admin also sees an "Auto" checkbox
+(`setAutoDelegation`/`clearAutoDelegation` → `POST｜DELETE .../auto-delegations`); with auto on, the
+assignee `<select>` is replaced by "⚙️ Auto — enabled by ‹admin›" (a non-admin sees the same,
+read-only). A gate whose `patch_data.auto === true` renders "⚙️ Decided by auto — delegated by
+‹admin› · ‹model›" with the model rationale in a `<details>` — visibly distinct from both a plain
+"Resolved by" and the "(substitute)" line. The Approve/Reject controls stay enabled for a human
+while such a gate is unresolved (auto locks no one out, VD6).
 Once `status: "closed"`, shows Step 10's next-steps handoffs — a link to Settings' invite flow, and
 honest "not yet available" text for the VS Code extension (spec 07) and Slack (spec 08), both
 unbuilt.

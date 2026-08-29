@@ -161,6 +161,20 @@ not self-claim; a value may repeat across personas) · `opened_at` · `closed_at
 table — D5 explicitly excludes that fuller [vision/spec-ontology.md](../../../vision/spec-ontology.md)
 mechanism; five known, fixed sections live as JSON, not a generic entity table.
 
+**`dossier_persona_delegations`** (added by revision `0020`, phase-b/17 unit S6 / [ADR 0053](../../../decisions/0053-persona-auto-coverage-is-a-standing-admin-delegation-attributed-to-the-admin.md) §2)
+— one row per `(dossier_id, persona)` (composite PK), the standing "this persona is on **auto** for
+this feature" delegation an admin signs. `dossier_id` (FK-shaped, matches `dossiers.id`) · `persona`
+(`business_stakeholder`｜`product_manager`｜`qa_test_owner` — the three approvals-backed gates only;
+sections 11/12 have no `approvals` row to carry the payload, so auto is out of scope for them) ·
+`enabled_by` (`org_members.user_id` of the admin) · `enabled_at` (ISO8601) · `model_ref` (nullable —
+`NULL` ⇒ the org's configured default model at decision time). **Not** a `claims_json` sentinel
+(ADR 0053 rejected alt): every reader of `claims_json` expects a bare `user_id`. Deleting the row
+(admin turns auto off) does **not** un-resolve a past auto decision — the durable record is the
+approval's `patch_data` (§4). Store helpers `set_persona_delegation` / `delete_persona_delegation` /
+`list_persona_delegations`, paired across both backends, re-exported from `db.py`.
+`GET /api/dossiers/{id}` surfaces it as `auto_delegations` (`{persona: {enabled_by, enabled_at,
+model_ref}}`), member-open.
+
 **`baseline_sections`** (added by revision `0017`, unit D1 / [ADR 0047](../../../decisions/0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md))
 — the Baseline Object as one versioned row per arc42 section a *built* agent derives for a repo
 connection. `id` PK · `tenant_id` (`NOT NULL`, index) · `repo_connection_id` (`NOT NULL`, index;
@@ -450,6 +464,19 @@ could overwrite it). Task 02 (not yet built) writes `task_file_content` fresh at
 prepends `--task-file <that path>` before calling `enqueue_job("build", ...)`. **Type is
 `feature_spec_build`, not `feature_spec`** — see §3's `approvals.persona` note below for the
 collision this avoided.
+
+**auto-resolved dossier gate payload** (phase-b/17 unit S6 / [ADR 0053](../../../decisions/0053-persona-auto-coverage-is-a-standing-admin-delegation-attributed-to-the-admin.md) §5)
+— written onto a `feature_scope`/`feature_spec`/`test_coverage` approval by the
+`auto-persona-decision` job, **before** it resolves the approval:
+
+```json
+{"auto": true, "enabled_by": "<admin uid>", "model": "<model id used>",
+ "verdict": "approve" | "reject", "rationale": "<text>", "recommended_at": "<iso>"}
+```
+
+`resolved_by` on the row is the enabling admin (ADR 0038 consequence 1); auto-ness is read from
+`patch_data.auto === true`, never from "resolver is an admin" (that is S3's tier-1b substitute). No
+`resolved_via` column — S6 only *displays* the distinction (S3 VD5's rule).
 
 ---
 

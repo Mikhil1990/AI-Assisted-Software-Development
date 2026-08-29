@@ -22,6 +22,19 @@ must not) see on screen: [dashboard-spec.md](dashboard-spec.md).
 > `resolved_by` already records who resolved a gate. See [approval-model.md](approval-model.md) § What the schema does
 > not have for what is still missing (`assigned_to`, `expires_at`, `payload`/`thread`, `supersedes`).
 
+> **Auto coverage — tier 3 (phase-b/17 unit S6, [ADR 0053](../decisions/0053-persona-auto-coverage-is-a-standing-admin-delegation-attributed-to-the-admin.md)).**
+> For the three approvals-backed persona gates (`business_stakeholder`, `product_manager`,
+> `qa_test_owner`) an org admin can turn a slot to **auto** for one Feature Dossier
+> (`POST /api/dossiers/{id}/auto-delegations`). From then on a covered gate for that persona is
+> resolved from a SOTA model's recommendation, **under a standing delegation the admin signed** — the
+> decision is the admin's, made in advance: `resolved_by` = the enabling admin, the model rationale is
+> recorded on `patch_data`, and the UI renders it visibly differently from an individual sign-off
+> (ADR 0038's two binding consequences). No precondition; the admin enables/disables it freely and a
+> human can still act on an unresolved gate. Sections 11/12 (Tech Lead / Domain Expert) have no
+> `approvals` row and are out of scope. The **paid-consultant tier (ADR 0038 tier 2)** and third-party
+> delegation remain deferred with a record — practical fallback order is assigned human → admin
+> substitute (1b) → admin-enabled auto.
+
 > **`dashboard-spec.md` is superseded** by [ADR 0018](../decisions/0018-phase-d-four-location-nav-supersedes-dashboard-spec.md)
 > — its per-persona "must show / must not show" rendering rules no longer hold. The link above is to the
 > prior information architecture, kept for the record; do not implement a screen from it.

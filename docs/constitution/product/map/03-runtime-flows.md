@@ -184,3 +184,37 @@ installed plugin copy. Change it and old installs break silently.
 5. `orchestrator.enqueue_job(action, argv, tenant_id, timeout_seconds)` → `db.create_job(...)` — the same
    queue every other job source uses; a tick never executes a job directly
 6. `db.mark_schedule_fired(schedule_id, job_id, fired_at)` on successful enqueue
+
+---
+
+## R11 — Admin-enabled auto persona coverage ✅
+
+phase-b/17 unit S6 / [ADR 0053](../../../decisions/0053-persona-auto-coverage-is-a-standing-admin-delegation-attributed-to-the-admin.md).
+Tier 3 of ADR 0038's coverage fallback: an admin turns a covered persona to *auto* for one Feature
+Dossier and a model recommendation resolves its gates under the standing delegation the admin signed.
+
+1. Admin `POST /api/dossiers/{id}/auto-delegations {persona, model_ref?}` (`_require_org_admin`) →
+   `db.set_persona_delegation` writes one `dossier_persona_delegations` row. `422` for
+   `tech_lead`/`domain_expert` (no `approvals` row to carry the payload). No precondition (ADR 0053 §6).
+2. **Trigger 1 (on enable):** for each already-`pending` covered gate of that persona on the dossier's
+   `primary_run_id`, `db.create_job(action="auto-persona-decision", …)`.
+3. **Trigger 2 (on gate creation):** `_enqueue_auto_persona_decision` (api.py) /
+   `_enqueue_auto_decision_if_delegated` (cli.py) fires after every dossier-gate `create_approval` —
+   `_open_dossier_scope_and_spec_gates`, the `test_coverage` gate in `cmd_build`, and
+   `_maybe_open_closing_gate` (the closing go/no-go, Review Note 12) — enqueuing the job iff a
+   delegation exists for that persona.
+4. `JobWorkerPool` runs `agent-cli auto-persona-decision --dossier-id --persona --org-id --approval-id`
+   (`cmd_auto_persona_decision`). It loads the gate's arc42-section context, asks the configured
+   `LLMClient` (`load_config(agent="auto_persona_decision")` → `build_llm_client` — provider is config,
+   ADR 0005) for a `VERDICT: APPROVE|REJECT` + rationale. An unparseable/hedged reply **raises**.
+5. It writes the `{auto, enabled_by, model, verdict, rationale, recommended_at}` payload to
+   `approvals.patch_data` (`db.update_approval_patch_data`) **then** resolves through
+   `approve_approval` / `reject_approval` with a synthetic `Identity(user_id=enabled_by, org_id=…)` —
+   so `_approve_dossier_gate`'s section-flip and `_maybe_open_closing_gate` behave exactly as for a
+   human. `resolved_by = enabled_by`.
+6. **Fail-closed:** any exception in step 4 → the job logs, prints `{"failed": …}`, exits `1`; the
+   approval stays `pending`. Never approve/reject on error (contrast R9's fail-open telemetry spool).
+7. `Dossier.tsx` renders a gate with `patch_data.auto === true` as "⚙️ Decided by auto — delegated by
+   ‹admin› · ‹model›" + the rationale in a `<details>` — distinct from "(substitute)" and a plain
+   "Resolved by". `DELETE …/auto-delegations/{persona}` removes the standing delegation only; past
+   auto decisions stand.

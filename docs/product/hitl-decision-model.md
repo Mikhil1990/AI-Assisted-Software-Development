@@ -74,3 +74,13 @@ dossier still has no persona gate. Rows 2, 3 and 6 (Business Stakeholder intake,
 clarification, UX Designer diff review) have no equivalent in the dossier flow either, though the
 dossier does give Domain Expert a section-12 ratification. Making any of these general is a separate
 decision, per ADR 0022's own scoping.
+
+**Update 2026-08-30 — persona coverage fallback, tier 3 (phase-b/17 unit S6, [ADR 0053](../decisions/0053-persona-auto-coverage-is-a-standing-admin-delegation-attributed-to-the-admin.md)).**
+When the person who holds a dossier persona slot will not act, coverage falls back in this order:
+**(1) the assigned human → (1b) an org admin as substitute decider** ([ADR 0045](../decisions/0045-the-org-admin-role-gates-configuration-and-is-the-first-substitute-approver.md) §5,
+built by S3) **→ (3) admin-enabled auto** (S6). Tier 3: for `feature_scope`/`feature_spec`/`test_coverage`
+only, an admin turns the slot to *auto* for one feature; a background job (`agent-cli
+auto-persona-decision`) produces a model recommendation and resolves the gate through the same
+`approve_approval`/`reject_approval` path a human uses, attributed to the enabling admin and rendered
+distinctly. Fail-closed — a model error leaves the gate pending. **Tier 2 (paid consultant)** stays
+deferred with a record — it is an operational commitment, not a coding decision.

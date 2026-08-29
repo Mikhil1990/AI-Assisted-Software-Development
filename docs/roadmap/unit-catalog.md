@@ -35,7 +35,6 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **S1** | [phase-b/10](../constitution/specs/phase-b/10-governance-and-rbac/spec-plan.md) | ✅ Built |
 | **S2** | [phase-b/14](../constitution/specs/phase-b/14-per-person-approval-queue/spec-plan.md) | ✅ Built |
 | **S3** | [phase-b/15](../constitution/specs/phase-b/15-persona-slot-assignment/spec-plan.md) | ✅ Built |
-| **S6** | [phase-b/17](../constitution/specs/phase-b/17-persona-coverage-fallback/spec-plan.md) | 🟡 Decisions closed |
 
 <!-- END GENERATED: spec-status -->
 
@@ -95,7 +94,7 @@ Most units are startable cold. These are not — stated plainly rather than disg
 
 | Chain | Why the dependency is real |
 |---|---|
-| **S1 → S3 → S6** | Slot assignment needs an admin role to assign *from*; the coverage fallback needs a slot to be uncovered. **S1, S3 built; S6 decisions closed.** |
+| ~~**S1 → S3 → S6**~~ | Slot assignment needs an admin role to assign *from*; the coverage fallback needs a slot to be uncovered. **All three built — chain closed 2026-08-30.** |
 | ~~**D1 → D4**~~ | D1 built 2026-08-29 — D4 is now startable. |
 | **D1 + D2 → D3** | Propagation walks correspondence edges from a ratified section; both ends must exist. D1 built; D2 open. |
 | **D1 → D5** | A vision section is a section. D1 built; D5 open. |
@@ -126,21 +125,6 @@ branch/tag pushed (K8) and Claude Code auth in the verification container. No mi
 
 **Done.** `claude plugin validate --strict` exits 0, **and** the plugin installs and runs from its
 published source on a machine with no local checkout. **Inherits** `docs/status/plugin-packaging.md`.
-
-#### S6 — Persona coverage fallback: admin-enabled auto · `phase-b/17` · stream `stakeholder-sync`
-
-Decisions closed 2026-08-30 —
-[ADR 0053](../decisions/0053-persona-auto-coverage-is-a-standing-admin-delegation-attributed-to-the-admin.md)
-+ VD1–VD8. **Tier 3 (admin-enabled auto) only**; the paid-consultant tier and ADR 0037/0050
-third-party delegation are **deferred with a record**. An admin turns a persona to **auto** for one
-dossier; a fail-closed background job (`agent-cli auto-persona-decision`) resolves the covered gate
-from an `LLMClient` recommendation, **attributed to the enabling admin**. `tasks/01` migration `0020`
-+ `dossier_persona_delegations` + enable/disable routes; `tasks/02` the job + enqueue triggers;
-`tasks/03` `Dossier.tsx` auto state + distinct render. **Confirm Alembic head is `0019` before
-`tasks/01`.** Needs S3 (built). **Last link of S1 → S3 → S6.**
-
-**Done.** With a persona set to auto for one feature, the decision record names the enabling admin and
-the delegation, and the UI renders it visibly distinctly from a human-considered sign-off.
 
 ### Needs a decision session first — Mode A (no `tasks/` yet)
 
@@ -289,6 +273,7 @@ ship unverified. More useful after P6 (built) but startable now.
 | **S2** | `phase-b/14` — `assigned_to` + per-person queue | 2026-08-29. `approvals.assigned_to` (migration `0015`); resolved from `claims_json` at gate creation + backfilled on claim; `GET /api/approvals?assigned_to=me`. No SPA change. |
 | **S3** | `phase-b/15` — persona slot assignment per feature | 2026-08-30. `POST /api/dossiers/{id}/assignments` (admin-only, no migration, reuses `claims_json`); `_require_assigned_or_substitute`; claim path deleted; `Dossier.tsx` assignee select + "(substitute)" marker. ADR 0050. Two-account walkthrough unverified (needs live OIDC). |
 | **D1** | `phase-d/10` — the baseline object & the `Section` entity | Complete 2026-08-29, all 3 task files, `145 passed`. `baseline_sections` (Alembic `0017`/`0018`), `BaselineDeriver` input-gated LLM pass, onboarding derives 01/03/12, dossier derives 11/10, `section_ratification` gate as the sole path to `ratified`. ADRs 0047 + 0048. Unblocks D3/D4/D5. |
+| **S6** | `phase-b/17` — persona coverage fallback: admin-enabled auto | 2026-08-30, all 3 tasks, `147 → 152 passed`. Migration `0020_dossier_persona_delegations` (both backends); admin-only `POST｜DELETE /api/dossiers/{id}/auto-delegations` + `auto_delegations` on `GET`; fail-closed `agent-cli auto-persona-decision` job resolves the covered gate via `approve_approval`/`reject_approval` attributed to the enabling admin; two enqueue triggers; `Dossier.tsx` auto toggle + distinct auto-resolution render. ADR 0053 (implements ADR 0038 tier 3). **Closes S1 → S3 → S6.** Tier 2 (paid consultant) + third-party delegation deferred with a record; auto covers the three approvals-backed gates only (sections 11/12 deferred). Unverified: live Postgres, a real LLM provider call (stub only), the in-app two-account walkthrough. |
 
 ---
 
@@ -317,7 +302,7 @@ renumbered.** Built specs are listed as history and need no unit.
 | phase-b/11 Cost & prompt telemetry | **P6**, **P2** (built) |
 | phase-b/12 / 13 / 14 / 15 | **P1** / **P2** / **S2** / **S3** (all built) |
 | phase-b/16 Publish the runtime distribution | **R2** (`tasks/01`+`02` built; `tasks/03` open) |
-| phase-b/17 Persona coverage fallback | **S6** (decisions closed, Mode B) |
+| phase-b/17 Persona coverage fallback | **S6** (built) |
 | phase-c/01–02 Bridge index & filtered context | **D2** (re-aimed at a customer repo) |
 | phase-c/03, phase-d/01–04, phase-d/07 | — |
 | phase-d/05 / 08 / 10 | **P3** / **P4** / **D1** (all built) |
@@ -344,6 +329,7 @@ renumbered.** Built specs are listed as history and need no unit.
 | No baseline object, no `Section` entity | **Closed** — **D1** / `phase-d/10`, 2026-08-29 |
 | No per-person queue (`assigned_to`) | **Closed** — **S2** / `phase-b/14`, 2026-08-29 |
 | No roles; slots cannot be assigned | **Closed** — **S1** / **S3** |
+| Uncovered persona slot has no fallback | **Closed** — **S6** / `phase-b/17`, 2026-08-30 (tier 3 auto only) |
 | Webhooks still run synchronously | **R3** |
 | Deploy packaging is manual | **R1** |
 | No live end-to-end run against a real repo + model | **X2** |

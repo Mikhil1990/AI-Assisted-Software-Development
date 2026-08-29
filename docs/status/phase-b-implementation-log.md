@@ -5,26 +5,27 @@
 
 ### Entry index — newest first
 
-16 entries, 1342 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+17 entries, 1471 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-08-30 | [phase-b/16 (unit R2) tasks/01 + tasks/02 done; tasks/03 partial](#2026-08-30-phase-b16-unit-r2-tasks01-tasks02-done-tasks03-partial) | 1305–1371 |
-| 2026-08-30 | [phase-b/15 (unit S3) tasks/01 + tasks/02 — **UNIT S3 COMPLETE**](#2026-08-30-phase-b15-unit-s3-tasks01-tasks02-unit-s3-complete) | 1215–1304 |
-| 2026-08-29 | [phase-b/11 (unit P6) task 03 (surfaces) — all Steps done; **unit P6 complete**](#2026-08-29-phase-b11-unit-p6-task-03-surfaces-all-steps-done-unit-p6-complete) | 1154–1214 |
-| 2026-08-29 | [phase-b/11 (unit P6) task 02 (capture at the engines) — all Steps done (new tests skipped per K7](#2026-08-29-phase-b11-unit-p6-task-02-capture-at-the-engines-all-steps-done-new-tests-skipped-per-k7) | 1093–1153 |
-| 2026-08-29 | [phase-b/11 (unit P6) task 01 (schema + record plumbing) — all Steps done (tests skipped per K7)](#2026-08-29-phase-b11-unit-p6-task-01-schema-record-plumbing-all-steps-done-tests-skipped-per-k7) | 998–1092 |
-| 2026-08-29 | [phase-b/14 task 01 (`assigned_to` column, write path, read filter) — all Steps done](#2026-08-29-phase-b14-task-01-assignedto-column-write-path-read-filter-all-steps-done) | 894–997 |
-| 2026-08-29 | [phase-b/10 task 03 (`/me` role field + minimal SPA gating) — Steps 1–5 done · **SPEC COMPLETE (u](#2026-08-29-phase-b10-task-03-me-role-field-minimal-spa-gating-steps-1-5-done-spec-complete-unit-s1) | 810–893 |
-| 2026-08-29 | [phase-b/10 task 02 (enforce admin on config routes) — Steps 1–6 done](#2026-08-29-phase-b10-task-02-enforce-admin-on-config-routes-steps-1-6-done) | 735–809 |
-| 2026-08-29 | [phase-b/10 task 01 (role column, migration, backfill, helpers) — Steps 1–5, 7 done](#2026-08-29-phase-b10-task-01-role-column-migration-backfill-helpers-steps-1-5-7-done) | 653–734 |
-| 2026-08-29 | [phase-b/13 task 03 (Wire the Native Skills) — Steps 1–7 done; **spec complete**](#2026-08-29-phase-b13-task-03-wire-the-native-skills-steps-1-7-done-spec-complete) | 551–652 |
-| 2026-08-29 | [phase-b/13 task 02 (`agent-cli report-run` + Local Spool) — Steps 1–9 done](#2026-08-29-phase-b13-task-02-agent-cli-report-run-local-spool-steps-1-9-done) | 441–550 |
-| 2026-08-29 | [phase-b/13 task 01 (Run Ingest Endpoint `POST /api/runs`) — Steps 1–7 done](#2026-08-29-phase-b13-task-01-run-ingest-endpoint-post-apiruns-steps-1-7-done) | 357–440 |
-| 2026-08-29 | [phase-b/12 task 03 (Live Cutover of app.vyomgrid.com) — Steps 10–12 done · P1 COMPLETE](#2026-08-29-phase-b12-task-03-live-cutover-of-appvyomgridcom-steps-10-12-done-p1-complete) | 261–356 |
-| 2026-08-29 | [phase-b/12 — decision only: `tenant_id="local"` history backfill (no code)](#2026-08-29-phase-b12-decision-only-tenantidlocal-history-backfill-no-code) | 242–260 |
-| 2026-08-29 | [phase-b/12 task 02 (Auth0 Tenant & OIDC Wiring) — Steps 7–9 done](#2026-08-29-phase-b12-task-02-auth0-tenant-oidc-wiring-steps-7-9-done) | 146–241 |
-| 2026-08-29 | [phase-b/12 task 01 (Delete the `local` Auth Mode) — Steps 1–6 done](#2026-08-29-phase-b12-task-01-delete-the-local-auth-mode-steps-1-6-done) | 38–145 |
+| 2026-08-30 | [phase-b/17 (unit S6) tasks/01 + tasks/02 + tasks/03 — **UNIT S6 COMPLETE**](#2026-08-30-phase-b17-unit-s6-tasks01-tasks02-tasks03-unit-s6-complete) | 1376–1501 |
+| 2026-08-30 | [phase-b/16 (unit R2) tasks/01 + tasks/02 done; tasks/03 partial](#2026-08-30-phase-b16-unit-r2-tasks01-tasks02-done-tasks03-partial) | 1306–1375 |
+| 2026-08-30 | [phase-b/15 (unit S3) tasks/01 + tasks/02 — **UNIT S3 COMPLETE**](#2026-08-30-phase-b15-unit-s3-tasks01-tasks02-unit-s3-complete) | 1216–1305 |
+| 2026-08-29 | [phase-b/11 (unit P6) task 03 (surfaces) — all Steps done; **unit P6 complete**](#2026-08-29-phase-b11-unit-p6-task-03-surfaces-all-steps-done-unit-p6-complete) | 1155–1215 |
+| 2026-08-29 | [phase-b/11 (unit P6) task 02 (capture at the engines) — all Steps done (new tests skipped per K7](#2026-08-29-phase-b11-unit-p6-task-02-capture-at-the-engines-all-steps-done-new-tests-skipped-per-k7) | 1094–1154 |
+| 2026-08-29 | [phase-b/11 (unit P6) task 01 (schema + record plumbing) — all Steps done (tests skipped per K7)](#2026-08-29-phase-b11-unit-p6-task-01-schema-record-plumbing-all-steps-done-tests-skipped-per-k7) | 999–1093 |
+| 2026-08-29 | [phase-b/14 task 01 (`assigned_to` column, write path, read filter) — all Steps done](#2026-08-29-phase-b14-task-01-assignedto-column-write-path-read-filter-all-steps-done) | 895–998 |
+| 2026-08-29 | [phase-b/10 task 03 (`/me` role field + minimal SPA gating) — Steps 1–5 done · **SPEC COMPLETE (u](#2026-08-29-phase-b10-task-03-me-role-field-minimal-spa-gating-steps-1-5-done-spec-complete-unit-s1) | 811–894 |
+| 2026-08-29 | [phase-b/10 task 02 (enforce admin on config routes) — Steps 1–6 done](#2026-08-29-phase-b10-task-02-enforce-admin-on-config-routes-steps-1-6-done) | 736–810 |
+| 2026-08-29 | [phase-b/10 task 01 (role column, migration, backfill, helpers) — Steps 1–5, 7 done](#2026-08-29-phase-b10-task-01-role-column-migration-backfill-helpers-steps-1-5-7-done) | 654–735 |
+| 2026-08-29 | [phase-b/13 task 03 (Wire the Native Skills) — Steps 1–7 done; **spec complete**](#2026-08-29-phase-b13-task-03-wire-the-native-skills-steps-1-7-done-spec-complete) | 552–653 |
+| 2026-08-29 | [phase-b/13 task 02 (`agent-cli report-run` + Local Spool) — Steps 1–9 done](#2026-08-29-phase-b13-task-02-agent-cli-report-run-local-spool-steps-1-9-done) | 442–551 |
+| 2026-08-29 | [phase-b/13 task 01 (Run Ingest Endpoint `POST /api/runs`) — Steps 1–7 done](#2026-08-29-phase-b13-task-01-run-ingest-endpoint-post-apiruns-steps-1-7-done) | 358–441 |
+| 2026-08-29 | [phase-b/12 task 03 (Live Cutover of app.vyomgrid.com) — Steps 10–12 done · P1 COMPLETE](#2026-08-29-phase-b12-task-03-live-cutover-of-appvyomgridcom-steps-10-12-done-p1-complete) | 262–357 |
+| 2026-08-29 | [phase-b/12 — decision only: `tenant_id="local"` history backfill (no code)](#2026-08-29-phase-b12-decision-only-tenantidlocal-history-backfill-no-code) | 243–261 |
+| 2026-08-29 | [phase-b/12 task 02 (Auth0 Tenant & OIDC Wiring) — Steps 7–9 done](#2026-08-29-phase-b12-task-02-auth0-tenant-oidc-wiring-steps-7-9-done) | 147–242 |
+| 2026-08-29 | [phase-b/12 task 01 (Delete the `local` Auth Mode) — Steps 1–6 done](#2026-08-29-phase-b12-task-01-delete-the-local-auth-mode-steps-1-6-done) | 39–146 |
 
 <!-- END GENERATED: log-index -->
 
@@ -1369,3 +1370,132 @@ After: `147 passed` (+2 new tests). Frontend `tsc -b && vite build`: clean.
 ### Where the next session starts
 
 Task 03, Steps 1–8 — a clean-container end-to-end run with the **real** private-repo credentials and Claude Code auth, then cut the locked-pair tag `v0.6.0` (plugin.json + `agent-platform` version + `marketplace.json` `source.ref`/`sha` + every SKILL/README `git+…@` ref) and **ask the user before pushing** the tag or the marketplace repo. Before that session: the user must (a) create + push `Mikhil1990/sdlc-agent-loop-marketplace`, (b) push this feature branch so the `git-subdir` source resolves, (c) confirm the release version number. **Note:** the working tree carries a large amount of uncommitted prior-session work (S1/S2/S3, phase-d/09–10, doc-generation, ADRs 0051–0052, `scripts/spec_status_rollup.py`) — `agent_core/prompts/session_digest/` is untracked and would be missed by a release cut from `HEAD`; that tree needs committing first.
+
+---
+
+## 2026-08-30 — phase-b/17 (unit S6) tasks/01 + tasks/02 + tasks/03 — **UNIT S6 COMPLETE**
+
+**Spec:** [phase-b/17](../constitution/specs/phase-b/17-persona-coverage-fallback/spec-plan.md)
+· **Tasks:** all three (`01-delegation-store-and-routes`, `02-auto-decision-job`, `03-dossier-auto-ui`)
+· **Mode B** · **Stream:** `stakeholder-sync` · [ADR 0053](../decisions/0053-persona-auto-coverage-is-a-standing-admin-delegation-attributed-to-the-admin.md)
+(implements ADR 0038 tier 3). Closes the **S1 → S3 → S6** chain.
+
+Run in one session at the user's explicit direction (the constitution's default is one task file
+per session; the user asked for all three and approved the K7 tests up front).
+
+### Test baseline
+
+`uv sync --extra dev --extra monitoring && uv run pytest` → **147 passed** before the first edit
+(matches the runbook). After: **152 passed** (+5: task-01 route matrix + trigger test, task-02
+three job tests). Frontend `npx tsc -b && npx vite build` → clean after (Dossier build 8.68 kB).
+
+### Task 01 — delegation table, migration, routes (Steps 1–7)
+
+1. **Migration `0020_dossier_persona_delegations`** — `agent_monitoring/migrations/versions/0020_dossier_persona_delegations.py`,
+   `down_revision = "0019_session_dossier_binding"`. Composite PK `(dossier_id, persona)`; columns
+   `enabled_by`, `enabled_at`, `model_ref` (nullable). Both backends run alembic-only (no separate
+   `db_sqlite` bootstrap block exists — confirmed). **Verified:** in-process `command.upgrade` to head
+   then `downgrade -1` (table gone) then re-`upgrade` clean; head was `0019` before.
+2. **Store helpers** — `set_persona_delegation` / `delete_persona_delegation` / `list_persona_delegations`
+   + `update_approval_patch_data` (needed by task 02), added paired to `db_sqlite.py` **and**
+   `db_postgres.py` (SQLite `ON CONFLICT … DO UPDATE`, Postgres `ON CONFLICT … DO UPDATE` /
+   `EXCLUDED`), re-exported from `db.py` in both backend blocks. **Verified:** `grep -n` shows a def
+   in both backends + the re-export; in-process round-trip (insert / list / upsert-overwrite /
+   delete-returns-bool).
+3–5. **Routes** `POST /api/dossiers/{id}/auto-delegations` + `DELETE …/{persona}` (both
+   `require_csrf_header` + `_require_org_admin`), `AutoDelegationRequest` model, `COVERED_AUTO_PERSONAS`
+   constant. `api_get_dossier` return dict gains `auto_delegations`. 422 for `tech_lead`/`domain_expert`
+   or unknown persona; 404 for a dossier not the caller's; re-enable overwrites (200).
+6. **Tests** (K7 approved — VD7 core case): `test_auto_delegation_enable_disable_and_matrix` +
+   `test_enabling_auto_enqueues_one_job_per_pending_covered_gate` in
+   `tests/agent_monitoring/test_org_admin_enforcement.py`. Covers admin 200 / non-admin 403 /
+   cross-org 404 / `tech_lead` 422 / unknown 422 / GET reflects / DELETE 200 then 404 / a resolved
+   approval byte-identical before and after DELETE.
+7. **Maps:** `map/05-surface-map.md` (both routes + the GET field + the approval-resolution note),
+   `map/04-data-contracts.md` (`dossier_persona_delegations` table + the auto `patch_data` payload).
+
+**Criterion 7 (no `claims_json` sentinel):** `grep -n "auto:" agent_monitoring/api.py` → no hit;
+the delegation lives only in `dossier_persona_delegations`.
+
+### Task 02 — the `auto-persona-decision` job + triggers (Steps 1–6)
+
+1–3. **`agent-cli auto-persona-decision --dossier-id --persona --org-id --approval-id [--initiated-by]`**
+   → `cmd_auto_persona_decision` in `agent_core/cli.py`. Loads gate context from `baseline_sections`
+   (feature_scope→01, feature_spec→01+03, test_coverage→10), asks `LLMClient`
+   (`load_config(agent="auto_persona_decision")` → `build_llm_client`; provider is config — ADR 0005)
+   for `VERDICT: APPROVE|REJECT` + rationale via `_parse_auto_verdict` (raises on unparseable/hedged).
+   Writes the `{auto, enabled_by, model, verdict, rationale, recommended_at}` payload to
+   `approvals.patch_data` **before** resolving, then calls `approve_approval` / `reject_approval`
+   (lazy import from `agent_monitoring.api`) with a synthetic `Identity(user_id=enabled_by,
+   org_id=…, auth_source="bearer")` — `resolved_by = enabled_by`.
+   **Fail-closed:** any exception in the recommendation → log, print `{"failed": …}`, `return 1`,
+   approval stays `pending`. No `except` branch falls through to approve/reject.
+4. **Triggers.** Trigger 1: in `api_enable_auto_delegation`, one job per already-`pending` covered
+   gate of that persona on `primary_run_id`. Trigger 2: `_enqueue_auto_persona_decision` (api.py,
+   called from `_maybe_open_closing_gate` — Review Note 12) and `_enqueue_auto_decision_if_delegated`
+   (cli.py, called from `_open_dossier_scope_and_spec_gates` and the `test_coverage` create in
+   `cmd_build`). Both no-op unless a delegation row exists.
+5. **Test** (K7 approved): `tests/agent_core/test_auto_persona_decision.py` — stub `LLMClient`
+   returning `VERDICT: APPROVE` resolves a real `feature_spec` gate (`status=approved`,
+   `resolved_by=admin`, `patch_data.auto is True`, `patch_data.enabled_by=admin`, rationale non-empty,
+   `sections_json["03"]=="ratified"`); stub raising → `pending`, job returns `1`; unparseable reply
+   → `pending`, returns `1`.
+6. **Maps:** `map/03-runtime-flows.md` new **R11** (enable → enqueue → job → recommendation →
+   resolve-as-admin, fail-closed); `map/02-module-graph.md` `cli.py` row (the new lazy
+   `cli.py → agent_monitoring.api`/`auth` edge, confined to `cmd_auto_persona_decision`).
+
+**Model call was exercised against a stub only** — no real provider call in this session.
+
+### Task 03 — `Dossier.tsx` auto state + distinct render (Steps 1–6)
+
+1. `api.ts` — `setAutoDelegation` / `clearAutoDelegation`. `types.ts` — `Dossier.auto_delegations`,
+   `AutoDelegation`, `AutoDecisionPayload`.
+2. `Dossier.tsx` `SectionRow` — for an admin on a covered persona, an "Auto" checkbox next to the
+   assignee `<select>`; when `auto_delegations[persona]` is set the `<select>` is replaced by
+   "⚙️ Auto — enabled by ‹admin›" (non-admin sees the same, read-only). `tech_lead`/`domain_expert`
+   show no toggle.
+3. `resolverLabel` branches on `patch_data.auto === true` (via `safeParse`), **not** on "resolver is
+   an admin" (that stays the S3 substitute case) — "⚙️ Decided by auto — delegated by ‹admin› ·
+   ‹model›" in `var(--yellow)`, with the rationale in a `<details>` labelled "Model recommendation".
+4. `canAct` unchanged — Approve/Reject stay enabled for a human on an unresolved gate that has auto set.
+5. Product docs: `personas.md`, `approval-model.md` (the `patch_data`/`assigned_to` rows),
+   `hitl-decision-model.md` (the tier-1 → 1b → 3 fallback order), `map/05-surface-map.md` SPA section.
+   `open-questions.md` §16 already carried the S6 note from the Mode A session — unchanged.
+6. Spec **Status line flipped** to `built · 2026-08-30 · unit S6`. `docs/status/stakeholder-sync.md`
+   entry added.
+
+### Evaluation criteria — verified
+
+- migration round-trips both directions (in-process alembic) ✅ · Postgres path: **code mirrored,
+  not executed** (no local Postgres) — same posture as prior Track-S entries.
+- route matrix, GET field, DELETE + untouched-approval, trigger-1 job count, job resolves as admin +
+  section flip, fail-closed (raise → pending, exit 1) — all green in `pytest` ✅
+- `grep` no hard-coded vendor in the new `cli.py` code; call goes through `build_llm_client(load_config(...))` ✅
+- `uv run pytest` 152 ≥ 147 baseline ✅ · `tsc -b && vite build` clean ✅
+
+### Not verified
+
+- **Postgres migration + helpers** executed against a live Postgres (mirrored from the SQLite
+  implementation; both-backend signature parity confirmed by `grep`).
+- **Real LLM provider call** — job tested with a stub only.
+- **In-app two-account walkthrough** — needs a live OIDC deployment; not run this session (same as S3).
+
+### Files touched
+
+`agent_monitoring/migrations/versions/0020_dossier_persona_delegations.py` (new),
+`agent_monitoring/db_sqlite.py`, `agent_monitoring/db_postgres.py`, `agent_monitoring/db.py`,
+`agent_monitoring/api.py`, `agent_core/cli.py`,
+`agent_monitoring/frontend/src/{api.ts,types.ts,pages/Dossier.tsx}`,
+`tests/agent_monitoring/test_org_admin_enforcement.py`,
+`tests/agent_core/test_auto_persona_decision.py` (new),
+`docs/constitution/product/map/{02-module-graph,03-runtime-flows,04-data-contracts,05-surface-map}.md`,
+`docs/product/{personas,approval-model,hitl-decision-model}.md`,
+`docs/constitution/specs/phase-b/17-persona-coverage-fallback/spec-plan.md` (Status + task rows),
+`docs/status/stakeholder-sync.md`, this log.
+
+### Where the next session starts
+
+Unit S6 is complete; the S1→S3→S6 chain is closed. No follow-up task in this spec. Deferred with a
+record (ADR 0053 §1): the **paid-consultant tier** (ADR 0038 tier 2) and **third-party delegation** —
+both become their own units when the business case is real. Note the working tree still carries a
+large amount of uncommitted prior-session work (see the phase-b/16 entry above).
