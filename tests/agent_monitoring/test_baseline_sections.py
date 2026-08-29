@@ -6,6 +6,9 @@ Only the two tests the spec's Success Criteria name ship here: normalization is 
 Criteria, not new coverage here (K7).
 """
 
+import pytest
+
+from agent_monitoring import db
 from agent_monitoring.baseline_sections import normalize_section_text, section_content_hash
 
 _SECTION = "Section 03 — Context and Scope\n\nThe system talks to GitHub and Slack.\n"
@@ -23,3 +26,36 @@ def test_real_change_is_detected():
     assert section_content_hash(_SECTION) != section_content_hash(
         _SECTION + "It also reads Confluence."
     )
+
+
+def test_upsert_baseline_section_refuses_to_write_ratified_status(client):
+    """The unit D1 invariant (tasks/02, ADR 0047 §5): `status='ratified'` is written only
+    by the section_ratification approval-resolve path. Every other write path — the ingest
+    upsert included — refuses it."""
+    _tc, db_path = client
+    conn = db.get_connection(db_path)
+    try:
+        # A first, legitimate `observed` write succeeds.
+        row = db.upsert_baseline_section(
+            conn,
+            "local",
+            id="bs-guard-1",
+            repo_connection_id="rc-guard",
+            arc42_section="01",
+            text=_SECTION,
+        )
+        assert row["status"] == "observed"
+
+        # An attempt to force `ratified` through the same call raises.
+        with pytest.raises(ValueError):
+            db.upsert_baseline_section(
+                conn,
+                "local",
+                id="bs-guard-2",
+                repo_connection_id="rc-guard",
+                arc42_section="01",
+                text=_SECTION + " changed",
+                status="ratified",
+            )
+    finally:
+        conn.close()

@@ -212,6 +212,21 @@ export function fetchOnboarding(orgId: string, repoId: string): Promise<Onboardi
   return request<OnboardingChecklist>(`/orgs/${orgId}/repos/${repoId}/onboarding`);
 }
 
+// Unit D1 (ADR 0047): the Product Architecture Baseline for a repo connection — one row
+// per arc42 section a built agent has derived, each with a version and observed/ratified
+// status. Display-only here; the ratification gate is opened/resolved via the approval inbox.
+export interface BaselineSectionRow {
+  arc42_section: string;
+  version: number;
+  status: string;
+  ratified_against_version: number | null;
+  updated_at: string;
+}
+
+export function fetchBaseline(orgId: string, repoId: string): Promise<BaselineSectionRow[]> {
+  return request<BaselineSectionRow[]>(`/orgs/${orgId}/repos/${repoId}/baseline`);
+}
+
 // Manual re-index (Step 8) for an already-onboarded repo — its own route, distinct from
 // `/onboard`'s first-run job, though both enqueue the same `onboard-repo` job
 // (agent_monitoring/api.py::_enqueue_reindex_job). A push to the repo triggers the same

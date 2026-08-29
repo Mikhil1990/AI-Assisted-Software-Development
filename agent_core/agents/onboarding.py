@@ -35,11 +35,20 @@ class RepoOnboarder:
         scan_root: str = "src",
         product_rules_override: Optional[str] = None,
         on_progress: Optional[ProgressCallback] = None,
+        derive_baseline: Optional[Callable[[Path, Dict[str, Any]], Dict[str, Any]]] = None,
     ) -> Dict[str, Any]:
         """Runs the checklist steps in order, calling `on_progress(step, status, detail)`
         after each one (spec-plan.md Implementation Plan step 2 — per-step progress).
-        `step` is one of "repo_reachable", "map_built", "product_rules", "docs_bridge";
-        `status` is "done" or "error"."""
+        `step` is one of "repo_reachable", "map_built", "product_rules", "derive_baseline",
+        "docs_bridge"; `status` is "done" or "error".
+
+        `derive_baseline`, when supplied (unit D1 / ADR 0048 step 6a — the org-scoped
+        job-queue invocation passes it, standalone CLI use does not), is called
+        `derive_baseline(clone_dir, codebase_map)` after the product-rules step and before
+        the clone is deleted. It draws sections 01/03/12 via the input-gated
+        `BaselineDeriver`; it **raises** when no LLM credentials are configured, which
+        fails onboarding (Verified Decision D11 — a "successful" onboard with a silently
+        empty baseline is the worse state)."""
         notify = on_progress or (lambda step, status, detail: None)
         clone_dir = Path(tempfile.mkdtemp(prefix="onboard-clone-"))
         home_override = Path(tempfile.mkdtemp(prefix="onboard-home-"))
@@ -75,6 +84,14 @@ class RepoOnboarder:
                 notify("product_rules", "done", {"found": True})
             else:
                 notify("product_rules", "done", {"found": False})
+
+            if derive_baseline is not None:
+                try:
+                    baseline_detail = derive_baseline(clone_dir, map_data)
+                except Exception as exc:
+                    notify("derive_baseline", "error", {"error": str(exc)})
+                    raise
+                notify("derive_baseline", "done", baseline_detail)
 
             try:
                 docs_detail = self._build_docs_bridge(clone_dir)

@@ -3,6 +3,11 @@
 **Written 2026-08-28. Supersedes the eight-phase plan as the thing a session reads to pick up work
 — [ADR 0041](../decisions/0041-phases-are-replaced-by-a-flat-catalog-of-independent-units.md).**
 
+**Reconciled 2026-08-29** against the phase-b / phase-d implementation logs: **P1, P2, P6, S1, S2
+built and verified**; **D1** (`phase-d/10`) is **complete** — all three task files built and verified
+2026-08-29 (`145 passed`); **P5** `tasks/03` is under active development in a separate
+session.
+
 This is a **catalog, not a pipeline.** There is no order. Tracks (`R`/`P`/`S`/`D`/`A`/`X`) are
 navigational labels and carry no sequencing meaning. Any unit outside a declared chain may be taken
 first — which is the point, because [ADR 0033](../decisions/0033-wedge-proven-threshold-is-one-external-org-connected-and-running.md)
@@ -40,7 +45,7 @@ plainly rather than disguised:
 | Chain | Why the dependency is real |
 |---|---|
 | **S1 → S3 → S6** | Slot assignment needs an admin role to assign *from*; the coverage fallback needs a slot to be uncovered |
-| **D1 → D4** | A release sign-off signs *a section at a version*; without the section entity there is nothing to sign |
+| ~~**D1 → D4**~~ (D1 built 2026-08-29) | A release sign-off signs *a section at a version*; without the section entity there is nothing to sign |
 | **D1 + D2 → D3** | Propagation walks correspondence edges from a ratified section; both ends must exist |
 | **D1 → D5** | A vision section is a section |
 
@@ -152,45 +157,60 @@ run reaches `GET /api/runs` with `deployment_model="native"` and `initiated_by` 
 **Inherits.** `phase-b/01`, `phase-b/11` (the "native-skill runs bypass monitoring" cross-cutting gap).
 Cost/token capture stays with `phase-b/11` / **P6**. **Stream:** `agent-context`.
 
-### P3 — Fleet view
+### P3 — Fleet view ✅ BUILT
 
 **What.** A multi-run view over the built orchestrator.
 
-**Separability.** (1) **Startable — the historical blocker is closed.** `specs/README.md` blocked this
-behind "nothing submits to the job queue"; three things now enqueue automatically (the ADO ticketing
-webhook, `SchedulerLoop`'s cron, and the GitHub PR webhook — ADRs
-[0024](../decisions/0024-ticketing-webhook-is-first-auto-submitter-to-job-queue.md)/[0026](../decisions/0026-github-pr-webhook-enqueues-instead-of-running-inline.md)).
-(2) Verifiable. (3) Abandonable. (4) Short chain.
+**Status.** **Built and fully verified 2026-08-26** (this catalog was stale until 2026-08-29).
+`phase-d/05` decisions closed 2026-08-24 (D2 = SSE, D3 = defer mid-run feedback; no new ADR);
+`tasks/01` (unified `/api/activity` feed + `unified_status` vocabulary) and `tasks/02`
+(SSE `/api/activity/stream`, `Activity.tsx` replacing `Dashboard`+`RunList`, row Pause/Resume/Cancel,
+persisted view state, ⌘K palette) both built 2026-08-24; the four live-browser criteria verified
+2026-08-26 via bootstrapped Playwright. See
+[phase-d-implementation-log.md](../status/phase-d-implementation-log.md).
 
 **Done.** With two jobs enqueued, `/app`'s Command Center lists both with live status transitions
-(`queued` → `running` → terminal) without a manual refresh.
+(`queued` → `running` → terminal) without a manual refresh. — **Met.**
 
-**Scoped by [ADR 0040](../decisions/0040-feature-dossier-is-the-work-object-greenfield-gets-a-vision-section.md):**
-**dossier-scoped** — the fleet view is over work, and the unit of work is the Feature Dossier.
+**Inherits.** `phase-d/05`. **Stream:** `frontend-ux`.
 
-**Inherits.** `phase-d/05` — needs a **Mode A** session first (its decisions are open). **Stream:** `frontend-ux`.
+### P4 — Notification digest, PR rejection write-back, preferences UI ✅ BUILT
 
-### P4 — Notification digest, PR rejection write-back, preferences UI
+**What.** `phase-d/08`'s second task file. Task 01 (email routed per org member, notify-and-link)
+shipped first.
 
-**What.** `phase-d/08`'s second task file: written, not built. Task 01 (email routed per org member,
-notify-and-link) shipped.
-
-**Separability.** (1) Startable — decision-complete, `tasks/02` exists. (2) Verifiable.
-(3) Abandonable — task 01's notify-and-link keeps working. (4) Short chain.
+**Status.** **Built and verified 2026-08-24** (this catalog was stale until 2026-08-29).
+`phase-d/08` `tasks/02` — digest scheduler, PR rejection write-back (ADR 0013),
+notification-preferences UI — all built; spec-plan Status: "complete for v1 scope" (steps 5–6,
+Slack app + signed callbacks, permanently out of scope per D1).
 
 **Done.** Reject an approval → a comment appears on the corresponding PR; the digest job sends on its
-schedule; a member's preference change suppresses the matching notification.
+schedule; a member's preference change suppresses the matching notification. — **Met.**
 
 **Inherits.** `phase-d/08` `tasks/02`. **Stream:** `frontend-ux`.
 
-### P5 — Session & organizational context memory
+### P5 — Session & organizational context memory 🟡 MACHINERY BUILT; TRIGGER PENDING (`tasks/03`, Mode B)
 
 **What.** Phase C retrieves docs *into* a run; nothing writes back what a run learned.
 
-**Separability.** (1) Startable. (2) **Not yet** — Mode A must close its decisions first; no
-done-condition can be honest until then. (3) Abandonable. (4) Short chain after Mode A.
+**Status.** `tasks/01` + `tasks/02` **built and verified 2026-08-24** (Verified Decisions D1–D6):
+the session entity, deterministic digest writer, bridge indexing into a second doc root, retrieval
+into Product Understanding, the session/file-context UI, and the optional review flow. **But the
+machinery had no trigger** — nothing opens a session (`open_session` is called only from tests), the
+same "built infrastructure with no caller" shape that sent `phase-d/10` step 6 back to Mode A.
+**Closed 2026-08-29 (unit P5 Mode A):**
+[ADR 0049](../decisions/0049-session-context-memory-binds-to-the-feature-dossier-with-a-two-stage-digest.md)
+— a session is bound 1:1 to a **Feature Dossier** (opens with the dossier, closes with its
+go/no-go gate), and the digest is written in **two stages**: deterministic `render_digest`
+synchronously at close (never blocks), then an **input-gated LLM re-draft** as an async
+`write-session-digest` job (fail-open to the deterministic digest). Verified Decisions **D7–D10**;
+`tasks/03` written and **under active development in a separate session as of 2026-08-29**.
+`AGENT_REPO_ROOT` stays the single-repo v1 seam (D10).
 
-**Done.** *Undefined pending Mode A.* Do not schedule as an implementation session.
+**Done.** Opening a Feature Dossier opens a session bound to it; closing the dossier writes a digest
+(deterministic immediately, LLM-redrafted within a job cycle when inputs changed) that a later
+Product Understanding run on the same files retrieves. An unchanged re-close makes zero LLM calls.
+— **Pending `tasks/03` (Mode B; in progress in a separate session as of 2026-08-29).**
 
 **Inherits.** `phase-d/09`. **Stream:** `agent-context`.
 
@@ -298,7 +318,16 @@ sign-off record names the deciding human and the slot separately.
 
 **Scoped by ADR 0040:** **dossier-scoped.**
 
-**Inherits.** New work from ADR 0037.
+**Status.** 🟡 **Decisions closed 2026-08-29** —
+[ADR 0050](../decisions/0050-persona-slot-assignment-replaces-self-service-claiming-with-admin-assignment.md)
+(admin assignment reuses `dossiers.claims_json`, only the writer changes; `POST .../claim` deleted;
+the tier-1b admin-substitute flow is built here, unenforced and flagged by inference; persona
+eligibility on profiles and third-party delegation are deferred).
+[phase-b/15](../constitution/specs/phase-b/15-persona-slot-assignment/spec-plan.md) is Mode B —
+`tasks/01` (backend: `POST /api/dossiers/{id}/assignments`, `_require_assigned_or_substitute`, delete
+the claim path), `tasks/02` (`Dossier.tsx` assignee `<select>` + substitute marker). No migration.
+
+**Inherits.** New work from ADR 0037; the tier-1b step from ADR 0045 §5 (phase-b/10 VD8).
 
 ### S4 — Recommendations as a distinct record type
 
@@ -354,12 +383,16 @@ admin and the delegation, and the UI renders it visibly distinctly from a human-
 > **Decisions closed 2026-08-29** — spec [phase-d/10](../constitution/specs/phase-d/10-baseline-object-and-section-entity/spec-plan.md),
 > [ADR 0047](../decisions/0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md)
 > (per-section versioning, content-hash bump rule, section-by-section on-demand ratification, hosted
-> storage as derived prose via a runtime ingest call — closing ADR 0034's three open items). `tasks/01`
-> steps 1–5 **built 2026-08-29**; step 6 reopened (no agent emits arc42 prose) and was closed by
+> storage as derived prose via a runtime ingest call — closing ADR 0034's three open items). Step 6
+> was reopened (no agent emits arc42 prose) and closed by
 > [ADR 0048](../decisions/0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtime.md)
 > — a thin `BaselineDeriver` helper runs an **input-gated LLM drafting pass** in the runtime, and
-> `agent-cli onboard-repo` now requires LLM credentials. `tasks/03` (new) is the first to build;
-> then `tasks/01` step 6a, then `tasks/02`. **Mode B.**
+> `agent-cli onboard-repo` now requires LLM credentials. **`tasks/03` (`BaselineDeriver` + `input_digest`
+> gate, Alembic `0017`/`0018`) and `tasks/01` (schema, store, ingest route, `agent-cli report-baseline`,
+> incl. step 6a — onboarding derives sections 01/03/12) and **`tasks/02`** (dossier derivation of
+> sections 11/10, the `section_ratification` gate + invariant guard, the two baseline read routes,
+> the SPA "Baseline" panel) are **all built and verified 2026-08-29 (`145 passed`)** — Postgres store
+> branches and live-model derivation are dialect-neutral / stub-verified only. **Unit D1 is complete.**
 
 **What.** A stored, versioned **Product Architecture Baseline** made of `Section` rows, each carrying a
 status (`observed` vs. ratified per [ADR 0035](../decisions/0035-only-human-decisions-ratify-each-persona-has-a-decision-queue.md))
@@ -376,7 +409,10 @@ what is missing. (2) Verifiable. (3) Abandonable — the dossier flow works as t
 
 **Done.** Onboard a repo → one versioned baseline row per derived section, every one `observed`; a write
 attempting to mark a section ratified without a human signature and a `ratified_against_version` is
-rejected.
+rejected. — **Met 2026-08-29.** Org-scoped onboarding writes input-gated rows for 01/03/12; a dossier
+run derives 11/10; `upsert_baseline_section(status='ratified')` raises and `db.ratify_baseline_section`
+(only reachable from the `section_ratification` approval-resolve path, which also demands the version
+still match) is the sole writer of `ratified`.
 
 **Inherits.** New work from ADRs 0034/0035; extends `phase-d/06`. **First link of three chains.**
 
@@ -575,12 +611,12 @@ Built specs are listed as history and need no unit.
 | phase-d/02 Agent registry | ✅ Built | — |
 | phase-d/03 Actor chain & attribution | ✅ Built | — |
 | phase-d/04 Workspace shell & navigation | ✅ Built | — |
-| phase-d/05 Command center fleet view | ❌ Not built — **blocker now closed** | **P3** |
+| phase-d/05 Command center fleet view | ✅ Built & verified 2026-08-26 (decisions closed 2026-08-24, no new ADR) | **P3** |
 | phase-d/06 Onboarding & first run | ✅ Complete | **D1**, **D5** extend it |
 | phase-d/07 VS Code surface parity | ✅ Built | — |
-| phase-d/08 Notification & async approval | 🟡 `tasks/01` done | **P4** |
-| phase-d/09 Session & org context memory | ❌ Not built | **P5** |
-| phase-d/10 Baseline object & `Section` entity | 🟡 Decisions closed 2026-08-29 (ADRs 0047 + 0048); `tasks/01` steps 1–5 built; Mode B (`tasks/03` next) | **D1** |
+| phase-d/08 Notification & async approval | ✅ Built & verified 2026-08-24 (v1 scope; steps 5–6 out per D1) | **P4** |
+| phase-d/09 Session & org context memory | 🟡 `tasks/01`+`02` built 2026-08-24; trigger gap closed by [ADR 0049](../decisions/0049-session-context-memory-binds-to-the-feature-dossier-with-a-two-stage-digest.md) 2026-08-29 (D7–D10); `tasks/03` in progress in a separate session (Mode B) | **P5** |
+| phase-d/10 Baseline object & `Section` entity | ✅ **Built 2026-08-29** — all three task files built & verified, `145 passed`. ADRs 0047 + 0048 | **D1** |
 
 **Units with no existing spec** — new work created by decisions, not inherited: **S3**, **S4**,
 **S5**, **S6** (ADRs 0035/0037/0038), **D3**, **D4**, **D5** (ADRs 0034/0035/0039/0040 and

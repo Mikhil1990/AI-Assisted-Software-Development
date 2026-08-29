@@ -9,12 +9,17 @@ Copy one prompt into a fresh session. One spec per session. Work top to bottom.
 — if this file and that table ever disagree, the table wins and this file is stale.
 
 Updated 2026-08-29 — reconciled against `specs/README.md`, the phase-b/phase-d implementation logs,
-and the unit catalog. Latest: phase-d/10 (D1) `tasks/03` built & verified 2026-08-29 (ADR 0048 —
-`BaselineDeriver` + input-gate; pytest 142→144); next is `tasks/01` step 6a. phase-b/11 (P6) fully
-built (`tasks/01`–`03`). Earlier: P4 (`phase-d/08` `tasks/02`) was already built & verified
-2026-08-24 (was listed as ready-to-build in error; moved to §3).
+and the unit catalog. Latest: **P5 (`phase-d/09`) — `tasks/01`+`tasks/02` built 2026-08-24 but the
+session machinery had no opener; unit P5 Mode A (2026-08-29) closed D7–D10 ([ADR 0049](docs/decisions/0049-session-context-memory-binds-to-the-feature-dossier-with-a-two-stage-digest.md))
+— a session binds 1:1 to a Feature Dossier, digest is a two-stage write. `tasks/03` written; now §1
+(Mode B) — ⏳ IN PROGRESS in a parallel session since 2026-08-29, do not pick up.** P3 (`phase-d/05`) stays in §3 (built + verified 2026-08-26). Earlier: **phase-d/10 (unit D1) — all three task files built & verified
+2026-08-29 (ADRs 0047/0048; pytest `145`); D1 is COMPLETE** — `tasks/03` (deriver + input-gate),
+`tasks/01` (schema + ingest + onboarding 01/03/12), `tasks/02` (dossier 11/10, `section_ratification`
+gate + invariant guard, `GET …/baseline` routes, SPA panel). Postgres + live-model stub-verified only.
+phase-b/11
+(P6) fully built (`tasks/01`–`03`). P4 (`phase-d/08` `tasks/02`) built & verified 2026-08-24.
 
-**Test baseline: `uv sync --extra dev --extra monitoring && uv run pytest` → 144 passed (D1 tasks/03 added 2 tests 2026-08-29).**
+**Test baseline: `uv sync --extra dev --extra monitoring && uv run pytest` → 145 passed (D1 tasks/02 added the ratify-invariant guard test 2026-08-29).**
 
 ---
 
@@ -34,12 +39,13 @@ or a closed decision offered as a fork — stop and treat it as high.
 
 | Unit | Spec (phase / subsection) | Task files | Notes |
 |---|---|---|---|
-| **D1** | `phase-d/10` — The Baseline Object & the `Section` Entity | `tasks/01` step 6a → `tasks/02` | ADRs 0047 + 0048. **`tasks/01` steps 1–5 and `tasks/03` built & verified 2026-08-29** (`BaselineDeriver` + prompts + `input_digest` Alembic `0018` + `GET /api/baseline/sections/digest` + `cli.derive_and_report_baseline_section`; pytest 142→144). **Next: `tasks/01` step 6a** — wire `derive_and_report_baseline_section` into `cmd_onboard_repo`/`RepoOnboarder` for sections 01/03/12 with the LLM-config **hard-fail** (D11). Then `tasks/02` (11/10 derivation, `section_ratification` gate + guard, read API, SPA). First link of D1→D3 / D1→D4 / D1→D5. |
-| _(then)_ | — | — | **P6 / `phase-b/11` fully built 2026-08-29** (moved to §3). P4 / `phase-d/08` built 2026-08-24. After D1, pick the next unit from §2 (Mode A). |
+| **P5** | `phase-d/09` — Session & Org Context Memory | `tasks/03` | **⏳ IN PROGRESS in a parallel session (started 2026-08-29) — do not pick up.** [ADR 0049](docs/decisions/0049-session-context-memory-binds-to-the-feature-dossier-with-a-two-stage-digest.md) + Verified Decisions D7–D10. `tasks/01`+`tasks/02` built & verified 2026-08-24 (session entity, digest writer, bridge indexing, retrieval into Product Understanding, UI, review flow). **`tasks/03`** wires the trigger: `sessions.dossier_id`/`input_digest` columns + migration; open a session in `api_open_dossier`, close it on the dossier-close path, link the dossier's runs; the `write-session-digest` job (deterministic Stage 1 at close, input-gated LLM re-draft Stage 2, fail-open). No retrieval/UI changes. |
+| **S3** | `phase-b/15` — Persona Slot Assignment per Feature | `tasks/01`, `tasks/02` | [ADR 0050](docs/decisions/0050-persona-slot-assignment-replaces-self-service-claiming-with-admin-assignment.md) + Verified Decisions VD1–VD8. Second link of S1→S3→S6. Replaces self-service persona claiming with admin assignment (reuses `dossiers.claims_json`, **no migration**); deletes `POST /api/dossiers/{id}/claim`. Builds the tier-1b admin-substitute flow (unenforced, inferred flag). `tasks/01` = backend (`POST .../assignments`, `_require_assigned_or_substitute`, delete claim path); `tasks/02` = `Dossier.tsx` assignee `<select>` + "(substitute)" marker. |
+| _(then)_ | — | — | **P6 / `phase-b/11` fully built 2026-08-29** (moved to §3). P4 / `phase-d/08` built 2026-08-24. After these, pick the next unit from §2 (Mode A). |
 
 Prompt seed (fill the blanks):
 ```
-Refer to CLAUDE.md and runbook.md. Mode B implementation session for <unit> — spec <phase>/<NN>, task file <tasks/NN>. Read the spec's Start here + Review Notes and the task's Before-you-start block. Record the pytest baseline (144 passed) before the first edit. Implement and verify per checkpoint. Close the docs loop and append to the implementation log.
+Refer to CLAUDE.md and runbook.md. Mode B implementation session for <unit> — spec <phase>/<NN>, task file <tasks/NN>. Read the spec's Start here + Review Notes and the task's Before-you-start block. Record the pytest baseline (145 passed) before the first edit. Implement and verify per checkpoint. Close the docs loop and append to the implementation log.
 ```
 
 ---
@@ -50,11 +56,14 @@ Write `spec-plan.md` + `tasks/` under `docs/constitution/specs/`. **No code.**
 
 ### Tier 1 — unblocked, high value
 
+**P3 (`phase-d/05`) is built and verified** (2026-08-26). **P5 (`phase-d/09`) is now Mode B (§1)** —
+its Mode A ran 2026-08-29 ([ADR 0049](docs/decisions/0049-session-context-memory-binds-to-the-feature-dossier-with-a-two-stage-digest.md)):
+`tasks/01`+`tasks/02` were built 2026-08-24 but the session machinery had no opener; `tasks/03` closes
+that. **D1 (`phase-d/10`) is complete as of 2026-08-29** (§3). Open Phase D Mode-B work: P5
+(`phase-d/09` `tasks/03`). D3/D4/D5 (Tier 3) are now unblocked on the D1 side.
+
 | Unit | Target spec dir | What it decides |
 |---|---|---|
-| **P3** | `phase-d/05` — Command Center fleet view | Multi-run view over the built orchestrator. Old blocker (nothing enqueues) closed 2026-08-28. |
-| **P5** | `phase-d/09` — Session & Organizational Context Memory | Phase C reads docs into a run; nothing writes back. Decide the write-back + storage shape. |
-| **S3** | `phase-b` — Persona slot assignment per feature | Second link of S1→S3→S6. S1 (`phase-b/10`) shipped, so this is now unblocked. |
 | **R2** | new spec dir | Publish the plugin/runtime distribution — it has never been published; verify install-and-run on a machine with no checkout. |
 
 ### Tier 2 — unblocked, take after Tier 1
@@ -104,13 +113,13 @@ Refer to CLAUDE.md and runbook.md. Mode A decision session for unit-catalog entr
 | **S2** | `phase-b/14` — `assigned_to` + per-person queue | 2026-08-29, 140 passed. `approvals.assigned_to` (migration `0015`); resolved from `claims_json` at gate creation + backfilled on claim; `GET /api/approvals?assigned_to=me`. No SPA change. |
 | **P4** | `phase-d/08` — Notification & Async Approval Surface | 2026-08-24, both task files. `tasks/01` = per-org email, recipients, notify-and-link; `tasks/02` = digest scheduler, PR rejection write-back (ADR 0013), notification-preferences UI. Spec-plan Status: complete for v1 scope (steps 5–6 permanently out of scope per D1). |
 | **P6** | `phase-b/11` — Cost, Token & Prompt-Version Telemetry | 2026-08-29, all 3 tasks, `142 passed`. Alembic `0016`; SDK real cost+tokens from `ResultMessage`, legacy tokens-only, native null + `POST /api/runs` passthrough; `prompt_hash` on the four LLM-calling primaries; `GET /api/stats.total_cost_usd` + `RunDetail.tsx` + Activity "Total spend". ADR 0046. **Owed:** one live-model end-to-end run (no credentials in the build env). |
+| **P3** | `phase-d/05` — Command Center: Multi-Run Fleet View | Decisions closed 2026-08-24 (D2 = SSE, D3 = defer mid-run feedback; no new ADR). `tasks/01` (unified `/api/activity` feed + `unified_status`) + `tasks/02` (SSE `/api/activity/stream`, `Activity.tsx` replacing `Dashboard`+`RunList`, row Pause/Resume/Cancel, persisted view state, ⌘K palette) built 2026-08-24; four live-browser criteria verified 2026-08-26 via bootstrapped Playwright. Spec-plan Status: "Spec complete, no open work." |
+| **D1** | `phase-d/10` — The Baseline Object & the `Section` Entity | **Complete 2026-08-29** — all three task files built & verified, `145 passed`. `baseline_sections` (Alembic `0017`/`0018`), `BaselineDeriver` input-gated LLM pass, onboarding derives 01/03/12 (LLM hard-fail per D11), `cmd_open_dossier` derives 11/10 best-effort, `section_ratification` `approvals` gate (app-level, no migration) as the sole path to `ratified` with a version-match guard + a `409` on a stale gate, `upsert_baseline_section(status=…)` guard test, `GET …/baseline[/{section}]` routes, `Settings.tsx::BaselinePanel` (display-only). Postgres + live-model stub-verified only. ADRs 0047 + 0048. Unblocks D3/D4/D5. |
+| **P5** | `phase-d/09` — Session & Organizational Context Memory | **Partial.** D1–D6 closed 2026-08-24; `tasks/01` (session entity, digest writer, bridge indexing) + `tasks/02` (retrieval into Product Understanding, UI, review flow) built and verified 2026-08-24. **The machinery had no opener** — D7–D10 closed 2026-08-29 ([ADR 0049](docs/decisions/0049-session-context-memory-binds-to-the-feature-dossier-with-a-two-stage-digest.md)): session binds 1:1 to a Feature Dossier; two-stage digest. **`tasks/03` is in §1 (Mode B) — not yet built.** `AGENT_REPO_ROOT` single-repo seam stays (D10). |
 
 Mode A is **already closed** for **P6** (`phase-b/11`, ADR 0046) and the unit is now **fully built**
-(`tasks/01`–`03`, 2026-08-29). Mode A for **D1** (`phase-d/10`) is now **fully closed too** —
-[ADR 0048](docs/decisions/0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtime.md)
-(2026-08-29) answered the reopened step-6 decision (a `BaselineDeriver` helper runs an input-gated
-LLM pass; onboarding now needs LLM creds). `tasks/03` built & verified 2026-08-29; D1 is in §1,
-ready for Mode B, `tasks/01` step 6a first.
+(`tasks/01`–`03`, 2026-08-29). **Unit D1** (`phase-d/10`, ADRs 0047 + 0048) is **complete as of 2026-08-29** — all three task files
+built and verified (`145 passed`); see §3.
 
 > The authority docs (`specs/README.md` reviewed 2026-08-28, `CLAUDE.md` §2.4/§8,
 > `unit-catalog.md`) still describe some of the 2026-08-29 work as unbuilt. A `/product-change`

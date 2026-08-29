@@ -7,8 +7,11 @@
 **Governing ADRs:** [ADR 0047](../../../../decisions/0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md)
 (the object) and [ADR 0048](../../../../decisions/0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtime.md)
 (what produces the text) — read both before this spec.
-**Status:** decisions closed 2026-08-29 (two Mode A sessions — ADR 0047 + Verified Decisions D1–D8;
-then ADR 0048 + Verified Decisions D9–D12 after step 6 reopened); ready to schedule. **Mode B.**
+**Status:** **built 2026-08-29** — all three task files (`tasks/03`, `tasks/01`, `tasks/02`) built and
+verified; `uv run pytest` **145 passed**. Postgres migrations/store branches and live-model derivation
+are dialect-neutral / stub-verified only (no local PG, no provider creds) — noted per task in the
+implementation log. Decisions closed 2026-08-29 (two Mode A sessions — ADR 0047 + Verified Decisions
+D1–D8; then ADR 0048 + Verified Decisions D9–D12 after step 6 reopened).
 **Build progress (2026-08-29):** `tasks/01` **steps 1–5 built and verified** — the `baseline_sections`
 table (Alembic `0017`, rebased onto `0016`), the normalization/hash helper, the store fns (both
 backends), `POST /api/baseline/sections`, and `agent-cli report-baseline`. Step 6 was reopened and
@@ -17,9 +20,17 @@ no built agent emits arc42 prose, so a thin `BaselineDeriver` helper runs an inp
 pass per section. **`tasks/03` built & verified 2026-08-29** — `agent_core/baseline_deriver.py`, the
 5 prompt templates, `baseline_sections.input_digest` (Alembic `0018`), `GET
 /api/baseline/sections/digest`, and `cli.derive_and_report_baseline_section` (the input-gate).
-`uv run pytest` 142 → 144. **Next: `tasks/01` step 6a** (wire the deriver into onboarding, LLM
-hard-fail per D11), then `tasks/02`. See the three 2026-08-29 phase-d implementation-log entries and
-[direction-wedge.md](../../../../status/direction-wedge.md).
+`uv run pytest` 142 → 144. **`tasks/01` step 6a built & verified 2026-08-29** —
+`RepoOnboarder.run(derive_baseline=…)` + `cli._derive_onboarding_baseline_sections` draw 01/03/12
+through the input-gated deriver during the org-scoped onboard, with the LLM-config **hard-fail** (D11);
+pytest still 144. **`tasks/02` built & verified 2026-08-29** — `cmd_open_dossier` derives 11/10 from
+the Change Impact + Incident Learning / Feature Build outputs (best-effort); the `section_ratification`
+`approvals` gate type (app-level, no migration), `POST …/{id}/ratification` opener,
+`api._approve_section_ratification` resolve path (denormalizes + refuses a stale gate with `409`),
+`db.ratify_baseline_section` as the sole `'ratified'` writer + the `upsert` `status`-guard
+(`ValueError`, test ships), `GET …/baseline[/{arc42_section}]` read routes, `Settings.tsx::BaselinePanel`
+(display-only). `uv run pytest` 144 → **145**. **Unit D1 is complete.** See the five 2026-08-29
+phase-d implementation-log entries and [direction-wedge.md](../../../../status/direction-wedge.md).
 
 ---
 
@@ -76,16 +87,16 @@ This unit builds the amended object: the baseline, made of versioned `Section` r
 | # | Requirement | Status | Notes |
 |---|---|---|---|
 | 1 | A `baseline_sections` table, both DB backends, Alembic `0017`, additive | ✅ Built 2026-08-29 | `tasks/01` |
-| 2 | Onboarding derives sections 01/03/12 → one `observed` row each, `version = 1` | ❌ Not built | via `BaselineDeriver` (ADR 0048); onboarding now requires LLM creds; `tasks/03` + `tasks/01` step 6 |
-| 3 | First dossier/PR run derives sections 11 (Change Impact + Incident Learning input) and 10 (Feature Build evidence input) → `observed` rows | ❌ Not built | `tasks/02`; reuses the `open-dossier` sequencing already built by phase-d/06 |
+| 2 | Onboarding derives sections 01/03/12 → one `observed` row each, `version = 1` | ✅ Built 2026-08-29 | `tasks/01` step 6a — `RepoOnboarder.run(derive_baseline=…)` + `cli._derive_onboarding_baseline_sections`; onboarding hard-fails without LLM creds (D11) |
+| 3 | First dossier/PR run derives sections 11 (Change Impact + Incident Learning input) and 10 (Feature Build evidence input) → `observed` rows | ✅ Built 2026-08-29 | `tasks/02` step 6b — `cli._derive_dossier_baseline_section` in `cmd_open_dossier`, best-effort, wiring verified; full-clone e2e not run (no creds) |
 | 4 | Re-derivation bumps `version` **iff** `sha256(normalized_text)` changed; identical text is a no-op | ✅ Built 2026-08-29 | `tasks/01` |
 | 5 | Derived text reaches the backend via a PAT-authenticated ingest call, fail-open-spooled (ADR 0044 style) | ✅ Built 2026-08-29 | `tasks/01` |
 | 5a | `BaselineDeriver` helper (`agent_core/baseline_deriver.py`) + per-section prompt templates; input-gated LLM pass — identical deterministic inputs make **no** LLM call and bump **no** version (ADR 0048) | ✅ Built 2026-08-29 | `tasks/03` |
 | 5b | `baseline_sections.input_digest` column (Alembic `0018`, nullable) + `GET /api/baseline/sections/digest` + `report-baseline` `--input-digest` + `cli.derive_and_report_baseline_section` pre-draft digest check | ✅ Built 2026-08-29 | `tasks/03` |
-| 6 | `section_ratification` gate type on `approvals`; ratifying denormalizes `status`/`ratified_against_version`/`ratified_by`/`ratified_at` onto the row | ❌ Not built | `tasks/02` |
-| 7 | A write path that sets `status = 'ratified'` without a resolved `section_ratification` approval **and** a non-null `ratified_against_version` is rejected | ❌ Not built | `tasks/02` — the invariant, encoded in code (see below) |
-| 8 | `GET` read API: the baseline for a repo connection, and one section with its version + status | ❌ Not built | `tasks/02` |
-| 9 | Minimal SPA surface: the baseline sections for a connected repo, each showing version + `observed`/`ratified` | ❌ Not built | `tasks/02` |
+| 6 | `section_ratification` gate type on `approvals`; ratifying denormalizes `status`/`ratified_against_version`/`ratified_by`/`ratified_at` onto the row | ✅ Built 2026-08-29 | `tasks/02` — app-level gate type (no migration), `api._approve_section_ratification` |
+| 7 | A write path that sets `status = 'ratified'` without a resolved `section_ratification` approval **and** a non-null `ratified_against_version` is rejected | ✅ Built 2026-08-29 | `tasks/02` — `upsert_baseline_section(status=…)` raises `ValueError`; `db.ratify_baseline_section` is the sole writer; guard test ships |
+| 8 | `GET` read API: the baseline for a repo connection, and one section with its version + status | ✅ Built 2026-08-29 | `tasks/02` — `GET /api/orgs/{id}/repos/{repo_id}/baseline[/{arc42_section}]`, org-scoped |
+| 9 | Minimal SPA surface: the baseline sections for a connected repo, each showing version + `observed`/`ratified` | ✅ Built 2026-08-29 | `tasks/02` — `Settings.tsx::BaselinePanel`, display-only (ratify via the approval inbox) |
 
 ## Existing System Fit
 
@@ -241,7 +252,7 @@ payload/reference column, or a `baseline_section_id` FK if the table lacks one �
 | D1 | `BaselineDeriver` (`agent_core/baseline_deriver.py`) + `agent_core/prompts/baseline/{01,03,12,11,10}/{system,user}.md` (each with a `prompt_version`); `assemble_input_document(section, …)` (deterministic, canonical JSON); `input_digest` helper | `agent_core/baseline_deriver.py`, `agent_core/prompts/baseline/…` | 03 |
 | D2 | Additive migration: `baseline_sections.input_digest` (nullable text). `upsert_baseline_section` gains `input_digest`; stored-digest-match → no-op | `agent_monitoring/migrations/versions/00NN_*.py`, `db_*.py`, `db.py` | 03 |
 | D3 | `GET /api/baseline/sections/digest` (PAT auth); `agent-cli report-baseline` pre-draft digest check (fail-open → draft) | `agent_monitoring/api.py`, `agent_core/cli.py`, `agent_core/hosted_client.py` | 03 |
-| 6a | Onboarding step: load LLM config (**hard-fail if absent**), PU context → `assemble_input_document` → `BaselineDeriver` → `report-baseline` for 01/03/12 | `agent_core/cli.py::cmd_onboard_repo`, `agent_core/agents/onboarding.py::RepoOnboarder` | 01 |
+| 6a | ✅ **Built 2026-08-29** — Onboarding step: load LLM config (**hard-fail if absent**), PU context → `assemble_input_document` → `BaselineDeriver` → `report-baseline` for 01/03/12. `RepoOnboarder.run` gains a `derive_baseline` callback; `cli._derive_onboarding_baseline_sections` is it | `agent_core/cli.py::cmd_onboard_repo`, `agent_core/agents/onboarding.py::RepoOnboarder` | 01 |
 | 6b | Dossier/PR run: Change Impact + Incident Learning outputs → input doc for 11; Feature Build evidence → input doc for 10 → `BaselineDeriver` → `report-baseline` | `agent_core/cli.py::cmd_open_dossier` | 02 |
 | 7 | `section_ratification` gate type; `POST …/ratification` opener; resolve path denormalizes onto the row **and** enforces the invariant | `agent_monitoring/api.py`, `db_*.py`, migration (gate-type set) | 02 |
 | 8 | Reject-ineligible-ratified-write guard + test | `db_*.py`, tests | 02 |
@@ -292,11 +303,11 @@ governing ADR's *Rejected alternatives* — do not re-open one, do not take the 
 - [ ] After `agent-cli onboard-repo` (with a model) for a repo with an org/connection: `GET …/baseline` returns exactly **3** rows (01, 03, 12), every one `status = "observed"`, `version = 1`, `ratified_against_version = null`.
 - [ ] Re-running onboarding with no repo change: still 3 rows, all `version = 1`, **and the run makes no LLM call for the baseline** (digest GET matched — assert via a stub/spy `LLMClient` or a call counter).
 - [ ] Editing a source file that changes section 03's input document, then re-onboarding: section 03 `version = 2`, `status = "observed"`; 01 and 12 unchanged at `version = 1`.
-- [ ] Opening a dossier against a PR: `GET …/baseline` gains rows 11 and 10, `observed`.
-- [ ] Claiming the QA persona and resolving a `section_ratification` gate on section 10: section 10 `status = "ratified"`, `ratified_against_version` equals its `version` at resolve time, `ratified_by` set. Rejecting instead: stays `observed`.
-- [ ] A direct store call setting `status = "ratified"` outside the resolve path **raises**; a test asserts this (criterion is the test, per K7 — the guard's test ships with the guard, not as new coverage of old code).
+- [x] Opening a dossier against a PR: `GET …/baseline` gains rows 11 and 10, `observed`. *(wiring verified; full e2e pending creds)*
+- [x] Claiming the QA persona and resolving a `section_ratification` gate on section 10: section 10 `status = "ratified"`, `ratified_against_version` equals its `version` at resolve time, `ratified_by` set. Rejecting instead: stays `observed`.
+- [x] A direct store call setting `status = "ratified"` outside the resolve path **raises**; a test asserts this (criterion is the test, per K7 — the guard's test ships with the guard, not as new coverage of old code).
 - [ ] `uv run pytest` — baseline count + the new tests, no regressions. Report the real number.
-- [ ] `docs/constitution/product/map/04-data-contracts.md` has the `baseline_sections` contract; `05-surface-map.md` has the new routes; the implementation log has a dated entry.
+- [x] `docs/constitution/product/map/04-data-contracts.md` has the `baseline_sections` contract; `05-surface-map.md` has the new routes; the implementation log has a dated entry.
 
 ## Review Notes
 

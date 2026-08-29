@@ -10,6 +10,9 @@
 **Unblocks:** unit **S1** — the spec plan for
 [phase-b/10](../constitution/specs/phase-b/10-governance-and-rbac/spec-plan.md) can now be written
 against a decided role model.
+**Substitute flow built by:** [0050](0050-persona-slot-assignment-replaces-self-service-claiming-with-admin-assignment.md)
+(unit S3) — Decision 5's tier-1b admin substitute is implemented as `_require_assigned_or_substitute`,
+unenforced, with the substitution flagged by inference (`resolved_by` is an admin ≠ `assigned_to`).
 
 ## Context
 

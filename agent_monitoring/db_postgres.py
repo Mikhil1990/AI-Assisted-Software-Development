@@ -386,6 +386,37 @@ def create_guardrail_approval(conn, run_id: str, guardrail_json: str) -> str:
     return approval_id
 
 
+def create_section_ratification_approval(
+    conn,
+    org_id: str,
+    *,
+    baseline_section_id: str,
+    arc42_section: str,
+    target_version: int,
+    persona: Optional[str] = None,
+) -> str:
+    """Open a `section_ratification` gate — see `db_sqlite.create_section_ratification_approval`
+    for the contract (unit D1, ADR 0047 §5). `run_id` NULL, `tenant_id` = org directly."""
+    approval_id = str(uuid.uuid4())
+    payload = json.dumps(
+        {
+            "baseline_section_id": baseline_section_id,
+            "arc42_section": arc42_section,
+            "target_version": target_version,
+        }
+    )
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO approvals (id, run_id, type, status, pr_url, reason, patch_data, created_at, resolved_at, tenant_id, persona)
+            VALUES (%s, NULL, 'section_ratification', 'pending', NULL, NULL, %s, %s, NULL, %s, %s)
+            """,
+            (approval_id, payload, _now(), org_id, persona),
+        )
+    conn.commit()
+    return approval_id
+
+
 def create_feature_spec_build_approval(conn, run_id: str, spec_json: str) -> str:
     """Create a `type='feature_spec_build'` approval — see db_sqlite.py's version of this
     function for the full rationale, unchanged here."""
@@ -1105,9 +1136,16 @@ def upsert_baseline_section(
     text: str,
     produced_by: Optional[str] = None,
     input_digest: Optional[str] = None,
+    status: Optional[str] = None,
 ) -> dict:
     """See `db_sqlite.upsert_baseline_section` — same contract, ADR 0047 §2 + ADR 0048 §2."""
     from agent_monitoring.baseline_sections import section_content_hash
+
+    if status is not None and status != "observed":
+        raise ValueError(
+            f"upsert_baseline_section cannot set status={status!r}: 'ratified' is written "
+            "only by the section_ratification approval-resolve path (unit D1 invariant)"
+        )
 
     content_hash = section_content_hash(text)
     with conn.cursor() as cur:
@@ -1185,6 +1223,46 @@ def get_baseline_section(
         )
         row = cur.fetchone()
     return dict(row) if row else None
+
+
+def get_baseline_section_by_id(conn, org_id: str, section_id: str) -> Optional[dict]:
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM baseline_sections WHERE id = %s AND tenant_id = %s",
+            (section_id, org_id),
+        )
+        row = cur.fetchone()
+    return dict(row) if row else None
+
+
+def ratify_baseline_section(
+    conn,
+    org_id: str,
+    *,
+    section_id: str,
+    ratified_against_version: int,
+    ratified_by: Optional[str],
+) -> dict:
+    """The **only** write path that moves a baseline section to `status='ratified'`
+    (unit D1 invariant, ADR 0047 §5) — see `db_sqlite.ratify_baseline_section`."""
+    now = _now()
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            UPDATE baseline_sections
+               SET status = 'ratified', ratified_against_version = %s, ratified_by = %s,
+                   ratified_at = %s, updated_at = %s
+             WHERE id = %s AND tenant_id = %s
+            """,
+            (ratified_against_version, ratified_by, now, now, section_id, org_id),
+        )
+        cur.execute(
+            "SELECT * FROM baseline_sections WHERE id = %s AND tenant_id = %s",
+            (section_id, org_id),
+        )
+        row = cur.fetchone()
+    conn.commit()
+    return dict(row)
 
 
 def update_dossier_claims(conn, org_id: str, dossier_id: str, claims: dict) -> bool:

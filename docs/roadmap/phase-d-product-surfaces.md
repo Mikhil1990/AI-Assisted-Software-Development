@@ -1,7 +1,18 @@
 > Part of [roadmap/implementation-plan.md](implementation-plan.md) — added 2026-08-23 per
 > [ADR 0014](../decisions/0014-product-surfaces-as-one-platform-three-surfaces.md).
 
-# Phase D: Product Surfaces — ❌ not built
+# Phase D: Product Surfaces — specs 01–08 built; P5 (`phase-d/09`) and D1 (`phase-d/10`) in Mode B
+
+> **Status (reconciled 2026-08-29).** Phases were retired as a plan
+> ([ADR 0041](../decisions/0041-phases-are-replaced-by-a-flat-catalog-of-independent-units.md)) and
+> Phase D's specs are now units in the [unit catalog](unit-catalog.md). **Specs 01–08 are built and
+> verified** (01–04 on 2026-08-23; 06/07/08 on 2026-08-24; 05 verified 2026-08-26). **`phase-d/09`
+> (unit P5):** `tasks/01`+`tasks/02` built 2026-08-24, but the session machinery had no opener —
+> `tasks/03` (the trigger; [ADR 0049](../decisions/0049-session-context-memory-binds-to-the-feature-dossier-with-a-two-stage-digest.md),
+> a dossier-bound session + two-stage digest) is Mode B. **`phase-d/10` (unit D1):** decisions closed
+> 2026-08-29 (ADRs 0047 + 0048), `tasks/01`+`tasks/03` built, `tasks/02` remains. **Authority is
+> [specs/README.md](../constitution/specs/README.md).** Everything below is the historical record of
+> why the phase existed.
 
 **Goal:** Make the human-facing product one platform with three surfaces — a hosted web app you
 sign into, a VS Code extension that renders the same entity model in the editor, and a
@@ -43,13 +54,12 @@ four that changed what the product *is* became [ADR 0015](../decisions/0015-host
 [ADR 0018](../decisions/0018-phase-d-four-location-nav-supersedes-dashboard-spec.md), closing
 [vision open questions #17–#19](../vision/open-questions.md).
 
-| | Status |
-|---|---|
-| **[01 — Accounts, Organizations & Repo Connections](../constitution/specs/phase-d/01-accounts-orgs-and-repo-connections/spec-plan.md)** | ✅ **Buildable.** Every decision it owned is answered (D1–D11), three `tasks/` files are written against the resolved text, and the schema/auth/migration gaps its earlier draft left open are closed — [ADR 0019](../decisions/0019-alembic-is-the-schema-change-mechanism-for-both-backends.md) (Alembic owns the schema) and [ADR 0020](../decisions/0020-web-session-is-a-cookie-ide-uses-a-revocable-pat.md) (cookie session + revocable bearer PAT) |
-| **02–09** | ⛔ **Not yet.** Each still carries 3–6 decisions genuinely local to it, and none has `tasks/`. The roots no longer block them — a decision session per spec does. See [decisions-required.md § What remains per spec](../constitution/specs/phase-d/decisions-required.md) |
-
-Spec 01 is the phase's hard gate: 02–09 all sit behind its identity boundary, so it is also the
-right thing to build first.
+**Historical (2026-08-23):** the nine specs opened decision-complete one at a time between
+2026-08-23 and 2026-08-24, and were then implemented. As of 2026-08-29 specs 01–08 are built and
+verified; `phase-d/09` (unit P5) has `tasks/01`+`tasks/02` built but its `tasks/03` (the session-open
+trigger, [ADR 0049](../decisions/0049-session-context-memory-binds-to-the-feature-dossier-with-a-two-stage-digest.md))
+is Mode B — see the per-spec Status lines and [specs/README.md](../constitution/specs/README.md).
+`phase-d/10` (unit D1) was added later and also has work left (`tasks/02`).
 
 ---
 

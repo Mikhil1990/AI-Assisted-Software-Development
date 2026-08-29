@@ -467,3 +467,105 @@ columns end to end.
   `map/02`,`map/04`,`map/05`, spec-plan, phase-d impl log, runbook.
 - **Next `agent-context` work:** `tasks/01` step 6a — wire `derive_and_report_baseline_section` into
   `cmd_onboard_repo`/`RepoOnboarder` for 01/03/12 with the LLM-config hard-fail (D11), then `tasks/02`.
+
+## 2026-08-29 — Correction: phase-d/09 (unit P5) is built, not Mode A
+
+Earlier entries in this ledger point a future `agent-context` session at "phase-d/09 (unit P5) Mode
+A". That is stale. `phase-d/09` (Session & Organizational Context Memory) had its decisions closed
+2026-08-24 (Verified Decisions D1–D6, no new ADR) and `tasks/01` + `tasks/02` were built and verified
+the same day — see `phase-d-implementation-log.md`'s two 2026-08-24 `phase-d/09` entries and the
+spec-plan Status line ("Spec 09 is complete for its v1 scope"). One seam was settled mid-build:
+`AGENT_REPO_ROOT` env var for the digest filesystem path (local/single-repo only; routes 503 when
+unset; a per-repo resolver is deferred). Reconciled across `specs/README.md`, `runbook.md`,
+`unit-catalog.md`, `CLAUDE.md`, `not-built.md` on 2026-08-29 (docs-lane only, no code). **Next
+`agent-context` work stays `phase-d/10` `tasks/01` step 6a**, as the entry above says.
+
+### 2026-08-29 — phase-d/10 (unit D1) `tasks/01` step 6a built (onboarding derives 01/03/12)
+
+- **Wiring only** — `RepoOnboarder.run` gains an optional `derive_baseline` callback (invoked after
+  the `product_rules` step, before clone cleanup); `cmd_onboard_repo` supplies it **only** when
+  `--org-id` and `--connection-id` are both set. `cli._derive_onboarding_baseline_sections` loads
+  `load_config(clone_dir, agent="baseline_deriver")`, **raises without credentials** (D11 — fails
+  onboarding, `derive_baseline: error` in `onboarding_state`), else reads product-rules/README, runs
+  `ProductUnderstandingAgent` (deterministic, best-effort), and drives
+  `derive_and_report_baseline_section` for 01/03/12 (the `tasks/03` input-gate).
+- **Verified:** scratch e2e (`scratchpad/verify_6a.py`) — 3 observed v1 rows w/ `input_digest` + 3
+  LLM calls on first onboard; 0 calls on unchanged re-onboard; §01 → v2 on a README change; exit 1 +
+  no rows without creds; standalone onboard skips the step; `get_baseline_section(s)` require
+  `org_id` positionally. `uv run pytest` 144 → 144 (no new committed tests — none named for 6a).
+- **Not verified:** Postgres branch (no local PG); a change scoped to *only* §03; live model.
+- **Files:** `agent_core/agents/onboarding.py`, `agent_core/cli.py`; docs `map/01`,`map/02`,`map/05`,
+  spec-plan, `tasks/01`, phase-d impl log, runbook.
+- **Next `agent-context` work:** `tasks/02` — 11/10 derivation in `cmd_open_dossier`, the
+  `section_ratification` gate + resolve-path denormalization + the ineligible-write guard (test
+  ships), the two `GET …/baseline` routes, the minimal SPA panel. Re-record pytest (144) first.
+
+## 2026-08-29 — Unit P5 (`phase-d/09`) Mode A: the session machinery gets its trigger ([ADR 0049](../decisions/0049-session-context-memory-binds-to-the-feature-dossier-with-a-two-stage-digest.md))
+
+**Stream:** `agent-context` · **Mode A** (no code / N17).
+
+The 2026-08-29 doc reconciliation had flipped P5 to "✅ BUILT — done-condition met". Checked build
+status per CLAUDE.md §2.1 and found the reconciliation over-claimed: `tasks/01` + `tasks/02` are
+built and verified (2026-08-24), **but nothing opens a session** — `open_session` is called only from
+tests, and both `phase-d/09` implementation-log entries flagged this as *"genuinely unscoped by this
+spec, not deferred by choice."* Same shape as `phase-d/10` D1 step 6 (built ingest, no caller) → same
+treatment: a Mode A session.
+
+**Closed D7–D10 (recorded as Verified Decisions in the spec; ADR 0049 for the product-shape core):**
+
+- **D7** a session binds **1:1 to a Feature Dossier** — opens in `api_open_dossier`, closes on the
+  dossier-close path (`_approve_dossier_gate` → `close_dossier`). `sessions.dossier_id` (nullable,
+  unique). Narrows D1: the explicit human act is opening a dossier. Rejected a standalone "start
+  session" control and auto-open-per-repo (user picked the dossier binding from four options).
+- **D8** `session_runs` = the dossier's 1–2 runs; linked where `set_dossier_primary_run_id` is called.
+- **D9** **two-stage digest** — deterministic `render_digest` synchronously at close (never blocks),
+  then an async `write-session-digest` job: deterministic input document → `input_digest` →
+  **no-op on match** (zero LLM calls on unchanged re-close, the ADR 0048 §2 gate) → else LLM re-draft
+  of the four narrative sections, PATCH back, `reviewed` stays false. **Fail-open** (unlike ADR 0048
+  §4 onboarding — a close is a mid-review user action). User asked for exactly this hybrid.
+- **D10** `AGENT_REPO_ROOT` single-repo seam stays the v1 limit (implementation-shape, no ADR).
+
+**Findings worth carrying forward.**
+1. **The digest LLM pass must run in the runtime, not the API handler** (ADR 0015) — hence the async
+   `write-session-digest` job, a sibling of `open-dossier`. Drafting synchronously in
+   `_approve_dossier_gate` would put an LLM call on the hosted request path and give dossier close a
+   new failure mode. `tasks/03` step 5/6 pin this.
+2. **`tasks/03` touches no retrieval or UI code.** `_load_session_digests` already reads whatever
+   `digest_markdown` materialises to; Stage 2 changes the content, not the path. The diff is schema
+   + `api.py` close-path + `cli.py` job + `session_digest.py` + a prompt template.
+3. **The working tree is dirty with two other sessions' uncommitted work** (`phase-d/10` step 6a:
+   `onboarding.py`/`cli.py`; P6 live-run). `pytest` not run (no code change this session). Whoever
+   builds `tasks/03` should re-baseline (`runbook.md` says 144) after those land.
+
+**Output:** ADR 0049; `phase-d/09/spec-plan.md` (Status, Start here, Verified Decisions D7–D10,
+Risks item resolved, Implementation Plan steps 8–10, Success Criteria); `tasks/03` (new). Reconciled
+`specs/README.md`, `unit-catalog.md`, `not-built.md`, `CLAUDE.md`, `runbook.md`,
+`decisions-required.md`, `direction-wedge.md`.
+
+**Next `agent-context` work:** `phase-d/09` `tasks/03` (Mode B).
+
+---
+
+## 2026-08-29 — phase-d/10 (unit D1) `tasks/02` — Mode B — **D1 COMPLETE**
+
+Built the last task of unit D1: `cmd_open_dossier` derives `baseline_sections` rows 11 (Change Impact +
+Incident Learning outputs) and 10 (matched Feature Build evidence) through the input-gated
+`BaselineDeriver` — best-effort, the dossier still opens on a derivation failure. Added the
+`section_ratification` `approvals` gate type (app-level constant, **no migration** — the type set
+isn't schema-enforced): `POST /api/baseline/sections/{id}/ratification` opens it against the section's
+current `version`; `api._approve_section_ratification` (in `approve_approval`) is the **only** path to
+`status='ratified'`, via `db.ratify_baseline_section`, and it **refuses with 409** if the version moved
+since gate-open (no silent ratify-against-old, no staleness behaviour — that's D3). `upsert_baseline_section`
+gains a `status` kwarg that raises `ValueError` for anything but `observed` (the invariant guard; its
+test ships). Read: `GET /api/orgs/{id}/repos/{repo_id}/baseline[/{arc42_section}]`, org-scoped. SPA:
+`Settings.tsx::BaselinePanel`, display-only.
+
+**Verified:** scratch e2e (`TestClient`, two orgs) — read routes, cross-org 403, open/approve/reject,
+stale-gate 409, guard `ValueError`; `uv run pytest` **144 → 145**; `npm run build` clean.
+**Not verified:** full dossier-open e2e (no LLM creds — wiring mirrors the verified tasks/01 step 6a);
+Postgres (no local PG — dialect-neutral, mirrors sqlite).
+
+**Output:** `db_sqlite.py`/`db_postgres.py`/`db.py`, `api.py`, `cli.py`, `frontend/src/{api.ts,pages/Settings.tsx}`,
+`tests/agent_monitoring/test_baseline_sections.py`; `map/{01-feature-map,04-data-contracts,05-surface-map}.md`,
+`architecture/08-crosscutting-concepts.md`, spec-plan + `tasks/02`, `phase-d-implementation-log.md`.
+**D1 unblocks D3 / D4 / D5.**

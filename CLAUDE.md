@@ -150,7 +150,7 @@ entry is written for a reader who has none. **Append; never rewrite an earlier e
   *Verified Decisions*). A decision that lives only in the log is lost.
 - **Exactly where the next session starts**, and what it must settle first.
 
-### 2.4 Where the spec lane stands (2026-08-28)
+### 2.4 Where the spec lane stands (2026-08-28; reconciled 2026-08-29)
 
 **Phases are retired as a plan** ([ADR 0041](docs/decisions/0041-phases-are-replaced-by-a-flat-catalog-of-independent-units.md)).
 What to pick up next comes from the **[unit catalog](docs/roadmap/unit-catalog.md)** — a flat, unordered
@@ -170,14 +170,31 @@ summary.
   from `ResultMessage`, legacy tokens-only, native null + `POST /api/runs` passthrough; one `prompt_hash`
   per run over the four LLM-calling primaries' effective prompt; `GET /api/stats.total_cost_usd` +
   `RunDetail.tsx` line + Activity "Total spend"; Alembic `0016`; ADR 0046; `142 passed`; one live-model
-  run still owed, 2026-08-29). The dashboard-auth blocker is closed.
-- **Mode B (buildable now): phase-d/08** `tasks/02` (digest, PR rejection write-back, preferences UI).
-- **Mode A (needs a decision session): phase-d/05** (unit P3) **and phase-d/09** (unit P5).
-  **phase-3/05 is built** (2026-08-24 — `specs/README.md` said otherwise until 2026-08-28); **phase-3/04
-  is on hold**, and reopening it restarts Mode A at Decision 2. **phase-d/05's old blocker is closed** —
-  three things now enqueue automatically, so a fleet view is no longer over an empty queue.
+  run still owed, 2026-08-29); phase-b **14** (unit **S2** — `approvals.assigned_to`, migration `0015`,
+  populated for the three dossier persona gates from `dossiers.claims_json` + backfilled on claim,
+  `GET /api/approvals?assigned_to=me`; no SPA change; `140 passed`, 2026-08-29); phase-d **10**
+  `tasks/01` (incl. step 6a onboarding derivation of sections 01/03/12) + `tasks/03`
+  (`BaselineDeriver` + input-gate, Alembic `0017`/`0018`) — unit **D1**, built and verified
+  2026-08-29, `144 passed` ([ADR 0047](docs/decisions/0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md) +
+  [ADR 0048](docs/decisions/0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtime.md)).
+  The dashboard-auth blocker is closed.
+- **Mode B (buildable now): phase-d/10 `tasks/02`** (unit D1 — the one remaining D1 task: dossier
+  derivation of sections 11/10, the `section_ratification` gate + invariant guard, the baseline read
+  routes, the SPA "Baseline" panel); **phase-d/09 `tasks/03`** (unit P5 — the session-open trigger;
+  [ADR 0049](docs/decisions/0049-session-context-memory-binds-to-the-feature-dossier-with-a-two-stage-digest.md);
+  under active development in a separate session as of 2026-08-29).
+- **phase-d/05 (unit P3) is built and verified** (2026-08-24; live-browser criteria 2026-08-26 via
+  Playwright) — this file, `specs/README.md`, `runbook.md` and `unit-catalog.md` had listed it as
+  open Mode A until reconciled 2026-08-29. **phase-d/09 (unit P5): `tasks/01`+`tasks/02` built and
+  verified 2026-08-24, but the session machinery had no opener** — the same "infrastructure with no
+  caller" shape as `phase-d/10` step 6. **D7–D10 closed 2026-08-29** ([ADR 0049](docs/decisions/0049-session-context-memory-binds-to-the-feature-dossier-with-a-two-stage-digest.md)):
+  a session binds 1:1 to a Feature Dossier; the digest is a two-stage write (deterministic at close +
+  input-gated LLM re-draft job). `tasks/03` is Mode B. **Of Phase D specs 01–09, only P5's `tasks/03`
+  is unbuilt (in progress in a separate session); D1 (`phase-d/10`) has one task left — `tasks/02`
+  (its `tasks/01` and `tasks/03` were built and verified 2026-08-29, `144 passed`).** **phase-3/05 is built** (2026-08-24 — `specs/README.md` said otherwise until
+  2026-08-28); **phase-3/04 is on hold**, and reopening it restarts Mode A at Decision 2.
 - **Phase D's cut line is closed** ([#20](docs/vision/open-questions.md)) — the answer was not a cut line
-  but the dissolution of the phase. Its unbuilt specs are units P3/P4/P5 with no claim to ship together.
+  but the dissolution of the phase.
 - Phases 0/1/B/C specs are **review baselines** (retrospective records of shipped code), not build
   instructions.
 - **phase-d/06 built the first slice of the vision's document layer** — a Feature Dossier with
@@ -425,9 +442,13 @@ After a graph refresh, re-project the map: `uv run python scripts/codebase_memor
   Dossier** — a change set amending baseline sections 01/03/12/11/10, with five **blocking persona
   ratification gates** and an `approvals.persona` column
   ([ADR 0022](docs/decisions/0022-feature-dossier-ratification-narrows-r3-for-onboarding-first-run.md)).
-  Scoped to that one flow. **Not** built: a stored arc42 baseline object, a `Section` entity,
-  correspondence edges, **staleness propagation** (the "staleness indicator" that shipped is a
-  codebase-map freshness flag), or anything for the after-the-code half of
+  Scoped to that one flow. **Partly built (unit D1, 2026-08-29):** a stored, per-section, content-hash-
+  versioned `baseline_sections` table with an input-gated `BaselineDeriver` LLM pass, wired into
+  org-scoped onboarding for arc42 sections 01/03/12 (`phase-d/10` `tasks/01` + `tasks/03`, Alembic
+  `0017`/`0018`, ADRs 0047 + 0048). **Still not built:** dossier derivation of sections 11/10, the
+  `section_ratification` gate, the baseline read API and SPA panel (`phase-d/10` `tasks/02`);
+  correspondence edges; **staleness propagation** (the "staleness indicator" that shipped is a
+  codebase-map freshness flag); anything for the after-the-code half of
   [product-vision.md](docs/vision/product-vision.md) §1.
 - **Specs now cover every phase** (0, 1, 2, 3, 4, B, C, D) — [specs/README.md](docs/constitution/specs/README.md).
   Phases 0/1/B/C are review baselines; Phase D and Phases 2–4 are build specs. See §2.4 for what is
@@ -435,12 +456,17 @@ After a graph refresh, re-project the map: `uv run python scripts/codebase_memor
 - **Product Constitution written 2026-08-22** under `docs/constitution/product/` (rules + guardrails +
   skills handbook + the five-file implementation map) — §3.
 - **Not built:** plugin never published; ticketing (Jira/Linear — ADO is built); live incident
-  ingestion (PagerDuty/Sentry);
-  Fireworks-vs-Claude side-by-side evals; GCP/AWS deploy packaging of the local
-  package; phase-d/05 (fleet view), phase-d/08 `tasks/02` (digest, PR rejection write-back),
-  phase-d/09 (context memory); phase-3/04 (on hold). **Corrected 2026-08-28: phase-3/05 is built** —
-  this line called it "the loop's missing feedback edge" while the spec's own Status line and the
-  Phase 3 implementation log both recorded it complete on 2026-08-24.
+  ingestion (PagerDuty/Sentry); Fireworks-vs-Claude side-by-side evals; GCP/AWS deploy packaging of
+  the local package; phase-3/04 (on hold); **phase-d/09 `tasks/03`** (unit P5 — the session-open
+  trigger, Mode B, [ADR 0049](docs/decisions/0049-session-context-memory-binds-to-the-feature-dossier-with-a-two-stage-digest.md);
+  under active development in a separate session as of 2026-08-29); **phase-d/10 `tasks/02`** (unit D1
+  — the one remaining D1 task; `tasks/01` + `tasks/03` built 2026-08-29, `144 passed`).
+  **Reconciled 2026-08-29: phase-d/05 (fleet view, unit P3) and phase-d/08 `tasks/02` (digest + PR
+  rejection write-back, unit P4) are built and verified** — this line had listed them as unbuilt
+  while their spec Status lines and the Phase D implementation log recorded them complete (P4 on
+  2026-08-24, P3 verified 2026-08-26). **phase-d/09 (unit P5) `tasks/01`+`tasks/02` are built
+  (2026-08-24); its `tasks/03` — the session-open trigger the first two tasks lacked — is not.**
+  **Corrected 2026-08-28: phase-3/05 is built.**
 - **Phases are retired; work is a flat catalog of units** ([ADR 0041](docs/decisions/0041-phases-are-replaced-by-a-flat-catalog-of-independent-units.md),
   2026-08-28 — closes [#20](docs/vision/open-questions.md)). The eight phases sat on two orthogonal axes
   (0–4 SKU-shaped, B/C/D layer-shaped), so no phase was independently schedulable and Phase D grew larger

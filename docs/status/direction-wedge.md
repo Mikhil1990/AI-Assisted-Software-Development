@@ -1422,3 +1422,165 @@ non-null `cost_usd`/`tokens`/`prompt_hash` reach `GET /api/runs/{id}` — no SDK
 the build environment; engine capture, agent wiring and the record path are each verified separately.
 `runbook.md` §1 is now empty of ready-to-build Mode B work; next is a Mode A session (D1 step 6, P3,
 or P5).
+
+### 2026-08-29 — Units P3 / P5 (and P4) reconciled: all of Phase D 01–09 is built
+
+Routed into a Mode A decision session for **unit P3** (`phase-d/05`, Command Center fleet view) off
+`runbook.md` §2. Recon found there is **no Mode A work**: `phase-d/05`'s decisions closed 2026-08-24
+(D2 = SSE, D3 = defer mid-run feedback; no new ADR), `tasks/01` + `tasks/02` were built 2026-08-24,
+and the four live-browser Evaluation Criteria were verified 2026-08-26 via bootstrapped Playwright.
+The spec-plan Status line and `phase-d-implementation-log.md` both said so; `specs/README.md`,
+`runbook.md`, `unit-catalog.md`, `CLAUDE.md` §2.4/§8, `not-built.md` and
+`roadmap/phase-d-product-surfaces.md` had not caught up.
+
+The same stale-ledger defect covered **P5** (`phase-d/09`, session & org context memory — built and
+verified 2026-08-24, Verified Decisions D1–D6, `AGENT_REPO_ROOT` seam settled mid-build) and **P4**
+(`phase-d/08` `tasks/02` — digest scheduler + PR rejection write-back + preferences UI, built and
+verified 2026-08-24; the previous entry above had already flagged P4).
+
+**No code, no ADRs, no spec/tasks written** — this was a docs-lane reconciliation. Files updated to
+match the spec Status lines and the implementation log:
+
+- `docs/constitution/specs/README.md` — rows 05, 08, 09 flipped to ✅; the phase-D intro paragraph
+  now says only D1 (`phase-d/10`) has work left.
+- `runbook.md` — P3 and P5 removed from §2 Tier 1, added to §3 (already done); P4 row already there;
+  top "Updated" note rewritten.
+- `docs/roadmap/unit-catalog.md` — P3/P4/P5 sections marked ✅ BUILT with evidence; the three
+  spec→unit table rows flipped.
+- `CLAUDE.md` §2.4 (Mode B pointer is now `phase-d/10`; P3/P5 no longer listed as Mode A) and §8
+  ("Not built" list — phase-d/05/08/09 removed).
+- `docs/status/not-built.md` — the four phase-d rows struck through.
+- `docs/roadmap/phase-d-product-surfaces.md` — retitled, status banner added, stale
+  "What is buildable (2026-08-23)" table replaced with the historical note.
+
+**Where the next session starts:** the only open Phase D work is **D1 / `phase-d/10`** — Mode B,
+`tasks/01` step 6a next (`runbook.md` §1). For a fresh Mode A session, pick from `runbook.md` §2
+(S3, R2, or Tier 2) — P3 and P5 are no longer candidates.
+
+### 2026-08-29 — Unit P5 (`phase-d/09`) reopened and closed: the session machinery gets a trigger ([ADR 0049](../decisions/0049-session-context-memory-binds-to-the-feature-dossier-with-a-two-stage-digest.md))
+
+The reconciliation entry above marked P5 built-and-done. It was half right. `tasks/01` + `tasks/02`
+(session entity, deterministic digest writer, bridge indexing, retrieval into Product Understanding,
+Sessions UI, review flow) were built and verified 2026-08-24 — **but nothing opens a session.**
+`open_session` is called only from tests; both `phase-d/09` implementation-log entries flagged this
+explicitly as *"genuinely unscoped by this spec, not deferred by choice."* D1 named the session
+*boundary* ("explicit, not a timer") but never the *surface*. This is the same shape as `phase-d/10`
+D1 step 6 — built ingest infrastructure with no caller — and it got the same treatment: a Mode A
+session, not a "mark it done" reconciliation.
+
+**Decided (ADR 0049, product-shape; Verified Decisions D7–D10 on the spec):**
+
+- **D7 — a session is bound 1:1 to a Feature Dossier.** Opens in `api_open_dossier` alongside
+  `create_dossier`; closes on the dossier-close path (the Business-Stakeholder go/no-go gate).
+  `sessions` gains a nullable unique `dossier_id`. This *is* the explicit human act D1 required — a
+  dossier is opened deliberately — and it rides an object that already has an open/close lifecycle
+  and already spans runs. Rejected: a standalone "Start session" control (new concept to manage; a
+  forgotten-open session produces nothing) and auto-open-per-repo (revives the inactivity heuristic
+  D1 pushed away; spans unrelated work). User chose the dossier binding from four options.
+- **D8 — `session_runs` = the dossier's runs.** One or two in v1 (the `open-dossier` sequencing run,
+  plus a section-10 Feature Build run when present). Thin, but carries what a run record does not
+  (ratified sections, who ratified, closing-gate outcome). Multi-run/multi-dossier sessions deferred.
+- **D9 — the digest is a two-stage write.** Stage 1: the existing deterministic `render_digest`,
+  synchronously in the close path — a digest exists the instant a dossier closes, close never blocks
+  on or fails because of it. Stage 2: an async `write-session-digest` job (run as `agent-cli` by the
+  orchestrator, per ADR 0015 — no LLM call on the hosted request path) that assembles a deterministic
+  input document, computes an `input_digest`, **no-ops on a match** (zero LLM calls on an unchanged
+  re-close — the ADR 0048 §2 churn gate), else LLM-redrafts the four narrative sections and PATCHes
+  the digest back (`reviewed` stays false). **Fail-open** — no credentials / job failure leaves the
+  Stage-1 digest, deliberately unlike ADR 0048 §4's hard-fail for onboarding (a close is a
+  mid-review user action, not provisioning). The user asked for exactly this hybrid: a deterministic
+  gate *plus* an LLM pass, because the template mis-summarises in both directions.
+- **D10 — the `AGENT_REPO_ROOT` single-repo seam stays** the v1 limit (implementation-shape, no ADR).
+  A per-org repo-root resolver is a separate unit if a multi-repo hosted deployment needs one.
+
+**Output:** ADR 0049, Verified Decisions D7–D10 + updated Status/Start-here/Risks/Implementation
+Plan/Success Criteria in `phase-d/09/spec-plan.md`, new `tasks/03`. Reconciled: `specs/README.md`
+(row 09 + the phase-D intro), `unit-catalog.md` (P5 entry + spec table), `not-built.md`, `CLAUDE.md`
+(§2.4 area + §8), `runbook.md` (P5 → §1 Mode B), `decisions-required.md`. **No code** (Mode A / N17).
+`pytest` not run — no code change; the working tree already carries another session's uncommitted
+`phase-d/10` step-6a + P6 work.
+
+**Where the next session starts:** `phase-d/09` `tasks/03` is Mode B (buildable). Also open:
+`phase-d/10` `tasks/02` (D1). Neither is scheduled ahead of a signed org's requirement (ADR 0033 as
+amended).
+
+### 2026-08-29 — Authority docs reconciled to the 2026-08-29 implementation logs (`/product-change`, no code)
+
+A docs-lane pass to bring the summary/authority docs level with the day's phase-b and phase-d
+implementation-log entries — no decisions, all observation; every decision already lives in its ADR
+(0042–0049).
+
+- **Built and verified 2026-08-29:** **P1** (`phase-b/12` — anonymous local auth path retired, Auth0,
+  `app.vyomgrid.com` cut over); **P2** (`phase-b/13` — native skill runs report via `POST /api/runs`
+  + `agent-cli report-run`, plugin `0.5.0`); **S1** (`phase-b/10` — binary `admin｜member` on
+  `org_members`, migration `0014`, admin-gated config routes, `/me` role, SPA gating; `137 passed`);
+  **S2** (`phase-b/14` — `approvals.assigned_to`, migration `0015`, `GET /api/approvals?assigned_to=me`,
+  no SPA change; `140 passed`); **P6** (`phase-b/11` — cost/token/prompt-version telemetry, Alembic
+  `0016`; `142 passed`; one live-model run still owed).
+- **D1 (`phase-d/10`):** `tasks/03` (`BaselineDeriver` + `input_digest` input-gate, Alembic
+  `0017`/`0018`, ADRs 0047 + 0048) and `tasks/01` (schema, store, `POST /api/baseline/sections`,
+  `agent-cli report-baseline`, **incl. step 6a — onboarding derives arc42 sections 01/03/12 with the
+  D11 LLM-config hard-fail**) built and verified — `144 passed`. **`tasks/02` is the one open D1
+  task** (dossier derivation of 11/10, the `section_ratification` gate + invariant guard, the two
+  baseline read routes, the SPA "Baseline" panel), Mode B.
+- **P5 (`phase-d/09`):** `tasks/03` is under active development in a separate session as of today.
+
+**Reconciled:** `CLAUDE.md` §2.4 + §8, `docs/constitution/specs/README.md` (Phase D intro + rows 09
+and 10, plus the "Last reviewed" line), `docs/roadmap/unit-catalog.md` (header note, D1 entry, P5
+entry, spec-mapping rows). **No code** (Mode A / N17). `pytest` not run — no code change.
+
+### 2026-08-29 — Unit S3 (persona slot assignment) — Mode A decisions closed ([ADR 0050](../decisions/0050-persona-slot-assignment-replaces-self-service-claiming-with-admin-assignment.md))
+
+Second link of the S1→S3→S6 chain. S1 (`phase-b/10`) shipped the `admin｜member` role, so the
+prerequisite for admin assignment is met. Seven decisions closed, all on the recommended option:
+
+1. **Storage** — reuse `dossiers.claims_json`; only the writer route changes
+   (`POST /api/dossiers/{id}/assignments`, admin-only, replaces `POST .../claim`). No migration, no
+   new table — the first Track-S unit with no schema change. A `dossier_persona_assignments` table
+   was rejected.
+2. **Claim path deleted, not deprecated** — route, `DossierClaimRequest`, `claimDossierPersona`, and
+   the `Dossier.tsx` claim buttons all removed (ADR 0037 supersedes the mechanism; prod DB empty).
+3. **S3 ships a minimal SPA change** (unlike S2) — the `Dossier.tsx` claim row becomes an admin-only
+   assignee `<select>` from `GET /api/orgs/{id}/members`; non-admins see it read-only.
+4. **Tier-1b admin substitute is built here** — `_require_assigned_or_substitute` admits the assignee
+   **or** any org admin, on any dossier gate. **Unenforced** (admin self-certifies; matches ADR 0039
+   "surfaced not enforced"). This is the flow phase-b/10 VD8 / ADR 0045 §5 assigned to S3.
+5. **Substitution flagged by inference** — `resolved_by` is an admin and `!= assigned_to` ⇒ render
+   "(substitute)". No new `approvals` column (phase-b/14's no-`decided_by` precedent).
+6. **Persona eligibility on user profiles** (ADR 0037) — **deferred**; admin assigns any org member.
+7. **Third-party delegation** (ADR 0037 "grant decision rights to a specific other person") —
+   **deferred**; the tier-1b admin substitute already covers "assigned person absent".
+
+**Recorded:** [ADR 0050](../decisions/0050-persona-slot-assignment-replaces-self-service-claiming-with-admin-assignment.md);
+new spec `docs/constitution/specs/phase-b/15-persona-slot-assignment/` (spec-plan + `tasks/01`, `tasks/02`);
+`specs/README.md` row 15; `unit-catalog.md` S3 status; `runbook.md` §1/§2. **No code** (Mode A / N17).
+`pytest` not run.
+
+**Where the next session starts:** `phase-b/15` `tasks/01` is Mode B (backend). Also open: `phase-d/10`
+`tasks/02` (D1), `phase-d/09` `tasks/03` (P5, in flight elsewhere). None is scheduled ahead of a
+signed org's requirement (ADR 0033 as amended).
+
+---
+
+### 2026-08-29 — Unit D1 (`phase-d/10`) complete: the Baseline Object ships (Mode B, `tasks/02`)
+
+`tasks/02` built and verified — the last unbuilt task of unit D1. `cmd_open_dossier` now derives
+`baseline_sections` rows 11 and 10 from the Change Impact + Incident Learning / Feature Build outputs
+it already produces (input-gated `BaselineDeriver`, best-effort). The `section_ratification`
+`approvals` gate type is added at the app level (no migration — the type set isn't schema-enforced):
+`POST /api/baseline/sections/{id}/ratification` opens it against a section's current `version`, and
+`api._approve_section_ratification` is the **only** path that writes `status='ratified'` (via
+`db.ratify_baseline_section`), refusing with `409` if the version moved since the gate opened — a hard
+refuse, no staleness behaviour (that's D3). `upsert_baseline_section` gains a `status` guard that
+raises; its test ships. Read routes `GET /api/orgs/{id}/repos/{repo_id}/baseline[/{arc42_section}]`
+(org-scoped) and a display-only `Settings.tsx::BaselinePanel`. `uv run pytest` 144 → **145**.
+Postgres store branches and live-model derivation are dialect-neutral / stub-verified only.
+
+**Unit D1 is complete** — all three task files (`tasks/03`, `tasks/01` incl. step 6a, `tasks/02`)
+built and verified 2026-08-29 (ADRs 0047 + 0048). D1 unblocks **D3** (staleness propagation now has
+its trigger: a `baseline_sections.version` past a `ratified_against_version`), **D4** (release
+sign-off has the ratification mechanism), and **D5**.
+
+**Where the next session starts:** `phase-d/09` `tasks/03` (P5, may still be in flight elsewhere);
+`phase-b/15` `tasks/01`/`02` (S3). D2 (correspondence edges) is Mode A, unblocked, and the natural
+next document-layer step.

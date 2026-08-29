@@ -133,6 +133,19 @@ optional kwarg, both backends mirrored; `NULL` for every other type today, since
 `code_correction_patch` still acts inline via `apply_and_propose_patch` rather than through
 `enqueue_job`)
 
+**`type='section_ratification'`** (unit D1 `tasks/02`, [ADR 0047](../../../decisions/0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md) §5,
+built 2026-08-29) — the gate that ratifies one `baseline_sections` row. **No new column, no new
+migration** (the `approvals.type` set is an app-level constant, not schema-enforced). A `Section`
+row — not a run — is the subject, so `run_id` is `NULL` and `tenant_id` is the org directly;
+`patch_data` carries `{baseline_section_id, arc42_section, target_version}` (the section's `version`
+at gate-open time). `persona` is a recorded self-service claim (ADR 0022 mechanism), **not**
+permission-checked — the R3 persona-claim enforcement stays confined to the dossier gate types.
+Opened by `POST /api/baseline/sections/{id}/ratification`; resolved through the existing
+`POST /api/approvals/{id}/approve|reject` — approve calls `db.ratify_baseline_section` (the sole
+writer of `status='ratified'`) after asserting `version` still equals `target_version` (a stale
+gate is refused with `409`, never silently ratified against the old version); reject closes the
+approval and leaves the section `observed`.
+
 **`dossiers`** (added by revision `0007`, phase-d/06 task 02, D5) — `id` PK · `tenant_id`
 (`NOT NULL`) · `repo_connection_id` → `repo_connections` · `pr_url` (nullable) · `status`
 (`open` → `closed`, default `open`) · `primary_run_id` → `runs` (nullable — set once
@@ -154,8 +167,9 @@ connection. `id` PK · `tenant_id` (`NOT NULL`, index) · `repo_connection_id` (
 (`"sha256:"` + hex of `agent_monitoring/baseline_sections.py::normalize_section_text`) · `text`
 (derived arc42 **prose**, never a source dump — ADR 0047 §3) · `status` (`observed` → `ratified`,
 default `observed` — the **only** transition D1 builds; no `stale`/`superseded`) ·
-`ratified_against_version` / `ratified_by` / `ratified_at` (all nullable — set only by the
-`section_ratification` approval-resolve path, unit D1 `tasks/02`, not yet built) · `produced_by`
+`ratified_against_version` / `ratified_by` / `ratified_at` (all nullable — set **only** by
+`db.ratify_baseline_section`, called **only** from the `section_ratification` approval-resolve path
+`api._approve_section_ratification`; unit D1 `tasks/02`, built 2026-08-29) · `produced_by`
 (nullable — `baseline-deriver:<source-agent(s)>`) · `input_digest` (nullable, revision `0018`,
 unit D1 / [ADR 0048](../../../decisions/0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtime.md)
 — `"sha256:"` + hex of `canonical_json(input_document) + "\n" + prompt_version`; the input-gate)
@@ -165,9 +179,10 @@ unit D1 / [ADR 0048](../../../decisions/0048-baseline-section-text-is-drafted-by
 nothing quietly clears a decision). **Input-gate (ADR 0048 §2):** `upsert_baseline_section` no-ops
 when the stored `input_digest` equals the incoming one (no version bump, any `text`); the runtime
 skips the LLM pass entirely on a `GET /api/baseline/sections/digest` match. A null digest falls
-through to the content-hash rule. `db.upsert_baseline_section` (now with an `input_digest` kwarg) /
-`get_baseline_sections` / `get_baseline_section` (both backends, `org_id` a required positional —
-D10). **Not** a
+through to the content-hash rule. `db.upsert_baseline_section` (with an `input_digest` kwarg, plus a
+`status` kwarg that **raises `ValueError`** for anything but `observed` — the unit D1 invariant guard) /
+`get_baseline_sections` / `get_baseline_section` / `get_baseline_section_by_id` / `ratify_baseline_section`
+(both backends, `org_id` a required positional — D10). **Not** a
 `Section`/correspondence/staleness graph — a flat table of the 3–5 sections an agent can derive
 (01/03/12 at onboarding, 11/10 on the first dossier run), no placeholder rows for the rest.
 

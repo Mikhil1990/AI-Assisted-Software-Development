@@ -7,6 +7,8 @@ import {
   createRepoConnection,
   deleteRepoConnection,
   fetchApiTokens,
+  fetchBaseline,
+  type BaselineSectionRow,
   fetchNotificationPreferences,
   fetchOnboarding,
   fetchOrgMembers,
@@ -186,6 +188,44 @@ function OnboardingPanel({ orgId, repoId, isAdmin }: { orgId: string; repoId: st
           A starter product-rules.md is queued — it will be applied on the next onboard/re-index run.
         </p>
       )}
+    </div>
+  );
+}
+
+// Unit D1 (ADR 0047 / ADR 0035): the Product Architecture Baseline for a connected repo —
+// each arc42 section a built agent has derived, with its version and a visually distinct
+// observed/ratified badge. Display-only: the section_ratification gate is opened and
+// resolved through the existing approval inbox, not here.
+function BaselinePanel({ orgId, repoId }: { orgId: string; repoId: string }) {
+  const [rows, setRows] = useState<BaselineSectionRow[] | null>(null);
+  const [error, setError] = useState<unknown>(null);
+
+  useEffect(() => {
+    fetchBaseline(orgId, repoId).then(setRows).catch(setError);
+  }, [orgId, repoId]);
+
+  if (error || !rows || rows.length === 0) return null;
+
+  return (
+    <div className="baseline-panel">
+      <p className="hint" style={{ margin: "10px 0 4px" }}>Architecture baseline</p>
+      <ul className="onboarding-checklist">
+        {rows.map((s) => (
+          <li key={s.arc42_section}>
+            arc42 §{s.arc42_section}
+            <span className="hint" style={{ margin: "0 0 0 6px" }}>v{s.version}</span>{" "}
+            <span className={`badge ${s.status === "ratified" ? "badge-succeeded" : "badge-queued"}`}>
+              <span className="badge-dot" />
+              {s.status}
+            </span>
+            {s.status === "ratified" && s.ratified_against_version != null && (
+              <span className="hint" style={{ margin: "0 0 0 6px" }}>
+                against v{s.ratified_against_version}
+              </span>
+            )}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -478,6 +518,7 @@ function ReposSection() {
                 <tr>
                   <td colSpan={4}>
                     <OnboardingPanel orgId={identity.org_id} repoId={r.id} isAdmin={isAdmin} />
+                    <BaselinePanel orgId={identity.org_id} repoId={r.id} />
                   </td>
                 </tr>
               </Fragment>

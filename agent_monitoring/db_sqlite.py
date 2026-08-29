@@ -362,6 +362,38 @@ def create_patch_approval(conn: sqlite3.Connection, run_id: str, patch_data_json
     return approval_id
 
 
+def create_section_ratification_approval(
+    conn: sqlite3.Connection,
+    org_id: str,
+    *,
+    baseline_section_id: str,
+    arc42_section: str,
+    target_version: int,
+    persona: Optional[str] = None,
+) -> str:
+    """Open a `section_ratification` gate (unit D1, ADR 0047 §5). A baseline `Section`
+    row — not a run — is the subject, so `run_id` is NULL and `tenant_id` is the org
+    directly. The `baseline_section_id` and the section's `version` at open time ride in
+    `patch_data`; the resolve path (api.py) refuses if the version has moved since."""
+    approval_id = str(uuid.uuid4())
+    payload = json.dumps(
+        {
+            "baseline_section_id": baseline_section_id,
+            "arc42_section": arc42_section,
+            "target_version": target_version,
+        }
+    )
+    conn.execute(
+        """
+        INSERT INTO approvals (id, run_id, type, status, pr_url, reason, patch_data, created_at, resolved_at, tenant_id, persona)
+        VALUES (?, NULL, 'section_ratification', 'pending', NULL, NULL, ?, ?, NULL, ?, ?)
+        """,
+        (approval_id, payload, _now(), org_id, persona),
+    )
+    conn.commit()
+    return approval_id
+
+
 def create_feature_spec_build_approval(conn: sqlite3.Connection, run_id: str, spec_json: str) -> str:
     """Create a `type='feature_spec_build'` approval gating an approve-triggers-build step: a
     PM reviews the generated spec + task file and approves before Feature Build ever runs.
@@ -1095,6 +1127,7 @@ def upsert_baseline_section(
     text: str,
     produced_by: Optional[str] = None,
     input_digest: Optional[str] = None,
+    status: Optional[str] = None,
 ) -> dict:
     """Insert or content-hash-diff a baseline section (ADR 0047 §2, ADR 0048 §2).
 
@@ -1111,6 +1144,15 @@ def upsert_baseline_section(
     path (tasks/02).
     """
     from agent_monitoring.baseline_sections import section_content_hash
+
+    # The unit D1 invariant (ADR 0047 §5): `status='ratified'` is written **only** by the
+    # section_ratification approval-resolve path (`ratify_baseline_section`). Every other
+    # write path — this one included — refuses it.
+    if status is not None and status != "observed":
+        raise ValueError(
+            f"upsert_baseline_section cannot set status={status!r}: 'ratified' is written "
+            "only by the section_ratification approval-resolve path (unit D1 invariant)"
+        )
 
     content_hash = section_content_hash(text)
     existing = conn.execute(
@@ -1183,6 +1225,45 @@ def get_baseline_section(
         (repo_connection_id, arc42_section, org_id),
     ).fetchone()
     return dict(row) if row else None
+
+
+def get_baseline_section_by_id(
+    conn: sqlite3.Connection, org_id: str, section_id: str
+) -> Optional[dict]:
+    row = conn.execute(
+        "SELECT * FROM baseline_sections WHERE id = ? AND tenant_id = ?",
+        (section_id, org_id),
+    ).fetchone()
+    return dict(row) if row else None
+
+
+def ratify_baseline_section(
+    conn: sqlite3.Connection,
+    org_id: str,
+    *,
+    section_id: str,
+    ratified_against_version: int,
+    ratified_by: Optional[str],
+) -> dict:
+    """The **only** write path that moves a baseline section to `status='ratified'`
+    (unit D1 invariant, ADR 0047 §5). Called solely from the section_ratification
+    approval-resolve path in `agent_monitoring/api.py`."""
+    now = _now()
+    conn.execute(
+        """
+        UPDATE baseline_sections
+           SET status = 'ratified', ratified_against_version = ?, ratified_by = ?,
+               ratified_at = ?, updated_at = ?
+         WHERE id = ? AND tenant_id = ?
+        """,
+        (ratified_against_version, ratified_by, now, now, section_id, org_id),
+    )
+    conn.commit()
+    row = conn.execute(
+        "SELECT * FROM baseline_sections WHERE id = ? AND tenant_id = ?",
+        (section_id, org_id),
+    ).fetchone()
+    return dict(row)
 
 
 # --- Org agent settings (Phase D spec 02, D2/D3) ----------------------------

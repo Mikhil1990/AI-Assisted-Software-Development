@@ -231,12 +231,21 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
         product_rules_override = connection.get("product_rules_override") if connection else None
         persist()
 
+    # Unit D1 / ADR 0048 step 6a: the org-scoped job-queue invocation derives baseline
+    # sections 01/03/12; standalone CLI use (no org/connection to scope a baseline to)
+    # skips it, same as the persistence skip above.
+    derive_baseline = None
+    if org_id and connection_id:
+        def derive_baseline(clone_dir: Path, codebase_map: dict) -> dict:
+            return _derive_onboarding_baseline_sections(clone_dir, codebase_map, connection_id)
+
     try:
         result = onboarder.run(
             repo_url=args.repo_url,
             scan_root=args.scan_root,
             product_rules_override=product_rules_override,
             on_progress=on_progress,
+            derive_baseline=derive_baseline,
         )
     except Exception as exc:
         overall["status"] = "failed"
@@ -257,6 +266,28 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
         indent=2,
     ))
     return 0
+
+
+def _derive_dossier_baseline_section(
+    section: str, doc: dict, *, clone_dir: Path, repo_connection_id: str, produced_by: str
+) -> None:
+    """Best-effort baseline derivation for a dossier/PR section (unit D1 `tasks/02` step
+    6b, ADR 0048). `cmd_open_dossier` has already hard-failed without a model, so
+    credentials are present; a drafting or transport failure here is logged, not fatal
+    to opening the dossier — the input-gated fail-open spool is the retry mechanism."""
+    try:
+        llm_client = build_llm_client(load_config(clone_dir, agent="baseline_deriver"))
+        derive_and_report_baseline_section(
+            section,
+            doc,
+            llm_client=llm_client,
+            repo_connection_id=repo_connection_id,
+            produced_by=produced_by,
+        )
+    except Exception as exc:  # noqa: BLE001 - baseline derivation must not break dossier open
+        logger.warning(
+            "Baseline section %s derivation skipped during dossier open: %s", section, exc
+        )
 
 
 def cmd_open_dossier(args: argparse.Namespace) -> int:
@@ -369,6 +400,41 @@ def cmd_open_dossier(args: argparse.Namespace) -> int:
         state["11"] = "pending_review"
         persist_state(state)
 
+        # Unit D1 (tasks/02 step 6b): capture section 11 into the Product Architecture
+        # Baseline from the Change Impact + Incident Learning output this run already
+        # produced — assembled into a deterministic input document, then the input-gated
+        # BaselineDeriver. Lands `observed`. Not a re-invocation of either agent.
+        from agent_core.baseline_deriver import assemble_input_document
+
+        conn = monitoring_db.get_connection()
+        try:
+            _dossier_row = monitoring_db.get_dossier(conn, org_id, dossier_id)
+        finally:
+            conn.close()
+        repo_connection_id = _dossier_row["repo_connection_id"] if _dossier_row else None
+
+        if repo_connection_id:
+            _blast = (
+                context.product_understanding.blast_radius_score
+                if context.product_understanding
+                else None
+            )
+            doc_11 = assemble_input_document(
+                "11",
+                change_impact={
+                    "report": context.change_impact_report or "",
+                    "blast_radius_score": _blast.model_dump() if _blast else {},
+                },
+                incident_records=[r.model_dump() for r in context.past_incidents],
+            )
+            _derive_dossier_baseline_section(
+                "11",
+                doc_11,
+                clone_dir=clone_dir,
+                repo_connection_id=repo_connection_id,
+                produced_by="baseline-deriver:change-impact+incident-learning",
+            )
+
         # Section 10's evidence: an existing, successful Feature Build run against this
         # same PR — never re-invoked here (Before-you-start #6). Best-effort match on
         # (org, action='build', pr_number): `runs.repo` isn't a consistent identifier
@@ -384,6 +450,27 @@ def cmd_open_dossier(args: argparse.Namespace) -> int:
             conn.close()
         state["10"] = "pending_review" if build_runs else "waiting_for_build"
         persist_state(state)
+
+        # Unit D1 (tasks/02 step 6b): section 10 from the matched Feature Build run's
+        # test-run evidence — never re-invoking Feature Build (Before-you-start #6).
+        if repo_connection_id and build_runs:
+            _ev = build_runs[0]
+            doc_10 = assemble_input_document(
+                "10",
+                feature_build_evidence={
+                    "run_id": _ev.get("run_id"),
+                    "status": _ev.get("status"),
+                    "report": _ev.get("report") or "",
+                    "pr_number": _ev.get("pr_number"),
+                },
+            )
+            _derive_dossier_baseline_section(
+                "10",
+                doc_10,
+                clone_dir=clone_dir,
+                repo_connection_id=repo_connection_id,
+                produced_by="baseline-deriver:feature-build",
+            )
 
         report = context.change_impact_report or "No change impact report generated."
         finish_run_record(run_record.run_id, status="succeeded", context=context, report=report)
@@ -1629,6 +1716,79 @@ def derive_and_report_baseline_section(
     if result is None:
         return {"arc42_section": section, "input_digest": digest, "spooled": True}
     return {**result, "input_digest": digest, "skipped": False}
+
+
+def _read_first_file(root: Path, rel_paths: list) -> str:
+    for rel in rel_paths:
+        p = root / rel
+        if p.is_file():
+            try:
+                return p.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                continue
+    return ""
+
+
+def _derive_onboarding_baseline_sections(
+    clone_dir: Path, codebase_map: dict, repo_connection_id: str
+) -> dict:
+    """Onboarding's baseline-derivation step (unit D1, `tasks/01` step 6a / ADR 0048 §4).
+
+    Draws arc42 sections 01/03/12 through the input-gated `BaselineDeriver`. **Raises**
+    when no LLM credentials are configured — onboarding is expected to run a real model,
+    and a "successful" onboard with a silently empty baseline is the worse state
+    (Verified Decision D11), matching `cmd_open_dossier`'s section-11 hard-fail.
+    """
+    from agent_core.baseline_deriver import assemble_input_document
+
+    config = load_config(clone_dir, agent="baseline_deriver")
+    if not config_has_credentials(config):
+        raise RuntimeError(
+            "LLM API key not found in environment or config files — onboarding requires a "
+            "model to derive the baseline (ADR 0048 §4)"
+        )
+    llm_client = build_llm_client(config)
+
+    product_rules_text = _read_first_file(
+        clone_dir, ["constitution/product/product-rules.md"]
+    )
+    readme_text = _read_first_file(
+        clone_dir, ["README.md", "README.rst", "README.txt", "README", "readme.md"]
+    )
+
+    # Product Understanding is deterministic (no LLM call); with no modified files it
+    # drafts a whole-repo structured context. Best-effort — a failure here must not block
+    # derivation, which leans mainly on product-rules / README / the codebase map.
+    product_understanding = None
+    try:
+        pu_context = ContextBus(
+            git_diff="", modified_files=[], metadata={"repo_root": str(clone_dir)}
+        )
+        ProductUnderstandingAgent().execute(pu_context)
+        if pu_context.product_understanding is not None:
+            product_understanding = pu_context.product_understanding.model_dump()
+    except Exception as exc:  # noqa: BLE001 - best-effort structured input only
+        logger.warning("Product Understanding skipped during baseline derivation: %s", exc)
+
+    sections: dict = {}
+    for section in ("01", "03", "12"):
+        doc = assemble_input_document(
+            section,
+            product_understanding=product_understanding,
+            product_rules_text=product_rules_text,
+            readme_text=readme_text,
+            codebase_map=codebase_map,
+        )
+        outcome = derive_and_report_baseline_section(
+            section, doc, llm_client=llm_client, repo_connection_id=repo_connection_id
+        )
+        if outcome.get("skipped"):
+            sections[section] = "skipped"
+        elif outcome.get("spooled"):
+            sections[section] = "spooled"
+        else:
+            sections[section] = f"v{outcome.get('version')}"
+    return {"sections": sections}
 
 
 def cmd_propose_guardrail(args: argparse.Namespace) -> int:

@@ -1,6 +1,8 @@
 # Spec Index — all phases
 
-**Last reviewed: 2026-08-28.**
+**Last reviewed: 2026-08-28. Build-status rows reconciled 2026-08-29** against the phase-b and
+phase-d implementation logs (units P1/P2/P6/S1/S2 built; **D1 `phase-d/10` complete — all three
+task files built and verified 2026-08-29, `145 passed`**).
 
 > **Phases are retired as a plan.** Work is now organised as a flat catalog of independent units —
 > [ADR 0041](../../decisions/0041-phases-are-replaced-by-a-flat-catalog-of-independent-units.md),
@@ -99,6 +101,7 @@ Backend and UI for the loop. v1 and v1.5 built; governance and telemetry deferre
 | 12 | [Retire the Anonymous Local Auth Path](phase-b/12-retire-anonymous-local-path/spec-plan.md) | ✅ **built 2026-08-29** ([phase-b-implementation-log.md](../../status/phase-b-implementation-log.md)): task 01 deleted `local` mode (tests 122→126); task 02 provisioned Auth0 (tenant `vyomgrid`, apps `vyomgrid-prod`/`vyomgrid-local`); task 03 cut `app.vyomgrid.com` over — hosted-only build deployed, prod Key Vault secrets populated, `AGENT_MONITORING_AUTH_MODE` removed from `main.bicep` + App Service, anonymous `/api/*` → `401`, `/auth/login` → Auth0. `tenant_id="local"` backfill (VD8) was a no-op (prod DB empty). Unit **P1** |
 | 13 | [Native Skill Runs Reach Run History](phase-b/13-native-skill-runs-reach-history/spec-plan.md) | ✅ **built 2026-08-29** ([phase-b-implementation-log.md](../../status/phase-b-implementation-log.md)): task 01 `POST /api/runs` (bearer PAT, server-stamps `initiated_by`/`tenant_id`); task 02 `agent-cli report-run` + `agent_core/hosted_client.py` + fail-open `~/.agent-platform/spool/runs.jsonl`; task 03 wired the "report the run" step into all four native SKILL.md files (plugin `0.4.0`→`0.5.0`), verified end to end against a live local `agent-cli serve` — a native run reaches `GET /api/runs` with `deployment_model="native"`. Unit **P2**; closes the build half of [open question #9](../../vision/open-questions.md) |
 | 14 | [`assigned_to` and the Per-Person Approval Queue](phase-b/14-per-person-approval-queue/spec-plan.md) | ✅ **Built 2026-08-29** (`140 passed`; migration `0015_approvals_assigned_to`). Unit **S2**. `approvals.assigned_to` populated for the three dossier persona gates (`feature_scope`/`feature_spec`/`test_coverage`) from `dossiers.claims_json` at gate creation + backfilled on `POST /api/dossiers/{id}/claim`; `GET /api/approvals?assigned_to=me` filters to the caller. Non-dossier gate types, an oversight view of another user's queue, and any SPA change were out of scope (VD1/VD3/VD4). |
+| 15 | [Persona Slot Assignment per Feature](phase-b/15-persona-slot-assignment/spec-plan.md) | 🟡 **Decisions closed 2026-08-29 ([ADR 0050](../../decisions/0050-persona-slot-assignment-replaces-self-service-claiming-with-admin-assignment.md)); Mode B, not yet built.** Unit **S3** (second link of S1→S3→S6). Replaces ADR 0022's self-service persona claiming with **admin assignment** from the org roster — `POST /api/dossiers/{id}/assignments` (admin-only) reusing `dossiers.claims_json` (no migration); `POST .../claim` + its SPA buttons deleted. Builds the **tier-1b admin-as-substitute-decider** flow phase-b/10 recorded (VD8): `_require_assigned_or_substitute` admits the assignee **or** any org admin, unenforced, flagged by inference (`resolved_by` is an admin ≠ `assigned_to`). Persona eligibility on profiles and third-party delegation are **deferred** (ADR 0050 §3–4). `tasks/01` backend, `tasks/02` `Dossier.tsx`. |
 
 ## Phase C — Docs↔Code Bridge
 
@@ -118,13 +121,14 @@ roadmap in [phase-d-product-surfaces.md](../../roadmap/phase-d-product-surfaces.
 **Phase D no longer exists as a phase (2026-08-28).** ADR 0014's product claim — one platform, three
 surfaces — stands; its "sequenced ahead of Phases 2, 3 and 4" framing is retired with the phase model
 ([ADR 0041](../../decisions/0041-phases-are-replaced-by-a-flat-catalog-of-independent-units.md), which
-closes [open question #20](../../vision/open-questions.md)). The six built specs below are history; the
-three unbuilt ones are units **P3**, **P4** and **P5** in the catalog, with no residual claim to be
-built together or first.
+closes [open question #20](../../vision/open-questions.md)). Eight of the ten specs below are built or
+feature-complete; unit **D1** (`phase-d/10`) is **complete — all three task files built and verified
+2026-08-29 (`145 passed`)**; unit **P5** (`phase-d/09`, Mode B — `tasks/03`, the session-open trigger;
+[ADR 0049](../../decisions/0049-session-context-memory-binds-to-the-feature-dossier-with-a-two-stage-digest.md);
+under active development in a separate session as of 2026-08-29) have work left. They have no
+residual claim to be built together or first.
 
-Scope here is **feature and workflow, not visual design**. Every spec is a build spec and every
-one stops at **Decisions Required Before Implementation** — none should be picked up before
-those are answered.
+Scope here is **feature and workflow, not visual design**.
 
 *D1 — identity*
 
@@ -139,7 +143,7 @@ those are answered.
 | # | Spec | Status |
 |---|------|--------|
 | 04 | [Workspace Shell & Navigation Model](phase-d/04-workspace-shell-and-navigation/spec-plan.md) | ✅ Built 2026-08-23 — the entity model and the four locations both surfaces render |
-| 05 | [Command Center — Multi-Run Fleet View](phase-d/05-command-center-fleet-view/spec-plan.md) | ❌ Not built — surface over the built orchestrator. **Blocker closed 2026-08-28**: the "nothing submits to the job queue" gap is gone (ADO webhook, `SchedulerLoop`, PR webhook). Needs a Mode A session; unit **P3** |
+| 05 | [Command Center — Multi-Run Fleet View](phase-d/05-command-center-fleet-view/spec-plan.md) | ✅ Built and fully verified 2026-08-26 — decisions closed 2026-08-24 (D2 = SSE, D3 = defer mid-run feedback; D1/D4/D5 closed 2026-08-23, no new ADR); `tasks/01` (unified activity feed) + `tasks/02` (SSE transport, fleet-view page replacing `Dashboard`+`RunList`, row controls, persisted view state, ⌘K palette) built 2026-08-24; the four live-browser Evaluation Criteria verified 2026-08-26 via bootstrapped Playwright — see [phase-d-implementation-log.md](../../status/phase-d-implementation-log.md). Unit **P3** |
 | 06 | [Onboarding & First-Run Experience](phase-d/06-onboarding-and-first-run/spec-plan.md) | ✅ Complete 2026-08-24 — task 01 (connect, ephemeral indexing, checklist, product-rules bootstrap) and task 02 (Feature Dossier schema, sequencing job, persona-gated ratification, dossier/ratification UI, webhook re-index, staleness indicator, next-steps handoffs) both built and verified |
 
 *D3 — reach*
@@ -147,14 +151,14 @@ those are answered.
 | # | Spec | Status |
 |---|------|--------|
 | 07 | [VS Code Surface Parity](phase-d/07-vscode-surface-parity/spec-plan.md) | ✅ Built 2026-08-24 — `tasks/01`–`03` all done: sign-in/PAT session/status-bar count, approval inbox/actioning, in-flight runs, deep links, entry points beyond the palette |
-| 08 | [Notification & Async Approval Surface](phase-d/08-notification-and-async-approval/spec-plan.md) | 🟡 `tasks/01` done — email routed per org member, notify-and-link only (v1 scope, D1); `tasks/02` (digest, PR rejection write-back, preferences UI) written, not built |
-| 09 | [Session & Organizational Context Memory](phase-d/09-session-and-org-context-memory/spec-plan.md) | ❌ Not built — Phase C retrieves docs into a run; nothing writes back |
+| 08 | [Notification & Async Approval Surface](phase-d/08-notification-and-async-approval/spec-plan.md) | ✅ Complete for v1 scope 2026-08-24 — `tasks/01` (email routed per org member, notify-and-link only, D1) + `tasks/02` (digest scheduler, PR rejection write-back per [ADR 0013](../../decisions/0013-rejection-pushes-back-to-the-pr-as-a-blocker.md), notification-preferences UI) both built and verified; steps 5–6 (Slack app, signed callbacks) permanently out of scope per D1. Unit **P4** |
+| 09 | [Session & Organizational Context Memory](phase-d/09-session-and-org-context-memory/spec-plan.md) | 🟡 `tasks/01` (session entity + lifecycle, digest writer, bridge indexing) + `tasks/02` (retrieval into Product Understanding, UI, review flow) **built and verified 2026-08-24** (D1–D6) — but the machinery had no trigger (nothing opened a session). **D7–D10 closed 2026-08-29** ([ADR 0049](../../decisions/0049-session-context-memory-binds-to-the-feature-dossier-with-a-two-stage-digest.md)): a session binds 1:1 to a Feature Dossier; the digest is a two-stage write (deterministic at close + input-gated LLM re-draft job). `tasks/03` written — **Mode B, under active development in a separate session as of 2026-08-29**. `AGENT_REPO_ROOT` single-repo seam stays (D10). Unit **P5** |
 
 *D4 — the document layer (new specs, not part of the original Phase D)*
 
 | # | Spec | Status |
 |---|------|--------|
-| 10 | [The Baseline Object & the `Section` Entity](phase-d/10-baseline-object-and-section-entity/spec-plan.md) | 🟡 Decisions closed 2026-08-29 ([ADR 0047](../../decisions/0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md) + [ADR 0048](../../decisions/0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtime.md)); `tasks/01` steps 1–5 **built 2026-08-29**, `tasks/03` (deriver) + step 6a + `tasks/02` remain, **Mode B**; unit **D1** — first link of the D1→D3 / D1→D4 / D1→D5 chains; extends phase-d/06 |
+| 10 | [The Baseline Object & the `Section` Entity](phase-d/10-baseline-object-and-section-entity/spec-plan.md) | 🟡 Decisions closed 2026-08-29 ([ADR 0047](../../decisions/0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md) + [ADR 0048](../../decisions/0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtime.md)); ✅ **Complete 2026-08-29 — all three task files built and verified (`145 passed`).** `tasks/03` (`BaselineDeriver` + `input_digest` input-gate, Alembic `0017`/`0018`), `tasks/01` (schema, store, `POST /api/baseline/sections`, `agent-cli report-baseline`, **incl. step 6a — onboarding derives sections 01/03/12 with the LLM-config hard-fail per D11**), and `tasks/02` (dossier derivation of 11/10 in `cmd_open_dossier`, the `section_ratification` `approvals` gate + version-match invariant guard + `409` on a stale gate, the `GET …/baseline[/{section}]` read routes, the `Settings.tsx::BaselinePanel` display-only SPA panel). Postgres + live-model stub-verified only. unit **D1** — first link of the D1→D3 / D1→D4 / D1→D5 chains; extends phase-d/06 |
 
 **All 53 blocking decisions are collected in
 [phase-d/decisions-required.md](phase-d/decisions-required.md)** — they are not 53 independent

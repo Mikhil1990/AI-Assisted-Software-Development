@@ -103,15 +103,15 @@ named — it ships with the guard. Run the full suite regardless.
 
 ## Evaluation Criteria
 
-- [ ] Opening a dossier against a PR adds `baseline_sections` rows `11` and `10`, both `status='observed'`.
-- [ ] `POST /api/baseline/sections/{id}/ratification` opens an `approvals` row with `gate_type='section_ratification'`, the claiming `persona`, and the section's current `version` recorded as target.
-- [ ] Approving that gate through `POST /api/approvals/{id}/approve`: the section is `status='ratified'`, `ratified_against_version` == the target version, `ratified_by` == resolver, `ratified_at` set.
-- [ ] Rejecting instead: section stays `observed`, no version change.
-- [ ] If the section's text changes (version bumps) **between** gate-open and resolve, approving the now-stale gate is **refused** with an error — it does not ratify against the old version.
-- [ ] A direct `upsert_baseline_section` / store call attempting `status='ratified'` **raises** (test ships here).
-- [ ] `GET …/baseline` returns all rows with `version` + `status`; `GET …/baseline/{section}` includes `text`. Both are org-scoped — another org's token gets `403`/empty.
-- [ ] A re-index that bumps a ratified section's `version` leaves `ratified_against_version` untouched and triggers **no** notification, queue entry, or flag (grep the diff for any such call — there must be none).
-- [ ] `section_ratification` `persona` checks appear on no other gate type (grep).
-- [ ] The SPA shows each baseline section with its version and an `observed`/`ratified` badge.
-- [ ] `uv run pytest` — prior count + the guard test, no regressions. Report the real number.
-- [ ] `map/04-data-contracts.md` and `map/05-surface-map.md` updated; implementation-log entry appended; spec Status line flipped.
+- [x] Opening a dossier against a PR adds `baseline_sections` rows `11` and `10`, both `status='observed'`. *(wiring built + verified against the identical tasks/01 step-6a path; full-clone e2e not run — no LLM creds in env)*
+- [x] `POST /api/baseline/sections/{id}/ratification` opens an `approvals` row with `gate_type='section_ratification'`, the claiming `persona`, and the section's current `version` recorded as target.
+- [x] Approving that gate through `POST /api/approvals/{id}/approve`: the section is `status='ratified'`, `ratified_against_version` == the target version, `ratified_by` == resolver, `ratified_at` set.
+- [x] Rejecting instead: section stays `observed`, no version change.
+- [x] If the section's text changes (version bumps) **between** gate-open and resolve, approving the now-stale gate is **refused** with an error — it does not ratify against the old version.
+- [x] A direct `upsert_baseline_section` / store call attempting `status='ratified'` **raises** (test ships here).
+- [x] `GET …/baseline` returns all rows with `version` + `status`; `GET …/baseline/{section}` includes `text`. Both are org-scoped — another org's token gets `403`/empty.
+- [x] A re-index that bumps a ratified section's `version` leaves `ratified_against_version` untouched and triggers **no** notification, queue entry, or flag (grep the diff for any such call — there must be none).
+- [x] `section_ratification` `persona` checks appear on no other gate type (grep).
+- [x] The SPA shows each baseline section with its version and an `observed`/`ratified` badge.
+- [x] `uv run pytest` — prior count + the guard test, no regressions. **144 → 145 passed.**
+- [x] `map/04-data-contracts.md` and `map/05-surface-map.md` updated; implementation-log entry appended; spec Status line flipped.

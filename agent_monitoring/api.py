@@ -226,6 +226,15 @@ class BaselineSectionIngestRequest(BaseModel):
     input_digest: Optional[str] = None
 
 
+class SectionRatificationOpenRequest(BaseModel):
+    """POST /api/baseline/sections/{section_id}/ratification body (unit D1, ADR 0047 §5).
+    `persona` is a self-service claim (ADR 0022 mechanism) — recorded on the approval,
+    not permission-checked. The section's current `version` is the ratification target,
+    read server-side, never from the body."""
+
+    persona: Optional[str] = None
+
+
 def _run_gh(args: List[str]) -> Tuple[int, str, str]:
     """Shell out to the `gh` CLI. Isolated so tests can monkeypatch it."""
     try:
@@ -521,6 +530,8 @@ def _approve_feature_spec_build_approval(conn, approval: dict, org_id: str, reso
     return db.get_approval(conn, org_id, approval["id"])
 
 
+SECTION_RATIFICATION_GATE = "section_ratification"
+
 DOSSIER_GATE_TYPES = ("feature_scope", "feature_spec", "test_coverage")
 DOSSIER_GATE_SECTION = {"feature_spec": "03", "test_coverage": "10"}
 DOSSIER_RATIFIABLE_SECTIONS = ("11", "12")
@@ -598,6 +609,38 @@ def _approve_dossier_gate(conn, approval: dict, org_id: str, resolved_by: str, a
     return db.get_approval(conn, org_id, approval["id"])
 
 
+def _approve_section_ratification(conn, approval: dict, org_id: str, resolved_by: str) -> dict:
+    """Resolve a `section_ratification` gate (unit D1, ADR 0047 §5). The **only** code
+    path that moves a `baseline_sections` row to `status='ratified'`, and it writes
+    `ratified_against_version` = the section's `version` at resolve time.
+
+    If the section's `version` has moved since the gate opened, the gate is
+    stale-on-arrival: refuse the resolve rather than ratify against the old version
+    (tasks/02 Before-you-start #2). This is a hard refuse, not staleness *behaviour* —
+    nothing is re-queued, flagged, or annotated (ADR 0039, unit D3)."""
+    payload = json.loads(approval["patch_data"] or "{}")
+    section = db.get_baseline_section_by_id(conn, org_id, payload.get("baseline_section_id"))
+    if not section:
+        raise LookupError(
+            f"baseline section {payload.get('baseline_section_id')!r} for this ratification gate not found"
+        )
+    if section["version"] != payload.get("target_version"):
+        raise ValueError(
+            f"section {section['arc42_section']} is now v{section['version']}, but this "
+            f"ratification gate was opened against v{payload.get('target_version')} — open a "
+            f"fresh gate against the current version"
+        )
+    db.ratify_baseline_section(
+        conn,
+        org_id,
+        section_id=section["id"],
+        ratified_against_version=section["version"],
+        ratified_by=resolved_by,
+    )
+    db.resolve_approval(conn, approval["id"], status="approved", resolved_by=resolved_by)
+    return db.get_approval(conn, org_id, approval["id"])
+
+
 def _reject_dossier_gate(conn, approval: dict, org_id: str, reason: str, resolved_by: str) -> dict:
     db.resolve_approval(conn, approval["id"], status="rejected", reason=reason, resolved_by=resolved_by)
     return db.get_approval(conn, org_id, approval["id"])
@@ -618,6 +661,8 @@ def approve_approval(conn, org_id: str, approval_id: str, resolved_by: str, acto
         return _approve_feature_spec_build_approval(conn, approval, org_id, resolved_by)
     if approval["type"] in DOSSIER_GATE_TYPES:
         return _approve_dossier_gate(conn, approval, org_id, resolved_by, actor_user_id)
+    if approval["type"] == SECTION_RATIFICATION_GATE:
+        return _approve_section_ratification(conn, approval, org_id, resolved_by)
 
     code, out, err = _run_gh(["pr", "merge", approval["pr_url"], "--merge"])
     if code != 0:
@@ -639,7 +684,14 @@ def reject_approval(
     if approval["status"] != "pending":
         raise ValueError(f"Approval {approval_id} is not pending (status={approval['status']})")
 
-    if approval["type"] in ("code_correction_patch", "feature_spec_build", "policy_guardrail"):
+    if approval["type"] in (
+        "code_correction_patch",
+        "feature_spec_build",
+        "policy_guardrail",
+        SECTION_RATIFICATION_GATE,
+    ):
+        # section_ratification: rejecting closes the approval; the section stays
+        # `observed`, no version change, nothing else touched (unit D1, ADR 0047 §5).
         # No branch/PR exists yet at this stage — nothing to close on GitHub, just record
         # it. `feature_spec_build`/`policy_guardrail` share this path with
         # `code_correction_patch`: the generic fallthrough below assumes a `pr_url`,
@@ -1560,6 +1612,76 @@ def create_app(
         if not row:
             raise HTTPException(status_code=404, detail="baseline section not derived yet")
         return {"input_digest": row["input_digest"], "version": row["version"]}
+
+    @app.post("/api/baseline/sections/{section_id}/ratification", status_code=201)
+    def api_open_section_ratification(
+        section_id: str,
+        body: SectionRatificationOpenRequest,
+        identity: Identity = Depends(require_csrf_header),
+    ):
+        """Open a `section_ratification` approval for one baseline section (unit D1,
+        ADR 0047 §5). The section's *current* version is recorded as the ratification
+        target; resolving the gate through `POST /api/approvals/{id}/approve` denormalizes
+        the outcome onto the row and refuses if the version has since moved."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            section = db.get_baseline_section_by_id(conn, identity.org_id, section_id)
+            if not section:
+                raise HTTPException(status_code=404, detail="baseline section not found")
+            approval_id = db.create_section_ratification_approval(
+                conn,
+                identity.org_id,
+                baseline_section_id=section_id,
+                arc42_section=section["arc42_section"],
+                target_version=section["version"],
+                persona=body.persona,
+            )
+            return db.get_approval(conn, identity.org_id, approval_id)
+        finally:
+            conn.close()
+
+    def _baseline_row_public(row: dict) -> dict:
+        return {
+            "arc42_section": row["arc42_section"],
+            "version": row["version"],
+            "status": row["status"],
+            "ratified_against_version": row["ratified_against_version"],
+            "updated_at": row["updated_at"],
+        }
+
+    @app.get("/api/orgs/{org_id}/repos/{repo_id}/baseline")
+    def api_get_repo_baseline(
+        org_id: str, repo_id: str, identity: Identity = Depends(get_identity)
+    ):
+        """The Product Architecture Baseline for one repo connection (unit D1, ADR 0047):
+        one row per arc42 section a built agent has derived, each with its version and
+        `observed`/`ratified` status. Org-scoped — another org's token gets a 404."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_membership(conn, identity, org_id)
+            if not db.get_repo_connection(conn, org_id, repo_id):
+                raise HTTPException(status_code=404, detail="Repo connection not found")
+            rows = db.get_baseline_sections(conn, org_id, repo_id)
+        finally:
+            conn.close()
+        return [_baseline_row_public(r) for r in rows]
+
+    @app.get("/api/orgs/{org_id}/repos/{repo_id}/baseline/{arc42_section}")
+    def api_get_repo_baseline_section(
+        org_id: str, repo_id: str, arc42_section: str, identity: Identity = Depends(get_identity)
+    ):
+        """One baseline section including its current derived `text` (unit D1)."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_membership(conn, identity, org_id)
+            if not db.get_repo_connection(conn, org_id, repo_id):
+                raise HTTPException(status_code=404, detail="Repo connection not found")
+            row = db.get_baseline_section(conn, org_id, repo_id, arc42_section)
+        finally:
+            conn.close()
+        if not row:
+            raise HTTPException(status_code=404, detail="baseline section not derived yet")
+        return {**_baseline_row_public(row), "text": row["text"]}
 
     @app.get("/api/runs")
     def api_list_runs(

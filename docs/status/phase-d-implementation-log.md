@@ -2644,3 +2644,184 @@ into `cmd_onboard_repo` / `RepoOnboarder` for sections 01/03/12, with the LLM-co
 (Verified Decision D11). Then `tasks/02` (step 6b + the `section_ratification` gate/guard + read API
 + SPA). `BaselineDeriver`, the prompts, `input_digest` (migration `0018`), `GET
 /api/baseline/sections/digest` and `derive_and_report_baseline_section` are all in place and verified.
+
+---
+
+## 2026-08-29 — phase-d/10 (unit D1), tasks/01 step 6a (onboarding derives 01/03/12)
+
+**Session scope:** Mode B against [phase-d/10](../constitution/specs/phase-d/10-baseline-object-and-section-entity/spec-plan.md)
+`tasks/01` step 6a only — wire the input-gated `BaselineDeriver` (`tasks/03`) into the org-scoped
+onboarding path, with the LLM-config hard-fail (Verified Decision D11 / [ADR 0048](../decisions/0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtime.md) §4).
+`tasks/02` (step 6b, the `section_ratification` gate + guard, the read API, the SPA) is **not** in
+this session — proposed as the next one.
+
+**Test baseline:** `uv sync --extra dev --extra monitoring && uv run pytest` → **144 passed**
+(recorded before the first edit; matches runbook.md / the tasks/03 close-out). **After: 144 passed** —
+no new committed tests (the spec names none for 6a; K7). No regressions.
+
+**Concurrency note:** the working tree still carries another session's uncommitted phase-b/11 (P6)
+`tasks/02` work. Nothing in step 6a touches P6's code paths. Alembic head unchanged
+(`0018_baseline_section_input_digest`); this step adds no migration.
+
+**Steps completed (6a):**
+
+- **`RepoOnboarder.run` gains a `derive_baseline` callback** (`agent_core/agents/onboarding.py`):
+  optional `Callable[[clone_dir, codebase_map], dict]`, invoked after the `product_rules` step and
+  before the clone is deleted. A raise from it → `notify("derive_baseline", "error", …)` then
+  re-raise → onboarding fails. Standalone `run()` with no callback is unchanged.
+- **`cmd_onboard_repo` builds that callback only when `--org-id` *and* `--connection-id` are set**
+  (`agent_core/cli.py`) — same gate as the existing `onboarding_state` persistence. Standalone CLI
+  use passes `derive_baseline=None` and skips the step entirely.
+- **`cli._derive_onboarding_baseline_sections(clone_dir, codebase_map, repo_connection_id)`** (new):
+  `load_config(clone_dir, agent="baseline_deriver")` → **`config_has_credentials` false ⇒ raises
+  `RuntimeError`** (mirrors `cmd_open_dossier`'s section-11 hard-fail, D11). Else builds the client,
+  reads `constitution/product/product-rules.md` + `README*`, runs `ProductUnderstandingAgent`
+  (deterministic, best-effort — a failure is logged, not fatal), and for each of `01`/`03`/`12`:
+  `baseline_deriver.assemble_input_document(...)` → `cli.derive_and_report_baseline_section(...)`
+  (the `tasks/03` input-gate: digest GET → skip LLM on match, else draft + fail-open spool).
+
+**Evaluation criteria — met and verified** (scratch e2e
+`scratchpad/verify_6a.py`: real temp DB + `TestClient` backend with `hosted_client.post_baseline_section`
+/ `get_baseline_section_digest` monkeypatched to route to it, a counting stub `LLMClient`, a real
+local git repo cloned, `RepoOnboarder._generate_map` faked):
+
+- **PASS 1** — first org-scoped onboard → exactly 3 `baseline_sections` rows (`01`,`03`,`12`), all
+  `status='observed'`, `version=1`, `ratified_against_version` NULL, `input_digest` non-null; stub
+  `LLMClient` recorded 3 calls.
+- **PASS 2** — unchanged re-onboard → **0** new LLM calls (digest GET matched), still 3 rows at
+  `version=1`.
+- **PASS 3** — README changed + committed → re-onboard re-drafts and section `01` → `version=2`
+  (README feeds 01/03/12, so all three re-drafted — the per-section digest gate is what PASS 2
+  proves; a change scoped to only §03's `dependencies` was not separately exercised, noted in
+  `tasks/01`).
+- **PASS 4** — `config_has_credentials` false, fresh connection → `cmd_onboard_repo` returns **1**,
+  `repo_connections.onboarding_state.steps.derive_baseline.status == "error"`, **no** baseline rows.
+- **PASS 5** — standalone `cmd_onboard_repo` (no `--org-id`) → returns 0, derive step skipped.
+- **PASS 6** — `db.get_baseline_section` / `get_baseline_sections` raise `TypeError` without the
+  `org_id` positional.
+- `uv run pytest` → **144 passed**, no regressions.
+
+**Criteria NOT verified, individually:**
+- The Postgres `upsert_baseline_section` no-op branch and the `0018` migration on Postgres — no local
+  PG (unchanged from `tasks/03`; dialect-neutral).
+- A source change scoped to *only* section 03's input document bumping *only* 03 (PASS 3 changed the
+  README, common to 01/03/12) — mechanism verified, exact scoping not.
+- Live-model derivation — no SDK/provider credentials in the build env; the stub `LLMClient` exercises
+  the full wiring.
+
+**Files touched:** `agent_core/agents/onboarding.py` (the `derive_baseline` param + step),
+`agent_core/cli.py` (`cmd_onboard_repo` wiring + `_read_first_file` + `_derive_onboarding_baseline_sections`).
+Docs: `docs/constitution/product/map/01-feature-map.md` (F7b — "Derives baseline" row),
+`map/02-module-graph.md` (the `derive_baseline` callback edge), `map/05-surface-map.md` (the
+`report-baseline` caller note), the spec-plan (Planned Scope row 2, Implementation Plan step 6a,
+Build progress), `tasks/01` (Status + criteria boxes), `runbook.md`, `docs/status/agent-context.md`.
+
+**Exactly where the next session starts:** `tasks/02` — Implementation Plan steps 6b–12. In
+`cmd_open_dossier`, capture Change Impact + Incident Learning outputs → `assemble_input_document("11", …)`
+and Feature Build evidence → `assemble_input_document("10", …)` → `derive_and_report_baseline_section`
+(both `observed`). Then the `section_ratification` `approvals` gate type + opener endpoint, the
+resolve-path denormalization **and the invariant guard** (`status='ratified'` only via the resolve
+path, with a matching `ratified_against_version`; every other write refuses — the guard's test ships),
+the two `GET …/baseline[/{section}]` read routes, and the minimal SPA "Baseline" panel. Re-record the
+pytest baseline (144) first. No staleness behaviour, no `persona` checks on other gate types.
+
+---
+
+## 2026-08-29 — phase-d/10 (unit D1), tasks/02 (11/10 derivation, section_ratification gate + guard, read API, SPA) — **D1 COMPLETE**
+
+**Session scope:** Mode B against [phase-d/10](../constitution/specs/phase-d/10-baseline-object-and-section-entity/spec-plan.md)
+`tasks/02` — Implementation Plan steps 6b–12. This is the last unbuilt task of unit D1.
+
+**Test baseline:** `uv sync --extra dev --extra monitoring && uv run pytest` → **144 passed**
+(recorded before the first edit; matches the `tasks/01` step 6a close-out). **After: 145 passed** —
++1 is the named invariant-guard test (K7: the guard's own test ships with the guard, nothing else).
+No regressions.
+
+**Concurrency note:** the working tree still carries other sessions' uncommitted `tasks/01` step 6a
+(onboarding.py / cli.py) and phase-b/11 (P6) work. Nothing here conflicts; Alembic head unchanged at
+`0018_baseline_section_input_digest` — **this task adds no migration** (the `approvals.type` set is an
+app-level constant, not schema-enforced — `0017`'s own docstring says so, so `section_ratification`
+is added as `api.SECTION_RATIFICATION_GATE`, no DDL).
+
+**Steps completed:**
+
+- **6b — dossier/PR run derives sections 11 and 10** (`agent_core/cli.py::cmd_open_dossier`). After
+  Change Impact + Incident Learning run, `assemble_input_document("11", change_impact={report,
+  blast_radius_score}, incident_records=[…])` from `context.change_impact_report` /
+  `context.product_understanding.blast_radius_score` / `context.past_incidents` (their **existing**
+  outputs — no agent re-invoked), then `derive_and_report_baseline_section` (the `tasks/03`
+  input-gate). On a matched Feature Build run, `assemble_input_document("10",
+  feature_build_evidence={run_id,status,report,pr_number})` → same path. `produced_by` =
+  `baseline-deriver:change-impact+incident-learning` / `baseline-deriver:feature-build`. Wrapped in
+  `cli._derive_dossier_baseline_section` — **best-effort**: a drafting/transport failure is logged,
+  the dossier still opens (`cmd_open_dossier` has already hard-failed without a model upstream, so
+  this is only about a live LLM/transport error mid-run; the fail-open spool is the real retry).
+- **7 — `section_ratification` gate type + opener.** `db.create_section_ratification_approval` (both
+  backends): `run_id=NULL`, `tenant_id`=org directly, `patch_data`={baseline_section_id,
+  arc42_section, target_version}, `persona` recorded. `POST /api/baseline/sections/{id}/ratification`
+  (`SectionRatificationOpenRequest{persona?}`) records the section's **current** `version` as target.
+- **8 — resolve path denormalizes + enforces.** `api._approve_section_ratification` (wired into
+  `approve_approval` before the gh-merge fallthrough): parse `patch_data` → if
+  `section.version != target_version` raise `ValueError` (→ `409`, stale-on-arrival, never ratifies
+  against the old version); else `db.ratify_baseline_section(status='ratified',
+  ratified_against_version=version, ratified_by=resolver, ratified_at=now)` then
+  `resolve_approval(approved)`. `reject_approval` gains `section_ratification` in its no-PR branch —
+  closes the approval, section untouched (`observed`).
+- **9 — the guard.** `upsert_baseline_section` (both backends) gains a `status` kwarg that **raises
+  `ValueError`** for anything but `observed`. `db.ratify_baseline_section` is the sole writer of
+  `'ratified'`. Test `test_upsert_baseline_section_refuses_to_write_ratified_status` ships in
+  `tests/agent_monitoring/test_baseline_sections.py`.
+- **10 — read API.** `GET /api/orgs/{id}/repos/{repo_id}/baseline` (list of `{arc42_section, version,
+  status, ratified_against_version, updated_at}`) and `.../baseline/{arc42_section}` (+ `text`).
+  Cookie/PAT, org-scoped via `_require_org_membership`.
+- **11 — SPA.** `Settings.tsx::BaselinePanel` (rendered under `OnboardingPanel` in each connected-repo
+  row): section rows with `arc42 §NN`, `v{version}`, and a visually distinct `observed`
+  (`badge-queued`) / `ratified` (`badge-succeeded`) badge; `against v{n}` when ratified.
+  **Display-only** — no ratify button (the gate is opened/resolved through the existing approval
+  inbox; a ratify affordance is more than a small addition — spec step 11 explicitly permits
+  display-only). `api.ts::fetchBaseline` + `BaselineSectionRow`.
+- **12 — docs loop** (this entry; map rows; spec Status).
+
+**Evaluation Criteria — met and verified** (scratch e2e `scratchpad/verify_02.py`: real migrated
+temp DB + `TestClient`, two orgs, an overridden `Identity` per org):
+
+- `GET …/baseline` → `200` list with `version`+`status`; `GET …/baseline/{section}` includes `text`. **PASS.**
+- Cross-org token on another org's repo → `403`. **PASS.**
+- `POST …/{id}/ratification` → `201`, `type='section_ratification'`, `persona` recorded, target = current `version`. **PASS.**
+- `POST /api/approvals/{id}/approve` on that gate → section `status='ratified'`, `ratified_against_version == 1`, `ratified_by` = resolver. **PASS.**
+- Reject instead → section stays `observed`, no version change. **PASS** (form must carry `csrf_token` — harness detail, not a code issue).
+- Version bumps between gate-open and approve → approve **refused `409`** ("section 03 is now v2, but this gate was opened against v1"), section stays `observed`. **PASS.**
+- Direct `upsert_baseline_section(status='ratified')` **raises `ValueError`**. **PASS** (in-suite test, `145 passed`).
+- `grep` of the diff for notification/re-queue/stale-flag calls in the new code paths → none (only doc prose and the explicit "nothing is re-queued, flagged, or annotated" comment). **PASS.**
+- `persona` checks on other gate types → none added (grep). **PASS.**
+- SPA: `BaselinePanel` renders version + `observed`/`ratified` badge. `npm run build` (tsc + vite) clean. **PASS.**
+- `uv run pytest` → **145 passed**, 1 warning, no regressions.
+
+**Criteria NOT verified, individually:**
+- **Opening a dossier against a PR adds rows 11 and 10** end-to-end — needs a full ephemeral clone +
+  live Change Impact / Incident Learning / a matched Feature Build run + LLM credentials, none
+  available in this env. The wiring is in `cmd_open_dossier` and mirrors the **verified** `tasks/01`
+  step 6a onboarding path exactly (same `assemble_input_document` → `derive_and_report_baseline_section`
+  helper); `assemble_input_document("11"/"10", …)` is unit-covered in `tests/agent_core/test_baseline_deriver.py`.
+- **Postgres** — no local PG. `create_section_ratification_approval` / `ratify_baseline_section` /
+  `get_baseline_section_by_id` / the `upsert` `status` guard are dialect-neutral and mirror the
+  verified SQLite branch line-for-line (ADR 0007 seam).
+- **Live-model derivation** — no SDK/provider credentials; the input-gate + spool wiring is exercised
+  with stubs in `tasks/03` / `tasks/01` step 6a.
+
+**Files touched:** `agent_monitoring/db_sqlite.py`, `agent_monitoring/db_postgres.py`,
+`agent_monitoring/db.py` (both import lists), `agent_monitoring/api.py`, `agent_core/cli.py`,
+`agent_monitoring/frontend/src/api.ts`, `agent_monitoring/frontend/src/pages/Settings.tsx`,
+`tests/agent_monitoring/test_baseline_sections.py`. Docs: `map/01-feature-map.md` (F7c),
+`map/04-data-contracts.md` (`baseline_sections` + new `section_ratification` gate type),
+`map/05-surface-map.md` (3 new routes + `report-baseline` 11/10 caller note), the spec-plan
+(Planned Scope rows 3/6/7/8/9, Implementation Plan, Success Criteria, Status line), `tasks/02`
+(criteria boxes), `docs/status/agent-context.md`.
+
+**Exactly where the next session starts:** unit **D1 is complete** — every task of `phase-d/10` is
+built and verified (bar the Postgres + live-model gaps above, consistent across all D1 tasks). D1
+unblocks **D3** (staleness propagation — now has a concrete trigger: a `baseline_sections.version`
+past a `ratified_against_version`), **D4** (release sign-off — has the ratification mechanism), and
+**D5**. See [unit-catalog.md](../roadmap/unit-catalog.md). Recorded gap unchanged: hosted onboarding
+still makes no LLM call beyond the baseline derivation ([ADR 0048](../decisions/0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtime.md)
+§Consequences / [not-built.md](not-built.md)).

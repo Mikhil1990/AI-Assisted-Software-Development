@@ -5,6 +5,9 @@
 **Supersedes:** the self-service claim mechanism in
 [ADR 0022](0022-feature-dossier-ratification-narrows-r3-for-onboarding-first-run.md).
 **Supersedes:** root decision **R3** ("no roles in v1") generally — ADR 0022 had narrowed it for one flow.
+**Built by:** [0050](0050-persona-slot-assignment-replaces-self-service-claiming-with-admin-assignment.md)
+(unit S3) — admin assignment replaces the self-service claim code; persona eligibility on profiles and
+third-party delegation are deferred there with a record.
 
 ## Context
 

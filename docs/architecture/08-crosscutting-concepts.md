@@ -52,7 +52,10 @@ spec or scope) creates an `ApprovalItem` row (`agent_monitoring/db.py`) rather t
 unconditionally. This is the single mechanism behind every persona's decision point in
 [../product/hitl-decision-model.md](../product/hitl-decision-model.md) — new decision types (e.g. a
 future spec-approval gate) are new `ApprovalItem.type` values against the same table and dashboard
-screen, not a new subsystem.
+screen, not a new subsystem. The `section_ratification` gate (unit D1, [ADR 0047](../decisions/0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md))
+is the current example — it ratifies one `baseline_sections` row, so its subject is a `Section` rather
+than a run (`run_id` NULL, subject in `patch_data`), but the open/approve/reject flow is the same
+`approvals` machinery.
 
 ## Notifications
 

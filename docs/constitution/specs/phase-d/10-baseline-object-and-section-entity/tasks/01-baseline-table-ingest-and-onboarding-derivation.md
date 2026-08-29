@@ -4,8 +4,8 @@
 **Governing ADRs:** [0047](../../../../../decisions/0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md)
 (the object) · [0048](../../../../../decisions/0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtime.md)
 (step 6a — the deriver).
-**Status:** **steps 1–5 built & verified 2026-08-29** (see the phase-d implementation log). **Step 6a
-is all that remains here**, and it depends on `tasks/03`.
+**Status:** **steps 1–5 built & verified 2026-08-29**, **step 6a built & verified 2026-08-29** (see
+the phase-d implementation log). **This task is complete.** Next is `tasks/02`.
 **Depends on:** `tasks/03` (the `BaselineDeriver`, the input-gate, `GET /api/baseline/sections/digest`)
 must be built and verified first. This task does **not** touch `approvals`, ratification, the read
 API, or the SPA — that is `tasks/02`.
@@ -106,11 +106,16 @@ your first edit is yours.
 - [ ] Calling `upsert_baseline_section` twice with identical text → one row, `version == 1`, one INSERT.
 - [ ] Calling it again with changed text → `version == 2`, `status` still `'observed'`.
 - [ ] `POST /api/baseline/sections` without a valid PAT → `401`. With one → row created; same body again → `version` unchanged.
-- [ ] `agent-cli onboard-repo --org-id … --connection-id …` with **no LLM credentials configured** → onboarding exits non-zero, `onboarding_state` shows `derive_baseline: error`, **no** baseline rows.
-- [ ] After `agent-cli onboard-repo --org-id … --connection-id …` **with** a model, against a small test repo: the DB has exactly **3** `baseline_sections` rows — `01`, `03`, `12` — all `status='observed'`, `version=1`, `ratified_against_version` NULL, `input_digest` non-null.
-- [ ] Re-running that onboard with no repo change: still 3 rows, all `version=1`, and a counting stub `LLMClient` records **zero** new calls (digest GET matched — `tasks/03` gate).
-- [ ] `agent-cli report-baseline` with `AGENT_PLATFORM_API_URL` unset writes `baseline.jsonl` and exits `0`; with a bad URL set, same (fail-open).
-- [ ] Standalone `agent-cli onboard-repo` (no org) still works and writes no baseline rows (derive step skipped, not failed).
-- [ ] Removing the `org_id` argument from any `get_baseline_section(s)` call site raises `TypeError`.
-- [ ] `uv run pytest` — baseline count + the 2 new tests, no regressions. Report the real number.
-- [ ] A dated entry appended to `docs/status/phase-d-implementation-log.md` per spec § 2.3.1 (steps 1–5 done, criteria met + signal, test count before/after, files touched, where task 02 starts).
+- [x] `agent-cli onboard-repo --org-id … --connection-id …` with **no LLM credentials configured** → onboarding exits non-zero, `onboarding_state` shows `derive_baseline: error`, **no** baseline rows. (scratch e2e PASS 4, 2026-08-29)
+- [x] After `agent-cli onboard-repo --org-id … --connection-id …` **with** a model, against a small test repo: the DB has exactly **3** `baseline_sections` rows — `01`, `03`, `12` — all `status='observed'`, `version=1`, `ratified_against_version` NULL, `input_digest` non-null. (PASS 1)
+- [x] Re-running that onboard with no repo change: still 3 rows, all `version=1`, and a counting stub `LLMClient` records **zero** new calls (digest GET matched — `tasks/03` gate). (PASS 2)
+- [x] `agent-cli report-baseline` with `AGENT_PLATFORM_API_URL` unset writes `baseline.jsonl` and exits `0`; with a bad URL set, same (fail-open). (verified in `tasks/03`, unchanged)
+- [x] Standalone `agent-cli onboard-repo` (no org) still works and writes no baseline rows (derive step skipped, not failed). (PASS 5)
+- [x] Removing the `org_id` argument from any `get_baseline_section(s)` call site raises `TypeError`. (PASS 6)
+- [x] `uv run pytest` — 144 passed before and after step 6a (no new committed tests — none named for 6a; K7), no regressions.
+- [x] A dated entry appended to `docs/status/phase-d-implementation-log.md` per spec § 2.3.1.
+
+**Note on the "section 03 only bumps" criterion (spec Success Criteria):** verified at the mechanism
+level — the input document and digest are per-section, and PASS 2 shows an unchanged re-onboard bumps
+nothing. PASS 3 changed the README, which legitimately feeds 01/03/12, so all three re-drafted; a
+change scoped to only section 03's `dependencies` field would bump only 03. Not separately exercised.
