@@ -18,6 +18,7 @@ reaches, so a surface question never needs a grep.
 | **`context`** | `cmd_context` | ❌ | JSON to `--output` | **skills `change-impact`, `code-correction`** |
 | **`plan-context`** | `cmd_plan_context` | ❌ | JSON | **skills `feature-planning`, `feature-build`** |
 | **`apply-patch`** | `cmd_apply_patch` | ❌ | branch + test run | **skills `code-correction`, `feature-build`** |
+| **`report-run`** | `cmd_report_run` → `agent_core.hosted_client.post_run` | ❌ | `POST /api/runs` (hosted); `~/.agent-platform/spool/runs.jsonl` on failure | **skills `change-impact`, `code-correction`, `feature-build`, `incident-learning`** (phase-b/13). Reads `AGENT_PLATFORM_API_URL` + `AGENT_PLATFORM_PAT`; both unset ⇒ spool silently. Fail-open: only a usage error exits non-zero. Flushes the spool oldest-first at the start of every call; `--flush-only` for manual recovery |
 | `sync-docs` | `cmd_sync_docs` | ❌ | local markdown from Confluence/Notion | F13 |
 | `index-docs` | `cmd_index_docs` | ❌ | `.agent-docs-bridge.db` | F12, Stop hook |
 | `materialize-session-digests` | `cmd_materialize_session_digests` | ❌ | `<repo>/session-digests/*.md` + `.agent-docs-bridge.db` | F12, phase-d/09 |
@@ -42,6 +43,7 @@ Common flags on the diff-taking commands: `--repo-path`, `--local`, `--base`, `-
 | Method + path | Calls | Notes |
 |---|---|---|
 | `GET /api/runs` | `db.list_runs(tenant_id, status, limit, offset)` | filters + paging |
+| `POST /api/runs` | `AgentHistoryEngine.record_terminal_run` (+ `db.save_context_snapshot`) | bearer PAT; ingest an already-completed **native-skill** run (phase-b/13, ADR 0044). `initiated_by`/`tenant_id`/`deployment_model="native"` stamped server-side from the `Identity`, never the body. Terminal `status` only (`succeeded`/`failed`/`pending_approval`) — `422` for `running`. `201 {run_id}` |
 | `GET /api/runs/{run_id}` | `db.get_run` | 404 if missing |
 | `GET /api/runs/{run_id}/context` | `db.get_run` + `db.get_context_snapshot` | returns a whole serialized `ContextBus` + `_stages` |
 | `GET /api/stats` | `db.get_stats` | dashboard tiles |
@@ -181,11 +183,16 @@ unbuilt.
 | Skill | Deterministic helper it calls | Reasoning done by | Extra scripts |
 |---|---|---|---|
 | `product-understanding` | `agent-cli deploy`, `sync-docs` | the session | `scripts/run_pu.py` |
-| `incident-learning` | `agent-cli impact` | the session | `scripts/run_incident_learning.py` |
-| `change-impact` | **`agent-cli context`** | the session | — |
-| `code-correction` | **`agent-cli context`**, **`apply-patch`** | the session | — |
+| `incident-learning` | `agent-cli impact`, **`report-run`** | the session | `scripts/run_incident_learning.py` |
+| `change-impact` | **`agent-cli context`**, **`report-run`** | the session | — |
+| `code-correction` | **`agent-cli context`**, **`apply-patch`**, **`report-run`** | the session | — |
 | `feature-planning` | **`agent-cli plan-context`** | the session | — |
-| `feature-build` | **`agent-cli plan-context`**, **`apply-patch`** | the session | — |
+| `feature-build` | **`agent-cli plan-context`**, **`apply-patch`**, **`report-run`** | the session | — |
+
+The four execution skills (`change-impact`, `code-correction`, `feature-build`,
+`incident-learning`) end with a best-effort `agent-cli report-run` that posts a terminal run
+record to the hosted backend (`POST /api/runs`, bearer PAT from `AGENT_PLATFORM_PAT`) — plugin
+`0.5.0`, phase-b/13 / [ADR 0044](../../../decisions/0044-native-skill-runs-report-through-an-authenticated-ingest-endpoint.md).
 
 Prerequisites every skill states: the target repo is onboarded (`codebase-map.json` +
 `constitution/product/product-rules.md`) and `agent-cli` is installed (`uv pip install -e .`).

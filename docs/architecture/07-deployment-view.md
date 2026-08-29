@@ -17,9 +17,12 @@ locally means pointing it at an OIDC provider. phase-b/12 **task 02** (2026-08-2
 tenant `vyomgrid` (EU) and repointed `infra/dashboard/main.bicep`'s OIDC defaults + `config/*.json` at
 it ([ADR 0043](../decisions/0043-auth0-is-the-identity-provider-for-the-hosted-deployment.md)); see
 [local-dev-auth.md](../constitution/specs/phase-b/12-retire-anonymous-local-path/local-dev-auth.md) to
-run the dashboard locally against the Auth0 dev application. `app.vyomgrid.com` still runs the
-pre-cutover build — see the next section — until **task 03** deploys the new build and populates the
-Key Vault secrets.
+run the dashboard locally against the Auth0 dev application. phase-b/12 **task 03** (2026-08-29)
+cut `app.vyomgrid.com` over: the hosted-only build is deployed, the `vyomgrid-prod` Auth0 client
+secret and session secret are in Key Vault, `AGENT_MONITORING_AUTH_MODE` is gone from both
+`main.bicep` and the live App Service, and an anonymous request to `/api/*` gets `401` while
+`/auth/login` 302-redirects to Auth0. The `tenant_id="local"` history backfill (VD8) was a no-op —
+the production DB held zero rows in every tenant-scoped table.
 
 ```
 Developer's machine / CI runner
@@ -31,13 +34,33 @@ Developer's machine / CI runner
 └── constitution/               # local markdown — product rules, synced docs
 ```
 
+**Native-skill run reporting (phase-b/13, [ADR 0044](../decisions/0044-native-skill-runs-report-through-an-authenticated-ingest-endpoint.md)).**
+The native path (`change-impact` / `code-correction` / `feature-build` / `incident-learning` skills,
+executed in the calling Claude Code session, not a subprocess) reports each completed run to the
+hosted backend via `agent-cli report-run` → `POST /api/runs`. Two optional environment variables
+gate it:
+
+| Variable | Meaning |
+|---|---|
+| `AGENT_PLATFORM_API_URL` | Base URL of the hosted app, e.g. `https://app.vyomgrid.com` |
+| `AGENT_PLATFORM_PAT` | A revocable personal access token minted from the web app's Settings screen (same credential class as the VS Code extension, [ADR 0020](../decisions/0020-web-session-is-a-cookie-ide-uses-a-revocable-pat.md)) |
+
+Both unset ⇒ native runs spool locally to `~/.agent-platform/spool/runs.jsonl` and never reach the
+backend (the developer has not opted in — no warning). With them set, reporting is **fail-open**: any
+network/auth failure appends the record to that spool and the skill still exits `0`; the next
+`agent-cli report-run` flushes the spool oldest-first before posting. This is a deliberate departure
+from [ADR 0042](../decisions/0042-credential-verification-is-local-degraded-mode-fails-closed.md)'s
+fail-closed posture, scoped to the execution runtime only — the API's auth boundary is unchanged.
+See [runbook.md](../../runbook.md) for clearing the spool.
+
 ## Hosted — app.vyomgrid.com (Azure App Service)
 
 A second, hosted deployment of `agent_monitoring` (API + built React SPA, single process,
 same-origin) now runs on Azure, alongside the existing `website/` static site in the same
-resource group. Reused rather than duplicated: `AGENT_MONITORING_AUTH_MODE=hosted`,
-`agent_monitoring/auth.py`'s OIDC boundary, `db_sqlite.py` (SQLite stays the store — no
-managed Postgres for this target), and phase-d/01's org-scoped multi-tenancy.
+resource group. Reused rather than duplicated: `agent_monitoring/auth.py`'s OIDC boundary
+(the only auth path since phase-b/12 — there is no auth-mode setting any more), `db_sqlite.py`
+(SQLite stays the store — no managed Postgres for this target), and phase-d/01's org-scoped
+multi-tenancy.
 
 - **Resource group**: `rg-vyomgrid-prod`, region **`centralindia`** (matches the group's actual
   region — not `eastasia`, which an earlier plan draft assumed before checking).
@@ -59,8 +82,9 @@ managed Postgres for this target), and phase-d/01's org-scoped multi-tenancy.
   logout `https://app.vyomgrid.com/`), generic OIDC per `agent_monitoring/auth.py` (issuer + client
   id/secret, scope `openid email profile`, PKCE S256) — [ADR 0043](../decisions/0043-auth0-is-the-identity-provider-for-the-hosted-deployment.md).
   A second application `vyomgrid-local` (callback `http://localhost:8000/auth/callback`) covers local
-  development. No code names Auth0; it is the configured OIDC value only. *(Pre-cutover this was the
-  Entra ID app `VyomGrid Dashboard`, appId `2c093197-…`; task 03 completes the switch.)*
+  development. No code names Auth0; it is the configured OIDC value only. *(Before the phase-b/12
+  task 03 cutover on 2026-08-29 this was the Entra ID app `VyomGrid Dashboard` (appId `2c093197-…`,
+  created 2026-08-25); that app was deleted 2026-08-29 once the Auth0 cutover was verified.)*
 - **Health probe**: `GET /healthz` (`agent_monitoring/api.py`) — plain `{"status": "ok"}`, no
   auth/DB dependency, added specifically because `/` 302-redirects to `/app` and 404s until the
   SPA is built, which a platform health check can't use.
@@ -76,8 +100,10 @@ managed Postgres for this target), and phase-d/01's org-scoped multi-tenancy.
   reference; values are never committed or logged:
   | Secret name | Purpose | Consumed by |
   |---|---|---|
-  | `oidc-client-secret` | Auth0 `vyomgrid-prod` application's client secret for the OIDC authorization-code flow (populated at task 03 deploy) | App Service setting `AGENT_MONITORING_OIDC_CLIENT_SECRET`, via `@Microsoft.KeyVault(...)` reference |
+  | `oidc-client-secret` | Auth0 `vyomgrid-prod` application's client secret for the OIDC authorization-code flow (populated at the phase-b/12 task 03 cutover, 2026-08-29) | App Service setting `AGENT_MONITORING_OIDC_CLIENT_SECRET`, via `@Microsoft.KeyVault(...)` reference |
   | `session-secret` | Signs the long-lived session cookie (`agent_monitoring/auth.py`); generated once via `openssl rand -base64 32`, ≥32 bytes per `auth.py`'s boot check | App Service setting `AGENT_MONITORING_SESSION_SECRET` |
+  | `oidc-client-secret-local` | Auth0 `vyomgrid-local` application's client secret — for running the dashboard locally against `config/local.json` (callback `http://localhost:8000/auth/callback`). Not consumed by any deployed resource; stored here so developers pull it rather than each holding a copy. Added 2026-08-29 for phase-b/13 task 03's local end-to-end. | Developer `export AGENT_MONITORING_OIDC_CLIENT_SECRET=$(az keyvault secret show …)` |
+  | `session-secret-local` | A pre-generated ≥32-byte session secret for local runs, so a developer's local cookie survives restarts without minting a throwaway each time. Added 2026-08-29. | Developer `export AGENT_MONITORING_SESSION_SECRET=$(az keyvault secret show …)` |
 
   The App Service's system-assigned managed identity holds `get`/`list` access; no other
   principal has standing access by default — a deploy session that needs to rotate a secret
@@ -103,8 +129,8 @@ managed Postgres for this target), and phase-d/01's org-scoped multi-tenancy.
   |---|---|---|
   | Azure tenant ID | `749804a2-0e3b-4948-9a96-f692566fc8cb` | GitHub secret `AZURE_TENANT_ID` (no longer the `oidcIssuer` default — that is now Auth0) |
   | Azure subscription ID | `bad15a45-0303-4974-8c5c-560b6071d1e4` | GitHub secret `AZURE_SUBSCRIPTION_ID`; scope for the deploy identity's role assignment |
-  | Auth0 tenant `vyomgrid` (EU) — OIDC login ([ADR 0043](../decisions/0043-auth0-is-the-identity-provider-for-the-hosted-deployment.md)) | issuer `https://vyomgrid.eu.auth0.com/`; prod client id `9Vq7FcTtwJ0ndzu2x4df5MLCJq5ZrGYN` (app `vyomgrid-prod`), local-dev client id `z846Yt2RPuRWh4mem27KLekeL1cgegsP` (app `vyomgrid-local`) | `infra/dashboard/main.bicep`'s `oidcIssuer`/`oidcClientId` defaults (prod); `config/local.json` (local-dev). Client secrets in Key Vault `oidc-client-secret` (prod) / env `AGENT_MONITORING_OIDC_CLIENT_SECRET` (local) |
-  | Entra ID app — `VyomGrid Dashboard` (former OIDC login, pre-cutover) | appId `2c093197-5041-437e-9a06-444001c6749a` | Superseded by Auth0 for login; retained in the directory until task 03 cutover is verified |
+  | Auth0 tenant `vyomgrid` (EU) — OIDC login ([ADR 0043](../decisions/0043-auth0-is-the-identity-provider-for-the-hosted-deployment.md)) | issuer `https://vyomgrid.eu.auth0.com/`; prod client id `9Vq7FcTtwJ0ndzu2x4df5MLCJq5ZrGYN` (app `vyomgrid-prod`), local-dev client id `z846Yt2RPuRWh4mem27KLekeL1cgegsP` (app `vyomgrid-local`) | `infra/dashboard/main.bicep`'s `oidcIssuer`/`oidcClientId` defaults (prod); `config/local.json` (local-dev). Client secrets in Key Vault — `oidc-client-secret` (prod), `oidc-client-secret-local` (local dev, added 2026-08-29); a local run exports it into `AGENT_MONITORING_OIDC_CLIENT_SECRET` |
+  | ~~Entra ID app — `VyomGrid Dashboard` (former OIDC login, pre-cutover)~~ | ~~appId `2c093197-5041-437e-9a06-444001c6749a`~~ | **Deleted 2026-08-29** after the Auth0 cutover was verified. Was the OIDC login provider from 2026-08-25 until phase-b/12 |
   | Entra ID app — `vyomgrid-dashboard-deploy` (CI/CD identity) | appId `792a5823-72b6-42e5-a88a-38cf9df556e2` | GitHub secret `AZURE_CLIENT_ID`; passwordless — trusts `repo:Mikhil1990/AI-Assisted-Software-Development:ref:refs/heads/main` via a federated credential, Contributor on `rg-vyomgrid-prod` only |
 
 ## First external-tester target — GCP + Supabase

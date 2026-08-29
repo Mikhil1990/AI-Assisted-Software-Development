@@ -85,6 +85,28 @@ date, and which of the given files triggered the match. If the result feeds into
 change-impact review, mention that explicitly rather than treating this as a
 standalone final answer.
 
+## Report the run
+
+When this skill was run standalone (not as a sub-step of `change-impact`, which reports
+its own run), record it so it reaches the hosted run history
+([ADR 0032](../../../docs/decisions/0032-all-surfaces-authenticate-through-the-hosted-app.md),
+[ADR 0044](../../../docs/decisions/0044-native-skill-runs-report-through-an-authenticated-ingest-endpoint.md)):
+
+```bash
+uv run agent-cli report-run \
+  --action incident-learning --repo <repo dir name> --repo-path /path/to/repo \
+  --status succeeded --started-at <ISO time you started the correlation>
+```
+
+Add `--report-file <path>` if you wrote the correlation summary to a file, and
+`--context-file <path>` only if you also ran `agent-cli context` in this session (this
+skill has no context JSON of its own). Best-effort — `report-run` always exits `0` and
+spools to `~/.agent-platform/spool/runs.jsonl` on failure; never let it block the
+correlation output. Tell the user whether it reported (`AGENT_PLATFORM_RUN_ID:` printed)
+or spooled; if `AGENT_PLATFORM_API_URL` / `AGENT_PLATFORM_PAT` aren't set it spools
+silently — they can set those (PAT from the web app's Settings screen) to see native runs
+in `/runs`.
+
 ## Proposing a constitution guardrail from an incident
 
 If, while reasoning about a matched incident, you conclude the codebase should carry

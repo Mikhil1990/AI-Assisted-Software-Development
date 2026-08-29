@@ -1272,6 +1272,150 @@ def cmd_apply_patch(args: argparse.Namespace) -> int:
     return 0 if result.status == "proposed" else 1
 
 
+SPOOL_PATH = Path.home() / ".agent-platform" / "spool" / "runs.jsonl"
+_SPOOL_MAX_LINES = 500
+_SPOOL_MAX_BYTES = 5 * 1024 * 1024
+
+
+def _spool_lines() -> List[str]:
+    if not SPOOL_PATH.is_file():
+        return []
+    return [ln for ln in SPOOL_PATH.read_text(encoding="utf-8").splitlines() if ln.strip()]
+
+
+def _write_spool(lines: List[str]) -> None:
+    """Replace the spool file atomically with exactly `lines` (one JSON object per line)."""
+    SPOOL_PATH.parent.mkdir(parents=True, exist_ok=True)
+    tmp = SPOOL_PATH.with_name(SPOOL_PATH.name + ".tmp")
+    tmp.write_text("".join(ln + "\n" for ln in lines), encoding="utf-8")
+    os.replace(tmp, SPOOL_PATH)
+
+
+def _append_spool(body: dict) -> int:
+    """Append one record; if the spool exceeds the cap, drop the oldest lines to fit.
+    Returns the number of records dropped."""
+    lines = _spool_lines()
+    lines.append(json.dumps(body))
+    dropped = 0
+    while len(lines) > 1 and (
+        len(lines) > _SPOOL_MAX_LINES
+        or sum(len(ln) + 1 for ln in lines) > _SPOOL_MAX_BYTES
+    ):
+        lines.pop(0)
+        dropped += 1
+    _write_spool(lines)
+    return dropped
+
+
+def _flush_spool(api_url: str, pat: str) -> Tuple[int, int, str]:
+    """POST every spooled record oldest-first. Stop at the first failure, keeping that
+    record and all after it. Rewrite the spool with exactly the un-sent remainder.
+    Returns (flushed, still_pending, error_or_empty)."""
+    from agent_core.hosted_client import HostedClientError, post_run
+
+    lines = _spool_lines()
+    if not lines:
+        return 0, 0, ""
+
+    flushed = 0
+    error = ""
+    for line in lines:
+        try:
+            body = json.loads(line)
+        except ValueError:
+            flushed += 1  # drop an unparseable line rather than wedge the spool forever
+            continue
+        try:
+            post_run(body, api_url=api_url, pat=pat)
+        except HostedClientError as exc:
+            error = str(exc)
+            break
+        flushed += 1
+
+    remainder = lines[flushed:]
+    _write_spool(remainder)
+    return flushed, len(remainder), error
+
+
+def cmd_report_run(args: argparse.Namespace) -> int:
+    """Report an already-completed native-skill run to the hosted backend (phase-b/13,
+    ADR 0044). Fail-open: the ONLY non-zero exit is a usage error (argparse). A rejected
+    PAT, an unreachable host, a 5xx, a timeout — all append the record to
+    ~/.agent-platform/spool/runs.jsonl and exit 0. Reads AGENT_PLATFORM_API_URL and
+    AGENT_PLATFORM_PAT from the environment; both unset ⇒ spool silently (the developer
+    has not opted in). Every invocation flushes the spool oldest-first before posting."""
+    from datetime import datetime, timezone
+
+    api_url = os.environ.get("AGENT_PLATFORM_API_URL")
+    pat = os.environ.get("AGENT_PLATFORM_PAT")
+    have_creds = bool(api_url and pat)
+
+    flush_error = ""
+    if have_creds:
+        flushed, pending, flush_error = _flush_spool(api_url, pat)
+        if flushed or pending:
+            print(f"flushed {flushed} spooled run(s); {pending} still pending")
+
+    if getattr(args, "flush_only", False):
+        return 0
+
+    missing = [
+        name
+        for name, val in (("--action", args.action), ("--status", args.status), ("--started-at", args.started_at))
+        if not val
+    ]
+    if missing:
+        report_run_parser_error = f"report-run: the following arguments are required: {', '.join(missing)}"
+        print(report_run_parser_error, file=sys.stderr)
+        return 2
+
+    repo = args.repo or Path(args.repo_path).resolve().name
+    body: dict = {
+        "action": args.action,
+        "repo": repo,
+        "pr_number": args.pr,
+        "status": args.status,
+        "started_at": args.started_at,
+        "completed_at": args.completed_at or datetime.now(timezone.utc).isoformat(),
+    }
+    if args.report_file:
+        body["report"] = Path(args.report_file).read_text(encoding="utf-8")
+    if args.error:
+        body["error"] = args.error
+    if args.context_file:
+        body["context_snapshot"] = json.loads(Path(args.context_file).read_text(encoding="utf-8"))
+
+    run_id = None
+    reason = ""
+    if have_creds and not flush_error:
+        from agent_core.hosted_client import HostedClientError, post_run
+
+        try:
+            run_id = post_run(body, api_url=api_url, pat=pat)
+        except HostedClientError as exc:
+            reason = str(exc)
+    elif flush_error:
+        reason = f"spool flush failed ({flush_error})"
+    else:
+        reason = "AGENT_PLATFORM_API_URL / AGENT_PLATFORM_PAT not set"
+
+    if run_id is not None:
+        # Mirrors instrumentation.RUN_ID_MARKER_PREFIX so the skill can cite the run.
+        print(f"AGENT_PLATFORM_RUN_ID:{run_id}")
+        return 0
+
+    dropped = _append_spool(body)
+    if pat:
+        msg = (
+            f"run not reported ({reason}); spooled to ~/.agent-platform/spool/runs.jsonl, "
+            "will retry on the next agent-cli report-run"
+        )
+        if dropped:
+            msg += f" — spool cap reached, dropped {dropped} oldest record(s)"
+        print(msg, file=sys.stderr)
+    return 0
+
+
 def cmd_propose_guardrail(args: argparse.Namespace) -> int:
     """Deterministic guardrail-approval step (no LLM call) — persists a candidate
     constitution rule authored elsewhere (natively, by a Claude Code incident-learning
@@ -1964,6 +2108,45 @@ def main() -> int:
         "--commit-message", help="Override the commit message (default derives from --incident-titles)"
     )
     apply_patch_parser.set_defaults(func=cmd_apply_patch)
+
+    report_run_parser = subparsers.add_parser(
+        "report-run",
+        help="Report an already-completed native-skill run to the hosted backend "
+        "(phase-b/13; fail-open + local spool; needs AGENT_PLATFORM_API_URL + AGENT_PLATFORM_PAT)",
+    )
+    report_run_parser.add_argument(
+        "--action",
+        help="change-impact | code-correction | feature-build | incident-learning "
+        "(required unless --flush-only)",
+    )
+    report_run_parser.add_argument(
+        "--repo", help="Repo name (not a path/URL); defaults to the --repo-path directory name"
+    )
+    report_run_parser.add_argument(
+        "--repo-path", default=".",
+        help="Only used to default --repo to the checkout's directory name (no identity is resolved from it)",
+    )
+    report_run_parser.add_argument("--pr", type=int, default=0, help="PR number the run produced (0 if none)")
+    report_run_parser.add_argument(
+        "--status", choices=["succeeded", "failed", "pending_approval"],
+        help="Terminal state only (required unless --flush-only)",
+    )
+    report_run_parser.add_argument(
+        "--started-at",
+        help="ISO 8601 timestamp captured when the skill began (required unless --flush-only)",
+    )
+    report_run_parser.add_argument("--completed-at", help="ISO 8601 timestamp (default: now, UTC)")
+    report_run_parser.add_argument("--report-file", help="Path to the Markdown report the skill wrote")
+    report_run_parser.add_argument("--error", help="Failure detail (present iff --status failed)")
+    report_run_parser.add_argument(
+        "--context-file",
+        help="Path to the agent-cli context / plan-context JSON — sent as context_snapshot",
+    )
+    report_run_parser.add_argument(
+        "--flush-only", action="store_true",
+        help="Attempt a spool flush and post nothing (manual recovery)",
+    )
+    report_run_parser.set_defaults(func=cmd_report_run)
 
     propose_guardrail_parser = subparsers.add_parser(
         "propose-guardrail",

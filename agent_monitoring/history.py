@@ -19,7 +19,7 @@ class AgentRunRecord(BaseModel):
     repo: str
     pr_number: int
     action: str
-    deployment_model: str = "B"
+    deployment_model: str = "B"  # "A" | "B" | "native" (phase-b/13 — reported native-skill runs)
     status: str
     started_at: str
     completed_at: Optional[str] = None
@@ -91,6 +91,37 @@ class AgentHistoryEngine:
         )
         self._append(record, event_type="complete", patch_run_id=run_id)
         self._write_sqlite_complete(run_id, status, error, report_chars, comment_action)
+
+    def record_terminal_run(self, record: AgentRunRecord) -> None:
+        """Persist an already-completed run in one call — both JSONL events plus SQLite.
+
+        For runs that executed outside this process and are reported after the fact
+        (phase-b/13 native-skill runs, POST /api/runs). Unlike ``start_run`` /
+        ``complete_run``, the caller owns ``run_id`` and the real
+        ``started_at`` / ``completed_at`` timestamps. ``record`` must already carry a
+        terminal ``status``. JSONL stays the source of truth (ADR 0009); the SQLite
+        dual-write is best-effort exactly as in ``start_run``.
+        """
+        self._append(record, event_type="start")
+        self._append(
+            AgentRunRecord(
+                run_id=record.run_id,
+                tenant_id=record.tenant_id,
+                repo=record.repo,
+                pr_number=record.pr_number,
+                action=record.action,
+                status=record.status,
+                started_at=record.started_at,
+                completed_at=record.completed_at,
+                error=record.error,
+                report_chars=record.report_chars,
+            ),
+            event_type="complete",
+            patch_run_id=record.run_id,
+        )
+        # `record` is already terminal, so the single INSERT OR REPLACE writes the final
+        # row (status + completed_at included) — no separate complete write needed.
+        self._write_sqlite_start(record)
 
     def _append(
         self,

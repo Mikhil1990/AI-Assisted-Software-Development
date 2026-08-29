@@ -792,10 +792,12 @@ def update_org_name(conn: sqlite3.Connection, org_id: str, name: str) -> bool:
     return cur.rowcount > 0
 
 
-def add_org_member(conn: sqlite3.Connection, org_id: str, user_id: str) -> None:
+def add_org_member(
+    conn: sqlite3.Connection, org_id: str, user_id: str, role: str = "member"
+) -> None:
     conn.execute(
-        "INSERT OR IGNORE INTO org_members (org_id, user_id, created_at) VALUES (?, ?, ?)",
-        (org_id, user_id, _now()),
+        "INSERT OR IGNORE INTO org_members (org_id, user_id, created_at, role) VALUES (?, ?, ?, ?)",
+        (org_id, user_id, _now(), role),
     )
     conn.commit()
 
@@ -805,6 +807,15 @@ def is_org_member(conn: sqlite3.Connection, org_id: str, user_id: str) -> bool:
         "SELECT 1 FROM org_members WHERE org_id = ? AND user_id = ?", (org_id, user_id)
     ).fetchone()
     return row is not None
+
+
+def get_org_role(conn: sqlite3.Connection, org_id: str, user_id: str) -> Optional[str]:
+    """The caller's role in `org_id` — `'admin'` / `'member'` / `None` if not a member
+    (VD4). Analogous single-row lookup to `is_org_member`."""
+    row = conn.execute(
+        "SELECT role FROM org_members WHERE org_id = ? AND user_id = ?", (org_id, user_id)
+    ).fetchone()
+    return row["role"] if row else None
 
 
 def list_org_members(conn: sqlite3.Connection, org_id: str) -> List[dict]:

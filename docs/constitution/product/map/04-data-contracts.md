@@ -167,8 +167,15 @@ same `kind` via `db.get_latest_audit_report` before writing the new one.
   `runs.tenant_id`/`jobs.tenant_id`/`approvals.tenant_id`** (D8) — no separate tenant table, no
   mapping table. Revision `0003` creates the default org with `id='local'`, matching the only
   `tenant_id` value that existed pre-Phase-D, so the historical rows needed no rewriting.
-- **`org_members`** — `(org_id, user_id)` composite PK → `orgs`/`users` · `created_at`. No role
-  column (D6).
+- **`org_members`** — `(org_id, user_id)` composite PK → `orgs`/`users` · `created_at` · `role`
+  (`TEXT NOT NULL DEFAULT 'member'`, DB `CHECK (role IN ('admin','member'))`). Binary org role added
+  by revision `0014` (phase-b/10 unit S1,
+  [ADR 0045](../../../decisions/0045-the-org-admin-role-gates-configuration-and-is-the-first-substitute-approver.md) —
+  supersedes the "No role column (D6)" note). **The earliest-joined member of each org is `admin`**
+  (`create_org` writes the creator as `admin`; `0014` backfills `MIN(created_at)`, tie-broken by
+  `user_id`, per org). `admin` gates org-configuration mutation routes only; reads and approval
+  resolve/reject stay member-open. Not a `viewer`/`owner` tier — the `CHECK` can widen later without
+  a data migration.
 - **`platform_roles`** — `(user_id, role)` composite PK → `users` · `created_at`. Reserved per
   [ADR 0017](../../../decisions/0017-platform-admin-boundary-reserved-not-built.md): a table
   separate from `org_members`, written and read by nothing in v1 — do not delete as dead schema.
@@ -290,6 +297,17 @@ Attribution stays internal-only (D2) — no PR-comment/outward-artifact code pat
 /api/runs` gained an optional `actor` query param, threaded into `db.list_runs`'s `AND initiated_by =
 ?`; `RunList.tsx`'s actor dropdown is sourced from the currently-loaded runs, not a new
 distinct-actors endpoint.
+
+**Native-skill run ingest is built** ([phase-b/13 task 01](../../specs/phase-b/13-native-skill-runs-reach-history/tasks/01-run-ingest-endpoint.md), ADR 0044):
+`POST /api/runs` (`RunIngestRequest`) — bearer PAT. Body: `action`, `repo`, `status`
+(`succeeded`/`failed`/`pending_approval` — terminal only, `422` otherwise), `started_at`,
+`completed_at` (all required), `pr_number` (default `0`), `report`, `error`, `context_snapshot`
+(all optional). **Server-controlled, ignored if sent in the body:** `run_id` (generated),
+`initiated_by` (= `identity.email or identity.user_id`), `tenant_id` (= `identity.org_id`),
+`deployment_model` (`"native"` — a third value on `AgentRunRecord` alongside `"A"`/`"B"`).
+Persisted via `AgentHistoryEngine.record_terminal_run` (JSONL start+complete events + one
+`INSERT OR REPLACE` SQLite row); `context_snapshot` via `db.save_context_snapshot`, readable at
+`GET /api/runs/{id}/context`. No schema change (`runs.deployment_model` is free text).
 
 **Session & org context memory is built** ([phase-d/09](../../specs/phase-d/09-session-and-org-context-memory/spec-plan.md), tasks 01+02, done 2026-08-24):
 

@@ -30,7 +30,7 @@ implementation logs. This page is the short answer, one line per gap.
 | **RBAC, per-person inboxes, escalation routing** | `approvals` has `persona` ([ADR 0022](../decisions/0022-feature-dossier-ratification-narrows-r3-for-onboarding-first-run.md)) but no `assigned_to`/`expires_at`/`supersedes` — [approval-model.md](../product/approval-model.md); phase-b/10 deferred behind a second real approver |
 | **No automatic eval gate; no cost/token/prompt-version telemetry** | phase-b/05, phase-b/11 — prompt changes ship unverified, and this blocks eval work beyond fixture replay |
 | **Fireworks-vs-Claude side-by-side evals** | `agent_core/eval_harness.py` runs one resolved engine at a time |
-| **Native-skill runs bypass monitoring** | the most-used path is the least observed — [open question #9](../vision/open-questions.md) |
+| ~~**Native-skill runs bypass monitoring**~~ | **✅ Built 2026-08-29** — unit P2 / [phase-b/13](../constitution/specs/phase-b/13-native-skill-runs-reach-history/spec-plan.md) ([ADR 0044](../decisions/0044-native-skill-runs-report-through-an-authenticated-ingest-endpoint.md)): `POST /api/runs` ingest (bearer PAT, server-stamps `initiated_by`/`tenant_id`) + `agent-cli report-run` with a fail-open `~/.agent-platform/spool/runs.jsonl` + a "report the run" step in all four native SKILL.md files. A native run now reaches `GET /api/runs` with `deployment_model="native"`. Cost/token capture still with phase-b/11. |
 | **Multi-tenant production registry** | phase-1/08 — JSON store built, production registry deferred |
 | **Live incident ingestion** (PagerDuty/Sentry) | phase-3/03 — deferred until a customer needs it |
 | **Prod UX error digest** | phase-3/04 — needs an observability source |

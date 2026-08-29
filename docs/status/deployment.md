@@ -97,3 +97,34 @@ visible in the connected-org view. Not orphaned, not deleted. Recorded as **VD8*
 plan; `tasks/03` gained a step 10b for the backfill (capture per-table row counts) and its
 Before-you-start #4 / last eval criterion updated. The `orgs.id="local"` seed row stays in place.
 No code changed this session.
+
+### 2026-08-29 — phase-b/12 task 03: `app.vyomgrid.com` cut over to Auth0 (P1 complete)
+
+**Discovery on arrival:** the cutover was further along than the prior ledger entries assumed.
+`infra/dashboard/main.bicep` already had **no** `AGENT_MONITORING_AUTH_MODE` line (removed before this
+session). The live App Service already carried `AGENT_MONITORING_AUTH_MODE=hosted`, the Auth0
+`vyomgrid-prod` issuer/client-id, and **non-empty** `oidc-client-secret` / `session-secret` in
+`vyomgriddashboardkv` (updated 2026-08-28). The user confirmed the hosted-only build is deployed and
+Auth0 sign-in + PAT → VS Code were tested.
+
+**What this session did:**
+- **Removed the now-inert `AGENT_MONITORING_AUTH_MODE=hosted` setting** from the live App Service
+  (`az webapp config appsettings delete`). Code has ignored the value since task 01; the eval
+  criterion requires it absent. Remaining `AGENT_MONITORING_*` settings: `DB_PATH`, `OIDC_ISSUER`,
+  `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `SESSION_SECRET`.
+- **Backfill (VD8 / step 10b): no-op.** Via the App Service SSH console, queried the prod SQLite DB
+  (`/home/data/agent_monitoring.db`): `runs`, `jobs`, `approvals`, `dossiers`, `schedules`,
+  `audit_reports` — **0 rows each, total and `tenant_id='local'`**. Nothing to reassign. `orgs` holds
+  the `local`/`Local` seed row (left in place) and the real prod org
+  `21fb7204-78dc-4a5f-bee7-bcc75bfee683` ("mikhil.shetty@vyomgrid.com's Org").
+
+**Prod verification (live):** anonymous `curl https://app.vyomgrid.com/api/runs` → **401**;
+`/api/me` → **401**; `/app` → 200 (SPA shell, client-side sign-in on 401); `/auth/login` → **302** to
+`https://vyomgrid.eu.auth0.com/authorize` with `client_id=9Vq7FcTt…` (vyomgrid-prod) and
+`code_challenge_method=S256`. Full sign-in → personal org and PAT → VS Code: user-verified.
+
+**Not verified by this session:** the "incomplete config → failed deploy, not an unauthed site" path
+was not exercised (no staging slot) — it holds by construction: `auth.load_auth_config` raises on
+missing OIDC values and `create_app` will not boot.
+
+**P1 is complete.** Spec Status → *built 2026-08-29*; `specs/README.md` row updated.

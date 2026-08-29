@@ -800,11 +800,11 @@ def update_org_name(conn, org_id: str, name: str) -> bool:
     return updated
 
 
-def add_org_member(conn, org_id: str, user_id: str) -> None:
+def add_org_member(conn, org_id: str, user_id: str, role: str = "member") -> None:
     with conn.cursor() as cur:
         cur.execute(
-            "INSERT INTO org_members (org_id, user_id, created_at) VALUES (%s, %s, %s) ON CONFLICT DO NOTHING",
-            (org_id, user_id, _now()),
+            "INSERT INTO org_members (org_id, user_id, created_at, role) VALUES (%s, %s, %s, %s) ON CONFLICT DO NOTHING",
+            (org_id, user_id, _now(), role),
         )
     conn.commit()
 
@@ -814,6 +814,17 @@ def is_org_member(conn, org_id: str, user_id: str) -> bool:
         cur.execute("SELECT 1 FROM org_members WHERE org_id = %s AND user_id = %s", (org_id, user_id))
         row = cur.fetchone()
     return row is not None
+
+
+def get_org_role(conn, org_id: str, user_id: str) -> Optional[str]:
+    """The caller's role in `org_id` — `'admin'` / `'member'` / `None` if not a member
+    (VD4). Analogous single-row lookup to `is_org_member`."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT role FROM org_members WHERE org_id = %s AND user_id = %s", (org_id, user_id)
+        )
+        row = cur.fetchone()
+    return row["role"] if row else None
 
 
 def list_org_members(conn, org_id: str) -> List[dict]:

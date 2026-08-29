@@ -49,16 +49,28 @@ Pick from `docs/roadmap/unit-catalog.md`; the unit IDs below are its IDs.
 
 ### Tier 1 — unblocked, high value, start any of these
 
-**P1 — Retire the anonymous local auth path** *(ADR 0032 defect: `AGENT_MONITORING_AUTH_MODE=local`
-still ships as the default; enables P2)*
-```
-Refer to CLAUDE.md and runbook.md. Run unit-catalog entry P1 — Mode A decision session. Close decisions for a spec that retires the anonymous local auth path so every surface authenticates through the hosted app (ADR 0032). No code.
-```
+**P1 — Retire the anonymous local auth path** — ✅ **shipped 2026-08-29** (phase-b/12, three task
+files). The `local` no-login mode is deleted from the code, Auth0 is the identity provider
+([ADR 0043](docs/decisions/0043-auth0-is-the-identity-provider-for-the-hosted-deployment.md)), and
+`app.vyomgrid.com` is cut over: anonymous `/api/*` → `401`, `/auth/login` → Auth0. **Operator
+heads-up: this stack now refuses to boot without OIDC config** (issuer + client id + client secret +
+≥32-byte session secret) — a bad App Service config fails the deploy rather than serving unauthed.
 
 **P2 — Native skill runs reach run history** *(the most-used path is the least observed; ADR 0032)*
-```
-Refer to CLAUDE.md and runbook.md. Run unit-catalog entry P2 — Mode A decision session. Close decisions for a spec making native skill runs report to the hosted backend with initiated_by populated. Independent of P1. No code.
-```
+— decisions closed 2026-08-29 ([phase-b/13](docs/constitution/specs/phase-b/13-native-skill-runs-reach-history/spec-plan.md),
+[ADR 0044](docs/decisions/0044-native-skill-runs-report-through-an-authenticated-ingest-endpoint.md)),
+Mode B. **task 01** (`POST /api/runs` ingest endpoint) and **task 02** (`agent-cli report-run` +
+fail-open spool) built 2026-08-29; **task 03** (wire the four SKILL.md files) is next.
+
+*Native-run reporting (task 02).* Set two env vars to opt a machine in:
+- `AGENT_PLATFORM_API_URL` — e.g. `https://app.vyomgrid.com`
+- `AGENT_PLATFORM_PAT` — a PAT minted from the web app's Settings screen (same as the VS Code extension)
+
+Both unset ⇒ native runs spool silently to `~/.agent-platform/spool/runs.jsonl` and never reach the
+backend. With them set, reporting is fail-open: a network/auth failure spools the record and the skill
+still exits `0`; the next `agent-cli report-run` flushes the spool oldest-first. To force a flush
+without reporting a new run: `agent-cli report-run --flush-only`. **To clear a stuck spool:**
+`rm ~/.agent-platform/spool/runs.jsonl` (the spool self-caps at 500 records / 5 MB, dropping oldest).
 
 **S1 — Roles & admin** *(phase-b/10; first link of the S1→S3→S6 chain; prerequisite for the whole
 stakeholder graph)*

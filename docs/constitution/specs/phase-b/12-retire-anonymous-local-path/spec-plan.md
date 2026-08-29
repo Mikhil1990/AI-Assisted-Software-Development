@@ -1,7 +1,8 @@
 # Spec Plan — Retire the Anonymous Local Auth Path
 
 **Unit:** [P1](../../../../roadmap/unit-catalog.md#p1--retire-the-anonymous-local-path) · **Track P — Platform spine** · **Stream:** `deployment`
-**Status:** decisions closed 2026-08-29; ready to schedule. Multi-session (three task files).
+**Status:** built 2026-08-29 (all three task files). `app.vyomgrid.com` is live on Auth0; anonymous
+`/api/*` → `401`. See [phase-b-implementation-log.md](../../../../status/phase-b-implementation-log.md).
 **Inherits:** [phase-b/02 — Monitoring Read API](../02-read-api/spec-plan.md) (review baseline).
 
 ---

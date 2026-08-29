@@ -137,6 +137,16 @@ direction if answered differently, not a general risk list.
    native runs sign in through the hosted web app like every other surface and **report to the hosted
    backend** — one run history, no invisible path. This moves from *open judgment call* to **unbuilt
    work**: the ADR decides it, no code implements it yet.
+   **Specced 2026-08-29 as unit P2** ([phase-b/13](../constitution/specs/phase-b/13-native-skill-runs-reach-history/spec-plan.md),
+   [ADR 0044](../decisions/0044-native-skill-runs-report-through-an-authenticated-ingest-endpoint.md)):
+   a new bearer-PAT `POST /api/runs` ingest endpoint + an `agent-cli report-run` command with a
+   fail-open local spool.
+   **Delivered 2026-08-29 (unit P2 / phase-b/13 built):** `POST /api/runs` (server-stamps
+   `initiated_by` + `tenant_id` from the token), `agent-cli report-run` with the fail-open
+   `~/.agent-platform/spool/runs.jsonl`, and a "report the run" step in all four native SKILL.md
+   files. Verified end to end against a live local `agent-cli serve` with a real bearer PAT — a
+   native run now appears in `GET /api/runs` with `deployment_model="native"` and `initiated_by`
+   populated. This half of the question is closed.
 
 ### From the 2026-08-22 session (standalone dashboard app)
 
@@ -260,11 +270,9 @@ not how a screen behaves, and no spec can settle them alone:
     unchanged; only its positioning is superseded. **Closed 2026-08-27, see [ADR 0032](../decisions/0032-all-surfaces-authenticate-through-the-hosted-app.md):**
     the no-login local path is **retired** — every surface, plugin and native skills included,
     authenticates through the hosted web app, which is also how org scoping and attribution are
-    managed. ADR 0016 is now fully superseded. The built code still ships
-    `AGENT_MONITORING_AUTH_MODE=local` and does not match this yet — **but as of 2026-08-29 that gap is
-    scheduled work, not an open question**: unit **P1**'s spec
-    ([phase-b/12](../constitution/specs/phase-b/12-retire-anonymous-local-path/spec-plan.md), decisions
-    closed) deletes the `local` mode and cuts `app.vyomgrid.com` over to Auth0
+    managed. ADR 0016 is now fully superseded. **ADR 0032's item 1 is now shipped (2026-08-29):** unit **P1**'s spec
+    ([phase-b/12](../constitution/specs/phase-b/12-retire-anonymous-local-path/spec-plan.md), built)
+    deleted the `local` mode from the code and cut `app.vyomgrid.com` over to Auth0
     ([ADR 0043](../decisions/0043-auth0-is-the-identity-provider-for-the-hosted-deployment.md)); the
     degraded-mode behaviour ADR 0032 left open is closed by
     [ADR 0042](../decisions/0042-credential-verification-is-local-degraded-mode-fails-closed.md). The

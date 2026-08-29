@@ -227,3 +227,477 @@ Task 03 remains the next session and is otherwise unchanged: populate `vyomgridd
 (`oidc-client-secret` from `vyomgrid-prod`, `session-secret`), deploy the build, remove the now-inert
 `AGENT_MONITORING_AUTH_MODE` line from `main.bicep`, run the backfill, verify prod. Do not deploy
 `main` to `app.vyomgrid.com` before then.
+
+---
+
+## 2026-08-29 — phase-b/12 task 03 (Live Cutover of app.vyomgrid.com) — Steps 10–12 done · P1 COMPLETE
+
+**Spec:** [phase-b/12](../constitution/specs/phase-b/12-retire-anonymous-local-path/spec-plan.md)
+· **Task:** [tasks/03-live-cutover.md](../constitution/specs/phase-b/12-retire-anonymous-local-path/tasks/03-live-cutover.md)
+· **Mode B** · **Stream:** `deployment`
+
+### Test baseline
+
+Not re-run this session — task 03 touched **no Python** (Azure config + prod DB inspection + docs
+only). Task 02 close-out baseline stands: **126 passed**.
+
+### State found on arrival (further along than the prior ledger assumed)
+
+- `infra/dashboard/main.bicep` — **no `AGENT_MONITORING_AUTH_MODE` line at all** (already removed
+  before this session; `grep` exit 1). Step 10's bicep edit was already done.
+- Live App Service `vyomgrid-dashboard` (`rg-vyomgrid-prod`) settings: `AGENT_MONITORING_AUTH_MODE=hosted`,
+  `AGENT_MONITORING_OIDC_ISSUER=https://vyomgrid.eu.auth0.com/`,
+  `AGENT_MONITORING_OIDC_CLIENT_ID=9Vq7FcTtwJ0ndzu2x4df5MLCJq5ZrGYN` (vyomgrid-prod) — all present.
+- Key Vault `vyomgriddashboardkv`: `oidc-client-secret` and `session-secret` both **non-empty**
+  (updated 2026-08-28). The task-02 ledger's "secrets not populated" note was already out of date.
+- User confirmed: hosted-only build deployed; Auth0 sign-in and PAT → VS Code extension already
+  tested end to end.
+
+### What was done, by step
+
+**10. Cut over the deployment.** The config half was already in place (above). Removed the now-inert
+`AGENT_MONITORING_AUTH_MODE` App Service setting: `az webapp config appsettings delete -g
+rg-vyomgrid-prod -n vyomgrid-dashboard --setting-names AGENT_MONITORING_AUTH_MODE`. Confirmed
+remaining `AGENT_MONITORING_*` settings: `DB_PATH`, `OIDC_ISSUER`, `OIDC_CLIENT_ID`,
+`OIDC_CLIENT_SECRET`, `SESSION_SECRET`. Site healthy after (`/api/runs` → 401, `/auth/login` → 302).
+
+**10b. Backfill `tenant_id="local"` history (VD8) — NO-OP.** Via the App Service SSH console, ran a
+read-only `sqlite3` query against `/home/data/agent_monitoring.db`:
+
+| Table | `tenant_id='local'` rows | total rows |
+|---|---|---|
+| runs | 0 | 0 |
+| jobs | 0 | 0 |
+| approvals | 0 | 0 |
+| dossiers | 0 | 0 |
+| schedules | 0 | 0 |
+| audit_reports | 0 | 0 |
+
+`orgs`: `('local','Local')` seed row (left in place per VD8) and the real prod org
+`('21fb7204-78dc-4a5f-bee7-bcc75bfee683', "mikhil.shetty@vyomgrid.com's Org")`. Nothing to reassign —
+no `UPDATE` run, no DB write. The prod site had no pre-cutover history.
+
+**11. Verify production.**
+
+| Check | Result | Signal |
+|---|---|---|
+| Anonymous `GET /api/runs` | ✅ **401** | `curl -s -o /dev/null -w '%{http_code}' https://app.vyomgrid.com/api/runs` |
+| Anonymous `GET /api/me` | ✅ **401** | same |
+| `GET /app` | ✅ 200 (SPA shell; client-side sign-in on 401) | same |
+| `GET /auth/login` | ✅ **302 → Auth0** | `Location: https://vyomgrid.eu.auth0.com/authorize?...&client_id=9Vq7FcTt...&...&code_challenge_method=S256` — authorization-code + PKCE S256, vyomgrid-prod client |
+| Full Auth0 sign-in → personal org, no extra step | ✅ user-verified | user confirmed this session |
+| Prod-minted PAT → `curl` + VS Code extension | ✅ user-verified | user confirmed this session |
+| `main.bicep` contains no `AGENT_MONITORING_AUTH_MODE` | ✅ | `grep` exit 1 |
+| App Service has no `AGENT_MONITORING_AUTH_MODE` | ✅ | deleted this session; re-listed settings |
+| Incomplete config → failed deploy, not unauthed site | ⚠️ **not exercised** (no staging slot). Holds by construction: `auth.load_auth_config` raises on missing OIDC values, `create_app` will not boot. |
+| `tenant_id="local"` backfill | ✅ no-op (table above) |
+
+**12. Reconcile.** `runbook.md` (P1 row → shipped + operator heads-up), `docs/architecture/07-deployment-view.md`
+(cutover done, `AGENT_MONITORING_AUTH_MODE` removed from the reused-settings list + Key Vault note +
+Entra app row → safe to delete), `02-constraints.md` (hosted-only auth row → matches in prod),
+`03-context-and-scope.md` (I15 row), `09-architecture-decisions.md` (ADR 0032 status),
+`docs/vision/open-questions.md` #9 (ADR 0032 item 1 shipped), `docs/status/{deployment,backend-ui,connectors}.md`,
+`docs/status/direction-wedge.md` (dated entry). Spec Status → *built 2026-08-29*; `specs/README.md`
+row updated. Auto-memory `project_vyomgrid_dashboard_deployment` updated (Auth0 + boot requirement).
+
+### Files touched
+
+Azure: deleted one App Service setting (`AGENT_MONITORING_AUTH_MODE`). No repo source. Docs:
+`runbook.md`, `docs/architecture/{02-constraints,03-context-and-scope,07-deployment-view,09-architecture-decisions}.md`,
+`docs/vision/open-questions.md`, `docs/status/{deployment,backend-ui,connectors,direction-wedge,phase-b-implementation-log}.md`,
+`docs/constitution/specs/README.md`,
+`docs/constitution/specs/phase-b/12-retire-anonymous-local-path/spec-plan.md`.
+
+### Decisions made during the session
+
+None. VD8's backfill turned out to be a no-op (empty prod DB) — recorded, not re-decided.
+
+### Where the next session starts
+
+**P1 is done.** Nothing carries forward from phase-b/12. Next platform-spine work is **unit P2** —
+native skill runs reporting to the hosted backend (Mode A decision session). The old Entra ID login
+app `VyomGrid Dashboard` (appId `2c093197-…`, created 2026-08-25) was **deleted** 2026-08-29 after the
+cutover was verified; the site stayed healthy (`/api/runs` → 401, `/auth/login` → 302).
+
+### Not verified
+
+- The failed-deploy-on-bad-config safety net (no staging slot to test it destructively).
+- Second distinct Auth0 identity → separate personal org (carried from task 02; code path unchanged).
+
+---
+
+## 2026-08-29 — phase-b/13 task 01 (Run Ingest Endpoint `POST /api/runs`) — Steps 1–7 done
+
+**Spec:** [phase-b/13](../constitution/specs/phase-b/13-native-skill-runs-reach-history/spec-plan.md)
+· **Task:** [tasks/01-run-ingest-endpoint.md](../constitution/specs/phase-b/13-native-skill-runs-reach-history/tasks/01-run-ingest-endpoint.md)
+· **Mode B** · **Stream:** `agent-context`
+
+### Test baseline
+
+`uv sync --extra dev --extra monitoring && uv run pytest` → **126 passed** before and after (matches
+the spec's expected baseline). **User declined new suite tests (K7)** at session start — the endpoint
+was verified by a throwaway script (deleted), see criteria table.
+
+### What was done, by step
+
+1. **`RunIngestRequest`** (`agent_monitoring/api.py`, by the other Pydantic bodies): `action`, `repo`,
+   `status`, `started_at`, `completed_at` required; `pr_number` default `0`; `report`, `error`,
+   `context_snapshot` (`dict`) optional. **No `initiated_by` / `tenant_id` fields** (Review Note 1).
+   `_TERMINAL_RUN_STATES = {"succeeded", "failed", "pending_approval"}` module constant.
+2. **Route** `@app.post("/api/runs", status_code=201)` → `api_ingest_run`, `Depends(get_identity)`
+   (bearer PAT is CSRF-exempt via `_check_csrf`; a cookie caller is also accepted — harmless, still
+   an authenticated org identity; no `403` gate added, spec allowed either). Non-terminal `status`
+   → `raise HTTPException(422)`.
+3. **Server-built `AgentRunRecord`**: `run_id=uuid4()`, `tenant_id=identity.org_id`,
+   `deployment_model="native"`, `initiated_by=identity.email or identity.user_id`, the rest from the
+   body. Body-supplied `initiated_by`/`tenant_id` are simply absent from the model, so ignored.
+4. **Persist**: new `AgentHistoryEngine.record_terminal_run(record)` in `agent_monitoring/history.py`
+   — appends a `start` **and** a `complete` JSONL event (ADR 0009 trail intact) then one
+   `db.record_run_start` INSERT OR REPLACE (the record is already terminal, so one SQLite write is
+   the final row). SQLite dual-write stays best-effort exactly as `start_run`. Then, if
+   `context_snapshot` present, `db.save_context_snapshot(conn, run_id, json.dumps(...))`.
+5. **`AgentRunRecord.deployment_model`** — no `Literal` in the codebase; added an inline
+   `"A" | "B" | "native"` comment. Confirmed `list_runs` / `get_run` / `api_list_runs` filter only on
+   `tenant_id` / `status` / `initiated_by`, never `deployment_model` — no change needed.
+6. **No suite tests** (K7 declined). Throwaway script exercised every criterion below.
+7. **Maps**: `map/05-surface-map.md` (`POST /api/runs` row), `map/04-data-contracts.md` (request
+   contract + server-controlled fields), `map/02-module-graph.md` (api.py → `history.AgentHistoryEngine`
+   lazy edge). Also `docs/architecture/{05-building-block-view,08-crosscutting-concepts}.md`.
+
+### Evaluation criteria — status and signal
+
+| Criterion | Status | Signal |
+|---|---|---|
+| `POST /api/runs` + valid bearer PAT + terminal body → `201 {run_id}` | ✅ | script: `POST 201 {'run_id': ...}` |
+| Row in `GET /api/runs` (same token) with `initiated_by` = token owner, `deployment_model="native"` | ✅ | `row: alice@example.test native org-a succeeded 2026-08-29T10:00:00+00:00` (real `started_at` preserved, not report time) |
+| A different org's PAT does **not** see it | ✅ | script asserts org-b `list_runs` excludes the `run_id` |
+| `initiated_by` / `tenant_id` in body ignored | ✅ | body sent `attacker@evil.com` / `org-b`; row has `alice@example.test` / `org-a` |
+| No credential → `401`; `status="running"` → `422` | ✅ | script asserts both |
+| `GET /api/runs/{id}/context` returns the posted `context_snapshot` | ✅ | `ctx: {'git_diff': 'xx'}` |
+| JSONL trail has a start **and** a complete event | ✅ | `jsonl events: 2`, `evs` contains `start` + `complete` |
+| `grep -n 'instrumentation\|start_run_record' agent_core/cli.py` unchanged (VD6) | ✅ | identical to baseline — `agent_core/` not touched |
+| `uv run pytest` ≥ 126 | ✅ | 126 passed |
+| `map/05` + `map/04` show the endpoint | ✅ | edited this session |
+
+### Files touched
+
+`agent_monitoring/api.py`, `agent_monitoring/history.py`. Docs:
+`docs/constitution/product/map/{02-module-graph,04-data-contracts,05-surface-map}.md`,
+`docs/architecture/{05-building-block-view,08-crosscutting-concepts}.md`, this log,
+`docs/status/agent-context.md`.
+
+### Decisions made during the session
+
+- **K7:** user declined adding endpoint tests to the suite. Verified by throwaway script instead;
+  recorded here, no ADR.
+- Route accepts a cookie identity too (not gated to bearer). Implementation choice the task
+  explicitly permitted ("If simpler, gate… and `403` a cookie" — chose not to). No ADR.
+
+### Where task 02 starts
+
+[tasks/02-agent-cli-report-run-and-spool.md](../constitution/specs/phase-b/13-native-skill-runs-reach-history/tasks/02-agent-cli-report-run-and-spool.md).
+`POST /api/runs` now exists to post to and test against. Task 02 builds `agent_core/hosted_client.py`
+(stdlib `urllib.request` — `pyproject.toml` ships no `httpx`/`requests` runtime dep; confirm) + the
+`agent-cli report-run` subcommand + the fail-open `~/.agent-platform/spool/runs.jsonl` + K7 test ask.
+Contract to code against: § API Contract in the spec plan and the `RunIngestRequest` model above —
+`initiated_by`/`tenant_id`/`deployment_model` must **not** be sent (server stamps them).
+
+### Not verified
+
+- End-to-end against a real running `agent-cli serve` with a minted PAT (task 03's criterion; needs
+  the OIDC-configured server + the CLI path, neither of which exists yet). The TestClient round trip
+  covers the endpoint contract.
+
+---
+
+## 2026-08-29 — phase-b/13 task 02 (`agent-cli report-run` + Local Spool) — Steps 1–9 done
+
+**Spec:** [phase-b/13](../constitution/specs/phase-b/13-native-skill-runs-reach-history/spec-plan.md)
+· **Task:** [tasks/02-agent-cli-report-run-and-spool.md](../constitution/specs/phase-b/13-native-skill-runs-reach-history/tasks/02-agent-cli-report-run-and-spool.md)
+· **Mode B** · **Stream:** `agent-context`
+
+### Test baseline
+
+`uv sync --extra dev --extra monitoring && uv run pytest` → **126 passed** before and after (matches
+task 01's close-out). **User declined new suite tests (K7)** at session start — verified by a
+throwaway stub-HTTP-server script (`http.server` in a thread, deleted), 23 assertions, all green.
+
+### Dependency choice
+
+`pyproject.toml` ships `requests>=2.31.0` as a **runtime** dep (not just dev), so Before-you-start #4
+would permit it. Chose **stdlib `urllib.request`** anyway per the task's step-1 instruction and the
+user's session brief — `agent_core/hosted_client.py` imports no third-party HTTP library, mirroring
+the VS Code extension's deliberate use of Node `fetch`. `grep -rn 'requests\|httpx'
+agent_core/hosted_client.py` → exit 1 (no matches).
+
+### What was done, by step
+
+1. **`agent_core/hosted_client.py`** (new). `post_run(body, *, api_url, pat, timeout=10.0) -> str` —
+   POSTs JSON to `{api_url}/api/runs` with `Authorization: Bearer {pat}`, returns `run_id` on `201`,
+   raises `HostedClientError` (carrying the parsed `{"detail": ...}`) on any HTTPError / URLError /
+   timeout / non-201 / missing run_id. No retry inside — the spool is the retry mechanism.
+2. **`agent-cli report-run`** (`agent_core/cli.py`: new `cmd_report_run` + `report_run_parser`).
+   Args: `--action`, `--repo`, `--repo-path` (default `.`, name-only fallback for `--repo`, no
+   identity resolved from it), `--pr` (int, `0`), `--status` (`choices=` the three terminal states),
+   `--started-at`, `--completed-at` (default: `datetime.now(timezone.utc).isoformat()`),
+   `--report-file`, `--error`, `--context-file` (parsed JSON → `context_snapshot`), `--flush-only`.
+   `--action`/`--status`/`--started-at` are **not** argparse-`required` (so `--flush-only` needs no
+   dummies); a manual check emits a usage error + exit `2` when they're missing and it's not a
+   flush-only call.
+3. **Credentials**: `AGENT_PLATFORM_API_URL` + `AGENT_PLATFORM_PAT` from `os.environ`. Both present →
+   attempt; either missing → straight to spool, no warning.
+4. **Flush first** (`_flush_spool`, creds present only): read `~/.agent-platform/spool/runs.jsonl`
+   line by line, `post_run` each oldest-first, stop at the first `HostedClientError` keeping that
+   line + all after; unparseable lines are dropped (don't wedge the spool). Rewrite via temp file +
+   `os.replace` with exactly the un-sent remainder. Prints `flushed N spooled run(s); M still pending`
+   when anything moved.
+5. **Post this run**: build `body` from args (only the client fields — **no** `initiated_by` /
+   `tenant_id` / `deployment_model` / `run_id`), `post_run`, print `AGENT_PLATFORM_RUN_ID:{run_id}`
+   to **stdout** (task step 5; note `instrumentation.py` prints its marker to stderr — the task
+   specifies stdout here), exit `0`.
+6. **Spool on failure / missing creds** (`_append_spool`): append `body` as one JSON line. If
+   `AGENT_PLATFORM_PAT` was set, warn to **stderr** (`run not reported (<reason>); spooled to …, will
+   retry on the next agent-cli report-run`). Exit `0` always.
+7. **Spool cap**: `_SPOOL_MAX_LINES = 500`, `_SPOOL_MAX_BYTES = 5 MB`; drop-oldest to fit before
+   append, note the drop count in the warning. `--flush-only` documented in `runbook.md` alongside
+   `rm ~/.agent-platform/spool/runs.jsonl`.
+8. **No suite tests** (K7 declined). Throwaway script exercised every Evaluation Criterion below.
+9. **Maps / docs**: `map/02-module-graph.md` (`agent_core/hosted_client.py` module row + the
+   `hosted_client.post_run → POST /api/runs` HTTP-contract seam in the fan-in table + the lazy
+   `cli.py → hosted_client` import note); `map/05-surface-map.md` (`report-run` subcommand row);
+   `docs/architecture/07-deployment-view.md` (new "Native-skill run reporting" subsection +
+   `AGENT_PLATFORM_API_URL` / `AGENT_PLATFORM_PAT` table); `docs/architecture/05-building-block-view.md`
+   (`hosted_client.py` in the `agent_core` whitebox tree); `runbook.md` (P2 status + the two env vars
+   + spool clearing).
+
+### Evaluation criteria — status and signal
+
+| Criterion | Status | Signal (throwaway stub-server script) |
+|---|---|---|
+| Creds set + server up → posts, prints `AGENT_PLATFORM_RUN_ID:<id>`, exit 0, spool empty, `Authorization: Bearer` sent | ✅ | test 1 (5 assertions incl. "no server-stamped fields in body") |
+| Server down / PAT invalid (503) → exit 0, spool gains a line, stderr warns | ✅ | test 2 |
+| `AGENT_PLATFORM_PAT` unset → exit 0, spools, **no** stderr warning | ✅ | test 3 (`err.strip() == ""`) |
+| N spooled + server up → next call posts all N oldest-first then this run; order `r0,r1,r2,demo`; spool empty; flush summary printed | ✅ | test 4 |
+| Mid-flush failure (201 then 500) → spool keeps the un-sent tail (`s1,s2`) + this run (flush failed ⇒ not posted), exit 0 | ✅ | test 5 |
+| `--context-file` → `context_snapshot` in the posted body (asserted against the stub's received body) | ✅ | test 6 |
+| Bad `--status` → non-zero exit; missing required arg (not `--flush-only`) → non-zero | ✅ | tests 7, 7b |
+| `--flush-only` → no required args, posts nothing new, flushes the spool, exit 0 | ✅ | test 8 |
+| `grep -rn 'requests\|httpx' agent_core/hosted_client.py` → stdlib only | ✅ | grep exit 1 |
+| `uv run pytest` ≥ task-01 count | ✅ | **126 → 126** (no new tests; no regression) |
+| `map/02`, `map/05`, `07-deployment-view.md` updated | ✅ | this session |
+
+### Files touched
+
+`agent_core/hosted_client.py` (new), `agent_core/cli.py`. Docs: `runbook.md`,
+`docs/constitution/product/map/{02-module-graph,05-surface-map}.md`,
+`docs/architecture/{05-building-block-view,07-deployment-view}.md`, this log,
+`docs/status/agent-context.md`.
+
+### Decisions made during the session
+
+- **K7:** user declined suite tests (asked at session start) — throwaway script instead. No ADR.
+- **stdlib over `requests`:** implementation choice within Before-you-start #4's stated latitude
+  (documented above). No ADR.
+- **`--action/--status/--started-at` not argparse-`required`:** so `--flush-only` works without dummy
+  values; a manual missing-arg check preserves the non-zero exit for real usage errors. Implementation
+  detail, no ADR.
+
+### Where task 03 starts
+
+[tasks/03-wire-the-native-skills.md](../constitution/specs/phase-b/13-native-skill-runs-reach-history/tasks/03-wire-the-native-skills.md).
+`agent-cli report-run` now exists and is contract-verified against a stub server. Task 03 adds a
+final "report the run" step to `claude_plugin/skills/{change-impact,code-correction,feature-build,incident-learning}/SKILL.md`
+(calling `agent-cli report-run` with the run's status / report file / context file), deletes the
+"Known gap" sections, runs `claude plugin validate --strict`, bumps the plugin version, and does the
+real end-to-end: env vars against a local `agent-cli serve` with a minted PAT → native `change-impact`
+→ run visible in `GET /api/runs` with `initiated_by` set. That end-to-end is the one criterion this
+session could not run (no OIDC-configured local server + PAT in the room).
+
+### Not verified
+
+- End-to-end against a real running server with a minted PAT (task 03's criterion). The stub-server
+  round trip covers the wire contract; the body keys match `RunIngestRequest` field-for-field.
+
+---
+
+## 2026-08-29 — phase-b/13 task 03 (Wire the Native Skills) — Steps 1–7 done; **spec complete**
+
+**Spec:** [phase-b/13](../constitution/specs/phase-b/13-native-skill-runs-reach-history/spec-plan.md)
+· **Task:** [tasks/03-wire-the-native-skills.md](../constitution/specs/phase-b/13-native-skill-runs-reach-history/tasks/03-wire-the-native-skills.md)
+· **Mode B** · **Stream:** `agent-context`
+
+### Test baseline
+
+`uv run pytest` → **126 passed** before and after (matches task 02). `claude plugin validate
+--strict` → passed before and after. No `agent_core` / `agent_monitoring` code changed in this task
+(instruction files + docs only); **K7 — no suite tests added** (declined for this spec at task 02).
+
+### What was done, by step
+
+1–4. **The four SKILL.md files** each gained a "report the run" step invoking `uv run agent-cli
+   report-run`:
+   - `change-impact/SKILL.md` — new **## Step 3 — report the run** after `## Output`;
+     `--action change-impact --status succeeded --report-file impact-report.md --context-file
+     impact-context.json`.
+   - `code-correction/SKILL.md` — new **## Step 5 — report the run** after the `apply-patch` block;
+     status from the `apply-patch` JSON (`proposed` → `succeeded --pr <n from pr_url>`, else
+     `failed --error "<detail>"`), `--report-file impact-report.md --context-file
+     correction-context.json`.
+   - `feature-build/SKILL.md` — new **## Step 5 — report the run**, same status rule,
+     `--report-file .feature-build-self-check.md --context-file build-context.json`.
+   - `incident-learning/SKILL.md` — new **## Report the run** after `## Output`;
+     `--action incident-learning --status succeeded`, `--report-file` / `--context-file` only if a
+     file / `agent-cli context` run exists (this skill has neither by default). Guidance: skip it
+     when the skill ran as a sub-step of `change-impact` (which reports its own run).
+   All four instruct: best-effort, mention reported-vs-spooled to the user, never block the
+   report/PR. The **three "## Known gap" headings are deleted** (`grep -rn 'Known gap'
+   claude_plugin/skills/` → no matches). `code-correction` / `feature-build` retain a one-line
+   note that the `/runs` gap is closed but the `code_correction_pr` approval-item gap is not
+   (still true — only the subprocess path opens one).
+
+5. **Plugin version** `0.4.0` → `0.5.0` in `claude_plugin/.claude-plugin/plugin.json` — cross-skill
+   behaviour change, same minor-bump convention prior phase-b/phase-d specs used. `claude plugin
+   validate --strict` passes.
+
+6. **End-to-end** (the criterion tasks 01–02 could not run in-room):
+   - `oidc-client-secret-local` + `session-secret-local` added to Key Vault `vyomgriddashboardkv`
+     (`az keyvault secret set`) — the `vyomgrid-local` Auth0 app secret had never been stored.
+   - `agent-cli serve` booted locally with those two secrets exported; `config/local.json` supplied
+     the OIDC issuer + client id. `GET /healthz` → 200, `GET /api/runs` no-cred → 401.
+   - A real bearer PAT minted directly into the dev SQLite DB via a throwaway bootstrap script
+     (local org `org-local-e2e` + user `shetty.mik@gmail.com` + `api_tokens` row using
+     `auth.generate_api_token()`). The Auth0 interactive login is phase-b/12's concern, not this
+     spec's — the PAT auth path (`auth.py` bearer → `api_tokens` hash lookup) is identical either
+     way.
+   - `agent-cli report-run --action change-impact --status succeeded --report-file … --context-file
+     …` against `AGENT_PLATFORM_API_URL=http://localhost:8000` → printed
+     `AGENT_PLATFORM_RUN_ID:a8165210-…`, exit 0.
+   - `GET /api/runs` (bearer PAT) → the row: `deployment_model="native"`,
+     `initiated_by="shetty.mik@gmail.com"`, `tenant_id="org-local-e2e"` — **both `initiated_by` and
+     `tenant_id` server-stamped from the token, not the body** (the body sent neither).
+   - `GET /api/runs/{id}/context` → `{"context":{"probe":"e2e"},"pipeline_stages":[]}`.
+   - Spool path: `unset AGENT_PLATFORM_API_URL`, `report-run` again → stderr warning + exit 0 +
+     one line in `~/.agent-platform/spool/runs.jsonl`. Re-set the var, `report-run --flush-only` →
+     `flushed 1 spooled run(s); 0 still pending`, spool empty, both runs now in `GET /api/runs`.
+
+7. **Docs reconciled:** `open-questions.md` #9 (build delivered, half closed); `not-built.md`
+   (struck); `backend-ui.md` (dated entry); `CLAUDE.md` §8 (P2 bullet — ADR 0032 item 2 shipped);
+   `specs/README.md` (phase-b/13 row → built + cross-cutting gap row struck); `unit-catalog.md`
+   (P2 → Built, gap → Closed); `07-deployment-view.md` (Key Vault + Auth0 rows for the local-dev
+   secrets).
+
+### Evaluation criteria — status and signal
+
+| Criterion | Status | Signal |
+|---|---|---|
+| Each of 4 SKILL.md has a "report the run" step invoking `agent-cli report-run` | ✅ | `grep -rl 'agent-cli report-run' claude_plugin/skills/` → 4 files |
+| `grep -rn 'Known gap' claude_plugin/skills/` — no matches | ✅ | exit 1, no output |
+| `claude plugin validate --strict` passes; version bumped | ✅ | "Validation passed"; `0.4.0`→`0.5.0` |
+| E2E: native run → `GET /api/runs` with `initiated_by` set, `deployment_model="native"` | ✅ | curl transcript above (run `a8165210-…`) |
+| `AGENT_PLATFORM_API_URL` unset → skill still delivers; run spools; later call flushes | ✅ | spool path transcript above |
+| `code-correction`/`feature-build` report `failed --error` when `apply-patch` doesn't open a PR | ✅ (instruction) | SKILL.md status rule keyed to the `apply-patch` JSON `status` field |
+| `not-built.md`, `CLAUDE.md` §8, `specs/README.md`, `unit-catalog.md` P2, `open-questions.md` #9 reconciled | ✅ | this session |
+| `uv run pytest` ≥ task 02 count | ✅ | 126 → 126 |
+
+### Not verified
+
+- An actual `change-impact` skill run driven *through Claude Code* end to end — SKILL.md is an
+  instruction file, not executable. The reporting call it instructs (`agent-cli report-run`) was
+  exercised directly against the live endpoint with real PAT auth, and tasks 01–02 covered the
+  endpoint + CLI contract.
+- The Auth0 interactive login flow — out of scope for this spec (phase-b/12). Local serve used a
+  DB-bootstrapped PAT.
+
+### Follow-up
+
+- **Rotate the `vyomgrid-local` Auth0 client secret** and re-run `az keyvault secret set --name
+  oidc-client-secret-local` — it transited the chat in plaintext. Low urgency (dev app,
+  localhost-only callback).
+
+### Where the next session starts
+
+phase-b/13 is **complete**. Next `agent-context` work per CLAUDE.md §2.4: phase-d/09 (unit P5, Mode
+A) or phase-b/11 (unit P6 — native-run cost/token/prompt-version capture, deliberately excluded from
+this spec).
+
+---
+
+## 2026-08-29 — phase-b/10 task 01 (role column, migration, backfill, helpers) — Steps 1–5, 7 done
+
+**Spec:** [phase-b/10](../constitution/specs/phase-b/10-governance-and-rbac/spec-plan.md)
+· **Task:** [tasks/01-role-column-and-helpers.md](../constitution/specs/phase-b/10-governance-and-rbac/tasks/01-role-column-and-helpers.md)
+· **Mode B** · **Unit S1** · **Stream:** `stakeholder-sync`
+· Implements [ADR 0045](../decisions/0045-the-org-admin-role-gates-configuration-and-is-the-first-substitute-approver.md)
+(VD1, VD2, VD4, VD7).
+
+**Test baseline:** `uv run pytest` → **126 passed** before the first edit (matches the spec's
+recorded phase-b/13 close-out). After: **132 passed** (6 new helper tests).
+
+**K7:** user chose *helpers only, skip the migration test*. The migration is instead verified by a
+throwaway script driving `alembic upgrade`/`downgrade` directly (signal below); no
+`test_role_migration.py` was added.
+
+### Steps done — by number
+
+- **Step 1 — migration `0014_org_member_roles`.** `agent_monitoring/migrations/versions/0014_org_member_roles.py`.
+  `down_revision = "0013_audit_reports"`. Adds `org_members.role TEXT NOT NULL DEFAULT 'member'` with
+  `CHECK (role IN ('admin','member'))`. **SQLite path is a hand-rolled table recreate** (`ADD COLUMN`
+  then `CREATE org_members_new … / INSERT SELECT / DROP / RENAME`) — Alembic 1.19's
+  `batch_alter_table` (tried both a two-batch split and `copy_from=` with an explicit `Table`) kept
+  emitting the `_alembic_tmp_org_members` DDL *without* the freshly-added `role` column, so the CHECK
+  recreate failed with `no such column: role`. Postgres path is plain `op.add_column` +
+  `op.create_check_constraint`. Backfill `UPDATE` sets `role='admin'` for the `MIN(created_at)` row
+  (tie-broken by `MIN(user_id)`) per `org_id`. `downgrade()` recreates without the column/CHECK
+  (SQLite) or `drop_constraint`+`drop_column` (Postgres).
+- **Step 2 — `add_org_member` gains `role: str = "member"`.** `db_sqlite.py` and `db_postgres.py`;
+  `role` added to the `INSERT`, `INSERT OR IGNORE` / `ON CONFLICT DO NOTHING` kept.
+- **Step 3 — creator becomes admin.** `agent_monitoring/api.py::api_create_org` and
+  `_auth_callback_impl::_personal_org` both pass `role="admin"`. The invite call site
+  (`api.py` ~L1148) left as default `member`. Test seed helpers (`conftest.seed_identity_member`,
+  `test_auth_boundary._mint_pat`) left as `member` by default.
+- **Step 4 — `db.get_org_role(conn, org_id, user_id) -> str | None`.** Added to `db_sqlite.py`,
+  `db_postgres.py`, and **both** import blocks of the `db.py` facade (sqlite + postgres).
+- **Step 5 — `agent_monitoring/api.py::_require_org_admin(conn, identity, org_id)`.** Calls
+  `_require_org_membership` (keeps its 404-for-absent-org / 403-for-non-member split), then `403`s a
+  member whose `get_org_role != "admin"`. **No route uses it yet** — enforcement is task 02.
+- **Step 7 — map.** `docs/constitution/product/map/04-data-contracts.md` `org_members` row updated:
+  the `role` column, the `CHECK`, the "earliest member = admin" backfill rule, and the
+  member-open-reads note. Supersedes the old "No role column (D6)" line.
+
+### Evaluation criteria — status and signal
+
+| Criterion | Status | Signal |
+|---|---|---|
+| DB seeded at `0013` w/ two-member org → after `upgrade head`, exactly one `role='admin'` for that org, the earlier `created_at` | ✅ | script: `[{o1,ua,admin},{o1,ub,member},{o2,ua,admin}]`; single-member org's member = `admin` |
+| `alembic downgrade -1 && alembic upgrade head` clean | ✅ | script: "downgrade/upgrade clean OK" (no residual column/constraint) |
+| `CHECK` enforced | ✅ | script: `INSERT … role='owner'` → `sqlite3.IntegrityError` ("CHECK enforced OK") |
+| `get_org_role` → `admin` / `member` / `None` (non-member) / `None` (absent org) | ✅ | `test_org_roles.py::test_get_org_role_cases` |
+| `_require_org_admin` → org dict for admin, `403` for member, `403` for non-member, `404` for absent org | ✅ | `test_org_roles.py::test_require_org_admin_*` (4 tests) |
+| `grep -rn platform_roles agent_monitoring/` unchanged | ✅ | `4` before (via `git stash`) and after |
+| `grep -rn "get_org_role" agent_monitoring/db.py` — exported in both backend blocks | ✅ | lines 54 and 146 |
+| `add_org_member(..., role="admin")` round-trips | ✅ | `test_org_roles.py::test_add_org_member_role_roundtrips` |
+| `uv run pytest` ≥ baseline + new tests | ✅ | 126 → 132 |
+| `map/04-data-contracts.md` documents the `role` column | ✅ | this session |
+
+### Not verified / deferred
+
+- **Postgres migration path not run** — no local Postgres in this environment. The branch is plain
+  `op.add_column` + `op.create_check_constraint` (the documented Postgres-safe form) and mirrors the
+  other revisions' dual-backend style; `db_postgres.py` helpers were updated in lockstep (ADR 0007).
+- Migration test itself not added (K7 — user chose helpers-only). Covered by the throwaway script.
+
+### Files touched
+
+`agent_monitoring/migrations/versions/0014_org_member_roles.py` (new),
+`agent_monitoring/db_sqlite.py`, `agent_monitoring/db_postgres.py`, `agent_monitoring/db.py`,
+`agent_monitoring/api.py`, `tests/agent_monitoring/test_org_roles.py` (new),
+`docs/constitution/product/map/04-data-contracts.md`.
+
+### Where task 02 starts
+
+Swap `_require_org_membership` → `_require_org_admin` on the six config-mutation routes
+(`POST /api/orgs/{id}/invites`, `PUT /api/orgs/{id}`, `POST/DELETE …/repos`, `…/repos/{id}/onboard`,
+`…/repos/{id}/reindex`); add `PUT /api/orgs/{org_id}/members/{user_id}` (admin-only; `422`/`404`/`409`)
+with `db.set_org_role` + `db.count_org_admins` (both backends) and the last-admin guard;
+`list_org_members` + `/api/orgs/{id}/members` + `OrgMember` TS type gain `role`. Baseline to record:
+132 passed.

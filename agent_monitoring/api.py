@@ -175,6 +175,28 @@ class AgentSettingUpdateRequest(BaseModel):
     enabled: bool
 
 
+# Terminal states only — a native run has already executed elsewhere by the time it is
+# reported (phase-b/13 VD3); "running" is rejected with 422.
+_TERMINAL_RUN_STATES = {"succeeded", "failed", "pending_approval"}
+
+
+class RunIngestRequest(BaseModel):
+    """POST /api/runs body (phase-b/13, ADR 0044) — a completed native-skill run reported
+    to the hosted backend after the fact. `initiated_by` and `tenant_id` are NOT fields:
+    the server stamps them from the authenticated Identity (Review Note 1). `deployment_model`
+    is likewise server-controlled (`"native"`)."""
+
+    action: str
+    repo: str
+    status: str
+    started_at: str
+    completed_at: str
+    pr_number: int = 0
+    report: Optional[str] = None
+    error: Optional[str] = None
+    context_snapshot: Optional[dict] = None
+
+
 def _run_gh(args: List[str]) -> Tuple[int, str, str]:
     """Shell out to the `gh` CLI. Isolated so tests can monkeypatch it."""
     try:
@@ -718,6 +740,18 @@ def _require_org_membership(conn, identity: Identity, org_id: str) -> dict:
     return org
 
 
+def _require_org_admin(conn, identity: Identity, org_id: str) -> dict:
+    """Admin-only org-configuration mutations (phase-b/10 unit S1, VD3/VD4). Keeps
+    `_require_org_membership`'s 404-vs-403 split: an absent org is 404; a member who
+    is not an admin — and a non-member — is 403 (the membership check runs first).
+    Reads and approval resolve/reject deliberately do NOT use this (VD3 — who decides
+    an approval is unit S3's call)."""
+    org = _require_org_membership(conn, identity, org_id)
+    if db.get_org_role(conn, org_id, identity.user_id) != "admin":
+        raise HTTPException(status_code=403, detail="Admin role required")
+    return org
+
+
 def _require_session_repo_root(app: FastAPI) -> Path:
     """Phase D spec 09 (task 02): the three session routes that touch the repo's
     `session-digests/` doc root (close, digest PATCH, /api/files/context) need a real
@@ -957,7 +991,7 @@ def create_app(
         def _personal_org(conn, user_id: str) -> str:
             org_id = str(uuid.uuid4())
             db.create_org(conn, org_id, name=f"{email}'s Org")
-            db.add_org_member(conn, org_id, user_id)
+            db.add_org_member(conn, org_id, user_id, role="admin")
             return org_id
 
         def _resolve_user() -> Tuple[str, str]:
@@ -1041,7 +1075,7 @@ def create_app(
         try:
             org_id = str(uuid.uuid4())
             db.create_org(conn, org_id, body.name)
-            db.add_org_member(conn, org_id, identity.user_id)
+            db.add_org_member(conn, org_id, identity.user_id, role="admin")
             return db.get_org(conn, org_id)
         finally:
             conn.close()
@@ -1350,6 +1384,49 @@ def create_app(
             conn.close()
 
     # --- JSON API -----------------------------------------------------
+
+    @app.post("/api/runs", status_code=201)
+    def api_ingest_run(body: RunIngestRequest, identity: Identity = Depends(get_identity)):
+        """Ingest an already-completed native-skill run (phase-b/13, ADR 0044).
+
+        `initiated_by` and `tenant_id` are stamped from the authenticated Identity — never
+        read from the body (Review Note 1). Only terminal `status` values are accepted;
+        there is no companion "start"/"running" call (VD3).
+        """
+        if body.status not in _TERMINAL_RUN_STATES:
+            raise HTTPException(
+                status_code=422,
+                detail=f"status must be one of {sorted(_TERMINAL_RUN_STATES)}, not {body.status!r}",
+            )
+
+        from agent_monitoring.history import AgentHistoryEngine, AgentRunRecord
+
+        record = AgentRunRecord(
+            run_id=str(uuid.uuid4()),
+            tenant_id=identity.org_id,
+            repo=body.repo,
+            pr_number=body.pr_number,
+            action=body.action,
+            deployment_model="native",
+            status=body.status,
+            started_at=body.started_at,
+            completed_at=body.completed_at,
+            error=body.error,
+            report_chars=len(body.report) if body.report else None,
+            initiated_by=identity.email or identity.user_id,
+        )
+
+        engine = AgentHistoryEngine(sqlite_path=app.state.db_path)
+        engine.record_terminal_run(record)
+
+        if body.context_snapshot is not None:
+            conn = db.get_connection(app.state.db_path)
+            try:
+                db.save_context_snapshot(conn, record.run_id, json.dumps(body.context_snapshot))
+            finally:
+                conn.close()
+
+        return {"run_id": record.run_id}
 
     @app.get("/api/runs")
     def api_list_runs(

@@ -438,3 +438,25 @@ which mints a real PAT). Fail-closed per [ADR 0042](../decisions/0042-credential
 a DB error while verifying a credential returns `503`, never a resolved identity. `app.vyomgrid.com`
 is unchanged — the live cutover to Auth0 is tasks 02–03. Test count 122 → 126. Full detail:
 [phase-b-implementation-log.md](phase-b-implementation-log.md).
+
+**2026-08-29 — `app.vyomgrid.com` cut over to Auth0 (phase-b/12 task 03, P1 complete).** The live
+site now has no anonymous path: `GET /api/me` and `GET /api/runs` with no credential → `401`, the SPA
+renders its sign-in screen, and `/auth/login` 302-redirects to the Auth0 `vyomgrid-prod` app. The
+inert `AGENT_MONITORING_AUTH_MODE` App Service setting was removed. The `tenant_id="local"` history
+backfill (VD8) was a no-op — the prod DB had zero rows in every tenant-scoped table. No code changed;
+test count still 126. Detail: [phase-b-implementation-log.md](phase-b-implementation-log.md),
+[deployment.md](deployment.md).
+
+**2026-08-29 — native skill runs now reach run history (phase-b/13, unit P2 complete).** New
+`POST /api/runs` ingest endpoint (`agent_monitoring/api.py`) — bearer-PAT authenticated, takes a
+terminal run record and **server-stamps `initiated_by` (token owner) and `tenant_id` (token org)**;
+the body may not carry them. `agent-cli report-run` (`agent_core/cli.py` +
+`agent_core/hosted_client.py`, stdlib `urllib` only) posts to `AGENT_PLATFORM_API_URL` with
+`AGENT_PLATFORM_PAT`; on any failure it appends to `~/.agent-platform/spool/runs.jsonl` and exits `0`,
+flushing the spool oldest-first on the next call. All four native SKILL.md files
+(`change-impact`/`code-correction`/`feature-build`/`incident-learning`) end with a "report the run"
+step; plugin `0.4.0` → `0.5.0`. A native run appears in `GET /api/runs` with
+`deployment_model="native"` — verified end to end against a live local `agent-cli serve` with a real
+minted PAT. Cost/token/prompt-version capture for native runs stays deferred to phase-b/11 / P6. Test
+count unchanged (126; no `agent_monitoring` test-suite change — K7). Detail:
+[phase-b-implementation-log.md](phase-b-implementation-log.md).

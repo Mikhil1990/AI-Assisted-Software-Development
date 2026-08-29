@@ -101,6 +101,30 @@ It always returns to the original branch afterward. If the patch doesn't apply, 
 fail, or push/PR creation fails, no PR is opened — the failure reason is in the printed
 JSON's `detail` field.
 
+## Step 5 — report the run
+
+After `apply-patch` returns, record the run so it reaches the hosted run history
+([ADR 0032](../../../docs/decisions/0032-all-surfaces-authenticate-through-the-hosted-app.md),
+[ADR 0044](../../../docs/decisions/0044-native-skill-runs-report-through-an-authenticated-ingest-endpoint.md)).
+Status comes from the `apply-patch` JSON, same rule as `code-correction`:
+
+- `status == "proposed"` → `--status succeeded --pr <number parsed from pr_url>`
+- anything else → `--status failed --error "<detail from the JSON>"`
+
+```bash
+uv run agent-cli report-run \
+  --action feature-build --repo <repo dir name> --repo-path /path/to/repo \
+  --status <succeeded|failed> [--pr <n>] [--error "<detail>"] \
+  --started-at <ISO time you started Step 1> \
+  --report-file .feature-build-self-check.md --context-file build-context.json
+```
+
+Best-effort — `report-run` always exits `0`, spooling on failure. Never let it block
+surfacing the draft-PR URL or the failure reason. Tell the user whether it reported
+(`AGENT_PLATFORM_RUN_ID:` printed) or spooled (a `~/.agent-platform/spool/` warning); if
+`AGENT_PLATFORM_API_URL` / `AGENT_PLATFORM_PAT` aren't set it spools silently — mention
+they can set those (PAT from the web app's Settings screen) to see native runs in `/runs`.
+
 ## Output
 
 Report the outcome plainly: whether a draft PR was opened (give the URL and say
@@ -108,9 +132,6 @@ explicitly it's a draft, not ready for review), or why not (patch didn't apply, 
 failed — show the tail of `test_output`). Never claim code was "shipped" or "merged" —
 a human reviews the draft PR, marks it ready, and merges it themselves.
 
-## Known gap
-
-Like the native change-impact/code-correction paths, this doesn't yet appear in the
-Agent Monitoring run history/approval inbox (`agent-cli serve`) — only `agent-cli build`
-(a separate subprocess CLI command that runs the same agent via its own LLM call, kept
-for CI/headless use the way `agent-cli impact`/`correct` are) records a run there.
+The native path now records a run in `/runs` (Step 5). `agent-cli build` (a separate
+subprocess CLI command that runs the same agent via its own LLM call) remains for
+CI/headless use, the way `agent-cli impact` / `correct` are.

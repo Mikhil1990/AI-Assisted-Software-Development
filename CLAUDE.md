@@ -160,9 +160,13 @@ unit there; specs are never renumbered. **Always confirm build status against
 summary.
 
 - **Built:** phase-d **01, 02, 03, 04** (2026-08-23), **06, 07** (2026-08-24); phase-4 **01, 02, 03**
-  (2026-08-25); phase-2 **04** (2026-08-24). The dashboard-auth blocker is closed.
-- **Mode B (buildable now):** nothing is decision-complete-and-unbuilt. **phase-d/08** is the nearest —
-  `tasks/02` (digest, PR rejection write-back, preferences UI) is written and not built.
+  (2026-08-25); phase-2 **04** (2026-08-24); phase-b **12** (unit P1 — anonymous local auth path
+  retired, `app.vyomgrid.com` on Auth0, 2026-08-29); phase-b **13** (unit P2 — native skill runs reach
+  run history, 2026-08-29). The dashboard-auth blocker is closed.
+- **Mode B (buildable now): phase-d/08** `tasks/02` (digest, PR rejection write-back, preferences UI);
+  **phase-b/10** `tasks/01`–`03` (unit **S1** — org admin role, decisions closed 2026-08-29,
+  [ADR 0045](docs/decisions/0045-the-org-admin-role-gates-configuration-and-is-the-first-substitute-approver.md);
+  scope is the binary `admin｜member` role + config-route gating + `/me` role field, nothing downstream).
 - **Mode A (needs a decision session): phase-d/05** (unit P3) **and phase-d/09** (unit P5).
   **phase-3/05 is built** (2026-08-24 — `specs/README.md` said otherwise until 2026-08-28); **phase-3/04
   is on hold**, and reopening it restarts Mode A at Decision 2. **phase-d/05's old blocker is closed** —
@@ -348,9 +352,14 @@ After a graph refresh, re-project the map: `uv run python scripts/codebase_memor
   never executes — ADR 0015) and is provisioned to an **organization**; coding tools are interchangeable
   executors, so nothing may be reachable through one vendor's plugin only. **Every surface, native skills
   included, signs in through the web app and reports its runs to the hosted backend** — no anonymous
-  local path. ⚠️ **The code does not match ADR 0032 yet**: `AGENT_MONITORING_AUTH_MODE=local` is still
-  the shipped default, and native skill runs still don't reach run history. That is now a defect against
-  a decision, not an accepted gap — it needs a code-lane session.
+  local path. **ADR 0032's item 1 is shipped (2026-08-29, phase-b/12 / unit P1):** the `local` no-login
+  mode is deleted, Auth0 is the IdP ([ADR 0043](docs/decisions/0043-auth0-is-the-identity-provider-for-the-hosted-deployment.md)),
+  and `app.vyomgrid.com` is cut over — anonymous `/api/*` → `401`. **ADR 0032's item 2 is shipped
+  (2026-08-29, phase-b/13 / unit P2):** native skill runs report to a bearer-PAT `POST /api/runs` ingest
+  endpoint via `agent-cli report-run` (fail-open `~/.agent-platform/spool/runs.jsonl`); all four native
+  SKILL.md files end with a "report the run" step (plugin `0.5.0`). A native run reaches `GET /api/runs`
+  with `deployment_model="native"` and `initiated_by` populated — verified end to end against a live
+  local `agent-cli serve`. Cost/token capture for native runs stays with phase-b/11 / unit P6.
 - **"Proven itself" = one org other than the author, connected and running**
   ([ADR 0033](docs/decisions/0033-wedge-proven-threshold-is-one-external-org-connected-and-running.md)).
   **Amended the same day: it is a marker, not a brake.** The intended direction is to sign an org and
@@ -370,6 +379,12 @@ After a graph refresh, re-project the map: `uv run python scripts/codebase_memor
   consultant**, then to **admin-enabled auto** where a SOTA recommendation stands under a delegation the
   admin signed — the admin is the ratifying human, so ADR 0035 holds
   ([ADR 0038](docs/decisions/0038-persona-coverage-falls-back-to-paid-consultant-then-admin-enabled-auto.md)).
+  **Amended by [ADR 0045](docs/decisions/0045-the-org-admin-role-gates-configuration-and-is-the-first-substitute-approver.md)
+  (2026-08-29, unit S1 decisions):** the org role is binary `admin｜member` on `org_members`; admin gates
+  org-config mutation routes only (reads + approval resolve/reject stay member-open — S3's call); an
+  org's first admin is its earliest member; the admin is also the **first substitute approver** (tier 1b,
+  before consultant/auto), recorded now and built by S3/S6. `phase-b/10` is rewritten deferred → Mode B
+  (`tasks/01`–`03`), S1 scope only.
   Consequences: `assigned_to` and `ratified_against_version` are required, recommendations are a new
   record type, and **[#16](docs/vision/open-questions.md)'s blocking-edge *budget* is the highest-priority
   open question** (its deadlock half is now answered).
@@ -389,8 +404,10 @@ After a graph refresh, re-project the map: `uv run python scripts/codebase_memor
   extension; Confluence/Notion/Slack connectors.
 - **Phase D mostly shipped (2026-08-23/24):** hosted auth + orgs + repo connections, agent registry,
   actor-chain attribution, the four-location workspace shell, onboarding, and VS Code surface parity.
-  **Auth on the monitoring API is built** (`AGENT_MONITORING_AUTH_MODE`; cookie for web, revocable PAT
-  for the IDE — [ADR 0020](docs/decisions/0020-web-session-is-a-cookie-ide-uses-a-revocable-pat.md)).
+  **Auth on the monitoring API is built** (cookie for web, revocable PAT for the IDE —
+  [ADR 0020](docs/decisions/0020-web-session-is-a-cookie-ide-uses-a-revocable-pat.md)); since
+  phase-b/12 (2026-08-29) there is no `AGENT_MONITORING_AUTH_MODE` — OIDC is the only path and the
+  app refuses to boot without it.
 - **Phase 4 shipped (2026-08-25):** compliance/architecture audit, infra digest (incl. Azure live
   query), and the scheduled audit runner. **Three things now submit to the job queue automatically** —
   the ADO ticketing webhook, `SchedulerLoop`'s cron, and the GitHub PR webhook
@@ -409,8 +426,9 @@ After a graph refresh, re-project the map: `uv run python scripts/codebase_memor
 - **Product Constitution written 2026-08-22** under `docs/constitution/product/` (rules + guardrails +
   skills handbook + the five-file implementation map) — §3.
 - **Not built:** plugin never published; ticketing (Jira/Linear — ADO is built); live incident
-  ingestion (PagerDuty/Sentry); RBAC and per-person inboxes (`approvals` has `persona` but no
-  `assigned_to`); Fireworks-vs-Claude side-by-side evals; GCP/AWS deploy packaging of the local
+  ingestion (PagerDuty/Sentry); per-person inboxes (`approvals` has `persona` but no `assigned_to` —
+  unit S2); the **org admin role** has decisions closed (unit S1, ADR 0045) but is not yet built;
+  Fireworks-vs-Claude side-by-side evals; GCP/AWS deploy packaging of the local
   package; phase-d/05 (fleet view), phase-d/08 `tasks/02` (digest, PR rejection write-back),
   phase-d/09 (context memory); phase-3/04 (on hold). **Corrected 2026-08-28: phase-3/05 is built** —
   this line called it "the loop's missing feedback edge" while the spec's own Status line and the

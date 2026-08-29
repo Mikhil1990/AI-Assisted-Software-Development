@@ -6,6 +6,9 @@
 [0037](0037-persona-slots-are-admin-assigned-display-is-open-to-all.md).
 **Partly answers:** [open question #16](../vision/open-questions.md) (deadlock), and adds a second
 revenue line to [#1](../vision/open-questions.md).
+**Amended by:** [0045](0045-the-org-admin-role-gates-configuration-and-is-the-first-substitute-approver.md) —
+the tier order gains a step: assigned human → **admin substitute (1b)** → paid consultant → admin-enabled
+auto. The consultant and auto tiers and their accountability reasoning are unchanged.
 
 ## Context
 

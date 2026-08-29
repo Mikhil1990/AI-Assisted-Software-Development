@@ -235,3 +235,55 @@ per-run cache and deserves its own decision before the service is sold.
 
 **Day's total: 11 ADRs written or amended.** Next session: the phase re-cut ([backlog.md](backlog.md)),
 which must now also schedule RBAC.
+
+### Unit S1 (Roles & admin) — decisions closed (2026-08-29)
+
+Mode A session. Closed every decision for unit **S1**, wrote
+[ADR 0045](../decisions/0045-the-org-admin-role-gates-configuration-and-is-the-first-substitute-approver.md),
+rewrote [phase-b/10](../constitution/specs/phase-b/10-governance-and-rbac/spec-plan.md) (deferred →
+Mode B, `tasks/01`–`03`, S1 scope only).
+
+**What a non-implementer needs to know:**
+
+- The product is getting its **first real role**: org members are now either **admin** or plain
+  **member**. Admins manage the org's configuration (inviting people, connecting repositories,
+  renaming the org); everyone else can see everything but not change those settings.
+- **Every existing org's admin is whoever created it.** Nothing to do — the migration sets it.
+- Admins also become the **first fallback approver**: when a decision is assigned to someone who
+  isn't available, the admin can step in — recorded clearly as a stand-in, not as the assigned
+  person. That flow is built later (units S3/S6); S1 just writes the rule down.
+- This is the **gate that unblocks the stakeholder graph** — per-feature persona assignment (S3)
+  needs an admin to do the assigning.
+- Deliberately *not* in this unit: routing rules, SLA timers, an escalation router, Teams/email
+  notifications, a supervision console. Those keep their trigger and are separate units (S2–S6).
+
+**Docs reconciled:** `decisions/0045` (new), `decisions/0038` (pointer line — tier order amended),
+`constitution/specs/phase-b/10-*` (spec + 3 task files), `constitution/specs/README.md` (row 10),
+`roadmap/unit-catalog.md` (S1 + spec-mapping row), `status/direction-wedge.md`, this ledger.
+
+**Next session for S1:** Mode B, `phase-b/10/tasks/01` — the `role` column, the `0014` migration +
+backfill, and the `get_org_role` / `_require_org_admin` helpers. No route enforcement yet.
+
+### Unit S1 task 01 — role column, migration, helpers (built 2026-08-29)
+
+Mode B. `org_members` now has a binary `role` column (`admin｜member`, `NOT NULL DEFAULT 'member'`,
+DB `CHECK`), added by Alembic revision `0014`. The migration backfills the **earliest-joined member
+of each org to `admin`**; `create_org` and the personal-org path now write the creator as `admin`.
+Two new helpers exist but **nothing enforces them yet**: `db.get_org_role` and
+`api._require_org_admin` (keeps the 404-vs-403 split). Route gating + the member-role PUT + minimal
+SPA hiding are tasks 02–03.
+
+- Tests: 126 → **132 passed** (6 new helper tests; K7 — user chose helpers-only, so the migration
+  is verified by a throwaway `alembic upgrade/downgrade` script, not a committed test).
+- **SQLite migration is a hand-rolled table recreate** — Alembic 1.19 `batch_alter_table` would not
+  carry the just-added column into the CHECK-recreate DDL. Postgres path is the plain
+  `add_column` + `create_check_constraint`; not run here (no local Postgres).
+- Full detail + eval-criteria signals: `status/phase-b-implementation-log.md` 2026-08-29 entry.
+
+**Docs reconciled:** `constitution/product/map/04-data-contracts.md` (`org_members.role`),
+`status/phase-b-implementation-log.md`, this ledger.
+
+**Next session for S1:** `phase-b/10/tasks/02` — enforce `_require_org_admin` on the six
+config-mutation routes, add `PUT /api/orgs/{id}/members/{user_id}` with the last-admin `409` guard
+(`db.set_org_role` / `db.count_org_admins`, both backends), and `role` on the members list. Record
+baseline 132 passed.

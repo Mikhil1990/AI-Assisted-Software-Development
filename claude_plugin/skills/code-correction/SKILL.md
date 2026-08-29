@@ -104,6 +104,31 @@ whether or not a PR was opened. If the patch doesn't apply, tests fail, or push/
 creation fails, no PR is opened — the failure reason is in the printed JSON's `detail`
 field, and the repo is left on the original branch.
 
+## Step 5 — report the run
+
+After `apply-patch` returns, record the run so it reaches the hosted run history
+([ADR 0032](../../../docs/decisions/0032-all-surfaces-authenticate-through-the-hosted-app.md),
+[ADR 0044](../../../docs/decisions/0044-native-skill-runs-report-through-an-authenticated-ingest-endpoint.md)).
+Status comes from the `apply-patch` JSON:
+
+- `status == "proposed"` → `--status succeeded --pr <number parsed from pr_url>`
+- anything else (patch didn't apply, tests failed, push/PR failed) → `--status failed --error "<detail from the JSON>"`
+
+```bash
+uv run agent-cli report-run \
+  --action code-correction --repo <repo dir name> --repo-path /path/to/repo \
+  --status <succeeded|failed> [--pr <n>] [--error "<detail>"] \
+  --started-at <ISO time you started Step 1> \
+  --report-file impact-report.md --context-file correction-context.json
+```
+
+This is best-effort — `report-run` always exits `0`, spooling to
+`~/.agent-platform/spool/runs.jsonl` on any failure. Never let it block surfacing the PR
+URL or the failure reason. Tell the user whether it reported
+(`AGENT_PLATFORM_RUN_ID:` printed) or spooled (a `~/.agent-platform/spool/` warning); if
+`AGENT_PLATFORM_API_URL` / `AGENT_PLATFORM_PAT` aren't set it spools silently — mention
+they can set those (PAT from the web app's Settings screen) to see native runs in `/runs`.
+
 ## Output
 
 Report the outcome plainly: whether a PR was opened (give the URL), or why not (patch
@@ -111,9 +136,6 @@ didn't apply, tests failed — show the tail of `test_output`, or no incident wa
 Never claim a fix was "applied" or "merged" — this agent only proposes; a human approves
 and merges the PR itself.
 
-## Known gap
-
-This native path does not yet appear in the Agent Monitoring run history / approval inbox
-(`agent-cli serve`) — only `agent-cli correct` (the subprocess path) records a run and
-opens a trackable `code_correction_pr` approval item there. Tell the user this if they ask
-why a native run/PR isn't showing up in `/runs` or `/approvals`.
+The native path now records a run in `/runs` (Step 5). It still does **not** open a
+trackable `code_correction_pr` approval item — only `agent-cli correct` (the subprocess
+path) does that. Tell the user this if they ask why a native PR isn't in `/approvals`.

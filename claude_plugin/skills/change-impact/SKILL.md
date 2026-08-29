@@ -111,8 +111,25 @@ Mention the saved file path so the user can find it afterward. If the report cit
 incident, offer the `code-correction` skill as the follow-up ("want me to propose a
 safeguard PR for that?") rather than opening one unprompted.
 
-## Known gap
+## Step 3 — report the run
 
-This native path does not yet appear in the Agent Monitoring run history / approval UI
-(`agent-cli serve`) — only `agent-cli impact` (the subprocess path) records a run there.
-Tell the user this if they ask why a native run isn't showing up in `/runs`.
+After the report is written, record the run so it reaches the hosted run history
+([ADR 0032](../../../docs/decisions/0032-all-surfaces-authenticate-through-the-hosted-app.md),
+[ADR 0044](../../../docs/decisions/0044-native-skill-runs-report-through-an-authenticated-ingest-endpoint.md)).
+This is best-effort by construction — `agent-cli report-run` always exits `0`; if it
+can't reach the backend it spools to `~/.agent-platform/spool/runs.jsonl` and retries on
+the next call. **Never let this step delay showing the user the report from Step 2.**
+
+```bash
+uv run agent-cli report-run \
+  --action change-impact --repo <repo dir name> --repo-path /path/to/repo \
+  --status succeeded --started-at <ISO time you started Step 1> \
+  --report-file impact-report.md --context-file impact-context.json
+```
+
+Then tell the user which happened:
+- `AGENT_PLATFORM_RUN_ID:<id>` on stdout → reported; the run is in `/runs`.
+- a stderr warning about `~/.agent-platform/spool/` → spooled, will flush on the next run.
+- nothing printed and no warning → `AGENT_PLATFORM_API_URL` / `AGENT_PLATFORM_PAT` aren't
+  set, so it spooled silently. Mention the user can set those (PAT from the web app's
+  Settings screen) to see native runs in `/runs`.

@@ -1149,3 +1149,81 @@ is now buildable (Mode B).
 - **Out of scope (confirmed):** the `agent-cli` → history-engine direct-DB run-write path. It never
   touches `/api/*`; carrying identity there is P2's concern.
 
+### 2026-08-29 — Unit P1 built: `app.vyomgrid.com` is live on Auth0
+
+phase-b/12's three task files are all built. The `local` no-login mode is gone from the code (task
+01), the Auth0 `vyomgrid` tenant is stood up (task 02), and `app.vyomgrid.com` is cut over (task 03):
+anonymous `/api/*` → `401`, `/auth/login` → Auth0, the inert `AGENT_MONITORING_AUTH_MODE` setting
+removed from bicep and the live App Service. The `tenant_id="local"` backfill (VD8) was a no-op — the
+prod DB was empty. **ADR 0032's item 1 is now shipped end to end.** The native-skill-runs-report half
+remains unit P2.
+
+### 2026-08-29 — Unit P2 decisions closed; native skill runs get a hosted-backend reporting path
+
+A Mode A session closed every decision for **unit P2 — native skill runs reach run history**, wrote
+[ADR 0044](../decisions/0044-native-skill-runs-report-through-an-authenticated-ingest-endpoint.md), and
+created its spec ([phase-b/13](../constitution/specs/phase-b/13-native-skill-runs-reach-history/spec-plan.md),
+`tasks/01`–`03`). This is the build half of what [ADR 0032](../decisions/0032-all-surfaces-authenticate-through-the-hosted-app.md)
+decided (item 2) and of [open question #9](../vision/open-questions.md). P2 is now buildable (Mode B),
+multi-session. Independent of P1 — the PAT machinery it reuses already shipped.
+
+- **[ADR 0044](../decisions/0044-native-skill-runs-report-through-an-authenticated-ingest-endpoint.md)
+  — native runs report through a new authenticated `POST /api/runs` ingest endpoint**, bearer-PAT
+  authenticated, server-stamping `initiated_by` (token owner) and `tenant_id` (token org). The subprocess
+  path keeps its direct co-located DB write; only the native/un-co-located path needs HTTP.
+- **Rejected: reuse `POST /api/jobs`.** A job is queued work the orchestrator dispatches; a native run
+  already executed in a session we don't control. Fake terminal jobs would pollute `jobs` and the fleet
+  view (P3) permanently, to save ~a day of endpoint code. The user weighed this explicitly.
+- **Rejected: instrument the CLI helpers to write JSONL+SQLite locally** — on a laptop that writes to
+  local disk, not the hosted backend; fails ADR 0032 for the hosted product.
+- **Report once, when done.** `POST /api/runs` takes a terminal record; native runs get no live
+  "running" state (avoids orphan rows when a developer reads the impact report and stops mid-skill).
+- **The `agent-cli` reads `AGENT_PLATFORM_API_URL` + `AGENT_PLATFORM_PAT` from the environment** (PAT
+  minted from the web app's Settings screen, same credential as the VS Code extension). No `agent-cli
+  login` in this unit.
+- **Reporting is fail-open with a local spool** (`~/.agent-platform/spool/runs.jsonl`) and opportunistic
+  replay on the next `report-run` call. **This is a deliberate departure from
+  [ADR 0042](../decisions/0042-credential-verification-is-local-degraded-mode-fails-closed.md)'s
+  fail-closed posture, scoped to the execution runtime only** — the API's auth boundary is unchanged.
+  Rationale: blocking a developer's local analysis on a network blip is the "won't forgive it twice"
+  failure ADR 0032 warned about; the run is spooled and replayed, not lost.
+- **Scope is presence + attribution only** (VD7). Cost / token / prompt-version stamping stays with
+  phase-b/11 / unit P6. The ingest body can gain those fields later without a break.
+- **Spec home: `phase-b/13`** — P2 inherits two phase-b specs; a new `track-p/` directory was rejected.
+
+
+### 2026-08-29 — Unit S1 decisions closed; the org admin role is scheduled
+
+A Mode A session closed every decision for **unit S1 — Roles & admin**, wrote
+[ADR 0045](../decisions/0045-the-org-admin-role-gates-configuration-and-is-the-first-substitute-approver.md),
+and rewrote [phase-b/10](../constitution/specs/phase-b/10-governance-and-rbac/spec-plan.md) from
+"❌ deferred" to a Mode B plan (`tasks/01`–`03`) scoped to S1 only. This is the consequence
+[ADR 0037](../decisions/0037-persona-slots-are-admin-assigned-display-is-open-to-all.md) named — an
+admin role is a prerequisite for the stakeholder graph. **First link of chain S1 → S3 → S6.**
+
+- **[ADR 0045](../decisions/0045-the-org-admin-role-gates-configuration-and-is-the-first-substitute-approver.md)
+  — the org admin role gates configuration mutations and is the first substitute approver.**
+  Binary `admin | member` as a `role` column on `org_members` (`CHECK`-constrained, `DEFAULT
+  'member'`) — not a separate table, no `viewer`/`owner` tier. `platform_roles`
+  ([ADR 0017](../decisions/0017-platform-admin-boundary-reserved-not-built.md)) stays untouched.
+- **Admin gates org-configuration mutations only** — `POST invites`, the repo-connection routes,
+  `PUT /api/orgs/{id}` (rename), and the new `PUT /api/orgs/{id}/members/{id}`. Every read, and
+  **approval resolve/reject**, stay open to any member — who decides a given approval is unit S3's
+  call, and S1 must not pre-empt it by making the inbox admin-only.
+- **An org's first admin is its earliest-joined member** (= the creator, since `create_org` adds
+  them first). The `0014` migration backfills `MIN(created_at)` per org. Prod DB is effectively
+  empty, so the blast radius is nil. Backfilling *all* members to `admin` was rejected.
+- **The last admin cannot be demoted or removed** (`409`). An admin may demote themselves while
+  another admin remains.
+- **"Builder" is a capability of the `admin` role, not a third enum value.** An admin may act as the
+  **substitute decider** on an approval when the assigned decider is unavailable — attributed to the
+  admin, flagged as a substitution. **Recorded only in S1** (no persona assignment exists yet);
+  **S3/S6 build the flow.** It inserts as **tier 1b** in
+  [ADR 0038](../decisions/0038-persona-coverage-falls-back-to-paid-consultant-then-admin-enabled-auto.md)'s
+  coverage order: assigned human → admin substitute → paid consultant → admin-enabled auto. ADR 0038
+  gets a pointer line; its consultant/auto tiers and accountability reasoning are unchanged.
+- **Frontend scope is minimal:** `/me` gains the caller's `role` in the current org; the SPA hides
+  the admin-only controls for a non-admin. No admin console — that overlaps S3's assignment surface.
+- **Spec stays at `phase-b/10`, not renumbered.** Planned-scope items 3–8 (routing, SLA, escalation,
+  extra notification channels, supervision console) keep their explicit trigger and are scheduled as
+  units S2–S6.

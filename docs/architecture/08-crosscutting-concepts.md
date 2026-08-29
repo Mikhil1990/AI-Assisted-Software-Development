@@ -73,6 +73,11 @@ Every run dual-writes to an append-only JSONL log (`agent_monitoring/history.py`
 (`agent_monitoring/db.py`). A SQLite/Postgres write failure is logged and swallowed — it never breaks
 the JSONL write, which remains the source-of-truth fallback.
 
+Subprocess `agent-cli` runs write this store directly because they run co-located with it. A
+**native-skill** run executes in the developer's Claude Code session with no co-located process, so
+it reports its completed record over `POST /api/runs` (bearer PAT; `AgentHistoryEngine.record_terminal_run`
+writes both events) — phase-b/13, [ADR 0044](../decisions/0044-native-skill-runs-report-through-an-authenticated-ingest-endpoint.md).
+
 ## Deterministic vs. LLM-generated content
 
 Blast-radius/severity scores are computed deterministically from the codebase graph

@@ -128,7 +128,7 @@ New ADRs: [0042](../decisions/0042-credential-verification-is-local-degraded-mod
 
 **Inherits.** `phase-b/02`. **Stream:** `deployment`.
 
-### P2 — Native skill runs reach run history
+### P2 — Native skill runs reach run history ✅ Built 2026-08-29
 
 **What.** The most-used execution path is the least observed — native skill runs bypass monitoring
 entirely. ADR 0032 requires them to report.
@@ -140,8 +140,17 @@ runs are today's state. (4) One session.
 **Done.** Run a native skill end to end → its run id appears in `GET /api/runs` with `initiated_by`
 populated.
 
+**Spec:** [phase-b/13](../constitution/specs/phase-b/13-native-skill-runs-reach-history/spec-plan.md) —
+**decisions closed 2026-08-29** ([ADR 0044](../decisions/0044-native-skill-runs-report-through-an-authenticated-ingest-endpoint.md):
+new `POST /api/runs` ingest endpoint, PAT from env, fail-open local spool). `tasks/01`–`03` written,
+ready to schedule (Mode B). Multi-session.
+**Built 2026-08-29** — all three tasks done: `POST /api/runs` + `agent_core/hosted_client.py` +
+`agent-cli report-run` + fail-open spool + "report the run" in all four native SKILL.md files (plugin
+`0.5.0`). Verified end to end against a live local `agent-cli serve` with a real bearer PAT: a native
+run reaches `GET /api/runs` with `deployment_model="native"` and `initiated_by` populated.
+
 **Inherits.** `phase-b/01`, `phase-b/11` (the "native-skill runs bypass monitoring" cross-cutting gap).
-**Stream:** `agent-context`.
+Cost/token capture stays with `phase-b/11` / **P6**. **Stream:** `agent-context`.
 
 ### P3 — Fleet view
 
@@ -229,7 +238,15 @@ single-role org is today's state. (4) Short chain.
 **Done.** A non-admin org member receives `403` on an admin-only route; an admin receives `200`;
 `uv run pytest` passes.
 
-**Inherits.** `phase-b/10`. **First link of chain S1 → S3 → S6.**
+**Status.** Decisions closed 2026-08-29 —
+[ADR 0045](../decisions/0045-the-org-admin-role-gates-configuration-and-is-the-first-substitute-approver.md)
+(binary `admin｜member` on `org_members`; admin gates org-config mutations only; earliest member is
+the first admin; the admin is also the first *substitute approver* — a capability recorded now, built
+by S3/S6, inserted as tier 1b in ADR 0038's fallback order). Spec is Mode B:
+[phase-b/10](../constitution/specs/phase-b/10-governance-and-rbac/spec-plan.md) `tasks/01`–`03`.
+
+**Inherits.** `phase-b/10`. **First link of chain S1 → S3 → S6** — S3 must build the substitute-decider
+flow + its attribution flag; S6 implements the tier-1b step.
 
 ### S2 — `assigned_to` and the per-person decision queue
 
@@ -521,7 +538,7 @@ Built specs are listed as history and need no unit.
 | phase-b/07 SPA frontend | ✅ Built | — |
 | phase-b/08 Postgres/Supabase | ✅ Built | — |
 | phase-b/09 Orchestrator job queue | ✅ Built | **R3** |
-| phase-b/10 Governance, RBAC & escalation | ❌ Deferred — **gate passed by ADR 0037** | **S1** |
+| phase-b/10 Governance, RBAC & escalation | 🟢 Decisions closed 2026-08-29 (ADR 0045); Mode B, S1 scope | **S1** |
 | phase-b/11 Cost & prompt telemetry | ❌ Deferred | **P6**, **P2** |
 | phase-c/01, 02 Bridge index & filtered context | ✅ Built | **D2** (re-aimed at a customer repo) |
 | phase-c/03 Docs sync hooks | ✅ Built | — |
@@ -560,7 +577,7 @@ Replaces the gap table at the foot of `specs/README.md` with owners:
 | Deploy packaging is manual | **R1** |
 | No live end-to-end run against a real repo + model | **X2** |
 | No automatic eval gate | **A4** |
-| Native-skill runs bypass monitoring | **P2** |
+| Native-skill runs bypass monitoring | **Closed** — **P2** / phase-b/13, 2026-08-29 |
 | Anonymous local auth path contradicts ADR 0032 | **P1** |
 | No baseline object, no `Section` entity | **D1** |
 | No persisted section→artifact edge | **D2** |
