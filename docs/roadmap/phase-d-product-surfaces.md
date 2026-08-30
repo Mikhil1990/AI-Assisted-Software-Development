@@ -1,16 +1,15 @@
 > Part of [roadmap/implementation-plan.md](implementation-plan.md) — added 2026-08-23 per
 > [ADR 0014](../decisions/0014-product-surfaces-as-one-platform-three-surfaces.md).
 
-# Phase D: Product Surfaces — specs 01–08 built; P5 (`phase-d/09`) and D1 (`phase-d/10`) in Mode B
+# Phase D: Product Surfaces — all specs 01–10 built (units P3/P4/P5/D1 complete)
 
-> **Status (reconciled 2026-08-29).** Phases were retired as a plan
+> **Status (reconciled 2026-08-30).** Phases were retired as a plan
 > ([ADR 0041](../decisions/0041-phases-are-replaced-by-a-flat-catalog-of-independent-units.md)) and
-> Phase D's specs are now units in the [unit catalog](unit-catalog.md). **Specs 01–08 are built and
-> verified** (01–04 on 2026-08-23; 06/07/08 on 2026-08-24; 05 verified 2026-08-26). **`phase-d/09`
-> (unit P5):** `tasks/01`+`tasks/02` built 2026-08-24, but the session machinery had no opener —
-> `tasks/03` (the trigger; [ADR 0049](../decisions/0049-session-context-memory-binds-to-the-feature-dossier-with-a-two-stage-digest.md),
-> a dossier-bound session + two-stage digest) is Mode B. **`phase-d/10` (unit D1):** decisions closed
-> 2026-08-29 (ADRs 0047 + 0048), `tasks/01`+`tasks/03` built, `tasks/02` remains. **Authority is
+> Phase D's specs are now units in the [unit catalog](unit-catalog.md). **All ten specs 01–10 are
+> built and verified** (01–04 on 2026-08-23; 06/07/08 on 2026-08-24; 05 on 2026-08-26;
+> `phase-d/09` unit P5 complete 2026-08-30 — `tasks/03` trigger + two-stage digest,
+> [ADR 0049](../decisions/0049-session-context-memory-binds-to-the-feature-dossier-with-a-two-stage-digest.md);
+> `phase-d/10` unit D1 complete 2026-08-29 — all 3 task files, ADRs 0047 + 0048). **Authority is
 > [specs/README.md](../constitution/specs/README.md).** Everything below is the historical record of
 > why the phase existed.
 
@@ -55,11 +54,11 @@ four that changed what the product *is* became [ADR 0015](../decisions/0015-host
 [vision open questions #17–#19](../vision/open-questions.md).
 
 **Historical (2026-08-23):** the nine specs opened decision-complete one at a time between
-2026-08-23 and 2026-08-24, and were then implemented. As of 2026-08-29 specs 01–08 are built and
-verified; `phase-d/09` (unit P5) has `tasks/01`+`tasks/02` built but its `tasks/03` (the session-open
-trigger, [ADR 0049](../decisions/0049-session-context-memory-binds-to-the-feature-dossier-with-a-two-stage-digest.md))
-is Mode B — see the per-spec Status lines and [specs/README.md](../constitution/specs/README.md).
-`phase-d/10` (unit D1) was added later and also has work left (`tasks/02`).
+2026-08-23 and 2026-08-24, and were then implemented. As of 2026-08-30 all ten specs (01–10) are
+built and verified — `phase-d/09` (unit P5) completed 2026-08-30 with `tasks/03` (the dossier-bound
+session-open trigger + two-stage digest, [ADR 0049](../decisions/0049-session-context-memory-binds-to-the-feature-dossier-with-a-two-stage-digest.md)),
+`phase-d/10` (unit D1) completed 2026-08-29 (all 3 task files). See the per-spec Status lines and
+[specs/README.md](../constitution/specs/README.md).
 
 ---
 

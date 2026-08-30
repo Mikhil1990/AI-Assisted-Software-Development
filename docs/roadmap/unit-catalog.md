@@ -136,20 +136,6 @@ as a set do not.
 **Done.** POST a payload to each of the three adapters → HTTP `202`, a `queued` row in `jobs`, and no
 synchronous agent run in the response path. **Inherits** `phase-1/07`, `phase-b/09`.
 
-
-#### P5 `tasks/03` — Session context-memory trigger · `phase-d/09` · stream `agent-context`
-
-**Machinery built; trigger pending — this is Mode B, not Mode A.** `tasks/01`+`tasks/02` built
-2026-08-24 (session entity, digest writer, bridge indexing, retrieval into Product Understanding, UI).
-Decisions D7–D10 closed 2026-08-29
-([ADR 0049](../decisions/0049-session-context-memory-binds-to-the-feature-dossier-with-a-two-stage-digest.md)):
-a session binds 1:1 to a Feature Dossier; the digest is a two-stage write (deterministic at close,
-input-gated LLM re-draft as an async job, fail-open). `tasks/03` wires the trigger:
-`sessions.dossier_id`/`input_digest` columns + migration, open a session in `api_open_dossier`, close
-it on the dossier-close path, the `write-session-digest` job. No retrieval/UI changes.
-**Done.** Opening a Feature Dossier opens a bound session; closing it writes a digest a later Product
-Understanding run on the same files retrieves; an unchanged re-close makes zero LLM calls.
-
 #### P7 — Reconcile the multi-tenant registry · stream `deployment` · likely Mode A only
 
 `phase-1/08` shipped a JSON store and deferred a production registry; `phase-d/01` then built hosted
@@ -266,7 +252,7 @@ ship unverified. More useful after P6 (built) but startable now.
 | **P2** | `phase-b/13` — native skill runs reach run history | 2026-08-29, all 3 tasks. `POST /api/runs` PAT ingest + `agent-cli report-run` + fail-open spool; four SKILL.md wired (plugin `0.5.0`). ADR 0044. |
 | **P3** | `phase-d/05` — command center fleet view | Built & verified 2026-08-26. Unified `/api/activity` + SSE stream, `Activity.tsx`, row pause/resume/cancel, ⌘K palette. Decisions closed 2026-08-24 (no new ADR). |
 | **P4** | `phase-d/08` — notification & async approval | Built & verified 2026-08-24, both task files. Per-org email, digest scheduler, PR rejection write-back (ADR 0013), preferences UI. Steps 5–6 (Slack) permanently out of scope per D1. |
-| **P5** | `phase-d/09` — session & org context memory | **Partial.** `tasks/01`+`02` built 2026-08-24; D7–D10 closed 2026-08-29 (ADR 0049). **`tasks/03` is open above.** |
+| **P5** | `phase-d/09` — session & org context memory | Complete 2026-08-30, all 3 tasks. `tasks/01`+`02` (session entity, digest writer, bridge indexing, retrieval, UI) 2026-08-24; `tasks/03` (D7–D10, ADR 0049): `sessions.dossier_id`/`input_digest` (migration `0019`), `api_open_dossier` opens the bound session, the go/no-go gate closes it + writes the Stage-1 deterministic digest inline + enqueues the input-gated `write-session-digest` Stage-2 job (fail-open), `AGENT_REPO_ROOT` seam. Greenfield / multi-dossier / ad-hoc sessions deferred (ADR 0049 §1). |
 | **P6** | `phase-b/11` — cost, token & prompt-version telemetry | 2026-08-29, all 3 tasks. Alembic `0016`; SDK real cost+tokens, `prompt_hash` on the four LLM primaries, `GET /api/stats.total_cost_usd`. ADR 0046. One live-model run still owed. |
 | **S1** | `phase-b/10` — roles & admin | 2026-08-29, all 3 tasks. Binary `admin｜member` on `org_members` (migration `0014`); gates config-mutation routes only; earliest member = admin; admin is first substitute approver (recorded, not enforced). ADR 0045. |
 | **S2** | `phase-b/14` — `assigned_to` + per-person queue | 2026-08-29. `approvals.assigned_to` (migration `0015`); resolved from `claims_json` at gate creation + backfilled on claim; `GET /api/approvals?assigned_to=me`. No SPA change. |
@@ -309,7 +295,7 @@ renumbered.** Built specs are listed as history and need no unit.
 | phase-c/03, phase-d/01–04, phase-d/07 | — |
 | phase-d/05 / 08 / 10 | **P3** / **P4** / **D1** (all built) |
 | phase-d/06 Onboarding & first run | **D1**, **D5** extend it |
-| phase-d/09 Session & org context memory | **P5** (`tasks/03` open) |
+| phase-d/09 Session & org context memory | **P5** (built) |
 
 **Units with no existing spec** — new work created by decisions: **S4**, **S5** (ADRs 0035/0037),
 **D3**, **D4**, **D5** (ADRs 0034/0035/0039/0040, product-vision §6.4), **X1**, **X2**.
