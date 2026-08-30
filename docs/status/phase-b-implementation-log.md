@@ -5,27 +5,28 @@
 
 ### Entry index — newest first
 
-17 entries, 1471 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+18 entries, 1570 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-08-30 | [phase-b/17 (unit S6) tasks/01 + tasks/02 + tasks/03 — **UNIT S6 COMPLETE**](#2026-08-30-phase-b17-unit-s6-tasks01-tasks02-tasks03-unit-s6-complete) | 1376–1501 |
-| 2026-08-30 | [phase-b/16 (unit R2) tasks/01 + tasks/02 done; tasks/03 partial](#2026-08-30-phase-b16-unit-r2-tasks01-tasks02-done-tasks03-partial) | 1306–1375 |
-| 2026-08-30 | [phase-b/15 (unit S3) tasks/01 + tasks/02 — **UNIT S3 COMPLETE**](#2026-08-30-phase-b15-unit-s3-tasks01-tasks02-unit-s3-complete) | 1216–1305 |
-| 2026-08-29 | [phase-b/11 (unit P6) task 03 (surfaces) — all Steps done; **unit P6 complete**](#2026-08-29-phase-b11-unit-p6-task-03-surfaces-all-steps-done-unit-p6-complete) | 1155–1215 |
-| 2026-08-29 | [phase-b/11 (unit P6) task 02 (capture at the engines) — all Steps done (new tests skipped per K7](#2026-08-29-phase-b11-unit-p6-task-02-capture-at-the-engines-all-steps-done-new-tests-skipped-per-k7) | 1094–1154 |
-| 2026-08-29 | [phase-b/11 (unit P6) task 01 (schema + record plumbing) — all Steps done (tests skipped per K7)](#2026-08-29-phase-b11-unit-p6-task-01-schema-record-plumbing-all-steps-done-tests-skipped-per-k7) | 999–1093 |
-| 2026-08-29 | [phase-b/14 task 01 (`assigned_to` column, write path, read filter) — all Steps done](#2026-08-29-phase-b14-task-01-assignedto-column-write-path-read-filter-all-steps-done) | 895–998 |
-| 2026-08-29 | [phase-b/10 task 03 (`/me` role field + minimal SPA gating) — Steps 1–5 done · **SPEC COMPLETE (u](#2026-08-29-phase-b10-task-03-me-role-field-minimal-spa-gating-steps-1-5-done-spec-complete-unit-s1) | 811–894 |
-| 2026-08-29 | [phase-b/10 task 02 (enforce admin on config routes) — Steps 1–6 done](#2026-08-29-phase-b10-task-02-enforce-admin-on-config-routes-steps-1-6-done) | 736–810 |
-| 2026-08-29 | [phase-b/10 task 01 (role column, migration, backfill, helpers) — Steps 1–5, 7 done](#2026-08-29-phase-b10-task-01-role-column-migration-backfill-helpers-steps-1-5-7-done) | 654–735 |
-| 2026-08-29 | [phase-b/13 task 03 (Wire the Native Skills) — Steps 1–7 done; **spec complete**](#2026-08-29-phase-b13-task-03-wire-the-native-skills-steps-1-7-done-spec-complete) | 552–653 |
-| 2026-08-29 | [phase-b/13 task 02 (`agent-cli report-run` + Local Spool) — Steps 1–9 done](#2026-08-29-phase-b13-task-02-agent-cli-report-run-local-spool-steps-1-9-done) | 442–551 |
-| 2026-08-29 | [phase-b/13 task 01 (Run Ingest Endpoint `POST /api/runs`) — Steps 1–7 done](#2026-08-29-phase-b13-task-01-run-ingest-endpoint-post-apiruns-steps-1-7-done) | 358–441 |
-| 2026-08-29 | [phase-b/12 task 03 (Live Cutover of app.vyomgrid.com) — Steps 10–12 done · P1 COMPLETE](#2026-08-29-phase-b12-task-03-live-cutover-of-appvyomgridcom-steps-10-12-done-p1-complete) | 262–357 |
-| 2026-08-29 | [phase-b/12 — decision only: `tenant_id="local"` history backfill (no code)](#2026-08-29-phase-b12-decision-only-tenantidlocal-history-backfill-no-code) | 243–261 |
-| 2026-08-29 | [phase-b/12 task 02 (Auth0 Tenant & OIDC Wiring) — Steps 7–9 done](#2026-08-29-phase-b12-task-02-auth0-tenant-oidc-wiring-steps-7-9-done) | 147–242 |
-| 2026-08-29 | [phase-b/12 task 01 (Delete the `local` Auth Mode) — Steps 1–6 done](#2026-08-29-phase-b12-task-01-delete-the-local-auth-mode-steps-1-6-done) | 39–146 |
+| 2026-08-30 | [phase-b/16 (unit R2) tasks/03 — release + install half done; v0.6.0 shipped](#2026-08-30-phase-b16-unit-r2-tasks03-release-install-half-done-v060-shipped) | 1506–1601 |
+| 2026-08-30 | [phase-b/17 (unit S6) tasks/01 + tasks/02 + tasks/03 — **UNIT S6 COMPLETE**](#2026-08-30-phase-b17-unit-s6-tasks01-tasks02-tasks03-unit-s6-complete) | 1377–1505 |
+| 2026-08-30 | [phase-b/16 (unit R2) tasks/01 + tasks/02 done; tasks/03 partial](#2026-08-30-phase-b16-unit-r2-tasks01-tasks02-done-tasks03-partial) | 1307–1376 |
+| 2026-08-30 | [phase-b/15 (unit S3) tasks/01 + tasks/02 — **UNIT S3 COMPLETE**](#2026-08-30-phase-b15-unit-s3-tasks01-tasks02-unit-s3-complete) | 1217–1306 |
+| 2026-08-29 | [phase-b/11 (unit P6) task 03 (surfaces) — all Steps done; **unit P6 complete**](#2026-08-29-phase-b11-unit-p6-task-03-surfaces-all-steps-done-unit-p6-complete) | 1156–1216 |
+| 2026-08-29 | [phase-b/11 (unit P6) task 02 (capture at the engines) — all Steps done (new tests skipped per K7](#2026-08-29-phase-b11-unit-p6-task-02-capture-at-the-engines-all-steps-done-new-tests-skipped-per-k7) | 1095–1155 |
+| 2026-08-29 | [phase-b/11 (unit P6) task 01 (schema + record plumbing) — all Steps done (tests skipped per K7)](#2026-08-29-phase-b11-unit-p6-task-01-schema-record-plumbing-all-steps-done-tests-skipped-per-k7) | 1000–1094 |
+| 2026-08-29 | [phase-b/14 task 01 (`assigned_to` column, write path, read filter) — all Steps done](#2026-08-29-phase-b14-task-01-assignedto-column-write-path-read-filter-all-steps-done) | 896–999 |
+| 2026-08-29 | [phase-b/10 task 03 (`/me` role field + minimal SPA gating) — Steps 1–5 done · **SPEC COMPLETE (u](#2026-08-29-phase-b10-task-03-me-role-field-minimal-spa-gating-steps-1-5-done-spec-complete-unit-s1) | 812–895 |
+| 2026-08-29 | [phase-b/10 task 02 (enforce admin on config routes) — Steps 1–6 done](#2026-08-29-phase-b10-task-02-enforce-admin-on-config-routes-steps-1-6-done) | 737–811 |
+| 2026-08-29 | [phase-b/10 task 01 (role column, migration, backfill, helpers) — Steps 1–5, 7 done](#2026-08-29-phase-b10-task-01-role-column-migration-backfill-helpers-steps-1-5-7-done) | 655–736 |
+| 2026-08-29 | [phase-b/13 task 03 (Wire the Native Skills) — Steps 1–7 done; **spec complete**](#2026-08-29-phase-b13-task-03-wire-the-native-skills-steps-1-7-done-spec-complete) | 553–654 |
+| 2026-08-29 | [phase-b/13 task 02 (`agent-cli report-run` + Local Spool) — Steps 1–9 done](#2026-08-29-phase-b13-task-02-agent-cli-report-run-local-spool-steps-1-9-done) | 443–552 |
+| 2026-08-29 | [phase-b/13 task 01 (Run Ingest Endpoint `POST /api/runs`) — Steps 1–7 done](#2026-08-29-phase-b13-task-01-run-ingest-endpoint-post-apiruns-steps-1-7-done) | 359–442 |
+| 2026-08-29 | [phase-b/12 task 03 (Live Cutover of app.vyomgrid.com) — Steps 10–12 done · P1 COMPLETE](#2026-08-29-phase-b12-task-03-live-cutover-of-appvyomgridcom-steps-10-12-done-p1-complete) | 263–358 |
+| 2026-08-29 | [phase-b/12 — decision only: `tenant_id="local"` history backfill (no code)](#2026-08-29-phase-b12-decision-only-tenantidlocal-history-backfill-no-code) | 244–262 |
+| 2026-08-29 | [phase-b/12 task 02 (Auth0 Tenant & OIDC Wiring) — Steps 7–9 done](#2026-08-29-phase-b12-task-02-auth0-tenant-oidc-wiring-steps-7-9-done) | 148–243 |
+| 2026-08-29 | [phase-b/12 task 01 (Delete the `local` Auth Mode) — Steps 1–6 done](#2026-08-29-phase-b12-task-01-delete-the-local-auth-mode-steps-1-6-done) | 40–147 |
 
 <!-- END GENERATED: log-index -->
 
@@ -1499,3 +1500,102 @@ Unit S6 is complete; the S1→S3→S6 chain is closed. No follow-up task in this
 record (ADR 0053 §1): the **paid-consultant tier** (ADR 0038 tier 2) and **third-party delegation** —
 both become their own units when the business case is real. Note the working tree still carries a
 large amount of uncommitted prior-session work (see the phase-b/16 entry above).
+
+---
+
+## 2026-08-30 — phase-b/16 (unit R2) tasks/03 — release + install half done; v0.6.0 shipped
+
+**Spec:** [phase-b/16](../constitution/specs/phase-b/16-publish-runtime-distribution/spec-plan.md)
+· **Task:** [tasks/03-clean-machine-verification-and-release.md](../constitution/specs/phase-b/16-publish-runtime-distribution/tasks/03-clean-machine-verification-and-release.md)
+(Steps 1–2, 5–7 done for the release/install path; Steps 3–4 — onboard + real skill run — deferred to a new unit)
+· **Mode B** · **Stream:** `deployment`
+
+### Decisions made this session (recorded outside this log)
+
+- **`v0.6.0` release tag force-moved once** (user, in-session, K8): the first `v0.6.0` (`779d2fe`)
+  built a poisoned wheel; retagged to `5624be9` and `git push --force origin v0.6.0`. The tag was
+  minutes old and consumed only by this session's own verification.
+- **The onboard + skill-run half of task 03 is a separate unit** (user, in-session): retire the
+  `agent-cli deploy` demo scaffolding (fork + synthetic breaking change + CI injection), route the
+  connected-org path through `agent-cli onboard-repo` (Job A: clone + index + product-rules only).
+  Needs its own ADR + spec — **not** recorded as an ADR yet; the user directed it verbally and it is
+  captured here + in the spec Status line + `deployment.md`. **Next session must open the ADR before
+  any code.**
+
+### What was done, by step
+
+1. **Versions bumped as the locked pair:** `claude_plugin/.claude-plugin/plugin.json` `0.5.0`→`0.6.0`,
+   `pyproject.toml` `0.1.0`→`0.6.0`, `agent_core/__init__.py` `__version__` `0.1.0`→`0.6.0`. `claude
+   plugin validate --strict claude_plugin/` → exit 0 at the new version. `uv run pytest` 152→152.
+2. **Release commit + tag:** commit `779d2fe` (versions), tag `v0.6.0`, pushed branch + tag.
+3. **Marketplace repo published:** `Mikhil1990/sdlc-agent-loop-marketplace` created **private** via
+   `gh repo create` and pushed (`git init` sibling dir from the prior session → real remote).
+   `marketplace.json`: `plugins[0].version` `0.6.0`, `source.ref` `v0.6.0`, `source.sha` added.
+   `claude plugin validate --strict` on it → exit 0.
+4. **Clean-container verification** — image `scratchpad/Dockerfile.r2` (`python:3.12-slim-bookworm` +
+   `uv` + `git` + Claude Code via the native installer + the `codebase-memory-mcp` ELF binary;
+   **no repo checkout, no editable install**; VD4 — recorded, not shipped). Run with
+   `--network host` so `agent-cli report-run` reaches a host-side `agent-cli serve`.
+   **First run FAILED** — `agent-cli` had no `doctor` subcommand and `agent_core.__version__` was
+   `0.1.0` despite installing from tag `v0.6.0`.
+5. **Root cause + fix:** a stale **`build/` directory (99 files) and three `*.egg-info/` dirs were
+   committed** to the repo (in the earlier "added new code" / "updated files" commits). setuptools
+   reuses `build/lib/` and skips "up-to-date" files, so the wheel built from *any* git ref shipped
+   the old tree. Fix (commit `5624be9`): `git rm -r --cached build/ agent_platform.egg-info/
+   cloud_deployment/agent_platform_cloud.egg-info/` + `.gitignore` `build/`, `*.egg-info/`, `dist/`.
+   `v0.6.0` force-moved to `5624be9`; `marketplace.json` `source.sha` updated to match; marketplace
+   repo re-pushed. `uv run pytest` 152→152.
+6. **Re-verified on the clean container against the corrected `v0.6.0`** — all in-scope criteria pass
+   (evidence below).
+7. **`docs/status/plugin-packaging.md`** publish-path section updated (release done, `build/` hygiene
+   note, deferred half described).
+
+### Evaluation criteria — verified (in-scope: release + install)
+
+| Criterion | Signal |
+|---|---|
+| Verification on an env with no checkout / no editable install, image recorded | `scratchpad/Dockerfile.r2`; container `ls /work` empty, `test ! -e /work/AI-Assisted-Software-Development` → OK |
+| `claude plugin marketplace add` + `install sdlc-agent-loop@…` succeed there | `✔ Successfully added marketplace`; `✔ Successfully installed plugin`; `claude plugin list` → `Version: 0.6.0`, `Status: ✔ enabled` |
+| `pip install "agent-platform @ git+…@v0.6.0"` succeeds; `agent-cli --help` + preflight pass | `+ agent-platform==0.6.0 (from git+…@5624be9…)`; `import agent_core, agent_core.context/.agents/.models` OK, `__version__ 0.6.0`; `prompts/**/*.md` → 16 files packaged; `agent-cli --help` exit 0 |
+| preflight reports each missing prereq distinctly, exits non-zero | `agent-cli doctor` no creds → `[OK] codebase-memory-mcp` + `[FAIL] AGENT_PLATFORM_API_URL` + `[FAIL] AGENT_PLATFORM_PAT`, exit 1; creds set → 3×`[OK]`, "All checked prerequisites are satisfied" |
+| run appears in `GET /api/runs` with `initiated_by` populated | `agent-cli report-run --action change-impact --status succeeded …` → `AGENT_PLATFORM_RUN_ID:a8dcea45-…`; `GET /api/runs` (PAT) → that run, `"initiated_by": "r2-verify@vyomgrid.test"`. Backend = host `agent-cli serve --port 8778` on a fresh SQLite DB (migrations → 0020) + a PAT minted via `agent_monitoring.auth.generate_api_token`. **Path verified: online ingest** (not the spool). |
+| `claude plugin validate --strict claude_plugin/` exits 0 at release version | exit 0 with `plugin.json` `version` `0.6.0` |
+| one git tag `v<version>`; `plugin.json`, `agent-platform` version, `marketplace.json` `source`, SKILL/README `git+…@` refs all point at it | `v0.6.0` → commit `5624be9`; `git show v0.6.0:` → `plugin.json` `0.6.0`, `pyproject` `0.6.0`, `SKILL.md` `@v0.6.0`; `marketplace.json` `ref v0.6.0` + `sha 5624be9…` |
+| tag / marketplace-repo push after explicit user approval (K8) | user approved the tag cut and the one force-move in-session |
+| `plugin-packaging.md` publish path rewritten; no "public repo" / "claude-community" as current plan | done (that language was already struck in task 01; Status para rewritten this session) |
+
+### Evaluation criteria — NOT verified, deferred to a new unit
+
+- **`agent-cli deploy --repo-url <public repo>` produces `codebase-map.json` + `product-rules.md`** —
+  `deploy` → `DeploymentAgent` → `scripts/bootstrap_repo.py`, which is **not in the wheel**
+  (`[tool.setuptools.packages.find]` only packages `agent_core*` / `agent_monitoring*` / `agent_human*`).
+  Fails by construction on a no-checkout install. Also still does fork + synthetic-breaking-change +
+  CI injection (built for the eShop guinea-pig). The connected-org path is `agent-cli onboard-repo`.
+- **One `change-impact` run produces its impact report end-to-end in the container** — depends on the
+  above (needs an onboarded repo with `codebase-map.json`).
+- Both move to a new unit: ADR ("onboarding is Job A only; the demo scaffolding is retired") + a spec
+  with tasks. Until then unit R2's done-condition ("installs *and runs* from published source") is
+  **not fully met** and the spec stays `partial`.
+
+### Test baseline
+
+`uv run pytest` — **152 passed** before the first edit, after the version bump, and after the
+`build/`-untracking commit. No new tests (K7); `agent_core` change is the `__version__` string only.
+
+### Files touched
+
+`claude_plugin/.claude-plugin/plugin.json`, `pyproject.toml`, `agent_core/__init__.py`, `.gitignore`,
+`uv.lock`, `docs/status/plugin-packaging.md`, `docs/status/deployment.md`, this log,
+`docs/constitution/specs/phase-b/16-*/spec-plan.md` (Status line). Untracked from git: `build/`,
+`agent_platform.egg-info/`, `cloud_deployment/agent_platform_cloud.egg-info/`. Marketplace repo
+`../sdlc-agent-loop-marketplace/` — `marketplace.json`, `README.md`, now pushed to
+`github.com/Mikhil1990/sdlc-agent-loop-marketplace` (private). New tag `v0.6.0` (force-moved once).
+
+### Where the next session starts
+
+A `/product-change` + Mode A session for the **onboarding refactor**: write the ADR — `agent-cli
+deploy`'s fork / synthetic-breaking-change / CI-injection scaffolding is retired; a connected org
+onboards a repo with `agent-cli onboard-repo` (clone + index + `product-rules.md`, no fork, no
+mutation); decide what happens to the eShop guinea-pig / eval-harness dependency on a victim branch —
+then a small spec with tasks. That spec's clean-container skill-run closes unit R2. **Do not fold
+those decisions into another session's work.**

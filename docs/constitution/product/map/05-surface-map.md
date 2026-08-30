@@ -10,7 +10,8 @@ reaches, so a surface question never needs a grep.
 | Subcommand | Handler | LLM? | Writes | Used by |
 |---|---|---|---|---|
 | `review` | `cmd_review` | ✅ | report file | offline PR review |
-| `deploy` | `cmd_deploy` → `DeploymentAgent` → `scripts/bootstrap_repo.py` | ⚠️ yes, but **outside the seam** (see §7) | target repo: `codebase-map.json`, `constitution/product/product-rules.md` | F7 onboarding |
+| `deploy` | `cmd_deploy` → `DeploymentAgent` → `scripts/bootstrap_repo.py` | ⚠️ yes, but **outside the seam** (see §7) | target repo: `codebase-map.json`, `constitution/product/product-rules.md` | F7 onboarding (guinea-pig only) |
+| | **⚠️ `deploy` cannot run from a no-checkout `pip install` — `scripts/` is not in the wheel (`packages.find` = `agent_core*`/`agent_monitoring*`/`agent_human*`). It also forks + injects a synthetic breaking change + a CI file (eShop guinea-pig scaffolding). The connected-org onboarding surface is `onboard-repo` / `POST .../onboard` (clone + index + `product-rules.md`, no fork). Retiring the `deploy` demo scaffolding and routing onboarding through Job A only is a pending unit — needs an ADR (phase-b/16 task 03, 2026-08-30).** | | | |
 | `impact` | `cmd_impact` | ✅ | report file, `runs` + JSONL | CI, skill `change-impact`/`incident-learning` |
 | `correct` | `cmd_correct` | ✅ | branch/PR or `approvals` row | skill `code-correction` |
 | `plan` | `cmd_plan` | ✅ | spec plan + task file | skill `feature-planning` |

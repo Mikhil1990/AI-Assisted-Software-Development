@@ -5,18 +5,19 @@
 
 ### Entry index — newest first
 
-8 entries, 194 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+9 entries, 227 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-08-30 | [Unit R2 (phase-b/16) Mode B: tasks 01–02 built, task 03 partial](#2026-08-30-unit-r2-phase-b16-mode-b-tasks-01-02-built-task-03-partial) | 184–215 |
-| 2026-08-30 | [Unit R2 spec written (Mode A); private org-scoped marketplace + pinned Git ref](#2026-08-30-unit-r2-spec-written-mode-a-private-org-scoped-marketplace-pinned-git-ref) | 154–183 |
-| 2026-08-29 | [phase-b/12 task 03: `app.vyomgrid.com` cut over to Auth0 (P1 complete)](#2026-08-29-phase-b12-task-03-appvyomgridcom-cut-over-to-auth0-p1-complete) | 121–153 |
-| 2026-08-29 | [(decision only) — `tenant_id="local"` history: backfill to `vyomgrid-prod`](#2026-08-29-decision-only-tenantidlocal-history-backfill-to-vyomgrid-prod) | 111–120 |
-| 2026-08-29 | [(later session) — Unit P1 task 02 built (Mode B): Auth0 provisioned, OIDC config wired](#2026-08-29-later-session-unit-p1-task-02-built-mode-b-auth0-provisioned-oidc-config-wired) | 79–110 |
-| 2026-08-29 | [(later session) — Unit P1 task 01 built (Mode B): `local` auth mode deleted](#2026-08-29-later-session-unit-p1-task-01-built-mode-b-local-auth-mode-deleted) | 61–78 |
-| 2026-08-29 | [Unit P1 spec written (Mode A); Auth0 chosen as the hosted IdP](#2026-08-29-unit-p1-spec-written-mode-a-auth0-chosen-as-the-hosted-idp) | 42–60 |
-| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 38–41 |
+| 2026-08-30 | [Unit R2 (phase-b/16) task 03: **v0.6.0 released**; onboard half split to a new unit](#2026-08-30-unit-r2-phase-b16-task-03-v060-released-onboard-half-split-to-a-new-unit) | 220–249 |
+| 2026-08-30 | [Unit R2 (phase-b/16) Mode B: tasks 01–02 built, task 03 partial](#2026-08-30-unit-r2-phase-b16-mode-b-tasks-01-02-built-task-03-partial) | 185–219 |
+| 2026-08-30 | [Unit R2 spec written (Mode A); private org-scoped marketplace + pinned Git ref](#2026-08-30-unit-r2-spec-written-mode-a-private-org-scoped-marketplace-pinned-git-ref) | 155–184 |
+| 2026-08-29 | [phase-b/12 task 03: `app.vyomgrid.com` cut over to Auth0 (P1 complete)](#2026-08-29-phase-b12-task-03-appvyomgridcom-cut-over-to-auth0-p1-complete) | 122–154 |
+| 2026-08-29 | [(decision only) — `tenant_id="local"` history: backfill to `vyomgrid-prod`](#2026-08-29-decision-only-tenantidlocal-history-backfill-to-vyomgrid-prod) | 112–121 |
+| 2026-08-29 | [(later session) — Unit P1 task 02 built (Mode B): Auth0 provisioned, OIDC config wired](#2026-08-29-later-session-unit-p1-task-02-built-mode-b-auth0-provisioned-oidc-config-wired) | 80–111 |
+| 2026-08-29 | [(later session) — Unit P1 task 01 built (Mode B): `local` auth mode deleted](#2026-08-29-later-session-unit-p1-task-01-built-mode-b-local-auth-mode-deleted) | 62–79 |
+| 2026-08-29 | [Unit P1 spec written (Mode A); Auth0 chosen as the hosted IdP](#2026-08-29-unit-p1-spec-written-mode-a-auth0-chosen-as-the-hosted-idp) | 43–61 |
+| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 39–42 |
 
 <!-- END GENERATED: log-index -->
 
@@ -213,3 +214,36 @@ provisioning resolved, and Claude Code auth in the verification container.
 **Next session:** task 03 with real credentials; before it, the user creates + pushes the marketplace
 repo, pushes this feature branch, confirms the release version. The working tree also carries a large
 body of uncommitted prior-session work that should be committed first.
+
+---
+
+### 2026-08-30 — Unit R2 (phase-b/16) task 03: **v0.6.0 released**; onboard half split to a new unit
+
+Mode B. The **release + install half of task 03 is done and verified on a clean machine**; the
+**onboard + real skill-run half is deferred to a new unit** with the user's agreement. Spec stays
+`partial`. Full detail + evidence table: `phase-b-implementation-log.md` (2026-08-30 phase-b/16
+task 03 entry).
+
+**Shipped + pushed this session (K8 approved):**
+- Locked pair to **`0.6.0`**: `plugin.json`, `pyproject.toml`, `agent_core.__version__`. Tag
+  **`v0.6.0`** (commit `5624be9`) pushed. `claude plugin validate --strict` exit 0 at the version.
+- Private marketplace repo **`github.com/Mikhil1990/sdlc-agent-loop-marketplace`** created and pushed;
+  `marketplace.json` `source.ref` → `v0.6.0`, `source.sha` pinned, `plugins[0].version` `0.6.0`.
+- `.gitignore` now excludes `build/`, `*.egg-info/`, `dist/`; those trees untracked from git.
+
+**Release blocker caught by the clean-container run:** a stale committed `build/lib/` tree made
+setuptools ship `agent_core` `0.1.0` (no `doctor` subcommand) in the wheel built from the tag. Fixed
+in `5624be9`; `v0.6.0` force-moved once (user-approved) to the fix commit.
+
+**Clean-container verification** (`python:3.12-slim` + `uv` + `git` + Claude Code + `codebase-memory-mcp`
+binary, **no repo checkout**; `--network host` to a host `agent-cli serve` + minted PAT): marketplace
+add/install → plugin `0.6.0` enabled; `pip install "agent-platform @ git+…@v0.6.0"` → `0.6.0`,
+subpackages + `prompts/` import; `agent-cli doctor` per-prereq FAIL / all-OK; `agent-cli report-run`
+→ run in `GET /api/runs` with `initiated_by` populated (online ingest path).
+
+**Deferred to a new unit (user decision, needs an ADR before code):** `agent-cli deploy` cannot run
+from a no-checkout install (shells to `scripts/bootstrap_repo.py`, not in the wheel) and still does
+fork + synthetic-breaking-change + CI injection. The connected-org onboarding path is `agent-cli
+onboard-repo` (Job A: clone + index + `product-rules.md` only). Next session: `/product-change` +
+Mode A — write that ADR (incl. what happens to the eShop guinea-pig / eval-harness victim-branch
+dependency), then a spec whose clean-container skill-run closes unit R2.

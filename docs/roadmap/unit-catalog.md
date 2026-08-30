@@ -109,19 +109,24 @@ Each chain's first link is independently startable and independently valuable.
 
 #### R2 — Publish the runtime distribution · `phase-b/16` · stream `deployment`
 
-**`tasks/01`+`tasks/02` built and verified 2026-08-30 (`147 passed`); only `tasks/03` remains.**
+**`tasks/01`+`02` built; `tasks/03` release + install half done 2026-08-30 (`152 passed`) — `v0.6.0`
+shipped; the onboard + skill-run half is split to a new unit.**
 [ADR 0052](../decisions/0052-runtime-distribution-is-a-private-org-scoped-marketplace.md) +
 [ADR 0054](../decisions/0054-connected-orgs-get-read-access-to-the-monorepo-for-runtime-resolution.md):
 a **private, org-scoped plugin marketplace** (no public repo, no open-sourcing — ADR 0033's threshold
 is unmet); `agent-platform` installs from a **pinned Git ref**, not PyPI; plugin + package release as
-a **locked pair**. Done so far: manifest `--strict` clean, `license` → `LicenseRef-Proprietary`,
-private marketplace repo `Mikhil1990/sdlc-agent-loop-marketplace` created + validated, `pyproject.toml`
-packaging fixed so a `git+` install produces a working `agent-cli` (verified in a clean no-checkout
-container), `agent-cli doctor` preflight added, consumer prerequisite text rewritten to the pinned
-Git ref. **`tasks/03` (open):** the real-remote `claude plugin install` + `agent-cli deploy` + one
-`change-impact` run reaching `GET /api/runs`, then the locked-pair release tag — all need the
-branch/tag pushed (K8) and Claude Code auth in the verification container. No migration, no
-`agent_core` logic change.
+a **locked pair**. Done: manifest `--strict` clean, `license` → `LicenseRef-Proprietary`, packaging
+fixed, `agent-cli doctor` preflight, consumer prerequisite text on the pinned ref; **locked pair
+tagged `v0.6.0`** (commit `5624be9`) and pushed; private marketplace repo
+`Mikhil1990/sdlc-agent-loop-marketplace` published; on a clean no-checkout container — marketplace
+add/install, `pip install "agent-platform @ git+…@v0.6.0"`, `agent-cli doctor`, and `agent-cli
+report-run` → `GET /api/runs` with `initiated_by` all verified (blocker caught + fixed: a stale
+committed `build/` tree poisoned the wheel; now `.gitignore`d).
+**Split to a new unit (needs an ADR):** `agent-cli deploy` can't run from a no-checkout install
+(shells to `scripts/bootstrap_repo.py`, not in the wheel) and still carries the fork /
+synthetic-breaking-change demo scaffolding — the connected-org path is `agent-cli onboard-repo`
+(clone + index + `product-rules.md` only). That unit's clean-container skill-run closes R2. No
+migration; `agent_core` change limited to `__version__`.
 
 **Done.** `claude plugin validate --strict` exits 0, **and** the plugin installs and runs from its
 published source on a machine with no local checkout. **Inherits** `docs/status/plugin-packaging.md`.
