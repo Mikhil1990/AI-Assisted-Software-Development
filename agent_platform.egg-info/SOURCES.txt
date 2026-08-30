@@ -99,6 +99,7 @@ agent_monitoring/migrations/versions/0016_run_cost_and_prompt_telemetry.py
 agent_monitoring/migrations/versions/0017_baseline_sections.py
 agent_monitoring/migrations/versions/0018_baseline_section_input_digest.py
 agent_monitoring/migrations/versions/0019_session_dossier_binding.py
+agent_monitoring/migrations/versions/0020_dossier_persona_delegations.py
 agent_platform.egg-info/PKG-INFO
 agent_platform.egg-info/SOURCES.txt
 agent_platform.egg-info/dependency_links.txt
