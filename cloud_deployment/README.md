@@ -42,7 +42,7 @@ This package requires the core `agent-platform` SDK to be installed.
 ([ADR 0052](../docs/decisions/0052-runtime-distribution-is-a-private-org-scoped-marketplace.md) §2) —
 this is the same ref the plugin's `agent-cli` prerequisite uses, released as a locked pair:
 ```bash
-pip install "agent-platform @ git+https://github.com/Mikhil1990/AI-Assisted-Software-Development@v0.6.0"
+pip install "agent-platform @ git+https://github.com/Mikhil1990/AI-Assisted-Software-Development@v0.6.1"
 ```
 
 **Developing this repo:** an editable install from the repo root also works
@@ -75,7 +75,7 @@ SDK installed for the GCP/AWS adapters and `local_runner.py`, which only need
 
 Install the SDK with the `azure` extra — for local development, `uv pip install -e ".[azure]"`
 from the repo root; for a real deploy, the pinned Git ref
-`agent-platform[azure] @ git+https://github.com/Mikhil1990/AI-Assisted-Software-Development@v0.6.0`
+`agent-platform[azure] @ git+https://github.com/Mikhil1990/AI-Assisted-Software-Development@v0.6.1`
 in the function's `requirements.txt`.
 
 Deploy by wiring this file as the function app's entry point (`func init`, then point
@@ -86,7 +86,7 @@ settings.
 
 **Packaging (resolved — unit R2 / [ADR 0052](../docs/decisions/0052-runtime-distribution-is-a-private-org-scoped-marketplace.md) §2):**
 Azure's Functions build installs from `requirements.txt`; add the pinned Git ref
-`agent-platform @ git+https://github.com/Mikhil1990/AI-Assisted-Software-Development@v0.6.0`
+`agent-platform @ git+https://github.com/Mikhil1990/AI-Assisted-Software-Development@v0.6.1`
 (resolved over the org-scoped git credential) instead of vendoring or a manual wheel. This
 closes the dependency-resolution gap that was unit **R1**'s stated cause.
 The adapter code itself and its local simulator (`azure_local_runner.py`, verified against
@@ -112,7 +112,7 @@ gcloud functions deploy github-webhook \
 **Packaging (resolved — unit R2 / [ADR 0052](../docs/decisions/0052-runtime-distribution-is-a-private-org-scoped-marketplace.md) §2):**
 GCP Cloud Functions installs dependencies from a `requirements.txt` in `--source`. List
 the pinned Git ref
-`agent-platform @ git+https://github.com/Mikhil1990/AI-Assisted-Software-Development@v0.6.0`
+`agent-platform @ git+https://github.com/Mikhil1990/AI-Assisted-Software-Development@v0.6.1`
 there (build machine configured with the org-scoped git credential); no wheel-building or
 vendoring of `agent_core`/`agent_monitoring`/`agent_serverless` is needed. This is the
 concrete close of the dependency-resolution gap that was unit **R1**'s stated cause. The
@@ -151,7 +151,7 @@ base64-body test case.
 **Packaging (resolved — unit R2 / [ADR 0052](../docs/decisions/0052-runtime-distribution-is-a-private-org-scoped-marketplace.md) §2):**
 build the Lambda zip/image with `pip install` against a `requirements.txt` that lists the
 pinned Git ref
-`agent-platform @ git+https://github.com/Mikhil1990/AI-Assisted-Software-Development@v0.6.0`
+`agent-platform @ git+https://github.com/Mikhil1990/AI-Assisted-Software-Development@v0.6.1`
 (build environment configured with the org-scoped git credential) — no separate vendoring
 or wheel-publish step. Same resolution as the GCP section; closes unit **R1**'s stated
 cause. The adapter code and its local simulator are complete and tested.

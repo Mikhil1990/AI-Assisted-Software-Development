@@ -39,3 +39,6 @@ vscode_extension/*.vsix
 build/
 *.egg-info/
 dist/
+
+# phase-b/18 tasks/03 clean-container verification artefacts (not shipped)
+scratchpad/

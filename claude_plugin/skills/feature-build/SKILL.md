@@ -22,7 +22,7 @@ call reasoning with none of this conversation's context.
   `feature-planning` skill, confirmed by the user. Don't build from an unconfirmed task
   file; ask first if it's unclear whether the plan was approved.
 - `agent-cli` must be installed from the pinned release ref (**not** an editable checkout):
-  `pip install "agent-platform @ git+https://github.com/Mikhil1990/AI-Assisted-Software-Development@v0.6.0"`,
+  `pip install "agent-platform @ git+https://github.com/Mikhil1990/AI-Assisted-Software-Development@v0.6.1"`,
   and `gh` authenticated for the target repo. See
   [the plugin README § Prerequisites](../../README.md#prerequisites) for the full list
   (`codebase-memory-mcp`, `AGENT_PLATFORM_API_URL` / `_PAT`, an onboarded repo);

@@ -347,3 +347,28 @@ the new projector module). `scripts/bootstrap_repo.py` relabelled internal dev-s
 release. Closes **both** unit R2 and unit R4. Needs a Docker container, a throwaway public repo +
 reachable backend from the user, and three K8-gated approvals (version-bump commit, tag+push,
 marketplace push). Status lines for phase-b/16 and phase-b/18 stay as they are until then.
+
+### 2026-08-30 — phase-b/18 (unit R4) tasks/03 — clean-container run GREEN; locked pair `v0.6.1`; **units R4 + R2 built**
+`tasks/03` ran the whole runtime end to end on a clean **`python:3.12-slim-trixie`** container
+with **no repo checkout** (bookworm's glibc 2.36 is too old for `codebase-memory-mcp`; trixie's
+2.41 runs it). Against the published locked pair **`v0.6.1`** (commit `2fc98fe`, tag pushed;
+marketplace `Mikhil1990/sdlc-agent-loop-marketplace` `source.ref` `v0.6.1` / `source.sha` `2fc98fe…`,
+pushed `c4a1323`):
+
+- `claude plugin marketplace add` + `install sdlc-agent-loop@…` → plugin `0.6.1`, enabled.
+- `pip install "agent-platform @ git+…@v0.6.1"` → `agent_core` `0.6.1`; `agent-cli --help` has **no `deploy`**.
+- `agent-cli doctor` → per-prereq `[FAIL]` without creds, `All checked prerequisites are satisfied` with.
+- **`agent-cli onboard-repo --repo-url github.com/benjaminp/six --scan-root .` → exit 0 + map
+  summary JSON** (`files 6, edges 3, entities 23`) — the criterion unit **R2** could not meet
+  (`agent-cli deploy` shelled to `scripts/bootstrap_repo.py`, never in the wheel). Closed by the
+  ADR 0056 projector relocation into `agent_core/context/codebase_map_project.py`.
+- One `change-impact` run (`agent-cli context` + report) → `agent-cli report-run` → the run in
+  `GET /api/runs` with `initiated_by` (host `agent-cli serve` + minted PAT).
+
+`agent-cli deploy` / `cmd_deploy` / `DeploymentAgent` are deleted; `agent-cli review`, the
+`github_action/` composite Action, and the Model B webhook adapters are untouched (ADR 0056
+four-shapes table). `bootstrap_repo.py` stays as an unpackaged dev-sandbox script.
+
+**Status:** unit **R4** (`phase-b/18`) and unit **R2** (`phase-b/16`) both `built`. `pytest` 152.
+Container recipe: `scratchpad/Dockerfile.r2` + `scratchpad/verify.sh`. Named follow-on (ADR 0056 §4):
+composite-Action workflow provisioning into a connected org's repo — a new unit, not yet specced.

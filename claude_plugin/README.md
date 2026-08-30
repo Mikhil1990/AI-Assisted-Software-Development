@@ -63,7 +63,7 @@ you do **not** need a checkout of this monorepo. A working install needs:
 4. **The `agent-platform` package** (provides `agent-cli`), installed from the pinned
    release ref — **not** from PyPI, **not** an editable checkout:
    ```bash
-   pip install "agent-platform @ git+https://github.com/Mikhil1990/AI-Assisted-Software-Development@v0.6.0"
+   pip install "agent-platform @ git+https://github.com/Mikhil1990/AI-Assisted-Software-Development@v0.6.1"
    ```
    The plugin and this package release as a **locked pair** — one git tag fixes both
    versions (ADR 0052 §3). The same org-scoped git credential that grants marketplace

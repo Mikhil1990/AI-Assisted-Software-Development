@@ -31,8 +31,8 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **P4** | [phase-d/08](../constitution/specs/phase-d/08-notification-and-async-approval/spec-plan.md) | ✅ Built |
 | **P5** | [phase-d/09](../constitution/specs/phase-d/09-session-and-org-context-memory/spec-plan.md) | ✅ Built |
 | **P6** | [phase-b/11](../constitution/specs/phase-b/11-cost-and-prompt-telemetry/spec-plan.md) | ✅ Built |
-| **R2** | [phase-b/16](../constitution/specs/phase-b/16-publish-runtime-distribution/spec-plan.md) | 🟡 Partial |
-| **R4** | [phase-b/18](../constitution/specs/phase-b/18-onboarding-is-job-a-only/spec-plan.md) | 🟡 Decisions closed |
+| **R2** | [phase-b/16](../constitution/specs/phase-b/16-publish-runtime-distribution/spec-plan.md) | ✅ Built |
+| **R4** | [phase-b/18](../constitution/specs/phase-b/18-onboarding-is-job-a-only/spec-plan.md) | ✅ Built |
 | **S1** | [phase-b/10](../constitution/specs/phase-b/10-governance-and-rbac/spec-plan.md) | ✅ Built |
 | **S2** | [phase-b/14](../constitution/specs/phase-b/14-per-person-approval-queue/spec-plan.md) | ✅ Built |
 | **S3** | [phase-b/15](../constitution/specs/phase-b/15-persona-slot-assignment/spec-plan.md) | ✅ Built |
@@ -108,50 +108,8 @@ Each chain's first link is independently startable and independently valuable.
 
 ### In flight — Mode B (decisions closed, `tasks/` written)
 
-#### R2 — Publish the runtime distribution · `phase-b/16` · stream `deployment`
-
-**`tasks/01`+`02` built; `tasks/03` release + install half done 2026-08-30 (`152 passed`) — `v0.6.0`
-shipped; the onboard + skill-run half is split to unit R4.**
-[ADR 0052](../decisions/0052-runtime-distribution-is-a-private-org-scoped-marketplace.md) +
-[ADR 0054](../decisions/0054-connected-orgs-get-read-access-to-the-monorepo-for-runtime-resolution.md):
-a **private, org-scoped plugin marketplace** (no public repo, no open-sourcing — ADR 0033's threshold
-is unmet); `agent-platform` installs from a **pinned Git ref**, not PyPI; plugin + package release as
-a **locked pair**. Done: manifest `--strict` clean, `license` → `LicenseRef-Proprietary`, packaging
-fixed, `agent-cli doctor` preflight, consumer prerequisite text on the pinned ref; **locked pair
-tagged `v0.6.0`** (commit `5624be9`) and pushed; private marketplace repo
-`Mikhil1990/sdlc-agent-loop-marketplace` published; on a clean no-checkout container — marketplace
-add/install, `pip install "agent-platform @ git+…@v0.6.0"`, `agent-cli doctor`, and `agent-cli
-report-run` → `GET /api/runs` with `initiated_by` all verified (blocker caught + fixed: a stale
-committed `build/` tree poisoned the wheel; now `.gitignore`d).
-**Split to unit R4 — decisions closed 2026-08-30** ([ADR 0056](../decisions/0056-onboarding-is-job-a-only-the-deploy-demo-scaffolding-is-retired.md),
-spec [phase-b/18](../constitution/specs/phase-b/18-onboarding-is-job-a-only/spec-plan.md)):
-`agent-cli deploy` is deleted; the connected-org path is `agent-cli onboard-repo` (clone + index +
-`product-rules.md` only); the codebase-map projector relocates into `agent_core/` so `onboard-repo`
-runs from a no-checkout install. **phase-b/18 `tasks/03`'s clean-container `onboard-repo` →
-`change-impact` run is what closes this done-condition** — R2 stays `partial` until it passes.
-
-**Done.** `claude plugin validate --strict` exits 0, **and** the plugin installs and runs from its
-published source (via `agent-cli onboard-repo` + one `change-impact` run reaching `GET /api/runs`)
-on a machine with no local checkout. **Inherits** `docs/status/plugin-packaging.md`.
-
-#### R4 — Onboarding is Job A only; retire the `deploy` demo scaffolding · `phase-b/18` · stream `deployment`
-
-**Decisions closed 2026-08-30** — [ADR 0056](../decisions/0056-onboarding-is-job-a-only-the-deploy-demo-scaffolding-is-retired.md),
-spec [phase-b/18](../constitution/specs/phase-b/18-onboarding-is-job-a-only/spec-plan.md)
-(`tasks/01`–`03`), ready for Mode B. Delete `agent-cli deploy` / `cmd_deploy` / `DeploymentAgent`;
-relocate the codebase-map projector `scripts/` → `agent_core/context/` (a seam — ADR 0056 §5) so
-`agent-cli onboard-repo` runs from a no-checkout install; keep `scripts/bootstrap_repo.py` unchanged
-as an unpackaged dev-sandbox script; rewrite ~15 stale `agent-cli deploy` references to
-`onboard-repo`. **Not touched:** `agent-cli review --pr-url` (Model A on-demand), the `github_action/`
-composite Action (Model A auto PR-comment — kept), the Model B webhook adapters. eShop guinea-pig /
-eval "victim branch" needs no replacement (`eval_harness.py` is fixture-only). Connected-org
-CI-workflow provisioning for the composite Action is a **named follow-on** (below), not R4. No
-migration.
-
-**Done.** `agent-cli deploy` is gone from the installed CLI; on a clean no-checkout container,
-`agent-cli onboard-repo` on a throwaway public repo → one `change-impact` run → the run in
-`GET /api/runs` — the same run that **closes unit R2's done-condition**. `tasks/03` flips both the R2
-and R4 Status lines. **Inherits** `phase-b/16`, `phase-0/01`, `phase-0/04`, `phase-d/06`.
+— none. **R2** (`phase-b/16`) and **R4** (`phase-b/18`) both shipped 2026-08-30 as the locked pair
+**`v0.6.1`** — see [§ Built units](#built-units-history--see-specsreadmemd-for-status).
 
 ### Needs a decision session first — Mode A (no `tasks/` yet)
 
@@ -313,6 +271,8 @@ ship unverified. More useful after P6 (built) but startable now.
 | **S2** | `phase-b/14` — `assigned_to` + per-person queue | 2026-08-29. `approvals.assigned_to` (migration `0015`); resolved from `claims_json` at gate creation + backfilled on claim; `GET /api/approvals?assigned_to=me`. No SPA change. |
 | **S3** | `phase-b/15` — persona slot assignment per feature | 2026-08-30. `POST /api/dossiers/{id}/assignments` (admin-only, no migration, reuses `claims_json`); `_require_assigned_or_substitute`; claim path deleted; `Dossier.tsx` assignee select + "(substitute)" marker. ADR 0050. Two-account walkthrough unverified (needs live OIDC). |
 | **D1** | `phase-d/10` — the baseline object & the `Section` entity | Complete 2026-08-29, all 3 task files, `145 passed`. `baseline_sections` (Alembic `0017`/`0018`), `BaselineDeriver` input-gated LLM pass, onboarding derives 01/03/12, dossier derives 11/10, `section_ratification` gate as the sole path to `ratified`. ADRs 0047 + 0048. Unblocks D3/D4/D5. |
+| **R2** | `phase-b/16` — publish the runtime distribution | 2026-08-30. Private org-scoped plugin marketplace (`Mikhil1990/sdlc-agent-loop-marketplace`); `agent-platform` from a pinned Git ref, not PyPI; plugin + package as a locked pair. Shipped `v0.6.0`, re-cut as `v0.6.1` with R4. Done-condition ("installs *and runs* from published source, no local checkout") closed by R4's `tasks/03` container run. ADRs 0052 + 0054. |
+| **R4** | `phase-b/18` — onboarding is Job A only; retire the `deploy` demo scaffolding | 2026-08-30, all 3 tasks, `152 passed`. `agent-cli deploy` / `cmd_deploy` / `DeploymentAgent` deleted; codebase-map projector relocated `scripts/` → `agent_core/context/codebase_map_project.py` (in-process, seam per ADR 0056 §5); `bootstrap_repo.py` relabelled dev-sandbox-only; ~15 stale `deploy` refs → `agent-cli onboard-repo`. Locked pair `v0.6.1` (commit `2fc98fe`). Clean no-checkout container (`python:3.12-slim-trixie`): marketplace add/install → `0.6.1`, `pip install @v0.6.1` (no `deploy`), `agent-cli doctor` all-OK, **`agent-cli onboard-repo` no-checkout → exit 0 + map summary JSON** (the criterion R2 could not meet), one `change-impact` run → `GET /api/runs` with `initiated_by`. ADR 0056. `agent-cli review` / `github_action/` composite / Model B adapters untouched. |
 | **S6** | `phase-b/17` — persona coverage fallback: admin-enabled auto | 2026-08-30, all 3 tasks, `147 → 152 passed`. Migration `0020_dossier_persona_delegations` (both backends); admin-only `POST｜DELETE /api/dossiers/{id}/auto-delegations` + `auto_delegations` on `GET`; fail-closed `agent-cli auto-persona-decision` job resolves the covered gate via `approve_approval`/`reject_approval` attributed to the enabling admin; two enqueue triggers; `Dossier.tsx` auto toggle + distinct auto-resolution render. ADR 0053 (implements ADR 0038 tier 3). **Closes S1 → S3 → S6.** Tier 2 (paid consultant) + third-party delegation deferred with a record; auto covers the three approvals-backed gates only (sections 11/12 deferred). Unverified: live Postgres, a real LLM provider call (stub only), the in-app two-account walkthrough. |
 
 ---
@@ -341,9 +301,9 @@ renumbered.** Built specs are listed as history and need no unit.
 | phase-b/10 Governance, RBAC & escalation | **S1** (built) |
 | phase-b/11 Cost & prompt telemetry | **P6**, **P2** (built) |
 | phase-b/12 / 13 / 14 / 15 | **P1** / **P2** / **S2** / **S3** (all built) |
-| phase-b/16 Publish the runtime distribution | **R2** (`tasks/01`+`02` built; `tasks/03` release+install half done — `v0.6.0`; done-condition closes with phase-b/18 `tasks/03`) |
+| phase-b/16 Publish the runtime distribution | **R2** (built 2026-08-30 — `v0.6.1`; done-condition closed by phase-b/18 `tasks/03`) |
 | phase-b/17 Persona coverage fallback | **S6** (built) |
-| phase-b/18 Onboarding is Job A only | **R4** (decisions closed 2026-08-30, ADR 0056) |
+| phase-b/18 Onboarding is Job A only | **R4** (built 2026-08-30, ADR 0056 — closes R2) |
 | phase-c/01–02 Bridge index & filtered context | **D2** (re-aimed at a customer repo) |
 | phase-c/03, phase-d/01–04, phase-d/07 | — |
 | phase-d/05 / 08 / 10 | **P3** / **P4** / **D1** (all built) |

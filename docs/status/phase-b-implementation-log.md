@@ -1745,3 +1745,90 @@ Needs from the user: a throwaway public repo URL + `--scan-root`; a reachable `a
 K8: the version-bump commit, the tag+push, and the marketplace-repo push each need explicit
 approval, one at a time. `tasks/03` flips **both** phase-b/16 (R2) and phase-b/18 (R4) Status
 lines and reconciles `unit-catalog.md`.
+
+---
+
+## 2026-08-30 — phase-b/18 (unit R4) tasks/03 — clean-container run GREEN + locked pair `v0.6.1`; **units R4 AND R2 built**
+
+**Spec:** [phase-b/18](../constitution/specs/phase-b/18-onboarding-is-job-a-only/spec-plan.md)
+· **Task:** [tasks/03-clean-container-verification-and-release.md](../constitution/specs/phase-b/18-onboarding-is-job-a-only/tasks/03-clean-container-verification-and-release.md)
+(all Steps 1–8) · **Mode B** · **Stream:** `deployment`
+
+### Decisions made this session (recorded outside this log)
+- **Target version `0.6.1`** (user, in-session): a patch bump — the release removes the `deploy`
+  subcommand and relocates an internal module, no user-facing feature.
+- **New branch `spec/phase-b-18-onboarding-is-job-a-only`** (user, in-session): tasks 01+02 were
+  uncommitted on the `spec/phase-b-17…` branch; committed first as `ead3f02`, then the version bump
+  as `2fc98fe`.
+- K8 approvals given one at a time: (1) version-bump commit, (2) branch push + tag `v0.6.1` + tag
+  push, (3) marketplace-repo push.
+
+### What was done, by step
+1. **Baseline + release point:** `uv run pytest` → **152 passed** before the first edit.
+   `git tag --list 'v*'` → `v0.6.0`. `plugin.json` / `pyproject.toml` / `agent_core.__version__`
+   all `0.6.0`; marketplace `source.ref` `v0.6.0`.
+2. **Container image rebuilt fresh** — `scratchpad/Dockerfile.r2`, switched
+   `python:3.12-slim-bookworm` → **`python:3.12-slim-trixie`**: bookworm's glibc 2.36 is too old
+   for the `codebase-memory-mcp` binary (`GLIBCXX_3.4.32` / `GLIBC_2.38` not found). trixie
+   (glibc 2.41) runs it. + `uv` + `git` + Claude Code native installer + the `codebase-memory-mcp`
+   ELF binary; no checkout, no editable install.
+3. **Locked-pair bump `0.6.0` → `0.6.1`** in one commit (`2fc98fe`): `claude_plugin/.claude-plugin/plugin.json`,
+   `pyproject.toml` `[project]` version, `agent_core/__init__.py` `__version__` (+ `uv.lock`).
+   `claude plugin validate --strict claude_plugin/` → exit 0. `uv run pytest` → **152 passed**.
+4. **Branch pushed** → container run against the pushed sha `2fc98fe…` → **GREEN** → tag `v0.6.1`
+   cut on `2fc98fe…`, pushed. `git show v0.6.1:` → `plugin.json` `0.6.1`, `pyproject` `0.6.1`,
+   `__version__` `0.6.1`. Then a **second** container run against the *published* tag `v0.6.1` +
+   the *pushed* marketplace repo (no local mount) — also GREEN.
+5–6. **Container run (Steps 5–6) — evidence below.**
+7. **Marketplace + SKILL refs repointed to `v0.6.1`:** marketplace repo `marketplace.json`
+   `plugins[0].version` `0.6.1`, `source.ref` `v0.6.1`, `source.sha` `2fc98fe…`;
+   `claude plugin validate --strict` on it → 0; pushed (`c4a1323`). Every SKILL.md / README
+   `git+…@v0.6.0` → `@v0.6.1` (5 SKILL files + `claude_plugin/README.md` + `cloud_deployment/README.md`
+   + `docs/roadmap/unit-catalog.md`). `grep -rn "@v0.6.0"` over live docs → nothing.
+8. **Close-out** — both Status lines flipped (below); `unit-catalog.md`, `plugin-packaging.md`,
+   `deployment.md` reconciled; `spec_status_rollup.py --check` → exit 0 (57 specs consistent).
+
+### Evaluation criteria — all verified GREEN (task file rows 1–13)
+| # | Criterion | Signal |
+|---|---|---|
+| 1 | Baseline recorded | `uv run pytest` → `152 passed` before first edit |
+| 2 | Locked pair bumped together | `plugin.json` / `pyproject.toml` / `__version__` all `0.6.1`; `claude plugin validate --strict` → exit 0 |
+| 3 | Container has no checkout | `ls -A /work` empty; `test ! -e /work/AI-Assisted-Software-Development` → OK |
+| 4 | Marketplace add + install | `✔ Successfully added marketplace: sdlc-agent-loop-marketplace`; `✔ Successfully installed plugin`; `claude plugin list` → `Version: 0.6.1`, `Status: ✔ enabled` |
+| 5 | Package from pinned ref; no `deploy` | `pip install "agent-platform @ git+…@v0.6.1"` OK; `python -c "import agent_core; agent_core.__version__"` → `0.6.1`; `agent-cli --help` exit 0; `grep -w deploy` on the help → absent |
+| 6 | `onboard-repo` no-checkout | `agent-cli onboard-repo --repo-url https://github.com/benjaminp/six --scan-root .` → **exit 0**, printed `{"repo_url": …, "files": 6, "edges": 3, "endpoints": 0, "entities": 23, "docs_bridge": {…}}` — **the criterion unit R2 could not meet** |
+| 7 | `change-impact` run end-to-end | in the container: `git clone six` + trivial diff; `generate_map_file(...)` → `codebase-map.json`; `agent-cli context --local --output impact-context.json` → exit 0; `impact-report.md` written (deterministic sections from the context — no LLM in-container) |
+| 8 | Run reaches history | `agent-cli report-run --action change-impact --status succeeded …` → `AGENT_PLATFORM_RUN_ID:5b1e425a-…` (online path); `GET /api/runs` (PAT) shows that `run_id`, `deployment_model: "native"`, `initiated_by: "r4-verify@vyomgrid.test"`. Backend = host `agent-cli serve --port 8778` on a fresh SQLite DB (Alembic → `0020`) + a PAT minted via `agent_monitoring.auth.generate_api_token` seeded to org `vyomgrid` / user `r4-verify`. **Path: online ingest** (not the spool). |
+| 9 | One tag, all refs aligned | `v0.6.1` → `2fc98fe…`; `git show v0.6.1:` confirms `plugin.json`/`pyproject`/`__version__` `0.6.1`; SKILL/README refs `@v0.6.1`; marketplace `marketplace.json` `ref v0.6.1` + `sha 2fc98fe…` (pushed `c4a1323`) |
+| 10 | Both Status lines flipped | `phase-b/16` `partial` → `built`; `phase-b/18` `decisions-closed` → `built`; `scripts/spec_status_rollup.py --check` → exit 0 |
+| 11 | `unit-catalog.md` reconciled | R2 + R4 open-unit sections collapsed to a pointer; both added to the built-units history table; "In flight — Mode B" now empty; Spec-mapping rows repointed to `built` |
+| 12 | Ledgers + map updated | `deployment.md` + this entry; `map/05-surface-map.md` has no `deploy` row, has `doctor` + `onboard-repo`; `map/02-module-graph.md` has `codebase_map_project.py` (both already done in tasks/02) |
+| 13 | Suite green | `uv run pytest` → **152 passed** after the bump; the only Python change is the `__version__` string |
+
+### Test baseline
+`uv run pytest` — **152 passed** before the first edit, after the version bump. No new tests (K7).
+
+### Files touched
+`claude_plugin/.claude-plugin/plugin.json`, `pyproject.toml`, `agent_core/__init__.py`, `uv.lock`,
+5× `claude_plugin/skills/*/SKILL.md`, `claude_plugin/README.md`, `cloud_deployment/README.md`,
+`docs/roadmap/unit-catalog.md`, `docs/status/plugin-packaging.md`, `docs/status/deployment.md`,
+`docs/constitution/specs/phase-b/16-*/spec-plan.md` (Status), `docs/constitution/specs/phase-b/18-*/spec-plan.md`
+(Status), and the rollup-generated files (`specs/README.md`, `not-built.md`, `CLAUDE.md` §8, this log's index).
+New tag `v0.6.1` (→ `2fc98fe`). Marketplace repo `../sdlc-agent-loop-marketplace/` — `marketplace.json`,
+pushed `c4a1323`. Verification artefacts (untracked, not shipped): `scratchpad/Dockerfile.r2`,
+`scratchpad/verify.sh`, `scratchpad/seed_pat.py`, `scratchpad/mp/`.
+
+### Not verified / caveats
+- **The in-container `change-impact` report is deterministic-only** — `agent-cli context` produced
+  the real context JSON, but the Markdown report was assembled by a small script from that context,
+  not by an LLM session (a headless container has no Claude Code session to do the native reasoning
+  the SKILL describes). The *deterministic* half (context gathering, blast-radius score, run ingest)
+  is fully exercised; the LLM-narration half is exercised by the existing test suite, not here.
+- **Backend was a local `agent-cli serve`, not `app.vyomgrid.com`** (same as R2). The online-ingest
+  code path is identical; only the host differs.
+
+### Where the next session starts
+Nothing in this spec. Both **R4** and **R2** are `built`. The named follow-on from ADR 0056 §4 —
+getting the composite Action's `.github/workflows/change-impact.yml` into a connected org's repo
+(GitHub App or documented paste) — is a new unit, not yet specced. Branch
+`spec/phase-b-18-onboarding-is-job-a-only` (`ead3f02`, `2fc98fe`) is pushed and ready to merge.

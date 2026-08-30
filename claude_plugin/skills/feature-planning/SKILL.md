@@ -19,7 +19,7 @@ reasoning for the actual planning — no nested `claude` CLI subprocess call.
   `constitution/product/product-rules.md` must exist (`uv run agent-cli onboard-repo --repo-url
   <url>` if not).
 - `agent-cli` must be installed from the pinned release ref (**not** an editable checkout):
-  `pip install "agent-platform @ git+https://github.com/Mikhil1990/AI-Assisted-Software-Development@v0.6.0"`.
+  `pip install "agent-platform @ git+https://github.com/Mikhil1990/AI-Assisted-Software-Development@v0.6.1"`.
   See [the plugin README § Prerequisites](../../README.md#prerequisites) for the full list
   (`codebase-memory-mcp`, `AGENT_PLATFORM_API_URL` / `_PAT`, an onboarded repo);
   `agent-cli doctor` checks them. `agent-cli plan-context` does no LLM/network call — only
