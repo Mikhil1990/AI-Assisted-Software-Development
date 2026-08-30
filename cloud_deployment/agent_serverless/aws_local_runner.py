@@ -12,8 +12,13 @@ import hashlib
 import hmac
 import json
 import os
+import sys
+import tempfile
+from pathlib import Path
 
 from agent_serverless.adapters import aws_lambda
+
+ADO_AUTH_HEADER = "Basic bW9jay11c2VyOm1vY2stcGFzcw=="
 
 
 def _make_event(body_bytes: bytes, signature: str) -> dict:
@@ -23,6 +28,61 @@ def _make_event(body_bytes: bytes, signature: str) -> dict:
         "isBase64Encoded": False,
         "requestContext": {"http": {"method": "POST"}},
     }
+
+
+def _write_demo_registry() -> str:
+    path = Path(tempfile.mkdtemp()) / "tenants.json"
+    path.write_text(
+        json.dumps({"tenants": [{"tenant_id": "tenant-demo", "ado_organization": "your-org", "ado_project": "eShop"}]}),
+        encoding="utf-8",
+    )
+    return str(path)
+
+
+def _ado_payload(new_state: str) -> bytes:
+    return json.dumps(
+        {
+            "eventType": "workitem.updated",
+            "resource": {
+                "workItemId": 412,
+                "fields": {"System.State": {"oldValue": "Doing", "newValue": new_state}},
+                "revision": {"fields": {"System.TeamProject": "eShop"}},
+            },
+        }
+    ).encode("utf-8")
+
+
+def simulate_ado_webhook():
+    print("==================================================")
+    print("     AWS LAMBDA ADO ROUTE LOCAL SIMULATOR         ")
+    print("==================================================")
+
+    os.environ["ADO_WEBHOOK_AUTH_HEADER"] = ADO_AUTH_HEADER
+    os.environ["TENANT_REGISTRY_PATH"] = _write_demo_registry()
+    aws_lambda._ado_handler = None  # re-read env
+
+    def invoke(body: bytes, authorization: str):
+        event = {
+            "rawPath": "/ado-webhook",
+            "headers": {"authorization": authorization},
+            "body": body.decode("utf-8"),
+            "isBase64Encoded": False,
+            "requestContext": {"http": {"method": "POST", "path": "/ado-webhook"}},
+        }
+        response = aws_lambda.handler(event, context=None)
+        return response["statusCode"], json.loads(response["body"])
+
+    print("Simulating ADO event -> 'Ready for Spec' (trigger)")
+    status, result = invoke(_ado_payload("Ready for Spec"), ADO_AUTH_HEADER)
+    print(f"Response ({status}):\n{json.dumps(result, indent=2)}\n")
+
+    print("Simulating ADO event -> 'Doing' (non-trigger, ignored)")
+    status, result = invoke(_ado_payload("Doing"), ADO_AUTH_HEADER)
+    print(f"Response ({status}):\n{json.dumps(result, indent=2)}\n")
+
+    print("Testing authorization rejection with an invalid header...")
+    status, result = invoke(_ado_payload("Ready for Spec"), "Basic invalid")
+    print(f"Response ({status}, expected 401):\n{json.dumps(result, indent=2)}")
 
 
 def simulate_webhook():
@@ -76,4 +136,7 @@ def simulate_webhook():
 
 
 if __name__ == "__main__":
-    simulate_webhook()
+    if len(sys.argv) > 1 and sys.argv[1] == "ado":
+        simulate_ado_webhook()
+    else:
+        simulate_webhook()

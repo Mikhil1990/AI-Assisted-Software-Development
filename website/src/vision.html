@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Vision — VyomGrid</title>
-  <meta name="description" content="The VyomGrid thesis: software delivery is a dependency graph of persona-owned decisions, not an approval inbox. Staleness propagation, the join to code, agents draft and humans ratify." />
+  <meta name="description" content="The VyomGrid thesis: delivery is a graph of persona-owned decisions. After the code, cloud ops proposes and never applies. On the phone, documents move — code does not." />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -102,6 +102,30 @@
       </div>
     </section>
 
+    <!-- AFTER THE CODE + PHONE -->
+    <section class="section">
+      <div class="section-head reveal">
+        <p class="eyebrow">The other half</p>
+        <h2>Built is not live.<br />The phone is not an IDE.</h2>
+        <p class="section-sub">
+          The same graph covers getting a feature deployed — and letting people decide
+          from wherever they are, without touching source.
+        </p>
+      </div>
+      <div class="card-grid three">
+        <div class="card feature reveal">
+          <span class="card-tag">Cloud ops</span>
+          <h3>Propose. Never apply.</h3>
+          <p>Infrastructure and DevOps draft the plan and the exact commands. SRE names the problem and stops. Agents never mutate the cloud — your IAM and an SRE/Ops human are the write gate. Azure, GCP, and AWS.</p>
+        </div>
+        <div class="card feature reveal delay-1">
+          <span class="card-tag">Phone</span>
+          <h3>Docs move. Code does not.</h3>
+          <p>Stakeholders ratify, reject, or amend the product story from a phone. Documents update. Patches, PRs, and cloud apply stay on the desk — nothing from mobile approves code.</p>
+        </div>
+      </div>
+    </section>
+
     <!-- DEFENSIBILITY -->
     <section class="section">
       <div class="section-head reveal">
@@ -149,7 +173,7 @@
         <p class="section-sub">A vision that can't fail isn't a bet. We track these openly.</p>
       </div>
       <div class="risk-list">
-        <div class="risk reveal"><strong>Review deadlock</strong><span>Twelve personas defaulting to everyone signing everything is what killed heavyweight SDLC process. Requires a blocking-edge budget and a deadlock rule.</span></div>
+        <div class="risk reveal"><strong>Review deadlock</strong><span>Twelve personas defaulting to everyone signing everything is what killed heavyweight SDLC process. Staleness is named and routed — never auto-enforced — and roles collapse onto the people you actually have.</span></div>
         <div class="risk reveal delay-1"><strong>Documents nobody trusts</strong><span>Nobody compiles a document. The bar for agent-drafted quality is higher than for agent-drafted code.</span></div>
         <div class="risk reveal delay-2"><strong>Ceremony without leverage</strong><span>If the graph never answers a question someone actually had, it's process theater with better tooling.</span></div>
         <div class="risk reveal delay-3"><strong>The premise is wrong</strong><span>If coding-tool gains arrive at scale, the constraint moves back to code. We're watching for it.</span></div>
@@ -160,7 +184,7 @@
       <div class="cta-box reveal">
         <div class="cta-glow" aria-hidden="true"></div>
         <h2>Help us prove the bet.</h2>
-        <p>The wedge is live: six agents, one human gate. The graph grows from real usage.</p>
+        <p>The wedge is live: six agents, one human gate. Cloud ops and the phone are the destination.</p>
         <button type="button" class="btn btn-primary" data-open-modal>Request early access</button>
       </div>
     </section>

@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List
 
-from agent_core.integrations.azure_resource_query import LiveResource, query_live_resources
+from agent_core.integrations.cloud_query import LiveResource, query_live_resources
 from agent_core.models.tenant import TenantEnvironment
 
 # resource <symbolicName> '<ResourceType>@<apiVersion>' = { ... }
@@ -97,6 +97,43 @@ def run_template_parsing(repo_root: Path) -> InfraAuditReport:
         resources.extend(_parse_bicep_resources(bicep_file, repo_root))
     resources.sort(key=lambda r: (r.file, r.symbolic_name))
     return InfraAuditReport(resources=resources, fingerprint=_fingerprint(resources))
+
+
+@dataclass(frozen=True)
+class InventoryReport:
+    """A live read of a cloud account's resources (spec phase-b/21 unit R6), normalized to
+    the same `LiveResource` shape drift uses, plus a fingerprint over the set. Cloud-agnostic
+    — `query_live_resources` dispatches on `tenant_env.cloud_provider`. Unlike
+    `run_live_drift_check` this compares against nothing; it is the raw inventory the
+    Infrastructure agent narrates and `--question` is answered from."""
+
+    resources: List[LiveResource] = field(default_factory=list)
+    fingerprint: str = ""
+
+
+def _fingerprint_inventory(resources: List[LiveResource]) -> str:
+    payload = json.dumps(
+        sorted(
+            (
+                {"resource_type": r.resource_type, "symbolic_name": r.symbolic_name}
+                for r in resources
+            ),
+            key=lambda d: (d["resource_type"], d["symbolic_name"]),
+        ),
+        sort_keys=True,
+    )
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def run_live_inventory(tenant_env: TenantEnvironment) -> InventoryReport:
+    """Read-only live inventory of a tenant's cloud account, any of Azure / AWS / GCP
+    (`cloud_query.query_live_resources` dispatch). Makes exactly one `list` call per the
+    adapter; never writes. Raises the adapter's named `ValueError` / `ImportError` for a
+    missing binding, unresolved credential, or an uninstalled SDK extra."""
+    resources = sorted(
+        query_live_resources(tenant_env), key=lambda r: (r.resource_type, r.symbolic_name)
+    )
+    return InventoryReport(resources=resources, fingerprint=_fingerprint_inventory(resources))
 
 
 @dataclass(frozen=True)

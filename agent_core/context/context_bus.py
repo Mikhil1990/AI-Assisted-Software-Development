@@ -141,6 +141,25 @@ class ContextBus(BaseModel):
     feature_build: Optional[FeatureBuildResult] = None
     metadata: Dict[str, Any] = Field(default_factory=dict)
 
+    # Track C (specs phase-b/21–25, ADR 0061) — read-only cloud / pipeline / reliability
+    # signals for the Infrastructure, DevOps and SRE agents. All Optional / empty by
+    # default; a `None`/`[]` means "not gathered" (no cloud connected, no CI system, etc.),
+    # never an error (VD3 of phase-b/25). Structured lists only — an agent never sees raw
+    # cloud API JSON (the InfraDigestAgent grounding rule, carried forward). Documented in
+    # docs/constitution/product/map/04-data-contracts.md § ContextBus.
+    infra_inventory: List[Dict[str, Any]] = Field(default_factory=list)
+    infra_drift: Optional[Dict[str, Any]] = None
+    infra_question: Optional[str] = None
+    # unit R7 (phase-b/22): a config-change intent for InfrastructureAgent.propose_change,
+    # and whether the target resource is IaC-declared (drives iac_patch / draft PR, VD3).
+    infra_change_intent: Optional[str] = None
+    infra_iac_declared: bool = False
+    infra_change_proposal: Optional[Dict[str, Any]] = None
+    pipelines: List[Dict[str, Any]] = Field(default_factory=list)
+    pipeline_runs: List[Dict[str, Any]] = Field(default_factory=list)
+    pipeline_question: Optional[str] = None
+    sre_signal_bundle: Optional[Dict[str, Any]] = None
+
     # phase-b/11 (P6, ADR 0046): LLM usage totals accumulated across every agent that
     # calls an LLM in a run, plus the effective-prompt hash of the run's primary agent.
     # All Optional — `None` means "not captured" (legacy engine, native, or no LLM call),

@@ -1,8 +1,7 @@
 import json
 import sys
+import time
 from pathlib import Path
-
-import pytest
 
 # `cloud_deployment` is a separate uv-managed package (its own pyproject.toml, not part of
 # the main dev install — see cloud_deployment/README.md) whose `agent_serverless` module
@@ -14,7 +13,6 @@ from agent_serverless.adapters import ado_boards_webhook as webhook_module  # no
 from agent_serverless.adapters.ado_boards_webhook import AdoBoardsWebhookHandler  # noqa: E402
 
 from agent_core.models.tenant import TenantConfig  # noqa: E402
-from agent_core.models.ticket import Ticket  # noqa: E402
 from agent_core.tenant_registry import TenantRegistry  # noqa: E402
 
 SECRET = "Basic bW9jay11c2VyOm1vY2stcGFzcw=="
@@ -45,38 +43,19 @@ def _payload(new_state="Ready for Spec", event_type="workitem.updated", work_ite
     ).encode("utf-8")
 
 
-def _handler(monkeypatch, ticket=None, enqueue_calls=None):
-    if ticket is not None:
-        monkeypatch.setattr(webhook_module, "get_ticket", lambda *a, **k: ticket)
+def _handler(monkeypatch, enqueue_calls=None):
     if enqueue_calls is not None:
 
-        def fake_enqueue_job(action, argv, org_id=None, **kwargs):
+        def fake_enqueue_webhook_job(action, argv, *, org_id):
             enqueue_calls.append({"action": action, "argv": argv, "org_id": org_id})
             return "job-123"
 
-        import agent_core.orchestrator as orchestrator_module
-
-        monkeypatch.setattr(orchestrator_module, "enqueue_job", fake_enqueue_job)
+        monkeypatch.setattr(webhook_module, "enqueue_webhook_job", fake_enqueue_webhook_job)
     return AdoBoardsWebhookHandler(webhook_secret=SECRET, tenant_registry=_registry())
 
 
-def _ticket(body="Finance needs a CSV export.", acceptance_criteria=None):
-    return Ticket(
-        id="412",
-        key="412",
-        title="Add CSV export",
-        body=body,
-        acceptance_criteria=acceptance_criteria or [],
-        labels=[],
-        url="https://dev.azure.com/your-org/eShop/_workitems/edit/412",
-        provider="ado",
-        raw={},
-    )
-
-
-def test_invalid_signature_rejected_before_parsing(monkeypatch):
+def test_invalid_signature_rejected_before_enqueue(monkeypatch):
     calls = []
-    monkeypatch.setattr(webhook_module, "get_ticket", lambda *a, **k: (_ for _ in ()).throw(AssertionError("body was parsed")))
     handler = _handler(monkeypatch, enqueue_calls=calls)
 
     result = handler.handle_request(_payload(), "Basic invalid")
@@ -88,7 +67,7 @@ def test_invalid_signature_rejected_before_parsing(monkeypatch):
 
 def test_non_trigger_event_ignored(monkeypatch):
     calls = []
-    handler = _handler(monkeypatch, ticket=_ticket(), enqueue_calls=calls)
+    handler = _handler(monkeypatch, enqueue_calls=calls)
 
     result = handler.handle_request(_payload(new_state="Doing"), SECRET)
 
@@ -96,46 +75,72 @@ def test_non_trigger_event_ignored(monkeypatch):
     assert calls == []
 
 
-def test_trigger_transition_enqueues_exactly_one_job(monkeypatch):
+def test_trigger_transition_enqueues_reference_only(monkeypatch):
     calls = []
-    handler = _handler(monkeypatch, ticket=_ticket(), enqueue_calls=calls)
+    handler = _handler(monkeypatch, enqueue_calls=calls)
 
     result = handler.handle_request(_payload(new_state="Ready for Spec"), SECRET)
 
     assert result["status"] == "success"
     assert len(calls) == 1
-    assert calls[0]["action"] == "plan"
-    assert calls[0]["org_id"] == "tenant-demo"
+    call = calls[0]
+    assert call["action"] == "plan"
+    assert call["org_id"] == "tenant-demo"
+    assert "--from-ticket" in call["argv"]
+    assert call["argv"][call["argv"].index("--ticket-key") + 1] == "412"
+    assert call["argv"][call["argv"].index("--ado-project") + 1] == "eShop"
+    # The ticket body is never fetched or embedded in the request path.
+    assert "--request" not in call["argv"]
 
 
-def test_thin_ticket_still_enqueues_with_low_confidence_signal(monkeypatch):
+def test_get_ticket_is_never_called_in_the_request_path(monkeypatch):
+    import agent_core.integrations.ado_boards as ado_boards
+
+    monkeypatch.setattr(
+        ado_boards,
+        "get_ticket",
+        lambda *a, **k: (_ for _ in ()).throw(AssertionError("get_ticket ran in the request path")),
+    )
     calls = []
-    handler = _handler(monkeypatch, ticket=_ticket(body="", acceptance_criteria=[]), enqueue_calls=calls)
+    handler = _handler(monkeypatch, enqueue_calls=calls)
 
     result = handler.handle_request(_payload(), SECRET)
 
     assert result["status"] == "success"
-    assert result["details"]["is_thin"] is True
     assert len(calls) == 1
-    request_text = calls[0]["argv"][calls[0]["argv"].index("--request") + 1]
-    assert "low-confidence" in request_text
+
+
+def test_returns_fast_when_get_ticket_would_hang(monkeypatch):
+    import agent_core.integrations.ado_boards as ado_boards
+
+    monkeypatch.setattr(ado_boards, "get_ticket", lambda *a, **k: time.sleep(30))
+    handler = _handler(monkeypatch, enqueue_calls=[])
+
+    start = time.monotonic()
+    result = handler.handle_request(_payload(), SECRET)
+    elapsed = time.monotonic() - start
+
+    assert result["status"] == "success"
+    assert elapsed < 1.0
 
 
 def test_no_provider_specific_field_reaches_argv(monkeypatch):
     calls = []
-    handler = _handler(monkeypatch, ticket=_ticket(), enqueue_calls=calls)
+    handler = _handler(monkeypatch, enqueue_calls=calls)
 
     handler.handle_request(_payload(), SECRET)
 
-    request_text = calls[0]["argv"][calls[0]["argv"].index("--request") + 1]
-    assert "System.State" not in request_text
-    assert "System.TeamProject" not in request_text
-    assert "workItemId" not in request_text
+    argv_text = " ".join(calls[0]["argv"])
+    assert "System.State" not in argv_text
+    assert "System.TeamProject" not in argv_text
+    assert "workItemId" not in argv_text
 
 
-def test_simulator_reproduces_full_path_offline():
+def test_simulator_reproduces_full_path_offline(monkeypatch):
     from agent_serverless import local_runner
 
-    # Should run through signature validation, filtering, and tenant lookup without
-    # raising, even with no live ADO board reachable (get_ticket fails, handled gracefully).
+    monkeypatch.setattr(webhook_module, "enqueue_webhook_job", lambda *a, **k: "job-sim")
+
+    # Should run through signature validation, filtering, tenant lookup, and the enqueue
+    # call without raising, with no live ADO board reachable — no `get_ticket` in the path.
     local_runner.simulate_ado_webhook()

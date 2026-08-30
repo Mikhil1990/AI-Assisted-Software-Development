@@ -6,6 +6,8 @@ import os
 from typing import Any, Dict, Optional
 
 from agent_core.tenant_registry import TenantRegistry
+from agent_serverless.adapters._webhook_queue import WEBHOOK_FANOUT_ORG, enqueue_webhook_job
+from agent_serverless.adapters.ado_boards_webhook import AdoBoardsWebhookHandler
 
 logger = logging.getLogger("agent_serverless.azure_functions")
 
@@ -100,16 +102,14 @@ class GitHubWebhookHandler:
         # tenant from `--tenant-id` and runs `agent_core.pipeline.run_model_b_pr_pipeline`
         # (steps 4-7 of the old inline pipeline: token exchange, diff fetch, PU+CIA,
         # sticky comment) — this handler's job is signature validation, action filtering,
-        # tenant resolution, and one `enqueue_job()` call.
-        from agent_core.orchestrator import enqueue_job
-
+        # tenant resolution (in-memory), and one `enqueue_webhook_job()` call (ADR 0059).
         argv = [
             "--repo-full-name", repo_full_name,
             "--pr", str(pr_number),
             "--action", action,
             "--tenant-id", tenant_config.tenant_id,
         ]
-        job_id = enqueue_job("impact-pr", argv, org_id=tenant_config.tenant_id)
+        job_id = enqueue_webhook_job("impact-pr", argv, org_id=tenant_config.tenant_id)
 
         return {
             "status": "success",
@@ -132,59 +132,30 @@ class GitHubWebhookHandler:
 
     def _handle_push(self, event_data: Dict[str, Any]) -> Dict[str, Any]:
         """Phase D spec 06's D6 staleness policy: "re-index on webhook push, plus
-        manual — no scheduled cron." A push carries no org_id, so matching goes by
-        `remote_url` against every plausible URL form for the pushed repo
-        (`agent_monitoring.db.find_repo_connections_by_remote_url`) rather than the
-        tenant registry, which is Model B-specific and unrelated to Phase D's
-        `repo_connections` table. Every matching connection (there can be more than one,
-        e.g. the same GitHub repo connected from two orgs) gets `last_push_seen_at`
-        stamped and a reindex job enqueued — reuses the exact `onboard-repo` job shape
-        `agent_monitoring/api.py::_enqueue_reindex_job` creates, so the checklist/
-        onboarding_state persistence path (`agent_core/cli.py::cmd_onboard_repo`) doesn't
-        need to know its trigger was a webhook rather than a button."""
+        manual — no scheduled cron." A push carries no org_id, and resolving which
+        connected org(s) own the pushed repo is a `repo_connections` DB lookup — so
+        per ADR 0059 the request path does not do it. The handler enqueues exactly one
+        `reindex-push` fan-out job under `WEBHOOK_FANOUT_ORG`; `agent-cli reindex-push`
+        (the worker) does the `remote_url` match, stamps `last_push_seen_at`, and
+        enqueues the per-connection `onboard-repo` reindex jobs — the same job shape
+        `agent_monitoring/api.py::_enqueue_reindex_job` creates, so
+        `agent_core/cli.py::cmd_onboard_repo`'s persistence path never learns its
+        trigger was a webhook."""
         repo = event_data.get("repository", {})
         repo_full_name = repo.get("full_name", "")
         if not repo_full_name:
             return {"status": "error", "message": "Missing repository in push payload"}
 
-        from agent_monitoring import db as monitoring_db
-
-        candidates = [
-            f"https://github.com/{repo_full_name}",
-            f"https://github.com/{repo_full_name}.git",
-            f"git@github.com:{repo_full_name}.git",
-        ]
-        conn = monitoring_db.get_connection()
-        try:
-            matches = monitoring_db.find_repo_connections_by_remote_url(conn, candidates)
-            reindexed = []
-            for connection in matches:
-                org_id = connection["org_id"]
-                connection_id = connection["id"]
-                monitoring_db.record_repo_connection_push_seen(conn, org_id, connection_id)
-                job_id = monitoring_db.create_job(
-                    conn,
-                    org_id,
-                    action="onboard-repo",
-                    args_json=json.dumps({
-                        "argv": [
-                            "--repo-url", connection["remote_url"],
-                            "--scan-root", "src",
-                            "--org-id", org_id,
-                            "--connection-id", connection_id,
-                        ]
-                    }),
-                    initiated_by="github-webhook",
-                )
-                reindexed.append({"org_id": org_id, "repo_connection_id": connection_id, "job_id": job_id})
-        finally:
-            conn.close()
-
-        if not reindexed:
-            logger.info("Push for %s matched no connected repo_connections — nothing to reindex", repo_full_name)
-            return {"status": "ignored", "message": f"No repo_connections match '{repo_full_name}'"}
-
-        return {"status": "success", "message": f"Reindex queued for {repo_full_name}", "details": {"reindexed": reindexed}}
+        job_id = enqueue_webhook_job(
+            "reindex-push",
+            ["--repo-full-name", repo_full_name],
+            org_id=WEBHOOK_FANOUT_ORG,
+        )
+        return {
+            "status": "success",
+            "message": f"Reindex fan-out queued for {repo_full_name}",
+            "details": {"job_id": job_id},
+        }
 
 
 # --- Azure Functions v2 (Python programming model) HTTP entry point ---
@@ -214,6 +185,19 @@ def _get_azure_handler() -> GitHubWebhookHandler:
             fireworks_api_key=os.environ.get("FIREWORKS_API_KEY", ""),
         )
     return _azure_handler
+
+
+_azure_ado_handler: Optional[AdoBoardsWebhookHandler] = None
+
+
+def _get_azure_ado_handler() -> AdoBoardsWebhookHandler:
+    global _azure_ado_handler
+    if _azure_ado_handler is None:
+        auth_header = os.environ.get("ADO_WEBHOOK_AUTH_HEADER", "")
+        if not auth_header:
+            raise RuntimeError("ADO_WEBHOOK_AUTH_HEADER is required for the Azure Functions ADO Boards route")
+        _azure_ado_handler = AdoBoardsWebhookHandler(webhook_secret=auth_header)
+    return _azure_ado_handler
 
 
 def _status_code_for(result: Dict[str, Any]) -> int:
@@ -255,6 +239,35 @@ if func is not None:
             )
 
         result = handler.handle_request(body_bytes, signature)
+        return func.HttpResponse(
+            json.dumps(result),
+            status_code=_status_code_for(result),
+            mimetype="application/json",
+        )
+
+    @app.route(route="ado-webhook", methods=["POST"])
+    def ado_main(req: func.HttpRequest) -> func.HttpResponse:
+        """ADO Boards service-hook route — a second route on the same Function App
+        (ADR 0058), the same thin shim as `main` above: unwrap `(body_bytes,
+        authorization_header)`, call `AdoBoardsWebhookHandler.handle_request`, map the
+        result dict to an HTTP response. Set `ADO_WEBHOOK_AUTH_HEADER` (the full Basic
+        `Authorization` value configured on the ADO subscription) and, optionally,
+        `ADO_TRIGGER_STATE` as Function App application settings.
+        """
+        authorization = req.headers.get("Authorization", "")
+        body_bytes = req.get_body()
+
+        try:
+            handler = _get_azure_ado_handler()
+        except RuntimeError as exc:
+            logger.error("Azure Functions ADO route misconfigured: %s", exc)
+            return func.HttpResponse(
+                json.dumps({"status": "error", "message": str(exc)}),
+                status_code=500,
+                mimetype="application/json",
+            )
+
+        result = handler.handle_request(body_bytes, authorization)
         return func.HttpResponse(
             json.dumps(result),
             status_code=_status_code_for(result),

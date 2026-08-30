@@ -27,6 +27,15 @@ form is persisted in `context_snapshots` and returned by `GET /api/runs/{id}/con
 | `feature_build` | `FeatureBuildResult?` | **F6** | `cli.py` output |
 | `llm_cost_usd` / `llm_input_tokens` / `llm_output_tokens` | `float?` / `int?` / `int?` | each LLM-calling agent, via `accumulate_llm_usage(client.last_usage)` after every `call()` (phase-b/11 P6 task 02 — the four LLM-calling primaries F3/F4/F5/F6; F1/Product Understanding is deterministic and makes no LLM call) | `finish_run_record` → `runs.cost_usd` / `input_tokens` / `output_tokens` |
 | `prompt_hash` | `str?` | the run's **primary** agent, last-writer-wins — F3/F4/F5/F6 stamp `effective_prompt_hash(system_prompt, user_content)` before the call; a PR-review run (F7) inherits F3's; **not** F1. F6 re-asserts its own hash after the self-check's F3 call | `finish_run_record` → `runs.prompt_hash` |
+| `infra_inventory` | `List[Dict[str, Any]]` (`{symbolic_name, resource_type}`) | `cli.py::_cmd_infra_audit_inventory` (from `infra_audit.run_live_inventory` → `cloud_query.query_live_resources`) | **Infrastructure agent** (spec phase-b/21 R6) |
+| `infra_drift` | `Dict[str, Any]?` (`{missing: [...], undeclared: [...]}`) | `cli.py::_cmd_infra_audit_inventory` (from `run_live_drift_check`, Azure + Bicep only) | **Infrastructure agent** |
+| `infra_question` | `str?` | `cli.py` (`--question`) | **Infrastructure agent** (answered grounded only in `infra_inventory`/`infra_drift`) |
+| `infra_change_intent` | `str?` | `cli.py::cmd_infra_propose` (`--change`) | **Infrastructure agent** `propose_change` (spec phase-b/22 R7) |
+| `infra_iac_declared` | `bool` (default `False`) | `cli.py::cmd_infra_propose` (from `cloud_ops/iac.find_declaring_template`) | `propose_change` — drives whether an `iac_patch` is wanted (VD3) |
+| `infra_change_proposal` | `Dict[str, Any]?` | `propose_change` writes `ChangeProposal.to_dict()` back | `cli.py` output / `post_cloud_proposal` |
+| `pipelines` / `pipeline_runs` | `List[Dict[str, Any]]` | `cli.py` pipeline verbs (from `pipeline_query`, spec phase-b/23 R8) | **DevOps agent**, **SRE** signal collector |
+| `pipeline_question` | `str?` | `cli.py` (`--question` on `pipeline-audit`) | **DevOps agent** |
+| `sre_signal_bundle` | `Dict[str, Any]?` | `agent_core/sre_digest.collect_signals` (spec phase-b/25 R10) | **SRE agent** |
 | `metadata` | `Dict[str, Any]` | everyone | everyone — see §2 |
 
 **Rules.** New fields must have a default (old snapshots must still deserialize). Never make a
@@ -133,6 +142,16 @@ which look up the run's `tenant_id` themselves rather than taking it as a caller
 optional kwarg, both backends mirrored; `NULL` for every other type today, since
 `code_correction_patch` still acts inline via `apply_and_propose_patch` rather than through
 `enqueue_job`)
+· `urgency_raised_by` / `urgency_reason` / `urgency_raised_at` (all three added by revision
+`0022`, nullable text, [phase-b/27](../../specs/phase-b/27-queue-aging-and-urgency/spec-plan.md)
+unit S5 / [ADR 0035](../../../decisions/0035-only-human-decisions-ratify-each-persona-has-a-decision-queue.md)
+amendment — a stakeholder **other than the item's `assigned_to`** marks a pending decision
+urgent *with a written reason*; `POST /api/approvals/{id}/urgency` sets all three via
+`set_approval_urgency`, both backends mirrored. Missing reason → `400`, self-raise → `403`,
+resolved decision → `409`. There is **no** `priority` column — urgency is always another
+stakeholder + a reason. **Age is not stored**: `GET /api/approvals` derives `age_days` from
+`created_at` on read (`api._age_days`); the SPA maps it to a colour band. No LLM in this path
+([ADR 0006](../../../decisions/0006-deterministic-scoring-split-from-llm-narrative.md)))
 
 **`type='section_ratification'`** (unit D1 `tasks/02`, [ADR 0047](../../../decisions/0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md) §5,
 built 2026-08-29) — the gate that ratifies one `baseline_sections` row. **No new column, no new
@@ -146,6 +165,25 @@ Opened by `POST /api/baseline/sections/{id}/ratification`; resolved through the 
 writer of `status='ratified'`) after asserting `version` still equals `target_version` (a stale
 gate is refused with `409`, never silently ratified against the old version); reject closes the
 approval and leaves the section `observed`.
+
+**`type='cloud_change'`** (unit R7, spec phase-b/22 VD4/VD6 + [ADR 0063](../../../decisions/0063-the-sre-ops-approver-is-an-org-scoped-persona-slot-not-a-per-dossier-claim.md))
+— the Track C proposal gate. **No new `approvals` column** (the `type` set is an app constant).
+`run_id` → a `pending_approval` run created by `POST /api/cloud-proposals`; `persona = 'sre_ops'`;
+`assigned_to` resolved from `org_personas` (earliest org admin as substitute). `patch_data` carries
+`{summary, proposal: <ChangeProposal.to_dict()>, pr_url?, assignee_is_substitute, verification?}` —
+`verification` is added by `POST /api/cloud-proposals/{id}/verification` (the read-only
+`expected_check` `CheckResult`) and never resolves the gate. Approve/reject go through
+`_require_cloud_change_approver` (assigned user or any org admin — **not** the dossier-bound
+`_require_assigned_or_substitute`); approve records sanction and runs nothing (no on-approve hook,
+ADR 0057).
+
+**`org_personas`** (added by revision `0023`, unit R7 / ADR 0063) — one row per `(org_id, persona)`
+(composite PK): the org-scoped persona slot the SRE/Ops `cloud_change` approver lives in.
+`org_id` · `persona` (`'sre_ops'` in v1; a column so a later slot is a value, not a migration) ·
+`user_id` (a current member of `org_id`) · `assigned_by` · `assigned_at`. Written by
+`POST /api/orgs/{id}/personas` (admin-only; upsert, re-points pending `cloud_change` gates), read by
+`GET /api/orgs/{id}/personas`. Store helpers `set_org_persona` / `get_org_persona` /
+`list_org_personas` / `reassign_pending_cloud_change_approvals`, paired across both backends.
 
 **`dossiers`** (added by revision `0007`, phase-d/06 task 02, D5) — `id` PK · `tenant_id`
 (`NOT NULL`) · `repo_connection_id` → `repo_connections` · `pr_url` (nullable) · `status`
@@ -174,6 +212,19 @@ approval's `patch_data` (§4). Store helpers `set_persona_delegation` / `delete_
 `list_persona_delegations`, paired across both backends, re-exported from `db.py`.
 `GET /api/dossiers/{id}` surfaces it as `auto_delegations` (`{persona: {enabled_by, enabled_at,
 model_ref}}`), member-open.
+
+**`recommendations`** (added by revision `0021`, phase-b/26 unit S4 / [ADR 0037](../../../decisions/0037-persona-slots-are-admin-assigned-display-is-open-to-all.md)
+/ [ADR 0062](../../../decisions/0062-recommendations-are-their-own-record-type-never-an-approval-row.md))
+— advice any org member attaches to a **pending** `approvals` row: input, never a signature. `id` PK ·
+`approval_id` (FK-shaped, matches `approvals.id`; index `ix_recommendations_approval_id`) · `tenant_id`
+(`NOT NULL`, denormalised from the approval's org) · `author_user_id` (`NOT NULL`, `org_members.user_id`) ·
+`author_email` (nullable, display-only) · `body` (`NOT NULL`) · `created_at` (ISO8601). **Its own table,
+not an `approvals.type`** (ADR 0062 rejected alt): every gate-resolution path scans `approvals`, so a
+recommendation is kept structurally unable to close a decision — no filter to forget. `approvals.patch_data`
+and every existing route contract are untouched. Store helpers `create_recommendation` / `list_recommendations`,
+paired across both backends, re-exported from `db.py`. Surfaced by `GET｜POST /api/approvals/{id}/recommendations`
+and as `recommendations` (`{approval_id: [...]}`) on `GET /api/dossiers/{id}`, member-open. A `POST` against
+a non-`pending` approval is `409`.
 
 **`baseline_sections`** (added by revision `0017`, unit D1 / [ADR 0047](../../../decisions/0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md))
 — the Baseline Object as one versioned row per arc42 section a *built* agent derives for a repo

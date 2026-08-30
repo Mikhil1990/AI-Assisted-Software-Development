@@ -67,6 +67,158 @@ def post_run(body: dict, *, api_url: str, pat: str, timeout: float = 10.0) -> st
     return str(run_id)
 
 
+def post_job(body: dict, *, api_url: str, pat: str, timeout: float = 10.0) -> str:
+    """POST `body` (`{"action", "argv"}`) as JSON to `{api_url}/api/jobs` with
+    `Authorization: Bearer {pat}` — the enqueue path for a webhook catcher running
+    standalone in a customer's cloud (unit R1 / ADR 0060).
+
+    The org is the PAT's org, never named in the body (`JobCreateRequest` has no
+    `org_id`/`tenant_id` field by design). Returns the queued job's `job_id` string on
+    `200`. Raises `HostedClientError` on anything else, with the server's `detail` when
+    present. No retry here — a webhook delivery the sender will re-attempt is the retry
+    mechanism, same reasoning as `post_run`.
+    """
+    url = api_url.rstrip("/") + "/api/jobs"
+    data = json.dumps(body).encode("utf-8")
+    request = urllib.request.Request(
+        url,
+        data=data,
+        method="POST",
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {pat}",
+        },
+    )
+
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            status = response.getcode()
+            payload = response.read().decode("utf-8")
+    except urllib.error.HTTPError as exc:
+        detail = _detail_from(exc.read())
+        raise HostedClientError(
+            f"{exc.code} {exc.reason}" + (f": {detail}" if detail else "")
+        ) from exc
+    except urllib.error.URLError as exc:
+        raise HostedClientError(f"could not reach {url}: {exc.reason}") from exc
+    except TimeoutError as exc:
+        raise HostedClientError(f"timed out posting to {url}") from exc
+
+    if status not in (200, 201):
+        detail = _detail_from(payload.encode("utf-8"))
+        raise HostedClientError(
+            f"unexpected status {status}" + (f": {detail}" if detail else "")
+        )
+
+    try:
+        job_id = json.loads(payload)["job_id"]
+    except (ValueError, KeyError, TypeError) as exc:
+        raise HostedClientError(f"response had no job_id: {payload[:200]!r}") from exc
+    return str(job_id)
+
+
+def post_cloud_proposal(body: dict, *, api_url: str, pat: str, timeout: float = 10.0) -> str:
+    """POST a Track C `ChangeProposal` to `{api_url}/api/cloud-proposals` with a bearer PAT
+    (unit R7, spec phase-b/22 VD5 / ADR 0063 §5). The hosted side creates one
+    `cloud_change` approval assigned to the org's SRE/Ops slot and stores the proposal —
+    it never executes a `commands[]` entry (ADR 0057).
+
+    Returns the `proposal_id` string on `201`. Raises `HostedClientError` on anything else;
+    the caller (`agent-cli infra-propose`) spools and exits 0, same discipline as
+    `report-run`.
+    """
+    url = api_url.rstrip("/") + "/api/cloud-proposals"
+    data = json.dumps(body).encode("utf-8")
+    request = urllib.request.Request(
+        url,
+        data=data,
+        method="POST",
+        headers={"Content-Type": "application/json", "Authorization": f"Bearer {pat}"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            status = response.getcode()
+            payload = response.read().decode("utf-8")
+    except urllib.error.HTTPError as exc:
+        detail = _detail_from(exc.read())
+        raise HostedClientError(
+            f"{exc.code} {exc.reason}" + (f": {detail}" if detail else "")
+        ) from exc
+    except urllib.error.URLError as exc:
+        raise HostedClientError(f"could not reach {url}: {exc.reason}") from exc
+    except TimeoutError as exc:
+        raise HostedClientError(f"timed out posting to {url}") from exc
+
+    if status != 201:
+        detail = _detail_from(payload.encode("utf-8"))
+        raise HostedClientError(
+            f"unexpected status {status}" + (f": {detail}" if detail else "")
+        )
+    try:
+        proposal_id = json.loads(payload)["proposal_id"]
+    except (ValueError, KeyError, TypeError) as exc:
+        raise HostedClientError(f"201 response had no proposal_id: {payload[:200]!r}") from exc
+    return str(proposal_id)
+
+
+def get_cloud_proposal(
+    proposal_id: str, *, api_url: str, pat: str, timeout: float = 10.0
+) -> dict:
+    """GET `{api_url}/api/approvals/{proposal_id}` — the proposal + its gate, for
+    `agent-cli infra-verify` (unit R7 tasks/02). Raises `HostedClientError` on any
+    non-200."""
+    url = api_url.rstrip("/") + "/api/approvals/" + urllib.parse.quote(proposal_id)
+    request = urllib.request.Request(
+        url, method="GET", headers={"Authorization": f"Bearer {pat}"}
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            payload = response.read().decode("utf-8")
+    except urllib.error.HTTPError as exc:
+        detail = _detail_from(exc.read())
+        raise HostedClientError(
+            f"{exc.code} {exc.reason}" + (f": {detail}" if detail else "")
+        ) from exc
+    except urllib.error.URLError as exc:
+        raise HostedClientError(f"could not reach {url}: {exc.reason}") from exc
+    try:
+        return json.loads(payload)
+    except ValueError as exc:
+        raise HostedClientError(f"response was not JSON: {payload[:200]!r}") from exc
+
+
+def post_cloud_verification(
+    proposal_id: str, body: dict, *, api_url: str, pat: str, timeout: float = 10.0
+) -> None:
+    """POST a `CheckResult` to `{api_url}/api/cloud-proposals/{proposal_id}/verification`
+    (unit R7 tasks/02) — the read-only `expected_check` outcome, posted onto the gate
+    after a human applies the commands. Raises `HostedClientError` on any non-200."""
+    url = (
+        api_url.rstrip("/")
+        + "/api/cloud-proposals/"
+        + urllib.parse.quote(proposal_id)
+        + "/verification"
+    )
+    data = json.dumps(body).encode("utf-8")
+    request = urllib.request.Request(
+        url,
+        data=data,
+        method="POST",
+        headers={"Content-Type": "application/json", "Authorization": f"Bearer {pat}"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            if response.getcode() not in (200, 201):
+                raise HostedClientError(f"unexpected status {response.getcode()}")
+    except urllib.error.HTTPError as exc:
+        detail = _detail_from(exc.read())
+        raise HostedClientError(
+            f"{exc.code} {exc.reason}" + (f": {detail}" if detail else "")
+        ) from exc
+    except urllib.error.URLError as exc:
+        raise HostedClientError(f"could not reach {url}: {exc.reason}") from exc
+
+
 def post_baseline_section(body: dict, *, api_url: str, pat: str, timeout: float = 10.0) -> dict:
     """POST `body` as JSON to `{api_url}/api/baseline/sections` with a bearer PAT
     (unit D1, ADR 0047 — sibling of `post_run`).

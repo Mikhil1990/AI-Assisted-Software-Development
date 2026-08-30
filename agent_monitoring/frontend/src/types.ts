@@ -70,6 +70,13 @@ export interface Approval {
   // owns the gate, and the user it is assigned to (denormalised from claims_json).
   persona?: string | null;
   assigned_to?: string | null;
+  // Queue aging + urgency (phase-b/27 / unit S5, ADR 0035 amendment). `age_days` is
+  // derived from `created_at` on read (no stored column); the SPA maps it to a colour
+  // band. Urgency is raised by a stakeholder other than the assignee, with a reason.
+  age_days?: number;
+  urgency_raised_by?: string | null;
+  urgency_reason?: string | null;
+  urgency_raised_at?: string | null;
 }
 
 export interface PipelineStage {
@@ -213,9 +220,22 @@ export interface Dossier {
   // phase-b/17 (unit S6, ADR 0053): persona slots turned to auto for this feature by an
   // admin. Member-open (read); only an admin mutates it.
   auto_delegations: Record<string, AutoDelegation>;
+  // unit S4 (ADR 0037 / ADR 0062): recommendations attached to each gate, keyed by
+  // approval id. Advice from anyone in the org — never a signature, never satisfies a gate.
+  recommendations: Record<string, Recommendation[]>;
   opened_at: string;
   closed_at: string | null;
   job_id?: string;
+}
+
+export interface Recommendation {
+  id: string;
+  approval_id: string;
+  tenant_id: string;
+  author_user_id: string;
+  author_email: string | null;
+  body: string;
+  created_at: string;
 }
 
 export interface AutoDelegation {

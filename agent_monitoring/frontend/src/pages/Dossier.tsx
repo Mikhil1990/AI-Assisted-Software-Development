@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { CheckCircle2, CircleDashed, CircleEllipsis, Loader } from "lucide-react";
 import {
+  addRecommendation,
   approveApproval,
   assignDossierPersona,
   clearAutoDelegation,
@@ -16,7 +17,14 @@ import Loading from "../components/Loading";
 import { PageHeader } from "../components/ui";
 import { formatDateTime } from "../format";
 import { useIdentity } from "../identity";
-import type { Approval, AutoDecisionPayload, Dossier, DossierSectionStatus, OrgMember } from "../types";
+import type {
+  Approval,
+  AutoDecisionPayload,
+  Dossier,
+  DossierSectionStatus,
+  OrgMember,
+  Recommendation,
+} from "../types";
 
 // phase-b/17 (unit S6, ADR 0053 §3): auto coverage is available only for the three
 // approvals-backed persona gates. Mirrors the backend `COVERED_AUTO_PERSONAS`.
@@ -104,6 +112,76 @@ function resolverLabel(a: Approval, membersById: Map<string, OrgMember>): string
   const name = memberName(who, a.resolved_by);
   const isSubstitute = who?.role === "admin" && a.resolved_by !== a.assigned_to;
   return `Resolved by ${name}${isSubstitute ? " (substitute)" : ""}`;
+}
+
+// unit S4 (ADR 0037 / ADR 0062): recommendations are advice on a pending decision — from
+// anyone in the org, never a signature. Rendered as a distinct block (not a sign-off
+// line), and the gate stays `pending` no matter how many are attached: the resolution
+// path never reads them.
+function RecommendationsBlock({
+  gate,
+  recommendations,
+  membersById,
+  onAction,
+}: {
+  gate: Approval;
+  recommendations: Recommendation[];
+  membersById: Map<string, OrgMember>;
+  onAction: () => void;
+}) {
+  const [draft, setDraft] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const canRecommend = gate.status === "pending";
+
+  async function handleAdd() {
+    if (!draft.trim()) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await addRecommendation(gate.id, draft.trim());
+      setDraft("");
+      onAction();
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="dossier-recommendations" style={{ marginTop: 8, paddingLeft: 8, borderLeft: "2px solid var(--border)" }}>
+      {recommendations.map((r) => (
+        <div key={r.id} className="settings-row" style={{ alignItems: "baseline" }}>
+          <span className="hint">💬 Recommendation</span>
+          <span className="hint">
+            {memberName(membersById.get(r.author_user_id), r.author_email || r.author_user_id)} ·{" "}
+            {formatDateTime(r.created_at)}
+          </span>
+          <span style={{ fontStyle: "italic" }}>{r.body}</span>
+        </div>
+      ))}
+      {recommendations.length === 0 && (
+        <div className="hint">No recommendations yet.</div>
+      )}
+      {canRecommend && (
+        <div className="settings-row">
+          <input
+            className="input"
+            type="text"
+            placeholder="Add a recommendation (advice, not a sign-off)"
+            value={draft}
+            disabled={busy}
+            onChange={(e) => setDraft(e.target.value)}
+          />
+          <button className="btn" disabled={busy || !draft.trim()} onClick={handleAdd}>
+            Add recommendation
+          </button>
+        </div>
+      )}
+      {error && <div className="error-banner">{error}</div>}
+    </div>
+  );
 }
 
 function SectionRow({
@@ -279,6 +357,15 @@ function SectionRow({
           <summary className="hint">Model recommendation</summary>
           <p className="hint" style={{ whiteSpace: "pre-wrap" }}>{autoPayload.rationale}</p>
         </details>
+      )}
+
+      {gate && (
+        <RecommendationsBlock
+          gate={gate}
+          recommendations={dossier.recommendations?.[gate.id] ?? []}
+          membersById={membersById}
+          onAction={onAction}
+        />
       )}
 
       {error && <div className="error-banner">{error}</div>}

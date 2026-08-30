@@ -4,8 +4,8 @@ import logging
 import os
 from typing import Any, Dict, Optional
 
-from agent_core.integrations.ado_boards import get_ticket
 from agent_core.tenant_registry import TenantRegistry
+from agent_serverless.adapters._webhook_queue import enqueue_webhook_job
 
 logger = logging.getLogger("agent_serverless.ado_boards_webhook")
 
@@ -78,49 +78,30 @@ class AdoBoardsWebhookHandler:
             logger.warning("No tenant configuration found for ADO project: %s", project)
             return {"status": "error", "message": "Tenant not configured"}
 
+        # 5. Enqueue the work-item *reference* only — never fetch the ticket here
+        # (ADR 0059). `agent-cli plan --from-ticket` (the worker) calls `get_ticket`,
+        # builds the request text, and carries the D5 thin signal, all out of the
+        # request path. Enqueue-only, never run Feature Planning inline (D4 / ADR 0024).
         try:
-            # 5. Fetch and normalize the ticket; carry the D5 thinness signal, do not reject.
-            ticket = get_ticket(
-                str(work_item_id),
-                organization=tenant_config.ado_organization,
-                project=project,
-            )
-
-            request_text = f"{ticket.title}\n\n{ticket.body}".strip()
-            if ticket.acceptance_criteria:
-                request_text += "\n\nAcceptance Criteria:\n" + "\n".join(
-                    f"- {item}" for item in ticket.acceptance_criteria
-                )
-            if ticket.is_thin:
-                request_text = (
-                    "[low-confidence: ticket has little description and no acceptance "
-                    "criteria — plan from what is available]\n\n" + request_text
-                )
-
-            # 6. Submit — enqueue only, never run Feature Planning inline (D4/ADR 0024).
-            from agent_core.orchestrator import enqueue_job
-
             argv = [
-                "--request", request_text,
-                "--initiated-by", "ado-boards-webhook",
-                "--ticket-key", ticket.key,
-                "--ticket-url", ticket.url,
+                "--from-ticket",
+                "--ticket-key", str(work_item_id),
                 "--ticket-provider", "ado",
+                "--ado-organization", tenant_config.ado_organization or "",
+                "--ado-project", project,
+                "--initiated-by", "ado-boards-webhook",
             ]
-            if ticket.is_thin:
-                argv.append("--ticket-thin")
-            job_id = enqueue_job("plan", argv, org_id=tenant_config.tenant_id)
+            job_id = enqueue_webhook_job("plan", argv, org_id=tenant_config.tenant_id)
 
             return {
                 "status": "success",
-                "message": f"Enqueued plan job for {ticket.key}",
+                "message": f"Enqueued plan job for work item {work_item_id}",
                 "details": {
                     "tenant_id": tenant_config.tenant_id,
-                    "ticket_key": ticket.key,
-                    "is_thin": ticket.is_thin,
+                    "work_item_id": work_item_id,
                     "job_id": job_id,
                 },
             }
         except Exception as exc:
-            logger.exception("ADO webhook processing failed for work item %s", work_item_id)
+            logger.exception("ADO webhook enqueue failed for work item %s", work_item_id)
             return {"status": "error", "message": str(exc)}

@@ -345,6 +345,20 @@ export function approveApproval(id: string): Promise<Approval> {
   return request<Approval>(`/approvals/${id}/approve`, { method: "POST" });
 }
 
+// unit S5 (ADR 0035 amendment): a stakeholder other than the item's assignee marks it
+// urgent, with a written reason. 400 if the reason is empty, 403 if the caller is the
+// assignee. Not a self-declared priority.
+export function raiseUrgency(
+  approvalId: string,
+  reason: string
+): Promise<{ approval_id: string; urgency_raised_by: string; urgency_reason: string }> {
+  return request(`/approvals/${approvalId}/urgency`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ reason }),
+  });
+}
+
 export function rejectApproval(id: string, reason: string): Promise<Approval> {
   const form = new FormData();
   form.set("reason", reason);
@@ -429,6 +443,19 @@ export function clearAutoDelegation(
   persona: string
 ): Promise<{ dossier_id: string; persona: string; disabled: true }> {
   return request(`/dossiers/${dossierId}/auto-delegations/${persona}`, { method: "DELETE" });
+}
+
+// unit S4 (ADR 0037 / ADR 0062): any org member attaches advice to a pending decision.
+// Input, never a signature — it cannot satisfy the gate.
+export function addRecommendation(
+  approvalId: string,
+  body: string
+): Promise<{ id: string; approval_id: string; author_user_id: string; body: string }> {
+  return request(`/approvals/${approvalId}/recommendations`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ body }),
+  });
 }
 
 export function ratifyDossierSection(dossierId: string, section: string): Promise<Dossier> {

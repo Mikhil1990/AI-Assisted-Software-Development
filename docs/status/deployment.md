@@ -5,23 +5,33 @@
 
 ### Entry index — newest first
 
-13 entries, 349 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+23 entries, 718 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-08-30 | [phase-b/18 (unit R4) tasks/03 — clean-container run GREEN; locked pair `v0.6.1`; **units R4 + R2](#2026-08-30-phase-b18-unit-r4-tasks03-clean-container-run-green-locked-pair-v061-units-r4-r2-built) | 352–375 |
-| 2026-08-30 | [phase-b/18 (unit R4) tasks/01 + tasks/02 built (Mode B)](#2026-08-30-phase-b18-unit-r4-tasks01-tasks02-built-mode-b) | 328–351 |
-| 2026-08-30 | [Unit R4 Mode A: onboarding is Job A only (ADR 0056); spec phase-b/18 written](#2026-08-30-unit-r4-mode-a-onboarding-is-job-a-only-adr-0056decisions0056-onboarding-is-job-a-only-the-deploy-demo-scaffolding-is-retiredmd-spec-phase-b18-written) | 284–327 |
-| 2026-08-30 | [Unit R4 scope corrected; Mode A deferred to a fresh session](#2026-08-30-unit-r4-scope-corrected-mode-a-deferred-to-a-fresh-session) | 257–283 |
-| 2026-08-30 | [Unit R2 (phase-b/16) task 03: **v0.6.0 released**; onboard half split to a new unit](#2026-08-30-unit-r2-phase-b16-task-03-v060-released-onboard-half-split-to-a-new-unit) | 224–256 |
-| 2026-08-30 | [Unit R2 (phase-b/16) Mode B: tasks 01–02 built, task 03 partial](#2026-08-30-unit-r2-phase-b16-mode-b-tasks-01-02-built-task-03-partial) | 189–223 |
-| 2026-08-30 | [Unit R2 spec written (Mode A); private org-scoped marketplace + pinned Git ref](#2026-08-30-unit-r2-spec-written-mode-a-private-org-scoped-marketplace-pinned-git-ref) | 159–188 |
-| 2026-08-29 | [phase-b/12 task 03: `app.vyomgrid.com` cut over to Auth0 (P1 complete)](#2026-08-29-phase-b12-task-03-appvyomgridcom-cut-over-to-auth0-p1-complete) | 126–158 |
-| 2026-08-29 | [(decision only) — `tenant_id="local"` history: backfill to `vyomgrid-prod`](#2026-08-29-decision-only-tenantidlocal-history-backfill-to-vyomgrid-prod) | 116–125 |
-| 2026-08-29 | [(later session) — Unit P1 task 02 built (Mode B): Auth0 provisioned, OIDC config wired](#2026-08-29-later-session-unit-p1-task-02-built-mode-b-auth0-provisioned-oidc-config-wired) | 84–115 |
-| 2026-08-29 | [(later session) — Unit P1 task 01 built (Mode B): `local` auth mode deleted](#2026-08-29-later-session-unit-p1-task-01-built-mode-b-local-auth-mode-deleted) | 66–83 |
-| 2026-08-29 | [Unit P1 spec written (Mode A); Auth0 chosen as the hosted IdP](#2026-08-29-unit-p1-spec-written-mode-a-auth0-chosen-as-the-hosted-idp) | 47–65 |
-| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 43–46 |
+| 2026-08-30 | [phase-b/22 (unit R7) tasks/01 + tasks/02 — cloud change proposals + the org-scoped SRE/Ops gate](#2026-08-30-phase-b22-unit-r7-tasks01-tasks02-cloud-change-proposals-the-org-scoped-sreops-gate-mode-b-one-mode-a-seam-adr-0063) | 732–754 |
+| 2026-08-30 | [phase-b/21 (unit R6) tasks/02 — Infrastructure agent + `infra-audit --cloud/--question` (Mode B)](#2026-08-30-phase-b21-unit-r6-tasks02-infrastructure-agent-infra-audit---cloud--question-mode-b) | 709–731 |
+| 2026-08-30 | [R7 open question closed: cloud-change proposals reuse the approvals table](#2026-08-30-r7-open-question-closed-cloud-change-proposals-reuse-the-approvals-table) | 699–708 |
+| 2026-08-30 | [phase-b/21 (unit R6) tasks/01 — read-only cloud-query foundation (Mode B)](#2026-08-30-phase-b21-unit-r6-tasks01-read-only-cloud-query-foundation-mode-b) | 668–698 |
+| 2026-08-30 | [Track C group Mode A: cloud operations is three agents (ADR 0061); specs phase-b/21–25](#2026-08-30-track-c-group-mode-a-cloud-operations-is-three-agents-adr-0061-specs-phase-b21-25) | 599–667 |
+| 2026-08-30 | [phase-b/19 (unit R1) tasks/02 — `agent-cli package-webhook` + per-cloud ADO route + hosted enque](#2026-08-30-phase-b19-unit-r1-tasks02-agent-cli-package-webhook-per-cloud-ado-route-hosted-enqueue) | 514–598 |
+| 2026-08-30 | [Model B topology decided (ADR 0060): catcher-only in the customer cloud](#2026-08-30-model-b-topology-decided-adr-0060-catcher-only-in-the-customer-cloud) | 490–513 |
+| 2026-08-30 | [Unit R3 built (spec phase-b/20); webhook request-path de-blocking (ADR 0059)](#2026-08-30-unit-r3-built-spec-phase-b20-webhook-request-path-de-blocking-adr-0059) | 463–489 |
+| 2026-08-30 | [Unit R1 Mode A + `tasks/01` (spec phase-b/19); ADR 0058](#2026-08-30-unit-r1-mode-a-tasks01-spec-phase-b19-adr-0058) | 410–462 |
+| 2026-08-30 | [R1 narrowed to the webhook receiver; cloud operations split into Track C (ADR 0057)](#2026-08-30-r1-narrowed-to-the-webhook-receiver-cloud-operations-split-into-track-c-adr-0057decisions0057-cloud-operations-is-a-read-and-propose-track-the-org-iam-is-the-write-gatemd) | 387–409 |
+| 2026-08-30 | [phase-b/18 (unit R4) tasks/03 — clean-container run GREEN; locked pair `v0.6.1`; **units R4 + R2](#2026-08-30-phase-b18-unit-r4-tasks03-clean-container-run-green-locked-pair-v061-units-r4-r2-built) | 362–386 |
+| 2026-08-30 | [phase-b/18 (unit R4) tasks/01 + tasks/02 built (Mode B)](#2026-08-30-phase-b18-unit-r4-tasks01-tasks02-built-mode-b) | 338–361 |
+| 2026-08-30 | [Unit R4 Mode A: onboarding is Job A only (ADR 0056); spec phase-b/18 written](#2026-08-30-unit-r4-mode-a-onboarding-is-job-a-only-adr-0056decisions0056-onboarding-is-job-a-only-the-deploy-demo-scaffolding-is-retiredmd-spec-phase-b18-written) | 294–337 |
+| 2026-08-30 | [Unit R4 scope corrected; Mode A deferred to a fresh session](#2026-08-30-unit-r4-scope-corrected-mode-a-deferred-to-a-fresh-session) | 267–293 |
+| 2026-08-30 | [Unit R2 (phase-b/16) task 03: **v0.6.0 released**; onboard half split to a new unit](#2026-08-30-unit-r2-phase-b16-task-03-v060-released-onboard-half-split-to-a-new-unit) | 234–266 |
+| 2026-08-30 | [Unit R2 (phase-b/16) Mode B: tasks 01–02 built, task 03 partial](#2026-08-30-unit-r2-phase-b16-mode-b-tasks-01-02-built-task-03-partial) | 199–233 |
+| 2026-08-30 | [Unit R2 spec written (Mode A); private org-scoped marketplace + pinned Git ref](#2026-08-30-unit-r2-spec-written-mode-a-private-org-scoped-marketplace-pinned-git-ref) | 169–198 |
+| 2026-08-29 | [phase-b/12 task 03: `app.vyomgrid.com` cut over to Auth0 (P1 complete)](#2026-08-29-phase-b12-task-03-appvyomgridcom-cut-over-to-auth0-p1-complete) | 136–168 |
+| 2026-08-29 | [(decision only) — `tenant_id="local"` history: backfill to `vyomgrid-prod`](#2026-08-29-decision-only-tenantidlocal-history-backfill-to-vyomgrid-prod) | 126–135 |
+| 2026-08-29 | [(later session) — Unit P1 task 02 built (Mode B): Auth0 provisioned, OIDC config wired](#2026-08-29-later-session-unit-p1-task-02-built-mode-b-auth0-provisioned-oidc-config-wired) | 94–125 |
+| 2026-08-29 | [(later session) — Unit P1 task 01 built (Mode B): `local` auth mode deleted](#2026-08-29-later-session-unit-p1-task-01-built-mode-b-local-auth-mode-deleted) | 76–93 |
+| 2026-08-29 | [Unit P1 spec written (Mode A); Auth0 chosen as the hosted IdP](#2026-08-29-unit-p1-spec-written-mode-a-auth0-chosen-as-the-hosted-idp) | 57–75 |
+| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 53–56 |
 
 <!-- END GENERATED: log-index -->
 
@@ -373,3 +383,372 @@ four-shapes table). `bootstrap_repo.py` stays as an unpackaged dev-sandbox scrip
 **Status:** unit **R4** (`phase-b/18`) and unit **R2** (`phase-b/16`) both `built`. `pytest` 152.
 Container recipe: `scratchpad/Dockerfile.r2` + `scratchpad/verify.sh`. Named follow-on (ADR 0056 §4):
 composite-Action workflow provisioning into a connected org's repo — a new unit, not yet specced.
+
+### 2026-08-30 — R1 narrowed to the webhook receiver; cloud operations split into Track C ([ADR 0057](../decisions/0057-cloud-operations-is-a-read-and-propose-track-the-org-iam-is-the-write-gate.md))
+
+Docs-lane reconciliation of the deployment units. No code.
+
+- **The cloud adapters play two roles.** *Role A* — inbound event receiver: two handler classes
+  (`GitHubWebhookHandler` for PR + push, `AdoBoardsWebhookHandler` for tickets), three trigger
+  roles, each enqueues (`impact-pr` / `onboard-repo` / `plan`). *Role B* — outbound cloud-resource
+  access (infra Q&A, config change proposals, pipeline read/re-run, new-pipeline authoring).
+- **R1 = Role A only** now: package + deploy the receiver, all clouds. Its Mode A additionally
+  owns the adapter/trigger contract table (`map/05-surface-map.md`) and correcting `map/03` R6.
+- **Role B = Track C**, units **R6–R9** (numbered in the `R` series — the `deployment` stream
+  stays one number space; kept demarcated from the Role-A units R1/R3/R5). Boundary set by ADR
+  0057: **read-only** cloud creds in the execution runtime only; agents **propose** (plan + exact
+  commands) and **never apply** a cloud mutation; org cloud IAM + an SRE/Ops approval gate are the
+  controls. **R6** (live infra Q&A, extend `phase-4/02` to GCP/AWS), **R7** (change proposals as
+  reviewable artifacts), **R8** (pipeline read + re-run proposal), **R9** (new-pipeline authoring).
+  Candidate agents Infrastructure / DevOps / SRE (SRE new). **Whole group needs its own Mode A.**
+- **R3 re-scoped:** all three handlers already enqueue (ADRs 0024/0026); the real gap is blocking
+  I/O still in the synchronous path (ADO `get_ticket`, `_handle_push` DB queries) + stale
+  "runs inline" wording in `phase-1/07` row 12 and `map/03` R6 (both corrected).
+- **Recorded:** ADR 0057; `unit-catalog.md`; `direction-wedge.md`; `map/03`; `phase-1/07` row 12;
+  CLAUDE.md §8. `pytest` not run (docs only).
+
+### 2026-08-30 — Unit R1 Mode A + `tasks/01` (spec phase-b/19); ADR 0058
+
+Combined Mode A + Mode B session for unit **R1 — deploy packaging for the webhook receiver**
+(Role A only, ADR 0057 boundary). Ends with ADR 0058, spec
+[phase-b/19](../constitution/specs/phase-b/19-webhook-receiver-packaging/spec-plan.md)
+(`tasks/01`–`03`), and `tasks/01` executed.
+
+**Decisions closed:**
+- **[ADR 0058](../decisions/0058-the-webhook-receiver-packages-as-one-function-per-cloud-with-multiple-routes.md)**
+  (product-shape) — the receiver deploys as **one function/app per cloud, exposing multiple routes**
+  (`POST /github-webhook` + `POST /ado-webhook`); the manifest carries a `routes[]` list so a later
+  Track C read-only cloud-query route is one added entry, same bundle. One-deploy-per-trigger
+  rejected.
+- **VD1** (spec, impl-shape) — bundle env schema = inbound-verification (`GITHUB_WEBHOOK_SECRET`,
+  ADO Basic header, `ADO_TRIGGER_STATE`) + tenant-resolution + job-queue-persistence; **no** GitHub
+  App key, `ADO_PAT`, LLM, or cloud credential (tightened by ADR 0059 — receiver does no outbound
+  fetch).
+- **VD2** — every cloud build resolves `agent-platform @ git+…@<locked-pair tag>` from a
+  `requirements.txt` over the org-scoped git credential (ADR 0052 §2 / ADR 0054). Already in
+  `cloud_deployment/README.md`.
+- **VD3** — bundler verb is `agent-cli package-webhook --cloud azure|gcp|aws --out <dir>` (leaves
+  `package`/`cloud`/`infra`/`bundle` free for Track C).
+- **VD4** — manifest is `cloud_deployment/webhook-bundle.json` (one JSON file, `clouds{azure,gcp,aws}`
+  + shared `routes[]`/`env[]`/`agent_platform_ref`).
+
+**`tasks/01` delivered (docs + manifest only — no `.py`):**
+- `map/05` §6.1 *Adapter / trigger contract* — a three-row table (GitHub PR → `impact-pr`; GitHub
+  push → `reindex-push` fan-out; ADO → `plan`), each with source, auth scheme, filter predicate,
+  tenant/org resolution key, job `action`, argv contract (ADR 0057 checklist item 1).
+- `map/03` R6 + `phase-1/07` *Functional Behavior* reconciled to the enqueue model (the stale
+  inline PU→CIA flow block replaced); cross-links to §6.1 added.
+- `cloud_deployment/webhook-bundle.json` + a *Packaging manifest* section in
+  `cloud_deployment/README.md` documenting every key and the additive-route (Track C seam) property.
+
+**Concurrency finding — flagged, not a blocker.** A concurrent unit **R3** session
+([ADR 0059](../decisions/0059-webhook-handlers-enqueue-payload-only-enrichment-runs-in-the-worker.md),
+spec phase-b/20) rewrote the webhook handlers under this session: a shared `enqueue_webhook_job`
+helper (`adapters/_webhook_queue.py`), ADO enqueues a work-item *reference* (`--from-ticket …`) with
+`get_ticket` moved to `cmd_plan`, and `_handle_push` enqueues one `reindex-push` fan-out job.
+`tasks/01`'s contract table rows 2–3 and VD1's tight env schema were **reconciled to that on-disk
+state**; the coupling is called out in `map/05` §6.1 and spec VD1. **If phase-b/20 is reverted,
+rows 2–3 and VD1 revert to the pre-ADR-0059 shape and must be re-reconciled.** ADR numbers did not
+collide (0058 R1, 0059 R3).
+
+**pytest:** session-start baseline **152**; end-of-session **161** — the +9 are the concurrent R3
+session's tests. `tasks/01` added zero code and zero tests.
+
+**Not done / next:** `tasks/02` (the `package-webhook` bundler + the per-cloud ADO HTTP entry point
+— none exists today) and `tasks/03` (live deploy, real cloud creds, separate session; must resolve
+the Model B queue/worker topology open question, which overlaps P7). Nothing committed (K8). Working
+tree also carries the concurrent R3 changes (`agent_core/cli.py`, the three adapters,
+`_webhook_queue.py`, phase-b/20, ADR 0059) — not this session's to commit.
+
+### 2026-08-30 — Unit R3 built (spec phase-b/20); webhook request-path de-blocking (ADR 0059)
+
+Mode A + Mode B in one session. **Unit R3 is built.** ADR 0057 had re-scoped R3 from "adapters
+don't enqueue" (already false) to "move the remaining blocking I/O out of the request path +
+reconcile the stale docs."
+
+**Decided ([ADR 0059](../decisions/0059-webhook-handlers-enqueue-payload-only-enrichment-runs-in-the-worker.md), user, 4 questions):**
+- **Shared helper** `cloud_deployment/agent_serverless/adapters/_webhook_queue.py::enqueue_webhook_job(action, argv, *, org_id)` + `WEBHOOK_FANOUT_ORG = "_webhook"` sentinel. All three handlers (and future Track C / A1 / A2) use it — not an ADO-specific patch (ADR 0057 checklist item 4).
+- **Push fan-out** → new worker command `agent-cli reindex-push --repo-full-name <owner/repo>` (`cli.py::cmd_reindex_push`). `_handle_push` enqueues one such job under the sentinel and opens no DB connection; the worker does `find_repo_connections_by_remote_url` + `record_repo_connection_push_seen` + per-connection `onboard-repo` reindex (byte-identical to `_enqueue_reindex_job`'s shape). No match → exit 0.
+- **ADO ticket fetch** → `cmd_plan` gains a `--from-ticket` branch (+ `--ado-organization`/`--ado-project`; group `required=False`, "no source" rejected in-function). `get_ticket` + the D5 thin low-confidence prefix moved from the handler into `cli._ticket_to_request_text`. The handler enqueues `plan --from-ticket --ticket-key <id> --ticket-provider ado …` — the work-item *reference*, not the body. `--request` / `--request-file` callers (Model A CI, `SchedulerLoop`) unchanged.
+- **Enrichment failure** → job `failed` with captured stderr (existing `_run_job` behavior); a hung call is bounded by the job's existing `timeout_seconds`. **No new `jobs` status.**
+
+**No seam broken:** `impact-pr` argv unchanged; the per-connection reindex job unchanged; `plan`'s existing contract preserved. No migration, no new agent, no new adapter.
+
+**Verified — `uv run pytest` 152 → 161** (K7 asked + granted: new `tests/cloud_deployment/test_github_webhook.py`, reworked `test_ado_boards_webhook.py`). Each handler: external dependency stubbed to hang 30 s → handler returns in < 1 s; enqueue recorded with payload-only argv; the hanging function never called in the request path. `cmd_reindex_push` fan-out + no-match-exit-0 unit-tested. **Not verified:** a live cloud webhook delivery end-to-end — no deployed HTTP entrypoint exists yet (unit R1 / phase-b/19 `tasks/02`).
+
+**Docs reconciled:** `phase-1/07` scope row 12 (→ ✅) + Functional Behavior + Risks; `map/03` R6; `map/05` §1 (`reindex-push`, `plan --from-ticket`), §6, §6.1; `map/01` F10/F11 + shared-fate table; `unit-catalog.md` (R3 struck, Built-units row, spec-mapping, cross-cutting gap closed); `specs/README.md` row 20; rollup regenerated. Nothing committed (K8).
+
+**Follow-up (same day, after R3 confirmed done):** verified `tasks/01`'s contract table + VD1
+against unit R3's **final** code (`phase-b/20` `built` — ADR 0059). Rows 1–3 argv contracts match
+`ado_boards_webhook.py` / `azure_functions.py._handle_push` / the PR path exactly, and are
+exercised by `tests/cloud_deployment/test_{github,ado_boards}_webhook.py` (161 passed). R3 did
+**not** add any per-cloud ADO HTTP entry point (its Status line explicitly hands that to unit R1) —
+`tasks/02` scope unchanged. Softened the "if phase-b/20 is reverted" hedges in `map/05` §6.1 and
+spec VD1 to plain "reconciled with R3". `spec_status_rollup.py --check` clean (59 specs). Still
+uncommitted.
+
+### 2026-08-30 — Model B topology decided (ADR 0060): catcher-only in the customer cloud
+
+User decision. **Only the webhook catcher runs in a customer's cloud; the job queue and the worker
+stay on the hosted platform.** The catcher enqueues by one authenticated `POST /api/jobs` (bearer
+PAT, `agent_core.hosted_client`) — no database, no queue, no worker, no cloud credential in the
+function. Rationale: minimise what the customer operates (one tiny function, three env values) and
+keep the catcher's security surface to inbound webhook verification + one scoped outbound token.
+
+**[ADR 0060](../decisions/0060-the-webhook-catcher-runs-standalone-in-the-customer-cloud-the-queue-and-worker-stay-hosted.md)** recorded. Threaded into phase-b/19:
+- **VD1 env schema** — dropped the `job-queue-persistence` group (`AGENT_MONITORING_DB_*`,
+  `SUPABASE_DB_URL`); added `hosted-enqueue` (`AGENT_PLATFORM_API_URL`, `AGENT_PLATFORM_PAT`).
+  `webhook-bundle.json` + `map/05` §6.1 + `cloud_deployment/README.md` updated.
+- **`tasks/02` gains step 0** — re-point `_webhook_queue.py::enqueue_webhook_job` from
+  `orchestrator.enqueue_job` (direct DB write, R3's seam) to `POST /api/jobs`, with a local-enqueue
+  fallback when the hosted env vars are unset (co-located case).
+- **`tasks/03`** — the queue/worker topology open question is closed; the session mints the PAT,
+  points the catcher at the hosted API, verifies the round trip. No per-customer infra.
+- Cross-org identity (`jobs.tenant_id` vs hosted `org_id`) unchanged — still unit P7's.
+
+Deliberately not chosen: queue+worker in the customer cloud (more to operate); customer-run worker
+container (middle option). Either needs a new ADR — e.g. a customer requiring source never transit
+our infra, which this path does not satisfy for the worker's read-only per-run fetch. Nothing
+committed.
+
+### 2026-08-30 — phase-b/19 (unit R1) tasks/02 — `agent-cli package-webhook` + per-cloud ADO route + hosted enqueue
+
+**Spec:** [phase-b/19](../constitution/specs/phase-b/19-webhook-receiver-packaging/spec-plan.md)
+· **Task:** `tasks/02` · **Mode B** · **Stream:** `deployment`. Spec stays `decisions-closed` —
+`tasks/03` (live per-cloud deploy, real creds) is still open.
+
+**Steps done: 0–7 (all).** Baseline `161 passed` at session start (not the `152` the task file
+recorded — it predates unit R3 landing in the same tree); `161 passed` at close, **no new tests**
+(K7). `claude plugin validate --strict` exit 0 both times. `spec_status_rollup.py --check` clean
+(59 specs).
+
+- **Step 0 — hosted enqueue (ADR 0060).** New `agent_core/hosted_client.py::post_job(body, *,
+  api_url, pat)` — `POST {api_url}/api/jobs`, bearer PAT, returns `job_id`, stdlib-only like its
+  siblings. `adapters/_webhook_queue.py::enqueue_webhook_job` now reads `AGENT_PLATFORM_API_URL` /
+  `AGENT_PLATFORM_PAT`: both set ⇒ `post_job({"action", "argv"})` (no DB, the PAT's org wins, the
+  `WEBHOOK_FANOUT_ORG` sentinel and `org_id` apply only to the fallback); unset ⇒ the existing
+  `orchestrator.enqueue_job` local write. `POST /api/jobs` body shape confirmed against
+  `agent_monitoring/api.py::JobCreateRequest` (`{action, argv}`, **no** `org_id`/`tenant_id`) and
+  its bearer-PAT/CSRF-exempt auth (`get_identity` + `_check_csrf`).
+- **Step 1 — ADO route per cloud.** `azure_functions.py`: second `@app.route(route="ado-webhook")`
+  + `_get_azure_ado_handler()` (built from `ADO_WEBHOOK_AUTH_HEADER`). `gcp_functions.py`: `main`
+  now dispatches — path ending `ado-webhook` → `_handle_ado`, else `_handle_github` (the old body,
+  unchanged). `aws_lambda.py`: `handler` dispatches on `rawPath` → `_handle_ado`. Each is the same
+  thin `(body_bytes, authorization_header) → handle_request → _status_code_for` shim as the GitHub
+  path; no forked logic. The only new import in gcp/aws is the sibling `AdoBoardsWebhookHandler` —
+  no `agent_core`/`agent_monitoring` import added (enqueue stays lazy in `_webhook_queue`).
+- **Step 2 — local runners.** `{azure,gcp,aws}_local_runner.py` each gain `simulate_ado_webhook()`
+  reached by an `ado` argv, mirroring `local_runner.py::simulate_ado_webhook`: write a temp
+  `tenants.json`, set `TENANT_REGISTRY_PATH` + `ADO_WEBHOOK_AUTH_HEADER`, drive the cloud wrapper
+  with trigger / non-trigger / bad-auth payloads.
+- **Step 3 — `agent_core/cli.py::cmd_package_webhook` + `add_parser("package-webhook")`.**
+  `--cloud {azure,gcp,aws}` (required, argparse `choices`), `--out` (required), `--ref` /
+  `--manifest` (optional). Deterministic, no LLM, no network. Locates
+  `cloud_deployment/webhook-bundle.json` from the repo layout (or `--manifest`), emits per cloud:
+  `requirements.txt` (provider SDK + the ADR 0052 pinned git ref, `agent-platform[azure]` for
+  Azure), `.env.example` (manifest `env[]` names grouped by `group`, no cloud-credential name),
+  `DEPLOY.md`; plus Azure `host.json` + `function_app.py` (re-exports the two-route `FunctionApp`)
+  + `.funcignore`; GCP `main.py` (re-exports the single dispatch entry point); AWS `build.sh` +
+  `bundle/`. Unknown `--cloud` / malformed manifest ⇒ exit 2 with a one-line error.
+- **Steps 4–5 — docs.** `map/05` §1 (new `package-webhook` row), §5 (`ADO_WEBHOOK_AUTH_HEADER`,
+  hosted-enqueue vars), §6.1 (ADO route now built, hosted-enqueue seam); `map/02` (`post_job` row
+  + `_webhook_queue` edge); `map/01` F11 + ticketing-intake note + shared-fate row; `map/03` R6;
+  `phase-1/07` Status + scope rows 5–8, 11; `cloud_deployment/README.md` (new *Building a deploy
+  bundle* section, the three per-cloud packaging blocks replaced with the verb, structure block,
+  the "no agent logic forked" paragraph brought post-ADR-0026/0058/0059).
+
+### Evaluation criteria — met and verified
+
+1. `agent-cli package-webhook --cloud azure|gcp|aws --out /tmp/wh-<c>` → exit 0; each dir has
+   `requirements.txt` (with `git+…@` ref; `[azure]` for azure), `.env.example`, `DEPLOY.md`;
+   azure also `host.json`/`function_app.py`/`.funcignore`, gcp `main.py`, aws `build.sh`+`bundle/`.
+   Verified by running all three.
+2. `agent-cli package-webhook --cloud openstack --out /tmp/x` → exit 2, `argument --cloud: invalid
+   choice: 'openstack'`.
+3. `grep -rE 'AZURE_|GOOGLE_|AWS_|ARM_' /tmp/wh-*/.env.example` → exit 1 (no match);
+   `GITHUB_WEBHOOK_SECRET` present in all three.
+4. `python agent_serverless/{azure,gcp,aws}_local_runner.py ado` each drive
+   `AdoBoardsWebhookHandler` → `{"status":"success"}` on the trigger payload (local fallback
+   enqueue), `{"status":"ignored"}` on a non-trigger, `401 {"status":"error"}` on bad auth.
+   (Azure runner needs the `azure` extra — `azure-functions` installed into the dev venv.)
+5. `grep -rn "GitHubWebhookHandler\|AdoBoardsWebhookHandler" adapters/{gcp_functions,aws_lambda}.py`
+   shows both handlers wired; `grep -n "from agent_core\|from agent_monitoring"` on those two files
+   → nothing.
+6. `claude plugin validate --strict` exit 0; `uv run pytest` → `161 passed` (baseline unchanged).
+7. `map/05` §1 has the `package-webhook` row; `cloud_deployment/README.md` § *Building a deploy
+   bundle* documents the verb.
+
+### Not verified (stated plainly)
+
+- **A live `POST /api/jobs` round trip from a deployed catcher** — `tasks/03`. The hosted path
+  (`post_job`) is exercised only by the local-fallback branch in the simulators (env vars unset);
+  no test hits the HTTP path.
+- **A real cloud deploy of any of the three bundles** — the emitted config is structurally checked
+  (`function_app.py` / `main.py` import cleanly with the package on `PYTHONPATH`) but not `func
+  publish` / `gcloud functions deploy` / `aws lambda create-function`d.
+- **`plan --from-ticket` full path** — unchanged from R3; still needs LLM creds.
+
+### Where tasks/03 picks up
+
+`tasks/03`, separate session, real Azure/GCP/AWS credentials. Run `agent-cli package-webhook` for
+each cloud, deploy the bundle, mint an `AGENT_PLATFORM_PAT` scoped to the test org, set the
+`.env.example` values, and verify a signed GitHub test webhook and an ADO service-hook delivery
+each return `200`/`202` and land a `queued` job via `POST /api/jobs`. The Model B queue/worker
+topology question is already closed (ADR 0060). Nothing committed (K8).
+
+### 2026-08-30 — Track C group Mode A: cloud operations is three agents (ADR 0061); specs phase-b/21–25
+
+Single group Mode A for **Track C / cloud operations — units R6, R7, R8, R9, and the new R10** (the
+one boundary decision pass [ADR 0057](../decisions/0057-cloud-operations-is-a-read-and-propose-track-the-org-iam-is-the-write-gate.md)
+required before any Track C code). **No code** (Mode A / N17). `uv run pytest` at session start:
+**161 passed** (the working tree carries the uncommitted phase-b/20 R3 tests) — recorded as the
+§Start here baseline in all five specs.
+
+**Decided (user, 2026-08-30) — [ADR 0061](../decisions/0061-cloud-operations-is-three-agents-two-solution-proposers-and-one-problem-finder.md):**
+
+- **Three agents, two roles.** Infrastructure + DevOps are *solution-proposers* (answer Q&A, propose
+  fixes); **SRE is a new agent, a *problem-finder*** (surfaces reliability problems, proposes no
+  remediation, feeds unit D4's §11 sign-off). Routing: infra-state Q → Infrastructure, pipeline-ops
+  Q → DevOps, grey areas either. The SRE **agent** (drafts findings) and the SRE/Ops **persona**
+  (ratifies §07/§11, approves the R7–R9 gates) coexist — the standard §6.3 pair. ADR 0061 is the
+  single seam ADR for all three agents; each still gets a `map/02` row + registry entry at build
+  time. `agent_core/agents/` grows 6 → 9.
+- **Execution model.** No proposal auto-applies. Each proposal is a change plan + literal
+  `az`/`gcloud`/`aws` (or pipeline) commands + read-only `expected_check`s. The human runs the
+  command in **the coding tool's own terminal**; the runtime captures the result and runs the
+  read-only checks to confirm. The platform only ever issues read-only cloud calls. A hosted
+  terminal pane and a multi-turn conversational endpoint for R6 are both deferred (own units).
+- **IaC-declared resources** → the Infrastructure agent proposes the template edit as a **draft PR**
+  (the existing sanctioned write path) *and* the CLI commands; click-ops resources get commands
+  only.
+- **All three pipeline systems first-class** — GitHub Actions, Azure Pipelines, AWS CodePipeline
+  (extends [ADR 0036](../decisions/0036-azure-gcp-and-aws-are-all-first-class-deployment-targets.md)
+  to CI systems). Adapter-per-system; GitHub Actions built first as the reference.
+- **Read-only credential model** — customer supplies a credential pre-scoped to a read-only role
+  (Azure Reader / AWS `ReadOnlyAccess` / GCP `roles/viewer`), documented per cloud, **and** asserted
+  by construction (list/get/describe only, grep-enforced like phase-4/02). Extends `infra_audit`'s
+  Azure boundary to all three — additive, no separate ADR (ADR 0057 already said so). Credentials
+  resolve through the existing `SecretResolver` + `TenantEnvironment` (all three clouds already
+  wired).
+
+**Implementation-shape decisions** live as Verified Decisions in each spec plan (VD1–VD5 in
+`phase-b/21`/`22`, VD1–VD4 in `23`/`25`, VD1–VD3 in `24`).
+
+**Specs written — all `decisions-closed 2026-08-30, ready to schedule`:**
+
+| Spec | Unit | Capability | tasks |
+|---|---|---|---|
+| [phase-b/21](../constitution/specs/phase-b/21-infra-live-query-all-clouds/spec-plan.md) | R6 | infra live Q&A, all 3 clouds (extends `phase-4/02`) | 01 cloud-query foundation · 02 Infrastructure agent + CLI |
+| [phase-b/22](../constitution/specs/phase-b/22-infra-change-proposals/spec-plan.md) | R7 | `ChangeProposal` artifact + SRE/Ops gate + IaC draft-PR | 01 artifact + gate · 02 `expected_check` loop + docs |
+| [phase-b/23](../constitution/specs/phase-b/23-pipeline-read-and-rerun/spec-plan.md) | R8 | DevOps agent; pipeline read + re-run proposal | 01 GitHub Actions + DevOpsAgent · 02 Azure + AWS adapters |
+| [phase-b/24](../constitution/specs/phase-b/24-new-pipeline-authoring/spec-plan.md) | R9 | `author_pipeline` → draft PR, never deploy | 01 author-pipeline |
+| [phase-b/25](../constitution/specs/phase-b/25-sre-reliability-posture/spec-plan.md) | R10 | SRE problem-finder digest; feeds D4 | 01 SRE agent + digest · 02 D4 seam + Track C grep |
+
+Dependency order: **R6 → R7 → R8 → R9**, and **R6 + R8 → R10**.
+
+**Recorded:** ADR 0061; the five spec plans + 10 task files; `specs/README.md` rows 21–25 (rollup
+regenerated — `--check` clean, 64 specs); `unit-catalog.md` Track C section rewritten (agent table →
+3 agents + R10, group "needs Mode A" → "Mode A closed", spec-mapping rows, declared-chain row, D4
+entry, cross-cutting-gaps rows); `map/03` R6 hedge repointed to ADR 0061; `direction-wedge.md` dated
+entry. `pytest` not run to change anything (Mode A).
+
+**Left for a follow-up session (stated plainly):**
+
+- **The hosted-surface choice for the R7 proposal + gate** (`POST /api/cloud-proposals` vs an
+  approvals row with `kind="cloud_change"`) — `phase-b/22` `tasks/01` raises it with the user
+  before building (K3). Recommendation recorded in the task file (the approvals `kind`).
+- **A live cloud/CI run of any Track C capability** — every spec's criteria run against stubbed SDK
+  clients; a real run needs a customer-granted read-only credential and there is no such customer
+  (phase-4/02 VD3 still holds). Not scheduled ahead of a signed org (ADR 0033 as amended).
+- **`map/03` Track C runtime-flow blocks, `map/02` agent rows, `map/05` verb rows** — added when
+  each unit is built (Mode B), per each spec's `tasks/` map-reconciliation steps.
+- **D4 itself** — unbuilt; `phase-b/25` `tasks/02` documents the §11-consumption seam only.
+- **The R5 composite-Action follow-on** (ADR 0056 §4) is unrelated to Track C and still unscheduled.
+
+### 2026-08-30 — phase-b/21 (unit R6) tasks/01 — read-only cloud-query foundation (Mode B)
+
+First Track C implementation session. `tasks/01` of
+[phase-b/21](../constitution/specs/phase-b/21-infra-live-query-all-clouds/spec-plan.md) built and
+verified — the shared read-only cloud-resource read that R7–R10 inherit. **No agent, no CLI change**
+(that is `tasks/02`).
+
+- **New:** `agent_core/integrations/cloud_query.py` (`LiveResource` + `query_live_resources`
+  dispatch on `tenant_env.cloud_provider`, lazy per-adapter imports), `aws_resource_query.py`
+  (`resourcegroupstaggingapi.get_resources`, one read call), `gcp_resource_query.py` (Cloud Asset
+  Inventory `list_assets`, one read call). Each resolves credentials only through `SecretResolver` +
+  `TenantEnvironment` and raises a named `ValueError`/`ImportError` — never a broader-credential
+  fallback.
+- **`azure_resource_query.py`** — `LiveResource` re-exported from `cloud_query` (moved so all three
+  clouds + `infra_audit` share one type); Azure impl untouched.
+- **`pyproject.toml`** — `aws-mgmt` (`boto3`) + `gcp-mgmt` (`google-cloud-asset`) extras.
+- **`tests/agent_core/test_cloud_query_readonly.py`** (K7 asked + granted) — 12 tests: the
+  read-only-by-construction grep over all three adapter files (verified real — an injected
+  `create_bucket()` fails it), dispatch routing, and the named-error paths.
+
+**Verified:** `uv run pytest` → **177 passed, 0 failed**; grep of the three adapters for mutation
+verbs → clean; adapters import with neither `boto3` nor `google-cloud-asset` in the venv (lazy).
+**Baseline drift noted:** session opened at `161 passed`; the shared tree gained another session's
+uncommitted unit-S4 work (`test_recommendations.py` +4) mid-session, so the true pre-`tasks/01`
+baseline is **165** and this session's delta is **+12** (all the new test file). Full detail:
+[phase-b-implementation-log.md](phase-b-implementation-log.md).
+
+**Next:** `phase-b/21` `tasks/02` — `InfrastructureAgent` + `agent-cli infra-audit --cloud/--question`
++ Activity digest + registry/skill/block files + `map/` rows + the README read-only-role table.
+Nothing committed (K8).
+
+### 2026-08-30 — R7 open question closed: cloud-change proposals reuse the approvals table
+
+The one open decision left by the Track C Mode A. **User's call:** the R7 `ChangeProposal` persists
+as an **`approvals` row with `kind="cloud_change"`** (proposal JSON in the payload,
+`assigned_to` = SRE/Ops), **not** a dedicated `POST /api/cloud-proposals` route/store. Reuses the
+Inbox + S2/S3 assign/substitute logic; nothing structural added. Recorded as **VD6** in
+[phase-b/22](../constitution/specs/phase-b/22-infra-change-proposals/spec-plan.md) and its
+`tasks/01` Before-you-start. No code. **Track C now has no open decisions** — R6 `tasks/02`
+onward are straight Mode B.
+
+### 2026-08-30 — phase-b/21 (unit R6) tasks/02 — Infrastructure agent + `infra-audit --cloud/--question` (Mode B)
+
+Second and final task of unit **R6**. Part of the Track C R6–R10 one-session run
+([ADR 0061](../constitution/../decisions/0061-cloud-operations-is-three-agents-two-solution-proposers-and-one-problem-finder.md)).
+
+- New `agent_core/agents/infrastructure.py::InfrastructureAgent` — narrates a read-only live cloud
+  inventory (`cloud_query.query_live_resources` dispatch, all three clouds) + Azure/Bicep drift and
+  answers a `--question` grounded only in the structured read. Composes `InfraDigestAgent` unchanged
+  for phase-4/02's scheduled drift digest. Emits no change plan, no commands (grep-enforced).
+- `infra-audit` gains `--cloud {azure,gcp,aws}` / `--question` / `--region`; `run_live_inventory`
+  in `infra_audit.py`; digest persists via `create_audit_report(kind="infra")` → Activity (no gate).
+- `ContextBus` gains 7 Optional Track C fields; `cloud_deployment/README.md` gains the § Track C
+  read-only-role table; registry/skill/block files added; `map/0{1..5}` reconciled (F20, §R12a).
+
+**Verified (stubbed — no customer cloud credential, phase-4/02 VD3):** `uv run pytest -q -rf` →
+**189 passed, 0 failed, 0 errors** (session-start baseline 177; +7 this task's acceptance file,
++5 not attributable to this additive diff — flagged, not a regression); the 8 `tasks/02` evaluation
+criteria all pass (see the implementation-log entry for the per-criterion signal);
+`claude plugin validate ./claude_plugin --strict` → ✔.
+
+**Next:** R7 (`phase-b/22`) `tasks/01` — `ChangeProposal` + `agent-cli infra-propose` + the
+`kind="cloud_change"` SRE/Ops gate. R6's Status line flips at this run's close-out. Nothing committed (K8).
+
+### 2026-08-30 — phase-b/22 (unit R7) tasks/01 + tasks/02 — cloud change proposals + the org-scoped SRE/Ops gate (Mode B; one Mode A seam → ADR 0063)
+
+Third unit of the Track C R6–R10 run. A K1 seam surfaced (the SRE/Ops approver had no org-level
+storage model — S3 is per-dossier) and was decided in place: **[ADR 0063](../decisions/0063-the-sre-ops-approver-is-an-org-scoped-persona-slot-not-a-per-dossier-claim.md)**
+— a new `org_personas` table + admin-only `POST /api/orgs/{id}/personas`, earliest org admin as
+substitute. VD7 added to `phase-b/22`.
+
+- `ChangeProposal` (`cloud_ops/proposal.py`, VD1 + `validate()`) + `InfrastructureAgent.propose_change`;
+  `agent-cli infra-propose` (read → propose → IaC check → optional **draft** PR → `post_cloud_proposal`).
+- `agent-cli infra-verify` + `cloud_ops/verify.run_expected_checks` — read-only, `pass|fail|unverified`,
+  never a silent pass.
+- Hosted: `POST /api/cloud-proposals` opens one `approvals` row `type="cloud_change"` assigned to
+  `org_personas['sre_ops']` (admin substitute); `POST /api/cloud-proposals/{id}/verification`;
+  `GET /api/approvals/{id}`. Approving the gate runs nothing (no on-approve hook, ADR 0057).
+- Migration `0023_org_personas`; `_HITL_ROWS["infrastructure"] = [11]`; HITL doc row 11;
+  `map/0{1..5}` reconciled; `blocks/infrastructure.md` + `cloud_deployment/README.md` updated.
+
+**Verified (stubbed — no customer cloud credential, phase-4/02 VD3):** `uv run pytest` **189 → 212
+passed**, 0 failed; all R7 tasks/01 + tasks/02 evaluation criteria pass (per-criterion signal in the
+implementation log); `claude plugin validate --strict` → ✔.
+
+**Next:** R8 (`phase-b/23`) — DevOps pipeline read + re-run proposal, reusing R7's `ChangeProposal`
++ gate. R6/R7 Status lines flip at the run's close-out. Nothing committed (K8).

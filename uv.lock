@@ -4,9 +4,11 @@ requires-python = ">=3.10"
 resolution-markers = [
     "python_full_version >= '3.14' and sys_platform == 'win32'",
     "python_full_version >= '3.14' and sys_platform != 'win32'",
-    "python_full_version >= '3.11' and python_full_version < '3.14' and sys_platform == 'win32'",
+    "python_full_version == '3.13.*' and sys_platform == 'win32'",
+    "python_full_version >= '3.11' and python_full_version < '3.13' and sys_platform == 'win32'",
     "python_full_version < '3.11' and sys_platform == 'win32'",
-    "python_full_version >= '3.11' and python_full_version < '3.14' and sys_platform != 'win32'",
+    "python_full_version == '3.13.*' and sys_platform != 'win32'",
+    "python_full_version >= '3.11' and python_full_version < '3.13' and sys_platform != 'win32'",
     "python_full_version < '3.11' and sys_platform != 'win32'",
 ]
 
@@ -23,6 +25,9 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
+aws-mgmt = [
+    { name = "boto3" },
+]
 aws-secrets = [
     { name = "boto3" },
 ]
@@ -37,6 +42,9 @@ azure-secrets = [
 dev = [
     { name = "httpx" },
     { name = "pytest" },
+]
+gcp-mgmt = [
+    { name = "google-cloud-asset" },
 ]
 gcp-secrets = [
     { name = "google-cloud-secret-manager" },
@@ -65,10 +73,12 @@ requires-dist = [
     { name = "azure-keyvault-secrets", marker = "extra == 'azure-secrets'", specifier = ">=4.8.0" },
     { name = "azure-mgmt-resource", marker = "extra == 'azure-mgmt'", specifier = ">=23.0.0" },
     { name = "azure-monitor-opentelemetry", marker = "extra == 'monitoring'", specifier = ">=1.6.0" },
+    { name = "boto3", marker = "extra == 'aws-mgmt'", specifier = ">=1.34.0" },
     { name = "boto3", marker = "extra == 'aws-secrets'", specifier = ">=1.34.0" },
     { name = "claude-agent-sdk", specifier = ">=0.2.0" },
     { name = "croniter", marker = "extra == 'monitoring'", specifier = ">=2.0.0" },
     { name = "fastapi", marker = "extra == 'monitoring'", specifier = ">=0.110.0" },
+    { name = "google-cloud-asset", marker = "extra == 'gcp-mgmt'", specifier = ">=3.25.0" },
     { name = "google-cloud-secret-manager", marker = "extra == 'gcp-secrets'", specifier = ">=2.20.0" },
     { name = "httpx", marker = "extra == 'dev'", specifier = ">=0.27.0" },
     { name = "itsdangerous", marker = "extra == 'monitoring'", specifier = ">=2.1.0" },
@@ -82,7 +92,7 @@ requires-dist = [
     { name = "requests", specifier = ">=2.31.0" },
     { name = "uvicorn", extras = ["standard"], marker = "extra == 'monitoring'", specifier = ">=0.27.0" },
 ]
-provides-extras = ["monitoring", "supabase", "aws-secrets", "gcp-secrets", "azure-secrets", "azure-mgmt", "dev"]
+provides-extras = ["monitoring", "supabase", "aws-secrets", "gcp-secrets", "azure-secrets", "azure-mgmt", "aws-mgmt", "gcp-mgmt", "dev"]
 
 [[package]]
 name = "alembic"
@@ -682,6 +692,71 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/db/4c/fa42116a48bab3f7a143cf5042ecff7df9c8b73f8a376203cd534d1dc966/google_auth-2.56.3.tar.gz", hash = "sha256:40e229fc901f0a305b553050e5fce562d509bee0435be053abfa91582b51b90c", size = 367110, upload-time = "2026-08-06T06:24:01.36Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/bc/b3/6117b2f24065cd7e2c4f140e9a193e215f089ca8ba314cf91eb9d0b7fe0a/google_auth-2.56.3-py3-none-any.whl", hash = "sha256:8ec438808f813ad034535000261eed1067475d229d05bbf4216e78c3f2362e53", size = 259116, upload-time = "2026-08-06T06:22:51.788Z" },
+]
+
+[[package]]
+name = "google-cloud-access-context-manager"
+version = "0.6.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "google-api-core", extra = ["grpc"] },
+    { name = "protobuf" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/8e/02/770456eb95fb4d78e62d76277b4d17bf272624dc10f26557575f2f7551ef/google_cloud_access_context_manager-0.6.1.tar.gz", hash = "sha256:4d998e4a81c424f51f6c5c6aacb27d7806116d30b556c708ac0a89c37fe51ad8", size = 46560, upload-time = "2026-08-06T06:24:02.478Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/7a/9b/04b8aee0362e629520cfa4c85dda16debd6068ba770d21212f0b82bc84b2/google_cloud_access_context_manager-0.6.1-py3-none-any.whl", hash = "sha256:52f5f96cd2fbe0ef37c9e6c22e2f071d041afef09a3d328445ed9c6491ed88dc", size = 58819, upload-time = "2026-08-06T06:22:53.463Z" },
+]
+
+[[package]]
+name = "google-cloud-asset"
+version = "4.4.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "google-api-core", extra = ["grpc"] },
+    { name = "google-auth" },
+    { name = "google-cloud-access-context-manager" },
+    { name = "google-cloud-org-policy" },
+    { name = "google-cloud-os-config" },
+    { name = "grpc-google-iam-v1" },
+    { name = "grpcio" },
+    { name = "proto-plus" },
+    { name = "protobuf" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/4c/d4/92b37789e99dc416b2d17f6d3be5a32a50049ffe6c350953abda85c4a0fd/google_cloud_asset-4.4.0.tar.gz", hash = "sha256:350d564db6edb2d9521d4776fc44d559765fecd06bdb7284017cf24261039c8d", size = 305139, upload-time = "2026-06-03T14:52:44.763Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/fe/be/0b5e6e4b0b9622380a0f2b2e4e8c577c52fe1047e4ecbaabd9398459ad14/google_cloud_asset-4.4.0-py3-none-any.whl", hash = "sha256:8b1c5916939995ad3e42210b189785056d80fa6fa3c2109fece3ba2b462ae49d", size = 284169, upload-time = "2026-06-03T14:52:00.824Z" },
+]
+
+[[package]]
+name = "google-cloud-org-policy"
+version = "1.18.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "google-api-core", extra = ["grpc"] },
+    { name = "google-auth" },
+    { name = "grpcio" },
+    { name = "proto-plus" },
+    { name = "protobuf" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/79/96/27af7da2d7d0e28ce9a0dd58b7db3947866a64dfe2f9060ec8daa6b088bd/google_cloud_org_policy-1.18.0.tar.gz", hash = "sha256:41e330cfc833863d10a6b5f5ffaa2a12d0fe2f08fa03d619faaad744ae8d922b", size = 100255, upload-time = "2026-06-22T23:22:05.195Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/7f/00/3a585409ea6be01ccd0b56adc1798e74c25da7e2a4dbb7c2a2f62856a4c0/google_cloud_org_policy-1.18.0-py3-none-any.whl", hash = "sha256:c0fc063963b48eafff711bca96aa9a08c1598635d92ddf2a4c0178614981ce8c", size = 85915, upload-time = "2026-06-22T23:19:57.699Z" },
+]
+
+[[package]]
+name = "google-cloud-os-config"
+version = "1.25.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "google-api-core", extra = ["grpc"] },
+    { name = "google-auth" },
+    { name = "grpcio" },
+    { name = "proto-plus" },
+    { name = "protobuf" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/ed/fa/c8ff1761d766fa14274af8dd90621839b087d4c19bd8b7f6489245b43272/google_cloud_os_config-1.25.0.tar.gz", hash = "sha256:2e02717d6a0dabe8f6ebf7b9b37eb28b5f70e3358bd7caf0cddbcf843b303da1", size = 304715, upload-time = "2026-06-22T23:22:06.24Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/63/ba/b017ffb5aa22e8f796790f27dd7e0bf19d037b037b9f489b3bbe31e718ad/google_cloud_os_config-1.25.0-py3-none-any.whl", hash = "sha256:1b6f5f1da1f80f5796ca6098428324b2f32275e21b29ac08aa127e614c8dcb89", size = 266119, upload-time = "2026-06-22T23:19:59.15Z" },
 ]
 
 [[package]]
@@ -2155,8 +2230,10 @@ source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
     "python_full_version >= '3.14' and sys_platform == 'win32'",
     "python_full_version >= '3.14' and sys_platform != 'win32'",
-    "python_full_version >= '3.11' and python_full_version < '3.14' and sys_platform == 'win32'",
-    "python_full_version >= '3.11' and python_full_version < '3.14' and sys_platform != 'win32'",
+    "python_full_version == '3.13.*' and sys_platform == 'win32'",
+    "python_full_version >= '3.11' and python_full_version < '3.13' and sys_platform == 'win32'",
+    "python_full_version == '3.13.*' and sys_platform != 'win32'",
+    "python_full_version >= '3.11' and python_full_version < '3.13' and sys_platform != 'win32'",
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/aa/2a/9618a122aeb2a169a28b03889a2995fe297588964333d4a7d67bdf46e147/rpds_py-2026.6.3.tar.gz", hash = "sha256:1cebd1337c242e4ec2293e541f712b2da849b29f48f0c293684b71c0632625d4", size = 64051, upload-time = "2026-06-30T07:17:53.009Z" }
 wheels = [
@@ -2788,8 +2865,10 @@ source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
     "python_full_version >= '3.14' and sys_platform == 'win32'",
     "python_full_version >= '3.14' and sys_platform != 'win32'",
-    "python_full_version >= '3.11' and python_full_version < '3.14' and sys_platform == 'win32'",
-    "python_full_version >= '3.11' and python_full_version < '3.14' and sys_platform != 'win32'",
+    "python_full_version == '3.13.*' and sys_platform == 'win32'",
+    "python_full_version >= '3.11' and python_full_version < '3.13' and sys_platform == 'win32'",
+    "python_full_version == '3.13.*' and sys_platform != 'win32'",
+    "python_full_version >= '3.11' and python_full_version < '3.13' and sys_platform != 'win32'",
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/f7/96/e01084f83a64bcb3a27994bd0cb0db68ff29d9c6707fae37ec19b18ba990/websockets-17.0.1.tar.gz", hash = "sha256:5baa9bc0dfbae8c507e51c8cf1b6d4628086f7a87bbd3a9952bd5f035451f1cc", size = 183298, upload-time = "2026-07-31T11:31:27.665Z" }
 wheels = [

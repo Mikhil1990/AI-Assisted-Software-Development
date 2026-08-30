@@ -42,6 +42,7 @@ database:
 |---|---|---|
 | **`expires_at`** | An approval can sit pending forever with no escalation | Notification SLA (Q26) |
 | **`payload` / `thread`** | Only patches have structured data; a spec, question, or UI diff has nowhere to live | Rows 1–6 |
+| ~~queue-age / urgency~~ | **Closed (phase-b/27 unit S5 / [ADR 0035](../decisions/0035-only-human-decisions-ratify-each-persona-has-a-decision-queue.md) amendment):** `GET /api/approvals` derives `age_days` from `created_at` (no stored column); `urgency_raised_by｜urgency_reason｜urgency_raised_at` (revision `0022`) record a stakeholder other than the assignee flagging a pending item urgent *with a reason* — `POST /api/approvals/{id}/urgency`, `400` no reason, `403` self-raise, `409` resolved. No self-declared priority; no LLM in this path | — |
 | **`supersedes`** | A revised patch cannot be linked to the one it replaces | Iteration after reject |
 
 `persona` is now **built**, scoped to phase-d/06's dossier flow plus the pre-existing

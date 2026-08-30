@@ -1,13 +1,22 @@
 import { useEffect, useState } from "react";
 import { FileWarning, GitPullRequest, ShieldQuestion } from "lucide-react";
-import { approveApproval, fetchApprovals, rejectApproval } from "../api";
+import { approveApproval, fetchApprovals, raiseUrgency, rejectApproval } from "../api";
 import ErrorState from "../components/ErrorState";
 import Loading from "../components/Loading";
 import EmptyState from "../components/EmptyState";
 import { PageHeader } from "../components/ui";
 import { useToast } from "../components/Toast";
-import { relativeTime } from "../format";
+import { formatDateTime, relativeTime } from "../format";
 import type { Approval } from "../types";
+
+// Colour bands for queue age (phase-b/27 / unit S5, ADR 0035 amendment). A display
+// concern — the API returns `age_days`, the SPA maps it. Thresholds are tunable here
+// without an ADR or a migration. ADR 0035's "eleven days" example sits inside `stalled`.
+function ageBand(days: number): { label: string; className: string } {
+  if (days >= 7) return { label: "stalled", className: "age-band-stalled" };
+  if (days >= 3) return { label: "aging", className: "age-band-aging" };
+  return { label: "fresh", className: "age-band-fresh" };
+}
 
 const STATUS_TABS = [
   { value: "pending", label: "Pending" },
@@ -18,9 +27,31 @@ const STATUS_TABS = [
 
 function ApprovalCard({ approval, onResolved }: { approval: Approval; onResolved: () => void }) {
   const [reason, setReason] = useState("");
+  const [urgencyReason, setUrgencyReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const toast = useToast();
+
+  const age = approval.age_days ?? 0;
+  const band = ageBand(age);
+
+  async function handleRaiseUrgency() {
+    if (!urgencyReason.trim()) {
+      setError("A reason is required to raise urgency.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await raiseUrgency(approval.id, urgencyReason);
+      toast("Urgency raised", "info");
+      onResolved();
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   const isPatch = approval.type === "code_correction_patch";
   const isFeatureSpecBuild = approval.type === "feature_spec_build";
@@ -99,7 +130,25 @@ function ApprovalCard({ approval, onResolved }: { approval: Approval; onResolved
       </div>
       <p className="approval-card-meta">
         run <code>{approval.run_id}</code> · created {relativeTime(approval.created_at)}
+        {!approval.resolved_at && (
+          <>
+            {" · "}
+            <span className={`age-band ${band.className}`}>
+              {age === 0 ? "today" : `${age}d`} · {band.label}
+            </span>
+          </>
+        )}
       </p>
+
+      {approval.urgency_raised_by && (
+        <div className="urgency-banner">
+          <strong>Urgent</strong> — {approval.urgency_reason}
+          <span className="hint">
+            {" "}raised by {approval.urgency_raised_by}
+            {approval.urgency_raised_at ? ` · ${formatDateTime(approval.urgency_raised_at)}` : ""}
+          </span>
+        </div>
+      )}
 
       {approval.pr_url && (
         <p>
@@ -153,6 +202,21 @@ function ApprovalCard({ approval, onResolved }: { approval: Approval; onResolved
           />
           <button className="btn btn-danger" disabled={busy} onClick={handleReject}>
             Reject
+          </button>
+        </div>
+      )}
+
+      {!approval.resolved_at && !approval.urgency_raised_by && (
+        <div className="approval-actions">
+          <input
+            className="input"
+            type="text"
+            placeholder="Why is this urgent? (required)"
+            value={urgencyReason}
+            onChange={(e) => setUrgencyReason(e.target.value)}
+          />
+          <button className="btn" disabled={busy} onClick={handleRaiseUrgency}>
+            Raise urgency
           </button>
         </div>
       )}

@@ -1,0 +1,153 @@
+"""Track C read-only-by-construction boundary (spec phase-b/21 unit R6, ADR 0061 §5).
+
+The three live-query adapters must never reference a cloud-mutation method, and
+`cloud_query.query_live_resources` must route on `tenant_env.cloud_provider`.
+"""
+
+import re
+from pathlib import Path
+
+import pytest
+
+from agent_core.integrations import cloud_query
+from agent_core.integrations.cloud_query import LiveResource
+from agent_core.models.tenant import (
+    AwsEnvironment,
+    AzureEnvironment,
+    GcpEnvironment,
+    TenantEnvironment,
+)
+
+_INTEGRATIONS = Path(cloud_query.__file__).parent
+_QUERY_MODULES = [
+    _INTEGRATIONS / "azure_resource_query.py",
+    _INTEGRATIONS / "aws_resource_query.py",
+    _INTEGRATIONS / "gcp_resource_query.py",
+]
+
+# unit R7 (phase-b/22 tasks/02): the whole cloud_ops package must also be read-only /
+# propose-only — no shell-out to a cloud CLI, no mutating SDK method. The only sanctioned
+# exception, `expected_check` execution, goes through the R6 read adapters, not a raw CLI.
+import agent_core.cloud_ops as _cloud_ops  # noqa: E402
+
+_CLOUD_OPS_DIR = Path(_cloud_ops.__file__).parent
+_CLOUD_OPS_MODULES = sorted(_CLOUD_OPS_DIR.glob("*.py"))
+_SHELL_OR_MUTATE_RE = re.compile(
+    r"subprocess|os\.system|Popen|shell=True|boto3.*(create|update|delete)"
+    r"|\baz \b|\bgcloud \b|\baws \b|start-pipeline|start_pipeline_execution"
+)
+
+
+@pytest.mark.parametrize("path", _CLOUD_OPS_MODULES, ids=lambda p: p.name)
+def test_cloud_ops_module_issues_no_mutating_call(path: Path):
+    hits = [
+        (n, line.strip())
+        for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
+        if _SHELL_OR_MUTATE_RE.search(line)
+    ]
+    assert not hits, f"{path.name} shells out / mutates: {hits}"
+
+# Method-name-shaped mutation verbs (verb + underscore) — matches `create_bucket`,
+# `delete_stack`, `begin_create_or_update`, `start_instances`, etc., without tripping on
+# the word "create" in prose.
+_MUTATION_RE = re.compile(
+    r"\b(create|update|delete|put|begin|modify|start|stop|terminate|remove|patch)_"
+)
+
+
+@pytest.mark.parametrize("path", _QUERY_MODULES, ids=lambda p: p.name)
+def test_query_module_references_no_mutation_verb(path: Path):
+    hits = [
+        (n, line.strip())
+        for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
+        if _MUTATION_RE.search(line)
+    ]
+    assert not hits, f"{path.name} references a mutation verb: {hits}"
+
+
+def test_live_resource_is_shared_with_azure_module():
+    from agent_core.integrations.azure_resource_query import LiveResource as AzureLiveResource
+
+    assert AzureLiveResource is LiveResource
+
+
+def _sentinel(name):
+    def _fn(tenant_env, resolver=None):
+        return [LiveResource(symbolic_name=name, resource_type=name)]
+
+    return _fn
+
+
+@pytest.mark.parametrize(
+    "provider, env_kwargs",
+    [
+        ("azure", {"azure": AzureEnvironment(subscription_id="s", resource_group="g")}),
+        ("aws", {"aws": AwsEnvironment(region="us-east-1")}),
+        ("gcp", {"gcp": GcpEnvironment(secret_manager_project="p")}),
+    ],
+)
+def test_dispatch_routes_on_cloud_provider(monkeypatch, provider, env_kwargs):
+    monkeypatch.setattr(
+        "agent_core.integrations.azure_resource_query.query_live_resources",
+        _sentinel("azure"),
+    )
+    monkeypatch.setattr(
+        "agent_core.integrations.aws_resource_query.query_live_resources_aws",
+        _sentinel("aws"),
+    )
+    monkeypatch.setattr(
+        "agent_core.integrations.gcp_resource_query.query_live_resources_gcp",
+        _sentinel("gcp"),
+    )
+    tenant_env = TenantEnvironment(tenant_id="t", cloud_provider=provider, **env_kwargs)
+    result = cloud_query.query_live_resources(tenant_env)
+    assert [r.symbolic_name for r in result] == [provider]
+
+
+def test_dispatch_rejects_unknown_provider():
+    tenant_env = TenantEnvironment.model_construct(tenant_id="t", cloud_provider="openstack")
+    with pytest.raises(ValueError, match="azure|aws|gcp"):
+        cloud_query.query_live_resources(tenant_env)
+
+
+def test_aws_adapter_raises_without_binding():
+    from agent_core.integrations.aws_resource_query import query_live_resources_aws
+
+    with pytest.raises(ValueError, match="tenant_env.aws"):
+        query_live_resources_aws(TenantEnvironment(tenant_id="t", cloud_provider="aws"))
+
+
+def test_gcp_adapter_raises_without_binding():
+    from agent_core.integrations.gcp_resource_query import query_live_resources_gcp
+
+    with pytest.raises(ValueError, match="tenant_env.gcp"):
+        query_live_resources_gcp(TenantEnvironment(tenant_id="t", cloud_provider="gcp"))
+
+
+def test_aws_adapter_raises_without_credentials(monkeypatch):
+    from agent_core.integrations import aws_resource_query
+
+    monkeypatch.setattr(aws_resource_query, "default_resolver", lambda: _NullResolver())
+    with pytest.raises(ValueError, match="AWS read credentials"):
+        aws_resource_query.query_live_resources_aws(
+            TenantEnvironment(
+                tenant_id="t", cloud_provider="aws", aws=AwsEnvironment(region="us-east-1")
+            )
+        )
+
+
+def test_gcp_adapter_raises_without_project(monkeypatch):
+    from agent_core.integrations import gcp_resource_query
+
+    monkeypatch.setattr(gcp_resource_query, "default_resolver", lambda: _NullResolver())
+    with pytest.raises(ValueError, match="GCP project not resolved"):
+        gcp_resource_query.query_live_resources_gcp(
+            TenantEnvironment(
+                tenant_id="t", cloud_provider="gcp", gcp=GcpEnvironment()
+            )
+        )
+
+
+class _NullResolver:
+    def resolve(self, name, env_var=None, tenant_env=None):
+        return None

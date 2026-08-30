@@ -13,7 +13,7 @@ reaches, so a surface question never needs a grep.
 | `onboard-repo` | `cmd_onboard_repo` → `RepoOnboarder` → `agent_core/context/codebase_map_project.py` | ⚠️ optional baseline-derive step only (input-gated `BaselineDeriver`) | target repo: `codebase-map.json`; no durable server-side copy | connected-org onboarding (F7b), `POST /api/orgs/{id}/repos/{repo_id}/onboard` |
 | `impact` | `cmd_impact` | ✅ | report file, `runs` + JSONL | CI, skill `change-impact`/`incident-learning` |
 | `correct` | `cmd_correct` | ✅ | branch/PR or `approvals` row | skill `code-correction` |
-| `plan` | `cmd_plan` | ✅ | spec plan + task file | skill `feature-planning` |
+| `plan` | `cmd_plan` | ✅ | spec plan + task file | skill `feature-planning`; the ADO webhook worker path via `--from-ticket` (fetches the work item with `get_ticket`, then plans — unit R3 / [ADR 0059](../../../decisions/0059-webhook-handlers-enqueue-payload-only-enrichment-runs-in-the-worker.md)) |
 | `build` | `cmd_build` | ✅ | branch/PR | skill `feature-build` |
 | **`context`** | `cmd_context` | ❌ | JSON to `--output` | **skills `change-impact`, `code-correction`** |
 | **`plan-context`** | `cmd_plan_context` | ❌ | JSON | **skills `feature-planning`, `feature-build`** |
@@ -26,10 +26,17 @@ reaches, so a surface question never needs a grep.
 | `write-session-digest` | `cmd_write_session_digest` | ❌ | `sessions.digest_markdown` / `.input_digest` + `<repo>/session-digests/*.md` | phase-d/09 task 03 ([ADR 0049](../../../decisions/0049-session-context-memory-binds-to-the-feature-dossier-with-a-two-stage-digest.md)). Stage 2 of the digest, enqueued as a `write-session-digest` job by the dossier-close path. `--session-id`, `--org-id`, `--repo-path` (default `$AGENT_REPO_ROOT`). Input-gated: no-ops (zero LLM calls) when the recomputed `input_digest` matches `sessions.input_digest`. Fail-open — no LLM creds / draft error / ingest error all exit 0 and leave the Stage-1 digest. Prompt: `agent_core/prompts/session_digest/` (`prompt_version` marker). |
 | `eval` | `cmd_eval` | ✅ | eval output | F15 |
 | `enqueue` | `cmd_enqueue` | ❌ | `jobs` row | F10 |
+| `reindex-push` | `cmd_reindex_push` | ❌ | `repo_connections.last_push_seen_at` + per-connection `onboard-repo` `jobs` rows | worker-facing only — enqueued by `GitHubWebhookHandler._handle_push` (unit R3 / [ADR 0059](../../../decisions/0059-webhook-handlers-enqueue-payload-only-enrichment-runs-in-the-worker.md) §3). `--repo-full-name`; no match → exit 0. No credentials |
 | `jobs {list,show,pause,resume,cancel}` | `cmd_jobs` | ❌ | `jobs` row | F10 |
 | `worker` | `cmd_worker` | ❌ | runs jobs as subprocesses | F10 |
 | `serve` | `cmd_serve` | ❌ | starts uvicorn | F8/F9 dashboard |
 | `doctor` | `cmd_doctor` | ❌ | stdout only (no writes) | unit R2 / [ADR 0052](../../../decisions/0052-runtime-distribution-is-a-private-org-scoped-marketplace.md). Preflight check for a runtime install: reports whether `codebase-memory-mcp` is on `PATH`, `AGENT_PLATFORM_API_URL` / `AGENT_PLATFORM_PAT` are set, and (with `--repo-path`) the target repo has `codebase-map.json`. One line per check; exits non-zero if any fails. No network, no agent logic. Pointed at from `claude_plugin/README.md` § Prerequisites |
+| `package-webhook` | `cmd_package_webhook` | ❌ | a per-cloud bundle directory under `--out` | unit R1 / [phase-b/19](../../specs/phase-b/19-webhook-receiver-packaging/spec-plan.md) `tasks/02` (VD3). `--cloud {azure,gcp,aws}` (required), `--out <dir>` (required), `--ref <tag>` / `--manifest <path>` (optional). Reads `cloud_deployment/webhook-bundle.json` and emits provider-native config (Azure `host.json` + `function_app.py` + `.funcignore`; GCP `main.py`; AWS `build.sh` + `bundle/`), plus `requirements.txt` (provider SDK + the [ADR 0052](../../../decisions/0052-runtime-distribution-is-a-private-org-scoped-marketplace.md) pinned git ref, `[azure]` for Azure), `.env.example` (manifest `env[]` names grouped, **no** cloud-credential name — [ADR 0060](../../../decisions/0060-the-webhook-catcher-runs-standalone-in-the-customer-cloud-the-queue-and-worker-stay-hosted.md)) and `DEPLOY.md`. Deterministic: **no LLM, no network**, exits 0 on a valid manifest / non-zero with a named error otherwise. Same no-LLM/no-network contract as `context` / `doctor` |
+
+| `audit` | `cmd_audit` | ✅ | `audit_reports` (`kind` arg) + `runs` | F18 architecture-compliance audit |
+| `infra-audit` | `cmd_infra_audit` / `_cmd_infra_audit_inventory` | ⚠️ narration only | `audit_reports` (`kind="infra"`) + `runs` | F19 (template/`--live` drift, Azure+Bicep) and **F20a** (`--cloud {azure,gcp,aws}` live inventory + `--question`, spec phase-b/21 R6). Read-only cloud call — one `list` per adapter, never a write. `--region` for aws/gcp. Skill `infrastructure` |
+| `infra-propose` | `cmd_infra_propose` | ⚠️ one LLM call | `POST /api/cloud-proposals` (hosted) → `cloud_change` approval; `~/.agent-platform/spool/cloud-proposals.jsonl` on failure. `--open-pr` → a **draft** PR (`github_pr.open_draft_pr`) | **F20b** (spec phase-b/22 R7). `--cloud` + `--change` required; `--repo-path` / `--open-pr` / `--dry-run`. Propose-only — prints `ChangeProposal.to_markdown()` and stops; the runtime never runs a `commands[]` entry (grep-enforced across `agent_core/cloud_ops/`) |
+| `infra-verify` | `cmd_infra_verify` | ❌ | `POST /api/cloud-proposals/{id}/verification` (hosted) | **F20b** tasks/02. `--proposal <id>` required. Runs the proposal's read-only `expected_check` via `cloud_ops/verify.run_expected_checks` and posts `pass｜fail｜unverified` onto the gate; exit `2` if not fully verified |
 
 The three **bold** commands are the plugin's deterministic contract: **no LLM, no network** ever
 ([../guardrails.md](../guardrails.md) A9). Adding a subcommand = `cmd_*` + `add_parser` + `set_defaults(func=…)`, and it is ask-first (K3).
@@ -49,6 +56,11 @@ Common flags on the diff-taking commands: `--repo-path`, `--local`, `--base`, `-
 | `POST /api/runs` | `AgentHistoryEngine.record_terminal_run` (+ `db.save_context_snapshot`) | bearer PAT; ingest an already-completed **native-skill** run (phase-b/13, ADR 0044). `initiated_by`/`tenant_id`/`deployment_model="native"` stamped server-side from the `Identity`, never the body. Terminal `status` only (`succeeded`/`failed`/`pending_approval`) — `422` for `running`. `201 {run_id}` |
 | `POST /api/baseline/sections` | `db.upsert_baseline_section` | bearer PAT; ingest one derived arc42 **baseline section** (unit D1, [ADR 0047](../../../decisions/0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md)). `tenant_id` from the `Identity`; `404` if the named `repo_connection_id` is not the caller's. Body `{repo_connection_id, arc42_section, text, produced_by, input_digest}`. No-ops on a stored `input_digest` match (ADR 0048); else idempotent on `sha256(normalize(text))` — same text twice → one row, unchanged `version`; changed text → `version+1`, still `observed`. `201 {arc42_section, version, status}` |
 | `GET /api/baseline/sections/digest` | `db.get_baseline_section` | cookie or bearer PAT; `?repo_connection_id&arc42_section` → `{input_digest, version}` or `404` (no row / not the caller's connection). The runtime's pre-draft input-gate (unit D1, [ADR 0048](../../../decisions/0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtime.md) §2) — a match means `report-baseline` skips the LLM pass |
+| `POST /api/cloud-proposals` | `AgentHistoryEngine.record_terminal_run` + `db.create_approval(type="cloud_change")` + `db.update_approval_patch_data` | bearer PAT; the execution runtime posts a Track C `ChangeProposal` (unit R7, spec phase-b/22 VD5 / [ADR 0063](../../../decisions/0063-the-sre-ops-approver-is-an-org-scoped-persona-slot-not-a-per-dossier-claim.md) §5). Creates one `pending_approval` run + one `cloud_change` approval, `assigned_to` = the org's `org_personas['sre_ops']` user (earliest org admin as substitute). `tenant_id`/`initiated_by` from the `Identity`. `201 {proposal_id, run_id, assigned_to, assignee_is_substitute, status}` |
+| `GET /api/approvals/{id}` | `db.get_approval` | one approval, org-scoped; used by `agent-cli infra-verify`. `404` if not the caller's org's |
+| `POST /api/cloud-proposals/{id}/verification` | `db.update_approval_patch_data` (merges `verification`) | cookie or bearer PAT; records a read-only `CheckResult` under `patch_data.verification` (unit R7 tasks/02). Never resolves the gate. `404` if not a `cloud_change` approval in this org |
+| `GET /api/orgs/{org_id}/personas` | `db.list_org_personas` | any member — display is open to all (ADR 0037). `[{persona, user_id, assigned_by, assigned_at}]` |
+| `POST /api/orgs/{org_id}/personas` | `db.set_org_persona` + `db.reassign_pending_cloud_change_approvals` | **admin-only** (unit R7, ADR 0063 §2) — `_require_org_admin`. `{persona, user_id}`; `422` unknown persona (allowed: `sre_ops`) or non-member `user_id`. Upsert (reassignment is an admin act, not `409`); re-points every still-pending `cloud_change` gate. `200` = the slot row |
 | `POST /api/baseline/sections/{id}/ratification` | `db.get_baseline_section_by_id` + `db.create_section_ratification_approval` | cookie or bearer PAT; opens a `section_ratification` `approvals` row against the section's **current** `version` (unit D1 `tasks/02`, [ADR 0047](../../../decisions/0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md) §5). Body `{persona?}` (recorded, not permission-checked). `404` if the section id is not the caller's. `201` = the new approval row. Resolved through the existing `POST /api/approvals/{id}/approve\|reject` — approve → section `ratified` + `ratified_against_version` (or `409` if the version moved since gate-open); reject → section stays `observed` |
 | `GET /api/orgs/{org_id}/repos/{repo_id}/baseline` | `db.get_baseline_sections` | cookie or bearer PAT, org-scoped (`_require_org_membership`); the repo's baseline — a list of `{arc42_section, version, status, ratified_against_version, updated_at}`. Another org's token → `404` |
 | `GET /api/orgs/{org_id}/repos/{repo_id}/baseline/{arc42_section}` | `db.get_baseline_section` | as above plus the section's current derived `text`; `404` if not derived yet |
@@ -68,9 +80,12 @@ Common flags on the diff-taking commands: `--repo-path`, `--local`, `--base`, `-
 | `POST /api/schedules/{schedule_id}/run-now` | `agent_core.orchestrator.enqueue_job` | `202 {job_id}`; does not touch `last_fired_at` — the scheduler loop's own next tick is unaffected |
 | `GET /api/activity` | `db.list_activity(org_id, repo, agent, actor, status, limit, offset)` | phase-d/05 task 01: merges `jobs`+`runs` into one unified-status feed, filtered/paginated in SQL. Consumed by `frontend/src/pages/Activity.tsx` (task 02, session 2a) |
 | `GET /api/activity/stream` | `db.list_activity(org_id, limit=200)` polled every 2.5s | phase-d/05 task 02 step 4 (D2 — SSE): `StreamingResponse` (`text/event-stream`), org-scoped via `get_identity`, poll-and-diff over the same query (no pub/sub exists in this codebase). Emits only rows whose `unified_status` changed since the last tick, keyed by `(kind, id)`. `frontend/src/api.ts::subscribeToActivity` wraps `EventSource` (cookie auth, no header wiring needed); falls back to polling `GET /api/activity` on `onerror`, per the spec's Contracts section |
-| `GET /api/approvals` | `db.list_approvals(status, assigned_to)` | inbox; `?assigned_to=me` (phase-b/14) filters to the caller's `identity.user_id` — only the literal `"me"` is honored, any other value ignored (permissive param, no 422) |
+| `GET /api/approvals` | `db.list_approvals(status, assigned_to)` | inbox; `?assigned_to=me` (phase-b/14) filters to the caller's `identity.user_id` — only the literal `"me"` is honored, any other value ignored (permissive param, no 422). Each row carries a derived **`age_days`** (`api._age_days` from `created_at`, floored at 0 — no stored column; phase-b/27 unit S5) plus the `urgency_raised_by｜urgency_reason｜urgency_raised_at` columns |
+| `POST /api/approvals/{id}/urgency` | `db.set_approval_urgency` | phase-b/27 (unit S5, [ADR 0035](../../../decisions/0035-only-human-decisions-ratify-each-persona-has-a-decision-queue.md) amendment) — any org member **except the item's `assigned_to`**, CSRF. `{reason}`; **`400` empty/missing reason**, `403` the caller is the assignee, `404` not the caller's, `409` the decision is not `pending`. Deterministic, no LLM. Colour bands are a display concern — the SPA maps `age_days`, the API returns the number |
 | `POST /api/approvals/{id}/approve` | `approve_approval` | patch type → apply+test+PR; PR type → `gh pr merge`. dossier closing go/no-go → also closes the bound session, writes the Stage-1 digest, and enqueues a `write-session-digest` job (phase-d/09 task 03, `_close_bound_session_for_dossier` — a side effect, never fails the approval) |
 | `POST /api/approvals/{id}/reject` | `reject_approval` | `reason` form field **required** |
+| `GET /api/approvals/{id}/recommendations` | `db.list_recommendations` | phase-b/26 (unit S4) — any member; `404` if the approval is not the caller's org's. Oldest-first `Recommendation[]` |
+| `POST /api/approvals/{id}/recommendations` | `db.create_recommendation` | phase-b/26 (unit S4, [ADR 0037](../../../decisions/0037-persona-slots-are-admin-assigned-display-is-open-to-all.md) / [ADR 0062](../../../decisions/0062-recommendations-are-their-own-record-type-never-an-approval-row.md)) — **any org member** (membership the only check), CSRF. `{body}`; `422` empty, `404` not the caller's, **`409` the decision is not `pending`**. A recommendation is input, never a signature — its own `recommendations` table, and no gate-resolution path reads it, so attaching one can never move a decision off `pending` |
 | `POST /api/orgs/{org_id}/invites` | `db.add_org_member` | **admin-only** (phase-b/10 S1) — `_require_org_admin`; `403` for a non-admin member |
 | `PATCH /api/orgs/{org_id}` | `db.update_org_name` | **admin-only** (phase-b/10 S1); org rename |
 | `PUT /api/orgs/{org_id}/members/{user_id}` | `db.get_org_role` + `db.count_org_admins` + `db.set_org_role` | **admin-only** (phase-b/10 S1, VD6). Body `{role: "admin"｜"member"}`. `422` bad role · `404` target not a member · `409` would leave the org with zero admins · `200 {user_id, role}` |
@@ -80,7 +95,7 @@ Common flags on the diff-taking commands: `--repo-path`, `--local`, `--base`, `-
 | `GET /api/orgs/{org_id}/repos/{repo_id}/onboarding` | reads `repo_connections.onboarding_state`/`last_push_seen_at`/`last_reindexed_at` | checklist state — per-step status/counts/errors, not all-or-nothing; plus a computed `stale` boolean (Step 9) |
 | `POST /api/orgs/{org_id}/repos/{repo_id}/product-rules` | `db.set_repo_connection_product_rules_override` | `{action: "template"\|"skip"}` — D3, never blocks onboarding |
 | `POST /api/orgs/{org_id}/repos/{repo_id}/dossiers` | `db.create_dossier` + `db.open_session(dossier_id=…)` + `db.create_job(action="open-dossier", ...)` | phase-d/06 task 02 — enqueues `agent-cli open-dossier`; `{pr_url}` optional (body). phase-d/09 task 03: also opens the session bound 1:1 to this dossier (D7/ADR 0049) |
-| `GET /api/dossiers/{dossier_id}` | `db.get_dossier` + `db.list_approvals` (filtered to the dossier's `primary_run_id`) + `db.list_persona_delegations` | sections, claims, the dossier's own gate approvals, and `auto_delegations` (`{persona: {enabled_by, enabled_at, model_ref}}` — phase-b/17, member-open like `claims`) |
+| `GET /api/dossiers/{dossier_id}` | `db.get_dossier` + `db.list_approvals` (filtered to the dossier's `primary_run_id`) + `db.list_persona_delegations` + `db.list_recommendations` per gate | sections, claims, the dossier's own gate approvals, `auto_delegations` (`{persona: {enabled_by, enabled_at, model_ref}}` — phase-b/17, member-open like `claims`), and `recommendations` (`{approval_id: Recommendation[]}` — phase-b/26, member-open) |
 | `POST /api/dossiers/{dossier_id}/assignments` | `db.update_dossier_claims` + `db.set_pending_approvals_assignee` | phase-b/15 (unit S3, [ADR 0050](../../../decisions/0050-persona-slot-assignment-replaces-self-service-claiming-with-admin-assignment.md)) — **admin-only** (`_require_org_admin`), CSRF. `{persona, user_id}`; `422` bad persona or non-member `user_id`, `404` dossier not the caller's. Reassignment overwrites (`200`, not `409`) and re-backfills the persona's **pending** approvals. Replaces `POST .../claim` (deleted with `DossierClaimRequest` / `claimDossierPersona`). |
 | `POST /api/dossiers/{dossier_id}/auto-delegations` | `db.set_persona_delegation` (+ `db.create_job` per pending covered gate) | phase-b/17 (unit S6, [ADR 0053](../../../decisions/0053-persona-auto-coverage-is-a-standing-admin-delegation-attributed-to-the-admin.md)) — **admin-only** (`_require_org_admin`), CSRF. `{persona, model_ref?}`; persona ∈ `business_stakeholder`/`product_manager`/`qa_test_owner` (`422` for `tech_lead`/`domain_expert` or unknown — auto is not available for sections 11/12). `404` dossier not the caller's. Re-enabling overwrites (`200`). No precondition (ADR 0053 §6). Enqueues one `auto-persona-decision` job for each already-pending covered gate of that persona. |
 | `DELETE /api/dossiers/{dossier_id}/auto-delegations/{persona}` | `db.delete_persona_delegation` | phase-b/17 — **admin-only**, CSRF. `200 {disabled: true}`; `404` if no delegation exists. Removes the standing delegation only — a past auto decision keeps its `patch_data` payload and stands (ADR 0053 §5–6). |
@@ -104,7 +119,10 @@ and `!= assigned_to`), never a stored column. **(phase-b/17 / unit S6)** a cover
 admin has turned to *auto* may instead be resolved by the `auto-persona-decision` job — through these
 same routes, with a synthetic identity for the enabling admin, `resolved_by` = that admin, and
 `patch_data.auto === true` carrying the model recommendation. Auto vs substitute is read from
-`patch_data.auto`, not from "resolver is an admin". **(task 03)** `GET /api/me` and the `switch-org` response (`_me_payload`)
+`patch_data.auto`, not from "resolver is an admin". **(unit R7 / ADR 0063)** a `cloud_change` gate is
+resolved through the same two routes but gated by `_require_cloud_change_approver` — the user in the
+org's `org_personas['sre_ops']` slot **or** any org admin (substitute). Approving records sanction
+and runs nothing (no on-approve hook, ADR 0057). **(task 03)** `GET /api/me` and the `switch-org` response (`_me_payload`)
 expose `role` = the caller's role in the effective org, and `role` on each `orgs[]` entry; the SPA
 gates admin-only controls on it (`Settings.tsx`, `CommandPalette.tsx`) — cosmetic, the routes above
 are the real boundary.
@@ -140,6 +158,12 @@ it to `identity.org_id` on mount and calls `POST /api/session/switch-org` to res
 `ErrorState`'s 403 view if the caller isn't a member). Five top-level nav locations (`Nav.tsx`):
 Inbox (`/approvals`, badged with `stats.pending_approvals`), Activity (index only), Agents,
 Sessions, Settings.
+
+`Approvals.tsx` (phase-b/27 unit S5): each pending card shows an age pill from the row's
+`age_days`, colour-banded by `ageBand()` (`fresh` 0–2 / `aging` 3–6 / `stalled` ≥ 7 days —
+display constants, tunable without an ADR); a `.urgency-banner` when `urgency_raised_by` is
+set; and a "Raise urgency" reason input (`raiseUrgency` → `POST /api/approvals/{id}/urgency`)
+for any viewer who is not the item's assignee.
 
 **Activity/fleet view UI (phase-d/05 task 02, sessions 2a+2b done 2026-08-24 — spec's frontend task
 complete):** `Activity.tsx` replaces `Dashboard.tsx` and `RunList.tsx` at the org index route.
@@ -217,6 +241,11 @@ read-only). A gate whose `patch_data.auto === true` renders "⚙️ Decided by a
 ‹admin› · ‹model›" with the model rationale in a `<details>` — visibly distinct from both a plain
 "Resolved by" and the "(substitute)" line. The Approve/Reject controls stay enabled for a human
 while such a gate is unresolved (auto locks no one out, VD6).
+**phase-b/26 (unit S4):** under every gate, a `RecommendationsBlock` lists that gate's
+recommendations as distinct "💬 Recommendation" rows (author + timestamp + italic body) and,
+while the gate is `pending`, shows any member an input + "Add recommendation" button
+(`addRecommendation` → `POST /api/approvals/{id}/recommendations`). A recommendation renders
+nothing like a sign-off and never affects the gate.
 Once `status: "closed"`, shows Step 10's next-steps handoffs — a link to Settings' invite flow, and
 honest "not yet available" text for the VS Code extension (spec 07) and Slack (spec 08), both
 unbuilt.
@@ -281,7 +310,8 @@ Agent-override keys: `product_understanding`, `change_impact`, `incident_learnin
 | **Sessions** | `AGENT_REPO_ROOT` | filesystem path to the connected repo, read once at `create_app()` — phase-d/09 task 02's local-mode-only resolution for the routes that touch `session-digests/*.md` (`close`, digest `PATCH`, `/api/files/context`); unset → those routes 503 rather than guessing a path. `SESSION_DIGEST_RETENTION_MONTHS` (default `6`) — `session_digest.compute_expires_at`, phase-d/09 task 01 D6 |
 | **Secrets** | `AGENT_SECRETS_VAULT_PATH`, `VAULT_ADDR`, `VAULT_TOKEN` | `secrets.SecretResolver` |
 | **GitHub** | `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`, `GITHUB_WEBHOOK_SECRET` | App auth + webhook signature |
-| **ADO Boards** | `ADO_PAT` (via `SecretResolver`), `ADO_TRIGGER_STATE` (default `"Ready for Spec"`) | `ado_boards.get_ticket` credential; `AdoBoardsWebhookHandler`'s configured trigger state (D2) — phase-2/03 task 02 |
+| **ADO Boards** | `ADO_PAT` (via `SecretResolver`), `ADO_WEBHOOK_AUTH_HEADER`, `ADO_TRIGGER_STATE` (default `"Ready for Spec"`) | `ado_boards.get_ticket` credential (worker); `AdoBoardsWebhookHandler`'s full Basic `Authorization` value to compare + its trigger state (D2) — phase-2/03 task 02, `ADO_WEBHOOK_AUTH_HEADER` wired into the per-cloud route by phase-b/19 `tasks/02` |
+| **Webhook catcher → hosted enqueue** | `AGENT_PLATFORM_API_URL`, `AGENT_PLATFORM_PAT` | when set, `adapters/_webhook_queue.enqueue_webhook_job` `POST`s `/api/jobs` (bearer PAT) instead of a local DB write — the catcher runs standalone with no DB ([ADR 0060](../../../decisions/0060-the-webhook-catcher-runs-standalone-in-the-customer-cloud-the-queue-and-worker-stay-hosted.md)). Same two vars `agent-cli report-run`/`report-baseline` already use |
 | **Connectors** | `CONFLUENCE_BASE_URL`, `CONFLUENCE_EMAIL`, `CONFLUENCE_API_TOKEN`, `NOTION_API_KEY`, `SLACK_WEBHOOK_URL`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`, `SMTP_USER`, `SMTP_PASSWORD` | F13 |
 | **Notification links** | `AGENT_MONITORING_APP_BASE_URL` | deep link appended to an email/Slack notification body — phase-d/08 D6 |
 | **Tenancy** | `TENANT_REGISTRY_PATH` | `tenant_registry.TenantRegistry` |
@@ -299,11 +329,56 @@ property the seams exist to protect.
 |---|---|---|
 | VS Code extension | `vscode_extension/src/extension.ts` | shells `agent-cli` for on-demand checks (unchanged); `vscode_extension/src/apiClient.ts` (global `fetch`, no new dependency) + `platformSession.ts` (bearer PAT in `SecretStorage`, `agentPlatform.signIn`/`signOut`) hit `GET /api/me` and `GET /api/approvals?status=pending` for the signed-in status-bar count — phase-d/07 task 01. `inboxPanel.ts` (Webview, reuses `markdown.ts`) + `repoFilter.ts` (client-side join against `GET /api/runs`, since `Approval` carries only `run_id`) add the approval inbox, actioned through the existing `/api/approvals/{id}/approve\|reject` — `agentPlatform.openInbox` is the status-bar item's click target — phase-d/07 task 02. Task 03 (spec now fully built): `repoFilter.ts`'s `filterRunsForRepo` surfaces in-flight (`status === "running"`) runs in the same panel, polled — a stand-in for spec 05's fleet-view UI — the web `Activity.tsx` view now exists (task 02 session 2a), but this extension panel has not been updated to point at it or at the live `/api/activity/stream`; `extension.ts` registers a `vscode://agent-platform.agent-platform-change-impact/openRun` URI handler that fetches `GET /api/runs/{id}/context` and reuses `parseDiffHunks` to jump to the run's first changed file/line (web → IDE); "Open in web" links use the canonical `/orgs/{org}/runs/{id}` URL for runs and the `#run-{run_id}` anchor `agent_monitoring/frontend/src/pages/Approvals.tsx` already renders for approvals (no per-id approval route exists yet, per spec 04); `agent_monitoring/frontend/src/pages/RunDetail.tsx` gets the matching "Open in IDE" link; `package.json`'s `contributes.menus["scm/title"]` adds a palette-independent entry point |
 | GitHub Action | `github_action/action.yml`, `docker/entrypoint.sh` | runs `agent-cli impact` in a container |
-| Cloud webhooks | `cloud_deployment/agent_serverless/adapters/*.py` | `GitHubWebhookHandler` → `pipeline.py` |
-| Ticketing intake webhook (phase-2/03 task 02) | `cloud_deployment/agent_serverless/adapters/ado_boards_webhook.py` | `AdoBoardsWebhookHandler` → `agent_core.integrations.ado_boards.get_ticket` → `orchestrator.enqueue_job("plan", ...)` — enqueues only, no deployed HTTP entrypoint yet |
+| Cloud webhooks | `cloud_deployment/agent_serverless/adapters/*.py` | `GitHubWebhookHandler` → validate/filter/resolve-tenant (in-memory) → `adapters/_webhook_queue.enqueue_webhook_job` (ADRs 0026/0059 — the pipeline *and* all enrichment I/O run later in the worker job). Full per-trigger contract: §6.1 below |
+| Ticketing intake webhook (phase-2/03 task 02) | `cloud_deployment/agent_serverless/adapters/ado_boards_webhook.py` | `AdoBoardsWebhookHandler` → validate/filter/resolve-tenant → `enqueue_webhook_job("plan", ["--from-ticket", …])` — the `get_ticket` fetch moved to `agent-cli plan --from-ticket` (unit R3 / ADR 0059 §2); **no deployed HTTP entrypoint yet** — unit R1 / [phase-b/19](../../specs/phase-b/19-webhook-receiver-packaging/spec-plan.md) `tasks/02` adds it as the `POST /ado-webhook` route |
 | Local cloud emulation | `{azure,gcp,aws}_local_runner.py` | same handler, local HTTP |
 | Slack | `agent_monitoring/notifications.py` | outbound webhook only, unrouted broadcast (phase-d/08 D2) |
 | Email | `agent_monitoring/notifications.py` + `agent_core/integrations/email.py` | per-org-member, stdlib SMTP; only fires when a caller passes `conn`/`org_id` (hosted mode) — immediate sends fire from the request path, digest-frequency sends are bundled by `DigestScheduler` and sent from its own thread (phase-d/08 task 02) |
+
+---
+
+## 6.1 Adapter / trigger contract
+
+**The contract every webhook trigger role satisfies.** One row per trigger role, from source.
+Track C (units R6–R9), A1 (ticketing beyond ADO) and A2 (live incident ingestion) each **extend
+this table** with a new row — they do not re-derive what a handler must do. Deploy shape:
+one function per cloud, `POST /github-webhook` + `POST /ado-webhook` as routes on it
+([ADR 0058](../../../decisions/0058-the-webhook-receiver-packages-as-one-function-per-cloud-with-multiple-routes.md)).
+The handler's synchronous job is exactly authenticate → parse → filter → resolve tenant from
+payload fields → **one** `enqueue_webhook_job(...)` call; every external fetch / DB query runs in
+the dispatched worker
+([ADR 0059](../../../decisions/0059-webhook-handlers-enqueue-payload-only-enrichment-runs-in-the-worker.md),
+building on [0024](../../../decisions/0024-ticketing-webhook-is-first-auto-submitter-to-job-queue.md) /
+[0026](../../../decisions/0026-github-pr-webhook-enqueues-instead-of-running-inline.md)). When the
+catcher runs standalone in a customer's cloud, `enqueue_webhook_job` is **one authenticated
+`POST /api/jobs` to the hosted API** (bearer PAT, `agent_core.hosted_client.post_job`) — no DB, no
+queue in the function
+([ADR 0060](../../../decisions/0060-the-webhook-catcher-runs-standalone-in-the-customer-cloud-the-queue-and-worker-stay-hosted.md),
+built by phase-b/19 `tasks/02` 2026-08-30). When `AGENT_PLATFORM_API_URL` / `AGENT_PLATFORM_PAT`
+are unset (catcher co-located with the platform), the same call resolves to a local
+`orchestrator.enqueue_job` write — the seam decides. All three cloud entry points now expose
+**both** routes: Azure as two `@app.route`s on one `FunctionApp`, GCP/AWS by path dispatch inside
+the single entry point. `agent-cli package-webhook --cloud <c>` emits the per-cloud bundle.
+
+| # | Trigger role | Source | Handler + method | Route | Auth scheme | Filter predicate | Tenant / org resolution key | Job `action` | Job argv contract |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | GitHub PR `opened` / `synchronize` / `reopened` | GitHub App | `GitHubWebhookHandler.handle_request` | `POST /github-webhook` | GitHub HMAC SHA-256 `X-Hub-Signature-256` (`validate_github_signature`) | `action ∈ {opened, synchronize, reopened}`; then skip if `tenant_config.deployment_model == "A"` | `repository.full_name` → `TenantRegistry.lookup_by_repo`, else `installation.id` → `lookup_by_installation` (in-memory JSON scan, no request-path I/O) | `impact-pr` | `["--repo-full-name", <full_name>, "--pr", <number>, "--action", <action>, "--tenant-id", <tenant_id>]`, `enqueue_webhook_job("impact-pr", argv, org_id=tenant_id)` |
+| 2 | GitHub `push` to a branch (D6 re-index) | GitHub App | `GitHubWebhookHandler._handle_push` (same method, dispatched on payload shape) | `POST /github-webhook` (shared) | same HMAC | `action is None and "commits" in payload and str(payload["ref"]).startswith("refs/heads/")` | **none in the request path** — the worker (`agent-cli reindex-push`) does the `remote_url` → `repo_connections` match + per-connection fan-out (ADR 0059 §3) | `reindex-push` (fan-out job) | `["--repo-full-name", <owner/repo>]`, `enqueue_webhook_job("reindex-push", argv, org_id=WEBHOOK_FANOUT_ORG)` (`"_webhook"` sentinel — the per-connection `onboard-repo` reindex jobs the worker then enqueues carry the real `org_id`) |
+| 3 | ADO Boards work-item → trigger state | ADO Boards service hook | `AdoBoardsWebhookHandler.handle_request` | `POST /ado-webhook` (per-cloud entry point built phase-b/19 `tasks/02`, 2026-08-30; handler from `ADO_WEBHOOK_AUTH_HEADER`) | HTTP Basic — constant-time compare of the full `Authorization` header vs the configured value (`validate_ado_signature`) | `eventType == "workitem.updated" and resource.fields["System.State"].newValue == ADO_TRIGGER_STATE` (default `"Ready for Spec"`) | `resource.revision.fields["System.TeamProject"]` → `TenantRegistry.lookup_by_ado_project` (in-memory; `get_ticket` moved to the worker, ADR 0059 §2) | `plan` | `["--from-ticket", "--ticket-key", <work_item_id>, "--ticket-provider", "ado", "--ado-organization", <org>, "--ado-project", <project>, "--initiated-by", "ado-boards-webhook"]`, `enqueue_webhook_job("plan", argv, org_id=tenant_id)` |
+
+Deliveries that fail the **filter predicate** are a `200` no-op (`{"status": "ignored"}`) — an ADO
+or GitHub hook that errors on uninteresting events gets disabled by the sender. A push that
+passes the filter but matches no `repo_connections` row is **not** filtered out here: it enqueues
+one `reindex-push` job that then exits 0 with "nothing to reindex" (the resolution is worker-side).
+
+> **Note:** rows 1–3 reflect the code after unit **R3** (`built` 2026-08-30 —
+> [ADR 0059](../../../decisions/0059-webhook-handlers-enqueue-payload-only-enrichment-runs-in-the-worker.md)
+> / [phase-b/20](../../specs/phase-b/20-webhook-request-path-deblocking/spec-plan.md)): shared
+> `enqueue_webhook_job` helper, ADO/push enrichment moved to the worker. The argv cells are
+> exercised by `tests/cloud_deployment/test_{github,ado_boards}_webhook.py`. Unit **R1**
+> `tasks/02` (2026-08-30) then added the ADO route to all three cloud entry points and pointed
+> `enqueue_webhook_job` at `POST /api/jobs` (ADR 0060); the `agent-cli package-webhook` bundler
+> emits the per-cloud deploy artifact.
 
 ---
 

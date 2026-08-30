@@ -494,6 +494,19 @@ def resolve_approval(
     conn.commit()
 
 
+def set_approval_urgency(conn, approval_id: str, raised_by: str, reason: str) -> None:
+    """Mark one pending approval urgent (unit S5, ADR 0035 amendment) — see
+    `db_sqlite.set_approval_urgency` for the contract. The route enforces the self-raise
+    `403` and the non-empty `reason` `400`; `age_days` is derived on read, no age column."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE approvals SET urgency_raised_by = %s, urgency_reason = %s, urgency_raised_at = %s "
+            "WHERE id = %s",
+            (raised_by, reason, _now(), approval_id),
+        )
+    conn.commit()
+
+
 def update_approval_patch_data(conn, approval_id: str, patch_data_json: str) -> None:
     """Overwrite just `approvals.patch_data` for one row (unit S6, ADR 0053 §4). The
     auto-persona-decision job writes the recommendation payload here *before* it resolves
@@ -1347,6 +1360,107 @@ def list_persona_delegations(conn, dossier_id: str) -> List[dict]:
             "SELECT persona, enabled_by, enabled_at, model_ref "
             "FROM dossier_persona_delegations WHERE dossier_id = %s ORDER BY persona",
             (dossier_id,),
+        )
+        rows = cur.fetchall()
+    return [dict(row) for row in rows]
+
+
+# --- Org-scoped persona slots (unit R7, ADR 0063) ------------------------
+
+def set_org_persona(
+    conn,
+    org_id: str,
+    persona: str,
+    user_id: str,
+    assigned_by: Optional[str] = None,
+    assigned_at: Optional[str] = None,
+) -> None:
+    """Upsert the `(org_id, persona)` slot. Reassigning is an admin act, not a conflict."""
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO org_personas (org_id, persona, user_id, assigned_by, assigned_at)
+            VALUES (%s, %s, %s, %s, %s)
+            ON CONFLICT (org_id, persona) DO UPDATE SET
+                user_id = EXCLUDED.user_id,
+                assigned_by = EXCLUDED.assigned_by,
+                assigned_at = EXCLUDED.assigned_at
+            """,
+            (org_id, persona, user_id, assigned_by, assigned_at or _now()),
+        )
+    conn.commit()
+
+
+def get_org_persona(conn, org_id: str, persona: str) -> Optional[dict]:
+    """The `(org_id, persona)` slot, or `None` if unassigned."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT persona, user_id, assigned_by, assigned_at "
+            "FROM org_personas WHERE org_id = %s AND persona = %s",
+            (org_id, persona),
+        )
+        row = cur.fetchone()
+    return dict(row) if row else None
+
+
+def list_org_personas(conn, org_id: str) -> List[dict]:
+    """Every org-level persona slot for `org_id`, ordered by persona."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT persona, user_id, assigned_by, assigned_at "
+            "FROM org_personas WHERE org_id = %s ORDER BY persona",
+            (org_id,),
+        )
+        rows = cur.fetchall()
+    return [dict(row) for row in rows]
+
+
+def reassign_pending_cloud_change_approvals(conn, org_id: str, user_id: str) -> None:
+    """Re-point every still-pending `cloud_change` approval in `org_id` to `user_id`
+    (ADR 0063 §2). The `status = 'pending'` clause is load-bearing."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE approvals SET assigned_to = %s "
+            "WHERE tenant_id = %s AND type = 'cloud_change' AND status = 'pending'",
+            (user_id, org_id),
+        )
+    conn.commit()
+
+
+# --- Recommendations (unit S4, ADR 0062) ----------------------------------
+
+def create_recommendation(
+    conn,
+    approval_id: str,
+    tenant_id: str,
+    author_user_id: str,
+    author_email: Optional[str],
+    body: str,
+) -> str:
+    """Attach a recommendation — advice, never a signature — to a pending `approvals`
+    row (ADR 0037 / ADR 0062). Its own table: the gate-resolution path scans `approvals`
+    and must never be able to see this."""
+    rec_id = str(uuid.uuid4())
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO recommendations
+                (id, approval_id, tenant_id, author_user_id, author_email, body, created_at)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
+            """,
+            (rec_id, approval_id, tenant_id, author_user_id, author_email, body, _now()),
+        )
+    conn.commit()
+    return rec_id
+
+
+def list_recommendations(conn, approval_id: str) -> List[dict]:
+    """All recommendations on one decision, oldest first."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT id, approval_id, tenant_id, author_user_id, author_email, body, created_at "
+            "FROM recommendations WHERE approval_id = %s ORDER BY created_at",
+            (approval_id,),
         )
         rows = cur.fetchall()
     return [dict(row) for row in rows]

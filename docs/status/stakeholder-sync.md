@@ -5,24 +5,26 @@
 
 ### Entry index — newest first
 
-14 entries, 421 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+16 entries, 504 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-08-30 | [Unit S6 — admin-enabled auto persona coverage (built ) · **UNIT S6 COMPLETE**](#unit-s6-admin-enabled-auto-persona-coverage-built-2026-08-30-unit-s6-complete) | 413–448 |
-| 2026-08-30 | [Unit S3 — persona slot assignment per feature (built ) · **UNIT S3 COMPLETE**](#unit-s3-persona-slot-assignment-per-feature-built-2026-08-30-unit-s3-complete) | 373–412 |
-| 2026-08-29 | [Unit S1 task 03 — `/me` role field + SPA gating (built ) · **UNIT S1 COMPLETE**](#unit-s1-task-03-me-role-field-spa-gating-built-2026-08-29-unit-s1-complete) | 345–372 |
-| 2026-08-29 | [Unit S1 task 02 — admin enforced on org-config routes (built )](#unit-s1-task-02-admin-enforced-on-org-config-routes-built-2026-08-29) | 317–344 |
-| 2026-08-29 | [Unit S1 task 01 — role column, migration, helpers (built )](#unit-s1-task-01-role-column-migration-helpers-built-2026-08-29) | 293–316 |
-| 2026-08-29 | [Unit S1 (Roles & admin) — decisions closed ()](#unit-s1-roles-admin-decisions-closed-2026-08-29) | 265–292 |
-| 2026-08-27 | [Assignment, recommendation, and coverage fallback ()](#assignment-recommendation-and-coverage-fallback-2026-08-27) | 240–264 |
-| 2026-08-27 | [Queue display amendment; no new agent ()](#queue-display-amendment-no-new-agent-2026-08-27) | 225–239 |
-| 2026-08-27 | [Ratification anchored, threshold demoted, three clouds; phase re-cut queued ()](#ratification-anchored-threshold-demoted-three-clouds-phase-re-cut-queued-2026-08-27) | 197–224 |
-| 2026-08-27 | [Threshold defined, baseline semantics corrected ()](#threshold-defined-baseline-semantics-corrected-2026-08-27) | 165–196 |
-| 2026-08-27 | [Org connection as the unit, and hosted-only authentication ()](#org-connection-as-the-unit-and-hosted-only-authentication-2026-08-27) | 132–164 |
-| 2026-08-27 | [Two decisions recorded: dossier gating vs. shell rendering, and hosted-app primacy ()](#two-decisions-recorded-dossier-gating-vs-shell-rendering-and-hosted-app-primacy-2026-08-27) | 98–131 |
-| 2026-08-27 | [Vision review — sync audit and doc reconciliation ()](#vision-review-sync-audit-and-doc-reconciliation-2026-08-27) | 48–97 |
-| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 44–47 |
+| 2026-08-30 | [Unit S5 — queue aging, colour bands, urgency with a stated reason (built ) · **UNIT S5 COMPLETE*](#unit-s5-queue-aging-colour-bands-urgency-with-a-stated-reason-built-2026-08-30-unit-s5-complete) | 496–533 |
+| 2026-08-30 | [Unit S4 — recommendations as a distinct record type (built ) · **UNIT S4 COMPLETE**](#unit-s4-recommendations-as-a-distinct-record-type-built-2026-08-30-unit-s4-complete) | 454–495 |
+| 2026-08-30 | [Unit S6 — admin-enabled auto persona coverage (built ) · **UNIT S6 COMPLETE**](#unit-s6-admin-enabled-auto-persona-coverage-built-2026-08-30-unit-s6-complete) | 415–453 |
+| 2026-08-30 | [Unit S3 — persona slot assignment per feature (built ) · **UNIT S3 COMPLETE**](#unit-s3-persona-slot-assignment-per-feature-built-2026-08-30-unit-s3-complete) | 375–414 |
+| 2026-08-29 | [Unit S1 task 03 — `/me` role field + SPA gating (built ) · **UNIT S1 COMPLETE**](#unit-s1-task-03-me-role-field-spa-gating-built-2026-08-29-unit-s1-complete) | 347–374 |
+| 2026-08-29 | [Unit S1 task 02 — admin enforced on org-config routes (built )](#unit-s1-task-02-admin-enforced-on-org-config-routes-built-2026-08-29) | 319–346 |
+| 2026-08-29 | [Unit S1 task 01 — role column, migration, helpers (built )](#unit-s1-task-01-role-column-migration-helpers-built-2026-08-29) | 295–318 |
+| 2026-08-29 | [Unit S1 (Roles & admin) — decisions closed ()](#unit-s1-roles-admin-decisions-closed-2026-08-29) | 267–294 |
+| 2026-08-27 | [Assignment, recommendation, and coverage fallback ()](#assignment-recommendation-and-coverage-fallback-2026-08-27) | 242–266 |
+| 2026-08-27 | [Queue display amendment; no new agent ()](#queue-display-amendment-no-new-agent-2026-08-27) | 227–241 |
+| 2026-08-27 | [Ratification anchored, threshold demoted, three clouds; phase re-cut queued ()](#ratification-anchored-threshold-demoted-three-clouds-phase-re-cut-queued-2026-08-27) | 199–226 |
+| 2026-08-27 | [Threshold defined, baseline semantics corrected ()](#threshold-defined-baseline-semantics-corrected-2026-08-27) | 167–198 |
+| 2026-08-27 | [Org connection as the unit, and hosted-only authentication ()](#org-connection-as-the-unit-and-hosted-only-authentication-2026-08-27) | 134–166 |
+| 2026-08-27 | [Two decisions recorded: dossier gating vs. shell rendering, and hosted-app primacy ()](#two-decisions-recorded-dossier-gating-vs-shell-rendering-and-hosted-app-primacy-2026-08-27) | 100–133 |
+| 2026-08-27 | [Vision review — sync audit and doc reconciliation ()](#vision-review-sync-audit-and-doc-reconciliation-2026-08-27) | 50–99 |
+| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 46–49 |
 
 <!-- END GENERATED: log-index -->
 
@@ -446,3 +448,86 @@ error leaves the gate pending.
 `product/{personas,approval-model,hitl-decision-model}.md`,
 `constitution/specs/phase-b/17/spec-plan.md` (Status → built), `status/phase-b-implementation-log.md`,
 this ledger. `specs/README.md` / `unit-catalog.md` / `runbook.md` / `CLAUDE.md §8` regenerate on Stop.
+
+---
+
+## Unit S4 — recommendations as a distinct record type (built 2026-08-30) · **UNIT S4 COMPLETE**
+
+**Spec:** [phase-b/26](../constitution/specs/phase-b/26-recommendations-as-record-type/spec-plan.md) ·
+combined Mode A + Mode B in one session · [ADR 0062](../decisions/0062-recommendations-are-their-own-record-type-never-an-approval-row.md)
+(implements [ADR 0037](../decisions/0037-persona-slots-are-admin-assigned-display-is-open-to-all.md)).
+Independent of S1/S3 — the last thing ADR 0037 promised that the code did not have.
+
+**What a non-implementer needs to know:**
+
+- After ADR 0037, only the one **assigned** person can sign a decision. That is deliberately
+  narrow, and ADR 0037 made it fair by promising two things: everyone can *see* every
+  decision (shipped with S1), and **anyone can leave a recommendation** on a pending one.
+  This unit builds the recommendation.
+- A recommendation is **advice, not a vote**. A security engineer or domain expert who
+  isn't the official approver can now write "I'd hold this until X is patched" on the
+  decision. The assigned person still makes the call — a recommendation can never, by
+  itself, move a decision forward or close it.
+- It's a **separate kind of record** from an approval — stored in its own table, shown as
+  its own "💬 Recommendation" block on the Feature Dossier, visually nothing like a
+  sign-off. That separation is what guarantees it can't be mistaken for, or counted as, an
+  approval.
+- You can't recommend on a decision that's already been made (`409`) — advice on a closed
+  call just muddies the record.
+- No AI anywhere in this path — a recommendation is a plain human note.
+
+**Verified:** `pytest 161 → 165` (+4 tests, K7 approved); frontend build clean; migration
+round-trip on SQLite; the key invariant ("recommendation alone ⇒ decision stays pending")
+is a test. **Unverified:** the in-app multi-account walkthrough (needs a live two-account
+OIDC deployment — same gap as S3/S6); Postgres against a live DB (code mirrored).
+
+**Docs reconciled:** `decisions/0062` (new), `constitution/product/map/{04-data-contracts,05-surface-map}.md`,
+`product/approval-model.md` (payload/thread gap narrowed),
+`constitution/specs/phase-b/26/{spec-plan.md,tasks/01-*}` (Status → built),
+`status/phase-b-implementation-log.md`, this ledger. `specs/README.md` / `unit-catalog.md` /
+`CLAUDE.md §8` regenerate on Stop.
+
+**Where Track S goes next:** **S5** — queue aging, colour bands, and urgency raised by
+another stakeholder with a stated reason (ADR 0035 amendment). Deterministic, no-LLM,
+computable from `approvals` rows + timestamps. Its own `stakeholder-sync` session.
+
+---
+
+## Unit S5 — queue aging, colour bands, urgency with a stated reason (built 2026-08-30) · **UNIT S5 COMPLETE**
+
+**Spec:** [phase-b/27](../constitution/specs/phase-b/27-queue-aging-and-urgency/spec-plan.md) ·
+combined Mode A + Mode B in one session · [ADR 0035](../decisions/0035-only-human-decisions-ratify-each-persona-has-a-decision-queue.md)
+amendment (2026-08-27). **No new ADR** — storage mirrors S2's `assigned_to` column-add.
+
+**What a non-implementer needs to know:**
+
+- The approval queue now shows **how long each item has been waiting** — "3d · aging",
+  "11d · stalled" — with a colour band (fresh 0–2 days / aging 3–6 / stalled 7+). A decision
+  nobody has looked at for a week is now the loud thing on the screen, which is the whole
+  point of a queue.
+- **A colleague can flag someone else's pending decision as urgent — but only with a written
+  reason.** "This is blocking the release because X." The reason and who raised it are part
+  of the record and shown next to the flag.
+- **You cannot flag your own item urgent.** Urgency is always *another* stakeholder plus a
+  stated reason — there is no self-declared priority field. The assignee raising their own
+  item gets a `403`; a flag with no reason gets a `400`.
+- The age is **computed, never stored** — it is always current, no nightly job.
+- **No AI anywhere in this path.** Age, bands, sort order and the urgency flag are all plain
+  arithmetic on the approval rows ([ADR 0006](../decisions/0006-deterministic-scoring-split-from-llm-narrative.md)).
+  ADR 0035's amendment is explicit that this is platform logic, not an agent.
+
+**Verified:** `pytest 177 → 182` (+5 tests, K7 approved up front); frontend `tsc -b && vite
+build` clean; migration `0022` round-trip on SQLite; the `400`-without-reason and
+`403`-own-item contracts are tests. **Unverified:** the in-app multi-account walkthrough
+(needs a live two-account OIDC deployment — same gap as S3/S4/S6); Postgres against a live DB
+(code mirrored).
+
+**Docs reconciled:** `constitution/product/map/{04-data-contracts,05-surface-map}.md`,
+`constitution/specs/phase-b/27/{spec-plan.md,tasks/01-*}` (Status → built),
+`status/phase-b-implementation-log.md`, this ledger. `specs/README.md` / `unit-catalog.md` /
+`CLAUDE.md §8` regenerate on Stop.
+
+**Where Track S goes next:** S5 was the last deterministic queue slice under ADR 0035's
+amendment. The document-layer staleness units (D2 → D3) that re-open ratifications in a
+signer's queue are `agent-context` stream, not this one. Next `stakeholder-sync` work is
+whatever [backlog.md](backlog.md) surfaces.

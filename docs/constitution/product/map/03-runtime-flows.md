@@ -3,6 +3,9 @@
 What actually executes, step by step, with the real symbol at each step. Use these when
 debugging: find the step whose output is wrong, and you have the file.
 
+**`R1`–`R8b` here are *runtime-flow* labels, unrelated to the unit-catalog's `R1`–`R9` *units*.**
+Same letter, different namespace.
+
 Pictures of the same flows: [docs/diagrams/](../../../diagrams/README.md). Narrative:
 [architecture/06-runtime-view.md](../../../architecture/06-runtime-view.md).
 
@@ -98,13 +101,48 @@ installed plugin copy. Change it and old installs break silently.
 
 ## R6 — Hosted webhook path ⚠️
 
-1. GitHub PR event → cloud function → `adapters/{azure_functions,gcp_functions,aws_lambda}.py`
-2. Adapter normalizes the provider request → `GitHubWebhookHandler` (signature check against `GITHUB_WEBHOOK_SECRET`)
-3. `pipeline.prepare_tenant_artifacts(...)` — resolve tenant via `tenant_registry.TenantRegistry`, `fetch_artifact` pulls that tenant's `codebase-map.json` / rules
-4. `pipeline.build_context_from_pr(...)` → `ContextBus`
-5. `pipeline.run_change_impact_pipeline(...)` → F1 → F2 → F3
-6. Report posted to the PR via `integrations/github_api.py` / `github_app.py` (App JWT → installation token)
-7. Anything code-changing still lands in the dashboard approval inbox ([ADR 0012](../../../decisions/0012-hosted-webhook-path-gets-a-dashboard-hitl-gate.md))
+**Two handler classes, three trigger roles — this is the "receiver" half only (unit R1). The
+"reach the org's cloud" half is Track C / [ADR 0057](../../../decisions/0057-cloud-operations-is-a-read-and-propose-track-the-org-iam-is-the-write-gate.md)
++ [ADR 0061](../../../decisions/0061-cloud-operations-is-three-agents-two-solution-proposers-and-one-problem-finder.md)
+(units R6–R10, specs `phase-b/21`–`25`). The read/propose flows are **§R12** below — R12a
+(Infrastructure read) is built.**
+
+The three cloud entry points (`adapters/{azure_functions,gcp_functions,aws_lambda}.py`) are thin
+request/response shims. Each unwraps the provider request and calls one shared handler. **Deploy
+shape (unit R1 / [ADR 0058](../../../decisions/0058-the-webhook-receiver-packages-as-one-function-per-cloud-with-multiple-routes.md)):**
+one function per cloud, `POST /github-webhook` + `POST /ado-webhook` as routes on it. Both routes
+exist on all three entry points (phase-b/19 `tasks/02`, 2026-08-30 — Azure two `@app.route`s;
+GCP/AWS path dispatch inside the single entry point); `agent-cli package-webhook --cloud <c>`
+emits the per-cloud deploy bundle. `tasks/03` is the live deploy. **Full per-trigger contract
+(auth, filter predicate, resolution key, job
+argv): [`map/05` §6.1 Adapter / trigger contract](05-surface-map.md#61-adapter--trigger-contract).**
+The summary:
+
+| Trigger | Handler | Auth | Resolved by | Enqueues | Runtime flow |
+|---|---|---|---|---|---|
+| GitHub PR `opened`/`synchronize`/`reopened` | `GitHubWebhookHandler` | GitHub HMAC `X-Hub-Signature-256` | repo full-name / installation id (`TenantRegistry`, in-memory) | `impact-pr` job | ↓ (below) |
+| GitHub `push` to a branch | `GitHubWebhookHandler._handle_push` | same | *(deferred to worker)* — enqueues under `_webhook` sentinel | one `reindex-push` fan-out job → per-connection `onboard-repo` reindex | R8 reindex |
+| ADO Boards work-item → trigger state | `AdoBoardsWebhookHandler` | HTTP Basic header | ADO project (`lookup_by_ado_project`, in-memory) | `plan --from-ticket` job (work-item ref, not body) | Feature Planning |
+
+All three call `adapters/_webhook_queue.py::enqueue_webhook_job` (unit R3 / [ADR 0059](../../../decisions/0059-webhook-handlers-enqueue-payload-only-enrichment-runs-in-the-worker.md)).
+When `AGENT_PLATFORM_API_URL` / `AGENT_PLATFORM_PAT` are set (catcher standalone in a customer's
+cloud) that is **one `POST /api/jobs` to the hosted API**, bearer PAT, no DB
+([ADR 0060](../../../decisions/0060-the-webhook-catcher-runs-standalone-in-the-customer-cloud-the-queue-and-worker-stay-hosted.md),
+phase-b/19 `tasks/02`); unset ⇒ a local `orchestrator.enqueue_job` write.
+
+**PR path, after the enqueue** (runs out-of-request in the job worker, [ADR 0026](../../../decisions/0026-github-pr-webhook-enqueues-instead-of-running-inline.md)):
+
+1. Worker dispatches `agent-cli impact-pr --tenant-id … --repo-full-name … --pr …`
+2. `pipeline.run_model_b_pr_pipeline(...)` → `prepare_tenant_artifacts` (tenant via `TenantRegistry`, `fetch_artifact` pulls that tenant's `codebase-map.json` / rules)
+3. `build_context_from_pr(...)` → `ContextBus` → `run_change_impact_pipeline(...)` → F1 → F2 → F3
+4. Report posted to the PR via `integrations/github_api.py` / `github_app.py` (App JWT → installation token)
+5. Anything code-changing still lands in the dashboard approval inbox ([ADR 0012](../../../decisions/0012-hosted-webhook-path-gets-a-dashboard-hitl-gate.md))
+
+**Request path is bounded (unit R3 / ADR 0059, 2026-08-30):** every handler does
+authenticate → filter → resolve tenant in-memory → one `enqueue_webhook_job` call. All
+enrichment I/O runs in the worker — the ADO `get_ticket` fetch in `agent-cli plan --from-ticket`,
+the push→`repo_connections` lookup + fan-out in `agent-cli reindex-push`. An enrichment failure
+fails that job with captured stderr; no new `jobs` status.
 
 ---
 
@@ -117,7 +155,9 @@ installed plugin copy. Change it and old installs break silently.
 5. `pause`/`resume` act on **queued** jobs; `cancel` also terminates a **running** one by pid
 6. `retry_with_backoff` wraps transient external calls
 
-**Gap:** ⬜ nothing auto-submits — R6 does not currently enqueue.
+**Note:** R6's three handlers now all call `enqueue_job` (ADRs 0024/0026); `SchedulerLoop` and
+`agent-cli enqueue` also submit. What is *not* auto-submitted: Model A CI results and the
+customer-driven triggers (A1/A2).
 
 ---
 
@@ -218,3 +258,59 @@ Dossier and a model recommendation resolves its gates under the standing delegat
    ‹admin› · ‹model›" + the rationale in a `<details>` — distinct from "(substitute)" and a plain
    "Resolved by". `DELETE …/auto-delegations/{persona}` removes the standing delegation only; past
    auto decisions stand.
+
+---
+
+## R12 — Track C: cloud operations (read + propose) — [ADR 0057](../../../decisions/0057-cloud-operations-is-a-read-and-propose-track-the-org-iam-is-the-write-gate.md) + [ADR 0061](../../../decisions/0061-cloud-operations-is-three-agents-two-solution-proposers-and-one-problem-finder.md)
+
+Read-only cloud/CI access in the execution runtime; the runtime never issues a mutating cloud,
+pipeline, or deploy call. Grep-enforced by `tests/agent_core/test_cloud_query_readonly.py`.
+
+### R12a — Infrastructure live inventory + drift Q&A ✅ (spec phase-b/21 unit R6, 2026-08-30, stub-verified)
+
+1. `agent-cli infra-audit --cloud {azure,gcp,aws} [--question <t>] [--live]` →
+   `cli.py::_cmd_infra_audit_inventory` builds a `TenantEnvironment` (binding only — credentials
+   resolve inside the adapter via `SecretResolver`, VD3).
+2. `infra_audit.run_live_inventory(tenant_env)` → `integrations/cloud_query.query_live_resources`
+   dispatches on `cloud_provider` to the Azure / AWS / GCP adapter — **one** `list`/`get`/`describe`
+   call, normalized to `LiveResource(symbolic_name, resource_type)`. Read-only by construction.
+3. `--live` + Azure + a Bicep template present → `run_live_drift_check` adds presence/absence drift.
+4. `agents/infrastructure.py::InfrastructureAgent.execute` narrates the structured lists and answers
+   `--question`, grounded — it names no resource absent from the lists. Pure scheduled-drift path
+   (no inventory, no question) delegates to `InfraDigestAgent` unchanged.
+5. `create_audit_report(kind="infra")` → visible in **Activity**. No gate, no proposal, no command.
+
+### R12b — Infrastructure change proposal + SRE/Ops gate ✅ (spec phase-b/22 unit R7, 2026-08-30, stub-verified)
+
+1. `agent-cli infra-propose --cloud {azure,gcp,aws} --change "<intent>" [--repo-path .] [--open-pr]
+   [--dry-run]` → `cli.py::cmd_infra_propose`. Read-only pre-read (`run_live_inventory`, best-effort).
+2. `agents/infrastructure.py::InfrastructureAgent.propose_change` → one LLM call → a `ChangeProposal`
+   (`cloud_ops/proposal.py`, VD1): `summary` / `rationale` / `risk` / `risk_level`, `commands`
+   (literal `az`/`gcloud`/`aws` argv lists **for a human**), `iac_patch`|null, `rollback`,
+   `expected_check` (read-only). `validate()` rejects a shell-string command, a non-CLI first token,
+   and commands with no `expected_check`.
+3. `cloud_ops/iac.find_declaring_template` (Bicep discovery + shallow `*.tf` grep) → declared ⇒
+   `iac_patch` populated; `--open-pr` ⇒ `github_pr.open_draft_pr` opens a **draft** PR on a fresh
+   branch (`--draft`, never a push to `main`/an existing branch). Not declared ⇒ commands only.
+4. `--dry-run` prints `ChangeProposal.to_markdown()` and stops. Otherwise
+   `hosted_client.post_cloud_proposal` → `POST /api/cloud-proposals` (bearer PAT) → the hosted app
+   records a `pending_approval` run + one `approvals` row `type="cloud_change"`,
+   `assigned_to` = the org's `org_personas['sre_ops']` user (earliest org admin as substitute,
+   [ADR 0063](../../../decisions/0063-the-sre-ops-approver-is-an-org-scoped-persona-slot-not-a-per-dossier-claim.md)),
+   proposal JSON in `patch_data`. Fail-open spool (`~/.agent-platform/spool/cloud-proposals.jsonl`)
+   if the hosted API is unreachable.
+5. **STOP.** The human runs the `commands[]` in the coding tool's terminal.
+6. `agent-cli infra-verify --proposal <id>` → `hosted_client.get_cloud_proposal` →
+   `cloud_ops/verify.run_expected_checks` (read-only, via an injected reader — no shell-out;
+   `unverified` unless a comparable observation exists, never a silent `pass`) →
+   `POST /api/cloud-proposals/{id}/verification` records the `CheckResult` under
+   `patch_data.verification`. Recording never resolves the gate.
+7. Approve/reject: `_require_cloud_change_approver` (the assigned SRE/Ops user or any org admin).
+   Approving records the plan is **sanctioned to run** — no on-approve hook, nothing executes
+   ([ADR 0057](../../../decisions/0057-cloud-operations-is-a-read-and-propose-track-the-org-iam-is-the-write-gate.md)).
+
+### R12c–R12e — DevOps proposals + SRE digest
+
+R12c/d (DevOps pipeline read/re-run/author, R8/R9) and R12e (SRE reliability digest, R10) are added
+here as each lands. DevOps proposals reuse R12b's `ChangeProposal` + `cloud_change` gate; the SRE
+digest opens no gate (`create_audit_report(kind="reliability")`, Activity only).

@@ -23,9 +23,20 @@ from agent_core.agents.pr_review import PRReviewAgent
 from agent_core.agents.onboarding import RepoOnboarder
 from agent_core.agents.audit import ArchitectureAuditAgent
 from agent_core.agents.infra_audit import InfraDigestAgent
+from agent_core.agents.infrastructure import InfrastructureAgent
 from agent_core.audit import run_deterministic_pass
-from agent_core.infra_audit import run_template_parsing, run_live_drift_check
-from agent_core.models.tenant import AzureEnvironment, TenantEnvironment
+from agent_core.infra_audit import (
+    discover_bicep_files,
+    run_live_drift_check,
+    run_live_inventory,
+    run_template_parsing,
+)
+from agent_core.models.tenant import (
+    AwsEnvironment,
+    AzureEnvironment,
+    GcpEnvironment,
+    TenantEnvironment,
+)
 from agent_core.context.codebase_map import CodebaseMap
 from agent_core.integrations.github_pr import (
     fetch_pr_diff,
@@ -912,6 +923,265 @@ def cmd_audit(args: argparse.Namespace) -> int:
     return 0
 
 
+def _tenant_env_for_cloud(cloud: str, args: argparse.Namespace) -> TenantEnvironment:
+    """Build a `TenantEnvironment` for a `--cloud` inventory read. Credentials still resolve
+    only through `SecretResolver` + `TenantEnvironment` inside the adapter (spec phase-b/21
+    VD3) — this only carries the binding (subscription/region/project)."""
+    region = getattr(args, "region", None)
+    if cloud == "azure":
+        return TenantEnvironment(
+            tenant_id="local",
+            cloud_provider="azure",
+            azure=AzureEnvironment(
+                subscription_id=args.subscription_id,
+                resource_group=args.resource_group,
+                key_vault_uri=args.key_vault_uri,
+                region=region,
+            ),
+        )
+    if cloud == "aws":
+        return TenantEnvironment(
+            tenant_id="local", cloud_provider="aws", aws=AwsEnvironment(region=region)
+        )
+    return TenantEnvironment(
+        tenant_id="local", cloud_provider="gcp", gcp=GcpEnvironment(region=region)
+    )
+
+
+def _cmd_infra_audit_inventory(args: argparse.Namespace, repo_root: Path, kind: str) -> int:
+    """`agent-cli infra-audit --cloud <c> [--question <t>] [--live]` (spec phase-b/21 unit
+    R6): a read-only live inventory of the cloud, plus an `InfrastructureAgent` narration
+    that answers `--question` grounded only in the structured read. Read-only — the platform
+    issues one `list` call and nothing that can mutate a resource. The digest lands in
+    Activity via `create_audit_report(kind="infra")` (VD5), not the Inbox."""
+    cloud = args.cloud or "azure"
+    tenant_env = _tenant_env_for_cloud(cloud, args)
+
+    try:
+        inventory_report = run_live_inventory(tenant_env)
+    except (ValueError, ImportError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+    inventory = [
+        {"symbolic_name": r.symbolic_name, "resource_type": r.resource_type}
+        for r in inventory_report.resources
+    ]
+
+    drift_payload = None
+    if args.live and cloud == "azure" and discover_bicep_files(repo_root):
+        drift_report = run_live_drift_check(repo_root, tenant_env)
+        drift_payload = {
+            "missing": [
+                {"symbolic_name": d.symbolic_name, "resource_type": d.resource_type, "file": d.file}
+                for d in drift_report.missing
+            ],
+            "undeclared": [
+                {"symbolic_name": d.symbolic_name, "resource_type": d.resource_type}
+                for d in drift_report.undeclared
+            ],
+        }
+
+    context = ContextBus(
+        infra_inventory=inventory,
+        infra_drift=drift_payload,
+        infra_question=args.question,
+        metadata={"repo_root": str(repo_root), "cloud": cloud},
+    )
+    findings = {"cloud": cloud, "inventory": inventory, "drift": drift_payload}
+
+    config = load_config(repo_root, agent="infrastructure")
+    narrative = None
+    if config_has_credentials(config):
+        try:
+            InfrastructureAgent(build_llm_client(config)).execute(context)
+            narrative = context.audit_narrative
+        except Exception as exc:  # degrade, don't lose — same pattern as cmd_audit
+            logger.warning(f"LLM narration failed; persisting inventory-only report: {exc}")
+    else:
+        logger.warning("LLM API key not found; persisting inventory-only report (no narration).")
+
+    if args.dry_run:
+        print("=== DRY RUN — INFRA AUDIT (inventory) ===")
+        print(f"Cloud: {cloud}   Fingerprint: {inventory_report.fingerprint}")
+        print(f"Live resources ({len(inventory)}):")
+        for r in inventory:
+            print(f"  - {r['symbolic_name']} ({r['resource_type']})")
+        if narrative:
+            print("\n" + narrative)
+        return 0
+
+    run_record = start_run_record(
+        tenant_id="local",
+        repo=repo_root.name,
+        pr_number=0,
+        action="infra-audit",
+        initiated_by=_resolve_initiated_by(args, repo_root),
+    )
+    try:
+        conn = monitoring_db.get_connection()
+        try:
+            monitoring_db.create_audit_report(
+                conn,
+                kind=kind,
+                findings_json=json.dumps(findings),
+                fingerprint=inventory_report.fingerprint,
+                run_id=run_record.run_id,
+                narrative=narrative,
+            )
+        finally:
+            conn.close()
+    except Exception as exc:
+        finish_run_record(run_record.run_id, status="failed", context=context, error=str(exc))
+        raise
+
+    report_text = narrative or "(no narrative — LLM pass unavailable; inventory findings only)"
+    print("\n=== INFRA AUDIT REPORT (inventory) ===\n")
+    print(report_text)
+    print(f"\nLive resources ({len(inventory)}) on {cloud}")
+    finish_run_record(run_record.run_id, status="succeeded", context=context, report=report_text)
+    return 0
+
+
+CLOUD_PROPOSAL_SPOOL_PATH = Path.home() / ".agent-platform" / "spool" / "cloud-proposals.jsonl"
+
+
+def _cloud_proposal_creds() -> Tuple[Optional[str], Optional[str]]:
+    return (
+        os.environ.get("AGENT_PLATFORM_API_URL"),
+        os.environ.get("AGENT_PLATFORM_PAT"),
+    )
+
+
+def cmd_infra_propose(args: argparse.Namespace) -> int:
+    """`agent-cli infra-propose --cloud <c> --change "<intent>" [--repo-path .] [--open-pr]
+    [--dry-run]` (spec phase-b/22 unit R7).
+
+    Reads the live inventory (read-only), asks `InfrastructureAgent.propose_change` for a
+    `ChangeProposal` (VD1), checks whether the target resource is IaC-declared (VD3), and —
+    unless `--dry-run` — posts it to the hosted API, which opens one `cloud_change`
+    approval assigned to the org's SRE/Ops slot (ADR 0063). **The platform never runs a
+    `commands[]` entry** (ADR 0057): it prints the Markdown block and stops."""
+    from agent_core.cloud_ops.iac import find_declaring_template
+    from agent_core.integrations.github_pr import open_draft_pr
+
+    repo_root = Path(args.repo_path).resolve()
+    cloud = args.cloud
+    intent = args.change
+
+    inventory: list = []
+    try:
+        tenant_env = _tenant_env_for_cloud(cloud, args)
+        inventory_report = run_live_inventory(tenant_env)
+        inventory = [
+            {"symbolic_name": r.symbolic_name, "resource_type": r.resource_type}
+            for r in inventory_report.resources
+        ]
+    except (ValueError, ImportError) as exc:
+        logger.warning("No live inventory (%s); proposing from the intent alone.", exc)
+
+    template = find_declaring_template(repo_root, intent)
+    context = ContextBus(
+        infra_inventory=inventory,
+        infra_change_intent=intent,
+        infra_iac_declared=template is not None,
+        metadata={"repo_root": str(repo_root), "cloud": cloud},
+    )
+
+    config = load_config(repo_root, agent="infrastructure")
+    try:
+        proposal = InfrastructureAgent(build_llm_client(config)).propose_change(context)
+    except Exception as exc:
+        print(f"Error: could not produce a proposal: {exc}", file=sys.stderr)
+        return 1
+
+    # VD3: IaC-declared → iac_patch + (with --open-pr) a draft PR; click-ops → commands only.
+    pr_result = None
+    if template is not None:
+        import dataclasses
+
+        rel = template.relative_to(repo_root)
+        note = (
+            f"# --- proposed edit to {rel} (unit R7, ADR 0061 §3) ---\n"
+            f"# {proposal.summary}\n"
+        )
+        proposal = dataclasses.replace(proposal, iac_patch=proposal.iac_patch or note)
+        if args.open_pr and not args.dry_run:
+            pr_result = open_draft_pr(
+                repo_root,
+                file_edits={str(rel): template.read_text(encoding="utf-8") + "\n" + note},
+                title=f"Track C proposal: {proposal.summary}",
+                body=proposal.to_markdown(),
+                branch_prefix="cloud-ops-infra",
+            )
+
+    print(proposal.to_markdown())
+
+    if args.dry_run:
+        print("\n(dry run — nothing posted, no PR opened)")
+        return 0
+
+    api_url, pat = _cloud_proposal_creds()
+    body = {
+        "repo": repo_root.name,
+        "action": "infra-propose",
+        "summary": proposal.summary,
+        "proposal": proposal.to_dict(),
+        "pr_url": (pr_result or {}).get("pr_url"),
+    }
+    if not api_url or not pat:
+        _append_spool(body, path=CLOUD_PROPOSAL_SPOOL_PATH)
+        print("\n(hosted API not configured — proposal spooled; run infra-propose again once configured)")
+        return 0
+    from agent_core.hosted_client import HostedClientError, post_cloud_proposal
+
+    try:
+        proposal_id = post_cloud_proposal(body, api_url=api_url, pat=pat)
+    except HostedClientError as exc:
+        _append_spool(body, path=CLOUD_PROPOSAL_SPOOL_PATH)
+        print(f"\n(hosted API unreachable: {exc} — proposal spooled)")
+        return 0
+    print(f"\nProposal {proposal_id} opened — assigned to the org's SRE/Ops approver.")
+    print(f"Run the commands above in your terminal, then: agent-cli infra-verify --proposal {proposal_id}")
+    return 0
+
+
+def cmd_infra_verify(args: argparse.Namespace) -> int:
+    """`agent-cli infra-verify --proposal <id>` (spec phase-b/22 tasks/02). Pulls the
+    proposal from the hosted API, runs its **read-only** `expected_check` entries through
+    the R6 adapters, and posts the `CheckResult` back onto the gate. Run this *after* a
+    human has applied the `commands[]`. Never runs a `commands[]` entry."""
+    from agent_core.cloud_ops.proposal import ChangeProposal
+    from agent_core.cloud_ops.verify import run_expected_checks
+    from agent_core.hosted_client import (
+        HostedClientError,
+        get_cloud_proposal,
+        post_cloud_verification,
+    )
+
+    api_url, pat = _cloud_proposal_creds()
+    if not api_url or not pat:
+        print("Error: AGENT_PLATFORM_API_URL and AGENT_PLATFORM_PAT must be set.", file=sys.stderr)
+        return 1
+    try:
+        approval = get_cloud_proposal(args.proposal, api_url=api_url, pat=pat)
+    except HostedClientError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    payload = json.loads(approval.get("patch_data") or "{}")
+    proposal = ChangeProposal.from_dict(payload.get("proposal") or {})
+    result = run_expected_checks(proposal, tenant_env=None)
+    print(result.to_markdown())
+    try:
+        post_cloud_verification(
+            args.proposal, result.to_dict(), api_url=api_url, pat=pat
+        )
+    except HostedClientError as exc:
+        print(f"\n(could not post verification to the gate: {exc})", file=sys.stderr)
+        return 1
+    return 0 if result.ok else 2
+
+
 def cmd_infra_audit(args: argparse.Namespace) -> int:
     """Run the Infra & Messaging Digest. Without --live (Phase 4 spec 02, Task 01): discover
     and parse Bicep templates into a normalized declared-resource set, no cloud SDK import, no
@@ -921,6 +1191,9 @@ def cmd_infra_audit(args: argparse.Namespace) -> int:
     Azure read credentials configured."""
     repo_root = Path(args.repo_path).resolve()
     kind = "infra"
+
+    if getattr(args, "cloud", None) or getattr(args, "question", None):
+        return _cmd_infra_audit_inventory(args, repo_root, kind)
 
     if not args.live:
         report = run_template_parsing(repo_root)
@@ -1208,12 +1481,48 @@ def cmd_correct(args: argparse.Namespace) -> int:
     return exit_code
 
 
+def _ticket_to_request_text(ticket) -> str:
+    """Normalize a fetched `Ticket` into the plain-language request string Feature
+    Planning consumes. Lifted verbatim from `AdoBoardsWebhookHandler` when the ADO
+    ticket fetch moved worker-side (unit R3 / ADR 0059) — the D5 thin low-confidence
+    prefix travels with it."""
+    request_text = f"{ticket.title}\n\n{ticket.body}".strip()
+    if ticket.acceptance_criteria:
+        request_text += "\n\nAcceptance Criteria:\n" + "\n".join(
+            f"- {item}" for item in ticket.acceptance_criteria
+        )
+    if ticket.is_thin:
+        request_text = (
+            "[low-confidence: ticket has little description and no acceptance "
+            "criteria — plan from what is available]\n\n" + request_text
+        )
+    return request_text
+
+
 def cmd_plan(args: argparse.Namespace) -> int:
     """Feature Planning: turn a plain-language feature request into a Spec Plan + Task
     File, or a short list of clarifying questions if the request is underspecified."""
     repo_root = Path(args.repo_path).resolve()
 
-    if args.request_file:
+    if getattr(args, "from_ticket", False):
+        # Webhook worker path (ADR 0059): the ADO handler enqueued only the work-item
+        # reference — the blocking `get_ticket` fetch happens here, out of the request
+        # path. A fetch failure (404, auth, timeout) raises → this command exits non-zero
+        # → the orchestrator records the job `failed` with captured stderr.
+        if not args.ticket_key or args.ticket_provider != "ado":
+            print("Error: --from-ticket requires --ticket-key and --ticket-provider ado", file=sys.stderr)
+            return 1
+        from agent_core.integrations.ado_boards import get_ticket
+
+        ticket = get_ticket(
+            args.ticket_key,
+            organization=args.ado_organization,
+            project=args.ado_project,
+        )
+        feature_request = _ticket_to_request_text(ticket)
+        args.ticket_url = args.ticket_url or ticket.url
+        args.ticket_thin = args.ticket_thin or ticket.is_thin
+    elif args.request_file:
         request_path = Path(args.request_file)
         if not request_path.is_absolute():
             request_path = repo_root / request_path
@@ -1221,8 +1530,11 @@ def cmd_plan(args: argparse.Namespace) -> int:
             print(f"Error: --request-file not found: {request_path}", file=sys.stderr)
             return 1
         feature_request = request_path.read_text(encoding="utf-8")
-    else:
+    elif args.request:
         feature_request = args.request
+    else:
+        print("Error: one of --request, --request-file, --from-ticket is required", file=sys.stderr)
+        return 1
 
     config = load_config(repo_root)
     if not config_has_credentials(config):
@@ -2257,6 +2569,55 @@ def cmd_enqueue(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_reindex_push(args: argparse.Namespace) -> int:
+    """Worker command for the GitHub push webhook's reindex fan-out (unit R3 / ADR 0059).
+
+    `GitHubWebhookHandler._handle_push` enqueues exactly one `reindex-push` job carrying
+    only `--repo-full-name`, under the `_webhook` sentinel org, so the request path does
+    no `repo_connections` DB work. This command does that work: match the pushed repo's
+    remote URL against every connected `repo_connections` row, stamp `last_push_seen_at`,
+    and enqueue the same per-connection `onboard-repo` reindex job
+    `agent_monitoring/api.py::_enqueue_reindex_job` creates. A push for an unconnected
+    repo is not an error — exit 0 with nothing enqueued."""
+    repo_full_name = args.repo_full_name
+    candidates = [
+        f"https://github.com/{repo_full_name}",
+        f"https://github.com/{repo_full_name}.git",
+        f"git@github.com:{repo_full_name}.git",
+    ]
+    conn = monitoring_db.get_connection()
+    try:
+        matches = monitoring_db.find_repo_connections_by_remote_url(conn, candidates)
+        reindexed = []
+        for connection in matches:
+            org_id = connection["org_id"]
+            connection_id = connection["id"]
+            monitoring_db.record_repo_connection_push_seen(conn, org_id, connection_id)
+            job_id = monitoring_db.create_job(
+                conn,
+                org_id,
+                action="onboard-repo",
+                args_json=json.dumps({
+                    "argv": [
+                        "--repo-url", connection["remote_url"],
+                        "--scan-root", "src",
+                        "--org-id", org_id,
+                        "--connection-id", connection_id,
+                    ]
+                }),
+                initiated_by="github-webhook",
+            )
+            reindexed.append({"org_id": org_id, "repo_connection_id": connection_id, "job_id": job_id})
+    finally:
+        conn.close()
+
+    if not reindexed:
+        print(f"nothing to reindex: {repo_full_name} matches no repo_connections")
+        return 0
+    print(json.dumps({"reindexed": reindexed}, indent=2))
+    return 0
+
+
 def cmd_jobs(args: argparse.Namespace) -> int:
     """List/inspect/pause/resume/cancel jobs in the Orchestrator v1 queue."""
     conn = monitoring_db.get_connection()
@@ -2488,6 +2849,208 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     return 0
 
 
+_WEBHOOK_MANIFEST_NAME = "webhook-bundle.json"
+
+
+def _locate_webhook_manifest(explicit: Optional[str]) -> Optional[Path]:
+    """Deterministic manifest lookup: an explicit `--manifest`, else
+    `cloud_deployment/webhook-bundle.json` relative to the repo root (source checkout)
+    or the current directory. No network, no import side effects."""
+    if explicit:
+        p = Path(explicit).expanduser()
+        return p if p.is_file() else None
+    candidates = [
+        Path(__file__).resolve().parents[1] / "cloud_deployment" / _WEBHOOK_MANIFEST_NAME,
+        Path.cwd() / "cloud_deployment" / _WEBHOOK_MANIFEST_NAME,
+        Path.cwd() / _WEBHOOK_MANIFEST_NAME,
+    ]
+    return next((c for c in candidates if c.is_file()), None)
+
+
+def _webhook_ref_line(manifest: dict, cloud_cfg: dict, ref_override: Optional[str]) -> str:
+    """The `agent-platform @ git+…@<tag>` requirement line for one cloud's
+    `requirements.txt` — `--ref` replaces the trailing `@<tag>`; `package_extra` adds the
+    `[extra]` (`agent-platform[azure] @ …`)."""
+    line = str(manifest.get("agent_platform_ref", "")).strip()
+    if ref_override:
+        line = re.sub(r"@[^@/]+$", "@" + ref_override, line)
+    extra = cloud_cfg.get("package_extra")
+    if extra and "[" not in line.split("@", 1)[0]:
+        name, sep, rest = line.partition(" @ ")
+        line = f"{name}[{extra}]{sep}{rest}" if sep else line
+    return line
+
+
+def _webhook_env_example(manifest: dict) -> str:
+    groups: List[str] = []
+    for entry in manifest.get("env", []):
+        g = entry.get("group", "other")
+        if g not in groups:
+            groups.append(g)
+    lines = [
+        "# .env.example — webhook catcher (unit R1 / spec phase-b/19)",
+        "# Names only. NEVER put an Azure / GCP / AWS credential, the GitHub App private",
+        "# key, ADO_PAT, a DB credential or an LLM key here — those are the worker's (ADR 0060).",
+        "",
+    ]
+    for g in groups:
+        lines.append(f"# --- {g} ---")
+        for entry in manifest.get("env", []):
+            if entry.get("group", "other") == g:
+                if not entry.get("required"):
+                    lines.append(f"# {entry['name']} (optional)")
+                lines.append(f"{entry['name']}=")
+        lines.append("")
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def _webhook_deploy_md(cloud: str, cloud_cfg: dict, routes: list) -> str:
+    route_list = "\n".join(f"- `POST {r['path']}` ({r['auth']})" for r in routes)
+    common = (
+        f"# Deploy — {cloud} webhook catcher\n\n"
+        "Generated by `agent-cli package-webhook` (unit R1 / spec phase-b/19; ADR 0058 "
+        "one-function-per-cloud + ADR 0060 catcher-only, queue and worker stay hosted).\n\n"
+        "Routes on this one function:\n\n"
+        f"{route_list}\n\n"
+        "Set the values from `.env.example` as the function's application settings. The "
+        "catcher holds **no** cloud credential — it enqueues one `POST /api/jobs` to "
+        "`AGENT_PLATFORM_API_URL` with `AGENT_PLATFORM_PAT`.\n\n"
+    )
+    if cloud == "azure":
+        return common + (
+            "```bash\n"
+            "func azure functionapp publish <APP_NAME> --python\n"
+            "```\n\n"
+            "`function_app.py` re-exports the v2 `FunctionApp` (`app`) that carries both "
+            "routes; `requirements.txt` pins `azure-functions` + the `agent-platform[azure]` git ref.\n"
+        )
+    if cloud == "gcp":
+        return common + (
+            "```bash\n"
+            "gcloud functions deploy webhook-catcher \\\n"
+            "  --gen2 --runtime=python312 --region=us-central1 --trigger-http \\\n"
+            "  --entry-point=main --source=.\n"
+            "```\n\n"
+            "One function; `main` dispatches `POST /ado-webhook` to the ADO handler and "
+            "everything else to the GitHub handler (front it with a path map that carries "
+            "both paths, or deploy the same source twice).\n"
+        )
+    return common + (
+        "```bash\n"
+        "./build.sh   # pip-installs the pinned ref into bundle/ and writes function.zip\n"
+        "aws lambda create-function --function-name webhook-catcher \\\n"
+        "  --runtime python3.12 --handler agent_serverless.adapters.aws_lambda.handler \\\n"
+        "  --role <execution-role-arn> --zip-file fileb://function.zip\n"
+        "aws lambda create-function-url-config --function-name webhook-catcher --auth-type NONE\n"
+        "```\n\n"
+        "`handler` dispatches on `rawPath` — `/ado-webhook` to the ADO handler, else GitHub.\n"
+    )
+
+
+def cmd_package_webhook(args: argparse.Namespace) -> int:
+    """Emit a per-cloud deploy bundle for the inbound webhook catcher (unit R1 / spec
+    phase-b/19 `tasks/02`, VD3). Deterministic: reads `cloud_deployment/webhook-bundle.json`,
+    writes provider-native config into `--out`, exits 0. No LLM, no network, no agent logic."""
+    manifest_path = _locate_webhook_manifest(args.manifest)
+    if manifest_path is None:
+        where = args.manifest or "cloud_deployment/webhook-bundle.json"
+        print(f"package-webhook: manifest not found ({where})", file=sys.stderr)
+        return 2
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (ValueError, OSError) as exc:
+        print(f"package-webhook: {manifest_path}: {exc}", file=sys.stderr)
+        return 2
+
+    clouds = manifest.get("clouds")
+    if not isinstance(clouds, dict) or args.cloud not in clouds:
+        print(
+            f"package-webhook: manifest has no clouds.{args.cloud} entry "
+            f"(has: {', '.join(sorted(clouds)) if isinstance(clouds, dict) else 'none'})",
+            file=sys.stderr,
+        )
+        return 2
+    cloud_cfg = clouds[args.cloud]
+    routes = manifest.get("routes", [])
+    if not routes:
+        print(f"package-webhook: {manifest_path}: no routes[] in manifest", file=sys.stderr)
+        return 2
+
+    out = Path(args.out).expanduser()
+    out.mkdir(parents=True, exist_ok=True)
+
+    ref_line = _webhook_ref_line(manifest, cloud_cfg, args.ref)
+    provider_sdk = cloud_cfg.get("provider_sdk")
+    runtime = manifest.get("python_runtime", "3.12")
+
+    reqs = ([provider_sdk] if provider_sdk else []) + [ref_line]
+    (out / "requirements.txt").write_text("\n".join(reqs) + "\n", encoding="utf-8")
+    (out / ".env.example").write_text(_webhook_env_example(manifest), encoding="utf-8")
+    (out / "DEPLOY.md").write_text(_webhook_deploy_md(args.cloud, cloud_cfg, routes), encoding="utf-8")
+
+    written = ["requirements.txt", ".env.example", "DEPLOY.md"]
+
+    if args.cloud == "azure":
+        (out / "host.json").write_text(
+            json.dumps(
+                {
+                    "version": "2.0",
+                    "extensionBundle": {
+                        "id": "Microsoft.Azure.Functions.ExtensionBundle",
+                        "version": "[4.*, 5.0.0)",
+                    },
+                },
+                indent=2,
+            )
+            + "\n",
+            encoding="utf-8",
+        )
+        module = cloud_cfg["entrypoint"].split(":", 1)[0]
+        (out / "function_app.py").write_text(
+            f'"""Azure Functions v2 entry — re-exports the FunctionApp carrying every route\n'
+            f'in the manifest ({", ".join(r["path"] for r in routes)}). Generated; do not edit."""\n'
+            f"from {module} import app  # noqa: F401\n",
+            encoding="utf-8",
+        )
+        (out / ".funcignore").write_text(".git*\n.venv\ntests\n.env\n*.md\n", encoding="utf-8")
+        written += ["host.json", "function_app.py", ".funcignore"]
+
+    elif args.cloud == "gcp":
+        module = cloud_cfg["entrypoint"].split(":", 1)[0]
+        callable_name = cloud_cfg["entrypoint"].split(":", 1)[1]
+        (out / "main.py").write_text(
+            f'"""GCP Cloud Functions entry — re-exports the manifest entrypoint. One function,\n'
+            f'route dispatch inside `{callable_name}` ({", ".join(r["path"] for r in routes)}).\n'
+            f'Generated; do not edit."""\n'
+            f"from {module} import {callable_name}  # noqa: F401\n",
+            encoding="utf-8",
+        )
+        written += ["main.py"]
+
+    else:  # aws
+        (out / "bundle").mkdir(exist_ok=True)
+        (out / "bundle" / ".gitkeep").write_text("", encoding="utf-8")
+        (out / "build.sh").write_text(
+            "#!/usr/bin/env bash\n"
+            "# Generated by agent-cli package-webhook. Builds function.zip for AWS Lambda.\n"
+            "set -euo pipefail\n"
+            'here="$(cd "$(dirname "$0")" && pwd)"\n'
+            'rm -rf "$here/bundle" "$here/function.zip"\n'
+            'mkdir -p "$here/bundle"\n'
+            'pip install -r "$here/requirements.txt" -t "$here/bundle"\n'
+            '(cd "$here/bundle" && zip -qr ../function.zip .)\n'
+            'echo "wrote $here/function.zip"\n',
+            encoding="utf-8",
+        )
+        (out / "build.sh").chmod(0o755)
+        written += ["bundle/", "build.sh"]
+
+    print(f"package-webhook: wrote {args.cloud} bundle to {out} (python {runtime})")
+    for name in written:
+        print(f"  {name}")
+    return 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Central Agent Platform CLI",
@@ -2609,12 +3172,56 @@ def main() -> int:
     infra_audit_parser.add_argument("--subscription-id", help="Azure subscription id (required with --live)")
     infra_audit_parser.add_argument("--resource-group", help="Azure resource group (required with --live)")
     infra_audit_parser.add_argument(
+        "--cloud",
+        choices=["azure", "gcp", "aws"],
+        help="Read a live resource inventory for this cloud and narrate it via the Infrastructure "
+        "agent (spec phase-b/21 unit R6). Read-only. Combine with --question to ask about it.",
+    )
+    infra_audit_parser.add_argument(
+        "--question",
+        help="A question about the live infrastructure for the Infrastructure agent to answer, "
+        "grounded only in the structured read (implies the --cloud inventory flow)",
+    )
+    infra_audit_parser.add_argument("--region", help="Cloud region for --cloud aws|gcp (optional)")
+    infra_audit_parser.add_argument(
         "--key-vault-uri", help="Azure Key Vault URI to resolve azure-client-secret from (optional with --live)"
     )
     infra_audit_parser.add_argument(
         "--initiated-by", help="Actor who started this run (set by the job orchestrator; falls back to git user.email when absent)"
     )
     infra_audit_parser.set_defaults(func=cmd_infra_audit)
+
+    infra_propose_parser = subparsers.add_parser(
+        "infra-propose",
+        help="Track C: propose a cloud config change as a reviewable ChangeProposal + SRE/Ops "
+        "gate (spec phase-b/22 unit R7). Propose-only — the platform never runs a command.",
+    )
+    infra_propose_parser.add_argument(
+        "--cloud", choices=["azure", "gcp", "aws"], required=True, help="Target cloud"
+    )
+    infra_propose_parser.add_argument(
+        "--change", required=True, help="The config change intent, in plain text"
+    )
+    infra_propose_parser.add_argument("--repo-path", default=".", help="Path to target repository")
+    infra_propose_parser.add_argument(
+        "--open-pr", action="store_true", help="If the target resource is IaC-declared, open a DRAFT PR with the template edit"
+    )
+    infra_propose_parser.add_argument(
+        "--dry-run", action="store_true", help="Print the proposal only — no hosted call, no PR"
+    )
+    infra_propose_parser.add_argument("--subscription-id", help="Azure subscription id (optional pre-read binding)")
+    infra_propose_parser.add_argument("--resource-group", help="Azure resource group (optional pre-read binding)")
+    infra_propose_parser.add_argument("--region", help="Cloud region for aws|gcp (optional)")
+    infra_propose_parser.add_argument("--key-vault-uri", help="Azure Key Vault URI (optional)")
+    infra_propose_parser.set_defaults(func=cmd_infra_propose)
+
+    infra_verify_parser = subparsers.add_parser(
+        "infra-verify",
+        help="Track C: run a proposal's read-only expected_check entries and post the result "
+        "onto its gate (spec phase-b/22 tasks/02). Run AFTER a human applies the commands.",
+    )
+    infra_verify_parser.add_argument("--proposal", required=True, help="The proposal / approval id")
+    infra_verify_parser.set_defaults(func=cmd_infra_verify)
 
     correct_parser = subparsers.add_parser(
         "correct", help="Propose a safeguard PR when a diff is flagged against a past incident"
@@ -2671,13 +3278,21 @@ def main() -> int:
     plan_parser = subparsers.add_parser(
         "plan", help="Feature Planning: turn a plain-language request into a spec + task file"
     )
-    plan_request_group = plan_parser.add_mutually_exclusive_group(required=True)
+    plan_request_group = plan_parser.add_mutually_exclusive_group(required=False)
     plan_request_group.add_argument("--request", help="Plain-language feature request, given inline")
     plan_request_group.add_argument(
         "--request-file",
         help="Path to a feature request document (e.g. a PBI/ticket export or a written-out "
         "spec draft) to read as the feature request instead of a short --request string",
     )
+    plan_request_group.add_argument(
+        "--from-ticket",
+        action="store_true",
+        help="Fetch the request text from the ticket named by --ticket-key/--ticket-provider "
+        "(webhook worker path — the handler enqueues the reference, this command does the fetch; ADR 0059)",
+    )
+    plan_parser.add_argument("--ado-organization", help="ADO organization (with --from-ticket, when --ticket-key is a bare id)")
+    plan_parser.add_argument("--ado-project", help="ADO project (with --from-ticket, when --ticket-key is a bare id)")
     plan_parser.add_argument(
         "--files", nargs="*", default=[], help="Repo-relative files likely related to this feature (optional, scopes PU context)"
     )
@@ -2968,6 +3583,13 @@ def main() -> int:
     enqueue_parser.add_argument("--timeout-seconds", type=int, default=1800, help="Hard wall-clock budget before the job is killed (default: 1800)")
     enqueue_parser.set_defaults(func=cmd_enqueue)
 
+    reindex_push_parser = subparsers.add_parser(
+        "reindex-push",
+        help="Worker command: fan a GitHub push out to per-connection onboard-repo reindex jobs (unit R3 / ADR 0059)",
+    )
+    reindex_push_parser.add_argument("--repo-full-name", required=True, help="owner/repo of the pushed repository")
+    reindex_push_parser.set_defaults(func=cmd_reindex_push)
+
     jobs_parser = subparsers.add_parser("jobs", help="List/inspect/pause/resume/cancel jobs in the Orchestrator v1 queue")
     jobs_subparsers = jobs_parser.add_subparsers(dest="jobs_action", required=True)
 
@@ -3060,6 +3682,23 @@ def main() -> int:
         help="Target repo to check for onboarding (codebase-map.json present); omit to skip that check",
     )
     doctor_parser.set_defaults(func=cmd_doctor)
+
+    package_webhook_parser = subparsers.add_parser(
+        "package-webhook",
+        help="Emit a per-cloud deploy bundle for the inbound webhook catcher from "
+        "cloud_deployment/webhook-bundle.json (unit R1 / spec phase-b/19; deterministic, no LLM/network)",
+    )
+    package_webhook_parser.add_argument(
+        "--cloud", required=True, choices=["azure", "gcp", "aws"], help="Target cloud"
+    )
+    package_webhook_parser.add_argument("--out", required=True, help="Output directory for the bundle")
+    package_webhook_parser.add_argument(
+        "--ref", help="agent-platform release tag to pin (default: the manifest's agent_platform_ref)"
+    )
+    package_webhook_parser.add_argument(
+        "--manifest", help="Path to webhook-bundle.json (default: located from the repo layout)"
+    )
+    package_webhook_parser.set_defaults(func=cmd_package_webhook)
 
     args = parser.parse_args()
     return args.func(args)

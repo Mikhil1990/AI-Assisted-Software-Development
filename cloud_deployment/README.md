@@ -10,9 +10,11 @@ It is structured to be completely decoupled from **local development** and the *
 cloud_deployment/
 ├── agent_serverless/
 │   ├── adapters/
-│   │   ├── azure_functions.py  # cloud-agnostic GitHubWebhookHandler (Model B pipeline)
-│   │   ├── gcp_functions.py    # GCP Cloud Functions Gen2 HTTP entry-point wrapper
-│   │   └── aws_lambda.py       # AWS Lambda (Function URL / API Gateway v2) entry-point wrapper
+│   │   ├── _webhook_queue.py       # single enqueue seam — POST /api/jobs (hosted) or local (ADR 0059/0060)
+│   │   ├── azure_functions.py      # cloud-agnostic GitHubWebhookHandler + Azure v2 routes (github + ado)
+│   │   ├── ado_boards_webhook.py   # cloud-agnostic AdoBoardsWebhookHandler
+│   │   ├── gcp_functions.py        # GCP Cloud Functions Gen2 entry point — path dispatch to both routes
+│   │   └── aws_lambda.py           # AWS Lambda entry point — rawPath dispatch to both routes
 │   ├── deployer/           # IaC generator (Bicep/Terraform stubs)
 │   ├── local_runner.py     # Local simulator calling GitHubWebhookHandler directly
 │   ├── gcp_local_runner.py # Local simulator for the GCP request-parsing wrapper
@@ -20,17 +22,62 @@ cloud_deployment/
 └── pyproject.toml          # Cloud package definition
 ```
 
-**No agent logic is forked per cloud** (per `objective.md`'s delivery-layer rule): the
-entire Model B pipeline — signature validation, tenant lookup, running Product
-Understanding + Change Impact Analysis, posting the sticky PR comment — lives once, in
-`GitHubWebhookHandler.handle_request(body_bytes, signature)` (`adapters/azure_functions.py`,
-despite the filename it's cloud-agnostic — takes only raw bytes and a signature string).
-Each cloud adapter is a thin wrapper that normalizes that cloud's HTTP event into a
-`(body_bytes, signature)` call and its result back into that cloud's expected response
-shape. `gcp_functions.py::main()` is that wrapper for GCP, `aws_lambda.py::handler()` for
-AWS, and — since 2026-08-22 — `azure_functions.py::main()` itself (a real Azure Functions
-v2 HTTP trigger, `@app.route`-decorated) for Azure, living in the same file as the shared
-handler since it's the one actually named for Azure.
+**No agent logic is forked per cloud** (per `objective.md`'s delivery-layer rule). The
+handler's synchronous job is exactly authenticate → parse → filter → resolve tenant from
+payload fields → **one** `enqueue_webhook_job(...)` call
+([ADR 0059](../docs/decisions/0059-webhook-handlers-enqueue-payload-only-enrichment-runs-in-the-worker.md));
+the analysis pipeline (diff fetch, Product Understanding → Change Impact, sticky comment)
+runs later in the dispatched worker
+([ADR 0026](../docs/decisions/0026-github-pr-webhook-enqueues-instead-of-running-inline.md)).
+That handler logic lives once — `GitHubWebhookHandler` in `adapters/azure_functions.py` and
+`AdoBoardsWebhookHandler` in `adapters/ado_boards_webhook.py`, both cloud-agnostic (raw bytes
++ an auth string, no cloud types). Each cloud entry point is a thin wrapper normalizing that
+cloud's HTTP event into a `(body_bytes, auth_string)` call and the result back into a
+response, exposing **both** `POST /github-webhook` and `POST /ado-webhook`
+([ADR 0058](../docs/decisions/0058-the-webhook-receiver-packages-as-one-function-per-cloud-with-multiple-routes.md)):
+`azure_functions.py` as two `@app.route`s on one `FunctionApp`, `gcp_functions.py::main()`
+and `aws_lambda.py::handler()` by path dispatch inside the single entry point.
+
+## Packaging manifest (`webhook-bundle.json`)
+
+`cloud_deployment/webhook-bundle.json` is the **cloud-agnostic** input to the bundler. Its only
+consumer is `agent-cli package-webhook --cloud azure|gcp|aws --out <dir>` (unit R1, spec
+[phase-b/19](../docs/constitution/specs/phase-b/19-webhook-receiver-packaging/spec-plan.md)
+`tasks/02` — **built 2026-08-30**; `tasks/03` is the live deploy). Deploy shape is fixed by
+[ADR 0058](../docs/decisions/0058-the-webhook-receiver-packages-as-one-function-per-cloud-with-multiple-routes.md):
+**one function per cloud, multiple routes on it.**
+
+| Key | Shape | Meaning |
+|---|---|---|
+| `agent_platform_ref` | string | The pinned Git-ref requirement line every cloud build's `requirements.txt` gets ([ADR 0052](../docs/decisions/0052-runtime-distribution-is-a-private-org-scoped-marketplace.md) §2, resolved over the org-scoped credential — [ADR 0054](../docs/decisions/0054-connected-orgs-get-read-access-to-the-monorepo-for-runtime-resolution.md)). `<TAG>` is a literal placeholder until the `tasks/02` locked-pair release fills it. |
+| `python_runtime` | string | Runtime version pinned into each provider's build config. |
+| `routes[]` | list of `{path, handler, auth}` | The HTTP routes the one function exposes. **Additive** — a later Track C (units R6–R9) read-only cloud-query route is one more entry here plus its shim, on the same bundle; no schema change. There is deliberately **no** `type`/`kind` key naming a bundle "kind". |
+| `env[]` | list of `{name, group, required}` | The env-var **schema** (names only, never values). Groups: `inbound-verification` (`GITHUB_WEBHOOK_SECRET`, the ADO Basic header, `ADO_TRIGGER_STATE`), `tenant-resolution` (`TENANT_REGISTRY_PATH`, in-memory), `hosted-enqueue` (`AGENT_PLATFORM_API_URL` + `AGENT_PLATFORM_PAT` — the catcher POSTs one queued job to the hosted API, [ADR 0060](../docs/decisions/0060-the-webhook-catcher-runs-standalone-in-the-customer-cloud-the-queue-and-worker-stay-hosted.md)). **Never** the GitHub App private key, `ADO_PAT`, a database credential, an LLM-provider credential, or any Azure/GCP/AWS credential — those are the worker's ([ADR 0057](../docs/decisions/0057-cloud-operations-is-a-read-and-propose-track-the-org-iam-is-the-write-gate.md) item 3, [ADR 0059](../docs/decisions/0059-webhook-handlers-enqueue-payload-only-enrichment-runs-in-the-worker.md)). |
+| `clouds{azure,gcp,aws}` | `{entrypoint, provider_sdk, package_extra, artifact}` | Per-cloud: the module:callable the provider invokes, the provider SDK to add to `requirements.txt`, the `agent-platform` extra (`[azure]` for Azure), and the artifact shape the bundler emits (`function-app-dir` / `source-dir` / `zip`). |
+
+The per-trigger runtime contract (auth, filter predicate, tenant resolution, enqueued job argv) is
+[`map/05` §6.1](../docs/constitution/product/map/05-surface-map.md#61-adapter--trigger-contract).
+
+## Building a deploy bundle
+
+```bash
+agent-cli package-webhook --cloud azure --out ./out/azure    # or gcp / aws
+agent-cli package-webhook --cloud aws   --out ./out/aws --ref v0.6.1
+```
+
+Deterministic, no LLM, no network. It reads `webhook-bundle.json` and writes provider-native
+config into `--out`:
+
+| Cloud | Emits | Then deploy with |
+|---|---|---|
+| `azure` | `host.json`, `function_app.py` (re-exports the `FunctionApp` carrying `/github-webhook` + `/ado-webhook`), `requirements.txt` (`azure-functions` + `agent-platform[azure] @ git+…@<tag>`), `.funcignore`, `.env.example`, `DEPLOY.md` | `func azure functionapp publish <APP_NAME> --python` |
+| `gcp` | `main.py` (re-exports the one entry point; route dispatch is inside it), `requirements.txt` (`functions-framework` + pinned ref), `.env.example`, `DEPLOY.md` | `gcloud functions deploy … --gen2 --entry-point=main --source=.` |
+| `aws` | `build.sh` (pip-installs the pinned ref into `bundle/` and zips), `bundle/`, `requirements.txt`, `.env.example`, `DEPLOY.md` | `./build.sh` then `aws lambda create-function … --handler agent_serverless.adapters.aws_lambda.handler` |
+
+`--ref` overrides the manifest's `<TAG>` placeholder with a release tag; `--manifest` points at a
+non-default manifest path. An unknown `--cloud` or a malformed manifest exits non-zero with a
+one-line error. Each bundle's `.env.example` lists the manifest `env[]` names only — never a cloud
+credential (ADR 0060).
 
 ## Setup & Running
 
@@ -57,10 +104,10 @@ uv pip install -e .
 ### 3. Run Webhook Simulators
 To test the cloud webhook logic offline without deploying anywhere:
 ```bash
-uv run python agent_serverless/local_runner.py       # calls GitHubWebhookHandler directly
-uv run python agent_serverless/gcp_local_runner.py    # exercises the GCP request-parsing wrapper
-uv run python agent_serverless/aws_local_runner.py    # exercises the AWS Lambda event-parsing wrapper
-uv run python agent_serverless/azure_local_runner.py  # exercises the Azure Functions HTTP trigger (needs the `azure` extra)
+uv run python agent_serverless/local_runner.py         # calls GitHubWebhookHandler directly (add `ado` for AdoBoardsWebhookHandler)
+uv run python agent_serverless/gcp_local_runner.py      # GCP wrapper, GitHub route (add `ado` for the ADO route)
+uv run python agent_serverless/aws_local_runner.py      # AWS Lambda wrapper, GitHub route (add `ado` for the ADO route)
+uv run python agent_serverless/azure_local_runner.py    # Azure Functions trigger, needs the `azure` extra (add `ado` for the ADO route)
 ```
 
 ## Azure Functions adapter
@@ -73,25 +120,17 @@ is imported lazily (`try/except ImportError`) so this module stays importable wi
 SDK installed for the GCP/AWS adapters and `local_runner.py`, which only need
 `GitHubWebhookHandler` itself.
 
-Install the SDK with the `azure` extra — for local development, `uv pip install -e ".[azure]"`
-from the repo root; for a real deploy, the pinned Git ref
-`agent-platform[azure] @ git+https://github.com/Mikhil1990/AI-Assisted-Software-Development@v0.6.1`
-in the function's `requirements.txt`.
+For local development, `uv pip install -e ".[azure]"` from the repo root. For a real deploy,
+**use `agent-cli package-webhook --cloud azure --out ./out/azure`** (see *Building a deploy
+bundle* above) — it emits `host.json`, a `function_app.py` that re-exports the `FunctionApp`
+carrying both `/github-webhook` and `/ado-webhook`, and a `requirements.txt` pinning
+`azure-functions` + `agent-platform[azure] @ git+…@<tag>`. Then `func azure functionapp publish
+<APP_NAME> --python`. Set the values from the emitted `.env.example` (`GITHUB_WEBHOOK_SECRET`,
+`ADO_WEBHOOK_AUTH_HEADER`, `TENANT_REGISTRY_PATH`, `AGENT_PLATFORM_API_URL`, `AGENT_PLATFORM_PAT`)
+as Function App application settings — **no cloud credential** (ADR 0060).
 
-Deploy by wiring this file as the function app's entry point (`func init`, then point
-`host.json`/the project layout at it) with a `requirements.txt` listing `azure-functions`
-plus the pinned `agent-platform` Git ref above, and set `GITHUB_WEBHOOK_SECRET`,
-`FIREWORKS_API_KEY`, `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY` as Function App application
-settings.
-
-**Packaging (resolved — unit R2 / [ADR 0052](../docs/decisions/0052-runtime-distribution-is-a-private-org-scoped-marketplace.md) §2):**
-Azure's Functions build installs from `requirements.txt`; add the pinned Git ref
-`agent-platform @ git+https://github.com/Mikhil1990/AI-Assisted-Software-Development@v0.6.1`
-(resolved over the org-scoped git credential) instead of vendoring or a manual wheel. This
-closes the dependency-resolution gap that was unit **R1**'s stated cause.
-The adapter code itself and its local simulator (`azure_local_runner.py`, verified against
-a real `func.HttpRequest`/`func.HttpResponse` — signature-reject and tenant-not-configured
-paths both checked) are complete and tested.
+The `azure_local_runner.py` simulator exercises both routes offline (`… ` for GitHub, `… ado`
+for the ADO route) against a real `func.HttpRequest`/`func.HttpResponse`.
 
 ## GCP Cloud Functions adapter
 
@@ -99,24 +138,21 @@ Reprioritized near-term (2026-08-16) for the wedge's first external tester, who 
 on Google Cloud + Supabase — not a general multi-cloud push (see
 `docs/status/current-implementation.md` § "Deployment target: GCP + Supabase").
 
-Deploy with (2nd gen, HTTP trigger):
+**Build the bundle with `agent-cli package-webhook --cloud gcp --out ./out/gcp`** (see
+*Building a deploy bundle*). It emits `main.py` (re-exporting the single entry point — route
+dispatch to `/github-webhook` / `/ado-webhook` happens inside it) and a `requirements.txt` with
+`functions-framework` + the pinned `agent-platform` git ref. Then:
 
 ```bash
-gcloud functions deploy github-webhook \
+gcloud functions deploy webhook-catcher \
   --gen2 --runtime=python312 --region=us-central1 --trigger-http \
-  --entry-point=main \
-  --source=cloud_deployment/agent_serverless/adapters \
-  --set-env-vars=GITHUB_WEBHOOK_SECRET=...,FIREWORKS_API_KEY=...,GITHUB_APP_ID=...,GITHUB_APP_PRIVATE_KEY=...
+  --entry-point=main --source=./out/gcp \
+  --set-env-vars-from-file=./out/gcp/.env.example   # after filling in the values
 ```
 
-**Packaging (resolved — unit R2 / [ADR 0052](../docs/decisions/0052-runtime-distribution-is-a-private-org-scoped-marketplace.md) §2):**
-GCP Cloud Functions installs dependencies from a `requirements.txt` in `--source`. List
-the pinned Git ref
-`agent-platform @ git+https://github.com/Mikhil1990/AI-Assisted-Software-Development@v0.6.1`
-there (build machine configured with the org-scoped git credential); no wheel-building or
-vendoring of `agent_core`/`agent_monitoring`/`agent_serverless` is needed. This is the
-concrete close of the dependency-resolution gap that was unit **R1**'s stated cause. The
-adapter code and its local simulator are complete and tested.
+The build machine needs the org-scoped git credential to resolve the pinned ref
+([ADR 0054](../docs/decisions/0054-connected-orgs-get-read-access-to-the-monorepo-for-runtime-resolution.md));
+no wheel-building or vendoring. `gcp_local_runner.py` (`… ` / `… ado`) exercises both routes.
 
 ## AWS Lambda adapter
 
@@ -125,36 +161,25 @@ deferred in `docs/roadmap/implementation-plan.md` until now since (like the GCP 
 2026-08-16) no real tester deploys on AWS yet; built to close the adapter-parity gap
 rather than a specific deployment request.
 
-Deploy as a Lambda Function URL (simplest — no API Gateway needed for a single webhook
-endpoint) or behind an API Gateway HTTP API integration; both deliver the same payload
-format 2.0 event shape `aws_lambda.py::handler()` expects:
+**Build the bundle with `agent-cli package-webhook --cloud aws --out ./out/aws`** (see *Building
+a deploy bundle*). It emits `build.sh` — run it to `pip install` the pinned ref into `bundle/`
+and produce `function.zip` — plus `requirements.txt`, `.env.example`, `DEPLOY.md`. Then deploy
+as a Lambda Function URL (simplest — no API Gateway for a single endpoint) or behind an API
+Gateway HTTP API integration; both deliver payload format 2.0, which `handler` dispatches on
+`rawPath` (`/ado-webhook` → ADO handler, else GitHub):
 
 ```bash
-aws lambda create-function \
-  --function-name github-webhook \
-  --runtime python3.12 \
-  --handler agent_serverless.adapters.aws_lambda.handler \
-  --role <execution-role-arn> \
-  --zip-file fileb://function.zip \
-  --environment "Variables={GITHUB_WEBHOOK_SECRET=...,FIREWORKS_API_KEY=...,GITHUB_APP_ID=...,GITHUB_APP_PRIVATE_KEY=...}"
-
-aws lambda create-function-url-config \
-  --function-name github-webhook \
-  --auth-type NONE
+./out/aws/build.sh
+aws lambda create-function --function-name webhook-catcher \
+  --runtime python3.12 --handler agent_serverless.adapters.aws_lambda.handler \
+  --role <execution-role-arn> --zip-file fileb://out/aws/function.zip \
+  --environment "Variables={GITHUB_WEBHOOK_SECRET=...,ADO_WEBHOOK_AUTH_HEADER=...,TENANT_REGISTRY_PATH=...,AGENT_PLATFORM_API_URL=...,AGENT_PLATFORM_PAT=...}"
+aws lambda create-function-url-config --function-name webhook-catcher --auth-type NONE
 ```
 
-Uses the raw (base64-decoded when `isBase64Encoded` is set) body bytes for the HMAC
-signature check, never a re-serialized JSON parse — same reasoning as the GCP adapter's
-`request.get_data()` vs `request.get_json()` choice, verified in `aws_local_runner.py`'s
-base64-body test case.
-
-**Packaging (resolved — unit R2 / [ADR 0052](../docs/decisions/0052-runtime-distribution-is-a-private-org-scoped-marketplace.md) §2):**
-build the Lambda zip/image with `pip install` against a `requirements.txt` that lists the
-pinned Git ref
-`agent-platform @ git+https://github.com/Mikhil1990/AI-Assisted-Software-Development@v0.6.1`
-(build environment configured with the org-scoped git credential) — no separate vendoring
-or wheel-publish step. Same resolution as the GCP section; closes unit **R1**'s stated
-cause. The adapter code and its local simulator are complete and tested.
+`handler` uses the raw (base64-decoded when `isBase64Encoded` is set) body bytes for the HMAC
+check, never a re-serialized JSON parse — verified in `aws_local_runner.py`'s base64-body test
+case; `aws_local_runner.py ado` exercises the ADO route.
 
 ## Supabase (Postgres) backend for the Agent Monitoring store
 
@@ -180,3 +205,55 @@ connection string from the Supabase project's Database settings ("Connection str
 URI format). Schema (`runs`/`context_snapshots`/`approvals`) is created automatically on
 first connection, same additive `CREATE TABLE IF NOT EXISTS` philosophy as the SQLite
 schema — no migration framework yet on either backend.
+
+## Track C — read-only cloud query credentials (units R6–R10)
+
+The Infrastructure / DevOps / SRE agents ([ADR 0061](../docs/decisions/0061-cloud-operations-is-three-agents-two-solution-proposers-and-one-problem-finder.md))
+read a customer's live cloud and CI systems and **propose** changes; they never issue a
+mutating cloud, pipeline, or deploy call ([ADR 0057](../docs/decisions/0057-cloud-operations-is-a-read-and-propose-track-the-org-iam-is-the-write-gate.md)).
+The read credential the customer grants must therefore be pre-scoped to a **read-only
+role** — the platform documents the requirement, it does not enforce it, and the adapter
+raises a named error rather than falling back to a broader credential (spec phase-b/21 VD3).
+
+| Cloud | Required read-only role | Credential env vars (or the tenant secret store) | SDK extra |
+|---|---|---|---|
+| Azure | **Reader** | `AGENT_AZURE_TENANT_ID`, `AGENT_AZURE_CLIENT_ID`, `AGENT_AZURE_CLIENT_SECRET` (or a Key Vault named by `tenant_env.azure.key_vault_uri`) | `uv sync --extra azure-mgmt` |
+| AWS | **`ReadOnlyAccess`** (or `ViewOnlyAccess`) | `AGENT_AWS_REGION`, `AGENT_AWS_ACCESS_KEY_ID`, `AGENT_AWS_SECRET_ACCESS_KEY`, `AGENT_AWS_SESSION_TOKEN` (optional) (or a Secrets Manager secret named by `tenant_env.aws.secrets_manager_arn`) | `uv sync --extra aws-mgmt` |
+| GCP | **`roles/viewer`** | `AGENT_GCP_*` / a Secret Manager project named by `tenant_env.gcp.secret_manager_project` | `uv sync --extra gcp-mgmt` |
+
+CI-system read scope (units R8–R9): GitHub App **Actions: read** (the existing App token,
+no new credential); Azure DevOps PAT **Build: read**; AWS CI read is covered by
+`ReadOnlyAccess`. AWS "pipeline" defaults to **CodePipeline** (CodeBuild is an additive
+adapter if a customer needs it).
+
+```bash
+# read-only inventory + narration for one cloud (no write, ever)
+uv run agent-cli infra-audit --cloud aws --question "what compute is running in prod"
+```
+
+### How a cloud change is applied (unit R7)
+
+The platform **never issues the mutating call** ([ADR 0057](../docs/decisions/0057-cloud-operations-is-a-read-and-propose-track-the-org-iam-is-the-write-gate.md),
+[ADR 0061](../docs/decisions/0061-cloud-operations-is-three-agents-two-solution-proposers-and-one-problem-finder.md) §2).
+A config change runs through a propose → apply-by-human → verify loop:
+
+1. **Propose.** `agent-cli infra-propose --cloud <c> --change "<intent>" [--repo-path .] [--open-pr]`
+   reads the live inventory (read-only), asks the Infrastructure agent for a `ChangeProposal`
+   — a summary, a rollback, the **literal `az`/`gcloud`/`aws` commands as an argv list**, and
+   at least one read-only `expected_check` — and posts it to the hosted API. If the target
+   resource is IaC-declared, `--open-pr` opens a **draft** PR with the template edit (the one
+   sanctioned write path, human-merged).
+2. **Gate.** The hosted app opens one `cloud_change` approval assigned to the org's **SRE/Ops
+   slot** (`POST /api/orgs/{id}/personas` assigns it; the earliest org admin is the substitute
+   — [ADR 0063](../docs/decisions/0063-the-sre-ops-approver-is-an-org-scoped-persona-slot-not-a-per-dossier-claim.md)).
+   Approving records that the plan is **sanctioned to run**. It applies nothing — there is no
+   on-approve hook.
+3. **Apply.** A human runs the `commands[]` in the coding tool's own terminal.
+4. **Verify.** `agent-cli infra-verify --proposal <id>` runs the proposal's read-only
+   `expected_check` entries and posts the `pass` / `fail` / `unverified` result onto the gate.
+   A check with no comparable observation is `unverified` — success is never inferred from the
+   absence of an error.
+
+Nothing under `agent_core/cloud_ops/` or `InfrastructureAgent.propose_change` shells out to a
+cloud CLI or calls a mutating SDK method — `tests/agent_core/test_cloud_query_readonly.py`
+greps the package to enforce it.

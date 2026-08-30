@@ -6,7 +6,8 @@ hand-maintained `runbook.md` was retired into this file
 ([ADR 0055](../decisions/0055-the-unit-catalog-is-the-single-planning-document-the-runbook-is-retired.md)).
 
 This is a **catalog, not a pipeline.** There is no order. Tracks (`R`/`P`/`S`/`D`/`A`/`X`) are
-navigational labels only. Any unit outside a declared chain may be taken first — which is the point:
+navigational labels only — "Track C" (cloud operations) is a group label whose units are numbered
+in the `R` series (R6–R10), not a separate number space. Any unit outside a declared chain may be taken first — which is the point:
 [ADR 0033](../decisions/0033-wedge-proven-threshold-is-one-external-org-connected-and-running.md) as
 amended says **sign an org, then build what that org needs**, and a real customer requirement
 outranks anything written here.
@@ -31,11 +32,19 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **P4** | [phase-d/08](../constitution/specs/phase-d/08-notification-and-async-approval/spec-plan.md) | ✅ Built |
 | **P5** | [phase-d/09](../constitution/specs/phase-d/09-session-and-org-context-memory/spec-plan.md) | ✅ Built |
 | **P6** | [phase-b/11](../constitution/specs/phase-b/11-cost-and-prompt-telemetry/spec-plan.md) | ✅ Built |
+| **R1** | [phase-b/19](../constitution/specs/phase-b/19-webhook-receiver-packaging/spec-plan.md) | 🟡 Decisions closed |
 | **R2** | [phase-b/16](../constitution/specs/phase-b/16-publish-runtime-distribution/spec-plan.md) | ✅ Built |
+| **R3** | [phase-b/20](../constitution/specs/phase-b/20-webhook-request-path-deblocking/spec-plan.md) | ✅ Built |
 | **R4** | [phase-b/18](../constitution/specs/phase-b/18-onboarding-is-job-a-only/spec-plan.md) | ✅ Built |
+| **R6** | [phase-b/21](../constitution/specs/phase-b/21-infra-live-query-all-clouds/spec-plan.md) | ✅ Built |
+| **R7** | [phase-b/22](../constitution/specs/phase-b/22-infra-change-proposals/spec-plan.md) | ✅ Built |
+| **R8** | [phase-b/23](../constitution/specs/phase-b/23-pipeline-read-and-rerun/spec-plan.md) | 🟡 Decisions closed |
+| **R9** | [phase-b/24](../constitution/specs/phase-b/24-new-pipeline-authoring/spec-plan.md) | 🟡 Decisions closed |
+| **R10** | [phase-b/25](../constitution/specs/phase-b/25-sre-reliability-posture/spec-plan.md) | 🟡 Decisions closed |
 | **S1** | [phase-b/10](../constitution/specs/phase-b/10-governance-and-rbac/spec-plan.md) | ✅ Built |
 | **S2** | [phase-b/14](../constitution/specs/phase-b/14-per-person-approval-queue/spec-plan.md) | ✅ Built |
 | **S3** | [phase-b/15](../constitution/specs/phase-b/15-persona-slot-assignment/spec-plan.md) | ✅ Built |
+| **S4** | [phase-b/26](../constitution/specs/phase-b/26-recommendations-as-record-type/spec-plan.md) | ✅ Built |
 | **S6** | [phase-b/17](../constitution/specs/phase-b/17-persona-coverage-fallback/spec-plan.md) | ✅ Built |
 
 <!-- END GENERATED: spec-status -->
@@ -100,6 +109,7 @@ Most units are startable cold. These are not — stated plainly rather than disg
 | ~~**D1 → D4**~~ | D1 built 2026-08-29 — D4 is now startable. |
 | **D1 + D2 → D3** | Propagation walks correspondence edges from a ratified section; both ends must exist. D1 built; D2 open. |
 | **D1 → D5** | A vision section is a section. D1 built; D5 open. |
+| **R6 → R7 → R8 → R9**, and **R6 + R8 → R10** | Track C ([ADR 0061](../decisions/0061-cloud-operations-is-three-agents-two-solution-proposers-and-one-problem-finder.md)). R6 builds the shared read-only `cloud_query` foundation; R7 builds the `ChangeProposal` + SRE/Ops gate that R8/R9 reuse; R10 assembles R6 + R8 read signals. All five specs `decisions-closed` (`phase-b/21`–`25`). |
 
 Each chain's first link is independently startable and independently valuable.
 
@@ -116,27 +126,77 @@ Each chain's first link is independently startable and independently valuable.
 
 Write `spec-plan.md` + `tasks/` under `docs/constitution/specs/`. **No code.**
 
-#### R1 — Deploy packaging, all three clouds · stream `deployment`
+#### R1 — Deploy packaging for the webhook receiver, all three clouds · stream `deployment`
 
-Close the deploy packaging gap for Azure, GCP and AWS **together** — the three adapters exist over one
-cloud-agnostic `GitHubWebhookHandler`; none can be deployed without a manual wheel build.
-**Split into three sessions** (not by cloud — [ADR 0036](../decisions/0036-azure-gcp-and-aws-are-all-first-class-deployment-targets.md)
-forbids tiering): (a) packaging manifest + artifact format, cloud-agnostic; (b) the three adapter
-bundles; (c) live deploy + verification.
+**Scope note ([ADR 0057](../decisions/0057-cloud-operations-is-a-read-and-propose-track-the-org-iam-is-the-write-gate.md)):**
+R1 is **Role A only** — packaging the *inbound event receiver*. The *outbound* "reach the org's
+cloud and answer questions / propose changes" role is **Track C**, not R1.
+
+**In plain terms.** For our system to react to a customer's pull requests (and ADO tickets, and
+branch pushes), a small "webhook catcher" has to run in *their* cloud and receive those events.
+The catcher is written for all three big clouds (Azure, GCP, AWS), but there is no one-command
+way to package and ship it — today an engineer hand-builds a Python wheel and uploads it by hand.
+**Workflow impact:** onboarding any customer who self-hosts the webhook is a manual, per-customer,
+error-prone deploy. **Product impact:** blocks repeatable / self-serve customer deployment; until
+it exists we cannot honestly say "connect your org" is a clean path.
+
+Close the deploy packaging gap for Azure, GCP and AWS **together** (not by cloud —
+[ADR 0036](../decisions/0036-azure-gcp-and-aws-are-all-first-class-deployment-targets.md) forbids
+tiering). Note the receiver is **not** "one `GitHubWebhookHandler`" — there are two handler
+classes (`GitHubWebhookHandler` for PR + push, `AdoBoardsWebhookHandler` for tickets) and three
+trigger roles; the bundle has to carry whatever handlers a given cloud function exposes, and
+Mode A must decide whether that is one function with multiple routes or one deploy per trigger.
+**Split into three sessions:** (a) the adapter/trigger **contract table** (write it into
+[map/05-surface-map.md](../constitution/product/map/05-surface-map.md), fix the stale R6 flow in
+[map/03](../constitution/product/map/03-runtime-flows.md)) + the packaging manifest / artifact
+format, cloud-agnostic; (b) the adapter bundles; (c) live deploy + verification.
 **Done.** A cloud-bundle command (`agent-cli package --cloud azure|gcp|aws` or equivalent — **not**
 `agent-cli deploy`, which unit R4 / [ADR 0056](../decisions/0056-onboarding-is-job-a-only-the-deploy-demo-scaffolding-is-retired.md)
 deletes; R1's Mode A picks the name) each emits a deployable bundle with exit 0; each deployed
 endpoint returns `200` to a signed test webhook. **Inherits** `phase-1/07`.
 
-#### R3 — Adapter/queue parity · stream `deployment`
+#### ~~R3 — Webhook queue management: no blocking work in the request path~~ · **BUILT 2026-08-30**
 
-Make all three cloud adapters enqueue rather than run inline. The GitHub PR webhook already does
-([ADR 0026](../decisions/0026-github-pr-webhook-enqueues-instead-of-running-inline.md)); the adapters
-as a set do not.
-**Done.** POST a payload to each of the three adapters → HTTP `202`, a `queued` row in `jobs`, and no
-synchronous agent run in the response path. **Inherits** `phase-1/07`, `phase-b/09`.
+Built as spec [phase-b/20](../constitution/specs/phase-b/20-webhook-request-path-deblocking/spec-plan.md)
+([ADR 0059](../decisions/0059-webhook-handlers-enqueue-payload-only-enrichment-runs-in-the-worker.md)),
+Mode A + Mode B in one session. Shared `adapters/_webhook_queue.py::enqueue_webhook_job` +
+`WEBHOOK_FANOUT_ORG`; the ADO `get_ticket` fetch moved into `agent-cli plan --from-ticket`; the
+push→`repo_connections` fan-out moved into a new `agent-cli reindex-push` worker command; the PR
+path (already compliant) routed through the helper. No migration, no new `jobs` status. Tests
+152 → 161. See [§ Built units](#built-units-history--see-specsreadmemd-for-status).
+
+#### Carry the two-role framing into the R1 / R3 sessions ([ADR 0057](../decisions/0057-cloud-operations-is-a-read-and-propose-track-the-org-iam-is-the-write-gate.md))
+
+R1 and R3 are Role A, but they must leave Role B (Track C) a clean seam. Every R1 / R3 session
+banks these, and a reviewer checks them:
+
+1. **The adapter/trigger contract table is the deliverable, not a side note.** R1 session (a)
+   writes it into [map/05-surface-map.md](../constitution/product/map/05-surface-map.md) — one row
+   per trigger role: source system, auth scheme, filter predicate, org/tenant resolution key,
+   enqueued job `action`, that job's argv contract. Track C, A1 and A2 each *extend* this table
+   rather than re-deriving what a handler must do.
+2. **The packaging manifest must not hard-wire "receiver-only."** A cloud function that later also
+   exposes Track C's read-only query routes is an *additive* case — same bundle, extra
+   module/route — never a second deploy architecture (mirror [objective.md](../vision/objective.md)
+   "new use cases add a template, not an architecture"). The manifest schema R1 Mode A designs
+   leaves room for it.
+3. **The receiver bundle's env schema is inbound-verification only** — `GITHUB_WEBHOOK_SECRET`,
+   the GitHub App key, the ADO shared secret. It must **never** be the artifact that also carries
+   write-capable cloud credentials. Track C's read-only cloud creds live in a separate place, by
+   ADR 0057.
+4. **R3's de-blocking is a shared pattern, not an ADO-specific patch.** Land it as a reusable
+   "enqueue with payload-only, enrich in the worker" helper every current and future handler uses.
+5. **Leave command namespace for Track C.** Whatever `agent-cli` verb R1 Mode A picks for bundling
+   (`package` / `bundle` / …), don't take a generic `cloud` / `infra` name Track C will want.
 
 #### P7 — Reconcile the multi-tenant registry · stream `deployment` · likely Mode A only
+
+**In plain terms.** Early on we built a simple JSON file that lists which repos belong to which
+org. Later we built a real database table (`organizations`) in the hosted app that does the same
+job. Nobody has officially declared the JSON file dead, so there are potentially two answers to
+"what repos does this org own." This is a one-session decision to pick one and write it down.
+**Workflow impact:** low, but anyone touching org/repo lookup has to guess which store is
+authoritative. **Product impact:** removes a latent split-brain before it causes a real bug.
 
 `phase-1/08` shipped a JSON store and deferred a production registry; `phase-d/01` then built hosted
 `organizations`. **Nobody has said whether the JSON store is now superseded.** One session, either way.
@@ -144,23 +204,32 @@ synchronous agent run in the response path. **Inherits** `phase-1/07`, `phase-b/
 seam), or the production registry is finished with `GET /api/orgs/{id}/repos` resolving from one
 store. **Inherits** `phase-1/08`.
 
-#### S4 — Recommendations as a distinct record type · stream `stakeholder-sync`
+#### ~~S4 — Recommendations as a distinct record type~~ · **BUILT 2026-08-30**
 
-[ADR 0037](../decisions/0037-persona-slots-are-admin-assigned-display-is-open-to-all.md): **anyone may
-attach a recommendation**, which is input and never a signature. Independent of S1/S3.
-**Done.** Any org member POSTs a recommendation to a pending decision; it renders distinctly from an
-approval; attempting to satisfy the gate with it alone leaves the decision `pending`.
+`phase-b/26` — combined Mode A + Mode B, [ADR 0062](../decisions/0062-recommendations-are-their-own-record-type-never-an-approval-row.md).
+`recommendations` table (Alembic `0021`), `POST｜GET /api/approvals/{id}/recommendations`,
+`recommendations` on the dossier detail, a distinct SPA block. `161 → 165 passed`. See
+[§ Built units](#built-units-history--see-specsreadmemd-for-status).
 
-#### S5 — Queue aging, colour bands, urgency with a stated reason · stream `stakeholder-sync`
+#### ~~S5 — Queue aging, colour bands, urgency with a stated reason~~ · **BUILT 2026-08-30**
 
-ADR 0035's amendment: age in days, colour-banded, urgency **raised by another stakeholder with a
-stated reason** — not a self-declared priority field. **No LLM in this path**
-([ADR 0006](../decisions/0006-deterministic-scoring-split-from-llm-narrative.md)). Computable from
-`approvals` rows and timestamps that already exist; does not need S2.
-**Done.** Queue rows render age in days within the defined bands; `POST` raising urgency without a
-`reason` returns `400`; the reason is persisted and displayed with the flag.
+`phase-b/27` — combined Mode A + Mode B, [ADR 0035](../decisions/0035-only-human-decisions-ratify-each-persona-has-a-decision-queue.md)
+amendment (no new ADR — storage mirrors S2's `assigned_to` column-add). Three additive
+`approvals` columns (Alembic `0022`), `age_days` derived on `GET /api/approvals`,
+`POST /api/approvals/{id}/urgency` (reason required → `400`, self-raise → `403`), age bands
+(fresh 0–2 / aging 3–6 / stalled ≥ 7 days) + urgency banner in `Approvals.tsx`. Deterministic,
+no LLM. `177 → 182 passed`. See [§ Built units](#built-units-history--see-specsreadmemd-for-status).
 
 #### D2 — Correspondence edges · stream `agent-context`
+
+**In plain terms.** The core of the product vision is a live link between a piece of
+documentation (say "section 03 — Context and Scope") and the actual code that implements it. We
+built that machinery, but pointed at *our own* repo's docs and recomputed fresh each run. This
+unit re-aims it at a customer's repo and *stores* the doc↔code link so it can be asked in both
+directions ("what code realizes this section" / "what sections does this file touch").
+**Workflow impact:** none visible on its own. **Product impact:** it is the prerequisite for
+staleness detection (D3) — without a stored link, "does the doc still match the code" has no
+cheap answer.
 
 A **persisted section→artifact realization edge**. Phase C's bridge index is the mechanism, still
 pointed at this repo's own docs; `phase-d/06` joins evidence per run rather than storing an edge.
@@ -170,6 +239,13 @@ stored edge — not a per-run recomputation; the same query returns the reverse 
 **Inherits** `phase-c/01`, `phase-c/02`.
 
 #### D3 — Staleness propagation · stream `agent-context`
+
+**In plain terms.** Once doc↔code links exist: when someone changes a documented section,
+everyone who previously signed off on the old version gets it back in their queue marked "stale
+— here is what changed." It only surfaces this; it never blocks a release or auto-fixes
+anything. **Workflow impact:** sign-off stops being a one-time rubber stamp — it re-opens when
+the thing it approved moves. **Product impact:** this is the headline value of the whole
+document layer: keeping human agreement honest as the system evolves. Needs D1 + D2.
 
 [product-vision.md §6.1](../vision/product-vision.md)'s core capability: when a section moves, every
 ratification signed against the old version is marked stale and returned to its owner's queue with the
@@ -183,15 +259,31 @@ now holds. Nothing expires or self-clears.
 
 #### D4 — The after-the-code half: release sign-off · stream `agent-context`
 
+**In plain terms.** The vision covers the full lifecycle. We have built the "before you code"
+half (planning docs, feature dossiers). The "after you ship" half — SRE/Ops signing off on the
+Deployment View and Risks sections before a release — has never been owned by any phase. The
+agents that draft those sections already exist; what's missing is the sign-off object sitting
+on top and its staleness behaviour. **Workflow impact:** ops and risk owners get a real gate
+instead of an informal ping. **Product impact:** closes the loop so the after-the-code
+stakeholders are accountable to a living document too, not just the pre-build ones. Needs D1.
+
 [product-vision.md §6.4](../vision/product-vision.md) — sections **07 Deployment View** and **11
 Risks**, accountable to SRE / Ops. **No phase has ever owned this.** Smaller than it looks: the
-drafting agents exist (`agent-cli infra-audit` = section 07, `phase-4/01` audit = section 11); what is
-missing is the sign-off object on top. **Needs D1.**
+drafting agents exist (`agent-cli infra-audit` / R6's `InfrastructureAgent` = section 07,
+`phase-4/01` audit + **R10's `agent-cli sre-digest` `kind="reliability"` digest** = section 11);
+what is missing is the sign-off object on top. **Needs D1.**
 **Done.** An SRE/Ops sign-off on section 07 persists with its `ratified_against_version`; a later
 amendment to section 07 returns it to that signer's queue as stale. **Consumes** `phase-4/01`,
-`phase-4/02` output.
+`phase-4/02`, and R6 / R10 output; R9 authors the §07 content, R10 the §11 content.
 
 #### D5 — The vision section for a greenfield product · stream `agent-context`
+
+**In plain terms.** Everything today assumes there is an existing product to derive a baseline
+from. For a brand-new product with no code yet, there is nothing to derive from — so the org
+instead writes a short *vision section* by hand, and feature specs are written from that. As
+real code appears, real derived sections grow up alongside it. **Workflow impact:** a net-new
+project can onboard and start using dossiers on day one. **Product impact:** widens the
+addressable case from "established codebase" to "any team starting something." Needs D1.
 
 [ADR 0040](../decisions/0040-feature-dossier-is-the-work-object-greenfield-gets-a-vision-section.md):
 where there is no product to derive a baseline from, the org writes a **vision section** and the
@@ -203,36 +295,113 @@ alongside it.
 
 #### A4 — Automatic eval gate · stream `agent-context`
 
+**In plain terms.** We have a test harness that detects when an edit to an agent's AI prompt
+makes its output worse. Nothing runs it automatically, so prompt changes currently ship
+unchecked. This wires it into CI so a regressed prompt fails the build. **Workflow impact:**
+prompt edits get the same safety net as code edits. **Product impact:** quality guardrail for
+the agents' own instructions — the part of the system least covered by ordinary tests.
+
 The eval harness exists and does drift detection; **nothing runs it automatically**, so prompt changes
 ship unverified. More useful after P6 (built) but startable now.
 **Done.** A deliberately regressed prompt fails CI with a non-zero exit and a named failing fixture.
 **Inherits** `phase-b/05`.
 
+### Track C — Cloud operations (the outbound half): units R6–R10 · stream `deployment`
+
+**Numbered in the `R` (deployment / runtime) series so the `deployment` stream stays one number
+space** — "Track C" is just the navigational label for the group. Kept strictly separate from the
+Role-A receiver units (R1, R3, R5) so a session can focus on one demarcated unit at a time.
+
+**Group Mode A closed 2026-08-30 — [ADR 0061](../decisions/0061-cloud-operations-is-three-agents-two-solution-proposers-and-one-problem-finder.md);
+specs [`phase-b/21`](../constitution/specs/phase-b/21-infra-live-query-all-clouds/spec-plan.md)–[`25`](../constitution/specs/phase-b/25-sre-reliability-posture/spec-plan.md)
+written, all `decisions-closed`, ready to schedule.** Boundary
+([ADR 0057](../decisions/0057-cloud-operations-is-a-read-and-propose-track-the-org-iam-is-the-write-gate.md)
++ ADR 0061): **read-only** cloud credentials, execution-runtime only; the agents **read live state
+and propose changes (a plan + the exact commands)** but never apply a cloud mutation — the org's own
+cloud IAM is the write gate, our SRE/Ops approval gate reviews the plan, and the human runs the
+command in the coding tool's own terminal while the runtime watches the result (ADR 0061 §2). Not
+scheduled ahead of a signed org (ADR 0033 as amended) — a live cloud run needs a customer-granted
+read-only credential.
+
+**In plain terms.** Once an org connects Azure / GCP / AWS, the platform should be able to *look*
+at their real infrastructure and pipelines and be useful about it — without ever being handed the
+keys to change things itself. This is the concrete build-out of the vision's "after the code"
+half, and it currently exists only as `agent-cli infra-audit` (Azure-only, read-only Bicep drift).
+
+- **R6 — Live infra Q&A, all three clouds** · spec `phase-b/21`. Extend `infra_audit`'s read-only
+  live query from Azure to GCP + AWS (one `cloud_query` dispatch, adapter per cloud, read-only by
+  construction); grow `InfraDigestAgent` into `InfrastructureAgent`; `agent-cli infra-audit --cloud …
+  --question …` returns structured inventory/drift + narration. v1 is a parameterised query, not a
+  chat endpoint. **Inherits** `phase-4/02`.
+- **R7 — Config-change proposals** · spec `phase-b/22`. The Infrastructure agent emits a
+  `ChangeProposal` (plan + literal `az`/`gcloud`/`aws` argv + a draft-PR IaC patch where the
+  resource is template-declared + read-only `expected_check`s), opens an SRE/Ops gate, and stops.
+  The human applies it in their terminal; the runtime runs the checks. **Inherits** R6.
+- **R8 — Existing pipelines: read + re-run proposal** · spec `phase-b/23`. New `DevOpsAgent` +
+  `pipeline_query` adapter per CI system — GitHub Actions, Azure Pipelines, AWS CodePipeline, all
+  first-class (GitHub built first as the reference). Read-only; a re-run is a `ChangeProposal`,
+  never a trigger. **Inherits** R7.
+- **R9 — New-pipeline authoring** · spec `phase-b/24`. `DevOpsAgent.author_pipeline` drafts a
+  repo-grounded pipeline definition (all three systems) as a **draft PR**; never deploys. Pairs with
+  **D4** (§07 sign-off content) and **D5** (greenfield) as documented seams. **Inherits** R8.
+- **R10 — SRE reliability-posture digest** · spec `phase-b/25`. New `SREAgent`, a *problem-finder*:
+  assembles R6 drift + R8 pipeline health + `phase-4/01` audit + incidents into a posture digest
+  (Activity run type). Proposes **no** remediation, opens **no** gate. Feeds **D4**'s §11 sign-off
+  as a documented seam. **Inherits** R6 + R8.
+
+**The three agents ([ADR 0061](../decisions/0061-cloud-operations-is-three-agents-two-solution-proposers-and-one-problem-finder.md) §1 —
+this ADR is the seam ADR for all three; each still gets a `map/02` row + registry entry at build
+time).** Infrastructure + DevOps are *solution-proposers* (answer Q&A, propose fixes); SRE is a
+*problem-finder* (names the problem, proposes nothing). The SRE **agent** (drafts findings) and the
+SRE/Ops **persona** (ratifies §07/§11, approves the R7–R9 gates) coexist — the standard §6.3 pair.
+
+| Agent | Role | Drafts / proposes | Units | arc42 |
+|---|---|---|---|---|
+| Infrastructure | solution-proposer | live inventory + drift, all 3 clouds; config-change proposals | R6, R7 | 07 |
+| DevOps | solution-proposer | pipeline read + re-run proposals; new-pipeline authoring | R8, R9 | 07 |
+| SRE | problem-finder | reliability posture, incident-informed risk; **no remediation**; feeds D4 | R10 | 11 |
+
+**R1 / R3 / R5 do not touch any of this** — they are Role A (the inbound receiver); these units are
+Role B.
+
+**Done (group):** an org connects one cloud read-only → R6 answers a live-state question with no
+write token anywhere in our infra; an R7/R8/R9 proposal renders as a reviewable plan + commands
+behind an SRE/Ops gate and nothing in the platform can apply it; R10's posture digest renders in
+Activity with no gate. Dependency order: **R6 → R7 → R8 → R9**, and **R6 + R8 → R10**.
+
 ### Customer-driven — start ONLY when a signed org asks (ADR 0033 as amended)
 
-| Unit | What | Inherits |
-|---|---|---|
-| **A1** | Ticketing beyond ADO (Jira, Linear). A webhook payload produces a `queued` job with the ADO contract. | `phase-2/03` |
-| **A2** | Live incident ingestion (PagerDuty, Sentry) feeding Incident Learning. | `phase-3/03` |
-| **X1** | First external org connected & running — an org whose owner is not the author has a repo onboarded through the normal path. Onboarding session, not code. Stream `stakeholder-sync`. | ADR 0033 |
-| **X2** | One live end-to-end run, real repo + real model, producing a PR — recorded with its run id. Closes the open live-run rows in `phase-0/01`, `phase-0/06`, `phase-1/03`, `phase-2/01`, `phase-2/02`. Stream `deployment`. | — |
+| Unit | What | In plain terms | Inherits |
+|---|---|---|---|
+| **A1** | Ticketing beyond ADO (Jira, Linear). A webhook payload produces a `queued` job with the ADO contract. | Today only Azure DevOps tickets can kick off work. A customer on Jira or Linear can't feed the loop until we add their webhook shape. Build it when such a customer signs. | `phase-2/03` |
+| **A2** | Live incident ingestion (PagerDuty, Sentry) feeding Incident Learning. | The Incident Learning agent exists but has no live trigger — a real production alert doesn't reach it yet. This connects PagerDuty/Sentry so incidents auto-feed the agent. | `phase-3/03` |
+| **X1** | First external org connected & running — an org whose owner is not the author has a repo onboarded through the normal path. Onboarding session, not code. Stream `stakeholder-sync`. | The proof point: someone who isn't us actually connects their org and runs it. This is the "wedge proven" milestone, done as a guided onboarding, not new code. | ADR 0033 |
+| **X2** | One live end-to-end run, real repo + real model, producing a PR — recorded with its run id. Closes the open live-run rows in `phase-0/01`, `phase-0/06`, `phase-1/03`, `phase-2/01`, `phase-2/02`. Stream `deployment`. | Everything has been tested with stubbed models. This is one real run — real repo, real LLM — that opens an actual PR, so we can say the whole pipeline works outside a test. | — |
 
 ### On hold
 
-- **A3 / `phase-3/04`** — Prod UX error digest. The scheduler blocker was built 2026-08-25; the
+- **A3 / `phase-3/04`** — Prod UX error digest. *In plain terms:* a periodic summary of
+  front-end errors real users are hitting in production, fed back into the loop. It needs actual
+  production traffic to be worth building, which we don't have yet. The scheduler blocker was built 2026-08-25; the
   real-production-traffic blocker stands. Reopening restarts **Mode A at Decision 2** (Decision 1
   closed 2026-08-24); task files are stale, not rewritten. **Inherits** `phase-3/04`.
 
 ### Named but unscheduled
 
-- **A5 — Triage agent.** Noticing a stalled queue and proposing what to do. Routing was answered by
+- **A5 — Triage agent.** *In plain terms:* an agent that watches the approval queue, notices
+  when it's stuck, and suggests what to do about it — but never acts on people's behalf.
+  Noticing a stalled queue and proposing what to do. Routing was answered by
   ADR 0037 (a human admin assigns); all six built agents operate on repository artifacts, this would
   operate on people and pending decisions, and per
   [ADR 0039](../decisions/0039-blocking-edges-have-no-budget-staleness-is-surfaced-not-enforced.md) it
   may never resolve anything on the org's behalf. In the catalog so it is not rediscovered as a
   surprise, not because it is queued.
 
-- **R5 — Composite-Action CI-workflow provisioning.** Named by
+- **R5 — Composite-Action CI-workflow provisioning.** *In plain terms:* the simplest way for a
+  customer to use us is a GitHub Action that posts our change-impact review as a PR comment. That
+  needs a workflow file dropped into their repo, and the only thing that writes one today is a
+  dev-sandbox script with a stale template. This unit gets a correct, pinned workflow into a real
+  customer repo. Named by
   [ADR 0056](../decisions/0056-onboarding-is-job-a-only-the-deploy-demo-scaffolding-is-retired.md)
   §4. Model A's composite GitHub Action (default-on, org-toggleable, posts the change-impact review
   as a PR comment) needs `.github/workflows/change-impact.yml` in the connected org's repo. Today
@@ -260,6 +429,9 @@ ship unverified. More useful after P6 (built) but startable now.
 | **D1** | `phase-d/10` — the baseline object & the `Section` entity | Complete 2026-08-29, all 3 task files, `145 passed`. `baseline_sections` (Alembic `0017`/`0018`), `BaselineDeriver` input-gated LLM pass, onboarding derives 01/03/12, dossier derives 11/10, `section_ratification` gate as the sole path to `ratified`. ADRs 0047 + 0048. Unblocks D3/D4/D5. |
 | **R2** | `phase-b/16` — publish the runtime distribution | 2026-08-30. Private org-scoped plugin marketplace (`Mikhil1990/sdlc-agent-loop-marketplace`); `agent-platform` from a pinned Git ref, not PyPI; plugin + package as a locked pair. Shipped `v0.6.0`, re-cut as `v0.6.1` with R4. Done-condition ("installs *and runs* from published source, no local checkout") closed by R4's `tasks/03` container run. ADRs 0052 + 0054. |
 | **R4** | `phase-b/18` — onboarding is Job A only; retire the `deploy` demo scaffolding | 2026-08-30, all 3 tasks, `152 passed`. `agent-cli deploy` / `cmd_deploy` / `DeploymentAgent` deleted; codebase-map projector relocated `scripts/` → `agent_core/context/codebase_map_project.py` (in-process, seam per ADR 0056 §5); `bootstrap_repo.py` relabelled dev-sandbox-only; ~15 stale `deploy` refs → `agent-cli onboard-repo`. Locked pair `v0.6.1` (commit `2fc98fe`). Clean no-checkout container (`python:3.12-slim-trixie`): marketplace add/install → `0.6.1`, `pip install @v0.6.1` (no `deploy`), `agent-cli doctor` all-OK, **`agent-cli onboard-repo` no-checkout → exit 0 + map summary JSON** (the criterion R2 could not meet), one `change-impact` run → `GET /api/runs` with `initiated_by`. ADR 0056. `agent-cli review` / `github_action/` composite / Model B adapters untouched. |
+| **R3** | `phase-b/20` — webhook request-path de-blocking | 2026-08-30, Mode A + Mode B one session, `152 → 161 passed`. ADR 0059. Shared `adapters/_webhook_queue.py::enqueue_webhook_job` + `WEBHOOK_FANOUT_ORG`; ADO `get_ticket` → `agent-cli plan --from-ticket`; push fan-out → new `agent-cli reindex-push`; PR path routed through the helper. No migration, no new `jobs` status. Unverified: a live cloud webhook delivery (no deployed HTTP entrypoint yet — unit R1). |
+| **S4** | `phase-b/26` — recommendations as a distinct record type | 2026-08-30, combined Mode A + Mode B. `recommendations` table (Alembic `0021`, both backends); `POST｜GET /api/approvals/{id}/recommendations` (any member; `409` on a resolved decision); `recommendations` on `GET /api/dossiers/{id}`; `RecommendationsBlock` per gate in `Dossier.tsx`. `161 → 165 passed`. ADR 0062 (implements ADR 0037). Its own table, never an `approvals.type` — the gate-resolution path cannot see it, so a recommendation can never satisfy a gate. Independent of S1/S3. Unverified: in-app multi-account walkthrough (live OIDC), live Postgres. |
+| **S5** | `phase-b/27` — queue aging, colour bands, urgency with a stated reason | 2026-08-30, combined Mode A + Mode B, `177 → 182 passed`. ADR 0035 amendment (no new ADR — storage mirrors S2). Three additive nullable `approvals` columns (`urgency_raised_by｜urgency_reason｜urgency_raised_at`, Alembic `0022`, both backends); `age_days` derived on `GET /api/approvals` (no stored column); `POST /api/approvals/{id}/urgency` — any member except the item's assignee, `400` no reason, `403` self-raise, `409` resolved; `Approvals.tsx` age bands (fresh 0–2 / aging 3–6 / stalled ≥ 7 days) + urgency banner + raise control. Deterministic, no LLM (ADR 0006). Independent of S2. Unverified: in-app multi-account walkthrough (live OIDC), live Postgres. |
 | **S6** | `phase-b/17` — persona coverage fallback: admin-enabled auto | 2026-08-30, all 3 tasks, `147 → 152 passed`. Migration `0020_dossier_persona_delegations` (both backends); admin-only `POST｜DELETE /api/dossiers/{id}/auto-delegations` + `auto_delegations` on `GET`; fail-closed `agent-cli auto-persona-decision` job resolves the covered gate via `approve_approval`/`reject_approval` attributed to the enabling admin; two enqueue triggers; `Dossier.tsx` auto toggle + distinct auto-resolution render. ADR 0053 (implements ADR 0038 tier 3). **Closes S1 → S3 → S6.** Tier 2 (paid consultant) + third-party delegation deferred with a record; auto covers the three approvals-backed gates only (sections 11/12 deferred). Unverified: live Postgres, a real LLM provider call (stub only), the in-app two-account walkthrough. |
 
 ---
@@ -276,7 +448,8 @@ renumbered.** Built specs are listed as history and need no unit.
 | phase-1/08 Multi-tenant registry | **P7** — *see "homeless by decision"* |
 | phase-2/01–02 | — (live-run rows close with **X2**) |
 | phase-2/03 Ticketing intake (ADO only) | **A1** |
-| phase-2/04, phase-3/01–02, phase-3/05, phase-4/01–03 | — (phase-4/01–02 output consumed by **D4**) |
+| phase-2/04, phase-3/01–02, phase-3/05, phase-4/01, phase-4/03 | — (phase-4/01 output consumed by **D4**) |
+| phase-4/02 Infra & messaging digest | **D4** (sign-off), **R6** (read-only live query, extended to GCP/AWS — [ADR 0061](../decisions/0061-cloud-operations-is-three-agents-two-solution-proposers-and-one-problem-finder.md)), **R10** (SRE posture consumes its drift) |
 | phase-3/03 Live incident ingestion | **A2** |
 | phase-3/04 Prod UX error digest | **A3** (on hold) |
 | phase-b/01 Run history store | **P2** (its bypass gap) |
@@ -291,14 +464,25 @@ renumbered.** Built specs are listed as history and need no unit.
 | phase-b/16 Publish the runtime distribution | **R2** (built 2026-08-30 — `v0.6.1`; done-condition closed by phase-b/18 `tasks/03`) |
 | phase-b/17 Persona coverage fallback | **S6** (built) |
 | phase-b/18 Onboarding is Job A only | **R4** (built 2026-08-30, ADR 0056 — closes R2) |
+| phase-b/19 Webhook receiver packaging | **R1** (Mode A; ADR 0058) |
+| phase-b/20 Webhook request-path de-blocking | **R3** (built 2026-08-30, ADR 0059) |
+| phase-b/26 Recommendations as a record type | **S4** (built 2026-08-30, ADR 0062) |
+| phase-b/21 Infra live query — all clouds | **R6** (decisions-closed 2026-08-30, ADR 0061) |
+| phase-b/22 Infra change proposals | **R7** (decisions-closed 2026-08-30, ADR 0061) |
+| phase-b/23 Pipeline read + re-run proposal | **R8** (decisions-closed 2026-08-30, ADR 0061) |
+| phase-b/24 New-pipeline authoring | **R9** (decisions-closed 2026-08-30, ADR 0061) |
+| phase-b/25 SRE reliability-posture digest | **R10** (decisions-closed 2026-08-30, ADR 0061) |
+| phase-b/26 Recommendations as a record type | **S4** (built 2026-08-30, ADR 0062) |
+| phase-b/27 Queue aging & urgency | **S5** (built 2026-08-30, ADR 0035 amendment) |
 | phase-c/01–02 Bridge index & filtered context | **D2** (re-aimed at a customer repo) |
 | phase-c/03, phase-d/01–04, phase-d/07 | — |
 | phase-d/05 / 08 / 10 | **P3** / **P4** / **D1** (all built) |
 | phase-d/06 Onboarding & first run | **D1**, **D5** extend it |
 | phase-d/09 Session & org context memory | **P5** (built) |
 
-**Units with no existing spec** — new work created by decisions: **S4**, **S5** (ADRs 0035/0037),
+**Units with no existing spec** — new work created by decisions:
 **D3**, **D4**, **D5** (ADRs 0034/0035/0039/0040, product-vision §6.4), **X1**, **X2**.
+Track C's **R6–R10** now have specs (`phase-b/21`–`25`, [ADR 0061](../decisions/0061-cloud-operations-is-three-agents-two-solution-proposers-and-one-problem-finder.md)).
 
 ### Homeless by decision
 
@@ -318,11 +502,14 @@ renumbered.** Built specs are listed as history and need no unit.
 | No per-person queue (`assigned_to`) | **Closed** — **S2** / `phase-b/14`, 2026-08-29 |
 | No roles; slots cannot be assigned | **Closed** — **S1** / **S3** |
 | Uncovered persona slot has no fallback | **Closed** — **S6** / `phase-b/17`, 2026-08-30 (tier 3 auto only) |
-| Webhooks still run synchronously | **R3** |
-| Deploy packaging is manual | **R1** |
+| No way for a non-approver to weigh in on a decision (ADR 0037 "anyone may recommend") | **Closed** — **S4** / `phase-b/26`, 2026-08-30 ([ADR 0062](../decisions/0062-recommendations-are-their-own-record-type-never-an-approval-row.md)) |
+| Blocking I/O in the webhook request path | **Closed** — **R3** / `phase-b/20`, 2026-08-30 ([ADR 0059](../decisions/0059-webhook-handlers-enqueue-payload-only-enrichment-runs-in-the-worker.md)) |
+| Webhook-receiver deploy packaging is manual | **R1** |
+| Agents can't read or reason about an org's live cloud (beyond Azure Bicep drift) | **R6** / **R7** (cloud ops — [ADR 0061](../decisions/0061-cloud-operations-is-three-agents-two-solution-proposers-and-one-problem-finder.md); specs `phase-b/21`–`22`) |
 | No live end-to-end run against a real repo + model | **X2** |
 | No automatic eval gate | **A4** |
 | No persisted section→artifact edge | **D2** |
 | No document staleness propagation | **D3** |
-| The after-the-code half is unowned | **D4** |
+| The after-the-code half (sign-off) is unowned | **D4** |
+| The after-the-code half (doing the work) is unowned | **R8** / **R9** (cloud ops — [ADR 0061](../decisions/0061-cloud-operations-is-three-agents-two-solution-proposers-and-one-problem-finder.md); specs `phase-b/23`–`24`) |
 | No greenfield entry point | **D5** |

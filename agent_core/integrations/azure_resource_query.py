@@ -9,23 +9,18 @@ credential boundary).
 """
 
 import logging
-from dataclasses import dataclass
 from typing import List, Optional
 
+from agent_core.integrations.cloud_query import LiveResource
 from agent_core.models.tenant import TenantEnvironment
 from agent_core.secrets import SecretResolver, default_resolver
 
 logger = logging.getLogger(__name__)
 
-
-@dataclass(frozen=True)
-class LiveResource:
-    """One resource read from a live Azure resource group, normalized to the same
-    (resource_type, symbolic_name) shape `agent_core.infra_audit.DeclaredResource` uses so
-    the two sides are directly comparable."""
-
-    symbolic_name: str
-    resource_type: str
+# `LiveResource` moved to `agent_core.integrations.cloud_query` (spec phase-b/21 unit R6) so
+# every per-cloud adapter and `infra_audit` share one type. Re-exported here for the callers
+# (`agent_core.infra_audit`) that import it from this module.
+__all__ = ["LiveResource", "query_live_resources"]
 
 
 def query_live_resources(

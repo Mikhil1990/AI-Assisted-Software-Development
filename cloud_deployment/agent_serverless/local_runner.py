@@ -93,8 +93,10 @@ def simulate_ado_webhook():
 
     print("Simulating ADO event: workitem.updated -> 'Ready for Spec' (trigger)")
     trigger_payload = make_payload("Ready for Spec")
-    # No live ADO board or ADO_PAT in this offline simulator — get_ticket() will fail and
-    # the handler returns an error dict rather than raising (same as any real fetch failure).
+    # The handler does no ADO fetch in the request path any more (ADR 0059) — it just
+    # validates, filters, resolves the tenant, and enqueues the work-item reference. With
+    # no monitoring DB reachable the enqueue fails cleanly and the handler returns an
+    # error dict rather than raising.
     result = handler.handle_request(trigger_payload, secret)
     print(f"Handler Response:\n{json.dumps(result, indent=2)}\n")
 

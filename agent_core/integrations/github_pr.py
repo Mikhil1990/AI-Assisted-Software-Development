@@ -1,9 +1,10 @@
 import json
 import re
 import subprocess
+import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import List, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Tuple
 
 
 @dataclass
@@ -106,6 +107,61 @@ def fetch_pr_diff(pr_ref: PullRequestRef, repo_path: Optional[Path] = None) -> T
     metadata["repo"] = pr_ref.repo
     metadata["number"] = pr_ref.number
     return diff, modified_files, metadata
+
+
+def _default_runner(argv: List[str], cwd: Path) -> Tuple[int, str, str]:
+    result = subprocess.run(
+        argv, cwd=str(cwd), capture_output=True, text=True, check=False
+    )
+    return result.returncode, result.stdout, result.stderr
+
+
+def open_draft_pr(
+    repo_root: Path,
+    *,
+    file_edits: Dict[str, str],
+    title: str,
+    body: str,
+    branch_prefix: str = "cloud-ops",
+    base: str = "main",
+    runner: Optional[Callable[[List[str], Path], Tuple[int, str, str]]] = None,
+) -> dict:
+    """Open a **draft** PR carrying `file_edits` (`{repo-relative path: full new content}`)
+    on a **fresh** branch — the one sanctioned write path for Track C (ADR 0061 §3, VD3 of
+    phase-b/22). Never pushes to `base` or an existing branch, never merges.
+
+    `runner(argv, cwd) -> (code, stdout, stderr)` is injectable for tests. Returns
+    `{branch, pr_url, draft: True}`; raises `RuntimeError` on any git/gh failure.
+    """
+    run = runner or _default_runner
+    branch = f"{branch_prefix}/{int(time.time())}"
+
+    code, _, err = run(["git", "checkout", "-b", branch], repo_root)
+    if code != 0:
+        raise RuntimeError(f"could not create branch {branch}: {err}")
+
+    for rel_path, content in file_edits.items():
+        target = repo_root / rel_path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content, encoding="utf-8")
+
+    run(["git", "add", "-A"], repo_root)
+    code, _, err = run(["git", "commit", "-m", title], repo_root)
+    if code != 0:
+        raise RuntimeError(f"commit failed: {err}")
+
+    code, _, err = run(["git", "push", "-u", "origin", branch], repo_root)
+    if code != 0:
+        raise RuntimeError(f"push of {branch} failed: {err}")
+
+    code, out, err = run(
+        ["gh", "pr", "create", "--draft", "--title", title, "--body", body,
+         "--base", base, "--head", branch],
+        repo_root,
+    )
+    if code != 0:
+        raise RuntimeError(f"gh pr create --draft failed: {err or out}")
+    return {"branch": branch, "pr_url": out.strip(), "draft": True}
 
 
 def resolve_local_repo_path(

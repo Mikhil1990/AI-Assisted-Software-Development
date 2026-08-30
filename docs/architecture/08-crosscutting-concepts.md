@@ -55,7 +55,18 @@ future spec-approval gate) are new `ApprovalItem.type` values against the same t
 screen, not a new subsystem. The `section_ratification` gate (unit D1, [ADR 0047](../decisions/0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md))
 is the current example — it ratifies one `baseline_sections` row, so its subject is a `Section` rather
 than a run (`run_id` NULL, subject in `patch_data`), but the open/approve/reject flow is the same
-`approvals` machinery.
+`approvals` machinery. The Track C `cloud_change` gate (unit R7, [ADR 0061](../decisions/0061-cloud-operations-is-three-agents-two-solution-proposers-and-one-problem-finder.md)
+/ [ADR 0063](../decisions/0063-the-sre-ops-approver-is-an-org-scoped-persona-slot-not-a-per-dossier-claim.md))
+is another: it carries an Infrastructure/DevOps `ChangeProposal` in `patch_data`, is assigned to an
+**org-scoped** SRE/Ops persona slot (`org_personas`, not a per-dossier claim), and — unlike every
+other gate — approving it **executes nothing**: it records that a human-run plan is sanctioned
+([ADR 0057](../decisions/0057-cloud-operations-is-a-read-and-propose-track-the-org-iam-is-the-write-gate.md)).
+
+**Recommendations are the deliberate exception** (unit S4, [ADR 0062](../decisions/0062-recommendations-are-their-own-record-type-never-an-approval-row.md)):
+advice any org member attaches to a *pending* decision. It is *not* an `approvals.type` — it lives in
+its own `recommendations` table precisely so that no gate-resolution path can see it, and attaching one
+can never move a decision off `pending`. This is [ADR 0037](../decisions/0037-persona-slots-are-admin-assigned-display-is-open-to-all.md)'s
+"anyone may recommend; one person decides" made structural.
 
 ## Notifications
 

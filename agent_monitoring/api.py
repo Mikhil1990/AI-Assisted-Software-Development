@@ -7,6 +7,7 @@ import time
 import traceback
 import uuid
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import List, Optional, Tuple
 
@@ -166,6 +167,29 @@ class AssignPersonaRequest(BaseModel):
     user_id: str
 
 
+class AssignOrgPersonaRequest(BaseModel):
+    """POST /api/orgs/{org_id}/personas body (unit R7, ADR 0063 §2). An admin assigns an
+    org-level persona slot to one of the org's members. `persona` must be in
+    `ALLOWED_ORG_PERSONAS` (`sre_ops` in v1)."""
+
+    persona: str
+    user_id: str
+
+
+class CloudProposalRequest(BaseModel):
+    """POST /api/cloud-proposals body (unit R7, ADR 0063 §5 / spec phase-b/22 VD5–VD6).
+    The execution runtime posts a `ChangeProposal` (VD1 structure) with a bearer PAT; the
+    hosted side creates an `infra-propose` run record + one `cloud_change` approval
+    assigned to the org's SRE/Ops slot. `tenant_id` / `initiated_by` come from the
+    authenticated Identity, never the body."""
+
+    repo: str
+    action: str = "infra-propose"
+    summary: str
+    proposal: dict  # the full ChangeProposal.to_dict()
+    pr_url: Optional[str] = None
+
+
 class AutoDelegationRequest(BaseModel):
     """POST /api/dossiers/{id}/auto-delegations body (unit S6, ADR 0053 §2). An admin
     turns a persona slot to *auto* for one Feature Dossier — a standing delegation,
@@ -174,6 +198,23 @@ class AutoDelegationRequest(BaseModel):
 
     persona: str
     model_ref: Optional[str] = None
+
+
+class RecommendationCreateRequest(BaseModel):
+    """POST /api/approvals/{id}/recommendations body (unit S4, ADR 0037 / ADR 0062). Any
+    org member may attach advice to a pending decision — input, never a signature. `body`
+    is required and must be non-empty after strip (422 otherwise)."""
+
+    body: str
+
+
+class UrgencyRaiseRequest(BaseModel):
+    """POST /api/approvals/{id}/urgency body (unit S5, ADR 0035 amendment). A stakeholder
+    other than the item's assignee marks it urgent, *with a reason* — urgency without a
+    reason is noise. `reason` is required and must be non-empty after strip (400 otherwise).
+    There is no self-declared priority field: the raiser is never the assignee (403)."""
+
+    reason: str
 
 
 class ApiTokenCreateRequest(BaseModel):
@@ -296,6 +337,18 @@ def derive_pipeline_stages(action: str, context: Optional[dict], run_status: str
         stages.append({"name": "code_correction", "label": "Code Correction", "status": cc_status})
 
     return stages
+
+
+def _age_days(created_at: str) -> int:
+    """Whole days a queue item has been waiting (unit S5, ADR 0035 amendment). Derived from
+    `approvals.created_at` on every read — there is no stored age column; a stored age is
+    wrong the moment it is written. The SPA maps this to a colour band (ADR 0006: the API
+    returns the number, the display owns the bands)."""
+    try:
+        delta = datetime.now(timezone.utc) - datetime.fromisoformat(created_at)
+    except (ValueError, TypeError):
+        return 0
+    return max(0, delta.days)
 
 
 def _agent_card(entry: dict, org_id: str, org_setting: Optional[dict]) -> dict:
@@ -589,6 +642,52 @@ def _require_assigned_or_substitute(conn, dossier: dict, persona: str, identity:
     )
 
 
+# unit R7 (ADR 0063): org-scoped persona slots. `sre_ops` is the only value in v1 — the
+# human approver on every Track C `cloud_change` proposal gate (R7/R8/R9). A later
+# "reliability lead" / "release manager" slot is a new value here, not a migration.
+ALLOWED_ORG_PERSONAS = ("sre_ops",)
+CLOUD_CHANGE_GATE_TYPE = "cloud_change"
+
+
+def _resolve_cloud_change_assignee(conn, org_id: str):
+    """(user_id, is_substitute) for a new `cloud_change` gate (ADR 0063 §3): the org's
+    assigned `sre_ops` slot, else the earliest org admin as substitute (ADR 0045), else
+    `(None, False)` if the org has no admin at all (should not happen — the first member
+    is always an admin, ADR 0045)."""
+    slot = db.get_org_persona(conn, org_id, "sre_ops")
+    if slot and slot.get("user_id"):
+        return slot["user_id"], False
+    admins = [m for m in db.list_org_members(conn, org_id) if m.get("role") == "admin"]
+    if admins:
+        return admins[0]["user_id"], True  # list_org_members orders by joined_at ASC
+    return None, False
+
+
+def _require_cloud_change_approver(conn, approval: dict, identity: Identity) -> None:
+    """A `cloud_change` gate (ADR 0063 §3 / §5) may be resolved by the person it is
+    assigned to (the org's SRE/Ops slot) OR by any org admin acting as substitute
+    (ADR 0045). Not the dossier-bound `_require_assigned_or_substitute` — a cloud change
+    has no dossier."""
+    if identity is None or not identity.user_id:
+        raise DossierGateForbidden("No acting identity for this cloud-change gate")
+    if identity.user_id == approval.get("assigned_to"):
+        return
+    if db.get_org_role(conn, identity.org_id, identity.user_id) == "admin":
+        return
+    raise DossierGateForbidden(
+        "This cloud-change proposal is not assigned to you, and you are not an org admin"
+    )
+
+
+def _approve_cloud_change_gate(conn, approval: dict, org_id: str, resolved_by: str, identity) -> dict:
+    """Approving a `cloud_change` gate records that the plan is **sanctioned to run** — it
+    applies nothing. There is no on-approve hook (ADR 0057 / R7 Review Notes): the human
+    runs the `commands[]` in the coding tool's terminal, then `agent-cli infra-verify`."""
+    _require_cloud_change_approver(conn, approval, identity)
+    db.resolve_approval(conn, approval["id"], status="approved", resolved_by=resolved_by)
+    return db.get_approval(conn, org_id, approval["id"])
+
+
 def _maybe_open_closing_gate(conn, org_id: str, dossier_id: str) -> None:
     """Business Stakeholder's go/no-go (D5's "bookending" pattern) is the last gate
     resolved, once every other section is ratified — a second `feature_scope` approval,
@@ -733,6 +832,8 @@ def approve_approval(conn, org_id: str, approval_id: str, resolved_by: str, iden
         return _approve_feature_spec_build_approval(conn, approval, org_id, resolved_by)
     if approval["type"] in DOSSIER_GATE_TYPES:
         return _approve_dossier_gate(conn, approval, org_id, resolved_by, identity)
+    if approval["type"] == CLOUD_CHANGE_GATE_TYPE:
+        return _approve_cloud_change_gate(conn, approval, org_id, resolved_by, identity)
     if approval["type"] == SECTION_RATIFICATION_GATE:
         return _approve_section_ratification(conn, approval, org_id, resolved_by)
 
@@ -778,6 +879,14 @@ def reject_approval(
             raise LookupError(f"No dossier found for approval {approval['id']}")
         _require_assigned_or_substitute(conn, dossier, approval["persona"], identity)
         return _reject_dossier_gate(conn, approval, org_id, reason, resolved_by)
+    if approval["type"] == CLOUD_CHANGE_GATE_TYPE:
+        # Rejecting a cloud-change proposal records the plan is not sanctioned. Nothing to
+        # act on externally — the draft PR (if any) is left for a human to close.
+        _require_cloud_change_approver(conn, approval, identity)
+        db.resolve_approval(conn, approval_id, status="rejected", reason=reason, resolved_by=resolved_by)
+        if approval["run_id"]:
+            db.record_run_complete(conn, approval["run_id"], status="rejected", error=f"Rejected: {reason}")
+        return db.get_approval(conn, org_id, approval_id)
 
     # ADR 0013: rejection pushes a blocking comment back to the PR — the same write-back
     # channel approval already uses (ADR 0001) — but does not close the PR or otherwise
@@ -1390,6 +1499,44 @@ def create_app(
         finally:
             conn.close()
 
+    @app.get("/api/orgs/{org_id}/personas")
+    def api_list_org_personas(org_id: str, identity: Identity = Depends(get_identity)):
+        """Org-level persona slots (unit R7, ADR 0063 §2). Any member may read — display
+        is open to all (ADR 0037). Returns `[{persona, user_id, assigned_by, assigned_at}]`."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_membership(conn, identity, org_id)
+            return db.list_org_personas(conn, org_id)
+        finally:
+            conn.close()
+
+    @app.post("/api/orgs/{org_id}/personas")
+    def api_assign_org_persona(
+        org_id: str, body: AssignOrgPersonaRequest, identity: Identity = Depends(require_csrf_header)
+    ):
+        """An org admin assigns an org-level persona slot to one of the org's members
+        (unit R7, ADR 0063 §2 — the SRE/Ops approver on every Track C `cloud_change`
+        gate). Reassigning is an admin act, not a `409`: it overwrites and re-points every
+        still-pending `cloud_change` approval for the org (mirrors S3's backfill)."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_admin(conn, identity, org_id)
+            if body.persona not in ALLOWED_ORG_PERSONAS:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"Unknown org persona '{body.persona}' (allowed: {list(ALLOWED_ORG_PERSONAS)})",
+                )
+            members = {m["user_id"] for m in db.list_org_members(conn, org_id)}
+            if body.user_id not in members:
+                raise HTTPException(status_code=422, detail="user_id is not a member of this org")
+            db.set_org_persona(
+                conn, org_id, body.persona, body.user_id, assigned_by=identity.user_id
+            )
+            db.reassign_pending_cloud_change_approvals(conn, org_id, body.user_id)
+            return db.get_org_persona(conn, org_id, body.persona)
+        finally:
+            conn.close()
+
     @app.post("/api/orgs/{org_id}/invites")
     def api_create_invite(org_id: str, body: InviteCreateRequest, identity: Identity = Depends(require_csrf_header)):
         """No roles in v1 (D6) — an invite is membership grant, nothing more. A teammate
@@ -1705,6 +1852,85 @@ def create_app(
                 conn.close()
 
         return {"run_id": record.run_id}
+
+    @app.post("/api/cloud-proposals", status_code=201)
+    def api_ingest_cloud_proposal(
+        body: CloudProposalRequest, identity: Identity = Depends(get_identity)
+    ):
+        """Ingest a Track C `ChangeProposal` from the execution runtime (unit R7,
+        ADR 0063 §5 / spec phase-b/22 VD5–VD6). Creates one `pending_approval` run + one
+        `cloud_change` approval assigned to the org's SRE/Ops slot (or the earliest admin
+        as substitute). The hosted app stores and displays — it never runs a `commands[]`
+        entry (ADR 0057). `tenant_id` / `initiated_by` come from the Identity, never the body."""
+        from agent_monitoring.history import AgentHistoryEngine, AgentRunRecord
+
+        now = _now_iso()
+        record = AgentRunRecord(
+            run_id=str(uuid.uuid4()),
+            tenant_id=identity.org_id,
+            repo=body.repo,
+            pr_number=0,
+            action=body.action,
+            deployment_model="native",
+            status="pending_approval",
+            started_at=now,
+            completed_at=now,
+            initiated_by=identity.email or identity.user_id,
+        )
+        AgentHistoryEngine(sqlite_path=app.state.db_path).record_terminal_run(record)
+
+        conn = db.get_connection(app.state.db_path)
+        try:
+            assignee, is_substitute = _resolve_cloud_change_assignee(conn, identity.org_id)
+            approval_id = db.create_approval(
+                conn,
+                record.run_id,
+                CLOUD_CHANGE_GATE_TYPE,
+                body.pr_url or "",
+                persona="sre_ops",
+                assigned_to=assignee,
+            )
+            db.update_approval_patch_data(
+                conn,
+                approval_id,
+                json.dumps(
+                    {
+                        "summary": body.summary,
+                        "proposal": body.proposal,
+                        "pr_url": body.pr_url,
+                        "assignee_is_substitute": is_substitute,
+                    }
+                ),
+            )
+            return {
+                "proposal_id": approval_id,
+                "run_id": record.run_id,
+                "assigned_to": assignee,
+                "assignee_is_substitute": is_substitute,
+                "status": "pending",
+            }
+        finally:
+            conn.close()
+
+    @app.post("/api/cloud-proposals/{proposal_id}/verification")
+    def api_post_cloud_verification(
+        proposal_id: str, body: dict, identity: Identity = Depends(get_identity)
+    ):
+        """Record a read-only `expected_check` result onto a `cloud_change` gate (unit R7
+        tasks/02). Merged into the approval's `patch_data` under `verification` — it never
+        moves the gate off `pending` (approval is a human act). 404 if not a cloud_change
+        approval in this org."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            approval = db.get_approval(conn, identity.org_id, proposal_id)
+            if not approval or approval["type"] != CLOUD_CHANGE_GATE_TYPE:
+                raise HTTPException(status_code=404, detail="No such cloud-change proposal")
+            payload = json.loads(approval["patch_data"] or "{}")
+            payload["verification"] = body
+            db.update_approval_patch_data(conn, proposal_id, json.dumps(payload))
+            return {"proposal_id": proposal_id, "recorded": True, "ok": bool(body.get("ok"))}
+        finally:
+            conn.close()
 
     @app.post("/api/baseline/sections", status_code=201)
     def api_ingest_baseline_section(
@@ -2347,7 +2573,23 @@ def create_app(
         me = identity.user_id if assigned_to == "me" else None
         conn = db.get_connection(app.state.db_path)
         try:
-            return db.list_approvals(conn, identity.org_id, status=status, assigned_to=me)
+            return [
+                {**row, "age_days": _age_days(row["created_at"])}
+                for row in db.list_approvals(conn, identity.org_id, status=status, assigned_to=me)
+            ]
+        finally:
+            conn.close()
+
+    @app.get("/api/approvals/{approval_id}")
+    def api_get_approval(approval_id: str, identity: Identity = Depends(get_identity)):
+        """One approval, org-scoped. Used by `agent-cli infra-verify` to pull a
+        `cloud_change` proposal's payload (unit R7 tasks/02)."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            row = db.get_approval(conn, identity.org_id, approval_id)
+            if not row:
+                raise HTTPException(status_code=404, detail="Approval not found")
+            return {**row, "age_days": _age_days(row["created_at"])}
         finally:
             conn.close()
 
@@ -2404,6 +2646,101 @@ def create_app(
                 raise HTTPException(status_code=400, detail=str(exc))
             except RuntimeError as exc:
                 raise HTTPException(status_code=502, detail=str(exc))
+        finally:
+            conn.close()
+
+    # --- Recommendations (unit S4, ADR 0037 / ADR 0062) ------------------
+    # Advice on a pending decision, from anyone in the org. A recommendation is input,
+    # never a signature: it lives in its own `recommendations` table, and no
+    # gate-resolution path reads it — attaching one can never move a decision off
+    # `pending`.
+
+    @app.get("/api/approvals/{approval_id}/recommendations")
+    def api_list_recommendations(approval_id: str, identity: Identity = Depends(get_identity)):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            approval = db.get_approval(conn, identity.org_id, approval_id)
+            if not approval:
+                raise HTTPException(status_code=404, detail="Approval not found")
+            return db.list_recommendations(conn, approval_id)
+        finally:
+            conn.close()
+
+    @app.post("/api/approvals/{approval_id}/recommendations")
+    def api_create_recommendation(
+        approval_id: str,
+        body: RecommendationCreateRequest,
+        identity: Identity = Depends(require_csrf_header),
+    ):
+        """Any org member attaches a recommendation to a *pending* decision (ADR 0037:
+        "anyone may recommend; one person decides"). `409` if the decision is already
+        resolved — advice on a closed call has no effect and only confuses the record."""
+        text = body.body.strip()
+        if not text:
+            raise HTTPException(status_code=422, detail="A recommendation body is required")
+        conn = db.get_connection(app.state.db_path)
+        try:
+            approval = db.get_approval(conn, identity.org_id, approval_id)
+            if not approval:
+                raise HTTPException(status_code=404, detail="Approval not found")
+            if approval["status"] != "pending":
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"Approval {approval_id} is not pending (status={approval['status']})",
+                )
+            rec_id = db.create_recommendation(
+                conn,
+                approval_id,
+                identity.org_id,
+                identity.user_id or "unknown",
+                identity.email,
+                text,
+            )
+            return {
+                "id": rec_id,
+                "approval_id": approval_id,
+                "author_user_id": identity.user_id or "unknown",
+                "author_email": identity.email,
+                "body": text,
+            }
+        finally:
+            conn.close()
+
+    # --- Queue urgency (unit S5, ADR 0035 amendment) ---------------------
+    # A stakeholder other than the item's assignee marks a pending decision urgent, with a
+    # written reason. Not a self-declared priority field: the assignee raising their own
+    # item is 403; a missing reason is 400. Deterministic, no LLM (ADR 0006).
+
+    @app.post("/api/approvals/{approval_id}/urgency")
+    def api_raise_urgency(
+        approval_id: str,
+        body: UrgencyRaiseRequest,
+        identity: Identity = Depends(require_csrf_header),
+    ):
+        reason = body.reason.strip()
+        if not reason:
+            raise HTTPException(status_code=400, detail="A reason is required to raise urgency")
+        conn = db.get_connection(app.state.db_path)
+        try:
+            approval = db.get_approval(conn, identity.org_id, approval_id)
+            if not approval:
+                raise HTTPException(status_code=404, detail="Approval not found")
+            if approval["status"] != "pending":
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"Approval {approval_id} is not pending (status={approval['status']})",
+                )
+            if identity.user_id and identity.user_id == approval.get("assigned_to"):
+                raise HTTPException(
+                    status_code=403,
+                    detail="Urgency is raised by another stakeholder, not the item's assignee",
+                )
+            db.set_approval_urgency(conn, approval_id, identity.user_id or "unknown", reason)
+            return {
+                "approval_id": approval_id,
+                "urgency_raised_by": identity.user_id or "unknown",
+                "urgency_reason": reason,
+            }
         finally:
             conn.close()
 
@@ -2474,6 +2811,12 @@ def create_app(
                 "sections": json.loads(dossier["sections_json"]),
                 "claims": json.loads(dossier["claims_json"]),
                 "approvals": gate_approvals,
+                # unit S4 (ADR 0037 / ADR 0062): recommendations attached to each gate,
+                # keyed by approval id. Advice, never a signature — rendered distinctly
+                # from a sign-off and ignored by every gate-resolution path.
+                "recommendations": {
+                    a["id"]: db.list_recommendations(conn, a["id"]) for a in gate_approvals
+                },
                 # unit S6 (ADR 0053 §2): the standing auto delegations for this dossier.
                 # Member-open, same as `claims` (Review Note 10) — a non-admin sees the
                 # state read-only; only an admin can mutate it via the routes below.
