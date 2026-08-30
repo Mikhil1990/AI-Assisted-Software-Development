@@ -221,7 +221,8 @@ def post_cloud_verification(
 
 def post_baseline_section(body: dict, *, api_url: str, pat: str, timeout: float = 10.0) -> dict:
     """POST `body` as JSON to `{api_url}/api/baseline/sections` with a bearer PAT
-    (unit D1, ADR 0047 — sibling of `post_run`).
+    (unit D1, ADR 0047 — sibling of `post_run`). `body` is passed through verbatim, so
+    the unit D2 `correspondence` list (spec phase-d/11) rides along with no change here.
 
     Returns the server's `{arc42_section, version, status}` dict on `201`. Raises
     `HostedClientError` on anything else, with the server's `detail` when present.

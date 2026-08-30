@@ -5,32 +5,35 @@
 
 ### Entry index — newest first
 
-22 entries, 687 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+25 entries, 771 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-08-30 | [unit P5 (`phase-d/09`) complete: session context memory gets its trigger (Mode B, `tasks/03`)](#2026-08-30-unit-p5-phase-d09-complete-session-context-memory-gets-its-trigger-mode-b-tasks03) | 699–722 |
-| 2026-08-30 | [(second pass) — indexed every dated ledger; corrected an overstated claim](#2026-08-30-second-pass-indexed-every-dated-ledger-corrected-an-overstated-claim) | 663–698 |
-| 2026-08-30 | [documentation de-duplication: one source for build status, indexed ledgers](#2026-08-30-documentation-de-duplication-one-source-for-build-status-indexed-ledgers) | 609–662 |
-| 2026-08-29 | [phase-d/10 (unit D1) `tasks/02` — Mode B — **D1 COMPLETE**](#2026-08-29-phase-d10-unit-d1-tasks02-mode-b-d1-complete) | 583–608 |
-| 2026-08-29 | [Unit P5 (`phase-d/09`) Mode A: the session machinery gets its trigger (ADR 0049)](#2026-08-29-unit-p5-phase-d09-mode-a-the-session-machinery-gets-its-trigger-adr-0049decisions0049-session-context-memory-binds-to-the-feature-dossier-with-a-two-stage-digestmd) | 537–582 |
-| 2026-08-29 | [phase-d/10 (unit D1) `tasks/01` step 6a built (onboarding derives 01/03/12)](#2026-08-29-phase-d10-unit-d1-tasks01-step-6a-built-onboarding-derives-010312) | 517–536 |
-| 2026-08-29 | [Correction: phase-d/09 (unit P5) is built, not Mode A](#2026-08-29-correction-phase-d09-unit-p5-is-built-not-mode-a) | 505–516 |
-| 2026-08-29 | [unit D1 (`phase-d/10`) `tasks/03` built (Mode B) — the BaselineDeriver + input-gate](#2026-08-29-unit-d1-phase-d10-tasks03-built-mode-b-the-baselinederiver-input-gate) | 481–504 |
-| 2026-08-29 | [unit D1 (`phase-d/10`) step-6 decision closed (Mode A) — ADR 0048](#2026-08-29-unit-d1-phase-d10-step-6-decision-closed-mode-a-adr-0048decisions0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtimemd) | 455–480 |
-| 2026-08-29 | [phase-b/11 `tasks/03` built (unit P6, Mode B) — surfaces; **unit P6 complete**](#2026-08-29-phase-b11-tasks03-built-unit-p6-mode-b-surfaces-unit-p6-complete) | 431–454 |
-| 2026-08-29 | [phase-b/11 `tasks/02` built (unit P6, Mode B) — capture at the engines](#2026-08-29-phase-b11-tasks02-built-unit-p6-mode-b-capture-at-the-engines) | 398–430 |
-| 2026-08-29 | [phase-b/11 `tasks/01` built (unit P6, Mode B) — schema + record plumbing](#2026-08-29-phase-b11-tasks01-built-unit-p6-mode-b-schema-record-plumbing) | 370–397 |
-| 2026-08-29 | [phase-b/14 `tasks/01` built (unit S2, Mode B)](#2026-08-29-phase-b14-tasks01-built-unit-s2-mode-b) | 323–369 |
-| 2026-08-29 | [Unit S2 decisions closed — Mode A session](#2026-08-29-unit-s2-decisions-closed-mode-a-session) | 291–322 |
-| 2026-08-29 | [Unit D1 (phase-d/10) decisions closed — Mode A session](#2026-08-29-unit-d1-phase-d10-decisions-closed-mode-a-session) | 259–290 |
-| 2026-08-29 | [Unit P6 (phase-b/11) decisions closed — Mode A session](#2026-08-29-unit-p6-phase-b11-decisions-closed-mode-a-session) | 218–258 |
-| 2026-08-29 | [phase-b/13 task 03: native skills wired to report; spec built](#2026-08-29-phase-b13-task-03-native-skills-wired-to-report-spec-built) | 166–217 |
-| 2026-08-29 | [phase-b/13 task 02 (P2): `agent-cli report-run` + fail-open spool built (Mode B)](#2026-08-29-phase-b13-task-02-p2-agent-cli-report-run-fail-open-spool-built-mode-b) | 147–165 |
-| 2026-08-29 | [phase-b/13 task 01 (P2): `POST /api/runs` built (Mode B)](#2026-08-29-phase-b13-task-01-p2-post-apiruns-built-mode-b) | 135–146 |
-| 2026-08-29 | [Unit P2 (native skill runs reach run history): Mode A complete](#2026-08-29-unit-p2-native-skill-runs-reach-run-history-mode-a-complete) | 104–134 |
-| 2026-08-28 | [Phase re-cut for separability — the unit catalog ()](#phase-re-cut-for-separability-the-unit-catalog-2026-08-28) | 57–103 |
-| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 53–56 |
+| 2026-08-30 | [D3 (phase-d/12) built — staleness propagation; the document layer's headline capability is close](#2026-08-30-d3-phase-d12-built-staleness-propagation-the-document-layers-headline-capability-is-closed) | 788–809 |
+| 2026-08-30 | [D2 (phase-d/11) built — stored bidirectional section↔code correspondence edges](#2026-08-30-d2-phase-d11-built-stored-bidirectional-sectioncode-correspondence-edges) | 769–787 |
+| 2026-08-30 | [Units D2 + D3 Mode A: correspondence edges + staleness propagation specified](#2026-08-30-units-d2-d3-mode-a-correspondence-edges-staleness-propagation-specified) | 727–768 |
+| 2026-08-30 | [unit P5 (`phase-d/09`) complete: session context memory gets its trigger (Mode B, `tasks/03`)](#2026-08-30-unit-p5-phase-d09-complete-session-context-memory-gets-its-trigger-mode-b-tasks03) | 702–726 |
+| 2026-08-30 | [(second pass) — indexed every dated ledger; corrected an overstated claim](#2026-08-30-second-pass-indexed-every-dated-ledger-corrected-an-overstated-claim) | 666–701 |
+| 2026-08-30 | [documentation de-duplication: one source for build status, indexed ledgers](#2026-08-30-documentation-de-duplication-one-source-for-build-status-indexed-ledgers) | 612–665 |
+| 2026-08-29 | [phase-d/10 (unit D1) `tasks/02` — Mode B — **D1 COMPLETE**](#2026-08-29-phase-d10-unit-d1-tasks02-mode-b-d1-complete) | 586–611 |
+| 2026-08-29 | [Unit P5 (`phase-d/09`) Mode A: the session machinery gets its trigger (ADR 0049)](#2026-08-29-unit-p5-phase-d09-mode-a-the-session-machinery-gets-its-trigger-adr-0049decisions0049-session-context-memory-binds-to-the-feature-dossier-with-a-two-stage-digestmd) | 540–585 |
+| 2026-08-29 | [phase-d/10 (unit D1) `tasks/01` step 6a built (onboarding derives 01/03/12)](#2026-08-29-phase-d10-unit-d1-tasks01-step-6a-built-onboarding-derives-010312) | 520–539 |
+| 2026-08-29 | [Correction: phase-d/09 (unit P5) is built, not Mode A](#2026-08-29-correction-phase-d09-unit-p5-is-built-not-mode-a) | 508–519 |
+| 2026-08-29 | [unit D1 (`phase-d/10`) `tasks/03` built (Mode B) — the BaselineDeriver + input-gate](#2026-08-29-unit-d1-phase-d10-tasks03-built-mode-b-the-baselinederiver-input-gate) | 484–507 |
+| 2026-08-29 | [unit D1 (`phase-d/10`) step-6 decision closed (Mode A) — ADR 0048](#2026-08-29-unit-d1-phase-d10-step-6-decision-closed-mode-a-adr-0048decisions0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtimemd) | 458–483 |
+| 2026-08-29 | [phase-b/11 `tasks/03` built (unit P6, Mode B) — surfaces; **unit P6 complete**](#2026-08-29-phase-b11-tasks03-built-unit-p6-mode-b-surfaces-unit-p6-complete) | 434–457 |
+| 2026-08-29 | [phase-b/11 `tasks/02` built (unit P6, Mode B) — capture at the engines](#2026-08-29-phase-b11-tasks02-built-unit-p6-mode-b-capture-at-the-engines) | 401–433 |
+| 2026-08-29 | [phase-b/11 `tasks/01` built (unit P6, Mode B) — schema + record plumbing](#2026-08-29-phase-b11-tasks01-built-unit-p6-mode-b-schema-record-plumbing) | 373–400 |
+| 2026-08-29 | [phase-b/14 `tasks/01` built (unit S2, Mode B)](#2026-08-29-phase-b14-tasks01-built-unit-s2-mode-b) | 326–372 |
+| 2026-08-29 | [Unit S2 decisions closed — Mode A session](#2026-08-29-unit-s2-decisions-closed-mode-a-session) | 294–325 |
+| 2026-08-29 | [Unit D1 (phase-d/10) decisions closed — Mode A session](#2026-08-29-unit-d1-phase-d10-decisions-closed-mode-a-session) | 262–293 |
+| 2026-08-29 | [Unit P6 (phase-b/11) decisions closed — Mode A session](#2026-08-29-unit-p6-phase-b11-decisions-closed-mode-a-session) | 221–261 |
+| 2026-08-29 | [phase-b/13 task 03: native skills wired to report; spec built](#2026-08-29-phase-b13-task-03-native-skills-wired-to-report-spec-built) | 169–220 |
+| 2026-08-29 | [phase-b/13 task 02 (P2): `agent-cli report-run` + fail-open spool built (Mode B)](#2026-08-29-phase-b13-task-02-p2-agent-cli-report-run-fail-open-spool-built-mode-b) | 150–168 |
+| 2026-08-29 | [phase-b/13 task 01 (P2): `POST /api/runs` built (Mode B)](#2026-08-29-phase-b13-task-01-p2-post-apiruns-built-mode-b) | 138–149 |
+| 2026-08-29 | [Unit P2 (native skill runs reach run history): Mode A complete](#2026-08-29-unit-p2-native-skill-runs-reach-run-history-mode-a-complete) | 107–137 |
+| 2026-08-28 | [Phase re-cut for separability — the unit catalog ()](#phase-re-cut-for-separability-the-unit-catalog-2026-08-28) | 60–106 |
+| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 56–59 |
 
 <!-- END GENERATED: log-index -->
 
@@ -720,3 +723,87 @@ digest / retrieval machinery but nothing opened a session; [ADR 0049](../decisio
 Full per-criterion evidence: [phase-d-implementation-log.md](phase-d-implementation-log.md)'s
 2026-08-30 entry. **Where the next agent-context session starts:** D2 (correspondence edges) — Mode A,
 unblocked, the natural next document-layer step.
+
+### 2026-08-30 — Units D2 + D3 Mode A: correspondence edges + staleness propagation specified
+
+**Stream:** `agent-context` · **Mode A** (no code / N17). Combined session — D2 and D3 are the
+D1 + D2 → D3 chain on one mechanism, decided together.
+
+**Output.** Two new specs, decisions-complete, one `tasks/01` file each:
+- [phase-d/11 — Correspondence Edges](../constitution/specs/phase-d/11-correspondence-edges/spec-plan.md)
+  (unit **D2**), VD1–VD7, no ADR.
+- [phase-d/12 — Staleness Propagation](../constitution/specs/phase-d/12-staleness-propagation/spec-plan.md)
+  (unit **D3**), VD1–VD8, no ADR.
+Full decision list in [direction-wedge.md](direction-wedge.md) 2026-08-30. Both Status lines
+`decisions-closed`; `specs/README.md` / `not-built.md` / `unit-catalog.md` / `CLAUDE.md` §8
+regenerated by `spec_status_rollup.py` (68 specs, consistent).
+
+**The shape, for whoever builds it:**
+- **D2** stores a `section_correspondence_edges` join table (not a graph — phase-c/01 posture),
+  computed in the runtime as a byproduct of the existing `derive_and_report_baseline_section` call.
+  `structural` edges come from `assemble_input_document`'s already-selected codebase-map artifacts
+  (deterministic spine); `llm` edges come from extending `BaselineDeriver.derive` to also return a
+  `realized_by` list (same input-gate, filtered to candidate files, fail-open to spine). Two
+  cookie-auth read endpoints — the reverse query (doc → code) is the phase-c/02 gap this closes.
+- **D3** snapshots the ratified section text onto the `approvals` row at ratify time (D1's table
+  keeps no history), then a deterministic `recompute_section_staleness` in the ingest handler flags
+  the resolved ratification (`stale`/`stale_against_version`) and opens a fresh gate for the signer
+  when `version` moves past `section_snapshot_version`. `GET /api/approvals/{id}/delta` = a
+  `difflib` prose diff + D2's `get_section_artifacts`. ADR 0039 is the spine — nothing enforces,
+  expires, escalates, or self-clears.
+
+**Findings worth carrying forward.**
+1. **D2's `llm` enrichment extends ADR 0048 §1's drafter output contract** (prose → prose + edge
+   list). Recorded as D2 VD5 citing 0048; the user chose a VD over an ADR amendment. If a Mode B
+   session finds the prompt change bigger than expected, that VD is where the scope is fixed.
+2. **D3 has no edge history to diff against** (D2 VD6) — the delta's "changed artifacts" is really
+   "the section's *current* code footprint as context". The prose diff is the precise half.
+3. **`baseline_sections` overwrites `text` in place on a version bump** — this is why D3 needs the
+   snapshot-on-ratification column. Any future unit wanting a full baseline history (D4 release
+   snapshots) should promote VD3's snapshot to a real per-version table, per ADR 0047 §2.
+
+**Where the next `agent-context` session starts:** **D2 (`phase-d/11`) `tasks/01`, Mode B.** Record
+the pytest baseline first (≈212 post Track C — verify). D3 Mode B is **blocked on D2**. After D3 the
+D1+D2→D3 chain is closed and the next Track D work is D4 or D5, both Mode A.
+
+### 2026-08-30 — D2 (phase-d/11) built — stored bidirectional section↔code correspondence edges
+
+Mode B, stream `agent-context`. Single `tasks/01` file, Implementation Plan Steps 1–8, VD1–VD7,
+no new ADR. Migration `0024_section_correspondence_edges`; `structural_artifacts` +
+`DerivedSection(text, realized_by)` in `agent_core/baseline_deriver.py` (baseline prompts bumped to
+`prompt_version: 2`); edge assembly folded into `derive_and_report_baseline_section`; ingest extended
+with an optional `correspondence` list (written only on a non-no-op upsert); two cookie-auth read
+endpoints — forward (`…/baseline/{section}/artifacts`) and the reverse doc→code query
+(`…/correspondence?artifact_path=`) that phase-c/02 never built. API + store only, no SPA (VD4);
+`frontend/src/api.ts` gets types + fetchers.
+
+Test baseline **260 → 267** (7 new tests, criterion-mandated). Postgres and a live-model onboarding
+run unverified in-room (same posture as prior D-unit entries; the JSON-prompt change is stub-exercised
+only, fallback keeps `text` correct + edges structural-only). Nothing committed (K8).
+
+**Next `agent-context` session = D3 (`phase-d/12`) `tasks/01`, Mode B** — now unblocked; it edits
+this session's `api_ingest_baseline_section` and reads `section_correspondence_edges`. Inherits pytest
+baseline **267**. After D3 the D1+D2→D3 chain is closed; next Track D work is D4 or D5 (both Mode A).
+
+### 2026-08-30 — D3 (phase-d/12) built — staleness propagation; the document layer's headline capability is closed
+
+Mode B, stream `agent-context`, back-to-back with the D2 session. Single `tasks/01`, Steps 1–8,
+VD1–VD8, no new ADR. Migration `0025_approval_staleness` (4 `approvals` columns); a snapshot of the
+signed section text is written onto the ratification record at approve time (`baseline_sections`
+keeps no history — VD3); a deterministic `agent_monitoring/staleness.py::recompute_section_staleness`
+runs from the ingest handler **only on a real `version` bump** (best-effort, never 500s the ingest),
+flags each resolved ratification signed against an older version (`stale` is monotonic `0→1`, ADR
+0039 — nothing auto-clears) and opens **one** fresh `section_ratification` gate per staled persona
+(`supersedes` in `patch_data`, idempotent). `GET /api/approvals/{id}/delta` = a `difflib` prose diff
++ D2's `get_section_artifacts`; `GET /api/approvals?stale=true` surfaces the flagged rows;
+`GET …/baseline` gains `has_stale_ratification`. Minimal SPA: a stale badge in `BaselinePanel`, a
+stale banner + "View delta" toggle in `Approvals.tsx` (VD5). No enforcement anywhere.
+
+Test baseline **267 → 272** (5 new tests). Postgres unverified in-room (SQL mirrored, migration
+backend-neutral; the `patch_data LIKE` matcher assumes `json.dumps` default separators — fine for a
+`text` column, both backends). `tsc --noEmit` + `npm run build` clean. Nothing committed (K8).
+
+**The D1 + D2 → D3 chain is now closed** — stored baseline → section↔code edges → staleness
+propagation with a delta back to the accountable persona, end to end. Next `agent-context` work is
+**D4** (whole-baseline release snapshots) or **D5** (greenfield vision section), both **Mode A**.
+Next session inherits pytest baseline **272**.

@@ -394,27 +394,91 @@ def create_section_ratification_approval(
     arc42_section: str,
     target_version: int,
     persona: Optional[str] = None,
+    assigned_to: Optional[str] = None,
+    supersedes: Optional[str] = None,
 ) -> str:
     """Open a `section_ratification` gate — see `db_sqlite.create_section_ratification_approval`
-    for the contract (unit D1, ADR 0047 §5). `run_id` NULL, `tenant_id` = org directly."""
+    for the contract (unit D1, ADR 0047 §5; `assigned_to`/`supersedes` = unit D3 VD4).
+    `run_id` NULL, `tenant_id` = org directly."""
     approval_id = str(uuid.uuid4())
-    payload = json.dumps(
-        {
-            "baseline_section_id": baseline_section_id,
-            "arc42_section": arc42_section,
-            "target_version": target_version,
-        }
-    )
+    payload_obj = {
+        "baseline_section_id": baseline_section_id,
+        "arc42_section": arc42_section,
+        "target_version": target_version,
+    }
+    if supersedes:
+        payload_obj["supersedes"] = supersedes
     with conn.cursor() as cur:
         cur.execute(
             """
-            INSERT INTO approvals (id, run_id, type, status, pr_url, reason, patch_data, created_at, resolved_at, tenant_id, persona)
-            VALUES (%s, NULL, 'section_ratification', 'pending', NULL, NULL, %s, %s, NULL, %s, %s)
+            INSERT INTO approvals (id, run_id, type, status, pr_url, reason, patch_data, created_at, resolved_at, tenant_id, persona, assigned_to)
+            VALUES (%s, NULL, 'section_ratification', 'pending', NULL, NULL, %s, %s, NULL, %s, %s, %s)
             """,
-            (approval_id, payload, _now(), org_id, persona),
+            (approval_id, json.dumps(payload_obj), _now(), org_id, persona, assigned_to),
         )
     conn.commit()
     return approval_id
+
+
+def set_ratification_snapshot(conn, approval_id: str, *, text: str, version: int) -> None:
+    """See `db_sqlite.set_ratification_snapshot` (unit D3, VD3)."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE approvals SET section_text_snapshot = %s, section_snapshot_version = %s WHERE id = %s",
+            (text, version, approval_id),
+        )
+    conn.commit()
+
+
+def mark_ratification_stale(conn, approval_id: str, *, against_version: int) -> None:
+    """See `db_sqlite.mark_ratification_stale` (unit D3, VD4) — monotonic `0 → 1`."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE approvals SET stale = 1, stale_against_version = %s WHERE id = %s AND stale = 0",
+            (against_version, approval_id),
+        )
+    conn.commit()
+
+
+def list_resolved_section_ratifications(conn, org_id: str, baseline_section_id: str) -> List[dict]:
+    """See `db_sqlite.list_resolved_section_ratifications` (unit D3)."""
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT * FROM approvals
+             WHERE tenant_id = %s AND type = 'section_ratification' AND status = 'approved'
+               AND patch_data LIKE %s
+             ORDER BY created_at DESC
+            """,
+            (org_id, f'%"baseline_section_id": "{baseline_section_id}"%'),
+        )
+        rows = cur.fetchall()
+    return [dict(r) for r in rows]
+
+
+def find_open_section_ratification(
+    conn, org_id: str, baseline_section_id: str, persona: Optional[str], target_version: int
+) -> Optional[dict]:
+    """See `db_sqlite.find_open_section_ratification` (unit D3) — the fresh-gate
+    idempotency guard."""
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT * FROM approvals
+             WHERE tenant_id = %s AND type = 'section_ratification' AND status = 'pending'
+               AND patch_data LIKE %s AND patch_data LIKE %s
+            """,
+            (
+                org_id,
+                f'%"baseline_section_id": "{baseline_section_id}"%',
+                f'%"target_version": {target_version}%',
+            ),
+        )
+        rows = cur.fetchall()
+    for r in rows:
+        if (r["persona"] or None) == (persona or None):
+            return dict(r)
+    return None
 
 
 def create_feature_spec_build_approval(conn, run_id: str, spec_json: str) -> str:
@@ -435,7 +499,8 @@ def create_feature_spec_build_approval(conn, run_id: str, spec_json: str) -> str
 
 
 def list_approvals(
-    conn, org_id: str, status: Optional[str] = None, assigned_to: Optional[str] = None
+    conn, org_id: str, status: Optional[str] = None, assigned_to: Optional[str] = None,
+    stale: Optional[bool] = None,
 ) -> List[dict]:
     clauses = ["tenant_id = %s"]
     params: list = [org_id]
@@ -445,6 +510,9 @@ def list_approvals(
     if assigned_to is not None:
         clauses.append("assigned_to = %s")
         params.append(assigned_to)
+    if stale is not None:
+        clauses.append("stale = %s")
+        params.append(1 if stale else 0)
     with conn.cursor() as cur:
         cur.execute(
             f"SELECT * FROM approvals WHERE {' AND '.join(clauses)} ORDER BY created_at DESC",
@@ -1288,6 +1356,84 @@ def ratify_baseline_section(
         row = cur.fetchone()
     conn.commit()
     return dict(row)
+
+
+# --- Section correspondence edges (unit D2, spec phase-d/11) -----------------
+# Mirror of `db_sqlite` — same contract, ADR 0007.
+
+_CORRESPONDENCE_SOURCES = ("structural", "llm")
+
+
+def replace_section_correspondence_edges(
+    conn,
+    org_id: str,
+    *,
+    repo_connection_id: str,
+    arc42_section: str,
+    edges: List[tuple],
+) -> None:
+    """See `db_sqlite.replace_section_correspondence_edges` — replace-all for one
+    `(tenant, repo_connection, section)`, one transaction."""
+    now = _now()
+    seen: set = set()
+    rows = []
+    for artifact_path, source in edges:
+        if not artifact_path or source not in _CORRESPONDENCE_SOURCES:
+            continue
+        key = (artifact_path, source)
+        if key in seen:
+            continue
+        seen.add(key)
+        rows.append((str(uuid.uuid4()), org_id, repo_connection_id, arc42_section, artifact_path, source, now, now))
+    with conn.cursor() as cur:
+        cur.execute(
+            "DELETE FROM section_correspondence_edges WHERE tenant_id = %s AND repo_connection_id = %s AND arc42_section = %s",
+            (org_id, repo_connection_id, arc42_section),
+        )
+        if rows:
+            cur.executemany(
+                """
+                INSERT INTO section_correspondence_edges
+                    (id, tenant_id, repo_connection_id, arc42_section, artifact_path, source, created_at, updated_at)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                """,
+                rows,
+            )
+    conn.commit()
+
+
+def get_section_artifacts(
+    conn, org_id: str, repo_connection_id: str, arc42_section: str
+) -> List[dict]:
+    """See `db_sqlite.get_section_artifacts`."""
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT artifact_path, source FROM section_correspondence_edges
+             WHERE tenant_id = %s AND repo_connection_id = %s AND arc42_section = %s
+             ORDER BY source, artifact_path
+            """,
+            (org_id, repo_connection_id, arc42_section),
+        )
+        rows = cur.fetchall()
+    return [dict(r) for r in rows]
+
+
+def get_artifact_sections(
+    conn, org_id: str, repo_connection_id: str, artifact_path: str
+) -> List[dict]:
+    """See `db_sqlite.get_artifact_sections` — the reverse (doc → code) query."""
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT arc42_section, source FROM section_correspondence_edges
+             WHERE tenant_id = %s AND repo_connection_id = %s AND artifact_path = %s
+             ORDER BY arc42_section, source
+            """,
+            (org_id, repo_connection_id, artifact_path),
+        )
+        rows = cur.fetchall()
+    return [dict(r) for r in rows]
 
 
 def update_dossier_claims(conn, org_id: str, dossier_id: str, claims: dict) -> bool:

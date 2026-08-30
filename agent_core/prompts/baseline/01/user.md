@@ -4,4 +4,4 @@ Draft arc42 section {{SECTION}} from this input document.
 
 {{INPUT_DOCUMENT}}
 
-Output the section using the exact headings from your instructions.
+Return the single JSON object described in your instructions (keys `prose` and `realized_by`).

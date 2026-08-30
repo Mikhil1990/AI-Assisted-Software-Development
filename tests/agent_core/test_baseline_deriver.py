@@ -40,6 +40,65 @@ def test_input_document_is_deterministic():
     assert bd.compute_input_digest("03", c, "1") != bd.compute_input_digest("03", a, "1")
 
 
+def test_structural_artifacts_is_deterministic():
+    a = bd.structural_artifacts("03", product_rules_text="r", readme_text="rm", codebase_map=_CMAP)
+    shuffled = {k: _CMAP[k] for k in reversed(list(_CMAP))}
+    b = bd.structural_artifacts("03", codebase_map=shuffled, readme_text="rm", product_rules_text="r")
+    assert a == b == sorted(a)
+    assert "user.py" in a and "order.py" in a
+
+
+def test_derive_falls_back_on_malformed_json():
+    class _Raw:
+        def call(self, s, u):
+            return "not json at all"
+
+    d = bd.BaselineDeriver(_Raw()).derive("03", {"section": "03"})
+    assert d.text == "not json at all" and d.realized_by == []
+
+
+def test_derive_parses_the_json_object():
+    class _Json:
+        def call(self, s, u):
+            return '{"prose": "## Business Context\\n\\nx", "realized_by": ["user.py", "/etc/passwd"]}'
+
+    d = bd.BaselineDeriver(_Json()).derive("03", {"section": "03"})
+    assert d.text.startswith("## Business Context")
+    assert d.realized_by == ["user.py", "/etc/passwd"]  # filtering happens in the CLI, not here
+
+
+def test_non_candidate_llm_path_is_dropped_from_the_report(monkeypatch):
+    monkeypatch.setenv("AGENT_PLATFORM_API_URL", "http://backend.test")
+    monkeypatch.setenv("AGENT_PLATFORM_PAT", "pat-xyz")
+    captured = {}
+
+    def fake_post_or_spool(body, *, api_url, pat, flush_error=""):
+        captured["body"] = body
+        return {"arc42_section": body["arc42_section"], "version": 1, "status": "observed"}
+
+    monkeypatch.setattr(cli, "_flush_baseline_spool", lambda a, p: (0, 0, ""))
+    monkeypatch.setattr(cli, "_post_or_spool_baseline", fake_post_or_spool)
+    monkeypatch.setattr(
+        "agent_core.hosted_client.get_baseline_section_digest",
+        lambda **k: None,
+    )
+
+    class _Json:
+        def call(self, s, u):
+            return '{"prose": "p", "realized_by": ["user.py", "/etc/passwd"]}'
+
+    doc = bd.assemble_input_document("03", product_rules_text="r", readme_text="rm", codebase_map=_CMAP)
+    cli.derive_and_report_baseline_section(
+        "03", doc, llm_client=_Json(), repo_connection_id="rc1",
+        structural_paths=bd.structural_artifacts("03", product_rules_text="r", readme_text="rm", codebase_map=_CMAP),
+    )
+    edges = captured["body"]["correspondence"]
+    paths = {e["artifact_path"] for e in edges}
+    assert "user.py" in paths
+    assert "/etc/passwd" not in paths
+    assert {e["artifact_path"] for e in edges if e["source"] == "structural"} >= {"user.py", "order.py"}
+
+
 class _CountingClient:
     def __init__(self):
         self.calls = 0

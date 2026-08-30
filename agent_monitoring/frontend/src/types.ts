@@ -77,6 +77,21 @@ export interface Approval {
   urgency_raised_by?: string | null;
   urgency_reason?: string | null;
   urgency_raised_at?: string | null;
+  // Staleness propagation (unit D3, phase-d/12). A `section_ratification` record goes
+  // `stale` when its section's `version` moves past what was signed; the row is flagged
+  // (never reopened) and a fresh gate is opened. Display-only — nothing enforces.
+  stale?: number;
+  stale_against_version?: number | null;
+  section_snapshot_version?: number | null;
+}
+
+// unit D3 — GET /api/approvals/{id}/delta: a prose diff of the signed section snapshot
+// vs the section's current text, plus the section's current correspondence artifacts.
+export interface ApprovalDelta {
+  signed_version: number | null;
+  current_version: number;
+  prose_diff: string;
+  current_artifacts: { artifact_path: string; source: "structural" | "llm" }[];
 }
 
 export interface PipelineStage {

@@ -4,6 +4,7 @@ import type {
   AgentDetail,
   ApiToken,
   Approval,
+  ApprovalDelta,
   Dossier,
   FileContextResponse,
   Me,
@@ -221,10 +222,45 @@ export interface BaselineSectionRow {
   status: string;
   ratified_against_version: number | null;
   updated_at: string;
+  // unit D3: true when a resolved ratification for this section has gone stale.
+  has_stale_ratification?: boolean;
 }
 
 export function fetchBaseline(orgId: string, repoId: string): Promise<BaselineSectionRow[]> {
   return request<BaselineSectionRow[]>(`/orgs/${orgId}/repos/${repoId}/baseline`);
+}
+
+// Unit D2 (spec phase-d/11): the stored section↔artifact correspondence edge, queryable
+// both directions. `source` is `structural` (deterministic input-document spine) or `llm`
+// (advisory enrichment). Type-only here — the document-layer UI lands in unit D3.
+export interface SectionArtifactEdge {
+  artifact_path: string;
+  source: "structural" | "llm";
+}
+
+export interface ArtifactSectionEdge {
+  arc42_section: string;
+  source: "structural" | "llm";
+}
+
+export function fetchSectionArtifacts(
+  orgId: string,
+  repoId: string,
+  arc42Section: string,
+): Promise<SectionArtifactEdge[]> {
+  return request<SectionArtifactEdge[]>(
+    `/orgs/${orgId}/repos/${repoId}/baseline/${arc42Section}/artifacts`,
+  );
+}
+
+export function fetchArtifactSections(
+  orgId: string,
+  repoId: string,
+  artifactPath: string,
+): Promise<ArtifactSectionEdge[]> {
+  return request<ArtifactSectionEdge[]>(
+    `/orgs/${orgId}/repos/${repoId}/correspondence?artifact_path=${encodeURIComponent(artifactPath)}`,
+  );
 }
 
 // Manual re-index (Step 8) for an already-onboarded repo — its own route, distinct from
@@ -336,9 +372,22 @@ export function fetchRunContext(runId: string): Promise<RunContextResponse> {
   return request<RunContextResponse>(`/runs/${runId}/context`);
 }
 
-export function fetchApprovals(status?: string): Promise<Approval[]> {
-  const suffix = status ? `?status=${status}` : "";
+export function fetchApprovals(
+  status?: string,
+  opts?: { assignedTo?: "me"; stale?: boolean },
+): Promise<Approval[]> {
+  const qs = new URLSearchParams();
+  if (status) qs.set("status", status);
+  if (opts?.assignedTo) qs.set("assigned_to", opts.assignedTo);
+  if (opts?.stale !== undefined) qs.set("stale", String(opts.stale));
+  const suffix = qs.toString() ? `?${qs}` : "";
   return request<Approval[]>(`/approvals${suffix}`);
+}
+
+// unit D3 — the staleness delta for a section_ratification approval (stale resolved row
+// or a superseding pending gate).
+export function fetchApprovalDelta(id: string): Promise<ApprovalDelta> {
+  return request(`/approvals/${id}/delta`);
 }
 
 export function approveApproval(id: string): Promise<Approval> {

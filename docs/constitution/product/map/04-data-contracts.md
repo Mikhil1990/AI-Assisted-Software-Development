@@ -166,6 +166,26 @@ writer of `status='ratified'`) after asserting `version` still equals `target_ve
 gate is refused with `409`, never silently ratified against the old version); reject closes the
 approval and leaves the section `observed`.
 
+**Staleness columns** (added by revision `0025`, unit D3 / spec [phase-d/12](../../specs/phase-d/12-staleness-propagation/spec-plan.md),
+set **only** on `section_ratification` rows): `section_text_snapshot` (text NULL — the section body
+as signed, written by `db.set_ratification_snapshot` right after `ratify_baseline_section`) ·
+`section_snapshot_version` (integer NULL — the `version` signed against, self-contained record;
+`baseline_sections` overwrites `text` in place so the row must carry its own copy, VD3) · `stale`
+(integer NOT NULL default `0` — **monotonic `0 → 1`**, set by `agent_monitoring/staleness.py::recompute_section_staleness`
+and by **nothing else, ever**; ADR 0039 — nothing quietly clears a decision) · `stale_against_version`
+(integer NULL — the section `version` that staled the row). `recompute_section_staleness` is
+**deterministic platform logic, not an agent** (VD7): called from `api_ingest_baseline_section`
+**only** when `upsert_baseline_section` bumped the version (best-effort — a recompute exception never
+500s the ingest), it flags each resolved ratification signed against an older version and opens **one**
+fresh `section_ratification` gate per staled persona (`persona`/`assigned_to` copied, `supersedes` =
+the staled approval id in `patch_data`; idempotent via `db.find_open_section_ratification`). The
+resolved row is **flagged, never reopened** (ADR 0035 — it is the persona's record); re-ratification
+is a new approval. `GET /api/approvals?stale=true` surfaces the flagged rows;
+`GET /api/approvals/{id}/delta` returns a `difflib` prose diff of the snapshot vs current text plus
+D2's `get_section_artifacts`. **No enforcement anywhere** — surfaced, not blocked (ADR 0039).
+`db.set_ratification_snapshot` / `mark_ratification_stale` / `list_resolved_section_ratifications` /
+`find_open_section_ratification` (both backends), `list_approvals` gains a `stale` filter.
+
 **`type='cloud_change'`** (unit R7, spec phase-b/22 VD4/VD6 + [ADR 0063](../../../decisions/0063-the-sre-ops-approver-is-an-org-scoped-persona-slot-not-a-per-dossier-claim.md))
 — the Track C proposal gate. **No new `approvals` column** (the `type` set is an app constant).
 `run_id` → a `pending_approval` run created by `POST /api/cloud-proposals`; `persona = 'sre_ops'`;
@@ -250,8 +270,26 @@ through to the content-hash rule. `db.upsert_baseline_section` (with an `input_d
 `status` kwarg that **raises `ValueError`** for anything but `observed` — the unit D1 invariant guard) /
 `get_baseline_sections` / `get_baseline_section` / `get_baseline_section_by_id` / `ratify_baseline_section`
 (both backends, `org_id` a required positional — D10). **Not** a
-`Section`/correspondence/staleness graph — a flat table of the 3–5 sections an agent can derive
+`Section`/staleness graph — a flat table of the 3–5 sections an agent can derive
 (01/03/12 at onboarding, 11/10 on the first dossier run), no placeholder rows for the rest.
+
+**`section_correspondence_edges`** (added by revision `0024`, unit D2 / spec [phase-d/11](../../specs/phase-d/11-correspondence-edges/spec-plan.md))
+— the stored section↔artifact realization link, the near-term slice of [product-vision.md §6.2](../../../vision/product-vision.md).
+`id` PK · `tenant_id` (`NOT NULL`, index) · `repo_connection_id` (`NOT NULL`, index) · `arc42_section`
+(`"01"`…`"12"`, only the 5 derived ones populated) · `artifact_path` (repo-relative file path — **file-level
+only**, VD2) · `source` (`structural` \| `llm`) · `created_at` / `updated_at`. `UNIQUE(repo_connection_id,
+arc42_section, artifact_path, source)`. **A projection, not a graph** — no node table, no edge weight, no
+symbol column, no version column (losing it is not a data-loss event; phase-c/01 posture). Written in the
+runtime as a byproduct of baseline derivation (`derive_and_report_baseline_section` — the same call that
+produces `baseline_sections.text`, VD3) and ingested on the same `POST /api/baseline/sections` body via an
+optional `correspondence: [{artifact_path, source}]` list. `structural` = the deterministic file paths the
+section's input document already referenced (`agent_core.baseline_deriver.structural_artifacts` — never a
+second walk of `codebase-map.json`, never prose-scanning, VD1); `llm` = the `BaselineDeriver.derive`
+`realized_by` list, **filtered to the input-document candidate files** (the model narrows within candidates,
+never introduces a path). **Replaced wholesale** per section per non-no-op re-derivation — the ingest handler
+skips the edge write on an `input_digest` no-op (same input ⇒ same edges). `db.replace_section_correspondence_edges`
+/ `get_section_artifacts` (forward: section → artifacts) / `get_artifact_sections` (reverse: artifact →
+sections — the doc→code direction phase-c/02 never built) (both backends, `org_id` a required positional).
 
 **`jobs`** — `job_id` PK · `tenant_id` (`NOT NULL`, **no default** as of revision `0003` — D10;
 `create_job`'s Python-level `tenant_id="local"` default is gone too, replaced by a required `org_id`

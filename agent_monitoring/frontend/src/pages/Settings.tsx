@@ -223,6 +223,12 @@ function BaselinePanel({ orgId, repoId }: { orgId: string; repoId: string }) {
                 against v{s.ratified_against_version}
               </span>
             )}
+            {s.has_stale_ratification && (
+              <span className="badge badge-failed" style={{ margin: "0 0 0 6px" }} title="A signed ratification is stale — the section has changed since it was signed (unit D3)">
+                <span className="badge-dot" />
+                ⚠ stale — ratified against v{s.ratified_against_version ?? "?"}, now v{s.version}
+              </span>
+            )}
           </li>
         ))}
       </ul>

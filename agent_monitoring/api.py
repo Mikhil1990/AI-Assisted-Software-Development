@@ -1,3 +1,4 @@
+import difflib
 import hmac
 import json
 import logging
@@ -21,6 +22,7 @@ from fastapi.responses import JSONResponse, RedirectResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from agent_monitoring import auth, db, telemetry
+from agent_monitoring.staleness import recompute_section_staleness
 from agent_monitoring.auth import AuthConfig, Identity
 
 logger = logging.getLogger(__name__)
@@ -280,6 +282,11 @@ class BaselineSectionIngestRequest(BaseModel):
     # sha256(canonical_json(input_document) + "\n" + prompt_version) — the input-gate
     # (ADR 0048 §2). A stored-digest match makes the upsert a no-op (no version bump).
     input_digest: Optional[str] = None
+    # Correspondence edges (unit D2, spec phase-d/11): `[{artifact_path, source}]` for
+    # this section, `source` in {structural, llm}. Replaces the section's edge set unless
+    # the upsert was an input-digest no-op (same input ⇒ same edges). Optional — older
+    # spooled records without it are fine.
+    correspondence: Optional[list[dict]] = None
 
 
 class SectionRatificationOpenRequest(BaseModel):
@@ -809,6 +816,12 @@ def _approve_section_ratification(conn, approval: dict, org_id: str, resolved_by
         ratified_by=resolved_by,
     )
     db.resolve_approval(conn, approval["id"], status="approved", resolved_by=resolved_by)
+    # Snapshot what was signed onto the record (unit D3, VD3) — `baseline_sections`
+    # overwrites `text` in place on a version bump, so "the version you signed" needs a
+    # body here, not just a number.
+    db.set_ratification_snapshot(
+        conn, approval["id"], text=section["text"], version=section["version"]
+    )
     return db.get_approval(conn, org_id, approval["id"])
 
 
@@ -1950,6 +1963,16 @@ def create_app(
                     status_code=404,
                     detail=f"repo connection {body.repo_connection_id!r} not found",
                 )
+            edges = body.correspondence or []
+            for e in edges:
+                if e.get("source") not in ("structural", "llm"):
+                    raise HTTPException(
+                        status_code=422,
+                        detail=f"correspondence source {e.get('source')!r} must be 'structural' or 'llm'",
+                    )
+            before = db.get_baseline_section(
+                conn, identity.org_id, body.repo_connection_id, body.arc42_section
+            )
             row = db.upsert_baseline_section(
                 conn,
                 identity.org_id,
@@ -1960,6 +1983,41 @@ def create_app(
                 produced_by=body.produced_by,
                 input_digest=body.input_digest,
             )
+            # Write edges only when the section row itself was (re)written — an
+            # input-digest no-op means identical input ⇒ identical edges, and a needless
+            # rewrite is churn (and a false change signal for D3). (spec phase-d/11 Trap 3)
+            changed = (
+                before is None
+                or before["version"] != row["version"]
+                or before["updated_at"] != row["updated_at"]
+            )
+            if changed and body.correspondence is not None:
+                db.replace_section_correspondence_edges(
+                    conn,
+                    identity.org_id,
+                    repo_connection_id=body.repo_connection_id,
+                    arc42_section=body.arc42_section,
+                    edges=[(e["artifact_path"], e["source"]) for e in edges],
+                )
+            # Staleness propagation (unit D3): only on a real version bump — a no-op
+            # ingest or a first insert must not fire. Best-effort — a recompute failure
+            # must not 500 the ingest (the section still stored; it recomputes next time).
+            prior_version = before["version"] if before else 0
+            if changed and row["version"] > prior_version:
+                try:
+                    recompute_section_staleness(
+                        conn,
+                        identity.org_id,
+                        repo_connection_id=body.repo_connection_id,
+                        arc42_section=body.arc42_section,
+                        current_version=row["version"],
+                    )
+                except Exception:  # noqa: BLE001 - surfaced-not-enforced, never fatal
+                    logger.exception(
+                        "staleness recompute failed for %s/%s",
+                        body.repo_connection_id,
+                        body.arc42_section,
+                    )
         finally:
             conn.close()
         return {
@@ -2042,9 +2100,16 @@ def create_app(
             if not db.get_repo_connection(conn, org_id, repo_id):
                 raise HTTPException(status_code=404, detail="Repo connection not found")
             rows = db.get_baseline_sections(conn, org_id, repo_id)
+            out = []
+            for r in rows:
+                has_stale = any(
+                    a.get("stale")
+                    for a in db.list_resolved_section_ratifications(conn, org_id, r["id"])
+                )
+                out.append({**_baseline_row_public(r), "has_stale_ratification": has_stale})
         finally:
             conn.close()
-        return [_baseline_row_public(r) for r in rows]
+        return out
 
     @app.get("/api/orgs/{org_id}/repos/{repo_id}/baseline/{arc42_section}")
     def api_get_repo_baseline_section(
@@ -2062,6 +2127,45 @@ def create_app(
         if not row:
             raise HTTPException(status_code=404, detail="baseline section not derived yet")
         return {**_baseline_row_public(row), "text": row["text"]}
+
+    @app.get("/api/orgs/{org_id}/repos/{repo_id}/baseline/{arc42_section}/artifacts")
+    def api_get_section_artifacts(
+        org_id: str, repo_id: str, arc42_section: str, identity: Identity = Depends(get_identity)
+    ):
+        """Forward correspondence query (unit D2, spec phase-d/11): the code artifacts
+        realizing one baseline section, each tagged `structural` or `llm`, from the
+        stored `section_correspondence_edges` — no `codebase-map.json` read. `404` when
+        the section has no `baseline_sections` row. Cookie auth + org membership."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_membership(conn, identity, org_id)
+            if not db.get_repo_connection(conn, org_id, repo_id):
+                raise HTTPException(status_code=404, detail="Repo connection not found")
+            if not db.get_baseline_section(conn, org_id, repo_id, arc42_section):
+                raise HTTPException(status_code=404, detail="baseline section not derived yet")
+            return db.get_section_artifacts(conn, org_id, repo_id, arc42_section)
+        finally:
+            conn.close()
+
+    @app.get("/api/orgs/{org_id}/repos/{repo_id}/correspondence")
+    def api_get_artifact_sections(
+        org_id: str,
+        repo_id: str,
+        artifact_path: str,
+        identity: Identity = Depends(get_identity),
+    ):
+        """Reverse correspondence query — the doc→code direction phase-c/02 never built
+        (unit D2, spec phase-d/11): the baseline sections a file touches, each tagged
+        `structural` or `llm`, from the stored edge. `[]` + `200` when the path matches
+        nothing; `422` when `artifact_path` is missing. Cookie auth + org membership."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_membership(conn, identity, org_id)
+            if not db.get_repo_connection(conn, org_id, repo_id):
+                raise HTTPException(status_code=404, detail="Repo connection not found")
+            return db.get_artifact_sections(conn, org_id, repo_id, artifact_path)
+        finally:
+            conn.close()
 
     @app.get("/api/runs")
     def api_list_runs(
@@ -2565,17 +2669,22 @@ def create_app(
     def api_list_approvals(
         status: Optional[str] = None,
         assigned_to: Optional[str] = None,
+        stale: Optional[bool] = None,
         identity: Identity = Depends(get_identity),
     ):
         # phase-b/14 / VD3: only the literal "me" is honored, resolved against the
         # caller's own id. Any other value is ignored (falls back to unfiltered),
         # matching this route's existing permissive query-param style — no 422 branch.
+        # `stale=true` (unit D3, VD5) surfaces the flagged resolved ratifications — the
+        # persona's record that a section moved under a sign-off they gave.
         me = identity.user_id if assigned_to == "me" else None
         conn = db.get_connection(app.state.db_path)
         try:
             return [
                 {**row, "age_days": _age_days(row["created_at"])}
-                for row in db.list_approvals(conn, identity.org_id, status=status, assigned_to=me)
+                for row in db.list_approvals(
+                    conn, identity.org_id, status=status, assigned_to=me, stale=stale
+                )
             ]
         finally:
             conn.close()
@@ -2590,6 +2699,61 @@ def create_app(
             if not row:
                 raise HTTPException(status_code=404, detail="Approval not found")
             return {**row, "age_days": _age_days(row["created_at"])}
+        finally:
+            conn.close()
+
+    @app.get("/api/approvals/{approval_id}/delta")
+    def api_approval_delta(approval_id: str, identity: Identity = Depends(get_identity)):
+        """The staleness delta for a `section_ratification` approval (unit D3, VD2): a
+        prose diff of the signed snapshot against the section's current text, plus the
+        section's current correspondence artifacts (unit D2). Works for a stale resolved
+        row (its own snapshot) or a superseding pending gate (its superseded row's
+        snapshot). `404` for any other approval type or when no snapshot can be resolved.
+        A **delta**, not a dump — never returns the full current text (product-vision §6.1)."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            approval = db.get_approval(conn, identity.org_id, approval_id)
+            if not approval or approval["type"] != SECTION_RATIFICATION_GATE:
+                raise HTTPException(status_code=404, detail="no delta for this approval")
+            payload = json.loads(approval["patch_data"] or "{}")
+            section = db.get_baseline_section_by_id(
+                conn, identity.org_id, payload.get("baseline_section_id")
+            )
+            if not section:
+                raise HTTPException(status_code=404, detail="baseline section not found")
+
+            snap_text = approval.get("section_text_snapshot")
+            snap_version = approval.get("section_snapshot_version")
+            if snap_text is None and payload.get("supersedes"):
+                superseded = db.get_approval(conn, identity.org_id, payload["supersedes"])
+                if superseded:
+                    snap_text = superseded.get("section_text_snapshot")
+                    snap_version = superseded.get("section_snapshot_version")
+            if snap_text is None:
+                raise HTTPException(status_code=404, detail="no signed snapshot for this ratification")
+
+            current_text = section["text"]
+            current_version = section["version"]
+            prose_diff = "".join(
+                difflib.unified_diff(
+                    snap_text.splitlines(keepends=True),
+                    current_text.splitlines(keepends=True),
+                    fromfile=f"signed v{snap_version}",
+                    tofile=f"current v{current_version}",
+                )
+            )
+            current_artifacts = db.get_section_artifacts(
+                conn,
+                identity.org_id,
+                section["repo_connection_id"],
+                section["arc42_section"],
+            )
+            return {
+                "signed_version": snap_version,
+                "current_version": current_version,
+                "prose_diff": prose_diff,
+                "current_artifacts": current_artifacts,
+            }
         finally:
             conn.close()
 

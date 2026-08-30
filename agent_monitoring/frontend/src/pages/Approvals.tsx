@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
 import { FileWarning, GitPullRequest, ShieldQuestion } from "lucide-react";
-import { approveApproval, fetchApprovals, raiseUrgency, rejectApproval } from "../api";
+import { approveApproval, fetchApprovalDelta, fetchApprovals, raiseUrgency, rejectApproval } from "../api";
 import ErrorState from "../components/ErrorState";
 import Loading from "../components/Loading";
 import EmptyState from "../components/EmptyState";
 import { PageHeader } from "../components/ui";
 import { useToast } from "../components/Toast";
 import { formatDateTime, relativeTime } from "../format";
-import type { Approval } from "../types";
+import type { Approval, ApprovalDelta } from "../types";
 
 // Colour bands for queue age (phase-b/27 / unit S5, ADR 0035 amendment). A display
 // concern — the API returns `age_days`, the SPA maps it. Thresholds are tunable here
@@ -55,6 +55,24 @@ function ApprovalCard({ approval, onResolved }: { approval: Approval; onResolved
 
   const isPatch = approval.type === "code_correction_patch";
   const isFeatureSpecBuild = approval.type === "feature_spec_build";
+  const isSectionRatification = approval.type === "section_ratification";
+  const [delta, setDelta] = useState<ApprovalDelta | null>(null);
+  const [deltaOpen, setDeltaOpen] = useState(false);
+
+  async function toggleDelta() {
+    if (deltaOpen) {
+      setDeltaOpen(false);
+      return;
+    }
+    setDeltaOpen(true);
+    if (!delta) {
+      try {
+        setDelta(await fetchApprovalDelta(approval.id));
+      } catch (e) {
+        setError(String(e));
+      }
+    }
+  }
   let patch = "";
   let explanation = "";
   if (isPatch && approval.patch_data) {
@@ -139,6 +157,40 @@ function ApprovalCard({ approval, onResolved }: { approval: Approval; onResolved
           </>
         )}
       </p>
+
+      {approval.stale ? (
+        <div className="urgency-banner">
+          <strong>Stale</strong> — this ratification was signed against v
+          {approval.section_snapshot_version ?? "?"}; the section has since moved to v
+          {approval.stale_against_version ?? "?"}. The record stays as history — a fresh
+          gate has been opened (unit D3, ADR 0039: surfaced, never auto-cleared).
+        </div>
+      ) : null}
+
+      {isSectionRatification && (
+        <p>
+          <button className="link-button" onClick={toggleDelta}>
+            {deltaOpen ? "Hide delta" : "View delta"}
+          </button>
+          {deltaOpen && delta && (
+            <div className="section-delta">
+              <p className="hint">
+                signed v{delta.signed_version} → current v{delta.current_version}
+              </p>
+              <pre className="report">{delta.prose_diff || "(no textual difference)"}</pre>
+              {delta.current_artifacts.length > 0 && (
+                <ul className="hint">
+                  {delta.current_artifacts.map((a) => (
+                    <li key={`${a.artifact_path}:${a.source}`}>
+                      {a.artifact_path} <em>({a.source})</em>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </p>
+      )}
 
       {approval.urgency_raised_by && (
         <div className="urgency-banner">

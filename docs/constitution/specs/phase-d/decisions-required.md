@@ -84,6 +84,13 @@ default-deny mechanism, and the `repo_connections` / `platform_roles` schema. Tw
 Verified Decisions D9–D11 in [01](01-accounts-orgs-and-repo-connections/spec-plan.md). Its three
 `tasks/` files were rewritten against the resolved text. **Spec 01 is buildable; 02–09 are not.**
 
+**The document-layer specs (D2, D3) are outside this register.** [phase-d/11](11-correspondence-edges/spec-plan.md)
+(unit D2) and [phase-d/12](12-staleness-propagation/spec-plan.md) (unit D3) were added 2026-08-30 with
+their *Decisions Required* tables shipping resolved — no root question, no register row. D2 closed as
+VD1–VD7, D3 as VD1–VD8, both with no new ADR (see each spec plan and
+[status/direction-wedge.md](../../../status/direction-wedge.md) 2026-08-30). D3's Mode B is blocked on
+D2's. This register's counts (31 of 53 across specs 01–09) are unchanged.
+
 > **For a coding tool:** do not implement from this page. Answer the roots with the user, record the
 > answers where the § *Recording answers* section below says, then open the spec plan and follow its
 > `Existing System Fit` → `Implementation Plan`.

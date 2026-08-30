@@ -26,6 +26,8 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | Unit | Specs | Status |
 |---|---|---|
 | **D1** | [phase-d/10](../constitution/specs/phase-d/10-baseline-object-and-section-entity/spec-plan.md) | ✅ Built |
+| **D2** | [phase-d/11](../constitution/specs/phase-d/11-correspondence-edges/spec-plan.md) | ✅ Built |
+| **D3** | [phase-d/12](../constitution/specs/phase-d/12-staleness-propagation/spec-plan.md) | ✅ Built |
 | **P1** | [phase-b/12](../constitution/specs/phase-b/12-retire-anonymous-local-path/spec-plan.md) | ✅ Built |
 | **P2** | [phase-b/13](../constitution/specs/phase-b/13-native-skill-runs-reach-history/spec-plan.md) | ✅ Built |
 | **P3** | [phase-d/05](../constitution/specs/phase-d/05-command-center-fleet-view/spec-plan.md) | ✅ Built |
@@ -119,7 +121,13 @@ Each chain's first link is independently startable and independently valuable.
 
 ### In flight — Mode B (decisions closed, `tasks/` written)
 
-— none. **R2** (`phase-b/16`) and **R4** (`phase-b/18`) both shipped 2026-08-30 as the locked pair
+- **D2 — Correspondence edges** (`phase-d/11`). Decisions closed 2026-08-30 (VD1–VD7, no ADR);
+  `tasks/01` written. **Buildable now.** Full detail in the D2 subsection below.
+- **D3 — Staleness propagation** (`phase-d/12`). Decisions closed 2026-08-30 (VD1–VD8, no ADR);
+  `tasks/01` written. **Blocked on D2** (its task edits D2's ingest handler). Detail in the D3
+  subsection below.
+
+**R2** (`phase-b/16`) and **R4** (`phase-b/18`) both shipped 2026-08-30 as the locked pair
 **`v0.6.1`** — see [§ Built units](#built-units-history--see-specsreadmemd-for-status).
 
 ### Needs a decision session first — Mode A (no `tasks/` yet)
@@ -222,6 +230,10 @@ no LLM. `177 → 182 passed`. See [§ Built units](#built-units-history--see-spe
 
 #### D2 — Correspondence edges · stream `agent-context`
 
+> **Decisions closed 2026-08-30** ([phase-d/11](../constitution/specs/phase-d/11-correspondence-edges/spec-plan.md),
+> VD1–VD7, no ADR); `tasks/01` written. **Now Mode B — buildable.** The paragraphs below are the
+> original scoping note, kept for context.
+
 **In plain terms.** The core of the product vision is a live link between a piece of
 documentation (say "section 03 — Context and Scope") and the actual code that implements it. We
 built that machinery, but pointed at *our own* repo's docs and recomputed fresh each run. This
@@ -239,6 +251,10 @@ stored edge — not a per-run recomputation; the same query returns the reverse 
 **Inherits** `phase-c/01`, `phase-c/02`.
 
 #### D3 — Staleness propagation · stream `agent-context`
+
+> **Decisions closed 2026-08-30** ([phase-d/12](../constitution/specs/phase-d/12-staleness-propagation/spec-plan.md),
+> VD1–VD8, no ADR); `tasks/01` written. **Mode B, blocked on D2** — its task edits D2's ingest
+> handler and reads `section_correspondence_edges`. The paragraphs below are the original scoping note.
 
 **In plain terms.** Once doc↔code links exist: when someone changes a documented section,
 everyone who previously signed off on the old version gets it back in their queue marked "stale

@@ -268,7 +268,13 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
 
 
 def _derive_dossier_baseline_section(
-    section: str, doc: dict, *, clone_dir: Path, repo_connection_id: str, produced_by: str
+    section: str,
+    doc: dict,
+    *,
+    clone_dir: Path,
+    repo_connection_id: str,
+    produced_by: str,
+    structural_paths: Optional[list] = None,
 ) -> None:
     """Best-effort baseline derivation for a dossier/PR section (unit D1 `tasks/02` step
     6b, ADR 0048). `cmd_open_dossier` has already hard-failed without a model, so
@@ -282,6 +288,7 @@ def _derive_dossier_baseline_section(
             llm_client=llm_client,
             repo_connection_id=repo_connection_id,
             produced_by=produced_by,
+            structural_paths=structural_paths,
         )
     except Exception as exc:  # noqa: BLE001 - baseline derivation must not break dossier open
         logger.warning(
@@ -410,7 +417,7 @@ def cmd_open_dossier(args: argparse.Namespace) -> int:
         # Baseline from the Change Impact + Incident Learning output this run already
         # produced — assembled into a deterministic input document, then the input-gated
         # BaselineDeriver. Lands `observed`. Not a re-invocation of either agent.
-        from agent_core.baseline_deriver import assemble_input_document
+        from agent_core.baseline_deriver import assemble_input_document, structural_artifacts
 
         conn = monitoring_db.get_connection()
         try:
@@ -425,20 +432,21 @@ def cmd_open_dossier(args: argparse.Namespace) -> int:
                 if context.product_understanding
                 else None
             )
-            doc_11 = assemble_input_document(
-                "11",
+            _kw_11 = dict(
                 change_impact={
                     "report": context.change_impact_report or "",
                     "blast_radius_score": _blast.model_dump() if _blast else {},
                 },
                 incident_records=[r.model_dump() for r in context.past_incidents],
             )
+            doc_11 = assemble_input_document("11", **_kw_11)
             _derive_dossier_baseline_section(
                 "11",
                 doc_11,
                 clone_dir=clone_dir,
                 repo_connection_id=repo_connection_id,
                 produced_by="baseline-deriver:change-impact+incident-learning",
+                structural_paths=structural_artifacts("11", **_kw_11),
             )
 
         # Section 10's evidence: an existing, successful Feature Build run against this
@@ -461,8 +469,7 @@ def cmd_open_dossier(args: argparse.Namespace) -> int:
         # test-run evidence — never re-invoking Feature Build (Before-you-start #6).
         if repo_connection_id and build_runs:
             _ev = build_runs[0]
-            doc_10 = assemble_input_document(
-                "10",
+            _kw_10 = dict(
                 feature_build_evidence={
                     "run_id": _ev.get("run_id"),
                     "status": _ev.get("status"),
@@ -470,12 +477,14 @@ def cmd_open_dossier(args: argparse.Namespace) -> int:
                     "pr_number": _ev.get("pr_number"),
                 },
             )
+            doc_10 = assemble_input_document("10", **_kw_10)
             _derive_dossier_baseline_section(
                 "10",
                 doc_10,
                 clone_dir=clone_dir,
                 repo_connection_id=repo_connection_id,
                 produced_by="baseline-deriver:feature-build",
+                structural_paths=structural_artifacts("10", **_kw_10),
             )
 
         report = context.change_impact_report or "No change impact report generated."
@@ -2508,6 +2517,31 @@ def _post_or_spool_baseline(
     return None
 
 
+def _input_document_file_set(input_doc: dict) -> set:
+    """Every repo-relative path already named in an assembled input document — the
+    authoritative candidate list an `llm` `realized_by` entry must be a member of
+    (spec phase-d/11 Review Note: the model selects a subset, it never introduces a
+    path). Parses the `Name (path)` codebase-map-summary tokens plus any plain string
+    that looks like a path."""
+    found: set = set()
+
+    def walk(v):
+        if isinstance(v, dict):
+            for x in v.values():
+                walk(x)
+        elif isinstance(v, list):
+            for x in v:
+                walk(x)
+        elif isinstance(v, str):
+            for m in re.findall(r"\(([^()]+\.[A-Za-z0-9_]+)\)", v):
+                found.add(m)
+            if "/" in v and " " not in v and v.count(".") >= 1:
+                found.add(v)
+
+    walk(input_doc)
+    return found
+
+
 def derive_and_report_baseline_section(
     section: str,
     input_doc: dict,
@@ -2515,6 +2549,7 @@ def derive_and_report_baseline_section(
     llm_client,
     repo_connection_id: str,
     produced_by: Optional[str] = None,
+    structural_paths: Optional[list] = None,
 ) -> dict:
     """Input-gated draft-and-report of one arc42 baseline section (unit D1, ADR 0048).
 
@@ -2532,6 +2567,7 @@ def derive_and_report_baseline_section(
         PRODUCED_BY,
         compute_input_digest,
         load_section_prompt,
+        structural_artifacts,
     )
     from agent_core.hosted_client import HostedClientError, get_baseline_section_digest
 
@@ -2552,7 +2588,26 @@ def derive_and_report_baseline_section(
         except HostedClientError:
             pass  # fail-open: draft anyway
 
-    text = BaselineDeriver(llm_client).derive(section, input_doc)
+    derived = BaselineDeriver(llm_client).derive(section, input_doc)
+    text = derived.text
+
+    # Correspondence edges (spec phase-d/11, VD1/VD5): the deterministic structural spine
+    # from the same input document + the LLM `realized_by` enrichment, filtered to the
+    # paths the input document actually offered (the model narrows within candidates, it
+    # never introduces a path). Best-effort — an edge failure must not stop the report.
+    correspondence: list = []
+    try:
+        structural = sorted({p for p in (structural_paths or []) if p})
+        candidates = set(structural) | _input_document_file_set(input_doc)
+        correspondence = [{"artifact_path": p, "source": "structural"} for p in structural]
+        emitted = set(structural)
+        for p in derived.realized_by:
+            if p in candidates and p not in emitted:
+                emitted.add(p)
+                correspondence.append({"artifact_path": p, "source": "llm"})
+    except Exception as exc:  # noqa: BLE001 - edges are best-effort (phase-c/02 contract)
+        logger.warning("correspondence edge assembly skipped for section %s: %s", section, exc)
+        correspondence = []
 
     body = {
         "repo_connection_id": repo_connection_id,
@@ -2560,6 +2615,7 @@ def derive_and_report_baseline_section(
         "text": text,
         "produced_by": produced_by or PRODUCED_BY.get(section),
         "input_digest": digest,
+        "correspondence": correspondence,
     }
 
     flushed_error = ""
@@ -2592,7 +2648,7 @@ def _derive_onboarding_baseline_sections(
     and a "successful" onboard with a silently empty baseline is the worse state
     (Verified Decision D11), matching `cmd_open_dossier`'s section-11 hard-fail.
     """
-    from agent_core.baseline_deriver import assemble_input_document
+    from agent_core.baseline_deriver import assemble_input_document, structural_artifacts
 
     config = load_config(clone_dir, agent="baseline_deriver")
     if not config_has_credentials(config):
@@ -2625,15 +2681,19 @@ def _derive_onboarding_baseline_sections(
 
     sections: dict = {}
     for section in ("01", "03", "12"):
-        doc = assemble_input_document(
-            section,
+        section_kwargs = dict(
             product_understanding=product_understanding,
             product_rules_text=product_rules_text,
             readme_text=readme_text,
             codebase_map=codebase_map,
         )
+        doc = assemble_input_document(section, **section_kwargs)
         outcome = derive_and_report_baseline_section(
-            section, doc, llm_client=llm_client, repo_connection_id=repo_connection_id
+            section,
+            doc,
+            llm_client=llm_client,
+            repo_connection_id=repo_connection_id,
+            structural_paths=structural_artifacts(section, **section_kwargs),
         )
         if outcome.get("skipped"):
             sections[section] = "skipped"

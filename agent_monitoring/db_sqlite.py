@@ -370,28 +370,100 @@ def create_section_ratification_approval(
     arc42_section: str,
     target_version: int,
     persona: Optional[str] = None,
+    assigned_to: Optional[str] = None,
+    supersedes: Optional[str] = None,
 ) -> str:
     """Open a `section_ratification` gate (unit D1, ADR 0047 §5). A baseline `Section`
     row — not a run — is the subject, so `run_id` is NULL and `tenant_id` is the org
     directly. The `baseline_section_id` and the section's `version` at open time ride in
-    `patch_data`; the resolve path (api.py) refuses if the version has moved since."""
+    `patch_data`; the resolve path (api.py) refuses if the version has moved since.
+
+    `assigned_to` / `supersedes` are set only for a **fresh gate opened by staleness
+    propagation** (unit D3, VD4): `assigned_to` is copied from the staled ratification,
+    `supersedes` (its approval id) rides in `patch_data`."""
     approval_id = str(uuid.uuid4())
-    payload = json.dumps(
-        {
-            "baseline_section_id": baseline_section_id,
-            "arc42_section": arc42_section,
-            "target_version": target_version,
-        }
-    )
+    payload_obj = {
+        "baseline_section_id": baseline_section_id,
+        "arc42_section": arc42_section,
+        "target_version": target_version,
+    }
+    if supersedes:
+        payload_obj["supersedes"] = supersedes
     conn.execute(
         """
-        INSERT INTO approvals (id, run_id, type, status, pr_url, reason, patch_data, created_at, resolved_at, tenant_id, persona)
-        VALUES (?, NULL, 'section_ratification', 'pending', NULL, NULL, ?, ?, NULL, ?, ?)
+        INSERT INTO approvals (id, run_id, type, status, pr_url, reason, patch_data, created_at, resolved_at, tenant_id, persona, assigned_to)
+        VALUES (?, NULL, 'section_ratification', 'pending', NULL, NULL, ?, ?, NULL, ?, ?, ?)
         """,
-        (approval_id, payload, _now(), org_id, persona),
+        (approval_id, json.dumps(payload_obj), _now(), org_id, persona, assigned_to),
     )
     conn.commit()
     return approval_id
+
+
+def set_ratification_snapshot(
+    conn: sqlite3.Connection, approval_id: str, *, text: str, version: int
+) -> None:
+    """Snapshot the section body + version onto a `section_ratification` row at ratify
+    time (unit D3, VD3) — `baseline_sections` overwrites `text` in place on a version
+    bump, so the record has to carry what was signed."""
+    conn.execute(
+        "UPDATE approvals SET section_text_snapshot = ?, section_snapshot_version = ? WHERE id = ?",
+        (text, version, approval_id),
+    )
+    conn.commit()
+
+
+def mark_ratification_stale(
+    conn: sqlite3.Connection, approval_id: str, *, against_version: int
+) -> None:
+    """Flag a resolved `section_ratification` row stale (unit D3, VD4). Monotonic: the
+    `AND stale = 0` clause makes it idempotent, and there is **no** code path that sets
+    `stale` back to 0 (ADR 0039 — nothing quietly clears a decision)."""
+    conn.execute(
+        "UPDATE approvals SET stale = 1, stale_against_version = ? WHERE id = ? AND stale = 0",
+        (against_version, approval_id),
+    )
+    conn.commit()
+
+
+def list_resolved_section_ratifications(
+    conn: sqlite3.Connection, org_id: str, baseline_section_id: str
+) -> List[dict]:
+    """Approved `section_ratification` rows for one baseline section, newest first — the
+    input to `recompute_section_staleness` (unit D3)."""
+    rows = conn.execute(
+        """
+        SELECT * FROM approvals
+         WHERE tenant_id = ? AND type = 'section_ratification' AND status = 'approved'
+           AND patch_data LIKE ?
+         ORDER BY created_at DESC
+        """,
+        (org_id, f'%"baseline_section_id": "{baseline_section_id}"%'),
+    ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def find_open_section_ratification(
+    conn: sqlite3.Connection, org_id: str, baseline_section_id: str, persona: Optional[str], target_version: int
+) -> Optional[dict]:
+    """A still-pending `section_ratification` gate for this (section, persona, target
+    version) — the idempotency guard for the staleness fresh-gate opener (unit D3)."""
+    rows = conn.execute(
+        """
+        SELECT * FROM approvals
+         WHERE tenant_id = ? AND type = 'section_ratification' AND status = 'pending'
+           AND patch_data LIKE ? AND patch_data LIKE ?
+        """,
+        (
+            org_id,
+            f'%"baseline_section_id": "{baseline_section_id}"%',
+            f'%"target_version": {target_version}%',
+        ),
+    ).fetchall()
+    for r in rows:
+        if (r["persona"] or None) == (persona or None):
+            return dict(r)
+    return None
 
 
 def create_feature_spec_build_approval(conn: sqlite3.Connection, run_id: str, spec_json: str) -> str:
@@ -438,6 +510,7 @@ def list_approvals(
     org_id: str,
     status: Optional[str] = None,
     assigned_to: Optional[str] = None,
+    stale: Optional[bool] = None,
 ) -> List[dict]:
     clauses = ["tenant_id = ?"]
     params: list = [org_id]
@@ -447,6 +520,9 @@ def list_approvals(
     if assigned_to is not None:
         clauses.append("assigned_to = ?")
         params.append(assigned_to)
+    if stale is not None:
+        clauses.append("stale = ?")
+        params.append(1 if stale else 0)
     rows = conn.execute(
         f"SELECT * FROM approvals WHERE {' AND '.join(clauses)} ORDER BY created_at DESC",
         params,
@@ -1436,6 +1512,89 @@ def ratify_baseline_section(
         (section_id, org_id),
     ).fetchone()
     return dict(row)
+
+
+# --- Section correspondence edges (unit D2, spec phase-d/11) -----------------
+#
+# The stored section↔artifact realization link. Written wholesale per section per
+# non-no-op baseline re-derivation (never accumulated — VD6), queryable both
+# directions from the stored edge with no per-run recompute. `source` is
+# `structural` (deterministic input-document artifacts — the spine) or `llm`
+# (the `BaselineDeriver` `realized_by` enrichment, filtered to candidate files).
+
+_CORRESPONDENCE_SOURCES = ("structural", "llm")
+
+
+def replace_section_correspondence_edges(
+    conn: sqlite3.Connection,
+    org_id: str,
+    *,
+    repo_connection_id: str,
+    arc42_section: str,
+    edges: List[tuple],
+) -> None:
+    """Replace **all** correspondence edges for `(tenant, repo_connection, section)`
+    with `edges` (a list of `(artifact_path, source)` tuples). One transaction —
+    delete-all then insert the new set with fresh ids + timestamps. Deduplicated on
+    `(artifact_path, source)`; empty `artifact_path` entries and unknown `source`
+    values are dropped."""
+    now = _now()
+    seen: set = set()
+    rows = []
+    for artifact_path, source in edges:
+        if not artifact_path or source not in _CORRESPONDENCE_SOURCES:
+            continue
+        key = (artifact_path, source)
+        if key in seen:
+            continue
+        seen.add(key)
+        rows.append((str(uuid.uuid4()), org_id, repo_connection_id, arc42_section, artifact_path, source, now, now))
+    conn.execute(
+        "DELETE FROM section_correspondence_edges WHERE tenant_id = ? AND repo_connection_id = ? AND arc42_section = ?",
+        (org_id, repo_connection_id, arc42_section),
+    )
+    if rows:
+        conn.executemany(
+            """
+            INSERT INTO section_correspondence_edges
+                (id, tenant_id, repo_connection_id, arc42_section, artifact_path, source, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            rows,
+        )
+    conn.commit()
+
+
+def get_section_artifacts(
+    conn: sqlite3.Connection, org_id: str, repo_connection_id: str, arc42_section: str
+) -> List[dict]:
+    """Forward query: `[{artifact_path, source}]` realizing one section, from the
+    stored edge — no `codebase-map.json` read."""
+    rows = conn.execute(
+        """
+        SELECT artifact_path, source FROM section_correspondence_edges
+         WHERE tenant_id = ? AND repo_connection_id = ? AND arc42_section = ?
+         ORDER BY source, artifact_path
+        """,
+        (org_id, repo_connection_id, arc42_section),
+    ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def get_artifact_sections(
+    conn: sqlite3.Connection, org_id: str, repo_connection_id: str, artifact_path: str
+) -> List[dict]:
+    """Reverse query (the phase-c/02 gap): `[{arc42_section, source}]` a file touches,
+    from the stored edge."""
+    rows = conn.execute(
+        """
+        SELECT arc42_section, source FROM section_correspondence_edges
+         WHERE tenant_id = ? AND repo_connection_id = ? AND artifact_path = ?
+         ORDER BY arc42_section, source
+        """,
+        (org_id, repo_connection_id, artifact_path),
+    ).fetchall()
+    return [dict(r) for r in rows]
 
 
 # --- Org agent settings (Phase D spec 02, D2/D3) ----------------------------

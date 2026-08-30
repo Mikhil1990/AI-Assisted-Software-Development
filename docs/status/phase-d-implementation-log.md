@@ -5,41 +5,43 @@
 
 ### Entry index — newest first
 
-31 entries, 2947 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+33 entries, 3118 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-08-30 | [phase-d/09 (unit P5), tasks/03 (dossier-bound session trigger + two-stage digest) — spec complet](#2026-08-30-phase-d09-unit-p5-tasks03-dossier-bound-session-trigger-two-stage-digest-spec-complete) | 2874–2991 |
-| 2026-08-29 | [phase-d/10 (unit D1), tasks/02 (11/10 derivation, section_ratification gate + guard, read API, S](#2026-08-29-phase-d10-unit-d1-tasks02-1110-derivation-sectionratification-gate-guard-read-api-spa-d1-complete) | 2773–2873 |
-| 2026-08-29 | [phase-d/10 (unit D1), tasks/01 step 6a (onboarding derives 01/03/12)](#2026-08-29-phase-d10-unit-d1-tasks01-step-6a-onboarding-derives-010312) | 2693–2772 |
-| 2026-08-29 | [phase-d/10 (unit D1), tasks/03 (the BaselineDeriver + the input-gate)](#2026-08-29-phase-d10-unit-d1-tasks03-the-baselinederiver-the-input-gate) | 2612–2692 |
-| 2026-08-29 | [phase-d/10 (unit D1), tasks/01 steps 1–5 (schema, hash helper, store, ingest, CLI)](#2026-08-29-phase-d10-unit-d1-tasks01-steps-1-5-schema-hash-helper-store-ingest-cli) | 2525–2611 |
-| 2026-08-26 | [phase-d/05's four live-browser criteria — verified with bootstrapped Playwright ()](#phase-d05s-four-live-browser-criteria-verified-with-bootstrapped-playwright-2026-08-26) | 2447–2524 |
-| 2026-08-26 | [`agent-cli serve` init_db race fixed — code-lane session, not a spec task ()](#agent-cli-serve-initdb-race-fixed-code-lane-session-not-a-spec-task-2026-08-26) | 2391–2446 |
-| 2026-08-24 | [phase-d/05, tasks/02 session 2b (row controls, persisted view state, command palette)](#2026-08-24-phase-d05-tasks02-session-2b-row-controls-persisted-view-state-command-palette) | 2295–2390 |
-| 2026-08-24 | [Phase D spec 05 — `tasks/02` Session 2a implemented ()](#phase-d-spec-05-tasks02-session-2a-implemented-2026-08-24) | 2187–2294 |
-| 2026-08-24 | [Phase D spec 05 — `tasks/02` written ()](#phase-d-spec-05-tasks02-written-2026-08-24) | 2156–2186 |
-| 2026-08-24 | [Phase D spec 05 decisions closed and task 01 implemented ()](#phase-d-spec-05-decisions-closed-and-task-01-implemented-2026-08-24) | 2066–2155 |
-| 2026-08-24 | [phase-d/09, task 02 (digest retrieval, session UI, review flow)](#2026-08-24-phase-d09-task-02-digest-retrieval-session-ui-review-flow) | 1973–2065 |
-| 2026-08-24 | [phase-d/09, task 01 (session entity, digest writer, bridge indexing)](#2026-08-24-phase-d09-task-01-session-entity-digest-writer-bridge-indexing) | 1907–1972 |
-| 2026-08-24 | [phase-d/08 Mode B, `tasks/02` (digest scheduler, rejection write-back, preferences UI)](#2026-08-24-phase-d08-mode-b-tasks02-digest-scheduler-rejection-write-back-preferences-ui) | 1820–1906 |
-| 2026-08-24 | [phase-d/08 Mode A (decisions D1–D6 closed) then Mode B tasks/01 (schema, recipients, email)](#2026-08-24-phase-d08-mode-a-decisions-d1-d6-closed-then-mode-b-tasks01-schema-recipients-email) | 1738–1819 |
-| 2026-08-24 | [phase-d/07, `tasks/03` written then implemented (steps 6, 7, 8) — spec closes](#2026-08-24-phase-d07-tasks03-written-then-implemented-steps-6-7-8-spec-closes) | 1661–1737 |
-| 2026-08-24 | [phase-d/07, `tasks/02` written then implemented (steps 4, 5, 9)](#2026-08-24-phase-d07-tasks02-written-then-implemented-steps-4-5-9) | 1591–1660 |
-| 2026-08-24 | [phase-d/07, Mode A (decisions closed) then task 01 (steps 1–3)](#2026-08-24-phase-d07-mode-a-decisions-closed-then-task-01-steps-1-3) | 1529–1590 |
-| 2026-08-24 | [tasks/02 Steps 7–10 (Dossier UI, webhook re-index, staleness, handoffs) — spec complete](#2026-08-24-tasks02-steps-7-10-dossier-ui-webhook-re-index-staleness-handoffs-spec-complete) | 1424–1528 |
-| 2026-08-24 | [tasks/02 Steps 1–6 (Feature Dossier backend: schema, sequencing job, persona gates)](#2026-08-24-tasks02-steps-1-6-feature-dossier-backend-schema-sequencing-job-persona-gates) | 1317–1423 |
-| 2026-08-24 | [Phase D spec 06 — task 01 Steps 2–6, task complete ()](#phase-d-spec-06-task-01-steps-2-6-task-complete-2026-08-24) | 1180–1316 |
-| 2026-08-23 | [Phase D spec 06 — task 01, Step 1 only ()](#phase-d-spec-06-task-01-step-1-only-2026-08-23) | 1108–1179 |
-| 2026-08-23 | [phase-d/04 task 02: entity model, four-location nav, org-scoped routes & shared states — Steps 1](#2026-08-23-phase-d04-task-02-entity-model-four-location-nav-org-scoped-routes-shared-states-steps-1-6-done-verified-spec-04-complete) | 1017–1107 |
-| 2026-08-23 | [phase-d/04 task 01: org-switch route & server-page retirement — Steps 1–5 done, verified](#2026-08-23-phase-d04-task-01-org-switch-route-server-page-retirement-steps-1-5-done-verified) | 954–1016 |
-| 2026-08-23 | [phase-d/04 Mode A: decisions closed, task files written](#2026-08-23-phase-d04-mode-a-decisions-closed-task-files-written) | 936–953 |
-| 2026-08-23 | [phase-d/03, task 01 (run initiator, per-agent stamps, approval resolver, actor filter) — spec co](#2026-08-23-phase-d03-task-01-run-initiator-per-agent-stamps-approval-resolver-actor-filter-spec-complete) | 777–935 |
-| 2026-08-23 | [phase-d/02, task 01 (registry, org_agent_settings, routes, enforcement, Agents screen) — spec co](#2026-08-23-phase-d02-task-01-registry-orgagentsettings-routes-enforcement-agents-screen-spec-complete) | 663–776 |
-| 2026-08-23 | [phase-d/01, task 03 (sign-in, org, repo & token screens) — spec complete](#2026-08-23-phase-d01-task-03-sign-in-org-repo-token-screens-spec-complete) | 501–662 |
-| 2026-08-23 | [phase-d/01, task 02 (auth mode, OIDC, tokens, scoped routes)](#2026-08-23-phase-d01-task-02-auth-mode-oidc-tokens-scoped-routes) | 297–500 |
-| 2026-08-23 | [phase-d/01, task 01, steps 4–6 (identity tables, backfill, org_id scoping)](#2026-08-23-phase-d01-task-01-steps-4-6-identity-tables-backfill-orgid-scoping) | 157–296 |
-| 2026-08-23 | [phase-d/01, task 01, steps 1–3 (Alembic adoption)](#2026-08-23-phase-d01-task-01-steps-1-3-alembic-adoption) | 52–156 |
+| 2026-08-30 | [phase-d/12 (unit D3), tasks/01 (staleness propagation) — spec complete; the D1+D2→D3 chain is cl](#2026-08-30-phase-d12-unit-d3-tasks01-staleness-propagation-spec-complete-the-d1d2d3-chain-is-closed) | 3082–3164 |
+| 2026-08-30 | [phase-d/11 (unit D2), tasks/01 (correspondence edges) — spec complete](#2026-08-30-phase-d11-unit-d2-tasks01-correspondence-edges-spec-complete) | 2995–3081 |
+| 2026-08-30 | [phase-d/09 (unit P5), tasks/03 (dossier-bound session trigger + two-stage digest) — spec complet](#2026-08-30-phase-d09-unit-p5-tasks03-dossier-bound-session-trigger-two-stage-digest-spec-complete) | 2876–2994 |
+| 2026-08-29 | [phase-d/10 (unit D1), tasks/02 (11/10 derivation, section_ratification gate + guard, read API, S](#2026-08-29-phase-d10-unit-d1-tasks02-1110-derivation-sectionratification-gate-guard-read-api-spa-d1-complete) | 2775–2875 |
+| 2026-08-29 | [phase-d/10 (unit D1), tasks/01 step 6a (onboarding derives 01/03/12)](#2026-08-29-phase-d10-unit-d1-tasks01-step-6a-onboarding-derives-010312) | 2695–2774 |
+| 2026-08-29 | [phase-d/10 (unit D1), tasks/03 (the BaselineDeriver + the input-gate)](#2026-08-29-phase-d10-unit-d1-tasks03-the-baselinederiver-the-input-gate) | 2614–2694 |
+| 2026-08-29 | [phase-d/10 (unit D1), tasks/01 steps 1–5 (schema, hash helper, store, ingest, CLI)](#2026-08-29-phase-d10-unit-d1-tasks01-steps-1-5-schema-hash-helper-store-ingest-cli) | 2527–2613 |
+| 2026-08-26 | [phase-d/05's four live-browser criteria — verified with bootstrapped Playwright ()](#phase-d05s-four-live-browser-criteria-verified-with-bootstrapped-playwright-2026-08-26) | 2449–2526 |
+| 2026-08-26 | [`agent-cli serve` init_db race fixed — code-lane session, not a spec task ()](#agent-cli-serve-initdb-race-fixed-code-lane-session-not-a-spec-task-2026-08-26) | 2393–2448 |
+| 2026-08-24 | [phase-d/05, tasks/02 session 2b (row controls, persisted view state, command palette)](#2026-08-24-phase-d05-tasks02-session-2b-row-controls-persisted-view-state-command-palette) | 2297–2392 |
+| 2026-08-24 | [Phase D spec 05 — `tasks/02` Session 2a implemented ()](#phase-d-spec-05-tasks02-session-2a-implemented-2026-08-24) | 2189–2296 |
+| 2026-08-24 | [Phase D spec 05 — `tasks/02` written ()](#phase-d-spec-05-tasks02-written-2026-08-24) | 2158–2188 |
+| 2026-08-24 | [Phase D spec 05 decisions closed and task 01 implemented ()](#phase-d-spec-05-decisions-closed-and-task-01-implemented-2026-08-24) | 2068–2157 |
+| 2026-08-24 | [phase-d/09, task 02 (digest retrieval, session UI, review flow)](#2026-08-24-phase-d09-task-02-digest-retrieval-session-ui-review-flow) | 1975–2067 |
+| 2026-08-24 | [phase-d/09, task 01 (session entity, digest writer, bridge indexing)](#2026-08-24-phase-d09-task-01-session-entity-digest-writer-bridge-indexing) | 1909–1974 |
+| 2026-08-24 | [phase-d/08 Mode B, `tasks/02` (digest scheduler, rejection write-back, preferences UI)](#2026-08-24-phase-d08-mode-b-tasks02-digest-scheduler-rejection-write-back-preferences-ui) | 1822–1908 |
+| 2026-08-24 | [phase-d/08 Mode A (decisions D1–D6 closed) then Mode B tasks/01 (schema, recipients, email)](#2026-08-24-phase-d08-mode-a-decisions-d1-d6-closed-then-mode-b-tasks01-schema-recipients-email) | 1740–1821 |
+| 2026-08-24 | [phase-d/07, `tasks/03` written then implemented (steps 6, 7, 8) — spec closes](#2026-08-24-phase-d07-tasks03-written-then-implemented-steps-6-7-8-spec-closes) | 1663–1739 |
+| 2026-08-24 | [phase-d/07, `tasks/02` written then implemented (steps 4, 5, 9)](#2026-08-24-phase-d07-tasks02-written-then-implemented-steps-4-5-9) | 1593–1662 |
+| 2026-08-24 | [phase-d/07, Mode A (decisions closed) then task 01 (steps 1–3)](#2026-08-24-phase-d07-mode-a-decisions-closed-then-task-01-steps-1-3) | 1531–1592 |
+| 2026-08-24 | [tasks/02 Steps 7–10 (Dossier UI, webhook re-index, staleness, handoffs) — spec complete](#2026-08-24-tasks02-steps-7-10-dossier-ui-webhook-re-index-staleness-handoffs-spec-complete) | 1426–1530 |
+| 2026-08-24 | [tasks/02 Steps 1–6 (Feature Dossier backend: schema, sequencing job, persona gates)](#2026-08-24-tasks02-steps-1-6-feature-dossier-backend-schema-sequencing-job-persona-gates) | 1319–1425 |
+| 2026-08-24 | [Phase D spec 06 — task 01 Steps 2–6, task complete ()](#phase-d-spec-06-task-01-steps-2-6-task-complete-2026-08-24) | 1182–1318 |
+| 2026-08-23 | [Phase D spec 06 — task 01, Step 1 only ()](#phase-d-spec-06-task-01-step-1-only-2026-08-23) | 1110–1181 |
+| 2026-08-23 | [phase-d/04 task 02: entity model, four-location nav, org-scoped routes & shared states — Steps 1](#2026-08-23-phase-d04-task-02-entity-model-four-location-nav-org-scoped-routes-shared-states-steps-1-6-done-verified-spec-04-complete) | 1019–1109 |
+| 2026-08-23 | [phase-d/04 task 01: org-switch route & server-page retirement — Steps 1–5 done, verified](#2026-08-23-phase-d04-task-01-org-switch-route-server-page-retirement-steps-1-5-done-verified) | 956–1018 |
+| 2026-08-23 | [phase-d/04 Mode A: decisions closed, task files written](#2026-08-23-phase-d04-mode-a-decisions-closed-task-files-written) | 938–955 |
+| 2026-08-23 | [phase-d/03, task 01 (run initiator, per-agent stamps, approval resolver, actor filter) — spec co](#2026-08-23-phase-d03-task-01-run-initiator-per-agent-stamps-approval-resolver-actor-filter-spec-complete) | 779–937 |
+| 2026-08-23 | [phase-d/02, task 01 (registry, org_agent_settings, routes, enforcement, Agents screen) — spec co](#2026-08-23-phase-d02-task-01-registry-orgagentsettings-routes-enforcement-agents-screen-spec-complete) | 665–778 |
+| 2026-08-23 | [phase-d/01, task 03 (sign-in, org, repo & token screens) — spec complete](#2026-08-23-phase-d01-task-03-sign-in-org-repo-token-screens-spec-complete) | 503–664 |
+| 2026-08-23 | [phase-d/01, task 02 (auth mode, OIDC, tokens, scoped routes)](#2026-08-23-phase-d01-task-02-auth-mode-oidc-tokens-scoped-routes) | 299–502 |
+| 2026-08-23 | [phase-d/01, task 01, steps 4–6 (identity tables, backfill, org_id scoping)](#2026-08-23-phase-d01-task-01-steps-4-6-identity-tables-backfill-orgid-scoping) | 159–298 |
+| 2026-08-23 | [phase-d/01, task 01, steps 1–3 (Alembic adoption)](#2026-08-23-phase-d01-task-01-steps-1-3-alembic-adoption) | 54–158 |
 
 <!-- END GENERATED: log-index -->
 
@@ -2989,3 +2991,174 @@ Concurrent sessions B (phase-b/15) and C (docs) were mid-flight when this closed
 edits to `agent_monitoring/api.py`, `frontend/`, and the `map/` files are theirs — this entry's
 `git diff` scope is only the files listed above. `data/agent_monitoring.db` shows as modified in the
 tree; not touched by this session (harness used a scratch DB via `AGENT_MONITORING_DB_PATH`).
+
+## 2026-08-30 — phase-d/11 (unit D2), tasks/01 (correspondence edges) — spec complete
+
+**Session scope:** Mode B implementation of the single `tasks/01` file (spec
+[11](../constitution/specs/phase-d/11-correspondence-edges/spec-plan.md), VD1–VD7, no new ADR) —
+Implementation Plan Steps 1–8. Stream `agent-context`. The middle link of the D1 + D2 → D3 chain;
+**D3 (`phase-d/12`) is now unblocked.**
+
+**Test baseline:** `uv run pytest` → **260 passed** before the first edit (the spec's ≈212 figure
+predates Track C R6–R10 + S4/S5; 260 is the true post-Track-C baseline). `uv run alembic heads` →
+`0023_org_personas`; this spec took `0024`. **After:** `uv run pytest` → **267 passed**, 0 failures.
+The +7 are this session's new tests (4 in `tests/agent_core/test_baseline_deriver.py`, 3 in the new
+`tests/agent_monitoring/test_section_correspondence_edges.py`) — added because the task's Evaluation
+Criteria name them explicitly.
+
+**What was built (Steps 1–8):**
+- **Migration `0024_section_correspondence_edges`** — `id` PK · `tenant_id` (idx) · `repo_connection_id`
+  (idx) · `arc42_section` · `artifact_path` · `source` · `created_at`/`updated_at`;
+  `UNIQUE(repo_connection_id, arc42_section, artifact_path, source)`. Additive, backend-neutral
+  `op.*`. Verified: `init_db` → table present at head `0024`; `alembic downgrade -1` drops it,
+  `upgrade head` restores it (SQLite, in-room).
+- **Store fns** (both backends, mirrored, re-exported in `db.py`):
+  `replace_section_correspondence_edges` (delete-all-for-section then insert the new set, one
+  transaction; dedupes `(path, source)`, drops empty paths / unknown sources),
+  `get_section_artifacts` (forward, `ORDER BY source, artifact_path`),
+  `get_artifact_sections` (reverse — the phase-c/02 gap, `ORDER BY arc42_section, source`).
+- **`agent_core/baseline_deriver.py`**: `structural_artifacts(section, **kwargs)` — the deterministic
+  `structural` edge set, pulled from the **same** structures `assemble_input_document` reads
+  (cmap entity `file`s / endpoint `handler_file`s / (03) dependency `to_file`s; 11: Change Impact
+  `impacted_files` + incident `files`; 10: Feature Build `changed_files`/`test_targets`). Deduped,
+  sorted, deterministic. `BaselineDeriver.derive` now returns `DerivedSection(text, realized_by)`:
+  the prompt asks for a JSON object `{"prose", "realized_by"}`; any JSON/shape failure falls back to
+  `DerivedSection(text=<raw>, realized_by=[])` with a `warning` log — the structural spine covers it.
+- **`agent_core/prompts/baseline/{01,03,10,11,12}/`**: `system.md` gains an "Output format (JSON)"
+  block + the "choose `realized_by` only from input-document paths" rule; `prompt_version` bumped
+  **1 → 2** in all five (deliberate re-derivation, ADR 0048 §2). `user.md` closing line updated to
+  ask for the JSON object.
+- **`agent_core/cli.py::derive_and_report_baseline_section`**: new `structural_paths` kwarg; builds
+  `structural + llm` edges (`llm` = `derived.realized_by` filtered to
+  `set(structural_paths) | _input_document_file_set(input_doc)` — the model narrows within
+  candidates, never introduces a path) into a `correspondence` list on the report body, inside the
+  existing best-effort wrapper. Both derivation call sites (`_derive_onboarding_baseline_sections`
+  01/03/12; `_derive_dossier_baseline_section` 11/10 via `cmd_open_dossier`) compute and pass
+  `structural_artifacts(...)`; their external signatures unchanged.
+- **Ingest** (`agent_monitoring/api.py::api_ingest_baseline_section`): `BaselineSectionIngestRequest`
+  gains `correspondence: Optional[list[dict]]`. Handler validates `source ∈ {structural, llm}` (`422`
+  otherwise), captures the pre-upsert row, and calls `db.replace_section_correspondence_edges`
+  **only** when the upsert changed the row (`before is None or version/updated_at moved`) — an
+  `input_digest` no-op leaves edges untouched (Trap 3). `hosted_client.post_baseline_section` passes
+  the body through verbatim — no change, just a docstring note.
+- **Read endpoints**: `GET …/baseline/{arc42_section}/artifacts` (forward, `404` if no section row)
+  and `GET …/correspondence?artifact_path=` (reverse, `[] + 200` for an unknown path, `422` if the
+  param is missing). Both cookie auth + `_require_org_membership` (VD7 — not PAT). No
+  `codebase-map.json` read in either request path (DB-only by inspection).
+- **`agent_monitoring/frontend/src/api.ts`**: `SectionArtifactEdge` / `ArtifactSectionEdge` types +
+  `fetchSectionArtifacts` / `fetchArtifactSections`. No component (VD4). `tsc --noEmit` clean.
+- **Docs**: `map/04` (the `section_correspondence_edges` contract), `map/05` (both GET routes + the
+  extended POST body), `map/02` (the `baseline_deriver → section_correspondence_edges` edge and the
+  `derive` return-type / prompt-version change).
+
+**Evaluation Criteria — status:**
+1. migration up/down/up — ✅ verified in-room (SQLite).
+2. `structural_artifacts` deterministic — ✅ `test_structural_artifacts_is_deterministic`.
+3. ingest stores both `source` values — ✅ `test_ingest_stores_edges_and_replaces_not_merges`.
+4. digest no-op leaves edges untouched — ✅ same test (row count stays 2 on the no-op re-POST).
+5. changed digest → wholesale replace — ✅ same test (`{a.py, c.py}`, `b.py` gone).
+6. forward GET matches the stored order, no map read — ✅ `test_read_endpoints_…` (order asserted;
+   no-map-read verified by inspection — the handler only calls `db.*`).
+7. reverse GET + `422` missing param + `200 []` unknown path — ✅ same test.
+8. malformed-JSON `derive` → fallback, no raise — ✅ `test_derive_falls_back_on_malformed_json`.
+9. non-candidate `realized_by` path dropped from the report — ✅
+   `test_non_candidate_llm_path_is_dropped_from_the_report` (`/etc/passwd` absent, `user.py` kept).
+10. unknown `source` → `422` — ✅ `test_unknown_source_is_rejected`.
+11. `uv run pytest` → **267 passed**, no regressions — ✅.
+12. `map/02`/`04`/`05` updated, `tsc --noEmit` clean, this entry — ✅.
+
+**Not verified (stated plainly):** Postgres backend (dialect-neutral mirror, no live PG in-room —
+same posture as every prior D-unit entry); a real end-to-end `agent-cli onboard-repo` with a live
+model (no credentials in-room — the JSON-output prompt change is exercised only through stub clients;
+if a live run shows the model ignoring the JSON contract, the fallback path keeps `text` correct and
+edges structural-only, and VD5 is where the scope is fixed).
+
+**Where the next session starts:** **D3 (`phase-d/12`) `tasks/01`, Mode B** — now unblocked. It
+edits this session's ingest handler (`api_ingest_baseline_section`) and reads
+`section_correspondence_edges` via `db.get_section_artifacts`. Inherit pytest baseline **267**.
+`data/agent_monitoring.db` shows modified in the tree — not touched by this session (tests use a
+tmp_path DB). Nothing committed (K8).
+
+## 2026-08-30 — phase-d/12 (unit D3), tasks/01 (staleness propagation) — spec complete; the D1+D2→D3 chain is closed
+
+**Session scope:** Mode B implementation of the single `tasks/01` file (spec
+[12](../constitution/specs/phase-d/12-staleness-propagation/spec-plan.md), VD1–VD8, no new ADR) —
+Implementation Plan Steps 1–8. Stream `agent-context`. Ran back-to-back with the D2 session (same
+conversation); D3 was unblocked the moment D2 landed. **This is the last link of the document layer's
+headline capability** — staleness propagation (product-vision §6.1).
+
+**Test baseline:** `uv run pytest` → **267 passed** (D2's close-out figure, inherited). `uv run
+alembic heads` → `0024_section_correspondence_edges`; this spec took `0025`. **After:** `uv run
+pytest` → **272 passed**, 0 failures. The +5 are this session's new
+`tests/agent_monitoring/test_staleness_propagation.py`.
+
+**What was built (Steps 1–8):**
+- **Migration `0025_approval_staleness`** — 4 additive `approvals` columns: `section_text_snapshot`
+  (text NULL), `section_snapshot_version` (int NULL), `stale` (int NOT NULL default `0`),
+  `stale_against_version` (int NULL). Plain `ADD COLUMN` / `batch_alter_table` drop (the `0015`/`0022`
+  pattern). Verified up/down/up on SQLite in-room.
+- **Store fns** (both backends, mirrored, re-exported in `db.py`): `set_ratification_snapshot`,
+  `mark_ratification_stale` (`UPDATE … SET stale=1 … WHERE id=? AND stale=0` — idempotent + monotonic),
+  `list_resolved_section_ratifications` (approved `section_ratification` rows for a section, via a
+  `patch_data LIKE '%"baseline_section_id": "<id>"%'` match), `find_open_section_ratification` (the
+  fresh-gate idempotency guard). `create_section_ratification_approval` gained `assigned_to` +
+  `supersedes` kwargs (`supersedes` rides in `patch_data`, no new column). `list_approvals` gained a
+  `stale: Optional[bool]` filter.
+- **`agent_monitoring/staleness.py`** (new) — `recompute_section_staleness(conn, org_id, *,
+  repo_connection_id, arc42_section, current_version)`: deterministic, imports only `json`/`logging`/`db`
+  (no model client — VD7). For each resolved ratification with a snapshot version `< current_version`
+  and `stale = 0`: `mark_ratification_stale`, then open one fresh `section_ratification` gate against
+  `current_version` (persona/`assigned_to` copied, `supersedes` set) unless one already exists.
+  `_snapshot_version` falls back to `patch_data.target_version` for a pre-D3 ratification.
+- **`_approve_section_ratification`** — after `ratify_baseline_section` + `resolve_approval`, calls
+  `db.set_ratification_snapshot(text=section["text"], version=section["version"])`. The existing
+  version-match `409` refuse is untouched.
+- **`api_ingest_baseline_section`** — after the upsert, `prior_version = before["version"] if before
+  else 0`; `if changed and row["version"] > prior_version:` → `recompute_section_staleness` inside a
+  `try/except` that logs at `exception` and never propagates (best-effort — the section still stored).
+- **`GET /api/approvals/{id}/delta`** — cookie auth, org-scoped. For a `section_ratification` row
+  (own snapshot, or the superseded row's snapshot for a pending superseding gate):
+  `{signed_version, current_version, prose_diff, current_artifacts}` where `prose_diff` is
+  `difflib.unified_diff(snapshot, current, "signed vN", "current vM")` and `current_artifacts` is
+  D2's `db.get_section_artifacts`. `404` for any other type or no snapshot.
+- **`GET /api/approvals?stale=`** — passed through to `db.list_approvals`; combines with `assigned_to=me`.
+- **`GET …/baseline`** — each row gains `has_stale_ratification: bool` (any resolved ratification for
+  that section with `stale`).
+- **SPA** (`frontend/src/`): `types.ts` — `Approval` gains `stale｜stale_against_version｜section_snapshot_version`,
+  new `ApprovalDelta`. `api.ts` — `fetchApprovals(status, {assignedTo, stale})`, `fetchApprovalDelta`,
+  `BaselineSectionRow.has_stale_ratification`. `Settings.tsx::BaselinePanel` — a `⚠ stale — ratified
+  against vX, now vY` badge. `Approvals.tsx` — a "Stale" banner on flagged rows + a "View delta"
+  toggle on every `section_ratification` row (`<pre>` diff + artifact list). `tsc --noEmit` +
+  `npm run build` both clean.
+- **Docs**: `map/04` (`approvals` staleness columns + `recompute_section_staleness` contract),
+  `map/05` (`/delta`, `?stale=`, `has_stale_ratification` on `…/baseline`).
+
+**Evaluation Criteria — status (all met):**
+1. migration up/down/up — ✅ verified in-room (SQLite).
+2. snapshot on ratify + flag + one fresh gate on a real bump — ✅ `test_snapshot_flag_and_fresh_gate`
+   (`stale=1`, `stale_against_version=2`, one pending gate, `supersedes`/`persona`/`assigned_to` copied).
+3. no fire on a no-op ingest — ✅ `test_no_fire_on_noop_and_idempotent`.
+4. idempotent recompute (ingest v2 twice → one gate) — ✅ same test.
+5. multi-persona (two sign-offs → two flags, two gates) — ✅ `test_multi_persona`.
+6. `/delta` → correct versions, non-empty diff, artifact list — ✅ `test_delta_and_stale_filter_and_no_autoclear`.
+7. `?stale=true` surfaces the flagged row, `?stale=false` does not — ✅ same test.
+8. re-ratify the fresh gate → new snapshot; old stale row byte-unchanged — ✅ same test.
+9. no `stale = 0` write outside the migration default, no `409`/`403` on stale — ✅ verified by
+   grepping the diff: `stale` is only default-set, flag-set (`0→1` in `mark_ratification_stale`),
+   read (`list_approvals` filter, `has_stale_ratification`, `?stale=`), or rendered.
+10. `staleness.py` + `/delta` import no model client — ✅ (`json`/`logging`/`db`/`difflib` only).
+11. `uv run pytest` → **272 passed**, no regressions — ✅.
+12. `tsc --noEmit` + `npm run build` clean; `map/04` + `map/05` updated; this entry + agent-context — ✅.
+
+**Not verified (stated plainly):** Postgres backend — SQL mirrored, migration backend-neutral, no
+live PG in-room (same posture as every prior D-unit entry). The `patch_data LIKE` matcher in
+`list_resolved_section_ratifications` / `find_open_section_ratification` assumes `json.dumps`'s
+default `", "` / `": "` separators (true for both backends' `create_section_ratification_approval`);
+a JSONB column would need a different predicate, but `patch_data` is `text` in this schema.
+
+**Where the next session starts:** **the D1 + D2 → D3 chain is now closed** — the document layer's
+headline capability (stored baseline → section↔code edges → staleness propagation with a delta back
+to the accountable persona) is built end to end. Next `agent-context` work is **D4** (whole-baseline
+release snapshots) or **D5** (greenfield vision section), both **Mode A**. Inherit pytest baseline
+**272**. Nothing committed (K8); `data/agent_monitoring.db` shows modified in the tree — tests use a
+`tmp_path` DB, not touched by this session.
