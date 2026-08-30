@@ -34,3 +34,8 @@ vscode_extension/*.vsix
 # Claude Code — personal per-project overrides (absolute paths, local permissions).
 # A shared .claude/settings.json stays committable.
 .claude/settings.local.json
+
+# Python build artifacts (were committed by mistake; poisoned the v0.6.0 wheel — phase-b/16 tasks/03)
+build/
+*.egg-info/
+dist/
