@@ -29,7 +29,7 @@ Do not conflate these — they produce different artifacts in different places:
 
 | Concept | Entry point | What is produced | Where it lives |
 |---------|-------------|------------------|--------------|
-| **Repo onboarding** | `agent-cli deploy --repo-url` | `codebase-map.json`, product constitution, CI workflow, demo branch | **Customer repo** (knowledge + Model A trigger) |
+| **Repo onboarding** | `agent-cli onboard-repo --repo-url` | `codebase-map.json`, product constitution | **Customer repo** (knowledge + Model A trigger) |
 | **Agent runtime** | Serverless deploy (Model B) or customer CI (Model A) | Python package + env config + tenant routing | **Customer CI** or **vendor cloud** |
 
 Repo onboarding prepares **knowledge artifacts** agents need. Runtime deployment packages **executable agents** that consume those artifacts.

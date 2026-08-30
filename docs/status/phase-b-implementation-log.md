@@ -5,28 +5,29 @@
 
 ### Entry index — newest first
 
-18 entries, 1570 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+19 entries, 1715 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-08-30 | [phase-b/16 (unit R2) tasks/03 — release + install half done; v0.6.0 shipped](#2026-08-30-phase-b16-unit-r2-tasks03-release-install-half-done-v060-shipped) | 1506–1601 |
-| 2026-08-30 | [phase-b/17 (unit S6) tasks/01 + tasks/02 + tasks/03 — **UNIT S6 COMPLETE**](#2026-08-30-phase-b17-unit-s6-tasks01-tasks02-tasks03-unit-s6-complete) | 1377–1505 |
-| 2026-08-30 | [phase-b/16 (unit R2) tasks/01 + tasks/02 done; tasks/03 partial](#2026-08-30-phase-b16-unit-r2-tasks01-tasks02-done-tasks03-partial) | 1307–1376 |
-| 2026-08-30 | [phase-b/15 (unit S3) tasks/01 + tasks/02 — **UNIT S3 COMPLETE**](#2026-08-30-phase-b15-unit-s3-tasks01-tasks02-unit-s3-complete) | 1217–1306 |
-| 2026-08-29 | [phase-b/11 (unit P6) task 03 (surfaces) — all Steps done; **unit P6 complete**](#2026-08-29-phase-b11-unit-p6-task-03-surfaces-all-steps-done-unit-p6-complete) | 1156–1216 |
-| 2026-08-29 | [phase-b/11 (unit P6) task 02 (capture at the engines) — all Steps done (new tests skipped per K7](#2026-08-29-phase-b11-unit-p6-task-02-capture-at-the-engines-all-steps-done-new-tests-skipped-per-k7) | 1095–1155 |
-| 2026-08-29 | [phase-b/11 (unit P6) task 01 (schema + record plumbing) — all Steps done (tests skipped per K7)](#2026-08-29-phase-b11-unit-p6-task-01-schema-record-plumbing-all-steps-done-tests-skipped-per-k7) | 1000–1094 |
-| 2026-08-29 | [phase-b/14 task 01 (`assigned_to` column, write path, read filter) — all Steps done](#2026-08-29-phase-b14-task-01-assignedto-column-write-path-read-filter-all-steps-done) | 896–999 |
-| 2026-08-29 | [phase-b/10 task 03 (`/me` role field + minimal SPA gating) — Steps 1–5 done · **SPEC COMPLETE (u](#2026-08-29-phase-b10-task-03-me-role-field-minimal-spa-gating-steps-1-5-done-spec-complete-unit-s1) | 812–895 |
-| 2026-08-29 | [phase-b/10 task 02 (enforce admin on config routes) — Steps 1–6 done](#2026-08-29-phase-b10-task-02-enforce-admin-on-config-routes-steps-1-6-done) | 737–811 |
-| 2026-08-29 | [phase-b/10 task 01 (role column, migration, backfill, helpers) — Steps 1–5, 7 done](#2026-08-29-phase-b10-task-01-role-column-migration-backfill-helpers-steps-1-5-7-done) | 655–736 |
-| 2026-08-29 | [phase-b/13 task 03 (Wire the Native Skills) — Steps 1–7 done; **spec complete**](#2026-08-29-phase-b13-task-03-wire-the-native-skills-steps-1-7-done-spec-complete) | 553–654 |
-| 2026-08-29 | [phase-b/13 task 02 (`agent-cli report-run` + Local Spool) — Steps 1–9 done](#2026-08-29-phase-b13-task-02-agent-cli-report-run-local-spool-steps-1-9-done) | 443–552 |
-| 2026-08-29 | [phase-b/13 task 01 (Run Ingest Endpoint `POST /api/runs`) — Steps 1–7 done](#2026-08-29-phase-b13-task-01-run-ingest-endpoint-post-apiruns-steps-1-7-done) | 359–442 |
-| 2026-08-29 | [phase-b/12 task 03 (Live Cutover of app.vyomgrid.com) — Steps 10–12 done · P1 COMPLETE](#2026-08-29-phase-b12-task-03-live-cutover-of-appvyomgridcom-steps-10-12-done-p1-complete) | 263–358 |
-| 2026-08-29 | [phase-b/12 — decision only: `tenant_id="local"` history backfill (no code)](#2026-08-29-phase-b12-decision-only-tenantidlocal-history-backfill-no-code) | 244–262 |
-| 2026-08-29 | [phase-b/12 task 02 (Auth0 Tenant & OIDC Wiring) — Steps 7–9 done](#2026-08-29-phase-b12-task-02-auth0-tenant-oidc-wiring-steps-7-9-done) | 148–243 |
-| 2026-08-29 | [phase-b/12 task 01 (Delete the `local` Auth Mode) — Steps 1–6 done](#2026-08-29-phase-b12-task-01-delete-the-local-auth-mode-steps-1-6-done) | 40–147 |
+| 2026-08-30 | [phase-b/18 (unit R4) tasks/01 + tasks/02 — deploy deleted, projector relocated, refs repointed](#2026-08-30-phase-b18-unit-r4-tasks01-tasks02-deploy-deleted-projector-relocated-refs-repointed) | 1606–1747 |
+| 2026-08-30 | [phase-b/16 (unit R2) tasks/03 — release + install half done; v0.6.0 shipped](#2026-08-30-phase-b16-unit-r2-tasks03-release-install-half-done-v060-shipped) | 1507–1605 |
+| 2026-08-30 | [phase-b/17 (unit S6) tasks/01 + tasks/02 + tasks/03 — **UNIT S6 COMPLETE**](#2026-08-30-phase-b17-unit-s6-tasks01-tasks02-tasks03-unit-s6-complete) | 1378–1506 |
+| 2026-08-30 | [phase-b/16 (unit R2) tasks/01 + tasks/02 done; tasks/03 partial](#2026-08-30-phase-b16-unit-r2-tasks01-tasks02-done-tasks03-partial) | 1308–1377 |
+| 2026-08-30 | [phase-b/15 (unit S3) tasks/01 + tasks/02 — **UNIT S3 COMPLETE**](#2026-08-30-phase-b15-unit-s3-tasks01-tasks02-unit-s3-complete) | 1218–1307 |
+| 2026-08-29 | [phase-b/11 (unit P6) task 03 (surfaces) — all Steps done; **unit P6 complete**](#2026-08-29-phase-b11-unit-p6-task-03-surfaces-all-steps-done-unit-p6-complete) | 1157–1217 |
+| 2026-08-29 | [phase-b/11 (unit P6) task 02 (capture at the engines) — all Steps done (new tests skipped per K7](#2026-08-29-phase-b11-unit-p6-task-02-capture-at-the-engines-all-steps-done-new-tests-skipped-per-k7) | 1096–1156 |
+| 2026-08-29 | [phase-b/11 (unit P6) task 01 (schema + record plumbing) — all Steps done (tests skipped per K7)](#2026-08-29-phase-b11-unit-p6-task-01-schema-record-plumbing-all-steps-done-tests-skipped-per-k7) | 1001–1095 |
+| 2026-08-29 | [phase-b/14 task 01 (`assigned_to` column, write path, read filter) — all Steps done](#2026-08-29-phase-b14-task-01-assignedto-column-write-path-read-filter-all-steps-done) | 897–1000 |
+| 2026-08-29 | [phase-b/10 task 03 (`/me` role field + minimal SPA gating) — Steps 1–5 done · **SPEC COMPLETE (u](#2026-08-29-phase-b10-task-03-me-role-field-minimal-spa-gating-steps-1-5-done-spec-complete-unit-s1) | 813–896 |
+| 2026-08-29 | [phase-b/10 task 02 (enforce admin on config routes) — Steps 1–6 done](#2026-08-29-phase-b10-task-02-enforce-admin-on-config-routes-steps-1-6-done) | 738–812 |
+| 2026-08-29 | [phase-b/10 task 01 (role column, migration, backfill, helpers) — Steps 1–5, 7 done](#2026-08-29-phase-b10-task-01-role-column-migration-backfill-helpers-steps-1-5-7-done) | 656–737 |
+| 2026-08-29 | [phase-b/13 task 03 (Wire the Native Skills) — Steps 1–7 done; **spec complete**](#2026-08-29-phase-b13-task-03-wire-the-native-skills-steps-1-7-done-spec-complete) | 554–655 |
+| 2026-08-29 | [phase-b/13 task 02 (`agent-cli report-run` + Local Spool) — Steps 1–9 done](#2026-08-29-phase-b13-task-02-agent-cli-report-run-local-spool-steps-1-9-done) | 444–553 |
+| 2026-08-29 | [phase-b/13 task 01 (Run Ingest Endpoint `POST /api/runs`) — Steps 1–7 done](#2026-08-29-phase-b13-task-01-run-ingest-endpoint-post-apiruns-steps-1-7-done) | 360–443 |
+| 2026-08-29 | [phase-b/12 task 03 (Live Cutover of app.vyomgrid.com) — Steps 10–12 done · P1 COMPLETE](#2026-08-29-phase-b12-task-03-live-cutover-of-appvyomgridcom-steps-10-12-done-p1-complete) | 264–359 |
+| 2026-08-29 | [phase-b/12 — decision only: `tenant_id="local"` history backfill (no code)](#2026-08-29-phase-b12-decision-only-tenantidlocal-history-backfill-no-code) | 245–263 |
+| 2026-08-29 | [phase-b/12 task 02 (Auth0 Tenant & OIDC Wiring) — Steps 7–9 done](#2026-08-29-phase-b12-task-02-auth0-tenant-oidc-wiring-steps-7-9-done) | 149–244 |
+| 2026-08-29 | [phase-b/12 task 01 (Delete the `local` Auth Mode) — Steps 1–6 done](#2026-08-29-phase-b12-task-01-delete-the-local-auth-mode-steps-1-6-done) | 41–148 |
 
 <!-- END GENERATED: log-index -->
 
@@ -1599,3 +1600,148 @@ onboards a repo with `agent-cli onboard-repo` (clone + index + `product-rules.md
 mutation); decide what happens to the eShop guinea-pig / eval-harness dependency on a victim branch —
 then a small spec with tasks. That spec's clean-container skill-run closes unit R2. **Do not fold
 those decisions into another session's work.**
+
+---
+
+## 2026-08-30 — phase-b/18 (unit R4) tasks/01 + tasks/02 — deploy deleted, projector relocated, refs repointed
+
+**Spec:** phase-b/18 — Onboarding is Job A Only. **Task files:** `tasks/01` (all Steps 1–9),
+`tasks/02` (all Steps 1–6). **Mode B.** `tasks/03` (container run + locked-pair release) NOT
+started — needs a clean Docker container, a throwaway public repo + reachable backend, and three
+K8-gated approvals (version-bump commit, tag+push, marketplace push); split into its own session.
+
+### Test baseline
+`uv sync --extra dev --extra monitoring && uv run pytest` → **152 passed** before first edit
+(matches spec §Start here). After tasks 01+02: **152 passed** (no test imports `DeploymentAgent`;
+no logic change in task 02). `claude plugin validate --strict claude_plugin/` → exit 0.
+`scripts/spec_status_rollup.py --check` → "spec status consistent across 57 specs".
+
+### Task 01 — blast-radius grep (Step 1)
+```
+agent_core/cli.py:23  from agent_core.agents.deployment import DeploymentAgent
+agent_core/cli.py:181 def cmd_deploy(...)
+agent_core/cli.py:183   agent = DeploymentAgent()
+agent_core/cli.py:2532  deploy_parser.set_defaults(func=cmd_deploy)
+agent_core/agents/deployment.py:12  class DeploymentAgent
+agent_core/agents/onboarding.py:24,28-29  docstring mention + _generate_map shell-out
+scripts/bootstrap_repo.py:168  shell-out to the projector script
+```
+No test hits. No `agent_monitoring/` hits.
+
+### Task 01 — what was done (Steps 2–9)
+- **Step 2 — projector relocated (not copied):** new `agent_core/context/codebase_map_project.py`
+  holds the full projector body (`is_mappable`, `GeneratorError`, `resolve_binary`, `run_tool`,
+  `server_running`, `find_project`, `rows`, `build_map`, `main`, constants) + a new in-process
+  entry point `generate_map_file(repo_path, output_path, root="src", *, binary=None,
+  home_override=None, mode="fast", reindex=False) -> Path` (raises `GeneratorError`). Module
+  docstring relative path fixed (`../docs/decisions/...` → `docs/decisions/...`).
+  `scripts/codebase_memory_to_codebase_map.py` is now a **10-line shim** importing `main` from the
+  new module; `python scripts/codebase_memory_to_codebase_map.py --help` still works.
+  `grep -rc "def build_map"` → exactly 1 (in `agent_core/context/codebase_map_project.py`).
+- **Step 3 — `RepoOnboarder._generate_map`** now calls `codebase_map_project.generate_map_file(...)`
+  in-process; `GeneratorError` → `RepoOnboarderError`. `META_REPO_ROOT` and `import sys` removed
+  from `onboarding.py` (unused after the change). Class docstring updated.
+- **Step 4 — `scripts/bootstrap_repo.py::generate_codebase_map`** now calls `generate_map_file(...)`
+  in-process (imports `codebase_map_project` at module top). `git diff` touches only the module
+  docstring, the new import, and this one call site (Review Note 3 respected).
+- **Step 5 — `agent-cli deploy` deleted:** `from agent_core.agents.deployment import DeploymentAgent`
+  (line 23), `cmd_deploy`, the `deploy` subparser block, and the epilog `deploy` line all removed
+  from `cli.py`; **`agent_core/agents/deployment.py` deleted**. Epilog now lists
+  `onboard-repo — onboard a connected org's repo from a GitHub URL`.
+  `grep -rn "cmd_deploy\|DeploymentAgent" agent_core/` → nothing (one leftover docstring mention in
+  `onboarding.py` also reworded).
+- **Step 6 — hint strings repointed:** `cmd_review` fallback, `cmd_doctor` (×2) — all now say
+  `agent-cli onboard-repo`. `grep -n "agent-cli deploy" agent_core/cli.py` → nothing.
+- **Step 7 — sandbox relabelled:** `scripts/bootstrap_repo.py` docstring now states "Internal
+  dev-sandbox script ONLY — not an onboarding path, not packaged, not customer-facing" (ADR 0056 §2);
+  `docs/roadmap/phase-0-dev-sandbox.md` updated — `agent-cli deploy` removed, sandbox is
+  `python scripts/bootstrap_repo.py <repo-url>` invoked directly.
+- **Step 8 — no-checkout proof (LOCAL, VERIFIED):** `uv build --wheel` → `agent_platform-0.6.0`;
+  fresh `python -m venv`, `pip install *.whl`; from `/tmp` (no repo on `sys.path`):
+  `agent-cli --help` → **no `deploy`**; `agent-cli onboard-repo --repo-url
+  https://github.com/benjaminp/six --scan-root .` → **exit 0**, printed the map summary JSON
+  (`files 6, edges 3, endpoints 0, entities 23`). This is the exact step `agent-cli deploy` failed
+  on in R2 `tasks/03` (`scripts/` not in the wheel) — now fixed by the relocation. `pyproject.toml`
+  `[tool.setuptools.packages.find]` unchanged (`agent_core*`/`agent_monitoring*`/`agent_human*`).
+- **Step 9 — suite:** 152 passed.
+
+### Task 02 — what was done
+`agent-cli deploy` live-instruction references rewritten to `agent-cli onboard-repo` (or the
+onboard endpoint):
+- **SKILL.md:** `product-understanding` (`description:` frontmatter + body + fallback hint;
+  also repointed `scripts/codebase_memory_to_codebase_map.py` → `agent_core/context/codebase_map_project.py`
+  in its body), `change-impact`, `feature-planning`.
+- **READMEs:** root `README.md` (×3), `claude_plugin/README.md` (×2), `github_action/README.md`
+  (also dropped the `dotnet/eShop` example URL), `vscode_extension/README.md`.
+  `cloud_deployment/README.md` — checked, has **no** `deploy` onboarding line (its `deploy` hits
+  are all `gcloud functions deploy` etc.), left as-is.
+- **Vision / product docs:** `docs/vision/objective.md` L32 (dropped "CI workflow, demo branch"
+  from the customer-repo row), `docs/constitution/product/README.md` L33,
+  `docs/constitution/product/product-rules.md` P-01 + the `scripts/` layout row (relabelled
+  `bootstrap_repo.py` dev-sandbox, noted the projector shim + relocation),
+  `docs/constitution/product/skills-handbook.md` S7.
+- **Roadmap:** `docs/roadmap/phase-0-bootstrapping-flows.md` (Entry 2 retirement note + command
+  refs), `docs/roadmap/phase-0-dev-sandbox.md` (task 01).
+- **specs/README.md** row 01 + the matching **phase-0/01 spec-plan Status line** (rollup `--check`
+  passes) + phase-0/01's retrospective table rows 3 and the Note.
+
+`map/` reconciled:
+- **`01-feature-map.md`** — F7 rewritten in place: "Dev sandbox: guinea-pig repo setup ✅ (not
+  customer-facing)", invoked by `python scripts/bootstrap_repo.py <url>`, core `bootstrap_repo.py`,
+  uses `codebase_map_project.generate_map_file` in-process, note = dev-sandbox only / ADR 0056 §2 /
+  D1+D2 now dev-sandbox-scoped. F7b's "Uses" + "Note" updated (projector is in-process, no
+  `agent-cli deploy` cross-ref).
+- **`05-surface-map.md`** — `deploy` CLI row + its ⚠️ warning row **deleted**, replaced with an
+  `onboard-repo` row (`cmd_onboard_repo → RepoOnboarder → codebase_map_project`). §7: added a
+  header paragraph stating both D1 and D2 are now dev-sandbox-scoped (code unchanged, findings
+  stand, no longer a shipped surface); D1 body reworded ("the dev-sandbox pipeline" not
+  "`agent-cli deploy`"). Skill-helper table: `product-understanding` dependency `agent-cli deploy`
+  → `agent-cli onboard-repo`. `agent-cli doctor` row already present (from R2).
+- **`02-module-graph.md`** — new edge-table row for `agent_core/context/codebase_map_project.py`
+  (leaf projector, imported by `agents/onboarding` + `scripts/bootstrap_repo.py`);
+  `scripts/bootstrap_repo.py` row updated (imports `codebase_map_project` in-process, dev-sandbox
+  label, D1 dev-sandbox-scoped); `agent_core/agents/*.py` "May import" row adds
+  `context/codebase_map_project.py` (onboarding.py only).
+- **`03-runtime-flows.md`** — checked, does **not** mention `agent-cli deploy`; left untouched.
+- **`04-data-contracts.md`** §6, `docs/architecture/06-runtime-view.md`,
+  `docs/architecture/blocks/product-understanding.md`, `knowledge-architecture.md` — the
+  `scripts/codebase_memory_to_codebase_map.py` producer reference annotated with the new module
+  location + "CLI shim" (docs_sync hook named these).
+
+### Remaining `agent-cli deploy` string hits (all intentional, not live instructions)
+- `docs/status/` + `docs/decisions/` ledgers — append-only, left as written.
+- `docs/constitution/specs/README.md` row 16 (R2) — task 03 rewrites it with the release.
+- `docs/constitution/specs/phase-0/*` (`implementation-status.md`, `03-product-constitution`,
+  `04-victim-branch`) and `phase-d/06` spec-plan + `tasks/01` — **review-baseline specs**
+  (CLAUDE.md §2.4): retrospective design records that deliberately contrast `agent-cli deploy`
+  vs `onboard-repo`; rewriting them would damage the record. Left as-is, same as the ledgers.
+- The F7 / phase-0/01 / phase-0-bootstrapping-flows retirement notes name the string to say it
+  was deleted — descriptive, not an instruction.
+- `docs/roadmap/unit-catalog.md` R4/R2 sections — task 03 collapses these to the built-units table.
+
+### Files touched
+New: `agent_core/context/codebase_map_project.py`. Deleted: `agent_core/agents/deployment.py`.
+Modified: `agent_core/cli.py`, `agent_core/agents/onboarding.py`,
+`scripts/codebase_memory_to_codebase_map.py`, `scripts/bootstrap_repo.py`,
+`docs/roadmap/phase-0-dev-sandbox.md`, `docs/roadmap/phase-0-bootstrapping-flows.md`,
+`README.md`, `claude_plugin/README.md`, `github_action/README.md`, `vscode_extension/README.md`,
+`claude_plugin/skills/{product-understanding,change-impact,feature-planning}/SKILL.md`,
+`docs/vision/objective.md`, `docs/constitution/product/{README.md,product-rules.md,skills-handbook.md,knowledge-architecture.md}`,
+`docs/constitution/product/map/{01-feature-map.md,05-surface-map.md,02-module-graph.md,04-data-contracts.md}`,
+`docs/architecture/06-runtime-view.md`, `docs/architecture/blocks/product-understanding.md`,
+`docs/constitution/specs/README.md`, `docs/constitution/specs/phase-0/01-guinea-pig-repo/spec-plan.md`.
+
+### Not verified this session
+- The clean-**container** no-checkout run (task 03 criterion 6/8) — only the local fresh-venv
+  equivalent was run. Task 03 does the container.
+- One `change-impact` run reaching `GET /api/runs` (task 03).
+- Locked-pair release, marketplace repoint, both Status-line flips (task 03).
+
+### Where the next session starts
+`phase-b/18` `tasks/03` (Mode B) — clean container + locked-pair release. Baseline **152**.
+Needs from the user: a throwaway public repo URL + `--scan-root`; a reachable `agent-cli serve`
+(or accept the ADR 0044 spool path); and the target version `<V>` for the locked-pair bump
+(`plugin.json` / `pyproject.toml` / `agent_core.__version__` are all `0.6.0`, latest tag `v0.6.0`).
+K8: the version-bump commit, the tag+push, and the marketplace-repo push each need explicit
+approval, one at a time. `tasks/03` flips **both** phase-b/16 (R2) and phase-b/18 (R4) Status
+lines and reconciles `unit-catalog.md`.

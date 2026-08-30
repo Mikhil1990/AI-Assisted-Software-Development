@@ -1,15 +1,15 @@
 ---
 name: product-understanding
-description: "Use when you need scoped architectural context (dependency graph + product rules) for a set of changed files in a repo onboarded via agent-cli deploy — e.g. before reviewing a diff, or when another skill (change-impact) needs this context as an input. Requires codebase-map.json and constitution/product/product-rules.md to already exist in the target repo."
+description: "Use when you need scoped architectural context (dependency graph + product rules) for a set of changed files in a repo onboarded via agent-cli onboard-repo — e.g. before reviewing a diff, or when another skill (change-impact) needs this context as an input. Requires codebase-map.json and constitution/product/product-rules.md to already exist in the target repo."
 disable-model-invocation: false
 ---
 
 # Product Understanding
 
 Resolves scoped architectural metadata and product rules for a set of modified files in
-a repo that has already been onboarded (`agent-cli deploy --repo-url ...` — produces
+a repo that has already been onboarded (`agent-cli onboard-repo --repo-url ...` — produces
 `codebase-map.json`, generated from the codebase-memory-mcp graph by
-`scripts/codebase_memory_to_codebase_map.py` — ADR 0010 — and
+`agent_core/context/codebase_map_project.py` — ADR 0010 — and
 `constitution/product/product-rules.md`).
 
 This skill wraps `agent_core/agents/product_understanding.py` directly — no LLM call, no
@@ -68,7 +68,7 @@ Optional overrides if the map/rules files aren't in their default locations:
 If `codebase-map.json` or `product-rules.md` don't exist at the default paths
 (`<repo-path>/codebase-map.json`, `<repo-path>/constitution/product/product-rules.md`),
 the script will raise a file-not-found error. Tell the user to run
-`uv run agent-cli deploy --repo-url <url>` first, or pass `--map-path`/`--rules-path`
+`uv run agent-cli onboard-repo --repo-url <url>` first, or pass `--map-path`/`--rules-path`
 explicitly if the artifacts live elsewhere.
 
 ## Output

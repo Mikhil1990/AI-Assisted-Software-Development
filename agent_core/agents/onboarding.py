@@ -2,14 +2,13 @@ import json
 import logging
 import shutil
 import subprocess
-import sys
 import tempfile
 from pathlib import Path
 from typing import Any, Callable, Dict, Optional
 
-logger = logging.getLogger(__name__)
+from agent_core.context import codebase_map_project
 
-META_REPO_ROOT = Path(__file__).resolve().parent.parent.parent
+logger = logging.getLogger(__name__)
 
 ProgressCallback = Callable[[str, str, Dict[str, Any]], None]
 
@@ -21,12 +20,13 @@ class RepoOnboarderError(RuntimeError):
 class RepoOnboarder:
     """Ephemeral repo onboarding — phase-d/06 D1/D2.
 
-    Unlike `DeploymentAgent` (Phase 0's guinea-pig test-fixture pipeline: forks to the
-    operator's own GitHub account, injects a synthetic breaking change, hardcodes a
-    developer's git identity), this clones plainly, indexes against an isolated
+    Unlike Phase 0's `scripts/bootstrap_repo.py` dev sandbox (forks to the operator's own
+    GitHub account, injects a synthetic breaking change, hardcodes a developer's git
+    identity), this clones plainly, indexes against an isolated
     `codebase-memory-mcp` storage root, and deletes both — no fork, no durable copy, no
-    fixture data. It calls the same map-generation script `DeploymentAgent`'s pipeline
-    uses (`scripts/codebase_memory_to_codebase_map.py`), not a second implementation.
+    fixture data. It builds the map in-process via
+    `agent_core.context.codebase_map_project` (ADR 0056 §5 — no subprocess into a
+    `scripts/` path, so it runs from a no-checkout install).
     """
 
     def run(
@@ -123,23 +123,15 @@ class RepoOnboarder:
 
     def _generate_map(self, clone_dir: Path, scan_root: str, home_override: Path) -> Path:
         output_map_path = clone_dir / "codebase-map.json"
-        cmd = [
-            sys.executable,
-            str(META_REPO_ROOT / "scripts" / "codebase_memory_to_codebase_map.py"),
-            str(clone_dir),
-            "-o",
-            str(output_map_path),
-            "--root",
-            scan_root,
-            "--home-override",
-            str(home_override),
-        ]
-        result = subprocess.run(cmd, cwd=str(META_REPO_ROOT), capture_output=True, text=True)
-        if result.returncode != 0:
-            raise RepoOnboarderError(
-                f"Failed to generate codebase-map.json: {result.stderr or result.stdout}"
+        try:
+            codebase_map_project.generate_map_file(
+                clone_dir,
+                output_map_path,
+                root=scan_root,
+                home_override=str(home_override),
             )
-        logger.info(result.stdout.strip())
+        except codebase_map_project.GeneratorError as exc:
+            raise RepoOnboarderError(f"Failed to generate codebase-map.json: {exc}") from exc
         return output_map_path
 
     def _build_docs_bridge(self, clone_dir: Path) -> Dict[str, int]:

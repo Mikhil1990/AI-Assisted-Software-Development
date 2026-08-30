@@ -10,8 +10,7 @@ reaches, so a surface question never needs a grep.
 | Subcommand | Handler | LLM? | Writes | Used by |
 |---|---|---|---|---|
 | `review` | `cmd_review` | ✅ | report file | offline PR review |
-| `deploy` | `cmd_deploy` → `DeploymentAgent` → `scripts/bootstrap_repo.py` | ⚠️ yes, but **outside the seam** (see §7) | target repo: `codebase-map.json`, `constitution/product/product-rules.md` | F7 onboarding (guinea-pig only) |
-| | **⚠️ `deploy` cannot run from a no-checkout `pip install` — `scripts/` is not in the wheel (`packages.find` = `agent_core*`/`agent_monitoring*`/`agent_human*`). It also forks + injects a synthetic breaking change + a CI file (eShop guinea-pig scaffolding). The connected-org onboarding surface is `onboard-repo` / `POST .../onboard` (clone + index + `product-rules.md`, no fork). Retiring the `deploy` demo scaffolding and routing onboarding through Job A only is a pending unit — needs an ADR (phase-b/16 task 03, 2026-08-30).** | | | |
+| `onboard-repo` | `cmd_onboard_repo` → `RepoOnboarder` → `agent_core/context/codebase_map_project.py` | ⚠️ optional baseline-derive step only (input-gated `BaselineDeriver`) | target repo: `codebase-map.json`; no durable server-side copy | connected-org onboarding (F7b), `POST /api/orgs/{id}/repos/{repo_id}/onboard` |
 | `impact` | `cmd_impact` | ✅ | report file, `runs` + JSONL | CI, skill `change-impact`/`incident-learning` |
 | `correct` | `cmd_correct` | ✅ | branch/PR or `approvals` row | skill `code-correction` |
 | `plan` | `cmd_plan` | ✅ | spec plan + task file | skill `feature-planning` |
@@ -230,7 +229,7 @@ unbuilt.
 
 | Skill | Deterministic helper it calls | Reasoning done by | Extra scripts |
 |---|---|---|---|
-| `product-understanding` | `agent-cli deploy`, `sync-docs` | the session | `scripts/run_pu.py` |
+| `product-understanding` | `agent-cli onboard-repo`, `sync-docs` | the session | `scripts/run_pu.py` |
 | `incident-learning` | `agent-cli impact`, **`report-run`** | the session | `scripts/run_incident_learning.py` |
 | `change-impact` | **`agent-cli context`**, **`report-run`** | the session | — |
 | `code-correction` | **`agent-cli context`**, **`apply-patch`**, **`report-run`** | the session | — |
@@ -312,13 +311,20 @@ property the seams exist to protect.
 
 Recorded here rather than silently tolerated. Neither is fixed — both are findings.
 
+**Both D1 and D2 are now dev-sandbox-scoped.** They live in `scripts/bootstrap_repo.py`,
+which since [ADR 0056](../../../decisions/0056-onboarding-is-job-a-only-the-deploy-demo-scaffolding-is-retired.md)
+is an internal dev-sandbox script only — not a customer-reachable surface (the `agent-cli
+deploy` subcommand that exposed it was deleted). The code is unchanged, so the findings
+stand; they no longer describe a shipped onboarding path. The connected-org path
+(`agent-cli onboard-repo` → `RepoOnboarder`) is not affected by either.
+
 **D1 — `scripts/bootstrap_repo.py` bypasses the `LLMClient` seam.** It defines its own
 `load_llm_config()` (Fireworks-only, reading `config/local.json` / env directly) and calls
 `requests.post(config["api_url"], …)` inline, instead of going through
-`cli_config.load_config` → `build_llm_client` → `LLMClient`. Consequence: `agent-cli deploy` does
-**not** honor `AGENT_LLM_PROVIDER`, per-agent overrides, or the Claude Agent SDK client — the
-config-only-swap property ([ADR 0005](../../../decisions/0005-llmclient-protocol-as-model-agnostic-seam.md)) does not hold on the onboarding path. Every other LLM
-call in the repo does respect it.
+`cli_config.load_config` → `build_llm_client` → `LLMClient`. Consequence: the dev-sandbox
+pipeline does **not** honor `AGENT_LLM_PROVIDER`, per-agent overrides, or the Claude Agent
+SDK client — the config-only-swap property ([ADR 0005](../../../decisions/0005-llmclient-protocol-as-model-agnostic-seam.md)) does not hold on that
+script. Every other LLM call in the repo does respect it.
 
 **D2 — a stale path in `bootstrap_repo.py::…_product_rules`.** The eShop shortcut looks for
 `META_REPO_ROOT / "specs" / "phase-0" / "03-product-constitution" / "templates" /

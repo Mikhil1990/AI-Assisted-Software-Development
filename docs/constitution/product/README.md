@@ -30,7 +30,7 @@ changes whenever a surface, contract, or module edge does.
 ## Scope
 
 Governs **this** repository (the agent platform). An onboarded target repo gets its own
-`constitution/product/product-rules.md`, written by `agent-cli deploy` from the same discovery
+`constitution/product/product-rules.md`, written by `agent-cli onboard-repo` from the same discovery
 method — see [skills-handbook.md](skills-handbook.md) §S7 and
 [spec 03](../specs/phase-0/03-product-constitution/spec-plan.md).
 

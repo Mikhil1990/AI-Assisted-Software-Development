@@ -491,7 +491,7 @@ write is a secondary index and a SQL failure is logged and swallowed
 
 ## 6. `codebase-map.json`
 
-Produced by `scripts/codebase_memory_to_codebase_map.py` from the `codebase-memory-mcp` graph;
+Produced by `agent_core/context/codebase_map_project.py` from the `codebase-memory-mcp` graph (CLI shim: `scripts/codebase_memory_to_codebase_map.py`);
 consumed by `agent_core/context/codebase_map.py`.
 
 **`--home-override <dir>`** (phase-d/06 D2): runs the `codebase-memory-mcp` subprocess with `HOME`

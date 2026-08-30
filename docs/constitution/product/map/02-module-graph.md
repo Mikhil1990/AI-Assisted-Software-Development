@@ -31,7 +31,7 @@ agent, is a cycle and a design error.
 
 | From | May import | Must not import |
 |---|---|---|
-| `agent_core/agents/*.py` | `agents/base.py`, `context/context_bus.py`, `models/client.py`, `context/codebase_map.py`, `sandbox.py`, `integrations/github_pr.py`, `orchestrator.RepoLock` | `cli.py`, `cli_config.py`, `agent_monitoring/*`, any concrete LLM client |
+| `agent_core/agents/*.py` | `agents/base.py`, `context/context_bus.py`, `models/client.py`, `context/codebase_map.py`, `context/codebase_map_project.py` (`agents/onboarding.py` only — in-process map generation, ADR 0056 §5), `sandbox.py`, `integrations/github_pr.py`, `orchestrator.RepoLock` | `cli.py`, `cli_config.py`, `agent_monitoring/*`, any concrete LLM client |
 | `agent_core/agents/registry.py` | `cli_config.load_config` (D5, phase-d/02 — read-only model/provider display; not agent execution) | `cli.py`, `agent_monitoring/*`, any concrete LLM client. **Deliberate exception to the row above**: this module is a derived inventory of the `agents/` package, not an agent itself (extends nothing, runs no LLM call) |
 | `agent_core/agents/base.py` | `context/context_bus.py`, `models/client.py` | everything else |
 | `agent_core/agents/audit.py` | `agents/base.py`, `context/context_bus.py`, `models/client.py` | `cli.py`, `agent_monitoring/*`, `agent_core/audit.py` — the LLM narration pass (Phase 4 spec 01 task 02, 2026-08-25); reads only `context.audit_findings` off the bus, never `agent_core/audit.py` or `CodebaseMap` directly, same separation `change_impact.py` keeps from `product_understanding.py` |
@@ -57,7 +57,8 @@ agent, is a cycle and a design error.
 | `cloud_deployment/agent_serverless/adapters/*` | `GitHubWebhookHandler`, and — **lazily, inside `handle_request`** — `agent_core.orchestrator.enqueue_job` (ADR 0026: enqueues `impact-pr`, no longer imports `agent_core.pipeline` directly — that pipeline logic moved to `agent_core.pipeline::run_model_b_pr_pipeline`, called by `agent_core/cli.py::cmd_impact_pr` instead) | another adapter's provider-specific code |
 | `scripts/hooks/*` | stdlib + `agent_core.context.docs_bridge` | agents, monitoring |
 | `scripts/spec_status_rollup.py` | stdlib only — deliberately imports nothing from the repo, so the Stop hook cannot be broken by an unrelated import error | everything; it is a docs generator and must never be wired into `pytest` |
-| `scripts/bootstrap_repo.py` | `agent_core.context.codebase_map`, git/subprocess | **should** import `cli_config` for LLM access — today it does not (deviation D1, [05-surface-map.md](05-surface-map.md) §7) |
+| `agent_core/context/codebase_map_project.py` | stdlib + `subprocess` (shells to the `codebase-memory-mcp` binary only) | any agent, `cli.py`, `cli_config.py`, `agent_monitoring/*` — a leaf projector (graph → `codebase-map.json`). Relocated from `scripts/` per ADR 0056 §5 so `agent-cli onboard-repo` runs from a no-checkout install. Imported by `agent_core.agents.onboarding` and `scripts/bootstrap_repo.py`; `scripts/codebase_memory_to_codebase_map.py` is a thin CLI shim over its `main()` |
+| `scripts/bootstrap_repo.py` | `agent_core.context.codebase_map_project` (in-process map generation), git/subprocess | **should** import `cli_config` for LLM access — today it does not (deviation D1, now dev-sandbox-scoped, [05-surface-map.md](05-surface-map.md) §7). Internal dev sandbox only — not packaged, not a customer onboarding path (ADR 0056 §2) |
 
 ---
 

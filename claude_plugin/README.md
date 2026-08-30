@@ -49,7 +49,7 @@ The plugin is distributed through a **private, org-scoped marketplace**
 you do **not** need a checkout of this monorepo. A working install needs:
 
 1. **Python ≥ 3.10 with [`uv`](https://docs.astral.sh/uv/)** on `PATH`.
-2. **`codebase-memory-mcp`** on `PATH` — the codebase-graph engine that `agent-cli deploy`
+2. **`codebase-memory-mcp`** on `PATH` — the codebase-graph engine that `agent-cli onboard-repo`
    and the native context commands read. Installed separately (not bundled).
 3. **A hosted-platform account.** Native skill runs report to the hosted backend
    ([ADR 0044](../docs/decisions/0044-native-skill-runs-report-through-an-authenticated-ingest-endpoint.md)),
@@ -73,7 +73,7 @@ you do **not** need a checkout of this monorepo. A working install needs:
    claude plugin marketplace add Mikhil1990/sdlc-agent-loop-marketplace
    claude plugin install sdlc-agent-loop@sdlc-agent-loop-marketplace
    ```
-6. **The target repo onboarded** via `agent-cli deploy --repo-url <url>` (produces
+6. **The target repo onboarded** via `agent-cli onboard-repo --repo-url <url>` (produces
    `codebase-map.json` and `constitution/product/product-rules.md`) — required by all six
    skills.
 

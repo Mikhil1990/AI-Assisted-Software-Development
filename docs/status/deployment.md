@@ -5,19 +5,22 @@
 
 ### Entry index — newest first
 
-9 entries, 227 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+12 entries, 324 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-08-30 | [Unit R2 (phase-b/16) task 03: **v0.6.0 released**; onboard half split to a new unit](#2026-08-30-unit-r2-phase-b16-task-03-v060-released-onboard-half-split-to-a-new-unit) | 220–249 |
-| 2026-08-30 | [Unit R2 (phase-b/16) Mode B: tasks 01–02 built, task 03 partial](#2026-08-30-unit-r2-phase-b16-mode-b-tasks-01-02-built-task-03-partial) | 185–219 |
-| 2026-08-30 | [Unit R2 spec written (Mode A); private org-scoped marketplace + pinned Git ref](#2026-08-30-unit-r2-spec-written-mode-a-private-org-scoped-marketplace-pinned-git-ref) | 155–184 |
-| 2026-08-29 | [phase-b/12 task 03: `app.vyomgrid.com` cut over to Auth0 (P1 complete)](#2026-08-29-phase-b12-task-03-appvyomgridcom-cut-over-to-auth0-p1-complete) | 122–154 |
-| 2026-08-29 | [(decision only) — `tenant_id="local"` history: backfill to `vyomgrid-prod`](#2026-08-29-decision-only-tenantidlocal-history-backfill-to-vyomgrid-prod) | 112–121 |
-| 2026-08-29 | [(later session) — Unit P1 task 02 built (Mode B): Auth0 provisioned, OIDC config wired](#2026-08-29-later-session-unit-p1-task-02-built-mode-b-auth0-provisioned-oidc-config-wired) | 80–111 |
-| 2026-08-29 | [(later session) — Unit P1 task 01 built (Mode B): `local` auth mode deleted](#2026-08-29-later-session-unit-p1-task-01-built-mode-b-local-auth-mode-deleted) | 62–79 |
-| 2026-08-29 | [Unit P1 spec written (Mode A); Auth0 chosen as the hosted IdP](#2026-08-29-unit-p1-spec-written-mode-a-auth0-chosen-as-the-hosted-idp) | 43–61 |
-| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 39–42 |
+| 2026-08-30 | [phase-b/18 (unit R4) tasks/01 + tasks/02 built (Mode B)](#2026-08-30-phase-b18-unit-r4-tasks01-tasks02-built-mode-b) | 327–349 |
+| 2026-08-30 | [Unit R4 Mode A: onboarding is Job A only (ADR 0056); spec phase-b/18 written](#2026-08-30-unit-r4-mode-a-onboarding-is-job-a-only-adr-0056decisions0056-onboarding-is-job-a-only-the-deploy-demo-scaffolding-is-retiredmd-spec-phase-b18-written) | 283–326 |
+| 2026-08-30 | [Unit R4 scope corrected; Mode A deferred to a fresh session](#2026-08-30-unit-r4-scope-corrected-mode-a-deferred-to-a-fresh-session) | 256–282 |
+| 2026-08-30 | [Unit R2 (phase-b/16) task 03: **v0.6.0 released**; onboard half split to a new unit](#2026-08-30-unit-r2-phase-b16-task-03-v060-released-onboard-half-split-to-a-new-unit) | 223–255 |
+| 2026-08-30 | [Unit R2 (phase-b/16) Mode B: tasks 01–02 built, task 03 partial](#2026-08-30-unit-r2-phase-b16-mode-b-tasks-01-02-built-task-03-partial) | 188–222 |
+| 2026-08-30 | [Unit R2 spec written (Mode A); private org-scoped marketplace + pinned Git ref](#2026-08-30-unit-r2-spec-written-mode-a-private-org-scoped-marketplace-pinned-git-ref) | 158–187 |
+| 2026-08-29 | [phase-b/12 task 03: `app.vyomgrid.com` cut over to Auth0 (P1 complete)](#2026-08-29-phase-b12-task-03-appvyomgridcom-cut-over-to-auth0-p1-complete) | 125–157 |
+| 2026-08-29 | [(decision only) — `tenant_id="local"` history: backfill to `vyomgrid-prod`](#2026-08-29-decision-only-tenantidlocal-history-backfill-to-vyomgrid-prod) | 115–124 |
+| 2026-08-29 | [(later session) — Unit P1 task 02 built (Mode B): Auth0 provisioned, OIDC config wired](#2026-08-29-later-session-unit-p1-task-02-built-mode-b-auth0-provisioned-oidc-config-wired) | 83–114 |
+| 2026-08-29 | [(later session) — Unit P1 task 01 built (Mode B): `local` auth mode deleted](#2026-08-29-later-session-unit-p1-task-01-built-mode-b-local-auth-mode-deleted) | 65–82 |
+| 2026-08-29 | [Unit P1 spec written (Mode A); Auth0 chosen as the hosted IdP](#2026-08-29-unit-p1-spec-written-mode-a-auth0-chosen-as-the-hosted-idp) | 46–64 |
+| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 42–45 |
 
 <!-- END GENERATED: log-index -->
 
@@ -247,3 +250,100 @@ fork + synthetic-breaking-change + CI injection. The connected-org onboarding pa
 onboard-repo` (Job A: clone + index + `product-rules.md` only). Next session: `/product-change` +
 Mode A — write that ADR (incl. what happens to the eShop guinea-pig / eval-harness victim-branch
 dependency), then a spec whose clean-container skill-run closes unit R2.
+
+---
+
+### 2026-08-30 — Unit R4 scope corrected; Mode A deferred to a fresh session
+
+A `/product-change` + Mode A session for unit R4 stopped at scope clarification — **no ADR or spec
+written**. The R4 framing in `unit-catalog.md` (and the entry above) read as if `agent-cli deploy`
+being retired put Model A / Model B in question. The user corrected this:
+
+- **R4 retires only the Phase-0 eShop *demo scaffolding*** — fork `dotnet/eShop` to the operator's
+  account, inject a synthetic breaking change, commit `test/breaking-change` + a CI file. Bundled
+  today inside `agent-cli deploy` → `DeploymentAgent` → `scripts/bootstrap_repo.py`.
+- **Both execution shapes survive, distinct purposes:** **Model A** = *on-demand* PR review
+  (`agent-cli review --pr-url` — clone-if-needed, advisory recommendation, nothing installed in the
+  customer repo; user confirmed the on-demand flavor, not the auto-on-every-PR composite Action);
+  **Model B** = *pre-deploy gate* (webhook → enqueue → orchestrator, can gate on HITL approval
+  before a PR deploys).
+- **Decisions already steered:** delete the `agent-cli deploy` subcommand + `cmd_deploy` +
+  `DeploymentAgent`; **keep `scripts/bootstrap_repo.py`** relabelled as an internal dev-sandbox
+  script (not packaged, invoked directly). `agent-cli eval` is already fixture-only
+  (`tests/fixtures/eval_cases/`) — nothing to replace. Onboarding path = `agent-cli onboard-repo`
+  only; ~10 stale `agent-cli deploy --repo-url` doc/hint references to rewrite.
+- Pre-check (grep, new session to re-confirm via the graph): `github_action/action.yml` and the
+  Model B adapters have **zero** dependency on `DeploymentAgent` / `cmd_deploy`.
+
+The fresh session runs from a drafted prompt (auto-memory `project_r4_onboarding_job_a_only`).
+Suggested spec home `docs/constitution/specs/phase-b/18-onboarding-is-job-a-only/`. On close it must
+also correct R4's "decisions this needs" list in `unit-catalog.md` and repoint R2's Done condition
+(`deploy` → `onboard-repo`).
+
+### 2026-08-30 — Unit R4 Mode A: onboarding is Job A only ([ADR 0056](../decisions/0056-onboarding-is-job-a-only-the-deploy-demo-scaffolding-is-retired.md)); spec phase-b/18 written
+
+`/product-change` + Mode A decision & task-synthesis session for unit **R4**, following the
+2026-08-30 "scope corrected" entry above. Ends with **[ADR 0056](../decisions/0056-onboarding-is-job-a-only-the-deploy-demo-scaffolding-is-retired.md)**
++ spec [phase-b/18](../constitution/specs/phase-b/18-onboarding-is-job-a-only/spec-plan.md)
+(`tasks/01`–`03`). **No code.**
+
+**Decisions closed:**
+- **`agent-cli deploy` is deleted** — subcommand + `cmd_deploy` + `DeploymentAgent`
+  (`agent_core/agents/deployment.py`). Not kept as a checkout-only tool (rejected: dead surface
+  carrying fork / synthetic-breaking-change / CI-injection into every install's `--help`).
+- **`scripts/bootstrap_repo.py` kept unchanged**, relabelled internal dev-sandbox only, unpackaged,
+  invoked `python scripts/bootstrap_repo.py <url>`.
+- **eShop guinea-pig / eval victim-branch: no replacement.** `agent_core/eval_harness.py` replays
+  `tests/fixtures/eval_cases/<case>/`; phase-0/04 §4 already records fixtures superseded the victim
+  branch. `test/breaking-change` is `bootstrap_repo.py`-only and stays for the sandbox.
+- **CI-workflow injection is not a customer onboarding step.** `onboard-repo` never writes to the
+  customer repo. `setup_ci_workflow` survives inside `bootstrap_repo.py` for the sandbox only.
+- **Onboarding path = `agent-cli onboard-repo` / `POST …/onboard` only** — ~15 stale
+  `agent-cli deploy --repo-url` references (SKILL.md, READMEs, `map/`, roadmap, vision, product
+  docs) rewritten in `tasks/02`.
+- **Projector relocation (seam, ADR 0056 §5):** `scripts/codebase_memory_to_codebase_map.py` moves
+  into `agent_core/context/codebase_map_project.py`, called in-process by `RepoOnboarder` — the fix
+  that makes `onboard-repo` runnable from a no-checkout install (the same gap that blocked `deploy`
+  in R2 `tasks/03`). `scripts/` is **not** packaged (would re-ship `bootstrap_repo.py` — the cheap
+  branch R2 Review Notes 1–2 rule out); a thin `scripts/` shim is kept.
+- **Composite GitHub Action kept** — Model A's default-on, org-toggleable "post the review as a PR
+  comment" path. Getting its `.github/workflows/change-impact.yml` (corrected to the pinned ref +
+  hosted PAT) into a connected org's repo is a **named follow-on unit**, not R4.
+
+**`tasks/03` closes two units:** its clean-container run (marketplace install → `pip install …@<tag>`
+→ `agent-cli onboard-repo` on a throwaway public repo → one `change-impact` run → run in
+`GET /api/runs`) is exactly what unit **R2**'s done-condition ("installs *and runs* from published
+source on a machine with no local checkout") was waiting on. `tasks/03` flips both the R2 and R4
+Status lines.
+
+**Recorded:** ADR 0056; spec-plan + 3 task files; `specs/README.md` row 18; `direction-wedge.md`
+dated entry; `unit-catalog.md` R4 "decisions this needs" list corrected + R2 "Done" repointed
+(`deploy` → `onboard-repo`). `pytest` not run (Mode A / N17).
+
+**Where the next session starts:** `phase-b/18` `tasks/01` (Mode B) — `pytest` baseline **152**;
+no test imports `DeploymentAgent` (checked). Then `tasks/02` (doc/`map/` reconciliation), then
+`tasks/03` (container run + locked-pair release, closes R2 + R4).
+
+### 2026-08-30 — phase-b/18 (unit R4) tasks/01 + tasks/02 built (Mode B)
+`agent-cli deploy` / `cmd_deploy` / `DeploymentAgent` (`agent_core/agents/deployment.py`) all
+**deleted**. The codebase-map projector moved `scripts/codebase_memory_to_codebase_map.py` →
+**`agent_core/context/codebase_map_project.py`** with an in-process `generate_map_file()` entry
+point (ADR 0056 §5 seam); the `scripts/` file is now a 10-line CLI shim. `RepoOnboarder` and
+`scripts/bootstrap_repo.py` call it in-process — no `scripts/` path at runtime.
+
+**Verified locally (fresh venv, no repo checkout):** `agent-cli --help` has no `deploy`;
+`agent-cli onboard-repo --repo-url https://github.com/benjaminp/six --scan-root .` exits 0 with
+the map summary JSON — the exact step `agent-cli deploy` failed on in R2 `tasks/03`. `pyproject`
+packaging unchanged (`scripts/` stays out of the wheel). `pytest` 152 → 152. `claude plugin
+validate --strict` exit 0.
+
+~15 stale `agent-cli deploy` onboarding references rewritten to `agent-cli onboard-repo` across
+the 3 SKILL.md, 4 READMEs, vision/product/roadmap docs, and `map/` (F7 rewritten as the dev
+sandbox, `05-surface-map.md` `deploy` row replaced with `onboard-repo`, `02-module-graph.md` gets
+the new projector module). `scripts/bootstrap_repo.py` relabelled internal dev-sandbox only.
+
+**Not done — `tasks/03` (own session):** clean-container marketplace-install → `pip install
+…@<tag>` → `onboard-repo` → one `change-impact` run → `GET /api/runs`, then the locked-pair
+release. Closes **both** unit R2 and unit R4. Needs a Docker container, a throwaway public repo +
+reachable backend from the user, and three K8-gated approvals (version-bump commit, tag+push,
+marketplace push). Status lines for phase-b/16 and phase-b/18 stay as they are until then.

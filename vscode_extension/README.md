@@ -30,7 +30,7 @@ highlights without needing to re-run analysis.
 | Setting | Default | Purpose |
 |---|---|---|
 | `agentPlatform.agentCliCommand` | `agent-cli` | Override to e.g. `uv run agent-cli` if running from an `agent-platform` checkout instead of a global install. |
-| `agentPlatform.repoPath` | `""` (uses the open workspace folder) | The onboarded target repo — needs `codebase-map.json` + `constitution/product/product-rules.md` (`agent-cli deploy` first if not onboarded yet). |
+| `agentPlatform.repoPath` | `""` (uses the open workspace folder) | The onboarded target repo — needs `codebase-map.json` + `constitution/product/product-rules.md` (`agent-cli onboard-repo` first if not onboarded yet). |
 | `agentPlatform.detectionMode` | `""` (balanced) | Optional `coverage`/`precision` passed to `agent-cli impact --detection-mode`. |
 
 Credentials for the LLM call are resolved exactly the way they are for `agent-cli`

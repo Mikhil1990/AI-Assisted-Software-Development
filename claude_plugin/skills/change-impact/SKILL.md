@@ -19,7 +19,7 @@ whatever the one-shot subprocess call produced.
 ## Prerequisites
 
 - The target repo must be onboarded: `codebase-map.json` and
-  `constitution/product/product-rules.md` must exist (run `uv run agent-cli deploy
+  `constitution/product/product-rules.md` must exist (run `uv run agent-cli onboard-repo
   --repo-url <url>` first if not).
 - `agent-cli` must be installed in the environment running this skill, from the pinned
   release ref (**not** an editable checkout): `pip install "agent-platform @ git+https://github.com/Mikhil1990/AI-Assisted-Software-Development@v0.6.0"`.

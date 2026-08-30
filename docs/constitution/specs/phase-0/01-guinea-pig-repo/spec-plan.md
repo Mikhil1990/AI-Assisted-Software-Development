@@ -1,6 +1,6 @@
 # Spec Plan: Guinea Pig Repository Setup
 
-**Status:** `built` · `dotnet/eShop` fork; onboarding now automated via `agent-cli deploy`
+**Status:** `built` · `dotnet/eShop` fork setup via `scripts/bootstrap_repo.py` (dev sandbox); connected-org onboarding is `agent-cli onboard-repo` ([ADR 0056](../../../../decisions/0056-onboarding-is-job-a-only-the-deploy-demo-scaffolding-is-retired.md))
 
 **Phase:** 0 — Bootstrapping  
 **itemList:** #1 (Guinea Pig Repository Selection)  
@@ -17,12 +17,14 @@
 |---|---|---|---|
 | 1 | Fork a real OSS repo (D-01: `dotnet/eShop`) | ✅ Built | Decision holds; nothing since has needed a second guinea pig |
 | 2 | Clone locally, verify the build | ✅ Built | |
-| 3 | Agent scripts live in the fork, not merged into this meta-repo | ✅ Built | Still true — `agent-cli deploy` writes into the fork |
+| 3 | Agent scripts live in the fork, not merged into this meta-repo | ✅ Built | Still true — `scripts/bootstrap_repo.py` writes into the fork |
 | 4 | Scan scope limited to `src/` service projects | ✅ Built | The graph is still scoped this way |
 | 5 | Live CI validation on the fork | ❌ Not done | The one Phase 0 checkpoint never closed — see [phase-1/03-pr-impact-report](../../phase-1/03-pr-impact-report/spec-plan.md) |
 
-**Note:** onboarding is no longer manual — `agent-cli deploy --repo-url` performs fork, map
-generation, constitution, CI workflow and victim branch in one command (`scripts/bootstrap_repo.py`).
+**Note:** the guinea-pig sandbox setup — fork, map generation, constitution, CI workflow and
+victim branch — is `python scripts/bootstrap_repo.py <repo-url>`, run directly by a developer.
+The `agent-cli deploy` subcommand that once wrapped it was retired ([ADR 0056](../../../../decisions/0056-onboarding-is-job-a-only-the-deploy-demo-scaffolding-is-retired.md)); connected-org
+onboarding is `agent-cli onboard-repo`.
 
 ---
 

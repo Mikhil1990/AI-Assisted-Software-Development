@@ -20,7 +20,6 @@ from agent_core.agents.code_correction import CodeCorrectionAgent, apply_and_pro
 from agent_core.agents.feature_planning import FeaturePlanningAgent
 from agent_core.agents.feature_build import FeatureBuildAgent
 from agent_core.agents.pr_review import PRReviewAgent
-from agent_core.agents.deployment import DeploymentAgent
 from agent_core.agents.onboarding import RepoOnboarder
 from agent_core.agents.audit import ArchitectureAuditAgent
 from agent_core.agents.infra_audit import InfraDigestAgent
@@ -117,7 +116,7 @@ def cmd_review(args: argparse.Namespace) -> int:
     if not repo_root:
         print(
             "Warning: No local clone found for constitution/map. "
-            "Run `agent-cli deploy --repo-url ...` first, or pass --repo-path.",
+            "Run `agent-cli onboard-repo --repo-url ...` first, or pass --repo-path.",
             file=sys.stderr,
         )
         repo_root = Path(args.repo_path or ".").resolve()
@@ -178,22 +177,11 @@ def cmd_review(args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_deploy(args: argparse.Namespace) -> int:
-    """Deploy/onboard a GitHub repository (fork, map, constitution, CI, victim branch)."""
-    agent = DeploymentAgent()
-    return agent.run(
-        repo_url=args.repo_url,
-        clone_dir=args.clone_dir,
-        scan_root=args.scan_root,
-        dry_run=args.dry_run,
-    )
-
-
 def cmd_onboard_repo(args: argparse.Namespace) -> int:
     """Ephemeral repo onboarding: plain clone, isolated-storage index, no durable copy (phase-d/06 D1/D2).
 
-    Distinct from `deploy` — this never forks, never injects a synthetic breaking change,
-    and holds nothing past the run. Not the code path used by Phase 0's guinea-pig setup.
+    Distinct from Phase 0's `scripts/bootstrap_repo.py` dev sandbox — this never forks,
+    never injects a synthetic breaking change, and holds nothing past the run.
 
     When `--org-id`/`--connection-id` are set (the job-queue invocation from
     `POST /api/orgs/{id}/repos/{repo_id}/onboard`), each step's outcome is persisted to
@@ -2460,7 +2448,7 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     checks.append((
         "codebase-memory-mcp on PATH",
         mcp is not None,
-        mcp or "not found — the codebase graph engine is required by `agent-cli deploy` and the native context commands",
+        mcp or "not found — the codebase graph engine is required by `agent-cli onboard-repo` and the native context commands",
     ))
 
     api_url = os.environ.get("AGENT_PLATFORM_API_URL", "").strip()
@@ -2483,7 +2471,7 @@ def cmd_doctor(args: argparse.Namespace) -> int:
         checks.append((
             f"target repo onboarded ({repo_path})",
             onboarded,
-            "codebase-map.json present" if onboarded else "no codebase-map.json — run `agent-cli deploy --repo-url <url>` for this repo first",
+            "codebase-map.json present" if onboarded else "no codebase-map.json — run `agent-cli onboard-repo --repo-url <url>` for this repo first",
         ))
 
     width = max(len(name) for name, _, _ in checks)
@@ -2506,7 +2494,7 @@ def main() -> int:
         epilog=(
             "Phase 0 entry points:\n"
             "  review  — offline PR review from a PR link\n"
-            "  deploy  — onboard a repo from a GitHub URL\n"
+            "  onboard-repo — onboard a connected org's repo from a GitHub URL\n"
             "  impact  — change impact on a local checkout (CI mode)\n"
             "  correct — propose a safeguard PR when a diff hits a past incident"
         ),
@@ -2523,13 +2511,6 @@ def main() -> int:
         "--initiated-by", help="Actor who started this run (set by the job orchestrator; falls back to git user.email when absent)"
     )
     review_parser.set_defaults(func=cmd_review)
-
-    deploy_parser = subparsers.add_parser("deploy", help="Deploy/onboard a repository from a GitHub URL")
-    deploy_parser.add_argument("--repo-url", required=True, help="GitHub repository URL, e.g. https://github.com/dotnet/eShop")
-    deploy_parser.add_argument("--clone-dir", help="Custom local clone directory")
-    deploy_parser.add_argument("--scan-root", default="src", help="Scan root inside the repository")
-    deploy_parser.add_argument("--dry-run", action="store_true", help="Print planned steps only")
-    deploy_parser.set_defaults(func=cmd_deploy)
 
     onboard_repo_parser = subparsers.add_parser(
         "onboard-repo",

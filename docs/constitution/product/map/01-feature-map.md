@@ -92,16 +92,16 @@ Status legend: ✅ implemented & runnable · ⚠️ code-complete, needs live en
 | **Docs** | [blocks/feature-build.md](../../../architecture/blocks/feature-build.md) |
 | **Ticketing intake (phase-2/03 task 03, D6, 2026-08-24)** | `cmd_build` extracts the `<!-- agent-platform:ticket key=... url=... -->` marker (if any) from `--task-file`'s content and passes `ticket_key`/`ticket_url` into `FeatureBuildAgent`, which threads them into its `apply_and_propose_patch()` call — sanitized into the branch name (e.g. `feature-build/ADO-412-<ts>`) and referenced in the PR title/body. |
 
-## F7 — Repo onboarding / deploy ✅
+## F7 — Dev sandbox: guinea-pig repo setup ✅ (not customer-facing)
 
 | | |
 |---|---|
-| **Invoked by** | `agent-cli deploy --repo-url <url>` |
-| **Core** | `agent_core/agents/deployment.py::DeploymentAgent` → `scripts/bootstrap_repo.py` |
-| **Produces (in the target repo)** | `codebase-map.json` at root, `constitution/product/product-rules.md` |
-| **Uses** | `scripts/codebase_memory_to_codebase_map.py` (graph → map projection) |
+| **Invoked by** | `python scripts/bootstrap_repo.py <repo-url>` — run directly by a developer. The `deploy` subcommand / `DeploymentAgent` that used to wrap this were **deleted** ([ADR 0056](../../../decisions/0056-onboarding-is-job-a-only-the-deploy-demo-scaffolding-is-retired.md) §1) |
+| **Core** | `scripts/bootstrap_repo.py` — fork to the operator's account, LLM-picked synthetic breaking change on `test/breaking-change`, `.github/workflows/change-impact.yml` write |
+| **Produces (in the fork)** | `codebase-map.json` at root, `constitution/product/product-rules.md`, a victim branch, a CI file |
+| **Uses** | `agent_core/context/codebase_map_project.py::generate_map_file` (in-process, graph → map projection) |
 | **Docs** | [diagrams/05-repo-onboarding.mmd](../../../diagrams/05-repo-onboarding.mmd), [spec 03](../../specs/phase-0/03-product-constitution/spec-plan.md) |
-| **Note** | The prerequisite F1–F6 assume; every `SKILL.md` states it. **Carries two known deviations (D1, D2)** — see [05-surface-map.md](05-surface-map.md) §7 |
+| **Note** | **Internal dev-sandbox only — not an onboarding path, not packaged, not customer-facing** (ADR 0056 §2). Connected-org onboarding is F7b (`agent-cli onboard-repo`). Carries two deviations (D1, D2) that are now **dev-sandbox-scoped** — see [05-surface-map.md](05-surface-map.md) §7 |
 
 ## F7b — Ephemeral repo onboarding ✅ (phase-d/06 task 01, done 2026-08-24)
 
@@ -110,10 +110,10 @@ Status legend: ✅ implemented & runnable · ⚠️ code-complete, needs live en
 | **Invoked by** | `POST /api/orgs/{id}/repos/{repo_id}/onboard` (web, enqueues a job) or `agent-cli onboard-repo --repo-url <url>` directly |
 | **Core** | `agent_core/agents/onboarding.py::RepoOnboarder`, `agent_core/cli.py::cmd_onboard_repo` |
 | **Produces** | Nothing durable in the target repo — `codebase-map.json` content is returned in-process, never written into a persistent clone. Per-step checklist state persists in `repo_connections.onboarding_state` (JSON); an accepted product-rules template persists in `repo_connections.product_rules_override` and is written into the *next* ephemeral clone before map generation |
-| **Uses** | Plain `git clone --depth 1` (no fork), `scripts/codebase_memory_to_codebase_map.py --home-override <tmp>` for isolated-storage indexing, `agent_core/context/docs_bridge.py::build_index` against the ephemeral clone, `agent_core/orchestrator.py::JobWorkerPool`/`enqueue_job` for the web path |
+| **Uses** | Plain `git clone --depth 1` (no fork), `agent_core/context/codebase_map_project.py::generate_map_file(..., home_override=<tmp>)` (in-process, isolated-storage indexing — no `scripts/` path, so it runs from a no-checkout install; ADR 0056 §5), `agent_core/context/docs_bridge.py::build_index` against the ephemeral clone, `agent_core/orchestrator.py::JobWorkerPool`/`enqueue_job` for the web path |
 | **UI** | `agent_monitoring/frontend/src/pages/Settings.tsx::OnboardingPanel` — per-repo checklist (☑/☐/⚠️ with counts/errors), "Onboard"/"Re-index" trigger, product-rules "start from a template"/"skip" actions |
 | **Derives baseline** | Unit D1 / [ADR 0048](../../../decisions/0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtime.md) `tasks/01` step 6a (built 2026-08-29): the org-scoped invocation adds a `derive_baseline` checklist step — `cli._derive_onboarding_baseline_sections` draws arc42 sections 01/03/12 through the input-gated `agent_core/baseline_deriver.py::BaselineDeriver` and reports them via `agent-cli report-baseline`. **Now requires LLM credentials** — the step (and onboarding) fails (exit 1) without a model, like `cmd_open_dossier` for section 11 (Verified Decision D11). Standalone CLI use with no `--org-id`/`--connection-id` skips it |
-| **Note** | Distinct from F7: no fork-to-operator's-account, no synthetic breaking change, no durable clone — [ADR 0015](../../../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md), phase-d/06 D1/D2/D3. Not the same code path as `agent-cli deploy` (F7) — see phase-d/06 spec-plan.md § Contracts for why reusing `deploy`'s fork/breaking-change pipeline would be actively wrong for a real org's repo. Re-indexing a stale repo (D6, Implementation Plan step 9 — staleness indicator + webhook trigger) is **not yet built**; the same onboard endpoint re-runs cleanly but nothing calls it automatically or flags staleness |
+| **Note** | Distinct from F7's dev sandbox: no fork-to-operator's-account, no synthetic breaking change, no durable clone — [ADR 0015](../../../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md), phase-d/06 D1/D2/D3. See phase-d/06 spec-plan.md § Contracts for why reusing the sandbox's fork/breaking-change pipeline would be actively wrong for a real org's repo. Re-indexing a stale repo (D6, Implementation Plan step 9 — staleness indicator + webhook trigger) is **not yet built**; the same onboard endpoint re-runs cleanly but nothing calls it automatically or flags staleness |
 
 ## F7c — Feature Dossier & persona ratification ✅ (phase-d/06 task 02, done 2026-08-24)
 

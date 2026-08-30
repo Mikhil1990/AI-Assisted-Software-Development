@@ -6,7 +6,7 @@ Deployment adapters for **customer-hosted GitHub Actions**. All runners invoke t
 
 ```bash
 # 1. Onboard a repo (once)
-uv run agent-cli deploy --repo-url https://github.com/dotnet/eShop
+uv run agent-cli onboard-repo --repo-url https://github.com/<org>/<repo>
 
 # 2. Offline PR review from PR link (Phase 0 primary SKU)
 uv run agent-cli review --pr-url https://github.com/you/eshop-fork/pull/42 --repo-path ~/eshop-fork

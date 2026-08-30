@@ -98,7 +98,7 @@ synced. See [ADR 0001](../decisions/0001-dashboard-first-hitl-with-pr-sync.md).
 
 Before any agent can say anything useful about a repo, the substrate has to exist.
 
-1. `codebase-memory-mcp` indexes the target repo; `scripts/codebase_memory_to_codebase_map.py`
+1. `codebase-memory-mcp` indexes the target repo; `agent_core/context/codebase_map_project.py` (CLI shim: `scripts/codebase_memory_to_codebase_map.py`)
    projects that graph into `codebase-map.json` — the dependency graph every deterministic
    score is derived from ([ADR 0010](../decisions/0010-codebase-memory-mcp-replaces-graphify-as-map-generator.md)).
 2. A human writes `constitution/product/product-rules.md` by hand. There is no CMS and no

@@ -32,6 +32,7 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **P5** | [phase-d/09](../constitution/specs/phase-d/09-session-and-org-context-memory/spec-plan.md) | ✅ Built |
 | **P6** | [phase-b/11](../constitution/specs/phase-b/11-cost-and-prompt-telemetry/spec-plan.md) | ✅ Built |
 | **R2** | [phase-b/16](../constitution/specs/phase-b/16-publish-runtime-distribution/spec-plan.md) | 🟡 Partial |
+| **R4** | [phase-b/18](../constitution/specs/phase-b/18-onboarding-is-job-a-only/spec-plan.md) | 🟡 Decisions closed |
 | **S1** | [phase-b/10](../constitution/specs/phase-b/10-governance-and-rbac/spec-plan.md) | ✅ Built |
 | **S2** | [phase-b/14](../constitution/specs/phase-b/14-per-person-approval-queue/spec-plan.md) | ✅ Built |
 | **S3** | [phase-b/15](../constitution/specs/phase-b/15-persona-slot-assignment/spec-plan.md) | ✅ Built |
@@ -122,14 +123,35 @@ tagged `v0.6.0`** (commit `5624be9`) and pushed; private marketplace repo
 add/install, `pip install "agent-platform @ git+…@v0.6.0"`, `agent-cli doctor`, and `agent-cli
 report-run` → `GET /api/runs` with `initiated_by` all verified (blocker caught + fixed: a stale
 committed `build/` tree poisoned the wheel; now `.gitignore`d).
-**Split to unit R4 (needs an ADR):** `agent-cli deploy` can't run from a no-checkout install
-(shells to `scripts/bootstrap_repo.py`, not in the wheel) and still carries the fork /
-synthetic-breaking-change demo scaffolding — the connected-org path is `agent-cli onboard-repo`
-(clone + index + `product-rules.md` only). That unit's clean-container skill-run closes R2. No
-migration; `agent_core` change limited to `__version__`.
+**Split to unit R4 — decisions closed 2026-08-30** ([ADR 0056](../decisions/0056-onboarding-is-job-a-only-the-deploy-demo-scaffolding-is-retired.md),
+spec [phase-b/18](../constitution/specs/phase-b/18-onboarding-is-job-a-only/spec-plan.md)):
+`agent-cli deploy` is deleted; the connected-org path is `agent-cli onboard-repo` (clone + index +
+`product-rules.md` only); the codebase-map projector relocates into `agent_core/` so `onboard-repo`
+runs from a no-checkout install. **phase-b/18 `tasks/03`'s clean-container `onboard-repo` →
+`change-impact` run is what closes this done-condition** — R2 stays `partial` until it passes.
 
 **Done.** `claude plugin validate --strict` exits 0, **and** the plugin installs and runs from its
-published source on a machine with no local checkout. **Inherits** `docs/status/plugin-packaging.md`.
+published source (via `agent-cli onboard-repo` + one `change-impact` run reaching `GET /api/runs`)
+on a machine with no local checkout. **Inherits** `docs/status/plugin-packaging.md`.
+
+#### R4 — Onboarding is Job A only; retire the `deploy` demo scaffolding · `phase-b/18` · stream `deployment`
+
+**Decisions closed 2026-08-30** — [ADR 0056](../decisions/0056-onboarding-is-job-a-only-the-deploy-demo-scaffolding-is-retired.md),
+spec [phase-b/18](../constitution/specs/phase-b/18-onboarding-is-job-a-only/spec-plan.md)
+(`tasks/01`–`03`), ready for Mode B. Delete `agent-cli deploy` / `cmd_deploy` / `DeploymentAgent`;
+relocate the codebase-map projector `scripts/` → `agent_core/context/` (a seam — ADR 0056 §5) so
+`agent-cli onboard-repo` runs from a no-checkout install; keep `scripts/bootstrap_repo.py` unchanged
+as an unpackaged dev-sandbox script; rewrite ~15 stale `agent-cli deploy` references to
+`onboard-repo`. **Not touched:** `agent-cli review --pr-url` (Model A on-demand), the `github_action/`
+composite Action (Model A auto PR-comment — kept), the Model B webhook adapters. eShop guinea-pig /
+eval "victim branch" needs no replacement (`eval_harness.py` is fixture-only). Connected-org
+CI-workflow provisioning for the composite Action is a **named follow-on** (below), not R4. No
+migration.
+
+**Done.** `agent-cli deploy` is gone from the installed CLI; on a clean no-checkout container,
+`agent-cli onboard-repo` on a throwaway public repo → one `change-impact` run → the run in
+`GET /api/runs` — the same run that **closes unit R2's done-condition**. `tasks/03` flips both the R2
+and R4 Status lines. **Inherits** `phase-b/16`, `phase-0/01`, `phase-0/04`, `phase-d/06`.
 
 ### Needs a decision session first — Mode A (no `tasks/` yet)
 
@@ -142,8 +164,10 @@ cloud-agnostic `GitHubWebhookHandler`; none can be deployed without a manual whe
 **Split into three sessions** (not by cloud — [ADR 0036](../decisions/0036-azure-gcp-and-aws-are-all-first-class-deployment-targets.md)
 forbids tiering): (a) packaging manifest + artifact format, cloud-agnostic; (b) the three adapter
 bundles; (c) live deploy + verification.
-**Done.** `agent-cli deploy --cloud azure|gcp|aws` each emits a deployable bundle with exit 0; each
-deployed endpoint returns `200` to a signed test webhook. **Inherits** `phase-1/07`.
+**Done.** A cloud-bundle command (`agent-cli package --cloud azure|gcp|aws` or equivalent — **not**
+`agent-cli deploy`, which unit R4 / [ADR 0056](../decisions/0056-onboarding-is-job-a-only-the-deploy-demo-scaffolding-is-retired.md)
+deletes; R1's Mode A picks the name) each emits a deployable bundle with exit 0; each deployed
+endpoint returns `200` to a signed test webhook. **Inherits** `phase-1/07`.
 
 #### R3 — Adapter/queue parity · stream `deployment`
 
@@ -153,38 +177,6 @@ as a set do not.
 **Done.** POST a payload to each of the three adapters → HTTP `202`, a `queued` row in `jobs`, and no
 synchronous agent run in the response path. **Inherits** `phase-1/07`, `phase-b/09`.
 
-#### R4 — Onboarding is Job A only; retire the `deploy` demo scaffolding · stream `deployment`
-
-**Split out of R2 `tasks/03` on 2026-08-30** (phase-b/16 implementation log, that date). The
-clean-machine verification found `agent-cli deploy` **cannot run from a no-checkout `pip install`** —
-`cmd_deploy` → `DeploymentAgent` → `scripts/bootstrap_repo.py`, and `scripts/` is not in the wheel
-(`[tool.setuptools.packages.find]` = `agent_core*`/`agent_monitoring*`/`agent_human*`). `deploy` also
-still forks the target repo, injects a synthetic breaking change, and writes a CI file — the Phase 0
-eShop guinea-pig pipeline, not what a connected org wants run against its code. The connected-org
-onboarding surface is already `agent-cli onboard-repo` / `POST …/onboard` (plain clone, isolated
-index, `product-rules.md`, no fork, no mutation).
-
-**The decisions this needs (Mode A, ADR):**
-- Does `agent-cli deploy` get **deleted**, or kept as an explicit checkout-only internal tool that
-  fails loudly ("run from a full checkout") on a wheel install? The user's steer (2026-08-30): retire
-  the demo-tool concept entirely, revisit it later via documentation.
-- What replaces the **eShop guinea-pig / eval-harness dependency on a victim branch** — `eval` replays
-  fixture diffs through Change Impact and currently assumes a deliberately-broken branch exists.
-- Does **CI-workflow injection** survive anywhere, or is it dropped with the rest of Job B?
-- Is the customer-facing onboarding path only `onboard-repo`, and does the SKILL/README prerequisite
-  text (`agent-cli deploy --repo-url …` in `change-impact`/etc. SKILL.md) get rewritten to it?
-
-**No public repo, no re-exposing source** — R2's Review Notes 1–2 still bind. Packaging `scripts/`
-into the wheel to keep the old `deploy` is the cheap branch and is explicitly *not* the intent.
-
-**Done.** An ADR records that a connected org onboards a repo with Job A only (`onboard-repo`: clone
-+ index + `product-rules.md`, no fork, no synthetic breaking change); `agent-cli deploy` is deleted
-or made a hard checkout-only failure; the eval-harness / guinea-pig fallout is resolved in the same
-ADR; SKILL.md / README prerequisite text names the surviving onboarding command; then a `tasks/`
-spec, and its clean-container run — marketplace install → `pip install …@<tag>` → `onboard-repo` on a
-throwaway public repo → one `change-impact` run → the run in `GET /api/runs` — **closes unit R2's
-done-condition** ("installs *and runs* from published source on a machine with no local checkout").
-**Inherits** `phase-b/16`, `phase-0/01`, `phase-0/04`, `phase-d/06`.
 
 #### P5 `tasks/03` — Session context-memory trigger · `phase-d/09` · stream `agent-context`
 
@@ -295,6 +287,16 @@ ship unverified. More useful after P6 (built) but startable now.
   may never resolve anything on the org's behalf. In the catalog so it is not rediscovered as a
   surprise, not because it is queued.
 
+- **R5 — Composite-Action CI-workflow provisioning.** Named by
+  [ADR 0056](../decisions/0056-onboarding-is-job-a-only-the-deploy-demo-scaffolding-is-retired.md)
+  §4. Model A's composite GitHub Action (default-on, org-toggleable, posts the change-impact review
+  as a PR comment) needs `.github/workflows/change-impact.yml` in the connected org's repo. Today
+  the only thing that writes it is `scripts/bootstrap_repo.py::setup_ci_workflow` (dev-sandbox only
+  after R4), and its template is stale (`FIREWORKS_API_KEY`, `{user}/{repo}/github_action@main`).
+  This unit gets the corrected workflow (pinned release ref + hosted PAT) into a customer repo — via
+  the GitHub App or a documented paste. Not queued; start when the composite Action is actually
+  offered to an org. Stream `deployment`. **Inherits** `phase-b/18`, `github_action/`.
+
 ---
 
 ## Built units (history — see `specs/README.md` for status)
@@ -339,8 +341,9 @@ renumbered.** Built specs are listed as history and need no unit.
 | phase-b/10 Governance, RBAC & escalation | **S1** (built) |
 | phase-b/11 Cost & prompt telemetry | **P6**, **P2** (built) |
 | phase-b/12 / 13 / 14 / 15 | **P1** / **P2** / **S2** / **S3** (all built) |
-| phase-b/16 Publish the runtime distribution | **R2** (`tasks/01`+`02` built; `tasks/03` release+install half done — `v0.6.0`), **R4** (onboard half) |
+| phase-b/16 Publish the runtime distribution | **R2** (`tasks/01`+`02` built; `tasks/03` release+install half done — `v0.6.0`; done-condition closes with phase-b/18 `tasks/03`) |
 | phase-b/17 Persona coverage fallback | **S6** (built) |
+| phase-b/18 Onboarding is Job A only | **R4** (decisions closed 2026-08-30, ADR 0056) |
 | phase-c/01–02 Bridge index & filtered context | **D2** (re-aimed at a customer repo) |
 | phase-c/03, phase-d/01–04, phase-d/07 | — |
 | phase-d/05 / 08 / 10 | **P3** / **P4** / **D1** (all built) |
@@ -348,8 +351,7 @@ renumbered.** Built specs are listed as history and need no unit.
 | phase-d/09 Session & org context memory | **P5** (`tasks/03` open) |
 
 **Units with no existing spec** — new work created by decisions: **S4**, **S5** (ADRs 0035/0037),
-**D3**, **D4**, **D5** (ADRs 0034/0035/0039/0040, product-vision §6.4), **R4** (phase-b/16 task 03,
-2026-08-30), **X1**, **X2**.
+**D3**, **D4**, **D5** (ADRs 0034/0035/0039/0040, product-vision §6.4), **X1**, **X2**.
 
 ### Homeless by decision
 

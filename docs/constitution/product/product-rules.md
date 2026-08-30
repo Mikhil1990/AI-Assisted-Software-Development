@@ -43,7 +43,7 @@ React/Vite SPA, TypeScript VS Code extension, Docker-based GitHub Action.
 | `agent_monitoring/` | `api.py` (FastAPI routes + UI), `db.py` (**backend router**), `db_sqlite.py`, `db_postgres.py`, `history.py` (JSONL), `instrumentation.py`, `notifications.py`, `templates/`, `frontend/` (React/Vite) |
 | `cloud_deployment/agent_serverless/` | `adapters/{azure_functions,gcp_functions,aws_lambda}.py` over one `GitHubWebhookHandler`; `*_local_runner.py`; separate `pyproject.toml` |
 | `claude_plugin/` | `.claude-plugin/plugin.json` + one `skills/<name>/SKILL.md` per agent |
-| `scripts/` | `bootstrap_repo.py`, `codebase_memory_to_codebase_map.py`, `hooks/docs_sync_nudge.py`, `hooks/docs_bridge_refresh.py` |
+| `scripts/` | `bootstrap_repo.py` (internal dev sandbox only — not an onboarding path, not packaged; ADR 0056 §2), `codebase_memory_to_codebase_map.py` (thin CLI shim — the projector logic now lives in `agent_core/context/codebase_map_project.py`), `hooks/docs_sync_nudge.py`, `hooks/docs_bridge_refresh.py` |
 | `vscode_extension/`, `github_action/`, `agent_human/`, `templates/`, `config/`, `tests/` | Editor surface, CI surface, human-side helpers, runnable templates, config samples, pytest suite |
 | `docs/` | The narrative system of record — see [knowledge-architecture.md](knowledge-architecture.md) |
 | `codebase-map.json` | Structural graph at repo root; the input every deterministic score reads |
@@ -191,6 +191,6 @@ fan-in ranking is [map/02-module-graph.md](map/02-module-graph.md); the shared-f
 
 | ID | Question | Current assumption |
 |---|---|---|
-| P-01 | Does this Product Constitution also govern onboarded target repos, or only this repo? | **Only this repo.** Target repos get their own `constitution/product/product-rules.md` written by `agent-cli deploy`. |
+| P-01 | Does this Product Constitution also govern onboarded target repos, or only this repo? | **Only this repo.** Target repos get their own `constitution/product/product-rules.md` written by `agent-cli onboard-repo`. |
 | P-02 | Is Fireworks or the Claude Agent SDK the default engine for new agent work? | Config decides; `config/config.example.json` still ships Fireworks defaults. |
 | P-03 | Should `guardrails.md` be merged into this file so `ProductRules` can slice it? | Kept separate for humans; the binding summary above is duplicated here deliberately so the parser always sees it. |

@@ -41,15 +41,21 @@ uv run agent-cli review \
 
 ## Entry 2: Deployment (from repo URL)
 
+> **Retired (ADR 0056).** The `agent-cli deploy` subcommand and `DeploymentAgent` are
+> deleted. Connected-org onboarding is `agent-cli onboard-repo --repo-url <url>` (plain
+> clone + isolated index + `product-rules.md`, no fork, no mutation). The
+> fork / synthetic-breaking-change / CI-injection pipeline described below now lives only
+> in `python scripts/bootstrap_repo.py <url>`, an internal dev sandbox invoked directly.
+
 Use once per repository to onboard it for agent workflows.
 
 ```bash
-uv run agent-cli deploy \
-  --repo-url https://github.com/dotnet/eShop \
+uv run agent-cli onboard-repo \
+  --repo-url https://github.com/<org>/<repo> \
   --scan-root src
 ```
 
-**Pipeline (Deployment Agent):**
+**Pipeline (dev sandbox — `scripts/bootstrap_repo.py`):**
 1. Fork and clone the guinea pig repository
 2. Run graphify → `codebase-map.json`
 3. Generate `constitution/product/product-rules.md`
@@ -86,7 +92,7 @@ Created by the Deployment Agent on `test/breaking-change` to enable opening a PR
 
 ```bash
 agent-cli review --pr-url <PR_LINK>   # Phase 0 primary SKU — offline PR review
-agent-cli deploy  --repo-url <REPO>   # One-time onboarding
+agent-cli onboard-repo --repo-url <REPO>   # One-time onboarding (connected org)
 agent-cli impact  --repo-path .       # CI mode (checked-out repo, no PR link)
 ```
 
@@ -115,6 +121,6 @@ Or use impact mode (checkout-based) when `pr_url` is omitted.
 | Runtime | Trigger | Command |
 |---------|---------|---------|
 | Local offline | PR link | `agent-cli review --pr-url ...` |
-| Local onboard | Repo URL | `agent-cli deploy --repo-url ...` |
+| Local onboard | Repo URL | `agent-cli onboard-repo --repo-url ...` |
 | GitHub Actions | PR event / checkout | `github_action/` → `agent-cli review` or `impact` |
 | Azure / AWS / GCP | Webhook | `cloud_deployment/agent_serverless/` → `agent_core` |

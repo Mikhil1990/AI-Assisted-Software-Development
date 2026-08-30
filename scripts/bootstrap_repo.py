@@ -1,5 +1,16 @@
 #!/usr/bin/env python3
-"""Automated, repeatable bootstrap script for Phase 0 setup on any repository."""
+"""Internal dev-sandbox script ONLY — not an onboarding path, not packaged, not customer-facing.
+
+Forks the target repo into the operator's own GitHub account, uses an LLM to inject a
+synthetic breaking change on a `test/breaking-change` branch, and writes a
+`.github/workflows/change-impact.yml` into the clone. It exists purely to stand up a
+throwaway sandbox to exercise the six agents against (Phase 0). It is deliberately kept
+as-is for that purpose (ADR 0056 §2).
+
+The connected-org onboarding path is `agent-cli onboard-repo` (plain clone, isolated
+`codebase-memory-mcp` index, `product-rules.md`, no fork, no mutation) — NOT this script.
+Run this by hand: `python scripts/bootstrap_repo.py <repo-url>`.
+"""
 
 import argparse
 import json
@@ -10,6 +21,8 @@ import subprocess
 import sys
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
+
+from agent_core.context import codebase_map_project
 
 # Path to the meta-repo (current directory)
 META_REPO_ROOT = Path(__file__).parent.parent.resolve()
@@ -163,23 +176,14 @@ def generate_codebase_map(clone_dir: Path, scan_root: str, home_override: str | 
     output_map_path = clone_dir / "codebase-map.json"
     print(f"Generating codebase-map.json at {output_map_path}...")
 
-    cmd = [
-        sys.executable,
-        str(META_REPO_ROOT / "scripts" / "codebase_memory_to_codebase_map.py"),
-        str(clone_dir),
-        "-o",
-        str(output_map_path),
-        "--root",
-        scan_root,
-    ]
-    if home_override:
-        cmd += ["--home-override", home_override]
+    try:
+        codebase_map_project.generate_map_file(
+            clone_dir, output_map_path, root=scan_root, home_override=home_override
+        )
+    except codebase_map_project.GeneratorError as exc:
+        raise RuntimeError(f"Failed to generate codebase-map.json: {exc}") from exc
 
-    code, out, err = run_command(cmd, META_REPO_ROOT)
-    if code != 0:
-        raise RuntimeError(f"Failed to generate codebase-map.json: {err or out}")
-
-    print(out.strip())
+    print(f"Wrote {output_map_path}")
     return output_map_path
 
 

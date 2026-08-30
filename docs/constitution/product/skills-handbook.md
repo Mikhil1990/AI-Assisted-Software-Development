@@ -81,10 +81,13 @@ No LLM calls, no git, no long work inside the request. A new route **family** is
 
 ## S7 — Onboard a target repository
 
-`uv run agent-cli deploy --repo-url <url>` (`scripts/bootstrap_repo.py`) forks/clones, indexes,
-writes `codebase-map.json` at the target repo root and `constitution/product/product-rules.md`
-in the target. That file is the **target's** constitution — this folder governs the platform
-itself. Human review before commit ([spec 03](../specs/phase-0/03-product-constitution/spec-plan.md), decision D-09).
+`uv run agent-cli onboard-repo --repo-url <url>` (plain clone + isolated `codebase-memory-mcp`
+index, in-process via `agent_core/context/codebase_map_project.py`) writes `codebase-map.json`
+at the target repo root and `constitution/product/product-rules.md` in the target. That file
+is the **target's** constitution — this folder governs the platform itself. Human review
+before commit ([spec 03](../specs/phase-0/03-product-constitution/spec-plan.md), decision D-09).
+The fork / synthetic-breaking-change / CI-injection pipeline is `scripts/bootstrap_repo.py`
+— an internal dev sandbox only, not a customer onboarding step (ADR 0056).
 
 ---
 

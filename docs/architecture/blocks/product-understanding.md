@@ -18,7 +18,7 @@ Runs first in every pipeline. Also reachable standalone as `agent-cli context` (
 | Input | Source |
 |---|---|
 | Modified file list | `ContextBus.modified_files`, from `git_context.resolve_impact_diff()` |
-| `codebase-map.json` | Built from the `codebase-memory-mcp` graph by `scripts/codebase_memory_to_codebase_map.py` (ADR 0010) |
+| `codebase-map.json` | Built from the `codebase-memory-mcp` graph by `agent_core/context/codebase_map_project.py` (ADR 0010; relocated from `scripts/` per ADR 0056 §5, with a CLI shim kept at `scripts/codebase_memory_to_codebase_map.py`) |
 | `constitution/product/product-rules.md` | `ProductRules` |
 | `constitution/docs/*.md` | Synced from Confluence/Notion by `agent-cli sync-docs` |
 

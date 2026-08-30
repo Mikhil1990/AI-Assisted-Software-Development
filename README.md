@@ -45,11 +45,11 @@ Full plugin layout, `plugin.json` rules, and the validate/publish flow:
 ## Prerequisites
 
 - Python env with the repo installed: `uv pip install -e .`
-- The target repo onboarded once via `agent-cli deploy` (produces `codebase-map.json` and
-  `constitution/product/product-rules.md` — every skill needs these):
+- The target repo onboarded once via `agent-cli onboard-repo` (produces `codebase-map.json`
+  and `constitution/product/product-rules.md` — every skill needs these):
 
   ```bash
-  uv run agent-cli deploy --repo-url https://github.com/you/your-repo --scan-root src
+  uv run agent-cli onboard-repo --repo-url https://github.com/you/your-repo --scan-root src
   ```
 - No LLM API key needed — `product-understanding`/`incident-learning` never call an LLM, and
   `change-impact`/`code-correction`/`feature-planning`/`feature-build` reason natively in the
@@ -65,7 +65,7 @@ The same agent logic is also callable directly, without a Claude Code session �
 the GitHub Actions / Azure Functions adapters, and the monitoring backend's run queue:
 
 ```bash
-uv run agent-cli deploy --repo-url <url> --scan-root src   # onboard a repo once
+uv run agent-cli onboard-repo --repo-url <url> --scan-root src   # onboard a repo once
 uv run agent-cli context   --pr-url <pr>                    # Product Understanding + Incident Learning, deterministic
 uv run agent-cli impact    --pr-url <pr>                    # Change Impact Analysis (LLM subprocess)
 uv run agent-cli correct   --pr-url <pr>                    # Code Correction (LLM subprocess)
