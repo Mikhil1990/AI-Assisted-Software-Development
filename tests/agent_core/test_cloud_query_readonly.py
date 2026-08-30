@@ -65,6 +65,90 @@ def test_query_module_references_no_mutation_verb(path: Path):
     assert not hits, f"{path.name} references a mutation verb: {hits}"
 
 
+# spec phase-b/23 unit R8: the pipeline read adapters must be read-only too — only GET /
+# list_*, never a trigger. The re-run invocation is text inside a ChangeProposal.commands[]
+# (agent_core/agents/devops.py), never a call these modules make.
+_PIPELINE_MODULES = sorted(_INTEGRATIONS.glob("pipeline_query*.py"))
+_PIPELINE_TRIGGER_RE = re.compile(
+    r"workflow_dispatch|start[-_]pipeline[-_]execution|run rerun|az pipelines run"
+    r"|requests\.post|\.post\(|dispatches"
+)
+
+
+@pytest.mark.parametrize("path", _PIPELINE_MODULES, ids=lambda p: p.name)
+def test_pipeline_query_module_triggers_nothing(path: Path):
+    hits = [
+        (n, line.strip())
+        for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
+        if _PIPELINE_TRIGGER_RE.search(line)
+    ]
+    assert not hits, f"{path.name} triggers a pipeline / mutates: {hits}"
+
+
+@pytest.mark.parametrize("path", _PIPELINE_MODULES, ids=lambda p: p.name)
+def test_pipeline_query_module_references_no_mutation_verb(path: Path):
+    hits = [
+        (n, line.strip())
+        for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
+        if _MUTATION_RE.search(line)
+    ]
+    assert not hits, f"{path.name} references a mutation verb: {hits}"
+
+
+# ============ spec phase-b/25 tasks/02 — the consolidated Track C read-only proof ============
+# One place that scans the ENTIRE Track C surface (cloud_ops, the three cloud read adapters,
+# the pipeline read adapters, the three agents, the SRE digest collector) for a mutating /
+# triggering call. Command *text* a human runs — inside a `ChangeProposal.commands[]` list
+# literal or an LLM prompt string — is allowed; a call the code makes is not.
+
+_AGENT_CORE = _INTEGRATIONS.parent
+_TRACK_C_SURFACE = (
+    sorted(_CLOUD_OPS_DIR.glob("*.py"))
+    + [
+        _INTEGRATIONS / "azure_resource_query.py",
+        _INTEGRATIONS / "aws_resource_query.py",
+        _INTEGRATIONS / "gcp_resource_query.py",
+    ]
+    + sorted(_INTEGRATIONS.glob("pipeline_query*.py"))
+    + [
+        _AGENT_CORE / "agents" / "infrastructure.py",
+        _AGENT_CORE / "agents" / "devops.py",
+        _AGENT_CORE / "agents" / "sre.py",
+        _AGENT_CORE / "sre_digest.py",
+    ]
+)
+
+_TRACK_C_FORBIDDEN_RE = re.compile(
+    r"subprocess|os\.system|Popen|shell=True"
+    r"|requests\.post|\.post\(|httpx\."
+    r"|start[_-]pipeline[_-]execution|workflow_dispatch|run[_-]?rerun\("
+    r"|\b(create|update|delete|put|begin|modify|start|stop|terminate|remove|patch)_[a-z]"
+    r"|boto3.*\.(create|update|delete|start|stop)"
+)
+
+
+def _strip_literals(text: str) -> str:
+    """Remove triple-quoted strings, then bracketed list literals, then remaining string
+    literals and `#` comments — what's left is code that actually executes."""
+    text = re.sub(r'"""[\s\S]*?"""|\'\'\'[\s\S]*?\'\'\'', " ", text)
+    for _ in range(3):  # a couple of passes for adjacent / short lists
+        text = re.sub(r"\[[^\[\]]*\]", " ", text)
+    text = re.sub(r'"[^"\n]*"|\'[^\'\n]*\'', " ", text)
+    text = re.sub(r"#.*", " ", text)
+    return text
+
+
+@pytest.mark.parametrize("path", _TRACK_C_SURFACE, ids=lambda p: p.name)
+def test_track_c_surface_issues_no_mutating_call(path: Path):
+    residue = _strip_literals(path.read_text(encoding="utf-8"))
+    hits = [
+        (n, ln.strip())
+        for n, ln in enumerate(residue.splitlines(), 1)
+        if _TRACK_C_FORBIDDEN_RE.search(ln)
+    ]
+    assert not hits, f"{path.name} makes a mutating / triggering call (not just command text): {hits}"
+
+
 def test_live_resource_is_shared_with_azure_module():
     from agent_core.integrations.azure_resource_query import LiveResource as AzureLiveResource
 

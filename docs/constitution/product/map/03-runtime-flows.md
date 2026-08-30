@@ -309,8 +309,70 @@ pipeline, or deploy call. Grep-enforced by `tests/agent_core/test_cloud_query_re
    Approving records the plan is **sanctioned to run** — no on-approve hook, nothing executes
    ([ADR 0057](../../../decisions/0057-cloud-operations-is-a-read-and-propose-track-the-org-iam-is-the-write-gate.md)).
 
-### R12c–R12e — DevOps proposals + SRE digest
+### R12c — DevOps pipeline read + re-run proposal ✅ (spec phase-b/23 unit R8, 2026-08-30, stub-verified)
 
-R12c/d (DevOps pipeline read/re-run/author, R8/R9) and R12e (SRE reliability digest, R10) are added
-here as each lands. DevOps proposals reuse R12b's `ChangeProposal` + `cloud_change` gate; the SRE
-digest opens no gate (`create_audit_report(kind="reliability")`, Activity only).
+```
+agent-cli pipeline-audit --system {github,azure,aws} [--question <t>] [--dry-run]
+1. cli.cmd_pipeline_audit → _pipeline_ctx (repo slug from git remote; ADO org/project or AWS
+   tenant_env per system) → pipeline_query.list_pipelines(system, ctx)  [GET workflows / build
+   definitions / codepipeline list_pipelines — read-only, per-system adapter]
+2. pipeline_query.recent_runs(system, pipeline.id, ctx) per pipeline  [GET runs — read-only]
+3. ContextBus(pipelines=[…], pipeline_runs=[…], pipeline_question=--question) →
+   agents/devops.py::DevOpsAgent.execute → narration (## Summary / ## Pipelines / ## Recent runs
+   / ## Answer), grounded only in the two lists
+4. --dry-run: print, stop.  else: create_audit_report(kind="pipeline") + a run record → Activity.
+   No gate.
+
+agent-cli pipeline-rerun-proposal --system <s> --run <id> [--pipeline <id>] [--dry-run]
+1. cli.cmd_pipeline_rerun_proposal → _locate_run (frozen interface only: list_pipelines +
+   recent_runs; a minimal PipelineRun stand-in if the read can't find it)
+2. DevOpsAgent.propose_rerun(run, system) → ChangeProposal (deterministic, no LLM): commands =
+   [["gh","run","rerun","<id>"]] / [["az","pipelines","run","--id","<id>"]] /
+   [["aws","codepipeline","start-pipeline-execution","--name","<p>"]] — literal text FOR A HUMAN;
+   expected_check = a read-only `gh run view` / `az pipelines runs show` / `get-pipeline-state`
+3. proposal.validate() (`gh` is now an allowed first token, cloud_ops/proposal.py::_CLOUD_CLIS)
+4. --dry-run: print, stop.  else: hosted_client.post_cloud_proposal → POST /api/cloud-proposals →
+   one `cloud_change` approval assigned to the org's SRE/Ops slot (R12b's mechanism, ADR 0063).
+   Spool on failure. The runtime NEVER calls a CI trigger API; there is no --trigger/--now flag.
+```
+
+### R12d — DevOps new-pipeline authoring ✅ (spec phase-b/24 unit R9, 2026-08-30, stub-verified)
+
+```
+agent-cli pipeline-author --system {github,azure,aws} [--section-07 <path>] [--open-pr] [--dry-run]
+1. pipeline_query.list_pipelines(system, ctx) — warn if a pipeline already exists (read-only)
+2. DevOpsAgent.author_pipeline(repo_root, system, section_07): inspect the repo's REAL build
+   (pyproject/pytest, package.json scripts.test, Dockerfile, lint) + §07 text if given → LLM →
+   a pipeline definition that runs the repo's actual test command (VD2 — never a template)
+3. yaml.safe_load validity check; re-prompt once, else emit with an "INVALID — needs hand-fixing"
+   banner
+4. ChangeProposal: iac_patch = the new file (`.github/workflows/*.yml` / `azure-pipelines.yml` /
+   `buildspec.yml` + CodePipeline note), commands = the human enable step. No expected_check that
+   runs the pipeline.
+5. --open-pr → github_pr.open_draft_pr (draft, fresh branch, never a merge).  Non-dry-run →
+   post_cloud_proposal → SRE/Ops gate.  No --deploy/--apply flag — authoring only.
+```
+
+### R12e — SRE reliability-posture digest ✅ (spec phase-b/25 unit R10, 2026-08-30, stub-verified)
+
+```
+agent-cli sre-digest [--cloud {azure,gcp,aws}] [--system {github,azure,aws}] [--repo-path .] [--dry-run]
+1. cli.cmd_sre_digest → agent_core/sre_digest.py::collect_signals(repo_root, tenant_env, ci_system,
+   pipeline_ctx) — DETERMINISTIC, no LLM. Five SubSignals, each present|absent (VD3, never fatal):
+     - cloud inventory + drift : R6 run_live_inventory / run_live_drift_check   (skip if no --cloud)
+     - pipeline runs           : R8 pipeline_query.list_pipelines + recent_runs (skip if no --system)
+     - architecture audit      : monitoring_db.get_latest_audit_report(kind="compliance") — the
+                                 phase-4/01 row, CONSUMED not re-run
+     - incidents               : <repo>/incidents/*.md via incident_learning._parse_postmortem
+2. ContextBus(sre_signal_bundle=bundle.to_dict()) → agents/sre.py::SREAgent.execute →
+   ## Reliability Posture / ## Risks (source + low|medium|high severity) / ## Check Before Release,
+   grounded only in the bundle. Proposes NOTHING — no commands, no ChangeProposal, no gate.
+3. --dry-run: print, stop.  else: create_audit_report(kind="reliability") + a run record → Activity.
+   The approvals table is never touched (asserted).
+── the §11 Deployment-View sign-off that ratifies this digest is unit D4's, not built (VD4) ──
+```
+
+All five Track C runtime flows now built: **R12a** infra Q&A, **R12b** infra propose + gate,
+**R12c** pipeline read + re-run proposal, **R12d** pipeline authoring, **R12e** SRE digest. Every one
+is read-and-propose only; the runtime issues no mutating cloud / pipeline / deploy call
+(grep-enforced, `tests/agent_core/test_cloud_query_readonly.py` — the consolidated Track C scan).

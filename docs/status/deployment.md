@@ -5,33 +5,36 @@
 
 ### Entry index — newest first
 
-23 entries, 718 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+26 entries, 803 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-08-30 | [phase-b/22 (unit R7) tasks/01 + tasks/02 — cloud change proposals + the org-scoped SRE/Ops gate](#2026-08-30-phase-b22-unit-r7-tasks01-tasks02-cloud-change-proposals-the-org-scoped-sreops-gate-mode-b-one-mode-a-seam-adr-0063) | 732–754 |
-| 2026-08-30 | [phase-b/21 (unit R6) tasks/02 — Infrastructure agent + `infra-audit --cloud/--question` (Mode B)](#2026-08-30-phase-b21-unit-r6-tasks02-infrastructure-agent-infra-audit---cloud--question-mode-b) | 709–731 |
-| 2026-08-30 | [R7 open question closed: cloud-change proposals reuse the approvals table](#2026-08-30-r7-open-question-closed-cloud-change-proposals-reuse-the-approvals-table) | 699–708 |
-| 2026-08-30 | [phase-b/21 (unit R6) tasks/01 — read-only cloud-query foundation (Mode B)](#2026-08-30-phase-b21-unit-r6-tasks01-read-only-cloud-query-foundation-mode-b) | 668–698 |
-| 2026-08-30 | [Track C group Mode A: cloud operations is three agents (ADR 0061); specs phase-b/21–25](#2026-08-30-track-c-group-mode-a-cloud-operations-is-three-agents-adr-0061-specs-phase-b21-25) | 599–667 |
-| 2026-08-30 | [phase-b/19 (unit R1) tasks/02 — `agent-cli package-webhook` + per-cloud ADO route + hosted enque](#2026-08-30-phase-b19-unit-r1-tasks02-agent-cli-package-webhook-per-cloud-ado-route-hosted-enqueue) | 514–598 |
-| 2026-08-30 | [Model B topology decided (ADR 0060): catcher-only in the customer cloud](#2026-08-30-model-b-topology-decided-adr-0060-catcher-only-in-the-customer-cloud) | 490–513 |
-| 2026-08-30 | [Unit R3 built (spec phase-b/20); webhook request-path de-blocking (ADR 0059)](#2026-08-30-unit-r3-built-spec-phase-b20-webhook-request-path-de-blocking-adr-0059) | 463–489 |
-| 2026-08-30 | [Unit R1 Mode A + `tasks/01` (spec phase-b/19); ADR 0058](#2026-08-30-unit-r1-mode-a-tasks01-spec-phase-b19-adr-0058) | 410–462 |
-| 2026-08-30 | [R1 narrowed to the webhook receiver; cloud operations split into Track C (ADR 0057)](#2026-08-30-r1-narrowed-to-the-webhook-receiver-cloud-operations-split-into-track-c-adr-0057decisions0057-cloud-operations-is-a-read-and-propose-track-the-org-iam-is-the-write-gatemd) | 387–409 |
-| 2026-08-30 | [phase-b/18 (unit R4) tasks/03 — clean-container run GREEN; locked pair `v0.6.1`; **units R4 + R2](#2026-08-30-phase-b18-unit-r4-tasks03-clean-container-run-green-locked-pair-v061-units-r4-r2-built) | 362–386 |
-| 2026-08-30 | [phase-b/18 (unit R4) tasks/01 + tasks/02 built (Mode B)](#2026-08-30-phase-b18-unit-r4-tasks01-tasks02-built-mode-b) | 338–361 |
-| 2026-08-30 | [Unit R4 Mode A: onboarding is Job A only (ADR 0056); spec phase-b/18 written](#2026-08-30-unit-r4-mode-a-onboarding-is-job-a-only-adr-0056decisions0056-onboarding-is-job-a-only-the-deploy-demo-scaffolding-is-retiredmd-spec-phase-b18-written) | 294–337 |
-| 2026-08-30 | [Unit R4 scope corrected; Mode A deferred to a fresh session](#2026-08-30-unit-r4-scope-corrected-mode-a-deferred-to-a-fresh-session) | 267–293 |
-| 2026-08-30 | [Unit R2 (phase-b/16) task 03: **v0.6.0 released**; onboard half split to a new unit](#2026-08-30-unit-r2-phase-b16-task-03-v060-released-onboard-half-split-to-a-new-unit) | 234–266 |
-| 2026-08-30 | [Unit R2 (phase-b/16) Mode B: tasks 01–02 built, task 03 partial](#2026-08-30-unit-r2-phase-b16-mode-b-tasks-01-02-built-task-03-partial) | 199–233 |
-| 2026-08-30 | [Unit R2 spec written (Mode A); private org-scoped marketplace + pinned Git ref](#2026-08-30-unit-r2-spec-written-mode-a-private-org-scoped-marketplace-pinned-git-ref) | 169–198 |
-| 2026-08-29 | [phase-b/12 task 03: `app.vyomgrid.com` cut over to Auth0 (P1 complete)](#2026-08-29-phase-b12-task-03-appvyomgridcom-cut-over-to-auth0-p1-complete) | 136–168 |
-| 2026-08-29 | [(decision only) — `tenant_id="local"` history: backfill to `vyomgrid-prod`](#2026-08-29-decision-only-tenantidlocal-history-backfill-to-vyomgrid-prod) | 126–135 |
-| 2026-08-29 | [(later session) — Unit P1 task 02 built (Mode B): Auth0 provisioned, OIDC config wired](#2026-08-29-later-session-unit-p1-task-02-built-mode-b-auth0-provisioned-oidc-config-wired) | 94–125 |
-| 2026-08-29 | [(later session) — Unit P1 task 01 built (Mode B): `local` auth mode deleted](#2026-08-29-later-session-unit-p1-task-01-built-mode-b-local-auth-mode-deleted) | 76–93 |
-| 2026-08-29 | [Unit P1 spec written (Mode A); Auth0 chosen as the hosted IdP](#2026-08-29-unit-p1-spec-written-mode-a-auth0-chosen-as-the-hosted-idp) | 57–75 |
-| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 53–56 |
+| 2026-08-30 | [phase-b/25 (unit R10) tasks/01 + tasks/02 — SRE reliability-posture digest — **UNIT R10 COMPLETE](#2026-08-30-phase-b25-unit-r10-tasks01-tasks02-sre-reliability-posture-digest-unit-r10-complete-track-c-r6-r10-complete) | 815–842 |
+| 2026-08-30 | [phase-b/24 (unit R9) tasks/01 — `pipeline-author`, draft-PR a repo-grounded pipeline file — **UN](#2026-08-30-phase-b24-unit-r9-tasks01-pipeline-author-draft-pr-a-repo-grounded-pipeline-file-unit-r9-complete) | 790–814 |
+| 2026-08-30 | [phase-b/23 (unit R8) tasks/01 + tasks/02 — pipeline read + re-run proposal, all three CI systems](#2026-08-30-phase-b23-unit-r8-tasks01-tasks02-pipeline-read-re-run-proposal-all-three-ci-systems-unit-r8-complete) | 759–789 |
+| 2026-08-30 | [phase-b/22 (unit R7) tasks/01 + tasks/02 — cloud change proposals + the org-scoped SRE/Ops gate](#2026-08-30-phase-b22-unit-r7-tasks01-tasks02-cloud-change-proposals-the-org-scoped-sreops-gate-mode-b-one-mode-a-seam-adr-0063) | 735–758 |
+| 2026-08-30 | [phase-b/21 (unit R6) tasks/02 — Infrastructure agent + `infra-audit --cloud/--question` (Mode B)](#2026-08-30-phase-b21-unit-r6-tasks02-infrastructure-agent-infra-audit---cloud--question-mode-b) | 712–734 |
+| 2026-08-30 | [R7 open question closed: cloud-change proposals reuse the approvals table](#2026-08-30-r7-open-question-closed-cloud-change-proposals-reuse-the-approvals-table) | 702–711 |
+| 2026-08-30 | [phase-b/21 (unit R6) tasks/01 — read-only cloud-query foundation (Mode B)](#2026-08-30-phase-b21-unit-r6-tasks01-read-only-cloud-query-foundation-mode-b) | 671–701 |
+| 2026-08-30 | [Track C group Mode A: cloud operations is three agents (ADR 0061); specs phase-b/21–25](#2026-08-30-track-c-group-mode-a-cloud-operations-is-three-agents-adr-0061-specs-phase-b21-25) | 602–670 |
+| 2026-08-30 | [phase-b/19 (unit R1) tasks/02 — `agent-cli package-webhook` + per-cloud ADO route + hosted enque](#2026-08-30-phase-b19-unit-r1-tasks02-agent-cli-package-webhook-per-cloud-ado-route-hosted-enqueue) | 517–601 |
+| 2026-08-30 | [Model B topology decided (ADR 0060): catcher-only in the customer cloud](#2026-08-30-model-b-topology-decided-adr-0060-catcher-only-in-the-customer-cloud) | 493–516 |
+| 2026-08-30 | [Unit R3 built (spec phase-b/20); webhook request-path de-blocking (ADR 0059)](#2026-08-30-unit-r3-built-spec-phase-b20-webhook-request-path-de-blocking-adr-0059) | 466–492 |
+| 2026-08-30 | [Unit R1 Mode A + `tasks/01` (spec phase-b/19); ADR 0058](#2026-08-30-unit-r1-mode-a-tasks01-spec-phase-b19-adr-0058) | 413–465 |
+| 2026-08-30 | [R1 narrowed to the webhook receiver; cloud operations split into Track C (ADR 0057)](#2026-08-30-r1-narrowed-to-the-webhook-receiver-cloud-operations-split-into-track-c-adr-0057decisions0057-cloud-operations-is-a-read-and-propose-track-the-org-iam-is-the-write-gatemd) | 390–412 |
+| 2026-08-30 | [phase-b/18 (unit R4) tasks/03 — clean-container run GREEN; locked pair `v0.6.1`; **units R4 + R2](#2026-08-30-phase-b18-unit-r4-tasks03-clean-container-run-green-locked-pair-v061-units-r4-r2-built) | 365–389 |
+| 2026-08-30 | [phase-b/18 (unit R4) tasks/01 + tasks/02 built (Mode B)](#2026-08-30-phase-b18-unit-r4-tasks01-tasks02-built-mode-b) | 341–364 |
+| 2026-08-30 | [Unit R4 Mode A: onboarding is Job A only (ADR 0056); spec phase-b/18 written](#2026-08-30-unit-r4-mode-a-onboarding-is-job-a-only-adr-0056decisions0056-onboarding-is-job-a-only-the-deploy-demo-scaffolding-is-retiredmd-spec-phase-b18-written) | 297–340 |
+| 2026-08-30 | [Unit R4 scope corrected; Mode A deferred to a fresh session](#2026-08-30-unit-r4-scope-corrected-mode-a-deferred-to-a-fresh-session) | 270–296 |
+| 2026-08-30 | [Unit R2 (phase-b/16) task 03: **v0.6.0 released**; onboard half split to a new unit](#2026-08-30-unit-r2-phase-b16-task-03-v060-released-onboard-half-split-to-a-new-unit) | 237–269 |
+| 2026-08-30 | [Unit R2 (phase-b/16) Mode B: tasks 01–02 built, task 03 partial](#2026-08-30-unit-r2-phase-b16-mode-b-tasks-01-02-built-task-03-partial) | 202–236 |
+| 2026-08-30 | [Unit R2 spec written (Mode A); private org-scoped marketplace + pinned Git ref](#2026-08-30-unit-r2-spec-written-mode-a-private-org-scoped-marketplace-pinned-git-ref) | 172–201 |
+| 2026-08-29 | [phase-b/12 task 03: `app.vyomgrid.com` cut over to Auth0 (P1 complete)](#2026-08-29-phase-b12-task-03-appvyomgridcom-cut-over-to-auth0-p1-complete) | 139–171 |
+| 2026-08-29 | [(decision only) — `tenant_id="local"` history: backfill to `vyomgrid-prod`](#2026-08-29-decision-only-tenantidlocal-history-backfill-to-vyomgrid-prod) | 129–138 |
+| 2026-08-29 | [(later session) — Unit P1 task 02 built (Mode B): Auth0 provisioned, OIDC config wired](#2026-08-29-later-session-unit-p1-task-02-built-mode-b-auth0-provisioned-oidc-config-wired) | 97–128 |
+| 2026-08-29 | [(later session) — Unit P1 task 01 built (Mode B): `local` auth mode deleted](#2026-08-29-later-session-unit-p1-task-01-built-mode-b-local-auth-mode-deleted) | 79–96 |
+| 2026-08-29 | [Unit P1 spec written (Mode A); Auth0 chosen as the hosted IdP](#2026-08-29-unit-p1-spec-written-mode-a-auth0-chosen-as-the-hosted-idp) | 60–78 |
+| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 56–59 |
 
 <!-- END GENERATED: log-index -->
 
@@ -752,3 +755,88 @@ implementation log); `claude plugin validate --strict` → ✔.
 
 **Next:** R8 (`phase-b/23`) — DevOps pipeline read + re-run proposal, reusing R7's `ChangeProposal`
 + gate. R6/R7 Status lines flip at the run's close-out. Nothing committed (K8).
+
+### 2026-08-30 — phase-b/23 (unit R8) tasks/01 + tasks/02 — pipeline read + re-run proposal, all three CI systems — **UNIT R8 COMPLETE**
+
+Fourth unit of the Track C R6–R10 run. Mode A already closed (ADR 0061 + VD1–VD4); no decision
+reopened; **no new seam**.
+
+- `agent_core/integrations/pipeline_query.py` — frozen `Pipeline`/`PipelineRun` dataclasses +
+  `list_pipelines(system, ctx)` / `recent_runs(system, pipeline_id, ctx)` routing on
+  `system ∈ {github,azure,aws}`. Adapters `pipeline_query_{github,azure,aws}.py` — `GET`/`list_*`
+  only (GitHub App token; ADO PAT with **Build (read)**, named error on 401/403; `boto3 codepipeline`,
+  lazy). Interface frozen in tasks/01 and unchanged by tasks/02 (only two dispatch branches added).
+- `agent_core/agents/devops.py::DevOpsAgent` — `execute` narrates pipeline state;
+  `propose_rerun(run, system)` → a deterministic `ChangeProposal` whose `commands[]` is the literal
+  re-run text for a human (`gh run rerun` / `az pipelines run` / `aws codepipeline
+  start-pipeline-execution`) + a read-only `expected_check`. `gh` added to `cloud_ops/proposal.py`
+  `_CLOUD_CLIS`.
+- `agent-cli pipeline-audit` → `create_audit_report(kind="pipeline")`, **no gate**.
+  `agent-cli pipeline-rerun-proposal` → `post_cloud_proposal` → reuses R7's `cloud_change` SRE/Ops
+  gate. **No `--trigger`/`--now` flag** (VD3) — the runtime never calls a CI API (grep-enforced,
+  `pipeline_query*.py`).
+- Registry: `_HITL_ROWS["devops"]=[11]`; `claude_plugin/skills/devops/SKILL.md` +
+  `docs/architecture/blocks/devops.md` (new). `map/0{1,2,3,5}` + `cloud_deployment/README.md`
+  reconciled.
+
+**Verified (stubbed — no customer CI credential, phase-4/02 VD3):** `uv run pytest` **212 → 233
+passed**, 0 failed; all tasks/01 + tasks/02 evaluation criteria pass (per-criterion signal in the
+implementation log); `claude plugin validate ./claude_plugin --strict` → ✔. Not verified: any read
+against a real GitHub/ADO/AWS account.
+
+**Next:** R9 (`phase-b/24`) — `pipeline-author` (draft-PR a repo-grounded pipeline file, never
+deploy), then R10 (`phase-b/25`) — the SRE reliability digest. Nothing committed (K8).
+
+### 2026-08-30 — phase-b/24 (unit R9) tasks/01 — `pipeline-author`, draft-PR a repo-grounded pipeline file — **UNIT R9 COMPLETE**
+
+Fifth unit of the Track C R6–R10 run. Mode A already closed (ADR 0061 + VD1–VD3); no decision
+reopened; **no new seam**.
+
+- `DevOpsAgent.author_pipeline(repo_root, system, section_07)` — `_detect_build` reads the repo's
+  real build (pyproject/pytest/uv, `package.json` `scripts.test`, ruff, Dockerfile — VD2, never a
+  template); `_render_pipeline` emits the definition deterministically as a dict → `yaml.safe_dump`
+  (always valid). Undetermined build ⇒ a checkout+test skeleton + a `rationale` note, not a guess.
+  LLM only refines `rationale`.
+- `ChangeProposal.iac_patch` = the new file (`.github/workflows/ci.yml` / `azure-pipelines.yml` /
+  `buildspec.yml`); `commands[]` = the one-time human enable step (empty for GitHub; `az pipelines
+  create` / `aws codebuild create-project` text for Azure/AWS).
+- `agent-cli pipeline-author` — `--open-pr` ⇒ **draft** PR via `github_pr.open_draft_pr` →
+  `post_cloud_proposal` → R7's `cloud_change` SRE/Ops gate. **No `--deploy`/`--apply` flag** (VD3) —
+  nothing reaches the CI system.
+
+**Verified (stubbed — no customer CI credential, phase-4/02 VD3):** `uv run pytest` **233 → 239
+passed**, 0 failed; all tasks/01 criteria pass (per-criterion signal in the implementation log);
+`claude plugin validate ./claude_plugin --strict` → ✔. Not verified: the authored pipeline running in
+a real CI system (out of scope — authoring only).
+
+**Next:** R10 (`phase-b/25`) — the SRE reliability-posture digest (problem-finder; no gate, no
+proposal). Nothing committed (K8).
+
+### 2026-08-30 — phase-b/25 (unit R10) tasks/01 + tasks/02 — SRE reliability-posture digest — **UNIT R10 COMPLETE · TRACK C (R6–R10) COMPLETE**
+
+Sixth and final unit of the Track C R6–R10 one-session run. Mode A already closed (ADR 0061 +
+VD1–VD4); no decision reopened; **no new seam**.
+
+- `agent_core/sre_digest.py::collect_signals` — deterministic no-LLM `SignalBundle` of five
+  `SubSignal`s each `present`/`absent` (VD3): cloud inventory + drift (R6), recent pipeline runs (R8),
+  latest `audit_reports` `kind="compliance"` row (phase-4/01 — consumed, not re-run), incident
+  postmortems.
+- `agent_core/agents/sre.py::SREAgent` — narrates `## Reliability Posture` / `## Risks` (source +
+  severity) / `## Check Before Release`. **Proposes nothing** — no `commands`, no `ChangeProposal`,
+  **no gate** (`_HITL_ROWS["sre"]=[]`). Grep-enforced by `agents/sre.py` + `sre_digest.py` scans and
+  the new consolidated Track C scan.
+- `agent-cli sre-digest` → `create_audit_report(kind="reliability")` in Activity; the approvals table
+  is never touched (asserted).
+- tasks/02: D4 §11 sign-off consumption seam documented in `blocks/sre.md` + `unit-catalog.md` D4
+  entry (D4 builds no sign-off object — unbuilt). `test_track_c_surface_issues_no_mutating_call` scans
+  the whole Track C surface and fails on an injected verb (verified + reverted). "Track C … unbuilt"
+  hedge removed from `map/`.
+
+**Verified (stubbed — no customer cloud/CI credential across R6–R10, phase-4/02 VD3):** `uv run
+pytest` **239 → 260 passed**, 0 failed; all tasks/01 + tasks/02 criteria pass (per-criterion signal in
+the implementation log); `spec_status_rollup.py --check` exit 0; `claude plugin validate ./claude_plugin
+--strict` → ✔.
+
+**Track C status:** R6–R10 all `built`, all stub-verified. Open follow-ups: unit **D4** (§07/§11
+sign-off object — needs Mode A), an `org_personas` SPA screen (`frontend-ux`), and a live run once a
+customer grants a read-only cloud/CI credential. K8: the R8/R9/R10 build is uncommitted.

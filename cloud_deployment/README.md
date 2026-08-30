@@ -221,14 +221,19 @@ raises a named error rather than falling back to a broader credential (spec phas
 | AWS | **`ReadOnlyAccess`** (or `ViewOnlyAccess`) | `AGENT_AWS_REGION`, `AGENT_AWS_ACCESS_KEY_ID`, `AGENT_AWS_SECRET_ACCESS_KEY`, `AGENT_AWS_SESSION_TOKEN` (optional) (or a Secrets Manager secret named by `tenant_env.aws.secrets_manager_arn`) | `uv sync --extra aws-mgmt` |
 | GCP | **`roles/viewer`** | `AGENT_GCP_*` / a Secret Manager project named by `tenant_env.gcp.secret_manager_project` | `uv sync --extra gcp-mgmt` |
 
-CI-system read scope (units R8–R9): GitHub App **Actions: read** (the existing App token,
-no new credential); Azure DevOps PAT **Build: read**; AWS CI read is covered by
-`ReadOnlyAccess`. AWS "pipeline" defaults to **CodePipeline** (CodeBuild is an additive
-adapter if a customer needs it).
+CI-system read scope (units R8–R9): GitHub App **Actions: read** — the existing App token
+(`GITHUB_APP_ID` / `GITHUB_APP_PRIVATE_KEY` / `GITHUB_APP_INSTALLATION_ID`), or `GITHUB_TOKEN`
+with `actions:read`; no new credential. Azure DevOps PAT **Build: read** (`ADO_PAT`,
+`ADO_ORG_URL`, `ADO_PROJECT`) — the ticketing PAT may carry only Work Items scope, so a
+separate Build:read PAT is often needed; the adapter raises a named error rather than
+broadening a token. AWS CI read is covered by `ReadOnlyAccess`; AWS "pipeline" defaults to
+**CodePipeline** (CodeBuild is an additive adapter if a customer needs it).
 
 ```bash
 # read-only inventory + narration for one cloud (no write, ever)
 uv run agent-cli infra-audit --cloud aws --question "what compute is running in prod"
+# read-only CI pipeline state + narration (no trigger, ever)
+uv run agent-cli pipeline-audit --system github --question "which deploy pipelines failed this week"
 ```
 
 ### How a cloud change is applied (unit R7)

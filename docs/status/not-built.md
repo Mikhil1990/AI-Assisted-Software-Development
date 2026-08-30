@@ -7,7 +7,7 @@
 
 ### Specs not finished
 
-7 of 66 specs are not in the `built` state, as declared by each spec-plan's own Status line.
+4 of 66 specs are not in the `built` state, as declared by each spec-plan's own Status line.
 
 | Spec | Unit | State | Detail |
 |---|---|---|---|
@@ -15,9 +15,6 @@
 | [phase-3/03](../constitution/specs/phase-3/03-incident-alert-ingestion/spec-plan.md) | — | ❌ Not built | deferred until a customer needs it — the agent exists, the live trigger does not |
 | [phase-3/04](../constitution/specs/phase-3/04-frontend-error-digest/spec-plan.md) | — | ⏸ On hold | Decision 1 closed 2026-08-24 (hold); decisions 2–6 not yet asked — reopening restarts Mode A at Decision 2. The scheduler half of its blocker was built by phase-4/03; the real-production-traffic half stands |
 | [phase-b/19](../constitution/specs/phase-b/19-webhook-receiver-packaging/spec-plan.md) | R1 | 🟡 Decisions closed | Mode A closed ([ADR 0058](../decisions/0058-the-webhook-receiver-packages-as-one-function-per-cloud-with-multiple-routes.md) one-function-per-cloud + [ADR 0060](../decisions/0060-the-webhook-catcher-runs-standalone-in-the-customer-cloud-the-queue-and-worker-stay-hosted.md) catcher-only-in-customer-cloud + VD1–VD4); `tasks/01` executed same session (contract table `map/05` §6.1, manifest `webhook-bundle.json`, `map/03`/`phase-1/07` reconciled). **`tasks/02` executed 2026-08-30** — `agent-cli package-webhook --cloud azure｜gcp｜aws`, the per-cloud ADO route on all three entry points, `enqueue_webhook_job` → `POST /api/jobs` via `hosted_client.post_job` (local fallback retained); pytest 161, no new tests (K7). `tasks/03` = live deploy (separate session, real cloud creds) — still open |
-| [phase-b/23](../constitution/specs/phase-b/23-pipeline-read-and-rerun/spec-plan.md) | R8 | 🟡 Decisions closed | Mode A closed ([ADR 0061](../decisions/0061-cloud-operations-is-three-agents-two-solution-proposers-and-one-problem-finder.md) + VD1–VD4); `tasks/01`–`02` written, ready to schedule |
-| [phase-b/24](../constitution/specs/phase-b/24-new-pipeline-authoring/spec-plan.md) | R9 | 🟡 Decisions closed | Mode A closed ([ADR 0061](../decisions/0061-cloud-operations-is-three-agents-two-solution-proposers-and-one-problem-finder.md) + VD1–VD3); `tasks/01` written, ready to schedule |
-| [phase-b/25](../constitution/specs/phase-b/25-sre-reliability-posture/spec-plan.md) | R10 | 🟡 Decisions closed | Mode A closed ([ADR 0061](../decisions/0061-cloud-operations-is-three-agents-two-solution-proposers-and-one-problem-finder.md) + VD1–VD4); `tasks/01`–`02` written, ready to schedule |
 
 <!-- END GENERATED: spec-status -->
 

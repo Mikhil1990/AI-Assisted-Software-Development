@@ -15,8 +15,9 @@ from dataclasses import asdict, dataclass, field
 from typing import List, Literal, Optional
 
 # The only first tokens a proposed command may carry (spec phase-b/22 VD1 / tasks/01 step 1).
-# R8 (`phase-b/23`) extends this with `gh` for the GitHub Actions re-run command.
-_CLOUD_CLIS = ("az", "gcloud", "aws")
+# `gh` was added by R8 (`phase-b/23` tasks/01) for the GitHub Actions re-run command
+# (`gh run rerun <id>`) — still text a human runs, never a call the platform makes.
+_CLOUD_CLIS = ("az", "gcloud", "aws", "gh")
 RiskLevel = Literal["low", "medium", "high"]
 
 

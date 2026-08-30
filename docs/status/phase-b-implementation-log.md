@@ -5,38 +5,41 @@
 
 ### Entry index — newest first
 
-28 entries, 2496 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+31 entries, 2758 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-08-30 | [phase-b/22 (unit R7) tasks/01 + tasks/02 — `ChangeProposal` + `infra-propose`/`infra-verify` + t](#2026-08-30-phase-b22-unit-r7-tasks01-tasks02-changeproposal-infra-proposeinfra-verify-the-org-scoped-sreops-gate-mode-b-one-mode-a-seam) | 2429–2537 |
-| 2026-08-30 | [phase-b/21 (unit R6) tasks/02 — Infrastructure agent + `--cloud`/`--question` + Activity digest](#2026-08-30-phase-b21-unit-r6-tasks02-infrastructure-agent---cloud--question-activity-digest) | 2351–2428 |
-| 2026-08-30 | [phase-b/27 (unit S5) tasks/01 — queue aging, colour bands, urgency with a stated reason](#2026-08-30-phase-b27-unit-s5-tasks01-queue-aging-colour-bands-urgency-with-a-stated-reason) | 2265–2350 |
-| 2026-08-30 | [phase-b/21 (unit R6) tasks/01 — read-only cloud-query foundation](#2026-08-30-phase-b21-unit-r6-tasks01-read-only-cloud-query-foundation) | 2165–2264 |
-| 2026-08-30 | [phase-b/26 (unit S4) — recommendations as a distinct record type — Mode A + Mode B, **UNIT S4 CO](#2026-08-30-phase-b26-unit-s4-recommendations-as-a-distinct-record-type-mode-a-mode-b-unit-s4-complete) | 2082–2164 |
-| 2026-08-30 | [phase-b/19 (unit R1) tasks/02 — `package-webhook` bundler + per-cloud ADO route + hosted enqueue](#2026-08-30-phase-b19-unit-r1-tasks02-package-webhook-bundler-per-cloud-ado-route-hosted-enqueue) | 1979–2081 |
-| 2026-08-30 | [phase-b/20 (unit R3) — webhook request-path de-blocking, Mode A + Mode B, **UNIT R3 COMPLETE**](#2026-08-30-phase-b20-unit-r3-webhook-request-path-de-blocking-mode-a-mode-b-unit-r3-complete) | 1917–1978 |
-| 2026-08-30 | [phase-b/19 (unit R1) Mode A + tasks/01 — contract table + packaging manifest format](#2026-08-30-phase-b19-unit-r1-mode-a-tasks01-contract-table-packaging-manifest-format) | 1847–1916 |
-| 2026-08-30 | [phase-b/18 (unit R4) tasks/03 — clean-container run GREEN + locked pair `v0.6.1`; **units R4 AND](#2026-08-30-phase-b18-unit-r4-tasks03-clean-container-run-green-locked-pair-v061-units-r4-and-r2-built) | 1760–1846 |
-| 2026-08-30 | [phase-b/18 (unit R4) tasks/01 + tasks/02 — deploy deleted, projector relocated, refs repointed](#2026-08-30-phase-b18-unit-r4-tasks01-tasks02-deploy-deleted-projector-relocated-refs-repointed) | 1615–1759 |
-| 2026-08-30 | [phase-b/16 (unit R2) tasks/03 — release + install half done; v0.6.0 shipped](#2026-08-30-phase-b16-unit-r2-tasks03-release-install-half-done-v060-shipped) | 1516–1614 |
-| 2026-08-30 | [phase-b/17 (unit S6) tasks/01 + tasks/02 + tasks/03 — **UNIT S6 COMPLETE**](#2026-08-30-phase-b17-unit-s6-tasks01-tasks02-tasks03-unit-s6-complete) | 1387–1515 |
-| 2026-08-30 | [phase-b/16 (unit R2) tasks/01 + tasks/02 done; tasks/03 partial](#2026-08-30-phase-b16-unit-r2-tasks01-tasks02-done-tasks03-partial) | 1317–1386 |
-| 2026-08-30 | [phase-b/15 (unit S3) tasks/01 + tasks/02 — **UNIT S3 COMPLETE**](#2026-08-30-phase-b15-unit-s3-tasks01-tasks02-unit-s3-complete) | 1227–1316 |
-| 2026-08-29 | [phase-b/11 (unit P6) task 03 (surfaces) — all Steps done; **unit P6 complete**](#2026-08-29-phase-b11-unit-p6-task-03-surfaces-all-steps-done-unit-p6-complete) | 1166–1226 |
-| 2026-08-29 | [phase-b/11 (unit P6) task 02 (capture at the engines) — all Steps done (new tests skipped per K7](#2026-08-29-phase-b11-unit-p6-task-02-capture-at-the-engines-all-steps-done-new-tests-skipped-per-k7) | 1105–1165 |
-| 2026-08-29 | [phase-b/11 (unit P6) task 01 (schema + record plumbing) — all Steps done (tests skipped per K7)](#2026-08-29-phase-b11-unit-p6-task-01-schema-record-plumbing-all-steps-done-tests-skipped-per-k7) | 1010–1104 |
-| 2026-08-29 | [phase-b/14 task 01 (`assigned_to` column, write path, read filter) — all Steps done](#2026-08-29-phase-b14-task-01-assignedto-column-write-path-read-filter-all-steps-done) | 906–1009 |
-| 2026-08-29 | [phase-b/10 task 03 (`/me` role field + minimal SPA gating) — Steps 1–5 done · **SPEC COMPLETE (u](#2026-08-29-phase-b10-task-03-me-role-field-minimal-spa-gating-steps-1-5-done-spec-complete-unit-s1) | 822–905 |
-| 2026-08-29 | [phase-b/10 task 02 (enforce admin on config routes) — Steps 1–6 done](#2026-08-29-phase-b10-task-02-enforce-admin-on-config-routes-steps-1-6-done) | 747–821 |
-| 2026-08-29 | [phase-b/10 task 01 (role column, migration, backfill, helpers) — Steps 1–5, 7 done](#2026-08-29-phase-b10-task-01-role-column-migration-backfill-helpers-steps-1-5-7-done) | 665–746 |
-| 2026-08-29 | [phase-b/13 task 03 (Wire the Native Skills) — Steps 1–7 done; **spec complete**](#2026-08-29-phase-b13-task-03-wire-the-native-skills-steps-1-7-done-spec-complete) | 563–664 |
-| 2026-08-29 | [phase-b/13 task 02 (`agent-cli report-run` + Local Spool) — Steps 1–9 done](#2026-08-29-phase-b13-task-02-agent-cli-report-run-local-spool-steps-1-9-done) | 453–562 |
-| 2026-08-29 | [phase-b/13 task 01 (Run Ingest Endpoint `POST /api/runs`) — Steps 1–7 done](#2026-08-29-phase-b13-task-01-run-ingest-endpoint-post-apiruns-steps-1-7-done) | 369–452 |
-| 2026-08-29 | [phase-b/12 task 03 (Live Cutover of app.vyomgrid.com) — Steps 10–12 done · P1 COMPLETE](#2026-08-29-phase-b12-task-03-live-cutover-of-appvyomgridcom-steps-10-12-done-p1-complete) | 273–368 |
-| 2026-08-29 | [phase-b/12 — decision only: `tenant_id="local"` history backfill (no code)](#2026-08-29-phase-b12-decision-only-tenantidlocal-history-backfill-no-code) | 254–272 |
-| 2026-08-29 | [phase-b/12 task 02 (Auth0 Tenant & OIDC Wiring) — Steps 7–9 done](#2026-08-29-phase-b12-task-02-auth0-tenant-oidc-wiring-steps-7-9-done) | 158–253 |
-| 2026-08-29 | [phase-b/12 task 01 (Delete the `local` Auth Mode) — Steps 1–6 done](#2026-08-29-phase-b12-task-01-delete-the-local-auth-mode-steps-1-6-done) | 50–157 |
+| 2026-08-30 | [phase-b/25 (unit R10) tasks/01 + tasks/02 — SRE reliability-posture digest + the consolidated Tr](#2026-08-30-phase-b25-unit-r10-tasks01-tasks02-sre-reliability-posture-digest-the-consolidated-track-c-read-only-proof-unit-r10-complete-track-c-r6-r10-complete) | 2709–2802 |
+| 2026-08-30 | [phase-b/24 (unit R9) tasks/01 — `pipeline-author` (draft-PR a repo-grounded pipeline file, never](#2026-08-30-phase-b24-unit-r9-tasks01-pipeline-author-draft-pr-a-repo-grounded-pipeline-file-never-deploy-unit-r9-complete) | 2641–2708 |
+| 2026-08-30 | [phase-b/23 (unit R8) tasks/01 + tasks/02 — pipeline read + re-run proposal, all three CI systems](#2026-08-30-phase-b23-unit-r8-tasks01-tasks02-pipeline-read-re-run-proposal-all-three-ci-systems-unit-r8-complete) | 2542–2640 |
+| 2026-08-30 | [phase-b/22 (unit R7) tasks/01 + tasks/02 — `ChangeProposal` + `infra-propose`/`infra-verify` + t](#2026-08-30-phase-b22-unit-r7-tasks01-tasks02-changeproposal-infra-proposeinfra-verify-the-org-scoped-sreops-gate-mode-b-one-mode-a-seam) | 2432–2541 |
+| 2026-08-30 | [phase-b/21 (unit R6) tasks/02 — Infrastructure agent + `--cloud`/`--question` + Activity digest](#2026-08-30-phase-b21-unit-r6-tasks02-infrastructure-agent---cloud--question-activity-digest) | 2354–2431 |
+| 2026-08-30 | [phase-b/27 (unit S5) tasks/01 — queue aging, colour bands, urgency with a stated reason](#2026-08-30-phase-b27-unit-s5-tasks01-queue-aging-colour-bands-urgency-with-a-stated-reason) | 2268–2353 |
+| 2026-08-30 | [phase-b/21 (unit R6) tasks/01 — read-only cloud-query foundation](#2026-08-30-phase-b21-unit-r6-tasks01-read-only-cloud-query-foundation) | 2168–2267 |
+| 2026-08-30 | [phase-b/26 (unit S4) — recommendations as a distinct record type — Mode A + Mode B, **UNIT S4 CO](#2026-08-30-phase-b26-unit-s4-recommendations-as-a-distinct-record-type-mode-a-mode-b-unit-s4-complete) | 2085–2167 |
+| 2026-08-30 | [phase-b/19 (unit R1) tasks/02 — `package-webhook` bundler + per-cloud ADO route + hosted enqueue](#2026-08-30-phase-b19-unit-r1-tasks02-package-webhook-bundler-per-cloud-ado-route-hosted-enqueue) | 1982–2084 |
+| 2026-08-30 | [phase-b/20 (unit R3) — webhook request-path de-blocking, Mode A + Mode B, **UNIT R3 COMPLETE**](#2026-08-30-phase-b20-unit-r3-webhook-request-path-de-blocking-mode-a-mode-b-unit-r3-complete) | 1920–1981 |
+| 2026-08-30 | [phase-b/19 (unit R1) Mode A + tasks/01 — contract table + packaging manifest format](#2026-08-30-phase-b19-unit-r1-mode-a-tasks01-contract-table-packaging-manifest-format) | 1850–1919 |
+| 2026-08-30 | [phase-b/18 (unit R4) tasks/03 — clean-container run GREEN + locked pair `v0.6.1`; **units R4 AND](#2026-08-30-phase-b18-unit-r4-tasks03-clean-container-run-green-locked-pair-v061-units-r4-and-r2-built) | 1763–1849 |
+| 2026-08-30 | [phase-b/18 (unit R4) tasks/01 + tasks/02 — deploy deleted, projector relocated, refs repointed](#2026-08-30-phase-b18-unit-r4-tasks01-tasks02-deploy-deleted-projector-relocated-refs-repointed) | 1618–1762 |
+| 2026-08-30 | [phase-b/16 (unit R2) tasks/03 — release + install half done; v0.6.0 shipped](#2026-08-30-phase-b16-unit-r2-tasks03-release-install-half-done-v060-shipped) | 1519–1617 |
+| 2026-08-30 | [phase-b/17 (unit S6) tasks/01 + tasks/02 + tasks/03 — **UNIT S6 COMPLETE**](#2026-08-30-phase-b17-unit-s6-tasks01-tasks02-tasks03-unit-s6-complete) | 1390–1518 |
+| 2026-08-30 | [phase-b/16 (unit R2) tasks/01 + tasks/02 done; tasks/03 partial](#2026-08-30-phase-b16-unit-r2-tasks01-tasks02-done-tasks03-partial) | 1320–1389 |
+| 2026-08-30 | [phase-b/15 (unit S3) tasks/01 + tasks/02 — **UNIT S3 COMPLETE**](#2026-08-30-phase-b15-unit-s3-tasks01-tasks02-unit-s3-complete) | 1230–1319 |
+| 2026-08-29 | [phase-b/11 (unit P6) task 03 (surfaces) — all Steps done; **unit P6 complete**](#2026-08-29-phase-b11-unit-p6-task-03-surfaces-all-steps-done-unit-p6-complete) | 1169–1229 |
+| 2026-08-29 | [phase-b/11 (unit P6) task 02 (capture at the engines) — all Steps done (new tests skipped per K7](#2026-08-29-phase-b11-unit-p6-task-02-capture-at-the-engines-all-steps-done-new-tests-skipped-per-k7) | 1108–1168 |
+| 2026-08-29 | [phase-b/11 (unit P6) task 01 (schema + record plumbing) — all Steps done (tests skipped per K7)](#2026-08-29-phase-b11-unit-p6-task-01-schema-record-plumbing-all-steps-done-tests-skipped-per-k7) | 1013–1107 |
+| 2026-08-29 | [phase-b/14 task 01 (`assigned_to` column, write path, read filter) — all Steps done](#2026-08-29-phase-b14-task-01-assignedto-column-write-path-read-filter-all-steps-done) | 909–1012 |
+| 2026-08-29 | [phase-b/10 task 03 (`/me` role field + minimal SPA gating) — Steps 1–5 done · **SPEC COMPLETE (u](#2026-08-29-phase-b10-task-03-me-role-field-minimal-spa-gating-steps-1-5-done-spec-complete-unit-s1) | 825–908 |
+| 2026-08-29 | [phase-b/10 task 02 (enforce admin on config routes) — Steps 1–6 done](#2026-08-29-phase-b10-task-02-enforce-admin-on-config-routes-steps-1-6-done) | 750–824 |
+| 2026-08-29 | [phase-b/10 task 01 (role column, migration, backfill, helpers) — Steps 1–5, 7 done](#2026-08-29-phase-b10-task-01-role-column-migration-backfill-helpers-steps-1-5-7-done) | 668–749 |
+| 2026-08-29 | [phase-b/13 task 03 (Wire the Native Skills) — Steps 1–7 done; **spec complete**](#2026-08-29-phase-b13-task-03-wire-the-native-skills-steps-1-7-done-spec-complete) | 566–667 |
+| 2026-08-29 | [phase-b/13 task 02 (`agent-cli report-run` + Local Spool) — Steps 1–9 done](#2026-08-29-phase-b13-task-02-agent-cli-report-run-local-spool-steps-1-9-done) | 456–565 |
+| 2026-08-29 | [phase-b/13 task 01 (Run Ingest Endpoint `POST /api/runs`) — Steps 1–7 done](#2026-08-29-phase-b13-task-01-run-ingest-endpoint-post-apiruns-steps-1-7-done) | 372–455 |
+| 2026-08-29 | [phase-b/12 task 03 (Live Cutover of app.vyomgrid.com) — Steps 10–12 done · P1 COMPLETE](#2026-08-29-phase-b12-task-03-live-cutover-of-appvyomgridcom-steps-10-12-done-p1-complete) | 276–371 |
+| 2026-08-29 | [phase-b/12 — decision only: `tenant_id="local"` history backfill (no code)](#2026-08-29-phase-b12-decision-only-tenantidlocal-history-backfill-no-code) | 257–275 |
+| 2026-08-29 | [phase-b/12 task 02 (Auth0 Tenant & OIDC Wiring) — Steps 7–9 done](#2026-08-29-phase-b12-task-02-auth0-tenant-oidc-wiring-steps-7-9-done) | 161–256 |
+| 2026-08-29 | [phase-b/12 task 01 (Delete the `local` Auth Mode) — Steps 1–6 done](#2026-08-29-phase-b12-task-01-delete-the-local-auth-mode-steps-1-6-done) | 53–160 |
 
 <!-- END GENERATED: log-index -->
 
@@ -2535,3 +2538,265 @@ R8 (`phase-b/23`) `tasks/01` — GitHub Actions pipeline read + `DevOpsAgent` + 
 reusing R7's `ChangeProposal` + `cloud_change` gate + `post_cloud_proposal` (all now built). Then
 `tasks/02` (Azure Pipelines + AWS adapters). R6 + R7 Status lines flip at this run's close-out
 (`spec_status_rollup.py --write` after R7–R10). K8: nothing committed.
+
+## 2026-08-30 — phase-b/23 (unit R8) tasks/01 + tasks/02 — pipeline read + re-run proposal, all three CI systems — **UNIT R8 COMPLETE**
+
+**Session:** Track C Mode B, `deployment` stream, continuous with R6/R7 (and R9/R10 following). Mode A was
+already closed (ADR 0061 + VD1–VD4); no decision was reopened; **no new seam** surfaced.
+
+**Spec / tasks:** `docs/constitution/specs/phase-b/23-pipeline-read-and-rerun/` — `tasks/01` (GitHub
+Actions adapter + frozen `pipeline_query` interface + `DevOpsAgent` + both CLI verbs) and `tasks/02`
+(Azure Pipelines + AWS CodePipeline adapters to the same frozen interface). Both done.
+
+**Test count:** before `212 passed` (measured this session, `uv sync --extra dev --extra monitoring &&
+uv run pytest`); after **`233 passed`** — +21 from the one approved acceptance file
+`tests/agent_core/test_devops_agent.py` plus extensions to `tests/agent_core/test_cloud_query_readonly.py`.
+0 regressions.
+
+**What was built:**
+
+- `agent_core/integrations/pipeline_query.py` — system-neutral `Pipeline(id,name,system,source_ref)` /
+  `PipelineRun(id,pipeline_id,status,conclusion,started_at,head_sha,url)` dataclasses;
+  `list_pipelines(system, ctx)` + `recent_runs(system, pipeline_id, ctx, limit=20)` **frozen interface**,
+  route on `system ∈ {github,azure,aws}`, `ValueError` for an unknown system. `PipelineQueryContext`
+  carries the per-system binding. Importing the module pulls in no `requests`/`boto3`.
+- Adapters `pipeline_query_github.py` (App-token `GET /actions/workflows` + `.../runs`),
+  `pipeline_query_azure.py` (ADO `GET _apis/build/definitions` + `/builds`; raises a named
+  **Build (read)** scope error on 401/403 — never broadens the token), `pipeline_query_aws.py`
+  (`boto3 codepipeline` `list_pipelines` + `list_pipeline_executions`, lazy import, `--extra aws-mgmt`).
+  All `GET`/`list_*` only.
+- `agent_core/agents/devops.py::DevOpsAgent(BaseAgent)` — `execute` narrates `context.pipelines` +
+  `context.pipeline_runs` (headings `## Summary` / `## Pipelines` / `## Recent runs` / `## Answer`);
+  `propose_rerun(run, system)` builds a **deterministic** `ChangeProposal` (no LLM) whose `commands[]`
+  is the literal re-run text for a human — `["gh","run","rerun","<id>"]` /
+  `["az","pipelines","run","--id","<id>"]` /
+  `["aws","codepipeline","start-pipeline-execution","--name","<p>"]` — plus one read-only
+  `expected_check` (`gh run view` / `az pipelines runs show` / `aws codepipeline get-pipeline-state`)
+  and a rollback note.
+- `agent_core/cloud_ops/proposal.py::_CLOUD_CLIS` — `gh` added as an allowed first token (spec
+  tasks/01 step 1). No other change to `ChangeProposal`; no `RerunProposal` class (Review Notes).
+- `agent_core/cli.py` — `cmd_pipeline_audit` (`--system` {github,azure,aws}, `--question`, `--dry-run`;
+  read → `DevOpsAgent.execute` → `create_audit_report(kind="pipeline")` + run record, no gate) and
+  `cmd_pipeline_rerun_proposal` (`--system`, `--run <id>`, `--pipeline`, `--dry-run`;
+  `_locate_run` uses only the frozen read interface → `propose_rerun` → `proposal.validate()` → print
+  Markdown → `hosted_client.post_cloud_proposal` → R7's `cloud_change` SRE/Ops gate, spool on failure).
+  **No `--trigger`/`--now` flag** (VD3). Two subparsers registered.
+- Registry: `agents/registry.py::_HITL_ROWS["devops"] = [11]` (and `["sre"] = []` pre-added for R10).
+  `claude_plugin/skills/devops/SKILL.md` + `docs/architecture/blocks/devops.md` (new — includes the
+  D4/D5 seam notes R9's tasks/01 step 6 asks for, written now while the block is fresh).
+
+**Evaluation criteria — met and by what signal:**
+
+*tasks/01:* (1) `test_pipeline_audit_dry_run_narrates_no_row` — exit 0, narration names `build`+`deploy`
+and the failed run `12345`, `audit_reports` count 0. (2) `test_pipeline_audit_persists_one_report` —
+one row `kind="pipeline"`. (3) `test_rerun_proposal_dry_run_is_literal_command` +
+`test_propose_rerun_shape` — `commands[0].argv == ["gh","run","rerun","12345"]`, `expected_check[0].argv
+== ["gh","run","view","12345"]`, no hosted call. (4) `test_rerun_proposal_posts_once` —
+`post_cloud_proposal` called exactly once, `action="pipeline-rerun-proposal"`. (5)
+`test_pipeline_audit_azure_missing_binding_clean_error` — rc 1, `"ado_org_url"` in stderr, no
+`Traceback`; `test_pipeline_query_rejects_unknown_system`. (6) `grep -rnE
+"dispatch|start_pipeline_execution|run rerun|az pipelines run|codepipeline|POST"
+agent_core/integrations/pipeline_query*.py agent_core/agents/devops.py` → **no hit** (exit 1 at the
+tasks/01 point; after tasks/02 the `codepipeline`/`start-pipeline-execution` strings appear only inside
+`_RERUN_ARGV` list literals in `devops.py`, never a call — `pipeline_query*.py` stays clean, criterion 4
+of tasks/02). (7) `test_cloud_query_readonly.py::test_pipeline_query_module_triggers_nothing` +
+`_references_no_mutation_verb` — parametrized over `pipeline_query*.py`; fail on an injected trigger
+verb (verified by temporarily adding `requests.post(`, reverted). (8) `test_registry_includes_devops` —
+`devops` present, non-null `skill_path` + `architecture_blocks_link`, `hitl_rows == [11]`. (9)
+`uv run pytest` → 233 passed, 0 failed; `claude plugin validate ./claude_plugin --strict` → exit 0.
+
+*tasks/02:* (1) `test_azure_adapter_fits_frozen_interface` / `test_aws_adapter_fits_frozen_interface` —
+stubbed REST/boto3, `list_pipelines`+`recent_runs` return normalized rows, `system` tagged. (2)
+`test_rerun_proposal_text_per_system` — azure/aws `commands[0].argv` exact. (3) frozen interface:
+`git diff agent_core/integrations/pipeline_query.py` shows only the two dispatch branches added inside
+the function bodies — `Pipeline`/`PipelineRun` and the two signatures are byte-identical to tasks/01.
+(4) `grep -rnE "start_pipeline_execution|start-pipeline-execution|az pipelines run|create_|update_|delete_"
+agent_core/integrations/pipeline_query*.py` → no hit. (5) grep test covers the two new adapters. (6)
+`uv run python -c "import agent_core.integrations.pipeline_query"` → exit 0 without `boto3`
+(`test_pipeline_query_module_imports_without_boto3`). (7) 233 passed; plugin validate exit 0.
+
+**Not verified (stated plainly):** no read against a real GitHub / Azure DevOps / AWS account — no
+customer read credential exists (phase-4/02 VD3). Every adapter is structurally checked and
+stub-tested only. Postgres has no pipeline state (nothing added there). The ADO Build-scope error
+path is unit-tested against a stubbed 403, not a live PAT.
+
+**Files touched:** `agent_core/integrations/pipeline_query.py` (new),
+`agent_core/integrations/pipeline_query_github.py` / `_azure.py` / `_aws.py` (new),
+`agent_core/agents/devops.py` (new), `agent_core/agents/registry.py`,
+`agent_core/cloud_ops/proposal.py`, `agent_core/cli.py`,
+`claude_plugin/skills/devops/SKILL.md` (new), `docs/architecture/blocks/devops.md` (new),
+`docs/constitution/product/map/01-feature-map.md` / `02-module-graph.md` / `03-runtime-flows.md`
+/ `05-surface-map.md`, `cloud_deployment/README.md`,
+`docs/constitution/specs/phase-b/23-*/spec-plan.md` (Status flipped → `built`),
+`tests/agent_core/test_devops_agent.py` (new), `tests/agent_core/test_cloud_query_readonly.py`.
+`spec_status_rollup.py --write` re-rendered `specs/README.md` / `not-built.md` / `unit-catalog.md` /
+`CLAUDE.md §8`; `--check` exit 0.
+
+### Where the next task starts
+
+R9 (`phase-b/24`) `tasks/01` — `DevOpsAgent.author_pipeline` + `agent-cli pipeline-author`, reusing
+this unit's `DevOpsAgent` + `pipeline_query` + R7's gate. Then R10 (`phase-b/25`) `tasks/01`+`tasks/02`.
+K8: nothing committed.
+
+## 2026-08-30 — phase-b/24 (unit R9) tasks/01 — `pipeline-author` (draft-PR a repo-grounded pipeline file, never deploy) — **UNIT R9 COMPLETE**
+
+**Session:** Track C Mode B, `deployment` stream, continuous with R6/R7/R8. Mode A already closed
+(ADR 0061 + VD1–VD3); no decision reopened; **no new seam**.
+
+**Spec / tasks:** `docs/constitution/specs/phase-b/24-new-pipeline-authoring/tasks/01-author-pipeline.md` — done.
+
+**Test count:** before `233 passed`; after **`239 passed`** — +6 from the one approved acceptance file
+`tests/agent_core/test_pipeline_author.py`. 0 regressions.
+
+**What was built:**
+
+- `agent_core/agents/devops.py::DevOpsAgent.author_pipeline(repo_root, system, section_07=None) ->
+  ChangeProposal`. Deterministic-first (VD2): `_detect_build` inspects the repo's real signals —
+  `pyproject.toml` + `pytest` (+ `uv.lock` ⇒ `uv run pytest`), `ruff`; `package.json` `scripts.test` /
+  `scripts.lint`; a `Dockerfile` — and `_render_pipeline` builds the definition as a Python dict then
+  `yaml.safe_dump`s it (always valid YAML). An undetermined build ⇒ a checkout+test **skeleton** with a
+  `echo TODO … && exit 1` test step and a `rationale` note saying so — never an invented toolchain.
+  The LLM (if configured) only refines the human-readable `rationale`; a failed/absent LLM does not
+  block the definition. Per-system file: `.github/workflows/ci.yml` / `azure-pipelines.yml` /
+  `buildspec.yml`. `commands[]` = the one-time human enable step (empty for GitHub — "merge the PR",
+  noted in rollback; `["az","pipelines","create",…]` / `["aws","codebuild","create-project",…]` **text**
+  for Azure/AWS, with a read-only `--help` `expected_check`). `iac_patch` carries an `INVALID YAML`
+  banner if `yaml.safe_load` ever fails (it does not for the deterministic generator).
+- `agent_core/cli.py::cmd_pipeline_author` — `--system {github,azure,aws}` + `--repo-path` /
+  `--section-07 <path>` / `--open-pr` / `--dry-run`. `--open-pr` ⇒ `github_pr.open_draft_pr`
+  (`cloud-ops-pipeline/*` fresh branch, `--draft`, never a merge) → `post_cloud_proposal` → R7's
+  `cloud_change` SRE/Ops gate (spool on failure). **No `--deploy`/`--apply` flag** (VD3). One subparser
+  registered.
+- `_HITL_ROWS["devops"]` unchanged (`[11]`, reuses R8's gate). `blocks/devops.md` already carries the
+  D4/D5 seam paragraphs (written during R8). `map/01` F20d filled, `map/03` §R12d, `map/05` §1
+  `pipeline-author` row, `map/02` `devops.py` row all reconciled.
+
+**Evaluation criteria — met and by what signal:**
+
+(1) `test_github_pipeline_valid_yaml_real_test_command` — `cmd_pipeline_author --system github
+--repo-path <this repo> --dry-run` exit 0; the emitted `.github/workflows/ci.yml` `yaml.safe_load`s
+and its test step runs `uv run pytest`, **not** `npm test`. (2) `test_azure_and_aws_definitions_valid`
+— `azure-pipelines.yml` and `buildspec.yml` both valid YAML, both reference the repo's `pytest`; AWS
+carries the CodeBuild/CodePipeline console step as `commands[]` text. (3)
+`test_open_pr_is_draft_on_fresh_branch` — `github_pr` runner called `git checkout -b
+cloud-ops-pipeline/…` and `gh pr create --draft`; no merge, no push to an existing branch. (4)
+`test_non_dry_run_posts_one_proposal` — `post_cloud_proposal` called once, `action="pipeline-author"`.
+(5) `test_no_deploy_or_create_call` + manual `grep -nE "\b(deploy|create)\b|az pipelines
+create|start-pipeline|--deploy|--apply" agent_core/agents/devops.py` — every hit is inside a
+`ChangeProposal.commands` list literal or prompt/docstring text (verified by stripping list + string
+literals and docstrings: no `az pipelines create` / `start-pipeline-execution` / `--deploy` /
+`--apply` remains); no `--deploy`/`--apply` flag on the CLI. (6)
+`test_unclear_build_emits_skeleton_with_note` — an empty `tmp_path` repo ⇒ `rationale` says
+`UNDETERMINED` and the pipeline is a `TODO … exit 1` skeleton, `proposal.validate()` passes. (7)
+`uv run pytest` → 239 passed, 0 failed; `claude plugin validate ./claude_plugin --strict` → exit 0.
+
+**Not verified (stated plainly):** the authored pipeline actually running in a CI system — out of
+scope by design (authoring only); validity is structural (`yaml.safe_load` + the test command matches
+the repo). No real GitHub/ADO/AWS account.
+
+**Files touched:** `agent_core/agents/devops.py`, `agent_core/cli.py`,
+`docs/constitution/product/map/01-feature-map.md` (F20d), `docs/constitution/specs/phase-b/24-*/spec-plan.md`
+(Status → `built`), `tests/agent_core/test_pipeline_author.py` (new). `spec_status_rollup.py --write`
+re-rendered the derived tables; `--check` exit 0.
+
+### Where the next task starts
+
+R10 (`phase-b/25`) `tasks/01` — `sre_digest.collect_signals` + `SREAgent` + `agent-cli sre-digest`
+(→ `create_audit_report(kind="reliability")`, **no gate, no proposal, no commands**), then `tasks/02`
+(the D4 §11 seam doc + the consolidated Track C read-only grep test + removing the "Track C … unbuilt"
+hedges in `map/`). K8: nothing committed.
+
+## 2026-08-30 — phase-b/25 (unit R10) tasks/01 + tasks/02 — SRE reliability-posture digest + the consolidated Track C read-only proof — **UNIT R10 COMPLETE · TRACK C (R6–R10) COMPLETE**
+
+**Session:** Track C Mode B, `deployment` stream, continuous with R6/R7/R8/R9 — the final unit of the
+one-session Track C run. Mode A already closed (ADR 0061 + VD1–VD4); no decision reopened; **no new seam**.
+
+**Spec / tasks:** `docs/constitution/specs/phase-b/25-sre-reliability-posture/` — `tasks/01`
+(`sre_digest.collect_signals` + `SREAgent` + `agent-cli sre-digest`) and `tasks/02` (the D4 §11 seam
+doc + the consolidated Track C grep test + removing the `map/` hedges). Both done.
+
+**Test count:** before `239 passed` (measured after R9 this session); after **`260 passed`** — +6 from
+`tests/agent_core/test_sre_digest.py` (approved acceptance file) and +15 from parametrized additions to
+`tests/agent_core/test_cloud_query_readonly.py` (the consolidated Track C scan × 11 files + the
+pipeline-adapter scan growing to 3 files). 0 regressions.
+
+**What was built:**
+
+- `agent_core/sre_digest.py::collect_signals(repo_root, tenant_env=None, ci_system=None,
+  pipeline_ctx=None) -> SignalBundle` — **deterministic, no LLM**. Five `SubSignal`s, each
+  `present`/`absent` (VD3, D1's "record as absent, not an error"): cloud inventory + drift (R6
+  `run_live_inventory` / `run_live_drift_check`, skip if no `tenant_env`), recent pipeline runs (R8
+  `pipeline_query.list_pipelines` + `recent_runs`, skip if no `ci_system`), the latest `audit_reports`
+  row `kind="compliance"` (`phase-4/01` — **consumed via `get_latest_audit_report`, not re-run**),
+  incident postmortems (`<repo>/incidents/*.md` via `incident_learning._parse_postmortem`). Every
+  cross-module read is a lazy import; a store read that errors is an absent signal, not a crash.
+- `agent_core/agents/sre.py::SREAgent(BaseAgent)` — `execute` narrates the bundle into
+  `## Reliability Posture` / `## Risks` (each risk names a signal source + `low|medium|high`) /
+  `## Check Before Release`, grounded only in the bundle. **Proposes nothing**: imports no
+  `ChangeProposal`, emits no `commands`, opens no gate.
+- `agent_core/cli.py::cmd_sre_digest` — `--cloud` / `--system` / `--repo-path` / `--dry-run` (all
+  optional) → `collect_signals` → `SREAgent.execute` → `create_audit_report(kind="reliability")` + a
+  run record. **The approvals table is never touched.**
+- Registry: `_HITL_ROWS["sre"] = []` (added during R8). `claude_plugin/skills/sre/SKILL.md` +
+  `docs/architecture/blocks/sre.md` (new — includes the D4 §11 consumption seam, VD4).
+- tasks/02: `blocks/sre.md` § "Seam — unit D4" states exactly what D4 must do to consume the digest
+  (read the latest `kind="reliability"` row → attach to the §11 `Section` version → record
+  `ratified_against_version`) and that R10 builds none of it. `unit-catalog.md` D4 entry gains the
+  same §11-input line. `tests/agent_core/test_cloud_query_readonly.py::test_track_c_surface_issues_no_mutating_call`
+  — one parametrized scan over the **entire** Track C code surface (`cloud_ops/*.py`,
+  `{azure,aws,gcp}_resource_query.py`, `pipeline_query*.py`, `agents/{infrastructure,devops,sre}.py`,
+  `sre_digest.py`) that strips list literals + string literals + docstrings + comments and asserts the
+  residue contains no mutating/triggering call. `map/01` "Track C … unbuilt" hedge removed (F20 § now
+  a **State** row: F20a–F20e all built); `map/03` §R12e filled + a "all five flows built" summary.
+
+**Evaluation criteria — met and by what signal:**
+
+*tasks/01:* (1) `test_dry_run_digest_names_three_risks_no_row` — `sre-digest --cloud aws --system
+github --dry-run` (sub-readers monkeypatched to a bundle with 1 drift item + 1 failed run + 1 audit
+finding) → exit 0; `## Risks` names cloud drift, pipeline runs, architecture audit, each with a source
++ severity; `audit_reports` count 0. (2) `test_non_dry_run_one_reliability_row_no_gate` — one row
+`kind="reliability"`, `approvals` count 0. (3) `test_absent_sources_do_not_crash` +
+`test_collect_signals_absent_when_unbound` — no `--cloud`/`--system` on an empty repo → exit 0,
+digest says the cloud + pipeline views are absent, no crash. (4) `test_sre_files_emit_no_remediation`
++ manual `grep -rnE
+"ChangeProposal|commands\s*=|iac_patch|post_cloud_proposal|create_approval|\baz \b|\bgcloud \b|\baws \b|start-pipeline"
+agent_core/agents/sre.py agent_core/sre_digest.py` → **no match**. (5) `test_registry_includes_sre` —
+`sre` present, non-null `skill_path` + `architecture_blocks_link`, `hitl_rows == []`. (6) covered by
+the consolidated scan including `sre_digest.py`. (7) `uv run pytest` → 260 passed, 0 failed;
+`claude plugin validate ./claude_plugin --strict` → exit 0.
+
+*tasks/02:* (1) `blocks/sre.md` documents the D4 §11 consumption seam and states R10 builds no
+sign-off object. (2) `unit-catalog.md` D4 entry names the `kind="reliability"` digest as its §11
+input. (3) `test_track_c_surface_issues_no_mutating_call` passes, and **fails** when
+`c.start_pipeline_execution(name="x")` is injected into `agent_core/agents/devops.py` (verified, then
+reverted). (4) `grep -rn "Track C.*unbuilt\|Role B.*unbuilt" docs/constitution/product/map/` → **no
+match** (exit 1). (5) `uv run pytest` 260 passed · `spec_status_rollup.py --check` exit 0 ·
+`claude plugin validate --strict` exit 0.
+
+**Not verified (stated plainly):** no Track C capability (R6–R10) has run against a real cloud or CI
+account — no customer read-only credential exists (phase-4/02 VD3); every criterion across all five
+units is stub-verified. **Unit D4 is unbuilt** — R10 documents the §11 consumption seam only, builds no
+sign-off object. Postgres carries no `audit_reports` `kind="reliability"` data (only sqlite runs in the
+suite; `create_audit_report` is shared).
+
+**Files touched:** `agent_core/sre_digest.py` (new), `agent_core/agents/sre.py` (new),
+`agent_core/cli.py`, `agent_core/agents/registry.py` (already had `["sre"]=[]`),
+`claude_plugin/skills/sre/SKILL.md` (new), `docs/architecture/blocks/sre.md` (new),
+`docs/architecture/blocks/README.md` (Infrastructure/DevOps/SRE rows added),
+`docs/constitution/product/map/01-feature-map.md` (F20e + State row) / `02-module-graph.md`
+(sre.py, sre_digest.py) / `03-runtime-flows.md` (§R12e) / `05-surface-map.md` (`sre-digest` row),
+`docs/roadmap/unit-catalog.md` (Track C chain struck + section banner + D4 §11 line),
+`docs/constitution/specs/phase-b/25-*/spec-plan.md` (Status → `built`),
+`tests/agent_core/test_sre_digest.py` (new), `tests/agent_core/test_cloud_query_readonly.py`
+(consolidated Track C scan). `spec_status_rollup.py --write` re-rendered `specs/README.md` /
+`not-built.md` / `unit-catalog.md` / `CLAUDE.md §8`; `--check` exit 0.
+
+### Where the next session starts
+
+Track C (units R6–R10) is complete. The natural follow-ups are **unit D4** (the §07/§11
+Deployment-View sign-off object that consumes R9's authored content and R10's reliability digest —
+needs its own Mode A), a `frontend-ux` follow-up for an `org_personas` SPA screen (R7 left routes
+only), and a live Track C run once a customer grants a read-only cloud/CI credential. K8: **nothing
+committed this session** — the R8/R9/R10 build is uncommitted work in the tree for the user to review.
+(R6/R7 were committed by a prior session as `8e75b61 "lot of code commits"`, so the tree was clean at
+this session's start, not carrying uncommitted R6/R7 work as the earlier ledger note anticipated.)

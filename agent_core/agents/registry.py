@@ -33,9 +33,11 @@ _HITL_ROWS = {
     "feature_planning": [1, 2, 3, 4],
     "feature_build": [5, 6],
     # Track C (ADR 0061). R6 (Infrastructure read) opens no gate. R7 adds the cloud-change
-    # gate (HITL row 11, ADR 0063). The DevOps re-run/author gate reuses row 11; the SRE
-    # digest opens no gate.
+    # gate (HITL row 11, ADR 0063). The DevOps re-run/author gate (R8/R9) reuses row 11;
+    # the SRE digest (R10) opens no gate.
     "infrastructure": [11],
+    "devops": [11],
+    "sre": [],
 }
 
 

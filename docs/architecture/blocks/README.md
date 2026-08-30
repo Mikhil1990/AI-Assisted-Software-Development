@@ -13,6 +13,9 @@ Each page uses the same shape: purpose · trigger · inputs · outputs · algori
 | Code Correction | [code-correction.md](code-correction.md) | no | **yes** — patch + PR |
 | Feature Planning | [feature-planning.md](feature-planning.md) | context yes, plan no | ⬜ should, doesn't |
 | Feature Build | [feature-build.md](feature-build.md) | no | **yes** — PR (via Code Correction's path) |
+| Infrastructure (Track C) | [infrastructure.md](infrastructure.md) | read yes, narration no | R7 propose — **yes** (`cloud_change` gate) |
+| DevOps (Track C) | [devops.md](devops.md) | read + re-run proposal yes, narration no | re-run / author — **yes** (`cloud_change` gate) |
+| SRE (Track C) | [sre.md](sre.md) | collector yes, digest no | **no** — problem-finder, opens no gate |
 
 **Not covered here:** the long-term specs for these same agents live in
 [../../vision/components/](../../vision/components/README.md) and describe capabilities well beyond

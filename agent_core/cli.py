@@ -1182,6 +1182,370 @@ def cmd_infra_verify(args: argparse.Namespace) -> int:
     return 0 if result.ok else 2
 
 
+# --- Track C: DevOps agent — pipeline read + re-run proposal (spec phase-b/23 unit R8) ---
+
+
+def _git_repo_slug(repo_root: Path) -> Optional[str]:
+    """`owner/repo` parsed from `remote.origin.url`, or None."""
+    code, out, _ = run_command(["git", "config", "--get", "remote.origin.url"], cwd=repo_root)
+    if code != 0 or not out.strip():
+        return None
+    url = out.strip().removesuffix(".git")
+    m = re.search(r"[:/]([^/:]+/[^/:]+)$", url)
+    return m.group(1) if m else None
+
+
+def _pipeline_ctx(args: argparse.Namespace, repo_root: Path):
+    from agent_core.integrations.pipeline_query import PipelineQueryContext
+
+    system = args.system
+    tenant_env = None
+    if system == "aws":
+        tenant_env = _tenant_env_for_cloud("aws", args)
+    return PipelineQueryContext(
+        repo_root=str(repo_root),
+        repo_slug=getattr(args, "repo_slug", None) or _git_repo_slug(repo_root),
+        github_token=os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN"),
+        ado_org_url=getattr(args, "ado_org_url", None) or os.environ.get("ADO_ORG_URL"),
+        ado_project=getattr(args, "ado_project", None) or os.environ.get("ADO_PROJECT"),
+        tenant_env=tenant_env,
+        region=getattr(args, "region", None),
+    )
+
+
+def cmd_pipeline_audit(args: argparse.Namespace) -> int:
+    """`agent-cli pipeline-audit --system {github,azure,aws} [--question <t>] [--dry-run]`
+    (spec phase-b/23 unit R8). Read-only: lists the CI system's pipelines and their recent
+    runs, has `DevOpsAgent` narrate them (answering `--question` from the structured read
+    only), and — unless `--dry-run` — persists the digest via
+    `create_audit_report(kind="pipeline")` (VD4). Triggers nothing."""
+    from agent_core.agents.devops import DevOpsAgent
+    from agent_core.integrations import pipeline_query
+
+    repo_root = Path(args.repo_path).resolve()
+    ctx = _pipeline_ctx(args, repo_root)
+    try:
+        pipelines = pipeline_query.list_pipelines(args.system, ctx)
+        runs: list = []
+        for p in pipelines:
+            runs.extend(pipeline_query.recent_runs(args.system, p.id, ctx))
+    except (ValueError, ImportError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    pipelines_j = [
+        {"id": p.id, "name": p.name, "system": p.system, "source_ref": p.source_ref}
+        for p in pipelines
+    ]
+    runs_j = [
+        {
+            "id": r.id,
+            "pipeline_id": r.pipeline_id,
+            "status": r.status,
+            "conclusion": r.conclusion,
+            "started_at": r.started_at,
+            "head_sha": r.head_sha,
+            "url": r.url,
+        }
+        for r in runs
+    ]
+    context = ContextBus(
+        pipelines=pipelines_j,
+        pipeline_runs=runs_j,
+        pipeline_question=args.question,
+        metadata={"repo_root": str(repo_root), "system": args.system},
+    )
+    findings = {"system": args.system, "pipelines": pipelines_j, "runs": runs_j}
+
+    config = load_config(repo_root, agent="devops")
+    narrative = None
+    if config_has_credentials(config):
+        try:
+            DevOpsAgent(build_llm_client(config)).execute(context)
+            narrative = context.audit_narrative
+        except Exception as exc:
+            logger.warning("LLM narration failed; persisting pipeline-only report: %s", exc)
+    else:
+        logger.warning("LLM API key not found; persisting pipeline-only report (no narration).")
+
+    report_text = narrative or "(no narrative — LLM pass unavailable; pipeline findings only)"
+    if args.dry_run:
+        print("=== DRY RUN — PIPELINE AUDIT ===")
+        print(f"System: {args.system}   Pipelines: {len(pipelines_j)}   Runs: {len(runs_j)}")
+        for r in runs_j:
+            print(f"  - run {r['id']} ({r['pipeline_id']}): {r['status']}/{r['conclusion']}")
+        print("\n" + report_text)
+        return 0
+
+    run_record = start_run_record(
+        tenant_id="local",
+        repo=repo_root.name,
+        pr_number=0,
+        action="pipeline-audit",
+        initiated_by=_resolve_initiated_by(args, repo_root),
+    )
+    try:
+        conn = monitoring_db.get_connection()
+        try:
+            monitoring_db.create_audit_report(
+                conn,
+                kind="pipeline",
+                findings_json=json.dumps(findings),
+                fingerprint="",
+                run_id=run_record.run_id,
+                narrative=narrative,
+            )
+        finally:
+            conn.close()
+    except Exception as exc:
+        finish_run_record(run_record.run_id, status="failed", context=context, error=str(exc))
+        raise
+    print("\n=== PIPELINE AUDIT REPORT ===\n")
+    print(report_text)
+    finish_run_record(run_record.run_id, status="succeeded", context=context, report=report_text)
+    return 0
+
+
+def _locate_run(system: str, run_id: str, ctx, pipeline_id: Optional[str]):
+    """Find `run_id` via the frozen read interface only (`list_pipelines` / `recent_runs`).
+    Returns a `PipelineRun` — the real one if the read finds it, else a minimal stand-in
+    built from the id so the proposal still renders (degrade, don't fail)."""
+    from agent_core.integrations import pipeline_query
+    from agent_core.integrations.pipeline_query import PipelineRun
+
+    pipeline_ids = [pipeline_id] if pipeline_id else [p.id for p in pipeline_query.list_pipelines(system, ctx)]
+    for pid in pipeline_ids:
+        for r in pipeline_query.recent_runs(system, pid, ctx):
+            if str(r.id) == str(run_id):
+                return r
+    return PipelineRun(id=str(run_id), pipeline_id=str(pipeline_id or ""), status="unknown")
+
+
+def cmd_pipeline_rerun_proposal(args: argparse.Namespace) -> int:
+    """`agent-cli pipeline-rerun-proposal --system <s> --run <id> [--pipeline <id>]
+    [--dry-run]` (spec phase-b/23 unit R8 VD3). Reads the run (read-only), asks
+    `DevOpsAgent.propose_rerun` for a `ChangeProposal` whose `commands[]` is the literal
+    re-run invocation *for a human*, prints the Markdown, and — unless `--dry-run` — posts
+    it to open the SRE/Ops gate. The platform never triggers the re-run. There is no
+    `--trigger`/`--now` flag (adding one needs a new ADR)."""
+    from agent_core.agents.devops import DevOpsAgent
+
+    repo_root = Path(args.repo_path).resolve()
+    ctx = _pipeline_ctx(args, repo_root)
+    try:
+        run = _locate_run(args.system, args.run, ctx, getattr(args, "pipeline", None))
+    except (ValueError, ImportError) as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        return 1
+
+    config = load_config(repo_root, agent="devops")
+    try:
+        proposal = DevOpsAgent(build_llm_client(config)).propose_rerun(run, args.system)
+        proposal.validate()
+    except Exception as exc:
+        print(f"Error: could not produce a re-run proposal: {exc}", file=sys.stderr)
+        return 1
+
+    print(proposal.to_markdown())
+    if args.dry_run:
+        print("\n(dry run — nothing posted)")
+        return 0
+
+    api_url, pat = _cloud_proposal_creds()
+    body = {
+        "repo": repo_root.name,
+        "action": "pipeline-rerun-proposal",
+        "summary": proposal.summary,
+        "proposal": proposal.to_dict(),
+        "pr_url": None,
+    }
+    if not api_url or not pat:
+        _append_spool(body, path=CLOUD_PROPOSAL_SPOOL_PATH)
+        print("\n(hosted API not configured — proposal spooled)")
+        return 0
+    from agent_core.hosted_client import HostedClientError, post_cloud_proposal
+
+    try:
+        proposal_id = post_cloud_proposal(body, api_url=api_url, pat=pat)
+    except HostedClientError as exc:
+        _append_spool(body, path=CLOUD_PROPOSAL_SPOOL_PATH)
+        print(f"\n(hosted API unreachable: {exc} — proposal spooled)")
+        return 0
+    print(f"\nProposal {proposal_id} opened — assigned to the org's SRE/Ops approver.")
+    return 0
+
+
+def cmd_pipeline_author(args: argparse.Namespace) -> int:
+    """`agent-cli pipeline-author --system {github,azure,aws} [--repo-path .]
+    [--section-07 <path>] [--open-pr] [--dry-run]` (spec phase-b/24 unit R9). Authors a
+    pipeline definition grounded in the repo's real build (VD2), emits it as a
+    `ChangeProposal.iac_patch` and — with `--open-pr` — a **draft** PR, then opens the
+    SRE/Ops gate. Authoring only: there is no flag that reaches the CI system (VD3)."""
+    from agent_core.agents.devops import DevOpsAgent
+    from agent_core.integrations import pipeline_query
+    from agent_core.integrations.github_pr import open_draft_pr
+
+    repo_root = Path(args.repo_path).resolve()
+    ctx = _pipeline_ctx(args, repo_root)
+    try:
+        existing = pipeline_query.list_pipelines(args.system, ctx)
+        if existing:
+            print(f"Note: {len(existing)} {args.system} pipeline(s) already exist — authoring an "
+                  "additional one.", file=sys.stderr)
+    except (ValueError, ImportError) as exc:
+        logger.info("Could not check for existing pipelines (%s); authoring from the repo alone.", exc)
+
+    section_07 = None
+    if getattr(args, "section_07", None):
+        sec_path = Path(args.section_07)
+        if not sec_path.is_absolute():
+            sec_path = repo_root / sec_path
+        if sec_path.is_file():
+            section_07 = sec_path.read_text(encoding="utf-8")
+
+    config = load_config(repo_root, agent="devops")
+    try:
+        proposal = DevOpsAgent(build_llm_client(config)).author_pipeline(
+            repo_root, args.system, section_07
+        )
+        proposal.validate()
+    except Exception as exc:
+        print(f"Error: could not author a pipeline: {exc}", file=sys.stderr)
+        return 1
+
+    print(proposal.to_markdown())
+    print("\n--- authored file (" + (proposal.iac_patch or "").splitlines()[0] + " …) ---")
+
+    pr_result = None
+    if getattr(args, "open_pr", False) and not args.dry_run:
+        # the authored file path is the summary's backticked token
+        m = re.search(r"`([^`]+)`", proposal.summary)
+        rel = m.group(1) if m else ".github/workflows/ci.yml"
+        pr_result = open_draft_pr(
+            repo_root,
+            file_edits={rel: (proposal.iac_patch or "")},
+            title=f"Track C: {proposal.summary}",
+            body=proposal.to_markdown(),
+            branch_prefix="cloud-ops-pipeline",
+        )
+
+    if args.dry_run:
+        print("\n(dry run — nothing posted, no PR opened)")
+        return 0
+
+    api_url, pat = _cloud_proposal_creds()
+    body = {
+        "repo": repo_root.name,
+        "action": "pipeline-author",
+        "summary": proposal.summary,
+        "proposal": proposal.to_dict(),
+        "pr_url": (pr_result or {}).get("pr_url"),
+    }
+    if not api_url or not pat:
+        _append_spool(body, path=CLOUD_PROPOSAL_SPOOL_PATH)
+        print("\n(hosted API not configured — proposal spooled)")
+        return 0
+    from agent_core.hosted_client import HostedClientError, post_cloud_proposal
+
+    try:
+        proposal_id = post_cloud_proposal(body, api_url=api_url, pat=pat)
+    except HostedClientError as exc:
+        _append_spool(body, path=CLOUD_PROPOSAL_SPOOL_PATH)
+        print(f"\n(hosted API unreachable: {exc} — proposal spooled)")
+        return 0
+    print(f"\nProposal {proposal_id} opened — assigned to the org's SRE/Ops approver.")
+    return 0
+
+
+def cmd_sre_digest(args: argparse.Namespace) -> int:
+    """`agent-cli sre-digest [--cloud {azure,gcp,aws}] [--system {github,azure,aws}]
+    [--repo-path .] [--dry-run]` (spec phase-b/25 unit R10). Assembles the read-only
+    reliability signal bundle (`sre_digest.collect_signals`), has `SREAgent` narrate a
+    reliability-posture digest, and — unless `--dry-run` — persists it via
+    `create_audit_report(kind="reliability")`. The SRE agent is a problem-finder: **no
+    gate, no proposal, no command** (VD1). A missing signal source is recorded, not fatal
+    (VD3)."""
+    from agent_core.agents.sre import SREAgent
+    from agent_core.sre_digest import collect_signals
+
+    repo_root = Path(args.repo_path).resolve()
+    tenant_env = _tenant_env_for_cloud(args.cloud, args) if getattr(args, "cloud", None) else None
+    pipeline_ctx = None
+    if getattr(args, "system", None):
+        from agent_core.integrations.pipeline_query import PipelineQueryContext
+
+        pipeline_ctx = PipelineQueryContext(
+            repo_root=str(repo_root),
+            repo_slug=_git_repo_slug(repo_root),
+            github_token=os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN"),
+            ado_org_url=os.environ.get("ADO_ORG_URL"),
+            ado_project=os.environ.get("ADO_PROJECT"),
+            tenant_env=_tenant_env_for_cloud("aws", args) if args.system == "aws" else None,
+        )
+
+    bundle = collect_signals(
+        repo_root, tenant_env=tenant_env, ci_system=getattr(args, "system", None),
+        pipeline_ctx=pipeline_ctx,
+    )
+    context = ContextBus(
+        sre_signal_bundle=bundle.to_dict(),
+        metadata={"repo_root": str(repo_root)},
+    )
+
+    config = load_config(repo_root, agent="sre")
+    narrative = None
+    if config_has_credentials(config):
+        try:
+            SREAgent(build_llm_client(config)).execute(context)
+            narrative = context.audit_narrative
+        except Exception as exc:
+            logger.warning("LLM narration failed; persisting signal-only digest: %s", exc)
+    else:
+        logger.warning("LLM API key not found; persisting signal-only digest (no narration).")
+
+    absent = bundle.absent_sources()
+    report_text = narrative or (
+        "(no narrative — LLM pass unavailable; signal bundle only)\n\n"
+        + json.dumps(bundle.to_dict(), indent=2, default=str)
+    )
+    if args.dry_run:
+        print("=== DRY RUN — SRE RELIABILITY DIGEST ===")
+        if absent:
+            print("Signal sources absent: " + ", ".join(absent))
+        print("\n" + report_text)
+        return 0
+
+    run_record = start_run_record(
+        tenant_id="local",
+        repo=repo_root.name,
+        pr_number=0,
+        action="sre-digest",
+        initiated_by=_resolve_initiated_by(args, repo_root),
+    )
+    try:
+        conn = monitoring_db.get_connection()
+        try:
+            monitoring_db.create_audit_report(
+                conn,
+                kind="reliability",
+                findings_json=json.dumps(bundle.to_dict(), default=str),
+                fingerprint="",
+                run_id=run_record.run_id,
+                narrative=narrative,
+            )
+        finally:
+            conn.close()
+    except Exception as exc:
+        finish_run_record(run_record.run_id, status="failed", context=context, error=str(exc))
+        raise
+    print("\n=== SRE RELIABILITY DIGEST ===\n")
+    if absent:
+        print("Signal sources absent: " + ", ".join(absent) + "\n")
+    print(report_text)
+    finish_run_record(run_record.run_id, status="succeeded", context=context, report=report_text)
+    return 0
+
+
 def cmd_infra_audit(args: argparse.Namespace) -> int:
     """Run the Infra & Messaging Digest. Without --live (Phase 4 spec 02, Task 01): discover
     and parse Bicep templates into a normalized declared-resource set, no cloud SDK import, no
@@ -3222,6 +3586,75 @@ def main() -> int:
     )
     infra_verify_parser.add_argument("--proposal", required=True, help="The proposal / approval id")
     infra_verify_parser.set_defaults(func=cmd_infra_verify)
+
+    pipeline_audit_parser = subparsers.add_parser(
+        "pipeline-audit",
+        help="Track C: read an org's CI pipelines + recent runs and narrate them via the "
+        "DevOps agent (spec phase-b/23 unit R8). Read-only — triggers nothing.",
+    )
+    pipeline_audit_parser.add_argument(
+        "--system", choices=["github", "azure", "aws"], required=True, help="CI system to read"
+    )
+    pipeline_audit_parser.add_argument(
+        "--question", help="A question about the pipelines for the DevOps agent to answer, "
+        "grounded only in the structured read"
+    )
+    pipeline_audit_parser.add_argument("--repo-path", default=".", help="Path to target repository")
+    pipeline_audit_parser.add_argument("--repo-slug", help="owner/repo for GitHub Actions (else parsed from git remote)")
+    pipeline_audit_parser.add_argument("--region", help="Cloud region for --system aws (optional)")
+    pipeline_audit_parser.add_argument("--dry-run", action="store_true", help="Print only — no Activity report")
+    pipeline_audit_parser.add_argument("--initiated-by", help="Actor who started this run (set by the job orchestrator)")
+    pipeline_audit_parser.set_defaults(func=cmd_pipeline_audit)
+
+    pipeline_rerun_parser = subparsers.add_parser(
+        "pipeline-rerun-proposal",
+        help="Track C: propose (never trigger) a re-run of a failed pipeline run as a "
+        "reviewable ChangeProposal + SRE/Ops gate (spec phase-b/23 unit R8).",
+    )
+    pipeline_rerun_parser.add_argument(
+        "--system", choices=["github", "azure", "aws"], required=True, help="CI system"
+    )
+    pipeline_rerun_parser.add_argument("--run", required=True, help="The run id to propose a re-run for")
+    pipeline_rerun_parser.add_argument("--pipeline", help="The run's pipeline/workflow id (speeds the read)")
+    pipeline_rerun_parser.add_argument("--repo-path", default=".", help="Path to target repository")
+    pipeline_rerun_parser.add_argument("--repo-slug", help="owner/repo for GitHub Actions (else parsed from git remote)")
+    pipeline_rerun_parser.add_argument("--region", help="Cloud region for --system aws (optional)")
+    pipeline_rerun_parser.add_argument("--dry-run", action="store_true", help="Print the proposal only — no hosted call")
+    pipeline_rerun_parser.set_defaults(func=cmd_pipeline_rerun_proposal)
+
+    pipeline_author_parser = subparsers.add_parser(
+        "pipeline-author",
+        help="Track C: author a CI pipeline file for a repo that has none, grounded in the "
+        "repo's real build, as a draft PR + SRE/Ops gate (spec phase-b/24 unit R9). "
+        "Authoring only — never triggers a run.",
+    )
+    pipeline_author_parser.add_argument(
+        "--system", choices=["github", "azure", "aws"], required=True, help="CI system to author for"
+    )
+    pipeline_author_parser.add_argument("--repo-path", default=".", help="Path to target repository")
+    pipeline_author_parser.add_argument("--repo-slug", help="owner/repo for GitHub Actions (else parsed from git remote)")
+    pipeline_author_parser.add_argument("--section-07", help="Path to a §07 Deployment View section to use as deploy-intent context")
+    pipeline_author_parser.add_argument("--region", help="Cloud region for --system aws (optional)")
+    pipeline_author_parser.add_argument("--open-pr", action="store_true", help="Open a DRAFT PR with the authored pipeline file")
+    pipeline_author_parser.add_argument("--dry-run", action="store_true", help="Print the proposal only — no hosted call, no PR")
+    pipeline_author_parser.set_defaults(func=cmd_pipeline_author)
+
+    sre_digest_parser = subparsers.add_parser(
+        "sre-digest",
+        help="Track C: assemble a read-only reliability-posture digest (cloud drift + "
+        "pipeline health + architecture audit + incidents) via the SRE agent (spec "
+        "phase-b/25 unit R10). Problem-finder — no gate, no proposal, no command.",
+    )
+    sre_digest_parser.add_argument("--cloud", choices=["azure", "gcp", "aws"], help="Cloud to read (optional)")
+    sre_digest_parser.add_argument("--system", choices=["github", "azure", "aws"], help="CI system to read (optional)")
+    sre_digest_parser.add_argument("--repo-path", default=".", help="Path to target repository")
+    sre_digest_parser.add_argument("--subscription-id", help="Azure subscription id (with --cloud azure)")
+    sre_digest_parser.add_argument("--resource-group", help="Azure resource group (with --cloud azure)")
+    sre_digest_parser.add_argument("--key-vault-uri", help="Azure Key Vault URI (optional)")
+    sre_digest_parser.add_argument("--region", help="Cloud region for aws/gcp (optional)")
+    sre_digest_parser.add_argument("--dry-run", action="store_true", help="Print only — no Activity report")
+    sre_digest_parser.add_argument("--initiated-by", help="Actor who started this run (set by the job orchestrator)")
+    sre_digest_parser.set_defaults(func=cmd_sre_digest)
 
     correct_parser = subparsers.add_parser(
         "correct", help="Propose a safeguard PR when a diff is flagged against a past incident"

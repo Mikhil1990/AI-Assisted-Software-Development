@@ -38,9 +38,9 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **R4** | [phase-b/18](../constitution/specs/phase-b/18-onboarding-is-job-a-only/spec-plan.md) | ✅ Built |
 | **R6** | [phase-b/21](../constitution/specs/phase-b/21-infra-live-query-all-clouds/spec-plan.md) | ✅ Built |
 | **R7** | [phase-b/22](../constitution/specs/phase-b/22-infra-change-proposals/spec-plan.md) | ✅ Built |
-| **R8** | [phase-b/23](../constitution/specs/phase-b/23-pipeline-read-and-rerun/spec-plan.md) | 🟡 Decisions closed |
-| **R9** | [phase-b/24](../constitution/specs/phase-b/24-new-pipeline-authoring/spec-plan.md) | 🟡 Decisions closed |
-| **R10** | [phase-b/25](../constitution/specs/phase-b/25-sre-reliability-posture/spec-plan.md) | 🟡 Decisions closed |
+| **R8** | [phase-b/23](../constitution/specs/phase-b/23-pipeline-read-and-rerun/spec-plan.md) | ✅ Built |
+| **R9** | [phase-b/24](../constitution/specs/phase-b/24-new-pipeline-authoring/spec-plan.md) | ✅ Built |
+| **R10** | [phase-b/25](../constitution/specs/phase-b/25-sre-reliability-posture/spec-plan.md) | ✅ Built |
 | **S1** | [phase-b/10](../constitution/specs/phase-b/10-governance-and-rbac/spec-plan.md) | ✅ Built |
 | **S2** | [phase-b/14](../constitution/specs/phase-b/14-per-person-approval-queue/spec-plan.md) | ✅ Built |
 | **S3** | [phase-b/15](../constitution/specs/phase-b/15-persona-slot-assignment/spec-plan.md) | ✅ Built |
@@ -109,7 +109,7 @@ Most units are startable cold. These are not — stated plainly rather than disg
 | ~~**D1 → D4**~~ | D1 built 2026-08-29 — D4 is now startable. |
 | **D1 + D2 → D3** | Propagation walks correspondence edges from a ratified section; both ends must exist. D1 built; D2 open. |
 | **D1 → D5** | A vision section is a section. D1 built; D5 open. |
-| **R6 → R7 → R8 → R9**, and **R6 + R8 → R10** | Track C ([ADR 0061](../decisions/0061-cloud-operations-is-three-agents-two-solution-proposers-and-one-problem-finder.md)). R6 builds the shared read-only `cloud_query` foundation; R7 builds the `ChangeProposal` + SRE/Ops gate that R8/R9 reuse; R10 assembles R6 + R8 read signals. All five specs `decisions-closed` (`phase-b/21`–`25`). |
+| ~~**R6 → R7 → R8 → R9**, and **R6 + R8 → R10**~~ | Track C ([ADR 0061](../decisions/0061-cloud-operations-is-three-agents-two-solution-proposers-and-one-problem-finder.md)). **All five built 2026-08-30 — chain closed.** R6 built the read-only `cloud_query` foundation; R7 the `ChangeProposal` + SRE/Ops gate R8/R9 reuse; R8 the frozen `pipeline_query` interface; R9 `author_pipeline`; R10 the reliability digest. |
 
 Each chain's first link is independently startable and independently valuable.
 
@@ -275,6 +275,10 @@ what is missing is the sign-off object on top. **Needs D1.**
 **Done.** An SRE/Ops sign-off on section 07 persists with its `ratified_against_version`; a later
 amendment to section 07 returns it to that signer's queue as stale. **Consumes** `phase-4/01`,
 `phase-4/02`, and R6 / R10 output; R9 authors the §07 content, R10 the §11 content.
+**§11 input seam (R10 built 2026-08-30):** D4 reads the latest `audit_reports` row with
+`kind="reliability"` for the repo/org (`agent-cli sre-digest`'s output), attaches it to the §11
+`Section` version, and the sign-off records `ratified_against_version` against it — R10 builds the
+digest and this seam doc (`blocks/sre.md`), not the sign-off object.
 
 #### D5 — The vision section for a greenfield product · stream `agent-context`
 
@@ -312,9 +316,14 @@ ship unverified. More useful after P6 (built) but startable now.
 space** — "Track C" is just the navigational label for the group. Kept strictly separate from the
 Role-A receiver units (R1, R3, R5) so a session can focus on one demarcated unit at a time.
 
-**Group Mode A closed 2026-08-30 — [ADR 0061](../decisions/0061-cloud-operations-is-three-agents-two-solution-proposers-and-one-problem-finder.md);
+**✅ ALL FIVE UNITS BUILT & STUB-VERIFIED 2026-08-30** (Mode A closed
+[ADR 0061](../decisions/0061-cloud-operations-is-three-agents-two-solution-proposers-and-one-problem-finder.md) +
+[ADR 0063](../decisions/0063-the-sre-ops-approver-is-an-org-scoped-persona-slot-not-a-per-dossier-claim.md);
 specs [`phase-b/21`](../constitution/specs/phase-b/21-infra-live-query-all-clouds/spec-plan.md)–[`25`](../constitution/specs/phase-b/25-sre-reliability-posture/spec-plan.md)
-written, all `decisions-closed`, ready to schedule.** Boundary
+all `built`). The per-unit prose below is kept for context; the generated table above is the
+authority. **Still open:** unit **D4** (the §07/§11 Deployment-View sign-off object) consumes R9's
+authored §07 content and R10's `kind="reliability"` digest — documented seams in
+`blocks/devops.md` / `blocks/sre.md`, not built here. Boundary
 ([ADR 0057](../decisions/0057-cloud-operations-is-a-read-and-propose-track-the-org-iam-is-the-write-gate.md)
 + ADR 0061): **read-only** cloud credentials, execution-runtime only; the agents **read live state
 and propose changes (a plan + the exact commands)** but never apply a cloud mutation — the org's own
