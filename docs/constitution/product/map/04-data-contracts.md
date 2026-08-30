@@ -136,10 +136,12 @@ replaced the self-service claim route); set **only** on the three dossier gate t
 `feature_scope`/`feature_spec`/`test_coverage`, `NULL` on every other type) · `tenant_id`
 (added by revision `0003`, `NOT NULL`,
 backfilled from the parent run — set at insert time by `create_approval`/`create_patch_approval`,
-which look up the run's `tenant_id` themselves rather than taking it as a caller-supplied argument)
+which look up the run's `tenant_id` themselves rather than taking it as a caller-supplied argument
+— `create_pr_review_approval` (unit R11, below) follows the same rule)
 · `job_id` (added by revision `0011`, nullable text, phase-2/04 task 02 — the `jobs.job_id` a
 `feature_spec_build` approval's build was submitted as; `resolve_approval` accepts it as an
-optional kwarg, both backends mirrored; `NULL` for every other type today, since
+optional kwarg, both backends mirrored; also set on a `pr_review` approval when **approve**
+enqueues its `impact-pr-publish` job (unit R11); `NULL` for every other type today, since
 `code_correction_patch` still acts inline via `apply_and_propose_patch` rather than through
 `enqueue_job`)
 · `urgency_raised_by` / `urgency_reason` / `urgency_raised_at` (all three added by revision
@@ -204,6 +206,43 @@ ADR 0057).
 `POST /api/orgs/{id}/personas` (admin-only; upsert, re-points pending `cloud_change` gates), read by
 `GET /api/orgs/{id}/personas`. Store helpers `set_org_persona` / `get_org_persona` /
 `list_org_personas` / `reassign_pending_cloud_change_approvals`, paired across both backends.
+
+**`org_runtime_config`** (added by revision `0026`, unit P7 / [ADR 0065](../../../decisions/0065-the-hosted-org-is-the-tenant-runtime-routing-config-is-served-from-the-hosted-db.md))
+— one row per `org_id` (`org_id ≡ tenant_id`): the hosted-DB per-org runtime routing config that
+replaces a hand-edited `config/tenants.json` entry on the hosted path. `org_id` PK ·
+`deployment_model` (`A｜B｜A-prime`, `NOT NULL DEFAULT 'B'`, DB `CHECK`) · `cloud_provider`
+(`azure｜aws｜gcp`, nullable, DB `CHECK`) · `key_vault_uri` / `secrets_manager_arn` /
+`secret_manager_project` — the per-cloud secret-store **binding reference** (an
+[ADR 0015](../../../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md) reference
+resolved by `agent_core/secrets.py::SecretResolver` at run time, **never** a plaintext credential;
+exactly one is non-null and matches `cloud_provider`, enforced in the write path) ·
+`github_installation_id` (nullable int) · `ado_organization` / `ado_project` (nullable) ·
+`updated_at` / `updated_by`. Deliberately **no** `codebase_map_uri` / `constitution_uri` — a hosted
+org's artifacts come from the per-run cache (ADR 0015). Written by
+`PUT /api/orgs/{id}/runtime-config` (admin-only, ADR 0045; validates the literal sets, the
+binding↔provider match, and rejects a token-looking binding value), read by
+`GET /api/orgs/{id}/runtime-config` (any member — display open, ADR 0037 — the SPA settings view).
+Store helpers `get_org_runtime_config` / `upsert_org_runtime_config`, paired across both backends.
+
+The **execution runtime** reads this store over a separate path, `GET /api/runtime/tenant-config`
+(unit P7 task 02, ADR 0065 §3) — scoped-PAT via `get_identity`, a `TenantConfig`-shaped body
+(`agent_core/models/tenant.py`), `repos` derived from the org's `repo_connections`, `environment`
+carrying the binding **reference** only. `?tenant_id=`｜`?repo=`｜`?installation_id=`｜`?ado_project=`
+selectors resolve another key to an org via `db.find_org_id_by_repo_full_name` /
+`find_org_id_by_installation_id` / `find_org_id_by_ado_project` (all cross-org, all paired across
+backends), which must still be the caller's own org (else `403`/`404`). `TenantConfig` is unchanged
+on disk and stays the wire shape; `TenantRegistry` resolves through this endpoint when
+`AGENT_PLATFORM_API_URL` + `AGENT_PLATFORM_PAT` are set (cached per process), the JSON file
+otherwise — behind its **unchanged** `lookup_by_*` signatures, no caller changed.
+
+`TenantRegistry` **fails loudly on a contradictory or broken config** (unit P7 task 03,
+ADR 0065 §5), raising `TenantRegistryError` and naming the offending entry: file path — an
+unreadable/invalid JSON registry, a malformed entry, or a repo / `github_installation_id` /
+`tenant_id` mapped to more than one tenant, all at construction, not at first webhook; hosted
+path — `lookup_by_tenant_id` (an identity already asserted on the job argv) that the API will
+not confirm. A genuine discovery miss (unknown repo/installation against a valid, possibly-empty
+registry) still returns `None` → caller `404`. `tenant_id` is never an authorization decision
+(ADR 0065 §6) — this only makes the scope value trustworthy; enforcement is phase-b/10.
 
 **`dossiers`** (added by revision `0007`, phase-d/06 task 02, D5) — `id` PK · `tenant_id`
 (`NOT NULL`) · `repo_connection_id` → `repo_connections` · `pr_url` (nullable) · `status`
@@ -566,6 +605,22 @@ collision this avoided.
 `resolved_by` on the row is the enabling admin (ADR 0038 consequence 1); auto-ness is read from
 `patch_data.auto === true`, never from "resolver is an admin" (that is S3's tier-1b substitute). No
 `resolved_via` column — S6 only *displays* the distinction (S3 VD5's rule).
+
+**`type='pr_review'` payload** (unit R11 / [ADR 0064](../../../decisions/0064-the-hosted-pr-review-gate-posts-on-a-human-decision-and-never-blocks-merge.md))
+— a third shape in the same column, written by `cli.cmd_impact_pr` via
+`create_pr_review_approval` when the hosted `impact-pr` job finishes PU → CIA and parks instead of
+commenting:
+
+```json
+{"repo_full_name": "owner/repo", "pr_number": 7, "tenant_id": "...", "action": "opened",
+ "run_id": "...", "report": "<the full Change Impact assessment>"}
+```
+
+Read by `cli.cmd_impact_pr_publish` (the `impact-pr-publish` worker job the approve/reject handlers
+enqueue): it re-derives the tenant from `tenant_id`, exchanges a GitHub App token, and posts one
+sticky comment via `pipeline.run_model_b_pr_publish` — approve = `report` under an approved header;
+reject = the ADR 0013 blocking comment + `approvals.reason` + `report`. No merge-blocking signal is
+ever created (ADR 0064 §3).
 
 ---
 

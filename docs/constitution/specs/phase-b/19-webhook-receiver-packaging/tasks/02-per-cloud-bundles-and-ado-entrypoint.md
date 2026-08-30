@@ -19,7 +19,7 @@ per-cloud entry point. No agent logic.
 
 ## Steps
 
-0. **Route `enqueue_webhook_job` through the hosted API ([ADR 0060](../../../../decisions/0060-the-webhook-catcher-runs-standalone-in-the-customer-cloud-the-queue-and-worker-stay-hosted.md)).**
+0. **Route `enqueue_webhook_job` through the hosted API ([ADR 0060](../../../../../decisions/0060-the-webhook-catcher-runs-standalone-in-the-customer-cloud-the-queue-and-worker-stay-hosted.md)).**
    `cloud_deployment/agent_serverless/adapters/_webhook_queue.py::enqueue_webhook_job` currently
    calls `agent_core.orchestrator.enqueue_job` (a direct monitoring-DB write). Change it to POST
    the job to the hosted API (`POST /api/jobs`, bearer PAT via `agent_core.hosted_client`, reading

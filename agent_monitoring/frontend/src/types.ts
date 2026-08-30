@@ -182,6 +182,22 @@ export interface RepoConnection {
   created_at: string;
 }
 
+// unit P7 (ADR 0065) — the org's per-org runtime routing config. Every binding field is
+// an ADR 0015 secret-store *reference*, never a credential.
+export interface RuntimeConfig {
+  deployment_model: string;
+  cloud_provider: string | null;
+  key_vault_uri: string | null;
+  secrets_manager_arn: string | null;
+  secret_manager_project: string | null;
+  github_installation_id: number | null;
+  ado_organization: string | null;
+  ado_project: string | null;
+  updated_at: string | null;
+  updated_by: string | null;
+  configured: boolean;
+}
+
 // Phase D spec 06 (onboarding) — one checklist step's outcome. Fields beyond
 // status/error vary per step (map_built carries counts, product_rules carries `found`,
 // docs_bridge carries index counts) so this stays loosely typed rather than one variant

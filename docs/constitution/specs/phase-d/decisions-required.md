@@ -1,7 +1,7 @@
 # Phase D — Blocking Decisions Register
 
 **Written 2026-08-23. Roots answered 2026-08-23** (same day, later session). Every
-[Phase D](../../../roadmap/phase-d-product-surfaces.md) spec ends at a **Decisions Required Before
+[Phase D](../../../archive/roadmap/phase-d-product-surfaces.md) spec ends at a **Decisions Required Before
 Implementation** section, per [`99-execution-enforcement.md`](../../99-execution-enforcement.md):
 *"For ambiguous requests: respond with questions. Not code."* There were **53** such decisions across
 nine specs.
@@ -111,7 +111,7 @@ lists every place it currently surfaces; answering the root answers all of them.
 | **R5** | **Is an org the same thing as a `tenant_id`?** | [01](01-accounts-orgs-and-repo-connections/spec-plan.md) D8 | **Yes — `orgs.id` is `tenant_id`**, one identifier everywhere |
 | **R6** | **Does a migration framework arrive now?** | [01](01-accounts-orgs-and-repo-connections/spec-plan.md) D4 | **Yes — Alembic**, one revision history for both backends, `init_db` retired as a DDL author, existing databases stamped at a baseline revision. [ADR 0019](../../../decisions/0019-alembic-is-the-schema-change-mechanism-for-both-backends.md) |
 | **R7** | **Is the Platform Admin boundary built or deferred?** | [01](01-accounts-orgs-and-repo-connections/spec-plan.md) D7 | **Deferred, but reserved** — no `/platform/*` built now; schema must model platform access separately from org membership so it's additive later. [ADR 0017](../../../decisions/0017-platform-admin-boundary-reserved-not-built.md) |
-| **R8** | **Which navigation model wins?** | [04](04-workspace-shell-and-navigation/spec-plan.md) D5, D6, D7 · [05](05-command-center-fleet-view/spec-plan.md) D4 | **Phase D's four-location model wins.** [dashboard-spec.md](../../../product/dashboard-spec.md)'s routes and per-persona rendering are superseded; [ADR 0003](../../../decisions/0003-persona-based-approval-routing.md)'s approval-*routing* decision stands, its rendering consequence doesn't. [ADR 0018](../../../decisions/0018-phase-d-four-location-nav-supersedes-dashboard-spec.md) |
+| **R8** | **Which navigation model wins?** | [04](04-workspace-shell-and-navigation/spec-plan.md) D5, D6, D7 · [05](05-command-center-fleet-view/spec-plan.md) D4 | **Phase D's four-location model wins.** [dashboard-spec.md](../../../archive/product/dashboard-spec.md)'s routes and per-persona rendering are superseded; [ADR 0003](../../../decisions/0003-persona-based-approval-routing.md)'s approval-*routing* decision stands, its rendering consequence doesn't. [ADR 0018](../../../decisions/0018-phase-d-four-location-nav-supersedes-dashboard-spec.md) |
 | **R9** | **Does Phase D make runs flow through the job queue?** | [05](05-command-center-fleet-view/spec-plan.md) D1 | **Yes** — webhook/UI-initiated runs enqueue rather than running synchronously, executing against the R1 cache model |
 
 R1, R2, R7, and R8 changed what the product *is* and each got a new ADR (0015–0018), with an

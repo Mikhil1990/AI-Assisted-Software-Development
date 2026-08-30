@@ -1,8 +1,51 @@
 # Spec Plan: Multi-Tenant Registry & Scope
 
 **Phase:** 1 — Change Impact Analysis (formerly "Spec 10 — Multi-Tenant Scope")
-**Depends on:** [07-serverless-webhook-adapters](../07-serverless-webhook-adapters/spec-plan.md)
-**Status:** `partial` · JSON file store built and in use; production registry deferred
+**Unit:** [P7](../../../../roadmap/unit-catalog.md#p7--reconcile-the-multi-tenant-registry--stream-deployment) · **Stream:** `deployment`
+**Depends on:** [07-serverless-webhook-adapters](../07-serverless-webhook-adapters/spec-plan.md), [phase-d/01](../../phase-d/01-accounts-orgs-and-repo-connections/spec-plan.md) (hosted `orgs` / `repo_connections`, Auth0), [phase-b/13](../../phase-b/13-native-skill-runs-reach-history/spec-plan.md) (the scoped-PAT runtime→hosted-API pattern)
+**Status:** `decisions-closed` · 2026-08-31 · unit P7 · Mode A done ([ADR 0065](../../../../decisions/0065-the-hosted-org-is-the-tenant-runtime-routing-config-is-served-from-the-hosted-db.md) + VD1–VD6), ready to schedule; `tasks/01`–`04` written. The hosted `org` is the tenant (`org_id ≡ tenant_id`); per-org runtime routing config moves off `config/tenants.json` into a hosted-DB store served over `GET /api/orgs/{id}/runtime-config` and cached per run (ADR 0015); the JSON file stays as the local-dev / self-hosted fallback. Decision 3 (`approvals.tenant_id`) was already closed by migration `0003` (phase-d/01). Mode B next — 4 task files, one session each, stream `deployment`; not yet built.
+
+---
+
+## Start here
+
+**What this spec does (as re-scoped by [ADR 0065](../../../../decisions/0065-the-hosted-org-is-the-tenant-runtime-routing-config-is-served-from-the-hosted-db.md)).**
+Makes the hosted `org` the one and only tenant (`org_id ≡ tenant_id`), moves per-org runtime
+routing config off the hand-edited `config/tenants.json` and into the hosted database, and serves
+it to the execution runtime through an authenticated hosted-API endpoint, cached per run
+(ADR 0015). The JSON file stays as the local-dev / self-hosted fallback.
+
+**Why it exists.** [ADR 0065](../../../../decisions/0065-the-hosted-org-is-the-tenant-runtime-routing-config-is-served-from-the-hosted-db.md).
+Two stores answered the same question ("which customer, served how") with no guarantee they
+agreed; and a hand-edited file cannot onboard the many orgs the product now expects. Unit P7 in
+the [catalog](../../../../roadmap/unit-catalog.md#homeless-by-decision).
+
+**The decisions are all closed** (§ Verified Decisions + ADR 0065). In particular:
+- the hosted `org` is the tenant; `org_id` **is** `tenant_id`, one value, everywhere (VD1);
+- runtime config lives in a hosted-DB store filled at onboarding, **not** a file (VD2);
+- the runtime reads it over the hosted API (scoped PAT, ADR 0044 pattern), cached per run;
+  `TenantRegistry` gains a hosted source behind its **unchanged** method signatures (VD3);
+- secret-store bindings are stored as ADR 0015 **references**, never credentials (VD4);
+- auto-provisioning from a GitHub App *installation* webhook is **out of scope** — a later unit;
+  the admin-driven connect-a-repo flow is P7's path (VD5);
+- `TenantRegistry` fails loudly at load / first-resolve; a `tenant_id` with no matching `orgs`
+  row raises (VD6);
+- Decision 3 (`approvals.tenant_id`) needs no work — migration `0003` closed it.
+
+| Task | Session ends with | Stream |
+|---|---|---|
+| [01 — hosted-DB runtime-config store + onboarding fields](tasks/01-runtime-config-store.md) | a per-`org_id` runtime-config store in both DB backends + admin-only write path + onboarding UI fields; `uv run pytest` ≥ baseline | `deployment` |
+| [02 — `GET /api/orgs/{id}/runtime-config` + `TenantRegistry` dual-source](tasks/02-hosted-config-endpoint-and-dual-source.md) | the scoped-PAT endpoint returning a `TenantConfig`-shaped body; `TenantRegistry` resolves via the API when configured, the file otherwise; every existing caller unchanged | `deployment` |
+| [03 — fail-loud load + `tenant_id ≡ org_id` validation](tasks/03-fail-loud-and-identity-validation.md) | malformed / duplicate / unknown-org entries raise at load or first-resolve, naming the entry; nothing treats `tenant_id` as authorization | `deployment` |
+| [04 — `GET /api/tenants` + SPA switcher, onboarding doc](tasks/04-tenants-endpoint-and-switcher.md) | the credential-free list endpoint + a dropdown replacing `RunList.tsx`'s free-text filter; the onboarding sequence written into `docs/status/` | `deployment` |
+
+**Test baseline:** record `uv sync --extra dev --extra monitoring && uv run pytest` before the
+first edit — expected **280 passed** (2026-08-31 HEAD, after unit R11 / phase-b/28). New store
+and route tests are in scope (K7 — asked and granted at synthesis); the count rises, surface it.
+
+**Migration note:** task 01 adds one Alembic revision (next free number at build time — the
+D2/D3/R11 work left head at `0025`). If a task discovers a second column-add is needed elsewhere,
+**stop** and raise it.
 
 ---
 
@@ -12,8 +55,9 @@ Model B serves more than one customer from one deployment. Something has to answ
 incoming webhook: which tenant is this, which artifacts describe their repo, whose LLM key
 pays for it, and where do their secrets live.
 
-Phase 0 shipped the smallest thing that answers that — a JSON file. This spec is the record
-of what that stub is, and what replacing it actually requires.
+Phase 0 shipped the smallest thing that answers that — a JSON file. [ADR 0065](../../../../decisions/0065-the-hosted-org-is-the-tenant-runtime-routing-config-is-served-from-the-hosted-db.md)
+retires it from the hosted path: the file demonstrably reached its limit once the product
+committed to onboarding many orgs through the website.
 
 ---
 
@@ -25,10 +69,10 @@ of what that stub is, and what replacing it actually requires.
 | 2 | Lookup by repository or installation id | ✅ Built | `agent_core/tenant_registry.py`; example at `config/tenants.example.json` |
 | 3 | Env-var override of the registry path | ✅ Built | `TENANT_REGISTRY_PATH`, default `config/tenants.json` |
 | 4 | Per-tenant secret store binding | ✅ Built (2026-08-17) | `aws.secrets_manager_arn` / `gcp.secret_manager_project` / `azure.key_vault_uri` — schema fields that finally have a reader |
-| 5 | `tenant_id` carried on every run and approval record | 🟡 Partial | `runs` (`db_sqlite.py:33`) and `jobs` (`:75`) carry it. **`approvals` does not** (`:58` — columns are `id, run_id, type, status, pr_url, reason, patch_data, created_at, resolved_at`); an approval's tenant is reachable only by joining `run_id` → `runs`, and is unknowable when `run_id` is NULL |
+| 5 | `tenant_id` carried on every run and approval record | ✅ Built | `runs`, `jobs`, and `approvals` all carry it — `approvals.tenant_id` added by migration `0003_tenant_scoping_backfill` (phase-d/01) |
 | 6 | Per-tenant concurrency capping | ✅ Built (2026-08-17) | `JobWorkerPool`'s `max_per_tenant` — see [phase-b/09](../../phase-b/09-orchestrator-job-queue/spec-plan.md) |
-| 7 | Install-time onboarding flow (App installed → tenant provisioned) | ❌ Not built | Registry entries are hand-edited JSON |
-| 8 | Durable production registry (database-backed) | ❌ Not built | Deliberately deferred; the JSON stub is honest about being a stub |
+| 7 | Install-time onboarding flow (App installed → tenant provisioned) | ❌ Not built — **out of P7** | A separate later unit ([ADR 0065](../../../../decisions/0065-the-hosted-org-is-the-tenant-runtime-routing-config-is-served-from-the-hosted-db.md) VD5). P7 delivers the admin-driven connect-a-repo config path |
+| 8 | Durable production registry (database-backed) | 🟢 Scheduled — **P7 / ADR 0065** | Now specified: a hosted-DB per-`org_id` runtime-config store served over the API; `tasks/01`–`02` |
 | 9 | Tenant switcher in the UI | ❌ Not built | `RunList.tsx` has a text filter; no `GET /api/tenants` endpoint exists to populate a dropdown |
 | 10 | RBAC / tenant isolation enforcement | ❌ Not built | See [phase-b/10](../../phase-b/10-governance-and-rbac/spec-plan.md) — no auth anywhere yet |
 
@@ -88,9 +132,13 @@ Add to both `db_sqlite.py` and `db_postgres.py`, and set it in `create_approval`
 expressible — an approval's tenant is currently only inferable by joining `run_id` → `runs`,
 and is unknowable when `run_id` is NULL.
 
-**2. A durable `tenants` table** — deliberately **not** specified here. It is gated on
-Decision 1 below; writing the DDL before that decision would be the speculative
-future-proofing `90-spec-synthesizer.md` forbids.
+**2. A durable per-org runtime-config store** — now specified, by [ADR 0065](../../../../decisions/0065-the-hosted-org-is-the-tenant-runtime-routing-config-is-served-from-the-hosted-db.md).
+Keyed `org_id`; holds `deployment_model`, `cloud_provider`, the per-cloud secret-store *binding*
+(an ADR 0015 reference), the GitHub App installation id, ADO org/project. **Not** artifact URIs —
+for a hosted org those come from the per-run cache (ADR 0015). **Settled in `tasks/01`
+(2026-08-31):** a new table **`org_runtime_config`** (one row per `org_id`), not a column-add —
+migration `0026_org_runtime_config`, `deployment_model` / `cloud_provider` carry DB `CHECK`
+constraints, exactly one binding-reference column non-null (enforced in the `PUT` write path).
 
 ---
 
@@ -133,19 +181,17 @@ caller is entitled to a tenant's rows — the single-operator trust model is doi
 Ordered by value per unit of risk. Steps 1–2 are worth doing independently of whether the
 registry is ever replaced.
 
-| # | Step | Files touched | Done when |
-|---|---|---|---|
-| 0 | Resolve the open decisions with the user | — | Answers recorded in this spec |
-| 1 | Fail loudly on registry load | `agent_core/tenant_registry.py` | A malformed entry or duplicate repo mapping raises at **load** time, not as a webhook 404 |
-| 2 | `approvals.tenant_id` in both backends + creators | `agent_monitoring/db_sqlite.py`, `db_postgres.py` | Every new approval row carries a tenant |
-| 3 | `GET /api/tenants` | `agent_monitoring/api.py` | Returns tenants with no credential fields |
-| 4 | Tenant switcher in the SPA | `agent_monitoring/frontend/src/RunList.tsx` | Dropdown replaces the free-text filter |
-| 5 | Document the manual onboarding sequence | `docs/status/` | The undocumented sequence is written down before it is automated |
-| 6 | *(gated on Decision 1)* Durable registry behind `TenantRegistry` | `agent_core/tenant_registry.py` | Every existing caller works unchanged |
-| 7 | *(gated on Decision 2)* Install-time onboarding | new module | App installed → tenant provisioned, no hand-edited JSON |
+Restructured 2026-08-31 into the four task files above ([ADR 0065](../../../../decisions/0065-the-hosted-org-is-the-tenant-runtime-routing-config-is-served-from-the-hosted-db.md)):
 
-**File-count check:** steps 1–5 edit existing files only. Steps 6–7 introduce a datastore
-dependency and should be a **separate approval** under the anti-bloat limits.
+| Task | Step | Files touched | Done when |
+|---|---|---|---|
+| 01 | Hosted-DB per-`org_id` runtime-config store + admin-only write + onboarding UI fields | `agent_monitoring/db_sqlite.py`, `db_postgres.py`, one Alembic revision, `agent_monitoring/api.py`, `agent_monitoring/frontend/src/` onboarding view | An org's runtime config (deployment model, cloud, secret-store binding ref, installation id) persists in the hosted DB, set through the UI by an admin |
+| 02 | `GET /api/orgs/{id}/runtime-config` (scoped PAT) + `TenantRegistry` hosted source | `agent_monitoring/api.py`, `agent_core/tenant_registry.py`, `agent_core/hosted_client.py` | `TenantRegistry` resolves via the API when `AGENT_PLATFORM_API_URL` + PAT are set, the file otherwise; **every existing caller works unchanged**; endpoint returns no credential |
+| 03 | Fail loudly + `tenant_id ≡ org_id` validation | `agent_core/tenant_registry.py` | Malformed / duplicate / unknown-org entries raise at load or first-resolve, naming the entry; nothing treats `tenant_id` as authorization (Review Notes) |
+| 04 | `GET /api/tenants` + SPA switcher + onboarding doc | `agent_monitoring/api.py`, `agent_monitoring/frontend/src/RunList.tsx`, `docs/status/` | Credential-free list endpoint; dropdown replaces the free-text filter; degrades gracefully when empty; onboarding sequence written down |
+
+**File-count check:** task 01 introduces one table + one migration — a datastore change, its own
+approval under the anti-bloat limits. Tasks 02–04 edit existing files only.
 
 ### The invariant this spec exists to protect
 
@@ -157,18 +203,23 @@ vulnerability the moment the dashboard is exposed. Enforcement arrives with auth
 
 ---
 
-## Decisions Required Before Implementation
+## Verified Decisions
 
-**STOP.** Per [`99-execution-enforcement.md`](../../../99-execution-enforcement.md) — *"For
-ambiguous requests: respond with questions. Not code."* Ask the user; do not pick a default.
+Closed 2026-08-31 (Mode A, stream `deployment`), with the user. Product-shape answers are carried
+by [ADR 0065](../../../../decisions/0065-the-hosted-org-is-the-tenant-runtime-routing-config-is-served-from-the-hosted-db.md);
+this table is the implementation-shape restatement.
 
-| # | Decision | Options | Why it can't be defaulted |
-|---|---|---|---|
-| 1 | **Is the JSON registry actually failing yet?** | Keep the file; or move to a table | The Constitutional Alignment states the rule: *"a file until a file demonstrably fails."* The spec is honest that the stub is a stub — replacing it before it fails is the bloat this constitution forbids. **Answer this before steps 6–7** |
-| 2 | **Automate onboarding, or document it?** | Build install-time provisioning; or write down the manual sequence | Onboarding a second tenant is currently *"a manual, undocumented sequence."* Documenting it is cheap and may be sufficient |
-| 3 | **Does `approvals` get `tenant_id` now?** | Yes (recommended — small, and closes a real gap); or defer with the rest | It is a genuine correction, but it is also a schema change to a shipped table |
-| 4 | **Is tenant isolation in scope here or in phase-b/10?** | Here; or there | Both specs claim it. Two implementations would be worse than one late one |
-| 5 | **How many tenants must this support?** | One (today's reality); a handful; or true multi-tenancy | Determines whether steps 6–7 are ever justified |
+| VD | Decision | Answer |
+|---|---|---|
+| VD1 | *Is the JSON registry failing yet? How many tenants?* (was Decisions 1, 5) | It has reached its limit. A tenant is a hosted `org` — a team with an admin and its personas — and the platform onboards **as many as sign up**. `org_id ≡ tenant_id`: one value, everywhere. |
+| VD2 | *Automate onboarding, or document it?* (was Decision 2) | Per-org runtime config is **captured in the hosted onboarding UI** (admin-only, ADR 0045) and stored in the hosted DB — no hand-edited JSON on the hosted path. Auto-provisioning from a GitHub App *installation* webhook is a **separate later unit**, not P7. |
+| VD3 | *How does the runtime read config, given ADR 0015?* | Over the hosted API (`GET /api/orgs/{id}/runtime-config`, scoped PAT — ADR 0044 pattern), cached for the life of the run. `TenantRegistry` gains a hosted source **behind its unchanged method signatures**; no caller changes. The runtime never reads the hosted DB directly (ADR 0060). |
+| VD4 | *Secret-store bindings — stored how?* | As an ADR 0015 **reference** (`key_vault_uri` / `secrets_manager_arn` / `secret_manager_project`), resolved by `agent_core/secrets.py::SecretResolver` at run time. Never a plaintext credential; never returned by `GET /api/tenants`. |
+| VD5 | *Fallback / self-hosted path?* | `config/tenants.json` + `TenantConfig` are **unchanged on disk** and remain the local-dev, test, and self-hosted single-tenant path. `TenantConfig` is the wire shape the new endpoint returns — the model is reused, not forked. |
+| VD6 | *Is tenant isolation in scope here?* (was Decision 4) | **No** — enforcement stays with [phase-b/10](../../phase-b/10-governance-and-rbac/spec-plan.md). P7 only makes the scope value trustworthy: `TenantRegistry` fails loudly when a `tenant_id` does not resolve to an `orgs` row. Nothing may treat `tenant_id` as an authorization decision. |
+
+**Decision 3** (`approvals.tenant_id`) — already closed. Migration `0003_tenant_scoping_backfill`
+(phase-d/01) added the column and backfills it from each approval's parent run. No work here.
 
 ---
 
@@ -176,8 +227,9 @@ ambiguous requests: respond with questions. Not code."* Ask the user; do not pic
 
 | Constitution | Alignment |
 |---|---|
-| **Simplicity** | A file until a file demonstrably fails — no database provisioned for one tenant |
-| **Execution Enforcement** | The gap is written down as a gap, not implied to be built |
+| **Simplicity** | A file until a file demonstrably fails. It has now — the product commits to onboarding many orgs through the web app, which a hand-edited file cannot serve ([ADR 0065](../../../../decisions/0065-the-hosted-org-is-the-tenant-runtime-routing-config-is-served-from-the-hosted-db.md)). The file survives as the single-tenant / self-hosted fallback |
+| **Execution Enforcement** | The gap was written down as a gap until 2026-08-31; it is now scheduled with measurable task criteria, not implied to be built |
+| **ADR 0015** | The runtime never reads the hosted DB — it reads config over the API and caches it per run, the read-only-per-run-cache shape ADR 0015 already permits |
 
 ---
 
@@ -185,9 +237,10 @@ ambiguous requests: respond with questions. Not code."* Ask the user; do not pic
 
 - [x] Lookup by repo and by installation id both resolve
 - [x] Unknown tenant returns 404, not a crash
-- [ ] Every run/approval/job row carries `tenant_id` — **`approvals` does not**; corrected 2026-08-23
-- [ ] A tenant can be onboarded without hand-editing JSON
-- [ ] A caller cannot read another tenant's runs
+- [x] Every run/approval/job row carries `tenant_id` — `approvals` closed by migration `0003` (phase-d/01)
+- [ ] A tenant can be onboarded without hand-editing JSON — **P7 / ADR 0065, Mode B**
+- [x] An unknown-org `tenant_id` fails loudly at load/resolve, not as a webhook 404 — **P7 task 03 (2026-08-31): `TenantRegistryError`, file path raises at construction, hosted `lookup_by_tenant_id` raises on an unconfirmed asserted identity**
+- [ ] A caller cannot read another tenant's runs — **out of scope: phase-b/10** (VD6)
 
 ---
 

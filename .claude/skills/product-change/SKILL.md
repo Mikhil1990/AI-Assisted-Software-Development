@@ -20,7 +20,7 @@ and say which out loud before editing:
 | How the system works, structurally | `docs/architecture/` (arc42) | Narrative-stable; **never inlines build status** — it links to `status/` |
 | What one agent does | `docs/architecture/blocks/` | Changes with the code |
 | What is true today | `docs/status/` | **Dated ledger — append, never rewrite history** |
-| What is next, per phase | `docs/roadmap/phase-*.md` | Per-phase file; the index is `implementation-plan.md` |
+| What is next | [`docs/roadmap/unit-catalog.md`](../../../docs/roadmap/unit-catalog.md) | The flat catalog of independent units. Phases are retired ([ADR 0041](../../../docs/decisions/0041-phases-are-replaced-by-a-flat-catalog-of-independent-units.md)); the old `phase-*.md` files are history in [`docs/archive/roadmap/`](../../../docs/archive/README.md) — never plan from them |
 | Why a design is the way it is | `docs/decisions/` | Append-only ADR, `NNNN-slug.md` from `0000-template.md` |
 
 If the request spans two layers (common: "we've decided X and it's now built"), that is a
@@ -61,6 +61,13 @@ sed -n '<start>,<next-start>p' <file>
   thing this structure exists to prevent.
 
 ## 5. Close the loop
+
+**One diary entry, not several** ([ADR 0066](../../../docs/decisions/0066-close-the-loop-writes-one-diary-and-one-current-truth-home.md)):
+this lane writes the stream ledger *or* the `docs/status/` sub-page that owns the topic — never
+both, and never a `direction-wedge.md` line unless direction actually changed. Never hand-edit a
+generated block: build status comes from spec-plan `**Status:**` lines and the ADR index from the
+ADRs, both rendered by `scripts/spec_status_rollup.py`. Never write into
+[`docs/archive/`](../../../docs/archive/README.md).
 
 - If what is *built* changed, update the "State of the world" block in `CLAUDE.md` — that
   block exists so no session has to read the ledger to learn the basics. Keep it to facts

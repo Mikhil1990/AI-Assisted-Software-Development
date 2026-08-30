@@ -169,7 +169,7 @@ Kept for the record; every row struck.
 | Constitution | Alignment |
 |---|---|
 | **Anti-bloat** | One additive table, two routes, one store-helper pair, one SPA block. No change to any existing route contract or the `approvals` schema. |
-| **Storage seam ([ADR 0007](../../../../decisions/0007-storage-is-a-single-module-with-a-backend-router.md))** | `create_recommendation` / `list_recommendations` paired across `db_sqlite.py` / `db_postgres.py`, re-exported from `db.py`. No direct SQL in `api.py`. |
+| **Storage seam ([ADR 0007](../../../../decisions/0007-storage-backend-router.md))** | `create_recommendation` / `list_recommendations` paired across `db_sqlite.py` / `db_postgres.py`, re-exported from `db.py`. No direct SQL in `api.py`. |
 | **[ADR 0037](../../../../decisions/0037-persona-slots-are-admin-assigned-display-is-open-to-all.md)** | Builds the "anyone may recommend; one person decides" mechanism the ADR promised and its explicit "new record type is needed" consequence. |
 | **[ADR 0006](../../../../decisions/0006-deterministic-scoring-split-from-llm-narrative.md)** | No LLM anywhere in this path — a recommendation is a plain human write. |
 | **HITL model** | A recommendation is input, never a ratification; the assigned human (or admin substitute) still decides every gate. |

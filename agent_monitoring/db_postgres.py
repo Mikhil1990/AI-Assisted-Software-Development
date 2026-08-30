@@ -369,6 +369,24 @@ def create_patch_approval(conn, run_id: str, patch_data_json: str) -> str:
     return approval_id
 
 
+def create_pr_review_approval(conn, run_id: str, pr_url: str, review_data_json: str) -> str:
+    """Create a `type='pr_review'` gate for the hosted Model B PR path (unit R11,
+    ADR 0064) — see db_sqlite.py's version of this function for the full rationale,
+    unchanged here."""
+    approval_id = str(uuid.uuid4())
+    tenant_id = _run_tenant_id(conn, run_id)
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO approvals (id, run_id, type, status, pr_url, reason, patch_data, created_at, resolved_at, tenant_id, persona, assigned_to)
+            VALUES (%s, %s, 'pr_review', 'pending', %s, NULL, %s, %s, NULL, %s, NULL, NULL)
+            """,
+            (approval_id, run_id, pr_url, review_data_json, _now(), tenant_id),
+        )
+    conn.commit()
+    return approval_id
+
+
 def create_guardrail_approval(conn, run_id: str, guardrail_json: str) -> str:
     """Create a `type='policy_guardrail'` approval — see db_sqlite.py's version of this
     function for the full rationale, unchanged here."""
@@ -1571,6 +1589,117 @@ def reassign_pending_cloud_change_approvals(conn, org_id: str, user_id: str) -> 
             (user_id, org_id),
         )
     conn.commit()
+
+
+# --- Per-org runtime routing config (unit P7, ADR 0065) ------------------
+
+def get_org_runtime_config(conn, org_id: str) -> Optional[dict]:
+    """The hosted-DB runtime routing config for one org (`org_id ≡ tenant_id`, ADR 0065),
+    or `None` if an admin has not filled it in yet. Every binding field is an ADR 0015
+    *reference*, never a resolved secret."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT org_id, deployment_model, cloud_provider, key_vault_uri, "
+            "secrets_manager_arn, secret_manager_project, github_installation_id, "
+            "ado_organization, ado_project, updated_at, updated_by "
+            "FROM org_runtime_config WHERE org_id = %s",
+            (org_id,),
+        )
+        row = cur.fetchone()
+    return dict(row) if row else None
+
+
+def upsert_org_runtime_config(
+    conn,
+    org_id: str,
+    *,
+    deployment_model: str = "B",
+    cloud_provider: Optional[str] = None,
+    key_vault_uri: Optional[str] = None,
+    secrets_manager_arn: Optional[str] = None,
+    secret_manager_project: Optional[str] = None,
+    github_installation_id: Optional[int] = None,
+    ado_organization: Optional[str] = None,
+    ado_project: Optional[str] = None,
+    updated_by: Optional[str] = None,
+) -> None:
+    """Upsert the `org_id` row. Full replace, not a partial patch — the onboarding UI
+    submits the whole config each time, mirroring `set_org_persona`. Validation
+    (`cloud_provider` matches the one non-null binding; no plaintext credential) is the
+    API write path's job (ADR 0065 §4)."""
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO org_runtime_config
+                (org_id, deployment_model, cloud_provider, key_vault_uri,
+                 secrets_manager_arn, secret_manager_project, github_installation_id,
+                 ado_organization, ado_project, updated_at, updated_by)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            ON CONFLICT (org_id) DO UPDATE SET
+                deployment_model = EXCLUDED.deployment_model,
+                cloud_provider = EXCLUDED.cloud_provider,
+                key_vault_uri = EXCLUDED.key_vault_uri,
+                secrets_manager_arn = EXCLUDED.secrets_manager_arn,
+                secret_manager_project = EXCLUDED.secret_manager_project,
+                github_installation_id = EXCLUDED.github_installation_id,
+                ado_organization = EXCLUDED.ado_organization,
+                ado_project = EXCLUDED.ado_project,
+                updated_at = EXCLUDED.updated_at,
+                updated_by = EXCLUDED.updated_by
+            """,
+            (
+                org_id,
+                deployment_model,
+                cloud_provider,
+                key_vault_uri,
+                secrets_manager_arn,
+                secret_manager_project,
+                github_installation_id,
+                ado_organization,
+                ado_project,
+                _now(),
+                updated_by,
+            ),
+        )
+    conn.commit()
+
+
+def find_org_id_by_repo_full_name(conn, full_name: str) -> Optional[str]:
+    """`owner/repo` → `org_id` of a `repo_connections` row whose `remote_url` refers to it
+    (unit P7 task 02) — see db_sqlite.py's twin for the reasoning."""
+    if not full_name or "/" not in full_name:
+        return None
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT org_id FROM repo_connections "
+            "WHERE remote_url LIKE %s OR remote_url LIKE %s "
+            "ORDER BY created_at DESC LIMIT 1",
+            (f"%{full_name}", f"%{full_name}.git"),
+        )
+        row = cur.fetchone()
+    return row["org_id"] if row else None
+
+
+def find_org_id_by_installation_id(conn, installation_id: int) -> Optional[str]:
+    """GitHub App installation id → `org_id`, off `org_runtime_config` (unit P7 task 02)."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT org_id FROM org_runtime_config WHERE github_installation_id = %s LIMIT 1",
+            (installation_id,),
+        )
+        row = cur.fetchone()
+    return row["org_id"] if row else None
+
+
+def find_org_id_by_ado_project(conn, project: str) -> Optional[str]:
+    """ADO project name → `org_id`, off `org_runtime_config` (unit P7 task 02)."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT org_id FROM org_runtime_config WHERE ado_project = %s LIMIT 1",
+            (project,),
+        )
+        row = cur.fetchone()
+    return row["org_id"] if row else None
 
 
 # --- Recommendations (unit S4, ADR 0062) ----------------------------------

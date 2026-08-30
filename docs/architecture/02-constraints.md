@@ -29,5 +29,5 @@
   ✅ implemented & runnable · ⚠️ code-complete, needs live env / partial · ⬜ not started.
   This architecture description uses the same legend.
 - Frequently-changing build status lives in [status/current-implementation.md](../status/current-implementation.md)
-  and [roadmap/implementation-plan.md](../roadmap/implementation-plan.md), not duplicated into these arc42 pages —
+  and [roadmap/implementation-plan.md](../archive/roadmap/implementation-plan.md), not duplicated into these arc42 pages —
   arc42 stays narrative-stable and links out for "what's actually built today."

@@ -8,7 +8,7 @@ if TYPE_CHECKING:
 class BlastRadiusScore(BaseModel):
     """Deterministic, graph-degree-based blast-radius/severity score — computed from
     codebase-map.json edges, not an LLM judgment, so two runs on the same diff always
-    agree. See docs/roadmap/implementation-plan.md § Phase 1 planned enhancements."""
+    agree. See docs/archive/roadmap/implementation-plan.md § Phase 1 planned enhancements."""
 
     blast_radius: int = 0  # count of related files reachable within trace_dependencies' max_depth (co-failure reach)
     severity_score: int = 0  # highest whole-map degree (in+out) among the modified files (impact-if-it-fails)

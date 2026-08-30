@@ -22,7 +22,7 @@ spec's v1 per Verified Decision D1 and are not in either task file.
   task. The existing Slack call can gain a deep link appended to its message text (cheap, no schema
   change) but that is optional polish, not this task's point.
 - **D3 means there is no new identity-linking table or flow.** The recipient's email *is*
-  `users.email` (already on the table since [migration 0002](../../../../../agent_monitoring/migrations/versions/0002_identity_tables.py)).
+  `users.email` (already on the table since [migration 0002](../../../../../../agent_monitoring/migrations/versions/0002_identity_tables.py)).
   If you find yourself designing a "verify this address" step, stop — that is solving a problem D3
   already closed.
 - **Schema changes go through Alembic**, per [ADR 0019](../../../../../decisions/0019-alembic-is-the-schema-change-mechanism-for-both-backends.md) —

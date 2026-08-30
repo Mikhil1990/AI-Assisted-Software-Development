@@ -3,7 +3,7 @@
 # Phase 4: "Operational & Compliance Audits" SKUs (Cases 6 & 7)
 
 > **Sequenced behind [Phase D](phase-d-product-surfaces.md) as of 2026-08-23**
-> ([ADR 0014](../decisions/0014-product-surfaces-as-one-platform-three-surfaces.md)). The audit digest and violation scorecard this phase assumes render as run/approval types inside Phase D's Activity and Inbox locations, not as a screen of its own.
+> ([ADR 0014](../../decisions/0014-product-surfaces-as-one-platform-three-surfaces.md)). The audit digest and violation scorecard this phase assumes render as run/approval types inside Phase D's Activity and Inbox locations, not as a screen of its own.
 > Phase D builds the shell, the identity model and the inbox once, so this phase adds a view
 > rather than a product. Do not spec a standalone surface here.
 

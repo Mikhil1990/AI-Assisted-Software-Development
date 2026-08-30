@@ -14,7 +14,7 @@ schema docs only.
 ## ⚠️ Before you start
 
 - Read the spec plan's *Decisions* (ADR 0058 + VD1–VD4) and *Review Notes*.
-- Read [ADR 0057](../../../../decisions/0057-cloud-operations-is-a-read-and-propose-track-the-org-iam-is-the-write-gate.md)
+- Read [ADR 0057](../../../../../decisions/0057-cloud-operations-is-a-read-and-propose-track-the-org-iam-is-the-write-gate.md)
   — the whole "Carry the two-role framing into the R1 / R3 sessions" checklist is what a reviewer
   grades this task against.
 - Read the current `map/05-surface-map.md` §2 (row for the cloud webhooks) and §6, and `map/03`

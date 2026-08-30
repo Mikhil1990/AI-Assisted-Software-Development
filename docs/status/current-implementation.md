@@ -74,5 +74,5 @@ decision, and the open-source agent-studio gap review.
 
 ---
 
-See [roadmap/implementation-plan.md](../roadmap/implementation-plan.md) for the full phase roadmap
+See [roadmap/implementation-plan.md](../archive/roadmap/implementation-plan.md) for the full phase roadmap
 (still the longer-term SaaS reference; the wedge above reorders near-term priority within it).

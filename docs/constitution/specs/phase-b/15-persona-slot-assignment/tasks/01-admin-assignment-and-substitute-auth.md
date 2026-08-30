@@ -9,9 +9,9 @@
 
 1. **Read** the spec plan's **§ Start here**, **§ Review Notes** (all 10 — several defeat a naive
    reading), and **§ Verified Decisions VD1–VD5**. Read
-   [ADR 0050](../../../../decisions/0050-persona-slot-assignment-replaces-self-service-claiming-with-admin-assignment.md)
-   §1–2 and [ADR 0045](../../../../decisions/0045-the-org-admin-role-gates-configuration-and-is-the-first-substitute-approver.md)
-   §5. Read the last two entries of [direction-wedge.md](../../../../status/direction-wedge.md).
+   [ADR 0050](../../../../../decisions/0050-persona-slot-assignment-replaces-self-service-claiming-with-admin-assignment.md)
+   §1–2 and [ADR 0045](../../../../../decisions/0045-the-org-admin-role-gates-configuration-and-is-the-first-substitute-approver.md)
+   §5. Read the last two entries of [direction-wedge.md](../../../../../status/direction-wedge.md).
 2. **Record the test baseline:** `uv sync --extra dev --extra monitoring && uv run pytest`. The
    runbook says **144 passed** (2026-08-29). If yours differs, say so before editing — phase-d/09
    `tasks/03` is in flight in a parallel session.

@@ -314,6 +314,72 @@ def get_baseline_section_digest(
     return str(digest) if digest else None
 
 
+def get_runtime_tenant_config(
+    *,
+    api_url: str,
+    pat: str,
+    tenant_id: Optional[str] = None,
+    repo: Optional[str] = None,
+    installation_id: Optional[int] = None,
+    ado_project: Optional[str] = None,
+    timeout: float = 10.0,
+) -> dict:
+    """GET `{api_url}/api/runtime/tenant-config` — the hosted source behind
+    `TenantRegistry`'s unchanged lookup methods (unit P7, ADR 0065 §3). The scoped PAT
+    (ADR 0044 pattern) identifies the org; pass at most one selector to resolve a config
+    that is *not* the PAT's own org by `tenant_id` / `repo` full-name / GitHub App
+    `installation_id` / ADO `ado_project` (the server still enforces it is the PAT's org).
+
+    Returns the parsed `TenantConfig`-shaped dict on `200`. Raises `HostedClientError` on
+    anything else (a `404` — no such tenant — included), with the server's `detail` when
+    present. No retry here: a webhook the sender re-delivers is the retry, same reasoning
+    as `post_run` / `post_job`.
+    """
+    params = {
+        k: v
+        for k, v in (
+            ("tenant_id", tenant_id),
+            ("repo", repo),
+            ("installation_id", installation_id),
+            ("ado_project", ado_project),
+        )
+        if v is not None
+    }
+    query = ("?" + urllib.parse.urlencode(params)) if params else ""
+    url = api_url.rstrip("/") + "/api/runtime/tenant-config" + query
+    request = urllib.request.Request(
+        url, method="GET", headers={"Authorization": f"Bearer {pat}"}
+    )
+
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            status = response.getcode()
+            payload = response.read().decode("utf-8")
+    except urllib.error.HTTPError as exc:
+        detail = _detail_from(exc.read())
+        raise HostedClientError(
+            f"{exc.code} {exc.reason}" + (f": {detail}" if detail else "")
+        ) from exc
+    except urllib.error.URLError as exc:
+        raise HostedClientError(f"could not reach {url}: {exc.reason}") from exc
+    except TimeoutError as exc:
+        raise HostedClientError(f"timed out getting {url}") from exc
+
+    if status != 200:
+        detail = _detail_from(payload.encode("utf-8"))
+        raise HostedClientError(
+            f"unexpected status {status}" + (f": {detail}" if detail else "")
+        )
+
+    try:
+        parsed = json.loads(payload)
+    except ValueError as exc:
+        raise HostedClientError(f"200 response was not JSON: {payload[:200]!r}") from exc
+    if not isinstance(parsed, dict) or "tenant_id" not in parsed:
+        raise HostedClientError(f"200 response missing 'tenant_id': {payload[:200]!r}")
+    return parsed
+
+
 def _detail_from(raw: bytes) -> str:
     """Best-effort extraction of a FastAPI `{"detail": ...}` message from a response body."""
     try:

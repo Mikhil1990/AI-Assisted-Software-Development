@@ -34,7 +34,7 @@ platform and running.**
   [ADR 0032](0032-all-surfaces-authenticate-through-the-hosted-app.md). A signed-up org that never runs
   anything has not proven the wedge; it has proven the sign-up form.
 - **What it unlocks:** the document-layer work gated on it — open questions #11–#16, and the structural
-  gaps named in [roadmap/implementation-plan.md](../roadmap/implementation-plan.md)'s document-layer note
+  gaps named in [roadmap/implementation-plan.md](../archive/roadmap/implementation-plan.md)'s document-layer note
   (a stored baseline, the `Section` entity, correspondence edges, staleness propagation, a persisted
   realization edge). Reaching the threshold does not schedule them; it removes the stated reason not to.
 

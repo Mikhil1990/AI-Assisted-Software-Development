@@ -135,8 +135,8 @@ phase-b/19 `tasks/02`); unset ⇒ a local `orchestrator.enqueue_job` write.
 1. Worker dispatches `agent-cli impact-pr --tenant-id … --repo-full-name … --pr …`
 2. `pipeline.run_model_b_pr_pipeline(...)` → `prepare_tenant_artifacts` (tenant via `TenantRegistry`, `fetch_artifact` pulls that tenant's `codebase-map.json` / rules)
 3. `build_context_from_pr(...)` → `ContextBus` → `run_change_impact_pipeline(...)` → F1 → F2 → F3
-4. Report posted to the PR via `integrations/github_api.py` / `github_app.py` (App JWT → installation token)
-5. Anything code-changing still lands in the dashboard approval inbox ([ADR 0012](../../../decisions/0012-hosted-webhook-path-gets-a-dashboard-hitl-gate.md))
+4. **Unit R11 / [ADR 0064](../../../decisions/0064-the-hosted-pr-review-gate-posts-on-a-human-decision-and-never-blocks-merge.md):** the pipeline returns the assessment; `cli.cmd_impact_pr` opens a pending **`pr_review`** `approvals` row (unassigned) and completes the run `success` — **no PR comment yet**
+5. A member approves/rejects it in the dashboard inbox → `_approve_pr_review` / the reject handler enqueue `agent-cli impact-pr-publish --decision {approve,reject}` → `pipeline.run_model_b_pr_publish` posts **one** sticky comment via `integrations/github_api.py` / `github_app.py` (App JWT → installation token): approve = the assessment; reject = the [ADR 0013](../../../decisions/0013-rejection-pushes-back-to-the-pr-as-a-blocker.md) blocking comment + reason. Advisory — no Check Run, no merge block ([ADR 0012](../../../decisions/0012-hosted-webhook-path-gets-a-dashboard-hitl-gate.md) is satisfied by ADR 0064)
 
 **Request path is bounded (unit R3 / ADR 0059, 2026-08-30):** every handler does
 authenticate → filter → resolve tenant in-memory → one `enqueue_webhook_job` call. All
@@ -165,6 +165,12 @@ customer-driven triggers (A1/A2).
 
 1. **Stop hook** `scripts/hooks/docs_bridge_refresh.py` → `docs_bridge.build_index(repo_root, DEFAULT_DOC_ROOTS)`
    → `parse_sections` (heading + line span) → `resolve_file_mentions` (frontmatter `files:` + literal paths validated against `codebase-map.json`) → `.agent-docs-bridge.db`
+   - **`EXCLUDED_DOC_DIRS = ("archive",)`** — nothing under `docs/archive/` is indexed, so the hook
+     can never name superseded material as a reconcile target
+     ([ADR 0066](../../../decisions/0066-close-the-loop-writes-one-diary-and-one-current-truth-home.md))
+   - **Prunes** rows whose `doc_path` no longer exists (rows are otherwise only replaced per-doc, so
+     a moved or deleted doc lingered forever); `build_index` returns `docs_pruned` alongside
+     `docs_indexed` / `sections_indexed` / `mentions_indexed`
 2. **PostToolUse hook** `scripts/hooks/docs_sync_nudge.py` → `docs_relevant_to_files({edited files})` → prints the governing doc sections
 3. That printed list **is the reconcile set** for the `/tech-change` loop ([../guardrails.md](../guardrails.md) A4)
 
@@ -174,11 +180,20 @@ customer-driven triggers (A1/A2).
    `**Status:**` line of every `docs/constitution/specs/*/*/spec-plan.md`
 2. Regenerates, between `<!-- BEGIN/END GENERATED: spec-status -->` markers: `specs/README.md`'s
    status columns, `status/not-built.md`, `roadmap/unit-catalog.md`'s unit table, `CLAUDE.md` §8
+2b. Regenerates `architecture/09-architecture-decisions.md`'s ADR table between
+   `<!-- BEGIN/END GENERATED: adr-index -->` markers — **a second authored source**: each ADR's own
+   `# NNNN. Title` heading and `**Status:**` line (`render_adrs`, `DECISIONS`). The hand table it
+   replaced had drifted to 39 rows topping out at 0050 while 66 ADRs existed
+   ([ADR 0066](../../../decisions/0066-close-the-loop-writes-one-diary-and-one-current-truth-home.md)).
+   Sibling links inside an ADR Status line (a bare `0030-slug.md` target) are rewritten to point at
+   `../decisions/` because the table renders one directory across from where they were authored
 3. Regenerates the newest-first **entry index** (`<!-- BEGIN/END GENERATED: log-index -->`, with
    per-entry line ranges) at the top of every `docs/status/*-implementation-log.md` and
    `direction-wedge.md` — additive only, no entry is moved or deleted (guardrail N12)
 4. `--check` exits non-zero on drift; `--migrate` was the one-off seeding pass.
-   **The spec-plan Status line is the only authored source** ([ADR 0051](../../../decisions/0051-derived-doc-views-are-generated-from-one-source-and-ledgers-are-indexed-not-trimmed.md))
+   **The spec-plan Status line is the only authored source of build status**
+   ([ADR 0051](../../../decisions/0051-derived-doc-views-are-generated-from-one-source-and-ledgers-are-indexed-not-trimmed.md));
+   **each ADR's own Status line is the only authored source of the ADR index** (ADR 0066)
 
 ---
 

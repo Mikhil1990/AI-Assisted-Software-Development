@@ -8,7 +8,7 @@
 ## ⚠️ Before you start
 
 1. **Read** the spec plan's **§ Start here**, **§ Review Notes 8–10**, and **§ Verified Decisions
-   VD3, VD5**. Read [ADR 0050](../../../../decisions/0050-persona-slot-assignment-replaces-self-service-claiming-with-admin-assignment.md)
+   VD3, VD5**. Read [ADR 0050](../../../../../decisions/0050-persona-slot-assignment-replaces-self-service-claiming-with-admin-assignment.md)
    §5. Read task 01's implementation-log entry for exactly what landed.
 2. **Confirm task 01 is merged and the suite is green.** Record `uv run pytest` again and the
    frontend baseline: `cd agent_monitoring/frontend && npm run build` (or the repo's typecheck
@@ -108,10 +108,10 @@ Screenshot the three states for the log if the harness supports it.
   rows landed in task 01).
 - `map/04-data-contracts.md`: `dossiers.claims_json` source note — "written by admin assignment
   (`POST .../assignments`), not self-claim" — no schema change.
-- [approval-model.md](../../../../product/approval-model.md): the `persona` / `assigned_to` rows and
+- [approval-model.md](../../../../../product/approval-model.md): the `persona` / `assigned_to` rows and
   the "self-service" language — assignment is admin-set; an org admin may substitute (inferred from
-  `resolved_by`). [personas.md](../../../../product/personas.md): drop "persona↔human assignment is
-  self-service (any org member claims an open slot)". [hitl-decision-model.md](../../../../product/hitl-decision-model.md):
+  `resolved_by`). [personas.md](../../../../../product/personas.md): drop "persona↔human assignment is
+  self-service (any org member claims an open slot)". [hitl-decision-model.md](../../../../../product/hitl-decision-model.md):
   check for and fix any "claim" language.
 - `docs/status/phase-b-implementation-log.md`: dated entry (§ 2.3.1) — criteria met + signals, test
   count, frontend build result, files touched, the in-app verification result.

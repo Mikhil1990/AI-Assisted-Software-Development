@@ -7,7 +7,7 @@
 
 ## ⚠️ Before you start — address these first
 
-**1. Do not read [product/dashboard-spec.md](../../../../../product/dashboard-spec.md) as a
+**1. Do not read [product/dashboard-spec.md](../../../../../archive/product/dashboard-spec.md) as a
 specification.** It is **superseded** ([ADR 0018](../../../../../decisions/0018-phase-d-four-location-nav-supersedes-dashboard-spec.md))
 and it is the most detailed screen inventory in the repo, which makes it the most likely thing to
 be followed by accident. Two of its ideas must **not** reach the code:

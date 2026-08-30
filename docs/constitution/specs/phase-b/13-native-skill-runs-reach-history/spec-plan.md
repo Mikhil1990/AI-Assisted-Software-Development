@@ -16,7 +16,7 @@ the four native skills. After it, running a native skill end to end makes its ru
 **Why it exists.** The native path is the recommended way to run change-impact / code-correction /
 feature-build / incident-learning, and it is the **only** path whose runs never reach run history or
 the approval inbox — "the most-used path is the least observed" (unit catalog; phase-b/01 req 8;
-[specs/README.md](../README.md) cross-cutting gaps). ADR 0032 decided native runs must report;
+[specs/README.md](../../README.md) cross-cutting gaps). ADR 0032 decided native runs must report;
 ADR 0044 decided how.
 
 **The decisions are all closed** (§ Verified Decisions). Do not re-open them. In particular: do not

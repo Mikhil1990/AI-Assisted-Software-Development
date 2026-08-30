@@ -2,13 +2,13 @@
 
 **Mode B. Stream `deployment`.** **Not this session.** Needs real Azure / GCP / AWS accounts and
 credentials, and resolves the Model B queue/worker topology open question. Schedule only when a
-signed org needs a self-hosted receiver ([ADR 0033](../../../../decisions/0033-wedge-proven-threshold-is-one-external-org-connected-and-running.md)
+signed org needs a self-hosted receiver ([ADR 0033](../../../../../decisions/0033-wedge-proven-threshold-is-one-external-org-connected-and-running.md)
 as amended) — or as a deliberate pull-forward with its own note.
 
 ## ⚠️ Before you start
 
 - `tasks/01` + `tasks/02` done; `agent-cli package-webhook` emits all three bundles with exit 0.
-- The queue/worker topology is **settled**: [ADR 0060](../../../../decisions/0060-the-webhook-catcher-runs-standalone-in-the-customer-cloud-the-queue-and-worker-stay-hosted.md)
+- The queue/worker topology is **settled**: [ADR 0060](../../../../../decisions/0060-the-webhook-catcher-runs-standalone-in-the-customer-cloud-the-queue-and-worker-stay-hosted.md)
   — only the catcher deploys to the customer cloud; the queue + worker stay hosted; the catcher
   enqueues over HTTPS with a scoped PAT (`tasks/02` step 0 wires this). This session mints that PAT,
   points the catcher at the hosted `AGENT_PLATFORM_API_URL`, and verifies the round trip. No

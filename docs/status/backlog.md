@@ -67,7 +67,7 @@ propagation); the after-code half, which no unit owns at all.
 any open decision in passing · renumber existing specs (map them instead) · rewrite `docs/status/` history.
 
 **Open first:** [specs/README.md](../constitution/specs/README.md) (the authority on what is built),
-[roadmap/implementation-plan.md](../roadmap/implementation-plan.md), the last five
+[roadmap/implementation-plan.md](../archive/roadmap/implementation-plan.md), the last five
 [direction-wedge.md](direction-wedge.md) entries, and [#20](../vision/open-questions.md).
 
 ### 2026-08-27

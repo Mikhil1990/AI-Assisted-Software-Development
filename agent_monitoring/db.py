@@ -33,6 +33,7 @@ if _BACKEND == "postgres":
         create_job,
         create_org,
         create_patch_approval,
+        create_pr_review_approval,
         create_recommendation,
         create_repo_connection,
         create_schedule,
@@ -43,6 +44,9 @@ if _BACKEND == "postgres":
         delete_schedule,
         due_schedules,
         find_open_section_ratification,
+        find_org_id_by_ado_project,
+        find_org_id_by_installation_id,
+        find_org_id_by_repo_full_name,
         find_recent_delivery,
         find_repo_connections_by_remote_url,
         get_api_token_by_hash,
@@ -62,6 +66,7 @@ if _BACKEND == "postgres":
         get_org_agent_setting,
         get_org_persona,
         get_org_role,
+        get_org_runtime_config,
         get_repo_connection,
         get_run,
         get_schedule,
@@ -134,6 +139,7 @@ if _BACKEND == "postgres":
         update_user_oidc_subject,
         upsert_baseline_section,
         upsert_notification_preference,
+        upsert_org_runtime_config,
     )
 elif _BACKEND == "sqlite":
     from agent_monitoring.db_sqlite import (  # noqa: F401
@@ -155,6 +161,7 @@ elif _BACKEND == "sqlite":
         create_job,
         create_org,
         create_patch_approval,
+        create_pr_review_approval,
         create_recommendation,
         create_repo_connection,
         create_schedule,
@@ -165,6 +172,9 @@ elif _BACKEND == "sqlite":
         delete_schedule,
         due_schedules,
         find_open_section_ratification,
+        find_org_id_by_ado_project,
+        find_org_id_by_installation_id,
+        find_org_id_by_repo_full_name,
         find_recent_delivery,
         find_repo_connections_by_remote_url,
         get_api_token_by_hash,
@@ -184,6 +194,7 @@ elif _BACKEND == "sqlite":
         get_org_agent_setting,
         get_org_persona,
         get_org_role,
+        get_org_runtime_config,
         get_repo_connection,
         get_run,
         get_schedule,
@@ -257,6 +268,7 @@ elif _BACKEND == "sqlite":
         update_user_oidc_subject,
         upsert_baseline_section,
         upsert_notification_preference,
+        upsert_org_runtime_config,
     )
 else:
     raise ValueError(

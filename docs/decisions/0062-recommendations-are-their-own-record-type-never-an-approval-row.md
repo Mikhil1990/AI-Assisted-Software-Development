@@ -17,7 +17,7 @@ evidence, now drawn for human advice. Open visibility plus open recommendation i
 makes the narrow "one person decides" tolerable.
 
 What ADR 0037 did not fix is the storage seam: a recommendation touches the relational
-schema ([ADR 0007](0007-storage-is-a-single-module-with-a-backend-router.md) — both
+schema ([ADR 0007](0007-storage-backend-router.md) — both
 backends mirror) and adds an HTTP surface, so the *how* needs a recorded decision even
 though the *what* does not.
 

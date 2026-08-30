@@ -86,8 +86,8 @@ instead of each defining a shell, an auth story, and an inbox of its own.
 - Nine spec plans are written under [constitution/specs/phase-d/](../constitution/specs/phase-d/),
   all ❌ Not built. Each carries a **Decisions Required Before Implementation** section; none
   should be picked up before those are answered.
-- The roadmap gains [phase-d-product-surfaces.md](../roadmap/phase-d-product-surfaces.md) and the
-  index in [implementation-plan.md](../roadmap/implementation-plan.md) is updated.
+- The roadmap gains [phase-d-product-surfaces.md](../archive/roadmap/phase-d-product-surfaces.md) and the
+  index in [implementation-plan.md](../archive/roadmap/implementation-plan.md) is updated.
 - The localhost/no-auth posture recorded in
   [architecture/11-risks-and-technical-debt.md](../architecture/11-risks-and-technical-debt.md)
   and [phase-b/02](../constitution/specs/phase-b/02-read-api/spec-plan.md) becomes a Phase D
@@ -108,7 +108,7 @@ instead of each defining a shell, an auth story, and an inbox of its own.
   [phase-d/07](../constitution/specs/phase-d/07-vscode-surface-parity/spec-plan.md) Decision 5
   raises it, and it should be answered before D3 is scheduled. Recorded so the count "three"
   reads as scoping, not as an oversight.
-- **[product/dashboard-spec.md](../product/dashboard-spec.md) is not superseded by this ADR.** It
+- **[product/dashboard-spec.md](../archive/product/dashboard-spec.md) is not superseded by this ADR.** It
   holds the prior information architecture, a ranked build order, and the per-persona "must show /
   must not show" rules that operationalize
   [ADR 0003](0003-persona-based-approval-routing.md). Phase D's four-location model is a
@@ -139,7 +139,7 @@ product *is* and got their own ADRs, referenced from here rather than restated:
 - **R7 — Platform Admin boundary:** [ADR 0017](0017-platform-admin-boundary-reserved-not-built.md).
   Deferred, but the schema reserves room for it.
 - **R8 — navigation model:** [ADR 0018](0018-phase-d-four-location-nav-supersedes-dashboard-spec.md).
-  The four-location model wins; [product/dashboard-spec.md](../product/dashboard-spec.md) and
+  The four-location model wins; [product/dashboard-spec.md](../archive/product/dashboard-spec.md) and
   [ADR 0003](0003-persona-based-approval-routing.md)'s rendering consequence are superseded.
 
 The remaining five (R3 no roles in v1, R4 generic OIDC, R5 org **is** tenant_id, R6 introduce a

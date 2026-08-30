@@ -9,7 +9,7 @@
 ## ⚠️ Before you start — address these first
 
 **1. Record the baseline.** `uv run pytest` → expected **≈212 passed** (post Track C R6–R10,
-2026-08-30; [unit-catalog](../../../../roadmap/unit-catalog.md)). `uv run alembic heads` → note the
+2026-08-30; [unit-catalog](../../../../../roadmap/unit-catalog.md)). `uv run alembic heads` → note the
 current head (`0023_org_personas` at spec-writing time) and take the next free revision. Any test
 failure after your first edit is yours to explain.
 

@@ -1,7 +1,7 @@
 {
   "name": "agent-platform-change-impact",
   "displayName": "Agent Platform: Change Impact",
-  "description": "Thin client for the Change Impact Analysis Agent (Case 2, docs/roadmap/implementation-plan.md) — runs agent-cli locally, renders the report in a sidebar Webview, and adds gutter decorations on lines the diff actually touches.",
+  "description": "Thin client for the Change Impact Analysis Agent (Case 2, docs/archive/roadmap/implementation-plan.md) — runs agent-cli locally, renders the report in a sidebar Webview, and adds gutter decorations on lines the diff actually touches.",
   "version": "0.1.0",
   "publisher": "agent-platform",
   "engines": {
@@ -59,7 +59,7 @@
           "type": "string",
           "enum": ["", "coverage", "precision"],
           "default": "",
-          "description": "Optional --detection-mode passed to agent-cli impact (see docs/roadmap/implementation-plan.md § Phase 1 planned enhancements). Empty = default balanced behavior."
+          "description": "Optional --detection-mode passed to agent-cli impact (see docs/archive/roadmap/implementation-plan.md § Phase 1 planned enhancements). Empty = default balanced behavior."
         },
         "agentPlatform.apiBaseUrl": {
           "type": "string",

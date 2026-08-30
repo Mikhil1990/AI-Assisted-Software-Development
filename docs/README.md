@@ -36,32 +36,17 @@ one topic can be opened without loading the whole ledger (2026-08-22):
 - **status/** → [direction-wedge](status/direction-wedge.md) · [connectors](status/connectors.md) · [backend-ui](status/backend-ui.md) · [plugin-packaging](status/plugin-packaging.md) · [spec-map-and-diagrams](status/spec-map-and-diagrams.md) · [not-built](status/not-built.md)
 - **status/ — session queue and per-stream ledgers** (2026-08-27, [CLAUDE.md §10](../CLAUDE.md)) → [backlog](status/backlog.md) · [frontend-ux](status/frontend-ux.md) · [agent-context](status/agent-context.md) · [deployment](status/deployment.md) · [stakeholder-sync](status/stakeholder-sync.md)
 - **status/ — per-phase implementation logs** → [phase-2](status/phase-2-implementation-log.md) · [phase-3](status/phase-3-implementation-log.md) · [phase-4](status/phase-4-implementation-log.md) · [phase-d](status/phase-d-implementation-log.md)
-- **roadmap/** → **[unit catalog](roadmap/unit-catalog.md)** (current) · the per-phase files below are the **historical record** of what each phase set out to deliver, superseded as a plan 2026-08-28: [phase 0](roadmap/phase-0-dev-sandbox.md) (+ [phase-0 flows](roadmap/phase-0-bootstrapping-flows.md)) · [phase B](roadmap/phase-b-monitoring-and-human-platform.md) · [phase C](roadmap/phase-c-docs-code-bridge.md) · [phase D](roadmap/phase-d-product-surfaces.md) · [phase 1](roadmap/phase-1-change-impact.md) · [phase 2](roadmap/phase-2-specs-and-codegen.md) · [phase 3](roadmap/phase-3-diagnostics.md) · [phase 4](roadmap/phase-4-audits.md)
+- **roadmap/** → **[unit catalog](roadmap/unit-catalog.md)** (current) · the per-phase files below are the **historical record** of what each phase set out to deliver, superseded as a plan 2026-08-28: [phase 0](archive/roadmap/phase-0-dev-sandbox.md) (+ [phase-0 flows](archive/roadmap/phase-0-bootstrapping-flows.md)) · [phase B](archive/roadmap/phase-b-monitoring-and-human-platform.md) · [phase C](archive/roadmap/phase-c-docs-code-bridge.md) · [phase D](archive/roadmap/phase-d-product-surfaces.md) · [phase 1](archive/roadmap/phase-1-change-impact.md) · [phase 2](archive/roadmap/phase-2-specs-and-codegen.md) · [phase 3](archive/roadmap/phase-3-diagnostics.md) · [phase 4](archive/roadmap/phase-4-audits.md)
 
 ## By question
 
-| I want to know… | Read |
-|---|---|
-| What the system is and why this scope | [01 — Introduction & goals](architecture/01-introduction-and-goals.md) |
-| What it talks to, and how | [03 — Context & scope](architecture/03-context-and-scope.md) § Technical context |
-| How the code is organized | [05 — Building block view](architecture/05-building-block-view.md) |
-| What one agent actually does | [architecture/blocks/](architecture/blocks/README.md) |
-| What happens at runtime, including **when a human rejects** | [06 — Runtime view](architecture/06-runtime-view.md) |
-| Who approves what | [product/hitl-decision-model.md](product/hitl-decision-model.md) |
-| What each persona sees | **Superseded** — [ADR 0018](decisions/0018-phase-d-four-location-nav-supersedes-dashboard-spec.md): every user in an org sees the same four-location shell ([phase-d/04](constitution/specs/phase-d/04-workspace-shell-and-navigation/spec-plan.md)). [product/dashboard-spec.md](product/dashboard-spec.md) is the prior information architecture, kept for the record — **do not implement a screen from it** |
-| How an approval works as a data structure | [product/approval-model.md](product/approval-model.md) |
-| Why a design is the way it is | [decisions/](decisions/) |
-| What's built vs. not | [status/current-implementation.md](status/current-implementation.md) |
-| What one feature was specced to do, requirement by requirement | [constitution/specs/](constitution/specs/README.md) |
-| What to check when reviewing a feature against its spec | that feature's spec plan § Review Notes |
-| What's known-broken or undecided | [11 — Risks & technical debt](architecture/11-risks-and-technical-debt.md) |
-| Which numbers we still owe | [10 — Quality requirements](architecture/10-quality-requirements.md) § Numbers still owed |
-| Why this platform exists at all — the thesis and the bet | [vision/product-vision.md](vision/product-vision.md) |
-| Which surface is *the product* | [ADR 0030](decisions/0030-hosted-web-app-is-the-product-plugin-is-a-support-surface.md) — the hosted web app; the plugin/CLI is its runtime |
-| What is actually sold, and why we don't bet on one coding tool | [ADR 0031](decisions/0031-the-org-connection-is-the-unit-plugins-are-tool-agnostic-means.md) — an org connection |
-| How anything signs in | [ADR 0032](decisions/0032-all-surfaces-authenticate-through-the-hosted-app.md) — through the hosted web app, always |
-| The long-term ~20-agent catalog | [vision/components/](vision/components/README.md) |
-| The persona-owned arc42 document layer the agents work inside, long-term | [vision/spec-ontology.md](vision/spec-ontology.md) |
+**The routing table lives in [CLAUDE.md §6](../CLAUDE.md)** — one authored copy, per
+[ADR 0066](decisions/0066-close-the-loop-writes-one-diary-and-one-current-truth-home.md). It used to
+be restated here and in `constitution/product/knowledge-architecture.md`, and the three drifted.
+Add a row there, not here.
+
+This page stays the map of the docs *tree*: the layers above, the arc42 section list below, and the
+conventions at the end.
 
 ## arc42 sections
 

@@ -57,14 +57,21 @@ to do, and changing code first means discovering the contradiction after the wor
 
 1. **The per-agent block doc** (`docs/architecture/blocks/`) if observable behaviour, inputs,
    or `ContextBus` outputs changed.
-2. **A dated entry in `docs/status/`** — the sub-page that owns the topic
-   (`connectors.md`, `backend-ui.md`, `plugin-packaging.md`, `not-built.md`), not the index.
-   Append; never rewrite an older entry.
+2. **Exactly one dated entry in `docs/status/`** ([ADR 0066](../../../docs/decisions/0066-close-the-loop-writes-one-diary-and-one-current-truth-home.md))
+   — the sub-page that owns the topic (`connectors.md`, `plugin-packaging.md`) or this session's
+   stream ledger, not both, and not the index. Append; never rewrite an older entry.
+   **`direction-wedge.md` only if direction changed** — a build event is not a direction change.
 3. **An ADR** if step 2 of Phase 1 said so. Link the status entry to it instead of repeating
    the reasoning.
-4. **`CLAUDE.md`'s "State of the world"** if something moved between built and not-built.
-5. Anything that moved from "Not built" must be removed from that list in the same turn —
-   a stale not-built list is worse than no list.
+4. **Runtime flows:** `map/03-runtime-flows.md` if the wiring changed;
+   `architecture/06-runtime-view.md` **only** if a scenario's story changed (a new participant,
+   a reordered gate, a different outcome). Rewiring that leaves the story intact touches `map/03`
+   alone.
+5. **Never hand-edit build status.** `not-built.md`, `specs/README.md`, `unit-catalog.md`,
+   `CLAUDE.md` §8 and `architecture/09`'s ADR table are generated between
+   `<!-- BEGIN/END GENERATED -->` markers. To move something out of "not built", edit the
+   spec-plan's `**Status:**` line and run `uv run python scripts/spec_status_rollup.py`
+   (the Stop hook also runs it in `--check` mode).
 
 ## Ask only what changes the work
 

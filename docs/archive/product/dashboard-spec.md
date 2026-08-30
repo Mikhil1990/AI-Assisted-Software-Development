@@ -1,17 +1,17 @@
 # Dashboard Specification
 
 The dashboard is the primary decision surface for all eight personas
-([ADR 0001](../decisions/0001-dashboard-first-hitl-with-pr-sync.md)). This document is its screen
+([ADR 0001](../../decisions/0001-dashboard-first-hitl-with-pr-sync.md)). This document is its screen
 inventory and information architecture: what exists, what each persona needs, and what has to be
-built for the six unbuilt gates in [hitl-decision-model.md](hitl-decision-model.md).
+built for the six unbuilt gates in [hitl-decision-model.md](../../product/hitl-decision-model.md).
 
 **Legend:** ✅ built · ⚠️ partial · ⬜ not built.
 
 > # ⛔ SUPERSEDED (2026-08-23) — not authoritative
 >
-> **[ADR 0018](../decisions/0018-phase-d-four-location-nav-supersedes-dashboard-spec.md) supersedes
+> **[ADR 0018](../../decisions/0018-phase-d-four-location-nav-supersedes-dashboard-spec.md) supersedes
 > this document.** The product's navigation grammar is
-> [phase-d/04](../constitution/specs/phase-d/04-workspace-shell-and-navigation/spec-plan.md)'s four
+> [phase-d/04](../../constitution/specs/phase-d/04-workspace-shell-and-navigation/spec-plan.md)'s four
 > locations — **Inbox / Activity / Agents / Settings** — rendered identically for every user in an
 > org. This page stays in the tree as the prior information architecture (this repo's decision
 > convention is append-only), but **do not implement a screen from it.**
@@ -20,19 +20,19 @@ built for the six unbuilt gates in [hitl-decision-model.md](hitl-decision-model.
 >
 > - **§ Per-persona view specification is retired.** Its "must show / must not show" rules are
 >   superseded. Per-persona rendering needs a role system to gate it, and there are no roles in v1
->   ([R3](../constitution/specs/phase-d/decisions-required.md); [phase-d/01](../constitution/specs/phase-d/01-accounts-orgs-and-repo-connections/spec-plan.md) D6).
->   [ADR 0003](../decisions/0003-persona-based-approval-routing.md)'s decision to route *approval
+>   ([R3](../../constitution/specs/phase-d/decisions-required.md); [phase-d/01](../../constitution/specs/phase-d/01-accounts-orgs-and-repo-connections/spec-plan.md) D6).
+>   [ADR 0003](../../decisions/0003-persona-based-approval-routing.md)'s decision to route *approval
 >   decisions* to named personas **still stands** — only the rendering consequence is retired. Also
 >   note design principle 2 below ("A Business Stakeholder and a Developer … must not see the same
 >   page"), which is superseded along with it.
 > - **The route list is superseded.** `/features/new` and `/features/{id}/questions` become states
 >   within Inbox/Activity, not screens of their own.
 > - **`/platform/*` is out of scope entirely** —
->   [ADR 0017](../decisions/0017-platform-admin-boundary-reserved-not-built.md) defers the Platform
->   Admin boundary; [phase-d/01](../constitution/specs/phase-d/01-accounts-orgs-and-repo-connections/spec-plan.md)
+>   [ADR 0017](../../decisions/0017-platform-admin-boundary-reserved-not-built.md) defers the Platform
+>   Admin boundary; [phase-d/01](../../constitution/specs/phase-d/01-accounts-orgs-and-repo-connections/spec-plan.md)
 >   only reserves a `platform_roles` table for it.
 > - The auth prerequisite named in § Build order is owned by
->   [phase-d/01](../constitution/specs/phase-d/01-accounts-orgs-and-repo-connections/spec-plan.md),
+>   [phase-d/01](../../constitution/specs/phase-d/01-accounts-orgs-and-repo-connections/spec-plan.md),
 >   which is decision-complete as of 2026-08-23.
 >
 > The ⚠️ banner that previously stood here said phase-d/04 Decision 7 was *unanswered* and that
@@ -48,7 +48,7 @@ built for the six unbuilt gates in [hitl-decision-model.md](hitl-decision-model.
    transparency, it's noise.
 3. **Deterministic and generated content are visually distinct.** Scores are reproducible; narrative
    is not. A reader must be able to tell which they're trusting
-   ([ADR 0006](../decisions/0006-deterministic-scoring-split-from-llm-narrative.md)).
+   ([ADR 0006](../../decisions/0006-deterministic-scoring-split-from-llm-narrative.md)).
 4. **Blind spots are first-class.** `confidence_notes` — what the system doesn't know — belongs next
    to the score, not in a footnote. A confident-looking score over an unmapped file is the most
    dangerous thing this product can render.
@@ -107,7 +107,7 @@ meaningful; "must not show" matters as much — it's what keeps a screen usable 
   **why this escalated to them** — which threshold, which file.
 - **Gap:** the escalation flag exists in the agent; the dashboard has no notion of "this is a Tech
   Lead item." Fixing this is one `persona` column plus a filter — see
-  [approval-model.md](approval-model.md).
+  [approval-model.md](../../product/approval-model.md).
 
 ### Product Manager ⬜
 
@@ -142,7 +142,7 @@ meaningful; "must not show" matters as much — it's what keeps a screen usable 
   before.
 - **Structurally different from every other gate:** it sits *upstream of any run*, so it has no
   `run_id` to attach to. This is the one gate that needs an intake path, not a pipeline pause — see
-  [approval-model.md](approval-model.md) § Rules.
+  [approval-model.md](../../product/approval-model.md) § Rules.
 
 ### UX Designer ⬜
 
@@ -150,14 +150,14 @@ meaningful; "must not show" matters as much — it's what keeps a screen usable 
 - **Must show:** rendered UI or screenshot, not source.
 - **Furthest from buildable:** nothing classifies a diff as UI-touching, and nothing renders a
   frontend diff visually. Needs a path-based classifier and a preview mechanism before a screen is
-  even meaningful. Journey 3 in [journeys.md](journeys.md) is deliberately left incomplete for this
+  even meaningful. Journey 3 in [journeys.md](../../product/journeys.md) is deliberately left incomplete for this
   reason.
 
 ### Platform Admin ⬜
 
 - **Decides:** prompt/template/eval rollout across tenants.
 - **Separate application boundary** — different auth, different data. Per
-  [../architecture/02-constraints.md](../architecture/02-constraints.md), this must **not** share an
+  [../architecture/02-constraints.md](../../architecture/02-constraints.md), this must **not** share an
   inbox with the other seven.
 
 ## Cross-cutting UI requirements
@@ -191,13 +191,13 @@ Ranked by value per unit of work — cheap items first only where they unblock s
 
 **Auth gates all of this in practice.** Every screen above assumes a logged-in persona, and the
 dashboard binds to `127.0.0.1` with no auth today
-([../architecture/11-risks-and-technical-debt.md](../architecture/11-risks-and-technical-debt.md)).
+([../architecture/11-risks-and-technical-debt.md](../../architecture/11-risks-and-technical-debt.md)).
 That gate is now owned by
-[phase-d/01](../constitution/specs/phase-d/01-accounts-orgs-and-repo-connections/spec-plan.md), and
+[phase-d/01](../../constitution/specs/phase-d/01-accounts-orgs-and-repo-connections/spec-plan.md), and
 item 1's `decided_by` column is the same field
-[phase-d/03](../constitution/specs/phase-d/03-actor-chain-and-attribution/spec-plan.md) § Data
+[phase-d/03](../../constitution/specs/phase-d/03-actor-chain-and-attribution/spec-plan.md) § Data
 Changes calls **`approvals.resolved_by`** — one column, two names across two specs. **Build it
 once, from phase-d/03**, and settle the name there. Item 3 (`feature_spec` gate) is
-[phase-2/04](../constitution/specs/phase-2/04-spec-approval-ui/spec-plan.md).
+[phase-2/04](../../constitution/specs/phase-2/04-spec-approval-ui/spec-plan.md).
 Items 1–2 can be built and used single-operator; items 3 onward describe a multi-person workflow
 that cannot ship without it.

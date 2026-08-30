@@ -42,7 +42,7 @@ than a single generic approval queue.
 
 [ADR 0018](0018-phase-d-four-location-nav-supersedes-dashboard-spec.md) retires the first Consequence
 above: Phase D's four-location shell renders the same for every user in v1, so
-[product/dashboard-spec.md](../product/dashboard-spec.md)'s per-persona "must show / must not show"
+[product/dashboard-spec.md](../archive/product/dashboard-spec.md)'s per-persona "must show / must not show"
 view rules are superseded, not built. This ADR's actual **Decision** — that approval routing addresses
 eight named personas rather than one generic human — is unaffected and stays Accepted; only the
 UI-rendering consequence built on top of it changes. Per-persona rendering can be revisited once roles

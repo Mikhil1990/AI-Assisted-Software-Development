@@ -16,7 +16,7 @@ require it, stop and say so.
 |---|---|---|
 | A1 | Query the graph before reading files — `search_graph(limit=…)`, `get_code_snippet`, `trace_path` | Precision and cost; `agent_core/cli.py` whole is ~7.5k tokens |
 | A2 | Read the doc slab that governs a file before editing it | `/tech-change` is **docs → code → docs**, never code first |
-| A3 | Close a code change with a dated entry in the right `docs/status/` file | The ledger is how "what's true today" stays true |
+| A3 | Close a code change with **exactly one** dated entry in the right `docs/status/` file — the implementation log **or** the stream ledger, never both, and no `direction-wedge.md` line unless direction changed | The ledger is how "what's true today" stays true; three copies of one sitting is how doc churn outran code churn 1.6:1 ([ADR 0066](../../decisions/0066-close-the-loop-writes-one-diary-and-one-current-truth-home.md)) |
 | A4 | Treat the `docs_sync` PostToolUse hook's section list as the reconcile set | It is derived from `.agent-docs-bridge.db`, not a guess |
 | A5 | Extend an existing module before creating a file | [01-simplicity-guardrails](../01-simplicity-guardrails.md); a tiny feature that creates >5 files is a smell |
 | A6 | Type against the `LLMClient` protocol (`agent_core/models/client.py`) | Provider choice must remain config-only ([ADR 0005](../../decisions/0005-llmclient-protocol-as-model-agnostic-seam.md)) |
@@ -25,7 +25,7 @@ require it, stop and say so.
 | A9 | Keep `agent-cli context`, `plan-context`, `apply-patch` no-LLM and no-network | The plugin skills' whole design rests on this |
 | A10 | Run `uv sync --extra dev --extra monitoring && uv run pytest` and report the real result | External signal beats self-report (`coding-tool-prompt.md` §4) |
 | A11 | Validate the plugin after touching it: `claude plugin validate --strict claude_plugin` | 0.4.0 currently passes; keep it passing |
-| A12 | Match local convention — pydantic models for payloads, `cmd_*` + `add_parser` for CLI, one `SKILL.md` per skill | [05-repo-fit](../05-repo-fit.md) |
+| A12 | Match local convention — pydantic models for payloads, `cmd_*` + `add_parser` for CLI, one `SKILL.md` per skill | [05-repo-fit](../../archive/constitution/05-repo-fit.md) |
 | A13 | Resolve secrets through `agent_core/secrets.py::SecretResolver` | One resolver spans env / AWS / GCP / Azure |
 | A14 | Keep a human approval between an agent-authored patch and the repo | [ADR 0001](../../decisions/0001-dashboard-first-hitl-with-pr-sync.md), [0012](../../decisions/0012-hosted-webhook-path-gets-a-dashboard-hitl-gate.md) |
 | A15 | State assumptions explicitly in specs and reports rather than silently choosing | Fewer assumptions → less implementation drift |
@@ -63,10 +63,10 @@ require it, stop and say so.
 | N6 | Let a SQL failure break the JSONL write | JSONL is the source of truth ([ADR 0009](../../decisions/0009-jsonl-as-source-of-truth-audit-log.md)) |
 | N7 | Execute target-repo test commands outside `agent_core/sandbox.py` | Untrusted code |
 | N8 | Auto-merge, auto-push, or self-approve an agent-authored patch; bypass the pre-apply HITL gate | The product promise. Rejection pushes back to the PR as a blocker ([ADR 0013](../../decisions/0013-rejection-pushes-back-to-the-pr-as-a-blocker.md)) |
-| N9 | Introduce a new service, datastore, queue, cache, broker, workflow engine, or framework without justification + ADR | [01-simplicity-guardrails](../01-simplicity-guardrails.md), [02-technology-decision-constitution](../02-technology-decision-constitution.md) |
+| N9 | Introduce a new service, datastore, queue, cache, broker, workflow engine, or framework without justification + ADR | [01-simplicity-guardrails](../01-simplicity-guardrails.md), [02-technology-decision-constitution](../../archive/constitution/02-technology-decision-constitution.md) |
 | N10 | Create a parallel implementation of something that exists (a second HTTP client, a second graph engine, a second history log) | Anti-greenfield rule; graphify was deleted for exactly this ([ADR 0010](../../decisions/0010-codebase-memory-mcp-replaces-graphify-as-map-generator.md)) |
 | N11 | Add speculative abstraction, DTO layers, or helper indirection without a second caller | Complexity heuristics |
-| N12 | Rewrite or re-order history in `docs/status/*`, or re-argue a decision there | Dated append-only ledgers; decisions live in `decisions/` |
+| N12 | Rewrite or re-order **entries** in `docs/status/*`, or re-argue a decision there | Dated append-only ledgers; decisions live in `decisions/`. Narrowed by [ADR 0066](../../decisions/0066-close-the-loop-writes-one-diary-and-one-current-truth-home.md): this protects dated *entries*, not superseded tables frozen inside an otherwise-live document — delete those, git holds the history |
 | N13 | Edit an existing ADR's decision | ADRs are append-only; supersede with a new one |
 | N14 | Edit the core constitution files (`../00`–`../99`, `../coding-tool-prompt.md`) unless explicitly asked | They are the framework, not the product |
 | N15 | Write `vision/` content as though it were built, or claim ⬜/⚠️ work as ✅ | Status legend is load-bearing |

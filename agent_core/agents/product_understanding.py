@@ -61,7 +61,7 @@ def _load_synced_docs(docs_dir: Path, repo_root: Optional[Path] = None, relevant
     """List docs synced via `agent-cli sync-docs` (Confluence/Notion -> local markdown),
     with title/source/url per doc.
 
-    Relevance filtering (Phase C, docs/roadmap/implementation-plan.md § Docs<->Code Bridge
+    Relevance filtering (Phase C, docs/archive/roadmap/implementation-plan.md § Docs<->Code Bridge
     Index): if the Docs<->Code Bridge Index has been built for this repo
     (`agent-cli index-docs`), only return docs the bridge actually links to
     `relevant_files` — closing the "unfiltered by relevance" gap this field originally

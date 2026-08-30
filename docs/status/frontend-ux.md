@@ -17,3 +17,10 @@ locally.
 ### Stream opened (2026-08-27)
 Created alongside the §10 session model. No open items yet — see
 [backlog.md](backlog.md).
+
+### 2026-08-31 — Agents page first-load (SDK import deferred)
+The SPA was not the unique cost: Activity is eager, Agents is lazy like Approvals/Settings.
+The first-visit stall was `GET /api/agents` importing `claude_agent_sdk` through
+`AgentSDKConfig`. Fixed in `agent_core/models/agent_sdk_client.py` (import moved into
+`_call_async`). Status: [backend-ui.md](backend-ui.md). No `Agents.tsx` / `App.tsx` change.
+Stayed off `api.py` so it does not collide with unit D2 (correspondence edges).

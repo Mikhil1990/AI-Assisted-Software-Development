@@ -829,8 +829,91 @@ def cmd_impact_pr(args: argparse.Namespace) -> int:
         github_app_private_key=os.environ.get("GITHUB_APP_PRIVATE_KEY", ""),
         history_engine=AgentHistoryEngine(),
     )
+
+    # Unit R11 / ADR 0064: the pipeline stopped short of the PR — open the `pr_review`
+    # gate here (cli.py already owns the monitoring-DB dependency for this flow).
+    if result.get("status") == "queued_for_review":
+        d = result["details"]
+        pr_url = f"https://github.com/{d['repo_full_name']}/pull/{d['pr']}"
+        payload = json.dumps(
+            {
+                "repo_full_name": d["repo_full_name"],
+                "pr_number": d["pr"],
+                "tenant_id": d["tenant_id"],
+                "action": d["action"],
+                "run_id": d["run_id"],
+                "report": result["report"],
+            }
+        )
+        conn = monitoring_db.get_connection()
+        try:
+            approval_id = monitoring_db.create_pr_review_approval(
+                conn, d["run_id"], pr_url, payload
+            )
+        finally:
+            conn.close()
+        try:
+            from agent_monitoring.notifications import notify_approval_created
+
+            notify_approval_created("pr_review", d["run_id"], detail=f"Approval ID: {approval_id}")
+        except Exception:
+            pass
+        result["details"]["approval_id"] = approval_id
+
     print(json.dumps(result))
-    return 0 if result.get("status") in ("success", "ignored") else 1
+    return 0 if result.get("status") in ("success", "ignored", "queued_for_review") else 1
+
+
+def cmd_impact_pr_publish(args: argparse.Namespace) -> int:
+    """Unit R11 / ADR 0064: post the one sticky PR comment once a human has resolved the
+    `pr_review` gate. Enqueued as the `impact-pr-publish` action by
+    `agent_monitoring/api.py`'s approve/reject handlers — never an operator command. The
+    GitHub App token exchange happens here, in the worker, not the API request path
+    (ADR 0059)."""
+    from agent_core.pipeline import run_model_b_pr_publish
+    from agent_core.tenant_registry import TenantRegistry
+
+    conn = monitoring_db.get_connection()
+    try:
+        approval = monitoring_db.get_approval(conn, args.tenant_id, args.approval_id)
+    finally:
+        conn.close()
+    if not approval:
+        print(
+            f"Error: no approval '{args.approval_id}' for tenant '{args.tenant_id}'",
+            file=sys.stderr,
+        )
+        return 1
+    if approval.get("type") != "pr_review":
+        print(
+            f"Error: approval '{args.approval_id}' is type '{approval.get('type')}', not pr_review",
+            file=sys.stderr,
+        )
+        return 1
+
+    try:
+        payload = json.loads(approval.get("patch_data") or "{}")
+    except json.JSONDecodeError as exc:
+        print(f"Error: pr_review payload is not valid JSON: {exc}", file=sys.stderr)
+        return 1
+
+    tenant_config = TenantRegistry().lookup_by_tenant_id(args.tenant_id)
+    if not tenant_config:
+        print(f"Error: no tenant found for tenant-id '{args.tenant_id}'", file=sys.stderr)
+        return 1
+
+    result = run_model_b_pr_publish(
+        tenant_config,
+        repo_full_name=payload["repo_full_name"],
+        pr_number=payload["pr_number"],
+        decision=args.decision,
+        report=payload.get("report", ""),
+        reason=approval.get("reason"),
+        github_app_id=os.environ.get("GITHUB_APP_ID", ""),
+        github_app_private_key=os.environ.get("GITHUB_APP_PRIVATE_KEY", ""),
+    )
+    print(json.dumps(result))
+    return 0
 
 
 def _format_audit_delta(findings: List[dict], previous: object) -> str:
@@ -3569,6 +3652,20 @@ def main() -> int:
         "--initiated-by", help="Actor who started this run (set by the job orchestrator)"
     )
     impact_pr_parser.set_defaults(func=cmd_impact_pr)
+
+    impact_pr_publish_parser = subparsers.add_parser(
+        "impact-pr-publish",
+        help="Post the sticky PR comment after a human resolves a pr_review gate (worker-facing, unit R11 / ADR 0064)",
+    )
+    impact_pr_publish_parser.add_argument("--approval-id", required=True, help="The pr_review approvals row id")
+    impact_pr_publish_parser.add_argument(
+        "--decision", required=True, choices=["approve", "reject"], help="The human decision to reflect on the PR"
+    )
+    impact_pr_publish_parser.add_argument("--tenant-id", required=True, help="Model B tenant registry tenant_id")
+    impact_pr_publish_parser.add_argument(
+        "--initiated-by", help="Actor who started this run (set by the job orchestrator)"
+    )
+    impact_pr_publish_parser.set_defaults(func=cmd_impact_pr_publish)
 
     audit_parser = subparsers.add_parser(
         "audit", help="Compliance & Architecture Audit: deterministic keystone pass + LLM narration (Phase 4 spec 01)"

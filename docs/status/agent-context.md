@@ -5,35 +5,36 @@
 
 ### Entry index — newest first
 
-25 entries, 771 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+26 entries, 849 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-08-30 | [D3 (phase-d/12) built — staleness propagation; the document layer's headline capability is close](#2026-08-30-d3-phase-d12-built-staleness-propagation-the-document-layers-headline-capability-is-closed) | 788–809 |
-| 2026-08-30 | [D2 (phase-d/11) built — stored bidirectional section↔code correspondence edges](#2026-08-30-d2-phase-d11-built-stored-bidirectional-sectioncode-correspondence-edges) | 769–787 |
-| 2026-08-30 | [Units D2 + D3 Mode A: correspondence edges + staleness propagation specified](#2026-08-30-units-d2-d3-mode-a-correspondence-edges-staleness-propagation-specified) | 727–768 |
-| 2026-08-30 | [unit P5 (`phase-d/09`) complete: session context memory gets its trigger (Mode B, `tasks/03`)](#2026-08-30-unit-p5-phase-d09-complete-session-context-memory-gets-its-trigger-mode-b-tasks03) | 702–726 |
-| 2026-08-30 | [(second pass) — indexed every dated ledger; corrected an overstated claim](#2026-08-30-second-pass-indexed-every-dated-ledger-corrected-an-overstated-claim) | 666–701 |
-| 2026-08-30 | [documentation de-duplication: one source for build status, indexed ledgers](#2026-08-30-documentation-de-duplication-one-source-for-build-status-indexed-ledgers) | 612–665 |
-| 2026-08-29 | [phase-d/10 (unit D1) `tasks/02` — Mode B — **D1 COMPLETE**](#2026-08-29-phase-d10-unit-d1-tasks02-mode-b-d1-complete) | 586–611 |
-| 2026-08-29 | [Unit P5 (`phase-d/09`) Mode A: the session machinery gets its trigger (ADR 0049)](#2026-08-29-unit-p5-phase-d09-mode-a-the-session-machinery-gets-its-trigger-adr-0049decisions0049-session-context-memory-binds-to-the-feature-dossier-with-a-two-stage-digestmd) | 540–585 |
-| 2026-08-29 | [phase-d/10 (unit D1) `tasks/01` step 6a built (onboarding derives 01/03/12)](#2026-08-29-phase-d10-unit-d1-tasks01-step-6a-built-onboarding-derives-010312) | 520–539 |
-| 2026-08-29 | [Correction: phase-d/09 (unit P5) is built, not Mode A](#2026-08-29-correction-phase-d09-unit-p5-is-built-not-mode-a) | 508–519 |
-| 2026-08-29 | [unit D1 (`phase-d/10`) `tasks/03` built (Mode B) — the BaselineDeriver + input-gate](#2026-08-29-unit-d1-phase-d10-tasks03-built-mode-b-the-baselinederiver-input-gate) | 484–507 |
-| 2026-08-29 | [unit D1 (`phase-d/10`) step-6 decision closed (Mode A) — ADR 0048](#2026-08-29-unit-d1-phase-d10-step-6-decision-closed-mode-a-adr-0048decisions0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtimemd) | 458–483 |
-| 2026-08-29 | [phase-b/11 `tasks/03` built (unit P6, Mode B) — surfaces; **unit P6 complete**](#2026-08-29-phase-b11-tasks03-built-unit-p6-mode-b-surfaces-unit-p6-complete) | 434–457 |
-| 2026-08-29 | [phase-b/11 `tasks/02` built (unit P6, Mode B) — capture at the engines](#2026-08-29-phase-b11-tasks02-built-unit-p6-mode-b-capture-at-the-engines) | 401–433 |
-| 2026-08-29 | [phase-b/11 `tasks/01` built (unit P6, Mode B) — schema + record plumbing](#2026-08-29-phase-b11-tasks01-built-unit-p6-mode-b-schema-record-plumbing) | 373–400 |
-| 2026-08-29 | [phase-b/14 `tasks/01` built (unit S2, Mode B)](#2026-08-29-phase-b14-tasks01-built-unit-s2-mode-b) | 326–372 |
-| 2026-08-29 | [Unit S2 decisions closed — Mode A session](#2026-08-29-unit-s2-decisions-closed-mode-a-session) | 294–325 |
-| 2026-08-29 | [Unit D1 (phase-d/10) decisions closed — Mode A session](#2026-08-29-unit-d1-phase-d10-decisions-closed-mode-a-session) | 262–293 |
-| 2026-08-29 | [Unit P6 (phase-b/11) decisions closed — Mode A session](#2026-08-29-unit-p6-phase-b11-decisions-closed-mode-a-session) | 221–261 |
-| 2026-08-29 | [phase-b/13 task 03: native skills wired to report; spec built](#2026-08-29-phase-b13-task-03-native-skills-wired-to-report-spec-built) | 169–220 |
-| 2026-08-29 | [phase-b/13 task 02 (P2): `agent-cli report-run` + fail-open spool built (Mode B)](#2026-08-29-phase-b13-task-02-p2-agent-cli-report-run-fail-open-spool-built-mode-b) | 150–168 |
-| 2026-08-29 | [phase-b/13 task 01 (P2): `POST /api/runs` built (Mode B)](#2026-08-29-phase-b13-task-01-p2-post-apiruns-built-mode-b) | 138–149 |
-| 2026-08-29 | [Unit P2 (native skill runs reach run history): Mode A complete](#2026-08-29-unit-p2-native-skill-runs-reach-run-history-mode-a-complete) | 107–137 |
-| 2026-08-28 | [Phase re-cut for separability — the unit catalog ()](#phase-re-cut-for-separability-the-unit-catalog-2026-08-28) | 60–106 |
-| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 56–59 |
+| 2026-08-31 | [Doc churn cut at the source: ADR 0066, the archive, and one routing table](#2026-08-31-doc-churn-cut-at-the-source-adr-0066-the-archive-and-one-routing-table) | 812–888 |
+| 2026-08-30 | [D3 (phase-d/12) built — staleness propagation; the document layer's headline capability is close](#2026-08-30-d3-phase-d12-built-staleness-propagation-the-document-layers-headline-capability-is-closed) | 789–811 |
+| 2026-08-30 | [D2 (phase-d/11) built — stored bidirectional section↔code correspondence edges](#2026-08-30-d2-phase-d11-built-stored-bidirectional-sectioncode-correspondence-edges) | 770–788 |
+| 2026-08-30 | [Units D2 + D3 Mode A: correspondence edges + staleness propagation specified](#2026-08-30-units-d2-d3-mode-a-correspondence-edges-staleness-propagation-specified) | 728–769 |
+| 2026-08-30 | [unit P5 (`phase-d/09`) complete: session context memory gets its trigger (Mode B, `tasks/03`)](#2026-08-30-unit-p5-phase-d09-complete-session-context-memory-gets-its-trigger-mode-b-tasks03) | 703–727 |
+| 2026-08-30 | [(second pass) — indexed every dated ledger; corrected an overstated claim](#2026-08-30-second-pass-indexed-every-dated-ledger-corrected-an-overstated-claim) | 667–702 |
+| 2026-08-30 | [documentation de-duplication: one source for build status, indexed ledgers](#2026-08-30-documentation-de-duplication-one-source-for-build-status-indexed-ledgers) | 613–666 |
+| 2026-08-29 | [phase-d/10 (unit D1) `tasks/02` — Mode B — **D1 COMPLETE**](#2026-08-29-phase-d10-unit-d1-tasks02-mode-b-d1-complete) | 587–612 |
+| 2026-08-29 | [Unit P5 (`phase-d/09`) Mode A: the session machinery gets its trigger (ADR 0049)](#2026-08-29-unit-p5-phase-d09-mode-a-the-session-machinery-gets-its-trigger-adr-0049decisions0049-session-context-memory-binds-to-the-feature-dossier-with-a-two-stage-digestmd) | 541–586 |
+| 2026-08-29 | [phase-d/10 (unit D1) `tasks/01` step 6a built (onboarding derives 01/03/12)](#2026-08-29-phase-d10-unit-d1-tasks01-step-6a-built-onboarding-derives-010312) | 521–540 |
+| 2026-08-29 | [Correction: phase-d/09 (unit P5) is built, not Mode A](#2026-08-29-correction-phase-d09-unit-p5-is-built-not-mode-a) | 509–520 |
+| 2026-08-29 | [unit D1 (`phase-d/10`) `tasks/03` built (Mode B) — the BaselineDeriver + input-gate](#2026-08-29-unit-d1-phase-d10-tasks03-built-mode-b-the-baselinederiver-input-gate) | 485–508 |
+| 2026-08-29 | [unit D1 (`phase-d/10`) step-6 decision closed (Mode A) — ADR 0048](#2026-08-29-unit-d1-phase-d10-step-6-decision-closed-mode-a-adr-0048decisions0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtimemd) | 459–484 |
+| 2026-08-29 | [phase-b/11 `tasks/03` built (unit P6, Mode B) — surfaces; **unit P6 complete**](#2026-08-29-phase-b11-tasks03-built-unit-p6-mode-b-surfaces-unit-p6-complete) | 435–458 |
+| 2026-08-29 | [phase-b/11 `tasks/02` built (unit P6, Mode B) — capture at the engines](#2026-08-29-phase-b11-tasks02-built-unit-p6-mode-b-capture-at-the-engines) | 402–434 |
+| 2026-08-29 | [phase-b/11 `tasks/01` built (unit P6, Mode B) — schema + record plumbing](#2026-08-29-phase-b11-tasks01-built-unit-p6-mode-b-schema-record-plumbing) | 374–401 |
+| 2026-08-29 | [phase-b/14 `tasks/01` built (unit S2, Mode B)](#2026-08-29-phase-b14-tasks01-built-unit-s2-mode-b) | 327–373 |
+| 2026-08-29 | [Unit S2 decisions closed — Mode A session](#2026-08-29-unit-s2-decisions-closed-mode-a-session) | 295–326 |
+| 2026-08-29 | [Unit D1 (phase-d/10) decisions closed — Mode A session](#2026-08-29-unit-d1-phase-d10-decisions-closed-mode-a-session) | 263–294 |
+| 2026-08-29 | [Unit P6 (phase-b/11) decisions closed — Mode A session](#2026-08-29-unit-p6-phase-b11-decisions-closed-mode-a-session) | 222–262 |
+| 2026-08-29 | [phase-b/13 task 03: native skills wired to report; spec built](#2026-08-29-phase-b13-task-03-native-skills-wired-to-report-spec-built) | 170–221 |
+| 2026-08-29 | [phase-b/13 task 02 (P2): `agent-cli report-run` + fail-open spool built (Mode B)](#2026-08-29-phase-b13-task-02-p2-agent-cli-report-run-fail-open-spool-built-mode-b) | 151–169 |
+| 2026-08-29 | [phase-b/13 task 01 (P2): `POST /api/runs` built (Mode B)](#2026-08-29-phase-b13-task-01-p2-post-apiruns-built-mode-b) | 139–150 |
+| 2026-08-29 | [Unit P2 (native skill runs reach run history): Mode A complete](#2026-08-29-unit-p2-native-skill-runs-reach-run-history-mode-a-complete) | 108–138 |
+| 2026-08-28 | [Phase re-cut for separability — the unit catalog ()](#phase-re-cut-for-separability-the-unit-catalog-2026-08-28) | 61–107 |
+| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 57–60 |
 
 <!-- END GENERATED: log-index -->
 
@@ -807,3 +808,81 @@ backend-neutral; the `patch_data LIKE` matcher assumes `json.dumps` default sepa
 propagation with a delta back to the accountable persona, end to end. Next `agent-context` work is
 **D4** (whole-baseline release snapshots) or **D5** (greenfield vision section), both **Mode A**.
 Next session inherits pytest baseline **272**.
+
+### 2026-08-31 — Doc churn cut at the source: ADR 0066, the archive, and one routing table
+
+**Lane:** docs (`/product-change`), plus two code edits under `scripts/` and `agent_core/context/`.
+**Trigger:** the user observed that implement sessions produce more doc diff than code diff, and
+brought an external review of `docs/`. The premise measured out: over the 30 commits ending at
+`e360cbb`, **27,392 doc lines changed against 16,829 code lines (1.6:1)**. The cause was not specs —
+it was the close-the-loop *write set*.
+
+**Decision recorded:** [ADR 0066](../decisions/0066-close-the-loop-writes-one-diary-and-one-current-truth-home.md)
+— one diary entry and one authored home for current truth. Amends 0004/0051, narrows guardrails
+A3 and N12. Three of the external review's recommendations were **rejected** in it, with reasons:
+deleting (rather than archiving) the superseded constitution files, archiving the built-phase
+implementation logs, and merging `map/03` into `architecture/06`.
+
+**What changed**
+
+1. **Write set cut.** `CLAUDE.md` §9 + §10, `.claude/skills/tech-change/SKILL.md`,
+   `.claude/skills/product-change/SKILL.md`, `90-spec-synthesizer.md` (new *Task files — the Close
+   the loop step* section) and the one open task file that mandated a third diary
+   (`phase-b/12 tasks/03`) now all say: one diary, no wedge line for a build event, never hand-edit
+   a generated block. `phase-b/28 tasks/02` was **left alone** — it carries a `Result (2026-08-31)`
+   block, so editing its steps would falsify an executed record.
+2. **ADR index generated.** `scripts/spec_status_rollup.py` grew `render_adrs`, `BEGIN/END
+   GENERATED: adr-index`, and a second stamp. `architecture/09`'s hand table (39 rows, topping out
+   at 0050, while 66 ADRs existed) is now rendered from each ADR's own heading and `**Status:**`
+   line. Its authored "How these group" prose was kept. ADR **0016**'s own Status line was updated
+   to record the supersession that previously existed *only* in the hand table.
+3. **`not-built.md`** lost its frozen "Superseded table (2026-08-27)" (29 lines); "Open gaps" is now
+   its one authored section beside the generated block.
+4. **`docs/archive/`** created with a README stating sessions never load it: `arc42-template-EN.md`
+   (0 inbound refs), `10-backend`/`20-api`/`30-data`/`40-infra`, `02-technology-decision-constitution`,
+   `05-repo-fit`, `product/dashboard-spec.md`, and `roadmap/implementation-plan.md` + the ten
+   `phase-*.md` files. `unit-catalog.md` stays live.
+5. **One routing table.** `CLAUDE.md` §6 is the single authored copy, with the unique rows from the
+   other two merged in. `docs/README.md` §*By question* and `knowledge-architecture.md` §4 are now
+   pointers.
+
+**Two defects found and fixed on the way (both pre-existing, exposed by the move)**
+
+- **55 broken markdown links across `docs/`** — 39 already broken at `HEAD`, the rest in untracked
+  files from earlier sessions. Only one was introduced by this session. All but three are fixed
+  (42 by depth, 11 by resolving renamed targets such as `0007-storage-is-a-single-module-…` →
+  `0007-storage-backend-router.md`). The three remaining are deliberate placeholders (`url`,
+  `NNNN-slug.md`) and the archived vendor template's missing logo.
+- **The docs↔code bridge never pruned deleted docs.** `build_index` only replaced rows per-doc, so
+  30 stale `doc_path`s (378 → 343) survived indefinitely and the `docs_sync` hook could name a file
+  that no longer existed. Added a prune pass plus `EXCLUDED_DOC_DIRS = ("archive",)`;
+  `build_index` now returns `docs_pruned`.
+
+**Verified**
+
+| Signal | Result |
+|---|---|
+| `uv run pytest` | **308 passed**, 1 warning (unchanged by this work; no tests added, K7) |
+| `spec_status_rollup.py --check` | exit 0 — "spec status consistent across 69 specs" |
+| ADR index rows | 66, every link resolves (checked programmatically) |
+| Repo-wide markdown link check | 3 remaining, all intentional placeholders |
+| Bridge index | 343 doc paths, **0** stale, **0** under `docs/archive/` |
+
+**Files touched:** `docs/decisions/0066-*.md` (new), `docs/archive/**` (new + 18 moved),
+`CLAUDE.md` §6/§9/§10, `docs/README.md`, `docs/constitution/product/knowledge-architecture.md`,
+`guardrails.md` (A3, N12), `90-spec-synthesizer.md`, `.claude/skills/{tech-change,product-change}/SKILL.md`,
+`docs/architecture/09-architecture-decisions.md`, `docs/status/not-built.md`,
+`docs/constitution/product/map/03-runtime-flows.md` (R8, R8b),
+`scripts/spec_status_rollup.py`, `agent_core/context/docs_bridge.py`, plus 32 files whose links were
+repointed.
+
+**Not verified / left open**
+
+- The saving is projected, not yet measured — the next Mode B close-the-loop is the first real test
+  of whether one diary actually holds.
+- `docs/constitution/specs/phase-0/*` still cite the archived domain questionnaires by name (in
+  backticks, not links). Left intact deliberately: they are append-only review baselines.
+- Nothing committed (K8).
+
+**Next session starts** by using the new rule for real: pick up P7 `phase-1/08 tasks/02`
+(baseline 308) and close it with **one** ledger entry.

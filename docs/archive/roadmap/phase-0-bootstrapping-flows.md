@@ -1,11 +1,11 @@
 > Part of [roadmap/](implementation-plan.md). **Moved here from `docs/vision/` on 2026-08-27** — it
 > describes a build phase's concrete flows, which is roadmap material, not "where the product ends up"
-> ([ADR 0004](../decisions/0004-docs-layered-by-volatility-and-audience.md)). Content unchanged;
+> ([ADR 0004](../../decisions/0004-docs-layered-by-volatility-and-audience.md)). Content unchanged;
 > section numbers (§1, §3) are preserved because phase-0 specs cite them.
 
 # Phase 0: PR Review + Repository Deployment
 
-> **Status: legacy reference path, still runnable.** This CLI flow (`agent-cli`) is the current implementation of Product Understanding + Change Impact Analysis and stays useful as-is. But it is not the distribution target — the near-term direction packages these agents (plus Incident Learning and Code Correction) as a **Claude Code skill** on the **Claude Agent SDK**, not as a standalone CLI + GitHub Action/Azure Function. See [status/current-implementation.md § Direction](../status/current-implementation.md#direction-claude-code-ecosystem-wedge-current-priority). Reuse the agent logic and pipeline described below; don't extend the CLI/Actions/Functions distribution surface further.
+> **Status: legacy reference path, still runnable.** This CLI flow (`agent-cli`) is the current implementation of Product Understanding + Change Impact Analysis and stays useful as-is. But it is not the distribution target — the near-term direction packages these agents (plus Incident Learning and Code Correction) as a **Claude Code skill** on the **Claude Agent SDK**, not as a standalone CLI + GitHub Action/Azure Function. See [status/current-implementation.md § Direction](../../status/current-implementation.md#direction-claude-code-ecosystem-wedge-current-priority). Reuse the agent logic and pipeline described below; don't extend the CLI/Actions/Functions distribution surface further.
 
 Phase 0 delivers **Case 1 (Skeptical eng lead)** with two distinct entry points:
 

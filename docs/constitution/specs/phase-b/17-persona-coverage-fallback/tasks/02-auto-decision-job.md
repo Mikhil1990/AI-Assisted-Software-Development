@@ -9,9 +9,9 @@
 
 1. **Read** the spec plan's **§ Review Notes 1–4, 11, 12**, **§ Verified Decisions VD4, VD5**, and
    **§ Implementation Plan steps 8–13**. Read
-   [ADR 0053](../../../../decisions/0053-persona-auto-coverage-is-a-standing-admin-delegation-attributed-to-the-admin.md)
-   §4, §5 and [ADR 0038](../../../../decisions/0038-persona-coverage-falls-back-to-paid-consultant-then-admin-enabled-auto.md)
-   §2. Read [ADR 0005](../../../../decisions/0005-llmclient-protocol-as-model-agnostic-seam.md).
+   [ADR 0053](../../../../../decisions/0053-persona-auto-coverage-is-a-standing-admin-delegation-attributed-to-the-admin.md)
+   §4, §5 and [ADR 0038](../../../../../decisions/0038-persona-coverage-falls-back-to-paid-consultant-then-admin-enabled-auto.md)
+   §2. Read [ADR 0005](../../../../../decisions/0005-llmclient-protocol-as-model-agnostic-seam.md).
 2. **Record the test baseline** (`uv run pytest`) and confirm task 01 landed clean at/above it.
 3. **This is a closed-decision task.** The job resolves through `approve_approval` /
    `reject_approval` — **not** `db.resolve_approval` directly (VD4, Review Note 4). It is
@@ -133,7 +133,7 @@ def _auto_persona_recommendation(dossier, approval, persona, model_ref):
 - `_gate_context`: for `feature_scope` → section 01; `feature_spec` → sections 01 + 03;
   `test_coverage` → section 10. Pull the text from the dossier's baseline / `sections_json` the same
   way the SPA renders it. Keep it bounded (`truncate_diff` is the existing clamp helper).
-- The prompt states the persona's remit (from [personas.md](../../../../product/personas.md)) and asks
+- The prompt states the persona's remit (from [personas.md](../../../../../product/personas.md)) and asks
   for a clear `APPROVE` / `REJECT` plus a short rationale. An unparseable or hedged response **raises**
   — fail-closed, not "default to approve".
 - Register `auto_persona_decision` as an agent key in `cli_config.py` if per-agent model overrides

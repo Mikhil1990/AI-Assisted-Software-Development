@@ -23,25 +23,26 @@
 
 ### Entry index — newest first
 
-11 entries, 477 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+12 entries, 486 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-08-29 | native skill runs now reach run history (phase-b/13, unit P2 complete). | 489–501 |
-| 2026-08-29 | `app.vyomgrid.com` cut over to Auth0 (phase-b/12 task 03, P1 complete). | 481–488 |
-| 2026-08-29 | `local` auth mode deleted (phase-b/12 task 01). | 467–480 |
-| 2026-08-26 | (later session) — hosted dashboard deployed to `app.vyomgrid.com`. | 285–466 |
-| 2026-08-26 | (later session) — `GET /healthz` added for deploy-platform health probes. | 279–284 |
-| 2026-08-26 | (later session) — brand mark swapped to a geometric V. | 272–278 |
-| 2026-08-26 | [`agent-cli serve` lock must cover connect, not only Alembic ()](#agent-cli-serve-lock-must-cover-connect-not-only-alembic-2026-08-26) | 226–271 |
-| 2026-08-26 | [`agent-cli serve` boot race fixed ()](#agent-cli-serve-boot-race-fixed-2026-08-26) | 209–225 |
-| 2026-08-24 | onboarding checklist built (phase-d/06 task 01, complete). | 143–208 |
-| 2026-08-23 | auth boundary built (phase-d/01 task 02). | 100–142 |
-| 2026-08-16 | React/Vite SPA frontend — ✅ built. | 85–99 |
+| 2026-08-31 | first Agents-page load no longer imports the Claude Agent SDK. | 504–511 |
+| 2026-08-29 | native skill runs now reach run history (phase-b/13, unit P2 complete). | 490–503 |
+| 2026-08-29 | `app.vyomgrid.com` cut over to Auth0 (phase-b/12 task 03, P1 complete). | 482–489 |
+| 2026-08-29 | `local` auth mode deleted (phase-b/12 task 01). | 468–481 |
+| 2026-08-26 | (later session) — hosted dashboard deployed to `app.vyomgrid.com`. | 286–467 |
+| 2026-08-26 | (later session) — `GET /healthz` added for deploy-platform health probes. | 280–285 |
+| 2026-08-26 | (later session) — brand mark swapped to a geometric V. | 273–279 |
+| 2026-08-26 | [`agent-cli serve` lock must cover connect, not only Alembic ()](#agent-cli-serve-lock-must-cover-connect-not-only-alembic-2026-08-26) | 227–272 |
+| 2026-08-26 | [`agent-cli serve` boot race fixed ()](#agent-cli-serve-boot-race-fixed-2026-08-26) | 210–226 |
+| 2026-08-24 | onboarding checklist built (phase-d/06 task 01, complete). | 144–209 |
+| 2026-08-23 | auth boundary built (phase-d/01 task 02). | 101–143 |
+| 2026-08-16 | React/Vite SPA frontend — ✅ built. | 86–100 |
 
 <!-- END GENERATED: log-index -->
 
-[roadmap/implementation-plan.md § Phase B](../roadmap/implementation-plan.md#phase-b-agent-monitoring--human-platform-backendui) v1
+[roadmap/implementation-plan.md § Phase B](../archive/roadmap/implementation-plan.md#phase-b-agent-monitoring--human-platform-backendui) v1
 is code-complete: `agent-cli` local commands now record run history and a Code Correction
 PR now lands in a real approval inbox instead of only an ordinary GitHub PR notification.
 The multi-tenant/RBAC/orchestrator parts of the full specs stay deferred (Phase B v2+).
@@ -76,7 +77,7 @@ The multi-tenant/RBAC/orchestrator parts of the full specs stay deferred (Phase 
 - **Pre-apply HITL gate — ✅ built 2026-08-11:** `agent-cli correct --require-patch-approval`
   pauses `CodeCorrectionAgent` after patch generation, before it ever touches the repo —
   a `code_correction_patch` approval must be resolved via the API/UI before apply/test/push/PR
-  runs. See [roadmap/implementation-plan.md § Phase B](../roadmap/implementation-plan.md#phase-b-agent-monitoring--human-platform-backendui)
+  runs. See [roadmap/implementation-plan.md § Phase B](../archive/roadmap/implementation-plan.md#phase-b-agent-monitoring--human-platform-backendui)
   for the full mechanism.
 
 Still not built: RBAC/multi-user, notification routing (Slack/Teams/email), SLA tracking,
@@ -93,7 +94,7 @@ as the concrete remaining gap). Mounted at `/app` alongside the untouched v1 Jin
 — both serve off the same `/api/*` endpoints, so nothing that worked before changed behavior.
 Full write-up, what got mounted where and why, and explicitly-excluded patterns (prompt
 playground, LLM-judge scoring, drag-and-drop graph editor) in
-[roadmap/implementation-plan.md § Phase B v1.5](../roadmap/implementation-plan.md#v15--reactvite-spa-frontend--built-2026-08-16).
+[roadmap/implementation-plan.md § Phase B v1.5](../archive/roadmap/implementation-plan.md#v15--reactvite-spa-frontend--built-2026-08-16).
 
 Full specs for what these would eventually become: [agent-human-platform.md](../vision/components/agent-human-platform.md), [agent-monitoring-platform.md](../vision/components/agent-monitoring-platform.md).
 
@@ -499,3 +500,12 @@ step; plugin `0.4.0` → `0.5.0`. A native run appears in `GET /api/runs` with
 minted PAT. Cost/token/prompt-version capture for native runs stays deferred to phase-b/11 / P6. Test
 count unchanged (126; no `agent_monitoring` test-suite change — K7). Detail:
 [phase-b-implementation-log.md](phase-b-implementation-log.md).
+
+**2026-08-31 — first Agents-page load no longer imports the Claude Agent SDK.** `GET /api/agents`
+builds each card via `get_agent_registry` → `cli_config.load_config` → `AgentSDKConfig`. The SDK
+import lived at the top of `agent_core/models/agent_sdk_client.py`, so the first visit paid for
+`claude_agent_sdk` even though the list only needs provider/model. That import now lives inside
+`ClaudeAgentSDKClient._call_async` — same pattern as the cloud-SDK adapters in `map/02`. `call()`
+behaviour is unchanged (ADR 0005 seam untouched). No SPA, route, or registry change. Docs-sync
+slabs on this file (constraints I6, building-block listing, product-rules layout, phase-b/11 task
+text) still describe the client correctly; only `map/02` gained the lazy-import edge.

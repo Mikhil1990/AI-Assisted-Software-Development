@@ -8,7 +8,7 @@
 ## ⚠️ Before you start
 
 1. **Read** the spec plan's **§ Review Notes 1, 4, 5** and **§ Verified Decisions VD3, VD4,
-   VD6**. Read [ADR 0056](../../../../decisions/0056-onboarding-is-job-a-only-the-deploy-demo-scaffolding-is-retired.md)
+   VD6**. Read [ADR 0056](../../../../../decisions/0056-onboarding-is-job-a-only-the-deploy-demo-scaffolding-is-retired.md)
    §4 and the four-shapes table.
 2. **This is documentation reconciliation — no logic change.** `uv run pytest` must be
    unchanged. Record the baseline anyway (it is cheap and the next session inherits it).

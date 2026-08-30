@@ -9,10 +9,10 @@
 
 1. **Read** the spec plan's **§ Start here**, all **8 § Review Notes**, and **§ Verified
    Decisions VD1, VD5, VD6**. Read
-   [ADR 0056](../../../../decisions/0056-onboarding-is-job-a-only-the-deploy-demo-scaffolding-is-retired.md)
+   [ADR 0056](../../../../../decisions/0056-onboarding-is-job-a-only-the-deploy-demo-scaffolding-is-retired.md)
    in full (it is short) — the four-shapes table is binding. Read the last two entries of
-   [direction-wedge.md](../../../../status/direction-wedge.md) and of
-   [deployment.md](../../../../status/deployment.md).
+   [direction-wedge.md](../../../../../status/direction-wedge.md) and of
+   [deployment.md](../../../../../status/deployment.md).
 2. **Record the test baseline:** `uv sync --extra dev --extra monitoring && uv run pytest`.
    R2 close-out recorded **152 passed** (2026-08-30). No test imports `DeploymentAgent`
    (checked at synthesis) — if yours does, surface it, do not absorb it.

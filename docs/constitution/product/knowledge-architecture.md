@@ -49,25 +49,14 @@ sed -n '<start>,<next-start>p' docs/status/backend-ui.md
 
 ## 4. Domain → document
 
-| Question | Document |
-|---|---|
-| Why this scope / what's being built now | [docs/status/direction-wedge.md](../../status/direction-wedge.md) |
-| Which integrations exist or are missing | [docs/status/connectors.md](../../status/connectors.md) |
-| What the backend/UI ships | [docs/status/backend-ui.md](../../status/backend-ui.md) |
-| Plugin layout / test / publish flow | [docs/status/plugin-packaging.md](../../status/plugin-packaging.md) |
-| What's still open | [docs/status/not-built.md](../../status/not-built.md) |
-| Roadmap for one phase | `docs/roadmap/phase-*.md` (index: [implementation-plan.md](../../roadmap/implementation-plan.md)) |
-| How the system works (arc42, 12 sections) | [docs/architecture/](../../architecture/01-introduction-and-goals.md) |
-| What one agent does | [docs/architecture/blocks/](../../architecture/blocks/README.md) |
-| Why a design is the way it is | [docs/decisions/](../../decisions/) — ADRs 0001–0013 |
-| Who approves what | [docs/product/hitl-decision-model.md](../../product/hitl-decision-model.md) |
-| What each persona sees | [docs/product/dashboard-spec.md](../../product/dashboard-spec.md) |
-| An approval as a data structure | [docs/product/approval-model.md](../../product/approval-model.md) |
-| The long-term thesis | [docs/vision/](../../vision/objective.md) |
-| The questioning/spec framework itself | [docs/constitution/](../00-orchestrator.md) |
-| Phase 0/1 specs and task files | [docs/constitution/specs/](../specs/README.md) |
+**Moved.** The domain→document routing table is [CLAUDE.md §6](../../../CLAUDE.md), the single
+authored copy ([ADR 0066](../../decisions/0066-close-the-loop-writes-one-diary-and-one-current-truth-home.md)).
+The copy that used to sit here had gone stale — it still said "ADRs 0001–0013" when 66 existed, and
+still routed "what each persona sees" to `dashboard-spec.md` without saying it was superseded. That
+is exactly the drift one authored copy prevents.
 
-`docs/README.md` is the full map. Prefer one sub-page over a whole ledger.
+`docs/README.md` maps the docs tree. **Never route to [`docs/archive/`](../../archive/README.md)** —
+it holds superseded material only.
 
 ---
 

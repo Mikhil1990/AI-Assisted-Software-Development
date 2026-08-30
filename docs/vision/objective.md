@@ -6,7 +6,7 @@ replacing code as the unit stakeholders manage — see [product-vision.md](produ
 It is **not** the near-term build spec: for what's actually being built now, and the
 exceptions pulled forward from this vision, see
 [status/direction-wedge.md](../status/direction-wedge.md) and
-[roadmap/implementation-plan.md](../roadmap/implementation-plan.md).
+[roadmap/implementation-plan.md](../archive/roadmap/implementation-plan.md).
 
 ---
 
@@ -147,7 +147,7 @@ not the center: a team gets value from the dashboard even if none of those agent
 * **Governance surface** — policy and guardrails applied uniformly regardless of source tool
 
 Long-term scope, like Platforms 1–3 below — not part of the near-term wedge.
-[roadmap/implementation-plan.md § Phase B](../roadmap/implementation-plan.md#phase-b-agent-monitoring--human-platform-backendui)
+[roadmap/implementation-plan.md § Phase B](../archive/roadmap/implementation-plan.md#phase-b-agent-monitoring--human-platform-backendui)
 is the nearest built thing today, with exactly one connector (this platform's own agents).
 
 ---
@@ -538,4 +538,4 @@ Unresolved judgment calls and comparable-tool discussion that bear on this docum
 have moved to [open-questions.md](open-questions.md), split out 2026-08-22 to keep this
 document to the platform's actual shape. Not tracked gaps — those live in
 [status/current-implementation.md](../status/current-implementation.md) and
-[roadmap/implementation-plan.md](../roadmap/implementation-plan.md).
+[roadmap/implementation-plan.md](../archive/roadmap/implementation-plan.md).

@@ -3,7 +3,7 @@
 **Status:** `built` · now a demo fixture only; eval fixtures superseded its test role
 
 **Phase:** 0 — Bootstrapping  
-**Reference:** [`phase-0-bootstrapping.md`](../../../../roadmap/phase-0-bootstrapping-flows.md) §3  
+**Reference:** [`phase-0-bootstrapping.md`](../../../../archive/roadmap/phase-0-bootstrapping-flows.md) §3  
 **Depends on:** Spec 01 (guinea pig baseline verified)  
 **Blocks:** Spec 05 (`run_check.py` end-to-end test), Spec 06 (CI on PR)
 

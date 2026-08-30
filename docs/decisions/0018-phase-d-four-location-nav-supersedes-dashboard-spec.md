@@ -6,7 +6,7 @@
 ## Context
 
 Two documents specify the product's navigation with different grammars, and neither points at the
-other. [product/dashboard-spec.md](../product/dashboard-spec.md) defines routes like `/features/new`,
+other. [product/dashboard-spec.md](../archive/product/dashboard-spec.md) defines routes like `/features/new`,
 `/features/{id}/questions`, and `/platform/*`, plus a § Per-persona view specification that
 operationalizes [ADR 0003](0003-persona-based-approval-routing.md)'s "route decisions to eight named
 personas" — different personas see different screens. [phase-d/04](../constitution/specs/phase-d/04-workspace-shell-and-navigation/spec-plan.md)
@@ -24,7 +24,7 @@ Decisions 6 and 7. This is root question R8 in
 ## Decision
 
 **Phase D's four-location model (Inbox / Activity / Agents / Settings) is the product's navigation
-grammar going forward.** [product/dashboard-spec.md](../product/dashboard-spec.md) is superseded by
+grammar going forward.** [product/dashboard-spec.md](../archive/product/dashboard-spec.md) is superseded by
 this ADR — both its route list and its § Per-persona view specification. Concretely:
 
 - **Per-persona rendering is retired, not carried forward.** Every user in an org sees the same
@@ -57,7 +57,7 @@ this ADR — both its route list and its § Per-persona view specification. Conc
 
 ## Consequences
 
-- [product/dashboard-spec.md](../product/dashboard-spec.md) is marked superseded by this ADR; it stays
+- [product/dashboard-spec.md](../archive/product/dashboard-spec.md) is marked superseded by this ADR; it stays
   in the tree as the prior information architecture (per this repo's append-only decision convention)
   but is no longer authoritative.
 - An amendment note is added to [ADR 0003](0003-persona-based-approval-routing.md) clarifying that its

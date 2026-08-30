@@ -237,7 +237,7 @@ Baseline (the dossier amends a baseline that is not itself an object), no `Secti
 correspondence graph, **no staleness propagation** (§6.1 — the "staleness indicator" that shipped is a
 codebase-map freshness flag, not this), no persisted realization edge (§6.2 — the mechanism exists,
 pointed at this repo's own docs), and nothing at all for §6.4's after-code half. See
-[roadmap/implementation-plan.md](../roadmap/implementation-plan.md)'s document-layer note for the
+[roadmap/implementation-plan.md](../archive/roadmap/implementation-plan.md)'s document-layer note for the
 current line between the two.
 
 The argument above was arrived at from below, by building and hitting limits — not a retrofit, and the

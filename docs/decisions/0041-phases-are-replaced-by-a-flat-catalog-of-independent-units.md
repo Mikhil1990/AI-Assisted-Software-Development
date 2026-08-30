@@ -6,7 +6,7 @@
 ## Context
 
 Work here has been organised into eight phases — 0, 1, 2, 3, 4, B, C, D — since
-[implementation-plan.md](../roadmap/implementation-plan.md) was written. They accumulated rather than
+[implementation-plan.md](../archive/roadmap/implementation-plan.md) was written. They accumulated rather than
 were designed, and they sit on **two orthogonal axes at once**:
 
 - **0, 1, 2, 3, 4 are SKU-shaped** — each delivers a customer-visible capability tied to a Minimum
@@ -82,7 +82,7 @@ Three further pressures make the phase model actively wrong rather than merely u
 
 - **[Open question #20](../vision/open-questions.md) is closed** — Phase D was a program, and the answer
   is not a cut line but the dissolution of the container.
-- **[implementation-plan.md](../roadmap/implementation-plan.md) is superseded as a plan.** It and the
+- **[implementation-plan.md](../archive/roadmap/implementation-plan.md) is superseded as a plan.** It and the
   eight per-phase files are retained as historical records of what each phase set out to deliver; the
   catalog is what a session reads to pick up work.
 - **[ADR 0014](0014-product-surfaces-as-one-platform-three-surfaces.md)'s product claim survives; its

@@ -79,6 +79,97 @@ def build_context_from_pr(
     )
 
 
+def _model_b_installation_token(
+    tenant_config: TenantConfig,
+    repo_full_name: str,
+    github_app_id: str,
+    github_app_private_key: str,
+) -> str:
+    """Exchange GitHub App credentials for a scoped installation token — falls back to
+    the tenant's configured secret store (Vault/AWS/GCP/Azure) when the
+    GITHUB_APP_ID/GITHUB_APP_PRIVATE_KEY env vars aren't set (see agent_core/secrets.py).
+    Shared by the `impact-pr` analysis job and the `impact-pr-publish` comment job."""
+    if not github_app_id or not github_app_private_key:
+        from agent_core.secrets import default_resolver
+
+        resolver = default_resolver()
+        github_app_id = github_app_id or resolver.resolve(
+            "github-app-id", env_var="GITHUB_APP_ID", tenant_env=tenant_config.environment
+        )
+        github_app_private_key = github_app_private_key or resolver.resolve(
+            "github-app-private-key", env_var="GITHUB_APP_PRIVATE_KEY", tenant_env=tenant_config.environment
+        )
+    if not github_app_id or not github_app_private_key:
+        raise RuntimeError(
+            "GITHUB_APP_ID and GITHUB_APP_PRIVATE_KEY are required for Model B "
+            "(set as env vars, or configure a secret store on this tenant's "
+            "`environment` in the tenant registry)"
+        )
+    return get_installation_token(
+        github_app_id,
+        github_app_private_key,
+        tenant_config.github_installation_id,
+        repositories=[repo_full_name],
+    )
+
+
+_PR_REVIEW_APPROVED_HEADER = "## ✅ Change Impact — reviewed and approved"
+
+
+def _pr_review_comment_body(decision: str, report: str, reason: Optional[str]) -> str:
+    """The one sticky-comment body the `impact-pr-publish` job posts. Approve = the
+    assessment under an approved header; reject = the ADR 0013 blocking comment (wording
+    mirrors `agent_monitoring/api.py::reject_approval`) with the assessment below."""
+    if decision == "approve":
+        return f"{_PR_REVIEW_APPROVED_HEADER}\n\n{report}"
+    lines = [
+        "🚫 **Rejected — blocking**",
+        "",
+        "This change was rejected during human review in the Agent Platform and should "
+        "not be merged as-is.",
+        "",
+        f"**Reason:** {reason or 'no reason given'}",
+        "",
+        "---",
+        "",
+        report,
+    ]
+    return "\n".join(lines)
+
+
+def run_model_b_pr_publish(
+    tenant_config: TenantConfig,
+    *,
+    repo_full_name: str,
+    pr_number: int,
+    decision: str,
+    report: str,
+    reason: Optional[str] = None,
+    github_app_id: str = "",
+    github_app_private_key: str = "",
+) -> Dict[str, Any]:
+    """Unit R11 / ADR 0064: post the single sticky PR comment once a human has resolved
+    the `pr_review` gate. Enqueued as `agent-cli impact-pr-publish` by
+    `agent_monitoring/api.py`'s approve/reject handlers — the GitHub App token exchange
+    stays in the worker, never the API request path (ADR 0059). Raises on any GitHub
+    error so the job is recorded `failed` with captured stderr."""
+    if decision not in ("approve", "reject"):
+        raise ValueError(f"decision must be 'approve' or 'reject', got {decision!r}")
+    owner, repo_name = repo_full_name.split("/", 1)
+    token = _model_b_installation_token(
+        tenant_config, repo_full_name, github_app_id, github_app_private_key
+    )
+    body = _pr_review_comment_body(decision, report, reason)
+    result = upsert_sticky_pr_comment(token, owner, repo_name, pr_number, body)
+    return {
+        "status": "success",
+        "decision": decision,
+        "comment_action": result.get("_action", "posted"),
+        "repo": repo_full_name,
+        "pr": pr_number,
+    }
+
+
 def run_model_b_pr_pipeline(
     tenant_config: TenantConfig,
     repo_full_name: str,
@@ -110,32 +201,8 @@ def run_model_b_pr_pipeline(
     )
 
     try:
-        # Exchange GitHub App credentials for an installation token — falls back to the
-        # tenant's configured secret store (Vault/AWS/GCP/Azure) when the
-        # GITHUB_APP_ID/GITHUB_APP_PRIVATE_KEY env vars aren't set, instead of failing
-        # outright (see agent_core/secrets.py).
-        if not github_app_id or not github_app_private_key:
-            from agent_core.secrets import default_resolver
-
-            resolver = default_resolver()
-            github_app_id = github_app_id or resolver.resolve(
-                "github-app-id", env_var="GITHUB_APP_ID", tenant_env=tenant_config.environment
-            )
-            github_app_private_key = github_app_private_key or resolver.resolve(
-                "github-app-private-key", env_var="GITHUB_APP_PRIVATE_KEY", tenant_env=tenant_config.environment
-            )
-        if not github_app_id or not github_app_private_key:
-            raise RuntimeError(
-                "GITHUB_APP_ID and GITHUB_APP_PRIVATE_KEY are required for Model B "
-                "(set as env vars, or configure a secret store on this tenant's "
-                "`environment` in the tenant registry)"
-            )
-
-        token = get_installation_token(
-            github_app_id,
-            github_app_private_key,
-            tenant_config.github_installation_id,
-            repositories=[repo_full_name],
+        token = _model_b_installation_token(
+            tenant_config, repo_full_name, github_app_id, github_app_private_key
         )
 
         diff, modified_files, pr_metadata = fetch_pr_diff_via_api(token, owner, repo_name, pr_number)
@@ -157,22 +224,27 @@ def run_model_b_pr_pipeline(
             llm_client = UnifiedLLMClient(llm_config)
             report = run_change_impact_pipeline(context, llm_client, map_path=map_path, rules_path=rules_path)
 
-        comment_result = upsert_sticky_pr_comment(token, owner, repo_name, pr_number, report)
-        comment_action = comment_result.get("_action", "posted")
-
-        history_engine.complete_run(
-            run_record.run_id, status="success", report=report, comment_action=comment_action
-        )
+        # Unit R11 / ADR 0064: the hosted PR path is analysis-and-gate, not
+        # analysis-and-report. Do not post the sticky comment now — hand the assessment
+        # back so `cli.cmd_impact_pr` can open a pending `pr_review` approval. A human
+        # approves or rejects it in the dashboard inbox and the follow-on
+        # `impact-pr-publish` job posts the one sticky comment. Nothing reaches the PR
+        # before the human decision. (The approval row is created in `cli.py`, which
+        # already owns the monitoring-DB dependency for this flow — `pipeline.py` stays
+        # out of `agent_monitoring`.)
+        history_engine.complete_run(run_record.run_id, status="success", report=report)
 
         return {
-            "status": "success",
-            "message": f"Change Impact Analysis posted for {repo_full_name} PR #{pr_number}",
+            "status": "queued_for_review",
+            "message": f"Change Impact Analysis queued for review — {repo_full_name} PR #{pr_number}",
+            "report": report,
             "details": {
                 "repo": repo_full_name,
+                "repo_full_name": repo_full_name,
                 "pr": pr_number,
+                "action": action,
                 "tenant_id": tenant_config.tenant_id,
                 "run_id": run_record.run_id,
-                "comment_action": comment_action,
             },
         }
     except Exception as exc:

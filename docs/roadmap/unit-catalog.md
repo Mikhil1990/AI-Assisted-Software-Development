@@ -34,6 +34,7 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **P4** | [phase-d/08](../constitution/specs/phase-d/08-notification-and-async-approval/spec-plan.md) | ✅ Built |
 | **P5** | [phase-d/09](../constitution/specs/phase-d/09-session-and-org-context-memory/spec-plan.md) | ✅ Built |
 | **P6** | [phase-b/11](../constitution/specs/phase-b/11-cost-and-prompt-telemetry/spec-plan.md) | ✅ Built |
+| **P7** | [phase-1/08](../constitution/specs/phase-1/08-multi-tenant-registry/spec-plan.md) | 🟡 Decisions closed |
 | **R1** | [phase-b/19](../constitution/specs/phase-b/19-webhook-receiver-packaging/spec-plan.md) | 🟡 Decisions closed |
 | **R2** | [phase-b/16](../constitution/specs/phase-b/16-publish-runtime-distribution/spec-plan.md) | ✅ Built |
 | **R3** | [phase-b/20](../constitution/specs/phase-b/20-webhook-request-path-deblocking/spec-plan.md) | ✅ Built |
@@ -43,6 +44,7 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **R8** | [phase-b/23](../constitution/specs/phase-b/23-pipeline-read-and-rerun/spec-plan.md) | ✅ Built |
 | **R9** | [phase-b/24](../constitution/specs/phase-b/24-new-pipeline-authoring/spec-plan.md) | ✅ Built |
 | **R10** | [phase-b/25](../constitution/specs/phase-b/25-sre-reliability-posture/spec-plan.md) | ✅ Built |
+| **R11** | [phase-b/28](../constitution/specs/phase-b/28-hosted-webhook-hitl-gate/spec-plan.md) | ✅ Built |
 | **S1** | [phase-b/10](../constitution/specs/phase-b/10-governance-and-rbac/spec-plan.md) | ✅ Built |
 | **S2** | [phase-b/14](../constitution/specs/phase-b/14-per-person-approval-queue/spec-plan.md) | ✅ Built |
 | **S3** | [phase-b/15](../constitution/specs/phase-b/15-persona-slot-assignment/spec-plan.md) | ✅ Built |
@@ -109,7 +111,7 @@ Most units are startable cold. These are not — stated plainly rather than disg
 |---|---|
 | ~~**S1 → S3 → S6**~~ | Slot assignment needs an admin role to assign *from*; the coverage fallback needs a slot to be uncovered. **All three built — chain closed 2026-08-30.** |
 | ~~**D1 → D4**~~ | D1 built 2026-08-29 — D4 is now startable. |
-| **D1 + D2 → D3** | Propagation walks correspondence edges from a ratified section; both ends must exist. D1 built; D2 open. |
+| ~~**D1 + D2 → D3**~~ | Propagation walks correspondence edges from a ratified section. **All three built — chain closed 2026-08-30.** |
 | **D1 → D5** | A vision section is a section. D1 built; D5 open. |
 | ~~**R6 → R7 → R8 → R9**, and **R6 + R8 → R10**~~ | Track C ([ADR 0061](../decisions/0061-cloud-operations-is-three-agents-two-solution-proposers-and-one-problem-finder.md)). **All five built 2026-08-30 — chain closed.** R6 built the read-only `cloud_query` foundation; R7 the `ChangeProposal` + SRE/Ops gate R8/R9 reuse; R8 the frozen `pipeline_query` interface; R9 `author_pipeline`; R10 the reliability digest. |
 
@@ -121,11 +123,21 @@ Each chain's first link is independently startable and independently valuable.
 
 ### In flight — Mode B (decisions closed, `tasks/` written)
 
-- **D2 — Correspondence edges** (`phase-d/11`). Decisions closed 2026-08-30 (VD1–VD7, no ADR);
-  `tasks/01` written. **Buildable now.** Full detail in the D2 subsection below.
-- **D3 — Staleness propagation** (`phase-d/12`). Decisions closed 2026-08-30 (VD1–VD8, no ADR);
-  `tasks/01` written. **Blocked on D2** (its task edits D2's ingest handler). Detail in the D3
-  subsection below.
+- **P7 — Reconcile the multi-tenant registry** (`phase-1/08`). Decisions closed 2026-08-31
+  ([ADR 0065](../decisions/0065-the-hosted-org-is-the-tenant-runtime-routing-config-is-served-from-the-hosted-db.md),
+  VD1–VD6); `tasks/01`–`04` written. **`tasks/01`–`03` built 2026-08-31** — `org_runtime_config`
+  table (migration `0026`) + `GET`/`PUT /api/orgs/{id}/runtime-config` + `Settings.tsx` section
+  (`01`); `TenantRegistry` hosted source behind unchanged `lookup_by_*` signatures +
+  `GET /api/runtime/tenant-config` + `hosted_client.get_runtime_tenant_config` (`02`); fail-loud
+  `TenantRegistryError` on a contradictory/broken registry — dup repo/installation/`tenant_id`
+  mappings and malformed entries raise at construction, an unconfirmed asserted `tenant_id` raises
+  on the hosted path (`03`). `pytest` 280 → 308. **`tasks/04` next** (`GET /api/tenants` + SPA
+  switcher replacing `RunList.tsx`'s free-text filter + onboarding doc) — it flips the spec Status
+  line to `built` and closes P7. Baseline **308**. Full detail in the P7 subsection below.
+
+**D2** (`phase-d/11`) and **D3** (`phase-d/12`) both shipped 2026-08-30 — the D1 + D2 → D3
+document-layer chain is closed. **R11** (`phase-b/28`) shipped 2026-08-31. See
+[§ Built units](#built-units-history--see-specsreadmemd-for-status).
 
 **R2** (`phase-b/16`) and **R4** (`phase-b/18`) both shipped 2026-08-30 as the locked pair
 **`v0.6.1`** — see [§ Built units](#built-units-history--see-specsreadmemd-for-status).
@@ -163,6 +175,18 @@ format, cloud-agnostic; (b) the adapter bundles; (c) live deploy + verification.
 deletes; R1's Mode A picks the name) each emits a deployable bundle with exit 0; each deployed
 endpoint returns `200` to a signed test webhook. **Inherits** `phase-1/07`.
 
+#### ~~R11 — Hosted webhook PR-review HITL gate~~ · **BUILT 2026-08-31**
+
+Built as spec [phase-b/28](../constitution/specs/phase-b/28-hosted-webhook-hitl-gate/spec-plan.md)
+([ADR 0064](../decisions/0064-the-hosted-pr-review-gate-posts-on-a-human-decision-and-never-blocks-merge.md)),
+Mode A + Mode B. The hosted `impact-pr` worker job runs PU → CIA then parks at a `pr_review`
+`approvals` row (unassigned) and completes the run `success` — **no PR comment**; a member
+approves/rejects it in the inbox and an `impact-pr-publish` job posts the one sticky comment
+(approve = assessment, reject = ADR 0013 blocking comment + reason). Advisory — no Check Run /
+commit status / merge block. `create_pr_review_approval` both backends; no Alembic migration.
+Tests 272 → 280. Residual: the `tenant_id` ↔ hosted `org_id` gap (unit **P7**). See
+[§ Built units](#built-units-history--see-specsreadmemd-for-status).
+
 #### ~~R3 — Webhook queue management: no blocking work in the request path~~ · **BUILT 2026-08-30**
 
 Built as spec [phase-b/20](../constitution/specs/phase-b/20-webhook-request-path-deblocking/spec-plan.md)
@@ -197,20 +221,31 @@ banks these, and a reviewer checks them:
 5. **Leave command namespace for Track C.** Whatever `agent-cli` verb R1 Mode A picks for bundling
    (`package` / `bundle` / …), don't take a generic `cloud` / `infra` name Track C will want.
 
-#### P7 — Reconcile the multi-tenant registry · stream `deployment` · likely Mode A only
+#### P7 — Reconcile the multi-tenant registry · stream `deployment`
+
+> **In flight — Mode B.** Decisions closed 2026-08-31 ([ADR 0065](../decisions/0065-the-hosted-org-is-the-tenant-runtime-routing-config-is-served-from-the-hosted-db.md),
+> spec [phase-1/08](../constitution/specs/phase-1/08-multi-tenant-registry/spec-plan.md) VD1–VD6,
+> `tasks/01`–`04` written). **`tasks/01`–`03` built 2026-08-31** — `org_runtime_config` table
+> (migration `0026`) + SPA CRUD (`01`); `TenantRegistry` dual-source behind unchanged signatures +
+> `GET /api/runtime/tenant-config` (`02`); fail-loud `TenantRegistryError` on a contradictory /
+> broken registry, invariant held — `tenant_id` is still never an authz decision (`03`). `pytest`
+> 280 → 308. **`tasks/04` remains** (`GET /api/tenants` + SPA switcher + onboarding doc), one
+> session, stream `deployment`, baseline **308** — it closes P7. The paragraphs below are the
+> original scoping note, kept for context.
 
 **In plain terms.** Early on we built a simple JSON file that lists which repos belong to which
-org. Later we built a real database table (`organizations`) in the hosted app that does the same
-job. Nobody has officially declared the JSON file dead, so there are potentially two answers to
-"what repos does this org own." This is a one-session decision to pick one and write it down.
-**Workflow impact:** low, but anyone touching org/repo lookup has to guess which store is
-authoritative. **Product impact:** removes a latent split-brain before it causes a real bug.
+org. Later the hosted app grew real `orgs` / `repo_connections` tables. Nobody had declared the
+JSON file dead. ADR 0065 settles it: **the hosted `org` is the one and only tenant**
+(`org_id ≡ tenant_id`); per-org *runtime routing config* (deployment model, cloud, secret-store
+binding) moves off the JSON file into a hosted-DB store the runtime reads over the API and caches
+per run; the JSON file survives only as the local-dev / self-hosted fallback. This lets the
+platform onboard as many orgs as sign up, with no hand-edited file on the hosted path.
 
-`phase-1/08` shipped a JSON store and deferred a production registry; `phase-d/01` then built hosted
-`organizations`. **Nobody has said whether the JSON store is now superseded.** One session, either way.
-**Done.** Either the JSON store is recorded as superseded (spec status flipped, an ADR if it is a
-seam), or the production registry is finished with `GET /api/orgs/{id}/repos` resolving from one
-store. **Inherits** `phase-1/08`.
+**Done.** `tasks/01`–`04` executed: hosted-DB runtime-config store + admin onboarding fields;
+`GET /api/orgs/{id}/runtime-config` + `TenantRegistry` dual-source (file ↔ API, unchanged method
+signatures); fail-loud load + `tenant_id ≡ org_id` validation; `GET /api/tenants` + SPA switcher +
+a written onboarding sequence; spec Status → `built`. GitHub-App-installation auto-provisioning
+stays a **separate future unit** (VD5). **Inherits** `phase-1/08`, `phase-d/01`.
 
 #### ~~S4 — Recommendations as a distinct record type~~ · **BUILT 2026-08-30**
 
@@ -228,11 +263,12 @@ amendment (no new ADR — storage mirrors S2's `assigned_to` column-add). Three 
 (fresh 0–2 / aging 3–6 / stalled ≥ 7 days) + urgency banner in `Approvals.tsx`. Deterministic,
 no LLM. `177 → 182 passed`. See [§ Built units](#built-units-history--see-specsreadmemd-for-status).
 
-#### D2 — Correspondence edges · stream `agent-context`
+#### ~~D2 — Correspondence edges~~ · **BUILT 2026-08-30** · stream `agent-context`
 
-> **Decisions closed 2026-08-30** ([phase-d/11](../constitution/specs/phase-d/11-correspondence-edges/spec-plan.md),
-> VD1–VD7, no ADR); `tasks/01` written. **Now Mode B — buildable.** The paragraphs below are the
-> original scoping note, kept for context.
+> **Built** as spec [phase-d/11](../constitution/specs/phase-d/11-correspondence-edges/spec-plan.md)
+> (VD1–VD7, no ADR), Mode B. Migration `0024` `section_correspondence_edges`; `pytest` 260 → 267.
+> See [§ Built units](#built-units-history--see-specsreadmemd-for-status). The paragraphs below are
+> the original scoping note, kept for context.
 
 **In plain terms.** The core of the product vision is a live link between a piece of
 documentation (say "section 03 — Context and Scope") and the actual code that implements it. We
@@ -250,11 +286,14 @@ This unit is Phase C re-aimed at a customer repository, with the edge stored. In
 stored edge — not a per-run recomputation; the same query returns the reverse direction.
 **Inherits** `phase-c/01`, `phase-c/02`.
 
-#### D3 — Staleness propagation · stream `agent-context`
+#### ~~D3 — Staleness propagation~~ · **BUILT 2026-08-30** · stream `agent-context`
 
-> **Decisions closed 2026-08-30** ([phase-d/12](../constitution/specs/phase-d/12-staleness-propagation/spec-plan.md),
-> VD1–VD8, no ADR); `tasks/01` written. **Mode B, blocked on D2** — its task edits D2's ingest
-> handler and reads `section_correspondence_edges`. The paragraphs below are the original scoping note.
+> **Built** as spec [phase-d/12](../constitution/specs/phase-d/12-staleness-propagation/spec-plan.md)
+> (VD1–VD8, no ADR), Mode B. Migration `0025` (approvals staleness columns), new
+> `agent_monitoring/staleness.py`, `GET /approvals/{id}/delta` + `?stale=`; `pytest` 267 → 272.
+> **Closes the D1 + D2 → D3 document-layer chain.** See
+> [§ Built units](#built-units-history--see-specsreadmemd-for-status). The paragraphs below are the
+> original scoping note.
 
 **In plain terms.** Once doc↔code links exist: when someone changes a documented section,
 everyone who previously signed off on the old version gets it back in their queue marked "stale
@@ -452,9 +491,12 @@ Activity with no gate. Dependency order: **R6 → R7 → R8 → R9**, and **R6 +
 | **S2** | `phase-b/14` — `assigned_to` + per-person queue | 2026-08-29. `approvals.assigned_to` (migration `0015`); resolved from `claims_json` at gate creation + backfilled on claim; `GET /api/approvals?assigned_to=me`. No SPA change. |
 | **S3** | `phase-b/15` — persona slot assignment per feature | 2026-08-30. `POST /api/dossiers/{id}/assignments` (admin-only, no migration, reuses `claims_json`); `_require_assigned_or_substitute`; claim path deleted; `Dossier.tsx` assignee select + "(substitute)" marker. ADR 0050. Two-account walkthrough unverified (needs live OIDC). |
 | **D1** | `phase-d/10` — the baseline object & the `Section` entity | Complete 2026-08-29, all 3 task files, `145 passed`. `baseline_sections` (Alembic `0017`/`0018`), `BaselineDeriver` input-gated LLM pass, onboarding derives 01/03/12, dossier derives 11/10, `section_ratification` gate as the sole path to `ratified`. ADRs 0047 + 0048. Unblocks D3/D4/D5. |
+| **D2** | `phase-d/11` — correspondence edges | 2026-08-30, Mode B (VD1–VD7, no ADR). Migration `0024` `section_correspondence_edges` (persisted section→artifact realization edge, both directions queryable); baseline-deriver prompts → `prompt_version 2`. `260 → 267 passed`. Phase C's bridge index re-aimed at a customer repo with the edge stored. |
+| **D3** | `phase-d/12` — staleness propagation | 2026-08-30, Mode B (VD1–VD8, no ADR). Migration `0025` (approvals staleness columns), new `agent_monitoring/staleness.py`, `GET /api/approvals/{id}/delta` + `?stale=` filter. Amending a ratified section marks its ratification stale and returns it to the signer's queue with the version delta; nothing expires or self-clears (ADR 0039). `267 → 272 passed`. Closes the D1 + D2 → D3 chain. |
 | **R2** | `phase-b/16` — publish the runtime distribution | 2026-08-30. Private org-scoped plugin marketplace (`Mikhil1990/sdlc-agent-loop-marketplace`); `agent-platform` from a pinned Git ref, not PyPI; plugin + package as a locked pair. Shipped `v0.6.0`, re-cut as `v0.6.1` with R4. Done-condition ("installs *and runs* from published source, no local checkout") closed by R4's `tasks/03` container run. ADRs 0052 + 0054. |
 | **R4** | `phase-b/18` — onboarding is Job A only; retire the `deploy` demo scaffolding | 2026-08-30, all 3 tasks, `152 passed`. `agent-cli deploy` / `cmd_deploy` / `DeploymentAgent` deleted; codebase-map projector relocated `scripts/` → `agent_core/context/codebase_map_project.py` (in-process, seam per ADR 0056 §5); `bootstrap_repo.py` relabelled dev-sandbox-only; ~15 stale `deploy` refs → `agent-cli onboard-repo`. Locked pair `v0.6.1` (commit `2fc98fe`). Clean no-checkout container (`python:3.12-slim-trixie`): marketplace add/install → `0.6.1`, `pip install @v0.6.1` (no `deploy`), `agent-cli doctor` all-OK, **`agent-cli onboard-repo` no-checkout → exit 0 + map summary JSON** (the criterion R2 could not meet), one `change-impact` run → `GET /api/runs` with `initiated_by`. ADR 0056. `agent-cli review` / `github_action/` composite / Model B adapters untouched. |
 | **R3** | `phase-b/20` — webhook request-path de-blocking | 2026-08-30, Mode A + Mode B one session, `152 → 161 passed`. ADR 0059. Shared `adapters/_webhook_queue.py::enqueue_webhook_job` + `WEBHOOK_FANOUT_ORG`; ADO `get_ticket` → `agent-cli plan --from-ticket`; push fan-out → new `agent-cli reindex-push`; PR path routed through the helper. No migration, no new `jobs` status. Unverified: a live cloud webhook delivery (no deployed HTTP entrypoint yet — unit R1). |
+| **R11** | `phase-b/28` — hosted webhook PR-review HITL gate | 2026-08-31, Mode A + Mode B one session, `272 → 280 passed`. [ADR 0064](../decisions/0064-the-hosted-pr-review-gate-posts-on-a-human-decision-and-never-blocks-merge.md) (implements [ADR 0012](../decisions/0012-hosted-webhook-path-gets-a-dashboard-hitl-gate.md)). The `impact-pr` worker job runs PU → CIA then `cli.cmd_impact_pr` opens a pending `pr_review` `approvals` row (unassigned, assessment in `patch_data`) and the run completes `success` — no PR comment; `_approve_pr_review` / the `pr_review` reject branch enqueue `agent-cli impact-pr-publish --decision {approve,reject}` → `pipeline.run_model_b_pr_publish` posts the one sticky comment (approve = assessment; reject = ADR 0013 blocking comment + reason). `create_pr_review_approval` both backends; **no Alembic migration**; no Check Run / commit status / merge block. Unverified: a live cloud PR delivery (no deployed receiver — unit R1 `tasks/03`); the `tenant_id` ↔ hosted `org_id` gap (unit P7). |
 | **S4** | `phase-b/26` — recommendations as a distinct record type | 2026-08-30, combined Mode A + Mode B. `recommendations` table (Alembic `0021`, both backends); `POST｜GET /api/approvals/{id}/recommendations` (any member; `409` on a resolved decision); `recommendations` on `GET /api/dossiers/{id}`; `RecommendationsBlock` per gate in `Dossier.tsx`. `161 → 165 passed`. ADR 0062 (implements ADR 0037). Its own table, never an `approvals.type` — the gate-resolution path cannot see it, so a recommendation can never satisfy a gate. Independent of S1/S3. Unverified: in-app multi-account walkthrough (live OIDC), live Postgres. |
 | **S5** | `phase-b/27` — queue aging, colour bands, urgency with a stated reason | 2026-08-30, combined Mode A + Mode B, `177 → 182 passed`. ADR 0035 amendment (no new ADR — storage mirrors S2). Three additive nullable `approvals` columns (`urgency_raised_by｜urgency_reason｜urgency_raised_at`, Alembic `0022`, both backends); `age_days` derived on `GET /api/approvals` (no stored column); `POST /api/approvals/{id}/urgency` — any member except the item's assignee, `400` no reason, `403` self-raise, `409` resolved; `Approvals.tsx` age bands (fresh 0–2 / aging 3–6 / stalled ≥ 7 days) + urgency banner + raise control. Deterministic, no LLM (ADR 0006). Independent of S2. Unverified: in-app multi-account walkthrough (live OIDC), live Postgres. |
 | **S6** | `phase-b/17` — persona coverage fallback: admin-enabled auto | 2026-08-30, all 3 tasks, `147 → 152 passed`. Migration `0020_dossier_persona_delegations` (both backends); admin-only `POST｜DELETE /api/dossiers/{id}/auto-delegations` + `auto_delegations` on `GET`; fail-closed `agent-cli auto-persona-decision` job resolves the covered gate via `approve_approval`/`reject_approval` attributed to the enabling admin; two enqueue triggers; `Dossier.tsx` auto toggle + distinct auto-resolution render. ADR 0053 (implements ADR 0038 tier 3). **Closes S1 → S3 → S6.** Tier 2 (paid consultant) + third-party delegation deferred with a record; auto covers the three approvals-backed gates only (sections 11/12 deferred). Unverified: live Postgres, a real LLM provider call (stub only), the in-app two-account walkthrough. |
@@ -469,7 +511,7 @@ renumbered.** Built specs are listed as history and need no unit.
 | Spec | Unit |
 |---|---|
 | phase-0/01–06, phase-1/01–06 | — (01/06/03 live-run rows close with **X2**) |
-| phase-1/07 Serverless webhook adapters | **R1**, **R3** |
+| phase-1/07 Serverless webhook adapters | **R1**, **R3**, **R11** |
 | phase-1/08 Multi-tenant registry | **P7** — *see "homeless by decision"* |
 | phase-2/01–02 | — (live-run rows close with **X2**) |
 | phase-2/03 Ticketing intake (ADO only) | **A1** |
@@ -491,6 +533,7 @@ renumbered.** Built specs are listed as history and need no unit.
 | phase-b/18 Onboarding is Job A only | **R4** (built 2026-08-30, ADR 0056 — closes R2) |
 | phase-b/19 Webhook receiver packaging | **R1** (Mode A; ADR 0058) |
 | phase-b/20 Webhook request-path de-blocking | **R3** (built 2026-08-30, ADR 0059) |
+| phase-b/28 Hosted webhook PR-review HITL gate | **R11** (built 2026-08-31, ADR 0064) |
 | phase-b/26 Recommendations as a record type | **S4** (built 2026-08-30, ADR 0062) |
 | phase-b/21 Infra live query — all clouds | **R6** (decisions-closed 2026-08-30, ADR 0061) |
 | phase-b/22 Infra change proposals | **R7** (decisions-closed 2026-08-30, ADR 0061) |
@@ -499,20 +542,24 @@ renumbered.** Built specs are listed as history and need no unit.
 | phase-b/25 SRE reliability-posture digest | **R10** (decisions-closed 2026-08-30, ADR 0061) |
 | phase-b/26 Recommendations as a record type | **S4** (built 2026-08-30, ADR 0062) |
 | phase-b/27 Queue aging & urgency | **S5** (built 2026-08-30, ADR 0035 amendment) |
-| phase-c/01–02 Bridge index & filtered context | **D2** (re-aimed at a customer repo) |
+| phase-c/01–02 Bridge index & filtered context | **D2** (re-aimed at a customer repo — built 2026-08-30) |
 | phase-c/03, phase-d/01–04, phase-d/07 | — |
 | phase-d/05 / 08 / 10 | **P3** / **P4** / **D1** (all built) |
+| phase-d/11 / 12 | **D2** / **D3** (both built 2026-08-30) |
 | phase-d/06 Onboarding & first run | **D1**, **D5** extend it |
 | phase-d/09 Session & org context memory | **P5** (built) |
 
 **Units with no existing spec** — new work created by decisions:
-**D3**, **D4**, **D5** (ADRs 0034/0035/0039/0040, product-vision §6.4), **X1**, **X2**.
+**D4**, **D5** (ADRs 0034/0035/0039/0040, product-vision §6.4), **X1**, **X2**. (**D3** was new
+work too — it now has spec `phase-d/12`, built 2026-08-30.)
 Track C's **R6–R10** now have specs (`phase-b/21`–`25`, [ADR 0061](../decisions/0061-cloud-operations-is-three-agents-two-solution-proposers-and-one-problem-finder.md)).
 
 ### Homeless by decision
 
-- **`phase-1/08`'s JSON registry** is *probably* superseded by `phase-d/01`'s hosted `organizations`,
-  and nobody has confirmed it. **P7** exists to make that call.
+- ~~**`phase-1/08`'s JSON registry** is *probably* superseded by `phase-d/01`'s hosted
+  `organizations`~~ — **resolved 2026-08-31, [ADR 0065](../decisions/0065-the-hosted-org-is-the-tenant-runtime-routing-config-is-served-from-the-hosted-db.md).**
+  Not superseded but demoted: the hosted `org` is the tenant; the JSON file is now the local-dev /
+  self-hosted fallback only. P7 is Mode B.
 - **The triage agent (A5)** is a named gap with no unit scheduled and no date.
 
 ## Cross-cutting gaps, and which unit closes each
@@ -529,12 +576,13 @@ Track C's **R6–R10** now have specs (`phase-b/21`–`25`, [ADR 0061](../decisi
 | Uncovered persona slot has no fallback | **Closed** — **S6** / `phase-b/17`, 2026-08-30 (tier 3 auto only) |
 | No way for a non-approver to weigh in on a decision (ADR 0037 "anyone may recommend") | **Closed** — **S4** / `phase-b/26`, 2026-08-30 ([ADR 0062](../decisions/0062-recommendations-are-their-own-record-type-never-an-approval-row.md)) |
 | Blocking I/O in the webhook request path | **Closed** — **R3** / `phase-b/20`, 2026-08-30 ([ADR 0059](../decisions/0059-webhook-handlers-enqueue-payload-only-enrichment-runs-in-the-worker.md)) |
+| Hosted webhook PR path has no HITL gate (analysis-and-report, not analysis-and-gate) | **Closed** — **R11** / `phase-b/28`, 2026-08-31 ([ADR 0064](../decisions/0064-the-hosted-pr-review-gate-posts-on-a-human-decision-and-never-blocks-merge.md)) |
 | Webhook-receiver deploy packaging is manual | **R1** |
 | Agents can't read or reason about an org's live cloud (beyond Azure Bicep drift) | **R6** / **R7** (cloud ops — [ADR 0061](../decisions/0061-cloud-operations-is-three-agents-two-solution-proposers-and-one-problem-finder.md); specs `phase-b/21`–`22`) |
 | No live end-to-end run against a real repo + model | **X2** |
 | No automatic eval gate | **A4** |
-| No persisted section→artifact edge | **D2** |
-| No document staleness propagation | **D3** |
+| No persisted section→artifact edge | **Closed** — **D2** / `phase-d/11`, 2026-08-30 |
+| No document staleness propagation | **Closed** — **D3** / `phase-d/12`, 2026-08-30 |
 | The after-the-code half (sign-off) is unowned | **D4** |
 | The after-the-code half (doing the work) is unowned | **R8** / **R9** (cloud ops — [ADR 0061](../decisions/0061-cloud-operations-is-three-agents-two-solution-proposers-and-one-problem-finder.md); specs `phase-b/23`–`24`) |
 | No greenfield entry point | **D5** |

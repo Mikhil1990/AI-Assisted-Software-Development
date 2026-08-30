@@ -1,4 +1,4 @@
-"""Docs <-> Code Bridge Index (Phase C, docs/roadmap/implementation-plan.md).
+"""Docs <-> Code Bridge Index (Phase C, docs/archive/roadmap/implementation-plan.md).
 
 Links Markdown doc sections (headings under constitution/, incidents/, docs/) to the
 code files they discuss, so ProductUnderstandingAgent's `synced_docs` field can be
@@ -34,6 +34,9 @@ DEFAULT_DB_FILENAME = ".agent-docs-bridge.db"
 # Sub-trees the bridge indexes, per the Phase C write-up — the doc sources
 # `agent-cli sync-docs` and the postmortem/product-rules agents already read.
 DEFAULT_DOC_ROOTS = ("constitution", "incidents", "docs")
+# Superseded material lives here and is never a reconcile target (ADR 0066).  Indexing it
+# would make the `docs_sync` hook name archived sections as sections to reconcile.
+EXCLUDED_DOC_DIRS = ("archive",)
 
 _HEADING_RE = re.compile(r"^(#{1,6})\s+(.*\S)\s*$")
 _FRONTMATTER_RE = re.compile(r"^---\s*\n(.*?)\n---\s*\n", re.DOTALL)
@@ -210,6 +213,8 @@ def build_index(repo_root: Path, doc_roots: tuple = DEFAULT_DOC_ROOTS, db_path: 
             if not root_dir.is_dir():
                 continue
             for doc_path in sorted(root_dir.rglob("*.md")):
+                if any(part in EXCLUDED_DOC_DIRS for part in doc_path.relative_to(root_dir).parts):
+                    continue
                 sections = parse_sections(doc_path, repo_root)
                 if not sections:
                     continue
@@ -232,11 +237,32 @@ def build_index(repo_root: Path, doc_roots: tuple = DEFAULT_DOC_ROOTS, db_path: 
                             (section.qualified_name, file_path),
                         )
                         mentions_indexed += 1
+        # Prune docs that no longer exist at the path they were indexed under.  Rows are
+        # only ever replaced per-doc above, so a moved or deleted file would otherwise
+        # linger forever and the `docs_sync` hook would keep naming it as a section to
+        # reconcile - which is exactly what happened when superseded material moved to
+        # docs/archive/ (ADR 0066).
+        pruned = 0
+        for (doc_path,) in conn.execute("SELECT DISTINCT doc_path FROM doc_sections").fetchall():
+            if (repo_root / doc_path).exists():
+                continue
+            conn.execute(
+                "DELETE FROM doc_section_files WHERE qualified_name IN "
+                "(SELECT qualified_name FROM doc_sections WHERE doc_path = ?)",
+                (doc_path,),
+            )
+            conn.execute("DELETE FROM doc_sections WHERE doc_path = ?", (doc_path,))
+            pruned += 1
         conn.commit()
     finally:
         conn.close()
 
-    return {"docs_indexed": docs_indexed, "sections_indexed": sections_indexed, "mentions_indexed": mentions_indexed}
+    return {
+        "docs_indexed": docs_indexed,
+        "sections_indexed": sections_indexed,
+        "mentions_indexed": mentions_indexed,
+        "docs_pruned": pruned,
+    }
 
 
 def docs_relevant_to_files(repo_root: Path, files: Set[str], db_path: Optional[Path] = None) -> Optional[Set[str]]:

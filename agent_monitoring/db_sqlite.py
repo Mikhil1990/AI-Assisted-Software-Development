@@ -362,6 +362,27 @@ def create_patch_approval(conn: sqlite3.Connection, run_id: str, patch_data_json
     return approval_id
 
 
+def create_pr_review_approval(
+    conn: sqlite3.Connection, run_id: str, pr_url: str, review_data_json: str
+) -> str:
+    """Create a `type='pr_review'` gate for the hosted Model B PR path (unit R11,
+    [ADR 0064]). The `impact-pr` worker job runs PU -> CIA and then parks here instead of
+    posting a PR comment; `review_data_json` carries `{repo_full_name, pr_number,
+    tenant_id, action, run_id, report}` so the follow-on `impact-pr-publish` job can post
+    the one sticky comment once a human approves or rejects. Unassigned by construction
+    (`persona`/`assigned_to` NULL) — any org member may resolve it (ADR 0045 §2)."""
+    approval_id = str(uuid.uuid4())
+    conn.execute(
+        """
+        INSERT INTO approvals (id, run_id, type, status, pr_url, reason, patch_data, created_at, resolved_at, tenant_id, persona, assigned_to)
+        VALUES (?, ?, 'pr_review', 'pending', ?, NULL, ?, ?, NULL, ?, NULL, NULL)
+        """,
+        (approval_id, run_id, pr_url, review_data_json, _now(), _run_tenant_id(conn, run_id)),
+    )
+    conn.commit()
+    return approval_id
+
+
 def create_section_ratification_approval(
     conn: sqlite3.Connection,
     org_id: str,
@@ -1325,6 +1346,112 @@ def reassign_pending_cloud_change_approvals(
         (user_id, org_id),
     )
     conn.commit()
+
+
+# --- Per-org runtime routing config (unit P7, ADR 0065) ------------------
+
+def get_org_runtime_config(conn: sqlite3.Connection, org_id: str) -> Optional[dict]:
+    """The hosted-DB runtime routing config for one org (`org_id ≡ tenant_id`, ADR 0065),
+    or `None` if an admin has not filled it in yet. Every binding field is an ADR 0015
+    *reference*, never a resolved secret."""
+    row = conn.execute(
+        "SELECT org_id, deployment_model, cloud_provider, key_vault_uri, "
+        "secrets_manager_arn, secret_manager_project, github_installation_id, "
+        "ado_organization, ado_project, updated_at, updated_by "
+        "FROM org_runtime_config WHERE org_id = ?",
+        (org_id,),
+    ).fetchone()
+    return dict(row) if row else None
+
+
+def upsert_org_runtime_config(
+    conn: sqlite3.Connection,
+    org_id: str,
+    *,
+    deployment_model: str = "B",
+    cloud_provider: Optional[str] = None,
+    key_vault_uri: Optional[str] = None,
+    secrets_manager_arn: Optional[str] = None,
+    secret_manager_project: Optional[str] = None,
+    github_installation_id: Optional[int] = None,
+    ado_organization: Optional[str] = None,
+    ado_project: Optional[str] = None,
+    updated_by: Optional[str] = None,
+) -> None:
+    """Upsert the `org_id` row. Full replace, not a partial patch — the onboarding UI
+    submits the whole config each time, mirroring `set_org_persona`. Validation
+    (`cloud_provider` matches the one non-null binding; no plaintext credential) is the
+    API write path's job (ADR 0065 §4)."""
+    conn.execute(
+        """
+        INSERT INTO org_runtime_config
+            (org_id, deployment_model, cloud_provider, key_vault_uri,
+             secrets_manager_arn, secret_manager_project, github_installation_id,
+             ado_organization, ado_project, updated_at, updated_by)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(org_id) DO UPDATE SET
+            deployment_model = excluded.deployment_model,
+            cloud_provider = excluded.cloud_provider,
+            key_vault_uri = excluded.key_vault_uri,
+            secrets_manager_arn = excluded.secrets_manager_arn,
+            secret_manager_project = excluded.secret_manager_project,
+            github_installation_id = excluded.github_installation_id,
+            ado_organization = excluded.ado_organization,
+            ado_project = excluded.ado_project,
+            updated_at = excluded.updated_at,
+            updated_by = excluded.updated_by
+        """,
+        (
+            org_id,
+            deployment_model,
+            cloud_provider,
+            key_vault_uri,
+            secrets_manager_arn,
+            secret_manager_project,
+            github_installation_id,
+            ado_organization,
+            ado_project,
+            _now(),
+            updated_by,
+        ),
+    )
+    conn.commit()
+
+
+def find_org_id_by_repo_full_name(conn: sqlite3.Connection, full_name: str) -> Optional[str]:
+    """`owner/repo` → the `org_id` of a `repo_connections` row whose `remote_url` refers
+    to it (unit P7 task 02 — the hosted `TenantRegistry.lookup_by_repo`). Cross-org, like
+    `find_repo_connections_by_remote_url`; matches the URL forms onboarding stores
+    (`https://…/owner/repo`, `…/owner/repo.git`, `git@…:owner/repo(.git)`)."""
+    if not full_name or "/" not in full_name:
+        return None
+    row = conn.execute(
+        "SELECT org_id FROM repo_connections "
+        "WHERE remote_url LIKE ? OR remote_url LIKE ? "
+        "ORDER BY created_at DESC LIMIT 1",
+        (f"%{full_name}", f"%{full_name}.git"),
+    ).fetchone()
+    return row["org_id"] if row else None
+
+
+def find_org_id_by_installation_id(conn: sqlite3.Connection, installation_id: int) -> Optional[str]:
+    """GitHub App installation id → `org_id`, off the `org_runtime_config` store (unit P7
+    task 02 — the hosted `TenantRegistry.lookup_by_installation`)."""
+    row = conn.execute(
+        "SELECT org_id FROM org_runtime_config WHERE github_installation_id = ? LIMIT 1",
+        (installation_id,),
+    ).fetchone()
+    return row["org_id"] if row else None
+
+
+def find_org_id_by_ado_project(conn: sqlite3.Connection, project: str) -> Optional[str]:
+    """ADO project name → `org_id`, off the `org_runtime_config` store (unit P7 task 02 —
+    the hosted `TenantRegistry.lookup_by_ado_project`)."""
+    row = conn.execute(
+        "SELECT org_id FROM org_runtime_config WHERE ado_project = ? LIMIT 1",
+        (project,),
+    ).fetchone()
+    return row["org_id"] if row else None
 
 
 # --- Recommendations (unit S4, ADR 0062) ----------------------------------

@@ -48,7 +48,7 @@ These specs describe the full multi-tenant version.
 
 The Developer/Tech Lead approval slice is built. The other six personas' decision points are not —
 [../../product/hitl-decision-model.md](../../product/hitl-decision-model.md) lists exactly which, and
-[../../product/dashboard-spec.md](../../product/dashboard-spec.md) specifies the screens.
+[../../product/dashboard-spec.md](../../archive/product/dashboard-spec.md) specifies the screens.
 
 ### Two human layers — keep separate
 

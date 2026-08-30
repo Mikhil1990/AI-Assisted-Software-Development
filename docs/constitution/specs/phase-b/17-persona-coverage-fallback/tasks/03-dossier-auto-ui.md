@@ -8,7 +8,7 @@
 ## ⚠️ Before you start
 
 1. **Read** the spec plan's **§ Review Notes 2, 10**, **§ Verified Decisions VD5, VD6**, and
-   **§ Implementation Plan steps 14–17**. Read [ADR 0038](../../../../decisions/0038-persona-coverage-falls-back-to-paid-consultant-then-admin-enabled-auto.md)
+   **§ Implementation Plan steps 14–17**. Read [ADR 0038](../../../../../decisions/0038-persona-coverage-falls-back-to-paid-consultant-then-admin-enabled-auto.md)
    §2 consequence 2 — **an auto decision must never render as an individual sign-off.** This task is
    where that consequence is kept or broken.
 2. **Record the frontend baseline:** `cd agent_monitoring/frontend && npm ci && npx tsc -b && npx vite build` — clean before you start.
@@ -101,11 +101,11 @@ disable the Approve/Reject controls just because `autoDeleg` is set. Auto locks 
 
 ### 5. Product docs
 
-- [personas.md](../../../../product/personas.md): add the auto tier — a persona slot can be set to
+- [personas.md](../../../../../product/personas.md): add the auto tier — a persona slot can be set to
   auto per feature by an admin; the decision is the admin's, made in advance.
-- [approval-model.md](../../../../product/approval-model.md): an auto-resolved gate carries
+- [approval-model.md](../../../../../product/approval-model.md): an auto-resolved gate carries
   `resolved_by` = the enabling admin and a `patch_data` recommendation payload; it renders distinctly.
-- [hitl-decision-model.md](../../../../product/hitl-decision-model.md): tier 3 of the coverage
+- [hitl-decision-model.md](../../../../../product/hitl-decision-model.md): tier 3 of the coverage
   fallback (after assigned human and admin substitute); consultant tier still deferred.
 - `map/05-surface-map.md` if the SPA surface list enumerates Dossier controls.
 

@@ -125,24 +125,32 @@ downstream of it silently — tracked in [11-risks-and-technical-debt.md](11-ris
 The loop closes here: this is the mechanism by which a past failure permanently changes what a
 future review warns about. Detail: [blocks/incident-learning.md](blocks/incident-learning.md).
 
-## Scenario E — Hosted webhook path (built, not deployed)
+## Scenario E — Hosted webhook path (analysis-and-gate; built, not deployed)
 
 1. GitHub POSTs a `pull_request` event to a Cloud Function / Azure Function URL.
 2. The per-cloud adapter extracts the raw body and `X-Hub-Signature-256` and hands both to the
    cloud-agnostic `GitHubWebhookHandler` — the adapter contains no agent logic, only request
    translation.
-3. The handler verifies the HMAC (401 on failure), resolves the tenant (404 if unknown), and
-   resolves `GITHUB_APP_ID` / `GITHUB_APP_PRIVATE_KEY` — env vars first, then the tenant's
-   configured managed secret store via `SecretResolver`.
-4. It runs Scenario A's pipeline and upserts a **sticky** PR comment (one comment updated in place,
-   not a new comment per run).
+3. The handler verifies the HMAC (401 on failure), resolves the tenant from payload fields (404 if
+   unknown), and **enqueues** an `impact-pr` job (`ADR 0026`) — no pipeline, no outbound fetch in
+   the request path (`ADR 0059`).
+4. The hosted worker runs the `impact-pr` job: exchange the GitHub App token, fetch the diff, run
+   Scenario A's PU → CIA pipeline. Then, **instead of posting a PR comment**, it creates a pending
+   `pr_review` approval carrying the assessment and completes the run `success`
+   ([ADR 0064](../decisions/0064-the-hosted-pr-review-gate-posts-on-a-human-decision-and-never-blocks-merge.md)).
+5. The approval appears in the dashboard inbox, **unassigned** — any org member may resolve it.
+6. On **approve**, `_approve_pr_review` enqueues an `impact-pr-publish` job that upserts the sticky
+   PR comment with the assessment under an approved header. On **reject** (reason required), the
+   same job posts the [ADR 0013](../decisions/0013-rejection-pushes-back-to-the-pr-as-a-blocker.md)
+   blocking comment with the reason. **Nothing reaches the PR before the human decision.**
 
-**Divergence from the local path:** this path posts to the PR and writes run history, but no human
-is waiting in a dashboard — it is analysis-and-report, not analysis-and-gate. **Decided 2026-08-22,
-not yet built:** per [ADR 0012](../decisions/0012-hosted-webhook-path-gets-a-dashboard-hitl-gate.md),
-the hosted path should gate on the same dashboard approval the local path does, closing this
-divergence — see [11-risks-and-technical-debt.md](11-risks-and-technical-debt.md) for what remains to
-build.
+**Convergence with the local path:** the hosted path now gates on the same dashboard approval a
+local run does ([ADR 0012](../decisions/0012-hosted-webhook-path-gets-a-dashboard-hitl-gate.md)),
+built as unit R11 / [phase-b/28](../constitution/specs/phase-b/28-hosted-webhook-hitl-gate/spec-plan.md).
+It is still **advisory** — the platform posts a comment and never blocks the merge; an org wires its
+own branch protection if it wants enforcement ([ADR 0064](../decisions/0064-the-hosted-pr-review-gate-posts-on-a-human-decision-and-never-blocks-merge.md) §3).
+The `impact-pr` job's `org_id` is the Model B `tenant_id`; a gate whose tenant has no hosted org is
+created but invisible until that identity gap (unit P7) closes.
 
 ## Scenario F — Eval / drift detection (built)
 
@@ -187,10 +195,14 @@ POST /api/approvals/{id}/reject
 ```
 
 **What is actually decided:** rejection is terminal and safe — nothing is applied, and the reason is
-durably recorded. **What is not decided:** whether a rejected patch should be regenerable from its
-reason, whether rejection should mark the run itself failed, and whether it should push a PR
-comment the way approval does. These are open product questions, not implementation oversights —
-see [../product/approval-model.md](../product/approval-model.md) § Open questions.
+durably recorded. The **PR write-back** ([ADR 0013](../decisions/0013-rejection-pushes-back-to-the-pr-as-a-blocker.md))
+is built: for a local run the reject handler posts the blocking comment via `gh` (phase-d/08); for
+the **hosted `pr_review` gate** (Scenario E, unit R11) the reject handler enqueues an
+`impact-pr-publish` job that posts it with a GitHub App installation token — the worker, not the
+`gh` CLI, and not the API request path ([ADR 0059](../decisions/0059-webhook-handlers-enqueue-payload-only-enrichment-runs-in-the-worker.md)).
+A `pr_review` rejection also marks its run `rejected`. **What is not decided:** whether a rejected
+patch should be regenerable from its reason. See
+[../product/approval-model.md](../product/approval-model.md) § Open questions.
 
 ## Concurrency note (applies to A, B, and E)
 

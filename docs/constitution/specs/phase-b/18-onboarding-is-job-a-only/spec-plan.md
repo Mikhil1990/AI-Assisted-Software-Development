@@ -28,7 +28,7 @@ to `scripts/bootstrap_repo.py`, not in the wheel) and still runs the guinea-pig 
 (fork `dotnet/eShop`, synthetic breaking change, CI-file injection). That pipeline is
 demo-only. The connected-org onboarding surface is already `agent-cli onboard-repo` /
 `POST …/onboard` — Job A: plain clone, isolated `codebase-memory-mcp` index,
-`product-rules.md`, no fork, no mutation ([phase-d/06](../06-onboarding-and-first-run/spec-plan.md) D1/D2).
+`product-rules.md`, no fork, no mutation ([phase-d/06](../../phase-d/06-onboarding-and-first-run/spec-plan.md) D1/D2).
 
 **The decisions are all closed** (§ Verified Decisions + ADR 0056). Do not re-open them.
 In particular: **`agent-cli deploy` is deleted, not kept as a checkout-only tool**; the

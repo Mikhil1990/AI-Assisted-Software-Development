@@ -27,6 +27,8 @@ reaches, so a surface question never needs a grep.
 | `eval` | `cmd_eval` | ✅ | eval output | F15 |
 | `enqueue` | `cmd_enqueue` | ❌ | `jobs` row | F10 |
 | `reindex-push` | `cmd_reindex_push` | ❌ | `repo_connections.last_push_seen_at` + per-connection `onboard-repo` `jobs` rows | worker-facing only — enqueued by `GitHubWebhookHandler._handle_push` (unit R3 / [ADR 0059](../../../decisions/0059-webhook-handlers-enqueue-payload-only-enrichment-runs-in-the-worker.md) §3). `--repo-full-name`; no match → exit 0. No credentials |
+| `impact-pr` | `cmd_impact_pr` | ❌ | `runs` + JSONL + a pending `pr_review` `approvals` row | worker-facing only — enqueued by `GitHubWebhookHandler.handle_request` (ADR 0026). Runs PU → CIA via `pipeline.run_model_b_pr_pipeline`, then **parks at a `pr_review` gate — posts no PR comment** (unit R11 / [ADR 0064](../../../decisions/0064-the-hosted-pr-review-gate-posts-on-a-human-decision-and-never-blocks-merge.md)). `--repo-full-name`, `--pr`, `--action`, `--tenant-id` |
+| `impact-pr-publish` | `cmd_impact_pr_publish` | ❌ | one sticky PR comment (via `pipeline.run_model_b_pr_publish`) | worker-facing only — enqueued by `agent_monitoring/api.py`'s approve/reject handlers when a member resolves a `pr_review` gate (unit R11 / [ADR 0064](../../../decisions/0064-the-hosted-pr-review-gate-posts-on-a-human-decision-and-never-blocks-merge.md)). `--approval-id`, `--decision {approve,reject}`, `--tenant-id`. Approve = assessment under an approved header; reject = ADR 0013 blocking comment + the stored reason. GitHub App token exchange happens here, not the API request path (ADR 0059). No merge-blocking signal |
 | `jobs {list,show,pause,resume,cancel}` | `cmd_jobs` | ❌ | `jobs` row | F10 |
 | `worker` | `cmd_worker` | ❌ | runs jobs as subprocesses | F10 |
 | `serve` | `cmd_serve` | ❌ | starts uvicorn | F8/F9 dashboard |
@@ -97,6 +99,9 @@ Common flags on the diff-taking commands: `--repo-path`, `--local`, `--base`, `-
 | `PATCH /api/orgs/{org_id}` | `db.update_org_name` | **admin-only** (phase-b/10 S1); org rename |
 | `PUT /api/orgs/{org_id}/members/{user_id}` | `db.get_org_role` + `db.count_org_admins` + `db.set_org_role` | **admin-only** (phase-b/10 S1, VD6). Body `{role: "admin"｜"member"}`. `422` bad role · `404` target not a member · `409` would leave the org with zero admins · `200 {user_id, role}` |
 | `POST /api/orgs/{org_id}/repos` · `DELETE /api/orgs/{org_id}/repos/{repo_id}` | `db.create_repo_connection` / `db.delete_repo_connection` | **admin-only** (phase-b/10 S1) |
+| `GET /api/orgs/{org_id}/runtime-config` | `db.get_org_runtime_config` | any member — display is open (ADR 0037). The org's runtime routing config for the **SPA settings view**, or defaults + `configured:false` when unset. Unit P7 / [ADR 0065](../../../decisions/0065-the-hosted-org-is-the-tenant-runtime-routing-config-is-served-from-the-hosted-db.md). The execution runtime reads `GET /api/runtime/tenant-config` (below), not this path |
+| `GET /api/runtime/tenant-config` | `_build_tenant_config_dict` (`db.get_org_runtime_config` + `db.list_repo_connections`) | the hosted source behind `TenantRegistry` (unit P7 task 02, ADR 0065 §3). Scoped-PAT (or same-org cookie) via `get_identity`; the runtime never touches the hosted DB (ADR 0060). No selector ⇒ the caller's own org; `?tenant_id=`｜`?repo=`(full-name)｜`?installation_id=`｜`?ado_project=` resolves another key to an org via `db.find_org_id_by_*`, which must still be the caller's own org — else `403` (a `tenant_id`/`installation_id`/`repo` belonging to another org) or `404` (no match). `422` for >1 selector. Returns a `TenantConfig`-shaped body carrying secret-store binding **references** only, never a resolved secret; no artifact URIs (per-run cache, ADR 0015). Distinct path from the SPA's `/api/orgs/{id}/runtime-config` (which task 01 built with a different body shape + member gate) |
+| `PUT /api/orgs/{org_id}/runtime-config` | `db.upsert_org_runtime_config` | **admin-only** (`_require_org_admin`, ADR 0045), CSRF. `{deployment_model, cloud_provider?, key_vault_uri?｜secrets_manager_arn?｜secret_manager_project?, github_installation_id?, ado_organization?, ado_project?}`. `422` bad `deployment_model`/`cloud_provider`, binding not matching `cloud_provider`, binding without a provider, or a token-looking binding value (a binding is an ADR 0015 *reference*, never a credential). `200` = the config row. Unit P7 / ADR 0065 |
 | `POST /api/orgs/{org_id}/repos/{repo_id}/onboard` | `db.create_job(action="onboard-repo", ...)` | phase-d/06 task 01 — enqueues `agent-cli onboard-repo`, first-run onboarding. **admin-only** (phase-b/10 S1) |
 | `POST /api/orgs/{org_id}/repos/{repo_id}/reindex` | `_enqueue_reindex_job` (same job as `/onboard`) | phase-d/06 task 02 Step 8 — the manual half of D6's "re-index on webhook push, plus manual"; the push half is `GitHubWebhookHandler._handle_push`. **admin-only** (phase-b/10 S1) |
 | `GET /api/orgs/{org_id}/repos/{repo_id}/onboarding` | reads `repo_connections.onboarding_state`/`last_push_seen_at`/`last_reindexed_at` | checklist state — per-step status/counts/errors, not all-or-nothing; plus a computed `stale` boolean (Step 9) |
@@ -213,6 +218,12 @@ The panel's trigger button reads "Onboard" on first run (`POST .../onboard`) and
 already onboarded (`POST .../reindex`, Step 8) — same underlying job, two routes for UI clarity —
 and shows a "⚠ stale" hint plus last-reindexed timestamp when `GET .../onboarding`'s `stale` flag is
 set (Step 9).
+
+**Runtime routing config (unit P7 task 01, ADR 0065):** `Settings.tsx::RuntimeConfigSection` — the
+org's `GET｜PUT /api/orgs/{id}/runtime-config`. An admin sets `deployment_model`, `cloud_provider`,
+the matching secret-store binding *reference*, the GitHub App installation id, and ADO org/project;
+a non-admin sees the same values read-only (ADR 0037). The form submits the whole config each save
+(full replace). task 02 wires the execution runtime to read this same endpoint over a scoped PAT.
 
 **Schedules UI (phase-4/03 task 04, done 2026-08-25):** `Settings.tsx::SchedulesSection` — a
 table (name, cron, next fire, last fired, last job status linked to `RunDetail.tsx` via
@@ -386,6 +397,13 @@ one `reindex-push` job that then exits 0 with "nothing to reindex" (the resoluti
 > `tasks/02` (2026-08-30) then added the ADO route to all three cloud entry points and pointed
 > `enqueue_webhook_job` at `POST /api/jobs` (ADR 0060); the `agent-cli package-webhook` bundler
 > emits the per-cloud deploy artifact.
+>
+> **Row 1 downstream (unit R11 / [ADR 0064](../../../decisions/0064-the-hosted-pr-review-gate-posts-on-a-human-decision-and-never-blocks-merge.md),
+> phase-b/28):** the argv contract is unchanged, but the `impact-pr` job no longer posts a PR
+> comment — it parks at a pending `pr_review` `approvals` row (unassigned) and completes the run
+> `success`. A member approves/rejects it in the inbox; the reject handler and `_approve_pr_review`
+> enqueue an `impact-pr-publish` job (§1) that posts the one sticky comment. Advisory only — no
+> Check Run, no commit status, no merge block.
 
 ---
 

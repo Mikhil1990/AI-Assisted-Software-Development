@@ -5,36 +5,43 @@
 
 ### Entry index — newest first
 
-26 entries, 803 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+33 entries, 1020 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-08-30 | [phase-b/25 (unit R10) tasks/01 + tasks/02 — SRE reliability-posture digest — **UNIT R10 COMPLETE](#2026-08-30-phase-b25-unit-r10-tasks01-tasks02-sre-reliability-posture-digest-unit-r10-complete-track-c-r6-r10-complete) | 815–842 |
-| 2026-08-30 | [phase-b/24 (unit R9) tasks/01 — `pipeline-author`, draft-PR a repo-grounded pipeline file — **UN](#2026-08-30-phase-b24-unit-r9-tasks01-pipeline-author-draft-pr-a-repo-grounded-pipeline-file-unit-r9-complete) | 790–814 |
-| 2026-08-30 | [phase-b/23 (unit R8) tasks/01 + tasks/02 — pipeline read + re-run proposal, all three CI systems](#2026-08-30-phase-b23-unit-r8-tasks01-tasks02-pipeline-read-re-run-proposal-all-three-ci-systems-unit-r8-complete) | 759–789 |
-| 2026-08-30 | [phase-b/22 (unit R7) tasks/01 + tasks/02 — cloud change proposals + the org-scoped SRE/Ops gate](#2026-08-30-phase-b22-unit-r7-tasks01-tasks02-cloud-change-proposals-the-org-scoped-sreops-gate-mode-b-one-mode-a-seam-adr-0063) | 735–758 |
-| 2026-08-30 | [phase-b/21 (unit R6) tasks/02 — Infrastructure agent + `infra-audit --cloud/--question` (Mode B)](#2026-08-30-phase-b21-unit-r6-tasks02-infrastructure-agent-infra-audit---cloud--question-mode-b) | 712–734 |
-| 2026-08-30 | [R7 open question closed: cloud-change proposals reuse the approvals table](#2026-08-30-r7-open-question-closed-cloud-change-proposals-reuse-the-approvals-table) | 702–711 |
-| 2026-08-30 | [phase-b/21 (unit R6) tasks/01 — read-only cloud-query foundation (Mode B)](#2026-08-30-phase-b21-unit-r6-tasks01-read-only-cloud-query-foundation-mode-b) | 671–701 |
-| 2026-08-30 | [Track C group Mode A: cloud operations is three agents (ADR 0061); specs phase-b/21–25](#2026-08-30-track-c-group-mode-a-cloud-operations-is-three-agents-adr-0061-specs-phase-b21-25) | 602–670 |
-| 2026-08-30 | [phase-b/19 (unit R1) tasks/02 — `agent-cli package-webhook` + per-cloud ADO route + hosted enque](#2026-08-30-phase-b19-unit-r1-tasks02-agent-cli-package-webhook-per-cloud-ado-route-hosted-enqueue) | 517–601 |
-| 2026-08-30 | [Model B topology decided (ADR 0060): catcher-only in the customer cloud](#2026-08-30-model-b-topology-decided-adr-0060-catcher-only-in-the-customer-cloud) | 493–516 |
-| 2026-08-30 | [Unit R3 built (spec phase-b/20); webhook request-path de-blocking (ADR 0059)](#2026-08-30-unit-r3-built-spec-phase-b20-webhook-request-path-de-blocking-adr-0059) | 466–492 |
-| 2026-08-30 | [Unit R1 Mode A + `tasks/01` (spec phase-b/19); ADR 0058](#2026-08-30-unit-r1-mode-a-tasks01-spec-phase-b19-adr-0058) | 413–465 |
-| 2026-08-30 | [R1 narrowed to the webhook receiver; cloud operations split into Track C (ADR 0057)](#2026-08-30-r1-narrowed-to-the-webhook-receiver-cloud-operations-split-into-track-c-adr-0057decisions0057-cloud-operations-is-a-read-and-propose-track-the-org-iam-is-the-write-gatemd) | 390–412 |
-| 2026-08-30 | [phase-b/18 (unit R4) tasks/03 — clean-container run GREEN; locked pair `v0.6.1`; **units R4 + R2](#2026-08-30-phase-b18-unit-r4-tasks03-clean-container-run-green-locked-pair-v061-units-r4-r2-built) | 365–389 |
-| 2026-08-30 | [phase-b/18 (unit R4) tasks/01 + tasks/02 built (Mode B)](#2026-08-30-phase-b18-unit-r4-tasks01-tasks02-built-mode-b) | 341–364 |
-| 2026-08-30 | [Unit R4 Mode A: onboarding is Job A only (ADR 0056); spec phase-b/18 written](#2026-08-30-unit-r4-mode-a-onboarding-is-job-a-only-adr-0056decisions0056-onboarding-is-job-a-only-the-deploy-demo-scaffolding-is-retiredmd-spec-phase-b18-written) | 297–340 |
-| 2026-08-30 | [Unit R4 scope corrected; Mode A deferred to a fresh session](#2026-08-30-unit-r4-scope-corrected-mode-a-deferred-to-a-fresh-session) | 270–296 |
-| 2026-08-30 | [Unit R2 (phase-b/16) task 03: **v0.6.0 released**; onboard half split to a new unit](#2026-08-30-unit-r2-phase-b16-task-03-v060-released-onboard-half-split-to-a-new-unit) | 237–269 |
-| 2026-08-30 | [Unit R2 (phase-b/16) Mode B: tasks 01–02 built, task 03 partial](#2026-08-30-unit-r2-phase-b16-mode-b-tasks-01-02-built-task-03-partial) | 202–236 |
-| 2026-08-30 | [Unit R2 spec written (Mode A); private org-scoped marketplace + pinned Git ref](#2026-08-30-unit-r2-spec-written-mode-a-private-org-scoped-marketplace-pinned-git-ref) | 172–201 |
-| 2026-08-29 | [phase-b/12 task 03: `app.vyomgrid.com` cut over to Auth0 (P1 complete)](#2026-08-29-phase-b12-task-03-appvyomgridcom-cut-over-to-auth0-p1-complete) | 139–171 |
-| 2026-08-29 | [(decision only) — `tenant_id="local"` history: backfill to `vyomgrid-prod`](#2026-08-29-decision-only-tenantidlocal-history-backfill-to-vyomgrid-prod) | 129–138 |
-| 2026-08-29 | [(later session) — Unit P1 task 02 built (Mode B): Auth0 provisioned, OIDC config wired](#2026-08-29-later-session-unit-p1-task-02-built-mode-b-auth0-provisioned-oidc-config-wired) | 97–128 |
-| 2026-08-29 | [(later session) — Unit P1 task 01 built (Mode B): `local` auth mode deleted](#2026-08-29-later-session-unit-p1-task-01-built-mode-b-local-auth-mode-deleted) | 79–96 |
-| 2026-08-29 | [Unit P1 spec written (Mode A); Auth0 chosen as the hosted IdP](#2026-08-29-unit-p1-spec-written-mode-a-auth0-chosen-as-the-hosted-idp) | 60–78 |
-| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 56–59 |
+| 2026-08-31 | [phase-1/08 (unit P7) tasks/03 — the tenant registry fails loudly on a broken config](#2026-08-31-phase-108-unit-p7-tasks03-the-tenant-registry-fails-loudly-on-a-broken-config) | 1040–1066 |
+| 2026-08-31 | [phase-1/08 (unit P7) tasks/02 — runtime reads tenant config over the hosted API](#2026-08-31-phase-108-unit-p7-tasks02-runtime-reads-tenant-config-over-the-hosted-api) | 1018–1039 |
+| 2026-08-31 | [unit-catalog.md reconciled: P7 in flight, D2/D3 built](#2026-08-31-unit-catalogmd-reconciled-p7-in-flight-d2d3-built) | 1004–1017 |
+| 2026-08-31 | [phase-1/08 (unit P7) tasks/01 — hosted-DB runtime-config store + onboarding fields](#2026-08-31-phase-108-unit-p7-tasks01-hosted-db-runtime-config-store-onboarding-fields) | 967–1003 |
+| 2026-08-31 | [Unit P7 Mode A: the hosted org is the tenant (ADR 0065); spec phase-1/08](#2026-08-31-unit-p7-mode-a-the-hosted-org-is-the-tenant-adr-0065-spec-phase-108) | 929–966 |
+| 2026-08-31 | [phase-b/28 (unit R11) tasks/01 + tasks/02 — hosted webhook PR-review HITL gate — **UNIT R11 COMP](#2026-08-31-phase-b28-unit-r11-tasks01-tasks02-hosted-webhook-pr-review-hitl-gate-unit-r11-complete) | 893–928 |
+| 2026-08-31 | [Unit R11 Mode A: the hosted webhook PR-review HITL gate (ADR 0064); spec phase-b/28](#2026-08-31-unit-r11-mode-a-the-hosted-webhook-pr-review-hitl-gate-adr-0064-spec-phase-b28) | 851–892 |
+| 2026-08-30 | [phase-b/25 (unit R10) tasks/01 + tasks/02 — SRE reliability-posture digest — **UNIT R10 COMPLETE](#2026-08-30-phase-b25-unit-r10-tasks01-tasks02-sre-reliability-posture-digest-unit-r10-complete-track-c-r6-r10-complete) | 822–850 |
+| 2026-08-30 | [phase-b/24 (unit R9) tasks/01 — `pipeline-author`, draft-PR a repo-grounded pipeline file — **UN](#2026-08-30-phase-b24-unit-r9-tasks01-pipeline-author-draft-pr-a-repo-grounded-pipeline-file-unit-r9-complete) | 797–821 |
+| 2026-08-30 | [phase-b/23 (unit R8) tasks/01 + tasks/02 — pipeline read + re-run proposal, all three CI systems](#2026-08-30-phase-b23-unit-r8-tasks01-tasks02-pipeline-read-re-run-proposal-all-three-ci-systems-unit-r8-complete) | 766–796 |
+| 2026-08-30 | [phase-b/22 (unit R7) tasks/01 + tasks/02 — cloud change proposals + the org-scoped SRE/Ops gate](#2026-08-30-phase-b22-unit-r7-tasks01-tasks02-cloud-change-proposals-the-org-scoped-sreops-gate-mode-b-one-mode-a-seam-adr-0063) | 742–765 |
+| 2026-08-30 | [phase-b/21 (unit R6) tasks/02 — Infrastructure agent + `infra-audit --cloud/--question` (Mode B)](#2026-08-30-phase-b21-unit-r6-tasks02-infrastructure-agent-infra-audit---cloud--question-mode-b) | 719–741 |
+| 2026-08-30 | [R7 open question closed: cloud-change proposals reuse the approvals table](#2026-08-30-r7-open-question-closed-cloud-change-proposals-reuse-the-approvals-table) | 709–718 |
+| 2026-08-30 | [phase-b/21 (unit R6) tasks/01 — read-only cloud-query foundation (Mode B)](#2026-08-30-phase-b21-unit-r6-tasks01-read-only-cloud-query-foundation-mode-b) | 678–708 |
+| 2026-08-30 | [Track C group Mode A: cloud operations is three agents (ADR 0061); specs phase-b/21–25](#2026-08-30-track-c-group-mode-a-cloud-operations-is-three-agents-adr-0061-specs-phase-b21-25) | 609–677 |
+| 2026-08-30 | [phase-b/19 (unit R1) tasks/02 — `agent-cli package-webhook` + per-cloud ADO route + hosted enque](#2026-08-30-phase-b19-unit-r1-tasks02-agent-cli-package-webhook-per-cloud-ado-route-hosted-enqueue) | 524–608 |
+| 2026-08-30 | [Model B topology decided (ADR 0060): catcher-only in the customer cloud](#2026-08-30-model-b-topology-decided-adr-0060-catcher-only-in-the-customer-cloud) | 500–523 |
+| 2026-08-30 | [Unit R3 built (spec phase-b/20); webhook request-path de-blocking (ADR 0059)](#2026-08-30-unit-r3-built-spec-phase-b20-webhook-request-path-de-blocking-adr-0059) | 473–499 |
+| 2026-08-30 | [Unit R1 Mode A + `tasks/01` (spec phase-b/19); ADR 0058](#2026-08-30-unit-r1-mode-a-tasks01-spec-phase-b19-adr-0058) | 420–472 |
+| 2026-08-30 | [R1 narrowed to the webhook receiver; cloud operations split into Track C (ADR 0057)](#2026-08-30-r1-narrowed-to-the-webhook-receiver-cloud-operations-split-into-track-c-adr-0057decisions0057-cloud-operations-is-a-read-and-propose-track-the-org-iam-is-the-write-gatemd) | 397–419 |
+| 2026-08-30 | [phase-b/18 (unit R4) tasks/03 — clean-container run GREEN; locked pair `v0.6.1`; **units R4 + R2](#2026-08-30-phase-b18-unit-r4-tasks03-clean-container-run-green-locked-pair-v061-units-r4-r2-built) | 372–396 |
+| 2026-08-30 | [phase-b/18 (unit R4) tasks/01 + tasks/02 built (Mode B)](#2026-08-30-phase-b18-unit-r4-tasks01-tasks02-built-mode-b) | 348–371 |
+| 2026-08-30 | [Unit R4 Mode A: onboarding is Job A only (ADR 0056); spec phase-b/18 written](#2026-08-30-unit-r4-mode-a-onboarding-is-job-a-only-adr-0056decisions0056-onboarding-is-job-a-only-the-deploy-demo-scaffolding-is-retiredmd-spec-phase-b18-written) | 304–347 |
+| 2026-08-30 | [Unit R4 scope corrected; Mode A deferred to a fresh session](#2026-08-30-unit-r4-scope-corrected-mode-a-deferred-to-a-fresh-session) | 277–303 |
+| 2026-08-30 | [Unit R2 (phase-b/16) task 03: **v0.6.0 released**; onboard half split to a new unit](#2026-08-30-unit-r2-phase-b16-task-03-v060-released-onboard-half-split-to-a-new-unit) | 244–276 |
+| 2026-08-30 | [Unit R2 (phase-b/16) Mode B: tasks 01–02 built, task 03 partial](#2026-08-30-unit-r2-phase-b16-mode-b-tasks-01-02-built-task-03-partial) | 209–243 |
+| 2026-08-30 | [Unit R2 spec written (Mode A); private org-scoped marketplace + pinned Git ref](#2026-08-30-unit-r2-spec-written-mode-a-private-org-scoped-marketplace-pinned-git-ref) | 179–208 |
+| 2026-08-29 | [phase-b/12 task 03: `app.vyomgrid.com` cut over to Auth0 (P1 complete)](#2026-08-29-phase-b12-task-03-appvyomgridcom-cut-over-to-auth0-p1-complete) | 146–178 |
+| 2026-08-29 | [(decision only) — `tenant_id="local"` history: backfill to `vyomgrid-prod`](#2026-08-29-decision-only-tenantidlocal-history-backfill-to-vyomgrid-prod) | 136–145 |
+| 2026-08-29 | [(later session) — Unit P1 task 02 built (Mode B): Auth0 provisioned, OIDC config wired](#2026-08-29-later-session-unit-p1-task-02-built-mode-b-auth0-provisioned-oidc-config-wired) | 104–135 |
+| 2026-08-29 | [(later session) — Unit P1 task 01 built (Mode B): `local` auth mode deleted](#2026-08-29-later-session-unit-p1-task-01-built-mode-b-local-auth-mode-deleted) | 86–103 |
+| 2026-08-29 | [Unit P1 spec written (Mode A); Auth0 chosen as the hosted IdP](#2026-08-29-unit-p1-spec-written-mode-a-auth0-chosen-as-the-hosted-idp) | 67–85 |
+| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 63–66 |
 
 <!-- END GENERATED: log-index -->
 
@@ -840,3 +847,220 @@ the implementation log); `spec_status_rollup.py --check` exit 0; `claude plugin 
 **Track C status:** R6–R10 all `built`, all stub-verified. Open follow-ups: unit **D4** (§07/§11
 sign-off object — needs Mode A), an `org_personas` SPA screen (`frontend-ux`), and a live run once a
 customer grants a read-only cloud/CI credential. K8: the R8/R9/R10 build is uncommitted.
+
+### 2026-08-31 — Unit R11 Mode A: the hosted webhook PR-review HITL gate (ADR 0064); spec phase-b/28
+
+Mode A decision session for **unit R11 — hosted webhook PR-review HITL gate** (new label, Role A,
+sits with R1/R3/R5). **No code** (N17). `uv run pytest` not run to change anything; HEAD baseline
+recorded in the spec as **272 passed** (post D2/D3 / phase-d/11–12).
+
+**The gap.** [ADR 0012](../decisions/0012-hosted-webhook-path-gets-a-dashboard-hitl-gate.md)
+decided the hosted webhook path must gate like a local run; [ADR 0026](../decisions/0026-github-pr-webhook-enqueues-instead-of-running-inline.md)
+moved the run onto the job queue but deferred the gate because "Model B has no patch/merge step"
+so ADR 0012's trigger never fired. `not-built.md` rows 44 + 87.
+
+**Decided — [ADR 0064](../decisions/0064-the-hosted-pr-review-gate-posts-on-a-human-decision-and-never-blocks-merge.md)
+(product shape, user 2026-08-31):** for an analysis-only path the gate governs the **outward PR
+signal**. The `impact-pr` worker job parks at a `pr_review` approval and **posts nothing** until a
+human decides. Approve → the assessment as a sticky comment; reject → the ADR 0013 blocking comment
++ reason; **one** comment either way, via a follow-on `impact-pr-publish` worker job. **No Check
+Run, no commit status, no merge block** — an org enforces on its own side. Unassigned, any org
+member resolves it (ADR 0045 §2). No timeout, no auto-post fallback (ADR 0039).
+
+**Implementation-shape (VD1–VD8 in the spec plan):**
+- Gate created by the worker, not the catcher (ADRs 0059/0060 — the catcher has no DB).
+- New `approvals.type = "pr_review"`; assessment JSON in the existing `patch_data` column;
+  **no Alembic revision** — no collision with the D2/D3 migrations.
+- The decision enqueues `impact-pr-publish --approval-id … --decision {approve,reject}`; the API
+  request handler makes no GitHub call (ADR 0059). Mirrors `_approve_feature_spec_build_approval`.
+- Scope = the GitHub PR path (`run_model_b_pr_pipeline`) only.
+- The `impact-pr` run completes `success`; the approval is the live object (the
+  `feature_spec_build` precedent).
+
+**Recorded:** ADR 0064; spec-plan + `tasks/01`–`02` at `docs/constitution/specs/phase-b/28-hosted-webhook-hitl-gate/`;
+`unit-catalog.md` (R11 subsection + separability test, in-flight list, spec-mapping row,
+cross-cutting-gaps row); `direction-wedge.md` dated entry. `specs/README.md` / `not-built.md` /
+`unit-catalog.md` generated blocks + CLAUDE.md §8 regenerate on Stop from the new spec's Status
+line (`decisions closed 2026-08-31; ready to schedule`).
+
+**Left for the Mode B sessions:** `tasks/01` (the gate + publish job + tests, `deployment`),
+`tasks/02` (arc42 Scenario E/G, `11-risks…`, `not-built.md` rows 44/87, `map/01`/`03`/`05`,
+`phase-1/07` reconciliation + Status flip). **Not verifiable until a deployed receiver exists**
+(unit R1 `tasks/03`): a live cloud PR delivery end-to-end. **P7 assumption:** the `impact-pr`
+job's `org_id` is the Model B `tenant_id`; a gate whose tenant has no hosted org is created but
+invisible — recorded, not blocking.
+
+### 2026-08-31 — phase-b/28 (unit R11) tasks/01 + tasks/02 — hosted webhook PR-review HITL gate — **UNIT R11 COMPLETE**
+
+Mode A + Mode B in one session (the phase-b/19/20/26/27 precedent). **Unit R11 is built.**
+[ADR 0064](../decisions/0064-the-hosted-pr-review-gate-posts-on-a-human-decision-and-never-blocks-merge.md)
+implements [ADR 0012](../decisions/0012-hosted-webhook-path-gets-a-dashboard-hitl-gate.md)'s
+long-deferred gate. `uv run pytest` **272 → 280 passed** (+8, `tests/agent_monitoring/test_pr_review_gate.py`,
+K7 granted). Full detail + per-criterion signal: `phase-b-implementation-log.md` (2026-08-31 entry).
+
+**Shipped (code, uncommitted):**
+- `create_pr_review_approval` in `db_sqlite.py` + `db_postgres.py` (+ `db.py` re-exports) — a copy
+  of `create_patch_approval`, `type='pr_review'`, unassigned. **No Alembic migration.**
+- `pipeline.run_model_b_pr_pipeline` stops before the PR — returns the assessment; `cli.cmd_impact_pr`
+  opens the `pr_review` approval (keeps `pipeline.py` out of `agent_monitoring` — a K1 seam the
+  task file's step 2 would have crossed; recorded in the impl log). Run completes `success`.
+- `pipeline.run_model_b_pr_publish` + `cli.cmd_impact_pr_publish` + `add_parser("impact-pr-publish")`
+  (`--approval-id`, `--decision {approve,reject}`, `--tenant-id`) — the worker job the decision
+  enqueues; posts one sticky comment via a GitHub App installation token (never `_run_gh`).
+- `api._approve_pr_review` + `reject_approval` `pr_review` branch — both enqueue `impact-pr-publish`;
+  reject also marks the run `rejected`. `notifications._LABELS["pr_review"]`.
+
+**Behaviour:** the hosted GitHub-PR path is now analysis-and-gate. Advisory only — no GitHub Check
+Run, no commit status, no merge block (ADR 0064 §3); an org wires its own branch protection.
+Unassigned gate, any org member resolves it (ADR 0045 §2). No timeout, no auto-post fallback
+(ADR 0039).
+
+**Docs reconciled:** `06-runtime-view.md` Scenario E/G, `11-risks…` (HITL-gate section → RESOLVED),
+`not-built.md` (both HITL rows struck), `map/01`/`03`/`04`/`05`, `phase-1/07`. `specs/README.md`
+row 28 + `unit-catalog.md` + `not-built.md` generated blocks + CLAUDE.md §8 regenerated
+(`--check` clean, 69 specs).
+
+**Not verified / next:** a live cloud PR delivery end-to-end — no deployed receiver yet (unit R1
+`tasks/03`). The **P7** identity gap (Model B `tenant_id` ↔ hosted `org_id`) is a documented
+assumption and its own future unit. Nothing committed (K8).
+
+---
+
+### 2026-08-31 — Unit P7 Mode A: the hosted org is the tenant (ADR 0065); spec phase-1/08
+
+Mode A, stream `deployment`. Closed all of P7's open decisions — the "two stores for one question"
+split-brain between `agent_core/tenant_registry.py` (JSON file) and the hosted `orgs` /
+`repo_connections` tables.
+
+**[ADR 0065](../decisions/0065-the-hosted-org-is-the-tenant-runtime-routing-config-is-served-from-the-hosted-db.md):**
+- The hosted `org` is the one and only tenant; `org_id ≡ tenant_id`, one value everywhere.
+- Per-org **runtime routing config** (deployment model, cloud provider, secret-store binding
+  *reference*, GitHub App installation id, ADO org/project) moves off `config/tenants.json` into a
+  **hosted-DB store**, set in the onboarding UI by an org admin (ADR 0045). Not artifact URIs —
+  those come from the per-run cache (ADR 0015).
+- The execution runtime reads that config over `GET /api/orgs/{id}/runtime-config` (scoped PAT,
+  ADR 0044 pattern), cached per run; it never touches the hosted DB (ADR 0060). `TenantRegistry`
+  gets a hosted source behind its **unchanged** method signatures.
+- `config/tenants.json` + `TenantConfig` stay as the local-dev / self-hosted single-tenant
+  fallback; `TenantConfig` is the endpoint's wire shape.
+- **Direction change:** the product commits to onboarding as many orgs as sign up through the web
+  app — the "a file until it demonstrably fails" deferral in phase-1/08 ends. File demoted, not
+  deleted.
+- **Out of scope (VD5):** GitHub-App-installation auto-provisioning — a separate future unit.
+- Decision 3 (`approvals.tenant_id`) — already closed by migration `0003` (phase-d/01).
+  Decision 4 (isolation enforcement) — stays with phase-b/10.
+
+**Deliverables:** ADR 0065; spec phase-1/08 → `decisions-closed` with § Start here + § Verified
+Decisions (VD1–VD6); old `tasks/01`–`02` replaced by **`tasks/01`–`04`** (hosted-DB store +
+onboarding fields · endpoint + `TenantRegistry` dual-source · fail-loud + identity validation ·
+`GET /api/tenants` + SPA switcher + onboarding doc). Status rollups regenerated (`--check` clean,
+69 specs); `unit-catalog.md` P7 + "Homeless by decision" updated; `direction-wedge.md` entry
+appended.
+
+**Not verified / next:** Mode B, `tasks/01` first (stream `deployment`, test baseline 280). A
+live two-org walkthrough (onboard org B, fire a webhook, confirm the runtime resolves org B's
+config with no file edit) belongs to the Mode B close-out + R1 `tasks/03`. No code this session
+(N17). Nothing committed (K8).
+
+---
+
+### 2026-08-31 — phase-1/08 (unit P7) tasks/01 — hosted-DB runtime-config store + onboarding fields
+
+Mode B, stream `deployment`. First implementation session of P7 (ADR 0065). Full detail —
+evaluation criteria, signals, deviations — is in
+[phase-b-implementation-log.md](phase-b-implementation-log.md)'s dated entry (P7's spec is under
+`phase-1/` but has no `phase-1-implementation-log.md`, so it shares that ledger like the R1/R3/R11
+`deployment` entries).
+
+**Shape choice settled:** a new **`org_runtime_config`** table (one row per `org_id`), the task's
+default — the runtime-routing concern stays separate from identity/onboarding. Written into the
+spec's § Data Changes.
+
+**Shipped:**
+- Migration `0026_org_runtime_config` (`down_revision = 0025_approval_staleness`) — dialect-agnostic
+  `create_table`; `deployment_model` (`A｜B｜A-prime`, default `B`, `CHECK`), `cloud_provider`
+  (`azure｜aws｜gcp`, nullable, `CHECK`), the three per-cloud secret-store binding **references**
+  (`key_vault_uri` / `secrets_manager_arn` / `secret_manager_project` — ADR 0015, never a
+  credential), `github_installation_id`, `ado_organization` / `ado_project`, `updated_at` /
+  `updated_by`. No artifact URIs (per-run cache, ADR 0015).
+- `get_org_runtime_config` / `upsert_org_runtime_config` in both backends, re-exported from `db.py`.
+- `GET /api/orgs/{id}/runtime-config` (any member — display open, ADR 0037; returns defaults +
+  `configured:false` when unset) and `PUT /api/orgs/{id}/runtime-config` (**admin-only**, ADR 0045;
+  validates the literal sets, the binding↔provider match, and rejects a token-looking binding value).
+- SPA: `Settings.tsx::RuntimeConfigSection` — admin form / non-admin read-only.
+
+**Verification:** `uv run pytest` 280 → **287 passed** (+7 new store/route tests, K7 granted).
+`alembic upgrade head` → `downgrade -1` → re-`upgrade` verified against a SQLite copy with existing
+rows — table dropped on downgrade, no row loss. Non-admin `PUT` → 403; admin → 200 round-trip;
+mismatched / provider-less / token-shaped bindings → 422.
+
+**Not verified / next:** live Postgres; the frontend was not type-checked/built (`node_modules`
+absent here). **`tasks/02` next** — `GET /api/orgs/{id}/runtime-config` as a `TenantRegistry` hosted
+source behind its unchanged signatures, + `hosted_client.py`; needs a fixture org with a populated
+`org_runtime_config` row. Nothing committed (K8).
+
+---
+
+### 2026-08-31 — unit-catalog.md reconciled: P7 in flight, D2/D3 built
+
+Docs-lane cleanup, no code. `docs/roadmap/unit-catalog.md` was still filing **P7** under "Needs a
+decision session first — Mode A" and **D2 / D3** as buildable-but-open.
+
+- **P7** moved to "In flight — Mode B": `tasks/01` built 2026-08-31 (`org_runtime_config` table,
+  migration `0026`, `GET`/`PUT /api/orgs/{id}/runtime-config`, `Settings.tsx` section, `pytest`
+  280 → 287); `tasks/02`–`04` remain, baseline **287**.
+- **D2** (`phase-d/11`) and **D3** (`phase-d/12`) marked BUILT 2026-08-30 — subsections struck,
+  rows added to § Built units, the D1 + D2 → D3 chain struck as closed, cross-cutting-gap rows
+  flipped to Closed, spec-mapping rows added.
+- `spec_status_rollup.py --check` clean (69 specs). The generated build-status block was not
+  touched — P7's spec Status line still reads `decisions-closed` (correct; not all 4 tasks done).
+
+### 2026-08-31 — phase-1/08 (unit P7) tasks/02 — runtime reads tenant config over the hosted API
+
+Mode B, stream `deployment`. Full detail (criteria, signals, the endpoint-shape decision) in
+[phase-b-implementation-log.md](phase-b-implementation-log.md)'s dated entry (P7 shares that ledger —
+no `phase-1` log).
+
+- **`TenantRegistry` now has two interchangeable sources behind its unchanged `lookup_by_*`
+  signatures** (ADR 0065 §3): the JSON file when `AGENT_PLATFORM_API_URL` + `AGENT_PLATFORM_PAT` are
+  unset (local-dev / self-hosted, byte-for-byte as before), the hosted API when both are set —
+  `GET /api/runtime/tenant-config`, scoped PAT, `TenantConfig`-shaped body, cached per process. The
+  runtime never touches the hosted DB (ADR 0060).
+- **New endpoint `GET /api/runtime/tenant-config`** — a parallel runtime-facing path, *not* a reshape
+  of tasks/01's SPA `GET /api/orgs/{id}/runtime-config` (that stays the admin CRUD surface). Carries
+  secret-store binding **references** only, never a resolved secret; a PAT for another org gets `403`.
+  `?repo=` / `?installation_id=` / `?ado_project=` selectors resolve via new cross-org
+  `db.find_org_id_by_*` helpers (both backends).
+- **`agent_core/hosted_client.py`** gains `get_runtime_tenant_config` (stdlib `urllib`, no retry).
+- pytest **287 → 300** (+13 new endpoint + dual-source tests, K7 granted). No migration.
+- **Still open:** the live two-org walkthrough (ADR 0065 §Consequences) — belongs to the Mode B
+  close-out + R1 tasks/03. tasks/03 next (fail-loud + identity validation), then tasks/04 flips the
+  spec Status line. Nothing committed (K8).
+
+### 2026-08-31 — phase-1/08 (unit P7) tasks/03 — the tenant registry fails loudly on a broken config
+
+Mode B, stream `deployment`. Third P7 session (ADR 0065 §5). Baseline **300 passed**; after **308**
+(+8, one new test file, K7 granted). No migration, no signature change, no new surface.
+
+**Runbook note:** a startup / first-resolve crash raising `agent_core.tenant_registry.TenantRegistryError`
+means a **bad `config/tenants.json` entry** (unreadable JSON, a malformed entry, or the same repo /
+GitHub App installation id / `tenant_id` mapped to two tenants), or — on the hosted path — an
+`impact-pr` / job `--tenant-id` that no hosted `org` confirms. It is a config error, not a bug; the
+message names the offending entry. Fix the registry / onboard the org and re-run.
+
+- **`agent_core/tenant_registry.py`** — new `TenantRegistryError`. `_load` now raises (naming the
+  entry) on unreadable/invalid JSON, a schema-invalid entry, or a duplicate repo / `installation_id`
+  / `tenant_id` mapping — all at **construction**, where a typo used to be swallowed to `[]` and
+  surface as a webhook `404`. Hosted path: `lookup_by_tenant_id` (an identity already asserted on the
+  job argv) that the API returns `403`/`404` for now raises, naming the id, instead of a silent
+  `None`. **Unchanged:** a missing file is still an empty registry (warning, no raise); a genuine
+  discovery miss (`lookup_by_repo` / `lookup_by_installation` for an unconnected repo) still returns
+  `None` → caller `404`.
+- **Invariant held (ADR 0065 §6 / spec § Review Notes):** `git grep` confirms no code path uses a
+  `TenantRegistry` result to decide *who may read what* — the four call sites (`azure_functions`
+  `_lookup_tenant`, `ado_boards_webhook`, `cli.cmd_impact_pr` / `cmd_impact_pr_publish`) all use it
+  only for routing / re-deriving pipeline config. `tenant_id` still only scopes queries; enforcement
+  stays phase-b/10.
+- Docs: `map/02-module-graph.md` + `map/04-data-contracts.md` (the registry failure contract), this
+  entry, the implementation-log entry. **Next: tasks/04** — `GET /api/tenants` + SPA switcher +
+  onboarding sequence; it flips the spec Status line to `built`. Nothing committed (K8).

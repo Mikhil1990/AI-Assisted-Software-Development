@@ -3,6 +3,7 @@ import hmac
 import json
 import logging
 import os
+import re
 import subprocess
 import time
 import traceback
@@ -176,6 +177,24 @@ class AssignOrgPersonaRequest(BaseModel):
 
     persona: str
     user_id: str
+
+
+class RuntimeConfigUpdateRequest(BaseModel):
+    """PUT /api/orgs/{org_id}/runtime-config body (unit P7, ADR 0065 §2/§4). The org
+    admin's per-org runtime routing config. Every binding field is an ADR 0015
+    *reference* (`https://…vault.azure.net`, an ARN, a GCP project id) — never a
+    plaintext credential; the route rejects a token-looking value. Exactly one binding
+    is set and it must match `cloud_provider`. Artifact URIs are deliberately absent —
+    a hosted org's artifacts come from the per-run cache (ADR 0015)."""
+
+    deployment_model: str = "B"
+    cloud_provider: Optional[str] = None
+    key_vault_uri: Optional[str] = None
+    secrets_manager_arn: Optional[str] = None
+    secret_manager_project: Optional[str] = None
+    github_installation_id: Optional[int] = None
+    ado_organization: Optional[str] = None
+    ado_project: Optional[str] = None
 
 
 class CloudProposalRequest(BaseModel):
@@ -605,6 +624,34 @@ def _approve_feature_spec_build_approval(conn, approval: dict, org_id: str, reso
     return db.get_approval(conn, org_id, approval["id"])
 
 
+def _approve_pr_review(conn, approval: dict, org_id: str, resolved_by: str) -> dict:
+    """Resume the hosted Model B PR-review gate (unit R11, ADR 0064): a human approved
+    the Change Impact assessment, so enqueue the `impact-pr-publish` worker job that
+    posts the assessment as the sticky PR comment. The GitHub write happens in the
+    worker, never here (ADR 0059). Mirrors `_approve_feature_spec_build_approval`'s
+    resolve-then-enqueue shape and its `enqueue_failed` handling."""
+    from agent_core.orchestrator import enqueue_job
+
+    try:
+        job_id = enqueue_job(
+            "impact-pr-publish",
+            ["--approval-id", approval["id"], "--decision", "approve", "--tenant-id", org_id],
+            org_id,
+        )
+    except Exception as exc:
+        db.resolve_approval(
+            conn, approval["id"], status="enqueue_failed", reason=str(exc), resolved_by=resolved_by
+        )
+        if approval["run_id"]:
+            db.record_run_complete(conn, approval["run_id"], status="failed", error=str(exc))
+        return db.get_approval(conn, org_id, approval["id"])
+
+    db.resolve_approval(
+        conn, approval["id"], status="approved", resolved_by=resolved_by, job_id=job_id
+    )
+    return db.get_approval(conn, org_id, approval["id"])
+
+
 SECTION_RATIFICATION_GATE = "section_ratification"
 
 DOSSIER_GATE_TYPES = ("feature_scope", "feature_spec", "test_coverage")
@@ -654,6 +701,94 @@ def _require_assigned_or_substitute(conn, dossier: dict, persona: str, identity:
 # "reliability lead" / "release manager" slot is a new value here, not a migration.
 ALLOWED_ORG_PERSONAS = ("sre_ops",)
 CLOUD_CHANGE_GATE_TYPE = "cloud_change"
+
+# unit P7 (ADR 0065): per-org runtime routing config.
+ALLOWED_DEPLOYMENT_MODELS = ("A", "B", "A-prime")
+# cloud_provider -> the one secret-store binding field it may set (an ADR 0015 reference)
+CLOUD_BINDING_FIELD = {
+    "azure": "key_vault_uri",
+    "aws": "secrets_manager_arn",
+    "gcp": "secret_manager_project",
+}
+_RUNTIME_CONFIG_BINDING_FIELDS = tuple(CLOUD_BINDING_FIELD.values())
+
+
+_GCP_PROJECT_RE = re.compile(r"^[a-z][a-z0-9-]{4,28}[a-z0-9]$")
+
+
+def _validate_binding_reference(field: str, value: str) -> None:
+    """A binding is a secret-store *reference*, never a credential (ADR 0015 / ADR 0065
+    §4). Accept only the shape each cloud's reference takes; a token-looking value 422s."""
+    v = value.strip()
+    ok = False
+    if field == "key_vault_uri":
+        ok = v.startswith("https://") and "vault.azure.net" in v
+    elif field == "secrets_manager_arn":
+        ok = v.startswith("arn:aws:secretsmanager:")
+    elif field == "secret_manager_project":
+        ok = bool(_GCP_PROJECT_RE.match(v))
+    if not ok:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                f"{field} must be a secret-store reference "
+                "(a Key Vault URI, a Secrets Manager ARN, or a GCP project id) — "
+                "not a credential value (ADR 0015)."
+            ),
+        )
+
+
+def _repo_full_name_from_remote_url(url: str) -> Optional[str]:
+    """`owner/repo` from the URL forms onboarding stores in `repo_connections.remote_url`
+    (`https://host/owner/repo(.git)`, `git@host:owner/repo(.git)`). `TenantConfig.repos`
+    is a list of these full-names (unit P7 task 02 — `GET /api/runtime/tenant-config`)."""
+    if not url:
+        return None
+    v = url.strip()
+    if v.endswith(".git"):
+        v = v[:-4]
+    if v.startswith("git@") and ":" in v:
+        v = v.split(":", 1)[1]
+    parts = [p for p in v.replace("://", "/").split("/") if p]
+    if len(parts) >= 2:
+        return "/".join(parts[-2:])
+    return None
+
+
+def _build_tenant_config_dict(conn, org_id: str) -> dict:
+    """A `TenantConfig`-shaped dict (unit P7, ADR 0065 §3) for one hosted org
+    (`org_id ≡ tenant_id`): `deployment_model` / installation id / ADO fields from the
+    `org_runtime_config` store, `repos` from the org's `repo_connections`, `environment`
+    carrying only the secret-store binding **reference** (ADR 0015 — never a resolved
+    secret). Artifact URIs are absent by design: a hosted org's artifacts come from the
+    per-run cache (ADR 0015)."""
+    from agent_core.models.tenant import TenantConfig
+
+    row = db.get_org_runtime_config(conn, org_id) or {}
+    repos = []
+    for rc in db.list_repo_connections(conn, org_id):
+        full_name = _repo_full_name_from_remote_url(rc.get("remote_url") or "")
+        if full_name:
+            repos.append(full_name)
+
+    provider = row.get("cloud_provider")
+    environment = None
+    if provider:
+        environment = {"tenant_id": org_id, "cloud_provider": provider}
+        binding_field = CLOUD_BINDING_FIELD.get(provider)
+        if binding_field:
+            environment[provider] = {binding_field: row.get(binding_field)}
+
+    config = TenantConfig(
+        tenant_id=org_id,
+        deployment_model=row.get("deployment_model") or "B",
+        github_installation_id=row.get("github_installation_id"),
+        repos=repos,
+        environment=environment,
+        ado_organization=row.get("ado_organization"),
+        ado_project=row.get("ado_project"),
+    )
+    return config.model_dump()
 
 
 def _resolve_cloud_change_assignee(conn, org_id: str):
@@ -843,6 +978,8 @@ def approve_approval(conn, org_id: str, approval_id: str, resolved_by: str, iden
         return _approve_guardrail_approval(conn, approval, org_id, resolved_by)
     if approval["type"] == "feature_spec_build":
         return _approve_feature_spec_build_approval(conn, approval, org_id, resolved_by)
+    if approval["type"] == "pr_review":
+        return _approve_pr_review(conn, approval, org_id, resolved_by)
     if approval["type"] in DOSSIER_GATE_TYPES:
         return _approve_dossier_gate(conn, approval, org_id, resolved_by, identity)
     if approval["type"] == CLOUD_CHANGE_GATE_TYPE:
@@ -870,6 +1007,28 @@ def reject_approval(
     if approval["status"] != "pending":
         raise ValueError(f"Approval {approval_id} is not pending (status={approval['status']})")
 
+    if approval["type"] == "pr_review":
+        # Unit R11 / ADR 0064: record the rejection, then enqueue `impact-pr-publish`
+        # which posts the ADR 0013 blocking comment to the PR (installation token, in the
+        # worker — never the `gh` CLI path below).
+        from agent_core.orchestrator import enqueue_job
+
+        db.resolve_approval(
+            conn, approval_id, status="rejected", reason=reason, resolved_by=resolved_by
+        )
+        if approval["run_id"]:
+            db.record_run_complete(
+                conn, approval["run_id"], status="rejected", error=f"Rejected: {reason}"
+            )
+        try:
+            enqueue_job(
+                "impact-pr-publish",
+                ["--approval-id", approval_id, "--decision", "reject", "--tenant-id", org_id],
+                org_id,
+            )
+        except Exception:
+            logger.exception("impact-pr-publish enqueue failed for rejected pr_review %s", approval_id)
+        return db.get_approval(conn, org_id, approval_id)
     if approval["type"] in (
         "code_correction_patch",
         "feature_spec_build",
@@ -1594,6 +1753,142 @@ def create_app(
                 raise HTTPException(status_code=409, detail="Cannot remove the last admin")
             db.set_org_role(conn, org_id, user_id, body.role)
             return {"user_id": user_id, "role": body.role}
+        finally:
+            conn.close()
+
+    def _runtime_config_body(row: Optional[dict]) -> dict:
+        """Shape `GET /api/orgs/{id}/runtime-config` returns — the stored row, or the
+        defaults for an org an admin has not configured yet. Every field here is a
+        reference or a routing value; there is no credential to withhold (ADR 0015)."""
+        row = row or {}
+        return {
+            "deployment_model": row.get("deployment_model", "B"),
+            "cloud_provider": row.get("cloud_provider"),
+            "key_vault_uri": row.get("key_vault_uri"),
+            "secrets_manager_arn": row.get("secrets_manager_arn"),
+            "secret_manager_project": row.get("secret_manager_project"),
+            "github_installation_id": row.get("github_installation_id"),
+            "ado_organization": row.get("ado_organization"),
+            "ado_project": row.get("ado_project"),
+            "updated_at": row.get("updated_at"),
+            "updated_by": row.get("updated_by"),
+            "configured": bool(row),
+        }
+
+    @app.get("/api/orgs/{org_id}/runtime-config")
+    def api_get_org_runtime_config(org_id: str, identity: Identity = Depends(get_identity)):
+        """The org's per-org runtime routing config (unit P7, ADR 0065). Any member may
+        read — display is open to all (ADR 0037); admin-only controls edit it. task 02
+        adds the runtime's scoped-PAT consumption of this same endpoint."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_membership(conn, identity, org_id)
+            return _runtime_config_body(db.get_org_runtime_config(conn, org_id))
+        finally:
+            conn.close()
+
+    @app.put("/api/orgs/{org_id}/runtime-config")
+    def api_put_org_runtime_config(
+        org_id: str,
+        body: RuntimeConfigUpdateRequest,
+        identity: Identity = Depends(require_csrf_header),
+    ):
+        """Set the org's runtime routing config — admin-only (ADR 0045, config mutation).
+        Validates: `deployment_model` in the literal set; `cloud_provider` (if set) names
+        exactly the one binding field that is populated; each binding value is a
+        secret-store *reference*, never a credential (ADR 0015 / ADR 0065 §4)."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_admin(conn, identity, org_id)
+            if body.deployment_model not in ALLOWED_DEPLOYMENT_MODELS:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"deployment_model must be one of {list(ALLOWED_DEPLOYMENT_MODELS)}",
+                )
+            set_bindings = {
+                f: getattr(body, f) for f in _RUNTIME_CONFIG_BINDING_FIELDS if getattr(body, f)
+            }
+            if body.cloud_provider is not None:
+                if body.cloud_provider not in CLOUD_BINDING_FIELD:
+                    raise HTTPException(
+                        status_code=422,
+                        detail=f"cloud_provider must be one of {list(CLOUD_BINDING_FIELD)}",
+                    )
+                expected = CLOUD_BINDING_FIELD[body.cloud_provider]
+                if set(set_bindings) - {expected}:
+                    raise HTTPException(
+                        status_code=422,
+                        detail=(
+                            f"cloud_provider='{body.cloud_provider}' allows only the "
+                            f"'{expected}' binding; got {sorted(set_bindings)}"
+                        ),
+                    )
+            elif set_bindings:
+                raise HTTPException(
+                    status_code=422,
+                    detail="a secret-store binding requires cloud_provider to be set",
+                )
+            for field, value in set_bindings.items():
+                _validate_binding_reference(field, value)
+            db.upsert_org_runtime_config(
+                conn,
+                org_id,
+                deployment_model=body.deployment_model,
+                cloud_provider=body.cloud_provider,
+                key_vault_uri=body.key_vault_uri or None,
+                secrets_manager_arn=body.secrets_manager_arn or None,
+                secret_manager_project=body.secret_manager_project or None,
+                github_installation_id=body.github_installation_id,
+                ado_organization=body.ado_organization or None,
+                ado_project=body.ado_project or None,
+                updated_by=identity.user_id,
+            )
+            return _runtime_config_body(db.get_org_runtime_config(conn, org_id))
+        finally:
+            conn.close()
+
+    @app.get("/api/runtime/tenant-config")
+    def api_runtime_tenant_config(
+        tenant_id: Optional[str] = None,
+        repo: Optional[str] = None,
+        installation_id: Optional[int] = None,
+        ado_project: Optional[str] = None,
+        identity: Identity = Depends(get_identity),
+    ):
+        """The hosted source behind `TenantRegistry` (unit P7, ADR 0065 §3) — the
+        execution runtime reads routing config here over a scoped PAT (ADR 0044) and
+        never touches the hosted DB (ADR 0060). No selector ⇒ the caller's own org; a
+        `tenant_id` / `repo` full-name / GitHub App `installation_id` / `ado_project`
+        selector resolves another key to an org, which must still be the caller's own
+        (else `403`/`404`). `tenant_id` is not an authorization decision (ADR 0065 §6) —
+        this check only stops one org reading another's config over a shared PAT. The
+        body carries binding **references** only, never a resolved secret."""
+        given = [s for s in (tenant_id, repo, installation_id, ado_project) if s is not None]
+        if len(given) > 1:
+            raise HTTPException(
+                status_code=422,
+                detail="pass at most one of tenant_id / repo / installation_id / ado_project",
+            )
+        conn = db.get_connection(app.state.db_path)
+        try:
+            if tenant_id is not None:
+                target = tenant_id
+            elif repo is not None:
+                target = db.find_org_id_by_repo_full_name(conn, repo)
+            elif installation_id is not None:
+                target = db.find_org_id_by_installation_id(conn, installation_id)
+            elif ado_project is not None:
+                target = db.find_org_id_by_ado_project(conn, ado_project)
+            else:
+                target = identity.org_id
+
+            if target is None:
+                raise HTTPException(status_code=404, detail="No tenant matches that selector")
+            if target != identity.org_id:
+                raise HTTPException(status_code=403, detail="That tenant belongs to another org")
+            if db.get_org(conn, identity.org_id) is None:
+                raise HTTPException(status_code=404, detail="Org not found")
+            return _build_tenant_config_dict(conn, identity.org_id)
         finally:
             conn.close()
 

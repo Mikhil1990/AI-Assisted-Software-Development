@@ -2,7 +2,7 @@ Split out of [objective.md](objective.md) on 2026-08-22 to keep that document to
 platform's actual shape — these are unresolved judgment calls and debate, not the objective
 itself. Not tracked gaps (those live in
 [status/current-implementation.md](../status/current-implementation.md) and
-[roadmap/implementation-plan.md](../roadmap/implementation-plan.md)) — these are the
+[roadmap/implementation-plan.md](../archive/roadmap/implementation-plan.md)) — these are the
 open questions that bear on the platform's framing, kept here because they would change
 direction if answered differently, not a general risk list.
 
@@ -115,7 +115,7 @@ direction if answered differently, not a general risk list.
    because it couldn't see a doc-to-code link — before spending the (now understood to be
    small) effort to build it?
    **Moot — built 2026-08-16:** this question was overtaken by events; see
-   [roadmap/phase-c-docs-code-bridge.md](../roadmap/phase-c-docs-code-bridge.md). Left here, marked
+   [roadmap/phase-c-docs-code-bridge.md](../archive/roadmap/phase-c-docs-code-bridge.md). Left here, marked
    resolved, rather than deleted, so the original judgment call stays visible.
 8. **The wedge still has no defined "proven itself" threshold.** Every long-term-phase
    item in [objective.md](objective.md) and the implementation plan is gated on "once the wedge has real
@@ -290,12 +290,12 @@ not how a screen behaves, and no spec can settle them alone:
     ([07](../constitution/specs/phase-d/07-vscode-surface-parity/spec-plan.md) D5).
 19. **Is the eight-persona model still the product's spine, or was it an artifact of the
     dashboard-first framing?** [ADR 0003](../decisions/0003-persona-based-approval-routing.md) is
-    Accepted and [product/dashboard-spec.md](../product/dashboard-spec.md) specs per-persona "must
+    Accepted and [product/dashboard-spec.md](../archive/product/dashboard-spec.md) specs per-persona "must
     show / must not show" rendering — but Phase D's nine specs mention personas essentially nowhere,
     and its four-location model is persona-neutral. Either Phase D is under-specified or ADR 0003 is
     quietly being retired; both are defensible and neither is written down. Related to #15.
     **Resolved 2026-08-23, see [ADR 0018](../decisions/0018-phase-d-four-location-nav-supersedes-dashboard-spec.md):**
-    Phase D's four-location model wins. [dashboard-spec.md](../product/dashboard-spec.md) and
+    Phase D's four-location model wins. [dashboard-spec.md](../archive/product/dashboard-spec.md) and
     ADR 0003's per-persona *rendering* consequence are superseded — every user in an org sees the same
     shell in v1. ADR 0003's underlying *decision* (approval routing addresses eight named personas, not
     one generic human) is unaffected and stays Accepted; only the UI-rendering layer built on top of it
@@ -304,7 +304,7 @@ not how a screen behaves, and no spec can settle them alone:
     fleet view, onboarding, an IDE client, a notification service, and a context-memory layer is
     larger than Phases 0, B and C combined. Sequencing it ahead of Phases 2–4 is correct if it is
     D1-only; if all nine ship first, SKU capability stops for a long time. The
-    [roadmap](../roadmap/phase-d-product-surfaces.md) groups D1/D2/D3 but sets no cut line, and
+    [roadmap](../archive/roadmap/phase-d-product-surfaces.md) groups D1/D2/D3 but sets no cut line, and
     open question #8 above (no defined "wedge has proven itself" threshold) is the same question one layer up.
     **Still open as of 2026-08-23** — the nine root decisions (R1–R9) resolved this session were about
     *what* Phase D decides, not whether it ships as one phase or a program with a cut line. Left open

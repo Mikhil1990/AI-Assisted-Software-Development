@@ -9,11 +9,11 @@
 
 1. **Read** the spec plan's **§ Start here**, **§ Review Notes** (all 12), **§ Verified Decisions
    VD2, VD3, VD6, VD7**, and **§ API Contract / § Data Changes**. Read
-   [ADR 0053](../../../../decisions/0053-persona-auto-coverage-is-a-standing-admin-delegation-attributed-to-the-admin.md)
-   §2, §3, §6 and [ADR 0038](../../../../decisions/0038-persona-coverage-falls-back-to-paid-consultant-then-admin-enabled-auto.md)
+   [ADR 0053](../../../../../decisions/0053-persona-auto-coverage-is-a-standing-admin-delegation-attributed-to-the-admin.md)
+   §2, §3, §6 and [ADR 0038](../../../../../decisions/0038-persona-coverage-falls-back-to-paid-consultant-then-admin-enabled-auto.md)
    §2 (the two binding consequences). Read the last two entries of
-   [direction-wedge.md](../../../../status/direction-wedge.md) and of
-   [stakeholder-sync.md](../../../../status/stakeholder-sync.md).
+   [direction-wedge.md](../../../../../status/direction-wedge.md) and of
+   [stakeholder-sync.md](../../../../../status/stakeholder-sync.md).
 2. **Record the test baseline:** `uv sync --extra dev --extra monitoring && uv run pytest`. The
    the baseline is **147 passed** (2026-08-30, after S3). If yours differs, say so before editing —
    P5 `phase-d/09` `tasks/03` may be in flight in a parallel session, and it owns migration `0019`.

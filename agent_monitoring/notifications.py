@@ -32,6 +32,7 @@ _LABELS = {
     "feature_spec_build": "Feature spec awaiting PM approval before build",
     "policy_guardrail": "Constitution guardrail proposed from an incident, awaiting approval",
     "policy_guardrail_pr": "Constitution guardrail PR ready for review",
+    "pr_review": "Change Impact review ready — approve to post it to the PR, or reject with a reason",
 }
 
 _DEFAULT_FREQUENCY = {

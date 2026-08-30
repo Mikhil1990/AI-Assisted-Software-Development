@@ -37,8 +37,8 @@ screen on 401). **Still not closed**: an org switcher (see "Org switcher" below 
 org from Settings does not let a session switch into it) and persona-level RBAC within an org (see
 "No RBAC" below, and [phase-b/10](../constitution/specs/phase-b/10-governance-and-rbac/spec-plan.md),
 which this unblocks now that a second real signed-in identity can exist). [ADR 0012](../decisions/0012-hosted-webhook-path-gets-a-dashboard-hitl-gate.md)'s
-hosted HITL gate and [phase-2/04](../constitution/specs/phase-2/04-spec-approval-ui/spec-plan.md) are
-similarly unblocked but not yet built.
+hosted HITL gate was **built 2026-08-31** (unit R11 / phase-b/28); [phase-2/04](../constitution/specs/phase-2/04-spec-approval-ui/spec-plan.md)
+is similarly unblocked.
 
 ## Native Claude Code skill runs don't appear in dashboard history
 
@@ -65,18 +65,22 @@ still a documentation convention, not something the system enforces or audits, w
 [../product/approval-model.md](../product/approval-model.md) and
 [phase-b/10](../constitution/specs/phase-b/10-governance-and-rbac/spec-plan.md).
 
-## The hosted webhook path has no HITL gate
+## The hosted webhook path has no HITL gate — RESOLVED 2026-08-31 (unit R11 / phase-b/28)
 
-[06-runtime-view.md](06-runtime-view.md) Scenario E posts a PR comment and records a run, but no
-human is waiting in a dashboard — it is analysis-and-report, while the local path is
-analysis-and-gate. Two flows with different human contracts now exist under one architecture, and
-[ADR 0001](../decisions/0001-dashboard-first-hitl-with-pr-sync.md) does not say which one wins for a
-hosted tenant.
+Historically [06-runtime-view.md](06-runtime-view.md) Scenario E posted a PR comment and recorded a
+run with no human waiting in a dashboard — analysis-and-report, while the local path was
+analysis-and-gate. Two flows, two human contracts, one architecture.
 
-**Decided 2026-08-22, not yet built:** [ADR 0012](../decisions/0012-hosted-webhook-path-gets-a-dashboard-hitl-gate.md)
-resolves which model wins — the hosted path gates on the same dashboard approval the local path does.
-Blocked on dashboard auth (below) before it can be built for a real hosted tenant; tracked in
-[status/not-built.md](../status/not-built.md).
+**Resolved** by unit R11 / [phase-b/28](../constitution/specs/phase-b/28-hosted-webhook-hitl-gate/spec-plan.md)
+([ADR 0064](../decisions/0064-the-hosted-pr-review-gate-posts-on-a-human-decision-and-never-blocks-merge.md),
+implementing [ADR 0012](../decisions/0012-hosted-webhook-path-gets-a-dashboard-hitl-gate.md)): the
+`impact-pr` job now parks at a `pr_review` approval and posts nothing to the PR until a member
+approves or rejects it; the decision enqueues an `impact-pr-publish` job that posts the one sticky
+comment. The gate is **advisory** — no Check Run, no commit status, no merge block (ADR 0064 §3).
+
+**Residual, tracked as unit P7:** the `impact-pr` job's `org_id` is the Model B `tenant_id`; a gate
+whose tenant does not resolve to a real hosted `org_id` is created but appears in no member's inbox.
+The assessment is preserved in the run record and the approval payload.
 
 ## Rejection is terminal with no downstream effect
 
@@ -119,7 +123,7 @@ connector tables.
 ## Other tracked gaps (not re-litigated here)
 
 - RBAC/multi-user, notification SLA tracking, cost/token capture, prompt-version stamping — see
-  [roadmap/implementation-plan.md](../roadmap/implementation-plan.md) § Phase B v2+.
+  [roadmap/implementation-plan.md](../archive/roadmap/implementation-plan.md) § Phase B v2+.
 - Org switcher (dropdown for a user who belongs to more than one org) — `RunList.tsx`'s client-chosen
   tenant text filter was removed in phase-d/01 task 02 (it let a caller name another tenant; the org
   now comes only from the caller's credential). `GET /api/orgs` lists the identity's orgs, and

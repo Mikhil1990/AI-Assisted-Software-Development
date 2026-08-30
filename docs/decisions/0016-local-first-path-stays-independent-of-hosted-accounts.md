@@ -1,6 +1,6 @@
 # 0016. The local, no-login path stays fully independent of the hosted account model
 
-**Status:** Accepted (decision recorded; nothing built)
+**Status:** **Superseded** — primacy by [0030](0030-hosted-web-app-is-the-product-plugin-is-a-support-surface.md), the anonymous-local rules by [0032](0032-all-surfaces-authenticate-through-the-hosted-app.md). Its engineering rules (no agent logic assumes a Claude Code caller) survive
 **Date:** 2026-08-23
 
 ## Context

@@ -31,7 +31,7 @@ cloud-specific code stays a request/response shim.
 | 7 | AWS Lambda entry point | ✅ Built (2026-08-17) | `adapters/aws_lambda.py` — Function URL / API Gateway HTTP API payload v2.0, handles base64 bodies; `handler` dispatches on `rawPath` (`tasks/02`) |
 | 8 | Local runners per cloud, no cloud SDK required to test | ✅ Built | `local_runner.py`, `{gcp,aws,azure}_local_runner.py` — each takes an optional `ado` arg to drive the ADO route (`tasks/02`) |
 | 9 | Secrets resolved from a managed store, not env vars only | ✅ Built (2026-08-17) | `agent_core/secrets.py::SecretResolver` — additive fallback; per-tenant Key Vault / Secret Manager / Secrets Manager, Vault process-wide |
-| 10 | Runs land in the monitoring run history | 🟡 Partial | JSONL history is written; native-path parity and the dashboard HITL gate are open |
+| 10 | Runs land in the monitoring run history | ✅ Built | JSONL + SQLite history written by the `impact-pr` worker job; the dashboard HITL gate shipped 2026-08-31 (unit R11 / phase-b/28, [ADR 0064](../../../../decisions/0064-the-hosted-pr-review-gate-posts-on-a-human-decision-and-never-blocks-merge.md)) |
 | 11 | Deploy packaging of the local package | 🟡 Partial | Resolution is the pinned `agent-platform @ git+…@<tag>` ref over the org-scoped credential (unit R2 / [ADR 0052](../../../../decisions/0052-runtime-distribution-is-a-private-org-scoped-marketplace.md)); `agent-cli package-webhook --cloud azure\|gcp\|aws` emits the per-cloud bundle (unit R1 / phase-b/19 `tasks/02`, 2026-08-30). The live per-cloud deploy is phase-b/19 `tasks/03`. |
 | 12 | Webhook runs submit to the job queue instead of running synchronously | ✅ Built (2026-08-30) | `handle_request()` enqueues (`impact-pr` / `plan --from-ticket` / `reindex-push`) rather than running PU→CIA inline — ADRs 0024/0026. Unit **R3** ([ADR 0059](../../../../decisions/0059-webhook-handlers-enqueue-payload-only-enrichment-runs-in-the-worker.md), spec [phase-b/20](../../phase-b/20-webhook-request-path-deblocking/spec-plan.md)) then moved the last blocking I/O out of the request path: the ADO `get_ticket` fetch runs in `agent-cli plan --from-ticket`; the push→`repo_connections` lookup + fan-out runs in `agent-cli reindex-push`. All three handlers now share `adapters/_webhook_queue.py::enqueue_webhook_job`. |
 
@@ -55,7 +55,11 @@ GitHub / ADO webhook
         4. adapters/_webhook_queue.enqueue_webhook_job(<action>, argv, org_id=<tenant_id>)   → "queued"
   ← the worker later dispatches the job and does ALL enrichment I/O out of request:
       impact-pr      → agent_core.pipeline.run_model_b_pr_pipeline
-                       (App-JWT → installation token → diff fetch → PU → CIA → sticky comment → run history)
+                       (App-JWT → installation token → diff fetch → PU → CIA → run history);
+                       then cli.cmd_impact_pr parks at a pending `pr_review` approval — NO PR
+                       comment (unit R11 / ADR 0064). The decision enqueues impact-pr-publish,
+                       which posts the one sticky comment (approve = assessment,
+                       reject = ADR 0013 blocking comment). Advisory — no merge block.
       plan --from-ticket → agent_core.integrations.ado_boards.get_ticket → Feature Planning
       reindex-push   → find_repo_connections_by_remote_url → per-connection onboard-repo reindex
 ```
@@ -86,7 +90,7 @@ spec exists to protect. The three trigger roles and their exact contracts:
 - ~~Synchronous per-request execution means a slow LLM call holds a function invocation open~~ —
   resolved: the pipeline moved to the worker (ADRs 0024/0026) and the remaining enrichment I/O
   moved with it (unit R3 / ADR 0059). The request path is now bounded.
-- No auth on the dashboard blocks the hosted HITL gate ([ADR 0012](../../../../decisions/0012-hosted-webhook-path-gets-a-dashboard-hitl-gate.md)).
+- ~~No auth on the dashboard blocks the hosted HITL gate~~ — resolved: auth built (phase-d/01), and the gate itself built 2026-08-31 (unit R11 / phase-b/28, [ADR 0064](../../../../decisions/0064-the-hosted-pr-review-gate-posts-on-a-human-decision-and-never-blocks-merge.md) implementing [ADR 0012](../../../../decisions/0012-hosted-webhook-path-gets-a-dashboard-hitl-gate.md)). Residual: the Model B `tenant_id` ↔ hosted `org_id` identity gap (unit P7).
 
 ---
 

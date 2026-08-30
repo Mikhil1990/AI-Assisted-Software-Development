@@ -84,6 +84,8 @@
 
 - Dated entry in `docs/status/phase-b-implementation-log.md` — this is the spec's last task, so also
   flip the spec's **Status** line to *built <date>* and update `docs/constitution/specs/README.md`.
-- Dated entry in `docs/status/deployment.md`.
-- Dated line in `docs/status/direction-wedge.md`.
+- **One diary only** ([ADR 0066](../../../../../decisions/0066-close-the-loop-writes-one-diary-and-one-current-truth-home.md)):
+  the implementation-log entry above is it. Do **not** also append to `docs/status/deployment.md`.
+  Write `docs/status/direction-wedge.md` only if this cutover changed direction — retiring the
+  anonymous path already has its wedge line; shipping it is a build event, not a direction change.
 - Reconcile every section the `docs_sync` hook names.

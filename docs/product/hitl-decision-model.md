@@ -7,7 +7,7 @@ should be a new row here before it's a new row of code.
 
 **Companion documents:** [approval-model.md](approval-model.md) is the data structure and state
 machine behind every row here (including what happens on **reject**);
-[dashboard-spec.md](dashboard-spec.md) is the screen each row needs and the order to build them in.
+[dashboard-spec.md](../archive/product/dashboard-spec.md) is the screen each row needs and the order to build them in.
 
 **Legend:** ✅ built · ⚠️ partially built · ⬜ not started.
 

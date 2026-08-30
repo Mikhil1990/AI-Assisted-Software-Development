@@ -16,6 +16,7 @@ import type {
   RepoConnection,
   Run,
   RunContextResponse,
+  RuntimeConfig,
   Schedule,
   Session,
   SessionDetail,
@@ -199,6 +200,23 @@ export function createRepoConnection(
 
 export function deleteRepoConnection(orgId: string, repoId: string): Promise<{ ok: boolean }> {
   return request(`/orgs/${orgId}/repos/${repoId}`, { method: "DELETE" });
+}
+
+// --- Runtime routing config (unit P7, ADR 0065) -------------------------
+
+export function fetchRuntimeConfig(orgId: string): Promise<RuntimeConfig> {
+  return request<RuntimeConfig>(`/orgs/${orgId}/runtime-config`);
+}
+
+export function updateRuntimeConfig(
+  orgId: string,
+  body: Record<string, string | number | null>
+): Promise<RuntimeConfig> {
+  return request<RuntimeConfig>(`/orgs/${orgId}/runtime-config`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
 }
 
 // --- Onboarding (Phase D spec 06, D1/D2/D3/D6) --------------------------

@@ -4,14 +4,6 @@ from typing import TYPE_CHECKING, Optional
 import anyio
 from pydantic import BaseModel, Field
 
-from claude_agent_sdk import (
-    AssistantMessage,
-    ClaudeAgentOptions,
-    ResultMessage,
-    TextBlock,
-    query,
-)
-
 if TYPE_CHECKING:
     from agent_core.models.client import LLMUsage
 
@@ -67,6 +59,17 @@ class ClaudeAgentSDKClient:
         )
 
     async def _call_async(self, system_prompt: str, user_content: str) -> str:
+        # Import here, not at module top: AgentSDKConfig is constructed by
+        # cli_config.load_config, which get_agent_registry calls for every card on
+        # GET /api/agents. A dashboard list must not load the Claude Agent SDK.
+        from claude_agent_sdk import (
+            AssistantMessage,
+            ClaudeAgentOptions,
+            ResultMessage,
+            TextBlock,
+            query,
+        )
+
         # Reset so a retry that ultimately fails does not leave a stale receipt (task 02).
         self.last_usage = None
         options = ClaudeAgentOptions(

@@ -5,7 +5,7 @@ Eight named human roles who make decisions through the dashboard
 [ADR 0003](../decisions/0003-persona-based-approval-routing.md)). No decision routes to a generic
 "human" or "approver" — every approval type states which of these eight it belongs to. Exact routing
 per pipeline stage: [hitl-decision-model.md](hitl-decision-model.md). What each persona must (and
-must not) see on screen: [dashboard-spec.md](dashboard-spec.md).
+must not) see on screen: [dashboard-spec.md](../archive/product/dashboard-spec.md).
 
 > **The system enforces this in exactly one flow (updated 2026-08-27).** `approvals.persona` was built
 > by [ADR 0022](../decisions/0022-feature-dossier-ratification-narrows-r3-for-onboarding-first-run.md)

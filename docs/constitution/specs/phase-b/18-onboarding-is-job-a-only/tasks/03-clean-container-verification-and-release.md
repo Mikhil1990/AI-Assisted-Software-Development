@@ -13,8 +13,8 @@
    2026-08-30 impl-log entry (`phase-b-implementation-log.md`, "phase-b/16 … tasks/03 …
    v0.6.0 shipped") — that entry has the working container recipe and the
    `build/`-poisons-the-wheel gotcha.
-2. **Read** [ADR 0052](../../../../decisions/0052-runtime-distribution-is-a-private-org-scoped-marketplace.md)
-   §3 (locked pair) and [ADR 0044](../../../../decisions/0044-native-skill-runs-report-through-an-authenticated-ingest-endpoint.md)
+2. **Read** [ADR 0052](../../../../../decisions/0052-runtime-distribution-is-a-private-org-scoped-marketplace.md)
+   §3 (locked pair) and [ADR 0044](../../../../../decisions/0044-native-skill-runs-report-through-an-authenticated-ingest-endpoint.md)
    (spool fallback).
 3. **Record the test baseline:** `uv run pytest`. Should equal task 01's after-count
    (task 02 changed no logic). The only Python change in this task is the `__version__`
