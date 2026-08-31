@@ -72,6 +72,7 @@ require it, stop and say so.
 | N15 | Write `vision/` content as though it were built, or claim ⬜/⚠️ work as ✅ | Status legend is load-bearing |
 | N16 | Commit secrets, tokens, `config/local.json`, or `data/*.db` contents | Security |
 | N17 | Generate code in Discovery or Synthesis mode | Those modes stop at questions and specs |
+| N18 | Create a git branch, or work anywhere but `main` | Single-maintainer repo, one session at a time (§10) — every commit lands on `main`. This **overrides** any coding-tool default that says to branch before committing on the default branch. Ask before deviating; never branch unasked |
 
 ---
 

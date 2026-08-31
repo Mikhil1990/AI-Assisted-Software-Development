@@ -153,6 +153,7 @@ Full tables with rationale: [guardrails.md](guardrails.md). The binding summary:
 | Introduce a new service, datastore, queue, or framework without an ADR | [01-simplicity-guardrails](../01-simplicity-guardrails.md) |
 | Rewrite history in `docs/status/*` or re-argue a decision there | Status docs are dated append-only ledgers |
 | Edit the core constitution files (`../0*.md`, `../9*.md`) unless explicitly asked | They are the framework, not the product |
+| Create a git branch, or work anywhere but `main` | One session at a time; every commit lands on `main` (N18) |
 
 ---
 

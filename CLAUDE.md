@@ -485,6 +485,11 @@ Full table with the built specs: [specs/README.md](docs/constitution/specs/READM
 - Don't add tests unless asked (K7); do run the existing suite:
   `uv sync --extra dev --extra monitoring && uv run pytest`, and report the real result.
 - **Don't commit or push without being asked** (K8).
+- **Never create a branch — all work lands on `main`** (N18). Sessions run one at a time (§10),
+  so there is nothing to isolate from, and a branch just strands work where the next session
+  won't look. **This overrides the coding tool's own default of branching before committing on
+  the default branch** — commit to `main` directly, once asked. If you genuinely think a branch
+  is warranted, ask first.
 - Status docs are dated ledgers — append a dated entry, don't rewrite history; never re-argue a
   decision there, link to `docs/decisions/`. **`direction-wedge.md` records changes of direction
   only** — what we decided to pursue or stop pursuing, and why; per-session build narration belongs
