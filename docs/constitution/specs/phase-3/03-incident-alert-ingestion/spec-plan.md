@@ -1,8 +1,8 @@
-# Spec Plan: Live Incident Ingestion (PagerDuty / Opsgenie / Azure Monitor)
+# Spec Plan: Live Incident Ingestion (the observability connector family)
 
 **Phase:** 3 — Production Diagnostics & Remediation
 **Case:** 3 — the trigger half of Post-Incident RCA
-**Depends on:** [01-incident-learning-agent](../01-incident-learning-agent/spec-plan.md)
+**Depends on:** [01-incident-learning-agent](../01-incident-learning-agent/spec-plan.md); **unit A6** — the observability connector family ([ADR 0068](../../../../decisions/0068-observability-is-a-connector-family-push-triggered-and-pull-enriched.md), [unit-catalog](../../../../roadmap/unit-catalog.md))
 **Status:** `not-built` · deferred until a customer needs it — the agent exists, the live trigger does not
 
 ---
@@ -16,18 +16,31 @@ It is deferred deliberately: pasted postmortems prove the reasoning, and a pagin
 proves nothing about reasoning while adding an on-call-critical dependency. The trigger is a
 customer who wants live ingestion — not a milestone in this repo.
 
+**Scope narrowed 2026-08-31 ([ADR 0068](../../../../decisions/0068-observability-is-a-connector-family-push-triggered-and-pull-enriched.md)).**
+The provider adapters this spec used to imply are **not** its scope — they are **unit A6**, the
+observability connector *family* (`agent_core/integrations/observability/`: Application Insights /
+Azure Monitor, CloudWatch, GCP Error Reporting + Cloud Logging, Supabase, with Sentry, Datadog,
+PagerDuty, New Relic and Opsgenie first-class on the same interface, added on demand). A6 is
+authorized as a speculative build and is shared with
+[phase-3/04](../04-frontend-error-digest/spec-plan.md) (unit A3). **This spec is unit A2 — the
+inbound alert route only**: receive, verify, enqueue payload-only, and let the worker enrich through
+A6, per [ADR 0059](../../../../decisions/0059-webhook-handlers-enqueue-payload-only-enrichment-runs-in-the-worker.md).
+Ingestion is **push-triggered and pull-enriched; nothing here polls a provider.** This spec stays
+`not-built` and customer-driven; A6 does not wait on it.
+
 ---
 
 ## Planned Scope
 
 | # | Requirement | Status | Notes |
 |---|---|---|---|
-| 1 | Receive an incident webhook (PagerDuty, Opsgenie, Azure Monitor) | ❌ Not built | |
-| 2 | Normalize to the same shape local postmortems produce | ❌ Not built | The existing `incidents/*.md` parse result is the target shape |
+| 1 | Receive an incident webhook from any family member (Azure Monitor alert rule, CloudWatch alarm, GCP alerting policy, Supabase, Sentry, Datadog, PagerDuty, Opsgenie, …) | ❌ Not built | The route is this spec (A2); the per-provider adapters are **A6** |
+| 2 | Normalize to the same shape local postmortems produce | ❌ Not built | The existing `incidents/*.md` parse result is the target shape — owned by **A6**'s `base.py`, consumed here |
 | 3 | Correlate the incident timeline against recent deployments | 🟡 Partial | Git-history correlation exists; deployment-event correlation does not |
 | 4 | Produce an RCA report | ❌ Not built | Would reuse the Change Impact reasoning path |
-| 5 | Enqueue rather than run synchronously | ❌ Not built | Would be a natural second submitter to the job queue |
-| 6 | Credentials via `SecretResolver` | — | Reuse, do not re-invent |
+| 5 | Enqueue rather than run synchronously | ❌ Not built | Required, not optional — payload-only enqueue, enrichment in the worker ([ADR 0059](../../../../decisions/0059-webhook-handlers-enqueue-payload-only-enrichment-runs-in-the-worker.md)) |
+| 6 | Credentials via `SecretResolver` | — | Reuse, do not re-invent — resolved inside **A6**'s adapters |
+| 7 | **No polling** | — | A boundary, not a preference ([ADR 0068](../../../../decisions/0068-observability-is-a-connector-family-push-triggered-and-pull-enriched.md)) |
 
 ---
 

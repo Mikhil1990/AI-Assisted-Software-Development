@@ -61,6 +61,19 @@ def override_identity(app, org_id: str = SEED_ORG_ID, user_id: str = SEED_USER_I
     app.dependency_overrides[api.require_csrf_header] = ident
 
 
+def override_identity_bearer(app, org_id: str = SEED_ORG_ID, user_id: str = SEED_USER_ID) -> None:
+    """Bearer/PAT identity — the runtime (`agent-cli report-baseline` and friends)
+    reporting a real derivation, not a human authoring text through the web app (unit
+    D5, ADR 0076 §1 changed cookie-authenticated `/api/baseline/sections` semantics: it
+    now ignores client-supplied `produced_by`/`input_digest`/`correspondence`). Tests
+    that rely on those fields being honored must run as this identity, not the default
+    cookie one — `_check_csrf` is a no-op for a non-cookie `auth_source` so no CSRF
+    header is needed either."""
+    ident = lambda: Identity(org_id=org_id, user_id=user_id, email=SEED_EMAIL, auth_source="bearer")
+    app.dependency_overrides[api.get_identity] = ident
+    app.dependency_overrides[api.require_csrf_header] = ident
+
+
 @pytest.fixture
 def client(tmp_path: Path, monkeypatch):
     db_path = tmp_path / "monitoring.db"

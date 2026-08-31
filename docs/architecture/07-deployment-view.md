@@ -54,6 +54,31 @@ fail-closed posture, scoped to the execution runtime only — the API's auth bou
 The spool is a plain JSONL file; deleting it discards unsent records, and the next successful
 `agent-cli report-run` drains it.
 
+**Repo onboarding is local-first by default (unit X3, [ADR 0070](../decisions/0070-repository-access-is-one-provider-agnostic-git-path-and-onboarding-runs-local-first.md)).**
+`repo_connections.execution_mode` defaults to `'local'` (`'hosted'` is an explicit per-connection
+opt-in): `POST /api/orgs/{id}/repos/{repo_id}/onboard` enqueues **no hosted job** for a `local`
+connection — it returns the exact `agent-cli onboard --repo-url … --org-id … --connection-id …`
+command for the admin to run on their own machine or CI, where git already has whatever credentials
+it needs. That runtime has no DB access, so `agent-cli onboard`'s per-step `onboarding_state` reports
+over `POST .../onboarding-state` (same `AGENT_PLATFORM_API_URL`/`AGENT_PLATFORM_PAT` env vars and PAT
+auth as `report-run`, same fail-open discipline, sibling spool
+`~/.agent-platform/spool/onboarding-state.jsonl`) instead of a direct DB write. `--repo-path
+<checkout>` skips the clone step entirely against an existing local checkout and never deletes it.
+The **`hosted`** path — the hosted job worker clones and indexes — is the pre-X3 behaviour, still
+available as an opt-in, and is where a per-provider credential (`agent_core/git_credentials.py`
+frozen dispatch: GitHub App installation token, or a `SecretResolver` PAT for ADO/GitLab/Bitbucket) is
+resolved and injected via `GIT_ASKPASS` — never persisted, never in argv or `.git/config`. A push
+webhook against a `local` connection enqueues nothing either; it marks
+`onboarding_state.awaiting_runtime=true` so the checklist can say a re-index is due from the runtime.
+**The hosted clone/index/docs-bridge span is sandboxed** (`tasks/03` Step 8, built 2026-09-01):
+`RepoOnboarder.materialize()` (clone + map + docs-bridge) runs inside `agent_core/sandbox.py` as a
+subprocess — `_sandboxed_env()` (no `ANTHROPIC_*`, `GITHUB_APP_*`, `DATABASE_URL`), rlimits, a
+timeout, and its own explicit network policy (the sandbox's `DEFAULT_NETWORK="none"` is untouched).
+Baseline derivation (`_finish()`) runs after, unsandboxed, since it needs LLM credentials (D1 /
+ADR 0048) — it still hard-fails without one. Not yet exercised against a live private repo (no
+provider credentials in the build/dev environment) — a live GitHub/ADO onboard is the unit's
+done-condition and belongs to a session with real accounts.
+
 ## Hosted — app.vyomgrid.com (Azure App Service)
 
 A second, hosted deployment of `agent_monitoring` (API + built React SPA, single process,
@@ -155,6 +180,33 @@ Azure Functions and AWS Lambda adapters exist in code (`cloud_deployment/agent_s
 following the same thin-adapter pattern, but are not the near-term target. The full multi-cloud
 delivery model (agent templates → SDK → cloud adapter → monitoring sink, one IaC template per cloud)
 is described in [../vision/objective.md](../vision/objective.md) § Multi-cloud delivery.
+
+## Model B webhook catcher — customer-cloud deployment (packaged; not yet deployed live)
+
+The inbound webhook adapters now have a repeatable bundle-and-deploy path
+([ADR 0058](../decisions/0058-the-webhook-receiver-packages-as-one-function-per-cloud-with-multiple-routes.md),
+[ADR 0060](../decisions/0060-the-webhook-catcher-runs-standalone-in-the-customer-cloud-the-queue-and-worker-stay-hosted.md);
+spec [phase-b/19](../constitution/specs/phase-b/19-webhook-receiver-packaging/spec-plan.md) unit R1).
+
+- **One function per cloud, two routes** — `POST /github-webhook` (github-hmac) and
+  `POST /ado-webhook` (http-basic) served by a single function on Azure Functions, GCP Cloud
+  Functions Gen2, or AWS Lambda.
+- **Build:** `agent-cli package-webhook --cloud azure｜gcp｜aws --out ./out/<cloud>` emits a
+  self-contained bundle (`function_app.py`/`main.py`/`build.sh`, `requirements.txt` pinning
+  `agent-platform[<extra>] @ git+…@v0.6.1`, `.env.example`, `DEPLOY.md`) from
+  `cloud_deployment/webhook-bundle.json`. Verified: all three build at exit 0 against the
+  `v0.6.1` locked-pair ref (2026-08-31).
+- **The catcher holds no cloud or DB credential** (VD1). Its entire function-app config is the
+  inbound-verification group (`GITHUB_WEBHOOK_SECRET`, optional `ADO_WEBHOOK_AUTH_HEADER` /
+  `ADO_TRIGGER_STATE`), `TENANT_REGISTRY_PATH`, and `AGENT_PLATFORM_API_URL` + `AGENT_PLATFORM_PAT`
+  (a scoped PAT minted on the hosted platform). It makes exactly one outbound call — `POST /api/jobs`
+  to the hosted API — and the hosted queue + worker do the rest. Nothing per-customer to stand up
+  beyond the function itself.
+- **Not yet exercised against real cloud accounts.** phase-b/19 `tasks/03` (provision on each of
+  the three clouds, register a test repo, send signed PR/push/ADO webhooks, confirm the `queued`
+  `jobs` row and the resulting `runs` record on the hosted platform) is scheduled for when a signed
+  org needs a self-hosted receiver ([ADR 0033](../decisions/0033-wedge-proven-threshold-is-one-external-org-connected-and-running.md)).
+  Until then `phase-1/07` and `phase-b/19` stay `partial`.
 
 ## Secrets and sandboxing (cross-cutting to every deployment)
 

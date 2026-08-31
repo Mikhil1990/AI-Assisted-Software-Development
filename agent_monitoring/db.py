@@ -144,6 +144,7 @@ if _BACKEND == "postgres":
         upsert_baseline_section,
         upsert_notification_preference,
         upsert_org_runtime_config,
+        upsert_profile_answer,
     )
 elif _BACKEND == "sqlite":
     from agent_monitoring.db_sqlite import (  # noqa: F401
@@ -277,6 +278,7 @@ elif _BACKEND == "sqlite":
         upsert_baseline_section,
         upsert_notification_preference,
         upsert_org_runtime_config,
+        upsert_profile_answer,
     )
 else:
     raise ValueError(

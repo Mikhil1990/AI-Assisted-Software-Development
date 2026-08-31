@@ -5,45 +5,50 @@
 
 ### Entry index — newest first
 
-35 entries, 3095 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+40 entries, 3640 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-08-31 | [phase-1/08 (unit P7) tasks/03 — fail-loud load + `tenant_id ≡ org_id` validation](#2026-08-31-phase-108-unit-p7-tasks03-fail-loud-load-tenantid-orgid-validation) | 3068–3143 |
-| 2026-08-31 | [phase-1/08 (unit P7) tasks/02 — `GET /api/runtime/tenant-config` + `TenantRegistry` dual-source](#2026-08-31-phase-108-unit-p7-tasks02-get-apiruntimetenant-config-tenantregistry-dual-source) | 2974–3067 |
-| 2026-08-31 | [phase-1/08 (unit P7) tasks/01 — hosted-DB per-org runtime-config store + onboarding fields](#2026-08-31-phase-108-unit-p7-tasks01-hosted-db-per-org-runtime-config-store-onboarding-fields) | 2890–2973 |
-| 2026-08-31 | [phase-b/28 (unit R11) tasks/01 + tasks/02 — hosted webhook PR-review HITL gate — **UNIT R11 COMP](#2026-08-31-phase-b28-unit-r11-tasks01-tasks02-hosted-webhook-pr-review-hitl-gate-unit-r11-complete) | 2808–2889 |
-| 2026-08-30 | [phase-b/25 (unit R10) tasks/01 + tasks/02 — SRE reliability-posture digest + the consolidated Tr](#2026-08-30-phase-b25-unit-r10-tasks01-tasks02-sre-reliability-posture-digest-the-consolidated-track-c-read-only-proof-unit-r10-complete-track-c-r6-r10-complete) | 2713–2807 |
-| 2026-08-30 | [phase-b/24 (unit R9) tasks/01 — `pipeline-author` (draft-PR a repo-grounded pipeline file, never](#2026-08-30-phase-b24-unit-r9-tasks01-pipeline-author-draft-pr-a-repo-grounded-pipeline-file-never-deploy-unit-r9-complete) | 2645–2712 |
-| 2026-08-30 | [phase-b/23 (unit R8) tasks/01 + tasks/02 — pipeline read + re-run proposal, all three CI systems](#2026-08-30-phase-b23-unit-r8-tasks01-tasks02-pipeline-read-re-run-proposal-all-three-ci-systems-unit-r8-complete) | 2546–2644 |
-| 2026-08-30 | [phase-b/22 (unit R7) tasks/01 + tasks/02 — `ChangeProposal` + `infra-propose`/`infra-verify` + t](#2026-08-30-phase-b22-unit-r7-tasks01-tasks02-changeproposal-infra-proposeinfra-verify-the-org-scoped-sreops-gate-mode-b-one-mode-a-seam) | 2436–2545 |
-| 2026-08-30 | [phase-b/21 (unit R6) tasks/02 — Infrastructure agent + `--cloud`/`--question` + Activity digest](#2026-08-30-phase-b21-unit-r6-tasks02-infrastructure-agent---cloud--question-activity-digest) | 2358–2435 |
-| 2026-08-30 | [phase-b/27 (unit S5) tasks/01 — queue aging, colour bands, urgency with a stated reason](#2026-08-30-phase-b27-unit-s5-tasks01-queue-aging-colour-bands-urgency-with-a-stated-reason) | 2272–2357 |
-| 2026-08-30 | [phase-b/21 (unit R6) tasks/01 — read-only cloud-query foundation](#2026-08-30-phase-b21-unit-r6-tasks01-read-only-cloud-query-foundation) | 2172–2271 |
-| 2026-08-30 | [phase-b/26 (unit S4) — recommendations as a distinct record type — Mode A + Mode B, **UNIT S4 CO](#2026-08-30-phase-b26-unit-s4-recommendations-as-a-distinct-record-type-mode-a-mode-b-unit-s4-complete) | 2089–2171 |
-| 2026-08-30 | [phase-b/19 (unit R1) tasks/02 — `package-webhook` bundler + per-cloud ADO route + hosted enqueue](#2026-08-30-phase-b19-unit-r1-tasks02-package-webhook-bundler-per-cloud-ado-route-hosted-enqueue) | 1986–2088 |
-| 2026-08-30 | [phase-b/20 (unit R3) — webhook request-path de-blocking, Mode A + Mode B, **UNIT R3 COMPLETE**](#2026-08-30-phase-b20-unit-r3-webhook-request-path-de-blocking-mode-a-mode-b-unit-r3-complete) | 1924–1985 |
-| 2026-08-30 | [phase-b/19 (unit R1) Mode A + tasks/01 — contract table + packaging manifest format](#2026-08-30-phase-b19-unit-r1-mode-a-tasks01-contract-table-packaging-manifest-format) | 1854–1923 |
-| 2026-08-30 | [phase-b/18 (unit R4) tasks/03 — clean-container run GREEN + locked pair `v0.6.1`; **units R4 AND](#2026-08-30-phase-b18-unit-r4-tasks03-clean-container-run-green-locked-pair-v061-units-r4-and-r2-built) | 1767–1853 |
-| 2026-08-30 | [phase-b/18 (unit R4) tasks/01 + tasks/02 — deploy deleted, projector relocated, refs repointed](#2026-08-30-phase-b18-unit-r4-tasks01-tasks02-deploy-deleted-projector-relocated-refs-repointed) | 1622–1766 |
-| 2026-08-30 | [phase-b/16 (unit R2) tasks/03 — release + install half done; v0.6.0 shipped](#2026-08-30-phase-b16-unit-r2-tasks03-release-install-half-done-v060-shipped) | 1523–1621 |
-| 2026-08-30 | [phase-b/17 (unit S6) tasks/01 + tasks/02 + tasks/03 — **UNIT S6 COMPLETE**](#2026-08-30-phase-b17-unit-s6-tasks01-tasks02-tasks03-unit-s6-complete) | 1394–1522 |
-| 2026-08-30 | [phase-b/16 (unit R2) tasks/01 + tasks/02 done; tasks/03 partial](#2026-08-30-phase-b16-unit-r2-tasks01-tasks02-done-tasks03-partial) | 1324–1393 |
-| 2026-08-30 | [phase-b/15 (unit S3) tasks/01 + tasks/02 — **UNIT S3 COMPLETE**](#2026-08-30-phase-b15-unit-s3-tasks01-tasks02-unit-s3-complete) | 1234–1323 |
-| 2026-08-29 | [phase-b/11 (unit P6) task 03 (surfaces) — all Steps done; **unit P6 complete**](#2026-08-29-phase-b11-unit-p6-task-03-surfaces-all-steps-done-unit-p6-complete) | 1173–1233 |
-| 2026-08-29 | [phase-b/11 (unit P6) task 02 (capture at the engines) — all Steps done (new tests skipped per K7](#2026-08-29-phase-b11-unit-p6-task-02-capture-at-the-engines-all-steps-done-new-tests-skipped-per-k7) | 1112–1172 |
-| 2026-08-29 | [phase-b/11 (unit P6) task 01 (schema + record plumbing) — all Steps done (tests skipped per K7)](#2026-08-29-phase-b11-unit-p6-task-01-schema-record-plumbing-all-steps-done-tests-skipped-per-k7) | 1017–1111 |
-| 2026-08-29 | [phase-b/14 task 01 (`assigned_to` column, write path, read filter) — all Steps done](#2026-08-29-phase-b14-task-01-assignedto-column-write-path-read-filter-all-steps-done) | 913–1016 |
-| 2026-08-29 | [phase-b/10 task 03 (`/me` role field + minimal SPA gating) — Steps 1–5 done · **SPEC COMPLETE (u](#2026-08-29-phase-b10-task-03-me-role-field-minimal-spa-gating-steps-1-5-done-spec-complete-unit-s1) | 829–912 |
-| 2026-08-29 | [phase-b/10 task 02 (enforce admin on config routes) — Steps 1–6 done](#2026-08-29-phase-b10-task-02-enforce-admin-on-config-routes-steps-1-6-done) | 754–828 |
-| 2026-08-29 | [phase-b/10 task 01 (role column, migration, backfill, helpers) — Steps 1–5, 7 done](#2026-08-29-phase-b10-task-01-role-column-migration-backfill-helpers-steps-1-5-7-done) | 672–753 |
-| 2026-08-29 | [phase-b/13 task 03 (Wire the Native Skills) — Steps 1–7 done; **spec complete**](#2026-08-29-phase-b13-task-03-wire-the-native-skills-steps-1-7-done-spec-complete) | 570–671 |
-| 2026-08-29 | [phase-b/13 task 02 (`agent-cli report-run` + Local Spool) — Steps 1–9 done](#2026-08-29-phase-b13-task-02-agent-cli-report-run-local-spool-steps-1-9-done) | 460–569 |
-| 2026-08-29 | [phase-b/13 task 01 (Run Ingest Endpoint `POST /api/runs`) — Steps 1–7 done](#2026-08-29-phase-b13-task-01-run-ingest-endpoint-post-apiruns-steps-1-7-done) | 376–459 |
-| 2026-08-29 | [phase-b/12 task 03 (Live Cutover of app.vyomgrid.com) — Steps 10–12 done · P1 COMPLETE](#2026-08-29-phase-b12-task-03-live-cutover-of-appvyomgridcom-steps-10-12-done-p1-complete) | 280–375 |
-| 2026-08-29 | [phase-b/12 — decision only: `tenant_id="local"` history backfill (no code)](#2026-08-29-phase-b12-decision-only-tenantidlocal-history-backfill-no-code) | 261–279 |
-| 2026-08-29 | [phase-b/12 task 02 (Auth0 Tenant & OIDC Wiring) — Steps 7–9 done](#2026-08-29-phase-b12-task-02-auth0-tenant-oidc-wiring-steps-7-9-done) | 165–260 |
-| 2026-08-29 | [phase-b/12 task 01 (Delete the `local` Auth Mode) — Steps 1–6 done](#2026-08-29-phase-b12-task-01-delete-the-local-auth-mode-steps-1-6-done) | 57–164 |
+| 2026-09-01 | [phase-b/29 (unit X3) tasks/03 Step 8 — hosted clone sandboxed; **UNIT X3 COMPLETE, X1 UNBLOCKED*](#2026-09-01-phase-b29-unit-x3-tasks03-step-8-hosted-clone-sandboxed-unit-x3-complete-x1-unblocked) | 3567–3693 |
+| 2026-09-01 | [phase-b/29 (unit X3) tasks/03 Steps 1-7 — local-first execution; Step 8 (sandbox) not started](#2026-09-01-phase-b29-unit-x3-tasks03-steps-1-7-local-first-execution-step-8-sandbox-not-started) | 3430–3566 |
+| 2026-09-01 | [phase-b/29 (unit X3) tasks/02 — provider credential dispatch + `GIT_ASKPASS` injection; Step 5 f](#2026-09-01-phase-b29-unit-x3-tasks02-provider-credential-dispatch-gitaskpass-injection-step-5-folded-into-tasks03-by-user-decision) | 3314–3429 |
+| 2026-09-01 | [phase-b/29 (unit X3) tasks/01 — write-time URL validation + git-output redaction done; sandboxed](#2026-09-01-phase-b29-unit-x3-tasks01-write-time-url-validation-git-output-redaction-done-sandboxed-clone-step-5-blocked-and-reported) | 3201–3313 |
+| 2026-08-31 | [phase-b/19 (unit R1) tasks/03 — bundle ref pinned + deploy runbook staged; **live deploy NOT don](#2026-08-31-phase-b19-unit-r1-tasks03-bundle-ref-pinned-deploy-runbook-staged-live-deploy-not-done-no-signed-org) | 3152–3200 |
+| 2026-08-31 | [phase-1/08 (unit P7) tasks/03 — fail-loud load + `tenant_id ≡ org_id` validation](#2026-08-31-phase-108-unit-p7-tasks03-fail-loud-load-tenantid-orgid-validation) | 3073–3151 |
+| 2026-08-31 | [phase-1/08 (unit P7) tasks/02 — `GET /api/runtime/tenant-config` + `TenantRegistry` dual-source](#2026-08-31-phase-108-unit-p7-tasks02-get-apiruntimetenant-config-tenantregistry-dual-source) | 2979–3072 |
+| 2026-08-31 | [phase-1/08 (unit P7) tasks/01 — hosted-DB per-org runtime-config store + onboarding fields](#2026-08-31-phase-108-unit-p7-tasks01-hosted-db-per-org-runtime-config-store-onboarding-fields) | 2895–2978 |
+| 2026-08-31 | [phase-b/28 (unit R11) tasks/01 + tasks/02 — hosted webhook PR-review HITL gate — **UNIT R11 COMP](#2026-08-31-phase-b28-unit-r11-tasks01-tasks02-hosted-webhook-pr-review-hitl-gate-unit-r11-complete) | 2813–2894 |
+| 2026-08-30 | [phase-b/25 (unit R10) tasks/01 + tasks/02 — SRE reliability-posture digest + the consolidated Tr](#2026-08-30-phase-b25-unit-r10-tasks01-tasks02-sre-reliability-posture-digest-the-consolidated-track-c-read-only-proof-unit-r10-complete-track-c-r6-r10-complete) | 2718–2812 |
+| 2026-08-30 | [phase-b/24 (unit R9) tasks/01 — `pipeline-author` (draft-PR a repo-grounded pipeline file, never](#2026-08-30-phase-b24-unit-r9-tasks01-pipeline-author-draft-pr-a-repo-grounded-pipeline-file-never-deploy-unit-r9-complete) | 2650–2717 |
+| 2026-08-30 | [phase-b/23 (unit R8) tasks/01 + tasks/02 — pipeline read + re-run proposal, all three CI systems](#2026-08-30-phase-b23-unit-r8-tasks01-tasks02-pipeline-read-re-run-proposal-all-three-ci-systems-unit-r8-complete) | 2551–2649 |
+| 2026-08-30 | [phase-b/22 (unit R7) tasks/01 + tasks/02 — `ChangeProposal` + `infra-propose`/`infra-verify` + t](#2026-08-30-phase-b22-unit-r7-tasks01-tasks02-changeproposal-infra-proposeinfra-verify-the-org-scoped-sreops-gate-mode-b-one-mode-a-seam) | 2441–2550 |
+| 2026-08-30 | [phase-b/21 (unit R6) tasks/02 — Infrastructure agent + `--cloud`/`--question` + Activity digest](#2026-08-30-phase-b21-unit-r6-tasks02-infrastructure-agent---cloud--question-activity-digest) | 2363–2440 |
+| 2026-08-30 | [phase-b/27 (unit S5) tasks/01 — queue aging, colour bands, urgency with a stated reason](#2026-08-30-phase-b27-unit-s5-tasks01-queue-aging-colour-bands-urgency-with-a-stated-reason) | 2277–2362 |
+| 2026-08-30 | [phase-b/21 (unit R6) tasks/01 — read-only cloud-query foundation](#2026-08-30-phase-b21-unit-r6-tasks01-read-only-cloud-query-foundation) | 2177–2276 |
+| 2026-08-30 | [phase-b/26 (unit S4) — recommendations as a distinct record type — Mode A + Mode B, **UNIT S4 CO](#2026-08-30-phase-b26-unit-s4-recommendations-as-a-distinct-record-type-mode-a-mode-b-unit-s4-complete) | 2094–2176 |
+| 2026-08-30 | [phase-b/19 (unit R1) tasks/02 — `package-webhook` bundler + per-cloud ADO route + hosted enqueue](#2026-08-30-phase-b19-unit-r1-tasks02-package-webhook-bundler-per-cloud-ado-route-hosted-enqueue) | 1991–2093 |
+| 2026-08-30 | [phase-b/20 (unit R3) — webhook request-path de-blocking, Mode A + Mode B, **UNIT R3 COMPLETE**](#2026-08-30-phase-b20-unit-r3-webhook-request-path-de-blocking-mode-a-mode-b-unit-r3-complete) | 1929–1990 |
+| 2026-08-30 | [phase-b/19 (unit R1) Mode A + tasks/01 — contract table + packaging manifest format](#2026-08-30-phase-b19-unit-r1-mode-a-tasks01-contract-table-packaging-manifest-format) | 1859–1928 |
+| 2026-08-30 | [phase-b/18 (unit R4) tasks/03 — clean-container run GREEN + locked pair `v0.6.1`; **units R4 AND](#2026-08-30-phase-b18-unit-r4-tasks03-clean-container-run-green-locked-pair-v061-units-r4-and-r2-built) | 1772–1858 |
+| 2026-08-30 | [phase-b/18 (unit R4) tasks/01 + tasks/02 — deploy deleted, projector relocated, refs repointed](#2026-08-30-phase-b18-unit-r4-tasks01-tasks02-deploy-deleted-projector-relocated-refs-repointed) | 1627–1771 |
+| 2026-08-30 | [phase-b/16 (unit R2) tasks/03 — release + install half done; v0.6.0 shipped](#2026-08-30-phase-b16-unit-r2-tasks03-release-install-half-done-v060-shipped) | 1528–1626 |
+| 2026-08-30 | [phase-b/17 (unit S6) tasks/01 + tasks/02 + tasks/03 — **UNIT S6 COMPLETE**](#2026-08-30-phase-b17-unit-s6-tasks01-tasks02-tasks03-unit-s6-complete) | 1399–1527 |
+| 2026-08-30 | [phase-b/16 (unit R2) tasks/01 + tasks/02 done; tasks/03 partial](#2026-08-30-phase-b16-unit-r2-tasks01-tasks02-done-tasks03-partial) | 1329–1398 |
+| 2026-08-30 | [phase-b/15 (unit S3) tasks/01 + tasks/02 — **UNIT S3 COMPLETE**](#2026-08-30-phase-b15-unit-s3-tasks01-tasks02-unit-s3-complete) | 1239–1328 |
+| 2026-08-29 | [phase-b/11 (unit P6) task 03 (surfaces) — all Steps done; **unit P6 complete**](#2026-08-29-phase-b11-unit-p6-task-03-surfaces-all-steps-done-unit-p6-complete) | 1178–1238 |
+| 2026-08-29 | [phase-b/11 (unit P6) task 02 (capture at the engines) — all Steps done (new tests skipped per K7](#2026-08-29-phase-b11-unit-p6-task-02-capture-at-the-engines-all-steps-done-new-tests-skipped-per-k7) | 1117–1177 |
+| 2026-08-29 | [phase-b/11 (unit P6) task 01 (schema + record plumbing) — all Steps done (tests skipped per K7)](#2026-08-29-phase-b11-unit-p6-task-01-schema-record-plumbing-all-steps-done-tests-skipped-per-k7) | 1022–1116 |
+| 2026-08-29 | [phase-b/14 task 01 (`assigned_to` column, write path, read filter) — all Steps done](#2026-08-29-phase-b14-task-01-assignedto-column-write-path-read-filter-all-steps-done) | 918–1021 |
+| 2026-08-29 | [phase-b/10 task 03 (`/me` role field + minimal SPA gating) — Steps 1–5 done · **SPEC COMPLETE (u](#2026-08-29-phase-b10-task-03-me-role-field-minimal-spa-gating-steps-1-5-done-spec-complete-unit-s1) | 834–917 |
+| 2026-08-29 | [phase-b/10 task 02 (enforce admin on config routes) — Steps 1–6 done](#2026-08-29-phase-b10-task-02-enforce-admin-on-config-routes-steps-1-6-done) | 759–833 |
+| 2026-08-29 | [phase-b/10 task 01 (role column, migration, backfill, helpers) — Steps 1–5, 7 done](#2026-08-29-phase-b10-task-01-role-column-migration-backfill-helpers-steps-1-5-7-done) | 677–758 |
+| 2026-08-29 | [phase-b/13 task 03 (Wire the Native Skills) — Steps 1–7 done; **spec complete**](#2026-08-29-phase-b13-task-03-wire-the-native-skills-steps-1-7-done-spec-complete) | 575–676 |
+| 2026-08-29 | [phase-b/13 task 02 (`agent-cli report-run` + Local Spool) — Steps 1–9 done](#2026-08-29-phase-b13-task-02-agent-cli-report-run-local-spool-steps-1-9-done) | 465–574 |
+| 2026-08-29 | [phase-b/13 task 01 (Run Ingest Endpoint `POST /api/runs`) — Steps 1–7 done](#2026-08-29-phase-b13-task-01-run-ingest-endpoint-post-apiruns-steps-1-7-done) | 381–464 |
+| 2026-08-29 | [phase-b/12 task 03 (Live Cutover of app.vyomgrid.com) — Steps 10–12 done · P1 COMPLETE](#2026-08-29-phase-b12-task-03-live-cutover-of-appvyomgridcom-steps-10-12-done-p1-complete) | 285–380 |
+| 2026-08-29 | [phase-b/12 — decision only: `tenant_id="local"` history backfill (no code)](#2026-08-29-phase-b12-decision-only-tenantidlocal-history-backfill-no-code) | 266–284 |
+| 2026-08-29 | [phase-b/12 task 02 (Auth0 Tenant & OIDC Wiring) — Steps 7–9 done](#2026-08-29-phase-b12-task-02-auth0-tenant-oidc-wiring-steps-7-9-done) | 170–265 |
+| 2026-08-29 | [phase-b/12 task 01 (Delete the `local` Auth Mode) — Steps 1–6 done](#2026-08-29-phase-b12-task-01-delete-the-local-auth-mode-steps-1-6-done) | 62–169 |
 
 <!-- END GENERATED: log-index -->
 
@@ -3141,3 +3146,548 @@ failure contract), `docs/status/deployment.md` (dated entry + runbook note), thi
 - **Next session: tasks/04** — `GET /api/tenants` + the SPA switcher (replacing `RunList.tsx`'s
   free-text filter) + the written onboarding sequence. It flips the spec **Status:** line to
   `built` and closes unit P7. Baseline 308. Nothing committed (K8).
+
+---
+
+## 2026-08-31 — phase-b/19 (unit R1) tasks/03 — bundle ref pinned + deploy runbook staged; **live deploy NOT done (no signed org)**
+
+**Spec:** phase-b/19 (unit R1). **Task file:** `tasks/03` (live deploy + verification). **Stream:** `deployment`.
+**Steps done:** Step 1 (partial — ref filled, commit deferred K8). **Steps 2–5 not done** — they need real
+Azure/GCP/AWS accounts, provider CLI auth, a running hosted platform to mint the scoped PAT against, and a
+test repo with signed payloads. None are available this session and there is **no signed org** requiring a
+self-hosted receiver (the `tasks/03` header condition, ADR 0033). The user asked to proceed anyway; the
+honest position is that `tasks/03` has no implementation code left — tasks/01–02 shipped it all — so only
+the credential-free prep was done.
+
+**What was done and verified:**
+- `cloud_deployment/webhook-bundle.json` `agent_platform_ref` `<TAG>` → `v0.6.1` (the current locked-pair
+  release tag — `git tag -n5 v0.6.1`: "locked pair (plugin 0.6.1 / agent-platform 0.6.1)"; ADR 0052 §3).
+  No version bump needed, so no locked-pair release (K8).
+- `agent-cli package-webhook --cloud azure｜gcp｜aws` (default ref, i.e. the manifest's now-pinned
+  `v0.6.1`) → **exit 0 for all three**. `scratch_out/<cloud>/requirements.txt` shows
+  `agent-platform[<extra>] @ git+https://github.com/Mikhil1990/AI-Assisted-Software-Development@v0.6.1`.
+  `azure/.env.example` carries only the VD1 schema — inbound-verification (`GITHUB_WEBHOOK_SECRET`,
+  `ADO_WEBHOOK_AUTH_HEADER`, `ADO_TRIGGER_STATE`) + `TENANT_REGISTRY_PATH` + `AGENT_PLATFORM_API_URL` /
+  `AGENT_PLATFORM_PAT`; no cloud or DB credential (Evaluation Criterion 4 — verified for the *bundle*,
+  not a deployed function).
+- `docs/architecture/07-deployment-view.md` — new "Model B webhook catcher — customer-cloud deployment
+  (packaged; not yet deployed live)" section (build command, VD1 env, ADR 0060 single-outbound-call
+  topology, explicit "not yet exercised against real cloud accounts").
+
+**Evaluation Criteria status:** 1, 2, 3, 5 — **not verified** (require live deployed endpoints + the hosted
+platform). 4 — verified for the generated bundle only. 6 — `07-deployment-view.md` updated; the
+`phase-1/07` and `phase-b/19` Status lines are **left at `partial`** because criteria 1–5 are unmet and
+flipping them to `built` would be false.
+
+**Test count:** 312 passed before, 312 passed after (`uv run pytest -q`) — no code changed, no tests added
+(K7). Note: baseline is 312 here, higher than the spec's recorded 161 and the 308 in recent P7 entries —
+the working tree carries uncommitted work from other sessions; not investigated, no tests were added by
+this session.
+
+**Files touched:** `cloud_deployment/webhook-bundle.json`, `docs/architecture/07-deployment-view.md`,
+this log. No `map/` change (no surface/contract/edge changed — the manifest value was a placeholder fill).
+
+**Decisions:** none. The locked-pair tag choice (`v0.6.1`) is recorded in ADR 0052 / `plugin-packaging.md`
+already.
+
+**Where the next session starts:** phase-b/19 `tasks/03` steps 2–5, unchanged — schedule when a signed org
+needs a self-hosted receiver (or as an explicit pull-forward). It needs: `az`/`gcloud`/`aws` auth, the
+hosted `AGENT_PLATFORM_API_URL` + admin to mint a scoped `AGENT_PLATFORM_PAT`, a test repo +
+`GITHUB_WEBHOOK_SECRET`, and authorization to provision three real functions (Ask-First cloud mutation).
+On completion it flips `phase-1/07` and `phase-b/19` to `built`. Nothing committed (K8).
+
+---
+
+## 2026-09-01 — phase-b/29 (unit X3) tasks/01 — write-time URL validation + git-output redaction done; sandboxed clone (Step 5) BLOCKED and reported
+
+**Stream:** `deployment`. Mode B. Spec [phase-b/29](../constitution/specs/phase-b/29-provider-agnostic-repo-access/spec-plan.md),
+task file `tasks/01`, Steps 1–4 of 5 done and verified; **Step 5 not implemented — stopped and reported
+per the task's own instruction** (see below).
+
+### Test baseline
+
+`uv run pytest -q` → **312 passed** before the first edit (matches the spec's recorded baseline).
+`uv run alembic heads` → `0026_org_runtime_config` (matches). After: **318 passed** (+6: three named
+by the Evaluation Criteria, spread across two new test files). No migration was added — `tasks/01`
+needs none (the `execution_mode` column is `tasks/03`).
+
+### What was done, by step
+
+1. **`_validate_remote_url(url)` in `agent_monitoring/api.py`** (beside `_validate_binding_reference`,
+   ~741), raising `HTTPException(422, detail=…)`. Rules: transport must be `https://` or `ssh://`, or
+   the `git@host:owner/repo` SCP form; `file://`/`ext::`/`git://`/`http://` and every other scheme
+   rejected; no leading `-`; no whitespace / newline / NUL / tab; an `https://` authority containing
+   `@` is rejected as an embedded credential (an `ssh://` authority may hold `git@host` — that is the
+   SSH username, not a credential, so the `@` check is scheme-gated).
+2. **Called from `POST /api/orgs/{org_id}/repos`** (`api_create_repo`, ~1935) before
+   `db.create_repo_connection` — nothing is stored on rejection.
+3. **`agent_core/git_redaction.py`** — new module, two pure functions:
+   - `redact_git_output(text, secrets=())` — replaces each string in `secrets` and any
+     `scheme://user[:pass]@` URL-authority form with `***`. The form-based rule (not just the
+     value-in-hand) is Review Note 1: a legacy stored URL may carry a PAT no caller holds.
+   - `url_has_embedded_credentials(url)` — `True` for an `https://`/`http://` authority containing
+     `@`; `False` for `git@host:owner/repo`.
+   Applied at every boundary git output crosses out of the clone subprocess:
+   `RepoOnboarder._clone`'s `RepoOnboarderError` message (both the URL and the stderr), all **four**
+   `notify(step, "error", {"error": …})` sites in `RepoOnboarder.run` (the task said three; the
+   `docs_bridge` one is the fourth and was redacted too), and `cmd_onboard_repo` /
+   `cmd_open_dossier`'s `overall["error"]` + stderr print in `agent_core/cli.py`.
+4. **`credential_in_url` flag** added to `GET /api/orgs/{org_id}/repos/{repo_id}/onboarding` — computed
+   from `git_redaction.url_has_embedded_credentials(remote_url)`. The stored value is **not** rewritten
+   (Risk table row 1 — the customer must rotate the token).
+
+### Step 5 — sandboxed hosted clone — NOT DONE, reported as blocked
+
+`tasks/01` step 5's own Note says: sandbox the clone/index/docs-bridge span, run baseline derivation
+outside it, and *"if that split is not achievable without restructuring `RepoOnboarder.run`, stop and
+report it rather than passing credentials into the sandbox."* It is not achievable without that
+restructure, and the conflict is wider than the Note anticipated:
+
+- **The indexer and docs-bridge run in-process** inside `RepoOnboarder.run` (ADR 0056 §5 removed the
+  subprocess deliberately). `agent_core/sandbox.py` only isolates a **subprocess** (`_sandboxed_env`,
+  rlimits via `preexec_fn`, timeout). Sandboxing those steps therefore *requires* re-introducing a
+  child process and splitting `run()` so the clone directory survives the sandbox boundary for
+  derivation to run on afterwards.
+- **`_sandboxed_env` also strips `DATABASE_URL`** (not only `ANTHROPIC_*`). The `on_progress → persist`
+  callback in `cmd_onboard_repo` writes `onboarding_state` to the monitoring DB *as each step
+  completes*. A sandboxed child cannot do that write. So per-step progress persistence must also move
+  outside the sandbox — the child would emit progress on a pipe/file and the parent would persist it.
+- Net: a faithful implementation needs (a) `RepoOnboarder.run` split into a `materialize` span
+  (clone + map + docs-bridge, no delete) and a separate derivation call; (b) a new sandboxed entry
+  point (a hidden `agent-cli` subcommand or `python -m` target) invoked through a **new** `sandbox.py`
+  caller with its own network policy; (c) progress + error reporting relayed from child to parent.
+
+That is a materially larger change than "add a caller" and it touches the persistence path — exactly
+the kind of restructure the Note says to stop on. **Recommendation:** `tasks/01` step 5 (and Planned
+Scope row 3, Evaluation Criteria "env captured inside the sandboxed subprocess…" and "hosted onboard
+of a public repo still completes") should be lifted into its own task file (or folded into `tasks/03`,
+which already restructures the onboarding execution path for local-first). No decision was made this
+session — this is a report for the user / a spec-plan amendment.
+
+### Evaluation Criteria — status and signal
+
+| Criterion | Status | Signal |
+|---|---|---|
+| `POST /repos` → 422 + stores nothing for `ext::…`, `file:///etc`, `--upload-pack=…`, `https://u:t@…`, `git://…`, newline | ✅ | `tests/agent_monitoring/test_remote_url_validation.py::test_rejected_urls_422_and_store_nothing` (asserts `GET /repos == []` after) |
+| `POST /repos` → 200/201 for `https://github.com/o/r.git`, `git@github.com:o/r.git`, `ssh://git@ado.example/o/r` | ✅ | same file, `test_accepted_urls_created` |
+| `redact_git_output("fatal: https://u:abc123@h/r not found", ["abc123"])` has neither `abc123` nor `u:` | ✅ | `tests/agent_core/test_git_redaction.py` |
+| clone failure → `onboarding_state.steps.repo_reachable.error` contains `***`, no credential (read the row) | ✅ | manual: `RepoOnboarder().run("https://user:s3cr3tPAT@github.com/no/such-repo.git", on_progress=…)` — captured `on_progress` detail dict (the exact object `persist()` json-dumps) was `Failed to clone https://***@github.com/…`; asserted `s3cr3tPAT` and `user:` absent |
+| `env` inside the sandboxed onboarding subprocess lacks `ANTHROPIC_API_KEY` / `GITHUB_APP_PRIVATE_KEY` / `DATABASE_URL` | ⛔ **not done** | Step 5 blocked — see above |
+| `git diff` shows no change to `DEFAULT_NETWORK` / `DEFAULT_MEMORY` / `DEFAULT_CPUS` / `DEFAULT_TIMEOUT_SECONDS` / `resolve_sandbox_config` defaults | ✅ | `git diff agent_core/sandbox.py agent_core/cli_config.py` empty — sandbox.py untouched |
+| hosted onboard of a public repo still completes end to end under the sandbox | ⛔ **not done** | depends on Step 5 |
+| `uv run pytest` ≥ baseline + 3 new tests pass | ✅ | 312 → 318 |
+
+### Files touched
+
+- `agent_core/git_redaction.py` — **new**
+- `agent_core/agents/onboarding.py` — import + redaction at 5 sites (`_clone` message, 4 `notify` errors)
+- `agent_core/cli.py` — import + redaction in `cmd_onboard_repo` and `cmd_open_dossier` error paths
+- `agent_monitoring/api.py` — `_validate_remote_url` + `_SCP_LIKE_RE`; call in `api_create_repo`;
+  `credential_in_url` in `api_get_onboarding`
+- `tests/agent_monitoring/test_remote_url_validation.py`, `tests/agent_core/test_git_redaction.py` — **new**
+- `docs/constitution/product/map/05-surface-map.md` — `POST /api/orgs/{id}/repos` now validates
+  `remote_url` (422); `GET …/onboarding` returns `credential_in_url`
+- `docs/constitution/product/map/04-data-contracts.md` — `redact_git_output` / `_validate_remote_url` contracts
+
+### Decisions made during the session
+
+None. All of `tasks/01` is closed by ADR 0070; no fork was taken. The Step 5 blocker is **reported,
+not decided** — it needs the user to amend the spec (new task file, or fold into `tasks/03`).
+
+### Where the next session starts
+
+- **`tasks/01` Step 5 is unresolved** — the sandboxed hosted clone. Either amend `tasks/01` to carve
+  Step 5 (+ its two Evaluation Criteria + Planned Scope row 3) into a dedicated task, or fold it into
+  `tasks/03`'s restructure of the onboarding execution path. This is a spec-plan amendment, Mode A-ish.
+- Then **`tasks/02`** — provider credential dispatch, `GIT_ASKPASS` injection, GitHub App + ADO
+  adapters — as written. Baseline for it is **318 passed**.
+
+### Not verified / carried forward
+
+- Step 5 and its two runtime criteria — blocked, above.
+- The `credential_in_url` flag is unit-testable but no checklist-UI rendering was added (the SPA
+  change belongs with `tasks/03`'s `execution_mode` checklist work per the spec's API Contract table).
+- No live clone of a real private repo (that is `tasks/02`'s done-condition).
+
+---
+
+## 2026-09-01 — phase-b/29 (unit X3) tasks/02 — provider credential dispatch + `GIT_ASKPASS` injection; Step 5 folded into tasks/03 by user decision
+
+**Stream:** `deployment`. Mode B. Spec [phase-b/29](../constitution/specs/phase-b/29-provider-agnostic-repo-access/spec-plan.md),
+task file `tasks/02`, all 6 Steps done. Same session also recorded the user's decision to **fold
+`tasks/01` Step 5 (sandbox the hosted clone) into `tasks/03`** and reconciled the three task files +
+spec-plan Status + rollups for it.
+
+### Test baseline
+
+Before: **318 passed** (`tasks/01` close-out). `uv run alembic heads` → `0026_org_runtime_config`
+(no migration this task — `tasks/02` needs none; `execution_mode` is `tasks/03`). After: **322 passed**
+(+4 — the two Evaluation-Criteria tests plus two supporting cases, all in one new file).
+
+### What was done, by step
+
+1. **`agent_core/git_credentials.py`** — new. `resolve_git_credential(provider, org_id, connection, conn)
+   -> (username, secret) | None` (`None` ⇒ ambient git auth — local mode / public repo, unchanged).
+   Frozen module-level `_ADAPTERS` dict + thin adapter *functions* (no registry, no ABC), the
+   `cloud_query.py` / ADR 0068 shape. `_pat_adapter(secret_name, env_var, username)` factory builds
+   the ADO / GitLab / Bitbucket / generic adapters so the per-provider username convention (ADO `pat`,
+   GitLab `oauth2`, Bitbucket `x-token-auth`, generic `git`) lives in one place. `conn` is the
+   monitoring-DB connection (reads `org_runtime_config` — sanctioned by ADR 0070 §2, which names that
+   table; lazy `from agent_monitoring import db` inside the functions).
+2. **GitHub adapter** — reads `org_runtime_config.github_installation_id` (P7); resolves
+   `github-app-id` / `github-app-private-key` via `SecretResolver` (env or the org's store, the exact
+   pattern `pipeline.py::_model_b_installation_token` uses); calls the **existing**
+   `github_app.get_installation_token(app_id, key, installation_id, repositories=[owner/repo])`;
+   returns `("x-access-token", token)`. No installation id ⇒ `None`. Installation id present but App
+   creds unresolvable ⇒ `GitCredentialError` naming what to set (fail fast, legible — Step 6).
+3. **ADO / GitLab / Bitbucket / generic** — `SecretResolver.resolve(<name>, env_var=<VAR>,
+   tenant_env=…)` against the org's `key_vault_uri｜secrets_manager_arn｜secret_manager_project`
+   binding, built into a minimal `TenantEnvironment` by `_tenant_env_from_runtime_config`. ADO keys
+   off `ado-pat` / `ADO_PAT` (matches `ado_boards.py`). Missing ⇒ `None`.
+4. **`GIT_ASKPASS` injection in `RepoOnboarder._clone`** — signature gains `credential=None`
+   (default = today's behaviour byte-for-byte; the ambient/public/local paths are untouched, asserted
+   by `test_onboarding.py` still green + a manual check). For an `https://` URL with a credential:
+   username goes into the clone URL (a literal like `x-access-token`, not a secret), an executable
+   helper script written into the clone's temp *parent* prints `$GIT_ASKPASS_SECRET` (secret in the
+   env, **not** in the script source), `GIT_TERMINAL_PROMPT=0` set so a missing credential fails fast
+   instead of hanging, and on success `git -C <clone> remote set-url origin <tokenless repo_url>` so
+   `.git/config` carries neither token nor injected username. Helper file deleted in a `finally`.
+   Failures wrapped with `redact_git_output(..., secrets=[secret])`.
+5. **`RepoOnboarder.run`** gains `credential=` and passes it to `_clone`; its `repo_reachable` error
+   `notify` redacts with the resolved secret in hand.
+6. **Wired into the hosted onboarding path only** — `cli.py::cmd_onboard_repo`: when `--org-id` +
+   `--connection-id` are set and the connection's `execution_mode != "local"` (column lands in
+   `tasks/03`; until then every org/connection invocation is hosted), it calls
+   `resolve_git_credential(...)`. `GitCredentialError` → fail the job with that message. `None` →
+   compute `missing_credential_message(...)` and, if the clone later fails, append it as a `Hint:` to
+   the `onboarding_state` error (Step 6 — "name what to configure", no hang). Standalone/local
+   invocation (no org/connection) resolves nothing.
+
+### Evaluation Criteria — status and signal
+
+| Criterion | Status | Signal |
+|---|---|---|
+| `resolve_git_credential` returns `None` for an unconfigured org; clone then byte-identical to the public path | ✅ | `tests/agent_core/test_git_credentials.py::test_returns_none_when_nothing_configured` + `::test_ado_pat_from_env_resolves`; `test_onboarding.py` (unchanged) still green; manual: `_clone(local_repo, d)` with no credential clones `a.py` as before |
+| dispatch is frozen (module-level mapping, no `if provider ==` in the clone path) | ✅ **with noted deviation** | `test_git_credentials.py::test_dispatch_is_a_frozen_module_level_mapping` — asserts `^_ADAPTERS = {` and **zero** `provider ==` in `onboarding.py`. The spec's literal `grep -rn "if provider ==" agent_core/` also matches pre-existing, unrelated `provider` branches: `models/providers.py` (LLM provider) and `integrations/cloud_query.py` (cloud provider, Track C). Neither is git-repo-provider branching; the git-provider dispatch is `_ADAPTERS` + `_missing_credential_hint`, both inside `git_credentials.py` as the criterion intends. |
+| private **GitHub** repo clones via App token, every step `done` | ⛔ not verified | no GitHub App install / private repo credentials available in this environment |
+| private **Azure DevOps** repo clones via `SecretResolver` PAT | ⛔ not verified | same |
+| `cat /proc/<git pid>/cmdline` has no credential during the clone | ✅ by construction + manual | argv is `["git","clone","--depth","1", clone_url, dest]`; `clone_url` for a credential clone is `https://x-access-token@host/...` — the token is only ever in `env["GIT_ASKPASS_SECRET"]`. Manual: a credential clone of a bogus private URL failed in 0.9s (no hang) and the error contained no `SUPERSECRETTOKEN` substring. |
+| after a successful private clone, `remote.origin.url` has no credential | ✅ by construction | `git remote set-url origin <repo_url>` runs on success; `repo_url` is write-time-validated to carry no `user:pass@` (`tasks/01`). Not exercised against a real private clone (no creds). |
+| no credential substring in `repo_connections` / `jobs.args_json` / `onboarding_state` after a private onboard | ✅ by construction | no credential column (ADR 0015/0070 §2); `args_json` is `--repo-url <validated url>` only; `onboarding_state` errors run through `redact_git_output(secrets=[secret])` |
+| private repo with **no** credential fails naming the missing binding, no hang | ✅ | `test_git_credentials.py::test_missing_credential_message_names_the_binding`; `GIT_TERMINAL_PROMPT=0` set in `_clone`; manual 0.9s failure above |
+| `uv run pytest` ≥ baseline | ✅ | 318 → 322 |
+
+### Files touched
+
+- `agent_core/git_credentials.py` — **new** (frozen dispatch, GitHub + PAT adapters, tenant-env builder,
+  missing-credential hint)
+- `agent_core/agents/onboarding.py` — `_clone` gains `GIT_ASKPASS` injection + tokenless remote rewrite;
+  `run` gains `credential=`; imports `os`, `stat`
+- `agent_core/cli.py` — `cmd_onboard_repo` resolves + passes the credential (hosted path only), fail-fast
+  on `GitCredentialError`, `Hint:` on missing credential; imports `git_credentials`
+- `tests/agent_core/test_git_credentials.py` — **new** (4 tests)
+- `docs/constitution/product/map/02-module-graph.md` — new `git_credentials` node + edges
+  (`cli → git_credentials`, `git_credentials → github_app` / `secrets` / `agent_monitoring.db`)
+- `docs/constitution/product/map/05-surface-map.md` — `onboard-repo` row notes the credential adapter
+- **Spec reconciliation for the Step-5 fold:** `tasks/01` (title, Status, Step 5 struck, criteria),
+  `tasks/03` (title, scope note, new Step 8, +2 criteria), `spec-plan.md` Status → `partial`,
+  `docs/status/not-built.md` Lifecycle-gaps row updated; `spec_status_rollup.py --write` regenerated
+  `specs/README.md`, `not-built.md` (generated block), `unit-catalog.md`, CLAUDE.md §8. `--check` clean, 71 specs.
+
+### Decisions made during the session
+
+- **User: fold `tasks/01` Step 5 (sandbox the hosted clone) into `tasks/03`** rather than a new task
+  file — recorded in all three task files and the spec-plan Status line (above). No ADR needed: ADR 0070
+  §5 already mandates the sandbox; this only moves *which task* builds it, onto the seam `tasks/03`
+  creates (HTTP `persist()` sink, no in-sandbox DB write).
+- Adapter username conventions and secret-store key names (`ado-pat`, `gitlab-token`,
+  `bitbucket-token`, `git-pat`, `github-app-id`/`github-app-private-key`) are implementation choices
+  consistent with `ado_boards.py` / `pipeline.py`; they are documented here and in the module, not in
+  an ADR (not a seam — a new provider is one dict entry).
+
+### Where the next session starts
+
+**`tasks/03`** (Mode B, `deployment`) — the last step, closes unit X3 and unblocks X1. Baseline
+**322 passed**. It must: (1) add the `execution_mode` migration (next free revision — run
+`alembic heads`) across all three db modules; (2) flip the default to `local` with the
+"never-onboarded ⇒ local, else hosted" backfill; (3) gate the enqueue inside `_enqueue_reindex_job`;
+(4) route local `on_progress` persistence over HTTP (`hosted_client` → a new
+`POST …/onboarding-state` ingest) with one `persist()` / two sinks; (5) **Step 8** — sandbox the
+hosted clone/index/docs-bridge span on that same seam, derivation outside it (see `tasks/03` Step 8
+for the full shape).
+
+### Not verified / carried forward
+
+- Live private-repo clones (GitHub App token; ADO PAT) — no provider credentials in this environment.
+  These are the unit's done-condition and belong to a session with real accounts.
+- The GitHub adapter's `get_installation_token` call is wired but never exercised against the real
+  GitHub API here.
+- `git config --get remote.origin.url` cleanliness after a *successful* credential clone is asserted
+  by construction only (the `remote set-url` runs on the success branch), not against a live clone.
+
+---
+
+## 2026-09-01 — phase-b/29 (unit X3) tasks/03 Steps 1-7 — local-first execution; Step 8 (sandbox) not started
+
+**Stream:** `deployment`. Mode B. Spec [phase-b/29](../constitution/specs/phase-b/29-provider-agnostic-repo-access/spec-plan.md),
+task file `tasks/03`. **User decision (recorded in the `tasks/02` entry above): `tasks/03` split into
+03a (Steps 1-7, this session) and 03b (Step 8, sandbox restructure — a separate later session).**
+
+### Test baseline
+
+Before: **322 passed** (`tasks/02` close-out). `uv run alembic heads` → `0026_org_runtime_config`.
+After: **334 passed** (+12: 6 in `test_execution_mode.py`, 3 in `test_onboarding.py`, 3 in
+`test_onboard_repo_local_reporting.py`) — plus **one pre-existing test fixed**, not counted as new:
+`tests/cloud_deployment/test_github_webhook.py::test_reindex_push_fans_out_per_connection` assumed
+every push-matched connection enqueues a job; with `execution_mode` defaulting to `'local'` its bare
+fixture dicts (no `execution_mode` key) hit the new `awaiting_runtime` branch and a DB call the test
+never mocked. Fixed by adding `"execution_mode": "hosted"` to the fixture connections — this test
+represents the legacy always-enqueues behaviour, which is still correct for `hosted`.
+
+### What was done, by step
+
+1. **Migration `0027_repo_execution_mode`** — `repo_connections.execution_mode TEXT NOT NULL DEFAULT
+   'local'`; backfill `UPDATE ... SET execution_mode='hosted' WHERE last_reindexed_at IS NOT NULL`
+   (an existing row that already completed a hosted onboard keeps working; everything else defaults to
+   `local`, the Before-you-start #2 rule). **Verified: upgrade / downgrade -1 / re-upgrade clean on
+   SQLite** (`alembic.command` roundtrip via `db_sqlite._alembic_config`). **Postgres not tested — no
+   PG instance in this environment**; the migration is plain `op.add_column` + `op.execute`, mirroring
+   `0026`'s enforce-in-code-not-schema pattern, so it is expected to behave identically but this is
+   stated, not claimed. `create_repo_connection(..., execution_mode: str = "local")` added to both
+   `db_sqlite.py` and `db_postgres.py` (mirrored signatures, ADR 0007 seam); every read is `SELECT *`
+   so no read-function changes needed.
+2. **API field** — `RepoConnectionCreateRequest.execution_mode: str = "local"`, `EXECUTION_MODES =
+   ("local","hosted")`, `_validate_execution_mode` (422 on anything else), wired into `api_create_repo`.
+   `GET .../onboarding` gained `execution_mode`, `awaiting_runtime`, `local_onboard_command`.
+3. **The shared gate** — the `_enqueue_reindex_job` **closure** inside `create_app` was pulled to
+   **module level** as `enqueue_reindex_job(conn, org_id, repo, initiated_by) -> Optional[str]`
+   (Existing System Fit named this exact function as the one place to gate). `execution_mode ==
+   "local"` ⇒ `_mark_reindex_awaited_from_runtime` (merges `onboarding_state["awaiting_runtime"]=True`)
+   and returns `None`; else ⇒ the pre-existing `db.create_job(...)`, returns the job id. `api_onboard_repo`
+   and `api_reindex_repo` both call it and branch on `None`. `agent_core/cli.py::cmd_reindex_push` (the
+   push-webhook fan-out — a *second* call site the spec's Existing System Fit didn't mention, since it
+   builds its own job rather than calling the api.py helper) now does `from agent_monitoring.api import
+   enqueue_reindex_job` and uses it too, so the webhook path can't diverge from `/onboard`/`/reindex` on
+   `execution_mode` (Before-you-start #3's actual trap — gate in one shared place, not the one function
+   the spec named plus a hidden second one).
+4. **`POST .../onboard` on `local`** returns `{"execution_mode":"local","command": local_onboard_command(...)}`
+   (built into Step 3's route change). `local_onboard_command(org_id, repo)` — new module-level helper
+   in `api.py` — renders `agent-cli onboard --repo-url <url> --org-id <id> --connection-id <id>`.
+5. **HTTP onboarding-state reporting** — `agent_core/hosted_client.py::post_onboarding_state(org_id,
+   repo_id, state, *, api_url, pat)` → `POST /api/orgs/{org_id}/repos/{repo_id}/onboarding-state`.
+   New route in `api.py` (`OnboardingStateIngestRequest{onboarding_state: dict}`, `Depends(get_identity)`
+   — PAT auth, the `/api/runs` shape; `identity.org_id != org_id` → `404`; pops `awaiting_runtime`;
+   stamps `record_repo_connection_reindexed` when `state["status"]=="succeeded"`). `cmd_onboard_repo`'s
+   `persist()` is now **one function, two sinks**: `report_over_http = bool(AGENT_PLATFORM_API_URL and
+   AGENT_PLATFORM_PAT)` selects HTTP (spooling to `~/.agent-platform/spool/onboarding-state.jsonl` on
+   `HostedClientError`, sibling of `report-run`'s spool) or the pre-existing direct DB write. New
+   `_flush_onboarding_state_spool` (sibling of `_flush_spool`) runs at the start of every invocation
+   when creds are present; `--flush-only` flushes and exits. The DB-only credential-resolution /
+   product-rules-override block (unit X3 tasks/02) is now gated `and not report_over_http` — the
+   customer runtime has the checkout and ambient git credentials in hand, it never touches
+   `org_runtime_config`; only the hosted worker (no PAT env) does.
+6. **`--repo-path` / `agent-cli onboard`** — `onboard-repo` parser: `aliases=["onboard"]`, `--repo-url`
+   no longer `required`, new `--repo-path` and `--flush-only`. `RepoOnboarder.run(repo_url=None,
+   repo_path=None, ...)` — one-of guard (raises if neither), `local_checkout = repo_path is not None`;
+   local: skip `_clone`, `.is_dir()` check, `notify("repo_reachable","done",{"local_checkout":True})`,
+   the `product_rules_override` write and the `finally` `rmtree` are both skipped for a local checkout
+   (**never touch or delete the customer's own repo** — this was not explicit in the task file and is
+   the obvious failure mode of reusing `run()`'s "always mkdtemp, always rmtree" shape).
+7. **Push webhook vs. `local`** — implemented as part of Step 3's shared gate: a push for a `local`
+   connection stamps `last_push_seen_at` (so `stale` still computes) but enqueues no job;
+   `awaiting_runtime` surfaces it. Decision written into spec-plan.md's API Contract section (a new
+   paragraph, not a table row — it's a behavioural note on an existing handler, not a new route).
+
+### Evaluation Criteria — status and signal
+
+See `tasks/03`'s own Evaluation Criteria section — updated in place (checked/unchecked/partial with the
+test name or command that verifies each). Summary: **7 of 9 Steps-1-7 criteria fully met and verified**;
+1 (Postgres migration) stated as unverified (no PG here); 1 (`--repo-path` against a *private* repo end
+to end) verified by construction + unit tests rather than a live private repo (none available — same
+gap `tasks/02` carries). The 2 Step-8 criteria are untouched (Step 8 not started).
+
+### Files touched
+
+- NEW `agent_monitoring/migrations/versions/0027_repo_execution_mode.py`
+- `agent_monitoring/db_sqlite.py`, `agent_monitoring/db_postgres.py` — `create_repo_connection` signature (mirrored)
+- `agent_monitoring/api.py` — model field, `_validate_execution_mode`, `enqueue_reindex_job` (module-level,
+  replacing the `_enqueue_reindex_job` closure) + `_mark_reindex_awaited_from_runtime` +
+  `local_onboard_command`, both onboard/reindex routes, `GET .../onboarding` fields, NEW
+  `POST .../onboarding-state` route + `OnboardingStateIngestRequest`
+- `agent_core/hosted_client.py` — `post_onboarding_state`
+- `agent_core/cli.py` — `ONBOARDING_STATE_SPOOL_PATH`, `_flush_onboarding_state_spool`,
+  `cmd_onboard_repo` rewrite (two-sink `persist()`, `--repo-path`/`--flush-only`, one-of validation),
+  `cmd_reindex_push` now calls the shared gate, onboard-repo parser changes
+- `agent_core/agents/onboarding.py` — `RepoOnboarder.run` gained `repo_path`
+- NEW `tests/agent_monitoring/test_execution_mode.py` (6), NEW
+  `tests/agent_core/test_onboard_repo_local_reporting.py` (3), `tests/agent_core/test_onboarding.py`
+  (+3), `tests/cloud_deployment/test_github_webhook.py` (1 fixture fix)
+- `docs/constitution/product/map/04-data-contracts.md` (`execution_mode` column),
+  `docs/constitution/product/map/05-surface-map.md` (new ingest route, onboard/reindex branching,
+  `onboard` alias + `--repo-path`/`--flush-only`, `execution_mode` on `POST .../repos`),
+  `docs/constitution/product/map/02-module-graph.md` (`post_onboarding_state`, the `cmd_reindex_push` →
+  `enqueue_reindex_job` lazy edge), `docs/constitution/product/map/03-runtime-flows.md` (push-webhook
+  row updated for the local/hosted branch)
+- `docs/architecture/07-deployment-view.md` — new paragraph: repo onboarding is local-first by default
+- spec-plan.md — Planned Scope 9-10 ticked, API Contract gained the ingest route + the Step-7 decision
+  paragraph, Data Changes updated to the real revision id, Status line
+- `tasks/03` — Status line, Evaluation Criteria updated in place
+- `docs/status/not-built.md` — Lifecycle-gaps X3 row updated
+
+### Decisions made during the session
+
+None new. The `tasks/01`→`tasks/03` Step-8 fold was decided and recorded last session (`tasks/02`
+entry above); this session only executed 03a per that split.
+
+### Where the next session starts
+
+**`tasks/03` Step 8** (Mode B, `deployment`) — the only step left in the whole spec. Baseline
+**334 passed**, `alembic heads` = `0027_repo_execution_mode`. Per `tasks/03`'s own Step 8 text: split
+`RepoOnboarder.run` into a `materialize` span (clone + map + docs-bridge, clone dir **not** deleted)
+and a separate derivation call; run the `materialize` span for a `hosted` connection inside
+`agent_core/sandbox.py` (`_sandboxed_env`, rlimits, timeout, its own network policy — do not touch
+`DEFAULT_NETWORK`/`resolve_sandbox_config` defaults, `K10`); the sandboxed child cannot write
+`onboarding_state` directly (`_sandboxed_env` strips `DATABASE_URL` too) — reuse this session's
+HTTP-persist seam (the child emits progress on a pipe/file, the parent persists it) rather than
+inventing a second one; run baseline derivation **after** the sandboxed span, unsandboxed (needs
+`ANTHROPIC_*`). On completion: flip `tasks/03` Status to done, flip spec-plan Status to `built`, unit X3
+closes, X1 unblocks.
+
+### Not verified / carried forward
+
+- Postgres migration roundtrip (no PG instance here).
+- `--repo-path` against a real **private** repo end to end (no provider credentials in this
+  environment — same gap as `tasks/02`'s live-clone criteria).
+- SPA/checklist rendering of `execution_mode` / `awaiting_runtime` / `local_onboard_command` — no
+  criterion requires it; deferred.
+- Step 8 in full (sandboxing) — the next session.
+
+---
+
+## 2026-09-01 — phase-b/29 (unit X3) tasks/03 Step 8 — hosted clone sandboxed; **UNIT X3 COMPLETE, X1 UNBLOCKED**
+
+**Stream:** `deployment`. Mode B. Spec [phase-b/29](../constitution/specs/phase-b/29-provider-agnostic-repo-access/spec-plan.md),
+task file `tasks/03`, Step 8 (the last piece of the whole spec). Continuation of the same-day 03a
+session above.
+
+### Test baseline
+
+Before: **334 passed** (03a close-out). `alembic heads` unchanged — `0027_repo_execution_mode` (Step 8
+needs no migration). After: **341 passed** (+7).
+
+### What was done
+
+**Split `RepoOnboarder` into `materialize()` + `_finish()`** (`agent_core/agents/onboarding.py`):
+- `materialize(*, clone_dir, home_override, scan_root, repo_url, local_checkout, product_rules_override,
+  on_progress, credential)` — clone-or-checkout, generate the map, build the docs bridge. Takes
+  `clone_dir`/`home_override` as **required, caller-owned** paths (no longer `tempfile.mkdtemp()`s or
+  deletes them itself) so a subprocess can materialize into a location the parent process can read
+  after it exits. Order note: `product_rules` → `docs_bridge`, no `derive_baseline` in between (moved
+  out — see next).
+- `_finish(materialized, *, on_progress, derive_baseline)` — runs `derive_baseline` (unit D1 / ADR 0048,
+  needs LLM credentials, never sandboxed) and assembles `run()`'s return shape. **Deliberate reorder**:
+  `derive_baseline` now runs *after* `docs_bridge`, not between `product_rules` and `docs_bridge` as
+  before `tasks/03` — required so derivation always runs outside the sandboxed span, on whichever
+  process (in-process or the sandboxed subprocess's parent) has LLM credentials in scope. Nothing
+  depends on the old order (checked: neither step reads the other's output); Review Note 6 (don't touch
+  what onboarding derives) still holds — same `BaselineDeriver`, same sections, same hard-fail.
+- `run()` = `materialize()` (with its own tempdir/cleanup, unchanged from before) then `_finish()` — one
+  in-process implementation, used by local checkouts, standalone CLI, and (as a fallback) any hosted
+  invocation this session's `use_sandbox` gate doesn't cover.
+
+**Sandboxed the hosted span** (`agent_core/cli.py`):
+- `agent_core/sandbox.py::_sandboxed_env` gained an `extra_env: Optional[dict]` parameter, threaded
+  through `run_test_command`/`_run_in_docker`/`_run_subprocess` — merged in *after* the existing
+  prefix-stripping and itself re-filtered through the same check, so a caller cannot use it to smuggle
+  back a stripped variable. This is how the onboarding clone's `GIT_ASKPASS`/secret env vars (not test
+  secrets, so absent from `_SENSITIVE_ENV_PREFIXES`) reach the sandboxed subprocess. **`DEFAULT_NETWORK`
+  / `DEFAULT_MEMORY` / `DEFAULT_CPUS` / `DEFAULT_TIMEOUT_SECONDS` and `resolve_sandbox_config` are
+  untouched** — verified by `git diff` (empty on `cli_config.py`, no `DEFAULT_*` line touched in
+  `sandbox.py`).
+- New hidden CLI subcommand `_onboard-materialize` (`argparse.SUPPRESS`, not in any user-facing help
+  text) → `cmd_onboard_materialize_worker`: calls `RepoOnboarder.materialize` with the given
+  `--clone-dir`/`--home-override` (pre-computed by the parent, not tempdirs), appends one JSON line per
+  `on_progress` call to `--progress-file` (the sandboxed env has no `DATABASE_URL` to write
+  `onboarding_state` directly), and writes the final `{"status", "map_detail", "docs_detail"}` (or
+  `{"status":"failed","error":...}`) to `--result-file`. The credential secret, if any, is read from
+  the env var named by `--credential-env-var` — **never argv**; only the (non-secret) username and the
+  var *name* are CLI args.
+- New `_run_materialize_sandboxed(repo_url, scan_root, product_rules_override, credential, on_progress)`:
+  builds a work dir (`clone/`, `home/`, `progress.jsonl`, `result.json`), invokes
+  `python -m agent_core.cli _onboard-materialize ...` via `sandbox.run_test_command` with
+  `docker_image`/`timeout_seconds`/`memory`/`cpus` from `resolve_sandbox_config(Path.cwd())` but an
+  **explicit `network="bridge"`** at this call site (the clone needs egress; `resolve_sandbox_config`'s
+  own resolved network and `sandbox.py`'s `DEFAULT_NETWORK="none"` are both left alone — Review Note 3).
+  Replays `progress.jsonl` into the caller's `on_progress`, raises `RepoOnboarderError` on any failure
+  (subprocess exit code, missing result file, or a `"failed"` status), and returns a `materialize()`-
+  shaped dict (including `work_dir`, for the caller to delete) on success.
+- `cmd_onboard_repo`: computes `use_sandbox = bool(connection) and connection.get("execution_mode") !=
+  "local" and bool(repo_url) and not repo_path` inside the existing hosted-worker branch (i.e. only for
+  a URL clone on a connection that isn't `local` — `--repo-path` has no clone step to sandbox, and
+  `local` never reaches this branch at all per `tasks/03` Step 3's gate). When true: calls
+  `_run_materialize_sandboxed` then `onboarder._finish(...)` instead of `onboarder.run(...)`; the
+  `work_dir` is deleted in a `finally` alongside the existing error handling (unchanged shape — one
+  `except Exception` block still redacts and persists the failure either way).
+
+### Evaluation Criteria — status and signal
+
+Both Step 8 criteria fully met and verified — see `tasks/03`'s own Evaluation Criteria section
+(updated in place):
+- `env` inside the sandboxed subprocess has none of `ANTHROPIC_API_KEY` / `GITHUB_APP_PRIVATE_KEY` /
+  `DATABASE_URL` — a real subprocess dump via `sandbox.run_test_command` confirms all three `None`
+  (`tests/agent_core/test_sandbox_extra_env.py`); baseline derivation still hard-fails without an LLM
+  key, verified against the **real** `_derive_onboarding_baseline_sections` (this dev tree's own
+  `config/local.json` carries a working Fireworks key, so the test forces the gate
+  `_derive_onboarding_baseline_sections` actually checks — `config_has_credentials` — to `False`
+  directly, rather than trying to out-hide every ambient credential source)
+  (`tests/agent_core/test_onboard_repo_hosted_sandbox.py::test_hosted_connection_derive_baseline_still_hard_fails_without_llm_credentials`).
+- A **hosted** onboard of a public (local-filesystem, for the test) repo completes end to end under the
+  sandbox with every `onboarding_state` step `done`, persisted directly to the DB (no `AGENT_PLATFORM_*`
+  env — this is the hosted worker, not the customer runtime)
+  (`test_onboard_repo_hosted_sandbox.py::test_hosted_connection_onboards_via_sandbox_and_persists_every_step_done`);
+  `git diff` on `sandbox.py`/`cli_config.py` touches no `DEFAULT_*` constant or `resolve_sandbox_config`.
+
+### Files touched
+
+- `agent_core/agents/onboarding.py` — `materialize()` + `_finish()` split out of `run()`; `run()` now a
+  thin wrapper
+- `agent_core/sandbox.py` — `_sandboxed_env`/`run_test_command`/`_run_in_docker`/`_run_subprocess` gain
+  `extra_env`
+- `agent_core/cli.py` — `cmd_onboard_materialize_worker`, `_run_materialize_sandboxed`,
+  `cmd_onboard_repo`'s `use_sandbox` branch, the hidden `_onboard-materialize` argparse subcommand
+- NEW `tests/agent_core/test_sandbox_extra_env.py` (3), NEW
+  `tests/agent_core/test_onboard_materialize_sandboxed.py` (2), NEW
+  `tests/agent_core/test_onboard_repo_hosted_sandbox.py` (2)
+- `docs/constitution/product/map/02-module-graph.md` (cli.py's `sandbox` edge),
+  `docs/constitution/product/map/05-surface-map.md` (`onboard-repo` row — sandboxed hosted span,
+  reordered `derive_baseline`), `docs/architecture/07-deployment-view.md` (sandboxing paragraph updated
+  from "not yet" to built)
+- spec-plan.md — Status → `built`, Planned Scope row 3 → ✅
+- `tasks/03` — Status → all 8 Steps built, `UNIT X3 COMPLETE`; Step 8 criteria checked off
+
+### Decisions made during the session
+
+None new — this executed the shape `tasks/03` Step 8 and the `tasks/02` entry's fold decision already
+specified. One implementation judgment call, not a decision needing a record: `derive_baseline` moving
+from between `product_rules`/`docs_bridge` to after `docs_bridge`, in `run()` too (not only the
+sandboxed path) — kept as **one** `RepoOnboarder` implementation rather than diverging local/hosted
+step order (Review Note 5's "not a second onboarding sequence" reasoning extended to step order, not
+just code paths).
+
+### Where the next session starts
+
+**Nothing is open in phase-b/29.** Unit **X3 is complete**, all three task files built, and **X1
+(first external org connected and running) is unblocked** — the hard dependency named at the top of
+this spec since 2026-08-31. The next natural pickup is X1 itself, or another open unit from
+[unit-catalog.md](../roadmap/unit-catalog.md).
+
+### Not verified / carried forward
+
+- A live onboard of a real **private** GitHub or ADO repository, end to end, through the sandboxed
+  hosted path — no provider credentials in this build environment. This is the unit's actual
+  done-condition (Success Criteria: "A private repository on GitHub and on Azure DevOps each onboard to
+  completion") and belongs to a session with real accounts; everything up to that boundary is verified
+  by construction and by test.
+- The Postgres migration roundtrip for `0027_repo_execution_mode` (no PG instance here — carried since
+  the 03a entry above).
+- SPA/checklist rendering of the new fields — no criterion requires it.

@@ -145,8 +145,8 @@ def test_reindex_push_fans_out_per_connection(monkeypatch):
     monkeypatch.setattr(
         cli.monitoring_db, "find_repo_connections_by_remote_url",
         lambda c, urls: [
-            {"org_id": "o1", "id": "c1", "remote_url": "https://github.com/octo/hello"},
-            {"org_id": "o2", "id": "c2", "remote_url": "https://github.com/octo/hello"},
+            {"org_id": "o1", "id": "c1", "remote_url": "https://github.com/octo/hello", "execution_mode": "hosted"},
+            {"org_id": "o2", "id": "c2", "remote_url": "https://github.com/octo/hello", "execution_mode": "hosted"},
         ],
     )
     stamped = []

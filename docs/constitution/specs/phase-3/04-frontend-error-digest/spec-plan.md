@@ -2,7 +2,7 @@
 
 **Phase:** 3 — Production Diagnostics & Remediation
 **Case:** 8 — Prod UX Error Digest (Observability Watcher)
-**Depends on:** [03-incident-alert-ingestion](../03-incident-alert-ingestion/spec-plan.md) (shares the observability connector), a scheduler ([phase-4/03](../../phase-4/03-scheduled-audit-runner/spec-plan.md))
+**Depends on:** **unit A6** — the observability connector family ([ADR 0068](../../../../decisions/0068-observability-is-a-connector-family-push-triggered-and-pull-enriched.md), [unit-catalog](../../../../roadmap/unit-catalog.md)); [03-incident-alert-ingestion](../03-incident-alert-ingestion/spec-plan.md) (unit A2 — shares A6, the connector both stall on); a scheduler ([phase-4/03](../../phase-4/03-scheduled-audit-runner/spec-plan.md))
 **Status:** `on-hold` · 2026-08-24 · Decision 1 closed 2026-08-24 (hold); decisions 2–6 not yet asked — reopening restarts Mode A at Decision 2. The scheduler half of its blocker was built by phase-4/03; the real-production-traffic half stands
 
 **Where this screen goes:** [phase-d/04](../../phase-d/04-workspace-shell-and-navigation/spec-plan.md)'s
@@ -29,7 +29,7 @@ has: a time-series observability source, and a recurring trigger.
 
 | # | Requirement | Status | Notes |
 |---|---|---|---|
-| 1 | Read error events from Sentry / Datadog | ❌ Not built | No observability connector exists |
+| 1 | Read error events from the observability family (Sentry / Datadog / App Insights / CloudWatch / GCP Error Reporting / Supabase) | ❌ Not built | Owned by **unit A6** as of 2026-08-31, not by this spec |
 | 2 | Parse API error trends over a window | ❌ Not built | Aggregate, not per-event |
 | 3 | Trace errors back to specific routes | ❌ Not built | `codebase-map.json` already carries `endpoints[]` — the trace target exists |
 | 4 | Generate a weekly digest report | ❌ Not built | |
@@ -158,7 +158,7 @@ ambiguous requests: respond with questions. Not code."* Ask the user; do not pic
 | # | Decision | Options | Why it can't be defaulted |
 |---|---|---|---|
 | 1 | ~~**Is this in scope at all right now?**~~ **RESOLVED 2026-08-24 — see Verified Decisions** | Build; or hold | The spec notes this *"requires a real production app with real traffic to be worth anything — the wedge has none."* Building it against no traffic validates nothing |
-| 2 | **Which observability source?** | Sentry, Datadog, or both | Not asked this session — moot while on hold. Still shared with [phase-3/03](../03-incident-alert-ingestion/spec-plan.md), itself undecided; pick jointly with that spec's provider decision when this is reopened |
+| 2 | **Which observability source?** | Any member of the A6 family | **Narrowed 2026-08-31 by [ADR 0068](../../../../decisions/0068-observability-is-a-connector-family-push-triggered-and-pull-enriched.md)**: the connector is no longer this spec's to choose or build — **unit A6** owns the family behind one frozen interface, so this decision reduces to which providers to enable, not which to implement. Still not asked while on hold |
 | 3 | **Where does a digest land?** | Approval inbox with a non-decision item type; or its own surface | Not asked this session — moot while on hold, but **effectively pre-answered** by [ADR 0018](../../../../decisions/0018-phase-d-four-location-nav-supersedes-dashboard-spec.md)/phase-d/04's extension rule: a digest is a run type in **Activity**, not the Inbox. Confirm this still holds when reopened, don't re-litigate it |
 | 4 | **What counts as a trend?** | Absolute delta, rate-of-change, or statistical significance | Not asked this session — moot while on hold. *"Trend detection on sparse data produces noise dressed as signal"* — with low traffic, naive deltas are meaningless |
 | 5 | **Route mapping when it fails** | Report the error ungrouped; or drop it | Not asked this session — moot while on hold. `endpoints[].handler_file` will not match every runtime error (minified frontend stacks especially). Silent dropping hides the errors you most need |

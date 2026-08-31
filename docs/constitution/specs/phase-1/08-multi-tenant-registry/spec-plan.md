@@ -3,7 +3,7 @@
 **Phase:** 1 — Change Impact Analysis (formerly "Spec 10 — Multi-Tenant Scope")
 **Unit:** [P7](../../../../roadmap/unit-catalog.md#p7--reconcile-the-multi-tenant-registry--stream-deployment) · **Stream:** `deployment`
 **Depends on:** [07-serverless-webhook-adapters](../07-serverless-webhook-adapters/spec-plan.md), [phase-d/01](../../phase-d/01-accounts-orgs-and-repo-connections/spec-plan.md) (hosted `orgs` / `repo_connections`, Auth0), [phase-b/13](../../phase-b/13-native-skill-runs-reach-history/spec-plan.md) (the scoped-PAT runtime→hosted-API pattern)
-**Status:** `decisions-closed` · 2026-08-31 · unit P7 · Mode A done ([ADR 0065](../../../../decisions/0065-the-hosted-org-is-the-tenant-runtime-routing-config-is-served-from-the-hosted-db.md) + VD1–VD6), ready to schedule; `tasks/01`–`04` written. The hosted `org` is the tenant (`org_id ≡ tenant_id`); per-org runtime routing config moves off `config/tenants.json` into a hosted-DB store served over `GET /api/orgs/{id}/runtime-config` and cached per run (ADR 0015); the JSON file stays as the local-dev / self-hosted fallback. Decision 3 (`approvals.tenant_id`) was already closed by migration `0003` (phase-d/01). Mode B next — 4 task files, one session each, stream `deployment`; not yet built.
+**Status:** `built` · 2026-08-31 · unit P7 · tests 312 · Mode A done ([ADR 0065](../../../../decisions/0065-the-hosted-org-is-the-tenant-runtime-routing-config-is-served-from-the-hosted-db.md) + VD1–VD6); all four task files implemented 2026-08-31 — hosted-DB `org_runtime_config` store + migration `0026` (`01`); `GET /api/runtime/tenant-config` + `TenantRegistry` dual-source (`02`); fail-loud load + `tenant_id ≡ org_id` validation (`03`); credential-free `GET /api/tenants` + onboarding sequence in `docs/status/deployment.md` (`04`); pytest 280 → 312. The hosted `org` is the tenant (`org_id ≡ tenant_id`); per-org runtime routing config moved off `config/tenants.json` into a hosted-DB store served over the API and cached per run (ADR 0015); the JSON file stays the local-dev / self-hosted fallback. Decision 3 (`approvals.tenant_id`) was closed by migration `0003` (phase-d/01). **Task 04 deviation:** the SPA tenant switcher was already shipped as the org switcher (`org_id ≡ tenant_id`, ADR 0018 `components/Nav.tsx`); no `RunList.tsx` free-text filter exists to replace. The GitHub-App-installation auto-provisioning flow (Planned Scope item 7) is a distinct future unit (ADR 0065 §4 / VD5).
 
 ---
 
@@ -73,7 +73,7 @@ committed to onboarding many orgs through the website.
 | 6 | Per-tenant concurrency capping | ✅ Built (2026-08-17) | `JobWorkerPool`'s `max_per_tenant` — see [phase-b/09](../../phase-b/09-orchestrator-job-queue/spec-plan.md) |
 | 7 | Install-time onboarding flow (App installed → tenant provisioned) | ❌ Not built — **out of P7** | A separate later unit ([ADR 0065](../../../../decisions/0065-the-hosted-org-is-the-tenant-runtime-routing-config-is-served-from-the-hosted-db.md) VD5). P7 delivers the admin-driven connect-a-repo config path |
 | 8 | Durable production registry (database-backed) | 🟢 Scheduled — **P7 / ADR 0065** | Now specified: a hosted-DB per-`org_id` runtime-config store served over the API; `tasks/01`–`02` |
-| 9 | Tenant switcher in the UI | ❌ Not built | `RunList.tsx` has a text filter; no `GET /api/tenants` endpoint exists to populate a dropdown |
+| 9 | Tenant switcher in the UI | ✅ Built (2026-08-31) | `GET /api/tenants` (credential-free) ships — P7 task 04. The **switcher itself** is the org switcher in `components/Nav.tsx` (`org_id ≡ tenant_id`, VD1 / ADR 0018); the old `RunList.tsx` free-text filter was removed in the four-location-nav rebuild |
 | 10 | RBAC / tenant isolation enforcement | ❌ Not built | See [phase-b/10](../../phase-b/10-governance-and-rbac/spec-plan.md) — no auth anywhere yet |
 
 ---
@@ -106,13 +106,18 @@ The immediately useful piece, and the one Planned Scope item 9 is blocked on:
 |---|---|---|
 | `GET` | `/api/tenants` | `200 [{tenant_id, deployment_model, repos[], cloud_provider}]` |
 
-This is what populates the SPA's tenant switcher — `RunList.tsx` currently has a free-text
-filter because no endpoint exists to enumerate tenants. It reads the existing JSON registry
-and needs no schema work.
+**Shipped 2026-08-31 (task 04).** `agent_monitoring/api.py::api_list_tenants`, gated by
+`get_identity` (the `/api/runs` shape). It resolves through `TenantRegistry.list_tenants()`, so
+it reads the existing JSON registry on the local-dev / self-hosted path (`[]` on the hosted
+path) and needs no schema work. The SPA's tenant switcher is the **org switcher** in
+`components/Nav.tsx` (`org_id ≡ tenant_id`, VD1); this endpoint is retained for tooling / a
+future admin view.
 
 **Never return secret-store bindings or credentials in this payload** — `key_vault_uri`,
-`secrets_manager_arn`, and `secret_manager_project` are configuration, not display data, and
-this API has no authentication.
+`secrets_manager_arn`, and `secret_manager_project` are configuration, not display data. The
+route has no per-tenant isolation, `tenant_id` is not an authorization decision (ADR 0065 §6),
+and the payload is exactly `{tenant_id, deployment_model, repos[], cloud_provider}` — verified
+by `tests/agent_monitoring/test_tenants_endpoint.py`.
 
 ---
 
@@ -238,7 +243,7 @@ this table is the implementation-shape restatement.
 - [x] Lookup by repo and by installation id both resolve
 - [x] Unknown tenant returns 404, not a crash
 - [x] Every run/approval/job row carries `tenant_id` — `approvals` closed by migration `0003` (phase-d/01)
-- [ ] A tenant can be onboarded without hand-editing JSON — **P7 / ADR 0065, Mode B**
+- [x] A tenant can be onboarded without hand-editing JSON — **P7 tasks 01–04 (2026-08-31): admin sets runtime config in the hosted UI (`PUT /api/orgs/{id}/runtime-config`); onboarding sequence written into `docs/status/deployment.md`**
 - [x] An unknown-org `tenant_id` fails loudly at load/resolve, not as a webhook 404 — **P7 task 03 (2026-08-31): `TenantRegistryError`, file path raises at construction, hosted `lookup_by_tenant_id` raises on an unconfirmed asserted identity**
 - [ ] A caller cannot read another tenant's runs — **out of scope: phase-b/10** (VD6)
 

@@ -5,36 +5,40 @@
 
 ### Entry index — newest first
 
-26 entries, 849 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+30 entries, 1183 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-08-31 | [Doc churn cut at the source: ADR 0066, the archive, and one routing table](#2026-08-31-doc-churn-cut-at-the-source-adr-0066-the-archive-and-one-routing-table) | 812–888 |
-| 2026-08-30 | [D3 (phase-d/12) built — staleness propagation; the document layer's headline capability is close](#2026-08-30-d3-phase-d12-built-staleness-propagation-the-document-layers-headline-capability-is-closed) | 789–811 |
-| 2026-08-30 | [D2 (phase-d/11) built — stored bidirectional section↔code correspondence edges](#2026-08-30-d2-phase-d11-built-stored-bidirectional-sectioncode-correspondence-edges) | 770–788 |
-| 2026-08-30 | [Units D2 + D3 Mode A: correspondence edges + staleness propagation specified](#2026-08-30-units-d2-d3-mode-a-correspondence-edges-staleness-propagation-specified) | 728–769 |
-| 2026-08-30 | [unit P5 (`phase-d/09`) complete: session context memory gets its trigger (Mode B, `tasks/03`)](#2026-08-30-unit-p5-phase-d09-complete-session-context-memory-gets-its-trigger-mode-b-tasks03) | 703–727 |
-| 2026-08-30 | [(second pass) — indexed every dated ledger; corrected an overstated claim](#2026-08-30-second-pass-indexed-every-dated-ledger-corrected-an-overstated-claim) | 667–702 |
-| 2026-08-30 | [documentation de-duplication: one source for build status, indexed ledgers](#2026-08-30-documentation-de-duplication-one-source-for-build-status-indexed-ledgers) | 613–666 |
-| 2026-08-29 | [phase-d/10 (unit D1) `tasks/02` — Mode B — **D1 COMPLETE**](#2026-08-29-phase-d10-unit-d1-tasks02-mode-b-d1-complete) | 587–612 |
-| 2026-08-29 | [Unit P5 (`phase-d/09`) Mode A: the session machinery gets its trigger (ADR 0049)](#2026-08-29-unit-p5-phase-d09-mode-a-the-session-machinery-gets-its-trigger-adr-0049decisions0049-session-context-memory-binds-to-the-feature-dossier-with-a-two-stage-digestmd) | 541–586 |
-| 2026-08-29 | [phase-d/10 (unit D1) `tasks/01` step 6a built (onboarding derives 01/03/12)](#2026-08-29-phase-d10-unit-d1-tasks01-step-6a-built-onboarding-derives-010312) | 521–540 |
-| 2026-08-29 | [Correction: phase-d/09 (unit P5) is built, not Mode A](#2026-08-29-correction-phase-d09-unit-p5-is-built-not-mode-a) | 509–520 |
-| 2026-08-29 | [unit D1 (`phase-d/10`) `tasks/03` built (Mode B) — the BaselineDeriver + input-gate](#2026-08-29-unit-d1-phase-d10-tasks03-built-mode-b-the-baselinederiver-input-gate) | 485–508 |
-| 2026-08-29 | [unit D1 (`phase-d/10`) step-6 decision closed (Mode A) — ADR 0048](#2026-08-29-unit-d1-phase-d10-step-6-decision-closed-mode-a-adr-0048decisions0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtimemd) | 459–484 |
-| 2026-08-29 | [phase-b/11 `tasks/03` built (unit P6, Mode B) — surfaces; **unit P6 complete**](#2026-08-29-phase-b11-tasks03-built-unit-p6-mode-b-surfaces-unit-p6-complete) | 435–458 |
-| 2026-08-29 | [phase-b/11 `tasks/02` built (unit P6, Mode B) — capture at the engines](#2026-08-29-phase-b11-tasks02-built-unit-p6-mode-b-capture-at-the-engines) | 402–434 |
-| 2026-08-29 | [phase-b/11 `tasks/01` built (unit P6, Mode B) — schema + record plumbing](#2026-08-29-phase-b11-tasks01-built-unit-p6-mode-b-schema-record-plumbing) | 374–401 |
-| 2026-08-29 | [phase-b/14 `tasks/01` built (unit S2, Mode B)](#2026-08-29-phase-b14-tasks01-built-unit-s2-mode-b) | 327–373 |
-| 2026-08-29 | [Unit S2 decisions closed — Mode A session](#2026-08-29-unit-s2-decisions-closed-mode-a-session) | 295–326 |
-| 2026-08-29 | [Unit D1 (phase-d/10) decisions closed — Mode A session](#2026-08-29-unit-d1-phase-d10-decisions-closed-mode-a-session) | 263–294 |
-| 2026-08-29 | [Unit P6 (phase-b/11) decisions closed — Mode A session](#2026-08-29-unit-p6-phase-b11-decisions-closed-mode-a-session) | 222–262 |
-| 2026-08-29 | [phase-b/13 task 03: native skills wired to report; spec built](#2026-08-29-phase-b13-task-03-native-skills-wired-to-report-spec-built) | 170–221 |
-| 2026-08-29 | [phase-b/13 task 02 (P2): `agent-cli report-run` + fail-open spool built (Mode B)](#2026-08-29-phase-b13-task-02-p2-agent-cli-report-run-fail-open-spool-built-mode-b) | 151–169 |
-| 2026-08-29 | [phase-b/13 task 01 (P2): `POST /api/runs` built (Mode B)](#2026-08-29-phase-b13-task-01-p2-post-apiruns-built-mode-b) | 139–150 |
-| 2026-08-29 | [Unit P2 (native skill runs reach run history): Mode A complete](#2026-08-29-unit-p2-native-skill-runs-reach-run-history-mode-a-complete) | 108–138 |
-| 2026-08-28 | [Phase re-cut for separability — the unit catalog ()](#phase-re-cut-for-separability-the-unit-catalog-2026-08-28) | 61–107 |
-| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 57–60 |
+| 2026-09-01 | [Unit D4 decisions closed: the §07/§11 release sign-off reuses D1/D3 wholesale](#2026-09-01-unit-d4-decisions-closed-the-0711-release-sign-off-reuses-d1d3-wholesale) | 1156–1226 |
+| 2026-09-01 | [Docs lane, stream `agent-context`: per-agent LLM routing decided by workload class (ADR 0069)](#2026-09-01-docs-lane-stream-agent-context-per-agent-llm-routing-decided-by-workload-class-adr-0069) | 1076–1155 |
+| 2026-08-31 | [Docs lane, stream `agent-context`: the observability connector family (unit A6, ADR 0068), the f](#2026-08-31-docs-lane-stream-agent-context-the-observability-connector-family-unit-a6-adr-0068-the-flat-org-model-adr-0067-and-four-lifecycle-gaps-recorded) | 934–1075 |
+| 2026-08-31 | [Spec-status rollup: test baseline read from the implementation logs](#2026-08-31-spec-status-rollup-test-baseline-read-from-the-implementation-logs) | 896–933 |
+| 2026-08-31 | [Doc churn cut at the source: ADR 0066, the archive, and one routing table](#2026-08-31-doc-churn-cut-at-the-source-adr-0066-the-archive-and-one-routing-table) | 816–895 |
+| 2026-08-30 | [D3 (phase-d/12) built — staleness propagation; the document layer's headline capability is close](#2026-08-30-d3-phase-d12-built-staleness-propagation-the-document-layers-headline-capability-is-closed) | 793–815 |
+| 2026-08-30 | [D2 (phase-d/11) built — stored bidirectional section↔code correspondence edges](#2026-08-30-d2-phase-d11-built-stored-bidirectional-sectioncode-correspondence-edges) | 774–792 |
+| 2026-08-30 | [Units D2 + D3 Mode A: correspondence edges + staleness propagation specified](#2026-08-30-units-d2-d3-mode-a-correspondence-edges-staleness-propagation-specified) | 732–773 |
+| 2026-08-30 | [unit P5 (`phase-d/09`) complete: session context memory gets its trigger (Mode B, `tasks/03`)](#2026-08-30-unit-p5-phase-d09-complete-session-context-memory-gets-its-trigger-mode-b-tasks03) | 707–731 |
+| 2026-08-30 | [(second pass) — indexed every dated ledger; corrected an overstated claim](#2026-08-30-second-pass-indexed-every-dated-ledger-corrected-an-overstated-claim) | 671–706 |
+| 2026-08-30 | [documentation de-duplication: one source for build status, indexed ledgers](#2026-08-30-documentation-de-duplication-one-source-for-build-status-indexed-ledgers) | 617–670 |
+| 2026-08-29 | [phase-d/10 (unit D1) `tasks/02` — Mode B — **D1 COMPLETE**](#2026-08-29-phase-d10-unit-d1-tasks02-mode-b-d1-complete) | 591–616 |
+| 2026-08-29 | [Unit P5 (`phase-d/09`) Mode A: the session machinery gets its trigger (ADR 0049)](#2026-08-29-unit-p5-phase-d09-mode-a-the-session-machinery-gets-its-trigger-adr-0049decisions0049-session-context-memory-binds-to-the-feature-dossier-with-a-two-stage-digestmd) | 545–590 |
+| 2026-08-29 | [phase-d/10 (unit D1) `tasks/01` step 6a built (onboarding derives 01/03/12)](#2026-08-29-phase-d10-unit-d1-tasks01-step-6a-built-onboarding-derives-010312) | 525–544 |
+| 2026-08-29 | [Correction: phase-d/09 (unit P5) is built, not Mode A](#2026-08-29-correction-phase-d09-unit-p5-is-built-not-mode-a) | 513–524 |
+| 2026-08-29 | [unit D1 (`phase-d/10`) `tasks/03` built (Mode B) — the BaselineDeriver + input-gate](#2026-08-29-unit-d1-phase-d10-tasks03-built-mode-b-the-baselinederiver-input-gate) | 489–512 |
+| 2026-08-29 | [unit D1 (`phase-d/10`) step-6 decision closed (Mode A) — ADR 0048](#2026-08-29-unit-d1-phase-d10-step-6-decision-closed-mode-a-adr-0048decisions0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtimemd) | 463–488 |
+| 2026-08-29 | [phase-b/11 `tasks/03` built (unit P6, Mode B) — surfaces; **unit P6 complete**](#2026-08-29-phase-b11-tasks03-built-unit-p6-mode-b-surfaces-unit-p6-complete) | 439–462 |
+| 2026-08-29 | [phase-b/11 `tasks/02` built (unit P6, Mode B) — capture at the engines](#2026-08-29-phase-b11-tasks02-built-unit-p6-mode-b-capture-at-the-engines) | 406–438 |
+| 2026-08-29 | [phase-b/11 `tasks/01` built (unit P6, Mode B) — schema + record plumbing](#2026-08-29-phase-b11-tasks01-built-unit-p6-mode-b-schema-record-plumbing) | 378–405 |
+| 2026-08-29 | [phase-b/14 `tasks/01` built (unit S2, Mode B)](#2026-08-29-phase-b14-tasks01-built-unit-s2-mode-b) | 331–377 |
+| 2026-08-29 | [Unit S2 decisions closed — Mode A session](#2026-08-29-unit-s2-decisions-closed-mode-a-session) | 299–330 |
+| 2026-08-29 | [Unit D1 (phase-d/10) decisions closed — Mode A session](#2026-08-29-unit-d1-phase-d10-decisions-closed-mode-a-session) | 267–298 |
+| 2026-08-29 | [Unit P6 (phase-b/11) decisions closed — Mode A session](#2026-08-29-unit-p6-phase-b11-decisions-closed-mode-a-session) | 226–266 |
+| 2026-08-29 | [phase-b/13 task 03: native skills wired to report; spec built](#2026-08-29-phase-b13-task-03-native-skills-wired-to-report-spec-built) | 174–225 |
+| 2026-08-29 | [phase-b/13 task 02 (P2): `agent-cli report-run` + fail-open spool built (Mode B)](#2026-08-29-phase-b13-task-02-p2-agent-cli-report-run-fail-open-spool-built-mode-b) | 155–173 |
+| 2026-08-29 | [phase-b/13 task 01 (P2): `POST /api/runs` built (Mode B)](#2026-08-29-phase-b13-task-01-p2-post-apiruns-built-mode-b) | 143–154 |
+| 2026-08-29 | [Unit P2 (native skill runs reach run history): Mode A complete](#2026-08-29-unit-p2-native-skill-runs-reach-run-history-mode-a-complete) | 112–142 |
+| 2026-08-28 | [Phase re-cut for separability — the unit catalog ()](#phase-re-cut-for-separability-the-unit-catalog-2026-08-28) | 65–111 |
+| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 61–64 |
 
 <!-- END GENERATED: log-index -->
 
@@ -886,3 +890,337 @@ repointed.
 
 **Next session starts** by using the new rule for real: pick up P7 `phase-1/08 tasks/02`
 (baseline 308) and close it with **one** ledger entry.
+
+---
+
+## 2026-08-31 — Spec-status rollup: test baseline read from the implementation logs
+
+`/tech-change`, stream `agent-context`. `scripts/spec_status_rollup.py` only.
+
+**Problem.** `CLAUDE.md` §8 showed `Test baseline: 152 passed` while the suite was at 308. Two
+causes, neither fixable by re-running `--write`:
+
+1. `STATUS_RE`'s `tests` group matched `tests <digits>` only. The Track C specs (phase-b/21–25)
+   write the before/after form `tests 189 → 212`; the `→` fell outside `SEP`, so the whole
+   structured parse backtracked past it and `spec.tests` came out `None` — those counts (up to
+   260) were silently dropped and `max()` was pinned to phase-b/16–18's `152`.
+2. The `tests N` field is sparse — 6 of 69 spec-plans ever carried one. Every recent built spec
+   (S4/S5/R11, and P7's in-flight sessions) records its count only in the implementation log.
+
+**Change.**
+
+- `tests` group now accepts `\d+(?:\s*(?:→|->)\s*\d+)*`; `_parse_status` takes the last number.
+  This also strips the leaked `tests 152 → 161 ·` prefix from the phase-b/20–25 README cells.
+- New `_impl_log_baseline()` — globs `docs/status/*-implementation-log.md`, takes the highest
+  `N passed`. `render_state` uses `max(structured, log)` for §8's single baseline figure.
+- No behaviour change to the spec-status table itself (still 100% from Status lines), the ADR
+  index, or the log-index generation. Script stays stdlib-only and unwired from pytest (`map/02`).
+
+**Verified.**
+
+| Signal | Result |
+|---|---|
+| `uv run python scripts/spec_status_rollup.py --write` then `--check` | exit 0 — "spec status consistent across 69 specs" |
+| `CLAUDE.md` §8 | now `Test baseline: 308 passed` (was 152) |
+| `uv run pytest` | 308 passed — unchanged; the script is not imported by any runtime code or test |
+
+**Files touched:** `scripts/spec_status_rollup.py`; generated re-render of `CLAUDE.md` §8 and
+`docs/constitution/specs/README.md`; `docs/constitution/product/map/03-runtime-flows.md` (R8b).
+No ADR — no seam crossed (ADR 0051 unchanged: Status lines remain the sole source of the status
+table; this only adds where the *baseline number* is read from). Nothing committed (K8).
+
+---
+
+### 2026-08-31 — Docs lane, stream `agent-context`: the observability connector family (unit A6, ADR 0068), the flat org model (ADR 0067), and four lifecycle gaps recorded
+
+**Stream:** `agent-context` — the observability family is a context source for Incident Learning.
+**Lane:** `/product-change`, docs only. **No code written (N17). Nothing committed (K8). No
+`tasks/` files written** — A6 and X3 each get their own Mode A.
+
+This is this session's **one** diary entry ([ADR 0066](../decisions/0066-close-the-loop-writes-one-diary-and-one-current-truth-home.md)).
+[direction-wedge.md](direction-wedge.md) carries a direction line because direction genuinely
+changed on two counts; [deployment.md](deployment.md) carries a block explicitly labelled a
+cross-reference, not a diary entry.
+
+#### The four open decisions and how each closed
+
+None was closable from an existing ADR — all four were genuine forks — so all four went to the user.
+Evidence narrowed two of them first.
+
+1. **A6's trigger shape.** The user rejected the pull-vs-push framing and stated the requirement
+   directly: *"trigger is always it receives something, I don't want to keep calling an API, so it's
+   triggered by the insight tool, then there could be a pull to get the full info."* That is
+   **push-triggered, pull-enriched** — and it is exactly
+   [ADR 0059](../decisions/0059-webhook-handlers-enqueue-payload-only-enrichment-runs-in-the-worker.md)'s
+   existing topology (handler enqueues payload only, worker enriches), so A6 reuses it rather than
+   inventing a second one. The deciding technical fact, put to the user in the session: an alert
+   payload carries a rule name, severity, resource id and timestamp but **no stack trace or log
+   context**, so a pull adapter is required underneath any push design regardless. Recorded as a
+   **boundary**: no component in this family may run a periodic poller.
+2. **Supabase.** Answered *"not just Supabase, include all the App Insights-like application
+   connectors"* — so the family is **broad and open by construction**: Sentry, Datadog, PagerDuty,
+   Opsgenie and New Relic are first-class members of the same frozen interface, added on demand, not
+   a separate "someday" category. Supabase is in, **scoped to logs and error queries only**;
+   Supabase-as-application-database is explicitly a separate future unit. Cost check that informed
+   this: `pyproject.toml` already ships a `supabase` extra (`psycopg[binary]`), so that adapter adds
+   no new dependency.
+3. **Speculative build.** **Build now**, same call as Track C. Recorded in ADR 0068 as the
+   authorizing ADR, per [ADR 0033](../decisions/0033-wedge-proven-threshold-is-one-external-org-connected-and-running.md)
+   as amended (the external-org counter is a marker, not a brake; a pull-forward needs an ADR).
+4. **Private-repo clone auth.** **Opened as its own unit — X3**, stream `deployment`.
+
+#### Evidence gathered (and one correction to the brief)
+
+- Track C's pattern was read directly from `agent_core/integrations/cloud_query.py`: frozen dispatch,
+  thin per-provider adapters returning one normalized type, lazy SDK import behind a per-cloud
+  `pyproject` extra, read-only by construction, one consolidated grep test
+  (`tests/agent_core/test_cloud_query_readonly.py`), credentials via `SecretResolver` +
+  `TenantEnvironment`. A6 mirrors it unchanged.
+- `agent_core/agents/onboarding.py::RepoOnboarder._clone` (line 115) confirmed: bare
+  `git clone --depth 1 <repo_url>`, no credential injection.
+- **Correction to the brief's framing** of that gap. It is real but **narrower than "no mechanism at
+  all"**: `agent_core/integrations/github_app.py::get_installation_token` (line 24) already mints a
+  GitHub App installation token — it is simply **never wired into `_clone`**. So GitHub-App orgs have
+  an unwired token source; ADO, GitLab and plain-HTTPS remotes have nothing. X3's Mode A inherits
+  that distinction.
+- `phase-3/04`'s dependency line already read *"shares the observability connector"* — the connector
+  was named in a dependency and owned by no unit. That is precisely what A6 fixes.
+
+#### What was written
+
+**Two ADRs (next free numbers, 0067 and 0068):**
+
+- [ADR 0067 — Each team is its own org; there are no sub-orgs](../decisions/0067-each-team-is-its-own-org-there-are-no-sub-orgs.md).
+  `org_id ≡ tenant_id` ([ADR 0065](../decisions/0065-the-hosted-org-is-the-tenant-runtime-routing-config-is-served-from-the-hosted-db.md))
+  is the whole of tenancy. Two teams sharing a monorepo onboard it twice into two isolated indexes —
+  **accepted, not a defect.** Rejected: one org with teams inside it; a shared cross-org index.
+  Ruled out: `team_id`, nested orgs, any team-scoped role beyond ADR 0045's binary `admin｜member`.
+- [ADR 0068 — Observability is a connector family, push-triggered and pull-enriched](../decisions/0068-observability-is-a-connector-family-push-triggered-and-pull-enriched.md).
+  The family shape, the Track C pattern it mirrors, Incident Learning as first consumer, the
+  no-polling boundary, the broad membership, the speculative-build authorization, and the A6 / A2 /
+  A3 ownership split.
+
+**[unit-catalog.md](../roadmap/unit-catalog.md)** — added **A6** and **X3** to the *What is left*
+table and wrote full *Open-unit detail* sections for both, each with a separability statement
+(startable / verifiable / abandonable / sized) and a **done-condition as a named command and its
+expected output**: A6's is `agent-cli observability-query --provider <…> --window 1h` against a
+**recorded fixture response** per provider, exit 0, normalized JSON matching the `incidents/*.md`
+parse result field-for-field, plus the read-only grep test passing and a bare import succeeding with
+no extra installed; X3's is `agent-cli onboard --repo-url <private repo>` at exit 0 with no
+credential in the clone's `.git/config` or the process argv. Reframed **A2** from "PagerDuty/Sentry,
+customer-driven" to *the inbound alert route, depends on A6*, and noted A6 as A3's missing connector
+plus the warning that A3's scheduled pass must not become the poller ADR 0068 forbids. Added the
+`A6 → A2/A3` chain (§*The one open chain* renamed §*The open chains*), the two new cross-cutting gap
+rows, and A6/X3 to *Units with no existing spec*.
+
+**Spec plans** (both Status lines deliberately unchanged — `not-built` and `on-hold` respectively):
+
+- `phase-3/03` — retitled to *the observability connector family*, **A6 added as a dependency**, and
+  a dated *Scope narrowed* block stating that the per-provider adapters are **not** this spec's scope
+  but A6's. Scope rows 1/2/5/6 broadened to name the family and point ownership at A6; a new row 7
+  records **no polling** as a boundary. Still customer-driven; **no `tasks/` written.**
+- `phase-3/04` — its "shares the observability connector" dependency now points at **unit A6**
+  explicitly. Its open Decision 2 ("which observability source?") narrowed in place — still open, but
+  reduced from *which to implement* to *which to enable*, since A6 owns the family. Decision rows
+  were **not** struck; the spec stays Mode A on reopening.
+
+**[connectors.md](connectors.md)** — replaced the single deferred *"PagerDuty / Opsgenie / Azure
+Monitor API"* row and the *"Incident / observability sources"* gap row with a pointer to a new
+**family table** (App Insights · CloudWatch · GCP Error Reporting · Supabase, each with used-by =
+Incident Learning, status ⬜, and its adapter path), plus the Sentry/Datadog/PagerDuty/Opsgenie/New
+Relic on-demand row, the structure and trigger paragraphs, and an **extensible on demand** note. Also
+added an *Application database* row recording Supabase-as-app-database as explicitly out of A6's
+scope.
+
+**[not-built.md](not-built.md)** — new §*Lifecycle gaps (2026-08-31)* stating all four gaps for a
+reader with no context: D4's missing sign-off object (drafting agents and the SRE/Ops persona slot
+now exist; the ratifiable object does not), the reactive arc's absent production trigger (now
+unblocked in principle by A6 — while noting **A3's own real-production-traffic blocker is
+untouched**), R1 `tasks/03` (nothing past packaging is verified), and the private-repo clone-auth gap
+with the `get_installation_token` nuance. Also updated the three now-stale rows in the standing
+*Open gaps* table. The generated `spec-status` block was not touched.
+
+**[deployment.md](deployment.md)** — a block labelled *Cross-reference (not a diary entry)* pointing
+the next `deployment`-stream session at R1 `tasks/03` and X3.
+
+#### Map
+
+**No `docs/constitution/product/map/` row changed, deliberately.** The map records *built* wiring;
+A6 and X3 are unbuilt units with no module, surface, contract, edge or env var in the codebase yet.
+Adding speculative rows would introduce exactly the drift the map exists to prevent. A6's Mode B
+session must add rows to `map/02-module-graph.md` (the `observability/` dispatch + adapters, mirroring
+the `cloud_query.py` rows at lines 41–42) and `map/04-data-contracts.md` (the normalized signal type)
+when the code lands.
+
+#### Verification
+
+- `uv run python scripts/spec_status_rollup.py --check` — **clean, exit 0.** Neither spec's Status
+  line changed, so no generated block moved.
+- **Not verified, stated plainly:** nothing was executed against a live observability provider, and
+  no A6 code exists — the family's shape is a decision, not a demonstration. The done-conditions
+  written into the catalog are the first things A6's Mode B must actually run. The claim that
+  `get_installation_token` is unwired is from reading `_clone` and grepping call sites, not from a
+  failed private-repo onboarding run.
+
+#### Where the next session starts
+
+**A6 Mode A** (stream `agent-context`), which must settle: the exact `base.py` field set and how it
+maps onto `incident_learning._parse_postmortem`'s output; per-provider auth and the extra name for
+each; whether the first inbound alert route ships with A6 or with A2 (ADR 0068 leaves this open); and
+how a recorded fixture response is stored and replayed per provider. **X3 Mode A** (stream
+`deployment`) is independently startable and is the higher-priority one if X1 is near — it hard-blocks
+onboarding any private repository.
+
+---
+
+### 2026-09-01 — Docs lane, stream `agent-context`: per-agent LLM routing decided by workload class (ADR 0069)
+
+**Stream:** `agent-context` — which model serves each agent is a property of the context each agent
+is given. **Lane:** `/product-change`, docs only. **No code written (N17). Nothing committed (K8).**
+No `config/local.json` change — applying the table is a separate `/tech-change` session.
+
+This is this session's **one** diary entry ([ADR 0066](../decisions/0066-close-the-loop-writes-one-diary-and-one-current-truth-home.md)).
+[direction-wedge.md](direction-wedge.md) carries **no** line: direction did not change. Fireworks was
+already a first-class provider ([ADR 0005](../decisions/0005-llmclient-protocol-as-model-agnostic-seam.md))
+and the per-agent override already existed — this session filled it in, it did not open it.
+
+#### What prompted it
+
+A question, not a build: *which activities in the agent fleet need an LLM at all, and which model
+should serve each?* Answered by tracing every `LLMClient.call(...)` site in `agent_core/` against the
+long-term specs in [vision/components/](../vision/components/README.md), rather than from the vision
+docs alone — several of those pages predate the code and describe capabilities well beyond it.
+
+#### What the trace found
+
+- **14 agent config keys** resolve through `cli_config.load_config(repo_root, agent=<name>)`;
+  **13 live `.call(...)` sites** sit behind them. Full list in the ADR.
+- The 14 are **not one workload**. Five of them (`audit`, `infra_audit`, `infrastructure`, `devops`,
+  `sre`) are handed a candidate set Python already computed and capped — the prompts say so — and are
+  writing, not analysis. One (`change_impact`) does genuine long-context repo reasoning on every PR.
+  Two parse or gate on the response and are fail-closed. Three draft documents a human ratifies. Two
+  emit source code.
+- **`AGENT_LLM_PROVIDER_<AGENT>` / `AGENT_LLM_MODEL_<AGENT>` and `llm.agents.<name>` already work.**
+  This was the notable finding: [ADR 0005](../decisions/0005-llmclient-protocol-as-model-agnostic-seam.md)'s
+  consequence list still records per-agent model choice as *"structurally supported and not built"*,
+  which has been stale since `load_config` grew its `agent=` parameter. ADRs are append-only, so 0005
+  is left as written; **[ADR 0069](../decisions/0069-agent-llm-routing-is-per-workload-class-fireworks-serves-everything-but-code-generation.md)
+  closes that consequence explicitly** rather than editing it.
+- **`infrastructure` carries two workload classes under one key** — a narrative at
+  `infrastructure.py:129` and a fail-closed JSON proposal at `infrastructure.py:157`. Recorded as a
+  known compromise; splitting it touches the config seam and needs its own ADR (K1).
+
+#### Decision recorded
+
+[**ADR 0069**](../decisions/0069-agent-llm-routing-is-per-workload-class-fireworks-serves-everything-but-code-generation.md)
+— five workload classes, one model each; Fireworks serves A–D, the Claude Agent SDK keeps E (code
+generation). The class table, not the agent list, is the unit of change. Rejected alternatives named
+there: one model for everything, Fireworks for code generation too, per-agent hand-tuning.
+
+#### Map
+
+**No `docs/constitution/product/map/` row changed, deliberately.** Nothing about the wiring moved —
+no surface, contract, module edge, agent, skill, adapter or env var. The env vars this ADR uses
+(`AGENT_LLM_PROVIDER_<AGENT>`, `AGENT_LLM_MODEL_<AGENT>`) already exist in the code; if `map/` does
+not carry them, that is a pre-existing gap this session did not create and did not verify either way.
+
+#### Verification
+
+- Every ADR and vision link in 0069 resolved against `docs/decisions/` and `docs/vision/` — the
+  ADR 0046 slug was wrong on first write and was corrected before this entry.
+- The 14 agent keys and 13 call sites are from `grep` over `agent_core/`, not from the docs.
+- **Not verified, stated plainly:** (a) **four of the five model slugs are unconfirmed** —
+  `glm-5p3`, `deepseek-v4-flash-0731`, `kimi-k2p7-code` and the pricing behind them come from
+  Fireworks' published serverless pricing page, not from `GET /v1/models` with a real key; only
+  `qwen3p7-plus` is confirmed, because it is already the default in `cli_config.py`. (b) **No model
+  in this table was benchmarked on this repo's prompts.** The allocation is reasoned from what each
+  call site asks for; the eval harness exercises only whichever provider is configured, so a
+  cross-model comparison on the same fixtures does not exist. Treat the table as a starting
+  allocation, not a measured result. (c) Nothing was executed against the Fireworks API this session.
+
+#### Where the next session starts
+
+Two independently startable follow-ups, both `/tech-change`:
+
+1. **Apply the table** — resolve the four unconfirmed slugs against `GET /v1/models`, then write
+   `llm.agents.*` into `config/local.json` (and the example config). Small, and the point at which
+   the ADR stops being theory.
+2. **Constrain the class-C sites** — `infrastructure.py:157` and `cli.py:650` parse free text on
+   fail-closed paths and should use grammar mode plus an explicit low `temperature`. The global
+   default of 0.6 is wrong for both today.
+
+Neither blocks the other. A third, larger item stays open and unowned: `UnifiedLLMClient` has no rate
+table ([ADR 0046](../decisions/0046-cost-and-prompt-version-telemetry-what-v1-captures-and-its-deliberate-gaps.md) §1),
+so per-agent spend cannot be measured against this allocation at all.
+
+### 2026-09-01 — Unit D4 decisions closed: the §07/§11 release sign-off reuses D1/D3 wholesale
+
+**Stream:** `agent-context`. **Lane:** Mode A decision session (`/product-change`-shaped — ends at
+ADRs + `tasks/`). **No code written (N17). Nothing committed (K8).**
+
+This is this session's **one** diary entry ([ADR 0066](../decisions/0066-close-the-loop-writes-one-diary-and-one-current-truth-home.md)).
+[direction-wedge.md](direction-wedge.md) carries **no** line: nothing about scope or priority changed
+— this closes decisions unit D4 already had queued in the [unit catalog](../roadmap/unit-catalog.md).
+
+#### What was found before any question was asked
+
+D4's own unit-catalog prompt named the two seams; reading the actual built code (not just the ADRs)
+showed the *object* half of "the sign-off object itself" needs no new mechanism at all: unit D1's
+`section_ratification` gate type and unit D3's `recompute_section_staleness` are both already generic
+over any `arc42_section` string and fire on any version-bumping write. D4 does not invent a sign-off
+object or a staleness mechanism — it opens D1's gate on two more sections and inherits D3 for free.
+What genuinely had no home yet: §07 has no `baseline_sections` row at all (`BaselineDeriver.BASELINE_SECTIONS`
+never included it), §11's reliability digest lives in a separate, differently-cadenced table
+(`audit_reports`), and `section_ratification`'s resolve path has **no permission check of any kind**
+today — any org member can approve any section, which makes "accountable to SRE/Ops" presently just a
+label.
+
+#### Decisions
+
+Four questions put to the user, all four resolved to the recommended option:
+
+1. **§07's text is `agent-cli infra-audit`'s existing narrative, posted directly via `report-baseline`**
+   — no second LLM pass, no new `BaselineDeriver` prompt. Gated by a hand-computed `input_digest` over
+   the deterministic `findings` dict (never the narrative) so re-running infra-audit on an unchanged
+   cloud doesn't churn §07's version on LLM wording alone.
+2. **§11's reliability digest attaches to the ratification gate's `patch_data` (an `audit_report_id`
+   key); it never merges into §11's derived text/version.** Recorded as
+   [ADR 0073](../decisions/0073-release-evidence-attaches-to-a-ratification-gate-it-never-merges-into-the-sections-text.md)
+   — seam-shaped (K1), because it sets a pattern for any future case where a differently-cadenced
+   signal needs to inform a ratification without becoming part of what's ratified.
+3. **An `sre_ops`-persona `section_ratification` gate is approver-gated** — restricted to the org's
+   `org_personas['sre_ops']` holder or an admin substitute, mirroring `_require_cloud_change_approver`
+   exactly (ADR 0063's pattern, extended). Every other `section_ratification` persona stays
+   self-service, unchanged. Recorded as
+   [ADR 0074](../decisions/0074-a-section-ratification-gate-opened-for-a-persona-slot-is-gated-to-that-slots-holder.md)
+   — seam-shaped (K1): it's the first time any `section_ratification` gate gets an identity check.
+4. **A release sign-off is two independent per-section ratifications, never a joint "release approved"
+   object** — restates ADR 0047's "ratifying the baseline as a whole is not a thing" for the release
+   case. No new `approvals.type`.
+
+One additional gap surfaced while reading `get_latest_audit_report` (not asked as a question, decided
+and recorded as a Verified Decision with reasoning): `audit_reports` has no `repo_connection_id`, so
+the §11 attach could show the wrong repo's digest in a multi-repo org. Scoped into D4's own task
+(one nullable additive column) rather than deferred, since D4 is the first caller for which the gap is
+a real wrong-answer, not a hypothetical one.
+
+#### Spec written
+
+[phase-d/14](../constitution/specs/phase-d/14-release-signoff/spec-plan.md), decisions closed,
+Verified Decisions VD1–VD7, one task file
+([`tasks/01`](../constitution/specs/phase-d/14-release-signoff/tasks/01-release-signoff.md)). Sized
+small deliberately — every item is additive wiring over D1/D3, nothing is a new table for the sign-off
+object itself; the only migration is `audit_reports.repo_connection_id`.
+
+#### Map
+
+No `docs/constitution/product/map/` row changed — no code was written yet. `phase-d/14`'s tasks/01
+step 7 is where `map/04`/`map/05` update, at Mode B close-out.
+
+#### Where the next session starts
+
+Mode B against `phase-d/14`'s `tasks/01`. Record the pytest baseline before the first edit; the task's
+Before-you-start block names the five existing functions to read in full before touching any of them
+(`_resolve_cloud_change_assignee`, `_require_cloud_change_approver`, `api_open_section_ratification`,
+`create_section_ratification_approval` in both backends) and the traps specific to this unit (persona-
+keyed gating, not section-keyed; digest computed from `findings`, never `narrative`).

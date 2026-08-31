@@ -75,7 +75,8 @@ STATUS_RE = re.compile(
     r"(?:\*\*)?`(?P<state>[a-z-]+)`(?:\*\*)?"
     r"(?:\s*" + SEP + r"\s*(?P<date>\d{4}-\d{2}-\d{2}))?"
     r"(?:\s*" + SEP + r"\s*unit\s+(?P<unit>[A-Z]\d+))?"
-    r"(?:\s*" + SEP + r"\s*tests\s+(?P<tests>\d+))?"
+    # ``tests 189`` or the before/after form ``tests 189 → 212`` - the last number wins.
+    r"(?:\s*" + SEP + r"\s*tests\s+(?P<tests>\d+(?:\s*(?:→|->)\s*\d+)*))?"
     r"(?:\s*" + SEP + r"\s*(?P<prose>.*))?$",
     re.DOTALL,
 )
@@ -219,7 +220,8 @@ def _parse_status(spec: Spec) -> None:
     spec.state = m.group("state")
     spec.date = m.group("date")
     spec.unit = m.group("unit")
-    spec.tests = int(m.group("tests")) if m.group("tests") else None
+    tests_raw = m.group("tests")
+    spec.tests = int(re.findall(r"\d+", tests_raw)[-1]) if tests_raw else None
     prose = re.sub(r"\s+", " ", (m.group("prose") or "")).strip()
     spec.prose = _links_to_repo(prose, spec.path.parent)
     if spec.state not in MARKS:
@@ -338,18 +340,36 @@ def render_units(specs: list[Spec]) -> str:
     return "\n".join(lines)
 
 
+def _impl_log_baseline() -> int | None:
+    """Highest verified ``N passed`` recorded in any implementation log.
+
+    The per-spec ``tests`` field is sparse - most specs never carried one - but every
+    implementation-log entry records the suite count before and after (CLAUDE.md 2.3.1),
+    so the ledgers, not the Status lines, are the reliable source for the baseline figure.
+    """
+    best: int | None = None
+    for log in (REPO / "docs" / "status").glob("*-implementation-log.md"):
+        for n in re.findall(r"(\d+)\s+passed\b", log.read_text(encoding="utf-8")):
+            best = max(best or 0, int(n))
+    return best
+
+
 def render_state(specs: list[Spec]) -> str:
     """The compact block that replaces CLAUDE.md section 8's hand-written cache."""
     built = [s for s in specs if s.state in DONE]
     open_specs = [s for s in specs if s.state and s.state not in DONE]
     tests = max((s.tests for s in specs if s.tests), default=None)
+    log_tests = _impl_log_baseline()
+    if log_tests and (tests is None or log_tests > tests):
+        tests = log_tests
     lines = [
         f"**{len(built)} of {len(specs)} specs are built.**"
         + (f" Test baseline: `{tests} passed`." if tests else ""),
         "",
         "Everything still open, and nothing else, is listed here — generated from each "
         "spec-plan's Status line, so it cannot drift from the specs the way a hand-written "
-        "summary did:",
+        "summary did (the test baseline is the highest verified `N passed` in the "
+        "implementation logs):",
         "",
         "| Spec | Unit | State | Detail |",
         "|---|---|---|---|",

@@ -235,6 +235,15 @@ on disk and stays the wire shape; `TenantRegistry` resolves through this endpoin
 `AGENT_PLATFORM_API_URL` + `AGENT_PLATFORM_PAT` are set (cached per process), the JSON file
 otherwise — behind its **unchanged** `lookup_by_*` signatures, no caller changed.
 
+The SPA-facing `GET /api/tenants` (unit P7 task 04, spec § API Contract) is a **deliberately
+narrower projection** of the same source — `[{tenant_id, deployment_model, repos[],
+cloud_provider}]` and nothing else. It carries **no** secret-store binding
+(`key_vault_uri` / `secrets_manager_arn` / `secret_manager_project`) and no credential:
+the list has no per-tenant isolation and `tenant_id` is not an authorization decision
+(ADR 0065 §6). It resolves through `TenantRegistry.list_tenants()`, so it is the file
+entries on the local-dev / self-hosted path and `[]` on the hosted path, where the SPA's
+org switcher (`org_id ≡ tenant_id`, VD1) is the tenant switcher instead.
+
 `TenantRegistry` **fails loudly on a contradictory or broken config** (unit P7 task 03,
 ADR 0065 §5), raising `TenantRegistryError` and naming the offending entry: file path — an
 unreadable/invalid JSON registry, a malformed entry, or a repo / `github_installation_id` /
@@ -400,7 +409,10 @@ same `kind` via `db.get_latest_audit_report` before writing the new one.
   rejected) · `created_at` · `last_verified_at` · `onboarding_state` (JSON text, added by revision
   `0006` — phase-d/06 task 01: `{"status": ..., "steps": {step_name: {"status", "error"?, ...
   counts}}}`, one blob rather than a column per checklist step, matching `context_snapshots`'
-  existing structured-JSON-in-text convention) · `product_rules_override` (text, added by revision
+  existing structured-JSON-in-text convention; every `error` string is passed through
+  `agent_core.git_redaction.redact_git_output` before it is persisted or returned — unit X3 /
+  [ADR 0070](../../../decisions/0070-repository-access-is-one-provider-agnostic-git-path-and-onboarding-runs-local-first.md)
+  §3, since the checklist renders it to the UI) · `product_rules_override` (text, added by revision
   `0006` — a user-accepted starter `product-rules.md` body, applied into the ephemeral clone before
   map generation on the *next* onboarding/reindex run; there is no durable clone to write it into
   now, D1/D2) · `last_push_seen_at`, `last_reindexed_at` (text timestamps, added by revision `0008`
@@ -408,6 +420,16 @@ same `kind` via `db.get_latest_audit_report` before writing the new one.
   `cmd_onboard_repo` on success respectively; `GET .../onboarding` derives a `stale` boolean from
   the two — `last_push_seen_at` set and newer than (or `last_reindexed_at` still null) — no separate
   scoring column, per D6's "no scheduled cron" / this task's "no new scoring mechanism" instruction)
+  · `execution_mode` (text, `NOT NULL DEFAULT 'local'`, added by revision `0027` — unit X3 /
+  [ADR 0070](../../../decisions/0070-repository-access-is-one-provider-agnostic-git-path-and-onboarding-runs-local-first.md)
+  §4: `'local'` = the customer's own runtime clones/indexes and reports back over
+  `POST .../onboarding-state`; `'hosted'` = the hosted job worker does it, an explicit opt-in.
+  Enforced in the API write path (`api.py::_validate_execution_mode`), not a schema `CHECK` — the
+  `0026` pattern. Backfill: an existing row with a non-null `last_reindexed_at` (already completed a
+  hosted onboard) migrates to `'hosted'`; every other row to `'local'`, so a working customer is not
+  silently switched. Read by `agent_monitoring.api.enqueue_reindex_job` — the one onboard/reindex
+  gate shared by `/onboard`, `/reindex`, and `cmd_reindex_push` — to decide whether to enqueue a
+  hosted `onboard-repo` job or mark `onboarding_state.awaiting_runtime=true` instead)
 
 - **`org_agent_settings`** — `(org_id, agent_name)` composite PK → `orgs` · `enabled` (bool) ·
   `updated_by` · `updated_at`. Added by revision `0004` (Phase D spec 02 — agent registry &

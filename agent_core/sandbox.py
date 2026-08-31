@@ -47,12 +47,20 @@ _SENSITIVE_ENV_PREFIXES = (
 )
 
 
-def _sandboxed_env() -> dict:
-    return {
-        k: v
-        for k, v in os.environ.items()
-        if not any(k == prefix or k.startswith(prefix) for prefix in _SENSITIVE_ENV_PREFIXES)
-    }
+def _is_sensitive_env_key(key: str) -> bool:
+    return any(key == prefix or key.startswith(prefix) for prefix in _SENSITIVE_ENV_PREFIXES)
+
+
+def _sandboxed_env(extra_env: Optional[dict] = None) -> dict:
+    """The credential-stripped environment every sandboxed subprocess gets. `extra_env`
+    (unit X3 / ADR 0070 §5 — the onboarding clone's injected `GIT_ASKPASS`/secret env vars,
+    which are not test-command concerns and so aren't in `_SENSITIVE_ENV_PREFIXES`) is
+    merged in *after* stripping, and is itself filtered through the same sensitive-prefix
+    check — a caller cannot use `extra_env` to smuggle back a stripped variable."""
+    base = {k: v for k, v in os.environ.items() if not _is_sensitive_env_key(k)}
+    if extra_env:
+        base.update({k: v for k, v in extra_env.items() if not _is_sensitive_env_key(k)})
+    return base
 
 
 def _parse_memory_bytes(memory: str) -> int:
@@ -90,13 +98,21 @@ def run_test_command(
     memory: str = DEFAULT_MEMORY,
     cpus: str = DEFAULT_CPUS,
     network: str = DEFAULT_NETWORK,
+    extra_env: Optional[dict] = None,
 ) -> Tuple[int, str, str]:
     """Run `test_command` against `repo_root`, isolated as much as the environment
     allows. Returns (exit_code, stdout, stderr) — exit_code -1 signals a sandbox-level
-    failure (timeout, docker unavailable) rather than the test command's own exit code."""
+    failure (timeout, docker unavailable) rather than the test command's own exit code.
+
+    `extra_env` (unit X3 / ADR 0070 §5) merges caller-supplied variables into the
+    credential-stripped environment — e.g. the onboarding clone's `GIT_ASKPASS` helper
+    path and its secret env var, which the command itself needs but which are not test
+    secrets and so aren't in `_SENSITIVE_ENV_PREFIXES`. It is filtered through the same
+    stripping check as everything else (`_sandboxed_env`), so it cannot be used to
+    reintroduce a stripped variable."""
     if docker_image:
-        return _run_in_docker(test_command, repo_root, docker_image, timeout_seconds, memory, cpus, network)
-    return _run_subprocess(test_command, repo_root, timeout_seconds, memory)
+        return _run_in_docker(test_command, repo_root, docker_image, timeout_seconds, memory, cpus, network, extra_env)
+    return _run_subprocess(test_command, repo_root, timeout_seconds, memory, extra_env)
 
 
 def _run_in_docker(
@@ -107,6 +123,7 @@ def _run_in_docker(
     memory: str,
     cpus: str,
     network: str,
+    extra_env: Optional[dict] = None,
 ) -> Tuple[int, str, str]:
     cmd = [
         "docker", "run", "--rm",
@@ -119,7 +136,7 @@ def _run_in_docker(
     ] + test_command
     logger.info(f"Running sandboxed (Docker, image={docker_image}, network={network}) test command: {' '.join(test_command)}")
     try:
-        res = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout_seconds, env=_sandboxed_env())
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout_seconds, env=_sandboxed_env(extra_env))
         return res.returncode, res.stdout, res.stderr
     except subprocess.TimeoutExpired as e:
         return -1, e.stdout or "", (e.stderr or "") + f"\n[sandbox] test command timed out after {timeout_seconds}s"
@@ -134,6 +151,7 @@ def _run_subprocess(
     repo_root: Path,
     timeout_seconds: int,
     memory: str,
+    extra_env: Optional[dict] = None,
 ) -> Tuple[int, str, str]:
     logger.info(f"Running sandboxed (subprocess, timeout={timeout_seconds}s) test command: {' '.join(test_command)}")
     preexec_fn = None
@@ -146,7 +164,7 @@ def _run_subprocess(
             capture_output=True,
             text=True,
             timeout=timeout_seconds,
-            env=_sandboxed_env(),
+            env=_sandboxed_env(extra_env),
             preexec_fn=preexec_fn,
         )
         return res.returncode, res.stdout, res.stderr

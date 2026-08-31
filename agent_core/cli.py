@@ -1119,6 +1119,7 @@ def _cmd_infra_audit_inventory(args: argparse.Namespace, repo_root: Path, kind: 
                 fingerprint=inventory_report.fingerprint,
                 run_id=run_record.run_id,
                 narrative=narrative,
+                repo_connection_id=getattr(args, "repo_connection_id", None),
             )
         finally:
             conn.close()
@@ -1434,6 +1435,7 @@ def cmd_pipeline_audit(args: argparse.Namespace) -> int:
                 fingerprint="",
                 run_id=run_record.run_id,
                 narrative=narrative,
+                repo_connection_id=getattr(args, "repo_connection_id", None),
             )
         finally:
             conn.close()
@@ -1672,6 +1674,7 @@ def cmd_sre_digest(args: argparse.Namespace) -> int:
                 fingerprint="",
                 run_id=run_record.run_id,
                 narrative=narrative,
+                repo_connection_id=getattr(args, "repo_connection_id", None),
             )
         finally:
             conn.close()
@@ -1739,6 +1742,7 @@ def cmd_infra_audit(args: argparse.Namespace) -> int:
                     fingerprint=fingerprint,
                     run_id=run_record.run_id,
                     narrative=None,
+                    repo_connection_id=getattr(args, "repo_connection_id", None),
                 )
             finally:
                 conn.close()
@@ -1826,6 +1830,7 @@ def cmd_infra_audit(args: argparse.Namespace) -> int:
                 fingerprint=drift_report.fingerprint,
                 run_id=run_record.run_id,
                 narrative=narrative,
+                repo_connection_id=getattr(args, "repo_connection_id", None),
             )
         finally:
             conn.close()
@@ -3758,6 +3763,17 @@ def main() -> int:
     infra_audit_parser.add_argument(
         "--initiated-by", help="Actor who started this run (set by the job orchestrator; falls back to git user.email when absent)"
     )
+    infra_audit_parser.add_argument(
+        "--report-baseline",
+        action="store_true",
+        help="Also post the --cloud narrative as arc42 section 07 via report-baseline, gated by a "
+        "deterministic input digest over the inventory/drift findings so re-running on an "
+        "unchanged cloud doesn't bump the section's version (unit D4). Opt-in; requires --cloud "
+        "and --repo-connection-id.",
+    )
+    infra_audit_parser.add_argument(
+        "--repo-connection-id", help="Hosted repo connection id to attach audit reports / --report-baseline's §07 post to (optional)"
+    )
     infra_audit_parser.set_defaults(func=cmd_infra_audit)
 
     infra_propose_parser = subparsers.add_parser(
@@ -3809,6 +3825,9 @@ def main() -> int:
     pipeline_audit_parser.add_argument("--region", help="Cloud region for --system aws (optional)")
     pipeline_audit_parser.add_argument("--dry-run", action="store_true", help="Print only — no Activity report")
     pipeline_audit_parser.add_argument("--initiated-by", help="Actor who started this run (set by the job orchestrator)")
+    pipeline_audit_parser.add_argument(
+        "--repo-connection-id", help="Hosted repo connection id to attach this audit report to (optional)"
+    )
     pipeline_audit_parser.set_defaults(func=cmd_pipeline_audit)
 
     pipeline_rerun_parser = subparsers.add_parser(
@@ -3859,6 +3878,11 @@ def main() -> int:
     sre_digest_parser.add_argument("--region", help="Cloud region for aws/gcp (optional)")
     sre_digest_parser.add_argument("--dry-run", action="store_true", help="Print only — no Activity report")
     sre_digest_parser.add_argument("--initiated-by", help="Actor who started this run (set by the job orchestrator)")
+    sre_digest_parser.add_argument(
+        "--repo-connection-id",
+        help="Hosted repo connection id to attach this reliability digest to — read by unit D4's "
+        "§11 release-sign-off attach lookup (optional)",
+    )
     sre_digest_parser.set_defaults(func=cmd_sre_digest)
 
     correct_parser = subparsers.add_parser(

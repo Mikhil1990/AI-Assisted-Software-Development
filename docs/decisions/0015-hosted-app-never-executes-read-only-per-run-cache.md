@@ -20,6 +20,15 @@ the trust-model split in [objective.md](../vision/objective.md) § Deployment mo
 absorbs trust/security packaging while the local/plugin path stays lower-trust-bar. This ADR decides
 what "absorbing trust packaging" actually means for code custody, not just for release signing.
 
+> **Narrowed 2026-09-01 by [ADR 0075](0075-the-documentation-mirror-holds-a-durable-verbatim-copy-of-customer-docs-a-named-exception-to-adr-0015.md)**
+> (unit D7): the "never holds a long-lived at-rest copy of customer source" / "keeps customer code
+> off our infrastructure entirely" language below (originally lines 26, 35) no longer describes
+> **documentation files** — the hosted app now holds a durable, verbatim, content-hash-versioned
+> mirror of a connected repo's documentation, in its own table (`doc_mirror_files`), deleted on
+> disconnect. The execution posture this ADR decides (no durable clone, no server-side execution
+> against one) is otherwise **fully unchanged** — the exception is scoped to documentation text only,
+> never source code.
+
 ## Decision
 
 **The hosted app is a UI and orchestration layer. It never executes agent runs on its own compute

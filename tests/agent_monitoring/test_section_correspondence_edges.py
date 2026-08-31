@@ -7,10 +7,22 @@ from the stored table, and an unknown `source` is rejected 422.
 
 from pathlib import Path
 
+import pytest
+
 from agent_monitoring import db
 from agent_monitoring.baseline_sections import section_content_hash
+from tests.agent_monitoring.conftest import override_identity_bearer
 
 _RC = "rc-corr"
+
+
+@pytest.fixture(autouse=True)
+def _bearer_identity(client):
+    # This suite ingests with `input_digest`/`correspondence` and asserts they are
+    # honored — a cookie-authenticated call (unit D5, ADR 0076 §1) now ignores both, so
+    # these tests must run as the PAT/bearer identity a real derivation report uses.
+    tc, _ = client
+    override_identity_bearer(tc.app)
 
 
 def _seed_connection(db_path: Path) -> None:

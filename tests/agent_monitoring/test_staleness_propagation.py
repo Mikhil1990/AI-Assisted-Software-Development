@@ -7,9 +7,22 @@ version bump, no fire on a no-op, idempotent recompute, multi-persona, the delta
 
 import json
 
+import pytest
+
 from agent_monitoring import db
+from tests.agent_monitoring.conftest import override_identity_bearer
 
 _RC = "rc-stale"
+
+
+@pytest.fixture(autouse=True)
+def _bearer_identity(client):
+    # This suite ingests through `input_digest`-driven no-op/version-bump control — a
+    # cookie-authenticated call (unit D5, ADR 0076 §1) now ignores `input_digest`
+    # entirely, so these tests must run as the PAT/bearer identity a real
+    # `report-baseline` call would use.
+    tc, _ = client
+    override_identity_bearer(tc.app)
 
 
 def _seed_connection(db_path):

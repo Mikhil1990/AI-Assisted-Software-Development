@@ -10,6 +10,9 @@ class AzureEnvironment(BaseModel):
     key_vault_uri: Optional[str] = None
     storage_account_uri: Optional[str] = None
     region: Optional[str] = None
+    # spec phase-3/06 unit A6: the Log Analytics workspace a KQL query targets for the
+    # Azure Monitor / App Insights observability adapter.
+    log_analytics_workspace_id: Optional[str] = None
 
 
 class AwsEnvironment(BaseModel):

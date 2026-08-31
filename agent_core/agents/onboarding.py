@@ -1,12 +1,15 @@
 import json
 import logging
+import os
 import shutil
+import stat
 import subprocess
 import tempfile
 from pathlib import Path
-from typing import Any, Callable, Dict, Optional
+from typing import Any, Callable, Dict, Optional, Tuple
 
 from agent_core.context import codebase_map_project
+from agent_core.git_redaction import redact_git_output
 
 logger = logging.getLogger(__name__)
 
@@ -31,95 +34,216 @@ class RepoOnboarder:
 
     def run(
         self,
-        repo_url: str,
+        repo_url: Optional[str] = None,
         scan_root: str = "src",
         product_rules_override: Optional[str] = None,
         on_progress: Optional[ProgressCallback] = None,
         derive_baseline: Optional[Callable[[Path, Dict[str, Any]], Dict[str, Any]]] = None,
+        credential: Optional[Tuple[str, str]] = None,
+        repo_path: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Runs the checklist steps in order, calling `on_progress(step, status, detail)`
         after each one (spec-plan.md Implementation Plan step 2 — per-step progress).
-        `step` is one of "repo_reachable", "map_built", "product_rules", "derive_baseline",
-        "docs_bridge"; `status` is "done" or "error".
+        `step` is one of "repo_reachable", "map_built", "product_rules", "docs_bridge",
+        "derive_baseline"; `status` is "done" or "error". In-process: `materialize()`
+        (clone/checkout + map + docs-bridge) then `_finish()` (derive_baseline + assemble).
+        The **sandboxed hosted path** (unit X3 / ADR 0070 §5) runs `materialize()` inside
+        `agent_core/sandbox.py` in a subprocess instead (`cli.py::_run_materialize_sandboxed`
+        + the hidden `_onboard-materialize` subcommand) and calls `_finish()` here in the
+        unsandboxed parent — same two methods, not a second onboarding sequence.
 
         `derive_baseline`, when supplied (unit D1 / ADR 0048 step 6a — the org-scoped
         job-queue invocation passes it, standalone CLI use does not), is called
-        `derive_baseline(clone_dir, codebase_map)` after the product-rules step and before
-        the clone is deleted. It draws sections 01/03/12 via the input-gated
-        `BaselineDeriver`; it **raises** when no LLM credentials are configured, which
-        fails onboarding (Verified Decision D11 — a "successful" onboard with a silently
-        empty baseline is the worse state)."""
-        notify = on_progress or (lambda step, status, detail: None)
-        clone_dir = Path(tempfile.mkdtemp(prefix="onboard-clone-"))
+        `derive_baseline(clone_dir, codebase_map)` **after** `docs_bridge` (unit X3 moved
+        it here so it always runs on the already-materialised map, outside the sandboxed
+        span it needs LLM credentials during). It draws sections 01/03/12 via the
+        input-gated `BaselineDeriver`; it **raises** when no LLM credentials are
+        configured, which fails onboarding (Verified Decision D11 — a "successful" onboard
+        with a silently empty baseline is the worse state).
+
+        `repo_path`, when given (unit X3 / ADR 0070 §4 — `agent-cli onboard --repo-path`),
+        onboards an existing local checkout: the clone step is skipped entirely and the
+        checkout is **not** deleted afterwards. Exactly one of `repo_url` / `repo_path`."""
+        if not (repo_url or repo_path):
+            raise RepoOnboarderError("onboarding needs one of repo_url or repo_path")
+        local_checkout = repo_path is not None
+        clone_dir = Path(repo_path).resolve() if local_checkout else Path(tempfile.mkdtemp(prefix="onboard-clone-"))
         home_override = Path(tempfile.mkdtemp(prefix="onboard-home-"))
         try:
+            materialized = self.materialize(
+                clone_dir=clone_dir,
+                home_override=home_override,
+                scan_root=scan_root,
+                repo_url=repo_url,
+                local_checkout=local_checkout,
+                product_rules_override=product_rules_override,
+                on_progress=on_progress,
+                credential=credential,
+            )
+            return self._finish(materialized, on_progress=on_progress, derive_baseline=derive_baseline)
+        finally:
+            if not local_checkout:
+                shutil.rmtree(clone_dir, ignore_errors=True)
+            shutil.rmtree(home_override, ignore_errors=True)
+
+    def materialize(
+        self,
+        *,
+        clone_dir: Path,
+        home_override: Path,
+        scan_root: str = "src",
+        repo_url: Optional[str] = None,
+        local_checkout: bool = False,
+        product_rules_override: Optional[str] = None,
+        on_progress: Optional[ProgressCallback] = None,
+        credential: Optional[Tuple[str, str]] = None,
+    ) -> Dict[str, Any]:
+        """Clone-or-checkout, generate the codebase map, and build the docs bridge — the
+        span unit X3 / ADR 0070 §5 sandboxes for a `hosted` connection. Does **not** create
+        or delete `clone_dir` / `home_override`; the caller owns their lifecycle (`run()`
+        in-process, or the sandboxed worker subprocess for the hosted path). Exactly one of
+        `repo_url` / `local_checkout=True` (with `clone_dir` already the checkout)."""
+        notify = on_progress or (lambda step, status, detail: None)
+        home_override.mkdir(parents=True, exist_ok=True)
+
+        if local_checkout:
+            if not clone_dir.is_dir():
+                err = f"--repo-path {clone_dir} is not a directory"
+                notify("repo_reachable", "error", {"error": err})
+                raise RepoOnboarderError(err)
+            notify("repo_reachable", "done", {"local_checkout": True})
+        else:
             try:
-                self._clone(repo_url, clone_dir)
+                self._clone(repo_url, clone_dir, credential=credential)
             except Exception as exc:
-                notify("repo_reachable", "error", {"error": str(exc)})
+                secrets = [credential[1]] if credential else ()
+                notify("repo_reachable", "error", {"error": redact_git_output(str(exc), secrets)})
                 raise
             notify("repo_reachable", "done", {})
 
-            if product_rules_override:
-                rules_path = clone_dir / "constitution" / "product" / "product-rules.md"
-                rules_path.parent.mkdir(parents=True, exist_ok=True)
-                rules_path.write_text(product_rules_override, encoding="utf-8")
+        if product_rules_override and not local_checkout:
+            rules_path = clone_dir / "constitution" / "product" / "product-rules.md"
+            rules_path.parent.mkdir(parents=True, exist_ok=True)
+            rules_path.write_text(product_rules_override, encoding="utf-8")
 
+        try:
+            map_path = self._generate_map(clone_dir, scan_root, home_override)
+            map_data = json.loads(map_path.read_text(encoding="utf-8"))
+        except Exception as exc:
+            notify("map_built", "error", {"error": redact_git_output(str(exc))})
+            raise
+        map_detail = {
+            "files": len(map_data.get("files", [])),
+            "edges": len(map_data.get("edges", [])),
+            "endpoints": len(map_data.get("endpoints", [])),
+            "entities": len(map_data.get("entities", [])),
+        }
+        notify("map_built", "done", map_detail)
+
+        rules_file = clone_dir / "constitution" / "product" / "product-rules.md"
+        notify("product_rules", "done", {"found": rules_file.is_file()})
+
+        try:
+            docs_detail = self._build_docs_bridge(clone_dir)
+        except Exception as exc:
+            docs_detail = {"error": redact_git_output(str(exc))}
+            notify("docs_bridge", "error", docs_detail)
+        else:
+            notify("docs_bridge", "done", docs_detail)
+
+        return {
+            "repo_url": repo_url,
+            "scan_root": scan_root,
+            "local_checkout": local_checkout,
+            "clone_dir": clone_dir,
+            "map_data": map_data,
+            "map_detail": map_detail,
+            "docs_detail": docs_detail,
+        }
+
+    def _finish(
+        self,
+        materialized: Dict[str, Any],
+        *,
+        on_progress: Optional[ProgressCallback] = None,
+        derive_baseline: Optional[Callable[[Path, Dict[str, Any]], Dict[str, Any]]] = None,
+    ) -> Dict[str, Any]:
+        """Baseline derivation (needs LLM credentials, unit D1 / ADR 0048 — never
+        sandboxed) plus assembling `run()`'s return shape, given an already-`materialize`d
+        clone/checkout. Shared by `run()` (in-process `materialize`) and `cli.py`'s
+        sandboxed hosted path (subprocess `materialize`)."""
+        notify = on_progress or (lambda step, status, detail: None)
+        clone_dir = materialized["clone_dir"]
+        map_data = materialized["map_data"]
+        if derive_baseline is not None:
             try:
-                map_path = self._generate_map(clone_dir, scan_root, home_override)
-                map_data = json.loads(map_path.read_text(encoding="utf-8"))
+                baseline_detail = derive_baseline(clone_dir, map_data)
             except Exception as exc:
-                notify("map_built", "error", {"error": str(exc)})
+                notify("derive_baseline", "error", {"error": redact_git_output(str(exc))})
                 raise
-            map_detail = {
-                "files": len(map_data.get("files", [])),
-                "edges": len(map_data.get("edges", [])),
-                "endpoints": len(map_data.get("endpoints", [])),
-                "entities": len(map_data.get("entities", [])),
-            }
-            notify("map_built", "done", map_detail)
+            notify("derive_baseline", "done", baseline_detail)
+        return {
+            "repo_url": materialized["repo_url"] or str(clone_dir),
+            "scan_root": materialized["scan_root"],
+            "local_checkout": materialized["local_checkout"],
+            **materialized["map_detail"],
+            "docs_bridge": materialized["docs_detail"],
+            "codebase_map": map_data,
+        }
 
-            rules_file = clone_dir / "constitution" / "product" / "product-rules.md"
-            if rules_file.is_file():
-                notify("product_rules", "done", {"found": True})
-            else:
-                notify("product_rules", "done", {"found": False})
+    def _clone(
+        self,
+        repo_url: str,
+        clone_dir: Path,
+        credential: Optional[Tuple[str, str]] = None,
+    ) -> None:
+        """Clone `repo_url` into `clone_dir` (depth 1). With `credential=(username, secret)`
+        (unit X3 / ADR 0070 §3) the secret is injected through a `GIT_ASKPASS` helper —
+        never in argv, never in the URL, never in `.git/config`: the username goes in the
+        clone URL (it is a literal like `x-access-token`, not a secret), the secret is
+        read by the helper from a dedicated env var, and the origin remote is rewritten
+        tokenless on success. `credential=None` is byte-identical to the old behaviour, so
+        the public-repo and local-mode paths are untouched."""
+        env = os.environ.copy()
+        env["GIT_TERMINAL_PROMPT"] = "0"  # fail fast, never hang on an interactive prompt
+        secret = credential[1] if credential else None
+        secrets = [secret] if secret else ()
+        clone_url = repo_url
+        askpass_path: Optional[Path] = None
 
-            if derive_baseline is not None:
-                try:
-                    baseline_detail = derive_baseline(clone_dir, map_data)
-                except Exception as exc:
-                    notify("derive_baseline", "error", {"error": str(exc)})
-                    raise
-                notify("derive_baseline", "done", baseline_detail)
+        if credential is not None and repo_url.startswith("https://"):
+            username, secret = credential
+            secrets = [secret]
+            clone_url = f"https://{username}@{repo_url[len('https://'):]}"
+            askpass_path = clone_dir.parent / f".git-askpass-{clone_dir.name}"
+            askpass_path.write_text('#!/bin/sh\nprintf "%s" "$GIT_ASKPASS_SECRET"\n', encoding="utf-8")
+            askpass_path.chmod(askpass_path.stat().st_mode | stat.S_IXUSR)
+            env["GIT_ASKPASS"] = str(askpass_path)
+            env["GIT_ASKPASS_SECRET"] = secret
 
-            try:
-                docs_detail = self._build_docs_bridge(clone_dir)
-            except Exception as exc:
-                notify("docs_bridge", "error", {"error": str(exc)})
-                docs_detail = {"error": str(exc)}
-            else:
-                notify("docs_bridge", "done", docs_detail)
-
-            return {
-                "repo_url": repo_url,
-                "scan_root": scan_root,
-                **map_detail,
-                "docs_bridge": docs_detail,
-                "codebase_map": map_data,
-            }
+        try:
+            result = subprocess.run(
+                ["git", "clone", "--depth", "1", clone_url, str(clone_dir)],
+                capture_output=True,
+                text=True,
+                env=env,
+            )
+            if result.returncode != 0:
+                detail = redact_git_output(result.stderr or result.stdout, secrets)
+                raise RepoOnboarderError(
+                    f"Failed to clone {redact_git_output(repo_url, secrets)}: {detail}"
+                )
+            if credential is not None and clone_url != repo_url:
+                # Rewrite the remote so no credential (nor the injected username) lands in
+                # .git/config even inside the ephemeral clone (ADR 0070 §3).
+                subprocess.run(
+                    ["git", "-C", str(clone_dir), "remote", "set-url", "origin", repo_url],
+                    capture_output=True,
+                    text=True,
+                )
         finally:
-            shutil.rmtree(clone_dir, ignore_errors=True)
-            shutil.rmtree(home_override, ignore_errors=True)
-
-    def _clone(self, repo_url: str, clone_dir: Path) -> None:
-        result = subprocess.run(
-            ["git", "clone", "--depth", "1", repo_url, str(clone_dir)],
-            capture_output=True,
-            text=True,
-        )
-        if result.returncode != 0:
-            raise RepoOnboarderError(f"Failed to clone {repo_url}: {result.stderr or result.stdout}")
+            if askpass_path is not None and askpass_path.exists():
+                askpass_path.unlink()
 
     def _generate_map(self, clone_dir: Path, scan_root: str, home_override: Path) -> Path:
         output_map_path = clone_dir / "codebase-map.json"

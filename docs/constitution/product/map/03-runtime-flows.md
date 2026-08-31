@@ -121,7 +121,7 @@ The summary:
 | Trigger | Handler | Auth | Resolved by | Enqueues | Runtime flow |
 |---|---|---|---|---|---|
 | GitHub PR `opened`/`synchronize`/`reopened` | `GitHubWebhookHandler` | GitHub HMAC `X-Hub-Signature-256` | repo full-name / installation id (`TenantRegistry`, in-memory) | `impact-pr` job | ↓ (below) |
-| GitHub `push` to a branch | `GitHubWebhookHandler._handle_push` | same | *(deferred to worker)* — enqueues under `_webhook` sentinel | one `reindex-push` fan-out job → per-connection `onboard-repo` reindex | R8 reindex |
+| GitHub `push` to a branch | `GitHubWebhookHandler._handle_push` | same | *(deferred to worker)* — enqueues under `_webhook` sentinel | one `reindex-push` fan-out job → per-connection `onboard-repo` reindex **for a `hosted` connection**; for a `local` connection (default, unit X3 / ADR 0070 §4) no job — `onboarding_state.awaiting_runtime=true` instead, surfaced by `GET .../onboarding` | R8 reindex |
 | ADO Boards work-item → trigger state | `AdoBoardsWebhookHandler` | HTTP Basic header | ADO project (`lookup_by_ado_project`, in-memory) | `plan --from-ticket` job (work-item ref, not body) | Feature Planning |
 
 All three call `adapters/_webhook_queue.py::enqueue_webhook_job` (unit R3 / [ADR 0059](../../../decisions/0059-webhook-handlers-enqueue-payload-only-enrichment-runs-in-the-worker.md)).
@@ -179,7 +179,11 @@ customer-driven triggers (A1/A2).
 1. **Stop hook** `scripts/spec_status_rollup.py --write` (stdlib only, no repo imports) parses the
    `**Status:**` line of every `docs/constitution/specs/*/*/spec-plan.md`
 2. Regenerates, between `<!-- BEGIN/END GENERATED: spec-status -->` markers: `specs/README.md`'s
-   status columns, `status/not-built.md`, `roadmap/unit-catalog.md`'s unit table, `CLAUDE.md` §8
+   status columns, `status/not-built.md`, `roadmap/unit-catalog.md`'s unit table, `CLAUDE.md` §8.
+   The per-spec `tests N` field accepts the before/after form `tests 189 → 212` (last number
+   wins); the single **test baseline** figure in §8 is the highest verified `N passed` found in
+   any `docs/status/*-implementation-log.md` (the Status-line `tests` field is too sparse to rely
+   on — most specs never carried one)
 2b. Regenerates `architecture/09-architecture-decisions.md`'s ADR table between
    `<!-- BEGIN/END GENERATED: adr-index -->` markers — **a second authored source**: each ADR's own
    `# NNNN. Title` heading and `**Status:**` line (`render_adrs`, `DECISIONS`). The hand table it
