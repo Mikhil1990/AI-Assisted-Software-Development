@@ -29,6 +29,7 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **D2** | [phase-d/11](../constitution/specs/phase-d/11-correspondence-edges/spec-plan.md) | ✅ Built |
 | **D3** | [phase-d/12](../constitution/specs/phase-d/12-staleness-propagation/spec-plan.md) | ✅ Built |
 | **D4** | [phase-d/14](../constitution/specs/phase-d/14-release-signoff/spec-plan.md) | ✅ Built |
+| **D6** | [phase-d/13](../constitution/specs/phase-d/13-product-ontology-and-onboarding-interview/spec-plan.md) | 🟡 Partial |
 | **D7** | [phase-d/15](../constitution/specs/phase-d/15-documentation-mirror/spec-plan.md) | 🟡 Partial |
 | **P1** | [phase-b/12](../constitution/specs/phase-b/12-retire-anonymous-local-path/spec-plan.md) | ✅ Built |
 | **P2** | [phase-b/13](../constitution/specs/phase-b/13-native-skill-runs-reach-history/spec-plan.md) | ✅ Built |
