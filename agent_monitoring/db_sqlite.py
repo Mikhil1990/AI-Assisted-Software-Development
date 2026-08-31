@@ -1104,14 +1104,15 @@ def create_repo_connection(
     default_branch: Optional[str],
     cache_mode: str,
     cache_config: Optional[str],
+    execution_mode: str = "local",
 ) -> None:
     conn.execute(
         """
         INSERT INTO repo_connections
-            (id, org_id, provider, remote_url, default_branch, cache_mode, cache_config, created_at, last_verified_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL)
+            (id, org_id, provider, remote_url, default_branch, cache_mode, cache_config, execution_mode, created_at, last_verified_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
         """,
-        (connection_id, org_id, provider, remote_url, default_branch, cache_mode, cache_config, _now()),
+        (connection_id, org_id, provider, remote_url, default_branch, cache_mode, cache_config, execution_mode, _now()),
     )
     conn.commit()
 
@@ -1131,6 +1132,13 @@ def get_repo_connection(conn: sqlite3.Connection, org_id: str, connection_id: st
 
 
 def delete_repo_connection(conn: sqlite3.Connection, org_id: str, connection_id: str) -> bool:
+    # doc_mirror_files' durable-copy custody promise (ADR 0075 Decision 4) is
+    # conditional on this cascade — the mirror must not outlive the connection it
+    # was mirrored for. Same transaction as the connection delete.
+    conn.execute(
+        "DELETE FROM doc_mirror_files WHERE repo_connection_id = ? AND tenant_id = ?",
+        (connection_id, org_id),
+    )
     cur = conn.execute(
         "DELETE FROM repo_connections WHERE id = ? AND org_id = ?", (connection_id, org_id)
     )
@@ -1922,6 +1930,132 @@ def find_open_profile_ratification(
         ),
     ).fetchall()
     return dict(rows[0]) if rows else None
+
+
+# --- Documentation mirror (unit D7, ADR 0075) ---------------------------------
+#
+# The verbatim, content-hash-versioned copy of a repo's documentation files. No
+# ratification, no persona, no `arc42_section` — none of `baseline_sections`'
+# machinery applies to arbitrary customer markdown (ADR 0075 Decision 2). Only
+# the current text is kept — an upsert overwrites text/hash in place, same shape
+# `upsert_baseline_section` uses (ADR 0075 Decision 3).
+
+
+def upsert_doc_mirror_file(
+    conn: sqlite3.Connection,
+    org_id: str,
+    *,
+    id: str,
+    repo_connection_id: str,
+    file_path: str,
+    text: str,
+    produced_by: Optional[str] = None,
+) -> dict:
+    """Insert or content-hash-diff one mirrored file (ADR 0075 Decision 1/3).
+
+    - no existing row -> INSERT `version=1`
+    - existing row, content hash differs -> `version = version + 1`, update
+      text/hash/produced_by/updated_at
+    - existing row, content hash identical -> no write, return the row unchanged
+    """
+    from agent_monitoring.doc_mirror import mirror_content_hash
+
+    content_hash = mirror_content_hash(text)
+    existing = conn.execute(
+        "SELECT * FROM doc_mirror_files WHERE repo_connection_id = ? AND file_path = ? AND tenant_id = ?",
+        (repo_connection_id, file_path, org_id),
+    ).fetchone()
+
+    if existing is None:
+        now = _now()
+        conn.execute(
+            """
+            INSERT INTO doc_mirror_files
+                (id, tenant_id, repo_connection_id, file_path, version, content_hash,
+                 text, produced_by, created_at, updated_at)
+            VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, ?)
+            """,
+            (id, org_id, repo_connection_id, file_path, content_hash, text, produced_by, now, now),
+        )
+        conn.commit()
+    elif existing["content_hash"] != content_hash:
+        conn.execute(
+            """
+            UPDATE doc_mirror_files
+               SET version = version + 1, content_hash = ?, text = ?, produced_by = ?,
+                   updated_at = ?
+             WHERE id = ?
+            """,
+            (content_hash, text, produced_by, _now(), existing["id"]),
+        )
+        conn.commit()
+    else:
+        return dict(existing)
+
+    row = conn.execute(
+        "SELECT * FROM doc_mirror_files WHERE repo_connection_id = ? AND file_path = ? AND tenant_id = ?",
+        (repo_connection_id, file_path, org_id),
+    ).fetchone()
+    return dict(row)
+
+
+def replace_doc_mirror_files(
+    conn: sqlite3.Connection,
+    org_id: str,
+    *,
+    repo_connection_id: str,
+    files: List[dict],
+    produced_by: Optional[str] = None,
+) -> List[dict]:
+    """Reconcile `repo_connection_id`'s full mirror row set to `files`
+    (`[{"path": str, "text": str}, ...]`) — the current, complete file listing a
+    report always carries. Upserts every incoming path by content hash, then
+    deletes every existing row whose path is **not** in the incoming set, so the
+    mirror never accumulates rows for files the customer has since deleted
+    (ADR 0075 Decision 3). One call, one connection's worth of reconciliation."""
+    incoming_paths = {f["path"] for f in files}
+    for f in files:
+        upsert_doc_mirror_file(
+            conn,
+            org_id,
+            id=str(uuid.uuid4()),
+            repo_connection_id=repo_connection_id,
+            file_path=f["path"],
+            text=f["text"],
+            produced_by=produced_by,
+        )
+
+    existing_rows = conn.execute(
+        "SELECT file_path FROM doc_mirror_files WHERE repo_connection_id = ? AND tenant_id = ?",
+        (repo_connection_id, org_id),
+    ).fetchall()
+    orphaned = [r["file_path"] for r in existing_rows if r["file_path"] not in incoming_paths]
+    if orphaned:
+        conn.executemany(
+            "DELETE FROM doc_mirror_files WHERE repo_connection_id = ? AND tenant_id = ? AND file_path = ?",
+            [(repo_connection_id, org_id, path) for path in orphaned],
+        )
+        conn.commit()
+
+    return get_doc_mirror_files(conn, org_id, repo_connection_id)
+
+
+def get_doc_mirror_files(conn: sqlite3.Connection, org_id: str, repo_connection_id: str) -> List[dict]:
+    rows = conn.execute(
+        "SELECT * FROM doc_mirror_files WHERE repo_connection_id = ? AND tenant_id = ? ORDER BY file_path",
+        (repo_connection_id, org_id),
+    ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def get_doc_mirror_file(
+    conn: sqlite3.Connection, org_id: str, repo_connection_id: str, file_path: str
+) -> Optional[dict]:
+    row = conn.execute(
+        "SELECT * FROM doc_mirror_files WHERE repo_connection_id = ? AND file_path = ? AND tenant_id = ?",
+        (repo_connection_id, file_path, org_id),
+    ).fetchone()
+    return dict(row) if row else None
 
 
 # --- Section correspondence edges (unit D2, spec phase-d/11) -----------------

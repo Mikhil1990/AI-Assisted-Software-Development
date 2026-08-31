@@ -20,7 +20,7 @@ from agent_core.agents.code_correction import CodeCorrectionAgent, apply_and_pro
 from agent_core.agents.feature_planning import FeaturePlanningAgent
 from agent_core.agents.feature_build import FeatureBuildAgent
 from agent_core.agents.pr_review import PRReviewAgent
-from agent_core.agents.onboarding import RepoOnboarder
+from agent_core.agents.onboarding import RepoOnboarder, RepoOnboarderError
 from agent_core.agents.audit import ArchitectureAuditAgent
 from agent_core.agents.infra_audit import InfraDigestAgent
 from agent_core.agents.infrastructure import InfrastructureAgent
@@ -44,7 +44,9 @@ from agent_core.integrations.github_pr import (
     resolve_local_repo_path,
 )
 from agent_core.git_context import format_no_diff_help, resolve_impact_diff
-from agent_core.cli_config import build_llm_client, config_has_credentials, load_config, truncate_diff
+from agent_core import git_credentials
+from agent_core.git_redaction import redact_git_output
+from agent_core.cli_config import build_llm_client, config_has_credentials, load_config, resolve_sandbox_config, truncate_diff
 from agent_monitoring import db as monitoring_db
 from agent_monitoring.instrumentation import finish_run_record, start_run_record
 
@@ -188,25 +190,249 @@ def cmd_review(args: argparse.Namespace) -> int:
     return 0
 
 
+ONBOARDING_STATE_SPOOL_PATH = Path.home() / ".agent-platform" / "spool" / "onboarding-state.jsonl"
+
+
+def _flush_onboarding_state_spool(api_url: str, pat: str) -> Tuple[int, int, str]:
+    """POST every spooled onboarding-state snapshot oldest-first (sibling of
+    `_flush_spool`). Each record is `{"org_id", "repo_id", "onboarding_state"}`; the
+    endpoint is idempotent (last write wins), so replaying all is safe."""
+    from agent_core.hosted_client import HostedClientError, post_onboarding_state
+
+    lines = _spool_lines(ONBOARDING_STATE_SPOOL_PATH)
+    if not lines:
+        return 0, 0, ""
+    flushed = 0
+    error = ""
+    for line in lines:
+        try:
+            body = json.loads(line)
+        except ValueError:
+            flushed += 1
+            continue
+        try:
+            post_onboarding_state(
+                body["org_id"], body["repo_id"], body["onboarding_state"], api_url=api_url, pat=pat
+            )
+        except HostedClientError as exc:
+            error = str(exc)
+            break
+        flushed += 1
+    remainder = lines[flushed:]
+    _write_spool(remainder, ONBOARDING_STATE_SPOOL_PATH)
+    return flushed, len(remainder), error
+
+
+def cmd_onboard_materialize_worker(args: argparse.Namespace) -> int:
+    """Internal — not part of the documented `agent-cli` surface. Runs
+    `RepoOnboarder.materialize` (clone + map + docs-bridge, unit X3 / ADR 0070 §5) as the
+    **subprocess** `_run_materialize_sandboxed` invokes inside `agent_core/sandbox.py` for
+    a `hosted` onboard. The sandboxed env has no `DATABASE_URL`, so progress is appended to
+    `--progress-file` (one JSON line per `on_progress` call) instead of written to
+    `onboarding_state` directly; the unsandboxed parent replays it. The credential secret
+    (if any) is read from the env var named by `--credential-env-var`, never from argv."""
+    onboarder = RepoOnboarder()
+    progress_path = Path(args.progress_file)
+    result_path = Path(args.result_file)
+
+    def on_progress(step: str, status: str, detail: dict) -> None:
+        with progress_path.open("a", encoding="utf-8") as f:
+            f.write(json.dumps({"step": step, "status": status, "detail": detail}) + "\n")
+
+    credential = None
+    secret_for_redaction = ()
+    if args.credential_env_var:
+        secret = os.environ.get(args.credential_env_var)
+        if secret and args.credential_username:
+            credential = (args.credential_username, secret)
+            secret_for_redaction = (secret,)
+
+    product_rules_override = None
+    if args.product_rules_file:
+        rules_path = Path(args.product_rules_file)
+        if rules_path.is_file():
+            product_rules_override = rules_path.read_text(encoding="utf-8")
+
+    try:
+        materialized = onboarder.materialize(
+            clone_dir=Path(args.clone_dir),
+            home_override=Path(args.home_override),
+            scan_root=args.scan_root,
+            repo_url=args.repo_url,
+            product_rules_override=product_rules_override,
+            on_progress=on_progress,
+            credential=credential,
+        )
+    except Exception as exc:
+        result_path.write_text(
+            json.dumps({"status": "failed", "error": redact_git_output(str(exc), secret_for_redaction)}),
+            encoding="utf-8",
+        )
+        return 1
+
+    result_path.write_text(
+        json.dumps({
+            "status": "succeeded",
+            "map_detail": materialized["map_detail"],
+            "docs_detail": materialized["docs_detail"],
+        }),
+        encoding="utf-8",
+    )
+    return 0
+
+
+def _run_materialize_sandboxed(
+    repo_url: str,
+    scan_root: str,
+    product_rules_override: Optional[str],
+    credential: Optional[Tuple[str, str]],
+    on_progress,
+) -> dict:
+    """Run `RepoOnboarder.materialize` inside `agent_core/sandbox.py` for a `hosted`
+    onboard (unit X3 / ADR 0070 §5) — a **new caller** of the sandbox, not a loosening of
+    it (`K10` does not apply): the subprocess gets `_sandboxed_env()` (no `ANTHROPIC_*`,
+    `GITHUB_APP_*`, `DATABASE_URL`, …), rlimits, and a timeout, exactly like a Code
+    Correction / Feature Build test run. The clone step needs egress the sandbox's
+    `DEFAULT_NETWORK="none"` would block, so it is given its **own** explicit network
+    policy at this call site — `resolve_sandbox_config`'s and `sandbox.py`'s defaults are
+    untouched (Review Note 3). Progress is relayed from the child's `--progress-file` into
+    `on_progress` here; the result (map/docs details, or an error) comes from
+    `--result-file`. Raises `RepoOnboarderError` on any failure. The caller owns deleting
+    the returned `work_dir`."""
+    from agent_core import sandbox
+
+    work_dir = Path(tempfile.mkdtemp(prefix="onboard-sandbox-"))
+    clone_dir = work_dir / "clone"
+    home_override = work_dir / "home"
+    progress_file = work_dir / "progress.jsonl"
+    result_file = work_dir / "result.json"
+
+    cmd = [
+        sys.executable, "-m", "agent_core.cli", "_onboard-materialize",
+        "--repo-url", repo_url,
+        "--scan-root", scan_root,
+        "--clone-dir", str(clone_dir),
+        "--home-override", str(home_override),
+        "--progress-file", str(progress_file),
+        "--result-file", str(result_file),
+    ]
+    extra_env = {"GIT_TERMINAL_PROMPT": "0"}
+    if product_rules_override:
+        rules_file = work_dir / "product-rules-override.md"
+        rules_file.write_text(product_rules_override, encoding="utf-8")
+        cmd += ["--product-rules-file", str(rules_file)]
+    if credential is not None:
+        username, secret = credential
+        extra_env["AGENT_PLATFORM_ONBOARD_GIT_SECRET"] = secret
+        cmd += [
+            "--credential-username", username,
+            "--credential-env-var", "AGENT_PLATFORM_ONBOARD_GIT_SECRET",
+        ]
+
+    sandbox_conf = resolve_sandbox_config(Path.cwd())
+    exit_code, stdout, stderr = sandbox.run_test_command(
+        cmd,
+        repo_root=work_dir,
+        docker_image=sandbox_conf["docker_image"],
+        timeout_seconds=sandbox_conf["timeout_seconds"],
+        memory=sandbox_conf["memory"],
+        cpus=sandbox_conf["cpus"],
+        network="bridge",  # the clone needs egress; sandbox_conf's/DEFAULT_NETWORK's "none" is untouched
+        extra_env=extra_env,
+    )
+
+    secrets_for_redaction = (credential[1],) if credential else ()
+    for line in _spool_lines(progress_file):
+        try:
+            rec = json.loads(line)
+        except ValueError:
+            continue
+        on_progress(rec["step"], rec["status"], rec["detail"])
+
+    if exit_code != 0 and not result_file.is_file():
+        err = redact_git_output((stderr or stdout or f"sandboxed onboarding exited {exit_code}")[-4000:], secrets_for_redaction)
+        shutil.rmtree(work_dir, ignore_errors=True)
+        raise RepoOnboarderError(err)
+
+    if not result_file.is_file():
+        shutil.rmtree(work_dir, ignore_errors=True)
+        raise RepoOnboarderError("sandboxed onboarding produced no result file")
+
+    result = json.loads(result_file.read_text(encoding="utf-8"))
+    if result.get("status") != "succeeded":
+        shutil.rmtree(work_dir, ignore_errors=True)
+        raise RepoOnboarderError(result.get("error") or "sandboxed onboarding failed")
+
+    map_path = clone_dir / "codebase-map.json"
+    if not map_path.is_file():
+        shutil.rmtree(work_dir, ignore_errors=True)
+        raise RepoOnboarderError("sandboxed onboarding reported success but codebase-map.json is missing")
+    map_data = json.loads(map_path.read_text(encoding="utf-8"))
+
+    return {
+        "repo_url": repo_url,
+        "scan_root": scan_root,
+        "local_checkout": False,
+        "clone_dir": clone_dir,
+        "map_data": map_data,
+        "map_detail": result["map_detail"],
+        "docs_detail": result["docs_detail"],
+        "work_dir": work_dir,
+    }
+
+
 def cmd_onboard_repo(args: argparse.Namespace) -> int:
     """Ephemeral repo onboarding: plain clone, isolated-storage index, no durable copy (phase-d/06 D1/D2).
 
     Distinct from Phase 0's `scripts/bootstrap_repo.py` dev sandbox — this never forks,
     never injects a synthetic breaking change, and holds nothing past the run.
 
-    When `--org-id`/`--connection-id` are set (the job-queue invocation from
-    `POST /api/orgs/{id}/repos/{repo_id}/onboard`), each step's outcome is persisted to
-    `repo_connections.onboarding_state` as it happens (Implementation Plan step 2 — the
-    checklist endpoint reads this same column). Plain standalone CLI use (no org/
-    connection) skips persistence and behaves as before.
+    When `--org-id`/`--connection-id` are set, each step's outcome is persisted to
+    `repo_connections.onboarding_state` as it happens — **directly** on the hosted worker
+    (DB access, no PAT env), or **over HTTP** to `POST …/onboarding-state` when
+    `AGENT_PLATFORM_API_URL` + `AGENT_PLATFORM_PAT` are set (the customer's own runtime,
+    which has no DB access — unit X3 / ADR 0070 §4). Fail-open to
+    `~/.agent-platform/spool/onboarding-state.jsonl`; the next run (or `--flush-only`)
+    delivers it. `--repo-path` skips the clone entirely against an existing checkout.
+    Plain standalone CLI use (no org/connection) skips persistence and behaves as before.
     """
     onboarder = RepoOnboarder()
     org_id = args.org_id
     connection_id = args.connection_id
+    repo_path = getattr(args, "repo_path", None)
+    repo_url = getattr(args, "repo_url", None)
     overall = {"status": "running", "steps": {}}
+
+    api_url = os.environ.get("AGENT_PLATFORM_API_URL")
+    pat = os.environ.get("AGENT_PLATFORM_PAT")
+    report_over_http = bool(api_url and pat)  # the customer runtime: HTTP, not DB
+
+    if report_over_http:
+        flushed, pending, _err = _flush_onboarding_state_spool(api_url, pat)
+        if flushed or pending:
+            print(f"flushed {flushed} spooled onboarding-state report(s); {pending} still pending")
+    if getattr(args, "flush_only", False):
+        return 0
+
+    if not (repo_url or repo_path):
+        print("onboard: one of --repo-url or --repo-path is required", file=sys.stderr)
+        return 2
 
     def persist() -> None:
         if not (org_id and connection_id):
+            return
+        if report_over_http:
+            from agent_core.hosted_client import HostedClientError, post_onboarding_state
+
+            try:
+                post_onboarding_state(
+                    org_id, connection_id, dict(overall), api_url=api_url, pat=pat
+                )
+            except HostedClientError:
+                _append_spool(
+                    {"org_id": org_id, "repo_id": connection_id, "onboarding_state": dict(overall)},
+                    path=ONBOARDING_STATE_SPOOL_PATH,
+                )
             return
         conn = monitoring_db.get_connection()
         try:
@@ -221,16 +447,45 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
         persist()
 
     product_rules_override = None
-    if org_id and connection_id:
+    connection = None
+    credential = None
+    missing_credential_hint = None
+    use_sandbox = False
+    # Only the hosted worker (DB access, no PAT env) resolves a stored credential / the
+    # product-rules override from the DB. The customer runtime has the checkout in hand and
+    # uses ambient git credentials (ADR 0070 §4).
+    if org_id and connection_id and not report_over_http:
         conn = monitoring_db.get_connection()
         try:
             connection = monitoring_db.get_repo_connection(conn, org_id, connection_id)
+            product_rules_override = connection.get("product_rules_override") if connection else None
+            # unit X3 / ADR 0070 §1-§3: the hosted clone resolves a per-provider credential
+            # (GitHub App token, or a SecretResolver PAT) and injects it via GIT_ASKPASS.
+            if connection and connection.get("execution_mode") != "local":
+                try:
+                    credential = git_credentials.resolve_git_credential(
+                        connection.get("provider") or "generic", org_id, connection, conn
+                    )
+                except git_credentials.GitCredentialError as exc:
+                    overall["status"] = "failed"
+                    overall["error"] = str(exc)
+                    persist()
+                    print(f"error: {exc}", file=sys.stderr)
+                    return 1
+                if credential is None:
+                    missing_credential_hint = git_credentials.missing_credential_message(
+                        connection.get("provider") or "generic", org_id, connection, conn
+                    )
+            # unit X3 / ADR 0070 §5, tasks/03 Step 8: the hosted clone/index/docs-bridge
+            # span is sandboxed. Only applies to a URL clone on a `hosted` connection —
+            # `--repo-path` has no clone step to sandbox, and `local` never reaches here
+            # (Step 3's gate never enqueues a job for it).
+            use_sandbox = bool(connection) and connection.get("execution_mode") != "local" and bool(repo_url) and not repo_path
         finally:
             conn.close()
-        product_rules_override = connection.get("product_rules_override") if connection else None
         persist()
 
-    # Unit D1 / ADR 0048 step 6a: the org-scoped job-queue invocation derives baseline
+    # Unit D1 / ADR 0048 step 6a: the org-scoped invocation derives baseline
     # sections 01/03/12; standalone CLI use (no org/connection to scope a baseline to)
     # skips it, same as the persistence skip above.
     derive_baseline = None
@@ -238,23 +493,42 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
         def derive_baseline(clone_dir: Path, codebase_map: dict) -> dict:
             return _derive_onboarding_baseline_sections(clone_dir, codebase_map, connection_id)
 
+    work_dir = None
     try:
-        result = onboarder.run(
-            repo_url=args.repo_url,
-            scan_root=args.scan_root,
-            product_rules_override=product_rules_override,
-            on_progress=on_progress,
-            derive_baseline=derive_baseline,
-        )
+        if use_sandbox:
+            materialized = _run_materialize_sandboxed(
+                repo_url, args.scan_root, product_rules_override, credential, on_progress
+            )
+            work_dir = materialized["work_dir"]
+            result = onboarder._finish(materialized, on_progress=on_progress, derive_baseline=derive_baseline)
+        else:
+            result = onboarder.run(
+                repo_url=repo_url,
+                repo_path=repo_path,
+                scan_root=args.scan_root,
+                product_rules_override=product_rules_override,
+                on_progress=on_progress,
+                derive_baseline=derive_baseline,
+                credential=credential,
+            )
     except Exception as exc:
+        secrets = [credential[1]] if credential else ()
+        redacted = redact_git_output(str(exc), secrets)
+        if missing_credential_hint and "clone" in redacted.lower():
+            redacted = f"{redacted}\n\nHint: {missing_credential_hint}"
         overall["status"] = "failed"
-        overall["error"] = str(exc)
+        overall["error"] = redacted
         persist()
-        print(f"error: {exc}", file=sys.stderr)
+        print(f"error: {redacted}", file=sys.stderr)
         return 1
+    finally:
+        if work_dir is not None:
+            shutil.rmtree(work_dir, ignore_errors=True)
     overall["status"] = "succeeded"
     persist()
-    if org_id and connection_id:
+    if org_id and connection_id and not report_over_http:
+        # The customer runtime has no DB; `POST …/onboarding-state` stamps
+        # `last_reindexed_at` on a `succeeded` report instead (unit X3).
         conn = monitoring_db.get_connection()
         try:
             monitoring_db.record_repo_connection_reindexed(conn, org_id, connection_id)
@@ -338,7 +612,7 @@ def cmd_open_dossier(args: argparse.Namespace) -> int:
         except Exception as exc:
             state = {k: "error" for k in state}
             persist_state(state)
-            print(f"error: {exc}", file=sys.stderr)
+            print(f"error: {redact_git_output(str(exc))}", file=sys.stderr)
             return 1
 
         modified_files: List[str] = []
@@ -2388,6 +2662,9 @@ BASELINE_SPOOL_PATH = Path.home() / ".agent-platform" / "spool" / "baseline.json
 # Sibling spool for the onboarding interview (unit D6, ADR 0071, tasks/02) — same
 # fail-open discipline, its own file, no second spool mechanism.
 PROFILE_ANSWER_SPOOL_PATH = Path.home() / ".agent-platform" / "spool" / "profile-answers.jsonl"
+# Sibling spool for `agent-cli report-docs-mirror` (unit D7, ADR 0075) — same discipline,
+# its own file so the three flushers stay independent.
+DOC_MIRROR_SPOOL_PATH = Path.home() / ".agent-platform" / "spool" / "docs-mirror.jsonl"
 _SPOOL_MAX_LINES = 500
 _SPOOL_MAX_BYTES = 5 * 1024 * 1024
 
@@ -2776,6 +3053,110 @@ def run_and_report_onboarding_interview(
     stats["wall_clock_seconds"] = round(time.monotonic() - started, 3)
     stats["skipped"] = False
     return stats
+
+
+def _flush_doc_mirror_spool(api_url: str, pat: str) -> Tuple[int, int, str]:
+    """POST every spooled docs-mirror batch oldest-first (sibling of
+    `_flush_baseline_spool`). Stop at the first failure, keeping that record and all
+    after it."""
+    from agent_core.hosted_client import HostedClientError, post_docs_mirror_files
+
+    lines = _spool_lines(DOC_MIRROR_SPOOL_PATH)
+    if not lines:
+        return 0, 0, ""
+
+    flushed = 0
+    error = ""
+    for line in lines:
+        try:
+            body = json.loads(line)
+        except ValueError:
+            flushed += 1  # drop an unparseable line rather than wedge the spool forever
+            continue
+        try:
+            post_docs_mirror_files(body, api_url=api_url, pat=pat)
+        except HostedClientError as exc:
+            error = str(exc)
+            break
+        flushed += 1
+
+    remainder = lines[flushed:]
+    _write_spool(remainder, DOC_MIRROR_SPOOL_PATH)
+    return flushed, len(remainder), error
+
+
+def cmd_report_docs_mirror(args: argparse.Namespace) -> int:
+    """Report the current documentation file set for one repo connection to the hosted
+    backend (unit D7, ADR 0075 — sibling of `agent-cli report-baseline`). Fail-open: the
+    ONLY non-zero exit is a usage error. A rejected PAT, an unreachable host, a 5xx, a
+    timeout — all append the record to ~/.agent-platform/spool/docs-mirror.jsonl and exit
+    0. Reads AGENT_PLATFORM_API_URL and AGENT_PLATFORM_PAT; both unset ⇒ spool silently.
+    Every invocation flushes the spool oldest-first before posting.
+
+    `--files-json` points at a file holding `[{"path": ..., "text": ...}, ...]` — the
+    *complete* current file set for the connection (the backend reconciles to exactly
+    this list, ADR 0075 Decision 3)."""
+    api_url = os.environ.get("AGENT_PLATFORM_API_URL")
+    pat = os.environ.get("AGENT_PLATFORM_PAT")
+    have_creds = bool(api_url and pat)
+
+    flush_error = ""
+    if have_creds:
+        flushed, pending, flush_error = _flush_doc_mirror_spool(api_url, pat)
+        if flushed or pending:
+            print(f"flushed {flushed} spooled docs-mirror batch(es); {pending} still pending")
+
+    if getattr(args, "flush_only", False):
+        return 0
+
+    missing = [
+        name
+        for name, val in (
+            ("--repo-connection-id", args.repo_connection_id),
+            ("--files-json", args.files_json),
+        )
+        if not val
+    ]
+    if missing:
+        print(
+            f"report-docs-mirror: the following arguments are required: {', '.join(missing)}",
+            file=sys.stderr,
+        )
+        return 2
+
+    files = json.loads(Path(args.files_json).read_text(encoding="utf-8"))
+    body: dict = {"repo_connection_id": args.repo_connection_id, "files": files}
+
+    have_creds = bool(api_url and pat)
+    reason = ""
+    result = None
+    if have_creds and not flush_error:
+        from agent_core.hosted_client import HostedClientError, post_docs_mirror_files
+
+        try:
+            result = post_docs_mirror_files(body, api_url=api_url, pat=pat)
+        except HostedClientError as exc:
+            reason = str(exc)
+    elif flush_error:
+        reason = f"spool flush failed ({flush_error})"
+    else:
+        reason = "AGENT_PLATFORM_API_URL / AGENT_PLATFORM_PAT not set"
+
+    if result is not None:
+        print(f"docs-mirror reported: {len(result.get('files', []))} file(s)")
+        return 0
+
+    dropped = _append_spool(body, DOC_MIRROR_SPOOL_PATH)
+    if pat:
+        msg = (
+            f"docs-mirror not reported ({reason}); spooled to "
+            "~/.agent-platform/spool/docs-mirror.jsonl, will retry on the next "
+            "agent-cli report-docs-mirror"
+        )
+        if dropped:
+            msg += f" — spool cap reached, dropped {dropped} oldest record(s)"
+        print(msg, file=sys.stderr)
+    return 0
 
 
 def _input_document_file_set(input_doc: dict) -> set:
@@ -3270,36 +3651,32 @@ def cmd_reindex_push(args: argparse.Namespace) -> int:
         f"https://github.com/{repo_full_name}.git",
         f"git@github.com:{repo_full_name}.git",
     ]
+    from agent_monitoring.api import enqueue_reindex_job
+
     conn = monitoring_db.get_connection()
     try:
         matches = monitoring_db.find_repo_connections_by_remote_url(conn, candidates)
         reindexed = []
+        awaited_local = []
         for connection in matches:
             org_id = connection["org_id"]
             connection_id = connection["id"]
             monitoring_db.record_repo_connection_push_seen(conn, org_id, connection_id)
-            job_id = monitoring_db.create_job(
-                conn,
-                org_id,
-                action="onboard-repo",
-                args_json=json.dumps({
-                    "argv": [
-                        "--repo-url", connection["remote_url"],
-                        "--scan-root", "src",
-                        "--org-id", org_id,
-                        "--connection-id", connection_id,
-                    ]
-                }),
-                initiated_by="github-webhook",
-            )
-            reindexed.append({"org_id": org_id, "repo_connection_id": connection_id, "job_id": job_id})
+            # unit X3 / ADR 0070 §4: `enqueue_reindex_job` gates on `execution_mode` —
+            # a `local` connection has no hosted worker, so it records that a reindex is
+            # awaited from the runtime and returns None (tasks/03 Before-you-start #3).
+            job_id = enqueue_reindex_job(conn, org_id, connection, "github-webhook")
+            if job_id is None:
+                awaited_local.append({"org_id": org_id, "repo_connection_id": connection_id})
+            else:
+                reindexed.append({"org_id": org_id, "repo_connection_id": connection_id, "job_id": job_id})
     finally:
         conn.close()
 
-    if not reindexed:
+    if not reindexed and not awaited_local:
         print(f"nothing to reindex: {repo_full_name} matches no repo_connections")
         return 0
-    print(json.dumps({"reindexed": reindexed}, indent=2))
+    print(json.dumps({"reindexed": reindexed, "awaiting_runtime": awaited_local}, indent=2))
     return 0
 
 
@@ -3762,9 +4139,17 @@ def main() -> int:
 
     onboard_repo_parser = subparsers.add_parser(
         "onboard-repo",
-        help="Ephemeral repo onboarding: plain clone, isolated-storage index, no durable copy (phase-d/06)",
+        aliases=["onboard"],
+        help="Onboard a repo: clone-or-local-checkout, isolated-storage index, no durable copy (phase-d/06, unit X3)",
     )
-    onboard_repo_parser.add_argument("--repo-url", required=True, help="Repository URL, e.g. https://github.com/org/repo")
+    onboard_repo_parser.add_argument("--repo-url", help="Repository URL, e.g. https://github.com/org/repo (one of --repo-url / --repo-path)")
+    onboard_repo_parser.add_argument(
+        "--repo-path", help="Path to an existing local checkout — skips the clone step entirely (unit X3 / ADR 0070 §4)"
+    )
+    onboard_repo_parser.add_argument(
+        "--flush-only", action="store_true",
+        help="Flush the ~/.agent-platform/spool/onboarding-state.jsonl spool and exit (needs AGENT_PLATFORM_API_URL + PAT)",
+    )
     onboard_repo_parser.add_argument("--scan-root", default="src", help="Scan root inside the repository")
     onboard_repo_parser.add_argument(
         "--org-id", help="Org owning the repo connection (job-queue invocation only — persists per-step checklist state)"
@@ -3776,6 +4161,27 @@ def main() -> int:
         "--initiated-by", help="Actor who started this run (set by the job orchestrator)"
     )
     onboard_repo_parser.set_defaults(func=cmd_onboard_repo)
+
+    # Internal — not a documented agent-cli surface (help=SUPPRESS). Invoked only by
+    # `_run_materialize_sandboxed` as the command run inside `agent_core/sandbox.py` for a
+    # `hosted` onboard (unit X3 / ADR 0070 §5, tasks/03 Step 8).
+    onboard_materialize_worker_parser = subparsers.add_parser(
+        "_onboard-materialize", help=argparse.SUPPRESS
+    )
+    onboard_materialize_worker_parser.add_argument("--repo-url", required=True)
+    onboard_materialize_worker_parser.add_argument("--scan-root", default="src")
+    onboard_materialize_worker_parser.add_argument("--clone-dir", required=True)
+    onboard_materialize_worker_parser.add_argument("--home-override", required=True)
+    onboard_materialize_worker_parser.add_argument("--progress-file", required=True)
+    onboard_materialize_worker_parser.add_argument("--result-file", required=True)
+    onboard_materialize_worker_parser.add_argument("--product-rules-file")
+    onboard_materialize_worker_parser.add_argument(
+        "--credential-username", help="Never a secret — the literal git username (e.g. x-access-token)"
+    )
+    onboard_materialize_worker_parser.add_argument(
+        "--credential-env-var", help="Name of the env var holding the credential secret — never the secret itself"
+    )
+    onboard_materialize_worker_parser.set_defaults(func=cmd_onboard_materialize_worker)
 
     open_dossier_parser = subparsers.add_parser(
         "open-dossier",
@@ -4255,6 +4661,25 @@ def main() -> int:
         help="Attempt a spool flush and post nothing (manual recovery)",
     )
     report_baseline_parser.set_defaults(func=cmd_report_baseline)
+
+    report_docs_mirror_parser = subparsers.add_parser(
+        "report-docs-mirror",
+        help="Report the current documentation file set for one repo connection to the hosted "
+        "backend (unit D7, ADR 0075; fail-open + local spool; needs AGENT_PLATFORM_API_URL + AGENT_PLATFORM_PAT)",
+    )
+    report_docs_mirror_parser.add_argument(
+        "--repo-connection-id", help="The hosted repo connection this mirror belongs to (required unless --flush-only)"
+    )
+    report_docs_mirror_parser.add_argument(
+        "--files-json",
+        help='Path to a JSON file: [{"path": ..., "text": ...}, ...] — the complete current '
+        "file set (required unless --flush-only)",
+    )
+    report_docs_mirror_parser.add_argument(
+        "--flush-only", action="store_true",
+        help="Attempt a spool flush and post nothing (manual recovery)",
+    )
+    report_docs_mirror_parser.set_defaults(func=cmd_report_docs_mirror)
 
     propose_guardrail_parser = subparsers.add_parser(
         "propose-guardrail",

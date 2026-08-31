@@ -140,6 +140,17 @@ class RepoConnectionCreateRequest(BaseModel):
     default_branch: Optional[str] = None
     cache_mode: str = "customer_vpc"
     cache_config_ref: Optional[str] = None
+    # unit X3 / ADR 0070 §4 — `'local'` (default): the customer's own runtime clones and
+    # indexes and reports back; `'hosted'`: the hosted worker does it (explicit opt-in).
+    execution_mode: str = "local"
+
+
+class OnboardingStateIngestRequest(BaseModel):
+    """`POST /api/orgs/{id}/repos/{repo_id}/onboarding-state` body — the whole
+    `onboarding_state` blob as the runtime has it (unit X3 / ADR 0070 §4). Same
+    `{"status", "steps": {...}}` shape `cli.py::persist` builds; passed through verbatim."""
+
+    onboarding_state: dict
 
 
 class ProductRulesActionRequest(BaseModel):
@@ -320,6 +331,26 @@ class ProfileAnswerIngestRequest(BaseModel):
     value: Optional[Any] = None
     produced_by: Optional[str] = None
     unknown: bool = False
+
+
+class DocMirrorFileEntry(BaseModel):
+    """One file in a `POST /api/docs-mirror/files` batch (unit D7, ADR 0075)."""
+
+    path: str
+    text: str
+
+
+class DocMirrorIngestRequest(BaseModel):
+    """POST /api/docs-mirror/files body (unit D7, ADR 0075) — the *complete* current
+    documentation file set for one repo connection, reported from the runtime by
+    `agent-cli report-docs-mirror`. `tenant_id` is NOT a field: the server stamps it from
+    the authenticated Identity. The store reconciles to exactly this list — a path
+    previously mirrored but absent here is deleted (ADR 0075 Decision 3), so a partial
+    batch would silently forget files; the reporter is always expected to send the whole
+    set for the connection, not an incremental diff."""
+
+    repo_connection_id: str
+    files: list[DocMirrorFileEntry]
 
 
 class SectionRatificationOpenRequest(BaseModel):
@@ -753,6 +784,113 @@ def _validate_binding_reference(field: str, value: str) -> None:
                 "not a credential value (ADR 0015)."
             ),
         )
+
+
+_SCP_LIKE_RE = re.compile(r"^[^@\s]+@[^:\s/]+:[^\s]+$")
+
+EXECUTION_MODES = ("local", "hosted")
+
+
+def _validate_execution_mode(value: str) -> None:
+    if value not in EXECUTION_MODES:
+        raise HTTPException(
+            status_code=422,
+            detail=f"execution_mode must be one of {list(EXECUTION_MODES)} (ADR 0070 §4), not {value!r}",
+        )
+
+
+def _mark_reindex_awaited_from_runtime(conn, org_id: str, repo: dict) -> None:
+    """A `local` connection has no hosted worker to run the clone — record in
+    `onboarding_state` that an onboard/reindex is now due *from the customer's runtime*, so
+    the checklist can say so (`tasks/03` Before-you-start #3: surface it, do not silently
+    do nothing, do not invent a queue)."""
+    raw = repo.get("onboarding_state")
+    state = json.loads(raw) if raw else {"status": "not_started", "steps": {}}
+    state["awaiting_runtime"] = True
+    db.update_repo_connection_onboarding_state(conn, org_id, repo["id"], json.dumps(state))
+
+
+def enqueue_reindex_job(conn, org_id: str, repo: dict, initiated_by: str) -> Optional[str]:
+    """The one onboard/reindex entry point — shared by the checklist onboard, the manual
+    `/reindex` action, and the push-webhook fan-out (`cli.cmd_reindex_push`). Returns the
+    queued job id for a `hosted` connection; for a `local` connection it enqueues **no**
+    job (there is no hosted worker to run it — ADR 0070 §4), marks the reindex as awaited
+    from the runtime, and returns `None`. Gating here rather than per-caller is
+    `tasks/03` Before-you-start #3."""
+    if (repo.get("execution_mode") or "local") == "local":
+        _mark_reindex_awaited_from_runtime(conn, org_id, repo)
+        return None
+    return db.create_job(
+        conn,
+        org_id,
+        action="onboard-repo",
+        args_json=json.dumps({
+            "argv": [
+                "--repo-url", repo["remote_url"],
+                "--scan-root", "src",
+                "--org-id", org_id,
+                "--connection-id", repo["id"],
+            ]
+        }),
+        initiated_by=initiated_by,
+    )
+
+
+def local_onboard_command(org_id: str, repo: dict) -> str:
+    """The exact command an admin runs on their own runtime to onboard a `local`
+    connection (`tasks/03` Step 4 — what `POST …/onboard` returns and the checklist
+    renders)."""
+    return (
+        f"agent-cli onboard --repo-url {repo['remote_url']} "
+        f"--org-id {org_id} --connection-id {repo['id']}"
+    )
+
+
+def _validate_remote_url(url: str) -> None:
+    """Write-time validation for `repo_connections.remote_url` (unit X3 / ADR 0070 §5).
+    Sibling of `_validate_binding_reference` — a bad value must never reach `git clone` on
+    the hosted worker, and by clone time it is already stored and already served by the
+    read endpoints, so this is the only place it stays out (ADR 0070 § Rejected
+    alternatives). Raises `HTTPException(422, ...)` naming what was rejected; nothing is
+    stored on rejection."""
+    raw = url or ""
+    if raw != raw.strip():
+        raise HTTPException(status_code=422, detail="remote_url must not have leading or trailing whitespace")
+    v = raw
+    if not v:
+        raise HTTPException(status_code=422, detail="remote_url is required")
+    if any(c in v for c in ("\n", "\r", "\x00")) or " " in v or "\t" in v:
+        raise HTTPException(status_code=422, detail="remote_url must not contain whitespace or control characters")
+    if v.startswith("-"):
+        raise HTTPException(status_code=422, detail="remote_url must not begin with '-' (git argument injection)")
+
+    scheme_match = re.match(r"^([a-zA-Z][a-zA-Z0-9+.\-]*)://", v)
+    if scheme_match:
+        scheme = scheme_match.group(1).lower()
+        if scheme not in ("https", "ssh"):
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    f"remote_url transport '{scheme}://' is not allowed — use https:// or "
+                    "ssh:// (file://, ext::, git://, http:// are rejected)"
+                ),
+            )
+        authority = v[scheme_match.end():].split("/", 1)[0]
+        # `user@`/`user:pass@` in an https authority is an embedded credential (rejected).
+        # For ssh://, `git@host` is the SSH username, not a credential — allowed.
+        if scheme == "https" and "@" in authority:
+            raise HTTPException(
+                status_code=422,
+                detail="remote_url must not embed credentials (user:pass@) — inject them per-provider, never in the URL (ADR 0070 §3)",
+            )
+        return
+    if _SCP_LIKE_RE.match(v):
+        # git@host:owner/repo — the SSH SCP form; the credential is an SSH key, not in the URL.
+        return
+    raise HTTPException(
+        status_code=422,
+        detail="remote_url must be an https:// URL, an ssh:// URL, or the git@host:owner/repo form",
+    )
 
 
 def _repo_full_name_from_remote_url(url: str) -> Optional[str]:
@@ -1953,6 +2091,32 @@ def create_app(
         finally:
             conn.close()
 
+    @app.get("/api/tenants")
+    def api_list_tenants(identity: Identity = Depends(get_identity)):
+        """Credential-free tenant list — spec phase-1/08 § API Contract (unit P7).
+        Resolves through `TenantRegistry`, so it serves the `config/tenants.json`
+        entries on the local-dev / self-hosted path; on the hosted path
+        `list_tenants()` is empty and the caller falls back to free text. The payload
+        carries **no** secret-store binding or credential (`key_vault_uri`,
+        `secrets_manager_arn`, `secret_manager_project`) — this data is display-only
+        and, per ADR 0065 §6, `tenant_id` is never an authorization decision."""
+        from agent_core.tenant_registry import TenantRegistry, TenantRegistryError
+
+        try:
+            tenants = TenantRegistry().list_tenants()
+        except TenantRegistryError:
+            logger.exception("tenant registry is unreadable; serving empty tenant list")
+            return []
+        return [
+            {
+                "tenant_id": t.tenant_id,
+                "deployment_model": t.deployment_model,
+                "repos": list(t.repos),
+                "cloud_provider": t.environment.cloud_provider if t.environment else None,
+            }
+            for t in tenants
+        ]
+
     @app.get("/api/orgs/{org_id}/repos")
     def api_list_repos(org_id: str, identity: Identity = Depends(get_identity)):
         conn = db.get_connection(app.state.db_path)
@@ -1967,6 +2131,8 @@ def create_app(
         conn = db.get_connection(app.state.db_path)
         try:
             _require_org_admin(conn, identity, org_id)
+            _validate_remote_url(body.remote_url)
+            _validate_execution_mode(body.execution_mode)
             connection_id = str(uuid.uuid4())
             db.create_repo_connection(
                 conn,
@@ -1977,6 +2143,7 @@ def create_app(
                 default_branch=body.default_branch,
                 cache_mode=body.cache_mode,
                 cache_config=body.cache_config_ref,
+                execution_mode=body.execution_mode,
             )
             return db.get_repo_connection(conn, org_id, connection_id)
         finally:
@@ -1993,40 +2160,26 @@ def create_app(
         finally:
             conn.close()
 
-    # --- Onboarding (Phase D spec 06, D1/D2/D3/D6) ------------------------
-
-    def _enqueue_reindex_job(conn, org_id: str, repo: dict, initiated_by: str) -> str:
-        """Shared by the checklist's initial onboard, the manual `/reindex` action, and
-        `GitHubWebhookHandler`'s push-triggered reindex (Step 8) — one job-enqueue path,
-        matching Before-you-start #8's "extend the handler, don't fork a second
-        implementation" instruction. Re-running is idempotent (D6): the checklist/
-        onboarding_state just overwrites in place."""
-        return db.create_job(
-            conn,
-            org_id,
-            action="onboard-repo",
-            args_json=json.dumps({
-                "argv": [
-                    "--repo-url", repo["remote_url"],
-                    "--scan-root", "src",
-                    "--org-id", org_id,
-                    "--connection-id", repo["id"],
-                ]
-            }),
-            initiated_by=initiated_by,
-        )
+    # --- Onboarding (Phase D spec 06, D1/D2/D3/D6; local-first unit X3) ---------
 
     @app.post("/api/orgs/{org_id}/repos/{repo_id}/onboard")
     def api_onboard_repo(org_id: str, repo_id: str, identity: Identity = Depends(require_csrf_header)):
-        """Enqueues `agent-cli onboard-repo` as a job (Orchestrator v1) — indexing a real
-        repo exceeds any sane HTTP timeout."""
+        """For a `hosted` connection, enqueues `agent-cli onboard-repo` as a job
+        (Orchestrator v1) — indexing a real repo exceeds any sane HTTP timeout. For a
+        `local` connection (the default — ADR 0070 §4) it enqueues nothing and returns the
+        command the admin runs on their own runtime."""
         conn = db.get_connection(app.state.db_path)
         try:
             _require_org_admin(conn, identity, org_id)
             repo = db.get_repo_connection(conn, org_id, repo_id)
             if not repo:
                 raise HTTPException(status_code=404, detail="Repo connection not found")
-            job_id = _enqueue_reindex_job(conn, org_id, repo, identity.email or "unknown")
+            job_id = enqueue_reindex_job(conn, org_id, repo, identity.email or "unknown")
+            if job_id is None:
+                return {
+                    "execution_mode": "local",
+                    "command": local_onboard_command(org_id, repo),
+                }
             return db.get_job(conn, org_id, job_id)
         finally:
             conn.close()
@@ -2043,13 +2196,17 @@ def create_app(
             repo = db.get_repo_connection(conn, org_id, repo_id)
             if not repo:
                 raise HTTPException(status_code=404, detail="Repo connection not found")
-            job_id = _enqueue_reindex_job(conn, org_id, repo, identity.email or "unknown")
+            job_id = enqueue_reindex_job(conn, org_id, repo, identity.email or "unknown")
+            if job_id is None:
+                return {"execution_mode": "local", "command": local_onboard_command(org_id, repo)}
             return db.get_job(conn, org_id, job_id)
         finally:
             conn.close()
 
     @app.get("/api/orgs/{org_id}/repos/{repo_id}/onboarding")
     def api_get_onboarding(org_id: str, repo_id: str, identity: Identity = Depends(get_identity)):
+        from agent_core import git_redaction
+
         conn = db.get_connection(app.state.db_path)
         try:
             _require_org_membership(conn, identity, org_id)
@@ -2074,7 +2231,50 @@ def create_app(
                 "last_push_seen_at": last_push_seen_at,
                 "last_reindexed_at": last_reindexed_at,
                 "stale": stale,
+                # unit X3 / ADR 0070 §5: a row stored before write-time validation may
+                # still carry an embedded PAT. Surface it as an admin action (rotate the
+                # token, re-enter the URL) — the stored value is never rewritten here.
+                "credential_in_url": git_redaction.url_has_embedded_credentials(repo.get("remote_url")),
+                # unit X3 / ADR 0070 §4: `local` connections onboard from the customer's
+                # own runtime; `awaiting_runtime` is set when an onboard/reindex is due but
+                # there is no hosted worker to run it (the checklist renders the command).
+                "execution_mode": repo.get("execution_mode") or "local",
+                "awaiting_runtime": bool(state.get("awaiting_runtime")),
+                "local_onboard_command": (
+                    local_onboard_command(org_id, repo)
+                    if (repo.get("execution_mode") or "local") == "local"
+                    else None
+                ),
             }
+        finally:
+            conn.close()
+
+    @app.post("/api/orgs/{org_id}/repos/{repo_id}/onboarding-state", status_code=200)
+    def api_ingest_onboarding_state(
+        org_id: str,
+        repo_id: str,
+        body: OnboardingStateIngestRequest,
+        identity: Identity = Depends(get_identity),
+    ):
+        """The customer runtime reports onboarding progress here (unit X3 / ADR 0070 §4,
+        `tasks/03` Step 5) — PAT-authenticated, same `get_identity` dependency as
+        `POST /api/runs`. The runtime holds no DB access; this is how a `local` onboard's
+        per-step `onboarding_state` reaches the hosted checklist. The org is the PAT's own
+        org; `org_id` in the path must match it. Clears `awaiting_runtime` on the first
+        report."""
+        if identity.org_id != org_id:
+            raise HTTPException(status_code=404, detail="Repo connection not found")
+        conn = db.get_connection(app.state.db_path)
+        try:
+            repo = db.get_repo_connection(conn, org_id, repo_id)
+            if not repo:
+                raise HTTPException(status_code=404, detail="Repo connection not found")
+            state = dict(body.onboarding_state)
+            state.pop("awaiting_runtime", None)  # a report means the runtime picked it up
+            db.update_repo_connection_onboarding_state(conn, org_id, repo_id, json.dumps(state))
+            if state.get("status") == "succeeded":
+                db.record_repo_connection_reindexed(conn, org_id, repo_id)
+            return {"ok": True}
         finally:
             conn.close()
 
@@ -2394,6 +2594,40 @@ def create_app(
             "arc42_section": row["arc42_section"],
             "version": row["version"],
             "status": row["status"],
+        }
+
+    @app.post("/api/docs-mirror/files", status_code=201)
+    def api_ingest_docs_mirror(
+        body: DocMirrorIngestRequest, identity: Identity = Depends(get_identity)
+    ):
+        """Ingest the current documentation file set for one repo connection (unit D7,
+        ADR 0075). `tenant_id` comes from the authenticated Identity, never the body.
+
+        Reconciles the connection's full mirror row set to `body.files` — upserts every
+        listed path by content hash, deletes any existing row for a path not listed (the
+        customer removed that file since the last report). No ratification, no
+        `arc42_section`, no version history — see ADR 0075 Decision 2/3.
+        """
+        conn = db.get_connection(app.state.db_path)
+        try:
+            connection = db.get_repo_connection(conn, identity.org_id, body.repo_connection_id)
+            if not connection:
+                raise HTTPException(
+                    status_code=404,
+                    detail=f"repo connection {body.repo_connection_id!r} not found",
+                )
+            rows = db.replace_doc_mirror_files(
+                conn,
+                identity.org_id,
+                repo_connection_id=body.repo_connection_id,
+                files=[{"path": f.path, "text": f.text} for f in body.files],
+                produced_by="onboarding",
+            )
+        finally:
+            conn.close()
+        return {
+            "repo_connection_id": body.repo_connection_id,
+            "files": [{"file_path": r["file_path"], "version": r["version"]} for r in rows],
         }
 
     @app.get("/api/baseline/sections/digest")

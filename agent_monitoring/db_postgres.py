@@ -1103,15 +1103,16 @@ def create_repo_connection(
     default_branch: Optional[str],
     cache_mode: str,
     cache_config: Optional[str],
+    execution_mode: str = "local",
 ) -> None:
     with conn.cursor() as cur:
         cur.execute(
             """
             INSERT INTO repo_connections
-                (id, org_id, provider, remote_url, default_branch, cache_mode, cache_config, created_at, last_verified_at)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, NULL)
+                (id, org_id, provider, remote_url, default_branch, cache_mode, cache_config, execution_mode, created_at, last_verified_at)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, NULL)
             """,
-            (connection_id, org_id, provider, remote_url, default_branch, cache_mode, cache_config, _now()),
+            (connection_id, org_id, provider, remote_url, default_branch, cache_mode, cache_config, execution_mode, _now()),
         )
     conn.commit()
 
@@ -1134,6 +1135,13 @@ def get_repo_connection(conn, org_id: str, connection_id: str) -> Optional[dict]
 
 def delete_repo_connection(conn, org_id: str, connection_id: str) -> bool:
     with conn.cursor() as cur:
+        # doc_mirror_files' durable-copy custody promise (ADR 0075 Decision 4) is
+        # conditional on this cascade — the mirror must not outlive the connection it
+        # was mirrored for. Same transaction as the connection delete.
+        cur.execute(
+            "DELETE FROM doc_mirror_files WHERE repo_connection_id = %s AND tenant_id = %s",
+            (connection_id, org_id),
+        )
         cur.execute("DELETE FROM repo_connections WHERE id = %s AND org_id = %s", (connection_id, org_id))
         changed = cur.rowcount > 0
     conn.commit()
@@ -1631,6 +1639,123 @@ def find_open_profile_ratification(conn, org_id: str, product_profile_id: str, c
         rows = cur.fetchall()
     conn.commit()
     return dict(rows[0]) if rows else None
+
+
+# --- Documentation mirror (unit D7, ADR 0075) ---------------------------------
+# Mirror of `db_sqlite` — same contract, ADR 0007.
+
+
+def upsert_doc_mirror_file(
+    conn,
+    org_id: str,
+    *,
+    id: str,
+    repo_connection_id: str,
+    file_path: str,
+    text: str,
+    produced_by: Optional[str] = None,
+) -> dict:
+    """See `db_sqlite.upsert_doc_mirror_file` — same contract, ADR 0075 Decision 1/3."""
+    from agent_monitoring.doc_mirror import mirror_content_hash
+
+    content_hash = mirror_content_hash(text)
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM doc_mirror_files WHERE repo_connection_id = %s AND file_path = %s AND tenant_id = %s",
+            (repo_connection_id, file_path, org_id),
+        )
+        existing = cur.fetchone()
+
+        if existing is None:
+            now = _now()
+            cur.execute(
+                """
+                INSERT INTO doc_mirror_files
+                    (id, tenant_id, repo_connection_id, file_path, version, content_hash,
+                     text, produced_by, created_at, updated_at)
+                VALUES (%s, %s, %s, %s, 1, %s, %s, %s, %s, %s)
+                """,
+                (id, org_id, repo_connection_id, file_path, content_hash, text, produced_by, now, now),
+            )
+        elif existing["content_hash"] != content_hash:
+            cur.execute(
+                """
+                UPDATE doc_mirror_files
+                   SET version = version + 1, content_hash = %s, text = %s, produced_by = %s,
+                       updated_at = %s
+                 WHERE id = %s
+                """,
+                (content_hash, text, produced_by, _now(), existing["id"]),
+            )
+        else:
+            conn.commit()
+            return dict(existing)
+
+        cur.execute(
+            "SELECT * FROM doc_mirror_files WHERE repo_connection_id = %s AND file_path = %s AND tenant_id = %s",
+            (repo_connection_id, file_path, org_id),
+        )
+        row = cur.fetchone()
+    conn.commit()
+    return dict(row)
+
+
+def replace_doc_mirror_files(
+    conn,
+    org_id: str,
+    *,
+    repo_connection_id: str,
+    files: List[dict],
+    produced_by: Optional[str] = None,
+) -> List[dict]:
+    """See `db_sqlite.replace_doc_mirror_files` — same contract, ADR 0075 Decision 3."""
+    incoming_paths = {f["path"] for f in files}
+    for f in files:
+        upsert_doc_mirror_file(
+            conn,
+            org_id,
+            id=str(uuid.uuid4()),
+            repo_connection_id=repo_connection_id,
+            file_path=f["path"],
+            text=f["text"],
+            produced_by=produced_by,
+        )
+
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT file_path FROM doc_mirror_files WHERE repo_connection_id = %s AND tenant_id = %s",
+            (repo_connection_id, org_id),
+        )
+        existing_rows = cur.fetchall()
+        orphaned = [r["file_path"] for r in existing_rows if r["file_path"] not in incoming_paths]
+        if orphaned:
+            cur.executemany(
+                "DELETE FROM doc_mirror_files WHERE repo_connection_id = %s AND tenant_id = %s AND file_path = %s",
+                [(repo_connection_id, org_id, path) for path in orphaned],
+            )
+    conn.commit()
+
+    return get_doc_mirror_files(conn, org_id, repo_connection_id)
+
+
+def get_doc_mirror_files(conn, org_id: str, repo_connection_id: str) -> List[dict]:
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM doc_mirror_files WHERE repo_connection_id = %s AND tenant_id = %s ORDER BY file_path",
+            (repo_connection_id, org_id),
+        )
+        rows = cur.fetchall()
+    return [dict(r) for r in rows]
+
+
+def get_doc_mirror_file(conn, org_id: str, repo_connection_id: str, file_path: str) -> Optional[dict]:
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM doc_mirror_files WHERE repo_connection_id = %s AND file_path = %s AND tenant_id = %s",
+            (repo_connection_id, file_path, org_id),
+        )
+        row = cur.fetchone()
+    return dict(row) if row else None
 
 
 # --- Section correspondence edges (unit D2, spec phase-d/11) -----------------
