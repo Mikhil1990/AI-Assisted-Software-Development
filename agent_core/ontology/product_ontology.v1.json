@@ -1,0 +1,444 @@
+{
+  "version": 1,
+  "categories": [
+    {
+      "key": "repositories_and_access",
+      "label": "Repositories & access",
+      "fields": [
+        {
+          "key": "repo_urls",
+          "label": "Repository URLs",
+          "question": "Which git repositories make up this product? Please list every repository URL.",
+          "type": "list",
+          "required": true,
+          "detectable": true,
+          "consumed_by": "repo_connections",
+          "writes_through_to": "repo_connections"
+        },
+        {
+          "key": "primary_branch",
+          "label": "Primary branch",
+          "question": "What is the main branch other work is based on (for example main or master)?",
+          "type": "string",
+          "required": true,
+          "detectable": true,
+          "consumed_by": "none (v1)"
+        },
+        {
+          "key": "repo_access_model",
+          "label": "Repository access model",
+          "question": "How do we get access to your code — a public repo, a personal access token, a GitHub App install, or Azure DevOps?",
+          "type": "enum",
+          "enum_values": ["public", "personal_access_token", "github_app", "azure_devops", "other"],
+          "required": true,
+          "consumed_by": "agent_core.git_credentials"
+        },
+        {
+          "key": "monorepo_or_polyrepo",
+          "label": "Monorepo or polyrepo",
+          "question": "Is this one monorepo, or several separate repositories for one product?",
+          "type": "enum",
+          "enum_values": ["monorepo", "polyrepo"],
+          "required": false,
+          "consumed_by": "none (v1)"
+        }
+      ]
+    },
+    {
+      "key": "build_and_test",
+      "label": "Build & test",
+      "fields": [
+        {
+          "key": "primary_language",
+          "label": "Primary language",
+          "question": "What is the main programming language of this codebase?",
+          "type": "string",
+          "required": true,
+          "detectable": true,
+          "consumed_by": "agent_core.context.codebase_map_project"
+        },
+        {
+          "key": "build_command",
+          "label": "Build command",
+          "question": "What command builds this project from a clean checkout?",
+          "type": "string",
+          "required": true,
+          "detectable": true,
+          "consumed_by": "none (v1)"
+        },
+        {
+          "key": "test_command",
+          "label": "Test command",
+          "question": "What command runs the automated test suite?",
+          "type": "string",
+          "required": true,
+          "detectable": true,
+          "consumed_by": "none (v1)"
+        },
+        {
+          "key": "package_manager",
+          "label": "Package manager",
+          "question": "Which package/dependency manager does this project use (for example uv, npm, pip)?",
+          "type": "string",
+          "required": false,
+          "detectable": true,
+          "consumed_by": "none (v1)"
+        }
+      ]
+    },
+    {
+      "key": "cicd_pipelines",
+      "label": "CI/CD pipelines",
+      "fields": [
+        {
+          "key": "ci_provider",
+          "label": "CI/CD provider",
+          "question": "What runs your continuous integration and deployment pipelines?",
+          "type": "enum",
+          "enum_values": ["github_actions", "azure_devops", "gitlab_ci", "jenkins", "other", "none"],
+          "required": true,
+          "detectable": true,
+          "consumed_by": "none (v1)"
+        },
+        {
+          "key": "pipeline_config_path",
+          "label": "Pipeline config path",
+          "question": "Where does the pipeline definition live in the repository (for example .github/workflows)?",
+          "type": "string",
+          "required": false,
+          "detectable": true,
+          "consumed_by": "none (v1)"
+        },
+        {
+          "key": "deploy_trigger",
+          "label": "Deploy trigger",
+          "question": "What triggers a deployment — a merge to the main branch, a tag, a manual click, or a schedule?",
+          "type": "enum",
+          "enum_values": ["merge_to_main", "manual", "tag", "scheduled", "other"],
+          "required": false,
+          "consumed_by": "none (v1)"
+        }
+      ]
+    },
+    {
+      "key": "environments",
+      "label": "Environments",
+      "fields": [
+        {
+          "key": "environment_names",
+          "label": "Environment names",
+          "question": "What environments does this product run in (for example dev, staging, production)?",
+          "type": "list",
+          "required": true,
+          "consumed_by": "none (v1)"
+        },
+        {
+          "key": "staging_url",
+          "label": "Staging URL",
+          "question": "What is the URL of your staging (or pre-production) environment, if you have one?",
+          "type": "string",
+          "required": false,
+          "consumed_by": "none (v1)"
+        },
+        {
+          "key": "production_url",
+          "label": "Production URL",
+          "question": "What is the URL of your production environment?",
+          "type": "string",
+          "required": false,
+          "consumed_by": "none (v1)"
+        }
+      ]
+    },
+    {
+      "key": "cloud_and_infrastructure",
+      "label": "Cloud accounts & infrastructure",
+      "fields": [
+        {
+          "key": "cloud_provider",
+          "label": "Cloud provider",
+          "question": "Which cloud provider hosts this product, if any?",
+          "type": "enum",
+          "enum_values": ["azure", "aws", "gcp", "other", "none"],
+          "required": true,
+          "consumed_by": "org_runtime_config",
+          "writes_through_to": "org_runtime_config"
+        },
+        {
+          "key": "deployment_model",
+          "label": "Deployment model",
+          "question": "Should agent runs execute in your own infrastructure, or in ours?",
+          "type": "enum",
+          "enum_values": ["A", "B"],
+          "required": true,
+          "consumed_by": "org_runtime_config",
+          "writes_through_to": "org_runtime_config"
+        },
+        {
+          "key": "cloud_secret_binding",
+          "label": "Secret-store reference",
+          "question": "What is the reference to your secret store (a Key Vault URI, a Secrets Manager ARN, or a GCP project id) — never a credential itself?",
+          "type": "secret_ref",
+          "required": false,
+          "consumed_by": "org_runtime_config",
+          "writes_through_to": "org_runtime_config"
+        },
+        {
+          "key": "github_installation_id",
+          "label": "GitHub App installation id",
+          "question": "If you installed our GitHub App, what is the installation id?",
+          "type": "string",
+          "required": false,
+          "consumed_by": "org_runtime_config",
+          "writes_through_to": "org_runtime_config"
+        },
+        {
+          "key": "ado_organization",
+          "label": "Azure DevOps organization",
+          "question": "If you use Azure DevOps, what is your organization name?",
+          "type": "string",
+          "required": false,
+          "consumed_by": "org_runtime_config",
+          "writes_through_to": "org_runtime_config"
+        },
+        {
+          "key": "ado_project",
+          "label": "Azure DevOps project",
+          "question": "If you use Azure DevOps, what is the project name?",
+          "type": "string",
+          "required": false,
+          "consumed_by": "org_runtime_config",
+          "writes_through_to": "org_runtime_config"
+        }
+      ]
+    },
+    {
+      "key": "data_stores",
+      "label": "Data stores",
+      "fields": [
+        {
+          "key": "primary_database",
+          "label": "Primary database",
+          "question": "What is the main database or data store this product reads and writes?",
+          "type": "string",
+          "required": false,
+          "detectable": true,
+          "consumed_by": "none (v1)"
+        },
+        {
+          "key": "database_migration_tool",
+          "label": "Database migration tool",
+          "question": "What tool manages your database schema migrations, if any?",
+          "type": "string",
+          "required": false,
+          "detectable": true,
+          "consumed_by": "none (v1)"
+        },
+        {
+          "key": "data_sensitivity_level",
+          "label": "Data sensitivity level",
+          "question": "How sensitive is the data this product handles (for example public, internal, regulated/PII)?",
+          "type": "enum",
+          "enum_values": ["public", "internal", "confidential", "regulated"],
+          "required": false,
+          "consumed_by": "none (v1)"
+        }
+      ]
+    },
+    {
+      "key": "observability_and_alerting",
+      "label": "Observability & alerting",
+      "fields": [
+        {
+          "key": "observability_provider",
+          "label": "Observability provider",
+          "question": "Where do your application logs, errors, and alerts go today?",
+          "type": "enum",
+          "enum_values": [
+            "app_insights", "cloudwatch", "gcp_error_reporting", "supabase",
+            "sentry", "datadog", "pagerduty", "opsgenie", "new_relic", "none"
+          ],
+          "required": true,
+          "consumed_by": "agent_core.integrations.observability"
+        },
+        {
+          "key": "alerting_channel",
+          "label": "Alerting channel",
+          "question": "Where should incident alerts be delivered (a Slack channel, an email address, or similar)?",
+          "type": "string",
+          "required": false,
+          "consumed_by": "agent_core.integrations.observability"
+        },
+        {
+          "key": "log_retention_days",
+          "label": "Log retention (days)",
+          "question": "How many days of logs and traces do you retain?",
+          "type": "string",
+          "required": false,
+          "consumed_by": "none (v1)"
+        }
+      ]
+    },
+    {
+      "key": "ticketing_and_planning",
+      "label": "Ticketing & planning",
+      "fields": [
+        {
+          "key": "ticketing_system",
+          "label": "Ticketing system",
+          "question": "What system tracks your tickets and work items?",
+          "type": "enum",
+          "enum_values": ["azure_devops", "jira", "github_issues", "linear", "none"],
+          "required": true,
+          "consumed_by": "agent_core.agents (change-impact / feature-planning)"
+        },
+        {
+          "key": "project_key_or_board",
+          "label": "Project key or board",
+          "question": "What is the project key or board name we should file work against?",
+          "type": "string",
+          "required": false,
+          "consumed_by": "none (v1)"
+        }
+      ]
+    },
+    {
+      "key": "communication_channels",
+      "label": "Communication channels",
+      "fields": [
+        {
+          "key": "slack_workspace",
+          "label": "Slack workspace",
+          "question": "What Slack workspace should we post notifications to, if any?",
+          "type": "string",
+          "required": false,
+          "consumed_by": "agent_core.integrations.slack"
+        },
+        {
+          "key": "notification_channel",
+          "label": "Preferred notification channel",
+          "question": "How would you like to be notified of approvals awaiting you — email, Slack, or in-app only?",
+          "type": "enum",
+          "enum_values": ["email", "slack", "in_app_only"],
+          "required": false,
+          "consumed_by": "agent_monitoring.notifications"
+        },
+        {
+          "key": "confluence_space",
+          "label": "Confluence space",
+          "question": "What Confluence space, if any, holds documentation for this product?",
+          "type": "string",
+          "required": false,
+          "consumed_by": "agent_core.integrations (confluence)"
+        },
+        {
+          "key": "notion_workspace",
+          "label": "Notion workspace",
+          "question": "What Notion workspace or page, if any, holds documentation for this product?",
+          "type": "string",
+          "required": false,
+          "consumed_by": "agent_core.integrations (notion)"
+        }
+      ]
+    },
+    {
+      "key": "team_roles_and_personas",
+      "label": "Team, roles & personas",
+      "fields": [
+        {
+          "key": "team_size",
+          "label": "Team size",
+          "question": "Roughly how many people work on this product?",
+          "type": "string",
+          "required": false,
+          "consumed_by": "none (v1)"
+        },
+        {
+          "key": "persona_owners",
+          "label": "Persona owners",
+          "question": "Who owns each of the six agent personas (Product Understanding, Change Impact, Incident Learning, Code Correction, Feature Planning, Feature Build) for this product?",
+          "type": "list",
+          "required": true,
+          "consumed_by": "org_personas"
+        },
+        {
+          "key": "on_call_rotation_tool",
+          "label": "On-call rotation tool",
+          "question": "What tool manages your on-call rotation, if any?",
+          "type": "string",
+          "required": false,
+          "consumed_by": "none (v1)"
+        }
+      ]
+    },
+    {
+      "key": "product_and_business_context",
+      "label": "Product & business context",
+      "fields": [
+        {
+          "key": "product_name",
+          "label": "Product name",
+          "question": "What is this product called?",
+          "type": "string",
+          "required": true,
+          "consumed_by": "none (v1)"
+        },
+        {
+          "key": "product_description",
+          "label": "Product description",
+          "question": "In a sentence or two, what does this product do and who is it for?",
+          "type": "string",
+          "required": true,
+          "consumed_by": "none (v1)"
+        },
+        {
+          "key": "primary_users",
+          "label": "Primary users",
+          "question": "Who are the primary users of this product?",
+          "type": "string",
+          "required": false,
+          "consumed_by": "none (v1)"
+        },
+        {
+          "key": "business_criticality",
+          "label": "Business criticality",
+          "question": "How critical is this product to the business (for example experimental, important, mission-critical)?",
+          "type": "enum",
+          "enum_values": ["experimental", "important", "mission_critical"],
+          "required": false,
+          "consumed_by": "none (v1)"
+        }
+      ]
+    },
+    {
+      "key": "compliance_and_constraints",
+      "label": "Compliance & constraints",
+      "fields": [
+        {
+          "key": "compliance_requirements",
+          "label": "Compliance requirements",
+          "question": "Are there compliance frameworks this product must follow (for example SOC 2, HIPAA, GDPR)?",
+          "type": "list",
+          "required": false,
+          "consumed_by": "none (v1)"
+        },
+        {
+          "key": "data_residency",
+          "label": "Data residency",
+          "question": "Does data need to stay in a particular region or country?",
+          "type": "string",
+          "required": false,
+          "consumed_by": "none (v1)"
+        },
+        {
+          "key": "change_freeze_windows",
+          "label": "Change freeze windows",
+          "question": "Are there periods when changes must not be merged or deployed (for example a release freeze)?",
+          "type": "string",
+          "required": false,
+          "consumed_by": "none (v1)"
+        }
+      ]
+    }
+  ]
+}

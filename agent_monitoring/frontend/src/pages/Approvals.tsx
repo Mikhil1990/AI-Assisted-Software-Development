@@ -73,6 +73,16 @@ function ApprovalCard({ approval, onResolved }: { approval: Approval; onResolved
       }
     }
   }
+  let attachedReliabilityNarrative = "";
+  if (isSectionRatification && approval.patch_data) {
+    try {
+      const data = JSON.parse(approval.patch_data);
+      attachedReliabilityNarrative = data.audit_report_narrative ?? "";
+    } catch {
+      // patch_data wasn't valid JSON — leave the attached-evidence panel empty
+    }
+  }
+
   let patch = "";
   let explanation = "";
   if (isPatch && approval.patch_data) {
@@ -166,6 +176,16 @@ function ApprovalCard({ approval, onResolved }: { approval: Approval; onResolved
           gate has been opened (unit D3, ADR 0039: surfaced, never auto-cleared).
         </div>
       ) : null}
+
+      {isSectionRatification && attachedReliabilityNarrative && (
+        <div className="section-delta">
+          <p className="hint">
+            Attached SRE reliability digest (unit D4, ADR 0073) — context for this sign-off; it is
+            never merged into the section's own text.
+          </p>
+          <pre className="report">{attachedReliabilityNarrative}</pre>
+        </div>
+      )}
 
       {isSectionRatification && (
         <p>

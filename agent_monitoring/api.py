@@ -310,9 +310,11 @@ class BaselineSectionIngestRequest(BaseModel):
 
 class SectionRatificationOpenRequest(BaseModel):
     """POST /api/baseline/sections/{section_id}/ratification body (unit D1, ADR 0047 §5).
-    `persona` is a self-service claim (ADR 0022 mechanism) — recorded on the approval,
-    not permission-checked. The section's current `version` is the ratification target,
-    read server-side, never from the body."""
+    `persona` is a self-service claim (ADR 0022 mechanism) — recorded on the approval, not
+    permission-checked, for every persona except `sre_ops`: a `persona="sre_ops"` open
+    resolves `assigned_to` server-side and is approver-gated on resolve (unit D4, ADR
+    0074). The section's current `version` is the ratification target, read server-side,
+    never from the body."""
 
     persona: Optional[str] = None
 
@@ -922,6 +924,26 @@ def _approve_dossier_gate(conn, approval: dict, org_id: str, resolved_by: str, i
     return db.get_approval(conn, org_id, approval["id"])
 
 
+def _require_section_ratification_approver(conn, approval: dict, identity: Identity) -> None:
+    """A `section_ratification` gate is self-service for every persona except `sre_ops`
+    (unit D4, ADR 0074) — a no-op here for those, exactly as D1 built it. For
+    `persona == "sre_ops"` it mirrors `_require_cloud_change_approver`: the assignee or
+    any org admin, else refuse. Branches on `approval["persona"]`, never on
+    `arc42_section` — any current or future section ratified under `sre_ops` inherits
+    the gate for free, and 01/03/12/10 (and 11 under any other persona) stay unpermissioned."""
+    if approval.get("persona") != "sre_ops":
+        return
+    if identity is None or not identity.user_id:
+        raise DossierGateForbidden("No acting identity for this sre_ops ratification gate")
+    if identity.user_id == approval.get("assigned_to"):
+        return
+    if db.get_org_role(conn, identity.org_id, identity.user_id) == "admin":
+        return
+    raise DossierGateForbidden(
+        "This ratification is not assigned to you, and you are not an org admin"
+    )
+
+
 def _approve_section_ratification(conn, approval: dict, org_id: str, resolved_by: str) -> dict:
     """Resolve a `section_ratification` gate (unit D1, ADR 0047 §5). The **only** code
     path that moves a `baseline_sections` row to `status='ratified'`, and it writes
@@ -985,6 +1007,7 @@ def approve_approval(conn, org_id: str, approval_id: str, resolved_by: str, iden
     if approval["type"] == CLOUD_CHANGE_GATE_TYPE:
         return _approve_cloud_change_gate(conn, approval, org_id, resolved_by, identity)
     if approval["type"] == SECTION_RATIFICATION_GATE:
+        _require_section_ratification_approver(conn, approval, identity)
         return _approve_section_ratification(conn, approval, org_id, resolved_by)
 
     code, out, err = _run_gh(["pr", "merge", approval["pr_url"], "--merge"])
@@ -1041,6 +1064,8 @@ def reject_approval(
         # it. `feature_spec_build`/`policy_guardrail` share this path with
         # `code_correction_patch`: the generic fallthrough below assumes a `pr_url`,
         # which none of the three have yet.
+        if approval["type"] == SECTION_RATIFICATION_GATE:
+            _require_section_ratification_approver(conn, approval, identity)
         db.resolve_approval(conn, approval_id, status="rejected", reason=reason, resolved_by=resolved_by)
         if approval["run_id"]:
             db.record_run_complete(conn, approval["run_id"], status="rejected", error=f"Rejected: {reason}")
@@ -2355,12 +2380,39 @@ def create_app(
         """Open a `section_ratification` approval for one baseline section (unit D1,
         ADR 0047 §5). The section's *current* version is recorded as the ratification
         target; resolving the gate through `POST /api/approvals/{id}/approve` denormalizes
-        the outcome onto the row and refuses if the version has since moved."""
+        the outcome onto the row and refuses if the version has since moved.
+
+        Unit D4 (ADR 0074): a `persona="sre_ops"` open resolves `assigned_to` server-side
+        via `_resolve_org_persona_assignee`, same as `cloud_change`. Unit D4 (ADR 0073):
+        opening a gate on section 11 attaches the latest repo-scoped `kind="reliability"`
+        digest (id + narrative) into `patch_data` — evidence for the signer, never a write
+        to the section's own `text`/`version`/`content_hash`."""
         conn = db.get_connection(app.state.db_path)
         try:
             section = db.get_baseline_section_by_id(conn, identity.org_id, section_id)
             if not section:
                 raise HTTPException(status_code=404, detail="baseline section not found")
+
+            assigned_to = None
+            if body.persona == "sre_ops":
+                assigned_to, _is_substitute = _resolve_org_persona_assignee(
+                    conn, identity.org_id, "sre_ops"
+                )
+
+            extra_patch_data = None
+            if section["arc42_section"] == "11":
+                report = db.get_latest_audit_report(
+                    conn,
+                    kind="reliability",
+                    tenant_id=identity.org_id,
+                    repo_connection_id=section["repo_connection_id"],
+                )
+                if report:
+                    extra_patch_data = {
+                        "audit_report_id": report["report_id"],
+                        "audit_report_narrative": report.get("narrative"),
+                    }
+
             approval_id = db.create_section_ratification_approval(
                 conn,
                 identity.org_id,
@@ -2368,6 +2420,8 @@ def create_app(
                 arc42_section=section["arc42_section"],
                 target_version=section["version"],
                 persona=body.persona,
+                assigned_to=assigned_to,
+                extra_patch_data=extra_patch_data,
             )
             return db.get_approval(conn, identity.org_id, approval_id)
         finally:

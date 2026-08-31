@@ -414,10 +414,11 @@ def create_section_ratification_approval(
     persona: Optional[str] = None,
     assigned_to: Optional[str] = None,
     supersedes: Optional[str] = None,
+    extra_patch_data: Optional[dict] = None,
 ) -> str:
     """Open a `section_ratification` gate — see `db_sqlite.create_section_ratification_approval`
-    for the contract (unit D1, ADR 0047 §5; `assigned_to`/`supersedes` = unit D3 VD4).
-    `run_id` NULL, `tenant_id` = org directly."""
+    for the contract (unit D1, ADR 0047 §5; `assigned_to`/`supersedes` = unit D3 VD4;
+    `extra_patch_data` = unit D4 ADR 0073). `run_id` NULL, `tenant_id` = org directly."""
     approval_id = str(uuid.uuid4())
     payload_obj = {
         "baseline_section_id": baseline_section_id,
@@ -426,6 +427,8 @@ def create_section_ratification_approval(
     }
     if supersedes:
         payload_obj["supersedes"] = supersedes
+    if extra_patch_data:
+        payload_obj.update(extra_patch_data)
     with conn.cursor() as cur:
         cur.execute(
             """
@@ -1374,6 +1377,190 @@ def ratify_baseline_section(
         row = cur.fetchone()
     conn.commit()
     return dict(row)
+
+
+# --- Product profile (unit D6, ADR 0071) ---------------------------------
+
+
+def _profile_answer_hash(value) -> str:
+    import hashlib
+    import json
+
+    normalized = json.dumps(value, sort_keys=True, default=str)
+    return "sha256:" + hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+
+
+def create_product_profile(conn, org_id: str, *, id: str, name: str, ontology_version: int) -> dict:
+    now = _now()
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO product_profiles
+                (id, tenant_id, org_id, name, ontology_version, created_at, updated_at)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
+            """,
+            (id, org_id, org_id, name, ontology_version, now, now),
+        )
+        cur.execute(
+            "SELECT * FROM product_profiles WHERE id = %s AND tenant_id = %s", (id, org_id)
+        )
+        row = cur.fetchone()
+    conn.commit()
+    return dict(row)
+
+
+def get_product_profile(conn, org_id: str, product_profile_id: str) -> Optional[dict]:
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM product_profiles WHERE id = %s AND tenant_id = %s",
+            (product_profile_id, org_id),
+        )
+        row = cur.fetchone()
+    conn.commit()
+    return dict(row) if row else None
+
+
+def get_profile_answers(conn, org_id: str, product_profile_id: str) -> List[dict]:
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM product_profile_answers WHERE product_profile_id = %s AND tenant_id = %s "
+            "ORDER BY field_key",
+            (product_profile_id, org_id),
+        )
+        rows = cur.fetchall()
+    conn.commit()
+    return [dict(r) for r in rows]
+
+
+def upsert_profile_answer(
+    conn,
+    org_id: str,
+    *,
+    id: str,
+    product_profile_id: str,
+    field_key: str,
+    value,
+    produced_by: Optional[str] = None,
+    status: Optional[str] = None,
+) -> dict:
+    """See `db_sqlite.upsert_profile_answer` — same contract, ADR 0071 §5 + ADR 0047 §2."""
+    import json
+
+    if status is not None and status != "observed":
+        raise ValueError(
+            f"upsert_profile_answer cannot set status={status!r}: 'ratified' is written "
+            "only by the approvals-resolve path via ratify_profile_answers (unit D6 invariant)"
+        )
+
+    profile = get_product_profile(conn, org_id, product_profile_id)
+    if profile is not None:
+        from agent_core.ontology import load_ontology
+
+        ontology = load_ontology(version=profile["ontology_version"])
+        field = ontology.field(field_key)
+        if field.type == "secret_ref" and isinstance(value, str):
+            from agent_monitoring.secret_refs import reject_if_credential_shaped
+
+            reject_if_credential_shaped(field_key, value)
+
+    content_hash = _profile_answer_hash(value)
+    value_json = json.dumps(value)
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM product_profile_answers WHERE product_profile_id = %s AND field_key = %s "
+            "AND tenant_id = %s",
+            (product_profile_id, field_key, org_id),
+        )
+        existing = cur.fetchone()
+
+        if existing is None:
+            now = _now()
+            cur.execute(
+                """
+                INSERT INTO product_profile_answers
+                    (id, tenant_id, product_profile_id, field_key, value_json, version,
+                     content_hash, status, ratified_against_version, ratified_by, ratified_at,
+                     produced_by, created_at, updated_at)
+                VALUES (%s, %s, %s, %s, %s, 1, %s, 'observed', NULL, NULL, NULL, %s, %s, %s)
+                """,
+                (id, org_id, product_profile_id, field_key, value_json, content_hash, produced_by, now, now),
+            )
+        elif existing["content_hash"] != content_hash:
+            cur.execute(
+                """
+                UPDATE product_profile_answers
+                   SET version = version + 1, value_json = %s, content_hash = %s, produced_by = %s,
+                       updated_at = %s
+                 WHERE id = %s
+                """,
+                (value_json, content_hash, produced_by, _now(), existing["id"]),
+            )
+        else:
+            conn.commit()
+            return dict(existing)
+
+        cur.execute(
+            "SELECT * FROM product_profile_answers WHERE product_profile_id = %s AND field_key = %s "
+            "AND tenant_id = %s",
+            (product_profile_id, field_key, org_id),
+        )
+        row = cur.fetchone()
+    conn.commit()
+    return dict(row)
+
+
+def _field_category(ontology, field_key: str) -> Optional[str]:
+    for cat in ontology.categories:
+        if any(f.key == field_key for f in cat.fields):
+            return cat.key
+    return None
+
+
+def ratify_profile_answers(
+    conn,
+    org_id: str,
+    *,
+    product_profile_id: str,
+    category: str,
+    ratified_by: Optional[str],
+    against_version: int,
+) -> List[dict]:
+    """The **only** write path that moves `product_profile_answers` rows to
+    `status='ratified'` — see `db_sqlite.ratify_profile_answers`."""
+    from agent_core.ontology import load_ontology
+
+    profile = get_product_profile(conn, org_id, product_profile_id)
+    ontology = load_ontology(version=profile["ontology_version"]) if profile else load_ontology()
+    field_keys = [f.key for f in ontology.all_fields() if _field_category(ontology, f.key) == category]
+
+    now = _now()
+    ratified_ids = []
+    with conn.cursor() as cur:
+        for field_key in field_keys:
+            cur.execute(
+                "SELECT * FROM product_profile_answers WHERE product_profile_id = %s AND field_key = %s "
+                "AND tenant_id = %s",
+                (product_profile_id, field_key, org_id),
+            )
+            row = cur.fetchone()
+            if row is None or row["version"] != against_version:
+                continue
+            cur.execute(
+                """
+                UPDATE product_profile_answers
+                   SET status = 'ratified', ratified_against_version = %s, ratified_by = %s,
+                       ratified_at = %s, updated_at = %s
+                 WHERE id = %s
+                """,
+                (against_version, ratified_by, now, now, row["id"]),
+            )
+            ratified_ids.append(row["id"])
+        out = []
+        for rid in ratified_ids:
+            cur.execute("SELECT * FROM product_profile_answers WHERE id = %s", (rid,))
+            out.append(dict(cur.fetchone()))
+    conn.commit()
+    return out
 
 
 # --- Section correspondence edges (unit D2, spec phase-d/11) -----------------

@@ -393,6 +393,7 @@ def create_section_ratification_approval(
     persona: Optional[str] = None,
     assigned_to: Optional[str] = None,
     supersedes: Optional[str] = None,
+    extra_patch_data: Optional[dict] = None,
 ) -> str:
     """Open a `section_ratification` gate (unit D1, ADR 0047 §5). A baseline `Section`
     row — not a run — is the subject, so `run_id` is NULL and `tenant_id` is the org
@@ -401,7 +402,11 @@ def create_section_ratification_approval(
 
     `assigned_to` / `supersedes` are set only for a **fresh gate opened by staleness
     propagation** (unit D3, VD4): `assigned_to` is copied from the staled ratification,
-    `supersedes` (its approval id) rides in `patch_data`."""
+    `supersedes` (its approval id) rides in `patch_data`.
+
+    `extra_patch_data` (unit D4, ADR 0073) merges additional keys into `patch_data` —
+    today only the caller's `audit_report_id`/`audit_report_narrative` attach for a
+    section-11 `sre_ops` gate. It never touches the section row itself."""
     approval_id = str(uuid.uuid4())
     payload_obj = {
         "baseline_section_id": baseline_section_id,
@@ -410,6 +415,8 @@ def create_section_ratification_approval(
     }
     if supersedes:
         payload_obj["supersedes"] = supersedes
+    if extra_patch_data:
+        payload_obj.update(extra_patch_data)
     conn.execute(
         """
         INSERT INTO approvals (id, run_id, type, status, pr_url, reason, patch_data, created_at, resolved_at, tenant_id, persona, assigned_to)

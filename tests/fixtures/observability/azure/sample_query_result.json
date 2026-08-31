@@ -1,0 +1,31 @@
+{
+  "tables": [
+    {
+      "name": "PrimaryResult",
+      "columns": [
+        {"name": "TimeGenerated", "type": "datetime"},
+        {"name": "OperationName", "type": "string"},
+        {"name": "AppRoleName", "type": "string"},
+        {"name": "SeverityLevel", "type": "int"},
+        {"name": "Message", "type": "string"},
+        {"name": "ProblemId", "type": "string"},
+        {"name": "OuterMessage", "type": "string"},
+        {"name": "Count", "type": "int"},
+        {"name": "OperationId", "type": "string"}
+      ],
+      "rows": [
+        [
+          "2026-09-01T02:14:33Z",
+          "POST /api/jobs",
+          "agent-monitoring-api",
+          3,
+          "KeyError: 'tenant_id' not found in payload",
+          "KeyError.tenant_id_not_found",
+          "Traceback (most recent call last):\n  File \"agent_monitoring/api.py\", line 214, in create_job\n    tenant_id = payload[\"tenant_id\"]\nKeyError: 'tenant_id'",
+          17,
+          "8f3c1a9e2b4d4f7a9c6e1b2d3f4a5b6c"
+        ]
+      ]
+    }
+  ]
+}

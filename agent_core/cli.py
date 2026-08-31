@@ -1126,12 +1126,60 @@ def _cmd_infra_audit_inventory(args: argparse.Namespace, repo_root: Path, kind: 
         finish_run_record(run_record.run_id, status="failed", context=context, error=str(exc))
         raise
 
+    if getattr(args, "report_baseline", False):
+        _report_infra_audit_baseline(args, findings=findings, narrative=narrative)
+
     report_text = narrative or "(no narrative — LLM pass unavailable; inventory findings only)"
     print("\n=== INFRA AUDIT REPORT (inventory) ===\n")
     print(report_text)
     print(f"\nLive resources ({len(inventory)}) on {cloud}")
     finish_run_record(run_record.run_id, status="succeeded", context=context, report=report_text)
     return 0
+
+
+def _report_infra_audit_baseline(args: argparse.Namespace, *, findings: dict, narrative: Optional[str]) -> None:
+    """`agent-cli infra-audit --report-baseline` (unit D4, VD1/VD2/VD7): post the existing
+    §07 narrative to `report-baseline` directly — no second LLM pass, no `BaselineDeriver`
+    prompt. `input_digest` is computed by hand from `findings` (never `narrative`, which
+    differs in wording every run) so an unchanged cloud doesn't churn §07's version. A
+    failed/absent LLM pass (`narrative` falsy) no-ops with a warning rather than posting an
+    empty section."""
+    if not narrative:
+        logger.warning(
+            "--report-baseline: no narrative produced (no LLM credentials configured, or "
+            "narration failed) — skipping the §07 post"
+        )
+        return
+    repo_connection_id = getattr(args, "repo_connection_id", None)
+    if not repo_connection_id:
+        print(
+            "--report-baseline: --repo-connection-id is required to post section 07",
+            file=sys.stderr,
+        )
+        return
+
+    import hashlib
+
+    from agent_core.baseline_deriver import canonical_json
+
+    input_digest = "sha256:" + hashlib.sha256(canonical_json(findings).encode("utf-8")).hexdigest()
+    body = {
+        "repo_connection_id": repo_connection_id,
+        "arc42_section": "07",
+        "text": narrative,
+        "produced_by": "track-c:infrastructure",
+        "input_digest": input_digest,
+    }
+    result = _post_or_spool_baseline(
+        body,
+        api_url=os.environ.get("AGENT_PLATFORM_API_URL"),
+        pat=os.environ.get("AGENT_PLATFORM_PAT"),
+    )
+    if result is not None:
+        print(
+            f"baseline section {result.get('arc42_section')} "
+            f"v{result.get('version')} ({result.get('status')})"
+        )
 
 
 CLOUD_PROPOSAL_SPOOL_PATH = Path.home() / ".agent-platform" / "spool" / "cloud-proposals.jsonl"
