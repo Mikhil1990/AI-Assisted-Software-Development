@@ -5,7 +5,7 @@
 **Depends on:** [phase-d/10](../10-baseline-object-and-section-entity/spec-plan.md) / unit D1 (`baseline_sections`, `section_ratification` — built, reused unchanged)
 **Inherits (unmodified):** [phase-d/12](../12-staleness-propagation/spec-plan.md) / unit D3 (`recompute_section_staleness` — no new trigger, the existing content-hash-vs-`ratified_against_version` check already fires)
 **Governing ADR:** [ADR 0076](../../../../decisions/0076-vision-sections-are-baseline-sections-rows-authored-not-derived.md) — read it in full before this spec.
-**Status:** `not-built` · decisions closed 2026-09-01 · unit D5 · stream `agent-context` · [ADR 0076](../../../../decisions/0076-vision-sections-are-baseline-sections-rows-authored-not-derived.md). Two task files written, build in order `01` → `02`; ready to schedule. No code written yet.
+**Status:** `built` · decisions closed 2026-09-01 · unit D5 · stream `agent-context` · [ADR 0076](../../../../decisions/0076-vision-sections-are-baseline-sections-rows-authored-not-derived.md). Two task files, both **built and verified 2026-09-01** — see the phase-d implementation log.
 
 ---
 

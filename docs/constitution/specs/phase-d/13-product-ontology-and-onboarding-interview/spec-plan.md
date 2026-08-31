@@ -5,7 +5,7 @@
 **Depends on:** [phase-1/08](../../phase-1/08-multi-tenant-registry/spec-plan.md) / unit P7 (`org_runtime_config` — the write-through target) · [phase-d/06](../06-onboarding-and-first-run/spec-plan.md) (`onboarding_state`, the checklist this extends)
 **Relates to:** [phase-b/29](../../phase-b/29-provider-agnostic-repo-access/spec-plan.md) / unit X3 — X3 decides *where* onboarding runs; this spec decides *what it asks*. Independent, but the interview lands in the runtime X3 makes the default.
 **Governing ADR:** [ADR 0071](../../../../decisions/0071-the-product-ontology-is-an-authored-schema-the-onboarding-interview-is-llm-run.md) — read it in full before this spec.
-**Status:** `not-built` · decisions closed 2026-09-01 · unit D6 · stream `agent-context` · [ADR 0071](../../../../decisions/0071-the-product-ontology-is-an-authored-schema-the-onboarding-interview-is-llm-run.md). Three task files written, build in order `01` → `02` → `03`; ready to schedule. No code written yet.
+**Status:** 🟡 Partial · decisions closed 2026-09-01 · unit D6 · stream `agent-context` · [ADR 0071](../../../../decisions/0071-the-product-ontology-is-an-authored-schema-the-onboarding-interview-is-llm-run.md). `tasks/01` (Planned Scope 1–4: ontology artifact, `product_profile` store, deterministic completeness, read API) **built and verified 2026-09-01**. `tasks/02` (Planned Scope 5–8: LLM interview, auto-detection, write-through, ratification) **built and verified 2026-09-01** — one open item: not yet wired into a live `cmd_onboard_repo` run (no defined `product_profile_id` source for a real onboarding run — see the implementation log). See `docs/status/phase-d-implementation-log.md` for both entries. `tasks/03` (admin checklist, onboarding sequence) not started.
 
 ---
 
@@ -63,14 +63,14 @@ this is not an onboarding path at all.
 
 | # | Requirement | Status | Notes |
 |---|---|---|---|
-| 1 | An **authored, versioned ontology artifact**: categories → fields, each with `required`, a plain-language question, an answer type, and `consumed_by` (which may be `none (v1)`) | ⬜ | `tasks/01` — ADR 0071 §1/§3 |
-| 2 | `product_profile` + `product_profile_answers` store, org- and product-scoped, versioned per answer | ⬜ | `tasks/01` |
-| 3 | **Deterministic** completeness: required-answered / required-total, overall and per category | ⬜ | `tasks/01` — never model-reported (`A8`) |
-| 4 | Read API for the ontology, the profile, and completeness | ⬜ | `tasks/01` |
-| 5 | LLM-run interview: phrasing, ordering, follow-ups, plain language for a non-technical admin | ⬜ | `tasks/02` — the model never invents, renames or drops a field (ADR 0071 §1) |
-| 6 | Auto-detection from the repo + codebase graph, surfaced as **proposed** answers to confirm | ⬜ | `tasks/02` — never silently accepted |
-| 7 | Write-through: an answer whose authoritative home is `org_runtime_config` or `repo_connections` is written there; the profile records that it was asked and answered | ⬜ | `tasks/02` — ADR 0071 §4, the rule that stops a second config system |
-| 8 | Answers are `observed` until an admin ratifies; ratification reuses the `approvals` path | ⬜ | `tasks/02` — ADR 0035/0047, not a new mechanism |
+| 1 | An **authored, versioned ontology artifact**: categories → fields, each with `required`, a plain-language question, an answer type, and `consumed_by` (which may be `none (v1)`) | ✅ | `tasks/01` — ADR 0071 §1/§3 |
+| 2 | `product_profile` + `product_profile_answers` store, org- and product-scoped, versioned per answer | ✅ | `tasks/01` |
+| 3 | **Deterministic** completeness: required-answered / required-total, overall and per category | ✅ | `tasks/01` — never model-reported (`A8`) |
+| 4 | Read API for the ontology, the profile, and completeness | ✅ | `tasks/01` |
+| 5 | LLM-run interview: phrasing, ordering, follow-ups, plain language for a non-technical admin | ✅ | `tasks/02` — the model never invents, renames or drops a field (ADR 0071 §1) |
+| 6 | Auto-detection from the repo + codebase graph, surfaced as **proposed** answers to confirm | ✅ | `tasks/02` — never silently accepted |
+| 7 | Write-through: an answer whose authoritative home is `org_runtime_config` or `repo_connections` is written there; the profile records that it was asked and answered | 🟡 | `tasks/02` — `org_runtime_config` built; `repo_connections` (repo_urls) deferred, see implementation log |
+| 8 | Answers are `observed` until an admin ratifies; ratification reuses the `approvals` path | ✅ | `tasks/02` — ADR 0035/0047, not a new mechanism |
 | 9 | Admin surface: category checklist, per-category and overall progress, what is still missing, in plain language | ⬜ | `tasks/03` |
 | 10 | The onboarding sequence written down in [docs/status/deployment.md](../../../../status/deployment.md) | ⬜ | `tasks/03` — extends the sequence P7 added |
 

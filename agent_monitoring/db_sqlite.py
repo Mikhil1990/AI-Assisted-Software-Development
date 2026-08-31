@@ -926,22 +926,39 @@ def create_audit_report(
     tenant_id: str = "local",
     run_id: Optional[str] = None,
     narrative: Optional[str] = None,
+    repo_connection_id: Optional[str] = None,
 ) -> str:
     report_id = str(uuid.uuid4())
     conn.execute(
         """
-        INSERT INTO audit_reports (report_id, tenant_id, run_id, kind, findings_json, narrative, fingerprint, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO audit_reports (report_id, tenant_id, run_id, kind, findings_json, narrative, fingerprint, created_at, repo_connection_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
-        (report_id, tenant_id, run_id, kind, findings_json, narrative, fingerprint, _now()),
+        (report_id, tenant_id, run_id, kind, findings_json, narrative, fingerprint, _now(), repo_connection_id),
     )
     conn.commit()
     return report_id
 
 
-def get_latest_audit_report(conn: sqlite3.Connection, kind: str, tenant_id: str = "local") -> Optional[dict]:
+def get_latest_audit_report(
+    conn: sqlite3.Connection,
+    kind: str,
+    tenant_id: str = "local",
+    repo_connection_id: Optional[str] = None,
+) -> Optional[dict]:
     """Most recent prior report of the same `kind`, for the delta view — the row a new run
-    compares its fingerprint/findings against, never including the run being written now."""
+    compares its fingerprint/findings against, never including the run being written now.
+
+    `repo_connection_id` (unit D4, ADR 0073) is an optional additional filter, used only by
+    D4's §11 release-sign-off attach lookup — every existing caller (`sre_digest.py`'s
+    `kind="compliance"` read) passes no value and keeps today's tenant-only behavior."""
+    if repo_connection_id is not None:
+        row = conn.execute(
+            "SELECT * FROM audit_reports WHERE kind = ? AND tenant_id = ? AND repo_connection_id = ? "
+            "ORDER BY created_at DESC LIMIT 1",
+            (kind, tenant_id, repo_connection_id),
+        ).fetchone()
+        return dict(row) if row else None
     row = conn.execute(
         "SELECT * FROM audit_reports WHERE kind = ? AND tenant_id = ? ORDER BY created_at DESC LIMIT 1",
         (kind, tenant_id),
@@ -1646,6 +1663,265 @@ def ratify_baseline_section(
         (section_id, org_id),
     ).fetchone()
     return dict(row)
+
+
+# --- Product profile (unit D6, ADR 0071) ---------------------------------
+
+
+def _profile_answer_hash(value) -> str:
+    import hashlib
+
+    normalized = json.dumps(value, sort_keys=True, default=str)
+    return "sha256:" + hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+
+
+def create_product_profile(
+    conn: sqlite3.Connection, org_id: str, *, id: str, name: str, ontology_version: int
+) -> dict:
+    now = _now()
+    conn.execute(
+        """
+        INSERT INTO product_profiles
+            (id, tenant_id, org_id, name, ontology_version, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+        """,
+        (id, org_id, org_id, name, ontology_version, now, now),
+    )
+    conn.commit()
+    row = conn.execute(
+        "SELECT * FROM product_profiles WHERE id = ? AND tenant_id = ?", (id, org_id)
+    ).fetchone()
+    return dict(row)
+
+
+def get_product_profile(conn: sqlite3.Connection, org_id: str, product_profile_id: str) -> Optional[dict]:
+    row = conn.execute(
+        "SELECT * FROM product_profiles WHERE id = ? AND tenant_id = ?",
+        (product_profile_id, org_id),
+    ).fetchone()
+    return dict(row) if row else None
+
+
+def get_profile_answers(conn: sqlite3.Connection, org_id: str, product_profile_id: str) -> List[dict]:
+    rows = conn.execute(
+        "SELECT * FROM product_profile_answers WHERE product_profile_id = ? AND tenant_id = ? "
+        "ORDER BY field_key",
+        (product_profile_id, org_id),
+    ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def upsert_profile_answer(
+    conn: sqlite3.Connection,
+    org_id: str,
+    *,
+    id: str,
+    product_profile_id: str,
+    field_key: str,
+    value,
+    produced_by: Optional[str] = None,
+    status: Optional[str] = None,
+) -> dict:
+    """Insert or content-hash-diff one profile answer (unit D6, ADR 0071 §5 — mirrors
+    `upsert_baseline_section`, ADR 0047 §2):
+
+    - no existing row → INSERT `version=1`, `status='observed'`
+    - existing row, content hash differs → `version = version + 1`; `status` **unchanged**
+    - existing row, content hash identical → no-op, return the row unchanged
+
+    A `secret_ref`-typed field (per the profile's own `ontology_version`) rejects a
+    token-looking value (`agent_monitoring.secret_refs`, same message class as
+    `api.py::_validate_binding_reference`). Never writes `status='ratified'` — that
+    transition lives only in `ratify_profile_answers`, called from the approvals-resolve
+    path (tasks/02).
+    """
+    if status is not None and status != "observed":
+        raise ValueError(
+            f"upsert_profile_answer cannot set status={status!r}: 'ratified' is written "
+            "only by the approvals-resolve path via ratify_profile_answers (unit D6 invariant)"
+        )
+
+    profile = get_product_profile(conn, org_id, product_profile_id)
+    if profile is not None:
+        from agent_core.ontology import load_ontology
+
+        ontology = load_ontology(version=profile["ontology_version"])
+        field = ontology.field(field_key)
+        if field.type == "secret_ref" and isinstance(value, str):
+            from agent_monitoring.secret_refs import reject_if_credential_shaped
+
+            reject_if_credential_shaped(field_key, value)
+
+    content_hash = _profile_answer_hash(value)
+    value_json = json.dumps(value)
+    existing = conn.execute(
+        "SELECT * FROM product_profile_answers WHERE product_profile_id = ? AND field_key = ? "
+        "AND tenant_id = ?",
+        (product_profile_id, field_key, org_id),
+    ).fetchone()
+
+    if existing is None:
+        now = _now()
+        conn.execute(
+            """
+            INSERT INTO product_profile_answers
+                (id, tenant_id, product_profile_id, field_key, value_json, version,
+                 content_hash, status, ratified_against_version, ratified_by, ratified_at,
+                 produced_by, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, 1, ?, 'observed', NULL, NULL, NULL, ?, ?, ?)
+            """,
+            (id, org_id, product_profile_id, field_key, value_json, content_hash, produced_by, now, now),
+        )
+        conn.commit()
+    elif existing["content_hash"] != content_hash:
+        conn.execute(
+            """
+            UPDATE product_profile_answers
+               SET version = version + 1, value_json = ?, content_hash = ?, produced_by = ?,
+                   updated_at = ?
+             WHERE id = ?
+            """,
+            (value_json, content_hash, produced_by, _now(), existing["id"]),
+        )
+        conn.commit()
+    elif produced_by is not None and existing["produced_by"] != produced_by:
+        # Same value, different producer — the confirm-a-proposal case (unit D6
+        # tasks/02, Review Note 4): an admin confirming an unchanged auto-detected value
+        # must flip `produced_by` from 'auto' to a confirmed source without a version
+        # bump (the value itself did not change).
+        conn.execute(
+            "UPDATE product_profile_answers SET produced_by = ?, updated_at = ? WHERE id = ?",
+            (produced_by, _now(), existing["id"]),
+        )
+        conn.commit()
+    else:
+        return dict(existing)
+
+    row = conn.execute(
+        "SELECT * FROM product_profile_answers WHERE product_profile_id = ? AND field_key = ? "
+        "AND tenant_id = ?",
+        (product_profile_id, field_key, org_id),
+    ).fetchone()
+    return dict(row)
+
+
+def _field_category(ontology, field_key: str) -> Optional[str]:
+    for cat in ontology.categories:
+        if any(f.key == field_key for f in cat.fields):
+            return cat.key
+    return None
+
+
+def ratify_profile_answers(
+    conn: sqlite3.Connection,
+    org_id: str,
+    *,
+    product_profile_id: str,
+    category: str,
+    ratified_by: Optional[str],
+    target_versions: dict,
+) -> List[dict]:
+    """The **only** write path that moves `product_profile_answers` rows to
+    `status='ratified'` (unit D6 invariant, mirrors `ratify_baseline_section`,
+    ADR 0047 §5). Called solely from the approvals-resolve path (tasks/02).
+
+    `target_versions` is `{field_key: version}` as recorded when the gate was opened —
+    per-field, not a single shared version, since a category's fields are answered (and
+    so versioned) independently. Ratifies each row whose current `version` still matches
+    its recorded target; a row that has moved since is left `observed` rather than
+    ratified against a version the admin never saw (same stale-on-arrival refusal
+    `tasks/02 Before-you-start #2` applies to baseline sections). Any key in
+    `target_versions` outside `category` is ignored, not trusted from the caller."""
+    from agent_core.ontology import load_ontology
+
+    profile = get_product_profile(conn, org_id, product_profile_id)
+    ontology = load_ontology(version=profile["ontology_version"]) if profile else load_ontology()
+    category_keys = {f.key for f in ontology.all_fields() if _field_category(ontology, f.key) == category}
+
+    now = _now()
+    ratified = []
+    for field_key, target_version in target_versions.items():
+        if field_key not in category_keys:
+            continue
+        row = conn.execute(
+            "SELECT * FROM product_profile_answers WHERE product_profile_id = ? AND field_key = ? "
+            "AND tenant_id = ?",
+            (product_profile_id, field_key, org_id),
+        ).fetchone()
+        if row is None or row["version"] != target_version:
+            continue
+        conn.execute(
+            """
+            UPDATE product_profile_answers
+               SET status = 'ratified', ratified_against_version = ?, ratified_by = ?,
+                   ratified_at = ?, updated_at = ?
+             WHERE id = ?
+            """,
+            (target_version, ratified_by, now, now, row["id"]),
+        )
+        ratified.append(row["id"])
+    conn.commit()
+    return [
+        dict(
+            conn.execute(
+                "SELECT * FROM product_profile_answers WHERE id = ?", (rid,)
+            ).fetchone()
+        )
+        for rid in ratified
+    ]
+
+
+def create_profile_ratification_approval(
+    conn: sqlite3.Connection,
+    org_id: str,
+    *,
+    product_profile_id: str,
+    category: str,
+    target_versions: dict,
+    persona: Optional[str] = None,
+) -> str:
+    """Open a `profile_ratification` gate (unit D6, tasks/02 Step 5) — one per
+    category, created once that category's required fields are all answered. Mirrors
+    `create_section_ratification_approval`'s pattern: the target state at open time
+    (`target_versions`, a `{field_key: version}` map — a category has several
+    independently-versioned fields, unlike one baseline section) rides in `patch_data`;
+    the resolve path calls `ratify_profile_answers` and refuses a moved field."""
+    approval_id = str(uuid.uuid4())
+    payload_obj = {
+        "product_profile_id": product_profile_id,
+        "category": category,
+        "target_versions": target_versions,
+    }
+    conn.execute(
+        """
+        INSERT INTO approvals (id, run_id, type, status, pr_url, reason, patch_data, created_at, resolved_at, tenant_id, persona, assigned_to)
+        VALUES (?, NULL, 'profile_ratification', 'pending', NULL, NULL, ?, ?, NULL, ?, ?, NULL)
+        """,
+        (approval_id, json.dumps(payload_obj), _now(), org_id, persona),
+    )
+    conn.commit()
+    return approval_id
+
+
+def find_open_profile_ratification(
+    conn: sqlite3.Connection, org_id: str, product_profile_id: str, category: str
+) -> Optional[dict]:
+    """A still-pending `profile_ratification` gate for this (profile, category) — the
+    idempotency guard so re-checking completeness on every answer doesn't open a second
+    gate for a category already awaiting ratification."""
+    rows = conn.execute(
+        """
+        SELECT * FROM approvals
+         WHERE tenant_id = ? AND type = 'profile_ratification' AND status = 'pending'
+           AND patch_data LIKE ? AND patch_data LIKE ?
+        """,
+        (
+            org_id,
+            f'%"product_profile_id": "{product_profile_id}"%',
+            f'%"category": "{category}"%',
+        ),
+    ).fetchall()
+    return dict(rows[0]) if rows else None
 
 
 # --- Section correspondence edges (unit D2, spec phase-d/11) -----------------

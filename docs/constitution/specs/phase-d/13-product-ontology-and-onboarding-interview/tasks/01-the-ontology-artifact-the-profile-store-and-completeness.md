@@ -2,7 +2,7 @@
 
 **Spec:** [The product ontology & the onboarding interview](../spec-plan.md) — Implementation Plan step 1 (Planned Scope 1–4)
 **Governing ADR:** [0071](../../../../../decisions/0071-the-product-ontology-is-an-authored-schema-the-onboarding-interview-is-llm-run.md) §1, §3, §4, §7
-**Status:** not started
+**Status:** built 2026-09-01 — see `docs/status/phase-d-implementation-log.md`
 **Depends on:** nothing. **This task contains no LLM call** — build the schema and the store first, so `tasks/02`'s interview has something it cannot deviate from.
 
 ## ⚠️ Before you start — address these first

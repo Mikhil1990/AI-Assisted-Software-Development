@@ -168,6 +168,20 @@ writer of `status='ratified'`) after asserting `version` still equals `target_ve
 gate is refused with `409`, never silently ratified against the old version); reject closes the
 approval and leaves the section `observed`.
 
+**`type='profile_ratification'`** (unit D6 `tasks/02`, [ADR 0071](../../../decisions/0071-the-product-ontology-is-an-authored-schema-the-onboarding-interview-is-llm-run.md) §5,
+built 2026-09-01) — the gate that ratifies one **category** of `product_profile_answers` rows at
+once (a category has several independently-versioned fields, unlike one `baseline_sections` row).
+No new column, no new migration. `patch_data` carries `{product_profile_id, category,
+target_versions}` — `target_versions` is `{field_key: version}` at gate-open time, not a single
+shared version. Opened automatically by `api_ingest_profile_answer` (`_maybe_open_profile_ratification_gates`,
+best-effort, idempotent via `db.find_open_profile_ratification`) once every required field in that
+category is answered — there is no separate "open ratification" route, unlike `section_ratification`.
+Unassigned by default, admin-resolvable — no persona/approver restriction (spec Step 5). Resolved
+through the existing `POST /api/approvals/{id}/approve|reject`: approve calls
+`db.ratify_profile_answers` (the sole writer of `status='ratified'` on this table) once per
+`target_versions` entry, refusing (silently skipping) any field whose `version` has moved since the
+gate opened; reject leaves every row `observed`.
+
 **Staleness columns** (added by revision `0025`, unit D3 / spec [phase-d/12](../../specs/phase-d/12-staleness-propagation/spec-plan.md),
 set **only** on `section_ratification` rows): `section_text_snapshot` (text NULL — the section body
 as signed, written by `db.set_ratification_snapshot` right after `ratify_baseline_section`) ·
@@ -187,6 +201,31 @@ is a new approval. `GET /api/approvals?stale=true` surfaces the flagged rows;
 D2's `get_section_artifacts`. **No enforcement anywhere** — surfaced, not blocked (ADR 0039).
 `db.set_ratification_snapshot` / `mark_ratification_stale` / `list_resolved_section_ratifications` /
 `find_open_section_ratification` (both backends), `list_approvals` gains a `stale` filter.
+
+**`section_ratification`, `persona='sre_ops'`** (unit D4, spec [phase-d/14](../../specs/phase-d/14-release-signoff/spec-plan.md),
+[ADR 0073](../../../decisions/0073-release-evidence-attaches-to-a-ratification-gate-it-never-merges-into-the-sections-text.md) /
+[ADR 0074](../../../decisions/0074-a-section-ratification-gate-opened-for-a-persona-slot-is-gated-to-that-slots-holder.md)) —
+the only `section_ratification` persona that narrows the otherwise-self-service rule above. On open
+(`POST /api/baseline/sections/{id}/ratification {persona: "sre_ops"}`), `api_open_section_ratification`
+resolves `assigned_to` via `_resolve_org_persona_assignee(conn, org_id, "sre_ops")` (the same
+`org_personas` + admin-substitute lookup `cloud_change` uses, generalized from
+`_resolve_cloud_change_assignee`). On resolve, `_require_section_ratification_approver` — called from
+`approve_approval`/`reject_approval` before dispatch, mirroring `_require_cloud_change_approver` —
+refuses (`403`) any caller who is neither the assignee nor an org admin; it branches on
+`approval["persona"]`, so every other `section_ratification` persona (01/03/12/10, and 11 under any
+non-`sre_ops` persona) stays exactly as self-service as D1 built it.
+
+Opening a gate on **section 11** additionally attaches the org's latest repo-scoped
+`audit_reports(kind="reliability")` row (`db.get_latest_audit_report(..., repo_connection_id=...)`,
+which the D4 migration made filterable) into `patch_data` as `audit_report_id` +
+`audit_report_narrative` — evidence for the signer, rendered read-only in `Approvals.tsx`. This is an
+**attach, never a merge** (ADR 0073): it never calls `upsert_baseline_section` and never changes
+section 11's own `text`/`version`/`content_hash`. Section 07 reaches `baseline_sections` at all only
+via `agent-cli infra-audit --report-baseline` posting `InfrastructureAgent`'s existing narrative
+straight through `report-baseline`, gated by a hand-computed `input_digest` over `{cloud, inventory,
+drift}` (never the narrative) — it does **not** join `baseline_deriver.BASELINE_SECTIONS`, so it
+never gets a second LLM pass. A later version bump to 07 or 11 stales the resolved `sre_ops`
+ratification through D3's **unmodified** `recompute_section_staleness` — no D4-specific staleness code.
 
 **`type='cloud_change'`** (unit R7, spec phase-b/22 VD4/VD6 + [ADR 0063](../../../decisions/0063-the-sre-ops-approver-is-an-org-scoped-persona-slot-not-a-per-dossier-claim.md))
 — the Track C proposal gate. **No new `approvals` column** (the `type` set is an app constant).
@@ -339,6 +378,40 @@ skips the edge write on an `input_digest` no-op (same input ⇒ same edges). `db
 / `get_section_artifacts` (forward: section → artifacts) / `get_artifact_sections` (reverse: artifact →
 sections — the doc→code direction phase-c/02 never built) (both backends, `org_id` a required positional).
 
+**`product_profiles`** + **`product_profile_answers`** (added by revision `0029`, unit D6 /
+[ADR 0071](../../../decisions/0071-the-product-ontology-is-an-authored-schema-the-onboarding-interview-is-llm-run.md),
+spec [phase-d/13](../../specs/phase-d/13-product-ontology-and-onboarding-interview/spec-plan.md) `tasks/01`)
+— the onboarding interview's answer store, against the authored ontology
+`agent_core/ontology/product_ontology.v1.json` (`agent_core.ontology.load_ontology`, cached, fails
+loudly on a malformed artifact). `product_profiles`: `id` PK · `tenant_id`/`org_id` (`NOT NULL`,
+index) · `name` · `ontology_version` (which artifact version this profile answers against) ·
+`created_at`/`updated_at`. `product_profile_answers` mirrors `baseline_sections`' shape deliberately:
+`id` PK · `tenant_id` (index) · `product_profile_id` (`NOT NULL`, index; `UNIQUE(product_profile_id,
+field_key)`) · `field_key` (stable forever — a rename orphans answers) · `value_json` · `version`
+(monotonic, content-hash-diffed) · `content_hash` · `status` (`observed` → `ratified`, default
+`observed`) · `ratified_against_version`/`ratified_by`/`ratified_at` (nullable, set **only** by
+`ratify_profile_answers`) · `produced_by` · `created_at`/`updated_at`. `db.upsert_profile_answer`
+(both backends, `org_id` a required positional; a `status` kwarg **raises `ValueError`** for anything
+but `observed` — the same unit-invariant guard `upsert_baseline_section` uses) looks up the field's
+`type` via the profile's own `ontology_version` and, for a `secret_ref` field, rejects a
+token-looking value through `agent_monitoring.secret_refs.reject_if_credential_shaped` (`HTTPException`
+422, same message class as `api._validate_binding_reference`). `db.compute_completeness`-equivalent
+logic lives in `agent_core.ontology.compute_completeness` — pure, no DB, never stored (`grep
+completeness agent_monitoring/migrations/` is empty by design). A field whose authoritative home is
+`org_runtime_config`/`repo_connections` still gets an answer row here (`writes_through_to` in the
+ontology) — the row records that it was asked; the authoritative value stays where P7/phase-d/01 put
+it. Read via `GET /api/ontology[?version=]` (membership-gated on a required `org_id` query param),
+`GET /api/orgs/{org_id}/products/{product_id}/profile`,
+`GET /api/orgs/{org_id}/products/{product_id}/profile/completeness`. `POST /api/profile/answers`
+(unit D6 `tasks/02`, built 2026-09-01) ingests one interview answer — see §*Approvals patch_data*
+`type='profile_ratification'` for the ratification-gate half and `agent_core/onboarding_interview.py`
+for the LLM turn loop + deterministic `detect_answers`. `tasks/03` (the admin checklist surface) is
+not built. **Not yet wired into a live onboarding run**: `RepoOnboarder.run(run_interview=...)` and
+`agent_core.cli.run_and_report_onboarding_interview` exist and are independently verified, but
+`cmd_onboard_repo` does not yet call them — there is no defined source for the `product_profile_id`
+a real onboarding run would answer against (a product may span repos, and nothing yet creates or
+looks up that association). That decision belongs to `tasks/03`'s admin surface, not this task.
+
 **`jobs`** — `job_id` PK · `tenant_id` (`NOT NULL`, **no default** as of revision `0003` — D10;
 `create_job`'s Python-level `tenant_id="local"` default is gone too, replaced by a required `org_id`
 argument) · `action` · `args_json` · `status` · `priority` · `timeout_seconds` · `run_id` → `runs` ·
@@ -367,9 +440,14 @@ future audit types sharing this table's shape) · `findings_json` (`NOT NULL` �
 deterministic findings, stable ordering) · `narrative` (nullable — the LLM pass's output; null
 when that pass fails or wasn't run, the report degrades rather than disappearing) · `fingerprint`
 (`NOT NULL` — hashes the deterministic findings only, never the narrative, so "nothing changed
-this week" is a computable claim) · `created_at` · index on `(kind, created_at)`. Written by
-`cli.py::cmd_audit` via `db.create_audit_report`; the delta view reads the previous row of the
-same `kind` via `db.get_latest_audit_report` before writing the new one.
+this week" is a computable claim) · `created_at` · `repo_connection_id` (nullable text, added by
+revision `0030`, unit D4, ADR 0073 — existing rows stay `NULL`; only `infra-audit`/`pipeline-audit`/
+`sre-digest` callers that were given `--repo-connection-id` populate it going forward) · index on
+`(kind, created_at)`. Written by `cli.py::cmd_audit` via `db.create_audit_report`; the delta view
+reads the previous row of the same `kind` via `db.get_latest_audit_report` before writing the new
+one. `get_latest_audit_report` takes an optional `repo_connection_id` filter (default `None` = the
+original tenant-only behavior every pre-D4 caller keeps); D4's section-11 ratification-open attach
+is the only caller that passes it.
 
 **Identity tables** (revision `0002`, Phase D spec 01 — accounts, orgs & repo connections):
 

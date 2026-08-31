@@ -235,17 +235,66 @@ export function fetchOnboarding(orgId: string, repoId: string): Promise<Onboardi
 // per arc42 section a built agent has derived, each with a version and observed/ratified
 // status. Display-only here; the ratification gate is opened/resolved via the approval inbox.
 export interface BaselineSectionRow {
+  // `id`/`produced_by` added unit D5 `tasks/02` — the vision-section surface needs the
+  // row id to open ratification and `produced_by` to tell an authored row (prefixed
+  // "authored:") from a derived one.
+  id: string;
   arc42_section: string;
   version: number;
   status: string;
+  produced_by: string | null;
   ratified_against_version: number | null;
   updated_at: string;
   // unit D3: true when a resolved ratification for this section has gone stale.
   has_stale_ratification?: boolean;
 }
 
+// The section's current text — only present once at least one write (derived or
+// authored) has landed; a 404 means the slot is empty (unit D5 `tasks/02`).
+export interface BaselineSectionDetail extends BaselineSectionRow {
+  text: string;
+}
+
 export function fetchBaseline(orgId: string, repoId: string): Promise<BaselineSectionRow[]> {
   return request<BaselineSectionRow[]>(`/orgs/${orgId}/repos/${repoId}/baseline`);
+}
+
+export function fetchBaselineSection(
+  orgId: string,
+  repoId: string,
+  arc42Section: string
+): Promise<BaselineSectionDetail> {
+  return request<BaselineSectionDetail>(`/orgs/${orgId}/repos/${repoId}/baseline/${arc42Section}`);
+}
+
+// Unit D5 (ADR 0076 §1): author or edit a vision section's prose. Cookie-authenticated
+// from this surface, so the body never carries `produced_by`/`input_digest`/
+// `correspondence` — the backend stamps/strips those itself (`tasks/01`); sending them
+// from here would be dishonest about what this surface actually does.
+export function saveBaselineSection(
+  repoId: string,
+  arc42Section: string,
+  text: string
+): Promise<{ arc42_section: string; version: number; status: string }> {
+  return request(`/baseline/sections`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ repo_connection_id: repoId, arc42_section: arc42Section, text }),
+  });
+}
+
+// Opens a `section_ratification` approval against the section's current version (unit
+// D1 `tasks/02`, ADR 0047 §5) — the same self-service-persona call any baseline
+// section's sign-off goes through; `Approvals.tsx` resolves it, unmodified.
+export function openSectionRatification(
+  sectionId: string,
+  persona?: string
+): Promise<{ id: string }> {
+  return request(`/baseline/sections/${sectionId}/ratification`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ persona: persona ?? null }),
+  });
 }
 
 // Unit D2 (spec phase-d/11): the stored section↔artifact correspondence edge, queryable

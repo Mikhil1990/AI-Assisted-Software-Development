@@ -7,7 +7,7 @@
 
 ### Specs not finished
 
-8 of 75 specs are not in the `built` state, as declared by each spec-plan's own Status line.
+5 of 75 specs are not in the `built` state, as declared by each spec-plan's own Status line.
 
 | Spec | Unit | State | Detail |
 |---|---|---|---|
@@ -15,10 +15,7 @@
 | [phase-3/04](../constitution/specs/phase-3/04-frontend-error-digest/spec-plan.md) | — | ⏸ On hold | Decision 1 closed 2026-08-24 (hold); decisions 2–6 not yet asked — reopening restarts Mode A at Decision 2. The scheduler half of its blocker was built by phase-4/03; the real-production-traffic half stands |
 | [phase-3/06](../constitution/specs/phase-3/06-observability-connector-family/spec-plan.md) | — | ❌ Not built | decisions closed 2026-09-01 · unit A6 · stream `agent-context` · [ADR 0068](../decisions/0068-observability-is-a-connector-family-push-triggered-and-pull-enriched.md), [ADR 0072](../decisions/0072-a6-ships-no-inbound-receiver-the-first-alert-route-is-a2.md). Four task files written, build in order `01` → `02` → `03` → `04`; ready to schedule. No code written yet. |
 | [phase-b/19](../constitution/specs/phase-b/19-webhook-receiver-packaging/spec-plan.md) | R1 | 🟡 Partial | Mode A closed ([ADR 0058](../decisions/0058-the-webhook-receiver-packages-as-one-function-per-cloud-with-multiple-routes.md) one-function-per-cloud + [ADR 0060](../decisions/0060-the-webhook-catcher-runs-standalone-in-the-customer-cloud-the-queue-and-worker-stay-hosted.md) catcher-only-in-customer-cloud + VD1–VD4). **`tasks/01`–`02` implemented** — contract table `map/05` §6.1, manifest `webhook-bundle.json`, `map/03`/`phase-1/07` reconciled (`01`); `agent-cli package-webhook --cloud azure｜gcp｜aws`, the per-cloud ADO route on all three entry points, `enqueue_webhook_job` → `POST /api/jobs` via `hosted_client.post_job` (`02`); pytest 161, no new tests (K7). **`tasks/03` is the only step left** — live deploy against real cloud credentials + a signed-webhook `200` check, a separate session; it flips this line to `built`. |
-| [phase-d/13](../constitution/specs/phase-d/13-product-ontology-and-onboarding-interview/spec-plan.md) | — | ❌ Not built | decisions closed 2026-09-01 · unit D6 · stream `agent-context` · [ADR 0071](../decisions/0071-the-product-ontology-is-an-authored-schema-the-onboarding-interview-is-llm-run.md). Three task files written, build in order `01` → `02` → `03`; ready to schedule. No code written yet. |
-| [phase-d/14](../constitution/specs/phase-d/14-release-signoff/spec-plan.md) | — | ❌ Not built | decisions closed 2026-09-01 · unit D4 · stream `agent-context` · [ADR 0073](../decisions/0073-release-evidence-attaches-to-a-ratification-gate-it-never-merges-into-the-sections-text.md), [ADR 0074](../decisions/0074-a-section-ratification-gate-opened-for-a-persona-slot-is-gated-to-that-slots-holder.md). One task file written; ready to schedule. No code written yet. |
 | [phase-d/15](../constitution/specs/phase-d/15-documentation-mirror/spec-plan.md) | D7 | 🟡 Partial | [ADR 0075](../decisions/0075-the-documentation-mirror-holds-a-durable-verbatim-copy-of-customer-docs-a-named-exception-to-adr-0015.md). Two task files written, build in order `01` → `02`. `tasks/01` (table, store, ingest, CLI report path, cascade delete) **built and verified 2026-09-01** — see the phase-d implementation log. `tasks/02` (onboarding discovery wiring + read API) not started. |
-| [phase-d/16](../constitution/specs/phase-d/16-vision-section-for-greenfield/spec-plan.md) | — | ❌ Not built | decisions closed 2026-09-01 · unit D5 · stream `agent-context` · [ADR 0076](../decisions/0076-vision-sections-are-baseline-sections-rows-authored-not-derived.md). Two task files written, build in order `01` → `02`; ready to schedule. No code written yet. |
 
 <!-- END GENERATED: spec-status -->
 

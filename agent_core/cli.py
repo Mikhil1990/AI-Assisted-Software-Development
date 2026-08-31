@@ -2385,6 +2385,9 @@ SPOOL_PATH = Path.home() / ".agent-platform" / "spool" / "runs.jsonl"
 # same fail-open discipline as the runs spool, a separate file so the two flushers stay
 # independent (each posts to its own endpoint).
 BASELINE_SPOOL_PATH = Path.home() / ".agent-platform" / "spool" / "baseline.jsonl"
+# Sibling spool for the onboarding interview (unit D6, ADR 0071, tasks/02) — same
+# fail-open discipline, its own file, no second spool mechanism.
+PROFILE_ANSWER_SPOOL_PATH = Path.home() / ".agent-platform" / "spool" / "profile-answers.jsonl"
 _SPOOL_MAX_LINES = 500
 _SPOOL_MAX_BYTES = 5 * 1024 * 1024
 
@@ -2651,6 +2654,128 @@ def _post_or_spool_baseline(
             msg += f" — spool cap reached, dropped {dropped} oldest record(s)"
         print(msg, file=sys.stderr)
     return None
+
+
+def _flush_profile_answer_spool(api_url: str, pat: str) -> Tuple[int, int, str]:
+    """POST every spooled profile answer oldest-first (unit D6, sibling of
+    `_flush_baseline_spool`). Stop at the first failure, keeping that record and all
+    after it."""
+    from agent_core.hosted_client import HostedClientError, post_profile_answer
+
+    lines = _spool_lines(PROFILE_ANSWER_SPOOL_PATH)
+    if not lines:
+        return 0, 0, ""
+
+    flushed = 0
+    error = ""
+    for line in lines:
+        try:
+            body = json.loads(line)
+        except ValueError:
+            flushed += 1
+            continue
+        try:
+            post_profile_answer(body, api_url=api_url, pat=pat)
+        except HostedClientError as exc:
+            error = str(exc)
+            break
+        flushed += 1
+
+    remainder = lines[flushed:]
+    _write_spool(remainder, PROFILE_ANSWER_SPOOL_PATH)
+    return flushed, len(remainder), error
+
+
+def _post_or_spool_profile_answer(
+    body: dict, *, api_url: Optional[str], pat: Optional[str], flush_error: str = ""
+) -> Optional[dict]:
+    """Fail-open POST of one profile answer to `POST /api/profile/answers` (unit D6,
+    sibling of `_post_or_spool_baseline`). Returns the server's
+    `{field_key, version, status}` on success, else `None` after spooling."""
+    have_creds = bool(api_url and pat)
+    reason = ""
+    if have_creds and not flush_error:
+        from agent_core.hosted_client import HostedClientError, post_profile_answer
+
+        try:
+            return post_profile_answer(body, api_url=api_url, pat=pat)
+        except HostedClientError as exc:
+            reason = str(exc)
+    elif flush_error:
+        reason = f"spool flush failed ({flush_error})"
+    else:
+        reason = "AGENT_PLATFORM_API_URL / AGENT_PLATFORM_PAT not set"
+
+    _append_spool(body, PROFILE_ANSWER_SPOOL_PATH)
+    if pat:
+        print(
+            f"profile answer not reported ({reason}); spooled to "
+            "~/.agent-platform/spool/profile-answers.jsonl",
+            file=sys.stderr,
+        )
+    return None
+
+
+def run_and_report_onboarding_interview(
+    clone_dir: Path, codebase_map: dict, org_id: str, product_profile_id: str
+) -> dict:
+    """Onboarding's interview step (unit D6, tasks/02 Step 6) — the `_derive_onboarding_
+    baseline_sections` sibling. Unlike baseline derivation, this is **best-effort**: no
+    LLM credentials configured means the interview is skipped, not a failed onboard
+    (`RepoOnboarder._finish` also treats it as best-effort, Review Note 7).
+
+    Loads the ontology + the profile's existing answers (resumability), runs the
+    detection pass and the LLM turn loop, and reports each accepted answer through the
+    same fail-open ingest + spool discipline `derive_and_report_baseline_section` uses.
+    Returns the interview's instrumentation stats plus wall-clock (spec §Risks — required
+    for the implementation log)."""
+    import time
+
+    from agent_core.onboarding_interview import OnboardingInterview, detect_answers
+    from agent_core.ontology import load_ontology
+
+    config = load_config(clone_dir, agent="onboarding_interview")
+    if not config_has_credentials(config):
+        return {"skipped": True, "reason": "no LLM credentials configured"}
+    llm_client = build_llm_client(config)
+
+    ontology = load_ontology()
+    api_url = os.environ.get("AGENT_PLATFORM_API_URL")
+    pat = os.environ.get("AGENT_PLATFORM_PAT")
+
+    existing_answers: dict = {}
+    if api_url and pat:
+        try:
+            from agent_core.hosted_client import get_profile
+
+            profile_data = get_profile(
+                api_url=api_url, pat=pat, org_id=org_id, product_profile_id=product_profile_id
+            )
+            existing_answers = {a["field_key"]: a.get("value_json") for a in profile_data.get("answers", [])}
+        except Exception:  # noqa: BLE001 - resumability best-effort, never blocks a fresh run
+            existing_answers = {}
+
+    detected = detect_answers(clone_dir, codebase_map)
+
+    flush_error = ""
+    if api_url and pat:
+        _f, _p, flush_error = _flush_profile_answer_spool(api_url, pat)
+
+    def report_answer(field_key: str, value, produced_by: str) -> None:
+        body = {
+            "product_profile_id": product_profile_id,
+            "field_key": field_key,
+            "value": value,
+            "produced_by": produced_by,
+        }
+        _post_or_spool_profile_answer(body, api_url=api_url, pat=pat, flush_error=flush_error)
+
+    started = time.monotonic()
+    interview = OnboardingInterview(llm_client, ontology)
+    stats = interview.run(existing_answers=existing_answers, detected=detected, report_answer=report_answer)
+    stats["wall_clock_seconds"] = round(time.monotonic() - started, 3)
+    stats["skipped"] = False
+    return stats
 
 
 def _input_document_file_set(input_doc: dict) -> set:

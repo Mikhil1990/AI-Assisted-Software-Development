@@ -28,6 +28,7 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **D1** | [phase-d/10](../constitution/specs/phase-d/10-baseline-object-and-section-entity/spec-plan.md) | ✅ Built |
 | **D2** | [phase-d/11](../constitution/specs/phase-d/11-correspondence-edges/spec-plan.md) | ✅ Built |
 | **D3** | [phase-d/12](../constitution/specs/phase-d/12-staleness-propagation/spec-plan.md) | ✅ Built |
+| **D4** | [phase-d/14](../constitution/specs/phase-d/14-release-signoff/spec-plan.md) | ✅ Built |
 | **D7** | [phase-d/15](../constitution/specs/phase-d/15-documentation-mirror/spec-plan.md) | 🟡 Partial |
 | **P1** | [phase-b/12](../constitution/specs/phase-b/12-retire-anonymous-local-path/spec-plan.md) | ✅ Built |
 | **P2** | [phase-b/13](../constitution/specs/phase-b/13-native-skill-runs-reach-history/spec-plan.md) | ✅ Built |
@@ -62,7 +63,6 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | Unit | What is left | Kind of session | Stream |
 |---|---|---|---|
 | **R1** | `tasks/03` only — live deploy against real cloud credentials + a signed-webhook `200` check. `tasks/01`–`02` done (pytest 161). | Mode B, needs cloud creds | `deployment` |
-| **D4** | Decisions closed 2026-09-01 ([ADR 0073](../decisions/0073-release-evidence-attaches-to-a-ratification-gate-it-never-merges-into-the-sections-text.md), [ADR 0074](../decisions/0074-a-section-ratification-gate-opened-for-a-persona-slot-is-gated-to-that-slots-holder.md)); spec [phase-d/14](../constitution/specs/phase-d/14-release-signoff/spec-plan.md), one task file, ready to schedule. | Mode B | `agent-context` |
 | **D5** | Greenfield entry: an org writes a vision section by hand — spec [phase-d/16](../constitution/specs/phase-d/16-vision-section-for-greenfield/spec-plan.md), **decisions closed 2026-09-01** ([ADR 0076](../decisions/0076-vision-sections-are-baseline-sections-rows-authored-not-derived.md)), two task files, no migration needed. | Mode B ×2 | `agent-context` |
 | **A4** | Wire the existing eval harness into CI so a regressed prompt fails the build. | Mode A → Mode B | `agent-context` |
 | **A1** | Ticketing beyond ADO (Jira, Linear) → a `queued` job on the ADO contract. **Start only when a customer on Jira/Linear signs.** | customer-driven | — |
@@ -90,12 +90,13 @@ Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session, stream `d
 
 ### Session prompts — the open units
 
-**X3 is built (2026-09-01) — no longer an open unit; X1 is unblocked.** **D7 is in flight**: its
+**X3 is built (2026-09-01) — no longer an open unit; X1 is unblocked.** **D4 is built (2026-09-01,
+`tasks/01`, pytest 343) — no longer an open unit.** **D7 is in flight**: its
 Mode A closed same-day as ADR 0075 (custody promise settled), `tasks/01` is built and verified, and
 a session is currently running `tasks/02` (onboarding wiring + read API). The reason D6 was
 sequenced behind D7 — waiting for the custody question to settle — no longer applies now that
-ADR 0075 exists, so **D6, A6, D5, and D4 are all free to run in parallel with D7's `tasks/02` right
-now**, and with each other: none of the four touch a file the others do, per `map/02` fan-in.
+ADR 0075 exists, so **D6, A6, and D5 are all free to run in parallel with D7's `tasks/02` right
+now**, and with each other: none of the three touch a file the others do, per `map/02` fan-in.
 
 D5's Mode A closed 2026-09-01 (ADR 0076). Check each other unit's own row above for its current
 state — this file is being edited by more than one session today and this line is not kept in sync
@@ -137,12 +138,6 @@ Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session, stream `a
 Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session, stream `agent-context`, for unit D5 - spec phase-d/16 (vision section for a greenfield product), task file tasks/01. Mode A is closed: ADR 0076 governs - do not re-open VD1-VD7 (in particular: no migration, no new column, produced_by is stamped server-side, the transition to a derived section is an ordinary version bump through the UNMODIFIED cmd_open_dossier/BaselineDeriver/D3 staleness path). Read the spec's Start here and Review Notes, then tasks/01's Before-you-start block in full. Record `uv run pytest` before your first edit. tasks/01 is a server-side produced_by stamping rule in api_ingest_baseline_section for cookie-authenticated calls to POST /api/baseline/sections, plus the greenfield onboarding-doc prerequisite - no migration, no new route. Verify every Evaluation Criterion with real output. Close the loop: append to docs/status/agent-context.md, regenerate rollups. Do not commit (K8).
 ```
 
-#### D4 — release sign-off, Mode A (then Mode B)
-
-```
-Refer to CLAUDE.md and unit-catalog.md. Mode A decision session, stream `agent-context`, for unit D4 - the release sign-off on arc42 sections 07 (Deployment View) and 11 (Risks), accountable to SRE/Ops. Needs D1, which is built. The drafting agents already exist - `agent-cli infra-audit` / InfrastructureAgent for section 07, `agent-cli sre-digest kind="reliability"` for section 11 (Track C, ADR 0061) - and SRE/Ops is a real org-scoped persona slot (ADR 0063). What is missing is the sign-off object itself and its staleness behaviour on top. Read product-vision.md section 6.4, ADR 0035 (only humans ratify), ADR 0039 (staleness is surfaced, never enforced), ADR 0047, and blocks/sre.md. Settle: the section 11 input seam (D4 reads the latest audit_reports row with kind="reliability" for the repo/org and attaches it to the section version), what a sign-off record is relative to the existing section_ratification gate, and how a later amendment returns a signed section to that signer's queue as stale. Then write spec-plan + tasks/. No code (N17). Open by telling me which decisions ADRs 0035/0039/0047/0063 already close and which need my answer.
-```
-
 ## The open chains
 
 Every other declared chain (S1→S3→S6, D1+D2→D3, R6→R7→R8→R9→R10) is closed — all links built.
@@ -150,7 +145,7 @@ A6 → A2/A3 opens a second chain as of 2026-08-31.
 
 | Chain | Why the dependency is real |
 |---|---|
-| **D1 → D5** | A vision section is a `baseline_sections` row (ADR 0076) reusing D1's storage/ratification unchanged. D1 is built; D5's Mode A is closed and it is now Mode B. D4 also inherits D1 and is startable. |
+| **D1 → D5** | A vision section is a `baseline_sections` row (ADR 0076) reusing D1's storage/ratification unchanged. D1 is built; D5's Mode A is closed and it is now Mode B. D4 also inherited D1 — **built 2026-09-01**. |
 | **X3 → X1** | X1 is "one external org connected and running". A private-repo org cannot connect at all until X3 ships. Not a preference — a hard block. |
 | **A6 → A2 / A3** | A6 is the observability connector both consume; neither is buildable without it. A6 is startable now ([ADR 0068](../decisions/0068-observability-is-a-connector-family-push-triggered-and-pull-enriched.md)). |
 
@@ -207,7 +202,7 @@ Refer to CLAUDE.md and unit-catalog.md. Mode A decision session for unit-catalog
 
 ## Open-unit detail
 
-### D4 — Release sign-off (§07 Deployment View, §11 Risks) · `agent-context`
+### D4 — Release sign-off (§07 Deployment View, §11 Risks) · `agent-context` — **built 2026-09-01, UNIT COMPLETE**
 
 [product-vision.md §6.4](../vision/product-vision.md) — sections **07 Deployment View** and **11
 Risks**, accountable to SRE / Ops. The drafting agents exist (`agent-cli infra-audit` /
@@ -218,7 +213,7 @@ the sign-off object on top and its staleness behaviour. **Needs D1.**
 [ADR 0074](../decisions/0074-a-section-ratification-gate-opened-for-a-persona-slot-is-gated-to-that-slots-holder.md)
 — an `sre_ops`-persona `section_ratification` gate is approver-gated like `cloud_change`, every other
 persona stays self-service). Spec [phase-d/14](../constitution/specs/phase-d/14-release-signoff/spec-plan.md),
-one task file, ready to schedule.
+`tasks/01` **built and verified 2026-09-01** (pytest 343) — see the phase-d implementation log.
 **Done.** An SRE/Ops sign-off on §07 persists with its `ratified_against_version`, gated to the org's
 assigned `sre_ops` holder (or admin substitute); a later amendment to §07 or §11 returns it to that
 signer's queue as stale — via D3's existing, unmodified staleness propagation, no new mechanism.
@@ -406,7 +401,7 @@ history and need no entry here.** Specs are never renumbered.
 | phase-b/29 Provider-agnostic repo access | **X3** |
 | phase-d/13 Product ontology & onboarding interview | **D6** |
 | phase-3/06 Observability connector family | **A6** — decisions closed 2026-09-01 |
-| phase-d/14 Release sign-off | **D4** — decisions closed 2026-09-01 |
+| phase-d/14 Release sign-off | **D4** — built 2026-09-01 |
 
 **Units with no existing spec:** **D5** (ADRs 0034/0035/0039/0040, product-vision §6.4),
 **D7**, **X1**, **X2**.
@@ -418,7 +413,7 @@ history and need no entry here.** Specs are never renumbered.
 | Webhook-receiver deploy packaging is manual end-to-end | **R1** `tasks/03` (live deploy) |
 | No live end-to-end run against a real repo + model | **X2** |
 | No automatic eval gate | **A4** |
-| The after-the-code half (sign-off) is unowned | **D4** |
+| ~~The after-the-code half (sign-off) is unowned~~ | **D4 — built 2026-09-01**, spec [phase-d/14](../constitution/specs/phase-d/14-release-signoff/spec-plan.md) |
 | The reactive arc has no live production input — Incident Learning reads only local `incidents/*.md` | **A6** (the substrate), then **A2** (the inbound route) |
 | ~~Private-repo customers have no onboarding path; the hosted clone is unsandboxed and `remote_url` unvalidated~~ | **X3 — built 2026-09-01**, spec [phase-b/29](../constitution/specs/phase-b/29-provider-agnostic-repo-access/spec-plan.md) |
 | Onboarding asks the customer nothing — no elicitation, no completeness check, no readable progress | **D6** — spec [phase-d/13](../constitution/specs/phase-d/13-product-ontology-and-onboarding-interview/spec-plan.md) |

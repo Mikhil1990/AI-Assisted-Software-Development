@@ -904,22 +904,37 @@ def create_audit_report(
     tenant_id: str = "local",
     run_id: Optional[str] = None,
     narrative: Optional[str] = None,
+    repo_connection_id: Optional[str] = None,
 ) -> str:
     report_id = str(uuid.uuid4())
     with conn.cursor() as cur:
         cur.execute(
             """
-            INSERT INTO audit_reports (report_id, tenant_id, run_id, kind, findings_json, narrative, fingerprint, created_at)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+            INSERT INTO audit_reports (report_id, tenant_id, run_id, kind, findings_json, narrative, fingerprint, created_at, repo_connection_id)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
             """,
-            (report_id, tenant_id, run_id, kind, findings_json, narrative, fingerprint, _now()),
+            (report_id, tenant_id, run_id, kind, findings_json, narrative, fingerprint, _now(), repo_connection_id),
         )
     conn.commit()
     return report_id
 
 
-def get_latest_audit_report(conn, kind: str, tenant_id: str = "local") -> Optional[dict]:
+def get_latest_audit_report(
+    conn,
+    kind: str,
+    tenant_id: str = "local",
+    repo_connection_id: Optional[str] = None,
+) -> Optional[dict]:
+    """See `db_sqlite.get_latest_audit_report` for the contract (unit D4, ADR 0073)."""
     with conn.cursor() as cur:
+        if repo_connection_id is not None:
+            cur.execute(
+                "SELECT * FROM audit_reports WHERE kind = %s AND tenant_id = %s AND repo_connection_id = %s "
+                "ORDER BY created_at DESC LIMIT 1",
+                (kind, tenant_id, repo_connection_id),
+            )
+            row = cur.fetchone()
+            return dict(row) if row else None
         cur.execute(
             "SELECT * FROM audit_reports WHERE kind = %s AND tenant_id = %s ORDER BY created_at DESC LIMIT 1",
             (kind, tenant_id),
@@ -1495,6 +1510,11 @@ def upsert_profile_answer(
                 """,
                 (value_json, content_hash, produced_by, _now(), existing["id"]),
             )
+        elif produced_by is not None and existing["produced_by"] != produced_by:
+            cur.execute(
+                "UPDATE product_profile_answers SET produced_by = %s, updated_at = %s WHERE id = %s",
+                (produced_by, _now(), existing["id"]),
+            )
         else:
             conn.commit()
             return dict(existing)
@@ -1523,7 +1543,7 @@ def ratify_profile_answers(
     product_profile_id: str,
     category: str,
     ratified_by: Optional[str],
-    against_version: int,
+    target_versions: dict,
 ) -> List[dict]:
     """The **only** write path that moves `product_profile_answers` rows to
     `status='ratified'` — see `db_sqlite.ratify_profile_answers`."""
@@ -1531,19 +1551,21 @@ def ratify_profile_answers(
 
     profile = get_product_profile(conn, org_id, product_profile_id)
     ontology = load_ontology(version=profile["ontology_version"]) if profile else load_ontology()
-    field_keys = [f.key for f in ontology.all_fields() if _field_category(ontology, f.key) == category]
+    category_keys = {f.key for f in ontology.all_fields() if _field_category(ontology, f.key) == category}
 
     now = _now()
     ratified_ids = []
     with conn.cursor() as cur:
-        for field_key in field_keys:
+        for field_key, target_version in target_versions.items():
+            if field_key not in category_keys:
+                continue
             cur.execute(
                 "SELECT * FROM product_profile_answers WHERE product_profile_id = %s AND field_key = %s "
                 "AND tenant_id = %s",
                 (product_profile_id, field_key, org_id),
             )
             row = cur.fetchone()
-            if row is None or row["version"] != against_version:
+            if row is None or row["version"] != target_version:
                 continue
             cur.execute(
                 """
@@ -1552,7 +1574,7 @@ def ratify_profile_answers(
                        ratified_at = %s, updated_at = %s
                  WHERE id = %s
                 """,
-                (against_version, ratified_by, now, now, row["id"]),
+                (target_version, ratified_by, now, now, row["id"]),
             )
             ratified_ids.append(row["id"])
         out = []
@@ -1561,6 +1583,54 @@ def ratify_profile_answers(
             out.append(dict(cur.fetchone()))
     conn.commit()
     return out
+
+
+def create_profile_ratification_approval(
+    conn,
+    org_id: str,
+    *,
+    product_profile_id: str,
+    category: str,
+    target_versions: dict,
+    persona: Optional[str] = None,
+) -> str:
+    """See `db_sqlite.create_profile_ratification_approval` for the contract."""
+    approval_id = str(uuid.uuid4())
+    payload_obj = {
+        "product_profile_id": product_profile_id,
+        "category": category,
+        "target_versions": target_versions,
+    }
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO approvals (id, run_id, type, status, pr_url, reason, patch_data, created_at, resolved_at, tenant_id, persona, assigned_to)
+            VALUES (%s, NULL, 'profile_ratification', 'pending', NULL, NULL, %s, %s, NULL, %s, %s, NULL)
+            """,
+            (approval_id, json.dumps(payload_obj), _now(), org_id, persona),
+        )
+    conn.commit()
+    return approval_id
+
+
+def find_open_profile_ratification(conn, org_id: str, product_profile_id: str, category: str) -> Optional[dict]:
+    """See `db_sqlite.find_open_profile_ratification` for the contract."""
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT * FROM approvals
+             WHERE tenant_id = %s AND type = 'profile_ratification' AND status = 'pending'
+               AND patch_data LIKE %s AND patch_data LIKE %s
+            """,
+            (
+                org_id,
+                f'%"product_profile_id": "{product_profile_id}"%',
+                f'%"category": "{category}"%',
+            ),
+        )
+        rows = cur.fetchall()
+    conn.commit()
+    return dict(rows[0]) if rows else None
 
 
 # --- Section correspondence edges (unit D2, spec phase-d/11) -----------------

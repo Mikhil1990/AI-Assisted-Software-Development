@@ -2,7 +2,7 @@
 
 **Spec:** [The product ontology & the onboarding interview](../spec-plan.md) — Implementation Plan step 2 (Planned Scope 5–8)
 **Governing ADR:** [0071](../../../../../decisions/0071-the-product-ontology-is-an-authored-schema-the-onboarding-interview-is-llm-run.md) §2, §4, §5
-**Status:** not started
+**Status:** built 2026-09-01 (one open item — see `docs/status/phase-d-implementation-log.md`) — the interview is not yet wired into a live `cmd_onboard_repo` run (no defined `product_profile_id` source); everything else is built and verified
 **Depends on:** `tasks/01` built and verified. The interview must have a schema it cannot deviate from before it exists.
 
 ## ⚠️ Before you start — address these first

@@ -5,16 +5,16 @@ more than one connected repo could have D4's §11 release-sign-off gate attach t
 repo's `kind="reliability"` digest. Existing rows stay NULL (ADR 0034 — partial is a valid
 state); only call sites that know their repo connection id going forward populate it.
 
-Revision ID: 0029_audit_reports_repo_connection
-Revises: 0028_doc_mirror_files
+Revision ID: 0030_audit_reports_repo_connection
+Revises: 0029_product_profile
 Create Date: 2026-09-01
 
 """
 from alembic import op
 import sqlalchemy as sa
 
-revision = "0029_audit_reports_repo_connection"
-down_revision = "0028_doc_mirror_files"
+revision = "0030_audit_reports_repo_connection"
+down_revision = "0029_product_profile"
 branch_labels = None
 depends_on = None
 

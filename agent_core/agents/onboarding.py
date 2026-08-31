@@ -39,6 +39,7 @@ class RepoOnboarder:
         product_rules_override: Optional[str] = None,
         on_progress: Optional[ProgressCallback] = None,
         derive_baseline: Optional[Callable[[Path, Dict[str, Any]], Dict[str, Any]]] = None,
+        run_interview: Optional[Callable[[Path, Dict[str, Any]], Dict[str, Any]]] = None,
         credential: Optional[Tuple[str, str]] = None,
         repo_path: Optional[str] = None,
     ) -> Dict[str, Any]:
@@ -80,7 +81,12 @@ class RepoOnboarder:
                 on_progress=on_progress,
                 credential=credential,
             )
-            return self._finish(materialized, on_progress=on_progress, derive_baseline=derive_baseline)
+            return self._finish(
+                materialized,
+                on_progress=on_progress,
+                derive_baseline=derive_baseline,
+                run_interview=run_interview,
+            )
         finally:
             if not local_checkout:
                 shutil.rmtree(clone_dir, ignore_errors=True)
@@ -167,6 +173,7 @@ class RepoOnboarder:
         *,
         on_progress: Optional[ProgressCallback] = None,
         derive_baseline: Optional[Callable[[Path, Dict[str, Any]], Dict[str, Any]]] = None,
+        run_interview: Optional[Callable[[Path, Dict[str, Any]], Dict[str, Any]]] = None,
     ) -> Dict[str, Any]:
         """Baseline derivation (needs LLM credentials, unit D1 / ADR 0048 — never
         sandboxed) plus assembling `run()`'s return shape, given an already-`materialize`d
@@ -182,6 +189,16 @@ class RepoOnboarder:
                 notify("derive_baseline", "error", {"error": redact_git_output(str(exc))})
                 raise
             notify("derive_baseline", "done", baseline_detail)
+        if run_interview is not None:
+            # Unit D6 (tasks/02, ADR 0071 §2): best-effort, unlike `derive_baseline` —
+            # nothing in this spec requires onboarding to hard-fail without the
+            # interview, and it must not change `derive_baseline`'s behavior in any way
+            # (Review Note 7).
+            try:
+                interview_detail = run_interview(clone_dir, map_data)
+                notify("interview", "done", interview_detail)
+            except Exception as exc:  # noqa: BLE001 - best-effort, never fails onboarding
+                notify("interview", "error", {"error": redact_git_output(str(exc))})
         return {
             "repo_url": materialized["repo_url"] or str(clone_dir),
             "scan_root": materialized["scan_root"],

@@ -177,6 +177,11 @@ def compute_completeness(ontology: Ontology, answers: list) -> dict:
             continue
         if value is None or value == "":
             continue
+        if row.get("produced_by") == "auto":
+            # A detected-but-unconfirmed proposal (unit D6 tasks/02, ADR 0071 §2 /
+            # Review Note 4): stored so the admin can see and confirm it, but it must
+            # not move the progress bar until they do.
+            continue
         answered_keys.add(row["field_key"])
 
     required = ontology.required_fields()

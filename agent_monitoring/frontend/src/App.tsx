@@ -21,6 +21,7 @@ const AgentDetailPage = lazy(() =>
 const RunDetail = lazy(() => import("./pages/RunDetail"));
 const Approvals = lazy(() => import("./pages/Approvals"));
 const DossierPage = lazy(() => import("./pages/Dossier"));
+const VisionSectionsPage = lazy(() => import("./pages/VisionSections"));
 const Settings = lazy(() => import("./pages/Settings"));
 const Sessions = lazy(() => import("./pages/Sessions"));
 const SessionDetail = lazy(() => import("./pages/SessionDetail"));
@@ -139,6 +140,7 @@ export default function App() {
                     <Route path="agents/:name" element={<AgentDetailPage />} />
                     <Route path="settings" element={<Settings />} />
                     <Route path="dossiers/:dossierId" element={<DossierPage />} />
+                    <Route path="repos/:repoId/vision-sections" element={<VisionSectionsPage />} />
                     <Route path="sessions" element={<Sessions />} />
                     <Route path="sessions/:sessionId" element={<SessionDetail />} />
                   </Route>

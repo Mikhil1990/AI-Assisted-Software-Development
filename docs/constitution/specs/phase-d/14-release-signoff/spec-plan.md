@@ -18,7 +18,7 @@ R10, phase-b/25, `audit_reports(kind="reliability")`).
 [ADR 0074](../../../../decisions/0074-a-section-ratification-gate-opened-for-a-persona-slot-is-gated-to-that-slots-holder.md)
 (an `sre_ops`-persona `section_ratification` gate is approver-gated like `cloud_change`).
 [product-vision.md §6.4](../../../../vision/product-vision.md), [`blocks/sre.md` § Seam](../../../../architecture/blocks/sre.md).
-**Status:** `not-built` · decisions closed 2026-09-01 · unit D4 · stream `agent-context` · [ADR 0073](../../../../decisions/0073-release-evidence-attaches-to-a-ratification-gate-it-never-merges-into-the-sections-text.md), [ADR 0074](../../../../decisions/0074-a-section-ratification-gate-opened-for-a-persona-slot-is-gated-to-that-slots-holder.md). One task file written; ready to schedule. No code written yet.
+**Status:** `built` · 2026-09-01 · unit D4 · tests 343 · stream `agent-context` · [ADR 0073](../../../../decisions/0073-release-evidence-attaches-to-a-ratification-gate-it-never-merges-into-the-sections-text.md), [ADR 0074](../../../../decisions/0074-a-section-ratification-gate-opened-for-a-persona-slot-is-gated-to-that-slots-holder.md). `tasks/01` implemented and verified — see [phase-d-implementation-log.md](../../../../status/phase-d-implementation-log.md), entry "phase-d/14 (unit D4), tasks/01".
 
 ---
 

@@ -11,7 +11,7 @@ import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import List, Optional, Tuple
+from typing import Any, List, Optional, Tuple
 
 import asyncio
 
@@ -306,6 +306,20 @@ class BaselineSectionIngestRequest(BaseModel):
     # the upsert was an input-digest no-op (same input ⇒ same edges). Optional — older
     # spooled records without it are fine.
     correspondence: Optional[list[dict]] = None
+
+
+class ProfileAnswerIngestRequest(BaseModel):
+    """POST /api/profile/answers body (unit D6, ADR 0071 §2/§4, tasks/02) — one
+    onboarding-interview answer, the `POST /api/baseline/sections` sibling. `tenant_id`
+    comes from the authenticated Identity, never the body. `unknown=True` records an
+    "I don't know" answer state (`value` is ignored in that case) — a first-class,
+    terminal state, not an empty string."""
+
+    product_profile_id: str
+    field_key: str
+    value: Optional[Any] = None
+    produced_by: Optional[str] = None
+    unknown: bool = False
 
 
 class SectionRatificationOpenRequest(BaseModel):
@@ -655,6 +669,7 @@ def _approve_pr_review(conn, approval: dict, org_id: str, resolved_by: str) -> d
 
 
 SECTION_RATIFICATION_GATE = "section_ratification"
+PROFILE_RATIFICATION_GATE = "profile_ratification"
 
 DOSSIER_GATE_TYPES = ("feature_scope", "feature_spec", "test_coverage")
 # unit S6 (ADR 0053 §3): auto coverage applies only to the three approvals-backed gates,
@@ -793,12 +808,13 @@ def _build_tenant_config_dict(conn, org_id: str) -> dict:
     return config.model_dump()
 
 
-def _resolve_cloud_change_assignee(conn, org_id: str):
-    """(user_id, is_substitute) for a new `cloud_change` gate (ADR 0063 §3): the org's
-    assigned `sre_ops` slot, else the earliest org admin as substitute (ADR 0045), else
+def _resolve_org_persona_assignee(conn, org_id: str, persona: str):
+    """(user_id, is_substitute) for a new gate keyed to an org-scoped persona slot
+    (ADR 0063 §3, generalized by ADR 0074 for `section_ratification`): the org's assigned
+    `persona` slot, else the earliest org admin as substitute (ADR 0045), else
     `(None, False)` if the org has no admin at all (should not happen — the first member
     is always an admin, ADR 0045)."""
-    slot = db.get_org_persona(conn, org_id, "sre_ops")
+    slot = db.get_org_persona(conn, org_id, persona)
     if slot and slot.get("user_id"):
         return slot["user_id"], False
     admins = [m for m in db.list_org_members(conn, org_id) if m.get("role") == "admin"]
@@ -982,6 +998,23 @@ def _approve_section_ratification(conn, approval: dict, org_id: str, resolved_by
     return db.get_approval(conn, org_id, approval["id"])
 
 
+def _approve_profile_ratification(conn, approval: dict, org_id: str, resolved_by: str) -> dict:
+    """Resolve a `profile_ratification` gate (unit D6, ADR 0071 §5, tasks/02 Step 5).
+    Unassigned by default, admin-resolvable — no special approver check beyond the
+    normal pending-approval-resolve permission any member already has (spec Step 5)."""
+    payload = json.loads(approval["patch_data"] or "{}")
+    db.ratify_profile_answers(
+        conn,
+        org_id,
+        product_profile_id=payload.get("product_profile_id"),
+        category=payload.get("category"),
+        ratified_by=resolved_by,
+        target_versions=payload.get("target_versions") or {},
+    )
+    db.resolve_approval(conn, approval["id"], status="approved", resolved_by=resolved_by)
+    return db.get_approval(conn, org_id, approval["id"])
+
+
 def _reject_dossier_gate(conn, approval: dict, org_id: str, reason: str, resolved_by: str) -> dict:
     db.resolve_approval(conn, approval["id"], status="rejected", reason=reason, resolved_by=resolved_by)
     return db.get_approval(conn, org_id, approval["id"])
@@ -1009,6 +1042,8 @@ def approve_approval(conn, org_id: str, approval_id: str, resolved_by: str, iden
     if approval["type"] == SECTION_RATIFICATION_GATE:
         _require_section_ratification_approver(conn, approval, identity)
         return _approve_section_ratification(conn, approval, org_id, resolved_by)
+    if approval["type"] == PROFILE_RATIFICATION_GATE:
+        return _approve_profile_ratification(conn, approval, org_id, resolved_by)
 
     code, out, err = _run_gh(["pr", "merge", approval["pr_url"], "--merge"])
     if code != 0:
@@ -1057,13 +1092,14 @@ def reject_approval(
         "feature_spec_build",
         "policy_guardrail",
         SECTION_RATIFICATION_GATE,
+        PROFILE_RATIFICATION_GATE,
     ):
-        # section_ratification: rejecting closes the approval; the section stays
-        # `observed`, no version change, nothing else touched (unit D1, ADR 0047 §5).
-        # No branch/PR exists yet at this stage — nothing to close on GitHub, just record
-        # it. `feature_spec_build`/`policy_guardrail` share this path with
-        # `code_correction_patch`: the generic fallthrough below assumes a `pr_url`,
-        # which none of the three have yet.
+        # section_ratification / profile_ratification: rejecting closes the approval;
+        # the underlying row(s) stay `observed`, no version change, nothing else touched
+        # (unit D1 ADR 0047 §5 / unit D6 ADR 0071 §5). No branch/PR exists yet at this
+        # stage — nothing to close on GitHub, just record it. `feature_spec_build`/
+        # `policy_guardrail` share this path with `code_correction_patch`: the generic
+        # fallthrough below assumes a `pr_url`, which none of these have yet.
         if approval["type"] == SECTION_RATIFICATION_GATE:
             _require_section_ratification_approver(conn, approval, identity)
         db.resolve_approval(conn, approval_id, status="rejected", reason=reason, resolved_by=resolved_by)
@@ -2214,7 +2250,7 @@ def create_app(
 
         conn = db.get_connection(app.state.db_path)
         try:
-            assignee, is_substitute = _resolve_cloud_change_assignee(conn, identity.org_id)
+            assignee, is_substitute = _resolve_org_persona_assignee(conn, identity.org_id, "sre_ops")
             approval_id = db.create_approval(
                 conn,
                 record.run_id,
@@ -2269,12 +2305,26 @@ def create_app(
     def api_ingest_baseline_section(
         body: BaselineSectionIngestRequest, identity: Identity = Depends(get_identity)
     ):
-        """Ingest one derived arc42 baseline section (unit D1, ADR 0047).
+        """Ingest one derived arc42 baseline section (unit D1, ADR 0047), or a
+        hand-authored vision section (unit D5, ADR 0076 §1).
 
         Idempotent on content hash: the same text twice yields one row with an unchanged
         `version`; changed text bumps `version` and stays `observed`. `tenant_id` comes
         from the authenticated Identity, never the body.
+
+        A cookie-authenticated call is always a human authoring a section through the
+        web app — the server stamps `produced_by="authored:<email>"` itself and ignores
+        any `input_digest`/`correspondence` the body carries, since no deterministic
+        input document exists for hand-typed text (ADR 0076 §1). A PAT/bearer call (the
+        runtime reporting a real derivation) is unchanged.
         """
+        produced_by = body.produced_by
+        input_digest = body.input_digest
+        correspondence = body.correspondence
+        if identity.auth_source == "cookie":
+            produced_by = f"authored:{identity.email or 'unknown'}"
+            input_digest = None
+            correspondence = None
         conn = db.get_connection(app.state.db_path)
         try:
             connection = db.get_repo_connection(conn, identity.org_id, body.repo_connection_id)
@@ -2283,7 +2333,7 @@ def create_app(
                     status_code=404,
                     detail=f"repo connection {body.repo_connection_id!r} not found",
                 )
-            edges = body.correspondence or []
+            edges = correspondence or []
             for e in edges:
                 if e.get("source") not in ("structural", "llm"):
                     raise HTTPException(
@@ -2300,8 +2350,8 @@ def create_app(
                 repo_connection_id=body.repo_connection_id,
                 arc42_section=body.arc42_section,
                 text=body.text,
-                produced_by=body.produced_by,
-                input_digest=body.input_digest,
+                produced_by=produced_by,
+                input_digest=input_digest,
             )
             # Write edges only when the section row itself was (re)written — an
             # input-digest no-op means identical input ⇒ identical edges, and a needless
@@ -2311,7 +2361,7 @@ def create_app(
                 or before["version"] != row["version"]
                 or before["updated_at"] != row["updated_at"]
             )
-            if changed and body.correspondence is not None:
+            if changed and correspondence is not None:
                 db.replace_section_correspondence_edges(
                     conn,
                     identity.org_id,
@@ -2429,9 +2479,11 @@ def create_app(
 
     def _baseline_row_public(row: dict) -> dict:
         return {
+            "id": row["id"],
             "arc42_section": row["arc42_section"],
             "version": row["version"],
             "status": row["status"],
+            "produced_by": row["produced_by"],
             "ratified_against_version": row["ratified_against_version"],
             "updated_at": row["updated_at"],
         }
@@ -2495,6 +2547,191 @@ def create_app(
             return db.get_section_artifacts(conn, org_id, repo_id, arc42_section)
         finally:
             conn.close()
+
+    @app.get("/api/ontology")
+    def api_get_ontology(org_id: str, version: Optional[int] = None, identity: Identity = Depends(get_identity)):
+        """The authored product ontology (unit D6, ADR 0071 §1/§7) — categories, fields,
+        plain-language questions, `required`/`consumed_by`. Any org member may read
+        (ADR 0037); `org_id` is required only to gate the read behind membership, the
+        artifact itself is not org-scoped."""
+        from agent_core.ontology import load_ontology
+
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_membership(conn, identity, org_id)
+            ontology = load_ontology(version=version)
+        finally:
+            conn.close()
+        return ontology.to_dict()
+
+    @app.get("/api/orgs/{org_id}/products/{product_id}/profile")
+    def api_get_product_profile(
+        org_id: str, product_id: str, identity: Identity = Depends(get_identity)
+    ):
+        """The product profile and its answers (unit D6, ADR 0071 §4/§5). `404` when no
+        such product profile exists in this org."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_membership(conn, identity, org_id)
+            profile = db.get_product_profile(conn, org_id, product_id)
+            if not profile:
+                raise HTTPException(status_code=404, detail="product profile not found")
+            answers = db.get_profile_answers(conn, org_id, product_id)
+        finally:
+            conn.close()
+        return {"profile": profile, "answers": answers}
+
+    @app.get("/api/orgs/{org_id}/products/{product_id}/profile/completeness")
+    def api_get_product_profile_completeness(
+        org_id: str, product_id: str, identity: Identity = Depends(get_identity)
+    ):
+        """Completeness computed from the schema and the stored answers (unit D6, ADR
+        0071 §7) — `{overall, by_category, missing_required}`, never stored (`A8`)."""
+        from agent_core.ontology import compute_completeness, load_ontology
+
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_membership(conn, identity, org_id)
+            profile = db.get_product_profile(conn, org_id, product_id)
+            if not profile:
+                raise HTTPException(status_code=404, detail="product profile not found")
+            answers = db.get_profile_answers(conn, org_id, product_id)
+            ontology = load_ontology(version=profile["ontology_version"])
+        finally:
+            conn.close()
+        return compute_completeness(ontology, answers)
+
+    def _write_through_org_runtime_config(conn, org_id: str, field_key: str, value, updated_by: Optional[str]) -> None:
+        """Write one profile answer through to `org_runtime_config` (unit D6, ADR 0071
+        §4, tasks/02 Step 4) via the **same** validated path `PUT
+        /api/orgs/{id}/runtime-config` uses — `_validate_binding_reference` still runs,
+        and the full-replace upsert reads the existing row first so an unrelated field
+        already set there is preserved (Review Note 1: never a second authoritative
+        copy)."""
+        existing = db.get_org_runtime_config(conn, org_id) or {}
+        kwargs = {
+            "deployment_model": existing.get("deployment_model", "B"),
+            "cloud_provider": existing.get("cloud_provider"),
+            "key_vault_uri": existing.get("key_vault_uri"),
+            "secrets_manager_arn": existing.get("secrets_manager_arn"),
+            "secret_manager_project": existing.get("secret_manager_project"),
+            "github_installation_id": existing.get("github_installation_id"),
+            "ado_organization": existing.get("ado_organization"),
+            "ado_project": existing.get("ado_project"),
+            "updated_by": updated_by,
+        }
+        if field_key == "deployment_model":
+            if value not in ALLOWED_DEPLOYMENT_MODELS:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"deployment_model must be one of {list(ALLOWED_DEPLOYMENT_MODELS)}",
+                )
+            kwargs["deployment_model"] = value
+        elif field_key == "cloud_provider":
+            if value != "none" and value not in CLOUD_BINDING_FIELD:
+                raise HTTPException(
+                    status_code=422,
+                    detail=f"cloud_provider must be one of {list(CLOUD_BINDING_FIELD)} or 'none'",
+                )
+            kwargs["cloud_provider"] = None if value == "none" else value
+        elif field_key == "cloud_secret_binding":
+            provider = kwargs["cloud_provider"]
+            if not provider or provider not in CLOUD_BINDING_FIELD:
+                raise HTTPException(
+                    status_code=422,
+                    detail="cloud_secret_binding requires cloud_provider to be answered first",
+                )
+            binding_field = CLOUD_BINDING_FIELD[provider]
+            _validate_binding_reference(binding_field, value)
+            kwargs[binding_field] = value
+        elif field_key in ("github_installation_id", "ado_organization", "ado_project"):
+            kwargs[field_key] = value
+        else:
+            return
+        db.upsert_org_runtime_config(conn, org_id, **kwargs)
+
+    def _maybe_open_profile_ratification_gates(conn, org_id: str, profile: dict, ontology) -> None:
+        """A `profile_ratification` gate opens per category once that category's
+        required fields are all answered (unit D6, tasks/02 Step 5) — checked after
+        every answer, idempotent via `find_open_profile_ratification`. Best-effort: a
+        failure here must not fail the answer ingest that triggered it."""
+        from agent_core.ontology import compute_completeness
+
+        answers = db.get_profile_answers(conn, org_id, profile["id"])
+        answers_by_key = {a["field_key"]: a for a in answers}
+        completeness = compute_completeness(ontology, answers)
+        for cat in ontology.categories:
+            cat_required = [f for f in cat.fields if f.required]
+            if not cat_required:
+                continue
+            stats = completeness["by_category"][cat.key]
+            if stats["answered"] != stats["total"]:
+                continue
+            if db.find_open_profile_ratification(conn, org_id, profile["id"], cat.key):
+                continue
+            target_versions = {
+                f.key: answers_by_key[f.key]["version"]
+                for f in cat_required
+                if f.key in answers_by_key
+            }
+            if target_versions:
+                db.create_profile_ratification_approval(
+                    conn, org_id,
+                    product_profile_id=profile["id"], category=cat.key,
+                    target_versions=target_versions,
+                )
+
+    @app.post("/api/profile/answers", status_code=201)
+    def api_ingest_profile_answer(
+        body: ProfileAnswerIngestRequest, identity: Identity = Depends(get_identity)
+    ):
+        """Ingest one onboarding-interview answer (unit D6, ADR 0071 §2/§4, tasks/02) —
+        the `POST /api/baseline/sections` sibling. An unknown `field_key` is rejected,
+        never stored (VD1, Review Note 2). A field declaring `writes_through_to` is
+        written through to its authoritative surface with that surface's own validation
+        (Step 4) — the profile row only records that it was asked and answered."""
+        from agent_core.ontology import UNKNOWN_ANSWER, load_ontology
+
+        conn = db.get_connection(app.state.db_path)
+        try:
+            profile = db.get_product_profile(conn, identity.org_id, body.product_profile_id)
+            if not profile:
+                raise HTTPException(status_code=404, detail="product profile not found")
+            ontology = load_ontology(version=profile["ontology_version"])
+            try:
+                field = ontology.field(body.field_key)
+            except KeyError:
+                raise HTTPException(
+                    status_code=422, detail=f"unknown ontology field_key: {body.field_key!r}"
+                )
+
+            value = UNKNOWN_ANSWER if body.unknown else body.value
+            row = db.upsert_profile_answer(
+                conn, identity.org_id,
+                id=str(uuid.uuid4()),
+                product_profile_id=profile["id"],
+                field_key=body.field_key,
+                value=value,
+                produced_by=body.produced_by,
+            )
+
+            # Write-through (Step 4): only a confirmed answer, never a bare 'auto'
+            # proposal (Review Note 4 — an auto value is proposed, not silently
+            # accepted), and never an "I don't know".
+            if field.writes_through_to == "org_runtime_config" and body.produced_by != "auto" and not body.unknown:
+                _write_through_org_runtime_config(
+                    conn, identity.org_id, body.field_key, value, identity.user_id
+                )
+
+            try:
+                _maybe_open_profile_ratification_gates(conn, identity.org_id, profile, ontology)
+            except Exception:  # noqa: BLE001 - gate-opening is best-effort, never fatal
+                logger.exception(
+                    "profile_ratification gate check failed for profile %s", profile["id"]
+                )
+        finally:
+            conn.close()
+        return {"field_key": row["field_key"], "version": row["version"], "status": row["status"]}
 
     @app.get("/api/orgs/{org_id}/repos/{repo_id}/correspondence")
     def api_get_artifact_sections(

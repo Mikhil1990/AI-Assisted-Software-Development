@@ -312,6 +312,91 @@ def post_baseline_section(body: dict, *, api_url: str, pat: str, timeout: float 
     return parsed
 
 
+def post_profile_answer(body: dict, *, api_url: str, pat: str, timeout: float = 10.0) -> dict:
+    """POST `body` as JSON to `{api_url}/api/profile/answers` with a bearer PAT (unit D6,
+    ADR 0071 — sibling of `post_baseline_section`).
+
+    Returns the server's `{field_key, version, status}` dict on `201`. Raises
+    `HostedClientError` on anything else, with the server's `detail` when present.
+    """
+    url = api_url.rstrip("/") + "/api/profile/answers"
+    data = json.dumps(body).encode("utf-8")
+    request = urllib.request.Request(
+        url,
+        data=data,
+        method="POST",
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {pat}",
+        },
+    )
+
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            status = response.getcode()
+            payload = response.read().decode("utf-8")
+    except urllib.error.HTTPError as exc:
+        detail = _detail_from(exc.read())
+        raise HostedClientError(
+            f"{exc.code} {exc.reason}" + (f": {detail}" if detail else "")
+        ) from exc
+    except urllib.error.URLError as exc:
+        raise HostedClientError(f"could not reach {url}: {exc.reason}") from exc
+    except TimeoutError as exc:
+        raise HostedClientError(f"timed out posting to {url}") from exc
+
+    if status != 201:
+        detail = _detail_from(payload.encode("utf-8"))
+        raise HostedClientError(
+            f"unexpected status {status}" + (f": {detail}" if detail else "")
+        )
+
+    try:
+        parsed = json.loads(payload)
+    except ValueError as exc:
+        raise HostedClientError(f"201 response was not JSON: {payload[:200]!r}") from exc
+    if not isinstance(parsed, dict) or "version" not in parsed:
+        raise HostedClientError(f"201 response missing 'version': {payload[:200]!r}")
+    return parsed
+
+
+def get_profile(
+    *, api_url: str, pat: str, org_id: str, product_profile_id: str, timeout: float = 10.0
+) -> dict:
+    """GET `{api_url}/api/orgs/{org_id}/products/{product_id}/profile` (unit D6) — the
+    onboarding interview's resumability read: which fields are already answered, so a
+    resumed run does not re-ask them (Review Note 8).
+
+    Returns `{profile, answers}`. Raises `HostedClientError` on any failure, **including**
+    `404` (no product profile yet) — the caller treats that as "nothing to resume", same
+    as an empty `answers` list would."""
+    url = api_url.rstrip("/") + f"/api/orgs/{org_id}/products/{product_profile_id}/profile"
+    request = urllib.request.Request(
+        url, method="GET", headers={"Authorization": f"Bearer {pat}"}
+    )
+
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            payload = response.read().decode("utf-8")
+    except urllib.error.HTTPError as exc:
+        detail = _detail_from(exc.read())
+        raise HostedClientError(
+            f"{exc.code} {exc.reason}" + (f": {detail}" if detail else "")
+        ) from exc
+    except urllib.error.URLError as exc:
+        raise HostedClientError(f"could not reach {url}: {exc.reason}") from exc
+    except TimeoutError as exc:
+        raise HostedClientError(f"timed out getting {url}") from exc
+
+    try:
+        parsed = json.loads(payload)
+    except ValueError as exc:
+        raise HostedClientError(f"profile response was not JSON: {payload[:200]!r}") from exc
+    if not isinstance(parsed, dict):
+        raise HostedClientError(f"profile response was not a JSON object: {payload[:200]!r}")
+    return parsed
+
+
 def get_baseline_section_digest(
     *,
     api_url: str,

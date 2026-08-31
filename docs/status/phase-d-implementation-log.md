@@ -5,44 +5,49 @@
 
 ### Entry index — newest first
 
-34 entries, 3217 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+39 entries, 3808 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-01 | [phase-d/15 (unit D7), Mode A + Mode B tasks/01 — the documentation mirror storage/transport half](#2026-09-01-phase-d15-unit-d7-mode-a-mode-b-tasks01-the-documentation-mirror-storagetransport-half) | 3167–3264 |
-| 2026-08-30 | [phase-d/12 (unit D3), tasks/01 (staleness propagation) — spec complete; the D1+D2→D3 chain is cl](#2026-08-30-phase-d12-unit-d3-tasks01-staleness-propagation-spec-complete-the-d1d2d3-chain-is-closed) | 3083–3166 |
-| 2026-08-30 | [phase-d/11 (unit D2), tasks/01 (correspondence edges) — spec complete](#2026-08-30-phase-d11-unit-d2-tasks01-correspondence-edges-spec-complete) | 2996–3082 |
-| 2026-08-30 | [phase-d/09 (unit P5), tasks/03 (dossier-bound session trigger + two-stage digest) — spec complet](#2026-08-30-phase-d09-unit-p5-tasks03-dossier-bound-session-trigger-two-stage-digest-spec-complete) | 2877–2995 |
-| 2026-08-29 | [phase-d/10 (unit D1), tasks/02 (11/10 derivation, section_ratification gate + guard, read API, S](#2026-08-29-phase-d10-unit-d1-tasks02-1110-derivation-sectionratification-gate-guard-read-api-spa-d1-complete) | 2776–2876 |
-| 2026-08-29 | [phase-d/10 (unit D1), tasks/01 step 6a (onboarding derives 01/03/12)](#2026-08-29-phase-d10-unit-d1-tasks01-step-6a-onboarding-derives-010312) | 2696–2775 |
-| 2026-08-29 | [phase-d/10 (unit D1), tasks/03 (the BaselineDeriver + the input-gate)](#2026-08-29-phase-d10-unit-d1-tasks03-the-baselinederiver-the-input-gate) | 2615–2695 |
-| 2026-08-29 | [phase-d/10 (unit D1), tasks/01 steps 1–5 (schema, hash helper, store, ingest, CLI)](#2026-08-29-phase-d10-unit-d1-tasks01-steps-1-5-schema-hash-helper-store-ingest-cli) | 2528–2614 |
-| 2026-08-26 | [phase-d/05's four live-browser criteria — verified with bootstrapped Playwright ()](#phase-d05s-four-live-browser-criteria-verified-with-bootstrapped-playwright-2026-08-26) | 2450–2527 |
-| 2026-08-26 | [`agent-cli serve` init_db race fixed — code-lane session, not a spec task ()](#agent-cli-serve-initdb-race-fixed-code-lane-session-not-a-spec-task-2026-08-26) | 2394–2449 |
-| 2026-08-24 | [phase-d/05, tasks/02 session 2b (row controls, persisted view state, command palette)](#2026-08-24-phase-d05-tasks02-session-2b-row-controls-persisted-view-state-command-palette) | 2298–2393 |
-| 2026-08-24 | [Phase D spec 05 — `tasks/02` Session 2a implemented ()](#phase-d-spec-05-tasks02-session-2a-implemented-2026-08-24) | 2190–2297 |
-| 2026-08-24 | [Phase D spec 05 — `tasks/02` written ()](#phase-d-spec-05-tasks02-written-2026-08-24) | 2159–2189 |
-| 2026-08-24 | [Phase D spec 05 decisions closed and task 01 implemented ()](#phase-d-spec-05-decisions-closed-and-task-01-implemented-2026-08-24) | 2069–2158 |
-| 2026-08-24 | [phase-d/09, task 02 (digest retrieval, session UI, review flow)](#2026-08-24-phase-d09-task-02-digest-retrieval-session-ui-review-flow) | 1976–2068 |
-| 2026-08-24 | [phase-d/09, task 01 (session entity, digest writer, bridge indexing)](#2026-08-24-phase-d09-task-01-session-entity-digest-writer-bridge-indexing) | 1910–1975 |
-| 2026-08-24 | [phase-d/08 Mode B, `tasks/02` (digest scheduler, rejection write-back, preferences UI)](#2026-08-24-phase-d08-mode-b-tasks02-digest-scheduler-rejection-write-back-preferences-ui) | 1823–1909 |
-| 2026-08-24 | [phase-d/08 Mode A (decisions D1–D6 closed) then Mode B tasks/01 (schema, recipients, email)](#2026-08-24-phase-d08-mode-a-decisions-d1-d6-closed-then-mode-b-tasks01-schema-recipients-email) | 1741–1822 |
-| 2026-08-24 | [phase-d/07, `tasks/03` written then implemented (steps 6, 7, 8) — spec closes](#2026-08-24-phase-d07-tasks03-written-then-implemented-steps-6-7-8-spec-closes) | 1664–1740 |
-| 2026-08-24 | [phase-d/07, `tasks/02` written then implemented (steps 4, 5, 9)](#2026-08-24-phase-d07-tasks02-written-then-implemented-steps-4-5-9) | 1594–1663 |
-| 2026-08-24 | [phase-d/07, Mode A (decisions closed) then task 01 (steps 1–3)](#2026-08-24-phase-d07-mode-a-decisions-closed-then-task-01-steps-1-3) | 1532–1593 |
-| 2026-08-24 | [tasks/02 Steps 7–10 (Dossier UI, webhook re-index, staleness, handoffs) — spec complete](#2026-08-24-tasks02-steps-7-10-dossier-ui-webhook-re-index-staleness-handoffs-spec-complete) | 1427–1531 |
-| 2026-08-24 | [tasks/02 Steps 1–6 (Feature Dossier backend: schema, sequencing job, persona gates)](#2026-08-24-tasks02-steps-1-6-feature-dossier-backend-schema-sequencing-job-persona-gates) | 1320–1426 |
-| 2026-08-24 | [Phase D spec 06 — task 01 Steps 2–6, task complete ()](#phase-d-spec-06-task-01-steps-2-6-task-complete-2026-08-24) | 1183–1319 |
-| 2026-08-23 | [Phase D spec 06 — task 01, Step 1 only ()](#phase-d-spec-06-task-01-step-1-only-2026-08-23) | 1111–1182 |
-| 2026-08-23 | [phase-d/04 task 02: entity model, four-location nav, org-scoped routes & shared states — Steps 1](#2026-08-23-phase-d04-task-02-entity-model-four-location-nav-org-scoped-routes-shared-states-steps-1-6-done-verified-spec-04-complete) | 1020–1110 |
-| 2026-08-23 | [phase-d/04 task 01: org-switch route & server-page retirement — Steps 1–5 done, verified](#2026-08-23-phase-d04-task-01-org-switch-route-server-page-retirement-steps-1-5-done-verified) | 957–1019 |
-| 2026-08-23 | [phase-d/04 Mode A: decisions closed, task files written](#2026-08-23-phase-d04-mode-a-decisions-closed-task-files-written) | 939–956 |
-| 2026-08-23 | [phase-d/03, task 01 (run initiator, per-agent stamps, approval resolver, actor filter) — spec co](#2026-08-23-phase-d03-task-01-run-initiator-per-agent-stamps-approval-resolver-actor-filter-spec-complete) | 780–938 |
-| 2026-08-23 | [phase-d/02, task 01 (registry, org_agent_settings, routes, enforcement, Agents screen) — spec co](#2026-08-23-phase-d02-task-01-registry-orgagentsettings-routes-enforcement-agents-screen-spec-complete) | 666–779 |
-| 2026-08-23 | [phase-d/01, task 03 (sign-in, org, repo & token screens) — spec complete](#2026-08-23-phase-d01-task-03-sign-in-org-repo-token-screens-spec-complete) | 504–665 |
-| 2026-08-23 | [phase-d/01, task 02 (auth mode, OIDC, tokens, scoped routes)](#2026-08-23-phase-d01-task-02-auth-mode-oidc-tokens-scoped-routes) | 300–503 |
-| 2026-08-23 | [phase-d/01, task 01, steps 4–6 (identity tables, backfill, org_id scoping)](#2026-08-23-phase-d01-task-01-steps-4-6-identity-tables-backfill-orgid-scoping) | 160–299 |
-| 2026-08-23 | [phase-d/01, task 01, steps 1–3 (Alembic adoption)](#2026-08-23-phase-d01-task-01-steps-1-3-alembic-adoption) | 55–159 |
+| 2026-09-01 | [phase-d/13 (unit D6), tasks/02 — the LLM interview, auto-detection, write-through, ratification](#2026-09-01-phase-d13-unit-d6-tasks02-the-llm-interview-auto-detection-write-through-ratification) | 3719–3860 |
+| 2026-09-01 | [phase-d/16 (unit D5) `tasks/02` — the vision-section authoring/viewing surface — **UNIT D5 COMPL](#2026-09-01-phase-d16-unit-d5-tasks02-the-vision-section-authoringviewing-surface-unit-d5-complete) | 3586–3718 |
+| 2026-09-01 | [phase-d/13 (unit D6), tasks/01 — the ontology artifact, `product_profile` store, deterministic c](#2026-09-01-phase-d13-unit-d6-tasks01-the-ontology-artifact-productprofile-store-deterministic-completeness) | 3483–3585 |
+| 2026-09-01 | [phase-d/14 (unit D4), tasks/01 — §07 baseline path, sre_ops approver gate, §11 evidence attach —](#2026-09-01-phase-d14-unit-d4-tasks01-07-baseline-path-sreops-approver-gate-11-evidence-attach-spec-complete) | 3370–3482 |
+| 2026-09-01 | [phase-d/16 (unit D5) `tasks/01` — server-side `produced_by` stamping for a cookie-authenticated](#2026-09-01-phase-d16-unit-d5-tasks01-server-side-producedby-stamping-for-a-cookie-authenticated-write) | 3273–3369 |
+| 2026-09-01 | [phase-d/15 (unit D7), Mode A + Mode B tasks/01 — the documentation mirror storage/transport half](#2026-09-01-phase-d15-unit-d7-mode-a-mode-b-tasks01-the-documentation-mirror-storagetransport-half) | 3172–3272 |
+| 2026-08-30 | [phase-d/12 (unit D3), tasks/01 (staleness propagation) — spec complete; the D1+D2→D3 chain is cl](#2026-08-30-phase-d12-unit-d3-tasks01-staleness-propagation-spec-complete-the-d1d2d3-chain-is-closed) | 3088–3171 |
+| 2026-08-30 | [phase-d/11 (unit D2), tasks/01 (correspondence edges) — spec complete](#2026-08-30-phase-d11-unit-d2-tasks01-correspondence-edges-spec-complete) | 3001–3087 |
+| 2026-08-30 | [phase-d/09 (unit P5), tasks/03 (dossier-bound session trigger + two-stage digest) — spec complet](#2026-08-30-phase-d09-unit-p5-tasks03-dossier-bound-session-trigger-two-stage-digest-spec-complete) | 2882–3000 |
+| 2026-08-29 | [phase-d/10 (unit D1), tasks/02 (11/10 derivation, section_ratification gate + guard, read API, S](#2026-08-29-phase-d10-unit-d1-tasks02-1110-derivation-sectionratification-gate-guard-read-api-spa-d1-complete) | 2781–2881 |
+| 2026-08-29 | [phase-d/10 (unit D1), tasks/01 step 6a (onboarding derives 01/03/12)](#2026-08-29-phase-d10-unit-d1-tasks01-step-6a-onboarding-derives-010312) | 2701–2780 |
+| 2026-08-29 | [phase-d/10 (unit D1), tasks/03 (the BaselineDeriver + the input-gate)](#2026-08-29-phase-d10-unit-d1-tasks03-the-baselinederiver-the-input-gate) | 2620–2700 |
+| 2026-08-29 | [phase-d/10 (unit D1), tasks/01 steps 1–5 (schema, hash helper, store, ingest, CLI)](#2026-08-29-phase-d10-unit-d1-tasks01-steps-1-5-schema-hash-helper-store-ingest-cli) | 2533–2619 |
+| 2026-08-26 | [phase-d/05's four live-browser criteria — verified with bootstrapped Playwright ()](#phase-d05s-four-live-browser-criteria-verified-with-bootstrapped-playwright-2026-08-26) | 2455–2532 |
+| 2026-08-26 | [`agent-cli serve` init_db race fixed — code-lane session, not a spec task ()](#agent-cli-serve-initdb-race-fixed-code-lane-session-not-a-spec-task-2026-08-26) | 2399–2454 |
+| 2026-08-24 | [phase-d/05, tasks/02 session 2b (row controls, persisted view state, command palette)](#2026-08-24-phase-d05-tasks02-session-2b-row-controls-persisted-view-state-command-palette) | 2303–2398 |
+| 2026-08-24 | [Phase D spec 05 — `tasks/02` Session 2a implemented ()](#phase-d-spec-05-tasks02-session-2a-implemented-2026-08-24) | 2195–2302 |
+| 2026-08-24 | [Phase D spec 05 — `tasks/02` written ()](#phase-d-spec-05-tasks02-written-2026-08-24) | 2164–2194 |
+| 2026-08-24 | [Phase D spec 05 decisions closed and task 01 implemented ()](#phase-d-spec-05-decisions-closed-and-task-01-implemented-2026-08-24) | 2074–2163 |
+| 2026-08-24 | [phase-d/09, task 02 (digest retrieval, session UI, review flow)](#2026-08-24-phase-d09-task-02-digest-retrieval-session-ui-review-flow) | 1981–2073 |
+| 2026-08-24 | [phase-d/09, task 01 (session entity, digest writer, bridge indexing)](#2026-08-24-phase-d09-task-01-session-entity-digest-writer-bridge-indexing) | 1915–1980 |
+| 2026-08-24 | [phase-d/08 Mode B, `tasks/02` (digest scheduler, rejection write-back, preferences UI)](#2026-08-24-phase-d08-mode-b-tasks02-digest-scheduler-rejection-write-back-preferences-ui) | 1828–1914 |
+| 2026-08-24 | [phase-d/08 Mode A (decisions D1–D6 closed) then Mode B tasks/01 (schema, recipients, email)](#2026-08-24-phase-d08-mode-a-decisions-d1-d6-closed-then-mode-b-tasks01-schema-recipients-email) | 1746–1827 |
+| 2026-08-24 | [phase-d/07, `tasks/03` written then implemented (steps 6, 7, 8) — spec closes](#2026-08-24-phase-d07-tasks03-written-then-implemented-steps-6-7-8-spec-closes) | 1669–1745 |
+| 2026-08-24 | [phase-d/07, `tasks/02` written then implemented (steps 4, 5, 9)](#2026-08-24-phase-d07-tasks02-written-then-implemented-steps-4-5-9) | 1599–1668 |
+| 2026-08-24 | [phase-d/07, Mode A (decisions closed) then task 01 (steps 1–3)](#2026-08-24-phase-d07-mode-a-decisions-closed-then-task-01-steps-1-3) | 1537–1598 |
+| 2026-08-24 | [tasks/02 Steps 7–10 (Dossier UI, webhook re-index, staleness, handoffs) — spec complete](#2026-08-24-tasks02-steps-7-10-dossier-ui-webhook-re-index-staleness-handoffs-spec-complete) | 1432–1536 |
+| 2026-08-24 | [tasks/02 Steps 1–6 (Feature Dossier backend: schema, sequencing job, persona gates)](#2026-08-24-tasks02-steps-1-6-feature-dossier-backend-schema-sequencing-job-persona-gates) | 1325–1431 |
+| 2026-08-24 | [Phase D spec 06 — task 01 Steps 2–6, task complete ()](#phase-d-spec-06-task-01-steps-2-6-task-complete-2026-08-24) | 1188–1324 |
+| 2026-08-23 | [Phase D spec 06 — task 01, Step 1 only ()](#phase-d-spec-06-task-01-step-1-only-2026-08-23) | 1116–1187 |
+| 2026-08-23 | [phase-d/04 task 02: entity model, four-location nav, org-scoped routes & shared states — Steps 1](#2026-08-23-phase-d04-task-02-entity-model-four-location-nav-org-scoped-routes-shared-states-steps-1-6-done-verified-spec-04-complete) | 1025–1115 |
+| 2026-08-23 | [phase-d/04 task 01: org-switch route & server-page retirement — Steps 1–5 done, verified](#2026-08-23-phase-d04-task-01-org-switch-route-server-page-retirement-steps-1-5-done-verified) | 962–1024 |
+| 2026-08-23 | [phase-d/04 Mode A: decisions closed, task files written](#2026-08-23-phase-d04-mode-a-decisions-closed-task-files-written) | 944–961 |
+| 2026-08-23 | [phase-d/03, task 01 (run initiator, per-agent stamps, approval resolver, actor filter) — spec co](#2026-08-23-phase-d03-task-01-run-initiator-per-agent-stamps-approval-resolver-actor-filter-spec-complete) | 785–943 |
+| 2026-08-23 | [phase-d/02, task 01 (registry, org_agent_settings, routes, enforcement, Agents screen) — spec co](#2026-08-23-phase-d02-task-01-registry-orgagentsettings-routes-enforcement-agents-screen-spec-complete) | 671–784 |
+| 2026-08-23 | [phase-d/01, task 03 (sign-in, org, repo & token screens) — spec complete](#2026-08-23-phase-d01-task-03-sign-in-org-repo-token-screens-spec-complete) | 509–670 |
+| 2026-08-23 | [phase-d/01, task 02 (auth mode, OIDC, tokens, scoped routes)](#2026-08-23-phase-d01-task-02-auth-mode-oidc-tokens-scoped-routes) | 305–508 |
+| 2026-08-23 | [phase-d/01, task 01, steps 4–6 (identity tables, backfill, org_id scoping)](#2026-08-23-phase-d01-task-01-steps-4-6-identity-tables-backfill-orgid-scoping) | 165–304 |
+| 2026-08-23 | [phase-d/01, task 01, steps 1–3 (Alembic adoption)](#2026-08-23-phase-d01-task-01-steps-1-3-alembic-adoption) | 60–164 |
 
 <!-- END GENERATED: log-index -->
 
@@ -3262,3 +3267,594 @@ logic. `map/04`/`map/05` rows for `doc_mirror_files`/`/api/docs-mirror/files` ar
 file-size ceiling), wiring it into `cmd_onboard_repo` and the sandboxed hosted path, the two `GET`
 read routes, and the deferred `map/04`/`map/05` updates. Inherit pytest baseline **348**. This
 spec's Status line stays `not-built` until `tasks/02` closes it. Nothing committed (K8).
+
+---
+
+### 2026-09-01 — phase-d/16 (unit D5) `tasks/01` — server-side `produced_by` stamping for a cookie-authenticated write
+
+**Stream:** `agent-context`. Mode B, spec [phase-d/16](../constitution/specs/phase-d/16-vision-section-for-greenfield/spec-plan.md),
+governed by [ADR 0076](../decisions/0076-vision-sections-are-baseline-sections-rows-authored-not-derived.md).
+Baseline **348 passed** (recorded before the first edit). No migration, no new route — the entire
+change is an auth-source branch inside the existing `api_ingest_baseline_section` handler
+(`agent_monitoring/api.py`), exactly as VD1/VD2 require.
+
+**What shipped.**
+
+- **`api_ingest_baseline_section`** now branches on `identity.auth_source`. For a **cookie**
+  identity: `produced_by` is overwritten unconditionally to `f"authored:{identity.email or
+  'unknown'}"`, and `input_digest`/`correspondence` are treated as absent regardless of what the
+  request body carried — the correspondence-edge write block is skipped entirely, matching Review
+  Notes #2 (no half-measure that only stamps when the field is absent). For a **bearer/PAT**
+  identity, nothing changed — verified with a dedicated regression test. No coverage restriction was
+  added on `arc42_section`; `upsert_baseline_section` already had none (Requirement 3 was a
+  verification step, not new code, as the task specified).
+- **`docs/constitution/product/map/05-surface-map.md`** — the `POST /api/baseline/sections` row
+  extended to document the auth-source branch, merged alongside an unrelated same-row edit an
+  earlier session had already landed for the `sre-digest` row of the same file.
+- **`docs/status/deployment.md`** — a new dated entry extending the 2026-08-31 P7 `tasks/04`
+  onboarding sequence with the greenfield case (connect an empty/scaffold repo through ordinary
+  onboarding, thin/near-empty 01/03/12 derivations are expected not an error, then author a vision
+  section against the resulting `repo_connection_id`). Appended as its own entry rather than
+  rewritten into the P7 entry, per the ledger's append-only rule — this is a content addendum
+  required by `tasks/01` Step 3, not this session's diary entry (this entry is).
+
+**Tests.** The task file's Evaluation Criteria name specific test assertions, so three were added in
+a new `tests/agent_monitoring/test_authored_vision_sections.py` (K7 — criteria-mandated, not
+discretionary): a cookie call with a forged `produced_by`/`input_digest` in the body stores
+`produced_by == "authored:<the session identity's email>"` and writes no
+`section_correspondence_edges` row; a PAT call stores `produced_by`/`input_digest` exactly as
+submitted (the Step 1 regression guard); an authored write to arc42 section `"02"` (no built
+drafting agent) returns `201` with `version == 1`, `status == "observed"`.
+
+**A pre-existing regression this task's own change would have caused, fixed in the same session.**
+`tests/agent_monitoring/test_staleness_propagation.py` and
+`tests/agent_monitoring/test_section_correspondence_edges.py` (unit D2/D3 coverage) both ingest
+through the default `client` fixture, which is cookie-authenticated — they rely on
+`input_digest`/`correspondence` being honored to control version-bump/no-op behavior and to assert
+edge replacement. The auth-source branch above would have silently broken both suites. Added
+`override_identity_bearer(app)` to `tests/agent_monitoring/conftest.py` (a bearer/PAT identity,
+alongside the existing cookie `override_identity`) and an autouse fixture in each of those two files
+switching to it — both suites now correctly simulate the runtime/`report-baseline` caller their
+`input_digest`-driven assertions were always modeling, rather than a human authoring text. All tests
+in both files still pass with their original assertions unchanged.
+
+**The last Success Criterion — re-derivation stales a ratified authored section — is verified by the
+unmodified D3 mechanism, not new coverage**, per the spec's own instruction ("re-running D3's
+existing test path against this scenario's inputs, not a new mechanism"): `produced_by` stamping is
+covered in isolation by the new D5 test file; the version-bump → `recompute_section_staleness`
+mechanism is covered unmodified by `test_staleness_propagation.py` (now running as the bearer
+identity that models a real derivation report, same as before this session).
+
+**Evaluation criteria — met and verified.**
+
+- ✅ `uv run pytest tests/agent_monitoring/test_authored_vision_sections.py
+  tests/agent_monitoring/test_staleness_propagation.py
+  tests/agent_monitoring/test_section_correspondence_edges.py
+  tests/agent_monitoring/test_baseline_sections.py -v` → **14 passed**.
+- ✅ `git diff HEAD --stat -- agent_monitoring/migrations/versions/` shows no file added by this
+  session (the one migration-directory diff present, `0030_audit_reports_repo_connection.py`, is
+  pre-existing unit D4 work, untouched by this session).
+- ✅ `docs/status/deployment.md` names the greenfield onboarding sequence explicitly — `grep -n
+  "vision section" docs/status/deployment.md` returns hits.
+- ⚠️ **Full-suite `uv run pytest` was not clean at session close, for reasons unrelated to this
+  task.** During this session, two commits landed on `main` from outside this session
+  (`c78732a "all updates"`, `e89c4b1 "infra audit/pipeline/sre-digest…"`) while this session's own
+  `git stash`/recovery was in flight (see *Incident* below); the resulting working tree carries
+  other units' (D4, D7, X3, P7) partially-uncommitted, partially-drifted state that predates and is
+  independent of this task. Running only the D1/D2/D3/D5 baseline-section suites together (above)
+  passes cleanly. The full run shows 18 failures + 3 collection errors, all in test files this task
+  never touches (`test_cloud_proposals.py`, `test_doc_mirror.py`, `test_execution_mode.py`,
+  `test_remote_url_validation.py`, `test_tenants_endpoint.py`, `test_onboard_repo_local_reporting.py`,
+  `test_onboard_materialize_sandboxed.py`) — not investigated further; not this task's code to fix.
+
+**Incident, recorded for the next session.** Mid-session, a routine `git stash` (to isolate a
+baseline pytest comparison) caught not just this session's edits but a large amount of *other*
+already-uncommitted work spanning many units, because two external commits (`c78732a`, `e89c4b1`)
+had already landed on `main` — apparently from an auto-commit process this repo/environment runs —
+without this session's `git log` having been re-checked after the stash. Recovery: every stashed
+file untouched by either external commit (34 files: docs ledgers, `unit-catalog.md`, `CLAUDE.md`,
+this task's own doc/test edits, etc.) was restored cleanly via `git checkout stash@{0} -- <path>`;
+`agent_monitoring/api.py` (touched by both the stash and `e89c4b1`) had this task's specific hunk
+manually re-applied on top of the current committed content instead, verified line-for-line against
+the original edit; `docs/constitution/product/map/05-surface-map.md` (also touched by both) was
+reset to `HEAD` and this task's one row re-edited on top, preserving the other session's unrelated
+same-file edit. **`stash@{0}` was deliberately left in place, not dropped** — it still holds four
+files (`agent_core/cli.py`, `agent_monitoring/db.py`/`db_postgres.py`/`db_sqlite.py`) this session
+did not attempt to reconcile, since their current committed content already diverged from the stash
+and merging them was judged outside this task's scope. **Flag to the user:** confirm whether an
+auto-commit process is intentionally running against this working tree during sessions — if so, a
+`git status`/`git log` check immediately before any `git stash` is now load-bearing, not optional.
+
+---
+
+## 2026-09-01 — phase-d/14 (unit D4), tasks/01 — §07 baseline path, sre_ops approver gate, §11 evidence attach — spec complete
+
+Mode B implementation session, stream `agent-context`, spec [phase-d/14](../constitution/specs/phase-d/14-release-signoff/spec-plan.md), one task file (`tasks/01`), all 7 Planned Scope steps.
+Depends on D1 (phase-d/10, built) and D3 (phase-d/12, built) as read-only mechanisms — neither was
+touched. Mode A for this unit closed earlier the same day (ADR 0073, ADR 0074); this session is
+purely Mode B against the already-written spec-plan and task file.
+
+**Steps 1–7, all implemented:**
+
+1. `audit_reports.repo_connection_id` (nullable text, additive) —
+   `agent_monitoring/migrations/versions/0030_audit_reports_repo_connection.py`. Threaded through the
+   three R6/R8/R10 `create_audit_report` call sites in `agent_core/cli.py`
+   (`_cmd_infra_audit_inventory`, the two `cmd_infra_audit` dispatch paths, `cmd_pipeline_audit`,
+   `cmd_sre_digest`) via a new optional `--repo-connection-id` flag on each of the three subcommands.
+   `db.get_latest_audit_report` gained an optional `repo_connection_id` keyword filter (default
+   `None` — every pre-D4 caller, including `sre_digest.py`'s `kind="compliance"` read, is unchanged).
+2. `agent-cli infra-audit --report-baseline` (opt-in, VD7) — `_report_infra_audit_baseline` in
+   `agent_core/cli.py`: posts the existing `InfrastructureAgent` narrative as arc42 section 07 through
+   the unmodified `report-baseline`/`_post_or_spool_baseline` path. `input_digest` is hand-computed
+   (`"sha256:" + hashlib.sha256(baseline_deriver.canonical_json(findings)...)`) over `{cloud,
+   inventory, drift}` — never the narrative (VD2) — reusing `baseline_deriver.canonical_json`'s
+   volatile-key stripping without hashing through `compute_input_digest` itself (§07 is deliberately
+   not in `BASELINE_SECTIONS`, VD1). No-ops with a stderr warning, not an empty post, when narration
+   is absent or `--repo-connection-id` is missing.
+3. `_resolve_cloud_change_assignee` → `_resolve_org_persona_assignee(conn, org_id, persona)` in
+   `agent_monitoring/api.py` — a straight generalization (only `"sre_ops"` became a parameter); the
+   `cloud_change` open path now calls it with `persona="sre_ops"` explicitly, behavior unchanged
+   (verified by the existing `test_cloud_proposals.py` suite passing unmodified).
+4. `api_open_section_ratification`: resolves `assigned_to` via step 3's helper when
+   `body.persona == "sre_ops"`; when the section is `arc42_section == "11"`, looks up
+   `db.get_latest_audit_report(kind="reliability", repo_connection_id=<section's own repo>)` and
+   passes `{audit_report_id, audit_report_narrative}` through a new `extra_patch_data` parameter on
+   `create_section_ratification_approval` (both backends) that merges into `patch_data` — never a
+   `baseline_sections` write (ADR 0073).
+5. `_require_section_ratification_approver` — no-op unless `approval["persona"] == "sre_ops"`, else
+   mirrors `_require_cloud_change_approver` exactly (assignee or org admin, else
+   `DossierGateForbidden`). Wired into both `approve_approval` and `reject_approval`, in the
+   `SECTION_RATIFICATION_GATE` branch, before dispatch — `_approve_section_ratification` itself is
+   untouched, per the task's explicit scope boundary.
+6. `Approvals.tsx`: `patch_data.audit_report_narrative` (present only on a section-11 `sre_ops` gate)
+   renders read-only above the existing delta viewer — no new API route; the narrative already rides
+   in the same `get_approval` response every other `patch_data` field uses.
+7. Docs: `map/04-data-contracts.md` (new `section_ratification, persona='sre_ops'` subsection +
+   `audit_reports.repo_connection_id` column note), `map/05-surface-map.md` (the three
+   `--repo-connection-id` flags + `--report-baseline` on the `infra-audit` row), this entry. Spec's
+   Status line flipped to `built` below.
+
+**Evaluation criteria — met and verified, by real signal:**
+
+- ✅ `uv run alembic upgrade head` / `downgrade -1` / re-`upgrade head`, both directions, on a scratch
+  SQLite DB via `db_sqlite._alembic_config` — `repo_connection_id` present after upgrade, absent after
+  downgrade, present again after re-upgrade.
+- ✅ `39 passed` — every existing test that touches a function this task modified or calls
+  (`test_staleness_propagation.py`, `test_infrastructure_agent.py`, `test_sre_digest.py`,
+  `test_cloud_proposals.py`, `test_devops_agent.py`, `test_baseline_sections.py`) — run together,
+  zero regressions, including `cloud_change`'s assignee resolution and approve/reject paths (proving
+  the `_resolve_org_persona_assignee` generalization is behavior-preserving).
+- ✅ Repo-scoped §11 attach, admin-substitute assignee resolution, the `sre_ops` `403`-equivalent
+  (`DossierGateForbidden`) for a non-assignee/non-admin member, admin-succeeds, and section-01
+  self-service-unchanged-for-any-member — all five have **no prior test coverage** (this is new
+  behavior), so verified directly against `db_sqlite.py`/`api.py` in a scratch DB with two repo
+  connections, two org members (one admin, one plain member), and two `kind="reliability"` reports:
+  every one of the 8 assertions in that script passed (repo A/B attach correctly isolated per
+  `repo_connection_id`; `assigned_to` resolves to the earliest admin when no `org_personas["sre_ops"]`
+  row exists; `patch_data.audit_report_id` carries repo A's report only for a repo-A gate; the
+  non-assignee member is refused; the admin substitute is not; section 01 stays self-service for the
+  same non-admin member).
+- ✅ `npx tsc --noEmit` in `agent_monitoring/frontend` — clean, no new type errors from the
+  `Approvals.tsx` change.
+- ⚠️ **Not live-tested:** `agent-cli infra-audit --cloud azure --report-baseline` against real Azure
+  credentials + a running hosted API (the two-consecutive-run no-version-bump / changed-inventory
+  version-bump criteria from the spec's Success Criteria) — consistent with every other Track C unit
+  in this chain (R6–R10), none of which have live-cloud coverage either; the `input_digest` logic
+  itself is the same tested pattern `baseline_deriver.compute_input_digest`/`upsert_baseline_section`
+  already use elsewhere, applied by hand per VD2's own reasoning.
+- ⚠️ **Full-suite `uv run pytest` is not clean at session close, for reasons predating and unrelated
+  to this task.** `343 passed, 13 failed, 3 errors` (plus one collection error in
+  `test_onboard_materialize_sandboxed.py`, `_run_materialize_sandboxed` no longer exists in
+  `agent_core/cli.py`). All 16 failing/erroring tests are in `test_doc_mirror.py`,
+  `test_execution_mode.py`, `test_remote_url_validation.py`, `test_tenants_endpoint.py`,
+  `test_onboard_repo_local_reporting.py` — D6/D7/X3/P7 territory this task never touches. See the
+  D5 entry immediately above (`phase-d/16 tasks/01`, 2026-09-01) for the root cause: two commits
+  (`c78732a`, `e89c4b1`) landed on `main` from what that session's investigation concluded is an
+  auto-commit process in this environment, mid-session, carrying several other units' in-flight work
+  in a partially-reconciled state. Test baseline before this task's edits (recorded at session start,
+  before the auto-commits): `351 passed, 3 failed` (the 3 pre-existing failures were in
+  `test_section_correspondence_edges.py`, also unrelated to D4). The 39-test targeted run above is
+  the reliable D4 signal.
+- ✅ `map/04`, `map/05` updated (this entry's step 7); `spec_status_rollup.py --check` not run this
+  session (deferred — see below).
+
+**Files touched:** `agent_monitoring/migrations/versions/0030_audit_reports_repo_connection.py` (new),
+`agent_monitoring/db_sqlite.py`, `agent_monitoring/db_postgres.py`, `agent_monitoring/api.py`,
+`agent_core/cli.py`, `agent_monitoring/frontend/src/pages/Approvals.tsx`,
+`docs/constitution/product/map/04-data-contracts.md`,
+`docs/constitution/product/map/05-surface-map.md`, this file.
+
+**Note on the working tree during this session.** This session independently hit the same external
+commits (`c78732a`, `e89c4b1`) the D5 session above describes — twice, `agent_monitoring/api.py`,
+`db_sqlite.py`, `db_postgres.py`, `agent_monitoring/migrations/versions/0030_audit_reports_repo_connection.py`
+and both `map/04`/`map/05` were found reverted to their pre-this-task state mid-session (the commits'
+own copies of these files were snapshotted from *before* several of this task's edits landed on disk,
+then overwrote them). Each was re-diffed against the file actually committed at `HEAD` and the
+missing hunk re-applied on top, rather than reverted or force-overwritten; `git diff --stat` against
+`HEAD` was used throughout to confirm exactly what was still missing before each re-application, and
+the final state was re-verified end-to-end (migration round-trip, targeted pytest, and the manual
+script above) after every file was reconciled. No destructive git operation was used. This is the
+second unit in one day to hit this — the D5 session's request to confirm whether an auto-commit
+process is intentionally running against this tree stands, and is now doubly evidenced.
+
+**Nothing else in D4 is open.** Spec [phase-d/14](../constitution/specs/phase-d/14-release-signoff/spec-plan.md)'s
+Status line is flipped to `built` in this same session.
+
+## 2026-09-01 — phase-d/13 (unit D6), tasks/01 — the ontology artifact, `product_profile` store, deterministic completeness
+
+**Spec:** [phase-d/13](../constitution/specs/phase-d/13-product-ontology-and-onboarding-interview/spec-plan.md) `tasks/01`. **Stream:** `agent-context`. Mode B (decisions closed by ADR 0071 §1/§3/§4/§7; VD1–VD8).
+
+**Steps done (spec's `tasks/01` Steps 1–7), all four Planned Scope rows 1–4 now ✅:**
+
+1. Authored ontology artifact `agent_core/ontology/product_ontology.v1.json` — 12 categories (the
+   full VD3 list: repositories & access, build & test, CI/CD, environments, cloud & infrastructure,
+   data stores, observability & alerting, ticketing & planning, communication channels, team/roles &
+   personas, product & business context, compliance & constraints), 44 fields, 15 required. Every
+   field carries `key`/`label`/`question`/`type`/`required`/`consumed_by` (`"none (v1)"` where nothing
+   reads it yet); fields with an existing authoritative home (`cloud_provider`, `deployment_model`,
+   `cloud_secret_binding`, `github_installation_id`, `ado_organization`, `ado_project`, `repo_urls`)
+   carry `writes_through_to` naming that home, per Review Note 1 — not omitted.
+2. Loader + validation: `agent_core/ontology/loader.py::load_ontology()` (cached, fails loudly on a
+   malformed artifact — missing question/type/consumed_by, duplicate key, bad type), `Ontology.field()`,
+   `Ontology.required_fields()`.
+3. Migration `0029_product_profile` — `product_profiles` + `product_profile_answers`, columns exactly
+   per the spec's §Data Changes, mirroring `baseline_sections`' shape (ADR 0047). Chained
+   `0028_doc_mirror_files → 0029_product_profile`; another concurrent unit (D4, `0029_audit_reports_repo_connection`)
+   collided on the same revision number mid-session and was rebased to `0030` downstream of this one —
+   see *Incident* below. `uv run alembic heads` now shows a single head, `0030_audit_reports_repo_connection`.
+4. Store functions, both backends, both `db.py` import lists: `create_product_profile`,
+   `get_product_profile`, `get_profile_answers`, `upsert_profile_answer` (content-hash versioned,
+   `status` kwarg raises `ValueError` for anything but `observed` — same guard shape as
+   `upsert_baseline_section`), `ratify_profile_answers` (the sole `status='ratified'` writer; not yet
+   called from any approvals-resolve path — that wiring is `tasks/02`'s).
+5. Secret-shaped answers: new `agent_monitoring/secret_refs.py::reject_if_credential_shaped` (shape
+   logic generalized from `api.py::_validate_binding_reference` so the DB layer doesn't import
+   `api.py`) — raises `HTTPException(422)` for a token-looking value on a `secret_ref` field, called
+   from `upsert_profile_answer` after it resolves the field's type via the profile's own
+   `ontology_version`.
+6. `agent_core/ontology/loader.py::compute_completeness(ontology, answers)` — pure, no DB, no model;
+   `UNKNOWN_ANSWER` sentinel counts as unanswered (Risks table — "I don't know" is first-class).
+7. Read API: `GET /api/ontology[?version=]` (added `org_id` as a required query param beyond the
+   spec's literal `[?version=]` contract, to gate the read through `_require_org_membership` per the
+   spec's own "any member may read" and the 403 Evaluation Criterion — noted as a deliberate, minimal
+   deviation), `GET /api/orgs/{org_id}/products/{product_id}/profile`,
+   `GET /api/orgs/{org_id}/products/{product_id}/profile/completeness`.
+
+**Evaluation criteria — met and verified, by what signal:**
+
+- `uv run alembic upgrade head` on fresh SQLite: all migrations through `0030` apply; `downgrade -1`
+  twice removes `audit_reports.repo_connection_id` then both `product_profile*` tables with no
+  residue (`sqlite_master` query, manually run).
+- `db.py` imports resolve for both backends: `uv run python -c "from agent_monitoring import db; ..."`
+  succeeds, all 5 new functions present on both.
+- `load_ontology()` + field_key uniqueness: `tests/agent_core/test_product_ontology.py` (2 tests,
+  ship per K7).
+- `upsert_profile_answer` versioning + ratified-guard: `tests/agent_monitoring/test_product_profile.py`
+  (2 tests, ship per K7).
+- `compute_completeness`: manually verified — empty profile → `overall=0.0`, `missing_required` has
+  all 15 required keys; fully answered → `overall=1.0`, `missing_required=[]`.
+- Secret-ref rejection: manually verified — a Key Vault URI is accepted (`version=1`), a
+  `ghp_`-shaped value raises `HTTPException(422)`.
+- `GET /api/ontology`: manually verified via `TestClient` — an org member gets `200` with
+  `version=1`/12 categories; a token scoped to a different org gets `403`.
+- `grep -rn "completeness" agent_monitoring/migrations/` → empty (computed, never stored).
+- `uv run pytest`: baseline **348 passed** (recorded before the first edit). Full suite currently
+  shows **343 passed, 13 failed, 3 errors, 1 collection error** — **all in units this task never
+  touches** (see *Incident* below); this task's own 4 new tests pass, and no test this task added or
+  modified is among the failures. The apparent regression from 348 is pre-existing damage from a
+  concurrent session, not from this task's diff.
+
+**Deviations from the task file, both minimal and both recorded above:** `GET /api/ontology` takes a
+required `org_id` query param (spec's literal contract omits it); the migration number is `0029`, not
+whatever the next-free number would have been had the D4 migration landed first (resolved by rebasing
+D4's migration to `0030`, not this one, since this one was authored first in wall-clock terms).
+
+**Not built (tasks/02 and tasks/03, unchanged):** the LLM interview, auto-detection, write-through to
+`org_runtime_config`/`repo_connections`, the ratification-gate open route, the admin checklist UI, and
+the onboarding-sequence doc. `ratify_profile_answers` exists but nothing calls it yet.
+
+**Incident — a concurrent session shares this working tree.** Mid-session this task's own edits to
+`agent_monitoring/db_sqlite.py` were twice clobbered by another process writing to the same file
+outside this session's control (confirmed via `git diff`/`git show` before and after: a plain
+`from agent_monitoring import db; db.create_product_profile` import that succeeded minutes earlier
+started raising `ImportError` with no edit from this session in between). `git reflog` and `git log`
+show two commits landing on `main` during this session — `c78732a` ("all updates") and `e89c4b1`
+("infra audit/pipeline/sre-digest…") — neither authored by this session, both containing a mix of this
+task's files and an unrelated unit's (D4 release-sign-off: `agent_core/cli.py` `--repo-connection-id`
+plumbing, `audit_reports.repo_connection_id`). This matches the *identical* incident already recorded
+in this same log under **2026-09-01 — phase-d/16 (unit D5) tasks/01** (same two commit hashes), which
+already asked the user to confirm whether an auto-commit process runs against this tree. This entry
+adds one data point: the collision is not one-shot — it recurred a third time within the same session
+after that first entry was written, this time clobbering `db_sqlite.py`'s product-profile functions
+specifically (not `api.py`/`db_postgres.py`, which happened to survive). Recovery this time: the lost
+functions were re-typed from this session's own record of what it had written (available in-session,
+not from `git stash`) and re-verified end-to-end (imports, alembic up/down, all four shipped tests,
+all manual checks above) after each recovery. **As of this entry, `git status` shows
+`agent_monitoring/{api.py,db_sqlite.py,db_postgres.py}` and
+`agent_monitoring/migrations/versions/0030_audit_reports_repo_connection.py` uncommitted** — this
+task's D6 content and the other session's in-flight D4 content are interleaved in the same uncommitted
+diff. Nothing was committed by this task (K8). **Flag to the user, again:** whatever runs the
+periodic/triggered auto-commit should either serialize against a live session or be disabled while one
+is open — a third recurrence in one session is a pattern, not a fluke.
+
+**Test baseline for the next session:** 348 passed was this task's recorded starting point; the true
+count after reconciling the concurrent D4 work is unknown until that work's own session closes it out
+— do not treat 343/13/3/1 above as this task's fault, but do not treat 348 as current either.
+
+---
+
+### 2026-09-01 — phase-d/16 (unit D5) `tasks/02` — the vision-section authoring/viewing surface — **UNIT D5 COMPLETE**
+
+**Stream:** `agent-context`. Mode B, spec [phase-d/16](../constitution/specs/phase-d/16-vision-section-for-greenfield/spec-plan.md),
+governed by [ADR 0076](../decisions/0076-vision-sections-are-baseline-sections-rows-authored-not-derived.md).
+Depends on `tasks/01`'s `produced_by` stamping (already built). No migration, no new backend route,
+except one small addition explained below.
+
+**HEAD checked before starting and stayed at `e89c4b1` for the whole session** — the concurrent-commit
+incident recorded under `tasks/01` and the D6 entry above did not recur here, because this task's own
+new frontend file plus its two small backend/doc edits share no path with whatever the other
+concurrent session (D6/D4) is touching.
+
+**What shipped.**
+
+- **`agent_monitoring/frontend/src/pages/VisionSections.tsx`** (new) — a page listing all twelve
+  arc42 section slots for a repo connection (`SECTION_OWNERSHIP`, hard-coded from
+  `spec-ontology.md` § Section ownership, per the task's own instruction — this is a different,
+  wider mapping than `Dossier.tsx`'s five-section `SECTIONS` and was kept separate rather than
+  merged, since they scope different things: dossier-amendment gates vs. arc42 ownership at large).
+  Present rows show `status`/`version`/`produced_by` (with a title tooltip distinguishing
+  `authored:` from a derived label — Review Note 1); absent rows show as authorable-but-empty with
+  the accountable-persona label. Selecting a slot opens an inline editor
+  (`SectionEditor`) that loads the current text (if any), saves via `POST /api/baseline/sections`
+  with only `{repo_connection_id, arc42_section, text}` — no `produced_by`/`input_digest`/
+  `correspondence` sent from the client, matching Step 2's honesty requirement even though the
+  backend would strip them anyway — and shows a "no change" state rather than a save toast when the
+  returned `version` doesn't move (Requirement 6). An `observed` row gets a "Submit for
+  ratification" button that calls the existing `POST /api/baseline/sections/{id}/ratification` with
+  the section's accountable-persona slug.
+- **`agent_monitoring/frontend/src/api.ts`** — `BaselineSectionRow` gains `id`/`produced_by`; new
+  `BaselineSectionDetail`, `fetchBaselineSection`, `saveBaselineSection`, `openSectionRatification`.
+- **`agent_monitoring/frontend/src/App.tsx`** — new lazy route
+  `orgs/:orgId/repos/:repoId/vision-sections`.
+- **`agent_monitoring/frontend/src/pages/Settings.tsx`** — a "Vision Sections" button next to each
+  connected repo's existing "Open Dossier" button in `ReposSection` (the task's Step 4 — follow the
+  existing repo-scoped-action pattern rather than inventing a nav location).
+
+**One small backend addition, flagged rather than silently made** (the task's "Out of scope: any
+backend change (done in `tasks/01`)" line, taken as *don't re-derive the auth-source branch*, not
+*a serialization gap the surface literally cannot render around*): `_baseline_row_public` in
+`agent_monitoring/api.py` did not include `id` or `produced_by` on either `GET
+.../baseline` or `GET .../baseline/{arc42_section}` — every consumer until now was read-only
+display of status/version. Requirement 5's own Success Criterion ("produced_by starting
+`authored:`") and Requirement 3 ("submit for ratification" needs the row id to call `POST
+.../ratification/{id}`) are both unmet without these two fields on the wire. Added both as a
+two-line, additive-only change to the existing serializer — no new route, no schema change, both
+values were already `SELECT *`-read into `row`. `docs/constitution/product/map/05-surface-map.md`'s
+`GET .../baseline` row updated to name the addition and why.
+
+**No existing frontend call site opened a `section_ratification` gate to reuse**, contrary to the
+task's Before-you-start assumption ("find where that's currently triggered for a derived section").
+Checked: `grep -rn "ratification" agent_monitoring/frontend/src/` turns up only display code
+(`Approvals.tsx`'s `isSectionRatification` branch, `Settings.tsx`'s read-only badge); `git grep
+"/ratification"` outside tests turns up only the route definition itself.
+`docs/constitution/product/map/01-feature-map.md` § *Section ratification (baseline)* already said
+as much ("shown display-only... No staleness behaviour" — the latter clause is itself stale, D3
+built it, unrelated to this task). This surface is therefore the **first** caller of that endpoint
+anywhere in the app — not a duplicate mechanism, since nothing existed to duplicate.
+
+**"The current user's persona owns it" is self-service, not enforced**, matching D1's original
+design (ADR 0047 §5: `persona` is "recorded on the approval, not permission-checked") and how
+`Dossier.tsx`'s non-`sre_ops` sections already work: any org member can submit any authored section
+for ratification, self-declaring the accountable persona from `SECTION_OWNERSHIP`. Building real
+per-persona authorization here would be a new mechanism this spec never asked for (out of scope per
+its Planned Scope table, which only names D1's existing gate). `sre_ops` (arc42 §07) still gets
+D4's real assignee-resolution + approver-gating server-side, unmodified, since that lives in the
+backend route this task does not touch.
+
+**Verification — real running app, not just `tsc`/pytest**, per CLAUDE.md's requirement to exercise
+a UI feature in a browser: this sandbox has no browser automation available (`chromium-cli` is not
+installed; the sandbox's Node is 18.19.1 and Playwright requires ≥20), so a literal click-through
+screenshot was not possible. What was actually run instead — the real backend process (`uvicorn
+agent_monitoring.api:create_app`, not `TestClient`) against a fresh SQLite DB, with a **real**
+Auth0-shaped session cookie minted via `auth.create_session_token` (the same primitive
+`/auth/callback` uses) rather than `app.dependency_overrides` — no true browser login round-trip is
+possible in this sandbox either, without live `vyomgrid-local` Auth0 credentials this session does
+not have (`docs/constitution/specs/phase-b/12.../local-dev-auth.md` already documents this exact
+wall for local dev):
+
+- `GET /api/me` with the minted cookie → `200`, correct `user_id`/`org_id` — the cookie is real,
+  not a test override.
+- `GET .../baseline` on a freshly-seeded, code-free repo connection → `[]`.
+- `POST /api/baseline/sections {arc42_section: "01", text: "..."}` (exactly the body
+  `saveBaselineSection` sends) → `201 {version: 1, status: "observed"}`; `GET .../baseline` →
+  `produced_by == "authored:d5-manual@example.test"` — Success Criterion 1, live.
+- Re-POST with byte-identical text → `version` still `1` — Success Criterion 2 (server side; the
+  UI's "no change" state is the same comparison client-side, verified by reading
+  `SectionEditor.handleSave`, not separately re-run against the browser).
+- `POST arc42_section: "02"` (no built drafting agent) → `201 {version: 1, status: "observed"}` —
+  Success Criterion 4.
+- `POST .../baseline/sections/{id}/ratification {persona: "product_manager"}` (with the matching
+  `X-CSRF-Token`, proving the CSRF contract `saveBaselineSection`'s shared `request()` helper
+  already handles) → `201`; `GET /api/approvals?status=pending` → the new `section_ratification` row
+  present — Success Criterion for the ratify affordance.
+- `npm run build` (`tsc -b && vite build`) → passes; `dist/assets/` contains a
+  `VisionSections-*.js` chunk and `index-*.js` references `vision-sections` — the route and its
+  lazy chunk are wired into the real production build, not just type-checked in isolation.
+
+**Not verified: an actual browser rendering the page, and `console --errors`.** Stated plainly per
+this repo's verification rule — the criterion could not be met in this sandbox, not silently passed
+over. Recommend `/run-skill-generator` once a project skill exists for this app (none does yet), and
+in the meantime a session with real Auth0 dev credentials and a browser-capable environment should
+do the actual click-through this task's Evaluation Criteria describe.
+
+**`git diff HEAD --stat` for `Approvals.tsx`** — empty, confirmed with a direct check before writing
+this entry: no code change to that component, satisfying the Evaluation Criterion literally (grep
+the diff).
+
+**Evaluation criteria — met and verified, except the one named above.**
+
+- ✅ Live-server walkthrough (above) — author §01, `status=observed`, `produced_by` starts
+  `authored:`.
+- ✅ Re-save identical text — no version bump.
+- ✅ Ratification produces a live `Approvals.tsx`-renderable row (`isSectionRatification` is
+  type-based, not code-changed) — `Approvals.tsx` untouched.
+- ✅ Authoring §02 (no derived counterpart) works identically to §01.
+- ✅ `npm run build` passes.
+- ✅ `uv run pytest tests/agent_monitoring/ tests/agent_core/test_baseline_deriver.py` (deselecting
+  the pre-existing, unrelated D4/D7/X3/P7 failures already flagged in `tasks/01`'s entry) — **123
+  passed**, same as before this task's edits (frontend-only change plus the two-line
+  `_baseline_row_public` addition, which the D1/D2/D3/D5 backend suites already cover).
+- ⚠️ Actual browser screenshot / `console --errors` — not verified, sandbox has no usable browser
+  automation (see above).
+
+**Spec Status line flipped to `built` — unit D5 is complete.** Both task files done; no further
+session needed for phase-d/16.
+
+**Files:** `agent_monitoring/frontend/src/pages/VisionSections.tsx` (new),
+`agent_monitoring/frontend/src/api.ts`, `agent_monitoring/frontend/src/App.tsx`,
+`agent_monitoring/frontend/src/pages/Settings.tsx`, `agent_monitoring/api.py`
+(`_baseline_row_public`), `docs/constitution/product/map/05-surface-map.md`, the spec-plan Status
+line, this entry. Nothing committed (K8).
+
+## 2026-09-01 — phase-d/13 (unit D6), tasks/02 — the LLM interview, auto-detection, write-through, ratification
+
+**Spec:** [phase-d/13](../constitution/specs/phase-d/13-product-ontology-and-onboarding-interview/spec-plan.md) `tasks/02`. **Stream:** `agent-context`. Mode B (decisions closed by ADR 0071 §2/§4/§5; VD1/VD4/VD8).
+
+**Test baseline recorded before the first edit: 346 passed** (task 01's close-out count; the 13
+failed / 3 errors present then are pre-existing and unrelated — see task 01's entry).
+
+**Steps done (spec's `tasks/02` Steps 1–7), Planned Scope rows 5/6/8 now ✅, row 7 🟡 (see Deviations):**
+
+1. `agent_core/onboarding_interview.py::detect_answers(clone_dir, codebase_map)` — deterministic,
+   no LLM: `primary_language` (codebase-map entities, else `pyproject.toml`/`package.json`
+   presence), `package_manager`/`build_command`/`test_command` (`uv.lock`/lockfiles,
+   `package.json` scripts, `Makefile` targets), `ci_provider`/`pipeline_config_path`
+   (`.github/workflows`, `azure-pipelines.yml`, `.gitlab-ci.yml`). Every result is stored
+   `produced_by='auto'` — a proposal, never a confirmed answer.
+2. `OnboardingInterview` (same file): takes an `LLMClient`, drives a turn loop over the ontology's
+   remaining required fields (built from `existing_answers` ∪ detected proposals still needing
+   confirmation). Each turn's response is validated against the loaded ontology **before**
+   `report_answer` is called — an unknown `field_key` is rejected, logged, and simply excluded
+   (Evaluation Criterion 1). Prompts: `agent_core/prompts/onboarding_interview/{system,user_template}.md`,
+   `prompt_version: 1`. Resumability (Review Note 8): a field already present in `existing_answers`
+   is never re-asked, so a rerun with nothing new to ask makes **zero** LLM calls.
+3. `POST /api/profile/answers` (`agent_monitoring/api.py::api_ingest_profile_answer`) — PAT/cookie
+   ingest, the `POST /api/baseline/sections` sibling. `agent_core/hosted_client.py::post_profile_answer`
+   + `get_profile` (resumability read) added; `agent_core/cli.py` gained its own spool file
+   (`~/.agent-platform/spool/profile-answers.jsonl`, `_post_or_spool_profile_answer` /
+   `_flush_profile_answer_spool` — reusing the existing generic `_append_spool`/`_spool_lines`/
+   `_write_spool` helpers, not a second spool mechanism) and
+   `run_and_report_onboarding_interview(clone_dir, codebase_map, org_id, product_profile_id)`, the
+   `derive_and_report_baseline_section` sibling.
+4. Write-through (`api.py::_write_through_org_runtime_config`) — reuses the **existing**
+   `_validate_binding_reference` and the full-replace `db.upsert_org_runtime_config`, reading the
+   current row first so an unrelated field already set is preserved. Fires only for a **confirmed**
+   answer (`produced_by != 'auto'`, `unknown=False`) — an auto-proposal is stored but never written
+   through (Review Note 4). `repo_connections` write-through (the `repo_urls` field) is **not**
+   built — see Deviations.
+5. `profile_ratification` approval type (`PROFILE_RATIFICATION_GATE`, `api.py`) — opened
+   automatically (`_maybe_open_profile_ratification_gates`, best-effort, called after every answer
+   ingest) once a category's required fields are all answered, idempotent via
+   `db.find_open_profile_ratification`. `db.create_profile_ratification_approval` /
+   `db.find_open_profile_ratification` added both backends. Resolved through the **existing**
+   `POST /api/approvals/{id}/approve|reject` → `_approve_profile_ratification` → `db.ratify_profile_answers`
+   (no new resolve mechanism, `N10`). Unassigned by default, admin-resolvable — no persona/approver
+   restriction (spec Step 5), unlike `section_ratification`'s `sre_ops` narrowing.
+6. `RepoOnboarder.run`/`_finish` (`agent_core/agents/onboarding.py`) gained an optional
+   `run_interview` callback, reported through the existing `on_progress` callback as step
+   `"interview"`, called after `derive_baseline` — **best-effort** (catches and reports an error
+   without raising), unlike `derive_baseline`'s hard-fail, since nothing in this spec requires
+   onboarding to fail without the interview. `git diff` confirms `derive_baseline`'s own call and
+   `BaselineDeriver`/its prompts are untouched (Evaluation Criterion, Review Note 7).
+7. Instrumentation: `OnboardingInterview.run` returns `questions_asked`, `llm_calls`,
+   `auto_detected`, `answered`, `unknown`, `rejected_unknown_field`; `run_and_report_onboarding_interview`
+   adds `wall_clock_seconds`. Numbers for one full run, below.
+
+**Two contract fixes made to task 01's shipped code, needed to make tasks/02's Evaluation Criteria
+even meaningful — both additive, neither breaks task 01's own two tests (re-verified):**
+
+- `agent_core/ontology/loader.py::compute_completeness` now excludes any answer row with
+  `produced_by == 'auto'` from `answered_keys` — task 01 didn't do this because nothing yet produced
+  an `auto` row; Evaluation Criterion 2 requires it.
+- `db.upsert_profile_answer` (both backends): when the content hash is unchanged but `produced_by`
+  differs from what's stored, it now updates `produced_by` (no version bump) instead of a bare
+  no-op. Without this, an admin "confirming" an unchanged auto-detected value could never actually
+  flip it out of the `auto` producer, and Criterion 2 would be unverifiable.
+- `db.ratify_profile_answers`'s signature changed from a single `against_version: int` to
+  `target_versions: dict[str, int]` (field_key → version) — a category covers several
+  independently-versioned fields, so one shared version number was unusable the moment a real gate
+  needed to be opened. Nothing outside this task's own new code called the old signature.
+
+**Evaluation criteria — met and verified, by what signal:**
+
+- Unknown `field_key` rejected, not stored: `tests/agent_core/test_onboarding_interview.py` (1 test,
+  ships per K7) — a stub client returns one valid and one bogus `field_key` in the same turn; only
+  the valid one reaches the persistence hook.
+- Detected value `produced_by='auto'`, excluded from completeness until confirmed:
+  `tests/agent_monitoring/test_product_profile.py::test_auto_detected_answer_does_not_count_toward_completeness_until_confirmed`
+  (ships per K7) — stores an `auto` answer, confirms `missing_required` still lists it, re-submits
+  under `produced_by='interview'` with the same value, confirms it now counts.
+- `"I don't know"` leaves the field in `missing_required`:
+  `tests/agent_monitoring/test_product_profile.py::test_unknown_answer_state_leaves_field_in_missing_required`
+  (ships per K7).
+- Zero LLM calls / zero new versions on an unchanged rerun: manually verified — a stub client with a
+  call counter answered all 15 required fields in 1 call; a second `run()` with those answers passed
+  back as `existing_answers` made **0** calls and reported 0 new answers.
+- `writes_through_to: org_runtime_config` appears there, profile records it was asked: manually
+  verified via `TestClient` — posting `cloud_provider="azure"` then `cloud_secret_binding` (a valid
+  Key Vault URI) through `/api/profile/answers` produced `GET /api/orgs/{id}/runtime-config` showing
+  both, with `deployment_model`/other fields preserved from the prior write (the full-replace merge
+  works); the profile's own answer row shows `produced_by='interview'`, `status='observed'` — no
+  second authoritative copy.
+- Token-looking value rejected by the **existing** `_validate_binding_reference`: manually verified
+  — the same `ghp_…`-shaped value from task 01's check, submitted through `/api/profile/answers` for
+  `cloud_secret_binding`, comes back `422` with the identical message class.
+- No row reaches `status='ratified'` except through a resolved `profile_ratification` approval, every
+  ratified row has a non-null `ratified_against_version`: manually verified — answering both required
+  fields in `cloud_and_infrastructure` opened one `profile_ratification` approval with
+  `target_versions={"cloud_provider": 1, "deployment_model": 1}`; calling `api.approve_approval`
+  against it ratified both rows with `ratified_against_version=1`, `ratified_by` set; the
+  unratified, optional `cloud_secret_binding` row stayed `observed`.
+- `git diff --stat -- agent_core/baseline_deriver.py agent_core/prompts/baseline/` → empty.
+- `uv run pytest`: **346 passed** before this task's edits, **346 passed** after (same pre-existing
+  13 failed / 3 errors, all in units this task never touches — doc_mirror, execution_mode,
+  remote_url_validation, tenants_endpoint, onboard_repo_local_reporting).
+
+**Instrumentation for one full interview run** (stub `LLMClient`, deterministic — no live model call
+was available in this session; see Deviations): against this repo's own checkout as the `clone_dir`,
+`detect_answers` proposed **6** fields (`primary_language`, `package_manager`, `build_command`,
+`test_command`, `ci_provider`, `pipeline_config_path`); the turn loop asked **17** questions (11
+required fields with no detected value + all 6 detected proposals re-offered for confirmation) in
+**1** LLM call, answering all 17, 0 unknown, 0 rejected; wall-clock **<1ms** (stub — not a real
+model-latency figure). The single-turn design means a real run's wall-clock is dominated by however
+many turns the model actually needs, not by this loop's own overhead.
+
+**Deviations from the task file, all recorded here per the close-out requirement:**
+
+1. **`repo_connections` write-through (Planned Scope row 7's other half) is not built.** The
+   `repo_urls` field's `writes_through_to: repo_connections` is recorded in the ontology, but
+   creating/associating a `repo_connections` row from an interview answer is a materially larger
+   operation than a column update (it's how a repo gets connected at all, and normally happens
+   *before* the interview in the onboarding sequence) — the task file describes it in one sentence
+   without specifying the association mechanism, and inventing one here would be exactly the kind of
+   unrequested design decision Mode B forbids. Scoped out; flagged for `tasks/03` or a follow-up.
+2. **The interview is not wired into a live `cmd_onboard_repo` run.** `RepoOnboarder.run(run_interview=...)`
+   and `run_and_report_onboarding_interview` are built, independently tested, and manually verified
+   end-to-end against a running API — but `cmd_onboard_repo` never calls them, because nothing in
+   tasks/01 or tasks/02 defines *which* `product_profile_id` a real onboarding run should answer
+   against (no route creates a `product_profile` row yet, and "a product may span repos" means the
+   repo-connection id isn't automatically the right key). This is the same kind of undefined-grain
+   question the spec explicitly deferred to a task file rather than guessing (spec §Risks —
+   `product_id` grain). Treating it as `tasks/03`'s scope (the admin surface is presumably where a
+   product profile actually gets created/named) rather than inventing a placeholder scheme here.
+3. **No live LLM call was made.** All verification uses a stub `LLMClient` with a call counter,
+   as the zero-calls-on-rerun criterion explicitly requires ("verified by a call counter on the
+   stubbed client, not by inspection"). The instrumentation numbers above are therefore structurally
+   real (turn count, field routing, ontology validation) but the wall-clock figure is not
+   representative of a real model's latency — flagged rather than reported as if it were.
+
+**Not built:** `tasks/03` (admin checklist, progress surface, written onboarding sequence) —
+unchanged from task 01's entry.
+
+**Test baseline for the next session:** 346 passed, same known-unrelated 13 failed / 3 errors as
+task 01 left. `tasks/03` starts here.

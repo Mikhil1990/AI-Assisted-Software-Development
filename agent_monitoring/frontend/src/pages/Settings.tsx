@@ -527,6 +527,12 @@ function ReposSection() {
                       <button className="btn btn-sm" disabled={dossierBusy === r.id} onClick={() => handleOpenDossier(r.id)}>
                         {dossierBusy === r.id ? "Opening…" : "Open Dossier"}
                       </button>
+                      <button
+                        className="btn btn-sm"
+                        onClick={() => navigate(`/orgs/${identity.org_id}/repos/${r.id}/vision-sections`)}
+                      >
+                        Vision Sections
+                      </button>
                       {isAdmin && (
                         <button className="btn btn-sm btn-danger" disabled={busy} onClick={() => handleDisconnect(r.id)}>
                           Disconnect
