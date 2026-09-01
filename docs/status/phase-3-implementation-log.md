@@ -5,12 +5,13 @@
 
 ### Entry index — newest first
 
-2 entries, 172 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+3 entries, 251 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-08-24 | [phase-3/05 (Policy Guardrail Flow): Task 02 implemented — spec complete](#2026-08-24-phase-305-policy-guardrail-flow-task-02-implemented-spec-complete) | 103–187 |
-| 2026-08-24 | [phase-3/05 (Policy Guardrail Flow): Mode A decisions closed, Task 01 implemented](#2026-08-24-phase-305-policy-guardrail-flow-mode-a-decisions-closed-task-01-implemented) | 22–102 |
+| 2026-09-01 | [phase-3/06 (Observability connector family / unit A6): tasks/01 reconciled, tasks/02 implemented](#2026-09-01-phase-306-observability-connector-family-unit-a6-tasks01-reconciled-tasks02-implemented) | 192–267 |
+| 2026-08-24 | [phase-3/05 (Policy Guardrail Flow): Task 02 implemented — spec complete](#2026-08-24-phase-305-policy-guardrail-flow-task-02-implemented-spec-complete) | 104–191 |
+| 2026-08-24 | [phase-3/05 (Policy Guardrail Flow): Mode A decisions closed, Task 01 implemented](#2026-08-24-phase-305-policy-guardrail-flow-mode-a-decisions-closed-task-01-implemented) | 23–103 |
 
 <!-- END GENERATED: log-index -->
 
@@ -185,3 +186,82 @@ both tasks done, all Success Criteria met and verified.
 
 **Next session:** no open task remains in phase-3/05. The next phase-3 spec work (if any) starts
 fresh — check `docs/constitution/specs/phase-3/` for what's scheduled next.
+
+---
+
+## 2026-09-01 — phase-3/06 (Observability connector family / unit A6): tasks/01 reconciled, tasks/02 implemented
+
+**Spec:** [06 — The observability connector family](../constitution/specs/phase-3/06-observability-connector-family/spec-plan.md)
+· **Mode B** · stream `agent-context` · governing [ADR 0068](../decisions/0068-observability-is-a-connector-family-push-triggered-and-pull-enriched.md) / [ADR 0072](../decisions/0072-a6-ships-no-inbound-receiver-the-first-alert-route-is-a2.md).
+
+### Starting state
+
+`tasks/01`'s artifacts were **already committed** in the grab-bag commit `c78732a "all updates"`
+(2026-09-01 03:18) by a prior session, with no implementation-log entry and the spec Status line
+still reading `not-built`. Verified them against `tasks/01`'s Evaluation Criteria before doing
+anything else:
+
+- `agent_core/integrations/observability/{__init__.py,base.py,azure_monitor.py}`,
+  `tests/agent_core/test_observability_readonly.py`,
+  `tests/fixtures/observability/azure/sample_query_result.json`, `azure-observability` extra in
+  `pyproject.toml`, `AzureEnvironment.log_analytics_workspace_id` in `agent_core/models/tenant.py`
+  — all present and tracked.
+- `to_postmortem_dict()` returns exactly `{title, date, severity, summary, body, files}`, no
+  `commit` key (`test_to_postmortem_dict_has_no_commit_key`).
+- `query_observability("nope", ...)` raises `ValueError` naming all four providers.
+- `import agent_core.integrations.observability` succeeds with no Azure SDK installed.
+- `tests/agent_core/test_observability_readonly.py`: **6 passed**.
+
+Test baseline this session: **364 passed** (`uv run pytest`) — above the spec's recorded 341
+(2026-09-01 after X3); other concurrent sessions have added tests since. Stated before starting.
+
+### tasks/02 (CloudWatch adapter) — Steps 1–6, all done
+
+- **Step 1–2** — `agent_core/integrations/observability/cloudwatch.py`: `query_cloudwatch(alert_ref,
+  resolver=None, tenant_env=None)` issues **one** bounded `client.filter_log_events(logGroupName=
+  alert_ref, limit=100)` read. `filter_log_events` chosen over Logs Insights' `start_query` /
+  `get_query_results` pair because `start_` is a mutation-verb shape the read-only grep test
+  rejects — noted in the module docstring. Credentials via `SecretResolver`
+  (`aws-region`/`aws-access-key-id`/`aws-secret-access-key`/`aws-session-token`), exactly as
+  `aws_resource_query.py` resolves them; named `ValueError` on missing creds, `ImportError` naming
+  `uv sync --extra aws-observability`. `boto3` lazy-imported inside the function.
+- **Step 3** — split into pure `_map_response(raw) -> ObservabilitySignal` (maps
+  `{"events": [{timestamp, message, logStreamName, eventId}, …]}` → `ErrorEvent` list + top-event
+  `ObservabilitySignal`, `source_provider="aws"`) and the thin `boto3`-calling function that
+  builds `raw`. Fixture `tests/fixtures/observability/aws/sample_query_result.json` (a realistic
+  two-event payment-timeout `filter_log_events` response).
+- **Step 4** — `"aws"` branch wired into `query_observability` dispatch in `base.py` (was the
+  shared `ValueError`).
+- **Step 5** — `test_observability_readonly.py` adapter list now `[azure_monitor.py,
+  cloudwatch.py]`; added `test_cloudwatch_map_response_against_fixture` and
+  `test_query_observability_aws_dispatch_no_network` (monkeypatched, no network).
+- **Step 6** — `aws-observability` extra (`boto3>=1.34.0`) added to `pyproject.toml`.
+
+### Evaluation criteria — all met and verified
+
+| Criterion | Signal |
+|---|---|
+| `query_observability("aws", <ref>)` against the fixture returns `ObservabilitySignal`, no network | `test_query_observability_aws_dispatch_no_network` passes |
+| `import agent_core.integrations.observability` with `boto3` absent | `python -c "import boto3"` → `ModuleNotFoundError`; `import agent_core.integrations.observability` → OK |
+| read-only test parametrizes `[azure_monitor.py, cloudwatch.py]`, catches a mutation verb | injected `client.create_export_task(...)` into `cloudwatch.py` → `test_adapter_module_references_no_mutation_verb[cloudwatch.py]` failed; removed it |
+| Azure branch + its fixture test unchanged and passing | `test_azure_map_response_against_fixture`, `test_query_observability_azure_dispatch_no_network` pass |
+| no new `TenantEnvironment` field | `git diff --stat agent_core/models/tenant.py` → empty |
+| `uv run pytest` ≥ baseline | **367 passed** (364 + 3 new tests) |
+
+Nothing left unverified for tasks/02.
+
+### Files touched
+
+`agent_core/integrations/observability/cloudwatch.py` (new),
+`agent_core/integrations/observability/base.py` (`aws` dispatch branch),
+`tests/agent_core/test_observability_readonly.py` (cloudwatch parametrize + 2 tests),
+`tests/fixtures/observability/aws/sample_query_result.json` (new), `pyproject.toml`
+(`aws-observability` extra), `docs/constitution/product/map/02-module-graph.md` (new
+`observability/` row), spec-plan Status line + Planned Scope rows 1–4/7/8.
+
+### Next session
+
+`tasks/03` — GCP Error Reporting + Cloud Logging adapter (`gcp_errors.py`, `gcp-observability`
+extra, `gcp` dispatch branch, `tests/fixtures/observability/gcp/`, extend the read-only test).
+Nothing to settle first — VD1–VD4 cover it. Baseline **367 passed**. Nothing committed this
+session (K8).

@@ -14,11 +14,16 @@ route — customer-driven, does not gate this spec) · [phase-3/04](../04-fronte
 **Governing ADRs:** [ADR 0068](../../../../decisions/0068-observability-is-a-connector-family-push-triggered-and-pull-enriched.md)
 (the family shape — read in full before this spec) · [ADR 0072](../../../../decisions/0072-a6-ships-no-inbound-receiver-the-first-alert-route-is-a2.md)
 (A6 ships no receiver)
-**Status:** `not-built` · decisions closed 2026-09-01 · unit A6 · stream `agent-context` ·
+**Status:** `partial` · 2026-09-01 · unit A6 · tests 367 · stream `agent-context` ·
 [ADR 0068](../../../../decisions/0068-observability-is-a-connector-family-push-triggered-and-pull-enriched.md),
 [ADR 0072](../../../../decisions/0072-a6-ships-no-inbound-receiver-the-first-alert-route-is-a2.md).
-Four task files written, build in order `01` → `02` → `03` → `04`; ready to schedule. No code
-written yet.
+`tasks/01` (`base.py` three types + `to_postmortem_dict`, frozen `query_observability` dispatch,
+Azure Monitor / App Insights KQL adapter, read-only grep test, `azure-observability` extra,
+`AzureEnvironment.log_analytics_workspace_id`) **built** — landed in commit `c78732a`, verified
+2026-09-01. `tasks/02` (CloudWatch `filter_log_events` adapter, `aws` dispatch branch,
+`aws-observability` extra, fixture + read-only-test extension) **built and verified 2026-09-01**.
+`tasks/03` (GCP Error Reporting + Cloud Logging) and `tasks/04` (Supabase + family-wide
+finalization) not started. Build order `03` → `04`.
 
 ---
 
@@ -72,14 +77,14 @@ breakdown; no code before this session.
 
 | # | Requirement | Status | Notes |
 |---|---|---|---|
-| 1 | `base.py`: three normalized types (`ErrorEvent`, `LogWindow`, `ObservabilitySignal`) | ❌ Not built | `tasks/01`. See *Verified Decisions* VD1. |
-| 2 | Frozen dispatch `query_observability(provider, ...)` | ❌ Not built | `tasks/01`, mirrors `cloud_query.query_live_resources` |
-| 3 | Azure Monitor / Application Insights adapter (KQL) | ❌ Not built | `tasks/01` |
-| 4 | CloudWatch adapter (Logs Insights + Metrics) | ❌ Not built | `tasks/02` |
+| 1 | `base.py`: three normalized types (`ErrorEvent`, `LogWindow`, `ObservabilitySignal`) | ✅ Built | `tasks/01` (commit `c78732a`). See *Verified Decisions* VD1. |
+| 2 | Frozen dispatch `query_observability(provider, ...)` | ✅ Built | `tasks/01`; `azure`+`aws` branches live, `gcp`/`supabase` still `ValueError` |
+| 3 | Azure Monitor / Application Insights adapter (KQL) | ✅ Built | `tasks/01` — `query_workspace` over Log Analytics |
+| 4 | CloudWatch adapter (Logs Insights + Metrics) | ✅ Built | `tasks/02` — `filter_log_events` (Logs path; `start_query` avoided for the read-only grep) |
 | 5 | GCP Error Reporting + Cloud Logging adapter | ❌ Not built | `tasks/03` |
 | 6 | Supabase logs/errors adapter | ❌ Not built | `tasks/04` |
-| 7 | One consolidated read-only grep test over the whole family | ❌ Not built | Extended incrementally `tasks/01`–`03`, finalized `tasks/04` |
-| 8 | Recorded raw-response fixtures + a pure mapper function per adapter | ❌ Not built | Every task; see VD3 |
+| 7 | One consolidated read-only grep test over the whole family | 🟡 Partial | `tests/agent_core/test_observability_readonly.py` parametrizes `[azure_monitor.py, cloudwatch.py]`; extended `tasks/03`, finalized `tasks/04` |
+| 8 | Recorded raw-response fixtures + a pure mapper function per adapter | 🟡 Partial | `azure/` + `aws/` fixtures + `_map_response` done; `gcp`/`supabase` in `tasks/03`–`04`. See VD3 |
 | 9 | Inbound receiver of any kind | — | **Explicitly out of scope** — [ADR 0072](../../../../decisions/0072-a6-ships-no-inbound-receiver-the-first-alert-route-is-a2.md) |
 
 ## Existing System Fit

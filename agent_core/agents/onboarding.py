@@ -15,6 +15,78 @@ logger = logging.getLogger(__name__)
 
 ProgressCallback = Callable[[str, str, Dict[str, Any]], None]
 
+# Documentation mirror discovery (unit D7, ADR 0075). The walk stays strictly inside the
+# recognized documentation roots (`docs_bridge.DEFAULT_DOC_ROOTS`) plus a small, named set
+# of top-level files — never an arbitrary source file, which is the exact custody boundary
+# ADR 0075 drew. Filtered by an extension allowlist (a binary file dropped under `docs/`
+# must not be read as text) and a per-file size ceiling (one oversized generated file is
+# skipped, the batch still ships).
+DOC_MIRROR_EXTENSIONS = (".md", ".mdx", ".txt", ".rst")
+DOC_MIRROR_MAX_FILE_BYTES = 1_048_576  # 1 MiB
+DOC_MIRROR_TOPLEVEL_PREFIXES = ("readme", "contributing", "changelog")
+
+
+def discover_doc_mirror_files(clone_dir: Path) -> Tuple[list, Dict[str, Any]]:
+    """Walk the recognized documentation roots of an already-materialized clone/checkout
+    and return the verbatim text of every qualifying file, for the documentation mirror
+    (unit D7, ADR 0075). Runs on the same tree `_build_docs_bridge` already reads, before
+    it is deleted — it needs no LLM credentials, so it is safe inside the sandboxed span.
+
+    Scope: `docs_bridge.DEFAULT_DOC_ROOTS` (recursively, minus `EXCLUDED_DOC_DIRS`) plus
+    top-level README*/CONTRIBUTING*/CHANGELOG* files. Extension allowlist
+    (`DOC_MIRROR_EXTENSIONS`); a file over `DOC_MIRROR_MAX_FILE_BYTES` or one that is not
+    valid UTF-8 is skipped, not read.
+
+    Returns `([{"path": <repo-relative posix>, "text": <verbatim>}, ...], stats)`.
+    """
+    from agent_core.context import docs_bridge
+
+    seen: Dict[str, Path] = {}
+    for root_name in docs_bridge.DEFAULT_DOC_ROOTS:
+        root_dir = clone_dir / root_name
+        if not root_dir.is_dir():
+            continue
+        for path in root_dir.rglob("*"):
+            if not path.is_file():
+                continue
+            rel_to_root = path.relative_to(root_dir)
+            if any(part in docs_bridge.EXCLUDED_DOC_DIRS for part in rel_to_root.parts):
+                continue
+            if path.suffix.lower() not in DOC_MIRROR_EXTENSIONS:
+                continue
+            seen.setdefault(path.relative_to(clone_dir).as_posix(), path)
+
+    for path in clone_dir.glob("*"):
+        if not path.is_file():
+            continue
+        if path.suffix.lower() not in DOC_MIRROR_EXTENSIONS:
+            continue
+        if not path.name.lower().startswith(DOC_MIRROR_TOPLEVEL_PREFIXES):
+            continue
+        seen.setdefault(path.name, path)
+
+    files: list = []
+    skipped_oversize = 0
+    skipped_unreadable = 0
+    for rel in sorted(seen):
+        path = seen[rel]
+        try:
+            if path.stat().st_size > DOC_MIRROR_MAX_FILE_BYTES:
+                skipped_oversize += 1
+                continue
+            text = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            skipped_unreadable += 1
+            continue
+        files.append({"path": rel, "text": text})
+
+    stats = {
+        "files": len(files),
+        "skipped_oversize": skipped_oversize,
+        "skipped_unreadable": skipped_unreadable,
+    }
+    return files, stats
+
 
 class RepoOnboarderError(RuntimeError):
     pass
@@ -40,6 +112,7 @@ class RepoOnboarder:
         on_progress: Optional[ProgressCallback] = None,
         derive_baseline: Optional[Callable[[Path, Dict[str, Any]], Dict[str, Any]]] = None,
         run_interview: Optional[Callable[[Path, Dict[str, Any]], Dict[str, Any]]] = None,
+        report_docs_mirror: Optional[Callable[[Path, Dict[str, Any]], Dict[str, Any]]] = None,
         credential: Optional[Tuple[str, str]] = None,
         repo_path: Optional[str] = None,
     ) -> Dict[str, Any]:
@@ -86,6 +159,7 @@ class RepoOnboarder:
                 on_progress=on_progress,
                 derive_baseline=derive_baseline,
                 run_interview=run_interview,
+                report_docs_mirror=report_docs_mirror,
             )
         finally:
             if not local_checkout:
@@ -174,6 +248,7 @@ class RepoOnboarder:
         on_progress: Optional[ProgressCallback] = None,
         derive_baseline: Optional[Callable[[Path, Dict[str, Any]], Dict[str, Any]]] = None,
         run_interview: Optional[Callable[[Path, Dict[str, Any]], Dict[str, Any]]] = None,
+        report_docs_mirror: Optional[Callable[[Path, Dict[str, Any]], Dict[str, Any]]] = None,
     ) -> Dict[str, Any]:
         """Baseline derivation (needs LLM credentials, unit D1 / ADR 0048 — never
         sandboxed) plus assembling `run()`'s return shape, given an already-`materialize`d
@@ -199,6 +274,15 @@ class RepoOnboarder:
                 notify("interview", "done", interview_detail)
             except Exception as exc:  # noqa: BLE001 - best-effort, never fails onboarding
                 notify("interview", "error", {"error": redact_git_output(str(exc))})
+        if report_docs_mirror is not None:
+            # Unit D7 (tasks/02, ADR 0075): best-effort like the interview — discovery
+            # needs no LLM credentials, and transport is fail-open-spooled, so a failure
+            # here must never fail an onboard.
+            try:
+                mirror_detail = report_docs_mirror(clone_dir, map_data)
+                notify("mirror_docs", "done", mirror_detail)
+            except Exception as exc:  # noqa: BLE001 - best-effort, never fails onboarding
+                notify("mirror_docs", "error", {"error": redact_git_output(str(exc))})
         return {
             "repo_url": materialized["repo_url"] or str(clone_dir),
             "scan_root": materialized["scan_root"],

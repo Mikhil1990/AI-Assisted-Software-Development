@@ -5,49 +5,50 @@
 
 ### Entry index — newest first
 
-39 entries, 3808 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+40 entries, 3892 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-01 | [phase-d/13 (unit D6), tasks/02 — the LLM interview, auto-detection, write-through, ratification](#2026-09-01-phase-d13-unit-d6-tasks02-the-llm-interview-auto-detection-write-through-ratification) | 3719–3860 |
-| 2026-09-01 | [phase-d/16 (unit D5) `tasks/02` — the vision-section authoring/viewing surface — **UNIT D5 COMPL](#2026-09-01-phase-d16-unit-d5-tasks02-the-vision-section-authoringviewing-surface-unit-d5-complete) | 3586–3718 |
-| 2026-09-01 | [phase-d/13 (unit D6), tasks/01 — the ontology artifact, `product_profile` store, deterministic c](#2026-09-01-phase-d13-unit-d6-tasks01-the-ontology-artifact-productprofile-store-deterministic-completeness) | 3483–3585 |
-| 2026-09-01 | [phase-d/14 (unit D4), tasks/01 — §07 baseline path, sre_ops approver gate, §11 evidence attach —](#2026-09-01-phase-d14-unit-d4-tasks01-07-baseline-path-sreops-approver-gate-11-evidence-attach-spec-complete) | 3370–3482 |
-| 2026-09-01 | [phase-d/16 (unit D5) `tasks/01` — server-side `produced_by` stamping for a cookie-authenticated](#2026-09-01-phase-d16-unit-d5-tasks01-server-side-producedby-stamping-for-a-cookie-authenticated-write) | 3273–3369 |
-| 2026-09-01 | [phase-d/15 (unit D7), Mode A + Mode B tasks/01 — the documentation mirror storage/transport half](#2026-09-01-phase-d15-unit-d7-mode-a-mode-b-tasks01-the-documentation-mirror-storagetransport-half) | 3172–3272 |
-| 2026-08-30 | [phase-d/12 (unit D3), tasks/01 (staleness propagation) — spec complete; the D1+D2→D3 chain is cl](#2026-08-30-phase-d12-unit-d3-tasks01-staleness-propagation-spec-complete-the-d1d2d3-chain-is-closed) | 3088–3171 |
-| 2026-08-30 | [phase-d/11 (unit D2), tasks/01 (correspondence edges) — spec complete](#2026-08-30-phase-d11-unit-d2-tasks01-correspondence-edges-spec-complete) | 3001–3087 |
-| 2026-08-30 | [phase-d/09 (unit P5), tasks/03 (dossier-bound session trigger + two-stage digest) — spec complet](#2026-08-30-phase-d09-unit-p5-tasks03-dossier-bound-session-trigger-two-stage-digest-spec-complete) | 2882–3000 |
-| 2026-08-29 | [phase-d/10 (unit D1), tasks/02 (11/10 derivation, section_ratification gate + guard, read API, S](#2026-08-29-phase-d10-unit-d1-tasks02-1110-derivation-sectionratification-gate-guard-read-api-spa-d1-complete) | 2781–2881 |
-| 2026-08-29 | [phase-d/10 (unit D1), tasks/01 step 6a (onboarding derives 01/03/12)](#2026-08-29-phase-d10-unit-d1-tasks01-step-6a-onboarding-derives-010312) | 2701–2780 |
-| 2026-08-29 | [phase-d/10 (unit D1), tasks/03 (the BaselineDeriver + the input-gate)](#2026-08-29-phase-d10-unit-d1-tasks03-the-baselinederiver-the-input-gate) | 2620–2700 |
-| 2026-08-29 | [phase-d/10 (unit D1), tasks/01 steps 1–5 (schema, hash helper, store, ingest, CLI)](#2026-08-29-phase-d10-unit-d1-tasks01-steps-1-5-schema-hash-helper-store-ingest-cli) | 2533–2619 |
-| 2026-08-26 | [phase-d/05's four live-browser criteria — verified with bootstrapped Playwright ()](#phase-d05s-four-live-browser-criteria-verified-with-bootstrapped-playwright-2026-08-26) | 2455–2532 |
-| 2026-08-26 | [`agent-cli serve` init_db race fixed — code-lane session, not a spec task ()](#agent-cli-serve-initdb-race-fixed-code-lane-session-not-a-spec-task-2026-08-26) | 2399–2454 |
-| 2026-08-24 | [phase-d/05, tasks/02 session 2b (row controls, persisted view state, command palette)](#2026-08-24-phase-d05-tasks02-session-2b-row-controls-persisted-view-state-command-palette) | 2303–2398 |
-| 2026-08-24 | [Phase D spec 05 — `tasks/02` Session 2a implemented ()](#phase-d-spec-05-tasks02-session-2a-implemented-2026-08-24) | 2195–2302 |
-| 2026-08-24 | [Phase D spec 05 — `tasks/02` written ()](#phase-d-spec-05-tasks02-written-2026-08-24) | 2164–2194 |
-| 2026-08-24 | [Phase D spec 05 decisions closed and task 01 implemented ()](#phase-d-spec-05-decisions-closed-and-task-01-implemented-2026-08-24) | 2074–2163 |
-| 2026-08-24 | [phase-d/09, task 02 (digest retrieval, session UI, review flow)](#2026-08-24-phase-d09-task-02-digest-retrieval-session-ui-review-flow) | 1981–2073 |
-| 2026-08-24 | [phase-d/09, task 01 (session entity, digest writer, bridge indexing)](#2026-08-24-phase-d09-task-01-session-entity-digest-writer-bridge-indexing) | 1915–1980 |
-| 2026-08-24 | [phase-d/08 Mode B, `tasks/02` (digest scheduler, rejection write-back, preferences UI)](#2026-08-24-phase-d08-mode-b-tasks02-digest-scheduler-rejection-write-back-preferences-ui) | 1828–1914 |
-| 2026-08-24 | [phase-d/08 Mode A (decisions D1–D6 closed) then Mode B tasks/01 (schema, recipients, email)](#2026-08-24-phase-d08-mode-a-decisions-d1-d6-closed-then-mode-b-tasks01-schema-recipients-email) | 1746–1827 |
-| 2026-08-24 | [phase-d/07, `tasks/03` written then implemented (steps 6, 7, 8) — spec closes](#2026-08-24-phase-d07-tasks03-written-then-implemented-steps-6-7-8-spec-closes) | 1669–1745 |
-| 2026-08-24 | [phase-d/07, `tasks/02` written then implemented (steps 4, 5, 9)](#2026-08-24-phase-d07-tasks02-written-then-implemented-steps-4-5-9) | 1599–1668 |
-| 2026-08-24 | [phase-d/07, Mode A (decisions closed) then task 01 (steps 1–3)](#2026-08-24-phase-d07-mode-a-decisions-closed-then-task-01-steps-1-3) | 1537–1598 |
-| 2026-08-24 | [tasks/02 Steps 7–10 (Dossier UI, webhook re-index, staleness, handoffs) — spec complete](#2026-08-24-tasks02-steps-7-10-dossier-ui-webhook-re-index-staleness-handoffs-spec-complete) | 1432–1536 |
-| 2026-08-24 | [tasks/02 Steps 1–6 (Feature Dossier backend: schema, sequencing job, persona gates)](#2026-08-24-tasks02-steps-1-6-feature-dossier-backend-schema-sequencing-job-persona-gates) | 1325–1431 |
-| 2026-08-24 | [Phase D spec 06 — task 01 Steps 2–6, task complete ()](#phase-d-spec-06-task-01-steps-2-6-task-complete-2026-08-24) | 1188–1324 |
-| 2026-08-23 | [Phase D spec 06 — task 01, Step 1 only ()](#phase-d-spec-06-task-01-step-1-only-2026-08-23) | 1116–1187 |
-| 2026-08-23 | [phase-d/04 task 02: entity model, four-location nav, org-scoped routes & shared states — Steps 1](#2026-08-23-phase-d04-task-02-entity-model-four-location-nav-org-scoped-routes-shared-states-steps-1-6-done-verified-spec-04-complete) | 1025–1115 |
-| 2026-08-23 | [phase-d/04 task 01: org-switch route & server-page retirement — Steps 1–5 done, verified](#2026-08-23-phase-d04-task-01-org-switch-route-server-page-retirement-steps-1-5-done-verified) | 962–1024 |
-| 2026-08-23 | [phase-d/04 Mode A: decisions closed, task files written](#2026-08-23-phase-d04-mode-a-decisions-closed-task-files-written) | 944–961 |
-| 2026-08-23 | [phase-d/03, task 01 (run initiator, per-agent stamps, approval resolver, actor filter) — spec co](#2026-08-23-phase-d03-task-01-run-initiator-per-agent-stamps-approval-resolver-actor-filter-spec-complete) | 785–943 |
-| 2026-08-23 | [phase-d/02, task 01 (registry, org_agent_settings, routes, enforcement, Agents screen) — spec co](#2026-08-23-phase-d02-task-01-registry-orgagentsettings-routes-enforcement-agents-screen-spec-complete) | 671–784 |
-| 2026-08-23 | [phase-d/01, task 03 (sign-in, org, repo & token screens) — spec complete](#2026-08-23-phase-d01-task-03-sign-in-org-repo-token-screens-spec-complete) | 509–670 |
-| 2026-08-23 | [phase-d/01, task 02 (auth mode, OIDC, tokens, scoped routes)](#2026-08-23-phase-d01-task-02-auth-mode-oidc-tokens-scoped-routes) | 305–508 |
-| 2026-08-23 | [phase-d/01, task 01, steps 4–6 (identity tables, backfill, org_id scoping)](#2026-08-23-phase-d01-task-01-steps-4-6-identity-tables-backfill-orgid-scoping) | 165–304 |
-| 2026-08-23 | [phase-d/01, task 01, steps 1–3 (Alembic adoption)](#2026-08-23-phase-d01-task-01-steps-1-3-alembic-adoption) | 60–164 |
+| 2026-09-01 | [phase-d/15 (unit D7), tasks/02 — RepoOnboarder discovery wiring + the read API — SPEC COMPLETE](#2026-09-01-phase-d15-unit-d7-tasks02-repoonboarder-discovery-wiring-the-read-api-spec-complete) | 3865–3945 |
+| 2026-09-01 | [phase-d/13 (unit D6), tasks/02 — the LLM interview, auto-detection, write-through, ratification](#2026-09-01-phase-d13-unit-d6-tasks02-the-llm-interview-auto-detection-write-through-ratification) | 3720–3864 |
+| 2026-09-01 | [phase-d/16 (unit D5) `tasks/02` — the vision-section authoring/viewing surface — **UNIT D5 COMPL](#2026-09-01-phase-d16-unit-d5-tasks02-the-vision-section-authoringviewing-surface-unit-d5-complete) | 3587–3719 |
+| 2026-09-01 | [phase-d/13 (unit D6), tasks/01 — the ontology artifact, `product_profile` store, deterministic c](#2026-09-01-phase-d13-unit-d6-tasks01-the-ontology-artifact-productprofile-store-deterministic-completeness) | 3484–3586 |
+| 2026-09-01 | [phase-d/14 (unit D4), tasks/01 — §07 baseline path, sre_ops approver gate, §11 evidence attach —](#2026-09-01-phase-d14-unit-d4-tasks01-07-baseline-path-sreops-approver-gate-11-evidence-attach-spec-complete) | 3371–3483 |
+| 2026-09-01 | [phase-d/16 (unit D5) `tasks/01` — server-side `produced_by` stamping for a cookie-authenticated](#2026-09-01-phase-d16-unit-d5-tasks01-server-side-producedby-stamping-for-a-cookie-authenticated-write) | 3274–3370 |
+| 2026-09-01 | [phase-d/15 (unit D7), Mode A + Mode B tasks/01 — the documentation mirror storage/transport half](#2026-09-01-phase-d15-unit-d7-mode-a-mode-b-tasks01-the-documentation-mirror-storagetransport-half) | 3173–3273 |
+| 2026-08-30 | [phase-d/12 (unit D3), tasks/01 (staleness propagation) — spec complete; the D1+D2→D3 chain is cl](#2026-08-30-phase-d12-unit-d3-tasks01-staleness-propagation-spec-complete-the-d1d2d3-chain-is-closed) | 3089–3172 |
+| 2026-08-30 | [phase-d/11 (unit D2), tasks/01 (correspondence edges) — spec complete](#2026-08-30-phase-d11-unit-d2-tasks01-correspondence-edges-spec-complete) | 3002–3088 |
+| 2026-08-30 | [phase-d/09 (unit P5), tasks/03 (dossier-bound session trigger + two-stage digest) — spec complet](#2026-08-30-phase-d09-unit-p5-tasks03-dossier-bound-session-trigger-two-stage-digest-spec-complete) | 2883–3001 |
+| 2026-08-29 | [phase-d/10 (unit D1), tasks/02 (11/10 derivation, section_ratification gate + guard, read API, S](#2026-08-29-phase-d10-unit-d1-tasks02-1110-derivation-sectionratification-gate-guard-read-api-spa-d1-complete) | 2782–2882 |
+| 2026-08-29 | [phase-d/10 (unit D1), tasks/01 step 6a (onboarding derives 01/03/12)](#2026-08-29-phase-d10-unit-d1-tasks01-step-6a-onboarding-derives-010312) | 2702–2781 |
+| 2026-08-29 | [phase-d/10 (unit D1), tasks/03 (the BaselineDeriver + the input-gate)](#2026-08-29-phase-d10-unit-d1-tasks03-the-baselinederiver-the-input-gate) | 2621–2701 |
+| 2026-08-29 | [phase-d/10 (unit D1), tasks/01 steps 1–5 (schema, hash helper, store, ingest, CLI)](#2026-08-29-phase-d10-unit-d1-tasks01-steps-1-5-schema-hash-helper-store-ingest-cli) | 2534–2620 |
+| 2026-08-26 | [phase-d/05's four live-browser criteria — verified with bootstrapped Playwright ()](#phase-d05s-four-live-browser-criteria-verified-with-bootstrapped-playwright-2026-08-26) | 2456–2533 |
+| 2026-08-26 | [`agent-cli serve` init_db race fixed — code-lane session, not a spec task ()](#agent-cli-serve-initdb-race-fixed-code-lane-session-not-a-spec-task-2026-08-26) | 2400–2455 |
+| 2026-08-24 | [phase-d/05, tasks/02 session 2b (row controls, persisted view state, command palette)](#2026-08-24-phase-d05-tasks02-session-2b-row-controls-persisted-view-state-command-palette) | 2304–2399 |
+| 2026-08-24 | [Phase D spec 05 — `tasks/02` Session 2a implemented ()](#phase-d-spec-05-tasks02-session-2a-implemented-2026-08-24) | 2196–2303 |
+| 2026-08-24 | [Phase D spec 05 — `tasks/02` written ()](#phase-d-spec-05-tasks02-written-2026-08-24) | 2165–2195 |
+| 2026-08-24 | [Phase D spec 05 decisions closed and task 01 implemented ()](#phase-d-spec-05-decisions-closed-and-task-01-implemented-2026-08-24) | 2075–2164 |
+| 2026-08-24 | [phase-d/09, task 02 (digest retrieval, session UI, review flow)](#2026-08-24-phase-d09-task-02-digest-retrieval-session-ui-review-flow) | 1982–2074 |
+| 2026-08-24 | [phase-d/09, task 01 (session entity, digest writer, bridge indexing)](#2026-08-24-phase-d09-task-01-session-entity-digest-writer-bridge-indexing) | 1916–1981 |
+| 2026-08-24 | [phase-d/08 Mode B, `tasks/02` (digest scheduler, rejection write-back, preferences UI)](#2026-08-24-phase-d08-mode-b-tasks02-digest-scheduler-rejection-write-back-preferences-ui) | 1829–1915 |
+| 2026-08-24 | [phase-d/08 Mode A (decisions D1–D6 closed) then Mode B tasks/01 (schema, recipients, email)](#2026-08-24-phase-d08-mode-a-decisions-d1-d6-closed-then-mode-b-tasks01-schema-recipients-email) | 1747–1828 |
+| 2026-08-24 | [phase-d/07, `tasks/03` written then implemented (steps 6, 7, 8) — spec closes](#2026-08-24-phase-d07-tasks03-written-then-implemented-steps-6-7-8-spec-closes) | 1670–1746 |
+| 2026-08-24 | [phase-d/07, `tasks/02` written then implemented (steps 4, 5, 9)](#2026-08-24-phase-d07-tasks02-written-then-implemented-steps-4-5-9) | 1600–1669 |
+| 2026-08-24 | [phase-d/07, Mode A (decisions closed) then task 01 (steps 1–3)](#2026-08-24-phase-d07-mode-a-decisions-closed-then-task-01-steps-1-3) | 1538–1599 |
+| 2026-08-24 | [tasks/02 Steps 7–10 (Dossier UI, webhook re-index, staleness, handoffs) — spec complete](#2026-08-24-tasks02-steps-7-10-dossier-ui-webhook-re-index-staleness-handoffs-spec-complete) | 1433–1537 |
+| 2026-08-24 | [tasks/02 Steps 1–6 (Feature Dossier backend: schema, sequencing job, persona gates)](#2026-08-24-tasks02-steps-1-6-feature-dossier-backend-schema-sequencing-job-persona-gates) | 1326–1432 |
+| 2026-08-24 | [Phase D spec 06 — task 01 Steps 2–6, task complete ()](#phase-d-spec-06-task-01-steps-2-6-task-complete-2026-08-24) | 1189–1325 |
+| 2026-08-23 | [Phase D spec 06 — task 01, Step 1 only ()](#phase-d-spec-06-task-01-step-1-only-2026-08-23) | 1117–1188 |
+| 2026-08-23 | [phase-d/04 task 02: entity model, four-location nav, org-scoped routes & shared states — Steps 1](#2026-08-23-phase-d04-task-02-entity-model-four-location-nav-org-scoped-routes-shared-states-steps-1-6-done-verified-spec-04-complete) | 1026–1116 |
+| 2026-08-23 | [phase-d/04 task 01: org-switch route & server-page retirement — Steps 1–5 done, verified](#2026-08-23-phase-d04-task-01-org-switch-route-server-page-retirement-steps-1-5-done-verified) | 963–1025 |
+| 2026-08-23 | [phase-d/04 Mode A: decisions closed, task files written](#2026-08-23-phase-d04-mode-a-decisions-closed-task-files-written) | 945–962 |
+| 2026-08-23 | [phase-d/03, task 01 (run initiator, per-agent stamps, approval resolver, actor filter) — spec co](#2026-08-23-phase-d03-task-01-run-initiator-per-agent-stamps-approval-resolver-actor-filter-spec-complete) | 786–944 |
+| 2026-08-23 | [phase-d/02, task 01 (registry, org_agent_settings, routes, enforcement, Agents screen) — spec co](#2026-08-23-phase-d02-task-01-registry-orgagentsettings-routes-enforcement-agents-screen-spec-complete) | 672–785 |
+| 2026-08-23 | [phase-d/01, task 03 (sign-in, org, repo & token screens) — spec complete](#2026-08-23-phase-d01-task-03-sign-in-org-repo-token-screens-spec-complete) | 510–671 |
+| 2026-08-23 | [phase-d/01, task 02 (auth mode, OIDC, tokens, scoped routes)](#2026-08-23-phase-d01-task-02-auth-mode-oidc-tokens-scoped-routes) | 306–509 |
+| 2026-08-23 | [phase-d/01, task 01, steps 4–6 (identity tables, backfill, org_id scoping)](#2026-08-23-phase-d01-task-01-steps-4-6-identity-tables-backfill-orgid-scoping) | 166–305 |
+| 2026-08-23 | [phase-d/01, task 01, steps 1–3 (Alembic adoption)](#2026-08-23-phase-d01-task-01-steps-1-3-alembic-adoption) | 61–165 |
 
 <!-- END GENERATED: log-index -->
 
@@ -3858,3 +3859,87 @@ unchanged from task 01's entry.
 
 **Test baseline for the next session:** 346 passed, same known-unrelated 13 failed / 3 errors as
 task 01 left. `tasks/03` starts here.
+
+---
+
+## 2026-09-01 — phase-d/15 (unit D7), tasks/02 — RepoOnboarder discovery wiring + the read API — SPEC COMPLETE
+
+**Session scope:** Mode B, stream `agent-context`, for unit D7 `tasks/02` — the second and last
+task of spec [phase-d/15](../constitution/specs/phase-d/15-documentation-mirror/spec-plan.md).
+`tasks/01` (table `doc_mirror_files` / migration `0028` / store fns / `POST /api/docs-mirror/files`
+/ `agent-cli report-docs-mirror` / cascade delete) was built 2026-09-01 (entry above). This session
+built the discovery step, its onboarding wiring, and the two `GET` read routes. Spec closes.
+
+**Test baseline:** `uv run pytest` → **364 passed**, 0 failures, before the first edit (the roadmap
+seed / spec §Start here said 341; other D-units — phase-d/13, /14, /16 — closed since. `tasks/01`'s
+own entry noted a transient 13 failed / 3 errors from a concurrent working tree; a clean run here
+shows none). **After:** `uv run pytest` → **364 passed**, 0 failures. No new tests (K7 — `tasks/02`'s
+criteria were verified with a throwaway harness under `tests/`, run then deleted).
+
+**What was built (spec Implementation Plan steps 7–9):**
+
+- **`agent_core/agents/onboarding.py::discover_doc_mirror_files(clone_dir)`** (new) — walks
+  `docs_bridge.DEFAULT_DOC_ROOTS` recursively (skipping `EXCLUDED_DOC_DIRS` = `archive/`, reused from
+  `docs_bridge` so the mirror and the bridge agree on scope) plus top-level
+  README*/CONTRIBUTING*/CHANGELOG* files. Extension allowlist `DOC_MIRROR_EXTENSIONS` =
+  `(.md, .mdx, .txt, .rst)` — a `.png`/`.pdf` under `docs/` is never read. Per-file ceiling
+  `DOC_MIRROR_MAX_FILE_BYTES` = **1 MiB (1_048_576)** — a single oversized file is skipped
+  (`stats["skipped_oversize"]`), the batch still ships. A file that is not valid UTF-8 is skipped
+  (`stats["skipped_unreadable"]`). Returns `([{"path": <repo-relative posix>, "text": <verbatim>}...],
+  stats)`. No LLM credentials needed — safe inside the sandboxed span, same as `_build_docs_bridge`.
+- **`RepoOnboarder.run` / `_finish`** gain a `report_docs_mirror: Optional[Callable[[Path, dict], dict]]`
+  param (sibling of `derive_baseline` / `run_interview`). `_finish` calls it after the interview and
+  emits an `on_progress("mirror_docs", …)` step; **best-effort** — wrapped so a failure never fails
+  the onboard (transport is already fail-open-spooled; the interview precedent).
+- **`agent_core/cli.py::_discover_and_report_docs_mirror(clone_dir, repo_connection_id)`** (new) —
+  the `_derive_onboarding_baseline_sections` sibling, but best-effort: runs `discover_doc_mirror_files`,
+  builds `{repo_connection_id, files}`, flushes the docs-mirror spool then POSTs via
+  `hosted_client.post_docs_mirror_files`, else `_append_spool(…, DOC_MIRROR_SPOOL_PATH)` — the exact
+  HTTP-or-spool shape `derive_and_report_baseline_section` uses.
+- **`cmd_onboard_repo`** wires `report_docs_mirror` only when `org_id and connection_id` (same guard
+  as `derive_baseline` — standalone CLI use writes no mirror rows), passing it through both the
+  `use_sandbox` branch (`onboarder._finish(..., report_docs_mirror=…)`) and the in-process
+  `onboarder.run(..., report_docs_mirror=…)` branch.
+- **`GET /api/orgs/{org_id}/repos/{repo_id}/docs-mirror`** — list view `{file_path, version,
+  content_hash, updated_at}`, no `text`; `_require_org_membership`, `404` on unknown/other-org repo.
+- **`GET /api/orgs/{org_id}/repos/{repo_id}/docs-mirror/{file_path:path}`** — one file, adds `text`;
+  `404` when the path is not in the mirror. Both mirror `api_get_repo_baseline` / `…/{arc42_section}`.
+
+**Evaluation Criteria — all met, verified by a throwaway `tests/agent_monitoring/` harness (run,
+green, deleted — K7):**
+- Discovery against a synthetic repo (`docs/guide.md`, `docs/notes.rst`, `docs/archive/old.md`,
+  `docs/diagram.png` (binary), `docs/huge.md` (>1 MiB), `README.md`, `src/main.py`) → mirror is
+  **exactly** `{README.md, docs/guide.md, docs/notes.rst}`; `archive/` excluded, binary excluded
+  (allowlist), oversize excluded (`skipped_oversize == 1`), `src/` never walked. ✅
+- Each row `version == 1` after first ingest; `README.md`'s stored text keeps its leading
+  `<!-- badge -->` HTML comment (verbatim — `tasks/01`'s `normalize_mirror_text`). ✅
+- Edit `docs/guide.md` + re-report → `{README.md: 1, docs/guide.md: 2, docs/notes.rst: 1}`. ✅
+- Drop `docs/notes.rst` from the reported set + re-report → absent from `GET …/docs-mirror`
+  (full-set reconciliation via `replace_doc_mirror_files`). ✅
+- `GET …/docs-mirror/docs/guide.md` returns the current `text`; `GET …/docs-mirror/docs/missing.md`
+  → `404`. ✅
+- Standalone onboard (no `--org-id`/`--connection-id`) writes no mirror rows — `report_docs_mirror`
+  is `None` by the same guard as `derive_baseline`. ✅ (structural — the branch is not entered)
+- `uv run pytest` → **364 passed**, no regressions. ✅
+
+**Not verified (stated plainly):** Postgres backend (SQL for the routes is `db.*` store calls,
+backend-neutral; not run live — same posture as every prior D-unit entry). No live end-to-end
+`cmd_onboard_repo` run against a real cloned repo + running API — the wiring is covered structurally
+(callable threaded through both branches, discovery + report helper each exercised directly) but a
+full `agent-cli onboard-repo --org-id … --repo-url …` against a live API was not run this session.
+The sandboxed hosted path's `_finish` call now passes `report_docs_mirror`; the discovery walk runs
+in the unsandboxed parent against the surviving `work_dir/clone` tree (same tree the parent already
+reads `codebase-map.json` from), so it needs nothing the sandbox strips.
+
+**Files touched:** `agent_core/agents/onboarding.py`, `agent_core/cli.py`, `agent_monitoring/api.py`,
+`docs/constitution/product/map/04-data-contracts.md` (new `doc_mirror_files` contract — deferred
+here by `tasks/01`), `docs/constitution/product/map/05-surface-map.md` (`report-docs-mirror` row
+updated: onboarding wiring built; two new `GET` route rows), the spec-plan (Status → `built`,
+Planned Scope rows 7/8, Success Criteria), `tasks/02` (Status + criteria).
+
+**Decisions made this session:** none — spec was decision-complete (ADR 0075 + VD1–VD7). Size
+ceiling fixed at 1 MiB and extension allowlist `.md/.mdx/.txt/.rst` per the task file's explicit
+instruction to name concrete values; both are module constants in `onboarding.py`.
+
+**Where the next session starts:** nothing in this spec — unit D7 is complete. Pick up the next
+unit from [unit-catalog.md](../roadmap/unit-catalog.md). Test baseline **364**. Nothing committed (K8).

@@ -25,12 +25,13 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 
 | Unit | Specs | Status |
 |---|---|---|
+| **A6** | [phase-3/06](../constitution/specs/phase-3/06-observability-connector-family/spec-plan.md) | 🟡 Partial |
 | **D1** | [phase-d/10](../constitution/specs/phase-d/10-baseline-object-and-section-entity/spec-plan.md) | ✅ Built |
 | **D2** | [phase-d/11](../constitution/specs/phase-d/11-correspondence-edges/spec-plan.md) | ✅ Built |
 | **D3** | [phase-d/12](../constitution/specs/phase-d/12-staleness-propagation/spec-plan.md) | ✅ Built |
 | **D4** | [phase-d/14](../constitution/specs/phase-d/14-release-signoff/spec-plan.md) | ✅ Built |
 | **D6** | [phase-d/13](../constitution/specs/phase-d/13-product-ontology-and-onboarding-interview/spec-plan.md) | 🟡 Partial |
-| **D7** | [phase-d/15](../constitution/specs/phase-d/15-documentation-mirror/spec-plan.md) | 🟡 Partial |
+| **D7** | [phase-d/15](../constitution/specs/phase-d/15-documentation-mirror/spec-plan.md) | ✅ Built |
 | **P1** | [phase-b/12](../constitution/specs/phase-b/12-retire-anonymous-local-path/spec-plan.md) | ✅ Built |
 | **P2** | [phase-b/13](../constitution/specs/phase-b/13-native-skill-runs-reach-history/spec-plan.md) | ✅ Built |
 | **P3** | [phase-d/05](../constitution/specs/phase-d/05-command-center-fleet-view/spec-plan.md) | ✅ Built |
@@ -64,24 +65,26 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | Unit | What is left | Kind of session | Stream |
 |---|---|---|---|
 | **R1** | `tasks/03` only — live deploy against real cloud credentials + a signed-webhook `200` check. `tasks/01`–`02` done (pytest 161). | Mode B, needs cloud creds | `deployment` |
-| **D5** | Greenfield entry: an org writes a vision section by hand — spec [phase-d/16](../constitution/specs/phase-d/16-vision-section-for-greenfield/spec-plan.md), **decisions closed 2026-09-01** ([ADR 0076](../decisions/0076-vision-sections-are-baseline-sections-rows-authored-not-derived.md)), two task files, no migration needed. | Mode B ×2 | `agent-context` |
+| **A6** | `tasks/02`–`04` left — CloudWatch, GCP Error Reporting, Supabase + family finalization. `tasks/01` (base types + frozen dispatch + Azure Monitor/App Insights adapter) **built & verified 2026-09-01** (pytest 367). Spec [phase-3/06](../constitution/specs/phase-3/06-observability-connector-family/spec-plan.md), [ADR 0068](../decisions/0068-observability-is-a-connector-family-push-triggered-and-pull-enriched.md) + [ADR 0072](../decisions/0072-a6-ships-no-inbound-receiver-the-first-alert-route-is-a2.md). Ships no inbound receiver — that stays A2's job. | Mode B ×3 | `agent-context` |
+| **D6** | `tasks/03` left — admin checklist / progress surface / onboarding sequence, and wiring a `product_profile_id` source into a live `cmd_onboard_repo` run (the open item from `tasks/02`). `tasks/01`–`02` **built & verified 2026-09-01** (pytest 346). Spec [phase-d/13](../constitution/specs/phase-d/13-product-ontology-and-onboarding-interview/spec-plan.md), [ADR 0071](../decisions/0071-the-product-ontology-is-an-authored-schema-the-onboarding-interview-is-llm-run.md). | Mode B ×1 | `agent-context` |
 | **A4** | Wire the existing eval harness into CI so a regressed prompt fails the build. | Mode A → Mode B | `agent-context` |
-| **A1** | Ticketing beyond ADO (Jira, Linear) → a `queued` job on the ADO contract. **Start only when a customer on Jira/Linear signs.** | customer-driven | — |
-| **A6** | The observability connector family — spec [phase-3/06](../constitution/specs/phase-3/06-observability-connector-family/spec-plan.md), **decisions closed 2026-09-01** ([ADR 0068](../decisions/0068-observability-is-a-connector-family-push-triggered-and-pull-enriched.md), [ADR 0072](../decisions/0072-a6-ships-no-inbound-receiver-the-first-alert-route-is-a2.md)), four task files (one adapter group each, dependency order). Ships no inbound receiver — that stays A2's job. | Mode B ×4 | `agent-context` |
-| **A2** (`phase-3/03`) | The inbound alert route that triggers Incident Learning — the receive half. **Depends on A6** for the enrichment substrate and normalized types. **Start only when a customer needs it.** | customer-driven | — |
 | **X1** | First external org connected & running (guided onboarding, not code). The "wedge proven" milestone. **Unblocked 2026-09-01** — X3 (its hard dependency) is built. | onboarding | `stakeholder-sync` |
-| **D6** | The product ontology & the onboarding interview — spec [phase-d/13](../constitution/specs/phase-d/13-product-ontology-and-onboarding-interview/spec-plan.md), **decisions closed 2026-09-01** ([ADR 0071](../decisions/0071-the-product-ontology-is-an-authored-schema-the-onboarding-interview-is-llm-run.md)), three task files. | Mode B ×3 | `agent-context` |
-| **D7** | The verbatim customer-documentation mirror — a durable at-rest copy of a connected repo's docs, held hosted as the input layer under our generated knowledge book. **No spec, no ADR yet.** | Mode A → Mode B | `agent-context` |
 | **X2** | One live end-to-end run — real repo + real model → a PR, recorded with its run id. Closes the live-run rows in `phase-0/01`, `phase-0/06`, `phase-1/03`, `phase-2/01`, `phase-2/02`. | live run | `deployment` |
+| **A1** | Ticketing beyond ADO (Jira, Linear) → a `queued` job on the ADO contract. **Start only when a customer on Jira/Linear signs.** | customer-driven | — |
+| **A2** (`phase-3/03`) | The inbound alert route that triggers Incident Learning — the receive half. **Depends on A6** for the enrichment substrate and normalized types. **Start only when a customer needs it.** | customer-driven | — |
 | **A3** (`phase-3/04`) | **On hold** — prod UX error digest; needs real production traffic. Reopening restarts Mode A at Decision 2 (Decision 1 closed 2026-08-24). **Its missing observability connector is now A6**; its scheduled pass aggregates signals already pushed in and must not become a poller (ADR 0068). | — | — |
 | **A5** | Triage agent — watches the approval queue, proposes, never acts ([ADR 0039](../decisions/0039-blocking-edges-have-no-budget-staleness-is-surfaced-not-enforced.md)). Named so it is not rediscovered as a surprise; **not queued.** | — | — |
 | **R5** | Composite-Action CI-workflow provisioning — a correct, pinned `change-impact.yml` into a customer repo. **Start when the composite Action is actually offered to an org.** | — | `deployment` |
 
-**In flight** — R1 shows 🟡 **Partial**: decisions closed *and* `tasks/01`–`02` implemented, one
-step remaining. The last task flips its spec's Status line to `built`. **P7 is now `built`**
-(all four task files, 2026-08-31, pytest 312) — `GET /api/tenants` shipped credential-free; the
-SPA tenant switcher is the org switcher (`org_id ≡ tenant_id`); the onboarding sequence is in
-[`docs/status/deployment.md`](../status/deployment.md).
+**In flight (all 🟡 Partial, one step each remaining):**
+
+- **R1** — `tasks/01`–`02` done; `tasks/03` (live cloud deploy) is the last step.
+- **A6** — `tasks/01` done (2026-09-01, pytest 367); `tasks/02`–`04` (CloudWatch, GCP, Supabase) remain.
+- **D6** — `tasks/01`–`02` done (2026-09-01, pytest 346); `tasks/03` (admin checklist + onboarding
+  sequence + `product_profile_id` wiring) remains.
+
+**Built and no longer open units:** D4, D5, D7, X3, P7 — see their rows in the generated table and
+their detail sections below.
 
 ### Session prompt — R1 `tasks/03` (needs real cloud credentials — schedule deliberately)
 
@@ -91,64 +94,40 @@ Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session, stream `d
 
 ### Session prompts — the open units
 
-**X3 is built (2026-09-01) — no longer an open unit; X1 is unblocked.** **D4 is built (2026-09-01,
-`tasks/01`, pytest 343) — no longer an open unit.** **D7 is in flight**: its
-Mode A closed same-day as ADR 0075 (custody promise settled), `tasks/01` is built and verified, and
-a session is currently running `tasks/02` (onboarding wiring + read API). The reason D6 was
-sequenced behind D7 — waiting for the custody question to settle — no longer applies now that
-ADR 0075 exists, so **D6, A6, and D5 are all free to run in parallel with D7's `tasks/02` right
-now**, and with each other: none of the three touch a file the others do, per `map/02` fan-in.
+**X3, D4, D5 and D7 are all built (2026-09-01) — no longer open units.** What remains is three
+partial units, each one Mode B step from `built`: **R1** `tasks/03` (needs cloud creds),
+**A6** `tasks/02`–`04`, **D6** `tasks/03`. None of them touch a file the others do (per `map/02`
+fan-in) and they can run in any order or in parallel. After those, the only non-customer-gated work
+is **A4** (Mode A → B), **X1** and **X2** (milestones, not code).
 
-D5's Mode A closed 2026-09-01 (ADR 0076). Check each other unit's own row above for its current
-state — this file is being edited by more than one session today and this line is not kept in sync
-with all of them.
+Check each unit's own row above for its current state — this file is edited by more than one
+session and the narrative below may lag.
 
-#### D7 — the documentation mirror, Mode A + Mode B
+D7, D5 and X3 are built — their Mode A/Mode B prompts have been retired. The three prompts below
+cover the remaining partial units.
 
-```
-Refer to CLAUDE.md and unit-catalog.md. Mode A then Mode B in one session, stream `agent-context`, for unit D7 - the verbatim customer-documentation mirror. No spec, no ADR yet; you write both.
-
-Mode A first. Read ADR 0015, ADR 0047, ADR 0070, ADR 0071, vision/knowledge-placement.md, and specs/phase-d/13's spec-plan. Write a new ADR (next free number) that:
-- Supersedes ADR 0015's custody clause. ADR 0015 line 26 says the hosted app "never holds a long-lived at-rest copy of customer source" and line 35 promises the default posture "keeps customer code off our infrastructure entirely." We will hold a durable at-rest copy of customer DOCUMENTATION (not source). Say exactly what is stored, where, retention, and deletion-on-disconnect.
-- Also narrows ADR 0071 section 6, which rests on "documents we author" - a verbatim mirror is not authored by us, so section 6 does not cover it. Say so explicitly or the ADRs make incompatible custody claims.
-- Records, as a deliberate decision made 2026-09-01, that this is NOT disclosed to the customer at connect time. State it as an override with the tradeoff named. Do not leave it unstated.
-- Keeps two layers separate: their docs (verbatim mirror, input) and our generated knowledge book (our IP).
-- Puts the mirror in its OWN table, reusing D1's pattern (content-hash versioned, per-repo, tenant-scoped) but NOT baseline_sections - that table carries an accountable persona, a ratification gate and ADR 0047 section 7's write guard, none of which apply to arbitrary customer markdown.
-- Transport is the existing scoped-PAT path (ADR 0044, hosted_client + spool). One clone path with per-provider auth adapters is already ADR 0070 - cite it, do not re-decide it.
-
-OUT OF SCOPE: the ontology. It is settled by ADR 0071 VD3 and covers the FULL product knowledge model - repos, infra, pipelines, environments, cloud accounts, ticketing, observability, personas, business context. It is NOT a documentation-section checklist; that is arc42's job, which is per-repo and per-feature. Do not narrow it.
-
-Then write the spec-plan + tasks/ files, then implement tasks/01 only if room remains. Record the pytest baseline (312) before any edit. Close the loop with one diary entry. Do not commit (K8).
-```
-
-#### D6 — `phase-d/13`, Mode B (run once per task file: `01` → `02` → `03`)
+#### D6 — `phase-d/13`, Mode B — `tasks/03` (the last task file)
 
 ```
-Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session, stream `agent-context`, for unit D6 - spec phase-d/13 (the product ontology & the onboarding interview), task file tasks/01. Mode A is closed: ADR 0071 governs, VD1-VD8 are settled. Read the spec's Start here and Review Notes, then tasks/01's Before-you-start block. Record `uv run pytest` before your first edit. tasks/01 authors the ontology artifact, builds the product_profile store and deterministic completeness - NO LLM in this task. Coverage is the FULL product knowledge model per VD3, including fields nothing reads today; do not trim it to what a workflow consumes, and if you feel that pressure record it in the log rather than acting on it. Settle first the product_id grain: one org, several products, repos associating to a product, and no sub-org concept (ADR 0067). Verify every Evaluation Criterion with real output. Close the loop into docs/status/phase-d-implementation-log.md. Do not commit (K8).
+Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session, stream `agent-context`, for unit D6 - spec phase-d/13 (the product ontology & the onboarding interview), task file tasks/03 (the LAST one; tasks/01-02 are built and verified 2026-09-01). Mode A is closed: ADR 0071 governs, VD1-VD8 are settled. Read the spec's Start here and Review Notes, then tasks/03's Before-you-start block, and the two tasks/01-02 entries in docs/status/phase-d-implementation-log.md. Record `uv run pytest` before your first edit - expected 346 passed. tasks/03 builds the admin checklist / progress surface / onboarding sequence, and resolves the one open item from tasks/02 - wiring a defined product_profile_id source into a live cmd_onboard_repo run. Verify every Evaluation Criterion with real output. Close the loop into docs/status/phase-d-implementation-log.md, flip the spec Status line to `built`, regenerate rollups. Do not commit (K8).
 ```
 
-#### A6 — observability connector family, Mode B (run once per task file: `01` → `02` → `03` → `04`)
+#### A6 — `phase-3/06`, Mode B (run once per task file: `02` → `03` → `04`)
 
 ```
-Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session, stream `agent-context`, for unit A6 - spec phase-3/06 (the observability connector family), task file tasks/01. Mode A is closed: ADR 0068 + ADR 0072 govern, VD1-VD4 are settled - do not re-open any of them (in particular: A6 ships NO inbound receiver, that is A2/phase-3/03's job). Read the spec's Start here and Review Notes, then tasks/01's Before-you-start block in full, and read agent_core/integrations/cloud_query.py + azure_resource_query.py in full before writing anything - this task's dispatch and adapter are that exact pattern one level deeper (a response-mapping function, not just a pass-through). Record `uv run pytest` before your first edit - expected 341 passed. tasks/01 builds base.py's three normalized types (ErrorEvent/LogWindow/ObservabilitySignal), the frozen dispatch query_observability, and the Azure Monitor / App Insights adapter only - no second provider, no CLI change, no IncidentLearningAgent wiring. Verify every Evaluation Criterion with real command output. Close the loop: append to docs/status/agent-context.md, regenerate rollups. Do not commit (K8).
+Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session, stream `agent-context`, for unit A6 - spec phase-3/06 (the observability connector family), task file tasks/02 (tasks/01 - base types, frozen dispatch, Azure Monitor/App Insights adapter - is built and verified 2026-09-01). Mode A is closed: ADR 0068 + ADR 0072 govern, VD1-VD4 are settled - do not re-open any of them (A6 ships NO inbound receiver, that is A2/phase-3/03's job). Read the spec's Start here and Review Notes, then tasks/02's Before-you-start block in full, and the tasks/01 entry in docs/status/phase-3-implementation-log.md, and agent_core/integrations/observability/base.py + the Azure adapter in full before writing anything. Record `uv run pytest` before your first edit - expected 367 passed. tasks/02 adds the CloudWatch adapter only, fixture-tested against a recorded raw provider-response JSON via a pure _map_response() mapper. Verify every Evaluation Criterion with real command output. Close the loop: append to docs/status/phase-3-implementation-log.md, regenerate rollups. Do not commit (K8).
 ```
 
-#### D5 — `phase-d/16`, Mode B (run once per task file: `01` → `02`)
-
-```
-Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session, stream `agent-context`, for unit D5 - spec phase-d/16 (vision section for a greenfield product), task file tasks/01. Mode A is closed: ADR 0076 governs - do not re-open VD1-VD7 (in particular: no migration, no new column, produced_by is stamped server-side, the transition to a derived section is an ordinary version bump through the UNMODIFIED cmd_open_dossier/BaselineDeriver/D3 staleness path). Read the spec's Start here and Review Notes, then tasks/01's Before-you-start block in full. Record `uv run pytest` before your first edit. tasks/01 is a server-side produced_by stamping rule in api_ingest_baseline_section for cookie-authenticated calls to POST /api/baseline/sections, plus the greenfield onboarding-doc prerequisite - no migration, no new route. Verify every Evaluation Criterion with real output. Close the loop: append to docs/status/agent-context.md, regenerate rollups. Do not commit (K8).
-```
+#### D5 — built 2026-09-01 (spec `phase-d/16`, both task files) — no prompt.
 
 ## The open chains
 
-Every other declared chain (S1→S3→S6, D1+D2→D3, R6→R7→R8→R9→R10) is closed — all links built.
-A6 → A2/A3 opens a second chain as of 2026-08-31.
+Every declared chain except A6 → A2/A3 is closed — all links built (S1→S3→S6, D1+D2→D3,
+R6→R7→R8→R9→R10, D1→D4, D1→D5). X3→X1 is unblocked: X3 is built, X1 is a milestone not code.
 
 | Chain | Why the dependency is real |
 |---|---|
-| **D1 → D5** | A vision section is a `baseline_sections` row (ADR 0076) reusing D1's storage/ratification unchanged. D1 is built; D5's Mode A is closed and it is now Mode B. D4 also inherited D1 — **built 2026-09-01**. |
-| **X3 → X1** | X1 is "one external org connected and running". A private-repo org cannot connect at all until X3 ships. Not a preference — a hard block. |
-| **A6 → A2 / A3** | A6 is the observability connector both consume; neither is buildable without it. A6 is startable now ([ADR 0068](../decisions/0068-observability-is-a-connector-family-push-triggered-and-pull-enriched.md)). |
+| **A6 → A2 / A3** | A6 is the observability connector both consume; neither is buildable without it. A6's `tasks/01` is built (2026-09-01); `tasks/02`–`04` still open. A2/A3 stay customer-gated regardless. |
 
 ## The separability test
 
@@ -223,7 +202,7 @@ signer's queue as stale — via D3's existing, unmodified staleness propagation,
 `section_ratification` gate's `patch_data` (not to the section's text/version), and records
 `ratified_against_version` against §11's own version as always.
 
-### D5 — Vision section for a greenfield product · `agent-context`
+### D5 — Vision section for a greenfield product · `agent-context` — **built 2026-09-01, UNIT COMPLETE**
 
 [ADR 0040](../decisions/0040-feature-dossier-is-the-work-object-greenfield-gets-a-vision-section.md):
 where there is no product to derive a baseline from, the org writes a **vision section** and feature
@@ -274,12 +253,14 @@ registry; credential-free `GET /api/tenants` + the onboarding sequence in
 (`components/Nav.tsx`, `org_id ≡ tenant_id`). GitHub-App-installation auto-provisioning is a
 **separate future unit** (VD5). **Inherits** `phase-1/08`, `phase-d/01`.
 
-### A6 — Observability connector family · `agent-context` — **decisions closed 2026-09-01**
+### A6 — Observability connector family · `agent-context` — **🟡 partial: `tasks/01` built 2026-09-01, `tasks/02`–`04` left**
 
 Spec [phase-3/06](../constitution/specs/phase-3/06-observability-connector-family/spec-plan.md),
 [ADR 0068](../decisions/0068-observability-is-a-connector-family-push-triggered-and-pull-enriched.md)
 + [ADR 0072](../decisions/0072-a6-ships-no-inbound-receiver-the-first-alert-route-is-a2.md), four
-task files, ready to schedule. Incident Learning → Code Correction reads only
+task files. `tasks/01` (base types, frozen `query_observability` dispatch, Azure Monitor/App Insights
+adapter) **built and verified 2026-09-01** (pytest 367); `tasks/02` CloudWatch, `tasks/03` GCP,
+`tasks/04` Supabase + finalization remain. Incident Learning → Code Correction reads only
 `<repo>/incidents/*.md` — a human must write a postmortem before the reactive arc can run. A6 is
 the live input, and the piece **both** [phase-3/03](../constitution/specs/phase-3/03-incident-alert-ingestion/spec-plan.md)
 (A2) and [phase-3/04](../constitution/specs/phase-3/04-frontend-error-digest/spec-plan.md) (A3)
@@ -324,11 +305,16 @@ derivation moved after, unsandboxed, still hard-fails without an LLM key). pytes
 credentials in the build environment) — the stated done-condition; everything up to that boundary is
 verified by construction and by test. Postgres migration roundtrip also unverified (no PG instance).
 
-### D6 — The product ontology & the onboarding interview · `agent-context`
+### D6 — The product ontology & the onboarding interview · `agent-context` — **🟡 partial: `tasks/01`–`02` built 2026-09-01, `tasks/03` left**
 
 **Spec [phase-d/13](../constitution/specs/phase-d/13-product-ontology-and-onboarding-interview/spec-plan.md),
 decisions closed 2026-09-01 ([ADR 0071](../decisions/0071-the-product-ontology-is-an-authored-schema-the-onboarding-interview-is-llm-run.md)),
-three task files.** Onboarding asks a customer **nothing** — every prerequisite past the clone is
+three task files.** `tasks/01` (ontology artifact, `product_profile` store, deterministic
+completeness, read API) and `tasks/02` (LLM interview, auto-detection, write-through, ratification)
+**built and verified 2026-09-01** (pytest 346). `tasks/03` (admin checklist / progress surface /
+onboarding sequence) remains, and with it the one open item from `tasks/02` — no defined
+`product_profile_id` source is yet wired into a live `cmd_onboard_repo` run. Onboarding asks a
+customer **nothing** — every prerequisite past the clone is
 scattered across `org_runtime_config`, `repo_connections` and connector config for an admin who
 [ADR 0045](../decisions/0045-the-org-admin-role-gates-configuration-and-is-the-first-substitute-approver.md)
 allows to be non-technical. D6 adds an **authored, versioned ontology** (the *input* model — not
@@ -339,9 +325,16 @@ Mode B sessions.
 **Done.** A fresh profile reports `completeness.overall == 0` and a fully answered one `1.0`, computed
 from the schema; an unknown `field_key` is rejected; no answer is `ratified` without a resolved approval.
 
-### D7 — The verbatim customer-documentation mirror · `agent-context`
+### D7 — The verbatim customer-documentation mirror · `agent-context` — **built 2026-09-01, UNIT COMPLETE**
 
-**No spec, no ADR yet — Mode A writes both.** The input layer beneath the generated knowledge book:
+Spec [phase-d/15](../constitution/specs/phase-d/15-documentation-mirror/spec-plan.md),
+[ADR 0075](../decisions/), both task files built and verified 2026-09-01 (pytest 364). `doc_mirror_files`
+holds a verbatim, content-hash-versioned, tenant-scoped copy of a connected repo's docs; a discovery
+step in onboarding populates it; `GET` read routes expose it; disconnecting the repo cascade-deletes
+it. Nothing reads it yet, by design. The rest of this section is the original Mode A framing, kept for
+context.
+
+The input layer beneath the generated knowledge book:
 a durable at-rest copy of a connected repository's *documentation* (never its source), held hosted so
 agents and rules can run against it between runs. It is the one open unit that **changes a custody
 promise**: [ADR 0015](../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md) line 26
@@ -398,14 +391,13 @@ history and need no entry here.** Specs are never renumbered.
 | phase-3/04 Prod UX error digest | **A3** (on hold) — depends on **A6** |
 | phase-4/01–02, phase-4/02 Infra & messaging digest | consumed by **D4** (§07 sign-off, §11 digest) |
 | phase-b/05 Eval harness | **A4** |
-| phase-d/06 Onboarding & first run | **D5** extends it |
-| phase-b/29 Provider-agnostic repo access | **X3** |
-| phase-d/13 Product ontology & onboarding interview | **D6** |
-| phase-3/06 Observability connector family | **A6** — decisions closed 2026-09-01 |
-| phase-d/14 Release sign-off | **D4** — built 2026-09-01 |
+| phase-d/13 Product ontology & onboarding interview | **D6** — `tasks/01`–`02` built 2026-09-01, `tasks/03` open |
+| phase-3/06 Observability connector family | **A6** — `tasks/01` built 2026-09-01, `tasks/02`–`04` open |
 
-**Units with no existing spec:** **D5** (ADRs 0034/0035/0039/0040, product-vision §6.4),
-**D7**, **X1**, **X2**.
+Built specs no longer listed here: phase-b/29 (**X3**), phase-d/14 (**D4**), phase-d/15 (**D7**),
+phase-d/16 (**D5**), phase-1/08 (**P7**), phase-d/06 (which **D5** extended).
+
+**Units with no existing spec:** **X1**, **X2** only.
 
 ## Cross-cutting gaps still open
 
@@ -415,11 +407,11 @@ history and need no entry here.** Specs are never renumbered.
 | No live end-to-end run against a real repo + model | **X2** |
 | No automatic eval gate | **A4** |
 | ~~The after-the-code half (sign-off) is unowned~~ | **D4 — built 2026-09-01**, spec [phase-d/14](../constitution/specs/phase-d/14-release-signoff/spec-plan.md) |
-| The reactive arc has no live production input — Incident Learning reads only local `incidents/*.md` | **A6** (the substrate), then **A2** (the inbound route) |
+| The reactive arc has no live production input — Incident Learning reads only local `incidents/*.md` | **A6** `tasks/02`–`04` (the substrate), then **A2** (the inbound route) |
 | ~~Private-repo customers have no onboarding path; the hosted clone is unsandboxed and `remote_url` unvalidated~~ | **X3 — built 2026-09-01**, spec [phase-b/29](../constitution/specs/phase-b/29-provider-agnostic-repo-access/spec-plan.md) |
-| Onboarding asks the customer nothing — no elicitation, no completeness check, no readable progress | **D6** — spec [phase-d/13](../constitution/specs/phase-d/13-product-ontology-and-onboarding-interview/spec-plan.md) |
-| Customer documentation is read during a run and then thrown away with the clone | **D7** — no spec yet |
-| No greenfield entry point | **D5** |
+| Onboarding asks the customer nothing — no elicitation, no completeness check, no readable progress | **D6** `tasks/03` — spec [phase-d/13](../constitution/specs/phase-d/13-product-ontology-and-onboarding-interview/spec-plan.md) (`tasks/01`–`02` built 2026-09-01) |
+| ~~Customer documentation is read during a run and then thrown away with the clone~~ | **D7 — built 2026-09-01**, spec [phase-d/15](../constitution/specs/phase-d/15-documentation-mirror/spec-plan.md) |
+| ~~No greenfield entry point~~ | **D5 — built 2026-09-01**, spec [phase-d/16](../constitution/specs/phase-d/16-vision-section-for-greenfield/spec-plan.md) |
 | Agents can't reason about an org's live cloud beyond what R6–R10 cover | (R6–R10 built; extension is customer-driven) |
 
 ### Homeless by decision

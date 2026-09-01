@@ -28,6 +28,9 @@ dependencies = [
 aws-mgmt = [
     { name = "boto3" },
 ]
+aws-observability = [
+    { name = "boto3" },
+]
 aws-secrets = [
     { name = "boto3" },
 ]
@@ -80,6 +83,7 @@ requires-dist = [
     { name = "azure-monitor-opentelemetry", marker = "extra == 'monitoring'", specifier = ">=1.6.0" },
     { name = "azure-monitor-query", marker = "extra == 'azure-observability'", specifier = ">=1.2.0" },
     { name = "boto3", marker = "extra == 'aws-mgmt'", specifier = ">=1.34.0" },
+    { name = "boto3", marker = "extra == 'aws-observability'", specifier = ">=1.34.0" },
     { name = "boto3", marker = "extra == 'aws-secrets'", specifier = ">=1.34.0" },
     { name = "claude-agent-sdk", specifier = ">=0.2.0" },
     { name = "croniter", marker = "extra == 'monitoring'", specifier = ">=2.0.0" },
@@ -98,7 +102,7 @@ requires-dist = [
     { name = "requests", specifier = ">=2.31.0" },
     { name = "uvicorn", extras = ["standard"], marker = "extra == 'monitoring'", specifier = ">=0.27.0" },
 ]
-provides-extras = ["monitoring", "supabase", "aws-secrets", "gcp-secrets", "azure-secrets", "azure-mgmt", "aws-mgmt", "gcp-mgmt", "azure-observability", "dev"]
+provides-extras = ["monitoring", "supabase", "aws-secrets", "gcp-secrets", "azure-secrets", "azure-mgmt", "aws-mgmt", "gcp-mgmt", "azure-observability", "aws-observability", "dev"]
 
 [[package]]
 name = "alembic"

@@ -2782,6 +2782,56 @@ def create_app(
         finally:
             conn.close()
 
+    @app.get("/api/orgs/{org_id}/repos/{repo_id}/docs-mirror")
+    def api_get_docs_mirror(
+        org_id: str, repo_id: str, identity: Identity = Depends(get_identity)
+    ):
+        """The documentation mirror for one repo connection (unit D7, ADR 0075): one row
+        per verbatim documentation file discovered during onboarding, each with its
+        content-hash `version`. List view — no `text` (use the per-file route). Org-scoped;
+        another org's token gets a 404."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_membership(conn, identity, org_id)
+            if not db.get_repo_connection(conn, org_id, repo_id):
+                raise HTTPException(status_code=404, detail="Repo connection not found")
+            rows = db.get_doc_mirror_files(conn, org_id, repo_id)
+        finally:
+            conn.close()
+        return [
+            {
+                "file_path": r["file_path"],
+                "version": r["version"],
+                "content_hash": r["content_hash"],
+                "updated_at": r["updated_at"],
+            }
+            for r in rows
+        ]
+
+    @app.get("/api/orgs/{org_id}/repos/{repo_id}/docs-mirror/{file_path:path}")
+    def api_get_docs_mirror_file(
+        org_id: str, repo_id: str, file_path: str, identity: Identity = Depends(get_identity)
+    ):
+        """One mirrored documentation file including its current verbatim `text` (unit D7,
+        ADR 0075). `404` when the path is not in the mirror."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_membership(conn, identity, org_id)
+            if not db.get_repo_connection(conn, org_id, repo_id):
+                raise HTTPException(status_code=404, detail="Repo connection not found")
+            row = db.get_doc_mirror_file(conn, org_id, repo_id, file_path)
+        finally:
+            conn.close()
+        if not row:
+            raise HTTPException(status_code=404, detail="file not in the documentation mirror")
+        return {
+            "file_path": row["file_path"],
+            "version": row["version"],
+            "content_hash": row["content_hash"],
+            "updated_at": row["updated_at"],
+            "text": row["text"],
+        }
+
     @app.get("/api/ontology")
     def api_get_ontology(org_id: str, version: Optional[int] = None, identity: Identity = Depends(get_identity)):
         """The authored product ontology (unit D6, ADR 0071 §1/§7) — categories, fields,

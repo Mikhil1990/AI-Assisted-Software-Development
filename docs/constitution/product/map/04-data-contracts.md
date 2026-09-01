@@ -412,6 +412,33 @@ not built. **Not yet wired into a live onboarding run**: `RepoOnboarder.run(run_
 a real onboarding run would answer against (a product may span repos, and nothing yet creates or
 looks up that association). That decision belongs to `tasks/03`'s admin surface, not this task.
 
+**`doc_mirror_files`** (added by revision `0028`, unit D7 / [ADR 0075](../../../decisions/0075-the-documentation-mirror-holds-a-durable-verbatim-copy-of-customer-docs-a-named-exception-to-adr-0015.md),
+spec [phase-d/15](../../specs/phase-d/15-documentation-mirror/spec-plan.md)) — a durable, **verbatim**
+copy of a connected repo's *documentation* files (never source), the named exception to
+[ADR 0015](../../../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md)'s custody
+clause. `id` PK · `tenant_id` (`NOT NULL`, index) · `repo_connection_id` (`NOT NULL`, index;
+`UNIQUE(repo_connection_id, file_path)`) · `file_path` (repo-relative posix) · `version` (integer,
+starts at 1, monotonic per row) · `content_hash` (`sha256` of `agent_monitoring/doc_mirror.py::normalize_mirror_text`
+— **line-ending normalization only, no boilerplate stripping**, deliberately *not*
+`baseline_sections.py::normalize_section_text`) · `text` (the customer's own file, byte-identical modulo
+CRLF→LF) · `produced_by` (nullable — `"onboarding"`) · `created_at` / `updated_at`. **Deliberately absent
+vs. `baseline_sections`:** `status`, `ratified_*`, `arc42_section`, `input_digest` — no ratification, no
+persona, no write guard, no version history (a re-report overwrites `text`/`content_hash` in place —
+ADR 0075 Decision 2/3). Written only via runtime → backend ingest (`POST /api/docs-mirror/files`, from
+`agent-cli report-docs-mirror`), which **reconciles the connection's full row set** to the reported list
+(`db.replace_doc_mirror_files` — upsert each path by content hash, delete any row whose path is not
+reported). `db.upsert_doc_mirror_file` / `replace_doc_mirror_files` / `get_doc_mirror_files` /
+`get_doc_mirror_file` (both backends, `org_id` a required positional). `db.delete_repo_connection`
+**cascades** to this table (ADR 0075 Decision 4 — a condition of the custody promise; it does *not*
+retroactively fix `baseline_sections`' own missing cascade). Discovery is `agent_core/agents/onboarding.py::discover_doc_mirror_files`
+— walks `docs_bridge.DEFAULT_DOC_ROOTS` (minus `EXCLUDED_DOC_DIRS`) + top-level README*/CONTRIBUTING*/CHANGELOG*,
+extension allowlist `.md｜.mdx｜.txt｜.rst`, per-file ceiling 1 MiB (`DOC_MIRROR_MAX_FILE_BYTES`); wired into
+`cmd_onboard_repo` via `RepoOnboarder.run/_finish(report_docs_mirror=…)` → `cli._discover_and_report_docs_mirror`
+(best-effort — a transport failure spools, never fails the onboard; standalone CLI use with no
+`--org-id`/`--connection-id` skips it, same as the baseline step). Read via
+`GET /api/orgs/{id}/repos/{repo_id}/docs-mirror` (list, no `text`) and
+`GET …/docs-mirror/{file_path:path}` (one file, with `text`).
+
 **`jobs`** — `job_id` PK · `tenant_id` (`NOT NULL`, **no default** as of revision `0003` — D10;
 `create_job`'s Python-level `tenant_id="local"` default is gone too, replaced by a required `org_id`
 argument) · `action` · `args_json` · `status` · `priority` · `timeout_seconds` · `run_id` → `runs` ·

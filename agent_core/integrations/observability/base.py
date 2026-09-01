@@ -83,6 +83,10 @@ def query_observability(
         from agent_core.integrations.observability.azure_monitor import query_azure_monitor
 
         return query_azure_monitor(alert_ref, resolver=resolver, tenant_env=tenant_env)
+    if provider == "aws":
+        from agent_core.integrations.observability.cloudwatch import query_cloudwatch
+
+        return query_cloudwatch(alert_ref, resolver=resolver, tenant_env=tenant_env)
     raise ValueError(
         f"provider must be one of {'|'.join(_PROVIDERS)} for an observability query (got {provider!r})"
     )

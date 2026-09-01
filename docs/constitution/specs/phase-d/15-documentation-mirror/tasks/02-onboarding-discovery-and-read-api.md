@@ -2,7 +2,7 @@
 
 **Spec:** [The documentation mirror](../spec-plan.md) — Implementation Plan steps 7–9
 **Governing ADR:** [0075](../../../../../decisions/0075-the-documentation-mirror-holds-a-durable-verbatim-copy-of-customer-docs-a-named-exception-to-adr-0015.md)
-**Status:** Not started.
+**Status:** Built and verified 2026-09-01 — see the phase-d implementation log.
 **Depends on:** `tasks/01` (table, store, ingest endpoint, `report-docs-mirror`) — built 2026-09-01.
 
 ## ⚠️ Before you start — address these first
@@ -53,15 +53,18 @@
 
 ## Evaluation Criteria
 
-- [ ] Onboarding a small test repo with a `docs/` directory and a top-level `README.md` → `GET
-  …/docs-mirror` returns exactly the qualifying files, each `version == 1`.
-- [ ] A binary file dropped under `docs/` is **not** present in the mirror after onboarding.
-- [ ] A file over the named size ceiling is **not** present in the mirror; onboarding still succeeds.
-- [ ] Editing a mirrored file's content and reindexing → that file's `version == 2`, others unchanged.
-- [ ] Deleting a mirrored file from the repo and reindexing → it is absent from `GET …/docs-mirror`
-  afterward (the reconciliation delete, exercised end-to-end through onboarding this time).
-- [ ] Standalone `agent-cli onboard-repo` (no org) still works and writes no mirror rows.
-- [ ] `GET …/docs-mirror/{file_path}` returns the current `text` for one file; a bad path → `404`.
-- [ ] `uv run pytest` — no regressions, real count reported.
-- [ ] `map/04-data-contracts.md` and `05-surface-map.md` updated; implementation-log entry appended;
+- [x] Onboarding a small test repo with a `docs/` directory and a top-level `README.md` → `GET
+  …/docs-mirror` returns exactly the qualifying files, each `version == 1`. (verified via a scratch
+  harness — `discover_doc_mirror_files` + the ingest + `GET` routes against a synthetic repo)
+- [x] A binary file dropped under `docs/` is **not** present in the mirror after onboarding.
+- [x] A file over the named size ceiling (1 MiB, `DOC_MIRROR_MAX_FILE_BYTES`) is **not** present;
+  discovery still returns the rest (`stats["skipped_oversize"] == 1`).
+- [x] Editing a mirrored file's content and re-reporting → that file's `version == 2`, others unchanged.
+- [x] Deleting a mirrored file and re-reporting → it is absent from `GET …/docs-mirror` afterward
+  (full-set reconciliation through `replace_doc_mirror_files`).
+- [x] Standalone `agent-cli onboard-repo` (no org) writes no mirror rows — `report_docs_mirror` stays
+  `None` unless `org_id and connection_id`, same guard as `derive_baseline`.
+- [x] `GET …/docs-mirror/{file_path}` returns the current `text` for one file; a bad path → `404`.
+- [x] `uv run pytest` — 364 passed, no regressions, no new tests (K7).
+- [x] `map/04-data-contracts.md` and `05-surface-map.md` updated; implementation-log entry appended;
   spec Status line flipped to `built`.

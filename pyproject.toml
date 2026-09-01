@@ -55,6 +55,9 @@ azure-observability = [
     "azure-identity>=1.16.0",
     "azure-monitor-query>=1.2.0",
 ]
+aws-observability = [
+    "boto3>=1.34.0",
+]
 dev = [
     "pytest>=8.0.0",
     "httpx>=0.27.0",

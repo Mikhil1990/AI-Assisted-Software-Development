@@ -11,11 +11,11 @@ PAT-authenticated ingest + fail-open spool pattern, ADR 0044)
 — read it in full before this spec. It narrows [ADR 0015](../../../../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md)'s
 custody clause and [ADR 0071](../../../../decisions/0071-the-product-ontology-is-an-authored-schema-the-onboarding-interview-is-llm-run.md)
 §6 — do not re-argue either narrowing here; it is closed.
-**Status:** `partial` · 2026-09-01 · unit D7 · tests 348 ·
+**Status:** `built` · 2026-09-01 · unit D7 · tests 364 ·
 [ADR 0075](../../../../decisions/0075-the-documentation-mirror-holds-a-durable-verbatim-copy-of-customer-docs-a-named-exception-to-adr-0015.md).
-Two task files written, build in order `01` → `02`. `tasks/01` (table, store, ingest, CLI report
-path, cascade delete) **built and verified 2026-09-01** — see the phase-d implementation log.
-`tasks/02` (onboarding discovery wiring + read API) not started.
+Both task files built and verified 2026-09-01 — `tasks/01` (table, store, ingest, CLI report path,
+cascade delete), `tasks/02` (`RepoOnboarder` discovery wiring into `cmd_onboard_repo` + the sandboxed
+hosted path, the two `GET` read routes). See the phase-d implementation log.
 
 ---
 
@@ -77,8 +77,8 @@ disconnect). This spec builds the object.
 | 4 | A batch PAT-authenticated ingest endpoint | ✅ Built 2026-09-01 | `tasks/01` |
 | 5 | `agent-cli report-docs-mirror`, fail-open-spooled | ✅ Built 2026-09-01 | `tasks/01` |
 | 6 | Cascade delete: disconnecting a repo deletes its mirror rows | ✅ Built 2026-09-01 | `tasks/01` — ADR 0075 Decision 4, mandatory |
-| 7 | `RepoOnboarder` discovers qualifying files and calls the report path during onboarding/reindex | ⬜ Not built | `tasks/02` |
-| 8 | `GET` read API: the mirror for a repo connection, and one file | ⬜ Not built | `tasks/02` |
+| 7 | `RepoOnboarder` discovers qualifying files and calls the report path during onboarding/reindex | ✅ Built 2026-09-01 | `tasks/02` |
+| 8 | `GET` read API: the mirror for a repo connection, and one file | ✅ Built 2026-09-01 | `tasks/02` |
 
 ## Existing System Fit
 
@@ -252,9 +252,9 @@ ADR 0075's *Rejected alternatives* — do not re-open one.
 - [x] `POST /api/docs-mirror/files` without a valid identity → `401`. With one, for an unknown `repo_connection_id` → `404`. With a real connection → rows created/reconciled; the same body twice is a no-op on unchanged files.
 - [x] `DELETE /api/orgs/{id}/repos/{repo_id}` on a connection with mirror rows → zero `doc_mirror_files` rows remain for that connection afterward.
 - [x] `agent-cli report-docs-mirror` with `AGENT_PLATFORM_API_URL`/`PAT` unset → spools to `~/.agent-platform/spool/docs-mirror.jsonl`, exits `0`.
-- [ ] `RepoOnboarder` discovery step reports exactly the qualifying files for a small test repo — `tasks/02`.
-- [ ] `GET …/docs-mirror` and `GET …/docs-mirror/{path}` return the reconciled set — `tasks/02`.
-- [x] `uv run pytest` — baseline **341** + the new tests named above, no regressions. Report the real number.
+- [x] `RepoOnboarder` discovery step reports exactly the qualifying files for a small test repo — `tasks/02`, verified 2026-09-01 (scratch harness against a synthetic repo: qualifying set exact, binary + oversize excluded, edit→v2, delete reconciled, per-file `text` + `404`).
+- [x] `GET …/docs-mirror` and `GET …/docs-mirror/{path}` return the reconciled set — `tasks/02`.
+- [x] `uv run pytest` — baseline **341** (now **364**, other units closed since); no regressions, no new tests added (`tasks/02` criteria verified via a throwaway harness, K7). Report the real number.
 - [x] A dated entry appended to `docs/status/phase-d-implementation-log.md`.
 
 ## Review Notes

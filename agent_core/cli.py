@@ -489,9 +489,16 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
     # sections 01/03/12; standalone CLI use (no org/connection to scope a baseline to)
     # skips it, same as the persistence skip above.
     derive_baseline = None
+    report_docs_mirror = None
     if org_id and connection_id:
         def derive_baseline(clone_dir: Path, codebase_map: dict) -> dict:
             return _derive_onboarding_baseline_sections(clone_dir, codebase_map, connection_id)
+
+        # Unit D7 / ADR 0075: discover the repo's documentation file set from the same
+        # already-materialized clone and report it to the hosted mirror. Best-effort —
+        # standalone CLI use (no org/connection) skips it, same as the baseline step.
+        def report_docs_mirror(clone_dir: Path, codebase_map: dict) -> dict:
+            return _discover_and_report_docs_mirror(clone_dir, connection_id)
 
     work_dir = None
     try:
@@ -500,7 +507,12 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
                 repo_url, args.scan_root, product_rules_override, credential, on_progress
             )
             work_dir = materialized["work_dir"]
-            result = onboarder._finish(materialized, on_progress=on_progress, derive_baseline=derive_baseline)
+            result = onboarder._finish(
+                materialized,
+                on_progress=on_progress,
+                derive_baseline=derive_baseline,
+                report_docs_mirror=report_docs_mirror,
+            )
         else:
             result = onboarder.run(
                 repo_url=repo_url,
@@ -509,6 +521,7 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
                 product_rules_override=product_rules_override,
                 on_progress=on_progress,
                 derive_baseline=derive_baseline,
+                report_docs_mirror=report_docs_mirror,
                 credential=credential,
             )
     except Exception as exc:
@@ -3083,6 +3096,52 @@ def _flush_doc_mirror_spool(api_url: str, pat: str) -> Tuple[int, int, str]:
     remainder = lines[flushed:]
     _write_spool(remainder, DOC_MIRROR_SPOOL_PATH)
     return flushed, len(remainder), error
+
+
+def _discover_and_report_docs_mirror(clone_dir: Path, repo_connection_id: str) -> dict:
+    """Onboarding's documentation-mirror step (unit D7, ADR 0075) — the
+    `_derive_onboarding_baseline_sections` sibling, but **best-effort**: it needs no LLM
+    credentials, and a transport failure spools rather than failing the onboard.
+
+    Walks the recognized documentation roots of the just-materialized clone
+    (`onboarding.discover_doc_mirror_files`) and reports the *complete* current file set
+    through the same fail-open ingest + spool discipline `agent-cli report-docs-mirror`
+    uses (the backend reconciles to exactly this list — ADR 0075 Decision 3)."""
+    from agent_core.agents.onboarding import discover_doc_mirror_files
+
+    files, stats = discover_doc_mirror_files(clone_dir)
+    body = {"repo_connection_id": repo_connection_id, "files": files}
+
+    api_url = os.environ.get("AGENT_PLATFORM_API_URL")
+    pat = os.environ.get("AGENT_PLATFORM_PAT")
+    have_creds = bool(api_url and pat)
+
+    flush_error = ""
+    if have_creds:
+        _f, _p, flush_error = _flush_doc_mirror_spool(api_url, pat)
+
+    reported = False
+    reason = ""
+    if have_creds and not flush_error:
+        from agent_core.hosted_client import HostedClientError, post_docs_mirror_files
+
+        try:
+            post_docs_mirror_files(body, api_url=api_url, pat=pat)
+            reported = True
+        except HostedClientError as exc:
+            reason = str(exc)
+    elif flush_error:
+        reason = f"spool flush failed ({flush_error})"
+    else:
+        reason = "AGENT_PLATFORM_API_URL / AGENT_PLATFORM_PAT not set"
+
+    if not reported:
+        _append_spool(body, DOC_MIRROR_SPOOL_PATH)
+
+    out = {**stats, "reported": reported, "spooled": not reported}
+    if reason:
+        out["reason"] = reason
+    return out
 
 
 def cmd_report_docs_mirror(args: argparse.Namespace) -> int:
