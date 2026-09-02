@@ -2297,6 +2297,121 @@ def create_app(
         finally:
             conn.close()
 
+    @app.get("/api/orgs/{org_id}/cloud-grants/{cloud}/template")
+    def api_cloud_grant_template(
+        org_id: str, cloud: str, identity: Identity = Depends(get_identity)
+    ):
+        """The artifact the admin runs in their **own** console to create the trust (VD2).
+
+        Rendering text is not execution, so [ADR 0015](../docs/decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md)
+        is not in tension: nothing here reaches a customer's cloud. The AWS branch returns a
+        CloudFormation template carrying an IAM OIDC provider for this issuer and a role
+        whose trust policy pins **both** this grant's audience and its subject with
+        `StringEquals`, plus an inline policy holding exactly the actions for the granted
+        scopes. `ReadOnlyAccess` is never emitted (ADR 0078 §5, Review Note 6). GCP is
+        `tasks/03`, Azure `tasks/04`.
+        """
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_admin(conn, identity, org_id)
+            cloud = (cloud or "").strip().lower()
+            row = db.get_org_cloud_grant(conn, org_id, cloud)
+            if not row:
+                raise HTTPException(status_code=404, detail=f"No {cloud} grant for this org")
+            if cloud != "aws":
+                raise HTTPException(
+                    status_code=501,
+                    detail=(
+                        f"Template generation for {cloud} is not built yet — AWS is "
+                        "phase-b/30 tasks/02, GCP tasks/03, Azure tasks/04."
+                    ),
+                )
+            from agent_core import cloud_credentials, cloud_issuer as issuer_mod
+
+            issuer = issuer_mod.issuer_url()
+            if not issuer:
+                raise HTTPException(
+                    status_code=503,
+                    detail=(
+                        "This deployment has no cloud-issuer URL configured "
+                        f"({issuer_mod.ISSUER_URL_ENV_VAR}); a template cannot be rendered "
+                        "without the issuer the customer's cloud will trust."
+                    ),
+                )
+            try:
+                template = cloud_credentials.render_aws_cloudformation_template(
+                    issuer_url=issuer,
+                    audience=row["audience"],
+                    subject=issuer_mod.subject_for_org(org_id),
+                    feature_scopes=_split_scopes(row["feature_scopes"]),
+                )
+            except cloud_credentials.CloudCredentialError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+            return {
+                "cloud": "aws",
+                "format": "cloudformation",
+                "filename": "vyomgrid-cloud-grant.json",
+                "template": template,
+                "instructions": [
+                    "Sign in to the AWS account you want to connect, as a user who can "
+                    "create IAM roles.",
+                    "CloudFormation -> Create stack -> With new resources -> Upload a "
+                    "template file, and upload this template.",
+                    "Acknowledge that it creates IAM resources, then create the stack.",
+                    "Copy the stack's RoleArn output and paste it back here to finish "
+                    "connecting.",
+                ],
+            }
+        finally:
+            conn.close()
+
+    @app.post("/api/orgs/{org_id}/cloud-grants/{cloud}/validate")
+    def api_validate_cloud_grant(
+        org_id: str, cloud: str, identity: Identity = Depends(require_csrf_header)
+    ):
+        """One live exchange and one live read per granted scope — the only path to
+        `active` (VD4).
+
+        Admin-only, and **on demand only**. There is deliberately no scheduled
+        re-validation: a periodic sweep across every connected org is the poller
+        [ADR 0068](../docs/decisions/0068-observability-is-a-connector-family-push-triggered-and-pull-enriched.md)
+        forbids (Review Note 8).
+
+        Over-privilege is reported as a warning and the grant **still activates** (VD5(d)) —
+        the customer's own IAM is the authority on what they choose to grant.
+        """
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_admin(conn, identity, org_id)
+            cloud = (cloud or "").strip().lower()
+            row = db.get_org_cloud_grant(conn, org_id, cloud)
+            if not row:
+                raise HTTPException(status_code=404, detail=f"No {cloud} grant for this org")
+            if cloud != "aws":
+                raise HTTPException(
+                    status_code=501,
+                    detail=(
+                        f"Validation for {cloud} is not built yet — AWS is phase-b/30 "
+                        "tasks/02, GCP tasks/03, Azure tasks/04."
+                    ),
+                )
+            from agent_core import cloud_credentials
+
+            region = (
+                os.environ.get("AGENT_AWS_REGION")
+                or (db.get_org_runtime_config(conn, org_id) or {}).get("aws_region")
+                or "us-east-1"
+            )
+            outcome = cloud_credentials.validate_aws_grant(
+                dict(row), org_id, region=region
+            )
+            db.set_org_cloud_grant_validation(
+                conn, org_id, cloud, outcome["status"], outcome.get("last_error")
+            )
+            return {**outcome, "grant": _cloud_grant_body(db.get_org_cloud_grant(conn, org_id, cloud))}
+        finally:
+            conn.close()
+
     @app.delete("/api/orgs/{org_id}/cloud-grants/{cloud}")
     def api_delete_cloud_grant(
         org_id: str, cloud: str, identity: Identity = Depends(require_csrf_header)

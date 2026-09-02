@@ -29,12 +29,24 @@ through our own issuer; read it with 0078, it is not optional for `tasks/04`) ·
 (`execution_mode`, the axis this one is independent of) ·
 [ADR 0068](../../../../decisions/0068-observability-is-a-connector-family-push-triggered-and-pull-enriched.md)
 (never poll — binds this spec's validator)
-**Status:** `not-built` · decisions closed 2026-09-02, **amended 2026-09-03**; ready to schedule ·
-unit R12 · stream `deployment` · [ADR 0078](../../../../decisions/0078-customer-cloud-access-is-federated-and-credential-free-one-issuer-three-trust-grants.md)
+**Status:** `partial` · 2026-09-03 · unit R12 · stream `deployment` · tests 420 · decisions closed
+2026-09-02, **amended 2026-09-03** ·
+[ADR 0078](../../../../decisions/0078-customer-cloud-access-is-federated-and-credential-free-one-issuer-three-trust-grants.md)
 + [ADR 0079](../../../../decisions/0079-federated-cloud-credentials-resolve-through-their-own-seam-not-secretresolver.md)
 + [ADR 0080](../../../../decisions/0080-the-azure-leg-federates-through-a-managed-identity-in-our-tenant-not-through-our-own-issuer.md),
-VD1–VD9 + VD6a. Five task files in dependency order; `tasks/01` (issuer + grant record) gates the
-other four. Test baseline at close of Mode A: **377 passed** (2026-09-01).
+VD1–VD9 + VD6a. **`tasks/01` built and deployed** — `agent_core/cloud_issuer.py`, migration `0031`
+`org_cloud_grants` + five store functions on both backends, the two public `/.well-known/` routes and
+four admin-gated grant routes; the issuer answers live on `app.vyomgrid.com`. **`tasks/02` built** —
+`agent_core/cloud_credentials.py` (the frozen `_ADAPTERS` dispatch, `aws` only so far), the
+`AssumeRoleWithWebIdentity` adapter, `GET …/cloud-grants/{cloud}/template` (least-privilege
+CloudFormation), `POST …/cloud-grants/{cloud}/validate` (VD5 a–d, on demand only), and all three AWS
+call sites rewired federated-first with a both-remediation failure message; pytest 390 → 420.
+**The live cross-account exchange is VERIFIED** against real AWS account `733267416156` — template
+deployed in that account, assertion minted on the App Service, `sts:AssumeRoleWithWebIdentity`
+exchanged with no AWS key, one real `tag:GetResources` at `200`, and a negative control proving
+least privilege (`logs:DescribeLogGroups` → `AccessDeniedException`). The production `aws` grant is
+still `pending` because `POST …/validate` is not deployed yet. `tasks/03` (GCP), `tasks/04` (Azure)
+and `tasks/05` (the Settings panel + the remaining `map/` and docs rows) are not started.
 
 ---
 

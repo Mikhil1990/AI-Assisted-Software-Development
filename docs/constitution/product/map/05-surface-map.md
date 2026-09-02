@@ -353,7 +353,7 @@ Agent-override keys: `product_understanding`, `change_impact`, `incident_learnin
 | **Webhook catcher → hosted enqueue** | `AGENT_PLATFORM_API_URL`, `AGENT_PLATFORM_PAT` | when set, `adapters/_webhook_queue.enqueue_webhook_job` `POST`s `/api/jobs` (bearer PAT) instead of a local DB write — the catcher runs standalone with no DB ([ADR 0060](../../../decisions/0060-the-webhook-catcher-runs-standalone-in-the-customer-cloud-the-queue-and-worker-stay-hosted.md)). Same two vars `agent-cli report-run`/`report-baseline` already use |
 | **Connectors** | `CONFLUENCE_BASE_URL`, `CONFLUENCE_EMAIL`, `CONFLUENCE_API_TOKEN`, `NOTION_API_KEY`, `SLACK_WEBHOOK_URL`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`, `SMTP_USER`, `SMTP_PASSWORD` | F13 |
 | **Notification links** | `AGENT_MONITORING_APP_BASE_URL` | deep link appended to an email/Slack notification body — phase-d/08 D6 |
-| **Cloud grant issuer** — ⬜ *planned, unit R12, not built* | `AGENT_CLOUD_ISSUER_URL`, plus the signing-key secret names resolved through `SecretResolver` | the OIDC issuer a customer's cloud trusts — **AWS and GCP only** ([ADR 0078](../../../decisions/0078-customer-cloud-access-is-federated-and-credential-free-one-issuer-three-trust-grants.md) §1 as amended by [ADR 0080](../../../decisions/0080-the-azure-leg-federates-through-a-managed-identity-in-our-tenant-not-through-our-own-issuer.md), [phase-b/30](../../specs/phase-b/30-customer-granted-cloud-access/spec-plan.md) `tasks/01`). More than one key must be publishable at once — rotation overlaps (publish before signing, retire after expiry) or every connected customer breaks at once |
+| **Cloud grant issuer** — ✅ *built, unit R12 (`tasks/01`), live on `app.vyomgrid.com`* | `AGENT_CLOUD_ISSUER_URL`, plus the signing-key secret names resolved through `SecretResolver` | the OIDC issuer a customer's cloud trusts — **AWS and GCP only** ([ADR 0078](../../../decisions/0078-customer-cloud-access-is-federated-and-credential-free-one-issuer-three-trust-grants.md) §1 as amended by [ADR 0080](../../../decisions/0080-the-azure-leg-federates-through-a-managed-identity-in-our-tenant-not-through-our-own-issuer.md), [phase-b/30](../../specs/phase-b/30-customer-granted-cloud-access/spec-plan.md) `tasks/01`). More than one key must be publishable at once — rotation overlaps (publish before signing, retire after expiry) or every connected customer breaks at once |
 | **Azure cloud grant anchor** — ⬜ *planned, unit R12, not built* | `AGENT_AZURE_GRANT_UAMI_CLIENT_ID`, `AGENT_AZURE_GRANT_APP_CLIENT_ID` | the user-assigned managed identity in `rg-vyomgrid-prod` (attached to the `vyomgrid-dashboard` App Service) and our multi-tenant Entra app registration, which together form the Azure leg's federated identity credential ([ADR 0080](../../../decisions/0080-the-azure-leg-federates-through-a-managed-identity-in-our-tenant-not-through-our-own-issuer.md) §2, [phase-b/30](../../specs/phase-b/30-customer-granted-cloud-access/spec-plan.md) `tasks/04`). **Both are identifiers, neither is a secret.** The Azure leg does not use `AGENT_CLOUD_ISSUER_URL` at all, and is unavailable off Azure compute — the adapter then returns `None` and falls back (ADR 0080 §4) |
 | **Tenancy** | `TENANT_REGISTRY_PATH` | `tenant_registry.TenantRegistry` |
 | **Graph / hooks** | `CODEBASE_MEMORY_MCP_BIN`, `CLAUDE_PROJECT_DIR` | map generation, hook scripts |
@@ -378,7 +378,7 @@ property the seams exist to protect.
 
 ---
 
-### Deliberately unauthenticated routes — ⬜ planned, unit R12, not built
+### Deliberately unauthenticated routes — ✅ built, unit R12 (`tasks/01`, 2026-09-03)
 
 `GET /.well-known/openid-configuration` and `GET /.well-known/jwks.json`
 ([phase-b/30](../../specs/phase-b/30-customer-granted-cloud-access/spec-plan.md) `tasks/01`,
@@ -390,12 +390,20 @@ cloud read fail in production while passing every test. They expose the issuer m
 signing keys and nothing else; there is no private key, org id, or customer data on either.
 
 The grant surface itself is the opposite — `GET｜POST /api/orgs/{org_id}/cloud-grants`,
-`PATCH｜DELETE /api/orgs/{org_id}/cloud-grants/{cloud}`,
-`GET /api/orgs/{org_id}/cloud-grants/{cloud}/template`,
-`POST /api/orgs/{org_id}/cloud-grants/{cloud}/validate` — all admin-only
-([ADR 0045](../../../decisions/0045-the-org-admin-role-gates-configuration-and-is-the-first-substitute-approver.md)),
-except the list route, which any member may read (display is open, ADR 0037). None of them can
-return credential material, because none exists.
+`PATCH｜DELETE /api/orgs/{org_id}/cloud-grants/{cloud}` (`tasks/01`),
+`GET /api/orgs/{org_id}/cloud-grants/{cloud}/template` and
+`POST /api/orgs/{org_id}/cloud-grants/{cloud}/validate` (`tasks/02`, **AWS only** — GCP and Azure
+return `501` until `tasks/03`/`04`) — **all six admin-only**, the list route included
+([ADR 0045](../../../decisions/0045-the-org-admin-role-gates-configuration-and-is-the-first-substitute-approver.md):
+a grant is configuration). None of them can return credential material, because none exists.
+
+`…/validate` is the **only** path to `status == "active"`, and it runs **on demand only**: one live
+exchange plus one live read per granted scope. There is deliberately no scheduled re-validation, no
+drift sweep and no "re-check daily" convenience — that is the poller
+[ADR 0068](../../../decisions/0068-observability-is-a-connector-family-push-triggered-and-pull-enriched.md)
+forbids (VD4). `…/template` renders text only; it never reaches a customer's cloud, so
+[ADR 0015](../../../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md) is not in
+tension.
 
 ## 6.1 Adapter / trigger contract
 

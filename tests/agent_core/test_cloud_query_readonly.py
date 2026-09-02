@@ -19,10 +19,15 @@ from agent_core.models.tenant import (
 )
 
 _INTEGRATIONS = Path(cloud_query.__file__).parent
+# unit R12 (spec phase-b/30 VD8): the federated credential seam joins the FILE LIST, never
+# by loosening the pattern. `AssumeRoleWithWebIdentity` mints a token and reads nothing, and
+# it is not a `verb_` method name, so the existing regex covers this module as written.
+_CLOUD_CREDENTIALS = _INTEGRATIONS.parent / "cloud_credentials.py"
 _QUERY_MODULES = [
     _INTEGRATIONS / "azure_resource_query.py",
     _INTEGRATIONS / "aws_resource_query.py",
     _INTEGRATIONS / "gcp_resource_query.py",
+    _CLOUD_CREDENTIALS,
 ]
 
 # unit R7 (phase-b/22 tasks/02): the whole cloud_ops package must also be read-only /
@@ -111,6 +116,7 @@ _TRACK_C_SURFACE = (
     ]
     + sorted(_INTEGRATIONS.glob("pipeline_query*.py"))
     + [
+        _CLOUD_CREDENTIALS,
         _AGENT_CORE / "agents" / "infrastructure.py",
         _AGENT_CORE / "agents" / "devops.py",
         _AGENT_CORE / "agents" / "sre.py",

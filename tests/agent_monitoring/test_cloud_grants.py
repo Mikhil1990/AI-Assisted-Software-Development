@@ -324,3 +324,157 @@ def test_grant_row_holds_no_credential_column(tmp_path):
         conn.close()
     forbidden = {"secret", "password", "client_secret", "access_key", "private_key", "token", "credential"}
     assert not {c for c in cols if any(f in c for f in forbidden)}
+
+
+# ============ spec phase-b/30 `tasks/02` — the template and the validator ============
+#
+# End-to-end through the routes, with only `boto3` stubbed: the assertion is minted by the
+# real issuer, the real adapter presents it, and the real validator reads the response —
+# so what is under test is what the adapter *presented*, not merely that a value came back
+# (Review Note 1).
+
+from datetime import datetime, timedelta, timezone  # noqa: E402
+import sys  # noqa: E402
+
+
+def _grant_for(client, db_path, org: str, scopes, role_arn: str):
+    admin = _mint_pat(db_path, org, f"admin-{org}", role="admin")
+    resp = client.post(
+        f"/api/orgs/{org}/cloud-grants",
+        json={"cloud": "aws", "feature_scopes": scopes},
+        headers=_h(admin),
+    )
+    assert resp.status_code == 201, resp.text
+    patched = client.patch(
+        f"/api/orgs/{org}/cloud-grants/aws",
+        json={"aws_role_arn": role_arn},
+        headers=_h(admin),
+    )
+    assert patched.status_code == 200, patched.text
+    return admin, resp.json()["audience"]
+
+
+class _StubAws:
+    """One object standing in for every AWS client the flow touches."""
+
+    def __init__(self, *, fail=None, attached=()):
+        self.fail = fail
+        self.attached = attached
+        self.presented = {}
+
+    # boto3 module surface
+    def client(self, service, **kwargs):
+        if service == "sts":
+            assert kwargs.get("aws_access_key_id") is None
+        return self
+
+    def assume_role_with_web_identity(self, **kwargs):
+        self.presented = kwargs
+        return {
+            "Credentials": {
+                "AccessKeyId": "ASIA-STUB",
+                "SecretAccessKey": "s",
+                "SessionToken": "t",
+                "Expiration": datetime.now(timezone.utc) + timedelta(seconds=3600),
+            }
+        }
+
+    def get_resources(self, **kwargs):
+        if self.fail == "infra_read":
+            raise RuntimeError("AccessDeniedException: not authorized")
+        return {"ResourceTagMappingList": []}
+
+    def get_role(self, **kwargs):
+        return {"Role": {"AssumeRolePolicyDocument": {"Statement": []}}}
+
+    def list_attached_role_policies(self, **kwargs):
+        return {"AttachedPolicies": [{"PolicyName": n} for n in self.attached]}
+
+
+@pytest.fixture
+def stub_boto3(monkeypatch):
+    stub = _StubAws()
+    monkeypatch.setitem(sys.modules, "boto3", stub)
+    return stub
+
+
+def test_template_route_is_admin_only_and_carries_least_privilege(tmp_path, two_keys):
+    """VD2 + Review Note 6: the artifact the admin runs in their own console, carrying
+    exactly the granted actions and no broad managed read-all."""
+    app, db_path = _app(tmp_path)
+    client = TestClient(app)
+    admin, audience = _grant_for(
+        client, db_path, "org-t", ["infra_read"], "arn:aws:iam::733267416156:role/R"
+    )
+    member = _mint_pat(db_path, "org-t", "member-t", role="member")
+
+    assert client.get("/api/orgs/org-t/cloud-grants/aws/template", headers=_h(member)).status_code == 403
+
+    resp = client.get("/api/orgs/org-t/cloud-grants/aws/template", headers=_h(admin))
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["format"] == "cloudformation"
+    role = body["template"]["Resources"]["VyomGridReadRole"]["Properties"]
+    condition = role["AssumeRolePolicyDocument"]["Statement"][0]["Condition"]
+    assert list(condition) == ["StringEquals"]
+    assert condition["StringEquals"] == {
+        "issuer.test:aud": audience,
+        "issuer.test:sub": "org:org-t",
+    }
+    assert set(role["Policies"][0]["PolicyDocument"]["Statement"][0]["Action"]) == {
+        "tag:GetResources"
+    }
+    assert "ReadOnlyAccess" not in resp.text and "ViewOnlyAccess" not in resp.text
+
+
+def test_validate_activates_a_working_grant_and_presents_this_grants_audience(
+    tmp_path, two_keys, stub_boto3
+):
+    app, db_path = _app(tmp_path)
+    client = TestClient(app)
+    admin, audience = _grant_for(
+        client, db_path, "org-v", ["infra_read"], "arn:aws:iam::733267416156:role/R"
+    )
+
+    resp = client.post("/api/orgs/org-v/cloud-grants/aws/validate", headers=_h(admin))
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["status"] == "active"
+    assert body["grant"]["status"] == "active"
+    assert body["last_error"] is None
+
+    claims = cloud_issuer.decode_without_verification(stub_boto3.presented["WebIdentityToken"])
+    assert claims["aud"] == audience
+    assert claims["sub"] == "org:org-v"
+
+
+def test_validate_marks_a_failing_read_invalid_and_names_the_scope(
+    tmp_path, two_keys, monkeypatch
+):
+    monkeypatch.setitem(sys.modules, "boto3", _StubAws(fail="infra_read"))
+    app, db_path = _app(tmp_path)
+    client = TestClient(app)
+    admin, _ = _grant_for(
+        client, db_path, "org-x", ["infra_read"], "arn:aws:iam::733267416156:role/R"
+    )
+
+    body = client.post("/api/orgs/org-x/cloud-grants/aws/validate", headers=_h(admin)).json()
+    assert body["status"] == "invalid"
+    assert "infra_read" in body["last_error"]
+    assert body["grant"]["status"] == "invalid"
+    assert "infra_read" in body["grant"]["last_error"]
+
+
+def test_validate_warns_on_readonlyaccess_but_still_activates(tmp_path, two_keys, monkeypatch):
+    """VD5(d) — the customer's own IAM is the authority on what they choose to grant, so
+    over-privilege is surfaced and the grant still becomes usable."""
+    monkeypatch.setitem(sys.modules, "boto3", _StubAws(attached=["ReadOnlyAccess"]))
+    app, db_path = _app(tmp_path)
+    client = TestClient(app)
+    admin, _ = _grant_for(
+        client, db_path, "org-w", ["infra_read"], "arn:aws:iam::733267416156:role/R"
+    )
+
+    body = client.post("/api/orgs/org-w/cloud-grants/aws/validate", headers=_h(admin)).json()
+    assert body["status"] == "active"
+    assert any("ReadOnlyAccess" in w for w in body["warnings"])

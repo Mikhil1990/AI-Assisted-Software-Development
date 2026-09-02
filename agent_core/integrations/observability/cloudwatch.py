@@ -10,6 +10,12 @@ mutation verb shape the read-only grep test rejects.
 
 `alert_ref` is the CloudWatch Logs **log group name** the alarm fired against — named by the
 alert payload, not stored per-tenant (VD2, no new `TenantEnvironment` field).
+
+Credentials resolve **federated-first** (unit R12, ADR 0079). Where the org has an active,
+`observability_read`-scoped AWS cloud grant, `resolve_cloud_credential` hands back
+short-lived assumed-role credentials; otherwise it returns `None` and the existing
+`SecretResolver` path runs unchanged — the `execution_mode=local` and self-hosted
+case, a supported outcome rather than an error (spec phase-b/30 Review Note 4).
 """
 
 import logging
@@ -109,21 +115,39 @@ def query_cloudwatch(
     region = resolver.resolve("aws-region", env_var="AGENT_AWS_REGION", tenant_env=tenant_env) or (
         tenant_env.aws.region if tenant_env is not None and tenant_env.aws is not None else None
     )
-    access_key = resolver.resolve(
-        "aws-access-key-id", env_var="AGENT_AWS_ACCESS_KEY_ID", tenant_env=tenant_env
+    # Federated first (R12). `None` -> the SecretResolver path below, unchanged.
+    from agent_core.cloud_credentials import (
+        missing_cloud_credential_message,
+        resolve_cloud_credential,
     )
-    secret_key = resolver.resolve(
-        "aws-secret-access-key", env_var="AGENT_AWS_SECRET_ACCESS_KEY", tenant_env=tenant_env
-    )
-    session_token = resolver.resolve(
-        "aws-session-token", env_var="AGENT_AWS_SESSION_TOKEN", tenant_env=tenant_env
-    )
-    if not region or not access_key or not secret_key:
+
+    org_id = tenant_env.tenant_id if tenant_env is not None else None
+    federated = resolve_cloud_credential("aws", org_id, "observability_read")
+    if federated is not None:
+        keys = dict(federated.credential)
+    else:
+        keys = {
+            "aws_access_key_id": resolver.resolve(
+                "aws-access-key-id", env_var="AGENT_AWS_ACCESS_KEY_ID", tenant_env=tenant_env
+            ),
+            "aws_secret_access_key": resolver.resolve(
+                "aws-secret-access-key",
+                env_var="AGENT_AWS_SECRET_ACCESS_KEY",
+                tenant_env=tenant_env,
+            ),
+            "aws_session_token": resolver.resolve(
+                "aws-session-token", env_var="AGENT_AWS_SESSION_TOKEN", tenant_env=tenant_env
+            ),
+        }
+    if not region or not keys.get("aws_access_key_id") or not keys.get("aws_secret_access_key"):
         raise ValueError(
-            "AWS read credentials not resolved (aws-region/aws-access-key-id/aws-secret-access-key) — "
-            "set AGENT_AWS_REGION/AGENT_AWS_ACCESS_KEY_ID/AGENT_AWS_SECRET_ACCESS_KEY, or a secret "
-            "store named by tenant_env.aws.secrets_manager_arn. The credential must carry a "
-            "read-only role (ReadOnlyAccess / ViewOnlyAccess)."
+            missing_cloud_credential_message(
+                "aws",
+                "set AGENT_AWS_REGION/AGENT_AWS_ACCESS_KEY_ID/AGENT_AWS_SECRET_ACCESS_KEY, "
+                "or a secret store named by tenant_env.aws.secrets_manager_arn "
+                "(aws-region/aws-access-key-id/aws-secret-access-key). The credential must "
+                "carry a read-only role."
+            )
         )
 
     try:
@@ -133,13 +157,7 @@ def query_cloudwatch(
             "boto3 isn't installed — run `uv sync --extra aws-observability`"
         ) from exc
 
-    client = boto3.client(
-        "logs",
-        region_name=region,
-        aws_access_key_id=access_key,
-        aws_secret_access_key=secret_key,
-        aws_session_token=session_token,
-    )
+    client = boto3.client("logs", region_name=region, **keys)
 
     # Read-only: filter_log_events is the Logs SDK's read call; no write method is referenced.
     response = client.filter_log_events(logGroupName=alert_ref, limit=100)

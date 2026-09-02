@@ -263,7 +263,7 @@ binding↔provider match, and rejects a token-looking binding value), read by
 `GET /api/orgs/{id}/runtime-config` (any member — display open, ADR 0037 — the SPA settings view).
 Store helpers `get_org_runtime_config` / `upsert_org_runtime_config`, paired across both backends.
 
-**`org_cloud_grants`** — **⬜ planned, revision `0031`, unit R12, not built**
+**`org_cloud_grants`** — **✅ built, revision `0031`, unit R12** (`tasks/01`, 2026-09-03)
 ([phase-b/30](../../specs/phase-b/30-customer-granted-cloud-access/spec-plan.md) VD1,
 [ADR 0078](../../../decisions/0078-customer-cloud-access-is-federated-and-credential-free-one-issuer-three-trust-grants.md))
 — one row per `(org_id, cloud)`, the record of a customer's **federated, read-only** grant into
@@ -303,8 +303,12 @@ The two stores stay side by side —
 an admin's claim that they consented, and never by a scheduled sweep (VD4: validation is at connect
 and on first use per run; a periodic re-check is the poller
 [ADR 0068](../../../decisions/0068-observability-is-a-connector-family-push-triggered-and-pull-enriched.md)
-forbids). Deleted when the org's cloud connection is removed (VD7) — which removes **our** record and
-revokes nothing in the customer's account; only they can do that, and the delete path must say so.
+forbids). **`DELETE /api/orgs/{org_id}/cloud-grants/{cloud}` *is* the org's cloud disconnect — there
+is no cascade off a repo disconnect** (VD9): this table is org-scoped while `delete_repo_connection`
+is repo-scoped, so cascading there would destroy a multi-repo org's grant as a side effect of
+disconnecting one repository. Deleting the row removes **our** record and revokes nothing in the
+customer's account; only they can do that, and the delete response says which action is still theirs
+(VD7).
 Store helpers `get_org_cloud_grant` / `list_org_cloud_grants` / `upsert_org_cloud_grant` /
 `delete_org_cloud_grant` / `set_org_cloud_grant_validation`, paired across both backends.
 

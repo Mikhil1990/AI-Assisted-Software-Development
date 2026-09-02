@@ -1,9 +1,15 @@
 """AWS CodePipeline read adapter for `pipeline_query` (spec phase-b/23 unit R8 tasks/02).
 
 `codepipeline list_pipelines` → `Pipeline`; `codepipeline list_pipeline_executions` →
-`PipelineRun`. Credentials come from R6's AWS resolution path (`AGENT_AWS_*` env or the
-tenant secret store); `ReadOnlyAccess` covers both calls. `boto3` is a lazy import behind
-`--extra aws-mgmt`.
+`PipelineRun`. Credentials resolve **federated-first** (unit R12, ADR 0079): an active AWS
+grant carrying the `pipeline_read` scope yields short-lived assumed-role credentials;
+otherwise `resolve_cloud_credential` returns `None` and R6's existing AWS resolution path
+(`AGENT_AWS_*` env or the tenant secret store) runs unchanged. `boto3` is a lazy import
+behind `--extra aws-mgmt`.
+
+`pipeline_read` is an **AWS-only** grant scope and that asymmetry is deliberate (ADR 0078
+§5): Azure Pipelines authenticates with an ADO PAT and GitHub Actions with a GitHub App
+token, so neither is on a cloud IAM plane at all.
 
 CodePipeline is the default meaning of "pipeline" for AWS; a CodeBuild adapter is additive
 (a separate module) if a customer needs it (spec Risks & Open Questions).
@@ -37,31 +43,44 @@ def _client(ctx: PipelineQueryContext):
         or tenant_env.aws.region
         or ctx.region
     )
-    access_key = resolver.resolve(
-        "aws-access-key-id", env_var="AGENT_AWS_ACCESS_KEY_ID", tenant_env=tenant_env
+    # Federated first (R12). `None` -> the SecretResolver path below, unchanged.
+    from agent_core.cloud_credentials import (
+        missing_cloud_credential_message,
+        resolve_cloud_credential,
     )
-    secret_key = resolver.resolve(
-        "aws-secret-access-key", env_var="AGENT_AWS_SECRET_ACCESS_KEY", tenant_env=tenant_env
-    )
-    session_token = resolver.resolve(
-        "aws-session-token", env_var="AGENT_AWS_SESSION_TOKEN", tenant_env=tenant_env
-    )
-    if not region or not access_key or not secret_key:
+
+    federated = resolve_cloud_credential("aws", tenant_env.tenant_id, "pipeline_read")
+    if federated is not None:
+        keys = dict(federated.credential)
+    else:
+        keys = {
+            "aws_access_key_id": resolver.resolve(
+                "aws-access-key-id", env_var="AGENT_AWS_ACCESS_KEY_ID", tenant_env=tenant_env
+            ),
+            "aws_secret_access_key": resolver.resolve(
+                "aws-secret-access-key",
+                env_var="AGENT_AWS_SECRET_ACCESS_KEY",
+                tenant_env=tenant_env,
+            ),
+            "aws_session_token": resolver.resolve(
+                "aws-session-token", env_var="AGENT_AWS_SESSION_TOKEN", tenant_env=tenant_env
+            ),
+        }
+    if not region or not keys.get("aws_access_key_id") or not keys.get("aws_secret_access_key"):
         raise ValueError(
-            "AWS read credentials not resolved (aws-region/aws-access-key-id/"
-            "aws-secret-access-key) — the credential must carry ReadOnlyAccess."
+            missing_cloud_credential_message(
+                "aws",
+                "set AGENT_AWS_REGION/AGENT_AWS_ACCESS_KEY_ID/AGENT_AWS_SECRET_ACCESS_KEY, "
+                "or a secret store named by tenant_env.aws.secrets_manager_arn "
+                "(aws-region/aws-access-key-id/aws-secret-access-key). The credential must "
+                "carry a read-only role."
+            )
         )
     try:
         import boto3
     except ImportError as exc:
         raise ImportError("boto3 isn't installed — run `uv sync --extra aws-mgmt`") from exc
-    return boto3.client(
-        "codepipeline",
-        region_name=region,
-        aws_access_key_id=access_key,
-        aws_secret_access_key=secret_key,
-        aws_session_token=session_token,
-    )
+    return boto3.client("codepipeline", region_name=region, **keys)
 
 
 def list_codepipelines(ctx: PipelineQueryContext) -> List[Pipeline]:

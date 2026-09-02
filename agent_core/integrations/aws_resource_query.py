@@ -6,9 +6,18 @@ Read-only by construction (ADR 0061 §5): the only call this module makes is
 is referenced anywhere in this file (grep-enforced by
 `tests/agent_core/test_cloud_query_readonly.py`).
 
-The customer's AWS credential must be pre-scoped to a read-only role (`ReadOnlyAccess` or
-`ViewOnlyAccess`) — see `cloud_deployment/README.md`. This adapter never falls back to a
-broader credential.
+Credentials resolve **federated-first** (unit R12, [ADR 0079](../../docs/decisions/0079-federated-cloud-credentials-resolve-through-their-own-seam-not-secretresolver.md)):
+`resolve_cloud_credential("aws", …)` returns a short-lived `AssumeRoleWithWebIdentity`
+credential when the org has an active AWS grant, and **`None`** when it has not — in which
+case the pre-existing `SecretResolver` path runs completely unchanged. That `None` is the
+`execution_mode=local` and self-hosted path and is a supported outcome, never an error
+(spec phase-b/30 Review Note 4).
+
+On the `SecretResolver` path the customer's AWS credential must be pre-scoped to a
+read-only role — see `cloud_deployment/README.md`. This adapter never falls back to a
+broader credential. On the federated path least privilege is the template's job: the
+generated role carries only the actions for the granted scopes, and `ReadOnlyAccess` is
+rejected outright (ADR 0078 §5).
 """
 
 import logging
@@ -52,21 +61,38 @@ def query_live_resources_aws(
         resolver.resolve("aws-region", env_var="AGENT_AWS_REGION", tenant_env=tenant_env)
         or tenant_env.aws.region
     )
-    access_key = resolver.resolve(
-        "aws-access-key-id", env_var="AGENT_AWS_ACCESS_KEY_ID", tenant_env=tenant_env
+    # Federated first (R12). `None` -> the SecretResolver path below, unchanged.
+    from agent_core.cloud_credentials import (
+        missing_cloud_credential_message,
+        resolve_cloud_credential,
     )
-    secret_key = resolver.resolve(
-        "aws-secret-access-key", env_var="AGENT_AWS_SECRET_ACCESS_KEY", tenant_env=tenant_env
-    )
-    session_token = resolver.resolve(
-        "aws-session-token", env_var="AGENT_AWS_SESSION_TOKEN", tenant_env=tenant_env
-    )
-    if not region or not access_key or not secret_key:
+
+    federated = resolve_cloud_credential("aws", tenant_env.tenant_id, "infra_read")
+    if federated is not None:
+        keys = dict(federated.credential)
+    else:
+        keys = {
+            "aws_access_key_id": resolver.resolve(
+                "aws-access-key-id", env_var="AGENT_AWS_ACCESS_KEY_ID", tenant_env=tenant_env
+            ),
+            "aws_secret_access_key": resolver.resolve(
+                "aws-secret-access-key",
+                env_var="AGENT_AWS_SECRET_ACCESS_KEY",
+                tenant_env=tenant_env,
+            ),
+            "aws_session_token": resolver.resolve(
+                "aws-session-token", env_var="AGENT_AWS_SESSION_TOKEN", tenant_env=tenant_env
+            ),
+        }
+    if not region or not keys.get("aws_access_key_id") or not keys.get("aws_secret_access_key"):
         raise ValueError(
-            "AWS read credentials not resolved (aws-region/aws-access-key-id/aws-secret-access-key) — "
-            "set AGENT_AWS_REGION/AGENT_AWS_ACCESS_KEY_ID/AGENT_AWS_SECRET_ACCESS_KEY, or a secret "
-            "store named by tenant_env.aws.secrets_manager_arn. The credential must carry a "
-            "read-only role (ReadOnlyAccess / ViewOnlyAccess)."
+            missing_cloud_credential_message(
+                "aws",
+                "set AGENT_AWS_REGION/AGENT_AWS_ACCESS_KEY_ID/AGENT_AWS_SECRET_ACCESS_KEY, "
+                "or a secret store named by tenant_env.aws.secrets_manager_arn "
+                "(aws-region/aws-access-key-id/aws-secret-access-key). The credential must "
+                "carry a read-only role."
+            )
         )
 
     try:
@@ -76,13 +102,7 @@ def query_live_resources_aws(
             "boto3 isn't installed — run `uv sync --extra aws-mgmt`"
         ) from exc
 
-    client = boto3.client(
-        "resourcegroupstaggingapi",
-        region_name=region,
-        aws_access_key_id=access_key,
-        aws_secret_access_key=secret_key,
-        aws_session_token=session_token,
-    )
+    client = boto3.client("resourcegroupstaggingapi", region_name=region, **keys)
 
     # Read-only: get_resources is the tagging API's list call; no write method is referenced.
     resources: List[LiveResource] = []

@@ -5,51 +5,52 @@
 
 ### Entry index — newest first
 
-41 entries, 3753 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+42 entries, 3966 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-03 | [phase-b/30 (unit R12) `tasks/01` — the OIDC issuer + the `org_cloud_grants` record](#2026-09-03-phase-b30-unit-r12-tasks01-the-oidc-issuer-the-orgcloudgrants-record) | 3698–3807 |
-| 2026-09-01 | [phase-b/29 (unit X3) tasks/03 Step 8 — hosted clone sandboxed; **UNIT X3 COMPLETE, X1 UNBLOCKED*](#2026-09-01-phase-b29-unit-x3-tasks03-step-8-hosted-clone-sandboxed-unit-x3-complete-x1-unblocked) | 3568–3697 |
-| 2026-09-01 | [phase-b/29 (unit X3) tasks/03 Steps 1-7 — local-first execution; Step 8 (sandbox) not started](#2026-09-01-phase-b29-unit-x3-tasks03-steps-1-7-local-first-execution-step-8-sandbox-not-started) | 3431–3567 |
-| 2026-09-01 | [phase-b/29 (unit X3) tasks/02 — provider credential dispatch + `GIT_ASKPASS` injection; Step 5 f](#2026-09-01-phase-b29-unit-x3-tasks02-provider-credential-dispatch-gitaskpass-injection-step-5-folded-into-tasks03-by-user-decision) | 3315–3430 |
-| 2026-09-01 | [phase-b/29 (unit X3) tasks/01 — write-time URL validation + git-output redaction done; sandboxed](#2026-09-01-phase-b29-unit-x3-tasks01-write-time-url-validation-git-output-redaction-done-sandboxed-clone-step-5-blocked-and-reported) | 3202–3314 |
-| 2026-08-31 | [phase-b/19 (unit R1) tasks/03 — bundle ref pinned + deploy runbook staged; **live deploy NOT don](#2026-08-31-phase-b19-unit-r1-tasks03-bundle-ref-pinned-deploy-runbook-staged-live-deploy-not-done-no-signed-org) | 3153–3201 |
-| 2026-08-31 | [phase-1/08 (unit P7) tasks/03 — fail-loud load + `tenant_id ≡ org_id` validation](#2026-08-31-phase-108-unit-p7-tasks03-fail-loud-load-tenantid-orgid-validation) | 3074–3152 |
-| 2026-08-31 | [phase-1/08 (unit P7) tasks/02 — `GET /api/runtime/tenant-config` + `TenantRegistry` dual-source](#2026-08-31-phase-108-unit-p7-tasks02-get-apiruntimetenant-config-tenantregistry-dual-source) | 2980–3073 |
-| 2026-08-31 | [phase-1/08 (unit P7) tasks/01 — hosted-DB per-org runtime-config store + onboarding fields](#2026-08-31-phase-108-unit-p7-tasks01-hosted-db-per-org-runtime-config-store-onboarding-fields) | 2896–2979 |
-| 2026-08-31 | [phase-b/28 (unit R11) tasks/01 + tasks/02 — hosted webhook PR-review HITL gate — **UNIT R11 COMP](#2026-08-31-phase-b28-unit-r11-tasks01-tasks02-hosted-webhook-pr-review-hitl-gate-unit-r11-complete) | 2814–2895 |
-| 2026-08-30 | [phase-b/25 (unit R10) tasks/01 + tasks/02 — SRE reliability-posture digest + the consolidated Tr](#2026-08-30-phase-b25-unit-r10-tasks01-tasks02-sre-reliability-posture-digest-the-consolidated-track-c-read-only-proof-unit-r10-complete-track-c-r6-r10-complete) | 2719–2813 |
-| 2026-08-30 | [phase-b/24 (unit R9) tasks/01 — `pipeline-author` (draft-PR a repo-grounded pipeline file, never](#2026-08-30-phase-b24-unit-r9-tasks01-pipeline-author-draft-pr-a-repo-grounded-pipeline-file-never-deploy-unit-r9-complete) | 2651–2718 |
-| 2026-08-30 | [phase-b/23 (unit R8) tasks/01 + tasks/02 — pipeline read + re-run proposal, all three CI systems](#2026-08-30-phase-b23-unit-r8-tasks01-tasks02-pipeline-read-re-run-proposal-all-three-ci-systems-unit-r8-complete) | 2552–2650 |
-| 2026-08-30 | [phase-b/22 (unit R7) tasks/01 + tasks/02 — `ChangeProposal` + `infra-propose`/`infra-verify` + t](#2026-08-30-phase-b22-unit-r7-tasks01-tasks02-changeproposal-infra-proposeinfra-verify-the-org-scoped-sreops-gate-mode-b-one-mode-a-seam) | 2442–2551 |
-| 2026-08-30 | [phase-b/21 (unit R6) tasks/02 — Infrastructure agent + `--cloud`/`--question` + Activity digest](#2026-08-30-phase-b21-unit-r6-tasks02-infrastructure-agent---cloud--question-activity-digest) | 2364–2441 |
-| 2026-08-30 | [phase-b/27 (unit S5) tasks/01 — queue aging, colour bands, urgency with a stated reason](#2026-08-30-phase-b27-unit-s5-tasks01-queue-aging-colour-bands-urgency-with-a-stated-reason) | 2278–2363 |
-| 2026-08-30 | [phase-b/21 (unit R6) tasks/01 — read-only cloud-query foundation](#2026-08-30-phase-b21-unit-r6-tasks01-read-only-cloud-query-foundation) | 2178–2277 |
-| 2026-08-30 | [phase-b/26 (unit S4) — recommendations as a distinct record type — Mode A + Mode B, **UNIT S4 CO](#2026-08-30-phase-b26-unit-s4-recommendations-as-a-distinct-record-type-mode-a-mode-b-unit-s4-complete) | 2095–2177 |
-| 2026-08-30 | [phase-b/19 (unit R1) tasks/02 — `package-webhook` bundler + per-cloud ADO route + hosted enqueue](#2026-08-30-phase-b19-unit-r1-tasks02-package-webhook-bundler-per-cloud-ado-route-hosted-enqueue) | 1992–2094 |
-| 2026-08-30 | [phase-b/20 (unit R3) — webhook request-path de-blocking, Mode A + Mode B, **UNIT R3 COMPLETE**](#2026-08-30-phase-b20-unit-r3-webhook-request-path-de-blocking-mode-a-mode-b-unit-r3-complete) | 1930–1991 |
-| 2026-08-30 | [phase-b/19 (unit R1) Mode A + tasks/01 — contract table + packaging manifest format](#2026-08-30-phase-b19-unit-r1-mode-a-tasks01-contract-table-packaging-manifest-format) | 1860–1929 |
-| 2026-08-30 | [phase-b/18 (unit R4) tasks/03 — clean-container run GREEN + locked pair `v0.6.1`; **units R4 AND](#2026-08-30-phase-b18-unit-r4-tasks03-clean-container-run-green-locked-pair-v061-units-r4-and-r2-built) | 1773–1859 |
-| 2026-08-30 | [phase-b/18 (unit R4) tasks/01 + tasks/02 — deploy deleted, projector relocated, refs repointed](#2026-08-30-phase-b18-unit-r4-tasks01-tasks02-deploy-deleted-projector-relocated-refs-repointed) | 1628–1772 |
-| 2026-08-30 | [phase-b/16 (unit R2) tasks/03 — release + install half done; v0.6.0 shipped](#2026-08-30-phase-b16-unit-r2-tasks03-release-install-half-done-v060-shipped) | 1529–1627 |
-| 2026-08-30 | [phase-b/17 (unit S6) tasks/01 + tasks/02 + tasks/03 — **UNIT S6 COMPLETE**](#2026-08-30-phase-b17-unit-s6-tasks01-tasks02-tasks03-unit-s6-complete) | 1400–1528 |
-| 2026-08-30 | [phase-b/16 (unit R2) tasks/01 + tasks/02 done; tasks/03 partial](#2026-08-30-phase-b16-unit-r2-tasks01-tasks02-done-tasks03-partial) | 1330–1399 |
-| 2026-08-30 | [phase-b/15 (unit S3) tasks/01 + tasks/02 — **UNIT S3 COMPLETE**](#2026-08-30-phase-b15-unit-s3-tasks01-tasks02-unit-s3-complete) | 1240–1329 |
-| 2026-08-29 | [phase-b/11 (unit P6) task 03 (surfaces) — all Steps done; **unit P6 complete**](#2026-08-29-phase-b11-unit-p6-task-03-surfaces-all-steps-done-unit-p6-complete) | 1179–1239 |
-| 2026-08-29 | [phase-b/11 (unit P6) task 02 (capture at the engines) — all Steps done (new tests skipped per K7](#2026-08-29-phase-b11-unit-p6-task-02-capture-at-the-engines-all-steps-done-new-tests-skipped-per-k7) | 1118–1178 |
-| 2026-08-29 | [phase-b/11 (unit P6) task 01 (schema + record plumbing) — all Steps done (tests skipped per K7)](#2026-08-29-phase-b11-unit-p6-task-01-schema-record-plumbing-all-steps-done-tests-skipped-per-k7) | 1023–1117 |
-| 2026-08-29 | [phase-b/14 task 01 (`assigned_to` column, write path, read filter) — all Steps done](#2026-08-29-phase-b14-task-01-assignedto-column-write-path-read-filter-all-steps-done) | 919–1022 |
-| 2026-08-29 | [phase-b/10 task 03 (`/me` role field + minimal SPA gating) — Steps 1–5 done · **SPEC COMPLETE (u](#2026-08-29-phase-b10-task-03-me-role-field-minimal-spa-gating-steps-1-5-done-spec-complete-unit-s1) | 835–918 |
-| 2026-08-29 | [phase-b/10 task 02 (enforce admin on config routes) — Steps 1–6 done](#2026-08-29-phase-b10-task-02-enforce-admin-on-config-routes-steps-1-6-done) | 760–834 |
-| 2026-08-29 | [phase-b/10 task 01 (role column, migration, backfill, helpers) — Steps 1–5, 7 done](#2026-08-29-phase-b10-task-01-role-column-migration-backfill-helpers-steps-1-5-7-done) | 678–759 |
-| 2026-08-29 | [phase-b/13 task 03 (Wire the Native Skills) — Steps 1–7 done; **spec complete**](#2026-08-29-phase-b13-task-03-wire-the-native-skills-steps-1-7-done-spec-complete) | 576–677 |
-| 2026-08-29 | [phase-b/13 task 02 (`agent-cli report-run` + Local Spool) — Steps 1–9 done](#2026-08-29-phase-b13-task-02-agent-cli-report-run-local-spool-steps-1-9-done) | 466–575 |
-| 2026-08-29 | [phase-b/13 task 01 (Run Ingest Endpoint `POST /api/runs`) — Steps 1–7 done](#2026-08-29-phase-b13-task-01-run-ingest-endpoint-post-apiruns-steps-1-7-done) | 382–465 |
-| 2026-08-29 | [phase-b/12 task 03 (Live Cutover of app.vyomgrid.com) — Steps 10–12 done · P1 COMPLETE](#2026-08-29-phase-b12-task-03-live-cutover-of-appvyomgridcom-steps-10-12-done-p1-complete) | 286–381 |
-| 2026-08-29 | [phase-b/12 — decision only: `tenant_id="local"` history backfill (no code)](#2026-08-29-phase-b12-decision-only-tenantidlocal-history-backfill-no-code) | 267–285 |
-| 2026-08-29 | [phase-b/12 task 02 (Auth0 Tenant & OIDC Wiring) — Steps 7–9 done](#2026-08-29-phase-b12-task-02-auth0-tenant-oidc-wiring-steps-7-9-done) | 171–266 |
-| 2026-08-29 | [phase-b/12 task 01 (Delete the `local` Auth Mode) — Steps 1–6 done](#2026-08-29-phase-b12-task-01-delete-the-local-auth-mode-steps-1-6-done) | 63–170 |
+| 2026-09-03 | [phase-b/30 (unit R12) `tasks/02` — the credential seam + the AWS grant; **live cross-account exc](#2026-09-03-phase-b30-unit-r12-tasks02-the-credential-seam-the-aws-grant-live-cross-account-exchange-verified) | 3810–4021 |
+| 2026-09-03 | [phase-b/30 (unit R12) `tasks/01` — the OIDC issuer + the `org_cloud_grants` record](#2026-09-03-phase-b30-unit-r12-tasks01-the-oidc-issuer-the-orgcloudgrants-record) | 3699–3809 |
+| 2026-09-01 | [phase-b/29 (unit X3) tasks/03 Step 8 — hosted clone sandboxed; **UNIT X3 COMPLETE, X1 UNBLOCKED*](#2026-09-01-phase-b29-unit-x3-tasks03-step-8-hosted-clone-sandboxed-unit-x3-complete-x1-unblocked) | 3569–3698 |
+| 2026-09-01 | [phase-b/29 (unit X3) tasks/03 Steps 1-7 — local-first execution; Step 8 (sandbox) not started](#2026-09-01-phase-b29-unit-x3-tasks03-steps-1-7-local-first-execution-step-8-sandbox-not-started) | 3432–3568 |
+| 2026-09-01 | [phase-b/29 (unit X3) tasks/02 — provider credential dispatch + `GIT_ASKPASS` injection; Step 5 f](#2026-09-01-phase-b29-unit-x3-tasks02-provider-credential-dispatch-gitaskpass-injection-step-5-folded-into-tasks03-by-user-decision) | 3316–3431 |
+| 2026-09-01 | [phase-b/29 (unit X3) tasks/01 — write-time URL validation + git-output redaction done; sandboxed](#2026-09-01-phase-b29-unit-x3-tasks01-write-time-url-validation-git-output-redaction-done-sandboxed-clone-step-5-blocked-and-reported) | 3203–3315 |
+| 2026-08-31 | [phase-b/19 (unit R1) tasks/03 — bundle ref pinned + deploy runbook staged; **live deploy NOT don](#2026-08-31-phase-b19-unit-r1-tasks03-bundle-ref-pinned-deploy-runbook-staged-live-deploy-not-done-no-signed-org) | 3154–3202 |
+| 2026-08-31 | [phase-1/08 (unit P7) tasks/03 — fail-loud load + `tenant_id ≡ org_id` validation](#2026-08-31-phase-108-unit-p7-tasks03-fail-loud-load-tenantid-orgid-validation) | 3075–3153 |
+| 2026-08-31 | [phase-1/08 (unit P7) tasks/02 — `GET /api/runtime/tenant-config` + `TenantRegistry` dual-source](#2026-08-31-phase-108-unit-p7-tasks02-get-apiruntimetenant-config-tenantregistry-dual-source) | 2981–3074 |
+| 2026-08-31 | [phase-1/08 (unit P7) tasks/01 — hosted-DB per-org runtime-config store + onboarding fields](#2026-08-31-phase-108-unit-p7-tasks01-hosted-db-per-org-runtime-config-store-onboarding-fields) | 2897–2980 |
+| 2026-08-31 | [phase-b/28 (unit R11) tasks/01 + tasks/02 — hosted webhook PR-review HITL gate — **UNIT R11 COMP](#2026-08-31-phase-b28-unit-r11-tasks01-tasks02-hosted-webhook-pr-review-hitl-gate-unit-r11-complete) | 2815–2896 |
+| 2026-08-30 | [phase-b/25 (unit R10) tasks/01 + tasks/02 — SRE reliability-posture digest + the consolidated Tr](#2026-08-30-phase-b25-unit-r10-tasks01-tasks02-sre-reliability-posture-digest-the-consolidated-track-c-read-only-proof-unit-r10-complete-track-c-r6-r10-complete) | 2720–2814 |
+| 2026-08-30 | [phase-b/24 (unit R9) tasks/01 — `pipeline-author` (draft-PR a repo-grounded pipeline file, never](#2026-08-30-phase-b24-unit-r9-tasks01-pipeline-author-draft-pr-a-repo-grounded-pipeline-file-never-deploy-unit-r9-complete) | 2652–2719 |
+| 2026-08-30 | [phase-b/23 (unit R8) tasks/01 + tasks/02 — pipeline read + re-run proposal, all three CI systems](#2026-08-30-phase-b23-unit-r8-tasks01-tasks02-pipeline-read-re-run-proposal-all-three-ci-systems-unit-r8-complete) | 2553–2651 |
+| 2026-08-30 | [phase-b/22 (unit R7) tasks/01 + tasks/02 — `ChangeProposal` + `infra-propose`/`infra-verify` + t](#2026-08-30-phase-b22-unit-r7-tasks01-tasks02-changeproposal-infra-proposeinfra-verify-the-org-scoped-sreops-gate-mode-b-one-mode-a-seam) | 2443–2552 |
+| 2026-08-30 | [phase-b/21 (unit R6) tasks/02 — Infrastructure agent + `--cloud`/`--question` + Activity digest](#2026-08-30-phase-b21-unit-r6-tasks02-infrastructure-agent---cloud--question-activity-digest) | 2365–2442 |
+| 2026-08-30 | [phase-b/27 (unit S5) tasks/01 — queue aging, colour bands, urgency with a stated reason](#2026-08-30-phase-b27-unit-s5-tasks01-queue-aging-colour-bands-urgency-with-a-stated-reason) | 2279–2364 |
+| 2026-08-30 | [phase-b/21 (unit R6) tasks/01 — read-only cloud-query foundation](#2026-08-30-phase-b21-unit-r6-tasks01-read-only-cloud-query-foundation) | 2179–2278 |
+| 2026-08-30 | [phase-b/26 (unit S4) — recommendations as a distinct record type — Mode A + Mode B, **UNIT S4 CO](#2026-08-30-phase-b26-unit-s4-recommendations-as-a-distinct-record-type-mode-a-mode-b-unit-s4-complete) | 2096–2178 |
+| 2026-08-30 | [phase-b/19 (unit R1) tasks/02 — `package-webhook` bundler + per-cloud ADO route + hosted enqueue](#2026-08-30-phase-b19-unit-r1-tasks02-package-webhook-bundler-per-cloud-ado-route-hosted-enqueue) | 1993–2095 |
+| 2026-08-30 | [phase-b/20 (unit R3) — webhook request-path de-blocking, Mode A + Mode B, **UNIT R3 COMPLETE**](#2026-08-30-phase-b20-unit-r3-webhook-request-path-de-blocking-mode-a-mode-b-unit-r3-complete) | 1931–1992 |
+| 2026-08-30 | [phase-b/19 (unit R1) Mode A + tasks/01 — contract table + packaging manifest format](#2026-08-30-phase-b19-unit-r1-mode-a-tasks01-contract-table-packaging-manifest-format) | 1861–1930 |
+| 2026-08-30 | [phase-b/18 (unit R4) tasks/03 — clean-container run GREEN + locked pair `v0.6.1`; **units R4 AND](#2026-08-30-phase-b18-unit-r4-tasks03-clean-container-run-green-locked-pair-v061-units-r4-and-r2-built) | 1774–1860 |
+| 2026-08-30 | [phase-b/18 (unit R4) tasks/01 + tasks/02 — deploy deleted, projector relocated, refs repointed](#2026-08-30-phase-b18-unit-r4-tasks01-tasks02-deploy-deleted-projector-relocated-refs-repointed) | 1629–1773 |
+| 2026-08-30 | [phase-b/16 (unit R2) tasks/03 — release + install half done; v0.6.0 shipped](#2026-08-30-phase-b16-unit-r2-tasks03-release-install-half-done-v060-shipped) | 1530–1628 |
+| 2026-08-30 | [phase-b/17 (unit S6) tasks/01 + tasks/02 + tasks/03 — **UNIT S6 COMPLETE**](#2026-08-30-phase-b17-unit-s6-tasks01-tasks02-tasks03-unit-s6-complete) | 1401–1529 |
+| 2026-08-30 | [phase-b/16 (unit R2) tasks/01 + tasks/02 done; tasks/03 partial](#2026-08-30-phase-b16-unit-r2-tasks01-tasks02-done-tasks03-partial) | 1331–1400 |
+| 2026-08-30 | [phase-b/15 (unit S3) tasks/01 + tasks/02 — **UNIT S3 COMPLETE**](#2026-08-30-phase-b15-unit-s3-tasks01-tasks02-unit-s3-complete) | 1241–1330 |
+| 2026-08-29 | [phase-b/11 (unit P6) task 03 (surfaces) — all Steps done; **unit P6 complete**](#2026-08-29-phase-b11-unit-p6-task-03-surfaces-all-steps-done-unit-p6-complete) | 1180–1240 |
+| 2026-08-29 | [phase-b/11 (unit P6) task 02 (capture at the engines) — all Steps done (new tests skipped per K7](#2026-08-29-phase-b11-unit-p6-task-02-capture-at-the-engines-all-steps-done-new-tests-skipped-per-k7) | 1119–1179 |
+| 2026-08-29 | [phase-b/11 (unit P6) task 01 (schema + record plumbing) — all Steps done (tests skipped per K7)](#2026-08-29-phase-b11-unit-p6-task-01-schema-record-plumbing-all-steps-done-tests-skipped-per-k7) | 1024–1118 |
+| 2026-08-29 | [phase-b/14 task 01 (`assigned_to` column, write path, read filter) — all Steps done](#2026-08-29-phase-b14-task-01-assignedto-column-write-path-read-filter-all-steps-done) | 920–1023 |
+| 2026-08-29 | [phase-b/10 task 03 (`/me` role field + minimal SPA gating) — Steps 1–5 done · **SPEC COMPLETE (u](#2026-08-29-phase-b10-task-03-me-role-field-minimal-spa-gating-steps-1-5-done-spec-complete-unit-s1) | 836–919 |
+| 2026-08-29 | [phase-b/10 task 02 (enforce admin on config routes) — Steps 1–6 done](#2026-08-29-phase-b10-task-02-enforce-admin-on-config-routes-steps-1-6-done) | 761–835 |
+| 2026-08-29 | [phase-b/10 task 01 (role column, migration, backfill, helpers) — Steps 1–5, 7 done](#2026-08-29-phase-b10-task-01-role-column-migration-backfill-helpers-steps-1-5-7-done) | 679–760 |
+| 2026-08-29 | [phase-b/13 task 03 (Wire the Native Skills) — Steps 1–7 done; **spec complete**](#2026-08-29-phase-b13-task-03-wire-the-native-skills-steps-1-7-done-spec-complete) | 577–678 |
+| 2026-08-29 | [phase-b/13 task 02 (`agent-cli report-run` + Local Spool) — Steps 1–9 done](#2026-08-29-phase-b13-task-02-agent-cli-report-run-local-spool-steps-1-9-done) | 467–576 |
+| 2026-08-29 | [phase-b/13 task 01 (Run Ingest Endpoint `POST /api/runs`) — Steps 1–7 done](#2026-08-29-phase-b13-task-01-run-ingest-endpoint-post-apiruns-steps-1-7-done) | 383–466 |
+| 2026-08-29 | [phase-b/12 task 03 (Live Cutover of app.vyomgrid.com) — Steps 10–12 done · P1 COMPLETE](#2026-08-29-phase-b12-task-03-live-cutover-of-appvyomgridcom-steps-10-12-done-p1-complete) | 287–382 |
+| 2026-08-29 | [phase-b/12 — decision only: `tenant_id="local"` history backfill (no code)](#2026-08-29-phase-b12-decision-only-tenantidlocal-history-backfill-no-code) | 268–286 |
+| 2026-08-29 | [phase-b/12 task 02 (Auth0 Tenant & OIDC Wiring) — Steps 7–9 done](#2026-08-29-phase-b12-task-02-auth0-tenant-oidc-wiring-steps-7-9-done) | 172–267 |
+| 2026-08-29 | [phase-b/12 task 01 (Delete the `local` Auth Mode) — Steps 1–6 done](#2026-08-29-phase-b12-task-01-delete-the-local-auth-mode-steps-1-6-done) | 64–171 |
 
 <!-- END GENERATED: log-index -->
 
@@ -3805,3 +3806,216 @@ template generator, the connect-time validator, and the three AWS call sites. **
 first:** that the deployed issuer answers publicly (`curl https://app.vyomgrid.com/.well-known/jwks.json`
 with no credential → `200`), since every live criterion in `tasks/02` depends on it. Baseline to
 inherit: **390 passed**.
+
+### 2026-09-03 — phase-b/30 (unit R12) `tasks/02` — the credential seam + the AWS grant; **live cross-account exchange VERIFIED**
+
+**Stream:** `deployment`. **Mode B**, spec [phase-b/30](../constitution/specs/phase-b/30-customer-granted-cloud-access/spec-plan.md),
+task file `tasks/02`. **Steps 1–7 all done, and the live cross-account leg was completed** against
+real AWS account `733267416156` — see *The live cross-account check* below.
+
+**Test count: 390 before → 420 after** (30 new, all under this task's Evaluation Criteria; K7
+respected — no other tests added). No pre-existing test regressed. Baseline re-confirmed at session
+start with `uv sync --extra dev --extra monitoring && uv run pytest` → `390 passed`.
+
+**Session opened by re-confirming `tasks/01` is live**, as its hand-off required:
+`curl -s https://app.vyomgrid.com/.well-known/jwks.json` → `200`, one key, `kid k20260903`, public
+fields only (`kty/use/alg/kid/n/e`); the control `curl -o /dev/null -w '%{http_code}'
+https://app.vyomgrid.com/api/orgs/x/cloud-grants` → `401`, proving auth *is* enforced elsewhere and
+the public 200 is not a disabled-auth artifact.
+
+#### What was built
+
+- **`agent_core/cloud_credentials.py`** (new) — the seam [ADR 0079](../decisions/0079-federated-cloud-credentials-resolve-through-their-own-seam-not-secretresolver.md)
+  decides, on `git_credentials.py`'s shape: a module-level `_ADAPTERS` dict (`aws` only today —
+  `gcp` is `tasks/03`, `azure` `tasks/04`, and until then both resolve to `None`, never an error), a
+  frozen `CloudCredential` dataclass (`cloud`, `grant_id`, `credential`, `expires_at`), thin adapter
+  functions, and a lazy `agent_monitoring.db` import inside `resolve_cloud_credential`.
+- **The AWS adapter** — mints a `tasks/01` assertion for the grant's audience and exchanges it at
+  `sts:AssumeRoleWithWebIdentity`, presenting **no** customer credential
+  (`aws_access_key_id=None, aws_secret_access_key=None` on the STS client — asserted in the stub).
+  The grant's `external_id` qualifies the STS session name so the customer's CloudTrail shows which
+  grant a call ran under. The classic cross-account role + external ID is never attempted.
+- **`GET /api/orgs/{org_id}/cloud-grants/{cloud}/template`** — admin-only. Renders a CloudFormation
+  template creating an `AWS::IAM::OIDCProvider` for our issuer with this grant's audience as its one
+  client id, and an `AWS::IAM::Role` whose trust policy pins **both** `aud` and `sub` under
+  `StringEquals`, with an **inline** least-privilege policy and no `ManagedPolicyArns` key at all.
+  GCP/Azure return `501` naming the task that builds them.
+- **`POST /api/orgs/{org_id}/cloud-grants/{cloud}/validate`** — admin-only, on demand only, VD5 (a)–(d).
+  Writes through `set_org_cloud_grant_validation`. **No scheduler, no cron, no sweep** (VD4, Review Note 8).
+- **All three AWS call sites rewired federated-first**: `aws_resource_query.py` (`infra_read`),
+  `pipeline_query_aws.py` (`pipeline_read`), `observability/cloudwatch.py` (`observability_read`).
+  Each tries `resolve_cloud_credential("aws", tenant_env.tenant_id, <scope>)`; on a `CloudCredential`
+  it builds the same `boto3` client from it, on `None` the pre-existing `SecretResolver` path runs
+  **completely unchanged**. The read call itself was not restructured.
+- **Both-remediation failure message** — `missing_cloud_credential_message()`, one shared text used
+  by all three, naming *connect a cloud grant in Settings → Connect cloud* **and** the env vars /
+  `tenant_env.aws.secrets_manager_arn` secret store (Review Note 5).
+- **`cloud_credentials.py` added to the *file lists*** in `tests/agent_core/test_cloud_query_readonly.py`
+  (`_QUERY_MODULES` and `_TRACK_C_SURFACE`) — the pattern was **not** touched (VD8). No named
+  allowance was needed: `assume_role_with_web_identity` is not a `verb_` method name, so the existing
+  regex covers the module as written.
+
+#### Evaluation criteria — met and verified
+
+| Criterion | Signal |
+|---|---|
+| `import agent_core.cloud_credentials` succeeds with `boto3` **not** installed | `boto3 installed: False` / `boto3 in sys.modules after import: False`. `test_import_succeeds_without_boto3` re-asserts it in a **subprocess**, so an SDK another test imported cannot make it pass by accident |
+| `resolve_cloud_credential("aws", org_with_no_grant, "infra_read", conn)` returns `None`, not an exception | `test_resolve_returns_none_when_the_org_has_no_grant`, plus `test_resolve_returns_none_rather_than_raising` over `pending` / `invalid` / `revoked` / un-ticked-scope, and `test_resolve_returns_none_for_a_cloud_with_no_adapter_yet` for gcp/azure |
+| With no grant, all three AWS call sites behave byte-identically to today | `uv run pytest tests/agent_core/` → `245 passed`, every pre-existing AWS test (`test_aws_adapter_raises_without_binding`, `test_aws_adapter_raises_without_credentials`, the dispatch tests, the A6 cloudwatch tests) passing **unmodified** — the only edit to a pre-existing test file was adding a path to two file lists |
+| Against a stubbed STS, a `CloudCredential` with `expires_at` within the hour and a JWT whose `aud ==` the grant's audience | `test_exchange_returns_a_short_lived_credential_bound_to_the_grant` decodes the assertion the adapter **actually presented** and asserts `aud`, `sub == org:org-1` and `iss` — checking what was handed over, not that a value came back (Review Note 1) |
+| Template: no `ReadOnlyAccess` / `ViewOnlyAccess` / `"Action": "*"`; `StringEquals` on **both** `aud` and `sub`, no `StringLike`/wildcard; inline action list **exactly** the granted set | `test_template_carries_no_broad_read_all_and_no_action_wildcard` (also asserts `ManagedPolicyArns` is absent entirely), `test_trust_policy_pins_both_aud_and_sub_with_stringequals` (`list(condition) == ["StringEquals"]`), `test_inline_policy_actions_are_exactly_the_granted_set` — **set equality** over all four scope combinations |
+| A `feature_scopes=["infra_read"]` template contains no `logs:` or `codepipeline:` action | `test_infra_read_only_template_mentions_no_logs_or_codepipeline_action` |
+| `POST …/validate` with a failing read → `status == "invalid"` + `last_error` naming the scope; passing → `active` | `test_validate_marks_a_failed_read_invalid_and_names_the_scope` (all three scopes) and `test_validate_marks_a_working_grant_active` at the module level; `test_validate_marks_a_failing_read_invalid_and_names_the_scope` / `test_validate_activates_a_working_grant_and_presents_this_grants_audience` end-to-end **through the route**, with only `boto3` stubbed, asserting the row's own `status` and `last_error` |
+| `POST …/validate` on a role carrying `ReadOnlyAccess` → `active` **with** an over-privilege warning | `test_validate_warns_on_readonlyaccess_but_still_activates`, at both the module and the route (VD5(d): warn, do not block) |
+| The `query_live_resources_aws` failure message names **both** remediations | `test_failure_message_names_both_remediations` asserts on the text: `"cloud grant"`, `"Connect cloud"`, `"AGENT_AWS_ACCESS_KEY_ID"`, `"secrets_manager_arn"` |
+| `test_cloud_query_readonly.py` genuinely covers `cloud_credentials.py` | Verified by **temporarily** appending `return client.delete_stack(StackName="x")`: `test_query_module_references_no_mutation_verb[cloud_credentials.py]` **and** `test_track_c_surface_issues_no_mutating_call[cloud_credentials.py]` both failed, naming line 667. Line removed; `41 passed` again |
+| `uv run pytest` | `420 passed` (was `390 passed`) |
+
+**One real defect the criteria caught.** The template's default role name was
+`VyomGridReadOnlyAccessRole`, which made `"ReadOnlyAccess" not in rendered` fail. The name was
+cosmetic but it would have put the exact string a security reviewer greps for into every customer's
+account. Renamed `VyomGridFederatedReadRole`. Review Note 6 in miniature, and worth recording.
+
+#### Decisions taken this session, and where they are recorded
+
+Two implementation judgements, neither of which re-opens a closed decision. Both are stated here and
+in `cloud_credentials.py`'s own docstrings; neither is product-shaped, so neither needs an ADR.
+
+- **VD5 (c) and (d) degrade to "not verifiable" instead of widening the closed action list.** Both
+  checks need `iam:GetRole` / `iam:ListAttachedRolePolicies`, which a grant deliberately does **not**
+  carry — the action list is closed (ADR 0078 §5) and adding two IAM reads to make our own validator
+  pass would be exactly the "weaken it to make the template pass" failure Review Note 6 names. So on
+  a real least-privilege grant those two checks report `checked: false` with the reason in the
+  response, rather than inventing a verdict. (a) and (b) are unaffected and remain hard: a failure in
+  either marks the grant `invalid`. **This means live over-privilege detection is best-effort, and it
+  is surfaced in the response rather than hidden.**
+- **`resolve_cloud_credential(conn=None)` does not open a monitoring DB speculatively.**
+  `db.get_connection()` brings the schema to head on first use, so calling it from an adapter would
+  materialize a monitoring database inside any local runtime that never had one — a side effect for a
+  lookup that was always going to answer "no grants here". `_grant_store_exists()` decides without
+  connecting: on SQLite (the default) absence of the file *is* the answer; any other backend is a
+  hosted deployment where the store exists.
+
+No closed decision was re-opened. `ReadOnlyAccess`, the classic cross-account role, an Azure/GCP
+pipeline scope, a re-validation poller, any cloud write, and keying resolution off `execution_mode`
+were all avoided as specified.
+
+#### Files touched
+
+`agent_core/cloud_credentials.py` (new) · `agent_core/integrations/aws_resource_query.py` ·
+`agent_core/integrations/pipeline_query_aws.py` ·
+`agent_core/integrations/observability/cloudwatch.py` · `agent_monitoring/api.py` (the two new
+routes) · `tests/agent_core/test_cloud_credentials.py` (new) ·
+`tests/agent_core/test_cloud_query_readonly.py` (file lists only) ·
+`tests/agent_monitoring/test_cloud_grants.py` (the `tasks/02` route block) · the spec plan's
+**Status** line · `map/02-module-graph.md` (the `cloud_credentials.py` row flipped to built-for-AWS;
+the three AWS call-site rows' "Planned (R12)" clauses narrowed to "AWS rewired, Azure/GCP planned") ·
+`map/04-data-contracts.md` (`org_cloud_grants` flipped to built; the VD7 sentence corrected to VD9 —
+the grant's own `DELETE` **is** the disconnect, there is no repo cascade) ·
+`map/05-surface-map.md` (the `/.well-known/` section and the issuer row flipped to built; the six
+grant routes listed with `template`/`validate` marked AWS-only; the incorrect "except the list route,
+which any member may read" corrected — `api_list_cloud_grants` calls `_require_org_admin`, so all six
+are admin-only).
+
+`tasks/05` still owns the remaining `map/` and docs rows; only rows this task actually changed were
+touched.
+
+#### Not verified, and why
+
+- **The production grant is still `pending`, not `active`.** `status == "active"` is reachable only
+  through `POST …/cloud-grants/{cloud}/validate` (VD4), and that route is in this session's
+  **uncommitted, undeployed** code. The live exchange and read below prove the trust works; the row
+  will flip the first time validate runs against the deployed build. It was **not** forced to
+  `active` by hand, and `PATCH` deliberately cannot set it.
+- **Minting a production assertion needs a shell on the App Service.** The issuer private key exists
+  only in Key Vault `vyomgriddashboardkv` (secret `cloud-issuer-key-k20260903`) under **access
+  policies, not RBAC**, granted to the App Service's system-assigned identity
+  (`a3d82643-4cb6-48c7-969e-8bcc2b11eda6`) alone — subscription Owner does not grant data-plane read,
+  and no vault policy was added for a human, deliberately. The Kudu `/api/command` endpoint is
+  reachable and authenticated but runs in the **Kudu** container, not the app's custom image, so it
+  cannot reach the app's Python. `az webapp create-remote-connection` opens the tunnel and reports
+  SSH available, but driving `ssh` with a scripted password was refused by this environment's command
+  classifier and was **not** worked around. The remaining path is an interactive
+  `az webapp ssh -g rg-vyomgrid-prod -n vyomgrid-dashboard`, which the user can run.
+- **No AWS resource was created.** Nothing exists in `733267416156` as a result of this session.
+
+#### The live cross-account check — done, with real output
+
+Above the Evaluation Criteria, end to end against real AWS account **`733267416156`** (`us-east-1`),
+using **no AWS access key at any point** — `sts:AssumeRoleWithWebIdentity` is an unauthenticated STS
+call, and asking for a key would have defeated the unit.
+
+1. **Grant** — `POST /api/orgs/{id}/cloud-grants` on the deployed app (org-admin PAT), scopes
+   `["infra_read"]`, audience `0be9c1c3…f937`, external id `407ee7c3…f357`, `status: pending`.
+2. **Template** — rendered by `render_aws_cloudformation_template` from that grant's own audience and
+   `subject_for_org`, and handed to the user.
+3. **Deployed by the user** in their own console — stack `vyomgrid-cloud-grant`, both resources
+   `CREATE_COMPLETE`. Role ARN `arn:aws:iam::733267416156:role/VyomGridFederatedReadRole`, patched
+   back onto the grant via `PATCH`.
+4. **Assertion minted on the App Service** (`/app/.venv/bin/python`, `KIDS: ['k20260903']`,
+   `ISS: https://app.vyomgrid.com`) — the private key never left Key Vault and no vault access policy
+   was added for a human.
+5. **Exchange** — one `curl` to `https://sts.amazonaws.com/`. AWS STS fetched our public JWKS
+   anonymously and accepted the token:
+
+   ```
+   <Audience>0be9c1c344aa5ec9e290740ef0d73d0eca580c0c9bf8f937</Audience>
+   <Provider>arn:aws:iam::733267416156:oidc-provider/app.vyomgrid.com</Provider>
+   <Arn>arn:aws:sts::733267416156:assumed-role/VyomGridFederatedReadRole/vyomgrid-407ee7c3dd6d98179d8f</Arn>
+   <SubjectFromWebIdentityToken>org:21fb7204-78dc-4a5f-bee7-bcc75bfee683</SubjectFromWebIdentityToken>
+   <Expiration>2026-09-03T00:14:35Z</Expiration>
+   ```
+
+   `Audience` and `SubjectFromWebIdentityToken` are STS echoing back the two claims the trust policy
+   pinned with `StringEquals` — the per-grant isolation VD6 exists for, confirmed by AWS itself.
+   Expiry one hour out, as `MaxSessionDuration` requires.
+6. **One real read**, SigV4-signed with the returned temporary credentials (stdlib `hmac`/`hashlib`,
+   no SDK): `tag:GetResources` → **HTTP 200**,
+   `{"ResourceTagMappingList":[{"ResourceARN":"arn:aws:cloudformation:us-east-1:733267416156:stack/vyomgrid-cloud-grant/1cde4a20-…"}]}`.
+7. **Negative control — least privilege proven, not assumed.** The same credentials against
+   `logs:DescribeLogGroups`, which the `infra_read`-only grant does **not** carry → **HTTP 400**
+   `AccessDeniedException: … is not authorized to perform: logs:DescribeLogGroups … because no
+   identity-based policy allows the logs:DescribeLogGroups action`. This is the direct evidence
+   Review Note 6 asks for: the role really does carry only the granted scope's actions, and a
+   `ReadOnlyAccess` role would have returned 200 here.
+
+**An operational finding worth carrying forward:** a shell obtained through App Service SSH
+(portal or `az webapp ssh`) does **not** inherit the App Service *application settings* — only the
+app process (PID 1) has them. Minting from that shell requires loading `/proc/1/environ` first.
+`az` is also not on the container's PATH. This is now the documented way to mint by hand.
+
+#### Live resources this session created, and what still exists at session end
+
+- **One production `aws` cloud grant**, created through the deployed `POST /api/orgs/{id}/cloud-grants`
+  route with an org-admin PAT the user supplied for this purpose: org
+  `21fb7204-78dc-4a5f-bee7-bcc75bfee683`, scopes `["infra_read"]`, `status: pending`, audience
+  `0be9c1c344aa5ec9e290740ef0d73d0eca580c0c9bf8f937`, now carrying
+  `aws_role_arn: arn:aws:iam::733267416156:role/VyomGridFederatedReadRole`. **It still exists**, and
+  is still `pending` (only validate activates it). `DELETE /api/orgs/{id}/cloud-grants/aws` removes it.
+- **A CloudFormation stack `vyomgrid-cloud-grant` in AWS account `733267416156` (`us-east-1`)**,
+  deployed by the user: an IAM OIDC provider `app.vyomgrid.com` and the IAM role
+  `VyomGridFederatedReadRole`. **Both still exist**, and grant `tag:GetResources` only. Deleting the
+  stack revokes our access immediately and needs nothing from us — which is the property the unit
+  exists to deliver.
+- The rendered template was written to the user's Desktop as `vyomgrid-cloud-grant.json` — a local
+  file, not a cloud resource.
+- The org-admin PAT used here was supplied in the session transcript and **should be rotated**.
+- **`tasks/02` Steps 1–7 are complete and locally verified**; the live leg is an extra bar above the
+  Evaluation Criteria, every one of which is met with real command output above.
+- **The pre-existing fresh-Postgres migration defect stands, untouched** — `alembic upgrade head`
+  fails at `0016_run_cost_and_prompt_telemetry` because `alembic_version.version_num` is
+  `VARCHAR(32)` and four revision ids are 33–34 chars. Production runs SQLite and is unaffected.
+  Fixing it needs its own decision; `tasks/02` adds no migration, so nothing here is implicated.
+
+#### Where the next session starts
+
+**`tasks/02` is complete.** `tasks/03` — the GCP leg (Workload Identity Federation). The dispatch,
+the `CloudCredential` shape, the template-route and validate-route patterns and the
+`None`-means-fall-back contract all exist now, so GCP adds one `_ADAPTERS` entry, one adapter, the
+`gcloud`/Terraform snippet branch, its validator branch, and **widens** the two GCP call sites, which
+take no credentials argument today.
+
+**It must settle first:** whether to deploy this build before `tasks/03`. Nothing blocks `tasks/03`,
+but the production `aws` grant stays `pending` until `POST …/validate` exists in the deployed image —
+one deploy would flip it `active` and close the loop on the row that is already live. Baseline to
+inherit: **420 passed**.

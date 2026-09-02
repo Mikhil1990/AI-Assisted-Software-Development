@@ -49,6 +49,7 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **R9** | [phase-b/24](../constitution/specs/phase-b/24-new-pipeline-authoring/spec-plan.md) | ✅ Built |
 | **R10** | [phase-b/25](../constitution/specs/phase-b/25-sre-reliability-posture/spec-plan.md) | ✅ Built |
 | **R11** | [phase-b/28](../constitution/specs/phase-b/28-hosted-webhook-hitl-gate/spec-plan.md) | ✅ Built |
+| **R12** | [phase-b/30](../constitution/specs/phase-b/30-customer-granted-cloud-access/spec-plan.md) | 🟡 Partial |
 | **S1** | [phase-b/10](../constitution/specs/phase-b/10-governance-and-rbac/spec-plan.md) | ✅ Built |
 | **S2** | [phase-b/14](../constitution/specs/phase-b/14-per-person-approval-queue/spec-plan.md) | ✅ Built |
 | **S3** | [phase-b/15](../constitution/specs/phase-b/15-persona-slot-assignment/spec-plan.md) | ✅ Built |
