@@ -30,7 +30,12 @@ COPY agent_core/ agent_core/
 COPY agent_monitoring/ agent_monitoring/
 COPY agent_human/ agent_human/
 
-RUN uv sync --extra monitoring --no-dev
+# `aws-mgmt` is boto3, and the hosted worker needs it to exercise a customer's federated
+# AWS cloud grant (unit R12, ADR 0078 §7 — a read-only federated grant MAY be exercised
+# from the hosted app, since there is no credential to take custody of). Without it
+# `resolve_cloud_credential` raises the lazy-import error and every grant validates as
+# `invalid`. GCP and Azure extras join this line with tasks/03 and tasks/04.
+RUN uv sync --extra monitoring --extra aws-mgmt --no-dev
 
 COPY --from=frontend /frontend/dist/ agent_monitoring/frontend/dist/
 

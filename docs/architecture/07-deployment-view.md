@@ -94,7 +94,11 @@ multi-tenancy.
   cold-start latency on approval actions) running the "Web App for Containers" site
   `vyomgrid-dashboard`, IaC in [`infra/dashboard/main.bicep`](../../infra/dashboard/main.bicep).
 - **Image**: built by [`Dockerfile`](../../Dockerfile) (multi-stage: `node:20-slim` builds the
-  frontend, `python:3.12-slim` + `uv sync --extra monitoring` runs it), pushed to
+  frontend, `python:3.12-slim` + `uv sync --extra monitoring --extra aws-mgmt` runs it —
+  `aws-mgmt` is `boto3`, which the hosted side needs to exercise a customer's federated AWS
+  cloud grant ([ADR 0078](../decisions/0078-customer-cloud-access-is-federated-and-credential-free-one-issuer-three-trust-grants.md)
+  §7; without it every AWS grant validates as `invalid` on the lazy-import error. GCP and
+  Azure extras join it with unit R12's `tasks/03` and `tasks/04`), pushed to
   `ghcr.io/mikhil1990/agent-monitoring-dashboard` (public, no registry credentials needed to
   pull) by [`.github/workflows/deploy-dashboard.yml`](../../.github/workflows/deploy-dashboard.yml)
   on every push to `main` touching `agent_monitoring/`, `agent_core/`, `agent_human/`, or the
