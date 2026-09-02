@@ -44,8 +44,9 @@ call sites rewired federated-first with a both-remediation failure message; pyte
 **The live cross-account exchange is VERIFIED** against real AWS account `733267416156` — template
 deployed in that account, assertion minted on the App Service, `sts:AssumeRoleWithWebIdentity`
 exchanged with no AWS key, one real `tag:GetResources` at `200`, and a negative control proving
-least privilege (`logs:DescribeLogGroups` → `AccessDeniedException`). The production `aws` grant is
-still `pending` because `POST …/validate` is not deployed yet. `tasks/03` (GCP), `tasks/04` (Azure)
+least privilege (`logs:DescribeLogGroups` → `AccessDeniedException`). **Deployed** (`96e35c8`,
+`0229a93` — the latter adds `--extra aws-mgmt` to the image, without which the hosted side cannot
+exercise any AWS grant); the production `aws` grant validated live and is **`active`**. `tasks/03` (GCP), `tasks/04` (Azure)
 and `tasks/05` (the Settings panel + the remaining `map/` and docs rows) are not started.
 
 ---

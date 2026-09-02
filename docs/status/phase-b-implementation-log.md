@@ -5,12 +5,12 @@
 
 ### Entry index — newest first
 
-42 entries, 3966 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+42 entries, 3999 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-03 | [phase-b/30 (unit R12) `tasks/02` — the credential seam + the AWS grant; **live cross-account exc](#2026-09-03-phase-b30-unit-r12-tasks02-the-credential-seam-the-aws-grant-live-cross-account-exchange-verified) | 3810–4021 |
-| 2026-09-03 | [phase-b/30 (unit R12) `tasks/01` — the OIDC issuer + the `org_cloud_grants` record](#2026-09-03-phase-b30-unit-r12-tasks01-the-oidc-issuer-the-orgcloudgrants-record) | 3699–3809 |
+| 2026-09-03 | [phase-b/30 (unit R12) `tasks/02` — the credential seam + the AWS grant; **live cross-account exc](#2026-09-03-phase-b30-unit-r12-tasks02-the-credential-seam-the-aws-grant-live-cross-account-exchange-verified) | 3845–4054 |
+| 2026-09-03 | [phase-b/30 (unit R12) `tasks/01` — the OIDC issuer + the `org_cloud_grants` record](#2026-09-03-phase-b30-unit-r12-tasks01-the-oidc-issuer-the-orgcloudgrants-record) | 3699–3844 |
 | 2026-09-01 | [phase-b/29 (unit X3) tasks/03 Step 8 — hosted clone sandboxed; **UNIT X3 COMPLETE, X1 UNBLOCKED*](#2026-09-01-phase-b29-unit-x3-tasks03-step-8-hosted-clone-sandboxed-unit-x3-complete-x1-unblocked) | 3569–3698 |
 | 2026-09-01 | [phase-b/29 (unit X3) tasks/03 Steps 1-7 — local-first execution; Step 8 (sandbox) not started](#2026-09-01-phase-b29-unit-x3-tasks03-steps-1-7-local-first-execution-step-8-sandbox-not-started) | 3432–3568 |
 | 2026-09-01 | [phase-b/29 (unit X3) tasks/02 — provider credential dispatch + `GIT_ASKPASS` injection; Step 5 f](#2026-09-01-phase-b29-unit-x3-tasks02-provider-credential-dispatch-gitaskpass-injection-step-5-folded-into-tasks03-by-user-decision) | 3316–3431 |
@@ -3798,6 +3798,41 @@ availability-critical public dependency + the three-step key-rotation procedure)
   the user's next step** and no downstream live criterion can pass before it.
 - **No live cloud exchange** was attempted — correct for this task, which ships no cloud SDK.
 
+#### Deployed, and the packaging gap it exposed
+
+Committed to `main` and deployed at the user's request, so the live production grant could be closed
+out rather than left `pending` (K8 — asked and granted; N18 — straight to `main`, no branch).
+
+- `96e35c8` — the `tasks/02` work above.
+- `0229a93` — **a real gap the deploy surfaced.** The container ran
+  `uv sync --extra monitoring --no-dev`, so `boto3` was absent and the first live
+  `POST …/validate` returned `status: invalid`, `last_error: "exchange: boto3 isn't installed"`.
+  The code behaved correctly — a lazy import, failing legibly, recorded truthfully — but the hosted
+  side could not exercise any AWS grant. [ADR 0078](../decisions/0078-customer-cloud-access-is-federated-and-credential-free-one-issuer-three-trust-grants.md)
+  §7 says a read-only federated grant **may** be exercised from the hosted app, so the image needs
+  the SDK: `--extra aws-mgmt` (boto3 alone) added to the `Dockerfile`, and
+  `docs/architecture/07-deployment-view.md`'s image description reconciled. GCP and Azure extras join
+  that line with `tasks/03` and `tasks/04` — **this will recur for each, and the next task should add
+  its extra in the same commit as its adapter.**
+
+**`POST /api/orgs/{id}/cloud-grants/aws/validate` after the redeploy — the production grant is now
+`active`:**
+
+```
+"status": "active", "last_error": null, "warnings": []
+exchange                          ok=true    assumed the role; credential expires in 3599s
+read:infra_read                   ok=true    tag:GetResources returned 1 resource(s)
+trust_policy_bound_to_this_grant  checked=false  AccessDenied on iam:GetRole
+least_privilege                   checked=false  AccessDenied on iam:ListAttachedRolePolicies
+```
+
+The two `checked=false` rows are the *designed* outcome of the VD5 (c)/(d) judgement recorded above,
+now confirmed against real IAM rather than argued: a least-privilege grant genuinely cannot read its
+own role, and the validator says so with the reason instead of inventing a verdict or widening the
+closed action list to make itself pass. **A deployment whose (c)/(d) rows come back `checked=true`
+has a role with more permission than ADR 0078 §5 grants** — that is the signal to look at, and it is
+the inverse of what a naive reading would expect.
+
 #### Where the next session starts
 
 `tasks/02` — `agent_core/cloud_credentials.py` (the frozen dispatch is born here, on
@@ -3922,11 +3957,8 @@ touched.
 
 #### Not verified, and why
 
-- **The production grant is still `pending`, not `active`.** `status == "active"` is reachable only
-  through `POST …/cloud-grants/{cloud}/validate` (VD4), and that route is in this session's
-  **uncommitted, undeployed** code. The live exchange and read below prove the trust works; the row
-  will flip the first time validate runs against the deployed build. It was **not** forced to
-  `active` by hand, and `PATCH` deliberately cannot set it.
+- **Everything named in this entry is now verified, including in production.** Nothing on
+  `tasks/02` is left unverified. See *Deployed, and the packaging gap it exposed* below.
 - **Minting a production assertion needs a shell on the App Service.** The issuer private key exists
   only in Key Vault `vyomgriddashboardkv` (secret `cloud-issuer-key-k20260903`) under **access
   policies, not RBAC**, granted to the App Service's system-assigned identity
@@ -3991,7 +4023,8 @@ app process (PID 1) has them. Minting from that shell requires loading `/proc/1/
   `21fb7204-78dc-4a5f-bee7-bcc75bfee683`, scopes `["infra_read"]`, `status: pending`, audience
   `0be9c1c344aa5ec9e290740ef0d73d0eca580c0c9bf8f937`, now carrying
   `aws_role_arn: arn:aws:iam::733267416156:role/VyomGridFederatedReadRole`. **It still exists**, and
-  is still `pending` (only validate activates it). `DELETE /api/orgs/{id}/cloud-grants/aws` removes it.
+  now **`active`**, validated live against the real account (below).
+  `DELETE /api/orgs/{id}/cloud-grants/aws` removes it.
 - **A CloudFormation stack `vyomgrid-cloud-grant` in AWS account `733267416156` (`us-east-1`)**,
   deployed by the user: an IAM OIDC provider `app.vyomgrid.com` and the IAM role
   `VyomGridFederatedReadRole`. **Both still exist**, and grant `tag:GetResources` only. Deleting the
@@ -4015,7 +4048,7 @@ the `CloudCredential` shape, the template-route and validate-route patterns and 
 `gcloud`/Terraform snippet branch, its validator branch, and **widens** the two GCP call sites, which
 take no credentials argument today.
 
-**It must settle first:** whether to deploy this build before `tasks/03`. Nothing blocks `tasks/03`,
-but the production `aws` grant stays `pending` until `POST …/validate` exists in the deployed image —
-one deploy would flip it `active` and close the loop on the row that is already live. Baseline to
-inherit: **420 passed**.
+**It must settle first:** nothing external — `tasks/02` is closed, deployed and live. Within
+`tasks/03`, settle which GCP extra the hosted image needs and add it to the `Dockerfile` **in the
+same commit as the adapter**, so the packaging gap that cost a redeploy here does not repeat. Baseline
+to inherit: **420 passed**.
