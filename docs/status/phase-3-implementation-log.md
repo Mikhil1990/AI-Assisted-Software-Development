@@ -5,13 +5,15 @@
 
 ### Entry index — newest first
 
-3 entries, 251 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+5 entries, 410 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-01 | [phase-3/06 (Observability connector family / unit A6): tasks/01 reconciled, tasks/02 implemented](#2026-09-01-phase-306-observability-connector-family-unit-a6-tasks01-reconciled-tasks02-implemented) | 192–267 |
-| 2026-08-24 | [phase-3/05 (Policy Guardrail Flow): Task 02 implemented — spec complete](#2026-08-24-phase-305-policy-guardrail-flow-task-02-implemented-spec-complete) | 104–191 |
-| 2026-08-24 | [phase-3/05 (Policy Guardrail Flow): Mode A decisions closed, Task 01 implemented](#2026-08-24-phase-305-policy-guardrail-flow-mode-a-decisions-closed-task-01-implemented) | 23–103 |
+| 2026-09-01 | [phase-3/06 (Observability connector family / unit A6): tasks/04 implemented — spec complete](#2026-09-01-phase-306-observability-connector-family-unit-a6-tasks04-implemented-spec-complete) | 339–428 |
+| 2026-09-01 | [phase-3/06 (Observability connector family / unit A6): tasks/03 implemented](#2026-09-01-phase-306-observability-connector-family-unit-a6-tasks03-implemented) | 271–338 |
+| 2026-09-01 | [phase-3/06 (Observability connector family / unit A6): tasks/01 reconciled, tasks/02 implemented](#2026-09-01-phase-306-observability-connector-family-unit-a6-tasks01-reconciled-tasks02-implemented) | 194–270 |
+| 2026-08-24 | [phase-3/05 (Policy Guardrail Flow): Task 02 implemented — spec complete](#2026-08-24-phase-305-policy-guardrail-flow-task-02-implemented-spec-complete) | 106–193 |
+| 2026-08-24 | [phase-3/05 (Policy Guardrail Flow): Mode A decisions closed, Task 01 implemented](#2026-08-24-phase-305-policy-guardrail-flow-mode-a-decisions-closed-task-01-implemented) | 25–105 |
 
 <!-- END GENERATED: log-index -->
 
@@ -265,3 +267,162 @@ Nothing left unverified for tasks/02.
 extra, `gcp` dispatch branch, `tests/fixtures/observability/gcp/`, extend the read-only test).
 Nothing to settle first — VD1–VD4 cover it. Baseline **367 passed**. Nothing committed this
 session (K8).
+
+## 2026-09-01 — phase-3/06 (Observability connector family / unit A6): tasks/03 implemented
+
+**Spec:** [06 — The observability connector family](../constitution/specs/phase-3/06-observability-connector-family/spec-plan.md)
+· **Mode B** · stream `agent-context` · governing [ADR 0068](../decisions/0068-observability-is-a-connector-family-push-triggered-and-pull-enriched.md) / [ADR 0072](../decisions/0072-a6-ships-no-inbound-receiver-the-first-alert-route-is-a2.md).
+
+### Starting state
+
+`tasks/01`–`02` verified green (previous entry). Test baseline this session: **367 passed**
+(`uv run pytest`) — matches `tasks/02`'s recorded post-task count, not the spec's close-out of
+341. Stated before the first edit. VD1–VD4 cover everything in this task; nothing to settle.
+
+### tasks/03 (GCP Error Reporting adapter) — Steps 1–6, all done
+
+- **Step 1–2** — `agent_core/integrations/observability/gcp_errors.py`: `query_gcp_errors(alert_ref,
+  resolver=None, tenant_env=None)` issues **one** bounded
+  `errorreporting_v1beta1.ErrorStatsServiceClient().list_events(project_name, group_id)` read.
+  `alert_ref` is the Error Reporting **group id**. The write-capable `google.cloud.error_reporting.Client`
+  (the *reporting* client) is deliberately **not** imported — the read path is the Error Stats
+  service, noted in the module docstring. Project id resolved exactly as `gcp_resource_query.py`
+  does it: `gcp-project-id` via `SecretResolver` (env `AGENT_GCP_PROJECT_ID`) → fallback
+  `tenant_env.gcp.secret_manager_project`; named `ValueError` on an unresolved project,
+  `ImportError` naming `uv sync --extra gcp-observability`. `google.cloud.errorreporting_v1beta1`
+  lazy-imported inside the function. No new `TenantEnvironment` field (VD2 / Review Note 5).
+- **Step 3** — split into pure `_map_response(raw) -> ObservabilitySignal` (maps
+  `{"errorEvents": [{eventTime, serviceContext, message, context.reportLocation}, …], "groupId": …}`
+  → `ErrorEvent` list + top-event `ObservabilitySignal`, `source_provider="gcp"`, `external_id`
+  = the group id, `files` = sorted distinct `reportLocation.filePath`) and the thin SDK-calling
+  function that flattens the proto response into that dict. Fixture
+  `tests/fixtures/observability/gcp/sample_query_result.json` — a realistic two-event
+  `checkout-api` `TypeError` `list_events` payload.
+- **Step 4** — `"gcp"` branch wired into `query_observability` dispatch in `base.py` (was the
+  shared `ValueError`); docstring line updated (only `supabase` unbuilt now).
+- **Step 5** — `test_observability_readonly.py` adapter list now `[azure_monitor.py,
+  cloudwatch.py, gcp_errors.py]`; added `test_gcp_map_response_against_fixture` and
+  `test_query_observability_gcp_dispatch_no_network` (monkeypatched, no network).
+- **Step 6** — `gcp-observability` extra (`google-cloud-logging>=3.9.0`,
+  `google-cloud-error-reporting>=1.11.0`) added to `pyproject.toml` (VD2).
+
+### Evaluation criteria — all met and verified
+
+| Criterion | Signal |
+|---|---|
+| `query_observability("gcp", <group id>)` against the fixture returns `ObservabilitySignal`, no network | `test_query_observability_gcp_dispatch_no_network` passes |
+| `import agent_core.integrations.observability` with GCP SDKs absent | `python -c "import google.cloud.errorreporting_v1beta1"` → `ModuleNotFoundError: No module named 'google'`; `import agent_core.integrations.observability` → `pkg import OK` |
+| read-only test parametrizes `[azure_monitor.py, cloudwatch.py, gcp_errors.py]`, catches a mutation verb | injected `client.create_export_task()` into `gcp_errors.py` → `test_adapter_module_references_no_mutation_verb[gcp_errors.py]` failed; reverted |
+| Azure + AWS branches/fixture tests from `tasks/01`–`02` unchanged and passing | full `test_observability_readonly.py` → **12 passed** (was 9) |
+| no new `TenantEnvironment` field | `git status` shows `agent_core/models/tenant.py` untouched |
+| `uv run pytest` ≥ baseline | **370 passed** (367 + 3 new tests) |
+
+Nothing left unverified for tasks/03. No seam crossed — no ADR needed (K1).
+
+### Files touched
+
+`agent_core/integrations/observability/gcp_errors.py` (new),
+`agent_core/integrations/observability/base.py` (`gcp` dispatch branch + docstring),
+`tests/agent_core/test_observability_readonly.py` (gcp_errors parametrize + 2 tests),
+`tests/fixtures/observability/gcp/sample_query_result.json` (new), `pyproject.toml`
+(`gcp-observability` extra), `docs/constitution/product/map/02-module-graph.md` (`observability/`
+row: gcp_errors.py + SDK + dispatch), spec-plan Status line + Planned Scope rows 2/5/7/8.
+
+### Next session
+
+`tasks/04` — Supabase logs/errors adapter (reuses the existing `supabase` extra, `psycopg`) +
+the family-wide consolidated read-only test finalization. It flips phase-3/06's Status line to
+`built`. Baseline **370 passed**. Nothing committed this session (K8).
+
+---
+
+## 2026-09-01 — phase-3/06 (Observability connector family / unit A6): tasks/04 implemented — spec complete
+
+**Spec:** [06 — The observability connector family](../constitution/specs/phase-3/06-observability-connector-family/spec-plan.md)
+· **Mode B** · stream `agent-context` · governing [ADR 0068](../decisions/0068-observability-is-a-connector-family-push-triggered-and-pull-enriched.md) / [ADR 0072](../decisions/0072-a6-ships-no-inbound-receiver-the-first-alert-route-is-a2.md).
+
+### Starting state
+
+`tasks/01`–`03` verified green (previous entries). Test baseline this session: **370 passed**
+(`uv run pytest`) — matches `tasks/03`'s recorded post-task count. Stated before the first edit.
+VD1–VD4 cover everything in this task; nothing to settle. This is the last task in the chain — it
+flips the spec Status line to `built`.
+
+### tasks/04 (Supabase logs/errors adapter + family finalization) — Steps 1–7, all done
+
+- **Step 1–2** — `agent_core/integrations/observability/supabase_logs.py`:
+  `query_supabase_logs(alert_ref, resolver=None, tenant_env=None, row_cap=100)` opens one
+  `psycopg.connect(dsn, row_factory=dict_row)` connection, sets `conn.read_only = True` (the
+  server refuses any write on the connection — read-only by construction, not merely by
+  omission), and issues **one** parameterized `SELECT` against the Supabase error table for the
+  `alert_ref` error signature. `alert_ref` and `row_cap` are bind parameters; only the table
+  identifier is interpolated, and it is validated against a strict `^ident(\.ident)?$` allow-
+  pattern first (a table name cannot be a bind parameter). DSN resolved via `SecretResolver`
+  only — `supabase-db-url` (env `SUPABASE_DB_URL`); named `ValueError` on an unresolved DSN.
+  Table defaults to `logs.error_events`, overridable via a `supabase-error-table` secret /
+  `SUPABASE_ERROR_TABLE`. `psycopg` lazy-imported inside the function; `ImportError` names
+  `uv sync --extra supabase`. **No new extra** (reuses the existing `supabase` extra — VD2).
+  **No new `TenantEnvironment` field** (VD2 / Review Note 5).
+- **Step 3** — split into pure `_map_response(raw) -> ObservabilitySignal` (maps
+  `{"rows": [{signature, message, service, severity, occurred_at, occurrence_count, external_id,
+  stack_trace, file_path}, …], "signature": …}` → `ErrorEvent` list + top-row
+  `ObservabilitySignal`, `source_provider="supabase"`, `external_id` = the row's `external_id`
+  falling back to the queried signature, `files` = sorted distinct `file_path`) and the thin
+  `psycopg`-calling function. Fixture
+  `tests/fixtures/observability/supabase/sample_query_result.json` — a realistic two-row
+  `checkout-api` payment-timeout error set.
+- **Step 4** — `"supabase"` branch wired into `query_observability` dispatch in `base.py` (was
+  the shared `ValueError`); docstring updated (all four providers now have adapters).
+- **Step 5** — `test_observability_readonly.py` finalized: `_ADAPTER_MODULES` now lists all four
+  adapter files (`azure_monitor.py`, `cloudwatch.py`, `gcp_errors.py`, `supabase_logs.py`),
+  mirroring `test_cloud_query_readonly.py`'s `_QUERY_MODULES` structure. **Regex extension noted
+  here per the task's Evaluation Criteria:** a second parametrized check,
+  `test_adapter_module_references_no_sql_mutation_statement`, runs `_SQL_MUTATION_RE`
+  (`INSERT INTO` / `UPDATE … SET` / `DELETE FROM` / `DROP TABLE|DATABASE|SCHEMA` /
+  `TRUNCATE TABLE` / `ALTER TABLE` / `GRANT ` / `REVOKE `, case-insensitive) over the same four
+  files — statement-shaped so it does not trip on the SDK adapters' prose comment "no
+  write/delete/update method". Added `test_supabase_map_response_against_fixture` and
+  `test_query_observability_supabase_dispatch_no_network` (monkeypatched, no network).
+- **Step 6** — `docs/constitution/product/map/02-module-graph.md` `observability/` row updated:
+  `supabase_logs.py` + `psycopg` added to the file/SDK list, "all four adapters live", the
+  read-only-by-construction sentence extended to name the Supabase `SELECT` / `conn.read_only`
+  and the SQL-statement grep. No other map file changed (no surface / contract / seam / agent /
+  env-var change — the new `SUPABASE_DB_URL` / `SUPABASE_ERROR_TABLE` reads go through
+  `SecretResolver`, not a direct env read, so no `map/` env-var row).
+- **Step 7** — spec Status line flipped to `built` (tests 377); Planned Scope rows 2/6/7/8
+  updated; this entry appended; rollups regenerate on Stop.
+
+### Evaluation criteria — all met and verified
+
+| Criterion | Signal |
+|---|---|
+| `query_observability("supabase", <sig>)` against the fixture returns `ObservabilitySignal`, no network | `test_query_observability_supabase_dispatch_no_network` passes |
+| `import agent_core.integrations.observability` with `psycopg` absent | `python -c "import psycopg"` → `ModuleNotFoundError: No module named 'psycopg'`; `import agent_core.integrations.observability` → `pkg import OK` |
+| read-only test parametrizes all four adapter files; fails on a mutation verb / SQL statement | injected `# cur.execute("DELETE FROM logs.error_events")` + `def delete_thing()` into `supabase_logs.py` → both `test_adapter_module_references_no_mutation_verb[supabase_logs.py]` and `test_adapter_module_references_no_sql_mutation_statement[supabase_logs.py]` failed; reverted |
+| `pyproject.toml` gained no new extra for Supabase | `git diff pyproject.toml` → empty (the three `*-observability` extras from tasks/01–03 are the only new ones across the whole spec) |
+| all three prior adapters' fixture tests still pass unchanged | `test_observability_readonly.py` → **19 passed** (was 12) |
+| zero HTTP routes / `FastAPI` routers / `cloud_deployment/` files under `observability/` | `grep -rn "FastAPI\|APIRouter\|@app\.\|@router\.\|cloud_deployment" agent_core/integrations/observability/` → no matches |
+| `uv run pytest` ≥ `tasks/03`'s post-task count | **377 passed** (370 + 7 new tests) |
+| spec-plan Status line reads `built` with today's date + test count | done — `built · 2026-09-01 · tests 377` |
+
+Nothing left unverified for tasks/04. No seam crossed — the family is still called exactly like
+`cloud_query.query_live_resources`, entirely inside `agent_core/integrations/` (K1, no ADR needed).
+
+### Files touched
+
+`agent_core/integrations/observability/supabase_logs.py` (new),
+`agent_core/integrations/observability/base.py` (`supabase` dispatch branch + docstring),
+`tests/agent_core/test_observability_readonly.py` (supabase parametrize, SQL-mutation check,
++2 tests), `tests/fixtures/observability/supabase/sample_query_result.json` (new),
+`docs/constitution/product/map/02-module-graph.md` (`observability/` row),
+`docs/constitution/specs/phase-3/06-observability-connector-family/spec-plan.md` (Status line +
+Planned Scope rows 2/6/7/8). No `pyproject.toml` change.
+
+### Spec status
+
+**phase-3/06 (unit A6) is complete.** All four observability adapters (Azure Monitor / App
+Insights, CloudWatch, GCP Error Reporting, Supabase logs/errors) are built, fixture-tested, and
+grep-enforced read-only; the frozen `query_observability` dispatch covers all four. The family
+ships **no inbound receiver** (ADR 0072) — the first live alert route is unit A2 (phase-3/03),
+which owns the enqueue-then-enrich worker step that will call `query_observability`. Nothing
+committed this session (K8).

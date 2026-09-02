@@ -1443,6 +1443,26 @@ def get_product_profile(conn, org_id: str, product_profile_id: str) -> Optional[
     return dict(row) if row else None
 
 
+def get_or_create_org_product_profile(
+    conn, org_id: str, *, name: str, ontology_version: int
+) -> dict:
+    """The org's single product profile (unit D6, ADR 0077 — one profile per org;
+    org ≡ tenant, ADR 0067). Returns the earliest-created profile row for the org,
+    creating it on first call."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM product_profiles WHERE tenant_id = %s ORDER BY created_at, id LIMIT 1",
+            (org_id,),
+        )
+        row = cur.fetchone()
+    conn.commit()
+    if row:
+        return dict(row)
+    return create_product_profile(
+        conn, org_id, id=str(uuid.uuid4()), name=name, ontology_version=ontology_version
+    )
+
+
 def get_profile_answers(conn, org_id: str, product_profile_id: str) -> List[dict]:
     with conn.cursor() as cur:
         cur.execute(
@@ -2044,6 +2064,129 @@ def upsert_org_runtime_config(
             ),
         )
     conn.commit()
+
+
+# --- Customer-granted federated cloud access (unit R12, ADR 0078 + ADR 0080) ------
+# See db_sqlite.py's twin for the reasoning behind each contract below.
+
+_CLOUD_GRANT_COLUMNS = (
+    "org_id, cloud, audience, external_id, feature_scopes, aws_role_arn, "
+    "gcp_workload_identity_provider, gcp_service_account_email, azure_tenant_id, "
+    "azure_consent_status, status, last_validated_at, last_error, created_at, "
+    "updated_at, updated_by"
+)
+
+
+def get_org_cloud_grant(conn, org_id: str, cloud: str) -> Optional[dict]:
+    """One org's grant for one cloud, or `None`. Every per-cloud column is a reference,
+    never a credential (ADR 0078 — there is no customer credential to store)."""
+    with conn.cursor() as cur:
+        cur.execute(
+            f"SELECT {_CLOUD_GRANT_COLUMNS} FROM org_cloud_grants "
+            "WHERE org_id = %s AND cloud = %s",
+            (org_id, cloud),
+        )
+        row = cur.fetchone()
+    return dict(row) if row else None
+
+
+def list_org_cloud_grants(conn, org_id: str) -> List[dict]:
+    """Every cloud this org has connected (ADR 0036 — all three are first-class)."""
+    with conn.cursor() as cur:
+        cur.execute(
+            f"SELECT {_CLOUD_GRANT_COLUMNS} FROM org_cloud_grants "
+            "WHERE org_id = %s ORDER BY cloud",
+            (org_id,),
+        )
+        rows = cur.fetchall()
+    return [dict(r) for r in rows]
+
+
+def upsert_org_cloud_grant(
+    conn,
+    org_id: str,
+    cloud: str,
+    *,
+    audience: Optional[str] = None,
+    external_id: Optional[str] = None,
+    feature_scopes: str = "",
+    aws_role_arn: Optional[str] = None,
+    gcp_workload_identity_provider: Optional[str] = None,
+    gcp_service_account_email: Optional[str] = None,
+    azure_tenant_id: Optional[str] = None,
+    azure_consent_status: Optional[str] = None,
+    status: str = "pending",
+    updated_by: Optional[str] = None,
+) -> None:
+    """Create or replace the `(org_id, cloud)` grant. `audience` / `external_id` /
+    `created_at` are minted once and never replaced (VD6); validation state belongs to
+    `set_org_cloud_grant_validation`."""
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO org_cloud_grants
+                (org_id, cloud, audience, external_id, feature_scopes, aws_role_arn,
+                 gcp_workload_identity_provider, gcp_service_account_email, azure_tenant_id,
+                 azure_consent_status, status, last_validated_at, last_error, created_at,
+                 updated_at, updated_by)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, NULL, NULL, %s, %s, %s)
+            ON CONFLICT (org_id, cloud) DO UPDATE SET
+                feature_scopes = EXCLUDED.feature_scopes,
+                aws_role_arn = EXCLUDED.aws_role_arn,
+                gcp_workload_identity_provider = EXCLUDED.gcp_workload_identity_provider,
+                gcp_service_account_email = EXCLUDED.gcp_service_account_email,
+                azure_tenant_id = EXCLUDED.azure_tenant_id,
+                azure_consent_status = EXCLUDED.azure_consent_status,
+                status = EXCLUDED.status,
+                updated_at = EXCLUDED.updated_at,
+                updated_by = EXCLUDED.updated_by
+            """,
+            (
+                org_id,
+                cloud,
+                audience,
+                external_id,
+                feature_scopes,
+                aws_role_arn,
+                gcp_workload_identity_provider,
+                gcp_service_account_email,
+                azure_tenant_id,
+                azure_consent_status,
+                status,
+                _now(),
+                _now(),
+                updated_by,
+            ),
+        )
+    conn.commit()
+
+
+def set_org_cloud_grant_validation(
+    conn, org_id: str, cloud: str, status: str, last_error: Optional[str] = None
+) -> bool:
+    """Record what the connect-time validator found (VD5). `status == "active"` is set here
+    and only here (VD4)."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE org_cloud_grants SET status = %s, last_error = %s, "
+            "last_validated_at = %s, updated_at = %s WHERE org_id = %s AND cloud = %s",
+            (status, last_error, _now(), _now(), org_id, cloud),
+        )
+        changed = cur.rowcount > 0
+    conn.commit()
+    return changed
+
+
+def delete_org_cloud_grant(conn, org_id: str, cloud: str) -> bool:
+    """Forget our record of the grant. Revokes nothing in the customer's account — only
+    they can do that, and the delete path must say so (VD7)."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "DELETE FROM org_cloud_grants WHERE org_id = %s AND cloud = %s", (org_id, cloud)
+        )
+        changed = cur.rowcount > 0
+    conn.commit()
+    return changed
 
 
 def find_org_id_by_repo_full_name(conn, full_name: str) -> Optional[str]:

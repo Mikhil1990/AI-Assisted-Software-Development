@@ -1,0 +1,41 @@
+{
+  "errorEvents": [
+    {
+      "eventTime": "2026-08-31T14:22:07.512Z",
+      "serviceContext": {
+        "service": "checkout-api",
+        "version": "2026.08.30-1"
+      },
+      "message": "TypeError: Cannot read properties of undefined (reading 'total')\n    at computeCartTotal (/srv/checkout/cart.js:118:24)\n    at processOrder (/srv/checkout/order.js:57:19)",
+      "context": {
+        "httpRequest": {
+          "method": "POST",
+          "url": "https://checkout.example.com/api/orders",
+          "responseStatusCode": 500
+        },
+        "reportLocation": {
+          "filePath": "/srv/checkout/cart.js",
+          "lineNumber": 118,
+          "functionName": "computeCartTotal"
+        }
+      }
+    },
+    {
+      "eventTime": "2026-08-31T14:21:55.004Z",
+      "serviceContext": {
+        "service": "checkout-api",
+        "version": "2026.08.30-1"
+      },
+      "message": "TypeError: Cannot read properties of undefined (reading 'total')\n    at computeCartTotal (/srv/checkout/cart.js:118:24)",
+      "context": {
+        "reportLocation": {
+          "filePath": "/srv/checkout/cart.js",
+          "lineNumber": 118,
+          "functionName": "computeCartTotal"
+        }
+      }
+    }
+  ],
+  "timeRangeBegin": "2026-08-31T13:22:00Z",
+  "groupId": "COuc2s-checkout-cart-total"
+}

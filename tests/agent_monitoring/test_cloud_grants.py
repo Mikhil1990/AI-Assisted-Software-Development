@@ -1,0 +1,326 @@
+"""unit R12 / spec phase-b/30 `tasks/01` (ADR 0078 + ADR 0080) — the cloud-grant OIDC
+issuer, the `org_cloud_grants` record, and the admin-gated grant routes.
+
+Mints real PATs and goes through `get_identity` end to end, like
+`test_org_runtime_config.py` — the dependency override used elsewhere would mask the
+admin-role check these routes depend on.
+
+The two properties worth stating outright, because both pass a naive test and fail in
+production (spec Review Notes 2 and 3):
+
+- `/.well-known/*` must answer with **no credential at all**. The requests here send
+  neither a cookie nor an `Authorization` header, deliberately.
+- The JWKS must publish **every** configured key, not only the signing one, so a rotation
+  can overlap.
+"""
+
+from pathlib import Path
+
+import jwt
+import pytest
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
+from fastapi.testclient import TestClient
+
+from agent_core import cloud_issuer
+from agent_monitoring import api, auth, db
+
+ISSUER = "https://issuer.test"
+
+
+def _pem() -> str:
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    return key.private_bytes(
+        encoding=serialization.Encoding.PEM,
+        format=serialization.PrivateFormat.PKCS8,
+        encryption_algorithm=serialization.NoEncryption(),
+    ).decode()
+
+
+@pytest.fixture
+def two_keys(monkeypatch):
+    """Two configured keys, `k1` signing and `k2` published — the mid-rotation state."""
+    k1, k2 = _pem(), _pem()
+    monkeypatch.setenv(cloud_issuer.KIDS_ENV_VAR, "k1,k2")
+    monkeypatch.setenv("AGENT_CLOUD_ISSUER_KEY_K1", k1)
+    monkeypatch.setenv("AGENT_CLOUD_ISSUER_KEY_K2", k2)
+    monkeypatch.setenv(cloud_issuer.ISSUER_URL_ENV_VAR, ISSUER)
+    return {"k1": k1, "k2": k2}
+
+
+def _app(tmp_path: Path):
+    db_path = tmp_path / "monitoring.db"
+    return api.create_app(db_path=db_path), db_path
+
+
+def _mint_pat(db_path: Path, org_id: str, user_id: str, role: str = "member") -> str:
+    conn = db.get_connection(db_path)
+    try:
+        if db.get_org(conn, org_id) is None:
+            db.create_org(conn, org_id, name=org_id)
+        if db.get_user(conn, user_id) is None:
+            db.create_user(
+                conn, user_id, email=f"{user_id}@example.test", oidc_subject=None, display_name=user_id
+            )
+        db.add_org_member(conn, org_id, user_id, role=role)
+        plaintext, prefix, token_hash = auth.generate_api_token()
+        db.create_api_token(
+            conn, f"tok-{org_id}-{user_id}", user_id, org_id, "test", token_hash, prefix, None
+        )
+    finally:
+        conn.close()
+    return plaintext
+
+
+def _h(pat: str) -> dict:
+    return {"Authorization": f"Bearer {pat}"}
+
+
+# --- The issuer's two public routes (Review Note 2) ---------------------------------
+
+
+def test_wellknown_routes_are_public_and_unauthenticated(tmp_path, two_keys):
+    """Both return 200 with NEITHER a session cookie NOR an Authorization header. A
+    401/403/redirect here is a production failure, not a config issue: AWS STS and GCP STS
+    fetch these anonymously at every exchange."""
+    app, _ = _app(tmp_path)
+    client = TestClient(app)
+
+    for path in ("/.well-known/openid-configuration", "/.well-known/jwks.json"):
+        resp = client.get(path)
+        assert resp.status_code == 200, f"{path} -> {resp.status_code} {resp.text}"
+        assert not resp.request.headers.get("authorization")
+        assert not resp.request.headers.get("cookie")
+
+    disco = client.get("/.well-known/openid-configuration").json()
+    assert disco["issuer"] == ISSUER
+    assert disco["jwks_uri"] == f"{ISSUER}/.well-known/jwks.json"
+    assert disco["id_token_signing_alg_values_supported"] == ["RS256"]
+
+
+def test_jwks_publishes_every_key_and_both_kids_verify(tmp_path, two_keys):
+    """The overlap property (Review Note 3), tested directly: two keys configured, both
+    published, and a token signed by *either* verifies against the published JWKS."""
+    app, _ = _app(tmp_path)
+    client = TestClient(app)
+
+    jwks = client.get("/.well-known/jwks.json").json()
+    assert [k["kid"] for k in jwks["keys"]] == ["k1", "k2"]
+    assert all(k["kty"] == "RSA" and k["alg"] == "RS256" for k in jwks["keys"])
+    assert not any("d" in k or "p" in k for k in jwks["keys"]), "JWKS must be public-only"
+
+    by_kid = {k["kid"]: k for k in jwks["keys"]}
+    for kid, pem in (("k1", two_keys["k1"]), ("k2", two_keys["k2"])):
+        token = jwt.encode(
+            {"iss": ISSUER, "sub": "org:o1", "aud": "aud-x"},
+            pem,
+            algorithm="RS256",
+            headers={"kid": kid},
+        )
+        public_key = jwt.algorithms.RSAAlgorithm.from_jwk(by_kid[kid])
+        claims = jwt.decode(token, public_key, algorithms=["RS256"], audience="aud-x")
+        assert claims["sub"] == "org:o1"
+
+
+def test_jwks_is_200_and_empty_when_issuer_unconfigured(tmp_path, monkeypatch):
+    """A 200 with nothing to offer is honest; a 500 on an unauthenticated public route is
+    not, and would be indistinguishable from an outage to a customer's STS."""
+    monkeypatch.delenv(cloud_issuer.KIDS_ENV_VAR, raising=False)
+    app, _ = _app(tmp_path)
+    resp = TestClient(app).get("/.well-known/jwks.json")
+    assert resp.status_code == 200 and resp.json() == {"keys": []}
+
+
+# --- Minting (Step 3) ----------------------------------------------------------------
+
+
+def test_minted_assertion_claims(two_keys):
+    """`sub == org:<org_id>`, `aud ==` the grant's stored audience, and a lifetime well
+    inside the 900s ceiling."""
+    token = cloud_issuer.mint_grant_assertion("org-42", "opaque-audience-value")
+    claims = cloud_issuer.decode_without_verification(token)
+    assert claims["sub"] == "org:org-42"
+    assert claims["aud"] == "opaque-audience-value"
+    assert claims["exp"] - claims["iat"] <= 900
+    assert claims["iss"] == ISSUER
+    assert jwt.get_unverified_header(token)["kid"] == "k1", "signs with the first kid"
+
+
+def test_minting_refuses_an_azure_grant(two_keys):
+    """VD6a / ADR 0080 §3: azure grants carry no audience and never use this issuer."""
+    with pytest.raises(cloud_issuer.CloudIssuerError, match="Azure"):
+        cloud_issuer.mint_grant_assertion("org-42", "")
+
+
+# --- The grant record and its routes -------------------------------------------------
+
+
+def test_opaque_identifiers_are_unguessable_and_unique(tmp_path):
+    """Two grants back to back get different opaque values, and neither leaks the org id
+    (VD6 — a predictable external id reopens the confused-deputy problem)."""
+    app, db_path = _app(tmp_path)
+    client = TestClient(app)
+    admin_a = _mint_pat(db_path, "org-aud-a", "admin-a", role="admin")
+    admin_b = _mint_pat(db_path, "org-aud-b", "admin-b", role="admin")
+
+    a = client.post(
+        "/api/orgs/org-aud-a/cloud-grants",
+        json={"cloud": "aws", "feature_scopes": ["infra_read"]},
+        headers=_h(admin_a),
+    ).json()
+    b = client.post(
+        "/api/orgs/org-aud-b/cloud-grants",
+        json={"cloud": "gcp", "feature_scopes": ["infra_read"]},
+        headers=_h(admin_b),
+    ).json()
+
+    assert a["audience"] != b["audience"]
+    assert a["external_id"] != b["external_id"]
+    assert "org-aud-a" not in a["audience"] and "org-aud-a" not in a["external_id"]
+    assert "org-aud-b" not in b["audience"] and "org-aud-b" not in b["external_id"]
+
+
+def test_azure_grant_stores_null_identifiers_and_never_mints(tmp_path, monkeypatch):
+    """VD6a: an Entra managed-identity FIC takes the fixed audience
+    `api://AzureADTokenExchange` and can carry no per-org claim, so the columns are NULL
+    rather than minted-and-inert. The minting helper must not even be reached."""
+    def _boom(*a, **k):  # pragma: no cover - the assertion is that this never runs
+        raise AssertionError("mint_opaque_identifier must not be called for an azure grant")
+
+    monkeypatch.setattr(cloud_issuer, "mint_opaque_identifier", _boom)
+
+    app, db_path = _app(tmp_path)
+    client = TestClient(app)
+    admin = _mint_pat(db_path, "org-az", "admin-az", role="admin")
+
+    body = client.post(
+        "/api/orgs/org-az/cloud-grants",
+        json={"cloud": "azure", "feature_scopes": ["infra_read", "observability_read"]},
+        headers=_h(admin),
+    ).json()
+    assert body["audience"] is None and body["external_id"] is None
+
+    conn = db.get_connection(db_path)
+    try:
+        row = db.get_org_cloud_grant(conn, "org-az", "azure")
+    finally:
+        conn.close()
+    assert row["audience"] is None and row["external_id"] is None
+
+
+def test_create_is_admin_only_and_starts_pending(tmp_path):
+    app, db_path = _app(tmp_path)
+    client = TestClient(app)
+    admin = _mint_pat(db_path, "org-g", "admin-g", role="admin")
+    member = _mint_pat(db_path, "org-g", "member-g", role="member")
+    payload = {"cloud": "aws", "feature_scopes": ["infra_read"]}
+
+    assert client.post("/api/orgs/org-g/cloud-grants", json=payload, headers=_h(member)).status_code == 403
+    resp = client.post("/api/orgs/org-g/cloud-grants", json=payload, headers=_h(admin))
+    assert resp.status_code == 201, resp.text
+    assert resp.json()["status"] == "pending"
+
+
+def test_pipeline_read_is_aws_only(tmp_path):
+    """ADR 0078 §5 / Review Note 7 — the asymmetry is deliberate and is refused, not
+    silently dropped."""
+    app, db_path = _app(tmp_path)
+    client = TestClient(app)
+    admin = _mint_pat(db_path, "org-p", "admin-p", role="admin")
+
+    for cloud in ("gcp", "azure"):
+        resp = client.post(
+            "/api/orgs/org-p/cloud-grants",
+            json={"cloud": cloud, "feature_scopes": ["infra_read", "pipeline_read"]},
+            headers=_h(admin),
+        )
+        assert resp.status_code == 400, resp.text
+        assert "aws-only" in resp.json()["detail"].lower()
+
+    ok = client.post(
+        "/api/orgs/org-p/cloud-grants",
+        json={"cloud": "aws", "feature_scopes": ["pipeline_read"]},
+        headers=_h(admin),
+    )
+    assert ok.status_code == 201 and ok.json()["feature_scopes"] == ["pipeline_read"]
+
+
+def test_list_is_empty_not_404_for_an_org_with_no_grants(tmp_path):
+    app, db_path = _app(tmp_path)
+    client = TestClient(app)
+    admin = _mint_pat(db_path, "org-empty", "admin-e", role="admin")
+
+    resp = client.get("/api/orgs/org-empty/cloud-grants", headers=_h(admin))
+    assert resp.status_code == 200 and resp.json() == {"grants": []}
+
+
+def test_delete_removes_the_row_and_names_the_customer_side_revocation(tmp_path):
+    """VD7: our delete revokes nothing in the customer's account, and the response has to
+    say which action is still theirs — asserted on the message text, not just the code."""
+    app, db_path = _app(tmp_path)
+    client = TestClient(app)
+    admin = _mint_pat(db_path, "org-d", "admin-d", role="admin")
+    client.post(
+        "/api/orgs/org-d/cloud-grants",
+        json={"cloud": "aws", "feature_scopes": ["infra_read"]},
+        headers=_h(admin),
+    )
+
+    resp = client.delete("/api/orgs/org-d/cloud-grants/aws", headers=_h(admin))
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["revocation_required"] is True
+    assert "IAM role" in body["message"] and "NOT revoked" in body["message"]
+
+    # Disconnecting leaves no row for that cloud.
+    assert client.get("/api/orgs/org-d/cloud-grants", headers=_h(admin)).json() == {"grants": []}
+    conn = db.get_connection(db_path)
+    try:
+        assert db.get_org_cloud_grant(conn, "org-d", "aws") is None
+    finally:
+        conn.close()
+
+
+def test_patch_merges_and_never_activates(tmp_path):
+    """A partial PATCH must not clobber an unmentioned field (the failure VD1 cited), and
+    an admin's consent claim must not set `active` — only a passing validate does (VD4)."""
+    app, db_path = _app(tmp_path)
+    client = TestClient(app)
+    admin = _mint_pat(db_path, "org-m", "admin-m", role="admin")
+    client.post(
+        "/api/orgs/org-m/cloud-grants",
+        json={"cloud": "azure", "feature_scopes": ["infra_read"]},
+        headers=_h(admin),
+    )
+
+    after = client.patch(
+        "/api/orgs/org-m/cloud-grants/azure",
+        json={"azure_tenant_id": "749804a2-0e3b-4948-9a96-f692566fc8cb"},
+        headers=_h(admin),
+    ).json()
+    assert after["azure_tenant_id"] == "749804a2-0e3b-4948-9a96-f692566fc8cb"
+    assert after["feature_scopes"] == ["infra_read"], "an unmentioned field survives"
+    assert after["status"] == "pending"
+
+    consented = client.patch(
+        "/api/orgs/org-m/cloud-grants/azure",
+        json={"azure_consent_status": "granted"},
+        headers=_h(admin),
+    ).json()
+    assert consented["azure_consent_status"] == "granted"
+    assert consented["status"] == "pending", "consent is a claim, not an activation"
+    assert consented["azure_tenant_id"] == "749804a2-0e3b-4948-9a96-f692566fc8cb"
+
+
+def test_grant_row_holds_no_credential_column(tmp_path):
+    """ADR 0078's actual property: there is no credential in existence to store, so no
+    column may be able to hold one."""
+    app, db_path = _app(tmp_path)
+    TestClient(app)
+    conn = db.get_connection(db_path)
+    try:
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(org_cloud_grants)")}
+    finally:
+        conn.close()
+    forbidden = {"secret", "password", "client_secret", "access_key", "private_key", "token", "credential"}
+    assert not {c for c in cols if any(f in c for f in forbidden)}

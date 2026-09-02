@@ -11,6 +11,10 @@ import type {
   MintedApiToken,
   NotificationPreference,
   OnboardingChecklist,
+  Ontology,
+  ProductProfile,
+  ProfileAnswer,
+  ProfileCompleteness,
   Org,
   OrgMember,
   RepoConnection,
@@ -229,6 +233,25 @@ export function startOnboarding(orgId: string, repoId: string): Promise<{ job_id
 
 export function fetchOnboarding(orgId: string, repoId: string): Promise<OnboardingChecklist> {
   return request<OnboardingChecklist>(`/orgs/${orgId}/repos/${repoId}/onboarding`);
+}
+
+// Unit D6 (phase-d/13, ADR 0071 + ADR 0077) — the onboarding interview's product
+// profile. One per org (org ≡ tenant), get-or-created here; the checklist reads its
+// completeness against the authored ontology.
+export function ensureOrgProductProfile(orgId: string): Promise<ProductProfile> {
+  return request<ProductProfile>(`/orgs/${orgId}/product-profile`, { method: "POST" });
+}
+export function fetchOntology(orgId: string): Promise<Ontology> {
+  return request<Ontology>(`/ontology?org_id=${encodeURIComponent(orgId)}`);
+}
+export function fetchProfileCompleteness(orgId: string, productId: string): Promise<ProfileCompleteness> {
+  return request<ProfileCompleteness>(`/orgs/${orgId}/products/${productId}/profile/completeness`);
+}
+export function fetchProductProfile(
+  orgId: string,
+  productId: string,
+): Promise<{ profile: ProductProfile; answers: ProfileAnswer[] }> {
+  return request(`/orgs/${orgId}/products/${productId}/profile`);
 }
 
 // Unit D1 (ADR 0047): the Product Architecture Baseline for a repo connection — one row

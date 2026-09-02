@@ -2,7 +2,7 @@
 
 **Spec:** [The product ontology & the onboarding interview](../spec-plan.md) — Implementation Plan step 3 (Planned Scope 9–10)
 **Governing ADR:** [0071](../../../../../decisions/0071-the-product-ontology-is-an-authored-schema-the-onboarding-interview-is-llm-run.md) §7
-**Status:** not started
+**Status:** built and verified 2026-09-01 — see `docs/status/phase-d-implementation-log.md`
 **Depends on:** `tasks/01` and `tasks/02` built and verified.
 **Closes the unit.** When this task's criteria are met, flip the spec's Status line to `built`.
 

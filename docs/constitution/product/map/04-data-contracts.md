@@ -263,6 +263,51 @@ binding↔provider match, and rejects a token-looking binding value), read by
 `GET /api/orgs/{id}/runtime-config` (any member — display open, ADR 0037 — the SPA settings view).
 Store helpers `get_org_runtime_config` / `upsert_org_runtime_config`, paired across both backends.
 
+**`org_cloud_grants`** — **⬜ planned, revision `0031`, unit R12, not built**
+([phase-b/30](../../specs/phase-b/30-customer-granted-cloud-access/spec-plan.md) VD1,
+[ADR 0078](../../../decisions/0078-customer-cloud-access-is-federated-and-credential-free-one-issuer-three-trust-grants.md))
+— one row per `(org_id, cloud)`, the record of a customer's **federated, read-only** grant into
+their own Azure / AWS / GCP account. `org_id` + `cloud` (`azure｜aws｜gcp`, DB `CHECK`) composite PK ·
+`audience` (opaque, unique, **nullable**) / `external_id` (opaque, nullable) — for **aws and gcp**
+grants both are minted server-side from a CSPRNG at creation and **never derived from `org_id` or
+anything else guessable**, since a predictable external id reopens the confused-deputy problem they
+exist to close (VD6); for an **azure** grant both are `NULL` (VD6a,
+[ADR 0080](../../../decisions/0080-the-azure-leg-federates-through-a-managed-identity-in-our-tenant-not-through-our-own-issuer.md)
+§3) — an Entra managed-identity federated credential takes the fixed audience
+`api://AzureADTokenExchange` and can carry no per-org claim at all, so storing a minted-but-inert
+value would leave a security-shaped field that does nothing. Azure isolation is instead the customer
+tenant boundary, their admin consent, and their own role assignments · `feature_scopes` (the
+granted subset of `infra_read` / `observability_read` / `pipeline_read`; `pipeline_read` is
+**AWS-only** — Azure Pipelines is ADO+PAT and GitHub Actions is an App token, neither on a cloud IAM
+plane) · the per-cloud binding **references** `aws_role_arn`, `gcp_workload_identity_provider`,
+`gcp_service_account_email`, `azure_tenant_id`, `azure_consent_status` · `status`
+(`pending｜active｜invalid｜revoked`, DB `CHECK`) · `last_validated_at` / `last_error` ·
+`created_at` / `updated_at` / `updated_by`.
+
+**No column holds a credential, on any cloud** — the same
+[ADR 0015](../../../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md) rule
+`org_runtime_config`'s binding columns carry, but stronger: under ADR 0078 there is no customer
+credential in existence to store. Every cloud call runs on a token minted at use time by
+`agent_core/cloud_credentials.py` and expiring within the hour.
+
+**A new table, not columns on `org_runtime_config`** (VD1): `upsert_org_runtime_config` is a
+documented **full-replace** upsert, so a partial write from the settings panel would silently clobber
+grant fields; a grant has a lifecycle (`pending → active｜invalid → revoked`) a static routing row has
+no concept of; and columns would force one cloud per org against
+[ADR 0036](../../../decisions/0036-azure-gcp-and-aws-are-all-first-class-deployment-targets.md).
+The two stores stay side by side —
+[ADR 0078](../../../decisions/0078-customer-cloud-access-is-federated-and-credential-free-one-issuer-three-trust-grants.md)
+§6 keeps `org_runtime_config`'s secret-store bindings in use for everything outside cloud IAM.
+
+`status == "active"` is set **only** by a passing `POST …/cloud-grants/{cloud}/validate` — never by
+an admin's claim that they consented, and never by a scheduled sweep (VD4: validation is at connect
+and on first use per run; a periodic re-check is the poller
+[ADR 0068](../../../decisions/0068-observability-is-a-connector-family-push-triggered-and-pull-enriched.md)
+forbids). Deleted when the org's cloud connection is removed (VD7) — which removes **our** record and
+revokes nothing in the customer's account; only they can do that, and the delete path must say so.
+Store helpers `get_org_cloud_grant` / `list_org_cloud_grants` / `upsert_org_cloud_grant` /
+`delete_org_cloud_grant` / `set_org_cloud_grant_validation`, paired across both backends.
+
 The **execution runtime** reads this store over a separate path, `GET /api/runtime/tenant-config`
 (unit P7 task 02, ADR 0065 §3) — scoped-PAT via `get_identity`, a `TenantConfig`-shaped body
 (`agent_core/models/tenant.py`), `repos` derived from the org's `repo_connections`, `environment`
@@ -405,12 +450,18 @@ it. Read via `GET /api/ontology[?version=]` (membership-gated on a required `org
 `GET /api/orgs/{org_id}/products/{product_id}/profile/completeness`. `POST /api/profile/answers`
 (unit D6 `tasks/02`, built 2026-09-01) ingests one interview answer — see §*Approvals patch_data*
 `type='profile_ratification'` for the ratification-gate half and `agent_core/onboarding_interview.py`
-for the LLM turn loop + deterministic `detect_answers`. `tasks/03` (the admin checklist surface) is
-not built. **Not yet wired into a live onboarding run**: `RepoOnboarder.run(run_interview=...)` and
-`agent_core.cli.run_and_report_onboarding_interview` exist and are independently verified, but
-`cmd_onboard_repo` does not yet call them — there is no defined source for the `product_profile_id`
-a real onboarding run would answer against (a product may span repos, and nothing yet creates or
-looks up that association). That decision belongs to `tasks/03`'s admin surface, not this task.
+for the LLM turn loop + deterministic `detect_answers`. `tasks/03` (built 2026-09-01) added the admin
+checklist surface (`Settings.tsx::ProductProfilePanel`) and closed the wiring gap:
+**[ADR 0077](../../../decisions/0077-one-product-profile-per-org-auto-provisioned-org-is-the-product-boundary.md)**
+— **one product profile per org, auto-provisioned** (org ≡ tenant, ADR 0067); a conceptually separate
+second product is a separate org. `db.get_or_create_org_product_profile(conn, org_id, *, name,
+ontology_version)` (both backends) returns the org's single row, creating it named after the org;
+`POST /api/orgs/{org_id}/product-profile` exposes the same get-or-create (membership- or
+scoped-PAT-gated, idempotent). `cmd_onboard_repo` now builds a `run_interview` callback
+(`cli._resolve_org_product_profile_id` — DB on the hosted worker,
+`hosted_client.ensure_org_product_profile` over HTTP — → `run_and_report_onboarding_interview`),
+passed to `RepoOnboarder.run/_finish`, reported as the `interview` step, best-effort (never fails the
+onboard). No new migration — `0029` already had the tables.
 
 **`doc_mirror_files`** (added by revision `0028`, unit D7 / [ADR 0075](../../../decisions/0075-the-documentation-mirror-holds-a-durable-verbatim-copy-of-customer-docs-a-named-exception-to-adr-0015.md),
 spec [phase-d/15](../../specs/phase-d/15-documentation-mirror/spec-plan.md)) — a durable, **verbatim**

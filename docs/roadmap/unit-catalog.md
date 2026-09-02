@@ -25,12 +25,12 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 
 | Unit | Specs | Status |
 |---|---|---|
-| **A6** | [phase-3/06](../constitution/specs/phase-3/06-observability-connector-family/spec-plan.md) | 🟡 Partial |
+| **A6** | [phase-3/06](../constitution/specs/phase-3/06-observability-connector-family/spec-plan.md) | ✅ Built |
 | **D1** | [phase-d/10](../constitution/specs/phase-d/10-baseline-object-and-section-entity/spec-plan.md) | ✅ Built |
 | **D2** | [phase-d/11](../constitution/specs/phase-d/11-correspondence-edges/spec-plan.md) | ✅ Built |
 | **D3** | [phase-d/12](../constitution/specs/phase-d/12-staleness-propagation/spec-plan.md) | ✅ Built |
 | **D4** | [phase-d/14](../constitution/specs/phase-d/14-release-signoff/spec-plan.md) | ✅ Built |
-| **D6** | [phase-d/13](../constitution/specs/phase-d/13-product-ontology-and-onboarding-interview/spec-plan.md) | 🟡 Partial |
+| **D6** | [phase-d/13](../constitution/specs/phase-d/13-product-ontology-and-onboarding-interview/spec-plan.md) | ✅ Built |
 | **D7** | [phase-d/15](../constitution/specs/phase-d/15-documentation-mirror/spec-plan.md) | ✅ Built |
 | **P1** | [phase-b/12](../constitution/specs/phase-b/12-retire-anonymous-local-path/spec-plan.md) | ✅ Built |
 | **P2** | [phase-b/13](../constitution/specs/phase-b/13-native-skill-runs-reach-history/spec-plan.md) | ✅ Built |
@@ -65,26 +65,21 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | Unit | What is left | Kind of session | Stream |
 |---|---|---|---|
 | **R1** | `tasks/03` only — live deploy against real cloud credentials + a signed-webhook `200` check. `tasks/01`–`02` done (pytest 161). | Mode B, needs cloud creds | `deployment` |
-| **A6** | `tasks/02`–`04` left — CloudWatch, GCP Error Reporting, Supabase + family finalization. `tasks/01` (base types + frozen dispatch + Azure Monitor/App Insights adapter) **built & verified 2026-09-01** (pytest 367). Spec [phase-3/06](../constitution/specs/phase-3/06-observability-connector-family/spec-plan.md), [ADR 0068](../decisions/0068-observability-is-a-connector-family-push-triggered-and-pull-enriched.md) + [ADR 0072](../decisions/0072-a6-ships-no-inbound-receiver-the-first-alert-route-is-a2.md). Ships no inbound receiver — that stays A2's job. | Mode B ×3 | `agent-context` |
-| **D6** | `tasks/03` left — admin checklist / progress surface / onboarding sequence, and wiring a `product_profile_id` source into a live `cmd_onboard_repo` run (the open item from `tasks/02`). `tasks/01`–`02` **built & verified 2026-09-01** (pytest 346). Spec [phase-d/13](../constitution/specs/phase-d/13-product-ontology-and-onboarding-interview/spec-plan.md), [ADR 0071](../decisions/0071-the-product-ontology-is-an-authored-schema-the-onboarding-interview-is-llm-run.md). | Mode B ×1 | `agent-context` |
+| **R12** | Customer-granted cloud access — a customer federates read-only access to their Azure/AWS/GCP from their own console; the platform holds no cloud credential. Mode A closed 2026-09-02, amended 2026-09-03 ([ADR 0078](../decisions/0078-customer-cloud-access-is-federated-and-credential-free-one-issuer-three-trust-grants.md) + [ADR 0079](../decisions/0079-federated-cloud-credentials-resolve-through-their-own-seam-not-secretresolver.md) + [ADR 0080](../decisions/0080-the-azure-leg-federates-through-a-managed-identity-in-our-tenant-not-through-our-own-issuer.md)); spec [phase-b/30](../constitution/specs/phase-b/30-customer-granted-cloud-access/spec-plan.md), five task files. | Mode B ×5 (`tasks/04`'s cross-tenant leg defers to X1; a second Entra tenant is **not** a build dependency) | `deployment` |
 | **A4** | Wire the existing eval harness into CI so a regressed prompt fails the build. | Mode A → Mode B | `agent-context` |
 | **X1** | First external org connected & running (guided onboarding, not code). The "wedge proven" milestone. **Unblocked 2026-09-01** — X3 (its hard dependency) is built. | onboarding | `stakeholder-sync` |
 | **X2** | One live end-to-end run — real repo + real model → a PR, recorded with its run id. Closes the live-run rows in `phase-0/01`, `phase-0/06`, `phase-1/03`, `phase-2/01`, `phase-2/02`. | live run | `deployment` |
 | **A1** | Ticketing beyond ADO (Jira, Linear) → a `queued` job on the ADO contract. **Start only when a customer on Jira/Linear signs.** | customer-driven | — |
-| **A2** (`phase-3/03`) | The inbound alert route that triggers Incident Learning — the receive half. **Depends on A6** for the enrichment substrate and normalized types. **Start only when a customer needs it.** | customer-driven | — |
-| **A3** (`phase-3/04`) | **On hold** — prod UX error digest; needs real production traffic. Reopening restarts Mode A at Decision 2 (Decision 1 closed 2026-08-24). **Its missing observability connector is now A6**; its scheduled pass aggregates signals already pushed in and must not become a poller (ADR 0068). | — | — |
+| **A2** (`phase-3/03`) | The inbound alert route that triggers Incident Learning — the receive half. Its A6 substrate is built (2026-09-01). **Start only when a customer needs it.** | customer-driven | — |
+| **A3** (`phase-3/04`) | **On hold** — prod UX error digest; needs real production traffic. Reopening restarts Mode A at Decision 2 (Decision 1 closed 2026-08-24). Its A6 observability connector is built; its scheduled pass aggregates signals already pushed in and must not become a poller (ADR 0068). | — | — |
 | **A5** | Triage agent — watches the approval queue, proposes, never acts ([ADR 0039](../decisions/0039-blocking-edges-have-no-budget-staleness-is-surfaced-not-enforced.md)). Named so it is not rediscovered as a surprise; **not queued.** | — | — |
 | **R5** | Composite-Action CI-workflow provisioning — a correct, pinned `change-impact.yml` into a customer repo. **Start when the composite Action is actually offered to an org.** | — | `deployment` |
 
-**In flight (all 🟡 Partial, one step each remaining):**
+**In flight (🟡 Partial, one step remaining):** **R1** — `tasks/01`–`02` done; `tasks/03` (live
+cloud deploy) is the last step.
 
-- **R1** — `tasks/01`–`02` done; `tasks/03` (live cloud deploy) is the last step.
-- **A6** — `tasks/01` done (2026-09-01, pytest 367); `tasks/02`–`04` (CloudWatch, GCP, Supabase) remain.
-- **D6** — `tasks/01`–`02` done (2026-09-01, pytest 346); `tasks/03` (admin checklist + onboarding
-  sequence + `product_profile_id` wiring) remains.
-
-**Built and no longer open units:** D4, D5, D7, X3, P7 — see their rows in the generated table and
-their detail sections below.
+Everything else is either built (one row in the generated table above, no prose here) or
+customer-gated (A1, A2, A3, A5, R5 — the table above).
 
 ### Session prompt — R1 `tasks/03` (needs real cloud credentials — schedule deliberately)
 
@@ -92,42 +87,20 @@ their detail sections below.
 Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session, stream `deployment`, for unit R1 — spec phase-b/19, the LAST task file tasks/03 (live deploy + verification). This needs real Azure / GCP / AWS accounts and credentials; only run it when a signed org needs a self-hosted receiver (ADR 0033 as amended) or as a noted pull-forward. tasks/01–02 are done — `agent-cli package-webhook --cloud azure｜gcp｜aws` emits all three bundles at exit 0; pytest baseline 161. Read the spec's § Start here + § Review Notes and tasks/03's ⚠️ Before you start: the queue/worker topology is settled (ADR 0060 — only the catcher deploys to the customer cloud, the queue + worker stay hosted, the catcher enqueues over HTTPS with a scoped PAT), and the receiver bundle env schema is inbound-verification only — no cloud or DB credentials in any function config (VD1). Fill webhook-bundle.json's agent_platform_ref with the current locked-pair release tag (a locked-pair release if a bump is needed, K8). Deploy each cloud, register a test repo, send signed PR/push/ADO webhooks, and verify each returns 2xx, a `queued` jobs row appears on the HOSTED platform, and the hosted worker runs it to a `runs` record. Verify every Evaluation Criterion with real output. Close the loop: update docs/architecture/07-deployment-view.md, flip phase-1/07 and phase-b/19 Status lines to `built`, append the implementation-log entry, regenerate the status rollups. Do not commit without being asked (K8).
 ```
 
-### Session prompts — the open units
-
-**X3, D4, D5 and D7 are all built (2026-09-01) — no longer open units.** What remains is three
-partial units, each one Mode B step from `built`: **R1** `tasks/03` (needs cloud creds),
-**A6** `tasks/02`–`04`, **D6** `tasks/03`. None of them touch a file the others do (per `map/02`
-fan-in) and they can run in any order or in parallel. After those, the only non-customer-gated work
-is **A4** (Mode A → B), **X1** and **X2** (milestones, not code).
-
-Check each unit's own row above for its current state — this file is edited by more than one
-session and the narrative below may lag.
-
-D7, D5 and X3 are built — their Mode A/Mode B prompts have been retired. The three prompts below
-cover the remaining partial units.
-
-#### D6 — `phase-d/13`, Mode B — `tasks/03` (the last task file)
+### Session prompt — R12 `tasks/01` (start of a five-task chain)
 
 ```
-Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session, stream `agent-context`, for unit D6 - spec phase-d/13 (the product ontology & the onboarding interview), task file tasks/03 (the LAST one; tasks/01-02 are built and verified 2026-09-01). Mode A is closed: ADR 0071 governs, VD1-VD8 are settled. Read the spec's Start here and Review Notes, then tasks/03's Before-you-start block, and the two tasks/01-02 entries in docs/status/phase-d-implementation-log.md. Record `uv run pytest` before your first edit - expected 346 passed. tasks/03 builds the admin checklist / progress surface / onboarding sequence, and resolves the one open item from tasks/02 - wiring a defined product_profile_id source into a live cmd_onboard_repo run. Verify every Evaluation Criterion with real output. Close the loop into docs/status/phase-d-implementation-log.md, flip the spec Status line to `built`, regenerate rollups. Do not commit (K8).
+Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session, stream `deployment`, for unit R12 — spec phase-b/30 (customer-granted cloud access), task file tasks/01 (the OIDC issuer + the org_cloud_grants record). Mode A is closed: ADR 0078 (federated, credential-free, one issuer + three per-cloud trust grants) and ADR 0079 (the cloud_credentials.py seam), VD1–VD8. Read the spec's § Start here + § Review Notes and tasks/01's ⚠️ Before you start block first — Review Notes 2 and 3 are the two ways this task passes every test and fails in production. Record the pytest baseline (expected 377). This task ships NO cloud SDK and touches nothing under agent_core/integrations/ — that is tasks/02–04. Confirm `uv run alembic heads` before writing migration 0031. Verify every Evaluation Criterion with real output, especially that /.well-known/jwks.json and /.well-known/openid-configuration return 200 with no cookie and no Authorization header. Close the loop: append the phase-b implementation-log entry and reconcile every section the docs_sync hook names. Do not commit without being asked (K8).
 ```
 
-#### A6 — `phase-3/06`, Mode B (run once per task file: `02` → `03` → `04`)
-
-```
-Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session, stream `agent-context`, for unit A6 - spec phase-3/06 (the observability connector family), task file tasks/02 (tasks/01 - base types, frozen dispatch, Azure Monitor/App Insights adapter - is built and verified 2026-09-01). Mode A is closed: ADR 0068 + ADR 0072 govern, VD1-VD4 are settled - do not re-open any of them (A6 ships NO inbound receiver, that is A2/phase-3/03's job). Read the spec's Start here and Review Notes, then tasks/02's Before-you-start block in full, and the tasks/01 entry in docs/status/phase-3-implementation-log.md, and agent_core/integrations/observability/base.py + the Azure adapter in full before writing anything. Record `uv run pytest` before your first edit - expected 367 passed. tasks/02 adds the CloudWatch adapter only, fixture-tested against a recorded raw provider-response JSON via a pure _map_response() mapper. Verify every Evaluation Criterion with real command output. Close the loop: append to docs/status/phase-3-implementation-log.md, regenerate rollups. Do not commit (K8).
-```
-
-#### D5 — built 2026-09-01 (spec `phase-d/16`, both task files) — no prompt.
+Later tasks follow the generic Mode B seed below. **`tasks/04` needs a real Entra tenant** and
+cannot be completed against stubs — schedule it deliberately, and if tenant access is unavailable,
+that task stops rather than stubbing its Step 1 gate.
 
 ## The open chains
 
-Every declared chain except A6 → A2/A3 is closed — all links built (S1→S3→S6, D1+D2→D3,
-R6→R7→R8→R9→R10, D1→D4, D1→D5). X3→X1 is unblocked: X3 is built, X1 is a milestone not code.
-
-| Chain | Why the dependency is real |
-|---|---|
-| **A6 → A2 / A3** | A6 is the observability connector both consume; neither is buildable without it. A6's `tasks/01` is built (2026-09-01); `tasks/02`–`04` still open. A2/A3 stay customer-gated regardless. |
+Every declared chain is closed — all links built (S1→S3→S6, D1+D2→D3, R6→R7→R8→R9→R10, D1→D4,
+D1→D5, A6). A2/A3 consume A6 (built) but stay customer-gated; X1 is a milestone, not code.
 
 ## The separability test
 
@@ -182,41 +155,8 @@ Refer to CLAUDE.md and unit-catalog.md. Mode A decision session for unit-catalog
 
 ## Open-unit detail
 
-### D4 — Release sign-off (§07 Deployment View, §11 Risks) · `agent-context` — **built 2026-09-01, UNIT COMPLETE**
-
-[product-vision.md §6.4](../vision/product-vision.md) — sections **07 Deployment View** and **11
-Risks**, accountable to SRE / Ops. The drafting agents exist (`agent-cli infra-audit` /
-`InfrastructureAgent` = §07; `agent-cli sre-digest` `kind="reliability"` = §11); what is missing is
-the sign-off object on top and its staleness behaviour. **Needs D1.**
-**Decisions closed 2026-09-01** ([ADR 0073](../decisions/0073-release-evidence-attaches-to-a-ratification-gate-it-never-merges-into-the-sections-text.md)
-— §11's reliability digest attaches to the ratification gate, never merges into §11's derived text;
-[ADR 0074](../decisions/0074-a-section-ratification-gate-opened-for-a-persona-slot-is-gated-to-that-slots-holder.md)
-— an `sre_ops`-persona `section_ratification` gate is approver-gated like `cloud_change`, every other
-persona stays self-service). Spec [phase-d/14](../constitution/specs/phase-d/14-release-signoff/spec-plan.md),
-`tasks/01` **built and verified 2026-09-01** (pytest 343) — see the phase-d implementation log.
-**Done.** An SRE/Ops sign-off on §07 persists with its `ratified_against_version`, gated to the org's
-assigned `sre_ops` holder (or admin substitute); a later amendment to §07 or §11 returns it to that
-signer's queue as stale — via D3's existing, unmodified staleness propagation, no new mechanism.
-**Consumes** `phase-4/01`, `phase-4/02`, and R6 / R9 / R10 output. §11 input seam: D4 reads the latest
-`audit_reports` row with `kind="reliability"` for the repo/org, attaches its id to the §11
-`section_ratification` gate's `patch_data` (not to the section's text/version), and records
-`ratified_against_version` against §11's own version as always.
-
-### D5 — Vision section for a greenfield product · `agent-context` — **built 2026-09-01, UNIT COMPLETE**
-
-[ADR 0040](../decisions/0040-feature-dossier-is-the-work-object-greenfield-gets-a-vision-section.md):
-where there is no product to derive a baseline from, the org writes a **vision section** and feature
-dossiers are written from it. **Not a target architecture** — ADR 0034 forbids an authored ideal the
-derived baseline is scored against. Mechanics closed 2026-09-01 by
-[ADR 0076](../decisions/0076-vision-sections-are-baseline-sections-rows-authored-not-derived.md): a
-vision section is an ordinary `baseline_sections` row (`produced_by="authored:<email>"`, stamped
-server-side), ratified through the unchanged `section_ratification` gate, with no new table/column
-and no migration. Spec [phase-d/16](../constitution/specs/phase-d/16-vision-section-for-greenfield/spec-plan.md),
-two task files.
-**Done.** Onboard a repository with no derivable baseline → a vision section is created and a feature
-dossier can be opened against it; once real derivation later produces different text for that
-section, `version` bumps on the same row and any existing ratification goes stale through D3's
-unmodified mechanism — no separate "alongside" object.
+Only genuinely open units get a section here. Built units are one row in the generated table above
+and nothing more.
 
 ### A4 — Automatic eval gate · `agent-context`
 
@@ -224,7 +164,7 @@ The eval harness exists and does drift detection; **nothing runs it automaticall
 changes ship unverified. More useful after P6 (built) but startable now. **Inherits** `phase-b/05`.
 **Done.** A deliberately regressed prompt fails CI with a non-zero exit and a named failing fixture.
 
-### R1 — Deploy packaging for the webhook receiver · `deployment`
+### R1 — Deploy packaging for the webhook receiver · `deployment` — **🟡 `tasks/03` only**
 
 **Role A only** ([ADR 0057](../decisions/0057-cloud-operations-is-a-read-and-propose-track-the-org-iam-is-the-write-gate.md)) —
 packaging the *inbound event receiver*. Mode A closed (ADRs 0058 + 0060); `tasks/01`–`02`
@@ -239,140 +179,58 @@ Carry the two-role framing forward (a reviewer checks these): the adapter/trigge
 that carries write-capable cloud credentials; leave the `cloud` / `infra` command namespace for
 Track C.
 
-### P7 — Reconcile the multi-tenant registry · `deployment` — **built 2026-08-31**
+### R12 — Customer-granted cloud access · `deployment` — **Mode A closed, nothing built**
 
-Decisions closed ([ADR 0065](../decisions/0065-the-hosted-org-is-the-tenant-runtime-routing-config-is-served-from-the-hosted-db.md),
-VD1–VD6). The hosted `org` is the one and only tenant (`org_id ≡ tenant_id`); per-org runtime
-routing config moved off `config/tenants.json` into a hosted-DB store the runtime reads over the API
-and caches per run (ADR 0015); the JSON file survives as the local-dev / self-hosted fallback. All
-four task files implemented ([impl log](../status/deployment.md), pytest 280 → 312):
-`org_runtime_config` table + migration `0026`; `GET /api/runtime/tenant-config` + `TenantRegistry`
-dual-source behind unchanged signatures; fail-loud `TenantRegistryError` on a contradictory/broken
-registry; credential-free `GET /api/tenants` + the onboarding sequence in
-[`docs/status/deployment.md`](../status/deployment.md). The SPA tenant switcher is the org switcher
-(`components/Nav.tsx`, `org_id ≡ tenant_id`). GitHub-App-installation auto-provisioning is a
-**separate future unit** (VD5). **Inherits** `phase-1/08`, `phase-d/01`.
+Today, for the platform to read a customer's cloud (Track C **R6–R10**, built; A6's observability
+connectors, built), the customer must mint a **static credential** — an Azure client secret, an AWS
+access-key pair, a GCP service-account key — put it in their own secret store, and hand us the
+binding reference on `org_runtime_config`. That is fine for `execution_mode=local`
+([ADR 0070](../decisions/0070-repository-access-is-one-provider-agnostic-git-path-and-onboarding-runs-local-first.md) §4).
+It is not acceptable for the hosted path, and the hosted path is now real: ADR 0068's bounded
+enrichment query and A3's scheduled digest both run in the hosted worker. An enterprise in a secured
+cloud environment will not mint a long-lived key for a third party.
 
-### A6 — Observability connector family · `agent-context` — **🟡 partial: `tasks/01` built 2026-09-01, `tasks/02`–`04` left**
+**Decided** ([ADR 0078](../decisions/0078-customer-cloud-access-is-federated-and-credential-free-one-issuer-three-trust-grants.md),
+amended 2026-09-03 by [ADR 0080](../decisions/0080-the-azure-leg-federates-through-a-managed-identity-in-our-tenant-not-through-our-own-issuer.md)):
+**two** identity anchors — our own OIDC issuer for AWS and GCP, and a **user-assigned managed
+identity in our Azure tenant** for Azure — and three per-cloud trust grants the customer creates in
+their own console. AWS `AssumeRoleWithWebIdentity` via a generated CloudFormation template; GCP
+Workload Identity Federation via a `gcloud`/Terraform snippet; Azure a multi-tenant Entra app the
+customer's Global Admin consents to, authenticating through the managed identity as a federated
+identity credential. Feature-scoped least privilege (infra read / observability read
+/ pipeline read — **AWS-only**), never a broad managed read-all. Zero customer credentials held,
+every call short-lived, revocation instant and entirely theirs.
+[ADR 0079](../decisions/0079-federated-cloud-credentials-resolve-through-their-own-seam-not-secretresolver.md)
+is the K1 seam record: a new `agent_core/cloud_credentials.py`, frozen dispatch, `SecretResolver`
+unchanged.
 
-Spec [phase-3/06](../constitution/specs/phase-3/06-observability-connector-family/spec-plan.md),
-[ADR 0068](../decisions/0068-observability-is-a-connector-family-push-triggered-and-pull-enriched.md)
-+ [ADR 0072](../decisions/0072-a6-ships-no-inbound-receiver-the-first-alert-route-is-a2.md), four
-task files. `tasks/01` (base types, frozen `query_observability` dispatch, Azure Monitor/App Insights
-adapter) **built and verified 2026-09-01** (pytest 367); `tasks/02` CloudWatch, `tasks/03` GCP,
-`tasks/04` Supabase + finalization remain. Incident Learning → Code Correction reads only
-`<repo>/incidents/*.md` — a human must write a postmortem before the reactive arc can run. A6 is
-the live input, and the piece **both** [phase-3/03](../constitution/specs/phase-3/03-incident-alert-ingestion/spec-plan.md)
-(A2) and [phase-3/04](../constitution/specs/phase-3/04-frontend-error-digest/spec-plan.md) (A3)
-stall on — neither is A6's job, and A6 does not wait on either.
+**Done.** A grant created in the SPA reaches `status == "active"` only after a live
+`POST …/cloud-grants/{cloud}/validate` performs a real token exchange **and** one real read per
+granted scope, and the generated template contains no broad managed read-all policy.
 
-`agent_core/integrations/observability/` — the Track C pattern unchanged (frozen
-`query_observability` dispatch, thin per-provider adapters, lazy SDK behind an extra, read-only by
-construction + one grep test, `SecretResolver` creds). `base.py` defines three types —
-`ErrorEvent`, `LogWindow`, `ObservabilitySignal` — the last with `to_postmortem_dict()` producing
-exactly `_parse_postmortem`'s dict shape (no `commit` key). Adapters, one task each in dependency
-order: `tasks/01` Azure Monitor/App Insights (+ foundation), `tasks/02` CloudWatch, `tasks/03` GCP
-Error Reporting + Cloud Logging, `tasks/04` Supabase (**logs/errors only**) + family-wide
-finalization. New extras `azure-observability`/`aws-observability`/`gcp-observability`; Supabase
-reuses the existing `supabase` extra. One new `TenantEnvironment` field:
-`AzureEnvironment.log_analytics_workspace_id`. Each adapter is fixture-tested against a **recorded
-raw provider-response JSON** file via a pure `_map_response()` mapper — one level deeper than Track
-C's own tests. Sentry/Datadog/PagerDuty/Opsgenie/New Relic same interface, on demand, not this
-spec. **Push-triggered, pull-enriched, never polled** — the alert payload carries no stack trace,
-so a bounded enrichment query fetches the detail ([ADR 0059](../decisions/0059-webhook-handlers-enqueue-payload-only-enrichment-runs-in-the-worker.md)'s
-topology). **A6 ships no inbound receiver of any kind** ([ADR 0072](../decisions/0072-a6-ships-no-inbound-receiver-the-first-alert-route-is-a2.md)) —
-the first live route is A2, customer-driven. **Separable:** startable now, fixture-testable,
-abandonable at any task boundary (fewer providers, still works), four short Mode B sessions.
-**Done-condition (per task's Evaluation Criteria):** `query_observability(<provider>, ...)` against
-that provider's recorded fixture returns an `ObservabilitySignal` with no live call made;
-`uv run pytest tests/agent_core/test_observability_readonly.py` passes; importing the package with
-no extra installed succeeds.
+**Carry forward** (a reviewer checks these): the two `/.well-known/` routes are deliberately
+unauthenticated — behind the session cookie they pass every test and fail in production; `None` from
+`resolve_cloud_credential` is the supported local/self-hosted path, never an error; signing-key
+rotation must overlap; the AWS-only pipeline scope is deliberate, not an oversight;
+[ADR 0057](../decisions/0057-cloud-operations-is-a-read-and-propose-track-the-org-iam-is-the-write-gate.md)'s
+read-and-propose boundary is **untouched** — ADR 0078 §7 narrows only its credential-location clause.
+**Not a blocker for X1**, which needs repository access (X3, built), not a cloud grant.
 
-### X3 — Provider-agnostic repository access & local-first onboarding · `deployment` — **built 2026-09-01, UNIT COMPLETE, X1 unblocked**
-
-Spec [phase-b/29](../constitution/specs/phase-b/29-provider-agnostic-repo-access/spec-plan.md), decisions
-closed 2026-09-01 ([ADR 0070](../decisions/0070-repository-access-is-one-provider-agnostic-git-path-and-onboarding-runs-local-first.md)),
-all three task files built. `RepoOnboarder._clone`'s bare `git clone` on the hosted worker was the root
-of three defects — no credential injection (private repos couldn't onboard, **hard-blocked X1**), a
-PAT-in-the-URL workaround leaking into four stores, and an unvalidated `remote_url` cloned unsandboxed
-with our secrets in scope. Shipped: one clone path + a frozen `provider → credential adapter` dispatch
-(GitHub App token, `SecretResolver` PAT for ADO/GitLab/Bitbucket) injected via `GIT_ASKPASS`, never
-persisted; `execution_mode` defaults to `local` (the customer's own runtime clones/indexes and reports
-over `POST .../onboarding-state`, fail-open spooled); the `hosted` opt-in's clone/index/docs-bridge span
-runs inside `agent_core/sandbox.py` (`RepoOnboarder` split into `materialize()`/`_finish()`, baseline
-derivation moved after, unsandboxed, still hard-fails without an LLM key). pytest 312 → 341.
-**Residual, not verified:** a live onboard of a real **private** GitHub/ADO repo end to end (no provider
-credentials in the build environment) — the stated done-condition; everything up to that boundary is
-verified by construction and by test. Postgres migration roundtrip also unverified (no PG instance).
-
-### D6 — The product ontology & the onboarding interview · `agent-context` — **🟡 partial: `tasks/01`–`02` built 2026-09-01, `tasks/03` left**
-
-**Spec [phase-d/13](../constitution/specs/phase-d/13-product-ontology-and-onboarding-interview/spec-plan.md),
-decisions closed 2026-09-01 ([ADR 0071](../decisions/0071-the-product-ontology-is-an-authored-schema-the-onboarding-interview-is-llm-run.md)),
-three task files.** `tasks/01` (ontology artifact, `product_profile` store, deterministic
-completeness, read API) and `tasks/02` (LLM interview, auto-detection, write-through, ratification)
-**built and verified 2026-09-01** (pytest 346). `tasks/03` (admin checklist / progress surface /
-onboarding sequence) remains, and with it the one open item from `tasks/02` — no defined
-`product_profile_id` source is yet wired into a live `cmd_onboard_repo` run. Onboarding asks a
-customer **nothing** — every prerequisite past the clone is
-scattered across `org_runtime_config`, `repo_connections` and connector config for an admin who
-[ADR 0045](../decisions/0045-the-org-admin-role-gates-configuration-and-is-the-first-substitute-approver.md)
-allows to be non-technical. D6 adds an **authored, versioned ontology** (the *input* model — not
-[spec-ontology.md](../vision/spec-ontology.md)'s arc42 *output* model) driving an LLM-run interview into
-a hosted `product_profile`; facts with an authoritative home are written through, not duplicated.
-**Separable:** startable (needs X3 only for *where* the interview runs), verifiable, abandonable, three
-Mode B sessions.
-**Done.** A fresh profile reports `completeness.overall == 0` and a fully answered one `1.0`, computed
-from the schema; an unknown `field_key` is rejected; no answer is `ratified` without a resolved approval.
-
-### D7 — The verbatim customer-documentation mirror · `agent-context` — **built 2026-09-01, UNIT COMPLETE**
-
-Spec [phase-d/15](../constitution/specs/phase-d/15-documentation-mirror/spec-plan.md),
-[ADR 0075](../decisions/), both task files built and verified 2026-09-01 (pytest 364). `doc_mirror_files`
-holds a verbatim, content-hash-versioned, tenant-scoped copy of a connected repo's docs; a discovery
-step in onboarding populates it; `GET` read routes expose it; disconnecting the repo cascade-deletes
-it. Nothing reads it yet, by design. The rest of this section is the original Mode A framing, kept for
-context.
-
-The input layer beneath the generated knowledge book:
-a durable at-rest copy of a connected repository's *documentation* (never its source), held hosted so
-agents and rules can run against it between runs. It is the one open unit that **changes a custody
-promise**: [ADR 0015](../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md) line 26
-says the hosted app "never holds a long-lived at-rest copy of customer source" and line 35 promises the
-default posture "keeps customer code off our infrastructure entirely", and
-[ADR 0071](../decisions/0071-the-product-ontology-is-an-authored-schema-the-onboarding-interview-is-llm-run.md)
-§6 rests on "documents *we* author" — which a verbatim mirror is not. Its ADR must supersede the first
-and narrow the second, or the three make incompatible claims.
-
-**Its own table**, reusing D1's pattern (content-hash versioned, per-repo, tenant-scoped) but **not**
-`baseline_sections`: that table carries an accountable persona, a ratification gate and
-[ADR 0047](../decisions/0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md)
-§7's write guard, none of which apply to arbitrary customer markdown. Transport is the existing
-scoped-PAT path (ADR 0044). One clone path with per-provider auth adapters is already ADR 0070.
-**Separable:** startable, verifiable, abandonable (nothing consumes the mirror yet), one Mode A then
-one Mode B.
-**Done.** Onboarding a repo persists its documentation files as versioned mirror rows scoped to the
-tenant; re-onboarding unchanged docs bumps no version; disconnecting the repo deletes them.
-
-### Track C — Cloud operations, the outbound half (R6–R10) — **all built 2026-08-30**
-
-Kept here only for the seams D4 consumes. Read-only cloud credentials, execution-runtime only; the
-agents **read live state and propose changes** but never apply a cloud mutation
-([ADR 0057](../decisions/0057-cloud-operations-is-a-read-and-propose-track-the-org-iam-is-the-write-gate.md) +
-[ADR 0061](../decisions/0061-cloud-operations-is-three-agents-two-solution-proposers-and-one-problem-finder.md)).
-
-| Agent | Role | Units | arc42 | Feeds |
-|---|---|---|---|---|
-| Infrastructure | solution-proposer | R6, R7 | 07 | D4 §07 |
-| DevOps | solution-proposer | R8, R9 | 07 | D4 §07 |
-| SRE | problem-finder (proposes nothing) | R10 | 11 | D4 §11 |
+**The unproven assumption ADR 0078 shipped is retired.** ADR 0080 replaced "our own issuer as the
+Azure FIC" — documented neither as working nor as failing — with managed-identity-as-FIC, GA since
+2025-05-08 and explicitly documented for cross-tenant use. `tasks/04` Step 1 is therefore no longer
+a build gate: everything builds and unit-tests against our single tenant, and only the *cross-tenant*
+exchange needs a second one, deferred to the first real customer tenant or X1. **The cost:** the
+Azure leg now depends on us running on Azure compute — a UAMI attached to the `vyomgrid-dashboard`
+App Service is a hard deployment dependency, and off Azure the azure adapter returns `None` and falls
+back. A certificate remains the fallback, its trigger narrowed to "we stop hosting on Azure"; a
+client secret is still ruled out.
 
 ### Customer-driven and on-hold
 
-- **A1 / A2 / X1 / X2 / A3 / A5 / R5** — see the table above. A1/A2 wait on a signed customer
-  (**A2 additionally needs A6**, which does not wait on one);
-  X1 is the wedge-proven onboarding; X2 is the one real end-to-end run; A3 needs production traffic;
-  A5 and R5 are named but not queued.
+**A1 / A2 / X1 / X2 / A3 / A5 / R5** — see the *What is left* table above. A1/A2 wait on a signed
+customer (A2's A6 substrate is built); X1 is the wedge-proven onboarding; X2 is the one real
+end-to-end run; A3 needs production traffic; A5 and R5 are named but not queued.
 
 ---
 
@@ -387,15 +245,11 @@ history and need no entry here.** Specs are never renumbered.
 | phase-1/07 Serverless webhook adapters | **R1** (`tasks/03` open), R3, R11 |
 | phase-1/08 Multi-tenant registry | **P7** — built 2026-08-31 |
 | phase-2/03 Ticketing intake (ADO only) | **A1** |
-| phase-3/03 Live incident ingestion | **A2** — depends on **A6** |
-| phase-3/04 Prod UX error digest | **A3** (on hold) — depends on **A6** |
+| phase-3/03 Live incident ingestion | **A2** (customer-driven) |
+| phase-3/04 Prod UX error digest | **A3** (on hold) |
 | phase-4/01–02, phase-4/02 Infra & messaging digest | consumed by **D4** (§07 sign-off, §11 digest) |
+| phase-b/30 Customer-granted cloud access | **R12** |
 | phase-b/05 Eval harness | **A4** |
-| phase-d/13 Product ontology & onboarding interview | **D6** — `tasks/01`–`02` built 2026-09-01, `tasks/03` open |
-| phase-3/06 Observability connector family | **A6** — `tasks/01` built 2026-09-01, `tasks/02`–`04` open |
-
-Built specs no longer listed here: phase-b/29 (**X3**), phase-d/14 (**D4**), phase-d/15 (**D7**),
-phase-d/16 (**D5**), phase-1/08 (**P7**), phase-d/06 (which **D5** extended).
 
 **Units with no existing spec:** **X1**, **X2** only.
 
@@ -406,13 +260,9 @@ phase-d/16 (**D5**), phase-1/08 (**P7**), phase-d/06 (which **D5** extended).
 | Webhook-receiver deploy packaging is manual end-to-end | **R1** `tasks/03` (live deploy) |
 | No live end-to-end run against a real repo + model | **X2** |
 | No automatic eval gate | **A4** |
-| ~~The after-the-code half (sign-off) is unowned~~ | **D4 — built 2026-09-01**, spec [phase-d/14](../constitution/specs/phase-d/14-release-signoff/spec-plan.md) |
-| The reactive arc has no live production input — Incident Learning reads only local `incidents/*.md` | **A6** `tasks/02`–`04` (the substrate), then **A2** (the inbound route) |
-| ~~Private-repo customers have no onboarding path; the hosted clone is unsandboxed and `remote_url` unvalidated~~ | **X3 — built 2026-09-01**, spec [phase-b/29](../constitution/specs/phase-b/29-provider-agnostic-repo-access/spec-plan.md) |
-| Onboarding asks the customer nothing — no elicitation, no completeness check, no readable progress | **D6** `tasks/03` — spec [phase-d/13](../constitution/specs/phase-d/13-product-ontology-and-onboarding-interview/spec-plan.md) (`tasks/01`–`02` built 2026-09-01) |
-| ~~Customer documentation is read during a run and then thrown away with the clone~~ | **D7 — built 2026-09-01**, spec [phase-d/15](../constitution/specs/phase-d/15-documentation-mirror/spec-plan.md) |
-| ~~No greenfield entry point~~ | **D5 — built 2026-09-01**, spec [phase-d/16](../constitution/specs/phase-d/16-vision-section-for-greenfield/spec-plan.md) |
+| The reactive arc has no live production input — Incident Learning reads only local `incidents/*.md` | **A6** (the substrate) is built; the inbound route **A2** stays customer-driven |
 | Agents can't reason about an org's live cloud beyond what R6–R10 cover | (R6–R10 built; extension is customer-driven) |
+| Reading a customer's cloud requires them to mint and hand over a static credential — unsellable into a secured enterprise | **R12** (Mode A closed 2026-09-02; five task files, nothing built) |
 
 ### Homeless by decision
 

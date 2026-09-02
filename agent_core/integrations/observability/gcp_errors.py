@@ -1,0 +1,175 @@
+"""GCP Error Reporting observability adapter (spec phase-3/06 unit A6) — the only module in
+this repo allowed to import `google.cloud.errorreporting_v1beta1` / `google.cloud.logging`
+for observability. One bounded Error Reporting `list_events` call per error group, mapped to
+the family's normalized `ObservabilitySignal`.
+
+Read-only by construction: the one call this module makes is `ErrorStatsServiceClient.list_events`,
+a list — so a write is impossible rather than merely absent, the same design line
+`agent_core/integrations/gcp_resource_query.py` drew for Track C (Cloud Asset `list_assets`).
+`google.cloud.error_reporting.Client` — the *reporting* (write) client — is deliberately not
+imported here; the read path is `errorreporting_v1beta1`.
+
+`alert_ref` is the Error Reporting **group id** the alert fired for — named by the alert
+payload, not stored per-tenant (VD2, no new `TenantEnvironment` field). The project is
+resolved exactly as `gcp_resource_query.py` resolves it (`gcp-project-id` via `SecretResolver`,
+falling back to `tenant_env.gcp.secret_manager_project`); auth is Application Default
+Credentials, which must be pre-scoped to `roles/errorreporting.viewer` (or `roles/viewer`).
+"""
+
+import logging
+from typing import Any, Dict, List, Optional
+
+from agent_core.integrations.observability.base import ErrorEvent, ObservabilitySignal
+from agent_core.models.tenant import TenantEnvironment
+from agent_core.secrets import SecretResolver, default_resolver
+
+logger = logging.getLogger(__name__)
+
+__all__ = ["query_gcp_errors"]
+
+
+def _report_location(event: Dict[str, Any]) -> Dict[str, Any]:
+    return (event.get("context") or {}).get("reportLocation") or {}
+
+
+def _location_ref(loc: Dict[str, Any]) -> str:
+    path = str(loc.get("filePath") or "")
+    line = loc.get("lineNumber")
+    if path and line is not None:
+        return f"{path}:{line}"
+    return path or str(loc.get("functionName") or "")
+
+
+def _first_line(message: str) -> str:
+    return message.splitlines()[0] if message else ""
+
+
+def _map_response(raw: Dict[str, Any]) -> ObservabilitySignal:
+    """Pure mapping from an Error Reporting `list_events` response (`{"errorEvents": [...]}` —
+    each event a `{eventTime, serviceContext, message, context}` dict) to `ObservabilitySignal`.
+    No I/O, fixture-testable. `groupId` (the queried `alert_ref`) is carried on `raw` by the
+    thin caller so the signal can name the incident it describes."""
+    raw_events: List[Dict[str, Any]] = list(raw.get("errorEvents") or [])
+    group_id = str(raw.get("groupId") or "")
+
+    events = [
+        ErrorEvent(
+            signature=_location_ref(_report_location(ev)) or _first_line(str(ev.get("message") or "")),
+            message=_first_line(str(ev.get("message") or "")),
+            service=str((ev.get("serviceContext") or {}).get("service") or ""),
+            severity="error",
+            occurred_at=str(ev.get("eventTime") or ""),
+            count=1,
+            external_id=_location_ref(_report_location(ev)),
+            source_provider="gcp",
+            stack_trace=str(ev.get("message") or "") or None,
+        )
+        for ev in raw_events
+    ]
+
+    files = sorted(
+        {
+            str(_report_location(ev).get("filePath"))
+            for ev in raw_events
+            if _report_location(ev).get("filePath")
+        }
+    )
+
+    if events:
+        top = events[0]
+        title = f"{top.service}: {top.message}" if top.service else top.message
+        severity = top.severity
+        occurred_at = top.occurred_at
+        summary = top.message
+    else:
+        title = "GCP Error Reporting query returned no events"
+        severity = "information"
+        occurred_at = ""
+        summary = ""
+
+    return ObservabilitySignal(
+        title=title,
+        severity=severity,
+        occurred_at=occurred_at,
+        summary=summary,
+        source_provider="gcp",
+        external_id=group_id,
+        events=events,
+        files=files,
+    )
+
+
+def query_gcp_errors(
+    alert_ref: str,
+    resolver: Optional[SecretResolver] = None,
+    tenant_env: Optional[TenantEnvironment] = None,
+) -> ObservabilitySignal:
+    """Issue one bounded Error Reporting `list_events` query for the `alert_ref` error group
+    and map the response to `ObservabilitySignal`. Credentials come only from Application
+    Default Credentials; the project id comes only from `SecretResolver` / `tenant_env` — no
+    adapter reads an env var directly."""
+    if not alert_ref:
+        raise ValueError("alert_ref (the GCP Error Reporting group id) is required for a query")
+
+    resolver = resolver or default_resolver()
+    project = resolver.resolve(
+        "gcp-project-id", env_var="AGENT_GCP_PROJECT_ID", tenant_env=tenant_env
+    ) or (
+        tenant_env.gcp.secret_manager_project
+        if tenant_env is not None and tenant_env.gcp is not None
+        else None
+    )
+    if not project:
+        raise ValueError(
+            "GCP project not resolved — set AGENT_GCP_PROJECT_ID (or a gcp-project-id secret), "
+            "or tenant_env.gcp.secret_manager_project. Auth is Application Default Credentials "
+            "scoped to roles/errorreporting.viewer (or roles/viewer)."
+        )
+
+    try:
+        from google.cloud import errorreporting_v1beta1
+    except ImportError as exc:
+        raise ImportError(
+            "google-cloud-error-reporting isn't installed — run `uv sync --extra gcp-observability`"
+        ) from exc
+
+    client = errorreporting_v1beta1.ErrorStatsServiceClient()
+    # Read-only: list_events is the Error Stats service's list call; no write method is referenced.
+    response = client.list_events(
+        request={
+            "project_name": f"projects/{project}",
+            "group_id": alert_ref,
+        }
+    )
+    error_events = [
+        {
+            "eventTime": getattr(ev, "event_time", None) and ev.event_time.rfc3339(),
+            "message": getattr(ev, "message", ""),
+            "serviceContext": {
+                "service": getattr(getattr(ev, "service_context", None), "service", ""),
+                "version": getattr(getattr(ev, "service_context", None), "version", ""),
+            },
+            "context": {
+                "reportLocation": {
+                    "filePath": getattr(
+                        getattr(getattr(ev, "context", None), "report_location", None),
+                        "file_path",
+                        "",
+                    ),
+                    "lineNumber": getattr(
+                        getattr(getattr(ev, "context", None), "report_location", None),
+                        "line_number",
+                        None,
+                    ),
+                    "functionName": getattr(
+                        getattr(getattr(ev, "context", None), "report_location", None),
+                        "function_name",
+                        "",
+                    ),
+                }
+            },
+        }
+        for ev in response
+    ]
+    raw = {"errorEvents": error_events, "groupId": alert_ref}
+    return _map_response(raw)

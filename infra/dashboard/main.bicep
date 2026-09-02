@@ -25,6 +25,12 @@ param oidcClientSecret string = ''
 @secure()
 param sessionSecret string = ''
 
+@description('Public base URL a customer\'s cloud trusts as our OIDC issuer (non-secret) — unit R12, ADR 0078 §1. Baked into the trust the customer created in their own console, so it is configured explicitly rather than derived from a request Host header. AWS and GCP only; the Azure leg uses a managed identity instead (ADR 0080).')
+param cloudIssuerUrl string = 'https://app.vyomgrid.com'
+
+@description('ORDERED signing-key ids for the cloud-grant issuer (non-secret). The FIRST signs; ALL are published in the JWKS — that overlap is what makes rotation safe. Each kid needs a Key Vault secret named cloud-issuer-key-<kid> and a matching app setting below.')
+param cloudIssuerKids string = 'k20260903'
+
 var planName = '${baseName}-plan'
 var siteName = baseName
 var kvName = replace('${baseName}-kv', '-', '')
@@ -149,6 +155,26 @@ resource site 'Microsoft.Web/sites@2023-12-01' = {
         {
           name: 'APPLICATIONINSIGHTS_CONNECTION_STRING'
           value: appInsights.properties.ConnectionString
+        }
+        {
+          // unit R12 (ADR 0078 §1): the OIDC issuer a customer's AWS/GCP account trusts.
+          // Serves /.well-known/openid-configuration and /.well-known/jwks.json, which
+          // are DELIBERATELY unauthenticated — a customer's STS fetches them anonymously
+          // at every token exchange.
+          name: 'AGENT_CLOUD_ISSUER_URL'
+          value: cloudIssuerUrl
+        }
+        {
+          name: 'AGENT_CLOUD_ISSUER_KIDS'
+          value: cloudIssuerKids
+        }
+        {
+          // One entry per kid in AGENT_CLOUD_ISSUER_KIDS. During a rotation there are
+          // two, and BOTH must stay here until the old key's tokens have expired —
+          // removing it in the same step as the switch breaks every connected customer
+          // at once. See docs/architecture/07-deployment-view.md.
+          name: 'AGENT_CLOUD_ISSUER_KEY_K20260903'
+          value: '@Microsoft.KeyVault(VaultName=${kvName};SecretName=cloud-issuer-key-k20260903)'
         }
       ]
     }

@@ -500,6 +500,22 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
         def report_docs_mirror(clone_dir: Path, codebase_map: dict) -> dict:
             return _discover_and_report_docs_mirror(clone_dir, connection_id)
 
+    # Unit D6 / ADR 0071 + ADR 0077: after the map is built, run the onboarding
+    # interview against the org's single product profile (org ≡ tenant, ADR 0067).
+    # Best-effort, exactly like `derive_baseline` — a resolution or LLM failure is
+    # reported as the `interview` step's state, never a failed onboard. Standalone CLI
+    # use (no org/connection) skips it.
+    run_interview = None
+    if org_id and connection_id:
+        product_profile_id = _resolve_org_product_profile_id(
+            org_id, api_url, pat, report_over_http
+        )
+        if product_profile_id:
+            def run_interview(clone_dir: Path, codebase_map: dict) -> dict:
+                return run_and_report_onboarding_interview(
+                    clone_dir, codebase_map, org_id, product_profile_id
+                )
+
     work_dir = None
     try:
         if use_sandbox:
@@ -512,6 +528,7 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
                 on_progress=on_progress,
                 derive_baseline=derive_baseline,
                 report_docs_mirror=report_docs_mirror,
+                run_interview=run_interview,
             )
         else:
             result = onboarder.run(
@@ -522,6 +539,7 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
                 on_progress=on_progress,
                 derive_baseline=derive_baseline,
                 report_docs_mirror=report_docs_mirror,
+                run_interview=run_interview,
                 credential=credential,
             )
     except Exception as exc:
@@ -3004,6 +3022,37 @@ def _post_or_spool_profile_answer(
             file=sys.stderr,
         )
     return None
+
+
+def _resolve_org_product_profile_id(
+    org_id: str, api_url: Optional[str], pat: Optional[str], report_over_http: bool
+) -> Optional[str]:
+    """The `product_profile_id` a live onboarding interview answers against (unit D6,
+    ADR 0077 — one profile per org). The hosted worker (DB access) get-or-creates it
+    directly; the customer runtime (no DB) get-or-creates it over HTTP. Best-effort:
+    any failure returns `None` and the interview step is simply skipped this run."""
+    try:
+        if report_over_http:
+            from agent_core.hosted_client import ensure_org_product_profile
+
+            return ensure_org_product_profile(api_url=api_url, pat=pat, org_id=org_id)["id"]
+        from agent_core.ontology import load_ontology
+
+        conn = monitoring_db.get_connection()
+        try:
+            org = monitoring_db.get_org(conn, org_id)
+            profile = monitoring_db.get_or_create_org_product_profile(
+                conn,
+                org_id,
+                name=(org or {}).get("name") or "Product",
+                ontology_version=load_ontology().version,
+            )
+            return profile["id"]
+        finally:
+            conn.close()
+    except Exception as exc:  # noqa: BLE001 - interview is best-effort (Review Note 7)
+        logger.warning("onboarding interview: could not resolve product profile: %s", exc)
+        return None
 
 
 def run_and_report_onboarding_interview(

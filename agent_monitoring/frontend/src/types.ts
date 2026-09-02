@@ -215,6 +215,16 @@ export interface OnboardingStep {
   mentions_indexed?: number;
 }
 
+// Unit D6 (phase-d/13 tasks/03 Step 3) — one hard prerequisite for a successful
+// onboard + interview, in plain language. `status` ∈ ok | missing | warn | unknown.
+export interface OnboardingPrerequisite {
+  key: string;
+  label: string;
+  status: "ok" | "missing" | "warn" | "unknown";
+  detail: string;
+  action: string | null;
+}
+
 export interface OnboardingChecklist {
   repo_id: string;
   status: string;
@@ -225,6 +235,54 @@ export interface OnboardingChecklist {
   last_push_seen_at: string | null;
   last_reindexed_at: string | null;
   stale: boolean;
+  // unit X3 / ADR 0070: a stored remote_url still carrying an embedded PAT, and where
+  // onboarding runs for this connection.
+  credential_in_url?: boolean;
+  execution_mode?: string;
+  awaiting_runtime?: boolean;
+  local_onboard_command?: string | null;
+  // unit D6 (phase-d/13 tasks/03 Step 3).
+  prerequisites?: OnboardingPrerequisite[];
+}
+
+// Unit D6 (phase-d/13) — the authored product ontology and a profile's completeness.
+export interface OntologyField {
+  key: string;
+  label: string;
+  question: string;
+  type: string;
+  required: boolean;
+  consumed_by: string;
+  writes_through_to?: string | null;
+}
+export interface OntologyCategory {
+  key: string;
+  label: string;
+  fields: OntologyField[];
+}
+export interface Ontology {
+  version: number;
+  categories: OntologyCategory[];
+}
+export interface ProfileCompletenessCategory {
+  answered: number;
+  total: number;
+}
+export interface ProfileCompleteness {
+  overall: number;
+  by_category: Record<string, ProfileCompletenessCategory>;
+  missing_required: string[];
+}
+export interface ProductProfile {
+  id: string;
+  name: string;
+  ontology_version: number;
+}
+export interface ProfileAnswer {
+  field_key: string;
+  status: string;
+  version: number;
+  produced_by: string | null;
 }
 
 // Feature Dossier (Phase D spec 06 task 02, D5/ADR 0022) — the five fixed arc42 sections

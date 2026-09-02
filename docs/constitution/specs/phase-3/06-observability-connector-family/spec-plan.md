@@ -14,16 +14,18 @@ route — customer-driven, does not gate this spec) · [phase-3/04](../04-fronte
 **Governing ADRs:** [ADR 0068](../../../../decisions/0068-observability-is-a-connector-family-push-triggered-and-pull-enriched.md)
 (the family shape — read in full before this spec) · [ADR 0072](../../../../decisions/0072-a6-ships-no-inbound-receiver-the-first-alert-route-is-a2.md)
 (A6 ships no receiver)
-**Status:** `partial` · 2026-09-01 · unit A6 · tests 367 · stream `agent-context` ·
+**Status:** `built` · 2026-09-01 · unit A6 · tests 377 · stream `agent-context` ·
 [ADR 0068](../../../../decisions/0068-observability-is-a-connector-family-push-triggered-and-pull-enriched.md),
 [ADR 0072](../../../../decisions/0072-a6-ships-no-inbound-receiver-the-first-alert-route-is-a2.md).
-`tasks/01` (`base.py` three types + `to_postmortem_dict`, frozen `query_observability` dispatch,
-Azure Monitor / App Insights KQL adapter, read-only grep test, `azure-observability` extra,
-`AzureEnvironment.log_analytics_workspace_id`) **built** — landed in commit `c78732a`, verified
-2026-09-01. `tasks/02` (CloudWatch `filter_log_events` adapter, `aws` dispatch branch,
-`aws-observability` extra, fixture + read-only-test extension) **built and verified 2026-09-01**.
-`tasks/03` (GCP Error Reporting + Cloud Logging) and `tasks/04` (Supabase + family-wide
-finalization) not started. Build order `03` → `04`.
+All four tasks built and verified 2026-09-01. `tasks/01` (`base.py` three types +
+`to_postmortem_dict`, frozen `query_observability` dispatch, Azure Monitor / App Insights KQL
+adapter, read-only grep test, `azure-observability` extra, `AzureEnvironment.log_analytics_workspace_id`).
+`tasks/02` (CloudWatch `filter_log_events` adapter, `aws` dispatch branch, `aws-observability`
+extra). `tasks/03` (GCP Error Reporting `gcp_errors.py` — `ErrorStatsServiceClient.list_events`
+adapter, `gcp` dispatch branch, `gcp-observability` extra). `tasks/04` (Supabase `supabase_logs.py`
+— one read-only parameterized `SELECT` via `psycopg`, `supabase` dispatch branch reusing the
+existing `supabase` extra, fixture + `_map_response`, family-wide read-only test finalized over
+all four adapters with an added SQL-mutation-statement check). Ships no inbound receiver (ADR 0072).
 
 ---
 
@@ -78,13 +80,13 @@ breakdown; no code before this session.
 | # | Requirement | Status | Notes |
 |---|---|---|---|
 | 1 | `base.py`: three normalized types (`ErrorEvent`, `LogWindow`, `ObservabilitySignal`) | ✅ Built | `tasks/01` (commit `c78732a`). See *Verified Decisions* VD1. |
-| 2 | Frozen dispatch `query_observability(provider, ...)` | ✅ Built | `tasks/01`; `azure`+`aws` branches live, `gcp`/`supabase` still `ValueError` |
+| 2 | Frozen dispatch `query_observability(provider, ...)` | ✅ Built | `tasks/01`; all four branches (`azure`/`aws`/`gcp`/`supabase`) live as of `tasks/04` |
 | 3 | Azure Monitor / Application Insights adapter (KQL) | ✅ Built | `tasks/01` — `query_workspace` over Log Analytics |
 | 4 | CloudWatch adapter (Logs Insights + Metrics) | ✅ Built | `tasks/02` — `filter_log_events` (Logs path; `start_query` avoided for the read-only grep) |
-| 5 | GCP Error Reporting + Cloud Logging adapter | ❌ Not built | `tasks/03` |
-| 6 | Supabase logs/errors adapter | ❌ Not built | `tasks/04` |
-| 7 | One consolidated read-only grep test over the whole family | 🟡 Partial | `tests/agent_core/test_observability_readonly.py` parametrizes `[azure_monitor.py, cloudwatch.py]`; extended `tasks/03`, finalized `tasks/04` |
-| 8 | Recorded raw-response fixtures + a pure mapper function per adapter | 🟡 Partial | `azure/` + `aws/` fixtures + `_map_response` done; `gcp`/`supabase` in `tasks/03`–`04`. See VD3 |
+| 5 | GCP Error Reporting + Cloud Logging adapter | ✅ Built | `tasks/03` — `ErrorStatsServiceClient.list_events` (Error Reporting read path; the write-capable `error_reporting.Client` deliberately not imported) |
+| 6 | Supabase logs/errors adapter | ✅ Built | `tasks/04` — `supabase_logs.py`, one read-only `SELECT` via `psycopg` (`conn.read_only = True`), reuses the `supabase` extra |
+| 7 | One consolidated read-only grep test over the whole family | ✅ Built | `tasks/04` — `test_observability_readonly.py` parametrizes all four adapter files over both the Python mutation-verb check and an added SQL-mutation-statement check |
+| 8 | Recorded raw-response fixtures + a pure mapper function per adapter | ✅ Built | `tasks/04` — `supabase/sample_query_result.json` + `_map_response` complete the set. See VD3 |
 | 9 | Inbound receiver of any kind | — | **Explicitly out of scope** — [ADR 0072](../../../../decisions/0072-a6-ships-no-inbound-receiver-the-first-alert-route-is-a2.md) |
 
 ## Existing System Fit

@@ -360,6 +360,42 @@ def post_profile_answer(body: dict, *, api_url: str, pat: str, timeout: float = 
     return parsed
 
 
+def ensure_org_product_profile(
+    *, api_url: str, pat: str, org_id: str, timeout: float = 10.0
+) -> dict:
+    """POST `{api_url}/api/orgs/{org_id}/product-profile` with a bearer PAT (unit D6,
+    ADR 0077) — get-or-create the org's single product profile and return its row.
+    A live `cmd_onboard_repo` run on the customer's own runtime resolves the
+    `product_profile_id` for the interview through this. Raises `HostedClientError` on
+    any failure; the caller treats that as "skip the interview this run"."""
+    url = api_url.rstrip("/") + f"/api/orgs/{urllib.parse.quote(org_id)}/product-profile"
+    request = urllib.request.Request(
+        url,
+        data=b"",
+        method="POST",
+        headers={"Content-Type": "application/json", "Authorization": f"Bearer {pat}"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            payload = response.read().decode("utf-8")
+    except urllib.error.HTTPError as exc:
+        detail = _detail_from(exc.read())
+        raise HostedClientError(
+            f"{exc.code} {exc.reason}" + (f": {detail}" if detail else "")
+        ) from exc
+    except urllib.error.URLError as exc:
+        raise HostedClientError(f"could not reach {url}: {exc.reason}") from exc
+    except TimeoutError as exc:
+        raise HostedClientError(f"timed out posting to {url}") from exc
+    try:
+        parsed = json.loads(payload)
+    except ValueError as exc:
+        raise HostedClientError(f"response was not JSON: {payload[:200]!r}") from exc
+    if not isinstance(parsed, dict) or "id" not in parsed:
+        raise HostedClientError(f"response missing 'id': {payload[:200]!r}")
+    return parsed
+
+
 def get_profile(
     *, api_url: str, pat: str, org_id: str, product_profile_id: str, timeout: float = 10.0
 ) -> dict:

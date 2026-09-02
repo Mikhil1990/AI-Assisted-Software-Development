@@ -5,7 +5,7 @@
 **Depends on:** [phase-1/08](../../phase-1/08-multi-tenant-registry/spec-plan.md) / unit P7 (`org_runtime_config` — the write-through target) · [phase-d/06](../06-onboarding-and-first-run/spec-plan.md) (`onboarding_state`, the checklist this extends)
 **Relates to:** [phase-b/29](../../phase-b/29-provider-agnostic-repo-access/spec-plan.md) / unit X3 — X3 decides *where* onboarding runs; this spec decides *what it asks*. Independent, but the interview lands in the runtime X3 makes the default.
 **Governing ADR:** [ADR 0071](../../../../decisions/0071-the-product-ontology-is-an-authored-schema-the-onboarding-interview-is-llm-run.md) — read it in full before this spec.
-**Status:** `partial` · 2026-09-01 · unit D6 · tests 346 · decisions closed 2026-09-01 · stream `agent-context` · [ADR 0071](../../../../decisions/0071-the-product-ontology-is-an-authored-schema-the-onboarding-interview-is-llm-run.md). `tasks/01` (Planned Scope 1–4: ontology artifact, `product_profile` store, deterministic completeness, read API) **built and verified 2026-09-01**. `tasks/02` (Planned Scope 5–8: LLM interview, auto-detection, write-through, ratification) **built and verified 2026-09-01** — one open item: not yet wired into a live `cmd_onboard_repo` run (no defined `product_profile_id` source for a real onboarding run — see the implementation log). See `docs/status/phase-d-implementation-log.md` for both entries. `tasks/03` (admin checklist, onboarding sequence) not started.
+**Status:** `built` · 2026-09-01 · unit D6 · tests 377 · decisions closed 2026-09-01 · stream `agent-context` · [ADR 0071](../../../../decisions/0071-the-product-ontology-is-an-authored-schema-the-onboarding-interview-is-llm-run.md) + [ADR 0077](../../../../decisions/0077-one-product-profile-per-org-auto-provisioned-org-is-the-product-boundary.md). `tasks/01` (Planned Scope 1–4) and `tasks/02` (Planned Scope 5–8) **built and verified 2026-09-01**. `tasks/03` (Planned Scope 9–10: admin checklist + progress surface, prerequisite surfacing, onboarding sequence, and — closing the `tasks/02` open item — one product profile per org auto-provisioned and wired into `cmd_onboard_repo`) **built and verified 2026-09-01**. `repo_connections` write-through for the `repo_urls` field remains deferred (Planned Scope row 7 🟡). SPA not live-browser verified (no browser automation in the build sandbox) — `npm run build` + `pytest` green. See `docs/status/phase-d-implementation-log.md` for all three entries.
 
 ---
 
@@ -71,8 +71,8 @@ this is not an onboarding path at all.
 | 6 | Auto-detection from the repo + codebase graph, surfaced as **proposed** answers to confirm | ✅ | `tasks/02` — never silently accepted |
 | 7 | Write-through: an answer whose authoritative home is `org_runtime_config` or `repo_connections` is written there; the profile records that it was asked and answered | 🟡 | `tasks/02` — `org_runtime_config` built; `repo_connections` (repo_urls) deferred, see implementation log |
 | 8 | Answers are `observed` until an admin ratifies; ratification reuses the `approvals` path | ✅ | `tasks/02` — ADR 0035/0047, not a new mechanism |
-| 9 | Admin surface: category checklist, per-category and overall progress, what is still missing, in plain language | ⬜ | `tasks/03` |
-| 10 | The onboarding sequence written down in [docs/status/deployment.md](../../../../status/deployment.md) | ⬜ | `tasks/03` — extends the sequence P7 added |
+| 9 | Admin surface: category checklist, per-category and overall progress, what is still missing, in plain language | ✅ | `tasks/03` — `Settings.tsx::ProductProfilePanel` + prerequisite list in `OnboardingPanel` |
+| 10 | The onboarding sequence written down in [docs/status/deployment.md](../../../../status/deployment.md) | ✅ | `tasks/03` — 2026-09-01 addendum, extends the P7 + D5 sequence |
 
 ## Existing System Fit
 
@@ -151,6 +151,16 @@ resolved through `SecretResolver`, and the write path rejects a token-looking va
   ADR 0071 §3 accepts unused fields; this makes the set queryable so it can be pruned on evidence.
 - **`field_key` is stable forever.** Renaming a key orphans stored answers; a superseded field is
   marked superseded in the artifact, never renamed.
+- **Which surface hosts the conversation** (`tasks/03` Step 3, resolving the §Risks open item):
+  the **elicitation runs in the execution runtime**, non-interactively — `OnboardingInterview` drives
+  an `LLMClient` turn loop over the repo context + the authored ontology during `cmd_onboard_repo`
+  and reports proposed/answered fields via `POST /api/profile/answers`. The **admin's surface is the
+  hosted web app** — `Settings.tsx::ProductProfilePanel` — where they review the category checklist,
+  see what auto-detection proposed vs. what is still missing (by plain-language label), confirm or
+  correct, and ratify per category through the approval inbox. There is no interactive chat widget in
+  v1; a real-time admin ↔ model conversation surface, if it proves needed, is a later unit
+  ([ADR 0077](../../../../decisions/0077-one-product-profile-per-org-auto-provisioned-org-is-the-product-boundary.md)
+  scopes the profile grain; the conversation surface is out of its scope).
 
 ## Risks & Open Questions
 

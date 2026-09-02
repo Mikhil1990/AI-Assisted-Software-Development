@@ -1450,6 +1450,132 @@ def upsert_org_runtime_config(
     conn.commit()
 
 
+# --- Customer-granted federated cloud access (unit R12, ADR 0078 + ADR 0080) ------
+
+_CLOUD_GRANT_COLUMNS = (
+    "org_id, cloud, audience, external_id, feature_scopes, aws_role_arn, "
+    "gcp_workload_identity_provider, gcp_service_account_email, azure_tenant_id, "
+    "azure_consent_status, status, last_validated_at, last_error, created_at, "
+    "updated_at, updated_by"
+)
+
+
+def get_org_cloud_grant(conn: sqlite3.Connection, org_id: str, cloud: str) -> Optional[dict]:
+    """One org's grant for one cloud, or `None` if they have not connected it. Every
+    per-cloud column is a **reference**, never a credential — under ADR 0078 there is no
+    customer credential in existence to store."""
+    row = conn.execute(
+        f"SELECT {_CLOUD_GRANT_COLUMNS} FROM org_cloud_grants WHERE org_id = ? AND cloud = ?",
+        (org_id, cloud),
+    ).fetchone()
+    return dict(row) if row else None
+
+
+def list_org_cloud_grants(conn: sqlite3.Connection, org_id: str) -> List[dict]:
+    """Every cloud this org has connected. An org may hold grants for more than one cloud
+    at once (ADR 0036 — all three are first-class)."""
+    rows = conn.execute(
+        f"SELECT {_CLOUD_GRANT_COLUMNS} FROM org_cloud_grants WHERE org_id = ? ORDER BY cloud",
+        (org_id,),
+    ).fetchall()
+    return [dict(r) for r in rows]
+
+
+def upsert_org_cloud_grant(
+    conn: sqlite3.Connection,
+    org_id: str,
+    cloud: str,
+    *,
+    audience: Optional[str] = None,
+    external_id: Optional[str] = None,
+    feature_scopes: str = "",
+    aws_role_arn: Optional[str] = None,
+    gcp_workload_identity_provider: Optional[str] = None,
+    gcp_service_account_email: Optional[str] = None,
+    azure_tenant_id: Optional[str] = None,
+    azure_consent_status: Optional[str] = None,
+    status: str = "pending",
+    updated_by: Optional[str] = None,
+) -> None:
+    """Create or replace the `(org_id, cloud)` grant.
+
+    **`audience`, `external_id` and `created_at` are minted once and never replaced** — on
+    conflict the stored values win, whatever the caller passes. VD6 is explicit that there
+    is no rotate-in-place path: rotating an audience means creating a new grant. Everything
+    else is a full replace of what the caller supplies, so the API read-merge-writes.
+
+    Validation state is deliberately **not** settable here — `set_org_cloud_grant_validation`
+    owns it, so the validator never has to replace a whole row to record a result.
+    """
+    conn.execute(
+        """
+        INSERT INTO org_cloud_grants
+            (org_id, cloud, audience, external_id, feature_scopes, aws_role_arn,
+             gcp_workload_identity_provider, gcp_service_account_email, azure_tenant_id,
+             azure_consent_status, status, last_validated_at, last_error, created_at,
+             updated_at, updated_by)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?)
+        ON CONFLICT(org_id, cloud) DO UPDATE SET
+            feature_scopes = excluded.feature_scopes,
+            aws_role_arn = excluded.aws_role_arn,
+            gcp_workload_identity_provider = excluded.gcp_workload_identity_provider,
+            gcp_service_account_email = excluded.gcp_service_account_email,
+            azure_tenant_id = excluded.azure_tenant_id,
+            azure_consent_status = excluded.azure_consent_status,
+            status = excluded.status,
+            updated_at = excluded.updated_at,
+            updated_by = excluded.updated_by
+        """,
+        (
+            org_id,
+            cloud,
+            audience,
+            external_id,
+            feature_scopes,
+            aws_role_arn,
+            gcp_workload_identity_provider,
+            gcp_service_account_email,
+            azure_tenant_id,
+            azure_consent_status,
+            status,
+            _now(),
+            _now(),
+            updated_by,
+        ),
+    )
+    conn.commit()
+
+
+def set_org_cloud_grant_validation(
+    conn: sqlite3.Connection,
+    org_id: str,
+    cloud: str,
+    status: str,
+    last_error: Optional[str] = None,
+) -> bool:
+    """Record what the connect-time validator found (VD5). Its own setter so `tasks/02`-`04`
+    never replace a whole row to write a result. `status == "active"` is set **here and
+    only here** — never by an admin's claim that they consented (VD4)."""
+    cur = conn.execute(
+        "UPDATE org_cloud_grants SET status = ?, last_error = ?, last_validated_at = ?, "
+        "updated_at = ? WHERE org_id = ? AND cloud = ?",
+        (status, last_error, _now(), _now(), org_id, cloud),
+    )
+    conn.commit()
+    return cur.rowcount > 0
+
+
+def delete_org_cloud_grant(conn: sqlite3.Connection, org_id: str, cloud: str) -> bool:
+    """Forget our record of the grant. **This revokes nothing in the customer's account** —
+    only they can delete the IAM role / WIF provider / enterprise application, and the
+    delete path must tell them so (VD7)."""
+    cur = conn.execute(
+        "DELETE FROM org_cloud_grants WHERE org_id = ? AND cloud = ?", (org_id, cloud)
+    )
+    conn.commit()
+    return cur.rowcount > 0
+
+
 def find_org_id_by_repo_full_name(conn: sqlite3.Connection, full_name: str) -> Optional[str]:
     """`owner/repo` → the `org_id` of a `repo_connections` row whose `remote_url` refers
     to it (unit P7 task 02 — the hosted `TenantRegistry.lookup_by_repo`). Cross-org, like
@@ -1708,6 +1834,24 @@ def get_product_profile(conn: sqlite3.Connection, org_id: str, product_profile_i
         (product_profile_id, org_id),
     ).fetchone()
     return dict(row) if row else None
+
+
+def get_or_create_org_product_profile(
+    conn: sqlite3.Connection, org_id: str, *, name: str, ontology_version: int
+) -> dict:
+    """The org's single product profile (unit D6, ADR 0077 — one profile per org;
+    org ≡ tenant, ADR 0067). Returns the earliest-created profile row for the org,
+    creating it on first call. A live `cmd_onboard_repo` run resolves the
+    `product_profile_id` for the interview through this."""
+    row = conn.execute(
+        "SELECT * FROM product_profiles WHERE tenant_id = ? ORDER BY created_at, id LIMIT 1",
+        (org_id,),
+    ).fetchone()
+    if row:
+        return dict(row)
+    return create_product_profile(
+        conn, org_id, id=str(uuid.uuid4()), name=name, ontology_version=ontology_version
+    )
 
 
 def get_profile_answers(conn: sqlite3.Connection, org_id: str, product_profile_id: str) -> List[dict]:

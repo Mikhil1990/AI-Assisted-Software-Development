@@ -5,50 +5,51 @@
 
 ### Entry index — newest first
 
-40 entries, 3892 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+41 entries, 3938 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-01 | [phase-d/15 (unit D7), tasks/02 — RepoOnboarder discovery wiring + the read API — SPEC COMPLETE](#2026-09-01-phase-d15-unit-d7-tasks02-repoonboarder-discovery-wiring-the-read-api-spec-complete) | 3865–3945 |
-| 2026-09-01 | [phase-d/13 (unit D6), tasks/02 — the LLM interview, auto-detection, write-through, ratification](#2026-09-01-phase-d13-unit-d6-tasks02-the-llm-interview-auto-detection-write-through-ratification) | 3720–3864 |
-| 2026-09-01 | [phase-d/16 (unit D5) `tasks/02` — the vision-section authoring/viewing surface — **UNIT D5 COMPL](#2026-09-01-phase-d16-unit-d5-tasks02-the-vision-section-authoringviewing-surface-unit-d5-complete) | 3587–3719 |
-| 2026-09-01 | [phase-d/13 (unit D6), tasks/01 — the ontology artifact, `product_profile` store, deterministic c](#2026-09-01-phase-d13-unit-d6-tasks01-the-ontology-artifact-productprofile-store-deterministic-completeness) | 3484–3586 |
-| 2026-09-01 | [phase-d/14 (unit D4), tasks/01 — §07 baseline path, sre_ops approver gate, §11 evidence attach —](#2026-09-01-phase-d14-unit-d4-tasks01-07-baseline-path-sreops-approver-gate-11-evidence-attach-spec-complete) | 3371–3483 |
-| 2026-09-01 | [phase-d/16 (unit D5) `tasks/01` — server-side `produced_by` stamping for a cookie-authenticated](#2026-09-01-phase-d16-unit-d5-tasks01-server-side-producedby-stamping-for-a-cookie-authenticated-write) | 3274–3370 |
-| 2026-09-01 | [phase-d/15 (unit D7), Mode A + Mode B tasks/01 — the documentation mirror storage/transport half](#2026-09-01-phase-d15-unit-d7-mode-a-mode-b-tasks01-the-documentation-mirror-storagetransport-half) | 3173–3273 |
-| 2026-08-30 | [phase-d/12 (unit D3), tasks/01 (staleness propagation) — spec complete; the D1+D2→D3 chain is cl](#2026-08-30-phase-d12-unit-d3-tasks01-staleness-propagation-spec-complete-the-d1d2d3-chain-is-closed) | 3089–3172 |
-| 2026-08-30 | [phase-d/11 (unit D2), tasks/01 (correspondence edges) — spec complete](#2026-08-30-phase-d11-unit-d2-tasks01-correspondence-edges-spec-complete) | 3002–3088 |
-| 2026-08-30 | [phase-d/09 (unit P5), tasks/03 (dossier-bound session trigger + two-stage digest) — spec complet](#2026-08-30-phase-d09-unit-p5-tasks03-dossier-bound-session-trigger-two-stage-digest-spec-complete) | 2883–3001 |
-| 2026-08-29 | [phase-d/10 (unit D1), tasks/02 (11/10 derivation, section_ratification gate + guard, read API, S](#2026-08-29-phase-d10-unit-d1-tasks02-1110-derivation-sectionratification-gate-guard-read-api-spa-d1-complete) | 2782–2882 |
-| 2026-08-29 | [phase-d/10 (unit D1), tasks/01 step 6a (onboarding derives 01/03/12)](#2026-08-29-phase-d10-unit-d1-tasks01-step-6a-onboarding-derives-010312) | 2702–2781 |
-| 2026-08-29 | [phase-d/10 (unit D1), tasks/03 (the BaselineDeriver + the input-gate)](#2026-08-29-phase-d10-unit-d1-tasks03-the-baselinederiver-the-input-gate) | 2621–2701 |
-| 2026-08-29 | [phase-d/10 (unit D1), tasks/01 steps 1–5 (schema, hash helper, store, ingest, CLI)](#2026-08-29-phase-d10-unit-d1-tasks01-steps-1-5-schema-hash-helper-store-ingest-cli) | 2534–2620 |
-| 2026-08-26 | [phase-d/05's four live-browser criteria — verified with bootstrapped Playwright ()](#phase-d05s-four-live-browser-criteria-verified-with-bootstrapped-playwright-2026-08-26) | 2456–2533 |
-| 2026-08-26 | [`agent-cli serve` init_db race fixed — code-lane session, not a spec task ()](#agent-cli-serve-initdb-race-fixed-code-lane-session-not-a-spec-task-2026-08-26) | 2400–2455 |
-| 2026-08-24 | [phase-d/05, tasks/02 session 2b (row controls, persisted view state, command palette)](#2026-08-24-phase-d05-tasks02-session-2b-row-controls-persisted-view-state-command-palette) | 2304–2399 |
-| 2026-08-24 | [Phase D spec 05 — `tasks/02` Session 2a implemented ()](#phase-d-spec-05-tasks02-session-2a-implemented-2026-08-24) | 2196–2303 |
-| 2026-08-24 | [Phase D spec 05 — `tasks/02` written ()](#phase-d-spec-05-tasks02-written-2026-08-24) | 2165–2195 |
-| 2026-08-24 | [Phase D spec 05 decisions closed and task 01 implemented ()](#phase-d-spec-05-decisions-closed-and-task-01-implemented-2026-08-24) | 2075–2164 |
-| 2026-08-24 | [phase-d/09, task 02 (digest retrieval, session UI, review flow)](#2026-08-24-phase-d09-task-02-digest-retrieval-session-ui-review-flow) | 1982–2074 |
-| 2026-08-24 | [phase-d/09, task 01 (session entity, digest writer, bridge indexing)](#2026-08-24-phase-d09-task-01-session-entity-digest-writer-bridge-indexing) | 1916–1981 |
-| 2026-08-24 | [phase-d/08 Mode B, `tasks/02` (digest scheduler, rejection write-back, preferences UI)](#2026-08-24-phase-d08-mode-b-tasks02-digest-scheduler-rejection-write-back-preferences-ui) | 1829–1915 |
-| 2026-08-24 | [phase-d/08 Mode A (decisions D1–D6 closed) then Mode B tasks/01 (schema, recipients, email)](#2026-08-24-phase-d08-mode-a-decisions-d1-d6-closed-then-mode-b-tasks01-schema-recipients-email) | 1747–1828 |
-| 2026-08-24 | [phase-d/07, `tasks/03` written then implemented (steps 6, 7, 8) — spec closes](#2026-08-24-phase-d07-tasks03-written-then-implemented-steps-6-7-8-spec-closes) | 1670–1746 |
-| 2026-08-24 | [phase-d/07, `tasks/02` written then implemented (steps 4, 5, 9)](#2026-08-24-phase-d07-tasks02-written-then-implemented-steps-4-5-9) | 1600–1669 |
-| 2026-08-24 | [phase-d/07, Mode A (decisions closed) then task 01 (steps 1–3)](#2026-08-24-phase-d07-mode-a-decisions-closed-then-task-01-steps-1-3) | 1538–1599 |
-| 2026-08-24 | [tasks/02 Steps 7–10 (Dossier UI, webhook re-index, staleness, handoffs) — spec complete](#2026-08-24-tasks02-steps-7-10-dossier-ui-webhook-re-index-staleness-handoffs-spec-complete) | 1433–1537 |
-| 2026-08-24 | [tasks/02 Steps 1–6 (Feature Dossier backend: schema, sequencing job, persona gates)](#2026-08-24-tasks02-steps-1-6-feature-dossier-backend-schema-sequencing-job-persona-gates) | 1326–1432 |
-| 2026-08-24 | [Phase D spec 06 — task 01 Steps 2–6, task complete ()](#phase-d-spec-06-task-01-steps-2-6-task-complete-2026-08-24) | 1189–1325 |
-| 2026-08-23 | [Phase D spec 06 — task 01, Step 1 only ()](#phase-d-spec-06-task-01-step-1-only-2026-08-23) | 1117–1188 |
-| 2026-08-23 | [phase-d/04 task 02: entity model, four-location nav, org-scoped routes & shared states — Steps 1](#2026-08-23-phase-d04-task-02-entity-model-four-location-nav-org-scoped-routes-shared-states-steps-1-6-done-verified-spec-04-complete) | 1026–1116 |
-| 2026-08-23 | [phase-d/04 task 01: org-switch route & server-page retirement — Steps 1–5 done, verified](#2026-08-23-phase-d04-task-01-org-switch-route-server-page-retirement-steps-1-5-done-verified) | 963–1025 |
-| 2026-08-23 | [phase-d/04 Mode A: decisions closed, task files written](#2026-08-23-phase-d04-mode-a-decisions-closed-task-files-written) | 945–962 |
-| 2026-08-23 | [phase-d/03, task 01 (run initiator, per-agent stamps, approval resolver, actor filter) — spec co](#2026-08-23-phase-d03-task-01-run-initiator-per-agent-stamps-approval-resolver-actor-filter-spec-complete) | 786–944 |
-| 2026-08-23 | [phase-d/02, task 01 (registry, org_agent_settings, routes, enforcement, Agents screen) — spec co](#2026-08-23-phase-d02-task-01-registry-orgagentsettings-routes-enforcement-agents-screen-spec-complete) | 672–785 |
-| 2026-08-23 | [phase-d/01, task 03 (sign-in, org, repo & token screens) — spec complete](#2026-08-23-phase-d01-task-03-sign-in-org-repo-token-screens-spec-complete) | 510–671 |
-| 2026-08-23 | [phase-d/01, task 02 (auth mode, OIDC, tokens, scoped routes)](#2026-08-23-phase-d01-task-02-auth-mode-oidc-tokens-scoped-routes) | 306–509 |
-| 2026-08-23 | [phase-d/01, task 01, steps 4–6 (identity tables, backfill, org_id scoping)](#2026-08-23-phase-d01-task-01-steps-4-6-identity-tables-backfill-orgid-scoping) | 166–305 |
-| 2026-08-23 | [phase-d/01, task 01, steps 1–3 (Alembic adoption)](#2026-08-23-phase-d01-task-01-steps-1-3-alembic-adoption) | 61–165 |
+| 2026-09-01 | [phase-d/13 (unit D6), tasks/03 — admin checklist + prerequisite surface, onboarding sequence, in](#2026-09-01-phase-d13-unit-d6-tasks03-admin-checklist-prerequisite-surface-onboarding-sequence-interview-wired-into-cmdonboardrepo-unit-d6-complete) | 3948–3992 |
+| 2026-09-01 | [phase-d/15 (unit D7), tasks/02 — RepoOnboarder discovery wiring + the read API — SPEC COMPLETE](#2026-09-01-phase-d15-unit-d7-tasks02-repoonboarder-discovery-wiring-the-read-api-spec-complete) | 3866–3947 |
+| 2026-09-01 | [phase-d/13 (unit D6), tasks/02 — the LLM interview, auto-detection, write-through, ratification](#2026-09-01-phase-d13-unit-d6-tasks02-the-llm-interview-auto-detection-write-through-ratification) | 3721–3865 |
+| 2026-09-01 | [phase-d/16 (unit D5) `tasks/02` — the vision-section authoring/viewing surface — **UNIT D5 COMPL](#2026-09-01-phase-d16-unit-d5-tasks02-the-vision-section-authoringviewing-surface-unit-d5-complete) | 3588–3720 |
+| 2026-09-01 | [phase-d/13 (unit D6), tasks/01 — the ontology artifact, `product_profile` store, deterministic c](#2026-09-01-phase-d13-unit-d6-tasks01-the-ontology-artifact-productprofile-store-deterministic-completeness) | 3485–3587 |
+| 2026-09-01 | [phase-d/14 (unit D4), tasks/01 — §07 baseline path, sre_ops approver gate, §11 evidence attach —](#2026-09-01-phase-d14-unit-d4-tasks01-07-baseline-path-sreops-approver-gate-11-evidence-attach-spec-complete) | 3372–3484 |
+| 2026-09-01 | [phase-d/16 (unit D5) `tasks/01` — server-side `produced_by` stamping for a cookie-authenticated](#2026-09-01-phase-d16-unit-d5-tasks01-server-side-producedby-stamping-for-a-cookie-authenticated-write) | 3275–3371 |
+| 2026-09-01 | [phase-d/15 (unit D7), Mode A + Mode B tasks/01 — the documentation mirror storage/transport half](#2026-09-01-phase-d15-unit-d7-mode-a-mode-b-tasks01-the-documentation-mirror-storagetransport-half) | 3174–3274 |
+| 2026-08-30 | [phase-d/12 (unit D3), tasks/01 (staleness propagation) — spec complete; the D1+D2→D3 chain is cl](#2026-08-30-phase-d12-unit-d3-tasks01-staleness-propagation-spec-complete-the-d1d2d3-chain-is-closed) | 3090–3173 |
+| 2026-08-30 | [phase-d/11 (unit D2), tasks/01 (correspondence edges) — spec complete](#2026-08-30-phase-d11-unit-d2-tasks01-correspondence-edges-spec-complete) | 3003–3089 |
+| 2026-08-30 | [phase-d/09 (unit P5), tasks/03 (dossier-bound session trigger + two-stage digest) — spec complet](#2026-08-30-phase-d09-unit-p5-tasks03-dossier-bound-session-trigger-two-stage-digest-spec-complete) | 2884–3002 |
+| 2026-08-29 | [phase-d/10 (unit D1), tasks/02 (11/10 derivation, section_ratification gate + guard, read API, S](#2026-08-29-phase-d10-unit-d1-tasks02-1110-derivation-sectionratification-gate-guard-read-api-spa-d1-complete) | 2783–2883 |
+| 2026-08-29 | [phase-d/10 (unit D1), tasks/01 step 6a (onboarding derives 01/03/12)](#2026-08-29-phase-d10-unit-d1-tasks01-step-6a-onboarding-derives-010312) | 2703–2782 |
+| 2026-08-29 | [phase-d/10 (unit D1), tasks/03 (the BaselineDeriver + the input-gate)](#2026-08-29-phase-d10-unit-d1-tasks03-the-baselinederiver-the-input-gate) | 2622–2702 |
+| 2026-08-29 | [phase-d/10 (unit D1), tasks/01 steps 1–5 (schema, hash helper, store, ingest, CLI)](#2026-08-29-phase-d10-unit-d1-tasks01-steps-1-5-schema-hash-helper-store-ingest-cli) | 2535–2621 |
+| 2026-08-26 | [phase-d/05's four live-browser criteria — verified with bootstrapped Playwright ()](#phase-d05s-four-live-browser-criteria-verified-with-bootstrapped-playwright-2026-08-26) | 2457–2534 |
+| 2026-08-26 | [`agent-cli serve` init_db race fixed — code-lane session, not a spec task ()](#agent-cli-serve-initdb-race-fixed-code-lane-session-not-a-spec-task-2026-08-26) | 2401–2456 |
+| 2026-08-24 | [phase-d/05, tasks/02 session 2b (row controls, persisted view state, command palette)](#2026-08-24-phase-d05-tasks02-session-2b-row-controls-persisted-view-state-command-palette) | 2305–2400 |
+| 2026-08-24 | [Phase D spec 05 — `tasks/02` Session 2a implemented ()](#phase-d-spec-05-tasks02-session-2a-implemented-2026-08-24) | 2197–2304 |
+| 2026-08-24 | [Phase D spec 05 — `tasks/02` written ()](#phase-d-spec-05-tasks02-written-2026-08-24) | 2166–2196 |
+| 2026-08-24 | [Phase D spec 05 decisions closed and task 01 implemented ()](#phase-d-spec-05-decisions-closed-and-task-01-implemented-2026-08-24) | 2076–2165 |
+| 2026-08-24 | [phase-d/09, task 02 (digest retrieval, session UI, review flow)](#2026-08-24-phase-d09-task-02-digest-retrieval-session-ui-review-flow) | 1983–2075 |
+| 2026-08-24 | [phase-d/09, task 01 (session entity, digest writer, bridge indexing)](#2026-08-24-phase-d09-task-01-session-entity-digest-writer-bridge-indexing) | 1917–1982 |
+| 2026-08-24 | [phase-d/08 Mode B, `tasks/02` (digest scheduler, rejection write-back, preferences UI)](#2026-08-24-phase-d08-mode-b-tasks02-digest-scheduler-rejection-write-back-preferences-ui) | 1830–1916 |
+| 2026-08-24 | [phase-d/08 Mode A (decisions D1–D6 closed) then Mode B tasks/01 (schema, recipients, email)](#2026-08-24-phase-d08-mode-a-decisions-d1-d6-closed-then-mode-b-tasks01-schema-recipients-email) | 1748–1829 |
+| 2026-08-24 | [phase-d/07, `tasks/03` written then implemented (steps 6, 7, 8) — spec closes](#2026-08-24-phase-d07-tasks03-written-then-implemented-steps-6-7-8-spec-closes) | 1671–1747 |
+| 2026-08-24 | [phase-d/07, `tasks/02` written then implemented (steps 4, 5, 9)](#2026-08-24-phase-d07-tasks02-written-then-implemented-steps-4-5-9) | 1601–1670 |
+| 2026-08-24 | [phase-d/07, Mode A (decisions closed) then task 01 (steps 1–3)](#2026-08-24-phase-d07-mode-a-decisions-closed-then-task-01-steps-1-3) | 1539–1600 |
+| 2026-08-24 | [tasks/02 Steps 7–10 (Dossier UI, webhook re-index, staleness, handoffs) — spec complete](#2026-08-24-tasks02-steps-7-10-dossier-ui-webhook-re-index-staleness-handoffs-spec-complete) | 1434–1538 |
+| 2026-08-24 | [tasks/02 Steps 1–6 (Feature Dossier backend: schema, sequencing job, persona gates)](#2026-08-24-tasks02-steps-1-6-feature-dossier-backend-schema-sequencing-job-persona-gates) | 1327–1433 |
+| 2026-08-24 | [Phase D spec 06 — task 01 Steps 2–6, task complete ()](#phase-d-spec-06-task-01-steps-2-6-task-complete-2026-08-24) | 1190–1326 |
+| 2026-08-23 | [Phase D spec 06 — task 01, Step 1 only ()](#phase-d-spec-06-task-01-step-1-only-2026-08-23) | 1118–1189 |
+| 2026-08-23 | [phase-d/04 task 02: entity model, four-location nav, org-scoped routes & shared states — Steps 1](#2026-08-23-phase-d04-task-02-entity-model-four-location-nav-org-scoped-routes-shared-states-steps-1-6-done-verified-spec-04-complete) | 1027–1117 |
+| 2026-08-23 | [phase-d/04 task 01: org-switch route & server-page retirement — Steps 1–5 done, verified](#2026-08-23-phase-d04-task-01-org-switch-route-server-page-retirement-steps-1-5-done-verified) | 964–1026 |
+| 2026-08-23 | [phase-d/04 Mode A: decisions closed, task files written](#2026-08-23-phase-d04-mode-a-decisions-closed-task-files-written) | 946–963 |
+| 2026-08-23 | [phase-d/03, task 01 (run initiator, per-agent stamps, approval resolver, actor filter) — spec co](#2026-08-23-phase-d03-task-01-run-initiator-per-agent-stamps-approval-resolver-actor-filter-spec-complete) | 787–945 |
+| 2026-08-23 | [phase-d/02, task 01 (registry, org_agent_settings, routes, enforcement, Agents screen) — spec co](#2026-08-23-phase-d02-task-01-registry-orgagentsettings-routes-enforcement-agents-screen-spec-complete) | 673–786 |
+| 2026-08-23 | [phase-d/01, task 03 (sign-in, org, repo & token screens) — spec complete](#2026-08-23-phase-d01-task-03-sign-in-org-repo-token-screens-spec-complete) | 511–672 |
+| 2026-08-23 | [phase-d/01, task 02 (auth mode, OIDC, tokens, scoped routes)](#2026-08-23-phase-d01-task-02-auth-mode-oidc-tokens-scoped-routes) | 307–510 |
+| 2026-08-23 | [phase-d/01, task 01, steps 4–6 (identity tables, backfill, org_id scoping)](#2026-08-23-phase-d01-task-01-steps-4-6-identity-tables-backfill-orgid-scoping) | 167–306 |
+| 2026-08-23 | [phase-d/01, task 01, steps 1–3 (Alembic adoption)](#2026-08-23-phase-d01-task-01-steps-1-3-alembic-adoption) | 62–166 |
 
 <!-- END GENERATED: log-index -->
 
@@ -3943,3 +3944,49 @@ instruction to name concrete values; both are module constants in `onboarding.py
 
 **Where the next session starts:** nothing in this spec — unit D7 is complete. Pick up the next
 unit from [unit-catalog.md](../roadmap/unit-catalog.md). Test baseline **364**. Nothing committed (K8).
+
+## 2026-09-01 — phase-d/13 (unit D6), tasks/03 — admin checklist + prerequisite surface, onboarding sequence, interview wired into `cmd_onboard_repo` — **UNIT D6 COMPLETE**
+
+**Spec:** [phase-d/13](../constitution/specs/phase-d/13-product-ontology-and-onboarding-interview/spec-plan.md) `tasks/03`. **Stream:** `agent-context`. Mode B (decisions closed by ADR 0071; the one deferred grain question — the `product_profile_id` source — closed this session by **[ADR 0077](../decisions/0077-one-product-profile-per-org-auto-provisioned-org-is-the-product-boundary.md)**, asked of and answered by the user: an org can conceptually have several products but each is kept a separate org/tenant — "no multi products" within one org — so **one product profile per org, auto-provisioned**).
+
+**Test baseline recorded before the first edit: 377 passed** — higher than the spec's expected 346 because `tasks/01`+`02`, X3, D7, D5 and A6 all landed on `main` (commit `728549b`) since `tasks/02` closed; the 13 failed / 3 errors that entry flagged as pre-existing are also gone. Clean. After this session: **377 passed**, unchanged (no new tests — K7 names none).
+
+**Steps done (task file Steps 1–7):**
+
+1–2. **Checklist + progress (`Settings.tsx::ProductProfilePanel`, new).** Renders once per org under "Connected repos". `ensureOrgProductProfile(orgId)` → `fetchOntology` / `fetchProfileCompleteness` / `fetchProductProfile`. Per ontology category: `answered/required` (straight from `GET …/profile/completeness` — VD7, never computed in the UI), overall %, and a category state of `not started` (0 answered) · `in progress` (partial) · `awaiting your signature` (all required answered, not all `ratified`) · `ratified` (all required `ratified`). Missing fields are listed **by `label`, never `field_key`**. An `awaiting your signature` category links to `/orgs/:orgId/approvals` — no signing in this view (N10).
+
+3. **Prerequisite surfacing.** `api.py::_onboarding_prerequisites` adds a `prerequisites` array to `GET …/onboarding`: `repo_reachable` (from the onboarding-state step), `runtime_config` (row present / `warn` on defaults), `secret_store_binding` (`ok` when no cloud provider, `missing` when a provider is set without its binding), `llm_credentials`, and `execution_location`. Each carries a plain-language `detail` and an `action` string a non-technical admin can act on. `OnboardingPanel` renders them as a "Before an onboard can succeed" list.
+   - **Deviation, flagged:** `llm_credentials` reads `unknown` before the first onboard for a `local` connection — the hosted app genuinely cannot see an AI-model key that lives only on the customer's runtime (ADR 0015). After an onboard, the `interview` step's reported `{skipped, reason}` flips it to `missing`/`ok`. The Evaluation Criterion ("shows 'LLM credentials not configured' … before any onboard is attempted") is met for a **hosted** connection and for any connection after one onboard; for a fresh `local` connection the panel says "verified on the runtime, not from here — run `agent-cli doctor`". Recorded here rather than papered over. Building an org-level "LLM configured" flag would be a new data contract (Ask First) and is not in this task's scope.
+
+4. **Legacy-credential warning.** `OnboardingPanel` shows a prominent red rotate-and-re-enter block when `GET …/onboarding`'s `credential_in_url` is true (the flag already existed from X3).
+
+5. **Approval-inbox link** — per `awaiting your signature` category (Step 1–2).
+
+6. **Onboarding sequence** — 2026-09-01 addendum in [deployment.md](deployment.md) (content addendum, not this session's diary entry — the D5 precedent), extending the P7 + D5 numbered hosted-path sequence with the interview + confirm + ratify span between "runtime resolves config" and "first run", each step tagged non-technical-admin vs developer.
+
+7. **Map** — `map/05-surface-map.md` (new `POST /api/orgs/{org_id}/product-profile` row, `onboard-repo interview step` CLI row, `prerequisites` on the `GET …/onboarding` row, the two SPA panels); `map/01-feature-map.md` F7b (new "Runs the interview" + updated "UI" rows, `cli.py`/`db.py`/`api.py` file-index rows gain F7b).
+
+**Closing the `tasks/02` open item — the interview is now wired into `cmd_onboard_repo`:**
+
+- `db.get_or_create_org_product_profile(conn, org_id, *, name, ontology_version)` — both backends (ADR 0007), both `db.py` import lists. Returns the earliest-created `product_profiles` row for the org, creating it (named after the org, `ontology_version` = current artifact) if absent.
+- `POST /api/orgs/{org_id}/product-profile` — get-or-create, `_require_org_membership` (cookie or scoped PAT), idempotent.
+- `hosted_client.ensure_org_product_profile(*, api_url, pat, org_id)` — the HTTP client side.
+- `cli._resolve_org_product_profile_id(org_id, api_url, pat, report_over_http)` — DB path on the hosted worker, HTTP path on the customer runtime; best-effort (`None` → interview skipped).
+- `cmd_onboard_repo` builds a `run_interview` callback (only when `org_id and connection_id` and a profile id resolves) and passes it to both `onboarder.run(...)` and `onboarder._finish(...)` (the sandboxed path). `RepoOnboarder.run/_finish` already accepted `run_interview` from `tasks/02`. Reported through `on_progress` as step `interview`, **best-effort** — a resolution or LLM failure is the step's state, never a failed onboard (unlike `derive_baseline`).
+
+**Evaluation criteria — met and verified, by signal:**
+
+- `POST /api/orgs/{org_id}/product-profile` returns `200` with a stable `id` across calls; `GET …/profile/completeness` on the fresh profile → `overall: 0.0`, `missing_required` = all 15 required keys; `GET /api/ontology?org_id=…` → `version: 1`, 12 categories. Verified via a throwaway `TestClient` test against the `client` fixture (written, run green, deleted — not shipped, K7).
+- `GET …/onboarding` returns the `prerequisites` array and `credential_in_url: true` for a connection whose `remote_url` embeds `user:pass@` — verified the same way; existing `tests/agent_monitoring/test_execution_mode.py` (4 tests exercising this route with a real repo connection) still pass, so the added block does not break the response.
+- `npm run build` (`tsc -b && vite build`) in `agent_monitoring/frontend` → passes; `dist/assets/Settings-*.js` rebuilt (25.61 kB).
+- Missing-items list renders `label`, not `field_key` — by construction (`missingLabels` maps keys through `cat.fields.find(f => f.key === k)?.label`); read the rendered path, not browser-verified.
+- `local` connection shows `local_onboard_command`; `hosted` shows `null` — pre-existing route behaviour, unchanged, covered by `test_execution_mode.py::test_onboard_on_local_connection_enqueues_no_job`.
+- `deployment.md` contains the full sequence; `map/05-surface-map.md` lists every route added by `tasks/01`/`02`/`03`.
+- `uv run pytest` → **377 passed**, == baseline.
+- **Not verified:** an actual browser rendering `ProductProfilePanel` / the prerequisite list, and `console --errors` — no browser automation in this sandbox (Node 18.19.1; same wall the D5 `tasks/02` entry documented). The category-state transitions (`awaiting your signature` → resolve in inbox → `ratified`) are verified only by reading the component against `tasks/02`'s verified `profile_ratification` gate behaviour, not by a live click-through.
+
+**Deviations:** (1) `llm_credentials` prereq is `unknown` pre-onboard for a fresh `local` connection — see Step 3. (2) SPA not browser-verified — see criteria. (3) `repo_connections` write-through for `repo_urls` stays deferred (Planned Scope row 7 🟡, unchanged from `tasks/02`). None encode a closed decision as a fork.
+
+**Files:** `agent_monitoring/db_sqlite.py`, `agent_monitoring/db_postgres.py`, `agent_monitoring/db.py`, `agent_monitoring/api.py`, `agent_core/hosted_client.py`, `agent_core/cli.py`, `agent_monitoring/frontend/src/{types.ts,api.ts,pages/Settings.tsx}`, `docs/decisions/0077-*.md` (new), `docs/status/deployment.md` (sequence addendum), `docs/constitution/product/map/{05-surface-map.md,01-feature-map.md}`, the spec-plan Status line + Planned Scope rows 9–10 + Contracts section, `tasks/03` Status line, this entry. Nothing committed (K8). No migration (0029 already had the tables).
+
+**Unit D6 is complete.** All three task files built and verified. Test baseline for the next session: **377 passed**.

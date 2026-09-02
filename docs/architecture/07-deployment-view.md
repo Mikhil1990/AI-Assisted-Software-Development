@@ -208,6 +208,58 @@ spec [phase-b/19](../constitution/specs/phase-b/19-webhook-receiver-packaging/sp
   org needs a self-hosted receiver ([ADR 0033](../decisions/0033-wedge-proven-threshold-is-one-external-org-connected-and-running.md)).
   Until then `phase-1/07` and `phase-b/19` stay `partial`.
 
+## The cloud-grant OIDC issuer — an availability-critical public dependency (unit R12)
+
+Built by spec [phase-b/30](../constitution/specs/phase-b/30-customer-granted-cloud-access/spec-plan.md)
+`tasks/01` ([ADR 0078](../decisions/0078-customer-cloud-access-is-federated-and-credential-free-one-issuer-three-trust-grants.md) §1).
+The hosted app publishes an OIDC discovery document and a JWKS that a **customer's AWS or GCP
+account fetches anonymously, from the public internet, at every token exchange**. Two consequences
+that make this different from every other route the app serves:
+
+- **The two routes must stay public.** `GET /.well-known/openid-configuration` and
+  `GET /.well-known/jwks.json` carry no auth dependency, deliberately. AWS STS and GCP STS present
+  no credential. Putting them behind the session cookie or the PAT check passes every test in the
+  repo and fails in production with an opaque `InvalidIdentityToken` at the customer's end.
+- **They are availability-critical for every connected customer.** An issuer outage means no cloud
+  reads for anyone until it clears, because the JWKS is fetched live at each exchange. This is the
+  largest new operational burden in unit R12 and ADR 0078 accepts it deliberately.
+
+**Azure does not use this issuer.** The Azure leg federates through a user-assigned managed identity
+in our own tenant ([ADR 0080](../decisions/0080-the-azure-leg-federates-through-a-managed-identity-in-our-tenant-not-through-our-own-issuer.md)),
+so an issuer outage does not affect Azure grants — and, conversely, the Azure leg carries its own
+dependency on us running on Azure compute (recorded with `tasks/04`).
+
+### Configuration
+
+| Setting | What it is |
+|---|---|
+| `AGENT_CLOUD_ISSUER_URL` | The public base URL a customer's cloud trusts, e.g. `https://app.vyomgrid.com`. It is baked into the trust the customer created in their own console, so it is configured explicitly rather than derived from a request's Host header — a proxy rewriting Host must not silently change our issuer identity. |
+| `AGENT_CLOUD_ISSUER_KIDS` | **Ordered** comma-separated key ids, e.g. `k20260903,k20261203`. The **first signs**; **all are published**. This ordering is the whole rotation contract. |
+| `AGENT_CLOUD_ISSUER_KEY_<KID>` | One RSA private key in PKCS#8 PEM per kid (kid upper-cased, non-alphanumerics → `_`). Resolvable from Key Vault instead, under the secret name `cloud-issuer-key-<kid>`. |
+
+Keys are **never generated at request time** — an issuer that mints its own key on a cold start
+silently invalidates every trust a customer has already created. Generate one with:
+
+```bash
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out k<YYYYMMDD>.pem
+```
+
+### Key rotation — it must overlap
+
+Rotating in one step breaks every connected customer at once, and the failure surfaces at *their*
+STS rather than in our logs. Three steps, each a separate deploy, with the old key's outstanding
+tokens allowed to expire in between (assertions are minutes-lived, so the wait is short):
+
+1. **Publish, don't sign.** Append the new kid: `AGENT_CLOUD_ISSUER_KIDS=old,new`, and add
+   `AGENT_CLOUD_ISSUER_KEY_NEW`. Both keys are now in the JWKS; we still sign with `old`.
+2. **Switch signing.** Reorder to `new,old`. We sign with `new`; `old` stays published so any
+   assertion already in flight still verifies.
+3. **Retire.** Once every token signed by `old` has expired, drop it: `AGENT_CLOUD_ISSUER_KIDS=new`,
+   and remove its secret.
+
+Verify after each step that `GET /.well-known/jwks.json` returns **200 with no credential** and lists
+the kids you expect — that request is exactly what a customer's STS makes.
+
 ## Secrets and sandboxing (cross-cutting to every deployment)
 
 - **Secrets** (`agent_core/secrets.py::SecretResolver`) — falls back from env vars to a managed store

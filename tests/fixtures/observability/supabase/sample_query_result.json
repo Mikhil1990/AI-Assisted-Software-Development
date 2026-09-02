@@ -1,0 +1,27 @@
+{
+  "signature": "checkout.payments:PaymentTimeout",
+  "rows": [
+    {
+      "signature": "checkout.payments:PaymentTimeout",
+      "message": "Timeout calling payment gateway after 30000ms",
+      "service": "checkout-api",
+      "severity": "error",
+      "occurred_at": "2026-08-31T14:22:07.512000+00:00",
+      "occurrence_count": 14,
+      "external_id": "err_2f8a11c4",
+      "stack_trace": "PaymentTimeout: Timeout calling payment gateway after 30000ms\n    at PaymentClient.charge (payments/client.py:88)\n    at CheckoutHandler.complete (checkout/handler.py:142)",
+      "file_path": "payments/client.py"
+    },
+    {
+      "signature": "checkout.payments:PaymentTimeout",
+      "message": "Timeout calling payment gateway after 30000ms",
+      "service": "checkout-api",
+      "severity": "error",
+      "occurred_at": "2026-08-31T14:19:53.201000+00:00",
+      "occurrence_count": 3,
+      "external_id": "err_2f8a11c4",
+      "stack_trace": null,
+      "file_path": "checkout/handler.py"
+    }
+  ]
+}

@@ -72,7 +72,7 @@ def query_observability(
     """Read-only, one-call-per-alert query for a single incident's detail, dispatched on
     `provider`. Never a sweep — a future caller (unit A2, out of scope here) invokes this
     once per received alert. Raises `ValueError` for an unknown provider, naming all four
-    accepted providers even though only "azure" has an adapter yet.
+    accepted providers.
 
     `tenant_env` is an addition beyond the spec's literal 3-arg contract (an optional
     trailing keyword, so the documented `query_observability("azure", alert_ref)` call
@@ -87,6 +87,14 @@ def query_observability(
         from agent_core.integrations.observability.cloudwatch import query_cloudwatch
 
         return query_cloudwatch(alert_ref, resolver=resolver, tenant_env=tenant_env)
+    if provider == "gcp":
+        from agent_core.integrations.observability.gcp_errors import query_gcp_errors
+
+        return query_gcp_errors(alert_ref, resolver=resolver, tenant_env=tenant_env)
+    if provider == "supabase":
+        from agent_core.integrations.observability.supabase_logs import query_supabase_logs
+
+        return query_supabase_logs(alert_ref, resolver=resolver, tenant_env=tenant_env)
     raise ValueError(
         f"provider must be one of {'|'.join(_PROVIDERS)} for an observability query (got {provider!r})"
     )

@@ -208,6 +208,35 @@ class RuntimeConfigUpdateRequest(BaseModel):
     ado_project: Optional[str] = None
 
 
+class CloudGrantCreateRequest(BaseModel):
+    """POST /api/orgs/{org_id}/cloud-grants body (unit R12, ADR 0078 §5, spec phase-b/30
+    `tasks/01`). An admin connects one cloud and ticks the feature scopes it may read.
+
+    There is **no credential field, and never will be** — that is the whole point of
+    ADR 0078. The customer creates the trust in their own console; we hold nothing. The
+    opaque audience / external id are minted server-side (VD6) and are not settable by the
+    caller, since a caller-chosen value would be guessable."""
+
+    cloud: str
+    feature_scopes: List[str] = []
+
+
+class CloudGrantUpdateRequest(BaseModel):
+    """PATCH /api/orgs/{org_id}/cloud-grants/{cloud} body. The admin pastes back what
+    *their* console produced — a role ARN, a WIF provider resource name plus the
+    service-account email, or their Entra tenant id and a claim that they consented.
+
+    Every field here is a **reference or an identifier**. Marking consent is a claim, not
+    a state change: only a passing `validate` sets `status == "active"` (VD4)."""
+
+    feature_scopes: Optional[List[str]] = None
+    aws_role_arn: Optional[str] = None
+    gcp_workload_identity_provider: Optional[str] = None
+    gcp_service_account_email: Optional[str] = None
+    azure_tenant_id: Optional[str] = None
+    azure_consent_status: Optional[str] = None
+
+
 class CloudProposalRequest(BaseModel):
     """POST /api/cloud-proposals body (unit R7, ADR 0063 §5 / spec phase-b/22 VD5–VD6).
     The execution runtime posts a `ChangeProposal` (VD1 structure) with a bearer PAT; the
@@ -759,6 +788,67 @@ CLOUD_BINDING_FIELD = {
     "gcp": "secret_manager_project",
 }
 _RUNTIME_CONFIG_BINDING_FIELDS = tuple(CLOUD_BINDING_FIELD.values())
+
+# unit R12 (ADR 0078 §5): the feature scopes a customer's cloud grant may carry, and the
+# clouds each is expressible on. Derived from the actual call sites in the built code —
+# nothing speculative. `pipeline_read` is **AWS-only** and that asymmetry is deliberate:
+# Azure Pipelines authenticates with an ADO PAT and GitHub Actions with an App token, so
+# neither is on a cloud IAM plane at all. Do not add an Azure or GCP pipeline scope for
+# symmetry (spec Review Note 7).
+CLOUD_GRANT_CLOUDS = ("azure", "aws", "gcp")
+CLOUD_GRANT_FEATURE_SCOPES = {
+    "infra_read": ("azure", "aws", "gcp"),
+    "observability_read": ("azure", "aws", "gcp"),
+    "pipeline_read": ("aws",),
+}
+# A grant's status lifecycle. `active` is reachable only through a passing validate (VD4).
+CLOUD_GRANT_STATUSES = ("pending", "active", "invalid", "revoked")
+# What the customer must delete in their OWN console — deleting our row revokes nothing
+# (VD7). Named per cloud so the DELETE response can say the one true thing.
+CLOUD_GRANT_REVOCATION_STEP = {
+    "aws": "delete the IAM role and the IAM OIDC identity provider in your AWS account",
+    "gcp": "delete the Workload Identity Pool provider and the service account in your GCP project",
+    "azure": "delete the enterprise application in your Entra tenant",
+}
+
+
+def _split_scopes(raw: Optional[str]) -> List[str]:
+    return [s for s in (raw or "").split(",") if s]
+
+
+def _validate_feature_scopes(cloud: str, scopes: Optional[List[str]]) -> List[str]:
+    """The granted scopes, normalized — or a 400 naming exactly why one was refused.
+
+    A scope that is not expressible on this cloud is **rejected, never silently dropped**:
+    an admin who ticked "pipeline read" on GCP has a wrong expectation, and quietly
+    ignoring it would leave them believing they granted something they did not.
+    """
+    requested = [str(s).strip().lower() for s in (scopes or []) if str(s).strip()]
+    out: List[str] = []
+    for scope in requested:
+        clouds = CLOUD_GRANT_FEATURE_SCOPES.get(scope)
+        if clouds is None:
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    f"Unknown feature scope '{scope}' — must be one of "
+                    f"{sorted(CLOUD_GRANT_FEATURE_SCOPES)}"
+                ),
+            )
+        if cloud not in clouds:
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    f"feature scope '{scope}' is not available on {cloud} — it is "
+                    f"{'/'.join(clouds)}-only. Azure Pipelines authenticates with an ADO "
+                    "PAT and GitHub Actions with a GitHub App token, so neither is on a "
+                    "cloud IAM plane and neither can be part of a cloud grant "
+                    "(ADR 0078 §5)."
+                ),
+            )
+        if scope not in out:
+            out.append(scope)
+    return out
 
 
 _GCP_PROJECT_RE = re.compile(r"^[a-z][a-z0-9-]{4,28}[a-z0-9]$")
@@ -2046,6 +2136,196 @@ def create_app(
         finally:
             conn.close()
 
+    # --- The cloud-grant OIDC issuer (unit R12, ADR 0078 §1) -------------------
+    #
+    # These two routes are DELIBERATELY UNAUTHENTICATED and must stay that way.
+    # AWS STS and GCP STS fetch them anonymously, from outside our network, at every
+    # token exchange. Behind `get_identity` they would pass every test in this repo and
+    # fail in production with an opaque `InvalidIdentityToken` from a customer's STS
+    # (spec phase-b/30 Review Note 2). They are registered with no auth dependency for
+    # the same reason `/healthz` is, and `tests/agent_monitoring/test_cloud_grants.py`
+    # asserts a 200 with neither a cookie nor an Authorization header.
+    #
+    # They serve AWS and GCP only. The Azure leg does not use this issuer — it federates
+    # through a managed identity in our own tenant (ADR 0080).
+
+    @app.get("/.well-known/openid-configuration")
+    def api_cloud_issuer_discovery(request: Request):
+        """The OIDC discovery document a customer's cloud reads to find our JWKS.
+        Public, unauthenticated, cacheable."""
+        from agent_core import cloud_issuer as issuer_mod
+
+        base = str(request.base_url).rstrip("/")
+        return issuer_mod.discovery_document(issuer=issuer_mod.issuer_url(default=base))
+
+    @app.get("/.well-known/jwks.json")
+    def api_cloud_issuer_jwks():
+        """Our public signing keys. **Every** configured key is published, not just the
+        one we sign with — that overlap is what makes rotation safe (Review Note 3).
+        Returns `{"keys": []}` rather than erroring when the issuer is not configured:
+        a 200 with nothing to offer is honest; a 500 on a public route is not."""
+        from agent_core import cloud_issuer as issuer_mod
+
+        return issuer_mod.jwks_document()
+
+    # --- Customer-granted cloud access (unit R12, ADR 0078 + ADR 0080) ------------
+
+    def _cloud_grant_body(row: dict) -> dict:
+        """What a grant looks like over the wire. Safe to return whole: under ADR 0078
+        there is no customer credential in existence, so there is nothing to withhold —
+        every field is a reference, an identifier, or lifecycle state."""
+        return {
+            "cloud": row["cloud"],
+            "audience": row["audience"],
+            "external_id": row["external_id"],
+            "feature_scopes": _split_scopes(row["feature_scopes"]),
+            "aws_role_arn": row["aws_role_arn"],
+            "gcp_workload_identity_provider": row["gcp_workload_identity_provider"],
+            "gcp_service_account_email": row["gcp_service_account_email"],
+            "azure_tenant_id": row["azure_tenant_id"],
+            "azure_consent_status": row["azure_consent_status"],
+            "status": row["status"],
+            "last_validated_at": row["last_validated_at"],
+            "last_error": row["last_error"],
+            "created_at": row["created_at"],
+            "updated_at": row["updated_at"],
+            "updated_by": row["updated_by"],
+        }
+
+    @app.get("/api/orgs/{org_id}/cloud-grants")
+    def api_list_cloud_grants(org_id: str, identity: Identity = Depends(get_identity)):
+        """Every cloud this org has connected. An org with none gets `200` and an empty
+        list — not a `404`; "no cloud connected yet" is a state, not an error."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_admin(conn, identity, org_id)
+            return {"grants": [_cloud_grant_body(r) for r in db.list_org_cloud_grants(conn, org_id)]}
+        finally:
+            conn.close()
+
+    @app.post("/api/orgs/{org_id}/cloud-grants", status_code=201)
+    def api_create_cloud_grant(
+        org_id: str,
+        body: CloudGrantCreateRequest,
+        identity: Identity = Depends(require_csrf_header),
+    ):
+        """Start connecting one cloud — admin-only (ADR 0045: a grant is a config
+        mutation). Mints the grant's opaque identifiers and stores it `pending`; it does
+        not become usable until a live `validate` passes (VD4)."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_admin(conn, identity, org_id)
+            cloud = (body.cloud or "").strip().lower()
+            if cloud not in CLOUD_GRANT_CLOUDS:
+                raise HTTPException(
+                    status_code=422, detail=f"cloud must be one of {list(CLOUD_GRANT_CLOUDS)}"
+                )
+            scopes = _validate_feature_scopes(cloud, body.feature_scopes)
+            if db.get_org_cloud_grant(conn, org_id, cloud):
+                raise HTTPException(
+                    status_code=409,
+                    detail=(
+                        f"This org already has a {cloud} grant. Delete it first — an "
+                        "audience is minted once and never rotated in place (VD6)."
+                    ),
+                )
+            from agent_core import cloud_issuer as issuer_mod
+
+            # VD6a / ADR 0080 §3: an Entra managed-identity federated credential takes the
+            # fixed audience `api://AzureADTokenExchange` and can carry no per-org claim,
+            # so an azure grant stores NULL rather than a minted-but-inert value that a
+            # later reader would mistake for a control.
+            mint = cloud != "azure"
+            db.upsert_org_cloud_grant(
+                conn,
+                org_id,
+                cloud,
+                audience=issuer_mod.mint_opaque_identifier() if mint else None,
+                external_id=issuer_mod.mint_opaque_identifier() if mint else None,
+                feature_scopes=",".join(scopes),
+                status="pending",
+                updated_by=identity.user_id,
+            )
+            return _cloud_grant_body(db.get_org_cloud_grant(conn, org_id, cloud))
+        finally:
+            conn.close()
+
+    @app.patch("/api/orgs/{org_id}/cloud-grants/{cloud}")
+    def api_update_cloud_grant(
+        org_id: str,
+        cloud: str,
+        body: CloudGrantUpdateRequest,
+        identity: Identity = Depends(require_csrf_header),
+    ):
+        """Record what the admin's own console produced. Read-merge-write, so a partial
+        body never clobbers a field it did not mention — the failure mode VD1 cited when
+        it chose a table over columns on `org_runtime_config`.
+
+        Marking Azure consent here is a **claim**, not an activation: `status` is
+        untouched, and only a passing validate sets `active` (VD4)."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_admin(conn, identity, org_id)
+            cloud = (cloud or "").strip().lower()
+            row = db.get_org_cloud_grant(conn, org_id, cloud)
+            if not row:
+                raise HTTPException(status_code=404, detail=f"No {cloud} grant for this org")
+            scopes = (
+                _validate_feature_scopes(cloud, body.feature_scopes)
+                if body.feature_scopes is not None
+                else _split_scopes(row["feature_scopes"])
+            )
+
+            def _merge(field: str):
+                value = getattr(body, field)
+                return row[field] if value is None else (value.strip() or None)
+
+            db.upsert_org_cloud_grant(
+                conn,
+                org_id,
+                cloud,
+                feature_scopes=",".join(scopes),
+                aws_role_arn=_merge("aws_role_arn"),
+                gcp_workload_identity_provider=_merge("gcp_workload_identity_provider"),
+                gcp_service_account_email=_merge("gcp_service_account_email"),
+                azure_tenant_id=_merge("azure_tenant_id"),
+                azure_consent_status=_merge("azure_consent_status"),
+                status=row["status"],
+                updated_by=identity.user_id,
+            )
+            return _cloud_grant_body(db.get_org_cloud_grant(conn, org_id, cloud))
+        finally:
+            conn.close()
+
+    @app.delete("/api/orgs/{org_id}/cloud-grants/{cloud}")
+    def api_delete_cloud_grant(
+        org_id: str, cloud: str, identity: Identity = Depends(require_csrf_header)
+    ):
+        """Forget our record of the grant.
+
+        **This revokes nothing in the customer's account.** Only they can do that, so the
+        response says which action is still theirs, in plain language (VD7). Reporting
+        "disconnected" without saying so would leave a live trust relationship the admin
+        believes they have removed."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_admin(conn, identity, org_id)
+            cloud = (cloud or "").strip().lower()
+            if not db.delete_org_cloud_grant(conn, org_id, cloud):
+                raise HTTPException(status_code=404, detail=f"No {cloud} grant for this org")
+            return {
+                "ok": True,
+                "cloud": cloud,
+                "revocation_required": True,
+                "message": (
+                    f"Removed this platform's record of the {cloud} grant. Access is NOT "
+                    f"revoked until you {CLOUD_GRANT_REVOCATION_STEP.get(cloud, 'remove the trust relationship in your cloud console')} "
+                    "— only you can do that, and it takes effect immediately."
+                ),
+            }
+        finally:
+            conn.close()
+
     @app.get("/api/runtime/tenant-config")
     def api_runtime_tenant_config(
         tenant_id: Optional[str] = None,
@@ -2203,6 +2483,73 @@ def create_app(
         finally:
             conn.close()
 
+    def _onboarding_prerequisites(conn, org_id: str, repo: dict, steps: dict, execution_mode: str) -> list:
+        """The hard prerequisites for an onboard + interview to succeed, each with a live
+        state (unit D6, phase-d/13 tasks/03 Step 3). Plain language — a non-technical
+        admin (ADR 0045) must be able to act on every `action` string without knowing a
+        field key. `status` is one of `ok` / `missing` / `warn` / `unknown`."""
+        rc = db.get_org_runtime_config(conn, org_id) or {}
+        out = []
+
+        repo_step = steps.get("repo_reachable") or steps.get("clone") or {}
+        if repo_step.get("status") == "done":
+            out.append({"key": "repo_reachable", "label": "Repository reachable",
+                        "status": "ok", "detail": "last onboard reached the repository", "action": None})
+        elif repo_step.get("status") == "error":
+            out.append({"key": "repo_reachable", "label": "Repository reachable", "status": "missing",
+                        "detail": repo_step.get("error") or "the last onboard could not reach the repository",
+                        "action": "Check the repo URL and that the runtime has access to it."})
+        else:
+            out.append({"key": "repo_reachable", "label": "Repository reachable", "status": "unknown",
+                        "detail": "not checked yet — run an onboard", "action": None})
+
+        provider = rc.get("cloud_provider")
+        binding_field = CLOUD_BINDING_FIELD.get(provider or "")
+        if not rc:
+            out.append({"key": "runtime_config", "label": "Runtime configuration", "status": "warn",
+                        "detail": "not configured — the runtime will use defaults (deployment model B, no cloud)",
+                        "action": "An admin can set the deployment model and cloud provider under Runtime configuration."})
+        else:
+            out.append({"key": "runtime_config", "label": "Runtime configuration", "status": "ok",
+                        "detail": f"deployment model {rc.get('deployment_model', 'B')}"
+                                  + (f", cloud {provider}" if provider else ", no cloud provider"),
+                        "action": None})
+
+        if not provider:
+            out.append({"key": "secret_store_binding", "label": "Secret store", "status": "ok",
+                        "detail": "no cloud provider selected — no secret store binding needed", "action": None})
+        elif binding_field and rc.get(binding_field):
+            out.append({"key": "secret_store_binding", "label": "Secret store", "status": "ok",
+                        "detail": f"{provider} binding is set", "action": None})
+        else:
+            label = {"azure": "Key Vault URI", "aws": "Secrets Manager ARN",
+                     "gcp": "Secret Manager project id"}.get(provider, "secret store binding")
+            out.append({"key": "secret_store_binding", "label": "Secret store", "status": "missing",
+                        "detail": f"{provider} is selected but its {label} is not set",
+                        "action": f"An admin must enter the {label} under Runtime configuration."})
+
+        interview = steps.get("interview") or {}
+        if interview.get("skipped") and "credential" in str(interview.get("reason", "")).lower():
+            out.append({"key": "llm_credentials", "label": "AI model credentials", "status": "missing",
+                        "detail": "the last onboard skipped the interview — no AI model credentials were configured",
+                        "action": "A developer must configure an Anthropic (or configured provider) API key on the runtime, then re-onboard."})
+        elif interview and not interview.get("skipped"):
+            out.append({"key": "llm_credentials", "label": "AI model credentials", "status": "ok",
+                        "detail": "the last onboard ran the interview", "action": None})
+        else:
+            out.append({"key": "llm_credentials", "label": "AI model credentials", "status": "unknown",
+                        "detail": "verified on the runtime, not from here — run `agent-cli doctor` on the machine that runs onboarding",
+                        "action": None})
+
+        if execution_mode == "local":
+            out.append({"key": "execution_location", "label": "Where onboarding runs", "status": "ok",
+                        "detail": "this connection runs onboarding on your own runtime (local-first, ADR 0070)",
+                        "action": "Run the command shown below on that machine."})
+        else:
+            out.append({"key": "execution_location", "label": "Where onboarding runs", "status": "ok",
+                        "detail": "hosted — a worker runs onboarding for you; nothing to run yourself", "action": None})
+        return out
+
     @app.get("/api/orgs/{org_id}/repos/{repo_id}/onboarding")
     def api_get_onboarding(org_id: str, repo_id: str, identity: Identity = Depends(get_identity)):
         from agent_core import git_redaction
@@ -2222,6 +2569,9 @@ def create_app(
             stale = bool(last_push_seen_at) and (
                 not last_reindexed_at or last_push_seen_at > last_reindexed_at
             )
+            steps = state.get("steps", {})
+            execution_mode = repo.get("execution_mode") or "local"
+            prerequisites = _onboarding_prerequisites(conn, org_id, repo, steps, execution_mode)
             return {
                 "repo_id": repo_id,
                 "status": state.get("status", "not_started"),
@@ -2242,9 +2592,13 @@ def create_app(
                 "awaiting_runtime": bool(state.get("awaiting_runtime")),
                 "local_onboard_command": (
                     local_onboard_command(org_id, repo)
-                    if (repo.get("execution_mode") or "local") == "local"
+                    if execution_mode == "local"
                     else None
                 ),
+                # unit D6 (phase-d/13 tasks/03 Step 3): the hard prerequisites for a
+                # successful onboard + interview and their live state, so the admin
+                # learns what is missing here rather than from a git error.
+                "prerequisites": prerequisites,
             }
         finally:
             conn.close()
@@ -2884,6 +3238,31 @@ def create_app(
         finally:
             conn.close()
         return compute_completeness(ontology, answers)
+
+    @app.post("/api/orgs/{org_id}/product-profile", status_code=200)
+    def api_ensure_org_product_profile(
+        org_id: str, identity: Identity = Depends(get_identity)
+    ):
+        """Get-or-create the org's single product profile (unit D6, ADR 0077 — one
+        profile per org; org ≡ tenant, ADR 0067). Idempotent. Any org member or the
+        org's scoped PAT (a live `cmd_onboard_repo` run resolves the
+        `product_profile_id` for the interview here). The profile is named after the
+        org; `ontology_version` is pinned to the current authored artifact."""
+        from agent_core.ontology import load_ontology
+
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_membership(conn, identity, org_id)
+            org = db.get_org(conn, org_id)
+            profile = db.get_or_create_org_product_profile(
+                conn,
+                org_id,
+                name=(org or {}).get("name") or "Product",
+                ontology_version=load_ontology().version,
+            )
+        finally:
+            conn.close()
+        return profile
 
     def _write_through_org_runtime_config(conn, org_id: str, field_key: str, value, updated_by: Optional[str]) -> None:
         """Write one profile answer through to `org_runtime_config` (unit D6, ADR 0071
