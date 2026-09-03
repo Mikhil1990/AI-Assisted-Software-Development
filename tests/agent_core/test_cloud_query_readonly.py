@@ -227,10 +227,12 @@ def test_aws_adapter_raises_without_credentials(monkeypatch):
 
 
 def test_gcp_adapter_raises_without_project(monkeypatch):
+    """R12 (tasks/03) rewrote this message to name BOTH remediations — connect a cloud
+    grant, or configure ADC — so the assertion moved with it (spec Review Note 5)."""
     from agent_core.integrations import gcp_resource_query
 
     monkeypatch.setattr(gcp_resource_query, "default_resolver", lambda: _NullResolver())
-    with pytest.raises(ValueError, match="GCP project not resolved"):
+    with pytest.raises(ValueError, match="AGENT_GCP_PROJECT_ID"):
         gcp_resource_query.query_live_resources_gcp(
             TenantEnvironment(
                 tenant_id="t", cloud_provider="gcp", gcp=GcpEnvironment()

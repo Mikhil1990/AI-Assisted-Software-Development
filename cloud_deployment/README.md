@@ -215,11 +215,22 @@ The read credential the customer grants must therefore be pre-scoped to a **read
 role** — the platform documents the requirement, it does not enforce it, and the adapter
 raises a named error rather than falling back to a broader credential (spec phase-b/21 VD3).
 
-| Cloud | Required read-only role | Credential env vars (or the tenant secret store) | SDK extra |
+**Prefer a federated cloud grant to anything in this table** (unit R12,
+[ADR 0078](../docs/decisions/0078-customer-cloud-access-is-federated-and-credential-free-one-issuer-three-trust-grants.md)).
+`resolve_cloud_credential` is tried first by every adapter here; the paste-a-key path below runs
+only when the org holds no grant for that cloud and scope, which is the `execution_mode=local` and
+self-hosted case (ADR 0078 §6 keeps it deliberately).
+
+The role column is the **closed least-privilege list**, not a convenience.
+`ReadOnlyAccess`, `ViewOnlyAccess` and `roles/viewer` are **rejected** (ADR 0078 §5): they grant
+data-plane reads across every service in the account, which is far more than any adapter here
+calls. Grant only the scopes you actually want read.
+
+| Cloud | Required read-only role, by scope | Credential env vars (or the tenant secret store) | SDK extra |
 |---|---|---|---|
-| Azure | **Reader** | `AGENT_AZURE_TENANT_ID`, `AGENT_AZURE_CLIENT_ID`, `AGENT_AZURE_CLIENT_SECRET` (or a Key Vault named by `tenant_env.azure.key_vault_uri`) | `uv sync --extra azure-mgmt` |
-| AWS | **`ReadOnlyAccess`** (or `ViewOnlyAccess`) | `AGENT_AWS_REGION`, `AGENT_AWS_ACCESS_KEY_ID`, `AGENT_AWS_SECRET_ACCESS_KEY`, `AGENT_AWS_SESSION_TOKEN` (optional) (or a Secrets Manager secret named by `tenant_env.aws.secrets_manager_arn`) | `uv sync --extra aws-mgmt` |
-| GCP | **`roles/viewer`** | `AGENT_GCP_*` / a Secret Manager project named by `tenant_env.gcp.secret_manager_project` | `uv sync --extra gcp-mgmt` |
+| Azure | infra: **Reader** on the resource group · observability: **Log Analytics Reader** on the workspace | `AGENT_AZURE_TENANT_ID`, `AGENT_AZURE_CLIENT_ID`, `AGENT_AZURE_CLIENT_SECRET` (or a Key Vault named by `tenant_env.azure.key_vault_uri`) | `uv sync --extra azure-mgmt` |
+| AWS | infra: `tag:GetResources` · observability: `logs:FilterLogEvents`, `logs:DescribeLogGroups` · pipeline: `codepipeline:ListPipelines`, `codepipeline:ListPipelineExecutions` | `AGENT_AWS_REGION`, `AGENT_AWS_ACCESS_KEY_ID`, `AGENT_AWS_SECRET_ACCESS_KEY`, `AGENT_AWS_SESSION_TOKEN` (optional) (or a Secrets Manager secret named by `tenant_env.aws.secrets_manager_arn`) | `uv sync --extra aws-mgmt` |
+| GCP | infra: **`roles/cloudasset.viewer`** · observability: **`roles/errorreporting.viewer`** + **`roles/logging.viewer`** · **no pipeline scope** (ADR 0078 §5) | ambient Application Default Credentials; project id from `AGENT_GCP_PROJECT_ID` or `tenant_env.gcp.secret_manager_project` | `uv sync --extra gcp-mgmt` / `--extra gcp-observability` |
 
 CI-system read scope (units R8–R9): GitHub App **Actions: read** — the existing App token
 (`GITHUB_APP_ID` / `GITHUB_APP_PRIVATE_KEY` / `GITHUB_APP_INSTALLATION_ID`), or `GITHUB_TOKEN`

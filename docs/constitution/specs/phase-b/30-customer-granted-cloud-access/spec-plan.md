@@ -29,7 +29,7 @@ through our own issuer; read it with 0078, it is not optional for `tasks/04`) ·
 (`execution_mode`, the axis this one is independent of) ·
 [ADR 0068](../../../../decisions/0068-observability-is-a-connector-family-push-triggered-and-pull-enriched.md)
 (never poll — binds this spec's validator)
-**Status:** `partial` · 2026-09-03 · unit R12 · stream `deployment` · tests 420 · decisions closed
+**Status:** `partial` · 2026-09-03 · unit R12 · stream `deployment` · tests 464 · decisions closed
 2026-09-02, **amended 2026-09-03** ·
 [ADR 0078](../../../../decisions/0078-customer-cloud-access-is-federated-and-credential-free-one-issuer-three-trust-grants.md)
 + [ADR 0079](../../../../decisions/0079-federated-cloud-credentials-resolve-through-their-own-seam-not-secretresolver.md)
@@ -46,8 +46,26 @@ deployed in that account, assertion minted on the App Service, `sts:AssumeRoleWi
 exchanged with no AWS key, one real `tag:GetResources` at `200`, and a negative control proving
 least privilege (`logs:DescribeLogGroups` → `AccessDeniedException`). **Deployed** (`96e35c8`,
 `0229a93` — the latter adds `--extra aws-mgmt` to the image, without which the hosted side cannot
-exercise any AWS grant); the production `aws` grant validated live and is **`active`**. `tasks/03` (GCP), `tasks/04` (Azure)
-and `tasks/05` (the Settings panel + the remaining `map/` and docs rows) are not started.
+exercise any AWS grant); the production `aws` grant validated live and is **`active`**. **`tasks/03` built** — the `gcp` `_ADAPTERS` entry and its Workload Identity Federation adapter
+(`google.auth` `identity_pool.Credentials` driven from an in-memory `subject_token_supplier`, then
+service-account impersonation), `render_gcp_grant_template` (a `gcloud` sequence **and** equivalent
+Terraform, closed role list, no `roles/viewer`, no `principalSet://…/*`), `validate_gcp_grant`
+(VD5 a–d), the GCP branches of both routes, and **both GCP call sites widened** — they constructed
+their clients with no `credentials` argument at all, so the kwarg is now present only when a grant
+resolved and absent otherwise, which is what keeps every ambient-ADC deployment working; pytest
+420 → 464. **The live GCP exchange is VERIFIED** against real project `centered-song-507523-d3`
+(number `542514671937`): pool + provider + service account created from the generated script,
+assertion minted on the App Service, GCP STS exchange `200`, impersonation `200` with a one-hour
+expiry, one real Cloud Asset read `200` returning actual assets, and a negative control proving
+least privilege — Cloud Logging `403 PERMISSION_DENIED "Permission denied for all log views"`
+against an **enabled** API. The first live run also found a real template defect, now fixed and
+regression-tested: `iamcredentials.googleapis.com` was never enabled, because it belongs to the
+exchange rather than to any feature scope, so a scope-derived API list could not imply it.
+**Not deployed** — the hosted image gains `--extra gcp-mgmt --extra gcp-observability` in this
+change (uncommitted), and until it ships `POST …/cloud-grants/gcp/validate` cannot run hosted, so
+the production `gcp` grant is correctly still **`pending`**: only a passing validate sets `active`
+(VD4). `tasks/04` (Azure) and `tasks/05` (the Settings panel + the remaining `map/` and docs rows)
+are not started.
 
 ---
 

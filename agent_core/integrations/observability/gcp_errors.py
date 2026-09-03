@@ -12,8 +12,18 @@ imported here; the read path is `errorreporting_v1beta1`.
 `alert_ref` is the Error Reporting **group id** the alert fired for — named by the alert
 payload, not stored per-tenant (VD2, no new `TenantEnvironment` field). The project is
 resolved exactly as `gcp_resource_query.py` resolves it (`gcp-project-id` via `SecretResolver`,
-falling back to `tenant_env.gcp.secret_manager_project`); auth is Application Default
-Credentials, which must be pre-scoped to `roles/errorreporting.viewer` (or `roles/viewer`).
+falling back to `tenant_env.gcp.secret_manager_project`).
+
+Credentials resolve **federated-first** (unit R12, [ADR 0079](../../../docs/decisions/0079-federated-cloud-credentials-resolve-through-their-own-seam-not-secretresolver.md)):
+`resolve_cloud_credential("gcp", …)` returns a short-lived Workload-Identity-Federation
+credential when the org holds an active GCP `observability_read` grant, and **`None`**
+when it does not. This client took **no credentials argument at all** until R12, so on `None`
+it is constructed exactly as before — ambient Application Default Credentials — which is what
+keeps every existing GCP deployment working (spec phase-b/30 Review Note 4).
+
+On the ambient-ADC path the credential must be pre-scoped to `roles/errorreporting.viewer`;
+`roles/viewer` is **no longer the recommended grant** and is rejected on the federated path
+outright (ADR 0078 §5).
 """
 
 import logging
@@ -105,9 +115,10 @@ def query_gcp_errors(
     tenant_env: Optional[TenantEnvironment] = None,
 ) -> ObservabilitySignal:
     """Issue one bounded Error Reporting `list_events` query for the `alert_ref` error group
-    and map the response to `ObservabilitySignal`. Credentials come only from Application
-    Default Credentials; the project id comes only from `SecretResolver` / `tenant_env` — no
-    adapter reads an env var directly."""
+    and map the response to `ObservabilitySignal`. Credentials come from an active GCP cloud
+    grant, when the org holds one, and otherwise from ambient Application Default
+    Credentials; the project id comes only from `SecretResolver` / `tenant_env` — no adapter reads an
+    env var directly."""
     if not alert_ref:
         raise ValueError("alert_ref (the GCP Error Reporting group id) is required for a query")
 
@@ -119,11 +130,23 @@ def query_gcp_errors(
         if tenant_env is not None and tenant_env.gcp is not None
         else None
     )
+    # Federated first (R12). `None` -> the ambient-ADC path below, unchanged.
+    from agent_core.cloud_credentials import (
+        missing_cloud_credential_message,
+        resolve_cloud_credential,
+    )
+
+    org_id = tenant_env.tenant_id if tenant_env is not None else None
+    federated = resolve_cloud_credential("gcp", org_id, "observability_read")
     if not project:
         raise ValueError(
-            "GCP project not resolved — set AGENT_GCP_PROJECT_ID (or a gcp-project-id secret), "
-            "or tenant_env.gcp.secret_manager_project. Auth is Application Default Credentials "
-            "scoped to roles/errorreporting.viewer (or roles/viewer)."
+            missing_cloud_credential_message(
+                "gcp",
+                "set AGENT_GCP_PROJECT_ID (or a gcp-project-id secret), or "
+                "tenant_env.gcp.secret_manager_project, and configure Application Default "
+                "Credentials pre-scoped to roles/errorreporting.viewer — roles/viewer is no "
+                "longer the recommended grant."
+            )
         )
 
     try:
@@ -133,7 +156,10 @@ def query_gcp_errors(
             "google-cloud-error-reporting isn't installed — run `uv sync --extra gcp-observability`"
         ) from exc
 
-    client = errorreporting_v1beta1.ErrorStatsServiceClient()
+    # The kwarg is present ONLY when a federated credential resolved — omitting it keeps every
+    # current ambient-ADC deployment working byte-identically (Review Note 4).
+    client_kwargs = {"credentials": federated.credential} if federated is not None else {}
+    client = errorreporting_v1beta1.ErrorStatsServiceClient(**client_kwargs)
     # Read-only: list_events is the Error Stats service's list call; no write method is referenced.
     response = client.list_events(
         request={

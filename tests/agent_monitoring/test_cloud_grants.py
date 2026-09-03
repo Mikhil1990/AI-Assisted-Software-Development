@@ -478,3 +478,274 @@ def test_validate_warns_on_readonlyaccess_but_still_activates(tmp_path, two_keys
     body = client.post("/api/orgs/org-w/cloud-grants/aws/validate", headers=_h(admin)).json()
     assert body["status"] == "active"
     assert any("ReadOnlyAccess" in w for w in body["warnings"])
+
+
+# =====================================================================================
+# unit R12 / `tasks/03` — the GCP grant through the routes
+#
+# The whole Google stack is stubbed through `sys.modules` rather than the adapter being
+# monkeypatched, so these exercise the real `_gcp_adapter`, the real probes and the real
+# VD5 checks — only the SDK boundary is fake.
+# =====================================================================================
+
+import types  # noqa: E402
+
+GCP_PROVIDER = (
+    "projects/123456789/locations/global/workloadIdentityPools/vyomgrid/providers/vyomgrid-oidc"
+)
+GCP_SA = "vyomgrid-federated-read@example-project.iam.gserviceaccount.com"
+
+
+def _gcp_grant_for(client, db_path, org: str, scopes):
+    admin = _mint_pat(db_path, org, f"admin-{org}", role="admin")
+    resp = client.post(
+        f"/api/orgs/{org}/cloud-grants",
+        json={"cloud": "gcp", "feature_scopes": scopes},
+        headers=_h(admin),
+    )
+    assert resp.status_code == 201, resp.text
+    patched = client.patch(
+        f"/api/orgs/{org}/cloud-grants/gcp",
+        json={
+            "gcp_workload_identity_provider": GCP_PROVIDER,
+            "gcp_service_account_email": GCP_SA,
+        },
+        headers=_h(admin),
+    )
+    assert patched.status_code == 200, patched.text
+    return admin, resp.json()["audience"]
+
+
+def _install_google(monkeypatch, *, audience, fail=None, sa_roles=("roles/cloudasset.viewer",)):
+    """A stand-in for every Google module the GCP grant path touches."""
+    presented: dict = {}
+
+    class _Credentials:
+        def __init__(self, **kwargs):
+            presented.update(kwargs)
+            self.expiry = None
+
+        def refresh(self, request):
+            self.expiry = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(
+                seconds=3600
+            )
+
+    class _Response:
+        def __init__(self, payload):
+            self._payload = payload
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return self._payload
+
+    class _AuthorizedSession:
+        def __init__(self, credentials):
+            self.credentials = credentials
+
+        def get(self, url, params=None, timeout=None):
+            if "searchAllIamPolicies" in url:
+                return _Response(
+                    {
+                        "results": [
+                            {
+                                "policy": {
+                                    "bindings": [
+                                        {"role": role, "members": [f"serviceAccount:{GCP_SA}"]}
+                                        for role in sa_roles
+                                    ]
+                                }
+                            }
+                        ]
+                    }
+                )
+            return _Response(
+                {
+                    "attributeCondition": (
+                        f"assertion.aud == '{audience}' && assertion.sub == 'org:{ORG_FOR_SUB[0]}'"
+                    ),
+                    "oidc": {"allowedAudiences": [audience]},
+                }
+            )
+
+    class _Reader:
+        def __init__(self, scope):
+            self.scope = scope
+
+        def _guard(self):
+            if fail == self.scope:
+                raise RuntimeError("PermissionDenied: caller lacks permission")
+
+    class _AssetClient(_Reader):
+        def __init__(self, **kwargs):
+            super().__init__("infra_read")
+
+        def list_assets(self, request=None):
+            self._guard()
+            return []
+
+    class _ErrorStatsClient(_Reader):
+        def __init__(self, **kwargs):
+            super().__init__("observability_read")
+
+        def list_group_stats(self, request=None):
+            self._guard()
+            return []
+
+    class _LoggingClient(_Reader):
+        def __init__(self, **kwargs):
+            super().__init__("observability_read")
+
+        def list_entries(self, **kwargs):
+            self._guard()
+            return []
+
+    modules = {}
+    google = types.ModuleType("google")
+    auth = types.ModuleType("google.auth")
+    identity_pool = types.ModuleType("google.auth.identity_pool")
+    transport = types.ModuleType("google.auth.transport")
+    treq = types.ModuleType("google.auth.transport.requests")
+    cloud = types.ModuleType("google.cloud")
+    asset_v1 = types.ModuleType("google.cloud.asset_v1")
+    errorreporting = types.ModuleType("google.cloud.errorreporting_v1beta1")
+    logging_v2 = types.ModuleType("google.cloud.logging_v2")
+
+    identity_pool.SubjectTokenSupplier = type("SubjectTokenSupplier", (), {})
+    identity_pool.Credentials = _Credentials
+    treq.Request = type("Request", (), {})
+    treq.AuthorizedSession = _AuthorizedSession
+    asset_v1.AssetServiceClient = _AssetClient
+    asset_v1.ContentType = types.SimpleNamespace(RESOURCE="RESOURCE")
+    errorreporting.ErrorStatsServiceClient = _ErrorStatsClient
+    logging_v2.Client = _LoggingClient
+
+    auth.identity_pool = identity_pool
+    auth.transport = transport
+    transport.requests = treq
+    cloud.asset_v1 = asset_v1
+    cloud.errorreporting_v1beta1 = errorreporting
+    cloud.logging_v2 = logging_v2
+    google.auth = auth
+    google.cloud = cloud
+
+    modules.update(
+        {
+            "google": google,
+            "google.auth": auth,
+            "google.auth.identity_pool": identity_pool,
+            "google.auth.transport": transport,
+            "google.auth.transport.requests": treq,
+            "google.cloud": cloud,
+            "google.cloud.asset_v1": asset_v1,
+            "google.cloud.errorreporting_v1beta1": errorreporting,
+            "google.cloud.logging_v2": logging_v2,
+        }
+    )
+    for name, module in modules.items():
+        monkeypatch.setitem(sys.modules, name, module)
+    return presented
+
+
+#: The org the stubbed provider document claims to be pinned to. Set per test so the
+#: "bound to THIS grant" check is exercised against the org actually under test.
+ORG_FOR_SUB = ["org-g"]
+
+
+def test_gcp_template_route_is_admin_only_and_carries_least_privilege(tmp_path, two_keys):
+    """The GCP half of VD2 + Review Note 6, through the route the Settings panel calls."""
+    app, db_path = _app(tmp_path)
+    client = TestClient(app)
+    admin, audience = _gcp_grant_for(client, db_path, "org-gt", ["infra_read"])
+    member = _mint_pat(db_path, "org-gt", "member-gt", role="member")
+
+    assert (
+        client.get("/api/orgs/org-gt/cloud-grants/gcp/template", headers=_h(member)).status_code
+        == 403
+    )
+
+    resp = client.get("/api/orgs/org-gt/cloud-grants/gcp/template", headers=_h(admin))
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["format"] == "gcloud+terraform"
+    assert body["roles"] == ["roles/cloudasset.viewer"]
+    assert body["apis"] == ["cloudasset.googleapis.com", "iamcredentials.googleapis.com"]
+    assert body["attribute_condition"] == (
+        f"assertion.aud == '{audience}' && assertion.sub == 'org:org-gt'"
+    )
+    both = body["gcloud"] + body["terraform"]
+    assert "roles/viewer" not in both
+    assert "roles/editor" not in both and "roles/owner" not in both
+    assert "principalSet://" not in both
+    assert "principal://iam.googleapis.com/" in both
+
+
+def test_gcp_validate_activates_a_working_grant_and_presents_this_grants_assertion(
+    tmp_path, two_keys, monkeypatch
+):
+    app, db_path = _app(tmp_path)
+    client = TestClient(app)
+    ORG_FOR_SUB[0] = "org-gv"
+    admin, audience = _gcp_grant_for(
+        client, db_path, "org-gv", ["infra_read", "observability_read"]
+    )
+    presented = _install_google(monkeypatch, audience=audience)
+
+    resp = client.post("/api/orgs/org-gv/cloud-grants/gcp/validate", headers=_h(admin))
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["status"] == "active"
+    assert body["grant"]["status"] == "active"
+    assert body["last_error"] is None
+    assert body["warnings"] == []
+
+    # What was actually handed over, not merely that a credential came back (Review Note 1).
+    assert presented["audience"] == "//iam.googleapis.com/" + GCP_PROVIDER
+    assert presented["service_account_impersonation_url"].endswith(
+        f"/serviceAccounts/{GCP_SA}:generateAccessToken"
+    )
+    claims = cloud_issuer.decode_without_verification(
+        presented["subject_token_supplier"].get_subject_token(None, None)
+    )
+    assert claims["aud"] == audience and claims["sub"] == "org:org-gv"
+
+
+@pytest.mark.parametrize("scope", ["infra_read", "observability_read"])
+def test_gcp_validate_marks_a_failing_read_invalid_and_names_the_scope(
+    tmp_path, two_keys, monkeypatch, scope
+):
+    app, db_path = _app(tmp_path)
+    client = TestClient(app)
+    ORG_FOR_SUB[0] = "org-gf"
+    admin, audience = _gcp_grant_for(
+        client, db_path, "org-gf", ["infra_read", "observability_read"]
+    )
+    _install_google(monkeypatch, audience=audience, fail=scope)
+
+    body = client.post(
+        "/api/orgs/org-gf/cloud-grants/gcp/validate", headers=_h(admin)
+    ).json()
+    assert body["status"] == "invalid"
+    assert scope in body["last_error"]
+    assert body["grant"]["status"] == "invalid"
+    assert scope in body["grant"]["last_error"]
+
+
+def test_gcp_validate_warns_on_roles_viewer_but_still_activates(
+    tmp_path, two_keys, monkeypatch
+):
+    """VD5(d) — over-privilege is surfaced, and the grant still becomes usable. The
+    customer's own IAM is the authority on what they choose to grant."""
+    app, db_path = _app(tmp_path)
+    client = TestClient(app)
+    ORG_FOR_SUB[0] = "org-gw"
+    admin, audience = _gcp_grant_for(client, db_path, "org-gw", ["infra_read"])
+    _install_google(monkeypatch, audience=audience, sa_roles=("roles/viewer",))
+
+    body = client.post(
+        "/api/orgs/org-gw/cloud-grants/gcp/validate", headers=_h(admin)
+    ).json()
+    assert body["status"] == "active"
+    assert body["grant"]["status"] == "active"
+    assert any("roles/viewer" in w for w in body["warnings"])

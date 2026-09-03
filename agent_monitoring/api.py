@@ -2308,8 +2308,13 @@ def create_app(
         CloudFormation template carrying an IAM OIDC provider for this issuer and a role
         whose trust policy pins **both** this grant's audience and its subject with
         `StringEquals`, plus an inline policy holding exactly the actions for the granted
-        scopes. `ReadOnlyAccess` is never emitted (ADR 0078 §5, Review Note 6). GCP is
-        `tasks/03`, Azure `tasks/04`.
+        scopes. `ReadOnlyAccess` is never emitted (ADR 0078 §5, Review Note 6).
+
+        The GCP branch returns a `gcloud` sequence **and** an equivalent Terraform snippet
+        building a Workload Identity Pool, an OIDC provider pinning this grant's audience
+        and subject, a service account carrying only the roles for the granted scopes, and a
+        single-`principal://` impersonation binding. `roles/viewer` is never emitted and no
+        `principalSet://…/*` binding is ever produced. Azure is `tasks/04`.
         """
         conn = db.get_connection(app.state.db_path)
         try:
@@ -2318,7 +2323,7 @@ def create_app(
             row = db.get_org_cloud_grant(conn, org_id, cloud)
             if not row:
                 raise HTTPException(status_code=404, detail=f"No {cloud} grant for this org")
-            if cloud != "aws":
+            if cloud not in ("aws", "gcp"):
                 raise HTTPException(
                     status_code=501,
                     detail=(
@@ -2338,12 +2343,50 @@ def create_app(
                         "without the issuer the customer's cloud will trust."
                     ),
                 )
+            subject = issuer_mod.subject_for_org(org_id)
+            scopes = _split_scopes(row["feature_scopes"])
+            if cloud == "gcp":
+                try:
+                    rendered = cloud_credentials.render_gcp_grant_template(
+                        issuer_url=issuer,
+                        audience=row["audience"],
+                        subject=subject,
+                        feature_scopes=scopes,
+                        # The project the admin already told us about, if they have. Only a
+                        # default for one shell variable — nothing here reaches their cloud.
+                        project_id=(db.get_org_runtime_config(conn, org_id) or {}).get(
+                            "secret_manager_project"
+                        ),
+                    )
+                except cloud_credentials.CloudCredentialError as exc:
+                    raise HTTPException(status_code=400, detail=str(exc)) from exc
+                return {
+                    "cloud": "gcp",
+                    "format": "gcloud+terraform",
+                    "filename": "vyomgrid-cloud-grant.sh",
+                    "roles": rendered["roles"],
+                    "apis": rendered["apis"],
+                    "attribute_condition": rendered["attribute_condition"],
+                    "gcloud": "\n".join(rendered["gcloud"]),
+                    "terraform": rendered["terraform"],
+                    "instructions": [
+                        "Open Cloud Shell (or a local gcloud) signed in to the GCP project "
+                        "you want to connect, as a user who can manage IAM.",
+                        "Edit PROJECT_ID at the top of the script if it is not already "
+                        "your project, then run the whole sequence.",
+                        "Terraform is offered as an equivalent — run one or the other, "
+                        "not both.",
+                        "Copy the two values the script prints — the Workload Identity "
+                        "provider resource name and the service-account email — and paste "
+                        "them back here to finish connecting.",
+                    ],
+                }
             try:
                 template = cloud_credentials.render_aws_cloudformation_template(
                     issuer_url=issuer,
                     audience=row["audience"],
-                    subject=issuer_mod.subject_for_org(org_id),
-                    feature_scopes=_split_scopes(row["feature_scopes"]),
+                    subject=subject,
+                    feature_scopes=scopes,
                 )
             except cloud_credentials.CloudCredentialError as exc:
                 raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -2387,7 +2430,7 @@ def create_app(
             row = db.get_org_cloud_grant(conn, org_id, cloud)
             if not row:
                 raise HTTPException(status_code=404, detail=f"No {cloud} grant for this org")
-            if cloud != "aws":
+            if cloud not in ("aws", "gcp"):
                 raise HTTPException(
                     status_code=501,
                     detail=(
@@ -2397,14 +2440,25 @@ def create_app(
                 )
             from agent_core import cloud_credentials
 
-            region = (
-                os.environ.get("AGENT_AWS_REGION")
-                or (db.get_org_runtime_config(conn, org_id) or {}).get("aws_region")
-                or "us-east-1"
-            )
-            outcome = cloud_credentials.validate_aws_grant(
-                dict(row), org_id, region=region
-            )
+            if cloud == "gcp":
+                outcome = cloud_credentials.validate_gcp_grant(
+                    dict(row),
+                    org_id,
+                    # The project the reads run against. `None` lets the validator derive
+                    # it from the grant's own service-account email / provider name.
+                    project=(db.get_org_runtime_config(conn, org_id) or {}).get(
+                        "secret_manager_project"
+                    ),
+                )
+            else:
+                region = (
+                    os.environ.get("AGENT_AWS_REGION")
+                    or (db.get_org_runtime_config(conn, org_id) or {}).get("aws_region")
+                    or "us-east-1"
+                )
+                outcome = cloud_credentials.validate_aws_grant(
+                    dict(row), org_id, region=region
+                )
             db.set_org_cloud_grant_validation(
                 conn, org_id, cloud, outcome["status"], outcome.get("last_error")
             )

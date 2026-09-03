@@ -35,7 +35,12 @@ COPY agent_human/ agent_human/
 # from the hosted app, since there is no credential to take custody of). Without it
 # `resolve_cloud_credential` raises the lazy-import error and every grant validates as
 # `invalid`. GCP and Azure extras join this line with tasks/03 and tasks/04.
-RUN uv sync --extra monitoring --extra aws-mgmt --no-dev
+# unit R12: the hosted API runs the cloud-grant validator, so the SDKs its live reads use
+# must be IN THE IMAGE. `--no-dev` bit once already — `boto3` was absent and the first live
+# AWS validate returned `invalid` with "exchange: boto3 isn't installed", costing a deploy.
+# gcp-mgmt/gcp-observability are here for the same reason: the GCP validator's probes call
+# Cloud Asset, Error Reporting and Cloud Logging, and its exchange needs google-auth.
+RUN uv sync --extra monitoring --extra aws-mgmt --extra gcp-mgmt --extra gcp-observability --no-dev
 
 COPY --from=frontend /frontend/dist/ agent_monitoring/frontend/dist/
 

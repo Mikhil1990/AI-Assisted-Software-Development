@@ -392,8 +392,8 @@ signing keys and nothing else; there is no private key, org id, or customer data
 The grant surface itself is the opposite — `GET｜POST /api/orgs/{org_id}/cloud-grants`,
 `PATCH｜DELETE /api/orgs/{org_id}/cloud-grants/{cloud}` (`tasks/01`),
 `GET /api/orgs/{org_id}/cloud-grants/{cloud}/template` and
-`POST /api/orgs/{org_id}/cloud-grants/{cloud}/validate` (`tasks/02`, **AWS only** — GCP and Azure
-return `501` until `tasks/03`/`04`) — **all six admin-only**, the list route included
+`POST /api/orgs/{org_id}/cloud-grants/{cloud}/validate` (`tasks/02` AWS + `tasks/03` GCP — **Azure
+alone still returns `501`**, until `tasks/04`) — **all six admin-only**, the list route included
 ([ADR 0045](../../../decisions/0045-the-org-admin-role-gates-configuration-and-is-the-first-substitute-approver.md):
 a grant is configuration). None of them can return credential material, because none exists.
 

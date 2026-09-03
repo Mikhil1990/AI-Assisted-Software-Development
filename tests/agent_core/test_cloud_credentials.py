@@ -12,6 +12,8 @@ hold, both of which pass a naive reading and fail in reality:
 """
 
 import importlib.util
+import re
+import types
 import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
@@ -134,13 +136,14 @@ def test_resolve_returns_none_rather_than_raising(monkeypatch, grant, why):
 
 
 def test_resolve_returns_none_for_a_cloud_with_no_adapter_yet(monkeypatch):
-    """GCP is `tasks/03` and Azure `tasks/04`; until then they fall back, they do not fail."""
-    _store(monkeypatch, _grant(cloud="gcp"))
-    for cloud in ("gcp", "azure"):
-        assert (
-            cloud_credentials.resolve_cloud_credential(cloud, "org-1", "infra_read", conn=object())
-            is None
-        )
+    """Azure is `tasks/04`; until then it falls back, it does not fail. GCP gained its
+    adapter in `tasks/03`, so it is no longer in this list — that is the behaviour change,
+    and the fallback it used to prove is now covered by the GCP grant-state tests."""
+    _store(monkeypatch, _grant(cloud="azure"))
+    assert (
+        cloud_credentials.resolve_cloud_credential("azure", "org-1", "infra_read", conn=object())
+        is None
+    )
 
 
 # --- The exchange, against a stubbed STS --------------------------------------------
@@ -448,3 +451,553 @@ def test_failure_message_names_both_remediations():
     message = str(excinfo.value)
     assert "cloud grant" in message and "Connect cloud" in message
     assert "AGENT_AWS_ACCESS_KEY_ID" in message and "secrets_manager_arn" in message
+
+
+# =====================================================================================
+# unit R12 / `tasks/03` — the GCP grant (Workload Identity Federation)
+#
+# The property that makes GCP stricter than AWS: both GCP call sites construct their client
+# with **no credentials argument at all** today, so `None` must reproduce that exactly. A
+# test that only checks "a credential was used" would pass while every existing ambient-ADC
+# deployment broke (Review Note 4) — so these assert on the **constructor kwargs**.
+# =====================================================================================
+
+
+GCP_PROVIDER = (
+    "projects/123456789/locations/global/workloadIdentityPools/vyomgrid/providers/vyomgrid-oidc"
+)
+GCP_SA = "vyomgrid-federated-read@example-project.iam.gserviceaccount.com"
+
+
+def _gcp_grant(**overrides) -> dict:
+    grant = {
+        "org_id": "org-1",
+        "cloud": "gcp",
+        "audience": AUDIENCE,
+        "external_id": "ext-" + "9a" * 12,
+        "feature_scopes": "infra_read",
+        "gcp_workload_identity_provider": GCP_PROVIDER,
+        "gcp_service_account_email": GCP_SA,
+        "status": "active",
+    }
+    grant.update(overrides)
+    return grant
+
+
+def _install_google_auth(monkeypatch, *, expiry=None, refuse=None):
+    """A stand-in `google.auth` that records exactly what the adapter handed STS.
+
+    Registered through `sys.modules` because the adapter imports it lazily *inside* the
+    function — which is the property that keeps `import agent_core.cloud_credentials` free
+    of every cloud SDK."""
+    seen: dict = {}
+
+    google = types.ModuleType("google")
+    auth = types.ModuleType("google.auth")
+    identity_pool = types.ModuleType("google.auth.identity_pool")
+    transport = types.ModuleType("google.auth.transport")
+    treq = types.ModuleType("google.auth.transport.requests")
+
+    class SubjectTokenSupplier:
+        pass
+
+    class Credentials:
+        def __init__(self, **kwargs):
+            seen.update(kwargs)
+            self.expiry = None
+
+        def refresh(self, request):
+            if refuse:
+                raise RuntimeError(refuse)
+            self.expiry = expiry or (
+                datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(seconds=3600)
+            )
+
+    identity_pool.SubjectTokenSupplier = SubjectTokenSupplier
+    identity_pool.Credentials = Credentials
+    treq.Request = type("Request", (), {})
+    treq.AuthorizedSession = type("AuthorizedSession", (), {})
+    auth.identity_pool = identity_pool
+    auth.transport = transport
+    transport.requests = treq
+    google.auth = auth
+
+    for name, module in [
+        ("google", google),
+        ("google.auth", auth),
+        ("google.auth.identity_pool", identity_pool),
+        ("google.auth.transport", transport),
+        ("google.auth.transport.requests", treq),
+    ]:
+        monkeypatch.setitem(sys.modules, name, module)
+    return seen
+
+
+# --- The module still imports with no Google SDK -------------------------------------
+
+
+def test_import_succeeds_without_the_google_sdk():
+    """Asserted in a **subprocess** so an SDK another test imported cannot make it pass by
+    accident. The dev venv carries neither `boto3` nor `google-*`; the hosted image carries
+    both, and the point is that importing this module pulls in neither either way."""
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import sys, agent_core.cloud_credentials as m; "
+            "assert not [k for k in sys.modules if k.split('.')[0] == 'google'], "
+            "sorted(k for k in sys.modules if k.split('.')[0] == 'google'); "
+            "print(m.gcp_role_bindings(['infra_read']))",
+        ],
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    assert "roles/cloudasset.viewer" in result.stdout
+
+
+# --- `None` is a supported outcome for GCP too (Review Note 4) -----------------------
+
+
+def test_resolve_gcp_returns_none_when_the_org_has_no_grant(monkeypatch):
+    """The ambient-ADC path, which is where **every** current GCP user is."""
+    _store(monkeypatch, None)
+    assert (
+        cloud_credentials.resolve_cloud_credential("gcp", "org-1", "infra_read", conn=object())
+        is None
+    )
+
+
+@pytest.mark.parametrize(
+    "grant, why",
+    [
+        (_gcp_grant(status="pending"), "not validated yet"),
+        (_gcp_grant(status="invalid"), "validation failed"),
+        (_gcp_grant(status="revoked"), "revoked"),
+        (_gcp_grant(feature_scopes="observability_read"), "the scope was not ticked"),
+    ],
+)
+def test_resolve_gcp_returns_none_rather_than_raising(monkeypatch, grant, why):
+    _store(monkeypatch, grant)
+    assert (
+        cloud_credentials.resolve_cloud_credential("gcp", "org-1", "infra_read", conn=object())
+        is None
+    ), why
+
+
+# --- The exchange, against a stubbed STS ---------------------------------------------
+
+
+def test_gcp_exchange_presents_this_grants_assertion_and_impersonates_the_account(
+    monkeypatch, issuer_key
+):
+    """Checks **what was handed over** — the audience STS was addressed with, the
+    impersonation target, and the claims inside the assertion itself (Review Note 1)."""
+    seen = _install_google_auth(monkeypatch)
+    _store(monkeypatch, _gcp_grant())
+
+    credential = cloud_credentials.resolve_cloud_credential(
+        "gcp", "org-1", "infra_read", conn=object()
+    )
+
+    assert isinstance(credential, cloud_credentials.CloudCredential)
+    assert credential.cloud == "gcp"
+    assert credential.grant_id == "org-1:gcp"
+    assert 0 < credential.seconds_remaining <= 3600
+    assert seen["audience"] == "//iam.googleapis.com/" + GCP_PROVIDER
+    assert seen["service_account_impersonation_url"].endswith(
+        f"/serviceAccounts/{GCP_SA}:generateAccessToken"
+    )
+    assertion = seen["subject_token_supplier"].get_subject_token(None, None)
+    claims = cloud_issuer.decode_without_verification(assertion)
+    assert claims["aud"] == AUDIENCE
+    assert claims["sub"] == "org:org-1"
+    assert claims["iss"] == ISSUER
+
+
+def test_gcp_exchange_accepts_a_provider_name_already_carrying_the_iam_prefix(
+    monkeypatch, issuer_key
+):
+    """Admins paste back whichever form gcloud showed them; both are normalized."""
+    seen = _install_google_auth(monkeypatch)
+    _store(
+        monkeypatch,
+        _gcp_grant(gcp_workload_identity_provider="//iam.googleapis.com/" + GCP_PROVIDER),
+    )
+    cloud_credentials.resolve_cloud_credential("gcp", "org-1", "infra_read", conn=object())
+    assert seen["audience"] == "//iam.googleapis.com/" + GCP_PROVIDER
+
+
+@pytest.mark.parametrize(
+    "grant, expected",
+    [
+        (_gcp_grant(gcp_workload_identity_provider=""), "provider resource name"),
+        (_gcp_grant(gcp_service_account_email=""), "service-account email"),
+    ],
+)
+def test_a_half_configured_gcp_grant_fails_legibly(monkeypatch, issuer_key, grant, expected):
+    """An `active` grant that cannot be exercised raises — silently falling back would hide
+    a broken grant behind whatever ambient ADC happened to be lying around."""
+    _store(monkeypatch, grant)
+    with pytest.raises(cloud_credentials.CloudCredentialError) as excinfo:
+        cloud_credentials.resolve_cloud_credential("gcp", "org-1", "infra_read", conn=object())
+    assert expected in str(excinfo.value)
+
+
+# --- The template (VD2, Review Note 6) -----------------------------------------------
+
+
+def _render(scopes):
+    return cloud_credentials.render_gcp_grant_template(
+        issuer_url=ISSUER,
+        audience=AUDIENCE,
+        subject="org:org-1",
+        feature_scopes=scopes,
+        project_id="example-project",
+    )
+
+
+@pytest.mark.parametrize(
+    "scopes, expected",
+    [
+        (["infra_read"], {"roles/cloudasset.viewer"}),
+        (
+            ["observability_read"],
+            {"roles/errorreporting.viewer", "roles/logging.viewer"},
+        ),
+        (
+            ["infra_read", "observability_read"],
+            {
+                "roles/cloudasset.viewer",
+                "roles/errorreporting.viewer",
+                "roles/logging.viewer",
+            },
+        ),
+    ],
+)
+def test_gcp_template_binds_exactly_the_roles_for_the_granted_scopes(scopes, expected):
+    """**Set equality**, not membership — a template that quietly carried an extra role
+    would pass a membership check (Review Note 6)."""
+    rendered = _render(scopes)
+    assert set(rendered["roles"]) == expected
+
+    for text in (rendered["terraform"], "\n".join(rendered["gcloud"])):
+        found = {
+            token.strip("\"'")
+            for token in re.findall(r"roles/[A-Za-z.]+", text)
+            if not token.startswith("roles/iam.workloadIdentityUser")
+        }
+        assert found == expected, text
+
+
+@pytest.mark.parametrize("scopes", [["infra_read"], ["observability_read"], ["infra_read", "observability_read"]])
+def test_gcp_template_carries_no_broad_read_all_role(scopes):
+    """`roles/viewer` is rejected exactly as `ReadOnlyAccess` is (ADR 0078 §5)."""
+    rendered = _render(scopes)
+    both = rendered["terraform"] + "\n".join(rendered["gcloud"])
+    for role in cloud_credentials.GCP_OVERBROAD_ROLES:
+        assert role not in both, role
+
+
+@pytest.mark.parametrize("scopes", [["infra_read"], ["observability_read"]])
+def test_gcp_template_never_admits_the_whole_pool(scopes):
+    """`principalSet://…/*` would let **every** identity in the pool impersonate the
+    service account — the confused-deputy hole the per-grant subject exists to close."""
+    rendered = _render(scopes)
+    both = rendered["terraform"] + "\n".join(rendered["gcloud"])
+    assert "principalSet://" not in both
+    assert not re.search(r"principal[Ss]et://[^\"'\s]*/\*", both)
+    assert "principal://iam.googleapis.com/" in both
+    assert both.count("/subject/org:org-1") >= 2
+
+
+def test_gcp_template_pins_both_aud_and_sub_with_equality():
+    rendered = _render(["infra_read"])
+    condition = rendered["attribute_condition"]
+    assert condition == f"assertion.aud == '{AUDIENCE}' && assertion.sub == 'org:org-1'"
+    assert "*" not in condition
+    assert f'--allowed-audiences="{AUDIENCE}"' in "\n".join(rendered["gcloud"])
+    assert f'allowed_audiences = ["{AUDIENCE}"]' in rendered["terraform"]
+
+
+def test_an_observability_only_gcp_template_mentions_no_cloudasset():
+    """The scope the admin did not tick must leave no trace — neither a role nor an API
+    enablement, since a stray `gcloud services enable` is a permission to nothing but is
+    still a change to their project."""
+    rendered = _render(["observability_read"])
+    both = rendered["terraform"] + "\n".join(rendered["gcloud"])
+    assert "cloudasset" not in both
+    assert rendered["apis"] == [
+        "clouderrorreporting.googleapis.com",
+        "iamcredentials.googleapis.com",
+        "logging.googleapis.com",
+    ]
+
+
+def test_an_infra_only_gcp_template_enables_only_the_cloud_asset_api():
+    rendered = _render(["infra_read"])
+    both = rendered["terraform"] + "\n".join(rendered["gcloud"])
+    assert rendered["apis"] == ["cloudasset.googleapis.com", "iamcredentials.googleapis.com"]
+    assert "clouderrorreporting" not in both and "logging.googleapis.com" not in both
+
+
+@pytest.mark.parametrize(
+    "scopes", [["infra_read"], ["observability_read"], ["infra_read", "observability_read"]]
+)
+def test_every_gcp_template_enables_iam_credentials_whatever_the_scope(scopes):
+    """Regression, found on the first live run (2026-09-03): the STS exchange returned
+    `200` and impersonation then failed `403 … IAM Service Account Credentials API has not
+    been used in project … or it is disabled`.
+
+    `iamcredentials` belongs to the **exchange**, not to any feature scope, so a purely
+    scope-derived API list can never imply it — which is why it is a separate constant and
+    why this test is parameterized over every scope combination rather than one."""
+    rendered = _render(scopes)
+    assert "iamcredentials.googleapis.com" in rendered["apis"]
+    assert (
+        'gcloud services enable iamcredentials.googleapis.com --project="$PROJECT_ID"'
+        in rendered["gcloud"]
+    )
+    assert "iamcredentials" in rendered["terraform"]
+
+
+def test_a_scopeless_gcp_template_is_refused_rather_than_widened():
+    with pytest.raises(cloud_credentials.CloudCredentialError, match="roles/viewer"):
+        _render([])
+
+
+# --- The validator (VD5) --------------------------------------------------------------
+
+
+def _gcp_credential(seconds=3600):
+    return cloud_credentials.CloudCredential(
+        cloud="gcp",
+        grant_id="org-1:gcp",
+        credential=object(),
+        expires_at=datetime.now(timezone.utc) + timedelta(seconds=seconds),
+    )
+
+
+def _validate_gcp(*, scopes="infra_read,observability_read", fail=None, roles=(), **kw):
+    def _probe(scope, credential, project):
+        if fail == scope:
+            raise RuntimeError("PermissionDenied: caller lacks permission")
+        return f"{scope} read ok on {project}"
+
+    defaults = {
+        "exchange": _gcp_credential,
+        "probe": _probe,
+        "provider_reader": lambda credential, provider: {
+            "attributeCondition": f"assertion.aud == '{AUDIENCE}' && assertion.sub == 'org:org-1'",
+            "oidc": {"allowedAudiences": [AUDIENCE]},
+        },
+        "iam_policy_reader": lambda credential, project, sa: list(roles),
+    }
+    defaults.update(kw)
+    return cloud_credentials.validate_gcp_grant(
+        _gcp_grant(feature_scopes=scopes), "org-1", **defaults
+    )
+
+
+def test_validate_gcp_marks_a_working_grant_active():
+    outcome = _validate_gcp(roles=["roles/cloudasset.viewer"])
+    assert outcome["status"] == "active"
+    assert outcome["last_error"] is None
+    assert outcome["warnings"] == []
+    assert {c["check"] for c in outcome["checks"]} >= {
+        "exchange",
+        "read:infra_read",
+        "read:observability_read",
+        "provider_bound_to_this_grant",
+        "least_privilege",
+    }
+
+
+@pytest.mark.parametrize("scope", ["infra_read", "observability_read"])
+def test_validate_gcp_marks_a_failed_read_invalid_and_names_the_scope(scope):
+    outcome = _validate_gcp(fail=scope)
+    assert outcome["status"] == "invalid"
+    assert scope in outcome["last_error"]
+
+
+@pytest.mark.parametrize("role", ["roles/viewer", "roles/editor", "roles/owner"])
+def test_validate_gcp_warns_on_a_broad_role_but_still_activates(role):
+    """VD5(d): the customer's own IAM is the authority on what they choose to grant."""
+    outcome = _validate_gcp(roles=[role])
+    assert outcome["status"] == "active"
+    assert any(role in w for w in outcome["warnings"])
+
+
+def test_validate_gcp_flags_a_wildcard_provider_condition():
+    outcome = _validate_gcp(
+        provider_reader=lambda credential, provider: {
+            "attributeCondition": "assertion.aud == '*'",
+            "oidc": {"allowedAudiences": ["*"]},
+        },
+    )
+    assert outcome["status"] == "active"
+    assert any("audience" in w for w in outcome["warnings"])
+
+
+def test_validate_gcp_reports_not_verifiable_rather_than_widening_the_role_list():
+    """The AWS precedent: when a check needs a permission the closed role list does not
+    grant, it reports `checked: false` **with the reason** — the list is not widened to
+    make our own validator pass."""
+
+    def _denied(*args, **kwargs):
+        raise RuntimeError("PermissionDenied: cloudasset.assets.searchAllIamPolicies")
+
+    outcome = _validate_gcp(provider_reader=_denied, iam_policy_reader=_denied)
+    assert outcome["status"] == "active"
+    unchecked = {c["check"] for c in outcome["checks"] if not c["checked"]}
+    assert unchecked == {"provider_bound_to_this_grant", "least_privilege"}
+    for check in outcome["checks"]:
+        if not check["checked"]:
+            assert "not verifiable from here" in check["detail"]
+
+
+def test_validate_gcp_rejects_an_out_of_bounds_expiry():
+    outcome = _validate_gcp(exchange=lambda: _gcp_credential(seconds=24 * 3600))
+    assert outcome["status"] == "invalid"
+    assert "one-hour bound" in outcome["last_error"]
+
+
+def test_validate_gcp_derives_the_project_from_the_service_account_email():
+    seen = {}
+
+    def _probe(scope, credential, project):
+        seen["project"] = project
+        return "ok"
+
+    _validate_gcp(scopes="infra_read", probe=_probe, project=None)
+    assert seen["project"] == "example-project"
+
+
+# --- The two GCP call sites are *widened*, not merely handed a different credential ----
+#
+# This is the GCP-specific regression. Both clients took NO credentials argument until R12,
+# so the no-grant path must construct them with the kwarg **absent** — not `credentials=
+# None`, which is not the same thing to every google-cloud client. These assert on the
+# constructor call itself, because that is the only place the difference shows (Review
+# Note 4).
+
+
+class _RecordingGcpClient:
+    """Records the kwargs it was constructed with and answers the one read its module makes."""
+
+    seen: list = []
+
+    def __init__(self, **kwargs):
+        type(self).seen.append(kwargs)
+
+    def list_assets(self, request=None):
+        return []
+
+    def list_events(self, request=None):
+        return []
+
+
+def _install_google_cloud(monkeypatch):
+    _RecordingGcpClient.seen = []
+
+    google = sys.modules.get("google") or types.ModuleType("google")
+    cloud = types.ModuleType("google.cloud")
+    asset_v1 = types.ModuleType("google.cloud.asset_v1")
+    errorreporting = types.ModuleType("google.cloud.errorreporting_v1beta1")
+
+    asset_v1.AssetServiceClient = _RecordingGcpClient
+    asset_v1.ContentType = types.SimpleNamespace(RESOURCE="RESOURCE")
+    errorreporting.ErrorStatsServiceClient = _RecordingGcpClient
+    cloud.asset_v1 = asset_v1
+    cloud.errorreporting_v1beta1 = errorreporting
+    google.cloud = cloud
+
+    for name, module in [
+        ("google", google),
+        ("google.cloud", cloud),
+        ("google.cloud.asset_v1", asset_v1),
+        ("google.cloud.errorreporting_v1beta1", errorreporting),
+    ]:
+        monkeypatch.setitem(sys.modules, name, module)
+    return _RecordingGcpClient
+
+
+def _gcp_tenant_env():
+    from agent_core.models.tenant import GcpEnvironment, TenantEnvironment
+
+    return TenantEnvironment(
+        tenant_id="org-1",
+        cloud_provider="gcp",
+        gcp=GcpEnvironment(secret_manager_project="example-project"),
+    )
+
+
+def _call_both_gcp_sites(monkeypatch, federated):
+    """Drive both call sites with `resolve_cloud_credential` pinned to one answer."""
+    from agent_core.integrations import gcp_resource_query
+    from agent_core.integrations.observability import gcp_errors
+
+    monkeypatch.setattr(
+        cloud_credentials, "resolve_cloud_credential", lambda *a, **k: federated
+    )
+    recorder = _install_google_cloud(monkeypatch)
+    tenant_env = _gcp_tenant_env()
+    gcp_resource_query.query_live_resources_gcp(tenant_env)
+    gcp_errors.query_gcp_errors("group-1", tenant_env=tenant_env)
+    return recorder.seen
+
+
+def test_with_no_grant_both_gcp_call_sites_omit_the_credentials_kwarg(monkeypatch):
+    """The ambient-ADC path every current GCP user is on. `credentials` must be **absent**,
+    not `None` — passing `None` explicitly is not equivalent for every google-cloud client,
+    and this is the assertion that would have caught it."""
+    seen = _call_both_gcp_sites(monkeypatch, None)
+    assert len(seen) == 2
+    for kwargs in seen:
+        assert kwargs == {}, kwargs
+        assert "credentials" not in kwargs
+
+
+def test_with_an_active_grant_both_gcp_call_sites_pass_the_resolved_credentials(monkeypatch):
+    sentinel = object()
+    federated = cloud_credentials.CloudCredential(
+        cloud="gcp",
+        grant_id="org-1:gcp",
+        credential=sentinel,
+        expires_at=datetime.now(timezone.utc) + timedelta(seconds=3600),
+    )
+    seen = _call_both_gcp_sites(monkeypatch, federated)
+    assert len(seen) == 2
+    for kwargs in seen:
+        assert kwargs["credentials"] is sentinel
+
+
+@pytest.mark.parametrize("site", ["infra", "observability"])
+def test_both_gcp_failure_messages_name_both_remediations(monkeypatch, site):
+    """An admin sent to the wrong screen is the regression (Review Note 5). The old text
+    named only ADC — and recommended `roles/viewer`, which is now rejected outright."""
+    from agent_core.integrations import gcp_resource_query
+    from agent_core.integrations.observability import gcp_errors
+    from agent_core.models.tenant import GcpEnvironment, TenantEnvironment
+
+    class _NullResolver:
+        def resolve(self, name, env_var=None, tenant_env=None):
+            return None
+
+    monkeypatch.setattr(cloud_credentials, "resolve_cloud_credential", lambda *a, **k: None)
+    tenant_env = TenantEnvironment(
+        tenant_id="org-1", cloud_provider="gcp", gcp=GcpEnvironment()
+    )
+
+    with pytest.raises(ValueError) as excinfo:
+        if site == "infra":
+            gcp_resource_query.query_live_resources_gcp(tenant_env, resolver=_NullResolver())
+        else:
+            gcp_errors.query_gcp_errors(
+                "group-1", resolver=_NullResolver(), tenant_env=tenant_env
+            )
+    message = str(excinfo.value)
+    assert "cloud grant" in message and "Connect cloud" in message
+    assert "AGENT_GCP_PROJECT_ID" in message
+    assert "Application Default Credentials" in message
+    assert "roles/viewer is no longer the recommended grant" in message

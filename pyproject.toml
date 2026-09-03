@@ -50,6 +50,12 @@ aws-mgmt = [
 ]
 gcp-mgmt = [
     "google-cloud-asset>=3.25.0",
+    # unit R12: the Workload Identity Federation exchange (agent_core/cloud_credentials.py).
+    # google-auth does arrive transitively via google-api-core, but at a floor of >=2.14.1 —
+    # BELOW the 2.27.0 that added `identity_pool.SubjectTokenSupplier`, which is how the
+    # adapter hands STS an in-memory assertion instead of a file. Declared explicitly, with
+    # the [requests] extra AuthorizedSession needs, rather than inherited.
+    "google-auth[requests]>=2.27.0",
 ]
 azure-observability = [
     "azure-identity>=1.16.0",
@@ -61,6 +67,9 @@ aws-observability = [
 gcp-observability = [
     "google-cloud-logging>=3.9.0",
     "google-cloud-error-reporting>=1.11.0",
+    # unit R12: same federated exchange, same reason as gcp-mgmt — an observability-only
+    # GCP grant must be exercisable without the infra extra installed.
+    "google-auth[requests]>=2.27.0",
 ]
 dev = [
     "pytest>=8.0.0",
