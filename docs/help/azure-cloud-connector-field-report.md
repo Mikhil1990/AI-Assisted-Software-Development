@@ -161,6 +161,31 @@ grant rather than permanently `checked: false`; the `PATCH` recording `azure_con
 
 ---
 
+### 2.7 Write-capable-role detection, exercised for real — and an RBAC propagation lag
+
+`Contributor` was assigned to the same principal at the same scope, temporarily, then removed.
+
+```
+attempt 1 (~45s after assignment):  roles held: ['Reader']               warnings: 0
+attempt 2 (~90s after assignment):  roles held: ['Reader', 'Contributor'] warnings: 1
+  write_capable_roles: ['Contributor']
+  status: active
+  warnings[0]: "WRITE ACCESS GRANTED — this platform's principal holds Contributor in your
+                tenant. This platform only ever reads and proposes: it never applies a change
+                to your cloud (ADR 0057). ... The grant is active because your own IAM is the
+                authority on what you choose to grant, but please reduce this to Reader at ..."
+```
+
+Both halves of VD5(d) confirmed against a real tenant: the write-capable role is reported
+**prominently** (first in `warnings`, plus a dedicated `write_capable_roles` field), and the grant
+**still activates**, because the customer's own IAM is the authority on what they choose to grant.
+
+**The incidental finding is the more useful one: Azure RBAC assignments take ~45–90 seconds to
+become visible to a role-assignment query.** Attempt 1 was not a bug and not a stale cache — the
+validator holds none — it is ARM propagation. This has direct consequences for `tasks/05`, in §6.1.
+
+---
+
 ---
 
 ## 3. The defects this run exposed
@@ -266,6 +291,10 @@ Carried forward from the GCP report §6.8 and confirmed again here:
   fine. A heredoc gets its indentation mangled by the browser terminal.
 - Prefer stdlib `urllib` over an SDK for a by-hand check — it runs on whatever the image contains,
   and here it meant the whole same-tenant proof needed no deploy at all.
+- **Azure RBAC propagation is ~45–90 seconds.** A validate run immediately after the customer
+  assigns roles can legitimately under-report: it may miss a role that was just granted, or fail a
+  read whose `Reader` has not landed yet. Neither is a defect. Retry before drawing a conclusion —
+  and `tasks/05` must not present a first result as final (§6.1).
 - **Watch for hand-edited base64.** One control run failed with
   `InvalidURL: URL can't contain control characters` because a trailing space was introduced while
   copying the blob into a chat message. That was a transcription fault, not a finding — regenerate
@@ -273,7 +302,24 @@ Carried forward from the GCP report §6.8 and confirmed again here:
 
 ---
 
-## 6. What is still not proven
+## 6. What `tasks/05` should do differently
+
+### 6.1 The panel must not present the first validate as final
+
+`tasks/05`'s Connect-cloud panel will naturally offer *Validate* right after the customer runs the
+role assignments — which is exactly the ~45–90 second window in which ARM has not finished
+propagating them (§2.7). A first result in that window can under-report roles or fail a read, and a
+customer who is shown `invalid` there will go looking for a mistake that does not exist.
+
+The panel should therefore treat a failing first validate as provisional: say plainly that role
+assignments take up to a minute to take effect, offer *Try again* rather than a remediation
+lecture, and only present the fuller "here is what to check" guidance after a retry also fails.
+The same applies to `least_privilege` — a clean result seconds after assignment is not yet evidence
+that no broad role exists.
+
+---
+
+## 7. What is still not proven
 
 - **`observability_read` on Azure has never run live.** Tenant B has no Log Analytics workspace, so
   only `infra_read` was exercised end-to-end. The `Log Analytics Reader` assignment and the
@@ -289,6 +335,6 @@ Carried forward from the GCP report §6.8 and confirmed again here:
   returned `checked: true` against tenant B: `assignments: [('Reader', '…/resourceGroups/
   rg-vyomgrid-probe')]`, `roles held: ['Reader']`. So `Reader`'s `*/read` **does** cover
   `Microsoft.Authorization/roleAssignments/read`, which was the open question.
-- **Write-capable-role detection has never seen a real `Contributor`.** Unit-tested only — though
-  the role-assignment reader underneath it is now proven live, so only that branch's warning text is
-  unexercised.
+- ~~Write-capable-role detection has never seen a real `Contributor`.~~ **Resolved** — see §2.7:
+  `write_capable_roles: ['Contributor']`, the `WRITE ACCESS GRANTED` warning first in the list, and
+  the grant still `active`. Both halves of VD5(d) hold against a real tenant.
