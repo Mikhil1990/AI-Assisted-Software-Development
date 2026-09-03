@@ -120,9 +120,17 @@ In the dashboard, navigate to **Settings → Connected Repositories → Connect 
 
 ### Step 3: Cloud & Observability Connections (By Provider)
 
-VyomGrid operates **two public token issuer anchors**:
-* **AWS & GCP:** Federated against our public OIDC discovery endpoint (`https://app.vyomgrid.com/.well-known/openid-configuration` and `jwks.json`).
-* **Azure:** Federated via Microsoft Entra Enterprise Multi-Tenant Consent.
+VyomGrid operates **two identity anchors** — never a credential you mint for us:
+* **AWS & GCP:** Federated against our public OIDC discovery endpoint (`https://app.vyomgrid.com/.well-known/openid-configuration` and `jwks.json`). Both endpoints are deliberately public and unauthenticated — your cloud's STS fetches them anonymously at each exchange.
+* **Azure:** Federated via a managed identity in our own tenant plus Microsoft Entra multi-tenant consent (ADR 0080). Azure does **not** use the OIDC issuer above.
+
+> **What is live today (2026-09-03).** **AWS and GCP are both built.** AWS is deployed and verified
+> end to end against a real customer account. GCP ships in phase-b/30 `tasks/03` — adapter, template
+> generation and validator — and its section below is generated from the code rather than written by
+> hand. **Azure is specified but not yet built** (`tasks/04`); its section describes the intended
+> shape, not a flow you can complete today. The self-serve *Settings → Cloud Grants* panel is also
+> not built yet (`tasks/05`); both the AWS and GCP flows currently run through the API, as shown
+> below. Nothing here asks you to create a static credential on any cloud, now or later.
 
 ---
 
@@ -143,15 +151,20 @@ variable "vyomgrid_grant_audience" {
 }
 
 # 1. Register VyomGrid OIDC Provider (if not already created)
+#    No thumbprint_list: AWS validates well-known CAs from its own trust store, and a
+#    hard-coded thumbprint is a stale value waiting to break your exchange. Verified against
+#    live STS without one.
 resource "aws_iam_openid_connect_provider" "vyomgrid" {
-  url             = "https://app.vyomgrid.com"
-  client_id_list  = [var.vyomgrid_grant_audience]
-  thumbprint_list = ["9e99a48a9960b14926cc7f3b02e22da2b0ab7280"] # Global DigiCert/Root CA
+  url            = "https://app.vyomgrid.com"
+  client_id_list = [var.vyomgrid_grant_audience]
 }
 
 # 2. Read-Only Trust Role
+#    The trust conditions pin BOTH aud and sub with StringEquals. Never use StringLike and
+#    never wildcard either value: a wildcard on aud would let any other VyomGrid customer's
+#    token assume this role.
 resource "aws_iam_role" "vyomgrid_readonly" {
-  name = "vyomgrid-agent-readonly"
+  name = "VyomGridFederatedReadRole"
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
@@ -173,15 +186,38 @@ resource "aws_iam_role" "vyomgrid_readonly" {
   })
 }
 
-# 3. Attach Read-Only AWS Managed Policies
-resource "aws_iam_role_policy_attachment" "security_audit" {
-  role       = aws_iam_role.vyomgrid_readonly.name
-  policy_arn = "arn:aws:iam::aws:policy/SecurityAudit"
-}
+# 3. Inline least-privilege policy — exactly the actions VyomGrid calls, and nothing else.
+#    NO managed policy is attached. `ReadOnlyAccess`, `ViewOnlyAccess` and `SecurityAudit`
+#    grant data-plane reads across every service in the account; VyomGrid does not ask for
+#    them and its generated template refuses to emit them. Keep only the statements for the
+#    feature scopes you actually ticked when you created the grant.
+resource "aws_iam_role_policy" "vyomgrid_least_privilege" {
+  name = "VyomGridLeastPrivilegeRead"
+  role = aws_iam_role.vyomgrid_readonly.id
 
-resource "aws_iam_role_policy_attachment" "cloudwatch_read" {
-  role       = aws_iam_role.vyomgrid_readonly.name
-  policy_arn = "arn:aws:iam::aws:policy/CloudWatchReadOnlyAccess"
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      # Infrastructure read
+      {
+        Effect   = "Allow"
+        Action   = ["tag:GetResources"]
+        Resource = "*"
+      },
+      # Observability read — omit this block if you did not grant it
+      {
+        Effect   = "Allow"
+        Action   = ["logs:FilterLogEvents", "logs:DescribeLogGroups"]
+        Resource = "*"
+      },
+      # Pipeline read — omit this block if you did not grant it
+      {
+        Effect   = "Allow"
+        Action   = ["codepipeline:ListPipelines", "codepipeline:ListPipelineExecutions"]
+        Resource = "*"
+      },
+    ]
+  })
 }
 
 output "vyomgrid_role_arn" {
@@ -190,83 +226,315 @@ output "vyomgrid_role_arn" {
 }
 ```
 
-##### Option 2: 1-Click CloudFormation Template
-In **Settings → Cloud Grants → Connect AWS**, click **Deploy CloudFormation**. This deploys the identical IAM Role and OIDC provider automatically into your selected AWS account and region.
+##### Option 2: Generated CloudFormation Template (the verified path)
+
+VyomGrid generates the template for you, pre-filled with your grant's own audience and subject. This
+is the flow that has been run end to end against a real AWS account.
+
+```bash
+ORG=<your-org-id>            # from GET /api/me
+PAT=<an org-admin API token> # Settings -> API tokens
+
+# 1. Create the grant. Tick only the scopes you want; each one expands the policy.
+curl -X POST -H "Authorization: Bearer $PAT" -H "Content-Type: application/json" \
+  -d '{"cloud":"aws","feature_scopes":["infra_read"]}' \
+  "https://app.vyomgrid.com/api/orgs/$ORG/cloud-grants"
+# -> status "pending", plus a server-minted opaque `audience` and `external_id`.
+#    These are CSPRNG values, never derived from your org id. They are minted once and
+#    never rotated in place — rotating means creating a new grant.
+
+# 2. Fetch the template rendered from THAT grant.
+curl -H "Authorization: Bearer $PAT" \
+  "https://app.vyomgrid.com/api/orgs/$ORG/cloud-grants/aws/template" \
+  | python3 -c "import json,sys;json.dump(json.load(sys.stdin)['template'],open('vyomgrid-cloud-grant.json','w'),indent=2)"
+```
+
+3. Deploy it in **your own** account: CloudFormation → Create stack → *With new resources* → upload
+   `vyomgrid-cloud-grant.json` → tick **"I acknowledge that AWS CloudFormation might create IAM
+   resources with custom names"** → Create. (CLI: `aws cloudformation deploy --capabilities
+   CAPABILITY_NAMED_IAM`; the named capability is required because the template pins a role name.)
+
+4. Take the stack's **`RoleArn`** output and hand it back, then validate:
+
+```bash
+curl -X PATCH -H "Authorization: Bearer $PAT" -H "Content-Type: application/json" \
+  -d '{"aws_role_arn":"arn:aws:iam::<account>:role/VyomGridFederatedReadRole"}' \
+  "https://app.vyomgrid.com/api/orgs/$ORG/cloud-grants/aws"
+
+curl -X POST -H "Authorization: Bearer $PAT" \
+  "https://app.vyomgrid.com/api/orgs/$ORG/cloud-grants/aws/validate"
+```
+
+The grant stays **`pending`** until validate passes, and **only** validate can set `active` — pasting
+a role ARN is a claim, not an activation. A one-click panel for all of this is planned; the API is
+the path today.
+
+##### Reading the validate result (this surprises people)
+
+A passing validate looks like this:
+
+```
+"status": "active"
+exchange                          ok=true        credential expires in 3599s
+read:infra_read                   ok=true        tag:GetResources returned N resource(s)
+trust_policy_bound_to_this_grant  checked=false  AccessDenied on iam:GetRole
+least_privilege                   checked=false  AccessDenied on iam:ListAttachedRolePolicies
+```
+
+**Those two `checked=false` rows are the correct result, not a fault.** Verifying them needs
+`iam:GetRole` and `iam:ListAttachedRolePolicies`, which the grant deliberately does not carry — so a
+properly scoped role genuinely cannot inspect itself. VyomGrid reports that it could not check,
+with the reason, rather than inventing a verdict or asking you for IAM read access to make its own
+validator pass.
+
+The inversion is worth remembering for a security review: **if those rows come back `checked=true`,
+the role has more permission than VyomGrid asks for.**
+
+If over-privilege *is* detectable, it is reported as a **warning and the grant still activates** —
+your IAM is the authority on what you choose to grant, not ours.
 
 ---
 
 #### Variation B: Google Cloud Platform (GCP)
 
-##### Option 1: Terraform / OpenTofu (Recommended)
+> **Built and live (2026-09-03).** The GCP adapter, template generation and validator ship in
+> phase-b/30 `tasks/03`. Everything below is **generated by
+> `agent_core/cloud_credentials.py::render_gcp_grant_template`** — it is not hand-written prose,
+> so it cannot drift from what the product actually emits. Fetch your own copy, with your grant's
+> real audience filled in, from
+> `GET /api/orgs/{org_id}/cloud-grants/gcp/template`.
+
+**`roles/viewer` is rejected**, exactly as `ReadOnlyAccess` is on AWS: it grants data-plane reads
+across every service in the project, which is far more than anything VyomGrid calls. The closed
+role list is:
+
+| Feature scope | Roles granted | APIs enabled | What actually reads |
+|---|---|---|---|
+| **Infrastructure read** | `roles/cloudasset.viewer` | `cloudasset.googleapis.com` | Cloud Asset `list_assets` |
+| **Observability read** | `roles/errorreporting.viewer`, `roles/logging.viewer` | `clouderrorreporting.googleapis.com`, `logging.googleapis.com` | Error Reporting `list_events`, Cloud Logging reads |
+
+There is deliberately **no GCP pipeline scope** — GitHub Actions and Azure Pipelines are not on a
+cloud IAM plane at all, so neither can be part of a cloud grant. A customer who wants only
+infrastructure drift never grants observability visibility, and vice versa: tick one scope and the
+other's role and API enablement do not appear in your script at all.
+
+Two properties the generated artifact holds, and which are worth checking before you run it:
+
+- **The provider is pinned to your grant alone.** `--allowed-audiences` carries exactly one opaque,
+  server-minted audience, and the attribute condition pins **both** `assertion.aud` **and**
+  `assertion.sub` with equality — never a prefix match, never a wildcard. A wildcard on either
+  would let another org federate into your project.
+- **Impersonation admits one subject, not the pool.** The `roles/iam.workloadIdentityUser` binding
+  names a single `principal://…/subject/org:<your org id>`. It is never
+  `principalSet://…/*`, which would admit every identity in the workload identity pool.
+
+##### Option 1: `gcloud` CLI script
+
+Run in Cloud Shell, signed in to the project you want to connect. Billing must be linked —
+`gcloud services enable` fails without it.
+
+```bash
+# VyomGrid federated read access — run in the GCP project you want to connect.
+# Scopes granted: infra_read, observability_read. No key is minted and nothing leaves this project:
+# VyomGrid presents a signed assertion from https://app.vyomgrid.com and receives a token valid
+# for at most one hour. Revoke at any time by deleting the pool and the account.
+
+PROJECT_ID="<your project id>"
+POOL_ID="vyomgrid"
+PROVIDER_ID="vyomgrid-oidc"
+SA_ID="vyomgrid-federated-read"
+SA_EMAIL="${SA_ID}@${PROJECT_ID}.iam.gserviceaccount.com"
+
+# 1. Enable the APIs the granted scopes read from.
+gcloud services enable cloudasset.googleapis.com --project="$PROJECT_ID"
+gcloud services enable clouderrorreporting.googleapis.com --project="$PROJECT_ID"
+gcloud services enable logging.googleapis.com --project="$PROJECT_ID"
+
+# 2. A Workload Identity Pool and an OIDC provider trusting VyomGrid's issuer.
+#    --allowed-audiences and --attribute-condition together pin this ONE grant.
+gcloud iam workload-identity-pools create "$POOL_ID" \
+  --project="$PROJECT_ID" --location="global" \
+  --display-name="VyomGrid"
+
+gcloud iam workload-identity-pools providers create-oidc "$PROVIDER_ID" \
+  --project="$PROJECT_ID" --location="global" \
+  --workload-identity-pool="$POOL_ID" \
+  --display-name="VyomGrid" \
+  --issuer-uri="https://app.vyomgrid.com" \
+  --allowed-audiences="<your grant's audience>" \
+  --attribute-mapping="google.subject=assertion.sub" \
+  --attribute-condition="assertion.aud == '<your grant's audience>' && assertion.sub == 'org:<your org id>'"
+
+# 3. A read-only service account carrying ONLY the roles for the granted scopes.
+gcloud iam service-accounts create "$SA_ID" \
+  --project="$PROJECT_ID" \
+  --display-name="VyomGrid federated read"
+
+gcloud projects add-iam-policy-binding "$PROJECT_ID" \
+  --member="serviceAccount:$SA_EMAIL" \
+  --role="roles/cloudasset.viewer"
+gcloud projects add-iam-policy-binding "$PROJECT_ID" \
+  --member="serviceAccount:$SA_EMAIL" \
+  --role="roles/errorreporting.viewer"
+gcloud projects add-iam-policy-binding "$PROJECT_ID" \
+  --member="serviceAccount:$SA_EMAIL" \
+  --role="roles/logging.viewer"
+
+# 4. Let ONLY this grant's principal impersonate that account. The member below
+#    names one single subject — never a wildcard binding over the whole identity
+#    pool, which would admit every identity in it.
+PROJECT_NUMBER="$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')"
+gcloud iam service-accounts add-iam-policy-binding "$SA_EMAIL" \
+  --project="$PROJECT_ID" \
+  --role="roles/iam.workloadIdentityUser" \
+  --member="principal://iam.googleapis.com/projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/$POOL_ID/subject/org:<your org id>"
+
+# 5. Paste these two values back into VyomGrid Settings to finish connecting.
+echo "Workload Identity provider: projects/$PROJECT_NUMBER/locations/global/workloadIdentityPools/$POOL_ID/providers/$PROVIDER_ID"
+echo "Service account:            $SA_EMAIL"
+```
+
+##### Option 2: Terraform / OpenTofu
+
+Equivalent to the script above — run one or the other, not both.
+
 ```hcl
-variable "gcp_project_id" {
-  type = string
+# VyomGrid federated read access — scopes granted: infra_read, observability_read.
+# Equivalent to the gcloud sequence. Nothing here mints or stores a key.
+
+variable "project_id" {
+  type    = string
+  default = "<your project id>"
 }
 
-variable "vyomgrid_org_id" {
-  type = string
+resource "google_project_service" "vyomgrid_cloudasset" {
+  project            = var.project_id
+  service            = "cloudasset.googleapis.com"
+  disable_on_destroy = false
 }
 
-variable "vyomgrid_grant_audience" {
-  type = string
+resource "google_project_service" "vyomgrid_clouderrorreporting" {
+  project            = var.project_id
+  service            = "clouderrorreporting.googleapis.com"
+  disable_on_destroy = false
 }
 
-# 1. Workload Identity Pool & Provider
-resource "google_iam_workload_identity_pool" "vyomgrid_pool" {
-  workload_identity_pool_id = "vyomgrid-pool"
-  display_name              = "VyomGrid SDLC Federation Pool"
+resource "google_project_service" "vyomgrid_logging" {
+  project            = var.project_id
+  service            = "logging.googleapis.com"
+  disable_on_destroy = false
 }
 
-resource "google_iam_workload_identity_pool_provider" "vyomgrid_provider" {
-  workload_identity_pool_id          = google_iam_workload_identity_pool.vyomgrid_pool.workload_identity_pool_id
-  workload_identity_pool_provider_id = "vyomgrid-oidc-provider"
-  issuer_uri                         = "https://app.vyomgrid.com"
-  allowed_audiences                  = [var.vyomgrid_grant_audience]
+resource "google_iam_workload_identity_pool" "vyomgrid" {
+  project                   = var.project_id
+  workload_identity_pool_id = "vyomgrid"
+  display_name              = "VyomGrid"
+}
+
+resource "google_iam_workload_identity_pool_provider" "vyomgrid" {
+  project                            = var.project_id
+  workload_identity_pool_id          = google_iam_workload_identity_pool.vyomgrid.workload_identity_pool_id
+  workload_identity_pool_provider_id = "vyomgrid-oidc"
+  display_name                       = "VyomGrid"
+
+  # Both claims, both equality — this ONE grant, never a wildcard.
+  attribute_condition = "assertion.aud == '<your grant's audience>' && assertion.sub == 'org:<your org id>'"
   attribute_mapping = {
     "google.subject" = "assertion.sub"
   }
+
+  oidc {
+    issuer_uri        = "https://app.vyomgrid.com"
+    allowed_audiences = ["<your grant's audience>"]
+  }
 }
 
-# 2. Dedicated Read-Only Service Account
-resource "google_service_account" "vyomgrid_sa" {
-  account_id   = "vyomgrid-readonly"
-  display_name = "VyomGrid Read-Only Observer"
+resource "google_service_account" "vyomgrid" {
+  project      = var.project_id
+  account_id   = "vyomgrid-federated-read"
+  display_name = "VyomGrid federated read"
 }
 
-resource "google_project_iam_member" "sa_viewer" {
-  project = var.gcp_project_id
-  role    = "roles/viewer"
-  member  = "serviceAccount:${google_service_account.vyomgrid_sa.email}"
+resource "google_project_iam_member" "vyomgrid_cloudasset_viewer" {
+  project = var.project_id
+  role    = "roles/cloudasset.viewer"
+  member  = "serviceAccount:${google_service_account.vyomgrid.email}"
 }
 
-resource "google_project_iam_member" "sa_error_viewer" {
-  project = var.gcp_project_id
-  role    = "roles/clouderrorreporting.viewer"
-  member  = "serviceAccount:${google_service_account.vyomgrid_sa.email}"
+resource "google_project_iam_member" "vyomgrid_errorreporting_viewer" {
+  project = var.project_id
+  role    = "roles/errorreporting.viewer"
+  member  = "serviceAccount:${google_service_account.vyomgrid.email}"
 }
 
-# 3. Allow Federated Token to Impersonate the Service Account
-resource "google_service_account_iam_member" "workload_identity_user" {
-  service_account_id = google_service_account.vyomgrid_sa.name
+resource "google_project_iam_member" "vyomgrid_logging_viewer" {
+  project = var.project_id
+  role    = "roles/logging.viewer"
+  member  = "serviceAccount:${google_service_account.vyomgrid.email}"
+}
+
+# One single subject. A wildcard binding over the pool would admit every identity in it.
+resource "google_service_account_iam_member" "vyomgrid_impersonation" {
+  service_account_id = google_service_account.vyomgrid.name
   role               = "roles/iam.workloadIdentityUser"
-  member             = "principal://iam.googleapis.com/${google_iam_workload_identity_pool.vyomgrid_pool.name}/subject/org:${var.vyomgrid_org_id}"
+  member             = "principal://iam.googleapis.com/${google_iam_workload_identity_pool.vyomgrid.name}/subject/org:<your org id>"
 }
 
 output "workload_identity_provider" {
-  value = google_iam_workload_identity_pool_provider.vyomgrid_provider.name
+  value = google_iam_workload_identity_pool_provider.vyomgrid.name
 }
 
 output "service_account_email" {
-  value = google_service_account.vyomgrid_sa.email
+  value = google_service_account.vyomgrid.email
 }
 ```
 
-##### Option 2: `gcloud` CLI Script
-Copy and run the 5-line script provided directly in the **Connect GCP** modal inside the web dashboard.
+##### Finishing the connection
+
+The script prints a **Workload Identity provider resource name** and a **service-account email**.
+Both go back onto the grant:
+
+```bash
+curl -X PATCH -H "Authorization: Bearer $VYOMGRID_PAT" -H "Content-Type: application/json" \
+  -d '{"gcp_workload_identity_provider":"projects/.../providers/vyomgrid-oidc",
+       "gcp_service_account_email":"vyomgrid-federated-read@<project>.iam.gserviceaccount.com"}' \
+  https://app.vyomgrid.com/api/orgs/<org_id>/cloud-grants/gcp
+```
+
+Then validate. A grant reaches `active` **only** through a passing validate — never by being
+created, and never on a schedule:
+
+```bash
+curl -X POST -H "Authorization: Bearer $VYOMGRID_PAT" \
+  https://app.vyomgrid.com/api/orgs/<org_id>/cloud-grants/gcp/validate
+```
+
+##### Reading the validate result
+
+The same rule as AWS applies, and it surprises people: **`checked: false` on the
+`provider_bound_to_this_grant` and `least_privilege` rows is the correct, expected outcome.** Both
+need permissions the closed role list deliberately does not grant, so on a genuine least-privilege
+grant they report "not verifiable from here" with the reason. `checked: true` on `least_privilege`
+means the service account holds *more* than it needs — and if it holds `roles/viewer`,
+`roles/editor` or `roles/owner`, you get a warning and **the grant still activates**. Your IAM is
+the authority on what you choose to grant, not ours.
+
+##### Revoking
+
+Delete the Workload Identity Pool provider and the service account in your own project. **Deleting
+the grant in VyomGrid revokes nothing** — it only forgets our record of it. The trust lives in your
+project and only you can remove it, which is the property this whole design exists to deliver.
 
 ---
 
 #### Variation C: Microsoft Azure
+
+> **Not built yet**, and the architecture below is the *amended* one (ADR 0080): VyomGrid
+> authenticates with a **user-assigned managed identity in its own tenant**, not with the public OIDC
+> issuer used for AWS and GCP, and never with a client secret. One consequence is visible to you:
+> an Entra federated identity credential carries **no per-customer claim** — its issuer, subject and
+> audience are all fixed — so Azure isolation is your tenant boundary, your Global Admin's consent,
+> and the role assignments you make, rather than a per-grant audience.
 
 * **Architecture:** Multi-Tenant Microsoft Entra Enterprise Application (Service Principal).
 * **Setup:**
@@ -364,14 +632,29 @@ Ensure you have the following installed on your workstation:
 
 ### 3.2 Cloud Configuration Variations in Local Mode
 
-When running onboarding and agents in Local Mode, the runtime automatically leverages your ambient developer credentials:
+When running onboarding and agents in Local Mode, the runtime uses your ambient developer
+credentials or your own secret store. These are the variable names the runtime actually reads — note
+the `AGENT_` prefix, which keeps them from colliding with the cloud CLIs' own variables:
 
-| Cloud / Backend | Ambient Credential Used | Optional Config Parameter |
+| Cloud / Backend | Ambient Credential Used | Variables the runtime reads |
 |---|---|---|
-| **AWS** | `AWS_PROFILE` or `~/.aws/credentials` | `export AWS_REGION="us-east-1"`<br>`export AWS_SECRETS_MANAGER_ARN="..."` |
-| **GCP** | `gcloud auth application-default login` | `export GCP_PROJECT_ID="my-gcp-project"`<br>`export GCP_SECRET_MANAGER_PROJECT="..."` |
-| **Azure** | `az login` (Azure CLI token) | `export AZURE_TENANT_ID="..."`<br>`export AZURE_KEY_VAULT_URI="..."` |
-| **Supabase** | Scoped read-only log credentials | `export SUPABASE_DB_URL="postgres://..."`<br>`export SUPABASE_ERROR_TABLE="logs.error_events"` |
+| **AWS** | your own keys or a secret store | `AGENT_AWS_REGION`, `AGENT_AWS_ACCESS_KEY_ID`, `AGENT_AWS_SECRET_ACCESS_KEY`, `AGENT_AWS_SESSION_TOKEN` (optional) |
+| **GCP** | `gcloud auth application-default login` (ambient ADC) | `AGENT_GCP_PROJECT_ID` |
+| **Azure** | `az login`, or a client secret in your store | `AGENT_AZURE_TENANT_ID`, `AGENT_AZURE_CLIENT_ID`, `AGENT_AZURE_CLIENT_SECRET` |
+| **Supabase** | Scoped read-only log credentials | `SUPABASE_DB_URL`, `SUPABASE_ERROR_TABLE` |
+
+Each value may equally live in the secret store bound to your org (`secrets_manager_arn` /
+`secret_manager_project` / `key_vault_uri`) under the matching name — `aws-region`,
+`aws-access-key-id`, and so on. The environment variable is checked first.
+
+> **A cloud grant and Local Mode are independent choices.** Connecting a repository in Local Mode
+> decides where *your source code* is cloned and indexed. A cloud grant decides *whose cloud control
+> plane* we may read. You can run entirely in Local Mode and still hold a federated cloud grant, and
+> that combination is supported — they are not the same switch.
+>
+> If a cloud read fails with *"No AWS read credentials could be resolved"*, the message names **both**
+> ways to fix it: connect a cloud grant, **or** set the variables above. Which one you want depends
+> on which of the two axes above you meant to configure.
 
 ### 3.3 Preflight Health Check
 Run the diagnostic command inside your repository root:
@@ -501,11 +784,22 @@ Query CloudTrail for all calls assumed by the role:
 ```sql
 SELECT eventTime, eventName, userIdentity.arn, responseElements
 FROM cloudtrail_logs
-WHERE userIdentity.sessionContext.sessionIssuer.userName = 'vyomgrid-agent-readonly'
+WHERE userIdentity.sessionContext.sessionIssuer.userName = 'VyomGridFederatedReadRole'
 ORDER BY eventTime DESC;
 ```
-*Expected events:* `Describe*`, `Get*`, `List*`, `sts:AssumeRoleWithWebIdentity`.  
+*Expected events:* `sts:AssumeRoleWithWebIdentity`, then only the calls the scopes you granted allow
+— `tag:GetResources`, `logs:FilterLogEvents` / `logs:DescribeLogGroups`,
+`codepipeline:ListPipelines` / `codepipeline:ListPipelineExecutions`.
 *Alert condition:* Any `Create*`, `Delete*`, `Put*`, or `Update*` event (strictly 0 occurrences).
+
+Every call is attributable to us, not to one of your principals. The caller identity is
+`arn:aws:sts::<account>:assumed-role/VyomGridFederatedReadRole/vyomgrid-<first 24 chars of your
+grant's external_id>` — the session name is qualified by your grant's own opaque external id, so you
+can tell which grant a call ran under.
+
+You will also see `AccessDenied` entries for `iam:GetRole` and `iam:ListAttachedRolePolicies`
+whenever a grant is validated. Those are **expected**: the validator tries to confirm its own
+least-privilege claim and is correctly refused. See *Reading the validate result* above.
 
 ### GCP Cloud Audit Logs
 In GCP Logs Explorer:
@@ -530,10 +824,26 @@ All logged operations match authorization action `Microsoft.Resources/subscripti
 * **In Hosted Mode:** Code is cloned into an ephemeral, memory-limited sandbox solely during an active run and is discarded immediately after analysis.
 
 ### What permissions does each Cloud Grant require?
-Cloud Grants are strictly **read-only**:
-* **AWS:** `SecurityAudit`, `CloudWatchReadOnlyAccess`, and read-only pipeline inspection.
-* **GCP:** `roles/viewer` (or scoped `roles/run.viewer`), `roles/clouderrorreporting.viewer`.
-* **Azure:** `Reader` or `Log Analytics Reader`.
+Cloud Grants are strictly **read-only**, and the action list is **closed** — it is derived from the
+exact API calls in the shipped code, not from a convenient managed policy. Each feature scope you
+tick adds only its own row:
+
+| Feature scope | AWS (built) | GCP (built) | Azure (planned) |
+|---|---|---|---|
+| Infrastructure read | `tag:GetResources` | `roles/cloudasset.viewer` | `Reader` on the resource group |
+| Observability read | `logs:FilterLogEvents`, `logs:DescribeLogGroups` | `roles/errorreporting.viewer`, `roles/logging.viewer` | `Log Analytics Reader` on the workspace |
+| Pipeline read | `codepipeline:ListPipelines`, `codepipeline:ListPipelineExecutions` | — | — |
+
+**Broad managed read-all policies are rejected, not merely discouraged** — `ReadOnlyAccess`,
+`ViewOnlyAccess`, `SecurityAudit` and `roles/viewer` all grant data-plane reads across every service
+in the account, which is far more than anything VyomGrid calls. The generated AWS template attaches
+no managed policy at all and uses an inline statement instead, so one cannot arrive by accident; the
+generated GCP script binds only the roles in this table's GCP column, and never `roles/viewer`.
+
+The pipeline row being AWS-only is deliberate, not an omission: Azure Pipelines authenticates with an
+ADO personal access token and GitHub Actions with a GitHub App token, so neither sits on a cloud IAM
+plane and neither can be part of a cloud grant. Granting infrastructure visibility never grants CI
+visibility.
 
 No policy grants permissions to create, update, or delete cloud infrastructure, or to access storage bucket contents.
 
@@ -545,8 +855,14 @@ VyomGrid enforces a strict separation between application data and observability
 
 ### How do we revoke access? (Emergency Offboarding)
 Because all access is federated without stored passwords, revocation takes effect immediately upon action in your own console:
-* **AWS:** Delete the IAM Role or OIDC Identity Provider in your AWS IAM console.
+* **AWS:** Delete the CloudFormation stack (or the IAM Role and OIDC Identity Provider directly).
 * **GCP:** Delete the Workload Identity Pool or remove the impersonation binding from the Service Account.
 * **Azure:** Delete the VyomGrid Enterprise Application in your Microsoft Entra ID directory.
 * **Supabase:** Delete the webhook endpoint or revoke the `vyomgrid_observer` database role.
 * **Git:** Revoke the GitHub App installation or delete the Personal Access Token.
+
+**Deleting the grant inside VyomGrid is not revocation.** `DELETE /api/orgs/{org_id}/cloud-grants/{cloud}`
+removes *our* record of the trust — it cannot reach into your account, and the trust relationship you
+created stays live until you delete it there. The API response says as much, and names the one action
+still yours. Revoke on your side first if that is what you mean to do; it takes effect immediately
+and needs nothing from us.

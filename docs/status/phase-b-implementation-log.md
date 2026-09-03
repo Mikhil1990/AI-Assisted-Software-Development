@@ -3956,6 +3956,56 @@ are admin-only).
 `tasks/05` still owns the remaining `map/` and docs rows; only rows this task actually changed were
 touched.
 
+**`docs/help/onboarding.md` reconciled to what shipped** (customer-facing, and it was written
+speculatively before the build, so it contradicted the implementation in ways that mattered):
+
+- **It told customers to attach `SecurityAudit` and `CloudWatchReadOnlyAccess`** in its Terraform
+  module — the exact broad managed read-all pattern ADR 0078 §5 rejects and that the generated
+  template refuses to emit. Replaced with an inline least-privilege policy carrying the closed action
+  list per scope, and an explicit note that no managed policy is attached. This is Review Note 6
+  arriving through the docs rather than the code: every test could pass and the unit would still have
+  failed its purpose if customers followed the help page.
+- Removed the hard-coded OIDC `thumbprint_list` (AWS uses its own trust store; verified against live
+  STS without one), corrected the role name to `VyomGridFederatedReadRole`, and replaced the
+  fictional "click Deploy CloudFormation" panel with the API flow that was actually run.
+- Added *Reading the validate result*, explaining that `checked=false` on the two IAM rows is the
+  correct outcome and that `checked=true` means the role is **over**-privileged.
+- Corrected the Local Mode env-var table — it named `AWS_REGION` / `GCP_PROJECT_ID` / `AZURE_TENANT_ID`;
+  the runtime reads `AGENT_`-prefixed names. Added Review Note 10 in customer language: a cloud grant
+  and Local Mode are independent axes.
+- Corrected the FAQ permission list to the closed per-scope table, marked GCP and Azure sections
+  **not built** (and updated Azure's to ADR 0080's shape), fixed the CloudTrail role name and
+  documented the assumed-role session identity, and stated plainly that deleting the grant in
+  VyomGrid **revokes nothing** in the customer's account (VD7).
+
+**A new internal field record was written from this session** —
+[`docs/help/aws-cloud-connect-field-record.md`](../help/aws-cloud-connect-field-record.md). It is
+**not** customer-facing (`onboarding.md` is); it captures the connection as it was actually
+performed — the six phases and their four place-changes, the verbatim commands and STS output, and
+**thirteen findings** written as *what happened → what the UI must do*, as the evidence base for
+`tasks/05`'s **Connect cloud** panel. Three of the findings are behaviour defects found by using the
+feature rather than UI polish, and are recorded here so they are not lost in a help file:
+
+- **`validate` persists *our own* failures onto the customer's grant as `invalid`.** The first live
+  validate returned `invalid — "exchange: boto3 isn't installed"` when the customer's trust was
+  perfect and only the hosted image was wrong. A missing SDK, an unreachable STS endpoint or an
+  unhandled exception on our side must not write `invalid`; it tells the customer to re-check work
+  that was correct. **Open — needs a decision on whether a distinct non-`invalid` state is warranted.**
+- **The region is never asked for and silently defaults to `us-east-1`**
+  (`AGENT_AWS_REGION` → the org's `aws_region` runtime config → the literal). IAM is global so the
+  trust works anywhere, but the validation read and every subsequent agent read are regional: an org
+  running entirely in `eu-west-1` gets a correct grant validated against an empty region.
+- **`role_name` and the stack name are fixed**, so a second grant into the **same AWS account** — a
+  different org, or the same org reconnecting — fails with `VyomGridFederatedReadRole already exists`
+  and CloudFormation rolls the stack back. Given [ADR 0067](../decisions/0067-each-team-is-its-own-org-there-are-no-sub-orgs.md),
+  two teams sharing an AWS account is at least as likely as two sharing a monorepo. **Deciding
+  whether the role and stack names carry a per-grant suffix is cheapest before the first external
+  customer and near-impossible after — it should be settled before `tasks/05` ships.**
+
+The record also carries the operational finding that an App Service SSH shell does not inherit the
+application settings (only PID 1 has them, so `/proc/1/environ` must be loaded before importing),
+and that the org-admin PAT used to create the production grant **should be rotated**.
+
 #### Not verified, and why
 
 - **Everything named in this entry is now verified, including in production.** Nothing on
