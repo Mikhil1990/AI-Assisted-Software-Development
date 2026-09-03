@@ -239,6 +239,14 @@ as the adapter. `azure-identity` resolves to **1.25.3**, and `ClientAssertionCre
 client_id, func)` was confirmed present at that version before the adapter was written — the
 `google-auth`-floor trap `tasks/03` hit was checked for and is absent here.
 
+**One nuance, so the next reader does not over-learn the lesson.** `azure-identity` is present in
+the image *either way*, because the `monitoring` extra depends on `azure-monitor-opentelemetry`
+which pulls it transitively — so the adapter's own import would have resolved without this change.
+What is genuinely absent without the extras is `azure.mgmt.resource` (the `ResourceManagementClient`
+in `azure_resource_query.py`) and `azure.monitor.query` (the validator's `observability_read`
+probe). The `infra_read` probe needs neither — it is stdlib `urllib` against ARM. So this was a
+narrower gap than the `boto3` one, not an absent one.
+
 ### 3.5 The infra probe passed the wrapper, not the credential — **found by the first hosted run**
 
 `_azure_probe_infra_read` handed the `CloudCredential` **wrapper** to `_azure_arm_get`, which needs
@@ -254,8 +262,6 @@ its client the *inner* credential, plus that a half-configured grant raises a le
 
 **Carry this forward:** an injectable seam that *every* test injects is untested. The same shape
 exists in the AWS and GCP validators (`_AWS_PROBES`, `_GCP_PROBES`) and in their client factories.
-
----
 
 ---
 
@@ -295,6 +301,12 @@ Carried forward from the GCP report §6.8 and confirmed again here:
   assigns roles can legitimately under-report: it may miss a role that was just granted, or fail a
   read whose `Reader` has not landed yet. Neither is a defect. Retry before drawing a conclusion —
   and `tasks/05` must not present a first result as final (§6.1).
+- **A bearer PAT is CSRF-exempt by construction** (`_check_csrf` returns early unless
+  `auth_source == "cookie"`), so every grant route can be driven with `curl` and an
+  `Authorization: Bearer` header — no `x-csrf-token` needed. Only cookie-authenticated browser
+  requests are checked.
+- **Finding the org id:** `GET /api/me` returns `org_id` plus every org the caller belongs to.
+  `GET /api/orgs` lists them. Neither needs anything but the PAT.
 - **Watch for hand-edited base64.** One control run failed with
   `InvalidURL: URL can't contain control characters` because a trailing space was introduced while
   copying the blob into a chat message. That was a transcription fault, not a finding — regenerate
@@ -317,13 +329,74 @@ lecture, and only present the fuller "here is what to check" guidance after a re
 The same applies to `least_privilege` — a clean result seconds after assignment is not yet evidence
 that no broad role exists.
 
+### 6.2 Azure has no browser step at all — the panel cannot borrow the AWS/GCP shape
+
+AWS hands the admin a file to upload into CloudFormation; GCP hands them a script. Azure was
+*specified* to hand them a consent link, and that link does not work (§3.1). So the Azure panel's
+step 1 is a **shell block the admin runs**, and there is no "click here to authorize" affordance to
+offer. Do not reintroduce one: it would require declaring a Graph permission we never use, which the
+customer sees in their own consent prompt.
+
+The panel should say plainly what the CLI block does — *provisions the application in your tenant;
+grants access to nothing on its own* — because "run this shell command to give a vendor access"
+reads as more alarming than it is, and the reassurance is real rather than a placation: step 1
+genuinely grants nothing.
+
+### 6.3 Ask for tenant, subscription and resource group BEFORE rendering the artifact
+
+`render_azure_grant_template` falls back to `YOUR_SUBSCRIPTION_ID` / `YOUR_RESOURCE_GROUP` /
+`YOUR_LOG_ANALYTICS_WORKSPACE_NAME` placeholders when the grant does not carry them yet. A panel
+that renders the block first and asks for the values afterwards hands the admin a script they must
+hand-edit in three places — and the `--scope` string is exactly where a typo becomes a silent
+over-grant or a confusing 403.
+
+This is the Azure form of the paste-back handshake the GCP report calls the core UX problem, and
+Azure has it **worse**: three values instead of GCP's two, and they are needed *before* the artifact
+is useful rather than after. Collect them first; render a copy-paste-ready block second.
+
+### 6.4 There is no minted value to paste back — say so
+
+On AWS and GCP the panel shows a server-minted audience/external id and the customer's trust pins
+it. On Azure there is none (VD6a): `audience` and `external_id` are `NULL`, and nothing in the
+artifact carries one. A panel that shows an empty "audience" field, or reuses the AWS/GCP component
+that expects one, will look broken. It should instead state what *does* isolate them — their tenant
+boundary, their admin's authorization, and their own role assignments — because that is a real
+answer to "what stops another customer reading my cloud?", and the honest one.
+
+### 6.5 Render `checked: false` as its own state, never as a failure or a pass
+
+Both live validate responses carried checks with `ok: null, checked: false` — the GCP one for a
+provider read the grant deliberately cannot perform. That is neither a pass nor a failure; it is
+"not verifiable from here, and no role was widened to make it verifiable" (ADR 0078 §5). Two amber
+"unknown" rows in an otherwise green list is the correct rendering. Collapsing them into green
+overstates what was checked; colouring them red sends admins to fix a non-problem.
+
+### 6.6 The write-capable warning needs to survive its own good news
+
+VD5(d) means a grant carrying `Contributor` comes back **`active`** — the happy path — with the
+warning riding alongside it. A panel that shows a green "Connected ✓" and files warnings into a
+collapsed section will bury the one message that matters most, on the one grant where the
+read-and-propose guarantee (ADR 0057) is actually void. The validator already ranks it first in
+`warnings` and repeats it in a dedicated `write_capable_roles` field precisely so the UI can find it
+without parsing prose — use that field.
+
 ---
 
 ## 7. What is still not proven
 
+**Two things, and only two.**
+
 - **`observability_read` on Azure has never run live.** Tenant B has no Log Analytics workspace, so
   only `infra_read` was exercised end-to-end. The `Log Analytics Reader` assignment and the
-  `query_workspace` probe are unit-tested against stubs only.
+  `query_workspace` probe are unit-tested against stubs only. Note the probe *is* now covered by a
+  default-probe test (§3.5), so what is unproven is the live Azure Monitor call, not the wiring.
+- **The Postgres backend is unexercised for migration `0032`.** Everything here ran against SQLite.
+  `db_postgres.upsert_org_cloud_grant` was widened in the same shape as the SQLite one and is
+  covered by the same route tests, but no Postgres deployment has applied `0032`.
+
+Everything below was open earlier in the day and is now closed; kept struck through rather than
+deleted, so a later reader can see what was proven and when.
+
 - ~~The hosted `POST …/cloud-grants/azure/validate` route has not run in production.~~
   **Resolved the same day** — it ran against the real tenant-B grant and returned `active` with all
   four checks passing. It also found a genuine defect on its first run: the infra probe passed the
