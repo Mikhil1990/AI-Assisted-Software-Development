@@ -1,5 +1,13 @@
 # GCP cloud connector — field report, 2026-09-03
 
+> **Superseded as a to-do list, 2026-09-03.** `tasks/05` is built and unit R12 is closed, so the
+> UI recommendations below are a *record of what was asked for*, not an outstanding worklist —
+> some shipped, some were deliberately not built, and some turned out to be backend gaps. For
+> what the panel does today, what the API actually returns, and what to improve next, read
+> **[connector-experience-playbook.md](connector-experience-playbook.md)** first. The evidence
+> below is still the source of truth for *why* each recommendation exists.
+
+
 **What this is.** A record of the *first end-to-end run* of the GCP customer-cloud-grant flow
 (unit R12, spec [phase-b/30](../constitution/specs/phase-b/30-customer-granted-cloud-access/spec-plan.md)
 `tasks/03`), against a real, newly created GCP project. It captures every step that was actually

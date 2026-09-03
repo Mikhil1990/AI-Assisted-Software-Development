@@ -1,5 +1,13 @@
 # AWS cloud connect — field record of the first real connection
 
+> **Superseded as a to-do list, 2026-09-03.** `tasks/05` is built and unit R12 is closed, so the
+> UI recommendations below are a *record of what was asked for*, not an outstanding worklist —
+> some shipped, some were deliberately not built, and some turned out to be backend gaps. For
+> what the panel does today, what the API actually returns, and what to improve next, read
+> **[connector-experience-playbook.md](connector-experience-playbook.md)** first. The evidence
+> below is still the source of truth for *why* each recommendation exists.
+
+
 **Status:** internal working document, written 2026-09-03 immediately after the first
 end-to-end AWS federated grant was created, deployed, validated and activated against a
 real AWS account. **This is not customer-facing** — [onboarding.md](onboarding.md) is the

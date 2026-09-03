@@ -307,6 +307,7 @@ diligence, is what raises quality.
 | How anything signs in | [ADR 0032](docs/decisions/0032-all-surfaces-authenticate-through-the-hosted-app.md) — through the hosted web app, always |
 | What each persona sees | Every user in an org sees the same four-location shell ([ADR 0018](docs/decisions/0018-phase-d-four-location-nav-supersedes-dashboard-spec.md), [phase-d/04](docs/constitution/specs/phase-d/04-workspace-shell-and-navigation/spec-plan.md)) |
 | How a customer onboards (repo, cloud, local mode) | [docs/help/onboarding.md](docs/help/onboarding.md) |
+| **How to improve the cloud-connector experience** (what the panel does, what the API returns, what to build next) | [docs/help/connector-experience-playbook.md](docs/help/connector-experience-playbook.md) — the forward-looking brief; the three `docs/help/*field*.md` records are the dated evidence behind it |
 | The long-term ~20-agent catalog | [docs/vision/components/](docs/vision/components/README.md) |
 | The persona-owned document layer, long-term | [docs/vision/spec-ontology.md](docs/vision/spec-ontology.md) |
 

@@ -4870,3 +4870,24 @@ outstanding. What is left is not this unit:
   self-contained `/tech-change` session in the `deployment` stream.
 - **phase-b/19 `tasks/03`** (unit R1) is still the other open `deployment` item — a live cloud deploy
   of the webhook receiver plus a signed-webhook `200`. Unaffected by this work.
+
+### Addendum, same session — the connector-experience playbook
+
+The session's learnings were consolidated into a new
+[docs/help/connector-experience-playbook.md](../help/connector-experience-playbook.md): the
+forward-looking brief for anyone improving the connector UX in the web app — the built state
+machine, the API contract with its traps, the permanent per-cloud asymmetries, a re-ranked list of
+what to build next, the seven open decisions, and twelve traps a redesign hits by default. The three
+field records now carry a banner pointing at it, so their "what `tasks/05` should do" sections are
+not re-implemented as an outstanding worklist. One row added to CLAUDE.md §6.
+
+Writing it surfaced **one finding worth more than the rest, and it is a backend gap, not UI**:
+`set_org_cloud_grant_validation` persists only `status`, `last_error` and `last_validated_at`, so
+`checks`, `warnings` and `write_capable_roles` exist **only in the validate response**. After a page
+refresh, an over-privileged `active` grant renders as an ordinary green "connected" row with no
+warning anywhere — the customer sees VD5(d)'s message exactly once, and only if they were looking.
+That partially defeats the decision it was built to serve, and it is now item 1 of the playbook's
+ranked list. Three smaller findings alongside it: `write_capable_roles` is **Azure-only** (on AWS and
+GCP the over-privilege signal is prose in `warnings` and nothing else); the pinning check's **name
+differs per cloud**, so a UI must iterate the array rather than assume four fixed names; and
+`status: "revoked"` is declared but **nothing anywhere sets it**.
