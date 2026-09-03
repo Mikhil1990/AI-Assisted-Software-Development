@@ -95,27 +95,60 @@ def query_azure_monitor(
         )
 
     resolver = resolver or default_resolver()
-    azure_tenant_id = resolver.resolve("azure-tenant-id", env_var="AGENT_AZURE_TENANT_ID", tenant_env=tenant_env)
-    client_id = resolver.resolve("azure-client-id", env_var="AGENT_AZURE_CLIENT_ID", tenant_env=tenant_env)
-    client_secret = resolver.resolve(
-        "azure-client-secret", env_var="AGENT_AZURE_CLIENT_SECRET", tenant_env=tenant_env
-    )
-    if not (azure_tenant_id and client_id and client_secret):
-        raise ValueError(
-            "Azure credentials not resolved (azure-tenant-id/azure-client-id/azure-client-secret) — "
-            "set AGENT_AZURE_TENANT_ID/AGENT_AZURE_CLIENT_ID/AGENT_AZURE_CLIENT_SECRET, or a secret "
-            "store named by tenant_env.azure.key_vault_uri"
-        )
 
     try:
-        from azure.identity import ClientSecretCredential
         from azure.monitor.query import LogsQueryClient
     except ImportError as exc:
         raise ImportError(
-            "azure-identity/azure-monitor-query aren't installed — run `uv sync --extra azure-observability`"
+            "azure-monitor-query isn't installed — run `uv sync --extra azure-observability`"
         ) from exc
 
-    credential = ClientSecretCredential(azure_tenant_id, client_id, client_secret)
+    # Federated first (R12). `None` -> the SecretResolver path below, completely unchanged.
+    # On Azure `None` also covers "no managed identity is reachable here" (ADR 0080 §4),
+    # which is every non-Azure runtime — supported, never an error.
+    from agent_core.cloud_credentials import (
+        missing_cloud_credential_message,
+        resolve_cloud_credential,
+    )
+
+    federated = resolve_cloud_credential(
+        "azure", tenant_env.tenant_id, "observability_read"
+    )
+    if federated is not None:
+        # `ClientAssertionCredential` is an `azure.core.credentials.TokenCredential`, the
+        # same protocol `ClientSecretCredential` satisfies, so `LogsQueryClient` takes it
+        # unchanged.
+        credential = federated.credential
+    else:
+        azure_tenant_id = resolver.resolve(
+            "azure-tenant-id", env_var="AGENT_AZURE_TENANT_ID", tenant_env=tenant_env
+        )
+        client_id = resolver.resolve(
+            "azure-client-id", env_var="AGENT_AZURE_CLIENT_ID", tenant_env=tenant_env
+        )
+        client_secret = resolver.resolve(
+            "azure-client-secret", env_var="AGENT_AZURE_CLIENT_SECRET", tenant_env=tenant_env
+        )
+        if not (azure_tenant_id and client_id and client_secret):
+            raise ValueError(
+                missing_cloud_credential_message(
+                    "azure",
+                    "set AGENT_AZURE_TENANT_ID/AGENT_AZURE_CLIENT_ID/"
+                    "AGENT_AZURE_CLIENT_SECRET, or a secret store named by "
+                    "tenant_env.azure.key_vault_uri (azure-tenant-id/azure-client-id/"
+                    "azure-client-secret)"
+                )
+            )
+
+        try:
+            from azure.identity import ClientSecretCredential
+        except ImportError as exc:
+            raise ImportError(
+                "azure-identity isn't installed — run `uv sync --extra azure-observability`"
+            ) from exc
+
+        credential = ClientSecretCredential(azure_tenant_id, client_id, client_secret)
+
     client = LogsQueryClient(credential)
 
     query = _KQL_TEMPLATE.format(alert_ref=alert_ref)

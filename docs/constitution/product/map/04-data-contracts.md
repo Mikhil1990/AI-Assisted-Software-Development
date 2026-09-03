@@ -263,7 +263,7 @@ binding↔provider match, and rejects a token-looking binding value), read by
 `GET /api/orgs/{id}/runtime-config` (any member — display open, ADR 0037 — the SPA settings view).
 Store helpers `get_org_runtime_config` / `upsert_org_runtime_config`, paired across both backends.
 
-**`org_cloud_grants`** — **✅ built, revision `0031`, unit R12** (`tasks/01`, 2026-09-03)
+**`org_cloud_grants`** — **✅ built, revisions `0031` + `0032`, unit R12** (`tasks/01`, `tasks/04`, 2026-09-03)
 ([phase-b/30](../../specs/phase-b/30-customer-granted-cloud-access/spec-plan.md) VD1,
 [ADR 0078](../../../decisions/0078-customer-cloud-access-is-federated-and-credential-free-one-issuer-three-trust-grants.md))
 — one row per `(org_id, cloud)`, the record of a customer's **federated, read-only** grant into
@@ -280,11 +280,20 @@ tenant boundary, their admin consent, and their own role assignments · `feature
 granted subset of `infra_read` / `observability_read` / `pipeline_read`; `pipeline_read` is
 **AWS-only** — Azure Pipelines is ADO+PAT and GitHub Actions is an App token, neither on a cloud IAM
 plane) · the per-cloud binding **references** `aws_role_arn`, `gcp_workload_identity_provider`,
-`gcp_service_account_email`, `azure_tenant_id`, `azure_consent_status` · `status`
+`gcp_service_account_email`, `azure_tenant_id`, `azure_consent_status`, and — revision `0032`,
+`tasks/04` — `azure_subscription_id`, `azure_resource_group`,
+`azure_log_analytics_workspace_id`, the scope the customer's admin assigned the granted roles
+at. `0031` gave the azure grant enough to *mint a token* in the customer's tenant but not
+enough to *read anything with it*: an ARM read needs a subscription + resource group and a
+Log Analytics read needs a workspace, so without them the validator had no scope to probe and
+the consent artifact had nothing to interpolate into `--scope`. They are the Azure equivalent
+of `aws_role_arn` — values the admin pastes back, all nullable until they do · `status`
 (`pending｜active｜invalid｜revoked`, DB `CHECK`) · `last_validated_at` / `last_error` ·
 `created_at` / `updated_at` / `updated_by`.
 
-**No column holds a credential, on any cloud** — the same
+**No column holds a credential, on any cloud** — `0032`'s three Azure columns included: a
+subscription GUID is not a secret and authorizes nothing without the consent and role
+assignments that live in the customer's own tenant. The same
 [ADR 0015](../../../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md) rule
 `org_runtime_config`'s binding columns carry, but stronger: under ADR 0078 there is no customer
 credential in existence to store. Every cloud call runs on a token minted at use time by

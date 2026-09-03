@@ -12,6 +12,7 @@ hold, both of which pass a naive reading and fail in reality:
 """
 
 import importlib.util
+import json
 import re
 import types
 import subprocess
@@ -135,15 +136,12 @@ def test_resolve_returns_none_rather_than_raising(monkeypatch, grant, why):
     ), why
 
 
-def test_resolve_returns_none_for_a_cloud_with_no_adapter_yet(monkeypatch):
-    """Azure is `tasks/04`; until then it falls back, it does not fail. GCP gained its
-    adapter in `tasks/03`, so it is no longer in this list — that is the behaviour change,
-    and the fallback it used to prove is now covered by the GCP grant-state tests."""
-    _store(monkeypatch, _grant(cloud="azure"))
-    assert (
-        cloud_credentials.resolve_cloud_credential("azure", "org-1", "infra_read", conn=object())
-        is None
-    )
+def test_every_cloud_has_an_adapter(monkeypatch):
+    """All three clouds are first-class (ADR 0036) and all three now dispatch. This
+    replaces `tasks/02`'s "azure has no adapter yet" test, which `tasks/04` made obsolete
+    by building it — the fallback that test proved is now covered per-cloud by the
+    grant-state tests above and by the Azure no-managed-identity test below."""
+    assert set(cloud_credentials._ADAPTERS) == {"aws", "gcp", "azure"}
 
 
 # --- The exchange, against a stubbed STS --------------------------------------------
@@ -1001,3 +999,370 @@ def test_both_gcp_failure_messages_name_both_remediations(monkeypatch, site):
     assert "AGENT_GCP_PROJECT_ID" in message
     assert "Application Default Credentials" in message
     assert "roles/viewer is no longer the recommended grant" in message
+
+
+# --- The Azure grant (`tasks/04`, ADR 0080) ---------------------------------------------
+#
+# Azure is the one cloud where `None` has a cause the others do not: a managed-identity
+# token is unobtainable off Azure compute (ADR 0080 §4), so an org may hold an `active`
+# grant on a laptop or in CI and MUST still fall through to `ClientSecretCredential`. Every
+# `None` test below is that case, not a "not built yet" placeholder.
+
+AZURE_TENANT = "11111111-2222-3333-4444-555555555555"
+AZURE_SUBSCRIPTION = "99999999-8888-7777-6666-555555555555"
+AZURE_RESOURCE_GROUP = "rg-customer-app"
+AZURE_WORKSPACE = "abcdabcd-1234-5678-9012-abcdabcdabcd"
+UAMI_CLIENT_ID = "aaaaaaaa-0000-1111-2222-333333333333"
+APP_CLIENT_ID = "bbbbbbbb-0000-1111-2222-444444444444"
+
+
+def _azure_grant(**overrides) -> dict:
+    grant = {
+        "org_id": "org-1",
+        "cloud": "azure",
+        # VD6a / ADR 0080 §3: an azure grant carries NO minted claim, on purpose.
+        "audience": None,
+        "external_id": None,
+        "feature_scopes": "infra_read",
+        "azure_tenant_id": AZURE_TENANT,
+        "azure_consent_status": "granted",
+        "azure_subscription_id": AZURE_SUBSCRIPTION,
+        "azure_resource_group": AZURE_RESOURCE_GROUP,
+        "azure_log_analytics_workspace_id": AZURE_WORKSPACE,
+        "status": "active",
+    }
+    grant.update(overrides)
+    return grant
+
+
+class _StubToken:
+    def __init__(self, token="stub.eyJvaWQiOiAic3Atb2JqZWN0LWlkIn0.sig", expires_on=None):
+        self.token = token
+        self.expires_on = expires_on or int(
+            (datetime.now(timezone.utc) + timedelta(seconds=3600)).timestamp()
+        )
+
+
+@pytest.fixture
+def stub_azure_identity(monkeypatch):
+    """Stand in for `azure.identity` so these tests run whether or not the azure extras are
+    installed, and so the managed-identity leg can be made to fail on demand — which is the
+    off-Azure-compute case the whole `None` contract exists for."""
+    state = {"mi_raises": None, "assertion_calls": 0, "built": []}
+
+    class _ManagedIdentityCredential:
+        def __init__(self, client_id=None):
+            state["uami_client_id"] = client_id
+
+        def get_token(self, scope):
+            state["mi_scope"] = scope
+            state["assertion_calls"] += 1
+            if state["mi_raises"] is not None:
+                raise state["mi_raises"]
+            return _StubToken("managed-identity-assertion")
+
+    class _ClientAssertionCredential:
+        def __init__(self, tenant_id, client_id, func):
+            self.tenant_id = tenant_id
+            self.client_id = client_id
+            self.func = func
+            state["built"].append(self)
+
+        def get_token(self, scope):
+            # The real credential calls the assertion callable to authenticate; calling it
+            # here is what proves the adapter wired a *callable*, not a captured string.
+            self.func()
+            return _StubToken()
+
+    module = types.ModuleType("azure.identity")
+    module.ManagedIdentityCredential = _ManagedIdentityCredential
+    module.ClientAssertionCredential = _ClientAssertionCredential
+    module.ClientSecretCredential = object
+    monkeypatch.setitem(sys.modules, "azure.identity", module)
+    monkeypatch.setenv(cloud_credentials.AZURE_GRANT_UAMI_CLIENT_ID_ENV, UAMI_CLIENT_ID)
+    monkeypatch.setenv(cloud_credentials.AZURE_GRANT_APP_CLIENT_ID_ENV, APP_CLIENT_ID)
+    return state
+
+
+def test_azure_resolve_returns_none_when_the_org_has_no_grant(monkeypatch):
+    _store(monkeypatch, None)
+    assert (
+        cloud_credentials.resolve_cloud_credential("azure", "org-1", "infra_read", conn=object())
+        is None
+    )
+
+
+def test_azure_resolve_returns_none_when_the_deployment_has_no_bindings(monkeypatch):
+    """The self-hosted and `execution_mode=local` case: an `active` grant, but this runtime
+    was never given the managed identity or the app registration. `None`, never an
+    exception (ADR 0080 §4)."""
+    monkeypatch.delenv(cloud_credentials.AZURE_GRANT_UAMI_CLIENT_ID_ENV, raising=False)
+    monkeypatch.delenv(cloud_credentials.AZURE_GRANT_APP_CLIENT_ID_ENV, raising=False)
+    _store(monkeypatch, _azure_grant())
+    assert (
+        cloud_credentials.resolve_cloud_credential("azure", "org-1", "infra_read", conn=object())
+        is None
+    )
+
+
+def test_azure_resolve_returns_none_when_no_managed_identity_is_reachable(
+    monkeypatch, stub_azure_identity
+):
+    """Off Azure compute the IMDS endpoint is simply not there. The adapter acquires the
+    assertion **eagerly** precisely so this surfaces as a clean `None` at resolve time
+    rather than as an opaque SDK error three frames later."""
+    stub_azure_identity["mi_raises"] = RuntimeError("no managed identity endpoint found")
+    _store(monkeypatch, _azure_grant())
+    assert (
+        cloud_credentials.resolve_cloud_credential("azure", "org-1", "infra_read", conn=object())
+        is None
+    )
+
+
+def test_azure_resolve_raises_only_when_the_grant_is_half_configured(
+    monkeypatch, stub_azure_identity
+):
+    """A missing tenant id is a broken grant, not a fallback: it can never work, so it
+    fails legibly here rather than silently reading nothing."""
+    _store(monkeypatch, _azure_grant(azure_tenant_id=None))
+    with pytest.raises(cloud_credentials.CloudCredentialError, match="directory .tenant. ID"):
+        cloud_credentials.resolve_cloud_credential(
+            "azure", "org-1", "infra_read", conn=object()
+        )
+
+
+def test_azure_exchange_binds_the_customer_tenant_and_our_app(monkeypatch, stub_azure_identity):
+    """Check what the adapter *presented*, not merely that a credential came back (Review
+    Note 1). Isolation on Azure is the tenant boundary (ADR 0080 §3), so the tenant the
+    credential is constructed with is the security-relevant value."""
+    _store(monkeypatch, _azure_grant())
+    credential = cloud_credentials.resolve_cloud_credential(
+        "azure", "org-1", "infra_read", conn=object()
+    )
+
+    assert isinstance(credential, cloud_credentials.CloudCredential)
+    assert credential.cloud == "azure"
+    assert credential.grant_id == "org-1:azure"
+    assert 0 < credential.seconds_remaining <= 3600
+    built = stub_azure_identity["built"][-1]
+    assert built.tenant_id == AZURE_TENANT, "the token must be scoped to the customer tenant"
+    assert built.client_id == APP_CLIENT_ID
+    assert stub_azure_identity["uami_client_id"] == UAMI_CLIENT_ID
+    assert stub_azure_identity["mi_scope"] == cloud_credentials.AZURE_TOKEN_EXCHANGE_SCOPE
+    # The assertion is a callable the SDK re-invokes on refresh, never a captured string.
+    before = stub_azure_identity["assertion_calls"]
+    built.func()
+    assert stub_azure_identity["assertion_calls"] == before + 1
+
+
+def test_azure_grant_never_mints_or_presents_a_claim(monkeypatch, stub_azure_identity):
+    """VD6a: there is no field in an Entra managed-identity federated credential a per-org
+    claim could live in, so an azure grant stores NULL and `mint_grant_assertion` is never
+    reached. A minted-but-inert value would read as a control that does not exist."""
+    grant = _azure_grant()
+    assert grant["audience"] is None and grant["external_id"] is None
+
+    def _explode(*a, **k):
+        raise AssertionError("an azure grant must never reach mint_grant_assertion")
+
+    monkeypatch.setattr(cloud_issuer, "mint_grant_assertion", _explode)
+    _store(monkeypatch, grant)
+    assert (
+        cloud_credentials.resolve_cloud_credential("azure", "org-1", "infra_read", conn=object())
+        is not None
+    )
+
+
+# --- The Azure consent artifact (Step 3, Review Note 6) ---------------------------------
+
+
+def test_azure_template_scopes_reader_to_the_resource_group_never_the_subscription():
+    """The criterion that catches the cheap branch: `Reader` at subscription scope reads
+    every resource group in the subscription, and on Azure the SCOPE is the least-privilege
+    control because `Reader` is `*/read` wherever it lands."""
+    rendered = cloud_credentials.render_azure_grant_template(
+        app_client_id=APP_CLIENT_ID,
+        tenant_id=AZURE_TENANT,
+        feature_scopes=["infra_read", "observability_read"],
+        subscription_id=AZURE_SUBSCRIPTION,
+        resource_group=AZURE_RESOURCE_GROUP,
+    )
+    assert rendered["roles"] == ["Reader", "Log Analytics Reader"]
+
+    scopes = re.findall(r'--scope "([^"]+)"', "\n".join(rendered["commands"]))
+    assert scopes, "the artifact must emit at least one role assignment"
+    for scope in scopes:
+        assert "/resourceGroups/" in scope, scope
+        assert not re.fullmatch(r"/subscriptions/[^/]+", scope), (
+            f"{scope} is a subscription-scope assignment — Review Note 6 forbids it"
+        )
+
+    reader = next(a for a in rendered["assignments"] if a["role"] == "Reader")
+    assert reader["scope"] == (
+        f"/subscriptions/{AZURE_SUBSCRIPTION}/resourceGroups/{AZURE_RESOURCE_GROUP}"
+    )
+    workspace = next(a for a in rendered["assignments"] if a["role"] == "Log Analytics Reader")
+    assert workspace["scope"].startswith(reader["scope"] + "/providers/")
+    assert "Microsoft.OperationalInsights/workspaces/" in workspace["scope"]
+
+
+def test_azure_template_emits_only_the_roles_the_granted_scopes_need():
+    """An `infra_read`-only grant must carry no observability role — asserted as set
+    equality, not membership, so a widened list cannot pass."""
+    rendered = cloud_credentials.render_azure_grant_template(
+        app_client_id=APP_CLIENT_ID, tenant_id=AZURE_TENANT, feature_scopes=["infra_read"]
+    )
+    assert rendered["roles"] == ["Reader"]
+    body = "\n".join(rendered["commands"])
+    assert "Log Analytics Reader" not in body
+    for forbidden in cloud_credentials.AZURE_WRITE_CAPABLE_ROLES:
+        assert forbidden not in body, f"the artifact must never emit {forbidden}"
+
+
+def test_azure_template_contains_no_minted_value_and_names_the_consent_url():
+    """VD6a again, from the artifact side: nothing the customer runs carries an audience or
+    external id, because an azure grant has neither."""
+    rendered = cloud_credentials.render_azure_grant_template(
+        app_client_id=APP_CLIENT_ID,
+        tenant_id=AZURE_TENANT,
+        feature_scopes=["infra_read", "observability_read"],
+    )
+    body = json.dumps(rendered)
+    assert AUDIENCE not in body
+    assert "audience" not in body.lower()
+    assert rendered["consent_url"] == (
+        f"https://login.microsoftonline.com/{AZURE_TENANT}/adminconsent"
+        f"?client_id={APP_CLIENT_ID}"
+    )
+
+
+def test_azure_template_refuses_to_render_without_an_app_registration():
+    with pytest.raises(cloud_credentials.CloudCredentialError, match="AGENT_AZURE_GRANT_APP"):
+        cloud_credentials.render_azure_grant_template(
+            app_client_id="", feature_scopes=["infra_read"]
+        )
+
+
+# --- The Azure validator (Step 4, VD5, Review Note 9) -----------------------------------
+
+
+def _azure_validate(grant=None, *, probe=None, assignments=None, exchange=None):
+    grant = grant or _azure_grant()
+    credential = cloud_credentials.CloudCredential(
+        cloud="azure",
+        grant_id="org-1:azure",
+        credential=object(),
+        expires_at=datetime.now(timezone.utc) + timedelta(seconds=3600),
+    )
+    return cloud_credentials.validate_azure_grant(
+        grant,
+        "org-1",
+        exchange=exchange or (lambda: credential),
+        probe=probe or (lambda scope, cred, g: f"read {scope} ok"),
+        object_id_reader=lambda cred: "sp-object-id",
+        role_assignment_reader=lambda cred, g, oid: (
+            assignments
+            if assignments is not None
+            else [{"role": "Reader", "scope": cloud_credentials.azure_grant_scope(g)}]
+        ),
+    )
+
+
+def test_azure_validate_activates_on_a_passing_read():
+    outcome = _azure_validate()
+    assert outcome["status"] == "active"
+    assert outcome["warnings"] == []
+    assert [c["check"] for c in outcome["checks"]] == [
+        "exchange",
+        "read:infra_read",
+        "scoped_to_resource_group",
+        "least_privilege",
+    ]
+
+
+def test_azure_validate_marks_invalid_and_names_the_scope_that_failed():
+    def _failing(scope, cred, grant):
+        raise RuntimeError("AuthorizationFailed")
+
+    outcome = _azure_validate(
+        _azure_grant(feature_scopes="infra_read,observability_read"), probe=_failing
+    )
+    assert outcome["status"] == "invalid"
+    assert outcome["last_error"].startswith("read:infra_read:")
+    assert "AuthorizationFailed" in outcome["last_error"]
+
+
+def test_azure_validate_is_invalid_when_no_credential_could_be_obtained():
+    """The one `None` that IS a failure. At run time `None` means "fall back"; at validate
+    time it means the exchange proved nothing, and the grant must not go `active`."""
+    outcome = _azure_validate(exchange=lambda: None)
+    assert outcome["status"] == "invalid"
+    assert "must run on Azure compute" in outcome["last_error"]
+
+
+def test_azure_validate_reports_a_write_capable_role_prominently_and_still_activates():
+    """Review Note 9: read-and-propose (ADR 0057) rests on our principal being unable to
+    apply anything, so `Contributor` is the first thing the admin reads — but the grant
+    still activates, because their IAM is the authority (VD5(d))."""
+    outcome = _azure_validate(
+        assignments=[
+            {"role": "Reader", "scope": f"/subscriptions/{AZURE_SUBSCRIPTION}/resourceGroups/{AZURE_RESOURCE_GROUP}"},
+            {"role": "Contributor", "scope": f"/subscriptions/{AZURE_SUBSCRIPTION}/resourceGroups/{AZURE_RESOURCE_GROUP}"},
+        ]
+    )
+    assert outcome["status"] == "active"
+    assert outcome["write_capable_roles"] == ["Contributor"]
+    assert outcome["warnings"][0].startswith("WRITE ACCESS GRANTED")
+    assert "never applies a change" in outcome["warnings"][0]
+    least_privilege = next(c for c in outcome["checks"] if c["check"] == "least_privilege")
+    assert least_privilege["ok"] is False
+
+
+def test_azure_validate_warns_on_a_subscription_scope_assignment_and_still_activates():
+    outcome = _azure_validate(
+        assignments=[{"role": "Reader", "scope": f"/subscriptions/{AZURE_SUBSCRIPTION}"}]
+    )
+    assert outcome["status"] == "active"
+    assert any("subscription-scope assignment" in w for w in outcome["warnings"])
+    scoped = next(c for c in outcome["checks"] if c["check"] == "scoped_to_resource_group")
+    assert scoped["ok"] is False
+
+
+def test_azure_validate_reports_unverifiable_checks_rather_than_inventing_a_verdict():
+    """A grant carries no IAM read permission by design, so the role-assignment read can
+    legitimately fail. That is `checked: false` with the reason — never a silent pass and
+    never a fabricated `ok`."""
+    grant = _azure_grant()
+    credential = cloud_credentials.CloudCredential(
+        cloud="azure",
+        grant_id="org-1:azure",
+        credential=object(),
+        expires_at=datetime.now(timezone.utc) + timedelta(seconds=3600),
+    )
+
+    def _denied(cred, g, oid):
+        raise RuntimeError("AuthorizationFailed: roleAssignments/read")
+
+    outcome = cloud_credentials.validate_azure_grant(
+        grant,
+        "org-1",
+        exchange=lambda: credential,
+        probe=lambda scope, cred, g: "ok",
+        object_id_reader=lambda cred: "sp-object-id",
+        role_assignment_reader=_denied,
+    )
+    assert outcome["status"] == "active"
+    unverified = [c for c in outcome["checks"] if c["checked"] is False]
+    assert {c["check"] for c in unverified} == {
+        "scoped_to_resource_group",
+        "least_privilege",
+    }
+    assert all(c["ok"] is None for c in unverified)
+    assert all("not verifiable from here" in c["detail"] for c in unverified)
+
+
+def test_azure_grant_scope_is_empty_until_both_halves_are_pasted_back():
+    """No subscription-scope fallback exists, deliberately: a half-configured grant must
+    fail closed rather than silently widen to the whole subscription."""
+    assert cloud_credentials.azure_grant_scope(_azure_grant(azure_resource_group=None)) == ""
+    assert cloud_credentials.azure_grant_scope(_azure_grant(azure_subscription_id=None)) == ""

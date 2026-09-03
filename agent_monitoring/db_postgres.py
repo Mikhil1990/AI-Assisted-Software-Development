@@ -2072,8 +2072,9 @@ def upsert_org_runtime_config(
 _CLOUD_GRANT_COLUMNS = (
     "org_id, cloud, audience, external_id, feature_scopes, aws_role_arn, "
     "gcp_workload_identity_provider, gcp_service_account_email, azure_tenant_id, "
-    "azure_consent_status, status, last_validated_at, last_error, created_at, "
-    "updated_at, updated_by"
+    "azure_consent_status, azure_subscription_id, azure_resource_group, "
+    "azure_log_analytics_workspace_id, status, last_validated_at, last_error, "
+    "created_at, updated_at, updated_by"
 )
 
 
@@ -2115,6 +2116,9 @@ def upsert_org_cloud_grant(
     gcp_service_account_email: Optional[str] = None,
     azure_tenant_id: Optional[str] = None,
     azure_consent_status: Optional[str] = None,
+    azure_subscription_id: Optional[str] = None,
+    azure_resource_group: Optional[str] = None,
+    azure_log_analytics_workspace_id: Optional[str] = None,
     status: str = "pending",
     updated_by: Optional[str] = None,
 ) -> None:
@@ -2127,9 +2131,10 @@ def upsert_org_cloud_grant(
             INSERT INTO org_cloud_grants
                 (org_id, cloud, audience, external_id, feature_scopes, aws_role_arn,
                  gcp_workload_identity_provider, gcp_service_account_email, azure_tenant_id,
-                 azure_consent_status, status, last_validated_at, last_error, created_at,
-                 updated_at, updated_by)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, NULL, NULL, %s, %s, %s)
+                 azure_consent_status, azure_subscription_id, azure_resource_group,
+                 azure_log_analytics_workspace_id, status, last_validated_at,
+                 last_error, created_at, updated_at, updated_by)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, NULL, NULL, %s, %s, %s)
             ON CONFLICT (org_id, cloud) DO UPDATE SET
                 feature_scopes = EXCLUDED.feature_scopes,
                 aws_role_arn = EXCLUDED.aws_role_arn,
@@ -2137,6 +2142,9 @@ def upsert_org_cloud_grant(
                 gcp_service_account_email = EXCLUDED.gcp_service_account_email,
                 azure_tenant_id = EXCLUDED.azure_tenant_id,
                 azure_consent_status = EXCLUDED.azure_consent_status,
+            azure_subscription_id = EXCLUDED.azure_subscription_id,
+            azure_resource_group = EXCLUDED.azure_resource_group,
+            azure_log_analytics_workspace_id = EXCLUDED.azure_log_analytics_workspace_id,
                 status = EXCLUDED.status,
                 updated_at = EXCLUDED.updated_at,
                 updated_by = EXCLUDED.updated_by
@@ -2152,6 +2160,9 @@ def upsert_org_cloud_grant(
                 gcp_service_account_email,
                 azure_tenant_id,
                 azure_consent_status,
+                azure_subscription_id,
+                azure_resource_group,
+                azure_log_analytics_workspace_id,
                 status,
                 _now(),
                 _now(),

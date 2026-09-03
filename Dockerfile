@@ -34,13 +34,18 @@ COPY agent_human/ agent_human/
 # AWS cloud grant (unit R12, ADR 0078 §7 — a read-only federated grant MAY be exercised
 # from the hosted app, since there is no credential to take custody of). Without it
 # `resolve_cloud_credential` raises the lazy-import error and every grant validates as
-# `invalid`. GCP and Azure extras join this line with tasks/03 and tasks/04.
+# `invalid`. The gcp and azure extras joined it in tasks/03 and tasks/04.
+# azure-mgmt/azure-observability are here for tasks/04: the Azure validator's
+# exchange needs `azure.identity.ClientAssertionCredential` and
+# `ManagedIdentityCredential`, and its observability probe needs
+# `azure.monitor.query`. Omitting them would repeat the boto3 failure exactly.
 # unit R12: the hosted API runs the cloud-grant validator, so the SDKs its live reads use
 # must be IN THE IMAGE. `--no-dev` bit once already — `boto3` was absent and the first live
 # AWS validate returned `invalid` with "exchange: boto3 isn't installed", costing a deploy.
 # gcp-mgmt/gcp-observability are here for the same reason: the GCP validator's probes call
 # Cloud Asset, Error Reporting and Cloud Logging, and its exchange needs google-auth.
-RUN uv sync --extra monitoring --extra aws-mgmt --extra gcp-mgmt --extra gcp-observability --no-dev
+RUN uv sync --extra monitoring --extra aws-mgmt --extra gcp-mgmt --extra gcp-observability \
+    --extra azure-mgmt --extra azure-observability --no-dev
 
 COPY --from=frontend /frontend/dist/ agent_monitoring/frontend/dist/
 

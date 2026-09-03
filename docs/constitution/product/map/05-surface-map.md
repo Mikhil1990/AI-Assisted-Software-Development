@@ -354,7 +354,7 @@ Agent-override keys: `product_understanding`, `change_impact`, `incident_learnin
 | **Connectors** | `CONFLUENCE_BASE_URL`, `CONFLUENCE_EMAIL`, `CONFLUENCE_API_TOKEN`, `NOTION_API_KEY`, `SLACK_WEBHOOK_URL`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`, `SMTP_USER`, `SMTP_PASSWORD` | F13 |
 | **Notification links** | `AGENT_MONITORING_APP_BASE_URL` | deep link appended to an email/Slack notification body — phase-d/08 D6 |
 | **Cloud grant issuer** — ✅ *built, unit R12 (`tasks/01`), live on `app.vyomgrid.com`* | `AGENT_CLOUD_ISSUER_URL`, plus the signing-key secret names resolved through `SecretResolver` | the OIDC issuer a customer's cloud trusts — **AWS and GCP only** ([ADR 0078](../../../decisions/0078-customer-cloud-access-is-federated-and-credential-free-one-issuer-three-trust-grants.md) §1 as amended by [ADR 0080](../../../decisions/0080-the-azure-leg-federates-through-a-managed-identity-in-our-tenant-not-through-our-own-issuer.md), [phase-b/30](../../specs/phase-b/30-customer-granted-cloud-access/spec-plan.md) `tasks/01`). More than one key must be publishable at once — rotation overlaps (publish before signing, retire after expiry) or every connected customer breaks at once |
-| **Azure cloud grant anchor** — ⬜ *planned, unit R12, not built* | `AGENT_AZURE_GRANT_UAMI_CLIENT_ID`, `AGENT_AZURE_GRANT_APP_CLIENT_ID` | the user-assigned managed identity in `rg-vyomgrid-prod` (attached to the `vyomgrid-dashboard` App Service) and our multi-tenant Entra app registration, which together form the Azure leg's federated identity credential ([ADR 0080](../../../decisions/0080-the-azure-leg-federates-through-a-managed-identity-in-our-tenant-not-through-our-own-issuer.md) §2, [phase-b/30](../../specs/phase-b/30-customer-granted-cloud-access/spec-plan.md) `tasks/04`). **Both are identifiers, neither is a secret.** The Azure leg does not use `AGENT_CLOUD_ISSUER_URL` at all, and is unavailable off Azure compute — the adapter then returns `None` and falls back (ADR 0080 §4) |
+| **Azure cloud grant anchor** — ✅ *built, unit R12 (`tasks/04`)* | `AGENT_AZURE_GRANT_UAMI_CLIENT_ID`, `AGENT_AZURE_GRANT_APP_CLIENT_ID` | the user-assigned managed identity in `rg-vyomgrid-prod` (attached to the `vyomgrid-dashboard` App Service) and our multi-tenant Entra app registration, which together form the Azure leg's federated identity credential ([ADR 0080](../../../decisions/0080-the-azure-leg-federates-through-a-managed-identity-in-our-tenant-not-through-our-own-issuer.md) §2, [phase-b/30](../../specs/phase-b/30-customer-granted-cloud-access/spec-plan.md) `tasks/04`). **Both are identifiers, neither is a secret.** The Azure leg does not use `AGENT_CLOUD_ISSUER_URL` at all, and is unavailable off Azure compute — the adapter then returns `None` and falls back (ADR 0080 §4) |
 | **Tenancy** | `TENANT_REGISTRY_PATH` | `tenant_registry.TenantRegistry` |
 | **Graph / hooks** | `CODEBASE_MEMORY_MCP_BIN`, `CLAUDE_PROJECT_DIR` | map generation, hook scripts |
 
@@ -392,10 +392,17 @@ signing keys and nothing else; there is no private key, org id, or customer data
 The grant surface itself is the opposite — `GET｜POST /api/orgs/{org_id}/cloud-grants`,
 `PATCH｜DELETE /api/orgs/{org_id}/cloud-grants/{cloud}` (`tasks/01`),
 `GET /api/orgs/{org_id}/cloud-grants/{cloud}/template` and
-`POST /api/orgs/{org_id}/cloud-grants/{cloud}/validate` (`tasks/02` AWS + `tasks/03` GCP — **Azure
-alone still returns `501`**, until `tasks/04`) — **all six admin-only**, the list route included
+`POST /api/orgs/{org_id}/cloud-grants/{cloud}/validate` (`tasks/02` AWS + `tasks/03` GCP +
+`tasks/04` Azure — **all three clouds live; the `501` branch is gone**) — **all six
+admin-only**, the list route included
 ([ADR 0045](../../../decisions/0045-the-org-admin-role-gates-configuration-and-is-the-first-substitute-approver.md):
 a grant is configuration). None of them can return credential material, because none exists.
+The **azure** branch of `…/template` is the one route here that does **not** require
+`AGENT_CLOUD_ISSUER_URL`: the Azure leg federates through a managed identity in our own tenant
+and our issuer has no part in it ([ADR 0080](../../../decisions/0080-the-azure-leg-federates-through-a-managed-identity-in-our-tenant-not-through-our-own-issuer.md)
+§1), so it returns `200` where the AWS and GCP branches would `503`. It `503`s instead when
+`AGENT_AZURE_GRANT_APP_CLIENT_ID` is unset — a deployment fault, not something the admin can
+fix, which is why it is not a `400`.
 
 `…/validate` is the **only** path to `status == "active"`, and it runs **on demand only**: one live
 exchange plus one live read per granted scope. There is deliberately no scheduled re-validation, no

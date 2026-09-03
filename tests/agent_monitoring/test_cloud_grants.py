@@ -749,3 +749,176 @@ def test_gcp_validate_warns_on_roles_viewer_but_still_activates(
     assert body["status"] == "active"
     assert body["grant"]["status"] == "active"
     assert any("roles/viewer" in w for w in body["warnings"])
+
+
+# ============ spec phase-b/30 `tasks/04` — the Azure template and validator ============
+#
+# Azure's artifact carries **no minted value** (VD6a), so unlike AWS and GCP there is no
+# audience to assert on. What is security-relevant here is the *scope* of each emitted role
+# assignment: `Reader` is `*/read` at whatever scope it lands on, so a subscription-scope
+# assignment is the cheap branch Review Note 6 exists to catch.
+
+AZ_TENANT = "11111111-2222-3333-4444-555555555555"
+AZ_SUBSCRIPTION = "99999999-8888-7777-6666-555555555555"
+AZ_RESOURCE_GROUP = "rg-customer-app"
+AZ_APP_CLIENT_ID = "bbbbbbbb-0000-1111-2222-444444444444"
+
+
+def _azure_grant_for(client, db_path, org: str, scopes, *, bindings=True):
+    admin = _mint_pat(db_path, org, f"admin-{org}", role="admin")
+    client.post(
+        f"/api/orgs/{org}/cloud-grants",
+        json={"cloud": "azure", "feature_scopes": scopes},
+        headers=_h(admin),
+    )
+    if bindings:
+        client.patch(
+            f"/api/orgs/{org}/cloud-grants/azure",
+            json={
+                "azure_tenant_id": AZ_TENANT,
+                "azure_subscription_id": AZ_SUBSCRIPTION,
+                "azure_resource_group": AZ_RESOURCE_GROUP,
+                "azure_log_analytics_workspace_id": "ws-guid",
+                "azure_consent_status": "granted",
+            },
+            headers=_h(admin),
+        )
+    return admin
+
+
+def test_azure_template_route_scopes_reader_to_the_resource_group(tmp_path, monkeypatch):
+    """Review Note 6 through the route the Settings panel calls. The emitted `--scope` must
+    name a resource group — never the subscription."""
+    monkeypatch.setenv("AGENT_AZURE_GRANT_APP_CLIENT_ID", AZ_APP_CLIENT_ID)
+    app, db_path = _app(tmp_path)
+    client = TestClient(app)
+    admin = _azure_grant_for(client, db_path, "org-az-t", ["infra_read", "observability_read"])
+    member = _mint_pat(db_path, "org-az-t", "member-az-t", role="member")
+
+    assert (
+        client.get("/api/orgs/org-az-t/cloud-grants/azure/template", headers=_h(member)).status_code
+        == 403
+    )
+
+    resp = client.get("/api/orgs/org-az-t/cloud-grants/azure/template", headers=_h(admin))
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["format"] == "consent+az"
+    assert body["roles"] == ["Reader", "Log Analytics Reader"]
+    assert body["consent_url"] == (
+        f"https://login.microsoftonline.com/{AZ_TENANT}/adminconsent"
+        f"?client_id={AZ_APP_CLIENT_ID}"
+    )
+    for assignment in body["assignments"]:
+        assert "/resourceGroups/" in assignment["scope"], assignment
+    assert f"/subscriptions/{AZ_SUBSCRIPTION}/resourceGroups/{AZ_RESOURCE_GROUP}" in body["commands"]
+    # Never a write-capable role, and never a minted claim (VD6a).
+    for forbidden in ("Contributor", "Owner", "User Access Administrator"):
+        assert forbidden not in resp.text
+    assert body.get("audience") is None
+
+
+def test_azure_template_route_emits_only_the_granted_roles(tmp_path, monkeypatch):
+    monkeypatch.setenv("AGENT_AZURE_GRANT_APP_CLIENT_ID", AZ_APP_CLIENT_ID)
+    app, db_path = _app(tmp_path)
+    client = TestClient(app)
+    admin = _azure_grant_for(client, db_path, "org-az-i", ["infra_read"])
+
+    body = client.get(
+        "/api/orgs/org-az-i/cloud-grants/azure/template", headers=_h(admin)
+    ).json()
+    assert body["roles"] == ["Reader"]
+    assert "Log Analytics Reader" not in body["commands"]
+
+
+def test_azure_template_route_needs_no_oidc_issuer(tmp_path, monkeypatch):
+    """ADR 0080 §1: the Azure leg federates through a managed identity in our own tenant,
+    so our OIDC issuer has no part in it. A deployment with no issuer configured must still
+    render an Azure artifact — the AWS and GCP branches 503 here, and Azure must not."""
+    monkeypatch.setenv("AGENT_AZURE_GRANT_APP_CLIENT_ID", AZ_APP_CLIENT_ID)
+    monkeypatch.delenv(cloud_issuer.ISSUER_URL_ENV_VAR, raising=False)
+    app, db_path = _app(tmp_path)
+    client = TestClient(app)
+    admin = _azure_grant_for(client, db_path, "org-az-n", ["infra_read"])
+
+    resp = client.get("/api/orgs/org-az-n/cloud-grants/azure/template", headers=_h(admin))
+    assert resp.status_code == 200, resp.text
+
+
+def test_azure_template_route_503s_without_an_app_registration(tmp_path, monkeypatch):
+    """The deployment-misconfiguration case, told apart from a customer mistake: 503, not
+    400 — there is nothing the admin can do about it."""
+    monkeypatch.delenv("AGENT_AZURE_GRANT_APP_CLIENT_ID", raising=False)
+    app, db_path = _app(tmp_path)
+    client = TestClient(app)
+    admin = _azure_grant_for(client, db_path, "org-az-x", ["infra_read"])
+
+    resp = client.get("/api/orgs/org-az-x/cloud-grants/azure/template", headers=_h(admin))
+    assert resp.status_code == 503, resp.text
+
+
+def test_azure_validate_route_activates_and_records_the_result(tmp_path, monkeypatch):
+    app, db_path = _app(tmp_path)
+    client = TestClient(app)
+    admin = _azure_grant_for(client, db_path, "org-az-v", ["infra_read"])
+
+    from agent_core import cloud_credentials
+
+    seen = {}
+
+    def _fake(grant, org_id, **kwargs):
+        seen["grant"] = grant
+        seen["org_id"] = org_id
+        return {"cloud": "azure", "status": "active", "checks": [], "warnings": [], "last_error": None}
+
+    monkeypatch.setattr(cloud_credentials, "validate_azure_grant", _fake)
+    resp = client.post("/api/orgs/org-az-v/cloud-grants/azure/validate", headers=_h(admin))
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["grant"]["status"] == "active"
+    # The validator is handed the grant's OWN scope bindings, never the deployment's.
+    assert seen["grant"]["azure_subscription_id"] == AZ_SUBSCRIPTION
+    assert seen["grant"]["azure_resource_group"] == AZ_RESOURCE_GROUP
+    assert seen["org_id"] == "org-az-v"
+
+
+def test_azure_validate_route_records_invalid_and_the_error(tmp_path, monkeypatch):
+    app, db_path = _app(tmp_path)
+    client = TestClient(app)
+    admin = _azure_grant_for(client, db_path, "org-az-f", ["infra_read"])
+
+    from agent_core import cloud_credentials
+
+    monkeypatch.setattr(
+        cloud_credentials,
+        "validate_azure_grant",
+        lambda grant, org_id, **k: {
+            "cloud": "azure",
+            "status": "invalid",
+            "checks": [],
+            "warnings": [],
+            "last_error": "read:infra_read: AuthorizationFailed",
+        },
+    )
+    body = client.post("/api/orgs/org-az-f/cloud-grants/azure/validate", headers=_h(admin)).json()
+    assert body["grant"]["status"] == "invalid"
+    assert "AuthorizationFailed" in body["grant"]["last_error"]
+
+
+def test_azure_scope_bindings_are_references_not_credentials(tmp_path):
+    """Migration 0032 widened the row; the no-credential rule must still hold. A
+    subscription GUID authorizes nothing without the customer's consent and role
+    assignments, both of which live in their tenant."""
+    app, db_path = _app(tmp_path)
+    TestClient(app)
+    conn = db.get_connection(db_path)
+    try:
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(org_cloud_grants)")}
+    finally:
+        conn.close()
+    assert {
+        "azure_subscription_id",
+        "azure_resource_group",
+        "azure_log_analytics_workspace_id",
+    } <= cols
+    forbidden = {"secret", "password", "client_secret", "access_key", "private_key", "token", "credential"}
+    assert not {c for c in cols if any(f in c for f in forbidden)}

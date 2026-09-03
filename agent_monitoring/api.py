@@ -235,6 +235,13 @@ class CloudGrantUpdateRequest(BaseModel):
     gcp_service_account_email: Optional[str] = None
     azure_tenant_id: Optional[str] = None
     azure_consent_status: Optional[str] = None
+    # tasks/04 (migration 0032): the scope the granted roles are assigned at, and the
+    # workspace an observability read targets. References, never credentials — a
+    # subscription GUID authorizes nothing without the consent and role assignments
+    # that live in the customer's own tenant.
+    azure_subscription_id: Optional[str] = None
+    azure_resource_group: Optional[str] = None
+    azure_log_analytics_workspace_id: Optional[str] = None
 
 
 class CloudProposalRequest(BaseModel):
@@ -2184,6 +2191,9 @@ def create_app(
             "gcp_service_account_email": row["gcp_service_account_email"],
             "azure_tenant_id": row["azure_tenant_id"],
             "azure_consent_status": row["azure_consent_status"],
+            "azure_subscription_id": row["azure_subscription_id"],
+            "azure_resource_group": row["azure_resource_group"],
+            "azure_log_analytics_workspace_id": row["azure_log_analytics_workspace_id"],
             "status": row["status"],
             "last_validated_at": row["last_validated_at"],
             "last_error": row["last_error"],
@@ -2290,6 +2300,11 @@ def create_app(
                 gcp_service_account_email=_merge("gcp_service_account_email"),
                 azure_tenant_id=_merge("azure_tenant_id"),
                 azure_consent_status=_merge("azure_consent_status"),
+                azure_subscription_id=_merge("azure_subscription_id"),
+                azure_resource_group=_merge("azure_resource_group"),
+                azure_log_analytics_workspace_id=_merge(
+                    "azure_log_analytics_workspace_id"
+                ),
                 status=row["status"],
                 updated_by=identity.user_id,
             )
@@ -2323,15 +2338,37 @@ def create_app(
             row = db.get_org_cloud_grant(conn, org_id, cloud)
             if not row:
                 raise HTTPException(status_code=404, detail=f"No {cloud} grant for this org")
-            if cloud not in ("aws", "gcp"):
-                raise HTTPException(
-                    status_code=501,
-                    detail=(
-                        f"Template generation for {cloud} is not built yet — AWS is "
-                        "phase-b/30 tasks/02, GCP tasks/03, Azure tasks/04."
-                    ),
-                )
             from agent_core import cloud_credentials, cloud_issuer as issuer_mod
+
+            # Azure returns BEFORE the issuer check on purpose: the Azure leg federates
+            # through a managed identity in our own tenant and our OIDC issuer has no part
+            # in it (ADR 0080 §1), so a deployment with no issuer configured can still
+            # render an Azure artifact. Requiring the issuer here would fail the Azure
+            # branch for a reason that does not apply to it.
+            if cloud == "azure":
+                try:
+                    rendered = cloud_credentials.render_azure_grant_template(
+                        app_client_id=os.environ.get(
+                            cloud_credentials.AZURE_GRANT_APP_CLIENT_ID_ENV, ""
+                        ),
+                        tenant_id=row["azure_tenant_id"],
+                        feature_scopes=_split_scopes(row["feature_scopes"]),
+                        subscription_id=row["azure_subscription_id"],
+                        resource_group=row["azure_resource_group"],
+                    )
+                except cloud_credentials.CloudCredentialError as exc:
+                    raise HTTPException(status_code=503, detail=str(exc)) from exc
+                return {
+                    "cloud": "azure",
+                    "format": "consent+az",
+                    "filename": "vyomgrid-cloud-grant.sh",
+                    "consent_url": rendered["consent_url"],
+                    "app_client_id": rendered["app_client_id"],
+                    "roles": rendered["roles"],
+                    "assignments": rendered["assignments"],
+                    "commands": "\n".join(rendered["commands"]),
+                    "instructions": rendered["instructions"],
+                }
 
             issuer = issuer_mod.issuer_url()
             if not issuer:
@@ -2430,17 +2467,16 @@ def create_app(
             row = db.get_org_cloud_grant(conn, org_id, cloud)
             if not row:
                 raise HTTPException(status_code=404, detail=f"No {cloud} grant for this org")
-            if cloud not in ("aws", "gcp"):
-                raise HTTPException(
-                    status_code=501,
-                    detail=(
-                        f"Validation for {cloud} is not built yet — AWS is phase-b/30 "
-                        "tasks/02, GCP tasks/03, Azure tasks/04."
-                    ),
-                )
             from agent_core import cloud_credentials
 
-            if cloud == "gcp":
+            if cloud == "azure":
+                # Every scope the Azure reads need is on the grant itself (migration 0032),
+                # so unlike AWS's region and GCP's project there is nothing to pull from
+                # `org_runtime_config` — that row carries THIS deployment's subscription,
+                # which belongs to a different party and must not be conflated with the
+                # customer's.
+                outcome = cloud_credentials.validate_azure_grant(dict(row), org_id)
+            elif cloud == "gcp":
                 outcome = cloud_credentials.validate_gcp_grant(
                     dict(row),
                     org_id,

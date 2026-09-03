@@ -161,6 +161,8 @@ multi-tenancy.
   | Azure subscription ID | `bad15a45-0303-4974-8c5c-560b6071d1e4` | GitHub secret `AZURE_SUBSCRIPTION_ID`; scope for the deploy identity's role assignment |
   | Auth0 tenant `vyomgrid` (EU) — OIDC login ([ADR 0043](../decisions/0043-auth0-is-the-identity-provider-for-the-hosted-deployment.md)) | issuer `https://vyomgrid.eu.auth0.com/`; prod client id `9Vq7FcTtwJ0ndzu2x4df5MLCJq5ZrGYN` (app `vyomgrid-prod`), local-dev client id `z846Yt2RPuRWh4mem27KLekeL1cgegsP` (app `vyomgrid-local`) | `infra/dashboard/main.bicep`'s `oidcIssuer`/`oidcClientId` defaults (prod); `config/local.json` (local-dev). Client secrets in Key Vault — `oidc-client-secret` (prod), `oidc-client-secret-local` (local dev, added 2026-08-29); a local run exports it into `AGENT_MONITORING_OIDC_CLIENT_SECRET` |
   | ~~Entra ID app — `VyomGrid Dashboard` (former OIDC login, pre-cutover)~~ | ~~appId `2c093197-5041-437e-9a06-444001c6749a`~~ | **Deleted 2026-08-29** after the Auth0 cutover was verified. Was the OIDC login provider from 2026-08-25 until phase-b/12 |
+  | User-assigned managed identity — `id-vyomgrid-cloudgrant` (unit R12 Azure grant anchor, created 2026-09-03) | clientId `52e3bb4c-0d6d-493f-ac26-56bae14c36b6`; **Object (Principal) ID `431c0f7b-f9ed-49ff-9000-4cfd306c3c9b`** | App Service setting `AGENT_AZURE_GRANT_UAMI_CLIENT_ID`; attached to `vyomgrid-dashboard` alongside its system-assigned identity (which still holds the Key Vault grant — the two coexist). The **principal id**, not the client id, is the `subject` of the app's federated credential ([ADR 0080](../decisions/0080-the-azure-leg-federates-through-a-managed-identity-in-our-tenant-not-through-our-own-issuer.md) §2) |
+  | Entra ID app — `vyomgrid-cloudgrant` (**multi-tenant**, unit R12, created 2026-09-03) | appId `fb568b68-7434-4f94-bf5a-dc85dd00b37b`; objectId `52e32fbe-10ce-4aa9-8d75-d2591166e44f`; `signInAudience = AzureADMultipleOrgs` | App Service setting `AGENT_AZURE_GRANT_APP_CLIENT_ID`; the application a customer's Global Admin consents to. One federated credential `vyomgrid-cloudgrant-uami` (id `bf15ea1d-70fe-4b4d-a4f0-7d7e271f5722`). A service principal exists in our own tenant (objectId `56dbd91c-08d3-4468-921e-879d835a7470`) so the same-tenant exchange can be exercised. **No client secret and no certificate** — deliberately (ADR 0080 §5) |
   | Entra ID app — `vyomgrid-dashboard-deploy` (CI/CD identity) | appId `792a5823-72b6-42e5-a88a-38cf9df556e2` | GitHub secret `AZURE_CLIENT_ID`; passwordless — trusts `repo:Mikhil1990/AI-Assisted-Software-Development:ref:refs/heads/main` via a federated credential, Contributor on `rg-vyomgrid-prod` only |
 
 ## First external-tester target — GCP + Supabase
@@ -263,6 +265,59 @@ tokens allowed to expire in between (assertions are minutes-lived, so the wait i
 
 Verify after each step that `GET /.well-known/jwks.json` returns **200 with no credential** and lists
 the kids you expect — that request is exactly what a customer's STS makes.
+
+## The Azure grant anchor — a hard deployment dependency
+
+**Unit R12 `tasks/04`** ([ADR 0080](../decisions/0080-the-azure-leg-federates-through-a-managed-identity-in-our-tenant-not-through-our-own-issuer.md)).
+The Azure leg does **not** use the OIDC issuer above. It federates through a **user-assigned managed
+identity in our own tenant**, presented as a client assertion on our multi-tenant Entra app
+registration, in exchange for an app-only token in the *customer's* tenant.
+
+Two consequences that belong in a deployment document rather than an ADR:
+
+- **The Azure leg now depends on us running on Azure compute.** A managed-identity token is
+  obtainable only from an Azure resource with the identity attached, so the UAMI attached to the
+  `vyomgrid-dashboard` App Service is a **hard dependency of the Azure leg**. Detach it, or move the
+  app off Azure, and every Azure grant stops resolving. AWS and GCP carry no such dependency.
+- **Off Azure compute the Azure leg is simply unavailable, and that is a supported state**, not an
+  outage: `resolve_cloud_credential("azure", …)` returns `None` with a logged reason and the caller
+  falls back to the existing `ClientSecretCredential` / `SecretResolver` path. A laptop, CI, or a
+  self-hosted runtime therefore behaves exactly as it did before this unit. The connect-time
+  validator runs in the hosted API, on Azure, so it is unaffected — but a validate run anywhere else
+  reports `invalid` with "must run on Azure compute", which is the honest answer rather than a
+  fabricated pass.
+
+### Configuration
+
+| Setting | What it is |
+|---|---|
+| `AGENT_AZURE_GRANT_UAMI_CLIENT_ID` | Client id of the user-assigned managed identity in `rg-vyomgrid-prod` attached to the App Service. **A reference, not a secret** — a client id identifies an app, it does not authenticate as one. |
+| `AGENT_AZURE_GRANT_APP_CLIENT_ID` | Client id (`appId`) of our **multi-tenant** Entra app registration, the application a customer's Global Admin consents to. Also a reference, not a secret — it appears in the admin-consent URL we hand the customer. |
+
+Neither belongs in Key Vault, and neither is resolved through `SecretResolver`: there is nothing
+secret to protect, and putting them there would imply a rotation story that does not exist.
+
+**The federated identity credential is created once and never again.** It is org-independent — one
+managed identity and one app registration serve every customer — so it does not grow with the
+customer count and Entra's 20-FIC-per-app cap is never approached. Its three fields are fixed by
+Entra and are not ours to choose (ADR 0080 §2):
+
+| Field | Value |
+|---|---|
+| `issuer` | `https://login.microsoftonline.com/749804a2-0e3b-4948-9a96-f692566fc8cb/v2.0` |
+| `subject` | the **Object (Principal) ID** GUID of the user-assigned managed identity |
+| `audiences` | `["api://AzureADTokenExchange"]` |
+
+A mismatched `subject` is **created successfully without error** and fails only at token-exchange
+time, so it is worth re-reading the value rather than trusting that creation succeeding meant it was
+right. Wildcards are rejected in every field — which is why an Azure grant can carry no per-org claim
+and stores `NULL` for the audience; isolation is the customer's tenant boundary, their admin's
+consent, and their own role assignments.
+
+**The hosted image must carry the azure extras.** `Dockerfile`'s `uv sync` line includes
+`--extra azure-mgmt --extra azure-observability` because the hosted API runs the grant validator.
+Omitting them makes every Azure validate return `invalid` with an SDK-import error — the failure
+`boto3` already caused once in `tasks/02`.
 
 ## Secrets and sandboxing (cross-cutting to every deployment)
 
