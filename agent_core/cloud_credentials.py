@@ -1716,7 +1716,12 @@ def _azure_probe_infra_read(credential, grant: dict) -> str:
             "the grant names no subscription and resource group — paste both back to "
             "finish connecting"
         )
-    document = _azure_arm_get(credential, f"{scope}/resources", "2021-04-01")
+    # `.credential` is the inner `TokenCredential`; a probe is handed the `CloudCredential`
+    # wrapper, exactly as the observability probe and every GCP probe are. Passing the
+    # wrapper here shipped once and failed live with
+    # "'CloudCredential' object has no attribute 'get_token'" — the unit tests stubbed
+    # `probe=` wholesale, so the default probes were never exercised until production.
+    document = _azure_arm_get(credential.credential, f"{scope}/resources", "2021-04-01")
     return f"listed {len(document.get('value') or [])} resource(s) in {scope}"
 
 

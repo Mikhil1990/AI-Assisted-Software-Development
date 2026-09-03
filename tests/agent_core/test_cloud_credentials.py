@@ -1397,3 +1397,77 @@ def test_azure_template_provisions_the_service_principal_without_any_api_permiss
     assert not any("consent URL" in i for i in rendered["instructions"])
     # It is still reported, as a documented dead end for whoever asks why.
     assert rendered["consent_url"].endswith(f"adminconsent?client_id={APP_CLIENT_ID}")
+
+
+# --- The DEFAULT probes, which the validator tests above stub past ------------------------
+#
+# `validate_azure_grant`'s tests inject `probe=`, so until these existed the real
+# `_AZURE_PROBES` entries were never called by anything. That gap shipped a defect: the
+# infra probe passed the `CloudCredential` **wrapper** into an ARM call that needs the inner
+# `TokenCredential`, and the first hosted validate returned `invalid` with
+# "'CloudCredential' object has no attribute 'get_token'". Both probes are handed the
+# wrapper and both must unwrap it.
+
+
+def _wrapped(inner):
+    return cloud_credentials.CloudCredential(
+        cloud="azure",
+        grant_id="org-1:azure",
+        credential=inner,
+        expires_at=datetime.now(timezone.utc) + timedelta(seconds=3600),
+    )
+
+
+def test_default_infra_probe_hands_arm_the_inner_token_credential(monkeypatch):
+    inner = object()
+    seen = {}
+
+    def _fake_arm_get(credential, path, api_version):
+        seen["credential"] = credential
+        seen["path"] = path
+        return {"value": [{"name": "one"}]}
+
+    monkeypatch.setattr(cloud_credentials, "_azure_arm_get", _fake_arm_get)
+    detail = cloud_credentials._AZURE_PROBES["infra_read"](_wrapped(inner), _azure_grant())
+
+    assert seen["credential"] is inner, "the wrapper must be unwrapped before the ARM call"
+    assert seen["path"] == (
+        f"/subscriptions/{AZURE_SUBSCRIPTION}/resourceGroups/{AZURE_RESOURCE_GROUP}/resources"
+    )
+    assert "1 resource(s)" in detail
+
+
+def test_default_observability_probe_hands_the_client_the_inner_credential(monkeypatch):
+    inner = object()
+    seen = {}
+
+    class _LogsQueryClient:
+        def __init__(self, credential):
+            seen["credential"] = credential
+
+        @staticmethod
+        def query_workspace(workspace_id, query, timespan):
+            seen["workspace_id"] = workspace_id
+            return object()
+
+    module = types.ModuleType("azure.monitor.query")
+    module.LogsQueryClient = _LogsQueryClient
+    monkeypatch.setitem(sys.modules, "azure.monitor.query", module)
+
+    detail = cloud_credentials._AZURE_PROBES["observability_read"](
+        _wrapped(inner), _azure_grant()
+    )
+    assert seen["credential"] is inner
+    assert seen["workspace_id"] == AZURE_WORKSPACE
+    assert AZURE_WORKSPACE in detail
+
+
+@pytest.mark.parametrize("scope", ["infra_read", "observability_read"])
+def test_default_probes_refuse_a_grant_with_no_scope_to_read(scope):
+    """A half-configured grant must fail legibly, naming what to paste back — not raise an
+    AttributeError three frames inside an SDK."""
+    grant = _azure_grant(
+        azure_resource_group=None, azure_log_analytics_workspace_id=None
+    )
+    with pytest.raises(cloud_credentials.CloudCredentialError, match="paste"):
+        cloud_credentials._AZURE_PROBES[scope](_wrapped(object()), grant)
