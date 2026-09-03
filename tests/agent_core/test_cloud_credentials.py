@@ -1366,3 +1366,34 @@ def test_azure_grant_scope_is_empty_until_both_halves_are_pasted_back():
     fail closed rather than silently widen to the whole subscription."""
     assert cloud_credentials.azure_grant_scope(_azure_grant(azure_resource_group=None)) == ""
     assert cloud_credentials.azure_grant_scope(_azure_grant(azure_subscription_id=None)) == ""
+
+
+def test_azure_template_provisions_the_service_principal_without_any_api_permission():
+    """Verified live 2026-09-03 against a real second tenant: the browser
+    `/adminconsent` endpoint returns `AADSTS1003031` for this application and never renders
+    a consent screen, because it consents to *API permissions* and this application requests
+    none — it needs no Microsoft Graph access at all, only a service principal its customer's
+    own RBAC assignments can name.
+
+    So the artifact provisions with `az ad sp create`, which was proven to work in that same
+    tenant. This test is the guard against a later session "fixing" the artifact back to the
+    consent URL, which would require declaring a Graph permission we never exercise and would
+    show up in the customer's own consent prompt (ADR 0078 §5)."""
+    rendered = cloud_credentials.render_azure_grant_template(
+        app_client_id=APP_CLIENT_ID,
+        tenant_id=AZURE_TENANT,
+        feature_scopes=["infra_read"],
+        subscription_id=AZURE_SUBSCRIPTION,
+        resource_group=AZURE_RESOURCE_GROUP,
+    )
+    body = "\n".join(rendered["commands"])
+    assert f"az ad sp create --id {APP_CLIENT_ID}" in body
+    # The role assignment must name the principal that step produced, not a hardcoded id.
+    assert '--assignee-object-id "$SP_OBJECT_ID"' in body
+    assert body.index("az ad sp create") < body.index("az role assignment create"), (
+        "the principal must exist before a role can be assigned to it"
+    )
+    # No instruction may send the admin to the consent URL, which does not work here.
+    assert not any("consent URL" in i for i in rendered["instructions"])
+    # It is still reported, as a documented dead end for whoever asks why.
+    assert rendered["consent_url"].endswith(f"adminconsent?client_id={APP_CLIENT_ID}")

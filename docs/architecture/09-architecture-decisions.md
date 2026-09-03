@@ -89,7 +89,7 @@ written there, not inline here.*
 | [0077](../decisions/0077-one-product-profile-per-org-auto-provisioned-org-is-the-product-boundary.md) | One product profile per org, auto-provisioned — the org is the product boundary for v1 | Accepted |
 | [0078](../decisions/0078-customer-cloud-access-is-federated-and-credential-free-one-issuer-three-trust-grants.md) | Customer cloud access is federated and credential-free: one issuer, three trust grants | Accepted (decision recorded; nothing built) |
 | [0079](../decisions/0079-federated-cloud-credentials-resolve-through-their-own-seam-not-secretresolver.md) | Federated cloud credentials resolve through their own seam, not `SecretResolver` | Accepted (decision recorded; nothing built) |
-| [0080](../decisions/0080-the-azure-leg-federates-through-a-managed-identity-in-our-tenant-not-through-our-own-issuer.md) | The Azure leg federates through a managed identity in our tenant, not through our own issuer | Accepted (decision recorded; nothing built) |
+| [0080](../decisions/0080-the-azure-leg-federates-through-a-managed-identity-in-our-tenant-not-through-our-own-issuer.md) | The Azure leg federates through a managed identity in our tenant, not through our own issuer | Accepted (built and verified live 2026-09-03, `tasks/04` — including the cross-tenant exchange) |
 
 <!-- END GENERATED: adr-index -->
 

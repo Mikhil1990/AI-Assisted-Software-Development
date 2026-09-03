@@ -1536,9 +1536,24 @@ AZURE_WORKSPACE_PLACEHOLDER = "YOUR_LOG_ANALYTICS_WORKSPACE_NAME"
 
 
 def _azure_admin_consent_url(app_client_id: str, tenant_id: str) -> str:
-    """The URL a customer's Global Admin opens to provision our service principal in their
-    tenant. `organizations` is the fallback authority when they have not told us their
-    tenant yet — Entra resolves it from whoever signs in."""
+    """The browser admin-consent URL — **recorded, but not the provisioning path we hand a
+    customer**, because for this application it does not work.
+
+    Verified live 2026-09-03 against a real second tenant: this endpoint returns
+    **`AADSTS1003031: Misconfigured required resource access in client application
+    registration`** and never renders a consent screen. The cause is not a misconfiguration
+    we can fix by editing a value — `/adminconsent` exists to consent to *API permissions*,
+    and our application deliberately requests **none**. It needs no Microsoft Graph access
+    whatsoever: all it needs is a service principal object in the customer's tenant that
+    their own Azure RBAC role assignments can then name.
+
+    Making this URL render would mean declaring a Graph permission we never exercise, which
+    the customer would see in their own consent prompt as a claim on their directory that we
+    do not need — precisely the over-privilege ADR 0078 §5 exists to prevent. So the artifact
+    provisions the service principal with `az ad sp create` instead (proven working in that
+    same tenant), and this URL is kept only as a documented dead end so a later session does
+    not "fix" the artifact back into it.
+    """
     authority = (tenant_id or "").strip() or "organizations"
     return (
         f"https://login.microsoftonline.com/{authority}/adminconsent"
@@ -1607,13 +1622,18 @@ def render_azure_grant_template(
     ]
 
     commands = [
-        "# 1. Consent, as a Global Admin, by opening this URL in a browser:",
-        f"#    {consent_url}",
+        "# Run this as a Global Admin of the Microsoft Entra tenant you want to connect —",
+        "# Azure Cloud Shell works, and needs nothing installed.",
         "#",
-        "# 2. Find the service principal that consent provisioned in your tenant:",
+        "# 1. Provision our application in YOUR tenant. This creates the enterprise",
+        "#    application; deleting it later revokes our access instantly, and only you",
+        "#    can do that. It grants no access to anything by itself.",
+        f'az ad sp create --id {app_client_id} 2>/dev/null || '
+        f'echo "already provisioned — continuing"',
         f'SP_OBJECT_ID=$(az ad sp show --id {app_client_id} --query id -o tsv)',
+        'echo "Service principal in your tenant: $SP_OBJECT_ID"',
         "",
-        "# 3. Assign it exactly these read roles, at exactly these scopes:",
+        "# 2. Assign it exactly these read roles, at exactly these scopes:",
     ]
     for assignment in assignments:
         commands.append(
@@ -1623,15 +1643,17 @@ def render_azure_grant_template(
         )
 
     instructions = [
-        "Open the consent URL as a Global Admin of the Microsoft Entra tenant you want to "
-        "connect, and approve. This provisions our application in your tenant as an "
-        "enterprise application; deleting that application revokes our access instantly, "
-        "and only you can do it.",
-        "Consent alone grants no access to any resource. Until you make the role "
-        "assignments below, the application can obtain a token and read nothing.",
-        "Run the commands above (Cloud Shell works), or in the portal: Resource group -> "
-        "Access control (IAM) -> Add role assignment, picking the role and this "
-        "application, once per row.",
+        "Open Azure Cloud Shell signed in as a Global Admin of the Microsoft Entra tenant "
+        "you want to connect, and run the commands above in order.",
+        "Step 1 provisions this platform's application in your tenant as an enterprise "
+        "application. That step grants no access to anything — it only creates the identity "
+        "your role assignments in step 2 can name. Deleting that enterprise application "
+        "revokes our access instantly, and only you can do it.",
+        "Step 2 is where access is actually granted, and it is scoped to the one resource "
+        "group (and workspace) you name — never to the whole subscription.",
+        "In the portal instead of the CLI: Resource group -> Access control (IAM) -> Add "
+        "role assignment, picking the role and this application, once per row. The "
+        "enterprise application must exist first, which is what step 1 does.",
         "Paste your directory (tenant) ID, subscription ID and resource group back here to "
         "finish connecting. We store them as references; we never hold a credential.",
     ]

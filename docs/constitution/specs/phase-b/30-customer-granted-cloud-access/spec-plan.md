@@ -29,7 +29,7 @@ through our own issuer; read it with 0078, it is not optional for `tasks/04`) ·
 (`execution_mode`, the axis this one is independent of) ·
 [ADR 0068](../../../../decisions/0068-observability-is-a-connector-family-push-triggered-and-pull-enriched.md)
 (never poll — binds this spec's validator)
-**Status:** `partial` · 2026-09-03 · unit R12 · stream `deployment` · tests 464 · decisions closed
+**Status:** `partial` · 2026-09-03 · unit R12 · stream `deployment` · tests 496 · decisions closed
 2026-09-02, **amended 2026-09-03** ·
 [ADR 0078](../../../../decisions/0078-customer-cloud-access-is-federated-and-credential-free-one-issuer-three-trust-grants.md)
 + [ADR 0079](../../../../decisions/0079-federated-cloud-credentials-resolve-through-their-own-seam-not-secretresolver.md)
@@ -61,11 +61,26 @@ least privilege — Cloud Logging `403 PERMISSION_DENIED "Permission denied for 
 against an **enabled** API. The first live run also found a real template defect, now fixed and
 regression-tested: `iamcredentials.googleapis.com` was never enabled, because it belongs to the
 exchange rather than to any feature scope, so a scope-derived API list could not imply it.
-**Not deployed** — the hosted image gains `--extra gcp-mgmt --extra gcp-observability` in this
-change (uncommitted), and until it ships `POST …/cloud-grants/gcp/validate` cannot run hosted, so
-the production `gcp` grant is correctly still **`pending`**: only a passing validate sets `active`
-(VD4). `tasks/04` (Azure) and `tasks/05` (the Settings panel + the remaining `map/` and docs rows)
-are not started.
+The hosted image gains `--extra gcp-mgmt --extra gcp-observability`, and until that ships
+`POST …/cloud-grants/gcp/validate` cannot run hosted, so the production `gcp` grant is correctly
+still **`pending`**: only a passing validate sets `active` (VD4). **`tasks/04` built** — the `azure`
+`_ADAPTERS` entry (`ManagedIdentityCredential` → `ClientAssertionCredential`, ADR 0080, our OIDC
+issuer deliberately not involved), migration `0032` adding the three Azure scope-binding columns
+`0031` lacked, `render_azure_grant_template`, `validate_azure_grant`, the Azure branches of both
+routes (both `501`s now gone) and both Azure call sites rewired federated-first — neither changing
+shape, since `ClientAssertionCredential` and `ClientSecretCredential` are both
+`azure.core.credentials.TokenCredential`; pytest 464 → 496. **The live CROSS-TENANT exchange is
+VERIFIED** — the item ADR 0080 explicitly deferred. From the `vyomgrid-dashboard` App Service into a
+real second Entra tenant (`2580a585-…`, on **Entra ID Free**): an app-only ARM token issued in that
+tenant as its own service principal, a `Reader`-granted resource group read `200`, and an
+**ungranted resource group that exists** read `403 AuthorizationFailed` — a control where only
+authorization can explain the failure. Two claims inherited from `tasks/04` are **corrected**: the
+Entra P1/P2 licence wall does not bind this flow, and the admin-consent URL cannot work for an
+application that requests no API permissions (`AADSTS1003031`), so the artifact provisions with
+`az ad sp create` instead (VD10, VD11). Field report:
+[azure-cloud-connector-field-report.md](../../../../help/azure-cloud-connector-field-report.md).
+`tasks/05` (the Settings panel + the remaining `map/` and docs rows) is **the only step left**; it
+owns the flip of this line to `built`.
 
 ---
 
@@ -301,6 +316,49 @@ API it may reference is `AssumeRoleWithWebIdentity` and its GCP/Azure equivalent
 token and read nothing. Extend the file list in
 `tests/agent_core/test_cloud_query_readonly.py`, never loosen the pattern (K10-adjacent — the same
 rule A6 followed).
+
+**VD10 — an Azure grant stores its own subscription, resource group and Log Analytics workspace
+(migration `0032`).** Closed 2026-09-03 during `tasks/04`. `0031` gave an azure grant
+`azure_tenant_id` and `azure_consent_status`, which is enough to **mint** a token in the customer's
+tenant but not enough to **read** anything with it: an ARM read needs a subscription and a resource
+group, and a Log Analytics read needs a workspace. Without them `tasks/04`'s validator had no scope
+to probe and the consent artifact had nothing to interpolate into `--scope`, so it could only ever
+emit placeholders. The three columns are the Azure analogue of `aws_role_arn` —
+**references the admin pastes back**, all nullable until they do. A subscription GUID is not a
+secret and authorizes nothing without the consent and role assignments that live in the customer's
+own tenant, so `0031`'s no-credential rule is intact. They sit on `org_cloud_grants` rather than
+`org_runtime_config` for VD1's reasons exactly, plus one more: `TenantEnvironment.azure` already
+carries **our** deployment's subscription, which belongs to a different party and must not be
+conflated with the customer's. *Rejected: discovering the scope live from ARM* — an RG-scoped
+`Reader` is refused on a subscription-scope list, so discovery would usually fail and the artifact
+could still only emit placeholders. *Rejected: placeholders plus a permanently `checked: false`
+read probe* — that makes VD5(b), the one hard assertion the validator has on Azure, unenforceable.
+
+**VD11 — the Azure consent artifact provisions the service principal with `az ad sp create`, not
+the admin-consent URL.** Closed 2026-09-03 during `tasks/04`, **against `tasks/04` Step 3's literal
+wording**, on live evidence. `https://login.microsoftonline.com/{tenant}/adminconsent` returns
+**`AADSTS1003031: Misconfigured required resource access`** for this application and never renders a
+consent screen. The cause is structural, not a value we can correct: `/adminconsent` exists to
+consent to **API permissions**, and this application deliberately requests **none** — it needs no
+Microsoft Graph access at all, only a service principal object that the customer's own Azure RBAC
+assignments can name. `az ad sp create --id <app>` produces the identical enterprise application,
+was proven working in a real second tenant, and asks for nothing extra; the artifact already
+required `az` for the role assignments, so it is now one self-contained script. **ADR 0080 §3's
+three isolation controls are unaffected** — provisioning still requires that tenant's Global Admin,
+and deleting the enterprise application still revokes access instantly and unilaterally.
+*Rejected: declaring a Microsoft Graph `User.Read` purely so the browser flow renders* — it requests
+a directory permission we never exercise, which the customer would see in their own consent prompt,
+and that is the over-privilege ADR 0078 §5 exists to prevent, accepted for cosmetics. The consent
+URL is still returned in the template payload and is documented **as a dead end**, guarded by
+`test_azure_template_provisions_the_service_principal_without_any_api_permission` so a later session
+does not "fix" the artifact back into it.
+
+**Two claims in `tasks/04` and ADR 0080 are corrected by the live run and must not be re-cited.**
+(1) **The Entra P1/P2 licence wall does not bind this flow** — the second tenant was a personal-email
+Default Directory on **Entra ID Free** and every step worked; the citation was an untested
+assumption. (2) **The cross-tenant exchange is no longer deferred** — it was exercised live with a
+negative control (ADR 0080's dated append; the
+[field report](../../../../help/azure-cloud-connector-field-report.md)).
 
 ---
 

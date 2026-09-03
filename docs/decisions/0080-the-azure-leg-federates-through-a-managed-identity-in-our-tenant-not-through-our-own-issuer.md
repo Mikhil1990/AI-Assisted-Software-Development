@@ -1,6 +1,6 @@
 # 0080. The Azure leg federates through a managed identity in our tenant, not through our own issuer
 
-**Status:** Accepted (decision recorded; nothing built)
+**Status:** Accepted (built and verified live 2026-09-03, `tasks/04` — including the cross-tenant exchange)
 **Date:** 2026-09-03
 **Unit:** R12 — customer-granted cloud access · spec
 [phase-b/30](../constitution/specs/phase-b/30-customer-granted-cloud-access/spec-plan.md) ·
@@ -176,3 +176,22 @@ token exchange, so it would have shipped as a silent, late-surfacing break.
 - **The cross-tenant exchange itself, as a verified fact.** Documented GA and relied upon, but not
   yet exercised here against a consenting second tenant. Deferred to the first real customer tenant
   or to X1, whichever comes first, and to be recorded as unverified until then.
+
+**Update — 2026-09-03 (append only; the decision above is unchanged).** This deferral is
+**retired**. A second Entra tenant (`2580a585-…`, a personal-email Default Directory on **Entra ID
+Free**) became available during `tasks/04`, and the cross-tenant exchange was exercised live from the
+`vyomgrid-dashboard` App Service: an app-only ARM token was issued in that tenant
+(`tid`/`oid` matching its own service principal), a `Reader`-granted resource group read `200`, and
+an ungranted resource group **that exists** read `403 AuthorizationFailed`. Evidence and the negative
+control's design are in [the Azure field report](../help/azure-cloud-connector-field-report.md).
+
+Two claims made above are corrected by that run, and should not be re-cited:
+
+- **The "Entra P1/P2 licence wall" does not bind this flow.** Neither provisioning a multi-tenant
+  application into a tenant nor assigning it an RBAC role needs a paid Entra tier. The claim was an
+  untested assumption inherited from an earlier session.
+- **§2's browser admin-consent step does not work for this application.** `/adminconsent` consents to
+  *API permissions*, and this application deliberately requests none, so it returns
+  `AADSTS1003031` and never renders. Provisioning is `az ad sp create` instead — the same enterprise
+  application object, the same unilateral revocation, and **no Graph permission requested that we do
+  not use**. §3's three isolation controls are unaffected.

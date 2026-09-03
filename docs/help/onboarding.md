@@ -124,13 +124,14 @@ VyomGrid operates **two identity anchors** — never a credential you mint for u
 * **AWS & GCP:** Federated against our public OIDC discovery endpoint (`https://app.vyomgrid.com/.well-known/openid-configuration` and `jwks.json`). Both endpoints are deliberately public and unauthenticated — your cloud's STS fetches them anonymously at each exchange.
 * **Azure:** Federated via a managed identity in our own tenant plus Microsoft Entra multi-tenant consent (ADR 0080). Azure does **not** use the OIDC issuer above.
 
-> **What is live today (2026-09-03).** **AWS and GCP are both built.** AWS is deployed and verified
+> **What is live today (2026-09-03).** **All three clouds are built.** AWS is deployed and verified
 > end to end against a real customer account. GCP ships in phase-b/30 `tasks/03` — adapter, template
-> generation and validator — and its section below is generated from the code rather than written by
-> hand. **Azure is specified but not yet built** (`tasks/04`); its section describes the intended
-> shape, not a flow you can complete today. The self-serve *Settings → Cloud Grants* panel is also
-> not built yet (`tasks/05`); both the AWS and GCP flows currently run through the API, as shown
-> below. Nothing here asks you to create a static credential on any cloud, now or later.
+> generation and validator. **Azure ships in `tasks/04`** and its cross-tenant exchange has been
+> exercised live against a real second Entra tenant, with a negative control proving the
+> resource-group scope binds ([field report](azure-cloud-connector-field-report.md)). Each section
+> below is generated from the code rather than written by hand. The self-serve *Settings → Cloud
+> Grants* panel is **not** built yet (`tasks/05`), so all three flows currently run through the API,
+> as shown below. Nothing here asks you to create a static credential on any cloud, now or later.
 
 ---
 
@@ -529,30 +530,113 @@ project and only you can remove it, which is the property this whole design exis
 
 #### Variation C: Microsoft Azure
 
-> **Not built yet**, and the architecture below is the *amended* one (ADR 0080): VyomGrid
-> authenticates with a **user-assigned managed identity in its own tenant**, not with the public OIDC
-> issuer used for AWS and GCP, and never with a client secret. One consequence is visible to you:
-> an Entra federated identity credential carries **no per-customer claim** — its issuer, subject and
-> audience are all fixed — so Azure isolation is your tenant boundary, your Global Admin's consent,
-> and the role assignments you make, rather than a per-grant audience.
+> **Azure works differently from AWS and GCP, and the difference is visible to you.** VyomGrid
+> authenticates with a **user-assigned managed identity in its own tenant** (ADR 0080) — not with the
+> public OIDC issuer, and never with a client secret. An Entra federated identity credential carries
+> **no per-customer claim**: its issuer, subject and audience are all fixed and org-independent. So
+> Azure isolation is your tenant boundary, your Global Admin's authorization, and the role
+> assignments you make — not a per-grant audience. Correspondingly, an Azure grant stores no minted
+> audience at all, and you will not be asked to paste one.
 
-* **Architecture:** Multi-Tenant Microsoft Entra Enterprise Application (Service Principal).
-* **Setup:**
-  1. In **Settings → Cloud Grants**, select **Azure** and click **Authorize Multi-Tenant App**.
-  2. Your Azure Global Administrator accepts the Entra ID consent prompt. This creates the VyomGrid Service Principal inside your directory.
-  3. In the Azure Portal or via Azure CLI, assign the enterprise application read-only access to your subscription or resource group:
-     ```bash
-     az role assignment create \
-       --assignee "<VYOMGRID_APP_CLIENT_ID>" \
-       --role "Reader" \
-       --scope "/subscriptions/<YOUR_SUBSCRIPTION_ID>/resourceGroups/<YOUR_RG>"
+* **Architecture:** a multi-tenant Microsoft Entra enterprise application (service principal) in
+  *your* directory, holding only the Azure RBAC roles you assign it.
 
-     az role assignment create \
-       --assignee "<VYOMGRID_APP_CLIENT_ID>" \
-       --role "Log Analytics Reader" \
-       --scope "/subscriptions/<YOUR_SUBSCRIPTION_ID>/resourceGroups/<YOUR_RG>"
-     ```
-  4. Paste your **Azure Tenant ID** and **Subscription ID** in the dashboard and click **Validate Grant**.
+##### Option 1: Azure CLI (the verified path)
+
+Run this as a **Global Administrator of the tenant you want to connect**. Azure Cloud Shell works and
+needs nothing installed. Check you are in the right directory first — `az account show` must print
+the tenant you intend to connect.
+
+```bash
+# VyomGrid federated read access — scopes granted: infra_read, observability_read.
+# No secret and no certificate exists for this application. VyomGrid presents a token
+# minted seconds earlier by a managed identity in its own tenant and receives an app-only
+# token in YOURS, valid for at most one hour.
+
+APP_ID="<VYOMGRID_APP_CLIENT_ID>"          # from GET .../cloud-grants/azure/template
+SUBSCRIPTION_ID="<YOUR_SUBSCRIPTION_ID>"
+RESOURCE_GROUP="<YOUR_RESOURCE_GROUP>"
+
+# 1. Provision VyomGrid's application in YOUR tenant. This creates the enterprise
+#    application and grants access to NOTHING — it only creates the identity that
+#    step 2 can name. Deleting that enterprise application revokes VyomGrid's access
+#    instantly, and only you can do it.
+az ad sp create --id "$APP_ID" 2>/dev/null || echo "already provisioned — continuing"
+SP_OBJECT_ID=$(az ad sp show --id "$APP_ID" --query id -o tsv)
+
+# 2. Assign ONLY the roles for the scopes you ticked, at RESOURCE GROUP scope.
+#    Never assign Reader at subscription scope: Azure's built-in Reader is */read at
+#    whatever scope it lands on, so on Azure the SCOPE is the least-privilege control.
+#    Never Contributor, Owner or User Access Administrator — VyomGrid only ever reads
+#    and proposes, and never applies a change to your cloud.
+az role assignment create --assignee-object-id "$SP_OBJECT_ID" \
+  --assignee-principal-type ServicePrincipal --role "Reader" \
+  --scope "/subscriptions/$SUBSCRIPTION_ID/resourceGroups/$RESOURCE_GROUP"
+
+# 3. Only if you ticked observability_read — scoped to the WORKSPACE, not the group.
+az role assignment create --assignee-object-id "$SP_OBJECT_ID" \
+  --assignee-principal-type ServicePrincipal --role "Log Analytics Reader" \
+  --scope "/subscriptions/$SUBSCRIPTION_ID/resourceGroups/$RESOURCE_GROUP/providers/Microsoft.OperationalInsights/workspaces/<YOUR_WORKSPACE_NAME>"
+```
+
+In the portal instead of the CLI: **Resource group → Access control (IAM) → Add role assignment**,
+once per row. The enterprise application must exist first, which is what step 1 does.
+
+> **Why a CLI step rather than a consent link.** Microsoft's admin-consent URL exists to consent to
+> **API permissions**, and VyomGrid's application deliberately requests **none** — it needs no
+> Microsoft Graph access at all. Sending you to that URL returns `AADSTS1003031` and shows nothing.
+> Making it work would mean VyomGrid declaring a directory permission it never uses, which you would
+> then see in your own consent prompt. `az ad sp create` produces exactly the same enterprise
+> application, with the same instant revocation, and asks for nothing extra.
+
+##### Creating the grant and validating it
+
+```bash
+# 1. Create the grant. pipeline_read is not available on Azure — Azure Pipelines
+#    authenticates with an ADO PAT, which is not on a cloud IAM plane at all.
+curl -sS -X POST -H "Authorization: Bearer $PAT" -H "Content-Type: application/json" \
+  -d '{"cloud":"azure","feature_scopes":["infra_read","observability_read"]}' \
+  "https://app.vyomgrid.com/api/orgs/$ORG/cloud-grants"
+
+# 2. Fetch the artifact rendered for THAT grant (gives you APP_ID and the exact commands).
+curl -sS -H "Authorization: Bearer $PAT" \
+  "https://app.vyomgrid.com/api/orgs/$ORG/cloud-grants/azure/template"
+
+# 3. Paste back what your own console produced. All references, never credentials.
+curl -sS -X PATCH -H "Authorization: Bearer $PAT" -H "Content-Type: application/json" \
+  -d '{"azure_tenant_id":"<TENANT_ID>","azure_subscription_id":"<SUBSCRIPTION_ID>",
+       "azure_resource_group":"<RESOURCE_GROUP>",
+       "azure_log_analytics_workspace_id":"<WORKSPACE_ID>",
+       "azure_consent_status":"granted"}' \
+  "https://app.vyomgrid.com/api/orgs/$ORG/cloud-grants/azure"
+
+# 4. Validate. This is the ONLY thing that makes the grant usable.
+curl -sS -X POST -H "Authorization: Bearer $PAT" \
+  "https://app.vyomgrid.com/api/orgs/$ORG/cloud-grants/azure/validate"
+```
+
+Marking consent in step 3 is a **claim**, not an activation — the grant stays `pending` until step 4
+passes.
+
+##### Reading the validate result
+
+* `read:<scope>` failing → `invalid`, naming which scope. Usually the role assignment has not
+  propagated yet (give it a minute) or it landed on a different resource group than the one you
+  pasted back.
+* `scoped_to_resource_group` / `least_privilege` reported with `"checked": false` → **not a failure.**
+  Reading your own role assignments needs a permission the grant may not carry, and VyomGrid does not
+  ask for a wider role to make its own check pass. It says so rather than inventing a verdict.
+* A **write-capable role** (`Contributor`, `Owner`, `User Access Administrator`) → the grant still
+  activates, because your IAM is the authority on what you choose to grant, but it is reported
+  prominently. VyomGrid never applies a change to your cloud, so such a role grants far more than it
+  will ever use and removing it costs you nothing.
+
+##### Revoking
+
+Delete the enterprise application in **Microsoft Entra ID → Enterprise applications**, or remove the
+role assignments. Either ends VyomGrid's access immediately and needs nothing from us. Deleting the
+grant record in VyomGrid removes *our* record and revokes nothing in your tenant — only you can do
+that.
 
 ---
 

@@ -1,0 +1,242 @@
+# Azure cloud connector — field report, 2026-09-03
+
+Unit **R12**, spec [phase-b/30](../constitution/specs/phase-b/30-customer-granted-cloud-access/spec-plan.md)
+`tasks/04`, stream `deployment`. Companion to the
+[AWS field record](aws-cloud-connect-field-record.md) and the
+[GCP field report](gcp-cloud-connector-field-report.md).
+
+**This is a record of what happened, not a how-to.** The customer-facing instructions live in
+[onboarding.md](onboarding.md); the decisions live in
+[ADR 0078](../decisions/0078-customer-cloud-access-is-federated-and-credential-free-one-issuer-three-trust-grants.md)
+and [ADR 0080](../decisions/0080-the-azure-leg-federates-through-a-managed-identity-in-our-tenant-not-through-our-own-issuer.md).
+
+**Headline: the cross-tenant exchange is no longer deferred.** ADR 0080 recorded it as documented-GA
+but unexercised, and `tasks/04` was written to record it as unverified. A second Entra tenant became
+available on the day of the build, so it was exercised against a real third-party tenant instead —
+with a negative control. The deferred item in ADR 0080 §*Explicitly deferred* is **retired**.
+
+---
+
+## 1. The system under test
+
+Two genuinely separate Entra tenants, not two subscriptions in one directory:
+
+| | Tenant | Subscription | Role |
+|---|---|---|---|
+| **A — us** | `749804a2-0e3b-4948-9a96-f692566fc8cb` | `bad15a45-…` | the platform. `vyomgrid-dashboard` App Service, the UAMI, the app registration |
+| **B — the customer** | `2580a585-e22a-4953-b14c-e511355cf5b3` | `551034a0-8071-4990-9ef2-c0885bd558cb` | a personal-email Azure account's **Default Directory**, on **Entra ID Free** |
+
+That B is on Entra ID Free matters: `tasks/04` and ADR 0080 both cited an "Entra P1/P2 licence wall"
+as a reason the cross-tenant leg was deferred. **It does not bind.** Neither provisioning a
+multi-tenant application into a tenant nor assigning it an RBAC role requires a paid Entra tier.
+The citation was inherited from an earlier session's assumption and was never tested; it is wrong.
+
+What was stood up in tenant A, once, and never per-customer:
+
+| Object | Value |
+|---|---|
+| User-assigned managed identity `id-vyomgrid-cloudgrant` | clientId `52e3bb4c-0d6d-493f-ac26-56bae14c36b6`, **principalId `431c0f7b-f9ed-49ff-9000-4cfd306c3c9b`** |
+| Multi-tenant app registration `vyomgrid-cloudgrant` | appId `fb568b68-7434-4f94-bf5a-dc85dd00b37b`, `signInAudience = AzureADMultipleOrgs` |
+| Federated identity credential `vyomgrid-cloudgrant-uami` | issuer `https://login.microsoftonline.com/749804a2-…/v2.0` · subject `431c0f7b-…` · audiences `["api://AzureADTokenExchange"]` |
+
+The `subject` is the **UAMI's** principal id. The App Service also has a *system-assigned* identity
+(`a3d82643-…`) which is what holds the Key Vault grant; using that GUID here would have created the
+FIC successfully and failed only at exchange time. Attaching the UAMI preserved the system-assigned
+identity — `az webapp identity assign --identities` returned `"type": "SystemAssigned, UserAssigned"`,
+so nothing about Key Vault access changed.
+
+---
+
+## 2. Chronology — what actually happened, in order
+
+### 2.1 Same-tenant exchange (App Service SSH, tenant A) — PASSED first time
+
+Run **on the App Service**, not a developer machine: a managed-identity token is unobtainable off
+Azure compute, so a local run would have tested nothing (ADR 0080 §4). The container shell does not
+inherit App Service application settings — only PID 1 has them — so `/proc/1/environ` was read first,
+and `az` is not on the container's PATH, so `/app/.venv/bin/python` with **stdlib `urllib` only** was
+used. Notably this needed **no deploy**: the identity endpoint is plain HTTP, so the check ran
+against the image already in production, which had no Azure SDK in it.
+
+```
+STEP1 OK managed-identity assertion acquired, len=1984
+STEP2 OK app-only ARM token in tenant 749804a2-0e3b-4948-9a96-f692566fc8cb
+{ "aud": "https://management.azure.com",
+  "iss": "https://sts.windows.net/749804a2-0e3b-4948-9a96-f692566fc8cb/",
+  "oid": "56dbd91c-08d3-4468-921e-879d835a7470",
+  "appid": "fb568b68-7434-4f94-bf5a-dc85dd00b37b",
+  "exp": 1788402050 }
+```
+
+### 2.2 Browser admin consent (tenant B) — FAILED, and the failure is structural
+
+`https://login.microsoftonline.com/2580a585-…/adminconsent?client_id=fb568b68-…` returned:
+
+```
+AADSTS1003031: Misconfigured required resource access in client application registration.
+```
+
+An earlier attempt against the `/organizations` authority failed at sign-in before this, which was
+initially diagnosed as a personal-Microsoft-account restriction. That diagnosis was **wrong** — with
+the tenant GUID in the path the sign-in proceeded and the *real* error surfaced. See §4.1.
+
+### 2.3 Provisioning via the CLI (tenant B Cloud Shell) — PASSED
+
+```
+az ad sp create --id fb568b68-7434-4f94-bf5a-dc85dd00b37b
+→ "id": "7ce37804-b2c3-43de-b7b6-998437ed8267"
+  "appOwnerOrganizationId": "749804a2-0e3b-4948-9a96-f692566fc8cb"
+  "signInAudience": "AzureADMultipleOrgs"
+```
+
+A service principal for tenant A's application, existing in tenant B. This is the same enterprise
+application object browser consent would have produced.
+
+### 2.4 Resource groups and the role assignment (tenant B Cloud Shell)
+
+Two resource groups created seconds apart in the same subscription by the same account:
+`rg-vyomgrid-probe` (granted) and `rg-vyomgrid-control` (**deliberately ungranted**).
+
+```
+az role assignment create --assignee-object-id 7ce37804-… \
+  --assignee-principal-type ServicePrincipal --role "Reader" \
+  --scope "/subscriptions/551034a0-…/resourceGroups/rg-vyomgrid-probe"
+→ roleDefinitionId …/acdd72a7-3385-48ef-bd42-f606fba81ae7   (built-in Reader)
+  scope …/resourceGroups/rg-vyomgrid-probe
+```
+
+That command is **byte-for-byte what `render_azure_grant_template` emits** — same flags, same
+`--scope` shape. The artifact was not adapted to make the test pass.
+
+### 2.5 Cross-tenant exchange and the two reads (App Service SSH, tenant A) — PASSED
+
+```
+CROSS-TENANT EXCHANGE OK
+{ "iss": "https://sts.windows.net/2580a585-e22a-4953-b14c-e511355cf5b3/",
+  "tid": "2580a585-e22a-4953-b14c-e511355cf5b3",
+  "oid": "7ce37804-b2c3-43de-b7b6-998437ed8267",
+  "appid": "fb568b68-7434-4f94-bf5a-dc85dd00b37b" }
+
+GRANTED rg-vyomgrid-probe   -> HTTP 200 value=0
+CONTROL rg-vyomgrid-control -> HTTP 403 AuthorizationFailed
+   "The client 'fb568b68-…' with object id '7ce37804-…' does not have authorization
+    to perform action 'Microsoft.Resources/subscriptions/resourcegroups/resources/read'"
+```
+
+`value=0` is correct and is **not** a weak result: the resource group is empty, so `200` — not the
+count — is the authorization signal.
+
+**On the negative control.** The GCP run learned that a `403` can mean "API disabled" rather than
+"permission denied", which proves nothing. The Azure equivalent trap is a read failing because the
+resource *does not exist*. `rg-vyomgrid-control` was created for exactly this reason: it exists, in
+the same subscription, made by the same account, minutes apart from the granted one. The only
+difference between the two is the role assignment, and the 403 names our client and object id
+explicitly. **Authorization is the sole available explanation.**
+
+---
+
+## 3. The defects this run exposed
+
+### 3.1 The admin-consent URL cannot work for this application — **artifact changed**
+
+`tasks/04` Step 3 specified "the admin-consent URL for our multi-tenant app". That endpoint exists to
+consent to **API permissions**, and this application deliberately requests none: it needs no
+Microsoft Graph access at all, only a service principal its customer's own Azure RBAC can name.
+An application with no `requiredResourceAccess` gets `AADSTS1003031` and never renders a screen.
+
+Making the URL work would mean declaring a Graph permission we never exercise — which the customer
+would see in their own consent prompt as a claim on their directory that we do not need. That is the
+over-privilege [ADR 0078](../decisions/0078-customer-cloud-access-is-federated-and-credential-free-one-issuer-three-trust-grants.md)
+§5 exists to prevent, accepted purely for a nicer browser flow.
+
+**Resolved (user decision, 2026-09-03): the artifact provisions with `az ad sp create`.** Step 1 of
+the generated script creates the enterprise application; step 2 assigns the roles. The artifact
+already required `az` for the role assignments, so it is now self-contained rather than half browser
+and half shell. The consent URL is still returned in the payload and is documented **as a dead end**,
+with a test (`test_azure_template_provisions_the_service_principal_without_any_api_permission`)
+guarding against a later session "fixing" the artifact back into it.
+
+**The security property is unchanged.** Provisioning still requires a Global Admin of that tenant,
+still produces an enterprise application, and deleting that application still revokes our access
+instantly and unilaterally — ADR 0080 §3's three isolation controls all hold.
+
+### 3.2 The Entra P1/P2 licence wall does not exist for this flow
+
+Recorded in `tasks/04` and ADR 0080 as a reason to defer. Tenant B is Entra ID **Free** and every
+step worked. **Do not re-cite it.**
+
+### 3.3 The grant had nowhere to record a scope — **migration `0032`**
+
+`0031` gave an azure grant `azure_tenant_id` and `azure_consent_status`, which is enough to mint a
+token in the customer's tenant but not enough to read anything with it: an ARM read needs a
+subscription and resource group, a Log Analytics read needs a workspace. The validator had no scope
+to probe and the artifact had nothing to interpolate into `--scope`. Migration `0032` adds
+`azure_subscription_id`, `azure_resource_group`, `azure_log_analytics_workspace_id` — references the
+admin pastes back, the Azure analogue of `aws_role_arn`. A subscription GUID is not a secret and
+authorizes nothing without the consent and role assignments that live in the customer's tenant, so
+the no-credential rule is intact.
+
+### 3.4 The image had no Azure SDKs — **fixed in the same change**
+
+`Dockerfile`'s `uv sync` carried `aws-mgmt`, `gcp-mgmt` and `gcp-observability` but neither azure
+extra, so the hosted validator could not have exercised an Azure grant. This is the third time this
+line has been the failure: `boto3` was missing in `tasks/02` and cost a redeploy, `tasks/03`
+pre-empted it for GCP. `--extra azure-mgmt --extra azure-observability` now ships in the same commit
+as the adapter. `azure-identity` resolves to **1.25.3**, and `ClientAssertionCredential(tenant_id,
+client_id, func)` was confirmed present at that version before the adapter was written — the
+`google-auth`-floor trap `tasks/03` hit was checked for and is absent here.
+
+---
+
+## 4. Design properties that held up
+
+- **Least privilege is real, and provable.** §2.5's control is the proof: `Reader` at resource-group
+  scope reads that resource group and is refused on the one next to it. On Azure the *scope* is the
+  control — `Reader` is `*/read` wherever it lands — which is why the artifact never emits a
+  subscription scope and the validator asserts on the scope string, not just the role name.
+- **No per-org claim, and none pretended.** An azure grant stores `NULL` for `audience` and
+  `external_id` (VD6a). `mint_grant_assertion` refuses an azure grant and is never reached — asserted
+  by a test that fails the run if it is called.
+- **Nothing we hold is a credential.** The exchange presents a managed-identity token minted seconds
+  earlier and expiring within the hour. No client secret and no certificate exists for this app.
+- **Revocation is unilateral.** Deleting the enterprise application in tenant B, or removing the role
+  assignment, ends access without anything from us.
+- **`None` is a supported outcome.** Off Azure compute the adapter returns `None` with a logged
+  reason and both call sites fall back to `ClientSecretCredential` unchanged. The adapter acquires
+  the managed-identity token **eagerly** so this is a clean `None` at resolve time rather than a late
+  SDK error inside a client.
+
+---
+
+## 5. Operational notes, for whoever next drives this by hand
+
+Carried forward from the GCP report §6.8 and confirmed again here:
+
+- The **App Service SSH console** is a container shell — no `az`, no signed-in identity. It works
+  only because the managed identity is attached to *that* resource. Cloud Shell cannot substitute.
+- An SSH shell **does not inherit App Service application settings**; only PID 1 has them. Read
+  `/proc/1/environ` first.
+- Paste multi-line Python as a **single base64 one-liner**. ~2.1k and ~2.6k characters both pasted
+  fine. A heredoc gets its indentation mangled by the browser terminal.
+- Prefer stdlib `urllib` over an SDK for a by-hand check — it runs on whatever the image contains,
+  and here it meant the whole same-tenant proof needed no deploy at all.
+- **Watch for hand-edited base64.** One control run failed with
+  `InvalidURL: URL can't contain control characters` because a trailing space was introduced while
+  copying the blob into a chat message. That was a transcription fault, not a finding — regenerate
+  the encoding from a file rather than editing it by hand.
+
+---
+
+## 6. What is still not proven
+
+- **`observability_read` on Azure has never run live.** Tenant B has no Log Analytics workspace, so
+  only `infra_read` was exercised end-to-end. The `Log Analytics Reader` assignment and the
+  `query_workspace` probe are unit-tested against stubs only.
+- **The hosted `POST …/cloud-grants/azure/validate` route has not run in production** at the time of
+  writing — the image carrying the azure extras is deployed in the same change as this report, and
+  the route should be exercised against a real grant once it is live.
+- **The role-assignment reader is unverified against a real tenant.** VD5(c)/(d) read
+  `Microsoft.Authorization/roleAssignments` with the federated token; `Reader` should grant it via
+  `*/read`, but the live run checked resources rather than assignments. If it is refused, the
+  validator reports `checked: false` with the reason rather than inventing a verdict.
+- **Write-capable-role detection has never seen a real `Contributor`.** Unit-tested only.
