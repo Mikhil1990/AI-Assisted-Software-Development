@@ -38,6 +38,10 @@ the user before picking one up.
 
 ### The observability connector family (unit A6)
 
+**All four adapters built 2026-09-01** (spec phase-3/06); the rows below were corrected from ⬜ on
+2026-09-03 while reconciling R12 — three of the four filenames in them were wrong as well. A6 still
+ships **no inbound receiver**; that is unit A2's job ([ADR 0072](../decisions/0072-a6-ships-no-inbound-receiver-the-first-alert-route-is-a2.md)).
+
 Added 2026-08-31, [ADR 0068](../decisions/0068-observability-is-a-connector-family-push-triggered-and-pull-enriched.md).
 Incident Learning (F2) → Code Correction (F4) is code-complete but has **no live production input**
 — it reads only `<repo>/incidents/*.md`. This family is that input, and it is the shared substrate
@@ -59,13 +63,74 @@ query then fetches that incident's detail. Same topology as
 
 | Connector | Used by | Status | Adapter path & notes |
 |---|---|---|---|
-| Application Insights / Azure Monitor | Incident Learning | ⬜ | `agent_core/integrations/observability/app_insights.py` — KQL over Log Analytics. Alert rules are the push trigger |
-| AWS CloudWatch | Incident Learning | ⬜ | `…/observability/cloudwatch.py` — Logs Insights + Metrics. CloudWatch alarms are the push trigger |
-| GCP Error Reporting | Incident Learning | ⬜ | `…/observability/gcp_error_reporting.py` — Error Reporting + Cloud Logging. Alerting policies are the push trigger |
-| Supabase | Incident Learning | ⬜ | `…/observability/supabase.py` — log drains / Postgres queries. **Logs and errors only**; Supabase-as-app-database is a separate future unit. The `supabase` extra (`psycopg[binary]`) already exists in `pyproject.toml` |
+| Application Insights / Azure Monitor | Incident Learning | ✅ 2026-09-01 | `agent_core/integrations/observability/azure_monitor.py` — one `query_workspace` KQL call over Log Analytics. Alert rules are the push trigger |
+| AWS CloudWatch | Incident Learning | ✅ 2026-09-01 | `…/observability/cloudwatch.py` — one `filter_log_events` call. CloudWatch alarms are the push trigger |
+| GCP Error Reporting | Incident Learning | ✅ 2026-09-01 | `…/observability/gcp_errors.py` — one `ErrorStatsServiceClient.list_events` call + Cloud Logging. Alerting policies are the push trigger |
+| Supabase | Incident Learning | ✅ 2026-09-01 | `…/observability/supabase_logs.py` — one read-only parameterized `SELECT` (`conn.read_only = True`). **Logs and errors only**; Supabase-as-app-database is a separate future unit |
 | Sentry · Datadog · PagerDuty · Opsgenie · New Relic | Incident Learning | ⬜ | Same frozen interface, one file each — **first-class members added on demand, not a separate category** |
 
 **Extensible on demand.** The interface is frozen and the shape is normalized to the existing
 `incidents/*.md` parse result, so a new provider is one adapter file plus one extra — no change to
 `base.py`, to the dispatch, or to any consumer. That is the whole point of making this a family
 rather than a connector per consuming spec.
+
+
+---
+
+### The customer cloud grants (unit R12) — a connector family with no credentials
+
+Added 2026-09-03, spec [phase-b/30](../constitution/specs/phase-b/30-customer-granted-cloud-access/spec-plan.md),
+[ADR 0078](../decisions/0078-customer-cloud-access-is-federated-and-credential-free-one-issuer-three-trust-grants.md)
++ [ADR 0079](../decisions/0079-federated-cloud-credentials-resolve-through-their-own-seam-not-secretresolver.md)
++ [ADR 0080](../decisions/0080-the-azure-leg-federates-through-a-managed-identity-in-our-tenant-not-through-our-own-issuer.md).
+
+This is the family that gives Track C (F20) and the observability family (A6) the read access they
+both assumed. **What makes it different from every other row on this page is that there is no
+credential to hold.** The customer creates a trust relationship in their own console, pinned to this
+platform's identity; each read mints a short-lived token against it. We store references —
+a role ARN, a provider resource name, a tenant GUID — and nothing that authorizes anything on its own.
+
+Two consequences worth stating outright, because both are easy to lose:
+
+- **Disconnecting here revokes nothing** (VD7). Deleting our row removes our record; the customer's
+  IAM role / WIF pool / enterprise application keeps existing and keeps trusting us until *they*
+  delete it. That is the property the unit exists to deliver — the customer holds the real
+  revocation and needs nothing from us to use it — but it only counts if they are told, which is why
+  the Connect-cloud panel's confirm dialog names the action before it fires.
+- **Validation is on demand only** (VD4). There is no scheduled re-validation anywhere, because a
+  periodic sweep across every connected org is exactly the poller
+  [ADR 0068](../decisions/0068-observability-is-a-connector-family-push-triggered-and-pull-enriched.md)
+  forbids.
+
+| Cloud | Trust the customer creates | Exchange | Status |
+|---|---|---|---|
+| **AWS** | IAM OIDC provider for our issuer + a role whose trust policy pins **both** this grant's audience and subject with `StringEquals`, and an inline policy holding exactly the granted scopes' actions. Never `ReadOnlyAccess` | `sts:AssumeRoleWithWebIdentity` | ✅ **verified live** 2026-09-03 vs. real account `733267416156`, with a negative control (`logs:DescribeLogGroups` → `AccessDenied` on an `infra_read` grant) |
+| **GCP** | Workload Identity Pool + OIDC provider pinning this grant's audience and subject, a service account carrying only the scoped roles, one `principal://` impersonation binding. Never `roles/viewer`, never a `principalSet://…/*` binding | STS token exchange → service-account impersonation | ✅ **verified live** 2026-09-03, with a negative control. Needs `iamcredentials.googleapis.com` enabled — a `403` there is `SERVICE_DISABLED`, not a permission denial |
+| **Azure** | An enterprise application in the customer's tenant (`az ad sp create`) plus role assignments **scoped to one resource group** — on Azure the *scope* is the least-privilege control, since `Reader` is `*/read` wherever it lands | Managed identity in **our** tenant → client assertion → app-only token in the customer's tenant ([ADR 0080](../decisions/0080-the-azure-leg-federates-through-a-managed-identity-in-our-tenant-not-through-our-own-issuer.md)) — **our OIDC issuer has no part in this leg** | ✅ **verified live** 2026-09-03 cross-tenant, with a negative control. **There is no browser consent step and there cannot be one:** `/adminconsent` consents to API permissions and our app deliberately requests none, so it returns `AADSTS1003031` (VD11) |
+
+**Feature scopes:** `infra_read`, `observability_read` on all three; **`pipeline_read` on AWS only**
+([ADR 0078](../decisions/0078-customer-cloud-access-is-federated-and-credential-free-one-issuer-three-trust-grants.md) §5).
+That asymmetry is deliberate and permanent — Azure Pipelines authenticates with an ADO PAT and
+GitHub Actions with a GitHub App token, so neither is on a cloud IAM plane at all. Do not add an
+Azure or GCP pipeline scope for symmetry.
+
+**Not yet proven, as of 2026-09-03:**
+
+- **`observability_read` has never run live on Azure** — the test tenant has no Log Analytics
+  workspace, so only `infra_read` was exercised end to end there. The `Log Analytics Reader`
+  assignment and the `query_workspace` probe are covered by tests against stubs.
+- **The Postgres backend is unexercised for migration `0032`.** Everything ran against SQLite;
+  `db_postgres.upsert_org_cloud_grant` was widened in the same shape and is covered by the same
+  route tests, but no Postgres deployment has applied it.
+- **Three known behaviour gaps carried forward from the AWS field record**, none of them UI-fixable:
+  a validate that fails for *our* reason (a missing SDK, an unreachable STS) still writes
+  `status: invalid` onto the customer's grant, which defames a configuration that was correct (F5);
+  the AWS read region resolves through an `org_runtime_config` key **that does not exist**, so it
+  always falls through to `us-east-1` (F7); and the IAM role and CloudFormation stack names are
+  fixed, so two orgs connecting the *same* AWS account collide with `AlreadyExists` and a silent
+  rollback (F4). F4 in particular wants an ADR before an external customer connects, because the
+  names appear in every customer-facing artifact and in the CloudTrail identity shape.
+
+Full field records, written from the live runs: [aws-cloud-connect-field-record.md](../help/aws-cloud-connect-field-record.md),
+[gcp-cloud-connector-field-report.md](../help/gcp-cloud-connector-field-report.md),
+[azure-cloud-connector-field-report.md](../help/azure-cloud-connector-field-report.md).

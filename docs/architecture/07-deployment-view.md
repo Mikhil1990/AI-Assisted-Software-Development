@@ -292,7 +292,7 @@ Two consequences that belong in a deployment document rather than an ADR:
 | Setting | What it is |
 |---|---|
 | `AGENT_AZURE_GRANT_UAMI_CLIENT_ID` | Client id of the user-assigned managed identity in `rg-vyomgrid-prod` attached to the App Service. **A reference, not a secret** — a client id identifies an app, it does not authenticate as one. |
-| `AGENT_AZURE_GRANT_APP_CLIENT_ID` | Client id (`appId`) of our **multi-tenant** Entra app registration, the application a customer's Global Admin consents to. Also a reference, not a secret — it appears in the admin-consent URL we hand the customer. |
+| `AGENT_AZURE_GRANT_APP_CLIENT_ID` | Client id (`appId`) of our **multi-tenant** Entra app registration, the application a customer's Global Admin consents to. Also a reference, not a secret. It appears in the `az ad sp create --id` line of the shell block the customer runs — **not** in an admin-consent URL, because there is none: `/adminconsent` consents to API permissions and this app deliberately requests none, so Entra answers `AADSTS1003031` and never renders the page (VD11, corrected 2026-09-03). |
 
 Neither belongs in Key Vault, and neither is resolved through `SecretResolver`: there is nothing
 secret to protect, and putting them there would imply a rotation story that does not exist.

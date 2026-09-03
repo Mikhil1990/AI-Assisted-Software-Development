@@ -1527,3 +1527,67 @@ pre.report {
     padding: 24px 16px 48px;
   }
 }
+
+/* ---------- Connect cloud (unit R12, spec phase-b/30 tasks/05) ---------- */
+
+.cloud-grant-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  margin: 10px 0;
+  background: var(--bg-raised);
+}
+
+.cloud-grant-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.cloud-scope {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 6px 0;
+  font-size: 13px;
+}
+
+.cloud-steps {
+  margin: 8px 0 8px 18px;
+  padding: 0;
+  font-size: 13px;
+  color: var(--text-muted);
+  line-height: 1.7;
+}
+
+/* The artifact the CUSTOMER runs. Scrolls inside itself — a CloudFormation template is
+   several hundred characters wide and must never widen the settings page. */
+.cloud-artifact pre {
+  margin: 8px 0;
+  padding: 12px;
+  max-height: 320px;
+  overflow: auto;
+  font-size: 12px;
+  line-height: 1.6;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  white-space: pre;
+}
+
+/* The security claim gets its own weight: it is the reason the whole unit exists. */
+.cloud-claim {
+  border-left: 2px solid var(--accent);
+  padding-left: 10px;
+  color: var(--text);
+}
+
+.cloud-warning {
+  color: var(--yellow);
+}
+
+.cloud-validation {
+  margin-top: 8px;
+}

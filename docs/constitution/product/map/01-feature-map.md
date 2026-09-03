@@ -299,6 +299,40 @@ problem-finder (SRE) proposes nothing. Grep-enforced by `tests/agent_core/test_c
 
 ---
 
+## F21 — Customer-granted cloud access (federated, credential-free) — [ADR 0078](../../../decisions/0078-customer-cloud-access-is-federated-and-credential-free-one-issuer-three-trust-grants.md) + [ADR 0079](../../../decisions/0079-federated-cloud-credentials-resolve-through-their-own-seam-not-secretresolver.md) + [ADR 0080](../../../decisions/0080-the-azure-leg-federates-through-a-managed-identity-in-our-tenant-not-through-our-own-issuer.md)
+
+How F20 gets the read-only access it always assumed. **No customer credential exists anywhere** —
+the customer creates a trust relationship in their own console pinned to this platform's OIDC
+identity, and every read mints a short-lived token against it. Deleting our record revokes nothing
+(VD7); only the customer can revoke, and they need nothing from us to do it.
+
+Unit R12 · spec [phase-b/30](../../specs/phase-b/30-customer-granted-cloud-access/spec-plan.md) ·
+stream `deployment`. `resolve_cloud_credential` returning `None` is a **supported outcome**, not an
+error — it is the `execution_mode=local` / self-hosted path, and every call site falls back to
+`SecretResolver` (Review Note 4).
+
+| Sub-feature | Task · state | Invoked by · core |
+|---|---|---|
+| **F21a — the OIDC issuer and the grant record** | `tasks/01` · ✅ 2026-09-03, live on `app.vyomgrid.com` | `agent_core/cloud_issuer.py` — `issuer_url()`, `mint_opaque_identifier()` (the audience/external-id, unguessable), `subject_for_org(org_id)` → `org:<uuid>`, `mint_assertion()` (RS256, short-lived). Two **deliberately unauthenticated** routes serve it: `GET /.well-known/openid-configuration` and `GET /.well-known/jwks.json` — AWS STS and GCP STS fetch them anonymously from outside, so a session-cookie or PAT guard there works in tests and fails in production (Review Note 2). JWKS publishes **every** configured kid so a rotation overlaps (Review Note 3). Record: `org_cloud_grants`, one row per `(org_id, cloud)`, migration `0031` (+ `0032` for the three Azure reference columns), five store functions on both backends |
+| **F21b — the AWS grant** | `tasks/02` · ✅ 2026-09-03, **verified live** vs. account `733267416156` | `render_aws_cloudformation_template` → an IAM OIDC provider for this issuer + a role whose trust policy pins **both** audience and subject with `StringEquals`, and an inline policy holding exactly the granted scopes' actions. `ReadOnlyAccess` is never emitted (Review Note 6). Exchange: `sts:AssumeRoleWithWebIdentity`. Scope `pipeline_read` is **AWS-only** (ADR 0078 §5) |
+| **F21c — the GCP grant** | `tasks/03` · ✅ 2026-09-03, **verified live** | `render_gcp_grant_template` → a `gcloud` sequence *and* an equivalent Terraform snippet: Workload Identity Pool + OIDC provider pinning this grant's audience and subject, a service account carrying only the granted scopes' roles, and a single `principal://` impersonation binding. `roles/viewer` is never emitted; no `principalSet://…/*` binding is ever produced. Exchange: STS token exchange → service-account impersonation |
+| **F21d — the Azure grant** | `tasks/04` · ✅ 2026-09-03, **verified live** cross-tenant | ADR 0080: this leg federates through a **managed identity in our own tenant**, not through our issuer, so `audience`/`external_id` are `NULL` (VD6a) and there is nothing minted to paste back. `render_azure_grant_template` emits a shell block — `az ad sp create` then role assignments scoped to one resource group. **There is no browser consent step and there cannot be one**: `/adminconsent` consents to API permissions and this application deliberately requests none, so it returns `AADSTS1003031` (VD11). Exchange: UAMI token → client assertion → app-only token in the customer tenant; `None` when off Azure compute |
+| **F21e — the Connect cloud panel** | `tasks/05` · ✅ 2026-09-03 | `agent_monitoring/frontend/src/pages/Settings.tsx::ConnectCloudSection` → `CloudGrantCard` per cloud, reading its step from the grant row itself (`none｜deploy｜verify｜connected`) so a customer who closes the tab mid-handshake returns to where they were **without re-minting an audience**, which would invalidate a stack they already deployed. Renders the artifact for copy/download, never as something we run; client-side format checks on every paste-back; the validate report renders **three** states (`checked: false` is neither pass nor fail); `write_capable_roles` is hoisted into its own banner above the check list (VD5(d)); the disconnect dialog names the customer-side revocation before it fires (VD7). Admin-only mutation, member-visible state (ADR 0045) |
+
+### Files
+
+| File | Role |
+|---|---|
+| `agent_core/cloud_issuer.py` | the OIDC issuer — key resolution, JWKS, assertion minting, opaque identifiers |
+| `agent_core/cloud_credentials.py` | the credential seam (ADR 0079). Frozen `_ADAPTERS` dispatch, three per-cloud exchange adapters, three template renderers, three validators. **Read-only by construction**, grep-enforced |
+| `agent_monitoring/api.py` | `GET /.well-known/{openid-configuration,jwks.json}` (public); `GET｜POST /api/orgs/{id}/cloud-grants`, `PATCH｜DELETE …/{cloud}`, `GET …/{cloud}/template`, `POST …/{cloud}/validate` |
+| `agent_monitoring/db.py` · `db_postgres.py` | `upsert_org_cloud_grant`, `get_org_cloud_grant`, `list_org_cloud_grants`, `set_org_cloud_grant_validation`, `delete_org_cloud_grant` |
+| `agent_monitoring/migrations/versions/0031_org_cloud_grants.py` · `0032_*` | the table, then the three Azure reference columns |
+| `agent_core/integrations/{azure,aws,gcp}_resource_query.py` | F20a call sites — federated-first, `SecretResolver` fallback |
+| `agent_core/integrations/observability/{azure_monitor,cloudwatch,gcp_errors}.py` | A6 call sites — same pattern |
+| `agent_core/integrations/pipeline_query_aws.py` | F20c's AWS call site (`pipeline_read`, AWS-only) |
+| `agent_monitoring/frontend/src/pages/Settings.tsx` · `api.ts` · `types.ts` | F21e — the panel, its six calls, and the `CloudGrant`/`CloudGrantTemplate`/`CloudGrantValidation` types |
+
 ## Reverse index — file → features (shared-fate table)
 
 Files reached by more than one feature are where a change ripples. Sorted by reach.
@@ -309,14 +343,17 @@ Files reached by more than one feature are where a change ripples. Sorted by rea
 | `agent_core/cli.py` | F1–F8, F2b, F7b, F7c, F10, F12, F14, F15, F18, F19 | every surface; the plugin skills parse its JSON output |
 | `agent_core/cli_config.py` | F1, F3, F4, F5, F6, F17, F18 | provider/model/sandbox resolution for all LLM agents, plus F17's read-only display |
 | `agent_core/models/client.py` | F1, F3, F4, F5, F6, F18 | the `LLMClient` seam — **ADR required** |
-| `agent_monitoring/db.py` | F2b, F7b, F7c, F8, F9, F10, F12, F16, F17, F18, F19 | the storage router — **ADR required** |
+| `agent_monitoring/db.py` | F2b, F7b, F7c, F8, F9, F10, F12, F16, F17, F18, F19, F21 | the storage router — **ADR required** |
 | `agent_core/context/codebase_map.py` | F1, F3, F7, F18 | every deterministic score |
 | `agent_core/sandbox.py` | F4, F6 | the only untrusted-code boundary |
 | `agent_core/orchestrator.py` (`RepoLock`) | F4, F6, F10 | serializes checkout mutation |
 | `agent_core/integrations/github_pr.py` | F3, F4, F6, F11 | diff fetch + PR creation |
-| `agent_monitoring/api.py` | F2b, F7b, F7c, F8, F9, F10, F12, F16, F17 | all HTTP surface — every route now resolves its org through F16's `get_identity`; F12 since phase-d/09 task 02 (session close/digest-PATCH/`/api/files/context`) and task 03 (`api_open_dossier` opens the bound session; `api_approve`'s dossier-close hook writes Stage-1 + enqueues Stage 2); F2b since phase-3/05 task 02 (guardrail approve/write path) |
+| `agent_monitoring/api.py` | F2b, F7b, F7c, F8, F9, F10, F12, F16, F17, F21 | all HTTP surface — every route now resolves its org through F16's `get_identity`; F12 since phase-d/09 task 02 (session close/digest-PATCH/`/api/files/context`) and task 03 (`api_open_dossier` opens the bound session; `api_approve`'s dossier-close hook writes Stage-1 + enqueues Stage 2); F2b since phase-3/05 task 02 (guardrail approve/write path) |
 | `agent_monitoring/auth.py` | F16 | auth mode, session/PAT, local-mode bootstrap — **ADR-governed seam** (D9/D11, ADR 0020) |
 | `agent_core/pipeline.py` | F11 (→ F1, F2, F3) | hosted path into the loop |
 | `cloud_deployment/agent_serverless/adapters/azure_functions.py` (`GitHubWebhookHandler` + Azure `github-webhook` / `ado-webhook` routes) | F11, F7c | one webhook function per cloud serves the Model B PR pipeline (F11), Phase D's push-triggered re-index (F7c, Step 8) and the ADO Boards route (`AdoBoardsWebhookHandler`, added `tasks/02`) — never forked per-cloud |
 | `cloud_deployment/agent_serverless/adapters/_webhook_queue.py` (`enqueue_webhook_job`, `WEBHOOK_FANOUT_ORG`) | F10, F11 | the single enqueue path for every webhook handler (unit R3 / ADR 0059) — payload-only in, enrichment worker-side; Track C / A1 / A2 handlers reuse it |
 | `codebase-map.json` | F1, F3, F7, F12 | shared input artifact |
+| `agent_core/cloud_credentials.py` | F20a, F20c, F21, A6 | the federated credential seam (ADR 0079) — every Track C and observability read resolves through it before falling back to `SecretResolver`; **read-only by construction, grep-enforced** |
+| `agent_core/cloud_issuer.py` | F21 | the OIDC identity all three customer trusts are pinned to — a key/URL change breaks every connected customer at THEIR STS, not in our logs |
+| `agent_monitoring/frontend/src/pages/Settings.tsx` | F7b, F7c, F16, F21 | onboarding, product profile, runtime config and the Connect-cloud panel share one page |

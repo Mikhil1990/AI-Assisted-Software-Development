@@ -393,10 +393,15 @@ The grant surface itself is the opposite — `GET｜POST /api/orgs/{org_id}/clou
 `PATCH｜DELETE /api/orgs/{org_id}/cloud-grants/{cloud}` (`tasks/01`),
 `GET /api/orgs/{org_id}/cloud-grants/{cloud}/template` and
 `POST /api/orgs/{org_id}/cloud-grants/{cloud}/validate` (`tasks/02` AWS + `tasks/03` GCP +
-`tasks/04` Azure — **all three clouds live; the `501` branch is gone**) — **all six
-admin-only**, the list route included
-([ADR 0045](../../../decisions/0045-the-org-admin-role-gates-configuration-and-is-the-first-substitute-approver.md):
-a grant is configuration). None of them can return credential material, because none exists.
+`tasks/04` Azure — **all three clouds live; the `501` branch is gone**) — **admin-only for every
+mutation**, with one deliberate exception: `GET /api/orgs/{org_id}/cloud-grants` requires **org
+membership only** (amended in `tasks/05`, 2026-09-03; it was admin-only in `tasks/01`).
+[ADR 0045](../../../decisions/0045-the-org-admin-role-gates-configuration-and-is-the-first-substitute-approver.md)
+gates configuration *mutation*, and a read is not a mutation — "which clouds are we connected to,
+and are they healthy?" is state every member of the org should see, and the Connect-cloud panel's
+read/write split is unbuildable without it (a member would get a `403` and see nothing at all).
+Create, patch, template, validate and delete are all unchanged. None of them can return credential
+material, because none exists.
 The **azure** branch of `…/template` is the one route here that does **not** require
 `AGENT_CLOUD_ISSUER_URL`: the Azure leg federates through a managed identity in our own tenant
 and our issuer has no part in it ([ADR 0080](../../../decisions/0080-the-azure-leg-federates-through-a-managed-identity-in-our-tenant-not-through-our-own-issuer.md)

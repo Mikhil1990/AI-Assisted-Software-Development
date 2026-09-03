@@ -4,6 +4,10 @@ import type {
   AgentDetail,
   ApiToken,
   Approval,
+  CloudGrant,
+  CloudGrantDeletion,
+  CloudGrantTemplate,
+  CloudGrantValidation,
   ApprovalDelta,
   Dossier,
   FileContextResponse,
@@ -220,6 +224,74 @@ export function updateRuntimeConfig(
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
+  });
+}
+
+// --- Customer-granted cloud access (unit R12, spec phase-b/30, ADR 0078) ----------
+//
+// Six calls, one per route. Note the asymmetry that is NOT a mistake: listing grants
+// needs org membership only, because a grant's state is something every member of the
+// org should be able to see, while every mutation is admin-only (ADR 0045 gates
+// configuration *mutation*, not reads). The SPA authenticates with a cookie, so all five
+// state-changing calls carry the CSRF header `request()` attaches — a bearer PAT is
+// CSRF-exempt by construction, but the SPA is not.
+
+export function fetchCloudGrants(orgId: string): Promise<{ grants: CloudGrant[] }> {
+  return request<{ grants: CloudGrant[] }>(`/orgs/${orgId}/cloud-grants`);
+}
+
+export function createCloudGrant(
+  orgId: string,
+  cloud: string,
+  featureScopes: string[]
+): Promise<CloudGrant> {
+  return request<CloudGrant>(`/orgs/${orgId}/cloud-grants`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ cloud, feature_scopes: featureScopes }),
+  });
+}
+
+// Read-merge-write on the server: a partial body never clobbers a field it did not
+// mention, so the panel may PATCH one pasted-back reference at a time.
+export function updateCloudGrant(
+  orgId: string,
+  cloud: string,
+  body: Record<string, string | string[] | null>
+): Promise<CloudGrant> {
+  return request<CloudGrant>(`/orgs/${orgId}/cloud-grants/${cloud}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+// Renders the artifact the customer runs in their own console. Rendering text is not
+// execution — nothing in this call reaches anybody's cloud (ADR 0015 is not in tension).
+export function fetchCloudGrantTemplate(
+  orgId: string,
+  cloud: string
+): Promise<CloudGrantTemplate> {
+  return request<CloudGrantTemplate>(`/orgs/${orgId}/cloud-grants/${cloud}/template`);
+}
+
+// The ONLY path to `active` (VD4), and on demand only — there is deliberately no
+// scheduled re-validation anywhere in this client, because a periodic sweep across every
+// connected org is the poller ADR 0068 forbids. Do not add one.
+export function validateCloudGrant(
+  orgId: string,
+  cloud: string
+): Promise<CloudGrantValidation> {
+  return request<CloudGrantValidation>(`/orgs/${orgId}/cloud-grants/${cloud}/validate`, {
+    method: "POST",
+  });
+}
+
+// Removes OUR record. It revokes nothing — see CLOUD_REVOCATION_STEP in Settings.tsx,
+// which is why the confirm dialog names the customer-side action before this ever fires.
+export function deleteCloudGrant(orgId: string, cloud: string): Promise<CloudGrantDeletion> {
+  return request<CloudGrantDeletion>(`/orgs/${orgId}/cloud-grants/${cloud}`, {
+    method: "DELETE",
   });
 }
 

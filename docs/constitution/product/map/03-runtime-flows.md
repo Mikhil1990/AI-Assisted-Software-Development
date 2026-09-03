@@ -395,3 +395,96 @@ All five Track C runtime flows now built: **R12a** infra Q&A, **R12b** infra pro
 **R12c** pipeline read + re-run proposal, **R12d** pipeline authoring, **R12e** SRE digest. Every one
 is read-and-propose only; the runtime issues no mutating cloud / pipeline / deploy call
 (grep-enforced, `tests/agent_core/test_cloud_query_readonly.py` — the consolidated Track C scan).
+
+---
+
+## R13 — Customer-granted cloud access: connect, then resolve per run ✅ — [ADR 0078](../../../decisions/0078-customer-cloud-access-is-federated-and-credential-free-one-issuer-three-trust-grants.md) + [ADR 0079](../../../decisions/0079-federated-cloud-credentials-resolve-through-their-own-seam-not-secretresolver.md) + [ADR 0080](../../../decisions/0080-the-azure-leg-federates-through-a-managed-identity-in-our-tenant-not-through-our-own-issuer.md)
+
+Unit R12 · spec [phase-b/30](../../specs/phase-b/30-customer-granted-cloud-access/spec-plan.md).
+**Two flows, and the split is the point.** The connect flow runs once, in the browser, driven by a
+human; the resolve flow runs on every read, in the execution runtime, with no human and no stored
+credential. Nothing here is a loop — there is no background sweep, no drift cron, and no scheduled
+re-validation (VD4, [ADR 0068](../../../decisions/0068-observability-is-a-connector-family-push-triggered-and-pull-enriched.md)).
+
+### R13a — Connect (once, per cloud, by an org admin)
+
+```
+Settings → Connect cloud   (Settings.tsx::ConnectCloudSection → CloudGrantCard, one per cloud)
+1. step "none"    — tick feature scopes. pipeline_read renders on AWS ONLY (ADR 0078 §5) — on the
+                    other two it is ABSENT, not disabled: neither Azure Pipelines (ADO PAT) nor
+                    GitHub Actions (App token) is on a cloud IAM plane, so a greyed box would
+                    promise a capability that cannot exist.
+                    AZURE ALSO COLLECTS tenant + subscription + resource group HERE, before the
+                    artifact renders — the role assignment is scoped to that resource group, and a
+                    hand-edited --scope is exactly where an over-grant sneaks in (Azure §6.3).
+     → POST /api/orgs/{id}/cloud-grants                                    (admin only)
+         → mints an opaque audience + external id … EXCEPT on azure, where both are NULL (VD6a):
+           that leg rides Entra's fixed api://AzureADTokenExchange audience and carries no per-org
+           claim at all, so there is no minted value to show and none to paste back.
+         → row stored `pending`. Only a passing validate ever sets `active`.
+     → (azure) PATCH .../cloud-grants/azure with the three references
+2. step "deploy"  — GET .../cloud-grants/{cloud}/template
+                    aws   : a CloudFormation template — IAM OIDC provider + a role whose trust
+                            policy pins BOTH audience and subject with StringEquals, plus an inline
+                            policy holding exactly the granted scopes' actions. Never ReadOnlyAccess.
+                    gcp   : a gcloud sequence AND equivalent Terraform — WIF pool + provider pinning
+                            audience and subject, a service account with only the scoped roles, one
+                            principal:// impersonation binding. Never roles/viewer, never a
+                            principalSet://…/* binding.
+                    azure : a shell block (az ad sp create, then role assignments). NO browser step,
+                            and none is possible — /adminconsent consents to API permissions and
+                            this app requests none, so it returns AADSTS1003031 (VD11).
+                    → THE ADMIN RUNS IT IN THEIR OWN CONSOLE. This platform never executes it, never
+                      asks for a credential, and never holds one. Rendering text is not execution,
+                      so ADR 0015 is not in tension.
+3. step "verify"  — the admin pastes back what THEIR console produced, format-checked client-side
+                    before the button enables (a typo otherwise fails minutes later with a message
+                    from the cloud vendor, not from us):
+                    aws   : PATCH aws_role_arn                    ^arn:aws:iam::\d{12}:role/.+$
+                    gcp   : PATCH provider + service-account email
+                    azure : already carried from step 1
+     → POST .../cloud-grants/{cloud}/validate    — ON DEMAND ONLY, the only path to `active`
+         → VD5's four checks: (a) a live exchange, (b) a live read per granted scope,
+           (c) trust pinned to THIS grant, (d) not over-privileged.
+         → (c)/(d) commonly report `checked: false` — they need an IAM read the closed role list
+           deliberately does not grant, so on a CORRECT least-privilege grant they cannot run. That
+           is the expected, good outcome; the panel renders THREE states, never two.
+         → over-privileged ⇒ still `active`, with the warning ranked first and the roles repeated
+           in `write_capable_roles` so the UI finds them without parsing prose (VD5(d)). The
+           customer's own IAM is the authority on what they choose to grant.
+         → a first FAILING validate is presented as provisional: ARM/IAM propagation takes ~45–90s,
+           and an admin shown `invalid` inside that window hunts a mistake that does not exist.
+4. disconnect     — DELETE .../cloud-grants/{cloud} removes OUR RECORD AND REVOKES NOTHING (VD7).
+                    The confirm dialog names the customer-side action per cloud BEFORE it fires —
+                    delete the IAM role + OIDC provider / the WIF pool + service account / the
+                    enterprise application. Saying "disconnected" without that leaves a live trust
+                    relationship the admin believes they removed.
+── the panel reads its step from the GRANT ROW, never from local UI state, so a customer who closes
+   the tab mid-handshake (the normal case: deploying a stack takes minutes and often a different
+   person) returns to where they were — and re-entry NEVER re-mints an audience, which would
+   invalidate the stack they already deployed ──
+```
+
+### R13b — Resolve (every run that reads a customer's cloud)
+
+```
+any Track C read (F20a/F20c) or A6 observability read
+1. adapter → cloud_credentials.resolve_cloud_credential(cloud, org_id, feature, conn)
+2.   → org_cloud_grants row for (org_id, cloud); not `active` ⇒ None
+3.   → aws : mint a signed JWT (aud = the grant's audience, sub = org:<org_id>) via cloud_issuer
+             → sts:AssumeRoleWithWebIdentity
+       gcp : the same assertion → STS token exchange → service-account impersonation
+       azure: NO assertion from our issuer at all (ADR 0080) — ManagedIdentityCredential in OUR
+             tenant → ClientAssertionCredential(customer_tenant, app_client_id) → an app-only token
+             for the consented service principal in the customer's tenant
+4.   → CloudCredential(credential object, expiry)   … or None
+5. None IS A SUPPORTED OUTCOME, NOT AN ERROR — it is the execution_mode=local / self-hosted path,
+   and on Azure also the off-Azure-compute case (a managed-identity token is unobtainable there).
+   The adapter falls back to its pre-existing SecretResolver path unchanged, and the failure
+   message names BOTH remediations — connect a cloud grant, OR configure the secret store.
+6. the adapter's ONE existing read call, unchanged. Read-only by construction, grep-enforced.
+```
+
+**The customer's own cloud is the enforcement point, not our code.** The whole unit exists so that
+what we hold is a reference, revocable unilaterally by the customer, with nothing to leak: no
+credential of theirs exists anywhere in this system.

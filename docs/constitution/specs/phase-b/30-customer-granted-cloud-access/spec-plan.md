@@ -29,7 +29,7 @@ through our own issuer; read it with 0078, it is not optional for `tasks/04`) ·
 (`execution_mode`, the axis this one is independent of) ·
 [ADR 0068](../../../../decisions/0068-observability-is-a-connector-family-push-triggered-and-pull-enriched.md)
 (never poll — binds this spec's validator)
-**Status:** `partial` · 2026-09-03 · unit R12 · stream `deployment` · tests 500 · decisions closed
+**Status:** `built` · 2026-09-03 · unit R12 · stream `deployment` · tests 512 · decisions closed
 2026-09-02, **amended 2026-09-03** ·
 [ADR 0078](../../../../decisions/0078-customer-cloud-access-is-federated-and-credential-free-one-issuer-three-trust-grants.md)
 + [ADR 0079](../../../../decisions/0079-federated-cloud-credentials-resolve-through-their-own-seam-not-secretresolver.md)
@@ -79,7 +79,7 @@ Entra P1/P2 licence wall does not bind this flow, and the admin-consent URL cann
 application that requests no API permissions (`AADSTS1003031`), so the artifact provisions with
 `az ad sp create` instead (VD10, VD11). Field report:
 [azure-cloud-connector-field-report.md](../../../../help/azure-cloud-connector-field-report.md).
-**Both hosted validators have now run in production**: the `azure` grant validated `active` against the real second tenant with all four checks passing (VD5(c)/(d) included — `Reader`'s `*/read` does cover `roleAssignments/read`), and the `gcp` grant validated `active`, closing the item `tasks/03` left open. That first hosted run also found and fixed a real defect (`6e1869b`): the Azure infra probe passed the `CloudCredential` wrapper where the inner `TokenCredential` was needed — invisible to the suite because every validator test injected `probe=`. `tasks/05` (the Settings panel + the remaining `map/` and docs rows) is **the only step left**; it owns the flip of this line to `built`.
+**Both hosted validators have now run in production**: the `azure` grant validated `active` against the real second tenant with all four checks passing (VD5(c)/(d) included — `Reader`'s `*/read` does cover `roleAssignments/read`), and the `gcp` grant validated `active`, closing the item `tasks/03` left open. That first hosted run also found and fixed a real defect (`6e1869b`): the Azure infra probe passed the `CloudCredential` wrapper where the inner `TokenCredential` was needed — invisible to the suite because every validator test injected `probe=`. **`tasks/05` built — the unit is closed.** The Settings *Connect cloud* panel (`ConnectCloudSection` + `CloudGrantCard` per cloud) reads its step from the grant row rather than from local UI state, so a customer who leaves mid-handshake returns to where they were and re-entry never re-mints an audience; `pipeline_read` renders on AWS and is **absent** on the other two; Azure collects its three references before rendering its artifact and offers no consent link (VD11) and no audience (VD6a); the validate report renders **three** states, because `checked: false` is the expected answer on a least-privilege grant; `write_capable_roles` is hoisted into its own banner above the check list (VD5(d)); a first failing validate is presented as provisional (~45–90s propagation); and the disconnect dialog names the customer-side revocation per cloud before it fires (VD7). One backend amendment to `tasks/01`: `GET …/cloud-grants` now requires org **membership**, not admin — ADR 0045 gates configuration *mutation*, and the panel's read/write split is unbuildable otherwise; every mutation stays admin-only. `map/01` F21, `map/03` R13a/R13b and `connectors.md` added; `map/02`/`04`/`05` verified rather than rewritten, which surfaced two stale admin-consent-URL claims (`map/02`, `07-deployment-view.md`) now corrected. pytest 500 → 512; `npm run build` exit 0. **Carried forward, not fixed** (out of scope for a UI task, and recorded in `connectors.md`): `observability_read` has never run live on Azure; Postgres is unexercised for migration `0032`; and the AWS field record's F5 (our own failure writes `invalid` onto the customer's grant), F7 (`aws_region` is read from a column that does not exist, so it always defaults to `us-east-1`) and F4 (fixed role/stack names collide for two orgs in one AWS account — **wants an ADR before an external customer connects**).
 
 ---
 
@@ -166,8 +166,8 @@ asked to.
 | 6 | GCP: WIF adapter + `gcloud`/Terraform snippet + validator | ⬜ Not built | `tasks/03`. ADR 0078 §3 |
 | 7 | Azure: multi-tenant Entra app + admin consent + UAMI-as-FIC + validator | ⬜ Not built | `tasks/04`. ADR 0078 §4 **as amended by [ADR 0080](../../../../decisions/0080-the-azure-leg-federates-through-a-managed-identity-in-our-tenant-not-through-our-own-issuer.md)** — same-tenant exchange is a hard criterion; cross-tenant is deferred |
 | 8 | Seven call sites take a resolved credential; two GCP ones widen to accept any | ⬜ Not built | `tasks/02`–`04`, per cloud. ADR 0079 §2 |
-| 9 | Settings *Connect cloud* panel | ⬜ Not built | `tasks/05` |
-| 10 | `cloud_credentials.py` in the read-only grep test; `map/` + docs reconciled | ⬜ Not built | `tasks/05`. VD8 |
+| 9 | Settings *Connect cloud* panel | ✅ Built 2026-09-03 | `tasks/05` |
+| 10 | `cloud_credentials.py` in the read-only grep test; `map/` + docs reconciled | ✅ Built 2026-09-03 | `tasks/05`. VD8 — verified, no change needed: `cloud_credentials.py` is a named per-file entry in both module lists and **no exception was added at all**, since `AssumeRoleWithWebIdentity` is not a `verb_`-shaped name. The pattern was never loosened |
 | 11 | Any cloud write | — | **Explicitly out of scope** — ADR 0057, ADR 0078 §7 |
 
 ## Existing System Fit

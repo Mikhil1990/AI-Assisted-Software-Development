@@ -412,3 +412,85 @@ export interface Session {
   run_id: string;
   created_at: string;
 }
+
+// ---- unit R12 · customer-granted cloud access (spec phase-b/30, ADR 0078/0079/0080) ----
+// One row per (org, cloud). Every field here is a **reference or an identifier** — under
+// ADR 0078 no customer credential exists anywhere, which is why the whole row is safe to
+// render. `audience` / `external_id` are NULL on Azure and only on Azure (VD6a): that leg
+// federates through a managed identity in our own tenant on the fixed audience
+// `api://AzureADTokenExchange`, so there is no minted value to show and a component that
+// expects one will look broken.
+export interface CloudGrant {
+  cloud: string;
+  audience: string | null;
+  external_id: string | null;
+  feature_scopes: string[];
+  aws_role_arn: string | null;
+  gcp_workload_identity_provider: string | null;
+  gcp_service_account_email: string | null;
+  azure_tenant_id: string | null;
+  azure_consent_status: string | null;
+  azure_subscription_id: string | null;
+  azure_resource_group: string | null;
+  azure_log_analytics_workspace_id: string | null;
+  status: "pending" | "active" | "invalid" | "revoked";
+  last_validated_at: string | null;
+  last_error: string | null;
+  created_at: string;
+  updated_at: string;
+  updated_by: string | null;
+}
+
+// The artifact the admin runs in their OWN console. Three shapes, one per cloud — they do
+// not share a component, because they do not share a flow: AWS uploads a file, GCP runs a
+// script, and Azure runs a shell block with no browser step at all (there is no working
+// consent URL for a permission-free app — VD11).
+export interface CloudGrantTemplate {
+  cloud: string;
+  format: string;
+  filename: string;
+  // aws
+  template?: string;
+  // gcp
+  gcloud?: string;
+  terraform?: string;
+  apis?: string[];
+  attribute_condition?: string;
+  // azure
+  commands?: string;
+  consent_url?: string;
+  app_client_id?: string;
+  assignments?: { role: string; scope?: string | null }[];
+  roles?: string[];
+  instructions: string[];
+}
+
+// One line of the validate report. THREE states, never two (AWS field record F6):
+// `checked: false` is "not verifiable from here, and no role was widened to make it
+// verifiable" — the *expected* answer on a correctly least-privileged grant. Rendering it
+// green overstates what was checked; rendering it red sends an admin to fix a non-problem.
+export interface CloudGrantCheck {
+  check: string;
+  ok: boolean | null;
+  checked: boolean;
+  detail: string;
+}
+
+export interface CloudGrantValidation {
+  cloud: string;
+  status: "pending" | "active" | "invalid" | "revoked";
+  checks: CloudGrantCheck[];
+  warnings: string[];
+  last_error: string | null;
+  // Azure only, and only when present: the validator repeats the write-capable roles in
+  // their own field precisely so the UI can find them without parsing prose (VD5(d)).
+  write_capable_roles?: string[];
+  grant: CloudGrant;
+}
+
+export interface CloudGrantDeletion {
+  ok: boolean;
+  cloud: string;
+  revocation_required: boolean;
+  message: string;
+}

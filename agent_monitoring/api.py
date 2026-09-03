@@ -2205,10 +2205,17 @@ def create_app(
     @app.get("/api/orgs/{org_id}/cloud-grants")
     def api_list_cloud_grants(org_id: str, identity: Identity = Depends(get_identity)):
         """Every cloud this org has connected. An org with none gets `200` and an empty
-        list — not a `404`; "no cloud connected yet" is a state, not an error."""
+        list — not a `404`; "no cloud connected yet" is a state, not an error.
+
+        **Membership, not admin** (amended in `tasks/05`). [ADR 0045](../docs/decisions/0045-the-org-admin-role-gates-configuration-and-is-the-first-substitute-approver.md)
+        gates configuration *mutation*; a read is not a mutation, and "which clouds are we
+        connected to, and are they healthy?" is state every member of the org should be
+        able to see. There is nothing to withhold: under ADR 0078 no customer credential
+        exists, so `_cloud_grant_body` is references and lifecycle state only. Every other
+        grant route — create, patch, template, validate, delete — stays admin-only."""
         conn = db.get_connection(app.state.db_path)
         try:
-            _require_org_admin(conn, identity, org_id)
+            _require_org_membership(conn, identity, org_id)
             return {"grants": [_cloud_grant_body(r) for r in db.list_org_cloud_grants(conn, org_id)]}
         finally:
             conn.close()

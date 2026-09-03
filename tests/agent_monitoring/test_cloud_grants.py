@@ -254,6 +254,44 @@ def test_list_is_empty_not_404_for_an_org_with_no_grants(tmp_path):
     assert resp.status_code == 200 and resp.json() == {"grants": []}
 
 
+def test_list_needs_membership_not_admin_but_every_mutation_stays_admin(tmp_path):
+    """`tasks/05`: a member sees the grant's STATE; only an admin may change it.
+
+    Amended from admin-only in `tasks/01`. [ADR 0045](../../docs/decisions/0045-the-org-admin-role-gates-configuration-and-is-the-first-substitute-approver.md)
+    gates configuration *mutation*, and a read is not a mutation — "which clouds are we
+    connected to, and are they healthy?" is state every member should be able to see, and
+    under ADR 0078 the row holds no credential to withhold. The panel's read/write split
+    is unbuildable without this: a member would get a 403 and see nothing at all.
+
+    Asserted as a pair on purpose — loosening the read must not have loosened a write.
+    """
+    app, db_path = _app(tmp_path)
+    client = TestClient(app)
+    admin = _mint_pat(db_path, "org-mr", "admin-mr", role="admin")
+    member = _mint_pat(db_path, "org-mr", "member-mr", role="member")
+    outsider = _mint_pat(db_path, "org-other-mr", "outsider-mr", role="admin")
+
+    payload = {"cloud": "aws", "feature_scopes": ["infra_read"]}
+    assert client.post("/api/orgs/org-mr/cloud-grants", json=payload, headers=_h(admin)).status_code == 201
+
+    listed = client.get("/api/orgs/org-mr/cloud-grants", headers=_h(member))
+    assert listed.status_code == 200
+    assert [g["cloud"] for g in listed.json()["grants"]] == ["aws"]
+    assert listed.json()["grants"][0]["status"] == "pending"
+
+    # A member of a DIFFERENT org still gets nothing — membership, not "any logged-in user".
+    assert client.get("/api/orgs/org-mr/cloud-grants", headers=_h(outsider)).status_code == 403
+
+    # Every mutation is unchanged: still admin-only.
+    assert client.patch(
+        "/api/orgs/org-mr/cloud-grants/aws",
+        json={"aws_role_arn": "arn:aws:iam::123456789012:role/R"},
+        headers=_h(member),
+    ).status_code == 403
+    assert client.post("/api/orgs/org-mr/cloud-grants/aws/validate", headers=_h(member)).status_code == 403
+    assert client.delete("/api/orgs/org-mr/cloud-grants/aws", headers=_h(member)).status_code == 403
+
+
 def test_delete_removes_the_row_and_names_the_customer_side_revocation(tmp_path):
     """VD7: our delete revokes nothing in the customer's account, and the response has to
     say which action is still theirs — asserted on the message text, not just the code."""
