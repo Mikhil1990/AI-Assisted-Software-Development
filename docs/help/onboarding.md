@@ -129,9 +129,15 @@ VyomGrid operates **two identity anchors** — never a credential you mint for u
 > generation and validator. **Azure ships in `tasks/04`** and its cross-tenant exchange has been
 > exercised live against a real second Entra tenant, with a negative control proving the
 > resource-group scope binds ([field report](azure-cloud-connector-field-report.md)). Each section
-> below is generated from the code rather than written by hand. The self-serve *Settings → Cloud
-> Grants* panel is **not** built yet (`tasks/05`), so all three flows currently run through the API,
-> as shown below. Nothing here asks you to create a static credential on any cloud, now or later.
+> below is generated from the code rather than written by hand.
+>
+> **The self-serve panel is now built** (`tasks/05`, 2026-09-03) and lives at
+> **Settings → Connect cloud** — one card per cloud, which walks an org admin through picking
+> scopes, hands over the artifact to run in *your* console, takes the values you paste back, and
+> verifies the connection. **That is the recommended path.** The API flow shown below remains fully
+> supported and is the better choice for Terraform/OpenTofu, scripted onboarding, or connecting
+> several orgs at once. Nothing on either path asks you to create a static credential on any cloud,
+> now or later.
 
 ---
 

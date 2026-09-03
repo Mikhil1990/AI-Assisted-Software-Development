@@ -5,11 +5,11 @@
 
 ### Entry index — newest first
 
-48 entries, 4811 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+48 entries, 4832 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-03 | [R12 `tasks/05`: the Connect cloud panel, and the unit closes](#2026-09-03-r12-tasks05-the-connect-cloud-panel-and-the-unit-closes) | 4690–4872 |
+| 2026-09-03 | [R12 `tasks/05`: the Connect cloud panel, and the unit closes](#2026-09-03-r12-tasks05-the-connect-cloud-panel-and-the-unit-closes) | 4690–4893 |
 | 2026-09-03 | [Correction to the `tasks/04` entry: the `deployment.md` criterion was ticked but only half done](#2026-09-03-correction-to-the-tasks04-entry-the-deploymentmd-criterion-was-ticked-but-only-half-done) | 4653–4689 |
 | 2026-09-03 | [phase-b/30 (unit R12) VD5(d) write-capable-role detection verified live; Azure RBAC propagation](#2026-09-03-phase-b30-unit-r12-vd5d-write-capable-role-detection-verified-live-azure-rbac-propagation-lag-found) | 4594–4652 |
 | 2026-09-03 | [phase-b/30 (unit R12) post-deploy verification: both hosted validators run live; one real defect](#2026-09-03-phase-b30-unit-r12-post-deploy-verification-both-hosted-validators-run-live-one-real-defect-found-and-fixed) | 4503–4593 |
@@ -4891,3 +4891,60 @@ ranked list. Three smaller findings alongside it: `write_capable_roles` is **Azu
 GCP the over-privilege signal is prose in `warnings` and nothing else); the pinning check's **name
 differs per cloud**, so a UI must iterate the array rather than assume four fixed names; and
 `status: "revoked"` is declared but **nothing anywhere sets it**.
+
+### Addendum 2, same session — sweeping the AWS/GCP records for what the playbook missed
+
+Re-read the `tasks/02` (AWS) and `tasks/03` (GCP) log entries and the parts of both field records the
+first pass skimmed. The playbook had been built mostly from each report's *"what the UI should do"*
+section, which turned out to be the wrong half for several findings — the AWS and GCP **implementation
+entries** carry material the field reports never restated. Nine things were missing; all are now in
+the playbook.
+
+**The one that matters most is a correctness bug in a customer-facing document, not a gap.**
+`docs/help/onboarding.md` — the only file here a customer actually reads — still said *"The
+self-serve Settings → Cloud Grants panel is **not** built yet (`tasks/05`), so all three flows
+currently run through the API"*. Both halves were wrong as of this morning: the panel is built, and
+it is called **Connect cloud**, not "Cloud Grants". A customer following that page today would be
+told to drive `curl` against production for something the UI now does — which is also how an
+org-admin PAT ended up pasted into a session transcript during `tasks/02` (F13). Corrected to
+recommend the panel and keep the API flow as the supported path for Terraform/scripted onboarding.
+
+The other eight, added to the playbook:
+
+- **The doc split is now stated at the top** — `onboarding.md` is customer-facing, the field records
+  are internal evidence, the playbook is the design brief — with the history that makes it matter:
+  `onboarding.md` and `cloud_deployment/README.md` both once told customers to attach `SecurityAudit`
+  + `CloudWatchReadOnlyAccess` and to grant `roles/viewer`, the exact broad read-all pattern the
+  generated templates refuse to emit. **A least-privilege product with an over-privileged help page
+  is not a least-privilege product**, and no test can catch that.
+- **The audit trail is an unexploited feature.** The AWS grant's `external_id` qualifies the STS
+  session name, so a customer's **CloudTrail attributes every call to a specific grant** without any
+  cooperation from us; GCP and Azure have equivalents. `onboarding.md` §5 documents all three for a
+  security reviewer, and **nothing in the panel points at them.**
+- **A `403` is not automatically a permission denial**, and the distinction has teeth: on the live
+  GCP run, Error Reporting returned `403 SERVICE_DISABLED`, a failure mode **identical for an
+  over-privileged account**, so it evidences nothing and was deliberately reported as inconclusive.
+  Only the Cloud Logging `PERMISSION_DENIED` was proof. This is now attached to the evidence-panel
+  item as a caution: rendering a `SERVICE_DISABLED` denial as "we can't read your logs" would be a
+  **false security claim in the customer's own UI**.
+- **`iamcredentials.googleapis.com` names a whole class**: an API required by the *exchange* rather
+  than by any feature scope can never be implied by a scope-derived list. It is now always emitted;
+  any future mechanism-level dependency has the same shape.
+- **The GCP `cloud-platform` OAuth scope is not a privilege boundary** — no narrower scope works, and
+  an OAuth scope can only narrow what an identity already holds. The IAM roles are the boundary. A
+  security reviewer will ask; the answer is now written down.
+- **The GCP connect script's own output is evidence** — it prints the project IAM policy showing one
+  role and the service-account policy showing a single `principal://` member. Capturing it would
+  prove least privilege at connect time, before any validate runs.
+- **Naming in customer artifacts is part of the security story.** The AWS role was very nearly
+  shipped as `VyomGridReadOnlyAccessRole` — cosmetic, and it would have put the exact string a
+  security reviewer greps for into every customer's account.
+- **A grant and `execution_mode` are independent axes**, so nothing in copy or logic may imply a
+  cloud grant requires hosted execution.
+
+**One caveat was also corrected rather than repeated.** The playbook (and my earlier report) called
+Postgres "unexercised for migration `0032`". It is worse: a **fresh Postgres `alembic upgrade head`
+is known to fail** at `0016_run_cost_and_prompt_telemetry`, because `alembic_version.version_num` is
+`VARCHAR(32)` while four revision ids are 33–34 characters. That predates this unit entirely, but it
+means no Postgres deployment can reach `0032` from scratch at all. Production runs SQLite and is
+unaffected. Recorded so a Postgres plan does not start from a false premise.

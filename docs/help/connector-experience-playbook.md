@@ -17,6 +17,23 @@ Read this first. Go to the field records for the raw evidence behind any claim h
 [AWS](aws-cloud-connect-field-record.md) · [GCP](gcp-cloud-connector-field-report.md) ·
 [Azure](azure-cloud-connector-field-report.md).
 
+**Know which of the four documents you are in**, because they have different audiences and only one
+of them is safe to show a customer:
+
+| Document | Audience | What it is |
+|---|---|---|
+| [onboarding.md](onboarding.md) | **customer-facing** | the instructions a customer follows. Its per-cloud sections are *generated from the renderers*, so they cannot drift from what we emit. **If you change the flow, change this too** — it is the only one a customer reads |
+| the three `*field*.md` records | internal | dated evidence of what happened on the day each cloud was first connected |
+| this playbook | internal | the design brief — what to build next and what not to get wrong |
+
+That split has bitten twice already. `onboarding.md` was written speculatively *before* the build and
+told customers to attach `SecurityAudit` + `CloudWatchReadOnlyAccess` on AWS and to grant
+`roles/viewer` on GCP — the exact broad read-all pattern the generated templates refuse to emit.
+Every test passed and the unit would still have failed its purpose, because customers follow the
+help page, not the test suite. `cloud_deployment/README.md` carried the same over-permission
+recommendation. Both are fixed; the lesson is that **a least-privilege product with an
+over-privileged help page is not a least-privilege product.**
+
 ---
 
 ## 1. The one-paragraph version
@@ -125,6 +142,33 @@ Three genuinely different shapes — `template` (AWS CloudFormation JSON), `gclo
 (GCP), `commands` (Azure shell). **The Azure response also carries a `consent_url` key that must
 never be surfaced on any screen** — see §4.
 
+### A failure class the response does not name: the API isn't enabled
+
+On GCP especially, a `403` is **not automatically a permission denial**. The live run hit
+`SERVICE_DISABLED` — *"IAM Service Account Credentials API has not been used in project … or it is
+disabled"* — which is a **one-command fix** (`gcloud services enable …`), not a scope problem, and
+should never be rendered with the same words as `PERMISSION_DENIED` (which means the script did not
+fully run, or the scope was not granted).
+
+The root cause is worth knowing because it recurs: `iamcredentials.googleapis.com` belongs to the
+**exchange**, not to any feature scope, so a scope-derived API list could never have implied it. It
+is now always emitted regardless of scope. Any future API we depend on for the *mechanism* rather
+than for a *feature* has the same shape.
+
+### The audit trail is a feature — surface it
+
+Underused today, and it is the strongest possible answer to "how do we know what you actually did?"
+
+- **AWS** — the grant's `external_id` qualifies the STS session name, so the customer's **CloudTrail
+  shows exactly which grant each call ran under**, as an assumed-role identity like
+  `…/VyomGridFederatedReadRole/vyomgrid-<external-id-prefix>`. Every call we make is attributable to
+  a specific grant in *their* logs, with no cooperation from us.
+- **GCP** — Cloud Audit Logs, against the impersonated service account.
+- **Azure** — the Activity Log, against the consented enterprise application.
+
+`onboarding.md` §5 already documents all three for a security reviewer. Nothing in the panel points
+at them, and it should: a customer who can audit us independently does not have to trust our copy.
+
 ### `DELETE …/cloud-grants/{cloud}`
 
 Removes our record and **revokes nothing**. The response says so; the *confirm dialog* must say so
@@ -184,6 +228,19 @@ The honest answers differ by cloud, and the honest answer is strong — use it r
 - **All three:** we hold no credential; the artifact runs in *their* console; revocation is theirs
   alone and takes effect immediately.
 
+**If a reviewer asks why GCP requests the `cloud-platform` OAuth scope:** it is not a privilege
+boundary, and it is not negotiable. Cloud Asset and Error Reporting accept no narrower scope
+(`cloud-platform.read-only` was tried and breaks the live read). **An OAuth scope can only narrow
+what an identity already holds** — the actual boundary is the service account's IAM roles, which are
+exactly the closed per-scope list and nothing else. The customer can verify that themselves from the
+IAM policy the connect script prints.
+
+That last point generalizes and is underused: **the GCP script's own output is evidence.** It prints
+the project IAM policy showing the service account holds exactly one role, and the service-account
+policy showing a single `principal://…/subject/org:<uuid>` member with no `principalSet`. Capturing
+or echoing that back in the panel would prove least privilege at connect time, before any validate
+runs.
+
 The strongest artifact we have is the **negative control** — on an `infra_read` grant, a logs read
 returns `AccessDenied`. Security posture a customer can verify beats posture they have to believe.
 Showing it in-product is unbuilt (AWS F12) and is the most differentiating item in §6.
@@ -215,7 +272,13 @@ they are backend gaps a redesign cannot paper over, and pretending otherwise is 
    correct grant that validates against an empty region. Needs a migration, a form field, and
    "checked in `eu-west-1`" in the result. A silent continental default is not acceptable in a
    security-adjacent flow.
-5. **The evidence panel, including the negative control** (F12). The differentiator.
+5. **The evidence panel, including the negative control** (F12). The differentiator — but build it
+   carefully, because **not every denial is evidence**. On the live GCP run, Error Reporting also
+   returned `403`, with `SERVICE_DISABLED`: that failure mode is *identical for an over-privileged
+   account*, so it proves nothing about permissions and was deliberately reported as inconclusive.
+   Only the Cloud Logging `PERMISSION_DENIED` was proof. An evidence panel that renders a
+   `SERVICE_DISABLED` denial as "look, we can't read your logs" would be making a false security
+   claim in the customer's own UI — the worst possible place for one. Classify before you display.
 6. **Machine-readable failure classification** — at minimum `SERVICE_DISABLED` vs
    `PERMISSION_DENIED` on GCP, so the UI can offer the exact one-line `gcloud services enable …` fix
    instead of regex-matching Google's prose (GCP §6.5).
@@ -276,6 +339,15 @@ Collected because we, or the specification, got each of these wrong once.
 11. **Offering a field the backend silently discards** — the AWS region is the live example. Better
     to state the limitation than to collect a value that goes nowhere.
 12. **Assuming a stable set of check names.** Iterate the array (§3).
+13. **Treating any `403` as a permission denial.** `SERVICE_DISABLED` is a one-command fix, and it is
+    not evidence of least privilege (§6 item 5).
+14. **Letting a customer-facing string drift into a security-relevant claim.** The AWS role name was
+    very nearly shipped as `VyomGridReadOnlyAccessRole` — cosmetic, and it would have put the exact
+    string a security reviewer greps for into every customer's account. It is now
+    `VyomGridFederatedReadRole`. Names in artifacts the customer keeps are part of the security story.
+15. **Implying a cloud grant requires hosted execution.** A grant and `execution_mode` are
+    **independent axes**: an org may run its code locally and still hold a hosted cloud grant. Never
+    gate one on the other in copy or in logic.
 
 ---
 
@@ -283,7 +355,12 @@ Collected because we, or the specification, got each of these wrong once.
 
 - **`observability_read` has never run live on Azure** — the test tenant has no Log Analytics
   workspace, so only `infra_read` was exercised end to end there.
-- **The Postgres backend is unexercised for migration `0032`.** Everything ran against SQLite.
+- **The Postgres backend is unexercised for migration `0032`**, and it is worse than "untested":
+  a **fresh Postgres `alembic upgrade head` is known to fail** at `0016_run_cost_and_prompt_telemetry`,
+  because `alembic_version.version_num` is `VARCHAR(32)` and four revision ids are 33–34 characters.
+  That defect predates this unit and is unrelated to it, but it means no Postgres deployment can
+  currently reach `0032` from scratch at all. Production runs SQLite and is unaffected. Anyone
+  planning a Postgres deployment needs to fix that first; it needs its own decision.
 - **The panel has never been opened in a browser against a live org.** It is verified by route tests
   and source-level assertions, and `npm run build` exits 0 — there is no frontend test runner in
   this repo, so nothing proves the rendered tree. A first real walkthrough is likely to find
