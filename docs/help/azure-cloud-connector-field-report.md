@@ -133,6 +133,34 @@ the same subscription, made by the same account, minutes apart from the granted 
 difference between the two is the role assignment, and the 403 names our client and object id
 explicitly. **Authorization is the sole available explanation.**
 
+### 2.6 First hosted `validate` (deployed API) — FAILED, then PASSED
+
+Run after `95bc43f` deployed. The exchange worked; the read did not:
+
+```
+exchange        ok   federated into tenant 2580a585-…; token expires in 3597s
+read:infra_read FAIL 'CloudCredential' object has no attribute 'get_token'
+→ status: invalid
+```
+
+See §3.5. After the fix (`6e1869b`) the same call returned:
+
+```
+exchange                 ok  federated into tenant 2580a585-e22a-4953-b14c-e511355cf5b3
+read:infra_read          ok  listed 0 resource(s) in …/resourceGroups/rg-vyomgrid-probe
+scoped_to_resource_group ok  assignments: [('Reader', '…/resourceGroups/rg-vyomgrid-probe')]
+least_privilege          ok  roles held: ['Reader']
+→ status: active
+```
+
+Three things this settled that §2.5's by-hand run could not: **`Reader`'s `*/read` does cover
+`Microsoft.Authorization/roleAssignments/read`**, so VD5(c)/(d) are checkable on a correctly-scoped
+grant rather than permanently `checked: false`; the `PATCH` recording `azure_consent_status:
+"granted"` left the grant `pending`, so **VD4 holds in production**; and the created grant stored
+`audience: null` / `external_id: null`, so **VD6a holds in production**.
+
+---
+
 ---
 
 ## 3. The defects this run exposed
@@ -186,6 +214,24 @@ as the adapter. `azure-identity` resolves to **1.25.3**, and `ClientAssertionCre
 client_id, func)` was confirmed present at that version before the adapter was written — the
 `google-auth`-floor trap `tasks/03` hit was checked for and is absent here.
 
+### 3.5 The infra probe passed the wrapper, not the credential — **found by the first hosted run**
+
+`_azure_probe_infra_read` handed the `CloudCredential` **wrapper** to `_azure_arm_get`, which needs
+the inner `TokenCredential`. `_azure_probe_observability_read` and every GCP probe already unwrap
+with `.credential`; this one did not. One line, fixed in `6e1869b`.
+
+**The interesting part is why 496 green tests missed it.** Every `validate_azure_grant` test injects
+`probe=` — sensibly, to avoid network — so the entries in `_AZURE_PROBES` were never called by
+anything in the suite. The validator's own logic was thoroughly tested while its probes were dead
+code under test. The regression tests now call the **default** probes directly and assert each hands
+its client the *inner* credential, plus that a half-configured grant raises a legible
+`CloudCredentialError` naming what to paste back rather than an `AttributeError` inside an SDK.
+
+**Carry this forward:** an injectable seam that *every* test injects is untested. The same shape
+exists in the AWS and GCP validators (`_AWS_PROBES`, `_GCP_PROBES`) and in their client factories.
+
+---
+
 ---
 
 ## 4. Design properties that held up
@@ -232,11 +278,17 @@ Carried forward from the GCP report §6.8 and confirmed again here:
 - **`observability_read` on Azure has never run live.** Tenant B has no Log Analytics workspace, so
   only `infra_read` was exercised end-to-end. The `Log Analytics Reader` assignment and the
   `query_workspace` probe are unit-tested against stubs only.
-- **The hosted `POST …/cloud-grants/azure/validate` route has not run in production** at the time of
-  writing — the image carrying the azure extras is deployed in the same change as this report, and
-  the route should be exercised against a real grant once it is live.
-- **The role-assignment reader is unverified against a real tenant.** VD5(c)/(d) read
-  `Microsoft.Authorization/roleAssignments` with the federated token; `Reader` should grant it via
-  `*/read`, but the live run checked resources rather than assignments. If it is refused, the
-  validator reports `checked: false` with the reason rather than inventing a verdict.
-- **Write-capable-role detection has never seen a real `Contributor`.** Unit-tested only.
+- ~~The hosted `POST …/cloud-grants/azure/validate` route has not run in production.~~
+  **Resolved the same day** — it ran against the real tenant-B grant and returned `active` with all
+  four checks passing. It also found a genuine defect on its first run: the infra probe passed the
+  `CloudCredential` wrapper into an ARM call needing the inner `TokenCredential`
+  (`'CloudCredential' object has no attribute 'get_token'`). Fixed in `6e1869b`. **The gap that let
+  it ship was the test shape** — every validator test injected `probe=`, so `_AZURE_PROBES` was
+  never called by anything in the suite. An injectable seam that every test injects is untested.
+- ~~The role-assignment reader is unverified against a real tenant.~~ **Resolved** — VD5(c)/(d) both
+  returned `checked: true` against tenant B: `assignments: [('Reader', '…/resourceGroups/
+  rg-vyomgrid-probe')]`, `roles held: ['Reader']`. So `Reader`'s `*/read` **does** cover
+  `Microsoft.Authorization/roleAssignments/read`, which was the open question.
+- **Write-capable-role detection has never seen a real `Contributor`.** Unit-tested only — though
+  the role-assignment reader underneath it is now proven live, so only that branch's warning text is
+  unexercised.

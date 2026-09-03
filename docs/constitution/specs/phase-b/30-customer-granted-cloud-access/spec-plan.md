@@ -29,7 +29,7 @@ through our own issuer; read it with 0078, it is not optional for `tasks/04`) ·
 (`execution_mode`, the axis this one is independent of) ·
 [ADR 0068](../../../../decisions/0068-observability-is-a-connector-family-push-triggered-and-pull-enriched.md)
 (never poll — binds this spec's validator)
-**Status:** `partial` · 2026-09-03 · unit R12 · stream `deployment` · tests 496 · decisions closed
+**Status:** `partial` · 2026-09-03 · unit R12 · stream `deployment` · tests 500 · decisions closed
 2026-09-02, **amended 2026-09-03** ·
 [ADR 0078](../../../../decisions/0078-customer-cloud-access-is-federated-and-credential-free-one-issuer-three-trust-grants.md)
 + [ADR 0079](../../../../decisions/0079-federated-cloud-credentials-resolve-through-their-own-seam-not-secretresolver.md)
@@ -79,8 +79,7 @@ Entra P1/P2 licence wall does not bind this flow, and the admin-consent URL cann
 application that requests no API permissions (`AADSTS1003031`), so the artifact provisions with
 `az ad sp create` instead (VD10, VD11). Field report:
 [azure-cloud-connector-field-report.md](../../../../help/azure-cloud-connector-field-report.md).
-`tasks/05` (the Settings panel + the remaining `map/` and docs rows) is **the only step left**; it
-owns the flip of this line to `built`.
+**Both hosted validators have now run in production**: the `azure` grant validated `active` against the real second tenant with all four checks passing (VD5(c)/(d) included — `Reader`'s `*/read` does cover `roleAssignments/read`), and the `gcp` grant validated `active`, closing the item `tasks/03` left open. That first hosted run also found and fixed a real defect (`6e1869b`): the Azure infra probe passed the `CloudCredential` wrapper where the inner `TokenCredential` was needed — invisible to the suite because every validator test injected `probe=`. `tasks/05` (the Settings panel + the remaining `map/` and docs rows) is **the only step left**; it owns the flip of this line to `built`.
 
 ---
 
