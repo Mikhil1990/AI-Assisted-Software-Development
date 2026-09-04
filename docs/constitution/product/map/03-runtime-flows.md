@@ -409,8 +409,8 @@ re-validation (VD4, [ADR 0068](../../../decisions/0068-observability-is-a-connec
 ### R13a — Connect (once, per cloud, by an org admin)
 
 ```
-Settings → Connect cloud   (components/ConnectCloud.tsx::ConnectCloudSection → CloudGrantCard, one
-                            per cloud; extracted from Settings.tsx in unit R14 tasks/01)
+Settings → Connect cloud   (components/ConnectCloud/index.tsx::ConnectCloudSection → CloudGrantCard, one
+                            per cloud; extracted from Settings/ in unit R14 tasks/01)
 1. step "none"    — OUTCOME-FIRST copy leads ("...read the names and configuration of your
                     resources, and nothing else"); the playbook §5 "what stops you reading
                     everything?" answer is one <details> click away, not buried (ADR 0082 §4).
@@ -524,7 +524,7 @@ Settings → Connect cloud   (components/ConnectCloud.tsx::ConnectCloudSection �
                       class, emit a template/policy (dropped by `_sanitise_command`), or stream —
                       `steps` are a deterministic per-class list. The typed `RemediationResult` is
                       returned in the validate response under `remediation` (NOT persisted — a
-                      per-attempt aid; R13's evidence is what persists). `ConnectCloud.tsx::
+                      per-attempt aid; R13's evidence is what persists). `ConnectCloud/Remediation.tsx::
                       RemediationGuide` renders it beneath `ValidationReport`, silent while a first
                       `not_propagated` failure is still provisional.
                     → FAIL OPEN: model unreachable / timed out (20s) / off-contract ⇒ R13's class +
@@ -614,7 +614,7 @@ cloud access sits with a separate team on a change-ticket schedule:
    → returns a copy-me link  {base}/app/?delegation_token=…&org=…&cloud=…   shown ONCE.
 2. The admin copies it and sends it however they already talk to that person.
 3. Recipient opens the link (NO account). App.tsx sees delegation_token in the URL and renders
-   ConnectCloud.tsx::DelegatedConnect INSTEAD of the authed shell, BEFORE fetchMe — so no sign-in
+   ConnectCloud/index.tsx::DelegatedConnect INSTEAD of the authed shell, BEFORE fetchMe — so no sign-in
    screen (Step 5: no login funnel). First GET .../cloud-grants/{cloud} under the capability stamps
    delegation_opened_at → the admin's wait state flips "sent" → "opened".
 4. The recipient sees the SAME CloudGrantCard flow (minus scope choice / pre-flight / disconnect /

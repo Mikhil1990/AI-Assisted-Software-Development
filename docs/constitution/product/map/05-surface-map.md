@@ -147,7 +147,7 @@ resolved through the same two routes but gated by `_require_cloud_change_approve
 org's `org_personas['sre_ops']` slot **or** any org admin (substitute). Approving records sanction
 and runs nothing (no on-approve hook, ADR 0057). **(task 03)** `GET /api/me` and the `switch-org` response (`_me_payload`)
 expose `role` = the caller's role in the effective org, and `role` on each `orgs[]` entry; the SPA
-gates admin-only controls on it (`Settings.tsx`, `CommandPalette.tsx`) — cosmetic, the routes above
+gates admin-only controls on it (`Settings/`, `CommandPalette.tsx`) — cosmetic, the routes above
 are the real boundary.
 
 **Error mapping (consistent across both approval routes):** `LookupError` → 404 · `DossierGateForbidden`
@@ -220,7 +220,18 @@ cost / tokens / prompt-hash line under the header ("—" when not captured); `Ac
 exists elsewhere to reuse — each backed by `GET /api/files/context`. All four routes 503 cleanly
 when `AGENT_REPO_ROOT` is unset rather than erroring past it.
 
-**Onboarding checklist (phase-d/06 task 01, done 2026-08-24):** `Settings.tsx::OnboardingPanel`
+**Both large SPA surfaces are folders (2026-09-04).** `pages/Settings/` holds one module per
+panel (`OrgSection`, `MembersSection`, `ReposSection`, `RuntimeConfigSection`, `TokensSection`,
+`SchedulesSection`, `NotificationPreferencesSection`, plus the three per-repo panels
+`OnboardingPanel` / `BaselinePanel` / `ProductProfilePanel`) with `index.tsx` composing them;
+`components/ConnectCloud/` holds `copy.ts`, `validation.ts` and one module per component, with
+`index.tsx` carrying `ConnectCloudSection` + `DelegatedConnect` and re-exporting the copy
+tables. Both keep their old module specifier, so `App.tsx`'s two lazy imports and
+`Settings/`'s default import of the panel are unchanged. `CloudGrantCard.tsx` is still the
+largest module in the panel on purpose — playbook §4 / ADR 0082 §6 keep the three clouds as
+three flows, not one parameterised column.
+
+**Onboarding checklist (phase-d/06 task 01, done 2026-08-24):** `Settings/OnboardingPanel.tsx`
 renders under each connected-repo row — an "Onboard"/"Re-index" trigger and a polling (2s interval
 while `status: "running"`) per-step checklist (☑/☐/⚠️ with counts/errors) against
 `GET .../onboarding`. When the `product_rules` step reports `found: false`, the panel offers
@@ -232,7 +243,7 @@ set (Step 9). **Unit D6 (spec phase-d/13 `tasks/03`, ADR 0077):** the same panel
 "Before an onboard can succeed" prerequisite list (from `GET .../onboarding`'s `prerequisites`), a
 prominent rotate-and-re-enter warning when `credential_in_url` is set, and the exact
 `local_onboard_command` block for a `local` connection. A new
-`Settings.tsx::ProductProfilePanel` renders once per org under "Connected repos": it
+`Settings/ProductProfilePanel.tsx` renders once per org under "Connected repos": it
 `ensureOrgProductProfile` → `fetchOntology` / `fetchProfileCompleteness` / `fetchProductProfile`,
 showing per-category `answered/required`, overall %, missing fields **by plain-language label**,
 and a category state of `not started` / `in progress` / `awaiting your signature` (links to
@@ -240,13 +251,13 @@ and a category state of `not started` / `in progress` / `awaiting your signature
 (VD7) — never computed in the UI. **Not live-browser verified** (no browser automation in the
 build sandbox — same wall as the D5 entry); `npm run build` + `tsc` + `pytest` pass.
 
-**Runtime routing config (unit P7 task 01, ADR 0065):** `Settings.tsx::RuntimeConfigSection` — the
+**Runtime routing config (unit P7 task 01, ADR 0065):** `Settings/RuntimeConfigSection.tsx` — the
 org's `GET｜PUT /api/orgs/{id}/runtime-config`. An admin sets `deployment_model`, `cloud_provider`,
 the matching secret-store binding *reference*, the GitHub App installation id, and ADO org/project;
 a non-admin sees the same values read-only (ADR 0037). The form submits the whole config each save
 (full replace). task 02 wires the execution runtime to read this same endpoint over a scoped PAT.
 
-**Schedules UI (phase-4/03 task 04, done 2026-08-25):** `Settings.tsx::SchedulesSection` — a
+**Schedules UI (phase-4/03 task 04, done 2026-08-25):** `Settings/SchedulesSection.tsx` — a
 table (name, cron, next fire, last fired, last job status linked to `RunDetail.tsx` via
 `last_run_id`, overlap policy, enabled toggle) fed by `GET /api/schedules`. `next_fire_at`/
 `last_job_status`/`last_run_id` are computed server-side by `api.py::_enrich_schedule` (the
@@ -478,7 +489,7 @@ allow. Every **other** route (`…/cloud-grants` list, `PATCH｜DELETE …/{clou
 `_require_org_membership` / `get_identity`; a delegation JWT presented there is not a PAT hash, so it
 is a `401`. Paste-back / validate done under a capability record `updated_by` / `validated_by` as
 `delegation:<jti>` — attributed to the link, never to the issuing admin. The delegate's browser view
-is `ConnectCloud.tsx::DelegatedConnect`, rendered by `App.tsx` **instead of** the authenticated shell
+is `ConnectCloud/index.tsx::DelegatedConnect`, rendered by `App.tsx` **instead of** the authenticated shell
 when the URL carries `delegation_token`, before `fetchMe` — so a delegate never sees the sign-in
 screen; an expired / revoked / tampered link shows a self-explaining dead-end with no org data and no
 login funnel.
@@ -493,8 +504,9 @@ persisted instead — leaving that evidence untouched — only when the call rai
 exception the validators deliberately let escape (currently a missing optional SDK,
 `ImportError`), never from anything the customer's cloud itself returned. `GET
 …/cloud-grants` and `GET …/cloud-grants` (the read routes) now return that stored evidence
-too, so `CloudGrantCard` in `components/ConnectCloud.tsx` (its own module since R14
-`tasks/01`; `Settings.tsx` mounts it) renders from the fetched grant row rather than
+too, so `CloudGrantCard` in `components/ConnectCloud/` (its own module since R14
+`tasks/01`, and its own file — `CloudGrantCard.tsx` — since the panel became a folder
+on 2026-09-04; `Settings/` mounts it) renders from the fetched grant row rather than
 from a validate response held in component state — the over-privilege warning (Azure's
 `write_capable_roles`, or AWS/GCP's prose in `warnings`) survives a page reload, which it
 did not before this unit.
@@ -506,7 +518,7 @@ connector-generic classes in `agent_core/connector_failures.py`) into
 `validation_failure_class`, and the validate response carries it as
 `CloudGrantValidation.failure_class`; per-failing-check `failure_class` / `remediation` ride
 inside `validation_checks`. `check_failed` writes leave it `null` (a platform-side failure is
-not typed into the connector taxonomy). `Settings.tsx` keys its failure message on the stored
+not typed into the connector taxonomy). `Settings/` keys its failure message on the stored
 class, not on `last_error` prose, and shows the exact `gcloud services enable …` line for
 `service_disabled` (unit R14 `tasks/01` keeps that message keyed on the class, not on
 message text, and renders R13's per-check classes on the class too).
@@ -557,7 +569,7 @@ write lives in `agent_monitoring/api.py`, mirroring `_write_guardrail_rule_locke
 [ADR 0081](../../../decisions/0081-connector-validation-evidence-is-durable-and-failures-are-classified.md) §5).**
 `api.py::_cloud_grant_body` now derives `validation_denial_is_evidence` (top-level) and per-check
 `denial_is_evidence` from `connector_failures.is_evidence_of_least_privilege` — the client reads the
-booleans, never re-deriving the rule. `components/ConnectCloud.tsx` gains `OverPrivilegeBanner`
+booleans, never re-deriving the rule. `components/ConnectCloud/` gains `OverPrivilegeBanner`
 (rendered right after `cloud-grant-head`, a plain `<div>` — never a `<details>` — keyed on the stored
 `over_privileged` class so the AWS/GCP prose-only signal is caught, not just Azure's
 `write_capable_roles`; visible to members too) and `EvidencePanel` (rendered for `active` grants):
@@ -575,7 +587,7 @@ probe runs on view (ADR 0068). The write-capable warning moved out of `Validatio
 `aws_regions: string[]` (`CloudGrantUpdateRequest.aws_regions`, read-merge-write like `aws_role_arn`:
 `null` keeps the stored value, `[]` clears it to unconfigured — never a fallback, VD2); `GET`/`POST`
 `…/cloud-grants` echo it back as `aws_regions` on the grant body, `[]` when unset. In
-`components/ConnectCloud.tsx` the AWS `CloudGrantCard` gains `AWS_REGION_CHOICES` (a short closed
+`components/ConnectCloud/` the AWS `CloudGrantCard` gains `AWS_REGION_CHOICES` (a short closed
 list, the same convention as `CLOUD_SCOPES`) rendered as scope-style checkboxes with a *Save regions*
 button (`updateCloudGrant(..., { aws_regions })`, delegate-reachable — the server only 403s
 `feature_scopes`/pre-flight on a capability, not this). `grantStep`'s AWS arm now requires

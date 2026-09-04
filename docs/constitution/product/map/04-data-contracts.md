@@ -393,7 +393,7 @@ bool) and a `denial_is_evidence` bool on every entry of `checks[]`, both compute
 `agent_core.connector_failures.is_evidence_of_least_privilege` — `True` for a
 `permission_denied` denial and no other class (a `service_disabled` denial is byte-identical
 on an over-privileged account, so it is `False`). This is the single place that judgment is
-made: the evidence panel in `components/ConnectCloud.tsx` reads the booleans and never
+made: the evidence panel in `components/ConnectCloud/` reads the booleans and never
 re-derives the rule or matches a provider message. `CloudGrant` / `CloudGrantCheck` in
 `frontend/src/types.ts` declare them. `CloudGrantCheck` also carries an optional `region`
 (unit R16 `tasks/03`) — the panel groups the AWS check list by it.
@@ -407,7 +407,7 @@ Optional[List[str]]`), with its own list<->comma-string merge in `api_update_clo
 since it is not a scalar reference field: `None` keeps the stored value, an empty list (or
 one containing only blanks) explicitly clears it back to `NULL`. `_cloud_grant_body`
 exposes it as `aws_regions: string[]`, `[]` when unconfigured. `CloudCredential` (unit R12,
-`agent_core/cloud_credentials.py`) gains a matching `regions: tuple` field, populated only
+`agent_core/cloud_credentials/`) gains a matching `regions: tuple` field, populated only
 by `_aws_adapter` via the new `parse_aws_regions` helper — empty and unused for GCP/Azure,
 neither of which is region-partitioned (ADR 0087 §*Consequences*).
 
@@ -472,14 +472,14 @@ object would thread a real region through. `ObservabilitySignal`/`ErrorEvent`
 ADR 0087 §2/§3, spec phase-b/34 `tasks/03` — **UNIT R16 COMPLETE**). No contract change:
 `CloudGrantUpdateRequest.aws_regions` and the `region` key on `validation_checks` entries
 both already exist server-side (`tasks/01`). `frontend/src/types.ts` adds an optional
-`region` to `CloudGrantCheck`; `components/ConnectCloud.tsx`'s AWS card renders a
+`region` to `CloudGrantCheck`; `components/ConnectCloud/`'s AWS card renders a
 closed-list region multi-select (`AWS_REGION_CHOICES`) that PATCHes `{ aws_regions }`,
 blocks the Verify step until ≥1 region is saved (via `grantStep`), and groups
 `ValidationReport`'s check list by `region`. `AWS_REGION_LIMITATION_COPY` is deleted.
 
 **`check_failed` is reachable only from an exception raised inside our own process**
 (ADR 0081 §2, VD2) — never from anything the customer's cloud answered. The discriminator
-is structural, enforced in `agent_core/cloud_credentials.py`: each `validate_*_grant`'s
+is structural, enforced in `agent_core/cloud_credentials/`: each `validate_*_grant`'s
 `except ImportError: raise` guards (around the exchange step and each scope read) let a
 missing optional SDK propagate instead of being swallowed into `invalid`; every other
 exception a cloud SDK can raise is still caught internally and turned into a normal
@@ -494,7 +494,7 @@ assignments that live in the customer's own tenant. The same
 [ADR 0015](../../../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md) rule
 `org_runtime_config`'s binding columns carry, but stronger: under ADR 0078 there is no customer
 credential in existence to store. Every cloud call runs on a token minted at use time by
-`agent_core/cloud_credentials.py` and expiring within the hour.
+`agent_core/cloud_credentials/` and expiring within the hour.
 
 **A new table, not columns on `org_runtime_config`** (VD1): `upsert_org_runtime_config` is a
 documented **full-replace** upsert, so a partial write from the settings panel would silently clobber
@@ -582,7 +582,7 @@ both key on it). One deterministic `classify(FailureObservation) -> FailureClass
 structured observation (provider key, operation, the provider's own structured error code,
 HTTP status, message text) to a class, **matching the provider's structured code before any
 message-text fallback**; per-cloud code/text tables are registered from
-`cloud_credentials.py` via `register_provider_failures` and are the only place a cloud is
+`cloud_credentials/` via `register_provider_failures` and are the only place a cloud is
 named. `classify` never runs in `validate_*_grant` — each validator builds a
 `FailureObservation` at its existing failure sites (`classify_cloud_failure(cloud, op, exc)`)
 and records the class on the failing check. **`is_evidence_of_least_privilege(x) -> bool` is
@@ -759,7 +759,7 @@ it. Read via `GET /api/ontology[?version=]` (membership-gated on a required `org
 (unit D6 `tasks/02`, built 2026-09-01) ingests one interview answer — see §*Approvals patch_data*
 `type='profile_ratification'` for the ratification-gate half and `agent_core/onboarding_interview.py`
 for the LLM turn loop + deterministic `detect_answers`. `tasks/03` (built 2026-09-01) added the admin
-checklist surface (`Settings.tsx::ProductProfilePanel`) and closed the wiring gap:
+checklist surface (`Settings/ProductProfilePanel.tsx`) and closed the wiring gap:
 **[ADR 0077](../../../decisions/0077-one-product-profile-per-org-auto-provisioned-org-is-the-product-boundary.md)**
 — **one product profile per org, auto-provisioned** (org ≡ tenant, ADR 0067); a conceptually separate
 second product is a separate org. `db.get_or_create_org_product_profile(conn, org_id, *, name,
@@ -859,7 +859,7 @@ is the only caller that passes it.
   role in the *effective* org (Review Note 7 — per-current-org, not global; the switch-org override
   reports the new org's role), and each `orgs[]` entry carries `{id, name, role}` — the caller's role
   in that org. The `Me` / `OrgSummary` TS types gain `role`; the SPA hides admin-only controls when
-  `me.role !== "admin"` (`Settings.tsx`, `CommandPalette.tsx` — cosmetic, server-enforced).
+  `me.role !== "admin"` (`Settings/`, `CommandPalette.tsx` — cosmetic, server-enforced).
 - **`platform_roles`** — `(user_id, role)` composite PK → `users` · `created_at`. Reserved per
   [ADR 0017](../../../decisions/0017-platform-admin-boundary-reserved-not-built.md): a table
   separate from `org_members`, written and read by nothing in v1 — do not delete as dead schema.
@@ -956,7 +956,7 @@ follow the same "no default" discipline where they take a caller-controlled id a
 **The Settings UI is built** ([phase-d/01 task 03](../../specs/phase-d/01-accounts-orgs-and-repo-connections/tasks/03-sign-in-and-org-screens.md)):
 `GET /api/orgs/{org_id}/members` (backed by a new `list_org_members` join) and `PATCH /api/orgs/{org_id}`
 (backed by a new `update_org_name`) were added alongside the existing invite/repo/token routes to
-power `frontend/src/pages/Settings.tsx` — org rename, member list, invite, connect/disconnect a
+power `frontend/src/pages/Settings/` — org rename, member list, invite, connect/disconnect a
 repo, and mint/list/revoke API tokens, all client-scoped to `identity.org_id` from `GET /api/me`,
 never a client-supplied org. `App.tsx` now resolves identity before rendering anything (`fetchMe()`
 → signed-out screen on 401, else the shell); `frontend/src/identity.tsx` provides it via context.
