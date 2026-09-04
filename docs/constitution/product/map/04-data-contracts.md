@@ -263,7 +263,8 @@ binding↔provider match, and rejects a token-looking binding value), read by
 `GET /api/orgs/{id}/runtime-config` (any member — display open, ADR 0037 — the SPA settings view).
 Store helpers `get_org_runtime_config` / `upsert_org_runtime_config`, paired across both backends.
 
-**`org_cloud_grants`** — **✅ built, revisions `0031` + `0032`, unit R12** (`tasks/01`, `tasks/04`, 2026-09-03)
+**`org_cloud_grants`** — **✅ built, revisions `0031` + `0032` + `0033` + `0034`, units R12 + R13 + R14**
+(R12 `tasks/01`, `tasks/04`, 2026-09-03; R13 `tasks/01`, 2026-09-03; R14 `tasks/01`, 2026-09-04)
 ([phase-b/30](../../specs/phase-b/30-customer-granted-cloud-access/spec-plan.md) VD1,
 [ADR 0078](../../../decisions/0078-customer-cloud-access-is-federated-and-credential-free-one-issuer-three-trust-grants.md))
 — one row per `(org_id, cloud)`, the record of a customer's **federated, read-only** grant into
@@ -288,8 +289,56 @@ enough to *read anything with it*: an ARM read needs a subscription + resource g
 Log Analytics read needs a workspace, so without them the validator had no scope to probe and
 the consent artifact had nothing to interpolate into `--scope`. They are the Azure equivalent
 of `aws_role_arn` — values the admin pastes back, all nullable until they do · `status`
-(`pending｜active｜invalid｜revoked`, DB `CHECK`) · `last_validated_at` / `last_error` ·
+(`pending｜active｜invalid｜check_failed｜revoked`, DB `CHECK`, `check_failed` added by
+revision `0033`, unit R13, ADR 0081 §2) · `last_validated_at` / `last_error` ·
 `created_at` / `updated_at` / `updated_by`.
+
+**Revision `0033` (unit R13, ADR 0081 §1) — durable validation evidence.** Four JSON-text
+columns carry the full `validate_*_grant` outcome, not just its lifecycle summary:
+`validation_checks` (array of `{check, ok, checked, detail}` — and, on a **failing** check,
+`failure_class` and, for `service_disabled` only, `remediation`; unit R13 `tasks/02`), NOT
+NULL default `[]`), `validation_warnings` (array of strings, NOT NULL default `[]`),
+`write_capable_roles` (array of strings, NOT NULL default `[]` — Azure-only in practice,
+but the column is generic), and `validation_failure_class` (nullable — the one top-level
+[connector failure class](#connector-failure-taxonomy) for the outcome: `NULL` on a clean
+`active` grant, `over_privileged` when a grant activated but grants more than asked,
+otherwise the class of the decisive failure; written by `tasks/02`, `NULL` on
+`check_failed` because a platform-side failure is not typed into the connector taxonomy).
+Plus `validation_raw_error` (the provider's unedited text, or our own platform-error text
+on `check_failed`) and
+`validated_by` (the actor). Two timestamps: `last_validated_at` keeps its pre-`0033`
+meaning — the last time real evidence was recorded, i.e. the customer's cloud actually
+answered (`active`/`invalid`/`pending`) — and the new `last_check_attempted_at` moves on
+**every** validate call, `check_failed` included. `set_org_cloud_grant_validation`'s
+`checks=None` (the `check_failed` write) is what tells the store to advance
+`last_check_attempted_at` alone and leave the evidence columns and `last_validated_at`
+untouched (VD3 — a `check_failed` never clears prior evidence); any other call passes
+`checks=[...]` (real, possibly empty) and overwrites all of it. `get_org_cloud_grant` /
+`list_org_cloud_grants` deserialize the three JSON-array columns and return `[]`, never
+`None`, for a grant validated before `0033` or never validated.
+
+**Revision `0034` (unit R14, ADR 0082 §2) — the pre-flight readiness declaration.** One
+nullable text column `preflight_can_create_identity` (`yes｜no｜unknown`, or `NULL` = not
+declared — the scripted API path never asks, and *I don't know* is the deliberate
+first-class `unknown`). Self-reported and **unverifiable at connect time by design** —
+there is no access to the customer's cloud yet — so it is a routing input (self-serve vs
+delegated, `tasks/02`), never a gate: a wrong `yes` lands in the ordinary
+`principal_not_found` failure path. Set by `POST …/cloud-grants` (before the audience is
+minted) and mutable by a later `PATCH …/cloud-grants/{cloud}` — an admin who answered
+`unknown` and then learns they can create the identity must not have to delete the grant
+(which re-mints the audience, VD2) to move to the self-serve flow. `upsert_org_cloud_grant`
+takes it keyword-only and writes it on both INSERT and the `ON CONFLICT` update.
+
+**`check_failed` is reachable only from an exception raised inside our own process**
+(ADR 0081 §2, VD2) — never from anything the customer's cloud answered. The discriminator
+is structural, enforced in `agent_core/cloud_credentials.py`: each `validate_*_grant`'s
+`except ImportError: raise` guards (around the exchange step and each scope read) let a
+missing optional SDK propagate instead of being swallowed into `invalid`; every other
+exception a cloud SDK can raise is still caught internally and turned into a normal
+`invalid`/`pending` outcome with its own evidence. `POST …/cloud-grants/{cloud}/validate`
+wraps the call to `cloud_credentials.validate_*_grant` in its own `try/except` — anything
+that escapes that call is, by construction, a platform-side failure, and is persisted as
+`check_failed` with `checks=None`.
 
 **No column holds a credential, on any cloud** — `0032`'s three Azure columns included: a
 subscription GUID is not a secret and authorizes nothing without the consent and role
@@ -319,7 +368,27 @@ disconnecting one repository. Deleting the row removes **our** record and revoke
 customer's account; only they can do that, and the delete response says which action is still theirs
 (VD7).
 Store helpers `get_org_cloud_grant` / `list_org_cloud_grants` / `upsert_org_cloud_grant` /
-`delete_org_cloud_grant` / `set_org_cloud_grant_validation`, paired across both backends.
+`delete_org_cloud_grant` / `set_org_cloud_grant_validation`, paired across both backends
+(the SQLite implementation lives in `db_sqlite.py`, not `db.py` — `db.py` is only the
+backend router, ADR 0007). `set_org_cloud_grant_validation`'s signature grew keyword-only
+in `0033`: `checks` / `warnings` / `write_capable_roles` / `failure_class` / `raw_error` /
+`actor`, all optional — `checks=None` is the `check_failed` sentinel described above.
+
+**The AWS artifact carries per-grant names, and its template has a signed public URL**
+(unit R13 `tasks/03`, [ADR 0084](../../../decisions/0084-customer-facing-cloud-artifacts-carry-per-grant-names.md)).
+`render_aws_cloudformation_template` names the IAM role
+`VyomGridFederatedReadRole-<first 8 chars of external_id>` (and the quick-create stack the
+same) — derived from the grant, never customer-chosen, and **never read back as a key**:
+`validate_aws_grant` parses whatever ARN the customer pasted (`aws_role_arn`), so a grant
+deployed under the old bare name keeps validating (no schema change, no column, no
+migration — the name is not stored anywhere it is looked up). `GET …/cloud-grants/aws/template`
+returns a `quick_create` block (`console_url`, `template_url`, `stack_name`,
+`expires_in_seconds`); the template itself is served at `GET /api/cloud-grant-templates/aws`,
+a **public** route gated by a signed `token` query param (`auth.create_cloud_template_token`,
+HS256 over `session_secret`, `purpose`-scoped, ~30 min, **no audience in it** — that stays in
+the body). Re-issuing mints a new token only; `audience` and `external_id` on the grant row
+are untouched (ADR 0082 §1). A CloudFormation `AlreadyExistsException` still classifies
+`resource_conflict` (the taxonomy row above), presented as ours to resolve.
 
 The **execution runtime** reads this store over a separate path, `GET /api/runtime/tenant-config`
 (unit P7 task 02, ADR 0065 §3) — scoped-PAT via `get_identity`, a `TenantConfig`-shaped body
@@ -349,6 +418,33 @@ path — `lookup_by_tenant_id` (an identity already asserted on the job argv) th
 not confirm. A genuine discovery miss (unknown repo/installation against a valid, possibly-empty
 registry) still returns `None` → caller `404`. `tenant_id` is never an authorization decision
 (ADR 0065 §6) — this only makes the scope value trustworthy; enforcement is phase-b/10.
+
+<a id="connector-failure-taxonomy"></a>
+**Connector failure taxonomy** (`agent_core/connector_failures.py`, unit R13 / spec
+[phase-b/31](../../specs/phase-b/31-connector-validation-evidence-and-failure-taxonomy/spec-plan.md)
+`tasks/02`, [ADR 0081](../../../decisions/0081-connector-validation-evidence-is-durable-and-failures-are-classified.md)
+§3–§5) — a **frozen, connector-generic** enum, `FailureClass`, of exactly ten members:
+`not_propagated`, `service_disabled`, `permission_denied`, `principal_not_found`,
+`resource_conflict`, `scope_mismatch`, `over_privileged`, `input_invalid`, `platform_error`,
+`unclassified`. Nothing in the enum or its docstrings names a cloud — the ticketing, docs
+and observability connector families adopt it unchanged. Adding a member later is ADR-free;
+**changing what a member means is not** (VD4 — R15's remediation behaviour and customer copy
+both key on it). One deterministic `classify(FailureObservation) -> FailureClass` maps a
+structured observation (provider key, operation, the provider's own structured error code,
+HTTP status, message text) to a class, **matching the provider's structured code before any
+message-text fallback**; per-cloud code/text tables are registered from
+`cloud_credentials.py` via `register_provider_failures` and are the only place a cloud is
+named. `classify` never runs in `validate_*_grant` — each validator builds a
+`FailureObservation` at its existing failure sites (`classify_cloud_failure(cloud, op, exc)`)
+and records the class on the failing check. **`is_evidence_of_least_privilege(x) -> bool` is
+the security-gating predicate**: `True` for `permission_denied` **only** — never for
+`service_disabled` (byte-identical on an over-privileged account, so it proves nothing —
+ADR 0081 §5), never for `unclassified`. Deterministic and unit-testable; **no `LLMClient`,
+no model** (VD5 — R15 explains, this unit adjudicates). `unclassified` stays reachable by
+construction (no default-to-nearest-match); the surface then shows the provider's exact
+text, unedited. Exposed on the wire as `CloudGrantValidation.failure_class` (validate
+response) and `CloudGrant.validation_failure_class` (stored, the grant row) plus per-check
+`failure_class` / `remediation` inside `validation_checks`.
 
 **`dossiers`** (added by revision `0007`, phase-d/06 task 02, D5) — `id` PK · `tenant_id`
 (`NOT NULL`) · `repo_connection_id` → `repo_connections` · `pr_url` (nullable) · `status`

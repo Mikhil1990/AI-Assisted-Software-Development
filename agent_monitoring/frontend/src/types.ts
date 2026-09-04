@@ -420,11 +420,23 @@ export interface Session {
 // federates through a managed identity in our own tenant on the fixed audience
 // `api://AzureADTokenExchange`, so there is no minted value to show and a component that
 // expects one will look broken.
+// `checks` / `warnings` / `write_capable_roles` are the STORED validation evidence (unit
+// R13, ADR 0081 §1) — the last outcome the customer's cloud actually answered, dated by
+// `last_validated_at`. A `check_failed` grant keeps them from before the failed attempt
+// (VD3): `last_check_attempted_at` moves on every attempt, `last_validated_at` only when
+// there was real evidence to record. `validation_failure_class` stays `null` until
+// `tasks/02` ships the classifier — this unit reserves the field, not the taxonomy.
+// The pre-flight readiness answer (unit R14, ADR 0082 §2). `"unknown"` is the deliberate
+// first-class *I don't know*; `null` is "not declared" (a grant made through the scripted
+// API path, or before R14). Self-reported — the client never treats it as verified fact.
+export type CloudGrantPreflight = "yes" | "no" | "unknown";
+
 export interface CloudGrant {
   cloud: string;
   audience: string | null;
   external_id: string | null;
   feature_scopes: string[];
+  preflight_can_create_identity: CloudGrantPreflight | null;
   aws_role_arn: string | null;
   gcp_workload_identity_provider: string | null;
   gcp_service_account_email: string | null;
@@ -433,24 +445,43 @@ export interface CloudGrant {
   azure_subscription_id: string | null;
   azure_resource_group: string | null;
   azure_log_analytics_workspace_id: string | null;
-  status: "pending" | "active" | "invalid" | "revoked";
+  status: "pending" | "active" | "invalid" | "check_failed" | "revoked";
   last_validated_at: string | null;
   last_error: string | null;
   created_at: string;
   updated_at: string;
   updated_by: string | null;
+  checks: CloudGrantCheck[];
+  warnings: string[];
+  write_capable_roles: string[];
+  validation_failure_class: string | null;
+  validation_raw_error: string | null;
+  validated_by: string | null;
+  last_check_attempted_at: string | null;
 }
 
 // The artifact the admin runs in their OWN console. Three shapes, one per cloud — they do
 // not share a component, because they do not share a flow: AWS uploads a file, GCP runs a
 // script, and Azure runs a shell block with no browser step at all (there is no working
 // consent URL for a permission-free app — VD11).
+// unit R13 tasks/03 / ADR 0084 §3: the CloudFormation quick-create link. The template is
+// served at a short-lived signed URL (no audience in it — that is the isolation control,
+// and it stays in the body); `console_url` opens CloudFormation with it pre-loaded.
+// Download-and-upload stays the primary path — this is additive, never a replacement.
+export interface CloudGrantQuickCreate {
+  console_url: string;
+  template_url: string;
+  stack_name: string;
+  expires_in_seconds: number;
+}
+
 export interface CloudGrantTemplate {
   cloud: string;
   format: string;
   filename: string;
-  // aws
-  template?: string;
+  // aws — the CloudFormation template document, as an object
+  template?: Record<string, unknown>;
+  quick_create?: CloudGrantQuickCreate;
   // gcp
   gcloud?: string;
   terraform?: string;
@@ -458,7 +489,11 @@ export interface CloudGrantTemplate {
   attribute_condition?: string;
   // azure
   commands?: string;
-  consent_url?: string;
+  // NOTE: the Azure template response also carries an admin-consent URL key. It is
+  // deliberately NOT declared here and must never reach a screen — unit R14 / ADR 0082 §6
+  // / spec Review Note 2: `/adminconsent` returns AADSTS1003031 for an app that requests
+  // no API permissions, and our application requests none. That link is impossible, not
+  // missing, so the client never names it.
   app_client_id?: string;
   assignments?: { role: string; scope?: string | null }[];
   roles?: string[];
@@ -474,14 +509,25 @@ export interface CloudGrantCheck {
   ok: boolean | null;
   checked: boolean;
   detail: string;
+  // unit R13 tasks/02, ADR 0081 §3: the deterministic connector failure class for a
+  // FAILING check, and (only for `service_disabled`) the exact one-line fix. Both are
+  // absent on a passing or `checked: false` entry, and on evidence stored before the
+  // taxonomy shipped — hence optional.
+  failure_class?: string | null;
+  remediation?: string | null;
 }
 
 export interface CloudGrantValidation {
   cloud: string;
-  status: "pending" | "active" | "invalid" | "revoked";
+  status: "pending" | "active" | "invalid" | "check_failed" | "revoked";
   checks: CloudGrantCheck[];
   warnings: string[];
   last_error: string | null;
+  // The one top-level connector failure class (unit R13, ADR 0081 §3). `null` on a clean
+  // `active` grant; `"over_privileged"` when a grant activated but grants more than asked;
+  // otherwise the class of the decisive failure. The UI keys its message on this, never on
+  // `last_error` prose. The stored copy on the grant row is `validation_failure_class`.
+  failure_class: string | null;
   // Azure only, and only when present: the validator repeats the write-capable roles in
   // their own field precisely so the UI can find them without parsing prose (VD5(d)).
   write_capable_roles?: string[];

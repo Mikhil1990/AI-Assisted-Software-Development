@@ -5,58 +5,62 @@
 
 ### Entry index — newest first
 
-48 entries, 4832 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+52 entries, 5445 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-03 | [R12 `tasks/05`: the Connect cloud panel, and the unit closes](#2026-09-03-r12-tasks05-the-connect-cloud-panel-and-the-unit-closes) | 4690–4893 |
-| 2026-09-03 | [Correction to the `tasks/04` entry: the `deployment.md` criterion was ticked but only half done](#2026-09-03-correction-to-the-tasks04-entry-the-deploymentmd-criterion-was-ticked-but-only-half-done) | 4653–4689 |
-| 2026-09-03 | [phase-b/30 (unit R12) VD5(d) write-capable-role detection verified live; Azure RBAC propagation](#2026-09-03-phase-b30-unit-r12-vd5d-write-capable-role-detection-verified-live-azure-rbac-propagation-lag-found) | 4594–4652 |
-| 2026-09-03 | [phase-b/30 (unit R12) post-deploy verification: both hosted validators run live; one real defect](#2026-09-03-phase-b30-unit-r12-post-deploy-verification-both-hosted-validators-run-live-one-real-defect-found-and-fixed) | 4503–4593 |
-| 2026-09-03 | [phase-b/30 (unit R12) `tasks/04` — the Azure grant; **cross-tenant exchange VERIFIED LIVE**](#2026-09-03-phase-b30-unit-r12-tasks04-the-azure-grant-cross-tenant-exchange-verified-live) | 4321–4502 |
-| 2026-09-03 | [phase-b/30 (unit R12) `tasks/03` — the GCP grant (Workload Identity Federation); **live exchange](#2026-09-03-phase-b30-unit-r12-tasks03-the-gcp-grant-workload-identity-federation-live-exchange-verified) | 4114–4320 |
-| 2026-09-03 | [phase-b/30 (unit R12) `tasks/02` — the credential seam + the AWS grant; **live cross-account exc](#2026-09-03-phase-b30-unit-r12-tasks02-the-credential-seam-the-aws-grant-live-cross-account-exchange-verified) | 3851–4113 |
-| 2026-09-03 | [phase-b/30 (unit R12) `tasks/01` — the OIDC issuer + the `org_cloud_grants` record](#2026-09-03-phase-b30-unit-r12-tasks01-the-oidc-issuer-the-orgcloudgrants-record) | 3705–3850 |
-| 2026-09-01 | [phase-b/29 (unit X3) tasks/03 Step 8 — hosted clone sandboxed; **UNIT X3 COMPLETE, X1 UNBLOCKED*](#2026-09-01-phase-b29-unit-x3-tasks03-step-8-hosted-clone-sandboxed-unit-x3-complete-x1-unblocked) | 3575–3704 |
-| 2026-09-01 | [phase-b/29 (unit X3) tasks/03 Steps 1-7 — local-first execution; Step 8 (sandbox) not started](#2026-09-01-phase-b29-unit-x3-tasks03-steps-1-7-local-first-execution-step-8-sandbox-not-started) | 3438–3574 |
-| 2026-09-01 | [phase-b/29 (unit X3) tasks/02 — provider credential dispatch + `GIT_ASKPASS` injection; Step 5 f](#2026-09-01-phase-b29-unit-x3-tasks02-provider-credential-dispatch-gitaskpass-injection-step-5-folded-into-tasks03-by-user-decision) | 3322–3437 |
-| 2026-09-01 | [phase-b/29 (unit X3) tasks/01 — write-time URL validation + git-output redaction done; sandboxed](#2026-09-01-phase-b29-unit-x3-tasks01-write-time-url-validation-git-output-redaction-done-sandboxed-clone-step-5-blocked-and-reported) | 3209–3321 |
-| 2026-08-31 | [phase-b/19 (unit R1) tasks/03 — bundle ref pinned + deploy runbook staged; **live deploy NOT don](#2026-08-31-phase-b19-unit-r1-tasks03-bundle-ref-pinned-deploy-runbook-staged-live-deploy-not-done-no-signed-org) | 3160–3208 |
-| 2026-08-31 | [phase-1/08 (unit P7) tasks/03 — fail-loud load + `tenant_id ≡ org_id` validation](#2026-08-31-phase-108-unit-p7-tasks03-fail-loud-load-tenantid-orgid-validation) | 3081–3159 |
-| 2026-08-31 | [phase-1/08 (unit P7) tasks/02 — `GET /api/runtime/tenant-config` + `TenantRegistry` dual-source](#2026-08-31-phase-108-unit-p7-tasks02-get-apiruntimetenant-config-tenantregistry-dual-source) | 2987–3080 |
-| 2026-08-31 | [phase-1/08 (unit P7) tasks/01 — hosted-DB per-org runtime-config store + onboarding fields](#2026-08-31-phase-108-unit-p7-tasks01-hosted-db-per-org-runtime-config-store-onboarding-fields) | 2903–2986 |
-| 2026-08-31 | [phase-b/28 (unit R11) tasks/01 + tasks/02 — hosted webhook PR-review HITL gate — **UNIT R11 COMP](#2026-08-31-phase-b28-unit-r11-tasks01-tasks02-hosted-webhook-pr-review-hitl-gate-unit-r11-complete) | 2821–2902 |
-| 2026-08-30 | [phase-b/25 (unit R10) tasks/01 + tasks/02 — SRE reliability-posture digest + the consolidated Tr](#2026-08-30-phase-b25-unit-r10-tasks01-tasks02-sre-reliability-posture-digest-the-consolidated-track-c-read-only-proof-unit-r10-complete-track-c-r6-r10-complete) | 2726–2820 |
-| 2026-08-30 | [phase-b/24 (unit R9) tasks/01 — `pipeline-author` (draft-PR a repo-grounded pipeline file, never](#2026-08-30-phase-b24-unit-r9-tasks01-pipeline-author-draft-pr-a-repo-grounded-pipeline-file-never-deploy-unit-r9-complete) | 2658–2725 |
-| 2026-08-30 | [phase-b/23 (unit R8) tasks/01 + tasks/02 — pipeline read + re-run proposal, all three CI systems](#2026-08-30-phase-b23-unit-r8-tasks01-tasks02-pipeline-read-re-run-proposal-all-three-ci-systems-unit-r8-complete) | 2559–2657 |
-| 2026-08-30 | [phase-b/22 (unit R7) tasks/01 + tasks/02 — `ChangeProposal` + `infra-propose`/`infra-verify` + t](#2026-08-30-phase-b22-unit-r7-tasks01-tasks02-changeproposal-infra-proposeinfra-verify-the-org-scoped-sreops-gate-mode-b-one-mode-a-seam) | 2449–2558 |
-| 2026-08-30 | [phase-b/21 (unit R6) tasks/02 — Infrastructure agent + `--cloud`/`--question` + Activity digest](#2026-08-30-phase-b21-unit-r6-tasks02-infrastructure-agent---cloud--question-activity-digest) | 2371–2448 |
-| 2026-08-30 | [phase-b/27 (unit S5) tasks/01 — queue aging, colour bands, urgency with a stated reason](#2026-08-30-phase-b27-unit-s5-tasks01-queue-aging-colour-bands-urgency-with-a-stated-reason) | 2285–2370 |
-| 2026-08-30 | [phase-b/21 (unit R6) tasks/01 — read-only cloud-query foundation](#2026-08-30-phase-b21-unit-r6-tasks01-read-only-cloud-query-foundation) | 2185–2284 |
-| 2026-08-30 | [phase-b/26 (unit S4) — recommendations as a distinct record type — Mode A + Mode B, **UNIT S4 CO](#2026-08-30-phase-b26-unit-s4-recommendations-as-a-distinct-record-type-mode-a-mode-b-unit-s4-complete) | 2102–2184 |
-| 2026-08-30 | [phase-b/19 (unit R1) tasks/02 — `package-webhook` bundler + per-cloud ADO route + hosted enqueue](#2026-08-30-phase-b19-unit-r1-tasks02-package-webhook-bundler-per-cloud-ado-route-hosted-enqueue) | 1999–2101 |
-| 2026-08-30 | [phase-b/20 (unit R3) — webhook request-path de-blocking, Mode A + Mode B, **UNIT R3 COMPLETE**](#2026-08-30-phase-b20-unit-r3-webhook-request-path-de-blocking-mode-a-mode-b-unit-r3-complete) | 1937–1998 |
-| 2026-08-30 | [phase-b/19 (unit R1) Mode A + tasks/01 — contract table + packaging manifest format](#2026-08-30-phase-b19-unit-r1-mode-a-tasks01-contract-table-packaging-manifest-format) | 1867–1936 |
-| 2026-08-30 | [phase-b/18 (unit R4) tasks/03 — clean-container run GREEN + locked pair `v0.6.1`; **units R4 AND](#2026-08-30-phase-b18-unit-r4-tasks03-clean-container-run-green-locked-pair-v061-units-r4-and-r2-built) | 1780–1866 |
-| 2026-08-30 | [phase-b/18 (unit R4) tasks/01 + tasks/02 — deploy deleted, projector relocated, refs repointed](#2026-08-30-phase-b18-unit-r4-tasks01-tasks02-deploy-deleted-projector-relocated-refs-repointed) | 1635–1779 |
-| 2026-08-30 | [phase-b/16 (unit R2) tasks/03 — release + install half done; v0.6.0 shipped](#2026-08-30-phase-b16-unit-r2-tasks03-release-install-half-done-v060-shipped) | 1536–1634 |
-| 2026-08-30 | [phase-b/17 (unit S6) tasks/01 + tasks/02 + tasks/03 — **UNIT S6 COMPLETE**](#2026-08-30-phase-b17-unit-s6-tasks01-tasks02-tasks03-unit-s6-complete) | 1407–1535 |
-| 2026-08-30 | [phase-b/16 (unit R2) tasks/01 + tasks/02 done; tasks/03 partial](#2026-08-30-phase-b16-unit-r2-tasks01-tasks02-done-tasks03-partial) | 1337–1406 |
-| 2026-08-30 | [phase-b/15 (unit S3) tasks/01 + tasks/02 — **UNIT S3 COMPLETE**](#2026-08-30-phase-b15-unit-s3-tasks01-tasks02-unit-s3-complete) | 1247–1336 |
-| 2026-08-29 | [phase-b/11 (unit P6) task 03 (surfaces) — all Steps done; **unit P6 complete**](#2026-08-29-phase-b11-unit-p6-task-03-surfaces-all-steps-done-unit-p6-complete) | 1186–1246 |
-| 2026-08-29 | [phase-b/11 (unit P6) task 02 (capture at the engines) — all Steps done (new tests skipped per K7](#2026-08-29-phase-b11-unit-p6-task-02-capture-at-the-engines-all-steps-done-new-tests-skipped-per-k7) | 1125–1185 |
-| 2026-08-29 | [phase-b/11 (unit P6) task 01 (schema + record plumbing) — all Steps done (tests skipped per K7)](#2026-08-29-phase-b11-unit-p6-task-01-schema-record-plumbing-all-steps-done-tests-skipped-per-k7) | 1030–1124 |
-| 2026-08-29 | [phase-b/14 task 01 (`assigned_to` column, write path, read filter) — all Steps done](#2026-08-29-phase-b14-task-01-assignedto-column-write-path-read-filter-all-steps-done) | 926–1029 |
-| 2026-08-29 | [phase-b/10 task 03 (`/me` role field + minimal SPA gating) — Steps 1–5 done · **SPEC COMPLETE (u](#2026-08-29-phase-b10-task-03-me-role-field-minimal-spa-gating-steps-1-5-done-spec-complete-unit-s1) | 842–925 |
-| 2026-08-29 | [phase-b/10 task 02 (enforce admin on config routes) — Steps 1–6 done](#2026-08-29-phase-b10-task-02-enforce-admin-on-config-routes-steps-1-6-done) | 767–841 |
-| 2026-08-29 | [phase-b/10 task 01 (role column, migration, backfill, helpers) — Steps 1–5, 7 done](#2026-08-29-phase-b10-task-01-role-column-migration-backfill-helpers-steps-1-5-7-done) | 685–766 |
-| 2026-08-29 | [phase-b/13 task 03 (Wire the Native Skills) — Steps 1–7 done; **spec complete**](#2026-08-29-phase-b13-task-03-wire-the-native-skills-steps-1-7-done-spec-complete) | 583–684 |
-| 2026-08-29 | [phase-b/13 task 02 (`agent-cli report-run` + Local Spool) — Steps 1–9 done](#2026-08-29-phase-b13-task-02-agent-cli-report-run-local-spool-steps-1-9-done) | 473–582 |
-| 2026-08-29 | [phase-b/13 task 01 (Run Ingest Endpoint `POST /api/runs`) — Steps 1–7 done](#2026-08-29-phase-b13-task-01-run-ingest-endpoint-post-apiruns-steps-1-7-done) | 389–472 |
-| 2026-08-29 | [phase-b/12 task 03 (Live Cutover of app.vyomgrid.com) — Steps 10–12 done · P1 COMPLETE](#2026-08-29-phase-b12-task-03-live-cutover-of-appvyomgridcom-steps-10-12-done-p1-complete) | 293–388 |
-| 2026-08-29 | [phase-b/12 — decision only: `tenant_id="local"` history backfill (no code)](#2026-08-29-phase-b12-decision-only-tenantidlocal-history-backfill-no-code) | 274–292 |
-| 2026-08-29 | [phase-b/12 task 02 (Auth0 Tenant & OIDC Wiring) — Steps 7–9 done](#2026-08-29-phase-b12-task-02-auth0-tenant-oidc-wiring-steps-7-9-done) | 178–273 |
-| 2026-08-29 | [phase-b/12 task 01 (Delete the `local` Auth Mode) — Steps 1–6 done](#2026-08-29-phase-b12-task-01-delete-the-local-auth-mode-steps-1-6-done) | 70–177 |
+| 2026-09-04 | [phase-b/32 (unit R14) `tasks/01` — pre-flight readiness + the plain-language flow; connect panel](#2026-09-04-phase-b32-unit-r14-tasks01-pre-flight-readiness-the-plain-language-flow-connect-panel-extracted-from-settingstsx) | 5351–5510 |
+| 2026-09-04 | [phase-b/31 (unit R13) `tasks/03` — per-grant AWS names + the signed template URL — **UNIT R13 CO](#2026-09-04-phase-b31-unit-r13-tasks03-per-grant-aws-names-the-signed-template-url-unit-r13-complete) | 5206–5350 |
+| 2026-09-04 | [phase-b/31 (unit R13) `tasks/02` — the connector failure taxonomy](#2026-09-04-phase-b31-unit-r13-tasks02-the-connector-failure-taxonomy) | 5082–5205 |
+| 2026-09-03 | [phase-b/31 (unit R13) `tasks/01` — durable validation evidence + the `check_failed` status](#2026-09-03-phase-b31-unit-r13-tasks01-durable-validation-evidence-the-checkfailed-status) | 4958–5081 |
+| 2026-09-03 | [R12 `tasks/05`: the Connect cloud panel, and the unit closes](#2026-09-03-r12-tasks05-the-connect-cloud-panel-and-the-unit-closes) | 4694–4957 |
+| 2026-09-03 | [Correction to the `tasks/04` entry: the `deployment.md` criterion was ticked but only half done](#2026-09-03-correction-to-the-tasks04-entry-the-deploymentmd-criterion-was-ticked-but-only-half-done) | 4657–4693 |
+| 2026-09-03 | [phase-b/30 (unit R12) VD5(d) write-capable-role detection verified live; Azure RBAC propagation](#2026-09-03-phase-b30-unit-r12-vd5d-write-capable-role-detection-verified-live-azure-rbac-propagation-lag-found) | 4598–4656 |
+| 2026-09-03 | [phase-b/30 (unit R12) post-deploy verification: both hosted validators run live; one real defect](#2026-09-03-phase-b30-unit-r12-post-deploy-verification-both-hosted-validators-run-live-one-real-defect-found-and-fixed) | 4507–4597 |
+| 2026-09-03 | [phase-b/30 (unit R12) `tasks/04` — the Azure grant; **cross-tenant exchange VERIFIED LIVE**](#2026-09-03-phase-b30-unit-r12-tasks04-the-azure-grant-cross-tenant-exchange-verified-live) | 4325–4506 |
+| 2026-09-03 | [phase-b/30 (unit R12) `tasks/03` — the GCP grant (Workload Identity Federation); **live exchange](#2026-09-03-phase-b30-unit-r12-tasks03-the-gcp-grant-workload-identity-federation-live-exchange-verified) | 4118–4324 |
+| 2026-09-03 | [phase-b/30 (unit R12) `tasks/02` — the credential seam + the AWS grant; **live cross-account exc](#2026-09-03-phase-b30-unit-r12-tasks02-the-credential-seam-the-aws-grant-live-cross-account-exchange-verified) | 3855–4117 |
+| 2026-09-03 | [phase-b/30 (unit R12) `tasks/01` — the OIDC issuer + the `org_cloud_grants` record](#2026-09-03-phase-b30-unit-r12-tasks01-the-oidc-issuer-the-orgcloudgrants-record) | 3709–3854 |
+| 2026-09-01 | [phase-b/29 (unit X3) tasks/03 Step 8 — hosted clone sandboxed; **UNIT X3 COMPLETE, X1 UNBLOCKED*](#2026-09-01-phase-b29-unit-x3-tasks03-step-8-hosted-clone-sandboxed-unit-x3-complete-x1-unblocked) | 3579–3708 |
+| 2026-09-01 | [phase-b/29 (unit X3) tasks/03 Steps 1-7 — local-first execution; Step 8 (sandbox) not started](#2026-09-01-phase-b29-unit-x3-tasks03-steps-1-7-local-first-execution-step-8-sandbox-not-started) | 3442–3578 |
+| 2026-09-01 | [phase-b/29 (unit X3) tasks/02 — provider credential dispatch + `GIT_ASKPASS` injection; Step 5 f](#2026-09-01-phase-b29-unit-x3-tasks02-provider-credential-dispatch-gitaskpass-injection-step-5-folded-into-tasks03-by-user-decision) | 3326–3441 |
+| 2026-09-01 | [phase-b/29 (unit X3) tasks/01 — write-time URL validation + git-output redaction done; sandboxed](#2026-09-01-phase-b29-unit-x3-tasks01-write-time-url-validation-git-output-redaction-done-sandboxed-clone-step-5-blocked-and-reported) | 3213–3325 |
+| 2026-08-31 | [phase-b/19 (unit R1) tasks/03 — bundle ref pinned + deploy runbook staged; **live deploy NOT don](#2026-08-31-phase-b19-unit-r1-tasks03-bundle-ref-pinned-deploy-runbook-staged-live-deploy-not-done-no-signed-org) | 3164–3212 |
+| 2026-08-31 | [phase-1/08 (unit P7) tasks/03 — fail-loud load + `tenant_id ≡ org_id` validation](#2026-08-31-phase-108-unit-p7-tasks03-fail-loud-load-tenantid-orgid-validation) | 3085–3163 |
+| 2026-08-31 | [phase-1/08 (unit P7) tasks/02 — `GET /api/runtime/tenant-config` + `TenantRegistry` dual-source](#2026-08-31-phase-108-unit-p7-tasks02-get-apiruntimetenant-config-tenantregistry-dual-source) | 2991–3084 |
+| 2026-08-31 | [phase-1/08 (unit P7) tasks/01 — hosted-DB per-org runtime-config store + onboarding fields](#2026-08-31-phase-108-unit-p7-tasks01-hosted-db-per-org-runtime-config-store-onboarding-fields) | 2907–2990 |
+| 2026-08-31 | [phase-b/28 (unit R11) tasks/01 + tasks/02 — hosted webhook PR-review HITL gate — **UNIT R11 COMP](#2026-08-31-phase-b28-unit-r11-tasks01-tasks02-hosted-webhook-pr-review-hitl-gate-unit-r11-complete) | 2825–2906 |
+| 2026-08-30 | [phase-b/25 (unit R10) tasks/01 + tasks/02 — SRE reliability-posture digest + the consolidated Tr](#2026-08-30-phase-b25-unit-r10-tasks01-tasks02-sre-reliability-posture-digest-the-consolidated-track-c-read-only-proof-unit-r10-complete-track-c-r6-r10-complete) | 2730–2824 |
+| 2026-08-30 | [phase-b/24 (unit R9) tasks/01 — `pipeline-author` (draft-PR a repo-grounded pipeline file, never](#2026-08-30-phase-b24-unit-r9-tasks01-pipeline-author-draft-pr-a-repo-grounded-pipeline-file-never-deploy-unit-r9-complete) | 2662–2729 |
+| 2026-08-30 | [phase-b/23 (unit R8) tasks/01 + tasks/02 — pipeline read + re-run proposal, all three CI systems](#2026-08-30-phase-b23-unit-r8-tasks01-tasks02-pipeline-read-re-run-proposal-all-three-ci-systems-unit-r8-complete) | 2563–2661 |
+| 2026-08-30 | [phase-b/22 (unit R7) tasks/01 + tasks/02 — `ChangeProposal` + `infra-propose`/`infra-verify` + t](#2026-08-30-phase-b22-unit-r7-tasks01-tasks02-changeproposal-infra-proposeinfra-verify-the-org-scoped-sreops-gate-mode-b-one-mode-a-seam) | 2453–2562 |
+| 2026-08-30 | [phase-b/21 (unit R6) tasks/02 — Infrastructure agent + `--cloud`/`--question` + Activity digest](#2026-08-30-phase-b21-unit-r6-tasks02-infrastructure-agent---cloud--question-activity-digest) | 2375–2452 |
+| 2026-08-30 | [phase-b/27 (unit S5) tasks/01 — queue aging, colour bands, urgency with a stated reason](#2026-08-30-phase-b27-unit-s5-tasks01-queue-aging-colour-bands-urgency-with-a-stated-reason) | 2289–2374 |
+| 2026-08-30 | [phase-b/21 (unit R6) tasks/01 — read-only cloud-query foundation](#2026-08-30-phase-b21-unit-r6-tasks01-read-only-cloud-query-foundation) | 2189–2288 |
+| 2026-08-30 | [phase-b/26 (unit S4) — recommendations as a distinct record type — Mode A + Mode B, **UNIT S4 CO](#2026-08-30-phase-b26-unit-s4-recommendations-as-a-distinct-record-type-mode-a-mode-b-unit-s4-complete) | 2106–2188 |
+| 2026-08-30 | [phase-b/19 (unit R1) tasks/02 — `package-webhook` bundler + per-cloud ADO route + hosted enqueue](#2026-08-30-phase-b19-unit-r1-tasks02-package-webhook-bundler-per-cloud-ado-route-hosted-enqueue) | 2003–2105 |
+| 2026-08-30 | [phase-b/20 (unit R3) — webhook request-path de-blocking, Mode A + Mode B, **UNIT R3 COMPLETE**](#2026-08-30-phase-b20-unit-r3-webhook-request-path-de-blocking-mode-a-mode-b-unit-r3-complete) | 1941–2002 |
+| 2026-08-30 | [phase-b/19 (unit R1) Mode A + tasks/01 — contract table + packaging manifest format](#2026-08-30-phase-b19-unit-r1-mode-a-tasks01-contract-table-packaging-manifest-format) | 1871–1940 |
+| 2026-08-30 | [phase-b/18 (unit R4) tasks/03 — clean-container run GREEN + locked pair `v0.6.1`; **units R4 AND](#2026-08-30-phase-b18-unit-r4-tasks03-clean-container-run-green-locked-pair-v061-units-r4-and-r2-built) | 1784–1870 |
+| 2026-08-30 | [phase-b/18 (unit R4) tasks/01 + tasks/02 — deploy deleted, projector relocated, refs repointed](#2026-08-30-phase-b18-unit-r4-tasks01-tasks02-deploy-deleted-projector-relocated-refs-repointed) | 1639–1783 |
+| 2026-08-30 | [phase-b/16 (unit R2) tasks/03 — release + install half done; v0.6.0 shipped](#2026-08-30-phase-b16-unit-r2-tasks03-release-install-half-done-v060-shipped) | 1540–1638 |
+| 2026-08-30 | [phase-b/17 (unit S6) tasks/01 + tasks/02 + tasks/03 — **UNIT S6 COMPLETE**](#2026-08-30-phase-b17-unit-s6-tasks01-tasks02-tasks03-unit-s6-complete) | 1411–1539 |
+| 2026-08-30 | [phase-b/16 (unit R2) tasks/01 + tasks/02 done; tasks/03 partial](#2026-08-30-phase-b16-unit-r2-tasks01-tasks02-done-tasks03-partial) | 1341–1410 |
+| 2026-08-30 | [phase-b/15 (unit S3) tasks/01 + tasks/02 — **UNIT S3 COMPLETE**](#2026-08-30-phase-b15-unit-s3-tasks01-tasks02-unit-s3-complete) | 1251–1340 |
+| 2026-08-29 | [phase-b/11 (unit P6) task 03 (surfaces) — all Steps done; **unit P6 complete**](#2026-08-29-phase-b11-unit-p6-task-03-surfaces-all-steps-done-unit-p6-complete) | 1190–1250 |
+| 2026-08-29 | [phase-b/11 (unit P6) task 02 (capture at the engines) — all Steps done (new tests skipped per K7](#2026-08-29-phase-b11-unit-p6-task-02-capture-at-the-engines-all-steps-done-new-tests-skipped-per-k7) | 1129–1189 |
+| 2026-08-29 | [phase-b/11 (unit P6) task 01 (schema + record plumbing) — all Steps done (tests skipped per K7)](#2026-08-29-phase-b11-unit-p6-task-01-schema-record-plumbing-all-steps-done-tests-skipped-per-k7) | 1034–1128 |
+| 2026-08-29 | [phase-b/14 task 01 (`assigned_to` column, write path, read filter) — all Steps done](#2026-08-29-phase-b14-task-01-assignedto-column-write-path-read-filter-all-steps-done) | 930–1033 |
+| 2026-08-29 | [phase-b/10 task 03 (`/me` role field + minimal SPA gating) — Steps 1–5 done · **SPEC COMPLETE (u](#2026-08-29-phase-b10-task-03-me-role-field-minimal-spa-gating-steps-1-5-done-spec-complete-unit-s1) | 846–929 |
+| 2026-08-29 | [phase-b/10 task 02 (enforce admin on config routes) — Steps 1–6 done](#2026-08-29-phase-b10-task-02-enforce-admin-on-config-routes-steps-1-6-done) | 771–845 |
+| 2026-08-29 | [phase-b/10 task 01 (role column, migration, backfill, helpers) — Steps 1–5, 7 done](#2026-08-29-phase-b10-task-01-role-column-migration-backfill-helpers-steps-1-5-7-done) | 689–770 |
+| 2026-08-29 | [phase-b/13 task 03 (Wire the Native Skills) — Steps 1–7 done; **spec complete**](#2026-08-29-phase-b13-task-03-wire-the-native-skills-steps-1-7-done-spec-complete) | 587–688 |
+| 2026-08-29 | [phase-b/13 task 02 (`agent-cli report-run` + Local Spool) — Steps 1–9 done](#2026-08-29-phase-b13-task-02-agent-cli-report-run-local-spool-steps-1-9-done) | 477–586 |
+| 2026-08-29 | [phase-b/13 task 01 (Run Ingest Endpoint `POST /api/runs`) — Steps 1–7 done](#2026-08-29-phase-b13-task-01-run-ingest-endpoint-post-apiruns-steps-1-7-done) | 393–476 |
+| 2026-08-29 | [phase-b/12 task 03 (Live Cutover of app.vyomgrid.com) — Steps 10–12 done · P1 COMPLETE](#2026-08-29-phase-b12-task-03-live-cutover-of-appvyomgridcom-steps-10-12-done-p1-complete) | 297–392 |
+| 2026-08-29 | [phase-b/12 — decision only: `tenant_id="local"` history backfill (no code)](#2026-08-29-phase-b12-decision-only-tenantidlocal-history-backfill-no-code) | 278–296 |
+| 2026-08-29 | [phase-b/12 task 02 (Auth0 Tenant & OIDC Wiring) — Steps 7–9 done](#2026-08-29-phase-b12-task-02-auth0-tenant-oidc-wiring-steps-7-9-done) | 182–277 |
+| 2026-08-29 | [phase-b/12 task 01 (Delete the `local` Auth Mode) — Steps 1–6 done](#2026-08-29-phase-b12-task-01-delete-the-local-auth-mode-steps-1-6-done) | 74–181 |
 
 <!-- END GENERATED: log-index -->
 
@@ -4948,3 +4952,559 @@ is known to fail** at `0016_run_cost_and_prompt_telemetry`, because `alembic_ver
 `VARCHAR(32)` while four revision ids are 33–34 characters. That predates this unit entirely, but it
 means no Postgres deployment can reach `0032` from scratch at all. Production runs SQLite and is
 unaffected. Recorded so a Postgres plan does not start from a false premise.
+
+---
+
+## 2026-09-03 — phase-b/31 (unit R13) `tasks/01` — durable validation evidence + the `check_failed` status
+
+**Stream:** `deployment`. Spec [phase-b/31](../constitution/specs/phase-b/31-connector-validation-evidence-and-failure-taxonomy/spec-plan.md),
+[tasks/01](../constitution/specs/phase-b/31-connector-validation-evidence-and-failure-taxonomy/tasks/01-durable-validation-evidence-and-check-failed.md).
+Mode B, Steps 1–8 all done. Baseline `512 passed` (2026-09-03, matches the spec's recorded
+baseline) — final count also `512 passed` (one pre-existing test updated for a renamed
+prop, no new tests added; K7 — asked the user up front per the task file's explicit flag,
+answered "verify manually only").
+
+**What shipped.**
+
+1. **Migration `0033_cloud_grant_evidence`** on `org_cloud_grants`: `validation_checks` /
+   `validation_warnings` / `write_capable_roles` (JSON-text, `NOT NULL DEFAULT '[]'`),
+   `validation_failure_class` (nullable, reserved for `tasks/02` — this migration writes
+   nothing into it), `validation_raw_error`, `validated_by`, `last_check_attempted_at`.
+   The `status` `CheckConstraint` is rewritten via `batch_alter_table` (SQLite has no
+   `ALTER TABLE ... DROP CONSTRAINT`) to admit a fifth value, `check_failed`. Revision id
+   `0033_cloud_grant_evidence` is 25 characters (task file required ≤ 32).
+2. **Both store backends** (`agent_monitoring/db_sqlite.py` — the actual SQLite
+   implementation; `db.py` is only the backend router — and `db_postgres.py`) widen
+   `set_org_cloud_grant_validation` with keyword-only `checks` / `warnings` /
+   `write_capable_roles` / `failure_class` / `raw_error` / `actor`. **`checks=None` is the
+   `check_failed` sentinel**: it advances only `status`, `last_error`,
+   `validation_raw_error` and `last_check_attempted_at`, leaving the evidence columns and
+   `last_validated_at` exactly where they were (VD3). Any other call passes a real
+   (possibly empty) `checks` list and overwrites everything, including `last_validated_at`.
+   `get_org_cloud_grant` / `list_org_cloud_grants` deserialize the three JSON-array columns
+   and return `[]`, never `None`, for a grant with no stored evidence.
+3. **The `check_failed` discriminator, made structural** (ADR 0081 §2, Review Note 4) in
+   `agent_core/cloud_credentials.py`: each of `validate_aws_grant` / `validate_gcp_grant` /
+   `validate_azure_grant` now re-raises `ImportError` (a missing optional SDK) out of both
+   the exchange step and every per-scope read, instead of swallowing it into the same
+   `except Exception` that turns a real cloud rejection into `invalid`. Every other
+   exception a cloud SDK can raise is still caught internally, unchanged. In
+   `agent_monitoring/api.py`, `POST …/cloud-grants/{cloud}/validate` now wraps the call to
+   `cloud_credentials.validate_*_grant` in its own `try/except`: anything that escapes —
+   by construction, now only a platform-side failure — is persisted as `check_failed` via
+   the `checks=None` sentinel, with a customer-facing message that names it as *our*
+   problem and invites a retry, never sending the customer back to their own console.
+4. **The read route returns the stored evidence.** `_cloud_grant_body` in `api.py` gained
+   `checks` / `warnings` / `write_capable_roles` / `validation_failure_class` /
+   `validation_raw_error` / `validated_by` / `last_check_attempted_at` — nothing withheld,
+   same as every other field on this row (ADR 0078).
+5. **`CloudGrantCard` (`Settings.tsx`) now renders from the fetched grant, not a validate
+   response held in component state.** `ValidationReport`'s prop was renamed `result` →
+   `grant: CloudGrant`; the `validation`/`setValidation` local state was deleted entirely
+   (kept only a session-local `attempts` counter for the propagation-delay hint, which is
+   not evidence). The over-privilege banner — previously gated on Azure's
+   `write_capable_roles` alone — now also fires on any AWS/GCP prose `warnings` (Review
+   Note 2), sits above the checks list, and is never inside a collapsible section (Review
+   Note 1). A `check_failed` grant shows its own banner ("we could not complete this
+   check… retry") **above** the prior (dated) checks, which stay visible underneath.
+   `types.ts`'s `CloudGrant` interface grew the same seven fields; both its and
+   `CloudGrantValidation`'s `status` unions grew `check_failed`.
+
+**Evaluation Criteria — verified, with the real signal:**
+
+- **1 & 2 (SQLite migration up/down, one head, ≤32-char revision id).** `alembic upgrade
+  head` then `downgrade -1` both exit `0`; `command.heads()` shows one head
+  (`0033_cloud_grant_evidence`); `sqlite3 <db> ".schema org_cloud_grants"` shows the seven
+  new columns and `CHECK (status IN ('pending', 'active', 'invalid', 'check_failed',
+  'revoked'))` verbatim. Verified by direct script against a fresh SQLite file (not a
+  pytest — K7). **Postgres path is unverified**, per the task file's own instruction: a
+  fresh Postgres `alembic upgrade head` already fails before this revision, at
+  `0016_run_cost_and_prompt_telemetry` (`alembic_version.version_num` is `VARCHAR(32)`,
+  several earlier revision ids run 33–34 characters) — a pre-existing defect this task was
+  explicitly told not to fix.
+- **3 (byte-equal read-after-write).** A stub outcome with two checks, one warning and one
+  `write_capable_roles` entry, posted through the real `/validate` route, then a fresh
+  `GET /cloud-grants` — the three fields compared equal by direct dict comparison. Script
+  output captured; not committed as a test (K7).
+- **4 (`write_capable_roles` written by both backends).**
+  `grep -n "write_capable_roles" agent_monitoring/db_sqlite.py agent_monitoring/db_postgres.py`
+  — hits in both (note: the task file names `db.py`, which is only the router; the actual
+  SQLite implementation is `db_sqlite.py`).
+- **5 & 6 (the discriminator pair, same run).** A grant validated once normally (real
+  evidence stored), then: (a) `validate_aws_grant` mocked to raise `ImportError` — the
+  route persists `status="check_failed"`, `checks` on the row unchanged from before,
+  `last_validated_at` unchanged, `last_check_attempted_at` advanced; (b) the same grant
+  re-validated with a mocked cloud-answered `403`-shaped outcome — persists `status
+  ="invalid"`, never `check_failed`. Also verified at the validator layer directly: all
+  three `validate_*_grant` functions propagate a real `ImportError` out (confirmed with
+  an `exchange=` override raising it), while a `RuntimeError` standing in for a genuine
+  cloud rejection is still caught internally and returns `status="invalid"` normally —
+  proving the AWS/GCP/Azure `except ImportError: raise` guards actually change behavior
+  and not just add dead code.
+- **7 (no test regression).** `uv run pytest` — `512 passed` before, `512 passed` after.
+  One pre-existing test, `test_write_capable_warning_uses_its_own_field_and_is_not_buried`
+  in `tests/agent_monitoring/test_connect_cloud_panel.py`, source-grepped for the literal
+  `result.write_capable_roles` and broke on the `result` → `grant` rename; updated it to
+  grep `grant.write_capable_roles` instead (a maintenance fix on an existing assertion,
+  not a new test — K7 was about not adding new coverage, not about leaving a broken
+  assertion sitting on stale source).
+- **8 (`npx tsc -b && npm run build`).** Both exit `0`.
+- **9 (no component-state copy of a validate response).**
+  `grep -rn "checks\|warnings" agent_monitoring/frontend/src/pages/Settings.tsx` shows
+  `grant.checks` / `grant.warnings` / `grant.write_capable_roles` — no `validation` state
+  variable remains anywhere in the file.
+- **10 (no scheduler).**
+  `grep -rniE "schedule|cron|interval|apscheduler|every_" agent_core/cloud_credentials.py agent_monitoring/api.py | grep -i "grant\|validat"`
+  — empty.
+- **11 (this entry).** Names the Postgres gap above, per criterion 1's own instruction.
+
+**Files touched:** `agent_monitoring/migrations/versions/0033_cloud_grant_evidence.py`
+(new) · `agent_monitoring/db_sqlite.py` · `agent_monitoring/db_postgres.py` ·
+`agent_core/cloud_credentials.py` · `agent_monitoring/api.py` ·
+`agent_monitoring/frontend/src/types.ts` · `agent_monitoring/frontend/src/pages/Settings.tsx` ·
+`tests/agent_monitoring/test_connect_cloud_panel.py` (one assertion updated) ·
+`docs/constitution/product/map/04-data-contracts.md` · `docs/constitution/product/map/05-surface-map.md` ·
+this spec's `spec-plan.md` (Status line + Planned Scope rows 1–3 + task-split row).
+
+**What was decided in-session:** the user chose "verify manually only" over adding tests
+for this persistence-contract change, when explicitly asked per the task file's K7 flag —
+recorded here since that decision has no other home.
+
+**Not committed** (K8) — the working tree carries these changes uncommitted, same as the
+rest of this unit's prior sessions.
+
+**Where the next session starts:** `tasks/02` (the connector failure taxonomy — the
+deterministic classifier + all three validators emitting a class). It is ordered after
+`tasks/01` and needs no further decisions — VD4/VD6/VD7 are already closed. `tasks/03`
+(ADR 0084's per-grant AWS names + signed template URL) may be taken any time after
+`tasks/02` (it needs `resource_conflict` to exist first).
+
+## 2026-09-04 — phase-b/31 (unit R13) `tasks/02` — the connector failure taxonomy
+
+**Stream:** `deployment`. Spec [phase-b/31](../constitution/specs/phase-b/31-connector-validation-evidence-and-failure-taxonomy/spec-plan.md),
+[tasks/02](../constitution/specs/phase-b/31-connector-validation-evidence-and-failure-taxonomy/tasks/02-the-connector-failure-taxonomy.md).
+Mode B, all 9 Steps done. Baseline `512 passed` (2026-09-03, matches the spec) — final
+count also **`512 passed`** (one pre-existing fixture assertion updated for the new
+`failure_class` field; no new tests — K7, user chose "manual verification only" when asked
+up front per the task file's explicit flag).
+
+**What shipped.**
+
+1. **`agent_core/connector_failures.py` (new).** A frozen `FailureClass(str, Enum)` of
+   **exactly ten** members — `not_propagated`, `service_disabled`, `permission_denied`,
+   `principal_not_found`, `resource_conflict`, `scope_mismatch`, `over_privileged`,
+   `input_invalid`, `platform_error`, `unclassified` — named and documented in
+   connector-generic terms (nothing names a cloud). Plus `FailureObservation` (the
+   structured input), a module-level provider registry filled by
+   `register_provider_failures(provider, *, codes, text_patterns)`, one deterministic
+   `classify(observation) -> FailureClass` (priority: `platform_origin` → `PLATFORM_ERROR`;
+   `over_privileged` flag → `OVER_PRIVILEGED`; exact structured-code match; then ordered
+   message-text fallback; else `UNCLASSIFIED`), `is_evidence_of_least_privilege(x)`
+   (`True` for `PERMISSION_DENIED` only — accepts a class, an observation, or the string),
+   and `outcome_failure_class(checks, *, over_privileged, active)` (the one top-level class
+   for a whole outcome). Stdlib only; imports nothing from the repo; grep-clean for
+   `LLMClient｜llm｜anthropic｜fireworks` and for `aws｜gcp｜azure｜cloudformation｜gcloud`.
+2. **Per-cloud input, in `agent_core/cloud_credentials.py`.** Three code tables
+   (`_AWS_FAILURE_CODES` / `_GCP_FAILURE_CODES` / `_AZURE_FAILURE_CODES`) and three ordered
+   text-pattern lists, each pattern carrying a comment naming the observed provider string
+   it came from (the field reports). `register_provider_failures("aws"｜"gcp"｜"azure", …)`
+   is called at import. Three observation adapters (`_observe_{aws,gcp,azure}_failure`)
+   unwrap `CloudCredentialError.__cause__` and pull structured fields off botocore
+   `ClientError.response`, `google.api_core` `.reason`/`.errors`, `requests`/`urllib` JSON
+   bodies, and `azure-core` `.error`. `classify_cloud_failure(cloud, op, exc) -> str` and
+   `gcp_service_disabled_remediation(op, message, project, scopes) -> str` are the two
+   public entry points.
+3. **All three validators wired.** `validate_aws_grant` / `validate_gcp_grant` /
+   `validate_azure_grant`: `_check(...)` grew keyword-only `failure_class` / `remediation`,
+   attached to a **failing** check only; a `_finalize()` closure sets the outcome's
+   top-level `failure_class` via `outcome_failure_class` at every return path (replacing
+   the bare `return result`). No classification branching in the validators — each calls
+   `classify_cloud_failure` at its existing failure sites. Over-privilege sets an
+   `_over_privileged` flag (AWS `ReadOnlyAccess` prose, GCP `roles/viewer` prose, Azure
+   subscription-scope) or is inferred from a non-empty `write_capable_roles` — one class,
+   two signals (Step 5). "No credential" / expiry-out-of-bounds → `platform_error`. The
+   `except ImportError: raise` guards are untouched — `check_failed` stays structural and
+   out of the taxonomy.
+4. **`agent_monitoring/api.py`.** The validate route now passes
+   `failure_class=outcome.get("failure_class")` to `set_org_cloud_grant_validation` (the
+   column already existed from `tasks/01`); the `check_failed` branch returns
+   `failure_class` = the stored prior value (a platform failure is not typed — migration
+   `0033`'s comment). The validate response spreads the outcome, so it now carries
+   top-level `failure_class`.
+5. **Frontend.** `types.ts`: `CloudGrantValidation.failure_class: string | null`;
+   `CloudGrantCheck.failure_class? / remediation?` optional. `Settings.tsx`
+   `ValidationReport`: a `CLOUD_FAILURE_CLASS_COPY` map keyed on the stored class (never on
+   `last_error` prose); the `service_disabled` case renders the `remediation` command in a
+   `<pre><code>`; the propagation hint (`CLOUD_PROPAGATION_COPY`) now fires only when the
+   class is `not_propagated` or absent; each failing check shows its class as a badge and
+   its `remediation` line if present.
+
+**Evaluation Criteria — verified, with the real signal:**
+
+- **1 (exactly ten members, name for name).** `sorted(c.value for c in FailureClass)` ==
+  the literal ADR 0081 §3 set; `len == 10`. Script output captured.
+- **2 (`is_evidence_of_least_privilege`, member by member).**
+  `{c.value: is_evidence_of_least_privilege(c) for c in FailureClass}` → `True` for
+  `permission_denied`, `False` for the other nine. Captured.
+- **3 (same 403, different class).** `FailureObservation(provider="gcp",
+  provider_code="SERVICE_DISABLED", http_status=403)` → `service_disabled`;
+  `provider_code="IAM_PERMISSION_DENIED"`, same 403 → `permission_denied`. Captured.
+- **4 (exact enable command for the exchange failure).**
+  `gcp_service_disabled_remediation("exchange", <any message>, "my-proj", ["observability_read"])`
+  → `gcloud services enable iamcredentials.googleapis.com --project="my-proj"` — the
+  `exchange` branch is hard-coded to `GCP_ALWAYS_REQUIRED_APIS`, so no feature scope
+  influences it. Captured.
+- **5 (`unclassified` reachable, raw text verbatim).** An observation with an unrecognised
+  code and unrecognised message → `unclassified`; `observation.message` unchanged (byte
+  equality against the input). Captured.
+- **6 (AWS prose over-grant → `over_privileged`, empty `write_capable_roles`).**
+  `validate_aws_grant` with a stub IAM client attaching `ReadOnlyAccess` → `status`
+  `active`, `failure_class` `over_privileged`, `write_capable_roles` `[]`, and a
+  `ReadOnlyAccess` warning present. Captured.
+- **7 (`grep -rn "LLMClient\|llm\|anthropic\|fireworks" agent_core/connector_failures.py`).**
+  Empty (the one earlier hit — an ADR-0083 filename in a docstring link — was removed).
+- **8 (`grep -rniE "aws|gcp|azure|cloudformation|gcloud" agent_core/connector_failures.py`).**
+  Empty — the taxonomy module names no cloud; per-cloud tables live in
+  `cloud_credentials.py`.
+- **9 (a validate against each cloud stub stores a non-null class on the row).** Through
+  the **real** `POST …/cloud-grants/{cloud}/validate` route against a real SQLite store:
+  AWS failing read → row `validation_failure_class` = `permission_denied`; GCP
+  `SERVICE_DISABLED` read → `service_disabled`, with the `gcloud services enable
+  clouderrorreporting.googleapis.com && … logging.googleapis.com` line on the failing
+  check's `remediation`; Azure `AuthorizationFailed` read → `permission_denied`. Script
+  output captured.
+- **10 (`uv run pytest`; frontend `npx tsc -b && npm run build`).** `512 passed` before,
+  `512 passed` after. `npx tsc -b` exits 0; `npm run build` exits 0 (`✓ built in 1.24s`).
+
+**Files touched:** `agent_core/connector_failures.py` (new) ·
+`agent_core/cloud_credentials.py` · `agent_monitoring/api.py` ·
+`agent_monitoring/frontend/src/types.ts` · `agent_monitoring/frontend/src/pages/Settings.tsx` ·
+`tests/agent_monitoring/test_connect_cloud_panel.py` (one fixture assertion updated —
+`failure_class: "over_privileged"` added to the captured over-privileged Azure payload,
+which is what that same validate returns now) · `docs/constitution/product/map/01-feature-map.md`,
+`02-module-graph.md`, `03-runtime-flows.md`, `04-data-contracts.md`, `05-surface-map.md` ·
+`docs/help/connector-experience-playbook.md` (§3 + §6 items 1/2/5/6) · this spec's
+`spec-plan.md` (Status line + Planned Scope rows 4–8 + task-split row).
+
+**What was decided in-session:** the user chose "manual verification only" over adding a
+`test_connector_failures.py`, when asked up front per the task file's K7 flag — recorded
+here since that decision has no other home. Also: `platform_error` is a defined enum member
+and `classify` returns it for a `platform_origin` observation, but the grant row's
+`validation_failure_class` stays `NULL` on `check_failed` — the migration `0033` comment
+already committed to that, and the `check_failed` *status* carries the meaning. Not a new
+decision, but worth stating so a later reader does not "fix" it.
+
+**Not committed** (K8).
+
+**Where the next session starts:** `tasks/03` — ADR 0084's per-grant AWS role/stack names
+(suffixed with the first 8 chars of `external_id`, never a lookup key) + the short-lived
+signed template URL. `resource_conflict` now exists in the taxonomy, which was its one
+dependency. Baseline `512 passed`.
+
+---
+
+## 2026-09-04 — phase-b/31 (unit R13) `tasks/03` — per-grant AWS names + the signed template URL — **UNIT R13 COMPLETE**
+
+**Stream:** `deployment`. Spec [phase-b/31](../constitution/specs/phase-b/31-connector-validation-evidence-and-failure-taxonomy/spec-plan.md),
+[tasks/03](../constitution/specs/phase-b/31-connector-validation-evidence-and-failure-taxonomy/tasks/03-per-grant-aws-names-and-the-signed-template-url.md).
+Mode B, all 8 Steps done. Baseline `512 passed` (2026-09-03, matches the spec) — final count
+also **`512 passed`**. **No new test files** — K7, the user chose "manual verification only"
+up front (the same call as `tasks/01` and `tasks/02`); every Evaluation Criterion verified by
+a captured scratchpad script instead. This closes unit R13.
+
+**What shipped.**
+
+1. **Per-grant AWS names (`agent_core/cloud_credentials.py`).** New `AWS_ROLE_NAME_BASE` /
+   `AWS_STACK_NAME_BASE` constants and `aws_grant_name_suffix` / `aws_grant_role_name` /
+   `aws_grant_stack_name` — the suffix is `"".join(c for c in external_id if c.isalnum())[:8]`
+   (external_id is CSPRNG hex, safe verbatim in an IAM `RoleName` and a CFN stack name). An
+   empty `external_id` → the bare pre-ADR-0084 name (only a grant minted before external_id
+   existed hits that; never re-rendered). `render_aws_cloudformation_template` lost its
+   `role_name=` parameter and gained `external_id: str = ""`, deriving the name via
+   `aws_grant_role_name`.
+2. **The name is write-only.** `validate_aws_grant` was audited (Step 2): line ~1290
+   `role_name = role_arn.rsplit("/", 1)[-1]` parses the ARN the customer pasted back and is
+   the **only** place a role name is derived — it never reconstructs from the base constant
+   or `external_id`. Added a comment there stating so. `_aws_adapter` uses
+   `grant["aws_role_arn"]` directly. So a grant deployed under the bare
+   `VyomGridFederatedReadRole` keeps validating unchanged (Criterion 4, verified against a
+   stub: `status == "active"`, and the stub asserts `RoleName == "VyomGridFederatedReadRole"`
+   with no suffix).
+3. **`resource_conflict` for the collision.** Already classified from `tasks/02`
+   (`alreadyexistsexception` / `entityalreadyexists` / `already exists` text → `RESOURCE_CONFLICT`);
+   verified `classify_cloud_failure("aws", "exchange", Exception("... already exists"))` →
+   `resource_conflict`. Reworded `CLOUD_FAILURE_CLASS_COPY.resource_conflict` in `Settings.tsx`
+   to attribute the cause to us ("that is ours to resolve, not a mistake on your side").
+4. **The signed template URL.** `agent_monitoring/auth.py`:
+   `create_cloud_template_token` / `decode_cloud_template_token` — **reused the existing
+   signing primitive** (`jwt` HS256 over `config.session_secret`, same as the session
+   cookie; no new secret, no second scheme). Claims `{purpose: "cloud-grant-template",
+   org_id, cloud, iat, exp}`, TTL **30 min** (`CLOUD_TEMPLATE_TOKEN_TTL_SECONDS`, user's
+   choice). `decode_*` returns `None` for a bad signature, a tampered payload, an expired
+   `exp`, or a wrong `purpose` — all one `403`. **No audience in the token.**
+   New **public, unauthenticated** route `GET /api/cloud-grant-templates/aws?token=<JWT>` in
+   `api.py` — the third public route in the unit after the two `/.well-known/` docs. Serves
+   the rendered CFN template (a JSON object; AWS CloudFormation fetches `templateURL`
+   anonymously). Re-reads `audience` from the grant row for the body.
+5. **Re-issue without re-minting.** The token is minted fresh on every `…/template` GET and
+   by the panel's "new link" control; minting touches nothing on the grant. Verified: two
+   re-issues, grant row `audience` and `external_id` byte-identical before and after
+   (Criterion 9).
+6. **Quick-create is additive.** `GET …/cloud-grants/aws/template` now also returns a
+   `quick_create` block: `console_url` (a `#/stacks/create/review?templateURL=…&stackName=…`
+   deep link, region from `AGENT_AWS_REGION` → `org_runtime_config.aws_region` → `us-east-1`),
+   `template_url`, `stack_name`, `expires_in_seconds`. `Settings.tsx` renders the link **and**
+   keeps the existing `CopyBlock` Download control (verified: `"Download {filename}"` still in
+   the component). Drive-by fix: the AWS `CopyBlock` was being handed the template **object**
+   (`<pre>{obj}</pre>` / `Blob([obj])` → `[object Object]`) — now `JSON.stringify(…, null, 2)`,
+   so display and download actually work; `CloudGrantTemplate.template` retyped
+   `Record<string, unknown>`.
+7. **Docs.** `docs/help/onboarding.md` — Terraform Option 1 role name is now
+   `VyomGridFederatedReadRole-${substr(var.vyomgrid_grant_external_id, 0, 8)}` (+ a new
+   variable); the CFN section mentions the per-grant name and the `quick_create.console_url`;
+   the paste-back curl uses `<the RoleArn output from your stack>`; the SecOps CloudTrail
+   query uses `LIKE 'VyomGridFederatedReadRole-%'`; the assumed-role identity string shows
+   both suffixes. `cloud_deployment/README.md` — **nothing to change**: it never names the
+   federated role (its AWS section is the webhook Lambda catcher). `connector-experience-playbook.md`
+   — "what the panel does not do" quick-create bullet struck through; §6 items 3 and 9
+   struck through / marked done; §7 Q1/Q2 marked "closed & built"; audit-trail and trap 14
+   updated for the per-grant name.
+8. **`map/`.** `05-surface-map.md` §"Deliberately unauthenticated routes" now enumerates the
+   third public route with its token properties + the `quick_create` block; the grant-surface
+   paragraph gets the per-grant-name note. `01-feature-map.md` (F21b, F21e, the api.py route
+   row), `02-module-graph.md` (`cloud_credentials.py` + `auth.py` rows), `03-runtime-flows.md`
+   (the "deploy" step), `04-data-contracts.md` (a new paragraph under the `org_cloud_grants`
+   contract).
+
+**Evaluation Criteria — verified, with the real signal (full capture: session scratchpad
+`verify_out.md`):**
+
+- **1 / 2 (suffixed names; two grants differ).** `render_aws_cloudformation_template(external_id="a1b2c3d4e5f6…")`
+  → `RoleName == "VyomGridFederatedReadRole-a1b2c3d4"`, stack `vyomgrid-federated-read-a1b2c3d4`;
+  a second grant (`external_id="99887766aabb…"`) → `…-99887766` for both. Different.
+- **3 (`grep -rn "VyomGridFederatedReadRole" agent_core/ agent_monitoring/`).** Three source
+  hits: `cloud_credentials.py:227` (`AWS_ROLE_NAME_BASE` — the name construction, the one
+  allowed hit), `cloud_credentials.py:1290` (my new comment saying validation does *not* key
+  on it), `Settings.tsx:1918` (an `<input placeholder>` — not a read path; validation parses
+  the actually-pasted ARN). A fourth hit is `frontend/dist/assets/*.js` — a **gitignored**
+  stale build artifact, refreshed clean by `npm run build`.
+- **4 (old unsuffixed ARN still validates).** `validate_aws_grant` with
+  `aws_role_arn="arn:aws:iam::123456789012:role/VyomGridFederatedReadRole"` (no suffix), stub
+  IAM client → `status == "active"`; the stub's `get_role` asserts it was called with the bare
+  name. **Not skipped.**
+- **5 (`AlreadyExistsException` → `resource_conflict`, blamed on us).**
+  `classify_cloud_failure("aws", "exchange", Exception("Role …-a1b2c3d4 already exists"))` →
+  `"resource_conflict"`; the panel copy contains "ours to resolve" and "not a mistake on your
+  side".
+- **6 (signed URL 200 / expired 4xx).** `GET /api/cloud-grant-templates/aws?token=<fresh>` →
+  `200`, body keys `[AWSTemplateFormatVersion, Description, Resources, Outputs]`. Same route
+  with a token whose `exp` is 1h in the past → `403`, body `{"detail": "This template link is
+  invalid or has expired…"}`, no template.
+- **7 (tamper → 4xx; two URLs not inter-derivable).** Last 3 chars of the signature changed →
+  `403`; one payload byte flipped → `403`; a `purpose:"session"` token → `403`. Two grants'
+  `template_url`s differ only by an unforgeable JWT — neither derivable from the other.
+- **8 (audience not in the URL, is in the body).** Grant audience
+  `2181421ae1bb…` — absent from both `console_url` and `template_url` (asserted `not in`);
+  present in the served template body (it is the `aud` pin).
+- **9 (re-issue leaves `audience` / `external_id` unchanged).** Grant row captured before and
+  after two `…/template` fetches — both fields byte-identical.
+- **10 (panel keeps both).** `Settings.tsx` contains `"Download {filename}"` **and**
+  `"Open CloudFormation with this template pre-loaded"`; the quick-create block is a sibling
+  of `CopyBlock`, not a replacement.
+- **11 (`onboarding.md` / `cloud_deployment/README.md` — no bare role name for a new
+  connection).** `onboarding.md` remaining `VyomGridFederatedReadRole` hits are the
+  now-`LIKE '…-%'` audit query context and prose that explicitly says "a grant connected
+  before 2026-09-04 has the bare name". `cloud_deployment/README.md` — no hits at all.
+- **12 (`uv run pytest`; `npx tsc -b && npm run build`).** `512 passed` before and after.
+  `tsc -b` exits 0; `npm run build` exits 0 (`✓ built in 1.29s`).
+
+**Files touched:** `agent_core/cloud_credentials.py` · `agent_monitoring/auth.py` ·
+`agent_monitoring/api.py` · `agent_monitoring/frontend/src/pages/Settings.tsx` ·
+`agent_monitoring/frontend/src/types.ts` · `docs/help/onboarding.md` ·
+`docs/help/connector-experience-playbook.md` ·
+`docs/constitution/product/map/{01-feature-map,02-module-graph,03-runtime-flows,04-data-contracts,05-surface-map}.md` ·
+this spec's `spec-plan.md` (Status line + Planned Scope rows 9–11 + task-split row). No
+migration (the name is stored nowhere it is read as a key). No new ADR — ADR 0084 already
+carried the decisions.
+
+**What was decided in-session:** TTL for the signed template link = **30 minutes**
+(`CLOUD_TEMPLATE_TOKEN_TTL_SECONDS`), user's choice over 15/5 — long enough for the console
+round-trip, short enough that a stale link in a history or a fetch log is not replayable. K7:
+manual verification only, no `test_*` file. Both recorded here since they have no other home.
+
+**Not reconciled (pre-existing, not introduced here):** `docs/architecture/03-context-and-scope.md`
+§"Technical context" has no interface row for the federated cloud-grant surface (STS /
+CloudFormation / the `/.well-known/` and template routes) — R12's five tasks and R13's first
+two did not add one either. The `map/` files are the authoritative wiring (CLAUDE.md §3.1) and
+are current. Flagged for whoever next touches arc42 §3.
+
+**Not committed** (K8).
+
+**Where the next session starts:** unit R13 is done — all three task files built, spec Status
+`built`. Next in the `deployment` stream per the unit catalog: **R14** (phase-b/32, the guided
+connect experience — the panel redesign; decisions already closed, three task files written)
+and then **R15** (phase-b/33, the hosted LLM remediation pass). R14 was blocked on R13 and is
+now unblocked. Baseline for R14: `512 passed`.
+
+---
+
+## 2026-09-04 — phase-b/32 (unit R14) `tasks/01` — pre-flight readiness + the plain-language flow; connect panel extracted from `Settings.tsx`
+
+**Stream:** `deployment`. Spec [phase-b/32](../constitution/specs/phase-b/32-guided-connect-experience/spec-plan.md),
+[tasks/01](../constitution/specs/phase-b/32-guided-connect-experience/tasks/01-pre-flight-and-the-plain-language-flow.md).
+Mode B, all 9 Steps done. Governing ADR: [0082](../decisions/0082-the-connect-flow-is-a-durable-delegable-server-side-record.md)
+(§1 grant-row-is-the-only-state, §2 pre-flight, §4 plain-language-with-reveal, §6 the three clouds
+stay asymmetric). Spec is now `partial` — `tasks/02` (delegation link) and `tasks/03` (evidence
+panel) remain.
+
+**Test baseline: `512 passed` before the first edit (matches the spec), `512 passed` after. No new
+tests** — K7, the user chose "throwaway script, transcript in the log" for the two backend
+round-trip criteria (same call as R13's three tasks). **No frontend test runner exists in this
+repo** (no vitest / RTL); the rendering criteria are verified by `npx tsc -b && npm run build`
+exit 0 plus source-level assertions in `tests/agent_monitoring/test_connect_cloud_panel.py`
+(repointed to the new module — 11 passed), never by an automated render. A first real browser
+walkthrough against a live org is still owed and will likely find presentation problems these
+assertions cannot predict (playbook §9) — flagged, not done.
+
+**What shipped.**
+
+1. **The connect flow is its own module (Step 1).** `agent_monitoring/frontend/src/pages/Settings.tsx`
+   **2,109 → 1,252 lines**; the connect flow (banner comment through `ConnectCloudSection`, ~848
+   lines) moved verbatim to `agent_monitoring/frontend/src/components/ConnectCloud.tsx`, which
+   `Settings.tsx` now imports and mounts. **Behaviour-preserving move verified first**: `tsc -b &&
+   vite build` exit 0 and `test_connect_cloud_panel.py` green (11 passed, fixture repointed from
+   `_SETTINGS` slice to the whole new file) *before* any behaviour change. `api.ts`'s one comment
+   reference to `CLOUD_REVOCATION_STEP in Settings.tsx` repointed. This was a separate verified
+   checkpoint (Evaluation Criterion 2).
+
+2. **Pre-flight readiness, stored on the grant (Steps 2, 7 · Criterion 3).** Migration
+   `0034_grant_preflight` adds one nullable text column `preflight_can_create_identity`
+   (`yes｜no｜unknown`, NULL = "not declared") to `org_cloud_grants`. Mirrored on both backends:
+   `_CLOUD_GRANT_COLUMNS` + `upsert_org_cloud_grant` (keyword-only, written on INSERT and on the
+   `ON CONFLICT` update — it is **mutable** so an admin who answered *I don't know* and then learns
+   they can needn't delete the grant, which would re-mint the audience). `api.py`:
+   `CLOUD_GRANT_PREFLIGHT_ANSWERS` + `_validate_preflight` (400 on any other value), added to
+   `CloudGrantCreateRequest` and `CloudGrantUpdateRequest`, threaded through both routes, added to
+   `_cloud_grant_body`. Frontend: `CloudGrantPreflight` type, `createCloudGrant` 4th optional arg,
+   `PreflightQuestion` component (radio: "Yes, I can" / "No — someone else holds that access" /
+   "I don't know"), asked at step `none` before the Connect button (which is disabled until one of
+   the three is picked), and shown again — changeable — in a `<details>` on the deploy/verify steps.
+   Per-cloud question copy (`CLOUD_PREFLIGHT_QUESTION`) names the actual identity (IAM role / SA +
+   WIF pool / enterprise app + role assignments). `CLOUD_PREFLIGHT_CANNOT_VERIFY_COPY` states
+   plainly we cannot check it — no access yet, by design — and that it routes, not gates (VD3).
+   **Round-trip verified** by a throwaway script against the real `TestClient`:
+
+   ```
+   Criterion 3 — pre-flight answer round-trips, three answers distinguishable
+     aws    create->'yes'      reload->'yes'      OK
+     gcp    create->'no'       reload->'no'       OK
+     azure  create->'unknown'  reload->'unknown'  OK
+     no field -> None  (NULL = 'not declared')
+     invalid 'maybe' -> HTTP 400
+   Criterion 10 — re-entry never re-creates the grant / re-mints the audience
+     audience before paste-back: 88276ef2…   after paste-back: 88276ef2…   (unchanged: True)
+     second POST /cloud-grants -> HTTP 409
+     gcp preflight PATCH 'no'->'yes' -> 'yes', audience unchanged
+   ```
+
+3. **Outcome-first copy + the playbook §5 answer one click away (Step 3).** `CLOUD_OUTCOME_COPY`
+   per cloud ("…read the names and configuration of your resources — and nothing else…") leads
+   every step; `WhatStopsYou` is a `<details>` carrying `CLOUD_WHAT_STOPS_YOU_COPY` (AWS/GCP: the
+   trust pins this grant's audience+subject; Azure: tenant boundary + admin authorization + role
+   assignments; all: no credential, runs in your console, revocation is yours).
+
+4. **"Show me exactly what this runs" — always present, never flagged (Step 4 · Criterion 8).**
+   New `RevealArtifact` — a `<details className="cloud-artifact-reveal">` defaulting closed,
+   wrapping the CloudFormation JSON / `gcloud` script / `az` block (`CopyBlock` with its
+   download). Rendered inside the `(step === "deploy" || step === "verify")` branch, for all
+   three clouds. **Steps with an artifact, and the control on each:** `deploy` — reveal present;
+   `verify` — reveal present; `none` (no artifact yet) and `connected` (`template` is null) — no
+   artifact, no control. GCP also gets `template.terraform` inside the reveal with an explicit
+   "run one, not both". The AWS quick-create link stays *outside* the reveal (it is the action,
+   not the text) and its copy now points at "the download in 'show me exactly what this runs'".
+
+5. **Per-cloud asymmetries (Step 5 · Criteria 5, 6, 7).**
+   - **Azure:** unchanged three-values-before-render gate (`azureFormReady`), no audience field,
+     no `external_id` field, `AZURE_ISOLATION_COPY` where a shared component would show a blank.
+     The admin-consent URL key is **removed from `types.ts`** and the type carries a comment
+     saying why it must never render (`grep -rn "consent_url" agent_monitoring/frontend/src/`
+     → nothing, Criterion 4). Review Note 2.
+   - **GCP:** the two paste-back `<input>`s are replaced by **one `<textarea>`** — the customer
+     pastes the script's last two `echo` lines. `parseGcpPasteBack` pulls the provider resource
+     name and the SA email out with unanchored regexes; the parsed values are shown back;
+     `gcpPasteMismatch` cross-checks the provider's `projects/<number>` against the email's
+     project id **client-side, no API call** — when the id is itself numeric and differs from the
+     number the paste is rejected with a specific message and the Save button is disabled (VD10,
+     Criterion 7). `gcpProviderProblem` / `gcpEmailProblem` deleted with the two-field form.
+   - **AWS:** quick-create link **and** download both retained; `pipeline_read` renders on AWS
+     only (`CLOUD_SCOPES` — `grep` shows it gated, Criterion 5).
+
+6. **R13's classified failures, keyed on class not text (Step 6 · Criterion 11).** `ValidationReport`
+   already keyed on `grant.validation_failure_class` / per-check `failure_class` (R13). Refined:
+   a `provisional` flag (`failed && attempts <= 1 && (!failureClass || failureClass ===
+   "not_propagated")`) now **holds the remediation** — the class copy, the `service_disabled`
+   enable line, and the per-check `remediation` `<pre>` — until a second failure, showing instead
+   `CLOUD_PROPAGATION_COPY` and an explicit "click Verify again in a moment" (Review Note 4).
+
+7. **AWS single-region limitation — stated, not a field (Step 8 · VD11 · Criterion 12).**
+   `AWS_REGION_LIMITATION_COPY` names `AGENT_AWS_REGION`, the `us-east-1` default, that reads are
+   regional, and points at **unit R16** for multi-region. Rendered first-class on the AWS card at
+   both step `none` and the deploy/verify steps. **No region input, no `aws_region` write path** —
+   `grep -rn "aws_region\|AGENT_AWS_REGION"` on the module matches only inside that copy and its
+   comment. **This branch (state the limitation) was taken deliberately per VD11; R16 was already
+   opened** 2026-09-04 in `not-built.md` *Open gaps* and `unit-catalog.md` — this session confirmed
+   it exists and did not need to open it.
+
+8. **Destructive paths (Step 7 · Criterion 9).** Disconnect confirm dialog unchanged — still
+   "does NOT revoke access" + `CLOUD_REVOCATION_STEP[cloud]` + the revoke command, before it fires
+   (VD7). No "Start over" control anywhere; `createCloudGrant` is called from exactly one site,
+   inside `step === "none"` (which requires `!grant`), verified by grep and by the re-entry script
+   above (Criterion 10).
+
+**Evaluation Criteria — all 15 met.** 1 ✅ (2,109→1,252; module exists). 2 ✅ (`tsc -b && vite
+build` exit 0 on the pure move, before behaviour change). 3 ✅ (script transcript above). 4 ✅
+(grep empty). 5 ✅ (grep — AWS only, no disabled checkbox — existing test still green). 6 ✅
+(Azure branch: no audience/`external_id` field, `AZURE_ISOLATION_COPY`; existing test green). 7 ✅
+(one `<textarea>`, `parseGcpPasteBack` + `gcpPasteMismatch`, no API call on mismatch). 8 ✅
+(RevealArtifact on `deploy` and `verify`, enumerated above). 9 ✅ (dialog text unchanged; existing
+test green). 10 ✅ (grep + re-entry script — 409, audience unchanged). 11 ✅ (`provisional` gate).
+12 ✅ (copy only, grep confirms no field). 13 ✅ (`onboarding.md` — no instruction to attach
+`SecurityAudit` / `CloudWatchReadOnlyAccess` / `roles/viewer` survives; the mentions that remain
+are all "these are rejected"). 14 ✅ (`512 passed` → `512 passed`). 15 ✅ (this paragraph).
+
+**Files touched.** `agent_monitoring/frontend/src/components/ConnectCloud.tsx` (new, 1,153 lines),
+`pages/Settings.tsx` (−857 lines, import + mount), `api.ts` (`createCloudGrant` arg,
+`CloudGrantPreflight` import, one comment), `types.ts` (`CloudGrantPreflight`,
+`CloudGrant.preflight_can_create_identity`, admin-consent-URL key removed), `index.css` (R14
+classes). `agent_monitoring/api.py` (`CLOUD_GRANT_PREFLIGHT_ANSWERS`, `_validate_preflight`, two
+request models, two routes, `_cloud_grant_body`). `agent_monitoring/db_sqlite.py` +
+`db_postgres.py` (`_CLOUD_GRANT_COLUMNS`, `upsert_org_cloud_grant`). `agent_monitoring/migrations/
+versions/0034_grant_preflight.py` (new). `tests/agent_monitoring/test_connect_cloud_panel.py`
+(fixture repointed — not a new test). Docs: `docs/help/onboarding.md` (panel narrative + AWS
+single-region section + GCP one-box note), `map/01-feature-map.md` (F21e row, Files table, reverse
+index), `map/03-runtime-flows.md` (R13a connect flow — pre-flight step, outcome-first + `<details>`
+reveal, GCP one-box, module path), `map/04-data-contracts.md` (`org_cloud_grants` revision `0034`
+paragraph), `map/05-surface-map.md` (POST/PATCH body, `CloudGrantCard` path), the spec-plan Status
+line. **arc42 not touched** — §3's "Technical context" still has no row for the federated
+cloud-grant surface (R12/R13 did not add one either); the `map/` files are the authoritative wiring
+(CLAUDE.md §3.1) and are current.
+
+**Seam note.** Adding a keyword-only optional param to the mirrored `upsert_org_cloud_grant` pair
+is additive within a decided spec (ADR 0082 §Consequences already names "additive: the pre-flight
+declaration"), exactly as R13 added `failure_class` to `set_org_cloud_grant_validation` without a
+fresh ADR. Not a new seam; no ADR needed. Both backends kept in signature-sync (ADR 0007).
+
+**Decisions made this session (all pre-settled, none new):** pre-flight stored as a grant column
+via migration `0034` (user, this session); round-trip verified by throwaway script not a committed
+test (user, this session, K7); whole task file in one session (user). No product-shape decision —
+nothing for an ADR or *Verified Decisions*.
+
+**Not committed** (K8).
+
+**Where the next session starts:** **R14 `tasks/02`** — the signed, single-purpose, expiring
+delegation link and the wait state. It is the unit's **only new security surface** and gets its own
+session so its server-side scope enforcement is verified in isolation (Review Note 8: call the org's
+other routes with the capability and assert they refuse). The pre-flight answer this task stores
+(`grant.preflight_can_create_identity`) is the routing input `tasks/02` reads — `no` / `unknown`
+routes to delegation. Then `tasks/03` (evidence panel, depends on R13's `is_evidence_of_least_privilege`).
+Baseline for `tasks/02`: `512 passed`.

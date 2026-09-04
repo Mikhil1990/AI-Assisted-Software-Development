@@ -378,19 +378,37 @@ property the seams exist to protect.
 
 ---
 
-### Deliberately unauthenticated routes — ✅ built, unit R12 (`tasks/01`, 2026-09-03)
+### Deliberately unauthenticated routes — ✅ built, unit R12 (`tasks/01`, 2026-09-03) + R13 (`tasks/03`, 2026-09-04)
 
 `GET /.well-known/openid-configuration` and `GET /.well-known/jwks.json`
 ([phase-b/30](../../specs/phase-b/30-customer-granted-cloud-access/spec-plan.md) `tasks/01`,
 [ADR 0078](../../../decisions/0078-customer-cloud-access-is-federated-and-credential-free-one-issuer-three-trust-grants.md) §1)
+and `GET /api/cloud-grant-templates/aws?token=<JWT>`
+([phase-b/31](../../specs/phase-b/31-connector-validation-evidence-and-failure-taxonomy/spec-plan.md) `tasks/03`,
+[ADR 0084](../../../decisions/0084-customer-facing-cloud-artifacts-carry-per-grant-names.md) §3)
 are the **only** routes in `agent_monitoring/api.py` that are public by design. AWS STS and GCP STS
-fetch them anonymously from outside during every credential exchange, so putting them behind the
-session cookie or the PAT check — the default for everything else here — makes every customer's
-cloud read fail in production while passing every test. They expose the issuer metadata and public
-signing keys and nothing else; there is no private key, org id, or customer data on either.
+fetch the `/.well-known/` pair anonymously from outside during every credential exchange, and AWS
+CloudFormation's own backend fetches the template URL anonymously when a customer opens a
+quick-create stack — so putting them behind the session cookie or the PAT check (the default for
+everything else here) makes them fail in production while passing every test. The `/.well-known/`
+pair expose the issuer metadata and public signing keys and nothing else. The template route serves
+one grant's CloudFormation document, gated by a **signed, short-lived (~30 min), purpose-scoped
+`token` query parameter** (`auth.create_cloud_template_token` / `decode_cloud_template_token`,
+HS256 over the deployment session secret) that carries `{purpose, org_id, cloud, exp}` and
+**never the grant's audience** — the audience is in the served body, where it must be (it is the
+trust-policy pin). A bad signature, a tampered payload, an expired `exp` or a wrong `purpose` are
+one `403` with no body. Minting a token touches nothing on the grant, so re-issuing an expired link
+(the panel's "new link" control, or just re-fetching `…/template`) never re-mints `audience` or
+`external_id` ([ADR 0082](../../../decisions/0082-the-connect-flow-is-a-durable-delegable-server-side-record.md) §1).
+The admin-gated `GET …/cloud-grants/aws/template` returns a `quick_create` block
+(`console_url` / `template_url` / `stack_name` / `expires_in_seconds`) alongside the inline template;
+download-and-upload stays the primary, always-visible path ([ADR 0082](../../../decisions/0082-the-connect-flow-is-a-durable-delegable-server-side-record.md) §4).
 
 The grant surface itself is the opposite — `GET｜POST /api/orgs/{org_id}/cloud-grants`,
-`PATCH｜DELETE /api/orgs/{org_id}/cloud-grants/{cloud}` (`tasks/01`),
+`PATCH｜DELETE /api/orgs/{org_id}/cloud-grants/{cloud}` (`tasks/01`; the `POST` and `PATCH`
+bodies also carry `preflight_can_create_identity` — `yes｜no｜unknown` — since unit R14
+`tasks/01`, [ADR 0082](../../../decisions/0082-the-connect-flow-is-a-durable-delegable-server-side-record.md) §2,
+a `400` on any other value),
 `GET /api/orgs/{org_id}/cloud-grants/{cloud}/template` and
 `POST /api/orgs/{org_id}/cloud-grants/{cloud}/validate` (`tasks/02` AWS + `tasks/03` GCP +
 `tasks/04` Azure — **all three clouds live; the `501` branch is gone**) — **admin-only for every
@@ -401,7 +419,12 @@ gates configuration *mutation*, and a read is not a mutation — "which clouds a
 and are they healthy?" is state every member of the org should see, and the Connect-cloud panel's
 read/write split is unbuildable without it (a member would get a `403` and see nothing at all).
 Create, patch, template, validate and delete are all unchanged. None of them can return credential
-material, because none exists.
+material, because none exists. The **aws** branch of `…/template` now renders a **per-grant** IAM
+role name — `VyomGridFederatedReadRole-<first 8 chars of external_id>` — and the same suffix on the
+quick-create stack name (`cloud_credentials.aws_grant_role_name` / `aws_grant_stack_name`, unit R13
+`tasks/03`, [ADR 0084](../../../decisions/0084-customer-facing-cloud-artifacts-carry-per-grant-names.md) §1).
+It is **never a lookup key**: `validate_aws_grant` parses whatever ARN the customer pasted back, so a
+grant deployed under the old bare name keeps validating untouched (Review Note 7).
 The **azure** branch of `…/template` is the one route here that does **not** require
 `AGENT_CLOUD_ISSUER_URL`: the Azure leg federates through a managed identity in our own tenant
 and our issuer has no part in it ([ADR 0080](../../../decisions/0080-the-azure-leg-federates-through-a-managed-identity-in-our-tenant-not-through-our-own-issuer.md)
@@ -416,6 +439,36 @@ drift sweep and no "re-check daily" convenience — that is the poller
 forbids (VD4). `…/template` renders text only; it never reaches a customer's cloud, so
 [ADR 0015](../../../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md) is not in
 tension.
+
+**`…/validate` also durably persists what it found — ✅ built, unit R13, `tasks/01` (2026-09-03,
+[ADR 0081](../../../decisions/0081-connector-validation-evidence-is-durable-and-failures-are-classified.md)
+§1/§2).** The route wraps its call to `cloud_credentials.validate_*_grant` in its own
+`try/except`: the normal path (the customer's cloud answered — `active`/`invalid`/`pending`)
+persists the full outcome (`checks`/`warnings`/`write_capable_roles`) via
+`set_org_cloud_grant_validation`; a fourth status, **`status == "check_failed"`**, is
+persisted instead — leaving that evidence untouched — only when the call raises an
+exception the validators deliberately let escape (currently a missing optional SDK,
+`ImportError`), never from anything the customer's cloud itself returned. `GET
+…/cloud-grants` and `GET …/cloud-grants` (the read routes) now return that stored evidence
+too, so `CloudGrantCard` in `components/ConnectCloud.tsx` (its own module since R14
+`tasks/01`; `Settings.tsx` mounts it) renders from the fetched grant row rather than
+from a validate response held in component state — the over-privilege warning (Azure's
+`write_capable_roles`, or AWS/GCP's prose in `warnings`) survives a page reload, which it
+did not before this unit.
+
+**`…/validate` now also classifies the failure — ✅ built, unit R13, `tasks/02` (2026-09-04,
+[ADR 0081](../../../decisions/0081-connector-validation-evidence-is-durable-and-failures-are-classified.md)
+§3–§5).** The route persists the outcome's top-level `failure_class` (one of the ten
+connector-generic classes in `agent_core/connector_failures.py`) into
+`validation_failure_class`, and the validate response carries it as
+`CloudGrantValidation.failure_class`; per-failing-check `failure_class` / `remediation` ride
+inside `validation_checks`. `check_failed` writes leave it `null` (a platform-side failure is
+not typed into the connector taxonomy). `Settings.tsx` keys its failure message on the stored
+class, not on `last_error` prose, and shows the exact `gcloud services enable …` line for
+`service_disabled` (unit R14 `tasks/01` keeps that message keyed on the class, not on
+message text, and renders R13's per-check classes on the class too).
+`is_evidence_of_least_privilege` (`permission_denied` only) is the guard
+any evidence surface must consult. No panel redesign — that is R14.
 
 ## 6.1 Adapter / trigger contract
 

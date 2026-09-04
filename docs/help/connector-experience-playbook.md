@@ -86,7 +86,9 @@ Each of these is a known gap with a reason, not an oversight. Several are the be
   widening them in our UI would **not** change the deployed role — it would produce `AccessDenied`
   at agent runtime, far from the screen where the mistake was made (AWS F9).
 - No AWS region field — because the backend key it would write to **does not exist** (§6).
-- No CloudFormation quick-create link (undecided, §7 Q1).
+- ~~No CloudFormation quick-create link~~ — **built** (unit R13 `tasks/03`, ADR 0084 §3). The
+  template is served at a short-lived signed URL (no audience in it); the panel shows the
+  quick-create link **and** keeps download-and-upload, which is never removed.
 - No evidence panel showing what the grant *cannot* read (AWS F12 — the most persuasive thing we
   have, and still unbuilt).
 - No detection of a partially-run GCP script, which leaves orphaned resources nothing cleans up
@@ -115,25 +117,25 @@ nothing to withhold.
 
 ### `POST …/cloud-grants/{cloud}/validate` → `CloudGrantValidation`
 
-**⚠️ The validate result is not persisted.** `set_org_cloud_grant_validation` writes exactly three
-things: `status`, `last_error`, `last_validated_at`. **`checks`, `warnings` and
-`write_capable_roles` exist only in that one HTTP response.**
-
-The consequence is sharp, and it partially defeats the decision it was built to serve: an
-over-privileged grant comes back `active` with a `WRITE ACCESS GRANTED` banner — and **after a page
-refresh it is an ordinary green "connected" row with no warning anywhere**. The customer sees the
-one message that matters most exactly once, and only if they were looking. Fixing this needs a
-backend change (a column or a stored JSON blob); it is the highest-value item in §6 and it is not
-UI work.
+**The validate result is now persisted** (unit R13 `tasks/01`, ADR 0081 §1, migration `0033`).
+`set_org_cloud_grant_validation` writes the full outcome — `checks[]` (each with
+`ok`/`checked`/`detail`, and on a *failing* check `failure_class` + `remediation`), `warnings[]`,
+`write_capable_roles[]`, the top-level `failure_class`, `validation_raw_error`, `validated_by`,
+and two timestamps — and both `GET …/cloud-grants` and the validate response carry it back. The
+panel renders the **stored** grant (`ValidationReport({ grant })`), never a value in component
+state, so an over-privileged grant's `WRITE ACCESS GRANTED` banner survives every page reload
+until the customer narrows the grant. (The historical bug this fixed: the warning showed exactly
+once.)
 
 Other properties of the response:
 
 | Property | What to do with it |
 |---|---|
+| **`failure_class` is the message key** (unit R13 `tasks/02`, ADR 0081 §3) | Every failure resolves to one of ten connector-generic classes *before* it reaches the panel. Key the message on `grant.validation_failure_class` (top-level) and per-check `failure_class`, **never** on `last_error` prose. `null` = a clean `active` grant; `over_privileged` = activated-but-over-granted (handled by the write-capable / warnings banners); `service_disabled` carries a `remediation` string with the exact `gcloud services enable …` line; `unclassified` = show the provider's raw text and say we do not recognise it. `is_evidence_of_least_privilege` (in `connector_failures.py`) is `True` only for `permission_denied` — a surface must consult it before rendering a denial as "we cannot read this". |
 | **`checked: false` is a third state** | Neither a pass nor a failure: *"not verifiable from here, and no role was widened to make it verifiable."* On a **correctly least-privileged** grant this is the expected outcome, because the check needs an IAM read the closed role list deliberately does not request. Both live validate responses carried one. Render three states, never two — green overstates what was checked, red sends admins to fix a non-problem. The inversion is worth saying out loud: **`checked: true` on the pinning and least-privilege checks means the role is over-privileged.** |
-| **`write_capable_roles` is Azure-only** | It appears exactly once in `cloud_credentials.py`, in `validate_azure_grant`. On AWS and GCP the over-privilege signal is **prose in `warnings`** and nothing else. A UI keyed only on the structured field will silently show no warning for an AWS role carrying `ReadOnlyAccess` or a GCP service account carrying `roles/viewer`. Handle both. |
+| **`write_capable_roles` is Azure-only** | It appears exactly once in `cloud_credentials.py`, in `validate_azure_grant`. On AWS and GCP the over-privilege signal is **prose in `warnings`** and nothing else — but both paths now drive the same stored `over_privileged` `failure_class`, so one code path renders both. A UI keyed only on the structured field will silently show no warning for an AWS role carrying `ReadOnlyAccess` or a GCP service account carrying `roles/viewer`. Handle both. |
 | **Check *names* are not stable across clouds** | The reads are `read:<scope>` everywhere, and `exchange` and `least_privilege` are common — but the pinning check is `trust_policy_bound_to_this_grant` on AWS, `provider_bound_to_this_grant` on GCP, and `scoped_to_resource_group` on Azure. Do not key layout or copy on an assumed set of four names; iterate the array. |
-| **A failing validate is often just too early** | IAM/ARM propagation runs ~45–90 seconds. Present a first failure as provisional with a *Try again*, and hold the remediation guidance until a second failure. A clean `least_privilege` seconds after assignment is likewise not yet evidence. |
+| **A failing validate is often just too early** | IAM/ARM propagation runs ~45–90 seconds — that is what `failure_class: not_propagated` is for. Present a first failure as provisional with a *Try again* **when the class is `not_propagated` or absent**, and hold the remediation guidance until a second failure. A `permission_denied` or `service_disabled` will not fix itself by waiting. A clean `least_privilege` seconds after assignment is likewise not yet evidence. |
 | **The grant still activates when over-privileged** | VD5(d). The customer's own IAM is the authority on what they choose to grant. Never block on this. |
 
 ### `GET …/cloud-grants/{cloud}/template`
@@ -142,27 +144,38 @@ Three genuinely different shapes — `template` (AWS CloudFormation JSON), `gclo
 (GCP), `commands` (Azure shell). **The Azure response also carries a `consent_url` key that must
 never be surfaced on any screen** — see §4.
 
-### A failure class the response does not name: the API isn't enabled
+### The failure class the response now names (unit R13 `tasks/02`)
 
 On GCP especially, a `403` is **not automatically a permission denial**. The live run hit
 `SERVICE_DISABLED` — *"IAM Service Account Credentials API has not been used in project … or it is
 disabled"* — which is a **one-command fix** (`gcloud services enable …`), not a scope problem, and
-should never be rendered with the same words as `PERMISSION_DENIED` (which means the script did not
+must never be rendered with the same words as `PERMISSION_DENIED` (which means the script did not
 fully run, or the scope was not granted).
+
+**This is now decided deterministically in the backend**, not by the UI regex-matching Google's
+prose. `agent_core/connector_failures.py::classify` maps the provider's structured `reason`
+(`SERVICE_DISABLED` vs `IAM_PERMISSION_DENIED`, same HTTP 403) to a `FailureClass` before it
+reaches any surface, with a documented message-text fallback for the `google.auth` `RefreshError`
+path that carries no structured reason. The `service_disabled` outcome ships the exact enable
+command on the failing check's `remediation` field. `is_evidence_of_least_privilege` returns
+`False` for `service_disabled` and `True` only for `permission_denied` (ADR 0081 §5) — the
+mechanical guard against rendering an inconclusive denial as a security claim.
 
 The root cause is worth knowing because it recurs: `iamcredentials.googleapis.com` belongs to the
 **exchange**, not to any feature scope, so a scope-derived API list could never have implied it. It
-is now always emitted regardless of scope. Any future API we depend on for the *mechanism* rather
-than for a *feature* has the same shape.
+is now always emitted regardless of scope — and `gcp_service_disabled_remediation("exchange", …)`
+hard-codes it for the exchange case for the same reason. Any future API we depend on for the
+*mechanism* rather than for a *feature* has the same shape.
 
 ### The audit trail is a feature — surface it
 
 Underused today, and it is the strongest possible answer to "how do we know what you actually did?"
 
-- **AWS** — the grant's `external_id` qualifies the STS session name, so the customer's **CloudTrail
-  shows exactly which grant each call ran under**, as an assumed-role identity like
-  `…/VyomGridFederatedReadRole/vyomgrid-<external-id-prefix>`. Every call we make is attributable to
-  a specific grant in *their* logs, with no cooperation from us.
+- **AWS** — the grant's `external_id` qualifies **both** the role name and the STS session name
+  (ADR 0084 §1), so the customer's **CloudTrail shows exactly which grant each call ran under**, as
+  an assumed-role identity like
+  `…/VyomGridFederatedReadRole-<external-id-prefix>/vyomgrid-<external-id-prefix>`. Every call we make
+  is attributable to a specific grant in *their* logs, with no cooperation from us.
 - **GCP** — Cloud Audit Logs, against the impersonated service account.
 - **Azure** — the Activity Log, against the consented enterprise application.
 
@@ -252,42 +265,66 @@ Showing it in-product is unbuilt (AWS F12) and is the most differentiating item 
 Re-ranked at the close of R12, given what the panel now does. **The top three are not UI work** —
 they are backend gaps a redesign cannot paper over, and pretending otherwise is how they stay open.
 
-1. **Persist the validate result.** Today `checks`/`warnings`/`write_capable_roles` vanish on
-   reload, so an over-privileged grant looks perfectly healthy one refresh later. This is the single
-   change with the largest effect on whether VD5(d) means anything in practice.
-2. **Stop writing `invalid` for *our* failures** (AWS F5). A missing SDK on our side, an unreachable
-   STS, or an unhandled exception in our own process currently persists `status: invalid` onto the
-   customer's grant — defaming a configuration that was correct and sending them to re-check work
-   that was fine. This actually happened on the first live AWS validate. Open question: is a
-   distinct `check_failed` state warranted, or does it stay `pending`?
-3. **Decide the AWS name collision** (F4) **before an external customer connects.** The IAM role and
-   stack names are fixed, so two orgs connecting the *same* AWS account collide with `AlreadyExists`
-   and CloudFormation rolls the stack back with no signal the customer can act on.
-   [ADR 0067](../decisions/0067-each-team-is-its-own-org-there-are-no-sub-orgs.md) — each team is
-   its own org — makes this likely, not hypothetical. The names appear in every customer-facing
-   artifact and in the CloudTrail identity shape, so this is cheap now and near-impossible later.
-   **Wants an ADR.**
+**2026-09-03 — this list is now scheduled work.** A Mode A session turned it into three units, and
+the ordering below is why they are a chain rather than a menu: items 1, 2, 3, 4 and 6 are **R13**
+([phase-b/31](../constitution/specs/phase-b/31-connector-validation-evidence-and-failure-taxonomy/spec-plan.md));
+items 5, 7 and 10 plus the pre-flight and delegation gaps in §2 are **R14**
+([phase-b/32](../constitution/specs/phase-b/32-guided-connect-experience/spec-plan.md)); item 8 and
+the general case of "a provider changed something" are **R15**
+([phase-b/33](../constitution/specs/phase-b/33-connector-remediation-pass/spec-plan.md)). Item 9 is
+closed by [ADR 0084](../decisions/0084-customer-facing-cloud-artifacts-carry-per-grant-names.md).
+**Keep editing this section** — it is still the ranked brief, and a unit shipping does not make its
+row untrue until the row is struck.
+
+1. ~~**Persist the validate result.**~~ **Done — unit R13 `tasks/01`** (ADR 0081 §1, migration
+   `0033`). The full outcome is stored on the grant row and the panel renders it from storage; an
+   over-privileged grant's warning survives every reload. Original reasoning: `checks`/`warnings`/
+   `write_capable_roles` vanished on reload, so an over-privileged grant looked healthy one refresh
+   later — the single change with the largest effect on whether VD5(d) means anything in practice.
+2. ~~**Stop writing `invalid` for *our* failures**~~ (AWS F5). **Done — unit R13 `tasks/01`**
+   (ADR 0081 §2): a fourth status `check_failed`, reachable **only** from an exception raised inside
+   our own process (the discriminator is structural — the validators re-raise `ImportError`; the
+   route's outer `try/except` is the boundary). It never clears prior evidence and never sends the
+   customer back to their console. Original: a missing SDK / unreachable STS / unhandled exception
+   persisted `status: invalid` onto a correct configuration. The open question (`check_failed` vs
+   `pending`) was answered `check_failed`.
+3. ~~**Decide the AWS name collision**~~ (F4) — **Done — unit R13 `tasks/03`** (ADR 0084 §1). The
+   rendered IAM role and the quick-create stack name are suffixed with the first 8 characters of the
+   grant's `external_id` — derived, never customer-chosen, and **never a lookup key** (validation
+   reads whatever ARN the customer pastes back, so grants deployed under the old bare name keep
+   working). `resource_conflict` stays classified anyway, presented as ours to resolve. Original: the
+   fixed names collided with `AlreadyExists` when two orgs connected one AWS account, and
+   [ADR 0067](../decisions/0067-each-team-is-its-own-org-there-are-no-sub-orgs.md) — each team is its
+   own org — made that likely, not hypothetical.
 4. **Add the AWS region** (F7). It is read from an `org_runtime_config` key **that does not exist**,
    so it always falls through to `us-east-1`; a customer running entirely in `eu-west-1` gets a
    correct grant that validates against an empty region. Needs a migration, a form field, and
    "checked in `eu-west-1`" in the result. A silent continental default is not acceptable in a
    security-adjacent flow.
-5. **The evidence panel, including the negative control** (F12). The differentiator — but build it
-   carefully, because **not every denial is evidence**. On the live GCP run, Error Reporting also
-   returned `403`, with `SERVICE_DISABLED`: that failure mode is *identical for an over-privileged
-   account*, so it proves nothing about permissions and was deliberately reported as inconclusive.
-   Only the Cloud Logging `PERMISSION_DENIED` was proof. An evidence panel that renders a
-   `SERVICE_DISABLED` denial as "look, we can't read your logs" would be making a false security
-   claim in the customer's own UI — the worst possible place for one. Classify before you display.
-6. **Machine-readable failure classification** — at minimum `SERVICE_DISABLED` vs
-   `PERMISSION_DENIED` on GCP, so the UI can offer the exact one-line `gcloud services enable …` fix
-   instead of regex-matching Google's prose (GCP §6.5).
+5. **The evidence panel, including the negative control** (F12) — **R14**. The differentiator — but
+   build it carefully, because **not every denial is evidence**. On the live GCP run, Error Reporting
+   also returned `403`, with `SERVICE_DISABLED`: that failure mode is *identical for an
+   over-privileged account*, so it proves nothing about permissions and was deliberately reported as
+   inconclusive. Only the Cloud Logging `PERMISSION_DENIED` was proof. An evidence panel that renders
+   a `SERVICE_DISABLED` denial as "look, we can't read your logs" would be making a false security
+   claim in the customer's own UI — the worst possible place for one. **The mechanical guard now
+   exists** (unit R13 `tasks/02`): call `connector_failures.is_evidence_of_least_privilege(class)`,
+   which is `True` only for `permission_denied`. The panel must consult it, not the HTTP status.
+6. ~~**Machine-readable failure classification**~~ — **Done — unit R13 `tasks/02`** (ADR 0081 §3).
+   `agent_core/connector_failures.py` — a frozen ten-member `FailureClass` enum, connector-generic,
+   with one deterministic `classify` fed by per-cloud code tables. `SERVICE_DISABLED` and
+   `PERMISSION_DENIED` (same HTTP 403) classify differently; `service_disabled` carries the exact
+   `gcloud services enable …` line on the failing check's `remediation` field. No model, no
+   regexing Google's prose at the surface (GCP §6.5).
 7. **Scope changes on an active grant** (F9). Today the panel does not offer them at all, which is
    honest but a dead end. Whatever the UI does, it must make clear the deployed role does not change
    until the artifact is re-run — and probably drop the grant back to `pending`.
 8. **Partial-run detection or an idempotent GCP script** (GCP §6.7). The script is not idempotent
    and re-running it errors on already-exists.
-9. **CloudFormation quick-create link** (F3) — by far the best AWS experience, blocked on Q1 below.
+9. ~~**CloudFormation quick-create link**~~ (F3) — **Done — unit R13 `tasks/03`** (ADR 0084 §3). The
+   `…/template` response carries `quick_create.console_url`; the template is served at a short-lived,
+   signed, single-purpose public URL that carries no audience. Download-and-upload is retained and
+   never demoted.
 10. **Cross-check the GCP paste-back values against each other.** The provider carries the project
     *number* and the email carries the project *id*; `gcp_project_hint()` already does the
     derivation. Detectable instantly, with no API call.
@@ -296,22 +333,61 @@ they are backend gaps a redesign cannot paper over, and pretending otherwise is 
 
 ## 7. Open decisions that block specific improvements
 
-None of these are decided. Each is product-shaped; if one is answered it belongs in an ADR or the
-spec's *Verified Decisions*, not in this file.
+**Updated 2026-09-03.** Most of these were closed in the Mode A session that opened units
+**R13 / R14 / R15** (specs [phase-b/31](../constitution/specs/phase-b/31-connector-validation-evidence-and-failure-taxonomy/spec-plan.md),
+[32](../constitution/specs/phase-b/32-guided-connect-experience/spec-plan.md),
+[33](../constitution/specs/phase-b/33-connector-remediation-pass/spec-plan.md)). Each answer lives in
+an ADR or a spec's *Verified Decisions*, not here — the rows below point at them and are not the
+decision itself. All eight are now closed; none remain open as of 2026-09-03. **Q1 and Q2 are also
+implemented — unit R13 `tasks/03`, 2026-09-04.**
 
-- **Q1 — can the AWS template be served at a URL the console can fetch?** Required for quick-create.
+- ~~**Q1 — can the AWS template be served at a URL the console can fetch?**~~ **Closed & built
+  (`tasks/03`)** —
+  [ADR 0084](../decisions/0084-customer-facing-cloud-artifacts-carry-per-grant-names.md) §3: a
+  short-lived, unguessable, single-purpose signed URL, re-issuable without re-minting the grant.
+  Route `GET /api/cloud-grant-templates/aws?token=<JWT>` — public, purpose-scoped, ~30 min, no
+  audience in the token.
+  Download-and-upload is retained permanently — it is how a security reviewer reads the template
+  before running it. Original reasoning: Required for quick-create.
   The template embeds the grant's opaque audience, so a public permanent URL leaks the isolation
   control's value into a third party's fetch logs. Options: a short-lived signed URL, an
   unguessable one-time path, or drop quick-create and keep upload-from-file.
-- **Q2 — do the AWS role and stack names get per-grant suffixes?** (§6 item 3.)
-- **Q3 — is `pending` right after an *our-side* validate failure, or is `check_failed` warranted?**
-- **Q4 — should widening scopes on an `active` grant auto-demote it to `pending`?**
-- **Q5 — does GCP paste-back accept the raw `echo` block and parse both values out, rather than two
-  fields?**
-- **Q6 — is there a "test connection" affordance distinct from validate**, given validate is the
-  only thing that may set `active`, or is one button correct?
-- **Q7 — Cloud Shell / console deep links:** worth it, or do they undermine the customer's ability
-  to read what they are about to run before running it?
+- ~~**Q2 — do the AWS role and stack names get per-grant suffixes?**~~ **Closed & built
+  (`tasks/03`)** —
+  [ADR 0084](../decisions/0084-customer-facing-cloud-artifacts-carry-per-grant-names.md) §1: yes,
+  suffixed with the first 8 characters of `external_id`, so the role name and the CloudTrail identity
+  carry the same identifier. Derived, never customer-chosen; **the role name is never a lookup key**,
+  so existing deployed grants keep working.
+- ~~**Q3 — is `pending` right after an *our-side* validate failure, or is `check_failed` warranted?**~~
+  **Closed** — [ADR 0081](../decisions/0081-connector-validation-evidence-is-durable-and-failures-are-classified.md)
+  §2: `check_failed`, reachable **only** from an exception raised inside our own process. Anything the
+  customer's cloud actually answered stays `invalid` or `pending`.
+- ~~**Q4 — should widening scopes on an `active` grant auto-demote it to `pending`?**~~ **Closed** —
+  [ADR 0085](../decisions/0085-widening-scopes-on-an-active-grant-demotes-it-to-pending.md): yes,
+  demote to `pending` on the next validate that observes a wider scope than last recorded. The
+  ceiling stays read-only; a wider scope is never adopted as a new baseline just because it still
+  passes. Unbuilt — lands as a task in whichever future work picks up R13's deferred scope work.
+- ~~**Q5 — does GCP paste-back accept the raw `echo` block and parse both values out, rather than two
+  fields?**~~ **Closed** —
+  [phase-b/32](../constitution/specs/phase-b/32-guided-connect-experience/spec-plan.md) VD10: yes, one
+  paste box, client-parsed. Matches how peer tools handle GCP Workload Identity Federation setup
+  (Datadog, Vanta, Snowflake all have the customer run a script in their own cloud and paste identifiers
+  back rather than an OAuth deep-link) — the extra step here is parsing, not adding a field. The
+  cross-check between the two parsed values still runs either way (§6 item 10).
+- ~~**Q6 — is there a "test connection" affordance distinct from validate?**~~ **Closed** — one
+  button. [phase-b/32](../constitution/specs/phase-b/32-guided-connect-experience/spec-plan.md) VD9:
+  validate is the only path to `active`, so a second affordance would either duplicate it or imply a
+  check that does not change state.
+- ~~**Q7 — Cloud Shell / console deep links?**~~ **Closed, rejected for now** —
+  [ADR 0082](../decisions/0082-the-connect-flow-is-a-durable-delegable-server-side-record.md) §4: the
+  customer must always be able to read what they are about to run, before running it, without asking
+  us. A link that displays before executing could revisit this; one that executes cannot.
+- ~~**Q8 — can the customer paste local CLI output back for diagnosis?**~~ **Closed** —
+  [ADR 0086](../decisions/0086-customer-pasted-cli-output-is-a-session-only-diagnostic-input.md):
+  yes, an optional field on T1, held in memory for that remediation session and never persisted
+  (no row, no log, no evidence entry). Scrubbed of obvious secret-shaped strings before it reaches
+  the model; still text-in/explanation-out — grants the pass no new capability beyond ADR 0083's
+  three tiers.
 
 ---
 
@@ -344,7 +420,9 @@ Collected because we, or the specification, got each of these wrong once.
 14. **Letting a customer-facing string drift into a security-relevant claim.** The AWS role name was
     very nearly shipped as `VyomGridReadOnlyAccessRole` — cosmetic, and it would have put the exact
     string a security reviewer greps for into every customer's account. It is now
-    `VyomGridFederatedReadRole`. Names in artifacts the customer keeps are part of the security story.
+    `VyomGridFederatedReadRole-<first 8 chars of external_id>` (per-grant, ADR 0084 §1). Names in
+    artifacts the customer keeps are part of the security story, and any change to this base string is
+    an ADR.
 15. **Implying a cloud grant requires hosted execution.** A grant and `execution_mode` are
     **independent axes**: an org may run its code locally and still hold a hosted cloud grant. Never
     gate one on the other in copy or in logic.

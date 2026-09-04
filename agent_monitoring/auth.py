@@ -151,6 +151,50 @@ def decode_session_token(config: AuthConfig, token: str) -> Optional[dict]:
         return None
 
 
+# --- Cloud-grant template link (unit R13, spec phase-b/31 tasks/03, ADR 0084 §3) --------
+
+#: Long enough to sign in to a cloud console and start a stack; short enough that a stale
+#: link left in a browser history or a CloudFormation fetch log cannot be replayed later.
+CLOUD_TEMPLATE_TOKEN_TTL_SECONDS = 30 * 60
+CLOUD_TEMPLATE_TOKEN_PURPOSE = "cloud-grant-template"
+
+
+def create_cloud_template_token(config: AuthConfig, org_id: str, cloud: str) -> str:
+    """A short-lived bearer for exactly one grant's connect artifact (ADR 0084 §3).
+
+    Signed with the deployment's session secret (HS256): unguessable, tamper-evident, and
+    not a derivable path. A `purpose` claim scopes it to the template route and nothing
+    else — it is not a session and grants no other capability. It deliberately carries
+    **no audience**: that value is the per-grant isolation control and must not sit in a
+    URL (spec Evaluation Criterion 8); the route re-reads it from the grant row when it
+    renders. Re-issuing is just minting another one — the grant, its `audience` and its
+    `external_id` are untouched (ADR 0082 §1).
+    """
+    now = datetime.now(timezone.utc)
+    payload = {
+        "purpose": CLOUD_TEMPLATE_TOKEN_PURPOSE,
+        "org_id": org_id,
+        "cloud": cloud,
+        "iat": now,
+        "exp": now + timedelta(seconds=CLOUD_TEMPLATE_TOKEN_TTL_SECONDS),
+    }
+    return jwt.encode(payload, config.session_secret, algorithm="HS256")
+
+
+def decode_cloud_template_token(config: AuthConfig, token: str) -> Optional[dict]:
+    """Claims of a valid, unexpired, correctly-purposed template token, else `None`.
+
+    `None` covers every rejection the route turns into one `403`: a bad signature, a
+    tampered payload, an expired `exp`, or a token minted for some other purpose."""
+    try:
+        claims = jwt.decode(token, config.session_secret, algorithms=["HS256"])
+    except jwt.PyJWTError:
+        return None
+    if claims.get("purpose") != CLOUD_TEMPLATE_TOKEN_PURPOSE:
+        return None
+    return claims
+
+
 # --- Bearer PAT (D9, ADR 0020) -----------------------------------------------
 
 def hash_api_token(plaintext: str) -> str:

@@ -409,15 +409,28 @@ re-validation (VD4, [ADR 0068](../../../decisions/0068-observability-is-a-connec
 ### R13a — Connect (once, per cloud, by an org admin)
 
 ```
-Settings → Connect cloud   (Settings.tsx::ConnectCloudSection → CloudGrantCard, one per cloud)
-1. step "none"    — tick feature scopes. pipeline_read renders on AWS ONLY (ADR 0078 §5) — on the
+Settings → Connect cloud   (components/ConnectCloud.tsx::ConnectCloudSection → CloudGrantCard, one
+                            per cloud; extracted from Settings.tsx in unit R14 tasks/01)
+1. step "none"    — OUTCOME-FIRST copy leads ("...read the names and configuration of your
+                    resources, and nothing else"); the playbook §5 "what stops you reading
+                    everything?" answer is one <details> click away, not buried (ADR 0082 §4).
+                    tick feature scopes. pipeline_read renders on AWS ONLY (ADR 0078 §5) — on the
                     other two it is ABSENT, not disabled: neither Azure Pipelines (ADO PAT) nor
                     GitHub Actions (App token) is on a cloud IAM plane, so a greyed box would
                     promise a capability that cannot exist.
                     AZURE ALSO COLLECTS tenant + subscription + resource group HERE, before the
                     artifact renders — the role assignment is scoped to that resource group, and a
                     hand-edited --scope is exactly where an over-grant sneaks in (Azure §6.3).
-     → POST /api/orgs/{id}/cloud-grants                                    (admin only)
+                    AWS: the single-region limitation is stated first-class on the card (VD11 —
+                    AGENT_AWS_REGION is operator-set deployment-wide, reads are regional; no
+                    region field, multi-region is unit R16).
+                    PRE-FLIGHT (unit R14, ADR 0082 §2): before the grant is minted the admin is
+                    asked, in plain terms, whether they can create the identity this cloud needs —
+                    "I don't know" is a first-class answer. We CANNOT verify it (no cloud access
+                    yet, by design) and the copy says so; it routes self-serve vs delegated
+                    (tasks/02), it does not gate. Stored on the grant as
+                    preflight_can_create_identity (yes|no|unknown), mutable by a later PATCH.
+     → POST /api/orgs/{id}/cloud-grants   (admin only; body carries preflight_can_create_identity)
          → mints an opaque audience + external id … EXCEPT on azure, where both are NULL (VD6a):
            that leg rides Entra's fixed api://AzureADTokenExchange audience and carries no per-org
            claim at all, so there is no minted value to show and none to paste back.
@@ -427,13 +440,24 @@ Settings → Connect cloud   (Settings.tsx::ConnectCloudSection → CloudGrantCa
                     aws   : a CloudFormation template — IAM OIDC provider + a role whose trust
                             policy pins BOTH audience and subject with StringEquals, plus an inline
                             policy holding exactly the granted scopes' actions. Never ReadOnlyAccess.
+                            Role + stack are named VyomGridFederatedReadRole-<first 8 of external_id>
+                            (per grant, ADR 0084 — never a lookup key). The response also carries a
+                            quick_create.console_url backed by a short-lived signed public URL
+                            (GET /api/cloud-grant-templates/aws?token=…, no audience in it);
+                            download-and-upload stays the primary path.
                     gcp   : a gcloud sequence AND equivalent Terraform — WIF pool + provider pinning
                             audience and subject, a service account with only the scoped roles, one
                             principal:// impersonation binding. Never roles/viewer, never a
                             principalSet://…/* binding.
                     azure : a shell block (az ad sp create, then role assignments). NO browser step,
                             and none is possible — /adminconsent consents to API permissions and
-                            this app requests none, so it returns AADSTS1003031 (VD11).
+                            this app requests none, so it returns AADSTS1003031 (VD11). The
+                            admin-consent URL key is removed from the client type entirely and
+                            never renders (unit R14, Review Note 2).
+                    → THE ARTIFACT ITSELF is behind an always-present "show me exactly what this
+                      runs" <details>, closed by default so plain language leads, one click for the
+                      security reviewer — never hidden, never flagged (unit R14, ADR 0082 §4). GCP
+                      also exposes the Terraform equivalent there ("run one, not both").
                     → THE ADMIN RUNS IT IN THEIR OWN CONSOLE. This platform never executes it, never
                       asks for a credential, and never holds one. Rendering text is not execution,
                       so ADR 0015 is not in tension.
@@ -441,7 +465,10 @@ Settings → Connect cloud   (Settings.tsx::ConnectCloudSection → CloudGrantCa
                     before the button enables (a typo otherwise fails minutes later with a message
                     from the cloud vendor, not from us):
                     aws   : PATCH aws_role_arn                    ^arn:aws:iam::\d{12}:role/.+$
-                    gcp   : PATCH provider + service-account email
+                    gcp   : ONE paste box (unit R14, VD10) — the admin pastes the script's last two
+                            echo lines; the client parses the provider resource name AND the
+                            service-account email out of it and cross-checks project number vs id
+                            BEFORE any call, then PATCHes both.
                     azure : already carried from step 1
      → POST .../cloud-grants/{cloud}/validate    — ON DEMAND ONLY, the only path to `active`
          → VD5's four checks: (a) a live exchange, (b) a live read per granted scope,
@@ -452,8 +479,19 @@ Settings → Connect cloud   (Settings.tsx::ConnectCloudSection → CloudGrantCa
          → over-privileged ⇒ still `active`, with the warning ranked first and the roles repeated
            in `write_capable_roles` so the UI finds them without parsing prose (VD5(d)). The
            customer's own IAM is the authority on what they choose to grant.
-         → a first FAILING validate is presented as provisional: ARM/IAM propagation takes ~45–90s,
-           and an admin shown `invalid` inside that window hunts a mistake that does not exist.
+         → every FAILING check resolves to one of ten connector-generic classes (unit R13
+           tasks/02, agent_core/connector_failures.py) BEFORE it reaches the panel; the outcome
+           carries a top-level `failure_class`, stored in `validation_failure_class`. The panel
+           keys its message on the class, not on vendor prose. `service_disabled` ≠
+           `permission_denied` even though both are HTTP 403 — only `permission_denied` is
+           evidence of least privilege (`is_evidence_of_least_privilege`, ADR 0081 §5), and
+           `service_disabled` ships the exact `gcloud services enable …` fix.
+         → a first FAILING validate with class `not_propagated` (or unclassified) is presented as
+           provisional: ARM/IAM propagation takes ~45–90s, and an admin shown `invalid` inside
+           that window hunts a mistake that does not exist. A `permission_denied` is shown as-is.
+         → the whole outcome is DURABLE (unit R13 tasks/01): the panel renders the stored grant,
+           so the warning above survives a page reload. A platform-side failure is `check_failed`
+           (not in the taxonomy) and never clears prior evidence.
 4. disconnect     — DELETE .../cloud-grants/{cloud} removes OUR RECORD AND REVOKES NOTHING (VD7).
                     The confirm dialog names the customer-side action per cloud BEFORE it fires —
                     delete the IAM role + OIDC provider / the WIF pool + service account / the

@@ -2067,6 +2067,7 @@ def upsert_org_runtime_config(
 
 
 # --- Customer-granted federated cloud access (unit R12, ADR 0078 + ADR 0080) ------
+# Durable validation evidence + `check_failed` (unit R13, ADR 0081, migration 0033).
 # See db_sqlite.py's twin for the reasoning behind each contract below.
 
 _CLOUD_GRANT_COLUMNS = (
@@ -2074,13 +2075,30 @@ _CLOUD_GRANT_COLUMNS = (
     "gcp_workload_identity_provider, gcp_service_account_email, azure_tenant_id, "
     "azure_consent_status, azure_subscription_id, azure_resource_group, "
     "azure_log_analytics_workspace_id, status, last_validated_at, last_error, "
-    "created_at, updated_at, updated_by"
+    "created_at, updated_at, updated_by, validation_checks, validation_warnings, "
+    "write_capable_roles, validation_failure_class, validation_raw_error, "
+    "validated_by, last_check_attempted_at, preflight_can_create_identity"
 )
+
+_CLOUD_GRANT_JSON_COLUMNS = ("validation_checks", "validation_warnings", "write_capable_roles")
+
+
+def _deserialize_cloud_grant(row: dict) -> dict:
+    for col in _CLOUD_GRANT_JSON_COLUMNS:
+        raw = row.get(col)
+        if raw is None:
+            row[col] = []
+        elif isinstance(raw, str):
+            row[col] = json.loads(raw) if raw else []
+        # else: the driver already decoded a JSON/JSONB column into a list.
+    return row
 
 
 def get_org_cloud_grant(conn, org_id: str, cloud: str) -> Optional[dict]:
     """One org's grant for one cloud, or `None`. Every per-cloud column is a reference,
-    never a credential (ADR 0078 — there is no customer credential to store)."""
+    never a credential (ADR 0078 — there is no customer credential to store). A grant
+    validated before migration 0033 (or never validated) returns empty evidence lists,
+    never `None` masquerading as one (tasks/01 Step 2)."""
     with conn.cursor() as cur:
         cur.execute(
             f"SELECT {_CLOUD_GRANT_COLUMNS} FROM org_cloud_grants "
@@ -2088,7 +2106,7 @@ def get_org_cloud_grant(conn, org_id: str, cloud: str) -> Optional[dict]:
             (org_id, cloud),
         )
         row = cur.fetchone()
-    return dict(row) if row else None
+    return _deserialize_cloud_grant(dict(row)) if row else None
 
 
 def list_org_cloud_grants(conn, org_id: str) -> List[dict]:
@@ -2100,7 +2118,7 @@ def list_org_cloud_grants(conn, org_id: str) -> List[dict]:
             (org_id,),
         )
         rows = cur.fetchall()
-    return [dict(r) for r in rows]
+    return [_deserialize_cloud_grant(dict(r)) for r in rows]
 
 
 def upsert_org_cloud_grant(
@@ -2119,12 +2137,14 @@ def upsert_org_cloud_grant(
     azure_subscription_id: Optional[str] = None,
     azure_resource_group: Optional[str] = None,
     azure_log_analytics_workspace_id: Optional[str] = None,
+    preflight_can_create_identity: Optional[str] = None,
     status: str = "pending",
     updated_by: Optional[str] = None,
 ) -> None:
     """Create or replace the `(org_id, cloud)` grant. `audience` / `external_id` /
     `created_at` are minted once and never replaced (VD6); validation state belongs to
-    `set_org_cloud_grant_validation`."""
+    `set_org_cloud_grant_validation`. `preflight_can_create_identity` (unit R14, migration
+    0034) is set at create time and mutable by a later PATCH."""
     with conn.cursor() as cur:
         cur.execute(
             """
@@ -2132,9 +2152,9 @@ def upsert_org_cloud_grant(
                 (org_id, cloud, audience, external_id, feature_scopes, aws_role_arn,
                  gcp_workload_identity_provider, gcp_service_account_email, azure_tenant_id,
                  azure_consent_status, azure_subscription_id, azure_resource_group,
-                 azure_log_analytics_workspace_id, status, last_validated_at,
-                 last_error, created_at, updated_at, updated_by)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, NULL, NULL, %s, %s, %s)
+                 azure_log_analytics_workspace_id, preflight_can_create_identity, status,
+                 last_validated_at, last_error, created_at, updated_at, updated_by)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, NULL, NULL, %s, %s, %s)
             ON CONFLICT (org_id, cloud) DO UPDATE SET
                 feature_scopes = EXCLUDED.feature_scopes,
                 aws_role_arn = EXCLUDED.aws_role_arn,
@@ -2145,6 +2165,7 @@ def upsert_org_cloud_grant(
             azure_subscription_id = EXCLUDED.azure_subscription_id,
             azure_resource_group = EXCLUDED.azure_resource_group,
             azure_log_analytics_workspace_id = EXCLUDED.azure_log_analytics_workspace_id,
+                preflight_can_create_identity = EXCLUDED.preflight_can_create_identity,
                 status = EXCLUDED.status,
                 updated_at = EXCLUDED.updated_at,
                 updated_by = EXCLUDED.updated_by
@@ -2163,6 +2184,7 @@ def upsert_org_cloud_grant(
                 azure_subscription_id,
                 azure_resource_group,
                 azure_log_analytics_workspace_id,
+                preflight_can_create_identity,
                 status,
                 _now(),
                 _now(),
@@ -2173,16 +2195,54 @@ def upsert_org_cloud_grant(
 
 
 def set_org_cloud_grant_validation(
-    conn, org_id: str, cloud: str, status: str, last_error: Optional[str] = None
+    conn,
+    org_id: str,
+    cloud: str,
+    status: str,
+    last_error: Optional[str] = None,
+    *,
+    checks: Optional[list] = None,
+    warnings: Optional[list] = None,
+    write_capable_roles: Optional[list] = None,
+    failure_class: Optional[str] = None,
+    raw_error: Optional[str] = None,
+    actor: Optional[str] = None,
 ) -> bool:
     """Record what the connect-time validator found (VD5). `status == "active"` is set here
-    and only here (VD4)."""
+    and only here (VD4). `checks=None` (a `check_failed` write) leaves prior evidence and
+    `last_validated_at` untouched — see db_sqlite.py's twin for the full reasoning (VD3)."""
+    now = _now()
     with conn.cursor() as cur:
-        cur.execute(
-            "UPDATE org_cloud_grants SET status = %s, last_error = %s, "
-            "last_validated_at = %s, updated_at = %s WHERE org_id = %s AND cloud = %s",
-            (status, last_error, _now(), _now(), org_id, cloud),
-        )
+        if checks is None:
+            cur.execute(
+                "UPDATE org_cloud_grants SET status = %s, last_error = %s, "
+                "validation_raw_error = %s, last_check_attempted_at = %s, updated_at = %s "
+                "WHERE org_id = %s AND cloud = %s",
+                (status, last_error, raw_error, now, now, org_id, cloud),
+            )
+        else:
+            cur.execute(
+                "UPDATE org_cloud_grants SET status = %s, last_error = %s, "
+                "last_validated_at = %s, last_check_attempted_at = %s, validation_checks = %s, "
+                "validation_warnings = %s, write_capable_roles = %s, "
+                "validation_failure_class = %s, validation_raw_error = %s, validated_by = %s, "
+                "updated_at = %s WHERE org_id = %s AND cloud = %s",
+                (
+                    status,
+                    last_error,
+                    now,
+                    now,
+                    json.dumps(checks),
+                    json.dumps(warnings or []),
+                    json.dumps(write_capable_roles or []),
+                    failure_class,
+                    raw_error,
+                    actor,
+                    now,
+                    org_id,
+                    cloud,
+                ),
+            )
         changed = cur.rowcount > 0
     conn.commit()
     return changed

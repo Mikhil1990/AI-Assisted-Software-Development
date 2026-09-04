@@ -6,6 +6,7 @@ import type {
   Approval,
   CloudGrant,
   CloudGrantDeletion,
+  CloudGrantPreflight,
   CloudGrantTemplate,
   CloudGrantValidation,
   ApprovalDelta,
@@ -243,12 +244,19 @@ export function fetchCloudGrants(orgId: string): Promise<{ grants: CloudGrant[] 
 export function createCloudGrant(
   orgId: string,
   cloud: string,
-  featureScopes: string[]
+  featureScopes: string[],
+  // The pre-flight readiness answer (unit R14, ADR 0082 §2). Asked before this call so it
+  // is minted onto the grant at creation; `null` when the admin has not answered.
+  preflightCanCreateIdentity: CloudGrantPreflight | null = null
 ): Promise<CloudGrant> {
   return request<CloudGrant>(`/orgs/${orgId}/cloud-grants`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ cloud, feature_scopes: featureScopes }),
+    body: JSON.stringify({
+      cloud,
+      feature_scopes: featureScopes,
+      preflight_can_create_identity: preflightCanCreateIdentity,
+    }),
   });
 }
 
@@ -287,7 +295,7 @@ export function validateCloudGrant(
   });
 }
 
-// Removes OUR record. It revokes nothing — see CLOUD_REVOCATION_STEP in Settings.tsx,
+// Removes OUR record. It revokes nothing — see CLOUD_REVOCATION_STEP in components/ConnectCloud.tsx,
 // which is why the confirm dialog names the customer-side action before this ever fires.
 export function deleteCloudGrant(orgId: string, cloud: string): Promise<CloudGrantDeletion> {
   return request<CloudGrantDeletion>(`/orgs/${orgId}/cloud-grants/${cloud}`, {

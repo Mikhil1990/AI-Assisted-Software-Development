@@ -131,13 +131,24 @@ VyomGrid operates **two identity anchors** — never a credential you mint for u
 > resource-group scope binds ([field report](azure-cloud-connector-field-report.md)). Each section
 > below is generated from the code rather than written by hand.
 >
-> **The self-serve panel is now built** (`tasks/05`, 2026-09-03) and lives at
-> **Settings → Connect cloud** — one card per cloud, which walks an org admin through picking
-> scopes, hands over the artifact to run in *your* console, takes the values you paste back, and
-> verifies the connection. **That is the recommended path.** The API flow shown below remains fully
-> supported and is the better choice for Terraform/OpenTofu, scripted onboarding, or connecting
-> several orgs at once. Nothing on either path asks you to create a static credential on any cloud,
-> now or later.
+> **The self-serve panel is built** and lives at **Settings → Connect cloud** — one card per cloud,
+> which walks an org admin through picking scopes, hands over the artifact to run in *your* console,
+> takes the values you paste back, and verifies the connection. **That is the recommended path.** The
+> API flow shown below remains fully supported and is the better choice for Terraform/OpenTofu,
+> scripted onboarding, or connecting several orgs at once. Nothing on either path asks you to create
+> a static credential on any cloud, now or later.
+>
+> **The guided experience (unit R14, 2026-09-04).** Before anything is created the panel asks, in
+> plain terms, whether you can create the identity that cloud needs (an IAM role on AWS, a service
+> account and a Workload Identity pool on GCP, an enterprise application and role assignments on
+> Azure) — *I don't know* is a first-class answer, and we say plainly that we cannot check it for
+> you because we have no access to your cloud yet. Every step leads with what the grant will be able
+> to read, in your terms, and keeps the exact CloudFormation / `gcloud` / `az` text behind an
+> always-present **"show me exactly what this runs"** — collapsed by default, one click, never
+> hidden. On GCP you paste the script's last two `echo` lines into **one** box and the panel pulls
+> both values out and cross-checks them before it calls anything. On AWS the card states the
+> single-region limitation up front (see the AWS section below). The delegation hand-off and the
+> "what this grant *cannot* read" evidence panel are the next two pieces (`tasks/02`, `tasks/03`).
 
 ---
 
@@ -157,6 +168,11 @@ variable "vyomgrid_grant_audience" {
   description = "Unique grant audience generated in VyomGrid dashboard"
 }
 
+variable "vyomgrid_grant_external_id" {
+  type        = string
+  description = "The grant's opaque external_id (from the create-grant response). Its first 8 characters suffix the role name so two orgs — or a reconnect — never collide on it in one account."
+}
+
 # 1. Register VyomGrid OIDC Provider (if not already created)
 #    No thumbprint_list: AWS validates well-known CAs from its own trust store, and a
 #    hard-coded thumbprint is a stale value waiting to break your exchange. Verified against
@@ -171,7 +187,10 @@ resource "aws_iam_openid_connect_provider" "vyomgrid" {
 #    never wildcard either value: a wildcard on aud would let any other VyomGrid customer's
 #    token assume this role.
 resource "aws_iam_role" "vyomgrid_readonly" {
-  name = "VyomGridFederatedReadRole"
+  # Per-grant name (ADR 0084): the first 8 chars of the grant's external_id, the same value
+  # VyomGrid's generated template uses and the qualifier on the STS session name your
+  # CloudTrail records. Two orgs connecting one account no longer collide on `AlreadyExists`.
+  name = "VyomGridFederatedReadRole-${substr(var.vyomgrid_grant_external_id, 0, 8)}"
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
@@ -250,22 +269,28 @@ curl -X POST -H "Authorization: Bearer $PAT" -H "Content-Type: application/json"
 #    These are CSPRNG values, never derived from your org id. They are minted once and
 #    never rotated in place — rotating means creating a new grant.
 
-# 2. Fetch the template rendered from THAT grant.
+# 2. Fetch the template rendered from THAT grant. Its IAM role and (if you use the
+#    quick-create link) its CloudFormation stack are named
+#    VyomGridFederatedReadRole-<first 8 chars of external_id> — a per-grant name (ADR 0084),
+#    so two orgs connecting one AWS account do not collide.
 curl -H "Authorization: Bearer $PAT" \
   "https://app.vyomgrid.com/api/orgs/$ORG/cloud-grants/aws/template" \
   | python3 -c "import json,sys;json.dump(json.load(sys.stdin)['template'],open('vyomgrid-cloud-grant.json','w'),indent=2)"
+#    The same response carries a `quick_create.console_url` — a short-lived signed link that
+#    opens CloudFormation with this template pre-loaded. It expires; re-fetch for a new one.
 ```
 
-3. Deploy it in **your own** account: CloudFormation → Create stack → *With new resources* → upload
-   `vyomgrid-cloud-grant.json` → tick **"I acknowledge that AWS CloudFormation might create IAM
-   resources with custom names"** → Create. (CLI: `aws cloudformation deploy --capabilities
-   CAPABILITY_NAMED_IAM`; the named capability is required because the template pins a role name.)
+3. Deploy it in **your own** account: open `quick_create.console_url`, **or** CloudFormation →
+   Create stack → *With new resources* → upload `vyomgrid-cloud-grant.json` → tick **"I acknowledge
+   that AWS CloudFormation might create IAM resources with custom names"** → Create. (CLI: `aws
+   cloudformation deploy --capabilities CAPABILITY_NAMED_IAM`; the named capability is required
+   because the template pins a per-grant role name.)
 
 4. Take the stack's **`RoleArn`** output and hand it back, then validate:
 
 ```bash
 curl -X PATCH -H "Authorization: Bearer $PAT" -H "Content-Type: application/json" \
-  -d '{"aws_role_arn":"arn:aws:iam::<account>:role/VyomGridFederatedReadRole"}' \
+  -d '{"aws_role_arn":"<the RoleArn output from your stack>"}' \
   "https://app.vyomgrid.com/api/orgs/$ORG/cloud-grants/aws"
 
 curl -X POST -H "Authorization: Bearer $PAT" \
@@ -299,6 +324,15 @@ the role has more permission than VyomGrid asks for.**
 
 If over-privilege *is* detectable, it is reported as a **warning and the grant still activates** —
 your IAM is the authority on what you choose to grant, not ours.
+
+##### One region at a time (for now)
+
+VyomGrid reads AWS in **one region**, set once for the whole deployment by the operator
+(`AGENT_AWS_REGION`, default `us-east-1`) — **not per connection**. The trust you create works in any
+region, but resource-inventory and incident reads only ever see that one. If your resources are
+outside `us-east-1`, or spread across regions, tell us before you rely on inventory or incident
+reads. Full multi-region support (a region list on the grant, per-region validation and reads) is
+tracked as unit **R16** and is not built yet.
 
 ---
 
@@ -499,7 +533,10 @@ output "service_account_email" {
 ##### Finishing the connection
 
 The script prints a **Workload Identity provider resource name** and a **service-account email**.
-Both go back onto the grant:
+Both go back onto the grant. In the **Settings → Connect cloud** panel you paste the script's last
+two `echo` lines into a single box and the panel pulls both values out and cross-checks them (the
+provider carries the project number, the email the project id — a disagreement means two different
+projects) before any call. Over the API it is two fields:
 
 ```bash
 curl -X PATCH -H "Authorization: Bearer $VYOMGRID_PAT" -H "Content-Type: application/json" \
@@ -874,8 +911,10 @@ Query CloudTrail for all calls assumed by the role:
 ```sql
 SELECT eventTime, eventName, userIdentity.arn, responseElements
 FROM cloudtrail_logs
-WHERE userIdentity.sessionContext.sessionIssuer.userName = 'VyomGridFederatedReadRole'
+WHERE userIdentity.sessionContext.sessionIssuer.userName LIKE 'VyomGridFederatedReadRole-%'
 ORDER BY eventTime DESC;
+-- The role carries a per-grant suffix (the first 8 chars of your grant's external_id),
+-- so match the prefix. A grant connected before 2026-09-04 has the bare name; use `=`.
 ```
 *Expected events:* `sts:AssumeRoleWithWebIdentity`, then only the calls the scopes you granted allow
 — `tag:GetResources`, `logs:FilterLogEvents` / `logs:DescribeLogGroups`,
@@ -883,9 +922,10 @@ ORDER BY eventTime DESC;
 *Alert condition:* Any `Create*`, `Delete*`, `Put*`, or `Update*` event (strictly 0 occurrences).
 
 Every call is attributable to us, not to one of your principals. The caller identity is
-`arn:aws:sts::<account>:assumed-role/VyomGridFederatedReadRole/vyomgrid-<first 24 chars of your
-grant's external_id>` — the session name is qualified by your grant's own opaque external id, so you
-can tell which grant a call ran under.
+`arn:aws:sts::<account>:assumed-role/VyomGridFederatedReadRole-<first 8 chars of external_id>/vyomgrid-<first 24 chars of your
+grant's external_id>` — **both** the role name and the session name are qualified by your grant's own
+opaque external id (ADR 0084), so the IAM console and CloudTrail tell the same story and you can tell
+which grant a call ran under.
 
 You will also see `AccessDenied` entries for `iam:GetRole` and `iam:ListAttachedRolePolicies`
 whenever a grant is validated. Those are **expected**: the validator tries to confirm its own

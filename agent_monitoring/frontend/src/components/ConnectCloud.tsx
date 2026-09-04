@@ -1,0 +1,1153 @@
+import { useEffect, useState, type ReactNode } from "react";
+import { AlertTriangle, CheckCircle2, CircleDashed } from "lucide-react";
+import {
+  createCloudGrant,
+  deleteCloudGrant,
+  fetchCloudGrants,
+  fetchCloudGrantTemplate,
+  fetchRuntimeConfig,
+  updateCloudGrant,
+  validateCloudGrant,
+} from "../api";
+import ConfirmDialog from "./ConfirmDialog";
+import ErrorState from "./ErrorState";
+import Loading from "./Loading";
+import { relativeTime } from "../format";
+import { useIdentity } from "../identity";
+import type {
+  CloudGrant,
+  CloudGrantPreflight,
+  CloudGrantTemplate,
+  RuntimeConfig,
+} from "../types";
+
+// ============================ unit R12 — Connect cloud ============================
+// spec phase-b/30 tasks/05, then unit R14 (spec phase-b/32 `tasks/01`, ADR 0082). The
+// panel where the product's central security claim is either made legible or lost: we
+// hold NO customer credential (ADR 0078), the customer creates the trust in their own
+// console, and disconnecting here revokes nothing.
+//
+// Everything below that looks like a design choice is a finding from a live run against
+// a real third-party account — see docs/help/{aws-cloud-connect-field-record,
+// gcp-cloud-connector-field-report,azure-cloud-connector-field-report}.md and the
+// forward-looking docs/help/connector-experience-playbook.md.
+//
+// Unit R14 moved this flow out of Settings.tsx into its own file (it had grown past
+// 2,100 lines) and added, without smoothing the three clouds into one shape (ADR 0082
+// §6): a pre-flight readiness declaration stored on the grant; outcome-first copy with
+// the playbook §5 answers one click away; an always-present "show me exactly what this
+// runs" control; and the GCP one-paste-box parse (VD10). The asymmetries in playbook §4
+// are load-bearing — a shared three-column component violates the first three of them.
+
+// What the customer must delete in their OWN console. Deleting our row revokes nothing
+// (VD7), and this text is a UI obligation, not just an API one: an admin who is told
+// "disconnected" while a live trust relationship keeps standing has been misinformed by
+// us. Shown on the confirm dialog, BEFORE the delete fires — not only in the response.
+export const CLOUD_REVOCATION_STEP: Record<string, string> = {
+  aws: "delete the CloudFormation stack (or the IAM role and the IAM OIDC identity provider) in your AWS account",
+  gcp: "delete the Workload Identity Pool provider and the service account in your GCP project",
+  azure: "delete the enterprise application in your Entra tenant",
+};
+
+// The one command / console path that actually cuts access, per cloud. AWS field record
+// F8: the customer holds the real revocation and needs nothing from us — but that only
+// counts if they know it.
+const CLOUD_REVOCATION_COMMAND: Record<string, string> = {
+  aws: "aws cloudformation delete-stack --stack-name vyomgrid-cloud-grant",
+  gcp: "gcloud iam workload-identity-pools delete vyomgrid --location=global",
+  azure: "az ad sp delete --id <the enterprise application's object id>",
+};
+
+// The feature scopes each cloud can express — mirrors CLOUD_GRANT_FEATURE_SCOPES in
+// agent_monitoring/api.py. `pipeline_read` is **AWS-only** and Azure/GCP render it NOT AT
+// ALL rather than disabled (ADR 0078 §5, spec Review Note 7): Azure Pipelines is ADO+PAT
+// and GitHub Actions is a GitHub App token, so neither is on a cloud IAM plane and
+// neither ever will be. A greyed-out checkbox would promise a capability that cannot exist.
+const CLOUD_SCOPES: Record<string, { key: string; label: string; hint: string }[]> = {
+  aws: [
+    { key: "infra_read", label: "Infrastructure read", hint: "list resources and configuration for drift and inventory" },
+    { key: "observability_read", label: "Observability read", hint: "read logs and error signals for an incident we were notified about" },
+    { key: "pipeline_read", label: "Pipeline read", hint: "read CodePipeline / CodeBuild history — AWS only" },
+  ],
+  gcp: [
+    { key: "infra_read", label: "Infrastructure read", hint: "list resources and configuration for drift and inventory" },
+    { key: "observability_read", label: "Observability read", hint: "read Cloud Logging and Error Reporting for an incident we were notified about" },
+  ],
+  azure: [
+    { key: "infra_read", label: "Infrastructure read", hint: "list resources and configuration for drift and inventory" },
+    { key: "observability_read", label: "Observability read", hint: "query a Log Analytics workspace for an incident we were notified about" },
+  ],
+};
+
+const CLOUD_LABEL: Record<string, string> = { aws: "AWS", gcp: "Google Cloud", azure: "Azure" };
+const CLOUD_ORDER = ["aws", "gcp", "azure"];
+
+// The security claim, stated once and reused wherever an artifact is shown. Step 3 of the
+// task file: never present the artifact as something we run.
+export const CLOUD_NEVER_RUN_COPY =
+  "You run this in your own console. This platform never executes it, never asks for a " +
+  "credential, and never holds one — the trust you create is a relationship your cloud " +
+  "grants to our identity, and you can withdraw it at any time without telling us.";
+
+// Outcome-first — ADR 0082 §4 / Step 3. Every step leads with what the grant *does*, in
+// the customer's terms, before any mechanism. Per cloud because the identity and the
+// least-privilege control differ (playbook §4).
+export const CLOUD_OUTCOME_COPY: Record<string, string> = {
+  aws:
+    "When this is connected, this platform can read the names and configuration of your " +
+    "AWS resources — and nothing else. No data-plane reads, no ability to create, change " +
+    "or delete anything. The permissions are an inline policy listing exactly the API " +
+    "calls the agents make.",
+  gcp:
+    "When this is connected, this platform can read the names and configuration of your " +
+    "Google Cloud resources — and nothing else. No data-plane reads, no ability to " +
+    "create, change or delete anything. The service account carries only the closed set " +
+    "of read roles for the scopes you tick.",
+  azure:
+    "When this is connected, this platform can read the names and configuration of the " +
+    "resources in one resource group — and nothing else. No data-plane reads, no ability " +
+    "to create, change or delete anything. On Azure the resource-group scope is the " +
+    "least-privilege control, which is why it is collected before anything is generated.",
+};
+
+// playbook §5 — the honest answer to "what stops you reading everything?", which is
+// stronger than reassurance. Kept one disclosure-click away on every step, not buried.
+export const CLOUD_WHAT_STOPS_YOU_COPY: Record<string, string> = {
+  aws:
+    "Your trust policy pins this grant's audience and subject with an exact match. A " +
+    "token minted for any other customer is rejected by your own IAM before it reaches " +
+    "anything of yours. We hold no credential; the stack runs in your console; you can " +
+    "delete it at any time without telling us.",
+  gcp:
+    "Your Workload Identity provider pins this grant's audience and subject with an exact " +
+    "match — never a wildcard — and impersonation admits one single subject, not the " +
+    "pool. The script's own output prints the IAM policy so you can verify the service " +
+    "account holds exactly one role per scope. We hold no key; you revoke by deleting the " +
+    "pool and the account.",
+  azure:
+    "There is nothing to pin, and saying so is better than showing a blank field. What " +
+    "isolates you is your tenant boundary, your admin's authorization of our application, " +
+    "and the role assignments you made — all of which you control and can revoke without " +
+    "us. We hold no secret or certificate for this application.",
+};
+
+// The pre-flight question — ADR 0082 §2 / Step 2. Plain terms, per cloud because the
+// identity differs (an IAM role / a service account + a Workload Identity provider / an
+// enterprise application + role assignments).
+export const CLOUD_PREFLIGHT_QUESTION: Record<string, string> = {
+  aws: "Can you create an IAM role in the AWS account you want to connect?",
+  gcp:
+    "Can you create a service account and a Workload Identity pool in the Google Cloud " +
+    "project you want to connect?",
+  azure:
+    "Can you register an enterprise application and create role assignments in the Azure " +
+    "tenant you want to connect?",
+};
+
+// ADR 0082 §2 / VD3: we genuinely cannot verify this — there is no access to the
+// customer's cloud at connect time, by design — and the copy must say so. It is a
+// routing question, not a gate.
+export const CLOUD_PREFLIGHT_CANNOT_VERIFY_COPY =
+  "We cannot check this for you: we have no access to your cloud yet, by design. Your " +
+  "answer only routes the setup — if you cannot do it yourself, the next step lets you " +
+  "hand the cloud part to whoever can. It is not a gate, and you can change it later.";
+
+// VD11 / Step 8 / Review Note 9 — a first-class statement of the AWS single-region
+// boundary. No region field: a single-value one would look configured and still be wrong
+// for a multi-region enterprise (that is unit R16). Names the operator setting and the
+// default so a customer outside it knows before relying on a read.
+export const AWS_REGION_LIMITATION_COPY =
+  "This platform reads AWS in one region, set once for the whole deployment by your " +
+  "operator (the AGENT_AWS_REGION setting, default us-east-1) — not per connection. The " +
+  "trust you create works in any region, but resource and incident reads only see that " +
+  "one. If your resources are elsewhere, or spread across regions, tell us before you " +
+  "rely on inventory or incident reads — full multi-region support is coming as a " +
+  "separate piece of work (unit R16).";
+
+// AWS field record F6 / GCP §6.6 / Azure §6.5: `checked: false` is the EXPECTED answer on
+// a correctly least-privileged grant, because the check needs a permission the closed role
+// list deliberately does not ask for. Three visual states, never two.
+export const CLOUD_UNVERIFIABLE_COPY =
+  "We could not read your IAM configuration — which is correct, because we did not ask " +
+  "for permission to. This is the expected result on a least-privilege grant.";
+
+// Azure field report §6.1 / §2.7: ARM takes ~45–90 seconds to propagate role assignments.
+// A first failing validate inside that window is not evidence of a misconfiguration, and
+// presenting it as final sends an admin hunting a mistake that does not exist.
+export const CLOUD_PROPAGATION_COPY =
+  "Role assignments and IAM changes can take up to about 90 seconds to take effect. " +
+  "This first result may simply be too early — wait a moment and try again before " +
+  "changing anything.";
+
+// unit R13 tasks/02 / ADR 0081 §3 §5 / GCP field report §4.2 + §6.5: a GCP 403 is EITHER
+// `service_disabled` (a one-command fix, NOT a permissions problem — and identical on an
+// over-privileged account, so never evidence of least privilege) OR `permission_denied`
+// (the script did not fully run). The panel keys on the deterministic class the backend
+// stored, never on Google's prose, and for `service_disabled` shows the exact enable line.
+const CLOUD_FAILURE_CLASS_COPY: Record<string, string> = {
+  service_disabled:
+    "An API this connection depends on is switched off in your project. This is not a " +
+    "permissions problem — it is a one-command fix, and running it changes nothing about " +
+    "what we can read:",
+  permission_denied:
+    "The provider evaluated the identity we present and refused it. The artifact you ran " +
+    "did not fully take effect, or the scope was not granted — re-run it and validate again.",
+  not_propagated:
+    "The grant looks correct, but your cloud's authorization plane has not caught up yet. " +
+    "This usually clears within 90 seconds — wait, then re-check.",
+  principal_not_found:
+    "The identity we federate as does not exist in your account yet. Run the connect " +
+    "artifact in the account you mean to connect, then validate again.",
+  resource_conflict:
+    "A name we generate for the connect artifact is already taken in your account — that " +
+    "is ours to resolve, not a mistake on your side. Re-render the artifact here for a " +
+    "uniquely-named copy (each carries a per-grant suffix), then run that one.",
+  input_invalid:
+    "One of the values pasted back is malformed or inconsistent. Check the fields above " +
+    "against what your console printed.",
+  unclassified:
+    "We do not recognise this failure. The provider's exact response is shown below, " +
+    "unedited — nothing has been interpreted for you.",
+};
+
+// Azure field report §6.4 / VD6a: there is no minted audience on Azure, and saying so is
+// a better answer than an empty field. What isolates an Azure customer is real, just
+// different — so state the real thing.
+const AZURE_ISOLATION_COPY =
+  "Azure has no audience for you to pin, and that is deliberate: this leg federates " +
+  "through a managed identity in our own tenant on Entra's fixed exchange audience " +
+  "(ADR 0080). What isolates your tenant is your tenant boundary, your admin's " +
+  "authorization of our application, and the role assignments you made — all of which " +
+  "you control and can revoke without us.";
+
+const AWS_ROLE_ARN_RE = /^arn:aws:iam::\d{12}:role\/.+$/;
+const GCP_PROVIDER_RE =
+  /^projects\/\d+\/locations\/global\/workloadIdentityPools\/[^/]+\/providers\/[^/]+$/;
+const GCP_SA_EMAIL_RE = /^[a-z0-9][a-z0-9-]*@[a-z0-9-]+\.iam\.gserviceaccount\.com$/;
+const GUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+
+// AWS field record F2: "How do I get the Role ARN?" was asked out loud by an expert user
+// who had just deployed the stack, because CloudFormation opens on Events, not Outputs.
+// Every one of these three is a likely paste, so each gets its own message rather than a
+// generic "invalid" several minutes later at validate time.
+function awsRoleArnProblem(value: string): string | null {
+  const v = value.trim();
+  if (!v) return null;
+  if (AWS_ROLE_ARN_RE.test(v)) return null;
+  if (/^\d{12}$/.test(v)) return "That is your AWS account id, not the role ARN.";
+  if (/^arn:aws:cloudformation:/.test(v))
+    return "That is the stack's ARN. Open the stack's Outputs tab and copy the RoleArn value.";
+  if (!v.startsWith("arn:"))
+    return "That looks like a role name. Open the stack → Outputs tab and copy the full RoleArn.";
+  return "That is not an IAM role ARN — it should look like arn:aws:iam::123456789012:role/…";
+}
+
+// VD10 / playbook Q5 + §6 item 10: the customer pastes the connect script's raw two-line
+// `echo` block as-is and the client pulls both values out of it — one field, not two.
+// The script prints, verbatim:
+//   Workload Identity provider: projects/<NUMBER>/locations/global/workloadIdentityPools/<pool>/providers/<provider>
+//   Service account:            <name>@<PROJECT_ID>.iam.gserviceaccount.com
+const GCP_PROVIDER_ANYWHERE_RE =
+  /projects\/\d+\/locations\/global\/workloadIdentityPools\/[^/\s]+\/providers\/[^/\s]+/;
+const GCP_SA_EMAIL_ANYWHERE_RE = /[a-z0-9][a-z0-9-]*@[a-z0-9-]+\.iam\.gserviceaccount\.com/;
+
+function parseGcpPasteBack(pasted: string): { provider: string | null; email: string | null } {
+  return {
+    provider: pasted.match(GCP_PROVIDER_ANYWHERE_RE)?.[0] ?? null,
+    email: pasted.match(GCP_SA_EMAIL_ANYWHERE_RE)?.[0] ?? null,
+  };
+}
+
+// The cross-check that runs BEFORE any API call (spec Evaluation Criterion 7). The
+// provider resource name carries the project *number*; the service-account email carries
+// the project *id* — the same derivation `gcp_project_hint()` does server-side. They are
+// not textually equal in general, but when the id is itself numeric (a project whose id
+// equals its number) they must match, and a disagreement then means the two lines came
+// from two different projects — detectable with no network call at all.
+function gcpPasteMismatch(provider: string, email: string): string | null {
+  const providerNumber = provider.match(/^projects\/(\d+)\//)?.[1];
+  const emailProject = email.match(/@([a-z0-9-]+)\.iam\.gserviceaccount\.com$/)?.[1];
+  if (!providerNumber || !emailProject) return null;
+  if (/^\d+$/.test(emailProject) && emailProject !== providerNumber) {
+    return (
+      `The provider names project ${providerNumber} but the service account belongs to ` +
+      `project ${emailProject} — those are two different projects. Paste both lines from ` +
+      `the same run of the script.`
+    );
+  }
+  return null;
+}
+
+function guidProblem(value: string, what: string): string | null {
+  const v = value.trim();
+  if (!v || GUID_RE.test(v)) return null;
+  return `${what} should be a GUID (8-4-4-4-12 hex characters).`;
+}
+
+// Which step of the handshake this grant is actually at. GCP field report §6.1: the grant
+// row already models the whole flow, so the panel reads its step from the row rather than
+// from local UI state — a customer who closes the tab between "run the script" and "paste
+// back" (which is the normal case, not an edge case: AWS field record F1) returns to the
+// step they were on, with the same artifact and, crucially, the same audience.
+type GrantStep = "none" | "deploy" | "verify" | "connected";
+
+function grantStep(cloud: string, g: CloudGrant | undefined): GrantStep {
+  if (!g) return "none";
+  if (g.status === "active") return "connected";
+  const refs =
+    cloud === "aws"
+      ? Boolean(g.aws_role_arn)
+      : cloud === "gcp"
+        ? Boolean(g.gcp_workload_identity_provider && g.gcp_service_account_email)
+        : Boolean(g.azure_tenant_id && g.azure_subscription_id && g.azure_resource_group);
+  return refs ? "verify" : "deploy";
+}
+
+function grantBadge(g: CloudGrant | undefined): { label: string; cls: string } {
+  if (!g) return { label: "not connected", cls: "badge" };
+  if (g.status === "active") return { label: "connected", cls: "badge badge-succeeded" };
+  if (g.status === "invalid") return { label: "not verified", cls: "badge badge-failed" };
+  // check_failed is OUR failure (unit R13, ADR 0081 §2) — a distinct badge so it never
+  // reads as "you did something wrong," which "not verified" would imply here.
+  if (g.status === "check_failed") return { label: "check failed — retry", cls: "badge badge-queued" };
+  if (g.status === "revoked") return { label: "revoked", cls: "badge badge-failed" };
+  return { label: "awaiting setup", cls: "badge badge-queued" };
+}
+
+function CopyBlock({ text, filename }: { text: string; filename?: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="cloud-artifact">
+      <pre>{text}</pre>
+      <div className="settings-row" style={{ gap: 8 }}>
+        <button
+          className="btn"
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(text);
+              setCopied(true);
+              window.setTimeout(() => setCopied(false), 2000);
+            } catch {
+              setCopied(false);
+            }
+          }}
+        >
+          {copied ? "Copied" : "Copy"}
+        </button>
+        {filename && (
+          <button
+            className="btn"
+            onClick={() => {
+              const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+              const a = document.createElement("a");
+              a.href = url;
+              a.download = filename;
+              a.click();
+              URL.revokeObjectURL(url);
+            }}
+          >
+            Download {filename}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ADR 0082 §4 / Step 4: plain language is the default, and the exact artifact — the
+// CloudFormation JSON, the `gcloud` / Terraform text, the `az` block — is always one
+// click away. This control is ALWAYS present on a step that has an artifact, never
+// hidden, never removed, never behind a feature flag: it is the affordance that lets one
+// screen serve both a founder and a security reviewer, and the reviewer's half is
+// non-negotiable. It defaults closed so the outcome copy leads; `<details>` keeps "read
+// exactly what you are about to run, before you run it, without asking us" one click and
+// zero JavaScript away.
+function RevealArtifact({ children }: { children: ReactNode }) {
+  return (
+    <details className="cloud-artifact-reveal">
+      <summary>Show me exactly what this runs</summary>
+      <p className="hint" style={{ marginTop: 8 }}>{CLOUD_NEVER_RUN_COPY}</p>
+      {children}
+    </details>
+  );
+}
+
+// playbook §5 one click away, never buried (Step 3). A `<details>` so the honest answer
+// — which is stronger than reassurance — is there for the security reviewer without
+// pushing it at the founder.
+function WhatStopsYou({ cloud }: { cloud: string }) {
+  return (
+    <details className="cloud-what-stops-you">
+      <summary>What stops you reading everything?</summary>
+      <p className="hint" style={{ marginTop: 8 }}>{CLOUD_WHAT_STOPS_YOU_COPY[cloud]}</p>
+    </details>
+  );
+}
+
+const PREFLIGHT_LABELS: Record<CloudGrantPreflight, string> = {
+  yes: "Yes, I can",
+  no: "No — someone else holds that access",
+  unknown: "I don't know",
+};
+
+// The pre-flight readiness declaration (ADR 0082 §2, Step 2). *I don't know* is a
+// first-class answer, not a dead end — it routes to delegation (`tasks/02`), it does not
+// block. We cannot verify any of this and the copy says so (VD3).
+function PreflightQuestion({
+  cloud,
+  value,
+  onChange,
+  disabled,
+}: {
+  cloud: string;
+  value: CloudGrantPreflight | null;
+  onChange: (v: CloudGrantPreflight) => void;
+  disabled?: boolean;
+}) {
+  return (
+    <div className="cloud-preflight">
+      <p style={{ margin: "0 0 6px", fontWeight: 600 }}>{CLOUD_PREFLIGHT_QUESTION[cloud]}</p>
+      {(["yes", "no", "unknown"] as CloudGrantPreflight[]).map((v) => (
+        <label key={v} className="cloud-scope">
+          <input
+            type="radio"
+            name={`preflight-${cloud}`}
+            checked={value === v}
+            disabled={disabled}
+            onChange={() => onChange(v)}
+          />
+          <span>{PREFLIGHT_LABELS[v]}</span>
+        </label>
+      ))}
+      <p className="hint" style={{ marginTop: 6 }}>{CLOUD_PREFLIGHT_CANNOT_VERIFY_COPY}</p>
+    </div>
+  );
+}
+
+// The validate report — rendered from the STORED grant (unit R13, ADR 0081 §1), never
+// from a validate response held in component state: that is what makes the warning below
+// survive a page reload (spec Evaluation Criterion 9). Three states per check, and every
+// warning — the Azure-only structured `write_capable_roles` AND the AWS/GCP prose in
+// `warnings` alike (Review Note 2) — hoisted beside the badge, never into a collapsed
+// section (Review Note 1).
+function ValidationReport({ grant, attempts }: { grant: CloudGrant; attempts: number }) {
+  // Azure field report §6.6: VD5(d) means a grant carrying Contributor comes back ACTIVE
+  // — the happy path — with the warning riding alongside it. A green "Connected ✓" with
+  // this filed into a collapsed section buries the one message that matters most, on the
+  // one grant where ADR 0057's read-and-propose guarantee is actually void. The validator
+  // repeats these roles in their own field so the UI never has to parse prose for them.
+  const writeCapable = grant.write_capable_roles ?? [];
+  const otherWarnings = (grant.warnings ?? []).filter((w) => !w.startsWith("WRITE ACCESS GRANTED"));
+  const checkFailed = grant.status === "check_failed";
+  const failed = grant.status !== "active" && !checkFailed;
+  // Key the failure message on the deterministic class the backend stored (unit R13
+  // tasks/02, ADR 0081 §3), never on `last_error` prose. `over_privileged` is already
+  // handled by the write-capable / warnings banners above, so it is excluded here.
+  const failureClass = grant.validation_failure_class;
+  const classCopy =
+    failureClass && failureClass !== "over_privileged"
+      ? CLOUD_FAILURE_CLASS_COPY[failureClass]
+      : undefined;
+  const remediation = (grant.checks ?? [])
+    .map((c) => c.remediation)
+    .find((r): r is string => Boolean(r));
+  // Step 6 / Review Note 4: a first failure whose class is `not_propagated` (or which we
+  // could not classify) is *provisional* — IAM/ARM propagation runs ~45–90s. Present it
+  // as "too early, try again" and hold the remediation until a SECOND failure; a
+  // `permission_denied` or `service_disabled` is never provisional and shows its guidance
+  // at once.
+  const provisional =
+    failed && attempts <= 1 && (!failureClass || failureClass === "not_propagated");
+
+  return (
+    <div className="cloud-validation">
+      {/* check_failed is presented as OUR problem, in our words, with a retry — never a
+          reason to send the customer back to their console (ADR 0081 §2, Step 7). It never
+          clears the evidence below, which is why this renders ABOVE the (possibly stale,
+          dated) checks rather than replacing them. */}
+      {checkFailed && (
+        <div className="urgency-banner">
+          <strong>We could not complete this check.</strong>{" "}
+          {grant.last_error ?? "This is a problem on our side, not your configuration."} Use
+          "Re-check now" to retry — the checks below are from the last time we could tell.
+        </div>
+      )}
+      {(writeCapable.length > 0 || otherWarnings.length > 0) && (
+        <div className="urgency-banner">
+          {writeCapable.length > 0 && (
+            <p style={{ margin: 0 }}>
+              <strong>Write access granted — {writeCapable.join(", ")}.</strong> This
+              platform only ever reads and proposes; it never applies a change to your
+              cloud. A write-capable role grants far more than we will ever use, and
+              removing it costs you nothing. The connection is active because your own IAM
+              is the authority on what you choose to grant.
+            </p>
+          )}
+          {otherWarnings.map((w) => (
+            <p key={w} style={{ margin: writeCapable.length > 0 ? "8px 0 0" : 0 }}>
+              {w}
+            </p>
+          ))}
+        </div>
+      )}
+      {/* Propagation lag (~45–90s) is only a plausible read on the FIRST failure, and only
+          when the class is `not_propagated` or we could not classify it — a
+          `permission_denied` or `service_disabled` will not fix itself by waiting. */}
+      {provisional && (
+        <div className="urgency-banner" style={{ marginTop: 8 }}>
+          <p style={{ margin: 0 }}>{CLOUD_PROPAGATION_COPY}</p>
+          <p style={{ margin: "8px 0 0" }}>
+            Click <strong>{grant.status === "active" ? "Re-check now" : "Verify connection"}</strong>{" "}
+            again in a moment. If it still fails, we will show what to fix.
+          </p>
+        </div>
+      )}
+      {/* The failure message is keyed on the stored class, not on provider prose (ADR 0081
+          §3). `service_disabled` shows the exact `gcloud services enable …` line the
+          backend derived — never rendered with the same words as `permission_denied`,
+          because that denial proves nothing about least privilege (§5). Held back while
+          the failure is still provisional (Step 6). */}
+      {failed && classCopy && !provisional && (
+        <div className="urgency-banner" style={{ marginTop: 8 }}>
+          <p style={{ margin: 0 }}>{classCopy}</p>
+          {failureClass === "service_disabled" && remediation && (
+            <pre className="cloud-remediation" style={{ margin: "8px 0 0", whiteSpace: "pre-wrap" }}>
+              <code>{remediation}</code>
+            </pre>
+          )}
+        </div>
+      )}
+      {failed && grant.last_error && (
+        <div className="error-banner" style={{ marginTop: 8 }}>
+          <span>{grant.last_error}</span>
+        </div>
+      )}
+      {grant.last_check_attempted_at && (
+        <p className="hint" style={{ margin: "4px 0 0" }}>
+          {checkFailed ? "check attempted" : "checked"} {relativeTime(grant.last_check_attempted_at)}
+          {grant.last_validated_at && grant.last_validated_at !== grant.last_check_attempted_at
+            ? ` · evidence from ${relativeTime(grant.last_validated_at)}`
+            : ""}
+        </p>
+      )}
+      <ul className="onboarding-checklist">
+        {grant.checks.map((c) => {
+          const state = !c.checked ? "unverified" : c.ok ? "passed" : "failed";
+          return (
+            <li key={c.check}>
+              <span className={`step-icon ${state === "failed" ? "warn" : ""}`}>
+                {state === "passed" ? (
+                  <CheckCircle2 size={14} />
+                ) : state === "unverified" ? (
+                  <CircleDashed size={14} />
+                ) : (
+                  <AlertTriangle size={14} />
+                )}
+              </span>{" "}
+              {c.check}{" "}
+              <span
+                className={
+                  state === "passed"
+                    ? "badge badge-succeeded"
+                    : state === "unverified"
+                      ? "badge badge-queued"
+                      : "badge badge-failed"
+                }
+              >
+                <span className="badge-dot" />
+                {state === "passed" ? "passed" : state === "unverified" ? "could not verify" : "failed"}
+              </span>
+              {state === "failed" && c.failure_class && (
+                <span className="badge badge-queued" style={{ marginLeft: 6 }}>
+                  <span className="badge-dot" />
+                  {c.failure_class.replace(/_/g, " ")}
+                </span>
+              )}
+              <div className="hint" style={{ margin: "2px 0 0 20px" }}>{c.detail}</div>
+              {state === "unverified" && (
+                <div className="hint" style={{ margin: "2px 0 0 20px" }}>
+                  {CLOUD_UNVERIFIABLE_COPY}
+                </div>
+              )}
+              {state === "failed" && c.remediation && !provisional && (
+                <pre
+                  className="cloud-remediation"
+                  style={{ margin: "4px 0 0 20px", whiteSpace: "pre-wrap" }}
+                >
+                  <code>{c.remediation}</code>
+                </pre>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+function CloudGrantCard({
+  cloud,
+  grant,
+  isAdmin,
+  gcpProject,
+  onChanged,
+}: {
+  cloud: string;
+  grant: CloudGrant | undefined;
+  isAdmin: boolean;
+  gcpProject: string | null;
+  onChanged: () => void;
+}) {
+  const identity = useIdentity();
+  const step = grantStep(cloud, grant);
+  const badge = grantBadge(grant);
+
+  const [scopes, setScopes] = useState<string[]>(["infra_read"]);
+  const [template, setTemplate] = useState<CloudGrantTemplate | null>(null);
+  // Session-only "did I just click verify" counter for the propagation hint — NOT a copy
+  // of a validate response. The evidence itself always renders from `grant` (spec
+  // Evaluation Criterion 9); `onChanged()` refetches it after every validate call.
+  const [attempts, setAttempts] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  // Pre-flight readiness (ADR 0082 §2). Asked before the grant is minted, then stored ON
+  // the grant and shown from there on re-entry. `null` = not answered yet.
+  const [preflight, setPreflight] = useState<CloudGrantPreflight | null>(null);
+
+  // Paste-back / pre-artifact reference fields.
+  const [roleArn, setRoleArn] = useState("");
+  const [gcpPaste, setGcpPaste] = useState("");
+  const [tenantId, setTenantId] = useState("");
+  const [subscriptionId, setSubscriptionId] = useState("");
+  const [resourceGroup, setResourceGroup] = useState("");
+  const [workspaceId, setWorkspaceId] = useState("");
+
+  useEffect(() => {
+    if (grant) setScopes(grant.feature_scopes.length ? grant.feature_scopes : ["infra_read"]);
+  }, [grant?.feature_scopes.join(",")]);
+
+  // Once a grant exists its stored declaration is the source of truth (VD1) — a customer
+  // resuming from another device sees the answer they gave, not an empty control.
+  useEffect(() => {
+    if (grant) setPreflight(grant.preflight_can_create_identity);
+  }, [grant?.preflight_can_create_identity]);
+
+  // The artifact is fetched whenever the grant exists and is not yet connected — that is
+  // what makes re-entry work (AWS field record F1). It never re-creates the grant, so it
+  // never mints a second audience, which would invalidate a stack the customer already
+  // deployed.
+  useEffect(() => {
+    if (!grant || !isAdmin || step === "connected") {
+      setTemplate(null);
+      return;
+    }
+    let cancelled = false;
+    fetchCloudGrantTemplate(identity.org_id, cloud)
+      .then((t) => !cancelled && setTemplate(t))
+      .catch((e) => !cancelled && setError(e));
+    return () => {
+      cancelled = true;
+    };
+  }, [identity.org_id, cloud, grant?.updated_at, isAdmin, step]);
+
+  async function run<T>(fn: () => Promise<T>, after?: (r: T) => void) {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await fn();
+      after?.(r);
+      onChanged();
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const azureRefs = {
+    azure_tenant_id: tenantId.trim() || null,
+    azure_subscription_id: subscriptionId.trim() || null,
+    azure_resource_group: resourceGroup.trim() || null,
+    azure_log_analytics_workspace_id: workspaceId.trim() || null,
+  };
+  // Azure field report §6.3: `render_azure_grant_template` falls back to
+  // YOUR_SUBSCRIPTION_ID / YOUR_RESOURCE_GROUP placeholders when the grant does not carry
+  // them, and `--scope` is exactly where a hand-edit becomes a silent over-grant or a
+  // confusing 403. So Azure collects its three references FIRST and renders a
+  // copy-paste-ready block second — the reverse of the AWS and GCP order.
+  const azureFormReady =
+    GUID_RE.test(tenantId.trim()) && GUID_RE.test(subscriptionId.trim()) && resourceGroup.trim().length > 0;
+
+  const scopeOptions = CLOUD_SCOPES[cloud];
+
+  return (
+    <div className="cloud-grant-card">
+      <div className="cloud-grant-head">
+        <strong>{CLOUD_LABEL[cloud]}</strong>
+        <span className={badge.cls}>
+          <span className="badge-dot" />
+          {badge.label}
+        </span>
+        {grant?.last_validated_at && (
+          <span className="hint" style={{ margin: 0 }}>
+            last verified {relativeTime(grant.last_validated_at)}
+          </span>
+        )}
+        {grant && grant.feature_scopes.length > 0 && (
+          <span className="hint" style={{ margin: 0 }}>
+            {grant.feature_scopes.join(", ")}
+          </span>
+        )}
+      </div>
+
+      {/* A member sees state and nothing else — ADR 0045 gates mutation, not visibility. */}
+      {!isAdmin ? (
+        <p className="hint">
+          {grant
+            ? grant.status === "active"
+              ? "Connected. An org admin manages this connection."
+              : "Setup is not finished. An org admin manages this connection."
+            : "Not connected. An org admin can connect this cloud."}
+          {grant?.status === "invalid" && grant.last_error ? ` Last error: ${grant.last_error}` : ""}
+        </p>
+      ) : (
+        <>
+          {error ? <ErrorState error={error} /> : null}
+
+          {/* ---------------- step 1 — choose scopes (and, on Azure, the references) --- */}
+          {step === "none" && (
+            <>
+              {/* Outcome first (ADR 0082 §4), then the mechanism. */}
+              <p className="cloud-outcome">{CLOUD_OUTCOME_COPY[cloud]}</p>
+              <WhatStopsYou cloud={cloud} />
+              <p className="hint">
+                Pick what this platform may read. Each scope maps to exactly the API calls
+                the agents make — nothing broader is ever requested, and the artifact you
+                will run is generated from this list.
+              </p>
+              {scopeOptions.map((s) => (
+                <label key={s.key} className="cloud-scope">
+                  <input
+                    type="checkbox"
+                    checked={scopes.includes(s.key)}
+                    onChange={(e) =>
+                      setScopes((prev) =>
+                        e.target.checked ? [...prev, s.key] : prev.filter((k) => k !== s.key)
+                      )
+                    }
+                  />
+                  <span>
+                    {s.label} <span className="hint" style={{ margin: 0 }}>— {s.hint}</span>
+                  </span>
+                </label>
+              ))}
+              {cloud === "azure" && (
+                <>
+                  <p className="hint">
+                    Azure needs three references before the commands are worth copying — the
+                    role assignment is scoped to exactly this resource group, so a
+                    hand-edited scope string is where an over-grant would sneak in.
+                  </p>
+                  <div className="settings-row">
+                    <label>Directory (tenant) ID</label>
+                    <input className="input" value={tenantId} onChange={(e) => setTenantId(e.target.value)} placeholder="00000000-0000-0000-0000-000000000000" />
+                  </div>
+                  {guidProblem(tenantId, "The tenant ID") && <p className="hint cloud-warning">{guidProblem(tenantId, "The tenant ID")}</p>}
+                  <div className="settings-row">
+                    <label>Subscription ID</label>
+                    <input className="input" value={subscriptionId} onChange={(e) => setSubscriptionId(e.target.value)} placeholder="00000000-0000-0000-0000-000000000000" />
+                  </div>
+                  {guidProblem(subscriptionId, "The subscription ID") && <p className="hint cloud-warning">{guidProblem(subscriptionId, "The subscription ID")}</p>}
+                  <div className="settings-row">
+                    <label>Resource group</label>
+                    <input className="input" value={resourceGroup} onChange={(e) => setResourceGroup(e.target.value)} placeholder="rg-my-workload" />
+                  </div>
+                  {scopes.includes("observability_read") && (
+                    <div className="settings-row">
+                      <label>Log Analytics workspace ID</label>
+                      <input className="input" value={workspaceId} onChange={(e) => setWorkspaceId(e.target.value)} placeholder="workspace GUID" />
+                    </div>
+                  )}
+                </>
+              )}
+              {cloud === "gcp" && (
+                <p className="hint">
+                  Before you start, check that the project has billing linked and that you
+                  can manage IAM in it — the script fails partway through otherwise, and
+                  neither is something we can check for you, because we have no access yet.
+                  {gcpProject
+                    ? ` The script will target ${gcpProject}, from this org's runtime routing config.`
+                    : " Set your GCP project in Runtime routing config above, or edit PROJECT_ID at the top of the generated script."}
+                </p>
+              )}
+              {cloud === "aws" && (
+                <p className="hint cloud-region-note">{AWS_REGION_LIMITATION_COPY}</p>
+              )}
+
+              {/* Pre-flight, before anything is minted (ADR 0082 §2). */}
+              <PreflightQuestion cloud={cloud} value={preflight} onChange={setPreflight} disabled={busy} />
+
+              <div className="settings-row">
+                <button
+                  className="btn"
+                  disabled={
+                    busy ||
+                    scopes.length === 0 ||
+                    preflight === null ||
+                    (cloud === "azure" && !azureFormReady)
+                  }
+                  onClick={() =>
+                    run(async () => {
+                      await createCloudGrant(identity.org_id, cloud, scopes, preflight);
+                      if (cloud === "azure") await updateCloudGrant(identity.org_id, cloud, azureRefs);
+                    })
+                  }
+                >
+                  {busy ? "Working…" : `Connect ${CLOUD_LABEL[cloud]}`}
+                </button>
+              </div>
+            </>
+          )}
+
+          {/* ---------------- step 2 — run the artifact in YOUR console --------------- */}
+          {(step === "deploy" || step === "verify") && (
+            <>
+              {/* Outcome first, on every step (ADR 0082 §4). */}
+              <p className="cloud-outcome">{CLOUD_OUTCOME_COPY[cloud]}</p>
+              <p className="hint cloud-claim">{CLOUD_NEVER_RUN_COPY}</p>
+              <WhatStopsYou cloud={cloud} />
+              {cloud === "aws" && (
+                <p className="hint cloud-region-note">{AWS_REGION_LIMITATION_COPY}</p>
+              )}
+              {cloud === "azure" ? (
+                <p className="hint">{AZURE_ISOLATION_COPY}</p>
+              ) : (
+                grant?.audience && (
+                  <p className="hint">
+                    Your connection's audience is <code>{grant.audience}</code>. Your cloud
+                    pins it, so a token minted for any other customer is rejected by your own
+                    trust policy before it reaches anything of yours.
+                  </p>
+                )
+              )}
+
+              {/* The readiness answer given at step 1, shown from the grant and still
+                  changeable — an admin who learns they can do it themselves should not
+                  have to delete the grant (which re-mints the audience, VD2) to switch. */}
+              {grant?.preflight_can_create_identity && (
+                <details className="cloud-preflight-resume">
+                  <summary>
+                    Readiness: {PREFLIGHT_LABELS[grant.preflight_can_create_identity]}
+                  </summary>
+                  <PreflightQuestion
+                    cloud={cloud}
+                    value={preflight}
+                    onChange={(v) => {
+                      setPreflight(v);
+                      run(() =>
+                        updateCloudGrant(identity.org_id, cloud, {
+                          preflight_can_create_identity: v,
+                        })
+                      );
+                    }}
+                    disabled={busy}
+                  />
+                </details>
+              )}
+
+              {cloud === "azure" && (
+                <p className="hint">
+                  Azure's setup is a shell block — <code>az ad sp create</code> then role
+                  assignments. There is no "click to authorize" page for this, and there
+                  deliberately cannot be: our application requests no API permissions at
+                  all, so Entra has nothing to render a consent screen for. The first
+                  command grants access to nothing on its own; it only makes the
+                  application known to your directory.
+                </p>
+              )}
+
+              {template && (
+                <>
+                  <ol className="cloud-steps">
+                    {template.instructions.map((line) => (
+                      <li key={line}>{line}</li>
+                    ))}
+                  </ol>
+
+                  {/* ADR 0082 §4 / Step 4: the exact artifact is ALWAYS one click away,
+                      never hidden, never flagged — the affordance the security reviewer
+                      needs. It defaults closed so the plain-language outcome leads. */}
+                  <RevealArtifact>
+                    {cloud === "aws" && template.template && (
+                      <CopyBlock
+                        text={JSON.stringify(template.template, null, 2)}
+                        filename={template.filename}
+                      />
+                    )}
+                    {cloud === "gcp" && template.gcloud && (
+                      <>
+                        <CopyBlock text={template.gcloud} filename={template.filename} />
+                        {template.terraform && (
+                          <>
+                            <p className="hint">
+                              Or the Terraform / OpenTofu equivalent — <strong>run one, not
+                              both</strong>. They provision the same thing.
+                            </p>
+                            <CopyBlock text={template.terraform} filename="vyomgrid-cloud-grant.tf" />
+                          </>
+                        )}
+                      </>
+                    )}
+                    {cloud === "azure" && template.commands && (
+                      <CopyBlock text={template.commands} filename={template.filename} />
+                    )}
+                  </RevealArtifact>
+
+                  {/* ADR 0084 §3: quick-create is ADDITIVE. Download-and-upload inside the
+                      reveal above is never removed — it is how a security reviewer reads
+                      the template before running it. The link below carries a short-lived
+                      signed URL (no audience in it); "a new link" re-issues it without
+                      touching the grant. */}
+                  {cloud === "aws" && template.quick_create && (
+                    <p className="hint">
+                      <a
+                        href={template.quick_create.console_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Open CloudFormation with this template pre-loaded
+                      </a>{" "}
+                      (stack <code>{template.quick_create.stack_name}</code>). The link is
+                      signed and expires in about{" "}
+                      {Math.round(template.quick_create.expires_in_seconds / 60)} minutes —
+                      if it has, use{" "}
+                      <button
+                        type="button"
+                        className="link-button"
+                        disabled={busy}
+                        onClick={() =>
+                          fetchCloudGrantTemplate(identity.org_id, cloud)
+                            .then(setTemplate)
+                            .catch(setError)
+                        }
+                      >
+                        a new link
+                      </button>{" "}
+                      or the download in "show me exactly what this runs" above.
+                    </p>
+                  )}
+                </>
+              )}
+
+              {/* -------- step 3 — paste back what THEIR console produced ------------- */}
+              {cloud === "aws" && (
+                <>
+                  <div className="settings-row">
+                    <label>Role ARN</label>
+                    <input
+                      className="input"
+                      value={roleArn || grant?.aws_role_arn || ""}
+                      onChange={(e) => setRoleArn(e.target.value)}
+                      placeholder="arn:aws:iam::123456789012:role/VyomGridFederatedReadRole"
+                    />
+                  </div>
+                  <p className="hint">
+                    CloudFormation opens on the Events tab — the value you need is on the
+                    stack's <strong>Outputs</strong> tab, as <code>RoleArn</code>.
+                  </p>
+                  {awsRoleArnProblem(roleArn) && <p className="hint cloud-warning">{awsRoleArnProblem(roleArn)}</p>}
+                  <div className="settings-row">
+                    <button
+                      className="btn"
+                      disabled={busy || !AWS_ROLE_ARN_RE.test(roleArn.trim())}
+                      onClick={() => run(() => updateCloudGrant(identity.org_id, cloud, { aws_role_arn: roleArn.trim() }))}
+                    >
+                      Save role ARN
+                    </button>
+                  </div>
+                </>
+              )}
+              {cloud === "gcp" && (() => {
+                // VD10: one paste box. The customer pastes the script's two `echo` lines
+                // as-is; the client parses both the provider resource name and the
+                // service-account email out of it, then cross-checks them (the provider
+                // carries the project number, the email the project id — a disagreement
+                // means two different projects) BEFORE any API call.
+                const parsed = parseGcpPasteBack(gcpPaste);
+                const savedProvider = grant?.gcp_workload_identity_provider ?? null;
+                const savedEmail = grant?.gcp_service_account_email ?? null;
+                const provider = parsed.provider ?? "";
+                const email = parsed.email ?? "";
+                const mismatch = provider && email ? gcpPasteMismatch(provider, email) : null;
+                const providerOk = GCP_PROVIDER_RE.test(provider);
+                const emailOk = GCP_SA_EMAIL_RE.test(email);
+                return (
+                  <>
+                    <div className="settings-row">
+                      <label>Paste the script's last two lines</label>
+                      <textarea
+                        className="input"
+                        rows={3}
+                        value={gcpPaste}
+                        onChange={(e) => setGcpPaste(e.target.value)}
+                        placeholder={
+                          "Workload Identity provider: projects/123456789/locations/global/workloadIdentityPools/vyomgrid/providers/vyomgrid-oidc\n" +
+                          "Service account:            vyomgrid-federated-read@my-project.iam.gserviceaccount.com"
+                        }
+                      />
+                    </div>
+                    {gcpPaste.trim() && (
+                      <ul className="onboarding-checklist">
+                        <li>
+                          Workload Identity provider:{" "}
+                          {providerOk ? <code>{provider}</code> : <em>not found in the pasted text</em>}
+                        </li>
+                        <li>
+                          Service account:{" "}
+                          {emailOk ? <code>{email}</code> : <em>not found in the pasted text</em>}
+                        </li>
+                      </ul>
+                    )}
+                    {mismatch && <p className="hint cloud-warning">{mismatch}</p>}
+                    {(savedProvider || savedEmail) && !gcpPaste.trim() && (
+                      <p className="hint">
+                        Saved: <code>{savedProvider}</code> · <code>{savedEmail}</code>
+                      </p>
+                    )}
+                    <div className="settings-row">
+                      <button
+                        className="btn"
+                        disabled={busy || !providerOk || !emailOk || Boolean(mismatch)}
+                        onClick={() =>
+                          run(() =>
+                            updateCloudGrant(identity.org_id, cloud, {
+                              gcp_workload_identity_provider: provider,
+                              gcp_service_account_email: email,
+                            })
+                          )
+                        }
+                      >
+                        Save the two values
+                      </button>
+                    </div>
+                  </>
+                );
+              })()}
+            </>
+          )}
+
+          {/* ---------------- step 4 — verify (the ONLY path to connected) ------------ */}
+          {(step === "verify" || step === "connected") && (
+            <div className="settings-row">
+              <button
+                className="btn"
+                disabled={busy}
+                onClick={() =>
+                  run(
+                    () => validateCloudGrant(identity.org_id, cloud),
+                    () => setAttempts((n) => n + 1)
+                  )
+                }
+              >
+                {busy ? "Checking…" : step === "connected" ? "Re-check now" : "Verify connection"}
+              </button>
+            </div>
+          )}
+          {grant &&
+            (grant.checks.length > 0 ||
+              grant.warnings.length > 0 ||
+              grant.status === "check_failed") && (
+              <ValidationReport grant={grant} attempts={attempts} />
+            )}
+
+          {/* ---------------- disconnect (VD7 — a UI obligation) --------------------- */}
+          {grant && (
+            <div className="settings-row">
+              <button className="btn btn-danger" disabled={busy} onClick={() => setConfirmDelete(true)}>
+                Disconnect {CLOUD_LABEL[cloud]}
+              </button>
+            </div>
+          )}
+          <ConfirmDialog
+            open={confirmDelete}
+            title={`Disconnect ${CLOUD_LABEL[cloud]}?`}
+            body={
+              `This removes this platform's record of the connection. It does NOT revoke access. ` +
+              `Your ${CLOUD_LABEL[cloud]} account keeps trusting us until you ` +
+              `${CLOUD_REVOCATION_STEP[cloud]} — only you can do that, and it takes effect ` +
+              `immediately: ${CLOUD_REVOCATION_COMMAND[cloud]}`
+            }
+            confirmLabel="Remove our record"
+            onCancel={() => setConfirmDelete(false)}
+            onConfirm={() => {
+              setConfirmDelete(false);
+              setAttempts(0);
+              run(() => deleteCloudGrant(identity.org_id, cloud));
+            }}
+          />
+        </>
+      )}
+    </div>
+  );
+}
+
+export function ConnectCloudSection() {
+  const identity = useIdentity();
+  const isAdmin = identity.role === "admin";
+  const [grants, setGrants] = useState<CloudGrant[] | null>(null);
+  const [config, setConfig] = useState<RuntimeConfig | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [nonce, setNonce] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchCloudGrants(identity.org_id)
+      .then((r) => !cancelled && setGrants(r.grants))
+      .catch((e) => !cancelled && setError(e));
+    return () => {
+      cancelled = true;
+    };
+  }, [identity.org_id, nonce]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchRuntimeConfig(identity.org_id)
+      .then((c) => !cancelled && setConfig(c))
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [identity.org_id]);
+
+  const byCloud = new Map((grants ?? []).map((g) => [g.cloud, g]));
+
+  return (
+    <section className="card settings-section">
+      <h2>Connect cloud</h2>
+      <p className="hint">
+        Read-only access to your own Azure, AWS or Google Cloud, granted by you, in your
+        console, with no credential anywhere. This platform reads and proposes; it never
+        applies a change to your cloud.
+      </p>
+      {error ? <ErrorState error={error} /> : null}
+      {grants === null && !error ? (
+        <Loading />
+      ) : (
+        CLOUD_ORDER.map((cloud) => (
+          <CloudGrantCard
+            key={cloud}
+            cloud={cloud}
+            grant={byCloud.get(cloud)}
+            isAdmin={isAdmin}
+            gcpProject={config?.secret_manager_project ?? null}
+            onChanged={() => setNonce((n) => n + 1)}
+          />
+        ))
+      )}
+    </section>
+  );
+}
+
+export default ConnectCloudSection;

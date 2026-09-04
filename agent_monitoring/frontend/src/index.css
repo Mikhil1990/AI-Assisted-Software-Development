@@ -1591,3 +1591,46 @@ pre.report {
 .cloud-validation {
   margin-top: 8px;
 }
+
+/* Unit R14 — the guided connect experience. */
+
+/* Outcome-first: every step leads with what the grant does, in the customer's terms. */
+.cloud-outcome {
+  margin: 8px 0;
+  font-size: 13px;
+  color: var(--text);
+  border-left: 2px solid var(--accent);
+  padding-left: 10px;
+}
+
+/* The always-present "show me exactly what this runs" control, and the playbook §5
+   "what stops you reading everything?" answer — both `<details>`, closed by default so
+   plain language leads, one click for the security reviewer (ADR 0082 §4). */
+.cloud-artifact-reveal,
+.cloud-what-stops-you,
+.cloud-preflight-resume {
+  margin: 8px 0;
+  font-size: 13px;
+}
+.cloud-artifact-reveal > summary,
+.cloud-what-stops-you > summary,
+.cloud-preflight-resume > summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 600;
+  padding: 4px 0;
+}
+
+/* The pre-flight readiness question (ADR 0082 §2). */
+.cloud-preflight {
+  margin: 10px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+/* The AWS single-region limitation, stated first-class on the card (VD11). */
+.cloud-region-note {
+  color: var(--text);
+}

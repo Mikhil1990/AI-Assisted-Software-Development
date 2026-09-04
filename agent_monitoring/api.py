@@ -7,6 +7,7 @@ import re
 import subprocess
 import time
 import traceback
+import urllib.parse
 import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
@@ -219,6 +220,13 @@ class CloudGrantCreateRequest(BaseModel):
 
     cloud: str
     feature_scopes: List[str] = []
+    # The pre-flight readiness declaration (unit R14, ADR 0082 §2): can the admin create
+    # the identity this cloud's connect artifact needs? `"yes"` / `"no"` / `"unknown"`
+    # (*I don't know*, first-class). We cannot verify it — there is no cloud access at
+    # connect time — so it routes the flow (self-serve vs delegated, `tasks/02`) rather
+    # than gating it. Optional: the scripted path never asks, and a NULL column is the
+    # honest "not declared".
+    preflight_can_create_identity: Optional[str] = None
 
 
 class CloudGrantUpdateRequest(BaseModel):
@@ -242,6 +250,10 @@ class CloudGrantUpdateRequest(BaseModel):
     azure_subscription_id: Optional[str] = None
     azure_resource_group: Optional[str] = None
     azure_log_analytics_workspace_id: Optional[str] = None
+    # Mutable after creation (unit R14): an admin who answered *I don't know* and then
+    # learns they can create the identity should not have to delete the grant — which
+    # re-mints the audience (VD2) — to move to the self-serve flow.
+    preflight_can_create_identity: Optional[str] = None
 
 
 class CloudProposalRequest(BaseModel):
@@ -810,6 +822,31 @@ CLOUD_GRANT_FEATURE_SCOPES = {
 }
 # A grant's status lifecycle. `active` is reachable only through a passing validate (VD4).
 CLOUD_GRANT_STATUSES = ("pending", "active", "invalid", "revoked")
+# The pre-flight readiness declaration (unit R14, ADR 0082 §2, migration 0034). Self-
+# reported and unverifiable at connect time by design — a routing input, not a gate. NULL
+# (the column default, and what the scripted API path leaves) is a fourth state: "not
+# declared". `unknown` is the deliberate "I don't know" answer, first-class, never a
+# dead end.
+CLOUD_GRANT_PREFLIGHT_ANSWERS = ("yes", "no", "unknown")
+
+
+def _validate_preflight(value: Optional[str]) -> Optional[str]:
+    """Normalize the pre-flight answer, or 400 if it is not one of the three. `None` passes
+    through unchanged — the field is optional and its absence means "not declared"."""
+    if value is None:
+        return None
+    v = str(value).strip().lower()
+    if not v:
+        return None
+    if v not in CLOUD_GRANT_PREFLIGHT_ANSWERS:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"preflight_can_create_identity must be one of "
+                f"{list(CLOUD_GRANT_PREFLIGHT_ANSWERS)}"
+            ),
+        )
+    return v
 # What the customer must delete in their OWN console — deleting our row revokes nothing
 # (VD7). Named per cloud so the DELETE response can say the one true thing.
 CLOUD_GRANT_REVOCATION_STEP = {
@@ -2180,7 +2217,15 @@ def create_app(
     def _cloud_grant_body(row: dict) -> dict:
         """What a grant looks like over the wire. Safe to return whole: under ADR 0078
         there is no customer credential in existence, so there is nothing to withhold —
-        every field is a reference, an identifier, or lifecycle state."""
+        every field is a reference, an identifier, or lifecycle state.
+
+        The evidence fields (unit R13, ADR 0081 §1) are what makes the panel stateless
+        with respect to validation: `checks` / `warnings` / `write_capable_roles` are the
+        *stored* outcome of the last validate that actually got an answer from the
+        customer's cloud, not whatever the in-memory HTTP response of a validate call
+        happened to hold. A `check_failed` grant still carries them, dated by
+        `last_validated_at`, alongside `last_check_attempted_at` naming when the failed
+        attempt itself ran (VD3)."""
         return {
             "cloud": row["cloud"],
             "audience": row["audience"],
@@ -2194,12 +2239,20 @@ def create_app(
             "azure_subscription_id": row["azure_subscription_id"],
             "azure_resource_group": row["azure_resource_group"],
             "azure_log_analytics_workspace_id": row["azure_log_analytics_workspace_id"],
+            "preflight_can_create_identity": row["preflight_can_create_identity"],
             "status": row["status"],
             "last_validated_at": row["last_validated_at"],
             "last_error": row["last_error"],
             "created_at": row["created_at"],
             "updated_at": row["updated_at"],
             "updated_by": row["updated_by"],
+            "checks": row.get("validation_checks") or [],
+            "warnings": row.get("validation_warnings") or [],
+            "write_capable_roles": row.get("write_capable_roles") or [],
+            "validation_failure_class": row.get("validation_failure_class"),
+            "validation_raw_error": row.get("validation_raw_error"),
+            "validated_by": row.get("validated_by"),
+            "last_check_attempted_at": row.get("last_check_attempted_at"),
         }
 
     @app.get("/api/orgs/{org_id}/cloud-grants")
@@ -2260,6 +2313,9 @@ def create_app(
                 audience=issuer_mod.mint_opaque_identifier() if mint else None,
                 external_id=issuer_mod.mint_opaque_identifier() if mint else None,
                 feature_scopes=",".join(scopes),
+                preflight_can_create_identity=_validate_preflight(
+                    body.preflight_can_create_identity
+                ),
                 status="pending",
                 updated_by=identity.user_id,
             )
@@ -2312,6 +2368,11 @@ def create_app(
                 azure_log_analytics_workspace_id=_merge(
                     "azure_log_analytics_workspace_id"
                 ),
+                preflight_can_create_identity=(
+                    row["preflight_can_create_identity"]
+                    if body.preflight_can_create_identity is None
+                    else _validate_preflight(body.preflight_can_create_identity)
+                ),
                 status=row["status"],
                 updated_by=identity.user_id,
             )
@@ -2321,7 +2382,7 @@ def create_app(
 
     @app.get("/api/orgs/{org_id}/cloud-grants/{cloud}/template")
     def api_cloud_grant_template(
-        org_id: str, cloud: str, identity: Identity = Depends(get_identity)
+        org_id: str, cloud: str, request: Request, identity: Identity = Depends(get_identity)
     ):
         """The artifact the admin runs in their **own** console to create the trust (VD2).
 
@@ -2431,24 +2492,116 @@ def create_app(
                     audience=row["audience"],
                     subject=subject,
                     feature_scopes=scopes,
+                    # Per-grant role + stack names (ADR 0084 §1). Derived from the grant's
+                    # opaque external id; never read back as a key.
+                    external_id=row["external_id"] or "",
                 )
             except cloud_credentials.CloudCredentialError as exc:
                 raise HTTPException(status_code=400, detail=str(exc)) from exc
+            # The CloudFormation quick-create link (ADR 0084 §3). The template is served at
+            # a short-lived signed URL — unguessable, tamper-evident, single-purpose, and
+            # carrying no audience — that AWS's own console fetches anonymously. Minted
+            # fresh on every fetch, so re-opening the panel (or the panel's "new link"
+            # control) re-issues it without touching the grant. Download-and-upload stays
+            # the primary, always-visible path for a reviewer who wants to read the
+            # template first (ADR 0082 §4).
+            region = (
+                os.environ.get("AGENT_AWS_REGION")
+                or (db.get_org_runtime_config(conn, org_id) or {}).get("aws_region")
+                or "us-east-1"
+            )
+            token = auth.create_cloud_template_token(
+                request.app.state.auth_config, org_id, "aws"
+            )
+            template_url = f"{issuer.rstrip('/')}/api/cloud-grant-templates/aws?token={token}"
+            stack_name = cloud_credentials.aws_grant_stack_name(row["external_id"] or "")
+            quick_create_url = (
+                f"https://{region}.console.aws.amazon.com/cloudformation/home"
+                f"?region={region}#/stacks/create/review"
+                f"?templateURL={urllib.parse.quote(template_url, safe='')}"
+                f"&stackName={stack_name}"
+            )
             return {
                 "cloud": "aws",
                 "format": "cloudformation",
                 "filename": "vyomgrid-cloud-grant.json",
                 "template": template,
+                "quick_create": {
+                    "console_url": quick_create_url,
+                    "template_url": template_url,
+                    "stack_name": stack_name,
+                    "expires_in_seconds": auth.CLOUD_TEMPLATE_TOKEN_TTL_SECONDS,
+                },
                 "instructions": [
                     "Sign in to the AWS account you want to connect, as a user who can "
                     "create IAM roles.",
-                    "CloudFormation -> Create stack -> With new resources -> Upload a "
-                    "template file, and upload this template.",
+                    "Use the quick-create link to open CloudFormation with this template "
+                    "pre-loaded — or, to read it first, download it and CloudFormation -> "
+                    "Create stack -> With new resources -> Upload a template file.",
                     "Acknowledge that it creates IAM resources, then create the stack.",
                     "Copy the stack's RoleArn output and paste it back here to finish "
                     "connecting.",
                 ],
             }
+        finally:
+            conn.close()
+
+    @app.get("/api/cloud-grant-templates/aws")
+    def api_public_aws_grant_template(request: Request, token: str = ""):
+        """One AWS grant's CloudFormation template, at a short-lived signed URL (ADR 0084
+        §3, spec phase-b/31 `tasks/03`).
+
+        **Public and unauthenticated by construction** — the third such route in this unit,
+        after the two `/.well-known/` documents. AWS CloudFormation's own backend fetches a
+        `templateURL` anonymously when a customer opens a quick-create stack, exactly as
+        AWS/GCP STS fetch `/.well-known/jwks.json`; behind the session cookie or the PAT
+        check this would fail in production while passing every test.
+
+        The bearer is the signed `token` query parameter. It carries only
+        `{purpose, org_id, cloud, iat, exp}` — **never the grant's audience**, which lives
+        in the body where it must (it is the trust-policy pin). A bad signature, a tampered
+        payload, an expired `exp` or a token minted for another purpose are all one `403`
+        with no body. The token is not a session and confers nothing else.
+
+        Rendering text is not execution ([ADR 0015](../docs/decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md)
+        is not in tension): nothing here reaches a customer's cloud.
+        """
+        claims = auth.decode_cloud_template_token(request.app.state.auth_config, token or "")
+        if not claims or claims.get("cloud") != "aws" or not claims.get("org_id"):
+            raise HTTPException(
+                status_code=403,
+                detail=(
+                    "This template link is invalid or has expired. Re-issue it from "
+                    "Settings -> Connect cloud."
+                ),
+            )
+        org_id = claims["org_id"]
+        conn = db.get_connection(app.state.db_path)
+        try:
+            row = db.get_org_cloud_grant(conn, org_id, "aws")
+            if not row:
+                raise HTTPException(status_code=404, detail="No aws grant for this org")
+            from agent_core import cloud_credentials, cloud_issuer as issuer_mod
+
+            issuer = issuer_mod.issuer_url()
+            if not issuer:
+                raise HTTPException(
+                    status_code=503,
+                    detail=(
+                        "This deployment has no cloud-issuer URL configured "
+                        f"({issuer_mod.ISSUER_URL_ENV_VAR}); a template cannot be rendered."
+                    ),
+                )
+            try:
+                return cloud_credentials.render_aws_cloudformation_template(
+                    issuer_url=issuer,
+                    audience=row["audience"],
+                    subject=issuer_mod.subject_for_org(org_id),
+                    feature_scopes=_split_scopes(row["feature_scopes"]),
+                    external_id=row["external_id"] or "",
+                )
+            except cloud_credentials.CloudCredentialError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
         finally:
             conn.close()
 
@@ -2466,6 +2619,18 @@ def create_app(
 
         Over-privilege is reported as a warning and the grant **still activates** (VD5(d)) —
         the customer's own IAM is the authority on what they choose to grant.
+
+        **`check_failed`, not `invalid`, for a failure on our side** (unit R13, ADR 0081
+        §2). `validate_*_grant` already turns every exchange/read the customer's cloud
+        actually answered into a normal outcome dict — that path is unchanged and still
+        persists `active` / `invalid` / `pending` with its evidence. What is new is the
+        `except` below: it only ever catches an exception the validators deliberately let
+        through (currently `ImportError` for a missing optional SDK — see
+        `cloud_credentials.py`'s `except ImportError: raise` guards), i.e. one raised
+        structurally inside our own process before the customer's cloud was ever asked
+        anything. That write passes `checks=None`, which is what tells the store to leave
+        yesterday's evidence exactly where it was (VD3) rather than overwrite it with
+        nothing.
         """
         conn = db.get_connection(app.state.db_path)
         try:
@@ -2476,34 +2641,78 @@ def create_app(
                 raise HTTPException(status_code=404, detail=f"No {cloud} grant for this org")
             from agent_core import cloud_credentials
 
-            if cloud == "azure":
-                # Every scope the Azure reads need is on the grant itself (migration 0032),
-                # so unlike AWS's region and GCP's project there is nothing to pull from
-                # `org_runtime_config` — that row carries THIS deployment's subscription,
-                # which belongs to a different party and must not be conflated with the
-                # customer's.
-                outcome = cloud_credentials.validate_azure_grant(dict(row), org_id)
-            elif cloud == "gcp":
-                outcome = cloud_credentials.validate_gcp_grant(
-                    dict(row),
+            try:
+                if cloud == "azure":
+                    # Every scope the Azure reads need is on the grant itself (migration
+                    # 0032), so unlike AWS's region and GCP's project there is nothing to
+                    # pull from `org_runtime_config` — that row carries THIS deployment's
+                    # subscription, which belongs to a different party and must not be
+                    # conflated with the customer's.
+                    outcome = cloud_credentials.validate_azure_grant(dict(row), org_id)
+                elif cloud == "gcp":
+                    outcome = cloud_credentials.validate_gcp_grant(
+                        dict(row),
+                        org_id,
+                        # The project the reads run against. `None` lets the validator
+                        # derive it from the grant's own service-account email / provider
+                        # name.
+                        project=(db.get_org_runtime_config(conn, org_id) or {}).get(
+                            "secret_manager_project"
+                        ),
+                    )
+                else:
+                    region = (
+                        os.environ.get("AGENT_AWS_REGION")
+                        or (db.get_org_runtime_config(conn, org_id) or {}).get("aws_region")
+                        or "us-east-1"
+                    )
+                    outcome = cloud_credentials.validate_aws_grant(
+                        dict(row), org_id, region=region
+                    )
+            except Exception as exc:  # noqa: BLE001 — this IS the check_failed boundary
+                platform_message = (
+                    f"We could not complete this check: {exc}. This is a problem on our "
+                    "side, not your configuration — retrying in a moment usually clears it."
+                )
+                db.set_org_cloud_grant_validation(
+                    conn,
                     org_id,
-                    # The project the reads run against. `None` lets the validator derive
-                    # it from the grant's own service-account email / provider name.
-                    project=(db.get_org_runtime_config(conn, org_id) or {}).get(
-                        "secret_manager_project"
-                    ),
+                    cloud,
+                    "check_failed",
+                    platform_message,
+                    raw_error=str(exc),
+                    actor=identity.user_id,
                 )
-            else:
-                region = (
-                    os.environ.get("AGENT_AWS_REGION")
-                    or (db.get_org_runtime_config(conn, org_id) or {}).get("aws_region")
-                    or "us-east-1"
-                )
-                outcome = cloud_credentials.validate_aws_grant(
-                    dict(row), org_id, region=region
-                )
+                fresh = db.get_org_cloud_grant(conn, org_id, cloud)
+                return {
+                    "cloud": cloud,
+                    "status": "check_failed",
+                    "checks": fresh.get("validation_checks") or [],
+                    "warnings": fresh.get("validation_warnings") or [],
+                    "write_capable_roles": fresh.get("write_capable_roles") or [],
+                    # A platform-side failure is not typed into the connector taxonomy —
+                    # the `check_failed` status already carries "this was ours" (ADR 0081
+                    # §2, migration 0033). The stored class from prior real evidence is
+                    # left untouched.
+                    "failure_class": fresh.get("validation_failure_class"),
+                    "last_error": platform_message,
+                    "grant": _cloud_grant_body(fresh),
+                }
+
             db.set_org_cloud_grant_validation(
-                conn, org_id, cloud, outcome["status"], outcome.get("last_error")
+                conn,
+                org_id,
+                cloud,
+                outcome["status"],
+                outcome.get("last_error"),
+                checks=outcome["checks"],
+                warnings=outcome["warnings"],
+                write_capable_roles=outcome.get("write_capable_roles") or [],
+                # The deterministic connector failure class (unit R13, spec phase-b/31
+                # tasks/02, ADR 0081 §3) — `None` on a clean `active` grant.
+                failure_class=outcome.get("failure_class"),
+                raw_error=outcome.get("last_error"),
+                actor=identity.user_id,
             )
             return {**outcome, "grant": _cloud_grant_body(db.get_org_cloud_grant(conn, org_id, cloud))}
         finally:

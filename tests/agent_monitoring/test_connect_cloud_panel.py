@@ -41,24 +41,21 @@ from agent_monitoring import api
 from .test_cloud_grants import _app, _h, _mint_pat
 
 _SRC = Path(api.__file__).parent / "frontend" / "src"
-_SETTINGS = _SRC / "pages" / "Settings.tsx"
+_CONNECT = _SRC / "components" / "ConnectCloud.tsx"
 _TYPES = _SRC / "types.ts"
 _API_TS = _SRC / "api.ts"
 
 
 @pytest.fixture(scope="module")
 def settings_src() -> str:
-    """Only the Connect-cloud region of Settings.tsx.
+    """The Connect-cloud module.
 
-    `Settings.tsx` is ~1,700 lines holding eight unrelated panels, several of which
-    legitimately poll on a `setInterval` or render a disabled checkbox. A whole-file scan
-    would pass or fail on their behaviour instead of this panel's, so every assertion here
-    is scoped to the region this task added — from its banner comment to the page's own
-    component.
+    Unit R14 `tasks/01` extracted the connect flow out of `Settings.tsx` (which had grown
+    past 2,100 lines with eight unrelated panels) into its own file, a behaviour-preserving
+    move verified with `tsc -b && npm run build` before any change. This whole file is the
+    panel now, so every assertion below scans it directly — no slicing needed.
     """
-    src = _SETTINGS.read_text(encoding="utf-8")
-    start = src.index("// ============================ unit R12 — Connect cloud")
-    return src[start : src.index("export default function Settings()")]
+    return _CONNECT.read_text(encoding="utf-8")
 
 
 def test_disconnect_dialog_names_the_customer_side_revocation_per_cloud(settings_src):
@@ -112,7 +109,10 @@ def test_write_capable_warning_uses_its_own_field_and_is_not_buried(settings_src
     alongside it. The validator repeats the roles in `write_capable_roles` precisely so the
     UI never parses prose, and the banner must render ABOVE the green check list."""
     report = settings_src[settings_src.index("function ValidationReport") :]
-    assert "result.write_capable_roles" in report
+    # unit R13 (ADR 0081 §1) rewired this component to render the STORED grant, not a
+    # transient validate response — the prop (and this field read) is `grant`, not
+    # `result`, precisely so the warning survives a page reload.
+    assert "grant.write_capable_roles" in report
     assert "urgency-banner" in report, "the write-capable warning has no prominent banner"
     assert report.index("urgency-banner") < report.index("onboarding-checklist"), (
         "the write-capable banner renders below the check list — VD5(d)'s warning is "
@@ -219,6 +219,10 @@ def test_validation_type_matches_a_real_over_privileged_azure_response():
     — with `WRITE ACCESS GRANTED` ranked first in `warnings`, the roles repeated in
     `write_capable_roles`, and two checks carrying `checked: false`. Every one of those
     three is a shape a naive UI gets wrong, so the client type is asserted against them.
+
+    `failure_class` was added by unit R13 `tasks/02` (ADR 0081 §3): this exact outcome —
+    active, write-capable — now also carries the top-level class `over_privileged`, from
+    the `write_capable_roles` signal. The fixture tracks that contract change.
     """
     live = json.loads(
         """
@@ -232,6 +236,7 @@ def test_validation_type_matches_a_real_over_privileged_azure_response():
             "detail": "roles held: ['Contributor']"}],
          "warnings": ["WRITE ACCESS GRANTED - this platform's principal holds Contributor"],
          "write_capable_roles": ["Contributor"],
+         "failure_class": "over_privileged",
          "last_error": null}
         """
     )

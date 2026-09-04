@@ -47,6 +47,11 @@ __all__ = [
     "FEATURE_SCOPES",
     "AWS_SCOPE_ACTIONS",
     "aws_policy_actions",
+    "AWS_ROLE_NAME_BASE",
+    "AWS_STACK_NAME_BASE",
+    "aws_grant_name_suffix",
+    "aws_grant_role_name",
+    "aws_grant_stack_name",
     "render_aws_cloudformation_template",
     "GCP_SCOPE_ROLES",
     "GCP_SCOPE_APIS",
@@ -65,6 +70,8 @@ __all__ = [
     "azure_grant_scope",
     "render_azure_grant_template",
     "validate_azure_grant",
+    "classify_cloud_failure",
+    "gcp_service_disabled_remediation",
     "missing_cloud_credential_message",
 ]
 
@@ -207,13 +214,54 @@ def _issuer_host(issuer_url: str) -> str:
     return (issuer_url or "").split("://", 1)[-1].strip().rstrip("/")
 
 
+# --- The customer-facing AWS artifact names (ADR 0084 §1) -----------------------------
+
+#: The base of the rendered role name and CloudFormation stack name. Per grant, both are
+#: suffixed with the first 8 characters of the grant's opaque `external_id`, so two orgs
+#: connecting the same AWS account do not collide on `AlreadyExists`, and the name in the
+#: customer's IAM console tells the same story as the `external_id`-qualified STS session
+#: their CloudTrail records. These strings are part of the security story — the role was
+#: very nearly shipped as `VyomGridReadOnlyAccessRole`, the exact string a security
+#: reviewer greps for, describing a permission set we deliberately never request — so any
+#: change here is an ADR (ADR 0084).
+AWS_ROLE_NAME_BASE = "VyomGridFederatedReadRole"
+AWS_STACK_NAME_BASE = "vyomgrid-federated-read"
+
+
+def aws_grant_name_suffix(external_id: str) -> str:
+    """The first 8 characters of the grant's opaque `external_id` (ADR 0084 §1), derived
+    and never customer-chosen. `external_id` is CSPRNG hex
+    (`cloud_issuer.mint_opaque_identifier`), so an 8-character slice is safe verbatim in an
+    IAM `RoleName` (`[\\w+=,.@-]{1,64}`) and a CloudFormation stack name
+    (`[a-zA-Z][-a-zA-Z0-9]{0,127}`) alike. An empty `external_id` yields no suffix — the
+    pre-ADR-0084 name — which is only reachable for a grant minted before `external_id`
+    existed; those are never re-rendered (spec Review Note 7)."""
+    return "".join(c for c in (external_id or "") if c.isalnum())[:8]
+
+
+def aws_grant_role_name(external_id: str) -> str:
+    """The IAM role name the rendered template creates. Suffixed per grant and **never used
+    as a lookup key** — `validate_aws_grant` reads the ARN the customer pasted back,
+    whatever it is called, so an existing deployed grant with the pre-suffix name keeps
+    validating untouched (ADR 0084 §1, VD9, spec Review Note 7)."""
+    suffix = aws_grant_name_suffix(external_id)
+    return f"{AWS_ROLE_NAME_BASE}-{suffix}" if suffix else AWS_ROLE_NAME_BASE
+
+
+def aws_grant_stack_name(external_id: str) -> str:
+    """The CloudFormation stack name offered in the quick-create link, suffixed the same
+    way and for the same collision reason (ADR 0084 §1)."""
+    suffix = aws_grant_name_suffix(external_id)
+    return f"{AWS_STACK_NAME_BASE}-{suffix}" if suffix else AWS_STACK_NAME_BASE
+
+
 def render_aws_cloudformation_template(
     *,
     issuer_url: str,
     audience: str,
     subject: str,
     feature_scopes,
-    role_name: str = "VyomGridFederatedReadRole",
+    external_id: str = "",
 ) -> dict:
     """The CloudFormation template a customer runs in their **own** AWS account.
 
@@ -226,7 +274,12 @@ def render_aws_cloudformation_template(
 
     The inline policy carries exactly `aws_policy_actions(feature_scopes)`. No managed
     policy is attached, so `ReadOnlyAccess` cannot arrive by the back door.
+
+    The role name is `aws_grant_role_name(external_id)` — suffixed per grant (ADR 0084 §1)
+    so two orgs connecting one AWS account do not collide. It is derived here and read back
+    nowhere: validation parses whatever ARN the customer returns.
     """
+    role_name = aws_grant_role_name(external_id)
     actions = aws_policy_actions(feature_scopes)
     if not actions:
         raise CloudCredentialError(
@@ -822,6 +875,264 @@ def resolve_cloud_credential(
     )
 
 
+# --- Failure classification input (unit R13, spec phase-b/31 tasks/02, ADR 0081 §3) ----
+#
+# The deterministic classifier lives in `agent_core/connector_failures.py` and names no
+# cloud. This section is only the per-cloud *input* to it: the code tables it dispatches
+# on, and three adapters that turn whatever exception shape an SDK raised into the generic
+# `FailureObservation`. No classification branching lives in `validate_*_grant` — each
+# validator calls `classify_<cloud>_failure(operation, exc)` at its existing failure sites
+# and records the class alongside the provider's unedited text (Step 3, Step 4).
+
+from agent_core import connector_failures as _failures
+from agent_core.connector_failures import FailureClass as _FC
+from agent_core.connector_failures import FailureObservation as _Obs
+
+#: AWS — botocore `ClientError.response["Error"]["Code"]`, or an STS/IAM error code. Matched
+#: case-insensitively and exactly before any message text.
+_AWS_FAILURE_CODES: Dict[str, "_FC"] = {
+    "accessdenied": _FC.PERMISSION_DENIED,
+    "accessdeniedexception": _FC.PERMISSION_DENIED,
+    "idprejectedclaim": _FC.PERMISSION_DENIED,
+    "unauthorizedoperation": _FC.PERMISSION_DENIED,
+    # The web-identity token could not be validated — most often the IAM OIDC provider is
+    # not visible to STS yet (ADR 0081 §3 `not_propagated`; ~45–90s per Review Note 9).
+    "invalididentitytoken": _FC.NOT_PROPAGATED,
+    "idpcommunicationerror": _FC.NOT_PROPAGATED,
+    "nosuchentity": _FC.PRINCIPAL_NOT_FOUND,
+    "alreadyexistsexception": _FC.RESOURCE_CONFLICT,
+    "entityalreadyexists": _FC.RESOURCE_CONFLICT,
+    "validationerror": _FC.INPUT_INVALID,
+    "invalidparametervalue": _FC.INPUT_INVALID,
+    "malformedpolicydocument": _FC.INPUT_INVALID,
+}
+_AWS_FAILURE_TEXT = [
+    # observed 2026-09-03 (AWS field record F5 / §3.4): STS during the propagation window
+    # returns AccessDenied "Not authorized to perform sts:AssumeRoleWithWebIdentity" — but
+    # so does a genuinely broken trust policy, so text alone is read as permission_denied
+    # (the safe reading) and the panel's "try again" copy covers the propagation case.
+    (r"is not authorized to perform", _FC.PERMISSION_DENIED),
+    # observed: this module's own VD5(d) warning prose, so an over-grant surfaced as a
+    # warning string still classifies as over_privileged (Step 5, Review Note 2).
+    (r"grants data-plane reads across every service", _FC.OVER_PRIVILEGED),
+    (r"already exists", _FC.RESOURCE_CONFLICT),
+]
+
+#: GCP — the `reason` field of a Google API error (`google.api_core` `ErrorInfo`, or the
+#: `error.status` / `error.details[].reason` of a REST body). This is the pair the whole
+#: task turns on: `SERVICE_DISABLED` and `PERMISSION_DENIED` are the **same** HTTP 403 and
+#: must classify differently (ADR 0081 §5, GCP field report §4.2 / §6.5).
+_GCP_FAILURE_CODES: Dict[str, "_FC"] = {
+    "service_disabled": _FC.SERVICE_DISABLED,
+    "permission_denied": _FC.PERMISSION_DENIED,
+    "iam_permission_denied": _FC.PERMISSION_DENIED,
+    "forbidden": _FC.PERMISSION_DENIED,
+    "not_found": _FC.PRINCIPAL_NOT_FOUND,
+    "already_exists": _FC.RESOURCE_CONFLICT,
+    "alreadyexists": _FC.RESOURCE_CONFLICT,
+    "failed_precondition": _FC.NOT_PROPAGATED,
+    "invalid_argument": _FC.INPUT_INVALID,
+}
+_GCP_FAILURE_TEXT = [
+    # observed 2026-09-03 (GCP field report §2.5 exchange failure, and §2.6 control [5]):
+    # "IAM Service Account Credentials API has not been used in project 542514671937
+    #  before or it is disabled." — a SERVICE_DISABLED with no structured reason on the
+    # google.auth RefreshError path.
+    (r"has not been used in project .* before or it is disabled", _FC.SERVICE_DISABLED),
+    (r"\bit is disabled\b", _FC.SERVICE_DISABLED),
+    # observed (GCP field report §2.6 control [4]): "Permission denied for all log views"
+    # / status "PERMISSION_DENIED".
+    (r"permission denied", _FC.PERMISSION_DENIED),
+    (r"the service account .* does not exist", _FC.PRINCIPAL_NOT_FOUND),
+]
+
+#: Azure — an ARM error `code`, or an Entra `AADSTS` code from the token exchange.
+_AZURE_FAILURE_CODES: Dict[str, "_FC"] = {
+    "authorizationfailed": _FC.PERMISSION_DENIED,
+    "invalidauthenticationtoken": _FC.NOT_PROPAGATED,
+    "invalidauthenticationtokentenant": _FC.NOT_PROPAGATED,
+    "subscriptionnotfound": _FC.INPUT_INVALID,
+    "resourcegroupnotfound": _FC.INPUT_INVALID,
+    "roleassignmentexists": _FC.RESOURCE_CONFLICT,
+    "roledefinitiondoesnotexist": _FC.INPUT_INVALID,
+    "principalnotfound": _FC.PRINCIPAL_NOT_FOUND,
+}
+_AZURE_FAILURE_TEXT = [
+    # observed (Azure field report §2.2): AADSTS1003031 on /adminconsent for a
+    # permission-free app — the app has no service principal in the tenant yet.
+    (r"aadsts700016", _FC.PRINCIPAL_NOT_FOUND),
+    (r"aadsts50020|aadsts90002", _FC.PRINCIPAL_NOT_FOUND),
+    # observed (Azure field report §2.7): a fresh role assignment takes ~45–90s to be
+    # honoured — until then ARM answers as if the principal has no access.
+    (r"does not have authorization to perform action", _FC.PERMISSION_DENIED),
+    (r"consent", _FC.PERMISSION_DENIED),
+]
+
+_failures.register_provider_failures("aws", codes=_AWS_FAILURE_CODES, text_patterns=_AWS_FAILURE_TEXT)
+_failures.register_provider_failures("gcp", codes=_GCP_FAILURE_CODES, text_patterns=_GCP_FAILURE_TEXT)
+_failures.register_provider_failures(
+    "azure", codes=_AZURE_FAILURE_CODES, text_patterns=_AZURE_FAILURE_TEXT
+)
+
+
+def _unwrap(exc: BaseException) -> BaseException:
+    """The deepest `__cause__` — the adapters raise `CloudCredentialError(...) from exc`,
+    so the SDK's own exception (and its structured fields) is one or two frames down."""
+    original = exc
+    seen = {id(exc)}
+    while getattr(original, "__cause__", None) is not None and id(original.__cause__) not in seen:
+        original = original.__cause__
+        seen.add(id(original))
+    return original
+
+
+def _json_body(obj) -> dict:
+    """The JSON error body hanging off a `requests.Response`, an `HTTPResponseError`, or a
+    `urllib` `HTTPError` — `{}` when there is none to be had."""
+    import json as _json
+
+    response = getattr(obj, "response", None)
+    for candidate in (response, obj):
+        if candidate is None:
+            continue
+        getter = getattr(candidate, "json", None)
+        if callable(getter):
+            try:
+                parsed = getter()
+                if isinstance(parsed, dict):
+                    return parsed
+            except Exception:  # noqa: BLE001 — a non-JSON body is just "no structure"
+                pass
+        reader = getattr(candidate, "read", None)
+        if callable(reader):
+            try:
+                return _json.loads(reader().decode("utf-8", "replace"))
+            except Exception:  # noqa: BLE001
+                pass
+    return {}
+
+
+def _observe_aws_failure(operation: str, exc: BaseException) -> "_Obs":
+    original = _unwrap(exc)
+    response = getattr(original, "response", None) or {}
+    error = response.get("Error", {}) if isinstance(response, dict) else {}
+    meta = response.get("ResponseMetadata", {}) if isinstance(response, dict) else {}
+    return _Obs(
+        provider="aws",
+        operation=operation,
+        provider_code=str(error.get("Code") or getattr(original, "code", "") or ""),
+        http_status=_int_or_none(meta.get("HTTPStatusCode")),
+        message=str(error.get("Message") or getattr(original, "message", "") or exc),
+    )
+
+
+def _observe_gcp_failure(operation: str, exc: BaseException) -> "_Obs":
+    original = _unwrap(exc)
+    code = str(getattr(original, "reason", "") or "")
+    metadata: Dict[str, str] = {}
+    # google.api_core errors expose ErrorInfo entries via `.details` / `.errors`.
+    for detail in list(getattr(original, "details", []) or []) + list(getattr(original, "errors", []) or []):
+        reason = getattr(detail, "reason", None)
+        if not reason and isinstance(detail, dict):
+            reason = detail.get("reason")
+            metadata.update({k: str(v) for k, v in (detail.get("metadata") or {}).items()})
+        if reason:
+            code = str(reason)
+    body_error = _json_body(original).get("error", {})
+    if not code:
+        code = str(body_error.get("status") or "")
+        for detail in body_error.get("details", []) or []:
+            if isinstance(detail, dict) and detail.get("reason"):
+                code = str(detail["reason"])
+                metadata.update({k: str(v) for k, v in (detail.get("metadata") or {}).items()})
+    http_status = _int_or_none(
+        getattr(getattr(original, "response", None), "status_code", None)
+        or getattr(original, "code", None)
+        or body_error.get("code")
+    )
+    return _Obs(
+        provider="gcp",
+        operation=operation,
+        provider_code=code,
+        http_status=http_status,
+        message=str(getattr(original, "message", "") or body_error.get("message") or original or exc),
+        metadata=metadata,
+    )
+
+
+def _observe_azure_failure(operation: str, exc: BaseException) -> "_Obs":
+    original = _unwrap(exc)
+    code = ""
+    error_obj = getattr(original, "error", None)
+    if error_obj is not None:
+        code = str(getattr(error_obj, "code", "") or "")
+    body_error = _json_body(original).get("error", {})
+    if not code:
+        code = str(body_error.get("code") or "")
+    http_status = _int_or_none(
+        getattr(original, "status_code", None)
+        or getattr(original, "code", None) if isinstance(getattr(original, "code", None), int) else None
+    )
+    message = str(
+        getattr(original, "message", "") or body_error.get("message") or original or exc
+    )
+    return _Obs(provider="azure", operation=operation, provider_code=code, http_status=http_status, message=message)
+
+
+_FAILURE_OBSERVERS = {
+    "aws": _observe_aws_failure,
+    "gcp": _observe_gcp_failure,
+    "azure": _observe_azure_failure,
+}
+
+
+def classify_cloud_failure(cloud: str, operation: str, exc: BaseException) -> str:
+    """The class (a `FailureClass` string value) for one failed exchange or read.
+
+    `validate_*_grant` calls this at each failure site; the per-cloud branch here is
+    *observation building*, not classification — the single classifier in
+    `connector_failures` does the mapping, from the per-cloud tables registered above.
+    A missing optional SDK never reaches here: the validators re-raise `ImportError`
+    structurally so it becomes `check_failed`, not a connector class (ADR 0081 §2)."""
+    observer = _FAILURE_OBSERVERS.get(cloud)
+    if observer is None:
+        return _FC.UNCLASSIFIED.value
+    return _failures.classify(observer(operation, exc)).value
+
+
+def gcp_service_disabled_remediation(
+    operation: str, message: str, project: str, feature_scopes=()
+) -> str:
+    """The exact `gcloud services enable …` line for a `service_disabled` GCP failure.
+
+    For an `exchange` failure the API is always `iamcredentials.googleapis.com` — it
+    belongs to the federation *mechanism*, not to any feature scope, so no scope-derived
+    list would ever imply it (GCP field report §4.1, `tasks/02` Step 4). For a read
+    failure the disabled service is named in the provider's own text; failing that, it is
+    the API the failing scope reads from.
+    """
+    import re as _re
+
+    if operation == "exchange":
+        apis = list(GCP_ALWAYS_REQUIRED_APIS)
+    else:
+        named = _re.findall(r"([a-z0-9][a-z0-9.-]*\.googleapis\.com)", message or "")
+        if named:
+            apis = sorted(set(named))
+        else:
+            scope = operation.split(":", 1)[-1]
+            apis = list(GCP_SCOPE_APIS.get(scope, ())) or list(GCP_ALWAYS_REQUIRED_APIS)
+    proj = (project or "").strip() or GCP_PROJECT_PLACEHOLDER
+    return " && ".join(f'gcloud services enable {api} --project="{proj}"' for api in apis)
+
+
+def _int_or_none(value):
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
 # --- The connect-time validator (VD5) ---------------------------------------------------
 #
 # Connect-time and first-use-per-run ONLY. There is deliberately no scheduled sweep, no
@@ -896,12 +1207,25 @@ def validate_aws_grant(
         "checks": [],
         "warnings": [],
         "last_error": None,
+        # The one top-level connector failure class (ADR 0081 §3). `None` on a clean
+        # `active` outcome; a class string otherwise. Filled by `_finalize`.
+        "failure_class": None,
     }
 
-    def _check(name: str, ok, detail: str, checked: bool = True):
-        result["checks"].append(
-            {"check": name, "ok": ok, "checked": checked, "detail": detail}
+    def _check(name: str, ok, detail: str, checked: bool = True, *, failure_class=None, remediation=None):
+        entry = {"check": name, "ok": ok, "checked": checked, "detail": detail}
+        if failure_class:
+            entry["failure_class"] = failure_class
+        if remediation:
+            entry["remediation"] = remediation
+        result["checks"].append(entry)
+
+    def _finalize() -> dict:
+        over = bool(result.pop("_over_privileged", False)) or bool(result.get("write_capable_roles"))
+        result["failure_class"] = _failures.outcome_failure_class(
+            result["checks"], over_privileged=over, active=(result["status"] == "active")
         )
+        return result
 
     # (a) the exchange
     exchange = exchange or (
@@ -913,22 +1237,29 @@ def validate_aws_grant(
     )
     try:
         credential = exchange()
+    except ImportError:
+        # A missing optional SDK is raised inside OUR process, before any exchange with
+        # the customer's cloud was attempted — the platform could not run the check, not
+        # the customer's configuration failing it. Let it propagate to `check_failed`
+        # (ADR 0081 §2, spec Review Note 4): the discriminator is structural (where the
+        # exception originates), never a string match on its message.
+        raise
     except Exception as exc:  # noqa: BLE001 — one legible failure, whatever the SDK raised
         result["last_error"] = f"exchange: {exc}"
-        _check("exchange", False, str(exc))
-        return result
+        _check("exchange", False, str(exc), failure_class=classify_cloud_failure("aws", "exchange", exc))
+        return _finalize()
     if credential is None:
         result["last_error"] = "exchange: no credential was returned for this grant"
-        _check("exchange", False, "no credential was returned")
-        return result
+        _check("exchange", False, "no credential was returned", failure_class=_FC.PLATFORM_ERROR.value)
+        return _finalize()
     remaining = credential.seconds_remaining
     if remaining <= 0 or remaining > AWS_SESSION_DURATION_SECONDS + 60:
         result["last_error"] = (
             f"exchange: the assumed-role credential expires in {int(remaining)}s, which is "
             "outside the one-hour bound a federated read credential must respect"
         )
-        _check("exchange", False, result["last_error"])
-        return result
+        _check("exchange", False, result["last_error"], failure_class=_FC.PLATFORM_ERROR.value)
+        return _finalize()
     _check("exchange", True, f"assumed the role; credential expires in {int(remaining)}s")
 
     factory = client_factory or _default_aws_client_factory
@@ -943,12 +1274,21 @@ def validate_aws_grant(
             continue
         try:
             _check(f"read:{scope}", True, probe(_clients, region))
+        except ImportError:
+            raise
         except Exception as exc:  # noqa: BLE001
             result["last_error"] = f"read:{scope}: {exc}"
-            _check(f"read:{scope}", False, str(exc))
-            return result
+            _check(
+                f"read:{scope}", False, str(exc),
+                failure_class=classify_cloud_failure("aws", f"read:{scope}", exc),
+            )
+            return _finalize()
 
     role_arn = (grant.get("aws_role_arn") or "").strip()
+    # Parsed straight out of the ARN the customer pasted back — NEVER reconstructed from
+    # `AWS_ROLE_NAME_BASE` or the grant's `external_id`. A grant deployed before ADR 0084's
+    # per-grant suffix carries the bare `VyomGridFederatedReadRole`, and it must keep
+    # validating exactly as it did (ADR 0084 §1 *Consequences*, VD9, spec Review Note 7).
     role_name = role_arn.rsplit("/", 1)[-1] if role_arn else ""
 
     # (c) the trust policy is bound to THIS grant, not a wildcard
@@ -1012,6 +1352,7 @@ def validate_aws_grant(
             f"attached managed policies: {names or 'none'}",
         )
         if overbroad:
+            result["_over_privileged"] = True
             result["warnings"].append(
                 f"The IAM role carries {', '.join(overbroad)}, which grants data-plane "
                 "reads across every service in the account — far more than this platform "
@@ -1028,7 +1369,7 @@ def validate_aws_grant(
         )
 
     result["status"] = "active"
-    return result
+    return _finalize()
 
 
 def _as_list(value) -> list:
@@ -1398,12 +1739,34 @@ def validate_gcp_grant(
         "checks": [],
         "warnings": [],
         "last_error": None,
+        "failure_class": None,
     }
 
-    def _check(name: str, ok, detail: str, checked: bool = True):
-        result["checks"].append(
-            {"check": name, "ok": ok, "checked": checked, "detail": detail}
+    def _check(name: str, ok, detail: str, checked: bool = True, *, failure_class=None, remediation=None):
+        entry = {"check": name, "ok": ok, "checked": checked, "detail": detail}
+        if failure_class:
+            entry["failure_class"] = failure_class
+        if remediation:
+            entry["remediation"] = remediation
+        result["checks"].append(entry)
+
+    def _finalize() -> dict:
+        over = bool(result.pop("_over_privileged", False)) or bool(result.get("write_capable_roles"))
+        result["failure_class"] = _failures.outcome_failure_class(
+            result["checks"], over_privileged=over, active=(result["status"] == "active")
         )
+        return result
+
+    def _gcp_fail(operation: str, exc: BaseException) -> dict:
+        cls = classify_cloud_failure("gcp", operation, exc)
+        remediation = (
+            gcp_service_disabled_remediation(operation, str(exc), project, scopes)
+            if cls == _FC.SERVICE_DISABLED.value
+            else None
+        )
+        result["last_error"] = f"{operation}: {exc}"
+        _check(operation, False, str(exc), failure_class=cls, remediation=remediation)
+        return _finalize()
 
     # (a) the exchange
     exchange = exchange or (
@@ -1415,22 +1778,25 @@ def validate_gcp_grant(
     )
     try:
         credential = exchange()
+    except ImportError:
+        # See validate_aws_grant's twin: a missing optional SDK is our failure, raised
+        # before any exchange with the customer's cloud, and must propagate to
+        # `check_failed` rather than be swallowed into `invalid` (ADR 0081 §2).
+        raise
     except Exception as exc:  # noqa: BLE001 — one legible failure, whatever the SDK raised
-        result["last_error"] = f"exchange: {exc}"
-        _check("exchange", False, str(exc))
-        return result
+        return _gcp_fail("exchange", exc)
     if credential is None:
         result["last_error"] = "exchange: no credential was returned for this grant"
-        _check("exchange", False, "no credential was returned")
-        return result
+        _check("exchange", False, "no credential was returned", failure_class=_FC.PLATFORM_ERROR.value)
+        return _finalize()
     remaining = credential.seconds_remaining
     if remaining <= 0 or remaining > GCP_TOKEN_LIFETIME_SECONDS + 60:
         result["last_error"] = (
             f"exchange: the impersonated credential expires in {int(remaining)}s, which is "
             "outside the one-hour bound a federated read credential must respect"
         )
-        _check("exchange", False, result["last_error"])
-        return result
+        _check("exchange", False, result["last_error"], failure_class=_FC.PLATFORM_ERROR.value)
+        return _finalize()
     _check(
         "exchange",
         True,
@@ -1443,8 +1809,8 @@ def validate_gcp_grant(
             "read: the grant names no project — neither the service-account email nor the "
             "Workload Identity provider resource name carries one. Re-paste both values."
         )
-        _check("read", False, result["last_error"])
-        return result
+        _check("read", False, result["last_error"], failure_class=_FC.INPUT_INVALID.value)
+        return _finalize()
 
     # (b) one representative read per granted scope
     probe = probe or (lambda scope, cred, proj: _GCP_PROBES[scope](cred, proj))
@@ -1453,10 +1819,10 @@ def validate_gcp_grant(
             continue
         try:
             _check(f"read:{scope}", True, probe(scope, credential, project))
+        except ImportError:
+            raise
         except Exception as exc:  # noqa: BLE001
-            result["last_error"] = f"read:{scope}: {exc}"
-            _check(f"read:{scope}", False, str(exc))
-            return result
+            return _gcp_fail(f"read:{scope}", exc)
 
     # (c) the provider trusts THIS grant, not a wildcard
     audience = (grant.get("audience") or "").strip()
@@ -1506,6 +1872,7 @@ def validate_gcp_grant(
         overbroad = [r for r in roles if r in GCP_OVERBROAD_ROLES]
         _check("least_privilege", not overbroad, f"roles held: {list(roles) or 'none'}")
         if overbroad:
+            result["_over_privileged"] = True
             result["warnings"].append(
                 f"The service account carries {', '.join(overbroad)}, which grants "
                 "data-plane reads across every service in the project — far more than this "
@@ -1524,7 +1891,7 @@ def validate_gcp_grant(
         )
 
     result["status"] = "active"
-    return result
+    return _finalize()
 
 
 # --- The Azure consent artifact (VD2, ADR 0080) -----------------------------------------
@@ -1815,12 +2182,23 @@ def validate_azure_grant(
         "checks": [],
         "warnings": [],
         "last_error": None,
+        "failure_class": None,
     }
 
-    def _check(name: str, ok, detail: str, checked: bool = True):
-        result["checks"].append(
-            {"check": name, "ok": ok, "checked": checked, "detail": detail}
+    def _check(name: str, ok, detail: str, checked: bool = True, *, failure_class=None, remediation=None):
+        entry = {"check": name, "ok": ok, "checked": checked, "detail": detail}
+        if failure_class:
+            entry["failure_class"] = failure_class
+        if remediation:
+            entry["remediation"] = remediation
+        result["checks"].append(entry)
+
+    def _finalize() -> dict:
+        over = bool(result.pop("_over_privileged", False)) or bool(result.get("write_capable_roles"))
+        result["failure_class"] = _failures.outcome_failure_class(
+            result["checks"], over_privileged=over, active=(result["status"] == "active")
         )
+        return result
 
     # (a) the exchange
     exchange = exchange or (
@@ -1832,10 +2210,15 @@ def validate_azure_grant(
     )
     try:
         credential = exchange()
+    except ImportError:
+        # See validate_aws_grant's twin: a missing optional SDK is our failure, raised
+        # before any exchange with the customer's cloud, and must propagate to
+        # `check_failed` rather than be swallowed into `invalid` (ADR 0081 §2).
+        raise
     except Exception as exc:  # noqa: BLE001 — one legible failure, whatever the SDK raised
         result["last_error"] = f"exchange: {exc}"
-        _check("exchange", False, str(exc))
-        return result
+        _check("exchange", False, str(exc), failure_class=classify_cloud_failure("azure", "exchange", exc))
+        return _finalize()
     if credential is None:
         # The one `None` that IS a validation failure. `resolve_cloud_credential` returning
         # `None` at run time is supported and silent (ADR 0080 §4); a validate that cannot
@@ -1846,16 +2229,16 @@ def validate_azure_grant(
             f"{AZURE_GRANT_UAMI_CLIENT_ID_ENV} and {AZURE_GRANT_APP_CLIENT_ID_ENV} must be "
             "set (ADR 0080 §4)."
         )
-        _check("exchange", False, result["last_error"])
-        return result
+        _check("exchange", False, result["last_error"], failure_class=_FC.PLATFORM_ERROR.value)
+        return _finalize()
     remaining = credential.seconds_remaining
     if remaining <= 0 or remaining > AZURE_TOKEN_LIFETIME_SECONDS + 300:
         result["last_error"] = (
             f"exchange: the app-only token expires in {int(remaining)}s, which is outside "
             "the one-hour bound a federated read credential must respect"
         )
-        _check("exchange", False, result["last_error"])
-        return result
+        _check("exchange", False, result["last_error"], failure_class=_FC.PLATFORM_ERROR.value)
+        return _finalize()
     _check(
         "exchange",
         True,
@@ -1870,10 +2253,15 @@ def validate_azure_grant(
             continue
         try:
             _check(f"read:{scope}", True, probe(scope, credential, grant))
+        except ImportError:
+            raise
         except Exception as exc:  # noqa: BLE001
             result["last_error"] = f"read:{scope}: {exc}"
-            _check(f"read:{scope}", False, str(exc))
-            return result
+            _check(
+                f"read:{scope}", False, str(exc),
+                failure_class=classify_cloud_failure("azure", f"read:{scope}", exc),
+            )
+            return _finalize()
 
     # (c) + (d) what the principal actually holds, and where
     granted_scope = azure_grant_scope(grant)
@@ -1892,7 +2280,7 @@ def validate_azure_grant(
         _check("scoped_to_resource_group", None, reason, checked=False)
         _check("least_privilege", None, reason, checked=False)
         result["status"] = "active"
-        return result
+        return _finalize()
 
     # (c) scope, which on Azure is the least-privilege control
     too_wide = [
@@ -1904,6 +2292,7 @@ def validate_azure_grant(
         f"assignments: {[(a.get('role') or '?', a.get('scope') or '?') for a in assignments] or 'none'}",
     )
     if too_wide:
+        result["_over_privileged"] = True
         result["warnings"].append(
             "This platform's principal holds "
             + ", ".join(
@@ -1938,4 +2327,4 @@ def validate_azure_grant(
         )
 
     result["status"] = "active"
-    return result
+    return _finalize()
