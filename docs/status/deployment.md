@@ -5,11 +5,11 @@
 
 ### Entry index — newest first
 
-46 entries, 1816 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+46 entries, 1826 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-04 | [Maintenance: three oversized surfaces split into packages/folders (ADR 0088)](#2026-09-04-maintenance-three-oversized-surfaces-split-into-packagesfolders-adr-0088) | 1787–1875 |
+| 2026-09-04 | [Maintenance: three oversized surfaces split into packages/folders (ADR 0088)](#2026-09-04-maintenance-three-oversized-surfaces-split-into-packagesfolders-adr-0088) | 1787–1885 |
 | 2026-09-03 | [(later still) — session prompts written for the rest of the R13→R14→R15 chain](#2026-09-03-later-still-session-prompts-written-for-the-rest-of-the-r13r14r15-chain) | 1766–1786 |
 | 2026-09-03 | [(later still) — Q5 closed: GCP paste-back is one field, client-parsed](#2026-09-03-later-still-q5-closed-gcp-paste-back-is-one-field-client-parsed) | 1737–1765 |
 | 2026-09-03 | [(later same day) — Q4 and Q8 closed, no task files touched](#2026-09-03-later-same-day-q4-and-q8-closed-no-task-files-touched) | 1702–1736 |
@@ -1868,6 +1868,16 @@ content, long or short, while `mode="sections"` resolves the same project name f
 re-register *through the MCP tool*, so no workaround was attempted. **The ADR digest is empty until
 that tool is fixed**; `docs/decisions/` and the generated index in `architecture/09` are unaffected
 and remain the real source.
+
+**One unreproduced intermittent failure, recorded rather than dismissed.** On the fourth of four
+full-suite runs, `test_cloud_grants.py::test_gcp_validate_marks_a_failing_read_invalid_and_names_the_scope[observability_read]`
+failed once (523 passed / 1 failed). It passes in isolation, passes with its whole file (30 passed),
+and passed on the three other full runs including the one immediately after. `test_cloud_grants.py`
+was **not modified by this session**, and the suite has no `pytest-randomly` and no `xdist`, so test
+order is deterministic — which makes an ordering explanation unlikely and leaves the cause unknown.
+The most likely suspect for whoever picks it up is the module-level mutable `ORG_FOR_SUB` list
+(`test_cloud_grants.py:693`), which three GCP tests reassign and the audience-condition builder reads.
+Not investigated further because it would not reproduce.
 
 **Where the next session starts:** the graph and map are current, so no refresh is needed. The next
 split by value is **`api.py`** per finding (1) — it now looks like a normal `/tech-change` rather than
