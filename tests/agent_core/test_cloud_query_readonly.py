@@ -22,12 +22,16 @@ _INTEGRATIONS = Path(cloud_query.__file__).parent
 # unit R12 (spec phase-b/30 VD8): the federated credential seam joins the FILE LIST, never
 # by loosening the pattern. `AssumeRoleWithWebIdentity` mints a token and reads nothing, and
 # it is not a `verb_` method name, so the existing regex covers this module as written.
-_CLOUD_CREDENTIALS = _INTEGRATIONS.parent / "cloud_credentials.py"
+# `cloud_credentials` was one file and is now a package, so the seam joins the list as a
+# *glob* — every module in it, including any per-cloud module added later, is covered
+# without anyone having to remember to add a row here.
+_CLOUD_CREDENTIALS = sorted((_INTEGRATIONS.parent / "cloud_credentials").glob("*.py"))
+assert _CLOUD_CREDENTIALS, "cloud_credentials package not found — the grep list would be silently empty"
 _QUERY_MODULES = [
     _INTEGRATIONS / "azure_resource_query.py",
     _INTEGRATIONS / "aws_resource_query.py",
     _INTEGRATIONS / "gcp_resource_query.py",
-    _CLOUD_CREDENTIALS,
+    *_CLOUD_CREDENTIALS,
 ]
 
 # unit R7 (phase-b/22 tasks/02): the whole cloud_ops package must also be read-only /
@@ -115,8 +119,8 @@ _TRACK_C_SURFACE = (
         _INTEGRATIONS / "gcp_resource_query.py",
     ]
     + sorted(_INTEGRATIONS.glob("pipeline_query*.py"))
+    + _CLOUD_CREDENTIALS
     + [
-        _CLOUD_CREDENTIALS,
         _AGENT_CORE / "agents" / "infrastructure.py",
         _AGENT_CORE / "agents" / "devops.py",
         _AGENT_CORE / "agents" / "sre.py",

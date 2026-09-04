@@ -1427,7 +1427,10 @@ def test_default_infra_probe_hands_arm_the_inner_token_credential(monkeypatch):
         seen["path"] = path
         return {"value": [{"name": "one"}]}
 
-    monkeypatch.setattr(cloud_credentials, "_azure_arm_get", _fake_arm_get)
+    # Patch the module that *owns* the function, not the package: `_azure_probe_infra_read`
+    # resolves `_azure_arm_get` in `cloud_credentials.azure`'s namespace, so a re-export on
+    # the package `__init__` is not the name it looks up.
+    monkeypatch.setattr(cloud_credentials.azure, "_azure_arm_get", _fake_arm_get)
     detail = cloud_credentials._AZURE_PROBES["infra_read"](_wrapped(inner), _azure_grant())
 
     assert seen["credential"] is inner, "the wrapper must be unwrapped before the ARM call"
