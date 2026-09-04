@@ -49,7 +49,7 @@ Plus two system-level building blocks that are **in scope now**, not deferred:
 
 - **Dashboard** (`agent_monitoring/frontend/`) — the primary decision surface (run history,
   approval inbox, pipeline-stage view).
-- **Approval / HITL layer** (`agent_monitoring/api.py`, `agent_monitoring/db.py`) — persists every
+- **Approval / HITL layer** (`agent_monitoring/api/`, `agent_monitoring/db.py`) — persists every
   decision point, gates apply/merge on human approval.
 
 **Explicitly out of scope** for this architecture (deferred to the long-term vision — see
@@ -79,8 +79,8 @@ system's point of view.
 | I12 | **Slack** | Push nudge when an approval is created | HTTPS Incoming Webhook | out | `SLACK_WEBHOOK_URL` | `agent_core/integrations/slack.py` | ✅ (webhook only, no bot/OAuth) |
 | I13 | **Managed secret stores** | Fallback credential resolution when env vars are absent | Vendor SDK | out (pull) | Ambient cloud identity / `VAULT_TOKEN` | `agent_core/secrets.py` | ✅ |
 | I14 | **Docker daemon** | Real isolation for `--test-command` runs | local socket | out | host Docker access | `agent_core/sandbox.py` | ✅ (opt-in) |
-| I15 | **Browser (the personas)** | The dashboard — primary decision surface | HTTP on `127.0.0.1` (local) or HTTPS (hosted) | **in** | OIDC session cookie or bearer PAT, required on every `/api/*` route — `agent_monitoring/auth.py` (no no-login mode since phase-b/12) | `agent_monitoring/api.py` | ✅ boundary built; `app.vyomgrid.com` on Auth0 since 2026-08-29 |
-| I16 | **OIDC identity provider** | Authorization-code + PKCE sign-in, `hosted` mode only | HTTPS/OIDC (`authlib`) | out | Client id + secret (secret via `agent_core/secrets.py::SecretResolver`) | `agent_monitoring/api.py::create_app` (OAuth client), `agent_monitoring/auth.py` (config/session) | ✅ generic OIDC (D1); verified against a Dex container |
+| I15 | **Browser (the personas)** | The dashboard — primary decision surface | HTTP on `127.0.0.1` (local) or HTTPS (hosted) | **in** | OIDC session cookie or bearer PAT, required on every `/api/*` route — `agent_monitoring/auth.py` (no no-login mode since phase-b/12) | `agent_monitoring/api/` | ✅ boundary built; `app.vyomgrid.com` on Auth0 since 2026-08-29 |
+| I16 | **OIDC identity provider** | Authorization-code + PKCE sign-in, `hosted` mode only | HTTPS/OIDC (`authlib`) | out | Client id + secret (secret via `agent_core/secrets.py::SecretResolver`) | `agent_monitoring/api/_app.py::create_app` (OAuth client), `agent_monitoring/auth.py` (config/session) | ✅ generic OIDC (D1); verified against a Dex container |
 
 ### Interfaces deliberately absent
 

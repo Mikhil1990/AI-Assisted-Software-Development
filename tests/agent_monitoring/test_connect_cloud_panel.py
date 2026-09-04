@@ -40,7 +40,9 @@ from agent_monitoring import api
 
 from .test_cloud_grants import _app, _h, _mint_pat
 
-_SRC = Path(api.__file__).parent / "frontend" / "src"
+# `api` is a package since the ADR 0088 split (agent_monitoring/api/__init__.py), so the
+# frontend tree is one level further up than when api was a single module.
+_SRC = Path(api.__file__).resolve().parent.parent / "frontend" / "src"
 _CONNECT = sorted((_SRC / "components" / "ConnectCloud").glob("*.ts*"))
 _TYPES = _SRC / "types.ts"
 _API_TS = _SRC / "api.ts"

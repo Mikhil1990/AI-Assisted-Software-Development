@@ -1,6 +1,6 @@
 {
   "version": "1",
-  "generated_at": "2026-09-04T09:50:12.853517+00:00",
+  "generated_at": "2026-09-04T11:06:13.794247+00:00",
   "root": ".",
   "source": "codebase-memory-mcp:home-mikhil-shetty-Desktop-Files-sldcBuildingSoftware-AI-Assisted-Software-Development",
   "limitations": [
@@ -748,7 +748,25 @@
       "imports": []
     },
     {
-      "path": "agent_monitoring/api.py",
+      "path": "agent_monitoring/api",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_monitoring/api/__init__.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_monitoring/api/_app.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_monitoring/api/_helpers.py",
       "kind": "code",
       "exports": [],
       "imports": []
@@ -3976,6 +3994,12 @@
       "imports": []
     },
     {
+      "path": "docs/decisions/0089-the-t3-escalation-git-gh-side-effects-are-an-injectable-publisher-off-by-default.md",
+      "kind": "file",
+      "exports": [],
+      "imports": []
+    },
+    {
       "path": "docs/diagrams/00-implemented-execution-detailed.mmd",
       "kind": "file",
       "exports": [],
@@ -6289,7 +6313,12 @@
     },
     {
       "from": "agent_core/cli.py",
-      "to": "agent_monitoring/api.py",
+      "to": "agent_monitoring/api/_app.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli.py",
+      "to": "agent_monitoring/api/_helpers.py",
       "type": "calls"
     },
     {
@@ -9468,307 +9497,497 @@
       "type": "usage"
     },
     {
-      "from": "agent_monitoring/api.py",
-      "to": "agent_core/agents/code_correction.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_monitoring/api.py",
-      "to": "agent_core/agents/registry.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_monitoring/api.py",
-      "to": "agent_core/agents/session_digest.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_monitoring/api.py",
-      "to": "agent_core/cloud_credentials/aws.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_monitoring/api.py",
-      "to": "agent_core/cloud_credentials/azure.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_monitoring/api.py",
-      "to": "agent_core/cloud_credentials/gcp.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_monitoring/api.py",
-      "to": "agent_core/cloud_credentials/types.py",
-      "type": "usage"
-    },
-    {
-      "from": "agent_monitoring/api.py",
-      "to": "agent_core/cloud_issuer.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_monitoring/api.py",
-      "to": "agent_core/cloud_ops/verify.py",
-      "type": "usage"
-    },
-    {
-      "from": "agent_monitoring/api.py",
-      "to": "agent_core/connector_escalation.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_monitoring/api.py",
-      "to": "agent_core/connector_failures.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_monitoring/api.py",
-      "to": "agent_core/connector_remediation.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_monitoring/api.py",
-      "to": "agent_core/context/codebase_map.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_monitoring/api.py",
-      "to": "agent_core/context/codebase_map_project.py",
-      "type": "usage"
-    },
-    {
-      "from": "agent_monitoring/api.py",
-      "to": "agent_core/context/context_bus.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_monitoring/api.py",
-      "to": "agent_core/context/docs_bridge.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_monitoring/api.py",
-      "to": "agent_core/git_redaction.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_monitoring/api.py",
-      "to": "agent_core/integrations/github_pr.py",
-      "type": "usage"
-    },
-    {
-      "from": "agent_monitoring/api.py",
-      "to": "agent_core/integrations/pipeline_query.py",
-      "type": "usage"
-    },
-    {
-      "from": "agent_monitoring/api.py",
-      "to": "agent_core/knowledge/connector_remediation_kb.json",
-      "type": "calls"
-    },
-    {
-      "from": "agent_monitoring/api.py",
-      "to": "agent_core/models/tenant.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_monitoring/api.py",
-      "to": "agent_core/ontology/loader.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_monitoring/api.py",
-      "to": "agent_core/ontology/product_ontology.v1.json",
-      "type": "usage"
-    },
-    {
-      "from": "agent_monitoring/api.py",
-      "to": "agent_core/orchestrator.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_monitoring/api.py",
-      "to": "agent_core/scheduler.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_monitoring/api.py",
-      "to": "agent_core/tenant_registry.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_monitoring/api.py",
-      "to": "agent_monitoring",
+      "from": "agent_monitoring/api/__init__.py",
+      "to": "agent_monitoring/api",
       "type": "imports"
     },
     {
-      "from": "agent_monitoring/api.py",
-      "to": "agent_monitoring/auth.py",
-      "type": "calls"
+      "from": "agent_monitoring/api/__init__.py",
+      "to": "agent_monitoring/api/_app.py",
+      "type": "imports"
     },
     {
-      "from": "agent_monitoring/api.py",
-      "to": "agent_monitoring/db_sqlite.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_monitoring/api.py",
-      "to": "agent_monitoring/frontend/src/api.ts",
-      "type": "usage"
-    },
-    {
-      "from": "agent_monitoring/api.py",
-      "to": "agent_monitoring/frontend/src/components/CommandPalette.tsx",
-      "type": "usage"
-    },
-    {
-      "from": "agent_monitoring/api.py",
-      "to": "agent_monitoring/history.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_monitoring/api.py",
-      "to": "agent_monitoring/migrations/env.py",
-      "type": "usage"
-    },
-    {
-      "from": "agent_monitoring/api.py",
-      "to": "agent_monitoring/notifications.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_monitoring/api.py",
-      "to": "agent_monitoring/staleness.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_monitoring/api.py",
-      "to": "agent_monitoring/telemetry.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_monitoring/api.py",
-      "to": "alembic.ini",
-      "type": "usage"
-    },
-    {
-      "from": "agent_monitoring/api.py",
-      "to": "cloud_deployment/webhook-bundle.json",
-      "type": "calls"
-    },
-    {
-      "from": "agent_monitoring/api.py",
-      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
-      "type": "calls"
-    },
-    {
-      "from": "agent_monitoring/api.py",
-      "to": "codeBaseKnowledgeGraph/src/extension.ts",
-      "type": "usage"
-    },
-    {
-      "from": "agent_monitoring/api.py",
-      "to": "codeBaseKnowledgeGraph/src/ui/impactPanel.ts",
-      "type": "calls"
-    },
-    {
-      "from": "agent_monitoring/api.py",
-      "to": "codeBaseKnowledgeGraph/src/ui/sessionSidebar.ts",
-      "type": "usage"
-    },
-    {
-      "from": "agent_monitoring/api.py",
-      "to": "codebase-map.json",
-      "type": "usage"
-    },
-    {
-      "from": "agent_monitoring/api.py",
-      "to": "config/config.example.json",
-      "type": "usage"
-    },
-    {
-      "from": "agent_monitoring/api.py",
-      "to": "config/tenants.example.json",
-      "type": "usage"
-    },
-    {
-      "from": "agent_monitoring/api.py",
-      "to": "github_action/action.yml",
-      "type": "usage"
-    },
-    {
-      "from": "agent_monitoring/api.py",
-      "to": "pyproject.toml",
-      "type": "usage"
-    },
-    {
-      "from": "agent_monitoring/api.py",
-      "to": "scripts/spec_status_rollup.py",
-      "type": "usage"
-    },
-    {
-      "from": "agent_monitoring/api.py",
-      "to": "templates/run_check.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_monitoring/api.py",
-      "to": "tests/agent_core/test_code_correction_ticket_linkage.py",
-      "type": "usage"
-    },
-    {
-      "from": "agent_monitoring/api.py",
-      "to": "tests/agent_core/test_git_credentials.py",
-      "type": "usage"
-    },
-    {
-      "from": "agent_monitoring/api.py",
-      "to": "tests/agent_core/test_integrations_connectors.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_monitoring/api.py",
-      "to": "tests/agent_core/test_onboard_repo_hosted_sandbox.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_monitoring/api.py",
-      "to": "tests/agent_monitoring/conftest.py",
-      "type": "usage"
-    },
-    {
-      "from": "agent_monitoring/api.py",
-      "to": "tests/agent_monitoring/test_db.py",
-      "type": "usage"
-    },
-    {
-      "from": "agent_monitoring/api.py",
+      "from": "agent_monitoring/api/__init__.py",
       "to": "tests/agent_monitoring/test_org_runtime_config.py",
       "type": "usage"
     },
     {
-      "from": "agent_monitoring/api.py",
-      "to": "tests/fixtures/observability/aws/sample_query_result.json",
+      "from": "agent_monitoring/api/_app.py",
+      "to": "agent_core/agents/registry.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_monitoring/api/_app.py",
+      "to": "agent_core/cloud_credentials/aws.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_monitoring/api/_app.py",
+      "to": "agent_core/cloud_credentials/azure.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_monitoring/api/_app.py",
+      "to": "agent_core/cloud_credentials/gcp.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_monitoring/api/_app.py",
+      "to": "agent_core/cloud_credentials/types.py",
       "type": "usage"
     },
     {
-      "from": "agent_monitoring/api.py",
+      "from": "agent_monitoring/api/_app.py",
+      "to": "agent_core/cloud_issuer.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_monitoring/api/_app.py",
+      "to": "agent_core/connector_failures.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_monitoring/api/_app.py",
+      "to": "agent_core/connector_remediation.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_monitoring/api/_app.py",
+      "to": "agent_core/context/codebase_map_project.py",
+      "type": "usage"
+    },
+    {
+      "from": "agent_monitoring/api/_app.py",
+      "to": "agent_core/context/docs_bridge.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_monitoring/api/_app.py",
+      "to": "agent_core/git_redaction.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_monitoring/api/_app.py",
+      "to": "agent_core/integrations/pipeline_query.py",
+      "type": "usage"
+    },
+    {
+      "from": "agent_monitoring/api/_app.py",
+      "to": "agent_core/ontology/loader.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_monitoring/api/_app.py",
+      "to": "agent_core/ontology/product_ontology.v1.json",
+      "type": "usage"
+    },
+    {
+      "from": "agent_monitoring/api/_app.py",
+      "to": "agent_core/orchestrator.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_monitoring/api/_app.py",
+      "to": "agent_core/scheduler.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_monitoring/api/_app.py",
+      "to": "agent_core/secrets.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_monitoring/api/_app.py",
+      "to": "agent_core/tenant_registry.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_monitoring/api/_app.py",
+      "to": "agent_monitoring/api",
+      "type": "imports"
+    },
+    {
+      "from": "agent_monitoring/api/_app.py",
+      "to": "agent_monitoring/api/_helpers.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_monitoring/api/_app.py",
+      "to": "agent_monitoring/auth.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_monitoring/api/_app.py",
+      "to": "agent_monitoring/db_sqlite.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_monitoring/api/_app.py",
+      "to": "agent_monitoring/frontend/src/api.ts",
+      "type": "usage"
+    },
+    {
+      "from": "agent_monitoring/api/_app.py",
+      "to": "agent_monitoring/frontend/src/components/CommandPalette.tsx",
+      "type": "usage"
+    },
+    {
+      "from": "agent_monitoring/api/_app.py",
+      "to": "agent_monitoring/history.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_monitoring/api/_app.py",
+      "to": "agent_monitoring/staleness.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_monitoring/api/_app.py",
+      "to": "agent_monitoring/telemetry.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_monitoring/api/_app.py",
+      "to": "alembic.ini",
+      "type": "usage"
+    },
+    {
+      "from": "agent_monitoring/api/_app.py",
+      "to": "cloud_deployment/webhook-bundle.json",
+      "type": "usage"
+    },
+    {
+      "from": "agent_monitoring/api/_app.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "calls"
+    },
+    {
+      "from": "agent_monitoring/api/_app.py",
+      "to": "codeBaseKnowledgeGraph/src/extension.ts",
+      "type": "usage"
+    },
+    {
+      "from": "agent_monitoring/api/_app.py",
+      "to": "codeBaseKnowledgeGraph/src/ui/impactPanel.ts",
+      "type": "calls"
+    },
+    {
+      "from": "agent_monitoring/api/_app.py",
+      "to": "codeBaseKnowledgeGraph/src/ui/sessionSidebar.ts",
+      "type": "usage"
+    },
+    {
+      "from": "agent_monitoring/api/_app.py",
+      "to": "codebase-map.json",
+      "type": "usage"
+    },
+    {
+      "from": "agent_monitoring/api/_app.py",
+      "to": "config/config.example.json",
+      "type": "usage"
+    },
+    {
+      "from": "agent_monitoring/api/_app.py",
+      "to": "config/tenants.example.json",
+      "type": "usage"
+    },
+    {
+      "from": "agent_monitoring/api/_app.py",
+      "to": "github_action/action.yml",
+      "type": "usage"
+    },
+    {
+      "from": "agent_monitoring/api/_app.py",
+      "to": "pyproject.toml",
+      "type": "usage"
+    },
+    {
+      "from": "agent_monitoring/api/_app.py",
+      "to": "scripts/spec_status_rollup.py",
+      "type": "usage"
+    },
+    {
+      "from": "agent_monitoring/api/_app.py",
+      "to": "tests/agent_core/test_code_correction_ticket_linkage.py",
+      "type": "usage"
+    },
+    {
+      "from": "agent_monitoring/api/_app.py",
+      "to": "tests/agent_core/test_integrations_connectors.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_monitoring/api/_app.py",
+      "to": "tests/agent_core/test_onboard_repo_hosted_sandbox.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_monitoring/api/_app.py",
+      "to": "tests/agent_monitoring/test_db.py",
+      "type": "usage"
+    },
+    {
+      "from": "agent_monitoring/api/_app.py",
+      "to": "tests/agent_monitoring/test_org_runtime_config.py",
+      "type": "usage"
+    },
+    {
+      "from": "agent_monitoring/api/_app.py",
       "to": "tests/fixtures/observability/gcp/sample_query_result.json",
       "type": "usage"
     },
     {
-      "from": "agent_monitoring/api.py",
+      "from": "agent_monitoring/api/_app.py",
       "to": "tests/fixtures/observability/supabase/sample_query_result.json",
       "type": "usage"
     },
     {
-      "from": "agent_monitoring/api.py",
+      "from": "agent_monitoring/api/_app.py",
       "to": "vscode_extension/src/extension.ts",
       "type": "calls"
     },
     {
-      "from": "agent_monitoring/api.py",
+      "from": "agent_monitoring/api/_app.py",
+      "to": "website/infra/main.parameters.json",
+      "type": "usage"
+    },
+    {
+      "from": "agent_monitoring/api/_helpers.py",
+      "to": "agent_core/agents/code_correction.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_monitoring/api/_helpers.py",
+      "to": "agent_core/agents/session_digest.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_monitoring/api/_helpers.py",
+      "to": "agent_core/cloud_credentials/aws.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_monitoring/api/_helpers.py",
+      "to": "agent_core/cloud_credentials/azure.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_monitoring/api/_helpers.py",
+      "to": "agent_core/cloud_credentials/gcp.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_monitoring/api/_helpers.py",
+      "to": "agent_core/cloud_issuer.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_monitoring/api/_helpers.py",
+      "to": "agent_core/cloud_ops/verify.py",
+      "type": "usage"
+    },
+    {
+      "from": "agent_monitoring/api/_helpers.py",
+      "to": "agent_core/connector_escalation.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_monitoring/api/_helpers.py",
+      "to": "agent_core/connector_remediation.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_monitoring/api/_helpers.py",
+      "to": "agent_core/context/codebase_map.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_monitoring/api/_helpers.py",
+      "to": "agent_core/context/context_bus.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_monitoring/api/_helpers.py",
+      "to": "agent_core/context/docs_bridge.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_monitoring/api/_helpers.py",
+      "to": "agent_core/integrations/github_pr.py",
+      "type": "usage"
+    },
+    {
+      "from": "agent_monitoring/api/_helpers.py",
+      "to": "agent_core/knowledge/connector_remediation_kb.json",
+      "type": "calls"
+    },
+    {
+      "from": "agent_monitoring/api/_helpers.py",
+      "to": "agent_core/models/tenant.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_monitoring/api/_helpers.py",
+      "to": "agent_core/ontology/loader.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_monitoring/api/_helpers.py",
+      "to": "agent_core/orchestrator.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_monitoring/api/_helpers.py",
+      "to": "agent_core/secrets.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_monitoring/api/_helpers.py",
+      "to": "agent_monitoring",
+      "type": "imports"
+    },
+    {
+      "from": "agent_monitoring/api/_helpers.py",
+      "to": "agent_monitoring/api/_app.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_monitoring/api/_helpers.py",
+      "to": "agent_monitoring/auth.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_monitoring/api/_helpers.py",
+      "to": "agent_monitoring/db_sqlite.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_monitoring/api/_helpers.py",
+      "to": "agent_monitoring/frontend/src/api.ts",
+      "type": "usage"
+    },
+    {
+      "from": "agent_monitoring/api/_helpers.py",
+      "to": "agent_monitoring/history.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_monitoring/api/_helpers.py",
+      "to": "agent_monitoring/migrations/env.py",
+      "type": "usage"
+    },
+    {
+      "from": "agent_monitoring/api/_helpers.py",
+      "to": "agent_monitoring/notifications.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_monitoring/api/_helpers.py",
+      "to": "agent_monitoring/staleness.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_monitoring/api/_helpers.py",
+      "to": "alembic.ini",
+      "type": "usage"
+    },
+    {
+      "from": "agent_monitoring/api/_helpers.py",
+      "to": "cloud_deployment/webhook-bundle.json",
+      "type": "calls"
+    },
+    {
+      "from": "agent_monitoring/api/_helpers.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "imports"
+    },
+    {
+      "from": "agent_monitoring/api/_helpers.py",
+      "to": "codeBaseKnowledgeGraph/src/ui/sessionSidebar.ts",
+      "type": "usage"
+    },
+    {
+      "from": "agent_monitoring/api/_helpers.py",
+      "to": "codebase-map.json",
+      "type": "usage"
+    },
+    {
+      "from": "agent_monitoring/api/_helpers.py",
+      "to": "config/config.example.json",
+      "type": "usage"
+    },
+    {
+      "from": "agent_monitoring/api/_helpers.py",
+      "to": "config/tenants.example.json",
+      "type": "usage"
+    },
+    {
+      "from": "agent_monitoring/api/_helpers.py",
+      "to": "github_action/action.yml",
+      "type": "usage"
+    },
+    {
+      "from": "agent_monitoring/api/_helpers.py",
+      "to": "pyproject.toml",
+      "type": "usage"
+    },
+    {
+      "from": "agent_monitoring/api/_helpers.py",
+      "to": "scripts/spec_status_rollup.py",
+      "type": "usage"
+    },
+    {
+      "from": "agent_monitoring/api/_helpers.py",
+      "to": "templates/run_check.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_monitoring/api/_helpers.py",
+      "to": "tests/agent_core/test_code_correction_ticket_linkage.py",
+      "type": "usage"
+    },
+    {
+      "from": "agent_monitoring/api/_helpers.py",
+      "to": "tests/agent_core/test_git_credentials.py",
+      "type": "usage"
+    },
+    {
+      "from": "agent_monitoring/api/_helpers.py",
+      "to": "tests/agent_core/test_integrations_connectors.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_monitoring/api/_helpers.py",
+      "to": "tests/agent_core/test_onboard_repo_hosted_sandbox.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_monitoring/api/_helpers.py",
+      "to": "tests/agent_monitoring/conftest.py",
+      "type": "usage"
+    },
+    {
+      "from": "agent_monitoring/api/_helpers.py",
+      "to": "tests/agent_monitoring/test_db.py",
+      "type": "usage"
+    },
+    {
+      "from": "agent_monitoring/api/_helpers.py",
+      "to": "tests/fixtures/observability/aws/sample_query_result.json",
+      "type": "usage"
+    },
+    {
+      "from": "agent_monitoring/api/_helpers.py",
+      "to": "tests/fixtures/observability/gcp/sample_query_result.json",
+      "type": "usage"
+    },
+    {
+      "from": "agent_monitoring/api/_helpers.py",
+      "to": "tests/fixtures/observability/supabase/sample_query_result.json",
+      "type": "usage"
+    },
+    {
+      "from": "agent_monitoring/api/_helpers.py",
       "to": "website/infra/main.parameters.json",
       "type": "usage"
     },
@@ -9779,7 +9998,7 @@
     },
     {
       "from": "agent_monitoring/auth.py",
-      "to": "agent_monitoring/api.py",
+      "to": "agent_monitoring/api/_helpers.py",
       "type": "calls"
     },
     {
@@ -9824,7 +10043,7 @@
     },
     {
       "from": "agent_monitoring/db.py",
-      "to": "agent_monitoring/api.py",
+      "to": "agent_monitoring/api/_helpers.py",
       "type": "calls"
     },
     {
@@ -9874,7 +10093,7 @@
     },
     {
       "from": "agent_monitoring/db_postgres.py",
-      "to": "agent_monitoring/api.py",
+      "to": "agent_monitoring/api/_helpers.py",
       "type": "calls"
     },
     {
@@ -10004,7 +10223,7 @@
     },
     {
       "from": "agent_monitoring/db_sqlite.py",
-      "to": "agent_monitoring/api.py",
+      "to": "agent_monitoring/api/_helpers.py",
       "type": "calls"
     },
     {
@@ -11379,7 +11598,7 @@
     },
     {
       "from": "agent_monitoring/history.py",
-      "to": "agent_monitoring/api.py",
+      "to": "agent_monitoring/api/_helpers.py",
       "type": "calls"
     },
     {
@@ -11724,7 +11943,7 @@
     },
     {
       "from": "agent_monitoring/notifications.py",
-      "to": "agent_monitoring/api.py",
+      "to": "agent_monitoring/api/_helpers.py",
       "type": "calls"
     },
     {
@@ -11769,7 +11988,7 @@
     },
     {
       "from": "agent_monitoring/staleness.py",
-      "to": "agent_monitoring/api.py",
+      "to": "agent_monitoring/api/_helpers.py",
       "type": "calls"
     },
     {
@@ -11794,7 +12013,7 @@
     },
     {
       "from": "agent_monitoring/telemetry.py",
-      "to": "agent_monitoring/api.py",
+      "to": "agent_monitoring/api/_helpers.py",
       "type": "calls"
     },
     {
@@ -14959,7 +15178,7 @@
     },
     {
       "from": "tests/agent_core/test_tenant_registry_dual_source.py",
-      "to": "agent_monitoring/api.py",
+      "to": "agent_monitoring/api/_app.py",
       "type": "calls"
     },
     {
@@ -15044,7 +15263,7 @@
     },
     {
       "from": "tests/agent_core/test_tenant_registry_fail_loud.py",
-      "to": "agent_monitoring/api.py",
+      "to": "agent_monitoring/api/_app.py",
       "type": "calls"
     },
     {
@@ -15104,8 +15323,13 @@
     },
     {
       "from": "tests/agent_monitoring/conftest.py",
-      "to": "agent_monitoring/api.py",
+      "to": "agent_monitoring/api/_app.py",
       "type": "calls"
+    },
+    {
+      "from": "tests/agent_monitoring/conftest.py",
+      "to": "agent_monitoring/api/_helpers.py",
+      "type": "usage"
     },
     {
       "from": "tests/agent_monitoring/conftest.py",
@@ -15144,7 +15368,7 @@
     },
     {
       "from": "tests/agent_monitoring/test_api.py",
-      "to": "agent_monitoring/api.py",
+      "to": "agent_monitoring/api/_app.py",
       "type": "calls"
     },
     {
@@ -15204,7 +15428,7 @@
     },
     {
       "from": "tests/agent_monitoring/test_auth_boundary.py",
-      "to": "agent_monitoring/api.py",
+      "to": "agent_monitoring/api/_app.py",
       "type": "calls"
     },
     {
@@ -15349,7 +15573,7 @@
     },
     {
       "from": "tests/agent_monitoring/test_cloud_grants.py",
-      "to": "agent_monitoring/api.py",
+      "to": "agent_monitoring/api/_app.py",
       "type": "calls"
     },
     {
@@ -15429,7 +15653,7 @@
     },
     {
       "from": "tests/agent_monitoring/test_cloud_proposals.py",
-      "to": "agent_monitoring/api.py",
+      "to": "agent_monitoring/api/_helpers.py",
       "type": "calls"
     },
     {
@@ -15461,6 +15685,11 @@
       "from": "tests/agent_monitoring/test_cloud_proposals.py",
       "to": "tests/agent_monitoring/test_db.py",
       "type": "usage"
+    },
+    {
+      "from": "tests/agent_monitoring/test_connect_cloud_panel.py",
+      "to": "agent_core/secrets.py",
+      "type": "calls"
     },
     {
       "from": "tests/agent_monitoring/test_connect_cloud_panel.py",
@@ -15569,7 +15798,12 @@
     },
     {
       "from": "tests/agent_monitoring/test_execution_mode.py",
-      "to": "agent_monitoring/api.py",
+      "to": "agent_monitoring/api/_app.py",
+      "type": "calls"
+    },
+    {
+      "from": "tests/agent_monitoring/test_execution_mode.py",
+      "to": "agent_monitoring/api/_helpers.py",
       "type": "calls"
     },
     {
@@ -15719,7 +15953,12 @@
     },
     {
       "from": "tests/agent_monitoring/test_org_admin_enforcement.py",
-      "to": "agent_monitoring/api.py",
+      "to": "agent_monitoring/api/_app.py",
+      "type": "calls"
+    },
+    {
+      "from": "tests/agent_monitoring/test_org_admin_enforcement.py",
+      "to": "agent_monitoring/api/_helpers.py",
       "type": "calls"
     },
     {
@@ -15774,7 +16013,7 @@
     },
     {
       "from": "tests/agent_monitoring/test_org_roles.py",
-      "to": "agent_monitoring/api.py",
+      "to": "agent_monitoring/api/_helpers.py",
       "type": "calls"
     },
     {
@@ -15819,7 +16058,7 @@
     },
     {
       "from": "tests/agent_monitoring/test_org_runtime_config.py",
-      "to": "agent_monitoring/api.py",
+      "to": "agent_monitoring/api/_app.py",
       "type": "calls"
     },
     {
@@ -15884,7 +16123,7 @@
     },
     {
       "from": "tests/agent_monitoring/test_pr_review_gate.py",
-      "to": "agent_monitoring/api.py",
+      "to": "agent_monitoring/api/_app.py",
       "type": "calls"
     },
     {
@@ -15994,7 +16233,7 @@
     },
     {
       "from": "tests/agent_monitoring/test_queue_urgency.py",
-      "to": "agent_monitoring/api.py",
+      "to": "agent_monitoring/api/_app.py",
       "type": "calls"
     },
     {
@@ -16049,7 +16288,12 @@
     },
     {
       "from": "tests/agent_monitoring/test_recommendations.py",
-      "to": "agent_monitoring/api.py",
+      "to": "agent_monitoring/api/_app.py",
+      "type": "calls"
+    },
+    {
+      "from": "tests/agent_monitoring/test_recommendations.py",
+      "to": "agent_monitoring/api/_helpers.py",
       "type": "calls"
     },
     {
@@ -16104,7 +16348,7 @@
     },
     {
       "from": "tests/agent_monitoring/test_remote_url_validation.py",
-      "to": "agent_monitoring/api.py",
+      "to": "agent_monitoring/api/_app.py",
       "type": "calls"
     },
     {
@@ -16159,7 +16403,7 @@
     },
     {
       "from": "tests/agent_monitoring/test_runtime_tenant_config.py",
-      "to": "agent_monitoring/api.py",
+      "to": "agent_monitoring/api/_app.py",
       "type": "calls"
     },
     {
@@ -16219,7 +16463,7 @@
     },
     {
       "from": "tests/agent_monitoring/test_section_correspondence_edges.py",
-      "to": "agent_monitoring/api.py",
+      "to": "agent_monitoring/api/_helpers.py",
       "type": "calls"
     },
     {
@@ -16284,7 +16528,7 @@
     },
     {
       "from": "tests/agent_monitoring/test_staleness_propagation.py",
-      "to": "agent_monitoring/api.py",
+      "to": "agent_monitoring/api/_helpers.py",
       "type": "calls"
     },
     {
@@ -16324,7 +16568,7 @@
     },
     {
       "from": "tests/agent_monitoring/test_tenants_endpoint.py",
-      "to": "agent_monitoring/api.py",
+      "to": "agent_monitoring/api/_app.py",
       "type": "calls"
     },
     {
@@ -18848,205 +19092,217 @@
     },
     {
       "name": "AgentSettingUpdateRequest",
-      "file": "agent_monitoring/api.py",
+      "file": "agent_monitoring/api/_helpers.py",
       "type": "class",
       "fields": []
     },
     {
       "name": "ApiTokenCreateRequest",
-      "file": "agent_monitoring/api.py",
+      "file": "agent_monitoring/api/_helpers.py",
       "type": "class",
       "fields": []
     },
     {
       "name": "AssignOrgPersonaRequest",
-      "file": "agent_monitoring/api.py",
+      "file": "agent_monitoring/api/_helpers.py",
       "type": "class",
       "fields": []
     },
     {
       "name": "AssignPersonaRequest",
-      "file": "agent_monitoring/api.py",
+      "file": "agent_monitoring/api/_helpers.py",
       "type": "class",
       "fields": []
     },
     {
       "name": "AutoDelegationRequest",
-      "file": "agent_monitoring/api.py",
+      "file": "agent_monitoring/api/_helpers.py",
       "type": "class",
       "fields": []
     },
     {
       "name": "BaselineSectionIngestRequest",
-      "file": "agent_monitoring/api.py",
+      "file": "agent_monitoring/api/_helpers.py",
       "type": "class",
       "fields": []
     },
     {
       "name": "CloudGrantCreateRequest",
-      "file": "agent_monitoring/api.py",
+      "file": "agent_monitoring/api/_helpers.py",
       "type": "class",
       "fields": []
     },
     {
       "name": "CloudGrantDelegationRequest",
-      "file": "agent_monitoring/api.py",
+      "file": "agent_monitoring/api/_helpers.py",
       "type": "class",
       "fields": []
     },
     {
       "name": "CloudGrantUpdateRequest",
-      "file": "agent_monitoring/api.py",
+      "file": "agent_monitoring/api/_helpers.py",
       "type": "class",
       "fields": []
     },
     {
       "name": "CloudProposalRequest",
-      "file": "agent_monitoring/api.py",
+      "file": "agent_monitoring/api/_helpers.py",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "ConnectorEscalationPublisher",
+      "file": "agent_monitoring/api/_helpers.py",
       "type": "class",
       "fields": []
     },
     {
       "name": "DocMirrorFileEntry",
-      "file": "agent_monitoring/api.py",
+      "file": "agent_monitoring/api/_helpers.py",
       "type": "class",
       "fields": []
     },
     {
       "name": "DocMirrorIngestRequest",
-      "file": "agent_monitoring/api.py",
+      "file": "agent_monitoring/api/_helpers.py",
       "type": "class",
       "fields": []
     },
     {
       "name": "DossierGateForbidden",
-      "file": "agent_monitoring/api.py",
+      "file": "agent_monitoring/api/_helpers.py",
       "type": "class",
       "fields": []
     },
     {
       "name": "DossierOpenRequest",
-      "file": "agent_monitoring/api.py",
+      "file": "agent_monitoring/api/_helpers.py",
       "type": "class",
       "fields": []
     },
     {
       "name": "InviteCreateRequest",
-      "file": "agent_monitoring/api.py",
+      "file": "agent_monitoring/api/_helpers.py",
       "type": "class",
       "fields": []
     },
     {
       "name": "JobCreateRequest",
-      "file": "agent_monitoring/api.py",
+      "file": "agent_monitoring/api/_helpers.py",
       "type": "class",
       "fields": []
     },
     {
       "name": "MemberRoleUpdateRequest",
-      "file": "agent_monitoring/api.py",
+      "file": "agent_monitoring/api/_helpers.py",
       "type": "class",
       "fields": []
     },
     {
       "name": "NotificationPreferenceUpdateRequest",
-      "file": "agent_monitoring/api.py",
+      "file": "agent_monitoring/api/_helpers.py",
       "type": "class",
       "fields": []
     },
     {
       "name": "OnboardingStateIngestRequest",
-      "file": "agent_monitoring/api.py",
+      "file": "agent_monitoring/api/_helpers.py",
       "type": "class",
       "fields": []
     },
     {
       "name": "OrgCreateRequest",
-      "file": "agent_monitoring/api.py",
+      "file": "agent_monitoring/api/_helpers.py",
       "type": "class",
       "fields": []
     },
     {
       "name": "OrgSwitchRequest",
-      "file": "agent_monitoring/api.py",
+      "file": "agent_monitoring/api/_helpers.py",
       "type": "class",
       "fields": []
     },
     {
       "name": "OrgUpdateRequest",
-      "file": "agent_monitoring/api.py",
+      "file": "agent_monitoring/api/_helpers.py",
       "type": "class",
       "fields": []
     },
     {
       "name": "ProductRulesActionRequest",
-      "file": "agent_monitoring/api.py",
+      "file": "agent_monitoring/api/_helpers.py",
       "type": "class",
       "fields": []
     },
     {
       "name": "ProfileAnswerIngestRequest",
-      "file": "agent_monitoring/api.py",
+      "file": "agent_monitoring/api/_helpers.py",
       "type": "class",
       "fields": []
     },
     {
       "name": "RecommendationCreateRequest",
-      "file": "agent_monitoring/api.py",
+      "file": "agent_monitoring/api/_helpers.py",
       "type": "class",
       "fields": []
     },
     {
       "name": "RepoConnectionCreateRequest",
-      "file": "agent_monitoring/api.py",
+      "file": "agent_monitoring/api/_helpers.py",
       "type": "class",
       "fields": []
     },
     {
       "name": "RunIngestRequest",
-      "file": "agent_monitoring/api.py",
+      "file": "agent_monitoring/api/_helpers.py",
       "type": "class",
       "fields": []
     },
     {
       "name": "RuntimeConfigUpdateRequest",
-      "file": "agent_monitoring/api.py",
+      "file": "agent_monitoring/api/_helpers.py",
       "type": "class",
       "fields": []
     },
     {
       "name": "ScheduleCreateRequest",
-      "file": "agent_monitoring/api.py",
+      "file": "agent_monitoring/api/_helpers.py",
       "type": "class",
       "fields": []
     },
     {
       "name": "ScheduleUpdateRequest",
-      "file": "agent_monitoring/api.py",
+      "file": "agent_monitoring/api/_helpers.py",
       "type": "class",
       "fields": []
     },
     {
       "name": "SectionRatificationOpenRequest",
-      "file": "agent_monitoring/api.py",
+      "file": "agent_monitoring/api/_helpers.py",
       "type": "class",
       "fields": []
     },
     {
       "name": "UrgencyRaiseRequest",
-      "file": "agent_monitoring/api.py",
+      "file": "agent_monitoring/api/_helpers.py",
       "type": "class",
       "fields": []
     },
     {
       "name": "_DbRemediationCache",
-      "file": "agent_monitoring/api.py",
+      "file": "agent_monitoring/api/_helpers.py",
+      "type": "class",
+      "fields": []
+    },
+    {
+      "name": "_GitWorktreeEscalationPublisher",
+      "file": "agent_monitoring/api/_helpers.py",
       "type": "class",
       "fields": []
     },
     {
       "name": "_GrantActor",
-      "file": "agent_monitoring/api.py",
+      "file": "agent_monitoring/api/_helpers.py",
       "type": "class",
       "fields": []
     },

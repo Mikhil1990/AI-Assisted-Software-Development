@@ -119,7 +119,7 @@ skipped, `None`/`null` when every row is `NULL` (the UI shows "—", never "$0")
 `cloud` · `failure_class` · `disposition` (`NOT NULL`; `kb_hit｜model_proposal｜cache_hit｜lookup_disabled｜failed_open｜unclassified` — the last two of six added by `tasks/02`) ·
 `model` · `pass_version` · `pass_hash` · `kb_version` · `input_tokens` / `output_tokens` (`INTEGER`,
 nullable) · `cost_usd` (`REAL`/`DOUBLE PRECISION`, nullable) · `created_at` (`NOT NULL`). One
-append-only row per completed model pass, written by `agent_monitoring/api.py` via
+append-only row per completed model pass, written by `agent_monitoring/api/` via
 `db.record_model_pass_telemetry` — **the pass in `agent_core/connector_remediation.py` holds no DB
 handle** (ADR 0083 §2), it returns a `PassTelemetry` whose `.as_row()` supplies the columns with
 model-neutral names so `agent_monitoring/` gains no model-pass vocabulary. **This is the first LLM
@@ -416,7 +416,7 @@ fallback** (VD2). `validate_aws_grant`'s signature moved from `region: str` to
 `regions: List[str]`; an empty list short-circuits to a single `region_configured` check
 (`ok: false`) before any exchange is attempted, and `AGENT_AWS_REGION`/`"us-east-1"` are
 never consulted anywhere on this path — that fallback chain is fully removed from
-`agent_monitoring/api.py`'s three read-region call sites
+`agent_monitoring/api/`'s three read-region call sites
 (`_remediation_reference_fields`, the CloudFormation quick-create URL builder, and
 `api_validate_cloud_grant`), all three now reading the grant's own `aws_regions` instead
 (the quick-create URL, which needs *a* region to open the console in, `400`s with a
@@ -1048,7 +1048,7 @@ The digest itself is **not** a DB blob's whole story — `db.save_session_digest
 write `sessions.digest_markdown` (the source of record), and `docs_bridge.materialize_session_digests`
 projects every session with a non-null digest onto `<repo>/session-digests/<id>.md` so `build_index()`
 can index it like any other doc (one retrieval path — spec-plan.md Contracts). `POST
-/api/sessions/{id}/close` and `PATCH /api/sessions/{id}/digest` (`agent_monitoring/api.py`) both
+/api/sessions/{id}/close` and `PATCH /api/sessions/{id}/digest` (`agent_monitoring/api/`) both
 re-run materialize+index after writing the DB row; retrieval only ever reads the projected file, via
 `agent_core/agents/product_understanding.py::_load_session_digests` (D5: Product Understanding only).
 See [05-surface-map.md](05-surface-map.md) §2/§5 for the routes and the `AGENT_REPO_ROOT` env var

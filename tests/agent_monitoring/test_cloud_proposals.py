@@ -75,7 +75,12 @@ def test_approving_a_cloud_change_gate_runs_nothing(client, monkeypatch):
     tc, db_path = client
     _make_seed_admin(db_path)
     ran = []
-    monkeypatch.setattr("agent_monitoring.api._run_gh", lambda args: ran.append(args) or (0, "", ""))
+    # `_run_gh` moved into agent_monitoring.api._helpers with the ADR 0088 package split;
+    # the patch must name the owning module, not the re-export on the package __init__.
+    monkeypatch.setattr(
+        "agent_monitoring.api._helpers._run_gh",
+        lambda args, cwd=None: ran.append(args) or (0, "", ""),
+    )
     body = tc.post("/api/cloud-proposals", json=_proposal_body()).json()
     r = tc.post(f"/api/approvals/{body['proposal_id']}/approve")
     assert r.status_code == 200, r.text

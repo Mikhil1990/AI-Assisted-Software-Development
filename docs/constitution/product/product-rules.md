@@ -18,7 +18,7 @@ Companion files: [README.md](README.md) · [knowledge-architecture.md](knowledge
 A six-agent SDLC loop — Product Understanding → Change Impact → Incident Learning → Code
 Correction → Feature Planning → Feature Build — shipped two ways: as a **Claude Code plugin**
 (`claude_plugin/`, `sdlc-agent-loop` 0.4.0) that runs natively in the calling session, and as a
-**CLI + monitoring backend** (`agent-cli`, FastAPI at `agent_monitoring/api.py`) with a run
+**CLI + monitoring backend** (`agent-cli`, FastAPI at `agent_monitoring/api/`) with a run
 history, an approval inbox and a React SPA at `/app`. Deterministic scoring comes from a
 structural graph (`codebase-map.json`); narrative comes from an LLM behind a protocol seam.
 Every code-changing action is gated by a human before it lands.
@@ -72,7 +72,7 @@ React/Vite SPA, TypeScript VS Code extension, Docker-based GitHub Action.
 2. `agent_core/cli_config.py::load_config` → `build_llm_client` → `LLMClient` protocol → every agent
 3. `codebase-map.json` → `agent_core/context/codebase_map.py` → deterministic `BlastRadiusScore`
 4. webhook adapter (`azure_functions.py::GitHubWebhookHandler`) → `pipeline.py` → orchestrator queue
-5. `agent_monitoring/api.py` approval routes → `db.create_patch_approval` / `resolve_approval` → PR sync
+5. `agent_monitoring/api/` approval routes → `db.create_patch_approval` / `resolve_approval` → PR sync
 
 ---
 
@@ -99,7 +99,9 @@ React/Vite SPA, TypeScript VS Code extension, Docker-based GitHub Action.
 
 ## 5. API Rules
 
-- One FastAPI app, built in `agent_monitoring/api.py`; routes are declared inline in the factory.
+- One FastAPI app, built by `create_app` in `agent_monitoring/api/_app.py` (a package since
+  [ADR 0088](../decisions/0088-a-large-surface-may-be-a-package-the-import-path-is-the-seam.md);
+  helpers in `_helpers.py`); routes are declared inline in the factory.
   `/api/*` is JSON, `/ui/*` is form-post HTML actions, `/app*` serves the React SPA.
 - Current surface: `/api/runs`, `/api/runs/{id}`, `/api/runs/{id}/context`, `/api/stats`,
   `/api/jobs` (+ `pause`/`resume`/`cancel`), `/api/approvals` (+ `approve`/`reject`).

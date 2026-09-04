@@ -25,7 +25,7 @@ deterministic (no LLM call) and does not participate; a PR-review run inherits C
 
 **The hosted platform makes exactly one model call** (unit R15, [ADR 0083](../decisions/0083-connector-remediation-is-a-bounded-hosted-llm-pass-that-never-writes-to-a-customer-cloud.md)):
 the connector remediation pass, on a failed cloud-connector validate. Its implementation lives in
-`agent_core/connector_remediation.py` behind this same `LLMClient` protocol — `agent_monitoring/api.py`
+`agent_core/connector_remediation.py` behind this same `LLMClient` protocol — `agent_monitoring/api/`
 calls `guide(...)` the way it calls `cloud_credentials.validate_*` and holds no prompt text, provider
 knowledge or model import. The pass is input-gated to a closed six-field set (ADR 0083 §2), holds no
 database handle or cloud credential, and **fails open**: an unreachable/timed-out/off-contract model
@@ -130,7 +130,7 @@ the dashboard should follow this same split rather than being folded into free-f
 `agent_core/orchestrator.py` — added because two concrete problems appeared, not as speculative
 infrastructure:
 
-- **`RepoLock`** — `agent_monitoring/api.py`'s approval-resume path runs `apply_and_propose_patch()`
+- **`RepoLock`** — `agent_monitoring/api/`'s approval-resume path runs `apply_and_propose_patch()`
   inside an HTTP request handler, and a concurrent `agent-cli correct`/`build` can run the same
   function against the same checkout. Both do `git checkout -b` on one shared working tree. The lock
   is on the shared function, so every caller inherits it. `_write_guardrail_rule` (phase-3/05 task

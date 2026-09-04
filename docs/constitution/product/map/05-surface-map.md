@@ -29,7 +29,7 @@ reaches, so a surface question never needs a grep.
 | `enqueue` | `cmd_enqueue` | ❌ | `jobs` row | F10 |
 | `reindex-push` | `cmd_reindex_push` → `agent_monitoring.api.enqueue_reindex_job` (shared gate) | ❌ | `repo_connections.last_push_seen_at` + per-connection `onboard-repo` `jobs` rows for a `hosted` connection; `onboarding_state.awaiting_runtime=true` for a `local` one (no job) | worker-facing only — enqueued by `GitHubWebhookHandler._handle_push` (unit R3 / [ADR 0059](../../../decisions/0059-webhook-handlers-enqueue-payload-only-enrichment-runs-in-the-worker.md) §3). `--repo-full-name`; no match → exit 0. No credentials. Output JSON is `{"reindexed": [...], "awaiting_runtime": [...]}` (unit X3 / ADR 0070 §4) |
 | `impact-pr` | `cmd_impact_pr` | ❌ | `runs` + JSONL + a pending `pr_review` `approvals` row | worker-facing only — enqueued by `GitHubWebhookHandler.handle_request` (ADR 0026). Runs PU → CIA via `pipeline.run_model_b_pr_pipeline`, then **parks at a `pr_review` gate — posts no PR comment** (unit R11 / [ADR 0064](../../../decisions/0064-the-hosted-pr-review-gate-posts-on-a-human-decision-and-never-blocks-merge.md)). `--repo-full-name`, `--pr`, `--action`, `--tenant-id` |
-| `impact-pr-publish` | `cmd_impact_pr_publish` | ❌ | one sticky PR comment (via `pipeline.run_model_b_pr_publish`) | worker-facing only — enqueued by `agent_monitoring/api.py`'s approve/reject handlers when a member resolves a `pr_review` gate (unit R11 / [ADR 0064](../../../decisions/0064-the-hosted-pr-review-gate-posts-on-a-human-decision-and-never-blocks-merge.md)). `--approval-id`, `--decision {approve,reject}`, `--tenant-id`. Approve = assessment under an approved header; reject = ADR 0013 blocking comment + the stored reason. GitHub App token exchange happens here, not the API request path (ADR 0059). No merge-blocking signal |
+| `impact-pr-publish` | `cmd_impact_pr_publish` | ❌ | one sticky PR comment (via `pipeline.run_model_b_pr_publish`) | worker-facing only — enqueued by `agent_monitoring/api/`'s approve/reject handlers when a member resolves a `pr_review` gate (unit R11 / [ADR 0064](../../../decisions/0064-the-hosted-pr-review-gate-posts-on-a-human-decision-and-never-blocks-merge.md)). `--approval-id`, `--decision {approve,reject}`, `--tenant-id`. Approve = assessment under an approved header; reject = ADR 0013 blocking comment + the stored reason. GitHub App token exchange happens here, not the API request path (ADR 0059). No merge-blocking signal |
 | `jobs {list,show,pause,resume,cancel}` | `cmd_jobs` | ❌ | `jobs` row | F10 |
 | `worker` | `cmd_worker` | ❌ | runs jobs as subprocesses | F10 |
 | `serve` | `cmd_serve` | ❌ | starts uvicorn | F8/F9 dashboard |
@@ -53,7 +53,12 @@ Common flags on the diff-taking commands: `--repo-path`, `--local`, `--base`, `-
 
 ---
 
-## 2. HTTP — `agent_monitoring/api.py`
+## 2. HTTP — `agent_monitoring/api/`
+
+A package since [ADR 0088](../../../decisions/0088-a-large-surface-may-be-a-package-the-import-path-is-the-seam.md):
+all routes below are still declared inline in `create_app` (`_app.py`); helpers and Pydantic bodies
+are in `_helpers.py`. `agent_monitoring.api.create_app` is unchanged. Layer B (routes →
+`routes/<family>.py` APIRouter modules) is pending.
 
 ### JSON API
 
@@ -400,7 +405,7 @@ property the seams exist to protect.
 and `GET /api/cloud-grant-templates/aws?token=<JWT>`
 ([phase-b/31](../../specs/phase-b/31-connector-validation-evidence-and-failure-taxonomy/spec-plan.md) `tasks/03`,
 [ADR 0084](../../../decisions/0084-customer-facing-cloud-artifacts-carry-per-grant-names.md) §3)
-are the **only** routes in `agent_monitoring/api.py` that are public by design. AWS STS and GCP STS
+are the **only** routes in `agent_monitoring/api/` that are public by design. AWS STS and GCP STS
 fetch the `/.well-known/` pair anonymously from outside during every credential exchange, and AWS
 CloudFormation's own backend fetches the template URL anonymously when a customer opens a
 quick-create stack — so putting them behind the session cookie or the PAT check (the default for
@@ -566,7 +571,7 @@ reaching R11's own unassigned `_approve_pr_review` path, gated by
 `connector_remediation_cache` so the next org with the same signature is answered with no lookup
 (Criterion 10); **never merges or deploys the PR** (ADR 0064) — a human does that in GitHub, outside
 the platform. `agent_core/connector_escalation.py` makes no git/`gh`/cloud-SDK call at all; every
-write lives in `agent_monitoring/api.py`, mirroring `_write_guardrail_rule_locked`.
+write lives in `agent_monitoring/api/`, mirroring `_write_guardrail_rule_locked`.
 
 **The evidence panel — ✅ built, unit R14, `tasks/03` (2026-09-04,
 [ADR 0082](../../../decisions/0082-the-connect-flow-is-a-durable-delegable-server-side-record.md) §5 +

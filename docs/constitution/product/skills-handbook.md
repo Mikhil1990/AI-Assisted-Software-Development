@@ -73,7 +73,10 @@ runtime, on one backend, far from the edit.
 
 ## S6 — Add an API route
 
-Declare it inside the app factory in `agent_monitoring/api.py`, in the matching family
+Declare it inside the app factory `create_app` in `agent_monitoring/api/_app.py`
+([ADR 0088](../../decisions/0088-a-large-surface-may-be-a-package-the-import-path-is-the-seam.md) split
+the old `api.py` into a package; helpers moved to `_helpers.py`, routes stay in the factory pending
+Layer B's `routes/<family>.py` APIRouter modules), in the matching family
 (`/api/*` JSON, `/ui/*` form actions). Handler stays thin: parse → `db` / orchestrator → return.
 No LLM calls, no git, no long work inside the request. A new route **family** is ask-first (K3).
 

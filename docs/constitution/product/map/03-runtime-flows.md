@@ -208,7 +208,7 @@ customer-driven triggers (A1/A2).
    otherwise → `db.record_notification_delivery(status="queued")` and no send yet (D4 default: digest
    for anything but approvals)
 2. `agent_core/orchestrator.py::DigestScheduler` — a daemon thread started/stopped from
-   `agent_monitoring/api.py::create_app`'s lifespan alongside `JobWorkerPool`
+   `agent_monitoring/api/_app.py::create_app`'s lifespan alongside `JobWorkerPool`
    (`AGENT_DIGEST_INTERVAL_SECONDS`, default 3600) — wakes on interval → `notifications.run_digest_pass(conn)`
 3. `run_digest_pass` → `db.list_queued_notification_deliveries` (join to `users`/`approvals` for email +
    label/link) → groups by `user_id` → one email per user via `email_client_from_env().send(...)` →
@@ -230,7 +230,7 @@ customer-driven triggers (A1/A2).
    Audit) and Case 7 (Infra & Messaging Digest) both depend on; neither consumer is built yet (both
    `❌ Not built`, own Mode A pending), so today only a trivial/no-op action can be scheduled end-to-end.
 2. `agent_core/scheduler.py::SchedulerLoop` — a third daemon thread started/stopped from
-   `agent_monitoring/api.py::create_app`'s lifespan alongside `JobWorkerPool`/`DigestScheduler`
+   `agent_monitoring/api/_app.py::create_app`'s lifespan alongside `JobWorkerPool`/`DigestScheduler`
    (`AGENT_SCHEDULER_POLL_INTERVAL_SECONDS`, default 60) and from `agent-cli worker` (unless
    `--no-scheduler`) — wakes on `poll_interval` → `scheduler.run_scheduler_pass(conn, now)`
 3. `run_scheduler_pass` → `db.due_schedules(conn, now)` (all `enabled=1` rows) → for each, computes the

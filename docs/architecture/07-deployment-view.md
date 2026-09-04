@@ -115,7 +115,7 @@ multi-tenancy.
   development. No code names Auth0; it is the configured OIDC value only. *(Before the phase-b/12
   task 03 cutover on 2026-08-29 this was the Entra ID app `VyomGrid Dashboard` (appId `2c093197-…`,
   created 2026-08-25); that app was deleted 2026-08-29 once the Auth0 cutover was verified.)*
-- **Health probe**: `GET /healthz` (`agent_monitoring/api.py`) — plain `{"status": "ok"}`, no
+- **Health probe**: `GET /healthz` (`agent_monitoring/api/`) — plain `{"status": "ok"}`, no
   auth/DB dependency, added specifically because `/` 302-redirects to `/app` and 404s until the
   SPA is built, which a platform health check can't use.
 - **SSH access** (`az webapp ssh` / VS Code "Azure App Service" attach) — the container runs

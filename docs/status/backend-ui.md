@@ -56,7 +56,7 @@ The multi-tenant/RBAC/orchestrator parts of the full specs stay deferred (Phase 
   snapshot. Run recording starts only after the credentials/dry-run/no-incident checks pass
   (i.e. once real agent execution begins) — dry-runs and early no-op exits are deliberately
   not recorded as runs in v1.
-- `agent_monitoring/api.py` — FastAPI app (`agent-cli serve`, needs `uv sync --extra
+- `agent_monitoring/api/` — FastAPI app (`agent-cli serve`, needs `uv sync --extra
   monitoring`), binds `127.0.0.1` only, no auth. JSON endpoints under `/api/*`
   (`/api/runs`, `/api/runs/{id}`, `/api/runs/{id}/context`, `/api/approvals`,
   `POST /api/approvals/{id}/approve|reject`) plus server-rendered pages at `/` (run
@@ -278,7 +278,7 @@ without using a custom raster). Rendered white on `#05060b` via `BrandMark` in
 on the sign-in title only.
 
 **2026-08-26 (later session) — `GET /healthz` added for deploy-platform health probes.**
-`agent_monitoring/api.py` gets a plain `{"status": "ok"}` route with no auth or DB
+`agent_monitoring/api/` gets a plain `{"status": "ok"}` route with no auth or DB
 dependency, added ahead of the Azure App Service deployment plan (`app.vyomgrid.com`):
 `/` 302-redirects to `/app` and 404s if the SPA isn't built, which a probe target can't use.
 Verified: `uv run pytest` 122 passed (unchanged from baseline).
@@ -315,7 +315,7 @@ hard-refreshed/incognito repro to pin down further.
 Separately, and fixed this session: `frontend/src/components/ErrorState.tsx` rendered
 *every* 403 as "You're signed in, but not a member of this organization," which is what
 sent the CSRF failure above through a misleading UI message in the first place — a 403
-from `_check_csrf` (`agent_monitoring/api.py`) is a different failure than org-membership
+from `_check_csrf` (`agent_monitoring/api/`) is a different failure than org-membership
 denial and shares only the status code. `ErrorState` now shows the CSRF detail message
 when `error.message` matches `/csrf/i`, leaving the org-membership message as the default
 for other 403s. Verified: `uv run pytest` 122 passed (frontend has no test suite to run
@@ -488,7 +488,7 @@ test count still 126. Detail: [phase-b-implementation-log.md](phase-b-implementa
 [deployment.md](deployment.md).
 
 **2026-08-29 — native skill runs now reach run history (phase-b/13, unit P2 complete).** New
-`POST /api/runs` ingest endpoint (`agent_monitoring/api.py`) — bearer-PAT authenticated, takes a
+`POST /api/runs` ingest endpoint (`agent_monitoring/api/`) — bearer-PAT authenticated, takes a
 terminal run record and **server-stamps `initiated_by` (token owner) and `tenant_id` (token org)**;
 the body may not carry them. `agent-cli report-run` (`agent_core/cli.py` +
 `agent_core/hosted_client.py`, stdlib `urllib` only) posts to `AGENT_PLATFORM_API_URL` with
