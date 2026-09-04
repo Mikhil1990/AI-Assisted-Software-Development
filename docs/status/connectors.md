@@ -134,3 +134,61 @@ Azure or GCP pipeline scope for symmetry.
 Full field records, written from the live runs: [aws-cloud-connect-field-record.md](../help/aws-cloud-connect-field-record.md),
 [gcp-cloud-connector-field-report.md](../help/gcp-cloud-connector-field-report.md),
 [azure-cloud-connector-field-report.md](../help/azure-cloud-connector-field-report.md).
+
+### The connector remediation pass (unit R15) — the one outbound LLM call, and its redaction boundary
+
+Added 2026-09-04, spec [phase-b/33](../constitution/specs/phase-b/33-connector-remediation-pass/spec-plan.md)
+`tasks/01`–`03` (all three built 2026-09-04 — **unit R15 complete**, closing the R13→R14→R15
+connector-experience chain),
+[ADR 0083](../decisions/0083-connector-remediation-is-a-bounded-hosted-llm-pass-that-never-writes-to-a-customer-cloud.md).
+
+When a grant above fails to validate, `agent_core/connector_remediation.py::guide(...)` — **the
+first LLM call reachable from the hosted platform** — may explain the failure and propose a fix. This
+is the egress behaviour a security reviewer will ask about first, so it is stated here rather than
+only in the map:
+
+- **What leaves this deployment.** Only a redacted document: the failure class (R13's, never
+  re-derived), the cloud provider's error text, the grant's non-secret reference fields, the
+  requested scopes and the artifact we generated — **every one of those, after
+  `redact_text`/`_redact_document` has stripped and placeholdered every AWS account id and ARN, GCP
+  project id and number, service-account email, Azure tenant/subscription GUID, resource-group name,
+  and the grant's opaque `audience`/`external_id`** (VD7). The grant's `audience` and `external_id`
+  themselves are never even read into the reference fields the pass sees
+  (`agent_monitoring/api.py::_remediation_reference_fields`) — redaction is a second, independent
+  layer over a value that was already excluded once.
+- **Where it goes.** Whichever provider `agent_core/cli_config.py::load_config` resolves for the
+  `connector_remediation` agent — Fireworks by default, the same config-only seam every agent uses.
+  No new integration, no new vendor relationship: this is the existing `LLMClient` protocol, called
+  with a redacted payload instead of a raw one.
+- **The one call site.** `ConnectorRemediationPass._egress_call` is the only place
+  `self.llm_client.call(...)` is invoked anywhere in the module (`grep -c "self.llm_client.call("
+  agent_core/connector_remediation.py` → `1`), and its parameter type — `RedactedText` — is not a
+  bare `str`; passing one raises `TypeError` rather than silently egressing.
+- **The cache narrows egress over time, on purpose.** A knowledge-base miss is checked against an
+  org-wide `connector_remediation_cache` (migration `0037`, keyed on failure class + a redacted
+  signature — never `tenant_id`) before any model call; a second org hitting the same failure shape
+  gets the cached answer with **no egress at all**. Cache rows hold only the pass's own output and
+  the already-redacted query text, so a row is safe to serve to any org regardless of which org's
+  failure populated it.
+- **It is switchable off.** `CONNECTOR_REMEDIATION_EXTERNAL_LOOKUP=false` stops every call to
+  `self.llm_client` — the knowledge base and the cache still answer, and a miss degrades to the
+  provider's exact text marked "we don't recognise this," never to a blocked connect flow.
+- **It fails open, not closed.** A timeout, an unreachable model, or an off-contract response falls
+  back to R13's deterministic classification plus the knowledge base — never blocks the connect
+  flow, and never blocks on the switch either.
+- **What it never does** (ADR 0083 §1, restated here because it is the question this section exists
+  to answer): no tier writes to the customer's cloud, the model never classifies a failure or asserts
+  a security property, and a re-rendered artifact (T2, `tasks/03`, built 2026-09-04) always comes
+  from the existing deterministic template renderers — never from model-emitted text, verified even
+  when the model is stubbed to emit security-artifact-shaped text.
+- **T2 and T3 (`tasks/03`, built 2026-09-04) add a second bounded call and a second egress
+  boundary.** `agent_core/connector_escalation.py::judge_escalation` is redacted, gated by the same
+  switch and timeout, and gated to the *same* three verdicts every time — it never sets a
+  `FailureClass` and never authors a template. When it judges the platform's own renderer wrong
+  (`verdict == "renderer_bug"`), the pass opens **a PR against this repository** (never the
+  customer's) carrying one evidence-only commit — the redacted provider text plus the model's
+  sanitised evidence, never a renderer code diff — and a `pr_review` approval routed to the org's
+  sre_ops slot. **It never merges or deploys that PR**; a human does, entirely outside the platform
+  (ADR 0064). Escalations are deduplicated by failure signature **across every org** (a provider
+  change breaks everyone at once) and rate-limited as a backstop, so this can never become one PR per
+  affected org.

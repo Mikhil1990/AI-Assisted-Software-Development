@@ -48,19 +48,24 @@ class PipelineQueryContext:
 
 @dataclass(frozen=True)
 class Pipeline:
-    """One CI pipeline / workflow definition, normalized across systems."""
+    """One CI pipeline / workflow definition, normalized across systems.
+
+    `region` is the AWS source region a federated multi-region read fanned out to (unit
+    R16, ADR 0087 §4) — unused (`None`) for GitHub Actions and Azure Pipelines, neither of
+    which is on a cloud IAM plane at all (ADR 0078 §5)."""
 
     id: str
     name: str
     system: str  # "github" | "azure" | "aws"
     source_ref: str = ""  # the workflow file path / definition path / pipeline ARN
+    region: Optional[str] = None
 
 
 @dataclass(frozen=True)
 class PipelineRun:
     """One execution of a `Pipeline`, normalized across systems. `status` is the lifecycle
     state (queued / in_progress / completed); `conclusion` is the outcome when finished
-    (success / failure / cancelled / "")."""
+    (success / failure / cancelled / ""). `region` mirrors `Pipeline.region` (unit R16)."""
 
     id: str
     pipeline_id: str
@@ -69,6 +74,7 @@ class PipelineRun:
     started_at: str = ""
     head_sha: str = ""
     url: str = ""
+    region: Optional[str] = None
 
     @property
     def failed(self) -> bool:

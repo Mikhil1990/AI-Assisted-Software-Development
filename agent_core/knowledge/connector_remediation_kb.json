@@ -1,0 +1,104 @@
+{
+  "kb_version": "2026-09-04.1",
+  "note": "The curated knowledge base for the connector remediation pass (unit R15, spec phase-b/33 tasks/01, ADR 0083 section 4). Seeded from the three docs/help/*field*.md records. Data only: editable without touching agent_core/connector_remediation.py, and the store unit R15 tasks/03's T3 escalation grows. Each entry names the R13 FailureClass it applies to (agent_core/connector_failures.py), a customer-facing explanation, and — where one exists — the exact command. `command` templates may use {project} {stack} {region} placeholders, filled deterministically from the grant's non-secret reference fields; a null command means the fix is not a single command (wait, or re-run the connect artifact, or re-check a pasted value). The `match` block is soft: an entry is a candidate when its failure_class and provider line up, and the best operation/code/text overlap wins.",
+  "entries": [
+    {
+      "id": "gcp-exchange-iamcredentials-disabled",
+      "failure_class": "service_disabled",
+      "provider": "gcp",
+      "match": {
+        "operations": ["exchange"],
+        "provider_codes": ["SERVICE_DISABLED"],
+        "text_patterns": ["iamcredentials\\.googleapis\\.com", "Service Account Credentials API has not been used"]
+      },
+      "explanation": "Connecting the grant needs the IAM Service Account Credentials API, and it is switched off in your GCP project. This is not a permissions problem — an account holding every role would hit the same error — so it tells us nothing about what the grant can read. It is a one-command fix, and then the connection will go through.",
+      "command": "{gcp_enable_command}",
+      "retry": true,
+      "source": "docs/help/gcp-cloud-connector-field-report.md §2.5, §4.1 (2026-09-03)"
+    },
+    {
+      "id": "gcp-read-service-disabled",
+      "failure_class": "service_disabled",
+      "provider": "gcp",
+      "match": {
+        "operations": ["read"],
+        "provider_codes": ["SERVICE_DISABLED"],
+        "text_patterns": ["has not been used in project", "or it is disabled", "\\.googleapis\\.com"]
+      },
+      "explanation": "One of the GCP APIs this grant reads from is switched off in your project. A disabled-API error looks like a permission error but is not one — it would fail identically for an over-privileged account — and the fix is to enable the named API and check again.",
+      "command": "{gcp_enable_command}",
+      "retry": true,
+      "source": "docs/help/gcp-cloud-connector-field-report.md §2.6, §4.2 (2026-09-03)"
+    },
+    {
+      "id": "propagation-lag",
+      "failure_class": "not_propagated",
+      "provider": null,
+      "match": {
+        "operations": [],
+        "provider_codes": [],
+        "text_patterns": ["AuthorizationFailed", "does not have authorization", "not authorized to perform", "propagat"]
+      },
+      "explanation": "The connection looks correct — the identity and roles are in place — but your cloud's authorization plane has not finished applying them yet. On Azure this takes about 45 to 90 seconds; AWS and GCP are similar. Nothing is wrong to fix. Wait a moment and check again.",
+      "command": null,
+      "retry": true,
+      "source": "docs/help/azure-cloud-connector-field-report.md §2.7; docs/help/gcp-cloud-connector-field-report.md §2.5 (2026-09-03)"
+    },
+    {
+      "id": "gcp-partial-script-run",
+      "failure_class": "principal_not_found",
+      "provider": "gcp",
+      "match": {
+        "operations": [],
+        "provider_codes": [],
+        "text_patterns": ["service account", "not found", "does not exist", "workloadIdentityPools"]
+      },
+      "explanation": "The connect script did not run all the way through. It creates a Workload Identity pool, an OIDC provider and a service account in order, and one of the later steps did not complete — so your cloud has a pool but not the service account we federate as. The script is not safe to simply re-run (it errors on the parts that already exist). Delete the half-created pool in IAM & Admin → Workload Identity Federation, then run the whole script again from the top.",
+      "command": null,
+      "retry": false,
+      "source": "docs/help/gcp-cloud-connector-field-report.md §6.7 (2026-09-03)"
+    },
+    {
+      "id": "aws-name-collision",
+      "failure_class": "resource_conflict",
+      "provider": "aws",
+      "match": {
+        "operations": [],
+        "provider_codes": ["AlreadyExistsException", "EntityAlreadyExists"],
+        "text_patterns": ["already exists", "AlreadyExists"]
+      },
+      "explanation": "A CloudFormation stack or IAM role from an earlier attempt already exists in this AWS account under the name our template used, so CloudFormation rolled the new stack back. This is ours to resolve, not a mistake on your side — grants created now carry a per-grant name. Delete the rolled-back stack and connect again.",
+      "command": "aws cloudformation delete-stack --stack-name {stack} --region {region}",
+      "retry": true,
+      "source": "docs/help/aws-cloud-connect-field-record.md §4 F4 (2026-09-03)"
+    },
+    {
+      "id": "gcp-pasteback-project-mismatch",
+      "failure_class": "input_invalid",
+      "provider": "gcp",
+      "match": {
+        "operations": [],
+        "provider_codes": [],
+        "text_patterns": ["project", "mismatch", "does not match", "provider", "service account"]
+      },
+      "explanation": "The two values pasted back do not describe the same project. The Workload Identity provider resource name carries your project number, and the service-account email carries your project id — and they do not line up. Re-copy both values from the last two lines the connect script printed, and save them again.",
+      "command": null,
+      "retry": false,
+      "source": "docs/help/gcp-cloud-connector-field-report.md §6.3 (2026-09-03)"
+    },
+    {
+      "id": "gcp-permission-denied-script-incomplete",
+      "failure_class": "permission_denied",
+      "provider": "gcp",
+      "match": {
+        "operations": ["read", "exchange"],
+        "provider_codes": ["PERMISSION_DENIED", "IAM_PERMISSION_DENIED"],
+        "text_patterns": ["Permission denied", "PERMISSION_DENIED", "does not have permission"]
+      },
+      "explanation": "Your cloud evaluated the identity we presented and refused the read. Usually the connect script did not run all the way through, or the scope you meant to grant was not selected. Re-run the whole connect script in Cloud Shell for this project, then check again — and if you deliberately granted less, that refusal is the connection working as intended.",
+      "command": null,
+      "retry": true,
+      "source": "docs/help/gcp-cloud-connector-field-report.md §4.2 (2026-09-03)"
+    }
+  ]
+}

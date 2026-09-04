@@ -116,6 +116,10 @@ direction if answered differently, not a general risk list.
    rules file. It is one **shared set of files** every repo of that product operates. The **repo
    constitution** is only this tree (build, test, what this service owns). WikiSkill = that product
    file set. Still no update mechanism. [future-activities.md](future-activities.md) B2.
+   **Onboarding 2026-09-04:** the gap is also *what we leave when a repo connects*. Today we still
+   inject a mixed `product-rules.md` into a throwaway clone. Wanted: a short repo file in their git
+   plus one hosted how-to and one hosted brain. [future-activities.md](future-activities.md) D.
+   Not Mode A.
 
 ### From the 2026-08-12 session (docs graph, connectors, native rewrite)
 

@@ -29,11 +29,61 @@ conversation. Materially de-risks **X1**.
 (slot-gated routing) ·
 [ADR 0068](../../../../decisions/0068-observability-is-a-connector-family-push-triggered-and-pull-enriched.md)
 (failure-triggered, never swept)
-**Status:** `decisions-closed` · 2026-09-03 · unit R15 · decisions closed 2026-09-03,
+**Status:** `built` · 2026-09-04 · unit R15 — UNIT R15 COMPLETE · decisions closed 2026-09-03,
 [ADR 0083](../../../../decisions/0083-connector-remediation-is-a-bounded-hosted-llm-pass-that-never-writes-to-a-customer-cloud.md)
 + [ADR 0086](../../../../decisions/0086-customer-pasted-cli-output-is-a-session-only-diagnostic-input.md),
-VD1–VD12; three task files written, none started. Blocked on R13 and R14.
-Baseline `512 passed` (2026-09-03).
+VD1–VD12. **`tasks/01` built 2026-09-04** — the curated knowledge base
+(`agent_core/knowledge/connector_remediation_kb.json`, 7 seed signatures from the three field
+records), the input-gated pass `agent_core/connector_remediation.py` behind the `LLMClient`
+protocol (`RemediationInput` = exactly ADR 0083 §2's six fields, module-guarded; no DB handle, no
+cloud credential, no tool loop, no egress), T1 Guide, the typed `RemediationResult` (class echoed
+from R13, never model-set; `_sanitise_command` drops template/policy-shaped text; deterministic
+per-class `steps`), fail-open (model unreachable/timed-out/off-contract ⇒ R13's class + KB answer),
+the hosted call site in `api_validate_cloud_grant` (`agent_monitoring/` gains no model vocabulary —
+first LLM call reachable from the hosted platform), `ConnectCloud.tsx::RemediationGuide`, and
+telemetry in the new `model_pass_telemetry` table (migration `0036`; the first LLM call outside a
+`runs` record — Review Note 10). pytest `512 passed` → `512 passed` (no new tests — K7, user chose
+script-only; one existing assertion updated for the `remediation` response field). **`tasks/02`
+built 2026-09-04** — deterministic redaction at the one egress boundary (`redact_text` /
+`_redact_document`, VD7: known-value substitution over the grant's reference fields + a shape-based
+regex catch-all for AWS ARNs/account ids, GCP project numbers/service-account emails, Azure
+tenant/subscription GUIDs, and the 48-hex opaque `audience`/`external_id` shape), the sole call site
+(`ConnectorRemediationPass._egress_call`) typed to accept only `RedactedText` (a bare `str` raises
+`TypeError`), the org-wide `connector_remediation_cache` (migration `0037`, keyed on failure class +
+a redacted signature, no `tenant_id`, injected as a `RemediationCache` protocol the way `llm_client`
+is — `agent_monitoring/api.py::_DbRemediationCache` is the concrete adapter), and the per-deployment
+switch (`CONNECTOR_REMEDIATION_EXTERNAL_LOOKUP`) that degrades a KB/cache miss to `unclassified`'s
+shape rather than blocking the connect flow. Verified script-only (K7, user's explicit choice again):
+redaction over every real identifier shape from the three field records (before/after per cloud, one
+call site enforced structurally, prompt text carries no redaction instruction of its own), the cache
+demonstrated with a genuine live Fireworks call (a second org with a different AWS account id served
+from cache with zero further egress and no identifier leak), the switch demonstrated off (zero calls,
+KB still answers `service_disabled`, an unmatched signature returns `unclassified`'s shape), no
+scheduling in the new cache code. pytest `512 passed` → `512 passed` (no new tests). **`tasks/03`
+built 2026-09-04** — T2 deterministic re-render (`agent_core/connector_escalation.py::render_correction`:
+fires for `scope_mismatch`/`resource_conflict`/`input_invalid` with no model call, by re-invoking the
+same renderer that produced the artifact the customer ran; the grant drops to `pending` via a new
+lifecycle-only `db.set_org_cloud_grant_status`, `audience`/`external_id` never re-minted) and T3
+escalation (`judge_escalation` — the one added bounded LLM call, its own prompt pair — may return
+`"rerender"`, T2's fourth trigger, or `"renderer_bug"`, T3's; `api.py::_maybe_escalate_connector_failure`
+dedups by `connector_remediation.cache_signature_and_redacted_text` across every org, rate-limits,
+opens a branch + one evidence-only commit + `gh pr create` against this repository, and creates a
+**second producer** of R11's `pr_review` approval — `persona="sre_ops"`, resolved `assigned_to`,
+**no new approval type, no migration** — gated on resolution by the new
+`_require_pr_review_escalation_approver`; approving grows the shared
+`connector_remediation_cache` — `agent_core/connector_escalation.py` itself makes no git/`gh`/cloud-SDK
+call). Verified script-only (K7, user's standing choice): 21 checks against a real migrated sqlite DB
+with the model and `gh`/git stubbed, covering all 13 spec criteria — byte-identical renderer output
+even with the model stubbed to emit security-artifact-shaped text (Criteria 1–2), grant demotion
+without re-minting (Criterion 3–4), ten orgs/one escalation (Criterion 7) and eight distinct
+signatures capped at the rate limit (Criterion 8), sre_ops-only resolution (Criterion 6), no new
+approval type or migration (Criterion 5), an approved escalation answered from cache with zero
+further model calls (Criterion 10), and both grep criteria (9, 11) clean. **Genuinely owed:** a live
+end-to-end T3 run (a real pushed branch, PR and sre_ops approval) — this session's verification
+stubbed `gh`/git throughout, stated honestly rather than claimed. pytest `512 passed` → `512 passed`
+(no new tests). Frontend `tsc -b && vite build` exits 0 (`types.ts` + `ConnectCloud.tsx::RendererCorrection`
+changed). **This closes unit R15 and the whole R13 → R14 → R15 connector-experience chain.** Baseline
+`512 passed` (2026-09-04).
 
 ---
 
@@ -63,9 +113,9 @@ and it cannot make a decision. That is deliberate and is stated in ADR 0083's de
 
 | Task | What it closes | Why it is its own session |
 |---|---|---|
-| [tasks/01](tasks/01-the-bounded-pass-and-the-knowledge-base.md) | T1 Guide — the input-gated pass, the knowledge base, the named-steps surface, fail-open | The core seam: first LLM reachable from the hosted platform. It must land and be verified before anything is built on it |
-| [tasks/02](tasks/02-redacted-lookup-and-the-shared-cache.md) | Redaction, external lookup, the org-wide cache, the per-deployment switch | Redaction is a security boundary with its own test surface; it deserves an undivided session |
-| [tasks/03](tasks/03-t2-re-render-and-t3-escalation.md) | T2 re-render, T3 `pr_review` escalation to sre_ops, dedup + rate limit | The only tier that touches the product itself; reuses R11's gate and must add no new one |
+| [tasks/01](tasks/01-the-bounded-pass-and-the-knowledge-base.md) ✅ **built 2026-09-04** | T1 Guide — the input-gated pass, the knowledge base, the named-steps surface, fail-open | The core seam: first LLM reachable from the hosted platform. It must land and be verified before anything is built on it |
+| [tasks/02](tasks/02-redacted-lookup-and-the-shared-cache.md) ✅ **built 2026-09-04** | Redaction, external lookup, the org-wide cache, the per-deployment switch | Redaction is a security boundary with its own test surface; it deserves an undivided session |
+| [tasks/03](tasks/03-t2-re-render-and-t3-escalation.md) ✅ **built 2026-09-04** | T2 re-render, T3 `pr_review` escalation to sre_ops, dedup + rate limit | The only tier that touches the product itself; reuses R11's gate and must add no new one |
 
 ### Out of scope — named so a task does not drift into them
 
@@ -109,19 +159,19 @@ repaired a customer's IAM would void that claim on the exact screen built to mak
 
 | # | Requirement | State |
 |---|---|---|
-| 1 | Input-gated pass in `agent_core/`, behind `LLMClient`; no LLM logic in `agent_monitoring/` | ⬜ `tasks/01` |
-| 2 | T1 Guide: cause in the customer's words + the exact command + retry | ⬜ `tasks/01` |
-| 3 | Curated knowledge base seeded from the three field records | ⬜ `tasks/01` |
-| 4 | Named-steps surface; **no raw model text reaches the customer** | ⬜ `tasks/01` |
-| 5 | Fail-open: model unreachable ⇒ deterministic classification + KB answer | ⬜ `tasks/01` |
-| 6 | Telemetry: prompt version + cost recorded for a pass outside a `runs` record | ⬜ `tasks/01` |
-| 7 | Deterministic redaction at the egress boundary | ⬜ `tasks/02` |
-| 8 | Org-wide cache keyed by class + redacted signature | ⬜ `tasks/02` |
-| 9 | Per-deployment switch; degrades cleanly when off | ⬜ `tasks/02` |
-| 10 | T2: deterministic re-render for one grant, demoted to `pending`, with a diff | ⬜ `tasks/03` |
-| 11 | T3: PR + `pr_review` approval routed to sre_ops; no new gate, no migration | ⬜ `tasks/03` |
-| 12 | T3 dedup by failure signature + rate limit | ⬜ `tasks/03` |
-| 13 | Failure-triggered only; nothing scheduled | ⬜ all tasks |
+| 1 | Input-gated pass in `agent_core/`, behind `LLMClient`; no LLM logic in `agent_monitoring/` | ✅ `tasks/01` |
+| 2 | T1 Guide: cause in the customer's words + the exact command + retry | ✅ `tasks/01` |
+| 3 | Curated knowledge base seeded from the three field records | ✅ `tasks/01` |
+| 4 | Named-steps surface; **no raw model text reaches the customer** | ✅ `tasks/01` |
+| 5 | Fail-open: model unreachable ⇒ deterministic classification + KB answer | ✅ `tasks/01` |
+| 6 | Telemetry: prompt version + cost recorded for a pass outside a `runs` record | ✅ `tasks/01` (new `model_pass_telemetry` table, migration `0036`) |
+| 7 | Deterministic redaction at the egress boundary | ✅ `tasks/02` |
+| 8 | Org-wide cache keyed by class + redacted signature | ✅ `tasks/02` (`connector_remediation_cache`, migration `0037`) |
+| 9 | Per-deployment switch; degrades cleanly when off | ✅ `tasks/02` (`CONNECTOR_REMEDIATION_EXTERNAL_LOOKUP`) |
+| 10 | T2: deterministic re-render for one grant, demoted to `pending`, with a diff | ✅ `tasks/03` |
+| 11 | T3: PR + `pr_review` approval routed to sre_ops; no new gate, no migration | ✅ `tasks/03` |
+| 12 | T3 dedup by failure signature + rate limit | ✅ `tasks/03` |
+| 13 | Failure-triggered only; nothing scheduled | ✅ `tasks/01`–`03` |
 
 ## Existing System Fit
 

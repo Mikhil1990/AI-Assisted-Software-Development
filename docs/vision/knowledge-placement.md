@@ -28,8 +28,9 @@ brain and **product constitution**, they do not each own a copy.
 **2026-09-04.** Product docs are two things, not one: the **brain** (what the product is) and the
 **product constitution** (a shared file set every repo operates). The **repo constitution** is
 redefined as this-tree only — not a second copy of the product rules, and not something we merge
-upward to invent a product constitution. Brain updates wait until a feature closes. See
-[future-activities.md](future-activities.md). Not an ADR.
+upward to invent a product constitution. Brain updates wait until a feature closes. **How they are
+stored**, and **what connecting a repo should leave behind** (short file in their git + hosted
+how-to and brain), live in [future-activities.md](future-activities.md) — not here. Not an ADR.
 
 ---
 
@@ -82,10 +83,10 @@ product brain, and a place to record the choice.
 - **Not** "put a full `docs/` constitution into every customer repo." That is our tree, and it would
   both leak process and tax adoption ([ADR 0034](../decisions/0034-the-baseline-is-derived-current-state-not-an-ideal-reference.md)
   already forbids a fat authored baseline as a precondition).
-- **Not** "GitHub is the editor for product understanding." Onboarding today writing
-  `constitution/product/product-rules.md` into a customer repo is the *old* mix (product rules + repo
-  facts in one file). Vision splits them: product constitution is one shared file set; repo
-  constitution stays git-native and thin.
+- **Not** "GitHub is the editor for product understanding." Onboarding today may inject a mixed
+  `product-rules.md` into a **throwaway clone** (or keep it on the connection). That is the old
+  mix. Vision: a short repo file in **their git**; product how-to and brain stay **hosted**, one
+  set per product. See [future-activities.md](future-activities.md) D.
 - **Not** org-level wiki work. Deferred on purpose.
 - **Not** a product constitution assembled by merging each repo’s old rules file.
 

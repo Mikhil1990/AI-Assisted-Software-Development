@@ -29,10 +29,16 @@ changes whenever a surface, contract, or module edge does.
 
 ## Scope
 
-Governs **this** repository (the agent platform). An onboarded target repo gets its own
-`constitution/product/product-rules.md`, written by `agent-cli onboard-repo` from the same discovery
-method — see [skills-handbook.md](skills-handbook.md) §S7 and
+Governs **this** repository (the agent platform).
+
+**Today (onboarded customer repos):** onboarding may inject a starter
+`constitution/product/product-rules.md` into a throwaway clone, or keep it on the connection. It does
+not write a lasting constitution into their git. See [skills-handbook.md](skills-handbook.md) §S7 and
 [spec 03](../specs/phase-0/03-product-constitution/spec-plan.md).
+
+**Wanted (vision, not built):** a short repo-only file in **their git**, plus a hosted product how-to
+and brain they subscribe to — [future-activities.md](../../../vision/future-activities.md) D. Do not
+copy this folder into a customer repo.
 
 ## Maintenance
 

@@ -383,9 +383,11 @@ def _grant_for(client, db_path, org: str, scopes, role_arn: str):
         headers=_h(admin),
     )
     assert resp.status_code == 201, resp.text
+    # unit R16 (ADR 0087 VD2): validate blocks with no region configured, so every
+    # existing caller of this helper needs one to keep reaching `active` as before.
     patched = client.patch(
         f"/api/orgs/{org}/cloud-grants/aws",
-        json={"aws_role_arn": role_arn},
+        json={"aws_role_arn": role_arn, "aws_regions": ["us-east-1"]},
         headers=_h(admin),
     )
     assert patched.status_code == 200, patched.text

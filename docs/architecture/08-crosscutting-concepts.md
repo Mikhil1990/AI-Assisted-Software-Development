@@ -23,6 +23,18 @@ Feature Build) also stamp `context.prompt_hash = effective_prompt_hash(system_pr
 repo override and detection-mode block — immediately before the call. Product Understanding is
 deterministic (no LLM call) and does not participate; a PR-review run inherits Change Impact's hash.
 
+**The hosted platform makes exactly one model call** (unit R15, [ADR 0083](../decisions/0083-connector-remediation-is-a-bounded-hosted-llm-pass-that-never-writes-to-a-customer-cloud.md)):
+the connector remediation pass, on a failed cloud-connector validate. Its implementation lives in
+`agent_core/connector_remediation.py` behind this same `LLMClient` protocol — `agent_monitoring/api.py`
+calls `guide(...)` the way it calls `cloud_credentials.validate_*` and holds no prompt text, provider
+knowledge or model import. The pass is input-gated to a closed six-field set (ADR 0083 §2), holds no
+database handle or cloud credential, and **fails open**: an unreachable/timed-out/off-contract model
+degrades to the deterministic failure classification (unit R13) plus a curated knowledge base, never
+a blocked connect. It is the first model call outside a `runs` record, so its prompt-version and cost
+telemetry land in a standalone `model_pass_telemetry` table (migration `0036`), written by
+`agent_monitoring/` from the `PassTelemetry` the pass returns — [ADR 0015](../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md)
+is not relaxed (a model call with a redacted error string is not executing the customer's code).
+
 ## Constitution store
 
 `constitution/` — lightweight markdown files (`product/product-rules.md`, synced docs under

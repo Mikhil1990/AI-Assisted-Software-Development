@@ -22,12 +22,18 @@ run-trigger method is referenced here — the re-run invocation is text in a
 
 from __future__ import annotations
 
-from typing import List
+import logging
+from typing import List, Optional, Tuple
 
 from agent_core.integrations.pipeline_query import Pipeline, PipelineQueryContext, PipelineRun
 
+logger = logging.getLogger(__name__)
+
 
 def _client(ctx: PipelineQueryContext):
+    """The non-federated / `SecretResolver` single client — unchanged by unit R16. Also
+    what `_federated_clients` delegates to when the org has no active AWS grant, so this
+    exact code path is the only one local/self-hosted deployments ever exercise."""
     from agent_core.models.tenant import TenantEnvironment
     from agent_core.secrets import default_resolver
 
@@ -43,30 +49,22 @@ def _client(ctx: PipelineQueryContext):
         or tenant_env.aws.region
         or ctx.region
     )
-    # Federated first (R12). `None` -> the SecretResolver path below, unchanged.
-    from agent_core.cloud_credentials import (
-        missing_cloud_credential_message,
-        resolve_cloud_credential,
-    )
-
-    federated = resolve_cloud_credential("aws", tenant_env.tenant_id, "pipeline_read")
-    if federated is not None:
-        keys = dict(federated.credential)
-    else:
-        keys = {
-            "aws_access_key_id": resolver.resolve(
-                "aws-access-key-id", env_var="AGENT_AWS_ACCESS_KEY_ID", tenant_env=tenant_env
-            ),
-            "aws_secret_access_key": resolver.resolve(
-                "aws-secret-access-key",
-                env_var="AGENT_AWS_SECRET_ACCESS_KEY",
-                tenant_env=tenant_env,
-            ),
-            "aws_session_token": resolver.resolve(
-                "aws-session-token", env_var="AGENT_AWS_SESSION_TOKEN", tenant_env=tenant_env
-            ),
-        }
+    keys = {
+        "aws_access_key_id": resolver.resolve(
+            "aws-access-key-id", env_var="AGENT_AWS_ACCESS_KEY_ID", tenant_env=tenant_env
+        ),
+        "aws_secret_access_key": resolver.resolve(
+            "aws-secret-access-key",
+            env_var="AGENT_AWS_SECRET_ACCESS_KEY",
+            tenant_env=tenant_env,
+        ),
+        "aws_session_token": resolver.resolve(
+            "aws-session-token", env_var="AGENT_AWS_SESSION_TOKEN", tenant_env=tenant_env
+        ),
+    }
     if not region or not keys.get("aws_access_key_id") or not keys.get("aws_secret_access_key"):
+        from agent_core.cloud_credentials import missing_cloud_credential_message
+
         raise ValueError(
             missing_cloud_credential_message(
                 "aws",
@@ -83,8 +81,43 @@ def _client(ctx: PipelineQueryContext):
     return boto3.client("codepipeline", region_name=region, **keys)
 
 
-def list_codepipelines(ctx: PipelineQueryContext) -> List[Pipeline]:
-    client = _client(ctx)
+def _federated_clients(
+    ctx: PipelineQueryContext,
+) -> Optional[List[Tuple[Optional[str], object]]]:
+    """One `codepipeline` client per region configured on an active federated AWS grant
+    (unit R16, ADR 0087 §4) — `[(region, client), ...]`. `None` means no active grant (or
+    no valid `.aws` binding to check one against) — the caller falls back to `_client`
+    unchanged, which owns every binding-validation error message on that path."""
+    from agent_core.models.tenant import TenantEnvironment
+
+    tenant_env = ctx.tenant_env
+    if not isinstance(tenant_env, TenantEnvironment) or tenant_env.aws is None:
+        return None
+
+    from agent_core.cloud_credentials import resolve_cloud_credential
+
+    federated = resolve_cloud_credential("aws", tenant_env.tenant_id, "pipeline_read")
+    if federated is None:
+        return None
+
+    # Region axis (ADR 0087 §2/§4): `AGENT_AWS_REGION` is never consulted for a federated
+    # grant. `tasks/01` already blocks an unconfigured grant before a federated credential
+    # resolves for it, so an empty list here is a bug upstream, not a silent default.
+    regions = [r for r in (federated.regions or ()) if r]
+    if not regions:
+        raise ValueError(
+            "No AWS region is configured for this grant. Configure at least one region "
+            "in Settings -> Connect cloud before it can validate or be read from."
+        )
+    try:
+        import boto3
+    except ImportError as exc:
+        raise ImportError("boto3 isn't installed — run `uv sync --extra aws-mgmt`") from exc
+    keys = dict(federated.credential)
+    return [(region, boto3.client("codepipeline", region_name=region, **keys)) for region in regions]
+
+
+def _paginate_codepipelines(client, region: Optional[str]) -> List[Pipeline]:
     pipelines: List[Pipeline] = []
     next_token = ""
     while True:
@@ -92,17 +125,18 @@ def list_codepipelines(ctx: PipelineQueryContext) -> List[Pipeline]:
         page = client.list_pipelines(**kwargs)
         for p in page.get("pipelines", []):
             name = p.get("name", "")
-            pipelines.append(Pipeline(id=name, name=name, system="aws", source_ref="codepipeline"))
+            pipelines.append(
+                Pipeline(id=name, name=name, system="aws", source_ref="codepipeline", region=region)
+            )
         next_token = page.get("nextToken", "")
         if not next_token:
             break
     return pipelines
 
 
-def pipeline_executions(
-    pipeline_id: str, ctx: PipelineQueryContext, limit: int = 20
+def _paginate_pipeline_executions(
+    client, pipeline_id: str, limit: int, region: Optional[str]
 ) -> List[PipelineRun]:
-    client = _client(ctx)
     page = client.list_pipeline_executions(pipelineName=pipeline_id, maxResults=int(limit))
     runs: List[PipelineRun] = []
     for e in page.get("pipelineExecutionSummaries", []):
@@ -120,6 +154,53 @@ def pipeline_executions(
                 started_at=str(e.get("startTime", "")),
                 head_sha=rev.get("revisionId", ""),
                 url="",
+                region=region,
             )
+        )
+    return runs
+
+
+def list_codepipelines(ctx: PipelineQueryContext) -> List[Pipeline]:
+    federated_clients = _federated_clients(ctx)
+    if federated_clients is None:
+        return _paginate_codepipelines(_client(ctx), region=None)
+
+    pipelines: List[Pipeline] = []
+    any_region_succeeded = False
+    errors: List[str] = []
+    for region, client in federated_clients:
+        try:
+            pipelines.extend(_paginate_codepipelines(client, region))
+            any_region_succeeded = True
+        except Exception as exc:  # one region's failure must not blank the others
+            logger.warning("AWS CodePipeline list failed in region %s: %s", region, exc)
+            errors.append(f"{region}: {exc}")
+    if not any_region_succeeded and errors:
+        raise ValueError(
+            f"AWS CodePipeline list failed in every configured region: {'; '.join(errors)}"
+        )
+    return pipelines
+
+
+def pipeline_executions(
+    pipeline_id: str, ctx: PipelineQueryContext, limit: int = 20
+) -> List[PipelineRun]:
+    federated_clients = _federated_clients(ctx)
+    if federated_clients is None:
+        return _paginate_pipeline_executions(_client(ctx), pipeline_id, limit, region=None)
+
+    runs: List[PipelineRun] = []
+    any_region_succeeded = False
+    errors: List[str] = []
+    for region, client in federated_clients:
+        try:
+            runs.extend(_paginate_pipeline_executions(client, pipeline_id, limit, region))
+            any_region_succeeded = True
+        except Exception as exc:  # one region's failure must not blank the others
+            logger.warning("AWS CodePipeline executions read failed in region %s: %s", region, exc)
+            errors.append(f"{region}: {exc}")
+    if not any_region_succeeded and errors:
+        raise ValueError(
+            f"AWS CodePipeline executions read failed in every configured region: {'; '.join(errors)}"
         )
     return runs

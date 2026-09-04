@@ -21,9 +21,13 @@ import { relativeTime } from "../format";
 import { useIdentity } from "../identity";
 import type {
   CloudGrant,
+  CloudGrantCheck,
   CloudGrantDelegationIssued,
   CloudGrantPreflight,
   CloudGrantTemplate,
+  CloudGrantValidation,
+  CloudRemediationGuide,
+  CloudRendererCorrection,
   RuntimeConfig,
 } from "../types";
 
@@ -158,17 +162,28 @@ export const CLOUD_PREFLIGHT_CANNOT_VERIFY_COPY =
   "answer only routes the setup — if you cannot do it yourself, the next step lets you " +
   "hand the cloud part to whoever can. It is not a gate, and you can change it later.";
 
-// VD11 / Step 8 / Review Note 9 — a first-class statement of the AWS single-region
-// boundary. No region field: a single-value one would look configured and still be wrong
-// for a multi-region enterprise (that is unit R16). Names the operator setting and the
-// default so a customer outside it knows before relying on a read.
-export const AWS_REGION_LIMITATION_COPY =
-  "This platform reads AWS in one region, set once for the whole deployment by your " +
-  "operator (the AGENT_AWS_REGION setting, default us-east-1) — not per connection. The " +
-  "trust you create works in any region, but resource and incident reads only see that " +
-  "one. If your resources are elsewhere, or spread across regions, tell us before you " +
-  "rely on inventory or incident reads — full multi-region support is coming as a " +
-  "separate piece of work (unit R16).";
+// unit R16 tasks/03, ADR 0087 §2 — the AWS regions this grant reads. There is no default:
+// inventory, pipeline and incident-enrichment reads fan out across exactly this list, and
+// a federated grant with none set cannot validate and cannot be read from (VD2). A short
+// closed list is enough for v1 — the same closed-list convention `CLOUD_SCOPES` uses; an
+// admin whose region is not here still has the `aws_regions` PATCH, and this list can grow.
+// The picker starts empty: ADR 0087 rejects any pre-filled default, operator or otherwise.
+export const AWS_REGION_CHOICES: { key: string; label: string }[] = [
+  { key: "us-east-1", label: "us-east-1 — N. Virginia" },
+  { key: "us-east-2", label: "us-east-2 — Ohio" },
+  { key: "us-west-1", label: "us-west-1 — N. California" },
+  { key: "us-west-2", label: "us-west-2 — Oregon" },
+  { key: "ca-central-1", label: "ca-central-1 — Canada" },
+  { key: "eu-west-1", label: "eu-west-1 — Ireland" },
+  { key: "eu-west-2", label: "eu-west-2 — London" },
+  { key: "eu-central-1", label: "eu-central-1 — Frankfurt" },
+  { key: "eu-north-1", label: "eu-north-1 — Stockholm" },
+  { key: "ap-south-1", label: "ap-south-1 — Mumbai" },
+  { key: "ap-southeast-1", label: "ap-southeast-1 — Singapore" },
+  { key: "ap-southeast-2", label: "ap-southeast-2 — Sydney" },
+  { key: "ap-northeast-1", label: "ap-northeast-1 — Tokyo" },
+  { key: "sa-east-1", label: "sa-east-1 — São Paulo" },
+];
 
 // AWS field record F6 / GCP §6.6 / Azure §6.5: `checked: false` is the EXPECTED answer on
 // a correctly least-privileged grant, because the check needs a permission the closed role
@@ -374,7 +389,10 @@ function grantStep(cloud: string, g: CloudGrant | undefined): GrantStep {
   if (g.status === "active") return "connected";
   const refs =
     cloud === "aws"
-      ? Boolean(g.aws_role_arn)
+      ? // unit R16 (ADR 0087 §2, VD2): a region is as much a precondition for verifying an
+        // AWS grant as the role ARN — an empty list blocks validate the same way a missing
+        // ARN does, so the step machine holds at `deploy` until both are set.
+        Boolean(g.aws_role_arn) && g.aws_regions.length > 0
       : cloud === "gcp"
         ? Boolean(g.gcp_workload_identity_provider && g.gcp_service_account_email)
         : Boolean(g.azure_tenant_id && g.azure_subscription_id && g.azure_resource_group);
@@ -502,6 +520,96 @@ function PreflightQuestion({
   );
 }
 
+const REMEDIATION_PROVENANCE_LABEL: Record<CloudRemediationGuide["provenance"], string> = {
+  knowledge_base: "Known fix",
+  model_proposal: "Suggested — from reading your cloud's error",
+  unavailable: "Detailed diagnosis unavailable",
+};
+
+// unit R15 tasks/01, ADR 0083 — T1 Guide. Rendered from the LAST validate RESPONSE, not the
+// stored grant: it is a per-attempt aid tied to clicking Verify, not durable evidence (the
+// classified evidence on the grant row is what persists — R13). Every field shown here is
+// server-provided and typed (`CloudRemediationGuide`); the steps come from a deterministic
+// per-class list, and there is no raw-model-text field to render (VD11). It stays silent
+// while a first `not_propagated` failure is still provisional — same rule ValidationReport
+// uses — so "wait and retry" is said once, not twice (spec Criterion 9).
+function RemediationGuide({
+  guide,
+  status,
+  attempts,
+}: {
+  guide: CloudRemediationGuide | null;
+  status: CloudGrant["status"];
+  attempts: number;
+}) {
+  if (!guide || status === "active") return null;
+  const provisional =
+    attempts <= 1 && (!guide.failure_class || guide.failure_class === "not_propagated");
+  if (provisional) return null;
+
+  return (
+    <div className="cloud-remediation-guide">
+      <p className="hint" style={{ margin: "0 0 4px" }}>
+        {REMEDIATION_PROVENANCE_LABEL[guide.provenance]}
+      </p>
+      {guide.steps.length > 0 && (
+        <ol className="onboarding-checklist" style={{ margin: "0 0 8px" }}>
+          {guide.steps.map((s) => (
+            <li key={s}>{s}</li>
+          ))}
+        </ol>
+      )}
+      {guide.unrecognised && (
+        <p style={{ margin: "0 0 4px" }}>
+          We don&rsquo;t recognise this error your cloud returned. Here it is exactly as your
+          cloud sent it:
+        </p>
+      )}
+      <p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{guide.explanation}</p>
+      {guide.command && (
+        <pre
+          className="cloud-remediation"
+          style={{ margin: "8px 0 0", whiteSpace: "pre-wrap" }}
+        >
+          <code>{guide.command}</code>
+        </pre>
+      )}
+      {guide.retry_offered && (
+        <p className="hint" style={{ margin: "8px 0 0" }}>
+          Once that is done, click <strong>Verify connection</strong> again.
+        </p>
+      )}
+    </div>
+  );
+}
+
+// unit R15 tasks/03 — T2 re-render. `correction.diff` is a unified diff against the
+// artifact the customer already ran; it can be empty (nothing textually changed) and the
+// message below is still shown, because the grant was still demoted to `pending` (Step 3)
+// — never silently, even when there is nothing to show a diff of.
+function RendererCorrection({ correction }: { correction: CloudRendererCorrection | null }) {
+  if (!correction || !correction.corrected_artifact) return null;
+  return (
+    <div className="cloud-remediation-guide">
+      <p style={{ margin: "0 0 4px", fontWeight: 600 }}>Corrected connect artifact</p>
+      {correction.message && (
+        <p style={{ margin: "0 0 8px" }}>{correction.message}</p>
+      )}
+      {correction.diff && (
+        <pre
+          className="cloud-remediation"
+          style={{ margin: "0 0 8px", whiteSpace: "pre-wrap" }}
+        >
+          <code>{correction.diff}</code>
+        </pre>
+      )}
+      <pre className="cloud-remediation" style={{ margin: 0, whiteSpace: "pre-wrap" }}>
+        <code>{correction.corrected_artifact}</code>
+      </pre>
+    </div>
+  );
+}
+
 // The validate report — rendered from the STORED grant (unit R13, ADR 0081 §1), never
 // from a validate response held in component state: that is what makes the warning below
 // survive a page reload (spec Evaluation Criterion 9). Three states per check.
@@ -602,11 +710,11 @@ function ValidationReport({ grant, attempts }: { grant: CloudGrant; attempts: nu
             : ""}
         </p>
       )}
-      <ul className="onboarding-checklist">
-        {grant.checks.map((c) => {
+      {(() => {
+        const renderCheck = (c: CloudGrantCheck) => {
           const state = !c.checked ? "unverified" : c.ok ? "passed" : "failed";
           return (
-            <li key={c.check}>
+            <li key={c.region ? `${c.check}@${c.region}` : c.check}>
               <span className={`step-icon ${state === "failed" ? "warn" : ""}`}>
                 {state === "passed" ? (
                   <CheckCircle2 size={14} />
@@ -660,8 +768,41 @@ function ValidationReport({ grant, attempts }: { grant: CloudGrant; attempts: nu
               )}
             </li>
           );
-        })}
-      </ul>
+        };
+
+        // unit R16 (ADR 0087 §3): the per-scope read checks now carry a `region`. Group the
+        // list by it so a customer with 3 regions × 2 scopes sees all 6 pairs under their
+        // region rather than an undifferentiated list. Checks with no region — the exchange,
+        // the trust-policy and least-privilege checks, which are role properties and not
+        // regional (spec Review Note 3) — stay in one leading group. When nothing carries a
+        // region (GCP, Azure, a pre-R16 AWS grant) this is byte-for-byte the flat list it
+        // has always been.
+        const regional = grant.checks.filter((c) => c.region);
+        if (regional.length === 0) {
+          return (
+            <ul className="onboarding-checklist">{grant.checks.map(renderCheck)}</ul>
+          );
+        }
+        const roleLevel = grant.checks.filter((c) => !c.region);
+        const regions = [...new Set(regional.map((c) => c.region as string))];
+        return (
+          <>
+            {roleLevel.length > 0 && (
+              <ul className="onboarding-checklist">{roleLevel.map(renderCheck)}</ul>
+            )}
+            {regions.map((rgn) => (
+              <div key={rgn} className="cloud-region-checks">
+                <p className="hint" style={{ margin: "8px 0 2px", fontWeight: 600 }}>
+                  Region <code>{rgn}</code>
+                </p>
+                <ul className="onboarding-checklist">
+                  {regional.filter((c) => c.region === rgn).map(renderCheck)}
+                </ul>
+              </div>
+            ))}
+          </>
+        );
+      })()}
     </div>
   );
 }
@@ -1056,10 +1197,20 @@ function CloudGrantCard({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // unit R15 — the T1 Guide from the LAST validate call. Transient by design (see
+  // `RemediationGuide`); cleared when the grant reaches `active`.
+  const [remediation, setRemediation] = useState<CloudRemediationGuide | null>(null);
+  // unit R15 tasks/03 — T2's corrected artifact from the LAST validate call. Transient the
+  // same way `remediation` is; the grant itself already reflects the `pending` demotion.
+  const [correction, setCorrection] = useState<CloudRendererCorrection | null>(null);
 
   // Pre-flight readiness (ADR 0082 §2). Asked before the grant is minted, then stored ON
   // the grant and shown from there on re-entry. `null` = not answered yet.
   const [preflight, setPreflight] = useState<CloudGrantPreflight | null>(null);
+
+  // unit R16 tasks/03 — the AWS region list the admin selects for this grant (ADR 0087 §2).
+  // Starts empty; synced from the grant once one exists (VD2 — no default is ever filled in).
+  const [awsRegions, setAwsRegions] = useState<string[]>([]);
 
   // Paste-back / pre-artifact reference fields.
   const [roleArn, setRoleArn] = useState("");
@@ -1072,6 +1223,13 @@ function CloudGrantCard({
   useEffect(() => {
     if (grant) setScopes(grant.feature_scopes.length ? grant.feature_scopes : ["infra_read"]);
   }, [grant?.feature_scopes.join(",")]);
+
+  // Once a grant exists its stored `aws_regions` is the source of truth (same pattern as
+  // `feature_scopes` above) — an admin resuming from another device sees the regions they
+  // chose, not an empty control.
+  useEffect(() => {
+    if (grant) setAwsRegions(grant.aws_regions);
+  }, [grant?.aws_regions.join(",")]);
 
   // Once a grant exists its stored declaration is the source of truth (VD1) — a customer
   // resuming from another device sees the answer they gave, not an empty control.
@@ -1234,7 +1392,11 @@ function CloudGrantCard({
                 </p>
               )}
               {cloud === "aws" && (
-                <p className="hint cloud-region-note">{AWS_REGION_LIMITATION_COPY}</p>
+                <p className="hint">
+                  After the grant is created you will choose which AWS region(s) this
+                  platform reads — inventory and incident reads fan out across exactly the
+                  regions you pick, and there is no default.
+                </p>
               )}
 
               {/* Pre-flight, before anything is minted (ADR 0082 §2). */}
@@ -1269,9 +1431,6 @@ function CloudGrantCard({
               <p className="cloud-outcome">{CLOUD_OUTCOME_COPY[cloud]}</p>
               <p className="hint cloud-claim">{CLOUD_NEVER_RUN_COPY}</p>
               <WhatStopsYou cloud={cloud} />
-              {cloud === "aws" && (
-                <p className="hint cloud-region-note">{AWS_REGION_LIMITATION_COPY}</p>
-              )}
               {cloud === "azure" ? (
                 <p className="hint">{AZURE_ISOLATION_COPY}</p>
               ) : (
@@ -1394,6 +1553,67 @@ function CloudGrantCard({
                 </>
               )}
 
+              {/* -------- unit R16 — the AWS regions this grant reads (ADR 0087 §2) ----
+                  The same closed-list multi-select shape as the scope checkboxes. A
+                  delegate may set this too (they hold the cloud access and know where the
+                  resources are) — the server only refuses `feature_scopes`/pre-flight on a
+                  capability, not this. `grantStep` holds at `deploy` until at least one is
+                  saved, so the Verify button below cannot appear on an unconfigured grant
+                  (VD2) — this is the same precondition gate the Role ARN uses. */}
+              {cloud === "aws" && (
+                <div className="cloud-region-picker">
+                  <p style={{ margin: "0 0 4px", fontWeight: 600 }}>AWS regions to read</p>
+                  <p className="hint" style={{ marginTop: 0 }}>
+                    This platform reads each region you select — inventory, pipeline and
+                    incident-enrichment reads all fan out across exactly this list, tagging
+                    every result with its region. There is no default: a region not listed
+                    here is never read, and the connection cannot be verified until at least
+                    one is chosen.
+                  </p>
+                  {AWS_REGION_CHOICES.map((r) => (
+                    <label key={r.key} className="cloud-scope">
+                      <input
+                        type="checkbox"
+                        checked={awsRegions.includes(r.key)}
+                        onChange={(e) =>
+                          setAwsRegions((prev) =>
+                            e.target.checked
+                              ? [...prev, r.key]
+                              : prev.filter((k) => k !== r.key)
+                          )
+                        }
+                      />
+                      <span>{r.label}</span>
+                    </label>
+                  ))}
+                  {(grant?.aws_regions.length ?? 0) === 0 && (
+                    <p className="hint cloud-warning">
+                      No AWS region is configured for this grant yet. Choose at least one and
+                      save it — until then this connection cannot be verified or read from
+                      (ADR 0087 §2).
+                    </p>
+                  )}
+                  <div className="settings-row">
+                    <button
+                      className="btn"
+                      disabled={busy || awsRegions.length === 0}
+                      onClick={() =>
+                        run(() =>
+                          updateCloudGrant(
+                            orgId,
+                            cloud,
+                            { aws_regions: awsRegions },
+                            capabilityToken
+                          )
+                        )
+                      }
+                    >
+                      Save regions
+                    </button>
+                  </div>
+                </div>
+              )}
+
               {/* -------- step 3 — paste back what THEIR console produced ------------- */}
               {cloud === "aws" && (
                 <>
@@ -1500,7 +1720,11 @@ function CloudGrantCard({
                 onClick={() =>
                   run(
                     () => validateCloudGrant(orgId, cloud, capabilityToken),
-                    () => setAttempts((n) => n + 1)
+                    (r: CloudGrantValidation) => {
+                      setAttempts((n) => n + 1);
+                      setRemediation(r.status === "active" ? null : r.remediation ?? null);
+                      setCorrection(r.status === "active" ? null : r.t2 ?? null);
+                    }
                   )
                 }
               >
@@ -1514,6 +1738,10 @@ function CloudGrantCard({
               grant.status === "check_failed") && (
               <ValidationReport grant={grant} attempts={attempts} />
             )}
+          {grant && (
+            <RemediationGuide guide={remediation} status={grant.status} attempts={attempts} />
+          )}
+          {grant && <RendererCorrection correction={correction} />}
 
           {/* -------- delegate this step by a signed link (unit R14, ADR 0082 §3) ---- */}
           {canManage && grant && step !== "connected" && (

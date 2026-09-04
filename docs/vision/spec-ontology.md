@@ -79,6 +79,8 @@ repos; the baseline is not duplicated into each
 > `observed` — [question #21](open-questions.md), [ADR 0035](../decisions/0035-only-human-decisions-ratify-each-persona-has-a-decision-queue.md).
 > **Placement (vision 2026-08-29, not built):** the baseline is the hosted product brain, not a file
 > copied into every connected repo — [knowledge-placement.md](knowledge-placement.md).
+> Onboarding today still drafts a **per-repo** snapshot (01/03/12). One brain that later repos
+> join is [future-activities.md](future-activities.md) D — not built.
 
 **Feature Dossier** — one per feature, and the single object the feature *is*. Not a copy of arc42;
 a **change set against the baseline**: the subset of sections this feature amends, each with proposed

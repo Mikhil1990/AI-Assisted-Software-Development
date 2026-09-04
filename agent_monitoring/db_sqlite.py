@@ -363,21 +363,34 @@ def create_patch_approval(conn: sqlite3.Connection, run_id: str, patch_data_json
 
 
 def create_pr_review_approval(
-    conn: sqlite3.Connection, run_id: str, pr_url: str, review_data_json: str
+    conn: sqlite3.Connection,
+    run_id: str,
+    pr_url: str,
+    review_data_json: str,
+    persona: Optional[str] = None,
+    assigned_to: Optional[str] = None,
 ) -> str:
-    """Create a `type='pr_review'` gate for the hosted Model B PR path (unit R11,
-    [ADR 0064]). The `impact-pr` worker job runs PU -> CIA and then parks here instead of
-    posting a PR comment; `review_data_json` carries `{repo_full_name, pr_number,
-    tenant_id, action, run_id, report}` so the follow-on `impact-pr-publish` job can post
-    the one sticky comment once a human approves or rejects. Unassigned by construction
-    (`persona`/`assigned_to` NULL) — any org member may resolve it (ADR 0045 §2)."""
+    """Create a `type='pr_review'` gate. Two producers share it:
+
+    - Unit R11 ([ADR 0064]) — the hosted Model B PR path. The `impact-pr` worker job runs
+      PU -> CIA and then parks here instead of posting a PR comment; `review_data_json`
+      carries `{repo_full_name, pr_number, tenant_id, action, run_id, report}` so the
+      follow-on `impact-pr-publish` job can post the one sticky comment once a human
+      approves or rejects. Called with `persona`/`assigned_to` both omitted — unassigned by
+      construction, any org member may resolve it (ADR 0045 §2).
+    - Unit R15 `tasks/03` (ADR 0083 §5) — a T3 escalation. Called with
+      `persona="sre_ops"` and a resolved `assigned_to` (ADR 0063/0074's org-persona-slot
+      pattern), so `approve_approval`/`reject_approval` gate it to that slot's holder or an
+      org admin, the same way `section_ratification` under `sre_ops` already does. **No
+      new approval type and no migration** — `persona`/`assigned_to` are existing columns
+      on this same table."""
     approval_id = str(uuid.uuid4())
     conn.execute(
         """
         INSERT INTO approvals (id, run_id, type, status, pr_url, reason, patch_data, created_at, resolved_at, tenant_id, persona, assigned_to)
-        VALUES (?, ?, 'pr_review', 'pending', ?, NULL, ?, ?, NULL, ?, NULL, NULL)
+        VALUES (?, ?, 'pr_review', 'pending', ?, NULL, ?, ?, NULL, ?, ?, ?)
         """,
-        (approval_id, run_id, pr_url, review_data_json, _now(), _run_tenant_id(conn, run_id)),
+        (approval_id, run_id, pr_url, review_data_json, _now(), _run_tenant_id(conn, run_id), persona, assigned_to),
     )
     conn.commit()
     return approval_id
@@ -1462,7 +1475,7 @@ _CLOUD_GRANT_COLUMNS = (
     "write_capable_roles, validation_failure_class, validation_raw_error, "
     "validated_by, last_check_attempted_at, preflight_can_create_identity, "
     "delegation_jti, delegation_recipient, delegation_issued_by, delegation_issued_at, "
-    "delegation_expires_at, delegation_opened_at, delegation_revoked_at"
+    "delegation_expires_at, delegation_opened_at, delegation_revoked_at, aws_regions"
 )
 
 # Columns stored as JSON text (ADR 0081 §1) — deserialized on every read so a caller
@@ -1517,6 +1530,7 @@ def upsert_org_cloud_grant(
     azure_resource_group: Optional[str] = None,
     azure_log_analytics_workspace_id: Optional[str] = None,
     preflight_can_create_identity: Optional[str] = None,
+    aws_regions: Optional[str] = None,
     status: str = "pending",
     updated_by: Optional[str] = None,
 ) -> None:
@@ -1536,9 +1550,9 @@ def upsert_org_cloud_grant(
             (org_id, cloud, audience, external_id, feature_scopes, aws_role_arn,
              gcp_workload_identity_provider, gcp_service_account_email, azure_tenant_id,
              azure_consent_status, azure_subscription_id, azure_resource_group,
-             azure_log_analytics_workspace_id, preflight_can_create_identity, status,
-             last_validated_at, last_error, created_at, updated_at, updated_by)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?)
+             azure_log_analytics_workspace_id, preflight_can_create_identity, aws_regions,
+             status, last_validated_at, last_error, created_at, updated_at, updated_by)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?)
         ON CONFLICT(org_id, cloud) DO UPDATE SET
             feature_scopes = excluded.feature_scopes,
             aws_role_arn = excluded.aws_role_arn,
@@ -1550,6 +1564,7 @@ def upsert_org_cloud_grant(
             azure_resource_group = excluded.azure_resource_group,
             azure_log_analytics_workspace_id = excluded.azure_log_analytics_workspace_id,
             preflight_can_create_identity = excluded.preflight_can_create_identity,
+            aws_regions = excluded.aws_regions,
             status = excluded.status,
             updated_at = excluded.updated_at,
             updated_by = excluded.updated_by
@@ -1569,6 +1584,7 @@ def upsert_org_cloud_grant(
             azure_resource_group,
             azure_log_analytics_workspace_id,
             preflight_can_create_identity,
+            aws_regions,
             status,
             _now(),
             _now(),
@@ -1632,6 +1648,23 @@ def set_org_cloud_grant_validation(
                 cloud,
             ),
         )
+    conn.commit()
+    return cur.rowcount > 0
+
+
+def set_org_cloud_grant_status(
+    conn: sqlite3.Connection, org_id: str, cloud: str, status: str, updated_by: Optional[str] = None
+) -> bool:
+    """Lifecycle status only — no validation evidence touched (unit R15 `tasks/03`, T2).
+    Distinct from `set_org_cloud_grant_validation`, which owns the evidence columns: a T2
+    re-render did not run a live check, so writing through that function would fabricate an
+    evidence row. `audience` and `external_id` are untouched by construction — this
+    function has no parameter for them (Step 3: never re-minted)."""
+    cur = conn.execute(
+        "UPDATE org_cloud_grants SET status = ?, updated_at = ?, updated_by = ? "
+        "WHERE org_id = ? AND cloud = ?",
+        (status, _now(), updated_by, org_id, cloud),
+    )
     conn.commit()
     return cur.rowcount > 0
 
@@ -1781,6 +1814,195 @@ def list_recommendations(conn: sqlite3.Connection, approval_id: str) -> List[dic
         (approval_id,),
     ).fetchall()
     return [dict(row) for row in rows]
+
+
+# --- Model pass telemetry (unit R15, spec phase-b/33 tasks/01, ADR 0083 Review Note 10) --
+
+_MODEL_PASS_TELEMETRY_COLUMNS = (
+    "id",
+    "tenant_id",
+    "pass_kind",
+    "cloud",
+    "failure_class",
+    "disposition",
+    "model",
+    "pass_version",
+    "pass_hash",
+    "kb_version",
+    "input_tokens",
+    "output_tokens",
+    "cost_usd",
+    "created_at",
+)
+
+
+def record_model_pass_telemetry(
+    conn: sqlite3.Connection,
+    *,
+    tenant_id: Optional[str],
+    pass_kind: str,
+    disposition: str,
+    cloud: Optional[str] = None,
+    failure_class: Optional[str] = None,
+    model: Optional[str] = None,
+    pass_version: Optional[str] = None,
+    pass_hash: Optional[str] = None,
+    kb_version: Optional[str] = None,
+    input_tokens: Optional[int] = None,
+    output_tokens: Optional[int] = None,
+    cost_usd: Optional[float] = None,
+) -> str:
+    """One append-only row per completed model pass that runs outside a `runs` record
+    (migration `0036`). The connector remediation pass (ADR 0083) is the first such caller;
+    it holds no DB handle, so `agent_monitoring/api.py` writes this after the pass returns.
+    Every metric is nullable — a knowledge-base hit has no tokens and no cost, and `NULL`
+    means "not captured", never `0` (P6 / ADR 0046 §1)."""
+    row_id = str(uuid.uuid4())
+    conn.execute(
+        f"""
+        INSERT INTO model_pass_telemetry ({", ".join(_MODEL_PASS_TELEMETRY_COLUMNS)})
+        VALUES ({", ".join("?" for _ in _MODEL_PASS_TELEMETRY_COLUMNS)})
+        """,
+        (
+            row_id,
+            tenant_id,
+            pass_kind,
+            cloud,
+            failure_class,
+            disposition,
+            model,
+            pass_version,
+            pass_hash,
+            kb_version,
+            input_tokens,
+            output_tokens,
+            cost_usd,
+            _now(),
+        ),
+    )
+    conn.commit()
+    return row_id
+
+
+def list_model_pass_telemetry(
+    conn: sqlite3.Connection, tenant_id: Optional[str] = None, limit: int = 100
+) -> List[dict]:
+    """Telemetry rows, newest first. `tenant_id=None` returns every tenant's rows."""
+    if tenant_id is None:
+        rows = conn.execute(
+            "SELECT * FROM model_pass_telemetry ORDER BY created_at DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+    else:
+        rows = conn.execute(
+            "SELECT * FROM model_pass_telemetry WHERE tenant_id = ? ORDER BY created_at DESC LIMIT ?",
+            (tenant_id, limit),
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+# --- Connector remediation cache (unit R15, spec phase-b/33 tasks/02, VD8) -------------
+#
+# Org-wide, keyed by `(failure_class, signature)` — never `tenant_id`. Everything written
+# here has already passed `agent_core/connector_remediation.py`'s redaction boundary; this
+# module only stores and retrieves.
+
+
+def get_remediation_cache_entry(
+    conn: sqlite3.Connection, failure_class: str, signature: str
+) -> Optional[dict]:
+    row = conn.execute(
+        "SELECT * FROM connector_remediation_cache WHERE failure_class = ? AND signature = ?",
+        (failure_class, signature),
+    ).fetchone()
+    return dict(row) if row else None
+
+
+def set_remediation_cache_entry(
+    conn: sqlite3.Connection,
+    *,
+    failure_class: str,
+    signature: str,
+    explanation: str,
+    command: Optional[str],
+    retry: bool,
+    redacted_query: Optional[str] = None,
+    learned_from: Optional[str] = None,
+) -> None:
+    """Insert or replace one cache entry. `ON CONFLICT` on the `(failure_class, signature)`
+    primary key: a re-learned entry overwrites the stale one rather than accumulating rows."""
+    conn.execute(
+        """
+        INSERT INTO connector_remediation_cache
+            (failure_class, signature, explanation, command, retry, redacted_query,
+             learned_from, learned_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(failure_class, signature) DO UPDATE SET
+            explanation = excluded.explanation,
+            command = excluded.command,
+            retry = excluded.retry,
+            redacted_query = excluded.redacted_query,
+            learned_from = excluded.learned_from,
+            learned_at = excluded.learned_at
+        """,
+        (failure_class, signature, explanation, command, bool(retry), redacted_query, learned_from, _now()),
+    )
+    conn.commit()
+
+
+def delete_remediation_cache_entry(conn: sqlite3.Connection, failure_class: str, signature: str) -> bool:
+    """Remove one entry — the "found and removed" half of Step 4 / Criterion 9."""
+    cur = conn.execute(
+        "DELETE FROM connector_remediation_cache WHERE failure_class = ? AND signature = ?",
+        (failure_class, signature),
+    )
+    conn.commit()
+    return cur.rowcount > 0
+
+
+def list_remediation_cache_entries(conn: sqlite3.Connection, limit: int = 200) -> List[dict]:
+    rows = conn.execute(
+        "SELECT * FROM connector_remediation_cache ORDER BY learned_at DESC LIMIT ?",
+        (limit,),
+    ).fetchall()
+    return [dict(row) for row in rows]
+
+
+# --- T3 escalation dedup and rate limit (unit R15, spec phase-b/33 tasks/03, VD10) -----
+#
+# Additive query functions only — no new table, no new approval type. Dedup and the rate
+# limit both need visibility **across every org** (Review Note 7: a provider change breaks
+# everyone at once), unlike every other approval query in this module, which is
+# `tenant_id`-scoped by design. The signature is embedded in `patch_data` as JSON (the
+# `create_patch_approval` precedent ADR 0064 already cites) — a `LIKE` match on its
+# rendered form is a small, honest cost for staying inside "no migration" (VD9).
+
+
+def find_open_connector_escalation(conn: sqlite3.Connection, signature: str) -> Optional[dict]:
+    """The open (`pending`) `pr_review` escalation for this failure signature, if any, from
+    **any** org — "one signature, one open escalation, however many orgs hit it"
+    (Criterion 7). `None` once it resolves (approved or rejected), so a genuinely new
+    occurrence after a prior one closed opens a fresh escalation rather than being
+    suppressed forever."""
+    signature_needle = f'%"signature": "{signature}"%'
+    row = conn.execute(
+        "SELECT * FROM approvals WHERE type = 'pr_review' AND status = 'pending' "
+        "AND patch_data LIKE '%\"source\": \"connector_remediation_escalation\"%' "
+        "AND patch_data LIKE ? ORDER BY created_at ASC LIMIT 1",
+        (signature_needle,),
+    ).fetchone()
+    return dict(row) if row else None
+
+
+def count_recent_connector_escalations(conn: sqlite3.Connection, since_iso: str) -> int:
+    """How many T3 escalations (any signature, any org) were opened at or after
+    `since_iso` — the rate-limit backstop (Step 6, Criterion 8), independent of dedup."""
+    row = conn.execute(
+        "SELECT COUNT(*) AS c FROM approvals WHERE type = 'pr_review' AND created_at >= ? "
+        "AND patch_data LIKE '%\"source\": \"connector_remediation_escalation\"%'",
+        (since_iso,),
+    ).fetchone()
+    return int(row["c"]) if row else 0
 
 
 # --- Baseline sections (unit D1, ADR 0047) ---------------------------------

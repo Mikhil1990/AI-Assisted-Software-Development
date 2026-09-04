@@ -421,9 +421,8 @@ Settings → Connect cloud   (components/ConnectCloud.tsx::ConnectCloudSection �
                     AZURE ALSO COLLECTS tenant + subscription + resource group HERE, before the
                     artifact renders — the role assignment is scoped to that resource group, and a
                     hand-edited --scope is exactly where an over-grant sneaks in (Azure §6.3).
-                    AWS: the single-region limitation is stated first-class on the card (VD11 —
-                    AGENT_AWS_REGION is operator-set deployment-wide, reads are regional; no
-                    region field, multi-region is unit R16).
+                    AWS: a forward note that region selection comes on the next step (the grant
+                    must exist before aws_regions can be PATCHed).
                     PRE-FLIGHT (unit R14, ADR 0082 §2): before the grant is minted the admin is
                     asked, in plain terms, whether they can create the identity this cloud needs —
                     "I don't know" is a first-class answer. We CANNOT verify it (no cloud access
@@ -465,6 +464,10 @@ Settings → Connect cloud   (components/ConnectCloud.tsx::ConnectCloudSection �
                     before the button enables (a typo otherwise fails minutes later with a message
                     from the cloud vendor, not from us):
                     aws   : PATCH aws_role_arn                    ^arn:aws:iam::\d{12}:role/.+$
+                            AND a region multi-select (unit R16, ADR 0087 §2) — a short closed
+                            list, starts empty, PATCH aws_regions. grantStep holds at "deploy"
+                            until BOTH the ARN and ≥1 region are saved, so the Verify button
+                            cannot appear on a region-less grant (VD2 — no default, ever).
                     gcp   : ONE paste box (unit R14, VD10) — the admin pastes the script's last two
                             echo lines; the client parses the provider resource name AND the
                             service-account email out of it and cross-checks project number vs id
@@ -473,6 +476,12 @@ Settings → Connect cloud   (components/ConnectCloud.tsx::ConnectCloudSection �
      → POST .../cloud-grants/{cloud}/validate    — ON DEMAND ONLY, the only path to `active`
          → VD5's four checks: (a) a live exchange, (b) a live read per granted scope,
            (c) trust pinned to THIS grant, (d) not over-privileged.
+         → (aws, unit R16 / ADR 0087 §3) check (b) runs once per (scope, region) — one
+           `validation_checks` entry per pair, each carrying a `region` key; the grant reaches
+           `active` once every scope has passed in ≥1 region, a failing region is a non-blocking
+           `ok:false` row. (a)/(c)/(d) are role properties, NOT regional — single rows always.
+           The panel (`ValidationReport`) groups the AWS check list by region; GCP/Azure and a
+           pre-R16 grant carry no region and render the flat list unchanged.
          → (c)/(d) commonly report `checked: false` — they need an IAM read the closed role list
            deliberately does not grant, so on a CORRECT least-privilege grant they cannot run. That
            is the expected, good outcome; the panel renders THREE states, never two.
@@ -492,6 +501,74 @@ Settings → Connect cloud   (components/ConnectCloud.tsx::ConnectCloudSection �
          → the whole outcome is DURABLE (unit R13 tasks/01): the panel renders the stored grant,
            so the warning above survives a page reload. A platform-side failure is `check_failed`
            (not in the taxonomy) and never clears prior evidence.
+3b. T1 Guide — the connector remediation pass (unit R15 tasks/01, ADR 0083). For a NON-`active`,
+                    non-`check_failed` validate outcome ONLY (an `active`/over-privileged grant has
+                    nothing to guide):
+                    api.py::_attach_connector_remediation → agent_core.connector_remediation.guide(
+                      failure_class = outcome's stored class (R13 — NEVER re-derived),
+                      provider_raw_text = last_error, grant's NON-SECRET reference fields (no
+                      audience/external_id), requested scopes, the rendered artifact (best-effort),
+                      the pre-flight declaration, the curated KB)
+                    → THE FIRST LLM CALL REACHABLE FROM THE HOSTED PLATFORM. Runs in agent_core
+                      behind the LLMClient protocol; api.py holds no prompt text / provider name /
+                      model import. Input-gated to ADR 0083 §2's six fields (a module guard fails
+                      import on drift); no DB handle, no cloud credential, no tool loop, no egress
+                      (tasks/02), nothing scheduled (ADR 0068).
+                    → KB signature match → explanation + the exact command from the KB (GCP
+                      `service_disabled` reuses R13's `gcp_service_disabled_remediation` so the
+                      command is byte-identical to the failing check's stored `remediation`); model
+                      narrows to phrasing. No match → the model reads the error and PROPOSES a
+                      one-line step, marked as a proposal. `unclassified` → the provider's exact
+                      text, byte-equal, + "we do not recognise it" (no model call).
+                    → the model fills ONLY `explanation` and (no-KB) `command`; it CANNOT set the
+                      class, emit a template/policy (dropped by `_sanitise_command`), or stream —
+                      `steps` are a deterministic per-class list. The typed `RemediationResult` is
+                      returned in the validate response under `remediation` (NOT persisted — a
+                      per-attempt aid; R13's evidence is what persists). `ConnectCloud.tsx::
+                      RemediationGuide` renders it beneath `ValidationReport`, silent while a first
+                      `not_propagated` failure is still provisional.
+                    → FAIL OPEN: model unreachable / timed out (20s) / off-contract ⇒ R13's class +
+                      the KB answer, never a blocked connect.
+                    → telemetry: one `model_pass_telemetry` row (migration 0036) per pass —
+                      `pass_version` + `disposition` (kb_hit|model_proposal|failed_open|unclassified)
+                      + `cost_usd`/tokens (NULL on a KB hit, never 0). Written by api.py via
+                      `db.record_model_pass_telemetry` — the pass has no DB handle (P6 keys on
+                      `runs`; this is the first LLM call outside one — Review Note 10).
+3c. T2 re-render + T3 escalation (unit R15 tasks/03, ADR 0083 §1/§3/§5). Same gate as 3b — only a
+                    NON-`active`, non-`check_failed` outcome.
+                    → T2 (`api.py::_t2_render_correction` →
+                      `agent_core.connector_escalation.render_correction`) fires DETERMINISTICALLY
+                      for `scope_mismatch` / `resource_conflict` / `input_invalid` — no model call —
+                      by re-invoking THE SAME renderer (`render_aws_cloudformation_template` /
+                      `render_gcp_grant_template` / `render_azure_grant_template`) the artifact
+                      already used, from the grant's CURRENT structured values. The corrected
+                      artifact + a diff + a fixed "nothing changes until you re-run it" statement
+                      ride in the validate response's `t2`; the grant drops to `pending`
+                      (`db.set_org_cloud_grant_status`) — `audience`/`external_id` NEVER re-minted.
+                    → for every OTHER class, one bounded judgment call
+                      (`agent_core.connector_escalation.judge_escalation`, its own prompt pair)
+                      decides `verdict`: `"rerender"` re-runs the same T2 path (`force=True`);
+                      `"renderer_bug"` triggers T3; `"none"` (incl. any model failure/timeout — fail
+                      open) does neither. The model never sets a `FailureClass` and never authors a
+                      template — `evidence` is sanitised prose only.
+                    → T3 (`api.py::_maybe_escalate_connector_failure`): dedups by a signature —
+                      `connector_remediation.cache_signature_and_redacted_text` (the SAME function
+                      T1's cache lookup uses) — across EVERY org via a cross-org `patch_data` scan
+                      (`db.find_open_connector_escalation`); rate-limits via
+                      `db.count_recent_connector_escalations`; then opens a branch + ONE evidence-only
+                      commit (never a renderer code diff) + `gh pr create` against THIS repository
+                      (`api.py::_open_connector_escalation_pr`), and reuses R11's `pr_review` type —
+                      `db.create_pr_review_approval(..., persona="sre_ops", assigned_to=<resolved>)`
+                      — a SECOND producer of the same gate, never a new one. No migration.
+                    → resolution: `approve_approval`/`reject_approval` branch on
+                      `approval["persona"] == "sre_ops"` BEFORE reaching R11's own (unassigned)
+                      `_approve_pr_review` path — gated by `_require_pr_review_escalation_approver`
+                      (assignee-or-admin, mirrors `_require_section_ratification_approver`'s
+                      `sre_ops` branch, ADR 0074's pattern). Approve grows the shared
+                      `connector_remediation_cache` (tasks/02) so the next org with the same
+                      signature is answered with NO lookup — never merges or deploys the PR (ADR
+                      0064); reject just records the decision. `agent_core/connector_escalation.py`
+                      makes no git/`gh`/cloud-SDK call at all — every write lives in `api.py`.
 3a. step "connected" — the EVIDENCE PANEL (unit R14 tasks/03, ADR 0082 §5). Renders from the stored
                     grant only — NO probe runs on view (ADR 0068), evidence is shown with its
                     gathered-at date.

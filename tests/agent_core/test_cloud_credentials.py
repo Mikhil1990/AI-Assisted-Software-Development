@@ -362,7 +362,7 @@ def _validate(clients, scopes="infra_read,observability_read,pipeline_read"):
     return cloud_credentials.validate_aws_grant(
         _grant(feature_scopes=scopes),
         "org-1",
-        region="us-east-1",
+        regions=["us-east-1"],
         exchange=_credential,
         client_factory=clients,
     )
@@ -418,7 +418,7 @@ def test_validate_fails_when_the_exchange_expiry_is_out_of_bounds():
     outcome = cloud_credentials.validate_aws_grant(
         _grant(),
         "org-1",
-        region="us-east-1",
+        regions=["us-east-1"],
         exchange=_long_lived,
         client_factory=_StubAwsClients(),
     )

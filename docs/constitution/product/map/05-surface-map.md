@@ -345,6 +345,9 @@ Agent-override keys: `product_understanding`, `change_impact`, `incident_learnin
 | **Sandbox** | `AGENT_SANDBOX_DOCKER_IMAGE`, `_TIMEOUT_SECONDS`, `_MEMORY`, `_CPUS`, `_NETWORK` | test-run limits; loosening is ask-first (K10) |
 | **Orchestrator** | `AGENT_ORCHESTRATOR_CLI_COMMAND`, `_MAX_WORKERS`, `_MAX_PER_TENANT` | how jobs are shelled and throttled |
 | **Digest scheduler** | `AGENT_DIGEST_INTERVAL_SECONDS` (default `3600`) | `DigestScheduler`'s wake interval — phase-d/08 task 02, [ADR 0023](../../../decisions/0023-digest-scheduler-is-a-thread-in-the-existing-process.md) |
+| **Connector remediation** | `CONNECTOR_REMEDIATION_TIMEOUT_SECONDS` (default `20`) | the model-call timeout for the T1 Guide pass (`agent_core/connector_remediation.py`, unit R15 `tasks/01`, [ADR 0083](../../../decisions/0083-connector-remediation-is-a-bounded-hosted-llm-pass-that-never-writes-to-a-customer-cloud.md)) — a hang on this interactive screen fails open to the knowledge base. Engine/provider vars (`AGENT_LLM_PROVIDER=fireworks` + `FIREWORKS_API_KEY`) enable the model call; with none, the pass answers KB-only |
+| **Connector remediation — external lookup** | `CONNECTOR_REMEDIATION_EXTERNAL_LOOKUP` (default `true`) | unit R15 `tasks/02`, ADR 0083 §4 — the per-deployment switch. `false` (or `0`/`no`/`off`) stops every call to `self.llm_client` inside the pass (KB-hit phrasing included); a KB/cache miss then returns `unclassified`'s shape rather than a per-class guess. The knowledge base and the shared cache (`connector_remediation_cache`, migration `0037`) still answer with it off — not load-bearing. Also gates T2's model-judged (non-deterministic-class) trigger and T3's escalation judgment (`tasks/03`) — T2's three fixed classes need no model and are unaffected |
+| **Connector remediation — T3 escalation** | `CONNECTOR_REMEDIATION_ESCALATION_RATE_LIMIT` (default `5`), `CONNECTOR_REMEDIATION_ESCALATION_RATE_WINDOW_SECONDS` (default `3600`), `AGENT_PLATFORM_REPO_ROOT` (default: process cwd) | unit R15 `tasks/03`, ADR 0083 §5, VD10 — the rate-limit backstop (independent of the signature dedup, which has no limit of its own by design: one signature is always one open escalation, however many escalations that is over time) and the local checkout T3 commits its evidence file and opens a PR against |
 | **Scheduled audit runner** | `AGENT_SCHEDULER_POLL_INTERVAL_SECONDS` (default `60`) | `agent_core/scheduler.py::SchedulerLoop`'s wake interval — phase-4/03 task 02, mirrors ADR 0023's shape for `schedules` rows |
 | **Sessions** | `AGENT_REPO_ROOT` | filesystem path to the connected repo, read once at `create_app()` — phase-d/09 task 02's local-mode-only resolution for the routes that touch `session-digests/*.md` (`close`, digest `PATCH`, `/api/files/context`); unset → those routes 503 rather than guessing a path. `SESSION_DIGEST_RETENTION_MONTHS` (default `6`) — `session_digest.compute_expires_at`, phase-d/09 task 01 D6 |
 | **Secrets** | `AGENT_SECRETS_VAULT_PATH`, `VAULT_ADDR`, `VAULT_TOKEN` | `secrets.SecretResolver` |
@@ -510,6 +513,45 @@ message text, and renders R13's per-check classes on the class too).
 `is_evidence_of_least_privilege` (`permission_denied` only) is the guard
 any evidence surface must consult.
 
+**`…/validate` now also returns a T1 Guide — ✅ built, unit R15, `tasks/01`–`02` (2026-09-04,
+[ADR 0083](../../../decisions/0083-connector-remediation-is-a-bounded-hosted-llm-pass-that-never-writes-to-a-customer-cloud.md)).**
+For a **non-`active`, non-`check_failed`** outcome the response carries `remediation`
+(`CloudRemediationGuide` — the cause in plain words, the exact command, `retry_offered`,
+`provenance`, deterministic `steps`), else `null`. `api.py::_attach_connector_remediation` calls
+`agent_core.connector_remediation.guide(...)` — **the first LLM call reachable from the hosted
+platform**, behind the `LLMClient` protocol, input-gated to ADR 0083 §2's six fields, fail-open. The
+guide is **not persisted** (a per-attempt aid); a `model_pass_telemetry` row is (migration `0036`).
+**`tasks/02`:** every call to the model is redacted first at the one egress call site
+(`redact_text`/`_redact_document`, VD7 — known-value substitution over the grant's reference fields
+plus a shape-based regex catch-all for ARNs, GUIDs, service-account emails and the 48-hex opaque
+`audience`/`external_id` shape); a knowledge-base miss is checked against the org-wide
+`connector_remediation_cache` (migration `0037`, keyed on class + a redacted signature, no
+`tenant_id`) before any model call, so a second org hitting the same failure costs no egress (VD8).
+`api.py::_DbRemediationCache` is the DB-backed `RemediationCache` `guide(...)` is called with.
+
+**`…/validate` also gains `t2`/`t3` — ✅ built, unit R15, `tasks/03` (2026-09-04, ADR 0083 §1/§3/§5)
+— UNIT R15 COMPLETE.** Same non-`active`/non-`check_failed` gate as `remediation`. `t2`
+(`CloudRendererCorrection`, else `null`) fires deterministically for `scope_mismatch`/
+`resource_conflict`/`input_invalid` — no model call — by re-invoking the SAME renderer that produced
+the artifact the customer ran, from the grant's CURRENT structured values
+(`api.py::_t2_render_correction` → `agent_core.connector_escalation.render_correction`); for every
+other class, one added bounded judgment call (`connector_escalation.judge_escalation`, its own prompt
+pair) may return `verdict == "rerender"` and trigger the same path. The grant drops to `pending`
+(`db.set_org_cloud_grant_status`); `audience`/`external_id` are never re-minted. `t3`
+(`CloudRemediationEscalation`, else `null`, **ops-facing only**) fires on `verdict == "renderer_bug"`:
+`api.py::_maybe_escalate_connector_failure` dedups by `connector_remediation.cache_signature_and_redacted_text`
+across **every** org (`db.find_open_connector_escalation`), rate-limits
+(`db.count_recent_connector_escalations`), then opens a branch + one evidence-only commit + `gh pr
+create` against this repository and a **second producer** of R11's `pr_review` approval
+(`db.create_pr_review_approval(..., persona="sre_ops", assigned_to=<resolved>)`) — no new approval
+type, no migration. `approve_approval`/`reject_approval` branch on `persona == "sre_ops"` before
+reaching R11's own unassigned `_approve_pr_review` path, gated by
+`_require_pr_review_escalation_approver` (assignee-or-admin). Approving grows the shared
+`connector_remediation_cache` so the next org with the same signature is answered with no lookup
+(Criterion 10); **never merges or deploys the PR** (ADR 0064) — a human does that in GitHub, outside
+the platform. `agent_core/connector_escalation.py` makes no git/`gh`/cloud-SDK call at all; every
+write lives in `agent_monitoring/api.py`, mirroring `_write_guardrail_rule_locked`.
+
 **The evidence panel — ✅ built, unit R14, `tasks/03` (2026-09-04,
 [ADR 0082](../../../decisions/0082-the-connect-flow-is-a-durable-delegable-server-side-record.md) §5 +
 [ADR 0081](../../../decisions/0081-connector-validation-evidence-is-durable-and-failures-are-classified.md) §5).**
@@ -526,6 +568,23 @@ not a fixed name set); per-cloud audit-trail links (CloudTrail / Cloud Audit Log
 with the AWS assumed-role identity shape; a GCP script-output evidence note; a gathered-at date. No
 probe runs on view (ADR 0068). The write-capable warning moved out of `ValidationReport` into
 `OverPrivilegeBanner`.
+
+**The AWS card's region multi-select — ✅ built, unit R16, `tasks/03` (2026-09-04,
+[ADR 0087](../../../decisions/0087-aws-multi-region-reads-are-per-grant-and-never-silently-default.md)
+§2/§3 — UNIT R16 COMPLETE).** The `PATCH /api/orgs/{org_id}/cloud-grants/aws` body carries
+`aws_regions: string[]` (`CloudGrantUpdateRequest.aws_regions`, read-merge-write like `aws_role_arn`:
+`null` keeps the stored value, `[]` clears it to unconfigured — never a fallback, VD2); `GET`/`POST`
+`…/cloud-grants` echo it back as `aws_regions` on the grant body, `[]` when unset. In
+`components/ConnectCloud.tsx` the AWS `CloudGrantCard` gains `AWS_REGION_CHOICES` (a short closed
+list, the same convention as `CLOUD_SCOPES`) rendered as scope-style checkboxes with a *Save regions*
+button (`updateCloudGrant(..., { aws_regions })`, delegate-reachable — the server only 403s
+`feature_scopes`/pre-flight on a capability, not this). `grantStep`'s AWS arm now requires
+`aws_role_arn` **and** ≥1 region before advancing to `verify`, so the Verify button cannot render on
+a region-less grant — the same precondition gate the ARN already used. `ValidationReport` groups the
+check list by each check's `region` key (`CloudGrantCheck.region`, added by `validate_aws_grant`'s
+per-`(scope, region)` probe) when present, and renders the flat list unchanged for GCP/Azure and
+pre-R16 grants. `AWS_REGION_LIMITATION_COPY` and its two render sites are removed; GCP and Azure
+cards are byte-for-byte unchanged.
 
 ## 6.1 Adapter / trigger contract
 

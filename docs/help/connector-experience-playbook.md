@@ -49,10 +49,12 @@ legible or lost. Every UX decision below serves it.
 
 ## 2. What is built today
 
-`Settings → Connect cloud` (`agent_monitoring/frontend/src/pages/Settings.tsx`:
-`ConnectCloudSection` → one `CloudGrantCard` per cloud). Admin-only mutation; **members see state
-and no controls**. All three clouds are live and were each verified against a real third-party
-account with a negative control.
+`Settings → Connect cloud` (`agent_monitoring/frontend/src/components/ConnectCloud.tsx`:
+`ConnectCloudSection` → one `CloudGrantCard` per cloud — extracted from `Settings.tsx` in R14
+`tasks/01`). Admin-only mutation, **plus a signed single-purpose delegation link** (R14 `tasks/02`);
+**members see state and no controls**. All three clouds are live and were each verified against a
+real third-party account with a negative control. A failed validate now also renders a **T1 Guide**
+(`RemediationGuide`, R15 `tasks/01`) — the cause in plain words plus the exact fix.
 
 ### The state machine — read it from the grant row, never from local UI state
 
@@ -141,6 +143,7 @@ Other properties of the response:
 | **Check *names* are not stable across clouds** | The reads are `read:<scope>` everywhere, and `exchange` and `least_privilege` are common — but the pinning check is `trust_policy_bound_to_this_grant` on AWS, `provider_bound_to_this_grant` on GCP, and `scoped_to_resource_group` on Azure. Do not key layout or copy on an assumed set of four names; iterate the array. |
 | **A failing validate is often just too early** | IAM/ARM propagation runs ~45–90 seconds — that is what `failure_class: not_propagated` is for. Present a first failure as provisional with a *Try again* **when the class is `not_propagated` or absent**, and hold the remediation guidance until a second failure. A `permission_denied` or `service_disabled` will not fix itself by waiting. A clean `least_privilege` seconds after assignment is likewise not yet evidence. |
 | **The grant still activates when over-privileged** | VD5(d). The customer's own IAM is the authority on what they choose to grant. Never block on this. |
+| **`remediation` — the T1 Guide** (unit R15 `tasks/01`, ADR 0083) | Present on a **non-`active`, non-`check_failed`** validate response, else `null`. **Not stored** — a per-attempt aid (`RemediationGuide` in `ConnectCloud.tsx` renders it from the response, not the grant). Shape (`CloudRemediationGuide`, every field server-set): `failure_class` (echoed from R13 — the model **cannot** change it), `explanation` (plain text; for `unclassified` it is the provider's raw text **byte-equal**), `command` (`string｜null` — from the knowledge base, or a guarded one-line model proposal; a template/policy-shaped string is dropped to `null`), `retry_offered`, `provenance` (`knowledge_base｜model_proposal｜unavailable` — label a `model_proposal` as a suggestion), `unrecognised` (`true` only for `unclassified`), `steps` (`string[]` — a deterministic per-class list, **never model-authored**). Fail-open: model unreachable ⇒ R13's class + the KB answer. Produced by `agent_core.connector_remediation.guide(...)` (the first LLM call reachable from the hosted platform; `agent_monitoring/api.py` holds no prompt/provider/model code); telemetry → `model_pass_telemetry` (migration `0036`). **Silent while a first `not_propagated` failure is still provisional** — same rule as the row above. |
 
 ### `GET …/cloud-grants/{cloud}/template`
 
@@ -338,8 +341,16 @@ row untrue until the row is struck.
 7. **Scope changes on an active grant** (F9). Today the panel does not offer them at all, which is
    honest but a dead end. Whatever the UI does, it must make clear the deployed role does not change
    until the artifact is re-run — and probably drop the grant back to `pending`.
-8. **Partial-run detection or an idempotent GCP script** (GCP §6.7). The script is not idempotent
-   and re-running it errors on already-exists.
+8. ~~**A guided assistant for "a provider changed something"**~~ — **T1 built, unit R15 `tasks/01`,
+   2026-09-04** (ADR 0083). A non-`active` validate response now carries `remediation` — the cause in
+   the customer's words plus the exact command, from a curated knowledge base (7 seed signatures) or,
+   when nothing matches, a marked model proposal. The bounded pass lives in
+   `agent_core/connector_remediation.py` behind `LLMClient` (the first LLM call reachable from the
+   hosted platform); the class is always R13's, the model authors no security artifact, `steps` are
+   deterministic, and it fails open to the KB. **T2 re-render and T3 escalation are `tasks/02`–`03`.**
+   The GCP partial-run case below is now *classified* (`principal_not_found`) with a KB explanation;
+   an idempotent script (GCP §6.7) is still worth building — the script is not idempotent and
+   re-running it errors on already-exists.
 9. ~~**CloudFormation quick-create link**~~ (F3) — **Done — unit R13 `tasks/03`** (ADR 0084 §3). The
    `…/template` response carries `quick_create.console_url`; the template is served at a short-lived,
    signed, single-purpose public URL that carries no audience. Download-and-upload is retained and
@@ -406,7 +417,9 @@ implemented — unit R13 `tasks/03`, 2026-09-04.**
   yes, an optional field on T1, held in memory for that remediation session and never persisted
   (no row, no log, no evidence entry). Scrubbed of obvious secret-shaped strings before it reaches
   the model; still text-in/explanation-out — grants the pass no new capability beyond ADR 0083's
-  three tiers.
+  three tiers. **Not built in R15 `tasks/01`** — the field needs the paste-back UI plus a scrubbing
+  boundary (a security surface, like `tasks/02`'s redaction), and `RemediationInput` stays exactly
+  ADR 0083 §2's six fields until then. Lands in `tasks/02` or a follow-up.
 
 ---
 

@@ -1,4 +1,5 @@
 import difflib
+import hashlib
 import hmac
 import json
 import logging
@@ -239,6 +240,10 @@ class CloudGrantUpdateRequest(BaseModel):
 
     feature_scopes: Optional[List[str]] = None
     aws_role_arn: Optional[str] = None
+    # unit R16 (ADR 0087 §1, VD1): the region list this AWS grant reads from. `None` keeps
+    # the stored value; `[]` explicitly clears it back to unconfigured (VD2 — blocking,
+    # never a fallback). AWS-only in practice; ignored for azure/gcp.
+    aws_regions: Optional[List[str]] = None
     gcp_workload_identity_provider: Optional[str] = None
     gcp_service_account_email: Optional[str] = None
     azure_tenant_id: Optional[str] = None
@@ -761,6 +766,55 @@ def _approve_pr_review(conn, approval: dict, org_id: str, resolved_by: str) -> d
     return db.get_approval(conn, org_id, approval["id"])
 
 
+def _approve_connector_escalation(conn, approval: dict, org_id: str, resolved_by: str) -> dict:
+    """A human sre_ops approver ratified a T3 escalation (unit R15 `tasks/03`, ADR 0083
+    §5, Step 8). Grows the shared cache so the next org to hit this exact signature is
+    answered with no lookup at all (Criterion 10) — the same `connector_remediation_cache`
+    table `tasks/02` built, through the same `RemediationCache` protocol
+    (`_DbRemediationCache`). **Never merges or deploys the PR** (ADR 0064): that stays the
+    approver's own act in GitHub, entirely outside the platform — this function makes no
+    `gh`/git call at all."""
+    from agent_core.connector_remediation import CachedRemediation
+
+    try:
+        data = json.loads(approval.get("patch_data") or "{}")
+    except (ValueError, TypeError):
+        data = {}
+
+    signature = data.get("signature")
+    failure_class = data.get("failure_class")
+    if signature and failure_class:
+        evidence = (data.get("evidence") or "").strip()
+        _DbRemediationCache(conn).set(
+            failure_class,
+            signature,
+            CachedRemediation(
+                explanation=evidence
+                or "Our team confirmed this was a change on the provider's side; a fix has been reviewed.",
+                command=None,
+                retry=True,
+                redacted_query=data.get("redacted_provider_text") or "",
+                learned_from="connector_remediation_escalation",
+            ),
+        )
+
+    db.resolve_approval(conn, approval["id"], status="approved", resolved_by=resolved_by)
+    if approval["run_id"]:
+        db.record_run_complete(conn, approval["run_id"], status="succeeded")
+    return db.get_approval(conn, org_id, approval["id"])
+
+
+def _reject_connector_escalation(conn, approval: dict, org_id: str, reason: str, resolved_by: str) -> dict:
+    """A human decided this was not a provider change after all. Nothing to act on
+    externally — the PR is left for a human to close, mirroring the `cloud_change` reject
+    path (ADR 0063 §5) rather than R11's own `pr_review` reject (which posts an ADR 0013
+    blocking comment to a customer's PR — wrong audience here)."""
+    db.resolve_approval(conn, approval["id"], status="rejected", reason=reason, resolved_by=resolved_by)
+    if approval["run_id"]:
+        db.record_run_complete(conn, approval["run_id"], status="rejected", error=f"Rejected: {reason}")
+    return db.get_approval(conn, org_id, approval["id"])
+
+
 SECTION_RATIFICATION_GATE = "section_ratification"
 PROFILE_RATIFICATION_GATE = "profile_ratification"
 
@@ -872,6 +926,441 @@ CLOUD_GRANT_REVOCATION_STEP = {
 
 def _split_scopes(raw: Optional[str]) -> List[str]:
     return [s for s in (raw or "").split(",") if s]
+
+
+# --- The connector remediation pass call site (unit R15, ADR 0083) ---------------------
+#
+# The pass itself lives in `agent_core.connector_remediation` behind the model-client seam
+# (ADR 0083 §2, VD2): this module holds no model vocabulary, no provider knowledge and no
+# model import — it calls one function the way it calls `cloud_credentials.validate_*` and
+# persists the telemetry the pass has no DB handle to write itself.
+
+
+class _DbRemediationCache:
+    """The concrete `RemediationCache` (unit R15 `tasks/02`, ADR 0083 VD8) — a thin adapter
+    over `connector_remediation_cache` (migration `0037`). Structurally identical to how
+    telemetry is already persisted: the pass in `agent_core/` sees only the protocol, never
+    this connection, and this class carries no model vocabulary of its own — `get`/`set`
+    move plain strings and booleans, exactly like every other `db.*` call in this module."""
+
+    def __init__(self, conn):
+        self._conn = conn
+
+    def get(self, failure_class: str, signature: str):
+        row = db.get_remediation_cache_entry(self._conn, failure_class, signature)
+        if not row:
+            return None
+        from agent_core.connector_remediation import CachedRemediation
+
+        return CachedRemediation(
+            explanation=row["explanation"],
+            command=row["command"],
+            retry=bool(row["retry"]),
+            redacted_query=row.get("redacted_query") or "",
+            learned_from=row.get("learned_from") or "",
+        )
+
+    def set(self, failure_class: str, signature: str, entry) -> None:
+        db.set_remediation_cache_entry(
+            self._conn,
+            failure_class=failure_class,
+            signature=signature,
+            explanation=entry.explanation,
+            command=entry.command,
+            retry=entry.retry,
+            redacted_query=entry.redacted_query,
+            learned_from=entry.learned_from,
+        )
+
+
+_REMEDIATION_REFERENCE_KEYS = (
+    "cloud",
+    "status",
+    "aws_role_arn",
+    "gcp_workload_identity_provider",
+    "gcp_service_account_email",
+    "azure_tenant_id",
+    "azure_subscription_id",
+    "azure_resource_group",
+    "azure_log_analytics_workspace_id",
+)
+
+
+def _remediation_reference_fields(conn, org_id: str, cloud: str, row: dict) -> dict:
+    """The grant's **non-secret** reference fields for the pass (ADR 0083 §2). Never the
+    `audience` or `external_id` — those are the per-grant isolation control, and `tasks/02`
+    strips them at the egress boundary anyway."""
+    keep = {k: str(row[k]) for k in _REMEDIATION_REFERENCE_KEYS if row.get(k)}
+    try:
+        from agent_core import cloud_credentials
+
+        if cloud == "gcp":
+            hint = cloud_credentials.gcp_project_hint(dict(row))
+            if hint:
+                keep["gcp_project"] = hint
+        elif cloud == "aws":
+            # unit R16 (ADR 0087 §2, VD2): the grant's own configured region(s), never
+            # `AGENT_AWS_REGION`/`"us-east-1"`. Omitted entirely when unconfigured — a
+            # missing hint is honest; a substituted one would misdirect the remediation.
+            regions = cloud_credentials.parse_aws_regions(row.get("aws_regions"))
+            if regions:
+                keep["aws_region"] = regions[0]
+            if row.get("external_id"):
+                keep["aws_stack_name"] = cloud_credentials.aws_grant_stack_name(row["external_id"])
+    except Exception:  # noqa: BLE001 — a hint is best-effort; the pass copes without it
+        logger.debug("remediation reference-field enrichment failed", exc_info=True)
+    return keep
+
+
+def _render_grant_artifact_text(conn, org_id: str, cloud: str, row: dict) -> Optional[str]:
+    """The artifact we generated for this grant, as text — one of the pass's inputs
+    (ADR 0083 §2). Best-effort: `None` if it cannot be rendered (no issuer configured, a
+    half-filled Azure grant). Rendering text is not execution (ADR 0015)."""
+    try:
+        from agent_core import cloud_credentials, cloud_issuer as issuer_mod
+
+        scopes = _split_scopes(row.get("feature_scopes"))
+        if cloud == "azure":
+            rendered = cloud_credentials.render_azure_grant_template(
+                app_client_id=os.environ.get(cloud_credentials.AZURE_GRANT_APP_CLIENT_ID_ENV, ""),
+                tenant_id=row.get("azure_tenant_id"),
+                feature_scopes=scopes,
+                subscription_id=row.get("azure_subscription_id"),
+                resource_group=row.get("azure_resource_group"),
+            )
+            return "\n".join(rendered.get("commands") or [])
+        issuer = issuer_mod.issuer_url()
+        if not issuer:
+            return None
+        subject = issuer_mod.subject_for_org(org_id)
+        if cloud == "gcp":
+            rendered = cloud_credentials.render_gcp_grant_template(
+                issuer_url=issuer,
+                audience=row.get("audience"),
+                subject=subject,
+                feature_scopes=scopes,
+                project_id=(db.get_org_runtime_config(conn, org_id) or {}).get("secret_manager_project"),
+            )
+            return "\n".join(rendered.get("gcloud") or [])
+        template = cloud_credentials.render_aws_cloudformation_template(
+            issuer_url=issuer,
+            audience=row.get("audience"),
+            subject=subject,
+            feature_scopes=scopes,
+            external_id=row.get("external_id") or "",
+        )
+        return json.dumps(template) if isinstance(template, dict) else str(template)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def _decisive_failed_operation(outcome: dict) -> str:
+    """The operation of the last failing check — `exchange`, `read:<scope>`, or `validate`
+    — so the pass and R13's `service_disabled` remediation helper agree on which API to
+    name."""
+    for check in reversed(outcome.get("checks") or []):
+        if check.get("checked") and check.get("ok") is False:
+            name = str(check.get("check") or "")
+            if "exchange" in name:
+                return "exchange"
+            if "read" in name:
+                return name
+    return "validate"
+
+
+def _attach_connector_remediation(conn, org_id: str, cloud: str, row: dict, outcome: dict) -> Optional[dict]:
+    """Run T1 Guide for a non-`active` validate outcome, persist its telemetry, and return
+    the typed guide for the response. Never raises — a connector flow must not break because
+    the pass did (ADR 0083 §Consequences)."""
+    try:
+        from agent_core import connector_remediation
+
+        result_outcome = connector_remediation.guide(
+            failure_class=outcome.get("failure_class"),
+            provider=cloud,
+            operation=_decisive_failed_operation(outcome),
+            provider_raw_text=outcome.get("last_error") or "",
+            grant_reference_fields=_remediation_reference_fields(conn, org_id, cloud, row),
+            requested_scopes=_split_scopes(row.get("feature_scopes")),
+            generated_artifact=_render_grant_artifact_text(conn, org_id, cloud, row),
+            preflight_declaration=row.get("preflight_can_create_identity"),
+            cache=_DbRemediationCache(conn),
+        )
+        db.record_model_pass_telemetry(
+            conn,
+            tenant_id=org_id,
+            pass_kind="connector_remediation",
+            cloud=cloud,
+            **result_outcome.telemetry.as_row(),
+        )
+        return result_outcome.result.as_dict()
+    except Exception:  # noqa: BLE001
+        logger.exception("connector remediation attach failed; returning validate outcome without a guide")
+        return None
+
+
+# --- T2 re-render and T3 escalation (unit R15 `tasks/03`, ADR 0083 §1/§3/§5) ------------
+#
+# `agent_core/connector_escalation.py` holds the two things that touch a model or a
+# renderer's structured inputs: `render_correction` (T2, pure) and `judge_escalation` (the
+# one bounded LLM call). Everything that *writes* anything — the branch/commit/PR, the
+# dedup and rate-limit lookups, the `pr_review` approval, the cache growth on approval —
+# lives here, exactly the way `_write_guardrail_rule_locked` already opens a PR from this
+# module and the redacted-cache adapter (`_DbRemediationCache`) already lives here while
+# the protocol lives in `agent_core/`. That split is what keeps
+# `grep -rniE "merge|auto_merge|automerge|deploy|publish"` and the write-verb grep
+# (Criteria 9 and 11) clean against `agent_core/` — there is no git, no `gh`, no cloud SDK
+# call anywhere in that package.
+
+#: The `patch_data.source` marker distinguishing a T3-opened `pr_review` row from R11's own
+#: (unassigned) rows of the same `type` — never a second approval type (VD9).
+CONNECTOR_ESCALATION_SOURCE = "connector_remediation_escalation"
+
+#: Rate-limit backstop (Step 6, Criterion 8) — independent of the signature dedup above it.
+_ESCALATION_RATE_LIMIT = int(os.environ.get("CONNECTOR_REMEDIATION_ESCALATION_RATE_LIMIT") or "5")
+_ESCALATION_RATE_WINDOW_SECONDS = int(
+    os.environ.get("CONNECTOR_REMEDIATION_ESCALATION_RATE_WINDOW_SECONDS") or "3600"
+)
+
+
+def _iso_minus_seconds(seconds: int) -> str:
+    return (datetime.now(timezone.utc) - timedelta(seconds=seconds)).isoformat()
+
+
+def _t2_render_correction(
+    conn, org_id: str, cloud: str, row: dict, failure_class: str, generated_artifact: Optional[str], *, force: bool
+) -> Optional[dict]:
+    """T2 (Step 1-3). `force=True` is how a `judge_escalation` `verdict == "rerender"` for a
+    class outside the three deterministic ones reaches the renderer — still gated on the
+    caller having decided to trust that verdict, never on this function re-deriving
+    anything. Drops the grant to `pending` on trigger; never touches `audience` or
+    `external_id` (Criterion 3 — `set_org_cloud_grant_status` has no parameter for them)."""
+    from agent_core import connector_escalation
+
+    outcome = connector_escalation.render_correction(
+        failure_class,
+        render_fn=lambda: _render_grant_artifact_text(conn, org_id, cloud, row),
+        previous_artifact=generated_artifact,
+        force=force,
+    )
+    if not outcome.triggered:
+        return None
+    db.set_org_cloud_grant_status(conn, org_id, cloud, "pending", updated_by="connector_remediation:t2")
+    return {
+        "corrected_artifact": outcome.corrected_artifact,
+        "diff": outcome.diff,
+        "message": outcome.message,
+    }
+
+
+def _open_connector_escalation_pr(
+    repo_root: Path, failure_class: str, provider: str, evidence: str, redacted_raw_text: str, signature: str
+) -> Optional[dict]:
+    """Opens a branch, one evidence-only commit, and a PR against **this** repository —
+    never the customer's (ADR 0083 §5). Mirrors `_write_guardrail_rule_locked`: a written
+    report, never a renderer code diff — Review Note 3's boundary holds here too, just for
+    a different reason (this module has no proposed code change to write at all). A human
+    sre_ops approver makes the actual renderer fix in this same PR before merging it
+    themselves, entirely outside the platform (ADR 0064 — never merges, never deploys)."""
+    from agent_core.git_context import run_command
+
+    branch = f"connector-remediation-escalation/{signature[:12]}-{int(time.time())}"
+    code, _, err = run_command(["git", "checkout", "-b", branch], repo_root)
+    if code != 0:
+        logger.warning("connector escalation: could not create branch %s: %s", branch, err)
+        return None
+
+    evidence_dir = repo_root / "docs" / "status" / "connector-remediation-escalations"
+    evidence_dir.mkdir(parents=True, exist_ok=True)
+    evidence_path = evidence_dir / f"{signature}.md"
+    evidence_path.write_text(
+        "# Connector remediation escalation\n\n"
+        f"**Failure class:** {failure_class}\n\n"
+        f"**Provider:** {provider}\n\n"
+        f"**Signature:** {signature}\n\n"
+        "**Redacted provider text:**\n\n"
+        f"```\n{redacted_raw_text}\n```\n\n"
+        "**Evidence (model-drafted, human-ratified — never a security artifact):**\n\n"
+        f"{evidence}\n\n"
+        "This escalation was opened automatically by the connector remediation pass "
+        "(unit R15, ADR 0083 §5). It never merges and never deploys — an sre_ops approver "
+        "reviews this evidence, makes the renderer fix here if warranted, and merges it "
+        "themselves through the normal GitHub flow.\n",
+        encoding="utf-8",
+    )
+    run_command(["git", "add", "-A"], repo_root)
+    commit_message = f"connector-remediation: escalate {failure_class} ({provider}) {signature[:12]}"
+    code, _, err = run_command(["git", "commit", "-m", commit_message], repo_root)
+    if code != 0:
+        logger.warning("connector escalation: commit failed: %s", err)
+        return None
+    code, _, err = run_command(["git", "push", "-u", "origin", branch], repo_root)
+    if code != 0:
+        logger.warning("connector escalation: push failed: %s", err)
+        return None
+
+    pr_body = (
+        "Automated connector-remediation escalation (unit R15, ADR 0083 §5) — a customer's "
+        "cloud connect failure looked like a provider change, not a customer configuration "
+        "issue.\n\n"
+        f"**Failure class:** {failure_class}\n\n**Provider:** {provider}\n\n{evidence}\n\n"
+        "This PR never merges or deploys automatically. Review the evidence, make the "
+        "renderer fix if warranted, and merge it yourself."
+    )
+    code, out, err = _run_gh(
+        [
+            "pr", "create",
+            "--title", f"Connector remediation escalation: {failure_class} ({provider})",
+            "--body", pr_body,
+            "--head", branch,
+        ]
+    )
+    if code != 0:
+        logger.warning("connector escalation: PR creation failed: %s", err or out)
+        return None
+    return {"pr_url": out.strip(), "branch": branch}
+
+
+def _maybe_escalate_connector_failure(
+    conn,
+    db_path,
+    org_id: str,
+    classified,
+    grant_reference_fields: dict,
+    evidence: str,
+) -> Optional[dict]:
+    """T3 (Step 4-6, VD9/VD10). Dedup by failure signature across **every** org, then a
+    rate-limit backstop, before ever opening a PR — built before the first live failure,
+    not after (Review Note 7). `classified` is a
+    `connector_remediation.ClassifiedFailure`."""
+    from agent_core.connector_remediation import cache_signature_and_redacted_text
+
+    signature, redacted_raw = cache_signature_and_redacted_text(
+        classified.failure_class, classified.provider, classified.raw_text, grant_reference_fields
+    )
+
+    existing = db.find_open_connector_escalation(conn, signature)
+    if existing:
+        return {"status": "already_open", "approval_id": existing["id"], "pr_url": existing.get("pr_url")}
+
+    window_start = _iso_minus_seconds(_ESCALATION_RATE_WINDOW_SECONDS)
+    if db.count_recent_connector_escalations(conn, window_start) >= _ESCALATION_RATE_LIMIT:
+        logger.warning("connector remediation: escalation rate limit hit; skipping T3 for %s", signature)
+        return {"status": "rate_limited"}
+
+    repo_root = Path(os.environ.get("AGENT_PLATFORM_REPO_ROOT") or Path.cwd())
+    opened = _open_connector_escalation_pr(
+        repo_root, classified.failure_class, classified.provider, evidence, redacted_raw, signature
+    )
+    if not opened:
+        return {"status": "pr_open_failed"}
+
+    from agent_monitoring.history import AgentHistoryEngine, AgentRunRecord
+
+    now = _now_iso()
+    run_id = str(uuid.uuid4())
+    record = AgentRunRecord(
+        run_id=run_id,
+        tenant_id=org_id,
+        repo=opened.get("branch", ""),
+        pr_number=0,
+        action="connector-remediation-escalation",
+        deployment_model="native",
+        status="pending_approval",
+        started_at=now,
+        completed_at=now,
+        initiated_by="connector_remediation",
+    )
+    AgentHistoryEngine(sqlite_path=db_path).record_terminal_run(record)
+
+    assignee, is_substitute = _resolve_org_persona_assignee(conn, org_id, "sre_ops")
+    approval_id = db.create_pr_review_approval(
+        conn,
+        run_id,
+        opened["pr_url"],
+        json.dumps(
+            {
+                "source": CONNECTOR_ESCALATION_SOURCE,
+                "signature": signature,
+                "failure_class": classified.failure_class,
+                "provider": classified.provider,
+                "evidence": evidence,
+                "redacted_provider_text": redacted_raw,
+                "branch": opened.get("branch"),
+                "assignee_is_substitute": is_substitute,
+            }
+        ),
+        persona="sre_ops",
+        assigned_to=assignee,
+    )
+    try:
+        from agent_monitoring.notifications import notify_approval_created
+
+        notify_approval_created(
+            "connector_remediation_escalation",
+            run_id,
+            pr_url=opened["pr_url"],
+            detail=f"Approval ID: {approval_id}",
+            conn=conn,
+            org_id=org_id,
+            approval_id=approval_id,
+        )
+    except Exception:  # noqa: BLE001
+        pass
+    return {
+        "status": "escalated",
+        "approval_id": approval_id,
+        "pr_url": opened["pr_url"],
+        "assigned_to": assignee,
+        "assignee_is_substitute": is_substitute,
+    }
+
+
+def _attach_connector_t2_t3(
+    conn, db_path, org_id: str, cloud: str, row: dict, outcome: dict, generated_artifact: Optional[str]
+) -> dict:
+    """T2 + T3 for a non-`active` validate outcome. Never raises — same discipline as
+    `_attach_connector_remediation`; a connector flow must not break because this pass
+    did (ADR 0083 §Consequences)."""
+    result: dict = {"t2": None, "t3": None}
+    try:
+        from agent_core import connector_escalation, connector_remediation
+
+        failure_class = outcome.get("failure_class") or "unclassified"
+        classified = connector_remediation.ClassifiedFailure(
+            failure_class=failure_class,
+            provider=cloud,
+            operation=_decisive_failed_operation(outcome),
+            raw_text=outcome.get("last_error") or "",
+        )
+        ref_fields = _remediation_reference_fields(conn, org_id, cloud, row)
+        requested_scopes = _split_scopes(row.get("feature_scopes"))
+
+        # T2's three deterministic classes (Step 1) need no model call at all.
+        t2 = _t2_render_correction(conn, org_id, cloud, row, failure_class, generated_artifact, force=False)
+
+        # The one bounded judgment call — only for a class T2 does not already cover
+        # deterministically, and only when a model is actually configured (fail-open).
+        judgment = None
+        if failure_class not in connector_escalation.RENDER_TRIGGER_CLASSES:
+            client = connector_remediation.resolve_client()
+            if client is not None:
+                judgment = connector_escalation.judge_escalation(
+                    client, classified, generated_artifact, requested_scopes, ref_fields
+                )
+
+        if t2 is None and judgment is not None and judgment.verdict == "rerender":
+            t2 = _t2_render_correction(conn, org_id, cloud, row, failure_class, generated_artifact, force=True)
+
+        result["t2"] = t2
+
+        if judgment is not None and judgment.verdict == "renderer_bug":
+            result["t3"] = _maybe_escalate_connector_failure(
+                conn, db_path, org_id, classified, ref_fields, judgment.evidence
+            )
+    except Exception:  # noqa: BLE001
+        logger.exception("connector escalation attach failed; returning validate outcome without T2/T3")
+    return result
 
 
 def _validate_feature_scopes(cloud: str, scopes: Optional[List[str]]) -> List[str]:
@@ -1246,6 +1735,27 @@ def _require_section_ratification_approver(conn, approval: dict, identity: Ident
     )
 
 
+def _require_pr_review_escalation_approver(conn, approval: dict, identity: Identity) -> None:
+    """A `pr_review` gate is open to any org member by default (ADR 0064 §4) — R11's own
+    rows stay exactly that way (`persona` NULL). A T3 escalation (unit R15 `tasks/03`,
+    ADR 0083 §5) is the one `pr_review` row routed to a slot: `persona == "sre_ops"`, and
+    this mirrors `_require_section_ratification_approver`'s `sre_ops` branch exactly — the
+    assignee or any org admin, else refuse. Branches on `approval["persona"]`, never on
+    `patch_data`'s `source` marker, so the gate is enforced the same way regardless of
+    which producer opened the row."""
+    if approval.get("persona") != "sre_ops":
+        return
+    if identity is None or not identity.user_id:
+        raise DossierGateForbidden("No acting identity for this sre_ops escalation gate")
+    if identity.user_id == approval.get("assigned_to"):
+        return
+    if db.get_org_role(conn, identity.org_id, identity.user_id) == "admin":
+        return
+    raise DossierGateForbidden(
+        "This escalation is not assigned to you, and you are not an org admin"
+    )
+
+
 def _approve_section_ratification(conn, approval: dict, org_id: str, resolved_by: str) -> dict:
     """Resolve a `section_ratification` gate (unit D1, ADR 0047 §5). The **only** code
     path that moves a `baseline_sections` row to `status='ratified'`, and it writes
@@ -1320,6 +1830,12 @@ def approve_approval(conn, org_id: str, approval_id: str, resolved_by: str, iden
     if approval["type"] == "feature_spec_build":
         return _approve_feature_spec_build_approval(conn, approval, org_id, resolved_by)
     if approval["type"] == "pr_review":
+        if approval.get("persona") == "sre_ops":
+            # Unit R15 `tasks/03`, ADR 0083 §5: a T3 escalation shares R11's `pr_review`
+            # type but is routed to a slot, so it is gated before it is resolved — R11's
+            # own (unassigned) rows fall through to `_approve_pr_review` unchanged.
+            _require_pr_review_escalation_approver(conn, approval, identity)
+            return _approve_connector_escalation(conn, approval, org_id, resolved_by)
         return _approve_pr_review(conn, approval, org_id, resolved_by)
     if approval["type"] in DOSSIER_GATE_TYPES:
         return _approve_dossier_gate(conn, approval, org_id, resolved_by, identity)
@@ -1352,6 +1868,10 @@ def reject_approval(
         raise ValueError(f"Approval {approval_id} is not pending (status={approval['status']})")
 
     if approval["type"] == "pr_review":
+        if approval.get("persona") == "sre_ops":
+            # Unit R15 `tasks/03`: same routing gate as the approve branch above.
+            _require_pr_review_escalation_approver(conn, approval, identity)
+            return _reject_connector_escalation(conn, approval, org_id, reason, resolved_by)
         # Unit R11 / ADR 0064: record the rejection, then enqueue `impact-pr-publish`
         # which posts the ADR 0013 blocking comment to the PR (installation token, in the
         # worker — never the `gh` CLI path below).
@@ -2370,6 +2890,9 @@ def create_app(
             "external_id": row["external_id"],
             "feature_scopes": _split_scopes(row["feature_scopes"]),
             "aws_role_arn": row["aws_role_arn"],
+            # unit R16 (ADR 0087 §1) — the AWS-only region list; `[]` when unconfigured
+            # (the blocked state, VD2), never a substituted default.
+            "aws_regions": _split_scopes(row.get("aws_regions")),
             "gcp_workload_identity_provider": row["gcp_workload_identity_provider"],
             "gcp_service_account_email": row["gcp_service_account_email"],
             "azure_tenant_id": row["azure_tenant_id"],
@@ -2541,12 +3064,22 @@ def create_app(
                 value = getattr(body, field)
                 return row[field] if value is None else (value.strip() or None)
 
+            # unit R16 (ADR 0087 §1): `aws_regions` is a list, not a scalar reference
+            # string, so it gets its own merge — `None` keeps what is stored, `[]` (or a
+            # list of only blanks) explicitly clears it back to unconfigured (VD2).
+            aws_regions = (
+                row.get("aws_regions")
+                if body.aws_regions is None
+                else (",".join(r.strip() for r in body.aws_regions if r and r.strip()) or None)
+            )
+
             db.upsert_org_cloud_grant(
                 conn,
                 org_id,
                 cloud,
                 feature_scopes=",".join(scopes),
                 aws_role_arn=_merge("aws_role_arn"),
+                aws_regions=aws_regions,
                 gcp_workload_identity_provider=_merge("gcp_workload_identity_provider"),
                 gcp_service_account_email=_merge("gcp_service_account_email"),
                 azure_tenant_id=_merge("azure_tenant_id"),
@@ -2697,11 +3230,23 @@ def create_app(
             # control) re-issues it without touching the grant. Download-and-upload stays
             # the primary, always-visible path for a reviewer who wants to read the
             # template first (ADR 0082 §4).
-            region = (
-                os.environ.get("AGENT_AWS_REGION")
-                or (db.get_org_runtime_config(conn, org_id) or {}).get("aws_region")
-                or "us-east-1"
-            )
+            #
+            # unit R16 (ADR 0087 §2, VD2): the console link needs *a* region to open in —
+            # the deployed IAM resources are global, so which one is cosmetic — but there
+            # is no other region to substitute when none is configured. No
+            # `AGENT_AWS_REGION`/`"us-east-1"` fallback; a `400` names the fix, matching
+            # this route's existing `CloudCredentialError` -> `400` pattern above.
+            regions = cloud_credentials.parse_aws_regions(row.get("aws_regions"))
+            if not regions:
+                raise HTTPException(
+                    status_code=400,
+                    detail=(
+                        "No AWS region is configured for this grant yet. Configure at "
+                        "least one region in Settings -> Connect cloud before generating "
+                        "a quick-create link."
+                    ),
+                )
+            region = regions[0]
             token = auth.create_cloud_template_token(
                 request.app.state.auth_config, org_id, "aws"
             )
@@ -2858,13 +3403,14 @@ def create_app(
                         ),
                     )
                 else:
-                    region = (
-                        os.environ.get("AGENT_AWS_REGION")
-                        or (db.get_org_runtime_config(conn, org_id) or {}).get("aws_region")
-                        or "us-east-1"
-                    )
+                    # unit R16 (ADR 0087 §2, VD2): the grant's own configured region
+                    # list — never `AGENT_AWS_REGION`/`"us-east-1"`. An empty list is not
+                    # special-cased here; `validate_aws_grant` itself reports the blocked
+                    # `region_configured` check and returns a normal `invalid` outcome.
                     outcome = cloud_credentials.validate_aws_grant(
-                        dict(row), org_id, region=region
+                        dict(row),
+                        org_id,
+                        regions=list(cloud_credentials.parse_aws_regions(row.get("aws_regions"))),
                     )
             except Exception as exc:  # noqa: BLE001 — this IS the check_failed boundary
                 platform_message = (
@@ -2893,6 +3439,10 @@ def create_app(
                     # left untouched.
                     "failure_class": fresh.get("validation_failure_class"),
                     "last_error": platform_message,
+                    # A `check_failed` is our problem, not the customer's configuration —
+                    # the connector remediation pass (unit R15) is for classified failures
+                    # the customer's cloud actually answered, so it does not run here.
+                    "remediation": None,
                     "grant": _cloud_grant_body(fresh),
                 }
 
@@ -2911,7 +3461,42 @@ def create_app(
                 raw_error=outcome.get("last_error"),
                 actor=access.actor,
             )
-            return {**outcome, "grant": _cloud_grant_body(db.get_org_cloud_grant(conn, org_id, cloud))}
+            fresh = db.get_org_cloud_grant(conn, org_id, cloud)
+            # T1 Guide (unit R15, ADR 0083): explain a classified failure in the customer's
+            # terms and give the exact fix. Only for a failure the customer's cloud actually
+            # answered — an `active` grant (including an over-privileged one, which R14's
+            # banner already surfaces) has nothing to guide. Fail-open: `None` on any
+            # trouble, and the validate response is unchanged.
+            remediation = (
+                _attach_connector_remediation(conn, org_id, cloud, fresh, outcome)
+                if outcome["status"] not in ("active", "check_failed")
+                else None
+            )
+            # T2 re-render + T3 escalation (unit R15 `tasks/03`, ADR 0083 §1/§3/§5) — same
+            # gate as T1: only for a failure the customer's cloud actually answered. T2 may
+            # demote the grant back to `pending`, so `fresh` is re-read after it runs.
+            escalation = (
+                _attach_connector_t2_t3(
+                    conn,
+                    app.state.db_path,
+                    org_id,
+                    cloud,
+                    fresh,
+                    outcome,
+                    _render_grant_artifact_text(conn, org_id, cloud, fresh),
+                )
+                if outcome["status"] not in ("active", "check_failed")
+                else {"t2": None, "t3": None}
+            )
+            if escalation.get("t2"):
+                fresh = db.get_org_cloud_grant(conn, org_id, cloud)
+            return {
+                **outcome,
+                "remediation": remediation,
+                "t2": escalation.get("t2"),
+                "t3": escalation.get("t3"),
+                "grant": _cloud_grant_body(fresh),
+            }
         finally:
             conn.close()
 

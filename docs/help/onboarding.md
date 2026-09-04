@@ -2,7 +2,10 @@
 
 > **Audience:** Engineering Leads, System Architects, Security/DevOps Engineers, and Organization Admins.  
 > **Platform:** VyomGrid SDLC Agent Platform (`https://app.vyomgrid.com`)  
-> **Security Classification:** Public / Customer-Facing Documentation
+> **Security Classification:** Public / Customer-Facing Documentation  
+> **This page is what ships today.** What connecting a repo *should* leave behind (a short file in
+> their git plus one hosted how-to and brain) is vision only —
+> [future-activities.md](../vision/future-activities.md) §D. Not built.
 
 ---
 
@@ -146,8 +149,9 @@ VyomGrid operates **two identity anchors** — never a credential you mint for u
 > to read, in your terms, and keeps the exact CloudFormation / `gcloud` / `az` text behind an
 > always-present **"show me exactly what this runs"** — collapsed by default, one click, never
 > hidden. On GCP you paste the script's last two `echo` lines into **one** box and the panel pulls
-> both values out and cross-checks them before it calls anything. On AWS the card states the
-> single-region limitation up front (see the AWS section below).
+> both values out and cross-checks them before it calls anything. On AWS the card carries a region
+> multi-select — you choose which region(s) this platform reads, and the connection cannot be
+> verified until at least one is chosen (see the AWS section below).
 >
 > **Handing the cloud step to someone else (`tasks/02`, 2026-09-04).** If the person setting up the
 > organization is not the person who can create an IAM role / service account / enterprise
@@ -317,11 +321,13 @@ curl -H "Authorization: Bearer $PAT" \
    cloudformation deploy --capabilities CAPABILITY_NAMED_IAM`; the named capability is required
    because the template pins a per-grant role name.)
 
-4. Take the stack's **`RoleArn`** output and hand it back, then validate:
+4. Take the stack's **`RoleArn`** output and hand it back, along with the AWS region(s) your
+   resources are in (`aws_regions` — a list, no default; the grant cannot validate without it),
+   then validate:
 
 ```bash
 curl -X PATCH -H "Authorization: Bearer $PAT" -H "Content-Type: application/json" \
-  -d '{"aws_role_arn":"<the RoleArn output from your stack>"}' \
+  -d '{"aws_role_arn":"<the RoleArn output from your stack>","aws_regions":["us-east-1","eu-west-1"]}' \
   "https://app.vyomgrid.com/api/orgs/$ORG/cloud-grants/aws"
 
 curl -X POST -H "Authorization: Bearer $PAT" \
@@ -329,8 +335,8 @@ curl -X POST -H "Authorization: Bearer $PAT" \
 ```
 
 The grant stays **`pending`** until validate passes, and **only** validate can set `active` — pasting
-a role ARN is a claim, not an activation. A one-click panel for all of this is planned; the API is
-the path today.
+a role ARN or a region list is a claim, not an activation. The Connect cloud panel does all of this
+in one card; the API is the path for Terraform/scripted onboarding.
 
 ##### Reading the validate result (this surprises people)
 
@@ -339,10 +345,15 @@ A passing validate looks like this:
 ```
 "status": "active"
 exchange                          ok=true        credential expires in 3599s
-read:infra_read                   ok=true        tag:GetResources returned N resource(s)
+read:infra_read (us-east-1)       ok=true        tag:GetResources returned N resource(s)
+read:infra_read (eu-west-1)       ok=true        tag:GetResources returned N resource(s)
 trust_policy_bound_to_this_grant  checked=false  AccessDenied on iam:GetRole
 least_privilege                   checked=false  AccessDenied on iam:ListAttachedRolePolicies
 ```
+
+The `read:` rows are **one per `(scope, region)` pair** — the panel groups them under each region.
+`exchange`, `trust_policy_bound_to_this_grant` and `least_privilege` are properties of the IAM role,
+not of a region, so they stay single rows however many regions you configure.
 
 **Those two `checked=false` rows are the correct result, not a fault.** Verifying them needs
 `iam:GetRole` and `iam:ListAttachedRolePolicies`, which the grant deliberately does not carry — so a
@@ -356,14 +367,25 @@ the role has more permission than VyomGrid asks for.**
 If over-privilege *is* detectable, it is reported as a **warning and the grant still activates** —
 your IAM is the authority on what you choose to grant, not ours.
 
-##### One region at a time (for now)
+##### Which regions VyomGrid reads
 
-VyomGrid reads AWS in **one region**, set once for the whole deployment by the operator
-(`AGENT_AWS_REGION`, default `us-east-1`) — **not per connection**. The trust you create works in any
-region, but resource-inventory and incident reads only ever see that one. If your resources are
-outside `us-east-1`, or spread across regions, tell us before you rely on inventory or incident
-reads. Full multi-region support (a region list on the grant, per-region validation and reads) is
-tracked as unit **R16** and is not built yet.
+You choose the AWS region(s) this grant reads, on the grant itself — in the Connect cloud panel's
+region multi-select, or with `aws_regions` on the PATCH body. **There is no default.** IAM trust is
+global, so the grant validates in any region, but every read after that is regional: inventory,
+pipeline history and incident enrichment all fan out across exactly the regions you configured, and
+each result is tagged with the region it came from. A federated grant with no region set **cannot be
+verified and cannot be read from** — `validate` refuses with a message naming the fix rather than
+guessing a region for you.
+
+Validation probes every `(scope, region)` pair independently: each pair is its own row in the
+validate result, and the grant reaches `active` once every scope you granted has succeeded in at
+least one region. One region failing (a half-finished multi-region rollout, a regional outage) is
+recorded as a failed row on that pair — it does not hold your other, correctly-configured regions
+back from activating.
+
+`AGENT_AWS_REGION` still applies, but only to the **non-federated** path — a self-hosted deployment
+or `execution_mode=local` that resolves static AWS keys from the operator's own environment. It is
+never consulted for a federated grant.
 
 ---
 

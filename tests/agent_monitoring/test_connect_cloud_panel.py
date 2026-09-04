@@ -294,10 +294,11 @@ def test_validation_type_matches_a_real_over_privileged_azure_response():
     declared = set(re.findall(r"^\s{2}([a-z_]+)\??:", iface, re.MULTILINE))
     optional = set(re.findall(r"^\s{2}([a-z_]+)\?:", iface, re.MULTILINE))
 
-    # `grant` is attached by the route, not by the validator, so it is the one declared
-    # field a raw validator payload does not carry.
+    # `grant` and `remediation` are attached by the route, not by the validator, so they
+    # are the declared fields a raw validator payload does not carry (`remediation` added
+    # by unit R15 `tasks/01` — the T1 Guide, `null` on this `active` outcome).
     assert set(live) <= declared, f"the live payload carries fields the type omits: {sorted(set(live) - declared)}"
-    assert declared - set(live) == {"grant"}
+    assert declared - set(live) == {"grant", "remediation"}
     assert "write_capable_roles" in optional, (
         "write_capable_roles is Azure-only and absent on AWS/GCP responses — it must be "
         "optional in the type or every AWS validate breaks at runtime"

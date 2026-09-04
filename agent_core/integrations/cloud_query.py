@@ -26,10 +26,15 @@ class LiveResource:
     """One resource read from a live cloud account, normalized to the same
     `(resource_type, symbolic_name)` shape `agent_core.infra_audit.DeclaredResource` uses so
     the two sides are directly comparable. Defined here (not in a per-cloud module) so every
-    adapter and `infra_audit` share one type."""
+    adapter and `infra_audit` share one type.
+
+    `region` is the AWS source region a federated multi-region read fanned out to (unit R16,
+    ADR 0087 §4) — `None` for Azure/GCP (neither adapter's read API is region-partitioned)
+    and for AWS's own non-federated `SecretResolver` path (still single-region)."""
 
     symbolic_name: str
     resource_type: str
+    region: Optional[str] = None
 
 
 def query_live_resources(

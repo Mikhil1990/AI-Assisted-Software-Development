@@ -52,7 +52,8 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **R12** | [phase-b/30](../constitution/specs/phase-b/30-customer-granted-cloud-access/spec-plan.md) | ✅ Built |
 | **R13** | [phase-b/31](../constitution/specs/phase-b/31-connector-validation-evidence-and-failure-taxonomy/spec-plan.md) | ✅ Built |
 | **R14** | [phase-b/32](../constitution/specs/phase-b/32-guided-connect-experience/spec-plan.md) | ✅ Built |
-| **R15** | [phase-b/33](../constitution/specs/phase-b/33-connector-remediation-pass/spec-plan.md) | 🟡 Decisions closed |
+| **R15** | [phase-b/33](../constitution/specs/phase-b/33-connector-remediation-pass/spec-plan.md) | ✅ Built |
+| **R16** | [phase-b/34](../constitution/specs/phase-b/34-aws-multi-region-reads/spec-plan.md) | ✅ Built |
 | **S1** | [phase-b/10](../constitution/specs/phase-b/10-governance-and-rbac/spec-plan.md) | ✅ Built |
 | **S2** | [phase-b/14](../constitution/specs/phase-b/14-per-person-approval-queue/spec-plan.md) | ✅ Built |
 | **S3** | [phase-b/15](../constitution/specs/phase-b/15-persona-slot-assignment/spec-plan.md) | ✅ Built |
@@ -69,10 +70,8 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | Unit | What is left | Kind of session | Stream |
 |---|---|---|---|
 | **R1** | `tasks/03` only — live deploy against real cloud credentials + a signed-webhook `200` check. `tasks/01`–`02` done (pytest 161). | Mode B, needs cloud creds | `deployment` |
-| **R15** | The connector remediation pass — a bounded, input-gated hosted LLM pass that guides, re-renders our artifact, and escalates to an sre_ops `pr_review` gate when a cloud provider changed something. **Never writes to a customer's cloud.** Mode A closed 2026-09-03 ([ADR 0083](../decisions/0083-connector-remediation-is-a-bounded-hosted-llm-pass-that-never-writes-to-a-customer-cloud.md), VD1–VD11); spec [phase-b/33](../constitution/specs/phase-b/33-connector-remediation-pass/spec-plan.md), three task files. **R13 and R14 both built — unblocked; the front of the chain.** First LLM call reachable from the hosted platform. | Mode B ×3 | `deployment` |
-| **R16** | AWS multi-region reads — a region **list** on the AWS grant, the validator probing each region with per-region results, and the Track C / `cloud_credentials.py` read fan-out across all of them. Opened 2026-09-04 from R14 `tasks/01` ([phase-b/32](../constitution/specs/phase-b/32-guided-connect-experience/spec-plan.md) VD11): a single-value region field would look configured and still be wrong for a multi-region enterprise, so R14 states the limitation and R16 is the real fix. **Needs its own Mode A** — no spec. Not a blocker for X1. | Mode A → Mode B | `deployment` |
 | **A4** | Wire the existing eval harness into CI so a regressed prompt fails the build. | Mode A → Mode B | `agent-context` |
-| **X1** | First external org connected & running (guided onboarding, not code). The "wedge proven" milestone. **Unblocked 2026-09-01** — X3 (its hard dependency) is built. | onboarding | `stakeholder-sync` |
+| **X1** | First external org connected & running (guided onboarding, not code). The "wedge proven" milestone. **Unblocked 2026-09-01** — X3 (its hard dependency) is built. R15 (2026-09-04) was never a hard dependency — X1 was unblocked before it — but the whole connector-experience chain (R13→R14→R15) closing removes the last standing risk-reducer named in R15's spec ("materially de-risks X1"): a cloud provider changing something mid-onboarding no longer needs a support conversation. | onboarding | `stakeholder-sync` |
 | **X2** | One live end-to-end run — real repo + real model → a PR, recorded with its run id. Closes the live-run rows in `phase-0/01`, `phase-0/06`, `phase-1/03`, `phase-2/01`, `phase-2/02`. | live run | `deployment` |
 | **A1** | Ticketing beyond ADO (Jira, Linear) → a `queued` job on the ADO contract. **Start only when a customer on Jira/Linear signs.** | customer-driven | — |
 | **A2** (`phase-3/03`) | The inbound alert route that triggers Incident Learning — the receive half. Its A6 substrate is built (2026-09-01). **Start only when a customer needs it.** | customer-driven | — |
@@ -83,35 +82,17 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 **In flight (🟡 Partial):** **R1** — `tasks/01`–`02` done; `tasks/03` (live cloud deploy) is the
 last step.
 
-**The connector-experience chain (R13 → R14 → R15)** is the largest block of scheduled work. It
-exists because R12 proved the *mechanism* — three live credential-free grants — and building it
-produced a ranked list of what the *experience* still lacks
-([the playbook](../help/connector-experience-playbook.md) §6). **R13 is built and committed** (all
-three task files, 2026-09-04). **R14 is built** (all three task files, 2026-09-04 — `tasks/03`
-uncommitted at time of writing). The front of the chain is now **R15 `tasks/01`** — the bounded
-remediation pass.
+**The connector-experience chain (R13 → R14 → R15) is CLOSED** (2026-09-04). It existed because R12
+proved the *mechanism* — three live credential-free grants — and building it produced a ranked list
+of what the *experience* still lacked ([the playbook](../help/connector-experience-playbook.md) §6).
+**R13 is built and committed** (all three task files, 2026-09-04). **R14 is built** (all three task
+files, 2026-09-04). **R15 is built** (all three task files, 2026-09-04 — T1 Guide, redaction + the
+shared cache, T2 re-render + T3 escalation). Nothing in this chain is queued next; see
+[the open chains](#the-open-chains) below (now empty) and the R13/R14/R15 rows in the generated table
+above.
 
 Everything else is either built (one row in the generated table above, no prose here) or
 customer-gated (A1, A2, A3, A5, R5 — the table above).
-
-### Session prompts — the rest of the connector-experience chain (R15)
-
-**Built and committed 2026-09-04:** R13 `tasks/01`–`03` (unit R13 complete), R14 `tasks/01`–`03`
-(unit R14 complete). Their prompts are retired — do not re-run them. Three task files close out R15.
-Each prompt below assumes the ones before it are done and verified — start at whichever one the
-implementation log says is next (currently **R15 `tasks/01`**).
-
-```
-Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session, stream `deployment`, for unit R15 — spec phase-b/33, tasks/01 (the bounded pass, the knowledge base, T1 Guide) — the start of R15. Requires R13 built; R14 tasks/01 should be built too since the named-steps surface renders inside its flow. Read ADR 0083 §1/§2/§3/§6/§7, Review Notes 1/2/5/6/9/10, and all three `docs/help/*field*.md` records — they seed the knowledge base. This is the first LLM call reachable from the hosted platform: implementation lives in `agent_core/` behind the `LLMClient` protocol, never a concrete client, and `agent_monitoring/` stays LLM-free — grep it to prove that. Inputs are the closed enumerated set of ADR 0083 §2 only; the pass holds no database handle, no cloud credential, no tool loop, no ability to call the customer's cloud. The model may output an explanation and a command, never a class — even when stubbed to return a different one than R13 produced, the returned class must still be R13's — never a security assertion, never a rendered artifact; enforce this in the type, not the prompt. Fail open: model unreachable, timed out, or off-contract still returns R13's class plus the KB remediation, never a blocked connect. Settle the telemetry question (Review Note 10) before starting — emitting nothing regresses unit P6. No external lookup in this task (`tasks/02` owns egress) — grep for that too. Verify every Evaluation Criterion with real output. Close the loop: append the implementation-log entry, reconcile map/02-module-graph.md and map/03-runtime-flows.md. Do not commit without being asked (K8).
-```
-
-```
-Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session, stream `deployment`, for unit R15 — spec phase-b/33, tasks/02 (redacted external lookup + the shared cache). Requires tasks/01 done and verified. Read ADR 0083 §4 and Review Notes 4/6/8/9. Redaction is the security boundary: a deterministic function applied at the one egress boundary, tested against real identifier shapes from the field records — AWS account ids and ARNs, GCP project ids and numbers, service-account emails, Azure tenant/subscription GUIDs, resource-group names, the grant's `audience` and `external_id` — never a prompt instruction telling the model to be careful; a system prompt is not a boundary (Review Note 4). Enforce it structurally: the egress client's parameter type is the redacted structure, so an unredacted string cannot reach it without a type error. Cache by class plus a redacted signature, org-wide, not per-org — a cached entry must be safe to serve to a different org, which is also the test that catches an accidental identifier leak into it. Build the per-deployment switch that turns external lookup off entirely without degrading the flow — KB plus cache only, `unclassified` when neither matches — it is a supported configuration, not a broken one, and the connect flow must complete normally with it off. Verify every Evaluation Criterion, especially the redaction suite over real identifier shapes and the leak-into-a-different-org's-cache check. Close the loop: append the implementation-log entry, reconcile map/05-surface-map.md if a new outbound dependency was declared and docs/status/connectors.md with the egress behaviour a security reviewer will ask about. Do not commit without being asked (K8).
-```
-
-```
-Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session, stream `deployment`, for unit R15 — spec phase-b/33, tasks/03 (T2 re-render + T3 escalation) — the last task file in the whole R13 → R14 → R15 chain. Requires tasks/01 and tasks/02 done and verified. Read ADR 0083 §1/§3/§5, Review Notes 1/3/7, and ADR 0064 plus how R11 opens a `pr_review` row via `cli.cmd_impact_pr` — you are adding a second producer to an existing gate, not building a new one: no new approval type, no migration. T2 re-renders only for `scope_mismatch`, `resource_conflict`, `input_invalid`, and a provider-shape change the pass identifies; the artifact must always come from the existing renderers on structured values, never model-authored template/policy/role-binding text, even when the model is stubbed to return one. A T2 re-render states plainly that nothing changes until the customer re-runs the artifact, drops the grant to `pending`, and never re-mints `audience` or `external_id`. T3 fires only when the pass concludes our own renderer is wrong because a provider changed something; it opens exactly one PR plus one `pr_review` approval routed to the **sre_ops** slot, dedups to one open escalation per failure signature across every org that hits it, rate-limits as a backstop, and never merges or deploys — a human ratifies through the existing gate, same as R11. An approved T3 escalation is how a new signature enters R15's knowledge base. Verify every Evaluation Criterion, especially the ten-orgs-one-signature-one-escalation dedup and the Track C-style grep proving no write verb was introduced anywhere in `agent_core/`. Close the loop: append the implementation-log entry, flip phase-b/33's Status line to `built`, reconcile map/03-runtime-flows.md and hitl-decision-model.md if the `pr_review` producer list is enumerated there — and, because this closes the whole chain, update this file's "open chains" section and X1's gating note. Do not commit without being asked (K8).
-```
 
 ### Session prompt — R1 `tasks/03` (needs real cloud credentials — schedule deliberately)
 
@@ -119,28 +100,18 @@ Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session, stream `d
 Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session, stream `deployment`, for unit R1 — spec phase-b/19, the LAST task file tasks/03 (live deploy + verification). This needs real Azure / GCP / AWS accounts and credentials; only run it when a signed org needs a self-hosted receiver (ADR 0033 as amended) or as a noted pull-forward. tasks/01–02 are done — `agent-cli package-webhook --cloud azure｜gcp｜aws` emits all three bundles at exit 0; pytest baseline 161. Read the spec's § Start here + § Review Notes and tasks/03's ⚠️ Before you start: the queue/worker topology is settled (ADR 0060 — only the catcher deploys to the customer cloud, the queue + worker stay hosted, the catcher enqueues over HTTPS with a scoped PAT), and the receiver bundle env schema is inbound-verification only — no cloud or DB credentials in any function config (VD1). Fill webhook-bundle.json's agent_platform_ref with the current locked-pair release tag (a locked-pair release if a bump is needed, K8). Deploy each cloud, register a test repo, send signed PR/push/ADO webhooks, and verify each returns 2xx, a `queued` jobs row appears on the HOSTED platform, and the hosted worker runs it to a `runs` record. Verify every Evaluation Criterion with real output. Close the loop: update docs/architecture/07-deployment-view.md, flip phase-1/07 and phase-b/19 Status lines to `built`, append the implementation-log entry, regenerate the status rollups. Do not commit without being asked (K8).
 ```
 
-### Session prompt — R16 (Mode A: AWS multi-region reads)
-
-R16 has no spec. It was opened 2026-09-04 from R14 `tasks/01` ([phase-b/32](../constitution/specs/phase-b/32-guided-connect-experience/spec-plan.md)
-VD11), which states the single-region limitation rather than shipping a one-value region field that
-would look configured and still be wrong for a multi-region enterprise. Start with Mode A.
-
-```
-Refer to CLAUDE.md and unit-catalog.md. Mode A decision session, stream `deployment`, for unit-catalog entry R16 — AWS multi-region reads. No spec yet; this session produces spec-plan + tasks/ and no code (N17). Read: phase-b/32 VD11 and the 2026-09-04 direction-wedge entry (why a single region field is the trap); the AWS field record F7 (nobody was ever asked for a region); ADR 0078 / ADR 0079 (the federated credential-free trust model and the `cloud_credentials.py` seam — unchanged here); ADR 0057 (read-and-propose only — R16 adds reads across more regions, never a write); ADR 0068 (no poller — validation is on connect and first use within a run, never a sweep, and fanning out across regions must not become one). Today `validate_aws_grant(grant, org_id, region=...)` and `_default_aws_client_factory` take one region string, and `agent_monitoring/api.py` resolves it as `os.environ["AGENT_AWS_REGION"]` → `org_runtime_config["aws_region"]` (a key that does not exist) → `"us-east-1"`; the same fallback renders the CloudFormation quick-create console URL. The decisions to close, grounded in that code: (1) storage shape — a region list on `org_cloud_grants` (new column, migration) vs on `org_runtime_config` vs derived; how it interacts with the `AGENT_AWS_REGION` operator default (is the env var a hard override, a default, or removed?); (2) how the validator reports per region — one `read:<scope>` check per (scope, region), or one check per scope aggregating regions, and what `checked: false` means when one region of several is unreadable; (3) how per-region results surface in the inventory / drift / incident-enrichment reads that Track C's `*_resource_query.py` / `pipeline_query_aws.py` and A6's `observability/*` adapters perform — tag every result row with its region, fan out sequentially vs bounded-concurrent, and the failure model when one region errors; (4) the connect-panel UX — a region multi-select on the AWS card only (GCP/Azure unchanged, Review Note 1 asymmetry holds), what the default is, and whether an empty list means "us-east-1 only" or "ask before first read"; (5) whether GCP (multi-region by default) and Azure (subscription-scoped) need any parallel change or are explicitly out of scope. Record product-shape answers as ADRs, implementation-shape answers as Verified Decisions, then write spec-plan.md + tasks/ in dependency order with measurable Evaluation Criteria. Open by telling me which of the five you can close from existing ADRs/repo evidence and which need my answer. Do not commit without being asked (K8).
-```
-
 ## The open chains
 
-**One chain is open: R13 → R14 → R15**, the connector experience. **R13 is built and committed**
-(2026-09-04); **R14 is built** (all three task files, 2026-09-04). The front of the chain is now
-**R15's three task files**. R15 needs R13's `is_evidence_of_least_privilege` predicate and R14's
-rendered flow. The ordering was
-not preference — R14 without R13 would have re-derived failure classification in the browser and
-could have rendered a `SERVICE_DISABLED` denial as a security claim
+**No chain is open.** The last one, **R13 → R14 → R15** (the connector experience), closed
+2026-09-04: **R13 built and committed**, **R14 built**, **R15 built** (all three task files each).
+R15 needed R13's `is_evidence_of_least_privilege` predicate and R14's rendered flow — the ordering
+was not preference, since R14 without R13 would have re-derived failure classification in the
+browser and could have rendered a `SERVICE_DISABLED` denial as a security claim
 ([ADR 0081](../decisions/0081-connector-validation-evidence-is-durable-and-failures-are-classified.md) §5).
 
-Every other declared chain is closed — all links built (S1→S3→S6, D1+D2→D3, R6→R7→R8→R9→R10,
-D1→D4, D1→D5, A6, R12). A2/A3 consume A6 (built) but stay customer-gated; X1 is a milestone, not code.
+Every declared chain is closed — all links built (S1→S3→S6, D1+D2→D3, R6→R7→R8→R9→R10, D1→D4,
+D1→D5, A6, R12, R13→R14→R15). A2/A3 consume A6 (built) but stay customer-gated; X1 is a milestone,
+not code.
 
 ## The separability test
 
@@ -298,11 +269,12 @@ consent link** — `/adminconsent` returns `AADSTS1003031` for a permission-free
 button re-mints the audience and invalidates the stack the customer already deployed; and
 `onboarding.md` is the only one of the four connector documents a customer reads.
 
-VD11 (2026-09-04): `tasks/01` **states the AWS region limitation** as copy — no region field, no
+VD11 (2026-09-04): `tasks/01` **stated the AWS region limitation** as copy — no region field, no
 `aws_region` write. Proper multi-region AWS reads (a region list, validator fan-out, per-region
-results) are **unit R16**, which needs its own Mode A.
+results) became **unit R16**, spec phase-b/34 — **built 2026-09-04**; R16 `tasks/03` removed R14's
+limitation copy.
 
-### R15 — The connector remediation pass · `deployment` — **Mode A closed; R13 + R14 built — unblocked, the front of the chain**
+### R15 — The connector remediation pass · `deployment` — **BUILT 2026-09-04, all three task files — R15 COMPLETE, closes the R13→R14→R15 chain**
 
 Connector failures are mostly known and mostly small — an API not enabled, an IAM plane that has not
 converged, a script that half-ran, a name that already exists — and the customer experiences every
@@ -321,41 +293,54 @@ cached org-wide. VD1–VD11. Spec
 [phase-b/33](../constitution/specs/phase-b/33-connector-remediation-pass/spec-plan.md), three task
 files.
 
-**Done.** A `SERVICE_DISABLED` failure yields the exact `gcloud services enable …` line; a provider
-change produces **one** sre_ops escalation however many orgs hit it; with the model unreachable the
-flow still completes on the deterministic classification.
+**`tasks/01` built 2026-09-04** — T1 Guide, the curated knowledge base (7 seed signatures from the
+three field records), the input-gated pass `agent_core/connector_remediation.py` behind the
+`LLMClient` protocol (**the first LLM call reachable from the hosted platform**; `agent_monitoring/`
+gains no model vocabulary), the typed `RemediationResult` (class echoed from R13, `_sanitise_command`
+drops security-artifact-shaped text, deterministic per-class `steps`), fail-open, and telemetry in
+the new `model_pass_telemetry` table (migration `0036` — the telemetry-home question Review Note 10
+delegated to `tasks/01`, settled: a dedicated table, model-neutral column names, the pass writes
+nothing itself). A `SERVICE_DISABLED` failure yields the exact `gcloud services enable …` line
+(byte-identical to R13's stored `remediation`); with the model unreachable/timed-out/off-contract the
+flow still completes on the deterministic classification + the KB.
 
-Carry forward — this unit's own name is the risk: **"remediation" reads as *the agent goes into the
-customer's cloud and repairs it***, and there is no tier, flag or configuration that enables it. It
-would void ADR 0057, ADR 0078's credential-free claim, and the product's main differentiator, on the
-one screen built to make them legible. Three more: the model **explains, never adjudicates** —
-classification stays R13's and deterministic because it gates a security claim; **no model-authored
-security artifact**, since a hallucinated action name in an IAM policy is an over-grant nobody
-reviews; and redaction is a **function at the egress boundary with tests**, never a prompt instruction
-telling the model to be careful. It is also the first LLM call reachable from the hosted platform, and
-the first outside a `runs` record — its telemetry home is an open question `tasks/01` must settle.
+**`tasks/02` built 2026-09-04** — deterministic redaction at the egress boundary, redacted external
+lookup, the org-wide `connector_remediation_cache` (migration `0037`) and the per-deployment switch
+(`CONNECTOR_REMEDIATION_EXTERNAL_LOOKUP`).
 
-### R16 — AWS multi-region reads · `deployment` — **Mode A not started, no spec**
+**`tasks/03` built 2026-09-04 — R15 COMPLETE.** T2 deterministic re-render
+(`agent_core/connector_escalation.py::render_correction` — fires for `scope_mismatch`/
+`resource_conflict`/`input_invalid` with no model call, by re-invoking the same renderer that
+produced the artifact the customer ran; the grant drops to `pending`, `audience`/`external_id` never
+re-minted) and T3 `pr_review` escalation to sre_ops (`judge_escalation`'s one added bounded LLM call
+may return `"renderer_bug"`; `agent_monitoring/api.py::_maybe_escalate_connector_failure` dedups by
+signature across every org, rate-limits, opens a branch + one evidence-only commit + a PR against
+this repository, and creates a **second producer** of R11's `pr_review` approval — no new approval
+type, no migration; approving grows the shared cache, never merges or deploys the PR). Verified
+script-only, 21 checks, all 13 spec criteria. **Owed:** a live end-to-end T3 run — this session's
+verification stubbed `gh`/git throughout.
 
-Every AWS grant validates and reads against one region — `AGENT_AWS_REGION` → `us-east-1` — and the
-`org_runtime_config` key a connect-time field would write to does not exist (AWS field record
-[F7](../help/aws-cloud-connect-field-record.md)). A customer outside `us-east-1` gets a grant that
-passes the exchange and then returns empty resource reads with no visible reason. Opened 2026-09-04
-from R14 `tasks/01` ([phase-b/32](../constitution/specs/phase-b/32-guided-connect-experience/spec-plan.md)
-VD11), which **states** this limitation rather than shipping a single-value region field — that
-would close the startup case and silently reintroduce the identical gap for a multi-region
-enterprise, behind a field that looks configured.
+This unit's own name was the risk throughout: **"remediation" reads as *the agent goes into the
+customer's cloud and repairs it***, and there is no tier, flag or configuration that enables it — it
+would have voided ADR 0057, ADR 0078's credential-free claim, and the product's main differentiator,
+on the one screen built to make them legible. Held across all three tasks: **no model-authored
+security artifact** (T2 always comes from the renderer; T3's PR carries an evidence-only commit,
+never a renderer code diff); redaction is a **function at the egress boundary with tests**, never a
+prompt instruction telling the model to be careful.
 
-The real fix is a region **list**: on the grant (storage shape is a Mode A decision), the validator
-probing each region with per-region results, and the Track C / A6 read adapters
-(`*_resource_query.py`, `pipeline_query_aws.py`, `observability/*`) fanning out across the list with
-every result row tagged by region. Bounded, never a poller (ADR 0068). Read-only, never a write
-(ADR 0057). GCP and Azure asymmetry holds — the panel change is AWS-only (Review Note 1).
+### R16 — AWS multi-region reads · `deployment` — **BUILT 2026-09-04, all three task files — R16 COMPLETE**
 
-**Done.** An AWS grant configured with `["eu-west-1","us-east-1"]` validates each region separately,
-and an inventory read returns resources from both, each row naming its region — verified by a route
-test with a stubbed multi-region client factory. **Inherits** `phase-b/30` / `phase-b/32`. Not a
-blocker for X1. **Needs Mode A first** — the prompt is above.
+A region **list** on the AWS grant ([ADR 0087](../decisions/0087-aws-multi-region-reads-are-per-grant-and-never-silently-default.md),
+spec [phase-b/34](../constitution/specs/phase-b/34-aws-multi-region-reads/spec-plan.md), VD1–VD5).
+`tasks/01`: `aws_regions` column (migration `0038`), `validate_aws_grant` probing every
+`(scope, region)` pair independently and activating once each scope passes in ≥1 region, an empty
+list **blocking** rather than defaulting to `AGENT_AWS_REGION`/`us-east-1` (now narrowed to the
+non-federated `SecretResolver` path). `tasks/02`: `aws_resource_query.py` / `pipeline_query_aws.py`
+fan out sequentially across `CloudCredential.regions`, every row tagged by region, partial-failure
+tolerant; `cloudwatch.py` uses `regions[0]` (ADR 0068's one-call-per-alert bound). `tasks/03`: the
+connect panel's AWS card gains a closed-list region multi-select that blocks Verify until ≥1 region
+is chosen, `ValidationReport` groups checks by region, R14's limitation copy removed. Bounded, never
+a poller (ADR 0068); read-only, never a write (ADR 0057); GCP/Azure unaffected. pytest 512 → 512.
 
 ### Customer-driven and on-hold
 
@@ -382,9 +367,10 @@ history and need no entry here.** Specs are never renumbered.
 | phase-b/31 Connector validation evidence & failure taxonomy | **R13** |
 | phase-b/32 The guided connect experience | **R14** |
 | phase-b/33 The connector remediation pass | **R15** |
+| phase-b/34 AWS multi-region reads | **R16** — built 2026-09-04 |
 | phase-b/05 Eval harness | **A4** |
 
-**Units with no existing spec:** **X1**, **X2**, **R16** (Mode A not started).
+**Units with no existing spec:** **X1**, **X2**.
 
 ## Cross-cutting gaps still open
 
@@ -395,7 +381,7 @@ history and need no entry here.** Specs are never renumbered.
 | No automatic eval gate | **A4** |
 | A validate's warnings vanish on reload — an over-privileged grant looks healthy one refresh later | **R13** ✅ built 2026-09-04 |
 | Our own failures persist `invalid` onto a customer's correct grant | **R13** ✅ built 2026-09-04 |
-| AWS reads only ever hit one region; a customer outside `us-east-1` gets silently-empty reads | **R16** (Mode A not started) |
+| AWS reads only ever hit one region; a customer outside `us-east-1` gets silently-empty reads | **R16** ✅ built 2026-09-04 (region list on the grant, per-`(scope, region)` validation, read fan-out, panel multi-select) |
 | A customer who cannot create an IAM role has no path through the connect flow | **R14** ✅ built 2026-09-04 (delegation link + pre-flight routing) |
 | A connected customer has no in-product proof of what the grant *cannot* read | **R14** ✅ built 2026-09-04 (evidence panel, `tasks/03`) |
 | A cloud provider changing an API or an error string is noticed only by a support conversation | **R15** |

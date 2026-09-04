@@ -5,65 +5,71 @@
 
 ### Entry index — newest first
 
-55 entries, 5824 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+61 entries, 6715 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-04 | [phase-b/32 (unit R14) `tasks/03` — the evidence panel and the audit trail — **UNIT R14 COMPLETE*](#2026-09-04-phase-b32-unit-r14-tasks03-the-evidence-panel-and-the-audit-trail-unit-r14-complete) | 5719–5892 |
-| 2026-09-04 | [phase-b/32 (unit R14) `tasks/02` — the delegated cloud step: a signed single-purpose capability](#2026-09-04-phase-b32-unit-r14-tasks02-the-delegated-cloud-step-a-signed-single-purpose-capability) | 5553–5718 |
-| 2026-09-04 | [connector-experience chain committed (`54f6ed5`); no code this entry](#2026-09-04-connector-experience-chain-committed-54f6ed5-no-code-this-entry) | 5517–5552 |
-| 2026-09-04 | [phase-b/32 (unit R14) `tasks/01` — pre-flight readiness + the plain-language flow; connect panel](#2026-09-04-phase-b32-unit-r14-tasks01-pre-flight-readiness-the-plain-language-flow-connect-panel-extracted-from-settingstsx) | 5354–5516 |
-| 2026-09-04 | [phase-b/31 (unit R13) `tasks/03` — per-grant AWS names + the signed template URL — **UNIT R13 CO](#2026-09-04-phase-b31-unit-r13-tasks03-per-grant-aws-names-the-signed-template-url-unit-r13-complete) | 5209–5353 |
-| 2026-09-04 | [phase-b/31 (unit R13) `tasks/02` — the connector failure taxonomy](#2026-09-04-phase-b31-unit-r13-tasks02-the-connector-failure-taxonomy) | 5085–5208 |
-| 2026-09-03 | [phase-b/31 (unit R13) `tasks/01` — durable validation evidence + the `check_failed` status](#2026-09-03-phase-b31-unit-r13-tasks01-durable-validation-evidence-the-checkfailed-status) | 4961–5084 |
-| 2026-09-03 | [R12 `tasks/05`: the Connect cloud panel, and the unit closes](#2026-09-03-r12-tasks05-the-connect-cloud-panel-and-the-unit-closes) | 4697–4960 |
-| 2026-09-03 | [Correction to the `tasks/04` entry: the `deployment.md` criterion was ticked but only half done](#2026-09-03-correction-to-the-tasks04-entry-the-deploymentmd-criterion-was-ticked-but-only-half-done) | 4660–4696 |
-| 2026-09-03 | [phase-b/30 (unit R12) VD5(d) write-capable-role detection verified live; Azure RBAC propagation](#2026-09-03-phase-b30-unit-r12-vd5d-write-capable-role-detection-verified-live-azure-rbac-propagation-lag-found) | 4601–4659 |
-| 2026-09-03 | [phase-b/30 (unit R12) post-deploy verification: both hosted validators run live; one real defect](#2026-09-03-phase-b30-unit-r12-post-deploy-verification-both-hosted-validators-run-live-one-real-defect-found-and-fixed) | 4510–4600 |
-| 2026-09-03 | [phase-b/30 (unit R12) `tasks/04` — the Azure grant; **cross-tenant exchange VERIFIED LIVE**](#2026-09-03-phase-b30-unit-r12-tasks04-the-azure-grant-cross-tenant-exchange-verified-live) | 4328–4509 |
-| 2026-09-03 | [phase-b/30 (unit R12) `tasks/03` — the GCP grant (Workload Identity Federation); **live exchange](#2026-09-03-phase-b30-unit-r12-tasks03-the-gcp-grant-workload-identity-federation-live-exchange-verified) | 4121–4327 |
-| 2026-09-03 | [phase-b/30 (unit R12) `tasks/02` — the credential seam + the AWS grant; **live cross-account exc](#2026-09-03-phase-b30-unit-r12-tasks02-the-credential-seam-the-aws-grant-live-cross-account-exchange-verified) | 3858–4120 |
-| 2026-09-03 | [phase-b/30 (unit R12) `tasks/01` — the OIDC issuer + the `org_cloud_grants` record](#2026-09-03-phase-b30-unit-r12-tasks01-the-oidc-issuer-the-orgcloudgrants-record) | 3712–3857 |
-| 2026-09-01 | [phase-b/29 (unit X3) tasks/03 Step 8 — hosted clone sandboxed; **UNIT X3 COMPLETE, X1 UNBLOCKED*](#2026-09-01-phase-b29-unit-x3-tasks03-step-8-hosted-clone-sandboxed-unit-x3-complete-x1-unblocked) | 3582–3711 |
-| 2026-09-01 | [phase-b/29 (unit X3) tasks/03 Steps 1-7 — local-first execution; Step 8 (sandbox) not started](#2026-09-01-phase-b29-unit-x3-tasks03-steps-1-7-local-first-execution-step-8-sandbox-not-started) | 3445–3581 |
-| 2026-09-01 | [phase-b/29 (unit X3) tasks/02 — provider credential dispatch + `GIT_ASKPASS` injection; Step 5 f](#2026-09-01-phase-b29-unit-x3-tasks02-provider-credential-dispatch-gitaskpass-injection-step-5-folded-into-tasks03-by-user-decision) | 3329–3444 |
-| 2026-09-01 | [phase-b/29 (unit X3) tasks/01 — write-time URL validation + git-output redaction done; sandboxed](#2026-09-01-phase-b29-unit-x3-tasks01-write-time-url-validation-git-output-redaction-done-sandboxed-clone-step-5-blocked-and-reported) | 3216–3328 |
-| 2026-08-31 | [phase-b/19 (unit R1) tasks/03 — bundle ref pinned + deploy runbook staged; **live deploy NOT don](#2026-08-31-phase-b19-unit-r1-tasks03-bundle-ref-pinned-deploy-runbook-staged-live-deploy-not-done-no-signed-org) | 3167–3215 |
-| 2026-08-31 | [phase-1/08 (unit P7) tasks/03 — fail-loud load + `tenant_id ≡ org_id` validation](#2026-08-31-phase-108-unit-p7-tasks03-fail-loud-load-tenantid-orgid-validation) | 3088–3166 |
-| 2026-08-31 | [phase-1/08 (unit P7) tasks/02 — `GET /api/runtime/tenant-config` + `TenantRegistry` dual-source](#2026-08-31-phase-108-unit-p7-tasks02-get-apiruntimetenant-config-tenantregistry-dual-source) | 2994–3087 |
-| 2026-08-31 | [phase-1/08 (unit P7) tasks/01 — hosted-DB per-org runtime-config store + onboarding fields](#2026-08-31-phase-108-unit-p7-tasks01-hosted-db-per-org-runtime-config-store-onboarding-fields) | 2910–2993 |
-| 2026-08-31 | [phase-b/28 (unit R11) tasks/01 + tasks/02 — hosted webhook PR-review HITL gate — **UNIT R11 COMP](#2026-08-31-phase-b28-unit-r11-tasks01-tasks02-hosted-webhook-pr-review-hitl-gate-unit-r11-complete) | 2828–2909 |
-| 2026-08-30 | [phase-b/25 (unit R10) tasks/01 + tasks/02 — SRE reliability-posture digest + the consolidated Tr](#2026-08-30-phase-b25-unit-r10-tasks01-tasks02-sre-reliability-posture-digest-the-consolidated-track-c-read-only-proof-unit-r10-complete-track-c-r6-r10-complete) | 2733–2827 |
-| 2026-08-30 | [phase-b/24 (unit R9) tasks/01 — `pipeline-author` (draft-PR a repo-grounded pipeline file, never](#2026-08-30-phase-b24-unit-r9-tasks01-pipeline-author-draft-pr-a-repo-grounded-pipeline-file-never-deploy-unit-r9-complete) | 2665–2732 |
-| 2026-08-30 | [phase-b/23 (unit R8) tasks/01 + tasks/02 — pipeline read + re-run proposal, all three CI systems](#2026-08-30-phase-b23-unit-r8-tasks01-tasks02-pipeline-read-re-run-proposal-all-three-ci-systems-unit-r8-complete) | 2566–2664 |
-| 2026-08-30 | [phase-b/22 (unit R7) tasks/01 + tasks/02 — `ChangeProposal` + `infra-propose`/`infra-verify` + t](#2026-08-30-phase-b22-unit-r7-tasks01-tasks02-changeproposal-infra-proposeinfra-verify-the-org-scoped-sreops-gate-mode-b-one-mode-a-seam) | 2456–2565 |
-| 2026-08-30 | [phase-b/21 (unit R6) tasks/02 — Infrastructure agent + `--cloud`/`--question` + Activity digest](#2026-08-30-phase-b21-unit-r6-tasks02-infrastructure-agent---cloud--question-activity-digest) | 2378–2455 |
-| 2026-08-30 | [phase-b/27 (unit S5) tasks/01 — queue aging, colour bands, urgency with a stated reason](#2026-08-30-phase-b27-unit-s5-tasks01-queue-aging-colour-bands-urgency-with-a-stated-reason) | 2292–2377 |
-| 2026-08-30 | [phase-b/21 (unit R6) tasks/01 — read-only cloud-query foundation](#2026-08-30-phase-b21-unit-r6-tasks01-read-only-cloud-query-foundation) | 2192–2291 |
-| 2026-08-30 | [phase-b/26 (unit S4) — recommendations as a distinct record type — Mode A + Mode B, **UNIT S4 CO](#2026-08-30-phase-b26-unit-s4-recommendations-as-a-distinct-record-type-mode-a-mode-b-unit-s4-complete) | 2109–2191 |
-| 2026-08-30 | [phase-b/19 (unit R1) tasks/02 — `package-webhook` bundler + per-cloud ADO route + hosted enqueue](#2026-08-30-phase-b19-unit-r1-tasks02-package-webhook-bundler-per-cloud-ado-route-hosted-enqueue) | 2006–2108 |
-| 2026-08-30 | [phase-b/20 (unit R3) — webhook request-path de-blocking, Mode A + Mode B, **UNIT R3 COMPLETE**](#2026-08-30-phase-b20-unit-r3-webhook-request-path-de-blocking-mode-a-mode-b-unit-r3-complete) | 1944–2005 |
-| 2026-08-30 | [phase-b/19 (unit R1) Mode A + tasks/01 — contract table + packaging manifest format](#2026-08-30-phase-b19-unit-r1-mode-a-tasks01-contract-table-packaging-manifest-format) | 1874–1943 |
-| 2026-08-30 | [phase-b/18 (unit R4) tasks/03 — clean-container run GREEN + locked pair `v0.6.1`; **units R4 AND](#2026-08-30-phase-b18-unit-r4-tasks03-clean-container-run-green-locked-pair-v061-units-r4-and-r2-built) | 1787–1873 |
-| 2026-08-30 | [phase-b/18 (unit R4) tasks/01 + tasks/02 — deploy deleted, projector relocated, refs repointed](#2026-08-30-phase-b18-unit-r4-tasks01-tasks02-deploy-deleted-projector-relocated-refs-repointed) | 1642–1786 |
-| 2026-08-30 | [phase-b/16 (unit R2) tasks/03 — release + install half done; v0.6.0 shipped](#2026-08-30-phase-b16-unit-r2-tasks03-release-install-half-done-v060-shipped) | 1543–1641 |
-| 2026-08-30 | [phase-b/17 (unit S6) tasks/01 + tasks/02 + tasks/03 — **UNIT S6 COMPLETE**](#2026-08-30-phase-b17-unit-s6-tasks01-tasks02-tasks03-unit-s6-complete) | 1414–1542 |
-| 2026-08-30 | [phase-b/16 (unit R2) tasks/01 + tasks/02 done; tasks/03 partial](#2026-08-30-phase-b16-unit-r2-tasks01-tasks02-done-tasks03-partial) | 1344–1413 |
-| 2026-08-30 | [phase-b/15 (unit S3) tasks/01 + tasks/02 — **UNIT S3 COMPLETE**](#2026-08-30-phase-b15-unit-s3-tasks01-tasks02-unit-s3-complete) | 1254–1343 |
-| 2026-08-29 | [phase-b/11 (unit P6) task 03 (surfaces) — all Steps done; **unit P6 complete**](#2026-08-29-phase-b11-unit-p6-task-03-surfaces-all-steps-done-unit-p6-complete) | 1193–1253 |
-| 2026-08-29 | [phase-b/11 (unit P6) task 02 (capture at the engines) — all Steps done (new tests skipped per K7](#2026-08-29-phase-b11-unit-p6-task-02-capture-at-the-engines-all-steps-done-new-tests-skipped-per-k7) | 1132–1192 |
-| 2026-08-29 | [phase-b/11 (unit P6) task 01 (schema + record plumbing) — all Steps done (tests skipped per K7)](#2026-08-29-phase-b11-unit-p6-task-01-schema-record-plumbing-all-steps-done-tests-skipped-per-k7) | 1037–1131 |
-| 2026-08-29 | [phase-b/14 task 01 (`assigned_to` column, write path, read filter) — all Steps done](#2026-08-29-phase-b14-task-01-assignedto-column-write-path-read-filter-all-steps-done) | 933–1036 |
-| 2026-08-29 | [phase-b/10 task 03 (`/me` role field + minimal SPA gating) — Steps 1–5 done · **SPEC COMPLETE (u](#2026-08-29-phase-b10-task-03-me-role-field-minimal-spa-gating-steps-1-5-done-spec-complete-unit-s1) | 849–932 |
-| 2026-08-29 | [phase-b/10 task 02 (enforce admin on config routes) — Steps 1–6 done](#2026-08-29-phase-b10-task-02-enforce-admin-on-config-routes-steps-1-6-done) | 774–848 |
-| 2026-08-29 | [phase-b/10 task 01 (role column, migration, backfill, helpers) — Steps 1–5, 7 done](#2026-08-29-phase-b10-task-01-role-column-migration-backfill-helpers-steps-1-5-7-done) | 692–773 |
-| 2026-08-29 | [phase-b/13 task 03 (Wire the Native Skills) — Steps 1–7 done; **spec complete**](#2026-08-29-phase-b13-task-03-wire-the-native-skills-steps-1-7-done-spec-complete) | 590–691 |
-| 2026-08-29 | [phase-b/13 task 02 (`agent-cli report-run` + Local Spool) — Steps 1–9 done](#2026-08-29-phase-b13-task-02-agent-cli-report-run-local-spool-steps-1-9-done) | 480–589 |
-| 2026-08-29 | [phase-b/13 task 01 (Run Ingest Endpoint `POST /api/runs`) — Steps 1–7 done](#2026-08-29-phase-b13-task-01-run-ingest-endpoint-post-apiruns-steps-1-7-done) | 396–479 |
-| 2026-08-29 | [phase-b/12 task 03 (Live Cutover of app.vyomgrid.com) — Steps 10–12 done · P1 COMPLETE](#2026-08-29-phase-b12-task-03-live-cutover-of-appvyomgridcom-steps-10-12-done-p1-complete) | 300–395 |
-| 2026-08-29 | [phase-b/12 — decision only: `tenant_id="local"` history backfill (no code)](#2026-08-29-phase-b12-decision-only-tenantidlocal-history-backfill-no-code) | 281–299 |
-| 2026-08-29 | [phase-b/12 task 02 (Auth0 Tenant & OIDC Wiring) — Steps 7–9 done](#2026-08-29-phase-b12-task-02-auth0-tenant-oidc-wiring-steps-7-9-done) | 185–280 |
-| 2026-08-29 | [phase-b/12 task 01 (Delete the `local` Auth Mode) — Steps 1–6 done](#2026-08-29-phase-b12-task-01-delete-the-local-auth-mode-steps-1-6-done) | 77–184 |
+| 2026-09-04 | [phase-b/34 (unit R16) `tasks/03` — the connect-panel region picker — **UNIT R16 COMPLETE**](#2026-09-04-phase-b34-unit-r16-tasks03-the-connect-panel-region-picker-unit-r16-complete) | 6649–6789 |
+| 2026-09-04 | [phase-b/34 (unit R16) `tasks/02` — the read-path fan-out](#2026-09-04-phase-b34-unit-r16-tasks02-the-read-path-fan-out) | 6537–6648 |
+| 2026-09-04 | [phase-b/34 (unit R16) `tasks/01` — region-list storage and the validator](#2026-09-04-phase-b34-unit-r16-tasks01-region-list-storage-and-the-validator) | 6427–6536 |
+| 2026-09-04 | [phase-b/33 (unit R15) `tasks/03` — T2 re-render, T3 escalation — **UNIT R15 COMPLETE**](#2026-09-04-phase-b33-unit-r15-tasks03-t2-re-render-t3-escalation-unit-r15-complete) | 6235–6426 |
+| 2026-09-04 | [phase-b/33 (unit R15) `tasks/02` — redacted lookup, the shared cache, the per-deployment switch](#2026-09-04-phase-b33-unit-r15-tasks02-redacted-lookup-the-shared-cache-the-per-deployment-switch) | 6089–6234 |
+| 2026-09-04 | [phase-b/33 (unit R15) `tasks/01` — the bounded pass, the knowledge base, T1 Guide](#2026-09-04-phase-b33-unit-r15-tasks01-the-bounded-pass-the-knowledge-base-t1-guide) | 5902–6088 |
+| 2026-09-04 | [phase-b/32 (unit R14) `tasks/03` — the evidence panel and the audit trail — **UNIT R14 COMPLETE*](#2026-09-04-phase-b32-unit-r14-tasks03-the-evidence-panel-and-the-audit-trail-unit-r14-complete) | 5725–5901 |
+| 2026-09-04 | [phase-b/32 (unit R14) `tasks/02` — the delegated cloud step: a signed single-purpose capability](#2026-09-04-phase-b32-unit-r14-tasks02-the-delegated-cloud-step-a-signed-single-purpose-capability) | 5559–5724 |
+| 2026-09-04 | [connector-experience chain committed (`54f6ed5`); no code this entry](#2026-09-04-connector-experience-chain-committed-54f6ed5-no-code-this-entry) | 5523–5558 |
+| 2026-09-04 | [phase-b/32 (unit R14) `tasks/01` — pre-flight readiness + the plain-language flow; connect panel](#2026-09-04-phase-b32-unit-r14-tasks01-pre-flight-readiness-the-plain-language-flow-connect-panel-extracted-from-settingstsx) | 5360–5522 |
+| 2026-09-04 | [phase-b/31 (unit R13) `tasks/03` — per-grant AWS names + the signed template URL — **UNIT R13 CO](#2026-09-04-phase-b31-unit-r13-tasks03-per-grant-aws-names-the-signed-template-url-unit-r13-complete) | 5215–5359 |
+| 2026-09-04 | [phase-b/31 (unit R13) `tasks/02` — the connector failure taxonomy](#2026-09-04-phase-b31-unit-r13-tasks02-the-connector-failure-taxonomy) | 5091–5214 |
+| 2026-09-03 | [phase-b/31 (unit R13) `tasks/01` — durable validation evidence + the `check_failed` status](#2026-09-03-phase-b31-unit-r13-tasks01-durable-validation-evidence-the-checkfailed-status) | 4967–5090 |
+| 2026-09-03 | [R12 `tasks/05`: the Connect cloud panel, and the unit closes](#2026-09-03-r12-tasks05-the-connect-cloud-panel-and-the-unit-closes) | 4703–4966 |
+| 2026-09-03 | [Correction to the `tasks/04` entry: the `deployment.md` criterion was ticked but only half done](#2026-09-03-correction-to-the-tasks04-entry-the-deploymentmd-criterion-was-ticked-but-only-half-done) | 4666–4702 |
+| 2026-09-03 | [phase-b/30 (unit R12) VD5(d) write-capable-role detection verified live; Azure RBAC propagation](#2026-09-03-phase-b30-unit-r12-vd5d-write-capable-role-detection-verified-live-azure-rbac-propagation-lag-found) | 4607–4665 |
+| 2026-09-03 | [phase-b/30 (unit R12) post-deploy verification: both hosted validators run live; one real defect](#2026-09-03-phase-b30-unit-r12-post-deploy-verification-both-hosted-validators-run-live-one-real-defect-found-and-fixed) | 4516–4606 |
+| 2026-09-03 | [phase-b/30 (unit R12) `tasks/04` — the Azure grant; **cross-tenant exchange VERIFIED LIVE**](#2026-09-03-phase-b30-unit-r12-tasks04-the-azure-grant-cross-tenant-exchange-verified-live) | 4334–4515 |
+| 2026-09-03 | [phase-b/30 (unit R12) `tasks/03` — the GCP grant (Workload Identity Federation); **live exchange](#2026-09-03-phase-b30-unit-r12-tasks03-the-gcp-grant-workload-identity-federation-live-exchange-verified) | 4127–4333 |
+| 2026-09-03 | [phase-b/30 (unit R12) `tasks/02` — the credential seam + the AWS grant; **live cross-account exc](#2026-09-03-phase-b30-unit-r12-tasks02-the-credential-seam-the-aws-grant-live-cross-account-exchange-verified) | 3864–4126 |
+| 2026-09-03 | [phase-b/30 (unit R12) `tasks/01` — the OIDC issuer + the `org_cloud_grants` record](#2026-09-03-phase-b30-unit-r12-tasks01-the-oidc-issuer-the-orgcloudgrants-record) | 3718–3863 |
+| 2026-09-01 | [phase-b/29 (unit X3) tasks/03 Step 8 — hosted clone sandboxed; **UNIT X3 COMPLETE, X1 UNBLOCKED*](#2026-09-01-phase-b29-unit-x3-tasks03-step-8-hosted-clone-sandboxed-unit-x3-complete-x1-unblocked) | 3588–3717 |
+| 2026-09-01 | [phase-b/29 (unit X3) tasks/03 Steps 1-7 — local-first execution; Step 8 (sandbox) not started](#2026-09-01-phase-b29-unit-x3-tasks03-steps-1-7-local-first-execution-step-8-sandbox-not-started) | 3451–3587 |
+| 2026-09-01 | [phase-b/29 (unit X3) tasks/02 — provider credential dispatch + `GIT_ASKPASS` injection; Step 5 f](#2026-09-01-phase-b29-unit-x3-tasks02-provider-credential-dispatch-gitaskpass-injection-step-5-folded-into-tasks03-by-user-decision) | 3335–3450 |
+| 2026-09-01 | [phase-b/29 (unit X3) tasks/01 — write-time URL validation + git-output redaction done; sandboxed](#2026-09-01-phase-b29-unit-x3-tasks01-write-time-url-validation-git-output-redaction-done-sandboxed-clone-step-5-blocked-and-reported) | 3222–3334 |
+| 2026-08-31 | [phase-b/19 (unit R1) tasks/03 — bundle ref pinned + deploy runbook staged; **live deploy NOT don](#2026-08-31-phase-b19-unit-r1-tasks03-bundle-ref-pinned-deploy-runbook-staged-live-deploy-not-done-no-signed-org) | 3173–3221 |
+| 2026-08-31 | [phase-1/08 (unit P7) tasks/03 — fail-loud load + `tenant_id ≡ org_id` validation](#2026-08-31-phase-108-unit-p7-tasks03-fail-loud-load-tenantid-orgid-validation) | 3094–3172 |
+| 2026-08-31 | [phase-1/08 (unit P7) tasks/02 — `GET /api/runtime/tenant-config` + `TenantRegistry` dual-source](#2026-08-31-phase-108-unit-p7-tasks02-get-apiruntimetenant-config-tenantregistry-dual-source) | 3000–3093 |
+| 2026-08-31 | [phase-1/08 (unit P7) tasks/01 — hosted-DB per-org runtime-config store + onboarding fields](#2026-08-31-phase-108-unit-p7-tasks01-hosted-db-per-org-runtime-config-store-onboarding-fields) | 2916–2999 |
+| 2026-08-31 | [phase-b/28 (unit R11) tasks/01 + tasks/02 — hosted webhook PR-review HITL gate — **UNIT R11 COMP](#2026-08-31-phase-b28-unit-r11-tasks01-tasks02-hosted-webhook-pr-review-hitl-gate-unit-r11-complete) | 2834–2915 |
+| 2026-08-30 | [phase-b/25 (unit R10) tasks/01 + tasks/02 — SRE reliability-posture digest + the consolidated Tr](#2026-08-30-phase-b25-unit-r10-tasks01-tasks02-sre-reliability-posture-digest-the-consolidated-track-c-read-only-proof-unit-r10-complete-track-c-r6-r10-complete) | 2739–2833 |
+| 2026-08-30 | [phase-b/24 (unit R9) tasks/01 — `pipeline-author` (draft-PR a repo-grounded pipeline file, never](#2026-08-30-phase-b24-unit-r9-tasks01-pipeline-author-draft-pr-a-repo-grounded-pipeline-file-never-deploy-unit-r9-complete) | 2671–2738 |
+| 2026-08-30 | [phase-b/23 (unit R8) tasks/01 + tasks/02 — pipeline read + re-run proposal, all three CI systems](#2026-08-30-phase-b23-unit-r8-tasks01-tasks02-pipeline-read-re-run-proposal-all-three-ci-systems-unit-r8-complete) | 2572–2670 |
+| 2026-08-30 | [phase-b/22 (unit R7) tasks/01 + tasks/02 — `ChangeProposal` + `infra-propose`/`infra-verify` + t](#2026-08-30-phase-b22-unit-r7-tasks01-tasks02-changeproposal-infra-proposeinfra-verify-the-org-scoped-sreops-gate-mode-b-one-mode-a-seam) | 2462–2571 |
+| 2026-08-30 | [phase-b/21 (unit R6) tasks/02 — Infrastructure agent + `--cloud`/`--question` + Activity digest](#2026-08-30-phase-b21-unit-r6-tasks02-infrastructure-agent---cloud--question-activity-digest) | 2384–2461 |
+| 2026-08-30 | [phase-b/27 (unit S5) tasks/01 — queue aging, colour bands, urgency with a stated reason](#2026-08-30-phase-b27-unit-s5-tasks01-queue-aging-colour-bands-urgency-with-a-stated-reason) | 2298–2383 |
+| 2026-08-30 | [phase-b/21 (unit R6) tasks/01 — read-only cloud-query foundation](#2026-08-30-phase-b21-unit-r6-tasks01-read-only-cloud-query-foundation) | 2198–2297 |
+| 2026-08-30 | [phase-b/26 (unit S4) — recommendations as a distinct record type — Mode A + Mode B, **UNIT S4 CO](#2026-08-30-phase-b26-unit-s4-recommendations-as-a-distinct-record-type-mode-a-mode-b-unit-s4-complete) | 2115–2197 |
+| 2026-08-30 | [phase-b/19 (unit R1) tasks/02 — `package-webhook` bundler + per-cloud ADO route + hosted enqueue](#2026-08-30-phase-b19-unit-r1-tasks02-package-webhook-bundler-per-cloud-ado-route-hosted-enqueue) | 2012–2114 |
+| 2026-08-30 | [phase-b/20 (unit R3) — webhook request-path de-blocking, Mode A + Mode B, **UNIT R3 COMPLETE**](#2026-08-30-phase-b20-unit-r3-webhook-request-path-de-blocking-mode-a-mode-b-unit-r3-complete) | 1950–2011 |
+| 2026-08-30 | [phase-b/19 (unit R1) Mode A + tasks/01 — contract table + packaging manifest format](#2026-08-30-phase-b19-unit-r1-mode-a-tasks01-contract-table-packaging-manifest-format) | 1880–1949 |
+| 2026-08-30 | [phase-b/18 (unit R4) tasks/03 — clean-container run GREEN + locked pair `v0.6.1`; **units R4 AND](#2026-08-30-phase-b18-unit-r4-tasks03-clean-container-run-green-locked-pair-v061-units-r4-and-r2-built) | 1793–1879 |
+| 2026-08-30 | [phase-b/18 (unit R4) tasks/01 + tasks/02 — deploy deleted, projector relocated, refs repointed](#2026-08-30-phase-b18-unit-r4-tasks01-tasks02-deploy-deleted-projector-relocated-refs-repointed) | 1648–1792 |
+| 2026-08-30 | [phase-b/16 (unit R2) tasks/03 — release + install half done; v0.6.0 shipped](#2026-08-30-phase-b16-unit-r2-tasks03-release-install-half-done-v060-shipped) | 1549–1647 |
+| 2026-08-30 | [phase-b/17 (unit S6) tasks/01 + tasks/02 + tasks/03 — **UNIT S6 COMPLETE**](#2026-08-30-phase-b17-unit-s6-tasks01-tasks02-tasks03-unit-s6-complete) | 1420–1548 |
+| 2026-08-30 | [phase-b/16 (unit R2) tasks/01 + tasks/02 done; tasks/03 partial](#2026-08-30-phase-b16-unit-r2-tasks01-tasks02-done-tasks03-partial) | 1350–1419 |
+| 2026-08-30 | [phase-b/15 (unit S3) tasks/01 + tasks/02 — **UNIT S3 COMPLETE**](#2026-08-30-phase-b15-unit-s3-tasks01-tasks02-unit-s3-complete) | 1260–1349 |
+| 2026-08-29 | [phase-b/11 (unit P6) task 03 (surfaces) — all Steps done; **unit P6 complete**](#2026-08-29-phase-b11-unit-p6-task-03-surfaces-all-steps-done-unit-p6-complete) | 1199–1259 |
+| 2026-08-29 | [phase-b/11 (unit P6) task 02 (capture at the engines) — all Steps done (new tests skipped per K7](#2026-08-29-phase-b11-unit-p6-task-02-capture-at-the-engines-all-steps-done-new-tests-skipped-per-k7) | 1138–1198 |
+| 2026-08-29 | [phase-b/11 (unit P6) task 01 (schema + record plumbing) — all Steps done (tests skipped per K7)](#2026-08-29-phase-b11-unit-p6-task-01-schema-record-plumbing-all-steps-done-tests-skipped-per-k7) | 1043–1137 |
+| 2026-08-29 | [phase-b/14 task 01 (`assigned_to` column, write path, read filter) — all Steps done](#2026-08-29-phase-b14-task-01-assignedto-column-write-path-read-filter-all-steps-done) | 939–1042 |
+| 2026-08-29 | [phase-b/10 task 03 (`/me` role field + minimal SPA gating) — Steps 1–5 done · **SPEC COMPLETE (u](#2026-08-29-phase-b10-task-03-me-role-field-minimal-spa-gating-steps-1-5-done-spec-complete-unit-s1) | 855–938 |
+| 2026-08-29 | [phase-b/10 task 02 (enforce admin on config routes) — Steps 1–6 done](#2026-08-29-phase-b10-task-02-enforce-admin-on-config-routes-steps-1-6-done) | 780–854 |
+| 2026-08-29 | [phase-b/10 task 01 (role column, migration, backfill, helpers) — Steps 1–5, 7 done](#2026-08-29-phase-b10-task-01-role-column-migration-backfill-helpers-steps-1-5-7-done) | 698–779 |
+| 2026-08-29 | [phase-b/13 task 03 (Wire the Native Skills) — Steps 1–7 done; **spec complete**](#2026-08-29-phase-b13-task-03-wire-the-native-skills-steps-1-7-done-spec-complete) | 596–697 |
+| 2026-08-29 | [phase-b/13 task 02 (`agent-cli report-run` + Local Spool) — Steps 1–9 done](#2026-08-29-phase-b13-task-02-agent-cli-report-run-local-spool-steps-1-9-done) | 486–595 |
+| 2026-08-29 | [phase-b/13 task 01 (Run Ingest Endpoint `POST /api/runs`) — Steps 1–7 done](#2026-08-29-phase-b13-task-01-run-ingest-endpoint-post-apiruns-steps-1-7-done) | 402–485 |
+| 2026-08-29 | [phase-b/12 task 03 (Live Cutover of app.vyomgrid.com) — Steps 10–12 done · P1 COMPLETE](#2026-08-29-phase-b12-task-03-live-cutover-of-appvyomgridcom-steps-10-12-done-p1-complete) | 306–401 |
+| 2026-08-29 | [phase-b/12 — decision only: `tenant_id="local"` history backfill (no code)](#2026-08-29-phase-b12-decision-only-tenantidlocal-history-backfill-no-code) | 287–305 |
+| 2026-08-29 | [phase-b/12 task 02 (Auth0 Tenant & OIDC Wiring) — Steps 7–9 done](#2026-08-29-phase-b12-task-02-auth0-tenant-oidc-wiring-steps-7-9-done) | 191–286 |
+| 2026-08-29 | [phase-b/12 task 01 (Delete the `local` Auth Mode) — Steps 1–6 done](#2026-08-29-phase-b12-task-01-delete-the-local-auth-mode-steps-1-6-done) | 83–190 |
 
 <!-- END GENERATED: log-index -->
 
@@ -5890,3 +5896,894 @@ both built, so the chain is unblocked. Prompt in [unit-catalog.md](../roadmap/un
 Baseline `512 passed`. **Owed from R14, carry into any session that touches this surface:** a first
 real browser walkthrough of the guided flow + the delegated link + the evidence panel's three
 renders (no frontend test runner); the stored negative-control probe (playbook §6 item 5).
+
+---
+
+## 2026-09-04 — phase-b/33 (unit R15) `tasks/01` — the bounded pass, the knowledge base, T1 Guide
+
+**Stream:** `deployment`. Spec [phase-b/33](../constitution/specs/phase-b/33-connector-remediation-pass/spec-plan.md),
+[tasks/01](../constitution/specs/phase-b/33-connector-remediation-pass/tasks/01-the-bounded-pass-and-the-knowledge-base.md).
+Mode B, all 9 Steps done. Governing:
+[ADR 0083](../decisions/0083-connector-remediation-is-a-bounded-hosted-llm-pass-that-never-writes-to-a-customer-cloud.md)
+§1/§2/§3/§6/§7 · [ADR 0081](../decisions/0081-connector-validation-evidence-is-durable-and-failures-are-classified.md)
+(the class this pass dispatches on — never re-derived) · [ADR 0048](../decisions/0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtime.md)
+(the input-gated-pass pattern — `baseline_deriver.py` is the template) · [ADR 0068](../decisions/0068-observability-is-a-connector-family-push-triggered-and-pull-enriched.md)
+(nothing scheduled). Spec Status → `partial` (`tasks/02`, `tasks/03` remain).
+
+**Test baseline: `512 passed` before the first edit (matches the spec), `512 passed` after.** **No
+new committed tests** — K7, the user chose "verify by throwaway script only" up front (same call as
+R13's three tasks and R14's three). Every Evaluation Criterion a script can reach is covered by
+`scratchpad/verify_r15_tasks01.py` (56 checks, all green — transcript in `scratchpad/verify_out.txt`).
+**One existing assertion updated, not added:** `test_connect_cloud_panel.py::test_validation_type_matches_a_real_over_privileged_azure_response`
+line 300 — `declared - set(live)` is now `{"grant", "remediation"}` (the T1 Guide is route-attached,
+not validator-attached), the same shape of contract-tracking edit R13 made for `failure_class`.
+No frontend test runner exists; the surface is verified by `npx tsc -b --force` + `npm run build`
+exit 0 and source-level assertions, never a rendered tree.
+
+### Telemetry decision (Review Note 10 — settled before starting, by the user)
+
+This is the first LLM call outside a `runs` record, and unit P6's prompt-version/cost telemetry keys
+on `runs`. **Decision: a new hosted table `model_pass_telemetry` (migration `0036`), both backends.**
+One append-only row per completed pass: `pass_kind` (`connector_remediation` today), `cloud`,
+`failure_class`, `disposition` (`kb_hit｜model_proposal｜failed_open｜unclassified`), `model`,
+`pass_version`, `pass_hash`, `kb_version`, `input_tokens`/`output_tokens`/`cost_usd` (all nullable —
+a KB hit makes no model call, so `NULL` ≠ `0`, exactly as P6's `runs` columns). The pass returns a
+`PassTelemetry`; `agent_monitoring/api.py` is the **sole writer** — the pass holds no DB handle
+(VD2/VD4). Column names are model-neutral (`pass_version` not `prompt_version`) so `agent_monitoring/`
+gains no model-pass vocabulary (Criterion 1). **Not folded into `runs`** (ADR 0083: the pass is not
+an agent, has no run history). `GET /api/stats` untouched by this task — aggregating pass cost is a
+later additive step. K7: no committed telemetry test.
+
+### What shipped
+
+1. **The knowledge base (`agent_core/knowledge/connector_remediation_kb.json`).** Data, versioned
+   (`kb_version` `2026-09-04.1`), editable without touching the pass — 7 seed signatures from the
+   three field records: GCP `service_disabled` exchange (`iamcredentials.googleapis.com`) + GCP
+   `service_disabled` read, `not_propagated` IAM/ARM lag, GCP partially-run script
+   (`principal_not_found`), AWS name collision (`resource_conflict`), GCP paste-back
+   number-vs-id mismatch (`input_invalid`), GCP `permission_denied` script-incomplete. Each carries
+   the R13 class it applies to, a customer-facing explanation, the exact command (or `null`), and a
+   soft `match` block (operations / provider codes / text patterns). This is the store `tasks/03`'s
+   T3 escalation grows.
+2. **The pass (`agent_core/connector_remediation.py`).** A leaf module next to `cloud_credentials.py`,
+   modelled on `baseline_deriver.py`. `RemediationInput` (frozen) has **exactly** ADR 0083 §2's six
+   fields — `classified_failure` (R13's class + provider raw text + code), `grant_reference_fields`,
+   `requested_scopes`, `generated_artifact`, `preflight_declaration`, `knowledge_base` — with a
+   module-level guard that **fails import** if the field set drifts (Criterion 3).
+   `ConnectorRemediationPass.__init__(self, llm_client: Optional[LLMClient] = None)` takes nothing
+   else: no DB handle, no credential, no tool loop (Criterion 4). Depends on the `LLMClient`
+   **protocol** only; the client is built via `cli_config.load_config`/`build_llm_client` — the
+   config-only seam every agent uses — never a concrete client (Criterion 2). Model call is wrapped
+   in a 20s `concurrent.futures` timeout; any failure → fail-open.
+3. **T1 Guide.** KB signature match → explanation + command from the KB; GCP `service_disabled`
+   derives the command from R13's `gcp_service_disabled_remediation` so it is **byte-identical** to
+   the failing check's stored `remediation` (Criterion 8). No match → the model reads the error and
+   proposes a one-line step, `provenance: model_proposal`. `unclassified` → the provider's exact
+   text, **byte-equal** to the input, `unrecognised: true`, **no model call** (Criterion 11).
+4. **The bounded output contract (`RemediationResult`).** `failure_class` (echoed from R13 — the
+   model output is parsed for `explanation` + `proposed_command` only, never a class — Criterion 6),
+   `explanation`, `command` (`_sanitise_command` drops any multi-line / >400-char / template- or
+   policy-shaped string, so a model that returns a CloudFormation template in any field yields
+   `command: None` and no artifact is rendered or stored — Criterion 7), `retry_offered`,
+   `provenance`, `unrecognised`, `steps`. There is **no field** for a model-chosen class, a security
+   assertion, or a rendered artifact — enforced in the type.
+5. **Named steps.** `_STEPS_BY_CLASS` — a deterministic per-class tuple, chosen by the class, never
+   authored by the model; `ConnectCloud.tsx` renders `guide.steps` (Criterion 10). No streamed or
+   raw-model field anywhere in the surface (grep-clean for `raw_response`/`model_output`/`.stream`/
+   `EventSource`).
+6. **Fail open.** Model unreachable / timed out / off-contract ⇒ R13's class + the KB answer (or the
+   generic per-class sentence + "detailed diagnosis unavailable"), `disposition: failed_open`, never
+   a blocked connect (Criterion 5). `guide()` never raises — an ultimate `except` returns a
+   fail-open outcome.
+7. **The hosted call site (`agent_monitoring/api.py`).** `api_validate_cloud_grant`, for a
+   **non-`active`, non-`check_failed`** outcome, calls `_attach_connector_remediation` →
+   `connector_remediation.guide(...)`, persists `PassTelemetry.as_row()` via
+   `db.record_model_pass_telemetry`, and returns the typed guide under `remediation` in the response
+   (`null` otherwise). `api.py` holds no prompt text, no provider name, no model import — one
+   function call, the way it calls `cloud_credentials.validate_*` (Criterion 1: **zero** new
+   `LLMClient｜llm｜anthropic｜fireworks｜openai｜prompt` lines in `agent_monitoring/*.py`). Best-effort
+   `_render_grant_artifact_text` + `_remediation_reference_fields` (never `audience`/`external_id`).
+8. **Telemetry** — per the decision above.
+9. **Frontend.** `types.ts`: `CloudRemediationGuide` + `CloudGrantValidation.remediation?`.
+   `ConnectCloud.tsx`: `RemediationGuide` component (plain block beneath `ValidationReport`, not a
+   `<details>` — the explanation and fix are not a click away; silent while a first `not_propagated`
+   failure is still provisional, matching `ValidationReport`'s rule — Criterion 9); state set from
+   the validate response's `after` callback, cleared on `active`. `index.css`:
+   `.cloud-remediation-guide`.
+10. **Docs.** `map/02-module-graph.md` (new `connector_remediation.py` node row + the lazy
+    `agent_monitoring/api.py` → `agent_core.connector_remediation` edge), `map/03-runtime-flows.md`
+    (new **R13a step 3b** — the T1 Guide flow), `map/04-data-contracts.md` (`model_pass_telemetry`
+    schema + the `CloudRemediationGuide` wire contract), `map/01-feature-map.md`, this spec's
+    Status line + Planned Scope rows 1–6 + task-split row, `unit-catalog.md`,
+    `connector-experience-playbook.md`.
+
+### Evaluation Criteria — all 15 met (real signal)
+
+| # | Verified by |
+|---|---|
+| 1 | `git diff HEAD -- 'agent_monitoring/*.py'` → **no** added line matching `LLMClient｜llm｜anthropic｜fireworks｜openai｜prompt` (script check). `model_pass_telemetry` / `pass_version` / `record_model_pass_telemetry` carry no trigger word; `api.py` calls one `agent_core` function and persists an opaque `.as_row()`. |
+| 2 | `grep "LLMClient" connector_remediation.py` → the protocol import + type hints only; `grep -E "AgentSDKClient｜import anthropic｜requests.post(.*fireworks｜import openai"` → nothing; `UnifiedLLMClient(` / `ClaudeAgentSDKClient(` never constructed — `build_llm_client` seam only. |
+| 3 | `{f.name for f in dataclasses.fields(RemediationInput)}` == the literal ADR 0083 §2 set (6 fields); `REMEDIATION_INPUT_FIELDS` guard raises `RuntimeError` on import if it drifts. |
+| 4 | `inspect.signature(ConnectorRemediationPass.__init__)` params == `["llm_client"]`; `ConnectorRemediationPass()` constructs with no args; `vars()` carries no `db`/`conn`/`credential`/`token`/`secret`. |
+| 5 | model stubbed to `raise` → `failure_class` still `service_disabled` (R13's), KB command + explanation returned, not blocked. A no-KB class + model down → `disposition: failed_open`, class preserved, usable explanation. Response captured in `verify_out.txt`. |
+| 6 | model stubbed to return `{"failure_class": "permission_denied", …}` for an R13 `scope_mismatch` → `result.failure_class == "scope_mismatch"` and `telemetry.failure_class == "scope_mismatch"`. |
+| 7 | model stubbed to return a CloudFormation template in **every** field → `result.command is None` (`_sanitise_command` dropped it), the result type has no `template`/`artifact`/`policy`/`rendered` field, nothing written except the telemetry row. |
+| 8 | GCP `service_disabled` (model forced down) → `command == 'gcloud services enable iamcredentials.googleapis.com --project="centered-song-507523-d3"'`, `provenance == "knowledge_base"`, from KB entry `gcp-exchange-iamcredentials-disabled` (`docs/help/gcp-cloud-connector-field-report.md §2.5, §4.1`). **Also verified against the live configured Fireworks model** — command unchanged, explanation model-rephrased, telemetry captured 829/2116 tokens. |
+| 9 | `not_propagated` → `retry_offered is True`, `command is None`, explanation is wait-and-retry. The surface additionally suppresses the panel while a first failure is provisional. |
+| 10 | `named_steps_for(<class>)` returns a non-empty deterministic tuple for every class, identical across calls; result contract + surface carry no raw/streamed model field (grep-clean). |
+| 11 | `unclassified` → `explanation` **byte-equal** to the input provider text, `unrecognised is True`, `disposition == "unclassified"` (no model call); surface renders "We don't recognise this error your cloud returned". |
+| 12 | `connector_remediation.py` — no `requests`/`httpx`/`urllib`/`aiohttp`; the only outbound call is `self.llm_client.call` (exactly one call site). The three `search` tokens are all `<regex>.search(` (regex matching), not web search. External lookup is `tasks/02`. |
+| 13 | `grep -niE "cron｜apscheduler｜BackgroundScheduler｜schedule.every｜asyncio.sleep"` → nothing. |
+| 14 | a completed pass → one `model_pass_telemetry` row with `pass_version="1"`, `disposition`, `failure_class`, `kb_version`, nullable cost/token columns. Row captured in `verify_out.txt`. Live pass captured `cost_usd=None` (Fireworks has no rate table — P6 / ADR 0046 §1), `input_tokens`/`output_tokens` populated. |
+| 15 | `uv run pytest` → **`512 passed` before, `512 passed` after** (2026-09-04). `npx tsc -b --force` exit 0; `npm run build` exit 0. |
+
+### Not verified (named individually)
+
+- **A first real browser walkthrough** of the `RemediationGuide` surface against a live org —
+  there is no frontend test runner in this repo; the component is verified by `tsc`/`build` + the
+  bundle containing `cloud-remediation-guide` + source-level assertions, never a rendered tree.
+  Owed, carried forward with R14's own owed walkthrough.
+- **The pass reaching a model from the deployed App Service.** The live model check above ran
+  against the local dev environment's configured Fireworks key. The hosted deployment needs
+  `AGENT_LLM_PROVIDER=fireworks` (+ `FIREWORKS_API_KEY`) set for the pass to make a call at all;
+  with neither, `_build_client()` returns `None` and the pass answers from the KB — which is the
+  designed fail-open, not a defect. Confirming a hosted model call is a deploy-time check, folded
+  into whichever session next deploys.
+
+### Deviations / decisions made this session (all pre-settled or delegated to this task; none new for an ADR)
+
+- **Telemetry: new `model_pass_telemetry` table** (Review Note 10 explicitly delegates the "where
+  does it land" decision to `tasks/01`) — user chose it over a stats fold-in or a log line.
+- **K7: script-only verification** — user chose it over a committed `test_connector_remediation.py`.
+- **Whole task file in one session** — user chose it.
+- **VD12 (customer-pasted CLI output, ADR 0086)** is a Verified Decision of this spec but no
+  `tasks/01` Step builds it — it needs the paste-back UI + a scrubbing boundary (a security surface,
+  like `tasks/02`'s redaction). Deferred; the `RemediationInput` field set stays exactly ADR 0083
+  §2's six (Criterion 3 is literal). Flagged here since it has no other home.
+- **`generated_artifact`** is best-effort: `_render_grant_artifact_text` renders the AWS/GCP/Azure
+  artifact if the issuer is configured, else passes `None`. T1 does not re-render (that is
+  `tasks/03`/T2); the field is populated when cheap and `None` otherwise.
+- **The over-privilege case** does not reach the pass — an over-privileged grant activates, and R14's
+  `OverPrivilegeBanner` already surfaces it beside the badge. The pass runs only for
+  `status not in ("active", "check_failed")`.
+
+### Seam note
+
+`agent_monitoring/api.py` importing `agent_core.connector_remediation` lazily is the existing
+direction (`api.py` already lazy-imports `cloud_credentials` / `cloud_issuer` / `connector_failures`
+/ `tenant_registry` from `agent_core`). Adding `record_model_pass_telemetry` / `list_model_pass_telemetry`
+mirrored across both DB backends + one additive table is additive within a decided spec — ADR 0083
+§Consequences names the telemetry obligation and Review Note 10 delegates the shape to this task,
+exactly as R14 added migrations `0034`/`0035` and R13 added `set_org_cloud_grant_validation` params
+without a fresh ADR. Both backends kept in signature-sync (ADR 0007). No new ADR; no product-shape
+decision.
+
+### Files touched
+
+`agent_core/connector_remediation.py` (new) · `agent_core/knowledge/connector_remediation_kb.json`
+(new) · `agent_core/prompts/connector_remediation/{system,user}.md` (new) ·
+`agent_monitoring/migrations/versions/0036_model_pass_telemetry.py` (new) ·
+`agent_monitoring/db_sqlite.py` + `agent_monitoring/db_postgres.py` (`record_model_pass_telemetry` /
+`list_model_pass_telemetry`) · `agent_monitoring/db.py` (re-export, both backend blocks) ·
+`agent_monitoring/api.py` (`_remediation_reference_fields`, `_render_grant_artifact_text`,
+`_decisive_failed_operation`, `_attach_connector_remediation`; the `api_validate_cloud_grant` return) ·
+`agent_monitoring/frontend/src/types.ts` (`CloudRemediationGuide`, `CloudGrantValidation.remediation`) ·
+`agent_monitoring/frontend/src/components/ConnectCloud.tsx` (`RemediationGuide`, state) ·
+`agent_monitoring/frontend/src/index.css` (`.cloud-remediation-guide`) ·
+`tests/agent_monitoring/test_connect_cloud_panel.py` (one existing assertion updated) ·
+`data/agent_monitoring.db` (migrated `0035` → `0036_model_pass_telemetry` — tracked, as R14's `0035`
+was) · `docs/constitution/product/map/{01-feature-map,02-module-graph,03-runtime-flows,04-data-contracts}.md` ·
+`docs/help/connector-experience-playbook.md` · this spec's `spec-plan.md` ·
+`docs/roadmap/unit-catalog.md`. `specs/README.md` / `not-built.md` / `CLAUDE.md` §8 regenerated by
+`spec_status_rollup.py --write`.
+
+**Not committed** (K8).
+
+**Where the next session starts:** **R15 `tasks/02`** — deterministic redaction at the egress
+boundary (its own test surface — the one K7 exception worth asking about), redacted external lookup,
+the org-wide shared cache keyed by class + redacted signature, and the per-deployment switch. It
+builds on `tasks/01`'s `RemediationInput` / `guide()` and the KB. Baseline `512 passed`. **Owed,
+carry forward:** the hosted-model-call confirmation (deploy-time) and the R14 browser walkthrough
+(now also covers `RemediationGuide`).
+
+## 2026-09-04 — phase-b/33 (unit R15) `tasks/02` — redacted lookup, the shared cache, the per-deployment switch
+
+**Stream:** `deployment`. Spec [phase-b/33](../constitution/specs/phase-b/33-connector-remediation-pass/spec-plan.md),
+[tasks/02](../constitution/specs/phase-b/33-connector-remediation-pass/tasks/02-redacted-lookup-and-the-shared-cache.md).
+`tasks/01` was built and verified in the prior session (test baseline `512 passed`, uncommitted).
+
+### What this closes
+
+Planned Scope rows 7–9 (redaction, the org-wide cache, the per-deployment switch) and row 13's
+"failure-triggered only" now covers both `tasks/01` and `tasks/02`. `tasks/03` (T2 re-render, T3
+escalation) is the only step left on this unit.
+
+### Steps implemented
+
+1. **The redaction function** (`agent_core/connector_remediation.py::redact_text`,
+   `_redact_document`, `_ShapeRedactor`) — deterministic, applied at the boundary, never a prompt
+   instruction (Review Note 4). Two layers: known-value substitution over a grant's reference fields
+   (deny-list, not allow-list — `_NON_SENSITIVE_REFERENCE_KEYS = {"cloud", "status", "aws_region"}`,
+   so a reference field added later stays covered without a matching edit here), and a shape-based
+   regex catch-all (`_SHAPE_PATTERNS`) for an AWS ARN, a bare 9–14-digit id (covers both an AWS
+   account id and a GCP project number — no need to distinguish the label), a GCP service-account
+   email, a GUID (Azure tenant/subscription ids), and the 48-hex-character opaque shape
+   `agent_core/cloud_issuer.py::mint_opaque_identifier` produces for `audience`/`external_id`. A GCP
+   project id and an Azure resource-group name have no safe generic shape and are only caught by the
+   known-value path — this is stated in the module docstring so a future reader does not "fix" the
+   regex into false positives. Placeholders are stable per matched value within one call
+   (`_ShapeRedactor`), so the same ARN appearing twice becomes the same token both times.
+2. **Applied at the only egress point.** `ConnectorRemediationPass._egress_call(system, payload:
+   RedactedText)` is the sole call to `self.llm_client.call(...)` anywhere in the module — both the
+   KB-hit phrasing call and the KB-miss lookup route through it, closing a gap `tasks/01` left open
+   (its phrasing call sent the unredacted input document). `RedactedText` is a frozen dataclass;
+   `_egress_call` raises `TypeError` if handed anything else, so an unredacted string reaching the
+   model is a runtime error, not a lint (Criterion 3 / Review Note 4).
+3. **The lookup.** A KB-miss is checked against the cache **before** any model call is attempted
+   (never gated by the switch — a local read, not egress); on a cache miss, if the switch is on, the
+   model reads the redacted document and proposes an explanation + a guarded one-line command, marked
+   `provenance: model_proposal` exactly as `tasks/01` already returned for this branch.
+4. **The shared cache** (`CachedRemediation`, `RemediationCache` protocol in `agent_core/`;
+   `connector_remediation_cache` table, migration `0037`, keyed `(failure_class, signature)`, **no**
+   `tenant_id`). `_cache_signature` hashes the failure class + provider + the *already-redacted* raw
+   text — never a grant's reference fields — so two orgs' failures of the same shape collide onto one
+   entry. A cache hit returns `provenance: model_proposal` (it is, functionally, a reused model
+   answer) with telemetry `disposition: cache_hit` so the internal signal stays distinguishable even
+   though the customer-facing shape does not change. Wired into `agent_monitoring/api.py` via
+   `_DbRemediationCache`, a thin `db.get/set_remediation_cache_entry` adapter — the pass still holds
+   no DB handle (VD2/VD4); `cache` is injected into `ConnectorRemediationPass`/`guide()` exactly the
+   way `llm_client` already is, so it is **not** part of `RemediationInput`'s closed field set
+   (VD4 governs the model's inputs, not the class's wiring — the constructor signature widening from
+   `["llm_client"]` to `["llm_client", "cache"]` is deliberate, documented in the module docstring,
+   and re-verified below rather than silently breaking `tasks/01`'s Criterion 4).
+5. **The per-deployment switch** (`external_lookup_enabled()`,
+   `CONNECTOR_REMEDIATION_EXTERNAL_LOOKUP`, default `true`, read fresh on every call rather than
+   cached at import time). Gates the model call inside `_call_model` — covers the KB-hit phrasing call
+   too, so **no** call reaches `self.llm_client` with it off, KB-hit included (Criterion 8). Cache
+   reads are never gated (not egress). A KB/cache miss with the switch off degrades to `unclassified`
+   's shape — the provider's exact text, `unrecognised: true` — rather than the class-based generic
+   fallback text `tasks/01` uses when the model is merely *unreachable* (a deliberate, permanent
+   configuration is distinguished from a transient one): new telemetry disposition
+   `lookup_disabled`, separate from `failed_open`.
+6. **Never cache the unredacted.** Structural, not a discipline: the only inputs to what gets cached
+   are the redacted text and the pass's own model-produced explanation/command — a grant's raw
+   reference fields never reach the cache-writing path at all. Verified directly (Criterion 6, below).
+7. Docs reconciled: `map/01-feature-map.md` (F21f status row + four detail rows), `map/02-module-graph.md`
+   (both rows referencing this module), `map/04-data-contracts.md` (new `connector_remediation_cache`
+   contract; `model_pass_telemetry`'s disposition enum updated to six values), `map/05-surface-map.md`
+   (new env var row + the T1 Guide surface paragraph), `docs/status/connectors.md` (new section: what
+   leaves this deployment, where it goes, the one call site, why the cache narrows egress over time,
+   the switch, fail-open, what it never does — written for a security reviewer, per this task's own
+   instruction), this spec's Planned Scope table + task-split table + Status line.
+
+### Evaluation criteria — verified script-only (K7; user's explicit choice again, asked fresh for
+this task since the redaction suite is the flagged exception)
+
+Script: a one-off verification script (not committed — matches `tasks/01`'s precedent), covering
+every criterion in the task file:
+
+| # | Result |
+|---|---|
+| 1 | Redaction over 11 real identifier shapes — AWS account id, three AWS ARN forms, GCP project number, GCP service-account email, two Azure GUIDs, an opaque audience, an opaque external_id (all shape-based), plus a GCP project id and an Azure resource-group name (known-value path) — none survive into the redacted output. |
+| 2 | Every one of the three field records' captured error strings (one per cloud, copied verbatim from `docs/help/*field*.md`), run through `redact_text`, contains no identifier from the original. Before/after shown for all three. |
+| 3 | `grep -c "self.llm_client.call(" agent_core/connector_remediation.py` → `1`. `_egress_call`'s `payload` parameter is typed `RedactedText`; calling it with a bare `str` raises `TypeError`. |
+| 4 | `grep -rniE "do not include\|don't include\|never include\|redact"` over the two prompt files → no hits. Redaction is enforced purely in code (`_call_model` runs it unconditionally), so there is nothing in the prompt to double-check either way. |
+| 5 | Three lookups of the same underlying (class, redacted-signature) pair — org A twice, then org B with a different AWS account id embedded in its raw text — made **one** model call total (`_CountingClient.calls == 1` after all three; also re-verified against the **live configured Fireworks model**, see below). |
+| 6 | The cache row served to org B (verified against a real DB row, not a mock) contains neither org A's nor org B's account id anywhere in its serialized content — the row is built only from redacted text and the model's own output. |
+| 7 | Switch off: zero calls under both a KB-hit and a KB-miss input; the KB still answers `service_disabled` with its exact command; an unmatched signature returns `unrecognised: true` with the provider's raw text byte-equal, telemetry `disposition: lookup_disabled`. |
+| 8 | Switch off, `service_disabled` (KB-hit): `provenance: knowledge_base`, the exact `gcloud services enable …` command, zero model calls — the connect flow is not degraded by the switch being off. |
+| 9 | The cache row carries `learned_at` and `learned_from`; `delete_remediation_cache_entry` removes it (`True`), and the next lookup for the same signature makes a fresh model call rather than silently returning nothing. |
+| 10 | `grep -rniE "schedule\|cron\|interval\|warm\|prefetch"` over the new `db_sqlite.py`/`db_postgres.py` functions **and** migration `0037` (not the whole files, which legitimately contain an unrelated pre-existing `schedules` feature) → no hits. |
+| 11 | `uv run pytest` → **`512 passed` before, `512 passed` after** (2026-09-04). No new tests (K7). |
+| 12 | **Both exercised.** The zero-egress/cross-org checks above ran against a stubbed `LLMClient`. Separately, a **live** call against the configured Fireworks model (`accounts/fireworks/models/qwen3p7-plus`) was made for an `input_invalid`/`aws` failure with no KB entry — real tokens came back (`input_tokens=702`, `output_tokens=1276`), and a second "org" with a different AWS account id embedded in the same-shaped failure was served the identical explanation from cache with `disposition: cache_hit`, `model: None`, zero tokens, and no identifier from either account anywhere in the response. |
+
+### Deviations / decisions made this session (all pre-settled by ADR 0083 §4 or delegated to this task; none new for an ADR)
+
+- **K7: script-only verification, asked again** — this task's own Before-you-start block names the
+  redaction suite as "the one K7 exception worth asking about," so the question was put to the user
+  fresh rather than assumed from `tasks/01`'s precedent. User chose script-only again.
+- **`ConnectorRemediationPass.__init__` widens from `(llm_client)` to `(llm_client, cache)`.**
+  `tasks/01`'s Criterion 4 asserted the signature was exactly `["llm_client"]`; this task
+  deliberately widens it, on the same footing `llm_client` itself was added on — an injected
+  dependency, not part of `RemediationInput`'s closed field set. Documented in the class docstring so
+  a future reader does not mistake it for scope creep on VD4.
+- **Cache-hit provenance stays `model_proposal` on the customer-facing `RemediationResult`**, with
+  the distinction (`cache_hit` vs `model_proposal`) carried only in `PassTelemetry.disposition`. A
+  cache hit *is*, functionally, a reused model answer — introducing a fourth customer-facing
+  provenance value (and the matching frontend label/type change) was judged not worth it for an
+  internal-only distinction; nothing in the spec or its criteria requires the customer-facing value to
+  differ. `ConnectCloud.tsx` / `types.ts` are therefore untouched by this task.
+- **The switch's "unmatched signature degrades to `unclassified`'s shape" reading of ADR 0083 §4.3**
+  ("degrades to knowledge-base answers plus `unclassified`") is applied literally: with the switch
+  off, a KB/cache miss returns the provider's raw text with `unrecognised: true`, not the per-class
+  generic fallback text `tasks/01` built for the *model-unreachable* case. The two are kept as
+  separate code paths and separate telemetry dispositions (`lookup_disabled` vs `failed_open`) because
+  they are different situations — one is deliberate and permanent, the other transient — even though
+  both currently render similarly to the customer.
+- **Signature computed from `(failure_class, provider, redacted raw_text)` only** — deliberately
+  excludes `requested_scopes` / `generated_artifact`, which vary per grant even for "the same"
+  underlying provider failure and would fragment the cache against its own purpose (VD8: "the second
+  org hitting a failure gets the answer with no egress").
+- **No `tenant_id` column on `connector_remediation_cache`, by design** — the migration's docstring
+  says so explicitly, since every other new table on this unit (`model_pass_telemetry`) carries one
+  and a future reader might otherwise "fix" the omission.
+
+### Files touched
+
+`agent_core/connector_remediation.py` (redaction section, cache section, `_egress_call`,
+`ConnectorRemediationPass.__init__`/`_call_model`/`run`, `guide`) ·
+`agent_monitoring/migrations/versions/0037_connector_remediation_cache.py` (new) ·
+`agent_monitoring/db_sqlite.py` + `agent_monitoring/db_postgres.py`
+(`get/set/delete/list_remediation_cache_entry(ies)`) · `agent_monitoring/db.py` (re-export, both
+backend blocks) · `agent_monitoring/api.py` (`_DbRemediationCache`, `cache=` on the `guide(...)` call
+site) · `data/agent_monitoring.db` (migrated `0036` → `0037_connector_remediation_cache` — tracked, as
+prior migrations were) · `docs/constitution/product/map/{01-feature-map,02-module-graph,04-data-contracts,05-surface-map}.md` ·
+`docs/status/connectors.md` (new section) · this spec's `spec-plan.md`.
+`specs/README.md` / `not-built.md` / `CLAUDE.md` §8 regenerated by `spec_status_rollup.py --write`.
+
+**Not committed** (K8).
+
+**Where the next session starts:** **R15 `tasks/03`** — T2 deterministic re-render (one grant,
+demoted to `pending`, with a diff, from the existing template renderers — never model-emitted) and
+T3 escalation (a `pr_review` approval routed to sre_ops, reusing R11's gate unchanged, deduplicated by
+failure signature and rate-limited — Review Note 7/9). It builds on `tasks/01`+`tasks/02`'s
+`RemediationInput`/`guide()`/cache. Baseline `512 passed`. **Owed, carry forward (unchanged from
+`tasks/01`):** the hosted-model-call confirmation for a deployed App Service specifically (this
+session's live check ran against local dev, same caveat as `tasks/01`'s) and the R14/R15 browser
+walkthrough — there is still no frontend test runner in this repo.
+
+## 2026-09-04 — phase-b/33 (unit R15) `tasks/03` — T2 re-render, T3 escalation — **UNIT R15 COMPLETE**
+
+**Steps 1–9, all done.** This closes the whole R13 → R14 → R15 connector-experience chain: R13's
+taxonomy feeds R15's T1/T2/T3 the way R14's guided flow feeds R13's evidence.
+
+### What was built
+
+**A new module, `agent_core/connector_escalation.py`, deliberately narrow.** Two things live in it:
+
+- `render_correction(failure_class, render_fn, previous_artifact, *, force=False)` — **T2**,
+  purely deterministic (Step 1–3, VD6). Triggers on the three fixed classes
+  (`RENDER_TRIGGER_CLASSES = {scope_mismatch, resource_conflict, input_invalid}`) with no model
+  call at all, or on `force=True` (the fourth trigger — see below). It calls the caller's
+  already-bound renderer function exactly once and returns exactly what it returns; it never
+  parses, templates, or otherwise touches the output, so Criterion 2 ("even when the model is
+  stubbed to return template text in every field") holds *by construction* — there is no code
+  path in this function that could reach model output at all.
+- `judge_escalation(llm_client, classified_failure, generated_artifact, requested_scopes,
+  grant_reference_fields)` — the **one added bounded LLM call**, its own prompt pair under
+  `agent_core/prompts/connector_escalation/` (`<!-- prompt_version: 1 -->`). Input-gated the same
+  shape as `guide()`'s six fields, redacted the same way (`connector_remediation.redact_text` on
+  every string reaching the prompt), gated by the same `CONNECTOR_REMEDIATION_EXTERNAL_LOOKUP`
+  switch, 20s timeout, fail-open to `EscalationJudgment("none", "")`. Returns one of three
+  verdicts: `"none"` (nothing further), `"rerender"` (T2's fourth trigger — Step 1's "a
+  provider-shape change the pass identifies," for a class outside the three fixed ones),
+  `"renderer_bug"` (T3's trigger, Step 4 — "the pass concludes the failure is ours"). The model
+  never sets a `FailureClass` value and never authors a template — `evidence` is sanitised prose
+  (the same template-shape stripper `connector_remediation._sanitise_command` uses, capped at
+  800 chars), never fed to a renderer.
+
+**Everything that writes anything lives in `agent_monitoring/api.py`** — deliberately, so the two
+grep-based criteria are structurally clean rather than merely currently clean:
+
+- `_t2_render_correction` wraps `render_correction`, then (on trigger) calls the new
+  `db.set_org_cloud_grant_status(conn, org_id, cloud, "pending", updated_by=...)` — a
+  **lifecycle-only** setter, distinct from `set_org_cloud_grant_validation`, so a T2 re-render
+  (which ran no live check) cannot fabricate an evidence row. It has no parameter for `audience`
+  or `external_id` at all (Step 3 enforced by omission, not by care).
+- `_maybe_escalate_connector_failure` is **T3**'s orchestration (Step 4–7):
+  1. Computes `(signature, redacted_raw)` via the new
+     `connector_remediation.cache_signature_and_redacted_text(...)` — a public wrapper around the
+     *exact same* private helpers (`_sensitive_reference_fields` + `redact_text` +
+     `_cache_signature`) `ConnectorRemediationPass.run`'s own cache lookup already uses, so a
+     signature T3 writes is guaranteed findable by a later T1 lookup for the same failure
+     (Criterion 10 — this is the one place drift would have silently broken the whole point of
+     approving an escalation).
+  2. **Dedup** (Step 6, VD10, Review Note 7): `db.find_open_connector_escalation(conn,
+     signature)` — a cross-org scan of `approvals.patch_data` for the `source` marker +
+     signature, the only non-`tenant_id`-scoped query against that table in this codebase, by
+     design (a provider change breaks every org at once).
+  3. **Rate limit** (Step 6, Criterion 8): `db.count_recent_connector_escalations(conn,
+     window_start)` against `CONNECTOR_REMEDIATION_ESCALATION_RATE_LIMIT` (default 5) /
+     `CONNECTOR_REMEDIATION_ESCALATION_RATE_WINDOW_SECONDS` (default 3600) — independent of
+     dedup, a backstop against many *distinct* signatures in one window.
+  4. **Opens the PR** (`_open_connector_escalation_pr`): a branch, ONE evidence-only commit
+     (`docs/status/connector-remediation-escalations/<signature>.md` — the redacted provider
+     text + the model's sanitised evidence + a fixed "never merges/deploys" statement, never a
+     renderer code diff), `git push`, `gh pr create` — against `AGENT_PLATFORM_REPO_ROOT`
+     (defaults to cwd), i.e. **this repository**, never a customer's. Mirrors
+     `_write_guardrail_rule_locked`'s exact shape.
+  5. **Opens the gate**: a lightweight `runs` row (`AgentHistoryEngine.record_terminal_run`,
+     `action="connector-remediation-escalation"`, `status="pending_approval"` — the same pattern
+     `api_ingest_cloud_proposal` already uses for `cloud_change`), then
+     `db.create_pr_review_approval(conn, run_id, pr_url, patch_data_json, persona="sre_ops",
+     assigned_to=<resolved>)` — **`create_pr_review_approval` gained two optional kwargs**
+     (`persona`/`assigned_to`, both `None` by default — R11's own call site is unchanged) rather
+     than a new function or a new approval type. `assigned_to` resolves via the existing
+     `_resolve_org_persona_assignee(conn, org_id, "sre_ops")` (ADR 0063/0074's org-persona-slot
+     pattern — the org's sre_ops if assigned, else its earliest admin as substitute). The
+     escalation's *org* is whichever org's connect attempt first hit this signature — there is no
+     "operator org" concept anywhere in this codebase to route to instead, and every approval
+     row is org-scoped by construction, so this is the only mechanically consistent choice.
+- **Gate resolution**: `approve_approval`/`reject_approval` now check `approval.get("persona") ==
+  "sre_ops"` on the `pr_review` branch *before* falling into R11's own `_approve_pr_review` (which
+  assumes a Model-B `impact-pr-publish` job shape that would not make sense for an escalation
+  against this repository). `_require_pr_review_escalation_approver` gates it — a no-op when
+  `persona` is `NULL` (R11's own rows, unaffected), else assignee-or-org-admin, mirroring
+  `_require_section_ratification_approver`'s `sre_ops` branch exactly (ADR 0074's pattern,
+  generalized a second time).
+- `_approve_connector_escalation` (Step 8, Criterion 10): resolves the approval, then writes one
+  `connector_remediation_cache` entry (via `_DbRemediationCache`, tasks/02's adapter, unchanged)
+  keyed on the same `(failure_class, signature)` T1's cache lookup already checks — this **is**
+  "the knowledge base grows" in ADR 0083 §4.2's own words; no separate KB-file-mutation mechanism
+  was built, because the shared cache already is that mechanism. **Never calls `gh`/git** — no
+  merge, no deploy (Criterion 9's grep is clean on this function by construction, not by
+  discipline). `_reject_connector_escalation` just records the rejection, mirroring
+  `_require_cloud_change_approver`'s reject path (nothing to act on externally; the PR is left for
+  a human to close).
+- `_attach_connector_t2_t3` is the one call site wired into `api_validate_cloud_grant` (same gate
+  as T1: only a non-`active`, non-`check_failed` outcome). It tries T2's three deterministic
+  classes first (no model), then — only for every *other* class, and only when a client is
+  actually configured — calls `judge_escalation` once. `verdict == "rerender"` retries T2 with
+  `force=True`; `verdict == "renderer_bug"` calls the T3 orchestration above. Never raises (same
+  fail-open discipline as `_attach_connector_remediation`). The validate response gains `t2`/`t3`
+  keys (both `null` on an active/check_failed outcome or when neither triggered); `fresh` is
+  re-read after T2 so the returned `grant.status` reflects the demotion.
+
+**Frontend (small, additive):** `types.ts` gains `CloudRendererCorrection` and
+`CloudRemediationEscalation`, and `CloudGrantValidation.t2`/`.t3`. `ConnectCloud.tsx` gains
+`RendererCorrection` — rendered right after `RemediationGuide`, shows the corrected artifact, its
+diff (may be empty), and the fixed demotion message. T3 is deliberately **not** given a bespoke
+UI here: an sre_ops approver acts on it from the existing Approvals inbox (a generic `pr_review`
+row — `Approvals.tsx` has no `pr_review`-specific rendering to break). `tsc -b && vite build`
+exits 0.
+
+### Evaluation criteria — verified script-only (K7; matches `tasks/01`/`tasks/02`'s precedent,
+user's standing choice for this unit)
+
+Script: a one-off verification script (not committed) against a real sqlite DB in a temp dir
+(migrated through Alembic, a real OIDC-issuer config, real RSA keys for the cloud issuer), with
+the model call and `gh`/git calls stubbed. 21 checks, all pass:
+
+| # | Result |
+|---|---|
+| 1 | `scope_mismatch` → `t2.corrected_artifact` compared against a **direct** call to `_render_grant_artifact_text` with the same grant row: byte-identical. |
+| 2 | `permission_denied` (outside the three fixed classes) with the model stubbed to return `verdict: "rerender"` and a security-artifact-shaped (`AWSTemplateFormatVersion`/`Resources`) `evidence` string carrying a unique marker token: `t2` still triggers (via `judge_escalation`), and the marker is absent from `corrected_artifact` — which is, again, byte-identical to a direct renderer call. |
+| 3 | After T2, the grant's `status` is `pending`; `audience`/`external_id` are the same values recorded before the call. |
+| 4 | `t2.message` contains "nothing changes" and "re-run". |
+| 5 | Ten escalations attempted (one per org, same signature) leave **exactly one** `approvals` row with `type = 'pr_review' AND persona = 'sre_ops'`. `git status --porcelain agent_monitoring/migrations/versions/` shows only the two files `tasks/01`/`02` already added — **nothing new from this task** — and no new `*_GATE_TYPE`/`*_GATE` constant was introduced (grep against `api.py`). |
+| 6 | A member who is neither the resolved assignee nor an org admin gets `DossierGateForbidden` from `approve_approval`; the resolved assignee succeeds. |
+| 7 | Ten different orgs, the same failure signature: **one** escalated status, **one** `gh pr create` call (the stub counts invocations); the other nine return `already_open`. |
+| 8 | Eight distinct signatures, one org each, default rate limit 5: exactly 5 `escalated`, 3 `rate_limited`. |
+| 9 | `grep -rniE "merge\|auto_merge\|automerge\|deploy\|publish" agent_core/connector_escalation.py` → no matches (the module's own docstring was reworded during this task specifically to avoid the literal substrings — see Deviations). |
+| 10 | `connector_remediation.guide(...)` called again for the *same* failure after the escalation above was approved, with an `LLMClient` stub that raises `AssertionError` if ever called: returns `disposition == "cache_hit"` — no model call reached at all. The signature `T3` wrote and the signature `T1`'s own cache lookup computed independently were asserted equal first. |
+| 11 | `grep -rniE "assume_role\|put_role\|create_role\|set_iam_policy\|role_assignment\|az role assign" agent_core/connector_escalation.py agent_core/connector_remediation.py` → no matches. (The pattern *does* match pre-existing, unrelated code in `agent_core/cloud_credentials.py` from unit R12 — `assume_role_with_web_identity`, `azure_role_assignments`, etc. — which is correct: the criterion is "no write verb *introduced by this unit*," and none of those lines are in a file this task touched.) |
+| 12 | `uv run pytest` → **`512 passed` before, `512 passed` after** (no new tests, K7). `cd agent_monitoring/frontend && npm run build` → exits 0 (`tsc -b && vite build`, the surface did change — `types.ts` + `ConnectCloud.tsx`). |
+| 13 | **Stub-only.** No live GitHub PR was opened and no live provider change was exercised or observed this session — the verification script stubs `api._run_gh` and `agent_core.git_context.run_command`, and stubs `Path.mkdir`/`Path.write_text` so no real file lands under `docs/status/connector-remediation-escalations/` during a test run (confirmed clean via `git status` after). This is the same caveat `tasks/01` and `tasks/02` carried for their own live-call confirmations, now extended to T3's git/PR mechanics specifically — a genuine end-to-end run (a real classified failure, a real model verdict, a real pushed branch and PR against this repository, a real sre_ops approval) is still owed. |
+
+### Deviations / decisions made this session
+
+- **No new module edge for "which org's `sre_ops` reviews a T3 escalation."** ADR 0083 §5 says
+  "routed to the sre_ops persona slot" without naming which org's slot, and nothing in this
+  codebase models an "operator org" distinct from a customer org — every `org_personas` row and
+  every `approvals` row is scoped to a real connected org. The only mechanically consistent
+  reading is: the escalation belongs to whichever org's connect attempt first surfaced the
+  signature (dedup then keeps every later org from opening a second one). Not seam-shaped enough
+  to warrant its own ADR — it is an implementation-shape reading of an already-decided ADR, not a
+  new decision — but recorded here because a future reader might otherwise assume a dedicated
+  internal-ops org exists somewhere.
+- **T2's "diff against the one they ran" is best-effort, not snapshot-backed.** There is no stored
+  "artifact as rendered at the moment the customer downloaded it" (adding one would need a
+  migration). `previous_artifact` is whatever `generated_artifact` was computed as for *this* T1
+  call; when nothing about the grant's structured fields has changed since it was first rendered,
+  the diff is legitimately empty, and the surface still says nothing changes until re-run (that
+  statement is true regardless of whether the diff has content) — the meaningful case is a
+  `scope_mismatch` after an admin has PATCHed `feature_scopes` wider than what the original
+  artifact covered, which is a real, already-supported path (`api_update_cloud_grant`).
+- **T3's PR carries an evidence-only markdown commit, never a code diff.** ADR 0083 §5 says the PR
+  carries "the proposed renderer change," but Review Note 3 and VD6 forbid the model from
+  authoring a diff to a renderer (a security-artifact-adjacent surface) unsupervised. The
+  resolution mirrors `_write_guardrail_rule_locked` exactly: the automated PR states the evidence,
+  and a human sre_ops approver writes the actual renderer fix inside that same PR before merging
+  it themselves, entirely outside the platform. Consistent with ADR 0064's "never merges" holding
+  for *any* content, not just this PR's initial commit.
+- **`judge_escalation` is a second bounded LLM call, not an extension of T1's `RemediationInput`/
+  `RemediationResult` contract.** Deliberately: `tasks/01`'s contract (verified, in production
+  shape) is untouched by this task — zero risk of a silent regression to an already-shipped
+  surface. The two calls share redaction, the client-resolution seam (`connector_remediation.
+  resolve_client()`, a new public wrapper around the same cached `_build_client()`), and the
+  external-lookup switch, but have independent prompts, independent output contracts, and
+  independent fail-open defaults.
+- **`create_pr_review_approval` widens by two optional kwargs rather than gaining a sibling
+  function.** Same footing tasks/02 widened `ConnectorRemediationPass.__init__` on: an injected
+  routing detail, not a new concept — R11's own call site (`cli.cmd_impact_pr`) is byte-for-byte
+  unchanged (it never passes the new kwargs, so both stay `NULL`).
+
+### Files touched
+
+`agent_core/connector_escalation.py` (new) · `agent_core/prompts/connector_escalation/{system,user}.md`
+(new) · `agent_core/connector_remediation.py` (`resolve_client`, `cache_signature_and_redacted_text`
+— additive exports only, no change to any existing behaviour) · `agent_monitoring/api.py`
+(`_t2_render_correction`, `_open_connector_escalation_pr`, `_maybe_escalate_connector_failure`,
+`_attach_connector_t2_t3`, wired into `api_validate_cloud_grant`; `_require_pr_review_escalation_approver`,
+`_approve_connector_escalation`, `_reject_connector_escalation`, wired into `approve_approval`/
+`reject_approval`) · `agent_monitoring/db_sqlite.py` + `db_postgres.py`
+(`set_org_cloud_grant_status`, `find_open_connector_escalation`, `count_recent_connector_escalations`,
+`create_pr_review_approval` widened) · `agent_monitoring/db.py` (re-exports, both backend blocks) ·
+`agent_monitoring/frontend/src/types.ts` (`CloudRendererCorrection`, `CloudRemediationEscalation`,
+`CloudGrantValidation.t2`/`.t3`) · `agent_monitoring/frontend/src/components/ConnectCloud.tsx`
+(`RendererCorrection`) ·
+`docs/constitution/product/map/{01-feature-map,02-module-graph,03-runtime-flows,04-data-contracts,05-surface-map}.md` ·
+this spec's `spec-plan.md` (Status line, Planned Scope table).
+`specs/README.md` / `not-built.md` / `CLAUDE.md` §8 regenerated by `spec_status_rollup.py --write`.
+
+**Not committed** (K8).
+
+**This closes unit R15 and the whole R13 → R14 → R15 connector-experience chain.** Nothing is
+scheduled to start next in this stream from this chain; `docs/status/connectors.md` and the
+`project_r13_r14_r15_connector_experience` memory note the chain closed and name what is still
+genuinely owed (the live end-to-end T3 run, the browser walkthrough, the deployed-App-Service
+model-call confirmation). Baseline `512 passed` (2026-09-04).
+
+## 2026-09-04 — phase-b/34 (unit R16) `tasks/01` — region-list storage and the validator
+
+Stream `deployment`. Spec [phase-b/34](../constitution/specs/phase-b/34-aws-multi-region-reads/spec-plan.md),
+governed by [ADR 0087](../decisions/0087-aws-multi-region-reads-are-per-grant-and-never-silently-default.md)
+(Mode A closed this same date, earlier session). Test baseline recorded before the first edit:
+`uv run pytest -q` → **512 passed**.
+
+### What was built (Steps 1–8, all done)
+
+1. **Migration `0038_aws_grant_regions.py`** — `aws_regions` (Text, nullable, comma-separated,
+   matching `feature_scopes`'s existing convention) added to `org_cloud_grants`. Read/write
+   support added to both `db_sqlite.py` and `db_postgres.py`: `_CLOUD_GRANT_COLUMNS` extended,
+   `upsert_org_cloud_grant` gained an `aws_regions` keyword-only parameter wired into the INSERT
+   and `ON CONFLICT` clauses on both backends.
+2. **`CloudGrantUpdateRequest.aws_regions: Optional[List[str]] = None`** in `api.py`, alongside
+   `aws_role_arn`. `api_update_cloud_grant` merges it separately from the scalar `_merge` helper
+   (it is a list, not a string): `None` keeps the stored value, `[]` (or a list of only blanks)
+   explicitly clears it back to `NULL`/unconfigured. `_cloud_grant_body` exposes it as
+   `aws_regions: string[]` (`[]` when unconfigured); `CloudGrant` in `frontend/src/types.ts`
+   declares the field to keep `test_cloud_grant_typescript_type_matches_the_live_api_body` in
+   sync with the real response shape.
+3. **`CloudCredential.regions: tuple = ()`** in `cloud_credentials.py`, populated only by
+   `_aws_adapter` via a new `parse_aws_regions(raw)` helper (comma-separated text → tuple,
+   exported in `__all__`); left empty for GCP/Azure, whose adapters never set it.
+4. **`validate_aws_grant` rewritten**: signature moved from `region: str` to `regions: List[str]`.
+   An empty/unconfigured list short-circuits to a single `region_configured` check (`ok: false`,
+   naming the fix) *before* any exchange is attempted — no `boto3.client` call, no
+   `AGENT_AWS_REGION`/`"us-east-1"` read anywhere in the function (VD2). Checks (a) `exchange`,
+   (c) `trust_policy_bound_to_this_grant`, (d) `least_privilege` stay single checks regardless of
+   region count, using `regions[0]` for the IAM calls (IAM is global). Only the (b) per-scope read
+   loop is region-partitioned: it now iterates every configured region for each granted scope,
+   appending one `read:<scope>` check per `(scope, region)` pair (each carrying a `"region"` key,
+   additive to migration `0033`'s existing shape) and never aborting on a single pair's failure
+   (VD3). Activation is computed only after the full loop: a scope reaches `active` once it has
+   at least one passing region; a scope with zero passing regions is a hard failure and the
+   overall grant stays `invalid`, `last_error` carrying that scope's last observed provider text
+   (VD4).
+5. Activation semantics as above — implemented inside step 4's rewrite.
+6. **`api.py`'s three region-resolution call sites repointed**: `_remediation_reference_fields`
+   now reads `cloud_credentials.parse_aws_regions(row.get("aws_regions"))` and omits the
+   `aws_region` hint entirely when unconfigured (no fallback); the CloudFormation quick-create URL
+   builder does the same and raises `HTTPException(400, ...)` naming the fix when no region is
+   configured, matching that route's existing `CloudCredentialError` → `400` pattern;
+   `api_validate_cloud_grant`'s AWS branch passes `regions=list(parse_aws_regions(...))` straight
+   through to `validate_aws_grant`, which itself reports the blocked state as a normal `invalid`
+   outcome (no route-level exception needed there).
+7. **`AGENT_AWS_REGION` untouched on the non-federated path** — verified by
+   `grep -n "AGENT_AWS_REGION" agent_core/integrations/aws_resource_query.py
+   agent_core/integrations/pipeline_query_aws.py agent_core/integrations/observability/cloudwatch.py`,
+   identical to before this task (still present, still only on the `else:` `SecretResolver`
+   branch). That fan-out is `tasks/02`.
+8. **`map/04-data-contracts.md` reconciled** — a new "Revision `0038`" paragraph under
+   `org_cloud_grants` describing the column, the merge behavior, the blocking semantics, and the
+   per-`(scope, region)` evidence shape; the section header line updated to list revision `0038`
+   and unit R16.
+
+### Evaluation criteria — verified
+
+1. **PATCH round-trip.** Verified against the real route (`TestClient`, not a unit stub): created
+   an aws grant, `PATCH .../cloud-grants/aws {"aws_regions": ["us-east-1", "eu-west-1"]}` → `200`,
+   `GET .../cloud-grants/aws` → `aws_regions == ["us-east-1", "eu-west-1"]`. Migration confirmed to
+   apply cleanly to a fresh SQLite DB (`alembic upgrade head` ran `0037 → 0038` with no error;
+   `PRAGMA table_info(org_cloud_grants)` shows `aws_regions`).
+2. **`regions=[]` blocks, no `us-east-1` boto3 call.** `validate_aws_grant(..., regions=[])` with a
+   `client_factory` that raises `AssertionError` if ever called returned
+   `status="invalid"`, `checks=[{"check": "region_configured", "ok": False, ...}]`, and the
+   assertion never fired — confirmed no client was constructed for any region.
+3. **Two regions, one fails one succeeds for the same scope.** Returned `status="active"` with two
+   `read:infra_read` entries, one `ok: true` (`region: "us-east-1"`) and one `ok: false`
+   (`region: "eu-west-1"`).
+4. **Two regions, every scope fails everywhere.** Returned `status="invalid"`,
+   `last_error="read:infra_read: AccessDeniedException in eu-west-1"`.
+5. **Three regions, (a)/(c)/(d) exactly once.** Check counts for a 3-region grant:
+   `{"exchange": 1, "read:infra_read": 3, "trust_policy_bound_to_this_grant": 1,
+   "least_privilege": 1}`, `status="active"`.
+6. **`grep -n "AGENT_AWS_REGION\|aws_region" agent_monitoring/api.py`** — the string appears only
+   in comments and in the new `aws_regions` write path (`CloudGrantUpdateRequest`,
+   `_remediation_reference_fields`'s `keep["aws_region"] = regions[0]`); no remaining read of the
+   old fallback chain in any of the three call sites.
+7. **`grep -n "AGENT_AWS_REGION" aws_resource_query.py pipeline_query_aws.py cloudwatch.py`** —
+   unchanged from before this task, confirmed above.
+8. **`uv run pytest -q`** — **512 passed** before and after. One existing test needed a
+   signature-compatible update, not new coverage (K7): `test_cloud_grant_typescript_type_matches_the_live_api_body`
+   (`tests/agent_monitoring/test_connect_cloud_panel.py`) failed after `aws_regions` was added to
+   the API response until `CloudGrant.aws_regions: string[]` was added to `frontend/src/types.ts`
+   to match. `_grant_for` (`tests/agent_monitoring/test_cloud_grants.py`) now also PATCHes
+   `aws_regions: ["us-east-1"]` alongside `aws_role_arn`, since the three validate-route tests it
+   backs need a configured region to reach `active` under the new blocking behavior — a
+   signature-compatibility fix to an existing helper, not a new test. `_validate` and one direct
+   call in `tests/agent_core/test_cloud_credentials.py` changed `region="us-east-1"` to
+   `regions=["us-east-1"]`.
+
+### Files touched
+
+`agent_monitoring/migrations/versions/0038_aws_grant_regions.py` (new) ·
+`agent_monitoring/db_sqlite.py` · `agent_monitoring/db_postgres.py` · `agent_core/cloud_credentials.py` ·
+`agent_monitoring/api.py` · `agent_monitoring/frontend/src/types.ts` ·
+`tests/agent_core/test_cloud_credentials.py` · `tests/agent_monitoring/test_cloud_grants.py` ·
+`docs/constitution/product/map/04-data-contracts.md` ·
+`docs/constitution/specs/phase-b/34-aws-multi-region-reads/spec-plan.md` (Status line + Planned
+Scope rows 1–7 checked off).
+
+**Not committed** (K8).
+
+**Where the next session starts: `tasks/02`** — the read-path fan-out. `aws_resource_query.py`,
+`pipeline_query_aws.py`, and `observability/cloudwatch.py` each need their federated branch to fan
+out sequentially across `CloudCredential.regions`, tag every returned row/event with its source
+region, and survive a partial regional failure (return what succeeded, note what did not) — the
+`SecretResolver`/local branch in all three stays untouched. Baseline `512 passed`.
+
+## 2026-09-04 — phase-b/34 (unit R16) `tasks/02` — the read-path fan-out
+
+Stream `deployment`. Spec [phase-b/34](../constitution/specs/phase-b/34-aws-multi-region-reads/spec-plan.md),
+governed by [ADR 0087](../decisions/0087-aws-multi-region-reads-are-per-grant-and-never-silently-default.md)
+§4/*Consequences*. `tasks/01` confirmed intact before starting (migration `0038`,
+`CloudCredential.regions`, `validate_aws_grant`'s `regions: List[str]` rewrite all present). Test
+baseline recorded before the first edit: `uv run pytest -q` → **512 passed**.
+
+### What was built (Steps 1–5, all done)
+
+1. **`agent_core/integrations/cloud_query.py::LiveResource`** gained `region: Optional[str] = None`
+   — shared by all three clouds' resource adapters; Azure/GCP's construction sites
+   (`azure_resource_query.py`, `gcp_resource_query.py`) needed no change since the field defaults
+   to `None`.
+2. **`aws_resource_query.py::query_live_resources_aws` rewritten.** A new `_list_tagged_resources
+   (client, region)` helper holds the pagination loop (unchanged logic, now parameterized by
+   region). On the federated branch: `AGENT_AWS_REGION`/`tenant_env.aws.region` are no longer
+   consulted at all (ADR 0087 §2); an empty `federated.regions` raises the exact `tasks/01`
+   `region_configured` message ("No AWS region is configured for this grant..."); otherwise the
+   function loops sequentially over `federated.regions`, builds one
+   `resourcegroupstaggingapi` client per region, tags every `LiveResource` with its region, and
+   catches a per-region exception (logged, recorded) without aborting the loop — raising only if
+   every region failed. The non-federated `SecretResolver` branch moved after the federated check
+   but is otherwise byte-identical: same `resolver.resolve` calls, same `keys` dict, same error
+   message, same single `boto3.client` call, same pagination algorithm (now via the shared
+   helper with `region=None`) — see the git diff for the line-by-line proof.
+3. **`pipeline_query_aws.py` rewritten** the same shape. `_client(ctx)` (the non-federated single
+   client) is untouched verbatim. A new `_federated_clients(ctx)` returns `None` when
+   `ctx.tenant_env` isn't a valid AWS-bound `TenantEnvironment` or no grant resolves (letting the
+   caller fall through to `_client` unchanged — this also keeps
+   `test_aws_adapter_fits_frozen_interface`, which monkeypatches only `_client`, passing without
+   any special-casing), else one `codepipeline` client per configured region. `list_codepipelines`
+   and `pipeline_executions` each gained a `_paginate_*` helper (pagination logic unchanged, now
+   parameterized by region) and loop over `_federated_clients(ctx)` with the same
+   catch-and-continue/raise-only-if-all-failed shape as step 2. `Pipeline`/`PipelineRun`
+   (`pipeline_query.py`) gained `region: Optional[str] = None`; GitHub/Azure adapters need no
+   change. Fanning out `list_pipeline_executions` per region (rather than trying to look up which
+   region owns a given `pipeline_id`) doubles as the disambiguation mechanism: a name that doesn't
+   exist in a given region raises there and is recorded as that region's failure, exactly the
+   partial-failure model the task already required.
+4. **`observability/cloudwatch.py::query_cloudwatch`** — deliberately does **not** fan out
+   (ADR 0068 bounds an incident-enrichment call to one per alert). Checked the actual upstream
+   shape before implementing: `query_cloudwatch`'s only caller, the frozen `query_observability`
+   dispatch (`observability/base.py`), passes just `alert_ref: str` (a bare CloudWatch Logs
+   log-group-name string) and `tenant_env` — no structured alert/SNS payload exists in this
+   codebase (A2/phase-3/03, the inbound receiver that would produce one, is not built — spec
+   phase-3/06 VD2). So on the federated branch the function uses `federated.regions[0]`, with a
+   code comment naming `AlarmArn` (a real CloudWatch alarm SNS notification's field that does
+   carry the firing region, e.g. `arn:aws:cloudwatch:eu-west-1:...`) as what a future A2 payload
+   would thread through instead. An empty `federated.regions` raises the same `tasks/01` message.
+   The non-federated branch is unchanged (same `resolver.resolve`/`tenant_env.aws.region`
+   fallback, same keys dict). `observability/base.py`'s three types gained no field — one call,
+   one region, nothing to tag per-row.
+5. **`map/04-data-contracts.md`** — new paragraph under the `0038` revision describing the
+   region-tagged read shapes and cloudwatch's single-region selection.
+   **`map/01-feature-map.md`** F21b row — the stale "still read one region each until `tasks/02`"
+   sentence replaced with what actually shipped.
+
+### Evaluation criteria — verified
+
+All verified with a standalone script (`uv run python`, not a new pytest test — K7), since none of
+the three call sites had prior dedicated unit tests to extend; `boto3` isn't installed in this
+environment (`aws-mgmt`/`aws-observability` extras not synced) so a stub module was inserted into
+`sys.modules` to exercise the fan-out logic without a real SDK.
+
+1. **Two-region mocked fan-out, one fails.** `query_live_resources_aws` against a federated grant
+   with `regions=("us-east-1", "eu-west-1")`, `us-east-1`'s client returning one resource and
+   `eu-west-1`'s raising: returned `[('my-bucket', 's3:bucket', 'us-east-1')]`, no exception.
+2. **Both regions raise.** Same setup, both clients raising: raised
+   `ValueError("AWS resource read failed in every configured region: us-east-1: simulated
+   outage; eu-west-1: simulated outage")` — matches today's single-region fail contract.
+3. **Non-federated path unchanged.** `git diff` of `aws_resource_query.py`'s `else:` branch shows
+   the SecretResolver resolution, `keys` dict, error message, and `boto3.client` call are
+   textually identical to before this task (only relocated to run unconditionally in the
+   now-federated-checked-first branch); a functional run with a mocked resolver + single-region
+   client returned `[('legacy-bucket', 's3:bucket', None)]` — one client call, `region=None` (the
+   field's own default).
+4. **`pipeline_query_aws.py` mirrors 1 and 3.** Two-region mocked `list_codepipelines` returned
+   `[('prod-deploy', 'us-east-1')]` with the `eu-west-1` region's failure recorded, not raised; the
+   non-federated path (via the untouched `_client`) returned `[('prod-deploy', None)]`.
+5. **`cloudwatch.py` region selection against the real upstream shape.** With a federated grant
+   `regions=("eu-west-1", "us-east-1")` and no alert-payload region available (confirmed:
+   `query_cloudwatch`'s signature carries only `alert_ref`/`tenant_env`), `boto3.client` was
+   called with `region_name="eu-west-1"` — the first configured region — exactly once (no fan-out
+   across the two-region grant).
+6. **`grep -n "region" agent_core/integrations/cloud_query.py
+   agent_core/integrations/observability/base.py`** — the only hits are `LiveResource.region`'s
+   own field/docstring; `query_live_resources` and `query_observability`'s signatures are
+   untouched.
+7. **`uv run pytest -q`** — **512 passed** before and after this task's edits, no regression.
+
+### Files touched
+
+`agent_core/integrations/cloud_query.py` · `agent_core/integrations/aws_resource_query.py` ·
+`agent_core/integrations/pipeline_query.py` · `agent_core/integrations/pipeline_query_aws.py` ·
+`agent_core/integrations/observability/cloudwatch.py` ·
+`docs/constitution/product/map/04-data-contracts.md` ·
+`docs/constitution/product/map/01-feature-map.md` ·
+`docs/constitution/specs/phase-b/34-aws-multi-region-reads/spec-plan.md` (Status line, Planned
+Scope rows 8–9 checked off).
+
+**Not committed** (K8).
+
+**Where the next session starts: `tasks/03`** — the connect-panel region picker. The AWS card in
+`ConnectCloud.tsx` needs a region multi-select (starts empty, blocks "finish connecting"/validate
+until non-empty, matching VD2), `AWS_REGION_LIMITATION_COPY` removed, and
+`docs/help/onboarding.md`'s AWS section reconciled to describe the region list rather than a
+deployment-wide default. `CloudGrantUpdateRequest.aws_regions` already exists server-side
+(`tasks/01`) for the picker's PATCH to write to. Baseline `512 passed`.
+
+---
+
+## 2026-09-04 — phase-b/34 (unit R16) `tasks/03` — the connect-panel region picker — **UNIT R16 COMPLETE**
+
+Stream `deployment`. Spec [phase-b/34](../constitution/specs/phase-b/34-aws-multi-region-reads/spec-plan.md),
+governed by [ADR 0087](../decisions/0087-aws-multi-region-reads-are-per-grant-and-never-silently-default.md)
+§2/§3. `tasks/01` confirmed intact before starting: a real API round-trip (`POST /cloud-grants` →
+`PATCH …/cloud-grants/aws {"aws_regions": [...]}` → `GET` → `POST …/validate`) showed `aws_regions`
+persists, echoes back on the grant body, and drives `validate_aws_grant`'s per-`(scope, region)`
+probe — and clearing it to `[]` blocks validate with `region_configured: no AWS region is
+configured`. Test baseline before the first edit: `uv run pytest -q` → **512 passed**.
+
+### What "verified" means here
+
+**There is no frontend test runner in this repo** (established precedent — phase-b/32 `tasks/01`,
+whose log says the same). So the rendering criteria (3, 4, 6) were verified by: (a) source-level
+assertion against the compiled component, (b) `npx tsc -b && npm run build` (exit 0), (c) a
+**throwaway pytest** driving the real API the panel calls end to end — create grant, PATCH the
+region list, GET it back, validate, then clear it and confirm validate blocks — which passed and was
+then **deleted** (not added to the suite, K7). A live browser walkthrough did **not** happen and is
+not possible without a runner; the data path it would exercise is covered by (c).
+
+### What was built (Steps 1–7, all done)
+
+1. **`AWS_REGION_LIMITATION_COPY` and both render sites removed** (`ConnectCloud.tsx` ~line 168, and
+   the `cloud === "aws"` renders in step `none` and step `deploy`/`verify`). It described the
+   limitation this unit removes. `grep -rn "AWS_REGION_LIMITATION_COPY" agent_monitoring/frontend/src/`
+   → empty (Criterion 1). The `.cloud-region-note` CSS rule went with it.
+2. **`AWS_REGION_CHOICES`** — a 14-entry closed list of the AWS regions customers most commonly run
+   in (`us-east-1`…`sa-east-1`), the same closed-list convention `CLOUD_SCOPES` already uses. Not
+   exhaustive by design (the task defers a searchable picker); an admin whose region is absent still
+   has the `aws_regions` PATCH, and a code comment says so.
+3. **The region multi-select** — rendered in the AWS `CloudGrantCard`'s `deploy`/`verify` block
+   (beside the Role ARN paste-back, inside `canEdit` so a delegate can set it too — the server only
+   403s `feature_scopes`/pre-flight on a capability, not `aws_regions`). Scope-style checkboxes over
+   `AWS_REGION_CHOICES`, `awsRegions` state starting `[]` and synced from `grant.aws_regions` by a
+   `useEffect` keyed on `grant?.aws_regions.join(",")` — the exact pattern `feature_scopes` uses. A
+   *Save regions* button (`disabled={busy || awsRegions.length === 0}`) calls
+   `run(() => updateCloudGrant(orgId, cloud, { aws_regions: awsRegions }, capabilityToken))` — same
+   request shape and same `run()`-wrapped refetch-after as `aws_role_arn` (Criterion 5:
+   `grep -n "aws_region" …/ConnectCloud.tsx` shows only the new `aws_regions` plural code).
+4. **Blocking Verify on an empty list** — `grantStep`'s AWS arm changed from
+   `Boolean(g.aws_role_arn)` to `Boolean(g.aws_role_arn) && g.aws_regions.length > 0`, so the step
+   machine holds at `deploy` (Verify button hidden) until both are saved — the identical precondition
+   mechanism the Role ARN already used, not a parallel one. Plus an inline `cloud-warning` message
+   ("No AWS region is configured for this grant yet. Choose at least one and save it — until then
+   this connection cannot be verified or read from") whenever `grant.aws_regions` is empty, so the
+   block is explained, not silent (Criterion 3 — both states shown via the throwaway round-trip:
+   new grant `aws_regions == []`, then `["us-east-1","eu-west-1"]` after PATCH, then `[]` again
+   blocks validate).
+5. **Per-region grouping of the check list** — `ValidationReport`'s `grant.checks.map` refactored
+   into a `renderCheck` helper (body byte-identical; `key` is `c.check` unchanged when there is no
+   region, `` `${c.check}@${c.region}` `` when there is). When any check carries a `region`
+   (`validate_aws_grant`'s per-`(scope, region)` `read:` probes, `tasks/01`), role-level checks
+   (exchange / trust-policy / least-privilege — Review Note 3) render in one leading `<ul>` and each
+   region gets its own `Region <code>…</code>` sub-list. When nothing carries a region (GCP, Azure,
+   a pre-R16 AWS grant) it returns the byte-identical flat `<ul>` it always did. Extends the existing
+   three-state (`passed` / `could not verify` / `failed`) convention — no new state. `CloudGrantCheck`
+   in `types.ts` gained an optional `region?: string | null` (the API already passes it through
+   `_annotate_check`'s `**check` spread).
+6. **`docs/help/onboarding.md`'s AWS section regenerated** — the "One region at a time (for now)"
+   section replaced with "Which regions VyomGrid reads" (you configure a list on the grant, no
+   default, validate/read both block on empty, per-`(scope, region)` validation, `AGENT_AWS_REGION`
+   narrowed to the non-federated path). The PATCH curl example now sends `aws_regions`; the sample
+   validate output shows region-tagged `read:` rows; the panel narrative's "states the single-region
+   limitation up front" line now says "carries a region multi-select". `grep` confirms no
+   "one region", "AGENT_AWS_REGION, default us-east-1" deployment-wide-default phrasing survives in
+   the federated section (Criterion 7 — same discipline R14 `tasks/01` Criterion 13 set for this
+   file). The self-hosted env-var table (line ~799) still names `AGENT_AWS_REGION` — correct, that
+   is the non-federated path, unchanged.
+7. **Maps reconciled** — `map/05-surface-map.md` (new R16 `tasks/03` paragraph: PATCH body,
+   `AWS_REGION_CHOICES`, `grantStep` gate, `ValidationReport` grouping, GCP/Azure untouched),
+   `map/03-runtime-flows.md` (R13a connect flow — the stale single-region note replaced, the
+   per-`(scope, region)` validation and check grouping added), `map/04-data-contracts.md` (`region`
+   key on `validation_checks`; `CloudGrantCheck.region`; a `tasks/03` closing paragraph),
+   `map/01-feature-map.md` (F21b/F21e rows + the `ConnectCloud.tsx` files row — stale
+   single-region-copy text removed, R16 `tasks/03` added).
+
+### Evaluation criteria — all 8 met
+
+1. ✅ `grep -rn "AWS_REGION_LIMITATION_COPY" agent_monitoring/frontend/src/` → empty.
+2. ✅ `npx tsc -b` exit 0; `npm run build` exit 0 (`dist/assets/ConnectCloud-*.js` emitted).
+3. ✅ Blocked-empty and available-with-a-region states both shown: the throwaway round-trip printed
+   `aws_regions == []` on create, `["us-east-1","eu-west-1"]` after PATCH, and
+   `region_configured: no AWS region is configured for this grant` from validate after clearing to
+   `[]`. Source: `grantStep` hides Verify while `g.aws_regions.length === 0`; the inline
+   `cloud-warning` message renders in that state.
+4. ✅ Round-trips: PATCH `["us-east-1","eu-west-1"]` → `200`, body `aws_regions` echoes them; a fresh
+   `GET …/cloud-grants/aws` returns the same two; the `useEffect` sync makes the checkboxes render
+   them as checked on reload.
+5. ✅ `grep -n "aws_region" …/ConnectCloud.tsx` — every hit is the new `aws_regions` plural
+   multi-select code (state, effect, `grantStep`, the picker, the PATCH). No singular
+   limitation-copy concept remains.
+6. ✅ GCP/Azure cards byte-for-byte unchanged: the set of `cloud === "gcp"` / `cloud === "azure"`
+   conditionals is identical between `HEAD` and the working tree (`diff` of the extracted lines →
+   no output); the only `+`/`-` line in `git diff` mentioning gcp/azure is a comment.
+7. ✅ `onboarding.md`'s AWS section matches the renderer — no deployment-wide-region-default phrasing
+   in the federated section; the `AGENT_AWS_REGION` mention that remains is the non-federated
+   env-var table, which is correct.
+8. ✅ Stated above under *What "verified" means here*.
+
+### Test count
+
+`uv run pytest -q` — **512 passed** before, **512 passed** after (the throwaway test was deleted; no
+new tests, K7). Verified across three runs: two full `pytest -q` (randomized order) and one
+`pytest -q -p no:randomly` — the deterministic run and the first random run were 512/512; the second
+random run hit a **pre-existing order-dependent flake**, `test_gcp_validate_marks_a_failing_read_
+invalid_and_names_the_scope[infra_read]` (a GCP `sys.modules` stub not surviving a particular
+interleaving — `tests/agent_monitoring/test_cloud_grants.py:687`). This session changed **zero
+Python** (only `.tsx`/`.css`/`types.ts`/docs), so it cannot be the cause; the test passes in
+isolation and in file order. Noted here for the next session, not owned by this task.
+The `disabled={busy}` attribute was left off the region checkboxes deliberately —
+`feature_scopes` checkboxes carry none, and `test_connect_cloud_panel.py`'s
+`test_pipeline_read_renders_on_aws_and_is_absent_from_azure_and_gcp` asserts no disabled checkbox
+renders anywhere.
+
+### Files touched
+
+`agent_monitoring/frontend/src/components/ConnectCloud.tsx` ·
+`agent_monitoring/frontend/src/types.ts` (`CloudGrantCheck.region`) ·
+`agent_monitoring/frontend/src/index.css` (`.cloud-region-note` → `.cloud-region-picker` +
+`.cloud-region-checks`) · `docs/help/onboarding.md` · `docs/constitution/product/map/01-feature-map.md` ·
+`docs/constitution/product/map/03-runtime-flows.md` · `docs/constitution/product/map/04-data-contracts.md` ·
+`docs/constitution/product/map/05-surface-map.md` ·
+`docs/constitution/specs/phase-b/34-aws-multi-region-reads/spec-plan.md` (Status → `built`,
+Planned Scope rows 10–12 checked off) · `docs/status/not-built.md` (gap row struck through) ·
+`docs/roadmap/unit-catalog.md` (R16 open-unit section + *What is left* row + session-prompt seed
+collapsed to the built one-liner). `scripts/spec_status_rollup.py --write` regenerated the
+generated blocks in `specs/README.md`, `not-built.md`, `unit-catalog.md`, `CLAUDE.md §8`, and the
+log index; `--check` exits 0.
+
+### Decisions made this session
+
+None — ADR 0087 and the spec's VD1–VD5 carried the full shape. One implementation choice worth
+recording: **region editing lives in the connect flow (`deploy`/`verify` steps), not after the grant
+is `active`** — exactly matching `feature_scopes`, which is also only editable pre-connection. A
+customer expanding regions on a live grant is a known gap, out of scope for `tasks/03`; it would be a
+small follow-up (render the picker at `step === "connected"` too).
+
+**Not committed** (K8).
+
+**Where the next session starts:** nothing queued from R16 — the unit is complete (all three tasks
+built and verified). The connector-experience chain (R13–R16) is closed. Baseline `512 passed`.

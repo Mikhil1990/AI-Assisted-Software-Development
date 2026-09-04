@@ -61,6 +61,7 @@ __all__ = [
     "gcp_project_hint",
     "render_gcp_grant_template",
     "resolve_cloud_credential",
+    "parse_aws_regions",
     "validate_aws_grant",
     "validate_gcp_grant",
     "AZURE_SCOPE_ROLES",
@@ -167,12 +168,18 @@ class CloudCredential:
 
     `credential` is the per-cloud object the adapter's client wants — for AWS a mapping of
     the key/secret/session-token triple `boto3.client(...)` accepts. It lives in memory for
-    the duration of one run and is never persisted (ADR 0079 §3)."""
+    the duration of one run and is never persisted (ADR 0079 §3).
+
+    `regions` is the grant's configured region list (unit R16, ADR 0087) — populated only
+    by `_aws_adapter`, parsed from the grant's `aws_regions`. Empty and unused for GCP and
+    Azure: neither cloud's read API is region-partitioned the way AWS's is (ADR 0087
+    §*Consequences*), so neither adapter ever sets it."""
 
     cloud: str
     grant_id: str
     credential: Any
     expires_at: datetime
+    regions: tuple = ()
 
     @property
     def seconds_remaining(self) -> float:
@@ -387,6 +394,14 @@ def render_aws_cloudformation_template(
 # path (Review Note 4). `gcp` lands in tasks/03 and `azure` in tasks/04.
 
 
+def parse_aws_regions(raw: Optional[str]) -> tuple:
+    """The grant's comma-separated `aws_regions` column, as a tuple — matching
+    `feature_scopes`'s existing storage convention on this table. Empty when the grant has
+    no region configured, which is the blocked state VD2 (ADR 0087 §2) exists to name: it
+    is never widened here into `AGENT_AWS_REGION` or `"us-east-1"`."""
+    return tuple(r.strip() for r in (raw or "").split(",") if r.strip())
+
+
 def _aws_session_name(external_id: str) -> str:
     """The STS session name, qualified by the grant's own opaque external id so the
     customer's CloudTrail shows which grant a call ran under. `RoleSessionName` allows
@@ -454,6 +469,7 @@ def _aws_adapter(ctx: _AdapterContext) -> Optional[CloudCredential]:
             "aws_session_token": creds.get("SessionToken"),
         },
         expires_at=expiry,
+        regions=parse_aws_regions(grant.get("aws_regions")),
     )
 
 
@@ -1180,7 +1196,7 @@ def validate_aws_grant(
     grant: dict,
     org_id: str,
     *,
-    region: str,
+    regions: List[str],
     tenant_env=None,
     exchange=None,
     client_factory=None,
@@ -1188,17 +1204,35 @@ def validate_aws_grant(
     """Run VD5's four assertions against a real AWS grant and report what was found.
 
     (a) the exchange succeeds and the credential expires within an hour; (b) one
-    representative read per granted scope succeeds; (c) the role's trust policy is bound to
-    **this grant's** audience and subject with `StringEquals`, not a wildcard; (d) the role
-    carries no broad managed read-all policy.
+    representative read per granted scope succeeds **in every configured region, probed
+    independently** (unit R16, ADR 0087 §3) — a region's read failing does not abort
+    another region's probe or another scope's, and one `read:<scope>` check is appended per
+    `(scope, region)` pair, each carrying its `region`; (c) the role's trust policy is bound
+    to **this grant's** audience and subject with `StringEquals`, not a wildcard; (d) the
+    role carries no broad managed read-all policy. (c) and (d) are properties of the role,
+    not of a region, and stay single checks no matter how many regions are configured
+    (Review Note 3) — IAM is a global service, so the first configured region reaches it.
 
-    (a) and (b) are hard: either fails and the grant is `invalid`, with `last_error` naming
-    the scope that failed. (c) and (d) need `iam:GetRole` / `iam:ListAttachedRolePolicies`,
-    which are **not** in the closed action list a grant gets (ADR 0078 §5) — so when IAM
-    read is denied they report `checked: false` with the reason rather than inventing a
-    verdict, and the closed list is not widened to make them pass. Over-privilege, when it
-    *is* observable, is a **warning that still activates** the grant (VD5(d)): the
-    customer's own IAM is the authority on what they choose to grant.
+    **An empty/unconfigured `regions` blocks outright** (ADR 0087 §2, VD2): no exchange is
+    attempted, and no other region is ever substituted in its place — not
+    `AGENT_AWS_REGION`, not `"us-east-1"`. That silent default is exactly what this unit
+    exists to remove.
+
+    (a) is hard: it fails and the grant is `invalid` immediately. For (b), the grant reaches
+    `active` once **every** granted scope has succeeded in **at least one** configured
+    region (VD4) — computed only after every `(scope, region)` pair has been probed, never
+    fail-fast mid-loop: a scope with zero passing regions is a hard failure (mirrors today's
+    behavior for a single-region grant with no working region), while a scope with a mix of
+    passing and failing regions still activates, the failing region recorded as `ok: false`
+    evidence — the same spirit as VD5(d)'s existing over-privilege-still-activates
+    precedent.
+
+    (c) and (d) need `iam:GetRole` / `iam:ListAttachedRolePolicies`, which are **not** in
+    the closed action list a grant gets (ADR 0078 §5) — so when IAM read is denied they
+    report `checked: false` with the reason rather than inventing a verdict, and the closed
+    list is not widened to make them pass. Over-privilege, when it *is* observable, is a
+    **warning that still activates** the grant (VD5(d)): the customer's own IAM is the
+    authority on what they choose to grant.
     """
     scopes = [s for s in (grant.get("feature_scopes") or "").split(",") if s]
     result: dict = {
@@ -1212,8 +1246,19 @@ def validate_aws_grant(
         "failure_class": None,
     }
 
-    def _check(name: str, ok, detail: str, checked: bool = True, *, failure_class=None, remediation=None):
+    def _check(
+        name: str,
+        ok,
+        detail: str,
+        checked: bool = True,
+        *,
+        failure_class=None,
+        remediation=None,
+        region: Optional[str] = None,
+    ):
         entry = {"check": name, "ok": ok, "checked": checked, "detail": detail}
+        if region is not None:
+            entry["region"] = region
         if failure_class:
             entry["failure_class"] = failure_class
         if remediation:
@@ -1226,6 +1271,17 @@ def validate_aws_grant(
             result["checks"], over_privileged=over, active=(result["status"] == "active")
         )
         return result
+
+    regions = [r for r in (regions or []) if r]
+    if not regions:
+        result["last_error"] = "region_configured: no AWS region is configured for this grant"
+        _check(
+            "region_configured",
+            False,
+            "No AWS region is configured for this grant. Configure at least one region in "
+            "Settings -> Connect cloud before it can validate or be read from.",
+        )
+        return _finalize()
 
     # (a) the exchange
     exchange = exchange or (
@@ -1264,25 +1320,43 @@ def validate_aws_grant(
 
     factory = client_factory or _default_aws_client_factory
 
-    def _clients(service: str):
+    def _clients(service: str, region: str):
         return factory(service, credential, region)
 
-    # (b) one representative read per granted scope
+    # (b) one representative read per granted scope, probed in every configured region
+    # independently. A region's failure never aborts another region's probe or another
+    # scope's — every (scope, region) pair gets its own check, and activation (VD4) is
+    # decided only after the full loop below.
+    scope_has_passing_region: Dict[str, bool] = {}
+    # The last per-region failure text for a scope, kept so a scope that fails in every
+    # configured region can still report the provider's own words in `last_error` — the
+    # same substring a single-region grant's `last_error` has always carried.
+    scope_last_error: Dict[str, str] = {}
     for scope in scopes:
         probe = _AWS_PROBES.get(scope)
         if probe is None:
             continue
-        try:
-            _check(f"read:{scope}", True, probe(_clients, region))
-        except ImportError:
-            raise
-        except Exception as exc:  # noqa: BLE001
-            result["last_error"] = f"read:{scope}: {exc}"
-            _check(
-                f"read:{scope}", False, str(exc),
-                failure_class=classify_cloud_failure("aws", f"read:{scope}", exc),
-            )
-            return _finalize()
+        scope_has_passing_region[scope] = False
+        for probe_region in regions:
+            def _region_clients(service: str, _region: str = probe_region):
+                return _clients(service, _region)
+
+            try:
+                detail = probe(_region_clients, probe_region)
+            except ImportError:
+                raise
+            except Exception as exc:  # noqa: BLE001
+                scope_last_error[scope] = str(exc)
+                _check(
+                    f"read:{scope}",
+                    False,
+                    str(exc),
+                    region=probe_region,
+                    failure_class=classify_cloud_failure("aws", f"read:{scope}", exc),
+                )
+                continue
+            _check(f"read:{scope}", True, detail, region=probe_region)
+            scope_has_passing_region[scope] = True
 
     role_arn = (grant.get("aws_role_arn") or "").strip()
     # Parsed straight out of the ARN the customer pasted back — NEVER reconstructed from
@@ -1291,10 +1365,12 @@ def validate_aws_grant(
     # validating exactly as it did (ADR 0084 §1 *Consequences*, VD9, spec Review Note 7).
     role_name = role_arn.rsplit("/", 1)[-1] if role_arn else ""
 
-    # (c) the trust policy is bound to THIS grant, not a wildcard
+    # (c) the trust policy is bound to THIS grant, not a wildcard. IAM is a global service,
+    # so any one configured region reaches the same endpoint — the first is used, and this
+    # stays a single check regardless of region count (Review Note 3).
     audience = (grant.get("audience") or "").strip()
     try:
-        role = (_clients("iam").get_role(RoleName=role_name) or {}).get("Role") or {}
+        role = (_clients("iam", regions[0]).get_role(RoleName=role_name) or {}).get("Role") or {}
         document = role.get("AssumeRolePolicyDocument") or {}
         conditions = [
             st.get("Condition") or {} for st in (document.get("Statement") or [])
@@ -1342,7 +1418,7 @@ def validate_aws_grant(
     # (d) no broad managed read-all policy (VD5(d): a warning that STILL activates)
     try:
         attached = (
-            _clients("iam").list_attached_role_policies(RoleName=role_name) or {}
+            _clients("iam", regions[0]).list_attached_role_policies(RoleName=role_name) or {}
         ).get("AttachedPolicies") or []
         names = [str(p.get("PolicyName") or "") for p in attached]
         overbroad = [n for n in names if n in AWS_OVERBROAD_POLICIES]
@@ -1367,6 +1443,16 @@ def validate_aws_grant(
             "design (ADR 0078 §5).",
             checked=False,
         )
+
+    # Activation (VD4): every granted scope needed at least one passing region, decided
+    # only now that the full (scope, region) loop above has run.
+    failed_scopes = [s for s, ok in scope_has_passing_region.items() if not ok]
+    if failed_scopes:
+        first = failed_scopes[0]
+        result["last_error"] = (
+            f"read:{first}: {scope_last_error.get(first, 'failed in every configured region')}"
+        )
+        return _finalize()
 
     result["status"] = "active"
     return _finalize()

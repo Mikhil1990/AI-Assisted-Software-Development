@@ -461,6 +461,9 @@ export interface CloudGrant {
   feature_scopes: string[];
   preflight_can_create_identity: CloudGrantPreflight | null;
   aws_role_arn: string | null;
+  // unit R16, ADR 0087 §1: the AWS-only region list this grant reads from. `[]` when
+  // unconfigured — the blocked state (VD2), never a substituted default.
+  aws_regions: string[];
   gcp_workload_identity_provider: string | null;
   gcp_service_account_email: string | null;
   azure_tenant_id: string | null;
@@ -553,6 +556,45 @@ export interface CloudGrantCheck {
   // here and is shown as inconclusive, in those words. Absent on evidence stored before
   // this shipped — treated as `false`.
   denial_is_evidence?: boolean;
+  // unit R16 tasks/03, ADR 0087 §3: the AWS region this `read:<scope>` probe ran in. Only
+  // the per-scope read checks carry it — the exchange, trust-policy and least-privilege
+  // checks are properties of the role, not a region, and stay single (spec Review Note 3).
+  // Absent for GCP/Azure and for any check before this shipped; the panel groups the AWS
+  // check list by it when present, and renders a flat list when it is not.
+  region?: string | null;
+}
+
+// unit R15 tasks/01, ADR 0083: T1 Guide. A typed result the surface renders — the model
+// fills only `explanation` and (with no knowledge-base match) `command`; every other field
+// is deterministic. `steps` is a per-class list authored by the backend, never the model,
+// and there is no raw-model-text field here on purpose (VD11). Present on a validate
+// response only for a non-`active` outcome; not persisted, so it is gone on the next page
+// load (the classified evidence on the grant row is what persists — R13).
+export interface CloudRemediationGuide {
+  failure_class: string;
+  explanation: string;
+  command: string | null;
+  retry_offered: boolean;
+  provenance: "knowledge_base" | "model_proposal" | "unavailable";
+  unrecognised: boolean;
+  steps: string[];
+}
+
+// unit R15 tasks/03 — T2 re-render. The corrected artifact always comes from the same
+// renderer that produced the one the customer ran (never model text — Review Note 3); the
+// diff and message are shown, but nothing in the customer's cloud has changed yet (Step 3).
+export interface CloudRendererCorrection {
+  corrected_artifact: string | null;
+  diff: string | null;
+  message: string | null;
+}
+
+// unit R15 tasks/03 — T3 escalation. Ops-facing only: the sre_ops approver acts on it from
+// the Approvals inbox (a `pr_review` row), not from this panel — present here only so a
+// customer whose failure triggered one sees that it is being looked into.
+export interface CloudRemediationEscalation {
+  status: "escalated" | "already_open" | "rate_limited" | "pr_open_failed";
+  pr_url?: string | null;
 }
 
 export interface CloudGrantValidation {
@@ -561,6 +603,12 @@ export interface CloudGrantValidation {
   checks: CloudGrantCheck[];
   warnings: string[];
   last_error: string | null;
+  // unit R15: the T1 Guide for this failure, or null (an `active`/`check_failed` outcome,
+  // or the pass failed open with nothing to add).
+  remediation?: CloudRemediationGuide | null;
+  // unit R15 tasks/03: null unless T2/T3 triggered for this outcome.
+  t2?: CloudRendererCorrection | null;
+  t3?: CloudRemediationEscalation | null;
   // The one top-level connector failure class (unit R13, ADR 0081 §3). `null` on a clean
   // `active` grant; `"over_privileged"` when a grant activated but grants more than asked;
   // otherwise the class of the decisive failure. The UI keys its message on this, never on

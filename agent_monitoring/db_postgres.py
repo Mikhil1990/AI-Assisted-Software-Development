@@ -369,19 +369,27 @@ def create_patch_approval(conn, run_id: str, patch_data_json: str) -> str:
     return approval_id
 
 
-def create_pr_review_approval(conn, run_id: str, pr_url: str, review_data_json: str) -> str:
-    """Create a `type='pr_review'` gate for the hosted Model B PR path (unit R11,
-    ADR 0064) — see db_sqlite.py's version of this function for the full rationale,
-    unchanged here."""
+def create_pr_review_approval(
+    conn,
+    run_id: str,
+    pr_url: str,
+    review_data_json: str,
+    persona: Optional[str] = None,
+    assigned_to: Optional[str] = None,
+) -> str:
+    """Create a `type='pr_review'` gate. Two producers share it — unit R11 (ADR 0064,
+    unassigned) and unit R15 `tasks/03`'s T3 escalation (ADR 0083 §5, `persona="sre_ops"` +
+    a resolved `assigned_to`) — see db_sqlite.py's version of this function for the full
+    rationale, unchanged here."""
     approval_id = str(uuid.uuid4())
     tenant_id = _run_tenant_id(conn, run_id)
     with conn.cursor() as cur:
         cur.execute(
             """
             INSERT INTO approvals (id, run_id, type, status, pr_url, reason, patch_data, created_at, resolved_at, tenant_id, persona, assigned_to)
-            VALUES (%s, %s, 'pr_review', 'pending', %s, NULL, %s, %s, NULL, %s, NULL, NULL)
+            VALUES (%s, %s, 'pr_review', 'pending', %s, NULL, %s, %s, NULL, %s, %s, %s)
             """,
-            (approval_id, run_id, pr_url, review_data_json, _now(), tenant_id),
+            (approval_id, run_id, pr_url, review_data_json, _now(), tenant_id, persona, assigned_to),
         )
     conn.commit()
     return approval_id
@@ -2079,7 +2087,7 @@ _CLOUD_GRANT_COLUMNS = (
     "write_capable_roles, validation_failure_class, validation_raw_error, "
     "validated_by, last_check_attempted_at, preflight_can_create_identity, "
     "delegation_jti, delegation_recipient, delegation_issued_by, delegation_issued_at, "
-    "delegation_expires_at, delegation_opened_at, delegation_revoked_at"
+    "delegation_expires_at, delegation_opened_at, delegation_revoked_at, aws_regions"
 )
 
 _CLOUD_GRANT_JSON_COLUMNS = ("validation_checks", "validation_warnings", "write_capable_roles")
@@ -2140,6 +2148,7 @@ def upsert_org_cloud_grant(
     azure_resource_group: Optional[str] = None,
     azure_log_analytics_workspace_id: Optional[str] = None,
     preflight_can_create_identity: Optional[str] = None,
+    aws_regions: Optional[str] = None,
     status: str = "pending",
     updated_by: Optional[str] = None,
 ) -> None:
@@ -2154,9 +2163,10 @@ def upsert_org_cloud_grant(
                 (org_id, cloud, audience, external_id, feature_scopes, aws_role_arn,
                  gcp_workload_identity_provider, gcp_service_account_email, azure_tenant_id,
                  azure_consent_status, azure_subscription_id, azure_resource_group,
-                 azure_log_analytics_workspace_id, preflight_can_create_identity, status,
+                 azure_log_analytics_workspace_id, preflight_can_create_identity,
+                 aws_regions, status,
                  last_validated_at, last_error, created_at, updated_at, updated_by)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, NULL, NULL, %s, %s, %s)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, NULL, NULL, %s, %s, %s)
             ON CONFLICT (org_id, cloud) DO UPDATE SET
                 feature_scopes = EXCLUDED.feature_scopes,
                 aws_role_arn = EXCLUDED.aws_role_arn,
@@ -2168,6 +2178,7 @@ def upsert_org_cloud_grant(
             azure_resource_group = EXCLUDED.azure_resource_group,
             azure_log_analytics_workspace_id = EXCLUDED.azure_log_analytics_workspace_id,
                 preflight_can_create_identity = EXCLUDED.preflight_can_create_identity,
+                aws_regions = EXCLUDED.aws_regions,
                 status = EXCLUDED.status,
                 updated_at = EXCLUDED.updated_at,
                 updated_by = EXCLUDED.updated_by
@@ -2187,6 +2198,7 @@ def upsert_org_cloud_grant(
                 azure_resource_group,
                 azure_log_analytics_workspace_id,
                 preflight_can_create_identity,
+                aws_regions,
                 status,
                 _now(),
                 _now(),
@@ -2245,6 +2257,22 @@ def set_org_cloud_grant_validation(
                     cloud,
                 ),
             )
+        changed = cur.rowcount > 0
+    conn.commit()
+    return changed
+
+
+def set_org_cloud_grant_status(
+    conn, org_id: str, cloud: str, status: str, updated_by: Optional[str] = None
+) -> bool:
+    """Lifecycle status only — see db_sqlite.py's twin for the full rationale (unit R15
+    `tasks/03`, T2)."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE org_cloud_grants SET status = %s, updated_at = %s, updated_by = %s "
+            "WHERE org_id = %s AND cloud = %s",
+            (status, _now(), updated_by, org_id, cloud),
+        )
         changed = cur.rowcount > 0
     conn.commit()
     return changed
@@ -2397,6 +2425,194 @@ def list_recommendations(conn, approval_id: str) -> List[dict]:
         )
         rows = cur.fetchall()
     return [dict(row) for row in rows]
+
+
+# --- Model pass telemetry (unit R15, spec phase-b/33 tasks/01, ADR 0083 Review Note 10) --
+
+_MODEL_PASS_TELEMETRY_COLUMNS = (
+    "id",
+    "tenant_id",
+    "pass_kind",
+    "cloud",
+    "failure_class",
+    "disposition",
+    "model",
+    "pass_version",
+    "pass_hash",
+    "kb_version",
+    "input_tokens",
+    "output_tokens",
+    "cost_usd",
+    "created_at",
+)
+
+
+def record_model_pass_telemetry(
+    conn,
+    *,
+    tenant_id: Optional[str],
+    pass_kind: str,
+    disposition: str,
+    cloud: Optional[str] = None,
+    failure_class: Optional[str] = None,
+    model: Optional[str] = None,
+    pass_version: Optional[str] = None,
+    pass_hash: Optional[str] = None,
+    kb_version: Optional[str] = None,
+    input_tokens: Optional[int] = None,
+    output_tokens: Optional[int] = None,
+    cost_usd: Optional[float] = None,
+) -> str:
+    """One append-only row per completed model pass that runs outside a `runs` record
+    (migration `0036`). Mirrors `db_sqlite.record_model_pass_telemetry` (ADR 0007). The
+    connector remediation pass (ADR 0083) holds no DB handle, so `agent_monitoring/api.py`
+    writes this after the pass returns. `NULL` on a metric means "not captured", never
+    `0`."""
+    row_id = str(uuid.uuid4())
+    with conn.cursor() as cur:
+        cur.execute(
+            f"""
+            INSERT INTO model_pass_telemetry ({", ".join(_MODEL_PASS_TELEMETRY_COLUMNS)})
+            VALUES ({", ".join("%s" for _ in _MODEL_PASS_TELEMETRY_COLUMNS)})
+            """,
+            (
+                row_id,
+                tenant_id,
+                pass_kind,
+                cloud,
+                failure_class,
+                disposition,
+                model,
+                pass_version,
+                pass_hash,
+                kb_version,
+                input_tokens,
+                output_tokens,
+                cost_usd,
+                _now(),
+            ),
+        )
+    conn.commit()
+    return row_id
+
+
+def list_model_pass_telemetry(conn, tenant_id: Optional[str] = None, limit: int = 100) -> List[dict]:
+    """Telemetry rows, newest first. `tenant_id=None` returns every tenant's rows."""
+    with conn.cursor() as cur:
+        if tenant_id is None:
+            cur.execute(
+                "SELECT * FROM model_pass_telemetry ORDER BY created_at DESC LIMIT %s",
+                (limit,),
+            )
+        else:
+            cur.execute(
+                "SELECT * FROM model_pass_telemetry WHERE tenant_id = %s ORDER BY created_at DESC LIMIT %s",
+                (tenant_id, limit),
+            )
+        rows = cur.fetchall()
+    return [dict(row) for row in rows]
+
+
+# --- Connector remediation cache (unit R15, spec phase-b/33 tasks/02, VD8) -------------
+#
+# Mirrors `db_sqlite.py` (ADR 0007). Org-wide, keyed by `(failure_class, signature)` —
+# never `tenant_id`. Everything written here has already passed
+# `agent_core/connector_remediation.py`'s redaction boundary; this module only stores and
+# retrieves.
+
+
+def get_remediation_cache_entry(conn, failure_class: str, signature: str) -> Optional[dict]:
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM connector_remediation_cache WHERE failure_class = %s AND signature = %s",
+            (failure_class, signature),
+        )
+        row = cur.fetchone()
+    return dict(row) if row else None
+
+
+def set_remediation_cache_entry(
+    conn,
+    *,
+    failure_class: str,
+    signature: str,
+    explanation: str,
+    command: Optional[str],
+    retry: bool,
+    redacted_query: Optional[str] = None,
+    learned_from: Optional[str] = None,
+) -> None:
+    """Insert or replace one cache entry. `ON CONFLICT` on the `(failure_class, signature)`
+    primary key: a re-learned entry overwrites the stale one rather than accumulating rows."""
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO connector_remediation_cache
+                (failure_class, signature, explanation, command, retry, redacted_query,
+                 learned_from, learned_at)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+            ON CONFLICT (failure_class, signature) DO UPDATE SET
+                explanation = excluded.explanation,
+                command = excluded.command,
+                retry = excluded.retry,
+                redacted_query = excluded.redacted_query,
+                learned_from = excluded.learned_from,
+                learned_at = excluded.learned_at
+            """,
+            (failure_class, signature, explanation, command, bool(retry), redacted_query, learned_from, _now()),
+        )
+    conn.commit()
+
+
+def delete_remediation_cache_entry(conn, failure_class: str, signature: str) -> bool:
+    """Remove one entry — the "found and removed" half of Step 4 / Criterion 9."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "DELETE FROM connector_remediation_cache WHERE failure_class = %s AND signature = %s",
+            (failure_class, signature),
+        )
+        deleted = cur.rowcount > 0
+    conn.commit()
+    return deleted
+
+
+def list_remediation_cache_entries(conn, limit: int = 200) -> List[dict]:
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM connector_remediation_cache ORDER BY learned_at DESC LIMIT %s",
+            (limit,),
+        )
+        rows = cur.fetchall()
+    return [dict(row) for row in rows]
+
+
+# --- T3 escalation dedup and rate limit (unit R15, spec phase-b/33 tasks/03, VD10) -----
+#
+# See db_sqlite.py's twin for the full rationale — additive, no new table, no new approval
+# type, cross-org by design.
+
+
+def find_open_connector_escalation(conn, signature: str) -> Optional[dict]:
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM approvals WHERE type = 'pr_review' AND status = 'pending' "
+            "AND patch_data LIKE '%%\"source\": \"connector_remediation_escalation\"%%' "
+            "AND patch_data LIKE %s ORDER BY created_at ASC LIMIT 1",
+            (f'%"signature": "{signature}"%',),
+        )
+        row = cur.fetchone()
+    return dict(row) if row else None
+
+
+def count_recent_connector_escalations(conn, since_iso: str) -> int:
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT COUNT(*) AS c FROM approvals WHERE type = 'pr_review' AND created_at >= %s "
+            "AND patch_data LIKE '%%\"source\": \"connector_remediation_escalation\"%%'",
+            (since_iso,),
+        )
+        row = cur.fetchone()
+    return int(row["c"]) if row else 0
 
 
 # --- Org agent settings (Phase D spec 02, D2/D3) ----------------------------

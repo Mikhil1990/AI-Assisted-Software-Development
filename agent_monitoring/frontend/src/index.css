@@ -1592,6 +1592,19 @@ pre.report {
   margin-top: 8px;
 }
 
+/* Unit R15 — the T1 Guide from the connector remediation pass. A plain block beneath the
+   validate report; never a <details>, so the explanation and the fix are not a click away
+   on the screen where onboarding is lost (ADR 0083 §6). */
+.cloud-remediation-guide {
+  margin-top: 10px;
+  padding: 10px 12px;
+  font-size: 13px;
+  border: 1px solid var(--border);
+  border-left: 2px solid var(--accent);
+  border-radius: 4px;
+  background: var(--surface);
+}
+
 /* Unit R14 — the guided connect experience. */
 
 /* Outcome-first: every step leads with what the grant does, in the customer's terms. */
@@ -1643,9 +1656,20 @@ pre.report {
   background: var(--surface-2);
 }
 
-/* The AWS single-region limitation, stated first-class on the card (VD11). */
-.cloud-region-note {
-  color: var(--text);
+/* unit R16 tasks/03 — the AWS region multi-select (ADR 0087 §2). Same closed-list shape
+   as the scope checkboxes; boxed like the pre-flight question because, like it, it is a
+   precondition the admin must answer before the grant can be verified. */
+.cloud-region-picker {
+  margin: 10px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+/* Per-region grouping of the validate check list once checks carry a region (ADR 0087 §3). */
+.cloud-region-checks {
+  margin-top: 4px;
 }
 
 /* unit R14 tasks/03 — the evidence panel and the always-visible over-privilege banner.

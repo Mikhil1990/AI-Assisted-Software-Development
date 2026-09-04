@@ -12,7 +12,7 @@ This is the topmost of the vision documents, and answers a different question fr
 | [objective.md](objective.md) | **What** the platform is made of — delivery layers, the ~20-agent catalog |
 | [spec-ontology.md](spec-ontology.md) | **How** intent is represented and negotiated — the arc42 document layer (**product brain** shape) |
 | [knowledge-placement.md](knowledge-placement.md) | **Where** those documents sit — process vs product vs repo, hosted vs git (2026-08-29; not built) |
-| [future-activities.md](future-activities.md) | **What still to pursue** — brain vs constitution (shared product file set + thinner repo constitution), feature-close updates (2026-09-04; not built) |
+| [future-activities.md](future-activities.md) | **What still to pursue** — brain vs constitution, what connecting a repo should leave behind, feature-close updates (2026-09-04; not built) |
 
 Sections marked **⟨thesis⟩** are the founding argument as stated. Sections marked **⟨analysis⟩** are
 consequences and risks drawn out from it — they are reasoning about the thesis, not part of it, and

@@ -112,9 +112,6 @@ def query_cloudwatch(
         raise ValueError("alert_ref (the CloudWatch Logs log group name) is required for a query")
 
     resolver = resolver or default_resolver()
-    region = resolver.resolve("aws-region", env_var="AGENT_AWS_REGION", tenant_env=tenant_env) or (
-        tenant_env.aws.region if tenant_env is not None and tenant_env.aws is not None else None
-    )
     # Federated first (R12). `None` -> the SecretResolver path below, unchanged.
     from agent_core.cloud_credentials import (
         missing_cloud_credential_message,
@@ -124,8 +121,33 @@ def query_cloudwatch(
     org_id = tenant_env.tenant_id if tenant_env is not None else None
     federated = resolve_cloud_credential("aws", org_id, "observability_read")
     if federated is not None:
+        # Region selection (unit R16, ADR 0087 §4) — this adapter is deliberately
+        # different from Track C's inventory/pipeline reads: a CloudWatch alarm fires in
+        # exactly one region, and ADR 0068 bounds an incident-enrichment query to one call
+        # per alert, so this never fans out across the grant's region list.
+        #
+        # Upstream shape actually consulted: `query_cloudwatch(alert_ref, ...)` — the
+        # frozen `query_observability` dispatch (`observability/base.py`) — carries only
+        # `alert_ref` (a bare CloudWatch Logs log-group-name string) and `tenant_env`; no
+        # inbound receiver exists yet to hand this a structured alert payload (A2 /
+        # phase-3/03 is not built — see spec phase-3/06 VD2 and CLAUDE.md §8). A real AWS
+        # CloudWatch alarm SNS notification's `AlarmArn`
+        # (e.g. "arn:aws:cloudwatch:eu-west-1:123456789012:alarm:my-alarm") does encode
+        # the firing region — thread that through here once A2 wires a payload object in.
+        # Until then, `alert_ref` has no region of its own, so fall back to the grant's
+        # first configured region rather than guessing further.
+        regions = [r for r in (federated.regions or ()) if r]
+        if not regions:
+            raise ValueError(
+                "No AWS region is configured for this grant. Configure at least one region "
+                "in Settings -> Connect cloud before it can validate or be read from."
+            )
+        region = regions[0]
         keys = dict(federated.credential)
     else:
+        region = resolver.resolve(
+            "aws-region", env_var="AGENT_AWS_REGION", tenant_env=tenant_env
+        ) or (tenant_env.aws.region if tenant_env is not None and tenant_env.aws is not None else None)
         keys = {
             "aws_access_key_id": resolver.resolve(
                 "aws-access-key-id", env_var="AGENT_AWS_ACCESS_KEY_ID", tenant_env=tenant_env
