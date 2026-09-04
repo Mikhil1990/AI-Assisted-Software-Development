@@ -15,6 +15,9 @@ The argument this document is the mechanism for — why specs rather than code b
 stakeholders manage — is [product-vision.md](product-vision.md). This document assumes it and gets
 concrete. **Where** those documents sit (hosted product brain vs git vs our process) is
 [knowledge-placement.md](knowledge-placement.md) — vision only, 2026-08-29, not built.
+This file is the shape of the **product brain**. The **product constitution** is a different
+object: a **set of files** every repo of that product uses, not a graph and not this arc42 model —
+[future-activities.md](future-activities.md) B2.
 
 The rest of this vision describes ~20 **agents**. This document describes the layer those agents sit
 inside: not code review or build automation as the product, but a **live architecture description per

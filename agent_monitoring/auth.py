@@ -195,6 +195,72 @@ def decode_cloud_template_token(config: AuthConfig, token: str) -> Optional[dict
     return claims
 
 
+# --- Cloud-grant delegation capability (unit R14, spec phase-b/32 tasks/02, ADR 0082 §3) --
+
+#: The enterprise hand-off ADR 0082 §3 describes is "measured in days" — cloud access sits
+#: with a separate infrastructure team, sometimes behind a change ticket. 14 days covers
+#: that cycle without a stale link lingering for weeks. The issuing admin can revoke or
+#: re-issue at any time regardless: revocation is a DB read on every request (the `jti`
+#: match below), never cached, so the token's own `exp` is only the outer bound.
+CLOUD_DELEGATION_TOKEN_TTL_SECONDS = 14 * 24 * 3600
+CLOUD_DELEGATION_TOKEN_PURPOSE = "cloud-grant-delegation"
+
+
+def new_delegation_jti() -> str:
+    """The id written to `org_cloud_grants.delegation_jti` and embedded in the token, so a
+    re-issue (new jti) or a revoke (cleared jti) kills the previous link at the row."""
+    return _secrets.token_urlsafe(16)
+
+
+def create_cloud_delegation_token(
+    config: AuthConfig, org_id: str, cloud: str, jti: str
+) -> str:
+    """A signed, single-purpose, expiring capability for exactly one `(org, cloud)` grant
+    (ADR 0082 §3) — the first capability in the product that is not an org session.
+
+    It authorizes a **closed, exhaustive** list: read this grant, read this grant's
+    template (including the ADR 0084 signed URL), submit this grant's paste-back values,
+    run this grant's validate. Nothing else — not the org, its members, repos, runs,
+    approvals or other grants; not a scope change; not grant deletion.
+
+    Signed with the deployment's session secret (HS256), exactly like the template token:
+    unguessable, tamper-evident, not a derivable path. It is **not an OIDC identity and
+    not a session** — [ADR 0032](../docs/decisions/0032-all-surfaces-authenticate-through-the-hosted-app.md)
+    keeps the hosted app the sole issuer; this narrows *reach*, not *issuance*. The `jti`
+    is matched against `org_cloud_grants.delegation_jti` on every request, so re-issuing
+    invalidates the previous link and a revocation takes effect within the same request
+    cycle. It carries **no audience**: that is the per-grant isolation control and must
+    never sit in a URL (spec Evaluation Criterion 9); the route re-reads it from the row.
+    """
+    now = datetime.now(timezone.utc)
+    payload = {
+        "purpose": CLOUD_DELEGATION_TOKEN_PURPOSE,
+        "org_id": org_id,
+        "cloud": cloud,
+        "jti": jti,
+        "iat": now,
+        "exp": now + timedelta(seconds=CLOUD_DELEGATION_TOKEN_TTL_SECONDS),
+    }
+    return jwt.encode(payload, config.session_secret, algorithm="HS256")
+
+
+def decode_cloud_delegation_token(config: AuthConfig, token: str) -> Optional[dict]:
+    """Claims of a structurally-valid, unexpired, correctly-purposed delegation token,
+    else `None` — covering a bad signature, a tampered payload, an expired `exp`, or a
+    token minted for another purpose.
+
+    **`None` here is not the whole check.** The caller still matches `jti` against the
+    grant row and checks the row's revoked / expiry state — that second half is what makes
+    a revocation immediate rather than bounded by the token's `exp`."""
+    try:
+        claims = jwt.decode(token, config.session_secret, algorithms=["HS256"])
+    except jwt.PyJWTError:
+        return None
+    if claims.get("purpose") != CLOUD_DELEGATION_TOKEN_PURPOSE:
+        return None
+    return claims
+
+
 # --- Bearer PAT (D9, ADR 0020) -----------------------------------------------
 
 def hash_api_token(plaintext: str) -> str:

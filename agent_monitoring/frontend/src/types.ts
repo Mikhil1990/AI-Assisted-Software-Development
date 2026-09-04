@@ -431,6 +431,29 @@ export interface Session {
 // API path, or before R14). Self-reported — the client never treats it as verified fact.
 export type CloudGrantPreflight = "yes" | "no" | "unknown";
 
+// The delegated-cloud-step wait state (unit R14, ADR 0082 §3). Derived from the grant row
+// on the server, so the issuing admin sees it identically from any device. `null` until a
+// link has been issued. Never carries the token or its `jti` — only who, when, opened-or-
+// not, expiry, and whether the link is still live.
+export interface CloudGrantDelegation {
+  recipient: string | null;
+  issued_by: string | null;
+  issued_at: string | null;
+  expires_at: string | null;
+  opened_at: string | null;
+  revoked_at: string | null;
+  active: boolean;
+}
+
+// POST .../cloud-grants/{cloud}/delegation response — the freshly-minted link plus the
+// wait state it produced. The link is copied and sent by the admin; it is never mailed.
+export interface CloudGrantDelegationIssued {
+  cloud: string;
+  link: string;
+  expires_in_seconds: number;
+  delegation: CloudGrantDelegation | null;
+}
+
 export interface CloudGrant {
   cloud: string;
   audience: string | null;
@@ -455,9 +478,18 @@ export interface CloudGrant {
   warnings: string[];
   write_capable_roles: string[];
   validation_failure_class: string | null;
+  // unit R14 tasks/03, ADR 0081 §5: `true` only when `validation_failure_class` is
+  // `permission_denied` — the server-side `is_evidence_of_least_privilege`, exposed so the
+  // evidence panel never re-derives "is this denial proof of a boundary?" in the client.
+  // A `service_disabled` denial is `false` here (it is byte-identical on an over-privileged
+  // account and proves nothing).
+  validation_denial_is_evidence: boolean;
   validation_raw_error: string | null;
   validated_by: string | null;
   last_check_attempted_at: string | null;
+  // unit R14, ADR 0082 §3 — the delegated-cloud-step wait state, or null if no link was
+  // ever issued for this grant. Row-derived server-side; never carries the token.
+  delegation: CloudGrantDelegation | null;
 }
 
 // The artifact the admin runs in their OWN console. Three shapes, one per cloud — they do
@@ -515,6 +547,12 @@ export interface CloudGrantCheck {
   // taxonomy shipped — hence optional.
   failure_class?: string | null;
   remediation?: string | null;
+  // unit R14 tasks/03, ADR 0081 §5: server-derived — `true` only for a FAILING check whose
+  // class is `permission_denied`. The evidence panel renders such a denial as a verified
+  // boundary; every other denial (a `service_disabled`, an unclassified one) is `false`
+  // here and is shown as inconclusive, in those words. Absent on evidence stored before
+  // this shipped — treated as `false`.
+  denial_is_evidence?: boolean;
 }
 
 export interface CloudGrantValidation {

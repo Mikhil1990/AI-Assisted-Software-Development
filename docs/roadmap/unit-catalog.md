@@ -51,7 +51,7 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **R11** | [phase-b/28](../constitution/specs/phase-b/28-hosted-webhook-hitl-gate/spec-plan.md) | ✅ Built |
 | **R12** | [phase-b/30](../constitution/specs/phase-b/30-customer-granted-cloud-access/spec-plan.md) | ✅ Built |
 | **R13** | [phase-b/31](../constitution/specs/phase-b/31-connector-validation-evidence-and-failure-taxonomy/spec-plan.md) | ✅ Built |
-| **R14** | [phase-b/32](../constitution/specs/phase-b/32-guided-connect-experience/spec-plan.md) | 🟡 Partial |
+| **R14** | [phase-b/32](../constitution/specs/phase-b/32-guided-connect-experience/spec-plan.md) | ✅ Built |
 | **R15** | [phase-b/33](../constitution/specs/phase-b/33-connector-remediation-pass/spec-plan.md) | 🟡 Decisions closed |
 | **S1** | [phase-b/10](../constitution/specs/phase-b/10-governance-and-rbac/spec-plan.md) | ✅ Built |
 | **S2** | [phase-b/14](../constitution/specs/phase-b/14-per-person-approval-queue/spec-plan.md) | ✅ Built |
@@ -69,9 +69,8 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | Unit | What is left | Kind of session | Stream |
 |---|---|---|---|
 | **R1** | `tasks/03` only — live deploy against real cloud credentials + a signed-webhook `200` check. `tasks/01`–`02` done (pytest 161). | Mode B, needs cloud creds | `deployment` |
-| **R14** | The guided connect experience. `tasks/01` (pre-flight readiness, the plain-language flow, the always-present artifact reveal, the panel extracted from `Settings.tsx`) **built 2026-09-04, uncommitted → committed**; pytest 512→512. `tasks/02` (the signed delegation link — the unit's only new security surface) and `tasks/03` (the evidence panel) are the two steps left. Mode A closed 2026-09-03 ([ADR 0082](../decisions/0082-the-connect-flow-is-a-durable-delegable-server-side-record.md), VD1–VD11); spec [phase-b/32](../constitution/specs/phase-b/32-guided-connect-experience/spec-plan.md). **R13 built — unblocked.** This is the unit that decides whether a customer who is not the author can connect a cloud unaided — it materially gates X1. | Mode B ×2 | `deployment` |
-| **R15** | The connector remediation pass — a bounded, input-gated hosted LLM pass that guides, re-renders our artifact, and escalates to an sre_ops `pr_review` gate when a cloud provider changed something. **Never writes to a customer's cloud.** Mode A closed 2026-09-03 ([ADR 0083](../decisions/0083-connector-remediation-is-a-bounded-hosted-llm-pass-that-never-writes-to-a-customer-cloud.md), VD1–VD11); spec [phase-b/33](../constitution/specs/phase-b/33-connector-remediation-pass/spec-plan.md), three task files. **Blocked on R13 and R14.** First LLM call reachable from the hosted platform. | Mode B ×3 | `deployment` |
-| **R16** | AWS multi-region reads — a region **list** on the AWS grant, the validator probing each region with per-region results, and the Track C / `cloud_credentials.py` read fan-out across all of them. Opened 2026-09-04 from R14 `tasks/01` ([phase-b/32](../constitution/specs/phase-b/32-guided-connect-experience/spec-plan.md) VD11): a single-value region field would look configured and still be wrong for a multi-region enterprise, so R14 states the limitation and R16 is the real fix. **Needs its own Mode A** — no spec. Not a blocker for X1 or R14 `tasks/02`–`03`. | Mode A → Mode B | `deployment` |
+| **R15** | The connector remediation pass — a bounded, input-gated hosted LLM pass that guides, re-renders our artifact, and escalates to an sre_ops `pr_review` gate when a cloud provider changed something. **Never writes to a customer's cloud.** Mode A closed 2026-09-03 ([ADR 0083](../decisions/0083-connector-remediation-is-a-bounded-hosted-llm-pass-that-never-writes-to-a-customer-cloud.md), VD1–VD11); spec [phase-b/33](../constitution/specs/phase-b/33-connector-remediation-pass/spec-plan.md), three task files. **R13 and R14 both built — unblocked; the front of the chain.** First LLM call reachable from the hosted platform. | Mode B ×3 | `deployment` |
+| **R16** | AWS multi-region reads — a region **list** on the AWS grant, the validator probing each region with per-region results, and the Track C / `cloud_credentials.py` read fan-out across all of them. Opened 2026-09-04 from R14 `tasks/01` ([phase-b/32](../constitution/specs/phase-b/32-guided-connect-experience/spec-plan.md) VD11): a single-value region field would look configured and still be wrong for a multi-region enterprise, so R14 states the limitation and R16 is the real fix. **Needs its own Mode A** — no spec. Not a blocker for X1. | Mode A → Mode B | `deployment` |
 | **A4** | Wire the existing eval harness into CI so a regressed prompt fails the build. | Mode A → Mode B | `agent-context` |
 | **X1** | First external org connected & running (guided onboarding, not code). The "wedge proven" milestone. **Unblocked 2026-09-01** — X3 (its hard dependency) is built. | onboarding | `stakeholder-sync` |
 | **X2** | One live end-to-end run — real repo + real model → a PR, recorded with its run id. Closes the live-run rows in `phase-0/01`, `phase-0/06`, `phase-1/03`, `phase-2/01`, `phase-2/02`. | live run | `deployment` |
@@ -82,33 +81,25 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **R5** | Composite-Action CI-workflow provisioning — a correct, pinned `change-impact.yml` into a customer repo. **Start when the composite Action is actually offered to an org.** | — | `deployment` |
 
 **In flight (🟡 Partial):** **R1** — `tasks/01`–`02` done; `tasks/03` (live cloud deploy) is the
-last step. **R14** — `tasks/01` built 2026-09-04; `tasks/02` (delegation link) then `tasks/03`
-(evidence panel) remain.
+last step.
 
 **The connector-experience chain (R13 → R14 → R15)** is the largest block of scheduled work. It
 exists because R12 proved the *mechanism* — three live credential-free grants — and building it
 produced a ranked list of what the *experience* still lacks
 ([the playbook](../help/connector-experience-playbook.md) §6). **R13 is built and committed** (all
-three task files, 2026-09-04). **R14 `tasks/01` is built and committed.** The front of the chain is
-now **R14 `tasks/02`** — the signed delegation link.
+three task files, 2026-09-04). **R14 is built** (all three task files, 2026-09-04 — `tasks/03`
+uncommitted at time of writing). The front of the chain is now **R15 `tasks/01`** — the bounded
+remediation pass.
 
 Everything else is either built (one row in the generated table above, no prose here) or
 customer-gated (A1, A2, A3, A5, R5 — the table above).
 
-### Session prompts — the rest of the connector-experience chain (R14 `tasks/02`–`03`, R15)
+### Session prompts — the rest of the connector-experience chain (R15)
 
-**Built and committed 2026-09-04:** R13 `tasks/01`–`03` (unit R13 complete), R14 `tasks/01`. Their
-prompts are retired — do not re-run them. Five task files close out R14 → R15. Each prompt below
-assumes the ones before it in the chain are done and verified — start at whichever one the
-implementation log says is next (currently **R14 `tasks/02`**).
-
-```
-Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session, stream `deployment`, for unit R14 — spec phase-b/32, tasks/02 (the delegated cloud step). Requires tasks/01 done. Read ADR 0082 §3 in full, ADR 0032, and Review Notes 3/7/8. This is the unit's only new security surface and the first capability in the product that is not an org session: an admin-only route mints a signed, single-purpose, expiring token for one `(org, cloud)` grant, whose capability list — read this grant, read its template, submit paste-back, run validate — is closed and exhaustive; if the implementation seems to need one more permission, stop and raise it rather than widening the list. Enforce server-side on every route the capability could reach, never by hiding client controls. Attribute paste-back/validate performed under a capability to the capability itself, not the issuing admin. Show the wait state on the grant row (sent to whom, issued when, opened or not, expiry) and support immediate revocation with no cached allow. The refusal matrix — every route outside the closed four returns 401/403, checked exhaustively, not by sampling — is the task. Verify every Evaluation Criterion with real output. Close the loop: append the implementation-log entry, reconcile map/05-surface-map.md and map/02-module-graph.md, update onboarding.md with the delegated path, and state in the log whether a second person walked the delegated flow end-to-end in a browser (the criteria alone don't prove that). Do not commit without being asked (K8).
-```
-
-```
-Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session, stream `deployment`, for unit R14 — spec phase-b/32, tasks/03 (the evidence panel + audit trail) — the last task in R14. Requires tasks/01 done and R13 tasks/02 done (calls `is_evidence_of_least_privilege`; do not re-implement that judgment). Read ADR 0081 §5, ADR 0082 §5, Review Notes 5/10/12, and the playbook §5 in full plus §6 item 5. This is the screen where a false security claim would be made: render a negative-control read as evidence only when R13's class is `permission_denied`; render `service_disabled` (and any other inconclusive class) as inconclusive, in those words, never hidden and never counted as proof — the live GCP run's `SERVICE_DISABLED` on Error Reporting, byte-identical on an over-privileged account, is the case that motivates this. Use three-state checks iterated from the checks array — never assume the four fixed check names, they differ per cloud — with the over-privilege warning always visible beside the badge, never collapsed, for AWS/GCP prose warnings as well as Azure's `write_capable_roles`. Link each cloud's own audit trail (CloudTrail / Cloud Audit Logs / Activity Log) rather than restating onboarding.md §5. Date the evidence; no refresh-on-view, no background re-check (ADR 0068). Verify every Evaluation Criterion, especially the SERVICE_DISABLED-vs-PERMISSION_DENIED render and the not-collapsible assertion. Close the loop: append the implementation-log entry, flip phase-b/32's Status line to `built`, reconcile onboarding.md and the playbook §6 item 5/§9. Do not commit without being asked (K8).
-```
+**Built and committed 2026-09-04:** R13 `tasks/01`–`03` (unit R13 complete), R14 `tasks/01`–`03`
+(unit R14 complete). Their prompts are retired — do not re-run them. Three task files close out R15.
+Each prompt below assumes the ones before it are done and verified — start at whichever one the
+implementation log says is next (currently **R15 `tasks/01`**).
 
 ```
 Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session, stream `deployment`, for unit R15 — spec phase-b/33, tasks/01 (the bounded pass, the knowledge base, T1 Guide) — the start of R15. Requires R13 built; R14 tasks/01 should be built too since the named-steps surface renders inside its flow. Read ADR 0083 §1/§2/§3/§6/§7, Review Notes 1/2/5/6/9/10, and all three `docs/help/*field*.md` records — they seed the knowledge base. This is the first LLM call reachable from the hosted platform: implementation lives in `agent_core/` behind the `LLMClient` protocol, never a concrete client, and `agent_monitoring/` stays LLM-free — grep it to prove that. Inputs are the closed enumerated set of ADR 0083 §2 only; the pass holds no database handle, no cloud credential, no tool loop, no ability to call the customer's cloud. The model may output an explanation and a command, never a class — even when stubbed to return a different one than R13 produced, the returned class must still be R13's — never a security assertion, never a rendered artifact; enforce this in the type, not the prompt. Fail open: model unreachable, timed out, or off-contract still returns R13's class plus the KB remediation, never a blocked connect. Settle the telemetry question (Review Note 10) before starting — emitting nothing regresses unit P6. No external lookup in this task (`tasks/02` owns egress) — grep for that too. Verify every Evaluation Criterion with real output. Close the loop: append the implementation-log entry, reconcile map/02-module-graph.md and map/03-runtime-flows.md. Do not commit without being asked (K8).
@@ -141,9 +132,9 @@ Refer to CLAUDE.md and unit-catalog.md. Mode A decision session, stream `deploym
 ## The open chains
 
 **One chain is open: R13 → R14 → R15**, the connector experience. **R13 is built and committed**
-(2026-09-04); **R14 `tasks/01` is built and committed**. The front of the chain is now **R14
-`tasks/02`** (the delegation link), then `tasks/03` (evidence panel), then R15's three task files.
-R15 needs R13's `is_evidence_of_least_privilege` predicate and R14's rendered flow. The ordering was
+(2026-09-04); **R14 is built** (all three task files, 2026-09-04). The front of the chain is now
+**R15's three task files**. R15 needs R13's `is_evidence_of_least_privilege` predicate and R14's
+rendered flow. The ordering was
 not preference — R14 without R13 would have re-derived failure classification in the browser and
 could have rendered a `SERVICE_DISABLED` denial as a security claim
 ([ADR 0081](../decisions/0081-connector-validation-evidence-is-durable-and-failures-are-classified.md) §5).
@@ -265,7 +256,7 @@ and persisted evidence makes a nightly "keep it fresh" sweep look reasonable in 
 poller [ADR 0068](../decisions/0068-observability-is-a-connector-family-push-triggered-and-pull-enriched.md)
 forbids.
 
-### R14 — The guided connect experience · `deployment` — **`tasks/01` built & committed 2026-09-04; `tasks/02`–`03` remain**
+### R14 — The guided connect experience · `deployment` — **✅ BUILT 2026-09-04 (all three task files)**
 
 R12's panel assumes one person: an org admin who is *also* a cloud admin, who finishes in one
 sitting, and who reads security prose fluently. That person exists and is not the median customer. A
@@ -281,13 +272,20 @@ cloud step is delegable by a **signed, single-purpose, expiring link to someone 
 plain language is the default and the exact artifact is always one click away; the evidence panel
 renders only R13-classified evidence. VD1–VD11. Spec
 [phase-b/32](../constitution/specs/phase-b/32-guided-connect-experience/spec-plan.md), three task
-files. **`tasks/01` built & committed 2026-09-04** — the panel extracted from `Settings.tsx`
+files, all built 2026-09-04. **`tasks/01`** — the panel extracted from `Settings.tsx`
 (2,109→1,252 lines) into `components/ConnectCloud.tsx`, the pre-flight question with *I don't know*
-first-class (migration `0034`, `preflight_can_create_identity` on both backends), the always-present
-artifact reveal, outcome-first per-cloud copy, GCP one-paste-box parse + cross-check (VD10), the AWS
-region limitation as copy (VD11); pytest 512→512. `tasks/02` (delegation link) then `tasks/03`
-(evidence panel) remain. **Inherits** `phase-b/30`. **This unit materially gates X1** — it decides
-whether a customer who is not the author can connect a cloud unaided.
+first-class (migration `0034`), the always-present artifact reveal, outcome-first per-cloud copy, GCP
+one-paste-box parse + cross-check (VD10), the AWS region limitation as copy (VD11). **`tasks/02`** —
+the signed single-purpose delegation capability (`auth.py`, migration `0035`,
+`_authorize_cloud_grant_action`, `DelegatedConnect`). **`tasks/03`** — the evidence panel:
+`OverPrivilegeBanner` beside the badge (keyed on the stored `over_privileged` class),
+`EvidencePanel` for `active` grants — not-requested scopes, refused reads shown as a verified
+boundary only when `denial_is_evidence` (`permission_denied` only; `service_disabled` →
+*inconclusive*), per-cloud audit-trail links, GCP script-output note, no probe on view (ADR 0068).
+pytest 512→512 throughout. **Inherits** `phase-b/30`. **This unit materially gates X1** — it decides
+whether a customer who is not the author can connect a cloud unaided. **Still owed:** a first real
+browser walkthrough of all three surfaces (no frontend test runner); a stored negative-control probe
+(validate a read outside the granted set) is a small R13 follow-up, playbook §6 item 5.
 
 **Done.** A cloud admin with no platform account completes a grant from a link that can reach nothing
 else; the panel shows what the grant *cannot* read, with a `service_disabled` denial marked
@@ -304,7 +302,7 @@ VD11 (2026-09-04): `tasks/01` **states the AWS region limitation** as copy — n
 `aws_region` write. Proper multi-region AWS reads (a region list, validator fan-out, per-region
 results) are **unit R16**, which needs its own Mode A.
 
-### R15 — The connector remediation pass · `deployment` — **Mode A closed, blocked on R13 + R14**
+### R15 — The connector remediation pass · `deployment` — **Mode A closed; R13 + R14 built — unblocked, the front of the chain**
 
 Connector failures are mostly known and mostly small — an API not enabled, an IAM plane that has not
 converged, a script that half-ran, a name that already exists — and the customer experiences every
@@ -357,7 +355,7 @@ every result row tagged by region. Bounded, never a poller (ADR 0068). Read-only
 **Done.** An AWS grant configured with `["eu-west-1","us-east-1"]` validates each region separately,
 and an inventory read returns resources from both, each row naming its region — verified by a route
 test with a stubbed multi-region client factory. **Inherits** `phase-b/30` / `phase-b/32`. Not a
-blocker for X1 or the rest of R14. **Needs Mode A first** — the prompt is above.
+blocker for X1. **Needs Mode A first** — the prompt is above.
 
 ### Customer-driven and on-hold
 
@@ -395,10 +393,11 @@ history and need no entry here.** Specs are never renumbered.
 | Webhook-receiver deploy packaging is manual end-to-end | **R1** `tasks/03` (live deploy) |
 | No live end-to-end run against a real repo + model | **X2** |
 | No automatic eval gate | **A4** |
-| A validate's warnings vanish on reload — an over-privileged grant looks healthy one refresh later | **R13** |
-| Our own failures persist `invalid` onto a customer's correct grant | **R13** |
+| A validate's warnings vanish on reload — an over-privileged grant looks healthy one refresh later | **R13** ✅ built 2026-09-04 |
+| Our own failures persist `invalid` onto a customer's correct grant | **R13** ✅ built 2026-09-04 |
 | AWS reads only ever hit one region; a customer outside `us-east-1` gets silently-empty reads | **R16** (Mode A not started) |
-| A customer who cannot create an IAM role has no path through the connect flow | **R14** |
+| A customer who cannot create an IAM role has no path through the connect flow | **R14** ✅ built 2026-09-04 (delegation link + pre-flight routing) |
+| A connected customer has no in-product proof of what the grant *cannot* read | **R14** ✅ built 2026-09-04 (evidence panel, `tasks/03`) |
 | A cloud provider changing an API or an error string is noticed only by a support conversation | **R15** |
 | The reactive arc has no live production input — Incident Learning reads only local `incidents/*.md` | **A6** (the substrate) is built; the inbound route **A2** stays customer-driven |
 | Agents can't reason about an org's live cloud beyond what R6–R10 cover | (R6–R10 built; extension is customer-driven) |

@@ -492,6 +492,25 @@ Settings → Connect cloud   (components/ConnectCloud.tsx::ConnectCloudSection �
          → the whole outcome is DURABLE (unit R13 tasks/01): the panel renders the stored grant,
            so the warning above survives a page reload. A platform-side failure is `check_failed`
            (not in the taxonomy) and never clears prior evidence.
+3a. step "connected" — the EVIDENCE PANEL (unit R14 tasks/03, ADR 0082 §5). Renders from the stored
+                    grant only — NO probe runs on view (ADR 0068), evidence is shown with its
+                    gathered-at date.
+                    → OverPrivilegeBanner sits beside the badge, a plain <div> (never collapsible),
+                      on every load until the grant is narrowed — keyed on the STORED
+                      `over_privileged` class so an AWS ReadOnlyAccess / GCP roles/viewer signal
+                      (prose in `warnings`, no `write_capable_roles`) is not missed (Criterion 6).
+                    → "what this connection cannot do": scopes NOT granted → not readable (derived
+                      from the grant's closed scope set); a read the cloud EVALUATED AND REFUSED →
+                      "verified boundary" ONLY when `denial_is_evidence` (api.py derives it +
+                      per-check `denial_is_evidence` from `connector_failures.is_evidence_of_least_privilege`,
+                      permission_denied only). A `service_disabled` denial → "inconclusive", in
+                      those words — identical on an over-privileged account, proves nothing.
+                    → the pinning/least-privilege checks state the inversion inline: `checked: true`
+                      there means the role is over-privileged.
+                    → each cloud links its OWN audit trail (CloudTrail / Cloud Audit Logs / Activity
+                      Log); the AWS text names the assumed-role identity shape carrying the
+                      external_id prefix. GCP: a note that the connect script already printed the
+                      least-privilege proof.
 4. disconnect     — DELETE .../cloud-grants/{cloud} removes OUR RECORD AND REVOKES NOTHING (VD7).
                     The confirm dialog names the customer-side action per cloud BEFORE it fires —
                     delete the IAM role + OIDC provider / the WIF pool + service account / the
@@ -501,6 +520,40 @@ Settings → Connect cloud   (components/ConnectCloud.tsx::ConnectCloudSection �
    the tab mid-handshake (the normal case: deploying a stack takes minutes and often a different
    person) returns to where they were — and re-entry NEVER re-mints an audience, which would
    invalidate the stack they already deployed ──
+```
+
+### R13a′ — Delegate the cloud step (unit R14 `tasks/02`, ADR 0082 §3)
+
+```
+When the org admin cannot create the identity themselves (pre-flight "no"/"I don't know"), or
+cloud access sits with a separate team on a change-ticket schedule:
+
+1. Admin, on the CloudGrantCard → DelegationPanel: types who will finish it (name/email, shown
+   back as the wait state — NOT mailed) →
+     POST /api/orgs/{id}/cloud-grants/{cloud}/delegation   (admin only + CSRF; 409 if already active)
+   → mints a signed single-purpose JWT (auth.create_cloud_delegation_token: HS256/session_secret,
+     purpose "cloud-grant-delegation", {org_id, cloud, jti}, 14-day exp) + writes migration-0035
+     columns via db.set_org_cloud_grant_delegation (fresh jti; audience/external_id UNTOUCHED, VD2)
+   → returns a copy-me link  {base}/app/?delegation_token=…&org=…&cloud=…   shown ONCE.
+2. The admin copies it and sends it however they already talk to that person.
+3. Recipient opens the link (NO account). App.tsx sees delegation_token in the URL and renders
+   ConnectCloud.tsx::DelegatedConnect INSTEAD of the authed shell, BEFORE fetchMe — so no sign-in
+   screen (Step 5: no login funnel). First GET .../cloud-grants/{cloud} under the capability stamps
+   delegation_opened_at → the admin's wait state flips "sent" → "opened".
+4. The recipient sees the SAME CloudGrantCard flow (minus scope choice / pre-flight / disconnect /
+   the delegation panel itself), runs the artifact in THEIR console, PATCHes the paste-back, and
+   POSTs validate — every call carrying the capability as a bearer token.
+   → api.py::_authorize_cloud_grant_action enforces server-side: the token reaches EXACTLY the
+     single-grant read, …/template, paste-back PATCH (a body with feature_scopes or
+     preflight_can_create_identity → 403), and …/validate, for its own (org, cloud) only. The jti is
+     re-checked against the row every request, so a revoke or re-issue lands in the same cycle — no
+     cached allow. Any other route → 401 (the JWT is not a PAT hash). Paste-back / validate done
+     this way store updated_by / validated_by = "delegation:<jti>" — attributed to the link.
+5. Admin can DELETE .../cloud-grants/{cloud}/delegation any time → immediate; clears the jti.
+   An expired / revoked / tampered link shows DelegatedConnect's self-explaining dead end — no org
+   data, no member data, no login prompt.
+── re-issuing a link mints a new jti (killing the previous link) and NEVER re-mints the grant's
+   audience, so a stack the recipient already deployed keeps working ──
 ```
 
 ### R13b — Resolve (every run that reads a customer's cloud)

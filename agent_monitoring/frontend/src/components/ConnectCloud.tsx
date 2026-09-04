@@ -1,21 +1,27 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { AlertTriangle, CheckCircle2, CircleDashed } from "lucide-react";
 import {
+  ApiError,
   createCloudGrant,
   deleteCloudGrant,
+  fetchCloudGrant,
   fetchCloudGrants,
   fetchCloudGrantTemplate,
   fetchRuntimeConfig,
+  issueCloudDelegation,
+  revokeCloudDelegation,
   updateCloudGrant,
   validateCloudGrant,
 } from "../api";
 import ConfirmDialog from "./ConfirmDialog";
 import ErrorState from "./ErrorState";
 import Loading from "./Loading";
+import { BrandMark } from "./ui";
 import { relativeTime } from "../format";
 import { useIdentity } from "../identity";
 import type {
   CloudGrant,
+  CloudGrantDelegationIssued,
   CloudGrantPreflight,
   CloudGrantTemplate,
   RuntimeConfig,
@@ -220,6 +226,68 @@ const AZURE_ISOLATION_COPY =
   "authorization of our application, and the role assignments you made — all of which " +
   "you control and can revoke without us.";
 
+// ===================== unit R14 tasks/03 — the evidence panel copy =====================
+// ADR 0082 §5 + ADR 0081 §5. Once a grant is connected this is the product's strongest and
+// most differentiating artifact: it shows what the grant *cannot* do, from stored,
+// classified evidence only (no probe runs on view — spec Criteria 9/10), and it points the
+// customer at their OWN cloud's audit trail so they can verify us without trusting our
+// copy. The one rule that governs every line: a denial is evidence of a boundary ONLY when
+// R13 classified it `permission_denied` — read from `grant.validation_denial_is_evidence`
+// and `check.denial_is_evidence`, both computed server-side by
+// `connector_failures.is_evidence_of_least_privilege`, never re-derived here and never
+// pattern-matched off a provider message. A `service_disabled` denial is byte-identical on
+// an over-privileged account (on the live GCP run, Error Reporting returned
+// `403 SERVICE_DISABLED` on both a correct and an over-privileged identity), so it is shown
+// as INCONCLUSIVE, in those words — never hidden, never counted as proof (Review Note 10).
+
+// Each cloud's own audit surface. We link the customer to THEIR console, not to our docs:
+// a customer who can see our calls in their own logs does not have to trust our copy
+// (playbook §3, ADR 0082 §5). The full queries and expected event names live in the
+// customer-facing onboarding guide §5 — referenced, not restated here.
+const CLOUD_AUDIT_TRAIL: Record<
+  string,
+  { name: string; url: string; how: string }
+> = {
+  aws: {
+    name: "AWS CloudTrail",
+    url: "https://console.aws.amazon.com/cloudtrailv2/home#/events",
+    how:
+      "Every call this platform makes assumes a role whose name AND STS session name both " +
+      "carry this grant's own external id, so CloudTrail attributes each call to a " +
+      "specific grant with no cooperation from us. Filter the event history on the " +
+      "assumed-role identity below.",
+  },
+  gcp: {
+    name: "Cloud Audit Logs",
+    url: "https://console.cloud.google.com/logs/query",
+    how:
+      "Filter Logs Explorer on the impersonated service account (principalEmail): every " +
+      "read this platform performs is logged against it, and nothing else can act as it.",
+  },
+  azure: {
+    name: "the Activity Log",
+    url: "https://portal.azure.com/#view/Microsoft_Azure_ActivityLog/ActivityLogBlade",
+    how:
+      "Filter the Activity Log by Caller = the VyomGrid enterprise application you " +
+      "consented: every operation is logged against it and matches a read-only action.",
+  },
+};
+
+const CLOUD_AUDIT_GUIDE_COPY =
+  "The full queries, and the exact list of calls to expect, are in the Security & SecOps " +
+  "Verification Guide — section 5 of the onboarding guide.";
+
+// Step 6 / playbook §5 last paragraph: the GCP connect script's OWN printed output is
+// least-privilege evidence, available at connect time before any validate runs — we do not
+// store it, we tell the customer what they already have in their terminal.
+const GCP_SCRIPT_OUTPUT_EVIDENCE_COPY =
+  "The script you ran in your own project printed two things worth keeping: the project " +
+  "IAM policy, showing this service account holds exactly one role per scope you granted " +
+  "and nothing else; and the service-account IAM policy, showing a single " +
+  "principal://…/subject/org:<your-org-id> member with no principalSet — one subject, not " +
+  "the whole identity pool. That is proof of least privilege you captured yourself, before " +
+  "this platform validated anything.";
+
 const AWS_ROLE_ARN_RE = /^arn:aws:iam::\d{12}:role\/.+$/;
 const GCP_PROVIDER_RE =
   /^projects\/\d+\/locations\/global\/workloadIdentityPools\/[^/]+\/providers\/[^/]+$/;
@@ -276,6 +344,16 @@ function gcpPasteMismatch(provider: string, email: string): string | null {
     );
   }
   return null;
+}
+
+// The pinning and least-privilege checks — `trust_policy_bound_to_this_grant` (AWS),
+// `provider_bound_to_this_grant` (GCP), `scoped_to_resource_group` (Azure), `least_privilege`
+// (all) — are the ones whose meaning inverts: they need an IAM read the closed role list
+// deliberately does not grant, so `checked: true` on them means the role carries MORE than
+// the artifact does (spec Step 3). Matched by shape, not by an assumed set of names, because
+// names are not stable across clouds (Review Note 12 / playbook §3).
+function isPinningOrLeastPrivilegeCheck(name: string): boolean {
+  return /bound|privilege|scoped/i.test(name);
 }
 
 function guidProblem(value: string, what: string): string | null {
@@ -426,23 +504,26 @@ function PreflightQuestion({
 
 // The validate report — rendered from the STORED grant (unit R13, ADR 0081 §1), never
 // from a validate response held in component state: that is what makes the warning below
-// survive a page reload (spec Evaluation Criterion 9). Three states per check, and every
-// warning — the Azure-only structured `write_capable_roles` AND the AWS/GCP prose in
-// `warnings` alike (Review Note 2) — hoisted beside the badge, never into a collapsed
-// section (Review Note 1).
+// survive a page reload (spec Evaluation Criterion 9). Three states per check.
+//
+// The over-privilege warning does NOT live here — it is `OverPrivilegeBanner`, rendered
+// beside the badge on every load whether or not this report is on screen (ADR 0081 §1:
+// "beside the green badge … until the customer narrows the grant"). This component keeps
+// the failure-class message, the propagation hold, and the dated three-state check list.
 function ValidationReport({ grant, attempts }: { grant: CloudGrant; attempts: number }) {
-  // Azure field report §6.6: VD5(d) means a grant carrying Contributor comes back ACTIVE
-  // — the happy path — with the warning riding alongside it. A green "Connected ✓" with
-  // this filed into a collapsed section buries the one message that matters most, on the
-  // one grant where ADR 0057's read-and-propose guarantee is actually void. The validator
-  // repeats these roles in their own field so the UI never has to parse prose for them.
-  const writeCapable = grant.write_capable_roles ?? [];
-  const otherWarnings = (grant.warnings ?? []).filter((w) => !w.startsWith("WRITE ACCESS GRANTED"));
+  const overPrivileged =
+    grant.validation_failure_class === "over_privileged" ||
+    (grant.write_capable_roles ?? []).length > 0;
+  // Warnings that are NOT the over-privilege signal (a trust policy that is not pinned, for
+  // instance) still belong here — the over-privilege ones are on the badge-adjacent banner.
+  const otherWarnings = overPrivileged
+    ? []
+    : (grant.warnings ?? []).filter((w) => !w.startsWith("WRITE ACCESS GRANTED"));
   const checkFailed = grant.status === "check_failed";
   const failed = grant.status !== "active" && !checkFailed;
   // Key the failure message on the deterministic class the backend stored (unit R13
-  // tasks/02, ADR 0081 §3), never on `last_error` prose. `over_privileged` is already
-  // handled by the write-capable / warnings banners above, so it is excluded here.
+  // tasks/02, ADR 0081 §3), never on `last_error` prose. `over_privileged` is handled by
+  // `OverPrivilegeBanner`, so it is excluded here.
   const failureClass = grant.validation_failure_class;
   const classCopy =
     failureClass && failureClass !== "over_privileged"
@@ -472,19 +553,10 @@ function ValidationReport({ grant, attempts }: { grant: CloudGrant; attempts: nu
           "Re-check now" to retry — the checks below are from the last time we could tell.
         </div>
       )}
-      {(writeCapable.length > 0 || otherWarnings.length > 0) && (
+      {otherWarnings.length > 0 && (
         <div className="urgency-banner">
-          {writeCapable.length > 0 && (
-            <p style={{ margin: 0 }}>
-              <strong>Write access granted — {writeCapable.join(", ")}.</strong> This
-              platform only ever reads and proposes; it never applies a change to your
-              cloud. A write-capable role grants far more than we will ever use, and
-              removing it costs you nothing. The connection is active because your own IAM
-              is the authority on what you choose to grant.
-            </p>
-          )}
           {otherWarnings.map((w) => (
-            <p key={w} style={{ margin: writeCapable.length > 0 ? "8px 0 0" : 0 }}>
+            <p key={w} style={{ margin: 0 }}>
               {w}
             </p>
           ))}
@@ -569,6 +641,15 @@ function ValidationReport({ grant, attempts }: { grant: CloudGrant; attempts: nu
                   {CLOUD_UNVERIFIABLE_COPY}
                 </div>
               )}
+              {/* Step 3: the inversion, stated where the customer reads it. */}
+              {c.checked && isPinningOrLeastPrivilegeCheck(c.check) && (
+                <div className="hint" style={{ margin: "2px 0 0 20px" }}>
+                  This platform was able to read your access configuration to run this
+                  check — which means the role grants more than the generated
+                  least-privilege artifact needs. On a correctly scoped grant this check
+                  reads "could not verify", and that is the expected result.
+                </div>
+              )}
               {state === "failed" && c.remediation && !provisional && (
                 <pre
                   className="cloud-remediation"
@@ -585,22 +666,386 @@ function ValidationReport({ grant, attempts }: { grant: CloudGrant; attempts: nu
   );
 }
 
+// unit R14 tasks/03 — the over-privilege warning, beside the badge, on every load, until
+// the customer narrows the grant (ADR 0081 §1, spec Step 4 / Criteria 6, 7). It is keyed
+// on the STORED top-level class `over_privileged`, which the validator sets for BOTH the
+// Azure structured `write_capable_roles` signal AND the AWS/GCP prose-only signal
+// (playbook §3) — so it does NOT silently vanish for an AWS role carrying `ReadOnlyAccess`
+// or a GCP service account carrying `roles/viewer`, which is the Azure-only-field trap
+// (Criterion 6). It is a plain <div> — never a <details>, never inside one (Criterion 7):
+// the one grant where ADR 0057's read-and-propose guarantee is actually void is the one
+// grant that must say so where nobody can collapse it.
+function OverPrivilegeBanner({ grant }: { grant: CloudGrant }) {
+  const writeCapable = grant.write_capable_roles ?? [];
+  const overPrivileged =
+    grant.validation_failure_class === "over_privileged" || writeCapable.length > 0;
+  if (!overPrivileged) return null;
+  const warnings = grant.warnings ?? [];
+  return (
+    <div className="urgency-banner cloud-overprivilege">
+      <p style={{ margin: 0 }}>
+        <strong>
+          This grant carries more access than this platform asks for
+          {writeCapable.length > 0 ? ` — ${writeCapable.join(", ")}` : ""}.
+        </strong>{" "}
+        The connection is active because your own access control is the authority on what
+        you grant. This platform only ever reads and proposes — it never applies a change to
+        your cloud — so a write-capable or read-all role grants far more than it will ever
+        use, and narrowing it to the generated least-privilege artifact costs you nothing.
+      </p>
+      {warnings.map((w) => (
+        <p key={w} style={{ margin: "8px 0 0" }}>
+          {w}
+        </p>
+      ))}
+    </div>
+  );
+}
+
+// unit R14 tasks/03 — the evidence panel (ADR 0082 §5). Rendered once a grant is connected:
+// what it CANNOT do, from stored classified evidence only, plus a pointer to the customer's
+// own audit trail. No probe runs here (Criteria 9, 10) — it renders `grant`, dated.
+function EvidencePanel({ grant, cloud }: { grant: CloudGrant; cloud: string }) {
+  const scopeOptions = CLOUD_SCOPES[cloud] ?? [];
+  const notRequested = scopeOptions.filter((s) => !grant.feature_scopes.includes(s.key));
+  // "A read that was attempted and refused" — from the stored check array, nothing
+  // re-derived. Branch STRICTLY on the server-computed `denial_is_evidence` (ADR 0081 §5):
+  // `permission_denied` → a verified boundary; anything else (a `service_disabled`, an
+  // unclassified denial) → inconclusive, in those words, shown but never counted.
+  const denials = (grant.checks ?? []).filter((c) => c.ok === false);
+  const gatheredAt = grant.last_validated_at ?? grant.last_check_attempted_at;
+  const audit = CLOUD_AUDIT_TRAIL[cloud];
+  const extPrefix = grant.external_id ? grant.external_id.slice(0, 8) : null;
+
+  return (
+    <div className="cloud-evidence">
+      <h4 style={{ margin: "12px 0 4px" }}>What this connection cannot do</h4>
+      {gatheredAt && (
+        <p className="hint" style={{ margin: "0 0 8px" }}>
+          Evidence gathered {relativeTime(gatheredAt)}. It is not re-checked when you open
+          this page — staleness is shown, never chased.
+        </p>
+      )}
+
+      {notRequested.length > 0 && (
+        <>
+          <p className="hint" style={{ margin: "0 0 4px" }}>
+            You did not grant these scopes, so the artifact you ran contains no permission
+            for them — the identity it created cannot perform them at all:
+          </p>
+          <ul className="onboarding-checklist">
+            {notRequested.map((s) => (
+              <li key={s.key}>
+                <span className="step-icon">
+                  <CheckCircle2 size={14} />
+                </span>{" "}
+                {s.label}{" "}
+                <span className="hint" style={{ margin: 0 }}>
+                  — not requested; not readable
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      {denials.length > 0 && (
+        <ul className="onboarding-checklist">
+          {denials.map((c) =>
+            c.denial_is_evidence ? (
+              <li key={c.check}>
+                <span className="step-icon">
+                  <CheckCircle2 size={14} />
+                </span>{" "}
+                <strong>Verified boundary:</strong> a <code>{c.check}</code> read was
+                evaluated by your cloud and refused.{" "}
+                <span className="hint" style={{ margin: 0 }}>
+                  {c.detail}
+                </span>{" "}
+                This is direct evidence the grant does not carry that access.
+              </li>
+            ) : (
+              <li key={c.check}>
+                <span className="step-icon warn">
+                  <CircleDashed size={14} />
+                </span>{" "}
+                <strong>Inconclusive:</strong> the <code>{c.check}</code> read did not
+                establish a permission boundary.{" "}
+                <span className="hint" style={{ margin: 0 }}>
+                  {c.detail}
+                </span>{" "}
+                {c.failure_class === "service_disabled"
+                  ? "The API is switched off in your project — a one-command fix that is " +
+                    "identical on an over-privileged account, so it tells us nothing about " +
+                    "permissions."
+                  : "This is not counted as proof of anything about what the grant can read."}
+              </li>
+            )
+          )}
+        </ul>
+      )}
+
+      {cloud === "gcp" && (
+        <details className="cloud-what-stops-you">
+          <summary>The connect script already printed your proof</summary>
+          <p className="hint" style={{ marginTop: 8 }}>
+            {GCP_SCRIPT_OUTPUT_EVIDENCE_COPY}
+          </p>
+        </details>
+      )}
+
+      {audit && (
+        <div className="cloud-audit-trail" style={{ marginTop: 12 }}>
+          <h4 style={{ margin: "0 0 4px" }}>Verify this yourself, in your own logs</h4>
+          <p className="hint" style={{ margin: "0 0 4px" }}>
+            {audit.how}
+          </p>
+          {cloud === "aws" && (
+            <p className="hint" style={{ margin: "0 0 4px" }}>
+              The caller identity to filter on is{" "}
+              <code>
+                {`arn:aws:sts::<account>:assumed-role/VyomGridFederatedReadRole-${
+                  extPrefix ?? "<external-id prefix>"
+                }/vyomgrid-${extPrefix ?? "<external-id prefix>"}…`}
+              </code>{" "}
+              — both the role name and the session name carry this grant's{" "}
+              <code>external_id</code>.
+            </p>
+          )}
+          <p className="hint" style={{ margin: "0 0 4px" }}>
+            <a href={audit.url} target="_blank" rel="noopener noreferrer">
+              Open {audit.name}
+            </a>
+          </p>
+          <p className="hint" style={{ margin: 0 }}>
+            {CLOUD_AUDIT_GUIDE_COPY}
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// A one-shot copy field for the freshly-minted delegation link. The link is shown ONCE,
+// at generation — the server never returns the token again (ADR 0082 §3: it is a
+// capability, not a stored secret we can re-display). If the admin loses it, they revoke
+// and re-issue; the grant's audience is never touched by either.
+function CopyLinkField({ link }: { link: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="settings-row" style={{ gap: 8, alignItems: "center" }}>
+      <input className="input" readOnly value={link} onFocus={(e) => e.currentTarget.select()} style={{ flex: 1 }} />
+      <button
+        className="btn"
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(link);
+            setCopied(true);
+            window.setTimeout(() => setCopied(false), 2000);
+          } catch {
+            setCopied(false);
+          }
+        }}
+      >
+        {copied ? "Copied" : "Copy link"}
+      </button>
+    </div>
+  );
+}
+
+// unit R14 (ADR 0082 §3) — the wait state and the issue/revoke controls for the delegated
+// cloud step. Admin-only (rendered under `canManage`). Everything it shows is derived from
+// `grant.delegation` (VD1), so it is identical on every device the admin opens; the link
+// itself is the one thing that is not stored and shows only right after issuing.
+function DelegationPanel({
+  orgId,
+  cloud,
+  grant,
+  busy,
+  onChanged,
+}: {
+  orgId: string;
+  cloud: string;
+  grant: CloudGrant;
+  busy: boolean;
+  onChanged: () => void;
+}) {
+  const d = grant.delegation;
+  const [recipient, setRecipient] = useState("");
+  const [issued, setIssued] = useState<CloudGrantDelegationIssued | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [working, setWorking] = useState(false);
+  const [confirmRevoke, setConfirmRevoke] = useState(false);
+  // The pre-flight answer routes here — "no" / "I don't know" means the admin said they
+  // cannot create the identity themselves. Open the panel by default in that case.
+  const routed =
+    grant.preflight_can_create_identity === "no" ||
+    grant.preflight_can_create_identity === "unknown";
+
+  async function issue() {
+    setWorking(true);
+    setError(null);
+    try {
+      setIssued(await issueCloudDelegation(orgId, cloud, recipient.trim()));
+      setRecipient("");
+      onChanged();
+    } catch (e) {
+      setError(e);
+    } finally {
+      setWorking(false);
+    }
+  }
+
+  async function revoke() {
+    setWorking(true);
+    setError(null);
+    try {
+      await revokeCloudDelegation(orgId, cloud);
+      setIssued(null);
+      onChanged();
+    } catch (e) {
+      setError(e);
+    } finally {
+      setWorking(false);
+    }
+  }
+
+  const link = issued?.link ?? null;
+  const issueForm = (
+    <>
+      <div className="settings-row">
+        <label>Who will finish this?</label>
+        <input
+          className="input"
+          value={recipient}
+          onChange={(e) => setRecipient(e.target.value)}
+          placeholder="name or email — shown to you as the wait state, not sent anything"
+        />
+      </div>
+      <div className="settings-row">
+        <button
+          className="btn"
+          disabled={busy || working || recipient.trim().length === 0}
+          onClick={issue}
+        >
+          {working ? "Generating…" : "Generate a connection link"}
+        </button>
+      </div>
+      {link && (
+        <>
+          <p className="hint">
+            Copy this now — it is shown only once. Send it to {issued?.delegation?.recipient}{" "}
+            however you normally reach them.
+          </p>
+          <CopyLinkField link={link} />
+        </>
+      )}
+    </>
+  );
+
+  return (
+    <details className="cloud-delegation" open={routed && !d?.active}>
+      <summary>
+        Hand this step to whoever holds {CLOUD_LABEL[cloud]} access
+        {routed && !d?.active ? " — recommended, from your readiness answer" : ""}
+      </summary>
+      <p className="hint">
+        Generates a signed link that does exactly one thing: finish this{" "}
+        {CLOUD_LABEL[cloud]} connection for this organization. It needs no account, it
+        expires, and you can revoke it at any time. It cannot read anything else about your
+        org, it cannot change what this grant may read, and every action taken through it
+        is recorded against the link — not against you. We do not send it: copy it and pass
+        it to them yourself.
+      </p>
+      {error ? <ErrorState error={error} /> : null}
+
+      {d?.active ? (
+        <div className="cloud-delegation-wait">
+          <p style={{ margin: "0 0 6px" }}>
+            <strong>Link sent to {d.recipient}.</strong> Issued{" "}
+            {relativeTime(d.issued_at as string)}.{" "}
+            {d.opened_at
+              ? `Opened ${relativeTime(d.opened_at)}.`
+              : "Not opened yet."}{" "}
+            Expires {relativeTime(d.expires_at as string)}.
+          </p>
+          {link ? (
+            <CopyLinkField link={link} />
+          ) : (
+            <p className="hint">
+              The link itself is shown only once, when it is generated. If you did not copy
+              it, revoke this one and generate a new link.
+            </p>
+          )}
+          <div className="settings-row">
+            <button
+              className="btn"
+              disabled={busy || working}
+              onClick={() => setConfirmRevoke(true)}
+            >
+              Revoke link
+            </button>
+          </div>
+        </div>
+      ) : d?.revoked_at ? (
+        <>
+          <p className="hint">
+            The previous link was revoked {relativeTime(d.revoked_at)}. Generate a new one
+            if you still need to hand this step off.
+          </p>
+          {issueForm}
+        </>
+      ) : (
+        issueForm
+      )}
+
+      <ConfirmDialog
+        open={confirmRevoke}
+        title="Revoke this connection link?"
+        body={
+          "Anyone holding the link will no longer be able to use it, effective immediately. " +
+          "You can generate a new link afterwards — the connection and its audience are untouched."
+        }
+        confirmLabel="Revoke link"
+        onCancel={() => setConfirmRevoke(false)}
+        onConfirm={() => {
+          setConfirmRevoke(false);
+          revoke();
+        }}
+      />
+    </details>
+  );
+}
+
 function CloudGrantCard({
   cloud,
   grant,
+  orgId,
   isAdmin,
+  isDelegate = false,
+  capabilityToken,
   gcpProject,
   onChanged,
 }: {
   cloud: string;
   grant: CloudGrant | undefined;
+  orgId: string;
   isAdmin: boolean;
+  // unit R14 (ADR 0082 §3): the card is also the delegate's view. A delegate can run the
+  // paste-back and validate steps (they were chosen precisely because they hold cloud
+  // access) but never the config/destructive ones — choosing scopes, changing the
+  // pre-flight answer, disconnecting, or issuing a delegation link of their own.
+  isDelegate?: boolean;
+  capabilityToken?: string;
   gcpProject: string | null;
   onChanged: () => void;
 }) {
-  const identity = useIdentity();
   const step = grantStep(cloud, grant);
   const badge = grantBadge(grant);
+  // `canEdit` — may run the connect flow's editable steps. `canManage` — may also do the
+  // admin-only config and destructive actions. A delegate has the first, never the second.
+  const canEdit = isAdmin || isDelegate;
+  const canManage = isAdmin && !isDelegate;
 
   const [scopes, setScopes] = useState<string[]>(["infra_read"]);
   const [template, setTemplate] = useState<CloudGrantTemplate | null>(null);
@@ -639,18 +1084,18 @@ function CloudGrantCard({
   // never mints a second audience, which would invalidate a stack the customer already
   // deployed.
   useEffect(() => {
-    if (!grant || !isAdmin || step === "connected") {
+    if (!grant || !canEdit || step === "connected") {
       setTemplate(null);
       return;
     }
     let cancelled = false;
-    fetchCloudGrantTemplate(identity.org_id, cloud)
+    fetchCloudGrantTemplate(orgId, cloud, capabilityToken)
       .then((t) => !cancelled && setTemplate(t))
       .catch((e) => !cancelled && setError(e));
     return () => {
       cancelled = true;
     };
-  }, [identity.org_id, cloud, grant?.updated_at, isAdmin, step]);
+  }, [orgId, cloud, grant?.updated_at, canEdit, step, capabilityToken]);
 
   async function run<T>(fn: () => Promise<T>, after?: (r: T) => void) {
     setBusy(true);
@@ -702,8 +1147,14 @@ function CloudGrantCard({
         )}
       </div>
 
-      {/* A member sees state and nothing else — ADR 0045 gates mutation, not visibility. */}
-      {!isAdmin ? (
+      {/* The over-privilege warning sits beside the badge, for everyone (state, not a
+          mutation — ADR 0045), on every load, and is never collapsible (Criteria 6, 7). */}
+      {grant && <OverPrivilegeBanner grant={grant} />}
+
+      {/* A member sees state and nothing else — ADR 0045 gates mutation, not visibility.
+          A delegate (unit R14) is not a member but IS authorized to run the editable
+          steps, so `canEdit` — not `isAdmin` — decides the editor branch. */}
+      {!canEdit ? (
         <p className="hint">
           {grant
             ? grant.status === "active"
@@ -717,7 +1168,7 @@ function CloudGrantCard({
           {error ? <ErrorState error={error} /> : null}
 
           {/* ---------------- step 1 — choose scopes (and, on Azure, the references) --- */}
-          {step === "none" && (
+          {canManage && step === "none" && (
             <>
               {/* Outcome first (ADR 0082 §4), then the mechanism. */}
               <p className="cloud-outcome">{CLOUD_OUTCOME_COPY[cloud]}</p>
@@ -800,8 +1251,8 @@ function CloudGrantCard({
                   }
                   onClick={() =>
                     run(async () => {
-                      await createCloudGrant(identity.org_id, cloud, scopes, preflight);
-                      if (cloud === "azure") await updateCloudGrant(identity.org_id, cloud, azureRefs);
+                      await createCloudGrant(orgId, cloud, scopes, preflight);
+                      if (cloud === "azure") await updateCloudGrant(orgId, cloud, azureRefs);
                     })
                   }
                 >
@@ -835,8 +1286,10 @@ function CloudGrantCard({
 
               {/* The readiness answer given at step 1, shown from the grant and still
                   changeable — an admin who learns they can do it themselves should not
-                  have to delete the grant (which re-mints the audience, VD2) to switch. */}
-              {grant?.preflight_can_create_identity && (
+                  have to delete the grant (which re-mints the audience, VD2) to switch.
+                  A delegate never sees or changes it — it is the routing input, not
+                  theirs (ADR 0082 §3). */}
+              {canManage && grant?.preflight_can_create_identity && (
                 <details className="cloud-preflight-resume">
                   <summary>
                     Readiness: {PREFLIGHT_LABELS[grant.preflight_can_create_identity]}
@@ -847,7 +1300,7 @@ function CloudGrantCard({
                     onChange={(v) => {
                       setPreflight(v);
                       run(() =>
-                        updateCloudGrant(identity.org_id, cloud, {
+                        updateCloudGrant(orgId, cloud, {
                           preflight_can_create_identity: v,
                         })
                       );
@@ -928,7 +1381,7 @@ function CloudGrantCard({
                         className="link-button"
                         disabled={busy}
                         onClick={() =>
-                          fetchCloudGrantTemplate(identity.org_id, cloud)
+                          fetchCloudGrantTemplate(orgId, cloud, capabilityToken)
                             .then(setTemplate)
                             .catch(setError)
                         }
@@ -962,7 +1415,7 @@ function CloudGrantCard({
                     <button
                       className="btn"
                       disabled={busy || !AWS_ROLE_ARN_RE.test(roleArn.trim())}
-                      onClick={() => run(() => updateCloudGrant(identity.org_id, cloud, { aws_role_arn: roleArn.trim() }))}
+                      onClick={() => run(() => updateCloudGrant(orgId, cloud, { aws_role_arn: roleArn.trim() }, capabilityToken))}
                     >
                       Save role ARN
                     </button>
@@ -1022,10 +1475,10 @@ function CloudGrantCard({
                         disabled={busy || !providerOk || !emailOk || Boolean(mismatch)}
                         onClick={() =>
                           run(() =>
-                            updateCloudGrant(identity.org_id, cloud, {
+                            updateCloudGrant(orgId, cloud, {
                               gcp_workload_identity_provider: provider,
                               gcp_service_account_email: email,
-                            })
+                            }, capabilityToken)
                           )
                         }
                       >
@@ -1046,7 +1499,7 @@ function CloudGrantCard({
                 disabled={busy}
                 onClick={() =>
                   run(
-                    () => validateCloudGrant(identity.org_id, cloud),
+                    () => validateCloudGrant(orgId, cloud, capabilityToken),
                     () => setAttempts((n) => n + 1)
                   )
                 }
@@ -1062,33 +1515,52 @@ function CloudGrantCard({
               <ValidationReport grant={grant} attempts={attempts} />
             )}
 
+          {/* -------- delegate this step by a signed link (unit R14, ADR 0082 §3) ---- */}
+          {canManage && grant && step !== "connected" && (
+            <DelegationPanel
+              orgId={orgId}
+              cloud={cloud}
+              grant={grant}
+              busy={busy}
+              onChanged={onChanged}
+            />
+          )}
+
           {/* ---------------- disconnect (VD7 — a UI obligation) --------------------- */}
-          {grant && (
+          {canManage && grant && (
             <div className="settings-row">
               <button className="btn btn-danger" disabled={busy} onClick={() => setConfirmDelete(true)}>
                 Disconnect {CLOUD_LABEL[cloud]}
               </button>
             </div>
           )}
-          <ConfirmDialog
-            open={confirmDelete}
-            title={`Disconnect ${CLOUD_LABEL[cloud]}?`}
-            body={
-              `This removes this platform's record of the connection. It does NOT revoke access. ` +
-              `Your ${CLOUD_LABEL[cloud]} account keeps trusting us until you ` +
-              `${CLOUD_REVOCATION_STEP[cloud]} — only you can do that, and it takes effect ` +
-              `immediately: ${CLOUD_REVOCATION_COMMAND[cloud]}`
-            }
-            confirmLabel="Remove our record"
-            onCancel={() => setConfirmDelete(false)}
-            onConfirm={() => {
-              setConfirmDelete(false);
-              setAttempts(0);
-              run(() => deleteCloudGrant(identity.org_id, cloud));
-            }}
-          />
+          {canManage && (
+            <ConfirmDialog
+              open={confirmDelete}
+              title={`Disconnect ${CLOUD_LABEL[cloud]}?`}
+              body={
+                `This removes this platform's record of the connection. It does NOT revoke access. ` +
+                `Your ${CLOUD_LABEL[cloud]} account keeps trusting us until you ` +
+                `${CLOUD_REVOCATION_STEP[cloud]} — only you can do that, and it takes effect ` +
+                `immediately: ${CLOUD_REVOCATION_COMMAND[cloud]}`
+              }
+              confirmLabel="Remove our record"
+              onCancel={() => setConfirmDelete(false)}
+              onConfirm={() => {
+                setConfirmDelete(false);
+                setAttempts(0);
+                run(() => deleteCloudGrant(orgId, cloud));
+              }}
+            />
+          )}
         </>
       )}
+
+      {/* The evidence panel (ADR 0082 §5) — once connected, what the grant CANNOT do, from
+          stored classified evidence only, plus the customer's own audit trail. Visible to
+          members too: it is state, and the "verify us in your own logs" pointer is for
+          whoever does the security review, admin or not. */}
+      {grant && step === "connected" && <EvidencePanel grant={grant} cloud={cloud} />}
     </div>
   );
 }
@@ -1140,6 +1612,7 @@ export function ConnectCloudSection() {
             key={cloud}
             cloud={cloud}
             grant={byCloud.get(cloud)}
+            orgId={identity.org_id}
             isAdmin={isAdmin}
             gcpProject={config?.secret_manager_project ?? null}
             onChanged={() => setNonce((n) => n + 1)}
@@ -1147,6 +1620,84 @@ export function ConnectCloudSection() {
         ))
       )}
     </section>
+  );
+}
+
+// ============ unit R14 (ADR 0082 §3) — the delegate's view of the cloud step ============
+// Reached by a signed single-purpose link with no account. It is NOT part of the SPA's
+// authenticated shell — App.tsx renders it *instead of* the shell when the URL carries a
+// delegation token, before `fetchMe` runs, so a delegate never sees the sign-in screen.
+// Every API call it makes carries the capability as a bearer token; the server enforces
+// that the token can reach exactly this grant and nothing else.
+export function DelegatedConnect({
+  token,
+  orgId,
+  cloud,
+}: {
+  token: string;
+  orgId: string;
+  cloud: string;
+}) {
+  const [grant, setGrant] = useState<CloudGrant | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [nonce, setNonce] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchCloudGrant(orgId, cloud, token)
+      .then((g) => !cancelled && setGrant(g))
+      .catch((e) => !cancelled && setError(e));
+    return () => {
+      cancelled = true;
+    };
+  }, [orgId, cloud, token, nonce]);
+
+  // A dead link — expired, revoked, tampered, or for a grant that no longer exists —
+  // explains itself and offers nothing else: no login prompt, no signup, no org data
+  // (ADR 0082 §3, tasks/02 Step 5).
+  const dead =
+    error instanceof ApiError && (error.status === 401 || error.status === 403 || error.status === 404);
+
+  return (
+    <div className="page" style={{ maxWidth: 720, margin: "0 auto", padding: "32px 16px" }}>
+      <div className="settings-row" style={{ marginBottom: 16 }}>
+        <BrandMark size={22} />
+        <strong style={{ marginLeft: 8 }}>VyomGrid</strong>
+      </div>
+      <section className="card settings-section">
+        <h2>Finish connecting {CLOUD_LABEL[cloud] ?? cloud}</h2>
+        {dead ? (
+          <p className="hint">
+            This connection link is no longer valid — it may have expired or been revoked.
+            Ask the person who sent it to you to generate a new one. There is nothing else
+            to do on this page.
+          </p>
+        ) : error ? (
+          <ErrorState error={error} />
+        ) : grant === null ? (
+          <Loading />
+        ) : (
+          <>
+            <p className="hint">
+              Someone at this organization asked you to finish connecting their{" "}
+              {CLOUD_LABEL[cloud] ?? cloud} account, because you hold the access to do it.
+              You are only seeing this one connection — nothing else about their
+              organization is reachable from this link, and it expires.
+            </p>
+            <CloudGrantCard
+              cloud={cloud}
+              grant={grant}
+              orgId={orgId}
+              isAdmin={false}
+              isDelegate
+              capabilityToken={token}
+              gcpProject={null}
+              onChanged={() => setNonce((n) => n + 1)}
+            />
+          </>
+        )}
+      </section>
+    </div>
   );
 }
 

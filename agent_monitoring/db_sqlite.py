@@ -1460,7 +1460,9 @@ _CLOUD_GRANT_COLUMNS = (
     "azure_log_analytics_workspace_id, status, last_validated_at, last_error, "
     "created_at, updated_at, updated_by, validation_checks, validation_warnings, "
     "write_capable_roles, validation_failure_class, validation_raw_error, "
-    "validated_by, last_check_attempted_at, preflight_can_create_identity"
+    "validated_by, last_check_attempted_at, preflight_can_create_identity, "
+    "delegation_jti, delegation_recipient, delegation_issued_by, delegation_issued_at, "
+    "delegation_expires_at, delegation_opened_at, delegation_revoked_at"
 )
 
 # Columns stored as JSON text (ADR 0081 §1) — deserialized on every read so a caller
@@ -1640,6 +1642,70 @@ def delete_org_cloud_grant(conn: sqlite3.Connection, org_id: str, cloud: str) ->
     delete path must tell them so (VD7)."""
     cur = conn.execute(
         "DELETE FROM org_cloud_grants WHERE org_id = ? AND cloud = ?", (org_id, cloud)
+    )
+    conn.commit()
+    return cur.rowcount > 0
+
+
+# --- The delegated cloud step (unit R14, spec phase-b/32 tasks/02, ADR 0082 §3) ----------
+#
+# The one active delegation link per grant, stored on the grant row so the wait state the
+# issuing admin sees is derived from the row like every other step (spec VD1). Its own
+# setters — like `set_org_cloud_grant_validation` — so a delegation write never replaces a
+# whole row, and `audience` / `external_id` are in none of these statements and never
+# change (spec VD2).
+
+
+def set_org_cloud_grant_delegation(
+    conn: sqlite3.Connection,
+    org_id: str,
+    cloud: str,
+    *,
+    jti: str,
+    recipient: Optional[str],
+    issued_by: Optional[str],
+    issued_at: str,
+    expires_at: str,
+) -> bool:
+    """Issue — or re-issue — the delegation link for this grant. Writes a fresh `jti`,
+    which is what invalidates any previous link (the enforcement check matches the token's
+    `jti` against this column), and clears `opened_at` / `revoked_at` for the new link."""
+    now = _now()
+    cur = conn.execute(
+        "UPDATE org_cloud_grants SET delegation_jti = ?, delegation_recipient = ?, "
+        "delegation_issued_by = ?, delegation_issued_at = ?, delegation_expires_at = ?, "
+        "delegation_opened_at = NULL, delegation_revoked_at = NULL, updated_at = ? "
+        "WHERE org_id = ? AND cloud = ?",
+        (jti, recipient, issued_by, issued_at, expires_at, now, org_id, cloud),
+    )
+    conn.commit()
+    return cur.rowcount > 0
+
+
+def mark_org_cloud_grant_delegation_opened(
+    conn: sqlite3.Connection, org_id: str, cloud: str
+) -> None:
+    """Record the first time the recipient loaded the grant under the link. Only sets it
+    while still NULL, so the wait state shows first-open, not last-open."""
+    conn.execute(
+        "UPDATE org_cloud_grants SET delegation_opened_at = ? "
+        "WHERE org_id = ? AND cloud = ? AND delegation_opened_at IS NULL",
+        (_now(), org_id, cloud),
+    )
+    conn.commit()
+
+
+def revoke_org_cloud_grant_delegation(
+    conn: sqlite3.Connection, org_id: str, cloud: str
+) -> bool:
+    """Revoke immediately. Clears `delegation_jti` so the next request under the old token
+    fails the row match within the same request cycle, and stamps `delegation_revoked_at`
+    for the wait state. Returns False when there was no active link to revoke."""
+    now = _now()
+    cur = conn.execute(
+        "UPDATE org_cloud_grants SET delegation_revoked_at = ?, delegation_jti = NULL, "
+        "updated_at = ? WHERE org_id = ? AND cloud = ? AND delegation_jti IS NOT NULL",
+        (now, now, org_id, cloud),
     )
     conn.commit()
     return cur.rowcount > 0

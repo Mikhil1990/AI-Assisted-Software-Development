@@ -263,8 +263,9 @@ binding↔provider match, and rejects a token-looking binding value), read by
 `GET /api/orgs/{id}/runtime-config` (any member — display open, ADR 0037 — the SPA settings view).
 Store helpers `get_org_runtime_config` / `upsert_org_runtime_config`, paired across both backends.
 
-**`org_cloud_grants`** — **✅ built, revisions `0031` + `0032` + `0033` + `0034`, units R12 + R13 + R14**
-(R12 `tasks/01`, `tasks/04`, 2026-09-03; R13 `tasks/01`, 2026-09-03; R14 `tasks/01`, 2026-09-04)
+**`org_cloud_grants`** — **✅ built, revisions `0031` + `0032` + `0033` + `0034` + `0035`, units R12 + R13 + R14**
+(R12 `tasks/01`, `tasks/04`, 2026-09-03; R13 `tasks/01`, 2026-09-03; R14 `tasks/01` + `tasks/02`, 2026-09-04;
+R14 `tasks/03` adds response-only derived evidence fields, no migration, 2026-09-04)
 ([phase-b/30](../../specs/phase-b/30-customer-granted-cloud-access/spec-plan.md) VD1,
 [ADR 0078](../../../decisions/0078-customer-cloud-access-is-federated-and-credential-free-one-issuer-three-trust-grants.md))
 — one row per `(org_id, cloud)`, the record of a customer's **federated, read-only** grant into
@@ -329,6 +330,39 @@ minted) and mutable by a later `PATCH …/cloud-grants/{cloud}` — an admin who
 (which re-mints the audience, VD2) to move to the self-serve flow. `upsert_org_cloud_grant`
 takes it keyword-only and writes it on both INSERT and the `ON CONFLICT` update.
 
+**Revision `0035` (unit R14, ADR 0082 §3, spec phase-b/32 `tasks/02`) — the delegated cloud
+step.** Seven nullable text columns holding the one active delegation link per grant:
+`delegation_jti` (the link's id, matched against the token's `jti` every request — `NULL` =
+no active link), `delegation_recipient` (who the admin says they sent it to — free text, we
+do not mail it), `delegation_issued_by` (the admin's user id — but actions under the link
+are attributed to `delegation:<jti>`, not to them), `delegation_issued_at` /
+`delegation_expires_at` (the 14-day window), `delegation_opened_at` (`NULL` until the
+recipient first loads the grant under the link — first-open, not last), `delegation_revoked_at`
+(set on an immediate revoke, which also clears `delegation_jti`). Written **only** by three
+new keyword-only helpers — `set_org_cloud_grant_delegation` (issue / re-issue: fresh `jti`,
+resets `opened_at`/`revoked_at`), `mark_org_cloud_grant_delegation_opened` (idempotent),
+`revoke_org_cloud_grant_delegation` — paired across both backends and re-exported from
+`db.py`. **`audience` and `external_id` are in none of those statements**, so issuing or
+re-issuing a link never re-mints them (VD2). `_cloud_grant_body` exposes the wait state as
+`grant.delegation` (`recipient｜issued_by｜issued_at｜expires_at｜opened_at｜revoked_at｜active`,
+or `null` — never the `jti` or the token). Enforced server-side by
+`api.py::_authorize_cloud_grant_action`: the capability reaches exactly the single-grant
+read, `…/template`, paste-back `PATCH` (scope/pre-flight changes refused with `403`) and
+`…/validate` for its own `(org, cloud)`, checked against the row every request so a revoke
+or re-issue lands within the same cycle; a delegation JWT on any other route is a `401`
+(`get_identity` — it is not a PAT hash). `POST｜DELETE …/cloud-grants/{cloud}/delegation`
+issue and revoke it (admin-only + CSRF).
+
+**Evidence-panel derived fields (unit R14 `tasks/03`, 2026-09-04, ADR 0081 §5) — response
+only, no new column.** `_cloud_grant_body` adds `validation_denial_is_evidence` (top-level
+bool) and a `denial_is_evidence` bool on every entry of `checks[]`, both computed by
+`agent_core.connector_failures.is_evidence_of_least_privilege` — `True` for a
+`permission_denied` denial and no other class (a `service_disabled` denial is byte-identical
+on an over-privileged account, so it is `False`). This is the single place that judgment is
+made: the evidence panel in `components/ConnectCloud.tsx` reads the booleans and never
+re-derives the rule or matches a provider message. `CloudGrant` / `CloudGrantCheck` in
+`frontend/src/types.ts` declare them.
+
 **`check_failed` is reachable only from an exception raised inside our own process**
 (ADR 0081 §2, VD2) — never from anything the customer's cloud answered. The discriminator
 is structural, enforced in `agent_core/cloud_credentials.py`: each `validate_*_grant`'s
@@ -368,9 +402,10 @@ disconnecting one repository. Deleting the row removes **our** record and revoke
 customer's account; only they can do that, and the delete response says which action is still theirs
 (VD7).
 Store helpers `get_org_cloud_grant` / `list_org_cloud_grants` / `upsert_org_cloud_grant` /
-`delete_org_cloud_grant` / `set_org_cloud_grant_validation`, paired across both backends
-(the SQLite implementation lives in `db_sqlite.py`, not `db.py` — `db.py` is only the
-backend router, ADR 0007). `set_org_cloud_grant_validation`'s signature grew keyword-only
+`delete_org_cloud_grant` / `set_org_cloud_grant_validation` / `set_org_cloud_grant_delegation`
+/ `mark_org_cloud_grant_delegation_opened` / `revoke_org_cloud_grant_delegation`, paired
+across both backends (the SQLite implementation lives in `db_sqlite.py`, not `db.py` —
+`db.py` is only the backend router, ADR 0007). `set_org_cloud_grant_validation`'s signature grew keyword-only
 in `0033`: `checks` / `warnings` / `write_capable_roles` / `failure_class` / `raw_error` /
 `actor`, all optional — `checks=None` is the `check_failed` sentinel described above.
 

@@ -6,6 +6,8 @@ import type {
   Approval,
   CloudGrant,
   CloudGrantDeletion,
+  CloudGrantDelegation,
+  CloudGrantDelegationIssued,
   CloudGrantPreflight,
   CloudGrantTemplate,
   CloudGrantValidation,
@@ -241,6 +243,55 @@ export function fetchCloudGrants(orgId: string): Promise<{ grants: CloudGrant[] 
   return request<{ grants: CloudGrant[] }>(`/orgs/${orgId}/cloud-grants`);
 }
 
+// --- The delegated cloud step (unit R14, ADR 0082 §3) -----------------------
+//
+// A delegate has no account and no session. Every call they make carries the signed
+// single-purpose capability as `Authorization: Bearer <token>` — never a cookie. The
+// server checks the capability first (agent_monitoring/api.py::_delegation_claims), and
+// every route outside the closed four (read this grant / its template / paste-back /
+// validate) refuses it. Passing `capabilityToken` here is what routes a call down the
+// delegate path; omitting it is the ordinary admin (cookie) path.
+function cloudAuthHeaders(capabilityToken?: string): Record<string, string> | undefined {
+  return capabilityToken ? { Authorization: `Bearer ${capabilityToken}` } : undefined;
+}
+
+// One grant. An org member (cookie) or a delegation capability for exactly this
+// `(org, cloud)`. The capability's first successful read is what flips the admin's wait
+// state from "sent" to "opened".
+export function fetchCloudGrant(
+  orgId: string,
+  cloud: string,
+  capabilityToken?: string
+): Promise<CloudGrant> {
+  return request<CloudGrant>(`/orgs/${orgId}/cloud-grants/${cloud}`, {
+    headers: cloudAuthHeaders(capabilityToken),
+  });
+}
+
+// Admin-only. Mints the signed link; the admin copies it and sends it themselves (it is
+// never mailed). Re-issuing overwrites the previous link and never re-mints the grant's
+// audience (ADR 0082 §1).
+export function issueCloudDelegation(
+  orgId: string,
+  cloud: string,
+  recipient: string
+): Promise<CloudGrantDelegationIssued> {
+  return request<CloudGrantDelegationIssued>(`/orgs/${orgId}/cloud-grants/${cloud}/delegation`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ recipient }),
+  });
+}
+
+// Admin-only. Immediate — the next request under the old link fails within the same
+// cycle (no cached allow).
+export function revokeCloudDelegation(
+  orgId: string,
+  cloud: string
+): Promise<{ cloud: string; revoked: boolean; delegation: CloudGrantDelegation | null }> {
+  return request(`/orgs/${orgId}/cloud-grants/${cloud}/delegation`, { method: "DELETE" });
+}
+
 export function createCloudGrant(
   orgId: string,
   cloud: string,
@@ -261,15 +312,18 @@ export function createCloudGrant(
 }
 
 // Read-merge-write on the server: a partial body never clobbers a field it did not
-// mention, so the panel may PATCH one pasted-back reference at a time.
+// mention, so the panel may PATCH one pasted-back reference at a time. `capabilityToken`
+// routes it down the delegate path — which the server refuses if the body carries a
+// scope or pre-flight change (ADR 0082 §3).
 export function updateCloudGrant(
   orgId: string,
   cloud: string,
-  body: Record<string, string | string[] | null>
+  body: Record<string, string | string[] | null>,
+  capabilityToken?: string
 ): Promise<CloudGrant> {
   return request<CloudGrant>(`/orgs/${orgId}/cloud-grants/${cloud}`, {
     method: "PATCH",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...cloudAuthHeaders(capabilityToken) },
     body: JSON.stringify(body),
   });
 }
@@ -278,9 +332,12 @@ export function updateCloudGrant(
 // execution — nothing in this call reaches anybody's cloud (ADR 0015 is not in tension).
 export function fetchCloudGrantTemplate(
   orgId: string,
-  cloud: string
+  cloud: string,
+  capabilityToken?: string
 ): Promise<CloudGrantTemplate> {
-  return request<CloudGrantTemplate>(`/orgs/${orgId}/cloud-grants/${cloud}/template`);
+  return request<CloudGrantTemplate>(`/orgs/${orgId}/cloud-grants/${cloud}/template`, {
+    headers: cloudAuthHeaders(capabilityToken),
+  });
 }
 
 // The ONLY path to `active` (VD4), and on demand only — there is deliberately no
@@ -288,10 +345,12 @@ export function fetchCloudGrantTemplate(
 // connected org is the poller ADR 0068 forbids. Do not add one.
 export function validateCloudGrant(
   orgId: string,
-  cloud: string
+  cloud: string,
+  capabilityToken?: string
 ): Promise<CloudGrantValidation> {
   return request<CloudGrantValidation>(`/orgs/${orgId}/cloud-grants/${cloud}/validate`, {
     method: "POST",
+    headers: cloudAuthHeaders(capabilityToken),
   });
 }
 

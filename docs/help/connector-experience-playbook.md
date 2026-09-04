@@ -89,12 +89,16 @@ Each of these is a known gap with a reason, not an oversight. Several are the be
 - ~~No CloudFormation quick-create link~~ — **built** (unit R13 `tasks/03`, ADR 0084 §3). The
   template is served at a short-lived signed URL (no audience in it); the panel shows the
   quick-create link **and** keeps download-and-upload, which is never removed.
-- No evidence panel showing what the grant *cannot* read (AWS F12 — the most persuasive thing we
-  have, and still unbuilt).
+- ~~No evidence panel showing what the grant *cannot* read~~ — **built** (unit R14 `tasks/03`,
+  2026-09-04, ADR 0082 §5). Once a grant is `active` the card shows the not-requested scopes, any
+  read the cloud evaluated and refused (rendered as a **verified boundary** only when R13's class is
+  `permission_denied` — `service_disabled` shows as *inconclusive, in those words*), the
+  over-privilege warning beside the badge, and a pointer to the customer's own audit trail. Renders
+  from stored evidence only; no probe on view (ADR 0068). Still **never opened in a browser** — §9.
 - No detection of a partially-run GCP script, which leaves orphaned resources nothing cleans up
   (GCP §6.7).
-- No `SERVICE_DISABLED` vs `PERMISSION_DENIED` classification — the API returns Google's prose
-  (GCP §6.5).
+- ~~No `SERVICE_DISABLED` vs `PERMISSION_DENIED` classification~~ — **built** (unit R13 `tasks/02`,
+  ADR 0081 §3); the panel keys on the stored class, never on Google's prose (GCP §6.5).
 - No prerequisite checks before step 1; they are stated as text, because we have no access yet by
   design and genuinely cannot check them.
 
@@ -250,13 +254,22 @@ IAM policy the connect script prints.
 
 That last point generalizes and is underused: **the GCP script's own output is evidence.** It prints
 the project IAM policy showing the service account holds exactly one role, and the service-account
-policy showing a single `principal://…/subject/org:<uuid>` member with no `principalSet`. Capturing
-or echoing that back in the panel would prove least privilege at connect time, before any validate
-runs.
+policy showing a single `principal://…/subject/org:<uuid>` member with no `principalSet`. **The panel
+now says so** (unit R14 `tasks/03`): once a GCP grant is `active` the evidence panel has a *"the
+connect script already printed your proof"* note telling the customer what to look for in the
+terminal output they already have. We do not store that output — telling them what they have beats
+capturing it.
 
 The strongest artifact we have is the **negative control** — on an `infra_read` grant, a logs read
 returns `AccessDenied`. Security posture a customer can verify beats posture they have to believe.
-Showing it in-product is unbuilt (AWS F12) and is the most differentiating item in §6.
+**The evidence panel is built** (unit R14 `tasks/03`, 2026-09-04): it renders the not-requested
+scopes and any refused read from stored classified evidence, showing a denial as a *verified
+boundary* only when R13's class is `permission_denied`. **A real limit stands:** the connect-time
+validator only probes the scopes the grant *did* request, so today the "refused read" evidence comes
+from failing `read:<granted-scope>` checks and per-check classes — not from a deliberate probe of an
+*un-granted* scope the way the AWS field record ran one by hand. A proper stored negative-control
+probe (validate attempts one read outside the granted set and records the denial) is a small R13
+follow-up and is noted in §6 item 5.
 
 ---
 
@@ -301,15 +314,21 @@ row untrue until the row is struck.
    correct grant that validates against an empty region. Needs a migration, a form field, and
    "checked in `eu-west-1`" in the result. A silent continental default is not acceptable in a
    security-adjacent flow.
-5. **The evidence panel, including the negative control** (F12) — **R14**. The differentiator — but
-   build it carefully, because **not every denial is evidence**. On the live GCP run, Error Reporting
-   also returned `403`, with `SERVICE_DISABLED`: that failure mode is *identical for an
-   over-privileged account*, so it proves nothing about permissions and was deliberately reported as
-   inconclusive. Only the Cloud Logging `PERMISSION_DENIED` was proof. An evidence panel that renders
-   a `SERVICE_DISABLED` denial as "look, we can't read your logs" would be making a false security
-   claim in the customer's own UI — the worst possible place for one. **The mechanical guard now
-   exists** (unit R13 `tasks/02`): call `connector_failures.is_evidence_of_least_privilege(class)`,
-   which is `True` only for `permission_denied`. The panel must consult it, not the HTTP status.
+5. ~~**The evidence panel, including the negative control**~~ (F12) — **built, unit R14 `tasks/03`,
+   2026-09-04** (ADR 0082 §5). Renders from stored classified evidence only, no probe on view
+   (ADR 0068). A refused read is a *verified boundary* **only** when
+   `connector_failures.is_evidence_of_least_privilege(class)` — exposed server-side as
+   `grant.validation_denial_is_evidence` / `check.denial_is_evidence`, `True` for `permission_denied`
+   and nothing else. A `SERVICE_DISABLED` denial renders as *inconclusive, in those words*. The
+   over-privilege warning sits beside the badge, not collapsible; each cloud links its own audit
+   trail. Original reasoning kept: on the live GCP run Error Reporting returned `403 SERVICE_DISABLED`,
+   *identical for an over-privileged account*, so it proves nothing — only the Cloud Logging
+   `PERMISSION_DENIED` was proof, and rendering the former as "we can't read your logs" would be a
+   false security claim in the customer's own UI. **Follow-up left open:** the validator still probes
+   only *granted* scopes, so a deliberate stored negative-control probe (attempt one read outside the
+   granted set, record the denial) is a small R13-shaped task — until then the "refused read" evidence
+   is whatever failing checks the normal validate produced. **Also still owed:** a first real browser
+   walkthrough (§9).
 6. ~~**Machine-readable failure classification**~~ — **Done — unit R13 `tasks/02`** (ADR 0081 §3).
    `agent_core/connector_failures.py` — a frozen ten-member `FailureClass` enum, connector-generic,
    with one deterministic `classify` fed by per-cloud code tables. `SERVICE_DISABLED` and
@@ -442,4 +461,16 @@ Collected because we, or the specification, got each of these wrong once.
 - **The panel has never been opened in a browser against a live org.** It is verified by route tests
   and source-level assertions, and `npm run build` exits 0 — there is no frontend test runner in
   this repo, so nothing proves the rendered tree. A first real walkthrough is likely to find
-  presentation problems this file cannot predict; **add what it finds here.**
+  presentation problems this file cannot predict; **add what it finds here.** As of unit R14
+  `tasks/03` (2026-09-04) this now covers three unwalked surfaces: the guided connect flow + the
+  pre-flight question (`tasks/01`), the delegated-link flow end to end — admin issues, a second
+  person with no account opens it, runs the artifact, pastes back, validates, admin sees "opened"
+  then "connected" (`tasks/02`), and the evidence panel's three renders — a `permission_denied`
+  verified boundary, a `service_disabled` inconclusive note, and the over-privilege banner beside
+  the badge (`tasks/03`).
+- **The evidence panel's "refused read" path has thin real inputs today.** The connect-time
+  validator probes only the scopes a grant *did* request, so on a healthy least-privilege grant
+  there is no stored denial to render as a verified boundary — the negative control rests on the
+  not-requested-scope list (derived from the grant's own closed scope set) and on the `checked:false`
+  least-privilege checks. A deliberate stored negative-control probe is the R13-shaped follow-up in
+  §6 item 5.

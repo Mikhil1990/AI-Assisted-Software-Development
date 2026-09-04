@@ -25,9 +25,26 @@ const VisionSectionsPage = lazy(() => import("./pages/VisionSections"));
 const Settings = lazy(() => import("./pages/Settings"));
 const Sessions = lazy(() => import("./pages/Sessions"));
 const SessionDetail = lazy(() => import("./pages/SessionDetail"));
+const DelegatedConnect = lazy(() =>
+  import("./components/ConnectCloud").then((m) => ({ default: m.DelegatedConnect }))
+);
 import type { Me } from "./types";
 
 type BootStatus = "loading" | "ready" | "signed-out" | "error";
+
+// unit R14 (ADR 0082 §3): a delegation link — `/app/?delegation_token=…&org=…&cloud=…` —
+// carries a signed single-purpose capability for one cloud grant, opened by someone with
+// no account. When it is present we render the delegate's view *instead of* the
+// authenticated shell, before `fetchMe` ever runs, so a delegate never hits the sign-in
+// screen (tasks/02 Step 5: no login funnel). `org`/`cloud` are not secret — the server
+// re-checks them against the signed token; the token is the only credential.
+function readDelegation(): { token: string; orgId: string; cloud: string } | null {
+  const q = new URLSearchParams(window.location.search);
+  const token = q.get("delegation_token");
+  const orgId = q.get("org");
+  const cloud = q.get("cloud");
+  return token && orgId && cloud ? { token, orgId, cloud } : null;
+}
 
 function SignInScreen() {
   return (
@@ -82,7 +99,12 @@ export default function App() {
   const [status, setStatus] = useState<BootStatus>("loading");
   const [bootError, setBootError] = useState<unknown>(null);
 
+  // unit R14 — resolved once, from the URL. A delegation link bypasses the whole
+  // authenticated boot: there is no account to resolve.
+  const [delegation] = useState(readDelegation);
+
   useEffect(() => {
+    if (delegation) return;
     fetchMe()
       .then((identity) => {
         setMe(identity);
@@ -96,7 +118,21 @@ export default function App() {
           setStatus("error");
         }
       });
-  }, []);
+  }, [delegation]);
+
+  if (delegation) {
+    return (
+      <ToastProvider>
+        <Suspense fallback={<Loading />}>
+          <DelegatedConnect
+            token={delegation.token}
+            orgId={delegation.orgId}
+            cloud={delegation.cloud}
+          />
+        </Suspense>
+      </ToastProvider>
+    );
+  }
 
   if (status === "loading") {
     return (

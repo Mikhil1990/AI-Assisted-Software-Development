@@ -147,8 +147,39 @@ VyomGrid operates **two identity anchors** — never a credential you mint for u
 > always-present **"show me exactly what this runs"** — collapsed by default, one click, never
 > hidden. On GCP you paste the script's last two `echo` lines into **one** box and the panel pulls
 > both values out and cross-checks them before it calls anything. On AWS the card states the
-> single-region limitation up front (see the AWS section below). The delegation hand-off and the
-> "what this grant *cannot* read" evidence panel are the next two pieces (`tasks/02`, `tasks/03`).
+> single-region limitation up front (see the AWS section below).
+>
+> **Handing the cloud step to someone else (`tasks/02`, 2026-09-04).** If the person setting up the
+> organization is not the person who can create an IAM role / service account / enterprise
+> application — a founder without cloud access, or an enterprise where cloud sits with a separate
+> infrastructure team on a change-ticket schedule — the org admin can generate a **connection
+> link** from the card (*"Hand this step to whoever holds … access"*). The link:
+> * needs **no account** — the recipient opens it, sees the same plain-language flow and the same
+>   artifact, runs it in *their* console, pastes back, and validates;
+> * does **exactly one thing** — finish that one cloud connection for that one organization. It
+>   cannot read your repos, runs, approvals, members, or any other cloud grant, and it cannot change
+>   what the grant may read;
+> * **expires after 14 days**, and the admin can **revoke it at any time** — revocation is immediate;
+> * is **not emailed** — the admin copies it and sends it however they normally reach that person;
+> * shows the admin a **wait state** on the card: who it went to, when it was issued, whether it has
+>   been opened yet, and when it expires. Every action the recipient takes through it is recorded
+>   against the link, not against the admin.
+>
+> Re-generating a link (or revoking and issuing a new one) never re-mints the grant's audience, so a
+> stack the recipient already deployed keeps working.
+>
+> **The evidence panel (`tasks/03`, 2026-09-04).** Once a connection is `active` the card shows what
+> the grant **cannot** do, from the stored validation evidence only — nothing is re-probed when you
+> open the page. Scopes you did not grant are listed as *not requested; not readable* (the artifact
+> you ran carries no permission for them). A read your cloud actually **evaluated and refused** is
+> shown as a **verified boundary** — but only when the platform's deterministic classifier called it
+> a permission denial; a denial that is really a disabled API (`SERVICE_DISABLED`) is shown as
+> **inconclusive, in those words**, because it looks identical on an over-privileged account and
+> proves nothing. An over-privileged grant carries a warning **beside the green badge**, on every
+> load, until you narrow it — never tucked into a collapsed section. The panel also points you at
+> **your own** audit trail for that cloud (CloudTrail / Cloud Audit Logs / Activity Log) — the full
+> queries are in [section 5](#5-security--secops-verification-guide-audit-logs) below — because a
+> customer who can see our calls in their own logs does not have to trust our copy.
 
 ---
 

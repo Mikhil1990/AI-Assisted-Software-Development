@@ -107,6 +107,15 @@ direction if answered differently, not a general risk list.
    hosted object per product** (many repos subscribe; none own a copy). The "nothing updates it from
    agent activity" gap is unchanged; only where the living copy is *supposed* to sit has moved.
    Not an ADR — `decisions/` left drifting until the current implementation set completes.
+   **Narrowed 2026-09-04:** do **not** update the product *brain* from every activity — keep a feature
+   SDLC digest and fold into the brain only at feature close. The *constitution* is a separate
+   document (not a graph), derived from all repos of that product; WikiSkill is meant to be that
+   constitution, not a third pile and not the brain. Gap (no mechanism yet) is unchanged. See
+   [future-activities.md](future-activities.md).
+   **Tightened 2026-09-04 (same day):** the product constitution is **not** merged from each repo’s
+   rules file. It is one **shared set of files** every repo of that product operates. The **repo
+   constitution** is only this tree (build, test, what this service owns). WikiSkill = that product
+   file set. Still no update mechanism. [future-activities.md](future-activities.md) B2.
 
 ### From the 2026-08-12 session (docs graph, connectors, native rewrite)
 
@@ -368,7 +377,8 @@ Framing in [knowledge-placement.md](knowledge-placement.md). **Not an ADR.** Oth
 drifting on purpose.
 
 23. **When a customer leaves, do they get a dump of their product docs?** The hosted product brain
-    (pile B) is their story; our process (pile A) is not. Repo thin files they already have in git.
+    (pile B) is their story; our process (pile A) is not. Repo constitution files they already have
+    in git.
     Export vs retain is commercial and trust, and it was not closed in the session that wrote the
     placement file.
 24. **What is the stakeholder phone?** Same hosted SPA on a small screen; a first-party native app;

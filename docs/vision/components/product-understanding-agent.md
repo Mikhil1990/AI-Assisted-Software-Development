@@ -51,6 +51,8 @@ Other agents can answer “what does this product do and why?” without re-scan
 
 All knowledge entries carry `app_id`; one agent serves all apps with scoped queries.
 
-> **Vision update 2026-08-29.** "Per-app" here means **per product**, and that constitution slice is
-> **one hosted object**, not a file copied into every repo of that product —
-> [knowledge-placement.md](../knowledge-placement.md). Not built.
+> **Vision update 2026-08-29 / 2026-09-04.** "Per-app" means **per product**. The product constitution
+> is one **shared file set** every repo of that product uses — not a copy in each repo, and not
+> merged from each repo’s old `product-rules.md`.
+> [knowledge-placement.md](../knowledge-placement.md),
+> [future-activities.md](../future-activities.md) B2. Not built.

@@ -400,7 +400,8 @@ trust-policy pin). A bad signature, a tampered payload, an expired `exp` or a wr
 one `403` with no body. Minting a token touches nothing on the grant, so re-issuing an expired link
 (the panel's "new link" control, or just re-fetching `…/template`) never re-mints `audience` or
 `external_id` ([ADR 0082](../../../decisions/0082-the-connect-flow-is-a-durable-delegable-server-side-record.md) §1).
-The admin-gated `GET …/cloud-grants/aws/template` returns a `quick_create` block
+`GET …/cloud-grants/aws/template` (admin, or a delegation capability for that grant — see below)
+returns a `quick_create` block
 (`console_url` / `template_url` / `stack_name` / `expires_in_seconds`) alongside the inline template;
 download-and-upload stays the primary, always-visible path ([ADR 0082](../../../decisions/0082-the-connect-flow-is-a-durable-delegable-server-side-record.md) §4).
 
@@ -409,11 +410,14 @@ The grant surface itself is the opposite — `GET｜POST /api/orgs/{org_id}/clou
 bodies also carry `preflight_can_create_identity` — `yes｜no｜unknown` — since unit R14
 `tasks/01`, [ADR 0082](../../../decisions/0082-the-connect-flow-is-a-durable-delegable-server-side-record.md) §2,
 a `400` on any other value),
+`GET /api/orgs/{org_id}/cloud-grants/{cloud}` (single-grant read, new in R14 `tasks/02`),
 `GET /api/orgs/{org_id}/cloud-grants/{cloud}/template` and
 `POST /api/orgs/{org_id}/cloud-grants/{cloud}/validate` (`tasks/02` AWS + `tasks/03` GCP +
 `tasks/04` Azure — **all three clouds live; the `501` branch is gone**) — **admin-only for every
-mutation**, with one deliberate exception: `GET /api/orgs/{org_id}/cloud-grants` requires **org
-membership only** (amended in `tasks/05`, 2026-09-03; it was admin-only in `tasks/01`).
+mutation**, with two deliberate exceptions: `GET /api/orgs/{org_id}/cloud-grants` requires **org
+membership only** (amended in `tasks/05`, 2026-09-03; it was admin-only in `tasks/01`), and the
+single-grant read / `…/template` / paste-back `PATCH` / `…/validate` are also reachable under an
+R14 **delegation capability** for that one `(org, cloud)` (see *The delegation capability* below).
 [ADR 0045](../../../decisions/0045-the-org-admin-role-gates-configuration-and-is-the-first-substitute-approver.md)
 gates configuration *mutation*, and a read is not a mutation — "which clouds are we connected to,
 and are they healthy?" is state every member of the org should see, and the Connect-cloud panel's
@@ -439,6 +443,42 @@ drift sweep and no "re-check daily" convenience — that is the poller
 forbids (VD4). `…/template` renders text only; it never reaches a customer's cloud, so
 [ADR 0015](../../../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md) is not in
 tension.
+
+**The delegation capability — ✅ built, unit R14, `tasks/02` (2026-09-04,
+[ADR 0082](../../../decisions/0082-the-connect-flow-is-a-durable-delegable-server-side-record.md) §3).**
+`POST｜DELETE /api/orgs/{org_id}/cloud-grants/{cloud}/delegation` are **admin-only + CSRF**
+(`_require_org_admin`): the `POST` body is `{recipient}` (free text, name or email, ≤200 chars, `422`
+otherwise; `409` if the grant is already `active`) and mints a signed single-purpose JWT
+(`auth.create_cloud_delegation_token` / `decode_cloud_delegation_token`, HS256 over the deployment
+session secret, `{purpose: "cloud-grant-delegation", org_id, cloud, jti, exp}`, **14-day** `exp`,
+`auth.CLOUD_DELEGATION_TOKEN_TTL_SECONDS`) plus a copy-me link
+`{base}/app/?delegation_token=…&org=…&cloud=…`. It is **never mailed**. The `DELETE` revokes now.
+State is seven nullable columns on `org_cloud_grants` (migration `0035`:
+`delegation_jti｜recipient｜issued_by｜issued_at｜expires_at｜opened_at｜revoked_at`), written only by
+`db.set_org_cloud_grant_delegation` / `mark_org_cloud_grant_delegation_opened` /
+`revoke_org_cloud_grant_delegation` — `audience` and `external_id` are in none of those statements, so
+issuing or re-issuing never re-mints them (VD2). The wait state (`recipient｜issued_by｜issued_at｜
+expires_at｜opened_at｜revoked_at｜active`) rides on every `_cloud_grant_body` as `grant.delegation`
+(row-derived, `null` until issued, never the `jti` or the token).
+
+The capability is enforced **server-side on every route it could reach**
+(`_authorize_cloud_grant_action`), never by hiding client controls. It is accepted **only** for its
+four operations, each for exactly its `(org, cloud)`: `GET /api/orgs/{org_id}/cloud-grants/{cloud}`
+(single-grant read — new in `tasks/02`; the first capability read stamps `delegation_opened_at`),
+`GET …/{cloud}/template`, `PATCH …/{cloud}` (paste-back — a body carrying `feature_scopes` or
+`preflight_can_create_identity` under a capability is a `403`, not a silent drop: a link cannot widen
+scope), and `POST …/{cloud}/validate`. A valid capability is checked against the row every request —
+`jti` must still equal `delegation_jti`, and the row must be neither revoked nor past
+`delegation_expires_at` — so a revoke or a re-issue lands within the same request cycle, no cached
+allow. Every **other** route (`…/cloud-grants` list, `PATCH｜DELETE …/{cloud}`'s config paths, the
+`…/delegation` routes themselves, and every non-grant route) keeps `_require_org_admin` /
+`_require_org_membership` / `get_identity`; a delegation JWT presented there is not a PAT hash, so it
+is a `401`. Paste-back / validate done under a capability record `updated_by` / `validated_by` as
+`delegation:<jti>` — attributed to the link, never to the issuing admin. The delegate's browser view
+is `ConnectCloud.tsx::DelegatedConnect`, rendered by `App.tsx` **instead of** the authenticated shell
+when the URL carries `delegation_token`, before `fetchMe` — so a delegate never sees the sign-in
+screen; an expired / revoked / tampered link shows a self-explaining dead-end with no org data and no
+login funnel.
 
 **`…/validate` also durably persists what it found — ✅ built, unit R13, `tasks/01` (2026-09-03,
 [ADR 0081](../../../decisions/0081-connector-validation-evidence-is-durable-and-failures-are-classified.md)
@@ -468,7 +508,24 @@ class, not on `last_error` prose, and shows the exact `gcloud services enable �
 `service_disabled` (unit R14 `tasks/01` keeps that message keyed on the class, not on
 message text, and renders R13's per-check classes on the class too).
 `is_evidence_of_least_privilege` (`permission_denied` only) is the guard
-any evidence surface must consult. No panel redesign — that is R14.
+any evidence surface must consult.
+
+**The evidence panel — ✅ built, unit R14, `tasks/03` (2026-09-04,
+[ADR 0082](../../../decisions/0082-the-connect-flow-is-a-durable-delegable-server-side-record.md) §5 +
+[ADR 0081](../../../decisions/0081-connector-validation-evidence-is-durable-and-failures-are-classified.md) §5).**
+`api.py::_cloud_grant_body` now derives `validation_denial_is_evidence` (top-level) and per-check
+`denial_is_evidence` from `connector_failures.is_evidence_of_least_privilege` — the client reads the
+booleans, never re-deriving the rule. `components/ConnectCloud.tsx` gains `OverPrivilegeBanner`
+(rendered right after `cloud-grant-head`, a plain `<div>` — never a `<details>` — keyed on the stored
+`over_privileged` class so the AWS/GCP prose-only signal is caught, not just Azure's
+`write_capable_roles`; visible to members too) and `EvidencePanel` (rendered for `active` grants):
+not-requested scopes shown as *not readable*; stored denials branched strictly on `denial_is_evidence`
+— a *verified boundary* vs *inconclusive, in those words* for `service_disabled`; the pinning /
+least-privilege check inversion stated inline (`checked: true` ⇒ over-privileged, matched by shape
+not a fixed name set); per-cloud audit-trail links (CloudTrail / Cloud Audit Logs / Activity Log)
+with the AWS assumed-role identity shape; a GCP script-output evidence note; a gathered-at date. No
+probe runs on view (ADR 0068). The write-capable warning moved out of `ValidationReport` into
+`OverPrivilegeBanner`.
 
 ## 6.1 Adapter / trigger contract
 

@@ -104,34 +104,82 @@ def test_validate_report_renders_three_states_not_two(settings_src):
     assert "we did not ask " in settings_src  # the one sentence the middle state needs
 
 
-def test_write_capable_warning_uses_its_own_field_and_is_not_buried(settings_src):
-    """VD5(d) / Azure §6.6. The grant is `active` — the happy path — and the warning rides
-    alongside it. The validator repeats the roles in `write_capable_roles` precisely so the
-    UI never parses prose, and the banner must render ABOVE the green check list."""
-    report = settings_src[settings_src.index("function ValidationReport") :]
-    # unit R13 (ADR 0081 §1) rewired this component to render the STORED grant, not a
-    # transient validate response — the prop (and this field read) is `grant`, not
-    # `result`, precisely so the warning survives a page reload.
-    assert "grant.write_capable_roles" in report
-    assert "urgency-banner" in report, "the write-capable warning has no prominent banner"
-    assert report.index("urgency-banner") < report.index("onboarding-checklist"), (
-        "the write-capable banner renders below the check list — VD5(d)'s warning is "
-        "buried under its own good news"
-    )
-    # It must not be re-rendered as one more line in the ordinary warnings list.
-    assert 'w.startsWith("WRITE ACCESS GRANTED")' in report
+def test_over_privilege_warning_is_beside_the_badge_and_never_collapsible(settings_src):
+    """VD5(d) / Azure §6.6 / ADR 0081 §1 / spec `tasks/03` Criteria 6, 7.
+
+    unit R14 `tasks/03` moved the over-privilege warning out of `ValidationReport` (which is
+    only on screen mid-flow) into `OverPrivilegeBanner`, rendered right after
+    `cloud-grant-head` on every load — "beside the green badge, until the customer narrows
+    the grant". Two regressions this guards:
+
+    - **the Azure-only-field trap (Criterion 6):** keying only on `write_capable_roles`
+      (which the validator populates on Azure alone) silently shows nothing for an AWS role
+      carrying `ReadOnlyAccess` or a GCP SA carrying `roles/viewer`. The banner must also
+      key on the stored top-level class `over_privileged`, which both prose and structured
+      paths drive (playbook §3).
+    - **burying it (Criterion 7):** it must be a plain block, never a `<details>` or inside
+      one — the one grant where the read-and-propose guarantee is void.
+    """
+    banner = settings_src[
+        settings_src.index("function OverPrivilegeBanner") : settings_src.index(
+            "function EvidencePanel"
+        )
+    ]
+    # Both signals — the Azure structured field AND the connector-generic stored class.
+    assert "grant.write_capable_roles" in banner
+    assert 'grant.validation_failure_class === "over_privileged"' in banner
+    # A plain <div>, not a disclosure widget.
+    assert "<details" not in banner
+    assert '<div className="urgency-banner cloud-overprivilege">' in banner
+
+    # Rendered beside the badge: after the head, before the editor branch — and for a
+    # member too (state, not a mutation).
+    card = settings_src[
+        settings_src.index("function CloudGrantCard") : settings_src.index(
+            "export function ConnectCloudSection"
+        )
+    ]
+    head = card.index('className="cloud-grant-head"')
+    mount = card.index("<OverPrivilegeBanner")
+    editor = card.index("{!canEdit ? (")
+    assert head < mount < editor, "the over-privilege banner is not beside the badge"
+
+    # ValidationReport must NOT re-render the write-capable roles as its own banner — the
+    # one place that judgement is rendered is the badge-adjacent banner. (It may still read
+    # the field to decide whether to suppress a duplicate warnings block.)
+    report = settings_src[
+        settings_src.index("function ValidationReport") : settings_src.index(
+            "function OverPrivilegeBanner"
+        )
+    ]
+    assert "cloud-overprivilege" not in report
+    assert "Write access granted" not in report
 
 
 def test_member_sees_state_only_and_every_control_is_admin_gated(settings_src):
     """ADR 0045: the admin role gates configuration *mutation*. A member sees the grant's
-    state; every create / paste-back / validate / delete control sits behind `isAdmin`."""
+    state; every editable control sits behind the editor branch.
+
+    unit R14 (ADR 0082 §3) widened the editor branch from `isAdmin` to `canEdit`
+    (`isAdmin || isDelegate`) so a delegation-link holder can run the paste-back and
+    validate steps — but `canManage` (`isAdmin && !isDelegate`) still gates the
+    config/destructive actions: create, disconnect, change the pre-flight answer, and
+    issue a delegation link. A plain member has neither, so still sees the readonly
+    branch."""
     card = settings_src[
         settings_src.index("function CloudGrantCard") : settings_src.index("function ConnectCloudSection")
     ]
-    assert "{!isAdmin ? (" in card
-    admin_branch = card[card.index("{!isAdmin ? (") :]
-    for control in ("createCloudGrant", "updateCloudGrant", "validateCloudGrant", "deleteCloudGrant"):
-        assert control in admin_branch, f"{control} is not inside the admin-only branch"
+    assert "{!canEdit ? (" in card
+    assert "const canEdit = isAdmin || isDelegate;" in card
+    assert "const canManage = isAdmin && !isDelegate;" in card
+    editor_branch = card[card.index("{!canEdit ? (") :]
+    # paste-back and validate are reachable by a delegate — inside the editor branch.
+    for control in ("updateCloudGrant", "validateCloudGrant"):
+        assert control in editor_branch, f"{control} is not inside the editor branch"
+    # create / disconnect / delegate-link are admin-only: gated on canManage.
+    assert "canManage && step === \"none\"" in card
+    assert "canManage && grant && (" in card  # the disconnect button
+    assert "canManage && grant && step !== \"connected\" && (" in card  # the DelegationPanel
     # An admin's own org role decides it, and only that.
     assert 'identity.role === "admin"' in settings_src
 

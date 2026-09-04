@@ -5,62 +5,65 @@
 
 ### Entry index — newest first
 
-52 entries, 5445 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+55 entries, 5824 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-04 | [phase-b/32 (unit R14) `tasks/01` — pre-flight readiness + the plain-language flow; connect panel](#2026-09-04-phase-b32-unit-r14-tasks01-pre-flight-readiness-the-plain-language-flow-connect-panel-extracted-from-settingstsx) | 5351–5510 |
-| 2026-09-04 | [phase-b/31 (unit R13) `tasks/03` — per-grant AWS names + the signed template URL — **UNIT R13 CO](#2026-09-04-phase-b31-unit-r13-tasks03-per-grant-aws-names-the-signed-template-url-unit-r13-complete) | 5206–5350 |
-| 2026-09-04 | [phase-b/31 (unit R13) `tasks/02` — the connector failure taxonomy](#2026-09-04-phase-b31-unit-r13-tasks02-the-connector-failure-taxonomy) | 5082–5205 |
-| 2026-09-03 | [phase-b/31 (unit R13) `tasks/01` — durable validation evidence + the `check_failed` status](#2026-09-03-phase-b31-unit-r13-tasks01-durable-validation-evidence-the-checkfailed-status) | 4958–5081 |
-| 2026-09-03 | [R12 `tasks/05`: the Connect cloud panel, and the unit closes](#2026-09-03-r12-tasks05-the-connect-cloud-panel-and-the-unit-closes) | 4694–4957 |
-| 2026-09-03 | [Correction to the `tasks/04` entry: the `deployment.md` criterion was ticked but only half done](#2026-09-03-correction-to-the-tasks04-entry-the-deploymentmd-criterion-was-ticked-but-only-half-done) | 4657–4693 |
-| 2026-09-03 | [phase-b/30 (unit R12) VD5(d) write-capable-role detection verified live; Azure RBAC propagation](#2026-09-03-phase-b30-unit-r12-vd5d-write-capable-role-detection-verified-live-azure-rbac-propagation-lag-found) | 4598–4656 |
-| 2026-09-03 | [phase-b/30 (unit R12) post-deploy verification: both hosted validators run live; one real defect](#2026-09-03-phase-b30-unit-r12-post-deploy-verification-both-hosted-validators-run-live-one-real-defect-found-and-fixed) | 4507–4597 |
-| 2026-09-03 | [phase-b/30 (unit R12) `tasks/04` — the Azure grant; **cross-tenant exchange VERIFIED LIVE**](#2026-09-03-phase-b30-unit-r12-tasks04-the-azure-grant-cross-tenant-exchange-verified-live) | 4325–4506 |
-| 2026-09-03 | [phase-b/30 (unit R12) `tasks/03` — the GCP grant (Workload Identity Federation); **live exchange](#2026-09-03-phase-b30-unit-r12-tasks03-the-gcp-grant-workload-identity-federation-live-exchange-verified) | 4118–4324 |
-| 2026-09-03 | [phase-b/30 (unit R12) `tasks/02` — the credential seam + the AWS grant; **live cross-account exc](#2026-09-03-phase-b30-unit-r12-tasks02-the-credential-seam-the-aws-grant-live-cross-account-exchange-verified) | 3855–4117 |
-| 2026-09-03 | [phase-b/30 (unit R12) `tasks/01` — the OIDC issuer + the `org_cloud_grants` record](#2026-09-03-phase-b30-unit-r12-tasks01-the-oidc-issuer-the-orgcloudgrants-record) | 3709–3854 |
-| 2026-09-01 | [phase-b/29 (unit X3) tasks/03 Step 8 — hosted clone sandboxed; **UNIT X3 COMPLETE, X1 UNBLOCKED*](#2026-09-01-phase-b29-unit-x3-tasks03-step-8-hosted-clone-sandboxed-unit-x3-complete-x1-unblocked) | 3579–3708 |
-| 2026-09-01 | [phase-b/29 (unit X3) tasks/03 Steps 1-7 — local-first execution; Step 8 (sandbox) not started](#2026-09-01-phase-b29-unit-x3-tasks03-steps-1-7-local-first-execution-step-8-sandbox-not-started) | 3442–3578 |
-| 2026-09-01 | [phase-b/29 (unit X3) tasks/02 — provider credential dispatch + `GIT_ASKPASS` injection; Step 5 f](#2026-09-01-phase-b29-unit-x3-tasks02-provider-credential-dispatch-gitaskpass-injection-step-5-folded-into-tasks03-by-user-decision) | 3326–3441 |
-| 2026-09-01 | [phase-b/29 (unit X3) tasks/01 — write-time URL validation + git-output redaction done; sandboxed](#2026-09-01-phase-b29-unit-x3-tasks01-write-time-url-validation-git-output-redaction-done-sandboxed-clone-step-5-blocked-and-reported) | 3213–3325 |
-| 2026-08-31 | [phase-b/19 (unit R1) tasks/03 — bundle ref pinned + deploy runbook staged; **live deploy NOT don](#2026-08-31-phase-b19-unit-r1-tasks03-bundle-ref-pinned-deploy-runbook-staged-live-deploy-not-done-no-signed-org) | 3164–3212 |
-| 2026-08-31 | [phase-1/08 (unit P7) tasks/03 — fail-loud load + `tenant_id ≡ org_id` validation](#2026-08-31-phase-108-unit-p7-tasks03-fail-loud-load-tenantid-orgid-validation) | 3085–3163 |
-| 2026-08-31 | [phase-1/08 (unit P7) tasks/02 — `GET /api/runtime/tenant-config` + `TenantRegistry` dual-source](#2026-08-31-phase-108-unit-p7-tasks02-get-apiruntimetenant-config-tenantregistry-dual-source) | 2991–3084 |
-| 2026-08-31 | [phase-1/08 (unit P7) tasks/01 — hosted-DB per-org runtime-config store + onboarding fields](#2026-08-31-phase-108-unit-p7-tasks01-hosted-db-per-org-runtime-config-store-onboarding-fields) | 2907–2990 |
-| 2026-08-31 | [phase-b/28 (unit R11) tasks/01 + tasks/02 — hosted webhook PR-review HITL gate — **UNIT R11 COMP](#2026-08-31-phase-b28-unit-r11-tasks01-tasks02-hosted-webhook-pr-review-hitl-gate-unit-r11-complete) | 2825–2906 |
-| 2026-08-30 | [phase-b/25 (unit R10) tasks/01 + tasks/02 — SRE reliability-posture digest + the consolidated Tr](#2026-08-30-phase-b25-unit-r10-tasks01-tasks02-sre-reliability-posture-digest-the-consolidated-track-c-read-only-proof-unit-r10-complete-track-c-r6-r10-complete) | 2730–2824 |
-| 2026-08-30 | [phase-b/24 (unit R9) tasks/01 — `pipeline-author` (draft-PR a repo-grounded pipeline file, never](#2026-08-30-phase-b24-unit-r9-tasks01-pipeline-author-draft-pr-a-repo-grounded-pipeline-file-never-deploy-unit-r9-complete) | 2662–2729 |
-| 2026-08-30 | [phase-b/23 (unit R8) tasks/01 + tasks/02 — pipeline read + re-run proposal, all three CI systems](#2026-08-30-phase-b23-unit-r8-tasks01-tasks02-pipeline-read-re-run-proposal-all-three-ci-systems-unit-r8-complete) | 2563–2661 |
-| 2026-08-30 | [phase-b/22 (unit R7) tasks/01 + tasks/02 — `ChangeProposal` + `infra-propose`/`infra-verify` + t](#2026-08-30-phase-b22-unit-r7-tasks01-tasks02-changeproposal-infra-proposeinfra-verify-the-org-scoped-sreops-gate-mode-b-one-mode-a-seam) | 2453–2562 |
-| 2026-08-30 | [phase-b/21 (unit R6) tasks/02 — Infrastructure agent + `--cloud`/`--question` + Activity digest](#2026-08-30-phase-b21-unit-r6-tasks02-infrastructure-agent---cloud--question-activity-digest) | 2375–2452 |
-| 2026-08-30 | [phase-b/27 (unit S5) tasks/01 — queue aging, colour bands, urgency with a stated reason](#2026-08-30-phase-b27-unit-s5-tasks01-queue-aging-colour-bands-urgency-with-a-stated-reason) | 2289–2374 |
-| 2026-08-30 | [phase-b/21 (unit R6) tasks/01 — read-only cloud-query foundation](#2026-08-30-phase-b21-unit-r6-tasks01-read-only-cloud-query-foundation) | 2189–2288 |
-| 2026-08-30 | [phase-b/26 (unit S4) — recommendations as a distinct record type — Mode A + Mode B, **UNIT S4 CO](#2026-08-30-phase-b26-unit-s4-recommendations-as-a-distinct-record-type-mode-a-mode-b-unit-s4-complete) | 2106–2188 |
-| 2026-08-30 | [phase-b/19 (unit R1) tasks/02 — `package-webhook` bundler + per-cloud ADO route + hosted enqueue](#2026-08-30-phase-b19-unit-r1-tasks02-package-webhook-bundler-per-cloud-ado-route-hosted-enqueue) | 2003–2105 |
-| 2026-08-30 | [phase-b/20 (unit R3) — webhook request-path de-blocking, Mode A + Mode B, **UNIT R3 COMPLETE**](#2026-08-30-phase-b20-unit-r3-webhook-request-path-de-blocking-mode-a-mode-b-unit-r3-complete) | 1941–2002 |
-| 2026-08-30 | [phase-b/19 (unit R1) Mode A + tasks/01 — contract table + packaging manifest format](#2026-08-30-phase-b19-unit-r1-mode-a-tasks01-contract-table-packaging-manifest-format) | 1871–1940 |
-| 2026-08-30 | [phase-b/18 (unit R4) tasks/03 — clean-container run GREEN + locked pair `v0.6.1`; **units R4 AND](#2026-08-30-phase-b18-unit-r4-tasks03-clean-container-run-green-locked-pair-v061-units-r4-and-r2-built) | 1784–1870 |
-| 2026-08-30 | [phase-b/18 (unit R4) tasks/01 + tasks/02 — deploy deleted, projector relocated, refs repointed](#2026-08-30-phase-b18-unit-r4-tasks01-tasks02-deploy-deleted-projector-relocated-refs-repointed) | 1639–1783 |
-| 2026-08-30 | [phase-b/16 (unit R2) tasks/03 — release + install half done; v0.6.0 shipped](#2026-08-30-phase-b16-unit-r2-tasks03-release-install-half-done-v060-shipped) | 1540–1638 |
-| 2026-08-30 | [phase-b/17 (unit S6) tasks/01 + tasks/02 + tasks/03 — **UNIT S6 COMPLETE**](#2026-08-30-phase-b17-unit-s6-tasks01-tasks02-tasks03-unit-s6-complete) | 1411–1539 |
-| 2026-08-30 | [phase-b/16 (unit R2) tasks/01 + tasks/02 done; tasks/03 partial](#2026-08-30-phase-b16-unit-r2-tasks01-tasks02-done-tasks03-partial) | 1341–1410 |
-| 2026-08-30 | [phase-b/15 (unit S3) tasks/01 + tasks/02 — **UNIT S3 COMPLETE**](#2026-08-30-phase-b15-unit-s3-tasks01-tasks02-unit-s3-complete) | 1251–1340 |
-| 2026-08-29 | [phase-b/11 (unit P6) task 03 (surfaces) — all Steps done; **unit P6 complete**](#2026-08-29-phase-b11-unit-p6-task-03-surfaces-all-steps-done-unit-p6-complete) | 1190–1250 |
-| 2026-08-29 | [phase-b/11 (unit P6) task 02 (capture at the engines) — all Steps done (new tests skipped per K7](#2026-08-29-phase-b11-unit-p6-task-02-capture-at-the-engines-all-steps-done-new-tests-skipped-per-k7) | 1129–1189 |
-| 2026-08-29 | [phase-b/11 (unit P6) task 01 (schema + record plumbing) — all Steps done (tests skipped per K7)](#2026-08-29-phase-b11-unit-p6-task-01-schema-record-plumbing-all-steps-done-tests-skipped-per-k7) | 1034–1128 |
-| 2026-08-29 | [phase-b/14 task 01 (`assigned_to` column, write path, read filter) — all Steps done](#2026-08-29-phase-b14-task-01-assignedto-column-write-path-read-filter-all-steps-done) | 930–1033 |
-| 2026-08-29 | [phase-b/10 task 03 (`/me` role field + minimal SPA gating) — Steps 1–5 done · **SPEC COMPLETE (u](#2026-08-29-phase-b10-task-03-me-role-field-minimal-spa-gating-steps-1-5-done-spec-complete-unit-s1) | 846–929 |
-| 2026-08-29 | [phase-b/10 task 02 (enforce admin on config routes) — Steps 1–6 done](#2026-08-29-phase-b10-task-02-enforce-admin-on-config-routes-steps-1-6-done) | 771–845 |
-| 2026-08-29 | [phase-b/10 task 01 (role column, migration, backfill, helpers) — Steps 1–5, 7 done](#2026-08-29-phase-b10-task-01-role-column-migration-backfill-helpers-steps-1-5-7-done) | 689–770 |
-| 2026-08-29 | [phase-b/13 task 03 (Wire the Native Skills) — Steps 1–7 done; **spec complete**](#2026-08-29-phase-b13-task-03-wire-the-native-skills-steps-1-7-done-spec-complete) | 587–688 |
-| 2026-08-29 | [phase-b/13 task 02 (`agent-cli report-run` + Local Spool) — Steps 1–9 done](#2026-08-29-phase-b13-task-02-agent-cli-report-run-local-spool-steps-1-9-done) | 477–586 |
-| 2026-08-29 | [phase-b/13 task 01 (Run Ingest Endpoint `POST /api/runs`) — Steps 1–7 done](#2026-08-29-phase-b13-task-01-run-ingest-endpoint-post-apiruns-steps-1-7-done) | 393–476 |
-| 2026-08-29 | [phase-b/12 task 03 (Live Cutover of app.vyomgrid.com) — Steps 10–12 done · P1 COMPLETE](#2026-08-29-phase-b12-task-03-live-cutover-of-appvyomgridcom-steps-10-12-done-p1-complete) | 297–392 |
-| 2026-08-29 | [phase-b/12 — decision only: `tenant_id="local"` history backfill (no code)](#2026-08-29-phase-b12-decision-only-tenantidlocal-history-backfill-no-code) | 278–296 |
-| 2026-08-29 | [phase-b/12 task 02 (Auth0 Tenant & OIDC Wiring) — Steps 7–9 done](#2026-08-29-phase-b12-task-02-auth0-tenant-oidc-wiring-steps-7-9-done) | 182–277 |
-| 2026-08-29 | [phase-b/12 task 01 (Delete the `local` Auth Mode) — Steps 1–6 done](#2026-08-29-phase-b12-task-01-delete-the-local-auth-mode-steps-1-6-done) | 74–181 |
+| 2026-09-04 | [phase-b/32 (unit R14) `tasks/03` — the evidence panel and the audit trail — **UNIT R14 COMPLETE*](#2026-09-04-phase-b32-unit-r14-tasks03-the-evidence-panel-and-the-audit-trail-unit-r14-complete) | 5719–5892 |
+| 2026-09-04 | [phase-b/32 (unit R14) `tasks/02` — the delegated cloud step: a signed single-purpose capability](#2026-09-04-phase-b32-unit-r14-tasks02-the-delegated-cloud-step-a-signed-single-purpose-capability) | 5553–5718 |
+| 2026-09-04 | [connector-experience chain committed (`54f6ed5`); no code this entry](#2026-09-04-connector-experience-chain-committed-54f6ed5-no-code-this-entry) | 5517–5552 |
+| 2026-09-04 | [phase-b/32 (unit R14) `tasks/01` — pre-flight readiness + the plain-language flow; connect panel](#2026-09-04-phase-b32-unit-r14-tasks01-pre-flight-readiness-the-plain-language-flow-connect-panel-extracted-from-settingstsx) | 5354–5516 |
+| 2026-09-04 | [phase-b/31 (unit R13) `tasks/03` — per-grant AWS names + the signed template URL — **UNIT R13 CO](#2026-09-04-phase-b31-unit-r13-tasks03-per-grant-aws-names-the-signed-template-url-unit-r13-complete) | 5209–5353 |
+| 2026-09-04 | [phase-b/31 (unit R13) `tasks/02` — the connector failure taxonomy](#2026-09-04-phase-b31-unit-r13-tasks02-the-connector-failure-taxonomy) | 5085–5208 |
+| 2026-09-03 | [phase-b/31 (unit R13) `tasks/01` — durable validation evidence + the `check_failed` status](#2026-09-03-phase-b31-unit-r13-tasks01-durable-validation-evidence-the-checkfailed-status) | 4961–5084 |
+| 2026-09-03 | [R12 `tasks/05`: the Connect cloud panel, and the unit closes](#2026-09-03-r12-tasks05-the-connect-cloud-panel-and-the-unit-closes) | 4697–4960 |
+| 2026-09-03 | [Correction to the `tasks/04` entry: the `deployment.md` criterion was ticked but only half done](#2026-09-03-correction-to-the-tasks04-entry-the-deploymentmd-criterion-was-ticked-but-only-half-done) | 4660–4696 |
+| 2026-09-03 | [phase-b/30 (unit R12) VD5(d) write-capable-role detection verified live; Azure RBAC propagation](#2026-09-03-phase-b30-unit-r12-vd5d-write-capable-role-detection-verified-live-azure-rbac-propagation-lag-found) | 4601–4659 |
+| 2026-09-03 | [phase-b/30 (unit R12) post-deploy verification: both hosted validators run live; one real defect](#2026-09-03-phase-b30-unit-r12-post-deploy-verification-both-hosted-validators-run-live-one-real-defect-found-and-fixed) | 4510–4600 |
+| 2026-09-03 | [phase-b/30 (unit R12) `tasks/04` — the Azure grant; **cross-tenant exchange VERIFIED LIVE**](#2026-09-03-phase-b30-unit-r12-tasks04-the-azure-grant-cross-tenant-exchange-verified-live) | 4328–4509 |
+| 2026-09-03 | [phase-b/30 (unit R12) `tasks/03` — the GCP grant (Workload Identity Federation); **live exchange](#2026-09-03-phase-b30-unit-r12-tasks03-the-gcp-grant-workload-identity-federation-live-exchange-verified) | 4121–4327 |
+| 2026-09-03 | [phase-b/30 (unit R12) `tasks/02` — the credential seam + the AWS grant; **live cross-account exc](#2026-09-03-phase-b30-unit-r12-tasks02-the-credential-seam-the-aws-grant-live-cross-account-exchange-verified) | 3858–4120 |
+| 2026-09-03 | [phase-b/30 (unit R12) `tasks/01` — the OIDC issuer + the `org_cloud_grants` record](#2026-09-03-phase-b30-unit-r12-tasks01-the-oidc-issuer-the-orgcloudgrants-record) | 3712–3857 |
+| 2026-09-01 | [phase-b/29 (unit X3) tasks/03 Step 8 — hosted clone sandboxed; **UNIT X3 COMPLETE, X1 UNBLOCKED*](#2026-09-01-phase-b29-unit-x3-tasks03-step-8-hosted-clone-sandboxed-unit-x3-complete-x1-unblocked) | 3582–3711 |
+| 2026-09-01 | [phase-b/29 (unit X3) tasks/03 Steps 1-7 — local-first execution; Step 8 (sandbox) not started](#2026-09-01-phase-b29-unit-x3-tasks03-steps-1-7-local-first-execution-step-8-sandbox-not-started) | 3445–3581 |
+| 2026-09-01 | [phase-b/29 (unit X3) tasks/02 — provider credential dispatch + `GIT_ASKPASS` injection; Step 5 f](#2026-09-01-phase-b29-unit-x3-tasks02-provider-credential-dispatch-gitaskpass-injection-step-5-folded-into-tasks03-by-user-decision) | 3329–3444 |
+| 2026-09-01 | [phase-b/29 (unit X3) tasks/01 — write-time URL validation + git-output redaction done; sandboxed](#2026-09-01-phase-b29-unit-x3-tasks01-write-time-url-validation-git-output-redaction-done-sandboxed-clone-step-5-blocked-and-reported) | 3216–3328 |
+| 2026-08-31 | [phase-b/19 (unit R1) tasks/03 — bundle ref pinned + deploy runbook staged; **live deploy NOT don](#2026-08-31-phase-b19-unit-r1-tasks03-bundle-ref-pinned-deploy-runbook-staged-live-deploy-not-done-no-signed-org) | 3167–3215 |
+| 2026-08-31 | [phase-1/08 (unit P7) tasks/03 — fail-loud load + `tenant_id ≡ org_id` validation](#2026-08-31-phase-108-unit-p7-tasks03-fail-loud-load-tenantid-orgid-validation) | 3088–3166 |
+| 2026-08-31 | [phase-1/08 (unit P7) tasks/02 — `GET /api/runtime/tenant-config` + `TenantRegistry` dual-source](#2026-08-31-phase-108-unit-p7-tasks02-get-apiruntimetenant-config-tenantregistry-dual-source) | 2994–3087 |
+| 2026-08-31 | [phase-1/08 (unit P7) tasks/01 — hosted-DB per-org runtime-config store + onboarding fields](#2026-08-31-phase-108-unit-p7-tasks01-hosted-db-per-org-runtime-config-store-onboarding-fields) | 2910–2993 |
+| 2026-08-31 | [phase-b/28 (unit R11) tasks/01 + tasks/02 — hosted webhook PR-review HITL gate — **UNIT R11 COMP](#2026-08-31-phase-b28-unit-r11-tasks01-tasks02-hosted-webhook-pr-review-hitl-gate-unit-r11-complete) | 2828–2909 |
+| 2026-08-30 | [phase-b/25 (unit R10) tasks/01 + tasks/02 — SRE reliability-posture digest + the consolidated Tr](#2026-08-30-phase-b25-unit-r10-tasks01-tasks02-sre-reliability-posture-digest-the-consolidated-track-c-read-only-proof-unit-r10-complete-track-c-r6-r10-complete) | 2733–2827 |
+| 2026-08-30 | [phase-b/24 (unit R9) tasks/01 — `pipeline-author` (draft-PR a repo-grounded pipeline file, never](#2026-08-30-phase-b24-unit-r9-tasks01-pipeline-author-draft-pr-a-repo-grounded-pipeline-file-never-deploy-unit-r9-complete) | 2665–2732 |
+| 2026-08-30 | [phase-b/23 (unit R8) tasks/01 + tasks/02 — pipeline read + re-run proposal, all three CI systems](#2026-08-30-phase-b23-unit-r8-tasks01-tasks02-pipeline-read-re-run-proposal-all-three-ci-systems-unit-r8-complete) | 2566–2664 |
+| 2026-08-30 | [phase-b/22 (unit R7) tasks/01 + tasks/02 — `ChangeProposal` + `infra-propose`/`infra-verify` + t](#2026-08-30-phase-b22-unit-r7-tasks01-tasks02-changeproposal-infra-proposeinfra-verify-the-org-scoped-sreops-gate-mode-b-one-mode-a-seam) | 2456–2565 |
+| 2026-08-30 | [phase-b/21 (unit R6) tasks/02 — Infrastructure agent + `--cloud`/`--question` + Activity digest](#2026-08-30-phase-b21-unit-r6-tasks02-infrastructure-agent---cloud--question-activity-digest) | 2378–2455 |
+| 2026-08-30 | [phase-b/27 (unit S5) tasks/01 — queue aging, colour bands, urgency with a stated reason](#2026-08-30-phase-b27-unit-s5-tasks01-queue-aging-colour-bands-urgency-with-a-stated-reason) | 2292–2377 |
+| 2026-08-30 | [phase-b/21 (unit R6) tasks/01 — read-only cloud-query foundation](#2026-08-30-phase-b21-unit-r6-tasks01-read-only-cloud-query-foundation) | 2192–2291 |
+| 2026-08-30 | [phase-b/26 (unit S4) — recommendations as a distinct record type — Mode A + Mode B, **UNIT S4 CO](#2026-08-30-phase-b26-unit-s4-recommendations-as-a-distinct-record-type-mode-a-mode-b-unit-s4-complete) | 2109–2191 |
+| 2026-08-30 | [phase-b/19 (unit R1) tasks/02 — `package-webhook` bundler + per-cloud ADO route + hosted enqueue](#2026-08-30-phase-b19-unit-r1-tasks02-package-webhook-bundler-per-cloud-ado-route-hosted-enqueue) | 2006–2108 |
+| 2026-08-30 | [phase-b/20 (unit R3) — webhook request-path de-blocking, Mode A + Mode B, **UNIT R3 COMPLETE**](#2026-08-30-phase-b20-unit-r3-webhook-request-path-de-blocking-mode-a-mode-b-unit-r3-complete) | 1944–2005 |
+| 2026-08-30 | [phase-b/19 (unit R1) Mode A + tasks/01 — contract table + packaging manifest format](#2026-08-30-phase-b19-unit-r1-mode-a-tasks01-contract-table-packaging-manifest-format) | 1874–1943 |
+| 2026-08-30 | [phase-b/18 (unit R4) tasks/03 — clean-container run GREEN + locked pair `v0.6.1`; **units R4 AND](#2026-08-30-phase-b18-unit-r4-tasks03-clean-container-run-green-locked-pair-v061-units-r4-and-r2-built) | 1787–1873 |
+| 2026-08-30 | [phase-b/18 (unit R4) tasks/01 + tasks/02 — deploy deleted, projector relocated, refs repointed](#2026-08-30-phase-b18-unit-r4-tasks01-tasks02-deploy-deleted-projector-relocated-refs-repointed) | 1642–1786 |
+| 2026-08-30 | [phase-b/16 (unit R2) tasks/03 — release + install half done; v0.6.0 shipped](#2026-08-30-phase-b16-unit-r2-tasks03-release-install-half-done-v060-shipped) | 1543–1641 |
+| 2026-08-30 | [phase-b/17 (unit S6) tasks/01 + tasks/02 + tasks/03 — **UNIT S6 COMPLETE**](#2026-08-30-phase-b17-unit-s6-tasks01-tasks02-tasks03-unit-s6-complete) | 1414–1542 |
+| 2026-08-30 | [phase-b/16 (unit R2) tasks/01 + tasks/02 done; tasks/03 partial](#2026-08-30-phase-b16-unit-r2-tasks01-tasks02-done-tasks03-partial) | 1344–1413 |
+| 2026-08-30 | [phase-b/15 (unit S3) tasks/01 + tasks/02 — **UNIT S3 COMPLETE**](#2026-08-30-phase-b15-unit-s3-tasks01-tasks02-unit-s3-complete) | 1254–1343 |
+| 2026-08-29 | [phase-b/11 (unit P6) task 03 (surfaces) — all Steps done; **unit P6 complete**](#2026-08-29-phase-b11-unit-p6-task-03-surfaces-all-steps-done-unit-p6-complete) | 1193–1253 |
+| 2026-08-29 | [phase-b/11 (unit P6) task 02 (capture at the engines) — all Steps done (new tests skipped per K7](#2026-08-29-phase-b11-unit-p6-task-02-capture-at-the-engines-all-steps-done-new-tests-skipped-per-k7) | 1132–1192 |
+| 2026-08-29 | [phase-b/11 (unit P6) task 01 (schema + record plumbing) — all Steps done (tests skipped per K7)](#2026-08-29-phase-b11-unit-p6-task-01-schema-record-plumbing-all-steps-done-tests-skipped-per-k7) | 1037–1131 |
+| 2026-08-29 | [phase-b/14 task 01 (`assigned_to` column, write path, read filter) — all Steps done](#2026-08-29-phase-b14-task-01-assignedto-column-write-path-read-filter-all-steps-done) | 933–1036 |
+| 2026-08-29 | [phase-b/10 task 03 (`/me` role field + minimal SPA gating) — Steps 1–5 done · **SPEC COMPLETE (u](#2026-08-29-phase-b10-task-03-me-role-field-minimal-spa-gating-steps-1-5-done-spec-complete-unit-s1) | 849–932 |
+| 2026-08-29 | [phase-b/10 task 02 (enforce admin on config routes) — Steps 1–6 done](#2026-08-29-phase-b10-task-02-enforce-admin-on-config-routes-steps-1-6-done) | 774–848 |
+| 2026-08-29 | [phase-b/10 task 01 (role column, migration, backfill, helpers) — Steps 1–5, 7 done](#2026-08-29-phase-b10-task-01-role-column-migration-backfill-helpers-steps-1-5-7-done) | 692–773 |
+| 2026-08-29 | [phase-b/13 task 03 (Wire the Native Skills) — Steps 1–7 done; **spec complete**](#2026-08-29-phase-b13-task-03-wire-the-native-skills-steps-1-7-done-spec-complete) | 590–691 |
+| 2026-08-29 | [phase-b/13 task 02 (`agent-cli report-run` + Local Spool) — Steps 1–9 done](#2026-08-29-phase-b13-task-02-agent-cli-report-run-local-spool-steps-1-9-done) | 480–589 |
+| 2026-08-29 | [phase-b/13 task 01 (Run Ingest Endpoint `POST /api/runs`) — Steps 1–7 done](#2026-08-29-phase-b13-task-01-run-ingest-endpoint-post-apiruns-steps-1-7-done) | 396–479 |
+| 2026-08-29 | [phase-b/12 task 03 (Live Cutover of app.vyomgrid.com) — Steps 10–12 done · P1 COMPLETE](#2026-08-29-phase-b12-task-03-live-cutover-of-appvyomgridcom-steps-10-12-done-p1-complete) | 300–395 |
+| 2026-08-29 | [phase-b/12 — decision only: `tenant_id="local"` history backfill (no code)](#2026-08-29-phase-b12-decision-only-tenantidlocal-history-backfill-no-code) | 281–299 |
+| 2026-08-29 | [phase-b/12 task 02 (Auth0 Tenant & OIDC Wiring) — Steps 7–9 done](#2026-08-29-phase-b12-task-02-auth0-tenant-oidc-wiring-steps-7-9-done) | 185–280 |
+| 2026-08-29 | [phase-b/12 task 01 (Delete the `local` Auth Mode) — Steps 1–6 done](#2026-08-29-phase-b12-task-01-delete-the-local-auth-mode-steps-1-6-done) | 77–184 |
 
 <!-- END GENERATED: log-index -->
 
@@ -5546,3 +5549,344 @@ Memory `project-r13-r14-r15-connector-experience` + `MEMORY.md` updated to recor
 
 **Where the next session starts:** unchanged — **R14 `tasks/02`**, the signed delegation link.
 Baseline `512 passed`.
+
+## 2026-09-04 — phase-b/32 (unit R14) `tasks/02` — the delegated cloud step: a signed single-purpose capability
+
+**Stream:** `deployment`. Spec [phase-b/32](../constitution/specs/phase-b/32-guided-connect-experience/spec-plan.md),
+[tasks/02](../constitution/specs/phase-b/32-guided-connect-experience/tasks/02-the-delegated-cloud-step.md).
+Mode B, all 7 Steps done. Governing ADR:
+[0082](../decisions/0082-the-connect-flow-is-a-durable-delegable-server-side-record.md) §3
+(delegable by signed link to someone with no account) + §1 (the grant row is the only state) ·
+[ADR 0032](../decisions/0032-all-surfaces-authenticate-through-the-hosted-app.md) (the hosted app
+stays the sole issuer — this narrows *reach*, not *issuance*). Spec stays `partial`; **`tasks/03`
+(evidence panel) is the only step left**.
+
+**Test baseline: `512 passed` before the first edit (matches the spec), `512 passed` after.**
+**No new committed tests** — K7, the user chose "verify by throwaway script only" (same call as
+`tasks/01` and R13's three tasks). The script
+(`scratchpad/verify_delegation.py`) mints real PATs and runs every request through the real
+`get_identity` — no `dependency_overrides` — and covers **every** Evaluation Criterion a backend
+script can. One existing source-assertion test was **updated, not added**
+(`test_connect_cloud_panel.py::test_member_sees_state_only_and_every_control_is_admin_gated`) to
+track the `isAdmin` → `canEdit`/`canManage` split (the editor branch widened so a delegate can run
+paste-back + validate; create/disconnect/delegate-link stay `canManage`). One existing test
+(`test_cloud_grant_typescript_type_matches_the_live_api_body`) required the new `delegation` key be
+declared on the `CloudGrant` TS interface — done.
+
+**What shipped.**
+
+1. **The capability primitive (Step 1 · `agent_monitoring/auth.py`).** Re-used the repo's existing
+   signing primitive rather than a second scheme: `create_cloud_delegation_token` /
+   `decode_cloud_delegation_token` / `new_delegation_jti` are the exact shape of R13's
+   `create_cloud_template_token` — JWT HS256 over the deployment `session_secret`, a `purpose`
+   claim (`"cloud-grant-delegation"`), `{org_id, cloud, jti, iat, exp}`, **no audience in the token**
+   (Evaluation Criterion, ADR 0082 §3 — the audience is the per-grant isolation control and stays in
+   the body). TTL `CLOUD_DELEGATION_TOKEN_TTL_SECONDS = 14 days` (user decision this session; ADR
+   0082 §3 says the enterprise hand-off is "measured in days"; revocable / re-issuable at any time
+   regardless). `decode_*` returns `None` for a bad signature, tampered payload, expired `exp`, or
+   wrong purpose — and the docstring states plainly that `None` is **not the whole check**.
+
+2. **Durable delegation state (Step 4 · migration `0035_cloud_grant_delegation` + both db backends).**
+   Seven nullable text columns on `org_cloud_grants`: `delegation_jti` (matched against the token
+   every request — NULL = no active link), `delegation_recipient` (free text, ≤200 chars — we do not
+   mail it), `delegation_issued_by` (the admin — but see attribution below), `delegation_issued_at` /
+   `delegation_expires_at`, `delegation_opened_at` (NULL until the recipient's first load — first-open,
+   not last), `delegation_revoked_at`. Three new mirrored keyword-only store helpers —
+   `set_org_cloud_grant_delegation` (issue / re-issue: fresh `jti`, resets opened/revoked),
+   `mark_org_cloud_grant_delegation_opened` (idempotent — `WHERE … AND delegation_opened_at IS NULL`),
+   `revoke_org_cloud_grant_delegation` (stamps `revoked_at`, **clears `jti`**) — paired in
+   `db_sqlite.py` + `db_postgres.py`, re-exported from `db.py`. `audience` / `external_id` /
+   `created_at` are in **none** of these statements (VD2). `_CLOUD_GRANT_COLUMNS` extended on both
+   backends; `_cloud_grant_body` gained `"delegation": _delegation_state(row)` (row-derived, `null`
+   until issued, never the `jti` or token).
+
+3. **Server-side enforcement on every route (Steps 2, 6 · `agent_monitoring/api.py`).** New
+   module-level `_authorize_cloud_grant_action(request, conn, org_id, cloud, *, mutating)` and
+   `_delegation_claims(request)`. A valid capability is accepted **only** when `claims.org_id/cloud`
+   match the route AND `hmac.compare_digest(row.delegation_jti, claims.jti)` AND the row is neither
+   revoked nor past `delegation_expires_at` — a live DB read every request, so revoke/re-issue land
+   in the same cycle. On any failure: one `403` with a body a stranger can act on and nothing else.
+   Otherwise: `get_identity` + `_require_org_admin` + (mutating) `_check_csrf`. Applied to the four
+   permitted routes — new `GET /api/orgs/{org_id}/cloud-grants/{cloud}` (single-grant read; the
+   capability's first success stamps `delegation_opened_at`), `GET …/{cloud}/template`,
+   `PATCH …/{cloud}` (paste-back), `POST …/{cloud}/validate`. **The `PATCH` refuses a delegate body
+   carrying `feature_scopes` or `preflight_can_create_identity` with a `403`** (ADR 0082 §3: a link
+   cannot widen scope). Every **other** cloud-grant and non-grant route keeps `_require_org_admin` /
+   `_require_org_membership` / `get_identity` untouched — a delegation JWT there is not a PAT hash, so
+   `get_identity` `401`s it. **This is the refusal matrix, enforced by construction, not by hiding
+   client controls.**
+
+4. **Attribution to the link (Step 3).** `PATCH` and `validate` under a capability pass
+   `updated_by` / `actor` = `f"delegation:{jti}"` — `_GrantActor.actor`. Verified: a delegated
+   paste-back stores `delegation:<jti>` in `updated_by`, a delegated validate stores it in
+   `validated_by` (R13's evidence actor field), an admin paste-back stores the admin user id.
+
+5. **Issue / revoke routes (Steps 1, 5).** `POST /api/orgs/{org_id}/cloud-grants/{cloud}/delegation`
+   (`CloudGrantDelegationRequest {recipient}`, `422` empty / >200, `409` if the grant is already
+   `active`) → mints `jti` + token, writes the columns, returns `{link, expires_in_seconds,
+   delegation}`. `link = {request.base_url}/app/?delegation_token=…&org=…&cloud=…` — org/cloud are not
+   secret (the server re-checks them against the signed token). **Not mailed.**
+   `DELETE …/delegation` → `revoke_org_cloud_grant_delegation`, immediate. Both admin-only + CSRF.
+
+6. **The delegate's browser view (Step 6 · frontend).** `App.tsx` reads `?delegation_token=&org=&cloud=`
+   from the URL **before `fetchMe`** and renders `ConnectCloud.tsx::DelegatedConnect` *instead of*
+   the authed shell — so a delegate never sees the sign-in screen (Step 5: no login funnel).
+   `CloudGrantCard` was parameterised: `identity.org_id` → an `orgId` prop; new `isDelegate` /
+   `capabilityToken` props; `canEdit = isAdmin || isDelegate` gates the editor branch,
+   `canManage = isAdmin && !isDelegate` gates create / disconnect / the pre-flight resume / the new
+   `DelegationPanel`. `api.ts` gained `issueCloudDelegation` / `revokeCloudDelegation` /
+   `fetchCloudGrant` and an optional `capabilityToken` (→ `Authorization: Bearer`) on the
+   template / paste-back / validate calls. `DelegatedConnect` shows a **self-explaining dead end**
+   (no org data, no member data, no login prompt) on `401/403/404`. `DelegationPanel` (admin) shows
+   the row-derived wait state — recipient / issued / opened-or-not / expiry — plus issue / revoke,
+   opens by default when the pre-flight answer routed here (`no` / `unknown`), and shows the minted
+   link **once** (`CopyLinkField` — the server never returns the token again).
+   `tsc -b --force` exit 0, `npm run build` exit 0.
+
+**Evaluation Criteria — all verified** (script transcript below, `scratchpad/verify_delegation.py`;
+the validators cannot reach a real cloud from a test, so `validate_aws_grant` was stubbed to a real
+`invalid` outcome-with-evidence for Criterion 8's `validated_by` observation, and Criterion 11's
+"self-explaining rejection" line is checked against a *revoked* token since an *expired* JWT decodes
+to nothing and correctly falls through to a generic `401`):
+
+```
+== Criterion 1 — the refusal matrix (valid orgA/aws capability) ==
+  runtime-config 401 · members 401 · repos 401 · /api/runs 401 · /api/approvals 401 · grant-list 401
+  (orgA,gcp) read/template/PATCH/validate 403 · (orgB,aws) read/template/PATCH/validate 403
+  PATCH (orgA,aws) {feature_scopes} 403 · DELETE grant 401 · POST delegation 401 · DELETE delegation 401
+== Criterion 2 — four permitted ops ==  read 200 · template 200 (+signed quick-create URL) · paste-back 200 · validate 200
+== Criterion 3 — stale (re-issued-over) capability ==  read/template/paste-back/validate all 403
+== Criterion 3 — expired capability ==  read/template/paste-back/validate all 401
+== Criterion 4 — revoked within the same cycle ==  works before revoke · revoke 200 · next call 403 (no cached allow)
+== Criterion 5 — token tampering ==  last-char + mid-token flip both rejected
+== Criterion 6 — two grants' capabilities not interchangeable ==  each 403 on the other's grant · tokens differ
+== Criterion 7 — no org session ==  no set-cookie on read/template/paste-back/validate
+== Criterion 8 — attribution ==  delegated paste-back updated_by=delegation:<jti> · delegated validate validated_by=delegation:<jti> · admin paste-back updated_by=admin-a
+== Criterion 9 — issue/re-issue ==  audience + external_id unchanged
+== Criterion 10 — wait state from a fresh session ==  recipient/issued_at/expiry/opened-or-not visible · opens on first delegate load · idempotent (first-open, not last)
+== Criterion 11 — dead-link body ==  no member data, no org internals, no login funnel; revoked body is the self-explaining rejection
+== Criterion 12 ==  uv run pytest 512→512 · tsc -b + npm run build exit 0
+ALL CHECKS PASSED
+```
+
+**Evaluation Criterion 13 — not verified: a second person has NOT walked the delegated flow
+end-to-end in a browser.** There is no frontend test runner in this repo; `DelegatedConnect`,
+`DelegationPanel`, the `App.tsx` boot branch and the `capabilityToken` plumbing are verified by
+`tsc -b --force` + `npm run build` + the updated source-assertion test, never by a rendered tree.
+A first real walkthrough (admin issues a link → second person opens it in a fresh browser with no
+account → runs the artifact → pastes back → validates → admin sees "opened" then "connected") is
+**owed** and should be added to the connector-experience playbook when done.
+
+**Files touched.** `agent_monitoring/auth.py` (delegation token primitive), `agent_monitoring/api.py`
+(`CloudGrantDelegationRequest`, `_GrantActor`, `_delegation_state`, `_delegation_claims`,
+`_authorize_cloud_grant_action`, `_cloud_grant_body` +delegation, single-grant GET, template/PATCH/
+validate re-authed, `POST｜DELETE …/delegation`), `agent_monitoring/db.py` + `db_sqlite.py` +
+`db_postgres.py` (`_CLOUD_GRANT_COLUMNS` + three helpers), `agent_monitoring/migrations/versions/
+0035_cloud_grant_delegation.py` (new). Frontend: `App.tsx`, `components/ConnectCloud.tsx`
+(`CloudGrantCard` parameterised, `DelegationPanel`, `CopyLinkField`, `DelegatedConnect`), `api.ts`,
+`types.ts` (`CloudGrantDelegation`, `CloudGrantDelegationIssued`, `CloudGrant.delegation`),
+`index.css` (`.cloud-delegation`). Tests: `tests/agent_monitoring/test_connect_cloud_panel.py`
+(one existing test updated). Docs: `docs/help/onboarding.md` (the delegated path),
+`map/01-feature-map.md` (F21e + Files rows + auth.py row + reverse index),
+`map/02-module-graph.md` (auth.py delegation token), `map/03-runtime-flows.md` (new **R13a′** flow),
+`map/04-data-contracts.md` (revision `0035` paragraph + helper list),
+`map/05-surface-map.md` (**The delegation capability** subsection), the spec-plan Status line +
+Planned Scope rows 7–9.
+
+**Seam note.** Adding three mirrored keyword-only store helpers and seven additive nullable columns
+to `org_cloud_grants` is additive within a decided spec — ADR 0082 §Consequences already names "A new
+signed-capability path exists that is not an org session … its scope must be enforced server-side on
+every route it can reach" and §3 specifies the capability. Not a new seam; no ADR needed. Both
+backends kept in signature-sync (ADR 0007). The delegation token re-uses `auth.py`'s existing
+HS256/`session_secret` primitive — no new secret, no new identity provider (ADR 0032).
+
+**Decisions made this session (all settled by the user at the top of the session, none new for an
+ADR):** delegate view = SPA boot branch reusing `ConnectCloud` (not a separate page); token scheme =
+JWT `purpose` + `jti` matched to a grant column (not a separate table); TTL = 14 days; verification =
+throwaway script only, no committed tests (K7). No product-shape decision.
+
+**Not committed** (K8).
+
+**Where the next session starts:** **R14 `tasks/03`** — the evidence panel ("what this grant
+*cannot* read"), the negative control, and the per-cloud audit-trail pointers. It depends on R13's
+stored, classified evidence and on `is_evidence_of_least_privilege` (`permission_denied` only —
+ADR 0081 §5); a `service_disabled` denial must render as *inconclusive*, in those words, never as
+"we cannot read your logs" (Review Note 10). Baseline for `tasks/03`: `512 passed`. When it lands,
+flip the spec-plan Status line to `built`.
+
+---
+
+## 2026-09-04 — phase-b/32 (unit R14) `tasks/03` — the evidence panel and the audit trail — **UNIT R14 COMPLETE**
+
+**Stream:** `deployment`. Spec [phase-b/32](../constitution/specs/phase-b/32-guided-connect-experience/spec-plan.md),
+[tasks/03](../constitution/specs/phase-b/32-guided-connect-experience/tasks/03-the-evidence-panel-and-the-audit-trail.md).
+Mode B, all 8 Steps done. Governing:
+[ADR 0082](../decisions/0082-the-connect-flow-is-a-durable-delegable-server-side-record.md) §5 +
+[ADR 0081](../decisions/0081-connector-validation-evidence-is-durable-and-failures-are-classified.md)
+§5 (a denial is evidence of a boundary **only** when the class is `permission_denied`) +
+[ADR 0068](../decisions/0068-observability-is-a-connector-family-push-triggered-and-pull-enriched.md)
+(no scheduled re-validation, no refresh-on-view). Spec Status flipped to **`built`** — R14 is done.
+
+**Test baseline: `512 passed` before the first edit (matches the spec), `512 passed` after.** **No
+new committed tests** — K7. One existing structural test was **renamed and rewritten, not added**:
+`test_write_capable_warning_uses_its_own_field_and_is_not_buried` →
+`test_over_privilege_warning_is_beside_the_badge_and_never_collapsible` (the warning moved out of
+`ValidationReport` into `OverPrivilegeBanner`; the new test asserts it keys on the stored
+`over_privileged` class *and* `write_capable_roles`, is a plain `<div>` not a `<details>`, and mounts
+after `cloud-grant-head` / before the editor branch — Criteria 6, 7). No frontend test runner exists;
+the rendering criteria are verified by `npx tsc -b` + `npm run build` exit 0, source-level
+assertions, and a **throwaway script** (`scratchpad/verify_evidence_panel.py`) that builds grants
+with constructed stored evidence through the real `TestClient` and asserts the server-computed
+evidence booleans — transcript below.
+
+**What shipped.**
+
+1. **The evidence judgment is made once, server-side (Step 1 · Criterion 3 · `agent_monitoring/api.py`).**
+   `_cloud_grant_body` now imports `agent_core.connector_failures` and adds
+   `validation_denial_is_evidence` (top-level bool) and `denial_is_evidence` on **every** entry of
+   `checks[]` — both `connector_failures.is_evidence_of_least_privilege(...)`, which is `True` for
+   `permission_denied` and no other class. The client reads the booleans; it never re-derives the
+   rule or matches a provider message. Response-only, **no migration**. `CloudGrant` /
+   `CloudGrantCheck` in `frontend/src/types.ts` declare the fields (`CloudGrantValidation` left
+   untouched — the panel renders from the stored `grant`, ADR 0081 §1).
+
+2. **`OverPrivilegeBanner` — beside the badge, never collapsible (Step 4 · Criteria 6, 7).** New
+   component rendered right after `cloud-grant-head` (before the `!canEdit` branch, so a **member**
+   sees it too — state, not a mutation). Keyed on `grant.validation_failure_class === "over_privileged"`
+   **or** `write_capable_roles.length > 0` — the first catches the AWS `ReadOnlyAccess` / GCP
+   `roles/viewer` prose-only signal that a `write_capable_roles`-only check (the Azure-only-field
+   trap) would miss. Plain `<div className="urgency-banner cloud-overprivilege">` — asserted not to
+   be a `<details>`. The old banner was **removed from `ValidationReport`**; `ValidationReport` now
+   only renders the non-over-privilege `warnings` (trust-not-pinned etc.), suppressing them entirely
+   when the grant is over-privileged so the badge-adjacent banner is the single home.
+
+3. **`EvidencePanel` — what the grant CANNOT do, from stored evidence only (Steps 1, 2, 7 · Criteria
+   1, 2, 9, 10).** Rendered for `step === "connected"`, after the big ternary (members included).
+   - **Not-requested scopes:** `CLOUD_SCOPES[cloud]` minus `grant.feature_scopes` → *"not requested;
+     not readable"* — derived from the grant's own closed scope set, framed as such.
+   - **Stored denials:** `grant.checks.filter(c => c.ok === false)`, branched **strictly** on
+     `c.denial_is_evidence` — `true` → *"Verified boundary: a `<check>` read was evaluated by your
+     cloud and refused … direct evidence the grant does not carry that access"*; `false` →
+     *"Inconclusive: … did not establish a permission boundary"*, and for `c.failure_class ===
+     "service_disabled"` the extra sentence *"identical on an over-privileged account, so it tells us
+     nothing about permissions."* Never hidden, never counted.
+   - **gathered-at date** (`relativeTime(last_validated_at ?? last_check_attempted_at)`) with an
+     explicit "not re-checked when you open this page".
+   - **No probe on mount:** `validateCloudGrant(` appears exactly once in the file (the button
+     onClick); grep for `setInterval|setTimeout\(.*validat|poll|refresh` is empty (Criterion 10).
+
+4. **The three-state check list keeps the inversion note (Step 3 · Criteria 4, 5).** The existing
+   `ValidationReport` `<ul>` already rendered pass / fail / *could not verify* and iterates
+   `grant.checks` with **no name allowlist** (an unseen check name renders — Criterion 5, verified by
+   injecting `some_future_check_name`). Added: a `checked: true` entry whose name matches
+   `/bound|privilege|scoped/` (the pinning / least-privilege family, matched **by shape** not a fixed
+   set — Review Note 12) now carries an inline note that `checked: true` there means the role is
+   over-privileged and that *"could not verify"* is the expected result on a correct grant.
+
+5. **The audit trail, per cloud (Step 5 · Criterion 8).** `CLOUD_AUDIT_TRAIL` — a link to each
+   cloud's **own** console audit surface (`console.aws.amazon.com/cloudtrailv2`,
+   `console.cloud.google.com/logs/query`, `portal.azure.com` Activity Log) plus one line on how to
+   filter. AWS additionally renders the assumed-role identity shape
+   `arn:aws:sts::<account>:assumed-role/VyomGridFederatedReadRole-<first 8 of external_id>/vyomgrid-<…>…`
+   from `grant.external_id.slice(0, 8)`. Full queries are **not restated** — a line points at
+   `onboarding.md` §5.
+
+6. **The GCP script's own output as connect-time evidence (Step 6).** GCP `active` grants get a
+   `<details>` — *"the connect script already printed your proof"* — naming the project IAM policy
+   (one role per scope) and the service-account policy (single `principal://…/subject/org:<uuid>`
+   member, no `principalSet`) as proof the customer captured themselves. We do not store the output.
+
+7. **CSS.** `index.css` — `.cloud-overprivilege` (plain block), `.cloud-evidence` (top border),
+   `.cloud-audit-trail` (bordered box).
+
+**Evaluation Criteria — all 12 met.**
+
+| # | Verified by |
+|---|---|
+| 1 | throwaway script: a `permission_denied` check → `denial_is_evidence: true` + grant `validation_denial_is_evidence: true`; a `service_disabled` check → both `false`. Both render branches present in `EvidencePanel` (verified-boundary `<li>` vs inconclusive `<li>` with the `service_disabled` sentence). |
+| 2 | `grep -n "SERVICE_DISABLED\|PERMISSION_DENIED\|service_disabled\|permission_denied" ConnectCloud.tsx` → only comments, two `CLOUD_FAILURE_CLASS_COPY` message-map keys, and two `failure_class === "service_disabled"` **class** branches. No `.match/.includes/.test/.indexOf` against a provider message (script regex check). No HTTP-status branch in `EvidencePanel`. |
+| 3 | `EvidencePanel` reads `c.denial_is_evidence` only; script asserts no `=== "permission_denied"` / substring comparison anywhere in the component; the judgment is `is_evidence_of_least_privilege` in `api.py`, one call site each for the top-level and per-check field. |
+| 4 | existing `!c.checked ? "unverified"` third state + `CLOUD_UNVERIFIABLE_COPY` (test `test_validate_report_renders_three_states_not_two` still green). |
+| 5 | script injects `some_future_check_name` (ok:null, checked:false) — appears in `grant.checks` unmodified; no `KNOWN_CHECK` / allowlist in the component. |
+| 6 | script: banner keys on `validation_failure_class === "over_privileged"` **and** `write_capable_roles`; mounts after `cloud-grant-head`, before `{!canEdit ? (`. New test asserts the same. |
+| 7 | new test: `"<details" not in banner` and the banner is `<div className="urgency-banner cloud-overprivilege">`. |
+| 8 | script: `console.aws.amazon.com` / `console.cloud.google.com` / `portal.azure.com` all present; `assumed-role/VyomGridFederatedReadRole-` + `external_id.slice(0, 8)` present. |
+| 9 | script: `validateCloudGrant(` count == 1 (button only); gathered-at line renders `relativeTime(...)`. |
+| 10 | script regex `setInterval\|setTimeout\(.*validat\|poll\|refresh` (case-insensitive) → no match. |
+| 11 | `uv run pytest` → `512 passed` before and after (2026-09-04). `npx tsc -b --force` + `npm run build` exit 0. |
+| 12 | This entry. **Verified by source-level assertion / throwaway script, NOT a rendered tree:** 1, 2, 3, 4, 5, 6, 7, 8, 9, 10. **A live browser walkthrough did NOT happen** — no frontend test runner in this repo; owed and flagged in `onboarding.md`, playbook §9, and the spec Status line. |
+
+```
+== verify_evidence_panel.py (throwaway, scratchpad) ==
+  OK  permission_denied check -> denial_is_evidence True
+  OK  permission_denied grant -> validation_denial_is_evidence True
+  OK  service_disabled check -> denial_is_evidence False
+  OK  service_disabled grant -> validation_denial_is_evidence False
+  OK  passing check -> denial_is_evidence False
+  OK  checked:false check -> denial_is_evidence False
+  OK  EvidencePanel keys on denial_is_evidence / keys service_disabled by class
+  OK  no regex / substring match on a provider message in EvidencePanel
+  OK  no HTTP-status branch in EvidencePanel
+  OK  no `=== "permission_denied"` comparison anywhere in the component
+  OK  checks iterated with no name allowlist (unknown name renders)
+  OK  banner keys on over_privileged class AND write_capable_roles; plain <div>, no <details>
+  OK  banner mounts after the head and before the editor branch
+  OK  aws / gcp / azure audit-trail links present; AWS names the assumed-role identity shape
+  OK  no validate on mount (1 call site); no setInterval/poll/refresh
+  RESULT: ALL CHECKS PASSED
+```
+
+**A real limit, stated plainly.** The connect-time validator (`cloud_credentials.validate_*_grant`)
+probes **only the scopes the grant did request** — it runs no deliberate read outside the granted
+set. So on a healthy least-privilege `active` grant there is no stored `permission_denied` denial for
+the panel to render as a verified boundary; the negative control there rests on the not-requested
+scope list and the `checked:false` least-privilege checks. The "verified boundary" branch fires on
+failing `read:<granted-scope>` checks and per-check classes, and is demonstrated above against
+constructed evidence. A proper **stored negative-control probe** (validate attempts one read outside
+the granted set and records the denial) is a small R13-shaped follow-up — recorded in the playbook
+§6 item 5 and §9, not built here (out of scope: "Running new probes to generate evidence").
+
+**Files touched.** `agent_monitoring/api.py` (`_cloud_grant_body`: `connector_failures` import,
+`_annotate_check`, `validation_denial_is_evidence`). `agent_monitoring/frontend/src/components/ConnectCloud.tsx`
+(`CLOUD_AUDIT_TRAIL`, `CLOUD_AUDIT_GUIDE_COPY`, `GCP_SCRIPT_OUTPUT_EVIDENCE_COPY`,
+`isPinningOrLeastPrivilegeCheck`, `OverPrivilegeBanner`, `EvidencePanel`, the inversion note in
+`ValidationReport`'s check list, the write-capable banner removed from `ValidationReport`, both new
+components mounted in `CloudGrantCard`). `agent_monitoring/frontend/src/types.ts`
+(`CloudGrant.validation_denial_is_evidence`, `CloudGrantCheck.denial_is_evidence`).
+`agent_monitoring/frontend/src/index.css` (three classes).
+`tests/agent_monitoring/test_connect_cloud_panel.py` (one test renamed + rewritten — not added).
+Docs: `docs/help/onboarding.md` (evidence-panel paragraph in the panel narrative),
+`docs/help/connector-experience-playbook.md` (§2 bullet struck, §5 negative-control + GCP
+script-output paragraphs, §6 item 5 struck-with-follow-up, §9 two new "not proven" bullets),
+`docs/constitution/product/map/01-feature-map.md` (F21e + Files rows + reverse index),
+`map/03-runtime-flows.md` (new R13a step "3a. step connected"),
+`map/04-data-contracts.md` (response-only derived-evidence-fields paragraph + revision header),
+`map/05-surface-map.md` (new **The evidence panel** subsection), the spec-plan Status line +
+Planned Scope rows 10–13, `docs/roadmap/unit-catalog.md` (R14 → built; R15 unblocked / front of
+chain; retired the R14 `tasks/02`–`03` session prompts; open-chains + gap-table rows).
+`specs/README.md` / `not-built.md` / `CLAUDE.md` §8 regenerated by `spec_status_rollup.py --write`
+(*spec status consistent across 79 specs*).
+
+**Seam note.** `agent_monitoring/api.py` importing `agent_core.connector_failures` is an existing
+direction (`api.py` already imports `cloud_credentials` / `cloud_issuer` from `agent_core`);
+`connector_failures` is pure — no repo imports, no model, no I/O. Not a new seam; no ADR. The
+`denial_is_evidence` fields are additive within a decided spec (ADR 0081 §5 names the predicate a
+"surface must consult"; ADR 0082 §5 specifies the evidence panel). No migration.
+
+**Decisions made this session (all pre-settled, none new for an ADR):** the evidence judgment is
+exposed as a server-derived boolean rather than a client `=== "permission_denied"` (settles
+Criterion 3 "no second implementation"); the pinning/least-privilege check family is matched by shape
+`/bound|privilege|scoped/` not a fixed name set (Review Note 12); the audit-trail link points at the
+customer's own cloud console, not our docs, with `onboarding.md` §5 named for the full queries;
+verification by throwaway script + one rewritten test, no new committed test (K7, user, same call as
+`tasks/01`/`02` and R13). No product-shape decision.
+
+**Not committed** (K8).
+
+**Where the next session starts:** **R15 `tasks/01`** — the bounded connector-remediation pass (the
+first LLM call reachable from the hosted platform), spec
+[phase-b/33](../constitution/specs/phase-b/33-connector-remediation-pass/spec-plan.md). R13 + R14 are
+both built, so the chain is unblocked. Prompt in [unit-catalog.md](../roadmap/unit-catalog.md).
+Baseline `512 passed`. **Owed from R14, carry into any session that touches this surface:** a first
+real browser walkthrough of the guided flow + the delegated link + the evidence panel's three
+renders (no frontend test runner); the stored negative-control probe (playbook §6 item 5).

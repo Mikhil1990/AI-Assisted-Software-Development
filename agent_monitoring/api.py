@@ -10,7 +10,7 @@ import traceback
 import urllib.parse
 import uuid
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, List, Optional, Tuple
 
@@ -254,6 +254,20 @@ class CloudGrantUpdateRequest(BaseModel):
     # learns they can create the identity should not have to delete the grant — which
     # re-mints the audience (VD2) — to move to the self-serve flow.
     preflight_can_create_identity: Optional[str] = None
+
+
+class CloudGrantDelegationRequest(BaseModel):
+    """POST /api/orgs/{org_id}/cloud-grants/{cloud}/delegation body (unit R14, ADR 0082
+    §3, spec phase-b/32 `tasks/02`). An admin hands the cloud step to whoever actually
+    holds cloud access, by minting a signed single-purpose link.
+
+    `recipient` is who the admin says they will send it to — a name or an email, free
+    text. We do not send the link (the hosted deployment holds no mailer, and an emailed
+    capability is a worse artifact to leak than a copied one); the admin copies it. The
+    value is shown back in the wait state so a hand-off that stalled is distinguishable
+    from one that was ignored."""
+
+    recipient: str
 
 
 class CloudProposalRequest(BaseModel):
@@ -1523,6 +1537,108 @@ def _require_org_admin(conn, identity: Identity, org_id: str) -> dict:
     return org
 
 
+# --- The cloud-grant delegation capability (unit R14, spec phase-b/32 tasks/02, ADR 0082 §3) --
+#
+# The first capability in the product that is not an org session. It authorizes a closed,
+# exhaustive list — read this grant, read its template, submit its paste-back, run its
+# validate — for exactly one `(org, cloud)`. Every other route keeps `_require_org_admin`
+# / `_require_org_membership`; a delegation JWT presented to one of those is not a PAT
+# hash, so `get_identity` 401s it. That is the refusal matrix, enforced by construction.
+
+_DELEGATION_REJECTED = (
+    "This connection link is invalid, has expired, or has been revoked. Ask the person "
+    "who sent it to you to issue a new one."
+)
+
+
+class _GrantActor:
+    """Who is acting on a cloud grant: an org admin, or a delegation capability. `actor`
+    is what lands in the evidence / `updated_by` column — the admin's user id, or
+    `delegation:<jti>` so a delegated action is attributed to the link, never to the admin
+    who issued it (ADR 0082 §3)."""
+
+    __slots__ = ("is_delegate", "actor", "identity")
+
+    def __init__(self, *, is_delegate: bool, actor: str, identity: Optional[Identity] = None):
+        self.is_delegate = is_delegate
+        self.actor = actor
+        self.identity = identity
+
+
+def _delegation_state(row: Optional[dict]) -> Optional[dict]:
+    """The wait state for the delegated cloud step (ADR 0082 §3), derived entirely from
+    the grant row (spec VD1) so the issuing admin sees it identically from any device.
+    `None` until a link has been issued. Never exposes the `jti` or the token — only who,
+    when, opened-or-not, expiry, and whether the link is still live."""
+    if not row or not row.get("delegation_issued_at"):
+        return None
+    expires_at = row.get("delegation_expires_at")
+    revoked_at = row.get("delegation_revoked_at")
+    active = (
+        bool(row.get("delegation_jti"))
+        and not revoked_at
+        and bool(expires_at)
+        and expires_at > _now_iso()
+    )
+    return {
+        "recipient": row.get("delegation_recipient"),
+        "issued_by": row.get("delegation_issued_by"),
+        "issued_at": row.get("delegation_issued_at"),
+        "expires_at": expires_at,
+        "opened_at": row.get("delegation_opened_at"),
+        "revoked_at": revoked_at,
+        "active": active,
+    }
+
+
+def _delegation_claims(request: Request) -> Optional[dict]:
+    """A structurally-valid, correctly-purposed, unexpired delegation token's claims, if
+    the request carries one as `Authorization: Bearer` — else `None`. `None` covers a bad
+    signature, a tampered payload, an expired `exp`, a wrong purpose, and simply no bearer
+    at all (a PAT falls through here and is handled by `get_identity`)."""
+    authz = request.headers.get("authorization", "")
+    if not authz.lower().startswith("bearer "):
+        return None
+    raw = authz[len("bearer "):].strip()
+    return auth.decode_cloud_delegation_token(request.app.state.auth_config, raw)
+
+
+def _authorize_cloud_grant_action(
+    request: Request, conn, org_id: str, cloud: str, *, mutating: bool
+) -> _GrantActor:
+    """Authorize one of the four operations a delegation capability may reach. A valid
+    capability is accepted only when its `org_id`/`cloud` match this route AND its `jti`
+    still equals `org_cloud_grants.delegation_jti` AND the row is neither revoked nor past
+    `delegation_expires_at` — a live DB read every request, so a revoke or a re-issue
+    lands within the same cycle (Evaluation Criteria 4, 6). Otherwise: the hosted identity
+    (`get_identity`) + the org-admin check (ADR 0045), plus a CSRF header for a mutating
+    call from a cookie session."""
+    claims = _delegation_claims(request)
+    if claims is not None:
+        row = db.get_org_cloud_grant(conn, org_id, cloud)
+        current = str((row or {}).get("delegation_jti") or "")
+        presented = str(claims.get("jti") or "")
+        ok = (
+            claims.get("org_id") == org_id
+            and claims.get("cloud") == cloud
+            and row is not None
+            and current != ""
+            and hmac.compare_digest(current, presented)
+            and not row.get("delegation_revoked_at")
+            and bool(row.get("delegation_expires_at"))
+            and row["delegation_expires_at"] > _now_iso()
+        )
+        if not ok:
+            raise HTTPException(status_code=403, detail=_DELEGATION_REJECTED)
+        return _GrantActor(is_delegate=True, actor=f"delegation:{current}")
+
+    identity = get_identity(request)
+    _require_org_admin(conn, identity, org_id)
+    if mutating:
+        _check_csrf(identity, request.headers.get("x-csrf-token"))
+    return _GrantActor(is_delegate=False, actor=identity.user_id or "", identity=identity)
+
+
 def _require_session_repo_root(app: FastAPI) -> Path:
     """Phase D spec 09 (task 02): the three session routes that touch the repo's
     `session-digests/` doc root (close, digest PATCH, /api/files/context) need a real
@@ -2225,7 +2341,29 @@ def create_app(
         customer's cloud, not whatever the in-memory HTTP response of a validate call
         happened to hold. A `check_failed` grant still carries them, dated by
         `last_validated_at`, alongside `last_check_attempted_at` naming when the failed
-        attempt itself ran (VD3)."""
+        attempt itself ran (VD3).
+
+        The `denial_is_evidence` fields (unit R14 `tasks/03`, ADR 0081 §5) are the one
+        place the "is this denial proof of a least-privilege boundary?" judgment is made:
+        it is `connector_failures.is_evidence_of_least_privilege` and nothing else — `True`
+        for `permission_denied` and no other class, because a `service_disabled` denial is
+        byte-identical on an over-privileged account and proves nothing. The evidence panel
+        reads these booleans instead of re-deriving the rule or matching a provider message
+        (spec Evaluation Criterion 3)."""
+        from agent_core import connector_failures
+
+        def _annotate_check(check: dict) -> dict:
+            denied = check.get("ok") is False
+            return {
+                **check,
+                "denial_is_evidence": bool(
+                    denied
+                    and connector_failures.is_evidence_of_least_privilege(
+                        check.get("failure_class")
+                    )
+                ),
+            }
+
         return {
             "cloud": row["cloud"],
             "audience": row["audience"],
@@ -2246,13 +2384,22 @@ def create_app(
             "created_at": row["created_at"],
             "updated_at": row["updated_at"],
             "updated_by": row["updated_by"],
-            "checks": row.get("validation_checks") or [],
+            "checks": [_annotate_check(c) for c in (row.get("validation_checks") or [])],
             "warnings": row.get("validation_warnings") or [],
             "write_capable_roles": row.get("write_capable_roles") or [],
             "validation_failure_class": row.get("validation_failure_class"),
+            # `True` only when the stored top-level class is `permission_denied` — the
+            # panel's badge-adjacent "verified boundary" wording is gated on this, never
+            # on the HTTP status or the class string in the client (ADR 0081 §5).
+            "validation_denial_is_evidence": connector_failures.is_evidence_of_least_privilege(
+                row.get("validation_failure_class")
+            ),
             "validation_raw_error": row.get("validation_raw_error"),
             "validated_by": row.get("validated_by"),
             "last_check_attempted_at": row.get("last_check_attempted_at"),
+            # The delegated-cloud-step wait state (unit R14, ADR 0082 §3) — row-derived
+            # (VD1), `None` until a link is issued, never carrying the `jti` or the token.
+            "delegation": _delegation_state(row),
         }
 
     @app.get("/api/orgs/{org_id}/cloud-grants")
@@ -2270,6 +2417,27 @@ def create_app(
         try:
             _require_org_membership(conn, identity, org_id)
             return {"grants": [_cloud_grant_body(r) for r in db.list_org_cloud_grants(conn, org_id)]}
+        finally:
+            conn.close()
+
+    @app.get("/api/orgs/{org_id}/cloud-grants/{cloud}")
+    def api_get_cloud_grant(org_id: str, cloud: str, request: Request):
+        """One grant. Reachable by an org **member** (state, not a mutation — like the list
+        route) or by a **delegation capability** for exactly this `(org, cloud)` (unit R14,
+        ADR 0082 §3). The capability's first successful read is what stamps
+        `delegation_opened_at` — the admin's wait state turning from "sent" to "opened"."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            cloud = (cloud or "").strip().lower()
+            if _delegation_claims(request) is not None:
+                _authorize_cloud_grant_action(request, conn, org_id, cloud, mutating=False)
+                db.mark_org_cloud_grant_delegation_opened(conn, org_id, cloud)
+            else:
+                _require_org_membership(conn, get_identity(request), org_id)
+            row = db.get_org_cloud_grant(conn, org_id, cloud)
+            if not row:
+                raise HTTPException(status_code=404, detail=f"No {cloud} grant for this org")
+            return _cloud_grant_body(row)
         finally:
             conn.close()
 
@@ -2328,18 +2496,38 @@ def create_app(
         org_id: str,
         cloud: str,
         body: CloudGrantUpdateRequest,
-        identity: Identity = Depends(require_csrf_header),
+        request: Request,
     ):
-        """Record what the admin's own console produced. Read-merge-write, so a partial
-        body never clobbers a field it did not mention — the failure mode VD1 cited when
-        it chose a table over columns on `org_runtime_config`.
+        """Record what the admin's — or the delegate's — own console produced. Read-merge-
+        write, so a partial body never clobbers a field it did not mention (the failure
+        mode VD1 cited when it chose a table over columns on `org_runtime_config`).
+
+        Reachable under a **delegation capability** for this one grant (unit R14, ADR 0082
+        §3) — that is the paste-back half of the delegated flow. A delegate **cannot**
+        change `feature_scopes` (they are baked into the artifact at render time, and
+        widening them in a delegate's browser would produce a grant that no longer matches
+        the deployed role) or the pre-flight routing answer: those stay admin-only, and a
+        capability that carries either is a 403, not a silent drop.
 
         Marking Azure consent here is a **claim**, not an activation: `status` is
         untouched, and only a passing validate sets `active` (VD4)."""
         conn = db.get_connection(app.state.db_path)
         try:
-            _require_org_admin(conn, identity, org_id)
             cloud = (cloud or "").strip().lower()
+            access = _authorize_cloud_grant_action(
+                request, conn, org_id, cloud, mutating=True
+            )
+            if access.is_delegate and (
+                body.feature_scopes is not None
+                or body.preflight_can_create_identity is not None
+            ):
+                raise HTTPException(
+                    status_code=403,
+                    detail=(
+                        "A connection link cannot change what this grant can read or its "
+                        "readiness answer — ask an org admin."
+                    ),
+                )
             row = db.get_org_cloud_grant(conn, org_id, cloud)
             if not row:
                 raise HTTPException(status_code=404, detail=f"No {cloud} grant for this org")
@@ -2374,17 +2562,21 @@ def create_app(
                     else _validate_preflight(body.preflight_can_create_identity)
                 ),
                 status=row["status"],
-                updated_by=identity.user_id,
+                # Attributed to the link, not to the admin who issued it, for a delegated
+                # paste-back (ADR 0082 §3, Evaluation Criterion 8).
+                updated_by=access.actor,
             )
             return _cloud_grant_body(db.get_org_cloud_grant(conn, org_id, cloud))
         finally:
             conn.close()
 
     @app.get("/api/orgs/{org_id}/cloud-grants/{cloud}/template")
-    def api_cloud_grant_template(
-        org_id: str, cloud: str, request: Request, identity: Identity = Depends(get_identity)
-    ):
-        """The artifact the admin runs in their **own** console to create the trust (VD2).
+    def api_cloud_grant_template(org_id: str, cloud: str, request: Request):
+        """The artifact the admin — or the delegate — runs in their **own** console to
+        create the trust (VD2). Reachable under a **delegation capability** for this one
+        grant (unit R14, ADR 0082 §3): reading the template, including the ADR 0084 signed
+        quick-create URL the AWS branch mints, is one of the four operations the link may
+        reach.
 
         Rendering text is not execution, so [ADR 0015](../docs/decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md)
         is not in tension: nothing here reaches a customer's cloud. The AWS branch returns a
@@ -2401,8 +2593,8 @@ def create_app(
         """
         conn = db.get_connection(app.state.db_path)
         try:
-            _require_org_admin(conn, identity, org_id)
             cloud = (cloud or "").strip().lower()
+            _authorize_cloud_grant_action(request, conn, org_id, cloud, mutating=False)
             row = db.get_org_cloud_grant(conn, org_id, cloud)
             if not row:
                 raise HTTPException(status_code=404, detail=f"No {cloud} grant for this org")
@@ -2606,13 +2798,16 @@ def create_app(
             conn.close()
 
     @app.post("/api/orgs/{org_id}/cloud-grants/{cloud}/validate")
-    def api_validate_cloud_grant(
-        org_id: str, cloud: str, identity: Identity = Depends(require_csrf_header)
-    ):
+    def api_validate_cloud_grant(org_id: str, cloud: str, request: Request):
         """One live exchange and one live read per granted scope — the only path to
         `active` (VD4).
 
-        Admin-only, and **on demand only**. There is deliberately no scheduled
+        Reachable under a **delegation capability** for this one grant (unit R14, ADR 0082
+        §3): running validate is the last of the four operations the link may reach, and a
+        delegate needs it to finish. The evidence row records the capability as the actor,
+        never the admin who issued the link (Evaluation Criterion 8).
+
+        Admin-or-capability, and **on demand only**. There is deliberately no scheduled
         re-validation: a periodic sweep across every connected org is the poller
         [ADR 0068](../docs/decisions/0068-observability-is-a-connector-family-push-triggered-and-pull-enriched.md)
         forbids (Review Note 8).
@@ -2634,8 +2829,10 @@ def create_app(
         """
         conn = db.get_connection(app.state.db_path)
         try:
-            _require_org_admin(conn, identity, org_id)
             cloud = (cloud or "").strip().lower()
+            access = _authorize_cloud_grant_action(
+                request, conn, org_id, cloud, mutating=True
+            )
             row = db.get_org_cloud_grant(conn, org_id, cloud)
             if not row:
                 raise HTTPException(status_code=404, detail=f"No {cloud} grant for this org")
@@ -2681,7 +2878,7 @@ def create_app(
                     "check_failed",
                     platform_message,
                     raw_error=str(exc),
-                    actor=identity.user_id,
+                    actor=access.actor,
                 )
                 fresh = db.get_org_cloud_grant(conn, org_id, cloud)
                 return {
@@ -2712,7 +2909,7 @@ def create_app(
                 # tasks/02, ADR 0081 §3) — `None` on a clean `active` grant.
                 failure_class=outcome.get("failure_class"),
                 raw_error=outcome.get("last_error"),
-                actor=identity.user_id,
+                actor=access.actor,
             )
             return {**outcome, "grant": _cloud_grant_body(db.get_org_cloud_grant(conn, org_id, cloud))}
         finally:
@@ -2743,6 +2940,105 @@ def create_app(
                     f"revoked until you {CLOUD_GRANT_REVOCATION_STEP.get(cloud, 'remove the trust relationship in your cloud console')} "
                     "— only you can do that, and it takes effect immediately."
                 ),
+            }
+        finally:
+            conn.close()
+
+    # --- The delegated cloud step: issue / revoke the capability (unit R14, ADR 0082 §3) ---
+
+    @app.post("/api/orgs/{org_id}/cloud-grants/{cloud}/delegation", status_code=201)
+    def api_issue_cloud_grant_delegation(
+        org_id: str,
+        cloud: str,
+        body: CloudGrantDelegationRequest,
+        request: Request,
+        identity: Identity = Depends(require_csrf_header),
+    ):
+        """Mint a signed, single-purpose, expiring link that lets whoever holds cloud
+        access finish **this** grant for **this** org with no account (ADR 0082 §3).
+        Admin-only — issuing a capability is a configuration act (ADR 0045).
+
+        The link is not mailed (the hosted deployment holds no mailer, and an emailed
+        capability is a worse artifact to leak than a copied one): the admin copies it.
+        `recipient` is what they say they sent it to, shown back in the wait state.
+
+        Re-issuing overwrites the previous link with a fresh `jti` and **never** re-mints
+        the grant's `audience` or `external_id` (ADR 0082 §1, spec VD2) — those columns
+        are in none of `set_org_cloud_grant_delegation`'s statements."""
+        recipient = (body.recipient or "").strip()
+        if not recipient:
+            raise HTTPException(
+                status_code=422,
+                detail="recipient is required — the name or email of whoever will finish the connection",
+            )
+        if len(recipient) > 200:
+            raise HTTPException(status_code=422, detail="recipient must be 200 characters or fewer")
+        conn = db.get_connection(app.state.db_path)
+        try:
+            cloud = (cloud or "").strip().lower()
+            _require_org_admin(conn, identity, org_id)
+            row = db.get_org_cloud_grant(conn, org_id, cloud)
+            if not row:
+                raise HTTPException(status_code=404, detail=f"No {cloud} grant for this org")
+            if row["status"] == "active":
+                raise HTTPException(
+                    status_code=409,
+                    detail="This grant is already connected — there is nothing left to delegate.",
+                )
+            jti = auth.new_delegation_jti()
+            now = _now_iso()
+            expires_at = (
+                datetime.now(timezone.utc)
+                + timedelta(seconds=auth.CLOUD_DELEGATION_TOKEN_TTL_SECONDS)
+            ).isoformat()
+            db.set_org_cloud_grant_delegation(
+                conn,
+                org_id,
+                cloud,
+                jti=jti,
+                recipient=recipient,
+                issued_by=identity.user_id,
+                issued_at=now,
+                expires_at=expires_at,
+            )
+            token = auth.create_cloud_delegation_token(
+                request.app.state.auth_config, org_id, cloud, jti
+            )
+            base = str(request.base_url).rstrip("/")
+            link = (
+                f"{base}/app/?delegation_token={urllib.parse.quote(token, safe='')}"
+                f"&org={urllib.parse.quote(org_id, safe='')}&cloud={cloud}"
+            )
+            fresh = db.get_org_cloud_grant(conn, org_id, cloud)
+            return {
+                "cloud": cloud,
+                "link": link,
+                "expires_in_seconds": auth.CLOUD_DELEGATION_TOKEN_TTL_SECONDS,
+                "delegation": _delegation_state(fresh),
+            }
+        finally:
+            conn.close()
+
+    @app.delete("/api/orgs/{org_id}/cloud-grants/{cloud}/delegation")
+    def api_revoke_cloud_grant_delegation(
+        org_id: str, cloud: str, identity: Identity = Depends(require_csrf_header)
+    ):
+        """Revoke the delegation link now. Immediate: `revoke_org_cloud_grant_delegation`
+        clears `delegation_jti`, so the next request under the old link fails the `jti`
+        match within the same request cycle — there is no cached allow (Evaluation
+        Criterion 4). Admin-only. `audience` / `external_id` are untouched."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            cloud = (cloud or "").strip().lower()
+            _require_org_admin(conn, identity, org_id)
+            row = db.get_org_cloud_grant(conn, org_id, cloud)
+            if not row:
+                raise HTTPException(status_code=404, detail=f"No {cloud} grant for this org")
+            revoked = db.revoke_org_cloud_grant_delegation(conn, org_id, cloud)
+            return {
+                "cloud": cloud,
+                "revoked": revoked,
+                "delegation": _delegation_state(db.get_org_cloud_grant(conn, org_id, cloud)),
             }
         finally:
             conn.close()

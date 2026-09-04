@@ -18,10 +18,15 @@
 
 Tenant agents consume **tenant constitution**. Platform templates define **structure only** — never client business rules.
 
-> **Vision update 2026-08-29.** "Tenant constitution" is the **hosted product brain** (one per
-> product, many repos subscribe). Platform templates are **our process** and never go into customer
-> git. A thin per-repo file in git is not this table's tenant constitution —
-> [knowledge-placement.md](../knowledge-placement.md). Org-wide tenant knowledge is deferred. Not built.
+> **Vision update 2026-08-29 / 2026-09-04.** Do not read this page as the plan. The live picture of
+> the product is the **brain**; how agents should work is a **product constitution** — one **set of
+> files** every repo of that product uses. The **repo constitution** is this tree only. WikiSkill is
+> that product file set, not a third pile and not a rule compiler. Platform templates stay **our
+> process** and never go into customer git.
+> [future-activities.md](../future-activities.md) B2,
+> [knowledge-placement.md](../knowledge-placement.md). Not built.
+> The checklist below (schema, NL→rules compiler, agent dependency map) is the **old** component
+> sketch — park it until an agent actually fails because prose was not a structured rule.
 
 ## What to build
 

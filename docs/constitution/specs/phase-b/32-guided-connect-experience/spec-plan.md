@@ -27,21 +27,43 @@ whether a customer who is not the author can complete a cloud connection unaided
 (the trust model this flow must not misrepresent) ·
 [ADR 0084](../../../../decisions/0084-customer-facing-cloud-artifacts-carry-per-grant-names.md)
 (quick-create, which this flow surfaces)
-**Status:** `partial` · 2026-09-04 · unit R14 · tests 512 · decisions closed 2026-09-03
+**Status:** `built` · 2026-09-04 · unit R14 · tests 512 · decisions closed 2026-09-03
 ([ADR 0082](../../../../decisions/0082-the-connect-flow-is-a-durable-delegable-server-side-record.md),
 VD1–VD11). **`tasks/01` implemented** (2026-09-04) — the connect flow extracted from `Settings.tsx`
-(2,109→1,252 lines) into `agent_monitoring/frontend/src/components/ConnectCloud.tsx`
-(behaviour-preserving move verified with `tsc -b && npm run build` before any change); migration
-`0034` + `preflight_can_create_identity` (`yes｜no｜unknown`) on both backends and the create/patch
-routes; the pre-flight question with *I don't know* first-class; outcome-first copy with the
-playbook §5 answer one `<details>` click away; an always-present "show me exactly what this runs"
-control; GCP one-paste-box parse + client cross-check (VD10); AWS single-region limitation stated as
-first-class copy (VD11, no field — R16 owns multi-region); the admin-consent URL key removed from
-`types.ts` and never rendered (Review Note 2). `onboarding.md` + `map/01`/`03`/`04`/`05` reconciled.
-pytest 512→512, no new tests (K7 — pre-flight round-trip verified by a throwaway script, transcript
-in the log). **`tasks/02` (delegation link) and `tasks/03` (evidence panel) are the two steps left**;
-each flips this line closer to `built`. No frontend test runner exists — rendering verified by
-source assertion + `npm run build`, not an automated render.
+into `agent_monitoring/frontend/src/components/ConnectCloud.tsx`; migration `0034` +
+`preflight_can_create_identity` (`yes｜no｜unknown`); the pre-flight question with *I don't know*
+first-class; outcome-first copy; an always-present "show me exactly what this runs"; GCP one-paste
+parse + cross-check (VD10); AWS single-region stated as copy (VD11). **`tasks/02` implemented**
+(2026-09-04) — the signed single-purpose **delegation capability** (ADR 0082 §3): `auth.py`
+`create_cloud_delegation_token`/`decode`/`new_delegation_jti` (HS256/`session_secret`,
+`purpose: cloud-grant-delegation`, `{org_id, cloud, jti}`, **14-day** exp, re-using the template-token
+primitive); migration `0035` — seven `delegation_*` columns on `org_cloud_grants`, three mirrored
+store helpers, `audience`/`external_id` never re-minted (VD2); `POST｜DELETE
+…/cloud-grants/{cloud}/delegation` (admin-only + CSRF); new `GET …/cloud-grants/{cloud}` single read;
+`_authorize_cloud_grant_action` enforces the capability **server-side on every route** — accepted for
+exactly {read this grant, its template, its paste-back, its validate} for its own `(org, cloud)`,
+`jti` re-checked against the row each request (immediate revoke, no cached allow), a `403` for scope/
+pre-flight changes, `401` everywhere else; paste-back/validate under it store `updated_by`/
+`validated_by` as `delegation:<jti>`; `App.tsx` renders `ConnectCloud.tsx::DelegatedConnect` for a
+`?delegation_token=` URL **before `fetchMe`** (no sign-in screen); wait state on `grant.delegation`,
+row-derived. **`tasks/03` implemented** (2026-09-04) — the evidence panel (ADR 0082 §5): `api.py`
+`_cloud_grant_body` exposes `validation_denial_is_evidence` + per-check `denial_is_evidence`, both
+`connector_failures.is_evidence_of_least_privilege` server-side (`permission_denied` only), so the
+client never re-derives the judgment or matches a message; `ConnectCloud.tsx` gains `OverPrivilegeBanner`
+(beside the badge, plain `<div>`, keyed on the stored `over_privileged` class so the AWS/GCP
+prose-only signal is not missed — not just `write_capable_roles`) and `EvidencePanel` (rendered for
+`active` grants, members included): not-requested scopes as *not readable*; stored denials branched
+strictly on `denial_is_evidence` — verified boundary vs *inconclusive, in those words* for
+`service_disabled`; three-state checks keep the inversion note on pinning/least-privilege checks
+(matched by shape, `/bound|privilege|scoped/`, not a fixed name set); per-cloud audit-trail links
+(CloudTrail / Cloud Audit Logs / Activity Log) with the AWS assumed-role identity shape carrying the
+`external_id` prefix; a GCP script-output evidence note; gathered-at date, no probe on view
+(ADR 0068). pytest 512→512, `tsc -b` + `npm run build` clean; **one existing structural test updated,
+no new committed tests** (K7 — the class-branch round-trip + Criteria verified by a throwaway script
+against a real `TestClient`, transcript in the log). **The panel has NOT been opened in a browser
+against a live org** (no frontend test runner) — owed, flagged in the log and playbook §9. A real
+stored *negative-control probe* (validate a read outside the granted scope set) is a small R13
+follow-up, noted in playbook §6 item 5.
 
 ---
 
@@ -122,13 +144,13 @@ audit trail, which is the strongest possible answer to "how do we know what you 
 | 4 | `show me exactly what this runs` — always present, never removed | ⬜ `tasks/01` |
 | 5 | The connect experience extracted out of `Settings.tsx` into its own module | ⬜ `tasks/01` |
 | 6 | Per-cloud copy honouring every asymmetry in playbook §4 | ⬜ `tasks/01` |
-| 7 | Signed, single-purpose, expiring delegation link; no account required | ⬜ `tasks/02` |
-| 8 | Server-side scope enforcement on every route the link can reach | ⬜ `tasks/02` |
-| 9 | Observable wait state: sent to whom, when, opened or not; revocable | ⬜ `tasks/02` |
-| 10 | Evidence panel rendering only R13-classified evidence | ⬜ `tasks/03` |
-| 11 | The negative control shown **only** for `permission_denied` | ⬜ `tasks/03` |
-| 12 | Per-cloud audit-trail pointers (CloudTrail / Cloud Audit Logs / Activity Log) | ⬜ `tasks/03` |
-| 13 | `onboarding.md` regenerated and reconciled | ⬜ `tasks/01` + `tasks/03` |
+| 7 | Signed, single-purpose, expiring delegation link; no account required | ✅ `tasks/02` (2026-09-04) |
+| 8 | Server-side scope enforcement on every route the link can reach | ✅ `tasks/02` (2026-09-04) |
+| 9 | Observable wait state: sent to whom, when, opened or not; revocable | ✅ `tasks/02` (2026-09-04) |
+| 10 | Evidence panel rendering only R13-classified evidence | ✅ `tasks/03` (2026-09-04) |
+| 11 | The negative control shown **only** for `permission_denied` | ✅ `tasks/03` (2026-09-04) |
+| 12 | Per-cloud audit-trail pointers (CloudTrail / Cloud Audit Logs / Activity Log) | ✅ `tasks/03` (2026-09-04) |
+| 13 | `onboarding.md` regenerated and reconciled | ✅ `tasks/01` + `tasks/03` (2026-09-04) |
 | 14 | Re-entry never re-creates a grant or re-mints an audience | ⬜ all tasks |
 
 ## Existing System Fit

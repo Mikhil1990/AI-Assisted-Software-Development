@@ -17,16 +17,19 @@ Do not copy one brain into every repo, and do not put our method in a customer's
 | Pile | What it is | Where it lives | GitHub? |
 |---|---|---|---|
 | **Our process** | How we ask, who signs, locks, agents, the constitution as a *method* | Hosted only — our product | **Never.** That is proprietary. |
-| **Product docs** | What *this product* is — even if it spans five repos. Product Understanding is this pile. | **One hosted object per product.** Repos subscribe; they do not each get a copy. | Optional **export of their story**, never of our process. Not duplicated per repo. |
-| **Repo docs** | Facts about *this tree* — how to build, test, what this service owns | A **thin file** in that repo, plus a hosted pointer | **Yes.** GitHub is source of truth for **code + this thin file**. |
+| **Product docs** | What *this product* is (the **brain**), plus how agents should work on it (the **product constitution** — a **set of files** every repo of this product uses). | **One hosted set per product.** Repos subscribe; they do not each get a copy. | Optional **export of their story**, never of our process. |
+| **Repo docs** | The **repo constitution** — facts about *this tree* only (how to build, test, what this service owns). Not product-wide rules. | Those files in that repo, plus a hosted pointer | **Yes.** GitHub is source of truth for **code + this repo constitution**. |
 
-An **organization** is the container (people, products, connected repos). **Org-wide knowledge**
-(company rules that are not about one product) is **deferred** — test with teams first; do not
-design it now.
+An **organization** is the container. **One org = one product.** A company with several products
+registers several orgs (same name, product suffix). There is no product-inside-org and no knowledge
+layer above the product. A **product** may still have many repos; those repos share that one org’s
+brain and **product constitution**, they do not each own a copy.
 
-A **team** may hold one product or several. A **product** may have many repos. Product Understanding
-is therefore **not** a file copied into each of those repos. It is a single hosted truth the repos
-point at.
+**2026-09-04.** Product docs are two things, not one: the **brain** (what the product is) and the
+**product constitution** (a shared file set every repo operates). The **repo constitution** is
+redefined as this-tree only — not a second copy of the product rules, and not something we merge
+upward to invent a product constitution. Brain updates wait until a feature closes. See
+[future-activities.md](future-activities.md). Not an ADR.
 
 ---
 
@@ -39,7 +42,7 @@ each repo's code is doing).
 GitHub is not the editor for that brain. GitHub is:
 
 - source of truth for **code**
-- source of truth for the **thin per-repo file**
+- source of truth for the **repo constitution** (this tree only)
 - the **published snapshot** people are pushed to commit, so the desk and the cabinet do not silently
   fork
 
@@ -80,14 +83,16 @@ product brain, and a place to record the choice.
   both leak process and tax adoption ([ADR 0034](../decisions/0034-the-baseline-is-derived-current-state-not-an-ideal-reference.md)
   already forbids a fat authored baseline as a precondition).
 - **Not** "GitHub is the editor for product understanding." Onboarding today writing
-  `constitution/product/product-rules.md` into a customer repo is the *old* placement; this file is
-  the intended replacement in vision. Code and the thin repo file stay git-native.
+  `constitution/product/product-rules.md` into a customer repo is the *old* mix (product rules + repo
+  facts in one file). Vision splits them: product constitution is one shared file set; repo
+  constitution stays git-native and thin.
 - **Not** org-level wiki work. Deferred on purpose.
+- **Not** a product constitution assembled by merging each repo’s old rules file.
 
 Comparable pattern in the market (2026): Devin keeps **Knowledge** on the host (org/repo-pinned) and
 generates a wiki *from* code; Cursor keeps **Team Rules** on Cursor's servers and **project rules /
-`AGENTS.md`** in git. Coding tools: code is git; "how we work" is hosted; "how this folder works" is
-a small file in git.
+`AGENTS.md`** in git. Coding tools: code is git; "how we work on this product" is hosted (one set);
+"how this folder works" is a small file in git.
 
 ---
 
@@ -105,6 +110,6 @@ Recorded so this file does not pretend they are decided:
 
 - **#23** — export of product docs when a customer leaves
 - **#24** — phone as the same SPA, a native app, or an existing coding-tool client
-- Lock grain (whole product vs one repo vs one dossier) and commit vs PR for the thin file
+- Lock grain (whole product vs one repo vs one dossier) and commit vs PR for the repo constitution
 - An ADR, when implementation is scheduled — this vision file does not close alternatives in
   `decisions/`

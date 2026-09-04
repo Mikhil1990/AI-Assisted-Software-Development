@@ -1608,17 +1608,30 @@ pre.report {
    plain language leads, one click for the security reviewer (ADR 0082 §4). */
 .cloud-artifact-reveal,
 .cloud-what-stops-you,
-.cloud-preflight-resume {
+.cloud-preflight-resume,
+.cloud-delegation {
   margin: 8px 0;
   font-size: 13px;
 }
 .cloud-artifact-reveal > summary,
 .cloud-what-stops-you > summary,
-.cloud-preflight-resume > summary {
+.cloud-preflight-resume > summary,
+.cloud-delegation > summary {
   cursor: pointer;
   color: var(--accent);
   font-weight: 600;
   padding: 4px 0;
+}
+
+/* The delegated cloud step — the wait state and the issue/revoke controls (ADR 0082 §3). */
+.cloud-delegation {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 8px 12px;
+  background: var(--surface-2);
+}
+.cloud-delegation-wait {
+  margin-top: 6px;
 }
 
 /* The pre-flight readiness question (ADR 0082 §2). */
@@ -1633,4 +1646,29 @@ pre.report {
 /* The AWS single-region limitation, stated first-class on the card (VD11). */
 .cloud-region-note {
   color: var(--text);
+}
+
+/* unit R14 tasks/03 — the evidence panel and the always-visible over-privilege banner.
+   `.cloud-overprivilege` is a plain block by construction (never a <details>): the one
+   grant where the read-and-propose guarantee is void must say so where nothing collapses
+   it (ADR 0081 §1). */
+.cloud-overprivilege {
+  margin: 10px 0;
+}
+
+.cloud-evidence {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.cloud-evidence h4 {
+  font-size: 0.9rem;
+}
+
+.cloud-audit-trail {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
 }

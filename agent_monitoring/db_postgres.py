@@ -2077,7 +2077,9 @@ _CLOUD_GRANT_COLUMNS = (
     "azure_log_analytics_workspace_id, status, last_validated_at, last_error, "
     "created_at, updated_at, updated_by, validation_checks, validation_warnings, "
     "write_capable_roles, validation_failure_class, validation_raw_error, "
-    "validated_by, last_check_attempted_at, preflight_can_create_identity"
+    "validated_by, last_check_attempted_at, preflight_can_create_identity, "
+    "delegation_jti, delegation_recipient, delegation_issued_by, delegation_issued_at, "
+    "delegation_expires_at, delegation_opened_at, delegation_revoked_at"
 )
 
 _CLOUD_GRANT_JSON_COLUMNS = ("validation_checks", "validation_warnings", "write_capable_roles")
@@ -2254,6 +2256,66 @@ def delete_org_cloud_grant(conn, org_id: str, cloud: str) -> bool:
     with conn.cursor() as cur:
         cur.execute(
             "DELETE FROM org_cloud_grants WHERE org_id = %s AND cloud = %s", (org_id, cloud)
+        )
+        changed = cur.rowcount > 0
+    conn.commit()
+    return changed
+
+
+# --- The delegated cloud step (unit R14, spec phase-b/32 tasks/02, ADR 0082 §3) ----------
+#
+# The one active delegation link per grant, on the grant row so the admin's wait state is
+# row-derived like every other step (spec VD1). Own setters — see db_sqlite.py's twins for
+# the reasoning; `audience` / `external_id` are in none of these statements (spec VD2).
+
+
+def set_org_cloud_grant_delegation(
+    conn,
+    org_id: str,
+    cloud: str,
+    *,
+    jti: str,
+    recipient: Optional[str],
+    issued_by: Optional[str],
+    issued_at: str,
+    expires_at: str,
+) -> bool:
+    """Issue — or re-issue — the delegation link for this grant. A fresh `jti` invalidates
+    any previous link; `opened_at` / `revoked_at` are cleared for the new one."""
+    now = _now()
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE org_cloud_grants SET delegation_jti = %s, delegation_recipient = %s, "
+            "delegation_issued_by = %s, delegation_issued_at = %s, delegation_expires_at = %s, "
+            "delegation_opened_at = NULL, delegation_revoked_at = NULL, updated_at = %s "
+            "WHERE org_id = %s AND cloud = %s",
+            (jti, recipient, issued_by, issued_at, expires_at, now, org_id, cloud),
+        )
+        changed = cur.rowcount > 0
+    conn.commit()
+    return changed
+
+
+def mark_org_cloud_grant_delegation_opened(conn, org_id: str, cloud: str) -> None:
+    """First time the recipient loaded the grant under the link; only set while NULL."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE org_cloud_grants SET delegation_opened_at = %s "
+            "WHERE org_id = %s AND cloud = %s AND delegation_opened_at IS NULL",
+            (_now(), org_id, cloud),
+        )
+    conn.commit()
+
+
+def revoke_org_cloud_grant_delegation(conn, org_id: str, cloud: str) -> bool:
+    """Revoke immediately — clears `delegation_jti` so the next request under the old token
+    fails the row match, and stamps `delegation_revoked_at`. False when nothing was live."""
+    now = _now()
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE org_cloud_grants SET delegation_revoked_at = %s, delegation_jti = NULL, "
+            "updated_at = %s WHERE org_id = %s AND cloud = %s AND delegation_jti IS NOT NULL",
+            (now, now, org_id, cloud),
         )
         changed = cur.rowcount > 0
     conn.commit()
