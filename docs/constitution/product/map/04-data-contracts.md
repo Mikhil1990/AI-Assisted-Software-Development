@@ -625,11 +625,16 @@ for any other class when `judge_escalation` returns `verdict == "rerender"`. The
 `status` drops to `pending` (`db.set_org_cloud_grant_status` — a lifecycle-only write, distinct
 from `set_org_cloud_grant_validation`); `audience`/`external_id` are **never** re-minted.
 **`t3`** (`CloudRemediationEscalation`, **ops-facing, no customer action**): `status`
-(`escalated｜already_open｜rate_limited｜pr_open_failed`), `pr_url` (`string｜null`). Triggers
+(`escalated｜already_open｜rate_limited｜disabled｜pr_open_failed`), `pr_url` (`string｜null`). Triggers
 only on `judge_escalation`'s `verdict == "renderer_bug"` — the model may judge that the
 platform's own renderer is wrong, never that a `FailureClass` is wrong (Review Note 2), and
 never authors the fix itself (Review Note 3): the PR carries one evidence-only markdown commit
 (`docs/status/connector-remediation-escalations/<signature>.md`), never a renderer code diff.
+The git/`gh` publish is behind `api.py::ConnectorEscalationPublisher`, **off unless
+`AGENT_PLATFORM_ESCALATION_PUBLISH` is set** ([ADR 0089](../../../decisions/0089-the-t3-escalation-git-gh-side-effects-are-an-injectable-publisher-off-by-default.md)):
+with it off, `status == "disabled"`, the evidence and dedup/rate-limit run but nothing is
+pushed and no approval row is created. The enabled publisher writes in a throwaway `git
+worktree` and path-scoped-adds the one file — never this checkout's own HEAD/index.
 Dedup + rate-limit live in two additive, migration-free query functions —
 `db.find_open_connector_escalation` / `db.count_recent_connector_escalations` — that scan
 `approvals.patch_data` for the `"source": "connector_remediation_escalation"` marker, the

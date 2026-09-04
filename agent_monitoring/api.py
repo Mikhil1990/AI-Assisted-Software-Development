@@ -5,7 +5,9 @@ import json
 import logging
 import os
 import re
+import shutil
 import subprocess
+import tempfile
 import time
 import traceback
 import urllib.parse
@@ -431,10 +433,16 @@ class SectionRatificationOpenRequest(BaseModel):
     persona: Optional[str] = None
 
 
-def _run_gh(args: List[str]) -> Tuple[int, str, str]:
+def _run_gh(args: List[str], cwd: Optional[Path] = None) -> Tuple[int, str, str]:
     """Shell out to the `gh` CLI. Isolated so tests can monkeypatch it."""
     try:
-        result = subprocess.run(["gh", *args], capture_output=True, text=True, check=False)
+        result = subprocess.run(
+            ["gh", *args],
+            capture_output=True,
+            text=True,
+            check=False,
+            cwd=str(cwd) if cwd is not None else None,
+        )
         return result.returncode, result.stdout, result.stderr
     except Exception as exc:
         return -1, "", str(exc)
@@ -614,7 +622,9 @@ def _write_guardrail_rule_locked(repo_root: Path, rules_path: Path, data, branch
         return GuardrailWriteResult(status="write_failed", detail=f"product-rules.md failed to parse after edit: {exc}")
 
     commit_message = f"policy-guardrail: {data.category} rule from {data.source_incident}"
-    run_command(["git", "add", "-A"], repo_root)
+    # Path-scoped add — never `git add -A`, which would sweep unrelated working-tree
+    # changes into the commit (ADR 0089 §4).
+    run_command(["git", "add", str(rules_path)], repo_root)
     code, _, err = run_command(["git", "commit", "-m", commit_message], repo_root)
     if code != 0:
         return GuardrailWriteResult(status="write_failed", branch=branch, detail=f"Commit failed: {err}")
@@ -1123,6 +1133,118 @@ _ESCALATION_RATE_WINDOW_SECONDS = int(
 )
 
 
+class ConnectorEscalationPublisher:
+    """The git + `gh` side of a T3 escalation (ADR 0089).
+
+    The base is a **no-op**: `publish(...)` returns `None`, which
+    `_maybe_escalate_connector_failure` already treats as "no PR was opened". With this
+    default in place a `/validate` call still builds the evidence, runs the cross-org
+    dedup and the rate-limit queries, and returns — but never touches a working tree, a
+    remote, or `gh`. This is what the test suite gets, so a test run can no longer mutate
+    real git history (the 2026-09-04 defect).
+
+    A hosted deployment opts in by setting `AGENT_PLATFORM_ESCALATION_PUBLISH`, which swaps
+    in `_GitWorktreeEscalationPublisher`.
+    """
+
+    #: Advertised so a caller can report why T3 stopped short of a PR.
+    enabled = False
+
+    def publish(
+        self,
+        *,
+        repo_root: Path,
+        branch: str,
+        evidence_relpath: str,
+        evidence_markdown: str,
+        commit_message: str,
+        pr_title: str,
+        pr_body: str,
+    ) -> Optional[dict]:
+        return None
+
+
+class _GitWorktreeEscalationPublisher(ConnectorEscalationPublisher):
+    """Opens the escalation PR without ever reading or writing `repo_root`'s own `HEAD` or
+    index. A detached `git worktree` is created in a temp directory, the single evidence
+    file is written and **path-scoped** added there, the branch is committed and pushed,
+    `gh pr create` runs with that worktree as its cwd, and the worktree is removed.
+
+    Never merges and never deploys (ADR 0064). Fail-open: any git/`gh` failure logs and
+    returns `None`, and T3 degrades to "classified, deduped, not published"."""
+
+    enabled = True
+
+    def publish(
+        self,
+        *,
+        repo_root: Path,
+        branch: str,
+        evidence_relpath: str,
+        evidence_markdown: str,
+        commit_message: str,
+        pr_title: str,
+        pr_body: str,
+    ) -> Optional[dict]:
+        from agent_core.git_context import run_command
+
+        worktree = Path(tempfile.mkdtemp(prefix="connector-escalation-"))
+        try:
+            code, _, err = run_command(
+                ["git", "worktree", "add", "--detach", str(worktree), "HEAD"], repo_root
+            )
+            if code != 0:
+                logger.warning("connector escalation: worktree add failed: %s", err)
+                return None
+            code, _, err = run_command(["git", "checkout", "-b", branch], worktree)
+            if code != 0:
+                logger.warning("connector escalation: branch %s failed: %s", branch, err)
+                return None
+
+            evidence_path = worktree / evidence_relpath
+            evidence_path.parent.mkdir(parents=True, exist_ok=True)
+            evidence_path.write_text(evidence_markdown, encoding="utf-8")
+
+            # Path-scoped — never `git add -A` (ADR 0089 §4).
+            run_command(["git", "add", evidence_relpath], worktree)
+            code, _, err = run_command(["git", "commit", "-m", commit_message], worktree)
+            if code != 0:
+                logger.warning("connector escalation: commit failed: %s", err)
+                return None
+            code, _, err = run_command(["git", "push", "-u", "origin", branch], worktree)
+            if code != 0:
+                logger.warning("connector escalation: push failed: %s", err)
+                return None
+
+            code, out, err = _run_gh(
+                [
+                    "pr", "create",
+                    "--title", pr_title,
+                    "--body", pr_body,
+                    "--head", branch,
+                ],
+                cwd=worktree,
+            )
+            if code != 0:
+                logger.warning("connector escalation: PR creation failed: %s", err or out)
+                return None
+            return {"pr_url": out.strip(), "branch": branch}
+        finally:
+            run_command(["git", "worktree", "remove", "--force", str(worktree)], repo_root)
+            shutil.rmtree(worktree, ignore_errors=True)
+
+
+#: Resolved once in `create_app`; the base no-op unless `AGENT_PLATFORM_ESCALATION_PUBLISH` is set.
+_NULL_ESCALATION_PUBLISHER = ConnectorEscalationPublisher()
+
+
+def _resolve_escalation_publisher() -> ConnectorEscalationPublisher:
+    raw = os.environ.get("AGENT_PLATFORM_ESCALATION_PUBLISH", "").strip().lower()
+    if raw in ("1", "true", "yes", "on"):
+        return _GitWorktreeEscalationPublisher()
+    return _NULL_ESCALATION_PUBLISHER
+
+
 def _iso_minus_seconds(seconds: int) -> str:
     return (datetime.now(timezone.utc) - timedelta(seconds=seconds)).isoformat()
 
@@ -1154,26 +1276,24 @@ def _t2_render_correction(
 
 
 def _open_connector_escalation_pr(
-    repo_root: Path, failure_class: str, provider: str, evidence: str, redacted_raw_text: str, signature: str
+    repo_root: Path,
+    failure_class: str,
+    provider: str,
+    evidence: str,
+    redacted_raw_text: str,
+    signature: str,
+    publisher: ConnectorEscalationPublisher,
 ) -> Optional[dict]:
-    """Opens a branch, one evidence-only commit, and a PR against **this** repository —
-    never the customer's (ADR 0083 §5). Mirrors `_write_guardrail_rule_locked`: a written
-    report, never a renderer code diff — Review Note 3's boundary holds here too, just for
-    a different reason (this module has no proposed code change to write at all). A human
-    sre_ops approver makes the actual renderer fix in this same PR before merging it
-    themselves, entirely outside the platform (ADR 0064 — never merges, never deploys)."""
-    from agent_core.git_context import run_command
-
+    """Builds the branch name, the one evidence file and the PR text for an escalation
+    against **this** repository — never the customer's (ADR 0083 §5) — then hands them to
+    `publisher` to actually write. The default publisher is a no-op (ADR 0089): a written
+    report, never a renderer code diff (Review Note 3), and never a working-tree mutation
+    unless a hosted deployment has opted in. A human sre_ops approver makes the actual
+    renderer fix in this same PR before merging it themselves, entirely outside the
+    platform (ADR 0064 — never merges, never deploys)."""
     branch = f"connector-remediation-escalation/{signature[:12]}-{int(time.time())}"
-    code, _, err = run_command(["git", "checkout", "-b", branch], repo_root)
-    if code != 0:
-        logger.warning("connector escalation: could not create branch %s: %s", branch, err)
-        return None
-
-    evidence_dir = repo_root / "docs" / "status" / "connector-remediation-escalations"
-    evidence_dir.mkdir(parents=True, exist_ok=True)
-    evidence_path = evidence_dir / f"{signature}.md"
-    evidence_path.write_text(
+    evidence_relpath = f"docs/status/connector-remediation-escalations/{signature}.md"
+    evidence_markdown = (
         "# Connector remediation escalation\n\n"
         f"**Failure class:** {failure_class}\n\n"
         f"**Provider:** {provider}\n\n"
@@ -1185,20 +1305,9 @@ def _open_connector_escalation_pr(
         "This escalation was opened automatically by the connector remediation pass "
         "(unit R15, ADR 0083 §5). It never merges and never deploys — an sre_ops approver "
         "reviews this evidence, makes the renderer fix here if warranted, and merges it "
-        "themselves through the normal GitHub flow.\n",
-        encoding="utf-8",
+        "themselves through the normal GitHub flow.\n"
     )
-    run_command(["git", "add", "-A"], repo_root)
     commit_message = f"connector-remediation: escalate {failure_class} ({provider}) {signature[:12]}"
-    code, _, err = run_command(["git", "commit", "-m", commit_message], repo_root)
-    if code != 0:
-        logger.warning("connector escalation: commit failed: %s", err)
-        return None
-    code, _, err = run_command(["git", "push", "-u", "origin", branch], repo_root)
-    if code != 0:
-        logger.warning("connector escalation: push failed: %s", err)
-        return None
-
     pr_body = (
         "Automated connector-remediation escalation (unit R15, ADR 0083 §5) — a customer's "
         "cloud connect failure looked like a provider change, not a customer configuration "
@@ -1207,18 +1316,15 @@ def _open_connector_escalation_pr(
         "This PR never merges or deploys automatically. Review the evidence, make the "
         "renderer fix if warranted, and merge it yourself."
     )
-    code, out, err = _run_gh(
-        [
-            "pr", "create",
-            "--title", f"Connector remediation escalation: {failure_class} ({provider})",
-            "--body", pr_body,
-            "--head", branch,
-        ]
+    return publisher.publish(
+        repo_root=repo_root,
+        branch=branch,
+        evidence_relpath=evidence_relpath,
+        evidence_markdown=evidence_markdown,
+        commit_message=commit_message,
+        pr_title=f"Connector remediation escalation: {failure_class} ({provider})",
+        pr_body=pr_body,
     )
-    if code != 0:
-        logger.warning("connector escalation: PR creation failed: %s", err or out)
-        return None
-    return {"pr_url": out.strip(), "branch": branch}
 
 
 def _maybe_escalate_connector_failure(
@@ -1228,11 +1334,13 @@ def _maybe_escalate_connector_failure(
     classified,
     grant_reference_fields: dict,
     evidence: str,
+    publisher: ConnectorEscalationPublisher = _NULL_ESCALATION_PUBLISHER,
 ) -> Optional[dict]:
     """T3 (Step 4-6, VD9/VD10). Dedup by failure signature across **every** org, then a
     rate-limit backstop, before ever opening a PR — built before the first live failure,
     not after (Review Note 7). `classified` is a
-    `connector_remediation.ClassifiedFailure`."""
+    `connector_remediation.ClassifiedFailure`. `publisher` performs the git/`gh` side of
+    the PR and defaults to the no-op (ADR 0089)."""
     from agent_core.connector_remediation import cache_signature_and_redacted_text
 
     signature, redacted_raw = cache_signature_and_redacted_text(
@@ -1248,9 +1356,15 @@ def _maybe_escalate_connector_failure(
         logger.warning("connector remediation: escalation rate limit hit; skipping T3 for %s", signature)
         return {"status": "rate_limited"}
 
+    if not publisher.enabled:
+        # No-op publisher (the default, and every test): evidence built, dedup and
+        # rate-limit checked, but nothing is pushed and no approval row is created
+        # (ADR 0089).
+        return {"status": "disabled", "signature": signature}
+
     repo_root = Path(os.environ.get("AGENT_PLATFORM_REPO_ROOT") or Path.cwd())
     opened = _open_connector_escalation_pr(
-        repo_root, classified.failure_class, classified.provider, evidence, redacted_raw, signature
+        repo_root, classified.failure_class, classified.provider, evidence, redacted_raw, signature, publisher
     )
     if not opened:
         return {"status": "pr_open_failed"}
@@ -1317,11 +1431,19 @@ def _maybe_escalate_connector_failure(
 
 
 def _attach_connector_t2_t3(
-    conn, db_path, org_id: str, cloud: str, row: dict, outcome: dict, generated_artifact: Optional[str]
+    conn,
+    db_path,
+    org_id: str,
+    cloud: str,
+    row: dict,
+    outcome: dict,
+    generated_artifact: Optional[str],
+    publisher: ConnectorEscalationPublisher = _NULL_ESCALATION_PUBLISHER,
 ) -> dict:
     """T2 + T3 for a non-`active` validate outcome. Never raises — same discipline as
     `_attach_connector_remediation`; a connector flow must not break because this pass
-    did (ADR 0083 §Consequences)."""
+    did (ADR 0083 §Consequences). `publisher` performs T3's git/`gh` side and defaults
+    to the no-op (ADR 0089)."""
     result: dict = {"t2": None, "t3": None}
     try:
         from agent_core import connector_escalation, connector_remediation
@@ -1356,7 +1478,7 @@ def _attach_connector_t2_t3(
 
         if judgment is not None and judgment.verdict == "renderer_bug":
             result["t3"] = _maybe_escalate_connector_failure(
-                conn, db_path, org_id, classified, ref_fields, judgment.evidence
+                conn, db_path, org_id, classified, ref_fields, judgment.evidence, publisher
             )
     except Exception:  # noqa: BLE001
         logger.exception("connector escalation attach failed; returning validate outcome without T2/T3")
@@ -2348,6 +2470,10 @@ def create_app(
     app.state.scheduler_loop = scheduler_loop
     app.state.auth_config = auth_config
     app.state.session_repo_root = session_repo_root
+    # T3 connector-escalation git/`gh` publisher — the no-op base unless a hosted
+    # deployment sets AGENT_PLATFORM_ESCALATION_PUBLISH (ADR 0089). Off by default so a
+    # `/validate` call — including one made by the test suite — never mutates this repo.
+    app.state.connector_escalation_publisher = _resolve_escalation_publisher()
 
     # Both no-ops unless their env var is set — see agent_monitoring/telemetry.py.
     telemetry.configure_azure_monitor(app)
@@ -3484,6 +3610,7 @@ def create_app(
                     fresh,
                     outcome,
                     _render_grant_artifact_text(conn, org_id, cloud, fresh),
+                    app.state.connector_escalation_publisher,
                 )
                 if outcome["status"] not in ("active", "check_failed")
                 else {"t2": None, "t3": None}

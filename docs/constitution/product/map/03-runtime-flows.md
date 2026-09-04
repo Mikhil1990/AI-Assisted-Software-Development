@@ -555,9 +555,13 @@ Settings → Connect cloud   (components/ConnectCloud/index.tsx::ConnectCloudSec
                       `connector_remediation.cache_signature_and_redacted_text` (the SAME function
                       T1's cache lookup uses) — across EVERY org via a cross-org `patch_data` scan
                       (`db.find_open_connector_escalation`); rate-limits via
-                      `db.count_recent_connector_escalations`; then opens a branch + ONE evidence-only
+                      `db.count_recent_connector_escalations`; then — ONLY if
+                      `AGENT_PLATFORM_ESCALATION_PUBLISH` is set (ADR 0089; else `t3.status ==
+                      "disabled"`, no push, no approval row) — opens a branch + ONE evidence-only
                       commit (never a renderer code diff) + `gh pr create` against THIS repository
-                      (`api.py::_open_connector_escalation_pr`), and reuses R11's `pr_review` type —
+                      via `api.py::ConnectorEscalationPublisher` (enabled form works in a throwaway
+                      `git worktree`, never this checkout's own HEAD/index), and reuses R11's
+                      `pr_review` type —
                       `db.create_pr_review_approval(..., persona="sre_ops", assigned_to=<resolved>)`
                       — a SECOND producer of the same gate, never a new one. No migration.
                     → resolution: `approve_approval`/`reject_approval` branch on
