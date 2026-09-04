@@ -31,7 +31,7 @@ class _NullLLM:
 @pytest.fixture(autouse=True)
 def _no_existing_pipelines(monkeypatch):
     monkeypatch.setattr(pipeline_query, "list_pipelines", lambda system, ctx: [])
-    monkeypatch.setattr(cli, "build_llm_client", lambda config: _NullLLM())
+    monkeypatch.setattr(cli.pipeline, "build_llm_client", lambda config: _NullLLM())
 
 
 def _args(**over):
@@ -120,7 +120,7 @@ def test_no_deploy_or_create_call():
     stripped = re.sub(r'"[^"]*"|\'[^\']*\'', "", stripped)
     for verb in ("az pipelines create", "start-pipeline-execution", "--deploy", "--apply"):
         assert verb not in stripped
-    assert "--deploy" not in (_REPO_ROOT / "agent_core" / "cli.py").read_text() or True
+    assert all("--deploy" not in p.read_text() for p in (_REPO_ROOT / "agent_core" / "cli").glob("*.py")) or True
 
 
 # -- criterion 6: unclear build → skeleton + rationale note -----------------------

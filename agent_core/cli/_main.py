@@ -1,0 +1,823 @@
+"""`agent-cli` argparse wiring and dispatch. `main()` is re-exported from
+`agent_core.cli` so `agent-cli = "agent_core.cli:main"` (pyproject.toml) is unchanged
+(ADR 0088 §2)."""
+import argparse
+import sys
+
+from agent_core.cli.review import cmd_review
+from agent_core.cli.onboard import cmd_onboard_repo, cmd_onboard_materialize_worker
+from agent_core.cli.dossier import cmd_open_dossier, cmd_auto_persona_decision
+from agent_core.cli.impact import cmd_impact, cmd_impact_pr, cmd_impact_pr_publish
+from agent_core.cli.audit import cmd_audit
+from agent_core.cli.infra import cmd_infra_audit, cmd_infra_propose, cmd_infra_verify
+from agent_core.cli.pipeline import cmd_pipeline_audit, cmd_pipeline_rerun_proposal, cmd_pipeline_author, cmd_sre_digest
+from agent_core.cli.correct import cmd_correct
+from agent_core.cli.plan_build import cmd_plan, cmd_build
+from agent_core.cli.native import cmd_context, cmd_plan_context, cmd_apply_patch
+from agent_core.cli.reporting import cmd_report_run, cmd_report_baseline, cmd_report_docs_mirror
+from agent_core.cli.docs_ops import cmd_propose_guardrail, cmd_sync_docs, cmd_index_docs, cmd_materialize_session_digests, cmd_write_session_digest
+from agent_core.cli.jobs import cmd_eval, cmd_enqueue, cmd_reindex_push, cmd_jobs, cmd_schedules, cmd_worker, cmd_serve, cmd_doctor
+from agent_core.cli.webhook import cmd_package_webhook
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Central Agent Platform CLI",
+        epilog=(
+            "Phase 0 entry points:\n"
+            "  review  — offline PR review from a PR link\n"
+            "  onboard-repo — onboard a connected org's repo from a GitHub URL\n"
+            "  impact  — change impact on a local checkout (CI mode)\n"
+            "  correct — propose a safeguard PR when a diff hits a past incident"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    subparsers = parser.add_subparsers(dest="command", required=True)
+
+    review_parser = subparsers.add_parser("review", help="Offline PR review from a GitHub PR link")
+    review_parser.add_argument("--pr-url", required=True, help="GitHub PR URL, e.g. https://github.com/org/repo/pull/42")
+    review_parser.add_argument("--repo-path", help="Local clone path (for codebase-map.json and product-rules.md)")
+    review_parser.add_argument("--output", default="pr-review-report.md", help="Output report file path")
+    review_parser.add_argument("--dry-run", action="store_true", help="Fetch PR and build context only; no LLM call")
+    review_parser.add_argument(
+        "--initiated-by", help="Actor who started this run (set by the job orchestrator; falls back to git user.email when absent)"
+    )
+    review_parser.set_defaults(func=cmd_review)
+
+    onboard_repo_parser = subparsers.add_parser(
+        "onboard-repo",
+        aliases=["onboard"],
+        help="Onboard a repo: clone-or-local-checkout, isolated-storage index, no durable copy (phase-d/06, unit X3)",
+    )
+    onboard_repo_parser.add_argument("--repo-url", help="Repository URL, e.g. https://github.com/org/repo (one of --repo-url / --repo-path)")
+    onboard_repo_parser.add_argument(
+        "--repo-path", help="Path to an existing local checkout — skips the clone step entirely (unit X3 / ADR 0070 §4)"
+    )
+    onboard_repo_parser.add_argument(
+        "--flush-only", action="store_true",
+        help="Flush the ~/.agent-platform/spool/onboarding-state.jsonl spool and exit (needs AGENT_PLATFORM_API_URL + PAT)",
+    )
+    onboard_repo_parser.add_argument("--scan-root", default="src", help="Scan root inside the repository")
+    onboard_repo_parser.add_argument(
+        "--org-id", help="Org owning the repo connection (job-queue invocation only — persists per-step checklist state)"
+    )
+    onboard_repo_parser.add_argument(
+        "--connection-id", help="repo_connections.id to persist checklist state onto (job-queue invocation only)"
+    )
+    onboard_repo_parser.add_argument(
+        "--initiated-by", help="Actor who started this run (set by the job orchestrator)"
+    )
+    onboard_repo_parser.set_defaults(func=cmd_onboard_repo)
+
+    # Internal — not a documented agent-cli surface (help=SUPPRESS). Invoked only by
+    # `_run_materialize_sandboxed` as the command run inside `agent_core/sandbox.py` for a
+    # `hosted` onboard (unit X3 / ADR 0070 §5, tasks/03 Step 8).
+    onboard_materialize_worker_parser = subparsers.add_parser(
+        "_onboard-materialize", help=argparse.SUPPRESS
+    )
+    onboard_materialize_worker_parser.add_argument("--repo-url", required=True)
+    onboard_materialize_worker_parser.add_argument("--scan-root", default="src")
+    onboard_materialize_worker_parser.add_argument("--clone-dir", required=True)
+    onboard_materialize_worker_parser.add_argument("--home-override", required=True)
+    onboard_materialize_worker_parser.add_argument("--progress-file", required=True)
+    onboard_materialize_worker_parser.add_argument("--result-file", required=True)
+    onboard_materialize_worker_parser.add_argument("--product-rules-file")
+    onboard_materialize_worker_parser.add_argument(
+        "--credential-username", help="Never a secret — the literal git username (e.g. x-access-token)"
+    )
+    onboard_materialize_worker_parser.add_argument(
+        "--credential-env-var", help="Name of the env var holding the credential secret — never the secret itself"
+    )
+    onboard_materialize_worker_parser.set_defaults(func=cmd_onboard_materialize_worker)
+
+    open_dossier_parser = subparsers.add_parser(
+        "open-dossier",
+        help="Open a Feature Dossier: sequence Product Understanding / Change Impact / Incident Learning against an ephemeral clone (phase-d/06 task 02)",
+    )
+    open_dossier_parser.add_argument("--repo-url", required=True, help="Repository URL, e.g. https://github.com/org/repo")
+    open_dossier_parser.add_argument("--scan-root", default="src", help="Scan root inside the repository")
+    open_dossier_parser.add_argument("--org-id", required=True, help="Org owning the dossier")
+    open_dossier_parser.add_argument("--dossier-id", required=True, help="dossiers.id to persist section state onto")
+    open_dossier_parser.add_argument("--pr-url", help="GitHub PR URL to evidence sections 11/10 against (optional)")
+    open_dossier_parser.add_argument(
+        "--initiated-by", help="Actor who started this run (set by the job orchestrator)"
+    )
+    open_dossier_parser.set_defaults(func=cmd_open_dossier)
+
+    impact_parser = subparsers.add_parser("impact", help="Change impact analysis on a local checkout (CI mode)")
+    impact_parser.add_argument("--local", action="store_true", help="Local mode (diff vs HEAD)")
+    impact_parser.add_argument("--base", default="main", help="Base branch on your fork (PR target)")
+    impact_parser.add_argument(
+        "--head",
+        help="Head branch to analyze vs --base (e.g. test/breaking-change). Use when still on main.",
+    )
+    impact_parser.add_argument(
+        "--pr",
+        type=int,
+        metavar="NUMBER",
+        help="Analyze an open PR on this fork via gh (e.g. --pr 3)",
+    )
+    impact_parser.add_argument("--dry-run", action="store_true", help="Dry run mode (no LLM call)")
+    impact_parser.add_argument("--repo-path", default=".", help="Path to target repository")
+    impact_parser.add_argument("--output", default="impact-report.md", help="Output report file path")
+    impact_parser.add_argument(
+        "--detection-mode",
+        choices=["coverage", "precision"],
+        help="Prefer Coverage (flag borderline cases) or Prefer Precision (only flag clear-evidence "
+        "breaking changes). Omit for the default balanced behavior.",
+    )
+    impact_parser.add_argument(
+        "--initiated-by", help="Actor who started this run (set by the job orchestrator; falls back to git user.email when absent)"
+    )
+    impact_parser.set_defaults(func=cmd_impact)
+
+    impact_pr_parser = subparsers.add_parser(
+        "impact-pr",
+        help="Model B hosted-webhook Change Impact Analysis for one PR (job-queue subprocess, ADR 0026)",
+    )
+    impact_pr_parser.add_argument("--repo-full-name", required=True, help="owner/repo")
+    impact_pr_parser.add_argument("--pr", type=int, required=True, metavar="NUMBER", help="PR number")
+    impact_pr_parser.add_argument("--action", default="opened", help="GitHub PR action that triggered this run")
+    impact_pr_parser.add_argument("--tenant-id", required=True, help="Model B tenant registry tenant_id")
+    impact_pr_parser.add_argument(
+        "--initiated-by", help="Actor who started this run (set by the job orchestrator)"
+    )
+    impact_pr_parser.set_defaults(func=cmd_impact_pr)
+
+    impact_pr_publish_parser = subparsers.add_parser(
+        "impact-pr-publish",
+        help="Post the sticky PR comment after a human resolves a pr_review gate (worker-facing, unit R11 / ADR 0064)",
+    )
+    impact_pr_publish_parser.add_argument("--approval-id", required=True, help="The pr_review approvals row id")
+    impact_pr_publish_parser.add_argument(
+        "--decision", required=True, choices=["approve", "reject"], help="The human decision to reflect on the PR"
+    )
+    impact_pr_publish_parser.add_argument("--tenant-id", required=True, help="Model B tenant registry tenant_id")
+    impact_pr_publish_parser.add_argument(
+        "--initiated-by", help="Actor who started this run (set by the job orchestrator)"
+    )
+    impact_pr_publish_parser.set_defaults(func=cmd_impact_pr_publish)
+
+    audit_parser = subparsers.add_parser(
+        "audit", help="Compliance & Architecture Audit: deterministic keystone pass + LLM narration (Phase 4 spec 01)"
+    )
+    audit_parser.add_argument("--repo-path", default=".", help="Path to target repository")
+    audit_parser.add_argument("--kind", default="compliance", help="Audit kind, e.g. 'compliance' (default)")
+    audit_parser.add_argument("--dry-run", action="store_true", help="Run the deterministic pass only (no LLM call, no persistence)")
+    audit_parser.add_argument(
+        "--initiated-by", help="Actor who started this run (set by the job orchestrator; falls back to git user.email when absent)"
+    )
+    audit_parser.set_defaults(func=cmd_audit)
+
+    infra_audit_parser = subparsers.add_parser(
+        "infra-audit",
+        help="Infra & Messaging Digest, template-only slice: parse Bicep templates into declared resources (Phase 4 spec 02)",
+    )
+    infra_audit_parser.add_argument("--repo-path", default=".", help="Path to target repository")
+    infra_audit_parser.add_argument("--dry-run", action="store_true", help="Print findings only, no persistence")
+    infra_audit_parser.add_argument(
+        "--live",
+        action="store_true",
+        help="Also query live Azure resources and report presence/absence drift (Task 02; needs "
+        "--subscription-id/--resource-group and Azure credentials — crosses the credential boundary)",
+    )
+    infra_audit_parser.add_argument("--subscription-id", help="Azure subscription id (required with --live)")
+    infra_audit_parser.add_argument("--resource-group", help="Azure resource group (required with --live)")
+    infra_audit_parser.add_argument(
+        "--cloud",
+        choices=["azure", "gcp", "aws"],
+        help="Read a live resource inventory for this cloud and narrate it via the Infrastructure "
+        "agent (spec phase-b/21 unit R6). Read-only. Combine with --question to ask about it.",
+    )
+    infra_audit_parser.add_argument(
+        "--question",
+        help="A question about the live infrastructure for the Infrastructure agent to answer, "
+        "grounded only in the structured read (implies the --cloud inventory flow)",
+    )
+    infra_audit_parser.add_argument("--region", help="Cloud region for --cloud aws|gcp (optional)")
+    infra_audit_parser.add_argument(
+        "--key-vault-uri", help="Azure Key Vault URI to resolve azure-client-secret from (optional with --live)"
+    )
+    infra_audit_parser.add_argument(
+        "--initiated-by", help="Actor who started this run (set by the job orchestrator; falls back to git user.email when absent)"
+    )
+    infra_audit_parser.add_argument(
+        "--report-baseline",
+        action="store_true",
+        help="Also post the --cloud narrative as arc42 section 07 via report-baseline, gated by a "
+        "deterministic input digest over the inventory/drift findings so re-running on an "
+        "unchanged cloud doesn't bump the section's version (unit D4). Opt-in; requires --cloud "
+        "and --repo-connection-id.",
+    )
+    infra_audit_parser.add_argument(
+        "--repo-connection-id", help="Hosted repo connection id to attach audit reports / --report-baseline's §07 post to (optional)"
+    )
+    infra_audit_parser.set_defaults(func=cmd_infra_audit)
+
+    infra_propose_parser = subparsers.add_parser(
+        "infra-propose",
+        help="Track C: propose a cloud config change as a reviewable ChangeProposal + SRE/Ops "
+        "gate (spec phase-b/22 unit R7). Propose-only — the platform never runs a command.",
+    )
+    infra_propose_parser.add_argument(
+        "--cloud", choices=["azure", "gcp", "aws"], required=True, help="Target cloud"
+    )
+    infra_propose_parser.add_argument(
+        "--change", required=True, help="The config change intent, in plain text"
+    )
+    infra_propose_parser.add_argument("--repo-path", default=".", help="Path to target repository")
+    infra_propose_parser.add_argument(
+        "--open-pr", action="store_true", help="If the target resource is IaC-declared, open a DRAFT PR with the template edit"
+    )
+    infra_propose_parser.add_argument(
+        "--dry-run", action="store_true", help="Print the proposal only — no hosted call, no PR"
+    )
+    infra_propose_parser.add_argument("--subscription-id", help="Azure subscription id (optional pre-read binding)")
+    infra_propose_parser.add_argument("--resource-group", help="Azure resource group (optional pre-read binding)")
+    infra_propose_parser.add_argument("--region", help="Cloud region for aws|gcp (optional)")
+    infra_propose_parser.add_argument("--key-vault-uri", help="Azure Key Vault URI (optional)")
+    infra_propose_parser.set_defaults(func=cmd_infra_propose)
+
+    infra_verify_parser = subparsers.add_parser(
+        "infra-verify",
+        help="Track C: run a proposal's read-only expected_check entries and post the result "
+        "onto its gate (spec phase-b/22 tasks/02). Run AFTER a human applies the commands.",
+    )
+    infra_verify_parser.add_argument("--proposal", required=True, help="The proposal / approval id")
+    infra_verify_parser.set_defaults(func=cmd_infra_verify)
+
+    pipeline_audit_parser = subparsers.add_parser(
+        "pipeline-audit",
+        help="Track C: read an org's CI pipelines + recent runs and narrate them via the "
+        "DevOps agent (spec phase-b/23 unit R8). Read-only — triggers nothing.",
+    )
+    pipeline_audit_parser.add_argument(
+        "--system", choices=["github", "azure", "aws"], required=True, help="CI system to read"
+    )
+    pipeline_audit_parser.add_argument(
+        "--question", help="A question about the pipelines for the DevOps agent to answer, "
+        "grounded only in the structured read"
+    )
+    pipeline_audit_parser.add_argument("--repo-path", default=".", help="Path to target repository")
+    pipeline_audit_parser.add_argument("--repo-slug", help="owner/repo for GitHub Actions (else parsed from git remote)")
+    pipeline_audit_parser.add_argument("--region", help="Cloud region for --system aws (optional)")
+    pipeline_audit_parser.add_argument("--dry-run", action="store_true", help="Print only — no Activity report")
+    pipeline_audit_parser.add_argument("--initiated-by", help="Actor who started this run (set by the job orchestrator)")
+    pipeline_audit_parser.add_argument(
+        "--repo-connection-id", help="Hosted repo connection id to attach this audit report to (optional)"
+    )
+    pipeline_audit_parser.set_defaults(func=cmd_pipeline_audit)
+
+    pipeline_rerun_parser = subparsers.add_parser(
+        "pipeline-rerun-proposal",
+        help="Track C: propose (never trigger) a re-run of a failed pipeline run as a "
+        "reviewable ChangeProposal + SRE/Ops gate (spec phase-b/23 unit R8).",
+    )
+    pipeline_rerun_parser.add_argument(
+        "--system", choices=["github", "azure", "aws"], required=True, help="CI system"
+    )
+    pipeline_rerun_parser.add_argument("--run", required=True, help="The run id to propose a re-run for")
+    pipeline_rerun_parser.add_argument("--pipeline", help="The run's pipeline/workflow id (speeds the read)")
+    pipeline_rerun_parser.add_argument("--repo-path", default=".", help="Path to target repository")
+    pipeline_rerun_parser.add_argument("--repo-slug", help="owner/repo for GitHub Actions (else parsed from git remote)")
+    pipeline_rerun_parser.add_argument("--region", help="Cloud region for --system aws (optional)")
+    pipeline_rerun_parser.add_argument("--dry-run", action="store_true", help="Print the proposal only — no hosted call")
+    pipeline_rerun_parser.set_defaults(func=cmd_pipeline_rerun_proposal)
+
+    pipeline_author_parser = subparsers.add_parser(
+        "pipeline-author",
+        help="Track C: author a CI pipeline file for a repo that has none, grounded in the "
+        "repo's real build, as a draft PR + SRE/Ops gate (spec phase-b/24 unit R9). "
+        "Authoring only — never triggers a run.",
+    )
+    pipeline_author_parser.add_argument(
+        "--system", choices=["github", "azure", "aws"], required=True, help="CI system to author for"
+    )
+    pipeline_author_parser.add_argument("--repo-path", default=".", help="Path to target repository")
+    pipeline_author_parser.add_argument("--repo-slug", help="owner/repo for GitHub Actions (else parsed from git remote)")
+    pipeline_author_parser.add_argument("--section-07", help="Path to a §07 Deployment View section to use as deploy-intent context")
+    pipeline_author_parser.add_argument("--region", help="Cloud region for --system aws (optional)")
+    pipeline_author_parser.add_argument("--open-pr", action="store_true", help="Open a DRAFT PR with the authored pipeline file")
+    pipeline_author_parser.add_argument("--dry-run", action="store_true", help="Print the proposal only — no hosted call, no PR")
+    pipeline_author_parser.set_defaults(func=cmd_pipeline_author)
+
+    sre_digest_parser = subparsers.add_parser(
+        "sre-digest",
+        help="Track C: assemble a read-only reliability-posture digest (cloud drift + "
+        "pipeline health + architecture audit + incidents) via the SRE agent (spec "
+        "phase-b/25 unit R10). Problem-finder — no gate, no proposal, no command.",
+    )
+    sre_digest_parser.add_argument("--cloud", choices=["azure", "gcp", "aws"], help="Cloud to read (optional)")
+    sre_digest_parser.add_argument("--system", choices=["github", "azure", "aws"], help="CI system to read (optional)")
+    sre_digest_parser.add_argument("--repo-path", default=".", help="Path to target repository")
+    sre_digest_parser.add_argument("--subscription-id", help="Azure subscription id (with --cloud azure)")
+    sre_digest_parser.add_argument("--resource-group", help="Azure resource group (with --cloud azure)")
+    sre_digest_parser.add_argument("--key-vault-uri", help="Azure Key Vault URI (optional)")
+    sre_digest_parser.add_argument("--region", help="Cloud region for aws/gcp (optional)")
+    sre_digest_parser.add_argument("--dry-run", action="store_true", help="Print only — no Activity report")
+    sre_digest_parser.add_argument("--initiated-by", help="Actor who started this run (set by the job orchestrator)")
+    sre_digest_parser.add_argument(
+        "--repo-connection-id",
+        help="Hosted repo connection id to attach this reliability digest to — read by unit D4's "
+        "§11 release-sign-off attach lookup (optional)",
+    )
+    sre_digest_parser.set_defaults(func=cmd_sre_digest)
+
+    correct_parser = subparsers.add_parser(
+        "correct", help="Propose a safeguard PR when a diff is flagged against a past incident"
+    )
+    correct_parser.add_argument("--local", action="store_true", help="Local mode (diff vs HEAD)")
+    correct_parser.add_argument("--base", default="main", help="Base branch on your fork (PR target)")
+    correct_parser.add_argument(
+        "--head",
+        help="Head branch to analyze vs --base (e.g. test/breaking-change). Use when still on main.",
+    )
+    correct_parser.add_argument(
+        "--pr",
+        type=int,
+        metavar="NUMBER",
+        help="Analyze an open PR on this fork via gh (e.g. --pr 3)",
+    )
+    correct_parser.add_argument("--repo-path", default=".", help="Path to target repository")
+    correct_parser.add_argument(
+        "--test-command",
+        nargs="+",
+        help="Sandbox test command to run on the proposed patch before opening a PR "
+        "(required to open a PR; without it the patch is generated but not applied)",
+    )
+    correct_parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Generate and print the proposed patch only; no branch/apply/tests/PR",
+    )
+    correct_parser.add_argument(
+        "--require-patch-approval",
+        action="store_true",
+        help="Pause for human approval before applying/testing the patch, not just before PR "
+        "merge. Creates a pending 'code_correction_patch' item in the approval inbox "
+        "(`agent-cli serve` / /approvals); apply/test/push/PR only runs after it's approved.",
+    )
+    correct_parser.add_argument(
+        "--detection-mode",
+        choices=["coverage", "precision"],
+        help="Prefer Coverage (flag borderline cases) or Prefer Precision (only flag clear-evidence "
+        "breaking changes). Omit for the default balanced behavior.",
+    )
+    correct_parser.add_argument(
+        "--require-patch-approval-if-blast-radius-exceeds",
+        type=int,
+        metavar="N",
+        help="Force --require-patch-approval on for this run if the deterministic blast-radius "
+        "score (related-file count) exceeds N, even if --require-patch-approval wasn't passed.",
+    )
+    correct_parser.add_argument(
+        "--initiated-by", help="Actor who started this run (set by the job orchestrator; falls back to git user.email when absent)"
+    )
+    correct_parser.set_defaults(func=cmd_correct)
+
+    plan_parser = subparsers.add_parser(
+        "plan", help="Feature Planning: turn a plain-language request into a spec + task file"
+    )
+    plan_request_group = plan_parser.add_mutually_exclusive_group(required=False)
+    plan_request_group.add_argument("--request", help="Plain-language feature request, given inline")
+    plan_request_group.add_argument(
+        "--request-file",
+        help="Path to a feature request document (e.g. a PBI/ticket export or a written-out "
+        "spec draft) to read as the feature request instead of a short --request string",
+    )
+    plan_request_group.add_argument(
+        "--from-ticket",
+        action="store_true",
+        help="Fetch the request text from the ticket named by --ticket-key/--ticket-provider "
+        "(webhook worker path — the handler enqueues the reference, this command does the fetch; ADR 0059)",
+    )
+    plan_parser.add_argument("--ado-organization", help="ADO organization (with --from-ticket, when --ticket-key is a bare id)")
+    plan_parser.add_argument("--ado-project", help="ADO project (with --from-ticket, when --ticket-key is a bare id)")
+    plan_parser.add_argument(
+        "--files", nargs="*", default=[], help="Repo-relative files likely related to this feature (optional, scopes PU context)"
+    )
+    plan_parser.add_argument(
+        "--clarifying-answers", help="Path to a text file with answers to previously asked clarifying questions"
+    )
+    plan_parser.add_argument("--repo-path", default=".", help="Path to target repository")
+    plan_parser.add_argument(
+        "--output-dir", default="feature-plans", help="Directory to write spec.md/task.md into (relative to --repo-path unless absolute)"
+    )
+    plan_parser.add_argument(
+        "--initiated-by", help="Actor who started this run (set by the job orchestrator; falls back to git user.email when absent)"
+    )
+    plan_parser.add_argument(
+        "--ticket-key", help="Ticket key/id this run originated from (ticketing intake, phase-2/03 D3/D6)"
+    )
+    plan_parser.add_argument(
+        "--ticket-url", help="Ticket URL — required alongside --ticket-key to write the spec back as a comment"
+    )
+    plan_parser.add_argument(
+        "--ticket-provider", choices=["jira", "ado", "linear"], help="Ticketing provider to write the spec back to"
+    )
+    plan_parser.add_argument(
+        "--ticket-thin", action="store_true",
+        help="This ticket was flagged thin (D5) — the write-back comment notes it so a PM knows to double-check",
+    )
+    plan_parser.set_defaults(func=cmd_plan)
+
+    build_parser = subparsers.add_parser(
+        "build", help="Feature Build: implement an approved task file as code+tests and open a draft PR"
+    )
+    build_parser.add_argument("--task-file", required=True, help="Path to an approved task file (e.g. feature-plans/task.md)")
+    build_parser.add_argument("--repo-path", default=".", help="Path to target repository")
+    build_parser.add_argument(
+        "--test-command", nargs="+", help="Sandbox test command to run on the implementation before opening a draft PR"
+    )
+    build_parser.add_argument(
+        "--dry-run", action="store_true", help="Generate and print the proposed patch + self-check only; no branch/apply/tests/PR"
+    )
+    build_parser.add_argument(
+        "--no-self-check", action="store_true", help="Skip the Change Impact self-check on the generated diff"
+    )
+    build_parser.add_argument(
+        "--initiated-by", help="Actor who started this run (set by the job orchestrator; falls back to git user.email when absent)"
+    )
+    build_parser.set_defaults(func=cmd_build)
+
+    plan_context_parser = subparsers.add_parser(
+        "plan-context",
+        help="Deterministic Product Understanding context for Feature Planning, as JSON (no LLM call)",
+    )
+    plan_context_parser.add_argument(
+        "--files", nargs="*", default=[], help="Repo-relative files likely related to the feature (optional)"
+    )
+    plan_context_parser.add_argument("--repo-path", default=".", help="Path to target repository")
+    plan_context_parser.add_argument(
+        "--output", help="Write JSON context to this file instead of stdout (relative to --repo-path unless absolute)"
+    )
+    plan_context_parser.set_defaults(func=cmd_plan_context)
+
+    context_parser = subparsers.add_parser(
+        "context",
+        help="Deterministic diff + Product Understanding + Incident Learning context, as JSON (no LLM call)",
+    )
+    context_parser.add_argument("--local", action="store_true", help="Local mode (diff vs HEAD)")
+    context_parser.add_argument("--base", default="main", help="Base branch on your fork (PR target)")
+    context_parser.add_argument(
+        "--head",
+        help="Head branch to analyze vs --base (e.g. test/breaking-change). Use when still on main.",
+    )
+    context_parser.add_argument(
+        "--pr",
+        type=int,
+        metavar="NUMBER",
+        help="Analyze an open PR on this fork via gh (e.g. --pr 3)",
+    )
+    context_parser.add_argument("--repo-path", default=".", help="Path to target repository")
+    context_parser.add_argument(
+        "--output", help="Write JSON context to this file instead of stdout (relative to --repo-path unless absolute)"
+    )
+    context_parser.set_defaults(func=cmd_context)
+
+    apply_patch_parser = subparsers.add_parser(
+        "apply-patch",
+        help="Apply a patch on a new branch, run a test command, and open a PR if it passes (no LLM call)",
+    )
+    apply_patch_parser.add_argument("--repo-path", default=".", help="Path to target repository")
+    apply_patch_parser.add_argument("--patch-file", required=True, help="Path to a unified diff file to apply")
+    apply_patch_parser.add_argument(
+        "--test-command", nargs="+", required=True, help="Sandbox test command to run before opening a PR"
+    )
+    apply_patch_parser.add_argument(
+        "--explanation-file", help="Path to a text file explaining the patch (used in the PR body)"
+    )
+    apply_patch_parser.add_argument(
+        "--impact-report-file", help="Path to the Change Impact report text (used in the PR body)"
+    )
+    apply_patch_parser.add_argument(
+        "--incident-titles", help="Comma/semicolon-separated titles of the past incident(s) this patch addresses"
+    )
+    apply_patch_parser.add_argument(
+        "--branch-prefix", default="code-correction", help="Prefix for the generated branch name"
+    )
+    apply_patch_parser.add_argument(
+        "--draft", action="store_true", help="Open the PR as a draft (feature-build uses this; code-correction does not)"
+    )
+    apply_patch_parser.add_argument("--pr-title", help="Override the PR title (default derives from --incident-titles)")
+    apply_patch_parser.add_argument(
+        "--commit-message", help="Override the commit message (default derives from --incident-titles)"
+    )
+    apply_patch_parser.set_defaults(func=cmd_apply_patch)
+
+    report_run_parser = subparsers.add_parser(
+        "report-run",
+        help="Report an already-completed native-skill run to the hosted backend "
+        "(phase-b/13; fail-open + local spool; needs AGENT_PLATFORM_API_URL + AGENT_PLATFORM_PAT)",
+    )
+    report_run_parser.add_argument(
+        "--action",
+        help="change-impact | code-correction | feature-build | incident-learning "
+        "(required unless --flush-only)",
+    )
+    report_run_parser.add_argument(
+        "--repo", help="Repo name (not a path/URL); defaults to the --repo-path directory name"
+    )
+    report_run_parser.add_argument(
+        "--repo-path", default=".",
+        help="Only used to default --repo to the checkout's directory name (no identity is resolved from it)",
+    )
+    report_run_parser.add_argument("--pr", type=int, default=0, help="PR number the run produced (0 if none)")
+    report_run_parser.add_argument(
+        "--status", choices=["succeeded", "failed", "pending_approval"],
+        help="Terminal state only (required unless --flush-only)",
+    )
+    report_run_parser.add_argument(
+        "--started-at",
+        help="ISO 8601 timestamp captured when the skill began (required unless --flush-only)",
+    )
+    report_run_parser.add_argument("--completed-at", help="ISO 8601 timestamp (default: now, UTC)")
+    report_run_parser.add_argument("--report-file", help="Path to the Markdown report the skill wrote")
+    report_run_parser.add_argument("--error", help="Failure detail (present iff --status failed)")
+    report_run_parser.add_argument(
+        "--context-file",
+        help="Path to the agent-cli context / plan-context JSON — sent as context_snapshot",
+    )
+    report_run_parser.add_argument(
+        "--flush-only", action="store_true",
+        help="Attempt a spool flush and post nothing (manual recovery)",
+    )
+    report_run_parser.set_defaults(func=cmd_report_run)
+
+    report_baseline_parser = subparsers.add_parser(
+        "report-baseline",
+        help="Report one derived arc42 baseline section to the hosted backend "
+        "(unit D1, ADR 0047; fail-open + local spool; needs AGENT_PLATFORM_API_URL + AGENT_PLATFORM_PAT)",
+    )
+    report_baseline_parser.add_argument(
+        "--repo-connection-id", help="The hosted repo connection this baseline belongs to (required unless --flush-only)"
+    )
+    report_baseline_parser.add_argument(
+        "--arc42-section", help='arc42 section number, e.g. "01" (required unless --flush-only)'
+    )
+    report_baseline_parser.add_argument("--text", help="The derived section prose (or use --text-file)")
+    report_baseline_parser.add_argument("--text-file", help="Path to a file holding the derived section prose")
+    report_baseline_parser.add_argument("--produced-by", help="Drafting agent(s), e.g. product-understanding")
+    report_baseline_parser.add_argument(
+        "--input-digest",
+        help="sha256(canonical_json(input_document) + prompt_version) — the input-gate (ADR 0048); "
+        "a stored-digest match makes the upsert a no-op",
+    )
+    report_baseline_parser.add_argument(
+        "--flush-only", action="store_true",
+        help="Attempt a spool flush and post nothing (manual recovery)",
+    )
+    report_baseline_parser.set_defaults(func=cmd_report_baseline)
+
+    report_docs_mirror_parser = subparsers.add_parser(
+        "report-docs-mirror",
+        help="Report the current documentation file set for one repo connection to the hosted "
+        "backend (unit D7, ADR 0075; fail-open + local spool; needs AGENT_PLATFORM_API_URL + AGENT_PLATFORM_PAT)",
+    )
+    report_docs_mirror_parser.add_argument(
+        "--repo-connection-id", help="The hosted repo connection this mirror belongs to (required unless --flush-only)"
+    )
+    report_docs_mirror_parser.add_argument(
+        "--files-json",
+        help='Path to a JSON file: [{"path": ..., "text": ...}, ...] — the complete current '
+        "file set (required unless --flush-only)",
+    )
+    report_docs_mirror_parser.add_argument(
+        "--flush-only", action="store_true",
+        help="Attempt a spool flush and post nothing (manual recovery)",
+    )
+    report_docs_mirror_parser.set_defaults(func=cmd_report_docs_mirror)
+
+    propose_guardrail_parser = subparsers.add_parser(
+        "propose-guardrail",
+        help="Persist a candidate constitution rule (authored natively by the calling "
+        "session) as a policy_guardrail approval (no LLM call)",
+    )
+    propose_guardrail_parser.add_argument("--repo-path", default=".", help="Path to target repository")
+    propose_guardrail_parser.add_argument(
+        "--category", required=True, choices=["always_do", "ask_first", "never_do"], help="Rule category"
+    )
+    propose_guardrail_parser.add_argument("--rule-text", required=True, help="The rule text itself")
+    propose_guardrail_parser.add_argument(
+        "--source-incident", required=True, help="Path or identifier of the postmortem this rule came from"
+    )
+    propose_guardrail_parser.add_argument(
+        "--implicated-files", nargs="*", default=[], help="Repo-relative files the incident implicated"
+    )
+    propose_guardrail_parser.add_argument("--rationale", help="Why this rule follows from the incident")
+    propose_guardrail_parser.add_argument(
+        "--rules-path",
+        default="constitution/product/product-rules.md",
+        help="Path (relative to --repo-path) of the rules file to append to on approval",
+    )
+    propose_guardrail_parser.set_defaults(func=cmd_propose_guardrail)
+
+    sync_docs_parser = subparsers.add_parser(
+        "sync-docs",
+        help="Sync Confluence/Notion pages into local markdown (constitution/docs/) for Product Understanding to read",
+    )
+    sync_docs_parser.add_argument("--source", required=True, choices=["confluence", "notion"])
+    sync_docs_parser.add_argument("--page-id", nargs="+", help="Page ID(s) to sync")
+    sync_docs_parser.add_argument(
+        "--space-key", help="Confluence space key to sync all pages from (confluence only, ignored for notion)"
+    )
+    sync_docs_parser.add_argument("--limit", type=int, default=50, help="Max pages when using --space-key")
+    sync_docs_parser.add_argument("--repo-path", default=".", help="Repo root --output-dir is relative to")
+    sync_docs_parser.add_argument(
+        "--output-dir", default="constitution/docs", help="Where to write synced markdown files"
+    )
+    sync_docs_parser.set_defaults(func=cmd_sync_docs)
+
+    index_docs_parser = subparsers.add_parser(
+        "index-docs",
+        help="Build the Docs<->Code Bridge Index (Phase C) linking doc sections to the files they discuss",
+    )
+    index_docs_parser.add_argument("--repo-path", default=".", help="Path to target repository")
+    index_docs_parser.add_argument(
+        "--db-path", help="Path to the bridge SQLite file (default: <repo-path>/.agent-docs-bridge.db)"
+    )
+    index_docs_parser.set_defaults(func=cmd_index_docs)
+
+    materialize_digests_parser = subparsers.add_parser(
+        "materialize-session-digests",
+        help="Project an org's closed-session digests (Phase D spec 09) onto session-digests/ and re-index the bridge",
+    )
+    materialize_digests_parser.add_argument("--repo-path", default=".", help="Path to target repository")
+    materialize_digests_parser.add_argument("--org-id", required=True, help="Org whose session digests to materialize")
+    materialize_digests_parser.add_argument(
+        "--db-path", help="Path to the bridge SQLite file (default: <repo-path>/.agent-docs-bridge.db)"
+    )
+    materialize_digests_parser.set_defaults(func=cmd_materialize_session_digests)
+
+    write_session_digest_parser = subparsers.add_parser(
+        "write-session-digest",
+        help="Stage 2 of the session digest (Phase D spec 09 task 03): input-gated LLM re-draft for one closed session",
+    )
+    write_session_digest_parser.add_argument("--session-id", required=True, help="sessions.id to re-draft")
+    write_session_digest_parser.add_argument("--org-id", required=True, help="Org owning the session")
+    write_session_digest_parser.add_argument(
+        "--repo-path", help="Repo root for re-indexing (default: $AGENT_REPO_ROOT)"
+    )
+    write_session_digest_parser.add_argument(
+        "--initiated-by", help="Actor who started this run (set by the job orchestrator; unused here)"
+    )
+    write_session_digest_parser.set_defaults(func=cmd_write_session_digest)
+
+    auto_persona_parser = subparsers.add_parser(
+        "auto-persona-decision",
+        help="unit S6: resolve a covered dossier gate from a model recommendation under an admin's standing auto delegation (ADR 0053)",
+    )
+    auto_persona_parser.add_argument("--dossier-id", required=True, help="Feature Dossier the gate belongs to")
+    auto_persona_parser.add_argument(
+        "--persona", required=True,
+        choices=["business_stakeholder", "product_manager", "qa_test_owner"],
+        help="The persona slot on auto",
+    )
+    auto_persona_parser.add_argument("--org-id", required=True, help="Org owning the dossier")
+    auto_persona_parser.add_argument("--approval-id", required=True, help="The pending approvals row to resolve")
+    auto_persona_parser.add_argument("--initiated-by", default=None, help="Set by the orchestrator; unused")
+    auto_persona_parser.set_defaults(func=cmd_auto_persona_decision)
+
+    eval_parser = subparsers.add_parser(
+        "eval", help="Replay fixture diffs through Change Impact Analysis; diff vs. saved-good output"
+    )
+    eval_parser.add_argument(
+        "--cases-dir", default="tests/fixtures/eval_cases", help="Directory of eval fixture cases"
+    )
+    eval_parser.set_defaults(func=cmd_eval)
+
+    enqueue_parser = subparsers.add_parser(
+        "enqueue",
+        help="Submit a job to the Orchestrator v1 queue (Orchestrator v1: agent_core/orchestrator.py)",
+    )
+    enqueue_parser.add_argument("action", help="agent-cli subcommand to run, e.g. impact, correct, plan, build, review")
+    enqueue_parser.add_argument(
+        "argv",
+        nargs=argparse.REMAINDER,
+        help="Everything after ACTION is passed through verbatim to `agent-cli ACTION` when the job runs, "
+        "e.g. `agent-cli enqueue impact --local --repo-path /path/to/repo`",
+    )
+    enqueue_parser.add_argument("--tenant-id", default="local", help="Tenant id for concurrency-limit grouping (default: local)")
+    enqueue_parser.add_argument("--priority", type=int, default=0, help="Higher runs first among eligible queued jobs (default: 0)")
+    enqueue_parser.add_argument("--timeout-seconds", type=int, default=1800, help="Hard wall-clock budget before the job is killed (default: 1800)")
+    enqueue_parser.set_defaults(func=cmd_enqueue)
+
+    reindex_push_parser = subparsers.add_parser(
+        "reindex-push",
+        help="Worker command: fan a GitHub push out to per-connection onboard-repo reindex jobs (unit R3 / ADR 0059)",
+    )
+    reindex_push_parser.add_argument("--repo-full-name", required=True, help="owner/repo of the pushed repository")
+    reindex_push_parser.set_defaults(func=cmd_reindex_push)
+
+    jobs_parser = subparsers.add_parser("jobs", help="List/inspect/pause/resume/cancel jobs in the Orchestrator v1 queue")
+    jobs_subparsers = jobs_parser.add_subparsers(dest="jobs_action", required=True)
+
+    jobs_list_parser = jobs_subparsers.add_parser("list", help="List jobs")
+    jobs_list_parser.add_argument("--status", help="Filter by status (queued/running/paused/succeeded/failed/timed_out/cancelled)")
+    jobs_list_parser.add_argument("--tenant-id", default="local", help="Tenant id to list jobs for (default: local)")
+
+    jobs_show_parser = jobs_subparsers.add_parser("show", help="Show full job details as JSON")
+    jobs_show_parser.add_argument("job_id")
+    jobs_show_parser.add_argument("--tenant-id", default="local", help="Tenant id the job belongs to (default: local)")
+
+    jobs_pause_parser = jobs_subparsers.add_parser("pause", help="Pause a still-queued job")
+    jobs_pause_parser.add_argument("job_id")
+    jobs_pause_parser.add_argument("--tenant-id", default="local", help="Tenant id the job belongs to (default: local)")
+
+    jobs_resume_parser = jobs_subparsers.add_parser("resume", help="Resume a paused job")
+    jobs_resume_parser.add_argument("job_id")
+    jobs_resume_parser.add_argument("--tenant-id", default="local", help="Tenant id the job belongs to (default: local)")
+
+    jobs_cancel_parser = jobs_subparsers.add_parser("cancel", help="Cancel a queued/paused job, or terminate a running one")
+    jobs_cancel_parser.add_argument("job_id")
+    jobs_cancel_parser.add_argument("--tenant-id", default="local", help="Tenant id the job belongs to (default: local)")
+
+    jobs_parser.set_defaults(func=cmd_jobs)
+
+    schedules_parser = subparsers.add_parser(
+        "schedules", help="List/inspect/add/remove/enable/disable schedules for the Scheduled Audit Runner"
+    )
+    schedules_subparsers = schedules_parser.add_subparsers(dest="schedules_action", required=True)
+
+    schedules_list_parser = schedules_subparsers.add_parser("list", help="List schedules")
+    schedules_list_parser.add_argument("--tenant-id", default="local", help="Tenant id to list schedules for (default: local)")
+    schedules_list_parser.add_argument("--enabled-only", action="store_true", help="Only show enabled schedules")
+
+    schedules_show_parser = schedules_subparsers.add_parser("show", help="Show full schedule details as JSON")
+    schedules_show_parser.add_argument("schedule_id")
+
+    schedules_add_parser = schedules_subparsers.add_parser("add", help="Create a schedule")
+    schedules_add_parser.add_argument("name", help="Human-readable schedule name")
+    schedules_add_parser.add_argument("cron", help="Cron expression, e.g. '0 6 * * *'")
+    schedules_add_parser.add_argument("action", help="agent-cli subcommand to run, e.g. impact, correct, plan, build, review")
+    schedules_add_parser.add_argument(
+        "argv",
+        nargs=argparse.REMAINDER,
+        help="Everything after ACTION is passed through verbatim to `agent-cli ACTION` when the schedule fires, "
+        "e.g. `agent-cli schedules add nightly-impact '0 6 * * *' impact --local --repo-path /path/to/repo`",
+    )
+    schedules_add_parser.add_argument("--tenant-id", default="local", help="Tenant id for concurrency-limit grouping (default: local)")
+    schedules_add_parser.add_argument("--overlap-policy", default="skip", choices=["skip", "queue", "cancel_previous"], help="Behavior when the previous run is still queued/running (default: skip)")
+    schedules_add_parser.add_argument("--timeout-seconds", type=int, default=1800, help="Hard wall-clock budget before a fired job is killed (default: 1800)")
+    schedules_add_parser.add_argument("--disabled", action="store_true", help="Create the schedule disabled")
+
+    schedules_remove_parser = schedules_subparsers.add_parser("remove", help="Delete a schedule")
+    schedules_remove_parser.add_argument("schedule_id")
+
+    schedules_enable_parser = schedules_subparsers.add_parser("enable", help="Enable a schedule")
+    schedules_enable_parser.add_argument("schedule_id")
+
+    schedules_disable_parser = schedules_subparsers.add_parser("disable", help="Disable a schedule")
+    schedules_disable_parser.add_argument("schedule_id")
+
+    schedules_parser.set_defaults(func=cmd_schedules)
+
+    worker_parser = subparsers.add_parser(
+        "worker", help="Run the Orchestrator v1 job dispatcher headlessly (no HTTP API — see also `agent-cli serve`)"
+    )
+    worker_parser.add_argument("--max-workers", type=int, default=2, help="Global concurrency limit (default: 2)")
+    worker_parser.add_argument("--max-per-tenant", type=int, default=1, help="Per-tenant concurrency cap (default: 1)")
+    worker_parser.add_argument(
+        "--agent-cli-command", default="agent-cli", help="Command used to invoke agent-cli for each job (default: agent-cli)"
+    )
+    worker_parser.add_argument(
+        "--no-scheduler", action="store_true",
+        help="Don't also start the Scheduled Audit Runner's SchedulerLoop (Phase 4 spec 03) alongside the job worker",
+    )
+    worker_parser.set_defaults(func=cmd_worker)
+
+    serve_parser = subparsers.add_parser(
+        "serve", help="Launch the local Agent Monitoring Platform UI/API (needs `uv sync --extra monitoring`)"
+    )
+    serve_parser.add_argument("--port", type=int, default=8000, help="Port to bind (default: 8000)")
+    serve_parser.set_defaults(func=cmd_serve)
+
+    doctor_parser = subparsers.add_parser(
+        "doctor",
+        help="Preflight-check a runtime install: report missing prerequisites (codebase-memory-mcp, AGENT_PLATFORM_* env, onboarded repo) — unit R2 / ADR 0052",
+    )
+    doctor_parser.add_argument(
+        "--repo-path",
+        help="Target repo to check for onboarding (codebase-map.json present); omit to skip that check",
+    )
+    doctor_parser.set_defaults(func=cmd_doctor)
+
+    package_webhook_parser = subparsers.add_parser(
+        "package-webhook",
+        help="Emit a per-cloud deploy bundle for the inbound webhook catcher from "
+        "cloud_deployment/webhook-bundle.json (unit R1 / spec phase-b/19; deterministic, no LLM/network)",
+    )
+    package_webhook_parser.add_argument(
+        "--cloud", required=True, choices=["azure", "gcp", "aws"], help="Target cloud"
+    )
+    package_webhook_parser.add_argument("--out", required=True, help="Output directory for the bundle")
+    package_webhook_parser.add_argument(
+        "--ref", help="agent-platform release tag to pin (default: the manifest's agent_platform_ref)"
+    )
+    package_webhook_parser.add_argument(
+        "--manifest", help="Path to webhook-bundle.json (default: located from the repo layout)"
+    )
+    package_webhook_parser.set_defaults(func=cmd_package_webhook)
+
+    args = parser.parse_args()
+    return args.func(args)

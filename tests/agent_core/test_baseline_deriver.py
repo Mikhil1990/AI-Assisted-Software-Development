@@ -76,8 +76,8 @@ def test_non_candidate_llm_path_is_dropped_from_the_report(monkeypatch):
         captured["body"] = body
         return {"arc42_section": body["arc42_section"], "version": 1, "status": "observed"}
 
-    monkeypatch.setattr(cli, "_flush_baseline_spool", lambda a, p: (0, 0, ""))
-    monkeypatch.setattr(cli, "_post_or_spool_baseline", fake_post_or_spool)
+    monkeypatch.setattr(cli.reporting, "_flush_baseline_spool", lambda a, p: (0, 0, ""))
+    monkeypatch.setattr(cli.reporting, "_post_or_spool_baseline", fake_post_or_spool)
     monkeypatch.setattr(
         "agent_core.hosted_client.get_baseline_section_digest",
         lambda **k: None,
@@ -122,8 +122,8 @@ def test_input_gate_skips_the_llm_on_an_unchanged_rederivation(monkeypatch):
         store[body["arc42_section"]] = body["input_digest"]
         return {"arc42_section": body["arc42_section"], "version": 1, "status": "observed"}
 
-    monkeypatch.setattr(cli, "_flush_baseline_spool", lambda a, p: (0, 0, ""))
-    monkeypatch.setattr(cli, "_post_or_spool_baseline", fake_post_or_spool)
+    monkeypatch.setattr(cli.reporting, "_flush_baseline_spool", lambda a, p: (0, 0, ""))
+    monkeypatch.setattr(cli.reporting, "_post_or_spool_baseline", fake_post_or_spool)
     monkeypatch.setattr(
         "agent_core.hosted_client.get_baseline_section_digest", fake_get_digest
     )

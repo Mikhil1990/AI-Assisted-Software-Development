@@ -310,7 +310,7 @@ def materialize_session_digests(repo_root: Path, sessions: List[Dict], now: Opti
     `sessions` is the caller-fetched list of session rows with a non-null
     `digest_markdown` (e.g. `agent_monitoring.db.list_org_sessions_with_digests`) — this
     function stays storage-agnostic and does not import `agent_monitoring` itself
-    (`docs_bridge.py` is a `capabilities`-layer module; only `agent_core/cli.py` may
+    (`docs_bridge.py` is a `capabilities`-layer module; only `agent_core/cli/` (and `agent_monitoring/api/`) may
     import `agent_monitoring.db`, per `docs/constitution/product/map/02-module-graph.md`).
 
     A session whose `expires_at` has passed (D6: expire after N months) is skipped, and

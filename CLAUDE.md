@@ -343,7 +343,7 @@ open (N2, [ADR 0010](docs/decisions/0010-codebase-memory-mcp-replaces-graphify-a
 - `search_graph(query=..., limit=15)` — **always pass `limit`**; the default is 200 and costs ~1.6k
   tokens per call.
 - `get_code_snippet(qualified_name)` — exact symbol source. Cheaper and more precise than reading the
-  file; `agent_core/cli.py` is ~7.5k tokens whole.
+  file; `agent_core/cli/` is a 17-module package (ADR 0088).
 - `trace_path(function_name, mode=calls|data_flow)` — call chains instead of repeated greps.
 - `search_code(pattern, mode="compact", limit=10)` — graph-ranked grep when you need text.
 - `get_architecture(aspects=["overview"])` — structure; skip `file_tree`.

@@ -360,7 +360,7 @@ def enqueue_job(
     `argv` is the exact CLI args that would follow `agent-cli <action>` from a terminal
     (e.g. `["--local", "--repo-path", "/path/to/repo"]` for `agent-cli impact --local
     --repo-path /path/to/repo`) — passed through verbatim rather than re-derived from a
-    second flag-mapping layer that would drift from agent_core/cli.py's actual argparse
+    second flag-mapping layer that would drift from agent_core/cli/_main.py's actual argparse
     definitions. `org_id` defaults to "local" — a caller-level convenience, not the
     banned unscoped default: agent_monitoring.db.create_job's own org_id has no default
     and every call below supplies one explicitly."""

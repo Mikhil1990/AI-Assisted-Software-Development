@@ -59,7 +59,7 @@ def stub_reads(monkeypatch):
     monkeypatch.setattr(
         pipeline_query, "recent_runs", lambda system, pid, ctx, limit=20: list(_RUNS.get(pid, []))
     )
-    monkeypatch.setattr(cli, "build_llm_client", lambda config: _EchoLLM())
+    monkeypatch.setattr(cli.pipeline, "build_llm_client", lambda config: _EchoLLM())
 
 
 def _args(**over):

@@ -59,7 +59,7 @@ def stub_signals(monkeypatch):
         lambda: SubSignal("architecture audit", True, data={"findings": [{"file": "cli.py", "degree": 40}], "narrative": None}),
     )
     monkeypatch.setattr(sre_digest, "_incident_signal", lambda root: SubSignal("incidents", False, note="none"))
-    monkeypatch.setattr(cli, "build_llm_client", lambda config: _EchoLLM())
+    monkeypatch.setattr(cli.pipeline, "build_llm_client", lambda config: _EchoLLM())
 
 
 def _args(**over):
@@ -104,7 +104,7 @@ def test_non_dry_run_one_reliability_row_no_gate(stub_signals, monitoring_paths)
 # -- criterion 3: no cloud + no system → absent, no crash -------------------------
 
 def test_absent_sources_do_not_crash(monkeypatch, monitoring_paths, tmp_path, capsys):
-    monkeypatch.setattr(cli, "build_llm_client", lambda config: _EchoLLM())
+    monkeypatch.setattr(cli.pipeline, "build_llm_client", lambda config: _EchoLLM())
     rc = cli.cmd_sre_digest(_args(cloud=None, system=None, repo_path=str(tmp_path), dry_run=True))
     out = capsys.readouterr().out
     assert rc == 0

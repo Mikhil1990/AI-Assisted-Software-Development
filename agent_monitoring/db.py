@@ -1,7 +1,7 @@
 """Agent Monitoring store — backend router.
 
 Every caller in this codebase (`agent_monitoring/history.py`, `instrumentation.py`,
-`api.py`, `agent_core/cli.py`) imports this module and calls `db.get_connection(...)`,
+`api.py`, `agent_core/cli/`) imports this module and calls `db.get_connection(...)`,
 `db.record_run_start(...)`, etc. without knowing which backend is active — the same
 config-only-swap pattern `agent_core/cli_config.py::build_llm_client` uses for the
 LLMClient protocol. Set AGENT_MONITORING_DB_BACKEND=postgres (plus SUPABASE_DB_URL or

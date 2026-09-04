@@ -34,7 +34,7 @@ class ExplodingLLMClient(StubLLMClient):
 def seeded(tmp_path, monkeypatch):
     db_path = tmp_path / "monitoring.db"
     monkeypatch.setenv("AGENT_MONITORING_DB_PATH", str(db_path))
-    monkeypatch.setattr(cli, "config_has_credentials", lambda config: True)
+    monkeypatch.setattr(cli.dossier, "config_has_credentials", lambda config: True)
 
     conn = db.get_connection(db_path)
     try:
@@ -69,8 +69,7 @@ def _args(gate: str):
 
 def test_auto_persona_decision_approves_as_the_enabling_admin(seeded, monkeypatch):
     db_path, gate = seeded
-    monkeypatch.setattr(
-        cli, "build_llm_client",
+    monkeypatch.setattr(cli.dossier, "build_llm_client",
         lambda config: StubLLMClient("VERDICT: APPROVE\nscope is coherent"),
     )
 
@@ -95,7 +94,7 @@ def test_auto_persona_decision_approves_as_the_enabling_admin(seeded, monkeypatc
 
 def test_auto_persona_decision_is_fail_closed_on_model_error(seeded, monkeypatch):
     db_path, gate = seeded
-    monkeypatch.setattr(cli, "build_llm_client", lambda config: ExplodingLLMClient(""))
+    monkeypatch.setattr(cli.dossier, "build_llm_client", lambda config: ExplodingLLMClient(""))
 
     assert cli.cmd_auto_persona_decision(_args(gate)) == 1
 
@@ -109,8 +108,7 @@ def test_auto_persona_decision_is_fail_closed_on_model_error(seeded, monkeypatch
 
 def test_unparseable_verdict_is_fail_closed(seeded, monkeypatch):
     db_path, gate = seeded
-    monkeypatch.setattr(
-        cli, "build_llm_client", lambda config: StubLLMClient("I am not sure, maybe?")
+    monkeypatch.setattr(cli.dossier, "build_llm_client", lambda config: StubLLMClient("I am not sure, maybe?")
     )
 
     assert cli.cmd_auto_persona_decision(_args(gate)) == 1

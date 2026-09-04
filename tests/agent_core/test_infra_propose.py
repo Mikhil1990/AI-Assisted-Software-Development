@@ -88,7 +88,7 @@ _MUT = re.compile(
 
 def test_propose_change_method_issues_no_mutating_call():
     src = Path(InfrastructureAgent.__module__.replace(".", "/") + ".py")
-    text = (Path(cli.__file__).parent / "agents" / "infrastructure.py").read_text(encoding="utf-8")
+    text = (Path(cli.__file__).parent.parent / "agents" / "infrastructure.py").read_text(encoding="utf-8")
     assert not _MUT.search(text)
 
 
@@ -110,9 +110,9 @@ class _Args:
 
 def _stub_agent(monkeypatch, proposal=_CANNED):
     monkeypatch.setattr(InfrastructureAgent, "propose_change", lambda self, ctx: proposal)
-    monkeypatch.setattr(cli, "build_llm_client", lambda cfg: object())
+    monkeypatch.setattr(cli.infra, "build_llm_client", lambda cfg: object())
     # no live inventory in a test
-    monkeypatch.setattr(cli, "run_live_inventory", lambda te: (_ for _ in ()).throw(ValueError("no creds")))
+    monkeypatch.setattr(cli.infra, "run_live_inventory", lambda te: (_ for _ in ()).throw(ValueError("no creds")))
 
 
 def test_dry_run_prints_full_proposal_no_hosted_call(monkeypatch, tmp_path, capsys):

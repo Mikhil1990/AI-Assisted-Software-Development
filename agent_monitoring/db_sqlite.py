@@ -57,7 +57,7 @@ def init_db(conn: sqlite3.Connection) -> None:
     alembic_version table is stamped at 0001_baseline instead of re-running its
     CREATE TABLE ops — adoption must not touch an existing deployment's data.
 
-    Imports alembic lazily: this module is imported eagerly by agent_core/cli.py
+    Imports alembic lazily: this module is imported eagerly by agent_core/cli/
     via agent_monitoring/db.py, and alembic lives in the `monitoring` extra, not
     the base install (ADR 0016) — a top-level import here would break `agent-cli`
     for anyone without that extra.

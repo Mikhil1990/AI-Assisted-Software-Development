@@ -14,7 +14,7 @@ require it, stop and say so.
 
 | # | Rule | Rationale |
 |---|---|---|
-| A1 | Query the graph before reading files — `search_graph(limit=…)`, `get_code_snippet`, `trace_path` | Precision and cost; `agent_core/cli.py` whole is ~7.5k tokens |
+| A1 | Query the graph before reading files — `search_graph(limit=…)`, `get_code_snippet`, `trace_path` | Precision and cost; `agent_core/cli/_main.py` is ~800 lines of argparse wiring |
 | A2 | Read the doc slab that governs a file before editing it | `/tech-change` is **docs → code → docs**, never code first |
 | A3 | Close a code change with **exactly one** dated entry in the right `docs/status/` file — the implementation log **or** the stream ledger, never both, and no `direction-wedge.md` line unless direction changed | The ledger is how "what's true today" stays true; three copies of one sitting is how doc churn outran code churn 1.6:1 ([ADR 0066](../../decisions/0066-close-the-loop-writes-one-diary-and-one-current-truth-home.md)) |
 | A4 | Treat the `docs_sync` PostToolUse hook's section list as the reconcile set | It is derived from `.agent-docs-bridge.db`, not a guess |

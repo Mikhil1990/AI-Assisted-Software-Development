@@ -5,7 +5,7 @@ reaches, so a surface question never needs a grep.
 
 ---
 
-## 1. CLI — `agent-cli` (`agent_core/cli.py`, entry point in `pyproject.toml`)
+## 1. CLI — `agent-cli` (`agent_core/cli/`, entry point in `pyproject.toml`)
 
 | Subcommand | Handler | LLM? | Writes | Used by |
 |---|---|---|---|---|

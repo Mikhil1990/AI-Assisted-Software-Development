@@ -76,7 +76,7 @@ def test_dry_run_narration_names_only_fixture_resources(tmp_path, monkeypatch, m
     monkeypatch.setattr(
         "agent_core.infra_audit.query_live_resources", lambda te, resolver=None: _FIXTURE
     )
-    monkeypatch.setattr(cli, "build_llm_client", lambda config: _EchoLLM())
+    monkeypatch.setattr(cli.infra, "build_llm_client", lambda config: _EchoLLM())
 
     code = cli.cmd_infra_audit(
         _args(repo_path=str(tmp_path), cloud="aws", question="what compute is running", dry_run=True)
@@ -95,7 +95,7 @@ def test_persisted_run_writes_one_infra_report(tmp_path, monkeypatch, monitoring
     monkeypatch.setattr(
         "agent_core.infra_audit.query_live_resources", lambda te, resolver=None: _FIXTURE
     )
-    monkeypatch.setattr(cli, "build_llm_client", lambda config: _EchoLLM())
+    monkeypatch.setattr(cli.infra, "build_llm_client", lambda config: _EchoLLM())
 
     code = cli.cmd_infra_audit(_args(repo_path=str(tmp_path), cloud="aws", question="q"))
     assert code == 0
@@ -114,9 +114,9 @@ def test_live_flag_alone_does_not_take_the_inventory_path(tmp_path, monkeypatch)
     """Criterion 3 — `--live` with no --cloud/--question stays on the phase-4/02 drift path."""
     called = {"inv": False}
     monkeypatch.setattr(
-        cli, "_cmd_infra_audit_inventory", lambda *a, **k: called.__setitem__("inv", True) or 0
+        cli.infra, "_cmd_infra_audit_inventory", lambda *a, **k: called.__setitem__("inv", True) or 0
     )
-    monkeypatch.setattr(cli, "run_template_parsing", lambda root: pytest.fail("should not reach"))
+    monkeypatch.setattr(cli.infra, "run_template_parsing", lambda root: pytest.fail("should not reach"))
     # --live requires subscription/rg; without them the existing branch returns 1 early.
     code = cli.cmd_infra_audit(_args(repo_path=str(tmp_path), live=True))
     assert called["inv"] is False
@@ -163,7 +163,7 @@ def test_infrastructure_module_issues_no_mutating_call():
     """Criterion 7, as narrowed by R7 (phase-b/22): R6 forbade the word 'propose'; R7 adds
     `propose_change`, which is propose-only. What must never appear is a call the code
     *makes* that could mutate a cloud — a shell-out or a mutating SDK method."""
-    src = Path(cli.__file__).parent / "agents" / "infrastructure.py"
+    src = Path(cli.__file__).parent.parent / "agents" / "infrastructure.py"
     text = src.read_text(encoding="utf-8")
     assert not re.search(
         r"subprocess|os\.system|Popen|shell=True|boto3.*(create|update|delete)|\baz \b|\bgcloud \b|\baws \b",

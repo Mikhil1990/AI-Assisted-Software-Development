@@ -36,7 +36,7 @@ React/Vite SPA, TypeScript VS Code extension, Docker-based GitHub Action.
 | `agent_core/models/` | `client.py` (**`LLMClient` protocol** + `UnifiedLLMClient`), `agent_sdk_client.py`, `providers.py`, `tenant.py` |
 | `agent_core/context/` | `context_bus.py` (the shared pydantic payload), `codebase_map.py`, `docs_bridge.py` |
 | `agent_core/integrations/` | `github_api.py`, `github_app.py`, `github_pr.py`, `confluence.py`, `notion.py`, `slack.py`, `email.py`, `html_markdown.py` |
-| `agent_core/cli.py` | Single argparse entry point (`agent-cli`); one `cmd_*` per subcommand |
+| `agent_core/cli/` | The `agent-cli` command surface — a package (ADR 0088; `main` re-exported from `__init__.py`, `agent-cli = "agent_core.cli:main"` unchanged). One `cmd_*` per subcommand in a topical module (`impact.py`, `infra.py`, `onboard.py`, …); `_main.py` holds the argparse wiring; `_common.py` the shared helpers |
 | `agent_core/cli_config.py` | `load_config` / `build_llm_client` / `resolve_sandbox_config` — the only place provider choice is decided |
 | `agent_core/orchestrator.py` | `JobWorkerPool`, `DigestScheduler`, `RepoLock`, `enqueue_job`, retry/backoff |
 | `agent_core/pipeline.py`, `sandbox.py`, `secrets.py`, `tenant_registry.py`, `eval_harness.py`, `git_context.py` | Pipeline glue, sandboxed test runs, secret resolution, multi-tenant registry, evals, git helpers |
@@ -108,8 +108,9 @@ React/Vite SPA, TypeScript VS Code extension, Docker-based GitHub Action.
   Extend these families rather than opening a parallel namespace.
 - Route handlers stay thin: parse → call `agent_monitoring/db.py` or the orchestrator → return.
   No LLM calls and no git operations inside a handler.
-- The CLI is the other public surface: one `cmd_<name>` + one `add_parser` in `agent_core/cli.py`
-  per subcommand, wired in `main()`. `context`, `plan-context` and `apply-patch` are
+- The CLI is the other public surface: one `cmd_<name>` in the matching `agent_core/cli/<topic>.py`
+  module per subcommand, its `add_parser` wired in `agent_core/cli/_main.py::main()` (ADR 0088).
+  `context`, `plan-context` and `apply-patch` are
   **deterministic, no-LLM, no-network** helpers the plugin skills depend on — they must stay that way.
 - Cloud webhooks: three thin adapters (`azure_functions`, `gcp_functions`, `aws_lambda`) delegate
   to one cloud-agnostic `GitHubWebhookHandler`. Provider-specific logic lives only in the adapter.
@@ -124,7 +125,7 @@ Full tables with rationale: [guardrails.md](guardrails.md). The binding summary:
 
 | Rule | Rationale |
 |---|---|
-| Query the codebase graph (`search_graph`/`get_code_snippet`) before reading whole files | `agent_core/cli.py` alone is ~7.5k tokens |
+| Query the codebase graph (`search_graph`/`get_code_snippet`) before reading whole files | `agent_core/cli/_main.py` alone is ~800 lines of argparse wiring |
 | Read the doc slab that governs a file before editing it, then close the loop with a dated `docs/status/` entry | The `/tech-change` loop is docs → code → docs |
 | Treat the `docs_sync` hook's section list as the reconcile set, not a suggestion | It is sourced from the bridge index |
 | Depend on the `LLMClient` protocol, never a concrete client | Provider choice must stay config-only |

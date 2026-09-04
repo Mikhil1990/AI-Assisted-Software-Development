@@ -41,8 +41,10 @@ one when the code makes it obsolete.
    `agent_core/prompts/<agent>/{system.md,user_template.md}` overrides — the file wins if present.
 4. Keep deterministic computation (scores, flags) in a module-level function, out of the prompt,
    and append it to the narrative rather than folding it in (`change_impact.py::format_deterministic_section`).
-5. Wire a `cmd_<name>` + `add_parser` in `agent_core/cli.py`; register per-agent config overrides
-   in `config/config.example.json` under `llm.agents`.
+5. Add a `cmd_<name>` to the matching `agent_core/cli/<topic>.py` module (ADR 0088 — `cli`
+   is a package; pick the topical module, or add one), and wire its `add_parser` +
+   `set_defaults(func=cmd_<name>)` in `agent_core/cli/_main.py`; register per-agent config
+   overrides in `config/config.example.json` under `llm.agents`.
 6. Instrument the run so it reaches `agent_monitoring/history.py`.
 
 ---

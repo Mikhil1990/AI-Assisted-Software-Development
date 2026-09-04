@@ -73,7 +73,7 @@ class JobCreateRequest(BaseModel):
     """POST /api/jobs body — `argv` is the exact CLI args that would follow `agent-cli
     <action>` from a terminal (see agent_core/orchestrator.py::enqueue_job's docstring
     for why: passed through verbatim rather than re-derived from a second flag-mapping
-    layer that would drift from agent_core/cli.py's actual argparse definitions). No
+    layer that would drift from agent_core/cli/'s actual argparse definitions). No
     `tenant_id`/`org_id` field: the org is the caller's authenticated org and nothing
     else (spec-plan.md § Review Notes #1) — allowing the client to name one here would
     reopen the exact hole this task closes on the query-param routes."""
@@ -453,7 +453,7 @@ def derive_pipeline_stages(action: str, context: Optional[dict], run_status: str
 
     Only meaningful for `impact`/`correct` actions (the four-agent loop). A run record is
     only ever created *after* Product Understanding and Incident Learning have already
-    completed (see agent_core/cli.py) — an earlier failure there means no run row exists
+    completed (see agent_core/cli/) — an earlier failure there means no run row exists
     at all — so both stages are "reached" whenever a run row exists for these actions.
     """
     if action not in ("impact", "correct"):

@@ -15,7 +15,7 @@ Pictures of the same flows: [docs/diagrams/](../../../diagrams/README.md). Narra
 
 The canonical read-only flow. Nothing is written to the target repo.
 
-1. `cli.py::main` → argparse → `cmd_impact(args)`
+1. `agent_core/cli/_main.py::main` → argparse → `cmd_impact(args)`
 2. `git_context.resolve_impact_diff(repo_root, base, local, head, pr)` → `(diff, modified_files, diff_meta)`
    — `diff_meta` carries `diff_source`, `repo`, `number`, `fork_parent`, `auto_selected_head`
 3. No files changed → `git_context.format_no_diff_help(diff_meta)`, exit 0
@@ -53,7 +53,7 @@ The canonical read-only flow. Nothing is written to the target repo.
 
 The flow deliberately **stops mid-feature** and resumes inside the web app.
 
-1. R2 steps 1–10, then the agent calls the sink built by `cli.py::_patch_approval_sink(run_id)`
+1. R2 steps 1–10, then the agent calls the sink built by `agent_core/cli/_common.py::_patch_approval_sink(run_id)`
 2. Sink → `db.create_patch_approval(conn, run_id, json.dumps(patch_data))` where `patch_data` =
    `{repo_root, patch, explanation, test_command, incident_titles, change_impact_report, branch_prefix}`
 3. `notifications.notify_approval_created("code_correction_patch", run_id, detail=...)` → Slack if configured
@@ -258,7 +258,7 @@ Dossier and a model recommendation resolves its gates under the standing delegat
 2. **Trigger 1 (on enable):** for each already-`pending` covered gate of that persona on the dossier's
    `primary_run_id`, `db.create_job(action="auto-persona-decision", …)`.
 3. **Trigger 2 (on gate creation):** `_enqueue_auto_persona_decision` (api.py) /
-   `_enqueue_auto_decision_if_delegated` (cli.py) fires after every dossier-gate `create_approval` —
+   `_enqueue_auto_decision_if_delegated` (cli/dossier.py) fires after every dossier-gate `create_approval` —
    `_open_dossier_scope_and_spec_gates`, the `test_coverage` gate in `cmd_build`, and
    `_maybe_open_closing_gate` (the closing go/no-go, Review Note 12) — enqueuing the job iff a
    delegation exists for that persona.
@@ -288,7 +288,7 @@ pipeline, or deploy call. Grep-enforced by `tests/agent_core/test_cloud_query_re
 ### R12a — Infrastructure live inventory + drift Q&A ✅ (spec phase-b/21 unit R6, 2026-08-30, stub-verified)
 
 1. `agent-cli infra-audit --cloud {azure,gcp,aws} [--question <t>] [--live]` →
-   `cli.py::_cmd_infra_audit_inventory` builds a `TenantEnvironment` (binding only — credentials
+   `agent_core/cli/infra.py::_cmd_infra_audit_inventory` builds a `TenantEnvironment` (binding only — credentials
    resolve inside the adapter via `SecretResolver`, VD3).
 2. `infra_audit.run_live_inventory(tenant_env)` → `integrations/cloud_query.query_live_resources`
    dispatches on `cloud_provider` to the Azure / AWS / GCP adapter — **one** `list`/`get`/`describe`
@@ -302,7 +302,7 @@ pipeline, or deploy call. Grep-enforced by `tests/agent_core/test_cloud_query_re
 ### R12b — Infrastructure change proposal + SRE/Ops gate ✅ (spec phase-b/22 unit R7, 2026-08-30, stub-verified)
 
 1. `agent-cli infra-propose --cloud {azure,gcp,aws} --change "<intent>" [--repo-path .] [--open-pr]
-   [--dry-run]` → `cli.py::cmd_infra_propose`. Read-only pre-read (`run_live_inventory`, best-effort).
+   [--dry-run]` → `agent_core/cli/infra.py::cmd_infra_propose`. Read-only pre-read (`run_live_inventory`, best-effort).
 2. `agents/infrastructure.py::InfrastructureAgent.propose_change` → one LLM call → a `ChangeProposal`
    (`cloud_ops/proposal.py`, VD1): `summary` / `rationale` / `risk` / `risk_level`, `commands`
    (literal `az`/`gcloud`/`aws` argv lists **for a human**), `iac_patch`|null, `rollback`,

@@ -96,7 +96,7 @@ class FeatureSpecBuildApproval(BaseModel):
     """Payload for a `type='feature_spec_build'` approval — carries everything Task 02's
     approve handler needs to resume without a live ContextBus. Named `feature_spec_build`,
     not `feature_spec`: that string is already `DOSSIER_GATE_TYPES`' PM ratification gate on
-    dossier section 03 (`agent_core/cli.py::_open_dossier_scope_and_spec_gates`, ADR 0022) —
+    dossier section 03 (`agent_core/cli/dossier.py::_open_dossier_scope_and_spec_gates`, ADR 0022) —
     same persona, different mechanism entirely; reusing it would silently misroute both.
     `task_file_content` is singular: FeaturePlanResult.task_file is one file, not an array.
     `build_argv_extra` deliberately excludes `--task-file`: the on-disk task.md can't be

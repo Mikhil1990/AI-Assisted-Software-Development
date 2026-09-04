@@ -48,7 +48,7 @@ def test_cmd_impact_records_a_succeeded_run(tmp_path, monkeypatch, monitoring_pa
     repo_root = tmp_path / "repo"
     _init_repo(repo_root)
 
-    monkeypatch.setattr(cli, "build_llm_client", lambda config: StubLLMClient("## Impact\nLooks fine."))
+    monkeypatch.setattr(cli.impact, "build_llm_client", lambda config: StubLLMClient("## Impact\nLooks fine."))
 
     args = argparse.Namespace(
         local=True,
@@ -82,7 +82,7 @@ def test_cmd_impact_records_a_failed_run_on_agent_error(tmp_path, monkeypatch, m
         def call(self, system_prompt: str, user_content: str) -> str:
             raise RuntimeError("LLM unavailable")
 
-    monkeypatch.setattr(cli, "build_llm_client", lambda config: ExplodingClient())
+    monkeypatch.setattr(cli.impact, "build_llm_client", lambda config: ExplodingClient())
 
     args = argparse.Namespace(
         local=True,
@@ -128,7 +128,7 @@ def test_cmd_correct_creates_approval_when_pr_proposed(tmp_path, monkeypatch, mo
         "```\n"
         "## Explanation\nAdds a regression guard.\n"
     )
-    monkeypatch.setattr(cli, "build_llm_client", lambda config: StubLLMClient(diff_response))
+    monkeypatch.setattr(cli.correct, "build_llm_client", lambda config: StubLLMClient(diff_response))
 
     def fake_apply_validate_and_propose(self, repo_root, patch, explanation, context):
         from agent_core.context.context_bus import CodeCorrectionResult
@@ -196,7 +196,7 @@ def test_cmd_correct_require_patch_approval_pauses_before_apply(tmp_path, monkey
         "```\n"
         "## Explanation\nAdds a regression guard.\n"
     )
-    monkeypatch.setattr(cli, "build_llm_client", lambda config: StubLLMClient(diff_response))
+    monkeypatch.setattr(cli.correct, "build_llm_client", lambda config: StubLLMClient(diff_response))
 
     def boom(*args, **kwargs):
         raise AssertionError("must not apply/test/PR before patch approval")

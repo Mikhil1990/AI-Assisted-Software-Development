@@ -67,8 +67,8 @@ def _plan_args(repo_root, **overrides) -> argparse.Namespace:
 def test_plan_embeds_ticket_marker_in_task_file(tmp_path, monkeypatch, monitoring_paths):
     repo_root = tmp_path / "repo"
     _init_repo(repo_root)
-    monkeypatch.setattr(cli, "build_llm_client", lambda config: StubLLMClient(PLAN_RESPONSE))
-    monkeypatch.setattr(cli, "config_has_credentials", lambda config: True)
+    monkeypatch.setattr(cli.plan_build, "build_llm_client", lambda config: StubLLMClient(PLAN_RESPONSE))
+    monkeypatch.setattr(cli.plan_build, "config_has_credentials", lambda config: True)
 
     args = _plan_args(
         repo_root,
@@ -101,8 +101,8 @@ def test_plan_embeds_ticket_marker_in_task_file(tmp_path, monkeypatch, monitorin
 def test_plan_write_back_failure_is_non_fatal(tmp_path, monkeypatch, monitoring_paths):
     repo_root = tmp_path / "repo"
     _init_repo(repo_root)
-    monkeypatch.setattr(cli, "build_llm_client", lambda config: StubLLMClient(PLAN_RESPONSE))
-    monkeypatch.setattr(cli, "config_has_credentials", lambda config: True)
+    monkeypatch.setattr(cli.plan_build, "build_llm_client", lambda config: StubLLMClient(PLAN_RESPONSE))
+    monkeypatch.setattr(cli.plan_build, "config_has_credentials", lambda config: True)
 
     def boom(ticket, spec_markdown, thin=False):
         raise RuntimeError("403 Forbidden")
@@ -131,8 +131,8 @@ def test_plan_write_back_failure_is_non_fatal(tmp_path, monkeypatch, monitoring_
 def test_plan_thin_flag_reaches_write_back(tmp_path, monkeypatch, monitoring_paths):
     repo_root = tmp_path / "repo"
     _init_repo(repo_root)
-    monkeypatch.setattr(cli, "build_llm_client", lambda config: StubLLMClient(PLAN_RESPONSE))
-    monkeypatch.setattr(cli, "config_has_credentials", lambda config: True)
+    monkeypatch.setattr(cli.plan_build, "build_llm_client", lambda config: StubLLMClient(PLAN_RESPONSE))
+    monkeypatch.setattr(cli.plan_build, "config_has_credentials", lambda config: True)
 
     calls = []
     monkeypatch.setattr(
@@ -156,8 +156,8 @@ def test_plan_thin_flag_reaches_write_back(tmp_path, monkeypatch, monitoring_pat
 def test_plan_without_ticket_key_skips_write_back(tmp_path, monkeypatch, monitoring_paths):
     repo_root = tmp_path / "repo"
     _init_repo(repo_root)
-    monkeypatch.setattr(cli, "build_llm_client", lambda config: StubLLMClient(PLAN_RESPONSE))
-    monkeypatch.setattr(cli, "config_has_credentials", lambda config: True)
+    monkeypatch.setattr(cli.plan_build, "build_llm_client", lambda config: StubLLMClient(PLAN_RESPONSE))
+    monkeypatch.setattr(cli.plan_build, "config_has_credentials", lambda config: True)
 
     calls = []
     monkeypatch.setattr(
@@ -184,8 +184,8 @@ def test_build_extracts_ticket_marker_and_threads_to_agent(tmp_path, monkeypatch
         encoding="utf-8",
     )
 
-    monkeypatch.setattr(cli, "build_llm_client", lambda config: StubLLMClient("## Explanation\nNothing to build."))
-    monkeypatch.setattr(cli, "config_has_credentials", lambda config: True)
+    monkeypatch.setattr(cli.plan_build, "build_llm_client", lambda config: StubLLMClient("## Explanation\nNothing to build."))
+    monkeypatch.setattr(cli.plan_build, "config_has_credentials", lambda config: True)
 
     captured_kwargs = {}
     real_init = cli.FeatureBuildAgent.__init__
@@ -194,7 +194,7 @@ def test_build_extracts_ticket_marker_and_threads_to_agent(tmp_path, monkeypatch
         captured_kwargs.update(kwargs)
         real_init(self, *args, **kwargs)
 
-    monkeypatch.setattr(cli.FeatureBuildAgent, "__init__", spy_init)
+    monkeypatch.setattr(cli.plan_build.FeatureBuildAgent, "__init__", spy_init)
 
     args = argparse.Namespace(
         task_file=str(task_path),

@@ -13,28 +13,28 @@ form is persisted in `context_snapshots` and returned by `GET /api/runs/{id}/con
 
 | Field | Type | Written by | Read by |
 |---|---|---|---|
-| `git_diff` | `str` | `cli.py` (via `git_context.resolve_impact_diff`), `pipeline.build_context_from_pr` | F3, F4, F7-review |
+| `git_diff` | `str` | `agent_core/cli/` (via `git_context.resolve_impact_diff`), `pipeline.build_context_from_pr` | F3, F4, F7-review |
 | `modified_files` | `List[str]` | same | F1, F2, F6, F7-review |
 | `product_understanding` | `ProductUnderstandingContext?` | **F1** | F2, F3, F5, F6 |
 | `past_incidents` | `List[IncidentRecord]` | **F2** | F3, F4, F6 |
 | `change_impact_report` | `str?` | **F3** | F4, F6, `api.py::_stages`, report file |
-| `audit_findings` | `List[Dict[str, Any]]` | `cli.py::cmd_audit` (Task 01's `run_deterministic_pass` output, serialized) | **F18** (`ArchitectureAuditAgent`) |
-| `audit_narrative` | `str?` | **F18** | `cli.py::cmd_audit` output, `audit_reports.narrative` |
-| `code_correction` | `CodeCorrectionResult?` | **F4** | `cli.py` output, `api.py::_stages` |
-| `feature_request` | `str` | `cli.py::cmd_plan` | F5 |
-| `feature_plan` | `FeaturePlanResult?` | **F5** | `cli.py` output, human |
-| `task_file_content` | `str` | `cli.py::cmd_build` | F6 |
-| `feature_build` | `FeatureBuildResult?` | **F6** | `cli.py` output |
+| `audit_findings` | `List[Dict[str, Any]]` | `agent_core/cli/audit.py::cmd_audit` (Task 01's `run_deterministic_pass` output, serialized) | **F18** (`ArchitectureAuditAgent`) |
+| `audit_narrative` | `str?` | **F18** | `agent_core/cli/audit.py::cmd_audit` output, `audit_reports.narrative` |
+| `code_correction` | `CodeCorrectionResult?` | **F4** | `agent_core/cli/` output, `api.py::_stages` |
+| `feature_request` | `str` | `agent_core/cli/plan_build.py::cmd_plan` | F5 |
+| `feature_plan` | `FeaturePlanResult?` | **F5** | `agent_core/cli/` output, human |
+| `task_file_content` | `str` | `agent_core/cli/plan_build.py::cmd_build` | F6 |
+| `feature_build` | `FeatureBuildResult?` | **F6** | `agent_core/cli/` output |
 | `llm_cost_usd` / `llm_input_tokens` / `llm_output_tokens` | `float?` / `int?` / `int?` | each LLM-calling agent, via `accumulate_llm_usage(client.last_usage)` after every `call()` (phase-b/11 P6 task 02 — the four LLM-calling primaries F3/F4/F5/F6; F1/Product Understanding is deterministic and makes no LLM call) | `finish_run_record` → `runs.cost_usd` / `input_tokens` / `output_tokens` |
 | `prompt_hash` | `str?` | the run's **primary** agent, last-writer-wins — F3/F4/F5/F6 stamp `effective_prompt_hash(system_prompt, user_content)` before the call; a PR-review run (F7) inherits F3's; **not** F1. F6 re-asserts its own hash after the self-check's F3 call | `finish_run_record` → `runs.prompt_hash` |
-| `infra_inventory` | `List[Dict[str, Any]]` (`{symbolic_name, resource_type}`) | `cli.py::_cmd_infra_audit_inventory` (from `infra_audit.run_live_inventory` → `cloud_query.query_live_resources`) | **Infrastructure agent** (spec phase-b/21 R6) |
-| `infra_drift` | `Dict[str, Any]?` (`{missing: [...], undeclared: [...]}`) | `cli.py::_cmd_infra_audit_inventory` (from `run_live_drift_check`, Azure + Bicep only) | **Infrastructure agent** |
-| `infra_question` | `str?` | `cli.py` (`--question`) | **Infrastructure agent** (answered grounded only in `infra_inventory`/`infra_drift`) |
-| `infra_change_intent` | `str?` | `cli.py::cmd_infra_propose` (`--change`) | **Infrastructure agent** `propose_change` (spec phase-b/22 R7) |
-| `infra_iac_declared` | `bool` (default `False`) | `cli.py::cmd_infra_propose` (from `cloud_ops/iac.find_declaring_template`) | `propose_change` — drives whether an `iac_patch` is wanted (VD3) |
-| `infra_change_proposal` | `Dict[str, Any]?` | `propose_change` writes `ChangeProposal.to_dict()` back | `cli.py` output / `post_cloud_proposal` |
-| `pipelines` / `pipeline_runs` | `List[Dict[str, Any]]` | `cli.py` pipeline verbs (from `pipeline_query`, spec phase-b/23 R8) | **DevOps agent**, **SRE** signal collector |
-| `pipeline_question` | `str?` | `cli.py` (`--question` on `pipeline-audit`) | **DevOps agent** |
+| `infra_inventory` | `List[Dict[str, Any]]` (`{symbolic_name, resource_type}`) | `agent_core/cli/infra.py::_cmd_infra_audit_inventory` (from `infra_audit.run_live_inventory` → `cloud_query.query_live_resources`) | **Infrastructure agent** (spec phase-b/21 R6) |
+| `infra_drift` | `Dict[str, Any]?` (`{missing: [...], undeclared: [...]}`) | `agent_core/cli/infra.py::_cmd_infra_audit_inventory` (from `run_live_drift_check`, Azure + Bicep only) | **Infrastructure agent** |
+| `infra_question` | `str?` | `agent_core/cli/` (`--question`) | **Infrastructure agent** (answered grounded only in `infra_inventory`/`infra_drift`) |
+| `infra_change_intent` | `str?` | `agent_core/cli/infra.py::cmd_infra_propose` (`--change`) | **Infrastructure agent** `propose_change` (spec phase-b/22 R7) |
+| `infra_iac_declared` | `bool` (default `False`) | `agent_core/cli/infra.py::cmd_infra_propose` (from `cloud_ops/iac.find_declaring_template`) | `propose_change` — drives whether an `iac_patch` is wanted (VD3) |
+| `infra_change_proposal` | `Dict[str, Any]?` | `propose_change` writes `ChangeProposal.to_dict()` back | `agent_core/cli/` output / `post_cloud_proposal` |
+| `pipelines` / `pipeline_runs` | `List[Dict[str, Any]]` | `agent_core/cli/` pipeline verbs (from `pipeline_query`, spec phase-b/23 R8) | **DevOps agent**, **SRE** signal collector |
+| `pipeline_question` | `str?` | `agent_core/cli/` (`--question` on `pipeline-audit`) | **DevOps agent** |
 | `sre_signal_bundle` | `Dict[str, Any]?` | `agent_core/sre_digest.collect_signals` (spec phase-b/25 R10) | **SRE agent** |
 | `metadata` | `Dict[str, Any]` | everyone | everyone — see §2 |
 
@@ -71,14 +71,14 @@ Untyped by design, which makes it the easiest thing to break. Known keys:
 
 | Key | Written by | Read by |
 |---|---|---|
-| `repo_root` | `cli.py`, `pipeline.py` | F2 (incidents dir), F4/F6 (apply path) |
-| `diff` / `diff_source` | `git_context.resolve_impact_diff` | `cli.py` output, run record |
+| `repo_root` | `agent_core/cli/`, `pipeline.py` | F2 (incidents dir), F4/F6 (apply path) |
+| `diff` / `diff_source` | `git_context.resolve_impact_diff` | `agent_core/cli/` output, run record |
 | `repo`, `owner`, `number`, `url`, `title`, `author` | PR resolution (`integrations/github_pr.py`) | run record, PR comment |
 | `is_fork`, `fork_parent`, `auto_selected_head`, `branches_ahead`, `current_branch` | `git_context` | no-diff help text, diagnostics |
 | `incident_blind_spots` | F2 | F3's deterministic section |
-| `clarifying_answers` | `cli.py::cmd_plan` | F5 |
-| `pr_review_report` | F7-review | `cli.py` output |
-| `produced_by` (`Dict[str, str]`, phase-d/03 D3) | `cli.py`'s five `cmd_*` functions, one entry per `ContextBus` field they compute this run, keyed by the same field names `RunDetail.tsx`'s `AGENT_SECTIONS` uses | `RunDetail.tsx` — labels each agent-timeline section with what produced it; unset means the field was carried forward, not produced this run |
+| `clarifying_answers` | `agent_core/cli/plan_build.py::cmd_plan` | F5 |
+| `pr_review_report` | F7-review | `agent_core/cli/` output |
+| `produced_by` (`Dict[str, str]`, phase-d/03 D3) | `agent_core/cli/`'s five `cmd_*` functions, one entry per `ContextBus` field they compute this run, keyed by the same field names `RunDetail.tsx`'s `AGENT_SECTIONS` uses | `RunDetail.tsx` — labels each agent-timeline section with what produced it; unset means the field was carried forward, not produced this run |
 
 **Rule:** if a key gets a second consumer, promote it to a typed `ContextBus` field.
 
@@ -834,7 +834,7 @@ when that pass fails or wasn't run, the report degrades rather than disappearing
 this week" is a computable claim) · `created_at` · `repo_connection_id` (nullable text, added by
 revision `0030`, unit D4, ADR 0073 — existing rows stay `NULL`; only `infra-audit`/`pipeline-audit`/
 `sre-digest` callers that were given `--repo-connection-id` populate it going forward) · index on
-`(kind, created_at)`. Written by `cli.py::cmd_audit` via `db.create_audit_report`; the delta view
+`(kind, created_at)`. Written by `agent_core/cli/audit.py::cmd_audit` via `db.create_audit_report`; the delta view
 reads the previous row of the same `kind` via `db.get_latest_audit_report` before writing the new
 one. `get_latest_audit_report` takes an optional `repo_connection_id` filter (default `None` = the
 original tenant-only behavior every pre-D4 caller keeps); D4's section-11 ratification-open attach
@@ -993,7 +993,7 @@ populated in both of `get_identity`'s branches via `db.get_user` (the third, `lo
 deleted by phase-b/12 — `auth_source` is now `"cookie" | "bearer"`; `get_identity` /
 `require_csrf_header` are module-level in `api.py`; `GET /api/me` no longer returns `auth_mode`).
 Chain depth is run → agent
-only (D3) — no `agent_core/` module was touched; `agent_core/cli.py`'s five `cmd_*` functions stamp
+only (D3) — no `agent_core/` module was touched; `agent_core/cli/`'s five `cmd_*` functions stamp
 `ContextBus.metadata["produced_by"]` themselves after each `ContextBus` field they compute.
 Attribution stays internal-only (D2) — no PR-comment/outward-artifact code path changed. `GET
 /api/runs` gained an optional `actor` query param, threaded into `db.list_runs`'s `AND initiated_by =
@@ -1027,7 +1027,7 @@ sha256(canonical_json(input_document) + "\n" + prompt_version)`, the Stage-2 gat
 
 **`session_runs`** — `session_id` → `sessions`, `run_id` → `runs`, a run belongs to at most one
 session (`add_run_to_session` no-ops rather than moving a run already claimed elsewhere). D8: a v1
-session holds the bound dossier's runs (one or two) — linked in `agent_core/cli.py::cmd_open_dossier`
+session holds the bound dossier's runs (one or two) — linked in `agent_core/cli/dossier.py::cmd_open_dossier`
 next to `set_dossier_primary_run_id`.
 
 **Binding & the two-stage digest (task 03, ADR 0049):** `api_open_dossier` opens a session alongside
@@ -1035,7 +1035,7 @@ next to `set_dossier_primary_run_id`.
 "closed"`) closes the session and writes the **Stage-1** deterministic digest inline
 (`_close_bound_session_for_dossier` — never blocks or fails the gate; if `AGENT_REPO_ROOT` is unset it
 skips materialisation with a logged warning) and enqueues a **`write-session-digest`** job.
-**Stage 2** (`agent_core/cli.py::cmd_write_session_digest`) assembles a deterministic input document
+**Stage 2** (`agent_core/cli/docs_ops.py::cmd_write_session_digest`) assembles a deterministic input document
 from the linked runs' `ContextBus` + the dossier's ratified sections, computes `input_digest`, and
 **no-ops on a stored-digest match** (zero LLM calls); otherwise it re-drafts the four narrative
 sections with an `LLMClient` (`load_config(repo_root, agent="session_digest")`), keeps the

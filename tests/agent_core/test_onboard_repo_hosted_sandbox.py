@@ -75,7 +75,7 @@ def test_hosted_connection_onboards_via_sandbox_and_persists_every_step_done(tmp
 
     derived_calls = []
     monkeypatch.setattr(
-        cli,
+        cli.onboard,
         "_derive_onboarding_baseline_sections",
         lambda clone_dir, codebase_map, connection_id: derived_calls.append(
             (clone_dir, len(codebase_map.get("files", [])))
@@ -112,7 +112,7 @@ def test_hosted_connection_derive_baseline_still_hard_fails_without_llm_credenti
     # agent's own use), so the ambient environment always "has credentials" — force the
     # gate `_derive_onboarding_baseline_sections` actually checks, independent of what
     # happens to be configured on this machine.
-    monkeypatch.setattr(cli, "config_has_credentials", lambda config: False)
+    monkeypatch.setattr(cli.onboard, "config_has_credentials", lambda config: False)
 
     persisted_states = []
     monkeypatch.setattr(cli.monitoring_db, "get_connection", lambda: _FakeConn())

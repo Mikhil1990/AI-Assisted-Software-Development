@@ -24,7 +24,7 @@ loop") and built natively from the start, following the same pattern `change-imp
 for review — it opens a **draft** PR (`gh pr create --draft`) after a passing self-check
 and sandbox test run, same "propose, don't auto-land" posture as `code-correction`.
 `agent-cli plan`/`agent-cli build` (subprocess, LLM-calling CLI commands) also exist in
-`agent_core/cli.py` for CI/headless use, the same role `agent-cli impact`/`correct` play
+`agent_core/cli/` for CI/headless use, the same role `agent-cli impact`/`correct` play
 for `change-impact`/`code-correction`.
 
 `change-impact` and `code-correction` were rewritten (2026-08-12) from an earlier version
@@ -37,7 +37,7 @@ actual reasoning (the impact report, the patch) is done by the calling Claude Co
 itself — see each skill's `SKILL.md` for the exact instructions it follows.
 
 `agent-cli impact`/`agent-cli correct` (the original subprocess-based commands) still
-exist in `agent_core/cli.py` and remain the path used by CI/Model A/Model B (non-interactive
+exist in `agent_core/cli/` and remain the path used by CI/Model A/Model B (non-interactive
 contexts with no Claude Code session to reason natively) and by the Agent Monitoring run
 history/approval inbox, which the native skill path does not yet report into — see the
 "Known gap" note in each skill's `SKILL.md`.

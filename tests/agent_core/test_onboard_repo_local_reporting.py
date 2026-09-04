@@ -39,9 +39,9 @@ def _onboard_args(checkout: Path, **overrides):
 
 @pytest.fixture(autouse=True)
 def _isolated_spool(tmp_path, monkeypatch):
-    monkeypatch.setattr(cli, "ONBOARDING_STATE_SPOOL_PATH", tmp_path / "onboarding-state.jsonl")
+    monkeypatch.setattr(cli.onboard, "ONBOARDING_STATE_SPOOL_PATH", tmp_path / "onboarding-state.jsonl")
     monkeypatch.setattr(
-        cli, "_derive_onboarding_baseline_sections", lambda clone_dir, codebase_map, connection_id: {}
+        cli.onboard, "_derive_onboarding_baseline_sections", lambda clone_dir, codebase_map, connection_id: {}
     )
 
     def fake_generate_map(self, clone_dir: Path, scan_root: str, home_override: Path) -> Path:
@@ -71,7 +71,7 @@ def test_hosted_api_unreachable_spools_and_exits_zero_then_flush_only_delivers(t
     rc = cli.cmd_onboard_repo(_onboard_args(checkout))
     assert rc == 0
 
-    lines = cli._spool_lines(cli.ONBOARDING_STATE_SPOOL_PATH)
+    lines = cli._spool_lines(cli.onboard.ONBOARDING_STATE_SPOOL_PATH)
     assert len(lines) >= 1
     last = json.loads(lines[-1])
     assert last["org_id"] == "org-x"
@@ -86,7 +86,7 @@ def test_hosted_api_unreachable_spools_and_exits_zero_then_flush_only_delivers(t
     rc = cli.cmd_onboard_repo(_onboard_args(checkout, flush_only=True))
     assert rc == 0
     assert len(posted) >= 1
-    assert cli._spool_lines(cli.ONBOARDING_STATE_SPOOL_PATH) == []
+    assert cli._spool_lines(cli.onboard.ONBOARDING_STATE_SPOOL_PATH) == []
 
 
 def test_reachable_hosted_api_reports_directly_no_spool(tmp_path, monkeypatch):
@@ -106,7 +106,7 @@ def test_reachable_hosted_api_reports_directly_no_spool(tmp_path, monkeypatch):
     rc = cli.cmd_onboard_repo(_onboard_args(checkout))
 
     assert rc == 0
-    assert cli._spool_lines(cli.ONBOARDING_STATE_SPOOL_PATH) == []
+    assert cli._spool_lines(cli.onboard.ONBOARDING_STATE_SPOOL_PATH) == []
     assert posted, "expected at least one direct HTTP report"
     assert posted[-1][2]["status"] == "succeeded"
 

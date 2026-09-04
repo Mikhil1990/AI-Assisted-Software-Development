@@ -1,6 +1,6 @@
 {
   "version": "1",
-  "generated_at": "2026-09-04T11:06:13.794247+00:00",
+  "generated_at": "2026-09-04T11:43:31.595230+00:00",
   "root": ".",
   "source": "codebase-memory-mcp:home-mikhil-shetty-Desktop-Files-sldcBuildingSoftware-AI-Assisted-Software-Development",
   "limitations": [
@@ -160,7 +160,115 @@
       "imports": []
     },
     {
-      "path": "agent_core/cli.py",
+      "path": "agent_core/cli",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_core/cli/__init__.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_core/cli/__main__.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_core/cli/_common.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_core/cli/_main.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_core/cli/audit.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_core/cli/correct.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_core/cli/docs_ops.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_core/cli/dossier.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_core/cli/impact.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_core/cli/infra.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_core/cli/jobs.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_core/cli/native.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_core/cli/onboard.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_core/cli/pipeline.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_core/cli/plan_build.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_core/cli/reporting.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_core/cli/review.py",
+      "kind": "code",
+      "exports": [],
+      "imports": []
+    },
+    {
+      "path": "agent_core/cli/webhook.py",
       "kind": "code",
       "exports": [],
       "imports": []
@@ -6067,403 +6175,3218 @@
       "type": "usage"
     },
     {
-      "from": "agent_core/cli.py",
-      "to": "agent_core",
-      "type": "imports"
-    },
-    {
-      "from": "agent_core/cli.py",
-      "to": "agent_core/agents/audit.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_core/cli.py",
-      "to": "agent_core/agents/change_impact.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_core/cli.py",
-      "to": "agent_core/agents/code_correction.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_core/cli.py",
-      "to": "agent_core/agents/devops.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_core/cli.py",
+      "from": "agent_core/cli/__init__.py",
       "to": "agent_core/agents/feature_build.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_core/cli.py",
-      "to": "agent_core/agents/feature_planning.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_core/cli.py",
-      "to": "agent_core/agents/incident_learning.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_core/cli.py",
-      "to": "agent_core/agents/infra_audit.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_core/cli.py",
-      "to": "agent_core/agents/infrastructure.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_core/cli.py",
-      "to": "agent_core/agents/onboarding.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_core/cli.py",
-      "to": "agent_core/agents/pr_review.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_core/cli.py",
-      "to": "agent_core/agents/product_understanding.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_core/cli.py",
-      "to": "agent_core/agents/session_digest.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_core/cli.py",
-      "to": "agent_core/agents/sre.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_core/cli.py",
-      "to": "agent_core/audit.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_core/cli.py",
-      "to": "agent_core/baseline_deriver.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_core/cli.py",
-      "to": "agent_core/cli_config.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_core/cli.py",
-      "to": "agent_core/cloud_ops/iac.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_core/cli.py",
-      "to": "agent_core/cloud_ops/proposal.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_core/cli.py",
-      "to": "agent_core/cloud_ops/verify.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_core/cli.py",
-      "to": "agent_core/connector_remediation.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_core/cli.py",
-      "to": "agent_core/context/codebase_map.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_core/cli.py",
-      "to": "agent_core/context/context_bus.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_core/cli.py",
-      "to": "agent_core/context/docs_bridge.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_core/cli.py",
-      "to": "agent_core/eval_harness.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_core/cli.py",
-      "to": "agent_core/git_context.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_core/cli.py",
-      "to": "agent_core/git_credentials.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_core/cli.py",
-      "to": "agent_core/git_redaction.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_core/cli.py",
-      "to": "agent_core/hosted_client.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_core/cli.py",
-      "to": "agent_core/infra_audit.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_core/cli.py",
-      "to": "agent_core/integrations/ado_boards.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_core/cli.py",
-      "to": "agent_core/integrations/confluence.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_core/cli.py",
-      "to": "agent_core/integrations/github_pr.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_core/cli.py",
-      "to": "agent_core/integrations/notion.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_core/cli.py",
-      "to": "agent_core/integrations/pipeline_query.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_core/cli.py",
-      "to": "agent_core/knowledge/connector_remediation_kb.json",
       "type": "usage"
     },
     {
-      "from": "agent_core/cli.py",
-      "to": "agent_core/models/providers.py",
+      "from": "agent_core/cli/__init__.py",
+      "to": "agent_core/cli",
       "type": "imports"
     },
     {
-      "from": "agent_core/cli.py",
-      "to": "agent_core/models/tenant.py",
-      "type": "calls"
+      "from": "agent_core/cli/__init__.py",
+      "to": "agent_core/cli/_common.py",
+      "type": "imports"
     },
     {
-      "from": "agent_core/cli.py",
-      "to": "agent_core/models/ticket.py",
-      "type": "calls"
+      "from": "agent_core/cli/__init__.py",
+      "to": "agent_core/cli/_main.py",
+      "type": "imports"
     },
     {
-      "from": "agent_core/cli.py",
-      "to": "agent_core/onboarding_interview.py",
-      "type": "calls"
+      "from": "agent_core/cli/__init__.py",
+      "to": "agent_core/cli/audit.py",
+      "type": "imports"
     },
     {
-      "from": "agent_core/cli.py",
-      "to": "agent_core/ontology/loader.py",
-      "type": "calls"
+      "from": "agent_core/cli/__init__.py",
+      "to": "agent_core/cli/correct.py",
+      "type": "imports"
     },
     {
-      "from": "agent_core/cli.py",
-      "to": "agent_core/orchestrator.py",
-      "type": "calls"
+      "from": "agent_core/cli/__init__.py",
+      "to": "agent_core/cli/docs_ops.py",
+      "type": "imports"
     },
     {
-      "from": "agent_core/cli.py",
-      "to": "agent_core/pipeline.py",
-      "type": "calls"
+      "from": "agent_core/cli/__init__.py",
+      "to": "agent_core/cli/dossier.py",
+      "type": "imports"
     },
     {
-      "from": "agent_core/cli.py",
-      "to": "agent_core/sandbox.py",
-      "type": "calls"
+      "from": "agent_core/cli/__init__.py",
+      "to": "agent_core/cli/impact.py",
+      "type": "imports"
     },
     {
-      "from": "agent_core/cli.py",
-      "to": "agent_core/scheduler.py",
-      "type": "calls"
+      "from": "agent_core/cli/__init__.py",
+      "to": "agent_core/cli/infra.py",
+      "type": "imports"
     },
     {
-      "from": "agent_core/cli.py",
-      "to": "agent_core/sre_digest.py",
-      "type": "calls"
+      "from": "agent_core/cli/__init__.py",
+      "to": "agent_core/cli/jobs.py",
+      "type": "imports"
     },
     {
-      "from": "agent_core/cli.py",
-      "to": "agent_core/tenant_registry.py",
-      "type": "calls"
+      "from": "agent_core/cli/__init__.py",
+      "to": "agent_core/cli/native.py",
+      "type": "imports"
     },
     {
-      "from": "agent_core/cli.py",
+      "from": "agent_core/cli/__init__.py",
+      "to": "agent_core/cli/onboard.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/__init__.py",
+      "to": "agent_core/cli/pipeline.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/__init__.py",
+      "to": "agent_core/cli/plan_build.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/__init__.py",
+      "to": "agent_core/cli/reporting.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/__init__.py",
+      "to": "agent_core/cli/review.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/__init__.py",
+      "to": "agent_core/cli/webhook.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/__init__.py",
+      "to": "agent_core/cli_config.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/__init__.py",
       "to": "agent_monitoring",
       "type": "imports"
     },
     {
-      "from": "agent_core/cli.py",
-      "to": "agent_monitoring/api/_app.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_core/cli.py",
-      "to": "agent_monitoring/api/_helpers.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_core/cli.py",
-      "to": "agent_monitoring/auth.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_core/cli.py",
-      "to": "agent_monitoring/db_sqlite.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_core/cli.py",
-      "to": "agent_monitoring/frontend/src/api.ts",
-      "type": "usage"
-    },
-    {
-      "from": "agent_core/cli.py",
-      "to": "agent_monitoring/history.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_core/cli.py",
-      "to": "agent_monitoring/instrumentation.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_core/cli.py",
-      "to": "agent_monitoring/migrations/env.py",
-      "type": "usage"
-    },
-    {
-      "from": "agent_core/cli.py",
-      "to": "agent_monitoring/notifications.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_core/cli.py",
-      "to": "alembic.ini",
-      "type": "usage"
-    },
-    {
-      "from": "agent_core/cli.py",
-      "to": "cloud_deployment/webhook-bundle.json",
-      "type": "calls"
-    },
-    {
-      "from": "agent_core/cli.py",
-      "to": "codeBaseKnowledgeGraph/src/bridge/contextBuilder.ts",
-      "type": "usage"
-    },
-    {
-      "from": "agent_core/cli.py",
-      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
-      "type": "imports"
-    },
-    {
-      "from": "agent_core/cli.py",
-      "to": "codeBaseKnowledgeGraph/src/extension.ts",
-      "type": "usage"
-    },
-    {
-      "from": "agent_core/cli.py",
-      "to": "codeBaseKnowledgeGraph/src/ingestion/contractIngester.ts",
-      "type": "calls"
-    },
-    {
-      "from": "agent_core/cli.py",
-      "to": "codeBaseKnowledgeGraph/src/ui/sessionSidebar.ts",
-      "type": "usage"
-    },
-    {
-      "from": "agent_core/cli.py",
-      "to": "codebase-map.json",
-      "type": "usage"
-    },
-    {
-      "from": "agent_core/cli.py",
-      "to": "config/config.example.json",
-      "type": "usage"
-    },
-    {
-      "from": "agent_core/cli.py",
-      "to": "config/tenants.example.json",
-      "type": "usage"
-    },
-    {
-      "from": "agent_core/cli.py",
-      "to": "github_action/action.yml",
-      "type": "usage"
-    },
-    {
-      "from": "agent_core/cli.py",
+      "from": "agent_core/cli/__init__.py",
       "to": "pyproject.toml",
       "type": "usage"
     },
     {
-      "from": "agent_core/cli.py",
-      "to": "scripts/spec_status_rollup.py",
+      "from": "agent_core/cli/__main__.py",
+      "to": "agent_core/cli/_main.py",
       "type": "calls"
     },
     {
-      "from": "agent_core/cli.py",
-      "to": "tests/agent_core/test_baseline_deriver.py",
+      "from": "agent_core/cli/__main__.py",
+      "to": "pyproject.toml",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/_common.py",
+      "to": "agent_core/hosted_client.py",
       "type": "calls"
     },
     {
-      "from": "agent_core/cli.py",
+      "from": "agent_core/cli/_common.py",
+      "to": "agent_core/knowledge/connector_remediation_kb.json",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/_common.py",
+      "to": "agent_core/models/tenant.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/_common.py",
+      "to": "agent_monitoring",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/_common.py",
+      "to": "agent_monitoring/db_sqlite.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/_common.py",
+      "to": "agent_monitoring/notifications.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/_common.py",
+      "to": "alembic.ini",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/_common.py",
+      "to": "cloud_deployment/webhook-bundle.json",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/_common.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/_common.py",
+      "to": "config/config.example.json",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/_common.py",
+      "to": "config/tenants.example.json",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/_common.py",
+      "to": "pyproject.toml",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/_common.py",
       "to": "tests/agent_core/test_code_correction_ticket_linkage.py",
       "type": "usage"
     },
     {
-      "from": "agent_core/cli.py",
-      "to": "tests/agent_core/test_integrations_connectors.py",
-      "type": "calls"
-    },
-    {
-      "from": "agent_core/cli.py",
+      "from": "agent_core/cli/_common.py",
       "to": "tests/agent_core/test_onboard_repo_hosted_sandbox.py",
       "type": "calls"
     },
     {
-      "from": "agent_core/cli.py",
-      "to": "tests/agent_monitoring/conftest.py",
-      "type": "usage"
-    },
-    {
-      "from": "agent_core/cli.py",
+      "from": "agent_core/cli/_common.py",
       "to": "tests/agent_monitoring/test_db.py",
       "type": "usage"
     },
     {
-      "from": "agent_core/cli.py",
+      "from": "agent_core/cli/_main.py",
+      "to": "agent_core/cli/audit.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/_main.py",
+      "to": "agent_core/cli/correct.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/_main.py",
+      "to": "agent_core/cli/docs_ops.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/_main.py",
+      "to": "agent_core/cli/dossier.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/_main.py",
+      "to": "agent_core/cli/impact.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/_main.py",
+      "to": "agent_core/cli/infra.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/_main.py",
+      "to": "agent_core/cli/jobs.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/_main.py",
+      "to": "agent_core/cli/native.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/_main.py",
+      "to": "agent_core/cli/onboard.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/_main.py",
+      "to": "agent_core/cli/pipeline.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/_main.py",
+      "to": "agent_core/cli/plan_build.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/_main.py",
+      "to": "agent_core/cli/reporting.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/_main.py",
+      "to": "agent_core/cli/review.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/_main.py",
+      "to": "agent_core/cli/webhook.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/_main.py",
+      "to": "alembic.ini",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/_main.py",
+      "to": "pyproject.toml",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/audit.py",
+      "to": "agent_core",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/audit.py",
+      "to": "agent_core/agents/audit.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/audit.py",
+      "to": "agent_core/agents/change_impact.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/audit.py",
+      "to": "agent_core/agents/code_correction.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/audit.py",
+      "to": "agent_core/agents/devops.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/audit.py",
+      "to": "agent_core/agents/feature_build.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/audit.py",
+      "to": "agent_core/agents/feature_planning.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/audit.py",
+      "to": "agent_core/agents/incident_learning.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/audit.py",
+      "to": "agent_core/agents/infra_audit.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/audit.py",
+      "to": "agent_core/agents/infrastructure.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/audit.py",
+      "to": "agent_core/agents/onboarding.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/audit.py",
+      "to": "agent_core/agents/pr_review.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/audit.py",
+      "to": "agent_core/agents/product_understanding.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/audit.py",
+      "to": "agent_core/audit.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/audit.py",
+      "to": "agent_core/cli",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/audit.py",
+      "to": "agent_core/cli/_common.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/audit.py",
+      "to": "agent_core/cli_config.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/audit.py",
+      "to": "agent_core/context/codebase_map.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/audit.py",
+      "to": "agent_core/context/context_bus.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/audit.py",
+      "to": "agent_core/git_context.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/audit.py",
+      "to": "agent_core/git_redaction.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/audit.py",
+      "to": "agent_core/infra_audit.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/audit.py",
+      "to": "agent_core/integrations/github_pr.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/audit.py",
+      "to": "agent_core/models/providers.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/audit.py",
+      "to": "agent_core/models/tenant.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/audit.py",
+      "to": "agent_monitoring",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/audit.py",
+      "to": "agent_monitoring/db_sqlite.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/audit.py",
+      "to": "agent_monitoring/instrumentation.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/audit.py",
+      "to": "agent_monitoring/migrations/env.py",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/audit.py",
+      "to": "alembic.ini",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/audit.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/audit.py",
+      "to": "codebase-map.json",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/audit.py",
+      "to": "config/config.example.json",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/audit.py",
+      "to": "pyproject.toml",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/audit.py",
+      "to": "tests/agent_core/test_code_correction_ticket_linkage.py",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/audit.py",
+      "to": "tests/agent_core/test_onboard_repo_hosted_sandbox.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/audit.py",
+      "to": "tests/agent_monitoring/test_db.py",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/audit.py",
       "to": "tests/fixtures/observability/gcp/sample_query_result.json",
       "type": "usage"
     },
     {
-      "from": "agent_core/cli.py",
+      "from": "agent_core/cli/correct.py",
+      "to": "agent_core",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/correct.py",
+      "to": "agent_core/agents/audit.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/correct.py",
+      "to": "agent_core/agents/change_impact.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/correct.py",
+      "to": "agent_core/agents/code_correction.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/correct.py",
+      "to": "agent_core/agents/devops.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/correct.py",
+      "to": "agent_core/agents/feature_build.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/correct.py",
+      "to": "agent_core/agents/feature_planning.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/correct.py",
+      "to": "agent_core/agents/incident_learning.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/correct.py",
+      "to": "agent_core/agents/infra_audit.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/correct.py",
+      "to": "agent_core/agents/infrastructure.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/correct.py",
+      "to": "agent_core/agents/onboarding.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/correct.py",
+      "to": "agent_core/agents/pr_review.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/correct.py",
+      "to": "agent_core/agents/product_understanding.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/correct.py",
+      "to": "agent_core/audit.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/correct.py",
+      "to": "agent_core/cli",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/correct.py",
+      "to": "agent_core/cli/_common.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/correct.py",
+      "to": "agent_core/cli_config.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/correct.py",
+      "to": "agent_core/connector_remediation.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/correct.py",
+      "to": "agent_core/context/codebase_map.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/correct.py",
+      "to": "agent_core/context/context_bus.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/correct.py",
+      "to": "agent_core/git_context.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/correct.py",
+      "to": "agent_core/git_redaction.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/correct.py",
+      "to": "agent_core/infra_audit.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/correct.py",
+      "to": "agent_core/integrations/github_pr.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/correct.py",
+      "to": "agent_core/knowledge/connector_remediation_kb.json",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/correct.py",
+      "to": "agent_core/models/providers.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/correct.py",
+      "to": "agent_core/models/tenant.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/correct.py",
+      "to": "agent_monitoring",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/correct.py",
+      "to": "agent_monitoring/db_sqlite.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/correct.py",
+      "to": "agent_monitoring/instrumentation.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/correct.py",
+      "to": "agent_monitoring/migrations/env.py",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/correct.py",
+      "to": "agent_monitoring/notifications.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/correct.py",
+      "to": "alembic.ini",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/correct.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/correct.py",
+      "to": "config/config.example.json",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/correct.py",
+      "to": "pyproject.toml",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/correct.py",
+      "to": "tests/agent_core/test_code_correction_ticket_linkage.py",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/correct.py",
+      "to": "tests/agent_core/test_onboard_repo_hosted_sandbox.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/correct.py",
+      "to": "tests/agent_monitoring/test_db.py",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/correct.py",
+      "to": "tests/fixtures/observability/gcp/sample_query_result.json",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/docs_ops.py",
+      "to": "agent_core",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/docs_ops.py",
+      "to": "agent_core/agents/audit.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/docs_ops.py",
+      "to": "agent_core/agents/change_impact.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/docs_ops.py",
+      "to": "agent_core/agents/code_correction.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/docs_ops.py",
+      "to": "agent_core/agents/feature_build.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/docs_ops.py",
+      "to": "agent_core/agents/feature_planning.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/docs_ops.py",
+      "to": "agent_core/agents/incident_learning.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/docs_ops.py",
+      "to": "agent_core/agents/infra_audit.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/docs_ops.py",
+      "to": "agent_core/agents/infrastructure.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/docs_ops.py",
+      "to": "agent_core/agents/onboarding.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/docs_ops.py",
+      "to": "agent_core/agents/pr_review.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/docs_ops.py",
+      "to": "agent_core/agents/product_understanding.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/docs_ops.py",
+      "to": "agent_core/agents/session_digest.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/docs_ops.py",
+      "to": "agent_core/audit.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/docs_ops.py",
+      "to": "agent_core/baseline_deriver.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/docs_ops.py",
+      "to": "agent_core/cli",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/docs_ops.py",
+      "to": "agent_core/cli/_common.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/docs_ops.py",
+      "to": "agent_core/cli_config.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/docs_ops.py",
+      "to": "agent_core/connector_remediation.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/docs_ops.py",
+      "to": "agent_core/context/codebase_map.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/docs_ops.py",
+      "to": "agent_core/context/context_bus.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/docs_ops.py",
+      "to": "agent_core/context/docs_bridge.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/docs_ops.py",
+      "to": "agent_core/git_context.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/docs_ops.py",
+      "to": "agent_core/git_redaction.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/docs_ops.py",
+      "to": "agent_core/infra_audit.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/docs_ops.py",
+      "to": "agent_core/integrations/confluence.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/docs_ops.py",
+      "to": "agent_core/integrations/github_pr.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/docs_ops.py",
+      "to": "agent_core/integrations/notion.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/docs_ops.py",
+      "to": "agent_core/knowledge/connector_remediation_kb.json",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/docs_ops.py",
+      "to": "agent_core/models/providers.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/docs_ops.py",
+      "to": "agent_core/models/tenant.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/docs_ops.py",
+      "to": "agent_monitoring",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/docs_ops.py",
+      "to": "agent_monitoring/db_sqlite.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/docs_ops.py",
+      "to": "agent_monitoring/instrumentation.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/docs_ops.py",
+      "to": "agent_monitoring/migrations/env.py",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/docs_ops.py",
+      "to": "agent_monitoring/notifications.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/docs_ops.py",
+      "to": "alembic.ini",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/docs_ops.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/docs_ops.py",
+      "to": "codeBaseKnowledgeGraph/src/extension.ts",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/docs_ops.py",
+      "to": "codebase-map.json",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/docs_ops.py",
+      "to": "config/config.example.json",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/docs_ops.py",
+      "to": "github_action/action.yml",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/docs_ops.py",
+      "to": "pyproject.toml",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/docs_ops.py",
+      "to": "tests/agent_core/test_code_correction_ticket_linkage.py",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/docs_ops.py",
+      "to": "tests/agent_core/test_integrations_connectors.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/docs_ops.py",
+      "to": "tests/agent_core/test_onboard_repo_hosted_sandbox.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/docs_ops.py",
+      "to": "tests/agent_monitoring/conftest.py",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/docs_ops.py",
+      "to": "tests/agent_monitoring/test_db.py",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/docs_ops.py",
+      "to": "tests/fixtures/observability/gcp/sample_query_result.json",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/dossier.py",
+      "to": "agent_core",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/dossier.py",
+      "to": "agent_core/agents/audit.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/dossier.py",
+      "to": "agent_core/agents/change_impact.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/dossier.py",
+      "to": "agent_core/agents/code_correction.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/dossier.py",
+      "to": "agent_core/agents/devops.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/dossier.py",
+      "to": "agent_core/agents/feature_build.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/dossier.py",
+      "to": "agent_core/agents/feature_planning.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/dossier.py",
+      "to": "agent_core/agents/incident_learning.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/dossier.py",
+      "to": "agent_core/agents/infra_audit.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/dossier.py",
+      "to": "agent_core/agents/infrastructure.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/dossier.py",
+      "to": "agent_core/agents/onboarding.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/dossier.py",
+      "to": "agent_core/agents/pr_review.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/dossier.py",
+      "to": "agent_core/agents/product_understanding.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/dossier.py",
+      "to": "agent_core/audit.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/dossier.py",
+      "to": "agent_core/baseline_deriver.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/dossier.py",
+      "to": "agent_core/cli",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/dossier.py",
+      "to": "agent_core/cli/_common.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/dossier.py",
+      "to": "agent_core/cli/reporting.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/dossier.py",
+      "to": "agent_core/cli_config.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/dossier.py",
+      "to": "agent_core/context/codebase_map.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/dossier.py",
+      "to": "agent_core/context/context_bus.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/dossier.py",
+      "to": "agent_core/git_context.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/dossier.py",
+      "to": "agent_core/git_redaction.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/dossier.py",
+      "to": "agent_core/infra_audit.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/dossier.py",
+      "to": "agent_core/integrations/github_pr.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/dossier.py",
+      "to": "agent_core/knowledge/connector_remediation_kb.json",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/dossier.py",
+      "to": "agent_core/models/providers.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/dossier.py",
+      "to": "agent_core/models/tenant.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/dossier.py",
+      "to": "agent_monitoring",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/dossier.py",
+      "to": "agent_monitoring/api/_helpers.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/dossier.py",
+      "to": "agent_monitoring/auth.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/dossier.py",
+      "to": "agent_monitoring/db_sqlite.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/dossier.py",
+      "to": "agent_monitoring/history.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/dossier.py",
+      "to": "agent_monitoring/instrumentation.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/dossier.py",
+      "to": "agent_monitoring/migrations/env.py",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/dossier.py",
+      "to": "alembic.ini",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/dossier.py",
+      "to": "cloud_deployment/webhook-bundle.json",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/dossier.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/dossier.py",
+      "to": "codeBaseKnowledgeGraph/src/ui/sessionSidebar.ts",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/dossier.py",
+      "to": "config/config.example.json",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/dossier.py",
+      "to": "pyproject.toml",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/dossier.py",
+      "to": "tests/agent_core/test_baseline_deriver.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/dossier.py",
+      "to": "tests/agent_core/test_code_correction_ticket_linkage.py",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/dossier.py",
+      "to": "tests/agent_core/test_onboard_repo_hosted_sandbox.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/dossier.py",
+      "to": "tests/agent_monitoring/conftest.py",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/dossier.py",
+      "to": "tests/agent_monitoring/test_db.py",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/dossier.py",
+      "to": "tests/fixtures/observability/gcp/sample_query_result.json",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/impact.py",
+      "to": "agent_core",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/impact.py",
+      "to": "agent_core/agents/audit.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/impact.py",
+      "to": "agent_core/agents/change_impact.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/impact.py",
+      "to": "agent_core/agents/code_correction.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/impact.py",
+      "to": "agent_core/agents/devops.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/impact.py",
+      "to": "agent_core/agents/feature_build.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/impact.py",
+      "to": "agent_core/agents/feature_planning.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/impact.py",
+      "to": "agent_core/agents/incident_learning.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/impact.py",
+      "to": "agent_core/agents/infra_audit.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/impact.py",
+      "to": "agent_core/agents/infrastructure.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/impact.py",
+      "to": "agent_core/agents/onboarding.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/impact.py",
+      "to": "agent_core/agents/pr_review.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/impact.py",
+      "to": "agent_core/agents/product_understanding.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/impact.py",
+      "to": "agent_core/audit.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/impact.py",
+      "to": "agent_core/cli",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/impact.py",
+      "to": "agent_core/cli/_common.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/impact.py",
+      "to": "agent_core/cli_config.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/impact.py",
+      "to": "agent_core/connector_remediation.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/impact.py",
+      "to": "agent_core/context/codebase_map.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/impact.py",
+      "to": "agent_core/context/context_bus.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/impact.py",
+      "to": "agent_core/git_context.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/impact.py",
+      "to": "agent_core/git_redaction.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/impact.py",
+      "to": "agent_core/infra_audit.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/impact.py",
+      "to": "agent_core/integrations/github_pr.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/impact.py",
+      "to": "agent_core/models/providers.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/impact.py",
+      "to": "agent_core/models/tenant.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/impact.py",
+      "to": "agent_core/pipeline.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/impact.py",
+      "to": "agent_core/tenant_registry.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/impact.py",
+      "to": "agent_monitoring",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/impact.py",
+      "to": "agent_monitoring/db_sqlite.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/impact.py",
+      "to": "agent_monitoring/history.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/impact.py",
+      "to": "agent_monitoring/instrumentation.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/impact.py",
+      "to": "agent_monitoring/migrations/env.py",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/impact.py",
+      "to": "agent_monitoring/notifications.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/impact.py",
+      "to": "alembic.ini",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/impact.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/impact.py",
+      "to": "config/config.example.json",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/impact.py",
+      "to": "pyproject.toml",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/impact.py",
+      "to": "tests/agent_core/test_code_correction_ticket_linkage.py",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/impact.py",
+      "to": "tests/agent_core/test_onboard_repo_hosted_sandbox.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/impact.py",
+      "to": "tests/agent_monitoring/test_db.py",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/impact.py",
+      "to": "tests/fixtures/observability/gcp/sample_query_result.json",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/infra.py",
+      "to": "agent_core",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/infra.py",
+      "to": "agent_core/agents/audit.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/infra.py",
+      "to": "agent_core/agents/change_impact.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/infra.py",
+      "to": "agent_core/agents/code_correction.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/infra.py",
+      "to": "agent_core/agents/devops.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/infra.py",
+      "to": "agent_core/agents/feature_build.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/infra.py",
+      "to": "agent_core/agents/feature_planning.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/infra.py",
+      "to": "agent_core/agents/incident_learning.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/infra.py",
+      "to": "agent_core/agents/infra_audit.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/infra.py",
+      "to": "agent_core/agents/infrastructure.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/infra.py",
+      "to": "agent_core/agents/onboarding.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/infra.py",
+      "to": "agent_core/agents/pr_review.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/infra.py",
+      "to": "agent_core/agents/product_understanding.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/infra.py",
+      "to": "agent_core/audit.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/infra.py",
+      "to": "agent_core/baseline_deriver.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/infra.py",
+      "to": "agent_core/cli",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/infra.py",
+      "to": "agent_core/cli/_common.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/infra.py",
+      "to": "agent_core/cli/reporting.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/infra.py",
+      "to": "agent_core/cli_config.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/infra.py",
+      "to": "agent_core/cloud_ops/iac.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/infra.py",
+      "to": "agent_core/cloud_ops/proposal.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/infra.py",
+      "to": "agent_core/cloud_ops/verify.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/infra.py",
+      "to": "agent_core/connector_remediation.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/infra.py",
+      "to": "agent_core/context/codebase_map.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/infra.py",
+      "to": "agent_core/context/context_bus.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/infra.py",
+      "to": "agent_core/git_context.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/infra.py",
+      "to": "agent_core/git_redaction.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/infra.py",
+      "to": "agent_core/hosted_client.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/infra.py",
+      "to": "agent_core/infra_audit.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/infra.py",
+      "to": "agent_core/integrations/github_pr.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/infra.py",
+      "to": "agent_core/knowledge/connector_remediation_kb.json",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/infra.py",
+      "to": "agent_core/models/providers.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/infra.py",
+      "to": "agent_core/models/tenant.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/infra.py",
+      "to": "agent_monitoring",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/infra.py",
+      "to": "agent_monitoring/db_sqlite.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/infra.py",
+      "to": "agent_monitoring/instrumentation.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/infra.py",
+      "to": "agent_monitoring/migrations/env.py",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/infra.py",
+      "to": "alembic.ini",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/infra.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/contextBuilder.ts",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/infra.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/infra.py",
+      "to": "codebase-map.json",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/infra.py",
+      "to": "config/config.example.json",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/infra.py",
+      "to": "pyproject.toml",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/infra.py",
+      "to": "tests/agent_core/test_code_correction_ticket_linkage.py",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/infra.py",
+      "to": "tests/agent_core/test_onboard_repo_hosted_sandbox.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/infra.py",
+      "to": "tests/agent_monitoring/test_db.py",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/infra.py",
+      "to": "tests/fixtures/observability/gcp/sample_query_result.json",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/jobs.py",
+      "to": "agent_core",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/jobs.py",
+      "to": "agent_core/agents/audit.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/jobs.py",
+      "to": "agent_core/agents/change_impact.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/jobs.py",
+      "to": "agent_core/agents/code_correction.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/jobs.py",
+      "to": "agent_core/agents/feature_build.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/jobs.py",
+      "to": "agent_core/agents/feature_planning.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/jobs.py",
+      "to": "agent_core/agents/incident_learning.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/jobs.py",
+      "to": "agent_core/agents/infra_audit.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/jobs.py",
+      "to": "agent_core/agents/infrastructure.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/jobs.py",
+      "to": "agent_core/agents/onboarding.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/jobs.py",
+      "to": "agent_core/agents/pr_review.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/jobs.py",
+      "to": "agent_core/agents/product_understanding.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/jobs.py",
+      "to": "agent_core/audit.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/jobs.py",
+      "to": "agent_core/cli",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/jobs.py",
+      "to": "agent_core/cli_config.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/jobs.py",
+      "to": "agent_core/cloud_ops/verify.py",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/jobs.py",
+      "to": "agent_core/connector_remediation.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/jobs.py",
+      "to": "agent_core/context/codebase_map.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/jobs.py",
+      "to": "agent_core/context/context_bus.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/jobs.py",
+      "to": "agent_core/eval_harness.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/jobs.py",
+      "to": "agent_core/git_context.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/jobs.py",
+      "to": "agent_core/git_redaction.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/jobs.py",
+      "to": "agent_core/infra_audit.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/jobs.py",
+      "to": "agent_core/integrations/github_pr.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/jobs.py",
+      "to": "agent_core/models/providers.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/jobs.py",
+      "to": "agent_core/models/tenant.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/jobs.py",
+      "to": "agent_core/onboarding_interview.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/jobs.py",
+      "to": "agent_core/orchestrator.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/jobs.py",
+      "to": "agent_core/scheduler.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/jobs.py",
+      "to": "agent_monitoring",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/jobs.py",
+      "to": "agent_monitoring/api/_app.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/jobs.py",
+      "to": "agent_monitoring/api/_helpers.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/jobs.py",
+      "to": "agent_monitoring/db_sqlite.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/jobs.py",
+      "to": "agent_monitoring/instrumentation.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/jobs.py",
+      "to": "alembic.ini",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/jobs.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/jobs.py",
+      "to": "codebase-map.json",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/jobs.py",
+      "to": "config/config.example.json",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/jobs.py",
+      "to": "pyproject.toml",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/jobs.py",
+      "to": "tests/agent_core/test_code_correction_ticket_linkage.py",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/jobs.py",
+      "to": "tests/agent_core/test_onboard_repo_hosted_sandbox.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/jobs.py",
+      "to": "tests/agent_monitoring/test_db.py",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/jobs.py",
+      "to": "tests/fixtures/observability/gcp/sample_query_result.json",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/native.py",
+      "to": "agent_core",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/native.py",
+      "to": "agent_core/agents/audit.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/native.py",
+      "to": "agent_core/agents/change_impact.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/native.py",
+      "to": "agent_core/agents/code_correction.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/native.py",
+      "to": "agent_core/agents/devops.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/native.py",
+      "to": "agent_core/agents/feature_build.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/native.py",
+      "to": "agent_core/agents/feature_planning.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/native.py",
+      "to": "agent_core/agents/incident_learning.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/native.py",
+      "to": "agent_core/agents/infra_audit.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/native.py",
+      "to": "agent_core/agents/infrastructure.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/native.py",
+      "to": "agent_core/agents/onboarding.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/native.py",
+      "to": "agent_core/agents/pr_review.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/native.py",
+      "to": "agent_core/agents/product_understanding.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/native.py",
+      "to": "agent_core/audit.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/native.py",
+      "to": "agent_core/cli",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/native.py",
+      "to": "agent_core/cli_config.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/native.py",
+      "to": "agent_core/connector_remediation.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/native.py",
+      "to": "agent_core/context/codebase_map.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/native.py",
+      "to": "agent_core/context/context_bus.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/native.py",
+      "to": "agent_core/git_context.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/native.py",
+      "to": "agent_core/git_redaction.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/native.py",
+      "to": "agent_core/infra_audit.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/native.py",
+      "to": "agent_core/integrations/github_pr.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/native.py",
+      "to": "agent_core/knowledge/connector_remediation_kb.json",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/native.py",
+      "to": "agent_core/models/providers.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/native.py",
+      "to": "agent_core/models/tenant.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/native.py",
+      "to": "agent_monitoring",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/native.py",
+      "to": "agent_monitoring/instrumentation.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/native.py",
+      "to": "alembic.ini",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/native.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/native.py",
+      "to": "config/config.example.json",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/native.py",
+      "to": "pyproject.toml",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/native.py",
+      "to": "tests/agent_core/test_code_correction_ticket_linkage.py",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/native.py",
+      "to": "tests/fixtures/observability/gcp/sample_query_result.json",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/onboard.py",
+      "to": "agent_core",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/onboard.py",
+      "to": "agent_core/agents/audit.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/onboard.py",
+      "to": "agent_core/agents/change_impact.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/onboard.py",
+      "to": "agent_core/agents/code_correction.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/onboard.py",
+      "to": "agent_core/agents/devops.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/onboard.py",
+      "to": "agent_core/agents/feature_build.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/onboard.py",
+      "to": "agent_core/agents/feature_planning.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/onboard.py",
+      "to": "agent_core/agents/incident_learning.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/onboard.py",
+      "to": "agent_core/agents/infra_audit.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/onboard.py",
+      "to": "agent_core/agents/infrastructure.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/onboard.py",
+      "to": "agent_core/agents/onboarding.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/onboard.py",
+      "to": "agent_core/agents/pr_review.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/onboard.py",
+      "to": "agent_core/agents/product_understanding.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/onboard.py",
+      "to": "agent_core/audit.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/onboard.py",
+      "to": "agent_core/baseline_deriver.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/onboard.py",
+      "to": "agent_core/cli",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/onboard.py",
+      "to": "agent_core/cli/_common.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/onboard.py",
+      "to": "agent_core/cli/reporting.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/onboard.py",
+      "to": "agent_core/cli_config.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/onboard.py",
+      "to": "agent_core/connector_remediation.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/onboard.py",
+      "to": "agent_core/context/codebase_map.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/onboard.py",
+      "to": "agent_core/context/context_bus.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/onboard.py",
+      "to": "agent_core/git_context.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/onboard.py",
+      "to": "agent_core/git_credentials.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/onboard.py",
+      "to": "agent_core/git_redaction.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/onboard.py",
+      "to": "agent_core/hosted_client.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/onboard.py",
+      "to": "agent_core/infra_audit.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/onboard.py",
+      "to": "agent_core/integrations/github_pr.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/onboard.py",
+      "to": "agent_core/models/providers.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/onboard.py",
+      "to": "agent_core/models/tenant.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/onboard.py",
+      "to": "agent_core/onboarding_interview.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/onboard.py",
+      "to": "agent_core/ontology/loader.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/onboard.py",
+      "to": "agent_core/sandbox.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/onboard.py",
+      "to": "agent_monitoring",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/onboard.py",
+      "to": "agent_monitoring/db_sqlite.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/onboard.py",
+      "to": "agent_monitoring/instrumentation.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/onboard.py",
+      "to": "agent_monitoring/migrations/env.py",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/onboard.py",
+      "to": "alembic.ini",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/onboard.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/contextBuilder.ts",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/onboard.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/onboard.py",
+      "to": "codeBaseKnowledgeGraph/src/extension.ts",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/onboard.py",
+      "to": "codeBaseKnowledgeGraph/src/ui/sessionSidebar.ts",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/onboard.py",
+      "to": "codebase-map.json",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/onboard.py",
+      "to": "config/config.example.json",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/onboard.py",
+      "to": "pyproject.toml",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/onboard.py",
+      "to": "scripts/spec_status_rollup.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/onboard.py",
+      "to": "tests/agent_core/test_integrations_connectors.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/onboard.py",
+      "to": "tests/agent_core/test_onboard_repo_hosted_sandbox.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/onboard.py",
+      "to": "tests/agent_monitoring/test_db.py",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/onboard.py",
+      "to": "tests/fixtures/observability/gcp/sample_query_result.json",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/onboard.py",
       "to": "website/infra/main.parameters.json",
       "type": "usage"
     },
     {
-      "from": "agent_core/cli.py",
+      "from": "agent_core/cli/onboard.py",
       "to": "website/src/assets/js/main.js",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/pipeline.py",
+      "to": "agent_core",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/pipeline.py",
+      "to": "agent_core/agents/audit.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/pipeline.py",
+      "to": "agent_core/agents/change_impact.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/pipeline.py",
+      "to": "agent_core/agents/code_correction.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/pipeline.py",
+      "to": "agent_core/agents/devops.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/pipeline.py",
+      "to": "agent_core/agents/feature_build.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/pipeline.py",
+      "to": "agent_core/agents/feature_planning.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/pipeline.py",
+      "to": "agent_core/agents/incident_learning.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/pipeline.py",
+      "to": "agent_core/agents/infra_audit.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/pipeline.py",
+      "to": "agent_core/agents/infrastructure.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/pipeline.py",
+      "to": "agent_core/agents/onboarding.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/pipeline.py",
+      "to": "agent_core/agents/pr_review.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/pipeline.py",
+      "to": "agent_core/agents/product_understanding.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/pipeline.py",
+      "to": "agent_core/agents/sre.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/pipeline.py",
+      "to": "agent_core/audit.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/pipeline.py",
+      "to": "agent_core/cli",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/pipeline.py",
+      "to": "agent_core/cli/_common.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/pipeline.py",
+      "to": "agent_core/cli/infra.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/pipeline.py",
+      "to": "agent_core/cli_config.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/pipeline.py",
+      "to": "agent_core/cloud_ops/proposal.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/pipeline.py",
+      "to": "agent_core/connector_remediation.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/pipeline.py",
+      "to": "agent_core/context/codebase_map.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/pipeline.py",
+      "to": "agent_core/context/context_bus.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/pipeline.py",
+      "to": "agent_core/git_context.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/pipeline.py",
+      "to": "agent_core/git_redaction.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/pipeline.py",
+      "to": "agent_core/hosted_client.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/pipeline.py",
+      "to": "agent_core/infra_audit.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/pipeline.py",
+      "to": "agent_core/integrations/github_pr.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/pipeline.py",
+      "to": "agent_core/integrations/pipeline_query.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/pipeline.py",
+      "to": "agent_core/knowledge/connector_remediation_kb.json",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/pipeline.py",
+      "to": "agent_core/models/providers.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/pipeline.py",
+      "to": "agent_core/models/tenant.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/pipeline.py",
+      "to": "agent_core/onboarding_interview.py",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/pipeline.py",
+      "to": "agent_core/sre_digest.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/pipeline.py",
+      "to": "agent_monitoring",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/pipeline.py",
+      "to": "agent_monitoring/db_sqlite.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/pipeline.py",
+      "to": "agent_monitoring/instrumentation.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/pipeline.py",
+      "to": "agent_monitoring/migrations/env.py",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/pipeline.py",
+      "to": "alembic.ini",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/pipeline.py",
+      "to": "cloud_deployment/webhook-bundle.json",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/pipeline.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/contextBuilder.ts",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/pipeline.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/pipeline.py",
+      "to": "codebase-map.json",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/pipeline.py",
+      "to": "config/config.example.json",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/pipeline.py",
+      "to": "github_action/action.yml",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/pipeline.py",
+      "to": "pyproject.toml",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/pipeline.py",
+      "to": "tests/agent_core/test_code_correction_ticket_linkage.py",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/pipeline.py",
+      "to": "tests/agent_core/test_onboard_repo_hosted_sandbox.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/pipeline.py",
+      "to": "tests/agent_monitoring/test_db.py",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/pipeline.py",
+      "to": "tests/fixtures/observability/gcp/sample_query_result.json",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/plan_build.py",
+      "to": "agent_core",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/plan_build.py",
+      "to": "agent_core/agents/audit.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/plan_build.py",
+      "to": "agent_core/agents/change_impact.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/plan_build.py",
+      "to": "agent_core/agents/code_correction.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/plan_build.py",
+      "to": "agent_core/agents/devops.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/plan_build.py",
+      "to": "agent_core/agents/feature_build.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/plan_build.py",
+      "to": "agent_core/agents/feature_planning.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/plan_build.py",
+      "to": "agent_core/agents/incident_learning.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/plan_build.py",
+      "to": "agent_core/agents/infra_audit.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/plan_build.py",
+      "to": "agent_core/agents/infrastructure.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/plan_build.py",
+      "to": "agent_core/agents/onboarding.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/plan_build.py",
+      "to": "agent_core/agents/pr_review.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/plan_build.py",
+      "to": "agent_core/agents/product_understanding.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/plan_build.py",
+      "to": "agent_core/audit.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/plan_build.py",
+      "to": "agent_core/cli",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/plan_build.py",
+      "to": "agent_core/cli/_common.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/plan_build.py",
+      "to": "agent_core/cli_config.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/plan_build.py",
+      "to": "agent_core/context/codebase_map.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/plan_build.py",
+      "to": "agent_core/context/context_bus.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/plan_build.py",
+      "to": "agent_core/git_context.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/plan_build.py",
+      "to": "agent_core/git_redaction.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/plan_build.py",
+      "to": "agent_core/infra_audit.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/plan_build.py",
+      "to": "agent_core/integrations/ado_boards.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/plan_build.py",
+      "to": "agent_core/integrations/github_pr.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/plan_build.py",
+      "to": "agent_core/knowledge/connector_remediation_kb.json",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/plan_build.py",
+      "to": "agent_core/models/providers.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/plan_build.py",
+      "to": "agent_core/models/tenant.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/plan_build.py",
+      "to": "agent_core/models/ticket.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/plan_build.py",
+      "to": "agent_monitoring",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/plan_build.py",
+      "to": "agent_monitoring/db_sqlite.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/plan_build.py",
+      "to": "agent_monitoring/frontend/src/api.ts",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/plan_build.py",
+      "to": "agent_monitoring/instrumentation.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/plan_build.py",
+      "to": "agent_monitoring/migrations/env.py",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/plan_build.py",
+      "to": "agent_monitoring/notifications.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/plan_build.py",
+      "to": "alembic.ini",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/plan_build.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/plan_build.py",
+      "to": "config/config.example.json",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/plan_build.py",
+      "to": "pyproject.toml",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/plan_build.py",
+      "to": "tests/agent_core/test_code_correction_ticket_linkage.py",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/plan_build.py",
+      "to": "tests/agent_core/test_onboard_repo_hosted_sandbox.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/plan_build.py",
+      "to": "tests/agent_monitoring/test_db.py",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/plan_build.py",
+      "to": "tests/fixtures/observability/gcp/sample_query_result.json",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/reporting.py",
+      "to": "agent_core",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/reporting.py",
+      "to": "agent_core/agents/audit.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/reporting.py",
+      "to": "agent_core/agents/change_impact.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/reporting.py",
+      "to": "agent_core/agents/code_correction.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/reporting.py",
+      "to": "agent_core/agents/feature_build.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/reporting.py",
+      "to": "agent_core/agents/feature_planning.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/reporting.py",
+      "to": "agent_core/agents/incident_learning.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/reporting.py",
+      "to": "agent_core/agents/infra_audit.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/reporting.py",
+      "to": "agent_core/agents/infrastructure.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/reporting.py",
+      "to": "agent_core/agents/onboarding.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/reporting.py",
+      "to": "agent_core/agents/pr_review.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/reporting.py",
+      "to": "agent_core/agents/product_understanding.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/reporting.py",
+      "to": "agent_core/audit.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/reporting.py",
+      "to": "agent_core/baseline_deriver.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/reporting.py",
+      "to": "agent_core/cli",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/reporting.py",
+      "to": "agent_core/cli/_common.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/reporting.py",
+      "to": "agent_core/cli_config.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/reporting.py",
+      "to": "agent_core/connector_remediation.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/reporting.py",
+      "to": "agent_core/context/codebase_map.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/reporting.py",
+      "to": "agent_core/context/context_bus.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/reporting.py",
+      "to": "agent_core/git_context.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/reporting.py",
+      "to": "agent_core/git_redaction.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/reporting.py",
+      "to": "agent_core/hosted_client.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/reporting.py",
+      "to": "agent_core/infra_audit.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/reporting.py",
+      "to": "agent_core/integrations/github_pr.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/reporting.py",
+      "to": "agent_core/models/providers.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/reporting.py",
+      "to": "agent_core/models/tenant.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/reporting.py",
+      "to": "agent_monitoring",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/reporting.py",
+      "to": "agent_monitoring/instrumentation.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/reporting.py",
+      "to": "alembic.ini",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/reporting.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/reporting.py",
+      "to": "codeBaseKnowledgeGraph/src/ingestion/contractIngester.ts",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/reporting.py",
+      "to": "codeBaseKnowledgeGraph/src/ui/sessionSidebar.ts",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/reporting.py",
+      "to": "codebase-map.json",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/reporting.py",
+      "to": "config/config.example.json",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/reporting.py",
+      "to": "pyproject.toml",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/reporting.py",
+      "to": "tests/fixtures/observability/gcp/sample_query_result.json",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/review.py",
+      "to": "agent_core",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/review.py",
+      "to": "agent_core/agents/audit.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/review.py",
+      "to": "agent_core/agents/change_impact.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/review.py",
+      "to": "agent_core/agents/code_correction.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/review.py",
+      "to": "agent_core/agents/devops.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/review.py",
+      "to": "agent_core/agents/feature_build.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/review.py",
+      "to": "agent_core/agents/feature_planning.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/review.py",
+      "to": "agent_core/agents/incident_learning.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/review.py",
+      "to": "agent_core/agents/infra_audit.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/review.py",
+      "to": "agent_core/agents/infrastructure.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/review.py",
+      "to": "agent_core/agents/onboarding.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/review.py",
+      "to": "agent_core/agents/pr_review.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/review.py",
+      "to": "agent_core/agents/product_understanding.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/review.py",
+      "to": "agent_core/audit.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/review.py",
+      "to": "agent_core/cli",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/review.py",
+      "to": "agent_core/cli/_common.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/review.py",
+      "to": "agent_core/cli_config.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/review.py",
+      "to": "agent_core/connector_remediation.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/review.py",
+      "to": "agent_core/context/codebase_map.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/review.py",
+      "to": "agent_core/context/context_bus.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/review.py",
+      "to": "agent_core/git_context.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/review.py",
+      "to": "agent_core/git_redaction.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/review.py",
+      "to": "agent_core/infra_audit.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/review.py",
+      "to": "agent_core/integrations/github_pr.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/review.py",
+      "to": "agent_core/models/providers.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/review.py",
+      "to": "agent_core/models/tenant.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/review.py",
+      "to": "agent_monitoring",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/review.py",
+      "to": "agent_monitoring/instrumentation.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/review.py",
+      "to": "agent_monitoring/migrations/env.py",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/review.py",
+      "to": "alembic.ini",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/review.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/review.py",
+      "to": "config/config.example.json",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/review.py",
+      "to": "pyproject.toml",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/review.py",
+      "to": "tests/agent_core/test_code_correction_ticket_linkage.py",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/review.py",
+      "to": "tests/fixtures/observability/gcp/sample_query_result.json",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/webhook.py",
+      "to": "agent_core",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/webhook.py",
+      "to": "agent_core/agents/audit.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/webhook.py",
+      "to": "agent_core/agents/change_impact.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/webhook.py",
+      "to": "agent_core/agents/code_correction.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/webhook.py",
+      "to": "agent_core/agents/feature_build.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/webhook.py",
+      "to": "agent_core/agents/feature_planning.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/webhook.py",
+      "to": "agent_core/agents/incident_learning.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/webhook.py",
+      "to": "agent_core/agents/infra_audit.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/webhook.py",
+      "to": "agent_core/agents/infrastructure.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/webhook.py",
+      "to": "agent_core/agents/onboarding.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/webhook.py",
+      "to": "agent_core/agents/pr_review.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/webhook.py",
+      "to": "agent_core/agents/product_understanding.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/webhook.py",
+      "to": "agent_core/audit.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/webhook.py",
+      "to": "agent_core/cli",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/webhook.py",
+      "to": "agent_core/cli_config.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/webhook.py",
+      "to": "agent_core/connector_remediation.py",
+      "type": "calls"
+    },
+    {
+      "from": "agent_core/cli/webhook.py",
+      "to": "agent_core/context/codebase_map.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/webhook.py",
+      "to": "agent_core/context/context_bus.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/webhook.py",
+      "to": "agent_core/git_context.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/webhook.py",
+      "to": "agent_core/git_redaction.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/webhook.py",
+      "to": "agent_core/infra_audit.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/webhook.py",
+      "to": "agent_core/integrations/github_pr.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/webhook.py",
+      "to": "agent_core/models/providers.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/webhook.py",
+      "to": "agent_core/models/tenant.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/webhook.py",
+      "to": "agent_monitoring",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/webhook.py",
+      "to": "agent_monitoring/instrumentation.py",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/webhook.py",
+      "to": "alembic.ini",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/webhook.py",
+      "to": "cloud_deployment/webhook-bundle.json",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/webhook.py",
+      "to": "codeBaseKnowledgeGraph/src/bridge/restServer.ts",
+      "type": "imports"
+    },
+    {
+      "from": "agent_core/cli/webhook.py",
+      "to": "codebase-map.json",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/webhook.py",
+      "to": "config/config.example.json",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/webhook.py",
+      "to": "pyproject.toml",
+      "type": "usage"
+    },
+    {
+      "from": "agent_core/cli/webhook.py",
+      "to": "tests/fixtures/observability/gcp/sample_query_result.json",
       "type": "usage"
     },
     {
@@ -13613,7 +16536,7 @@
     },
     {
       "from": "tests/agent_core/test_auto_persona_decision.py",
-      "to": "agent_core/cli.py",
+      "to": "agent_core/cli/dossier.py",
       "type": "calls"
     },
     {
@@ -13753,7 +16676,7 @@
     },
     {
       "from": "tests/agent_core/test_baseline_deriver.py",
-      "to": "agent_core/cli.py",
+      "to": "agent_core/cli/reporting.py",
       "type": "calls"
     },
     {
@@ -13793,7 +16716,7 @@
     },
     {
       "from": "tests/agent_core/test_cli_context_and_apply_patch.py",
-      "to": "agent_core/cli.py",
+      "to": "agent_core/cli/native.py",
       "type": "calls"
     },
     {
@@ -13828,7 +16751,12 @@
     },
     {
       "from": "tests/agent_core/test_cli_instrumentation.py",
-      "to": "agent_core/cli.py",
+      "to": "agent_core/cli/correct.py",
+      "type": "calls"
+    },
+    {
+      "from": "tests/agent_core/test_cli_instrumentation.py",
+      "to": "agent_core/cli/impact.py",
       "type": "calls"
     },
     {
@@ -13908,7 +16836,7 @@
     },
     {
       "from": "tests/agent_core/test_cli_sync_docs.py",
-      "to": "agent_core/cli.py",
+      "to": "agent_core/cli/docs_ops.py",
       "type": "calls"
     },
     {
@@ -13938,7 +16866,12 @@
     },
     {
       "from": "tests/agent_core/test_cli_ticket_writeback.py",
-      "to": "agent_core/cli.py",
+      "to": "agent_core/cli/_common.py",
+      "type": "calls"
+    },
+    {
+      "from": "tests/agent_core/test_cli_ticket_writeback.py",
+      "to": "agent_core/cli/plan_build.py",
       "type": "calls"
     },
     {
@@ -14238,7 +17171,7 @@
     },
     {
       "from": "tests/agent_core/test_devops_agent.py",
-      "to": "agent_core/cli.py",
+      "to": "agent_core/cli/pipeline.py",
       "type": "calls"
     },
     {
@@ -14478,7 +17411,7 @@
     },
     {
       "from": "tests/agent_core/test_infra_propose.py",
-      "to": "agent_core/cli.py",
+      "to": "agent_core/cli/infra.py",
       "type": "calls"
     },
     {
@@ -14553,7 +17486,12 @@
     },
     {
       "from": "tests/agent_core/test_infrastructure_agent.py",
-      "to": "agent_core/cli.py",
+      "to": "agent_core/cli/infra.py",
+      "type": "calls"
+    },
+    {
+      "from": "tests/agent_core/test_infrastructure_agent.py",
+      "to": "agent_core/context/codebase_map_project.py",
       "type": "calls"
     },
     {
@@ -14733,8 +17671,13 @@
     },
     {
       "from": "tests/agent_core/test_onboard_materialize_sandboxed.py",
-      "to": "agent_core/cli.py",
-      "type": "calls"
+      "to": "agent_core/cli",
+      "type": "imports"
+    },
+    {
+      "from": "tests/agent_core/test_onboard_materialize_sandboxed.py",
+      "to": "agent_core/cli/onboard.py",
+      "type": "usage"
     },
     {
       "from": "tests/agent_core/test_onboard_materialize_sandboxed.py",
@@ -14763,7 +17706,7 @@
     },
     {
       "from": "tests/agent_core/test_onboard_repo_hosted_sandbox.py",
-      "to": "agent_core/cli.py",
+      "to": "agent_core/cli/onboard.py",
       "type": "calls"
     },
     {
@@ -14803,7 +17746,12 @@
     },
     {
       "from": "tests/agent_core/test_onboard_repo_local_reporting.py",
-      "to": "agent_core/cli.py",
+      "to": "agent_core/cli/_common.py",
+      "type": "calls"
+    },
+    {
+      "from": "tests/agent_core/test_onboard_repo_local_reporting.py",
+      "to": "agent_core/cli/onboard.py",
       "type": "calls"
     },
     {
@@ -14918,7 +17866,7 @@
     },
     {
       "from": "tests/agent_core/test_pipeline_author.py",
-      "to": "agent_core/cli.py",
+      "to": "agent_core/cli/pipeline.py",
       "type": "calls"
     },
     {
@@ -15098,7 +18046,7 @@
     },
     {
       "from": "tests/agent_core/test_sre_digest.py",
-      "to": "agent_core/cli.py",
+      "to": "agent_core/cli/pipeline.py",
       "type": "calls"
     },
     {
@@ -16103,7 +19051,7 @@
     },
     {
       "from": "tests/agent_monitoring/test_pr_review_gate.py",
-      "to": "agent_core/cli.py",
+      "to": "agent_core/cli/impact.py",
       "type": "calls"
     },
     {
@@ -16658,7 +19606,12 @@
     },
     {
       "from": "tests/cloud_deployment/test_github_webhook.py",
-      "to": "agent_core/cli.py",
+      "to": "agent_core/cli/jobs.py",
+      "type": "calls"
+    },
+    {
+      "from": "tests/cloud_deployment/test_github_webhook.py",
+      "to": "agent_core/cli/plan_build.py",
       "type": "calls"
     },
     {

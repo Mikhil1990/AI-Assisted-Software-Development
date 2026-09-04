@@ -1,7 +1,7 @@
 """The onboarding interview — LLM-run elicitation within the fixed ontology (unit D6,
 ADR 0071 §2). Mirrors `baseline_deriver.py`'s separation: this module is a thin,
 network-free helper (an `LLMClient` in, structured answers out); the hosted-reporting
-glue (`POST /api/profile/answers`, the fail-open spool) lives in `agent_core/cli.py`,
+glue (`POST /api/profile/answers`, the fail-open spool) lives in `agent_core/cli/onboard.py`,
 the same split `derive_and_report_baseline_section` uses for baseline sections.
 
 Two independent pieces:
@@ -119,7 +119,7 @@ def _all_field_keys(ontology: Ontology) -> set[str]:
 class OnboardingInterview:
     """Drives the LLM turn loop over the ontology's remaining required fields. Network-
     free — `report_answer` is the caller's persistence hook (direct DB call in tests, the
-    hosted ingest + spool in `agent_core.cli`)."""
+    hosted ingest + spool in `agent_core.cli.onboard`)."""
 
     def __init__(self, llm_client, ontology: Ontology):
         if llm_client is None:
