@@ -41,7 +41,7 @@ from agent_monitoring import api
 from .test_cloud_grants import _app, _h, _mint_pat
 
 _SRC = Path(api.__file__).parent / "frontend" / "src"
-_CONNECT = _SRC / "components" / "ConnectCloud.tsx"
+_CONNECT = sorted((_SRC / "components" / "ConnectCloud").glob("*.ts*"))
 _TYPES = _SRC / "types.ts"
 _API_TS = _SRC / "api.ts"
 
@@ -52,10 +52,23 @@ def settings_src() -> str:
 
     Unit R14 `tasks/01` extracted the connect flow out of `Settings.tsx` (which had grown
     past 2,100 lines with eight unrelated panels) into its own file, a behaviour-preserving
-    move verified with `tsc -b && npm run build` before any change. This whole file is the
-    panel now, so every assertion below scans it directly — no slicing needed.
+    move verified with `tsc -b && npm run build` before any change. That file was later
+    split again into `components/ConnectCloud/`, so the panel is now the *folder*: this
+    concatenates every module in it, which is the same text corpus the single file was, and
+    covers any module added to the panel later without anyone updating this fixture.
     """
-    return _CONNECT.read_text(encoding="utf-8")
+    assert _CONNECT, "ConnectCloud panel folder not found — every assertion below would vacuously pass"
+    return "\n".join(p.read_text(encoding="utf-8") for p in _CONNECT)
+
+
+@pytest.fixture(scope="module")
+def panel_modules() -> dict:
+    """The same sources keyed by module name, for the assertions that slice *between* two
+    components. Concatenation order is alphabetical and therefore arbitrary, so a slice like
+    "everything from OverPrivilegeBanner to EvidencePanel" is only meaningful inside the one
+    module that declares both ends."""
+    assert _CONNECT, "ConnectCloud panel folder not found"
+    return {p.name: p.read_text(encoding="utf-8") for p in _CONNECT}
 
 
 def test_disconnect_dialog_names_the_customer_side_revocation_per_cloud(settings_src):
@@ -104,7 +117,7 @@ def test_validate_report_renders_three_states_not_two(settings_src):
     assert "we did not ask " in settings_src  # the one sentence the middle state needs
 
 
-def test_over_privilege_warning_is_beside_the_badge_and_never_collapsible(settings_src):
+def test_over_privilege_warning_is_beside_the_badge_and_never_collapsible(panel_modules):
     """VD5(d) / Azure §6.6 / ADR 0081 §1 / spec `tasks/03` Criteria 6, 7.
 
     unit R14 `tasks/03` moved the over-privilege warning out of `ValidationReport` (which is
@@ -120,11 +133,10 @@ def test_over_privilege_warning_is_beside_the_badge_and_never_collapsible(settin
     - **burying it (Criterion 7):** it must be a plain block, never a `<details>` or inside
       one — the one grant where the read-and-propose guarantee is void.
     """
-    banner = settings_src[
-        settings_src.index("function OverPrivilegeBanner") : settings_src.index(
-            "function EvidencePanel"
-        )
-    ]
+    # `ValidationReport.tsx` declares the report and then the banner; the banner runs to the
+    # end of that module (ADR 0081 §1 keeps the two together on purpose).
+    validation_src = panel_modules["ValidationReport.tsx"]
+    banner = validation_src[validation_src.index("function OverPrivilegeBanner") :]
     # Both signals — the Azure structured field AND the connector-generic stored class.
     assert "grant.write_capable_roles" in banner
     assert 'grant.validation_failure_class === "over_privileged"' in banner
@@ -134,11 +146,7 @@ def test_over_privilege_warning_is_beside_the_badge_and_never_collapsible(settin
 
     # Rendered beside the badge: after the head, before the editor branch — and for a
     # member too (state, not a mutation).
-    card = settings_src[
-        settings_src.index("function CloudGrantCard") : settings_src.index(
-            "export function ConnectCloudSection"
-        )
-    ]
+    card = panel_modules["CloudGrantCard.tsx"]
     head = card.index('className="cloud-grant-head"')
     mount = card.index("<OverPrivilegeBanner")
     editor = card.index("{!canEdit ? (")
@@ -147,8 +155,8 @@ def test_over_privilege_warning_is_beside_the_badge_and_never_collapsible(settin
     # ValidationReport must NOT re-render the write-capable roles as its own banner — the
     # one place that judgement is rendered is the badge-adjacent banner. (It may still read
     # the field to decide whether to suppress a duplicate warnings block.)
-    report = settings_src[
-        settings_src.index("function ValidationReport") : settings_src.index(
+    report = validation_src[
+        validation_src.index("function ValidationReport") : validation_src.index(
             "function OverPrivilegeBanner"
         )
     ]
