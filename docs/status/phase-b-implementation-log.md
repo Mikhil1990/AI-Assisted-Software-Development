@@ -5508,3 +5508,41 @@ other routes with the capability and assert they refuse). The pre-flight answer 
 (`grant.preflight_can_create_identity`) is the routing input `tasks/02` reads — `no` / `unknown`
 routes to delegation. Then `tasks/03` (evidence panel, depends on R13's `is_evidence_of_least_privilege`).
 Baseline for `tasks/02`: `512 passed`.
+
+---
+
+## 2026-09-04 — connector-experience chain committed (`54f6ed5`); no code this entry
+
+**Stream:** `deployment`. Housekeeping session, not an implementation session. Opened as "implement
+phase-b/32 `tasks/01`" against a stale queue; found `tasks/01` **already built** in the working tree
+(the entry above) along with all of R13 and R15's Mode A output, none of it committed (K8 — prior
+sessions correctly waited). The user asked to verify, commit, and update the unit catalog.
+
+**Verified as one tree, real signal:**
+- `uv run pytest` → **`512 passed`** (92.87s).
+- `agent_monitoring/frontend`: `npx tsc -b` exit 0, `npm run build` exit 0.
+- `Settings.tsx` 1,252 lines / `components/ConnectCloud.tsx` 1,153 lines (matches the `tasks/01` entry).
+- `grep -rn "consent_url" agent_monitoring/frontend/src/` → nothing (Review Note 2).
+- `preflight_can_create_identity` present in `db_sqlite.py` + `db_postgres.py` (`_CLOUD_GRANT_COLUMNS`,
+  `upsert_org_cloud_grant`).
+- `uv run python scripts/spec_status_rollup.py --check` → *spec status consistent across 79 specs*.
+
+**Committed:** `54f6ed5` on `main` (N18 — no branch). One commit: R13 (`phase-b/31`) all three
+task files + R14 (`phase-b/32`) `tasks/01` + R15 (`phase-b/33`) Mode A specs/ADRs + R16 opening.
+The file sets of R13 and R14 `tasks/01` overlap in `api.py` / `db_*.py` / `types.ts` / `Settings.tsx`
+/ `map/*`, and interactive staging is unavailable here, so a clean per-unit split would have produced
+a broken intermediate commit — one commit was the honest representation of a tree verified together.
+
+**Unit-catalog reconciled** (`docs/roadmap/unit-catalog.md`, authored prose only — the generated
+`spec-status` block already showed R13 ✅ / R14 🟡): the R13 row removed from *What is left*; the R14
+row rewritten (not blocked, `tasks/01` done, `tasks/02`–`03` left, `Mode B ×2`); the *In flight*
+note, *open chains* narrative, the two `### R13` / `### R14` section headers, and the R14 prose body
+updated; the retired session prompts for R13 `tasks/01`–`03` and R14 `tasks/01` deleted (rebuild
+hazard) and the "rest of the chain" heading now starts at R14 `tasks/02`.
+
+**No doc-section reconcile owed beyond the catalog** — the `tasks/01` and R13 entries already
+reconciled `onboarding.md`, `map/01`–`05`, `specs/README`, `architecture/09`, `deployment.md`.
+Memory `project-r13-r14-r15-connector-experience` + `MEMORY.md` updated to record the commit.
+
+**Where the next session starts:** unchanged — **R14 `tasks/02`**, the signed delegation link.
+Baseline `512 passed`.
