@@ -384,7 +384,7 @@ history and need no entry here.** Specs are never renumbered.
 | AWS reads only ever hit one region; a customer outside `us-east-1` gets silently-empty reads | **R16** ✅ built 2026-09-04 (region list on the grant, per-`(scope, region)` validation, read fan-out, panel multi-select) |
 | A customer who cannot create an IAM role has no path through the connect flow | **R14** ✅ built 2026-09-04 (delegation link + pre-flight routing) |
 | A connected customer has no in-product proof of what the grant *cannot* read | **R14** ✅ built 2026-09-04 (evidence panel, `tasks/03`) |
-| A cloud provider changing an API or an error string is noticed only by a support conversation | **R15** |
+| A cloud provider changing an API or an error string is noticed only by a support conversation | **R15** ✅ built 2026-09-04 |
 | The reactive arc has no live production input — Incident Learning reads only local `incidents/*.md` | **A6** (the substrate) is built; the inbound route **A2** stays customer-driven |
 | Agents can't reason about an org's live cloud beyond what R6–R10 cover | (R6–R10 built; extension is customer-driven) |
 | Reading a customer's cloud requires them to mint and hand over a static credential — unsellable into a secured enterprise | **R12** (Mode A closed 2026-09-02; five task files, nothing built) |
