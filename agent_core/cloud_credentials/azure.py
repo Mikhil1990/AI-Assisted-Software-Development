@@ -252,9 +252,9 @@ def render_azure_grant_template(
     if not app_client_id:
         raise CloudCredentialError(
             "This deployment has no Azure grant application configured "
-            f"({AZURE_GRANT_APP_CLIENT_ID_ENV} is unset), so the admin-consent URL a "
-            "customer would open cannot be rendered. The Azure leg needs the multi-tenant "
-            "app registration and the managed identity described in ADR 0080 §2."
+            f"({AZURE_GRANT_APP_CLIENT_ID_ENV} is unset), so the connect artifact cannot be "
+            "rendered. The Azure leg needs the multi-tenant app registration and the "
+            "managed identity described in ADR 0080 §2."
         )
     scopes = [s for s in _as_list(feature_scopes) if s]
     subscription = (subscription_id or "").strip() or AZURE_SUBSCRIPTION_PLACEHOLDER
