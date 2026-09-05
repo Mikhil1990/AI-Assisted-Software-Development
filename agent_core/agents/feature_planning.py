@@ -144,7 +144,9 @@ class FeaturePlanningAgent(BaseAgent):
         feature request usually has no modified files yet, so fall back to the whole
         product-rules.md rather than showing the planner an empty rules section."""
         repo_root = Path(context.metadata.get("repo_root", ".")).resolve()
-        rules_file = repo_root / "constitution" / "product" / "product-rules.md"
+        from agent_core.agents.onboarding import resolve_repo_profile_dir
+
+        rules_file = resolve_repo_profile_dir(repo_root) / "AGENTS.md"
         if rules_file.is_file():
             try:
                 return rules_file.read_text(encoding="utf-8")

@@ -18,6 +18,10 @@ API key required. `change-impact` already runs it automatically as part of its
 incident correlation (e.g. to sanity-check which incidents would fire, or the
 change-impact skill isn't applicable).
 
+**Repo profile:** if `.sdlc-agent*/AGENTS.md` exists at the repo root, read it first — it
+is the authoritative execution contract for this repository (build/test commands, local
+conventions) and, where it conflicts with anything else in this tree, this file wins.
+
 ## Postmortem format
 
 Each `incidents/*.md` file needs YAML frontmatter followed by a markdown body:

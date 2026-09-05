@@ -325,6 +325,20 @@ def _apply_and_propose_patch_locked(
         test_output = (out or "") + (("\n" + err) if err else "")
 
         if not tests_passed:
+            # Unit D9 (tasks/06, ADR 0098 §2/§3): this is one of the runs the profile's
+            # staleness check rides — no scheduler, just a classification of the exit
+            # code and first stderr line this call already produced. A test that ran and
+            # failed is never a staleness signal (VD20); only `uninvokable` sets the
+            # field below, and nothing here rewrites the profile.
+            from agent_core.repo_profile_deriver import classify_invocation
+
+            first_stderr_line = (err or "").splitlines()[0] if err else ""
+            profile_command_uninvokable = ""
+            if classify_invocation(code, first_stderr_line) == "uninvokable":
+                profile_command_uninvokable = (
+                    f"`{' '.join(test_command)}` could not be invoked "
+                    f"(exit {code}): {first_stderr_line}"
+                )
             return CodeCorrectionResult(
                 status="tests_failed",
                 branch=branch,
@@ -334,6 +348,7 @@ def _apply_and_propose_patch_locked(
                 tests_passed=False,
                 test_output=test_output[-4000:],
                 detail="Tests failed on the proposed patch; PR not opened.",
+                profile_command_uninvokable=profile_command_uninvokable,
             )
 
         commit_message = commit_message or f"code-correction: safeguard for {incident_titles}"

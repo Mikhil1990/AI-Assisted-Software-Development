@@ -175,6 +175,7 @@ class FeatureBuildAgent(BaseAgent):
             test_output=result.test_output,
             pr_url=result.pr_url,
             detail=result.detail,
+            profile_command_uninvokable=result.profile_command_uninvokable,
         )
 
     def _generate_patch(self, context: ContextBus) -> Tuple[str, str]:

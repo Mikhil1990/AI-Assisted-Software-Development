@@ -14,6 +14,8 @@ earlier version of this skill that shelled out to `agent-cli correct`, which spa
 *second*, separate `claude` CLI subprocess for both the patch-generation LLM call and
 the correction pipeline — reasoning with none of this conversation's context.
 
+**Repo profile:** if `.sdlc-agent*/AGENTS.md` exists at the repo root, read it first — it is the authoritative execution contract for this repository (build/test commands, local conventions) and, where it conflicts with anything else in this tree, this file wins.
+
 ## Prerequisites
 
 - The target repo must be onboarded: `codebase-map.json` and
@@ -139,6 +141,12 @@ Report the outcome plainly: whether a PR was opened (give the URL), or why not (
 didn't apply, tests failed — show the tail of `test_output`, or no incident was matched).
 Never claim a fix was "applied" or "merged" — this agent only proposes; a human approves
 and merges the PR itself.
+
+If the result carries a non-empty `profile_command_uninvokable` (unit D9, ADR 0098 §2/§3),
+say so distinctly from an ordinary test failure: the test command itself could not run,
+which means the repo profile is stale, not that the tests failed. Point at editing the
+repo profile in the web app — never edit `.sdlc-agent*/AGENTS.md` directly, it is
+overwritten on the next run.
 
 The native path now records a run in `/runs` (Step 5). It still does **not** open a
 trackable `code_correction_pr` approval item — only `agent-cli correct` (the subprocess

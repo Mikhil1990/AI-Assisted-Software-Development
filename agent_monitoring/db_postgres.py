@@ -1361,15 +1361,43 @@ def update_repo_connection_onboarding_state(conn, org_id: str, connection_id: st
     return changed
 
 
-def set_repo_connection_product_rules_override(conn, org_id: str, connection_id: str, content: Optional[str]) -> bool:
+def set_repo_connection_repo_profile(
+    conn, org_id: str, connection_id: str, content: Optional[str], version: Optional[str] = None
+) -> bool:
+    """The repo profile body on a connection (unit D9, ADR 0096 §1 — the connection's prior
+    "product rules override" column renamed and retargeted). `version` is the content hash
+    of `content`, populated from `tasks/04` onward; a `None` here leaves the stored version
+    untouched."""
     with conn.cursor() as cur:
-        cur.execute(
-            "UPDATE repo_connections SET product_rules_override = %s WHERE id = %s AND org_id = %s",
-            (content, connection_id, org_id),
-        )
+        if version is None:
+            cur.execute(
+                "UPDATE repo_connections SET repo_profile = %s WHERE id = %s AND org_id = %s",
+                (content, connection_id, org_id),
+            )
+        else:
+            cur.execute(
+                "UPDATE repo_connections SET repo_profile = %s, repo_profile_version = %s "
+                "WHERE id = %s AND org_id = %s",
+                (content, version, connection_id, org_id),
+            )
         changed = cur.rowcount > 0
     conn.commit()
     return changed
+
+
+def get_repo_connection_repo_profile(conn, org_id: str, connection_id: str) -> Optional[dict]:
+    """`{"repo_profile": <body|None>, "repo_profile_version": <hash|None>}` for a
+    connection, or `None` if the connection does not exist (unit D9, ADR 0096 §1)."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT repo_profile, repo_profile_version FROM repo_connections "
+            "WHERE id = %s AND org_id = %s",
+            (connection_id, org_id),
+        )
+        row = cur.fetchone()
+    if row is None:
+        return None
+    return {"repo_profile": row[0], "repo_profile_version": row[1]}
 
 
 def find_repo_connections_by_remote_url(conn, remote_urls: List[str]) -> List[dict]:

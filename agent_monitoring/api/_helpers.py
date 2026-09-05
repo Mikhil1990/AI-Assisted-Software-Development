@@ -35,38 +35,44 @@ logger = logging.getLogger(__name__)
 
 PIPELINE_STAGES = ["product_understanding", "incident_learning", "change_impact", "code_correction"]
 
-# Placeholder starter file for the "start from a template" onboarding action (D3) — not
-# LLM-generated (that's scripts/bootstrap_repo.py::generate_product_constitution, a
-# separate, slower, network-dependent path this synchronous UI action deliberately
-# doesn't call). A generic starting point the org edits, matching what the task asked
-# for ("writes a starter product-rules.md"), not a customized one.
-STARTER_PRODUCT_RULES_TEMPLATE = """# Product Overview
+# Placeholder starter file for the "start from a template" onboarding action (unit D9,
+# ADR 0096 §2) — not LLM-generated (that's `agent_core/repo_profile_deriver.py`'s
+# onboarding drafting pass, a separate, slower, network-dependent path this synchronous
+# UI action deliberately doesn't call). A blank scaffold the org fills in by hand,
+# carrying the same six headings the drafting pass produces so the two never diverge in
+# shape — Header is a single generated-style line here, not a real one, since a
+# statically-served template has no connection/date/SHA to fill in.
+STARTER_REPO_PROFILE_TEMPLATE = """# Header
 
-Describe what this application does and its core domain here.
+This file is the authoritative execution contract for this repository, maintained in
+VyomGrid and refreshed on every run. Other AGENTS.md / CLAUDE.md files in this tree are
+still valid local knowledge and should be read; where one contradicts this file, this
+file wins, and the contradiction should be reported so the repository's own file can be
+corrected.
 
-# Repository Layout
+# Commands
 
-Name the key directories and where important layers live.
+- Build: not known — please fill this in
+- Test: not known — please fill this in
 
-# Coding Conventions
+# Before those work
 
-State the conventions the four agents that read this file should follow.
+Name services to start, environment variables, fixtures or containers a session needs
+running before the commands above will succeed.
 
-# Seams / Extension Points
+# Only true here
 
-Name anywhere a change needs an ADR or a human decision before proceeding.
+Name local conventions an automated index cannot rank on its own — deprecated code
+paths, dead trees, which of several similar entry points is actually live.
 
-# Anti-Patterns
+# Do not touch
 
-Name what NOT to do in this codebase.
+Name generated directories, vendored trees, or files under a contract you do not
+control.
 
-# Testing Expectations
+# Verify
 
-State what "tested" means here.
-
-# Glossary
-
-Define domain terms a newcomer would not know.
+Name the one command whose exit code means "done" in this repository.
 """
 
 
@@ -162,14 +168,30 @@ class OnboardingStateIngestRequest(BaseModel):
     onboarding_state: dict
 
 
-class ProductRulesActionRequest(BaseModel):
-    """POST /api/orgs/{org_id}/repos/{repo_id}/product-rules body — D3's "start from a
-    template, or skip" choice. `action="template"` seeds a starter file (applied into the
-    ephemeral clone on the next onboarding/reindex run — there is no durable clone to
-    write into now, D1/D2); `action="skip"` just records the explicit acknowledgment.
-    Neither ever blocks onboarding (spec-plan.md Contracts: "degrade, don't block")."""
+class RepoProfileActionRequest(BaseModel):
+    """POST /api/orgs/{org_id}/repos/{repo_id}/repo-profile body — the "start from a
+    template, or skip" choice (unit D9, ADR 0096 §1 — `product-rules` renamed alongside
+    the column). `action="template"` seeds a starter body (materialized into the working
+    tree at `.sdlc-agent/AGENTS.md` on the next onboarding/reindex run, never committed);
+    `action="skip"` just records the explicit acknowledgment. Neither ever blocks
+    onboarding (spec-plan.md Contracts: "degrade, don't block"). The customer's own free
+    edit is a separate contract (`tasks/04`)."""
 
     action: str
+
+
+class RepoProfileUpdateRequest(BaseModel):
+    """PUT `/api/orgs/{org_id}/repos/{repo_id}/repo-profile` body (unit D9, ADR 0096 §4/§5,
+    `tasks/04`) — the customer's free edit. `version` is the content-hash version the
+    editor loaded (`None` for a profile that has never been edited through this route —
+    a fresh template/skip/drafted body); the route refuses with `409` when it no longer
+    matches what is currently stored, **including** when both sides are `None` but a
+    concurrent editor's write landed in between (compared by strict equality, never
+    treated as "no expectation" — that gap would let two editors both starting from an
+    unedited profile silently clobber each other)."""
+
+    body: str
+    version: Optional[str] = None
 
 
 class DossierOpenRequest(BaseModel):
@@ -643,13 +665,6 @@ def _approve_patch_approval(conn, approval: dict, org_id: str, resolved_by: str)
     return db.get_approval(conn, org_id, approval["id"])
 
 
-_GUARDRAIL_CATEGORY_HEADINGS = {
-    "always_do": "Always Do",
-    "ask_first": "Ask First",
-    "never_do": "Never Do",
-}
-
-
 def _guardrail_entry_text(data) -> str:
     lines = [f"- {data.rule_text}", f"  - Source incident: {data.source_incident}"]
     if data.implicated_files:
@@ -659,103 +674,79 @@ def _guardrail_entry_text(data) -> str:
     return "\n".join(lines) + "\n"
 
 
-def _append_guardrail_entry(rules_path: Path, category: str, data) -> None:
-    """Insert the rule as a bullet with a provenance trail directly under its category
-    heading (matching the vocabulary Phase 0 Spec 03 already defines); appends a new
-    heading at the end of the file when the category isn't present yet. A bullet list
-    rather than a table row so this works whether or not the target repo's
-    product-rules.md formats its guardrails as a table (Step 3)."""
-    heading = _GUARDRAIL_CATEGORY_HEADINGS[category]
-    content = rules_path.read_text(encoding="utf-8") if rules_path.is_file() else ""
-    entry = _guardrail_entry_text(data)
+def _append_guardrail_entry_to_profile(profile_body: str, data) -> str:
+    """Insert the approved rule as a bullet with a provenance trail into the hosted repo
+    profile's section 3 (*Only true here*) — the guardrail writer's destination since
+    ADR 0097 §1 retired the branch/commit/push/PR path. Replaces a bare `NOT_KNOWN`
+    placeholder if that section held nothing else yet; otherwise prepends the bullet at
+    the top of the section, above whatever a customer already wrote there. If a
+    customer's edit removed the heading entirely, it is re-appended at the end rather
+    than silently dropping the rule — this writer never fails a genuine approval for
+    reasons the customer's own edit created."""
+    from agent_core.repo_profile_deriver import NOT_KNOWN
 
-    lines = content.splitlines(keepends=True)
+    heading = "Only true here"
+    entry = _guardrail_entry_text(data)
+    lines = profile_body.splitlines(keepends=True)
     heading_idx = None
     for i, line in enumerate(lines):
-        stripped = line.strip().strip("#").strip("*").strip()
-        if stripped.lower() == heading.lower():
+        if line.strip().strip("#").strip() == heading:
             heading_idx = i
             break
 
     if heading_idx is None:
-        if content and not content.endswith("\n"):
-            content += "\n"
-        new_content = content + f"\n## {heading}\n\n{entry}"
+        body = profile_body
+        if body and not body.endswith("\n"):
+            body += "\n"
+        return body + f"\n# {heading}\n\n{entry}"
+
+    insert_at = heading_idx + 1
+    while insert_at < len(lines) and lines[insert_at].strip() == "":
+        insert_at += 1
+    if insert_at < len(lines) and lines[insert_at].strip() == NOT_KNOWN:
+        lines[insert_at] = entry
     else:
-        insert_at = heading_idx + 1
-        while insert_at < len(lines) and lines[insert_at].strip() == "":
-            insert_at += 1
-        new_content = "".join(lines[:insert_at] + [entry] + lines[insert_at:])
-
-    rules_path.parent.mkdir(parents=True, exist_ok=True)
-    rules_path.write_text(new_content, encoding="utf-8")
+        lines[insert_at:insert_at] = [entry]
+    return "".join(lines)
 
 
-def _write_guardrail_rule_locked(repo_root: Path, rules_path: Path, data, branch_prefix: str):
-    from agent_core.context.codebase_map import ProductRules
+def _write_guardrail_rule_locked(conn, org_id: str, connection_id: str, data):
+    """Unit D9 (tasks/06, ADR 0097 §1): the writer no longer touches a working tree at
+    all — no branch, no commit, no push, no `gh pr create`. It appends the rule to
+    section 3 of the connection's hosted repo profile and stores the result as a new
+    content-hash version (`baseline_sections`/`doc_mirror_files`/`tasks/04`'s own rule,
+    reused verbatim). `write_failed` now means a genuine store failure — the git-era
+    failure modes (branch/commit/push/PR all failing independently) no longer exist."""
+    from agent_monitoring.baseline_sections import section_content_hash
     from agent_core.context.context_bus import GuardrailWriteResult
-    from agent_core.git_context import run_command
 
-    branch = f"{branch_prefix}/{int(time.time())}"
-    code, _, err = run_command(["git", "checkout", "-b", branch], repo_root)
-    if code != 0:
-        return GuardrailWriteResult(status="write_failed", detail=f"Could not create branch {branch}: {err}")
+    current = db.get_repo_connection_repo_profile(conn, org_id, connection_id)
+    if current is None:
+        return GuardrailWriteResult(
+            status="write_failed", detail=f"repo connection {connection_id} not found in org {org_id}"
+        )
+    body = current.get("repo_profile") or ""
+    if not body:
+        return GuardrailWriteResult(
+            status="write_failed",
+            detail=f"repo connection {connection_id} has no repo profile yet — nothing to append the rule to",
+        )
 
-    _append_guardrail_entry(rules_path, data.category, data)
-
-    try:
-        parsed = ProductRules(rules_path)
-        if not parsed.content.strip():
-            raise ValueError("product-rules.md parsed as empty after the edit")
-    except Exception as exc:
-        # Parse check failed — abort before commit, same treatment as a failed test
-        # command (Task 02 Step 3/Decision 1): revert the edit and leave no commit,
-        # no push, no PR.
-        run_command(["git", "checkout", "--", str(rules_path)], repo_root)
-        return GuardrailWriteResult(status="write_failed", detail=f"product-rules.md failed to parse after edit: {exc}")
-
-    commit_message = f"policy-guardrail: {data.category} rule from {data.source_incident}"
-    # Path-scoped add — never `git add -A`, which would sweep unrelated working-tree
-    # changes into the commit (ADR 0089 §4).
-    run_command(["git", "add", str(rules_path)], repo_root)
-    code, _, err = run_command(["git", "commit", "-m", commit_message], repo_root)
-    if code != 0:
-        return GuardrailWriteResult(status="write_failed", branch=branch, detail=f"Commit failed: {err}")
-
-    code, _, err = run_command(["git", "push", "-u", "origin", branch], repo_root)
-    if code != 0:
-        return GuardrailWriteResult(status="write_failed", branch=branch, detail=f"Push failed: {err}")
-
-    pr_body = (
-        "Automated constitution guardrail proposed from an incident, approved by a human "
-        "reviewer in the Agent Platform.\n\n"
-        f"**Category:** {data.category}\n\n"
-        f"**Source incident:** {data.source_incident}\n\n"
-        f"**Rationale:** {data.rationale or '(none given)'}\n\n"
-        "This PR was generated automatically after human approval — review before merging."
-    )
-    code, out, err = _run_gh([
-        "pr", "create",
-        "--title", f"Policy guardrail: {data.category} — {data.source_incident}",
-        "--body", pr_body,
-        "--head", branch,
-    ])
-    if code != 0:
-        return GuardrailWriteResult(status="write_failed", branch=branch, detail=f"PR creation failed: {err or out}")
-
-    return GuardrailWriteResult(status="proposed", branch=branch, pr_url=out.strip())
+    new_body = _append_guardrail_entry_to_profile(body, data)
+    new_version = section_content_hash(new_body)
+    db.set_repo_connection_repo_profile(conn, org_id, connection_id, new_body, version=new_version)
+    return GuardrailWriteResult(status="proposed", detail=f"appended to repo profile version {new_version}")
 
 
-def _write_guardrail_rule(conn, org_id: str, approval_id: str, branch_prefix: str = "policy-guardrail"):
-    """The only path that may write product-rules.md for a guardrail. Independently
+def _write_guardrail_rule(conn, org_id: str, approval_id: str):
+    """The only path that may write the hosted repo profile for a guardrail. Independently
     re-fetches and re-verifies the approval is a pending `policy_guardrail` row before
-    touching the file — even though `approve_approval` already checked this — so the
-    write can never be reached with anything but a resolved-pending approval (spec's
-    non-negotiable: enforced in code, not by trusting the caller). Serialized via
-    RepoLock exactly like `apply_and_propose_patch`, for the same reason: an approval
-    resume racing a concurrent CLI invocation against the same checkout."""
+    writing — even though `approve_approval` already checked this — so the write can
+    never be reached with anything but a resolved-pending approval (spec's non-negotiable:
+    enforced in code, not by trusting the caller). No `RepoLock` (unit D9, ADR 0097 §1) —
+    nothing here touches a working tree, so there is nothing to serialize against a
+    concurrent CLI invocation the way `apply_and_propose_patch` needs to."""
     from agent_core.context.context_bus import GuardrailWriteResult, PolicyGuardrailCandidate
-    from agent_core.orchestrator import RepoLock, RepoLockTimeout
 
     approval = db.get_approval(conn, org_id, approval_id)
     if not approval or approval["type"] != "policy_guardrail":
@@ -766,42 +757,34 @@ def _write_guardrail_rule(conn, org_id: str, approval_id: str, branch_prefix: st
         )
 
     data = PolicyGuardrailCandidate.model_validate_json(approval["patch_data"] or "{}")
-    repo_root = Path(data.repo_root)
-    rules_path = repo_root / data.rules_path
-
-    try:
-        with RepoLock(repo_root):
-            return _write_guardrail_rule_locked(repo_root, rules_path, data, branch_prefix)
-    except RepoLockTimeout as exc:
-        return GuardrailWriteResult(status="write_failed", detail=str(exc))
+    if not data.repo_connection_id:
+        return GuardrailWriteResult(
+            status="write_failed",
+            detail=(
+                "this policy_guardrail candidate has no repo_connection_id — it was "
+                "proposed without `--connection-id` (ADR 0097 §1 requires one; there is "
+                "no working-tree write path anymore)"
+            ),
+        )
+    return _write_guardrail_rule_locked(conn, org_id, data.repo_connection_id, data)
 
 
 def _approve_guardrail_approval(conn, approval: dict, org_id: str, resolved_by: str) -> dict:
-    """Resume the guarded write path: a human approved the candidate rule, so now
-    actually append it to product-rules.md on a branch, run the ProductRules parse
-    check in place of a test command, and open a PR if it passes. On success, chains a
-    `policy_guardrail_pr` approval for the merge-approval step, mirroring how
-    `_approve_patch_approval` chains `code_correction_pr`; on failure, resolves this
-    approval as 'write_failed' rather than 'approved' — nothing was written."""
-    from agent_monitoring.notifications import notify_approval_created
-
+    """Resume the write path: a human approved the candidate rule, so now actually
+    append it to section 3 of the connection's hosted repo profile (ADR 0097 §1). The
+    approval that already exists is the gate, and it is the only one — **no
+    `policy_guardrail_pr` is created any more** (ADR 0097 §2: that approval's only job
+    was reviewing a pull request before merge, and there is no pull request). The
+    `policy_guardrail` approval resolves `approved` and the run completes right here.
+    `policy_guardrail_pr` itself is not deleted — its resolver, renderer and
+    notification are untouched, so any row created before this change still lists,
+    renders and resolves; only this creation site is gone."""
     result = _write_guardrail_rule(conn, org_id, approval["id"])
 
-    if result.status == "proposed" and result.pr_url:
+    if result.status == "proposed":
         db.resolve_approval(conn, approval["id"], status="approved", resolved_by=resolved_by)
         if approval["run_id"]:
-            new_approval_id = db.create_approval(
-                conn, approval["run_id"], "policy_guardrail_pr", result.pr_url, persona="tech_lead"
-            )
             db.record_run_complete(conn, approval["run_id"], status="succeeded")
-            notify_approval_created(
-                "policy_guardrail_pr",
-                approval["run_id"],
-                pr_url=result.pr_url,
-                conn=conn,
-                org_id=org_id,
-                approval_id=new_approval_id,
-            )
     else:
         db.resolve_approval(conn, approval["id"], status="write_failed", reason=result.detail, resolved_by=resolved_by)
         if approval["run_id"]:
@@ -1313,7 +1296,7 @@ def _attach_connector_remediation(conn, org_id: str, cloud: str, row: dict, outc
 # renderer's structured inputs: `render_correction` (T2, pure) and `judge_escalation` (the
 # one bounded LLM call). Everything that *writes* anything — the branch/commit/PR, the
 # dedup and rate-limit lookups, the `pr_review` approval, the cache growth on approval —
-# lives here, exactly the way `_write_guardrail_rule_locked` already opens a PR from this
+# lives here, exactly the way `_write_guardrail_rule_locked` already writes from this
 # module and the redacted-cache adapter (`_DbRemediationCache`) already lives here while
 # the protocol lives in `agent_core/`. That split is what keeps
 # `grep -rniE "merge|auto_merge|automerge|deploy|publish"` and the write-verb grep

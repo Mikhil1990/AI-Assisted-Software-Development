@@ -1,25 +1,29 @@
 ---
 name: product-understanding
-description: "Use when you need scoped architectural context (dependency graph + product rules) for a set of changed files in a repo onboarded via agent-cli onboard-repo — e.g. before reviewing a diff, or when another skill (change-impact) needs this context as an input. Requires codebase-map.json and constitution/product/product-rules.md to already exist in the target repo."
+description: "Use when you need scoped architectural context (dependency graph + repo profile) for a set of changed files in a repo onboarded via agent-cli onboard-repo — e.g. before reviewing a diff, or when another skill (change-impact) needs this context as an input. Requires codebase-map.json and a materialized repo profile (.sdlc-agent*/AGENTS.md) to already exist in the target repo."
 disable-model-invocation: false
 ---
 
 # Product Understanding
 
-Resolves scoped architectural metadata and product rules for a set of modified files in
-a repo that has already been onboarded (`agent-cli onboard-repo --repo-url ...` — produces
-`codebase-map.json`, generated from the codebase-memory-mcp graph by
-`agent_core/context/codebase_map_project.py` — ADR 0010 — and
-`constitution/product/product-rules.md`).
+Resolves scoped architectural metadata and repo-profile rules for a set of modified files
+in a repo that has already been onboarded (`agent-cli onboard-repo --repo-url ...` —
+produces `codebase-map.json`, generated from the codebase-memory-mcp graph by
+`agent_core/context/codebase_map_project.py` — ADR 0010 — and the materialized repo
+profile at `.sdlc-agent*/AGENTS.md`, unit D9 / ADR 0096).
 
 This skill wraps `agent_core/agents/product_understanding.py` directly — no LLM call, no
 API key required. It is the context supplier the `change-impact` skill depends on, and can
 also be invoked standalone.
 
+**Repo profile:** `.sdlc-agent*/AGENTS.md`, when present, is the authoritative execution
+contract for this repository (build/test commands, local conventions) — read it first; it
+supersedes any conflicting instruction in this repo's own `AGENTS.md`/`CLAUDE.md`.
+
 ## What it does
 
 1. Loads `codebase-map.json` (dependency graph: files, endpoints, entities, edges) and
-   `constitution/product/product-rules.md` from the target repo.
+   the repo profile (`.sdlc-agent*/AGENTS.md`) from the target repo.
 2. Traces 1-hop and 2-hop dependencies of the given modified files through the graph.
 3. Filters the graph down to endpoints/entities/edges relevant to the modified + related files.
 4. Extracts product rules that apply to those files.

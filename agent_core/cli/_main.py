@@ -36,7 +36,7 @@ def main() -> int:
 
     review_parser = subparsers.add_parser("review", help="Offline PR review from a GitHub PR link")
     review_parser.add_argument("--pr-url", required=True, help="GitHub PR URL, e.g. https://github.com/org/repo/pull/42")
-    review_parser.add_argument("--repo-path", help="Local clone path (for codebase-map.json and product-rules.md)")
+    review_parser.add_argument("--repo-path", help="Local clone path (for codebase-map.json and the repo profile)")
     review_parser.add_argument("--output", default="pr-review-report.md", help="Output report file path")
     review_parser.add_argument("--dry-run", action="store_true", help="Fetch PR and build context only; no LLM call")
     review_parser.add_argument(
@@ -94,7 +94,7 @@ def main() -> int:
     onboard_materialize_worker_parser.add_argument("--home-override", required=True)
     onboard_materialize_worker_parser.add_argument("--progress-file", required=True)
     onboard_materialize_worker_parser.add_argument("--result-file", required=True)
-    onboard_materialize_worker_parser.add_argument("--product-rules-file")
+    onboard_materialize_worker_parser.add_argument("--repo-profile-file")
     onboard_materialize_worker_parser.add_argument(
         "--credential-username", help="Never a secret — the literal git username (e.g. x-access-token)"
     )
@@ -626,8 +626,18 @@ def main() -> int:
     propose_guardrail_parser.add_argument("--rationale", help="Why this rule follows from the incident")
     propose_guardrail_parser.add_argument(
         "--rules-path",
-        default="constitution/product/product-rules.md",
-        help="Path (relative to --repo-path) of the rules file to append to on approval",
+        default="",
+        help="Unused since ADR 0097 §1 (the writer no longer touches the working tree); "
+        "kept for compatibility with older invocations",
+    )
+    propose_guardrail_parser.add_argument(
+        "--org-id", help="Org this candidate's run is scoped to (unit D9, ADR 0097 §1) — omit for local/standalone use"
+    )
+    propose_guardrail_parser.add_argument(
+        "--connection-id",
+        help="repo_connection this incident came from — required for the approval to be "
+        "writable (ADR 0097 §1 appends to that connection's hosted repo profile); omit "
+        "only for standalone/local use where the approval will resolve write_failed",
     )
     propose_guardrail_parser.set_defaults(func=cmd_propose_guardrail)
 

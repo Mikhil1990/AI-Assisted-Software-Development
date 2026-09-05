@@ -16,6 +16,8 @@ as an opaque string; doing the reasoning here means it can draw on this session'
 context and you can be as good the underlying reasoning model actually is here, not
 whatever the one-shot subprocess call produced.
 
+**Repo profile:** if `.sdlc-agent*/AGENTS.md` exists at the repo root, read it first — it is the authoritative execution contract for this repository (build/test commands, local conventions) and, where it conflicts with anything else in this tree, this file wins.
+
 ## Prerequisites
 
 - The target repo must be onboarded: `codebase-map.json` and

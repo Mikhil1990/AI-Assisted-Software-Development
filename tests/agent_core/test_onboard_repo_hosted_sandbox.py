@@ -62,7 +62,7 @@ def test_hosted_connection_onboards_via_sandbox_and_persists_every_step_done(tmp
         lambda conn, org, cid: {
             "id": cid, "org_id": org, "provider": "generic",
             "remote_url": str(source), "execution_mode": "hosted",
-            "product_rules_override": None,
+            "repo_profile": None,
         },
     )
     monkeypatch.setattr(
@@ -92,7 +92,7 @@ def test_hosted_connection_onboards_via_sandbox_and_persists_every_step_done(tmp
     steps = final["steps"]
     assert steps["repo_reachable"]["status"] == "done"
     assert steps["map_built"]["status"] == "done"
-    assert steps["product_rules"]["status"] == "done"
+    assert steps["repo_profile"]["status"] == "done"
     assert steps["docs_bridge"]["status"] == "done"
     assert steps["derive_baseline"]["status"] == "done"
     # derivation ran on the already-materialised map, after the sandboxed span (unit X3
@@ -122,7 +122,7 @@ def test_hosted_connection_derive_baseline_still_hard_fails_without_llm_credenti
         lambda conn, org, cid: {
             "id": cid, "org_id": org, "provider": "generic",
             "remote_url": str(source), "execution_mode": "hosted",
-            "product_rules_override": None,
+            "repo_profile": None,
         },
     )
     monkeypatch.setattr(

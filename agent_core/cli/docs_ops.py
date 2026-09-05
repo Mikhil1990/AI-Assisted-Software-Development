@@ -61,6 +61,7 @@ def cmd_propose_guardrail(args: argparse.Namespace) -> int:
     deterministic (phase-3/01), and the RCA narrative that produced this rule is not a
     separate report artifact (phase-3/05 Task 01 Step 3 correction, 2026-08-24)."""
     repo_root = Path(args.repo_path).resolve()
+    org_id = getattr(args, "org_id", None)
     candidate = PolicyGuardrailCandidate(
         category=args.category,
         rule_text=args.rule_text,
@@ -69,10 +70,11 @@ def cmd_propose_guardrail(args: argparse.Namespace) -> int:
         rationale=args.rationale or "",
         repo_root=str(repo_root),
         rules_path=args.rules_path,
+        repo_connection_id=getattr(args, "connection_id", None) or "",
     )
 
     run_record = start_run_record(
-        tenant_id="local",
+        tenant_id=org_id or "local",
         repo=repo_root.name,
         pr_number=0,
         action="propose-guardrail",

@@ -132,12 +132,12 @@ connector tables.
   membership. Tracked as [phase-d/04](../constitution/specs/phase-d/04-workspace-shell-and-navigation/spec-plan.md)
   D4 ("org switcher, or one org per login context?"), still open.
 - Docs↔Code Bridge Index (Phase C) — deliberately not built until a concrete failure case justifies it.
-- `agent_monitoring/api.py::_write_guardrail_rule_locked` still runs `git checkout -b` against the
-  live working tree (and does not switch back), the same shape that caused the 2026-09-04 T3
-  escalation incident. Its `git add` was narrowed to path-scoped as part of
-  [ADR 0089](../decisions/0089-the-t3-escalation-git-gh-side-effects-are-an-injectable-publisher-off-by-default.md),
-  but the tree-switch is untouched — no test reaches this path today. Move it to a detached
-  `git worktree` (as the T3 publisher now does) when it is next edited.
+- ~~`agent_monitoring/api.py::_write_guardrail_rule_locked` still runs `git checkout -b` against the
+  live working tree...~~ **Closed 2026-09-06** (unit D9, `phase-d/18` `tasks/06`,
+  [ADR 0097](../decisions/0097-the-policy-guardrail-writer-stops-writing-git-and-policy-guardrail-pr-is-retired.md))
+  by removing the path rather than hardening it: the guardrail writer no longer touches a working
+  tree at all — no branch, no commit, no push, no `gh pr create` — it appends the approved rule to
+  the hosted repo profile instead.
 - "Proven itself" threshold for the wedge is left undefined — every long-term-phase item is gated on
   "once the wedge has real users" with no concrete N.
 

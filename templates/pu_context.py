@@ -1,8 +1,28 @@
 import json
 import os
-import re
 from pathlib import Path
 from typing import Any, Dict, List, Set
+
+# Unit D9 (tasks/06, ADR 0097 §3): mirrors `agent_core/agents/onboarding.py`'s
+# `resolve_repo_profile_dir` / `SDLC_AGENT_SENTINEL` — this file is a standalone
+# GitHub Action template with no `agent_core` import (it ships in the Action image,
+# imported nowhere in-tree), so the collision-ladder lookup is duplicated here rather
+# than shared. Keep the two in sync if the ladder rule ever changes.
+_SDLC_AGENT_DIR = ".sdlc-agent"
+_SDLC_AGENT_SENTINEL = ".sdlc-agent-runtime"
+
+
+def resolve_repo_profile_dir(tree_root: Path) -> Path:
+    primary = tree_root / _SDLC_AGENT_DIR
+    if not primary.exists() or (primary / _SDLC_AGENT_SENTINEL).is_file():
+        return primary
+    n = 0
+    while True:
+        suffix = "-vyomgrid" if n == 0 else f"-vyomgrid-{n + 1}"
+        candidate = tree_root / f"{_SDLC_AGENT_DIR}{suffix}"
+        if not candidate.exists() or (candidate / _SDLC_AGENT_SENTINEL).is_file():
+            return candidate
+        n += 1
 
 
 def load_codebase_map(map_path: Path) -> Dict[str, Any]:
@@ -16,6 +36,8 @@ def load_codebase_map(map_path: Path) -> Dict[str, Any]:
 
 
 def load_product_rules(rules_path: Path) -> str:
+    """Reads the repo profile at `rules_path` (unit D9, ADR 0097 §3 — retargeted from
+    the old per-repo rules starter this used to read)."""
     if not rules_path.is_file():
         return ""
     try:
@@ -55,62 +77,20 @@ def trace_dependencies(
 
 
 def extract_rules_for_files(product_rules: str, files: List[str]) -> List[str]:
-    """Extract relevant rule lines or sections from product-rules.md matching file keywords."""
+    """Every line of the repo profile (unit D9, ADR 0097 §3) — against an ~80-line,
+    five-section document in which every line is relevant, keyword extraction is worse
+    than useless: it can only drop lines a real session needed. `files` is kept for
+    call-site compatibility and intentionally unused. No length cap, no
+    Guardrails-section fallback — both were silent data loss against a document this
+    short."""
     if not product_rules:
         return []
-
-    lines = product_rules.splitlines()
-    relevant_rules = []
-    
-    # Simple keyword extraction from file names
-    keywords = set()
-    for f in files:
-        name = Path(f).stem.lower()
-        # Split by common delimiters
-        for part in re.split(r"[._\-]", name):
-            if len(part) > 3:
-                keywords.add(part)
-
-    # Extract sections or lines containing keywords
-    current_section = []
-    section_title = ""
-    in_section = False
-
-    for line in lines:
-        if line.startswith("#"):
-            if current_section and any(kw in "".join(current_section).lower() or kw in section_title.lower() for kw in keywords):
-                relevant_rules.extend(current_section)
-            current_section = [line]
-            section_title = line
-            in_section = True
-        elif in_section:
-            current_section.append(line)
-        else:
-            if any(kw in line.lower() for kw in keywords):
-                relevant_rules.append(line)
-
-    if current_section and any(kw in "".join(current_section).lower() or kw in section_title.lower() for kw in keywords):
-        relevant_rules.extend(current_section)
-
-    # If no specific rules matched, return the Guardrails section as fallback
-    if not relevant_rules:
-        guardrails_section = []
-        capture = False
-        for line in lines:
-            if "guardrail" in line.lower() and line.startswith("#"):
-                capture = True
-            elif line.startswith("#") and capture:
-                break
-            if capture:
-                guardrails_section.append(line)
-        return guardrails_section
-
-    return relevant_rules[:100]  # Limit size
+    return product_rules.splitlines()
 
 
 def get_pu_context(repo_root: Path, modified_files: List[str]) -> Dict[str, Any]:
     map_path = repo_root / "codebase-map.json"
-    rules_path = repo_root / "constitution" / "product" / "product-rules.md"
+    rules_path = resolve_repo_profile_dir(repo_root) / "AGENTS.md"
 
     codebase_map = load_codebase_map(map_path)
     product_rules = load_product_rules(rules_path)

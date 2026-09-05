@@ -114,11 +114,11 @@ def cmd_onboard_materialize_worker(args: argparse.Namespace) -> int:
             credential = (args.credential_username, secret)
             secret_for_redaction = (secret,)
 
-    product_rules_override = None
-    if args.product_rules_file:
-        rules_path = Path(args.product_rules_file)
-        if rules_path.is_file():
-            product_rules_override = rules_path.read_text(encoding="utf-8")
+    repo_profile = None
+    if args.repo_profile_file:
+        profile_path = Path(args.repo_profile_file)
+        if profile_path.is_file():
+            repo_profile = profile_path.read_text(encoding="utf-8")
 
     try:
         materialized = onboarder.materialize(
@@ -126,7 +126,7 @@ def cmd_onboard_materialize_worker(args: argparse.Namespace) -> int:
             home_override=Path(args.home_override),
             scan_root=args.scan_root,
             repo_url=args.repo_url,
-            product_rules_override=product_rules_override,
+            repo_profile=repo_profile,
             on_progress=on_progress,
             credential=credential,
         )
@@ -142,6 +142,7 @@ def cmd_onboard_materialize_worker(args: argparse.Namespace) -> int:
             "status": "succeeded",
             "map_detail": materialized["map_detail"],
             "docs_detail": materialized["docs_detail"],
+            "repo_profile_dir": materialized.get("repo_profile_dir"),
         }),
         encoding="utf-8",
     )
@@ -151,7 +152,7 @@ def cmd_onboard_materialize_worker(args: argparse.Namespace) -> int:
 def _run_materialize_sandboxed(
     repo_url: str,
     scan_root: str,
-    product_rules_override: Optional[str],
+    repo_profile: Optional[str],
     credential: Optional[Tuple[str, str]],
     on_progress,
 ) -> dict:
@@ -184,10 +185,10 @@ def _run_materialize_sandboxed(
         "--result-file", str(result_file),
     ]
     extra_env = {"GIT_TERMINAL_PROMPT": "0"}
-    if product_rules_override:
-        rules_file = work_dir / "product-rules-override.md"
-        rules_file.write_text(product_rules_override, encoding="utf-8")
-        cmd += ["--product-rules-file", str(rules_file)]
+    if repo_profile:
+        profile_file = work_dir / "repo-profile.md"
+        profile_file.write_text(repo_profile, encoding="utf-8")
+        cmd += ["--repo-profile-file", str(profile_file)]
     if credential is not None:
         username, secret = credential
         extra_env["AGENT_PLATFORM_ONBOARD_GIT_SECRET"] = secret
@@ -244,6 +245,7 @@ def _run_materialize_sandboxed(
         "map_data": map_data,
         "map_detail": result["map_detail"],
         "docs_detail": result["docs_detail"],
+        "repo_profile_dir": result.get("repo_profile_dir"),
         "work_dir": work_dir,
     }
 
@@ -313,19 +315,19 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
         overall["steps"][step] = {"status": status, **detail}
         persist()
 
-    product_rules_override = None
+    repo_profile = None
     connection = None
     credential = None
     missing_credential_hint = None
     use_sandbox = False
     # Only the hosted worker (DB access, no PAT env) resolves a stored credential / the
-    # product-rules override from the DB. The customer runtime has the checkout in hand and
+    # repo profile from the DB. The customer runtime has the checkout in hand and
     # uses ambient git credentials (ADR 0070 §4).
     if org_id and connection_id and not report_over_http:
         conn = monitoring_db.get_connection()
         try:
             connection = monitoring_db.get_repo_connection(conn, org_id, connection_id)
-            product_rules_override = connection.get("product_rules_override") if connection else None
+            repo_profile = connection.get("repo_profile") if connection else None
             # unit X3 / ADR 0070 §1-§3: the hosted clone resolves a per-provider credential
             # (GitHub App token, or a SecretResolver PAT) and injects it via GIT_ASKPASS.
             if connection and connection.get("execution_mode") != "local":
@@ -383,11 +385,40 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
                     clone_dir, codebase_map, org_id, product_profile_id
                 )
 
+    # Unit D9 (tasks/03, ADR 0096 §3): draft the repo profile once, guarded here on the
+    # stored profile being empty — this single guard is what ADR 0096 §5's free-editing
+    # guarantee depends on, since `RepoOnboarder` calls the callback unconditionally
+    # whenever one is given. DB-direct hosted-worker path only, matching the existing
+    # `repo_profile`-fetch gate above (`not report_over_http`) — the customer-runtime
+    # path already skips reading/writing the profile at all today.
+    draft_repo_profile = None
+    if org_id and connection_id and not report_over_http and not repo_profile and product_profile_id:
+        def draft_repo_profile(clone_dir: Path, codebase_map: dict) -> dict:
+            return _draft_and_store_repo_profile(
+                clone_dir, codebase_map, org_id, connection_id, connection, product_profile_id
+            )
+
+    # Unit D9 (tasks/05/06, ADR 0096 §7 / ADR 0098 §4/§5): the contradiction check and
+    # the growth check, both "at mirror time" against the connection's *current* stored
+    # repo profile — DB-direct hosted-worker path only, matching every other DB-reading
+    # step above. `prior_onboarding_state` is captured **before** `overall` overwrites
+    # it, so the de-dup check below can compare against the last run's recorded
+    # `repo_profile_version` rather than always firing.
+    check_repo_profile = None
+    if org_id and connection_id and not report_over_http:
+        try:
+            prior_onboarding_state = json.loads((connection or {}).get("onboarding_state") or "{}")
+        except (TypeError, ValueError):
+            prior_onboarding_state = {}
+
+        def check_repo_profile(clone_dir: Path, codebase_map: dict, notify) -> None:
+            _check_repo_profile_quality(clone_dir, org_id, connection_id, prior_onboarding_state, notify)
+
     work_dir = None
     try:
         if use_sandbox:
             materialized = _run_materialize_sandboxed(
-                repo_url, args.scan_root, product_rules_override, credential, on_progress
+                repo_url, args.scan_root, repo_profile, credential, on_progress
             )
             work_dir = materialized["work_dir"]
             result = onboarder._finish(
@@ -396,17 +427,21 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
                 derive_baseline=derive_baseline,
                 report_docs_mirror=report_docs_mirror,
                 run_interview=run_interview,
+                draft_repo_profile=draft_repo_profile,
+                check_repo_profile=check_repo_profile,
             )
         else:
             result = onboarder.run(
                 repo_url=repo_url,
                 repo_path=repo_path,
                 scan_root=args.scan_root,
-                product_rules_override=product_rules_override,
+                repo_profile=repo_profile,
                 on_progress=on_progress,
                 derive_baseline=derive_baseline,
                 report_docs_mirror=report_docs_mirror,
                 run_interview=run_interview,
+                draft_repo_profile=draft_repo_profile,
+                check_repo_profile=check_repo_profile,
                 credential=credential,
             )
     except Exception as exc:
@@ -719,8 +754,12 @@ def _derive_onboarding_baseline_sections(
         )
     llm_client = build_llm_client(config)
 
+    from agent_core.agents.onboarding import resolve_repo_profile_dir
+
+    # Unit D9 (tasks/06, ADR 0097 §3): retargeted from the old per-repo rules starter —
+    # by this point in `_finish`, materialize has already written the repo profile.
     product_rules_text = _read_first_file(
-        clone_dir, ["constitution/product/product-rules.md"]
+        clone_dir, [str((resolve_repo_profile_dir(clone_dir) / "AGENTS.md").relative_to(clone_dir))]
     )
     readme_text = _read_first_file(
         clone_dir, ["README.md", "README.rst", "README.txt", "README", "readme.md"]
@@ -763,3 +802,128 @@ def _derive_onboarding_baseline_sections(
         else:
             sections[section] = f"v{outcome.get('version')}"
     return {"sections": sections}
+
+
+def _draft_and_store_repo_profile(
+    clone_dir: Path,
+    codebase_map: dict,
+    org_id: str,
+    connection_id: str,
+    connection: Optional[dict],
+    product_profile_id: str,
+) -> dict:
+    """Onboarding's repo-profile drafting step (unit D9, `tasks/03`, ADR 0096 §3) — the
+    `run_and_report_onboarding_interview` sibling, but **best-effort**: no LLM
+    credentials configured, or no product-profile answers yet, skips this step rather
+    than failing the onboard (`RepoOnboarder._finish` treats it the same way, matching
+    the interview and doc-mirror steps). The caller only wires this in when the
+    connection's stored `repo_profile` is already known to be empty (Step 7's "drafted
+    once" guard); this function does not re-check that.
+
+    Seeds section 1 from the `repositories` ontology answer (ADR 0095 §2/§3, matched by
+    this connection's `remote_url`, falling back to the product-level `build_command`/
+    `test_command` answer), subtracts against the just-discovered doc mirror, and stores
+    the result via `set_repo_connection_repo_profile` — it does **not** touch the
+    working tree (materialization is the existing path, next run onward)."""
+    from agent_core.agents.onboarding import discover_doc_mirror_files
+    from agent_core.repo_profile_deriver import draft_repo_profile, resolve_seeded_commands
+
+    config = load_config(clone_dir, agent="repo_profile_deriver")
+    if not config_has_credentials(config):
+        return {"skipped": True, "reason": "no LLM credentials configured"}
+    llm_client = build_llm_client(config)
+
+    conn = monitoring_db.get_connection()
+    try:
+        answers = {a["field_key"]: json.loads(a["value_json"]) for a in monitoring_db.get_profile_answers(
+            conn, org_id, product_profile_id
+        )}
+    finally:
+        conn.close()
+
+    repositories_answer = answers.get("repositories")
+    product_level = {
+        "build_command": answers.get("build_command"),
+        "test_command": answers.get("test_command"),
+    }
+    repo_url = (connection or {}).get("remote_url")
+    seeded_commands = resolve_seeded_commands(repositories_answer, product_level, repo_url)
+
+    mirror_files, mirror_stats = discover_doc_mirror_files(clone_dir)
+
+    document = draft_repo_profile(
+        llm_client,
+        seeded_commands=seeded_commands,
+        codebase_map=codebase_map,
+        mirror_files=mirror_files,
+    )
+
+    conn = monitoring_db.get_connection()
+    try:
+        monitoring_db.set_repo_connection_repo_profile(conn, org_id, connection_id, document)
+    finally:
+        conn.close()
+
+    return {
+        "skipped": False,
+        "seeded_commands": seeded_commands,
+        "mirror_files_considered": mirror_stats.get("files", 0),
+        "lines": len(document.splitlines()),
+    }
+
+
+def _check_repo_profile_quality(
+    clone_dir: Path,
+    org_id: str,
+    connection_id: str,
+    prior_onboarding_state: dict,
+    notify,
+) -> None:
+    """Unit D9, `tasks/05`/`tasks/06` (ADR 0096 §7, ADR 0098 §4/§5) — the contradiction
+    check and the growth check, run together at mirror time against the connection's
+    *current* stored repo profile (which may be a customer edit, not the original
+    draft). Both are notes on the run (`notify`), never an `approvals` row, and both are
+    de-duplicated on `repo_profile_version`: a note already recorded in
+    `prior_onboarding_state` for the connection's current version is not repeated."""
+    from agent_core.agents.onboarding import discover_doc_mirror_files
+    from agent_core.repo_profile_deriver import (
+        check_profile_growth,
+        extract_profile_commands,
+        find_command_contradictions,
+    )
+
+    conn = monitoring_db.get_connection()
+    try:
+        data = monitoring_db.get_repo_connection_repo_profile(conn, org_id, connection_id)
+    finally:
+        conn.close()
+    body = data.get("repo_profile") or ""
+    version = data.get("repo_profile_version")
+    if not body:
+        return
+
+    prior_steps = (prior_onboarding_state or {}).get("steps") or {}
+
+    growth = check_profile_growth(body)
+    prior_growth_version = (prior_steps.get("repo_profile_growth") or {}).get("repo_profile_version")
+    if growth and prior_growth_version != version:
+        notify("repo_profile_growth", "warning", {**growth, "repo_profile_version": version})
+
+    mirror_files, _mirror_stats = discover_doc_mirror_files(clone_dir)
+    mirror_text = "\n".join(
+        f.get("text", "")
+        for f in mirror_files
+        if Path(f.get("path", "")).name.lower().startswith(("agents", "claude"))
+    )
+    if not mirror_text:
+        return
+    contradictions = find_command_contradictions(extract_profile_commands(body), mirror_text)
+    prior_contradiction_version = (
+        prior_steps.get("repo_profile_contradiction") or {}
+    ).get("repo_profile_version")
+    if contradictions and prior_contradiction_version != version:
+        notify(
+            "repo_profile_contradiction",
+            "warning",
+            {"contradictions": contradictions, "repo_profile_version": version},
+        )

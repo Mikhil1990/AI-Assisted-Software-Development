@@ -180,7 +180,15 @@ class ProductUnderstandingAgent(BaseAgent):
         # 1. Resolve paths
         repo_root = Path(context.metadata.get("repo_root", ".")).resolve()
         map_file = self.map_path or (repo_root / "codebase-map.json")
-        rules_file = self.rules_path or (repo_root / "constitution" / "product" / "product-rules.md")
+        if self.rules_path is not None:
+            rules_file = self.rules_path
+        else:
+            # Unit D9 (tasks/06, ADR 0097 §3): the retargeted destination — the
+            # collision-resolved repo profile. The old per-repo rules starter this used
+            # to point at is no longer written by onboarding at all (ADR 0096 §1).
+            from agent_core.agents.onboarding import resolve_repo_profile_dir
+
+            rules_file = resolve_repo_profile_dir(repo_root) / "AGENTS.md"
         docs_dir = self.docs_dir or (repo_root / "constitution" / "docs")
         digests_dir = self.digests_dir or (repo_root / docs_bridge.SESSION_DIGESTS_ROOT)
 

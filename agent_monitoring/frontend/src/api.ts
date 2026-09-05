@@ -28,6 +28,7 @@ import type {
   Org,
   OrgMember,
   RepoConnection,
+  RepoProfile,
   Run,
   RunContextResponse,
   RuntimeConfig,
@@ -55,9 +56,16 @@ function readCookie(name: string): string | null {
 
 export class ApiError extends Error {
   status: number;
-  constructor(status: number, message: string) {
+  // The parsed `detail` payload when it was a JSON object rather than a plain string
+  // (unit D9, `tasks/04`) — the repo-profile `PUT`'s `409` hands back `{error, body,
+  // version}` so the editor can show the caller's current state instead of a bare
+  // message. `undefined` for every ordinary string-`detail` error, so no existing
+  // catcher needs to change.
+  data?: unknown;
+  constructor(status: number, message: string, data?: unknown) {
     super(message);
     this.status = status;
+    this.data = data;
   }
 }
 
@@ -109,14 +117,15 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 async function handleResponse<T>(res: Response): Promise<T> {
   if (!res.ok) {
-    let detail = res.statusText;
+    let detail: unknown = res.statusText;
     try {
       const body = await res.json();
       detail = body.detail ?? detail;
     } catch {
       // response body wasn't JSON — keep statusText
     }
-    throw new ApiError(res.status, detail);
+    const message = typeof detail === "string" ? detail : JSON.stringify(detail);
+    throw new ApiError(res.status, message, typeof detail === "object" && detail !== null ? detail : undefined);
   }
   if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
@@ -484,15 +493,31 @@ export function reindexRepo(orgId: string, repoId: string): Promise<{ job_id: st
   return request(`/orgs/${orgId}/repos/${repoId}/reindex`, { method: "POST" });
 }
 
-export function productRulesAction(
+export function repoProfileAction(
   orgId: string,
   repoId: string,
   action: "template" | "skip"
 ): Promise<{ repo_id: string; action: string }> {
-  return request(`/orgs/${orgId}/repos/${repoId}/product-rules`, {
+  return request(`/orgs/${orgId}/repos/${repoId}/repo-profile`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ action }),
+  });
+}
+
+// Unit D9, ADR 0096 §4/§5, `tasks/04` — the customer's free edit, no approval gate. A
+// `PUT` whose `version` no longer matches what's stored throws `ApiError` with
+// `status === 409` and `data` carrying `{error, body, version}` — the caller re-shows
+// the current body rather than merging or overwriting.
+export function getRepoProfile(orgId: string, repoId: string): Promise<RepoProfile> {
+  return request(`/orgs/${orgId}/repos/${repoId}/repo-profile`);
+}
+
+export function putRepoProfile(orgId: string, repoId: string, body: string, version: string | null): Promise<RepoProfile> {
+  return request(`/orgs/${orgId}/repos/${repoId}/repo-profile`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ body, version }),
   });
 }
 

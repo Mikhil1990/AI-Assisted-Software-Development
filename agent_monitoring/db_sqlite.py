@@ -1386,15 +1386,45 @@ def update_repo_connection_onboarding_state(
     return cur.rowcount > 0
 
 
-def set_repo_connection_product_rules_override(
-    conn: sqlite3.Connection, org_id: str, connection_id: str, content: Optional[str]
+def set_repo_connection_repo_profile(
+    conn: sqlite3.Connection,
+    org_id: str,
+    connection_id: str,
+    content: Optional[str],
+    version: Optional[str] = None,
 ) -> bool:
-    cur = conn.execute(
-        "UPDATE repo_connections SET product_rules_override = ? WHERE id = ? AND org_id = ?",
-        (content, connection_id, org_id),
-    )
+    """The repo profile body on a connection (unit D9, ADR 0096 §1 — the connection's prior
+    "product rules override" column renamed and retargeted). `version` is the content hash
+    of `content`, populated from `tasks/04` onward; a `None` here leaves the stored version
+    untouched."""
+    if version is None:
+        cur = conn.execute(
+            "UPDATE repo_connections SET repo_profile = ? WHERE id = ? AND org_id = ?",
+            (content, connection_id, org_id),
+        )
+    else:
+        cur = conn.execute(
+            "UPDATE repo_connections SET repo_profile = ?, repo_profile_version = ? "
+            "WHERE id = ? AND org_id = ?",
+            (content, version, connection_id, org_id),
+        )
     conn.commit()
     return cur.rowcount > 0
+
+
+def get_repo_connection_repo_profile(
+    conn: sqlite3.Connection, org_id: str, connection_id: str
+) -> Optional[dict]:
+    """`{"repo_profile": <body|None>, "repo_profile_version": <hash|None>}` for a
+    connection, or `None` if the connection does not exist (unit D9, ADR 0096 §1)."""
+    row = conn.execute(
+        "SELECT repo_profile, repo_profile_version FROM repo_connections "
+        "WHERE id = ? AND org_id = ?",
+        (connection_id, org_id),
+    ).fetchone()
+    if row is None:
+        return None
+    return {"repo_profile": row[0], "repo_profile_version": row[1]}
 
 
 def find_repo_connections_by_remote_url(conn: sqlite3.Connection, remote_urls: List[str]) -> List[dict]:

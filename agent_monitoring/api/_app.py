@@ -1881,7 +1881,7 @@ def create_app(
                 "status": state.get("status", "not_started"),
                 "steps": state.get("steps", {}),
                 "error": state.get("error"),
-                "has_product_rules_override": bool(repo.get("product_rules_override")),
+                "has_repo_profile": bool(repo.get("repo_profile")),
                 "last_push_seen_at": last_push_seen_at,
                 "last_reindexed_at": last_reindexed_at,
                 "stale": stale,
@@ -1936,9 +1936,9 @@ def create_app(
         finally:
             conn.close()
 
-    @app.post("/api/orgs/{org_id}/repos/{repo_id}/product-rules")
-    def api_repo_product_rules_action(
-        org_id: str, repo_id: str, body: ProductRulesActionRequest, identity: Identity = Depends(require_csrf_header)
+    @app.post("/api/orgs/{org_id}/repos/{repo_id}/repo-profile")
+    def api_repo_repo_profile_action(
+        org_id: str, repo_id: str, body: RepoProfileActionRequest, identity: Identity = Depends(require_csrf_header)
     ):
         if body.action not in ("template", "skip"):
             raise HTTPException(status_code=422, detail="action must be 'template' or 'skip'")
@@ -1947,9 +1947,73 @@ def create_app(
             _require_org_membership(conn, identity, org_id)
             if not db.get_repo_connection(conn, org_id, repo_id):
                 raise HTTPException(status_code=404, detail="Repo connection not found")
-            content = STARTER_PRODUCT_RULES_TEMPLATE if body.action == "template" else None
-            db.set_repo_connection_product_rules_override(conn, org_id, repo_id, content)
+            content = STARTER_REPO_PROFILE_TEMPLATE if body.action == "template" else None
+            db.set_repo_connection_repo_profile(conn, org_id, repo_id, content)
             return {"repo_id": repo_id, "action": body.action}
+        finally:
+            conn.close()
+
+    @app.get("/api/orgs/{org_id}/repos/{repo_id}/repo-profile")
+    def api_get_repo_profile(org_id: str, repo_id: str, identity: Identity = Depends(get_identity)):
+        """The repo profile's current body + content-hash version (unit D9, ADR 0096 §4,
+        `tasks/04`) — read by the Settings editor and by a customer runtime that has no
+        DB access. Org membership only, same as every other repo-scoped route; there is
+        no `updated_at` here (spec's Migration: none for this task — no column exists to
+        carry one, and ADR 0096 §4 explicitly wants no staleness/timestamp state beyond
+        the content hash)."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_membership(conn, identity, org_id)
+            data = db.get_repo_connection_repo_profile(conn, org_id, repo_id)
+            if data is None:
+                raise HTTPException(status_code=404, detail="Repo connection not found")
+            return {"body": data["repo_profile"] or "", "version": data["repo_profile_version"]}
+        finally:
+            conn.close()
+
+    @app.put("/api/orgs/{org_id}/repos/{repo_id}/repo-profile")
+    def api_put_repo_profile(
+        org_id: str, repo_id: str, body: RepoProfileUpdateRequest, identity: Identity = Depends(require_csrf_header)
+    ):
+        """The customer's free edit (unit D9, ADR 0096 §5, `tasks/04`). **Org membership
+        only, deliberately not admin-gated** — ADR 0045 gates *configuration* mutation,
+        and the whole point of ADR 0096 §5 is that a wrong build/test command is a
+        thirty-second fix by whoever on the team hit it; requiring an admin would turn
+        that fix into a queue item and defeat the reason free editing exists at all. Do
+        not "tighten" this to `_require_org_admin` by reflex — it would be a deliberate
+        reversal of a Verified Decision, not a hardening.
+
+        **No `approvals` row, no `notify_*` call, ever** (VD9) — every other write
+        surface in this codebase is gated, but gating this one directly contradicts the
+        decision that makes free editing valuable (a drafted document only becomes a
+        human-written one once nothing stands between an edit and it landing).
+
+        Optimistic concurrency only: `body.version` must equal what is currently stored
+        (strict equality, `None` included) or the request is refused with `409` and the
+        current body/version handed back — never merged, never silently overwritten.
+        Identical text re-submitted is a no-op: the content hash (ADR 0047 §2's rule,
+        reused verbatim via `baseline_sections.section_content_hash`) doesn't move, so
+        neither does the stored version."""
+        from agent_monitoring.baseline_sections import section_content_hash
+
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_org_membership(conn, identity, org_id)
+            current = db.get_repo_connection_repo_profile(conn, org_id, repo_id)
+            if current is None:
+                raise HTTPException(status_code=404, detail="Repo connection not found")
+            current_body = current["repo_profile"] or ""
+            current_version = current["repo_profile_version"]
+            if body.version != current_version:
+                raise HTTPException(
+                    status_code=409,
+                    detail={"error": "repo profile version is stale", "body": current_body, "version": current_version},
+                )
+            new_version = section_content_hash(body.body)
+            if new_version == current_version:
+                return {"body": current_body, "version": current_version}
+            db.set_repo_connection_repo_profile(conn, org_id, repo_id, body.body, version=new_version)
+            return {"body": body.body, "version": new_version}
         finally:
             conn.close()
 

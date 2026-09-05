@@ -54,12 +54,12 @@ snapshots and the SPA's run-detail view.
 
 | Model | Values |
 |---|---|
-| `CodeCorrectionResult.status` | `skipped_no_incident` · `no_patch_proposed` · `dry_run` · `pending_patch_approval` · `apply_failed` · `tests_failed` · `proposed` |
-| `FeatureBuildResult.status` | `no_patch_proposed` · `dry_run` · `apply_failed` · `tests_failed` · `proposed` |
+| `CodeCorrectionResult.status` | `skipped_no_incident` · `no_patch_proposed` · `dry_run` · `pending_patch_approval` · `apply_failed` · `tests_failed` · `proposed` — plus `profile_command_uninvokable: str` (unit D9 `tasks/06`, ADR 0098 §2/§3), set only on `tests_failed` when `classify_invocation` returned `uninvokable`; empty otherwise, never for an ordinary test failure |
+| `FeatureBuildResult.status` | `no_patch_proposed` · `dry_run` · `apply_failed` · `tests_failed` · `proposed` — carries `profile_command_uninvokable` too (same field, `apply_and_propose_patch` is shared) |
 | `FeaturePlanResult.status` | `needs_clarification` · `planned` |
-| `GuardrailWriteResult.status` (phase-3/05 task 02) | `write_failed` · `proposed` — mirrors `CodeCorrectionResult`'s branch/pr_url/detail shape, with `ProductRules(rules_path)` parsing the edited file substituted for the test-command step |
+| `GuardrailWriteResult.status` (phase-3/05 task 02; write path retargeted unit D9 `tasks/06`, ADR 0097 §1) | `write_failed` · `proposed` — **no longer** carries a `branch`/`pr_url` for this path (those fields are left in the model, vestigial, since `code_correction_pr` still populates the same shape); `write_failed` now means a genuine repo-profile store failure or a missing `repo_connection_id` on the candidate, never a branch/commit/push/PR failure (none of those steps exist any more) |
 | `runs.status` | `running` · `succeeded` · `failed` · `rejected` |
-| `approvals.status` | `pending` · `approved` · `rejected` · `apply_failed` · `enqueue_failed` (phase-2/04 task 02 — `_approve_feature_spec_build_approval`'s failure status when `enqueue_job` raises; distinct from `apply_failed`, which is `code_correction_patch`'s own failure status) · `write_failed` (phase-3/05 task 02 — `_approve_guardrail_approval`'s failure status when the guarded write path doesn't produce a PR; the approval is never resolved `approved` when nothing was written) |
+| `approvals.status` | `pending` · `approved` · `rejected` · `apply_failed` · `enqueue_failed` (phase-2/04 task 02 — `_approve_feature_spec_build_approval`'s failure status when `enqueue_job` raises; distinct from `apply_failed`, which is `code_correction_patch`'s own failure status) · `write_failed` (phase-3/05 task 02, retargeted unit D9 `tasks/06` — `_approve_guardrail_approval`'s failure status when the guarded write path doesn't produce a new repo-profile version; the approval is never resolved `approved` when nothing was written). **`policy_guardrail_pr` gets no new rows since `tasks/06`** (ADR 0097 §2) — the type is unchanged and still resolves/renders/notifies for any row created before this change |
 | `jobs.status` | `queued` · `running` · `paused` · `cancel_requested` · `timed_out` · `succeeded` · `failed` · `cancelled` |
 | `db.list_activity`'s `unified_status` (phase-d/05 task 01) | `queued` · `running` · `waiting_on_human` · `paused` · `succeeded` · `failed` · `cancelled` · `rejected` — collapses `jobs.status`/`runs.status` above into one vocabulary for `GET /api/activity`; `cancel_requested`/`timed_out` fold into `running`/`failed` respectively (a caller never needs the job-side transient distinction), and `waiting_on_human` is derived (a `running` run with an unresolved `approvals` row), not stored anywhere |
 
@@ -902,7 +902,10 @@ reported). `db.upsert_doc_mirror_file` / `replace_doc_mirror_files` / `get_doc_m
 `get_doc_mirror_file` (both backends, `org_id` a required positional). `db.delete_repo_connection`
 **cascades** to this table (ADR 0075 Decision 4 — a condition of the custody promise; it does *not*
 retroactively fix `baseline_sections`' own missing cascade). Discovery is `agent_core/agents/onboarding.py::discover_doc_mirror_files`
-— walks `docs_bridge.DEFAULT_DOC_ROOTS` (minus `EXCLUDED_DOC_DIRS`) + top-level README*/CONTRIBUTING*/CHANGELOG*,
+— walks `docs_bridge.DEFAULT_DOC_ROOTS` (minus `EXCLUDED_DOC_DIRS`) + top-level README*/CONTRIBUTING*/CHANGELOG*/AGENTS*/CLAUDE*
+(the last two added unit D9, ADR 0096 §3, spec phase-d/18 `tasks/02`; the repo-profile folder itself,
+`.sdlc-agent*`, is excluded from the walk explicitly so our own materialized `AGENTS.md` is never
+mirrored back as customer documentation),
 extension allowlist `.md｜.mdx｜.txt｜.rst`, per-file ceiling 1 MiB (`DOC_MIRROR_MAX_FILE_BYTES`); wired into
 `cmd_onboard_repo` via `RepoOnboarder.run/_finish(report_docs_mirror=…)` → `cli._discover_and_report_docs_mirror`
 (best-effort — a transport failure spools, never fails the onboard; standalone CLI use with no
@@ -1000,10 +1003,29 @@ is the only caller that passes it.
   existing structured-JSON-in-text convention; every `error` string is passed through
   `agent_core.git_redaction.redact_git_output` before it is persisted or returned — unit X3 /
   [ADR 0070](../../../decisions/0070-repository-access-is-one-provider-agnostic-git-path-and-onboarding-runs-local-first.md)
-  §3, since the checklist renders it to the UI) · `product_rules_override` (text, added by revision
-  `0006` — a user-accepted starter `product-rules.md` body, applied into the ephemeral clone before
-  map generation on the *next* onboarding/reindex run; there is no durable clone to write it into
-  now, D1/D2) · `last_push_seen_at`, `last_reindexed_at` (text timestamps, added by revision `0008`
+  §3, since the checklist renders it to the UI. **`tasks/05`/`06` (unit D9, ADR 0096 §7/ADR 0098 §4/§5,
+  built 2026-09-06) add two more step keys**, both best-effort and both written by
+  `cli._check_repo_profile_quality` at mirror time: `repo_profile_contradiction`
+  (`{"contradictions": [{"job", "ours", "theirs"}], "repo_profile_version"}`, a genuine
+  build/test command mismatch against the mirrored `AGENTS.md`/`CLAUDE.md`) and
+  `repo_profile_growth` (`{"tripwire": "length"｜"heading", "note", "repo_profile_version"}`, the
+  >150-line / off-template-heading tripwire). Both are de-duplicated on `repo_profile_version` against
+  the prior `onboarding_state` blob — a step already recorded for the connection's current version is
+  not repeated — and neither ever creates an `approvals` row) · `repo_profile` (text, added by revision `0006` as
+  `product_rules_override`, **renamed and retargeted** by revision `0043` — unit D9, ADR 0096 §1 —
+  a repo-profile body, materialized into the working tree at a collision-resolved
+  `<folder>/AGENTS.md` on every onboarding/reindex run, including a local checkout, and **never**
+  `git add`ed, committed or pushed. Populated one of three ways: the static starter template
+  (`repo-profile` action `template`), left empty (`skip`), or — `tasks/03`, ADR 0096 §3, built
+  2026-09-06 — drafted once by `agent_core/repo_profile_deriver.py`'s input-gated pass, guarded on
+  this column being empty so a customer edit is never overwritten) · `repo_profile_version` (text,
+  added by revision `0043` — the content hash of `repo_profile` (`agent_monitoring.baseline_sections.
+  section_content_hash`, ADR 0047 §2's rule reused, not a second copy), `null` until the customer's
+  first `PUT /api/orgs/{org_id}/repos/{repo_id}/repo-profile` — `tasks/03`'s drafting pass never sets
+  it, so a freshly drafted, never-edited profile also reads `version: null` — `tasks/04`, ADR 0096
+  §4/§5, built 2026-09-06)
+  · `last_push_seen_at`,
+  `last_reindexed_at` (text timestamps, added by revision `0008`
   — phase-d/06 task 02, Steps 8-9: stamped by `GitHubWebhookHandler`'s push-event branch and by
   `cmd_onboard_repo` on success respectively; `GET .../onboarding` derives a `stale` boolean from
   the two — `last_push_seen_at` set and newer than (or `last_reindexed_at` still null) — no separate

@@ -33,7 +33,7 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **D6** | [phase-d/13](../constitution/specs/phase-d/13-product-ontology-and-onboarding-interview/spec-plan.md) | ✅ Built |
 | **D7** | [phase-d/15](../constitution/specs/phase-d/15-documentation-mirror/spec-plan.md) | ✅ Built |
 | **D8** | [phase-d/17](../constitution/specs/phase-d/17-product-brain-and-block-roster/spec-plan.md) | ✅ Built |
-| **D9** | [phase-d/18](../constitution/specs/phase-d/18-repo-profile/spec-plan.md) | 🟡 Decisions closed |
+| **D9** | [phase-d/18](../constitution/specs/phase-d/18-repo-profile/spec-plan.md) | ✅ Built |
 | **P1** | [phase-b/12](../constitution/specs/phase-b/12-retire-anonymous-local-path/spec-plan.md) | ✅ Built |
 | **P2** | [phase-b/13](../constitution/specs/phase-b/13-native-skill-runs-reach-history/spec-plan.md) | ✅ Built |
 | **P3** | [phase-d/05](../constitution/specs/phase-d/05-command-center-fleet-view/spec-plan.md) | ✅ Built |

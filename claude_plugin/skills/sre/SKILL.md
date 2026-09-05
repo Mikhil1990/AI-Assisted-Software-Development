@@ -11,6 +11,8 @@ spec phase-b/25 unit R10). It assembles what units R6, R8 and the architecture-c
 audit already know into one **reliability-posture digest** and stops there. It **proposes
 no remediation** — no commands, no change plan, no approval gate.
 
+**Repo profile:** if `.sdlc-agent*/AGENTS.md` exists at the repo root, read it first — it is the authoritative execution contract for this repository (build/test commands, local conventions) and, where it conflicts with anything else in this tree, this file wins.
+
 ## Prerequisites
 
 - `agent-cli` installed from the pinned release ref.

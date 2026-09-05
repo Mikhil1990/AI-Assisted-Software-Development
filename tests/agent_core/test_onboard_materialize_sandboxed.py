@@ -36,7 +36,7 @@ def test_sandboxed_materialize_public_repo_end_to_end(tmp_path):
         assert (materialized["clone_dir"] / "src" / "app.py").is_file()
         assert not materialized["local_checkout"]
         steps = {s for s, _, _ in seen}
-        assert steps == {"repo_reachable", "map_built", "product_rules", "docs_bridge"}
+        assert steps == {"repo_reachable", "map_built", "repo_profile", "docs_bridge"}
         assert all(status == "done" for _, status, _ in seen)
     finally:
         shutil.rmtree(materialized["work_dir"], ignore_errors=True)

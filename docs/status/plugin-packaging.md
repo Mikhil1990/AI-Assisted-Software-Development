@@ -22,7 +22,9 @@ claude_plugin/                        # new top-level dir, sibling to agent_core
 │   └── feature-build/                # ✅ built 2026-08-16
 │       └── SKILL.md
 ├── agents/                           # optional — dedicated subagents, if needed later
-├── hooks/                            # optional — not needed for the wedge
+├── hooks/                            # ✅ first hook added 2026-09-06 (unit D9, ADR 0096 §7)
+│   ├── hooks.json                    #    registers a SessionStart hook, no matcher
+│   └── session_start_repo_profile.py #    points a session at .sdlc-agent*/AGENTS.md if present
 ├── .mcp.json                         # optional — only if agents are exposed as an MCP server; not required to start
 └── README.md                         # public docs: prerequisites, commands, usage examples
 ```
@@ -51,4 +53,6 @@ claude_plugin/                        # new top-level dir, sibling to agent_core
 Locked pair re-cut as **`v0.6.1`** (commit `2fc98fe`; `plugin.json` / `pyproject.toml` / `agent_core.__version__` all `0.6.1`; marketplace `source.ref` `v0.6.1`, `source.sha` `2fc98fe…`). Verified **green on a clean no-checkout `python:3.12-slim-trixie` container** (bookworm's glibc 2.36 is too old for the `codebase-memory-mcp` binary) against the published tag + marketplace: marketplace add/install (→ plugin `0.6.1`, enabled), `pip install "agent-platform @ git+…@v0.6.1"` (→ `agent_core` `0.6.1`, `agent-cli --help` has **no `deploy`**), `agent-cli doctor` (per-prereq FAIL without creds / all-OK with), **`agent-cli onboard-repo --repo-url github.com/benjaminp/six --scan-root .` → exit 0 + map summary JSON** (`files 6, edges 3, entities 23`), one `change-impact` run (`agent-cli context` + impact report) → `agent-cli report-run` → the run in `GET /api/runs` with `initiated_by` (backend = host `agent-cli serve` + minted PAT). Container recipe: `scratchpad/Dockerfile.r2`.
 
 The `name`/`version`/`description`/`author`/`repository`/`license` list above stands; `license` is now `LicenseRef-Proprietary` (SPDX-valid proprietary), not `UNLICENSED`.
+
+**`v0.6.2` (2026-09-06, unit D9, phase-d/18 `tasks/05`, ADR 0096 §7) — first plugin hook.** `claude_plugin/hooks/hooks.json` registers one `SessionStart` hook (no matcher — fires every session) running `session_start_repo_profile.py`: it looks for a resolved `.sdlc-agent*/AGENTS.md` in the session's working tree and, if found, points the session at it via `hookSpecificOutput.additionalContext`; if absent it exits `0` with no stdout, so a tree this runtime never materialized into is never interrupted. `claude plugin validate --strict` passes. This is an affordance on top of the tool-neutral base path (materialization), never a capability of its own — all nine `claude_plugin/skills/*/SKILL.md` carry the same precedence line in prose (VD15 / ADR 0031), so the hook is not required for any behavior to work. Not yet re-cut as a locked-pair release (that release step is unit R2's, separate from this unit).
 

@@ -11,6 +11,8 @@ specs phase-b/23 unit R8 + phase-b/24 unit R9). It **reads** an org's CI pipelin
 recent runs and **proposes** a re-run or a new pipeline file. It never triggers a run,
 never deploys, issues no mutating call ([ADR 0057](../../../docs/decisions/0057-cloud-operations-is-a-read-and-propose-track-the-org-iam-is-the-write-gate.md)).
 
+**Repo profile:** if `.sdlc-agent*/AGENTS.md` exists at the repo root, read it first — it is the authoritative execution contract for this repository (build/test commands, local conventions) and, where it conflicts with anything else in this tree, this file wins.
+
 ## Prerequisites
 
 - `agent-cli` installed from the pinned release ref (see [the plugin README § Prerequisites](../../README.md#prerequisites)).

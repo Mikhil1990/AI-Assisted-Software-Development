@@ -55,14 +55,19 @@ class CodeCorrectionResult(BaseModel):
     test_output: str = ""
     pr_url: str = ""
     detail: str = ""
+    # Unit D9 (tasks/06, ADR 0098 §2/§3): set only when `classify_invocation` returned
+    # "uninvokable" for the sandbox test-command run above — never for an ordinary test
+    # failure (VD20). Names the command and the exit code so the run's own report
+    # surfaces a stale repo profile instead of a false "tests failed".
+    profile_command_uninvokable: str = ""
 
 
 class PolicyGuardrailCandidate(BaseModel):
-    """Payload for a `type='policy_guardrail'` approval — carries everything Task 02's
-    approve handler needs to append the rule to product-rules.md and open a PR with no
-    live ContextBus (phase-3/05's Payload Shape). `category` is constrained to the
-    vocabulary Phase 0 Spec 03 already defines for product-rules.md. `repo_root` and
-    `rules_path` are carried rather than assumed so the approve handler can act standalone."""
+    """Payload for a `type='policy_guardrail'` approval — carries everything the approve
+    handler needs to act with no live ContextBus (phase-3/05's Payload Shape). `category`
+    is constrained to the vocabulary Phase 0 Spec 03 already defines. `repo_root` and
+    `rules_path` were the working-tree destination before ADR 0097 §1 retired that path;
+    kept for backward compatibility with rows created before this change, unused now."""
 
     category: Literal["always_do", "ask_first", "never_do"]
     rule_text: str
@@ -70,7 +75,14 @@ class PolicyGuardrailCandidate(BaseModel):
     implicated_files: List[str] = Field(default_factory=list)
     rationale: str = ""
     repo_root: str
-    rules_path: str = "constitution/product/product-rules.md"
+    rules_path: str = ""
+    # Unit D9 (tasks/06, ADR 0097 §1): the writer now appends to the hosted repo profile
+    # for this connection instead of committing to `repo_root`/`rules_path` — those two
+    # fields are left in place, unused, for the same reason `GuardrailWriteResult`'s
+    # `branch`/`pr_url` are (vestigial, not removed). Empty when the proposing session
+    # gave no `--connection-id` (standalone/local CLI use, no org context); the approve
+    # handler refuses to write without one rather than guessing a connection.
+    repo_connection_id: str = ""
 
 
 class GuardrailWriteResult(BaseModel):
@@ -122,6 +134,9 @@ class FeatureBuildResult(BaseModel):
     test_output: str = ""
     pr_url: str = ""
     detail: str = ""
+    # Unit D9 (tasks/06, ADR 0098 §2/§3) — see `CodeCorrectionResult.profile_command_uninvokable`;
+    # both agents share `apply_and_propose_patch`'s sandbox test-run and classification.
+    profile_command_uninvokable: str = ""
 
 
 class ContextBus(BaseModel):

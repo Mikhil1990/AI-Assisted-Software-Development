@@ -1,6 +1,5 @@
 import json
 import logging
-import re
 from pathlib import Path
 from typing import Any, Dict, List, Set, Optional
 from pydantic import AliasChoices, BaseModel, Field, field_validator
@@ -152,7 +151,10 @@ class CodebaseMap:
 
 
 class ProductRules:
-    """Parser and extractor for constitution/product/product-rules.md."""
+    """Parser for the repo profile (unit D9, ADR 0097 §3) — the collision-resolved
+    `.sdlc-agent*/AGENTS.md` a target repo's onboarding materializes, retargeted from
+    the old per-repo rules starter this class used to read. Path resolution and
+    safe-read stay in one place here rather than scattering into every call site."""
 
     def __init__(self, rules_path: Path):
         self.rules_path = rules_path
@@ -160,63 +162,21 @@ class ProductRules:
 
     def _load_rules(self) -> str:
         if not self.rules_path.is_file():
-            logger.warning(f"Product rules file not found at: {self.rules_path}")
+            logger.warning(f"Repo profile not found at: {self.rules_path}")
             return ""
         try:
             return self.rules_path.read_text(encoding="utf-8")
         except Exception as e:
-            logger.error(f"Error reading product rules: {str(e)}")
+            logger.error(f"Error reading repo profile: {str(e)}")
             return ""
 
     def extract_rules_for_files(self, files: List[str]) -> List[str]:
-        """Extract relevant rule lines or sections matching file keywords."""
+        """Every line of the repo profile — against an ~80-line, five-section document
+        in which every line is relevant, keyword extraction is worse than useless
+        (ADR 0097 §3): it can only drop lines a real session needed. `files` is kept for
+        call-site compatibility (`ProductUnderstandingAgent`'s scoped-extraction
+        contract) and is intentionally unused. No length cap, no Guardrails-section
+        fallback — both were silent data loss against a document this short."""
         if not self.content:
             return []
-
-        lines = self.content.splitlines()
-        relevant_rules = []
-        
-        # Simple keyword extraction from file names
-        keywords = set()
-        for f in files:
-            name = Path(f).stem.lower()
-            # Split by common delimiters
-            for part in re.split(r"[._\-]", name):
-                if len(part) > 3:
-                    keywords.add(part)
-
-        # Extract sections or lines containing keywords
-        current_section = []
-        section_title = ""
-        in_section = False
-
-        for line in lines:
-            if line.startswith("#"):
-                if current_section and any(kw in "".join(current_section).lower() or kw in section_title.lower() for kw in keywords):
-                    relevant_rules.extend(current_section)
-                current_section = [line]
-                section_title = line
-                in_section = True
-            elif in_section:
-                current_section.append(line)
-            else:
-                if any(kw in line.lower() for kw in keywords):
-                    relevant_rules.append(line)
-
-        if current_section and any(kw in "".join(current_section).lower() or kw in section_title.lower() for kw in keywords):
-            relevant_rules.extend(current_section)
-
-        # If no specific rules matched, return the Guardrails section as fallback
-        if not relevant_rules:
-            guardrails_section = []
-            capture = False
-            for line in lines:
-                if "guardrail" in line.lower() and line.startswith("#"):
-                    capture = True
-                elif line.startswith("#") and capture:
-                    break
-                if capture:
-                    guardrails_section.append(line)
-            return guardrails_section
-
-        return relevant_rules[:100]  # Limit size
+        return self.content.splitlines()

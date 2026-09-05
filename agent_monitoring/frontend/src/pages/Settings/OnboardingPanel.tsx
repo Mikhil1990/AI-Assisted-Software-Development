@@ -4,8 +4,11 @@
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, CheckCircle2, CircleDashed } from "lucide-react";
 import {
+  ApiError,
   fetchOnboarding,
-  productRulesAction,
+  getRepoProfile,
+  putRepoProfile,
+  repoProfileAction,
   reindexRepo,
   startOnboarding,
 } from "../../api";
@@ -13,12 +16,102 @@ import ErrorState from "../../components/ErrorState";
 import { relativeTime } from "../../format";
 import type {
   OnboardingChecklist,
+  RepoProfile,
 } from "../../types";
+
+// The six headings the drafting pass (unit D9, `tasks/03`, ADR 0096 §2) produces —
+// shown here as guidance text only. The customer's document is free-form; nothing in
+// this editor enforces this shape (`tasks/04` Step 5).
+const REPO_PROFILE_HEADINGS = [
+  "Header", "Commands", "Before those work", "Only true here", "Do not touch", "Verify",
+];
+
+// Unit D9, ADR 0096 §5, `tasks/04` — the customer's own document, edited freely. No
+// diff view, no approval affordance, no "propose" language: nothing here queues a
+// review, because nothing about this write is gated (VD9).
+function RepoProfileEditor({ orgId, repoId }: { orgId: string; repoId: string }) {
+  const [profile, setProfile] = useState<RepoProfile | null>(null);
+  const [draft, setDraft] = useState("");
+  const [error, setError] = useState<unknown>(null);
+  const [saving, setSaving] = useState(false);
+  const [savedAt, setSavedAt] = useState<number | null>(null);
+
+  useEffect(() => {
+    getRepoProfile(orgId, repoId)
+      .then((p) => {
+        setProfile(p);
+        setDraft(p.body);
+      })
+      .catch(setError);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orgId, repoId]);
+
+  async function handleSave() {
+    setSaving(true);
+    setError(null);
+    setSavedAt(null);
+    try {
+      const updated = await putRepoProfile(orgId, repoId, draft, profile?.version ?? null);
+      setProfile(updated);
+      setDraft(updated.body);
+      setSavedAt(Date.now());
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 409 && e.data && typeof e.data === "object") {
+        // Refuse and hand back — never merge, never overwrite (Step 6).
+        const current = e.data as { body?: string; version?: string | null };
+        setProfile({ body: current.body ?? "", version: current.version ?? null });
+        setError(
+          "Someone else edited this repo profile in the meantime. The current version is shown below — re-apply your change if it still applies."
+        );
+        if (typeof current.body === "string") setDraft(current.body);
+      } else {
+        setError(e);
+      }
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (!profile) {
+    return error ? <ErrorState error={error} /> : <p className="hint">Loading repo profile…</p>;
+  }
+
+  const dirty = draft !== profile.body;
+
+  return (
+    <div className="settings-section">
+      <p className="hint" style={{ margin: "0 0 4px" }}>
+        This is your document — edit it freely, it is never reviewed or approved. It is
+        written into your working tree as <code>AGENTS.md</code> on the next
+        onboard/re-index run, and is never committed to git. Suggested sections (not
+        enforced): {REPO_PROFILE_HEADINGS.join(" · ")}.
+      </p>
+      <textarea
+        className="repo-profile-textarea"
+        style={{ width: "100%", minHeight: 220, fontFamily: "monospace", fontSize: 12 }}
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        placeholder="not known — please fill this in"
+      />
+      <div className="settings-row" style={{ marginTop: 6 }}>
+        <button className="btn btn-primary btn-sm" disabled={saving || !dirty} onClick={handleSave}>
+          {saving ? "Saving…" : "Save"}
+        </button>
+        {savedAt && <span className="hint">saved</span>}
+        {typeof error === "string" ? (
+          <span className="hint" style={{ color: "var(--yellow)" }}>{error}</span>
+        ) : error ? (
+          <ErrorState error={error} />
+        ) : null}
+      </div>
+    </div>
+  );
+}
 
 export const CHECKLIST_STEP_LABELS: Record<string, string> = {
   repo_reachable: "Repository reachable",
   map_built: "Codebase map built",
-  product_rules: "Product rules",
+  repo_profile: "Repo profile",
   docs_bridge: "Docs bridge indexed",
 };
 
@@ -31,13 +124,13 @@ export function stepIcon(step: { status: string; error?: string; found?: boolean
     : <span className="step-icon todo"><CircleDashed size={14} /></span>;
 }
 
-export function stepDetail(name: string, step: { error?: string; found?: boolean; files?: number; edges?: number; endpoints?: number; entities?: number; docs_indexed?: number; sections_indexed?: number; mentions_indexed?: number }): string {
+export function stepDetail(name: string, step: { error?: string; found?: boolean; folder?: string; files?: number; edges?: number; endpoints?: number; entities?: number; docs_indexed?: number; sections_indexed?: number; mentions_indexed?: number }): string {
   if (step.error) return step.error;
   if (name === "map_built" && step.files !== undefined) {
     return `${step.files} file(s), ${step.edges} edge(s), ${step.endpoints} endpoint(s), ${step.entities} entit${step.entities === 1 ? "y" : "ies"}`;
   }
-  if (name === "product_rules") {
-    return step.found ? "found" : "none found — start from a template, or skip";
+  if (name === "repo_profile") {
+    return step.found ? `materialized (${step.folder ?? ".sdlc-agent"})` : "none yet — start from a template, or skip";
   }
   if (name === "docs_bridge" && step.docs_indexed !== undefined) {
     return `${step.docs_indexed} doc(s), ${step.sections_indexed} section(s), ${step.mentions_indexed} link(s)`;
@@ -53,7 +146,7 @@ export function OnboardingPanel({ orgId, repoId, isAdmin }: { orgId: string; rep
   const [checklist, setChecklist] = useState<OnboardingChecklist | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [starting, setStarting] = useState(false);
-  const [productRulesBusy, setProductRulesBusy] = useState(false);
+  const [repoProfileBusy, setRepoProfileBusy] = useState(false);
   const pollRef = useRef<number | null>(null);
 
   function load() {
@@ -99,20 +192,20 @@ export function OnboardingPanel({ orgId, repoId, isAdmin }: { orgId: string; rep
     }
   }
 
-  async function handleProductRules(action: "template" | "skip") {
-    setProductRulesBusy(true);
+  async function handleRepoProfile(action: "template" | "skip") {
+    setRepoProfileBusy(true);
     try {
-      await productRulesAction(orgId, repoId, action);
+      await repoProfileAction(orgId, repoId, action);
       load();
     } catch (e) {
       setError(e);
     } finally {
-      setProductRulesBusy(false);
+      setRepoProfileBusy(false);
     }
   }
 
-  const productRulesStep = checklist?.steps.product_rules;
-  const productRulesMissing = productRulesStep?.status === "done" && productRulesStep.found === false;
+  const repoProfileStep = checklist?.steps.repo_profile;
+  const repoProfileMissing = repoProfileStep?.status === "done" && repoProfileStep.found === false;
 
   return (
     <div className="onboarding-panel">
@@ -142,22 +235,23 @@ export function OnboardingPanel({ orgId, repoId, isAdmin }: { orgId: string; rep
           })}
         </ul>
       )}
-      {isAdmin && productRulesMissing && !checklist?.has_product_rules_override && (
+      {isAdmin && repoProfileMissing && !checklist?.has_repo_profile && (
         <div className="settings-row">
-          <span className="hint">Product rules missing — degrades quality but never blocks onboarding.</span>
-          <button className="btn btn-sm" disabled={productRulesBusy} onClick={() => handleProductRules("template")}>
+          <span className="hint">Repo profile missing — degrades quality but never blocks onboarding.</span>
+          <button className="btn btn-sm" disabled={repoProfileBusy} onClick={() => handleRepoProfile("template")}>
             Start from a template
           </button>
-          <button className="btn btn-sm btn-ghost" disabled={productRulesBusy} onClick={() => handleProductRules("skip")}>
+          <button className="btn btn-sm btn-ghost" disabled={repoProfileBusy} onClick={() => handleRepoProfile("skip")}>
             Skip
           </button>
         </div>
       )}
-      {checklist?.has_product_rules_override && (
+      {checklist?.has_repo_profile && (
         <p className="hint">
-          A starter product-rules.md is queued — it will be applied on the next onboard/re-index run.
+          A starter repo profile is queued — it will be materialized into the working tree on the next onboard/re-index run.
         </p>
       )}
+      <RepoProfileEditor orgId={orgId} repoId={repoId} />
 
       {/* unit X3 / ADR 0070 §5 (tasks/03 Step 4): a stored URL still carrying an embedded token. */}
       {checklist?.credential_in_url && (

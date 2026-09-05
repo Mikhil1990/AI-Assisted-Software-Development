@@ -15,15 +15,60 @@ logger = logging.getLogger(__name__)
 
 ProgressCallback = Callable[[str, str, Dict[str, Any]], None]
 
+# Repo profile materialization (unit D9, ADR 0096 §6 / VD11). The profile body is written
+# into a hidden, dot-prefixed folder in the working tree on every run and **never
+# committed** — the folder is an untracked artifact the runtime owns. A sentinel file marks
+# a folder this runtime created, so a re-run reuses it rather than laddering to a new name.
+# Referenced by `discover_doc_mirror_files` below to keep the mirror from ever walking it.
+SDLC_AGENT_DIR = ".sdlc-agent"
+SDLC_AGENT_SENTINEL = ".sdlc-agent-runtime"
+SDLC_AGENT_SENTINEL_TEXT = (
+    "This folder is created and maintained by the vyomgrid runtime on every onboarding /\n"
+    "reindex run. It is not part of your repository — do not commit it. Delete it freely;\n"
+    "the next run recreates it.\n"
+)
+
+
+def _repo_profile_dir_is_ours(path: Path) -> bool:
+    return (path / SDLC_AGENT_SENTINEL).is_file()
+
+
+def resolve_repo_profile_dir(tree_root: Path) -> Path:
+    """The folder under `tree_root` the repo profile is materialized into (ADR 0096 §6 /
+    VD11), collision-resolved: `.sdlc-agent/` when it is absent or was created by this
+    runtime (marked by `SDLC_AGENT_SENTINEL` inside it); otherwise `.sdlc-agent-vyomgrid/`,
+    then `.sdlc-agent-vyomgrid-2/`, `-3/`, … until one is free or ours.
+
+    Pure and side-effect-free — it takes a path, not a connection, and creates nothing."""
+    primary = tree_root / SDLC_AGENT_DIR
+    if not primary.exists() or _repo_profile_dir_is_ours(primary):
+        return primary
+    n = 0
+    while True:
+        suffix = "-vyomgrid" if n == 0 else f"-vyomgrid-{n + 1}"
+        candidate = tree_root / f"{SDLC_AGENT_DIR}{suffix}"
+        if not candidate.exists() or _repo_profile_dir_is_ours(candidate):
+            return candidate
+        n += 1
+
+
 # Documentation mirror discovery (unit D7, ADR 0075). The walk stays strictly inside the
 # recognized documentation roots (`docs_bridge.DEFAULT_DOC_ROOTS`) plus a small, named set
 # of top-level files — never an arbitrary source file, which is the exact custody boundary
 # ADR 0075 drew. Filtered by an extension allowlist (a binary file dropped under `docs/`
 # must not be read as text) and a per-file size ceiling (one oversized generated file is
 # skipped, the batch still ships).
+#
+# `agents` and `claude` (unit D9, ADR 0096 §3): a root `AGENTS.md` / `CLAUDE.md` was
+# otherwise invisible to the mirror. Both are needed twice over downstream — the repo
+# profile's drafting-by-subtraction pass (`tasks/03`) and the contradiction check against
+# the customer's own file (`tasks/05`) — so the next reader should not take these two names
+# for stylistic drift. Widening `DOC_MIRROR_EXTENSIONS` to catch `.cursorrules` and similar
+# extensionless files is explicitly out of scope: the allowlist is what keeps arbitrary
+# non-documentation text out of the mirror, and that gap is an accepted, recorded one.
 DOC_MIRROR_EXTENSIONS = (".md", ".mdx", ".txt", ".rst")
 DOC_MIRROR_MAX_FILE_BYTES = 1_048_576  # 1 MiB
-DOC_MIRROR_TOPLEVEL_PREFIXES = ("readme", "contributing", "changelog")
+DOC_MIRROR_TOPLEVEL_PREFIXES = ("readme", "contributing", "changelog", "agents", "claude")
 
 
 def discover_doc_mirror_files(clone_dir: Path) -> Tuple[list, Dict[str, Any]]:
@@ -33,13 +78,27 @@ def discover_doc_mirror_files(clone_dir: Path) -> Tuple[list, Dict[str, Any]]:
     it is deleted — it needs no LLM credentials, so it is safe inside the sandboxed span.
 
     Scope: `docs_bridge.DEFAULT_DOC_ROOTS` (recursively, minus `EXCLUDED_DOC_DIRS`) plus
-    top-level README*/CONTRIBUTING*/CHANGELOG* files. Extension allowlist
+    top-level README*/CONTRIBUTING*/CHANGELOG*/AGENTS*/CLAUDE* files. Extension allowlist
     (`DOC_MIRROR_EXTENSIONS`); a file over `DOC_MIRROR_MAX_FILE_BYTES` or one that is not
-    valid UTF-8 is skipped, not read.
+    valid UTF-8 is skipped, not read. **Never** walks our own materialized repo profile
+    (unit D9, ADR 0096 §3/§6) — mirroring our own drafted `AGENTS.md` back as "customer
+    documentation" would poison the `tasks/03` subtraction set with its own output.
 
-    Returns `([{"path": <repo-relative posix>, "text": <verbatim>}, ...], stats)`.
+    Returns `([{"path": <repo-relative posix>, "text": <verbatim>}, ...], stats)`, where
+    `stats["agents_claude_files"]` is how many of the returned files matched the
+    `agents`/`claude` prefixes — so `tasks/03`/`tasks/05` can tell "they have one" from
+    "they do not" without re-walking.
     """
     from agent_core.context import docs_bridge
+
+    def _under_repo_profile_dir(path: Path) -> bool:
+        try:
+            rel = path.relative_to(clone_dir)
+        except ValueError:
+            return False
+        # Matches the whole collision-ladder family (`.sdlc-agent`, `.sdlc-agent-vyomgrid`,
+        # `-2`, `-3`, ...), not just whichever name this particular run resolved to.
+        return bool(rel.parts) and rel.parts[0].startswith(SDLC_AGENT_DIR)
 
     seen: Dict[str, Path] = {}
     for root_name in docs_bridge.DEFAULT_DOC_ROOTS:
@@ -48,6 +107,8 @@ def discover_doc_mirror_files(clone_dir: Path) -> Tuple[list, Dict[str, Any]]:
             continue
         for path in root_dir.rglob("*"):
             if not path.is_file():
+                continue
+            if _under_repo_profile_dir(path):
                 continue
             rel_to_root = path.relative_to(root_dir)
             if any(part in docs_bridge.EXCLUDED_DOC_DIRS for part in rel_to_root.parts):
@@ -59,6 +120,8 @@ def discover_doc_mirror_files(clone_dir: Path) -> Tuple[list, Dict[str, Any]]:
     for path in clone_dir.glob("*"):
         if not path.is_file():
             continue
+        if _under_repo_profile_dir(path):
+            continue
         if path.suffix.lower() not in DOC_MIRROR_EXTENSIONS:
             continue
         if not path.name.lower().startswith(DOC_MIRROR_TOPLEVEL_PREFIXES):
@@ -68,6 +131,7 @@ def discover_doc_mirror_files(clone_dir: Path) -> Tuple[list, Dict[str, Any]]:
     files: list = []
     skipped_oversize = 0
     skipped_unreadable = 0
+    agents_claude_files = 0
     for rel in sorted(seen):
         path = seen[rel]
         try:
@@ -79,11 +143,14 @@ def discover_doc_mirror_files(clone_dir: Path) -> Tuple[list, Dict[str, Any]]:
             skipped_unreadable += 1
             continue
         files.append({"path": rel, "text": text})
+        if path.name.lower().startswith(("agents", "claude")):
+            agents_claude_files += 1
 
     stats = {
         "files": len(files),
         "skipped_oversize": skipped_oversize,
         "skipped_unreadable": skipped_unreadable,
+        "agents_claude_files": agents_claude_files,
     }
     return files, stats
 
@@ -108,17 +175,19 @@ class RepoOnboarder:
         self,
         repo_url: Optional[str] = None,
         scan_root: str = "src",
-        product_rules_override: Optional[str] = None,
+        repo_profile: Optional[str] = None,
         on_progress: Optional[ProgressCallback] = None,
         derive_baseline: Optional[Callable[[Path, Dict[str, Any]], Dict[str, Any]]] = None,
         run_interview: Optional[Callable[[Path, Dict[str, Any]], Dict[str, Any]]] = None,
         report_docs_mirror: Optional[Callable[[Path, Dict[str, Any]], Dict[str, Any]]] = None,
+        draft_repo_profile: Optional[Callable[[Path, Dict[str, Any]], Dict[str, Any]]] = None,
+        check_repo_profile: Optional[Callable[[Path, Dict[str, Any], ProgressCallback], None]] = None,
         credential: Optional[Tuple[str, str]] = None,
         repo_path: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Runs the checklist steps in order, calling `on_progress(step, status, detail)`
         after each one (spec-plan.md Implementation Plan step 2 — per-step progress).
-        `step` is one of "repo_reachable", "map_built", "product_rules", "docs_bridge",
+        `step` is one of "repo_reachable", "map_built", "repo_profile", "docs_bridge",
         "derive_baseline"; `status` is "done" or "error". In-process: `materialize()`
         (clone/checkout + map + docs-bridge) then `_finish()` (derive_baseline + assemble).
         The **sandboxed hosted path** (unit X3 / ADR 0070 §5) runs `materialize()` inside
@@ -135,6 +204,15 @@ class RepoOnboarder:
         configured, which fails onboarding (Verified Decision D11 — a "successful" onboard
         with a silently empty baseline is the worse state).
 
+        `draft_repo_profile`, when supplied (unit D9, ADR 0096 §3, `tasks/03`), is called
+        `draft_repo_profile(clone_dir, codebase_map)` after `report_docs_mirror` so the
+        mirror's discovery has already run. **Best-effort**, unlike `derive_baseline`: a
+        failure or missing model is reported as the `draft_repo_profile` step's state,
+        never a failed onboard — nothing here needs onboarding to hard-fail the way a
+        silently-empty architecture baseline does. The caller (`cli/onboard.py`) is the
+        one that guards this on the connection's stored profile being empty; this method
+        does not re-check that, so passing a non-`None` callback always calls it.
+
         `repo_path`, when given (unit X3 / ADR 0070 §4 — `agent-cli onboard --repo-path`),
         onboards an existing local checkout: the clone step is skipped entirely and the
         checkout is **not** deleted afterwards. Exactly one of `repo_url` / `repo_path`."""
@@ -150,7 +228,7 @@ class RepoOnboarder:
                 scan_root=scan_root,
                 repo_url=repo_url,
                 local_checkout=local_checkout,
-                product_rules_override=product_rules_override,
+                repo_profile=repo_profile,
                 on_progress=on_progress,
                 credential=credential,
             )
@@ -160,6 +238,8 @@ class RepoOnboarder:
                 derive_baseline=derive_baseline,
                 run_interview=run_interview,
                 report_docs_mirror=report_docs_mirror,
+                draft_repo_profile=draft_repo_profile,
+                check_repo_profile=check_repo_profile,
             )
         finally:
             if not local_checkout:
@@ -174,7 +254,7 @@ class RepoOnboarder:
         scan_root: str = "src",
         repo_url: Optional[str] = None,
         local_checkout: bool = False,
-        product_rules_override: Optional[str] = None,
+        repo_profile: Optional[str] = None,
         on_progress: Optional[ProgressCallback] = None,
         credential: Optional[Tuple[str, str]] = None,
     ) -> Dict[str, Any]:
@@ -201,10 +281,17 @@ class RepoOnboarder:
                 raise
             notify("repo_reachable", "done", {})
 
-        if product_rules_override and not local_checkout:
-            rules_path = clone_dir / "constitution" / "product" / "product-rules.md"
-            rules_path.parent.mkdir(parents=True, exist_ok=True)
-            rules_path.write_text(product_rules_override, encoding="utf-8")
+        # Repo profile (unit D9, ADR 0096 §6): materialize the hosted document into a
+        # collision-resolved hidden folder in the tree — **including** for a local checkout,
+        # which is the common case and the one that most needs it. Never `git add`ed, never
+        # committed; the tree keeps it as an untracked artifact.
+        repo_profile_dir = resolve_repo_profile_dir(clone_dir)
+        if repo_profile:
+            repo_profile_dir.mkdir(parents=True, exist_ok=True)
+            (repo_profile_dir / SDLC_AGENT_SENTINEL).write_text(
+                SDLC_AGENT_SENTINEL_TEXT, encoding="utf-8"
+            )
+            (repo_profile_dir / "AGENTS.md").write_text(repo_profile, encoding="utf-8")
 
         try:
             map_path = self._generate_map(clone_dir, scan_root, home_override)
@@ -220,8 +307,12 @@ class RepoOnboarder:
         }
         notify("map_built", "done", map_detail)
 
-        rules_file = clone_dir / "constitution" / "product" / "product-rules.md"
-        notify("product_rules", "done", {"found": rules_file.is_file()})
+        profile_file = repo_profile_dir / "AGENTS.md"
+        notify(
+            "repo_profile",
+            "done",
+            {"found": profile_file.is_file(), "folder": repo_profile_dir.name},
+        )
 
         try:
             docs_detail = self._build_docs_bridge(clone_dir)
@@ -239,6 +330,7 @@ class RepoOnboarder:
             "map_data": map_data,
             "map_detail": map_detail,
             "docs_detail": docs_detail,
+            "repo_profile_dir": repo_profile_dir.name,
         }
 
     def _finish(
@@ -249,6 +341,8 @@ class RepoOnboarder:
         derive_baseline: Optional[Callable[[Path, Dict[str, Any]], Dict[str, Any]]] = None,
         run_interview: Optional[Callable[[Path, Dict[str, Any]], Dict[str, Any]]] = None,
         report_docs_mirror: Optional[Callable[[Path, Dict[str, Any]], Dict[str, Any]]] = None,
+        draft_repo_profile: Optional[Callable[[Path, Dict[str, Any]], Dict[str, Any]]] = None,
+        check_repo_profile: Optional[Callable[[Path, Dict[str, Any], ProgressCallback], None]] = None,
     ) -> Dict[str, Any]:
         """Baseline derivation (needs LLM credentials, unit D1 / ADR 0048 — never
         sandboxed) plus assembling `run()`'s return shape, given an already-`materialize`d
@@ -283,6 +377,28 @@ class RepoOnboarder:
                 notify("mirror_docs", "done", mirror_detail)
             except Exception as exc:  # noqa: BLE001 - best-effort, never fails onboarding
                 notify("mirror_docs", "error", {"error": redact_git_output(str(exc))})
+        if draft_repo_profile is not None:
+            # Unit D9 (tasks/03, ADR 0096 §3): best-effort like the interview and the
+            # doc-mirror report — a drafting failure or a missing model must not fail an
+            # onboard the way an empty architecture baseline does. The caller only wires
+            # this callback in when the connection's stored profile is empty, so this
+            # method never needs to re-check that guard itself.
+            try:
+                draft_detail = draft_repo_profile(clone_dir, map_data)
+                notify("draft_repo_profile", "done", draft_detail)
+            except Exception as exc:  # noqa: BLE001 - best-effort, never fails onboarding
+                notify("draft_repo_profile", "error", {"error": redact_git_output(str(exc))})
+        if check_repo_profile is not None:
+            # Unit D9 (tasks/05/06, ADR 0096 §7 / ADR 0098 §4/§5): the contradiction
+            # check and the growth check, both "at mirror time" — best-effort like the
+            # doc-mirror report. This callback calls `notify` itself (it may emit zero,
+            # one, or two step names — `repo_profile_contradiction`,
+            # `repo_profile_growth`), so `_finish` does not also auto-notify a single
+            # step here the way the other callbacks above do.
+            try:
+                check_repo_profile(clone_dir, map_data, notify)
+            except Exception as exc:  # noqa: BLE001 - best-effort, never fails onboarding
+                notify("repo_profile_check", "error", {"error": redact_git_output(str(exc))})
         return {
             "repo_url": materialized["repo_url"] or str(clone_dir),
             "scan_root": materialized["scan_root"],

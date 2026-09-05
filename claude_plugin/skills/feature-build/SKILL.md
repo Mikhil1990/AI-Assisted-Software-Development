@@ -14,6 +14,8 @@ Same pattern as `code-correction`: split into deterministic steps (context, appl
 native reasoning (the actual implementation) so there's no nested `claude` CLI subprocess
 call reasoning with none of this conversation's context.
 
+**Repo profile:** if `.sdlc-agent*/AGENTS.md` exists at the repo root, read it first — it is the authoritative execution contract for this repository (build/test commands, local conventions) and, where it conflicts with anything else in this tree, this file wins.
+
 ## Prerequisites
 
 - The target repo must be onboarded: `codebase-map.json` and
@@ -135,6 +137,12 @@ Report the outcome plainly: whether a draft PR was opened (give the URL and say
 explicitly it's a draft, not ready for review), or why not (patch didn't apply, tests
 failed — show the tail of `test_output`). Never claim code was "shipped" or "merged" —
 a human reviews the draft PR, marks it ready, and merges it themselves.
+
+If the result carries a non-empty `profile_command_uninvokable` (unit D9, ADR 0098 §2/§3),
+say so distinctly from an ordinary test failure: the test command itself could not run,
+which means the repo profile is stale, not that the tests failed. Point at editing the
+repo profile in the web app — never edit `.sdlc-agent*/AGENTS.md` directly, it is
+overwritten on the next run.
 
 The native path now records a run in `/runs` (Step 5). `agent-cli build` (a separate
 subprocess CLI command that runs the same agent via its own LLM call) remains for

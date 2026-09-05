@@ -204,7 +204,7 @@ export interface RuntimeConfig {
 }
 
 // Phase D spec 06 (onboarding) — one checklist step's outcome. Fields beyond
-// status/error vary per step (map_built carries counts, product_rules carries `found`,
+// status/error vary per step (map_built carries counts, repo_profile carries `found` + `folder`,
 // docs_bridge carries index counts) so this stays loosely typed rather than one variant
 // per step name.
 export interface OnboardingStep {
@@ -230,12 +230,19 @@ export interface OnboardingPrerequisite {
   action: string | null;
 }
 
+// Unit D9, ADR 0096 §4/§5, `tasks/04` — the customer's free edit. `version` is `null`
+// until the first `PUT` (a fresh template/skip/drafted body has no content hash yet).
+export interface RepoProfile {
+  body: string;
+  version: string | null;
+}
+
 export interface OnboardingChecklist {
   repo_id: string;
   status: string;
   steps: Record<string, OnboardingStep>;
   error: string | null;
-  has_product_rules_override: boolean;
+  has_repo_profile: boolean;
   // Phase D spec 06 task 02, Steps 8-9: webhook-triggered re-index + staleness.
   last_push_seen_at: string | null;
   last_reindexed_at: string | null;

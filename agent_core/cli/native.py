@@ -115,7 +115,9 @@ def cmd_plan_context(args: argparse.Namespace) -> int:
     context = ContextBus(modified_files=args.files or [], metadata={"repo_root": str(repo_root)})
     ProductUnderstandingAgent().execute(context)
 
-    rules_file = repo_root / "constitution" / "product" / "product-rules.md"
+    from agent_core.agents.onboarding import resolve_repo_profile_dir
+
+    rules_file = resolve_repo_profile_dir(repo_root) / "AGENTS.md"
     product_rules_full = rules_file.read_text(encoding="utf-8") if rules_file.is_file() else ""
 
     output = {

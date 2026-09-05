@@ -11,6 +11,8 @@ spec phase-b/21 unit R6). It reads a live cloud account and narrates it. It **ne
 mutates a cloud resource and — in this unit — proposes no change. A change plan is a
 separate later capability with its own SRE/Ops approval gate.
 
+**Repo profile:** if `.sdlc-agent*/AGENTS.md` exists at the repo root, read it first — it is the authoritative execution contract for this repository (build/test commands, local conventions) and, where it conflicts with anything else in this tree, this file wins.
+
 ## Prerequisites
 
 - `agent-cli` installed from the pinned release ref (see [the plugin README § Prerequisites](../../README.md#prerequisites)).

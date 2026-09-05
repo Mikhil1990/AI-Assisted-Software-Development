@@ -13,6 +13,8 @@ asking clarifying questions first if the request is underspecified. Same pattern
 `change-impact`/`code-correction` skills: a deterministic CLI step for context, native
 reasoning for the actual planning — no nested `claude` CLI subprocess call.
 
+**Repo profile:** if `.sdlc-agent*/AGENTS.md` exists at the repo root, read it first — it is the authoritative execution contract for this repository (build/test commands, local conventions) and, where it conflicts with anything else in this tree, this file wins.
+
 ## Prerequisites
 
 - The target repo must be onboarded: `codebase-map.json` and
