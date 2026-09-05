@@ -73,6 +73,17 @@ is another: it carries an Infrastructure/DevOps `ChangeProposal` in `patch_data`
 **org-scoped** SRE/Ops persona slot (`org_personas`, not a per-dossier claim), and — unlike every
 other gate — approving it **executes nothing**: it records that a human-run plan is sanctioned
 ([ADR 0057](../decisions/0057-cloud-operations-is-a-read-and-propose-track-the-org-iam-is-the-write-gate.md)).
+The `level_1_decision` gate (unit D8, [ADR 0094](../decisions/0094-a-feature-is-decided-twice-the-level-1-gate-and-the-callback-benchmark.md) §2)
+is the same shape again — subject a dossier (`run_id` NULL), a roster-join dispatch in `patch_data`,
+assigned to the per-dossier `architect` slot — and it sits on the **front** of the feature-dossier
+flow as the first of that design's two mandatory human touchpoints. Approving it writes the
+`predicted` `dossier_touches` and cuts the per-repo hand-off documents; it is never auto-approved.
+Two more D8 gates close the loop the level-1 gate opens (unit D8, ADR 0094 §4/§6): `seam_change`
+(assigned to the seam's `owner_persona`) carries a human-ticked "does this break existing callers?"
+— never computed, since the platform holds no seam schema — and, ticked, notifies every consuming
+connection before it resolves; `drift_check` is the **second** and last mandatory touchpoint, opened
+only when a closed dossier's `actual` touches differ from `predicted`, where approve/reject double as
+the classification (`fine`/`something wrong`) rather than a new resolution verb.
 
 **Recommendations are the deliberate exception** (unit S4, [ADR 0062](../decisions/0062-recommendations-are-their-own-record-type-never-an-approval-row.md)):
 advice any org member attaches to a *pending* decision. It is *not* an `approvals.type` — it lives in

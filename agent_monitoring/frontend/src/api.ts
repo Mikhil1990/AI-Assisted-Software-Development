@@ -13,12 +13,15 @@ import type {
   CloudGrantValidation,
   ApprovalDelta,
   Dossier,
+  DossierHandoff,
+  DossierTouch,
   FileContextResponse,
   Me,
   MintedApiToken,
   NotificationPreference,
   OnboardingChecklist,
   Ontology,
+  ProductBenchmark,
   ProductProfile,
   ProfileAnswer,
   ProfileCompleteness,
@@ -401,6 +404,12 @@ export function fetchProductProfile(
   return request(`/orgs/${orgId}/products/${productId}/profile`);
 }
 
+// unit D8 (ADR 0094 §5, spec phase-d/17 tasks/09): the callback counter and the
+// predicted-vs-actual comparison, computed at request time — never cached, never a gate.
+export function fetchProductBenchmark(productId: string): Promise<ProductBenchmark> {
+  return request<ProductBenchmark>(`/products/${productId}/benchmark`);
+}
+
 // Unit D1 (ADR 0047): the Product Architecture Baseline for a repo connection — one row
 // per arc42 section a built agent has derived, each with a version and observed/ratified
 // status. Display-only here; the ratification gate is opened/resolved via the approval inbox.
@@ -438,9 +447,9 @@ export function fetchBaselineSection(
 }
 
 // Unit D5 (ADR 0076 §1): author or edit a vision section's prose. Cookie-authenticated
-// from this surface, so the body never carries `produced_by`/`input_digest`/
-// `correspondence` — the backend stamps/strips those itself (`tasks/01`); sending them
-// from here would be dishonest about what this surface actually does.
+// from this surface, so the body never carries `produced_by`/`input_digest` — the
+// backend stamps/strips those itself (`tasks/01`); sending them from here would be
+// dishonest about what this surface actually does.
 export function saveBaselineSection(
   repoId: string,
   arc42Section: string,
@@ -465,39 +474,6 @@ export function openSectionRatification(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ persona: persona ?? null }),
   });
-}
-
-// Unit D2 (spec phase-d/11): the stored section↔artifact correspondence edge, queryable
-// both directions. `source` is `structural` (deterministic input-document spine) or `llm`
-// (advisory enrichment). Type-only here — the document-layer UI lands in unit D3.
-export interface SectionArtifactEdge {
-  artifact_path: string;
-  source: "structural" | "llm";
-}
-
-export interface ArtifactSectionEdge {
-  arc42_section: string;
-  source: "structural" | "llm";
-}
-
-export function fetchSectionArtifacts(
-  orgId: string,
-  repoId: string,
-  arc42Section: string,
-): Promise<SectionArtifactEdge[]> {
-  return request<SectionArtifactEdge[]>(
-    `/orgs/${orgId}/repos/${repoId}/baseline/${arc42Section}/artifacts`,
-  );
-}
-
-export function fetchArtifactSections(
-  orgId: string,
-  repoId: string,
-  artifactPath: string,
-): Promise<ArtifactSectionEdge[]> {
-  return request<ArtifactSectionEdge[]>(
-    `/orgs/${orgId}/repos/${repoId}/correspondence?artifact_path=${encodeURIComponent(artifactPath)}`,
-  );
 }
 
 // Manual re-index (Step 8) for an already-onboarded repo — its own route, distinct from
@@ -694,6 +670,39 @@ export function openDossier(orgId: string, repoId: string, prUrl?: string): Prom
 
 export function fetchDossier(dossierId: string): Promise<Dossier> {
   return request<Dossier>(`/dossiers/${dossierId}`);
+}
+
+// unit D8 (ADR 0094 §2): the blocks / seams / sections a dossier touches, each stamped
+// `predicted` (written by the level-1 gate) or `actual` (written at close). Read-only.
+export function fetchDossierTouches(
+  dossierId: string,
+  kind?: "predicted" | "actual",
+): Promise<{ dossier_id: string; touches: DossierTouch[] }> {
+  const q = kind ? `?kind=${kind}` : "";
+  return request(`/dossiers/${dossierId}/touches${q}`);
+}
+
+// unit D8 (ADR 0094 §2): open the level-1 dispatch gate on the front of the dossier flow.
+// Always creates a gate — there is no self-answer path. On approval the `predicted` touches
+// and the version-stamped per-repo hand-offs are written.
+export function openLevel1Decision(
+  dossierId: string,
+  featureDescription: string,
+): Promise<Approval> {
+  return request(`/dossiers/${dossierId}/level-1`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ feature_description: featureDescription }),
+  });
+}
+
+// unit D8 (ADR 0094 §3): the stored per-repo hand-off, returned verbatim with its §05
+// version stamp. 404 until the level-1 gate resolves.
+export function fetchDossierHandoff(
+  dossierId: string,
+  connectionId: string,
+): Promise<DossierHandoff> {
+  return request(`/dossiers/${dossierId}/handoffs/${connectionId}`);
 }
 
 // phase-b/15 (unit S3, ADR 0050): persona slots are admin-assigned from the org roster,

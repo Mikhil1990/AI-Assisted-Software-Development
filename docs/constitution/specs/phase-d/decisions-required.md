@@ -91,6 +91,21 @@ VD1–VD7, D3 as VD1–VD8, both with no new ADR (see each spec plan and
 [status/direction-wedge.md](../../../status/direction-wedge.md) 2026-08-30). D3's Mode B is blocked on
 D2's. This register's counts (31 of 53 across specs 01–09) are unchanged.
 
+**The product-brain spec (D8) is outside this register.** [phase-d/17](17-product-brain-and-block-roster/spec-plan.md)
+was added 2026-09-05 with its *Decisions Required* table shipping **empty** — no root question, no
+register row. Its decisions are [ADRs 0092–0095](../../../decisions/0092-the-arc42-baseline-is-product-scoped-blocks-and-seams-are-unsigned-rows-described-by-section-05.md)
+plus VD1–VD23 in the spec plan itself, and it supersedes part of
+[phase-d/11](11-correspondence-edges/spec-plan.md) (unit D2). This register's counts (31 of 53 across
+specs 01–09) are unchanged.
+
+**The repo-profile spec (D9) is outside this register too.** [phase-d/18](18-repo-profile/spec-plan.md)
+was added 2026-09-05, also with an **empty** *Decisions Required* table. Its decisions are
+[ADRs 0096–0098](../../../decisions/0096-the-repo-profile-is-a-hosted-document-materialized-into-the-working-tree-never-committed.md)
+plus VD1–VD23 in the spec plan, on top of the eight user decisions of 2026-09-05. It **supersedes the
+write path** of [phase-3/05](../phase-3/05-policy-guardrail-flow/spec-plan.md) `tasks/02` (branch →
+commit → push → PR) and **consumes** [ADR 0095](../../../decisions/0095-the-onboarding-interview-learns-repository-roles-and-per-repo-build-and-test.md)
+without re-deciding it. This register's counts (31 of 53 across specs 01–09) are unchanged.
+
 > **For a coding tool:** do not implement from this page. Answer the roots with the user, record the
 > answers where the § *Recording answers* section below says, then open the spec plan and follow its
 > `Existing System Fit` → `Implementation Plan`.

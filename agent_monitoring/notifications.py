@@ -33,6 +33,7 @@ _LABELS = {
     "policy_guardrail": "Constitution guardrail proposed from an incident, awaiting approval",
     "policy_guardrail_pr": "Constitution guardrail PR ready for review",
     "pr_review": "Change Impact review ready — approve to post it to the PR, or reject with a reason",
+    "seam_change": "A seam change was raised mid-build — a consuming connection needs to know before it lands",
 }
 
 _DEFAULT_FREQUENCY = {
@@ -55,6 +56,48 @@ def notify_approval_created(
 
     if conn is not None and org_id is not None and run_id is not None:
         _notify_email_recipients(conn, org_id, run_id, approval_id, label, pr_url, detail)
+
+
+def notify_seam_change_consumers(
+    conn,
+    org_id: str,
+    *,
+    seam_key: str,
+    seam_identifier: Optional[str],
+    consuming_connection_ids,
+    incomplete: bool,
+    landed: bool,
+) -> list:
+    """Notify every consuming connection of a `seam_change` (unit D8, ADR 0094 §4). Reuses
+    P4's `notify_approval_created` — **not a second notifier** — once per connection, so
+    the count of notifications equals the count of consuming connections. `run_id` is None
+    (the subject is a seam, not a run), which means P4's per-user email routing is skipped
+    and the Slack broadcast is the channel, exactly as P4 ships for run-less subjects.
+
+    `incomplete` is true when the seam carries an `unknown`-evidence consumer: the
+    notification set is then described as **possibly incomplete**, never "no consumers".
+    `landed=False` fires at open time (*before* the approval resolves); `landed=True`
+    fires again on approval (the change has landed). Returns the connection ids notified."""
+    ids = sorted({c for c in consuming_connection_ids if c})
+    when = "has landed" if landed else "was raised and needs a look before it lands"
+    tail = (
+        " — the consumer list is possibly incomplete (unknown consumers — human check)"
+        if incomplete
+        else ""
+    )
+    for connection_id in ids:
+        detail = (
+            f"Seam `{seam_identifier or seam_key}` {when}. "
+            f"Consuming connection: {connection_id}.{tail}"
+        )
+        notify_approval_created(
+            "seam_change",
+            run_id=None,
+            detail=detail,
+            conn=conn,
+            org_id=org_id,
+        )
+    return ids
 
 
 def _notify_slack(label: str, run_id: Optional[str], pr_url: str, detail: str) -> None:

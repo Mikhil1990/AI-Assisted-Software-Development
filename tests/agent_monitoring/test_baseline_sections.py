@@ -35,12 +35,15 @@ def test_upsert_baseline_section_refuses_to_write_ratified_status(client):
     _tc, db_path = client
     conn = db.get_connection(db_path)
     try:
+        product = db.get_or_create_org_product_profile(
+            conn, "local", name="local", ontology_version=1
+        )
         # A first, legitimate `observed` write succeeds.
         row = db.upsert_baseline_section(
             conn,
             "local",
             id="bs-guard-1",
-            repo_connection_id="rc-guard",
+            product_id=product["id"],
             arc42_section="01",
             text=_SECTION,
         )
@@ -52,7 +55,7 @@ def test_upsert_baseline_section_refuses_to_write_ratified_status(client):
                 conn,
                 "local",
                 id="bs-guard-2",
-                repo_connection_id="rc-guard",
+                product_id=product["id"],
                 arc42_section="01",
                 text=_SECTION + " changed",
                 status="ratified",

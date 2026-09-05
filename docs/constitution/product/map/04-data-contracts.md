@@ -656,8 +656,16 @@ the same `RemediationCache` protocol `tasks/02` built — the shared cache **is*
 base ADR 0083 §4.2 describes as growing over time — and **never merges or deploys the PR**
 (ADR 0064): a human does that in GitHub, entirely outside the platform.
 
-**`dossiers`** (added by revision `0007`, phase-d/06 task 02, D5) — `id` PK · `tenant_id`
-(`NOT NULL`) · `repo_connection_id` → `repo_connections` · `pr_url` (nullable) · `status`
+**`dossiers`** (added by revision `0007`, phase-d/06 task 02, D5; **re-scoped to the product by
+revision `0042`, unit D8 / [ADR 0094](../../../decisions/0094-a-feature-is-decided-twice-the-level-1-gate-and-the-callback-benchmark.md) §2**)
+— `id` PK · `tenant_id` (`NOT NULL`) · `product_id` (`NOT NULL`, index; `product_profiles.id`,
+resolved via `get_or_create_org_product_profile` — a dossier is a change proposal against **the
+product's** baseline, not one repo's. `repo_connection_id` is **dropped**; `POST
+/api/orgs/{org_id}/repos/{repo_id}/dossiers` keeps `repo_id` in its path as the clone target /
+the 404 auth check for the 11/10 baseline ingest — a reference, not the key. Migration `0042`
+backfills each dossier's `product_id` from its old `repo_connection_id → org → product_profiles.id`;
+`dossiers` has no unique constraint so — unlike `0040` — **there is no collision pass**, two
+dossiers landing on one `product_id` is the intended end state) · `pr_url` (nullable) · `status`
 (`open` → `closed`, default `open`) · `primary_run_id` → `runs` (nullable — set once
 `cmd_open_dossier`'s Product Understanding/Change Impact/Incident Learning sequencing job has
 actually started a run; `NULL` while the job is still queued) · `sections_json` (JSON text, five
@@ -669,6 +677,34 @@ phase-b/15 unit S3 / [ADR 0050](../../../decisions/0050-persona-slot-assignment-
 not self-claim; a value may repeat across personas) · `opened_at` · `closed_at` (nullable). Not a `Section`/correspondence-graph
 table — D5 explicitly excludes that fuller [vision/spec-ontology.md](../../../vision/spec-ontology.md)
 mechanism; five known, fixed sections live as JSON, not a generic entity table.
+
+**`dossier_touches`** (added by revision `0042`, unit D8 / [ADR 0094](../../../decisions/0094-a-feature-is-decided-twice-the-level-1-gate-and-the-callback-benchmark.md) §2/§5)
+— one row per (block｜seam｜section) a dossier touches. `id` PK · `tenant_id` · `dossier_id` ·
+`target_type` (`block`｜`seam`｜`section`, validated) · `target_key` · `kind` (`predicted`｜`actual`,
+validated) · `source` (nullable — e.g. `level_1`, `close`) · `created_at`.
+`UNIQUE(dossier_id, target_type, target_key, kind)`; index on `dossier_id`. **`predicted` and
+`actual` are separate rows and neither overwrites the other** — the callback benchmark (B5) is
+exactly the comparison between them (ADR 0094 §5). `db.add_dossier_touches` (idempotent insert on
+the unique key — inserts only, never updates across `kind`) / `db.list_dossier_touches(dossier_id,
+kind=None)` (both backends). Writers land in `tasks/07` (`predicted`, at level 1) and `tasks/09`
+(`actual`, at close); `GET /api/dossiers/{id}/touches` reads.
+
+**`dossier_handoffs`** (added by revision `0042`, unit D8 / [ADR 0094](../../../decisions/0094-a-feature-is-decided-twice-the-level-1-gate-and-the-callback-benchmark.md) §3)
+— the per-repo hand-off document, **stored, not a message**. `id` PK · `tenant_id` · `dossier_id` ·
+`repo_connection_id` (a hand-off **is** per connection) · `document_json` · `section_05_version`
+(`INTEGER NOT NULL` — the `baseline_sections` version of `"05"` the document was cut from, so a
+later disagreement is attributable to a specific picture of the product) · `created_at`.
+`UNIQUE(dossier_id, repo_connection_id)`; index on `dossier_id`. `db.put_dossier_handoff` **raises
+`ValueError` on a second write for the same `(dossier_id, repo_connection_id)`** — a hand-off is cut
+once at level-1 approval and never regenerated (ADR 0094 §3); the version stamp is meaningless
+otherwise. `db.get_dossier_handoff(dossier_id, repo_connection_id)` / `db.list_dossier_handoffs(dossier_id)`
+return the row with `document_json` parsed into a `document` key. The table is created here
+(revision `0042`) rather than in `tasks/07` so the unit's migration budget stays at three and
+session B4 can depend on it. **`tasks/07` writes the row**: `_helpers._approve_level_1_decision`
+cuts one per affected repo via `level_1.build_repo_handoff` on the `level_1_decision` gate's
+approval, and a **re-opened** gate skips a repo that already has a row (a `get_dossier_handoff`
+check) rather than letting `put_dossier_handoff` raise. `GET /api/dossiers/{id}/handoffs/{connection_id}`
+returns it verbatim; `GET /api/dossiers/{id}` embeds `list_dossier_handoffs` as `handoffs`.
 
 **`dossier_persona_delegations`** (added by revision `0020`, phase-b/17 unit S6 / [ADR 0053](../../../decisions/0053-persona-auto-coverage-is-a-standing-admin-delegation-attributed-to-the-admin.md) §2)
 — one row per `(dossier_id, persona)` (composite PK), the standing "this persona is on **auto** for
@@ -697,11 +733,13 @@ paired across both backends, re-exported from `db.py`. Surfaced by `GET｜POST /
 and as `recommendations` (`{approval_id: [...]}`) on `GET /api/dossiers/{id}`, member-open. A `POST` against
 a non-`pending` approval is `409`.
 
-**`baseline_sections`** (added by revision `0017`, unit D1 / [ADR 0047](../../../decisions/0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md))
-— the Baseline Object as one versioned row per arc42 section a *built* agent derives for a repo
-connection. `id` PK · `tenant_id` (`NOT NULL`, index) · `repo_connection_id` (`NOT NULL`, index;
-`UNIQUE(repo_connection_id, arc42_section)` — **one baseline per connection**) · `arc42_section`
-(`"01"`…`"12"`) · `version` (integer, starts at 1, monotonic per row) · `content_hash`
+**`baseline_sections`** (added by revision `0017`, unit D1 / [ADR 0047](../../../decisions/0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md);
+re-keyed to product scope by revision `0040`, unit D8 / [ADR 0092](../../../decisions/0092-the-arc42-baseline-is-product-scoped-blocks-and-seams-are-unsigned-rows-described-by-section-05.md) §1/§2/§6)
+— the Baseline Object as one versioned row per arc42 section a *built* agent derives for a
+**product**. `id` PK · `tenant_id` (`NOT NULL`, index) · `product_id` (`NOT NULL`, index;
+`product_profiles.id`, resolved only through `get_or_create_org_product_profile` — ADR 0077;
+`UNIQUE(product_id, arc42_section)` — **one baseline per product**, not per repo connection) ·
+`arc42_section` (`"01"`…`"12"`) · `version` (integer, starts at 1, monotonic per row) · `content_hash`
 (`"sha256:"` + hex of `agent_monitoring/baseline_sections.py::normalize_section_text`) · `text`
 (derived arc42 **prose**, never a source dump — ADR 0047 §3) · `status` (`observed` → `ratified`,
 default `observed` — the **only** transition D1 builds; no `stale`/`superseded`) ·
@@ -717,37 +755,97 @@ unit D1 / [ADR 0048](../../../decisions/0048-baseline-section-text-is-drafted-by
 nothing quietly clears a decision). **Input-gate (ADR 0048 §2):** `upsert_baseline_section` no-ops
 when the stored `input_digest` equals the incoming one (no version bump, any `text`); the runtime
 skips the LLM pass entirely on a `GET /api/baseline/sections/digest` match. A null digest falls
-through to the content-hash rule. `db.upsert_baseline_section` (with an `input_digest` kwarg, plus a
+through to the content-hash rule. `db.upsert_baseline_section` (with a `product_id` kwarg — no
+second resolver, no `repo_connections → product_profiles` FK — an `input_digest` kwarg, plus a
 `status` kwarg that **raises `ValueError`** for anything but `observed` — the unit D1 invariant guard) /
 `get_baseline_sections` / `get_baseline_section` / `get_baseline_section_by_id` / `ratify_baseline_section`
 (both backends, `org_id` a required positional — D10). **Not** a
-`Section`/staleness graph — a flat table of the 3–5 sections an agent can derive
-(01/03/12 at onboarding, 11/10 on the first dossier run), no placeholder rows for the rest.
+`Section`/staleness graph — a flat table of the 3–6 sections an agent can derive
+(01/03/12 at onboarding, 11/10 on the first dossier run, **05 from the block/seam roster** —
+unit D8 `tasks/05`), no placeholder rows for the rest.
+**§05 (unit D8, [ADR 0092](../../../decisions/0092-the-arc42-baseline-is-product-scoped-blocks-and-seams-are-unsigned-rows-described-by-section-05.md) §4):**
+`BASELINE_SECTIONS` gains `"05"` (`produced_by = "baseline-deriver:product-roster"`); its input
+document is the roster (`product_blocks` + `product_seams` with their `seam_consumers` + `block_realizations`,
+projected and key-sorted so row order can't move the digest), assembled by
+`baseline_deriver.assemble_input_document("05", roster=…)` and drafted through the **unmodified**
+ADR 0048 input gate. `agent_core.agents.product_import.derive_section_05_from_roster(conn, org_id,
+product_id)` is the DB-direct orchestrator — the ordered import calls it once at the end,
+`tasks/08`'s `seam_change` resolve will call it again; it re-runs D3's **unmodified**
+`recompute_section_staleness` after a version bump (no second staleness path — ADR 0092 §3).
+**Persona validation on `POST /api/baseline/sections/{id}/ratification` (unit D8, ADR 0092 §5):**
+`api_open_section_ratification` now rejects `422` unless `body.persona` equals
+`_helpers.SECTION_ACCOUNTABLE_PERSONA[arc42_section]` (transcribed from
+[spec-ontology.md](../../../vision/spec-ontology.md) § *Section ownership* — `05 → architect`,
+`07 → sre_ops`, …); the route validated nothing before. The **resolve** path
+(`_require_section_ratification_approver`) is unchanged — `sre_ops`-only, self-service for every
+other persona including `architect`.
+**Migration `0040`'s backfill** maps every pre-existing per-connection row to its org's product
+profile (creating one if absent) and, on a `(product_id, arc42_section)` collision, keeps the single
+`ratified` row (else the highest `version`) and **fails the migration outright** if two or more
+colliding rows are `ratified` — nothing may quietly clear a human signature (ADR 0039).
+Unit D2's `section_correspondence_edges` (connection-scoped) was **retired by revision `0041`**
+(unit D8 `tasks/03`, [ADR 0093](../../../decisions/0093-a-seam-is-a-node-with-one-provider-and-n-consumers-authored-section-correspondence-is-cut.md))
+into `block_realizations` (below), product-scoped — `GET /api/approvals/{id}/delta` and the
+`arc42_section == "11"` release-sign-off attach (`api_open_section_ratification`) now join through
+`product_blocks.describing_section` instead of merging every connection in the org.
 
-**`section_correspondence_edges`** (added by revision `0024`, unit D2 / spec [phase-d/11](../../specs/phase-d/11-correspondence-edges/spec-plan.md))
-— the stored section↔artifact realization link, the near-term slice of [product-vision.md §6.2](../../../vision/product-vision.md).
-`id` PK · `tenant_id` (`NOT NULL`, index) · `repo_connection_id` (`NOT NULL`, index) · `arc42_section`
-(`"01"`…`"12"`, only the 5 derived ones populated) · `artifact_path` (repo-relative file path — **file-level
-only**, VD2) · `source` (`structural` \| `llm`) · `created_at` / `updated_at`. `UNIQUE(repo_connection_id,
-arc42_section, artifact_path, source)`. **A projection, not a graph** — no node table, no edge weight, no
-symbol column, no version column (losing it is not a data-loss event; phase-c/01 posture). Written in the
-runtime as a byproduct of baseline derivation (`derive_and_report_baseline_section` — the same call that
-produces `baseline_sections.text`, VD3) and ingested on the same `POST /api/baseline/sections` body via an
-optional `correspondence: [{artifact_path, source}]` list. `structural` = the deterministic file paths the
-section's input document already referenced (`agent_core.baseline_deriver.structural_artifacts` — never a
-second walk of `codebase-map.json`, never prose-scanning, VD1); `llm` = the `BaselineDeriver.derive`
-`realized_by` list, **filtered to the input-document candidate files** (the model narrows within candidates,
-never introduces a path). **Replaced wholesale** per section per non-no-op re-derivation — the ingest handler
-skips the edge write on an `input_digest` no-op (same input ⇒ same edges). `db.replace_section_correspondence_edges`
-/ `get_section_artifacts` (forward: section → artifacts) / `get_artifact_sections` (reverse: artifact →
-sections — the doc→code direction phase-c/02 never built) (both backends, `org_id` a required positional).
+**`product_blocks`** / **`product_seams`** / **`seam_consumers`** / **`block_realizations`**
+(added by revision `0041`, unit D8 / [ADR 0093](../../../decisions/0093-a-seam-is-a-node-with-one-provider-and-n-consumers-authored-section-correspondence-is-cut.md),
+spec [phase-d/17](../../specs/phase-d/17-product-brain-and-block-roster/spec-plan.md) `tasks/03`)
+— the product-scoped block/seam roster. All four are **unsigned rows**: no `status`, no `version`, no
+`ratified_by`/`ratified_against_version` (ADR 0092 §3) — each belongs to exactly one arc42 section
+(`describing_section`, `"05"` today) and inherits that section's owner and staleness for free; moving
+a roster row stales §05 through the **unmodified** D3 path once `tasks/05` lands.
+
+- **`product_blocks`** — `id` PK · `tenant_id` · `product_id` · `block_key` · `name` · `purpose` ·
+  `kind` (`service｜app｜library｜datastore｜job｜external`) · `owner_persona` · `describing_section` ·
+  `created_at`/`updated_at`. `UNIQUE(product_id, block_key)`. Grain ("one deployable thing, or one
+  datastore, or one external system") is a module-docstring rule of thumb, **never enforced** — no
+  cap, no warning (ADR 0093 §2, ADR 0039).
+- **`product_seams`** — a **node**, not an edge: `id` PK · `tenant_id` · `product_id` · `seam_key` ·
+  `provider_block_key` (`NOT NULL` — **exactly one** provider) · `contract_kind` · `identifier` ·
+  `owner_persona` · `stability` · `relationship` · `describing_section` · `created_at`/`updated_at`.
+  `UNIQUE(product_id, seam_key)`. The platform stores identity, ownership and the consumer list —
+  **never the contract schema** (ADR 0093 §1).
+- **`seam_consumers`** — `id` PK · `tenant_id` · `product_id` · `seam_key` · `consumer_block_key` ·
+  `evidence` (`derived｜declared｜unknown`, `NOT NULL`) · `created_at`/`updated_at`.
+  `UNIQUE(product_id, seam_key, consumer_block_key)`. **The unknown rule (ADR 0093 §5), implemented
+  once** in `db.list_seams_with_consumers`: a seam with any `evidence == 'unknown'` consumer row
+  serializes `consumers_state == "unknown"` and `consumers_message ==
+  "unknown consumers — human check"` — **never** rendered as "no consumers". Only an all-`derived`/
+  `declared`, empty list may report "no consumers".
+- **`block_realizations`** — `id` PK · `tenant_id` · `product_id` · `repo_connection_id` · `block_key` ·
+  `path` · `source` · `created_at`/`updated_at`. `UNIQUE(product_id, repo_connection_id, block_key,
+  path)`. **Replaces `section_correspondence_edges`**, generalizing Realization from one repo to many —
+  one block may span repos, one repo may own several blocks (ADR 0093 §4). Populated by unit D8
+  `tasks/04`'s ordered import — see [map/03](03-runtime-flows.md#r14--the-ordered-first-import-that-populates-the-product-roster) R14.
+
+Store functions (both backends, `org_id`/`product_id` required positionals, plain CRUD — `tasks/04`'s
+import decides conflicts, not the store): `list_product_blocks`/`get_product_block`/
+`upsert_product_block`/`delete_product_block`, `list_product_seams`/`get_product_seam`/
+`upsert_product_seam`/`delete_product_seam`, `list_seam_consumers`/`upsert_seam_consumer`/
+`delete_seam_consumer`, `list_block_realizations`/`upsert_block_realization`/
+`delete_block_realization`, and `list_seams_with_consumers` — every seam joined with its consumer
+rows, the single implementation of the unknown-consumer serialization rule.
 
 **`product_profiles`** + **`product_profile_answers`** (added by revision `0029`, unit D6 /
 [ADR 0071](../../../decisions/0071-the-product-ontology-is-an-authored-schema-the-onboarding-interview-is-llm-run.md),
 spec [phase-d/13](../../specs/phase-d/13-product-ontology-and-onboarding-interview/spec-plan.md) `tasks/01`)
 — the onboarding interview's answer store, against the authored ontology
-`agent_core/ontology/product_ontology.v1.json` (`agent_core.ontology.load_ontology`, cached, fails
-loudly on a malformed artifact). `product_profiles`: `id` PK · `tenant_id`/`org_id` (`NOT NULL`,
+`agent_core/ontology/product_ontology.v{1,2}.json` (`agent_core.ontology.load_ontology(version)`,
+cached per version, fails loudly on a malformed artifact). **v2** (unit D8, [ADR 0095](../../../decisions/0095-the-onboarding-interview-learns-repository-roles-and-per-repo-build-and-test.md),
+spec [phase-d/17](../../specs/phase-d/17-product-brain-and-block-roster/spec-plan.md) `tasks/02`)
+adds a `record_list` field type (a list of objects with a declared per-item schema, `_ALLOWED_ITEM_TYPES`
+— no nested `record_list`) and one field, `repositories` (`url`/`role` [`backend｜frontend｜database｜other`]
+/`build_command`/`test_command` per item), demoting the v1 product-level `build_command`/`test_command`/
+`package_manager`/`primary_language` to optional monorepo shorthand — the per-repository answer wins
+where both are present. `agent_core.ontology.CURRENT_ONTOLOGY_VERSION` (`2`) is what a *new* profile
+pins to (`get_or_create_org_product_profile`'s callers); an existing v1-pinned profile is never
+re-pinned or backfilled, and `product_ontology.v1.json` stays on disk unchanged.
+`agent_core.ontology.derive_repo_import_order` is a pure helper (next to the loader, no DB, no API)
+turning a `repositories` answer into the suggested multi-repo import order — backends, then database,
+then frontend, then other, stable by answer order — consumed by unit D8 `tasks/04`'s import, never
+enforced. `product_profiles`: `id` PK · `tenant_id`/`org_id` (`NOT NULL`,
 index) · `name` · `ontology_version` (which artifact version this profile answers against) ·
 `created_at`/`updated_at`. `product_profile_answers` mirrors `baseline_sections`' shape deliberately:
 `id` PK · `tenant_id` (index) · `product_profile_id` (`NOT NULL`, index; `UNIQUE(product_profile_id,
@@ -761,7 +859,10 @@ but `observed` — the same unit-invariant guard `upsert_baseline_section` uses)
 token-looking value through `agent_monitoring.secret_refs.reject_if_credential_shaped` (`HTTPException`
 422, same message class as `api._validate_binding_reference`). `db.compute_completeness`-equivalent
 logic lives in `agent_core.ontology.compute_completeness` — pure, no DB, never stored (`grep
-completeness agent_monitoring/migrations/` is empty by design). A field whose authoritative home is
+completeness agent_monitoring/migrations/` is empty by design). A `record_list` field (v2) counts as
+answered when its value is a list with ≥1 item and every item answers every `required` item-field;
+an incomplete item is reported per-item as `"<field_key>[<index>].<item_key>"` in `missing_required`
+rather than the bare field key. A field whose authoritative home is
 `org_runtime_config`/`repo_connections` still gets an answer row here (`writes_through_to` in the
 ontology) — the row records that it was asked; the authoritative value stays where P7/phase-d/01 put
 it. Read via `GET /api/ontology[?version=]` (membership-gated on a required `org_id` query param),

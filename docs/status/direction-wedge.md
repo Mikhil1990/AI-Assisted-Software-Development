@@ -7,37 +7,37 @@
 
 ### Entry index — newest first
 
-84 entries, 2432 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+84 entries, 2422 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-05 | ["First sign-in founds an org" is retired; unit P8 complete](#2026-09-05-first-sign-in-founds-an-org-is-retired-unit-p8-complete) | 2521–2529 |
-| 2026-09-05 | [Org founding stops being "every first sign-in founds an org"](#2026-09-05-org-founding-stops-being-every-first-sign-in-founds-an-org) | 2490–2520 |
-| 2026-09-04 | [R16 (AWS multi-region reads) Mode A closed](#2026-09-04-r16-aws-multi-region-reads-mode-a-closed) | 2455–2489 |
-| 2026-09-04 | [Product constitution is one shared file set; repo constitution is this tree only](#2026-09-04-product-constitution-is-one-shared-file-set-repo-constitution-is-this-tree-only) | 2438–2454 |
-| 2026-09-04 | [Product brain vs constitution; update the brain only at feature close](#2026-09-04-product-brain-vs-constitution-update-the-brain-only-at-feature-close) | 2419–2437 |
-| 2026-09-04 | [AWS reads stay single-region for now; multi-region is its own unit (R16)](#2026-09-04-aws-reads-stay-single-region-for-now-multi-region-is-its-own-unit-r16) | 2401–2418 |
-| 2026-09-03 | [After the mechanism, the experience: three units for the cloud connector, and the platform's fir](#2026-09-03-after-the-mechanism-the-experience-three-units-for-the-cloud-connector-and-the-platforms-first-hosted-llm-call) | 2346–2400 |
-| 2025-05-08 | (entry) | 2299–2345 |
-| 2026-09-03 | [The Azure leg of R12 changes anchor: a managed identity in our tenant, not our own issuer (ADR 0](#2026-09-03-the-azure-leg-of-r12-changes-anchor-a-managed-identity-in-our-tenant-not-our-own-issuer-adr-0080) | 2291–2298 |
-| 2026-09-02 | [A new direction: a hosted, credential-free path into a customer's cloud (unit R12)](#2026-09-02-a-new-direction-a-hosted-credential-free-path-into-a-customers-cloud-unit-r12) | 2211–2290 |
-| 2026-09-01 | [Unit D5 decisions closed: a vision section is an ordinary `baseline_sections` row](#2026-09-01-unit-d5-decisions-closed-a-vision-section-is-an-ordinary-baselinesections-row) | 2194–2210 |
-| 2026-09-01 | [Unit A6 decisions closed: the observability connector family ships no receiver](#2026-09-01-unit-a6-decisions-closed-the-observability-connector-family-ships-no-receiver) | 2181–2193 |
-| 2026-09-01 | [Onboarding goes local-first (ADR 0070); the product profile becomes a hosted asset we hold (ADR](#2026-09-01-onboarding-goes-local-first-adr-0070-the-product-profile-becomes-a-hosted-asset-we-hold-adr-0071) | 2102–2180 |
-| 2026-08-31 | [The reactive arc gets a live input: observability becomes a connector *family* (ADR 0068); the o](#2026-08-31-the-reactive-arc-gets-a-live-input-observability-becomes-a-connector-family-adr-0068-the-org-stays-flat-adr-0067) | 2063–2101 |
-| 2026-08-31 | [Unit P7 decisions closed: the hosted org is the tenant, one identity](#2026-08-31-unit-p7-decisions-closed-the-hosted-org-is-the-tenant-one-identity) | 2021–2062 |
-| 2026-08-31 | [Unit R11 built: the hosted webhook PR path is analysis-and-gate](#2026-08-31-unit-r11-built-the-hosted-webhook-pr-path-is-analysis-and-gate) | 2010–2020 |
-| 2026-08-31 | [Unit R11 decisions closed; the hosted webhook PR path becomes analysis-and-gate](#2026-08-31-unit-r11-decisions-closed-the-hosted-webhook-pr-path-becomes-analysis-and-gate) | 1979–2009 |
-| 2026-08-30 | [Units D2 + D3 decisions closed; the document layer's headline capability is specified](#2026-08-30-units-d2-d3-decisions-closed-the-document-layers-headline-capability-is-specified) | 1941–1978 |
-| 2026-08-30 | [The SRE/Ops approver is an org-scoped persona slot (ADR 0063)](#2026-08-30-the-sreops-approver-is-an-org-scoped-persona-slot-adr-0063decisions0063-the-sre-ops-approver-is-an-org-scoped-persona-slot-not-a-per-dossier-claimmd) | 1922–1940 |
-| 2026-08-30 | [Cloud operations (Track C) is three agents; the after-the-code agents propose, not just review (](#2026-08-30-cloud-operations-track-c-is-three-agents-the-after-the-code-agents-propose-not-just-review-adr-0061decisions0061-cloud-operations-is-three-agents-two-solution-proposers-and-one-problem-findermd) | 1895–1921 |
-| 2026-08-30 | [Unit R3 built: webhook handlers enqueue payload-only (ADR 0059)](#2026-08-30-unit-r3-built-webhook-handlers-enqueue-payload-only-adr-0059decisions0059-webhook-handlers-enqueue-payload-only-enrichment-runs-in-the-workermd) | 1883–1894 |
-| 2026-08-30 | [Cloud operations is a read-and-propose track, split out of R1 (ADR 0057)](#2026-08-30-cloud-operations-is-a-read-and-propose-track-split-out-of-r1-adr-0057decisions0057-cloud-operations-is-a-read-and-propose-track-the-org-iam-is-the-write-gatemd) | 1849–1882 |
-| 2026-08-30 | [Onboarding is Job A only; the `deploy` demo scaffolding is retired (ADR 0056)](#2026-08-30-onboarding-is-job-a-only-the-deploy-demo-scaffolding-is-retired-adr-0056decisions0056-onboarding-is-job-a-only-the-deploy-demo-scaffolding-is-retiredmd) | 1815–1848 |
-| 2026-08-30 | [The runbook is retired; the unit catalog is the single planning document (ADR 0055)](#2026-08-30-the-runbook-is-retired-the-unit-catalog-is-the-single-planning-document-adr-0055decisions0055-the-unit-catalog-is-the-single-planning-document-the-runbook-is-retiredmd) | 1791–1814 |
-| 2026-08-30 | [Unit S6 (persona coverage fallback) — Mode A decisions closed (ADR 0053)](#2026-08-30-unit-s6-persona-coverage-fallback-mode-a-decisions-closed-adr-0053decisions0053-persona-auto-coverage-is-a-standing-admin-delegation-attributed-to-the-adminmd) | 1739–1790 |
-| 2026-08-30 | [Unit R2 (publish the runtime distribution) — Mode A decisions closed (ADR 0052)](#2026-08-30-unit-r2-publish-the-runtime-distribution-mode-a-decisions-closed-adr-0052decisions0052-runtime-distribution-is-a-private-org-scoped-marketplacemd) | 1686–1738 |
-| 2026-08-29 | [Unit D1 (`phase-d/10`) complete: the Baseline Object ships (Mode B, `tasks/02`)](#2026-08-29-unit-d1-phase-d10-complete-the-baseline-object-ships-mode-b-tasks02) | 1661–1685 |
+| 2026-09-05 | ["First sign-in founds an org" is retired; unit P8 complete](#2026-09-05-first-sign-in-founds-an-org-is-retired-unit-p8-complete) | 2511–2519 |
+| 2026-09-05 | [Org founding stops being "every first sign-in founds an org"](#2026-09-05-org-founding-stops-being-every-first-sign-in-founds-an-org) | 2480–2510 |
+| 2026-09-04 | [R16 (AWS multi-region reads) Mode A closed](#2026-09-04-r16-aws-multi-region-reads-mode-a-closed) | 2445–2479 |
+| 2026-09-04 | [Product constitution is one shared file set; repo constitution is this tree only](#2026-09-04-product-constitution-is-one-shared-file-set-repo-constitution-is-this-tree-only) | 2428–2444 |
+| 2026-09-04 | [Product brain vs constitution; update the brain only at feature close](#2026-09-04-product-brain-vs-constitution-update-the-brain-only-at-feature-close) | 2409–2427 |
+| 2026-09-04 | [AWS reads stay single-region for now; multi-region is its own unit (R16)](#2026-09-04-aws-reads-stay-single-region-for-now-multi-region-is-its-own-unit-r16) | 2391–2408 |
+| 2026-09-03 | [After the mechanism, the experience: three units for the cloud connector, and the platform's fir](#2026-09-03-after-the-mechanism-the-experience-three-units-for-the-cloud-connector-and-the-platforms-first-hosted-llm-call) | 2336–2390 |
+| 2025-05-08 | (entry) | 2289–2335 |
+| 2026-09-03 | [The Azure leg of R12 changes anchor: a managed identity in our tenant, not our own issuer (ADR 0](#2026-09-03-the-azure-leg-of-r12-changes-anchor-a-managed-identity-in-our-tenant-not-our-own-issuer-adr-0080) | 2281–2288 |
+| 2026-09-02 | [A new direction: a hosted, credential-free path into a customer's cloud (unit R12)](#2026-09-02-a-new-direction-a-hosted-credential-free-path-into-a-customers-cloud-unit-r12) | 2201–2280 |
+| 2026-09-01 | [Unit D5 decisions closed: a vision section is an ordinary `baseline_sections` row](#2026-09-01-unit-d5-decisions-closed-a-vision-section-is-an-ordinary-baselinesections-row) | 2184–2200 |
+| 2026-09-01 | [Unit A6 decisions closed: the observability connector family ships no receiver](#2026-09-01-unit-a6-decisions-closed-the-observability-connector-family-ships-no-receiver) | 2171–2183 |
+| 2026-09-01 | [Onboarding goes local-first (ADR 0070); the product profile becomes a hosted asset we hold (ADR](#2026-09-01-onboarding-goes-local-first-adr-0070-the-product-profile-becomes-a-hosted-asset-we-hold-adr-0071) | 2092–2170 |
+| 2026-08-31 | [The reactive arc gets a live input: observability becomes a connector *family* (ADR 0068); the o](#2026-08-31-the-reactive-arc-gets-a-live-input-observability-becomes-a-connector-family-adr-0068-the-org-stays-flat-adr-0067) | 2053–2091 |
+| 2026-08-31 | [Unit P7 decisions closed: the hosted org is the tenant, one identity](#2026-08-31-unit-p7-decisions-closed-the-hosted-org-is-the-tenant-one-identity) | 2011–2052 |
+| 2026-08-31 | [Unit R11 built: the hosted webhook PR path is analysis-and-gate](#2026-08-31-unit-r11-built-the-hosted-webhook-pr-path-is-analysis-and-gate) | 2001–2010 |
+| 2026-08-31 | [Unit R11 decisions closed; the hosted webhook PR path becomes analysis-and-gate](#2026-08-31-unit-r11-decisions-closed-the-hosted-webhook-pr-path-becomes-analysis-and-gate) | 1970–2000 |
+| 2026-08-30 | [Units D2 + D3 decisions closed; the document layer's headline capability is specified](#2026-08-30-units-d2-d3-decisions-closed-the-document-layers-headline-capability-is-specified) | 1932–1969 |
+| 2026-08-30 | [The SRE/Ops approver is an org-scoped persona slot (ADR 0063)](#2026-08-30-the-sreops-approver-is-an-org-scoped-persona-slot-adr-0063decisions0063-the-sre-ops-approver-is-an-org-scoped-persona-slot-not-a-per-dossier-claimmd) | 1913–1931 |
+| 2026-08-30 | [Cloud operations (Track C) is three agents; the after-the-code agents propose, not just review (](#2026-08-30-cloud-operations-track-c-is-three-agents-the-after-the-code-agents-propose-not-just-review-adr-0061decisions0061-cloud-operations-is-three-agents-two-solution-proposers-and-one-problem-findermd) | 1886–1912 |
+| 2026-08-30 | [Unit R3 built: webhook handlers enqueue payload-only (ADR 0059)](#2026-08-30-unit-r3-built-webhook-handlers-enqueue-payload-only-adr-0059decisions0059-webhook-handlers-enqueue-payload-only-enrichment-runs-in-the-workermd) | 1875–1885 |
+| 2026-08-30 | [Cloud operations is a read-and-propose track, split out of R1 (ADR 0057)](#2026-08-30-cloud-operations-is-a-read-and-propose-track-split-out-of-r1-adr-0057decisions0057-cloud-operations-is-a-read-and-propose-track-the-org-iam-is-the-write-gatemd) | 1841–1874 |
+| 2026-08-30 | [Onboarding is Job A only; the `deploy` demo scaffolding is retired (ADR 0056)](#2026-08-30-onboarding-is-job-a-only-the-deploy-demo-scaffolding-is-retired-adr-0056decisions0056-onboarding-is-job-a-only-the-deploy-demo-scaffolding-is-retiredmd) | 1807–1840 |
+| 2026-08-30 | [The runbook is retired; the unit catalog is the single planning document (ADR 0055)](#2026-08-30-the-runbook-is-retired-the-unit-catalog-is-the-single-planning-document-adr-0055decisions0055-the-unit-catalog-is-the-single-planning-document-the-runbook-is-retiredmd) | 1783–1806 |
+| 2026-08-30 | [Unit S6 (persona coverage fallback) — Mode A decisions closed (ADR 0053)](#2026-08-30-unit-s6-persona-coverage-fallback-mode-a-decisions-closed-adr-0053decisions0053-persona-auto-coverage-is-a-standing-admin-delegation-attributed-to-the-adminmd) | 1731–1782 |
+| 2026-08-30 | [Unit R2 (publish the runtime distribution) — Mode A decisions closed (ADR 0052)](#2026-08-30-unit-r2-publish-the-runtime-distribution-mode-a-decisions-closed-adr-0052decisions0052-runtime-distribution-is-a-private-org-scoped-marketplacemd) | 1678–1730 |
+| 2026-08-29 | [Unit D1 (`phase-d/10`) complete: the Baseline Object ships (Mode B, `tasks/02`)](#2026-08-29-unit-d1-phase-d10-complete-the-baseline-object-ships-mode-b-tasks02) | 1661–1677 |
 | 2026-08-29 | [Unit S3 (persona slot assignment) — Mode A decisions closed (ADR 0050)](#2026-08-29-unit-s3-persona-slot-assignment-mode-a-decisions-closed-adr-0050decisions0050-persona-slot-assignment-replaces-self-service-claiming-with-admin-assignmentmd) | 1628–1660 |
 | 2026-08-29 | [Authority docs reconciled to the implementation logs (`/product-change`, no code)](#2026-08-29-authority-docs-reconciled-to-the-2026-08-29-implementation-logs-product-change-no-code) | 1603–1627 |
 | 2026-08-29 | [Unit P5 (`phase-d/09`) reopened and closed: the session machinery gets a trigger (ADR 0049)](#2026-08-29-unit-p5-phase-d09-reopened-and-closed-the-session-machinery-gets-a-trigger-adr-0049decisions0049-session-context-memory-binds-to-the-feature-dossier-with-a-two-stage-digestmd) | 1556–1602 |
@@ -1660,17 +1660,9 @@ signed org's requirement (ADR 0033 as amended).
 
 ### 2026-08-29 — Unit D1 (`phase-d/10`) complete: the Baseline Object ships (Mode B, `tasks/02`)
 
-`tasks/02` built and verified — the last unbuilt task of unit D1. `cmd_open_dossier` now derives
-`baseline_sections` rows 11 and 10 from the Change Impact + Incident Learning / Feature Build outputs
-it already produces (input-gated `BaselineDeriver`, best-effort). The `section_ratification`
-`approvals` gate type is added at the app level (no migration — the type set isn't schema-enforced):
-`POST /api/baseline/sections/{id}/ratification` opens it against a section's current `version`, and
-`api._approve_section_ratification` is the **only** path that writes `status='ratified'` (via
-`db.ratify_baseline_section`), refusing with `409` if the version moved since the gate opened — a hard
-refuse, no staleness behaviour (that's D3). `upsert_baseline_section` gains a `status` guard that
-raises; its test ships. Read routes `GET /api/orgs/{id}/repos/{repo_id}/baseline[/{arc42_section}]`
-(org-scoped) and a display-only `Settings.tsx::BaselinePanel`. `uv run pytest` 144 → **145**.
-Postgres store branches and live-model derivation are dialect-neutral / stub-verified only.
+`tasks/02` built and verified — the last unbuilt task of unit D1. `uv run pytest` 144 → **145**.
+Full build detail: [phase-d-implementation-log.md](phase-d-implementation-log.md) (2026-08-29
+phase-d/10 `tasks/02` entry).
 
 **Unit D1 is complete** — all three task files (`tasks/03`, `tasks/01` incl. step 6a, `tasks/02`)
 built and verified 2026-08-29 (ADRs 0047 + 0048). D1 unblocks **D3** (staleness propagation now has
@@ -1885,12 +1877,11 @@ Infrastructure / DevOps / SRE (SRE is new — a persona today, not an agent).
 Not a change of direction — R3 was already scoped by ADR 0057. Recorded here because a new ADR
 was cut. **Decided (user, 2026-08-30):** a webhook handler's synchronous job is authenticate →
 filter → resolve tenant from payload → one `enqueue_webhook_job` call; every API fetch and DB
-query moves to the dispatched worker. Mechanism: shared `adapters/_webhook_queue.py` helper +
-`WEBHOOK_FANOUT_ORG` sentinel; ADO `get_ticket` → `agent-cli plan --from-ticket`; push
-`repo_connections` fan-out → new `agent-cli reindex-push`. Enrichment failure fails the job with
-captured stderr — no new `jobs` status. Built same session (Mode A + Mode B), spec
+query moves to the dispatched worker. Built same session (Mode A + Mode B), spec
 [phase-b/20](../constitution/specs/phase-b/20-webhook-request-path-deblocking/spec-plan.md),
-`pytest` 152 → 161. Live cloud-delivery verification waits on unit R1's deployed entrypoint.
+`pytest` 152 → 161. Live cloud-delivery verification waits on unit R1's deployed entrypoint. Full
+build detail: [phase-b-implementation-log.md](phase-b-implementation-log.md) (2026-08-30
+phase-b/20 entry).
 
 ### 2026-08-30 — Cloud operations (Track C) is three agents; the after-the-code agents propose, not just review ([ADR 0061](../decisions/0061-cloud-operations-is-three-agents-two-solution-proposers-and-one-problem-finder.md))
 
@@ -2011,12 +2002,11 @@ and the assumption recorded; it does not wait on P7. No code this session (N17).
 
 Mode B (following the same session's Mode A above). **Unit R11 / [phase-b/28](../constitution/specs/phase-b/28-hosted-webhook-hitl-gate/spec-plan.md)
 is built** — [ADR 0064](../decisions/0064-the-hosted-pr-review-gate-posts-on-a-human-decision-and-never-blocks-merge.md),
-`pytest 272 → 280`. The hosted `impact-pr` worker job now parks at a `pr_review` approval and posts
-nothing to the PR; the human decision enqueues an `impact-pr-publish` job that posts the one sticky
-comment. Advisory — no merge block. Closes the "two flows, two human contracts" divergence
-[ADR 0012](../decisions/0012-hosted-webhook-path-gets-a-dashboard-hitl-gate.md) named in 2026-08.
-No Alembic migration. Residual: the Model B `tenant_id` ↔ hosted `org_id` gap (unit **P7**).
-Nothing committed (K8).
+`pytest 272 → 280`. Advisory only — no merge block. Closes the "two flows, two human contracts"
+divergence [ADR 0012](../decisions/0012-hosted-webhook-path-gets-a-dashboard-hitl-gate.md) named
+in 2026-08. Residual: the Model B `tenant_id` ↔ hosted `org_id` gap (unit **P7**). Full build
+detail: [phase-b-implementation-log.md](phase-b-implementation-log.md) (2026-08-31 entry). Nothing
+committed (K8).
 
 ### 2026-08-31 — Unit P7 decisions closed: the hosted org is the tenant, one identity
 

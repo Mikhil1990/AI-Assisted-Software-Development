@@ -93,6 +93,8 @@ until a human acts.
 | `test_coverage` | QA / Test Owner | — (dossier ratification, no payload) | phase-d/06 only: ratifies dossier section 10, created once a prior Feature Build run's evidence is found for the PR | ✅ (dossier flow only) |
 | `ui_review` | UX Designer | rendered/annotated UI diff | Unblocks merge approval | ⬜ |
 | `platform_rollout` | Platform Admin | prompt/template/eval diff | Promotes across tenants — **separate auth boundary** | ⬜ |
+| `seam_change` | the seam's `owner_persona` | proposal + consumer list w/ evidence + human-ticked `breaks_existing_callers` (never computed, ADR 0093 §1) | Applies the change to `product_seams`/`seam_consumers`, re-derives §05 (bumps its version, stales its signer via D3's unmodified path), and — if ticked — has already notified every consuming connection at open time and re-notifies that it landed | ✅ (unit D8, [ADR 0094](../decisions/0094-a-feature-is-decided-twice-the-level-1-gate-and-the-callback-benchmark.md) §4) |
+| `drift_check` | whoever signed the affected section | `{arc42_section, predicted, actual}` touch sets | Records the human's classification — approve = `fine` (no miss), reject = `something_wrong` (a miss, reason = the note). Writes no section text; the code already won the text | ✅ (unit D8, ADR 0094 §6 — conditional, opened only on `actual ≠ predicted`, so not a third mandatory touchpoint per §7) |
 
 `feature_scope`/`feature_spec`/`test_coverage` are now built, but **only for phase-d/06's Feature
 Dossier ratification flow** — a plain status-flip gate on a `dossiers` row, no `payload` column, no

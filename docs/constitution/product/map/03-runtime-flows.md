@@ -685,3 +685,216 @@ any Track C read (F20a/F20c) or A6 observability read
 **The customer's own cloud is the enforcement point, not our code.** The whole unit exists so that
 what we hold is a reference, revocable unilaterally by the customer, with nothing to leak: no
 credential of theirs exists anywhere in this system.
+
+## R14 — The ordered first import that populates the product roster ✅ — [ADR 0093](../../../decisions/0093-a-seam-is-a-node-with-one-provider-and-n-consumers-authored-section-correspondence-is-cut.md) + [ADR 0095](../../../decisions/0095-the-onboarding-interview-learns-repository-roles-and-per-repo-build-and-test.md)
+
+Unit D8 · spec [phase-d/17](../../specs/phase-d/17-product-brain-and-block-roster/tasks/04-first-import.md) `tasks/04`. Sequences the existing, **unmodified** `RepoOnboarder.run` once per
+repository named in the org's `repositories` ontology answer — it does not replace that path, only
+orders calls to it. Entirely stateless across HTTP/CLI calls: the suggested order, the order used,
+and any conflict are computed fresh every time and returned in the response — no new table holds
+"the import" between calls.
+
+```
+agent-cli import-product --org-id <id> [--order u1,u2,...] [--resolutions '{...}']
+  POST /api/products/{product_id}/import   {order?, resolutions?}
+    → agent_core.agents.product_import.run_product_import
+1. read the `repositories` answer (agent_core.ontology.loader — skips a `produced_by="auto"`
+   unconfirmed row, same rule compute_completeness uses)
+2. derive_repo_import_order(repositories)  →  suggested_order   (agent_core/ontology/import_order.py,
+   tasks/02 — backends, then database, then frontend, then other)
+3. used_order = caller's `order` verbatim, else suggested_order   (never validated against the
+   suggestion — ADR 0095 §2, a human may always reorder)
+4. for each url in used_order, IN ORDER:
+   a. find-or-create its repo_connections row (matched by remote_url within the org)
+   b. RepoOnboarder().run(repo_url=url)   — UNCHANGED, the same call single-repo onboarding uses;
+      its return already carries the freshly materialized codebase_map, so there is no second read
+      and no read of any OTHER repo's map (Review Note 9)
+   c. import_repo_proposal(...) derives from THIS repo's map only:
+        propose_block(url, role)          → one product_blocks row, "one deployable thing" grain
+                                             (ADR 0093 §2), block_key = a deterministic slug of the
+                                             URL (same URL ⇒ same key, every run)
+        propose_seams(block_key, map)     → one product_seams row per HTTP endpoint the map
+                                             reports, contract_kind="http"
+      – identical to what's already stored ⇒ writes nothing (idempotence)
+      – new block_key ⇒ insert
+      – existing block_key, kind/name/owner_persona differ ⇒ CONFLICT (no auto-match, ever —
+        Review Note 4): halt before writing anything for this repository, return the existing block
+        list beside the proposal and named options (keep_existing / take_proposed / merge /
+        new_block)
+      – every proposed seam's consumer is recorded `unknown` (never zero rows — ADR 0093 §5); level
+        1 cannot see who calls it without reading a second repo, so it says so
+   d. on conflict: STOP the whole import here — repositories already imported earlier in this call
+      keep their writes; repositories after the stopped one are not attempted
+5. no conflict ⇒ §05 is derived ONCE, after the loop (tasks/05's deriver; tolerated absent until
+   then — Step 6, never per repository)
+6. resume: call again with `resolutions = {block_key: {"action", "target_block_key"?}}` — the
+   already-imported repositories re-propose identically and write nothing; the previously
+   conflicting one applies the resolution and the loop continues past it
+```
+
+**Why no import-state table.** This task's one-migration budget was spent on `tasks/03`'s roster
+tables. Persisting "the import" would need a fifth table this unit did not spend on — instead the
+whole operation recomputes from the ground truth (the `repositories` answer + the roster's current
+rows) on every call, which is also what makes idempotence free: an unchanged repository always
+re-proposes byte-identical rows.
+
+**Not verified:** a live multi-repo import over real network clones within one HTTP request — the
+same "exceeds any sane HTTP timeout" caveat `POST .../onboard` job-queues around applies here too,
+and this route does not yet queue it (a production hardening pass should, exactly the way `POST
+.../onboard` does for a single repo). Tests substitute `onboard_repo` with a fake that skips the
+network entirely.
+
+## R15 — The level-1 decision gate and the version-stamped per-repo hand-off ✅ — [ADR 0094](../../../decisions/0094-a-feature-is-decided-twice-the-level-1-gate-and-the-callback-benchmark.md)
+
+Unit D8 · spec [phase-d/17](../../specs/phase-d/17-product-brain-and-block-roster/tasks/07-level-1-gate-and-handoff.md)
+`tasks/07`. The **first of the two mandatory human touchpoints** per feature (ADR 0094 §7; the
+second is `tasks/09`'s close-time drift check). A gate on the **front** of the existing dossier
+flow — not a new session kind, not one of `DOSSIER_GATE_TYPES`, and it never touches
+`DOSSIER_GATE_SECTION` / `_maybe_open_closing_gate`.
+
+```
+POST /api/dossiers/{id}/level-1   {feature_description}
+  → agent_monitoring.level_1.compute_level_1_dispatch(conn, org_id, product_id, feature_description)
+      a PURE JOIN over product_blocks / product_seams / seam_consumers / block_realizations —
+      no LLMClient, no scoring, NO codebase map, NO repo file path (Review Notes 8/9); bounded
+      by block count
+    1. tokens = words (len ≥ 3) of the description
+    2. matched = blocks whose block_key/name/purpose/kind contains any token
+    3. matched empty        ⇒ touched = ALL blocks  ("matched nothing — full roster, level 2 filters")
+       matched non-empty    ⇒ touched = matched ∪ every block on the other end of a seam a
+                              matched block touches   (seam closure — over-inclusive by design)
+    4. touched seams   = seams whose provider or any consumer is in the touched set
+       a seam with an evidence='unknown' consumer carries `unknown consumers — human check`
+       (db.list_seams_with_consumers — the single implementation of ADR 0093 §5) and is NEVER
+       rendered as "no consumers"
+    5. touched sections = distinct describing_section of touched blocks + seams, each with its
+       SECTION_ACCOUNTABLE_PERSONA
+    6. repos = distinct repo_connection_id of block_realizations for the touched blocks
+  → db.create_level_1_decision_approval(...)  — a `level_1_decision` approval, run_id NULL,
+    tenant_id = org, patch_data.dispatch = the computed dispatch, persona `architect`,
+    assigned_to = dossiers.claims_json["architect"].  ALWAYS opened — no confidence branch,
+    no auto-approve, no "simple feature" shortcut (ADR 0094 §2).  Re-runnable: a second call
+    opens a second gate.
+
+POST /api/approvals/{id}/approve   (approval.type == level_1_decision)
+  → _helpers._approve_level_1_decision  (assignee or org-admin substitute, same gate as every
+    dossier gate)
+    1. db.add_dossier_touches(kind="predicted", source="level_1_decision") — one row per touched
+       block, seam and section; idempotent on UNIQUE(dossier_id, target_type, target_key, kind),
+       so a second resolve inserts nothing.  `predicted` is NEVER overwritten by `tasks/09`'s
+       `actual` rows — separate rows, and the gap between them is the benchmark (ADR 0094 §5)
+    2. read baseline_sections version of "05" (0 if no §05 row yet)
+    3. for each repo in dispatch.repos: if it has no hand-off yet, cut one via
+       db.put_dossier_handoff — level_1.build_repo_handoff(dispatch, repo) = this repo's slice
+       (its blocks + their realization paths), the seam contracts it must honour with owners
+       and consumer states (a seam with unknown consumers is in EVERY affected repo's hand-off),
+       and section_05_version.  Written ONCE — put_dossier_handoff refuses to overwrite
+       (ADR 0094 §3), so a re-opened gate skips a repo that already has one
+
+POST /api/approvals/{id}/reject   → records the scoping is not sanctioned; no touches, no
+  hand-off; the dossier stays open for a fresh level-1 pass
+
+GET /api/dossiers/{id}/handoffs/{connection_id}  → the stored document VERBATIM, including its
+  §05 version stamp.  404 until the gate resolves.  Never regenerated on read (ADR 0094 §3) —
+  if it were, the version stamp would be meaningless and `tasks/09`'s callback count
+  unfalsifiable.
+GET /api/dossiers/{id}  → gains `level_1` (the newest gate, or null) and `handoffs` (the stored
+  documents) so the SPA renders both with no extra fetch.
+```
+
+**Why the hand-off is stored, not a message.** The §05 version it was cut from must stay
+resolvable after §05 moves on, so that a later disagreement is attributable to a specific picture
+of the product (ADR 0094 §3). `dossier_handoffs` was created by `tasks/06`'s migration `0042` —
+`tasks/07` only writes the row.
+
+**Not verified:** live SPA rendering of the panel and hand-offs against a real backend (no
+browser run this session — backend criteria verified via a throwaway `TestClient` test, deleted
+after, K7); Postgres (same pre-existing `alembic_version` wall as `0040`–`0042`).
+
+## R16 — The `seam_change` callback and the callback benchmark ✅ — [ADR 0094](../../../decisions/0094-a-feature-is-decided-twice-the-level-1-gate-and-the-callback-benchmark.md) §4/§5/§6/§7
+
+Unit D8 · spec [phase-d/17](../../specs/phase-d/17-product-brain-and-block-roster/tasks/08-seam-change-approval.md)
+`tasks/08`+`tasks/09` (session B5, **built 2026-09-06**). `tasks/08` is the mid-flight callback;
+`tasks/09` is the close-time drift check — the **second and last** mandatory human touchpoint
+(ADR 0094 §7; the first is R15's level-1 gate). No migration in either task: `seam_change` and
+`drift_check` are new `type` values on the existing `approvals` table.
+
+```
+POST /api/seams/{seam_key}/changes   {product_id, dossier_id, repo_connection_id?,
+                                       breaks_existing_callers, proposed_change?,
+                                       caused_by_unknown_consumer?}
+  breaks_existing_callers is REQUIRED (422 if omitted) and taken VERBATIM — the platform holds
+  no seam schema (ADR 0093 §1) and computes nothing here (grep for infer/predict/auto-detect
+  over this path returns nothing, Review Note 6)
+  → db.create_seam_change_approval(...)  — type='seam_change', run_id NULL, tenant_id = org,
+    persona/assigned_to from the seam's owner_persona through dossiers.claims_json.
+    patch_data = {product_id, seam_key, dossier_id, proposed_change, consumers (with each
+    evidence), consumers_state, consumers_message, breaks_existing_callers,
+    unknown_consumer_caused, notified_connections: [], notification_incomplete, landed: false}
+  → IF breaks_existing_callers: notifications.notify_seam_change_consumers(...) — every
+    connection holding a block_realizations row for a consuming block, ONE call per connection,
+    through P4's notify_approval_created (no second notifier) — fires BEFORE the approval
+    resolves. An evidence='unknown' consumer contributes no connection (it has no block to
+    realize) and the payload is marked notification_incomplete=true; the platform NEVER
+    renders "no consumers" for that case (ADR 0093 §5)
+  → unticked: zero notifications, approval still opens
+
+POST /api/approvals/{id}/approve   (type == seam_change)
+  → _helpers._approve_seam_change  (assignee-or-admin substitute against the raising dossier)
+    1. apply proposed_change.fields to product_seams (db.upsert_product_seam) and
+       proposed_change.consumers to seam_consumers (db.upsert_seam_consumer)
+    2. resolve_approval(approved)
+    3. agent_core.agents.product_import.derive_section_05_from_roster(...) — the UNMODIFIED
+       ADR 0048 input gate; bumps baseline_sections."05".version and stales its signer via D3's
+       untouched recompute_section_staleness (best-effort — a missing model logs and never
+       fails the approval)
+    4. IF breaks_existing_callers: re-notify every consuming connection that it LANDED;
+       patch_data.landed = true
+
+POST /api/approvals/{id}/reject   (type == seam_change)   → writes NOTHING — seam and consumers
+  untouched, no §05 re-derivation, no landed notification (assert seam.updated_at unchanged)
+
+--- dossier close (no new route; hooked into the existing closing feature_scope approve) ---
+  → benchmark.write_actual_touches(conn, org, dossier)
+      actual = seams named by this dossier's seam_change approvals + their provider/consumer
+      blocks + describing_section, UNION sections this dossier actually ratified — real
+      signals, NEVER copied from `predicted` (task 09 Step 1)
+  → benchmark.open_drift_checks(conn, org, dossier)
+      diff = predicted ^ actual (symmetric — either direction).  no diff ⇒ nothing opens.
+      diff ⇒ one drift_check approval PER AFFECTED SECTION (not per block/seam), assigned to
+      whoever signed that section (section_ratification.resolved_by, else claims_json's
+      accountable persona, else the org admin).  patch_data = {dossier_id, arc42_section,
+      predicted, actual, classification: null}.  Idempotent — a section already carrying a
+      drift_check for this dossier is skipped
+
+POST /api/approvals/{id}/approve   (type == drift_check)  → classification="fine" — no miss.
+POST /api/approvals/{id}/reject    (type == drift_check)  → classification="something_wrong" —
+  a miss; the reject reason is the note.  NEITHER writes section text — the section's derived
+  text already followed reality through the ordinary re-derivation path (ADR 0094 §6); an
+  unresolved drift_check reports "pending" — neither a miss nor a success
+
+GET /api/products/{id}/benchmark   → agent_monitoring.benchmark.compute_benchmark — COMPUTED AT
+  REQUEST TIME from approvals + dossier_touches, no cache, no stored score:
+    - callbacks per feature = seam_change approvals grouped by raising dossier_id
+    - unknown_consumer_callbacks = the subset whose patch_data.unknown_consumer_caused is true
+    - matched / unpredicted / unreached predicted-vs-actual counts, human_classification
+      (fine｜something_wrong｜pending) from the section's drift_check approval(s)
+    - joint_reading: low callbacks + predicted≈actual = success; low callbacks + predicted≠actual
+      = silent drift — the two signals are reported side by side, never one collapsed score
+  It gates NOTHING — no threshold, no warning banner, no blocked dossier anywhere in this path
+```
+
+**Why the benchmark reads `approvals` + `dossier_touches` directly instead of a stored
+aggregate.** A cached number is exactly the "collapsed score" ADR 0094 §5 warns against, and a
+periodic recompute job would be the poller ADR 0068 forbids. Two consecutive calls after a new
+`seam_change` row reflect it immediately — no invalidation step exists because nothing is cached.
+
+**Not verified this session:** Postgres (same pre-existing `alembic_version` wall as
+`0040`–`0042` — no migration in this pair of tasks, so the wall is unchanged, not widened); a
+real LLM call for the seam-change approve path's §05 re-derivation (a stubbed `BaselineDeriver`
+and a stubbed LLM-client factory were used — the version-bump and staleness behaviour are
+model-independent, same posture as R15); live email/Slack delivery for
+`notify_seam_change_consumers` (P4's own channels are best-effort and already unverified live —
+this session verified the call count, not delivery); live SPA rendering of the `seam_change` /
+`drift_check` panels and the benchmark table against a running backend (`tsc -b` and
+`npx vitest run` — 47 passed, unchanged — are the signals; no browser this session).

@@ -45,7 +45,10 @@ def _ingest(tc, *, text, digest):
 def _section_id(db_path):
     conn = db.get_connection(db_path)
     try:
-        return db.get_baseline_section(conn, "local", _RC, "11")["id"]
+        product = db.get_or_create_org_product_profile(
+            conn, "local", name="local", ontology_version=1
+        )
+        return db.get_baseline_section(conn, "local", product["id"], "11")["id"]
     finally:
         conn.close()
 

@@ -82,8 +82,9 @@ Still no brain write until close.
 close (A1).
 
 **B2.** Product constitution = one shared file set (WikiSkill). Every repo **operates the same set**.
-Repo constitution = this tree only, in **their git**. Do not merge N repo rules files to invent a
-product constitution.
+Repo constitution = this tree only — **hosted per repo connection and materialized into the working
+tree per run, not committed to their git** (placement decided 2026-09-05; the original wording said
+"in their git"). Do not merge N repo rules files to invent a product constitution.
 
 ---
 
@@ -111,7 +112,7 @@ agents guess, and why two services of the same product drift.
 
 | Leave this | Where | Meaning |
 |---|---|---|
-| Short **repo** file | **Their git** | What this service owns, folder layout, exact build/test commands, rules that are only true *here*, pointer to the hosted set. Working name: `AGENTS.md`. `README.md` stays for people. If they use Claude, `CLAUDE.md` can be one line pointing at `AGENTS.md`. |
+| Short **repo** file | **Hosted, one per repo connection** — materialized into the working tree at run time, **never committed** (decided 2026-09-05) | **Narrowed 2026-09-05 — see F item 1 for the five sections.** Exact build/test/lint commands, what must be running before they work, the rules only true *here* (including what is dead or generated), the verify command, and a header pointing at the hosted set. **Not** folder layout, **not** a description of what the service owns, **not** any block or seam name. Working name of the artifact: **repo profile**; `AGENTS.md` is how it renders in the tree. Their own `AGENTS.md` / `README.md` / `CONTRIBUTING.md` are **read and mirrored, never written**. |
 | **Product how-to** | **Hosted, once per product** | Who must sign, Always/Ask/Never that apply everywhere, how a feature is opened and closed. Every repo of that product uses the same set. |
 | **Product picture (brain)** | **Hosted, once per product** | Signed pages of what the product is. First repo: create a first draft. Later repos: add this service as a building block — do not start a second brain. |
 
@@ -131,13 +132,43 @@ reuse on the next.
 | Ask the org what the product is (one profile per org) | **Have** — useful, but it is an interview record, not the how-to and not the brain |
 | First draft of 01/03/12 **per repo**, humans can sign | **Have** — still a per-repo snapshot, not one product brain |
 | Open a feature, keep a digest | **Have** |
-| Write `AGENTS.md` (or any repo constitution) **into their git** | **No** |
+| Write `AGENTS.md` (or any repo constitution) **into their git** | **No — and decided 2026-09-05 that we never will.** What is wanted instead is a hosted repo profile materialized per run; `repo_connections.product_rules_override` is already that mechanism, carrying the wrong contents |
 | One hosted how-to every repo uses | **No** |
 | Second repo joins the same brain | **No** |
 | Feature close updates brain + how-to | **No** |
 
-Exact file names, commit vs PR, and who may write the git file: later Mode A. Heading *content*
-(what goes in each artifact): draft in **F**, still not locked.
+**Updated 2026-09-05** (repo-document brainstorm, docs lane — a recommendation, not an ADR). The
+repo file's **structure, the two conflicts the brain decision raised, and its write path** are settled
+as a recommendation: see F's *Proposed artifacts* item 1 and the session record in
+[status/agent-context.md](../status/agent-context.md). In one line — the repo file holds **only what
+neither the hosted brain nor the repo's own code index can supply**: the commands, their
+preconditions, the local rules that rank or forbid what an index can only enumerate, and the exit code
+that means done. It **names no block and no seam**, it is **never signed or versioned**, and its
+freshness signal is a **check** (the commands run or they do not), not a signature. It does **not**
+update at feature close.
+
+**Placement decided the same day, and it is hosted.** **We write nothing into a customer's git.** The
+repo file is a hosted object per `repo_connection`, materialized into the working tree at run time and
+never committed — which is what `repo_connections.product_rules_override` already physically does, with
+the wrong contents. A repo that already has its own `AGENTS.md` keeps it untouched; we add our header
+and our own materialized folder, **suffixed** if the name collides. The customer **edits the hosted
+file freely in the web app, with no approval gate** — that is what turns a drafted file into a
+human-written one, which is the only variant research found to help. Staleness is caught by **running
+the commands** the file names, in the execution runtime (never hosted —
+[ADR 0015](../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md)), riding runs we
+already make rather than on a schedule. This **reverses**
+[knowledge-placement.md](knowledge-placement.md)'s "GitHub is source of truth for code *and* the repo
+constitution" — git is now source of truth for **code only** — and it is reconciled there.
+
+**Accepted cost:** a developer in their own checkout, without our runtime, sees nothing we wrote.
+
+**Mode A closed 2026-09-05** — [ADRs 0096–0098](../decisions/0096-the-repo-profile-is-a-hosted-document-materialized-into-the-working-tree-never-committed.md)
+and spec [phase-d/18](../constitution/specs/phase-d/18-repo-profile/spec-plan.md), six task files. The
+three items this paragraph used to carry as open are decided: the guardrail writer becomes a **hosted
+profile update** and `policy_guardrail_pr` is retired loudly (ADR 0097); the materialized path is
+**`.sdlc-agent/AGENTS.md`**, colliding to `.sdlc-agent-vyomgrid/` then `-2`, `-3` (ADR 0096 §6); and a
+local coding tool reaches it because **materialization is the tool-neutral base path**, with a plugin
+`SessionStart` hook as an affordance on top that carries no capability of its own (ADR 0096 §7).
 
 ---
 
@@ -212,17 +243,41 @@ are not part of the customer template.
 
 ### Proposed artifacts (same three as D; headings filled in)
 
-**1. In their git — repo constitution** (working name `AGENTS.md`)
+**1. The repo constitution — hosted, materialized per run** (working name **repo profile**; renders as
+`AGENTS.md` in the working tree)
 
-- What this service owns (one paragraph)
-- Folder layout (paths that exist *here*)
-- Exact build / test / lint commands
-- Rules only true in this tree (seams, data/API conventions, never-do for *this* stack)
-- Known high-risk files or chains in this tree
-- Pointer to the hosted how-to and brain
+> **Placement decided 2026-09-05: not in their git.** The heading below read *"In their git"* until
+> that session. It is a hosted object per `repo_connection`, written into the working tree at run time
+> and never committed. See §D.
+
+**Revised 2026-09-05** — the six-heading draft below it was cut to **five sections, ~80 lines / ~500
+words, one of them generated**, after research showed that two of the original six are supplied by
+something else and measurably harmful to repeat. The principle: **only what neither the hosted brain
+nor this repo's own code index can supply.**
+
+| # | Section | Origin | ~Lines | Content |
+|---|---|---|---|---|
+| 0 | **Header** | **generated** | 5–6 | Product, repo, connection id, URL of the hosted how-to and product picture, date + SHA of the last index build. *(No `BEGIN/END GENERATED` markers — a hosted, versioned document has no behind-our-back hand-edit to protect against.)* |
+| 1 | **Commands** | authored (tool-seeded) | ~10 | Exact install / build / test / *one* test / lint / typecheck invocations |
+| 2 | **Before those work** | authored | ~5 | Services to start, env vars, fixtures, containers |
+| 3 | **Only true here** | authored | ~15 | Conventions an index cannot rank, plus deprecations, dead trees, generated paths |
+| 4 | **Do not touch** | authored | ~8 | Generated dirs, vendored trees, files under an external contract |
+| 5 | **Verify** | authored | ~4 | The one command whose exit code means done in this tree |
+
+**Cut from the earlier draft:** *folder layout* (the code index has it, and repository overviews were
+measured to give no navigation benefit) and *what this service owns* as prose (that is the brain's
+§05, and the copy D/B2 forbids — it survives only as the header's identity line). **Added:**
+preconditions, and verify. *Rules only true here* is **split** into conventions and do-not-touch so the
+sharpest content is not buried. Section order and length are authoring hygiene, not measured effect — a
+factorial study of file size, position, architecture and adjacent-file conflicts found **null on all
+four**.
 
 Do **not** put Always/Ask/Never that apply to every repo of the product. Do **not** put arc42. Do
-**not** put our session process (Mode A/B, spec lane, core constitution).
+**not** put our session process (Mode A/B, spec lane, core constitution). Do **not** name a block, a
+seam, an identifier or a consumer — the hand-off carries those, current and version-stamped, and
+`block_realizations` already maps a block to a path in this tree. Do **not** repeat what the repo's own
+docs already say: redundancy with existing documentation is the measured harm, and the verbatim mirror
+(`doc_mirror_files`) is what the drafting pass subtracts against.
 
 **2. Hosted, once per product — product how-to** (WikiSkill set; agents load skills, not the wiki)
 
@@ -244,6 +299,10 @@ Our `constitution/00`–`99`, `coding-tool-prompt.md`, `specs/`, `status/`, `vis
 `constitution/product/map/`, a mixed `product-rules.md`.
 
 ### Multi-repo — the product folder is not the join
+
+> The brain's own statement — problem, target, and what exists today — is
+> [the-product-brain.md](the-product-brain.md). This section stays as the folder-by-folder
+> working; read that file first for the shape.
 
 One org = one product; that product may have many repos
 ([knowledge-placement.md](knowledge-placement.md)). Those repos must share **one** how-to and **one**
@@ -345,13 +404,90 @@ Those are brain pages.
 
 ### Still Mode A
 
-Lock these headings. WikiSkill page list vs this heading list. File names. Commit vs PR. Who may
-write the git file. Lock grain. Building-block roster shape (which brain sections a connection
-joins, and whether correspondence may span connections).
+**Closed 2026-09-05** (brainstorm session, docs lane — decided, not an ADR): **grain** is the arc42
+section at product scope, and the **building-block roster shape** is `product_blocks` /
+`product_seams` / `seam_consumers` / `block_realizations`, with §05's prose *generated from* those
+rows and correspondence generalized to `block_realizations` so it may span connections. The structure
+and every question it closed live in [the-product-brain.md](the-product-brain.md) § *The structure*.
+
+**Closed 2026-09-05, second session** (repo-document brainstorm, docs lane — decided as a
+recommendation, not an ADR; record in [status/agent-context.md](../status/agent-context.md)). The two
+conflicts the brain decision added are both answered:
+
+- **May `AGENTS.md` name blocks or seams? No** — not one block key, seam identifier or consumer. Level
+  2 connects to its own tree through the **hand-off** (a stored document stamped with the §05 version
+  it was cut from) and through **`block_realizations`** (connection ↔ block ↔ path), both of which the
+  brain decision already settled — so answering this costs no new object. Naming them in git would put
+  a per-repo copy of the roster in every customer tree, which is `catalog-info.yaml`, whose staleness
+  is the #1 documented developer-portal failure mode. Accepted cost: someone browsing the repo outside
+  a platform session cannot see how it fits the product, and a level-2 session degrades to
+  this-tree-only if the hosted side is unreachable.
+- **Is a repo file signed or versioned like a brain section? No — it is checked.** Its freshness signal
+  is executable: the file is stale iff a command it names fails or no longer exists. A signature needs
+  a version to sign against and git's version is the customer's to move;
+  [ADR 0075](../decisions/0075-the-documentation-mirror-holds-a-durable-verbatim-copy-of-customer-docs-a-named-exception-to-adr-0015.md)
+  Decision 2 already refused ratification machinery for customer-authored files, and `AGENTS.md` is
+  more customer-owned than the mirror, not less; and signing would create a **third** mandatory human
+  touchpoint, which the brain decision capped at two.
+
+**Also settled there:** the relationship to the mirror (**subtracted from**, not derived from —
+redundancy with existing docs is the measured harm), and that the file does **not** update at feature
+close.
+
+**And six placement/ownership questions the user answered the same day** (decisions, still not an ADR):
+
+| Question | Answer |
+|---|---|
+| Write into the customer's git? | **No — hosted, materialized into the working tree per run** |
+| A repo that already has an `AGENTS.md`? | **Leave theirs untouched, add our header.** Our docs stay ours; on a folder-name collision, **suffix ours** |
+| Build/test commands per product or per repo? | **Per repo** — amends [ADR 0077](../decisions/0077-one-product-profile-per-org-auto-provisioned-org-is-the-product-boundary.md)'s grain |
+| How is staleness noticed? | **Run the commands and check** — in the execution runtime, riding existing runs, no scheduler |
+| Does this reverse `knowledge-placement.md`? | **Yes** — git is source of truth for **code only** |
+| Can the customer edit the hosted file? | **Yes, freely, no approval gate** |
+
+**What those answers delete:** the pull-request write path, commit-vs-PR, **push scope** (X3 is still
+needed to *clone* a private repo; nothing needs push), the `BEGIN/END GENERATED` marker machinery and
+the hand-edit round-trip it solved, and bot-PR fatigue as a design constraint. **What they simplify:**
+`repo_connections.product_rules_override` is not retired — it is *already* the mechanism, and the
+change is a rename plus new contents. **What they refine:** the repo file is **versioned but not
+signed** (content hash, free, same row shape as `baseline_sections`); the original "not versioned"
+argument rested on git ownership and dies with it, but the conclusion holds because an executable check
+makes a signature redundant.
+
+**Closed 2026-09-05, third session** — Mode A for unit **D9**, ending in
+[ADRs 0096–0098](../decisions/0096-the-repo-profile-is-a-hosted-document-materialized-into-the-working-tree-never-committed.md)
+and spec [phase-d/18](../constitution/specs/phase-d/18-repo-profile/spec-plan.md). Every mechanic this
+paragraph listed is decided: the policy-guardrail writer becomes a hosted profile update and
+`policy_guardrail_pr` is retired loudly (0097 §1/§2); the materialized path is `.sdlc-agent/AGENTS.md`
+with an explicit collision-suffix ladder (0096 §6); a local coding tool reaches it because
+materialization is the tool-neutral base path and the plugin hook only points (0096 §7); invocation
+failure (127/126, unresolvable command) means the profile is stale while a test that ran and failed
+never does, with ambiguity defaulting to "the tests fail" (0098 §2); `ProductRules` is retargeted and
+collapsed, not deleted, and `templates/pu_context.py`'s duplicate collapses with it (0097 §3); the
+growth check is **>150 lines or an off-template heading → a note on the run**, never an approvals row
+(0098 §4); one profile per **connection**, not per `scan_root` (0096 §1); the file is `AGENTS.md` and
+**no `CLAUDE.md` is rendered** (0096 §6); and `agents` — plus `claude` — join
+`DOC_MIRROR_TOPLEVEL_PREFIXES` (0096 §3).
+
+**Still open for a later unit:** the **WikiSkill page list for artifact 2**, the hosted product how-to.
+Nothing in D9 covers it.
+
+**The gap the brain session did not name is also closed** — by D8, not here: the onboarding interview is
+product-scoped ([ADR 0077](../decisions/0077-one-product-profile-per-org-auto-provisioned-org-is-the-product-boundary.md),
+one profile per org) while `build_command` / `test_command` / `package_manager` / `primary_language`
+were repo-scoped facts this file needs. **Answered by [ADR 0095](../decisions/0095-the-onboarding-interview-learns-repository-roles-and-per-repo-build-and-test.md)**
+(ontology v2, a `repositories` `record_list` carrying url / role / build / test per repository, with
+the product-level fields demoted to monorepo shorthand). D8 owns that decision; D9 consumes it.
+
+**Hard prerequisite, narrowed by the hosted decision:** unit **X3** is still required — a private repo
+cannot be onboarded at all, because `RepoOnboarder._clone` runs a bare `git clone --depth 1` with no
+credential injection. But **push scope is no longer needed anywhere**, which was the larger half of the
+original blocker.
 
 ---
 
 ## Not in this file
 
-Lock grain. Constitution headings **as a locked decision** (Mode A) — a *draft* is in F. Other
+~~Lock grain.~~ **Closed 2026-09-05** — see [the-product-brain.md](the-product-brain.md) § *The
+structure*. Constitution headings **as a locked decision** (Mode A) — a *draft* is in F. Other
 coding tools. A wiki above the product. File occupancy (A2) is runtime, not a second docs pile.

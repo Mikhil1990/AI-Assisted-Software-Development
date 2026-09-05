@@ -15,7 +15,7 @@ import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import asyncio
 
@@ -188,6 +188,35 @@ class AssignPersonaRequest(BaseModel):
 
     persona: str
     user_id: str
+
+
+class Level1DecisionRequest(BaseModel):
+    """POST /api/dossiers/{id}/level-1 body (unit D8, ADR 0094 §2). The feature
+    description the level-1 join maps onto the product roster. The gate it opens is
+    **always** created — there is no field here that makes it self-answer."""
+
+    feature_description: str
+
+
+class SeamChangeRequest(BaseModel):
+    """POST /api/seams/{seam_key}/changes body (unit D8, ADR 0094 §4 — the mid-flight
+    callback). `breaks_existing_callers` is a **required human tick** — a request that
+    omits it is 422, and the server never fills it in on its own (spec Review Note 6):
+    the platform does not hold the seam schema and cannot compute breakage.
+
+    `proposed_change` carries the fields to change on the seam and, optionally, consumer
+    rows to add/update. `caused_by_unknown_consumer` (optional) is the ADR 0094 §5
+    sub-tally flag — the raising repo says the callback was caused by a consumer that had
+    no row, or an `unknown`-evidence one; it defaults to whether the seam currently
+    carries any `unknown` consumer."""
+
+    product_id: str
+    dossier_id: str
+    repo_connection_id: Optional[str] = None
+    breaks_existing_callers: bool = Field(...)
+    proposed_change: dict = Field(default_factory=dict)
+    reason: Optional[str] = None
+    caused_by_unknown_consumer: Optional[bool] = None
 
 
 class AssignOrgPersonaRequest(BaseModel):
@@ -386,11 +415,6 @@ class BaselineSectionIngestRequest(BaseModel):
     # sha256(canonical_json(input_document) + "\n" + prompt_version) — the input-gate
     # (ADR 0048 §2). A stored-digest match makes the upsert a no-op (no version bump).
     input_digest: Optional[str] = None
-    # Correspondence edges (unit D2, spec phase-d/11): `[{artifact_path, source}]` for
-    # this section, `source` in {structural, llm}. Replaces the section's edge set unless
-    # the upsert was an input-digest no-op (same input ⇒ same edges). Optional — older
-    # spooled records without it are fine.
-    correspondence: Optional[list[dict]] = None
 
 
 class ProfileAnswerIngestRequest(BaseModel):
@@ -436,6 +460,70 @@ class SectionRatificationOpenRequest(BaseModel):
     never from the body."""
 
     persona: Optional[str] = None
+
+
+PRODUCT_BLOCK_KINDS = ("service", "app", "library", "datastore", "job", "external")
+SEAM_CONSUMER_EVIDENCE_VALUES = ("derived", "declared", "unknown")
+
+
+class ProductBlockUpsertRequest(BaseModel):
+    """POST /api/products/{product_id}/blocks body (unit D8, ADR 0093 §2). Plain CRUD —
+    identity is `block_key`; conflict detection against an existing block with a
+    different `kind`/`name`/`owner_persona` is the import's (`tasks/04`), never this
+    route's. No `status`, no `version` — a block is never individually signed."""
+
+    block_key: str
+    name: str
+    purpose: str
+    kind: str
+    owner_persona: Optional[str] = None
+    describing_section: str = "05"
+
+
+class ProductSeamUpsertRequest(BaseModel):
+    """POST /api/products/{product_id}/seams body (unit D8, ADR 0093 §1).
+    `provider_block_key` is required — a seam has exactly one provider, never zero,
+    never two."""
+
+    seam_key: str
+    provider_block_key: str
+    contract_kind: str
+    identifier: str
+    owner_persona: Optional[str] = None
+    stability: Optional[str] = None
+    relationship: Optional[str] = None
+    describing_section: str = "05"
+
+
+class SeamConsumerUpsertRequest(BaseModel):
+    """POST /api/products/{product_id}/seams/{seam_key}/consumers body (unit D8, ADR
+    0093 §5). `evidence` must be `derived`, `declared`, or `unknown` — an unrecorded
+    consumer is `unknown`, never a dropped row."""
+
+    consumer_block_key: str
+    evidence: str
+
+
+class BlockRealizationUpsertRequest(BaseModel):
+    """POST /api/products/{product_id}/realizations body (unit D8, ADR 0093 §4) — the
+    replacement for unit D2's dropped per-connection edge table, a block in the middle
+    so one block may span repos."""
+
+    repo_connection_id: str
+    block_key: str
+    path: str
+    source: str
+
+
+class ProductImportRequest(BaseModel):
+    """POST /api/products/{product_id}/import body (unit D8, ADR 0095 §2, spec
+    phase-d/17 `tasks/04`). `order`, when given, is honoured **verbatim** — never
+    validated against the suggested one, a human may always reorder. `resolutions`
+    resumes past a conflict: `{block_key: {"action": "keep_existing"|"take_proposed"|
+    "merge"|"new_block", "target_block_key"?}}`."""
+
+    order: Optional[List[str]] = None
+    resolutions: Optional[Dict[str, dict]] = None
 
 
 def _run_gh(args: List[str], cwd: Optional[Path] = None) -> Tuple[int, str, str]:
@@ -832,6 +920,32 @@ def _reject_connector_escalation(conn, approval: dict, org_id: str, reason: str,
 
 SECTION_RATIFICATION_GATE = "section_ratification"
 PROFILE_RATIFICATION_GATE = "profile_ratification"
+# unit D8 (ADR 0094 §2): the level-1 feature-dispatch gate — a gate on the **front** of
+# the existing dossier flow, not a new session kind and not one of `DOSSIER_GATE_TYPES`
+# (those drive `_approve_dossier_gate` + `_maybe_open_closing_gate`, which are untouched
+# here — a sixth mandatory dossier gate would break ADR 0094 §7). `run_id` NULL, subject
+# is the dossier; the computed dispatch rides in `patch_data.dispatch`. Always opened,
+# never self-answered (spec Review Note 8).
+LEVEL_1_DECISION_GATE = "level_1_decision"
+# unit D8 (ADR 0094 §4): the mid-flight callback. A new `type` value on the built
+# `approvals` table (no migration), assigned to the seam's `owner_persona` through the
+# dossier's `claims_json`. Its "does this break existing callers?" is a **human tick**
+# carried verbatim — the platform never holds the seam schema (ADR 0093 §1) and so never
+# computes or defaults breakage (spec Review Note 6). Ticked ⇒ every consuming connection
+# is notified through P4's path *before* the approval resolves.
+SEAM_CHANGE_GATE = "seam_change"
+# unit D8 (ADR 0094 §6): the close-time drift question. Opened only when a closed
+# dossier's `actual` touches differ from its `predicted` set — one per affected section,
+# assigned to whoever signed that section. **Conditional**, so not a third mandatory
+# human touchpoint (ADR 0094 §7). Approve ⇒ "fine" (no miss); reject ⇒ "something wrong"
+# (a miss). Either way the section's text has already followed reality — this only
+# classifies. An unresolved one is `pending`: neither a miss nor a success.
+DRIFT_CHECK_GATE = "drift_check"
+# The persona the level-1 gate is assigned to (from `dossiers.claims_json`): `architect`
+# signs §05, and the dispatch is a §05-roster decision (ADR 0092 §5, the-product-brain.md
+# § Who signs — infra/data → Architect). Unassigned ⇒ an org admin resolves it as
+# substitute, exactly like every other dossier gate.
+LEVEL_1_DECISION_PERSONA = "architect"
 
 DOSSIER_GATE_TYPES = ("feature_scope", "feature_spec", "test_coverage")
 # unit S6 (ADR 0053 §3): auto coverage applies only to the three approvals-backed gates,
@@ -848,7 +962,33 @@ DOSSIER_PERSONAS = (
     "domain_expert",
     "tech_lead",
     "qa_test_owner",
+    # unit D8 (ADR 0092 §5): `architect` is an assignable dossier persona — the signer of
+    # §05 when a dossier amends it. Vocabulary only: NOT in `ALLOWED_ORG_PERSONAS` (no
+    # org-level Architect slot), NO new dossier gate (`DOSSIER_GATE_SECTION` /
+    # `_maybe_open_closing_gate` untouched — a sixth mandatory gate breaks ADR 0094 §7).
+    "architect",
 )
+
+# unit D8 (ADR 0092 §5): the accountable persona per arc42 section, transcribed from
+# spec-ontology.md § Section ownership. `api_open_section_ratification` validates
+# `body.persona` against this — the route validated nothing before (ADR 0092 §5 "one
+# latent hole is closed while we are here"). This is a vocabulary check only; it does
+# **not** touch `_require_section_ratification_approver`, which keeps its `sre_ops`-only
+# resolve gate and its no-op for every other persona (self-service, as D1 built it).
+SECTION_ACCOUNTABLE_PERSONA = {
+    "01": "product_manager",
+    "02": "architect",
+    "03": "product_manager",
+    "04": "architect",
+    "05": "architect",
+    "06": "architect",
+    "07": "sre_ops",
+    "08": "architect",
+    "09": "architect",
+    "10": "qa_test_owner",
+    "11": "tech_lead",
+    "12": "domain_expert",
+}
 
 
 class DossierGateForbidden(PermissionError):
@@ -1883,6 +2023,18 @@ def _approve_dossier_gate(conn, approval: dict, org_id: str, resolved_by: str, i
             # A second feature_scope approval on this dossier is the closing go/no-go —
             # the first one (created at open) already ratified section 01.
             db.close_dossier(conn, org_id, dossier["id"])
+            # unit D8 (ADR 0094 §5/§6, `tasks/09`): the second and last mandatory human
+            # touchpoint. Write what the work really reached, then ask the signer about
+            # any section where that differs from what was predicted at level 1. Never
+            # fails the close — a benchmark bookkeeping error must not block a feature.
+            try:
+                from agent_monitoring import benchmark
+
+                closed_dossier = db.get_dossier(conn, org_id, dossier["id"])
+                benchmark.write_actual_touches(conn, org_id, closed_dossier)
+                benchmark.open_drift_checks(conn, org_id, closed_dossier)
+            except Exception:  # noqa: BLE001 - surfaced-not-enforced; never blocks the close
+                logger.exception("benchmark close-time bookkeeping failed for dossier %s", dossier["id"])
         else:
             sections["01"] = "ratified"
             db.update_dossier_sections(conn, org_id, dossier["id"], sections)
@@ -1996,6 +2148,268 @@ def _reject_dossier_gate(conn, approval: dict, org_id: str, reason: str, resolve
     return db.get_approval(conn, org_id, approval["id"])
 
 
+def _level_1_dossier(conn, approval: dict, org_id: str) -> dict:
+    payload = json.loads(approval["patch_data"] or "{}")
+    dossier = db.get_dossier(conn, org_id, payload.get("dossier_id"))
+    if not dossier:
+        raise LookupError(f"No dossier found for level-1 approval {approval['id']}")
+    return dossier
+
+
+def _approve_level_1_decision(conn, approval: dict, org_id: str, resolved_by: str, identity: "Identity") -> dict:
+    """Resolve a `level_1_decision` gate (unit D8, ADR 0094 §2/§3). On approval:
+
+    1. write **one `predicted` `dossier_touches` row per touched block, seam and section**
+       (`db.add_dossier_touches` is idempotent on its unique key — a second resolve
+       inserts nothing);
+    2. **cut and store the per-repo hand-offs** — one `dossier_handoffs` row per repo
+       connection the dispatch names, each stamped with the current `baseline_sections`
+       version of `"05"`. Written **once**: `db.put_dossier_handoff` refuses to overwrite
+       (ADR 0094 §3), so a re-opened level-1 gate skips a repo that already has a hand-off
+       rather than raising.
+
+    `predicted` is never overwritten by the `actual` touches `tasks/09` writes at close —
+    they are separate rows, and the gap between them is the benchmark (ADR 0094 §5)."""
+    from agent_monitoring import level_1
+
+    dossier = _level_1_dossier(conn, approval, org_id)
+    _require_assigned_or_substitute(
+        conn, dossier, approval.get("persona") or LEVEL_1_DECISION_PERSONA, identity
+    )
+    dispatch = json.loads(approval["patch_data"] or "{}").get("dispatch") or {}
+
+    db.resolve_approval(conn, approval["id"], status="approved", resolved_by=resolved_by)
+
+    db.add_dossier_touches(
+        conn,
+        org_id,
+        dossier["id"],
+        kind="predicted",
+        touches=level_1.dispatch_touches(dispatch),
+        source="level_1",
+    )
+
+    section_05 = db.get_baseline_section(conn, org_id, dossier["product_id"], "05")
+    section_05_version = section_05["version"] if section_05 else 0
+    for repo_connection_id in dispatch.get("repos", []):
+        if db.get_dossier_handoff(conn, org_id, dossier["id"], repo_connection_id) is not None:
+            continue  # cut once — a re-opened gate never regenerates a stored hand-off
+        db.put_dossier_handoff(
+            conn,
+            org_id,
+            dossier["id"],
+            repo_connection_id=repo_connection_id,
+            document=level_1.build_repo_handoff(
+                dispatch,
+                dossier_id=dossier["id"],
+                repo_connection_id=repo_connection_id,
+                section_05_version=section_05_version,
+            ),
+            section_05_version=section_05_version,
+        )
+
+    return db.get_approval(conn, org_id, approval["id"])
+
+
+def _reject_level_1_decision(conn, approval: dict, org_id: str, reason: str, resolved_by: str, identity: "Identity") -> dict:
+    """Rejecting a level-1 dispatch records that this scoping is not sanctioned — no
+    touches are written, no hand-off is cut, the dossier stays open for a fresh level-1
+    pass. Same assignee/substitute gate as the approve path."""
+    dossier = _level_1_dossier(conn, approval, org_id)
+    _require_assigned_or_substitute(
+        conn, dossier, approval.get("persona") or LEVEL_1_DECISION_PERSONA, identity
+    )
+    db.resolve_approval(conn, approval["id"], status="rejected", reason=reason, resolved_by=resolved_by)
+    return db.get_approval(conn, org_id, approval["id"])
+
+
+def _seam_change_consumer_connections(conn, org_id: str, product_id: str, consumers: list) -> list:
+    """The connections that must hear about a seam change: every connection holding a
+    `block_realizations` row for a consuming block (task 08 Step 3). An `unknown`-evidence
+    consumer has no block to realize, so it contributes nothing here — which is exactly
+    why the notification set is flagged *possibly incomplete* rather than trusted."""
+    block_keys = sorted({c["consumer_block_key"] for c in consumers if c.get("consumer_block_key")})
+    if not block_keys:
+        return []
+    realizations = db.list_block_realizations(conn, org_id, product_id, block_keys=block_keys)
+    return sorted({r["repo_connection_id"] for r in realizations if r.get("repo_connection_id")})
+
+
+def open_seam_change(conn, org_id: str, seam_key: str, body: "SeamChangeRequest", identity: "Identity") -> dict:
+    """Open a `seam_change` gate (unit D8, ADR 0094 §4). The seam and dossier are already
+    validated by the route. `breaks_existing_callers` is taken **verbatim** from the
+    request — the server holds no opinion of its own on it (spec Review Note 6). Ticked
+    ⇒ every consuming connection is notified through P4's path **at open time, before the
+    approval resolves**; unticked notifies nobody."""
+    from agent_monitoring import notifications
+
+    seam = db.get_product_seam(conn, org_id, body.product_id, seam_key)
+    consumers = [
+        {"consumer_block_key": c["consumer_block_key"], "evidence": c["evidence"]}
+        for c in db.list_seam_consumers(conn, org_id, body.product_id, seam_key)
+    ]
+    is_unknown = any(c["evidence"] == "unknown" for c in consumers)
+    consumers_state = "unknown" if is_unknown else "known"
+    consumers_message = "unknown consumers — human check" if is_unknown else None
+    caused_by_unknown = (
+        is_unknown if body.caused_by_unknown_consumer is None else bool(body.caused_by_unknown_consumer)
+    )
+
+    dossier = db.get_dossier(conn, org_id, body.dossier_id)
+    persona = (seam or {}).get("owner_persona")
+    claims = json.loads((dossier or {}).get("claims_json") or "{}")
+    assigned_to = claims.get(persona) if persona else None
+
+    approval_id = db.create_seam_change_approval(
+        conn,
+        org_id,
+        seam_key=seam_key,
+        product_id=body.product_id,
+        dossier_id=body.dossier_id,
+        repo_connection_id=body.repo_connection_id,
+        proposed_change=body.proposed_change or {},
+        consumers=consumers,
+        breaks_existing_callers=body.breaks_existing_callers,
+        unknown_consumer_caused=caused_by_unknown,
+        consumers_state=consumers_state,
+        consumers_message=consumers_message,
+        persona=persona,
+        assigned_to=assigned_to,
+    )
+
+    if body.breaks_existing_callers:
+        connection_ids = _seam_change_consumer_connections(conn, org_id, body.product_id, consumers)
+        notified = notifications.notify_seam_change_consumers(
+            conn,
+            org_id,
+            seam_key=seam_key,
+            seam_identifier=(seam or {}).get("identifier"),
+            consuming_connection_ids=connection_ids,
+            incomplete=is_unknown,
+            landed=False,
+        )
+        payload = json.loads(db.get_approval(conn, org_id, approval_id)["patch_data"] or "{}")
+        payload["notified_connections"] = notified
+        payload["notification_incomplete"] = is_unknown
+        db.update_approval_patch_data(conn, approval_id, json.dumps(payload))
+
+    return db.get_approval(conn, org_id, approval_id)
+
+
+def _approve_seam_change(conn, approval: dict, org_id: str, resolved_by: str, identity: "Identity") -> dict:
+    """Resolve a `seam_change` gate (unit D8, ADR 0094 §4). On approval the roster is
+    updated to the proposed change, §05 is re-derived through the **unmodified** ADR 0048
+    input gate (which bumps `"05"`'s version and stales its signer via D3's untouched
+    path — no second staleness mechanism), and every consuming connection is notified that
+    the change **landed**. On rejection nothing is written."""
+    payload = json.loads(approval["patch_data"] or "{}")
+    product_id = payload["product_id"]
+    seam_key = payload["seam_key"]
+    dossier = db.get_dossier(conn, org_id, payload.get("dossier_id"))
+    if not dossier:
+        raise LookupError(f"No dossier found for seam_change approval {approval['id']}")
+    _require_assigned_or_substitute(
+        conn, dossier, approval.get("persona") or "architect", identity
+    )
+
+    change = payload.get("proposed_change") or {}
+    fields = change.get("fields") if isinstance(change.get("fields"), dict) else {}
+    seam = db.get_product_seam(conn, org_id, product_id, seam_key)
+    if seam and (fields or "provider_block_key" in change):
+        merged = {**seam, **fields}
+        db.upsert_product_seam(
+            conn,
+            org_id,
+            product_id,
+            seam_key=seam_key,
+            provider_block_key=merged.get("provider_block_key"),
+            contract_kind=merged.get("contract_kind"),
+            identifier=merged.get("identifier"),
+            owner_persona=merged.get("owner_persona"),
+            stability=merged.get("stability"),
+            relationship=merged.get("relationship"),
+            describing_section=merged.get("describing_section") or "05",
+        )
+    for c in change.get("consumers", []) or []:
+        db.upsert_seam_consumer(
+            conn, org_id, product_id,
+            seam_key=seam_key,
+            consumer_block_key=c["consumer_block_key"],
+            evidence=c["evidence"],
+        )
+
+    db.resolve_approval(conn, approval["id"], status="approved", resolved_by=resolved_by)
+
+    try:
+        from agent_core.agents.product_import import derive_section_05_from_roster
+
+        derive_section_05_from_roster(conn, org_id, product_id)
+    except Exception:  # noqa: BLE001 - surfaced-not-enforced; a missing model must not fail the approval
+        logger.exception("§05 re-derivation after seam_change %s failed", approval["id"])
+
+    if payload.get("breaks_existing_callers"):
+        from agent_monitoring import notifications
+
+        consumers = [
+            {"consumer_block_key": r["consumer_block_key"], "evidence": r["evidence"]}
+            for r in db.list_seam_consumers(conn, org_id, product_id, seam_key)
+        ]
+        connection_ids = _seam_change_consumer_connections(conn, org_id, product_id, consumers)
+        notifications.notify_seam_change_consumers(
+            conn,
+            org_id,
+            seam_key=seam_key,
+            seam_identifier=(seam or {}).get("identifier"),
+            consuming_connection_ids=connection_ids,
+            incomplete=payload.get("consumers_state") == "unknown",
+            landed=True,
+        )
+        payload["landed"] = True
+        db.update_approval_patch_data(conn, approval["id"], json.dumps(payload))
+
+    return db.get_approval(conn, org_id, approval["id"])
+
+
+def _reject_seam_change(conn, approval: dict, org_id: str, reason: str, resolved_by: str, identity: "Identity") -> dict:
+    """Rejecting a `seam_change` writes **nothing** to the roster (task 08 Step 5) — the
+    seam and its consumers are untouched, no §05 re-derivation, no landed notification."""
+    payload = json.loads(approval["patch_data"] or "{}")
+    dossier = db.get_dossier(conn, org_id, payload.get("dossier_id"))
+    if not dossier:
+        raise LookupError(f"No dossier found for seam_change approval {approval['id']}")
+    _require_assigned_or_substitute(
+        conn, dossier, approval.get("persona") or "architect", identity
+    )
+    db.resolve_approval(conn, approval["id"], status="rejected", reason=reason, resolved_by=resolved_by)
+    return db.get_approval(conn, org_id, approval["id"])
+
+
+def _resolve_drift_check(
+    conn, approval: dict, org_id: str, resolved_by: str, identity: "Identity",
+    *, classification: str, reason: Optional[str] = None,
+) -> dict:
+    """Record the human's answer to a close-time drift question (unit D8, ADR 0094 §6).
+    `classification` is `fine` or `something_wrong` — **only** `something_wrong` scores
+    against the benchmark (task 09 Step 4). Nothing here writes section text or reverts a
+    derivation; the code already won the text."""
+    payload = json.loads(approval["patch_data"] or "{}")
+    dossier = db.get_dossier(conn, org_id, payload.get("dossier_id"))
+    if not dossier:
+        raise LookupError(f"No dossier found for drift_check approval {approval['id']}")
+    _require_assigned_or_substitute(
+        conn, dossier, approval.get("persona") or SECTION_ACCOUNTABLE_PERSONA.get(payload.get("arc42_section"), "architect"), identity
+    )
+    payload["classification"] = classification
+    db.update_approval_patch_data(conn, approval["id"], json.dumps(payload))
+    db.resolve_approval(
+        conn, approval["id"],
+        status="approved" if classification == "fine" else "rejected",
+        reason=reason,
+        resolved_by=resolved_by,
+    )
+    return db.get_approval(conn, org_id, approval["id"])
+
+
 def approve_approval(conn, org_id: str, approval_id: str, resolved_by: str, identity: Optional["Identity"] = None) -> dict:
     approval = db.get_approval(conn, org_id, approval_id)
     if not approval:
@@ -2026,6 +2440,12 @@ def approve_approval(conn, org_id: str, approval_id: str, resolved_by: str, iden
         return _approve_section_ratification(conn, approval, org_id, resolved_by)
     if approval["type"] == PROFILE_RATIFICATION_GATE:
         return _approve_profile_ratification(conn, approval, org_id, resolved_by)
+    if approval["type"] == LEVEL_1_DECISION_GATE:
+        return _approve_level_1_decision(conn, approval, org_id, resolved_by, identity)
+    if approval["type"] == SEAM_CHANGE_GATE:
+        return _approve_seam_change(conn, approval, org_id, resolved_by, identity)
+    if approval["type"] == DRIFT_CHECK_GATE:
+        return _resolve_drift_check(conn, approval, org_id, resolved_by, identity, classification="fine")
 
     code, out, err = _run_gh(["pr", "merge", approval["pr_url"], "--merge"])
     if code != 0:
@@ -2047,6 +2467,15 @@ def reject_approval(
     if approval["status"] != "pending":
         raise ValueError(f"Approval {approval_id} is not pending (status={approval['status']})")
 
+    if approval["type"] == SEAM_CHANGE_GATE:
+        return _reject_seam_change(conn, approval, org_id, reason, resolved_by, identity)
+    if approval["type"] == DRIFT_CHECK_GATE:
+        # Rejecting a drift question is the human saying "something wrong" (ADR 0094 §6) —
+        # the reason is that classification's note. The section's text still followed
+        # reality through the ordinary re-derivation; this only decides whether it scores.
+        return _resolve_drift_check(
+            conn, approval, org_id, resolved_by, identity, classification="something_wrong", reason=reason
+        )
     if approval["type"] == "pr_review":
         if approval.get("persona") == "sre_ops":
             # Unit R15 `tasks/03`: same routing gate as the approve branch above.
@@ -2092,6 +2521,8 @@ def reject_approval(
         if approval["run_id"]:
             db.record_run_complete(conn, approval["run_id"], status="rejected", error=f"Rejected: {reason}")
         return db.get_approval(conn, org_id, approval_id)
+    if approval["type"] == LEVEL_1_DECISION_GATE:
+        return _reject_level_1_decision(conn, approval, org_id, reason, resolved_by, identity)
     if approval["type"] in DOSSIER_GATE_TYPES:
         dossier = db.get_dossier_by_run_id(conn, org_id, approval["run_id"]) if approval["run_id"] else None
         if not dossier:

@@ -5,7 +5,7 @@ import argparse
 import sys
 
 from agent_core.cli.review import cmd_review
-from agent_core.cli.onboard import cmd_onboard_repo, cmd_onboard_materialize_worker
+from agent_core.cli.onboard import cmd_onboard_repo, cmd_onboard_materialize_worker, cmd_import_product
 from agent_core.cli.dossier import cmd_open_dossier, cmd_auto_persona_decision
 from agent_core.cli.impact import cmd_impact, cmd_impact_pr, cmd_impact_pr_publish
 from agent_core.cli.audit import cmd_audit
@@ -69,6 +69,19 @@ def main() -> int:
     )
     onboard_repo_parser.set_defaults(func=cmd_onboard_repo)
 
+    import_product_parser = subparsers.add_parser(
+        "import-product",
+        help="The ordered, conflict-stopping first import that populates the product roster from the repositories ontology answer (unit D8, spec phase-d/17 tasks/04)",
+    )
+    import_product_parser.add_argument("--org-id", required=True, help="Org whose product profile is being imported (org ≡ product, ADR 0077/0067)")
+    import_product_parser.add_argument(
+        "--order", help="Comma-separated repository URLs, overriding the role-derived suggested order verbatim (ADR 0095 §2)"
+    )
+    import_product_parser.add_argument(
+        "--resolutions", help='JSON object resuming past a conflict: {"<block_key>": {"action": "keep_existing|take_proposed|merge|new_block", "target_block_key": "..."}}'
+    )
+    import_product_parser.set_defaults(func=cmd_import_product)
+
     # Internal — not a documented agent-cli surface (help=SUPPRESS). Invoked only by
     # `_run_materialize_sandboxed` as the command run inside `agent_core/sandbox.py` for a
     # `hosted` onboard (unit X3 / ADR 0070 §5, tasks/03 Step 8).
@@ -98,6 +111,12 @@ def main() -> int:
     open_dossier_parser.add_argument("--scan-root", default="src", help="Scan root inside the repository")
     open_dossier_parser.add_argument("--org-id", required=True, help="Org owning the dossier")
     open_dossier_parser.add_argument("--dossier-id", required=True, help="dossiers.id to persist section state onto")
+    open_dossier_parser.add_argument(
+        "--connection-id",
+        help="repo_connections.id to clone / authorize the 11/10 baseline ingest against "
+        "(unit D8: the dossier is product-scoped, this names the clone target). Falls "
+        "back to resolving from --repo-url.",
+    )
     open_dossier_parser.add_argument("--pr-url", help="GitHub PR URL to evidence sections 11/10 against (optional)")
     open_dossier_parser.add_argument(
         "--initiated-by", help="Actor who started this run (set by the job orchestrator)"

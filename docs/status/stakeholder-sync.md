@@ -5,13 +5,13 @@
 
 ### Entry index — newest first
 
-16 entries, 504 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+16 entries, 493 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-08-30 | [Unit S5 — queue aging, colour bands, urgency with a stated reason (built ) · **UNIT S5 COMPLETE*](#unit-s5-queue-aging-colour-bands-urgency-with-a-stated-reason-built-2026-08-30-unit-s5-complete) | 496–533 |
-| 2026-08-30 | [Unit S4 — recommendations as a distinct record type (built ) · **UNIT S4 COMPLETE**](#unit-s4-recommendations-as-a-distinct-record-type-built-2026-08-30-unit-s4-complete) | 454–495 |
-| 2026-08-30 | [Unit S6 — admin-enabled auto persona coverage (built ) · **UNIT S6 COMPLETE**](#unit-s6-admin-enabled-auto-persona-coverage-built-2026-08-30-unit-s6-complete) | 415–453 |
+| 2026-08-30 | [Unit S5 — queue aging, colour bands, urgency with a stated reason (built ) · **UNIT S5 COMPLETE*](#unit-s5-queue-aging-colour-bands-urgency-with-a-stated-reason-built-2026-08-30-unit-s5-complete) | 485–522 |
+| 2026-08-30 | [Unit S4 — recommendations as a distinct record type (built ) · **UNIT S4 COMPLETE**](#unit-s4-recommendations-as-a-distinct-record-type-built-2026-08-30-unit-s4-complete) | 443–484 |
+| 2026-08-30 | [Unit S6 — admin-enabled auto persona coverage (built ) · **UNIT S6 COMPLETE**](#unit-s6-admin-enabled-auto-persona-coverage-built-2026-08-30-unit-s6-complete) | 415–442 |
 | 2026-08-30 | [Unit S3 — persona slot assignment per feature (built ) · **UNIT S3 COMPLETE**](#unit-s3-persona-slot-assignment-per-feature-built-2026-08-30-unit-s3-complete) | 375–414 |
 | 2026-08-29 | [Unit S1 task 03 — `/me` role field + SPA gating (built ) · **UNIT S1 COMPLETE**](#unit-s1-task-03-me-role-field-spa-gating-built-2026-08-29-unit-s1-complete) | 347–374 |
 | 2026-08-29 | [Unit S1 task 02 — admin enforced on org-config routes (built )](#unit-s1-task-02-admin-enforced-on-org-config-routes-built-2026-08-29) | 319–346 |
@@ -426,23 +426,12 @@ human uses — attributed to the enabling admin (`resolved_by`), with the recomm
 `patch_data`, rendered visibly differently from an individual sign-off. **Fail-closed:** a model
 error leaves the gate pending.
 
-- **One migration** `0020_dossier_persona_delegations` (composite PK `(dossier_id, persona)`;
-  `enabled_by`/`enabled_at`/`model_ref`), both backends, alembic round-trip verified on SQLite.
-- **Routes:** `POST /api/dossiers/{id}/auto-delegations` + `DELETE …/{persona}` (admin-only, CSRF);
-  `GET /api/dossiers/{id}` gains `auto_delegations` (member-open). `422` for `tech_lead`/`domain_expert`.
-- **CLI job** `agent-cli auto-persona-decision` + `cmd_auto_persona_decision`; enqueued on enable
-  (per pending covered gate) and on covered-gate creation under an active delegation.
-- **SPA:** `Dossier.tsx` — admin "Auto" toggle per covered persona; auto state replaces the assignee
-  control; a gate with `patch_data.auto === true` renders "⚙️ Decided by auto — delegated by ‹admin›"
-  + rationale, distinct from "(substitute)". `canAct` unchanged — auto locks no human out.
-- **Tests (K7 — core case, user approved up front):** `147 → 152 passed`. Route matrix + trigger
-  test in `test_org_admin_enforcement.py`; three job tests (approve-as-admin, fail-closed on raise,
-  fail-closed on unparseable) in the new `tests/agent_core/test_auto_persona_decision.py`. Frontend
-  `tsc -b && vite build` clean.
-- **Unverified:** Postgres executed against a live DB (code mirrored); a real LLM provider call
-  (stub only); the in-app two-account walkthrough (needs a live OIDC deployment — same as S3).
-- **Deferred with a record** (ADR 0053 §1): the paid-consultant tier (ADR 0038 tier 2) and
-  third-party delegation — each becomes its own unit when the business case is real.
+Migration `0020_dossier_persona_delegations`; new admin-only routes + CLI job
+`agent-cli auto-persona-decision`; `Dossier.tsx` "Auto" toggle. `pytest` **147 → 152 passed**
+(K7 — core case). **Unverified:** Postgres against a live DB; a real LLM provider call; the
+in-app two-account walkthrough (same gap as S3). **Deferred with a record** (ADR 0053 §1): the
+paid-consultant tier (ADR 0038 tier 2) and third-party delegation. Full build detail:
+[phase-b-implementation-log.md](phase-b-implementation-log.md) (2026-08-30 phase-b/17 entry).
 
 **Docs reconciled:** `constitution/product/map/{02-module-graph,03-runtime-flows,04-data-contracts,05-surface-map}.md`,
 `product/{personas,approval-model,hitl-decision-model}.md`,

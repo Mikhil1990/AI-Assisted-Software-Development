@@ -18,6 +18,7 @@ import type {
 } from "../../types";
 import { BaselinePanel } from "./BaselinePanel";
 import { OnboardingPanel } from "./OnboardingPanel";
+import { BenchmarkPanel } from "./BenchmarkPanel";
 import { ProductProfilePanel } from "./ProductProfilePanel";
 
 export function ReposSection() {
@@ -90,6 +91,7 @@ export function ReposSection() {
     <section className="card settings-section">
       <h2>Connected repos</h2>
       <ProductProfilePanel orgId={identity.org_id} />
+      <BenchmarkPanel orgId={identity.org_id} />
       {error ? <ErrorState error={error} /> : null}
       {loading ? (
         <Loading />

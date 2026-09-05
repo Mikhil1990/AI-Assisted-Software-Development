@@ -206,12 +206,25 @@ def cmd_open_dossier(args: argparse.Namespace) -> int:
         # BaselineDeriver. Lands `observed`. Not a re-invocation of either agent.
         from agent_core.baseline_deriver import assemble_input_document, structural_artifacts
 
-        conn = monitoring_db.get_connection()
-        try:
-            _dossier_row = monitoring_db.get_dossier(conn, org_id, dossier_id)
-        finally:
-            conn.close()
-        repo_connection_id = _dossier_row["repo_connection_id"] if _dossier_row else None
+        # unit D8 (ADR 0094 §2): the dossier is product-scoped and no longer carries a
+        # `repo_connection_id`. The connection is now passed explicitly (`--connection-id`,
+        # set by `api_open_dossier`) and used only as the 404 auth check on the 11/10
+        # baseline ingest — the section rows themselves are product-scoped (unit D8
+        # `tasks/01`). Fall back to matching `--repo-url` for a direct CLI invocation.
+        repo_connection_id = getattr(args, "connection_id", None)
+        if not repo_connection_id:
+            conn = monitoring_db.get_connection()
+            try:
+                repo_connection_id = next(
+                    (
+                        c["id"]
+                        for c in monitoring_db.list_repo_connections(conn, org_id)
+                        if c.get("remote_url") == args.repo_url
+                    ),
+                    None,
+                )
+            finally:
+                conn.close()
 
         if repo_connection_id:
             _blast = (
@@ -392,12 +405,22 @@ paragraph of rationale. If the context is too thin to decide, REJECT — never g
 
 
 def _auto_persona_gate_context(conn, org_id: str, dossier: dict, approval: dict) -> str:
+    from agent_core.ontology import CURRENT_ONTOLOGY_VERSION
+
     sections = _AUTO_PERSONA_GATE_SECTIONS.get(approval["type"], ())
     parts: List[str] = []
-    for arc42 in sections:
-        row = monitoring_db.get_baseline_section(
-            conn, org_id, dossier["repo_connection_id"], arc42
+    if sections:
+        org = monitoring_db.get_org(conn, org_id)
+        # `baseline_sections` is product-scoped (unit D8, ADR 0092 §1) — the dossier's
+        # own `repo_connection_id` no longer keys it.
+        product = monitoring_db.get_or_create_org_product_profile(
+            conn,
+            org_id,
+            name=(org or {}).get("name") or "Product",
+            ontology_version=CURRENT_ONTOLOGY_VERSION,
         )
+    for arc42 in sections:
+        row = monitoring_db.get_baseline_section(conn, org_id, product["id"], arc42)
         text = (row or {}).get("text") or "(no baseline text for this section yet)"
         parts.append(f"## arc42 section {arc42}\n{text}")
     if dossier.get("pr_url"):

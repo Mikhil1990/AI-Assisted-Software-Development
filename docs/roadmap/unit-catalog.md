@@ -32,6 +32,8 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **D4** | [phase-d/14](../constitution/specs/phase-d/14-release-signoff/spec-plan.md) | ✅ Built |
 | **D6** | [phase-d/13](../constitution/specs/phase-d/13-product-ontology-and-onboarding-interview/spec-plan.md) | ✅ Built |
 | **D7** | [phase-d/15](../constitution/specs/phase-d/15-documentation-mirror/spec-plan.md) | ✅ Built |
+| **D8** | [phase-d/17](../constitution/specs/phase-d/17-product-brain-and-block-roster/spec-plan.md) | ✅ Built |
+| **D9** | [phase-d/18](../constitution/specs/phase-d/18-repo-profile/spec-plan.md) | 🟡 Decisions closed |
 | **P1** | [phase-b/12](../constitution/specs/phase-b/12-retire-anonymous-local-path/spec-plan.md) | ✅ Built |
 | **P2** | [phase-b/13](../constitution/specs/phase-b/13-native-skill-runs-reach-history/spec-plan.md) | ✅ Built |
 | **P3** | [phase-d/05](../constitution/specs/phase-d/05-command-center-fleet-view/spec-plan.md) | ✅ Built |
@@ -75,6 +77,7 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **A4** | Wire the existing eval harness into CI so a regressed prompt fails the build. | Mode A → Mode B | `agent-context` |
 | **X1** | First external org connected & running (guided onboarding, not code). The "wedge proven" milestone. **Unblocked 2026-09-01** — X3 (its hard dependency) is built. R15 (2026-09-04) was never a hard dependency — X1 was unblocked before it — but the whole connector-experience chain (R13→R14→R15) closing removes the last standing risk-reducer named in R15's spec ("materially de-risks X1"): a cloud provider changing something mid-onboarding no longer needs a support conversation. | onboarding | `stakeholder-sync` |
 | **X2** | One live end-to-end run — real repo + real model → a PR, recorded with its run id. Closes the live-run rows in `phase-0/01`, `phase-0/06`, `phase-1/03`, `phase-2/01`, `phase-2/02`. | live run | `deployment` |
+| **D9** | Repo-level documents — the hosted **repo profile**, one per repo connection, materialized into the working tree per run and never committed. **Mode A closed 2026-09-05** — [ADRs 0096–0098](../decisions/0096-the-repo-profile-is-a-hosted-document-materialized-into-the-working-tree-never-committed.md), spec [phase-d/18](../constitution/specs/phase-d/18-repo-profile/spec-plan.md), six task files. Consumes [ADR 0095](../decisions/0095-the-onboarding-interview-learns-repository-roles-and-per-repo-build-and-test.md) (D8's) and does not re-decide it. | **Mode B** | `agent-context` |
 | **A1** | Ticketing beyond ADO (Jira, Linear) → a `queued` job on the ADO contract. **Start only when a customer on Jira/Linear signs.** | customer-driven | — |
 | **A2** (`phase-3/03`) | The inbound alert route that triggers Incident Learning — the receive half. Its A6 substrate is built (2026-09-01). **Start only when a customer needs it.** | customer-driven | — |
 | **A3** (`phase-3/04`) | **On hold** — prod UX error digest; needs real production traffic. Reopening restarts Mode A at Decision 2 (Decision 1 closed 2026-08-24). Its A6 observability connector is built; its scheduled pass aggregates signals already pushed in and must not become a poller (ADR 0068). | — | — |
@@ -129,9 +132,10 @@ Every open unit answers all four, in writing. A unit that fails (4) is split her
 - Take an open unit, schedule it as a spec under `docs/constitution/specs/`, and build it through
   Mode A / Mode B exactly as [CLAUDE.md §2](../../CLAUDE.md) describes.
 - Each unit names its **stream** ([CLAUDE.md §10](../../CLAUDE.md)) — the ledger the session appends to.
-- Specs are never renumbered. Units with no existing spec: **X1**, **X2** (and any other unit still
-  showing "no spec" in its own row above — this line is not re-verified against concurrent sessions'
-  edits today).
+- Specs are never renumbered. Units with no existing spec: **X1**, **X2** (and any
+  other unit still showing "no spec" in its own row above — this line is not re-verified against
+  concurrent sessions' edits today). **D8 took `phase-d/17` and D9 took `phase-d/18` on 2026-09-05**;
+  the next free Phase D number is **19**.
 
 ### Set thinking effort before you start
 
@@ -176,6 +180,334 @@ and nothing more.
 The eval harness exists and does drift detection; **nothing runs it automatically**, so prompt
 changes ship unverified. More useful after P6 (built) but startable now. **Inherits** `phase-b/05`.
 **Done.** A deliberately regressed prompt fails CI with a non-zero exit and a named failing fixture.
+
+### D8 — The product brain · `agent-context` — **built 2026-09-06 (five sessions, B1–B5)**
+
+One picture per product: what it is, how the pieces fit, which repo realizes which piece. Every
+knowledge object used to be scoped to one repo connection, so a second repo started a second story
+instead of joining the first. The arc42 section, lifted to product scope, is the only signed grain;
+blocks and seams are unsigned rows hanging off it; §05's prose is *generated from* those rows.
+
+**Built across five sessions, all nine task files, in dependency order.** [ADR 0092](../decisions/0092-the-arc42-baseline-is-product-scoped-blocks-and-seams-are-unsigned-rows-described-by-section-05.md)
+(product scope, §05, who signs) · [0093](../decisions/0093-a-seam-is-a-node-with-one-provider-and-n-consumers-authored-section-correspondence-is-cut.md)
+(blocks, seams, the cut) · [0094](../decisions/0094-a-feature-is-decided-twice-the-level-1-gate-and-the-callback-benchmark.md)
+(decide twice, the benchmark) · [0095](../decisions/0095-the-onboarding-interview-learns-repository-roles-and-per-repo-build-and-test.md)
+(ontology v2). Spec [phase-d/17](../constitution/specs/phase-d/17-product-brain-and-block-roster/spec-plan.md),
+three migrations (`0040`–`0042`), six new tables (`product_blocks`/`product_seams`/`seam_consumers`/
+`block_realizations`/`dossier_touches`/`dossier_handoffs`), and two new approval `type` values
+(`level_1_decision`, `seam_change` — `drift_check` rides the same no-migration pattern). B5
+(`tasks/08`+`tasks/09`, 2026-09-06) closed it: the `seam_change` mid-flight callback with its
+human-ticked breaking question, and the callback-counter/predicted-vs-actual benchmark, computed at
+request time and gating nothing. See
+[docs/status/phase-d-implementation-log.md](../status/phase-d-implementation-log.md) for the five
+sessions' real signals. **The session prompts below are kept as a record of how the unit was run, not
+as work still to do.**
+
+**Relationship to [spec-ontology.md](../vision/spec-ontology.md), stated in ADR 0092:** the ontology is
+the *model* and already says the baseline is one per product; what was built is one per *repo
+connection*, so this unit closes a gap between model and build rather than adding a layer. It **cuts**
+one of the ontology's three link types (authored section↔section Correspondence), **adds** two entity
+kinds it lacks (blocks, seams), and **generalizes** Realization across repos.
+
+**The §05 signer "blocker" is smaller than it was recorded as.** ADR 0047 §1 survives, so derivation
+never queues a signature: §05 is `observed` at first import and **an org can onboard with no Architect
+named**. `architect` becomes an assignable dossier persona (one string in `DOSSIER_PERSONAS`) — no org
+slot, no sixth gate, no UX persona.
+
+**The generic seed, when you know which task you are on but want the short form:**
+
+```
+Refer to CLAUDE.md. Mode B implementation session, stream `agent-context`. Unit D8 — the product brain,
+spec docs/constitution/specs/phase-d/17-product-brain-and-block-roster/. Read the spec-plan's Start here
+and Review Notes, the task file you are on starting with its "Before you start" block, ADRs 0092-0095,
+and docs/status/phase-d-implementation-log.md for what is already done. Nine task files grouped into five
+sessions — take the whole group and no more, verify each task file's criteria in full before starting the
+next task in the group, and write ONE log entry naming both. Decisions are closed — a task that reads
+like a fork is a defect in the task file, not an invitation.
+```
+
+#### D8 session prompts — five sessions, nine task files
+
+**Nine task files grouped into five sessions** ([CLAUDE.md §2](../../CLAUDE.md) permits a spec to group
+its task files; phase-d/17 does). **Nothing is dropped by grouping** — every Step and every Evaluation
+Criterion still runs exactly as written; the group changes when a session ends, not what is verified.
+Two conditions bind each one: **at most one migration per session**, and **each task file's criteria are
+verified in full before the next task in the group starts**, not batched to the end. One dated
+implementation-log entry per session, naming both task files.
+
+**Session B1 — `tasks/01` + `tasks/02` · migration `0040`**
+
+```
+Refer to CLAUDE.md. Mode B, stream `agent-context`. Unit D8, spec phase-d/17. TWO task files this
+session, in order: tasks/01-product-scope-lift.md then tasks/02-ontology-v2-repo-roles.md. Read the
+spec-plan's Start here and Review Notes, then each task file's "Before you start" block as you reach it,
+and ADRs 0092 and 0095 in full. Record `uv run pytest` before your first edit; expected >=558 passed,
+say so if yours differs. VERIFY TASK 01'S EVALUATION CRITERIA IN FULL BEFORE STARTING TASK 02 — do not
+batch verification to the end.
+01: migration 0040 lifts baseline_sections from repo_connection_id to product_id (product_profiles.id
+via the built get_or_create_org_product_profile — no new product entity). The backfill is deterministic
+and MUST FAIL LOUDLY when two ratified rows collide (ADR 0039: nothing may quietly clear a human
+decision). ADR 0047 §1/§2/§4/§5 survive verbatim; only §3's connection scoping is superseded.
+02: author product_ontology.v2.json with a `record_list` type and a required `repositories` field
+(url / role / build_command / test_command; role is exactly backend|frontend|database|other). THIS TASK
+ADDS NO MIGRATION AND NO COLUMN — reaching for `alembic revision` here means you have taken one of ADR
+0095's rejected alternatives. v1 stays on disk and keeps loading byte-identically for pinned profiles.
+Unit D9 consumes this field shape and must not re-decide it, so leave it right.
+Close the loop with ONE dated entry in docs/status/phase-d-implementation-log.md naming both task files.
+```
+
+**Session B2 — `tasks/03` + `tasks/04` · migration `0041`**
+
+```
+Refer to CLAUDE.md. Mode B, stream `agent-context`. Unit D8, spec phase-d/17. TWO task files this
+session, in order: tasks/03-roster-tables.md then tasks/04-first-import.md. Read the spec-plan's Start
+here and Review Notes, each task file's "Before you start" block as you reach it, ADR 0093 in full and
+ADR 0095 §2, and docs/status/phase-d-implementation-log.md for what B1 did. VERIFY TASK 03'S CRITERIA IN
+FULL BEFORE STARTING TASK 04.
+03: migration 0041 chains from 0040 — product_blocks, product_seams, seam_consumers, block_realizations,
+and section_correspondence_edges is DROPPED (D2's table retires into block_realizations). A seam is a
+NODE: exactly one provider, N consumers, and the platform never stores the schema. The unknown-consumer
+degradation is implemented ONCE at the serialization boundary and renders "unknown consumers — human
+check", NEVER "no consumers". The block-grain rule of thumb goes in a module docstring, not a validator
+(ADR 0039: no caps, no warnings).
+04: the import walks repositories in the role-derived order, which is a SUGGESTION the human may reorder,
+and the order actually used is recorded. A conflict STOPS the import for a human and generates options.
+NOTHING AUTO-MERGES — no similarity scoring, no fuzzy key match, no "obviously the same block". §05 is
+derived once after the import completes, not per repository. Re-running over an unchanged product writes
+nothing.
+Close the loop with ONE dated entry naming both task files.
+```
+
+**Session B3 — `tasks/05` + `tasks/06` · migration `0042`**
+
+```
+Refer to CLAUDE.md. Mode B, stream `agent-context`. Unit D8, spec phase-d/17. TWO task files this
+session, in order: tasks/05-section-05-derivable.md then
+tasks/06-dossier-product-scope-and-touches.md. Read the spec-plan's Start here and Review Notes, each
+task file's "Before you start" block as you reach it, ADR 0092 §4/§5 and ADR 0094 §2 in full, and the
+implementation log for what B2 did. VERIFY TASK 05'S CRITERIA IN FULL BEFORE STARTING TASK 06.
+05: §05's prose is GENERATED FROM the roster rows through the UNMODIFIED ADR 0048 input gate — do not
+write a second gate and do not touch compute_input_digest. `architect` joins DOSSIER_PERSONAS as an
+ASSIGNABLE SLOT ONLY: no sixth dossier gate (that breaks ADR 0094 §7 on day one), NOT in
+ALLOWED_ORG_PERSONAS, and _require_section_ratification_approver keeps its sre_ops-only behaviour. Add
+SECTION_ACCOUNTABLE_PERSONA transcribed from spec-ontology's ownership table. No UX persona — the
+ontology makes UX consulted, never accountable.
+06: migration 0042 chains from 0041 — dossiers re-scope to product_id, and dossier_touches AND
+dossier_handoffs are created HERE (session B4 depends on dossier_handoffs existing; the spec's budget of
+three migrations is why it lands in this one). `predicted` and `actual` are SEPARATE ROWS distinguished
+by a kind column and neither ever overwrites the other, because B5's benchmark is the comparison between
+them. THIS IS THE LAST MIGRATION OF UNIT D8.
+Close the loop with ONE dated entry naming both task files.
+```
+
+**Session B4 — `tasks/07` alone · no migration**
+
+```
+Refer to CLAUDE.md. Mode B, stream `agent-context`. Unit D8, spec phase-d/17, task file
+tasks/07-level-1-gate-and-handoff.md — ALONE this session: it is the largest non-migration task in the
+unit and is deliberately not grouped. Read its "Before you start" block first, then the spec-plan's Start
+here and Review Notes, ADR 0094 §1/§2/§3 in full, and the implementation log for what B3 did. The
+level-1 query is a JOIN over the roster and nothing else — no model, no scoring. It is OVER-INCLUSIVE BY
+DESIGN: when the mapping is ambiguous return MORE blocks, not fewer, because level 2 re-decides locally.
+The hand-off is a STORED DOCUMENT STAMPED WITH THE §05 VERSION it was cut from, held in dossier_handoffs
+(created in tasks/06 — do NOT raise a fourth migration, and put_dossier_handoff refuses to overwrite).
+Any touched seam with an evidence='unknown' consumer degrades the answer visibly. Close the loop with a
+dated entry in the phase-d implementation log.
+```
+
+**Session B5 — `tasks/08` + `tasks/09` · no migration · flips D8's Status line**
+
+```
+Refer to CLAUDE.md. Mode B, stream `agent-context`. Unit D8, spec phase-d/17. TWO task files this
+session, in order: tasks/08-seam-change-approval.md then tasks/09-callback-counter.md — paired because
+09 counts exactly what 08 produces. Read the spec-plan's Start here and Review Notes, each task file's
+"Before you start" block as you reach it, ADR 0094 §4/§5/§6/§7 in full, and the implementation log for
+what B4 did. VERIFY TASK 08'S CRITERIA IN FULL BEFORE STARTING TASK 09.
+08: seam_change is an approval whose breaking question is TICKED BY A HUMAN — breakage is NEVER computed
+and no code may infer it. Ticked means every consumer connection is notified BEFORE the change lands. A
+seam with any evidence='unknown' consumer carries the "unknown consumers — human check" degradation into
+the approval. No migration: reuse the built approvals table and its resolver shape.
+09: at close, write `actual` touches and compare against `predicted`; on any difference in either
+direction, ask the person who signed. THE CODE WINS THE TEXT regardless of the answer, and ONLY a
+human-classified "something wrong" scores. GET /api/products/{id}/benchmark is COMPUTED AT REQUEST TIME
+with NO STORED SCORE and NO CACHE. IT GATES NOTHING — no threshold, no warning banner, no blocked
+dossier. Do not touch agent_monitoring/staleness.py.
+This is the last session of unit D8: flip the spec-plan Status line and say plainly what you could not
+verify. Close the loop with ONE dated entry naming both task files.
+```
+
+### D9 — The repo profile · `agent-context` — **Mode A closed 2026-09-05; this is a Mode B unit**
+
+The hosted **repo profile**, one per `repo_connection`, materialized into the working tree at
+`.sdlc-agent/AGENTS.md` on every run and **never committed to the customer's git**. It holds only what
+neither the brain nor the repo's own code index can supply — the real commands, their preconditions,
+local negative knowledge (what is dead, generated, deprecated), what must not be touched, and the
+verify command whose exit code means done. `repo_connections.product_rules_override` is already the
+mechanism, carrying the wrong contents: this is a rename plus new contents, not a new subsystem.
+
+**Decisions are closed.** [ADR 0096](../decisions/0096-the-repo-profile-is-a-hosted-document-materialized-into-the-working-tree-never-committed.md)
+(the artifact, its five sections, placement, precedence) ·
+[0097](../decisions/0097-the-policy-guardrail-writer-stops-writing-git-and-policy-guardrail-pr-is-retired.md)
+(the guardrail writer stops writing git; `policy_guardrail_pr` retired loudly; `ProductRules`
+simplified) · [0098](../decisions/0098-repo-profile-staleness-is-an-invocation-failure-signal-riding-existing-runs.md)
+(staleness rides existing runs; growth is a note). Spec
+[phase-d/18](../constitution/specs/phase-d/18-repo-profile/spec-plan.md) with **six task files in
+dependency order**, one migration (`0043`), one renamed column, one added column, **no new table**.
+**Six task files grouped into three sessions — start at session B1 (`tasks/01` + `tasks/02`); the group is the session unit.**
+
+**It consumes [ADR 0095](../decisions/0095-the-onboarding-interview-learns-repository-roles-and-per-repo-build-and-test.md)**
+(D8 `tasks/02` — per-repo `build_command` / `test_command`) and must not re-decide that field shape.
+
+**Two limits, stated up front rather than discovered mid-build.** **X3 still gates onboarding a
+private repo** (`_clone` injects no credential), so nothing here is verifiable end-to-end against one;
+**push scope is needed nowhere** — do not re-derive that. And a developer working in their own checkout
+without our runtime sees nothing we wrote: that reach was given up deliberately, and ADR 0096 §7's
+rare contradiction nudge is the only partial recovery.
+
+**The generic seed, when you know which task you are on but want the short form:**
+
+```
+Refer to CLAUDE.md. Mode B implementation session, stream `agent-context`. Unit D9 — the repo profile,
+spec docs/constitution/specs/phase-d/18-repo-profile/. Read the spec-plan's Start here and its thirteen
+Review Notes, the task file you are on starting with its "Before you start" block, ADRs 0096-0098, and
+docs/status/phase-d-implementation-log.md for what is already done. Six task files grouped into three
+sessions — take the whole group and no more, verify each task file's criteria in full before starting the
+next task in the group, and write ONE log entry naming both. Decisions are closed — a task that reads
+like a fork is a defect in the task file, not an invitation. Nothing in this unit writes to the
+customer's git.
+```
+
+#### D9 session prompts — three sessions, six task files
+
+**Six task files grouped into three sessions.** Same two conditions as D8: **at most one migration per
+session**, and **each task file's criteria verified in full before the next task in the group starts**.
+Nothing is dropped — every Step and every Evaluation Criterion still runs as written. One dated
+implementation-log entry per session, naming both task files.
+
+**Session B1 — `tasks/01` + `tasks/02` · migration `0043`**
+
+```
+Refer to CLAUDE.md. Mode B, stream `agent-context`. Unit D9, spec phase-d/18. TWO task files this
+session, in order: tasks/01-rename-and-retarget-the-connection-document.md then
+tasks/02-mirror-agents-and-claude.md — paired because 02 must exclude the folder 01 resolves. Read the
+spec-plan's Start here and its thirteen Review Notes, each task file's "Before you start" block as you
+reach it, and ADRs 0096 and 0075 in full. Record `uv run pytest` before your first edit; expected >=558
+passed. VERIFY TASK 01'S CRITERIA IN FULL BEFORE STARTING TASK 02.
+01: migration 0043 (D8 owns 0040-0042; check agent_monitoring/migrations/versions/ before naming it and
+SAY SO if 0043 is taken rather than picking 0044 silently) renames
+repo_connections.product_rules_override -> repo_profile and adds repo_profile_version. Retarget
+RepoOnboarder.materialize to the collision-resolved .sdlc-agent/AGENTS.md and REMOVE the
+`not local_checkout` guard — the local checkout is the common case and the one that most needs the
+profile (Review Note 1). Collision ladder: .sdlc-agent/ -> .sdlc-agent-vyomgrid/ -> -2 -> -3. NEVER git
+add, commit or push the materialized file; prove it with real `git status --porcelain` output showing
+`??` (Review Note 2). This task changes not one word of the document's contents.
+02: DOC_MIRROR_TOPLEVEL_PREFIXES gains exactly two names, `agents` and `claude` — both the subtraction
+set and the contradiction check need them. Do NOT widen DOC_MIRROR_EXTENSIONS to catch .cursorrules; the
+allowlist keeps arbitrary non-documentation text out of the mirror and that gap is accepted on the
+record. THE DEFECT THIS TASK IS MOST LIKELY TO SHIP: mirroring OUR OWN materialized .sdlc-agent/AGENTS.md
+back as "customer documentation", poisoning the subtraction set with its own output — exclude the
+resolved folder from the walk explicitly.
+Close the loop with ONE dated entry in the phase-d implementation log naming both task files.
+```
+
+**Session B2 — `tasks/03` + `tasks/04` · no migration · requires D8 `tasks/02`**
+
+```
+Refer to CLAUDE.md. Mode B, stream `agent-context`. Unit D9, spec phase-d/18. TWO task files this
+session, in order: tasks/03-the-drafting-pass-by-subtraction.md then
+tasks/04-hosted-editing-and-the-settings-panel.md — paired because they are one document's life: draft
+it, then hand it to the customer. Read the spec-plan's Start here and Review Notes, each task file's
+"Before you start" block as you reach it, ADR 0096 §2/§3/§4/§5 and ADR 0048 in full, and the
+implementation log for what B1 did. REQUIRES D8 tasks/02 (ontology v2) TO BE DONE. VERIFY TASK 03'S
+CRITERIA IN FULL BEFORE STARTING TASK 04. 03 is the largest task in the unit — if this session plainly
+exceeds one sitting, split at the 03/04 boundary and say so, never mid-task.
+03: YOU ARE REUSING ADR 0048's INPUT-GATED PATTERN, NOT WRITING A SECOND ONE. The mirror is a
+SUBTRACTION SET, never a source: anything already stated in a mirrored file is EXCLUDED and replaced by
+a one-line pointer to that file's path — deriving FROM the mirror maximises redundancy, which is the
+measured harm, and will look like a working feature (Review Note 3). Seed section 1 deterministically
+from ontology v2's per-repo build_command/test_command (ADR 0095 — consumed, never re-decided) BEFORE any
+model runs, and never let a generated answer overwrite a deterministic one. A section with no seed and
+no evidence emits "not known — please fill this in", never a plausible guess.
+04: NO APPROVAL ROW IS CREATED FOR AN EDIT, EVER (Review Note 4) — every other write surface in this
+codebase has a gate, so the gated shape is what your hands will reach for, and adding one later needs a
+superseding ADR. Org MEMBERSHIP only, not admin: ADR 0045 gates configuration, and the point of §5 is
+that a wrong test command is a thirty-second fix by whoever hit it — put that reasoning in the route's
+docstring so it is not "tightened" later by reflex. Content-hash version bump only (ADR 0047 §2); no
+status, no ratified_against_version, no staleness state. A stale-version PUT returns 409 with the
+current body — refuse and hand back, never merge. Verify with an approvals row count before and after.
+Close the loop with ONE dated entry naming both task files.
+```
+
+**Session B3 — `tasks/05` + `tasks/06` · no migration · flips D9's Status line**
+
+```
+Refer to CLAUDE.md. Mode B, stream `agent-context`. Unit D9, spec phase-d/18. TWO task files this
+session, in order: tasks/05-precedence-injection-and-the-contradiction-nudge.md then
+tasks/06-staleness-classification-and-the-growth-note.md — paired because 05's nudge consumes 06's
+classifier verdict. Read the spec-plan's Start here and Review Notes 5, 6, 7, 10, 11, 12 and 13, each
+task file's "Before you start" block as you reach it, ADRs 0096 §7, 0098, 0097 and 0031 in full, and the
+implementation log for what B2 did. VERIFY TASK 05'S CRITERIA IN FULL BEFORE STARTING TASK 06.
+05: MATERIALIZATION IS THE TOOL-NEUTRAL BASE PATH; the plugin SessionStart hook is an affordance on top
+and NO CAPABILITY MAY LIVE ONLY THERE — that is the difference between a supported design and a
+Claude-Code-only one. claude_plugin/ has no hooks directory today, so this adds its first one: bump the
+version, run `claude plugin validate --strict`, update docs/status/plugin-packaging.md and the map row.
+We NEVER write their AGENTS.md and never try to suppress its auto-load. The nudge fires ONLY on a genuine
+contradiction (their file names a command ours knows to be wrong), de-duplicated on repo_profile_version,
+and NEVER on "ours has more detail" — a notice that fires every run becomes wallpaper.
+06: three things are decided and are not forks — NO SCHEDULER (the check rides runs that already spawn
+these commands); a test that RAN AND FAILED is NEVER a staleness signal and ambiguity defaults to that
+reading (127/126 and unresolvable invocations are the stale signal); the growth check is a NOTE on the
+run at >150 lines or an off-template heading, NEVER an approvals row and never a truncation. The
+guardrail writer loses checkout -b / add / commit / push / gh and becomes a hosted profile update.
+policy_guardrail_pr is RETIRED LOUDLY — remove only the CREATION site, keep the resolver, renderer and
+notification so existing rows still resolve, and record the reason in a docstring there. Retarget and
+COLLAPSE ProductRules (drop the 100-line cap and the Guardrails fallback; keep the List[str] contract)
+and change templates/pu_context.py's duplicate IN THE SAME SESSION — it is imported nowhere in-tree and
+ships in the GitHub Action image, which is exactly why it will be missed. Do not touch
+agent_monitoring/staleness.py. K7: add no tests.
+This is the last session of unit D9: flip the spec-plan Status line and state plainly that X3 means none
+of this is verified end-to-end against a private repo. Close the loop with ONE dated entry naming both
+task files.
+```
+
+#### Execution order for D8 + D9 — eight sessions
+
+**Fifteen task files, eight sessions.** The grouping is in each spec's *Start here* and is the session
+unit; nothing is dropped by it — every Step and every Evaluation Criterion still runs.
+
+**The two hard constraints, and they are the only two.**
+
+1. **The migrations chain linearly**: `0040` (D8 B1) → `0041` (D8 B2) → `0042` (D8 B3) → `0043`
+   (D9 B1). **D9 B1 must run after D8 B3.** Running it earlier means renumbering, and both task files
+   name their revision explicitly. **At most one migration per session** is what fixes the grouping —
+   it is why D8's `01`, `03` and `06` are each in a different group.
+2. **D9 B2 consumes ontology v2** (D8 `tasks/02`, inside D8 B1), so **D8 B1 must land before D9 B2**.
+   Satisfied automatically by constraint 1.
+
+**Recommended order — D8 straight through, then D9:**
+
+| # | Session | Task files | Migration | Why here |
+|---|---|---|---|---|
+| 1 | **D8 B1** | `01` + `02` | `0040` | Product scope, plus the ontology D8 `04` and D9 B2 both need |
+| 2 | **D8 B2** | `03` + `04` | `0041` | The roster, and the import that populates it |
+| 3 | **D8 B3** | `05` + `06` | `0042` | §05 becomes derivable; last D8 migration, and it creates what B4 needs |
+| 4 | **D8 B4** | `07` | none | The level-1 gate and hand-off — largest non-migration task, deliberately alone |
+| 5 | **D8 B5** | `08` + `09` | none | The callback and its counter; **flips D8's Status line** |
+| 6 | **D9 B1** | `01` + `02` | `0043` | Chained after `0042`; rename, retarget, mirror |
+| 7 | **D9 B2** | `03` + `04` | none | The document's life: draft it, then hand it to the customer |
+| 8 | **D9 B3** | `05` + `06` | none | Precedence, staleness, the guardrail writer; **flips D9's Status line** |
+
+**The one worthwhile variation, if D9's customer value is wanted sooner:** insert D9 B1–B3 between D8 B3
+and D8 B4 — every constraint still holds, because D8 `07`–`09` depend on nothing in D9. The cost is
+real and worth naming: D8 B4 and B5 build directly on B3's `dossier_touches` and `dossier_handoffs`, so
+a three-session gap makes the next session re-derive context the implementation log can only partly
+carry.
+
+**Where to split if a session runs long.** Split at a **task-file boundary**, never mid-task, and say so
+at the start rather than discovering it at the end. The two most likely to need it are **D8 B1** (a
+migration with a backfill, plus a new ontology version) and **D9 B2** (the drafting pass is the largest
+task in its unit). A split session writes its log entry for the task it finished and names where the
+next one resumes.
 
 ### R1 — Deploy packaging for the webhook receiver · `deployment` — **🟡 `tasks/03` only**
 

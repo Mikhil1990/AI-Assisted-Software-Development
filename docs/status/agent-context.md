@@ -5,48 +5,53 @@
 
 ### Entry index — newest first
 
-38 entries, 1324 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+43 entries, 2388 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-05 | [Keep product folders separate; the brain is the join](#2026-09-05-keep-product-folders-separate-the-brain-is-the-join) | 1363–1375 |
-| 2026-09-05 | [Multi-repo: the product folder is not the join](#2026-09-05-multi-repo-the-product-folder-is-not-the-join) | 1343–1362 |
-| 2026-09-05 | [Docs review: two `product` folders, and heading draft for the onboarding template](#2026-09-05-docs-review-two-product-folders-and-heading-draft-for-the-onboarding-template) | 1320–1342 |
-| 2026-09-05 | [Product-map diagrams (Mermaid) parked in future activities](#2026-09-05-product-map-diagrams-mermaid-parked-in-future-activities) | 1308–1319 |
-| 2026-09-04 | [Onboarding template: what connecting a repo should leave behind](#2026-09-04-onboarding-template-what-connecting-a-repo-should-leave-behind) | 1293–1307 |
-| 2026-09-04 | [Product brain storage: signed pages + thin links; WikiSkill is the constitution](#2026-09-04-product-brain-storage-signed-pages-thin-links-wikiskill-is-the-constitution) | 1276–1292 |
-| 2026-09-04 | [Product constitution is a shared file set; repo constitution is this tree only](#2026-09-04-product-constitution-is-a-shared-file-set-repo-constitution-is-this-tree-only) | 1260–1275 |
-| 2026-09-02 | [Docs lane: unit-catalog.md reconciled — A6 and D6 are complete](#2026-09-02-docs-lane-unit-catalogmd-reconciled-a6-and-d6-are-complete) | 1236–1259 |
-| 2026-09-01 | [Unit D4 decisions closed: the §07/§11 release sign-off reuses D1/D3 wholesale](#2026-09-01-unit-d4-decisions-closed-the-0711-release-sign-off-reuses-d1d3-wholesale) | 1164–1235 |
-| 2026-09-01 | [Docs lane, stream `agent-context`: per-agent LLM routing decided by workload class (ADR 0069)](#2026-09-01-docs-lane-stream-agent-context-per-agent-llm-routing-decided-by-workload-class-adr-0069) | 1084–1163 |
-| 2026-08-31 | [Docs lane, stream `agent-context`: the observability connector family (unit A6, ADR 0068), the f](#2026-08-31-docs-lane-stream-agent-context-the-observability-connector-family-unit-a6-adr-0068-the-flat-org-model-adr-0067-and-four-lifecycle-gaps-recorded) | 942–1083 |
-| 2026-08-31 | [Spec-status rollup: test baseline read from the implementation logs](#2026-08-31-spec-status-rollup-test-baseline-read-from-the-implementation-logs) | 904–941 |
-| 2026-08-31 | [Doc churn cut at the source: ADR 0066, the archive, and one routing table](#2026-08-31-doc-churn-cut-at-the-source-adr-0066-the-archive-and-one-routing-table) | 824–903 |
-| 2026-08-30 | [D3 (phase-d/12) built — staleness propagation; the document layer's headline capability is close](#2026-08-30-d3-phase-d12-built-staleness-propagation-the-document-layers-headline-capability-is-closed) | 801–823 |
-| 2026-08-30 | [D2 (phase-d/11) built — stored bidirectional section↔code correspondence edges](#2026-08-30-d2-phase-d11-built-stored-bidirectional-sectioncode-correspondence-edges) | 782–800 |
-| 2026-08-30 | [Units D2 + D3 Mode A: correspondence edges + staleness propagation specified](#2026-08-30-units-d2-d3-mode-a-correspondence-edges-staleness-propagation-specified) | 740–781 |
-| 2026-08-30 | [unit P5 (`phase-d/09`) complete: session context memory gets its trigger (Mode B, `tasks/03`)](#2026-08-30-unit-p5-phase-d09-complete-session-context-memory-gets-its-trigger-mode-b-tasks03) | 715–739 |
-| 2026-08-30 | [(second pass) — indexed every dated ledger; corrected an overstated claim](#2026-08-30-second-pass-indexed-every-dated-ledger-corrected-an-overstated-claim) | 679–714 |
-| 2026-08-30 | [documentation de-duplication: one source for build status, indexed ledgers](#2026-08-30-documentation-de-duplication-one-source-for-build-status-indexed-ledgers) | 625–678 |
-| 2026-08-29 | [phase-d/10 (unit D1) `tasks/02` — Mode B — **D1 COMPLETE**](#2026-08-29-phase-d10-unit-d1-tasks02-mode-b-d1-complete) | 599–624 |
-| 2026-08-29 | [Unit P5 (`phase-d/09`) Mode A: the session machinery gets its trigger (ADR 0049)](#2026-08-29-unit-p5-phase-d09-mode-a-the-session-machinery-gets-its-trigger-adr-0049decisions0049-session-context-memory-binds-to-the-feature-dossier-with-a-two-stage-digestmd) | 553–598 |
-| 2026-08-29 | [phase-d/10 (unit D1) `tasks/01` step 6a built (onboarding derives 01/03/12)](#2026-08-29-phase-d10-unit-d1-tasks01-step-6a-built-onboarding-derives-010312) | 533–552 |
-| 2026-08-29 | [Correction: phase-d/09 (unit P5) is built, not Mode A](#2026-08-29-correction-phase-d09-unit-p5-is-built-not-mode-a) | 521–532 |
-| 2026-08-29 | [unit D1 (`phase-d/10`) `tasks/03` built (Mode B) — the BaselineDeriver + input-gate](#2026-08-29-unit-d1-phase-d10-tasks03-built-mode-b-the-baselinederiver-input-gate) | 497–520 |
-| 2026-08-29 | [unit D1 (`phase-d/10`) step-6 decision closed (Mode A) — ADR 0048](#2026-08-29-unit-d1-phase-d10-step-6-decision-closed-mode-a-adr-0048decisions0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtimemd) | 471–496 |
-| 2026-08-29 | [phase-b/11 `tasks/03` built (unit P6, Mode B) — surfaces; **unit P6 complete**](#2026-08-29-phase-b11-tasks03-built-unit-p6-mode-b-surfaces-unit-p6-complete) | 447–470 |
-| 2026-08-29 | [phase-b/11 `tasks/02` built (unit P6, Mode B) — capture at the engines](#2026-08-29-phase-b11-tasks02-built-unit-p6-mode-b-capture-at-the-engines) | 414–446 |
-| 2026-08-29 | [phase-b/11 `tasks/01` built (unit P6, Mode B) — schema + record plumbing](#2026-08-29-phase-b11-tasks01-built-unit-p6-mode-b-schema-record-plumbing) | 386–413 |
-| 2026-08-29 | [phase-b/14 `tasks/01` built (unit S2, Mode B)](#2026-08-29-phase-b14-tasks01-built-unit-s2-mode-b) | 339–385 |
-| 2026-08-29 | [Unit S2 decisions closed — Mode A session](#2026-08-29-unit-s2-decisions-closed-mode-a-session) | 307–338 |
-| 2026-08-29 | [Unit D1 (phase-d/10) decisions closed — Mode A session](#2026-08-29-unit-d1-phase-d10-decisions-closed-mode-a-session) | 275–306 |
-| 2026-08-29 | [Unit P6 (phase-b/11) decisions closed — Mode A session](#2026-08-29-unit-p6-phase-b11-decisions-closed-mode-a-session) | 234–274 |
-| 2026-08-29 | [phase-b/13 task 03: native skills wired to report; spec built](#2026-08-29-phase-b13-task-03-native-skills-wired-to-report-spec-built) | 182–233 |
-| 2026-08-29 | [phase-b/13 task 02 (P2): `agent-cli report-run` + fail-open spool built (Mode B)](#2026-08-29-phase-b13-task-02-p2-agent-cli-report-run-fail-open-spool-built-mode-b) | 163–181 |
-| 2026-08-29 | [phase-b/13 task 01 (P2): `POST /api/runs` built (Mode B)](#2026-08-29-phase-b13-task-01-p2-post-apiruns-built-mode-b) | 151–162 |
-| 2026-08-29 | [Unit P2 (native skill runs reach run history): Mode A complete](#2026-08-29-unit-p2-native-skill-runs-reach-run-history-mode-a-complete) | 120–150 |
-| 2026-08-28 | [Phase re-cut for separability — the unit catalog ()](#phase-re-cut-for-separability-the-unit-catalog-2026-08-28) | 73–119 |
-| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 69–72 |
+| 2026-09-05 | [Unit D9 Mode A closed: the repo profile becomes ADRs 0096–0098 and spec `phase-d/18`](#2026-09-05-unit-d9-mode-a-closed-the-repo-profile-becomes-adrs-0096-0098-and-spec-phase-d18) | 2266–2444 |
+| 2026-09-05 | [Unit D8 Mode A closed: the product brain becomes ADRs 0092–0095 and spec `phase-d/17`](#2026-09-05-unit-d8-mode-a-closed-the-product-brain-becomes-adrs-0092-0095-and-spec-phase-d17) | 2107–2265 |
+| 2026-09-05 | [Repo-level documents: `AGENTS.md` is an execution contract, not a description — unsigned, checke](#2026-09-05-repo-level-documents-agentsmd-is-an-execution-contract-not-a-description-unsigned-checked-named-blocks-free) | 1594–2106 |
+| 2026-09-05 | [Brain structure: one signed grain (section), one addressed grain (block), rows hang off sections](#2026-09-05-brain-structure-one-signed-grain-section-one-addressed-grain-block-rows-hang-off-sections) | 1410–1593 |
+| 2026-09-05 | [The product brain gets its own vision file; it is a queried layer](#2026-09-05-the-product-brain-gets-its-own-vision-file-it-is-a-queried-layer) | 1365–1409 |
+| 2026-09-05 | [Keep product folders separate; the brain is the join](#2026-09-05-keep-product-folders-separate-the-brain-is-the-join) | 1351–1364 |
+| 2026-09-05 | [Multi-repo: the product folder is not the join](#2026-09-05-multi-repo-the-product-folder-is-not-the-join) | 1331–1350 |
+| 2026-09-05 | [Docs review: two `product` folders, and heading draft for the onboarding template](#2026-09-05-docs-review-two-product-folders-and-heading-draft-for-the-onboarding-template) | 1308–1330 |
+| 2026-09-05 | [Product-map diagrams (Mermaid) parked in future activities](#2026-09-05-product-map-diagrams-mermaid-parked-in-future-activities) | 1296–1307 |
+| 2026-09-04 | [Onboarding template: what connecting a repo should leave behind](#2026-09-04-onboarding-template-what-connecting-a-repo-should-leave-behind) | 1281–1295 |
+| 2026-09-04 | [Product brain storage: signed pages + thin links; WikiSkill is the constitution](#2026-09-04-product-brain-storage-signed-pages-thin-links-wikiskill-is-the-constitution) | 1264–1280 |
+| 2026-09-04 | [Product constitution is a shared file set; repo constitution is this tree only](#2026-09-04-product-constitution-is-a-shared-file-set-repo-constitution-is-this-tree-only) | 1248–1263 |
+| 2026-09-02 | [Docs lane: unit-catalog.md reconciled — A6 and D6 are complete](#2026-09-02-docs-lane-unit-catalogmd-reconciled-a6-and-d6-are-complete) | 1224–1247 |
+| 2026-09-01 | [Unit D4 decisions closed: the §07/§11 release sign-off reuses D1/D3 wholesale](#2026-09-01-unit-d4-decisions-closed-the-0711-release-sign-off-reuses-d1d3-wholesale) | 1152–1223 |
+| 2026-09-01 | [Docs lane, stream `agent-context`: per-agent LLM routing decided by workload class (ADR 0069)](#2026-09-01-docs-lane-stream-agent-context-per-agent-llm-routing-decided-by-workload-class-adr-0069) | 1072–1151 |
+| 2026-08-31 | [Docs lane, stream `agent-context`: the observability connector family (unit A6, ADR 0068), the f](#2026-08-31-docs-lane-stream-agent-context-the-observability-connector-family-unit-a6-adr-0068-the-flat-org-model-adr-0067-and-four-lifecycle-gaps-recorded) | 930–1071 |
+| 2026-08-31 | [Spec-status rollup: test baseline read from the implementation logs](#2026-08-31-spec-status-rollup-test-baseline-read-from-the-implementation-logs) | 892–929 |
+| 2026-08-31 | [Doc churn cut at the source: ADR 0066, the archive, and one routing table](#2026-08-31-doc-churn-cut-at-the-source-adr-0066-the-archive-and-one-routing-table) | 812–891 |
+| 2026-08-30 | [D3 (phase-d/12) built — staleness propagation; the document layer's headline capability is close](#2026-08-30-d3-phase-d12-built-staleness-propagation-the-document-layers-headline-capability-is-closed) | 789–811 |
+| 2026-08-30 | [D2 (phase-d/11) built — stored bidirectional section↔code correspondence edges](#2026-08-30-d2-phase-d11-built-stored-bidirectional-sectioncode-correspondence-edges) | 770–788 |
+| 2026-08-30 | [Units D2 + D3 Mode A: correspondence edges + staleness propagation specified](#2026-08-30-units-d2-d3-mode-a-correspondence-edges-staleness-propagation-specified) | 728–769 |
+| 2026-08-30 | [unit P5 (`phase-d/09`) complete: session context memory gets its trigger (Mode B, `tasks/03`)](#2026-08-30-unit-p5-phase-d09-complete-session-context-memory-gets-its-trigger-mode-b-tasks03) | 703–727 |
+| 2026-08-30 | [(second pass) — indexed every dated ledger; corrected an overstated claim](#2026-08-30-second-pass-indexed-every-dated-ledger-corrected-an-overstated-claim) | 667–702 |
+| 2026-08-30 | [documentation de-duplication: one source for build status, indexed ledgers](#2026-08-30-documentation-de-duplication-one-source-for-build-status-indexed-ledgers) | 613–666 |
+| 2026-08-29 | [phase-d/10 (unit D1) `tasks/02` — Mode B — **D1 COMPLETE**](#2026-08-29-phase-d10-unit-d1-tasks02-mode-b-d1-complete) | 604–612 |
+| 2026-08-29 | [Unit P5 (`phase-d/09`) Mode A: the session machinery gets its trigger (ADR 0049)](#2026-08-29-unit-p5-phase-d09-mode-a-the-session-machinery-gets-its-trigger-adr-0049decisions0049-session-context-memory-binds-to-the-feature-dossier-with-a-two-stage-digestmd) | 558–603 |
+| 2026-08-29 | [phase-d/10 (unit D1) `tasks/01` step 6a built (onboarding derives 01/03/12)](#2026-08-29-phase-d10-unit-d1-tasks01-step-6a-built-onboarding-derives-010312) | 538–557 |
+| 2026-08-29 | [Correction: phase-d/09 (unit P5) is built, not Mode A](#2026-08-29-correction-phase-d09-unit-p5-is-built-not-mode-a) | 526–537 |
+| 2026-08-29 | [unit D1 (`phase-d/10`) `tasks/03` built (Mode B) — the BaselineDeriver + input-gate](#2026-08-29-unit-d1-phase-d10-tasks03-built-mode-b-the-baselinederiver-input-gate) | 502–525 |
+| 2026-08-29 | [unit D1 (`phase-d/10`) step-6 decision closed (Mode A) — ADR 0048](#2026-08-29-unit-d1-phase-d10-step-6-decision-closed-mode-a-adr-0048decisions0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtimemd) | 476–501 |
+| 2026-08-29 | [phase-b/11 `tasks/03` built (unit P6, Mode B) — surfaces; **unit P6 complete**](#2026-08-29-phase-b11-tasks03-built-unit-p6-mode-b-surfaces-unit-p6-complete) | 452–475 |
+| 2026-08-29 | [phase-b/11 `tasks/02` built (unit P6, Mode B) — capture at the engines](#2026-08-29-phase-b11-tasks02-built-unit-p6-mode-b-capture-at-the-engines) | 419–451 |
+| 2026-08-29 | [phase-b/11 `tasks/01` built (unit P6, Mode B) — schema + record plumbing](#2026-08-29-phase-b11-tasks01-built-unit-p6-mode-b-schema-record-plumbing) | 391–418 |
+| 2026-08-29 | [phase-b/14 `tasks/01` built (unit S2, Mode B)](#2026-08-29-phase-b14-tasks01-built-unit-s2-mode-b) | 344–390 |
+| 2026-08-29 | [Unit S2 decisions closed — Mode A session](#2026-08-29-unit-s2-decisions-closed-mode-a-session) | 312–343 |
+| 2026-08-29 | [Unit D1 (phase-d/10) decisions closed — Mode A session](#2026-08-29-unit-d1-phase-d10-decisions-closed-mode-a-session) | 280–311 |
+| 2026-08-29 | [Unit P6 (phase-b/11) decisions closed — Mode A session](#2026-08-29-unit-p6-phase-b11-decisions-closed-mode-a-session) | 239–279 |
+| 2026-08-29 | [phase-b/13 task 03: native skills wired to report; spec built](#2026-08-29-phase-b13-task-03-native-skills-wired-to-report-spec-built) | 187–238 |
+| 2026-08-29 | [phase-b/13 task 02 (P2): `agent-cli report-run` + fail-open spool built (Mode B)](#2026-08-29-phase-b13-task-02-p2-agent-cli-report-run-fail-open-spool-built-mode-b) | 168–186 |
+| 2026-08-29 | [phase-b/13 task 01 (P2): `POST /api/runs` built (Mode B)](#2026-08-29-phase-b13-task-01-p2-post-apiruns-built-mode-b) | 156–167 |
+| 2026-08-29 | [Unit P2 (native skill runs reach run history): Mode A complete](#2026-08-29-unit-p2-native-skill-runs-reach-run-history-mode-a-complete) | 125–155 |
+| 2026-08-28 | [Phase re-cut for separability — the unit catalog ()](#phase-re-cut-for-separability-the-unit-catalog-2026-08-28) | 78–124 |
+| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 74–77 |
 
 <!-- END GENERATED: log-index -->
 
@@ -598,27 +603,10 @@ Risks item resolved, Implementation Plan steps 8–10, Success Criteria); `tasks
 
 ## 2026-08-29 — phase-d/10 (unit D1) `tasks/02` — Mode B — **D1 COMPLETE**
 
-Built the last task of unit D1: `cmd_open_dossier` derives `baseline_sections` rows 11 (Change Impact +
-Incident Learning outputs) and 10 (matched Feature Build evidence) through the input-gated
-`BaselineDeriver` — best-effort, the dossier still opens on a derivation failure. Added the
-`section_ratification` `approvals` gate type (app-level constant, **no migration** — the type set
-isn't schema-enforced): `POST /api/baseline/sections/{id}/ratification` opens it against the section's
-current `version`; `api._approve_section_ratification` (in `approve_approval`) is the **only** path to
-`status='ratified'`, via `db.ratify_baseline_section`, and it **refuses with 409** if the version moved
-since gate-open (no silent ratify-against-old, no staleness behaviour — that's D3). `upsert_baseline_section`
-gains a `status` kwarg that raises `ValueError` for anything but `observed` (the invariant guard; its
-test ships). Read: `GET /api/orgs/{id}/repos/{repo_id}/baseline[/{arc42_section}]`, org-scoped. SPA:
-`Settings.tsx::BaselinePanel`, display-only.
-
-**Verified:** scratch e2e (`TestClient`, two orgs) — read routes, cross-org 403, open/approve/reject,
-stale-gate 409, guard `ValueError`; `uv run pytest` **144 → 145**; `npm run build` clean.
-**Not verified:** full dossier-open e2e (no LLM creds — wiring mirrors the verified tasks/01 step 6a);
-Postgres (no local PG — dialect-neutral, mirrors sqlite).
-
-**Output:** `db_sqlite.py`/`db_postgres.py`/`db.py`, `api.py`, `cli.py`, `frontend/src/{api.ts,pages/Settings.tsx}`,
-`tests/agent_monitoring/test_baseline_sections.py`; `map/{01-feature-map,04-data-contracts,05-surface-map}.md`,
-`architecture/08-crosscutting-concepts.md`, spec-plan + `tasks/02`, `phase-d-implementation-log.md`.
-**D1 unblocks D3 / D4 / D5.**
+Built the last task of unit D1 — the `section_ratification` gate + baseline read routes + display-only
+`Settings.tsx::BaselinePanel`. `uv run pytest` **144 → 145**. **D1 unblocks D3 / D4 / D5.** Full build
+detail: [phase-d-implementation-log.md](phase-d-implementation-log.md) (2026-08-29 phase-d/10
+`tasks/02` entry — the canonical record of this session).
 
 ---
 
@@ -1373,3 +1361,1084 @@ blocks). Per-connection `baseline_sections` today is slice one of that, not a co
 README; no fifth file. HITL folder: added [`docs/product/README.md`](../product/README.md)
 (index, org-scoped, not the constitution, not the join). Journeys/HITL checkmarks and
 `approval-model.md` open questions remain content debt, not missing files. No direction-wedge.
+
+## 2026-09-05 — The product brain gets its own vision file; it is a queried layer
+
+Docs lane, stream `agent-context`. Vision consolidation — not an ADR, not Mode A, no code.
+
+**Written.** [`docs/vision/the-product-brain.md`](../vision/the-product-brain.md) — problem
+statement, where we want to be, what exists today, in one place. Routed from CLAUDE.md §6;
+`future-activities.md` §F *Multi-repo* now points at it and stays as the folder-by-folder working.
+
+**The shift this session records.** The brain is a layer **queried during work**, not a shelf read
+at the start: deciding what to build asks it which pieces and who signs, and mid-build asks it
+again for the contract and the other side of the seam. Repos never talk to each other — every
+cross-repo question routes through the brain. So it must be queryable and current, not merely well
+written.
+
+**Assessment of "arc42 sections plus a small map is enough".** Right in shape, thin in three
+places — the roster must be data rather than prose, seams need owner/consumers recorded, and arc42
+has no tense so in-flight work stays in the Feature Dossier and folds in at close. All three sit
+inside arc42, the dossier and the approvals queue; no new subsystem.
+
+**Fact pinned.** `agent_core/baseline_deriver.py::BASELINE_SECTIONS` derives **01, 03, 12, 11, 10**
+— **§05 building blocks is not derived**, and §05 is exactly the section a connection↔block roster
+needs. (Earlier ledger entries say "01/03/12"; five is correct.)
+
+**Mid-flight cross-repo change** is intended to route through the existing approvals queue,
+assigned to the block owner, then re-notify affected repos — human clarification as the designed
+path, not a fallback.
+
+**Layered decision flow added (same session).** A feature is decided **twice before any code**:
+level 1 the brain decides which pieces, which repos execute what, what a human must clarify and who
+signs; level 2 each affected repo runs its own decision pass against its own code index and
+produces a technical spec plus tasks; level 3 builds against closed decisions. The brain
+**orchestrates** level 2, it does not perform it. Human clarification belongs at level 1 while it
+is cheap.
+
+**Benchmark named.** How often level 3 has to call back to the brain is the measure of how good
+levels 1 and 2 were — a callback means something knowable was not decided while deciding was cheap.
+Measurable only once callbacks route through the approvals queue instead of conversation, so
+"count the callbacks" is now gap item 7. Callbacks never go to zero; the goal is that one is *news*,
+not a symptom.
+
+**Not decided.** Lifting the brain from per-connection to per-org supersedes today's baseline
+storage and needs its own ADR + Mode A. Also open: whether the feature-level pass is a new session
+kind or the existing dossier flow with a decision gate in front of it. No direction-wedge line —
+direction did not change.
+
+## 2026-09-05 — Brain structure: one signed grain (section), one addressed grain (block), rows hang off sections
+
+Docs lane, stream `agent-context`. Vision brainstorm + external research — **not an ADR, not Mode A,
+no code**. Ends at one recommended structure and the questions a human must answer.
+
+**Recommendation, in one line.** The **arc42 section, lifted to product scope, stays the only thing
+that is signed, versioned and goes stale** (ADR 0047 §1/§2 unchanged). **Blocks and seams are rows,
+not prose, and are never individually signed** — each belongs to exactly one section and inherits
+that section's owner and staleness. §05 prose is **generated from** the block/seam rows through the
+built input-gated pass (ADR 0048), so table and prose cannot disagree — the same one-source/many-
+renderings trick [ADR 0051](../decisions/0051-derived-doc-views-are-generated-from-one-source-and-ledgers-are-indexed-not-trimmed.md)
+already applies to build status here. Adding a block moves the input document → re-draft → hash
+moves → version bumps → D3 flags whoever signed §05. **Roster- and seam-level staleness at
+section-level signature cost.**
+
+**Objects.** `products` (= org, exists as `product_profiles`) · `baseline_sections` re-scoped to
+product · `product_blocks` · `product_seams` (a seam is a **node**, not an edge — one provider, N
+consumers) · `seam_consumers` · `block_realizations` (connection ↔ block ↔ path; generalizes
+`section_correspondence_edges`, which ADR/migration 0024 already declares a disposable projection) ·
+`dossiers` re-scoped to product + `dossier_touches`.
+
+**Five edges, and one deliberately cut.** `realizes` (connection→block) · `provides` (block→seam) ·
+`consumes` (block→seam) · `describes` (section→block｜seam) · `touches` (dossier→block｜seam｜section).
+**Cut: authored section→section correspondence.** It has no evidence source, and the traceability
+literature is consistent that hand-maintained links decay fastest. Staleness propagates through
+*shared blocks*, not through an authored prose pair. Accepted loss: amending §01 no longer stales
+§04. This is the recommendation most likely to be argued with, and it is Mode A question 6.
+
+**Seams live in neither §05 white-box nor §08.** They are their own rows, *described in* §05 when both
+sides are internal and *rendered into* §03 when one side is external. §08 is crosscutting concepts;
+a seam is not a concept, and §08 has no drafting agent.
+
+**A second repo joins by proposal, not by import.** Onboarding repo two derives a **join proposal** —
+"appears to realize blocks {…}, provide {…}, consume {…}" — which lands as a dossier amending §05/§03.
+One human signature on §05's new version puts repo two on the brain. Derived rows are `observed`
+(ADR 0035); no auto-matching against existing blocks is proposed.
+
+**Why level-1 queries stay cheap.** All four (which pieces / which repos / who signs / which
+contracts) are joins over ≤3 tables indexed by `product_id`, bounded by block count (tens), never by
+file count. The code graph stays per repo and is never joined at level 1.
+
+**Failure mode named:** *block grain drift* — repo one joins with 4 coarse blocks, repo two proposes
+30 fine ones, §05 becomes mixed-altitude, and "which pieces does this touch" returns everything or
+nothing. This is the C4 container-vs-component confusion and the Backstage System-sizing problem; the
+research says no tool solved it, it is review judgment. Lever: the join proposal must render the
+existing block list beside the proposed one. A cap would be wrong ([ADR 0039](../decisions/0039-blocking-edges-have-no-budget-staleness-is-surfaced-not-enforced.md)).
+**Second worry:** consumer lists are load-bearing and hardest to derive. A seam with an unrecorded
+consumer produces a *confidently wrong* fan-out. So `seam_consumers` carries evidence
+(`derived｜declared｜unknown`) and an unknown list must degrade level 1 to "unknown consumers — human
+check", never to "no consumers".
+
+**Blocker found, not previously recorded.** If §05 is the signed thing, **nobody can sign it today**:
+`ALLOWED_ORG_PERSONAS = ("sre_ops",)` (`agent_monitoring/api/_helpers.py`) and `DOSSIER_PERSONAS` has
+no `architect`. spec-ontology assigns §05 to Architect, which is open question #11 and unbuilt. The
+join cannot close until an org-level owner for §05 exists.
+
+**Change order (for a later Mode A, not scheduled):** (1) lift `baseline_sections` to product scope —
+supersedes ADR 0047 §3's connection scoping, §1/§2 survive; (2) add the four new tables, retire
+`section_correspondence_edges` into `block_realizations`; (3) make §05 derivable — new
+`prompts/baseline/05/`, add `"05"` to `BASELINE_SECTIONS`; (4) re-scope dossiers + `dossier_touches`;
+(5) the level-1 pass; (6) a `seam_change` approval type for callbacks; (7) the callback counter — the
+benchmark is worthless unless recorded.
+
+**Research consulted** (evidence, marked as such in the session): Backstage well-known relations
+(seven inverse pairs; API-as-node is why `providesApi`/`consumesApi` work — and Backstage's stated
+inability to express multiple distinct relations between two entities is the argument for seam-as-node);
+reported catalog-YAML decay in IDPs; arc42 FAQ J-1 (common doc + per-subsystem docs, decisions
+propagate downward); C4 container/component granularity confusion at multi-repo scale; DDD context-map
+relationship vocabulary; Pact Broker's consumer/provider matrix and Buf's breaking-change review flow
+as the prior art we deliberately do **not** rebuild (we record identifier/owner/consumers, not the
+schema); traceability-decay literature.
+
+**Superseded later in the session — see the reconciliation note at the end of this entry.** ~~**Not
+edited.**~~ [`the-product-brain.md`](../vision/the-product-brain.md) needs no change — this answers
+its open questions (§05, seams, join, grain) without contradicting any claim it makes. No ADR, no spec,
+no direction-wedge line: direction did not change.
+
+### Same session — the user answered the Mode A questions (still not an ADR, still Mode A material)
+
+**Closed by the user, in-session:**
+
+| # | Question | Answer |
+|---|---|---|
+| 1 | Product-scope lift: migrate or start fresh? | **Neither — the framing was wrong.** The target case is an **existing PoC being taken to MVP/production, several repos, all connected at once.** The brain is built by one **first import**, in a fixed order — **all backends → database → frontend**. Conflicts stop the import; the tool **generates options, the human picks**. Nothing to migrate. |
+| 2 | Who owns a block / signs §05? | **Routed by the kind of question, not fixed per page:** UI/UX → Product Manager, infra/data → Architect, code/tech → Tech Lead. Maps onto `product_blocks.kind`. |
+| 3 | Join proposal: guess merges or not? | **Guess, as an option the human accepts** — subsumed by answer 1's generate-options/human-picks rule. |
+| 4 | Level-1: new session kind or gate? | **A gate on the front of the existing dossier flow.** No new session kind. |
+| 5 | Unknown consumers | **Degrade to "unknown — human check", never "no consumers".** |
+| 6 | Keep authored section→section correspondence? | **Cut.** Pages flag each other only when they share a block. Accepted, permanent loss: amending §01 no longer stales §04. |
+| 7 | Seam change: own gate? who calls it breaking? | **Own approval type**, with a human-ticked "does this break existing callers?" — the tool cannot compute it (we store identifier/owner/consumers, never the schema). Ticked ⇒ notify every consuming connection before it lands. |
+| 8 | Per-repo hand-off: document or message? | **A stored document, stamped with the §05 version it was cut from.** Prerequisite for the callback count meaning anything. |
+| 9 | Block grain: rule or judgment? | **A written rule of thumb** — *one block = one deployable thing, or one datastore, or one external system* — plus human review at import. Answer 1's backend→database→frontend order already follows it. **Downgraded in-session — see the correction below.** |
+| 10 | Callback denominator | **Per feature**, plus a separate tally of callbacks *caused by an unknown consumer* — the sub-count that should fall fastest. |
+
+**User's own framing, recorded:** 3/4/7/8/10 read to them as UX detail. **#6 was flagged back as not
+detail** — it is a permanent capability subtraction. #9 was flagged the same way and **that flag was
+wrong; corrected below.**
+
+**Correction, same session — block grain is a bounded noise cost, not the headline risk.** The
+session first named *block grain drift* as the worst failure mode (C4's container-vs-component
+confusion, Backstage's System-sizing gap). The user pushed back: level 1 works at feature-spec grain
+against the map, and **level 2 re-decides in the repo against that repo's own code index** — so a
+coarse block still yields a *correct* level-1 answer ("touches `booking-api` → repo `acme/api`"),
+just an imprecise one, and level 2 filters it. **Level 1 must be correct and over-inclusive, not
+exact; over-returning is the right failure for a dispatch layer.** The original framing wrongly
+assumed level 1's answer had to stand alone.
+
+**What survives, narrowly:** the one case level 2 cannot fix is a **block that spans two repos**
+(the M:N roster the brain doc explicitly wants). Coarse *and* spanning ⇒ level 1 hands the same
+slice to two repos and neither can resolve the split, because level 2 sees only its own tree. Answer
+9's *one block = one deployable thing* rule mostly prevents this from arising.
+
+**Ranking flipped:** the headline risk is now the **unknown-consumer list** (answer 5), not grain.
+Level 2 cannot catch a missing consumer, because the consumer sits in a repo nobody is looking at —
+whereas it catches grain imprecision for free.
+
+**Opened this session, not answered — carry into Mode A:**
+
+- **A. Does an org have to name an Architect before a second repo can join?** Answer 2 routes signing
+  to Tech Lead / Architect / PM, none of which are signable org roles today
+  (`ALLOWED_ORG_PERSONAS = ("sre_ops",)`). Requiring three filled slots is an onboarding tax on a
+  customer connecting a PoC. *Lean: org admin signs by default (ADR 0045 tier 1b), named specialists
+  are an upgrade.*
+- **B. Is `backends → database → frontend` a law or a default?** It fits a web product; it does not fit
+  a mobile app on a third-party backend, a data pipeline, or a frontend-only repo. *Lean: a default the
+  human may reorder at import, with the assumed order recorded.*
+- **C. When the brain and the code disagree, who wins, and must anyone agree? ← the load-bearing one.**
+  A repo that builds something other than what level 1 said, and never calls back, means close-time
+  learning silently overwrites a page a human signed. This is **mirror vs contract**: the decide-twice-
+  then-build flow reads as a contract; [ADR 0034](../decisions/0034-the-baseline-is-derived-current-state-not-an-ideal-reference.md)
+  says mirror. *Lean: reality wins the text, the contradiction is flagged to whoever signed — never
+  silent.*
+- **The callback benchmark needs a second signal — resolved in-session, no longer open.** The user's
+  intent is right (minimal Mode-B → brain traffic *is* the success signal), but the count alone cannot
+  separate *"the plan was right, nobody needed to ask"* from *"the repo went its own way and never
+  asked"* — both read as zero callbacks. Fix, already free in the design: `dossier_touches` carries
+  `predicted` and `actual`, so compare them at close. **Low callbacks + predicted ≈ actual = real
+  success; low callbacks + predicted ≠ actual = silent drift.** Recommendation, not an open question.
+- **D. Does a human sit in every level-1 pass, or only when it is unsure?** Human-answers-all-conflicts
+  is right **at import** (once); at feature time it is every feature, and a pass that always blocks on a
+  person gets routed around. *Lean: level 1 self-answers when every touched seam has a known consumer
+  list and no block is ambiguous; it stops for a human otherwise — i.e. answer 5's rule is the gate.*
+
+**A–D closed by the user, same session — the open list is now empty:**
+
+| # | Answer | What it changes |
+|---|---|---|
+| **A** | **No fixed slots. The signer is assigned per question, to any persona.** | Org-level persona slots are **not** needed. Reuse the built per-dossier assignment (`dossiers.claims_json`, admin-assigned, [ADR 0050](../decisions/0050-persona-slot-assignment-replaces-self-service-claiming-with-admin-assignment.md)) rather than `org_personas`. **The §05-signer blocker shrinks from a product decision to adding `architect` to `DOSSIER_PERSONAS`.** |
+| **B** | **A suggestion, not a rule — preceded by an upfront HITL question:** how many repos, and which is backend / frontend / database / other. | Not new machinery: **extra fields on the built onboarding interview** (`agent_core/ontology/product_ontology.v1.json` → v2, unit D6 / [ADR 0077](../decisions/0077-one-product-profile-per-org-auto-provisioned-org-is-the-product-boundary.md)). Import order is *derived from those answers*, never hard-coded. |
+| **C** | **Code wins the text, but a person is always asked.** At close, `predicted ≠ actual` raises a HITL question to whoever signed — *"we expected X, the code did Y — fine, or is something wrong?"* **Their answer decides whether it counts against the metric.** | Settles mirror-vs-contract: **mirror for the text, contract for the accountability.** Drift can never be silent, and the benchmark measures *real* misses rather than every harmless difference. (Reading recorded explicitly: only a human-classified "something wrong" scores against the metric.) |
+| **D** | **A human sits in every level-1 feature request.** No self-answering. | Opposite of the session's lean; taken as decided. |
+
+**Property named, not an objection:** the design now has **exactly two mandatory human touchpoints per
+feature** — the level-1 decision at the start, and the close-time drift check (C). That pair is what
+makes the callback number trustworthy, and it is also the system's throughput limit. Recorded so it
+does not quietly become three or four.
+
+**Still true:** no ADR, no spec, no code, no `direction-wedge.md` line. **Nothing is left open** — a
+Mode A session opens by writing the ADR for the product-scope lift, not by asking questions.
+
+### Reconciliation — the decisions were moved out of this ledger and into the vision docs
+
+Closing on the ledger alone would have left the vision files asserting as *open* five questions this
+session closed, so both were reconciled:
+
+- **[`the-product-brain.md`](../vision/the-product-brain.md)** — new §*The structure — decided
+  2026-09-05, still not built*: signed grain, objects, five typed links and the one cut, seam
+  placement, how repos arrive, who signs, the two human touchpoints and the benchmark, settled
+  details, change order. Its §*Still Mode A* is narrowed to mechanics (which ADRs, `architect` as a
+  persona value, task breakdown) and now states that repo-level documents are a **separate,
+  unsettled lane**. This reverses the mid-session "not edited" note above: the recommendation *did*
+  end up changing what the file claimed, because it answered everything the file listed as open.
+- **[`future-activities.md`](../vision/future-activities.md)** — §F *Still Mode A* marks **grain** and
+  **building-block roster shape** closed (pointing at the brain doc) and keeps the repo-document half
+  open, with two questions the brain decision *added* to it: whether `AGENTS.md` may name blocks or
+  seams at all, and whether a repo file is signed/versioned like a brain section. §*Not in this file*
+  strikes "Lock grain".
+
+**Next session queued:** the same exercise for **repo-level documents** (`AGENTS.md` / repo
+constitution) — prompt written to the session scratchpad, conflicts with the brain decision named as
+its opening worklist. Still no ADR anywhere; still no code.
+
+---
+
+## 2026-09-05 — Repo-level documents: `AGENTS.md` is an execution contract, not a description — unsigned, checked, named-blocks-free
+
+Docs lane, stream `agent-context`. Vision brainstorm + external research — **not an ADR, not Mode A,
+no code.** Sibling of the same day's brain-structure entry (lines 1424–1604); that one is binding
+input here and was not re-opened. Ends at one recommended structure and the questions a human must
+answer.
+
+**Recommendation, in one line.** The repo file holds **only what neither the hosted brain nor this
+repo's own code index can supply: the commands, their preconditions, the local rules that rank or
+forbid what an index can only enumerate, and the exit code that means done.** Five sections, one of
+them generated, ~80 lines. It **names no block and no seam**, it is **never signed or versioned**,
+and its freshness signal is a **check** — the commands either run or they do not — not a signature.
+
+> **⚠️ Superseded in part, same session — read § *The user decided, same session* at the end of this
+> entry before acting on anything below.** The user chose **hosted-only**: the file never lands in the
+> customer's git. Everything above about *content*, *structure*, *no blocks or seams* and *checked, not
+> signed* **stands**. Everything below about the **write path** — pull requests, commit-vs-PR, bot-PR
+> fatigue, `BEGIN/END GENERATED` markers, hand-edit round-trip, push scope — **is superseded** and is
+> kept only because the reasoning that ruled out a per-repo copy is the reasoning that survives.
+
+### The core question, answered
+
+*What must a repo file contain for a level-2 session to succeed, given the hand-off and the code
+index?* A level-2 session already receives four things: the **stored, §05-version-stamped hand-off**
+(blocks this repo realizes, seam contracts to honour, owners, gates — brain doc § *Settled details*),
+the **per-repo code index**, the **hosted how-to**, and the **repo's own docs** (present in the
+checkout, mirrored in `doc_mirror_files`). Subtract all four and what remains is small and specific:
+
+| Remains | Why nothing else has it |
+|---|---|
+| The **real** build/test/lint invocation | The index sees a `Makefile`, a `package.json` with 14 scripts and a `pyproject.toml`; it cannot rank them, and it cannot know `make test` is stale |
+| **Preconditions** — services up, env vars, fixtures, a container | Not derivable from static structure; the failure is a hang or a false green |
+| **Local negative knowledge** — this dir is dead, that client is deprecated, this path is generated | The index shows *both* the live and the dead symbol with equal confidence. Negative/deprecation facts are exactly what a structural graph cannot express |
+| **Where a change of a given kind goes** — "a new route is registered in `routes/__init__.py`, not auto-discovered" | Convention, not structure |
+| The **verify** command whose exit code is done-in-this-tree | The hosted how-to says a feature must be verified; only the repo knows with what |
+| The **pointer** back to the hosted how-to and brain, plus the connection identity | Nothing in git otherwise resolves which hosted rows to load |
+
+Everything else the six-heading §F draft proposed is supplied by something else and, per the research
+below, is measurably harmful to include.
+
+### Research consulted — evidence, marked as such
+
+**Evidence (measured):**
+
+- **Gloaguen, Mündler, Müller, Raychev, Vechev (ETH Zürich), *Evaluating AGENTS.md*** ([arXiv 2602.11988](https://arxiv.org/abs/2602.11988)).
+  Context files show **no statistically significant improvement in task success** while adding **>20%
+  inference cost** (20% SWE-bench Lite, 23% AGENTbench) and **+2.45 / +3.92 steps** per task. Point
+  estimates: LLM-generated **−0.5%** (SWE-bench Lite) / **−2%** (AGENTbench); human-written **+4%**
+  (AGENTbench), with Claude Code showing no gain. **The mechanism is redundancy**: generated files are
+  highly redundant with existing repo docs, and when those docs were **removed**, the same generated
+  files **improved** results by **+2.7%** and beat the human-written ones. Naming a tool works
+  reliably — `uv` mentions moved usage from **<0.01 to 1.6** per instance, repo-specific tools **2.5×
+  vs <0.05×**. **Codebase overviews did not help navigation**: 95–100% of generated files had one, and
+  agents found relevant files at the same speed either way. Human files in AGENTbench averaged **641
+  words / 9.7 sections** (range 24–2,003 words, 1–29 sections).
+- ***Instruction Adherence in Coding Agent Configuration Files*** ([arXiv 2605.10039](https://arxiv.org/abs/2605.10039)).
+  A factorial study of **file size, instruction position, file architecture, and contradictions in
+  adjacent files** across **1,650 Claude CLI sessions / 16,050 function-level observations**: **null
+  on all four and all three two-way interactions** after multiple-testing correction (size and
+  conflict with Bayesian support, BF10 0.05–0.10). The one real effect is **within-session decay** —
+  **~5.6% lower odds of compliance per additional generated function (OR 0.944)**.
+- ***On the Impact of AGENTS.md Files on the Efficiency of AI Coding Agents*** ([arXiv 2601.20404](https://arxiv.org/abs/2601.20404)),
+  124 PRs / 10 repos, Codex + Claude Code: **−28.64% median runtime**, **−16.58% output tokens**,
+  comparable completion. No significance testing reported. **This conflicts with the ETH cost finding**
+  and is recorded as a conflict, not resolved — we must not promise a speed-up.
+- **Tan, Wagner, Treude, *Detecting outdated code element references*** ([EMSE 2024](https://link.springer.com/article/10.1007/s10664-023-10397-6) / [arXiv 2212.01479](https://arxiv.org/abs/2212.01479)).
+  Over 3,000 GitHub projects: **most contain at least one outdated code-element reference at some
+  point**; of 991 analysed top projects, **265 had one in their current version**. Doc references to
+  code elements decay as a rule, not an exception.
+- **Bot-authored PRs.** Bot PRs merge at **37.38%** vs **72.53%** for human PRs; Dependabot ~**54%**,
+  and JS security PRs **13%**; documented "LGTM reflex" review fatigue and queue abandonment
+  ([exploratory Dependabot study](https://arxiv.org/pdf/2206.07230), [Pixee](https://www.pixee.ai/blog/merge-rate-problem-security-prs-ignored)).
+
+**Reported practice (not measured):** the [AGENTS.md](https://www.morphllm.com/agents-md-guide)
+convention's own guidance (build/test commands, only conventions that differ from defaults, boundaries,
+"under 150 lines" — folklore, contradicted by the factorial null on size); Anthropic's "under 200
+lines" and *use `file:line` references, not pasted code*; the multi-file drift problem
+(`CLAUDE.md` / `.cursorrules` / `copilot-instructions.md` diverging silently); nested `AGENTS.md`
+nearest-file precedence and OpenAI's own monorepo carrying **88** of them;
+[Backstage `catalog-info.yaml` staleness](https://riftmap.dev/blog/the-catalog-maintenance-trap/) as
+the **#1 documented IDP failure mode** — "once trust in the catalog erodes, adoption collapses";
+Google's freshness-date practice (named owner + freshness signal + a way to leave search when it
+dies); the standing critique that [AGENTS.md carries too *little* business context](https://modelbehaviors.substack.com/p/agentsmd-gets-it-wrong-in-2-ways)
+— diagnosis accepted, placement rejected (that context is the brain's, delivered by the hand-off).
+
+**Inference, not evidence:** everything below that reasons *from* those findings to this product's
+shape — in particular that `doc_mirror_files` is the right subtraction set, and that a command's exit
+code is an adequate substitute for a signature.
+
+### The recommended structure
+
+**Five sections, ~80 lines / ~500 words** — deliberately under the 641-word human average, because a
+brain and a hand-off are doing work that those 641 words were doing alone.
+
+| # | Section | Origin | ~Lines | Content |
+|---|---|---|---|---|
+| 0 | **Managed header** (between `<!-- BEGIN/END GENERATED -->` markers) | **generated** | 5–6 | Product name, repo, connection id, URL of the hosted how-to and product picture, date + SHA the index was last built at. Nothing a human would want to hand-edit |
+| 1 | **Commands** | authored (tool-seeded) | ~10 | Exact install / build / test / *one* test / lint / typecheck invocations. The highest-measured-value content in the file |
+| 2 | **Before those work** | authored | ~5 | Services to start, env vars, fixtures, containers |
+| 3 | **Only true here** | authored | ~15 | Conventions an index cannot rank, plus deprecations, dead trees and generated paths — the negative knowledge |
+| 4 | **Do not touch** | authored | ~8 | Generated dirs, vendored trees, files under an external contract |
+| 5 | **Verify** | authored | ~4 | The one command whose exit code means done in this tree |
+
+**Section order and length are not load-bearing** — the factorial study is null on all four structure
+variables. The split above is chosen for *authoring hygiene* and for a crisp generated/authored
+boundary, and that claim is made as design judgement, not as measured effect.
+
+**Relationship to the brain:** disjoint by construction. The brain holds the description and the
+contracts; the file holds the execution facts. **The only link is the connection id in the managed
+header.** **Relationship to the code index:** complementary — the index enumerates, the file ranks and
+forbids. The file therefore contains **no folder layout** (measured: overviews give no navigation
+benefit) and **no `file:line` inventory**.
+
+Dropped from the §F six-heading draft: **"folder layout"** (index; measured useless) and **"what this
+service owns"** as prose (the brain's §05, and the copy §D/§B2 forbids — it survives only as the
+header's identity line). Added: **preconditions** and **verify**. **"Rules only true here"** is split
+into *conventions* and *do-not-touch*, because merging them buries the sharpest content.
+
+### Conflict 1 — may `AGENTS.md` name blocks or seams? **No.**
+
+**Not one block key, not one seam identifier, not one consumer.** The cross-repo link is made by the
+**hand-off**, which the brain session already decided is a *stored document stamped with the §05
+version it was cut from*; and the reverse direction — block → path *in this tree* — is already
+`block_realizations` (connection ↔ block ↔ path), hosted and derived. **Answering this conflict costs
+nothing new: the brain's own object set already carries both directions.**
+
+**Cost of the branch rejected.** Naming them puts a per-repo copy of the roster in every customer git
+tree — which is `catalog-info.yaml`, whose staleness is the #1 documented IDP failure mode and whose
+consequence is trust collapse. It would fork on every §05 version bump; a level-2 session reading a
+stale seam contract from git while the hand-off carries the current one is **worse than no file**,
+because a wrong instruction is trusted. And it is exactly the copy §D/§B2 forbids.
+
+**Cost of the branch chosen, stated honestly.** (a) A person browsing the repo on GitHub, outside a
+platform session, cannot see how this repo fits the product — mitigated only by the header URL.
+(b) If the hosted platform is unreachable, a level-2 session degrades to this-tree-only. Both accepted.
+
+### Conflict 2 — is a repo file signed or versioned like a brain section? **No. It is checked.**
+
+No signature, no `ratified_against_version`, no staleness state. **Its freshness signal is executable:
+the file is stale iff a command it names fails or no longer exists.** Three reasons:
+
+1. **A signature needs a version to sign against, and git's version is the customer's to change.**
+   `ratified_against_version` against a SHA the customer moves without us — and that we only observe on
+   the next clone — is permanently behind.
+2. **The brain is signed because prose claims cannot be checked; this file's dominant content is
+   commands, which can.** Exit codes are a stronger freshness signal than a signature, and this is
+   [CLAUDE.md §5](../../CLAUDE.md) — external signal, never self-report — applied to a document.
+3. **[ADR 0075](../decisions/0075-the-documentation-mirror-holds-a-durable-verbatim-copy-of-customer-docs-a-named-exception-to-adr-0015.md)
+   Decision 2 already decided this for customer-authored files** — `doc_mirror_files` deliberately has
+   no `status` and no `ratified_*` columns because "none of `baseline_sections`' ratification machinery
+   applies to arbitrary customer markdown." `AGENTS.md` is *more* customer-owned than the mirror, not
+   less. Signing it would reverse ADR 0075 for the harder case.
+
+**Cost of the branch rejected.** Signing would require a `repo_docs` table duplicating
+`baseline_sections`' ratification machinery; every customer commit to the file would raise a stale flag
+needing a human; and it would create a **third** mandatory human touchpoint, which the brain session
+explicitly capped at two.
+
+**Consequence, concrete:** `AGENTS.md` should be **mirrored like any other customer doc** —
+`DOC_MIRROR_TOPLEVEL_PREFIXES = ("readme", "contributing", "changelog")` in
+`agent_core/agents/onboarding.py` misses it today, and `DEFAULT_DOC_ROOTS` is
+`("constitution", "incidents", "docs")`, so a root `AGENTS.md` is currently invisible to the mirror.
+
+### How it stays current — write path
+
+**The tool drafts once; a human owns it thereafter.** The evidence forces this: LLM-generated files
+measurably underperform *because they duplicate what is already in the repo*, human-written ones are
+the only variant with a positive point estimate, and recurring bot PRs are merged at half the human
+rate and breed queue abandonment.
+
+1. **First write, at onboarding.** The runtime drafts the file and it lands in the **existing approvals
+   queue** as a diff a human edits and approves. Approve → **one PR**, never a direct commit: it is a
+   new file in someone else's repo and must be reviewable and refusable.
+2. **After that the tool never rewrites the authored body.** It may only rewrite the **managed header**
+   between markers — the same `<!-- BEGIN/END GENERATED -->` + `--check` discipline this repo already
+   runs ([ADR 0051](../decisions/0051-derived-doc-views-are-generated-from-one-source-and-ledgers-are-indexed-not-trimmed.md),
+   `scripts/spec_status_rollup.py`). **The round-trip problem is dissolved by shrinking the generated
+   surface** until overwriting it is never destructive — the docs-as-code consensus is to separate
+   generated from authored rather than to merge them.
+3. **Refresh trigger is failure, not schedule.** A named command that fails or vanishes opens a
+   **finding in the approvals queue**, not a PR. Bot-PR fatigue is the reason.
+4. **A human hand-edit outside the markers is never touched.** Inside the markers it is overwritten and
+   said so. **If a human deletes the file, the tool records it and does not recreate it.**
+5. **Not at feature close.** The brain updates at close because it is the product's story; this file's
+   content changes on a different clock (tooling migrations, not features) and has an automatic
+   detector. Adding a close-time write would be the third touchpoint the brain session ruled out. The
+   one exception is free: when the close-time `predicted ≠ actual` question already goes to a human and
+   the answer reveals a new local rule, that human edits `AGENTS.md` in the PR they are already making.
+
+**Prior art already in this tree, and it is the same path.** `agent_monitoring/api/_helpers.py::_write_guardrail_rule_locked`
+already does exactly this shape — approval → branch → edit → **parse check in place of a test command**
+→ commit → push → PR → a second merge approval. **Reuse it; do not invent a second writer.**
+
+### Relationship to the mirror — checked against, used as a subtraction set
+
+**Not derived from, not unrelated: subtracted.** The measured harm of a generated context file is
+redundancy with the repo's existing documentation (remove those docs and the same generated file gains
++2.7%). We hold exactly that corpus, verbatim, in `doc_mirror_files`. So the drafting pass takes the
+mirror as an **input gate** ([ADR 0048](../decisions/0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtime.md)'s
+built pattern) with one instruction: **anything already stated in a mirrored file is excluded and
+replaced by a one-line pointer to that file's path.** Deriving *from* the mirror would maximise the
+one thing the evidence identifies as harmful. Once written, the file joins the mirror, closing the loop.
+
+**This retires the "nothing reads `doc_mirror_files` yet, by design" line** (ADR 0075) — it becomes the
+subtraction set for the drafting pass. First real consumer.
+
+### Worked example — level 2 in `acme/api`, feature spanning `acme/api` + `acme/web`, seam `booking-http`
+
+- **The hand-off supplies:** realize `booking-api`; provide `booking-http` (`POST /v1/bookings`);
+  consumers `web-app` (`declared`) **plus "unknown — human check"**; owner Tech Lead; cut from §05 v7;
+  changing the identifier requires a `seam_change` approval.
+- **The code index supplies:** `POST /v1/bookings` → `app/routes/bookings.py::create_booking`; its
+  fan-in; the chain into `services/booking.py`; the `Booking` entity.
+- **The README / mirror supplies:** what the service is, in prose.
+- **`AGENTS.md` supplies, and nothing else does:**
+  `uv run pytest -m "not integration"` (bare `pytest` waits on a live Postgres; `make test` is stale) ·
+  integration needs `docker compose up db` and `BOOKING_DB_URL` · routes are registered in
+  `app/routes/__init__.py`, a new file under `routes/` is **not** auto-discovered · `app/schemas/` is
+  generated from `openapi.yaml` — edit the yaml and run `make schemas`; CI silently reverts hand-edits ·
+  `app/legacy_booking/` is dead, kept for a data migration · done here is
+  `uv run ruff check && uv run mypy app && uv run pytest -m "not integration"`.
+- **Without the file**, the session very plausibly hand-edits `app/schemas/booking.py` (an ordinary
+  module to the index), adds `routes/bookings_v2.py` that never registers, and reports green from a run
+  that skipped every test that mattered — three failures the hand-off and the index cannot prevent.
+- **Note what the file never said:** `booking-http`, `acme/web`, or anything about the product. All of
+  that arrived current and stamped, from the hand-off.
+
+### What it deliberately does not do, and the failure mode most worth worrying about
+
+Does not describe the product, name blocks or seams, hold product-wide Always/Ask/Never, carry
+architecture or diagrams, get signed, update per feature, or exist per subdirectory (v1: one file at
+repo root per connection).
+
+**The headline risk is not staleness — it is that the file becomes where customers put everything.** It
+is our only artifact in *their* git, the one they can change without logging in, and every convention
+pushes it to grow: industry templates recommend six to nine sections, the AGENTbench human average is
+641 words / 9.7 sections, and the loudest published critique of `AGENTS.md` is that it holds too
+*little* product context. Grown, it becomes a repo-local copy of the brain that drifts, is trusted, and
+**contradicts the hosted truth silently** — and because we chose not to sign it, the platform has no
+signal. **Mitigation, and it is the only one available:** a size-and-heading check at mirror time —
+over N lines, or headings outside the template, raises a finding ("this file has grown a product
+description; that belongs in the brain"). Cheap, reuses the mirror, and honestly a partial
+reintroduction of the verification loop that declining to sign was meant to avoid.
+
+**Second, recorded:** the two efficiency studies disagree (−28.6% runtime / −16.6% output tokens vs
+**+20%** inference cost and +2–4 steps). Do not promise a speed-up.
+
+### What would have to change in what exists today, in order
+
+1. **X3 blocks the whole write path.** `RepoOnboarder._clone` runs a bare `git clone --depth 1` with no
+   credential injection; `github_app.py::get_installation_token` exists and is never wired in. Writing a
+   file needs **push**, which is strictly more than the clone auth we do not have. **Nothing here is
+   buildable against a private repo until X3 closes.**
+2. **Mirror `AGENTS.md`** — add `agents` to `DOC_MIRROR_TOPLEVEL_PREFIXES`.
+3. **Split today's seven-section `product-rules.md` starter by destination**: §1 overview + §6
+   guardrails → hosted how-to; §2 layout + §4 data + §5 API + §7 change-impact hints → `AGENTS.md`;
+   §3 knowledge map dies (it describes *our* indexes).
+4. **`product_rules_override` keeps its real job and loses its fake one.** Today it stores a full
+   `product-rules.md` body on the connection and `RepoOnboarder.materialize` writes it into the
+   *throwaway clone* at `constitution/product/product-rules.md`. Once the file lives in the customer's
+   git the clone already has it, so the column's only surviving job is **staging the drafted-but-not-yet-
+   approved file** — which is what it already physically is. Rename to match; retire the clone-injection
+   branch.
+5. **The `ProductRules` parser contract collapses rather than moves.** `extract_rules_for_files`
+   keyword-matches headings and lines and caps at 100 lines, falling back to the Guardrails section. For
+   an ~80-line file where every line is relevant, extraction is worse than useless — it becomes **"return
+   the whole file, capped."** `ProductUnderstandingAgent`'s call site does not change shape (still
+   `List[str]`). `templates/pu_context.py` carries a second implementation of the same function and must
+   move with it.
+6. **Retarget the guardrail writer** from `constitution/product/product-rules.md` to `AGENTS.md` — same
+   branch/parse-check/PR path, new target.
+7. **Onboarding interview**: the repo-scoped facts this file needs (`build_command`, `test_command`,
+   `package_manager`, `primary_language`) are asked **once per product** today. See the finding below.
+8. SPA: the `has_product_rules_override` checklist row in `Settings/OnboardingPanel.tsx` renames.
+
+### Finding the brain session did not name — a real gap, not a contradiction
+
+**The onboarding interview is product-scoped; the facts `AGENTS.md` needs are repo-scoped.**
+[ADR 0077](../decisions/0077-one-product-profile-per-org-auto-provisioned-org-is-the-product-boundary.md)
+gives an org exactly one `product_profile` with no `repo_connections` FK, yet
+`product_ontology.v1.json` asks `build_command`, `test_command`, `package_manager` and
+`primary_language` in it. For a one-repo product that is fine; for the brain's stated **target case**
+— an existing PoC with several repos connected at once — those four answers are per-repo and there is
+nowhere to put them. The brain session's answer **B** already adds a repo-role question to the same
+interview, so it lands in the same place. **Either the interview grows per-connection answer rows, or
+ADR 0077's grain is amended.** Mode A question, below.
+
+**Conflict check against [`the-product-brain.md`](../vision/the-product-brain.md) § *The structure*:
+none found.** Every recommendation here is consistent with — and in two places relies on — its closed
+decisions: the hand-off as a stored §05-stamped document, `block_realizations` as connection ↔ block ↔
+path, "the platform stores identifier/owner/consumers, never the schema," repos never talking to each
+other, and the two-touchpoint cap (the onboarding approval added here is per-*repo*, once, not
+per-feature, so the cap holds).
+
+**One ambiguity flagged, not edited.** [`the-product-brain.md`](../vision/the-product-brain.md)
+§ *What the brain is* glosses the repo file's job as "Layout, build/test, **this tree's seams**, which
+files to edit." That row is **outside** § *The structure* and so was not touched, but read loosely it
+licenses exactly what Conflict 1 forbids. The distinction that resolves it: a **`product_seams` row**
+— a cross-block contract with an identifier, an owner and a consumer list — is never in the git file;
+an **intra-tree boundary** ("`services/` must not import `routes/`") is an ordinary local convention
+and belongs in section 3. Mode A should tighten that wording rather than let the two readings coexist.
+
+### The one-repo case
+
+**Identical file; the brain is thin, not absent.** The file's content is repo-local by construction, so
+repo count does not enter it. Only the header differs (one connection; §05 has one block), and levels 1
+and 2 may collapse into one session. **Do not special-case it** — the whole point is that repo two costs
+nothing to add. The shape question that *does* arise is the **monorepo**: nested `AGENTS.md` with
+nearest-file precedence is a real convention (OpenAI's own monorepo carries 88). **v1: one file at repo
+root per connection; if the customer already has nested ones, mirror them and leave them alone.**
+
+### Open questions for Mode A
+
+1. **File name lock.** `AGENTS.md` at root? Do we also write a one-line `CLAUDE.md`, or only when the
+   customer's tooling is detected?
+2. **Repo-write consent.** Writing to a customer repo is a new trust surface — today only the
+   policy-guardrail path writes, and only post-approval. Is there a per-connection "never write to my
+   repo" opt-out, and does the customer grant push scope separately from read?
+3. **Who approves the first write** — org admin only (ADR 0045), or a Tech Lead assignment?
+4. **The repo already has an `AGENTS.md`** — increasingly likely. Merge, append the managed block only,
+   or stand down? *Lean: append the managed header, never touch their body.*
+5. **Interview grain** (the finding above): per-connection answer rows, or amend ADR 0077?
+6. **`ProductRules`**: retarget-and-simplify, or delete it and hand PU the file whole?
+7. **Does the freshness check run the commands?** Executing a customer's test command on a trigger is a
+   cost, a sandbox and a permission question.
+8. **The size/heading check**: thresholds, and whether a violation is a finding or only a note.
+9. **Monorepo**: one file per connection, or one per `scan_root`?
+
+**Reconciled this session:** [`future-activities.md`](../vision/future-activities.md) §D (exact file
+names / commit-vs-PR / who may write) and §F (artifact 1's headings, and § *Still Mode A*, whose two
+carried conflicts are the two answered above). **One line changed in
+[`the-product-brain.md`](../vision/the-product-brain.md) § *Still Mode A*** — its cross-reference said
+repo-level documents are open; that is now the sibling recommendation's status, not open. **No decision
+of its § *The structure* was touched.** No ADR, no spec, no code, no `direction-wedge.md` line —
+direction did not change.
+
+**Both halves are now settled as recommendations.** Two Mode A sessions can run: one writing the brain
+ADRs (product-scope lift + the seven-step change order), one writing the repo-document ADRs.
+
+### The user decided, same session — the file is hosted, not in their git
+
+Six questions put to the user in plain terms; all six answered. **These are decisions, not
+recommendations — but still not an ADR.** They supersede the write-path half of the recommendation
+above and simplify it substantially.
+
+| # | Question | Answer |
+|---|---|---|
+| 1 | Write a file into the customer's git at all? | **No — keep it hosted.** The runtime materializes it into the working tree at run time; nothing is committed to their repo |
+| 2 | What about a repo that already has an `AGENTS.md`? | **Leave theirs untouched; we add our header.** We keep our own mechanism for the local coding tool to reach our docs, and through those, the hosted set. **We keep no docs in their repo — ours only.** On a folder-name collision, **suffix ours** |
+| 3 | Build/test commands asked per product or per repo? | **Per repo** — amends [ADR 0077](../decisions/0077-one-product-profile-per-org-auto-provisioned-org-is-the-product-boundary.md)'s one-profile-per-org grain |
+| 4 | How do we notice it has gone stale? | **Run the commands and check** |
+| 5 | Does this reverse `knowledge-placement.md`'s "GitHub is source of truth for code **and** the repo constitution"? | **Yes — reverse it.** Git is source of truth for **code only** |
+| 6 | Can the customer edit the hosted file? | **Yes, freely, in the web app.** No approval gate |
+
+### What those answers change
+
+**The artifact is a hosted object, not a git file.** Working name **repo profile**, one per
+`repo_connection`; `AGENTS.md` becomes a *rendering* of it in the working tree, not the artifact
+itself. Their own `AGENTS.md` / `CLAUDE.md` is read (and mirrored) and **never written**.
+
+**This is not a new subsystem — it is `product_rules_override`, renamed and retargeted.** That column
+already stores a document body on the connection, and `RepoOnboarder.materialize` already writes it
+into the checkout at `constitution/product/product-rules.md`. **That is exactly the mechanism decision
+1 asks for.** The migration is a rename plus a content change, plus answer 2's collision suffix — not
+a build. This is the largest simplification the six answers produce, and it reverses this session's
+item 4 in *What would have to change*, which proposed retiring that path.
+
+**Five things drop out entirely:** the PR write path; commit-vs-PR; **push scope** (X3 is still needed
+to *clone* a private repo, but nothing needs push any more); the `<!-- BEGIN/END GENERATED -->` marker
+machinery and the hand-edit round-trip problem it solved — a hosted, versioned document has no
+behind-our-back edit to reconcile; and bot-PR fatigue as a design constraint. **Section 0's "managed
+header" survives as content, not as a protected region.**
+
+**Conflict 2's answer holds, but its argument does not.** The session argued *not signed* partly
+because "git's version is the customer's to move" and because [ADR 0075](../decisions/0075-the-documentation-mirror-holds-a-durable-verbatim-copy-of-customer-docs-a-named-exception-to-adr-0015.md)
+Decision 2 refuses ratification for customer-authored files. **Both premises die when the file is
+hosted and drafted by us.** The conclusion survives on the remaining ground, and is refined:
+**versioned, not signed.** Content-hash versioning is now free — it is the same row shape
+`baseline_sections` and `doc_mirror_files` already use — and answer 4 gives an *executable* freshness
+signal, which makes a signature redundant rather than merely awkward. Ratification is still refused:
+it would add a human gate to fixing a wrong test command, which answer 6 deliberately removes.
+
+**Answer 6 is the one that buys the measured effect.** Human-written context files were the only
+variant with a positive point estimate (+4%); tool-generated ones were slightly negative. Free
+customer editing, with no approval in the way, is what converts a drafted file into a human-written
+one. It also makes the *most urgent* edit — a wrong test command — a thirty-second fix.
+
+**Answer 4 has one forced consequence and one recommendation.** *Forced:* the check runs in the
+**execution runtime**, never hosted — [ADR 0015](../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md)
+is unchanged by any of this. *Recommended:* **no scheduler.** The check rides runs we already make —
+Code Correction and Feature Build already execute the test command — so a command that no longer
+exists is detected at zero extra compute. [ADR 0068](../decisions/0068-observability-is-a-connector-family-push-triggered-and-pull-enriched.md)'s
+"nothing here may run a periodic poller" is the governing spirit even though it scopes observability.
+Distinguishing *"this command is wrong"* from *"the tests fail"* is a Mode A question.
+
+**Answer 5 is a reversal of a written thesis, recorded as such.**
+[knowledge-placement.md](../vision/knowledge-placement.md) § *Hosted desk, git filing cabinet* said
+GitHub is source of truth for **code + the repo constitution**, and its three-piles table put repo docs
+in "their git." That half is now reversed: **git is source of truth for code only.** Reconciled in that
+file this session. **The accepted cost, stated plainly:** a developer working in their own checkout
+*without* our runtime — plain Cursor, plain `git clone` — sees nothing we wrote. The tool-neutrality
+[ADR 0031](../decisions/0031-the-org-connection-is-the-unit-plugins-are-tool-agnostic-means.md)
+requires is unaffected (our runtime serves whichever coding tool), but reach outside a platform session
+is given up.
+
+**A built path is affected — flagged, not changed.** `agent_monitoring/api/_helpers.py::_write_guardrail_rule_locked`
+is a *shipped* feature that writes `constitution/product/product-rules.md` on a branch in the customer's
+repo and opens a PR. Under decision 1 it has no target: the document it edits is no longer in git.
+Either it becomes a hosted-document update, or it stays the one sanctioned exception. **This is the
+only place the six answers touch working code, and it must not be retired silently.** Mode A question.
+
+**Two wordings in [`the-product-brain.md`](../vision/the-product-brain.md) are now loose** (both outside
+§ *The structure*, both left unedited): § *Where we want to be* says "**The git file** points at them;
+it never holds a copy" — the pointing artifact is no longer a git file, though the substance
+(subscribe, don't copy) is exactly right and is *more* true now; and § *What the brain is* glosses the
+repo file as covering "this tree's **seams**", already flagged above. Mode A should tighten both.
+
+### Open for Mode A, after the six answers
+
+Closed by the answers: repo-write consent, existing-`AGENTS.md` handling, interview grain, staleness
+mechanism, source-of-truth split, who edits. **Still open:**
+
+1. **The guardrail writer's fate** — hosted update, or the one sanctioned git write?
+2. **Where the materialized folder goes** in the working tree, and the exact collision-suffix rule.
+3. ~~**How the local coding tool reaches it** when a session starts outside our runtime.~~
+   **Answered by the user, same session: the coding-tool plugin does it** — the plugin ensures the
+   session reads *our* materialized file, and our file declares precedence. Scope of that answer,
+   recorded honestly: it closes the question **wherever our plugin runs**, which is every real session;
+   it does **not** recover the reach given up outside one (plain Cursor, a bare `git clone` — that cost
+   still stands). **Two constraints on the implementation:** (a) *authoritative, not exclusive* — their
+   own `AGENTS.md` is still read, because the measured harm was **redundancy**, not their content, and
+   a repo's own file may carry true local facts we never derived; ours is drafted with theirs
+   subtracted, so the two should rarely overlap. (b) Auto-loading a repo's own `AGENTS.md` / `CLAUDE.md`
+   is baked into the coding tools and **cannot be suppressed from our side** — what we control is
+   injecting ours and stating precedence in it. Remaining Mode A work here is mechanics only: where the
+   plugin injects, and the exact precedence wording.
+
+   **Closed further by the user, same session:** *"we let it load but ours supersedes, and we let
+   developers know — if required we ask them to update their git repos for this."* So the rule is
+   **load both, ours wins, and a real contradiction is surfaced to a human who fixes *their* file
+   themselves.** We never write it; they do. This partially recovers the reach the hosted decision gave
+   up: a developer working outside a platform session reads their own file, and we have been nudging
+   them to keep it true. **One constraint on the nudge: it must be rare.** It fires on a genuine
+   contradiction (their file names a command ours knows is wrong), never on "ours has more detail" —
+   a notice that fires every run becomes wallpaper, which is the same fatigue effect that leaves ~63%
+   of bot PRs unmerged. Where the notice lands (approvals queue finding vs. run output) is Mode A.
+4. **Distinguishing a broken command from a failing test** in the answer-4 check.
+5. **Interview grain mechanics** — per-connection answer rows, or amend ADR 0077 outright.
+6. `ProductRules`: retarget-and-simplify, or delete and hand Product Understanding the file whole.
+7. The size/heading check thresholds, and whether a violation is a finding or a note.
+8. Monorepo: one profile per connection, or per `scan_root`.
+9. File-name lock for the rendered artifact, and whether we also render a one-line `CLAUDE.md`.
+
+**Still true: no ADR, no spec, no code, no `direction-wedge.md` line.** Direction did not change — the
+placement of one artifact did.
+
+### Queued — both Mode A sessions, prompts stored in the catalog
+
+**Run them separately, D8 first.** Two specs cannot share a session ([CLAUDE.md §2.2](../../CLAUDE.md)),
+and their ADR chains barely overlap — D8 supersedes [ADR 0047](../decisions/0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md)
+§3 and touches 0035/0039/0040/0050, while D9 narrows [ADR 0075](../decisions/0075-the-documentation-mirror-holds-a-durable-verbatim-copy-of-customer-docs-a-named-exception-to-adr-0015.md)
+and the `knowledge-placement.md` thesis. Combined, the session would answer one lane's question inside
+the other's — the failure §2.3 exists to stop.
+
+**One coordination rule:** both lanes need the [ADR 0077](../decisions/0077-one-product-profile-per-org-auto-provisioned-org-is-the-product-boundary.md)
+interview amendment (D8 wants repo-role fields, D9 wants per-repo build/test). **D8 owns it and decides
+it once; D9 consumes it.**
+
+Recorded in [unit-catalog.md](../roadmap/unit-catalog.md) this session: **D8** and **D9** rows in
+*What is left*, their *Open-unit detail* sections with a stored, paste-ready Mode A prompt each
+(precedent: the R1 `tasks/03` prompt already stored there), and the *no existing spec* line extended.
+**Neither has a spec dir** — creating it is each session's first act; next free numbers **phase-d/17**
+and **phase-d/18**. The generated `spec-status` block was not touched, and `--check` is clean.
+
+### Where `spec-ontology.md` fits — asked at the end of the session, recorded for D8
+
+**[spec-ontology.md](../vision/spec-ontology.md) is the model; the brain is that model implemented at
+product size.** The ontology (2026-08-27) already defines the whole thing: arc42 sections as the unit,
+a persona accountable per section, **agents draft and humans ratify**, and three link types
+(Correspondence, Review, Realization). The brain doc adds no new theory — it answers *"what if one
+product is built by several teams in several repos?"*
+
+**The load-bearing observation:** the ontology already says the Product Architecture Baseline is **one
+per product**. What was built is one per *repo connection*. **The brain's seven-step change order is
+closing a gap between the model and the build, not inventing a new layer.** D8's ADRs should say this
+explicitly rather than reading as a new subsystem.
+
+**Three things the brain decision changes in the ontology's model** — all three belong in D8's ADR set:
+
+1. **One of the three link types is cut.** Correspondence (section ↔ section: 04↔05, 07↔11) loses its
+   *authored* form; pages flag each other only through a shared block. Already recorded above as a
+   permanent, accepted subtraction — but note it is a subtraction from **spec-ontology's own model**,
+   not just from an implementation.
+2. **Two entity kinds are added** that the ontology does not have: `product_blocks` and `product_seams`
+   (+ `seam_consumers`). The ontology's entity list is Persona / Section / Stage and carries no roster
+   of which repo realizes which piece — the exact gap the brain names.
+3. **Realization is generalized across repos.** The ontology's *Realization (section → artifact)* edge
+   assumes one tree; `block_realizations` (connection ↔ block ↔ path) lets a section realize through
+   more than one connection.
+
+**Persona vocabulary is the ontology's problem, surfacing as D8's blocker.** Its § *Section ownership*
+assigns **§05 to Architect**, and it states outright that the model needs four personas that do not
+exist — **Architect, Security/Compliance, SRE/Ops, Customer Success/Marketing**. That is why "nobody
+can sign §05 today" appeared as a blocker earlier in this entry; it is not a new discovery so much as
+an unbuilt line of the ontology coming due. D8's question 2 is exactly this.
+
+**The repo profile (D9) sits outside the ontology, deliberately.** The ontology says so itself: *"the
+product constitution is a different object: a set of files every repo of that product uses, not a graph
+and not this arc42 model."* The repo profile is one step further out again — neither brain nor
+constitution, just this tree's commands and local facts. **Nothing in D9 amends spec-ontology.**
+
+---
+
+## 2026-09-05 — Unit D8 Mode A closed: the product brain becomes ADRs 0092–0095 and spec `phase-d/17`
+
+Docs lane, stream `agent-context`. **Mode A — decision & task synthesis. No code, and none is
+implied: nothing in this unit is built.** The structure was already closed by the 2026-09-05
+brainstorm (entry *"Brain structure: one signed grain (section), one addressed grain (block)"*, this
+ledger); this session wrote the ADRs from it and specified the build. **It re-asked nothing.**
+
+### What was open, and how each of the five closed
+
+The session was scoped to five mechanics. **Three closed from existing ADRs and repo evidence; two
+were put to the user and answered.**
+
+| # | Mechanic | How it closed |
+|---|---|---|
+| 1 | The ADR set and its supersede/narrow relationships | **From evidence.** Four ADRs — see below |
+| 2 | `architect` (and any UX persona) in `DOSSIER_PERSONAS` | **From evidence** — and the recorded blocker turned out to be smaller than the ledger said (below) |
+| 3 | The ADR 0077 interview amendment | **User answered** — per-repo replaces the product-level fields, which stay as monorepo shorthand |
+| 4 | The task-file breakdown | **Written** — nine files, dependency-ordered |
+| 5 | What the ADRs say about `spec-ontology.md` | **Written** — three explicit statements, in ADR 0092 |
+
+One further question was raised that the closed structure had not covered, because it touches live
+data: **what the product-scope lift does to existing `baseline_sections` rows.** Answer 1 had said
+"nothing to migrate" for the target case (a fresh multi-repo import), but real orgs hold rows.
+**User answered: backfill deterministically, and fail the migration loudly when two *ratified* rows
+collide** — one-or-fewer keeps the ratified/highest-version row and names what it dropped. The
+reasoning is [ADR 0039](../decisions/0039-blocking-edges-have-no-budget-staleness-is-surfaced-not-enforced.md):
+nothing may quietly clear a human decision, so failing an upgrade is the cheaper error.
+
+### The ADR set — four, with their relationships stated
+
+- **[0092](../decisions/0092-the-arc42-baseline-is-product-scoped-blocks-and-seams-are-unsigned-rows-described-by-section-05.md)**
+  — the arc42 baseline is product-scoped; blocks and seams are unsigned rows described by §05.
+  **Supersedes [ADR 0047](../decisions/0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md)
+  §3's connection scoping only**; §1 (on-demand section-by-section ratification), §2 (content-hash
+  version bump), §4 (coverage = what a built agent produces) and §5 (`approvals` as the ratification
+  mechanism) survive **verbatim**, and that table is written into the ADR so no task re-opens them.
+  `product_id` is `product_profiles.id` via the built `get_or_create_org_product_profile` — ADR 0077
+  is *applied*, not amended, and no new product entity exists.
+- **[0093](../decisions/0093-a-seam-is-a-node-with-one-provider-and-n-consumers-authored-section-correspondence-is-cut.md)**
+  — a seam is a **node** (exactly one provider, N consumers); `seam_consumers.evidence`; the
+  unknown-consumer degradation; the five typed links and **the one cut**. Given its own ADR
+  deliberately: the cut is a permanent capability subtraction and needs to be greppable, because it is
+  the thing a future session is most likely to try to re-add.
+- **[0094](../decisions/0094-a-feature-is-decided-twice-the-level-1-gate-and-the-callback-benchmark.md)**
+  — decide-twice, the level-1 gate on the front of the dossier flow, the version-stamped hand-off, the
+  `seam_change` callback, the benchmark, and the **two mandatory human touchpoints** recorded so they
+  do not quietly become four.
+- **[0095](../decisions/0095-the-onboarding-interview-learns-repository-roles-and-per-repo-build-and-test.md)**
+  — ontology **v2**. Amends ADR 0077 / ADR 0071 §1. **Owned here, once — unit D9 consumes it and must
+  not re-decide the field shape.**
+
+### The §05 signer "blocker" was one missing string, not a wall
+
+The earlier ledger entry recorded *"if §05 is the signed thing, nobody can sign it today"*. Reading
+the code closes it smaller than that:
+
+- **`POST /api/baseline/sections/{id}/ratification` validates `body.persona` against nothing**
+  (`api/_app.py::api_open_section_ratification`), and
+  `_require_section_ratification_approver` is a **no-op for every persona except `sre_ops`**
+  (ADR 0074's narrowing). So the vocabulary gap is a *latent validation hole*, not a permission wall.
+- **ADR 0047 §1 survives, so derivation never queues a signature.** §05 is `observed` at first import
+  and **an org can onboard with no Architect named**. A §05 signature exists only when a dossier
+  amends it, and that dossier's `claims_json` supplies `assigned_to` — exactly what answer A said.
+
+**Decided:** `architect` joins `DOSSIER_PERSONAS` as an **assignable slot only**. No sixth dossier
+gate (that would break ADR 0094 §7 on day one), **not** in `ALLOWED_ORG_PERSONAS` (answer A: no
+org-level slots), and a new `SECTION_ACCOUNTABLE_PERSONA` map — transcribed from spec-ontology
+§ *Section ownership* — closes the validation hole without changing who may resolve a gate.
+
+**No UX persona is added, and this is an evidence finding, not a deferral.** spec-ontology's ownership
+table makes UX Designer **consulted** on 03/08 and **accountable for nothing**; a consulted edge never
+signs, so there is no vocabulary gap to close. Open questions #12 and #15 are untouched.
+
+### What ADRs 0092–0095 do to `spec-ontology.md` — the three statements
+
+Written into ADR 0092 § *What this is relative to spec-ontology.md*, and mirrored into the ontology
+itself as a new section, so neither can drift:
+
+1. **CUTS** one of the ontology's three relationship types — authored section↔section
+   **Correspondence**. Pages flag each other only when they **share a block**. Permanent, accepted
+   loss: the ontology's own 01→04→05 worked example does not survive.
+2. **ADDS** two entity kinds it does not have — **blocks** and **seams** — placed *below* the Section,
+   never beside it: each belongs to one section, is never individually signed, and inherits that
+   section's owner and staleness.
+3. **GENERALIZES Realization** across repos — `block_realizations` (connection ↔ block ↔ path)
+   replaces D2's per-connection `section_correspondence_edges`.
+
+*Review* is unchanged, the dossier is unchanged (only re-scoped), the Stage projection is untouched,
+and **no new agent is created** — `BaselineDeriver` gains a sixth section and no capability card.
+**The set is deliberately written so it does not read as a new subsystem.**
+
+### The spec — `phase-d/17`, nine task files
+
+[`docs/constitution/specs/phase-d/17-product-brain-and-block-roster/`](../constitution/specs/phase-d/17-product-brain-and-block-roster/spec-plan.md).
+**VD1–VD23**, no *Decisions Required* rows, 13 Review Notes. Task order and why:
+
+| Task | Step | Migration |
+|---|---|---|
+| `01` product-scope lift of `baseline_sections` | 1 | `0040` |
+| `02` ontology v2 (repo roles + per-repo build/test) | ADR 0095 — before the import needs it | none |
+| `03` the four roster tables; drop `section_correspondence_edges` | 2 | `0041` |
+| `04` the ordered, conflict-stopping first import | 2 (populator) | none |
+| `05` §05 derivable + the persona vocabulary | 3 | none |
+| `06` dossiers → product scope; `dossier_touches` + `dossier_handoffs` | 4 | `0042` |
+| `07` the level-1 gate + the version-stamped hand-off | 5 | none |
+| `08` the `seam_change` approval type | 6 | none |
+| `09` the callback counter + the close-time drift check | 7 | none |
+
+**Budget, stated in the spec so nothing creeps:** three migrations, six new tables, one table dropped,
+two new approval types (`level_1_decision`, `seam_change`), **no** change to
+`agent_monitoring/staleness.py`, and **no** stored benchmark score.
+
+**One task-file defect was caught and fixed in-session.** `tasks/07` step 6 originally left the
+hand-off's storage as a fork ("store it in `patch_data`, or raise the need for a fourth migration").
+That is exactly the failure `decisions-required.md` warns about — offering a coding model the cheap
+branch guarantees the cheap branch. Resolved by deciding it here: `dossier_handoffs` is created in
+`tasks/06`'s migration `0042`, `put_dossier_handoff` refuses to overwrite, and the budget stays at
+three migrations.
+
+### The two things the spec calls out as the real risks
+
+- **The unknown-consumer list is the headline risk** — level 2 cannot catch a missing consumer because
+  it sits in a repo nobody is looking at. Hence `seam_consumers.evidence`, the mandatory
+  *"unknown consumers — human check"* degradation implemented **once at the serializer**, and a
+  separate benchmark sub-tally. Review Note 3 makes "no consumers" for an unknown list the named
+  headline defect.
+- **Block grain is a bounded noise cost, not the headline risk** — level 1 is over-inclusive by
+  design and level 2 re-decides locally. The rule of thumb goes in a **module docstring, not a
+  validator** (ADR 0039: no caps, no warnings).
+
+### Files written / reconciled
+
+**Written:** ADRs [0092](../decisions/0092-the-arc42-baseline-is-product-scoped-blocks-and-seams-are-unsigned-rows-described-by-section-05.md),
+[0093](../decisions/0093-a-seam-is-a-node-with-one-provider-and-n-consumers-authored-section-correspondence-is-cut.md),
+[0094](../decisions/0094-a-feature-is-decided-twice-the-level-1-gate-and-the-callback-benchmark.md),
+[0095](../decisions/0095-the-onboarding-interview-learns-repository-roles-and-per-repo-build-and-test.md);
+`specs/phase-d/17-product-brain-and-block-roster/spec-plan.md` + `tasks/01`–`09`.
+
+**Reconciled:** `specs/README.md` (new phase-d row 17); `specs/phase-d/decisions-required.md`
+(D8 named outside the register, counts unchanged); `roadmap/unit-catalog.md` (D8 row and prose
+rewritten to Mode B with a Mode B prompt seed; D9's row now points at ADR 0095; the "no existing spec"
+line drops D8); `vision/the-product-brain.md` (header no longer says "not a spec"; § *The structure*
+carries the ADR pointers; § *Still Mode A* replaced by § *Mode A is closed*);
+`vision/spec-ontology.md` (new § *What ADRs 0092–0095 do to this model*). `not-built.md`,
+`specs/README.md`'s status column, `unit-catalog.md`'s unit table and `CLAUDE.md` §8 were **generated**
+by `scripts/spec_status_rollup.py --write`, not hand-edited.
+
+**Unverified / not done, stated plainly:** no code, no tests run, no migration written — this was a
+Mode A session and running `pytest` would have measured nothing this session changed. The `558 passed`
+baseline in the spec is **inherited from `CLAUDE.md` §8, not re-measured here**; `tasks/01` records it
+before its first edit. No `direction-wedge.md` line — **direction did not change**; this unit builds a
+direction decided on 2026-09-05 in the brainstorm.
+
+**Next session:** `phase-d/17` `tasks/01` — the product-scope lift, Mode B. It must settle nothing:
+its ⚠️ block names every file to read first, and the collision rule is decided. **Unit D9 is now
+unblocked** (its ADR 0077 dependency is ADR 0095) and takes `phase-d/18`.
+
+---
+
+## 2026-09-05 — Unit D9 Mode A closed: the repo profile becomes ADRs 0096–0098 and spec `phase-d/18`
+
+Docs lane, stream `agent-context`. **Mode A — decision & task synthesis. No code, and none is
+implied: nothing in this unit is built.** Content and placement were already closed by the same day's
+repo-document brainstorm and the **eight user decisions** recorded in its § *The user decided, same
+session*; this session wrote the ADRs from them and specified the build. **It re-asked none of the
+eight.** Ran after D8, as required — [ADR 0095](../decisions/0095-the-onboarding-interview-learns-repository-roles-and-per-repo-build-and-test.md)
+is D8's, and D9 consumes it.
+
+### What was open, and how each of the nine closed
+
+**Seven closed from the decision set or repo evidence; two were put to the user.**
+
+| # | Mechanic | How it closed |
+|---|---|---|
+| 1 | The built policy-guardrail writer | **From the decision set** — the "one sanctioned git write" branch re-requires push, which is needed nowhere. Hosted profile update; `policy_guardrail_pr` retired **loudly** |
+| 2 | Where the materialized folder goes; the collision rule | **User answered** — hidden `.sdlc-agent/`, ladder `.sdlc-agent-vyomgrid/` → `-2` → `-3` |
+| 3 | Where the plugin injects; the precedence wording | **From evidence** — [ADR 0031](../decisions/0031-the-org-connection-is-the-unit-plugins-are-tool-agnostic-means.md) makes materialization the tool-neutral base path and the hook a capability-free affordance; wording drafted |
+| 4 | Broken command vs failing test | **From evidence** — exit-code classification, ambiguity defaults to "the tests fail"; rides existing runs, no scheduler |
+| 5 | `ProductRules`, and `templates/pu_context.py` | **From evidence** — retarget and collapse to "return the file's lines"; the duplicate collapses in the same session |
+| 6 | Growth-check thresholds; finding or note | **Decided here** — >150 lines or an off-template heading → a **note**, not an approvals row. This **narrows the brainstorm**, on the record |
+| 7 | Monorepo grain | **From evidence** — `repo_connections` has one `scan_root` and ADR 0095 keys per-repo answers by URL, so per-`scan_root` and per-connection are the same thing. One profile per connection |
+| 8 | The rendered file's name; a one-line `CLAUDE.md` | **Half from evidence** (no `CLAUDE.md` — vendor-specific against ADR 0031, collides with theirs), **half user-answered** (`AGENTS.md`) |
+| 9 | `agents` in `DOC_MIRROR_TOPLEVEL_PREFIXES` | **From evidence** — yes, and `claude` too: both the subtraction set and the contradiction check need them |
+
+### The two questions put to the user
+
+Both were naming, and coupled. **The folder** — hidden `.sdlc-agent/` was chosen over a visible
+`sdlc-agent/` and over reusing today's `constitution/product/` path (which carries the wrong word and
+is the mixed artifact §D forbids as the lasting one). **The file** — `AGENTS.md`, chosen over
+`repo-profile.md`: it is the convention every coding tool already recognises, and it is safe here
+precisely because it lives inside *our* folder and therefore never collides with theirs.
+
+### The ADR set — three, with their relationships stated
+
+- **[0096](../decisions/0096-the-repo-profile-is-a-hosted-document-materialized-into-the-working-tree-never-committed.md)**
+  — the artifact: hosted per connection, five sections, no blocks or seams, drafted by subtraction,
+  versioned but never signed, freely edited, materialized at `.sdlc-agent/AGENTS.md` and never
+  committed, precedence over their file, and the rare contradiction nudge. **Narrows
+  [ADR 0075](../decisions/0075-the-documentation-mirror-holds-a-durable-verbatim-copy-of-customer-docs-a-named-exception-to-adr-0015.md)**
+  — its refusal of ratification machinery is extended to a document *we* author, on different grounds,
+  and its "nothing reads `doc_mirror_files` yet, by design" line is **retired**: the mirror is the
+  subtraction set and gets its first real consumer. **Reverses** `knowledge-placement.md`'s
+  git-is-source-of-truth-for-the-repo-constitution thesis (already reconciled there 2026-09-05).
+- **[0097](../decisions/0097-the-policy-guardrail-writer-stops-writing-git-and-policy-guardrail-pr-is-retired.md)**
+  — the only place these decisions touch *shipped* working code. Given its own ADR deliberately: a
+  live approval type stops being created, and that must be greppable rather than inferred from an
+  absence. **Supersedes the write path** of [phase-3/05](../constitution/specs/phase-3/05-policy-guardrail-flow/spec-plan.md)
+  `tasks/02` and **closes [ADR 0089](../decisions/0089-the-t3-escalation-git-gh-side-effects-are-an-injectable-publisher-off-by-default.md)'s
+  recorded residual risk** by removing the path rather than hardening it.
+- **[0098](../decisions/0098-repo-profile-staleness-is-an-invocation-failure-signal-riding-existing-runs.md)**
+  — staleness and growth. Separate from 0096 because it is the freshness argument that makes "not
+  signed" survivable, and because §4 **narrows the brainstorm's own recommendation** from a finding to
+  a note — a weakening of the only mitigation for the headline risk, which had to be visible.
+
+### The one place this session narrowed a prior recommendation, and why
+
+The brainstorm proposed that an over-grown profile "raises a **finding** in the approvals queue."
+ADR 0098 §4 makes it a **note on the run**. Two closed decisions force it: a finding is a third
+mandatory human touchpoint against
+[ADR 0094](../decisions/0094-a-feature-is-decided-twice-the-level-1-gate-and-the-callback-benchmark.md)'s
+cap of two, and it functions as a soft gate on a document
+[ADR 0096](../decisions/0096-the-repo-profile-is-a-hosted-document-materialized-into-the-working-tree-never-committed.md)
+§5 deliberately leaves ungated. **The residual is stated plainly in the ADR:** if a customer ignores
+the note, the profile grows and we have no further lever. That is the price of free editing, and free
+editing is what buys the only measured positive effect in the research.
+
+### The spec — `phase-d/18`, six task files
+
+[`docs/constitution/specs/phase-d/18-repo-profile/`](../constitution/specs/phase-d/18-repo-profile/spec-plan.md).
+**VD1–VD23**, no *Decisions Required* rows, 13 Review Notes.
+
+| Task | Delivers | Migration |
+|---|---|---|
+| `01` rename `product_rules_override` → `repo_profile`; retarget `materialize`; the collision helper | `0043` |
+| `02` mirror `AGENTS.md` / `CLAUDE.md` (and exclude our own materialized file from the walk) | none |
+| `03` the five-section template and the input-gated drafting pass that subtracts | none |
+| `04` free customer editing, content-hash versions, the Settings panel | none |
+| `05` precedence in the header, the plugin `SessionStart` hook, the rare nudge | none |
+| `06` the staleness classifier, the growth note, the guardrail writer, `ProductRules` | none |
+
+**Budget, stated in the spec so nothing creeps:** one migration, one renamed column, one added column,
+**no new table**, **no new approval type**, and one approval type that stops being created. `0043`
+deliberately follows D8's `0040`–`0042`.
+
+### The two things the spec calls out as the real risks
+
+- **Growth is the headline risk, not staleness.** The profile is the one document a customer can
+  change with no gate, and every convention pushes it toward becoming a repo-local copy of the brain
+  that drifts and is trusted. ADR 0098 §4's note is the only instrument, and it is deliberately weak.
+- **The freshness signal is only as good as the commands actually run.** A lint command no run ever
+  issues is never checked. Recorded as an accepted limit, not fixed with a scheduler.
+
+Review Notes 1 and 2 are the two that would ship a working-looking regression: materializing only for
+a hosted clone (the local checkout is the common case), and `git add`-ing the file we promised never
+to commit — which is why Success Criterion 5 demands real `git status --porcelain` output.
+
+### Files written / reconciled
+
+**Written:** ADRs [0096](../decisions/0096-the-repo-profile-is-a-hosted-document-materialized-into-the-working-tree-never-committed.md),
+[0097](../decisions/0097-the-policy-guardrail-writer-stops-writing-git-and-policy-guardrail-pr-is-retired.md),
+[0098](../decisions/0098-repo-profile-staleness-is-an-invocation-failure-signal-riding-existing-runs.md);
+`specs/phase-d/18-repo-profile/spec-plan.md` + `tasks/01`–`06`.
+
+**Reconciled:** `specs/README.md` (new phase-d row 18); `specs/phase-d/decisions-required.md` (D9
+named outside the register, counts unchanged); `roadmap/unit-catalog.md` (D9 row and *Open-unit
+detail* rewritten to Mode B with a Mode B prompt seed; the "no existing spec" line drops D9);
+`vision/future-activities.md` (§D's *Still Mode A* paragraph and §F's *Still open — Mode A* list both
+replaced by the closures; the interview-grain gap repointed at ADR 0095);
+`vision/the-product-brain.md` (**both loose wordings corrected, not just flagged** — "the git file
+points at them" and the *Repo file* row's "this tree's seams"; § *Mode A is closed* now records D9's
+closure). `not-built.md`, `specs/README.md`'s status column, `unit-catalog.md`'s unit table and
+`CLAUDE.md` §8 were **generated** by `scripts/spec_status_rollup.py --write`, not hand-edited.
+`knowledge-placement.md` needed no edit — its 2026-09-05 reversal already says what ADR 0096 decides.
+
+**Unverified / not done, stated plainly:** no code, no tests run, no migration written — this was a
+Mode A session and running `pytest` would have measured nothing it changed. The `558 passed` baseline
+in the spec is **inherited from `CLAUDE.md` §8, not re-measured here**; `tasks/01` records it before
+its first edit. No `direction-wedge.md` line — **direction did not change**; the placement of one
+artifact was decided on 2026-09-05 and this unit builds it.
+
+### Added after the ADRs, same session — session prompts, task grouping, and the execution order
+
+Both D8 and D9 are Mode B with no open decisions, so the catalog carries **one paste-ready prompt per
+session**, in [unit-catalog.md](../roadmap/unit-catalog.md) § *D8 session prompts* and § *D9 session
+prompts*. Each names its task files, its migration, and the single thing that session must not get
+wrong — the regression its Review Notes predict, phrased so a coding model meets it before it writes.
+
+**The user asked for fewer sessions, and [CLAUDE.md §2](../../CLAUDE.md) was amended to allow it.** The
+rule was *"the session unit is one task file — do not attempt two."* It now reads: **a spec may group
+its task files into named sessions, and when it does, the group is the session unit.** A spec that does
+not group keeps the old rule verbatim. Fifteen task files become **eight sessions** — D8's nine into
+five, D9's six into three.
+
+**Two conditions bind every grouped session, and they are what stop a group becoming the spec-sized
+dump §2 exists to prevent:**
+
+1. **At most one migration per session.** A migration plus its store/route/SPA fan-out is the heavy half
+   of any task, and two in a sitting is how the second ships unverified. This is what *fixes* the D8
+   grouping rather than leaving it to taste — `01`, `03` and `06` each carry one, so each lands in a
+   different group.
+2. **Each task file's Evaluation Criteria are verified in full before the next task in the group
+   starts** — with real signals, not batched to the end. A group that reaches its last task with the
+   first task's criteria unchecked has already failed, whatever the final test count says.
+
+**Nothing was dropped to make the groups fit.** Every Step and every Evaluation Criterion in all fifteen
+task files is unchanged; the grouping changes when a session ends, never what it verifies. Per
+[ADR 0066](../decisions/0066-close-the-loop-writes-one-diary-and-one-current-truth-home.md) a grouped
+session writes **one** implementation-log entry naming **both** task files and both sets of criteria —
+one diary entry per session, not per task.
+
+**The groups, and why each pair is one thought rather than two chores:** D8 B1 `01`+`02` (product scope,
+plus the ontology both D8 `04` and D9 need) · B2 `03`+`04` (the roster and the import that populates it)
+· B3 `05`+`06` (§05 derivable, then the last D8 migration) · **B4 `07` alone** — the largest
+non-migration task in the unit, deliberately not grouped · B5 `08`+`09` (`09` counts exactly what `08`
+produces). D9 B1 `01`+`02` (`02` must exclude the folder `01` resolves) · B2 `03`+`04` (one document's
+life: draft it, then hand it to the customer) · B3 `05`+`06` (`05`'s nudge consumes `06`'s classifier
+verdict).
+
+**The order is fixed by exactly two constraints, and a claim made earlier this session was wrong.** The
+migrations chain linearly — `0040` (D8 B1) → `0041` (D8 B2) → `0042` (D8 B3) → `0043` (D9 B1) — so
+**D9 B1 must run after D8 B3**, not "now" as this entry's first closing paragraph said. Both task files
+name their revision explicitly, so starting D9 earlier means renumbering one of them. The second
+constraint, D9 B2 needing ontology v2 from D8 B1, is then satisfied automatically.
+
+**Recommended:** D8 B1–B5, then D9 B1–B3. The named alternative — inserting D9 between D8 B3 and B4 —
+holds every constraint and ships D9's value three sessions sooner, at the cost of splitting D8 B4/B5
+from the migration they build directly on. **Where to split if a session runs long:** at a task-file
+boundary, never mid-task, said at the start rather than discovered at the end. D8 B1 and D9 B2 are the
+two most likely to need it.
+
+**Also reconciled:** both spec-plans' *Start here* carry their grouping table and the two conditions;
+`docs/status/mode-b-prompt-cloud-grant-idempotency.md` (unit R17) now says explicitly that **it does not
+group**, so §2's default applies there — the amendment must not be read as license to combine
+everywhere.
+
+**Next session:** `phase-d/17` **session B1** — `tasks/01` + `tasks/02`, Mode B, migration `0040`. Both
+⚠️ blocks name every file to read first and every decision is closed, so it must settle nothing. The
+prompt is in the catalog.

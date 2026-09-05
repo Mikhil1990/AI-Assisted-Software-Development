@@ -18,7 +18,7 @@ Do not copy one brain into every repo, and do not put our method in a customer's
 |---|---|---|---|
 | **Our process** | How we ask, who signs, locks, agents, the constitution as a *method* | Hosted only — our product | **Never.** That is proprietary. |
 | **Product docs** | What *this product* is (the **brain**), plus how agents should work on it (the **product constitution** — a **set of files** every repo of this product uses). | **One hosted set per product.** Repos subscribe; they do not each get a copy. | Optional **export of their story**, never of our process. |
-| **Repo docs** | The **repo constitution** — facts about *this tree* only (how to build, test, what this service owns). Not product-wide rules. | Those files in that repo, plus a hosted pointer | **Yes.** GitHub is source of truth for **code + this repo constitution**. |
+| **Repo docs** | The **repo constitution** — facts about *this tree* only (how to build, test, what is dead or generated here). Not product-wide rules. | **Hosted, one per repo connection** — materialized into the working tree at run time. **Reversed 2026-09-05**; see below | **No.** GitHub is source of truth for **code only**. |
 
 An **organization** is the container. **One org = one product.** A company with several products
 registers several orgs (same name, product suffix). There is no product-inside-org and no knowledge
@@ -29,8 +29,9 @@ brain and **product constitution**, they do not each own a copy.
 **product constitution** (a shared file set every repo operates). The **repo constitution** is
 redefined as this-tree only — not a second copy of the product rules, and not something we merge
 upward to invent a product constitution. Brain updates wait until a feature closes. **How they are
-stored**, **what connecting a repo should leave behind** (short file in their git + hosted
-how-to and brain), and **diagrams on the product map** (Mermaid, parked), live in
+stored**, **what connecting a repo should leave behind** (**updated 2026-09-05:** a short hosted repo
+file materialized into the working tree, *not* a file in their git, plus the hosted how-to and brain),
+and **diagrams on the product map** (Mermaid, parked), live in
 [future-activities.md](future-activities.md) — not here. Not an ADR.
 
 ---
@@ -44,9 +45,27 @@ each repo's code is doing).
 GitHub is not the editor for that brain. GitHub is:
 
 - source of truth for **code**
-- source of truth for the **repo constitution** (this tree only)
+- ~~source of truth for the **repo constitution** (this tree only)~~ — **reversed 2026-09-05**, see the
+  note below
 - the **published snapshot** people are pushed to commit, so the desk and the cabinet do not silently
   fork
+
+**2026-09-05 — the repo constitution moves to the hosted desk too.** Decided in the repo-document
+brainstorm (docs lane, stream `agent-context`; a decision, **not an ADR**, recorded in
+[status/agent-context.md](../status/agent-context.md)). **We write nothing into a customer's git.** The
+repo file is a hosted object per repo connection, **materialized into the working tree at run time**
+and never committed — which is what `repo_connections.product_rules_override` already physically does.
+A repo's own `AGENTS.md`, `README`, `CONTRIBUTING` are **read and mirrored, never written**; where our
+materialized folder would collide with one of theirs, ours takes a suffix. The customer edits the
+hosted file freely in the web app, with no approval gate, because a wrong test command must be a
+thirty-second fix.
+
+So the split is now clean: **git holds code; the hosted desk holds every document we author** — our
+process, the product how-to, the brain, and now the repo file. **Accepted cost, stated once:** a
+developer working in their own checkout without our runtime sees nothing we wrote. Tool-neutrality
+([ADR 0031](../decisions/0031-the-org-connection-is-the-unit-plugins-are-tool-agnostic-means.md)) is
+unaffected — our runtime serves whichever coding tool — but reach outside a platform session is given
+up deliberately.
 
 A session that is changing a product's or a repo-run's docs **locks** that set so others (and other
 agents) cannot edit it at the same time, and **encourages a commit** before the lock opens.
@@ -85,9 +104,11 @@ product brain, and a place to record the choice.
   both leak process and tax adoption ([ADR 0034](../decisions/0034-the-baseline-is-derived-current-state-not-an-ideal-reference.md)
   already forbids a fat authored baseline as a precondition).
 - **Not** "GitHub is the editor for product understanding." Onboarding today may inject a mixed
-  `product-rules.md` into a **throwaway clone** (or keep it on the connection). That is the old
-  mix. Vision: a short repo file in **their git**; product how-to and brain stay **hosted**, one
-  set per product. See [future-activities.md](future-activities.md) D.
+  `product-rules.md` into a **throwaway clone** (or keep it on the connection). The **mix** is the
+  problem, not the mechanism: **updated 2026-09-05** — injecting a short, focused repo file into the
+  working tree at run time is exactly the shape we want, and the fix is to split that file's contents
+  by destination, not to move it into their git. Product how-to and brain stay **hosted**, one set per
+  product. See [future-activities.md](future-activities.md) D.
 - **Not** org-level wiki work. Deferred on purpose.
 - **Not** a product constitution assembled by merging each repo’s old rules file.
 
@@ -95,6 +116,12 @@ Comparable pattern in the market (2026): Devin keeps **Knowledge** on the host (
 generates a wiki *from* code; Cursor keeps **Team Rules** on Cursor's servers and **project rules /
 `AGENTS.md`** in git. Coding tools: code is git; "how we work on this product" is hosted (one set);
 "how this folder works" is a small file in git.
+
+**We diverge from the market on that last clause, deliberately (2026-09-05).** Cursor and the
+`AGENTS.md` convention put the per-folder file in git; we keep ours hosted and materialize it per run.
+The reason is that our file is *drafted from* a product brain the customer's git has no access to, and
+a committed copy would fork from it silently. We pay for that with reach: outside a platform session,
+nothing of ours is visible.
 
 ---
 
@@ -112,7 +139,10 @@ Recorded so this file does not pretend they are decided:
 
 - **#23** — export of product docs when a customer leaves
 - **#24** — phone as the same SPA, a native app, or an existing coding-tool client
-- Lock grain (whole product vs one repo vs one dossier) and commit vs PR for the repo constitution
+- ~~Lock grain (whole product vs one repo vs one dossier) and commit vs PR for the repo constitution~~
+  — **both closed 2026-09-05.** Grain: the arc42 section at product scope
+  ([the-product-brain.md](the-product-brain.md) § *The structure*). Commit vs PR: **neither** — the
+  repo file is hosted and never committed, see above
 - Constitution headings as a **locked** decision (Mode A) — a vision *draft* derived from this
   repo’s workshop files is [future-activities.md](future-activities.md) F
 - An ADR, when implementation is scheduled — this vision file does not close alternatives in

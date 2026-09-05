@@ -86,12 +86,14 @@ export interface Approval {
 }
 
 // unit D3 — GET /api/approvals/{id}/delta: a prose diff of the signed section snapshot
-// vs the section's current text, plus the section's current correspondence artifacts.
+// vs the section's current text, plus the artifacts realizing the section's describing
+// blocks (unit D8, `block_realizations` — the product-scoped replacement for unit D2's
+// unit D2's dropped per-connection edge table).
 export interface ApprovalDelta {
   signed_version: number | null;
   current_version: number;
   prose_diff: string;
-  current_artifacts: { artifact_path: string; source: "structural" | "llm" }[];
+  current_artifacts: { artifact_path: string; source: string }[];
 }
 
 export interface PipelineStage {
@@ -281,6 +283,28 @@ export interface ProductProfile {
   name: string;
   ontology_version: number;
 }
+
+// unit D8 (ADR 0094 §5, spec phase-d/17 tasks/09): GET /api/products/{id}/benchmark.
+// Computed at request time — no stored score, and it drives no UI gate.
+export interface ProductBenchmarkFeature {
+  dossier_id: string;
+  callbacks: number;
+  unknown_consumer_callbacks: number;
+  matched: number;
+  unpredicted: number;
+  unreached: number;
+  human_classification: "fine" | "something_wrong" | "pending";
+  joint_reading: string;
+}
+export interface ProductBenchmark {
+  product_id: string;
+  computed_at_request_time: boolean;
+  window: string;
+  callbacks: number;
+  unknown_consumer_callbacks: number;
+  per_feature: ProductBenchmarkFeature[];
+  note: string;
+}
 export interface ProfileAnswer {
   field_key: string;
   status: string;
@@ -302,7 +326,9 @@ export type DossierSectionStatus =
 export interface Dossier {
   id: string;
   tenant_id: string;
-  repo_connection_id: string;
+  // Product-scoped since unit D8 (ADR 0094 §2): a dossier is a change proposal against
+  // the product's baseline, not one repo's. `repo_connection_id` is gone.
+  product_id: string;
   pr_url: string | null;
   status: "open" | "closed";
   primary_run_id: string | null;
@@ -315,9 +341,74 @@ export interface Dossier {
   // unit S4 (ADR 0037 / ADR 0062): recommendations attached to each gate, keyed by
   // approval id. Advice from anyone in the org — never a signature, never satisfies a gate.
   recommendations: Record<string, Recommendation[]>;
+  // unit D8 (ADR 0094 §2/§3): the level-1 dispatch gate (the newest, if it was re-opened)
+  // and — once it resolves — the per-repo hand-offs it cut. Absent on older API responses.
+  level_1?: Approval | null;
+  handoffs?: DossierHandoff[];
   opened_at: string;
   closed_at: string | null;
   job_id?: string;
+}
+
+// unit D8 (ADR 0094 §3): the per-repo hand-off, cut ONCE at level-1 approval and stored
+// verbatim. `section_05_version` records which `baseline_sections` version of "05" it was
+// derived from; `document` is returned unchanged on every read.
+export interface DossierHandoff {
+  id: string;
+  tenant_id: string;
+  dossier_id: string;
+  repo_connection_id: string;
+  section_05_version: number;
+  created_at: string;
+  document: {
+    feature_description: string | null;
+    note: string | null;
+    section_05_version: number;
+    slice: { blocks: Array<Record<string, unknown> & { block_key: string; name?: string; paths?: string[] }> };
+    seam_contracts: Array<
+      Record<string, unknown> & {
+        seam_key: string;
+        identifier?: string;
+        owner_persona?: string | null;
+        consumers_state?: "known" | "unknown";
+        consumers_message?: string | null;
+      }
+    >;
+    unknown_consumer_seams: string[];
+  };
+}
+
+// unit D8 (ADR 0094 §1): the level-1 dispatch, computed by a pure join over the roster and
+// carried in the gate's `patch_data.dispatch`. Over-inclusive by design — level 2 filters.
+export interface Level1Dispatch {
+  over_inclusive: boolean;
+  note: string;
+  blocks: Array<{ block_key: string; name: string | null; describing_section: string | null; owner_persona: string | null }>;
+  seams: Array<{
+    seam_key: string;
+    identifier: string | null;
+    owner_persona: string | null;
+    describing_section: string | null;
+    consumers_state: "known" | "unknown";
+    consumers_message: string | null;
+  }>;
+  sections: Array<{ arc42_section: string; accountable_persona: string | null }>;
+  repos: string[];
+  unknown_consumer_seams: string[];
+}
+
+// unit D8 (ADR 0094 §2): one (block｜seam｜section) a dossier touches. `predicted` rows
+// are written by the level-1 gate, `actual` rows at close; neither overwrites the other
+// — the benchmark is exactly the comparison between them.
+export interface DossierTouch {
+  id: string;
+  tenant_id: string;
+  dossier_id: string;
+  target_type: "block" | "seam" | "section";
+  target_key: string;
+  kind: "predicted" | "actual";
+  source: string | null;
+  created_at: string;
 }
 
 export interface Recommendation {

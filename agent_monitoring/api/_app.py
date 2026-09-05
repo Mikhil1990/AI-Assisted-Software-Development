@@ -2159,6 +2159,20 @@ def create_app(
         finally:
             conn.close()
 
+    def _resolve_org_product_id(conn, org_id: str) -> str:
+        """The org's single product profile id (ADR 0077; ADR 0092 §1 — the scope
+        `baseline_sections` keys to). Get-or-created on first need, named after the org."""
+        from agent_core.ontology import CURRENT_ONTOLOGY_VERSION
+
+        org = db.get_org(conn, org_id)
+        product = db.get_or_create_org_product_profile(
+            conn,
+            org_id,
+            name=(org or {}).get("name") or "Product",
+            ontology_version=CURRENT_ONTOLOGY_VERSION,
+        )
+        return product["id"]
+
     @app.post("/api/baseline/sections", status_code=201)
     def api_ingest_baseline_section(
         body: BaselineSectionIngestRequest, identity: Identity = Depends(require_org_identity)
@@ -2172,17 +2186,15 @@ def create_app(
 
         A cookie-authenticated call is always a human authoring a section through the
         web app — the server stamps `produced_by="authored:<email>"` itself and ignores
-        any `input_digest`/`correspondence` the body carries, since no deterministic
-        input document exists for hand-typed text (ADR 0076 §1). A PAT/bearer call (the
-        runtime reporting a real derivation) is unchanged.
+        any `input_digest` the body carries, since no deterministic input document
+        exists for hand-typed text (ADR 0076 §1). A PAT/bearer call (the runtime
+        reporting a real derivation) is unchanged.
         """
         produced_by = body.produced_by
         input_digest = body.input_digest
-        correspondence = body.correspondence
         if identity.auth_source == "cookie":
             produced_by = f"authored:{identity.email or 'unknown'}"
             input_digest = None
-            correspondence = None
         conn = db.get_connection(app.state.db_path)
         try:
             connection = db.get_repo_connection(conn, identity.org_id, body.repo_connection_id)
@@ -2191,52 +2203,43 @@ def create_app(
                     status_code=404,
                     detail=f"repo connection {body.repo_connection_id!r} not found",
                 )
-            edges = correspondence or []
-            for e in edges:
-                if e.get("source") not in ("structural", "llm"):
-                    raise HTTPException(
-                        status_code=422,
-                        detail=f"correspondence source {e.get('source')!r} must be 'structural' or 'llm'",
-                    )
+            # Product scope lift (unit D8, ADR 0092 §1): `repo_connection_id` still
+            # names the caller's connection for the 404 check above — an
+            # authorization check, not a scoping one — but the row itself is keyed
+            # to the org's product profile.
+            product_id = _resolve_org_product_id(conn, identity.org_id)
             before = db.get_baseline_section(
-                conn, identity.org_id, body.repo_connection_id, body.arc42_section
+                conn, identity.org_id, product_id, body.arc42_section
             )
             row = db.upsert_baseline_section(
                 conn,
                 identity.org_id,
                 id=str(uuid.uuid4()),
-                repo_connection_id=body.repo_connection_id,
+                product_id=product_id,
                 arc42_section=body.arc42_section,
                 text=body.text,
                 produced_by=produced_by,
                 input_digest=input_digest,
             )
-            # Write edges only when the section row itself was (re)written — an
-            # input-digest no-op means identical input ⇒ identical edges, and a needless
-            # rewrite is churn (and a false change signal for D3). (spec phase-d/11 Trap 3)
             changed = (
                 before is None
                 or before["version"] != row["version"]
                 or before["updated_at"] != row["updated_at"]
             )
-            if changed and correspondence is not None:
-                db.replace_section_correspondence_edges(
-                    conn,
-                    identity.org_id,
-                    repo_connection_id=body.repo_connection_id,
-                    arc42_section=body.arc42_section,
-                    edges=[(e["artifact_path"], e["source"]) for e in edges],
-                )
             # Staleness propagation (unit D3): only on a real version bump — a no-op
             # ingest or a first insert must not fire. Best-effort — a recompute failure
             # must not 500 the ingest (the section still stored; it recomputes next time).
             prior_version = before["version"] if before else 0
             if changed and row["version"] > prior_version:
                 try:
+                    # `recompute_section_staleness` is unmodified (ADR 0092 §3 — no
+                    # second staleness path): its `repo_connection_id` keyword is the
+                    # scoping key it passes straight through to `get_baseline_section`,
+                    # which is now `product_id`-keyed. Feed it the resolved product_id.
                     recompute_section_staleness(
                         conn,
                         identity.org_id,
-                        repo_connection_id=body.repo_connection_id,
+                        repo_connection_id=product_id,
                         arc42_section=body.arc42_section,
                         current_version=row["version"],
                     )
@@ -2306,7 +2309,8 @@ def create_app(
                     status_code=404,
                     detail=f"repo connection {repo_connection_id!r} not found",
                 )
-            row = db.get_baseline_section(conn, identity.org_id, repo_connection_id, arc42_section)
+            product_id = _resolve_org_product_id(conn, identity.org_id)
+            row = db.get_baseline_section(conn, identity.org_id, product_id, arc42_section)
         finally:
             conn.close()
         if not row:
@@ -2335,6 +2339,19 @@ def create_app(
             if not section:
                 raise HTTPException(status_code=404, detail="baseline section not found")
 
+            # unit D8 (ADR 0092 §5): validate `persona` against the section's accountable
+            # persona — the route validated nothing before. Vocabulary only; the resolve
+            # path (`_require_section_ratification_approver`) is unchanged.
+            accountable = SECTION_ACCOUNTABLE_PERSONA.get(section["arc42_section"])
+            if body.persona != accountable:
+                raise HTTPException(
+                    status_code=422,
+                    detail=(
+                        f"section {section['arc42_section']} is ratified by "
+                        f"'{accountable}', not {body.persona!r}"
+                    ),
+                )
+
             assigned_to = None
             if body.persona == "sre_ops":
                 assigned_to, _is_substitute = _resolve_org_persona_assignee(
@@ -2343,11 +2360,14 @@ def create_app(
 
             extra_patch_data = None
             if section["arc42_section"] == "11":
+                # `baseline_sections` is product-scoped (unit D8, ADR 0092 §1) — no
+                # `repo_connection_id` to filter on any more, and none is needed: the
+                # org's latest reliability digest is the one relevant to its (single)
+                # product baseline.
                 report = db.get_latest_audit_report(
                     conn,
                     kind="reliability",
                     tenant_id=identity.org_id,
-                    repo_connection_id=section["repo_connection_id"],
                 )
                 if report:
                     extra_patch_data = {
@@ -2380,19 +2400,281 @@ def create_app(
             "updated_at": row["updated_at"],
         }
 
+    @app.get("/api/products/{product_id}/baseline")
+    def api_get_product_baseline(
+        product_id: str, identity: Identity = Depends(get_identity)
+    ):
+        """The Product Architecture Baseline (unit D8, ADR 0092 §1): one row per arc42
+        section a built agent has derived, product-scoped. Org-scoped — another org's
+        token, or a product id belonging to another org, gets a 404."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            product = db.get_product_profile(conn, identity.org_id, product_id)
+            if not product:
+                raise HTTPException(status_code=404, detail="Product profile not found")
+            rows = db.get_baseline_sections(conn, identity.org_id, product_id)
+            out = []
+            for r in rows:
+                has_stale = any(
+                    a.get("stale")
+                    for a in db.list_resolved_section_ratifications(conn, identity.org_id, r["id"])
+                )
+                out.append({**_baseline_row_public(r), "has_stale_ratification": has_stale})
+        finally:
+            conn.close()
+        return out
+
+    @app.get("/api/products/{product_id}/baseline/{arc42_section}")
+    def api_get_product_baseline_section(
+        product_id: str, arc42_section: str, identity: Identity = Depends(get_identity)
+    ):
+        """One baseline section including its current derived `text` (unit D8)."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            product = db.get_product_profile(conn, identity.org_id, product_id)
+            if not product:
+                raise HTTPException(status_code=404, detail="Product profile not found")
+            row = db.get_baseline_section(conn, identity.org_id, product_id, arc42_section)
+        finally:
+            conn.close()
+        if not row:
+            raise HTTPException(status_code=404, detail="baseline section not derived yet")
+        return {**_baseline_row_public(row), "text": row["text"]}
+
+    def _require_product(conn, org_id: str, product_id: str) -> dict:
+        product = db.get_product_profile(conn, org_id, product_id)
+        if not product:
+            raise HTTPException(status_code=404, detail="Product profile not found")
+        return product
+
+    @app.get("/api/products/{product_id}/blocks")
+    def api_list_product_blocks(product_id: str, identity: Identity = Depends(get_identity)):
+        """The product's block roster (unit D8, ADR 0093 §2) — unsigned rows, no
+        version, no status."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_product(conn, identity.org_id, product_id)
+            return db.list_product_blocks(conn, identity.org_id, product_id)
+        finally:
+            conn.close()
+
+    @app.post("/api/products/{product_id}/blocks", status_code=201)
+    def api_upsert_product_block(
+        product_id: str,
+        body: ProductBlockUpsertRequest,
+        identity: Identity = Depends(require_org_csrf_header),
+    ):
+        if body.kind not in PRODUCT_BLOCK_KINDS:
+            raise HTTPException(status_code=422, detail=f"kind must be one of {list(PRODUCT_BLOCK_KINDS)}")
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_product(conn, identity.org_id, product_id)
+            return db.upsert_product_block(
+                conn,
+                identity.org_id,
+                product_id,
+                block_key=body.block_key,
+                name=body.name,
+                purpose=body.purpose,
+                kind=body.kind,
+                owner_persona=body.owner_persona,
+                describing_section=body.describing_section,
+            )
+        finally:
+            conn.close()
+
+    @app.get("/api/products/{product_id}/seams")
+    def api_list_product_seams(product_id: str, identity: Identity = Depends(get_identity)):
+        """The product's seam roster, each with its consumer rows joined in (unit D8,
+        ADR 0093 §1/§5). A seam whose consumer list carries any `evidence == 'unknown'`
+        row reports `consumers_state == 'unknown'` with the literal
+        `unknown consumers — human check` — never rendered as "no consumers"."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_product(conn, identity.org_id, product_id)
+            return db.list_seams_with_consumers(conn, identity.org_id, product_id)
+        finally:
+            conn.close()
+
+    @app.post("/api/products/{product_id}/seams", status_code=201)
+    def api_upsert_product_seam(
+        product_id: str,
+        body: ProductSeamUpsertRequest,
+        identity: Identity = Depends(require_org_csrf_header),
+    ):
+        if not body.provider_block_key:
+            raise HTTPException(status_code=422, detail="provider_block_key is required")
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_product(conn, identity.org_id, product_id)
+            return db.upsert_product_seam(
+                conn,
+                identity.org_id,
+                product_id,
+                seam_key=body.seam_key,
+                provider_block_key=body.provider_block_key,
+                contract_kind=body.contract_kind,
+                identifier=body.identifier,
+                owner_persona=body.owner_persona,
+                stability=body.stability,
+                relationship=body.relationship,
+                describing_section=body.describing_section,
+            )
+        finally:
+            conn.close()
+
+    @app.get("/api/products/{product_id}/seams/{seam_key}/consumers")
+    def api_list_seam_consumers(
+        product_id: str, seam_key: str, identity: Identity = Depends(get_identity)
+    ):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_product(conn, identity.org_id, product_id)
+            return db.list_seam_consumers(conn, identity.org_id, product_id, seam_key)
+        finally:
+            conn.close()
+
+    @app.post("/api/products/{product_id}/seams/{seam_key}/consumers", status_code=201)
+    def api_upsert_seam_consumer(
+        product_id: str,
+        seam_key: str,
+        body: SeamConsumerUpsertRequest,
+        identity: Identity = Depends(require_org_csrf_header),
+    ):
+        if body.evidence not in SEAM_CONSUMER_EVIDENCE_VALUES:
+            raise HTTPException(
+                status_code=422,
+                detail=f"evidence must be one of {list(SEAM_CONSUMER_EVIDENCE_VALUES)}",
+            )
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_product(conn, identity.org_id, product_id)
+            return db.upsert_seam_consumer(
+                conn,
+                identity.org_id,
+                product_id,
+                seam_key=seam_key,
+                consumer_block_key=body.consumer_block_key,
+                evidence=body.evidence,
+            )
+        finally:
+            conn.close()
+
+    @app.get("/api/products/{product_id}/realizations")
+    def api_list_block_realizations(product_id: str, identity: Identity = Depends(get_identity)):
+        """The product's `block_realizations` (unit D8, ADR 0093 §4) — the replacement
+        for unit D2's dropped per-connection edge table, a block in the middle so one
+        block may span repos."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_product(conn, identity.org_id, product_id)
+            return db.list_block_realizations(conn, identity.org_id, product_id)
+        finally:
+            conn.close()
+
+    @app.post("/api/products/{product_id}/realizations", status_code=201)
+    def api_upsert_block_realization(
+        product_id: str,
+        body: BlockRealizationUpsertRequest,
+        identity: Identity = Depends(require_org_csrf_header),
+    ):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_product(conn, identity.org_id, product_id)
+            if not db.get_repo_connection(conn, identity.org_id, body.repo_connection_id):
+                raise HTTPException(status_code=404, detail="Repo connection not found")
+            return db.upsert_block_realization(
+                conn,
+                identity.org_id,
+                product_id,
+                repo_connection_id=body.repo_connection_id,
+                block_key=body.block_key,
+                path=body.path,
+                source=body.source,
+            )
+        finally:
+            conn.close()
+
+    @app.post("/api/seams/{seam_key}/changes", status_code=201)
+    def api_open_seam_change(
+        seam_key: str,
+        body: SeamChangeRequest,
+        identity: Identity = Depends(require_org_csrf_header),
+    ):
+        """Open a `seam_change` gate (unit D8, ADR 0094 §4 — the mid-flight callback). The
+        breaking question is a **required human tick**, taken verbatim from the body —
+        pydantic already 422s a request that omits it, and no code path here supplies one
+        on its own (spec Review Note 6). Ticked ⇒ every connection realizing a consuming
+        block is notified through P4's path before the approval resolves."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_product(conn, identity.org_id, body.product_id)
+            seam = db.get_product_seam(conn, identity.org_id, body.product_id, seam_key)
+            if not seam:
+                raise HTTPException(status_code=404, detail="Seam not found")
+            if not db.get_dossier(conn, identity.org_id, body.dossier_id):
+                raise HTTPException(status_code=404, detail="Dossier not found")
+            return _helpers.open_seam_change(conn, identity.org_id, seam_key, body, identity)
+        finally:
+            conn.close()
+
+    @app.get("/api/products/{product_id}/benchmark")
+    def api_get_product_benchmark(product_id: str, identity: Identity = Depends(get_identity)):
+        """The callback counter and the predicted-vs-actual comparison (unit D8, ADR 0094
+        §5, spec phase-d/17 `tasks/09`). Computed at request time from `approvals` and
+        `dossier_touches` — no cache, no stored score, no threshold. **It gates nothing.**"""
+        from agent_monitoring import benchmark
+
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_product(conn, identity.org_id, product_id)
+            return benchmark.compute_benchmark(conn, identity.org_id, product_id)
+        finally:
+            conn.close()
+
+    @app.post("/api/products/{product_id}/import")
+    def api_import_product(
+        product_id: str,
+        body: ProductImportRequest,
+        identity: Identity = Depends(require_org_csrf_header),
+    ):
+        """The ordered, conflict-stopping first import that populates the roster from
+        the org's `repositories` ontology answer (unit D8, ADR 0095 §2, spec
+        phase-d/17 `tasks/04`). Runs synchronously — the same real-clone timeout
+        caveat `POST .../onboard` job-queues around applies here too; a production
+        hardening pass should enqueue this the same way. Resuming past a conflict is
+        calling again with `resolutions` filled in; nothing about a prior call is
+        remembered server-side."""
+        from agent_core.agents.product_import import run_product_import
+
+        conn = db.get_connection(app.state.db_path)
+        try:
+            _require_product(conn, identity.org_id, product_id)
+            try:
+                return run_product_import(
+                    conn, identity.org_id, product_id,
+                    order=body.order, resolutions=body.resolutions,
+                )
+            except LookupError as exc:
+                raise HTTPException(status_code=404, detail=str(exc))
+        finally:
+            conn.close()
+
     @app.get("/api/orgs/{org_id}/repos/{repo_id}/baseline")
     def api_get_repo_baseline(
         org_id: str, repo_id: str, identity: Identity = Depends(get_identity)
     ):
-        """The Product Architecture Baseline for one repo connection (unit D1, ADR 0047):
-        one row per arc42 section a built agent has derived, each with its version and
-        `observed`/`ratified` status. Org-scoped — another org's token gets a 404."""
+        """The Product Architecture Baseline, resolved through the repo connection's org
+        (unit D1, ADR 0047; re-scoped to the org's product by unit D8, ADR 0092 §1 — one
+        product per org, so no picker is needed). Org-scoped — another org's token gets a
+        404."""
         conn = db.get_connection(app.state.db_path)
         try:
             _require_org_membership(conn, identity, org_id)
             if not db.get_repo_connection(conn, org_id, repo_id):
                 raise HTTPException(status_code=404, detail="Repo connection not found")
-            rows = db.get_baseline_sections(conn, org_id, repo_id)
+            product_id = _resolve_org_product_id(conn, org_id)
+            rows = db.get_baseline_sections(conn, org_id, product_id)
             out = []
             for r in rows:
                 has_stale = any(
@@ -2408,37 +2690,20 @@ def create_app(
     def api_get_repo_baseline_section(
         org_id: str, repo_id: str, arc42_section: str, identity: Identity = Depends(get_identity)
     ):
-        """One baseline section including its current derived `text` (unit D1)."""
+        """One baseline section including its current derived `text` (unit D1), resolved
+        through the repo connection's org product (unit D8)."""
         conn = db.get_connection(app.state.db_path)
         try:
             _require_org_membership(conn, identity, org_id)
             if not db.get_repo_connection(conn, org_id, repo_id):
                 raise HTTPException(status_code=404, detail="Repo connection not found")
-            row = db.get_baseline_section(conn, org_id, repo_id, arc42_section)
+            product_id = _resolve_org_product_id(conn, org_id)
+            row = db.get_baseline_section(conn, org_id, product_id, arc42_section)
         finally:
             conn.close()
         if not row:
             raise HTTPException(status_code=404, detail="baseline section not derived yet")
         return {**_baseline_row_public(row), "text": row["text"]}
-
-    @app.get("/api/orgs/{org_id}/repos/{repo_id}/baseline/{arc42_section}/artifacts")
-    def api_get_section_artifacts(
-        org_id: str, repo_id: str, arc42_section: str, identity: Identity = Depends(get_identity)
-    ):
-        """Forward correspondence query (unit D2, spec phase-d/11): the code artifacts
-        realizing one baseline section, each tagged `structural` or `llm`, from the
-        stored `section_correspondence_edges` — no `codebase-map.json` read. `404` when
-        the section has no `baseline_sections` row. Cookie auth + org membership."""
-        conn = db.get_connection(app.state.db_path)
-        try:
-            _require_org_membership(conn, identity, org_id)
-            if not db.get_repo_connection(conn, org_id, repo_id):
-                raise HTTPException(status_code=404, detail="Repo connection not found")
-            if not db.get_baseline_section(conn, org_id, repo_id, arc42_section):
-                raise HTTPException(status_code=404, detail="baseline section not derived yet")
-            return db.get_section_artifacts(conn, org_id, repo_id, arc42_section)
-        finally:
-            conn.close()
 
     @app.get("/api/orgs/{org_id}/repos/{repo_id}/docs-mirror")
     def api_get_docs_mirror(
@@ -2551,8 +2816,10 @@ def create_app(
         profile per org; org ≡ tenant, ADR 0067). Idempotent. Any org member or the
         org's scoped PAT (a live `cmd_onboard_repo` run resolves the
         `product_profile_id` for the interview here). The profile is named after the
-        org; `ontology_version` is pinned to the current authored artifact."""
-        from agent_core.ontology import load_ontology
+        org; `ontology_version` is pinned to the current authored artifact (unit D8,
+        ADR 0095 §4 — new profiles pin v2; an existing profile is returned as-is,
+        never re-pinned)."""
+        from agent_core.ontology import CURRENT_ONTOLOGY_VERSION
 
         conn = db.get_connection(app.state.db_path)
         try:
@@ -2562,7 +2829,7 @@ def create_app(
                 conn,
                 org_id,
                 name=(org or {}).get("name") or "Product",
-                ontology_version=load_ontology().version,
+                ontology_version=CURRENT_ONTOLOGY_VERSION,
             )
         finally:
             conn.close()
@@ -2699,26 +2966,6 @@ def create_app(
         finally:
             conn.close()
         return {"field_key": row["field_key"], "version": row["version"], "status": row["status"]}
-
-    @app.get("/api/orgs/{org_id}/repos/{repo_id}/correspondence")
-    def api_get_artifact_sections(
-        org_id: str,
-        repo_id: str,
-        artifact_path: str,
-        identity: Identity = Depends(get_identity),
-    ):
-        """Reverse correspondence query — the doc→code direction phase-c/02 never built
-        (unit D2, spec phase-d/11): the baseline sections a file touches, each tagged
-        `structural` or `llm`, from the stored edge. `[]` + `200` when the path matches
-        nothing; `422` when `artifact_path` is missing. Cookie auth + org membership."""
-        conn = db.get_connection(app.state.db_path)
-        try:
-            _require_org_membership(conn, identity, org_id)
-            if not db.get_repo_connection(conn, org_id, repo_id):
-                raise HTTPException(status_code=404, detail="Repo connection not found")
-            return db.get_artifact_sections(conn, org_id, repo_id, artifact_path)
-        finally:
-            conn.close()
 
     @app.get("/api/runs")
     def api_list_runs(
@@ -3259,10 +3506,12 @@ def create_app(
     def api_approval_delta(approval_id: str, identity: Identity = Depends(require_org_identity)):
         """The staleness delta for a `section_ratification` approval (unit D3, VD2): a
         prose diff of the signed snapshot against the section's current text, plus the
-        section's current correspondence artifacts (unit D2). Works for a stale resolved
-        row (its own snapshot) or a superseding pending gate (its superseded row's
-        snapshot). `404` for any other approval type or when no snapshot can be resolved.
-        A **delta**, not a dump — never returns the full current text (product-vision §6.1)."""
+        section's current realizing artifacts (unit D8, `block_realizations` — the
+        product-scoped replacement for unit D2's dropped per-connection edge table).
+        Works for a stale resolved row (its own snapshot) or a superseding pending gate (its
+        superseded row's snapshot). `404` for any other approval type or when no
+        snapshot can be resolved. A **delta**, not a dump — never returns the full
+        current text (product-vision §6.1)."""
         conn = db.get_connection(app.state.db_path)
         try:
             approval = db.get_approval(conn, identity.org_id, approval_id)
@@ -3295,12 +3544,23 @@ def create_app(
                     tofile=f"current v{current_version}",
                 )
             )
-            current_artifacts = db.get_section_artifacts(
-                conn,
-                identity.org_id,
-                section["repo_connection_id"],
-                section["arc42_section"],
-            )
+            # `block_realizations` (unit D8, ADR 0093 §4) is the product-scoped
+            # replacement for unit D2's dropped per-connection edge table: a block in
+            # the middle, so one block may span repos. Join through
+            # `product_blocks.describing_section` since realizations are keyed by
+            # block, not by section directly.
+            product_id = _resolve_org_product_id(conn, identity.org_id)
+            describing_block_keys = [
+                b["block_key"]
+                for b in db.list_product_blocks(conn, identity.org_id, product_id)
+                if b["describing_section"] == section["arc42_section"]
+            ]
+            current_artifacts = [
+                {"artifact_path": r["path"], "source": r["source"]}
+                for r in db.list_block_realizations(
+                    conn, identity.org_id, product_id, block_keys=describing_block_keys
+                )
+            ]
             return {
                 "signed_version": snap_version,
                 "current_version": current_version,
@@ -3479,7 +3739,12 @@ def create_app(
             if not repo:
                 raise HTTPException(status_code=404, detail="Repo connection not found")
             dossier_id = str(uuid.uuid4())
-            db.create_dossier(conn, dossier_id, org_id, repo_id, body.pr_url)
+            # Product-scoped since unit D8 (ADR 0094 §2): the dossier is keyed to the
+            # org's product, not this connection. `repo_id` stays in the route path and
+            # the job argv as the *clone target* (a reference, not the key) — sections
+            # 11/10's baseline ingest still needs a connection for its 404 auth check.
+            product_id = _resolve_org_product_id(conn, org_id)
+            db.create_dossier(conn, dossier_id, org_id, product_id, body.pr_url)
             # A session binds 1:1 to this dossier (spec 09 task 03, D7 / ADR 0049):
             # opened here, closed on the dossier's go/no-go gate. No standalone "start
             # session" surface exists (the rejected alternative in ADR 0049).
@@ -3498,6 +3763,7 @@ def create_app(
                 "--scan-root", "src",
                 "--org-id", org_id,
                 "--dossier-id", dossier_id,
+                "--connection-id", repo_id,
             ]
             if body.pr_url:
                 argv += ["--pr-url", body.pr_url]
@@ -3523,11 +3789,17 @@ def create_app(
                 gate_approvals = [
                     a for a in db.list_approvals(conn, identity.org_id) if a["run_id"] == dossier["primary_run_id"]
                 ]
+            # unit D8 (ADR 0094 §2/§3): the level-1 dispatch gate (newest, if re-opened)
+            # and — once it resolves — the per-repo hand-offs it cut, each with its §05
+            # version stamp. The SPA renders both from here; no extra fetch.
+            level_1_gates = db.find_level_1_decisions(conn, identity.org_id, dossier_id)
             return {
                 **dossier,
                 "sections": json.loads(dossier["sections_json"]),
                 "claims": json.loads(dossier["claims_json"]),
                 "approvals": gate_approvals,
+                "level_1": level_1_gates[0] if level_1_gates else None,
+                "handoffs": db.list_dossier_handoffs(conn, identity.org_id, dossier_id),
                 # unit S4 (ADR 0037 / ADR 0062): recommendations attached to each gate,
                 # keyed by approval id. Advice, never a signature — rendered distinctly
                 # from a sign-off and ignored by every gate-resolution path.
@@ -3546,6 +3818,91 @@ def create_app(
                     for d in db.list_persona_delegations(conn, dossier_id)
                 },
             }
+        finally:
+            conn.close()
+
+    @app.get("/api/dossiers/{dossier_id}/touches")
+    def api_list_dossier_touches(
+        dossier_id: str,
+        kind: Optional[str] = None,
+        identity: Identity = Depends(require_org_identity),
+    ):
+        """The blocks / seams / sections this dossier touches (unit D8, ADR 0094 §2).
+        `?kind=predicted｜actual` filters; without it, both are returned. `predicted` is
+        written by the level-1 gate (`tasks/07`), `actual` at close (`tasks/09`) — this
+        route only reads. `404` if the dossier is not the caller's."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            if not db.get_dossier(conn, identity.org_id, dossier_id):
+                raise HTTPException(status_code=404, detail="Dossier not found")
+            if kind is not None and kind not in ("predicted", "actual"):
+                raise HTTPException(status_code=422, detail="kind must be 'predicted' or 'actual'")
+            return {
+                "dossier_id": dossier_id,
+                "touches": db.list_dossier_touches(conn, identity.org_id, dossier_id, kind=kind),
+            }
+        finally:
+            conn.close()
+
+    @app.post("/api/dossiers/{dossier_id}/level-1", status_code=201)
+    def api_open_level_1_decision(
+        dossier_id: str,
+        body: Level1DecisionRequest,
+        identity: Identity = Depends(require_org_csrf_header),
+    ):
+        """Open the **level-1 decision gate** on the front of the dossier flow (unit D8,
+        ADR 0094 §1/§2 — the first of the two mandatory human touchpoints).
+
+        The dispatch is a pure join over the product roster (`agent_monitoring.level_1`):
+        which blocks and seams this feature touches, which repos execute what, the seam
+        contracts each must honour, and the accountable persona per touched section. It
+        reads **no** codebase map and **no** repo file path (spec Review Notes 8/9).
+
+        The gate is **always opened** — no confidence branch, no auto-approve. A dossier
+        may not proceed to hand-offs until it resolves; on approval,
+        `POST /api/approvals/{id}/approve` writes the `predicted` touches and cuts the
+        stored, §05-version-stamped per-repo hand-offs."""
+        from agent_monitoring import level_1
+
+        if not (body.feature_description or "").strip():
+            raise HTTPException(status_code=422, detail="feature_description is required")
+        conn = db.get_connection(app.state.db_path)
+        try:
+            dossier = db.get_dossier(conn, identity.org_id, dossier_id)
+            if not dossier:
+                raise HTTPException(status_code=404, detail="Dossier not found")
+            dispatch = level_1.compute_level_1_dispatch(
+                conn, identity.org_id, dossier["product_id"], body.feature_description
+            )
+            claims = json.loads(dossier["claims_json"] or "{}")
+            approval_id = db.create_level_1_decision_approval(
+                conn,
+                identity.org_id,
+                dossier_id=dossier_id,
+                dispatch=dispatch,
+                persona=LEVEL_1_DECISION_PERSONA,
+                assigned_to=claims.get(LEVEL_1_DECISION_PERSONA),
+            )
+            return db.get_approval(conn, identity.org_id, approval_id)
+        finally:
+            conn.close()
+
+    @app.get("/api/dossiers/{dossier_id}/handoffs/{connection_id}")
+    def api_get_dossier_handoff(
+        dossier_id: str, connection_id: str, identity: Identity = Depends(require_org_identity)
+    ):
+        """The stored per-repo hand-off document, returned **verbatim** including its §05
+        version stamp (unit D8, ADR 0094 §3). Written once at level-1 approval and read
+        thereafter — never regenerated here. `404` until the level-1 gate resolves, or if
+        this repo is not in the dispatch."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            if not db.get_dossier(conn, identity.org_id, dossier_id):
+                raise HTTPException(status_code=404, detail="Dossier not found")
+            handoff = db.get_dossier_handoff(conn, identity.org_id, dossier_id, connection_id)
+            if not handoff:
+                raise HTTPException(status_code=404, detail="No hand-off for that connection")
+            return handoff
         finally:
             conn.close()
 

@@ -8,6 +8,7 @@ import {
   clearAutoDelegation,
   fetchDossier,
   fetchOrgMembers,
+  openLevel1Decision,
   rejectApproval,
   ratifyDossierSection,
   setAutoDelegation,
@@ -21,7 +22,9 @@ import type {
   Approval,
   AutoDecisionPayload,
   Dossier,
+  DossierHandoff,
   DossierSectionStatus,
+  Level1Dispatch,
   OrgMember,
   Recommendation,
 } from "../types";
@@ -405,6 +408,202 @@ function SectionRow({
   );
 }
 
+// unit D8 (ADR 0094 §1/§2/§3): the level-1 dispatch gate on the FRONT of the dossier —
+// the first of the two mandatory human touchpoints. Always opened, never self-answered.
+// Once resolved it renders the per-repo hand-offs with their §05 version stamp, and any
+// `unknown consumers — human check` marker is carried through verbatim (Review Note 3).
+function Level1Panel({
+  dossier,
+  isAdmin,
+  identityUserId,
+  membersById,
+  onAction,
+}: {
+  dossier: Dossier;
+  isAdmin: boolean;
+  identityUserId: string | null | undefined;
+  membersById: Map<string, OrgMember>;
+  onAction: () => void;
+}) {
+  const gate = dossier.level_1 ?? null;
+  const dispatch = gate
+    ? safeParse<{ dispatch: Level1Dispatch }>(gate.patch_data)?.dispatch ?? null
+    : null;
+  const handoffs: DossierHandoff[] = dossier.handoffs ?? [];
+  const canAct = isAdmin || (!!identityUserId && dossier.claims["architect"] === identityUserId);
+
+  const [desc, setDesc] = useState("");
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function run<T>(fn: () => Promise<T>) {
+    setBusy(true);
+    setError(null);
+    try {
+      await fn();
+      onAction();
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="card settings-section">
+      <div className="settings-row">
+        <strong>Level-1 decision</strong>
+        <span className="hint">
+          — which blocks &amp; seams this feature touches, which repos execute it, who signs.
+          Over-inclusive by design; each repo re-decides locally.
+        </span>
+      </div>
+
+      {!gate && (
+        <>
+          <p className="hint">
+            Not yet run. A human sits in every level-1 decision — it never self-answers.
+          </p>
+          {canAct ? (
+            <div className="approval-actions">
+              <textarea
+                className="input"
+                rows={3}
+                placeholder="Describe the feature"
+                value={desc}
+                disabled={busy}
+                onChange={(e) => setDesc(e.target.value)}
+              />
+              <button
+                className="btn"
+                disabled={busy || !desc.trim()}
+                onClick={() => run(() => openLevel1Decision(dossier.id, desc.trim()))}
+              >
+                Run level-1 decision
+              </button>
+            </div>
+          ) : (
+            <p className="hint">Only the assigned Architect or an org admin can run it.</p>
+          )}
+        </>
+      )}
+
+      {gate && dispatch && (
+        <>
+          <div className="settings-row">
+            <span className={`badge ${gate.status === "pending" ? "badge-running" : ""}`}>
+              <span className="badge-dot" />
+              {gate.status}
+            </span>
+            {gate.status !== "pending" && (
+              <span className="hint">{resolverLabel(gate, membersById)}</span>
+            )}
+            <span className="hint">· over-inclusive: level 2 filters this</span>
+          </div>
+          <p className="hint">{dispatch.note}</p>
+          <ul>
+            <li className="hint">
+              Blocks: {dispatch.blocks.map((b) => b.block_key).join(", ") || "—"}
+            </li>
+            <li className="hint">
+              Seams: {dispatch.seams.map((s) => s.seam_key).join(", ") || "—"}
+            </li>
+            <li className="hint">
+              Sections &amp; signer:{" "}
+              {dispatch.sections
+                .map((s) => `${s.arc42_section} → ${s.accountable_persona ?? "?"}`)
+                .join(", ") || "—"}
+            </li>
+            <li className="hint">Repos that execute: {dispatch.repos.join(", ") || "—"}</li>
+          </ul>
+          {dispatch.unknown_consumer_seams.length > 0 && (
+            <div className="error-banner">
+              {dispatch.unknown_consumer_seams.map((k) => {
+                const seam = dispatch.seams.find((s) => s.seam_key === k);
+                return (
+                  <div key={k}>
+                    {k}: {seam?.consumers_message ?? "unknown consumers — human check"}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {gate && (
+            <RecommendationsBlock
+              gate={gate}
+              recommendations={dossier.recommendations?.[gate.id] ?? []}
+              membersById={membersById}
+              onAction={onAction}
+            />
+          )}
+
+          {gate.status === "pending" && canAct && (
+            <div className="approval-actions">
+              <button
+                className="btn btn-success"
+                disabled={busy}
+                onClick={() => run(() => approveApproval(gate.id))}
+              >
+                Approve dispatch
+              </button>
+              <input
+                className="input"
+                type="text"
+                placeholder="Reason for rejecting"
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+              />
+              <button
+                className="btn btn-danger"
+                disabled={busy || !reason.trim()}
+                onClick={() => run(() => rejectApproval(gate.id, reason.trim()))}
+              >
+                Reject
+              </button>
+            </div>
+          )}
+          {gate.status === "pending" && !canAct && (
+            <p className="hint">Only the assigned Architect or an org admin can resolve this.</p>
+          )}
+        </>
+      )}
+
+      {handoffs.length > 0 && (
+        <div style={{ marginTop: 12 }}>
+          <strong className="hint">Per-repo hand-offs (stored once, at approval)</strong>
+          {handoffs.map((h) => (
+            <div key={h.id} className="dossier-recommendations" style={{ marginTop: 8, paddingLeft: 8, borderLeft: "2px solid var(--border)" }}>
+              <div className="settings-row">
+                <strong>{h.repo_connection_id}</strong>
+                <span className="hint">cut from §05 v{h.section_05_version}</span>
+              </div>
+              <div className="hint">
+                Blocks: {h.document.slice.blocks.map((b) => b.block_key).join(", ") || "—"}
+              </div>
+              {h.document.seam_contracts.map((sc) => (
+                <div key={sc.seam_key} className="hint">
+                  Seam {sc.seam_key}
+                  {sc.identifier ? ` (${sc.identifier})` : ""} — owner {sc.owner_persona ?? "?"}
+                  {sc.consumers_state === "unknown" && (
+                    <span style={{ color: "var(--red)" }}>
+                      {" "}
+                      · {sc.consumers_message ?? "unknown consumers — human check"}
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {error && <div className="error-banner">{error}</div>}
+    </div>
+  );
+}
+
 export default function DossierPage() {
   const { orgId, dossierId } = useParams<{ orgId: string; dossierId: string }>();
   const identity = useIdentity();
@@ -495,6 +694,14 @@ export default function DossierPage() {
           </div>
         )}
       </div>
+
+      <Level1Panel
+        dossier={dossier}
+        isAdmin={isAdmin}
+        identityUserId={identity.user_id}
+        membersById={membersById}
+        onAction={load}
+      />
 
       {SECTIONS.map((section) => (
         <SectionRow

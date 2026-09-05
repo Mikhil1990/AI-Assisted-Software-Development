@@ -129,6 +129,42 @@ In the dashboard, navigate to **Settings → Connected Repositories → Connect 
 * Enter your repository URL (e.g., `https://github.com/my-org/core-service`).
 * The dashboard generates a unique **Connection ID** and displays a single command to run in your local environment (see Section 3 below).
 
+#### If your product spans several repositories
+
+An org has exactly one product profile ([ADR 0077](../decisions/0077-one-product-profile-per-org-auto-provisioned-org-is-the-product-boundary.md)), and one product may span several repositories — the onboarding interview asks about all of them up front, before you connect any of them:
+
+1. **List every repository first.** The interview asks, for each repository: its URL, its role
+   (`backend`, `frontend`, `database`, or `other`), the command that builds it from a clean
+   checkout, and the command that runs its tests ([ADR 0095](../decisions/0095-the-onboarding-interview-learns-repository-roles-and-per-repo-build-and-test.md)). A single-repo product answers this as a one-item list.
+2. **Run the import.** `agent-cli import-product --org-id <your org id>` (or `POST
+   /api/products/{product_id}/import` from the hosted app) walks the repositories you just listed —
+   backends first, then the database, then the frontend, then anything else — **shown as a suggested
+   order, not a rule**. Pass `--order url1,url2,...` to process them in a different sequence instead;
+   your order is always honored exactly as given, never second-guessed against the suggestion. For
+   each repository, in that order, it runs the same onboarding clone-and-index step Section 2/3 above
+   describes, then proposes what that one repository realizes: one architecture **block** (a
+   deployable thing, a datastore, or an external system — [ADR 0093](../decisions/0093-a-seam-is-a-node-with-one-provider-and-n-consumers-authored-section-correspondence-is-cut.md)
+   §2), and one **seam** per HTTP endpoint the repository exposes. A seam's consumers are always
+   `unknown` at this stage — onboarding never looks at a second repository's code to find its callers,
+   so it always tells the truth about not knowing rather than guessing "no one calls this."
+3. **A conflicting proposal stops for you, never auto-matches.** If a later repository's proposed
+   block would rename or re-kind a block an earlier repository already established (the block key is
+   derived from the repository's own URL, so this only fires when something genuinely changed), the
+   import **halts before writing anything for that repository** and prints the existing block next to
+   the proposed one, with your options: keep the existing block, take the proposed one, merge this
+   repository's realization into a different existing block by name, or record it under a brand-new
+   block key. It never guesses a match on your behalf — pick one, then re-run the same command with
+   `--resolutions '{"<block_key>": {"action": "...", "target_block_key": "..."}}'` (or the matching
+   `resolutions` field on the API call) to continue from exactly where it stopped; every repository
+   that already imported cleanly keeps what it wrote.
+4. **Running it again is safe.** An unchanged repository re-proposes the identical block/seam rows,
+   so a re-run writes nothing and reports no conflicts. Only a repository whose code actually changed
+   produces a fresh proposal.
+
+A monorepo (`monorepo_or_polyrepo == "monorepo"`) can still answer the product-level build/test
+commands as a shorthand instead of repeating them per repository; where both are answered, the
+per-repository answer is the one that's used.
+
 ---
 
 ### Step 3: Cloud & Observability Connections (By Provider)

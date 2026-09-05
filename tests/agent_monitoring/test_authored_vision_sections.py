@@ -2,9 +2,9 @@
 cookie-authenticated write to `POST /api/baseline/sections` (ADR 0076 §1).
 
 Covers the task's Evaluation Criteria: a forged `produced_by`/`input_digest` is
-overridden and no correspondence edges are written for a cookie call; a PAT call is
-byte-for-byte unaffected; any arc42 section (including one with no built drafting
-agent) may be authored.
+overridden; a PAT call is byte-for-byte unaffected; any arc42 section (including one
+with no built drafting agent) may be authored. (`correspondence` — unit D2 — was
+retired at product scope by unit D8, ADR 0093 §3; this suite no longer asserts on it.)
 """
 
 from pathlib import Path
@@ -25,7 +25,7 @@ def _seed_connection(db_path: Path) -> None:
         conn.close()
 
 
-def test_cookie_call_stamps_authored_email_and_drops_digest_and_correspondence(client):
+def test_cookie_call_stamps_authored_email_and_drops_digest(client):
     tc, db_path = client
     _seed_connection(db_path)
 
@@ -43,12 +43,13 @@ def test_cookie_call_stamps_authored_email_and_drops_digest_and_correspondence(c
 
     conn = db.get_connection(db_path)
     try:
-        row = db.get_baseline_section(conn, "local", _RC, "01")
-        edges = db.get_section_artifacts(conn, "local", _RC, "01")
+        product = db.get_or_create_org_product_profile(
+            conn, "local", name="local", ontology_version=1
+        )
+        row = db.get_baseline_section(conn, "local", product["id"], "01")
     finally:
         conn.close()
     assert row["produced_by"] == f"authored:{SEED_EMAIL}"
-    assert edges == []
 
 
 def test_pat_call_stores_produced_by_exactly_as_submitted(client):
@@ -70,7 +71,10 @@ def test_pat_call_stores_produced_by_exactly_as_submitted(client):
 
     conn = db.get_connection(db_path)
     try:
-        row = db.get_baseline_section(conn, "local", _RC, "01")
+        product = db.get_or_create_org_product_profile(
+            conn, "local", name="local", ontology_version=1
+        )
+        row = db.get_baseline_section(conn, "local", product["id"], "01")
     finally:
         conn.close()
     assert row["produced_by"] == "product_understanding"

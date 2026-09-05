@@ -153,6 +153,17 @@ Two things this table makes visible that a flat persona list did not:
   amends, and who must sign them* is a judgment made per dossier, before any section is drafted. It is
   the one persona function that is not section ownership. Tech Lead is additionally accountable for 11.
 
+**Built (2026-09-05, unit D8 / [phase-d/17](../constitution/specs/phase-d/17-product-brain-and-block-roster/spec-plan.md) `tasks/05`, [ADR 0092](../decisions/0092-the-arc42-baseline-is-product-scoped-blocks-and-seams-are-unsigned-rows-described-by-section-05.md) §4/§5):**
+This whole table is now enforced code. `agent_monitoring/api/_helpers.py::SECTION_ACCOUNTABLE_PERSONA`
+transcribes the *Accountable persona* column, and `POST /api/baseline/sections/{id}/ratification`
+rejects a `persona` that does not match the section being ratified. **§05's accountable persona,
+Architect, is a built, assignable value** — `architect` joined `DOSSIER_PERSONAS`, so a dossier that
+amends §05 assigns its signer through the existing admin-only assignment route. It is *not* an
+org-level slot (`ALLOWED_ORG_PERSONAS` is still `sre_ops`-only) and there is still **no UX Designer
+persona** — the *consulted* column never signs, so a consulted-only persona has nothing to record.
+§05 itself is derived from the block/seam roster and lands `observed`; nobody is asked to sign it
+until a dossier gives them a reason to.
+
 > **How "drafting agent" actually works (built 2026-08-29, [ADR 0048](../decisions/0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtime.md)).**
 > None of the six loop agents emit arc42 prose — Product Understanding produces a structured context,
 > Change Impact one free-form narrative, etc. For the baseline side (unit D1), the "Drafting agent"
@@ -251,6 +262,36 @@ What this document reframes:
    any org member claims an open slot, because there is no role system to assign through. So the
    role-vs-assignee split this model needs exists in exactly one flow and by the weakest possible
    mechanism. `assigned_to`, `expires_at`, `payload`/`thread` and `supersedes` remain missing.
+
+## What ADRs 0092–0095 do to this model (2026-09-05 — decided, still not built)
+
+Unit **D8** implements this document at the product size it always claimed, and in doing so changes
+it in three specific ways. Recorded here so a reader of this file is not surprised by the ADRs, and so
+the change reads as a narrowing of *this* model rather than as a parallel subsystem.
+
+1. **One of the three relationship types is CUT.** Authored section↔section **Correspondence** is
+   removed ([ADR 0093 §3](../decisions/0093-a-seam-is-a-node-with-one-provider-and-n-consumers-authored-section-correspondence-is-cut.md)):
+   it has no evidence source and would be hand-maintained. Pages flag each other only when they
+   **share a building block**. **Accepted, permanent loss:** the 01 → 04 → 05 chain in
+   § *Staleness is the point* above does not survive in its authored form — that worked example
+   describes a mechanism that will not be built. *Review* and *Realization* are unaffected.
+2. **Two entity kinds are ADDED that this model does not have** — **blocks** and **seams**
+   ([ADR 0093 §1/§2](../decisions/0093-a-seam-is-a-node-with-one-provider-and-n-consumers-authored-section-correspondence-is-cut.md)).
+   They sit **below** the Section, not beside it: each belongs to exactly one arc42 section, is never
+   individually signed, and inherits that section's accountable persona and its staleness. A seam is a
+   **node** (one provider, N consumers), not an edge. "Agents draft, personas ratify" is untouched.
+3. **Realization is GENERALIZED across repositories.** `block_realizations` (connection ↔ block ↔ path)
+   replaces the per-connection `section_correspondence_edges` unit D2 built: one block may span repos,
+   one repo may own several blocks
+   ([ADR 0092](../decisions/0092-the-arc42-baseline-is-product-scoped-blocks-and-seams-are-unsigned-rows-described-by-section-05.md)).
+
+Also decided: the **Product Architecture Baseline is finally stored at the scope this document always
+described** — `UNIQUE(product_id, arc42_section)`, superseding
+[ADR 0047](../decisions/0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md)
+§3's per-connection scoping while its §1/§2/§4/§5 survive. § *Section ownership*'s **§05 → Architect**
+row gains a built, assignable persona value (`architect` in `DOSSIER_PERSONAS`) — **not** an org-level
+slot, and **no** UX persona, because this table makes UX Designer *consulted* and never accountable.
+Spec: [phase-d/17](../constitution/specs/phase-d/17-product-brain-and-block-roster/spec-plan.md).
 
 ## Open questions
 

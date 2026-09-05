@@ -19,13 +19,49 @@ from pathlib import Path
 from typing import Optional
 
 _ONTOLOGY_DIR = Path(__file__).parent
-_ALLOWED_TYPES = frozenset({"string", "enum", "list", "bool", "secret_ref"})
+_ALLOWED_TYPES = frozenset({"string", "enum", "list", "bool", "secret_ref", "record_list"})
+# `record_list` item fields are restricted to these — no nested `record_list` (unit D8,
+# ADR 0095 §1).
+_ALLOWED_ITEM_TYPES = _ALLOWED_TYPES - {"record_list"}
+
+# The version a *new* product profile pins to (unit D8, ADR 0095 §4 — "new profiles pin
+# ontology_version = 2"). `load_ontology()` with no argument keeps resolving to v1 (the
+# artifact-loader's own long-standing default, still relied on where no profile exists
+# yet) — this constant is for the specific call sites that provision a profile or drive
+# a live interview, not a change to that default.
+CURRENT_ONTOLOGY_VERSION = 2
 
 # The stored answer value that means "the admin does not know" — a first-class,
 # terminal answer state (spec Risks & Open Questions) that leaves the field unanswered
 # and visible rather than forcing a wrong value. Represented as a JSON string so it
 # round-trips through `value_json` exactly like any other answer.
 UNKNOWN_ANSWER = "__unknown__"
+
+
+@dataclass(frozen=True)
+class ItemField:
+    """One field inside a `record_list`'s per-item schema (unit D8, ADR 0095 §1) — the
+    same `key`/`label`/`question`/`type`/`required` shape as a top-level `Field`, minus
+    `consumed_by` (the parent field already carries that)."""
+
+    key: str
+    label: str
+    question: str
+    type: str
+    required: bool
+    enum_values: Optional[list] = None
+    help: Optional[str] = None
+
+    def to_dict(self) -> dict:
+        return {
+            "key": self.key,
+            "label": self.label,
+            "question": self.question,
+            "type": self.type,
+            "required": self.required,
+            "enum_values": self.enum_values,
+            "help": self.help,
+        }
 
 
 @dataclass(frozen=True)
@@ -40,6 +76,7 @@ class Field:
     help: Optional[str] = None
     detectable: bool = False
     writes_through_to: Optional[str] = None
+    item_fields: Optional[list] = None
 
     def to_dict(self) -> dict:
         return {
@@ -53,6 +90,7 @@ class Field:
             "help": self.help,
             "detectable": self.detectable,
             "writes_through_to": self.writes_through_to,
+            "item_fields": [f.to_dict() for f in self.item_fields] if self.item_fields else None,
         }
 
 
@@ -100,6 +138,51 @@ def _artifact_path(version: Optional[int]) -> Path:
     return path
 
 
+def _parse_item_fields(parent_key: str, raw_items) -> list:
+    """Fail-loud validation of a `record_list` field's per-item schema (unit D8, ADR
+    0095 §1): a non-empty list, no duplicate item key (scoped to this field — item keys
+    are a separate namespace from top-level field keys), every item has a non-empty
+    `question`, and every item's `type` is a scalar (`_ALLOWED_ITEM_TYPES` — no nested
+    `record_list`)."""
+    if not raw_items or not isinstance(raw_items, list):
+        raise ValueError(f"record_list field {parent_key!r} has no non-empty 'item_fields'")
+
+    seen_item_keys: set = set()
+    items = []
+    for item_raw in raw_items:
+        item_key = item_raw.get("key")
+        item_question = item_raw.get("question")
+        item_type = item_raw.get("type")
+        if not item_key:
+            raise ValueError(f"record_list field {parent_key!r} has an item with no 'key'")
+        if item_key in seen_item_keys:
+            raise ValueError(
+                f"record_list field {parent_key!r} has duplicate item key {item_key!r}"
+            )
+        seen_item_keys.add(item_key)
+        if not item_question:
+            raise ValueError(
+                f"record_list field {parent_key!r} item {item_key!r} has no non-empty 'question'"
+            )
+        if item_type not in _ALLOWED_ITEM_TYPES:
+            raise ValueError(
+                f"record_list field {parent_key!r} item {item_key!r} has invalid type "
+                f"{item_type!r}; allowed: {_ALLOWED_ITEM_TYPES}"
+            )
+        items.append(
+            ItemField(
+                key=item_key,
+                label=item_raw.get("label", item_key),
+                question=item_question,
+                type=item_type,
+                required=bool(item_raw.get("required", False)),
+                enum_values=item_raw.get("enum_values"),
+                help=item_raw.get("help"),
+            )
+        )
+    return items
+
+
 def _parse(raw: dict) -> Ontology:
     if "version" not in raw or "categories" not in raw:
         raise ValueError("ontology artifact must have top-level 'version' and 'categories'")
@@ -124,6 +207,11 @@ def _parse(raw: dict) -> Ontology:
                 raise ValueError(f"field {key!r} has invalid type {ftype!r}; allowed: {_ALLOWED_TYPES}")
             if not consumed_by:
                 raise ValueError(f"field {key!r} has no 'consumed_by' (use 'none (v1)')")
+
+            item_fields = None
+            if ftype == "record_list":
+                item_fields = _parse_item_fields(key, f_raw.get("item_fields"))
+
             fields.append(
                 Field(
                     key=key,
@@ -136,6 +224,7 @@ def _parse(raw: dict) -> Ontology:
                     help=f_raw.get("help"),
                     detectable=bool(f_raw.get("detectable", False)),
                     writes_through_to=f_raw.get("writes_through_to"),
+                    item_fields=item_fields,
                 )
             )
         categories.append(Category(key=cat_raw["key"], label=cat_raw.get("label", cat_raw["key"]), fields=fields))
@@ -157,14 +246,37 @@ def load_ontology(version: Optional[int] = None) -> Ontology:
     return _load_cached(version)
 
 
+def _record_list_missing_items(field: Field, value) -> list:
+    """The `<field_key>[<index>].<item_key>` entries for a `record_list` answer's
+    incomplete items (unit D8, ADR 0095 §1) — required item-fields only, `UNKNOWN_ANSWER`
+    and empty treated as unanswered, same as a scalar field."""
+    required_item_keys = [i.key for i in (field.item_fields or []) if i.required]
+    missing = []
+    for idx, item in enumerate(value):
+        item = item if isinstance(item, dict) else {}
+        for item_key in required_item_keys:
+            v = item.get(item_key)
+            if v is None or v == "" or v == UNKNOWN_ANSWER:
+                missing.append(f"{field.key}[{idx}].{item_key}")
+    return missing
+
+
 def compute_completeness(ontology: Ontology, answers: list) -> dict:
     """Pure, deterministic completeness (VD7, `A8`) — no DB access, no model.
 
     `answers` is a list of dicts each carrying at least `field_key` and `value_json`
     (a JSON-encoded value, possibly `UNKNOWN_ANSWER`). An "I don't know" answer counts
     as unanswered and is reported in `missing_required`.
+
+    A `record_list` field (unit D8, ADR 0095 §1) counts as answered when its value is a
+    list with **≥1 item** and every item has every `required` item-field answered; an
+    incomplete item is reported per-item as `"<field_key>[<index>].<item_key>"` rather
+    than the bare field key.
     """
+    field_by_key = {f.key: f for f in ontology.all_fields()}
     answered_keys: set = set()
+    record_list_missing: dict = {}
+
     for row in answers:
         value_json = row.get("value_json")
         if value_json is None:
@@ -173,16 +285,29 @@ def compute_completeness(ontology: Ontology, answers: list) -> dict:
             value = json.loads(value_json)
         except (TypeError, ValueError):
             value = value_json
-        if value == UNKNOWN_ANSWER:
-            continue
-        if value is None or value == "":
-            continue
         if row.get("produced_by") == "auto":
             # A detected-but-unconfirmed proposal (unit D6 tasks/02, ADR 0071 §2 /
             # Review Note 4): stored so the admin can see and confirm it, but it must
             # not move the progress bar until they do.
             continue
-        answered_keys.add(row["field_key"])
+
+        field_key = row["field_key"]
+        field = field_by_key.get(field_key)
+        if field is not None and field.type == "record_list":
+            if not isinstance(value, list) or len(value) == 0:
+                continue
+            missing_items = _record_list_missing_items(field, value)
+            if missing_items:
+                record_list_missing[field_key] = missing_items
+            else:
+                answered_keys.add(field_key)
+            continue
+
+        if value == UNKNOWN_ANSWER:
+            continue
+        if value is None or value == "":
+            continue
+        answered_keys.add(field_key)
 
     required = ontology.required_fields()
     by_category = {}
@@ -195,10 +320,13 @@ def compute_completeness(ontology: Ontology, answers: list) -> dict:
             "total": len(cat_required),
             "ratio": (len(cat_answered) / len(cat_required)) if cat_required else 1.0,
         }
-        missing_required.extend(f.key for f in cat_required if f.key not in answered_keys)
+        for f in cat_required:
+            if f.key in answered_keys:
+                continue
+            missing_required.extend(record_list_missing.get(f.key, [f.key]))
 
     total_required = len(required)
-    total_answered = len(required) - len(missing_required)
+    total_answered = len(required) - len([f for f in required if f.key not in answered_keys])
     overall = (total_answered / total_required) if total_required else 1.0
 
     return {

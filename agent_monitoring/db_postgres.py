@@ -449,6 +449,167 @@ def create_section_ratification_approval(
     return approval_id
 
 
+def create_level_1_decision_approval(
+    conn,
+    org_id: str,
+    *,
+    dossier_id: str,
+    dispatch: dict,
+    persona: Optional[str] = None,
+    assigned_to: Optional[str] = None,
+) -> str:
+    """Open a `level_1_decision` gate — see `db_sqlite.create_level_1_decision_approval`
+    for the contract (unit D8, ADR 0094 §2). `run_id` NULL, `tenant_id` = org directly;
+    the computed dispatch rides in `patch_data` under `dispatch`. Always opened —
+    no auto-approve (ADR 0094 §2, spec Review Note 8)."""
+    approval_id = str(uuid.uuid4())
+    payload_obj = {"dossier_id": dossier_id, "dispatch": dispatch}
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO approvals (id, run_id, type, status, pr_url, reason, patch_data, created_at, resolved_at, tenant_id, persona, assigned_to)
+            VALUES (%s, NULL, 'level_1_decision', 'pending', NULL, NULL, %s, %s, NULL, %s, %s, %s)
+            """,
+            (approval_id, json.dumps(payload_obj), _now(), org_id, persona, assigned_to),
+        )
+    conn.commit()
+    return approval_id
+
+
+def find_level_1_decisions(conn, org_id: str, dossier_id: str) -> List[dict]:
+    """Every `level_1_decision` approval for one dossier, newest first — see
+    `db_sqlite.find_level_1_decisions`."""
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT * FROM approvals
+             WHERE tenant_id = %s AND type = 'level_1_decision' AND patch_data LIKE %s
+             ORDER BY created_at DESC
+            """,
+            (org_id, f'%"dossier_id": "{dossier_id}"%'),
+        )
+        rows = cur.fetchall()
+    return [dict(r) for r in rows]
+
+
+def create_seam_change_approval(
+    conn,
+    org_id: str,
+    *,
+    seam_key: str,
+    product_id: str,
+    dossier_id: str,
+    repo_connection_id: Optional[str],
+    proposed_change: dict,
+    consumers: List[dict],
+    breaks_existing_callers: bool,
+    unknown_consumer_caused: bool,
+    consumers_state: str,
+    consumers_message: Optional[str],
+    persona: Optional[str] = None,
+    assigned_to: Optional[str] = None,
+) -> str:
+    """Open a `seam_change` gate — see `db_sqlite.create_seam_change_approval` for the
+    contract (unit D8, ADR 0094 §4). `breaks_existing_callers` is a human tick carried
+    verbatim; the platform never computes breakage (ADR 0093 §1)."""
+    approval_id = str(uuid.uuid4())
+    payload_obj = {
+        "product_id": product_id,
+        "seam_key": seam_key,
+        "dossier_id": dossier_id,
+        "repo_connection_id": repo_connection_id,
+        "proposed_change": proposed_change,
+        "consumers": consumers,
+        "consumers_state": consumers_state,
+        "consumers_message": consumers_message,
+        "breaks_existing_callers": bool(breaks_existing_callers),
+        "unknown_consumer_caused": bool(unknown_consumer_caused),
+        "notified_connections": [],
+        "notification_incomplete": consumers_state == "unknown",
+        "landed": False,
+    }
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO approvals (id, run_id, type, status, pr_url, reason, patch_data, created_at, resolved_at, tenant_id, persona, assigned_to)
+            VALUES (%s, NULL, 'seam_change', 'pending', NULL, NULL, %s, %s, NULL, %s, %s, %s)
+            """,
+            (approval_id, json.dumps(payload_obj), _now(), org_id, persona, assigned_to),
+        )
+    conn.commit()
+    return approval_id
+
+
+def find_seam_change_approvals(conn, org_id: str, *, dossier_id: Optional[str] = None) -> List[dict]:
+    """See `db_sqlite.find_seam_change_approvals` (unit D8, `tasks/09`)."""
+    with conn.cursor() as cur:
+        if dossier_id is not None:
+            cur.execute(
+                """
+                SELECT * FROM approvals
+                 WHERE tenant_id = %s AND type = 'seam_change' AND patch_data LIKE %s
+                 ORDER BY created_at DESC
+                """,
+                (org_id, f'%"dossier_id": "{dossier_id}"%'),
+            )
+        else:
+            cur.execute(
+                "SELECT * FROM approvals WHERE tenant_id = %s AND type = 'seam_change' ORDER BY created_at DESC",
+                (org_id,),
+            )
+        rows = cur.fetchall()
+    return [dict(r) for r in rows]
+
+
+def create_drift_check_approval(
+    conn,
+    org_id: str,
+    *,
+    dossier_id: str,
+    arc42_section: str,
+    predicted: List[dict],
+    actual: List[dict],
+    persona: Optional[str] = None,
+    assigned_to: Optional[str] = None,
+) -> str:
+    """See `db_sqlite.create_drift_check_approval` (unit D8, ADR 0094 §6)."""
+    approval_id = str(uuid.uuid4())
+    payload_obj = {
+        "dossier_id": dossier_id,
+        "arc42_section": arc42_section,
+        "predicted": predicted,
+        "actual": actual,
+        "classification": None,
+    }
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO approvals (id, run_id, type, status, pr_url, reason, patch_data, created_at, resolved_at, tenant_id, persona, assigned_to)
+            VALUES (%s, NULL, 'drift_check', 'pending', NULL, NULL, %s, %s, NULL, %s, %s, %s)
+            """,
+            (approval_id, json.dumps(payload_obj), _now(), org_id, persona, assigned_to),
+        )
+    conn.commit()
+    return approval_id
+
+
+def find_drift_checks(conn, org_id: str, *, dossier_id: Optional[str] = None) -> List[dict]:
+    """See `db_sqlite.find_drift_checks` (unit D8)."""
+    with conn.cursor() as cur:
+        if dossier_id is not None:
+            cur.execute(
+                "SELECT * FROM approvals WHERE tenant_id = %s AND type = 'drift_check' AND patch_data LIKE %s ORDER BY created_at DESC",
+                (org_id, f'%"dossier_id": "{dossier_id}"%'),
+            )
+        else:
+            cur.execute(
+                "SELECT * FROM approvals WHERE tenant_id = %s AND type = 'drift_check' ORDER BY created_at DESC",
+                (org_id,),
+            )
+        rows = cur.fetchall()
+    return [dict(r) for r in rows]
+
+
 def set_ratification_snapshot(conn, approval_id: str, *, text: str, version: int) -> None:
     """See `db_sqlite.set_ratification_snapshot` (unit D3, VD3)."""
     with conn.cursor() as cur:
@@ -1250,16 +1411,17 @@ def record_repo_connection_reindexed(conn, org_id: str, connection_id: str) -> b
 DOSSIER_SECTIONS = ("01", "03", "12", "11", "10")
 
 
-def create_dossier(conn, dossier_id: str, org_id: str, repo_connection_id: str, pr_url: Optional[str]) -> None:
+def create_dossier(conn, dossier_id: str, org_id: str, product_id: str, pr_url: Optional[str]) -> None:
+    """Product-scoped since unit D8 (ADR 0094 §2) — see `db_sqlite.create_dossier`."""
     sections = {section: "unstarted" for section in DOSSIER_SECTIONS}
     with conn.cursor() as cur:
         cur.execute(
             """
             INSERT INTO dossiers
-                (id, tenant_id, repo_connection_id, pr_url, status, primary_run_id, sections_json, claims_json, opened_at, closed_at)
+                (id, tenant_id, product_id, pr_url, status, primary_run_id, sections_json, claims_json, opened_at, closed_at)
             VALUES (%s, %s, %s, %s, 'open', NULL, %s, '{}', %s, NULL)
             """,
-            (dossier_id, org_id, repo_connection_id, pr_url, json.dumps(sections), _now()),
+            (dossier_id, org_id, product_id, pr_url, json.dumps(sections), _now()),
         )
     conn.commit()
 
@@ -1278,6 +1440,22 @@ def get_dossier_by_run_id(conn, org_id: str, run_id: str) -> Optional[dict]:
         )
         row = cur.fetchone()
     return dict(row) if row else None
+
+
+def list_dossiers_for_product(
+    conn, org_id: str, product_id: str, *, status: Optional[str] = None
+) -> List[dict]:
+    """See `db_sqlite.list_dossiers_for_product` (unit D8, `tasks/09`)."""
+    sql = "SELECT * FROM dossiers WHERE tenant_id = %s AND product_id = %s"
+    params: list = [org_id, product_id]
+    if status is not None:
+        sql += " AND status = %s"
+        params.append(status)
+    sql += " ORDER BY opened_at DESC"
+    with conn.cursor() as cur:
+        cur.execute(sql, params)
+        rows = cur.fetchall()
+    return [dict(r) for r in rows]
 
 
 def set_dossier_primary_run_id(conn, org_id: str, dossier_id: str, run_id: str) -> bool:
@@ -1309,14 +1487,15 @@ def upsert_baseline_section(
     org_id: str,
     *,
     id: str,
-    repo_connection_id: str,
+    product_id: str,
     arc42_section: str,
     text: str,
     produced_by: Optional[str] = None,
     input_digest: Optional[str] = None,
     status: Optional[str] = None,
 ) -> dict:
-    """See `db_sqlite.upsert_baseline_section` — same contract, ADR 0047 §2 + ADR 0048 §2."""
+    """See `db_sqlite.upsert_baseline_section` — same contract, ADR 0047 §2 + ADR 0048 §2.
+    Product-scoped since unit D8 (ADR 0092 §1)."""
     from agent_monitoring.baseline_sections import section_content_hash
 
     if status is not None and status != "observed":
@@ -1328,8 +1507,8 @@ def upsert_baseline_section(
     content_hash = section_content_hash(text)
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT * FROM baseline_sections WHERE repo_connection_id = %s AND arc42_section = %s AND tenant_id = %s",
-            (repo_connection_id, arc42_section, org_id),
+            "SELECT * FROM baseline_sections WHERE product_id = %s AND arc42_section = %s AND tenant_id = %s",
+            (product_id, arc42_section, org_id),
         )
         existing = cur.fetchone()
 
@@ -1346,12 +1525,12 @@ def upsert_baseline_section(
             cur.execute(
                 """
                 INSERT INTO baseline_sections
-                    (id, tenant_id, repo_connection_id, arc42_section, version, content_hash,
+                    (id, tenant_id, product_id, arc42_section, version, content_hash,
                      text, status, ratified_against_version, ratified_by, ratified_at,
                      produced_by, input_digest, created_at, updated_at)
                 VALUES (%s, %s, %s, %s, 1, %s, %s, 'observed', NULL, NULL, NULL, %s, %s, %s, %s)
                 """,
-                (id, org_id, repo_connection_id, arc42_section, content_hash, text, produced_by, input_digest, now, now),
+                (id, org_id, product_id, arc42_section, content_hash, text, produced_by, input_digest, now, now),
             )
         elif existing["content_hash"] != content_hash:
             cur.execute(
@@ -1373,31 +1552,31 @@ def upsert_baseline_section(
             return dict(existing)
 
         cur.execute(
-            "SELECT * FROM baseline_sections WHERE repo_connection_id = %s AND arc42_section = %s AND tenant_id = %s",
-            (repo_connection_id, arc42_section, org_id),
+            "SELECT * FROM baseline_sections WHERE product_id = %s AND arc42_section = %s AND tenant_id = %s",
+            (product_id, arc42_section, org_id),
         )
         row = cur.fetchone()
     conn.commit()
     return dict(row)
 
 
-def get_baseline_sections(conn, org_id: str, repo_connection_id: str) -> List[dict]:
+def get_baseline_sections(conn, org_id: str, product_id: str) -> List[dict]:
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT * FROM baseline_sections WHERE repo_connection_id = %s AND tenant_id = %s ORDER BY arc42_section",
-            (repo_connection_id, org_id),
+            "SELECT * FROM baseline_sections WHERE product_id = %s AND tenant_id = %s ORDER BY arc42_section",
+            (product_id, org_id),
         )
         rows = cur.fetchall()
     return [dict(r) for r in rows]
 
 
 def get_baseline_section(
-    conn, org_id: str, repo_connection_id: str, arc42_section: str
+    conn, org_id: str, product_id: str, arc42_section: str
 ) -> Optional[dict]:
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT * FROM baseline_sections WHERE repo_connection_id = %s AND arc42_section = %s AND tenant_id = %s",
-            (repo_connection_id, arc42_section, org_id),
+            "SELECT * FROM baseline_sections WHERE product_id = %s AND arc42_section = %s AND tenant_id = %s",
+            (product_id, arc42_section, org_id),
         )
         row = cur.fetchone()
     return dict(row) if row else None
@@ -1819,81 +1998,362 @@ def get_doc_mirror_file(conn, org_id: str, repo_connection_id: str, file_path: s
     return dict(row) if row else None
 
 
-# --- Section correspondence edges (unit D2, spec phase-d/11) -----------------
-# Mirror of `db_sqlite` — same contract, ADR 0007.
+# --- Product roster: blocks, seams, seam consumers, block realizations -------
+# (unit D8, ADR 0093 §1/§2/§4, spec phase-d/17 tasks/03). Mirror of `db_sqlite` —
+# same contract, ADR 0007.
 
-_CORRESPONDENCE_SOURCES = ("structural", "llm")
+_SEAM_EVIDENCE_VALUES = ("derived", "declared", "unknown")
+UNKNOWN_CONSUMERS_MESSAGE = "unknown consumers — human check"
 
 
-def replace_section_correspondence_edges(
-    conn,
-    org_id: str,
-    *,
-    repo_connection_id: str,
-    arc42_section: str,
-    edges: List[tuple],
-) -> None:
-    """See `db_sqlite.replace_section_correspondence_edges` — replace-all for one
-    `(tenant, repo_connection, section)`, one transaction."""
-    now = _now()
-    seen: set = set()
-    rows = []
-    for artifact_path, source in edges:
-        if not artifact_path or source not in _CORRESPONDENCE_SOURCES:
-            continue
-        key = (artifact_path, source)
-        if key in seen:
-            continue
-        seen.add(key)
-        rows.append((str(uuid.uuid4()), org_id, repo_connection_id, arc42_section, artifact_path, source, now, now))
+def list_product_blocks(conn, org_id: str, product_id: str) -> List[dict]:
     with conn.cursor() as cur:
         cur.execute(
-            "DELETE FROM section_correspondence_edges WHERE tenant_id = %s AND repo_connection_id = %s AND arc42_section = %s",
-            (org_id, repo_connection_id, arc42_section),
-        )
-        if rows:
-            cur.executemany(
-                """
-                INSERT INTO section_correspondence_edges
-                    (id, tenant_id, repo_connection_id, arc42_section, artifact_path, source, created_at, updated_at)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
-                """,
-                rows,
-            )
-    conn.commit()
-
-
-def get_section_artifacts(
-    conn, org_id: str, repo_connection_id: str, arc42_section: str
-) -> List[dict]:
-    """See `db_sqlite.get_section_artifacts`."""
-    with conn.cursor() as cur:
-        cur.execute(
-            """
-            SELECT artifact_path, source FROM section_correspondence_edges
-             WHERE tenant_id = %s AND repo_connection_id = %s AND arc42_section = %s
-             ORDER BY source, artifact_path
-            """,
-            (org_id, repo_connection_id, arc42_section),
+            "SELECT * FROM product_blocks WHERE tenant_id = %s AND product_id = %s ORDER BY block_key",
+            (org_id, product_id),
         )
         rows = cur.fetchall()
     return [dict(r) for r in rows]
 
 
-def get_artifact_sections(
-    conn, org_id: str, repo_connection_id: str, artifact_path: str
-) -> List[dict]:
-    """See `db_sqlite.get_artifact_sections` — the reverse (doc → code) query."""
+def get_product_block(conn, org_id: str, product_id: str, block_key: str) -> Optional[dict]:
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM product_blocks WHERE tenant_id = %s AND product_id = %s AND block_key = %s",
+            (org_id, product_id, block_key),
+        )
+        row = cur.fetchone()
+    return dict(row) if row else None
+
+
+def upsert_product_block(
+    conn,
+    org_id: str,
+    product_id: str,
+    *,
+    block_key: str,
+    name: str,
+    purpose: str,
+    kind: str,
+    owner_persona: Optional[str] = None,
+    describing_section: str = "05",
+) -> dict:
+    """See `db_sqlite.upsert_product_block` — plain CRUD, conflict resolution is the
+    caller's (`tasks/04`)."""
+    now = _now()
+    existing = get_product_block(conn, org_id, product_id, block_key)
+    with conn.cursor() as cur:
+        if existing is None:
+            cur.execute(
+                """
+                INSERT INTO product_blocks
+                    (id, tenant_id, product_id, block_key, name, purpose, kind,
+                     owner_persona, describing_section, created_at, updated_at)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                """,
+                (str(uuid.uuid4()), org_id, product_id, block_key, name, purpose, kind,
+                 owner_persona, describing_section, now, now),
+            )
+        else:
+            cur.execute(
+                """
+                UPDATE product_blocks
+                   SET name = %s, purpose = %s, kind = %s, owner_persona = %s,
+                       describing_section = %s, updated_at = %s
+                 WHERE id = %s
+                """,
+                (name, purpose, kind, owner_persona, describing_section, now, existing["id"]),
+            )
+    conn.commit()
+    return get_product_block(conn, org_id, product_id, block_key)
+
+
+def delete_product_block(conn, org_id: str, product_id: str, block_key: str) -> bool:
+    with conn.cursor() as cur:
+        cur.execute(
+            "DELETE FROM product_blocks WHERE tenant_id = %s AND product_id = %s AND block_key = %s",
+            (org_id, product_id, block_key),
+        )
+        deleted = cur.rowcount > 0
+    conn.commit()
+    return deleted
+
+
+def list_product_seams(conn, org_id: str, product_id: str) -> List[dict]:
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM product_seams WHERE tenant_id = %s AND product_id = %s ORDER BY seam_key",
+            (org_id, product_id),
+        )
+        rows = cur.fetchall()
+    return [dict(r) for r in rows]
+
+
+def get_product_seam(conn, org_id: str, product_id: str, seam_key: str) -> Optional[dict]:
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM product_seams WHERE tenant_id = %s AND product_id = %s AND seam_key = %s",
+            (org_id, product_id, seam_key),
+        )
+        row = cur.fetchone()
+    return dict(row) if row else None
+
+
+def upsert_product_seam(
+    conn,
+    org_id: str,
+    product_id: str,
+    *,
+    seam_key: str,
+    provider_block_key: str,
+    contract_kind: str,
+    identifier: str,
+    owner_persona: Optional[str] = None,
+    stability: Optional[str] = None,
+    relationship: Optional[str] = None,
+    describing_section: str = "05",
+) -> dict:
+    """See `db_sqlite.upsert_product_seam` — `provider_block_key` is required (ADR
+    0093 §1)."""
+    if not provider_block_key:
+        raise ValueError("product_seams.provider_block_key is required — a seam has exactly one provider")
+    now = _now()
+    existing = get_product_seam(conn, org_id, product_id, seam_key)
+    with conn.cursor() as cur:
+        if existing is None:
+            cur.execute(
+                """
+                INSERT INTO product_seams
+                    (id, tenant_id, product_id, seam_key, provider_block_key, contract_kind,
+                     identifier, owner_persona, stability, relationship, describing_section,
+                     created_at, updated_at)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                """,
+                (str(uuid.uuid4()), org_id, product_id, seam_key, provider_block_key, contract_kind,
+                 identifier, owner_persona, stability, relationship, describing_section, now, now),
+            )
+        else:
+            cur.execute(
+                """
+                UPDATE product_seams
+                   SET provider_block_key = %s, contract_kind = %s, identifier = %s,
+                       owner_persona = %s, stability = %s, relationship = %s,
+                       describing_section = %s, updated_at = %s
+                 WHERE id = %s
+                """,
+                (provider_block_key, contract_kind, identifier, owner_persona, stability,
+                 relationship, describing_section, now, existing["id"]),
+            )
+    conn.commit()
+    return get_product_seam(conn, org_id, product_id, seam_key)
+
+
+def delete_product_seam(conn, org_id: str, product_id: str, seam_key: str) -> bool:
+    with conn.cursor() as cur:
+        cur.execute(
+            "DELETE FROM product_seams WHERE tenant_id = %s AND product_id = %s AND seam_key = %s",
+            (org_id, product_id, seam_key),
+        )
+        deleted = cur.rowcount > 0
+    conn.commit()
+    return deleted
+
+
+def list_seam_consumers(conn, org_id: str, product_id: str, seam_key: str) -> List[dict]:
     with conn.cursor() as cur:
         cur.execute(
             """
-            SELECT arc42_section, source FROM section_correspondence_edges
-             WHERE tenant_id = %s AND repo_connection_id = %s AND artifact_path = %s
-             ORDER BY arc42_section, source
+            SELECT * FROM seam_consumers
+             WHERE tenant_id = %s AND product_id = %s AND seam_key = %s
+             ORDER BY consumer_block_key
             """,
-            (org_id, repo_connection_id, artifact_path),
+            (org_id, product_id, seam_key),
         )
         rows = cur.fetchall()
+    return [dict(r) for r in rows]
+
+
+def upsert_seam_consumer(
+    conn,
+    org_id: str,
+    product_id: str,
+    *,
+    seam_key: str,
+    consumer_block_key: str,
+    evidence: str,
+) -> dict:
+    """See `db_sqlite.upsert_seam_consumer` — `evidence` must be `derived`, `declared`,
+    or `unknown` (ADR 0093 §5)."""
+    if evidence not in _SEAM_EVIDENCE_VALUES:
+        raise ValueError(f"seam_consumers.evidence must be one of {_SEAM_EVIDENCE_VALUES}, got {evidence!r}")
+    now = _now()
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT * FROM seam_consumers
+             WHERE tenant_id = %s AND product_id = %s AND seam_key = %s AND consumer_block_key = %s
+            """,
+            (org_id, product_id, seam_key, consumer_block_key),
+        )
+        existing = cur.fetchone()
+        if existing is None:
+            cur.execute(
+                """
+                INSERT INTO seam_consumers
+                    (id, tenant_id, product_id, seam_key, consumer_block_key, evidence,
+                     created_at, updated_at)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                """,
+                (str(uuid.uuid4()), org_id, product_id, seam_key, consumer_block_key, evidence, now, now),
+            )
+        else:
+            cur.execute(
+                "UPDATE seam_consumers SET evidence = %s, updated_at = %s WHERE id = %s",
+                (evidence, now, existing["id"]),
+            )
+        cur.execute(
+            """
+            SELECT * FROM seam_consumers
+             WHERE tenant_id = %s AND product_id = %s AND seam_key = %s AND consumer_block_key = %s
+            """,
+            (org_id, product_id, seam_key, consumer_block_key),
+        )
+        row = cur.fetchone()
+    conn.commit()
+    return dict(row)
+
+
+def delete_seam_consumer(conn, org_id: str, product_id: str, seam_key: str, consumer_block_key: str) -> bool:
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            DELETE FROM seam_consumers
+             WHERE tenant_id = %s AND product_id = %s AND seam_key = %s AND consumer_block_key = %s
+            """,
+            (org_id, product_id, seam_key, consumer_block_key),
+        )
+        deleted = cur.rowcount > 0
+    conn.commit()
+    return deleted
+
+
+def list_seams_with_consumers(conn, org_id: str, product_id: str) -> List[dict]:
+    """See `db_sqlite.list_seams_with_consumers` — the unknown-consumer rule (ADR
+    0093 §5) implemented once, here."""
+    out = []
+    for seam in list_product_seams(conn, org_id, product_id):
+        consumers = list_seam_consumers(conn, org_id, product_id, seam["seam_key"])
+        is_unknown = any(c["evidence"] == "unknown" for c in consumers)
+        out.append({
+            **seam,
+            "consumers": consumers,
+            "consumers_state": "unknown" if is_unknown else "known",
+            "consumers_message": UNKNOWN_CONSUMERS_MESSAGE if is_unknown else None,
+        })
+    return out
+
+
+def list_block_realizations(
+    conn,
+    org_id: str,
+    product_id: str,
+    *,
+    block_keys: Optional[List[str]] = None,
+) -> List[dict]:
+    with conn.cursor() as cur:
+        if block_keys is not None:
+            if not block_keys:
+                return []
+            placeholders = ",".join(["%s"] * len(block_keys))
+            cur.execute(
+                f"""
+                SELECT * FROM block_realizations
+                 WHERE tenant_id = %s AND product_id = %s AND block_key IN ({placeholders})
+                 ORDER BY block_key, path
+                """,
+                (org_id, product_id, *block_keys),
+            )
+        else:
+            cur.execute(
+                "SELECT * FROM block_realizations WHERE tenant_id = %s AND product_id = %s ORDER BY block_key, path",
+                (org_id, product_id),
+            )
+        rows = cur.fetchall()
+    return [dict(r) for r in rows]
+
+
+def upsert_block_realization(
+    conn,
+    org_id: str,
+    product_id: str,
+    *,
+    repo_connection_id: str,
+    block_key: str,
+    path: str,
+    source: str,
+) -> dict:
+    """See `db_sqlite.upsert_block_realization` — replaces migration 0024's dropped
+    per-connection edge table, at product scope (ADR 0093 §4)."""
+    now = _now()
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT * FROM block_realizations
+             WHERE tenant_id = %s AND product_id = %s AND repo_connection_id = %s
+               AND block_key = %s AND path = %s
+            """,
+            (org_id, product_id, repo_connection_id, block_key, path),
+        )
+        existing = cur.fetchone()
+        if existing is None:
+            cur.execute(
+                """
+                INSERT INTO block_realizations
+                    (id, tenant_id, product_id, repo_connection_id, block_key, path, source,
+                     created_at, updated_at)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                """,
+                (str(uuid.uuid4()), org_id, product_id, repo_connection_id, block_key, path, source, now, now),
+            )
+        else:
+            cur.execute(
+                "UPDATE block_realizations SET source = %s, updated_at = %s WHERE id = %s",
+                (source, now, existing["id"]),
+            )
+        cur.execute(
+            """
+            SELECT * FROM block_realizations
+             WHERE tenant_id = %s AND product_id = %s AND repo_connection_id = %s
+               AND block_key = %s AND path = %s
+            """,
+            (org_id, product_id, repo_connection_id, block_key, path),
+        )
+        row = cur.fetchone()
+    conn.commit()
+    return dict(row)
+
+
+def delete_block_realization(
+    conn,
+    org_id: str,
+    product_id: str,
+    *,
+    repo_connection_id: str,
+    block_key: str,
+    path: str,
+) -> bool:
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            DELETE FROM block_realizations
+             WHERE tenant_id = %s AND product_id = %s AND repo_connection_id = %s
+               AND block_key = %s AND path = %s
+            """,
+            (org_id, product_id, repo_connection_id, block_key, path),
+        )
+        deleted = cur.rowcount > 0
+    conn.commit()
+    return deleted
     return [dict(r) for r in rows]
 
 
@@ -2661,6 +3121,123 @@ def count_recent_connector_escalations(conn, since_iso: str) -> int:
         )
         row = cur.fetchone()
     return int(row["c"]) if row else 0
+
+
+# --- Dossier touches & hand-offs (unit D8, ADR 0094 §2/§3) ------------------
+
+_DOSSIER_TOUCH_TARGET_TYPES = ("block", "seam", "section")
+_DOSSIER_TOUCH_KINDS = ("predicted", "actual")
+
+
+def add_dossier_touches(
+    conn,
+    org_id: str,
+    dossier_id: str,
+    *,
+    kind: str,
+    touches: List[dict],
+    source: Optional[str] = None,
+) -> int:
+    """Idempotent insert of `dossier_touches` rows — see `db_sqlite.add_dossier_touches`.
+    `predicted` and `actual` are separate rows; neither overwrites the other (ADR 0094 §5)."""
+    if kind not in _DOSSIER_TOUCH_KINDS:
+        raise ValueError(f"dossier_touches.kind must be one of {_DOSSIER_TOUCH_KINDS}, got {kind!r}")
+    inserted = 0
+    now = _now()
+    with conn.cursor() as cur:
+        for touch in touches:
+            target_type = touch["target_type"]
+            target_key = touch["target_key"]
+            if target_type not in _DOSSIER_TOUCH_TARGET_TYPES:
+                raise ValueError(
+                    f"dossier_touches.target_type must be one of {_DOSSIER_TOUCH_TARGET_TYPES}, got {target_type!r}"
+                )
+            cur.execute(
+                """
+                INSERT INTO dossier_touches
+                    (id, tenant_id, dossier_id, target_type, target_key, kind, source, created_at)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                ON CONFLICT (dossier_id, target_type, target_key, kind) DO NOTHING
+                """,
+                (str(uuid.uuid4()), org_id, dossier_id, target_type, target_key, kind, source, now),
+            )
+            inserted += cur.rowcount
+    conn.commit()
+    return inserted
+
+
+def list_dossier_touches(
+    conn, org_id: str, dossier_id: str, *, kind: Optional[str] = None
+) -> List[dict]:
+    sql = "SELECT * FROM dossier_touches WHERE tenant_id = %s AND dossier_id = %s"
+    params: list = [org_id, dossier_id]
+    if kind is not None:
+        sql += " AND kind = %s"
+        params.append(kind)
+    sql += " ORDER BY target_type, target_key, kind"
+    with conn.cursor() as cur:
+        cur.execute(sql, params)
+        rows = cur.fetchall()
+    return [dict(r) for r in rows]
+
+
+def put_dossier_handoff(
+    conn,
+    org_id: str,
+    dossier_id: str,
+    *,
+    repo_connection_id: str,
+    document: dict,
+    section_05_version: int,
+) -> dict:
+    """Store one per-repo hand-off document; **refuses to overwrite** an existing row
+    (ADR 0094 §3) — see `db_sqlite.put_dossier_handoff`."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT id FROM dossier_handoffs WHERE dossier_id = %s AND repo_connection_id = %s AND tenant_id = %s",
+            (dossier_id, repo_connection_id, org_id),
+        )
+        if cur.fetchone() is not None:
+            raise ValueError(
+                f"dossier hand-off for dossier {dossier_id!r} / connection {repo_connection_id!r} "
+                "already exists — a hand-off is cut once and never overwritten (ADR 0094 §3)"
+            )
+        cur.execute(
+            """
+            INSERT INTO dossier_handoffs
+                (id, tenant_id, dossier_id, repo_connection_id, document_json, section_05_version, created_at)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
+            """,
+            (str(uuid.uuid4()), org_id, dossier_id, repo_connection_id, json.dumps(document), section_05_version, _now()),
+        )
+    conn.commit()
+    return get_dossier_handoff(conn, org_id, dossier_id, repo_connection_id)
+
+
+def _coerce_handoff(row: dict) -> dict:
+    d = dict(row)
+    d["document"] = json.loads(d["document_json"])
+    return d
+
+
+def get_dossier_handoff(conn, org_id: str, dossier_id: str, repo_connection_id: str) -> Optional[dict]:
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM dossier_handoffs WHERE dossier_id = %s AND repo_connection_id = %s AND tenant_id = %s",
+            (dossier_id, repo_connection_id, org_id),
+        )
+        row = cur.fetchone()
+    return _coerce_handoff(row) if row else None
+
+
+def list_dossier_handoffs(conn, org_id: str, dossier_id: str) -> List[dict]:
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM dossier_handoffs WHERE dossier_id = %s AND tenant_id = %s ORDER BY repo_connection_id",
+            (dossier_id, org_id),
+        )
+        rows = cur.fetchall()
+    return [_coerce_handoff(r) for r in rows]
 
 
 # --- Org agent settings (Phase D spec 02, D2/D3) ----------------------------

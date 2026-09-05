@@ -117,9 +117,12 @@ direction if answered differently, not a general risk list.
    constitution** is only this tree (build, test, what this service owns). WikiSkill = that product
    file set. Still no update mechanism. [future-activities.md](future-activities.md) B2.
    **Onboarding 2026-09-04:** the gap is also *what we leave when a repo connects*. Today we still
-   inject a mixed `product-rules.md` into a throwaway clone. Wanted: a short repo file in their git
-   plus one hosted how-to and one hosted brain. [future-activities.md](future-activities.md) D.
-   Not Mode A.
+   inject a mixed `product-rules.md` into a throwaway clone. Wanted: a short repo file plus one hosted
+   how-to and one hosted brain. [future-activities.md](future-activities.md) D. Not Mode A.
+   **Corrected 2026-09-05:** the repo file is **not** written into their git — it is hosted per repo
+   connection and materialized into the working tree per run, which makes the *injection* mechanism
+   right and only its contents wrong. Git is source of truth for **code only**
+   ([knowledge-placement.md](knowledge-placement.md) § *Hosted desk*, reversed the same day).
 
 ### From the 2026-08-12 session (docs graph, connectors, native rewrite)
 

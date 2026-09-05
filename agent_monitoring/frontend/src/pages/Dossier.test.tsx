@@ -51,7 +51,7 @@ function baseDossier(overrides: Partial<Dossier> = {}): Dossier {
   return {
     id: "d1",
     tenant_id: "org-1",
-    repo_connection_id: "repo-1",
+    product_id: "prod-1",
     pr_url: null,
     status: "open",
     primary_run_id: null,

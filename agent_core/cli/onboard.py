@@ -439,6 +439,41 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_import_product(args: argparse.Namespace) -> int:
+    """agent-cli import-product — the ordered, conflict-stopping first import that
+    populates the product roster from the `repositories` ontology answer (unit D8, ADR
+    0095 §2, spec phase-d/17 `tasks/04`). Sequences the existing `RepoOnboarder.run`
+    unchanged, once per repository; a conflict halts and prints options for a human,
+    resumable with `--resolutions` on a later invocation. Hosted-worker (DB-direct) use
+    only — the customer-runtime / HTTP+PAT path is `POST /api/products/{id}/import`."""
+    from agent_core.agents.product_import import run_product_import
+    from agent_core.ontology import CURRENT_ONTOLOGY_VERSION
+
+    org_id = args.org_id
+    order = [u.strip() for u in args.order.split(",") if u.strip()] if args.order else None
+    resolutions = json.loads(args.resolutions) if args.resolutions else None
+
+    conn = monitoring_db.get_connection()
+    try:
+        org = monitoring_db.get_org(conn, org_id)
+        product = monitoring_db.get_or_create_org_product_profile(
+            conn, org_id, name=(org or {}).get("name") or "Product",
+            ontology_version=CURRENT_ONTOLOGY_VERSION,
+        )
+        try:
+            result = run_product_import(
+                conn, org_id, product["id"], order=order, resolutions=resolutions,
+            )
+        except LookupError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+    finally:
+        conn.close()
+
+    print(json.dumps(result, indent=2, default=str))
+    return 1 if result.get("conflicts") else 0
+
+
 def _flush_profile_answer_spool(api_url: str, pat: str) -> Tuple[int, int, str]:
     """POST every spooled profile answer oldest-first (unit D6, sibling of
     `_flush_baseline_spool`). Stop at the first failure, keeping that record and all
@@ -511,7 +546,7 @@ def _resolve_org_product_profile_id(
             from agent_core.hosted_client import ensure_org_product_profile
 
             return ensure_org_product_profile(api_url=api_url, pat=pat, org_id=org_id)["id"]
-        from agent_core.ontology import load_ontology
+        from agent_core.ontology import CURRENT_ONTOLOGY_VERSION
 
         conn = monitoring_db.get_connection()
         try:
@@ -520,7 +555,7 @@ def _resolve_org_product_profile_id(
                 conn,
                 org_id,
                 name=(org or {}).get("name") or "Product",
-                ontology_version=load_ontology().version,
+                ontology_version=CURRENT_ONTOLOGY_VERSION,
             )
             return profile["id"]
         finally:
@@ -546,17 +581,21 @@ def run_and_report_onboarding_interview(
     import time
 
     from agent_core.onboarding_interview import OnboardingInterview, detect_answers
-    from agent_core.ontology import load_ontology
+    from agent_core.ontology import CURRENT_ONTOLOGY_VERSION, load_ontology
 
     config = load_config(clone_dir, agent="onboarding_interview")
     if not config_has_credentials(config):
         return {"skipped": True, "reason": "no LLM credentials configured"}
     llm_client = build_llm_client(config)
 
-    ontology = load_ontology()
     api_url = os.environ.get("AGENT_PLATFORM_API_URL")
     pat = os.environ.get("AGENT_PLATFORM_PAT")
 
+    # The interview asks whatever this *profile* is actually pinned to — never forced
+    # to the current authored version (unit D8, ADR 0095 §4: "no backfill, no forced
+    # re-interview"). Falls back to CURRENT_ONTOLOGY_VERSION only when the profile's own
+    # version can't be read (a fresh profile, or a resolution failure).
+    ontology_version = CURRENT_ONTOLOGY_VERSION
     existing_answers: dict = {}
     if api_url and pat:
         try:
@@ -566,8 +605,19 @@ def run_and_report_onboarding_interview(
                 api_url=api_url, pat=pat, org_id=org_id, product_profile_id=product_profile_id
             )
             existing_answers = {a["field_key"]: a.get("value_json") for a in profile_data.get("answers", [])}
+            ontology_version = profile_data.get("profile", {}).get("ontology_version", ontology_version)
         except Exception:  # noqa: BLE001 - resumability best-effort, never blocks a fresh run
             existing_answers = {}
+    else:
+        conn = monitoring_db.get_connection()
+        try:
+            profile = monitoring_db.get_product_profile(conn, org_id, product_profile_id)
+            if profile:
+                ontology_version = profile["ontology_version"]
+        finally:
+            conn.close()
+
+    ontology = load_ontology(ontology_version)
 
     detected = detect_answers(clone_dir, codebase_map)
 

@@ -65,7 +65,7 @@ def override_identity_bearer(app, org_id: str = SEED_ORG_ID, user_id: str = SEED
     """Bearer/PAT identity — the runtime (`agent-cli report-baseline` and friends)
     reporting a real derivation, not a human authoring text through the web app (unit
     D5, ADR 0076 §1 changed cookie-authenticated `/api/baseline/sections` semantics: it
-    now ignores client-supplied `produced_by`/`input_digest`/`correspondence`). Tests
+    now ignores client-supplied `produced_by`/`input_digest`). Tests
     that rely on those fields being honored must run as this identity, not the default
     cookie one — `_check_csrf` is a no-op for a non-cookie `auth_source` so no CSRF
     header is needed either."""
