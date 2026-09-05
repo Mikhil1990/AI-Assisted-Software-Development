@@ -987,7 +987,10 @@ def get_user_by_oidc_subject(conn: sqlite3.Connection, oidc_subject: str) -> Opt
 
 
 def get_user_by_email(conn: sqlite3.Connection, email: str) -> Optional[dict]:
-    row = conn.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
+    """Case-insensitive on both sides (VD11) — existing rows predate normalized writes
+    (VD12: no backfill), so the query, not the caller, is what makes email matching
+    lowercase-invariant everywhere it gates account linking or invite lookup."""
+    row = conn.execute("SELECT * FROM users WHERE LOWER(email) = LOWER(?)", (email,)).fetchone()
     return dict(row) if row else None
 
 
@@ -1104,6 +1107,42 @@ def list_orgs_for_user(conn: sqlite3.Connection, user_id: str) -> List[dict]:
         (user_id,),
     ).fetchall()
     return [dict(row) for row in rows]
+
+
+# --- Founder links (unit P8, ADR 0091, spec phase-b/36 tasks/02) ------------
+
+def create_founder_link(
+    conn: sqlite3.Connection,
+    token: str,
+    email: str,
+    minted_by: str,
+    minted_at: str,
+    expires_at: str,
+) -> None:
+    conn.execute(
+        "INSERT INTO founder_links (token, email, minted_by, minted_at, expires_at) "
+        "VALUES (?, ?, ?, ?, ?)",
+        (token, email, minted_by, minted_at, expires_at),
+    )
+    conn.commit()
+
+
+def get_founder_link(conn: sqlite3.Connection, token: str) -> Optional[dict]:
+    row = conn.execute("SELECT * FROM founder_links WHERE token = ?", (token,)).fetchone()
+    return dict(row) if row else None
+
+
+def consume_founder_link(conn: sqlite3.Connection, token: str, user_id: str, consumed_at: str) -> bool:
+    """Marks the token consumed iff it hasn't been already — the `WHERE consumed_at IS
+    NULL` is what makes a second consume attempt a no-op rather than a race (VD3).
+    Returns `False` if the token was already consumed (or does not exist)."""
+    cur = conn.execute(
+        "UPDATE founder_links SET consumed_at = ?, consumed_by_user_id = ? "
+        "WHERE token = ? AND consumed_at IS NULL",
+        (consumed_at, user_id, token),
+    )
+    conn.commit()
+    return cur.rowcount > 0
 
 
 # --- Repo connections -------------------------------------------------------

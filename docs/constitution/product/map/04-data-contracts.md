@@ -848,7 +848,11 @@ is the only caller that passes it.
 
 **Identity tables** (revision `0002`, Phase D spec 01 — accounts, orgs & repo connections):
 
-- **`users`** — `id` PK · `email` (unique) · `display_name` · `oidc_subject` (unique) · `created_at`
+- **`users`** — `id` PK · `email` (unique) · `display_name` · `oidc_subject` (unique) · `created_at`.
+  `email` is stored as received from the identity provider, not lowercased at write (VD12: no
+  backfill) — `db.get_user_by_email` matches case-insensitively (`LOWER(email) = LOWER(?)`, unit P8
+  `tasks/03`, VD11), so lookup, not storage, is what makes account linking and invite resolution
+  case-invariant
 - **`orgs`** — `id` PK · `name` · `created_at`. **`orgs.id` is the value written to
   `runs.tenant_id`/`jobs.tenant_id`/`approvals.tenant_id`** (D8) — no separate tenant table, no
   mapping table. Revision `0003` creates the default org with `id='local'`, matching the only
@@ -871,6 +875,14 @@ is the only caller that passes it.
   reports the new org's role), and each `orgs[]` entry carries `{id, name, role}` — the caller's role
   in that org. The `Me` / `OrgSummary` TS types gain `role`; the SPA hides admin-only controls when
   `me.role !== "admin"` (`Settings/`, `CommandPalette.tsx` — cosmetic, server-enforced).
+- **`founder_links`** — `token` PK (opaque, CSPRNG, `auth.py::new_founder_token`) · `email`
+  (lowercased at write, VD11) · `minted_by` (`users.id`) · `minted_at` · `expires_at`
+  (`minted_at` + 7 days) · `consumed_at` (nullable) · `consumed_by_user_id` (nullable, `users.id`).
+  Added by revision `0039` (unit P8, [ADR 0091](../../../decisions/0091-org-founding-is-founder-link-only-new-signins-wait.md),
+  spec phase-b/36 `tasks/02`) — the only path left to create an `orgs` row (`POST /api/orgs` is
+  still live pending `tasks/03`'s removal, per VD13 sequencing). `db.consume_founder_link`'s
+  `UPDATE ... WHERE consumed_at IS NULL` is the single-use guard — a second consume attempt is a
+  no-op, not a race. No index beyond the PK: mint/consume both look up by `token` alone.
 - **`platform_roles`** — `(user_id, role)` composite PK → `users` · `created_at`. Reserved per
   [ADR 0017](../../../decisions/0017-platform-admin-boundary-reserved-not-built.md): a table
   separate from `org_members`, written and read by nothing in v1 — do not delete as dead schema.

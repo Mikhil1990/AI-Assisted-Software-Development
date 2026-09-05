@@ -195,6 +195,6 @@ fan-in ranking is [map/02-module-graph.md](map/02-module-graph.md); the shared-f
 
 | ID | Question | Current assumption |
 |---|---|---|
-| P-01 | Does this Product Constitution also govern onboarded target repos, or only this repo? | **Only this repo.** Target repos get their own `constitution/product/product-rules.md` written by `agent-cli onboard-repo`. |
+| P-01 | Does this Product Constitution also govern onboarded target repos, or only this repo? | **Only this repo.** Today, onboarding may inject a starter `product-rules.md` into a throwaway clone (or keep it on the connection). Wanted: a short repo file in their git plus a hosted how-to they subscribe to — [future-activities.md](../../../vision/future-activities.md) D and F. Not built. |
 | P-02 | Is Fireworks or the Claude Agent SDK the default engine for new agent work? | Config decides; `config/config.example.json` still ships Fireworks defaults. |
 | P-03 | Should `guardrails.md` be merged into this file so `ProductRules` can slice it? | Kept separate for humans; the binding summary above is duplicated here deliberately so the parser always sees it. |

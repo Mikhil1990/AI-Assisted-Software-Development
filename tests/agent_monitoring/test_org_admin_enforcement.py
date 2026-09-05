@@ -77,6 +77,56 @@ def test_reads_and_approvals_not_admin_gated(tmp_path):
     assert client.post("/api/approvals/nonexistent/approve", headers=_h(member)).status_code == 404
 
 
+def test_create_org_route_is_retired_for_admin_and_member(tmp_path):
+    """phase-b/36 (unit P8) tasks/03, VD10 — the Review Notes' named regression:
+    the route itself must reject a direct call, not just have its button hidden.
+    Neither role gets a 200, admin included — there is no exception path."""
+    app, db_path = _app(tmp_path)
+    client = TestClient(app)
+    admin = _mint_pat(db_path, "org-y", "admin-u", role="admin")
+    member = _mint_pat(db_path, "org-y", "member-u", role="member")
+
+    admin_resp = client.post("/api/orgs", json={"name": "second-team"}, headers=_h(admin))
+    member_resp = client.post("/api/orgs", json={"name": "second-team"}, headers=_h(member))
+
+    assert admin_resp.status_code == 403
+    assert member_resp.status_code == 403
+
+
+def test_invite_triggers_one_email_send(tmp_path, monkeypatch):
+    """phase-b/36 (unit P8) tasks/03, VD8 — team-add gains an email notification on
+    success, reusing `email_client_from_env` the same way founder-invite mint does."""
+    from agent_monitoring.api import _app as app_module
+
+    class _RecordingEmailClient:
+        def __init__(self):
+            self.sent = []
+
+        def send(self, to, subject, body):
+            self.sent.append((to, subject, body))
+            return True
+
+    client_double = _RecordingEmailClient()
+    monkeypatch.setattr(app_module, "email_client_from_env", lambda: client_double)
+
+    app, db_path = _app(tmp_path)
+    client = TestClient(app)
+    admin = _mint_pat(db_path, "org-z", "admin-u", role="admin")
+
+    conn = db.get_connection(db_path)
+    try:
+        db.create_user(conn, "invitee-u", email="Invitee@Example.test", oidc_subject=None, display_name="i")
+    finally:
+        conn.close()
+
+    resp = client.post("/api/orgs/org-z/invites", json={"email": "invitee@example.test"}, headers=_h(admin))
+
+    assert resp.status_code == 200
+    assert len(client_double.sent) == 1
+    to, _subject, _body = client_double.sent[0]
+    assert to == "invitee@example.test"
+
+
 def test_set_member_role_promote_and_guards(tmp_path):
     app, db_path = _app(tmp_path)
     client = TestClient(app)

@@ -6,6 +6,13 @@
 **Unblocks:** [ADR 0012](../../../../decisions/0012-hosted-webhook-path-gets-a-dashboard-hitl-gate.md), [phase-2/04](../../phase-2/04-spec-approval-ui/spec-plan.md) Decision 1, [phase-b/10](../../phase-b/10-governance-and-rbac/spec-plan.md) trigger
 **Status:** `built` · 2026-08-23 · all three tasks complete (see [docs/status/phase-d-implementation-log.md](../../../../status/phase-d-implementation-log.md) for the four dated session entries and what each verified). The Settings screens (task 03 step 3) sit under a flat nav link, not the four-location shell — [phase-d/04](../04-workspace-shell-and-navigation/spec-plan.md) is what builds that shell and has not been scheduled yet.
 
+> **D3's "auto-create a personal org on first sign-in" is retired.** This page is left as a
+> retrospective record of what shipped here (review baseline — CLAUDE.md §2.4), not current
+> behavior. [phase-b/36](../../phase-b/36-founder-link-org-founding-and-waiting-members/spec-plan.md)
+> / [ADR 0091](../../../../decisions/0091-org-founding-is-founder-link-only-new-signins-wait.md)
+> replaced it: org founding is founder-link-only, and a sign-in with no link waits with
+> `org_id=None` until an admin adds the user to a team.
+
 ---
 
 ## ⚠️ Start here — how to run this spec

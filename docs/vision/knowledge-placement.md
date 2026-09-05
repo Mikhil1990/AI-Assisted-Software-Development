@@ -29,8 +29,9 @@ brain and **product constitution**, they do not each own a copy.
 **product constitution** (a shared file set every repo operates). The **repo constitution** is
 redefined as this-tree only — not a second copy of the product rules, and not something we merge
 upward to invent a product constitution. Brain updates wait until a feature closes. **How they are
-stored**, and **what connecting a repo should leave behind** (short file in their git + hosted
-how-to and brain), live in [future-activities.md](future-activities.md) — not here. Not an ADR.
+stored**, **what connecting a repo should leave behind** (short file in their git + hosted
+how-to and brain), and **diagrams on the product map** (Mermaid, parked), live in
+[future-activities.md](future-activities.md) — not here. Not an ADR.
 
 ---
 
@@ -112,5 +113,7 @@ Recorded so this file does not pretend they are decided:
 - **#23** — export of product docs when a customer leaves
 - **#24** — phone as the same SPA, a native app, or an existing coding-tool client
 - Lock grain (whole product vs one repo vs one dossier) and commit vs PR for the repo constitution
+- Constitution headings as a **locked** decision (Mode A) — a vision *draft* derived from this
+  repo’s workshop files is [future-activities.md](future-activities.md) F
 - An ADR, when implementation is scheduled — this vision file does not close alternatives in
   `decisions/`

@@ -192,6 +192,10 @@ export function inviteMember(orgId: string, email: string): Promise<{ org_id: st
   return request(`/orgs/${orgId}/invites`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email }) });
 }
 
+export function setMemberRole(orgId: string, userId: string, role: "admin" | "member"): Promise<{ user_id: string; role: string }> {
+  return request(`/orgs/${orgId}/members/${userId}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ role }) });
+}
+
 // --- Repo connections ----------------------------------------------------
 
 export function fetchRepoConnections(orgId: string): Promise<RepoConnection[]> {

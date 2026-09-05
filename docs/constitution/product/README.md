@@ -37,8 +37,25 @@ not write a lasting constitution into their git. See [skills-handbook.md](skills
 [spec 03](../specs/phase-0/03-product-constitution/spec-plan.md).
 
 **Wanted (vision, not built):** a short repo-only file in **their git**, plus a hosted product how-to
-and brain they subscribe to — [future-activities.md](../../../vision/future-activities.md) D. Do not
-copy this folder into a customer repo.
+and brain they subscribe to — [future-activities.md](../../../vision/future-activities.md) D and F.
+Do not copy this folder into a customer repo.
+
+## Not this folder: `docs/product/`
+
+[`docs/product/`](../../product/hitl-decision-model.md) answers **who decides what** on *this*
+platform ([ADR 0004](../../decisions/0004-docs-layered-by-volatility-and-audience.md),
+[ADR 0003](../../decisions/0003-persona-based-approval-routing.md)): personas, HITL gates, the
+approval schema, journeys. It is not a second product constitution, and it is not the customer
+template. Load it when the question is a gate, a persona, or an approval — not when the question is
+how to edit this tree. The two folders share a name; they do not share a job.
+
+## Not the join
+
+This folder does **not** connect other repositories of the same product. Sibling services, how
+pieces fit, and which repo owns which building block live on the **product brain** (for us:
+[`docs/architecture/`](../../architecture/01-introduction-and-goals.md); for a customer: the hosted
+arc42 set). See [future-activities.md](../../../vision/future-activities.md) F. Do not add a
+sibling-repo roster here.
 
 ## Maintenance
 

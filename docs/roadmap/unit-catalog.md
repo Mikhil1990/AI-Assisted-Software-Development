@@ -39,6 +39,7 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **P5** | [phase-d/09](../constitution/specs/phase-d/09-session-and-org-context-memory/spec-plan.md) | ✅ Built |
 | **P6** | [phase-b/11](../constitution/specs/phase-b/11-cost-and-prompt-telemetry/spec-plan.md) | ✅ Built |
 | **P7** | [phase-1/08](../constitution/specs/phase-1/08-multi-tenant-registry/spec-plan.md) | ✅ Built |
+| **P8** | [phase-b/36](../constitution/specs/phase-b/36-founder-link-org-founding-and-waiting-members/spec-plan.md) | ✅ Built |
 | **R1** | [phase-b/19](../constitution/specs/phase-b/19-webhook-receiver-packaging/spec-plan.md) | 🟡 Partial |
 | **R2** | [phase-b/16](../constitution/specs/phase-b/16-publish-runtime-distribution/spec-plan.md) | ✅ Built |
 | **R3** | [phase-b/20](../constitution/specs/phase-b/20-webhook-request-path-deblocking/spec-plan.md) | ✅ Built |

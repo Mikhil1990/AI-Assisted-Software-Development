@@ -5,74 +5,77 @@
 
 ### Entry index — newest first
 
-64 entries, 7045 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+67 entries, 7436 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-05 | [phase-b/35 (unit R17) `tasks/03` — Azure org-scoped revocation — **UNIT R17 COMPLETE**](#2026-09-05-phase-b35-unit-r17-tasks03-azure-org-scoped-revocation-unit-r17-complete) | 7004–7122 |
-| 2026-09-05 | [phase-b/35 (unit R17) `tasks/02` — GCP resource IDs become per-grant](#2026-09-05-phase-b35-unit-r17-tasks02-gcp-resource-ids-become-per-grant) | 6906–7003 |
-| 2026-09-05 | [phase-b/35 (unit R17) `tasks/01` — the AWS issuer-trust / role split](#2026-09-05-phase-b35-unit-r17-tasks01-the-aws-issuer-trust-role-split) | 6794–6905 |
-| 2026-09-04 | [phase-b/34 (unit R16) `tasks/03` — the connect-panel region picker — **UNIT R16 COMPLETE**](#2026-09-04-phase-b34-unit-r16-tasks03-the-connect-panel-region-picker-unit-r16-complete) | 6652–6793 |
-| 2026-09-04 | [phase-b/34 (unit R16) `tasks/02` — the read-path fan-out](#2026-09-04-phase-b34-unit-r16-tasks02-the-read-path-fan-out) | 6540–6651 |
-| 2026-09-04 | [phase-b/34 (unit R16) `tasks/01` — region-list storage and the validator](#2026-09-04-phase-b34-unit-r16-tasks01-region-list-storage-and-the-validator) | 6430–6539 |
-| 2026-09-04 | [phase-b/33 (unit R15) `tasks/03` — T2 re-render, T3 escalation — **UNIT R15 COMPLETE**](#2026-09-04-phase-b33-unit-r15-tasks03-t2-re-render-t3-escalation-unit-r15-complete) | 6238–6429 |
-| 2026-09-04 | [phase-b/33 (unit R15) `tasks/02` — redacted lookup, the shared cache, the per-deployment switch](#2026-09-04-phase-b33-unit-r15-tasks02-redacted-lookup-the-shared-cache-the-per-deployment-switch) | 6092–6237 |
-| 2026-09-04 | [phase-b/33 (unit R15) `tasks/01` — the bounded pass, the knowledge base, T1 Guide](#2026-09-04-phase-b33-unit-r15-tasks01-the-bounded-pass-the-knowledge-base-t1-guide) | 5905–6091 |
-| 2026-09-04 | [phase-b/32 (unit R14) `tasks/03` — the evidence panel and the audit trail — **UNIT R14 COMPLETE*](#2026-09-04-phase-b32-unit-r14-tasks03-the-evidence-panel-and-the-audit-trail-unit-r14-complete) | 5728–5904 |
-| 2026-09-04 | [phase-b/32 (unit R14) `tasks/02` — the delegated cloud step: a signed single-purpose capability](#2026-09-04-phase-b32-unit-r14-tasks02-the-delegated-cloud-step-a-signed-single-purpose-capability) | 5562–5727 |
-| 2026-09-04 | [connector-experience chain committed (`54f6ed5`); no code this entry](#2026-09-04-connector-experience-chain-committed-54f6ed5-no-code-this-entry) | 5526–5561 |
-| 2026-09-04 | [phase-b/32 (unit R14) `tasks/01` — pre-flight readiness + the plain-language flow; connect panel](#2026-09-04-phase-b32-unit-r14-tasks01-pre-flight-readiness-the-plain-language-flow-connect-panel-extracted-from-settingstsx) | 5363–5525 |
-| 2026-09-04 | [phase-b/31 (unit R13) `tasks/03` — per-grant AWS names + the signed template URL — **UNIT R13 CO](#2026-09-04-phase-b31-unit-r13-tasks03-per-grant-aws-names-the-signed-template-url-unit-r13-complete) | 5218–5362 |
-| 2026-09-04 | [phase-b/31 (unit R13) `tasks/02` — the connector failure taxonomy](#2026-09-04-phase-b31-unit-r13-tasks02-the-connector-failure-taxonomy) | 5094–5217 |
-| 2026-09-03 | [phase-b/31 (unit R13) `tasks/01` — durable validation evidence + the `check_failed` status](#2026-09-03-phase-b31-unit-r13-tasks01-durable-validation-evidence-the-checkfailed-status) | 4970–5093 |
-| 2026-09-03 | [R12 `tasks/05`: the Connect cloud panel, and the unit closes](#2026-09-03-r12-tasks05-the-connect-cloud-panel-and-the-unit-closes) | 4706–4969 |
-| 2026-09-03 | [Correction to the `tasks/04` entry: the `deployment.md` criterion was ticked but only half done](#2026-09-03-correction-to-the-tasks04-entry-the-deploymentmd-criterion-was-ticked-but-only-half-done) | 4669–4705 |
-| 2026-09-03 | [phase-b/30 (unit R12) VD5(d) write-capable-role detection verified live; Azure RBAC propagation](#2026-09-03-phase-b30-unit-r12-vd5d-write-capable-role-detection-verified-live-azure-rbac-propagation-lag-found) | 4610–4668 |
-| 2026-09-03 | [phase-b/30 (unit R12) post-deploy verification: both hosted validators run live; one real defect](#2026-09-03-phase-b30-unit-r12-post-deploy-verification-both-hosted-validators-run-live-one-real-defect-found-and-fixed) | 4519–4609 |
-| 2026-09-03 | [phase-b/30 (unit R12) `tasks/04` — the Azure grant; **cross-tenant exchange VERIFIED LIVE**](#2026-09-03-phase-b30-unit-r12-tasks04-the-azure-grant-cross-tenant-exchange-verified-live) | 4337–4518 |
-| 2026-09-03 | [phase-b/30 (unit R12) `tasks/03` — the GCP grant (Workload Identity Federation); **live exchange](#2026-09-03-phase-b30-unit-r12-tasks03-the-gcp-grant-workload-identity-federation-live-exchange-verified) | 4130–4336 |
-| 2026-09-03 | [phase-b/30 (unit R12) `tasks/02` — the credential seam + the AWS grant; **live cross-account exc](#2026-09-03-phase-b30-unit-r12-tasks02-the-credential-seam-the-aws-grant-live-cross-account-exchange-verified) | 3867–4129 |
-| 2026-09-03 | [phase-b/30 (unit R12) `tasks/01` — the OIDC issuer + the `org_cloud_grants` record](#2026-09-03-phase-b30-unit-r12-tasks01-the-oidc-issuer-the-orgcloudgrants-record) | 3721–3866 |
-| 2026-09-01 | [phase-b/29 (unit X3) tasks/03 Step 8 — hosted clone sandboxed; **UNIT X3 COMPLETE, X1 UNBLOCKED*](#2026-09-01-phase-b29-unit-x3-tasks03-step-8-hosted-clone-sandboxed-unit-x3-complete-x1-unblocked) | 3591–3720 |
-| 2026-09-01 | [phase-b/29 (unit X3) tasks/03 Steps 1-7 — local-first execution; Step 8 (sandbox) not started](#2026-09-01-phase-b29-unit-x3-tasks03-steps-1-7-local-first-execution-step-8-sandbox-not-started) | 3454–3590 |
-| 2026-09-01 | [phase-b/29 (unit X3) tasks/02 — provider credential dispatch + `GIT_ASKPASS` injection; Step 5 f](#2026-09-01-phase-b29-unit-x3-tasks02-provider-credential-dispatch-gitaskpass-injection-step-5-folded-into-tasks03-by-user-decision) | 3338–3453 |
-| 2026-09-01 | [phase-b/29 (unit X3) tasks/01 — write-time URL validation + git-output redaction done; sandboxed](#2026-09-01-phase-b29-unit-x3-tasks01-write-time-url-validation-git-output-redaction-done-sandboxed-clone-step-5-blocked-and-reported) | 3225–3337 |
-| 2026-08-31 | [phase-b/19 (unit R1) tasks/03 — bundle ref pinned + deploy runbook staged; **live deploy NOT don](#2026-08-31-phase-b19-unit-r1-tasks03-bundle-ref-pinned-deploy-runbook-staged-live-deploy-not-done-no-signed-org) | 3176–3224 |
-| 2026-08-31 | [phase-1/08 (unit P7) tasks/03 — fail-loud load + `tenant_id ≡ org_id` validation](#2026-08-31-phase-108-unit-p7-tasks03-fail-loud-load-tenantid-orgid-validation) | 3097–3175 |
-| 2026-08-31 | [phase-1/08 (unit P7) tasks/02 — `GET /api/runtime/tenant-config` + `TenantRegistry` dual-source](#2026-08-31-phase-108-unit-p7-tasks02-get-apiruntimetenant-config-tenantregistry-dual-source) | 3003–3096 |
-| 2026-08-31 | [phase-1/08 (unit P7) tasks/01 — hosted-DB per-org runtime-config store + onboarding fields](#2026-08-31-phase-108-unit-p7-tasks01-hosted-db-per-org-runtime-config-store-onboarding-fields) | 2919–3002 |
-| 2026-08-31 | [phase-b/28 (unit R11) tasks/01 + tasks/02 — hosted webhook PR-review HITL gate — **UNIT R11 COMP](#2026-08-31-phase-b28-unit-r11-tasks01-tasks02-hosted-webhook-pr-review-hitl-gate-unit-r11-complete) | 2837–2918 |
-| 2026-08-30 | [phase-b/25 (unit R10) tasks/01 + tasks/02 — SRE reliability-posture digest + the consolidated Tr](#2026-08-30-phase-b25-unit-r10-tasks01-tasks02-sre-reliability-posture-digest-the-consolidated-track-c-read-only-proof-unit-r10-complete-track-c-r6-r10-complete) | 2742–2836 |
-| 2026-08-30 | [phase-b/24 (unit R9) tasks/01 — `pipeline-author` (draft-PR a repo-grounded pipeline file, never](#2026-08-30-phase-b24-unit-r9-tasks01-pipeline-author-draft-pr-a-repo-grounded-pipeline-file-never-deploy-unit-r9-complete) | 2674–2741 |
-| 2026-08-30 | [phase-b/23 (unit R8) tasks/01 + tasks/02 — pipeline read + re-run proposal, all three CI systems](#2026-08-30-phase-b23-unit-r8-tasks01-tasks02-pipeline-read-re-run-proposal-all-three-ci-systems-unit-r8-complete) | 2575–2673 |
-| 2026-08-30 | [phase-b/22 (unit R7) tasks/01 + tasks/02 — `ChangeProposal` + `infra-propose`/`infra-verify` + t](#2026-08-30-phase-b22-unit-r7-tasks01-tasks02-changeproposal-infra-proposeinfra-verify-the-org-scoped-sreops-gate-mode-b-one-mode-a-seam) | 2465–2574 |
-| 2026-08-30 | [phase-b/21 (unit R6) tasks/02 — Infrastructure agent + `--cloud`/`--question` + Activity digest](#2026-08-30-phase-b21-unit-r6-tasks02-infrastructure-agent---cloud--question-activity-digest) | 2387–2464 |
-| 2026-08-30 | [phase-b/27 (unit S5) tasks/01 — queue aging, colour bands, urgency with a stated reason](#2026-08-30-phase-b27-unit-s5-tasks01-queue-aging-colour-bands-urgency-with-a-stated-reason) | 2301–2386 |
-| 2026-08-30 | [phase-b/21 (unit R6) tasks/01 — read-only cloud-query foundation](#2026-08-30-phase-b21-unit-r6-tasks01-read-only-cloud-query-foundation) | 2201–2300 |
-| 2026-08-30 | [phase-b/26 (unit S4) — recommendations as a distinct record type — Mode A + Mode B, **UNIT S4 CO](#2026-08-30-phase-b26-unit-s4-recommendations-as-a-distinct-record-type-mode-a-mode-b-unit-s4-complete) | 2118–2200 |
-| 2026-08-30 | [phase-b/19 (unit R1) tasks/02 — `package-webhook` bundler + per-cloud ADO route + hosted enqueue](#2026-08-30-phase-b19-unit-r1-tasks02-package-webhook-bundler-per-cloud-ado-route-hosted-enqueue) | 2015–2117 |
-| 2026-08-30 | [phase-b/20 (unit R3) — webhook request-path de-blocking, Mode A + Mode B, **UNIT R3 COMPLETE**](#2026-08-30-phase-b20-unit-r3-webhook-request-path-de-blocking-mode-a-mode-b-unit-r3-complete) | 1953–2014 |
-| 2026-08-30 | [phase-b/19 (unit R1) Mode A + tasks/01 — contract table + packaging manifest format](#2026-08-30-phase-b19-unit-r1-mode-a-tasks01-contract-table-packaging-manifest-format) | 1883–1952 |
-| 2026-08-30 | [phase-b/18 (unit R4) tasks/03 — clean-container run GREEN + locked pair `v0.6.1`; **units R4 AND](#2026-08-30-phase-b18-unit-r4-tasks03-clean-container-run-green-locked-pair-v061-units-r4-and-r2-built) | 1796–1882 |
-| 2026-08-30 | [phase-b/18 (unit R4) tasks/01 + tasks/02 — deploy deleted, projector relocated, refs repointed](#2026-08-30-phase-b18-unit-r4-tasks01-tasks02-deploy-deleted-projector-relocated-refs-repointed) | 1651–1795 |
-| 2026-08-30 | [phase-b/16 (unit R2) tasks/03 — release + install half done; v0.6.0 shipped](#2026-08-30-phase-b16-unit-r2-tasks03-release-install-half-done-v060-shipped) | 1552–1650 |
-| 2026-08-30 | [phase-b/17 (unit S6) tasks/01 + tasks/02 + tasks/03 — **UNIT S6 COMPLETE**](#2026-08-30-phase-b17-unit-s6-tasks01-tasks02-tasks03-unit-s6-complete) | 1423–1551 |
-| 2026-08-30 | [phase-b/16 (unit R2) tasks/01 + tasks/02 done; tasks/03 partial](#2026-08-30-phase-b16-unit-r2-tasks01-tasks02-done-tasks03-partial) | 1353–1422 |
-| 2026-08-30 | [phase-b/15 (unit S3) tasks/01 + tasks/02 — **UNIT S3 COMPLETE**](#2026-08-30-phase-b15-unit-s3-tasks01-tasks02-unit-s3-complete) | 1263–1352 |
-| 2026-08-29 | [phase-b/11 (unit P6) task 03 (surfaces) — all Steps done; **unit P6 complete**](#2026-08-29-phase-b11-unit-p6-task-03-surfaces-all-steps-done-unit-p6-complete) | 1202–1262 |
-| 2026-08-29 | [phase-b/11 (unit P6) task 02 (capture at the engines) — all Steps done (new tests skipped per K7](#2026-08-29-phase-b11-unit-p6-task-02-capture-at-the-engines-all-steps-done-new-tests-skipped-per-k7) | 1141–1201 |
-| 2026-08-29 | [phase-b/11 (unit P6) task 01 (schema + record plumbing) — all Steps done (tests skipped per K7)](#2026-08-29-phase-b11-unit-p6-task-01-schema-record-plumbing-all-steps-done-tests-skipped-per-k7) | 1046–1140 |
-| 2026-08-29 | [phase-b/14 task 01 (`assigned_to` column, write path, read filter) — all Steps done](#2026-08-29-phase-b14-task-01-assignedto-column-write-path-read-filter-all-steps-done) | 942–1045 |
-| 2026-08-29 | [phase-b/10 task 03 (`/me` role field + minimal SPA gating) — Steps 1–5 done · **SPEC COMPLETE (u](#2026-08-29-phase-b10-task-03-me-role-field-minimal-spa-gating-steps-1-5-done-spec-complete-unit-s1) | 858–941 |
-| 2026-08-29 | [phase-b/10 task 02 (enforce admin on config routes) — Steps 1–6 done](#2026-08-29-phase-b10-task-02-enforce-admin-on-config-routes-steps-1-6-done) | 783–857 |
-| 2026-08-29 | [phase-b/10 task 01 (role column, migration, backfill, helpers) — Steps 1–5, 7 done](#2026-08-29-phase-b10-task-01-role-column-migration-backfill-helpers-steps-1-5-7-done) | 701–782 |
-| 2026-08-29 | [phase-b/13 task 03 (Wire the Native Skills) — Steps 1–7 done; **spec complete**](#2026-08-29-phase-b13-task-03-wire-the-native-skills-steps-1-7-done-spec-complete) | 599–700 |
-| 2026-08-29 | [phase-b/13 task 02 (`agent-cli report-run` + Local Spool) — Steps 1–9 done](#2026-08-29-phase-b13-task-02-agent-cli-report-run-local-spool-steps-1-9-done) | 489–598 |
-| 2026-08-29 | [phase-b/13 task 01 (Run Ingest Endpoint `POST /api/runs`) — Steps 1–7 done](#2026-08-29-phase-b13-task-01-run-ingest-endpoint-post-apiruns-steps-1-7-done) | 405–488 |
-| 2026-08-29 | [phase-b/12 task 03 (Live Cutover of app.vyomgrid.com) — Steps 10–12 done · P1 COMPLETE](#2026-08-29-phase-b12-task-03-live-cutover-of-appvyomgridcom-steps-10-12-done-p1-complete) | 309–404 |
-| 2026-08-29 | [phase-b/12 — decision only: `tenant_id="local"` history backfill (no code)](#2026-08-29-phase-b12-decision-only-tenantidlocal-history-backfill-no-code) | 290–308 |
-| 2026-08-29 | [phase-b/12 task 02 (Auth0 Tenant & OIDC Wiring) — Steps 7–9 done](#2026-08-29-phase-b12-task-02-auth0-tenant-oidc-wiring-steps-7-9-done) | 194–289 |
-| 2026-08-29 | [phase-b/12 task 01 (Delete the `local` Auth Mode) — Steps 1–6 done](#2026-08-29-phase-b12-task-01-delete-the-local-auth-mode-steps-1-6-done) | 86–193 |
+| 2026-09-05 | [phase-b/36 (unit P8) `tasks/03` — remove `POST /api/orgs`, team-add email, Members role UI — **U](#2026-09-05-phase-b36-unit-p8-tasks03-remove-post-apiorgs-team-add-email-members-role-ui-unit-p8-complete) | 7413–7516 |
+| 2026-09-05 | [phase-b/36 (unit P8) `tasks/02` — founder link: mint, email, consume](#2026-09-05-phase-b36-unit-p8-tasks02-founder-link-mint-email-consume) | 7278–7412 |
+| 2026-09-05 | [phase-b/36 (unit P8) `tasks/01` — kill auto-founding, add the waiting-user identity](#2026-09-05-phase-b36-unit-p8-tasks01-kill-auto-founding-add-the-waiting-user-identity) | 7127–7277 |
+| 2026-09-05 | [phase-b/35 (unit R17) `tasks/03` — Azure org-scoped revocation — **UNIT R17 COMPLETE**](#2026-09-05-phase-b35-unit-r17-tasks03-azure-org-scoped-revocation-unit-r17-complete) | 7007–7126 |
+| 2026-09-05 | [phase-b/35 (unit R17) `tasks/02` — GCP resource IDs become per-grant](#2026-09-05-phase-b35-unit-r17-tasks02-gcp-resource-ids-become-per-grant) | 6909–7006 |
+| 2026-09-05 | [phase-b/35 (unit R17) `tasks/01` — the AWS issuer-trust / role split](#2026-09-05-phase-b35-unit-r17-tasks01-the-aws-issuer-trust-role-split) | 6797–6908 |
+| 2026-09-04 | [phase-b/34 (unit R16) `tasks/03` — the connect-panel region picker — **UNIT R16 COMPLETE**](#2026-09-04-phase-b34-unit-r16-tasks03-the-connect-panel-region-picker-unit-r16-complete) | 6655–6796 |
+| 2026-09-04 | [phase-b/34 (unit R16) `tasks/02` — the read-path fan-out](#2026-09-04-phase-b34-unit-r16-tasks02-the-read-path-fan-out) | 6543–6654 |
+| 2026-09-04 | [phase-b/34 (unit R16) `tasks/01` — region-list storage and the validator](#2026-09-04-phase-b34-unit-r16-tasks01-region-list-storage-and-the-validator) | 6433–6542 |
+| 2026-09-04 | [phase-b/33 (unit R15) `tasks/03` — T2 re-render, T3 escalation — **UNIT R15 COMPLETE**](#2026-09-04-phase-b33-unit-r15-tasks03-t2-re-render-t3-escalation-unit-r15-complete) | 6241–6432 |
+| 2026-09-04 | [phase-b/33 (unit R15) `tasks/02` — redacted lookup, the shared cache, the per-deployment switch](#2026-09-04-phase-b33-unit-r15-tasks02-redacted-lookup-the-shared-cache-the-per-deployment-switch) | 6095–6240 |
+| 2026-09-04 | [phase-b/33 (unit R15) `tasks/01` — the bounded pass, the knowledge base, T1 Guide](#2026-09-04-phase-b33-unit-r15-tasks01-the-bounded-pass-the-knowledge-base-t1-guide) | 5908–6094 |
+| 2026-09-04 | [phase-b/32 (unit R14) `tasks/03` — the evidence panel and the audit trail — **UNIT R14 COMPLETE*](#2026-09-04-phase-b32-unit-r14-tasks03-the-evidence-panel-and-the-audit-trail-unit-r14-complete) | 5731–5907 |
+| 2026-09-04 | [phase-b/32 (unit R14) `tasks/02` — the delegated cloud step: a signed single-purpose capability](#2026-09-04-phase-b32-unit-r14-tasks02-the-delegated-cloud-step-a-signed-single-purpose-capability) | 5565–5730 |
+| 2026-09-04 | [connector-experience chain committed (`54f6ed5`); no code this entry](#2026-09-04-connector-experience-chain-committed-54f6ed5-no-code-this-entry) | 5529–5564 |
+| 2026-09-04 | [phase-b/32 (unit R14) `tasks/01` — pre-flight readiness + the plain-language flow; connect panel](#2026-09-04-phase-b32-unit-r14-tasks01-pre-flight-readiness-the-plain-language-flow-connect-panel-extracted-from-settingstsx) | 5366–5528 |
+| 2026-09-04 | [phase-b/31 (unit R13) `tasks/03` — per-grant AWS names + the signed template URL — **UNIT R13 CO](#2026-09-04-phase-b31-unit-r13-tasks03-per-grant-aws-names-the-signed-template-url-unit-r13-complete) | 5221–5365 |
+| 2026-09-04 | [phase-b/31 (unit R13) `tasks/02` — the connector failure taxonomy](#2026-09-04-phase-b31-unit-r13-tasks02-the-connector-failure-taxonomy) | 5097–5220 |
+| 2026-09-03 | [phase-b/31 (unit R13) `tasks/01` — durable validation evidence + the `check_failed` status](#2026-09-03-phase-b31-unit-r13-tasks01-durable-validation-evidence-the-checkfailed-status) | 4973–5096 |
+| 2026-09-03 | [R12 `tasks/05`: the Connect cloud panel, and the unit closes](#2026-09-03-r12-tasks05-the-connect-cloud-panel-and-the-unit-closes) | 4709–4972 |
+| 2026-09-03 | [Correction to the `tasks/04` entry: the `deployment.md` criterion was ticked but only half done](#2026-09-03-correction-to-the-tasks04-entry-the-deploymentmd-criterion-was-ticked-but-only-half-done) | 4672–4708 |
+| 2026-09-03 | [phase-b/30 (unit R12) VD5(d) write-capable-role detection verified live; Azure RBAC propagation](#2026-09-03-phase-b30-unit-r12-vd5d-write-capable-role-detection-verified-live-azure-rbac-propagation-lag-found) | 4613–4671 |
+| 2026-09-03 | [phase-b/30 (unit R12) post-deploy verification: both hosted validators run live; one real defect](#2026-09-03-phase-b30-unit-r12-post-deploy-verification-both-hosted-validators-run-live-one-real-defect-found-and-fixed) | 4522–4612 |
+| 2026-09-03 | [phase-b/30 (unit R12) `tasks/04` — the Azure grant; **cross-tenant exchange VERIFIED LIVE**](#2026-09-03-phase-b30-unit-r12-tasks04-the-azure-grant-cross-tenant-exchange-verified-live) | 4340–4521 |
+| 2026-09-03 | [phase-b/30 (unit R12) `tasks/03` — the GCP grant (Workload Identity Federation); **live exchange](#2026-09-03-phase-b30-unit-r12-tasks03-the-gcp-grant-workload-identity-federation-live-exchange-verified) | 4133–4339 |
+| 2026-09-03 | [phase-b/30 (unit R12) `tasks/02` — the credential seam + the AWS grant; **live cross-account exc](#2026-09-03-phase-b30-unit-r12-tasks02-the-credential-seam-the-aws-grant-live-cross-account-exchange-verified) | 3870–4132 |
+| 2026-09-03 | [phase-b/30 (unit R12) `tasks/01` — the OIDC issuer + the `org_cloud_grants` record](#2026-09-03-phase-b30-unit-r12-tasks01-the-oidc-issuer-the-orgcloudgrants-record) | 3724–3869 |
+| 2026-09-01 | [phase-b/29 (unit X3) tasks/03 Step 8 — hosted clone sandboxed; **UNIT X3 COMPLETE, X1 UNBLOCKED*](#2026-09-01-phase-b29-unit-x3-tasks03-step-8-hosted-clone-sandboxed-unit-x3-complete-x1-unblocked) | 3594–3723 |
+| 2026-09-01 | [phase-b/29 (unit X3) tasks/03 Steps 1-7 — local-first execution; Step 8 (sandbox) not started](#2026-09-01-phase-b29-unit-x3-tasks03-steps-1-7-local-first-execution-step-8-sandbox-not-started) | 3457–3593 |
+| 2026-09-01 | [phase-b/29 (unit X3) tasks/02 — provider credential dispatch + `GIT_ASKPASS` injection; Step 5 f](#2026-09-01-phase-b29-unit-x3-tasks02-provider-credential-dispatch-gitaskpass-injection-step-5-folded-into-tasks03-by-user-decision) | 3341–3456 |
+| 2026-09-01 | [phase-b/29 (unit X3) tasks/01 — write-time URL validation + git-output redaction done; sandboxed](#2026-09-01-phase-b29-unit-x3-tasks01-write-time-url-validation-git-output-redaction-done-sandboxed-clone-step-5-blocked-and-reported) | 3228–3340 |
+| 2026-08-31 | [phase-b/19 (unit R1) tasks/03 — bundle ref pinned + deploy runbook staged; **live deploy NOT don](#2026-08-31-phase-b19-unit-r1-tasks03-bundle-ref-pinned-deploy-runbook-staged-live-deploy-not-done-no-signed-org) | 3179–3227 |
+| 2026-08-31 | [phase-1/08 (unit P7) tasks/03 — fail-loud load + `tenant_id ≡ org_id` validation](#2026-08-31-phase-108-unit-p7-tasks03-fail-loud-load-tenantid-orgid-validation) | 3100–3178 |
+| 2026-08-31 | [phase-1/08 (unit P7) tasks/02 — `GET /api/runtime/tenant-config` + `TenantRegistry` dual-source](#2026-08-31-phase-108-unit-p7-tasks02-get-apiruntimetenant-config-tenantregistry-dual-source) | 3006–3099 |
+| 2026-08-31 | [phase-1/08 (unit P7) tasks/01 — hosted-DB per-org runtime-config store + onboarding fields](#2026-08-31-phase-108-unit-p7-tasks01-hosted-db-per-org-runtime-config-store-onboarding-fields) | 2922–3005 |
+| 2026-08-31 | [phase-b/28 (unit R11) tasks/01 + tasks/02 — hosted webhook PR-review HITL gate — **UNIT R11 COMP](#2026-08-31-phase-b28-unit-r11-tasks01-tasks02-hosted-webhook-pr-review-hitl-gate-unit-r11-complete) | 2840–2921 |
+| 2026-08-30 | [phase-b/25 (unit R10) tasks/01 + tasks/02 — SRE reliability-posture digest + the consolidated Tr](#2026-08-30-phase-b25-unit-r10-tasks01-tasks02-sre-reliability-posture-digest-the-consolidated-track-c-read-only-proof-unit-r10-complete-track-c-r6-r10-complete) | 2745–2839 |
+| 2026-08-30 | [phase-b/24 (unit R9) tasks/01 — `pipeline-author` (draft-PR a repo-grounded pipeline file, never](#2026-08-30-phase-b24-unit-r9-tasks01-pipeline-author-draft-pr-a-repo-grounded-pipeline-file-never-deploy-unit-r9-complete) | 2677–2744 |
+| 2026-08-30 | [phase-b/23 (unit R8) tasks/01 + tasks/02 — pipeline read + re-run proposal, all three CI systems](#2026-08-30-phase-b23-unit-r8-tasks01-tasks02-pipeline-read-re-run-proposal-all-three-ci-systems-unit-r8-complete) | 2578–2676 |
+| 2026-08-30 | [phase-b/22 (unit R7) tasks/01 + tasks/02 — `ChangeProposal` + `infra-propose`/`infra-verify` + t](#2026-08-30-phase-b22-unit-r7-tasks01-tasks02-changeproposal-infra-proposeinfra-verify-the-org-scoped-sreops-gate-mode-b-one-mode-a-seam) | 2468–2577 |
+| 2026-08-30 | [phase-b/21 (unit R6) tasks/02 — Infrastructure agent + `--cloud`/`--question` + Activity digest](#2026-08-30-phase-b21-unit-r6-tasks02-infrastructure-agent---cloud--question-activity-digest) | 2390–2467 |
+| 2026-08-30 | [phase-b/27 (unit S5) tasks/01 — queue aging, colour bands, urgency with a stated reason](#2026-08-30-phase-b27-unit-s5-tasks01-queue-aging-colour-bands-urgency-with-a-stated-reason) | 2304–2389 |
+| 2026-08-30 | [phase-b/21 (unit R6) tasks/01 — read-only cloud-query foundation](#2026-08-30-phase-b21-unit-r6-tasks01-read-only-cloud-query-foundation) | 2204–2303 |
+| 2026-08-30 | [phase-b/26 (unit S4) — recommendations as a distinct record type — Mode A + Mode B, **UNIT S4 CO](#2026-08-30-phase-b26-unit-s4-recommendations-as-a-distinct-record-type-mode-a-mode-b-unit-s4-complete) | 2121–2203 |
+| 2026-08-30 | [phase-b/19 (unit R1) tasks/02 — `package-webhook` bundler + per-cloud ADO route + hosted enqueue](#2026-08-30-phase-b19-unit-r1-tasks02-package-webhook-bundler-per-cloud-ado-route-hosted-enqueue) | 2018–2120 |
+| 2026-08-30 | [phase-b/20 (unit R3) — webhook request-path de-blocking, Mode A + Mode B, **UNIT R3 COMPLETE**](#2026-08-30-phase-b20-unit-r3-webhook-request-path-de-blocking-mode-a-mode-b-unit-r3-complete) | 1956–2017 |
+| 2026-08-30 | [phase-b/19 (unit R1) Mode A + tasks/01 — contract table + packaging manifest format](#2026-08-30-phase-b19-unit-r1-mode-a-tasks01-contract-table-packaging-manifest-format) | 1886–1955 |
+| 2026-08-30 | [phase-b/18 (unit R4) tasks/03 — clean-container run GREEN + locked pair `v0.6.1`; **units R4 AND](#2026-08-30-phase-b18-unit-r4-tasks03-clean-container-run-green-locked-pair-v061-units-r4-and-r2-built) | 1799–1885 |
+| 2026-08-30 | [phase-b/18 (unit R4) tasks/01 + tasks/02 — deploy deleted, projector relocated, refs repointed](#2026-08-30-phase-b18-unit-r4-tasks01-tasks02-deploy-deleted-projector-relocated-refs-repointed) | 1654–1798 |
+| 2026-08-30 | [phase-b/16 (unit R2) tasks/03 — release + install half done; v0.6.0 shipped](#2026-08-30-phase-b16-unit-r2-tasks03-release-install-half-done-v060-shipped) | 1555–1653 |
+| 2026-08-30 | [phase-b/17 (unit S6) tasks/01 + tasks/02 + tasks/03 — **UNIT S6 COMPLETE**](#2026-08-30-phase-b17-unit-s6-tasks01-tasks02-tasks03-unit-s6-complete) | 1426–1554 |
+| 2026-08-30 | [phase-b/16 (unit R2) tasks/01 + tasks/02 done; tasks/03 partial](#2026-08-30-phase-b16-unit-r2-tasks01-tasks02-done-tasks03-partial) | 1356–1425 |
+| 2026-08-30 | [phase-b/15 (unit S3) tasks/01 + tasks/02 — **UNIT S3 COMPLETE**](#2026-08-30-phase-b15-unit-s3-tasks01-tasks02-unit-s3-complete) | 1266–1355 |
+| 2026-08-29 | [phase-b/11 (unit P6) task 03 (surfaces) — all Steps done; **unit P6 complete**](#2026-08-29-phase-b11-unit-p6-task-03-surfaces-all-steps-done-unit-p6-complete) | 1205–1265 |
+| 2026-08-29 | [phase-b/11 (unit P6) task 02 (capture at the engines) — all Steps done (new tests skipped per K7](#2026-08-29-phase-b11-unit-p6-task-02-capture-at-the-engines-all-steps-done-new-tests-skipped-per-k7) | 1144–1204 |
+| 2026-08-29 | [phase-b/11 (unit P6) task 01 (schema + record plumbing) — all Steps done (tests skipped per K7)](#2026-08-29-phase-b11-unit-p6-task-01-schema-record-plumbing-all-steps-done-tests-skipped-per-k7) | 1049–1143 |
+| 2026-08-29 | [phase-b/14 task 01 (`assigned_to` column, write path, read filter) — all Steps done](#2026-08-29-phase-b14-task-01-assignedto-column-write-path-read-filter-all-steps-done) | 945–1048 |
+| 2026-08-29 | [phase-b/10 task 03 (`/me` role field + minimal SPA gating) — Steps 1–5 done · **SPEC COMPLETE (u](#2026-08-29-phase-b10-task-03-me-role-field-minimal-spa-gating-steps-1-5-done-spec-complete-unit-s1) | 861–944 |
+| 2026-08-29 | [phase-b/10 task 02 (enforce admin on config routes) — Steps 1–6 done](#2026-08-29-phase-b10-task-02-enforce-admin-on-config-routes-steps-1-6-done) | 786–860 |
+| 2026-08-29 | [phase-b/10 task 01 (role column, migration, backfill, helpers) — Steps 1–5, 7 done](#2026-08-29-phase-b10-task-01-role-column-migration-backfill-helpers-steps-1-5-7-done) | 704–785 |
+| 2026-08-29 | [phase-b/13 task 03 (Wire the Native Skills) — Steps 1–7 done; **spec complete**](#2026-08-29-phase-b13-task-03-wire-the-native-skills-steps-1-7-done-spec-complete) | 602–703 |
+| 2026-08-29 | [phase-b/13 task 02 (`agent-cli report-run` + Local Spool) — Steps 1–9 done](#2026-08-29-phase-b13-task-02-agent-cli-report-run-local-spool-steps-1-9-done) | 492–601 |
+| 2026-08-29 | [phase-b/13 task 01 (Run Ingest Endpoint `POST /api/runs`) — Steps 1–7 done](#2026-08-29-phase-b13-task-01-run-ingest-endpoint-post-apiruns-steps-1-7-done) | 408–491 |
+| 2026-08-29 | [phase-b/12 task 03 (Live Cutover of app.vyomgrid.com) — Steps 10–12 done · P1 COMPLETE](#2026-08-29-phase-b12-task-03-live-cutover-of-appvyomgridcom-steps-10-12-done-p1-complete) | 312–407 |
+| 2026-08-29 | [phase-b/12 — decision only: `tenant_id="local"` history backfill (no code)](#2026-08-29-phase-b12-decision-only-tenantidlocal-history-backfill-no-code) | 293–311 |
+| 2026-08-29 | [phase-b/12 task 02 (Auth0 Tenant & OIDC Wiring) — Steps 7–9 done](#2026-08-29-phase-b12-task-02-auth0-tenant-oidc-wiring-steps-7-9-done) | 197–292 |
+| 2026-08-29 | [phase-b/12 task 01 (Delete the `local` Auth Mode) — Steps 1–6 done](#2026-08-29-phase-b12-task-01-delete-the-local-auth-mode-steps-1-6-done) | 89–196 |
 
 <!-- END GENERATED: log-index -->
 
@@ -7120,3 +7123,394 @@ is `built` once every task is.
 
 **Where the next session starts:** unit R17 is closed. Nothing queued next from this spec —
 pick up from [unit-catalog.md](../roadmap/unit-catalog.md).
+
+## 2026-09-05 — phase-b/36 (unit P8) `tasks/01` — kill auto-founding, add the waiting-user identity
+
+**Spec:** [phase-b/36](../constitution/specs/phase-b/36-founder-link-org-founding-and-waiting-members/spec-plan.md),
+task [`tasks/01`](../constitution/specs/phase-b/36-founder-link-org-founding-and-waiting-members/tasks/01-kill-auto-founding-and-add-waiting-state.md),
+governing [ADR 0091](../decisions/0091-org-founding-is-founder-link-only-new-signins-wait.md).
+Stream `frontend-ux`.
+
+**Pytest baseline:** 548 passed (before any edit). **After:** 549 passed (+1: a new
+`test_auth_callback.py` verifying the zero-org sign-in path — K7: judged worth adding since no
+existing test exercised the OIDC callback route at all, so the criterion "assert directly against
+the test DB" had no harness to reuse). `npx tsc --noEmit` clean. `npx vitest run`: 46 → 47 passed
+(+1, the waiting-screen render test in `App.test.tsx`).
+
+### Steps done
+
+1. `Identity.org_id: str` → `Optional[str]` (`agent_monitoring/auth.py`); `create_session_token`'s
+   `org_id` param typed `Optional[str]` (JWT already round-trips `None` as JSON `null` with no
+   code change needed on the decode side).
+2. `_personal_org` deleted outright from `agent_monitoring/api/_app.py`. Its three call sites in
+   `_resolve_user` (the "existing user, new subject" adoption branch, the "brand new user"
+   branch, and the "existing user by subject" branch) now return `org_id=None` when
+   `list_orgs_for_user` is empty, instead of founding one.
+3. **Every `identity.org_id` read in `agent_monitoring/` and `agent_core/` was grepped** (107
+   occurrences, all confined to `agent_monitoring/api/_app.py` and `_helpers.py` — none in
+   `agent_core/`). Classified into three buckets:
+   - **Already fail-closed, no change needed (2 routes):** `GET /api/runtime/tenant-config`
+     (`_app.py:1515`) — its own selector-resolution chain already ends in `404`
+     (`target is None`) or `403` (`target != identity.org_id`) for a `None` identity; and
+     `POST /api/orgs/{org_id}/repos/{repo_id}/onboarding-state` (`_app.py:1792`) — already does
+     `if identity.org_id != org_id: raise 404` before touching the DB, which correctly 404s a
+     `None`-vs-real-string mismatch.
+   - **Explicitly handled by design, unchanged (3 routes):** `GET /api/me` (`_me_payload` returns
+     `org_id: null, role: null, orgs: []` for a zero-org identity — verified directly, see Step 4
+     below); `GET /api/orgs` (only needs `identity.user_id`, never touches `org_id`); and
+     `POST /api/session/switch-org` (scopes by `body.org_id` through `_require_org_membership`,
+     never by `identity.org_id` — safe for a waiting user to call once they're a member of
+     something, which is exactly how the new SPA waiting-screen poll re-mints a session, see
+     Step 5).
+   - **Needed a new guard (46 routes):** every other route reads `identity.org_id` as an implicit
+     tenant scope (no `{org_id}` path segment checked through
+     `_require_org_membership`/`_require_org_admin`) and would otherwise query or write with a
+     null tenant scope for a waiting user — a `POST` doing so would insert an orphaned
+     `tenant_id IS NULL` row (e.g. a PAT, a run, a job), and a `GET` doing so would silently
+     return an empty result instead of a clean rejection (SQL `col = NULL` never matches). Added
+     two new dependencies in `_helpers.py` — `require_org_identity` (wraps `get_identity`) and
+     `require_org_csrf_header` (wraps `require_csrf_header`) — each raising `403 "No org
+     membership yet"` when `identity.org_id is None`, and swapped every one of these 46 routes
+     onto the matching new dependency: `POST /api/tokens`, `GET`/`PUT /api/me/notification-preferences`,
+     `POST /api/runs` (ingest), `POST /api/cloud-proposals`, `POST /api/cloud-proposals/{id}/verification`,
+     `POST /api/baseline/sections`, `POST /api/docs-mirror/files`, `GET /api/baseline/sections/digest`,
+     `POST /api/baseline/sections/{id}/ratification`, `POST /api/profile/answers`,
+     `GET /api/runs`, `GET /api/runs/{id}`, `GET /api/runs/{id}/context`, `GET /api/stats`,
+     `GET /api/sessions`, `GET /api/sessions/{id}`, `POST /api/sessions/{id}/close`,
+     `PATCH /api/sessions/{id}/digest`, `GET /api/files/context`, `GET /api/agents`,
+     `GET /api/agents/{name}`, `POST /api/jobs` (create), `GET /api/activity`,
+     `GET /api/activity/stream`, `GET /api/jobs` (list), `GET /api/jobs/{id}`,
+     `POST /api/jobs/{id}/pause`, `POST /api/jobs/{id}/resume`, `POST /api/jobs/{id}/cancel`,
+     `POST /api/schedules` (create), `GET /api/schedules` (list),
+     `POST /api/schedules/{id}/run-now`, `GET /api/approvals`, `GET /api/approvals/{id}`,
+     `GET /api/approvals/{id}/delta`, `POST /api/approvals/{id}/approve`,
+     `POST /api/approvals/{id}/reject`, `GET`/`POST /api/approvals/{id}/recommendations`,
+     `POST /api/approvals/{id}/urgency`, `GET /api/dossiers/{id}`,
+     `POST /api/dossiers/{id}/assignments`, `POST /api/dossiers/{id}/auto-delegations`,
+     `DELETE /api/dossiers/{id}/auto-delegations/{persona}`,
+     `POST /api/dossiers/{id}/sections/{section}/ratify`.
+   - Four `_helpers.py` permission-check helpers (`_require_assigned_or_substitute` L865,
+     `_require_cloud_change_approver` L1785, `_require_section_ratification_approver` L1906,
+     `_require_pr_review_escalation_approver` L1927) also read `identity.org_id` via
+     `db.get_org_role`, but are only ever called from the approve/reject routes already covered
+     above by the new guard — not given a separate guard, since their caller already refuses a
+     `None`-org identity before they run.
+4. `GET /api/me` verified directly (not by reading the code): a zero-org identity returns `200`
+   with `{"org_id": null, "role": null, "orgs": []}` — `_me_payload`'s `db.get_org_role(conn, None,
+   user_id)` returns `None` on both SQLite and Postgres backends (`org_id = ?`/`%s` against `None`
+   matches no row), so no code change was needed there either.
+5. SPA: added `WaitingForOrgScreen` in `App.tsx`, rendered when `identity.orgs.length === 0`,
+   ahead of the `Navigate to={.../orgs/${org_id}/}` boot routing (a `null` `org_id` would otherwise
+   route to a literal `/orgs/null/`). Short-polls `GET /api/me` every 10s; when `orgs.length > 0`
+   it calls `switchOrg(orgs[0].id)` (not just re-renders) — the polled `GET /api/me` still reports
+   the *old* cookie's `org_id: null` even after the user has been added, since a cookie only gains
+   an org at session-mint time (`auth.py::create_session_token`), so a real re-mint through
+   `switch-org` is required before the org-scoped shell can trust `identity.org_id` as non-null.
+   `types.ts`'s `Me.org_id`/`role` are now nullable to match the wire shape; a new `OrgIdentity`
+   type (`identity.tsx`) narrows them back to non-null for every context consumer, which all live
+   under `OrgShell` and never render for a zero-org identity — `App.tsx` casts to `OrgIdentity`
+   only after the `orgs.length === 0` check.
+6. VD14 (owner's own org untouched) verified by reading, not by a new test: no code path in this
+   task branches on the minter's own identity or org count — `_resolve_user`'s three branches all
+   look at `list_orgs_for_user` for the signer only, same as before.
+
+### Evaluation Criteria — verified
+
+- `grep -n "_personal_org" agent_monitoring/api/_app.py` → no matches. ✅
+- `grep -n "org_id: str" agent_monitoring/auth.py` for the `Identity` field → no match;
+  `org_id: Optional[str]` present. ✅
+- Fresh OIDC sign-in with a brand-new subject/email → exactly one `users` row, zero
+  `orgs`/`org_members` rows, asserted directly against the test DB —
+  `tests/agent_monitoring/test_auth_callback.py::test_fresh_sign_in_creates_a_user_with_zero_orgs`,
+  which mocks only `StarletteOAuth2App.authorize_access_token`/`.userinfo` and drives the real
+  `/auth/callback` route through `TestClient`. ✅
+- All 46+4 `identity.org_id` call sites listed above with explicit handling — see Step 3. ✅
+- `GET /api/me` for a zero-org identity returns `200` with `orgs: []` — verified in Step 4 (query
+  behavior) and exercised by the new callback test's DB assertions plus the existing `/api/me`
+  route tests for the non-zero-org case (unchanged). ✅
+- SPA: `App.test.tsx`'s new "App — waiting for an org (ADR 0091)" test renders `App` with a
+  zero-org `fetchMe` response and asserts the waiting-screen text appears, not the sign-in screen
+  or a crash. ✅
+- `uv run pytest`: 548 → 549 (the one new backend test; no test was removed). ✅
+- `POST /api/orgs` unchanged and still reachable (`_app.py:322-330`, still `Depends(require_csrf_header)`,
+  not touched this task) — confirms VD13 sequencing wasn't jumped ahead. ✅
+
+### Files touched
+
+`agent_monitoring/auth.py` (`Identity.org_id`, `create_session_token` signature) ·
+`agent_monitoring/api/_app.py` (`_personal_org` deleted, `_resolve_user` rewritten, 46 routes
+swapped to the new guarded dependencies) · `agent_monitoring/api/_helpers.py`
+(`require_org_identity`, `require_org_csrf_header`, new) ·
+`agent_monitoring/frontend/src/types.ts` (`Me.org_id`/`role` nullable) ·
+`agent_monitoring/frontend/src/identity.tsx` (`OrgIdentity` type, `IdentityContext`/`useIdentity`
+narrowed to it) · `agent_monitoring/frontend/src/App.tsx` (`WaitingForOrgScreen`, `OrgShell`/route
+tree typed to `OrgIdentity`) · `agent_monitoring/frontend/src/test/testUtils.tsx` (`makeMe`/
+`renderWithProviders` typed to `OrgIdentity`) · `agent_monitoring/frontend/src/App.test.tsx` (new
+waiting-screen test) · `tests/agent_monitoring/test_auth_callback.py` (new file, 1 test).
+
+### Decisions made this session
+
+None — every decision was already closed by ADR 0091 / the spec's Verified Decisions; this
+session only executed Task 01.
+
+### Unverified / out of scope (named, not silently skipped)
+
+- No live Auth0 round trip — the new callback test mocks authlib's `StarletteOAuth2App` methods,
+  matching the task's own "test scaffolding, not live Auth0" instruction.
+- The SPA waiting-screen poll's re-mint-via-`switch-org` path is covered by the render test only
+  (asserts the screen shows), not by an end-to-end "poll fires, org appears, screen transitions"
+  test — judged sufficient given K7 and that `switchOrg`'s own re-mint behavior already has
+  coverage in the existing `OrgShell` deep-link tests.
+- Postgres-backend `get_org_role(conn, None, user_id)` behavior verified by reading the query
+  (`org_id = %s` against `None`) only, no live PG in this suite — same limitation every
+  "both backends" criterion in this codebase carries today.
+
+**Not committed** (K8).
+
+**Spec Status line:** unchanged — `decisions-closed`, ready to schedule. This task alone does not
+close the spec; `tasks/02` (founder-link mint/consume) and `tasks/03` (remove `POST /api/orgs`)
+remain, per VD13 sequencing.
+
+**Where the next session starts:** `tasks/02` — founder-link mint and consume
+(spec [phase-b/36](../constitution/specs/phase-b/36-founder-link-org-founding-and-waiting-members/spec-plan.md)),
+which must ship and be exercised before `tasks/03` removes `POST /api/orgs` (VD13).
+
+## 2026-09-05 — phase-b/36 (unit P8) `tasks/02` — founder link: mint, email, consume
+
+**Spec:** [phase-b/36](../constitution/specs/phase-b/36-founder-link-org-founding-and-waiting-members/spec-plan.md),
+task [`tasks/02`](../constitution/specs/phase-b/36-founder-link-org-founding-and-waiting-members/tasks/02-founder-link-mint-and-consume.md),
+governing [ADR 0091](../decisions/0091-org-founding-is-founder-link-only-new-signins-wait.md).
+Stream `frontend-ux`. Requires `tasks/01` done and verified — confirmed against its
+2026-09-05 log entry above (`Identity.org_id` optional, `_personal_org` deleted, 549 passed,
+all Evaluation Criteria checked) before starting.
+
+**Pytest baseline:** 549 passed (task 01's ending count, re-verified before any edit).
+**After:** 556 passed (+7, all in `tests/agent_monitoring/test_auth_callback.py` — K7: judged
+worth adding since Step 5's VD14 test and the token-lifecycle criteria (fresh consume,
+second-consume rejection, mismatched-email fallthrough) had no existing harness and are named
+explicitly in the task's own Evaluation Criteria). `npx tsc --noEmit` clean. `npx vitest run`:
+47 passed, unchanged (no new frontend test — see "mint UI" note below).
+
+### Steps done
+
+1. **Migration `0039_founder_links`**: `founder_links` — `token` PK (opaque, CSPRNG,
+   `auth.new_founder_token()`, never derived from the email), `email` (lowercased at write —
+   VD11), `minted_by`, `minted_at`, `expires_at` (`minted_at` + 7 days), `consumed_at` (nullable),
+   `consumed_by_user_id` (nullable). `create_founder_link` / `get_founder_link` /
+   `consume_founder_link` added to `db_sqlite.py` + `db_postgres.py` (ADR 0007 mirror) and
+   registered in `db.py`'s two import blocks. `consume_founder_link`'s
+   `UPDATE ... WHERE consumed_at IS NULL` is the atomic single-use guard (VD3) — verified directly
+   at the DB layer (`test_founder_link_consume_is_idempotent_at_the_db_layer`), not just inferred
+   from the HTTP path.
+2. **Mint gate**: `AuthConfig.founder_emails` (a `frozenset`, empty by default — fails safe with
+   no deployment config) populated in `load_auth_config()` from
+   `AGENT_MONITORING_FOUNDER_EMAILS` (comma-separated, lowercased) — read the same way every other
+   env var in that function is, per the task's instruction not to re-derive the mechanism (VD1,
+   already closed by ADR 0091 — not re-decided here).
+3. **Mint route**: `POST /api/founder-invites` (`Depends(require_csrf_header)` — a real identity
+   plus CSRF, matching every other mutating org route, not just `get_identity` alone). `403` when
+   `identity.email` (lowercased) is not in `auth_config.founder_emails`. On pass: mints the token,
+   writes the row, emails `/auth/founder/{token}` via `email_client_from_env` inside a
+   `try/except` that only logs (mirrors `notifications.py`'s "never fail on a channel outage"
+   pattern), and returns `{url, email, expires_at}` regardless of send success (VD5).
+4. **Consume path**: `GET /auth/founder/{token}` stashes the token in the same transient,
+   signed-cookie `SessionMiddleware` session `authorize_redirect` already uses for its own OIDC
+   state/nonce (a key of its own, so it never collides with authlib's), then redirects into the
+   normal `authorize_redirect` flow — this route never looks the token up itself. `_auth_callback_impl`
+   pops the token back out after `_resolve_user` runs, and — only when the resolved `org_id` is
+   `None` (a waiting user; an already-org-scoped sign-in has nothing for a founder link to found) —
+   attempts consumption: missing/consumed/expired → falls through to the ordinary zero-org path
+   silently (VD3); a verified-email mismatch → also falls through, does not consume the token, and
+   redirects to `/app?founder_error=email_mismatch` (Step 3's "surface a clear message" — a new
+   `FounderErrorNotice` in `App.tsx`, shown above `SignInScreen`/`WaitingForOrgScreen`); a match
+   consumes atomically, creates one org, and adds the signer as `admin`.
+5. **Org naming (Step 4's documented choice):** the smaller-diff option — the org is created
+   immediately at consume with a default name (`"{email-local-part}'s Team"`), not a naming
+   prompt. The new admin renames it via the existing `PATCH /api/orgs/{org_id}` control
+   (`Settings > Org`, already built) the first time they land — no new SPA route, no new API
+   route. Chosen over a dedicated first-landing naming step because the rename control already
+   exists and does exactly this; a naming prompt would need either a new API route (coupled to
+   `POST /api/orgs`, which `tasks/03` deletes next) or session-carried unconfirmed-org state with
+   no existing analog in this codebase.
+6. **VD14** (minter's own org untouched): verified directly, not by reading the code —
+   `test_founder_link_vd14_minters_own_org_untouched_by_invitee_consume` gives the minter an
+   existing org *before* minting, mints a link for a brand-new email from a wholly separate
+   consuming session, and asserts the minter's `list_orgs_for_user` / `list_org_members` rows are
+   byte-for-byte unchanged after the invitee's consume. Holds by construction — no code path in
+   Steps 3–4 reads or writes anything scoped to the minting identity.
+
+### Evaluation Criteria — verified
+
+- Migration applies cleanly — every test run upgrades a fresh SQLite DB to head, including
+  `0039_founder_links`; `founder_links` has exactly the six columns Step 1 lists. ✅
+- `POST /api/founder-invites` returns `403` for a non-allowlisted identity
+  (`test_founder_invite_mint_requires_allowlist`) and a `200` mint payload for an allowlisted one
+  (`test_founder_invite_mint_succeeds_for_allowlisted_email`, real `TestClient` calls, not read
+  from the code). ✅
+- Fresh, matching-email consume → exactly one new org, one `org_members` row
+  (`role="admin"`) for the consumer, `consumed_at` set
+  (`test_founder_link_consume_creates_org_admin_and_marks_consumed`). ✅
+- Second consume rejected, no second org: verified at the DB layer directly
+  (`test_founder_link_consume_is_idempotent_at_the_db_layer`) **and** end-to-end via an unrelated
+  bystander replaying the (now-consumed) token (`test_founder_link_replay_by_a_bystander_creates_no_second_org`)
+  — see that test's docstring for why a same-email replay does not exercise this path (the
+  existing account-adoption-by-email logic in `_resolve_user` resolves it to the same account
+  with its existing org before founder-link consumption is ever attempted, which is correct,
+  pre-existing behavior, not a gap this task introduces). ✅
+- Mismatched verified email: no org created, token not consumed, ordinary zero-org sign-in
+  completes (`test_founder_link_mismatched_email_does_not_consume_and_falls_through`). ✅
+- VD14 test passes (Step 6 above). ✅
+- `uv run pytest`: 549 → 556. ✅
+- **Mint UI: API-only, not shipped.** No mint form was added to Settings. Explicitly named here
+  per the task's own allowance (Step 6) rather than silently skipped — the product owner mints via
+  a direct `POST /api/founder-invites` call (`curl`/a REST client) until a UI session picks this
+  up. The consume-side UX (the `founder_error` banner) *was* shipped, since it's part of the
+  consume flow's own correctness contract (Review Notes / Step 3), not a separate surface.
+
+### Files touched
+
+`agent_monitoring/migrations/versions/0039_founder_links.py` (new) ·
+`agent_monitoring/db_sqlite.py` / `db_postgres.py` / `db.py` (`create_founder_link`,
+`get_founder_link`, `consume_founder_link`) · `agent_monitoring/auth.py`
+(`AuthConfig.founder_emails`, `new_founder_token`) · `agent_monitoring/api/_helpers.py`
+(`email_client_from_env` import, `FounderInviteCreateRequest`) · `agent_monitoring/api/_app.py`
+(`POST /api/founder-invites`, `GET /auth/founder/{token}`, `_auth_callback_impl` consume logic) ·
+`agent_monitoring/frontend/src/App.tsx` (`FounderErrorNotice`, wired into the signed-out and
+waiting-screen renders) · `tests/agent_monitoring/test_auth_callback.py` (extended, +7 tests) ·
+`docs/constitution/product/map/05-surface-map.md` §2 (new routes) ·
+`docs/constitution/product/map/04-data-contracts.md` §3 (`founder_links` row).
+
+### Decisions made this session
+
+None — VD1–VD5/VD14 were already closed by ADR 0091; the org-naming mechanism (Step 4's two
+options) is a documented implementation choice within what VD4 already permits, not a new
+decision.
+
+### Unverified / out of scope (named, not silently skipped)
+
+- No live SMTP delivery — `email_client_from_env()` returns `None` in every test environment (no
+  `SMTP_HOST` set), so the mint route's email branch is untested beyond "does not raise when the
+  client is absent." Matches this codebase's existing limitation for every other
+  `email_client_from_env` caller (`notifications.py`).
+- No live Auth0 round trip — `authorize_redirect`/`authorize_access_token`/`userinfo` are all
+  mocked, per this suite's existing convention (task 01's own callback test).
+- Postgres-backend `founder_links` functions verified by reading the mirrored SQL only (`%s`
+  placeholders, `ON CONFLICT` semantics identical to `db_sqlite.py`), no live PG in this suite —
+  same limitation every "both backends" criterion in this codebase carries today.
+- Mint UI is API-only (see Evaluation Criteria above) — a deliberate, named scope cut, not an
+  oversight.
+
+**Not committed** (K8).
+
+**Spec Status line:** unchanged — `decisions-closed`, ready to schedule. `tasks/03` (remove
+`POST /api/orgs` and the team-add UX) is the only step left; VD13 is now satisfied — the
+founder-link path exists and is exercised, so `tasks/03` may proceed.
+
+**Where the next session starts:** `tasks/03` — remove `POST /api/orgs` and `CreateOrgControl`
+(spec [phase-b/36](../constitution/specs/phase-b/36-founder-link-org-founding-and-waiting-members/spec-plan.md)),
+now unblocked by this task.
+
+## 2026-09-05 — phase-b/36 (unit P8) `tasks/03` — remove `POST /api/orgs`, team-add email, Members role UI — **UNIT P8 COMPLETE**
+
+**Spec:** [phase-b/36](../constitution/specs/phase-b/36-founder-link-org-founding-and-waiting-members/spec-plan.md),
+task [`tasks/03`](../constitution/specs/phase-b/36-founder-link-org-founding-and-waiting-members/tasks/03-remove-create-org-and-team-add-ux.md),
+governing [ADR 0091](../decisions/0091-org-founding-is-founder-link-only-new-signins-wait.md).
+Stream `frontend-ux`. Requires `tasks/02` done and verified — confirmed against its 2026-09-05 log
+entry above (VD13 satisfied: founder-link mint/consume exists and is exercised, 556 passed, all
+Evaluation Criteria checked) before starting.
+
+**Pytest baseline:** 556 passed (task 02's ending count, re-verified before any edit).
+**After:** 558 passed (+2, both in `tests/agent_monitoring/test_org_admin_enforcement.py` — K7:
+judged worth adding since the Review Notes' named regression (the route must reject, not just the
+button disappearing) and the invite-email send are both named explicitly in the task's own
+Evaluation Criteria and had no existing test covering either). `npx tsc --noEmit` clean.
+`npx vitest run`: 47 passed, unchanged (no new frontend test — see note below).
+
+### Steps done
+
+1. **`POST /api/orgs` retired** (`agent_monitoring/api/_app.py`): route kept registered, not
+   deleted — chosen over deletion because it gives a stale client an explicit, actionable `403`
+   ("ask the product owner for a founder link") instead of a bare `404`, and avoids touching
+   route-registration/OpenAPI elsewhere for a single dead endpoint. It `403`s unconditionally for
+   every caller, admin included — no request body is read, `OrgCreateRequest` deleted from
+   `_helpers.py` as dead code (VD10).
+2. **`CreateOrgControl` deleted** from `agent_monitoring/frontend/src/pages/Settings/OrgSection.tsx`
+   — the component, its render call, and its now-unused `createOrg` import; `createOrg()` itself
+   stays in `api.ts` (untouched, unused) since removing it would touch `api.test.ts`'s generic
+   fetch-wrapper coverage, which is out of this task's scope.
+3. **Team-add email**: `POST /api/orgs/{org_id}/invites` sends a "you've been added" notification
+   via `email_client_from_env` on success, inside a `try/except` that only logs — mirrors
+   `tasks/02`'s founder-invite mint pattern and `notifications.py`'s "never fail on a channel
+   outage" convention exactly (VD8 — the route's core contract, `404` for a never-signed-in email
+   included, is otherwise unchanged).
+4. **Members role UI**: `PUT /api/orgs/{org_id}/members/{user_id}` (already built, previously
+   unused by the UI) wired into a role `<select>` in `MembersSection.tsx` via a new `setMemberRole`
+   in `api.ts` (VD9). An admin sees every member's role and can promote/demote; the endpoint's
+   existing `409` (last admin cannot be demoted) is caught and rendered per-row via `ErrorState`,
+   not pre-blocked client-side.
+5. **VD11 normalization**: `db.get_user_by_email` (`db_sqlite.py` + `db_postgres.py`, ADR 0007
+   mirror) changed to `WHERE LOWER(email) = LOWER(?)` — case-insensitive on both sides, since
+   `users.email` predates normalized writes (VD12: no backfill) and the query, not the caller, is
+   what makes matching lowercase-invariant. This is the one call site `tasks/02` didn't already
+   cover (its own token-email comparisons are plain Python string compares, already lowercased) —
+   fixes both the invite-lookup site and the account-adoption lookup in `_auth_callback_impl`
+   (`_app.py:275`) that the Task 01/02 comment there had explicitly deferred. The invite route also
+   lowercases `body.email` before lookup/send/response for consistency.
+6. **Docs corrected**: `docs/help/onboarding.md` (Fast Track step 1, Step 1 of the full walkthrough)
+   now describes founder-link-only founding with an ADR 0091 link, not "your organization is
+   auto-created" on sign-in. `phase-d/01`'s spec-plan gets a pointer note under its Status line
+   (not a rewrite — it stays a review baseline per CLAUDE.md §2.4) directing a reader to ADR 0091 /
+   this spec for current behavior.
+
+### Evaluation Criteria — verified
+
+- Direct `POST /api/orgs` as `member` and `admin` both `403`, not `200`
+  (`test_create_org_route_is_retired_for_admin_and_member`, real `TestClient` calls). ✅ — the
+  Review Notes' named regression.
+- `grep -rn "CreateOrgControl" agent_monitoring/frontend/src` → no matches. ✅
+- Invite triggers exactly one email send, asserted against a recording test double of the email
+  client (`test_invite_triggers_one_email_send`) — also exercises VD11 (invitee stored with mixed
+  case, looked up lowercase). ✅
+- Members UI shows role and supports promote/demote through the existing endpoint; the sole-admin
+  `409` is surfaced via `ErrorState`, not a silent no-op or crash (verified by reading the wired
+  component — no dedicated frontend test, see note below). ✅
+- `docs/help/onboarding.md` no longer states "your organization is auto-created" as current
+  behavior — both mentions rewritten with an ADR 0091 pointer. ✅
+- `uv run pytest`: 556 → 558. ✅
+
+### Files touched
+
+`agent_monitoring/api/_app.py` (`api_create_org` retired, invite-route email send, `email` var
+lowercased) · `agent_monitoring/api/_helpers.py` (`OrgCreateRequest` deleted) ·
+`agent_monitoring/db_sqlite.py` / `db_postgres.py` (`get_user_by_email` case-insensitive) ·
+`agent_monitoring/frontend/src/pages/Settings/OrgSection.tsx` (`CreateOrgControl` deleted) ·
+`agent_monitoring/frontend/src/pages/Settings/MembersSection.tsx` (role `<select>` + per-row error) ·
+`agent_monitoring/frontend/src/api.ts` (`setMemberRole` added) ·
+`tests/agent_monitoring/test_org_admin_enforcement.py` (+2 tests) ·
+`docs/help/onboarding.md` · `docs/constitution/specs/phase-d/01-accounts-orgs-and-repo-connections/spec-plan.md` ·
+`docs/constitution/product/map/05-surface-map.md` (§2 rows) ·
+`docs/constitution/product/map/04-data-contracts.md` (`users.email` lookup note) ·
+`docs/status/direction-wedge.md`.
+
+### Decisions made this session
+
+None — VD8–VD11 were already closed by ADR 0091; delete-vs-403 for `POST /api/orgs` and
+leaving `createOrg()` in `api.ts` are documented implementation choices within what the task's own
+Step 1/2 text explicitly left open, not new decisions.
+
+### Unverified / out of scope (named, not silently skipped)
+
+- **No dedicated frontend test for the Members role control** — no existing test harness for
+  `Settings/*` components (checked: none exist), matching this codebase's convention of not adding
+  a first test file for an untested area unless the task's own Evaluation Criteria names it (they
+  name the email-send assertion explicitly; they describe the role-UI behavior, not a test
+  requirement for it). Verified by reading the wired component and endpoint instead.
+- Same limitations `tasks/02` already named still apply: no live SMTP delivery in any test
+  environment, no live Auth0 round trip, Postgres `get_user_by_email` verified by reading the
+  mirrored SQL only.
+
+**Not committed** (K8).
+
+**Spec Status line:** flipped to `built` (all three tasks complete; `scripts/spec_status_rollup.py --write` run below).
+
+**Unit P8 is complete.**

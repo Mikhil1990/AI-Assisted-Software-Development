@@ -7,7 +7,7 @@ import ErrorState from "./components/ErrorState";
 import Loading from "./components/Loading";
 import { ToastProvider } from "./components/Toast";
 import { BrandMark } from "./components/ui";
-import { IdentityContext } from "./identity";
+import { IdentityContext, type OrgIdentity } from "./identity";
 import Activity from "./pages/Activity";
 
 // Code-split every route except the landing one (Activity). These were all eagerly
@@ -46,6 +46,24 @@ function readDelegation(): { token: string; orgId: string; cloud: string } | nul
   return token && orgId && cloud ? { token, orgId, cloud } : null;
 }
 
+// A founder-link consume with a verified email that doesn't match the token's target
+// (unit P8, ADR 0091 §2, spec phase-b/36 tasks/02) falls through to an ordinary sign-in
+// rather than founding anything — surfaced here so the signer knows to use the invited
+// address instead of silently landing on the waiting screen with no explanation.
+function readFounderError(): string | null {
+  return new URLSearchParams(window.location.search).get("founder_error");
+}
+
+function FounderErrorNotice({ code }: { code: string }) {
+  if (code !== "email_mismatch") return null;
+  return (
+    <p className="founder-error-notice" role="alert">
+      That founder link was sent to a different email address. Sign in with the address
+      the invite was sent to.
+    </p>
+  );
+}
+
 function SignInScreen() {
   return (
     <div className="sign-in-screen">
@@ -61,6 +79,46 @@ function SignInScreen() {
   );
 }
 
+// Org founding is founder-link-only (ADR 0091) — a sign-in with no founder-link token
+// creates a user account with zero org memberships, and the only way in is for an
+// existing org admin to add that email. This screen replaces the org-scoped app shell
+// for exactly that state, ahead of App.tsx's boot-into-org routing (task 01 step 5), and
+// short-polls `GET /api/me` so the user lands in the app the moment they're added,
+// without a manual reload.
+const WAITING_POLL_MS = 10_000;
+
+function WaitingForOrgScreen({ onJoined }: { onJoined: (me: Me) => void }) {
+  useEffect(() => {
+    const interval = setInterval(() => {
+      fetchMe()
+        .then((me) => {
+          if (me.orgs.length === 0) return;
+          // `me.org_id` is still `null` here: the *cookie* only gains an org at mint
+          // time (auth.py::create_session_token), and this poll is running the exact
+          // session minted before any org existed. switch-org re-mints it against the
+          // now-real membership so `identity.org_id` is non-null everywhere downstream,
+          // the same re-mint `OrgShell` already relies on for a deep link (above).
+          return switchOrg(me.orgs[0].id).then(onJoined);
+        })
+        .catch(() => {
+          // A transient poll failure (offline, momentary 5xx) is not worth surfacing —
+          // the next tick tries again.
+        });
+    }, WAITING_POLL_MS);
+    return () => clearInterval(interval);
+  }, [onJoined]);
+
+  return (
+    <div className="sign-in-screen">
+      <div className="sign-in-card">
+        <BrandMark size={22} />
+        <h1>Waiting for an invite</h1>
+        <p>You&apos;re signed in, but not on a team yet. Ask your team&apos;s admin to add you.</p>
+      </div>
+    </div>
+  );
+}
+
 // The `:orgId` in the URL is a display/deep-link concern, never an independent
 // authorization boundary (task 02 Before-you-start #2) — it must always be kept in
 // sync with `identity.org_id`, the org the session is actually scoped to. A deep link
@@ -70,7 +128,7 @@ function SignInScreen() {
 // After a successful switch, a full reload (not a partial in-place refetch) picks up
 // the new org everywhere — the nav's org switcher relies on this same path (Before-you-
 // start #5).
-function OrgShell({ me }: { me: Me }) {
+function OrgShell({ me }: { me: OrgIdentity }) {
   const { orgId } = useParams<{ orgId: string }>();
   const mismatched = orgId !== undefined && orgId !== me.org_id;
   const [switchError, setSwitchError] = useState<unknown>(null);
@@ -102,6 +160,7 @@ export default function App() {
   // unit R14 — resolved once, from the URL. A delegation link bypasses the whole
   // authenticated boot: there is no account to resolve.
   const [delegation] = useState(readDelegation);
+  const [founderError] = useState(readFounderError);
 
   useEffect(() => {
     if (delegation) return;
@@ -142,7 +201,12 @@ export default function App() {
     );
   }
   if (status === "signed-out") {
-    return <SignInScreen />;
+    return (
+      <>
+        {founderError && <FounderErrorNotice code={founderError} />}
+        <SignInScreen />
+      </>
+    );
   }
   if (status === "error") {
     return (
@@ -154,12 +218,28 @@ export default function App() {
 
   const identity = me as Me;
 
+  // A waiting user (ADR 0091: zero org memberships) never reaches the org-scoped
+  // routes below — `identity.org_id` is `null` here and `Navigate to={`/orgs/${identity.org_id}/`}`
+  // would otherwise send them to a literal "/orgs/null/" route.
+  if (identity.orgs.length === 0) {
+    return (
+      <>
+        {founderError && <FounderErrorNotice code={founderError} />}
+        <WaitingForOrgScreen onJoined={setMe} />
+      </>
+    );
+  }
+  // Safe past the check above: zero orgs is the only case where the server sends a
+  // null org_id/role (ADR 0091), and `WaitingForOrgScreen` re-mints the session via
+  // switch-org before ever handing back a non-empty `orgs` list.
+  const orgIdentity = identity as OrgIdentity;
+
   return (
     // basename="/app" matches where agent_monitoring/api.py mounts this build
     // (StaticFiles at /app) — see vite.config.ts's `base` option for the asset-URL half
     // of the same requirement.
     <BrowserRouter basename="/app">
-      <IdentityContext.Provider value={identity}>
+      <IdentityContext.Provider value={orgIdentity}>
         <ToastProvider>
           <div className="app-shell">
             <Nav />
@@ -167,8 +247,8 @@ export default function App() {
               <div className="page">
                 <Suspense fallback={<Loading />}>
                 <Routes>
-                  <Route path="/" element={<Navigate to={`/orgs/${identity.org_id}/`} replace />} />
-                  <Route path="/orgs/:orgId" element={<OrgShell me={identity} />}>
+                  <Route path="/" element={<Navigate to={`/orgs/${orgIdentity.org_id}/`} replace />} />
+                  <Route path="/orgs/:orgId" element={<OrgShell me={orgIdentity} />}>
                     <Route index element={<Activity />} />
                     <Route path="runs/:runId" element={<RunDetail />} />
                     <Route path="approvals" element={<Approvals />} />
@@ -180,7 +260,7 @@ export default function App() {
                     <Route path="sessions" element={<Sessions />} />
                     <Route path="sessions/:sessionId" element={<SessionDetail />} />
                   </Route>
-                  <Route path="*" element={<Navigate to={`/orgs/${identity.org_id}/`} replace />} />
+                  <Route path="*" element={<Navigate to={`/orgs/${orgIdentity.org_id}/`} replace />} />
                 </Routes>
                 </Suspense>
               </div>

@@ -92,7 +92,7 @@ live on a throwaway clone / the connection. Guinea-pig `scripts/bootstrap_repo.p
 sandbox only (ADR 0056), not customer onboarding.
 
 **Wanted:** a short repo-only file in **their git**, plus subscribe to a hosted product how-to and
-brain — [future-activities.md](../../../vision/future-activities.md) D. Not built. This folder
+brain — [future-activities.md](../../../vision/future-activities.md) D and F. Not built. This folder
 still governs **this** platform only.
 
 ---

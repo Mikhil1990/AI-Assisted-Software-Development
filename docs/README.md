@@ -22,13 +22,19 @@ Every document lives in a folder named for its volatility and audience — nothi
 |---|---|---|---|
 | **[architecture/](architecture/01-introduction-and-goals.md)** | How does it work? | rarely | [01 — Introduction & goals](architecture/01-introduction-and-goals.md) |
 | **[architecture/blocks/](architecture/blocks/README.md)** | What does each agent actually do? | with the code | [blocks index](architecture/blocks/README.md) |
-| **[product/](product/hitl-decision-model.md)** | Who decides what, and where? | rarely | [HITL decision model](product/hitl-decision-model.md) |
+| **[constitution/product/](constitution/product/README.md)** | How should an agent work in *this* repo? | when seams or guardrails change | [product constitution index](constitution/product/README.md) |
+| **[product/](product/README.md)** | Who decides what, and where? | rarely | [HITL decision model](product/hitl-decision-model.md) |
 | **[decisions/](decisions/)** | Why is it like this? | append-only | [09 — ADR index](architecture/09-architecture-decisions.md) |
 | **[status/](status/current-implementation.md)** | What's true today? | weekly | [status/current-implementation.md](status/current-implementation.md) |
 | **[roadmap/](roadmap/unit-catalog.md)** | What's next? | per unit | **[roadmap/unit-catalog.md](roadmap/unit-catalog.md)** — the flat catalog of independent units that replaced the phases ([ADR 0041](decisions/0041-phases-are-replaced-by-a-flat-catalog-of-independent-units.md)) |
 | **[constitution/specs/](constitution/specs/README.md)** | What was each feature meant to do, and what shipped? | per feature | [spec index — all phases](constitution/specs/README.md) |
 | **[vision/](vision/product-vision.md)** | Where does this end up? | rarely | [product-vision.md](vision/product-vision.md) — then [objective.md](vision/objective.md), [spec-ontology.md](vision/spec-ontology.md), [knowledge-placement.md](vision/knowledge-placement.md), [future-activities.md](vision/future-activities.md) |
 | **[diagrams/](diagrams/README.md)** | Show me. | with the code | [diagram index](diagrams/README.md) |
+
+`constitution/product/` and `docs/product/` share a word and answer different questions. The first
+is the coding workshop for this tree (rules, skills, map). The second is HITL routing for this
+platform (personas, gates, approval schema). Neither is a customer’s hosted brain; the onboarding
+template that *is* that split lives in [future-activities.md](vision/future-activities.md) D and F.
 
 `status/` and `roadmap/` are **indexes**, not single pages — each section/phase is its own file so
 one topic can be opened without loading the whole ledger (2026-08-22):

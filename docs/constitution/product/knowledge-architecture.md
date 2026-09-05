@@ -65,7 +65,8 @@ it holds superseded material only.
 Documents live in a folder named for volatility and audience ([ADR 0004](../../decisions/0004-docs-layered-by-volatility-and-audience.md)):
 
 - `architecture/` — how it works; narrative-stable; never inlines build status, it links to `status/`.
-- `product/` — who decides what; rarely changes.
+- `docs/product/` — who decides what (personas, HITL gates); rarely changes. Not this folder
+  (`constitution/product/` is the coding workshop).
 - `decisions/` — why; **append-only**.
 - `status/` — what's true today; **dated ledgers**, append an entry, never rewrite history, never
   re-argue a decision (link to `decisions/`).

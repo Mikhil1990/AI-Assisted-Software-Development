@@ -1,9 +1,10 @@
-// The org identity section: rename, switch, and create.
+// The org identity section: rename and switch. In-app org creation was retired
+// (unit P8, ADR 0091 VD10) — the only way to found a new org is a founder link
+// from the product owner; there is no in-app "create another org" control.
 //
 // Split out of the former single-file pages/Settings.tsx.
 import { useState } from "react";
 import {
-  createOrg,
   renameOrg,
 } from "../../api";
 import ErrorState from "../../components/ErrorState";
@@ -58,50 +59,7 @@ export function OrgSection() {
       ) : (
         <p className="settings-row">{currentOrg?.name}</p>
       )}
-
-      <CreateOrgControl />
     </section>
-  );
-}
-
-export function CreateOrgControl() {
-  const [newOrgName, setNewOrgName] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<unknown>(null);
-  const [created, setCreated] = useState(false);
-
-  async function handleCreate() {
-    if (!newOrgName.trim()) return;
-    setBusy(true);
-    setError(null);
-    setCreated(false);
-    try {
-      await createOrg(newOrgName.trim());
-      setNewOrgName("");
-      setCreated(true);
-    } catch (e) {
-      setError(e);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <>
-      <h3>Create another organization</h3>
-      {error ? <ErrorState error={error} /> : null}
-      <div className="settings-row">
-        <input className="input" type="text" placeholder="New org name" value={newOrgName} onChange={(e) => setNewOrgName(e.target.value)} />
-        <button className="btn" disabled={busy || !newOrgName.trim()} onClick={handleCreate}>
-          {busy ? "Creating…" : "Create"}
-        </button>
-      </div>
-      {created && (
-        <p className="hint">
-          Created, and you&apos;re a member. Use the org switcher in the sidebar to switch into it.
-        </p>
-      )}
-    </>
   );
 }
 

@@ -51,6 +51,10 @@ class AuthConfig:
     oidc_client_id: str
     oidc_client_secret: str
     session_secret: str
+    # The founder-link mint gate (unit P8, ADR 0091 VD1) — a static allowlist, not a
+    # role or the ADR 0017 platform-admin boundary. Empty by default: nobody can mint
+    # until a deployment sets AGENT_MONITORING_FOUNDER_EMAILS, which fails safe.
+    founder_emails: frozenset = frozenset()
 
 
 @dataclass
@@ -59,7 +63,7 @@ class Identity:
     distinguishes how it was resolved so CSRF enforcement (cookie only,
     never bearer/local) and `/api/me` can report accurately."""
 
-    org_id: str
+    org_id: Optional[str]
     user_id: Optional[str]
     email: Optional[str]
     auth_source: str  # "cookie" | "bearer"
@@ -116,11 +120,18 @@ def load_auth_config() -> AuthConfig:
             "`openssl rand -base64 32` rather than boot with a weak signing key."
         )
 
+    founder_emails = frozenset(
+        e.strip().lower()
+        for e in (os.environ.get("AGENT_MONITORING_FOUNDER_EMAILS") or "").split(",")
+        if e.strip()
+    )
+
     return AuthConfig(
         oidc_issuer=oidc_issuer,
         oidc_client_id=oidc_client_id,
         oidc_client_secret=oidc_client_secret,
         session_secret=session_secret,
+        founder_emails=founder_emails,
     )
 
 
@@ -132,7 +143,7 @@ def reset_auth_config_cache() -> None:
 
 # --- Session cookie (D9, ADR 0020) ------------------------------------------
 
-def create_session_token(config: AuthConfig, user_id: str, org_id: str, csrf: str) -> str:
+def create_session_token(config: AuthConfig, user_id: str, org_id: Optional[str], csrf: str) -> str:
     now = datetime.now(timezone.utc)
     payload = {
         "sub": user_id,
@@ -277,3 +288,12 @@ def generate_api_token() -> "tuple[str, str, str]":
 
 def new_csrf_token() -> str:
     return _secrets.token_urlsafe(24)
+
+
+# --- Founder link (unit P8, ADR 0091, spec phase-b/36 tasks/02) -------------
+
+def new_founder_token() -> str:
+    """Opaque, CSPRNG-minted, unguessable — never derived from the target email
+    (VD2: a predictable token would reopen the same confused-deputy risk an
+    email-bound link exists to close)."""
+    return _secrets.token_urlsafe(32)

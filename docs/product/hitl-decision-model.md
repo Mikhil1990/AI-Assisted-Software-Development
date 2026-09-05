@@ -1,5 +1,10 @@
 # HITL Decision Model
 
+> **Not the product constitution.** This folder (`docs/product/`) is who decides what on *this*
+> platform. How agents work in this tree is
+> [`docs/constitution/product/`](../constitution/product/README.md). Customer onboarding must not
+> copy either folder — [future-activities.md](../vision/future-activities.md) D and F.
+
 The operational routing table: which pipeline stage produces a decision, which persona
 ([personas.md](personas.md)) it routes to, what they see, and whether it's built. This is the concrete
 answer to "how does the dashboard know who to ask" — every new approval type added to the system

@@ -202,6 +202,21 @@ def create_app(
         redirect_uri = request.url_for("auth_callback")
         return await oauth_client.authorize_redirect(request, redirect_uri)
 
+    @app.get("/auth/founder/{token}")
+    async def auth_founder_start(token: str, request: Request):
+        """Landing on a founder link redirects into the normal Auth0 flow (unit P8,
+        ADR 0091 §2) — sign-in itself is unchanged; only what happens after it differs.
+        The token rides through the OIDC round trip in the same transient,
+        signed-cookie session `authorize_redirect` already uses for its own
+        state/nonce/code_verifier (the `SessionMiddleware` registered above), under a
+        key of its own so it never collides with authlib's. `_auth_callback_impl`
+        pops it back out and validates it there — this route does not look the token
+        up at all, so a bad/expired/consumed token here still degrades to an ordinary
+        sign-in rather than a broken page before the user even reaches Auth0."""
+        request.session["founder_token"] = token
+        redirect_uri = request.url_for("auth_callback")
+        return await oauth_client.authorize_redirect(request, redirect_uri)
+
     @app.get("/auth/callback")
     async def auth_callback(request: Request):
         """Thin wrapper around the real callback. This route used to fail as a bare 500 with
@@ -239,13 +254,11 @@ def create_app(
         # Only a provider-verified address may adopt an existing account (see below).
         email_verified = bool(raw_email) and userinfo.get("email_verified") is True
 
-        def _personal_org(conn, user_id: str) -> str:
-            org_id = str(uuid.uuid4())
-            db.create_org(conn, org_id, name=f"{email}'s Org")
-            db.add_org_member(conn, org_id, user_id, role="admin")
-            return org_id
-
-        def _resolve_user() -> Tuple[str, str]:
+        def _resolve_user() -> Tuple[str, Optional[str]]:
+            """Org founding is founder-link-only (ADR 0091) — a sign-in with no org
+            memberships returns `org_id=None`; it never creates one. Email
+            normalization for account linking (VD11) lands with the founder-link
+            path in Task 02, not here."""
             conn = db.get_connection(app.state.db_path)
             try:
                 user = db.get_user_by_oidc_subject(conn, oidc_subject)
@@ -269,17 +282,18 @@ def create_app(
                             )
                         db.update_user_oidc_subject(conn, existing["id"], oidc_subject)
                         orgs = db.list_orgs_for_user(conn, existing["id"])
-                        org_id = orgs[0]["id"] if orgs else _personal_org(conn, existing["id"])
+                        org_id = orgs[0]["id"] if orgs else None
                         return existing["id"], org_id
-                    # First sign-in (D3): a personal org is created in the same pass,
-                    # so a solo user never sees an org-creation step.
+                    # First sign-in with no founder-link token (ADR 0091): a user account is
+                    # created with zero org memberships; the SPA shows the waiting screen
+                    # until an admin adds them.
                     user_id = str(uuid.uuid4())
                     db.create_user(
                         conn, user_id, email=email, oidc_subject=oidc_subject, display_name=userinfo.get("name")
                     )
-                    return user_id, _personal_org(conn, user_id)
+                    return user_id, None
                 orgs = db.list_orgs_for_user(conn, user["id"])
-                org_id = orgs[0]["id"] if orgs else _personal_org(conn, user["id"])
+                org_id = orgs[0]["id"] if orgs else None
                 return user["id"], org_id
             finally:
                 conn.close()
@@ -289,9 +303,50 @@ def create_app(
         # sign-in it does three writes.
         user_id, org_id = await asyncio.to_thread(_resolve_user)
 
+        # Founder-link consume (unit P8, ADR 0091 §2, VD1-VD5/VD14). Only attempted for
+        # a waiting user (`org_id is None`) — an already-org-scoped sign-in has nothing
+        # for a founder link to found. `request.session` is the same transient,
+        # signed-cookie session `authorize_redirect` uses for its own OIDC state; the
+        # token was stashed there by `/auth/founder/{token}` and is popped exactly once
+        # here, whether or not it turns out to be usable.
+        founder_token = request.session.pop("founder_token", None)
+        founder_error: Optional[str] = None
+        if founder_token and org_id is None:
+
+            def _consume_founder_link() -> Tuple[Optional[str], Optional[str]]:
+                conn = db.get_connection(app.state.db_path)
+                try:
+                    link = db.get_founder_link(conn, founder_token)
+                    now = _now_iso()
+                    if link is None or link["consumed_at"] is not None or link["expires_at"] <= now:
+                        # Missing, already consumed, or past TTL — degrade to the ordinary
+                        # zero-org sign-in path (Task 01), not an error (VD3, Step 3).
+                        return None, None
+                    if link["email"].strip().lower() != email.strip().lower() or not email_verified:
+                        # A mismatched (or unverified) email does not consume the token,
+                        # and must surface a message rather than silently skip founding
+                        # (Step 3) — the signer needs to know to use the invited address.
+                        return None, "email_mismatch"
+                    if not db.consume_founder_link(conn, founder_token, user_id, now):
+                        # Lost a race with a concurrent consume of the same token.
+                        return None, None
+                    new_org_id = str(uuid.uuid4())
+                    # A default name, not a naming prompt (VD4 allows either shape for the
+                    # smaller diff) — the new admin renames it via the existing
+                    # PATCH /api/orgs/{org_id} control (Settings > Org) immediately after
+                    # landing, the same control any org already uses to rename itself.
+                    db.create_org(conn, new_org_id, name=f"{email.split('@')[0]}'s Team")
+                    db.add_org_member(conn, new_org_id, user_id, role="admin")
+                    return new_org_id, None
+                finally:
+                    conn.close()
+
+            org_id, founder_error = await asyncio.to_thread(_consume_founder_link)
+
         csrf_value = auth.new_csrf_token()
         session_token = auth.create_session_token(auth_config, user_id, org_id, csrf_value)
-        resp = RedirectResponse(url="/app")
+        redirect_url = "/app?founder_error=email_mismatch" if founder_error == "email_mismatch" else "/app"
+        resp = RedirectResponse(url=redirect_url)
         resp.set_cookie(
             auth.SESSION_COOKIE_NAME,
             session_token,
@@ -321,15 +376,17 @@ def create_app(
             conn.close()
 
     @app.post("/api/orgs")
-    def api_create_org(body: OrgCreateRequest, identity: Identity = Depends(require_csrf_header)):
-        conn = db.get_connection(app.state.db_path)
-        try:
-            org_id = str(uuid.uuid4())
-            db.create_org(conn, org_id, body.name)
-            db.add_org_member(conn, org_id, identity.user_id, role="admin")
-            return db.get_org(conn, org_id)
-        finally:
-            conn.close()
+    def api_create_org(identity: Identity = Depends(require_csrf_header)):
+        """In-app org creation is retired (unit P8, ADR 0091 VD10) — founder-link
+        mint/consume is the only path to a new org. The route stays registered (rather
+        than deleted) so a stale client gets an explicit 403 instead of a bare 404;
+        it 403s unconditionally for every caller, admin included — there is no
+        exception path."""
+        raise HTTPException(
+            status_code=403,
+            detail="Creating a new organization in-app is no longer supported. Ask "
+            "the product owner for a founder link to found a new team.",
+        )
 
     @app.patch("/api/orgs/{org_id}")
     def api_update_org(org_id: str, body: OrgUpdateRequest, identity: Identity = Depends(require_csrf_header)):
@@ -436,20 +493,81 @@ def create_app(
         who has never signed in yet has no `users` row (users are created only via OIDC
         sign-in, matched on `oidc_subject`), so there is nothing to add to `org_members`
         until they sign in themselves; this route only completes for an email that
-        already has an account."""
+        already has an account. Sends a notification email on success (unit P8 tasks/03,
+        VD8) reusing `email_client_from_env` the same way founder-invite mint does —
+        never fails the request on a channel outage."""
+        email = body.email.strip().lower()
         conn = db.get_connection(app.state.db_path)
         try:
             _require_org_admin(conn, identity, org_id)
-            invitee = db.get_user_by_email(conn, body.email)
+            invitee = db.get_user_by_email(conn, email)
             if not invitee:
                 raise HTTPException(
                     status_code=404,
                     detail="No account exists yet for that email — they must sign in once before they can be added.",
                 )
             db.add_org_member(conn, org_id, invitee["id"])
-            return {"org_id": org_id, "user_id": invitee["id"], "email": body.email}
+            org = db.get_org(conn, org_id)
         finally:
             conn.close()
+
+        email_client = email_client_from_env()
+        if email_client:
+            try:
+                email_client.send(
+                    email,
+                    "You've been added to a team",
+                    f"You've been added to \"{org['name']}\" on the Agent Platform. "
+                    "Sign in to see it in your org switcher.",
+                )
+            except Exception as exc:  # never fail the invite on a channel outage
+                logger.error("Team-add email to %s failed: %s", email, exc)
+
+        return {"org_id": org_id, "user_id": invitee["id"], "email": email}
+
+    @app.post("/api/founder-invites")
+    def api_create_founder_invite(
+        body: FounderInviteCreateRequest, identity: Identity = Depends(require_csrf_header)
+    ):
+        """Mint a founder link (unit P8, ADR 0091 §1). Gated by a static allowlist read
+        at process start into `auth_config.founder_emails` — deliberately not a role and
+        not the ADR 0017 platform-admin boundary (VD1). The target email is only bound
+        to the token; the new admin names their own org/team when they consume it (VD4).
+        Returns the raw URL regardless of whether the email send succeeded (VD5) — the
+        owner is never blocked on mail delivery."""
+        if (identity.email or "").strip().lower() not in auth_config.founder_emails:
+            raise HTTPException(status_code=403, detail="Not authorized to found new organizations")
+        target_email = body.email.strip().lower()
+        if not target_email:
+            raise HTTPException(status_code=422, detail="email is required")
+
+        token = auth.new_founder_token()
+        minted_at = datetime.now(timezone.utc)
+        expires_at = minted_at + timedelta(days=7)
+        conn = db.get_connection(app.state.db_path)
+        try:
+            db.create_founder_link(
+                conn, token, target_email, identity.user_id, minted_at.isoformat(), expires_at.isoformat()
+            )
+        finally:
+            conn.close()
+
+        base_url = (os.environ.get("AGENT_MONITORING_APP_BASE_URL") or "").rstrip("/")
+        url = f"{base_url}/auth/founder/{token}" if base_url else f"/auth/founder/{token}"
+
+        email_client = email_client_from_env()
+        if email_client:
+            try:
+                email_client.send(
+                    target_email,
+                    "You're invited to found a team",
+                    f"Follow this link to create your team:\n\n{url}\n\n"
+                    "This link expires in 7 days and can only be used once.",
+                )
+            except Exception as exc:  # never fail the mint on a channel outage (notifications.py's pattern)
+                logger.error("Founder-link email to %s failed: %s", target_email, exc)
+
+        return {"url": url, "email": target_email, "expires_at": expires_at.isoformat()}
 
     @app.put("/api/orgs/{org_id}/members/{user_id}")
     def api_set_member_role(
@@ -1859,7 +1977,7 @@ def create_app(
         ]
 
     @app.post("/api/tokens")
-    def api_create_token(body: ApiTokenCreateRequest, identity: Identity = Depends(require_csrf_header)):
+    def api_create_token(body: ApiTokenCreateRequest, identity: Identity = Depends(require_org_csrf_header)):
         plaintext, prefix, token_hash = auth.generate_api_token()
         expires_at = None
         if body.expires_in_days:
@@ -1894,7 +2012,7 @@ def create_app(
     # valid: it means "all defaults" (D4: immediate for approvals, digest otherwise).
 
     @app.get("/api/me/notification-preferences")
-    def api_list_notification_preferences(identity: Identity = Depends(get_identity)):
+    def api_list_notification_preferences(identity: Identity = Depends(require_org_identity)):
         conn = db.get_connection(app.state.db_path)
         try:
             return db.list_notification_preferences(conn, identity.user_id, identity.org_id)
@@ -1903,7 +2021,7 @@ def create_app(
 
     @app.put("/api/me/notification-preferences")
     def api_update_notification_preference(
-        body: NotificationPreferenceUpdateRequest, identity: Identity = Depends(require_csrf_header)
+        body: NotificationPreferenceUpdateRequest, identity: Identity = Depends(require_org_csrf_header)
     ):
         conn = db.get_connection(app.state.db_path)
         try:
@@ -1917,7 +2035,7 @@ def create_app(
     # --- JSON API -----------------------------------------------------
 
     @app.post("/api/runs", status_code=201)
-    def api_ingest_run(body: RunIngestRequest, identity: Identity = Depends(get_identity)):
+    def api_ingest_run(body: RunIngestRequest, identity: Identity = Depends(require_org_identity)):
         """Ingest an already-completed native-skill run (phase-b/13, ADR 0044).
 
         `initiated_by` and `tenant_id` are stamped from the authenticated Identity — never
@@ -1964,7 +2082,7 @@ def create_app(
 
     @app.post("/api/cloud-proposals", status_code=201)
     def api_ingest_cloud_proposal(
-        body: CloudProposalRequest, identity: Identity = Depends(get_identity)
+        body: CloudProposalRequest, identity: Identity = Depends(require_org_identity)
     ):
         """Ingest a Track C `ChangeProposal` from the execution runtime (unit R7,
         ADR 0063 §5 / spec phase-b/22 VD5–VD6). Creates one `pending_approval` run + one
@@ -2023,7 +2141,7 @@ def create_app(
 
     @app.post("/api/cloud-proposals/{proposal_id}/verification")
     def api_post_cloud_verification(
-        proposal_id: str, body: dict, identity: Identity = Depends(get_identity)
+        proposal_id: str, body: dict, identity: Identity = Depends(require_org_identity)
     ):
         """Record a read-only `expected_check` result onto a `cloud_change` gate (unit R7
         tasks/02). Merged into the approval's `patch_data` under `verification` — it never
@@ -2043,7 +2161,7 @@ def create_app(
 
     @app.post("/api/baseline/sections", status_code=201)
     def api_ingest_baseline_section(
-        body: BaselineSectionIngestRequest, identity: Identity = Depends(get_identity)
+        body: BaselineSectionIngestRequest, identity: Identity = Depends(require_org_identity)
     ):
         """Ingest one derived arc42 baseline section (unit D1, ADR 0047), or a
         hand-authored vision section (unit D5, ADR 0076 §1).
@@ -2138,7 +2256,7 @@ def create_app(
 
     @app.post("/api/docs-mirror/files", status_code=201)
     def api_ingest_docs_mirror(
-        body: DocMirrorIngestRequest, identity: Identity = Depends(get_identity)
+        body: DocMirrorIngestRequest, identity: Identity = Depends(require_org_identity)
     ):
         """Ingest the current documentation file set for one repo connection (unit D7,
         ADR 0075). `tenant_id` comes from the authenticated Identity, never the body.
@@ -2174,7 +2292,7 @@ def create_app(
     def api_get_baseline_section_digest(
         repo_connection_id: str,
         arc42_section: str,
-        identity: Identity = Depends(get_identity),
+        identity: Identity = Depends(require_org_identity),
     ):
         """The runtime's pre-draft input-gate (ADR 0048 §2): return the stored
         `input_digest` for one section so `agent-cli report-baseline` can skip the LLM
@@ -2199,7 +2317,7 @@ def create_app(
     def api_open_section_ratification(
         section_id: str,
         body: SectionRatificationOpenRequest,
-        identity: Identity = Depends(require_csrf_header),
+        identity: Identity = Depends(require_org_csrf_header),
     ):
         """Open a `section_ratification` approval for one baseline section (unit D1,
         ADR 0047 §5). The section's *current* version is recorded as the ratification
@@ -2532,7 +2650,7 @@ def create_app(
 
     @app.post("/api/profile/answers", status_code=201)
     def api_ingest_profile_answer(
-        body: ProfileAnswerIngestRequest, identity: Identity = Depends(get_identity)
+        body: ProfileAnswerIngestRequest, identity: Identity = Depends(require_org_identity)
     ):
         """Ingest one onboarding-interview answer (unit D6, ADR 0071 §2/§4, tasks/02) —
         the `POST /api/baseline/sections` sibling. An unknown `field_key` is rejected,
@@ -2608,7 +2726,7 @@ def create_app(
         limit: int = 50,
         offset: int = 0,
         actor: Optional[str] = None,
-        identity: Identity = Depends(get_identity),
+        identity: Identity = Depends(require_org_identity),
     ):
         conn = db.get_connection(app.state.db_path)
         try:
@@ -2617,7 +2735,7 @@ def create_app(
             conn.close()
 
     @app.get("/api/runs/{run_id}")
-    def api_get_run(run_id: str, identity: Identity = Depends(get_identity)):
+    def api_get_run(run_id: str, identity: Identity = Depends(require_org_identity)):
         conn = db.get_connection(app.state.db_path)
         try:
             run = db.get_run(conn, identity.org_id, run_id)
@@ -2628,7 +2746,7 @@ def create_app(
         return run
 
     @app.get("/api/runs/{run_id}/context")
-    def api_get_run_context(run_id: str, identity: Identity = Depends(get_identity)):
+    def api_get_run_context(run_id: str, identity: Identity = Depends(require_org_identity)):
         conn = db.get_connection(app.state.db_path)
         try:
             run = db.get_run(conn, identity.org_id, run_id)
@@ -2644,7 +2762,7 @@ def create_app(
         return {"context": context, "pipeline_stages": stages}
 
     @app.get("/api/stats")
-    def api_stats(identity: Identity = Depends(get_identity)):
+    def api_stats(identity: Identity = Depends(require_org_identity)):
         conn = db.get_connection(app.state.db_path)
         try:
             return db.get_stats(conn, identity.org_id)
@@ -2661,7 +2779,7 @@ def create_app(
         repo: Optional[str] = None,
         file: Optional[str] = None,
         actor: Optional[str] = None,
-        identity: Identity = Depends(get_identity),
+        identity: Identity = Depends(require_org_identity),
     ):
         conn = db.get_connection(app.state.db_path)
         try:
@@ -2682,7 +2800,7 @@ def create_app(
         return sessions
 
     @app.get("/api/sessions/{session_id}")
-    def api_get_session(session_id: str, identity: Identity = Depends(get_identity)):
+    def api_get_session(session_id: str, identity: Identity = Depends(require_org_identity)):
         conn = db.get_connection(app.state.db_path)
         try:
             session = db.get_session(conn, identity.org_id, session_id)
@@ -2699,7 +2817,7 @@ def create_app(
         return {**session, "runs": runs, "participants": participants}
 
     @app.post("/api/sessions/{session_id}/close")
-    def api_close_session(session_id: str, identity: Identity = Depends(require_csrf_header)):
+    def api_close_session(session_id: str, identity: Identity = Depends(require_org_csrf_header)):
         repo_root = _require_session_repo_root(app)
         conn = db.get_connection(app.state.db_path)
         try:
@@ -2726,7 +2844,7 @@ def create_app(
     def api_update_session_digest(
         session_id: str,
         body: SessionDigestUpdateRequest,
-        identity: Identity = Depends(require_csrf_header),
+        identity: Identity = Depends(require_org_csrf_header),
     ):
         repo_root = _require_session_repo_root(app)
         conn = db.get_connection(app.state.db_path)
@@ -2750,7 +2868,7 @@ def create_app(
         return session
 
     @app.get("/api/files/context")
-    def api_file_context(path: str, identity: Identity = Depends(get_identity)):
+    def api_file_context(path: str, identity: Identity = Depends(require_org_identity)):
         from agent_core.context import docs_bridge
 
         repo_root = _require_session_repo_root(app)
@@ -2788,7 +2906,7 @@ def create_app(
     # --- Agent registry (Phase D spec 02) --------------------------------
 
     @app.get("/api/agents")
-    def api_list_agents(identity: Identity = Depends(get_identity)):
+    def api_list_agents(identity: Identity = Depends(require_org_identity)):
         from agent_core.agents.registry import get_agent_registry
 
         conn = db.get_connection(app.state.db_path)
@@ -2804,7 +2922,7 @@ def create_app(
             conn.close()
 
     @app.get("/api/agents/{name}")
-    def api_get_agent(name: str, identity: Identity = Depends(get_identity)):
+    def api_get_agent(name: str, identity: Identity = Depends(require_org_identity)):
         from agent_core.agents.registry import get_agent_registry
 
         entry = next((e for e in get_agent_registry() if e["name"] == name), None)
@@ -2843,7 +2961,7 @@ def create_app(
     # --- Job queue (Orchestrator v1) ------------------------------------
 
     @app.post("/api/jobs")
-    def api_create_job(job: JobCreateRequest, identity: Identity = Depends(require_csrf_header)):
+    def api_create_job(job: JobCreateRequest, identity: Identity = Depends(require_org_csrf_header)):
         conn = db.get_connection(app.state.db_path)
         try:
             setting = db.get_org_agent_setting(conn, identity.org_id, job.action)
@@ -2870,7 +2988,7 @@ def create_app(
         status: Optional[str] = None,
         limit: int = 50,
         offset: int = 0,
-        identity: Identity = Depends(get_identity),
+        identity: Identity = Depends(require_org_identity),
     ):
         """Phase D spec 05: one merged, org-scoped feed of jobs + runs with a unified
         status vocabulary — see db.list_activity's docstring for the merge/filter rules."""
@@ -2893,7 +3011,7 @@ def create_app(
             conn.close()
 
     @app.get("/api/activity/stream")
-    async def api_activity_stream(request: Request, identity: Identity = Depends(get_identity)):
+    async def api_activity_stream(request: Request, identity: Identity = Depends(require_org_identity)):
         """Phase D spec 05, task 02 step 4: SSE per D2 — one-way, org-scoped push of
         `/api/activity` row changes. No pub/sub exists anywhere in this codebase, so this
         is a poll-and-diff loop over the same `db.list_activity` query the plain GET
@@ -2935,7 +3053,7 @@ def create_app(
         return StreamingResponse(event_stream(), media_type="text/event-stream")
 
     @app.get("/api/jobs")
-    def api_list_jobs(status: Optional[str] = None, identity: Identity = Depends(get_identity)):
+    def api_list_jobs(status: Optional[str] = None, identity: Identity = Depends(require_org_identity)):
         conn = db.get_connection(app.state.db_path)
         try:
             return db.list_jobs(conn, identity.org_id, status=status)
@@ -2943,7 +3061,7 @@ def create_app(
             conn.close()
 
     @app.get("/api/jobs/{job_id}")
-    def api_get_job(job_id: str, identity: Identity = Depends(get_identity)):
+    def api_get_job(job_id: str, identity: Identity = Depends(require_org_identity)):
         conn = db.get_connection(app.state.db_path)
         try:
             job = db.get_job(conn, identity.org_id, job_id)
@@ -2954,7 +3072,7 @@ def create_app(
         return job
 
     @app.post("/api/jobs/{job_id}/pause")
-    def api_pause_job(job_id: str, identity: Identity = Depends(require_csrf_header)):
+    def api_pause_job(job_id: str, identity: Identity = Depends(require_org_csrf_header)):
         conn = db.get_connection(app.state.db_path)
         try:
             if not db.pause_job(conn, identity.org_id, job_id):
@@ -2964,7 +3082,7 @@ def create_app(
             conn.close()
 
     @app.post("/api/jobs/{job_id}/resume")
-    def api_resume_job(job_id: str, identity: Identity = Depends(require_csrf_header)):
+    def api_resume_job(job_id: str, identity: Identity = Depends(require_org_csrf_header)):
         conn = db.get_connection(app.state.db_path)
         try:
             if not db.resume_job(conn, identity.org_id, job_id):
@@ -2974,7 +3092,7 @@ def create_app(
             conn.close()
 
     @app.post("/api/jobs/{job_id}/cancel")
-    def api_cancel_job(job_id: str, identity: Identity = Depends(require_csrf_header)):
+    def api_cancel_job(job_id: str, identity: Identity = Depends(require_org_csrf_header)):
         conn = db.get_connection(app.state.db_path)
         try:
             result = db.cancel_job(conn, identity.org_id, job_id)
@@ -3016,7 +3134,7 @@ def create_app(
         return schedule
 
     @app.post("/api/schedules", status_code=201)
-    def api_create_schedule(schedule: ScheduleCreateRequest, identity: Identity = Depends(require_csrf_header)):
+    def api_create_schedule(schedule: ScheduleCreateRequest, identity: Identity = Depends(require_org_csrf_header)):
         if not croniter.is_valid(schedule.cron):
             raise HTTPException(status_code=400, detail=f"Invalid cron expression: {schedule.cron!r}")
         conn = db.get_connection(app.state.db_path)
@@ -3038,7 +3156,7 @@ def create_app(
             conn.close()
 
     @app.get("/api/schedules")
-    def api_list_schedules(enabled: Optional[bool] = None, identity: Identity = Depends(get_identity)):
+    def api_list_schedules(enabled: Optional[bool] = None, identity: Identity = Depends(require_org_identity)):
         conn = db.get_connection(app.state.db_path)
         try:
             return [_enrich_schedule(conn, s) for s in db.list_schedules(conn, tenant_id=identity.org_id, enabled=enabled)]
@@ -3082,7 +3200,7 @@ def create_app(
         return None
 
     @app.post("/api/schedules/{schedule_id}/run-now", status_code=202)
-    def api_run_schedule_now(schedule_id: str, identity: Identity = Depends(require_csrf_header)):
+    def api_run_schedule_now(schedule_id: str, identity: Identity = Depends(require_org_csrf_header)):
         from agent_core.orchestrator import enqueue_job
 
         conn = db.get_connection(app.state.db_path)
@@ -3105,7 +3223,7 @@ def create_app(
         status: Optional[str] = None,
         assigned_to: Optional[str] = None,
         stale: Optional[bool] = None,
-        identity: Identity = Depends(get_identity),
+        identity: Identity = Depends(require_org_identity),
     ):
         # phase-b/14 / VD3: only the literal "me" is honored, resolved against the
         # caller's own id. Any other value is ignored (falls back to unfiltered),
@@ -3125,7 +3243,7 @@ def create_app(
             conn.close()
 
     @app.get("/api/approvals/{approval_id}")
-    def api_get_approval(approval_id: str, identity: Identity = Depends(get_identity)):
+    def api_get_approval(approval_id: str, identity: Identity = Depends(require_org_identity)):
         """One approval, org-scoped. Used by `agent-cli infra-verify` to pull a
         `cloud_change` proposal's payload (unit R7 tasks/02)."""
         conn = db.get_connection(app.state.db_path)
@@ -3138,7 +3256,7 @@ def create_app(
             conn.close()
 
     @app.get("/api/approvals/{approval_id}/delta")
-    def api_approval_delta(approval_id: str, identity: Identity = Depends(get_identity)):
+    def api_approval_delta(approval_id: str, identity: Identity = Depends(require_org_identity)):
         """The staleness delta for a `section_ratification` approval (unit D3, VD2): a
         prose diff of the signed snapshot against the section's current text, plus the
         section's current correspondence artifacts (unit D2). Works for a stale resolved
@@ -3193,7 +3311,7 @@ def create_app(
             conn.close()
 
     @app.post("/api/approvals/{approval_id}/approve")
-    def api_approve(approval_id: str, identity: Identity = Depends(require_csrf_header)):
+    def api_approve(approval_id: str, identity: Identity = Depends(require_org_csrf_header)):
         conn = db.get_connection(app.state.db_path)
         try:
             try:
@@ -3227,7 +3345,7 @@ def create_app(
     def api_reject(
         approval_id: str,
         reason: str = Form(...),
-        identity: Identity = Depends(get_identity),
+        identity: Identity = Depends(require_org_identity),
         csrf_token: Optional[str] = Form(None),
     ):
         _check_csrf(identity, csrf_token)
@@ -3255,7 +3373,7 @@ def create_app(
     # `pending`.
 
     @app.get("/api/approvals/{approval_id}/recommendations")
-    def api_list_recommendations(approval_id: str, identity: Identity = Depends(get_identity)):
+    def api_list_recommendations(approval_id: str, identity: Identity = Depends(require_org_identity)):
         conn = db.get_connection(app.state.db_path)
         try:
             approval = db.get_approval(conn, identity.org_id, approval_id)
@@ -3269,7 +3387,7 @@ def create_app(
     def api_create_recommendation(
         approval_id: str,
         body: RecommendationCreateRequest,
-        identity: Identity = Depends(require_csrf_header),
+        identity: Identity = Depends(require_org_csrf_header),
     ):
         """Any org member attaches a recommendation to a *pending* decision (ADR 0037:
         "anyone may recommend; one person decides"). `409` if the decision is already
@@ -3314,7 +3432,7 @@ def create_app(
     def api_raise_urgency(
         approval_id: str,
         body: UrgencyRaiseRequest,
-        identity: Identity = Depends(require_csrf_header),
+        identity: Identity = Depends(require_org_csrf_header),
     ):
         reason = body.reason.strip()
         if not reason:
@@ -3394,7 +3512,7 @@ def create_app(
             conn.close()
 
     @app.get("/api/dossiers/{dossier_id}")
-    def api_get_dossier(dossier_id: str, identity: Identity = Depends(get_identity)):
+    def api_get_dossier(dossier_id: str, identity: Identity = Depends(require_org_identity)):
         conn = db.get_connection(app.state.db_path)
         try:
             dossier = db.get_dossier(conn, identity.org_id, dossier_id)
@@ -3433,7 +3551,7 @@ def create_app(
 
     @app.post("/api/dossiers/{dossier_id}/assignments")
     def api_assign_dossier_persona(
-        dossier_id: str, body: AssignPersonaRequest, identity: Identity = Depends(require_csrf_header)
+        dossier_id: str, body: AssignPersonaRequest, identity: Identity = Depends(require_org_csrf_header)
     ):
         """phase-b/15 unit S3 / ADR 0037 / ADR 0050 §1: an org admin assigns a persona
         slot on a dossier to one of the org's members — per feature, from the roster, not
@@ -3466,7 +3584,7 @@ def create_app(
 
     @app.post("/api/dossiers/{dossier_id}/auto-delegations")
     def api_enable_auto_delegation(
-        dossier_id: str, body: AutoDelegationRequest, identity: Identity = Depends(require_csrf_header)
+        dossier_id: str, body: AutoDelegationRequest, identity: Identity = Depends(require_org_csrf_header)
     ):
         """unit S6 / ADR 0038 tier 3 / ADR 0053 §2: an org admin turns a persona slot to
         *auto* for this feature — a standing delegation, recorded, revocable, attributed
@@ -3513,7 +3631,7 @@ def create_app(
 
     @app.delete("/api/dossiers/{dossier_id}/auto-delegations/{persona}")
     def api_disable_auto_delegation(
-        dossier_id: str, persona: str, identity: Identity = Depends(require_csrf_header)
+        dossier_id: str, persona: str, identity: Identity = Depends(require_org_csrf_header)
     ):
         """Remove the standing auto delegation (unit S6, ADR 0053 §5–6). Admin-only. Does
         **not** touch any already-resolved approval — a past auto decision keeps its
@@ -3531,7 +3649,7 @@ def create_app(
             conn.close()
 
     @app.post("/api/dossiers/{dossier_id}/sections/{section}/ratify")
-    def api_ratify_dossier_section(dossier_id: str, section: str, identity: Identity = Depends(require_csrf_header)):
+    def api_ratify_dossier_section(dossier_id: str, section: str, identity: Identity = Depends(require_org_csrf_header)):
         """Sections 11 (Tech Lead) and 12 (Domain Expert) are ratified as a plain status
         flip, not a blocking `approvals` row (D5's ratification-without-a-gate for
         lower-stakes sections) — still persona-claim-gated (ADR 0022), same as the three

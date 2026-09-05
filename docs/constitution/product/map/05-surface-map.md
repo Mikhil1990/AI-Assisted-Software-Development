@@ -60,6 +60,21 @@ all routes below are still declared inline in `create_app` (`_app.py`); helpers 
 are in `_helpers.py`. `agent_monitoring.api.create_app` is unchanged. Layer B (routes →
 `routes/<family>.py` APIRouter modules) is pending.
 
+**Waiting users (unit P8, [ADR 0091](../../../decisions/0091-org-founding-is-founder-link-only-new-signins-wait.md), spec phase-b/36 `tasks/01`):**
+`Identity.org_id` is `Optional[str]` — a session with zero org memberships carries `org_id=None`.
+`GET /api/me`, `GET /api/orgs`, and `POST /api/session/switch-org` handle that explicitly (the
+first two don't need an org at all; the third scopes by the body's `org_id`, never the identity's).
+Every other route below that reads `identity.org_id` as an implicit tenant scope now depends on
+`require_org_identity`/`require_org_csrf_header` instead of `get_identity`/`require_csrf_header`
+— a `403 "No org membership yet"` for a waiting caller, rather than querying or writing with a
+null tenant scope. The full site-by-site list lives in the implementation log's 2026-09-05 entry,
+not repeated per-row here.
+
+**In-app org creation retired (unit P8 `tasks/03`, ADR 0091 VD10):** `POST /api/orgs` is kept
+registered but `403`s unconditionally for every caller, admin included — there is no exception
+path, and no request body is read. Founder-link mint/consume (`POST /api/founder-invites`,
+`GET /auth/founder/{token}`, above) is the only way to found an org.
+
 ### JSON API
 
 | Method + path | Calls | Notes |
@@ -109,7 +124,11 @@ are in `_helpers.py`. `agent_monitoring.api.create_app` is unchanged. Layer B (r
 | `POST /api/approvals/{id}/reject` | `reject_approval` | `reason` form field **required** |
 | `GET /api/approvals/{id}/recommendations` | `db.list_recommendations` | phase-b/26 (unit S4) — any member; `404` if the approval is not the caller's org's. Oldest-first `Recommendation[]` |
 | `POST /api/approvals/{id}/recommendations` | `db.create_recommendation` | phase-b/26 (unit S4, [ADR 0037](../../../decisions/0037-persona-slots-are-admin-assigned-display-is-open-to-all.md) / [ADR 0062](../../../decisions/0062-recommendations-are-their-own-record-type-never-an-approval-row.md)) — **any org member** (membership the only check), CSRF. `{body}`; `422` empty, `404` not the caller's, **`409` the decision is not `pending`**. A recommendation is input, never a signature — its own `recommendations` table, and no gate-resolution path reads it, so attaching one can never move a decision off `pending` |
-| `POST /api/orgs/{org_id}/invites` | `db.add_org_member` | **admin-only** (phase-b/10 S1) — `_require_org_admin`; `403` for a non-admin member |
+| `POST /api/founder-invites` | `db.create_founder_link` | unit P8, [ADR 0091](../../../decisions/0091-org-founding-is-founder-link-only-new-signins-wait.md) §1, spec phase-b/36 `tasks/02` — the only way to found an org. Gated by `identity.email` (lowercased) against the static `AGENT_MONITORING_FOUNDER_EMAILS` allowlist (`auth_config.founder_emails`) — **not** a role, not the ADR 0017 platform-admin boundary. `403` if the caller is not on the allowlist. `{email}` (target, lowercased at write); mints a single-use, 7-day-TTL, email-bound token, emails `/auth/founder/{token}` via `email_client_from_env` (never fails the mint on a channel outage), and returns `{url, email, expires_at}` regardless of send success (VD5). No mint UI shipped — API-only for now |
+| `GET /auth/founder/{token}` | (no DB read — the token is validated at consume, not here) | redirects into the normal OIDC flow, stashing `token` in the same transient, signed-cookie `SessionMiddleware` session `authorize_redirect` already uses for its own state/nonce, under its own key. A bad/expired/unknown token here still degrades to an ordinary sign-in — it is only ever checked in `_auth_callback_impl` |
+| `GET /auth/callback` (founder-link consume, unit P8) | `db.get_founder_link` + `db.consume_founder_link` + `db.create_org` + `db.add_org_member` | folded into the existing callback (ADR 0091 §2), attempted only when `_resolve_user` resolved `org_id=None` and the transient session carries a `founder_token`. Missing/consumed/expired token → falls through to the ordinary zero-org sign-in path (Task 01), silently. Verified-email mismatch → also falls through, does **not** consume the token, and redirects to `/app?founder_error=email_mismatch` (surfaced by the SPA). A match atomically consumes the token (`WHERE consumed_at IS NULL` — a second consume is a no-op), creates one org named from the signer's email local-part (a default, not a naming prompt — VD4 allows either shape; the new admin renames via the existing `PATCH /api/orgs/{org_id}` control), and adds the signer as `admin` |
+| `POST /api/orgs/{org_id}/invites` | `db.add_org_member` | **admin-only** (phase-b/10 S1) — `_require_org_admin`; `403` for a non-admin member. Email lookup is case-insensitive (VD11); on success sends a "you've been added" notification via `email_client_from_env`, never failing the request on a channel outage (unit P8 `tasks/03`, VD8) |
+| `PUT /api/orgs/{org_id}/members/{user_id}` | `db.set_org_role` | **admin-only** (phase-b/10 S1 `tasks/03`); wired into a Members role control in Settings (unit P8 `tasks/03`, VD9). `422` bad role, `404` not a member, `409` demoting the sole admin — surfaced in the UI, not pre-blocked client-side |
 | `PATCH /api/orgs/{org_id}` | `db.update_org_name` | **admin-only** (phase-b/10 S1); org rename |
 | `PUT /api/orgs/{org_id}/members/{user_id}` | `db.get_org_role` + `db.count_org_admins` + `db.set_org_role` | **admin-only** (phase-b/10 S1, VD6). Body `{role: "admin"｜"member"}`. `422` bad role · `404` target not a member · `409` would leave the org with zero admins · `200 {user_id, role}` |
 | `POST /api/orgs/{org_id}/repos` · `DELETE /api/orgs/{org_id}/repos/{repo_id}` | `db.create_repo_connection` / `db.delete_repo_connection` | **admin-only** (phase-b/10 S1). `POST` validates `remote_url` at write time via `api.py::_validate_remote_url` (unit X3 / [ADR 0070](../../../decisions/0070-repository-access-is-one-provider-agnostic-git-path-and-onboarding-runs-local-first.md) §5) → `422` (nothing stored) for any transport other than `https://`/`ssh://`/`git@host:owner/repo`, a leading `-`, embedded `user:pass@` in an `https://` authority, or whitespace/newline/NUL. `POST` body also takes `execution_mode` (`"local"` default ｜ `"hosted"`, `422` on any other value — `api.py::_validate_execution_mode`, ADR 0070 §4); the row's `execution_mode` is returned by `GET`/`POST` |

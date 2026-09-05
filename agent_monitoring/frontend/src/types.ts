@@ -151,9 +151,12 @@ export interface OrgSummary {
 
 export interface Me {
   user_id: string | null;
-  org_id: string;
+  // `null` for a waiting user with no org membership (ADR 0091) — the SPA shows the
+  // waiting screen instead of routing into an org-scoped page.
+  org_id: string | null;
   // Caller's role in the current org (per-org, not global — ADR 0045, spec phase-b/10).
-  role: "admin" | "member";
+  // `null` alongside `org_id: null`.
+  role: "admin" | "member" | null;
   orgs: OrgSummary[];
 }
 

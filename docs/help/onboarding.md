@@ -13,7 +13,7 @@
 
 If you are a fast-moving team looking to get started immediately, follow these three steps:
 
-1. **Sign In**: Go to `https://app.vyomgrid.com`, click **Sign In** (via GitHub or Google Workspace). Your organization is auto-created.
+1. **Sign In**: Go to `https://app.vyomgrid.com`, click **Sign In** (via GitHub or Google Workspace) using the founder-link invite the product owner sent you — that link is what creates your organization and makes you its admin ([ADR 0091](../decisions/0091-org-founding-is-founder-link-only-new-signins-wait.md); a sign-in with no founder link instead lands you in a waiting state until an existing admin adds you to a team).
 2. **Connect Repo (Local Mode — Zero Code Sent to Servers)**:
    In **Settings → Connected Repositories**, add your repo URL to get your `Connection ID`. Run inside your project directory:
    ```bash
@@ -97,10 +97,20 @@ The end-to-end web onboarding workflow:
 ```
 
 ### Step 1: Organization Creation & Sign-in
-1. Navigate to `https://app.vyomgrid.com`.
-2. Click **Sign In** and authenticate using your corporate SSO, Google Workspace, or GitHub account.
-3. Your organization (`org_id`) is provisioned automatically upon first login.
-4. The first user to register automatically receives the **Organization Admin** role, granting permission to configure repositories, cloud grants, and runtime settings.
+
+> **Org founding is founder-link-only** ([ADR 0091](../decisions/0091-org-founding-is-founder-link-only-new-signins-wait.md)):
+> a new organization is created only when the product owner mints a founder link and sends it to
+> your email. A sign-in with no founder link creates a user account with zero org memberships and
+> waits until an existing admin adds you to a team — it does not auto-found an org.
+
+1. The product owner emails you a founder-link invite (or you consume the link they hand you
+   directly).
+2. Follow the link, then click **Sign In** and authenticate using your corporate SSO, Google
+   Workspace, or GitHub account.
+3. Your organization (`org_id`) is created at that point, from the founder link, not from sign-in
+   alone.
+4. Consuming the founder link makes you that org's **Admin**, granting permission to configure
+   repositories, cloud grants, and runtime settings.
 
 ---
 

@@ -26,6 +26,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
+from agent_core.integrations.email import email_client_from_env
 from agent_monitoring import auth, db, telemetry
 from agent_monitoring.staleness import recompute_section_staleness
 from agent_monitoring.auth import AuthConfig, Identity
@@ -112,10 +113,6 @@ class ScheduleUpdateRequest(BaseModel):
     enabled: Optional[bool] = None
 
 
-class OrgCreateRequest(BaseModel):
-    name: str
-
-
 class OrgUpdateRequest(BaseModel):
     name: str
 
@@ -125,6 +122,14 @@ class OrgSwitchRequest(BaseModel):
 
 
 class InviteCreateRequest(BaseModel):
+    email: str
+
+
+class FounderInviteCreateRequest(BaseModel):
+    """POST /api/founder-invites body (unit P8, ADR 0091 VD1). The product owner
+    supplies only the target email at mint time — the new admin names their own
+    org/team when they land on the consume flow (VD4)."""
+
     email: str
 
 
@@ -2203,6 +2208,27 @@ def get_identity(request: Request) -> Identity:
 
 def require_csrf_header(request: Request, identity: Identity = Depends(get_identity)) -> Identity:
     _check_csrf(identity, request.headers.get("x-csrf-token"))
+    return identity
+
+
+def require_org_identity(identity: Identity = Depends(get_identity)) -> Identity:
+    """For every route that scopes its query or write by `identity.org_id` implicitly
+    (no `{org_id}` path segment checked through `_require_org_membership`/`_require_org_admin`)
+    — a waiting user with no org (`org_id=None`, ADR 0091) must get a clean 403 here
+    rather than the route querying or writing with a null tenant scope. Routes that
+    already take an explicit `{org_id}` path segment and check it, or that explicitly
+    handle a zero-org identity themselves (`GET /api/me`, `GET /api/orgs`,
+    `POST /api/session/switch-org`), keep using `get_identity`/`require_csrf_header` directly."""
+    if identity.org_id is None:
+        raise HTTPException(status_code=403, detail="No org membership yet")
+    return identity
+
+
+def require_org_csrf_header(identity: Identity = Depends(require_csrf_header)) -> Identity:
+    """`require_org_identity`'s CSRF-checked counterpart, for mutating routes with the
+    same implicit-org-scope shape."""
+    if identity.org_id is None:
+        raise HTTPException(status_code=403, detail="No org membership yet")
     return identity
 
 

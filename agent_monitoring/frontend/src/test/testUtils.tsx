@@ -2,7 +2,7 @@ import type { ReactElement, ReactNode } from "react";
 import { render } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { vi } from "vitest";
-import { IdentityContext } from "../identity";
+import { IdentityContext, type OrgIdentity } from "../identity";
 import { ToastProvider } from "../components/Toast";
 import type { Me } from "../types";
 
@@ -18,19 +18,19 @@ export function jsonResponse(body: unknown, init: { status?: number; ok?: boolea
   } as Response;
 }
 
-export function makeMe(overrides: Partial<Me> = {}): Me {
+export function makeMe(overrides: Partial<Me> = {}): OrgIdentity {
   return {
     user_id: "user-1",
     org_id: "org-1",
     role: "admin",
     orgs: [{ id: "org-1", name: "Acme", role: "admin" }],
     ...overrides,
-  };
+  } as OrgIdentity;
 }
 
 export function renderWithProviders(
   ui: ReactElement,
-  { me = makeMe(), route = "/" }: { me?: Me; route?: string } = {}
+  { me = makeMe(), route = "/" }: { me?: OrgIdentity; route?: string } = {}
 ) {
   function Wrapper({ children }: { children: ReactNode }) {
     return (

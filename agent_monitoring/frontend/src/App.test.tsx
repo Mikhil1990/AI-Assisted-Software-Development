@@ -77,6 +77,17 @@ describe("App — delegation link", () => {
   });
 });
 
+describe("App — waiting for an org (ADR 0091)", () => {
+  it("shows the waiting screen instead of the org-scoped shell for a zero-org identity", async () => {
+    fetchMe.mockResolvedValue({ user_id: "u1", org_id: null, role: null, orgs: [] });
+
+    render(<App />);
+
+    expect(await screen.findByText(/waiting for an invite/i)).toBeInTheDocument();
+    expect(screen.queryByText(/sign in/i)).not.toBeInTheDocument();
+  });
+});
+
 describe("App — org-mismatch deep link (OrgShell)", () => {
   it("switches the session when the URL's :orgId differs from the session org, then redirects", async () => {
     setUrl("/app/orgs/org-2/");

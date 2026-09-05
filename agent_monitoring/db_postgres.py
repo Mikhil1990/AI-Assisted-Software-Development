@@ -963,8 +963,9 @@ def get_user_by_oidc_subject(conn, oidc_subject: str) -> Optional[dict]:
 
 
 def get_user_by_email(conn, email: str) -> Optional[dict]:
+    """Case-insensitive on both sides (VD11) — mirrors db_sqlite.py (ADR 0007)."""
     with conn.cursor() as cur:
-        cur.execute("SELECT * FROM users WHERE email = %s", (email,))
+        cur.execute("SELECT * FROM users WHERE LOWER(email) = LOWER(%s)", (email,))
         row = cur.fetchone()
     return dict(row) if row else None
 
@@ -1098,6 +1099,38 @@ def list_orgs_for_user(conn, user_id: str) -> List[dict]:
         )
         rows = cur.fetchall()
     return [dict(row) for row in rows]
+
+
+# --- Founder links (unit P8, ADR 0091, spec phase-b/36 tasks/02) ------------
+
+def create_founder_link(conn, token: str, email: str, minted_by: str, minted_at: str, expires_at: str) -> None:
+    with conn.cursor() as cur:
+        cur.execute(
+            "INSERT INTO founder_links (token, email, minted_by, minted_at, expires_at) "
+            "VALUES (%s, %s, %s, %s, %s)",
+            (token, email, minted_by, minted_at, expires_at),
+        )
+    conn.commit()
+
+
+def get_founder_link(conn, token: str) -> Optional[dict]:
+    with conn.cursor() as cur:
+        cur.execute("SELECT * FROM founder_links WHERE token = %s", (token,))
+        row = cur.fetchone()
+    return dict(row) if row else None
+
+
+def consume_founder_link(conn, token: str, user_id: str, consumed_at: str) -> bool:
+    """Mirrors db_sqlite.py's atomic `WHERE consumed_at IS NULL` guard (VD3)."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE founder_links SET consumed_at = %s, consumed_by_user_id = %s "
+            "WHERE token = %s AND consumed_at IS NULL",
+            (consumed_at, user_id, token),
+        )
+        matched = cur.rowcount > 0
+    conn.commit()
+    return matched
 
 
 # --- Repo connections -------------------------------------------------------
