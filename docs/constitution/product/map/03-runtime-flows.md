@@ -436,14 +436,29 @@ Settings → Connect cloud   (components/ConnectCloud/index.tsx::ConnectCloudSec
          → row stored `pending`. Only a passing validate ever sets `active`.
      → (azure) PATCH .../cloud-grants/azure with the three references
 2. step "deploy"  — GET .../cloud-grants/{cloud}/template
-                    aws   : a CloudFormation template — IAM OIDC provider + a role whose trust
-                            policy pins BOTH audience and subject with StringEquals, plus an inline
-                            policy holding exactly the granted scopes' actions. Never ReadOnlyAccess.
+                    aws   : FIRST the panel asks one branching question (unit R17, ADR 0090 §1):
+                            "has this AWS account already been connected to VyomGrid before — by
+                            this org or another?" — answered by the admin, never inferred (no
+                            credential, no read access before `active`). The answer is sent as
+                            ?account_state=new|existing, with NO silent default (a 400 if omitted).
+                            account_state=new → render_aws_combined_template: today's single-stack
+                            CloudFormation template — IAM OIDC provider + a role whose trust policy
+                            pins BOTH audience and subject with StringEquals, plus an inline policy
+                            holding exactly the granted scopes' actions. Never ReadOnlyAccess.
                             Role + stack are named VyomGridFederatedReadRole-<first 8 of external_id>
                             (per grant, ADR 0084 — never a lookup key). The response also carries a
                             quick_create.console_url backed by a short-lived signed public URL
-                            (GET /api/cloud-grant-templates/aws?token=…, no audience in it);
-                            download-and-upload stays the primary path.
+                            (GET /api/cloud-grant-templates/aws?token=…, no audience in it, and only
+                            ever the combined template); download-and-upload stays the primary path.
+                            account_state=existing → render_aws_role_template: the role alone,
+                            taking the account's existing OIDC provider ARN as a template Parameter
+                            (never a same-stack {Ref}) — IAM permits exactly one provider per URL
+                            per account, so a second combined stack would fail EntityAlreadyExists
+                            and roll back. The response carries add_client_id_command /
+                            list_providers_command instead of quick_create — the admin runs
+                            `aws iam list-open-id-connect-providers` to find the ARN, extends its
+                            trust with `aws iam add-client-id-to-open-id-connect-provider`, then
+                            uploads the role-only template passing that ARN as the parameter.
                     gcp   : a gcloud sequence AND equivalent Terraform — WIF pool + provider pinning
                             audience and subject, a service account with only the scoped roles, one
                             principal:// impersonation binding. Never roles/viewer, never a
@@ -539,7 +554,7 @@ Settings → Connect cloud   (components/ConnectCloud/index.tsx::ConnectCloudSec
                     → T2 (`api.py::_t2_render_correction` →
                       `agent_core.connector_escalation.render_correction`) fires DETERMINISTICALLY
                       for `scope_mismatch` / `resource_conflict` / `input_invalid` — no model call —
-                      by re-invoking THE SAME renderer (`render_aws_cloudformation_template` /
+                      by re-invoking THE SAME renderer (`render_aws_combined_template` /
                       `render_gcp_grant_template` / `render_azure_grant_template`) the artifact
                       already used, from the grant's CURRENT structured values. The corrected
                       artifact + a diff + a fixed "nothing changes until you re-run it" statement
@@ -597,6 +612,16 @@ Settings → Connect cloud   (components/ConnectCloud/index.tsx::ConnectCloudSec
                     delete the IAM role + OIDC provider / the WIF pool + service account / the
                     enterprise application. Saying "disconnected" without that leaves a live trust
                     relationship the admin believes they removed.
+                    → AWS's command is `cloudRevocationCommand(cloud, grant)`, interpolating the
+                      grant's own `aws_stack_name` (ADR 0084 §1). It was a FIXED stack name until
+                      2026-09-05 and named a stack that does not exist — the one instruction that
+                      cuts our access, broken.
+                    → on an `active` grant the dialog ALSO states what reconnecting costs
+                      (`CLOUD_RECONNECT_COST`): a new audience is minted on the next POST (VD6, the
+                      409), so AWS/GCP console work must be redone. Azure says the opposite, and
+                      structurally — VD6a mints NO per-grant value, so reconnecting is re-pasting
+                      three GUIDs. The DELETE response carries the same warning, but `run()`
+                      discards the body: after the irreversible click it is a receipt, not a warning.
 ── the panel reads its step from the GRANT ROW, never from local UI state, so a customer who closes
    the tab mid-handshake (the normal case: deploying a stack takes minutes and often a different
    person) returns to where they were — and re-entry NEVER re-mints an audience, which would

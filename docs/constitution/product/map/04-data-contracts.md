@@ -525,14 +525,20 @@ in `0033`: `checks` / `warnings` / `write_capable_roles` / `failure_class` / `ra
 
 **The AWS artifact carries per-grant names, and its template has a signed public URL**
 (unit R13 `tasks/03`, [ADR 0084](../../../decisions/0084-customer-facing-cloud-artifacts-carry-per-grant-names.md)).
-`render_aws_cloudformation_template` names the IAM role
+`render_aws_combined_template` (unit R17, `tasks/01`, [ADR 0090](../../../decisions/0090-cloud-grant-artifacts-are-idempotent-and-azure-revocation-is-org-scoped-by-default.md)
+§1, replaces the former single `render_aws_cloudformation_template`) names the IAM role
 `VyomGridFederatedReadRole-<first 8 chars of external_id>` (and the quick-create stack the
 same) — derived from the grant, never customer-chosen, and **never read back as a key**:
 `validate_aws_grant` parses whatever ARN the customer pasted (`aws_role_arn`), so a grant
 deployed under the old bare name keeps validating (no schema change, no column, no
 migration — the name is not stored anywhere it is looked up). `GET …/cloud-grants/aws/template`
-returns a `quick_create` block (`console_url`, `template_url`, `stack_name`,
-`expires_in_seconds`); the template itself is served at `GET /api/cloud-grant-templates/aws`,
+requires `?account_state=new|existing` (no silent default, `400` if omitted): `new` returns
+`render_aws_combined_template`'s single-stack artifact plus a `quick_create` block
+(`console_url`, `template_url`, `stack_name`, `expires_in_seconds`); `existing` returns
+`render_aws_role_template`'s role-only artifact (the account's OIDC provider ARN as a template
+`Parameter`, since IAM permits exactly one provider per URL per account) plus
+`add_client_id_command`/`list_providers_command` instead of `quick_create`. The combined
+template itself is served at `GET /api/cloud-grant-templates/aws`,
 a **public** route gated by a signed `token` query param (`auth.create_cloud_template_token`,
 HS256 over `session_secret`, `purpose`-scoped, ~30 min, **no audience in it** — that stays in
 the body). Re-issuing mints a new token only; `audience` and `external_id` on the grant row
@@ -617,7 +623,7 @@ telemetry lands in `model_pass_telemetry` (above).
 [phase-b/33](../../specs/phase-b/33-connector-remediation-pass/spec-plan.md) `tasks/03`,
 ADR 0083 §1/§3/§5) — same presence gate as `remediation` above (else `null`). **`t2`**
 (`CloudRendererCorrection`): `corrected_artifact` (`string｜null` — **always** the return value
-of `render_aws_cloudformation_template`/`render_gcp_grant_template`/`render_azure_grant_template`,
+of `render_aws_combined_template`/`render_gcp_grant_template`/`render_azure_grant_template`,
 never model text), `diff` (a unified diff against the artifact the customer ran — may be
 empty), `message` (a fixed, deterministic demotion statement, never model-authored). Triggers
 deterministically for `scope_mismatch`/`resource_conflict`/`input_invalid` (no model call), or

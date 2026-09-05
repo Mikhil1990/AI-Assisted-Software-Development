@@ -602,7 +602,7 @@ def create_app(
 
     # --- Customer-granted cloud access (unit R12, ADR 0078 + ADR 0080) ------------
 
-    def _cloud_grant_body(row: dict) -> dict:
+    def _cloud_grant_body(row: dict, conn=None, org_id: Optional[str] = None) -> dict:
         """What a grant looks like over the wire. Safe to return whole: under ADR 0078
         there is no customer credential in existence, so there is nothing to withhold —
         every field is a reference, an identifier, or lifecycle state.
@@ -621,7 +621,12 @@ def create_app(
         for `permission_denied` and no other class, because a `service_disabled` denial is
         byte-identical on an over-privileged account and proves nothing. The evidence panel
         reads these booleans instead of re-deriving the rule or matching a provider message
-        (spec Evaluation Criterion 3)."""
+        (spec Evaluation Criterion 3).
+
+        `other_orgs_share_tenant` (unit R17 tasks/03, VD5) is computed only when `conn` and
+        `org_id` are passed — the single-grant read and the delete route, the two call
+        sites that precede an irreversible disconnect. It is a **boolean only**: never the
+        count, never the other org's id or name (ADR 0090 §3)."""
         from agent_core import connector_failures
 
         def _annotate_check(check: dict) -> dict:
@@ -636,7 +641,7 @@ def create_app(
                 ),
             }
 
-        return {
+        body = {
             "cloud": row["cloud"],
             "audience": row["audience"],
             "external_id": row["external_id"],
@@ -645,6 +650,13 @@ def create_app(
             # unit R16 (ADR 0087 §1) — the AWS-only region list; `[]` when unconfigured
             # (the blocked state, VD2), never a substituted default.
             "aws_regions": _split_scopes(row.get("aws_regions")),
+            # The per-grant CloudFormation stack name (ADR 0084 §1), derived here so the
+            # panel's revocation command names the stack that actually exists. Derived in
+            # exactly one place — the panel must never rebuild it from `AWS_STACK_NAME_BASE`
+            # in TypeScript, because these strings are an ADR-level decision and a second
+            # copy is a second thing to drift. `None` for a non-AWS grant, and for a grant
+            # minted before `external_id` existed, whose deployed stack we cannot name.
+            "aws_stack_name": _aws_grant_stack_name(row),
             "gcp_workload_identity_provider": row["gcp_workload_identity_provider"],
             "gcp_service_account_email": row["gcp_service_account_email"],
             "azure_tenant_id": row["azure_tenant_id"],
@@ -652,6 +664,12 @@ def create_app(
             "azure_subscription_id": row["azure_subscription_id"],
             "azure_resource_group": row["azure_resource_group"],
             "azure_log_analytics_workspace_id": row["azure_log_analytics_workspace_id"],
+            # unit R17 tasks/03 (ADR 0090 §3) — the exact `az role assignment delete`
+            # commands for THIS org's own access, derived here so the panel's revocation
+            # copy never rebuilds them from a base string in TypeScript (same convention
+            # as `aws_stack_name` above). `[]` for a non-Azure grant, or one with no
+            # resolvable scope yet.
+            "azure_role_removal_commands": _azure_grant_role_removal_commands(row),
             "preflight_can_create_identity": row["preflight_can_create_identity"],
             "status": row["status"],
             "last_validated_at": row["last_validated_at"],
@@ -675,7 +693,26 @@ def create_app(
             # The delegated-cloud-step wait state (unit R14, ADR 0082 §3) — row-derived
             # (VD1), `None` until a link is issued, never carrying the `jti` or the token.
             "delegation": _delegation_state(row),
+            # unit R17 tasks/03 (VD5, ADR 0090 §3) — Azure only, `False` for every other
+            # cloud/status and whenever `conn`/`org_id` were not passed. A boolean only:
+            # never the count, never the other org's id or name. Always present (never
+            # omitted) so the wire shape stays constant across every route that returns a
+            # grant, matching every other field here.
+            "other_orgs_share_tenant": (
+                bool(
+                    conn is not None
+                    and org_id is not None
+                    and row["cloud"] == "azure"
+                    and row["status"] == "active"
+                    and row.get("azure_tenant_id")
+                    and db.count_other_active_cloud_grants_by_tenant(
+                        conn, org_id, "azure", row["azure_tenant_id"]
+                    )
+                    > 0
+                )
+            ),
         }
+        return body
 
     @app.get("/api/orgs/{org_id}/cloud-grants")
     def api_list_cloud_grants(org_id: str, identity: Identity = Depends(get_identity)):
@@ -712,7 +749,7 @@ def create_app(
             row = db.get_org_cloud_grant(conn, org_id, cloud)
             if not row:
                 raise HTTPException(status_code=404, detail=f"No {cloud} grant for this org")
-            return _cloud_grant_body(row)
+            return _cloud_grant_body(row, conn, org_id)
         finally:
             conn.close()
 
@@ -856,7 +893,7 @@ def create_app(
             conn.close()
 
     @app.get("/api/orgs/{org_id}/cloud-grants/{cloud}/template")
-    def api_cloud_grant_template(org_id: str, cloud: str, request: Request):
+    def api_cloud_grant_template(org_id: str, cloud: str, request: Request, account_state: str = ""):
         """The artifact the admin — or the delegate — runs in their **own** console to
         create the trust (VD2). Reachable under a **delegation capability** for this one
         grant (unit R14, ADR 0082 §3): reading the template, including the ADR 0084 signed
@@ -939,6 +976,9 @@ def create_app(
                         project_id=(db.get_org_runtime_config(conn, org_id) or {}).get(
                             "secret_manager_project"
                         ),
+                        # unit R17 (ADR 0090 §2): per-grant pool/provider/service-account
+                        # IDs, mirroring the AWS route's `external_id=` just below.
+                        external_id=row["external_id"] or "",
                     )
                 except cloud_credentials.CloudCredentialError as exc:
                     raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -963,25 +1003,78 @@ def create_app(
                         "them back here to finish connecting.",
                     ],
                 }
-            try:
-                template = cloud_credentials.render_aws_cloudformation_template(
-                    issuer_url=issuer,
-                    audience=row["audience"],
-                    subject=subject,
-                    feature_scopes=scopes,
-                    # Per-grant role + stack names (ADR 0084 §1). Derived from the grant's
-                    # opaque external id; never read back as a key.
-                    external_id=row["external_id"] or "",
+            # unit R17 (ADR 0090 §1): the account/role split. No silent default — an admin
+            # who has not answered "has this AWS account connected before" gets a 400
+            # naming the fix, the same "no silent default" precedent as R16's AWS regions.
+            account_state = (account_state or "").strip().lower()
+            if account_state not in ("new", "existing"):
+                raise HTTPException(
+                    status_code=400,
+                    detail=(
+                        "account_state must be 'new' or 'existing' — has this AWS account "
+                        "already been connected to VyomGrid before, by this org or another?"
+                    ),
                 )
+            try:
+                if account_state == "existing":
+                    template = cloud_credentials.render_aws_role_template(
+                        issuer_url=issuer,
+                        audience=row["audience"],
+                        subject=subject,
+                        feature_scopes=scopes,
+                        # Per-grant role name (ADR 0084 §1). Derived from the grant's
+                        # opaque external id; never read back as a key.
+                        external_id=row["external_id"] or "",
+                    )
+                else:
+                    template = cloud_credentials.render_aws_combined_template(
+                        issuer_url=issuer,
+                        audience=row["audience"],
+                        subject=subject,
+                        feature_scopes=scopes,
+                        external_id=row["external_id"] or "",
+                    )
             except cloud_credentials.CloudCredentialError as exc:
                 raise HTTPException(status_code=400, detail=str(exc)) from exc
-            # The CloudFormation quick-create link (ADR 0084 §3). The template is served at
-            # a short-lived signed URL — unguessable, tamper-evident, single-purpose, and
-            # carrying no audience — that AWS's own console fetches anonymously. Minted
-            # fresh on every fetch, so re-opening the panel (or the panel's "new link"
-            # control) re-issues it without touching the grant. Download-and-upload stays
-            # the primary, always-visible path for a reviewer who wants to read the
-            # template first (ADR 0082 §4).
+
+            # `existing` — the account already has our OIDC provider (ADR 0090 §1). No
+            # quick-create link: the customer must discover their own provider's ARN
+            # first, so the artifact is the role-only stack plus the two commands that do
+            # it — never a same-stack `{Ref}` this stack does not own.
+            if account_state == "existing":
+                return {
+                    "cloud": "aws",
+                    "format": "cloudformation",
+                    "filename": "vyomgrid-cloud-grant-role.json",
+                    "template": template,
+                    "add_client_id_command": cloud_credentials.aws_add_client_id_command(
+                        "<the account's existing VyomGrid provider ARN>", row["audience"] or ""
+                    ),
+                    "list_providers_command": cloud_credentials.aws_list_providers_command(),
+                    "instructions": [
+                        "Find this account's existing VyomGrid OIDC provider ARN: run "
+                        f"`{cloud_credentials.aws_list_providers_command()}` and look for "
+                        "the provider whose URL matches this platform's issuer.",
+                        "Extend that provider's trust for this grant: run "
+                        "`aws iam add-client-id-to-open-id-connect-provider "
+                        "--open-id-connect-provider-arn <the ARN you just found> "
+                        f"--client-id {row['audience']}`.",
+                        "Sign in to the AWS account, as a user who can create IAM roles, "
+                        "and deploy this role-only template — CloudFormation -> Create "
+                        "stack -> With new resources -> Upload a template file — passing "
+                        "that same provider ARN as the OidcProviderArn parameter.",
+                        "Copy the stack's RoleArn output and paste it back here to finish "
+                        "connecting.",
+                    ],
+                }
+
+            # `new` — the combined, first-connection stack (ADR 0090 §1). The CloudFormation
+            # quick-create link (ADR 0084 §3) is served at a short-lived signed URL —
+            # unguessable, tamper-evident, single-purpose, and carrying no audience — that
+            # AWS's own console fetches anonymously. Minted fresh on every fetch, so
+            # re-opening the panel (or the panel's "new link" control) re-issues it without
+            # touching the grant. Download-and-upload stays the primary, always-visible
+            # path for a reviewer who wants to read the template first (ADR 0082 §4).
             #
             # unit R16 (ADR 0087 §2, VD2): the console link needs *a* region to open in —
             # the deployed IAM resources are global, so which one is cosmetic — but there
@@ -1082,7 +1175,10 @@ def create_app(
                     ),
                 )
             try:
-                return cloud_credentials.render_aws_cloudformation_template(
+                # This signed link only ever backs the `new`-account quick-create flow
+                # (ADR 0084 §3); the `existing`-account role-only template has no
+                # quick-create link to serve (ADR 0090 §1) and is never fetched here.
+                return cloud_credentials.render_aws_combined_template(
                     issuer_url=issuer,
                     audience=row["audience"],
                     subject=issuer_mod.subject_for_org(org_id),
@@ -1262,23 +1358,58 @@ def create_app(
         **This revokes nothing in the customer's account.** Only they can do that, so the
         response says which action is still theirs, in plain language (VD7). Reporting
         "disconnected" without saying so would leave a live trust relationship the admin
-        believes they have removed."""
+        believes they have removed.
+
+        VD6 mints a fresh audience on the next `POST` for this org+cloud, so deleting an
+        `active` grant orphans whatever trust the customer already configured in their
+        cloud console against the old audience. The message says so explicitly for an
+        `active` grant, instead of warning only about revocation.
+
+        For Azure, the response also carries `other_orgs_share_tenant` (unit R17 tasks/03,
+        VD5) — a boolean only, computed from the row **before** it is deleted, never the
+        count or the sibling org's identity. Informational only: our row is always ours to
+        forget, and the delete proceeds regardless (VD7 from R12 is unchanged)."""
         conn = db.get_connection(app.state.db_path)
         try:
             _require_org_admin(conn, identity, org_id)
             cloud = (cloud or "").strip().lower()
+            row = db.get_org_cloud_grant(conn, org_id, cloud)
+            other_orgs_share_tenant = False
+            if (
+                row
+                and cloud == "azure"
+                and row["status"] == "active"
+                and row.get("azure_tenant_id")
+            ):
+                other_orgs_share_tenant = (
+                    db.count_other_active_cloud_grants_by_tenant(
+                        conn, org_id, "azure", row["azure_tenant_id"]
+                    )
+                    > 0
+                )
             if not db.delete_org_cloud_grant(conn, org_id, cloud):
                 raise HTTPException(status_code=404, detail=f"No {cloud} grant for this org")
-            return {
+            message = (
+                f"Removed this platform's record of the {cloud} grant. Access is NOT "
+                f"revoked until you {CLOUD_GRANT_REVOCATION_STEP.get(cloud, 'remove the trust relationship in your cloud console')} "
+                "— only you can do that, and it takes effect immediately."
+            )
+            if row and row["status"] == "active" and cloud != "azure":
+                message += (
+                    " Reconnecting will mint a new audience (VD6), so the trust you "
+                    "already configured in your cloud console for the old one will stop "
+                    "validating — you will need to redo that setup, not just re-paste the "
+                    "same values."
+                )
+            response = {
                 "ok": True,
                 "cloud": cloud,
                 "revocation_required": True,
-                "message": (
-                    f"Removed this platform's record of the {cloud} grant. Access is NOT "
-                    f"revoked until you {CLOUD_GRANT_REVOCATION_STEP.get(cloud, 'remove the trust relationship in your cloud console')} "
-                    "— only you can do that, and it takes effect immediately."
-                ),
+                "message": message,
             }
+            if cloud == "azure":
+                response["other_orgs_share_tenant"] = other_orgs_share_tenant
+            return response
         finally:
             conn.close()
 

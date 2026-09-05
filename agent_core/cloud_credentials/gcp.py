@@ -21,6 +21,7 @@ from agent_core.cloud_credentials.types import (
     _grant_id,
     _int_or_none,
     _issuer_host,
+    grant_name_suffix,
 )
 
 logger = logging.getLogger(__name__)
@@ -229,9 +230,17 @@ def _gcp_adapter(ctx: _AdapterContext) -> Optional[CloudCredential]:
 # --- The GCP template (VD2, ADR 0078 §3) ------------------------------------------------
 
 
+#: Per-grant, suffixed with `grant_name_suffix(external_id)` (ADR 0090 §2) — a second org
+#: connecting the same GCP project, or a delete->recreate of the same grant, must not
+#: collide with a fixed name a prior `gcloud ... create` already claimed. The bare strings
+#: below are only ever used unsuffixed for a grant minted before per-grant naming existed
+#: (never re-rendered — VD4). `GCP_DEFAULT_SERVICE_ACCOUNT_ID` is shortened from the
+#: pre-ADR-0090 `"vyomgrid-federated-read"` (23 chars) — plus a `"-" + 8-char` suffix that
+#: would be 32 chars, over the service-account `account_id` limit of 30 (spec Review Note 3)
+#: — to a base that leaves room: 17 + 9 = 26.
 GCP_DEFAULT_POOL_ID = "vyomgrid"
 GCP_DEFAULT_PROVIDER_ID = "vyomgrid-oidc"
-GCP_DEFAULT_SERVICE_ACCOUNT_ID = "vyomgrid-federated-read"
+GCP_DEFAULT_SERVICE_ACCOUNT_ID = "vyomgrid-fed-read"
 GCP_PROJECT_PLACEHOLDER = "your-gcp-project-id"
 
 
@@ -249,9 +258,10 @@ def render_gcp_grant_template(
     subject: str,
     feature_scopes,
     project_id: Optional[str] = None,
-    pool_id: str = GCP_DEFAULT_POOL_ID,
-    provider_id: str = GCP_DEFAULT_PROVIDER_ID,
-    service_account_id: str = GCP_DEFAULT_SERVICE_ACCOUNT_ID,
+    external_id: str = "",
+    pool_id: Optional[str] = None,
+    provider_id: Optional[str] = None,
+    service_account_id: Optional[str] = None,
 ) -> dict:
     """The `gcloud` sequence and the equivalent Terraform a customer runs in their **own**
     GCP project.
@@ -268,7 +278,29 @@ def render_gcp_grant_template(
 
     The `gcloud services enable` lines are not padding: a disabled API is the most common
     first-run failure on GCP and it surfaces as a 403 that reads like a permission problem.
+
+    `pool_id`/`provider_id`/`service_account_id` default to the `GCP_DEFAULT_*` bases
+    suffixed with `grant_name_suffix(external_id)` (ADR 0090 §2), mirroring
+    `render_aws_combined_template`'s `external_id` parameter exactly — a second org
+    connecting the same GCP project, or a delete->recreate of this grant, never collides on
+    a fixed name. An explicit `pool_id`/`provider_id`/`service_account_id` still overrides
+    the default outright, as before. An empty `external_id` reproduces the exact pre-ADR-0090
+    unsuffixed defaults — reachable only for a grant that predates per-grant naming, never
+    re-rendered (VD4).
     """
+    suffix = grant_name_suffix(external_id)
+    if pool_id is None:
+        pool_id = f"{GCP_DEFAULT_POOL_ID}-{suffix}" if suffix else GCP_DEFAULT_POOL_ID
+    if provider_id is None:
+        provider_id = (
+            f"{GCP_DEFAULT_PROVIDER_ID}-{suffix}" if suffix else GCP_DEFAULT_PROVIDER_ID
+        )
+    if service_account_id is None:
+        service_account_id = (
+            f"{GCP_DEFAULT_SERVICE_ACCOUNT_ID}-{suffix}"
+            if suffix
+            else GCP_DEFAULT_SERVICE_ACCOUNT_ID
+        )
     roles = gcp_role_bindings(feature_scopes)
     if not roles:
         raise CloudCredentialError(

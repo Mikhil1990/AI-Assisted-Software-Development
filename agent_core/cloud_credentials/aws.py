@@ -21,6 +21,7 @@ from agent_core.cloud_credentials.types import (
     _grant_id,
     _int_or_none,
     _issuer_host,
+    grant_name_suffix,
 )
 
 logger = logging.getLogger(__name__)
@@ -76,14 +77,14 @@ AWS_STACK_NAME_BASE = "vyomgrid-federated-read"
 
 
 def aws_grant_name_suffix(external_id: str) -> str:
-    """The first 8 characters of the grant's opaque `external_id` (ADR 0084 §1), derived
-    and never customer-chosen. `external_id` is CSPRNG hex
-    (`cloud_issuer.mint_opaque_identifier`), so an 8-character slice is safe verbatim in an
-    IAM `RoleName` (`[\\w+=,.@-]{1,64}`) and a CloudFormation stack name
-    (`[a-zA-Z][-a-zA-Z0-9]{0,127}`) alike. An empty `external_id` yields no suffix — the
-    pre-ADR-0084 name — which is only reachable for a grant minted before `external_id`
-    existed; those are never re-rendered (spec Review Note 7)."""
-    return "".join(c for c in (external_id or "") if c.isalnum())[:8]
+    """Thin wrapper over the shared `types.grant_name_suffix` (ADR 0090 §2 lifted the
+    derivation so GCP's per-grant IDs use the identical slice) — kept under this name so
+    AWS's own call sites and tests are untouched. Safe verbatim in an IAM `RoleName`
+    (`[\\w+=,.@-]{1,64}`) and a CloudFormation stack name (`[a-zA-Z][-a-zA-Z0-9]{0,127}`)
+    alike. An empty `external_id` yields no suffix — the pre-ADR-0084 name — which is only
+    reachable for a grant minted before `external_id` existed; those are never re-rendered
+    (spec Review Note 7)."""
+    return grant_name_suffix(external_id)
 
 
 def aws_grant_role_name(external_id: str) -> str:
@@ -102,30 +103,83 @@ def aws_grant_stack_name(external_id: str) -> str:
     return f"{AWS_STACK_NAME_BASE}-{suffix}" if suffix else AWS_STACK_NAME_BASE
 
 
-def render_aws_cloudformation_template(
-    *,
-    issuer_url: str,
-    audience: str,
-    subject: str,
-    feature_scopes,
-    external_id: str = "",
+def _aws_provider_resource(host: str, audience: str) -> dict:
+    """The `AWS::IAM::OIDCProvider` resource body — the one place this shape is defined
+    (ADR 0090 §1). Shared by `render_aws_issuer_trust_template` and
+    `render_aws_combined_template` so there are never two copies to drift apart."""
+    return {
+        "Type": "AWS::IAM::OIDCProvider",
+        "Properties": {
+            "Url": f"https://{host}",
+            # Exactly this grant's opaque audience. Never a wildcard, never a second
+            # entry — one grant, one client id.
+            "ClientIdList": [audience],
+        },
+    }
+
+
+def _aws_role_resource(
+    *, host: str, audience: str, subject: str, role_name: str, actions: List[str], federated_ref: dict
 ) -> dict:
-    """The CloudFormation template a customer runs in their **own** AWS account.
+    """The `AWS::IAM::Role` resource body — the one place this shape is defined (ADR 0090
+    §1). `federated_ref` is `{"Ref": "VyomGridOidcProvider"}` for a same-stack provider
+    (the combined, first-connection template) or `{"Ref": "OidcProviderArn"}` for a
+    template `Parameter` pointing at an existing account-level provider (the role-only
+    template) — the only place the two templates' role resource differs."""
+    return {
+        "Type": "AWS::IAM::Role",
+        "Properties": {
+            "RoleName": role_name,
+            "Description": (
+                "Read-only, federated, least-privilege access for VyomGrid. "
+                "Carries only the actions for the scopes the admin granted."
+            ),
+            "MaxSessionDuration": AWS_SESSION_DURATION_SECONDS,
+            "AssumeRolePolicyDocument": {
+                "Version": "2012-10-17",
+                "Statement": [
+                    {
+                        "Effect": "Allow",
+                        "Principal": {"Federated": federated_ref},
+                        "Action": "sts:AssumeRoleWithWebIdentity",
+                        # BOTH claims, both StringEquals. `aud` alone would admit any
+                        # org whose token carried this audience; `sub` alone would
+                        # admit a token minted for a different audience.
+                        "Condition": {
+                            "StringEquals": {
+                                f"{host}:aud": audience,
+                                f"{host}:sub": subject,
+                            }
+                        },
+                    }
+                ],
+            },
+            # Inline only. Attaching a managed policy here is how ReadOnlyAccess gets
+            # in; there is deliberately no ManagedPolicyArns key.
+            "Policies": [
+                {
+                    "PolicyName": "VyomGridLeastPrivilegeRead",
+                    "PolicyDocument": {
+                        "Version": "2012-10-17",
+                        "Statement": [
+                            {
+                                "Sid": "VyomGridScopedRead",
+                                "Effect": "Allow",
+                                "Action": actions,
+                                "Resource": "*",
+                            }
+                        ],
+                    },
+                }
+            ],
+        },
+    }
 
-    It builds two things and nothing else: an IAM OIDC identity provider trusting our
-    issuer with this grant's audience as its one client id, and an IAM role whose trust
-    policy admits **only** that provider under `StringEquals` conditions on **both** `aud`
-    and `sub`. `StringLike` and wildcards are never emitted on either — a wildcard on
-    `aud` would let any org's token assume this role, which is the confused-deputy problem
-    the opaque audience exists to close (VD6).
 
-    The inline policy carries exactly `aws_policy_actions(feature_scopes)`. No managed
-    policy is attached, so `ReadOnlyAccess` cannot arrive by the back door.
-
-    The role name is `aws_grant_role_name(external_id)` — suffixed per grant (ADR 0084 §1)
-    so two orgs connecting one AWS account do not collide. It is derived here and read back
-    nowhere: validation parses whatever ARN the customer returns.
-    """
+def _aws_role_inputs(*, issuer_url: str, audience: str, feature_scopes, external_id: str):
+    """Shared validation + derivation for `render_aws_role_template` and
+    `render_aws_combined_template` — the same four checks the single renderer used to run,
+    now needed in two call sites instead of one."""
     role_name = aws_grant_role_name(external_id)
     actions = aws_policy_actions(feature_scopes)
     if not actions:
@@ -145,6 +199,118 @@ def render_aws_cloudformation_template(
             "Cannot render an AWS template for a grant with no audience — the audience is "
             "the per-grant isolation control (VD6)."
         )
+    return role_name, actions, host
+
+
+def render_aws_issuer_trust_template(*, issuer_url: str, audience: str) -> dict:
+    """The **per-account** stack (ADR 0090 §1): the one `AWS::IAM::OIDCProvider` an AWS
+    account may hold for our issuer URL, and nothing else. Deployed once; a second org
+    sharing the account extends its `ClientIdList` with `aws_add_client_id_command`
+    instead of deploying a second provider, which IAM rejects outright."""
+    host = _issuer_host(issuer_url)
+    if not host:
+        raise CloudCredentialError(
+            "Cannot render an AWS template without the issuer URL — it is baked into the "
+            "trust the customer will hold. Set AGENT_CLOUD_ISSUER_URL."
+        )
+    if not audience:
+        raise CloudCredentialError(
+            "Cannot render an AWS template for a grant with no audience — the audience is "
+            "the per-grant isolation control (VD6)."
+        )
+    return {
+        "AWSTemplateFormatVersion": "2010-09-09",
+        "Description": (
+            "Creates the one OIDC identity provider VyomGrid's issuer needs in this AWS "
+            "account. Deploy this once per account — a second grant in the same account "
+            "extends this provider's trust instead of deploying a second one."
+        ),
+        "Resources": {"VyomGridOidcProvider": _aws_provider_resource(host, audience)},
+        "Outputs": {
+            "OidcProviderArn": {
+                "Description": (
+                    "The ARN of the OIDC provider this stack created. Needed to extend "
+                    "its trust for another grant, via "
+                    "`aws iam add-client-id-to-open-id-connect-provider`."
+                ),
+                "Value": {"Fn::GetAtt": ["VyomGridOidcProvider", "Arn"]},
+            }
+        },
+    }
+
+
+def render_aws_role_template(
+    *,
+    issuer_url: str,
+    audience: str,
+    subject: str,
+    feature_scopes,
+    external_id: str = "",
+) -> dict:
+    """The **per-grant** stack (ADR 0090 §1): only the `AWS::IAM::Role`, trusting an OIDC
+    provider that already exists in this account — its ARN is a template `Parameter`,
+    never a same-stack `{Ref}`, because this stack does not create that provider."""
+    role_name, actions, host = _aws_role_inputs(
+        issuer_url=issuer_url, audience=audience, feature_scopes=feature_scopes, external_id=external_id
+    )
+    scope_list = ", ".join(sorted({str(s).strip().lower() for s in feature_scopes if s}))
+    return {
+        "AWSTemplateFormatVersion": "2010-09-09",
+        "Description": (
+            "Grants VyomGrid short-lived, read-only access to this AWS account by "
+            f"federation. Scopes granted: {scope_list}. Trusts the OIDC provider this "
+            "account already has for VyomGrid's issuer — deploy the issuer-trust stack "
+            "first if this account has none yet."
+        ),
+        "Parameters": {
+            "OidcProviderArn": {
+                "Type": "String",
+                "Description": (
+                    "The ARN of this account's existing VyomGrid OIDC provider. Find it "
+                    "with `aws iam list-open-id-connect-providers`."
+                ),
+            }
+        },
+        "Resources": {
+            "VyomGridReadRole": _aws_role_resource(
+                host=host,
+                audience=audience,
+                subject=subject,
+                role_name=role_name,
+                actions=actions,
+                federated_ref={"Ref": "OidcProviderArn"},
+            )
+        },
+        "Outputs": {
+            "RoleArn": {
+                "Description": (
+                    "Paste this Role ARN back into VyomGrid Settings to finish connecting."
+                ),
+                "Value": {"Fn::GetAtt": ["VyomGridReadRole", "Arn"]},
+            }
+        },
+    }
+
+
+def render_aws_combined_template(
+    *,
+    issuer_url: str,
+    audience: str,
+    subject: str,
+    feature_scopes,
+    external_id: str = "",
+) -> dict:
+    """The **first-connection** case (ADR 0090 §1): both resources in one stack, byte-
+    identical in shape to the single-stack renderer this replaces — an admin connecting
+    the first grant in an account sees no new step (spec Review Note 1).
+
+    Built from the same two resource-shape helpers `render_aws_issuer_trust_template` and
+    `render_aws_role_template` use, so the three functions never carry three independent
+    copies of a resource's properties.
+    """
+    role_name, actions, host = _aws_role_inputs(
+        issuer_url=issuer_url, audience=audience, feature_scopes=feature_scopes, external_id=external_id
+    )
     scope_list = ", ".join(sorted({str(s).strip().lower() for s in feature_scopes if s}))
     return {
         "AWSTemplateFormatVersion": "2010-09-09",
@@ -157,65 +323,15 @@ def render_aws_cloudformation_template(
             "resources."
         ),
         "Resources": {
-            "VyomGridOidcProvider": {
-                "Type": "AWS::IAM::OIDCProvider",
-                "Properties": {
-                    "Url": f"https://{host}",
-                    # Exactly this grant's opaque audience. Never a wildcard, never a
-                    # second entry — one grant, one client id.
-                    "ClientIdList": [audience],
-                },
-            },
-            "VyomGridReadRole": {
-                "Type": "AWS::IAM::Role",
-                "Properties": {
-                    "RoleName": role_name,
-                    "Description": (
-                        "Read-only, federated, least-privilege access for VyomGrid. "
-                        "Carries only the actions for the scopes the admin granted."
-                    ),
-                    "MaxSessionDuration": AWS_SESSION_DURATION_SECONDS,
-                    "AssumeRolePolicyDocument": {
-                        "Version": "2012-10-17",
-                        "Statement": [
-                            {
-                                "Effect": "Allow",
-                                "Principal": {
-                                    "Federated": {"Ref": "VyomGridOidcProvider"}
-                                },
-                                "Action": "sts:AssumeRoleWithWebIdentity",
-                                # BOTH claims, both StringEquals. `aud` alone would admit
-                                # any org whose token carried this audience; `sub` alone
-                                # would admit a token minted for a different audience.
-                                "Condition": {
-                                    "StringEquals": {
-                                        f"{host}:aud": audience,
-                                        f"{host}:sub": subject,
-                                    }
-                                },
-                            }
-                        ],
-                    },
-                    # Inline only. Attaching a managed policy here is how ReadOnlyAccess
-                    # gets in; there is deliberately no ManagedPolicyArns key.
-                    "Policies": [
-                        {
-                            "PolicyName": "VyomGridLeastPrivilegeRead",
-                            "PolicyDocument": {
-                                "Version": "2012-10-17",
-                                "Statement": [
-                                    {
-                                        "Sid": "VyomGridScopedRead",
-                                        "Effect": "Allow",
-                                        "Action": actions,
-                                        "Resource": "*",
-                                    }
-                                ],
-                            },
-                        }
-                    ],
-                },
-            },
+            "VyomGridOidcProvider": _aws_provider_resource(host, audience),
+            "VyomGridReadRole": _aws_role_resource(
+                host=host,
+                audience=audience,
+                subject=subject,
+                role_name=role_name,
+                actions=actions,
+                federated_ref={"Ref": "VyomGridOidcProvider"},
+            ),
         },
         "Outputs": {
             "RoleArn": {
@@ -226,6 +342,21 @@ def render_aws_cloudformation_template(
             }
         },
     }
+
+
+def aws_add_client_id_command(provider_arn: str, audience: str) -> str:
+    """The one-line command that does what CloudFormation structurally cannot — extend an
+    existing account-level OIDC provider's trust for a second grant (ADR 0090 §1)."""
+    return (
+        "aws iam add-client-id-to-open-id-connect-provider "
+        f"--open-id-connect-provider-arn {provider_arn} --client-id {audience}"
+    )
+
+
+def aws_list_providers_command() -> str:
+    """How the admin finds the existing provider's ARN before running
+    `aws_add_client_id_command` (ADR 0090 §1)."""
+    return "aws iam list-open-id-connect-providers"
 
 
 # --- per-cloud adapters ----------------------------------------------------------------

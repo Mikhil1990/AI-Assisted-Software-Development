@@ -333,9 +333,13 @@ export function updateCloudGrant(
 export function fetchCloudGrantTemplate(
   orgId: string,
   cloud: string,
-  capabilityToken?: string
+  capabilityToken?: string,
+  // unit R17 (ADR 0090 §1): AWS's one branching question. Required for `cloud === "aws"`
+  // — the route 400s with no default when it is omitted (VD2) — and ignored otherwise.
+  accountState?: "new" | "existing"
 ): Promise<CloudGrantTemplate> {
-  return request<CloudGrantTemplate>(`/orgs/${orgId}/cloud-grants/${cloud}/template`, {
+  const query = accountState ? `?account_state=${accountState}` : "";
+  return request<CloudGrantTemplate>(`/orgs/${orgId}/cloud-grants/${cloud}/template${query}`, {
     headers: cloudAuthHeaders(capabilityToken),
   });
 }

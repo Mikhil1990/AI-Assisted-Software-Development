@@ -5,25 +5,92 @@
 // shape, and having every per-cloud string side by side is what makes an asymmetry
 // visible when someone edits one cloud and not the others.
 
+import type { CloudGrant } from "../../types";
 
 
-// What the customer must delete in their OWN console. Deleting our row revokes nothing
+
+// What the customer must undo in their OWN console. Deleting our row revokes nothing
 // (VD7), and this text is a UI obligation, not just an API one: an admin who is told
 // "disconnected" while a live trust relationship keeps standing has been misinformed by
 // us. Shown on the confirm dialog, BEFORE the delete fires — not only in the response.
+//
+// Azure (unit R17 tasks/03, ADR 0090 §3): the primary, recommended action is removing
+// this org's own role assignments — scoped per resource group (or workspace), per org, by
+// construction. Deleting the enterprise application is a labeled last resort: it is the
+// only complete-revocation path for an org confident it is the tenant's sole VyomGrid
+// connection, but it deletes the ONE service-principal object every org in a shared Entra
+// tenant depends on (VD6) — never presented as equivalent to the primary action.
 export const CLOUD_REVOCATION_STEP: Record<string, string> = {
   aws: "delete the CloudFormation stack (or the IAM role and the IAM OIDC identity provider) in your AWS account",
   gcp: "delete the Workload Identity Pool provider and the service account in your GCP project",
-  azure: "delete the enterprise application in your Entra tenant",
+  azure:
+    "remove this org's own role assignments from this platform's enterprise application " +
+    "(the commands below) — or, as a LAST RESORT, delete the enterprise application " +
+    "itself, which also removes access for any OTHER org sharing your tenant",
 };
 
 // The one command / console path that actually cuts access, per cloud. AWS field record
 // F8: the customer holds the real revocation and needs nothing from us — but that only
-// counts if they know it.
+// counts if they know it, and it only counts if the command WORKS. AWS is a function of
+// the grant because ADR 0084 §1 made the stack name per-grant: this table carried the
+// fixed `vyomgrid-cloud-grant` until 2026-09-05, doubly stale (the base is
+// `vyomgrid-federated-read`, and it is suffixed with the external_id prefix), so the one
+// instruction that cuts our access named a stack that does not exist. The name is derived
+// server-side and read off the grant — never rebuilt from the base string here.
+//
+// Azure returns the primary role-removal commands, joined as one block — derived
+// server-side (`grant.azure_role_removal_commands`) the same way the AWS stack name is,
+// never rebuilt here. The enterprise-app deletion command stays available as the
+// clearly-labeled last resort in `CLOUD_REVOCATION_COMMAND.azure`.
+export function cloudRevocationCommand(cloud: string, grant: CloudGrant | null | undefined): string {
+  if (cloud === "aws") {
+    return grant?.aws_stack_name
+      ? `aws cloudformation delete-stack --stack-name ${grant.aws_stack_name}`
+      : // A pre-ADR-0084 grant: its stack carries whatever the customer named it, and
+        // guessing would send them to a stack that does not exist. Name the console path.
+        "delete the CloudFormation stack you deployed, in the AWS console";
+  }
+  if (cloud === "azure") {
+    const commands = grant?.azure_role_removal_commands || [];
+    return commands.length
+      ? commands.join("\n")
+      : // A half-configured grant with no resolvable scope yet — nothing to remove.
+        "no role assignments to remove yet — this grant has no resource group configured";
+  }
+  return CLOUD_REVOCATION_COMMAND[cloud];
+}
+
+// The last-resort command, per cloud — for Azure this is explicitly the SECONDARY action
+// (VD6): deleting the shared enterprise application, kept because it is the only
+// complete-revocation path for an org confident it is the tenant's sole connection.
 export const CLOUD_REVOCATION_COMMAND: Record<string, string> = {
-  aws: "aws cloudformation delete-stack --stack-name vyomgrid-cloud-grant",
   gcp: "gcloud iam workload-identity-pools delete vyomgrid --location=global",
   azure: "az ad sp delete --id <the enterprise application's object id>",
+};
+
+// What a disconnect COSTS, per cloud — the second half of an honest confirm dialog, and
+// the half that was missing. Deleting the row and re-creating mints a fresh audience
+// (VD6, enforced by the 409 on POST), so the trust the customer already built in their
+// console stops validating and the console work has to be redone.
+//
+// Azure is the exception, and structurally so: VD6a / ADR 0080 §1 federates it through a
+// managed identity in OUR tenant against the fixed `api://AzureADTokenExchange` audience,
+// so an Azure grant mints NO per-grant value at all (`audience` and `external_id` are both
+// NULL). Nothing can go stale, so reconnecting is re-pasting the three GUIDs — which is
+// worth saying outright rather than leaving an admin to assume Azure costs what AWS does.
+export const CLOUD_RECONNECT_COST: Record<string, string> = {
+  aws:
+    "Reconnecting mints a new audience, so the IAM role and OIDC provider you already " +
+    "deployed will stop validating — you would deploy the stack again, not just re-paste " +
+    "the same values.",
+  gcp:
+    "Reconnecting mints a new audience, so the Workload Identity provider you already " +
+    "configured will stop validating — you would re-run the setup script, not just " +
+    "re-paste the same values.",
+  azure:
+    "Reconnecting costs nothing in your Azure console: this connection mints no per-grant " +
+    "value, so you would re-paste the same directory, subscription and resource-group IDs " +
+    "and verify again.",
 };
 
 // The feature scopes each cloud can express — mirrors CLOUD_GRANT_FEATURE_SCOPES in
@@ -76,6 +143,18 @@ export const CLOUD_OUTCOME_COPY: Record<string, string> = {
     "resources in one resource group — and nothing else. No data-plane reads, no ability " +
     "to create, change or delete anything. On Azure the resource-group scope is the " +
     "least-privilege control, which is why it is collected before anything is generated.",
+};
+
+// unit R17 (ADR 0090 §1): the AWS panel's one branching question, asked before the
+// template is fetched. We have no credential and no read access to a customer's account
+// before a grant is `active`, so there is nothing to probe (VD2) — the admin is the only
+// source of truth for "has this account connected before."
+export const AWS_ACCOUNT_STATE_QUESTION =
+  "Has this AWS account already been connected to VyomGrid before — by this org or " +
+  "another?";
+export const AWS_ACCOUNT_STATE_LABELS: Record<"new" | "existing", string> = {
+  new: "No — this is the first time",
+  existing: "Yes — another grant already uses this account",
 };
 
 // playbook §5 — the honest answer to "what stops you reading everything?", which is

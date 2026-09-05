@@ -96,7 +96,13 @@ Two consequences worth stating outright, because both are easy to lose:
   IAM role / WIF pool / enterprise application keeps existing and keeps trusting us until *they*
   delete it. That is the property the unit exists to deliver — the customer holds the real
   revocation and needs nothing from us to use it — but it only counts if they are told, which is why
-  the Connect-cloud panel's confirm dialog names the action before it fires.
+  the Connect-cloud panel's confirm dialog names the action before it fires. Since 2026-09-05 that
+  dialog also names, for an `active` grant, **what reconnecting costs**: a fresh audience is minted
+  on the next `POST` (VD6), so AWS/GCP console work must be redone. **Azure is the exception and
+  says so** — VD6a mints no per-grant value, so reconnecting there is re-pasting the same three
+  GUIDs. The AWS revocation command interpolates the grant's own `aws_stack_name`
+  ([ADR 0084](../decisions/0084-customer-facing-cloud-artifacts-carry-per-grant-names.md) §1); it
+  was a fixed name until then, and named a stack that does not exist.
 - **Validation is on demand only** (VD4). There is no scheduled re-validation anywhere, because a
   periodic sweep across every connected org is exactly the poller
   [ADR 0068](../decisions/0068-observability-is-a-connector-family-push-triggered-and-pull-enriched.md)

@@ -84,6 +84,18 @@ def _as_list(value) -> list:
     return list(value) if isinstance(value, (list, tuple)) else [value]
 
 
+def grant_name_suffix(external_id: str) -> str:
+    """The first 8 characters of the grant's opaque `external_id`, alnum-filtered — the
+    per-grant suffix AWS's role/stack names (ADR 0084 §1) and GCP's pool/provider/service-
+    account IDs (ADR 0090 §2) both derive from, so two orgs sharing one AWS account or one
+    GCP project never collide on a fixed resource name. `external_id` is CSPRNG hex
+    (`cloud_issuer.mint_opaque_identifier`), so the slice is always lowercase `[0-9a-f]` —
+    safe verbatim in both an IAM name and a GCP resource id. An empty `external_id` yields no
+    suffix — the pre-per-grant-naming name — which is only reachable for a grant minted
+    before `external_id` existed; those are never re-rendered."""
+    return "".join(c for c in (external_id or "") if c.isalnum())[:8]
+
+
 def missing_cloud_credential_message(cloud: str, detail: str) -> str:
     """The failure text when **neither** path resolved.
 

@@ -31,6 +31,7 @@ function makeGrant(overrides: Partial<CloudGrant> = {}): CloudGrant {
     preflight_can_create_identity: "yes",
     aws_role_arn: "arn:aws:iam::123456789012:role/VyomGridFederatedReadRole",
     aws_regions: ["us-east-1"],
+    aws_stack_name: "vyomgrid-federated-read-ext1abcd",
     gcp_workload_identity_provider: null,
     gcp_service_account_email: null,
     azure_tenant_id: null,
@@ -38,6 +39,8 @@ function makeGrant(overrides: Partial<CloudGrant> = {}): CloudGrant {
     azure_subscription_id: null,
     azure_resource_group: null,
     azure_log_analytics_workspace_id: null,
+    azure_role_removal_commands: [],
+    other_orgs_share_tenant: false,
     status: "pending",
     last_validated_at: null,
     last_error: null,
@@ -156,6 +159,68 @@ describe("CloudGrantCard — disconnect", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Remove our record" }));
     await waitFor(() => expect(deleteCloudGrant).toHaveBeenCalledWith("org-1", "aws"));
+  });
+});
+
+// unit R17 tasks/03 (VD5, ADR 0090 §3) — the sibling-tenant warning renders only for an
+// active Azure grant whose pre-delete read reported a sibling, never for AWS/GCP and never
+// when there is none. Both branches, per the spec Evaluation Criterion.
+describe("CloudGrantCard — Azure sibling-tenant warning", () => {
+  function azureGrant(overrides: Partial<CloudGrant> = {}): CloudGrant {
+    return makeGrant({
+      cloud: "azure",
+      audience: null,
+      external_id: null,
+      aws_role_arn: null,
+      aws_regions: [],
+      aws_stack_name: null,
+      azure_tenant_id: "11111111-2222-3333-4444-555555555555",
+      azure_consent_status: "granted",
+      azure_subscription_id: "99999999-8888-7777-6666-555555555555",
+      azure_resource_group: "rg-customer-app",
+      azure_log_analytics_workspace_id: "ws-guid",
+      azure_role_removal_commands: [
+        'az role assignment delete --assignee-object-id "$SP_OBJECT_ID" --role "Reader" --scope "/subscriptions/99999999-8888-7777-6666-555555555555/resourceGroups/rg-customer-app"',
+      ],
+      status: "active",
+      ...overrides,
+    });
+  }
+
+  it("warns when the pre-delete read reports a sibling", async () => {
+    deleteCloudGrant.mockResolvedValue({ ok: true, cloud: "azure", revocation_required: true, message: "" });
+    render(
+      <CloudGrantCard
+        cloud="azure"
+        grant={azureGrant({ other_orgs_share_tenant: true })}
+        orgId="org-1"
+        isAdmin
+        gcpProject={null}
+        onChanged={() => {}}
+      />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Disconnect Azure/ }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog.textContent).toMatch(/other org shares this Entra tenant/i);
+    expect(dialog.textContent).toContain("az role assignment delete");
+  });
+
+  it("does not warn when no sibling was reported", async () => {
+    render(
+      <CloudGrantCard
+        cloud="azure"
+        grant={azureGrant({ other_orgs_share_tenant: false })}
+        orgId="org-1"
+        isAdmin
+        gcpProject={null}
+        onChanged={() => {}}
+      />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /Disconnect Azure/ }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(dialog.textContent).not.toMatch(/other org shares this Entra tenant/i);
   });
 });
 

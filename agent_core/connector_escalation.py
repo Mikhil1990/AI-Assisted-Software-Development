@@ -7,7 +7,7 @@ deliberately narrow:
 
 - **`render_correction`** — T2. Purely deterministic (ADR 0083 §3, VD6): it never touches a
   renderer's internals or a model's output, only the caller's already-bound call to the
-  same renderer (`render_aws_cloudformation_template` / `render_gcp_grant_template` /
+  same renderer (`render_aws_combined_template` / `render_gcp_grant_template` /
   `render_azure_grant_template`) that produced the artifact the customer originally ran. No
   model-authored template, policy or role binding ever reaches its return value — there is
   no code path here that could put one there (Review Note 3, Criterion 2).

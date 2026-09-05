@@ -430,6 +430,22 @@ bodies also carry `preflight_can_create_identity` — `yes｜no｜unknown` — s
 `tasks/01`, [ADR 0082](../../../decisions/0082-the-connect-flow-is-a-durable-delegable-server-side-record.md) §2,
 a `400` on any other value),
 `GET /api/orgs/{org_id}/cloud-grants/{cloud}` (single-grant read, new in R14 `tasks/02`),
+— every one of them returning `_cloud_grant_body`, which since 2026-09-05 also carries
+**`aws_stack_name`**: the per-grant CloudFormation stack name
+([ADR 0084](../../../decisions/0084-customer-facing-cloud-artifacts-carry-per-grant-names.md) §1),
+derived server-side by `_helpers._aws_grant_stack_name` and `null` for a non-AWS grant or one
+minted before `external_id` existed. It exists so the panel's revocation command names the stack
+that actually exists; the SPA must never rebuild it from `AWS_STACK_NAME_BASE` in TypeScript.
+Since unit R17 `tasks/03` (2026-09-05, [ADR 0090](../../../decisions/0090-cloud-grant-artifacts-are-idempotent-and-azure-revocation-is-org-scoped-by-default.md)
+§3) it also always carries **`azure_role_removal_commands`** (`[]` for a non-Azure grant, or an
+Azure one with no resolvable scope yet — the exact `az role assignment delete` lines for this org's
+own access, mirroring `render_azure_grant_template`'s `assignments`, same "derived server-side,
+never rebuilt in TypeScript" convention as `aws_stack_name`) and **`other_orgs_share_tenant`**
+(`true` only for an `active` Azure grant with an `active` sibling grant sharing its
+`azure_tenant_id` — a same-database, count-only read via `db.count_other_active_cloud_grants_by_tenant`,
+`false` for every other cloud/status, computed on the single-grant `GET` and on `DELETE` only, never
+the sibling's id/name/count — VD5). The single-grant `GET` is where the Connect-cloud panel's confirm
+dialog reads it, **before** the irreversible click —
 `GET /api/orgs/{org_id}/cloud-grants/{cloud}/template` and
 `POST /api/orgs/{org_id}/cloud-grants/{cloud}/validate` (`tasks/02` AWS + `tasks/03` GCP +
 `tasks/04` Azure — **all three clouds live; the `501` branch is gone**) — **admin-only for every
@@ -448,6 +464,23 @@ quick-create stack name (`cloud_credentials.aws_grant_role_name` / `aws_grant_st
 `tasks/03`, [ADR 0084](../../../decisions/0084-customer-facing-cloud-artifacts-carry-per-grant-names.md) §1).
 It is **never a lookup key**: `validate_aws_grant` parses whatever ARN the customer pasted back, so a
 grant deployed under the old bare name keeps validating untouched (Review Note 7).
+
+**The AWS account/role split — ✅ built, unit R17, `tasks/01` (2026-09-05,
+[ADR 0090](../../../decisions/0090-cloud-grant-artifacts-are-idempotent-and-azure-revocation-is-org-scoped-by-default.md)
+§1).** `GET …/cloud-grants/aws/template` now takes a **required** `?account_state=new|existing`
+query parameter with **no silent default** — omitting it, or passing anything else, is a `400`
+naming the fix, matching R16's AWS-regions precedent. `account_state=new` renders
+`cloud_credentials.render_aws_combined_template` — today's single-stack artifact, byte-identical in
+shape, with `quick_create`. `account_state=existing` renders `render_aws_role_template` (the
+`AWS::IAM::Role` alone, taking the account's OIDC provider ARN as a template `Parameter` rather than
+a same-stack `{Ref}`) and adds `add_client_id_command` / `list_providers_command` to the response
+body instead of `quick_create` — there is no quick-create link for this branch, since the provider
+ARN is not known in advance. The signed public template route
+(`GET /api/cloud-grant-templates/aws?token=…`, above) only ever backs the `new`-account quick-create
+flow and always renders the combined template — the `existing` branch's role-only stack is deployed
+by upload, never by that link. `render_aws_issuer_trust_template` (the provider alone) exists for
+completeness but has no route of its own in this task; nothing here writes to a customer's account
+(ADR 0090 §1's rejected custom-resource Lambda).
 The **azure** branch of `…/template` is the one route here that does **not** require
 `AGENT_CLOUD_ISSUER_URL`: the Azure leg federates through a managed identity in our own tenant
 and our issuer has no part in it ([ADR 0080](../../../decisions/0080-the-azure-leg-federates-through-a-managed-identity-in-our-tenant-not-through-our-own-issuer.md)

@@ -448,9 +448,16 @@ def test_template_route_is_admin_only_and_carries_least_privilege(tmp_path, two_
     )
     member = _mint_pat(db_path, "org-t", "member-t", role="member")
 
-    assert client.get("/api/orgs/org-t/cloud-grants/aws/template", headers=_h(member)).status_code == 403
+    assert (
+        client.get(
+            "/api/orgs/org-t/cloud-grants/aws/template?account_state=new", headers=_h(member)
+        ).status_code
+        == 403
+    )
 
-    resp = client.get("/api/orgs/org-t/cloud-grants/aws/template", headers=_h(admin))
+    resp = client.get(
+        "/api/orgs/org-t/cloud-grants/aws/template?account_state=new", headers=_h(admin)
+    )
     assert resp.status_code == 200, resp.text
     body = resp.json()
     assert body["format"] == "cloudformation"
@@ -465,6 +472,71 @@ def test_template_route_is_admin_only_and_carries_least_privilege(tmp_path, two_
         "tag:GetResources"
     }
     assert "ReadOnlyAccess" not in resp.text and "ViewOnlyAccess" not in resp.text
+
+
+def test_aws_template_route_requires_account_state_with_no_silent_default(tmp_path, two_keys):
+    """Spec phase-b/35 `tasks/01` Evaluation Criteria (ADR 0090 §1, VD2): the panel's
+    branching question has no silent default — omitting it is a 400, never a guess."""
+    app, db_path = _app(tmp_path)
+    client = TestClient(app)
+    admin, _ = _grant_for(
+        client, db_path, "org-nd", ["infra_read"], "arn:aws:iam::733267416156:role/R"
+    )
+
+    resp = client.get("/api/orgs/org-nd/cloud-grants/aws/template", headers=_h(admin))
+    assert resp.status_code == 400
+
+    resp = client.get(
+        "/api/orgs/org-nd/cloud-grants/aws/template?account_state=maybe", headers=_h(admin)
+    )
+    assert resp.status_code == 400
+
+
+def test_aws_template_route_existing_account_returns_role_only_template_and_commands(
+    tmp_path, two_keys
+):
+    """`account_state=existing` returns the role-only stack — no `VyomGridOidcProvider`
+    resource, taking the provider's ARN as a parameter — plus both new commands in the
+    body (ADR 0090 §1)."""
+    app, db_path = _app(tmp_path)
+    client = TestClient(app)
+    admin, audience = _grant_for(
+        client, db_path, "org-ex", ["infra_read"], "arn:aws:iam::733267416156:role/R"
+    )
+
+    resp = client.get(
+        "/api/orgs/org-ex/cloud-grants/aws/template?account_state=existing", headers=_h(admin)
+    )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert list(body["template"]["Resources"]) == ["VyomGridReadRole"]
+    assert body["template"]["Parameters"]["OidcProviderArn"]["Type"] == "String"
+    assert audience in body["add_client_id_command"]
+    assert body["list_providers_command"] == "aws iam list-open-id-connect-providers"
+    # No quick-create for the existing-account branch — the provider ARN is not ours to
+    # know in advance.
+    assert "quick_create" not in body
+
+
+def test_aws_template_route_new_account_still_renders_the_combined_stack_unchanged(
+    tmp_path, two_keys
+):
+    """Review Note 1: an admin answering "no" to the branching question sees the same
+    combined, single-stack artifact as before this task — no new step, no change to the
+    common first-connection case."""
+    app, db_path = _app(tmp_path)
+    client = TestClient(app)
+    admin, _ = _grant_for(
+        client, db_path, "org-new", ["infra_read"], "arn:aws:iam::733267416156:role/R"
+    )
+
+    resp = client.get(
+        "/api/orgs/org-new/cloud-grants/aws/template?account_state=new", headers=_h(admin)
+    )
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert set(body["template"]["Resources"]) == {"VyomGridOidcProvider", "VyomGridReadRole"}
+    assert "quick_create" in body
 
 
 def test_validate_activates_a_working_grant_and_presents_this_grants_audience(
@@ -962,3 +1034,190 @@ def test_azure_scope_bindings_are_references_not_credentials(tmp_path):
     } <= cols
     forbidden = {"secret", "password", "client_secret", "access_key", "private_key", "token", "credential"}
     assert not {c for c in cols if any(f in c for f in forbidden)}
+
+
+# --- unit R17 tasks/03 — Azure org-scoped revocation (ADR 0090 §3, VD5/VD6) -------------
+
+
+def _activate_azure_grant(client, org: str, admin: str, monkeypatch) -> None:
+    from agent_core import cloud_credentials
+
+    monkeypatch.setattr(
+        cloud_credentials,
+        "validate_azure_grant",
+        lambda grant, org_id, **k: {
+            "cloud": "azure", "status": "active", "checks": [], "warnings": [], "last_error": None,
+        },
+    )
+    resp = client.post(f"/api/orgs/{org}/cloud-grants/azure/validate", headers=_h(admin))
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["grant"]["status"] == "active"
+
+
+def test_count_other_active_cloud_grants_by_tenant_sqlite(tmp_path):
+    """The count excludes the requesting org's own row and any non-`active` sibling — the
+    two properties Review Note 4 exists to pin down, verified directly against the sqlite
+    backend (VD5)."""
+    _, db_path = _app(tmp_path)
+    conn = db.get_connection(db_path)
+    try:
+        for org in ("org-sib-a", "org-sib-b", "org-sib-c", "org-sib-d"):
+            db.create_org(conn, org, name=org)
+        db.upsert_org_cloud_grant(
+            conn, "org-sib-a", "azure", feature_scopes="infra_read",
+            azure_tenant_id=AZ_TENANT, status="active",
+        )
+        db.upsert_org_cloud_grant(
+            conn, "org-sib-b", "azure", feature_scopes="infra_read",
+            azure_tenant_id=AZ_TENANT, status="active",
+        )
+        # A `pending` sibling in the same tenant must not count (Review Note 4).
+        db.upsert_org_cloud_grant(
+            conn, "org-sib-c", "azure", feature_scopes="infra_read",
+            azure_tenant_id=AZ_TENANT, status="pending",
+        )
+        # A different tenant entirely must not count.
+        db.upsert_org_cloud_grant(
+            conn, "org-sib-d", "azure", feature_scopes="infra_read",
+            azure_tenant_id="99999999-0000-1111-2222-333333333333", status="active",
+        )
+
+        assert db.count_other_active_cloud_grants_by_tenant(
+            conn, "org-sib-a", "azure", AZ_TENANT
+        ) == 1
+        assert db.count_other_active_cloud_grants_by_tenant(
+            conn, "org-sib-b", "azure", AZ_TENANT
+        ) == 1
+        # An org with no grant of its own sees BOTH active siblings.
+        assert db.count_other_active_cloud_grants_by_tenant(
+            conn, "org-sib-z", "azure", AZ_TENANT
+        ) == 2
+    finally:
+        conn.close()
+
+
+def test_count_other_active_cloud_grants_by_tenant_postgres_query_shape():
+    """The postgres twin is never exercised against a live database in this suite (no PG
+    in CI) — mirrored here at the query-shape level (ADR 0007): same predicate, `%s`
+    placeholders, and it reads `cursor.fetchone()` through a context-managed cursor."""
+    from agent_monitoring import db_postgres
+
+    calls = {}
+
+    class _FakeCursor:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def execute(self, sql, params):
+            calls["sql"] = sql
+            calls["params"] = params
+
+        def fetchone(self):
+            return {"n": 2}
+
+    class _FakeConn:
+        def cursor(self):
+            return _FakeCursor()
+
+    result = db_postgres.count_other_active_cloud_grants_by_tenant(
+        _FakeConn(), "org-x", "azure", AZ_TENANT
+    )
+    assert result == 2
+    assert calls["params"] == ("azure", AZ_TENANT, "org-x")
+    assert "COUNT(" in calls["sql"] and "status = 'active'" in calls["sql"]
+    assert "org_id != %s" in calls["sql"] and "azure_tenant_id = %s" in calls["sql"]
+
+
+def test_azure_delete_reports_a_sibling_without_leaking_its_identity(tmp_path, monkeypatch):
+    """Evaluation Criterion: `DELETE .../cloud-grants/azure` names the boolean, never the
+    count or the sibling org's id/name — grepped in the raw JSON, not eyeballed (VD5). The
+    delete still succeeds regardless (VD7 from R12, unchanged)."""
+    monkeypatch.setenv("AGENT_AZURE_GRANT_APP_CLIENT_ID", AZ_APP_CLIENT_ID)
+    app, db_path = _app(tmp_path)
+    client = TestClient(app)
+
+    admin_a = _azure_grant_for(client, db_path, "org-del-sib-a", ["infra_read"])
+    _activate_azure_grant(client, "org-del-sib-a", admin_a, monkeypatch)
+    admin_b = _azure_grant_for(client, db_path, "org-del-sib-b", ["infra_read"])
+    _activate_azure_grant(client, "org-del-sib-b", admin_b, monkeypatch)
+
+    resp = client.delete("/api/orgs/org-del-sib-a/cloud-grants/azure", headers=_h(admin_a))
+    assert resp.status_code == 200, resp.text
+    raw = resp.text
+    assert resp.json()["other_orgs_share_tenant"] is True
+    assert "org-del-sib-b" not in raw
+    assert "admin-org-del-sib-b" not in raw
+
+    # our row is still gone regardless of the sibling (VD7 from R12 is unchanged).
+    conn = db.get_connection(db_path)
+    try:
+        assert db.get_org_cloud_grant(conn, "org-del-sib-a", "azure") is None
+    finally:
+        conn.close()
+
+
+def test_azure_delete_reports_no_sibling_when_none_shares_the_tenant(tmp_path, monkeypatch):
+    monkeypatch.setenv("AGENT_AZURE_GRANT_APP_CLIENT_ID", AZ_APP_CLIENT_ID)
+    app, db_path = _app(tmp_path)
+    client = TestClient(app)
+
+    admin = _azure_grant_for(client, db_path, "org-no-sib", ["infra_read"])
+    _activate_azure_grant(client, "org-no-sib", admin, monkeypatch)
+
+    resp = client.delete("/api/orgs/org-no-sib/cloud-grants/azure", headers=_h(admin))
+    assert resp.status_code == 200, resp.text
+    assert resp.json().get("other_orgs_share_tenant") in (False, None)
+
+
+def test_azure_get_grant_surfaces_the_sibling_flag_before_the_delete_click(tmp_path, monkeypatch):
+    """Step 4: the panel's confirm dialog reads `grant.other_orgs_share_tenant` from the
+    already-fetched grant — this is the pre-delete read (mirrors `CLOUD_RECONNECT_COST`),
+    not only the DELETE response nobody reads until after the click."""
+    monkeypatch.setenv("AGENT_AZURE_GRANT_APP_CLIENT_ID", AZ_APP_CLIENT_ID)
+    app, db_path = _app(tmp_path)
+    client = TestClient(app)
+
+    admin_a = _azure_grant_for(client, db_path, "org-pre-a", ["infra_read"])
+    _activate_azure_grant(client, "org-pre-a", admin_a, monkeypatch)
+    admin_b = _azure_grant_for(client, db_path, "org-pre-b", ["infra_read"])
+    _activate_azure_grant(client, "org-pre-b", admin_b, monkeypatch)
+
+    body = client.get("/api/orgs/org-pre-a/cloud-grants/azure", headers=_h(admin_a)).json()
+    assert body["other_orgs_share_tenant"] is True
+    assert "org-pre-b" not in client.get(
+        "/api/orgs/org-pre-a/cloud-grants/azure", headers=_h(admin_a)
+    ).text
+
+
+def test_azure_role_removal_commands_are_present_on_the_grant_body(tmp_path, monkeypatch):
+    """`azure_role_removal_commands` is derived server-side onto every azure grant body —
+    the panel must never rebuild it from a base string (same convention as
+    `aws_stack_name`)."""
+    monkeypatch.setenv("AGENT_AZURE_GRANT_APP_CLIENT_ID", AZ_APP_CLIENT_ID)
+    app, db_path = _app(tmp_path)
+    client = TestClient(app)
+    admin = _azure_grant_for(client, db_path, "org-cmds", ["infra_read", "observability_read"])
+
+    body = client.get("/api/orgs/org-cmds/cloud-grants/azure", headers=_h(admin)).json()
+    commands = body["azure_role_removal_commands"]
+    assert any("az role assignment delete" in c and '--role "Reader"' in c for c in commands)
+    assert any(
+        "az role assignment delete" in c and '--role "Log Analytics Reader"' in c
+        for c in commands
+    )
+    assert not any("az ad sp delete" in c for c in commands)
+
+
+def test_azure_revocation_copy_leads_with_role_removal_not_app_deletion():
+    """Both copy tables — the API response string and the panel's — must name
+    role-assignment removal as the PRIMARY action and enterprise-application deletion as a
+    labeled last resort, asserted on the text (Review Notes / Evaluation Criteria)."""
+    from agent_monitoring.api import _helpers
+
+    step = _helpers.CLOUD_GRANT_REVOCATION_STEP["azure"]
+    assert "role assignment" in step.lower()
+    assert "last resort" in step.lower()
+    assert step.lower().index("role assignment") < step.lower().index("last resort")

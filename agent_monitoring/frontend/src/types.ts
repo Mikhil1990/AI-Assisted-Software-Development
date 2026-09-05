@@ -464,6 +464,11 @@ export interface CloudGrant {
   // unit R16, ADR 0087 §1: the AWS-only region list this grant reads from. `[]` when
   // unconfigured — the blocked state (VD2), never a substituted default.
   aws_regions: string[];
+  // ADR 0084 §1: the per-grant CloudFormation stack name, derived server-side so the
+  // revocation command names the stack that actually exists. `null` for a non-AWS grant
+  // and for a pre-`external_id` one, whose deployed stack we cannot name. Never rebuilt
+  // here from the base string — that is the drift ADR 0084 makes an ADR-level decision.
+  aws_stack_name: string | null;
   gcp_workload_identity_provider: string | null;
   gcp_service_account_email: string | null;
   azure_tenant_id: string | null;
@@ -471,6 +476,11 @@ export interface CloudGrant {
   azure_subscription_id: string | null;
   azure_resource_group: string | null;
   azure_log_analytics_workspace_id: string | null;
+  // unit R17 tasks/03 (ADR 0090 §3): the exact `az role assignment delete` commands for
+  // THIS org's own access — the primary revocation action, derived server-side so the
+  // panel never rebuilds them from a base string here (same convention as
+  // `aws_stack_name`). `[]` for a non-Azure grant, or one with no resolvable scope yet.
+  azure_role_removal_commands: string[];
   status: "pending" | "active" | "invalid" | "check_failed" | "revoked";
   last_validated_at: string | null;
   last_error: string | null;
@@ -493,6 +503,11 @@ export interface CloudGrant {
   // unit R14, ADR 0082 §3 — the delegated-cloud-step wait state, or null if no link was
   // ever issued for this grant. Row-derived server-side; never carries the token.
   delegation: CloudGrantDelegation | null;
+  // unit R17 tasks/03 (VD5, ADR 0090 §3): `true` only for an `active` Azure grant with at
+  // least one OTHER org holding an `active` grant against the same `azure_tenant_id`.
+  // `false` for every other cloud/status. A boolean only: never the count, never the
+  // other org's id or name.
+  other_orgs_share_tenant: boolean;
 }
 
 // The artifact the admin runs in their OWN console. Three shapes, one per cloud — they do
@@ -517,6 +532,11 @@ export interface CloudGrantTemplate {
   // aws — the CloudFormation template document, as an object
   template?: Record<string, unknown>;
   quick_create?: CloudGrantQuickCreate;
+  // unit R17 (ADR 0090 §1): present only on the `account_state=existing` branch — the
+  // role-only stack has no quick-create link, so these two commands are what the admin
+  // runs by hand to find and extend the account's existing OIDC provider.
+  add_client_id_command?: string;
+  list_providers_command?: string;
   // gcp
   gcloud?: string;
   terraform?: string;
@@ -625,4 +645,8 @@ export interface CloudGrantDeletion {
   cloud: string;
   revocation_required: boolean;
   message: string;
+  // unit R17 tasks/03 (VD5) — Azure only. Read AFTER the row was already deleted, so the
+  // panel's pre-delete warning (from `grant.other_orgs_share_tenant`) is what a customer
+  // actually sees before the irreversible click; this is a receipt, not the warning.
+  other_orgs_share_tenant?: boolean;
 }

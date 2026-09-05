@@ -687,7 +687,13 @@ class ConnectorRemediationPass:
         ref = {k: str(v) for k, v in inp.grant_reference_fields.items()}
         subs = {
             "project": ref.get("gcp_project") or "YOUR_PROJECT_ID",
-            "stack": ref.get("aws_stack_name") or "vyomgrid-cloud-grant",
+            # A placeholder, not a guessed name (ADR 0084 §1): stack names are per-grant,
+            # so the only grants reaching this fallback are pre-`external_id` ones whose
+            # deployed stack carries whatever the customer called it. `vyomgrid-cloud-grant`
+            # stood here until 2026-09-05 and was doubly wrong — the base is
+            # `vyomgrid-federated-read` and it is suffixed — so the emitted `delete-stack`
+            # named a stack that does not exist. Matches `YOUR_PROJECT_ID` above.
+            "stack": ref.get("aws_stack_name") or "YOUR_STACK_NAME",
             "region": ref.get("aws_region") or "us-east-1",
         }
         subs["gcp_enable_command"] = self._gcp_enable_command(inp, subs["project"])

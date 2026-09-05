@@ -338,6 +338,62 @@ def render_azure_grant_template(
     }
 
 
+# --- Azure org-scoped revocation (VD5/VD6, unit R17 tasks/03) --------------------------
+
+
+def azure_role_removal_commands(grant: dict, *, app_client_id: Optional[str] = None) -> List[str]:
+    """The `az role assignment delete` commands that remove exactly this org's own access,
+    mirroring `render_azure_grant_template`'s `assignments` construction for removal
+    instead of creation (ADR 0090 §3). Never touches the shared enterprise application —
+    that stays a separate, demoted, last-resort action (VD6).
+
+    `app_client_id` is ours and org-independent, exactly as `render_azure_grant_template`
+    takes it — read from `AZURE_GRANT_APP_CLIENT_ID_ENV` when not passed explicitly, never
+    stored on the grant row.
+
+    `[]` for a grant with no resolvable scope (an empty `azure_subscription_id` /
+    `azure_resource_group`, or no `feature_scopes` yet) rather than a guessed or
+    hardcoded set — a half-configured grant has nothing here to remove yet."""
+    import os
+
+    app_client_id = (app_client_id or os.environ.get(AZURE_GRANT_APP_CLIENT_ID_ENV) or "").strip()
+    scope = azure_grant_scope(grant)
+    scopes_raw = grant.get("feature_scopes")
+    # The stored grant row carries `feature_scopes` as a comma-joined string; a caller
+    # that already split it into a list (mirroring how `render_azure_grant_template`'s
+    # caller passes the request body's list) works the same way either way.
+    scopes = scopes_raw.split(",") if isinstance(scopes_raw, str) else _as_list(scopes_raw)
+    roles = azure_role_assignments([s for s in scopes if s])
+    if not scope or not roles:
+        return []
+
+    workspace = (grant.get("azure_log_analytics_workspace_id") or "").strip()
+    workspace_scope = f"{scope}/providers/Microsoft.OperationalInsights/workspaces/{workspace}"
+    scope_for_role = {
+        "Reader": scope,
+        "Log Analytics Reader": workspace_scope if workspace else "",
+    }
+
+    commands = [
+        "# Run this as a Global Admin (or Owner/User Access Administrator) of the "
+        "Microsoft Entra tenant — this removes ONLY this org's own access, and leaves the "
+        "shared enterprise application (and any other org's role assignments) untouched.",
+        f'SP_OBJECT_ID=$(az ad sp show --id {app_client_id} --query id -o tsv)'
+        if app_client_id
+        else "# app_client_id is not configured on this deployment — "
+        '"SP_OBJECT_ID=$(az ad sp show --id <app_client_id> --query id -o tsv)"',
+    ]
+    for role in roles:
+        role_scope = scope_for_role.get(role) or ""
+        if not role_scope:
+            continue
+        commands.append(
+            f'az role assignment delete --assignee-object-id "$SP_OBJECT_ID" '
+            f'--role "{role}" --scope "{role_scope}"'
+        )
+    return commands
+
+
 # --- The Azure validator (VD5, Step 4) --------------------------------------------------
 
 

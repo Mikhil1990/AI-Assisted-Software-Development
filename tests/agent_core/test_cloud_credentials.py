@@ -219,7 +219,7 @@ def test_a_half_configured_grant_fails_legibly_rather_than_silently(monkeypatch,
 
 
 def _template(scopes):
-    return cloud_credentials.render_aws_cloudformation_template(
+    return cloud_credentials.render_aws_combined_template(
         issuer_url=ISSUER,
         audience=AUDIENCE,
         subject="org:org-1",
@@ -292,6 +292,129 @@ def test_infra_read_only_template_mentions_no_logs_or_codepipeline_action():
     rendered = json.dumps(_template(["infra_read"])["Resources"])
     assert "logs:" not in rendered
     assert "codepipeline:" not in rendered
+
+
+# --- unit R17 / ADR 0090 §1 — the issuer-trust / role split (spec phase-b/35 tasks/01) ---
+
+
+def test_combined_template_is_structurally_identical_to_the_pre_task_renderer():
+    """Review Note 1: the split must not change the first-connection (combined) artifact
+    at all. This is `render_aws_cloudformation_template`'s exact pre-task output for these
+    inputs, captured before `tasks/01` replaced it — diffed against the new renderer's
+    output for the same inputs, not merely spot-checked."""
+    pre_task_output = {
+        "AWSTemplateFormatVersion": "2010-09-09",
+        "Description": (
+            "Grants VyomGrid short-lived, read-only access to this AWS account by "
+            "federation. Scopes granted: infra_read. No access key is minted and no "
+            "credential leaves this account: VyomGrid presents a signed assertion from "
+            "https://issuer.test and receives temporary credentials valid for at most one "
+            "hour. Revoke at any time, alone and immediately, by deleting these two "
+            "resources."
+        ),
+        "Resources": {
+            "VyomGridOidcProvider": {
+                "Type": "AWS::IAM::OIDCProvider",
+                "Properties": {
+                    "Url": "https://issuer.test",
+                    "ClientIdList": [AUDIENCE],
+                },
+            },
+            "VyomGridReadRole": {
+                "Type": "AWS::IAM::Role",
+                "Properties": {
+                    "RoleName": "VyomGridFederatedReadRole",
+                    "Description": (
+                        "Read-only, federated, least-privilege access for VyomGrid. "
+                        "Carries only the actions for the scopes the admin granted."
+                    ),
+                    "MaxSessionDuration": 3600,
+                    "AssumeRolePolicyDocument": {
+                        "Version": "2012-10-17",
+                        "Statement": [
+                            {
+                                "Effect": "Allow",
+                                "Principal": {"Federated": {"Ref": "VyomGridOidcProvider"}},
+                                "Action": "sts:AssumeRoleWithWebIdentity",
+                                "Condition": {
+                                    "StringEquals": {
+                                        "issuer.test:aud": AUDIENCE,
+                                        "issuer.test:sub": "org:org-1",
+                                    }
+                                },
+                            }
+                        ],
+                    },
+                    "Policies": [
+                        {
+                            "PolicyName": "VyomGridLeastPrivilegeRead",
+                            "PolicyDocument": {
+                                "Version": "2012-10-17",
+                                "Statement": [
+                                    {
+                                        "Sid": "VyomGridScopedRead",
+                                        "Effect": "Allow",
+                                        "Action": ["tag:GetResources"],
+                                        "Resource": "*",
+                                    }
+                                ],
+                            },
+                        }
+                    ],
+                },
+            },
+        },
+        "Outputs": {
+            "RoleArn": {
+                "Description": (
+                    "Paste this Role ARN back into VyomGrid Settings to finish connecting."
+                ),
+                "Value": {"Fn::GetAtt": ["VyomGridReadRole", "Arn"]},
+            }
+        },
+    }
+    assert _template(["infra_read"]) == pre_task_output
+
+
+def test_issuer_trust_template_contains_only_the_provider():
+    template = cloud_credentials.render_aws_issuer_trust_template(
+        issuer_url=ISSUER, audience=AUDIENCE
+    )
+    assert list(template["Resources"]) == ["VyomGridOidcProvider"]
+    assert template["Resources"]["VyomGridOidcProvider"]["Properties"]["ClientIdList"] == [
+        AUDIENCE
+    ]
+
+
+def test_role_template_contains_only_the_role_and_takes_the_provider_arn_as_a_parameter():
+    template = cloud_credentials.render_aws_role_template(
+        issuer_url=ISSUER, audience=AUDIENCE, subject="org:org-1", feature_scopes=["infra_read"]
+    )
+    assert list(template["Resources"]) == ["VyomGridReadRole"]
+    assert template["Parameters"]["OidcProviderArn"]["Type"] == "String"
+    statement = template["Resources"]["VyomGridReadRole"]["Properties"][
+        "AssumeRolePolicyDocument"
+    ]["Statement"][0]
+    assert statement["Principal"]["Federated"] == {"Ref": "OidcProviderArn"}
+
+
+def test_aws_grant_role_and_stack_names_are_unchanged():
+    """Eval criterion: `aws_grant_role_name`/`aws_grant_stack_name` were not touched by the
+    split (VD7-adjacent — the task edits only the renderers)."""
+    external_id = "9a" * 12
+    assert cloud_credentials.aws_grant_role_name(external_id) == "VyomGridFederatedReadRole-9a9a9a9a"
+    assert cloud_credentials.aws_grant_stack_name(external_id) == "vyomgrid-federated-read-9a9a9a9a"
+    assert cloud_credentials.aws_grant_role_name("") == "VyomGridFederatedReadRole"
+    assert cloud_credentials.aws_grant_stack_name("") == "vyomgrid-federated-read"
+
+
+def test_aws_add_client_id_and_list_providers_commands():
+    command = cloud_credentials.aws_add_client_id_command("arn:aws:iam::1:oidc-provider/x", AUDIENCE)
+    assert command == (
+        "aws iam add-client-id-to-open-id-connect-provider "
+        f"--open-id-connect-provider-arn arn:aws:iam::1:oidc-provider/x --client-id {AUDIENCE}"
+    )
+    assert cloud_credentials.aws_list_providers_command() == "aws iam list-open-id-connect-providers"
 
 
 # --- The connect-time validator (VD5) -----------------------------------------------
@@ -404,6 +527,26 @@ def test_validate_flags_a_wildcard_trust_policy():
     check = [c for c in outcome["checks"] if c["check"] == "trust_policy_bound_to_this_grant"][0]
     assert check["ok"] is False
     assert any("StringEquals" in w for w in outcome["warnings"])
+
+
+def test_a_pre_task_unsuffixed_grant_still_validates_active():
+    """Spec phase-b/35 `tasks/01` Evaluation Criteria / Review Note 2: a grant fixture
+    carrying pre-task (unsuffixed) `aws_role_arn` still validates `active` against a
+    stubbed exchange. `validate_aws_grant` is untouched by the issuer-trust/role split
+    (VD7) — this is a regression check, not new behavior."""
+    grant = _grant(
+        feature_scopes="infra_read",
+        aws_role_arn="arn:aws:iam::733267416156:role/VyomGridFederatedReadRole",
+    )
+    outcome = cloud_credentials.validate_aws_grant(
+        grant,
+        "org-1",
+        regions=["us-east-1"],
+        exchange=_credential,
+        client_factory=_StubAwsClients(),
+    )
+    assert outcome["status"] == "active"
+    assert outcome["last_error"] is None
 
 
 def test_validate_fails_when_the_exchange_expiry_is_out_of_bounds():
@@ -762,6 +905,105 @@ def test_every_gcp_template_enables_iam_credentials_whatever_the_scope(scopes):
 def test_a_scopeless_gcp_template_is_refused_rather_than_widened():
     with pytest.raises(cloud_credentials.CloudCredentialError, match="roles/viewer"):
         _render([])
+
+
+# --- unit R17 / ADR 0090 §2 — per-grant GCP resource names (spec phase-b/35 tasks/02) ----
+
+GCP_EXTERNAL_ID = "abcd1234efgh"
+GCP_ACCOUNT_ID_RE = re.compile(r"^[a-z](?:[-a-z0-9]{4,28}[a-z0-9])$")
+
+
+def test_grant_name_suffix_is_byte_for_byte_the_same_as_the_aws_suffix():
+    """The suffix derivation was lifted to a shared helper (`types.grant_name_suffix`);
+    `aws_grant_name_suffix` is now a thin wrapper over it, and AWS's own behavior must be
+    untouched."""
+    assert cloud_credentials.grant_name_suffix(GCP_EXTERNAL_ID) == cloud_credentials.aws_grant_name_suffix(
+        GCP_EXTERNAL_ID
+    )
+    assert cloud_credentials.grant_name_suffix(GCP_EXTERNAL_ID) == "abcd1234"
+
+
+def test_gcp_template_ids_are_suffixed_with_the_grants_external_id():
+    rendered = cloud_credentials.render_gcp_grant_template(
+        issuer_url=ISSUER,
+        audience=AUDIENCE,
+        subject="org:org-1",
+        feature_scopes=["infra_read"],
+        project_id="example-project",
+        external_id=GCP_EXTERNAL_ID,
+    )
+    both = rendered["terraform"] + "\n".join(rendered["gcloud"])
+    suffix = cloud_credentials.grant_name_suffix(GCP_EXTERNAL_ID)
+    assert f'POOL_ID="{cloud_credentials.GCP_DEFAULT_POOL_ID}-{suffix}"' in both
+    assert f'PROVIDER_ID="{cloud_credentials.GCP_DEFAULT_PROVIDER_ID}-{suffix}"' in both
+    assert f'SA_ID="{cloud_credentials.GCP_DEFAULT_SERVICE_ACCOUNT_ID}-{suffix}"' in both
+    # None of the three collides with the unsuffixed pre-task defaults.
+    assert f'POOL_ID="{cloud_credentials.GCP_DEFAULT_POOL_ID}"' not in both
+    assert f'PROVIDER_ID="{cloud_credentials.GCP_DEFAULT_PROVIDER_ID}"' not in both
+    assert f'SA_ID="{cloud_credentials.GCP_DEFAULT_SERVICE_ACCOUNT_ID}"' not in both
+
+
+def test_gcp_service_account_id_stays_within_the_thirty_character_limit():
+    """Review Note 3: the limit is a hard constraint, asserted by length and regex, not
+    eyeballed."""
+    suffix = cloud_credentials.grant_name_suffix(GCP_EXTERNAL_ID)
+    service_account_id = f"{cloud_credentials.GCP_DEFAULT_SERVICE_ACCOUNT_ID}-{suffix}"
+    assert len(service_account_id) <= 30
+    assert GCP_ACCOUNT_ID_RE.match(service_account_id)
+
+
+def test_gcp_template_with_no_external_id_reproduces_the_pre_task_unsuffixed_defaults():
+    """An existing grant's re-render path, were it ever exercised, would not silently
+    rename resources out from under it (VD4)."""
+    rendered = cloud_credentials.render_gcp_grant_template(
+        issuer_url=ISSUER,
+        audience=AUDIENCE,
+        subject="org:org-1",
+        feature_scopes=["infra_read"],
+        project_id="example-project",
+    )
+    both = rendered["terraform"] + "\n".join(rendered["gcloud"])
+    assert f'POOL_ID="{cloud_credentials.GCP_DEFAULT_POOL_ID}"' in both
+    assert f'PROVIDER_ID="{cloud_credentials.GCP_DEFAULT_PROVIDER_ID}"' in both
+    assert f'SA_ID="{cloud_credentials.GCP_DEFAULT_SERVICE_ACCOUNT_ID}"' in both
+
+
+def test_a_pre_task_unsuffixed_gcp_grant_still_validates_active(monkeypatch):
+    """Regression (Review Note 2): a grant deployed before per-grant naming, carrying the
+    bare `gcp_workload_identity_provider`/`gcp_service_account_email` it always did, still
+    validates — `_gcp_adapter` and `validate_gcp_grant`'s assertions are untouched (VD7)."""
+    outcome = _validate_gcp(roles=["roles/cloudasset.viewer"])
+    assert outcome["status"] == "active"
+    assert outcome["last_error"] is None
+
+
+def test_two_different_external_ids_never_collide():
+    """The direct test of the bug this task fixes."""
+    one = cloud_credentials.render_gcp_grant_template(
+        issuer_url=ISSUER,
+        audience=AUDIENCE,
+        subject="org:org-1",
+        feature_scopes=["infra_read"],
+        project_id="example-project",
+        external_id="1111111111",
+    )
+    two = cloud_credentials.render_gcp_grant_template(
+        issuer_url=ISSUER,
+        audience=AUDIENCE,
+        subject="org:org-1",
+        feature_scopes=["infra_read"],
+        project_id="example-project",
+        external_id="2222222222",
+    )
+
+    def _ids(rendered):
+        text = "\n".join(rendered["gcloud"])
+        pool = re.search(r'POOL_ID="([^"]+)"', text).group(1)
+        provider = re.search(r'PROVIDER_ID="([^"]+)"', text).group(1)
+        sa = re.search(r'SA_ID="([^"]+)"', text).group(1)
+        return pool, provider, sa
+
+    assert _ids(one) != _ids(two)
 
 
 # --- The validator (VD5) --------------------------------------------------------------
@@ -1241,6 +1483,48 @@ def test_azure_template_refuses_to_render_without_an_app_registration():
         cloud_credentials.render_azure_grant_template(
             app_client_id="", feature_scopes=["infra_read"]
         )
+
+
+# --- unit R17 tasks/03 — org-scoped revocation (ADR 0090 §3, VD5/VD6) -------------------
+
+
+def test_azure_role_removal_commands_mirror_the_create_assignments_exactly():
+    """Review Note 5: the `delete` commands must name the exact role+scope pairs the
+    `create` commands (`render_azure_grant_template`) already derived — set equality, not
+    a guessed or hardcoded pair."""
+    grant = _azure_grant(feature_scopes="infra_read,observability_read")
+    rendered = cloud_credentials.render_azure_grant_template(
+        app_client_id=APP_CLIENT_ID,
+        tenant_id=AZURE_TENANT,
+        feature_scopes=["infra_read", "observability_read"],
+        subscription_id=AZURE_SUBSCRIPTION,
+        resource_group=AZURE_RESOURCE_GROUP,
+        workspace_name=AZURE_WORKSPACE,
+    )
+    create_pairs = {(a["role"], a["scope"]) for a in rendered["assignments"]}
+
+    commands = cloud_credentials.azure_role_removal_commands(
+        grant, app_client_id=APP_CLIENT_ID
+    )
+    delete_pairs = {
+        (m.group(1), m.group(2))
+        for line in commands
+        for m in [re.search(r'--role "([^"]+)" --scope "([^"]+)"', line)]
+        if m
+    }
+    assert delete_pairs == create_pairs
+    assert any("az role assignment delete" in c for c in commands)
+    assert not any("az ad sp delete" in c for c in commands), (
+        "revocation of this org's own access must never delete the shared enterprise "
+        "application (VD6)"
+    )
+
+
+def test_azure_role_removal_commands_empty_for_a_half_configured_grant():
+    """A grant with no subscription/resource group yet has nothing to remove — an empty
+    list, never a guessed scope and never an unhandled exception."""
+    grant = _azure_grant(azure_subscription_id="", azure_resource_group="")
+    assert cloud_credentials.azure_role_removal_commands(grant, app_client_id=APP_CLIENT_ID) == []
 
 
 # --- The Azure validator (Step 4, VD5, Review Note 9) -----------------------------------

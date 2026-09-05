@@ -30,7 +30,7 @@ import { EvidencePanel } from "./EvidencePanel";
 import { PREFLIGHT_LABELS, PreflightQuestion, WhatStopsYou } from "./Preflight";
 import { RemediationGuide, RendererCorrection } from "./Remediation";
 import { OverPrivilegeBanner, ValidationReport } from "./ValidationReport";
-import { AWS_REGION_CHOICES, AZURE_ISOLATION_COPY, CLOUD_LABEL, CLOUD_NEVER_RUN_COPY, CLOUD_OUTCOME_COPY, CLOUD_REVOCATION_COMMAND, CLOUD_REVOCATION_STEP, CLOUD_SCOPES } from "./copy";
+import { AWS_ACCOUNT_STATE_LABELS, AWS_ACCOUNT_STATE_QUESTION, AWS_REGION_CHOICES, AZURE_ISOLATION_COPY, CLOUD_LABEL, CLOUD_NEVER_RUN_COPY, CLOUD_OUTCOME_COPY, CLOUD_RECONNECT_COST, CLOUD_REVOCATION_COMMAND, CLOUD_REVOCATION_STEP, CLOUD_SCOPES, cloudRevocationCommand } from "./copy";
 import { AWS_ROLE_ARN_RE, GCP_PROVIDER_RE, GCP_SA_EMAIL_RE, GUID_RE, awsRoleArnProblem, gcpPasteMismatch, grantBadge, grantStep, guidProblem, parseGcpPasteBack } from "./validation";
 
 export function CloudGrantCard({
@@ -87,6 +87,12 @@ export function CloudGrantCard({
   // Starts empty; synced from the grant once one exists (VD2 — no default is ever filled in).
   const [awsRegions, setAwsRegions] = useState<string[]>([]);
 
+  // unit R17 (ADR 0090 §1): the AWS panel's one branching question, answered before the
+  // template is fetched. Session-only — stored on neither the grant nor the request
+  // beyond the one fetch that needs it (VD2), so a wrong answer is retriable by simply
+  // re-asking, never a stuck state.
+  const [awsAccountState, setAwsAccountState] = useState<"new" | "existing" | null>(null);
+
   // Paste-back / pre-artifact reference fields.
   const [roleArn, setRoleArn] = useState("");
   const [gcpPaste, setGcpPaste] = useState("");
@@ -121,14 +127,26 @@ export function CloudGrantCard({
       setTemplate(null);
       return;
     }
+    // unit R17: AWS waits for the branching question before fetching at all — there is
+    // nothing to render until it is answered, and answering it wrong must be retriable by
+    // re-asking rather than by re-fetching an already-wrong artifact.
+    if (cloud === "aws" && !awsAccountState) {
+      setTemplate(null);
+      return;
+    }
     let cancelled = false;
-    fetchCloudGrantTemplate(orgId, cloud, capabilityToken)
+    fetchCloudGrantTemplate(
+      orgId,
+      cloud,
+      capabilityToken,
+      cloud === "aws" ? awsAccountState ?? undefined : undefined
+    )
       .then((t) => !cancelled && setTemplate(t))
       .catch((e) => !cancelled && setError(e));
     return () => {
       cancelled = true;
     };
-  }, [orgId, cloud, grant?.updated_at, canEdit, step, capabilityToken]);
+  }, [orgId, cloud, grant?.updated_at, canEdit, step, capabilityToken, awsAccountState]);
 
   async function run<T>(fn: () => Promise<T>, after?: (r: T) => void) {
     setBusy(true);
@@ -355,6 +373,36 @@ export function CloudGrantCard({
                 </p>
               )}
 
+              {/* unit R17 (ADR 0090 §1): AWS's one branching question, asked before the
+                  template is fetched at all — we have no credential and no read access to
+                  a customer's account before a grant is `active` (VD2), so this is the
+                  admin's answer, never a detected one. */}
+              {cloud === "aws" && !awsAccountState && (
+                <div className="settings-row">
+                  <p className="hint" style={{ margin: 0 }}>{AWS_ACCOUNT_STATE_QUESTION}</p>
+                  <div className="settings-row">
+                    <button className="btn" onClick={() => setAwsAccountState("new")}>
+                      {AWS_ACCOUNT_STATE_LABELS.new}
+                    </button>
+                    <button className="btn" onClick={() => setAwsAccountState("existing")}>
+                      {AWS_ACCOUNT_STATE_LABELS.existing}
+                    </button>
+                  </div>
+                </div>
+              )}
+              {cloud === "aws" && awsAccountState && (
+                <p className="hint">
+                  {AWS_ACCOUNT_STATE_LABELS[awsAccountState]} —{" "}
+                  <button
+                    type="button"
+                    className="link-button"
+                    onClick={() => setAwsAccountState(null)}
+                  >
+                    change
+                  </button>
+                </p>
+              )}
+
               {template && (
                 <>
                   <ol className="cloud-steps">
@@ -362,6 +410,17 @@ export function CloudGrantCard({
                       <li key={line}>{line}</li>
                     ))}
                   </ol>
+                  {/* unit R17 (ADR 0090 §1): the `existing`-account branch — the two
+                      commands that find and extend the account's OIDC provider, since
+                      this stack cannot create one and has no quick-create link. */}
+                  {cloud === "aws" && awsAccountState === "existing" && template.list_providers_command && (
+                    <>
+                      <CopyBlock text={template.list_providers_command} filename="list-providers.sh" />
+                      {template.add_client_id_command && (
+                        <CopyBlock text={template.add_client_id_command} filename="add-client-id.sh" />
+                      )}
+                    </>
+                  )}
 
                   {/* ADR 0082 §4 / Step 4: the exact artifact is ALWAYS one click away,
                       never hidden, never flagged — the affordance the security reviewer
@@ -415,7 +474,12 @@ export function CloudGrantCard({
                         className="link-button"
                         disabled={busy}
                         onClick={() =>
-                          fetchCloudGrantTemplate(orgId, cloud, capabilityToken)
+                          fetchCloudGrantTemplate(
+                            orgId,
+                            cloud,
+                            capabilityToken,
+                            awsAccountState ?? undefined
+                          )
                             .then(setTemplate)
                             .catch(setError)
                         }
@@ -641,11 +705,31 @@ export function CloudGrantCard({
             <ConfirmDialog
               open={confirmDelete}
               title={`Disconnect ${CLOUD_LABEL[cloud]}?`}
+              // Two obligations, both BEFORE the delete fires. The first (VD7) has always
+              // been here: we revoke nothing. The second is the cost of coming back —
+              // the DELETE response carries it too, but a warning that arrives after the
+              // irreversible click is a receipt, not a warning, and `run()` discards the
+              // response body anyway. Only stated for a grant that HAS a live trust to
+              // orphan: on a `pending` grant there is nothing deployed yet to lose.
               body={
                 `This removes this platform's record of the connection. It does NOT revoke access. ` +
                 `Your ${CLOUD_LABEL[cloud]} account keeps trusting us until you ` +
                 `${CLOUD_REVOCATION_STEP[cloud]} — only you can do that, and it takes effect ` +
-                `immediately: ${CLOUD_REVOCATION_COMMAND[cloud]}`
+                `immediately: ${cloudRevocationCommand(cloud, grant)}` +
+                (cloud === "azure"
+                  ? ` Last resort only, and it affects every org sharing your tenant: ` +
+                    `${CLOUD_REVOCATION_COMMAND.azure}.`
+                  : "") +
+                (grant?.status === "active" ? ` ${CLOUD_RECONNECT_COST[cloud]}` : "") +
+                // unit R17 tasks/03 (VD5): a same-database, read-only count — never the
+                // other org's id or name — surfaced BEFORE the irreversible click.
+                (cloud === "azure" && grant?.other_orgs_share_tenant
+                  ? ` WARNING: at least one other org shares this Entra tenant with an ` +
+                    `active VyomGrid connection. Deleting the enterprise application ` +
+                    `(the last-resort action above) would break their access too — ` +
+                    `removing this org's own role assignments (the primary action ` +
+                    `above) does not.`
+                  : "")
               }
               confirmLabel="Remove our record"
               onCancel={() => setConfirmDelete(false)}

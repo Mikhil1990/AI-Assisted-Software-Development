@@ -1513,6 +1513,22 @@ def list_org_cloud_grants(conn: sqlite3.Connection, org_id: str) -> List[dict]:
     return [_deserialize_cloud_grant(dict(r)) for r in rows]
 
 
+def count_other_active_cloud_grants_by_tenant(
+    conn: sqlite3.Connection, org_id: str, cloud: str, tenant_id: str
+) -> int:
+    """How many **other** orgs hold an `active` grant for `cloud` against `tenant_id` —
+    a count only, never their id or name (VD5, unit R17 tasks/03). Generalized on
+    `cloud`/`tenant_id` rather than hardcoded to Azure: the query has no azure-specific
+    SQL, only an azure-specific caller today (Azure is the only cloud that stores a
+    shared-tenant identifier a second org can collide on)."""
+    row = conn.execute(
+        "SELECT COUNT(*) AS n FROM org_cloud_grants "
+        "WHERE cloud = ? AND azure_tenant_id = ? AND org_id != ? AND status = 'active'",
+        (cloud, tenant_id, org_id),
+    ).fetchone()
+    return int(row["n"]) if row else 0
+
+
 def upsert_org_cloud_grant(
     conn: sqlite3.Connection,
     org_id: str,

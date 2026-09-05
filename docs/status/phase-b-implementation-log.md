@@ -5,71 +5,74 @@
 
 ### Entry index — newest first
 
-61 entries, 6715 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+64 entries, 7045 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-04 | [phase-b/34 (unit R16) `tasks/03` — the connect-panel region picker — **UNIT R16 COMPLETE**](#2026-09-04-phase-b34-unit-r16-tasks03-the-connect-panel-region-picker-unit-r16-complete) | 6649–6789 |
-| 2026-09-04 | [phase-b/34 (unit R16) `tasks/02` — the read-path fan-out](#2026-09-04-phase-b34-unit-r16-tasks02-the-read-path-fan-out) | 6537–6648 |
-| 2026-09-04 | [phase-b/34 (unit R16) `tasks/01` — region-list storage and the validator](#2026-09-04-phase-b34-unit-r16-tasks01-region-list-storage-and-the-validator) | 6427–6536 |
-| 2026-09-04 | [phase-b/33 (unit R15) `tasks/03` — T2 re-render, T3 escalation — **UNIT R15 COMPLETE**](#2026-09-04-phase-b33-unit-r15-tasks03-t2-re-render-t3-escalation-unit-r15-complete) | 6235–6426 |
-| 2026-09-04 | [phase-b/33 (unit R15) `tasks/02` — redacted lookup, the shared cache, the per-deployment switch](#2026-09-04-phase-b33-unit-r15-tasks02-redacted-lookup-the-shared-cache-the-per-deployment-switch) | 6089–6234 |
-| 2026-09-04 | [phase-b/33 (unit R15) `tasks/01` — the bounded pass, the knowledge base, T1 Guide](#2026-09-04-phase-b33-unit-r15-tasks01-the-bounded-pass-the-knowledge-base-t1-guide) | 5902–6088 |
-| 2026-09-04 | [phase-b/32 (unit R14) `tasks/03` — the evidence panel and the audit trail — **UNIT R14 COMPLETE*](#2026-09-04-phase-b32-unit-r14-tasks03-the-evidence-panel-and-the-audit-trail-unit-r14-complete) | 5725–5901 |
-| 2026-09-04 | [phase-b/32 (unit R14) `tasks/02` — the delegated cloud step: a signed single-purpose capability](#2026-09-04-phase-b32-unit-r14-tasks02-the-delegated-cloud-step-a-signed-single-purpose-capability) | 5559–5724 |
-| 2026-09-04 | [connector-experience chain committed (`54f6ed5`); no code this entry](#2026-09-04-connector-experience-chain-committed-54f6ed5-no-code-this-entry) | 5523–5558 |
-| 2026-09-04 | [phase-b/32 (unit R14) `tasks/01` — pre-flight readiness + the plain-language flow; connect panel](#2026-09-04-phase-b32-unit-r14-tasks01-pre-flight-readiness-the-plain-language-flow-connect-panel-extracted-from-settingstsx) | 5360–5522 |
-| 2026-09-04 | [phase-b/31 (unit R13) `tasks/03` — per-grant AWS names + the signed template URL — **UNIT R13 CO](#2026-09-04-phase-b31-unit-r13-tasks03-per-grant-aws-names-the-signed-template-url-unit-r13-complete) | 5215–5359 |
-| 2026-09-04 | [phase-b/31 (unit R13) `tasks/02` — the connector failure taxonomy](#2026-09-04-phase-b31-unit-r13-tasks02-the-connector-failure-taxonomy) | 5091–5214 |
-| 2026-09-03 | [phase-b/31 (unit R13) `tasks/01` — durable validation evidence + the `check_failed` status](#2026-09-03-phase-b31-unit-r13-tasks01-durable-validation-evidence-the-checkfailed-status) | 4967–5090 |
-| 2026-09-03 | [R12 `tasks/05`: the Connect cloud panel, and the unit closes](#2026-09-03-r12-tasks05-the-connect-cloud-panel-and-the-unit-closes) | 4703–4966 |
-| 2026-09-03 | [Correction to the `tasks/04` entry: the `deployment.md` criterion was ticked but only half done](#2026-09-03-correction-to-the-tasks04-entry-the-deploymentmd-criterion-was-ticked-but-only-half-done) | 4666–4702 |
-| 2026-09-03 | [phase-b/30 (unit R12) VD5(d) write-capable-role detection verified live; Azure RBAC propagation](#2026-09-03-phase-b30-unit-r12-vd5d-write-capable-role-detection-verified-live-azure-rbac-propagation-lag-found) | 4607–4665 |
-| 2026-09-03 | [phase-b/30 (unit R12) post-deploy verification: both hosted validators run live; one real defect](#2026-09-03-phase-b30-unit-r12-post-deploy-verification-both-hosted-validators-run-live-one-real-defect-found-and-fixed) | 4516–4606 |
-| 2026-09-03 | [phase-b/30 (unit R12) `tasks/04` — the Azure grant; **cross-tenant exchange VERIFIED LIVE**](#2026-09-03-phase-b30-unit-r12-tasks04-the-azure-grant-cross-tenant-exchange-verified-live) | 4334–4515 |
-| 2026-09-03 | [phase-b/30 (unit R12) `tasks/03` — the GCP grant (Workload Identity Federation); **live exchange](#2026-09-03-phase-b30-unit-r12-tasks03-the-gcp-grant-workload-identity-federation-live-exchange-verified) | 4127–4333 |
-| 2026-09-03 | [phase-b/30 (unit R12) `tasks/02` — the credential seam + the AWS grant; **live cross-account exc](#2026-09-03-phase-b30-unit-r12-tasks02-the-credential-seam-the-aws-grant-live-cross-account-exchange-verified) | 3864–4126 |
-| 2026-09-03 | [phase-b/30 (unit R12) `tasks/01` — the OIDC issuer + the `org_cloud_grants` record](#2026-09-03-phase-b30-unit-r12-tasks01-the-oidc-issuer-the-orgcloudgrants-record) | 3718–3863 |
-| 2026-09-01 | [phase-b/29 (unit X3) tasks/03 Step 8 — hosted clone sandboxed; **UNIT X3 COMPLETE, X1 UNBLOCKED*](#2026-09-01-phase-b29-unit-x3-tasks03-step-8-hosted-clone-sandboxed-unit-x3-complete-x1-unblocked) | 3588–3717 |
-| 2026-09-01 | [phase-b/29 (unit X3) tasks/03 Steps 1-7 — local-first execution; Step 8 (sandbox) not started](#2026-09-01-phase-b29-unit-x3-tasks03-steps-1-7-local-first-execution-step-8-sandbox-not-started) | 3451–3587 |
-| 2026-09-01 | [phase-b/29 (unit X3) tasks/02 — provider credential dispatch + `GIT_ASKPASS` injection; Step 5 f](#2026-09-01-phase-b29-unit-x3-tasks02-provider-credential-dispatch-gitaskpass-injection-step-5-folded-into-tasks03-by-user-decision) | 3335–3450 |
-| 2026-09-01 | [phase-b/29 (unit X3) tasks/01 — write-time URL validation + git-output redaction done; sandboxed](#2026-09-01-phase-b29-unit-x3-tasks01-write-time-url-validation-git-output-redaction-done-sandboxed-clone-step-5-blocked-and-reported) | 3222–3334 |
-| 2026-08-31 | [phase-b/19 (unit R1) tasks/03 — bundle ref pinned + deploy runbook staged; **live deploy NOT don](#2026-08-31-phase-b19-unit-r1-tasks03-bundle-ref-pinned-deploy-runbook-staged-live-deploy-not-done-no-signed-org) | 3173–3221 |
-| 2026-08-31 | [phase-1/08 (unit P7) tasks/03 — fail-loud load + `tenant_id ≡ org_id` validation](#2026-08-31-phase-108-unit-p7-tasks03-fail-loud-load-tenantid-orgid-validation) | 3094–3172 |
-| 2026-08-31 | [phase-1/08 (unit P7) tasks/02 — `GET /api/runtime/tenant-config` + `TenantRegistry` dual-source](#2026-08-31-phase-108-unit-p7-tasks02-get-apiruntimetenant-config-tenantregistry-dual-source) | 3000–3093 |
-| 2026-08-31 | [phase-1/08 (unit P7) tasks/01 — hosted-DB per-org runtime-config store + onboarding fields](#2026-08-31-phase-108-unit-p7-tasks01-hosted-db-per-org-runtime-config-store-onboarding-fields) | 2916–2999 |
-| 2026-08-31 | [phase-b/28 (unit R11) tasks/01 + tasks/02 — hosted webhook PR-review HITL gate — **UNIT R11 COMP](#2026-08-31-phase-b28-unit-r11-tasks01-tasks02-hosted-webhook-pr-review-hitl-gate-unit-r11-complete) | 2834–2915 |
-| 2026-08-30 | [phase-b/25 (unit R10) tasks/01 + tasks/02 — SRE reliability-posture digest + the consolidated Tr](#2026-08-30-phase-b25-unit-r10-tasks01-tasks02-sre-reliability-posture-digest-the-consolidated-track-c-read-only-proof-unit-r10-complete-track-c-r6-r10-complete) | 2739–2833 |
-| 2026-08-30 | [phase-b/24 (unit R9) tasks/01 — `pipeline-author` (draft-PR a repo-grounded pipeline file, never](#2026-08-30-phase-b24-unit-r9-tasks01-pipeline-author-draft-pr-a-repo-grounded-pipeline-file-never-deploy-unit-r9-complete) | 2671–2738 |
-| 2026-08-30 | [phase-b/23 (unit R8) tasks/01 + tasks/02 — pipeline read + re-run proposal, all three CI systems](#2026-08-30-phase-b23-unit-r8-tasks01-tasks02-pipeline-read-re-run-proposal-all-three-ci-systems-unit-r8-complete) | 2572–2670 |
-| 2026-08-30 | [phase-b/22 (unit R7) tasks/01 + tasks/02 — `ChangeProposal` + `infra-propose`/`infra-verify` + t](#2026-08-30-phase-b22-unit-r7-tasks01-tasks02-changeproposal-infra-proposeinfra-verify-the-org-scoped-sreops-gate-mode-b-one-mode-a-seam) | 2462–2571 |
-| 2026-08-30 | [phase-b/21 (unit R6) tasks/02 — Infrastructure agent + `--cloud`/`--question` + Activity digest](#2026-08-30-phase-b21-unit-r6-tasks02-infrastructure-agent---cloud--question-activity-digest) | 2384–2461 |
-| 2026-08-30 | [phase-b/27 (unit S5) tasks/01 — queue aging, colour bands, urgency with a stated reason](#2026-08-30-phase-b27-unit-s5-tasks01-queue-aging-colour-bands-urgency-with-a-stated-reason) | 2298–2383 |
-| 2026-08-30 | [phase-b/21 (unit R6) tasks/01 — read-only cloud-query foundation](#2026-08-30-phase-b21-unit-r6-tasks01-read-only-cloud-query-foundation) | 2198–2297 |
-| 2026-08-30 | [phase-b/26 (unit S4) — recommendations as a distinct record type — Mode A + Mode B, **UNIT S4 CO](#2026-08-30-phase-b26-unit-s4-recommendations-as-a-distinct-record-type-mode-a-mode-b-unit-s4-complete) | 2115–2197 |
-| 2026-08-30 | [phase-b/19 (unit R1) tasks/02 — `package-webhook` bundler + per-cloud ADO route + hosted enqueue](#2026-08-30-phase-b19-unit-r1-tasks02-package-webhook-bundler-per-cloud-ado-route-hosted-enqueue) | 2012–2114 |
-| 2026-08-30 | [phase-b/20 (unit R3) — webhook request-path de-blocking, Mode A + Mode B, **UNIT R3 COMPLETE**](#2026-08-30-phase-b20-unit-r3-webhook-request-path-de-blocking-mode-a-mode-b-unit-r3-complete) | 1950–2011 |
-| 2026-08-30 | [phase-b/19 (unit R1) Mode A + tasks/01 — contract table + packaging manifest format](#2026-08-30-phase-b19-unit-r1-mode-a-tasks01-contract-table-packaging-manifest-format) | 1880–1949 |
-| 2026-08-30 | [phase-b/18 (unit R4) tasks/03 — clean-container run GREEN + locked pair `v0.6.1`; **units R4 AND](#2026-08-30-phase-b18-unit-r4-tasks03-clean-container-run-green-locked-pair-v061-units-r4-and-r2-built) | 1793–1879 |
-| 2026-08-30 | [phase-b/18 (unit R4) tasks/01 + tasks/02 — deploy deleted, projector relocated, refs repointed](#2026-08-30-phase-b18-unit-r4-tasks01-tasks02-deploy-deleted-projector-relocated-refs-repointed) | 1648–1792 |
-| 2026-08-30 | [phase-b/16 (unit R2) tasks/03 — release + install half done; v0.6.0 shipped](#2026-08-30-phase-b16-unit-r2-tasks03-release-install-half-done-v060-shipped) | 1549–1647 |
-| 2026-08-30 | [phase-b/17 (unit S6) tasks/01 + tasks/02 + tasks/03 — **UNIT S6 COMPLETE**](#2026-08-30-phase-b17-unit-s6-tasks01-tasks02-tasks03-unit-s6-complete) | 1420–1548 |
-| 2026-08-30 | [phase-b/16 (unit R2) tasks/01 + tasks/02 done; tasks/03 partial](#2026-08-30-phase-b16-unit-r2-tasks01-tasks02-done-tasks03-partial) | 1350–1419 |
-| 2026-08-30 | [phase-b/15 (unit S3) tasks/01 + tasks/02 — **UNIT S3 COMPLETE**](#2026-08-30-phase-b15-unit-s3-tasks01-tasks02-unit-s3-complete) | 1260–1349 |
-| 2026-08-29 | [phase-b/11 (unit P6) task 03 (surfaces) — all Steps done; **unit P6 complete**](#2026-08-29-phase-b11-unit-p6-task-03-surfaces-all-steps-done-unit-p6-complete) | 1199–1259 |
-| 2026-08-29 | [phase-b/11 (unit P6) task 02 (capture at the engines) — all Steps done (new tests skipped per K7](#2026-08-29-phase-b11-unit-p6-task-02-capture-at-the-engines-all-steps-done-new-tests-skipped-per-k7) | 1138–1198 |
-| 2026-08-29 | [phase-b/11 (unit P6) task 01 (schema + record plumbing) — all Steps done (tests skipped per K7)](#2026-08-29-phase-b11-unit-p6-task-01-schema-record-plumbing-all-steps-done-tests-skipped-per-k7) | 1043–1137 |
-| 2026-08-29 | [phase-b/14 task 01 (`assigned_to` column, write path, read filter) — all Steps done](#2026-08-29-phase-b14-task-01-assignedto-column-write-path-read-filter-all-steps-done) | 939–1042 |
-| 2026-08-29 | [phase-b/10 task 03 (`/me` role field + minimal SPA gating) — Steps 1–5 done · **SPEC COMPLETE (u](#2026-08-29-phase-b10-task-03-me-role-field-minimal-spa-gating-steps-1-5-done-spec-complete-unit-s1) | 855–938 |
-| 2026-08-29 | [phase-b/10 task 02 (enforce admin on config routes) — Steps 1–6 done](#2026-08-29-phase-b10-task-02-enforce-admin-on-config-routes-steps-1-6-done) | 780–854 |
-| 2026-08-29 | [phase-b/10 task 01 (role column, migration, backfill, helpers) — Steps 1–5, 7 done](#2026-08-29-phase-b10-task-01-role-column-migration-backfill-helpers-steps-1-5-7-done) | 698–779 |
-| 2026-08-29 | [phase-b/13 task 03 (Wire the Native Skills) — Steps 1–7 done; **spec complete**](#2026-08-29-phase-b13-task-03-wire-the-native-skills-steps-1-7-done-spec-complete) | 596–697 |
-| 2026-08-29 | [phase-b/13 task 02 (`agent-cli report-run` + Local Spool) — Steps 1–9 done](#2026-08-29-phase-b13-task-02-agent-cli-report-run-local-spool-steps-1-9-done) | 486–595 |
-| 2026-08-29 | [phase-b/13 task 01 (Run Ingest Endpoint `POST /api/runs`) — Steps 1–7 done](#2026-08-29-phase-b13-task-01-run-ingest-endpoint-post-apiruns-steps-1-7-done) | 402–485 |
-| 2026-08-29 | [phase-b/12 task 03 (Live Cutover of app.vyomgrid.com) — Steps 10–12 done · P1 COMPLETE](#2026-08-29-phase-b12-task-03-live-cutover-of-appvyomgridcom-steps-10-12-done-p1-complete) | 306–401 |
-| 2026-08-29 | [phase-b/12 — decision only: `tenant_id="local"` history backfill (no code)](#2026-08-29-phase-b12-decision-only-tenantidlocal-history-backfill-no-code) | 287–305 |
-| 2026-08-29 | [phase-b/12 task 02 (Auth0 Tenant & OIDC Wiring) — Steps 7–9 done](#2026-08-29-phase-b12-task-02-auth0-tenant-oidc-wiring-steps-7-9-done) | 191–286 |
-| 2026-08-29 | [phase-b/12 task 01 (Delete the `local` Auth Mode) — Steps 1–6 done](#2026-08-29-phase-b12-task-01-delete-the-local-auth-mode-steps-1-6-done) | 83–190 |
+| 2026-09-05 | [phase-b/35 (unit R17) `tasks/03` — Azure org-scoped revocation — **UNIT R17 COMPLETE**](#2026-09-05-phase-b35-unit-r17-tasks03-azure-org-scoped-revocation-unit-r17-complete) | 7004–7122 |
+| 2026-09-05 | [phase-b/35 (unit R17) `tasks/02` — GCP resource IDs become per-grant](#2026-09-05-phase-b35-unit-r17-tasks02-gcp-resource-ids-become-per-grant) | 6906–7003 |
+| 2026-09-05 | [phase-b/35 (unit R17) `tasks/01` — the AWS issuer-trust / role split](#2026-09-05-phase-b35-unit-r17-tasks01-the-aws-issuer-trust-role-split) | 6794–6905 |
+| 2026-09-04 | [phase-b/34 (unit R16) `tasks/03` — the connect-panel region picker — **UNIT R16 COMPLETE**](#2026-09-04-phase-b34-unit-r16-tasks03-the-connect-panel-region-picker-unit-r16-complete) | 6652–6793 |
+| 2026-09-04 | [phase-b/34 (unit R16) `tasks/02` — the read-path fan-out](#2026-09-04-phase-b34-unit-r16-tasks02-the-read-path-fan-out) | 6540–6651 |
+| 2026-09-04 | [phase-b/34 (unit R16) `tasks/01` — region-list storage and the validator](#2026-09-04-phase-b34-unit-r16-tasks01-region-list-storage-and-the-validator) | 6430–6539 |
+| 2026-09-04 | [phase-b/33 (unit R15) `tasks/03` — T2 re-render, T3 escalation — **UNIT R15 COMPLETE**](#2026-09-04-phase-b33-unit-r15-tasks03-t2-re-render-t3-escalation-unit-r15-complete) | 6238–6429 |
+| 2026-09-04 | [phase-b/33 (unit R15) `tasks/02` — redacted lookup, the shared cache, the per-deployment switch](#2026-09-04-phase-b33-unit-r15-tasks02-redacted-lookup-the-shared-cache-the-per-deployment-switch) | 6092–6237 |
+| 2026-09-04 | [phase-b/33 (unit R15) `tasks/01` — the bounded pass, the knowledge base, T1 Guide](#2026-09-04-phase-b33-unit-r15-tasks01-the-bounded-pass-the-knowledge-base-t1-guide) | 5905–6091 |
+| 2026-09-04 | [phase-b/32 (unit R14) `tasks/03` — the evidence panel and the audit trail — **UNIT R14 COMPLETE*](#2026-09-04-phase-b32-unit-r14-tasks03-the-evidence-panel-and-the-audit-trail-unit-r14-complete) | 5728–5904 |
+| 2026-09-04 | [phase-b/32 (unit R14) `tasks/02` — the delegated cloud step: a signed single-purpose capability](#2026-09-04-phase-b32-unit-r14-tasks02-the-delegated-cloud-step-a-signed-single-purpose-capability) | 5562–5727 |
+| 2026-09-04 | [connector-experience chain committed (`54f6ed5`); no code this entry](#2026-09-04-connector-experience-chain-committed-54f6ed5-no-code-this-entry) | 5526–5561 |
+| 2026-09-04 | [phase-b/32 (unit R14) `tasks/01` — pre-flight readiness + the plain-language flow; connect panel](#2026-09-04-phase-b32-unit-r14-tasks01-pre-flight-readiness-the-plain-language-flow-connect-panel-extracted-from-settingstsx) | 5363–5525 |
+| 2026-09-04 | [phase-b/31 (unit R13) `tasks/03` — per-grant AWS names + the signed template URL — **UNIT R13 CO](#2026-09-04-phase-b31-unit-r13-tasks03-per-grant-aws-names-the-signed-template-url-unit-r13-complete) | 5218–5362 |
+| 2026-09-04 | [phase-b/31 (unit R13) `tasks/02` — the connector failure taxonomy](#2026-09-04-phase-b31-unit-r13-tasks02-the-connector-failure-taxonomy) | 5094–5217 |
+| 2026-09-03 | [phase-b/31 (unit R13) `tasks/01` — durable validation evidence + the `check_failed` status](#2026-09-03-phase-b31-unit-r13-tasks01-durable-validation-evidence-the-checkfailed-status) | 4970–5093 |
+| 2026-09-03 | [R12 `tasks/05`: the Connect cloud panel, and the unit closes](#2026-09-03-r12-tasks05-the-connect-cloud-panel-and-the-unit-closes) | 4706–4969 |
+| 2026-09-03 | [Correction to the `tasks/04` entry: the `deployment.md` criterion was ticked but only half done](#2026-09-03-correction-to-the-tasks04-entry-the-deploymentmd-criterion-was-ticked-but-only-half-done) | 4669–4705 |
+| 2026-09-03 | [phase-b/30 (unit R12) VD5(d) write-capable-role detection verified live; Azure RBAC propagation](#2026-09-03-phase-b30-unit-r12-vd5d-write-capable-role-detection-verified-live-azure-rbac-propagation-lag-found) | 4610–4668 |
+| 2026-09-03 | [phase-b/30 (unit R12) post-deploy verification: both hosted validators run live; one real defect](#2026-09-03-phase-b30-unit-r12-post-deploy-verification-both-hosted-validators-run-live-one-real-defect-found-and-fixed) | 4519–4609 |
+| 2026-09-03 | [phase-b/30 (unit R12) `tasks/04` — the Azure grant; **cross-tenant exchange VERIFIED LIVE**](#2026-09-03-phase-b30-unit-r12-tasks04-the-azure-grant-cross-tenant-exchange-verified-live) | 4337–4518 |
+| 2026-09-03 | [phase-b/30 (unit R12) `tasks/03` — the GCP grant (Workload Identity Federation); **live exchange](#2026-09-03-phase-b30-unit-r12-tasks03-the-gcp-grant-workload-identity-federation-live-exchange-verified) | 4130–4336 |
+| 2026-09-03 | [phase-b/30 (unit R12) `tasks/02` — the credential seam + the AWS grant; **live cross-account exc](#2026-09-03-phase-b30-unit-r12-tasks02-the-credential-seam-the-aws-grant-live-cross-account-exchange-verified) | 3867–4129 |
+| 2026-09-03 | [phase-b/30 (unit R12) `tasks/01` — the OIDC issuer + the `org_cloud_grants` record](#2026-09-03-phase-b30-unit-r12-tasks01-the-oidc-issuer-the-orgcloudgrants-record) | 3721–3866 |
+| 2026-09-01 | [phase-b/29 (unit X3) tasks/03 Step 8 — hosted clone sandboxed; **UNIT X3 COMPLETE, X1 UNBLOCKED*](#2026-09-01-phase-b29-unit-x3-tasks03-step-8-hosted-clone-sandboxed-unit-x3-complete-x1-unblocked) | 3591–3720 |
+| 2026-09-01 | [phase-b/29 (unit X3) tasks/03 Steps 1-7 — local-first execution; Step 8 (sandbox) not started](#2026-09-01-phase-b29-unit-x3-tasks03-steps-1-7-local-first-execution-step-8-sandbox-not-started) | 3454–3590 |
+| 2026-09-01 | [phase-b/29 (unit X3) tasks/02 — provider credential dispatch + `GIT_ASKPASS` injection; Step 5 f](#2026-09-01-phase-b29-unit-x3-tasks02-provider-credential-dispatch-gitaskpass-injection-step-5-folded-into-tasks03-by-user-decision) | 3338–3453 |
+| 2026-09-01 | [phase-b/29 (unit X3) tasks/01 — write-time URL validation + git-output redaction done; sandboxed](#2026-09-01-phase-b29-unit-x3-tasks01-write-time-url-validation-git-output-redaction-done-sandboxed-clone-step-5-blocked-and-reported) | 3225–3337 |
+| 2026-08-31 | [phase-b/19 (unit R1) tasks/03 — bundle ref pinned + deploy runbook staged; **live deploy NOT don](#2026-08-31-phase-b19-unit-r1-tasks03-bundle-ref-pinned-deploy-runbook-staged-live-deploy-not-done-no-signed-org) | 3176–3224 |
+| 2026-08-31 | [phase-1/08 (unit P7) tasks/03 — fail-loud load + `tenant_id ≡ org_id` validation](#2026-08-31-phase-108-unit-p7-tasks03-fail-loud-load-tenantid-orgid-validation) | 3097–3175 |
+| 2026-08-31 | [phase-1/08 (unit P7) tasks/02 — `GET /api/runtime/tenant-config` + `TenantRegistry` dual-source](#2026-08-31-phase-108-unit-p7-tasks02-get-apiruntimetenant-config-tenantregistry-dual-source) | 3003–3096 |
+| 2026-08-31 | [phase-1/08 (unit P7) tasks/01 — hosted-DB per-org runtime-config store + onboarding fields](#2026-08-31-phase-108-unit-p7-tasks01-hosted-db-per-org-runtime-config-store-onboarding-fields) | 2919–3002 |
+| 2026-08-31 | [phase-b/28 (unit R11) tasks/01 + tasks/02 — hosted webhook PR-review HITL gate — **UNIT R11 COMP](#2026-08-31-phase-b28-unit-r11-tasks01-tasks02-hosted-webhook-pr-review-hitl-gate-unit-r11-complete) | 2837–2918 |
+| 2026-08-30 | [phase-b/25 (unit R10) tasks/01 + tasks/02 — SRE reliability-posture digest + the consolidated Tr](#2026-08-30-phase-b25-unit-r10-tasks01-tasks02-sre-reliability-posture-digest-the-consolidated-track-c-read-only-proof-unit-r10-complete-track-c-r6-r10-complete) | 2742–2836 |
+| 2026-08-30 | [phase-b/24 (unit R9) tasks/01 — `pipeline-author` (draft-PR a repo-grounded pipeline file, never](#2026-08-30-phase-b24-unit-r9-tasks01-pipeline-author-draft-pr-a-repo-grounded-pipeline-file-never-deploy-unit-r9-complete) | 2674–2741 |
+| 2026-08-30 | [phase-b/23 (unit R8) tasks/01 + tasks/02 — pipeline read + re-run proposal, all three CI systems](#2026-08-30-phase-b23-unit-r8-tasks01-tasks02-pipeline-read-re-run-proposal-all-three-ci-systems-unit-r8-complete) | 2575–2673 |
+| 2026-08-30 | [phase-b/22 (unit R7) tasks/01 + tasks/02 — `ChangeProposal` + `infra-propose`/`infra-verify` + t](#2026-08-30-phase-b22-unit-r7-tasks01-tasks02-changeproposal-infra-proposeinfra-verify-the-org-scoped-sreops-gate-mode-b-one-mode-a-seam) | 2465–2574 |
+| 2026-08-30 | [phase-b/21 (unit R6) tasks/02 — Infrastructure agent + `--cloud`/`--question` + Activity digest](#2026-08-30-phase-b21-unit-r6-tasks02-infrastructure-agent---cloud--question-activity-digest) | 2387–2464 |
+| 2026-08-30 | [phase-b/27 (unit S5) tasks/01 — queue aging, colour bands, urgency with a stated reason](#2026-08-30-phase-b27-unit-s5-tasks01-queue-aging-colour-bands-urgency-with-a-stated-reason) | 2301–2386 |
+| 2026-08-30 | [phase-b/21 (unit R6) tasks/01 — read-only cloud-query foundation](#2026-08-30-phase-b21-unit-r6-tasks01-read-only-cloud-query-foundation) | 2201–2300 |
+| 2026-08-30 | [phase-b/26 (unit S4) — recommendations as a distinct record type — Mode A + Mode B, **UNIT S4 CO](#2026-08-30-phase-b26-unit-s4-recommendations-as-a-distinct-record-type-mode-a-mode-b-unit-s4-complete) | 2118–2200 |
+| 2026-08-30 | [phase-b/19 (unit R1) tasks/02 — `package-webhook` bundler + per-cloud ADO route + hosted enqueue](#2026-08-30-phase-b19-unit-r1-tasks02-package-webhook-bundler-per-cloud-ado-route-hosted-enqueue) | 2015–2117 |
+| 2026-08-30 | [phase-b/20 (unit R3) — webhook request-path de-blocking, Mode A + Mode B, **UNIT R3 COMPLETE**](#2026-08-30-phase-b20-unit-r3-webhook-request-path-de-blocking-mode-a-mode-b-unit-r3-complete) | 1953–2014 |
+| 2026-08-30 | [phase-b/19 (unit R1) Mode A + tasks/01 — contract table + packaging manifest format](#2026-08-30-phase-b19-unit-r1-mode-a-tasks01-contract-table-packaging-manifest-format) | 1883–1952 |
+| 2026-08-30 | [phase-b/18 (unit R4) tasks/03 — clean-container run GREEN + locked pair `v0.6.1`; **units R4 AND](#2026-08-30-phase-b18-unit-r4-tasks03-clean-container-run-green-locked-pair-v061-units-r4-and-r2-built) | 1796–1882 |
+| 2026-08-30 | [phase-b/18 (unit R4) tasks/01 + tasks/02 — deploy deleted, projector relocated, refs repointed](#2026-08-30-phase-b18-unit-r4-tasks01-tasks02-deploy-deleted-projector-relocated-refs-repointed) | 1651–1795 |
+| 2026-08-30 | [phase-b/16 (unit R2) tasks/03 — release + install half done; v0.6.0 shipped](#2026-08-30-phase-b16-unit-r2-tasks03-release-install-half-done-v060-shipped) | 1552–1650 |
+| 2026-08-30 | [phase-b/17 (unit S6) tasks/01 + tasks/02 + tasks/03 — **UNIT S6 COMPLETE**](#2026-08-30-phase-b17-unit-s6-tasks01-tasks02-tasks03-unit-s6-complete) | 1423–1551 |
+| 2026-08-30 | [phase-b/16 (unit R2) tasks/01 + tasks/02 done; tasks/03 partial](#2026-08-30-phase-b16-unit-r2-tasks01-tasks02-done-tasks03-partial) | 1353–1422 |
+| 2026-08-30 | [phase-b/15 (unit S3) tasks/01 + tasks/02 — **UNIT S3 COMPLETE**](#2026-08-30-phase-b15-unit-s3-tasks01-tasks02-unit-s3-complete) | 1263–1352 |
+| 2026-08-29 | [phase-b/11 (unit P6) task 03 (surfaces) — all Steps done; **unit P6 complete**](#2026-08-29-phase-b11-unit-p6-task-03-surfaces-all-steps-done-unit-p6-complete) | 1202–1262 |
+| 2026-08-29 | [phase-b/11 (unit P6) task 02 (capture at the engines) — all Steps done (new tests skipped per K7](#2026-08-29-phase-b11-unit-p6-task-02-capture-at-the-engines-all-steps-done-new-tests-skipped-per-k7) | 1141–1201 |
+| 2026-08-29 | [phase-b/11 (unit P6) task 01 (schema + record plumbing) — all Steps done (tests skipped per K7)](#2026-08-29-phase-b11-unit-p6-task-01-schema-record-plumbing-all-steps-done-tests-skipped-per-k7) | 1046–1140 |
+| 2026-08-29 | [phase-b/14 task 01 (`assigned_to` column, write path, read filter) — all Steps done](#2026-08-29-phase-b14-task-01-assignedto-column-write-path-read-filter-all-steps-done) | 942–1045 |
+| 2026-08-29 | [phase-b/10 task 03 (`/me` role field + minimal SPA gating) — Steps 1–5 done · **SPEC COMPLETE (u](#2026-08-29-phase-b10-task-03-me-role-field-minimal-spa-gating-steps-1-5-done-spec-complete-unit-s1) | 858–941 |
+| 2026-08-29 | [phase-b/10 task 02 (enforce admin on config routes) — Steps 1–6 done](#2026-08-29-phase-b10-task-02-enforce-admin-on-config-routes-steps-1-6-done) | 783–857 |
+| 2026-08-29 | [phase-b/10 task 01 (role column, migration, backfill, helpers) — Steps 1–5, 7 done](#2026-08-29-phase-b10-task-01-role-column-migration-backfill-helpers-steps-1-5-7-done) | 701–782 |
+| 2026-08-29 | [phase-b/13 task 03 (Wire the Native Skills) — Steps 1–7 done; **spec complete**](#2026-08-29-phase-b13-task-03-wire-the-native-skills-steps-1-7-done-spec-complete) | 599–700 |
+| 2026-08-29 | [phase-b/13 task 02 (`agent-cli report-run` + Local Spool) — Steps 1–9 done](#2026-08-29-phase-b13-task-02-agent-cli-report-run-local-spool-steps-1-9-done) | 489–598 |
+| 2026-08-29 | [phase-b/13 task 01 (Run Ingest Endpoint `POST /api/runs`) — Steps 1–7 done](#2026-08-29-phase-b13-task-01-run-ingest-endpoint-post-apiruns-steps-1-7-done) | 405–488 |
+| 2026-08-29 | [phase-b/12 task 03 (Live Cutover of app.vyomgrid.com) — Steps 10–12 done · P1 COMPLETE](#2026-08-29-phase-b12-task-03-live-cutover-of-appvyomgridcom-steps-10-12-done-p1-complete) | 309–404 |
+| 2026-08-29 | [phase-b/12 — decision only: `tenant_id="local"` history backfill (no code)](#2026-08-29-phase-b12-decision-only-tenantidlocal-history-backfill-no-code) | 290–308 |
+| 2026-08-29 | [phase-b/12 task 02 (Auth0 Tenant & OIDC Wiring) — Steps 7–9 done](#2026-08-29-phase-b12-task-02-auth0-tenant-oidc-wiring-steps-7-9-done) | 194–289 |
+| 2026-08-29 | [phase-b/12 task 01 (Delete the `local` Auth Mode) — Steps 1–6 done](#2026-08-29-phase-b12-task-01-delete-the-local-auth-mode-steps-1-6-done) | 86–193 |
 
 <!-- END GENERATED: log-index -->
 
@@ -6787,3 +6790,333 @@ small follow-up (render the picker at `step === "connected"` too).
 
 **Where the next session starts:** nothing queued from R16 — the unit is complete (all three tasks
 built and verified). The connector-experience chain (R13–R16) is closed. Baseline `512 passed`.
+
+## 2026-09-05 — phase-b/35 (unit R17) `tasks/01` — the AWS issuer-trust / role split
+
+Stream `deployment`. Mode B, decisions closed by [ADR 0090](../decisions/0090-cloud-grant-artifacts-are-idempotent-and-azure-revocation-is-org-scoped-by-default.md)
+§1 — no fork was open, none was taken. Only `tasks/01` was done this session; `tasks/02` (GCP) and
+`tasks/03` (Azure) are independent and untouched, so the spec's Status line stays
+`decisions-closed`, not `built`.
+
+### Test baseline
+
+`uv run pytest -q` — **524 passed** before the first edit, matching the spec's recorded baseline
+(2026-09-05). **533 passed** after (9 new: 7 in `tests/agent_core/test_cloud_credentials.py`, 3 in
+`tests/agent_monitoring/test_cloud_grants.py` — see *Files touched*; net +9 because one existing
+helper, `_template`, was repointed to the new renderer rather than duplicated). Frontend:
+`npx tsc --noEmit` clean; `npx vitest run` — 44 passed (unchanged from before this session; the
+panel step was touched but no new frontend test was added — K7).
+
+### Steps done (tasks/01, all 5)
+
+1. ✅ Split `render_aws_cloudformation_template` into `render_aws_issuer_trust_template` (provider
+   only), `render_aws_role_template` (role only, `Parameters.OidcProviderArn` a `String`, trust
+   `Principal.Federated` = `{"Ref": "OidcProviderArn"}`), and `render_aws_combined_template` (both,
+   built from the same two private resource-shape helpers `_aws_provider_resource` /
+   `_aws_role_resource` so the shapes are defined exactly once, never three times). The old function
+   name is gone — every call site updated (see *Files touched*).
+2. ✅ `aws_add_client_id_command(provider_arn, audience)` and `aws_list_providers_command()` added,
+   returning the exact `aws iam add-client-id-to-open-id-connect-provider …` / `aws iam
+   list-open-id-connect-providers` lines.
+3. ✅ `GET /api/orgs/{id}/cloud-grants/aws/template` now takes `?account_state=new|existing`, no
+   silent default — anything else (including omitted) is a `400` naming the fix. `new` →
+   `render_aws_combined_template` + `quick_create`; `existing` → `render_aws_role_template` +
+   `add_client_id_command`/`list_providers_command` in the body, no `quick_create` (the provider ARN
+   is not known in advance, so there is nothing to pre-fill a console link with).
+4. ✅ The panel's branching question (`AWS_ACCOUNT_STATE_QUESTION` / `AWS_ACCOUNT_STATE_LABELS` in
+   `copy.ts`) renders before the template is fetched at all — `CloudGrantCard`'s template `useEffect`
+   now gates on `awsAccountState` for `cloud === "aws"` and does not fire until answered. The answer
+   lives in local component state only (never on the grant, never in `updateCloudGrant`), with a
+   "change" control to re-ask — a wrong answer is retriable, never a stuck state (VD2).
+5. ✅ Left as-is: no new `EntityAlreadyExists` detection was built (explicitly not required by the
+   task — out of scope).
+
+### Evaluation Criteria — verified
+
+1. ✅ `render_aws_combined_template` output for `feature_scopes=["infra_read"]` is byte-equal to the
+   pre-task `render_aws_cloudformation_template`'s output for the same inputs —
+   `test_combined_template_is_structurally_identical_to_the_pre_task_renderer` asserts full dict
+   equality against a literal capture of the pre-task shape (Review Note 1). The pre-task function no
+   longer exists to call directly, so the capture is the verification anchor; it was checked by hand
+   against the removed source (this same file, pre-edit) before being written into the test.
+2. ✅ `render_aws_issuer_trust_template`'s `Resources` is exactly `["VyomGridOidcProvider"]`,
+   `ClientIdList == [audience]` — `test_issuer_trust_template_contains_only_the_provider`.
+3. ✅ `render_aws_role_template`'s `Resources` is exactly `["VyomGridReadRole"]`,
+   `Parameters.OidcProviderArn.Type == "String"`, `Principal.Federated == {"Ref":
+   "OidcProviderArn"}` — `test_role_template_contains_only_the_role_and_takes_the_provider_arn_as_a_parameter`.
+4. ✅ `aws_grant_role_name`/`aws_grant_stack_name` exact-string behavior — no prior test asserted
+   this at all; added `test_aws_grant_role_and_stack_names_are_unchanged` (both the suffixed and the
+   empty-`external_id` bare-name cases). Neither function's body was touched.
+5. ✅ `GET …/template?account_state=new` returns the combined template;
+   `?account_state=existing` returns the role-only template + both commands; omitting the
+   parameter, or passing anything else, is a `400` —
+   `test_aws_template_route_requires_account_state_with_no_silent_default`,
+   `test_aws_template_route_existing_account_returns_role_only_template_and_commands`,
+   `test_aws_template_route_new_account_still_renders_the_combined_stack_unchanged`.
+6. ✅ A pre-task grant fixture (`aws_role_arn` ending in the bare, unsuffixed
+   `VyomGridFederatedReadRole`) still validates `active` against a stubbed exchange —
+   `test_a_pre_task_unsuffixed_grant_still_validates_active`, reusing the existing `_StubAwsClients`/
+   `_validate` fixtures untouched. `validate_aws_grant` and `_aws_adapter` were not edited (VD7).
+7. ✅ `uv run pytest` — 524 before, 533 after (see *Test baseline*).
+8. ✅ `npx tsc --noEmit` and `npx vitest run` both clean (see *Test baseline*).
+
+### Files touched
+
+`agent_core/cloud_credentials/aws.py` (the split — `_aws_provider_resource` / `_aws_role_resource` /
+`_aws_role_inputs` private helpers + the three public renderers + the two new command functions) ·
+`agent_core/cloud_credentials/__init__.py` (re-exports) · `agent_core/connector_escalation.py`
+(docstring reference only) · `agent_monitoring/api/_app.py` (`api_cloud_grant_template`'s AWS branch:
+`account_state` query param, the `existing`/`new` split, the `existing` response shape;
+`api_public_aws_grant_template` repointed to `render_aws_combined_template` — this signed link only
+ever backs the `new`-account quick-create flow) · `agent_monitoring/api/_helpers.py`
+(`_render_grant_artifact_text`'s AWS branch repointed to `render_aws_combined_template` — the T2
+remediation artifact-text reconstruction, best-effort, out of this task's scope beyond the rename) ·
+`agent_monitoring/frontend/src/api.ts` (`fetchCloudGrantTemplate` gains an optional `accountState`
+param) · `agent_monitoring/frontend/src/types.ts` (`CloudGrantTemplate.add_client_id_command`/
+`.list_providers_command`) · `agent_monitoring/frontend/src/components/ConnectCloud/copy.ts`
+(`AWS_ACCOUNT_STATE_QUESTION`/`AWS_ACCOUNT_STATE_LABELS`) ·
+`agent_monitoring/frontend/src/components/ConnectCloud/CloudGrantCard.tsx` (the branching question,
+gated template fetch, the `existing`-branch command display) ·
+`tests/agent_core/test_cloud_credentials.py` (7 new tests + `_template` helper repointed) ·
+`tests/agent_monitoring/test_cloud_grants.py` (3 new tests + 2 existing calls given
+`?account_state=new`) · `docs/constitution/product/map/{01-feature-map,02-module-graph,
+03-runtime-flows,04-data-contracts,05-surface-map}.md` (renderer rename + the new route contract).
+
+### Decisions made this session
+
+None — ADR 0090 §1 carried the full shape; no fork was encountered.
+
+### Unverified / out of scope (named, not silently skipped)
+
+- No live AWS deploy of either stack shape against a real account this session (unchanged from
+  before — this task is renderer + route + panel only).
+- `tasks/02` (GCP per-grant names) and `tasks/03` (Azure org-scoped revocation) are untouched,
+  independent, and not started.
+- `_render_grant_artifact_text` (the T2 remediation artifact-text reconstruction) always
+  reconstructs the *combined* template regardless of what the customer actually ran (`new` or
+  `existing`) — the grant row does not record which branch was used, and recording it was not asked
+  for in this task. Named here so a future session doesn't assume T2's corrected artifact always
+  matches the deployed shape for an `existing`-account grant.
+
+**Not committed** (K8).
+
+**Where the next session starts:** `tasks/02` (GCP) or `tasks/03` (Azure) — either may be picked up
+independently, in any order, by any session. Baseline for the next session: `533 passed`.
+
+## 2026-09-05 — phase-b/35 (unit R17) `tasks/02` — GCP resource IDs become per-grant
+
+Stream `deployment`. Mode B, decisions closed by [ADR 0090](../decisions/0090-cloud-grant-artifacts-are-idempotent-and-azure-revocation-is-org-scoped-by-default.md)
+§2 — no fork was open, none was taken (the rejected idempotent describe-or-create alternative was
+not re-proposed). Only `tasks/02` was done this session; `tasks/01` (AWS, already built by the prior
+session) and `tasks/03` (Azure) are independent; the spec's Status line stays `decisions-closed`.
+
+**Spec:** [phase-b/35](constitution/specs/phase-b/35-cloud-grant-artifact-idempotency/spec-plan.md)
+· **Task file:** `tasks/02-the-gcp-per-grant-names.md`, Steps 1–5, all done this session.
+
+**Test baseline:** `uv run pytest` before the first edit — **533 passed**, not the spec's recorded
+524. The difference is `tasks/01` (the AWS issuer-trust/role split), which the previous session
+already built and tested against a stated 524→533 baseline; this session's 524 was already stale
+before it started. Noted rather than silently absorbed.
+
+### Steps and Evaluation Criteria
+
+1. ✅ Suffix derivation lifted to `agent_core/cloud_credentials/types.py::grant_name_suffix` —
+   identical logic to the pre-task `aws_grant_name_suffix` body. `aws_grant_name_suffix` is now a
+   thin wrapper calling it; AWS's own behavior and its existing tests
+   (`test_aws_grant_role_and_stack_names_are_unchanged`) are untouched.
+   `test_grant_name_suffix_is_byte_for_byte_the_same_as_the_aws_suffix` asserts the two are
+   byte-for-byte identical on a fixed `external_id`.
+2. ✅ `GCP_DEFAULT_SERVICE_ACCOUNT_ID` shortened `"vyomgrid-federated-read"` (23 chars) →
+   `"vyomgrid-fed-read"` (17 chars); suffixed (`-` + 8 chars) totals 26, under the 30-character
+   `account_id` limit. `GCP_DEFAULT_POOL_ID` (8 chars) and `GCP_DEFAULT_PROVIDER_ID` (13 chars) were
+   checked against the 4–32 pool/provider-id limit and left unchanged — plenty of headroom even
+   suffixed (17/22 chars).
+3. ✅ `render_gcp_grant_template` gained an `external_id: str = ""` parameter;
+   `pool_id`/`provider_id`/`service_account_id` changed from fixed-string defaults to `Optional[str]
+   = None`, resolving to `f"{GCP_DEFAULT_*}-{grant_name_suffix(external_id)}"` when the caller
+   passes neither an override nor an `external_id` — an explicit override still wins outright.
+4. ✅ Both call sites wired: `agent_monitoring/api/_app.py`'s `GET …/cloud-grants/gcp/template`
+   route, and `agent_monitoring/api/_helpers.py::_render_grant_artifact_text` (the T2
+   remediation-artifact-text renderer, ADR 0083 §2) — the latter was not named explicitly in the
+   task file but calls the same renderer for the same grant and already passed `external_id` on its
+   AWS branch, so leaving its GCP branch unsuffixed would have made T2's reconstructed artifact text
+   disagree with what the customer actually ran. Both now pass `row["external_id"] or ""`.
+5. ✅ No panel change — confirmed no branching question exists to add (GCP has no per-account
+   singleton, ADR 0090 §2).
+
+Evaluation Criteria, verified:
+
+- ✅ `grant_name_suffix("abcd1234efgh") == aws_grant_name_suffix("abcd1234efgh") == "abcd1234"` —
+  `test_grant_name_suffix_is_byte_for_byte_the_same_as_the_aws_suffix`.
+- ✅ `render_gcp_grant_template(..., external_id="abcd1234efgh")`'s `pool_id`/`provider_id`/
+  `service_account_id` each end in `-abcd1234` and none collides with the unsuffixed defaults —
+  `test_gcp_template_ids_are_suffixed_with_the_grants_external_id` (read back from the generated
+  `gcloud` text via the `POOL_ID=`/`PROVIDER_ID=`/`SA_ID=` shell-variable assignments).
+- ✅ The generated `service_account_id` is ≤30 characters and matches
+  `^[a-z](?:[-a-z0-9]{4,28}[a-z0-9])$`, asserted by both length and regex —
+  `test_gcp_service_account_id_stays_within_the_thirty_character_limit`.
+- ✅ `external_id=""` (or omitted) reproduces the exact pre-task unsuffixed defaults —
+  `test_gcp_template_with_no_external_id_reproduces_the_pre_task_unsuffixed_defaults`.
+- ✅ A pre-task, unsuffixed grant fixture (`_gcp_grant()`, whose
+  `gcp_workload_identity_provider`/`gcp_service_account_email` are unrelated hardcoded fixture
+  strings, not derived from the changed constants) still validates `active` against a stubbed
+  exchange — `test_a_pre_task_unsuffixed_gcp_grant_still_validates_active`. `_gcp_adapter` and
+  `validate_gcp_grant` were not edited (VD7).
+- ✅ Two calls with different `external_id` values produce non-colliding `pool_id`/`provider_id`/
+  `service_account_id` triples — `test_two_different_external_ids_never_collide`.
+- ✅ `uv run pytest` — 533 before, **539 after** (6 new tests, all in
+  `tests/agent_core/test_cloud_credentials.py`; no test elsewhere referenced the changed defaults).
+
+### Files touched
+
+`agent_core/cloud_credentials/types.py` (`grant_name_suffix`, new) ·
+`agent_core/cloud_credentials/aws.py` (`aws_grant_name_suffix` → thin wrapper) ·
+`agent_core/cloud_credentials/gcp.py` (`GCP_DEFAULT_SERVICE_ACCOUNT_ID` shortened;
+`render_gcp_grant_template` gains `external_id`, per-grant defaults) ·
+`agent_core/cloud_credentials/__init__.py` (`grant_name_suffix` re-exported) ·
+`agent_monitoring/api/_app.py` (GCP template route passes `external_id`) ·
+`agent_monitoring/api/_helpers.py` (`_render_grant_artifact_text`'s GCP branch passes `external_id`)
+· `tests/agent_core/test_cloud_credentials.py` (6 new tests) ·
+`docs/constitution/product/map/{01-feature-map,02-module-graph}.md` (the renderer's new parameter
+and per-grant default behavior).
+
+### Decisions made this session
+
+None — ADR 0090 §2 carried the full shape; no fork was encountered.
+
+### Unverified / out of scope (named, not silently skipped)
+
+- No live GCP deploy of the suffixed template against a real project this session — this task is
+  renderer + call-site only, matching `tasks/01`'s precedent.
+- `tasks/03` (Azure org-scoped revocation) is untouched, independent, and not started.
+- `03-runtime-flows.md` and `04-data-contracts.md` were checked (via the `docs_sync` hook's named
+  sections) and judged unaffected: no runtime participant, gate, or column changed — only a
+  function's default-value derivation and two existing call sites' keyword arguments.
+
+**Not committed** (K8).
+
+**Spec Status line:** left as `decisions-closed` — `tasks/03` (Azure) is still open, and the spec's
+own task-split table says the evaluation is per task, not on the whole.
+
+**Where the next session starts:** `tasks/03` (Azure org-scoped revocation) — independent, not
+started. Baseline for the next session: `539 passed`.
+
+## 2026-09-05 — phase-b/35 (unit R17) `tasks/03` — Azure org-scoped revocation — **UNIT R17 COMPLETE**
+
+Stream `deployment`. Mode B, decisions closed by [ADR 0090](../decisions/0090-cloud-grant-artifacts-are-idempotent-and-azure-revocation-is-org-scoped-by-default.md)
+§3 — no fork was open, none was taken (per-org app registrations stay rejected, not
+re-proposed). `tasks/01` (AWS) and `tasks/02` (GCP) were already built by prior sessions this
+same day; this was the last of the three independent task files, so the spec's Status line
+flips to `built` below.
+
+**Spec:** [phase-b/35](constitution/specs/phase-b/35-cloud-grant-artifact-idempotency/spec-plan.md)
+· **Task file:** `tasks/03-the-azure-org-scoped-revocation.md`, Steps 1–6, all done this session.
+
+**Test baseline:** `uv run pytest` before the first edit — **539 passed** (matches the prior
+session's recorded close-out; the spec-plan's own header still said 524, stale by the same two
+sessions that already built `tasks/01`/`02` — noted, not silently absorbed).
+
+### Steps and Evaluation Criteria
+
+1. ✅ `count_other_active_cloud_grants_by_tenant(conn, org_id, cloud, tenant_id)` added to both
+   `db_sqlite.py` and `db_postgres.py` (mirrored signatures, ADR 0007), registered in `db.py`'s
+   two import blocks. Generalized on `cloud`/`tenant_id` per the task file, not hardcoded to
+   `"azure"`, though only Azure calls it today.
+2. ✅ `azure_role_removal_commands(grant, *, app_client_id=None)` added to
+   `agent_core/cloud_credentials/azure.py`, mirroring `render_azure_grant_template`'s
+   `assignments` construction for `az role assignment delete`; re-exported from
+   `cloud_credentials/__init__.py`. `[]` for a grant with no resolvable scope (empty
+   `azure_subscription_id`/`azure_resource_group`, or no roles) — verified it does not raise.
+3. ✅ `api_delete_cloud_grant` (`agent_monitoring/api/_app.py`) computes the sibling count from
+   the row **before** deleting it and returns `other_orgs_share_tenant` (Azure only, boolean),
+   still deletes unconditionally (VD7 unchanged).
+4. ✅ `_cloud_grant_body` gained an `other_orgs_share_tenant` field, always present (not
+   conditionally omitted — the `test_cloud_grant_typescript_type_matches_the_live_api_body`
+   contract test requires exact key parity across every route returning a grant), `False`
+   whenever `conn`/`org_id` are not supplied or the grant is not an `active` Azure one. Wired
+   into `api_get_cloud_grant` (the single-grant `GET`, which the panel already calls before
+   rendering — no new endpoint needed) and into `api_delete_cloud_grant`.
+5. ✅ `CLOUD_GRANT_REVOCATION_STEP["azure"]` (`_helpers.py`) and `CLOUD_REVOCATION_STEP.azure` /
+   `CLOUD_REVOCATION_COMMAND.azure` / `cloudRevocationCommand` (`copy.ts`) restructured:
+   role-assignment removal is the primary action (commands rendered inline from the new
+   server-derived `_cloud_grant_body["azure_role_removal_commands"]`), `az ad sp delete` is a
+   labeled last resort naming that it affects every org sharing the tenant (VD6 — kept, never
+   removed).
+6. ✅ `CloudGrantCard.tsx`'s confirm dialog renders the sibling warning, Azure only, only when
+   `grant.other_orgs_share_tenant` is true, recommending role-assignment removal explicitly.
+
+Evaluation Criteria, verified:
+
+- ✅ `count_other_active_cloud_grants_by_tenant` excludes the requesting org's own row and any
+  non-`active` sibling, both backends — `test_count_other_active_cloud_grants_by_tenant_sqlite`
+  (live sqlite) + `test_count_other_active_cloud_grants_by_tenant_postgres_query_shape` (query
+  shape against a fake cursor — no live PG in this suite, same limitation ADR 0007's other
+  "both backends" criteria hit; mirrored at the SQL-predicate level instead).
+- ✅ Set equality between `render_azure_grant_template`'s `create` assignments and
+  `azure_role_removal_commands`'s `delete` role+scope pairs, for the same grant —
+  `test_azure_role_removal_commands_mirror_the_create_assignments_exactly`.
+- ✅ `DELETE …/cloud-grants/azure` returns `other_orgs_share_tenant: true`/`false` and never
+  leaks the sibling's org id in the raw response text (grepped, not eyeballed) —
+  `test_azure_delete_reports_a_sibling_without_leaking_its_identity` +
+  `test_azure_delete_reports_no_sibling_when_none_shares_the_tenant`.
+- ✅ The delete succeeds regardless of the sibling count — asserted in the same test (the row is
+  gone after the sibling-present delete too).
+- ✅ Both revocation-copy tables name role-assignment removal first, `az ad sp delete` as last
+  resort — `test_azure_revocation_copy_leads_with_role_removal_not_app_deletion` (Python) +
+  `test_disconnect_dialog_names_the_customer_side_revocation_per_cloud` (unchanged, still green)
+  + the new CloudGrantCard vitest assertions on the rendered dialog text.
+- ✅ Confirm dialog renders the warning only when a sibling is reported, Azure only — both
+  branches covered in `CloudGrantCard.test.tsx`'s new `describe("... Azure sibling-tenant
+  warning")` block.
+- ✅ A half-configured grant (`azure_subscription_id`/`azure_resource_group` empty) does not
+  crash `azure_role_removal_commands` — returns `[]` —
+  `test_azure_role_removal_commands_empty_for_a_half_configured_grant`.
+- ✅ `uv run pytest` — 539 before, **548 after** (9 new: 2 in `test_cloud_credentials.py`, 7 in
+  `test_cloud_grants.py`). `npx vitest run` — 46 passed (7 in `CloudGrantCard.test.tsx`, up from
+  5; the rest of the suite unaffected). `npx tsc --noEmit` — clean.
+
+### Files touched
+
+`agent_monitoring/db_sqlite.py` / `db_postgres.py` (`count_other_active_cloud_grants_by_tenant`,
+new) · `agent_monitoring/db.py` (re-exported from both backend blocks) ·
+`agent_core/cloud_credentials/azure.py` (`azure_role_removal_commands`, new) ·
+`agent_core/cloud_credentials/__init__.py` (re-exported) ·
+`agent_monitoring/api/_app.py` (`_cloud_grant_body` gains `other_orgs_share_tenant` +
+`azure_role_removal_commands`; `api_get_cloud_grant` and `api_delete_cloud_grant` wire the
+sibling check) · `agent_monitoring/api/_helpers.py`
+(`CLOUD_GRANT_REVOCATION_STEP["azure"]` restructured; `_azure_grant_role_removal_commands`
+helper, new) · `agent_monitoring/frontend/src/types.ts` (`CloudGrant.other_orgs_share_tenant`,
+`CloudGrant.azure_role_removal_commands`, `CloudGrantDeletion.other_orgs_share_tenant`) ·
+`agent_monitoring/frontend/src/components/ConnectCloud/copy.ts`
+(`CLOUD_REVOCATION_STEP.azure`, `cloudRevocationCommand`, `CLOUD_REVOCATION_COMMAND` exported) ·
+`agent_monitoring/frontend/src/components/ConnectCloud/CloudGrantCard.tsx` (confirm-dialog body
++ sibling warning) · `tests/agent_core/test_cloud_credentials.py` (2 new tests) ·
+`tests/agent_monitoring/test_cloud_grants.py` (7 new tests) ·
+`agent_monitoring/frontend/src/components/ConnectCloud/CloudGrantCard.test.tsx` (2 new tests +
+`makeGrant` defaults for the two new required fields) ·
+`docs/constitution/product/map/{01-feature-map,02-module-graph,05-surface-map}.md`.
+
+### Decisions made this session
+
+None — ADR 0090 §3 carried the full shape; no fork was encountered. Confirmed
+`03-runtime-flows.md` and `04-data-contracts.md` unaffected (no runtime participant, gate, or
+column changed — this task is wire-body fields plus one read-only query; no migration, matching
+`tasks/02`'s precedent for the same judgment).
+
+### Unverified / out of scope (named, not silently skipped)
+
+- No live Azure verification of the generated `az role assignment delete` commands against a
+  real tenant this session — renderer + route + panel only, matching `tasks/01`/`tasks/02`'s
+  precedent of not re-deploying live infrastructure per task.
+- The postgres backend's `count_other_active_cloud_grants_by_tenant` is verified at the
+  query-shape level only (no live PG in this suite) — same limitation every "both backends"
+  criterion in this codebase carries today.
+
+**Not committed** (K8).
+
+**Spec Status line:** flipped to `built` — all three of `tasks/01`/`02`/`03` are now done, and
+the spec's task-split table says the platform is correct with any subset done, so the whole spec
+is `built` once every task is.
+
+**Where the next session starts:** unit R17 is closed. Nothing queued next from this spec —
+pick up from [unit-catalog.md](../roadmap/unit-catalog.md).

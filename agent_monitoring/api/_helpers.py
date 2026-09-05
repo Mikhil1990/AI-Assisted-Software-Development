@@ -925,13 +925,63 @@ def _validate_preflight(value: Optional[str]) -> Optional[str]:
             ),
         )
     return v
-# What the customer must delete in their OWN console — deleting our row revokes nothing
+# What the customer must undo in their OWN console — deleting our row revokes nothing
 # (VD7). Named per cloud so the DELETE response can say the one true thing.
+#
+# Azure (unit R17 tasks/03, ADR 0090 §3): the primary, recommended action is removing
+# this org's own role assignments — they are scoped per resource group (or workspace),
+# per org, by construction. Deleting the enterprise application is a labeled last resort,
+# kept because it is the only complete-revocation path for an org confident it is the
+# tenant's sole VyomGrid connection, but it deletes the ONE service-principal object every
+# org in a shared Entra tenant depends on (VD6) — so it is named as such, never presented
+# as equivalent to the primary action.
 CLOUD_GRANT_REVOCATION_STEP = {
     "aws": "delete the IAM role and the IAM OIDC identity provider in your AWS account",
     "gcp": "delete the Workload Identity Pool provider and the service account in your GCP project",
-    "azure": "delete the enterprise application in your Entra tenant",
+    "azure": (
+        "remove this org's own role assignments from this platform's enterprise "
+        "application in your Entra tenant — or, as a last resort, delete the enterprise "
+        "application itself, which also removes access for any OTHER org sharing your "
+        "tenant"
+    ),
 }
+
+
+def _aws_grant_stack_name(row: dict) -> Optional[str]:
+    """The CloudFormation stack this AWS grant's template deploys as (ADR 0084 §1), for the
+    panel's revocation command — the one instruction that actually cuts our access, so a
+    name that does not exist there is worse than no name at all.
+
+    `None` for a non-AWS grant, and for an AWS grant minted before `external_id` existed:
+    its deployed stack carries whatever name the customer gave it and we cannot know it
+    (ADR 0084 *Consequences* — deployed names are never migrated). Best-effort, like every
+    other `cloud_credentials` enrichment on this module: a hint is not worth a 500."""
+    if (row.get("cloud") or "") != "aws" or not row.get("external_id"):
+        return None
+    try:
+        from agent_core import cloud_credentials
+
+        return cloud_credentials.aws_grant_stack_name(row["external_id"])
+    except Exception:  # noqa: BLE001 — a name is best-effort; the dialog copes without it
+        logger.debug("aws stack-name derivation failed", exc_info=True)
+        return None
+
+
+def _azure_grant_role_removal_commands(row: dict) -> List[str]:
+    """The `az role assignment delete` commands that remove exactly this org's own Azure
+    access (unit R17 tasks/03, ADR 0090 §3) — the primary revocation action, rendered
+    inline in the panel's confirm dialog the way `cloudRevocationCommand` already renders
+    AWS's stack-delete command. `[]` for a non-Azure grant, or a half-configured one with
+    no resolvable scope; best-effort like `_aws_grant_stack_name` above."""
+    if (row.get("cloud") or "") != "azure":
+        return []
+    try:
+        from agent_core import cloud_credentials
+
+        return cloud_credentials.azure_role_removal_commands(row)
+    except Exception:  # noqa: BLE001 — best-effort; the dialog copes with an empty list
+        logger.debug("azure role-removal command derivation failed", exc_info=True)
+        return []
 
 
 def _split_scopes(raw: Optional[str]) -> List[str]:
@@ -1050,9 +1100,12 @@ def _render_grant_artifact_text(conn, org_id: str, cloud: str, row: dict) -> Opt
                 subject=subject,
                 feature_scopes=scopes,
                 project_id=(db.get_org_runtime_config(conn, org_id) or {}).get("secret_manager_project"),
+                # unit R17 (ADR 0090 §2): reflect the actual per-grant IDs this grant's
+                # artifact was rendered with, mirroring the AWS branch's `external_id=` above.
+                external_id=row.get("external_id") or "",
             )
             return "\n".join(rendered.get("gcloud") or [])
-        template = cloud_credentials.render_aws_cloudformation_template(
+        template = cloud_credentials.render_aws_combined_template(
             issuer_url=issuer,
             audience=row.get("audience"),
             subject=subject,

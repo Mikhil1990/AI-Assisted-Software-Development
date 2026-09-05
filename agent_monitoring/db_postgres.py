@@ -2131,6 +2131,21 @@ def list_org_cloud_grants(conn, org_id: str) -> List[dict]:
     return [_deserialize_cloud_grant(dict(r)) for r in rows]
 
 
+def count_other_active_cloud_grants_by_tenant(
+    conn, org_id: str, cloud: str, tenant_id: str
+) -> int:
+    """See db_sqlite.py's twin (VD5, unit R17 tasks/03) — a count only, never the other
+    org's id or name."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT COUNT(*) AS n FROM org_cloud_grants "
+            "WHERE cloud = %s AND azure_tenant_id = %s AND org_id != %s AND status = 'active'",
+            (cloud, tenant_id, org_id),
+        )
+        row = cur.fetchone()
+    return int(row["n"]) if row else 0
+
+
 def upsert_org_cloud_grant(
     conn,
     org_id: str,

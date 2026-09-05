@@ -54,6 +54,7 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **R14** | [phase-b/32](../constitution/specs/phase-b/32-guided-connect-experience/spec-plan.md) | ✅ Built |
 | **R15** | [phase-b/33](../constitution/specs/phase-b/33-connector-remediation-pass/spec-plan.md) | ✅ Built |
 | **R16** | [phase-b/34](../constitution/specs/phase-b/34-aws-multi-region-reads/spec-plan.md) | ✅ Built |
+| **R17** | [phase-b/35](../constitution/specs/phase-b/35-cloud-grant-artifact-idempotency/spec-plan.md) | ✅ Built |
 | **S1** | [phase-b/10](../constitution/specs/phase-b/10-governance-and-rbac/spec-plan.md) | ✅ Built |
 | **S2** | [phase-b/14](../constitution/specs/phase-b/14-per-person-approval-queue/spec-plan.md) | ✅ Built |
 | **S3** | [phase-b/15](../constitution/specs/phase-b/15-persona-slot-assignment/spec-plan.md) | ✅ Built |
@@ -342,6 +343,25 @@ connect panel's AWS card gains a closed-list region multi-select that blocks Ver
 is chosen, `ValidationReport` groups checks by region, R14's limitation copy removed. Bounded, never
 a poller (ADR 0068); read-only, never a write (ADR 0057); GCP/Azure unaffected. pytest 512 → 512.
 
+### R17 — Cloud-grant artifact idempotency · `deployment` — **Built 2026-09-05**
+
+A live GCP delete→recreate on 2026-09-05 found that two of R12's three connect artifacts are not
+idempotent, for two structurally different reasons ([ADR 0090](../decisions/0090-cloud-grant-artifacts-are-idempotent-and-azure-revocation-is-org-scoped-by-default.md),
+amends [ADR 0084](../decisions/0084-customer-facing-cloud-artifacts-carry-per-grant-names.md) §1 and
+corrects its wrong claim that GCP needed no equivalent fix). Spec
+[phase-b/35](../constitution/specs/phase-b/35-cloud-grant-artifact-idempotency/spec-plan.md), three
+independent task files, all built: `tasks/01` splits the AWS artifact into a one-time-per-account
+issuer-trust stack and a per-grant role stack (AWS's `IAM::OIDCProvider` is a per-account singleton
+keyed by URL and cannot be suffixed the way the role and stack already are); `tasks/02` suffixes
+GCP's pool/provider/service-account IDs per grant, mirroring AWS's existing fix (GCP has no
+singleton forcing anything cleverer — the collision is a plain naming clash); `tasks/03` — folded in
+on request rather than routed to a separate unit — makes Azure's revocation copy default to removing
+this org's own role assignments instead of deleting the shared enterprise application
+(`azure_role_removal_commands`, mirroring `render_azure_grant_template`'s `create` derivation), plus
+a same-database, count-only cross-org warning (`other_orgs_share_tenant`) surfaced pre-delete when
+another org's active grant shares the same Entra tenant. No migration in any of the three. pytest
+539 → 548.
+
 ### Customer-driven and on-hold
 
 **A1 / A2 / X1 / X2 / A3 / A5 / R5** — see the *What is left* table above. A1/A2 wait on a signed
@@ -387,7 +407,8 @@ history and need no entry here.** Specs are never renumbered.
 | A cloud provider changing an API or an error string is noticed only by a support conversation | **R15** ✅ built 2026-09-04 |
 | The reactive arc has no live production input — Incident Learning reads only local `incidents/*.md` | **A6** (the substrate) is built; the inbound route **A2** stays customer-driven |
 | Agents can't reason about an org's live cloud beyond what R6–R10 cover | (R6–R10 built; extension is customer-driven) |
-| Reading a customer's cloud requires them to mint and hand over a static credential — unsellable into a secured enterprise | **R12** (Mode A closed 2026-09-02; five task files, nothing built) |
+| Reading a customer's cloud requires them to mint and hand over a static credential — unsellable into a secured enterprise | **R12** ✅ built 2026-09-03 |
+| A delete→recreate (or a second org sharing an AWS account/GCP project) fails the connect artifact on an unexplained naming collision; an Azure disconnect can silently break a sibling org's grant | **R17** ✅ built 2026-09-05 |
 
 ### Homeless by decision
 
