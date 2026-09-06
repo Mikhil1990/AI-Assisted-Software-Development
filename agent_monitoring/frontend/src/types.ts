@@ -407,7 +407,26 @@ export interface Dossier {
   // from. Absent on older API responses (before this shipped).
   feature_score?: FeatureScore | null;
   risk_score?: RiskScore | null;
+  // unit D15 (ADR 0104 §1/§2, spec phase-d/23 `tasks/02`): the work request. `null` on
+  // every dossier opened before this shipped, and never backfilled.
+  work_kind?: WorkKind | null;
+  request_text?: string | null;
+  requested_by?: string | null;
 }
+
+// unit D15 (ADR 0104 §2, VD4): the closed work-kind vocabulary — mirrors
+// `agent_monitoring/api/_helpers.py::WORK_KINDS`. `other` is a real, working value, not
+// a validation failure.
+export type WorkKind =
+  | "feature"
+  | "enhancement"
+  | "bug"
+  | "incident"
+  | "security"
+  | "tech_debt"
+  | "hotfix"
+  | "compliance"
+  | "other";
 
 // unit D8 (ADR 0094 §3): the per-repo hand-off, cut ONCE at level-1 approval and stored
 // verbatim. `section_05_version` records which `baseline_sections` version of "05" it was
@@ -497,6 +516,12 @@ export interface Level1Dispatch {
     over_inclusive_note: string | null;
     previously_ratified: string[] | null;
   };
+  // unit D15 (ADR 0104 §3/§5, spec phase-d/23 `tasks/03` step 7): the write-up IS the
+  // level-1 approval — the requester's own text, kind and identity, carried alongside
+  // the persona set above. Absent on a pre-D15 dossier.
+  request_text?: string | null;
+  work_kind?: WorkKind | null;
+  requested_by?: string | null;
 }
 
 // unit D10 (ADR 0100 §3): one proposed persona with its one-line reason.

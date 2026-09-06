@@ -3654,6 +3654,7 @@ def create_app(
                 result = approve_approval(
                     conn, identity.org_id, approval_id, identity.email or "unknown", identity,
                     ratified_personas=body.ratified_personas if body else None,
+                    work_kind=body.work_kind if body else None,
                 )
             except LookupError as exc:
                 raise HTTPException(status_code=404, detail=str(exc))
@@ -3831,7 +3832,7 @@ def create_app(
 
     # --- Feature Dossiers (Phase D spec 06 task 02, D5/ADR 0022) ----------
 
-    @app.post("/api/orgs/{org_id}/repos/{repo_id}/dossiers")
+    @app.post("/api/orgs/{org_id}/repos/{repo_id}/dossiers", status_code=201)
     def api_open_dossier(
         org_id: str, repo_id: str, body: DossierOpenRequest, identity: Identity = Depends(require_csrf_header)
     ):
@@ -3839,7 +3840,15 @@ def create_app(
         Incident Learning sequencing job (`agent-cli open-dossier`) against an ephemeral
         clone — the same no-durable-copy model task 01's onboarding job uses (D1/D2).
         Feature Build's own entry point is never re-invoked here (Before-you-start #6):
-        section 10's evidence is looked up from an existing `runs` row for the same PR."""
+        section 10's evidence is looked up from an existing `runs` row for the same PR.
+
+        **Unit D15 (ADR 0104 §1/§2, VD4/VD11, spec phase-d/23 `tasks/02`):** this is now
+        the work-request intake — `request_text` and `work_kind` are required, `pr_url`
+        stays optional. Membership, not admin (ADR 0104 §1 — any persona raises a
+        request); `_require_org_membership` below is unchanged. `requested_by` is the
+        acting identity, never taken from the body."""
+        if body.work_kind not in WORK_KINDS:
+            raise HTTPException(status_code=422, detail=f"work_kind must be one of {list(WORK_KINDS)}")
         conn = db.get_connection(app.state.db_path)
         try:
             _require_org_membership(conn, identity, org_id)
@@ -3852,7 +3861,12 @@ def create_app(
             # the job argv as the *clone target* (a reference, not the key) — sections
             # 11/10's baseline ingest still needs a connection for its 404 auth check.
             product_id = _resolve_org_product_id(conn, org_id)
-            db.create_dossier(conn, dossier_id, org_id, product_id, body.pr_url)
+            db.create_dossier(
+                conn, dossier_id, org_id, product_id, body.pr_url,
+                work_kind=body.work_kind,
+                request_text=body.request_text,
+                requested_by=identity.email or identity.user_id,
+            )
             # A session binds 1:1 to this dossier (spec 09 task 03, D7 / ADR 0049):
             # opened here, closed on the dossier's go/no-go gate. No standalone "start
             # session" surface exists (the rejected alternative in ADR 0049).
@@ -4082,6 +4096,12 @@ def create_app(
                 "over_inclusive_note": rp["over_inclusive_note"],
                 "previously_ratified": rp["ratified"],
             }
+            # unit D15 (ADR 0104 §3/§5, spec phase-d/23 `tasks/03` step 7): the write-up
+            # IS the level-1 approval — carry the requester's own text, kind and identity
+            # onto the same dispatch the signer already ratifies personas from.
+            dispatch["request_text"] = dossier.get("request_text")
+            dispatch["work_kind"] = dossier.get("work_kind")
+            dispatch["requested_by"] = dossier.get("requested_by")
             claims = json.loads(dossier["claims_json"] or "{}")
             approval_id = db.create_level_1_decision_approval(
                 conn,

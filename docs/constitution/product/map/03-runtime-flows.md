@@ -797,15 +797,23 @@ POST /api/dossiers/{id}/level-1   {feature_description}
        SECTION_ACCOUNTABLE_PERSONA
     6. repos = distinct repo_connection_id of block_realizations for the touched blocks
   → db.create_level_1_decision_approval(...)  — a `level_1_decision` approval, run_id NULL,
-    tenant_id = org, patch_data.dispatch = the computed dispatch, persona `architect`,
+    tenant_id = org, patch_data.dispatch = the computed dispatch PLUS (unit D15, ADR 0104 §3,
+    spec phase-d/23 `tasks/03`) request_text/work_kind/requested_by copied verbatim from the
+    dossier row, persona `architect` (display/assignment slot only — see resolve gate below),
     assigned_to = dossiers.claims_json["architect"].  ALWAYS opened — no confidence branch,
     no auto-approve, no "simple feature" shortcut (ADR 0094 §2).  Re-runnable: a second call
     opens a second gate.
 
 POST /api/approvals/{id}/approve   (approval.type == level_1_decision)   [optional body
-    {ratified_personas: [...]} — unit D10, ADR 0100 §3]
-  → _helpers._approve_level_1_decision  (assignee or org-admin substitute, same gate as every
-    dossier gate)
+    {ratified_personas: [...]} — unit D10, ADR 0100 §3; optional {work_kind: "..."} — unit D15,
+    ADR 0104 §5, a kind correction, never re-running compute_required_personas, ADR 0015]
+  → _helpers._approve_level_1_decision
+    0. RESOLVE GATE (unit D15, ADR 0104 §5): _require_level_1_eligible_or_substitute — any ONE
+       of architect|product_manager|tech_lead (claims_json slot) OR org-admin substitute,
+       never all three (not multi-signature) — THEN _require_not_requester: refuses
+       dossiers.requested_by even when that identity is an org admin.  Every OTHER dossier gate
+       (feature_scope/feature_spec/test_coverage/ux_intent) keeps the single-slot
+       _require_assigned_or_substitute unchanged (Review Note 3)
     1. db.add_dossier_touches(kind="predicted", source="level_1_decision") — one row per touched
        block, seam and section; idempotent on UNIQUE(dossier_id, target_type, target_key, kind),
        so a second resolve inserts nothing.  `predicted` is NEVER overwritten by `tasks/09`'s
@@ -835,9 +843,17 @@ POST /api/approvals/{id}/approve   (approval.type == level_1_decision)   [option
     5. SUPERSEDE (ADR 0100 §6): if this dossier already had a ratified set, record it in
        .history, mark dropped personas' STILL-PENDING gates `withdrawn` (never deleted),
        leave resolved gates resolved, regenerate nothing downstream (Review Note 12).
+    6. KIND CORRECTION (unit D15, ADR 0104 §5, spec phase-d/23 `tasks/03` step 7): if
+       body.work_kind is given and differs from dossiers.work_kind,
+       _record_work_kind_correction appends {from, corrected_by, corrected_at} to
+       claims_json.__dossier_meta__.work_kind.history, then db.update_dossier_work_kind
+       writes the new value directly.  NEVER re-runs compute_required_personas (ADR 0015 —
+       the hosted app never executes); this edits the ratified answer, exactly as an edited
+       persona set already does.
 
-POST /api/approvals/{id}/reject   → records the scoping is not sanctioned; no touches, no
-  hand-off; the dossier stays open for a fresh level-1 pass
+POST /api/approvals/{id}/reject   → same resolve gate as approve above (step 0); records the
+  scoping is not sanctioned; no touches, no hand-off; the dossier stays open for a fresh
+  level-1 pass
 
 GET /api/dossiers/{id}/handoffs/{connection_id}  → the stored document VERBATIM, including its
   §05 version stamp.  404 until the gate resolves.  Never regenerated on read (ADR 0094 §3) —

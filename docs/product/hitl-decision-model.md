@@ -111,3 +111,22 @@ mechanism and narrowed in reach: a standing delegation resolves a gate only for 
 set actually required. A materially changed feature may re-run the pass, opening a **superseding**
 `level_1_decision`; already-resolved gates stay resolved, gates for dropped personas are `withdrawn`
 (never deleted), and nothing downstream regenerates.
+
+**Update 2026-09-07 — the work request and its kind; level-1's eligible signer widens (unit D15,
+[ADR 0104](../decisions/0104-work-is-a-human-written-request-with-a-kind-label-and-the-level-1-gate-is-its-single-intake-decision.md),
+spec [phase-d/23](../constitution/specs/phase-d/23-the-work-request-and-its-kind/spec-plan.md)).**
+Any org member — not only an admin — can now raise a **work request**: free text plus a **kind**
+(`feature · enhancement · bug · incident · security · tech_debt · hotfix · compliance · other`),
+through a "Raise a request" surface rather than only the repo-settings "Open Dossier" button. That
+write-up **is** the `level_1_decision` approval — its `patch_data.dispatch` carries `request_text`,
+`work_kind` and `requested_by` alongside the computed persona set, so intake adds no third mandatory
+stop (ADR 0094 §7 still holds at two). The kind is a **seed**, not a rule: it is one more labelled
+input to `compute_required_personas`, never a lookup table mapping kind → persona set (VD3) — a
+`security` kind does not by itself add `security_compliance` to the proposed set, it only tells the
+same over-inclusive pass what sort of change this is. **The sentence above — "the Architect ratifies
+that set" — is now imprecise**: `level_1_decision` is resolvable by any ONE of `architect`,
+`product_manager` or `tech_lead` (plus the org-admin substitute), never all three at once. The
+signer may also correct the kind before approving (written back to `dossiers.work_kind`, recorded like
+the persona set's own `history`; never re-runs the LLM pass — the hosted app never executes, ADR 0015).
+**The requester may not resolve their own level-1 decision**, even as an org admin acting as
+substitute — the same rule as the existing self-raise refusal on urgency (row 10's verb UI).

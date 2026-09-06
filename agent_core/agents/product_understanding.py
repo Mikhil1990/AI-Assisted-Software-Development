@@ -11,37 +11,38 @@ from agent_core.context import docs_bridge
 from agent_core.context.context_bus import BlastRadiusScore, ContextBus, ProductUnderstandingContext
 from agent_core.context.codebase_map import CodebaseMap, ProductRules
 from agent_core.models.client import LLMClient
+from agent_monitoring.personas import PERSONAS as _PERSONAS
 
 logger = logging.getLogger(__name__)
 
 _FRONTMATTER_RE = re.compile(r"^---\s*\n(.*?)\n---\s*\n", re.DOTALL)
 
 # unit D10 (ADR 0100 §1, spec phase-d/19 `tasks/05`): the closed vocabulary the
-# per-feature persona-set computation may return. It is exactly `DOSSIER_PERSONAS`
-# (`agent_monitoring/api/_helpers.py`) plus `ux_designer` (added to that tuple by
-# `tasks/06`) plus the org-scoped `sre_ops` slot (ADR 0063). Held here as a literal so
-# this runtime module never imports the hosted API helpers; `tasks/06` keeps the two in
-# step. A returned persona outside this set is dropped with a logged warning, never
-# passed through (Step 3).
-REQUIRED_PERSONA_VOCABULARY = frozenset(
-    {
-        "business_stakeholder",
-        "product_manager",
-        "domain_expert",
-        "tech_lead",
-        "qa_test_owner",
-        "architect",
-        "ux_designer",
-        "sre_ops",
-    }
-)
+# per-feature persona-set computation may return.
+# unit D15 (ADR 0104 §7, VD12, spec phase-d/23 `tasks/01`): derived from the one
+# authored roster, `agent_monitoring.personas.PERSONAS` — the same import shape
+# `agent_core/packet_admission.py` and `agent_core/cli/plan_build.py` already use for
+# `agent_monitoring.packet_types`. `agent_monitoring/personas.py` is a leaf module that
+# imports nothing from `agent_monitoring/api/`, so this import does not pull the hosted
+# API layer into the runtime half (VD12) — unlike the old hand-copied literal, this
+# module never falls out of step with the roster. A returned persona outside this set is
+# dropped with a logged warning, never passed through (Step 3).
+REQUIRED_PERSONA_VOCABULARY = frozenset(_PERSONAS)
 
 _REQUIRED_PERSONAS_SYSTEM_PROMPT = """You are the Product Understanding Agent deciding \
 WHICH PERSONAS a proposed feature requires as reviewers.
 
 You are given only documents: the feature description, the org's product profile, its \
-mirrored product docs, and the repo profile. You are given NO code, NO diff and NO file \
-paths — a staffing call made from a diff is made far too late to staff anything.
+mirrored product docs, the repo profile, and — when the requester supplied them — their \
+own kind label and write-up. You are given NO code, NO diff and NO file paths — a \
+staffing call made from a diff is made far too late to staff anything.
+
+A request may carry a KIND: a category a human chose when they raised the work, one of \
+feature, enhancement, bug, incident, security, tech_debt, hotfix, compliance, or other. \
+Treat it exactly like one more sentence of context, never as a rule that decides the \
+answer by itself — the same kind label sits on a trivial change and a sweeping one, so \
+read the write-up and the documents to decide who is actually needed. A missing kind, or \
+a kind of "other", means the requester gave you no such hint at all; do not invent one.
 
 Return a single JSON object, nothing else:
 
@@ -56,7 +57,8 @@ Return a single JSON object, nothing else:
   }
 
 Allowed persona values (use no others): business_stakeholder, product_manager, \
-domain_expert, tech_lead, qa_test_owner, architect, ux_designer, sre_ops.
+domain_expert, tech_lead, qa_test_owner, architect, ux_designer, sre_ops, \
+security_compliance.
 
 Rules:
 - Be OVER-INCLUSIVE. When the evidence does not settle whether a persona is needed, \
@@ -73,6 +75,14 @@ feature that changes a user-facing flow needs ux_designer; do not fold them toge
 _REQUIRED_PERSONAS_USER_TEMPLATE = """## Feature description
 
 {feature_description}
+
+## Requester's kind label
+
+{work_kind}
+
+## Requester's write-up
+
+{request_text}
 
 ## Org product profile
 
@@ -119,6 +129,16 @@ def _render_document(doc: Optional[Any]) -> str:
         return json.dumps(doc, indent=2, sort_keys=True, default=str)
     except (TypeError, ValueError):
         return str(doc)
+
+
+def _render_work_kind(work_kind: Optional[str]) -> str:
+    """unit D15 (ADR 0104 §2/§4, VD4): a human-set kind label is a seed for the prompt,
+    never a rule and never defaulted. ``None`` (a pre-D15 dossier, or an ingress-created
+    request nobody has labelled yet) and ``"other"`` (the vocabulary's real escape hatch)
+    both render as an explicit absence — never coerced to a value like ``"feature"``."""
+    if not work_kind or work_kind == "other":
+        return "(none — the requester left the kind unset, or chose 'other')"
+    return work_kind
 
 
 def _compute_blast_radius_score(
@@ -343,6 +363,8 @@ class ProductUnderstandingAgent(BaseAgent):
         product_profile: Optional[Any] = None,
         mirrored_docs: Optional[Any] = None,
         repo_profile: Optional[Any] = None,
+        work_kind: Optional[str] = None,
+        request_text: Optional[str] = None,
     ) -> Dict[str, Any]:
         """Unit D10 (ADR 0100 §1/§2, spec phase-d/19 `tasks/05`): compute WHICH PERSONAS
         a proposed feature requires as reviewers — **over-inclusively** and from
@@ -354,6 +376,16 @@ class ProductUnderstandingAgent(BaseAgent):
         substrate is untouched and this method never instantiates `CodebaseMap` or
         touches `self.map_path`. A staffing call made from a diff is made far too late to
         staff anything (ADR 0100 rejected alternatives).
+
+        Unit D15 (ADR 0104 §2/§3, spec phase-d/23 `tasks/03`) adds two more labelled
+        inputs: ``work_kind`` (the human-chosen kind label, one of the nine-value
+        vocabulary or ``"other"``) and ``request_text`` (the requester's own write-up).
+        Both are **optional and a seed, never a rule** — a pre-D15 dossier has neither and
+        must keep computing exactly as before; the prompt is told what a kind *is*, never
+        what each kind *implies* (VD3). Neither parameter is validated against the kind
+        vocabulary here — that bounded-vocabulary check already happens at intake
+        (`agent_monitoring/api/_app.py::api_open_dossier`), and this class-A pass reads
+        `agent_monitoring/api/_helpers` from nowhere (module-graph edge table).
 
         Returns ``{"required_personas": [{"persona", "reason", "confidence_note"}],
         "over_inclusive": bool, "over_inclusive_note": Optional[str]}``. ``required_personas``
@@ -379,6 +411,8 @@ class ProductUnderstandingAgent(BaseAgent):
 
         user_content = _REQUIRED_PERSONAS_USER_TEMPLATE.format(
             feature_description=(feature_description or "").strip() or "(none given)",
+            work_kind=_render_work_kind(work_kind),
+            request_text=_render_document(request_text),
             product_profile=_render_document(product_profile),
             mirrored_docs=_render_document(mirrored_docs),
             repo_profile=_render_document(repo_profile),

@@ -1480,17 +1480,30 @@ def record_repo_connection_reindexed(conn, org_id: str, connection_id: str) -> b
 DOSSIER_SECTIONS = ("01", "03", "12", "11", "10")
 
 
-def create_dossier(conn, dossier_id: str, org_id: str, product_id: str, pr_url: Optional[str]) -> None:
-    """Product-scoped since unit D8 (ADR 0094 §2) — see `db_sqlite.create_dossier`."""
+def create_dossier(
+    conn,
+    dossier_id: str,
+    org_id: str,
+    product_id: str,
+    pr_url: Optional[str],
+    *,
+    work_kind: Optional[str] = None,
+    request_text: Optional[str] = None,
+    requested_by: Optional[str] = None,
+) -> None:
+    """Product-scoped since unit D8 (ADR 0094 §2); the work request (unit D15, ADR 0104
+    §1/§2) since spec phase-d/23 `tasks/02` — see `db_sqlite.create_dossier`."""
     sections = {section: "unstarted" for section in DOSSIER_SECTIONS}
     with conn.cursor() as cur:
         cur.execute(
             """
             INSERT INTO dossiers
-                (id, tenant_id, product_id, pr_url, status, primary_run_id, sections_json, claims_json, opened_at, closed_at)
-            VALUES (%s, %s, %s, %s, 'open', NULL, %s, '{}', %s, NULL)
+                (id, tenant_id, product_id, pr_url, status, primary_run_id, sections_json,
+                 claims_json, opened_at, closed_at, work_kind, request_text, requested_by)
+            VALUES (%s, %s, %s, %s, 'open', NULL, %s, '{}', %s, NULL, %s, %s, %s)
             """,
-            (dossier_id, org_id, product_id, pr_url, json.dumps(sections), _now()),
+            (dossier_id, org_id, product_id, pr_url, json.dumps(sections), _now(),
+             work_kind, request_text, requested_by),
         )
     conn.commit()
 
@@ -2431,6 +2444,19 @@ def update_dossier_claims(conn, org_id: str, dossier_id: str, claims: dict) -> b
         cur.execute(
             "UPDATE dossiers SET claims_json = %s WHERE id = %s AND tenant_id = %s",
             (json.dumps(claims), dossier_id, org_id),
+        )
+        changed = cur.rowcount > 0
+    conn.commit()
+    return changed
+
+
+def update_dossier_work_kind(conn, org_id: str, dossier_id: str, work_kind: str) -> bool:
+    """unit D15 (ADR 0104 §5, spec phase-d/23 `tasks/03` step 7) — mirrors
+    `db_sqlite.update_dossier_work_kind` (ADR 0007)."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE dossiers SET work_kind = %s WHERE id = %s AND tenant_id = %s",
+            (work_kind, dossier_id, org_id),
         )
         changed = cur.rowcount > 0
     conn.commit()

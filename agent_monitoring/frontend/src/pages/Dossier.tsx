@@ -24,6 +24,7 @@ import {
 import ErrorState from "../components/ErrorState";
 import Loading from "../components/Loading";
 import DecisionActions from "../components/DecisionActions";
+import { WORK_KINDS } from "../components/RaiseRequestModal";
 import { PageHeader } from "../components/ui";
 import { formatDateTime } from "../format";
 import { useIdentity } from "../identity";
@@ -40,6 +41,7 @@ import type {
   Recommendation,
   RequiredPacketsResponse,
   RiskScore,
+  WorkKind,
 } from "../types";
 
 // phase-b/17 (unit S6, ADR 0053 §3): auto coverage is available only for the three
@@ -59,6 +61,11 @@ const REQUIRED_PERSONA_GATE: Record<string, string> = {
   architect: "signs §05 at this gate",
 };
 const REQUIRED_PERSONA_VOCAB = Object.keys(REQUIRED_PERSONA_GATE).filter((p) => p !== "architect");
+
+// unit D15 (ADR 0104 §5, VD7, spec phase-d/23 `tasks/03`): level-1's eligible signer
+// set. Mirrors the backend `LEVEL_1_ELIGIBLE_PERSONAS` — any ONE resolves it, plus the
+// org admin as substitute (handled separately via `isAdmin` below).
+const LEVEL_1_ELIGIBLE_PERSONAS = ["architect", "product_manager", "tech_lead"];
 
 function safeParse<T>(raw: string | null): T | null {
   if (!raw) return null;
@@ -567,12 +574,25 @@ function Level1Panel({
     ? safeParse<{ dispatch: Level1Dispatch }>(gate.patch_data)?.dispatch ?? null
     : null;
   const handoffs: DossierHandoff[] = dossier.handoffs ?? [];
-  const canAct = isAdmin || (!!identityUserId && dossier.claims["architect"] === identityUserId);
+  // unit D15 (ADR 0104 §5, VD7/VD8, spec phase-d/23 `tasks/03`): level-1 is resolvable
+  // by any ONE of architect | product_manager | tech_lead, plus the org admin as
+  // substitute — never all of them (not multi-signature). The requester-cannot-
+  // self-resolve rule (VD8) is enforced server-side (`_require_not_requester`) and
+  // surfaces here as the ordinary error banner on a rejected approve/reject, since
+  // `requested_by` may be an email the SPA's own identity does not carry.
+  const canAct =
+    isAdmin ||
+    (!!identityUserId &&
+      LEVEL_1_ELIGIBLE_PERSONAS.some((p) => dossier.claims[p] === identityUserId));
 
   const [desc, setDesc] = useState("");
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [workKind, setWorkKind] = useState<WorkKind | "">("");
+  useEffect(() => {
+    setWorkKind(dispatch?.work_kind ?? dossier.work_kind ?? "");
+  }, [dispatch?.work_kind, dossier.work_kind]);
 
   // unit D10 (ADR 0100 §3): the architect's editable required-persona set. Seeded from
   // the computed `proposed` set; the architect adds or removes before approving.
@@ -640,9 +660,22 @@ function Level1Panel({
               </button>
             </div>
           ) : (
-            <p className="hint">Only the assigned Architect or an org admin can run it.</p>
+            <p className="hint">
+              Only an assigned Architect, Product Manager, Tech Lead, or an org admin can
+              run it.
+            </p>
           )}
         </>
+      )}
+
+      {(dossier.request_text || dossier.work_kind || dossier.requested_by) && (
+        <div className="settings-section" style={{ marginTop: 8 }}>
+          <strong className="hint">Work request (ADR 0104)</strong>
+          {dossier.requested_by && (
+            <p className="hint">Raised by {dossier.requested_by}</p>
+          )}
+          {dossier.request_text && <p>{dossier.request_text}</p>}
+        </div>
       )}
 
       {gate && dispatch && (
@@ -744,12 +777,34 @@ function Level1Panel({
             )}
           </div>
 
+          {gate.status === "pending" && canAct && (dossier.work_kind || dispatch.work_kind) && (
+            <div className="settings-row" style={{ gap: 6 }}>
+              <span className="hint">Kind (correct if the requester got it wrong):</span>
+              <select
+                className="input"
+                value={workKind}
+                disabled={busy}
+                onChange={(e) => setWorkKind(e.target.value as WorkKind)}
+              >
+                {WORK_KINDS.map((k) => (
+                  <option key={k.value} value={k.value}>
+                    {k.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
           {gate.status === "pending" && canAct && (
             <div className="approval-actions">
               <button
                 className="btn btn-success"
                 disabled={busy}
-                onClick={() => run(() => approveApproval(gate.id, [...ratified]))}
+                onClick={() =>
+                  run(() =>
+                    approveApproval(gate.id, [...ratified], (workKind || undefined) as WorkKind | undefined)
+                  )
+                }
               >
                 Approve dispatch &amp; ratify {ratified.size} persona{ratified.size === 1 ? "" : "s"}
               </button>
@@ -770,7 +825,10 @@ function Level1Panel({
             </div>
           )}
           {gate.status === "pending" && !canAct && (
-            <p className="hint">Only the assigned Architect or an org admin can resolve this.</p>
+            <p className="hint">
+              Only an assigned Architect, Product Manager, Tech Lead, or an org admin can
+              resolve this.
+            </p>
           )}
         </>
       )}

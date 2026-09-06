@@ -5,55 +5,56 @@
 
 ### Entry index — newest first
 
-45 entries, 2650 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+46 entries, 2815 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-06 | [Unit D13 Mode A closed: the admission boundary reaches every gate, and an ingress produces rathe](#2026-09-06-unit-d13-mode-a-closed-the-admission-boundary-reaches-every-gate-and-an-ingress-produces-rather-than-consumes) | 2565–2708 |
-| 2026-09-06 | [Units D10/D11/D12 Mode A closed: the typed hand-off packet becomes ADRs 0099–0102 and specs `pha](#2026-09-06-units-d10d11d12-mode-a-closed-the-typed-hand-off-packet-becomes-adrs-0099-0102-and-specs-phase-d19-21) | 2448–2564 |
-| 2026-09-05 | [Unit D9 Mode A closed: the repo profile becomes ADRs 0096–0098 and spec `phase-d/18`](#2026-09-05-unit-d9-mode-a-closed-the-repo-profile-becomes-adrs-0096-0098-and-spec-phase-d18) | 2268–2447 |
-| 2026-09-05 | [Unit D8 Mode A closed: the product brain becomes ADRs 0092–0095 and spec `phase-d/17`](#2026-09-05-unit-d8-mode-a-closed-the-product-brain-becomes-adrs-0092-0095-and-spec-phase-d17) | 2109–2267 |
-| 2026-09-05 | [Repo-level documents: `AGENTS.md` is an execution contract, not a description — unsigned, checke](#2026-09-05-repo-level-documents-agentsmd-is-an-execution-contract-not-a-description-unsigned-checked-named-blocks-free) | 1596–2108 |
-| 2026-09-05 | [Brain structure: one signed grain (section), one addressed grain (block), rows hang off sections](#2026-09-05-brain-structure-one-signed-grain-section-one-addressed-grain-block-rows-hang-off-sections) | 1412–1595 |
-| 2026-09-05 | [The product brain gets its own vision file; it is a queried layer](#2026-09-05-the-product-brain-gets-its-own-vision-file-it-is-a-queried-layer) | 1367–1411 |
-| 2026-09-05 | [Keep product folders separate; the brain is the join](#2026-09-05-keep-product-folders-separate-the-brain-is-the-join) | 1353–1366 |
-| 2026-09-05 | [Multi-repo: the product folder is not the join](#2026-09-05-multi-repo-the-product-folder-is-not-the-join) | 1333–1352 |
-| 2026-09-05 | [Docs review: two `product` folders, and heading draft for the onboarding template](#2026-09-05-docs-review-two-product-folders-and-heading-draft-for-the-onboarding-template) | 1310–1332 |
-| 2026-09-05 | [Product-map diagrams (Mermaid) parked in future activities](#2026-09-05-product-map-diagrams-mermaid-parked-in-future-activities) | 1298–1309 |
-| 2026-09-04 | [Onboarding template: what connecting a repo should leave behind](#2026-09-04-onboarding-template-what-connecting-a-repo-should-leave-behind) | 1283–1297 |
-| 2026-09-04 | [Product brain storage: signed pages + thin links; WikiSkill is the constitution](#2026-09-04-product-brain-storage-signed-pages-thin-links-wikiskill-is-the-constitution) | 1266–1282 |
-| 2026-09-04 | [Product constitution is a shared file set; repo constitution is this tree only](#2026-09-04-product-constitution-is-a-shared-file-set-repo-constitution-is-this-tree-only) | 1250–1265 |
-| 2026-09-02 | [Docs lane: unit-catalog.md reconciled — A6 and D6 are complete](#2026-09-02-docs-lane-unit-catalogmd-reconciled-a6-and-d6-are-complete) | 1226–1249 |
-| 2026-09-01 | [Unit D4 decisions closed: the §07/§11 release sign-off reuses D1/D3 wholesale](#2026-09-01-unit-d4-decisions-closed-the-0711-release-sign-off-reuses-d1d3-wholesale) | 1154–1225 |
-| 2026-09-01 | [Docs lane, stream `agent-context`: per-agent LLM routing decided by workload class (ADR 0069)](#2026-09-01-docs-lane-stream-agent-context-per-agent-llm-routing-decided-by-workload-class-adr-0069) | 1074–1153 |
-| 2026-08-31 | [Docs lane, stream `agent-context`: the observability connector family (unit A6, ADR 0068), the f](#2026-08-31-docs-lane-stream-agent-context-the-observability-connector-family-unit-a6-adr-0068-the-flat-org-model-adr-0067-and-four-lifecycle-gaps-recorded) | 932–1073 |
-| 2026-08-31 | [Spec-status rollup: test baseline read from the implementation logs](#2026-08-31-spec-status-rollup-test-baseline-read-from-the-implementation-logs) | 894–931 |
-| 2026-08-31 | [Doc churn cut at the source: ADR 0066, the archive, and one routing table](#2026-08-31-doc-churn-cut-at-the-source-adr-0066-the-archive-and-one-routing-table) | 814–893 |
-| 2026-08-30 | [D3 (phase-d/12) built — staleness propagation; the document layer's headline capability is close](#2026-08-30-d3-phase-d12-built-staleness-propagation-the-document-layers-headline-capability-is-closed) | 791–813 |
-| 2026-08-30 | [D2 (phase-d/11) built — stored bidirectional section↔code correspondence edges](#2026-08-30-d2-phase-d11-built-stored-bidirectional-sectioncode-correspondence-edges) | 772–790 |
-| 2026-08-30 | [Units D2 + D3 Mode A: correspondence edges + staleness propagation specified](#2026-08-30-units-d2-d3-mode-a-correspondence-edges-staleness-propagation-specified) | 730–771 |
-| 2026-08-30 | [unit P5 (`phase-d/09`) complete: session context memory gets its trigger (Mode B, `tasks/03`)](#2026-08-30-unit-p5-phase-d09-complete-session-context-memory-gets-its-trigger-mode-b-tasks03) | 705–729 |
-| 2026-08-30 | [(second pass) — indexed every dated ledger; corrected an overstated claim](#2026-08-30-second-pass-indexed-every-dated-ledger-corrected-an-overstated-claim) | 669–704 |
-| 2026-08-30 | [documentation de-duplication: one source for build status, indexed ledgers](#2026-08-30-documentation-de-duplication-one-source-for-build-status-indexed-ledgers) | 615–668 |
-| 2026-08-29 | [phase-d/10 (unit D1) `tasks/02` — Mode B — **D1 COMPLETE**](#2026-08-29-phase-d10-unit-d1-tasks02-mode-b-d1-complete) | 606–614 |
-| 2026-08-29 | [Unit P5 (`phase-d/09`) Mode A: the session machinery gets its trigger (ADR 0049)](#2026-08-29-unit-p5-phase-d09-mode-a-the-session-machinery-gets-its-trigger-adr-0049decisions0049-session-context-memory-binds-to-the-feature-dossier-with-a-two-stage-digestmd) | 560–605 |
-| 2026-08-29 | [phase-d/10 (unit D1) `tasks/01` step 6a built (onboarding derives 01/03/12)](#2026-08-29-phase-d10-unit-d1-tasks01-step-6a-built-onboarding-derives-010312) | 540–559 |
-| 2026-08-29 | [Correction: phase-d/09 (unit P5) is built, not Mode A](#2026-08-29-correction-phase-d09-unit-p5-is-built-not-mode-a) | 528–539 |
-| 2026-08-29 | [unit D1 (`phase-d/10`) `tasks/03` built (Mode B) — the BaselineDeriver + input-gate](#2026-08-29-unit-d1-phase-d10-tasks03-built-mode-b-the-baselinederiver-input-gate) | 504–527 |
-| 2026-08-29 | [unit D1 (`phase-d/10`) step-6 decision closed (Mode A) — ADR 0048](#2026-08-29-unit-d1-phase-d10-step-6-decision-closed-mode-a-adr-0048decisions0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtimemd) | 478–503 |
-| 2026-08-29 | [phase-b/11 `tasks/03` built (unit P6, Mode B) — surfaces; **unit P6 complete**](#2026-08-29-phase-b11-tasks03-built-unit-p6-mode-b-surfaces-unit-p6-complete) | 454–477 |
-| 2026-08-29 | [phase-b/11 `tasks/02` built (unit P6, Mode B) — capture at the engines](#2026-08-29-phase-b11-tasks02-built-unit-p6-mode-b-capture-at-the-engines) | 421–453 |
-| 2026-08-29 | [phase-b/11 `tasks/01` built (unit P6, Mode B) — schema + record plumbing](#2026-08-29-phase-b11-tasks01-built-unit-p6-mode-b-schema-record-plumbing) | 393–420 |
-| 2026-08-29 | [phase-b/14 `tasks/01` built (unit S2, Mode B)](#2026-08-29-phase-b14-tasks01-built-unit-s2-mode-b) | 346–392 |
-| 2026-08-29 | [Unit S2 decisions closed — Mode A session](#2026-08-29-unit-s2-decisions-closed-mode-a-session) | 314–345 |
-| 2026-08-29 | [Unit D1 (phase-d/10) decisions closed — Mode A session](#2026-08-29-unit-d1-phase-d10-decisions-closed-mode-a-session) | 282–313 |
-| 2026-08-29 | [Unit P6 (phase-b/11) decisions closed — Mode A session](#2026-08-29-unit-p6-phase-b11-decisions-closed-mode-a-session) | 241–281 |
-| 2026-08-29 | [phase-b/13 task 03: native skills wired to report; spec built](#2026-08-29-phase-b13-task-03-native-skills-wired-to-report-spec-built) | 189–240 |
-| 2026-08-29 | [phase-b/13 task 02 (P2): `agent-cli report-run` + fail-open spool built (Mode B)](#2026-08-29-phase-b13-task-02-p2-agent-cli-report-run-fail-open-spool-built-mode-b) | 170–188 |
-| 2026-08-29 | [phase-b/13 task 01 (P2): `POST /api/runs` built (Mode B)](#2026-08-29-phase-b13-task-01-p2-post-apiruns-built-mode-b) | 158–169 |
-| 2026-08-29 | [Unit P2 (native skill runs reach run history): Mode A complete](#2026-08-29-unit-p2-native-skill-runs-reach-run-history-mode-a-complete) | 127–157 |
-| 2026-08-28 | [Phase re-cut for separability — the unit catalog ()](#phase-re-cut-for-separability-the-unit-catalog-2026-08-28) | 80–126 |
-| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 76–79 |
+| 2026-09-07 | [Unit D15 Mode A closed: work is a human-written request with a kind label, and the workflow engi](#2026-09-07-unit-d15-mode-a-closed-work-is-a-human-written-request-with-a-kind-label-and-the-workflow-engine-is-rejected-on-the-record) | 2711–2874 |
+| 2026-09-06 | [Unit D13 Mode A closed: the admission boundary reaches every gate, and an ingress produces rathe](#2026-09-06-unit-d13-mode-a-closed-the-admission-boundary-reaches-every-gate-and-an-ingress-produces-rather-than-consumes) | 2566–2710 |
+| 2026-09-06 | [Units D10/D11/D12 Mode A closed: the typed hand-off packet becomes ADRs 0099–0102 and specs `pha](#2026-09-06-units-d10d11d12-mode-a-closed-the-typed-hand-off-packet-becomes-adrs-0099-0102-and-specs-phase-d19-21) | 2449–2565 |
+| 2026-09-05 | [Unit D9 Mode A closed: the repo profile becomes ADRs 0096–0098 and spec `phase-d/18`](#2026-09-05-unit-d9-mode-a-closed-the-repo-profile-becomes-adrs-0096-0098-and-spec-phase-d18) | 2269–2448 |
+| 2026-09-05 | [Unit D8 Mode A closed: the product brain becomes ADRs 0092–0095 and spec `phase-d/17`](#2026-09-05-unit-d8-mode-a-closed-the-product-brain-becomes-adrs-0092-0095-and-spec-phase-d17) | 2110–2268 |
+| 2026-09-05 | [Repo-level documents: `AGENTS.md` is an execution contract, not a description — unsigned, checke](#2026-09-05-repo-level-documents-agentsmd-is-an-execution-contract-not-a-description-unsigned-checked-named-blocks-free) | 1597–2109 |
+| 2026-09-05 | [Brain structure: one signed grain (section), one addressed grain (block), rows hang off sections](#2026-09-05-brain-structure-one-signed-grain-section-one-addressed-grain-block-rows-hang-off-sections) | 1413–1596 |
+| 2026-09-05 | [The product brain gets its own vision file; it is a queried layer](#2026-09-05-the-product-brain-gets-its-own-vision-file-it-is-a-queried-layer) | 1368–1412 |
+| 2026-09-05 | [Keep product folders separate; the brain is the join](#2026-09-05-keep-product-folders-separate-the-brain-is-the-join) | 1354–1367 |
+| 2026-09-05 | [Multi-repo: the product folder is not the join](#2026-09-05-multi-repo-the-product-folder-is-not-the-join) | 1334–1353 |
+| 2026-09-05 | [Docs review: two `product` folders, and heading draft for the onboarding template](#2026-09-05-docs-review-two-product-folders-and-heading-draft-for-the-onboarding-template) | 1311–1333 |
+| 2026-09-05 | [Product-map diagrams (Mermaid) parked in future activities](#2026-09-05-product-map-diagrams-mermaid-parked-in-future-activities) | 1299–1310 |
+| 2026-09-04 | [Onboarding template: what connecting a repo should leave behind](#2026-09-04-onboarding-template-what-connecting-a-repo-should-leave-behind) | 1284–1298 |
+| 2026-09-04 | [Product brain storage: signed pages + thin links; WikiSkill is the constitution](#2026-09-04-product-brain-storage-signed-pages-thin-links-wikiskill-is-the-constitution) | 1267–1283 |
+| 2026-09-04 | [Product constitution is a shared file set; repo constitution is this tree only](#2026-09-04-product-constitution-is-a-shared-file-set-repo-constitution-is-this-tree-only) | 1251–1266 |
+| 2026-09-02 | [Docs lane: unit-catalog.md reconciled — A6 and D6 are complete](#2026-09-02-docs-lane-unit-catalogmd-reconciled-a6-and-d6-are-complete) | 1227–1250 |
+| 2026-09-01 | [Unit D4 decisions closed: the §07/§11 release sign-off reuses D1/D3 wholesale](#2026-09-01-unit-d4-decisions-closed-the-0711-release-sign-off-reuses-d1d3-wholesale) | 1155–1226 |
+| 2026-09-01 | [Docs lane, stream `agent-context`: per-agent LLM routing decided by workload class (ADR 0069)](#2026-09-01-docs-lane-stream-agent-context-per-agent-llm-routing-decided-by-workload-class-adr-0069) | 1075–1154 |
+| 2026-08-31 | [Docs lane, stream `agent-context`: the observability connector family (unit A6, ADR 0068), the f](#2026-08-31-docs-lane-stream-agent-context-the-observability-connector-family-unit-a6-adr-0068-the-flat-org-model-adr-0067-and-four-lifecycle-gaps-recorded) | 933–1074 |
+| 2026-08-31 | [Spec-status rollup: test baseline read from the implementation logs](#2026-08-31-spec-status-rollup-test-baseline-read-from-the-implementation-logs) | 895–932 |
+| 2026-08-31 | [Doc churn cut at the source: ADR 0066, the archive, and one routing table](#2026-08-31-doc-churn-cut-at-the-source-adr-0066-the-archive-and-one-routing-table) | 815–894 |
+| 2026-08-30 | [D3 (phase-d/12) built — staleness propagation; the document layer's headline capability is close](#2026-08-30-d3-phase-d12-built-staleness-propagation-the-document-layers-headline-capability-is-closed) | 792–814 |
+| 2026-08-30 | [D2 (phase-d/11) built — stored bidirectional section↔code correspondence edges](#2026-08-30-d2-phase-d11-built-stored-bidirectional-sectioncode-correspondence-edges) | 773–791 |
+| 2026-08-30 | [Units D2 + D3 Mode A: correspondence edges + staleness propagation specified](#2026-08-30-units-d2-d3-mode-a-correspondence-edges-staleness-propagation-specified) | 731–772 |
+| 2026-08-30 | [unit P5 (`phase-d/09`) complete: session context memory gets its trigger (Mode B, `tasks/03`)](#2026-08-30-unit-p5-phase-d09-complete-session-context-memory-gets-its-trigger-mode-b-tasks03) | 706–730 |
+| 2026-08-30 | [(second pass) — indexed every dated ledger; corrected an overstated claim](#2026-08-30-second-pass-indexed-every-dated-ledger-corrected-an-overstated-claim) | 670–705 |
+| 2026-08-30 | [documentation de-duplication: one source for build status, indexed ledgers](#2026-08-30-documentation-de-duplication-one-source-for-build-status-indexed-ledgers) | 616–669 |
+| 2026-08-29 | [phase-d/10 (unit D1) `tasks/02` — Mode B — **D1 COMPLETE**](#2026-08-29-phase-d10-unit-d1-tasks02-mode-b-d1-complete) | 607–615 |
+| 2026-08-29 | [Unit P5 (`phase-d/09`) Mode A: the session machinery gets its trigger (ADR 0049)](#2026-08-29-unit-p5-phase-d09-mode-a-the-session-machinery-gets-its-trigger-adr-0049decisions0049-session-context-memory-binds-to-the-feature-dossier-with-a-two-stage-digestmd) | 561–606 |
+| 2026-08-29 | [phase-d/10 (unit D1) `tasks/01` step 6a built (onboarding derives 01/03/12)](#2026-08-29-phase-d10-unit-d1-tasks01-step-6a-built-onboarding-derives-010312) | 541–560 |
+| 2026-08-29 | [Correction: phase-d/09 (unit P5) is built, not Mode A](#2026-08-29-correction-phase-d09-unit-p5-is-built-not-mode-a) | 529–540 |
+| 2026-08-29 | [unit D1 (`phase-d/10`) `tasks/03` built (Mode B) — the BaselineDeriver + input-gate](#2026-08-29-unit-d1-phase-d10-tasks03-built-mode-b-the-baselinederiver-input-gate) | 505–528 |
+| 2026-08-29 | [unit D1 (`phase-d/10`) step-6 decision closed (Mode A) — ADR 0048](#2026-08-29-unit-d1-phase-d10-step-6-decision-closed-mode-a-adr-0048decisions0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtimemd) | 479–504 |
+| 2026-08-29 | [phase-b/11 `tasks/03` built (unit P6, Mode B) — surfaces; **unit P6 complete**](#2026-08-29-phase-b11-tasks03-built-unit-p6-mode-b-surfaces-unit-p6-complete) | 455–478 |
+| 2026-08-29 | [phase-b/11 `tasks/02` built (unit P6, Mode B) — capture at the engines](#2026-08-29-phase-b11-tasks02-built-unit-p6-mode-b-capture-at-the-engines) | 422–454 |
+| 2026-08-29 | [phase-b/11 `tasks/01` built (unit P6, Mode B) — schema + record plumbing](#2026-08-29-phase-b11-tasks01-built-unit-p6-mode-b-schema-record-plumbing) | 394–421 |
+| 2026-08-29 | [phase-b/14 `tasks/01` built (unit S2, Mode B)](#2026-08-29-phase-b14-tasks01-built-unit-s2-mode-b) | 347–393 |
+| 2026-08-29 | [Unit S2 decisions closed — Mode A session](#2026-08-29-unit-s2-decisions-closed-mode-a-session) | 315–346 |
+| 2026-08-29 | [Unit D1 (phase-d/10) decisions closed — Mode A session](#2026-08-29-unit-d1-phase-d10-decisions-closed-mode-a-session) | 283–314 |
+| 2026-08-29 | [Unit P6 (phase-b/11) decisions closed — Mode A session](#2026-08-29-unit-p6-phase-b11-decisions-closed-mode-a-session) | 242–282 |
+| 2026-08-29 | [phase-b/13 task 03: native skills wired to report; spec built](#2026-08-29-phase-b13-task-03-native-skills-wired-to-report-spec-built) | 190–241 |
+| 2026-08-29 | [phase-b/13 task 02 (P2): `agent-cli report-run` + fail-open spool built (Mode B)](#2026-08-29-phase-b13-task-02-p2-agent-cli-report-run-fail-open-spool-built-mode-b) | 171–189 |
+| 2026-08-29 | [phase-b/13 task 01 (P2): `POST /api/runs` built (Mode B)](#2026-08-29-phase-b13-task-01-p2-post-apiruns-built-mode-b) | 159–170 |
+| 2026-08-29 | [Unit P2 (native skill runs reach run history): Mode A complete](#2026-08-29-unit-p2-native-skill-runs-reach-run-history-mode-a-complete) | 128–158 |
+| 2026-08-28 | [Phase re-cut for separability — the unit catalog ()](#phase-re-cut-for-separability-the-unit-catalog-2026-08-28) | 81–127 |
+| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 77–80 |
 
 <!-- END GENERATED: log-index -->
 
@@ -2706,3 +2707,168 @@ mapping in `tasks/01` step 1 must be *derived* from `PACKET_TYPES`, not hand-lis
 needs two edits. Baseline to record: `uv sync --extra dev --extra monitoring && uv run pytest`, expected
 **653 passed, 12 skipped**. No migration in the whole spec — if a task reaches for `alembic revision`,
 stop and report it.
+
+## 2026-09-07 — Unit D15 Mode A closed: work is a human-written request with a kind label, and the workflow engine is rejected on the record
+
+**Stream:** `agent-context` · **Lane:** spec lane, **Mode A** (Synthesis) · **No code was written** (N17).
+This is the one diary entry for the session ([ADR 0066](../decisions/0066-close-the-loop-writes-one-diary-and-one-current-truth-home.md)
+— a Mode A session writes the stream ledger, not the implementation log).
+
+**What was asked.** Whether to anchor workflow composition on personas and their skills — a workflow
+becoming an ordered `{persona-or-agent, skill, packet in, packet out, gate}` structure expressed as
+data, with the orchestrator becoming a generic executor instead of N hand-written Python pipelines —
+because enumerating every software workflow an org might want is not tractable while the roster of
+human roles is fixed.
+
+### The finding: three of the five proposed layers already exist, and the missing one is not the DAG
+
+The proposed model was **use case → stages → activities → personas → artifacts**. Mapped against the
+repo, verified 2026-09-07 by reading the source:
+
+| Layer | State | Evidence |
+|---|---|---|
+| artifacts | ✅ built, declarative | `agent_monitoring/packet_types.py` — six frozen types, each naming producer persona-or-agent, consumer, and a resolvable dotted call site on both sides |
+| personas | 🟡 built, but **four disagreeing rosters** | `_helpers.py::DOSSIER_PERSONAS` (7) + `ALLOWED_ORG_PERSONAS` (1); `product_understanding.py::REQUIRED_PERSONA_VOCABULARY` (8, hand-copied); `docs/product/personas.md` (a **different** 8) |
+| participation is dynamic | ✅ **already decided and built, 2026-09-06** | [ADR 0100](../decisions/0100-the-required-persona-set-is-computed-per-feature-and-ratified-at-level-1.md) — computed per feature, over-inclusive, human-ratified at level-1, every persona gate conditional on the set |
+| activities | ❌ absent, and would be 1:1 with packet types today | `_helpers.py::persona_packet_type_map()` is literally `{producer_persona: type}` |
+| use case / entry point | ❌ **genuinely absent** | `db.create_dossier(conn, dossier_id, org_id, product_id, pr_url)` has no field saying what kind of work this is |
+
+**The conclusion the proposal itself pointed at — "the lifecycle is universal; participation is
+dynamic" — is already this repo's architecture**, decided one day earlier in ADR 0100. That is what
+changed the answer, and it is the single most important thing for a later session to know before
+re-opening this.
+
+**Order does not vary.** Across the eight work categories examined (feature, enhancement, bug,
+incident, security, tech debt, hotfix, compliance) the sequence is one sequence with a different
+starting point and steps omitted. An incident starts at SRE and then runs the same order. Making order
+data buys the ability to express one order.
+
+**The decisive repo-specific argument against the engine**, and the reason this is a rejection rather
+than a deferral: `packet_types.py::verify_packet_wiring()` works because every producer and consumer
+is a dotted path that must statically resolve — a rename or an unwired seventh type fails loudly at the
+moment it stops resolving. Turn steps into rows and that check degrades to "does this row reference
+something plausible," which cannot tell you a step never ran. That invariant is D13's, shipped
+2026-09-06, one day before this session.
+
+**Also confirmed by reading, not assumed:** `agent_core/orchestrator.py::JobWorkerPool._run_job` is a
+`subprocess.Popen(["agent-cli", <action>, *argv])` with no cursor, no dependency graph and no notion of
+"what runs next" — it is a job queue, not a workflow engine, exactly as the session prompt suspected.
+
+### What the user decided in-session, and where it is recorded
+
+All five are in [ADR 0104](../decisions/0104-work-is-a-human-written-request-with-a-kind-label-and-the-level-1-gate-is-its-single-intake-decision.md)
+and restated as VD1–VD12 in [phase-d/23](../constitution/specs/phase-d/23-the-work-request-and-its-kind/spec-plan.md).
+**None lives only here.**
+
+1. **Labels, not an engine.** "keep labels… admin or any other persona does a write up and attach a
+   metadata saying what type it is… keep dropdown, give flexibility but with options." → ADR 0104 §1/§2,
+   VD3/VD4. Bounded nine-value vocabulary with `other` as a real escape hatch; the kind is a **seed to a
+   computation, never a lookup table**.
+2. **Nothing is automatically triggered** — the kind is human-set, never derived. → ADR 0104 §1, VD4.
+   Load-bearing because it is the one field that would let a pass reduce its own oversight, which
+   ADR 0100 §3 forbids.
+3. **A hotfix never skips level-1** ("never skip, but make it one click"). → ADR 0104 §4, VD6. Speed
+   comes from an empty ratified set, not from an absent stop. ADR 0094 §7 is **preserved, not
+   superseded**.
+4. **One screen, and several people may act on it** ("one screen but let's allow multiple stakeholders
+   to approve — admin, architect, PM, tech lead… anyway this is collaborative work. Admin handles
+   bookkeeping."). → ADR 0104 §3/§5, VD5/VD7/VD8/VD10.
+5. **Automatic analysis keeps running and never creates work.** → ADR 0104 §6, VD9. This is also how
+   the reactive arc gets a participation model — one front door, not a second
+   `compute_required_personas` call site.
+6. **The one persona roster lives in a new leaf module, `agent_monitoring/personas.py`** — asked and
+   answered later in the same session, after the ADR was written, because `tasks/01` could not name a
+   location without it. → **VD12** in the spec (implementation-shape, so no ADR). Sibling of
+   `packet_types.py`, the proven precedent for a registry both halves read; imports nothing from
+   `agent_monitoring/api/`. **Rejected:** folding it into `packet_types.py` (that module carries D13's
+   admission invariant and its remit must not grow), and leaving it in `_helpers.py` for `agent_core`
+   to import — the single existing `agent_core` → `agent_monitoring.api._helpers` import
+   (`agent_core/cli/dossier.py:363`) is an accidental shortcut, and blessing it would make the runtime
+   half, the half that ships into a customer's own machine, non-separable from the hosted API.
+
+**One interpretation was made, stated to the user, and should be corrected if wrong:** "multiple
+stakeholders to approve" is recorded as **eligibility widening, not multi-signature** — the gate is
+visible and actionable to several personas and **any one** resolves it. It was read that way because
+the same answer chose the one-screen option specifically so a hotfix needs one person awake rather than
+two; requiring four signatures would contradict that within the same sentence. It is VD8, so a later
+session that disagrees must change the VD rather than reinterpret it.
+
+### Rejected on the record, with conditions named
+
+- **The persona-anchored workflow-definition layer** — ADR 0104 §8 and its rejected alternatives.
+  **Reopens only if** a work kind arrives whose steps run in an order the existing lifecycle cannot
+  express by omission — not one that merely skips stages, and not one that only starts somewhere
+  different.
+- **An `activity` entity** between persona and packet. **Reopens if** one persona owes more than one
+  artifact in a single lifecycle, or two personas can produce the same artifact type. Neither is true.
+- **A kind → persona-set lookup table** — ADR 0100's fixed list re-introduced one level up.
+- **Admin-approves-intake as a separate step** — a third mandatory stop, landing on the least technical
+  person in the org and in front of the most urgent work.
+- **Documentation-only.** Considered seriously and rejected as insufficient: it is real work and
+  `tasks/01` does it, but it leaves seven of the eight work kinds unrepresentable.
+
+### What was written
+
+- **[ADR 0104](../decisions/0104-work-is-a-human-written-request-with-a-kind-label-and-the-level-1-gate-is-its-single-intake-decision.md)** —
+  the one new ADR. Amends (does not supersede) ADR 0094 §2 and ADR 0100 §1.
+- **Spec [phase-d/23](../constitution/specs/phase-d/23-the-work-request-and-its-kind/spec-plan.md)** —
+  unit D15, `decisions-closed`, VD1–VD12, eight Review Notes, three task files in two sessions
+  (B1 `01`+`02`, B2 `03`), **exactly one migration** (`0047`, in `tasks/02`).
+- **`tasks/01`** one persona roster · **`tasks/02`** the work request and its kind ·
+  **`tasks/03`** the kind seeds the computation and level-1 widens (two checkpoints, deliberately: it
+  changes an LLM prompt and an authorization rule, and batching their verification to the end is the
+  named failure).
+- **[unit-catalog.md](../roadmap/unit-catalog.md)** — D15 added to Open-unit detail, the spec-mapping
+  table, three cross-cutting-gap rows, and two session prompts.
+
+### Doc drift found and reconciled while here (not part of the decision)
+
+- **`unit-catalog.md`'s D13 section still said "Mode A closed 2026-09-06; ready to schedule"** with its
+  full pre-build decision list, and its three Mode B session prompts were still present — D13 built
+  the same day. Compressed to a built record; prompts deleted, per the file's own "prompts are deleted
+  once their unit is built" rule.
+- **§ The open chains said "D10 → D11 / D12 is the one open chain."** All four of D10–D13 are built.
+  Now records **D10 → D15** as the one open chain, with D15 startable.
+- **Three cross-cutting-gap rows still listed D13 as queued.** Marked built.
+- `scripts/spec_status_rollup.py --check` exits 0 across **89** specs.
+
+### Files touched
+
+`docs/decisions/0104-…md` (new) · `docs/constitution/specs/phase-d/23-the-work-request-and-its-kind/`
+(new: `spec-plan.md` + three task files) · `docs/constitution/specs/README.md` (one authored row; the
+Status cell is generated) · `docs/roadmap/unit-catalog.md` · `docs/status/not-built.md` and `CLAUDE.md`
+§8 (both generated by the rollup) · this entry.
+
+**No `direction-wedge.md` line** — direction did not change. This decides *how* work is requested; it
+does not alter what we are pursuing.
+
+**No `map/` edits** — no code moved. The `map/` rows each task file must update (`04-data-contracts.md`
+for the schema, `05-surface-map.md` for the route) are named inside those task files and are written
+when the code lands, not now.
+
+### Could not verify
+
+- **Nothing was executed against the product.** This is a Mode A session; there is no test count to
+  report. The findings in *The finding* were verified by reading source at the cited symbols
+  (`create_dossier`, `api_open_dossier`, `JobWorkerPool._run_job`, `PACKET_TYPES`,
+  `REQUIRED_PERSONA_VOCABULARY`, `DOSSIER_PERSONAS`, `verify_packet_wiring`), not by running anything.
+  The only commands run were `scripts/spec_status_rollup.py --write｜--check` and a relative-link check
+  over the five new files (0 broken).
+- **The 653-passed baseline is inherited from D13's close-out**, not re-measured. Session B1 records its
+  own baseline before its first edit and says so if it differs.
+- **`security_compliance`'s effect on `compute_required_personas` is unmeasured** — it is a prompt
+  change landing in `tasks/03`, and no LLM was called this session. `tasks/03` criterion 4 is where it
+  gets a real signal.
+
+### Where the next session starts
+
+**D15 session B1 = `tasks/01` + `tasks/02`.** Read ADR 0104 in full (**§1, §2 and §8** are where a task
+will look like it may take a cheaper branch and may not), ADR 0100 §1/§3/§4, ADR 0094 §7, the spec's
+Review Notes 1/2/4/5/6/7/8, both ⚠️ Before-you-start blocks, and this entry. **Nothing is left to
+settle** — the last open question, where the roster physically lives, was closed in-session as **VD12**
+(`agent_monitoring/personas.py`, a new leaf module). B1's two real risks are therefore both
+implementation ones: keeping the new module a leaf (`tasks/01` criteria 2 and 7), and resisting a
+kind→persona dict in `tasks/02` (Review Note 1, criterion 7). Baseline to record:
+`uv sync --extra dev --extra monitoring && uv run pytest`, expected **653 passed, 12 skipped**. One
+migration in the whole spec, and it is `tasks/02`'s `0047` — if `tasks/01` reaches for
+`alembic revision`, stop and report it.

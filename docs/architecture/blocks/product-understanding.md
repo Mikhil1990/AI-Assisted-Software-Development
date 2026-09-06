@@ -11,10 +11,17 @@ else depends on it, what rules govern it, and how connected is it?" — **withou
 One method on the same agent, **not** on that pipeline path, is the exception: `compute_required_personas`
 (unit D10, [ADR 0100](../../decisions/0100-the-required-persona-set-is-computed-per-feature-and-ratified-at-level-1.md)
 §1) makes a single class-A LLM call to propose *which personas a proposed feature needs as reviewers*
-— from **documents only** (feature description + product profile + mirrored docs + repo profile), never
-a diff or the codebase map. It is over-inclusive by construction and it **applies nothing**: the set is
-returned for the level-1 dispatch payload, where the architect ratifies it
-([`tasks/06`](../../constitution/specs/phase-d/19-typed-handoff-packets/tasks/06-level-1-ratification-and-conditional-persona-gates.md)).
+— from **documents only** (feature description + product profile + mirrored docs + repo profile, plus,
+since unit D15 ([ADR 0104](../../decisions/0104-work-is-a-human-written-request-with-a-kind-label-and-the-level-1-gate-is-its-single-intake-decision.md)
+§2/§3, spec [phase-d/23](../../constitution/specs/phase-d/23-the-work-request-and-its-kind/spec-plan.md)
+`tasks/03`), the requester's own `work_kind`/`request_text` — both optional, a **seed** for the
+prompt never a rule: it is told what a kind *is*, never what each kind *implies*, so there is no
+kind→persona lookup table anywhere in the module), never a diff or the codebase map. It is
+over-inclusive by construction and it **applies nothing**: the set is returned for the level-1
+dispatch payload, where an eligible signer ratifies it — unit D15 widened this from the architect
+alone to any ONE of `architect｜product_manager｜tech_lead`, plus the org-admin substitute
+([`tasks/06`](../../constitution/specs/phase-d/19-typed-handoff-packets/tasks/06-level-1-ratification-and-conditional-persona-gates.md),
+[`tasks/03`](../../constitution/specs/phase-d/23-the-work-request-and-its-kind/tasks/03-the-kind-seeds-the-computation-and-level-1-widens.md)).
 The deterministic substrate below is untouched.
 
 ## Trigger
@@ -43,10 +50,11 @@ The `ProductUnderstandingContext` fields `required_personas` / `required_persona
 is that caller — it invokes `compute_required_personas` (best-effort; a missing model leaves an empty
 set) and stores the result on the dossier under `claims_json.__dossier_meta__.required_personas`;
 `api_open_level_1_decision` (LLM-free, hosted) merges it into the level-1 dispatch, and
-`_approve_level_1_decision` opens one persona gate per persona the architect ratifies — the only place
-a dossier persona gate opens. Vocabulary: `DOSSIER_PERSONAS` (`ux_designer` joined it in `tasks/06`) +
-`sre_ops`; a returned value outside it is dropped with a logged warning. An empty list is a legal
-answer (a dependency bump may need nobody) and still reaches close via the go/no-go.
+`_approve_level_1_decision` opens one persona gate per persona the eligible signer ratifies — the only
+place a dossier persona gate opens. Vocabulary: `DOSSIER_PERSONAS` (`ux_designer` joined it in
+`tasks/06`, `security_compliance` in unit D15 `tasks/01`) + `sre_ops`; a returned value outside it is
+dropped with a logged warning. An empty list is a legal answer (a dependency bump may need nobody)
+and still reaches close via the go/no-go.
 
 ## Algorithm
 

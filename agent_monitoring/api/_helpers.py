@@ -27,7 +27,7 @@ from fastapi.responses import JSONResponse, RedirectResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from agent_core.integrations.email import email_client_from_env
-from agent_monitoring import auth, db, packet_types, telemetry
+from agent_monitoring import auth, db, packet_types, personas, telemetry
 from agent_monitoring.staleness import recompute_section_staleness
 from agent_monitoring.auth import AuthConfig, Identity
 
@@ -194,13 +194,43 @@ class RepoProfileUpdateRequest(BaseModel):
     version: Optional[str] = None
 
 
+# unit D15 (ADR 0104 §2, VD4, spec phase-d/23 `tasks/02`): the closed work-kind
+# vocabulary. Frozen-dispatch style, matching `packet_types.get_packet_type_spec`'s
+# shape — a lookup that raises naming the legal values, never a silent pass-through.
+# **A vocabulary, and nothing else** (Review Note 1): no dict here maps a kind to a
+# persona, a gate or a stage. `other` is a first-class, working value (Review Note 4) —
+# it contributes no seed to `compute_required_personas` (`tasks/03`), never a 422.
+WORK_KINDS = (
+    "feature",
+    "enhancement",
+    "bug",
+    "incident",
+    "security",
+    "tech_debt",
+    "hotfix",
+    "compliance",
+    "other",
+)
+
+
 class DossierOpenRequest(BaseModel):
     """POST /api/orgs/{org_id}/repos/{repo_id}/dossiers body (phase-d/06 task 02, D5).
     `pr_url` is optional — a dossier can open against the repo as a whole before any PR
     exists (Before-you-start #7); sections 11/10 stay a real "waiting for a PR" partial
-    state rather than erroring."""
+    state rather than erroring.
+
+    **Unit D15 (ADR 0104 §1/§2, VD11, spec phase-d/23 `tasks/02`):** `request_text` and
+    `work_kind` are the work request itself and are now **required** — a bug report, an
+    incident write-up or a compliance change is not a pull request, and `pr_url` staying
+    optional is what makes it representable. `work_kind` is validated against
+    `WORK_KINDS` in the route (`api_open_dossier`), the same convention
+    `PRODUCT_BLOCK_KINDS` already uses, not a pydantic validator. `requested_by` is never
+    a body field — it comes from the acting `Identity`, the same way `resolved_by` never
+    comes from a request body."""
 
     pr_url: Optional[str] = None
+    request_text: str
+    work_kind: str
 
 
 class AssignPersonaRequest(BaseModel):
@@ -221,11 +251,16 @@ class Level1DecisionRequest(BaseModel):
 
 
 class ApproveRequest(BaseModel):
-    """Optional POST /api/approvals/{id}/approve body. Only meaningful on a
-    `level_1_decision` gate (unit D10, ADR 0100 §3): `ratified_personas` is the
-    architect's edited required-persona set. Omit it and the computed set stands."""
+    """Optional POST /api/approvals/{id}/approve body. Both fields are only meaningful on
+    a `level_1_decision` gate: `ratified_personas` is the signer's edited required-persona
+    set (unit D10, ADR 0100 §3) — omit it and the computed set stands. `work_kind` is the
+    signer's corrected kind label (unit D15, ADR 0104 §5, spec phase-d/23 `tasks/03`) —
+    omit it and the requester's own kind stands. A correction never re-runs
+    `compute_required_personas` (ADR 0015); it edits the ratified answer directly, the
+    same as an edited persona set already does."""
 
     ratified_personas: Optional[List[str]] = None
+    work_kind: Optional[str] = None
 
 
 class DecisionRequest(BaseModel):
@@ -1028,8 +1063,18 @@ DRIFT_CHECK_GATE = "drift_check"
 # The persona the level-1 gate is assigned to (from `dossiers.claims_json`): `architect`
 # signs §05, and the dispatch is a §05-roster decision (ADR 0092 §5, the-product-brain.md
 # § Who signs — infra/data → Architect). Unassigned ⇒ an org admin resolves it as
-# substitute, exactly like every other dossier gate.
+# substitute, exactly like every other dossier gate. Kept as the single label used to
+# open the gate (`api_open_level_1_decision`'s `persona=`/`assigned_to=`) and as the
+# closing feature_scope gate's fallback signer (`_maybe_open_closing_gate`) — **who may
+# resolve it** is `LEVEL_1_ELIGIBLE_PERSONAS` below, not this constant (unit D15).
 LEVEL_1_DECISION_PERSONA = "architect"
+# unit D15 (ADR 0104 §5, VD7, spec phase-d/23 `tasks/03`): level-1's eligible signer SET.
+# Any ONE of these resolves it — never all of them (VD8, not multi-signature) — plus the
+# org admin as the existing tier-1b substitute (ADR 0045 §5). Scoped to the
+# `level_1_decision` gate alone via `_require_level_1_eligible_or_substitute` below;
+# `_require_assigned_or_substitute` (the single-slot check every other dossier gate uses)
+# is untouched (Review Note 3).
+LEVEL_1_ELIGIBLE_PERSONAS = ("architect", "product_manager", "tech_lead")
 
 # unit D10 (ADR 0100 §1/§3): the UX Designer's sign-off gate. A persona gate with **no
 # arc42 section** — it ratifies the feature's UX intent, not a baseline section — opened
@@ -1047,24 +1092,14 @@ COVERED_AUTO_PERSONAS = ("business_stakeholder", "product_manager", "qa_test_own
 DOSSIER_GATE_SECTION = {"feature_spec": "03", "test_coverage": "10"}
 DOSSIER_RATIFIABLE_SECTIONS = ("11", "12")
 DOSSIER_SECTION_PERSONA = {"11": "tech_lead", "12": "domain_expert"}
-DOSSIER_PERSONAS = (
-    "business_stakeholder",
-    "product_manager",
-    "domain_expert",
-    "tech_lead",
-    "qa_test_owner",
-    # unit D8 (ADR 0092 §5): `architect` is an assignable dossier persona — the signer of
-    # §05 when a dossier amends it. Vocabulary only: NOT in `ALLOWED_ORG_PERSONAS` (no
-    # org-level Architect slot), NO new dossier gate (`DOSSIER_GATE_SECTION` /
-    # `_maybe_open_closing_gate` untouched — a sixth mandatory gate breaks ADR 0094 §7).
-    "architect",
-    # unit D10 (ADR 0100 §1, VD13): `ux_designer` joins the dossier vocabulary and gains a
-    # `ux_intent` packet type + gate. PM and UX are two distinct personas held by two
-    # distinct people (VD13) — never one gate with two signatures. Vocabulary only, exactly
-    # as `architect` did: NOT in `ALLOWED_ORG_PERSONAS`. It adds no *unconditional* gate —
-    # every persona gate is now conditional on the ratified set (ADR 0100 §4), so ADR 0094
-    # §7's two-touchpoint cap is preserved, not raised.
-    "ux_designer",
+# unit D15 (ADR 0104 §7, VD2/VD12, spec phase-d/23 `tasks/01`): derived from the one
+# authored roster, `agent_monitoring.personas.PERSONAS` — this used to be four
+# hand-written, disagreeing lists (`persona_packet_type_map`'s docstring already claimed
+# a rename needed no second edit; that claim was false until this task). `architect` and
+# `ux_designer` joined this tuple in units D8/D10 and are transcribed in the roster with
+# the same "vocabulary only, no new dossier gate" note the roster's docstring carries.
+DOSSIER_PERSONAS = tuple(
+    key for key, spec in personas.PERSONAS.items() if spec.scope == "dossier"
 )
 
 # unit D10 (ADR 0100 §3): the reserved key inside `dossiers.claims_json` carrying the
@@ -1139,8 +1174,16 @@ def persona_packet_type_map() -> dict:
     `packet_types.PACKET_TYPES` whose producer is a persona in the dossier / org
     vocabulary. `feature_spec` is produced by the `feature_planning` **agent**, not a
     persona slot, so it is absent here and stays unconditional on `cmd_build`
-    (spec Review Note 5). A seventh packet type, or a renamed persona, needs no edit
-    to a second list — this is the one derivation.
+    (spec Review Note 5). A seventh packet type needs no edit to a second list — this
+    is the one derivation for packet types.
+
+    **A renamed or added persona likewise needs no edit to a second list, as of unit
+    D15** (ADR 0104 §7, spec phase-d/23 `tasks/01`): `DOSSIER_PERSONAS` and
+    `ALLOWED_ORG_PERSONAS` are themselves derived from the one authored roster,
+    `agent_monitoring.personas.PERSONAS`, so `known` below is already free of a second
+    persona list. Before this task that claim was true of packet types only — the four
+    hand-written, disagreeing persona lists this docstring used to gloss over are what
+    D15 collapsed.
     """
     from agent_monitoring import packet_types
 
@@ -1191,6 +1234,23 @@ def store_dossier_proposed_personas(
         "over_inclusive_note": over_inclusive_note,
     }})
 
+
+def _record_work_kind_correction(conn, org_id: str, dossier: dict, new_kind: str, resolved_by: str) -> None:
+    """unit D15 (ADR 0104 §5, spec phase-d/23 `tasks/03` step 7): the level-1 signer
+    corrected the requester's kind. Writes the new value onto `dossiers.work_kind`
+    directly (no recomputation, ADR 0015) and records the prior value — the same shape
+    the ratified persona set's `history` already uses for a superseding level-1."""
+    prior = dossier.get("work_kind")
+    existing = split_dossier_claims(dossier.get("claims_json"))[1].get("work_kind") or {}
+    history = list(existing.get("history") or [])
+    history.append({
+        "from": prior,
+        "corrected_by": resolved_by,
+        "corrected_at": datetime.now(timezone.utc).isoformat(),
+    })
+    merge_dossier_meta(conn, org_id, dossier["id"], {"work_kind": {"history": history}})
+    db.update_dossier_work_kind(conn, org_id, dossier["id"], new_kind)
+
 # unit D8 (ADR 0092 §5): the accountable persona per arc42 section, transcribed from
 # spec-ontology.md § Section ownership. `api_open_section_ratification` validates
 # `body.persona` against this — the route validated nothing before (ADR 0092 §5 "one
@@ -1237,10 +1297,55 @@ def _require_assigned_or_substitute(conn, dossier: dict, persona: str, identity:
     )
 
 
+def _require_level_1_eligible_or_substitute(conn, dossier: dict, identity: Identity) -> None:
+    """unit D15 (ADR 0104 §5, VD7/VD8, spec phase-d/23 `tasks/03`): the level-1 gate is
+    resolvable by any ONE of `LEVEL_1_ELIGIBLE_PERSONAS` (`architect | product_manager |
+    tech_lead`), plus the org admin as substitute (ADR 0045 §5, tier 1b) — never all of
+    them at once, which would be four mandatory stops wearing one name and would defeat
+    VD5. **Deliberately scoped to `level_1_decision` alone**: `_require_assigned_or_substitute`
+    above is the single-slot check `feature_scope`, `feature_spec`, `test_coverage` and
+    `ux_intent` all share, and widening it in place would make each of those resolvable by
+    three personas too — silently deleting ADR 0100's whole point (Review Note 3)."""
+    if identity is None:
+        raise DossierGateForbidden("No acting identity for this dossier gate")
+    claims = json.loads(dossier["claims_json"] or "{}")
+    if identity.user_id and any(
+        claims.get(persona) == identity.user_id for persona in LEVEL_1_ELIGIBLE_PERSONAS
+    ):
+        return
+    if identity.user_id and db.get_org_role(conn, identity.org_id, identity.user_id) == "admin":
+        return
+    raise DossierGateForbidden(
+        f"None of {LEVEL_1_ELIGIBLE_PERSONAS} on dossier {dossier['id']} is assigned to "
+        f"you, and you are not an org admin"
+    )
+
+
+def _require_not_requester(dossier: dict, identity: Identity) -> None:
+    """unit D15 (ADR 0104 §5, VD8): the human who raised this work request may not
+    resolve their own level-1 decision — same shape as the existing self-raise refusal on
+    urgency (`403 "Urgency is raised by another stakeholder, not the item's assignee"`,
+    `api_raise_urgency`). **An admin acting as substitute is still refused if they are the
+    requester** — substitution covers "nobody eligible is available", not "I approve my
+    own work" (ADR 0104 §5). A pre-D15 dossier has no `requested_by` and is never
+    refused here."""
+    requested_by = dossier.get("requested_by")
+    if not requested_by:
+        return
+    acting_as = identity.email or identity.user_id if identity else None
+    if acting_as and acting_as == requested_by:
+        raise DossierGateForbidden(
+            "The level-1 decision is resolved by another stakeholder, not the requester"
+        )
+
+
 # unit R7 (ADR 0063): org-scoped persona slots. `sre_ops` is the only value in v1 — the
 # human approver on every Track C `cloud_change` proposal gate (R7/R8/R9). A later
 # "reliability lead" / "release manager" slot is a new value here, not a migration.
-ALLOWED_ORG_PERSONAS = ("sre_ops",)
+# unit D15: derived from the one authored roster (VD2/VD12), same as `DOSSIER_PERSONAS`.
+ALLOWED_ORG_PERSONAS = tuple(
+    key for key, spec in personas.PERSONAS.items() if spec.scope == "org"
+)
 CLOUD_CHANGE_GATE_TYPE = "cloud_change"
 
 # unit P7 (ADR 0065): per-org runtime routing config.
@@ -2482,7 +2587,7 @@ def _withdraw_dropped_persona_gates(conn, org_id: str, dossier: dict, prev_ratif
 
 def _approve_level_1_decision(
     conn, approval: dict, org_id: str, resolved_by: str, identity: "Identity",
-    ratified_personas: Optional[list] = None,
+    ratified_personas: Optional[list] = None, work_kind: Optional[str] = None,
 ) -> dict:
     """Resolve a `level_1_decision` gate (unit D8, ADR 0094 §2/§3). On approval:
 
@@ -2503,10 +2608,17 @@ def _approve_level_1_decision(
     from agent_monitoring import level_1
 
     dossier = _level_1_dossier(conn, approval, org_id)
-    _require_assigned_or_substitute(
-        conn, dossier, approval.get("persona") or LEVEL_1_DECISION_PERSONA, identity
-    )
+    _require_level_1_eligible_or_substitute(conn, dossier, identity)
+    _require_not_requester(dossier, identity)
     dispatch = json.loads(approval["patch_data"] or "{}").get("dispatch") or {}
+
+    # unit D15 (ADR 0104 §5, spec phase-d/23 `tasks/03` step 7): a corrected kind is
+    # written back to `dossiers.work_kind` directly — it never re-runs
+    # `compute_required_personas` (ADR 0015), exactly like an edited persona set already
+    # does not re-run the LLM pass that proposed it.
+    if work_kind and work_kind != dossier.get("work_kind"):
+        _record_work_kind_correction(conn, org_id, dossier, work_kind, resolved_by)
+        dossier = db.get_dossier(conn, org_id, dossier["id"])
 
     db.resolve_approval(conn, approval["id"], status="approved", resolved_by=resolved_by)
 
@@ -2608,9 +2720,8 @@ def _reject_level_1_decision(conn, approval: dict, org_id: str, reason: str, res
     touches are written, no hand-off is cut, the dossier stays open for a fresh level-1
     pass. Same assignee/substitute gate as the approve path."""
     dossier = _level_1_dossier(conn, approval, org_id)
-    _require_assigned_or_substitute(
-        conn, dossier, approval.get("persona") or LEVEL_1_DECISION_PERSONA, identity
-    )
+    _require_level_1_eligible_or_substitute(conn, dossier, identity)
+    _require_not_requester(dossier, identity)
     db.resolve_approval(conn, approval["id"], status="rejected", reason=reason, resolved_by=resolved_by)
     return db.get_approval(conn, org_id, approval["id"])
 
@@ -2804,7 +2915,7 @@ def _resolve_drift_check(
 
 def approve_approval(
     conn, org_id: str, approval_id: str, resolved_by: str, identity: Optional["Identity"] = None,
-    ratified_personas: Optional[list] = None,
+    ratified_personas: Optional[list] = None, work_kind: Optional[str] = None,
 ) -> dict:
     approval = db.get_approval(conn, org_id, approval_id)
     if not approval:
@@ -2837,7 +2948,8 @@ def approve_approval(
         return _approve_profile_ratification(conn, approval, org_id, resolved_by)
     if approval["type"] == LEVEL_1_DECISION_GATE:
         return _approve_level_1_decision(
-            conn, approval, org_id, resolved_by, identity, ratified_personas=ratified_personas
+            conn, approval, org_id, resolved_by, identity,
+            ratified_personas=ratified_personas, work_kind=work_kind,
         )
     if approval["type"] == SEAM_CHANGE_GATE:
         return _approve_seam_change(conn, approval, org_id, resolved_by, identity)

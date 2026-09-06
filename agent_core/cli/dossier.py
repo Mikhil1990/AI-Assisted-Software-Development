@@ -115,6 +115,17 @@ def cmd_open_dossier(args: argparse.Namespace) -> int:
             conn.close()
 
     state = get_state()
+
+    # unit D15 (ADR 0104 §2/§3, spec phase-d/23 `tasks/03`): the dossier's own
+    # human-set kind/write-up (`0047`) — read once here, seeded into
+    # `compute_required_personas` below. `None` on a pre-D15 dossier.
+    _conn = monitoring_db.get_connection()
+    try:
+        _dossier_row = monitoring_db.get_dossier(_conn, org_id, dossier_id)
+    finally:
+        _conn.close()
+    _work_kind = _dossier_row.get("work_kind")
+    _request_text = _dossier_row.get("request_text")
     onboarder = RepoOnboarder()
     clone_dir = Path(tempfile.mkdtemp(prefix="dossier-clone-"))
     home_override = Path(tempfile.mkdtemp(prefix="dossier-home-"))
@@ -168,6 +179,7 @@ def cmd_open_dossier(args: argparse.Namespace) -> int:
             org_id=org_id, dossier_id=dossier_id,
             connection_id=getattr(args, "connection_id", None),
             clone_dir=clone_dir, feature_description=_feature_desc, context=context,
+            work_kind=_work_kind, request_text=_request_text,
         )
 
         run_record = start_run_record(
@@ -350,6 +362,8 @@ def _compute_and_store_required_personas(
     clone_dir: Path,
     feature_description: str,
     context: ContextBus,
+    work_kind: Optional[str] = None,
+    request_text: Optional[str] = None,
 ) -> None:
     """unit D10 (ADR 0100 §1): compute the over-inclusive required-persona set (Product
     Understanding, class-A LLM) and store it on the dossier for the architect to ratify at
@@ -358,7 +372,12 @@ def _compute_and_store_required_personas(
     **Best-effort**, the same fail-open posture as `_derive_dossier_baseline_section`: a
     missing model or a transport error leaves an empty proposed set (the architect still
     adds personas at the gate; re-running level-1 retries the pass) and never blocks
-    opening the dossier. It opens **no** gate itself (spec Review Note 7)."""
+    opening the dossier. It opens **no** gate itself (spec Review Note 7).
+
+    Unit D15 (ADR 0104 §2/§3, spec phase-d/23 `tasks/03`): ``work_kind``/``request_text``
+    are the dossier's own columns (`0047`), read by the caller and passed through
+    unvalidated — this is a seed for the prompt, never a rule (VD3), and a pre-D15 dossier
+    has both as ``None``."""
     from agent_core.ontology import CURRENT_ONTOLOGY_VERSION
     from agent_monitoring.api._helpers import store_dossier_proposed_personas
 
@@ -390,6 +409,8 @@ def _compute_and_store_required_personas(
                 product_profile=product,
                 mirrored_docs=mirrored,
                 repo_profile=repo_profile,
+                work_kind=work_kind,
+                request_text=request_text,
             )
             proposed = result["required_personas"]
             over_inclusive = result["over_inclusive"]

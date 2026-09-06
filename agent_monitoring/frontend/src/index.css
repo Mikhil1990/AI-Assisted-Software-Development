@@ -1352,6 +1352,57 @@ pre.report {
   gap: 5px;
 }
 
+/* ---------- Raise a request (unit D15) ---------- */
+
+.raise-request-modal {
+  width: min(480px, 90vw);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px;
+  background: var(--bg-raised);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-3);
+}
+.raise-request-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.raise-request-header h2 {
+  font-size: 15px;
+  margin: 0;
+}
+.raise-request-textarea {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  resize: vertical;
+}
+.raise-request-row {
+  display: flex;
+  gap: 12px;
+}
+.raise-request-row > div {
+  flex: 1;
+}
+.raise-request-error {
+  color: var(--danger, #e5484d);
+  font-size: 12.5px;
+}
+.raise-request-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+
 /* ---------- Toasts ---------- */
 
 .toast-container {

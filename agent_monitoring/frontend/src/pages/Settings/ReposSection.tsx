@@ -7,7 +7,6 @@ import {
   createRepoConnection,
   deleteRepoConnection,
   fetchRepoConnections,
-  openDossier,
 } from "../../api";
 import ErrorState from "../../components/ErrorState";
 import Loading from "../../components/Loading";
@@ -32,7 +31,6 @@ export function ReposSection() {
   const [provider, setProvider] = useState("github");
   const [busy, setBusy] = useState(false);
   const [createError, setCreateError] = useState<unknown>(null);
-  const [dossierBusy, setDossierBusy] = useState<string | null>(null);
 
   function load() {
     setLoading(true);
@@ -72,19 +70,13 @@ export function ReposSection() {
     }
   }
 
-  // Opens the guided first-run dossier (D5) against the repo as a whole — no PR yet,
-  // so sections 11/10 come back "waiting for a PR" (Before-you-start #7), which the
-  // Dossier page renders as a real partial state.
-  async function handleOpenDossier(repoId: string) {
-    setDossierBusy(repoId);
-    try {
-      const dossier = await openDossier(identity.org_id, repoId);
-      navigate(`/orgs/${identity.org_id}/dossiers/${dossier.id}`);
-    } catch (e) {
-      setError(e);
-    } finally {
-      setDossierBusy(null);
-    }
+  // unit D15 (ADR 0104 §1/§2, spec phase-d/23 `tasks/02`): opening a dossier now needs a
+  // write-up and a kind, which this button has nowhere to collect — it opens the shared
+  // "Raise a request" surface instead, pre-selecting this repo, rather than duplicating
+  // a second small form here. Still opens a dossier against this repo the same way it
+  // always did; no PR yet still lands sections 11/10 in "waiting for a PR" (unchanged).
+  function handleOpenDossier(repoId: string) {
+    window.dispatchEvent(new CustomEvent("agent-platform:raise-request", { detail: { repoId } }));
   }
 
   return (
@@ -116,8 +108,8 @@ export function ReposSection() {
                   <td className="cell-muted">{r.default_branch ?? "—"}</td>
                   <td>
                     <span className="row-controls">
-                      <button className="btn btn-sm" disabled={dossierBusy === r.id} onClick={() => handleOpenDossier(r.id)}>
-                        {dossierBusy === r.id ? "Opening…" : "Open Dossier"}
+                      <button className="btn btn-sm" onClick={() => handleOpenDossier(r.id)}>
+                        Open Dossier
                       </button>
                       <button
                         className="btn btn-sm"

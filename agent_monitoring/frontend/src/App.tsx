@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Outlet, Route, Routes, useParams } from "react
 import { ApiError, fetchMe, loginUrl, switchOrg } from "./api";
 import Nav from "./components/Nav";
 import CommandPalette from "./components/CommandPalette";
+import RaiseRequestModal from "./components/RaiseRequestModal";
 import ErrorState from "./components/ErrorState";
 import Loading from "./components/Loading";
 import { ToastProvider } from "./components/Toast";
@@ -266,6 +267,7 @@ export default function App() {
               </div>
             </main>
             <CommandPalette />
+            <RaiseRequestModal />
           </div>
         </ToastProvider>
       </IdentityContext.Provider>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { NavLink } from "react-router-dom";
-import { Activity, Bot, Building2, Inbox, LogOut, MessagesSquare, Moon, Search, Settings, Sun } from "lucide-react";
+import { Activity, Bot, Building2, FilePlus2, Inbox, LogOut, MessagesSquare, Moon, Search, Settings, Sun } from "lucide-react";
 import { fetchStats, logout, switchOrg } from "../api";
 import { BrandMark } from "./ui";
 import { useIdentity } from "../identity";
@@ -61,6 +61,18 @@ export default function Nav() {
         <Search size={14} />
         <span className="sidebar-label">Search…</span>
         <kbd>⌘K</kbd>
+      </button>
+
+      {/* unit D15 (ADR 0104 §1, spec phase-d/23 `tasks/02` Step 6): the work-request
+          intake, in the shell rather than tucked inside repo settings — the only
+          creation action the shell already exposes outside a page (the search
+          button above), same fire-and-forget event pattern. */}
+      <button
+        className="sidebar-search"
+        onClick={() => window.dispatchEvent(new CustomEvent("agent-platform:raise-request"))}
+      >
+        <FilePlus2 size={14} />
+        <span className="sidebar-label">Raise a request</span>
       </button>
 
       <div className="sidebar-nav">

@@ -5,72 +5,74 @@
 
 ### Entry index — newest first
 
-62 entries, 5649 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+64 entries, 6047 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-06 | [phase-d/21 (unit D12), session B2 (`tasks/03` + `tasks/04`) — the advisory RICE score and the si](#2026-09-06-phase-d21-unit-d12-session-b2-tasks03-tasks04-the-advisory-rice-score-and-the-six-verb-spa-ui-unit-d12-complete) | 5628–5724 |
-| 2026-09-06 | [phase-d/21 (unit D12), session B1 **continued** — `tasks/02` alone (group split at the `01`/`02`](#2026-09-06-phase-d21-unit-d12-session-b1-continued-tasks02-alone-group-split-at-the-0102-boundary-tasks01s-entry-above-covers-01) | 5539–5627 |
-| 2026-09-06 | [phase-d/21 (unit D12), session B1 — `tasks/01` only (group stopped at the `01`/`02` boundary, as](#2026-09-06-phase-d21-unit-d12-session-b1-tasks01-only-group-stopped-at-the-0102-boundary-as-the-specs-start-here-explicitly-allows) | 5442–5538 |
-| 2026-09-06 | [phase-d/22 (unit D13), session B3 (`tasks/05` + `tasks/06`) — the `cloud_change` gate goes live,](#2026-09-06-phase-d22-unit-d13-session-b3-tasks05-tasks06-the-cloudchange-gate-goes-live-and-unit-d13-closes) | 5352–5441 |
-| 2026-09-06 | [phase-d/22 (unit D13), session B2 (`tasks/03` + `tasks/04`) — the QA merge gate goes live and le](#2026-09-06-phase-d22-unit-d13-session-b2-tasks03-tasks04-the-qa-merge-gate-goes-live-and-level-2-becomes-a-command) | 5264–5351 |
-| 2026-09-06 | [phase-d/22 (unit D13), session B1 (`tasks/01` + `tasks/02`) — the ratified-set spine + `agent-cl](#2026-09-06-phase-d22-unit-d13-session-b1-tasks01-tasks02-the-ratified-set-spine-agent-cli-plan-joins-the-boundary-and-the-ado-ingress-produces-a-packet) | 5181–5263 |
-| 2026-09-06 | [phase-d/20 (unit D11), session B2 (`tasks/03` alone) — the plugin path shares the admission boun](#2026-09-06-phase-d20-unit-d11-session-b2-tasks03-alone-the-plugin-path-shares-the-admission-boundary-unit-d11-complete) | 5091–5180 |
-| 2026-09-06 | [phase-d/20 (unit D11), session B1 (`tasks/01` + `tasks/02`) — the one shared fail-closed admissi](#2026-09-06-phase-d20-unit-d11-session-b1-tasks01-tasks02-the-one-shared-fail-closed-admission-check-agent-cli-build-stops-being-bypassable) | 4991–5090 |
-| 2026-09-06 | [phase-d/19 (unit D10), session B4 — `tasks/07` alone — customer upload + the bounded class-C sha](#2026-09-06-phase-d19-unit-d10-session-b4-tasks07-alone-customer-upload-the-bounded-class-c-shape-review-pass-unit-d10-complete) | 4868–4990 |
-| 2026-09-06 | [phase-d/19 (unit D10), session B3 **continued** — `tasks/06` only (group split at `05`/`06`; `ta](#2026-09-06-phase-d19-unit-d10-session-b3-continued-tasks06-only-group-split-at-0506-tasks05-entry-above-covers-05) | 4716–4867 |
-| 2026-09-06 | [phase-d/19 (unit D10), session B3 — `tasks/05` only (group split at the `05`/`06` boundary; `tas](#2026-09-06-phase-d19-unit-d10-session-b3-tasks05-only-group-split-at-the-0506-boundary-tasks06-not-started) | 4588–4715 |
-| 2026-09-06 | [phase-d/19 (unit D10), session B2 (`tasks/03` + `tasks/04`) — the provenance triple + declare-ab](#2026-09-06-phase-d19-unit-d10-session-b2-tasks03-tasks04-the-provenance-triple-declare-absent-route-the-derived-yellow-flag-stored-nowhere-gating-nothing) | 4528–4587 |
-| 2026-09-06 | [phase-d/19 (unit D10), session B1 (`tasks/01` + `tasks/02`) — the `packets` table with `dossier_](#2026-09-06-phase-d19-unit-d10-session-b1-tasks01-tasks02-the-packets-table-with-dossierhandoffs-folded-in-the-six-type-registry-and-the-hosted-routes) | 4461–4527 |
-| 2026-09-06 | [phase-d/18 (unit D9), session B3 (`tasks/05` + `tasks/06`) — precedence + the contradiction nudg](#2026-09-06-phase-d18-unit-d9-session-b3-tasks05-tasks06-precedence-the-contradiction-nudge-invocation-failure-classification-the-growth-note-and-the-guardrail-writer-retarget-unit-d9-complete) | 4403–4460 |
-| 2026-09-06 | [phase-d/18 (unit D9), session B2 (`tasks/03` + `tasks/04`) — the drafting-by-subtraction pass; f](#2026-09-06-phase-d18-unit-d9-session-b2-tasks03-tasks04-the-drafting-by-subtraction-pass-free-customer-editing-the-settings-panel) | 4347–4402 |
-| 2026-09-06 | [phase-d/18 (unit D9), session B1 (`tasks/01` + `tasks/02`) — rename/retarget the connection docu](#2026-09-06-phase-d18-unit-d9-session-b1-tasks01-tasks02-renameretarget-the-connection-document-mirror-the-customers-own-agentsmdclaudemd) | 4292–4346 |
-| 2026-09-06 | [phase-d/17 (unit D8), session B5 (`tasks/08` + `tasks/09`) — the `seam_change` approval + consum](#2026-09-06-phase-d17-unit-d8-session-b5-tasks08-tasks09-the-seamchange-approval-consumer-notification-the-callback-counter-close-time-drift-check-last-session-of-unit-d8) | 4230–4291 |
-| 2026-09-05 | [phase-d/17 (unit D8), session B4 (`tasks/07` alone) — the level-1 decision gate + the version-st](#2026-09-05-phase-d17-unit-d8-session-b4-tasks07-alone-the-level-1-decision-gate-the-version-stamped-per-repo-hand-off) | 4191–4229 |
-| 2026-09-05 | [phase-d/17 (unit D8), session B3 (`tasks/05` + `tasks/06`) — §05 derivable + persona vocabulary;](#2026-09-05-phase-d17-unit-d8-session-b3-tasks05-tasks06-05-derivable-persona-vocabulary-dossier-product-scope-toucheshand-offs) | 4132–4190 |
-| 2026-09-05 | [phase-d/17 (unit D8), session B2 (`tasks/03` + `tasks/04`) — the four roster tables + the ordere](#2026-09-05-phase-d17-unit-d8-session-b2-tasks03-tasks04-the-four-roster-tables-the-ordered-first-import) | 4074–4131 |
-| 2026-09-05 | [phase-d/17 (unit D8), session B1 (`tasks/01` + `tasks/02`) — product-scope lift + ontology v2](#2026-09-05-phase-d17-unit-d8-session-b1-tasks01-tasks02-product-scope-lift-ontology-v2) | 4015–4073 |
-| 2026-09-01 | [phase-d/13 (unit D6), tasks/03 — admin checklist + prerequisite surface, onboarding sequence, in](#2026-09-01-phase-d13-unit-d6-tasks03-admin-checklist-prerequisite-surface-onboarding-sequence-interview-wired-into-cmdonboardrepo-unit-d6-complete) | 3969–4014 |
-| 2026-09-01 | [phase-d/15 (unit D7), tasks/02 — RepoOnboarder discovery wiring + the read API — SPEC COMPLETE](#2026-09-01-phase-d15-unit-d7-tasks02-repoonboarder-discovery-wiring-the-read-api-spec-complete) | 3887–3968 |
-| 2026-09-01 | [phase-d/13 (unit D6), tasks/02 — the LLM interview, auto-detection, write-through, ratification](#2026-09-01-phase-d13-unit-d6-tasks02-the-llm-interview-auto-detection-write-through-ratification) | 3742–3886 |
-| 2026-09-01 | [phase-d/16 (unit D5) `tasks/02` — the vision-section authoring/viewing surface — **UNIT D5 COMPL](#2026-09-01-phase-d16-unit-d5-tasks02-the-vision-section-authoringviewing-surface-unit-d5-complete) | 3609–3741 |
-| 2026-09-01 | [phase-d/13 (unit D6), tasks/01 — the ontology artifact, `product_profile` store, deterministic c](#2026-09-01-phase-d13-unit-d6-tasks01-the-ontology-artifact-productprofile-store-deterministic-completeness) | 3506–3608 |
-| 2026-09-01 | [phase-d/14 (unit D4), tasks/01 — §07 baseline path, sre_ops approver gate, §11 evidence attach —](#2026-09-01-phase-d14-unit-d4-tasks01-07-baseline-path-sreops-approver-gate-11-evidence-attach-spec-complete) | 3393–3505 |
-| 2026-09-01 | [phase-d/16 (unit D5) `tasks/01` — server-side `produced_by` stamping for a cookie-authenticated](#2026-09-01-phase-d16-unit-d5-tasks01-server-side-producedby-stamping-for-a-cookie-authenticated-write) | 3296–3392 |
-| 2026-09-01 | [phase-d/15 (unit D7), Mode A + Mode B tasks/01 — the documentation mirror storage/transport half](#2026-09-01-phase-d15-unit-d7-mode-a-mode-b-tasks01-the-documentation-mirror-storagetransport-half) | 3195–3295 |
-| 2026-08-30 | [phase-d/12 (unit D3), tasks/01 (staleness propagation) — spec complete; the D1+D2→D3 chain is cl](#2026-08-30-phase-d12-unit-d3-tasks01-staleness-propagation-spec-complete-the-d1d2d3-chain-is-closed) | 3111–3194 |
-| 2026-08-30 | [phase-d/11 (unit D2), tasks/01 (correspondence edges) — spec complete](#2026-08-30-phase-d11-unit-d2-tasks01-correspondence-edges-spec-complete) | 3024–3110 |
-| 2026-08-30 | [phase-d/09 (unit P5), tasks/03 (dossier-bound session trigger + two-stage digest) — spec complet](#2026-08-30-phase-d09-unit-p5-tasks03-dossier-bound-session-trigger-two-stage-digest-spec-complete) | 2905–3023 |
-| 2026-08-29 | [phase-d/10 (unit D1), tasks/02 (11/10 derivation, section_ratification gate + guard, read API, S](#2026-08-29-phase-d10-unit-d1-tasks02-1110-derivation-sectionratification-gate-guard-read-api-spa-d1-complete) | 2804–2904 |
-| 2026-08-29 | [phase-d/10 (unit D1), tasks/01 step 6a (onboarding derives 01/03/12)](#2026-08-29-phase-d10-unit-d1-tasks01-step-6a-onboarding-derives-010312) | 2724–2803 |
-| 2026-08-29 | [phase-d/10 (unit D1), tasks/03 (the BaselineDeriver + the input-gate)](#2026-08-29-phase-d10-unit-d1-tasks03-the-baselinederiver-the-input-gate) | 2643–2723 |
-| 2026-08-29 | [phase-d/10 (unit D1), tasks/01 steps 1–5 (schema, hash helper, store, ingest, CLI)](#2026-08-29-phase-d10-unit-d1-tasks01-steps-1-5-schema-hash-helper-store-ingest-cli) | 2556–2642 |
-| 2026-08-26 | [phase-d/05's four live-browser criteria — verified with bootstrapped Playwright ()](#phase-d05s-four-live-browser-criteria-verified-with-bootstrapped-playwright-2026-08-26) | 2478–2555 |
-| 2026-08-26 | [`agent-cli serve` init_db race fixed — code-lane session, not a spec task ()](#agent-cli-serve-initdb-race-fixed-code-lane-session-not-a-spec-task-2026-08-26) | 2422–2477 |
-| 2026-08-24 | [phase-d/05, tasks/02 session 2b (row controls, persisted view state, command palette)](#2026-08-24-phase-d05-tasks02-session-2b-row-controls-persisted-view-state-command-palette) | 2326–2421 |
-| 2026-08-24 | [Phase D spec 05 — `tasks/02` Session 2a implemented ()](#phase-d-spec-05-tasks02-session-2a-implemented-2026-08-24) | 2218–2325 |
-| 2026-08-24 | [Phase D spec 05 — `tasks/02` written ()](#phase-d-spec-05-tasks02-written-2026-08-24) | 2187–2217 |
-| 2026-08-24 | [Phase D spec 05 decisions closed and task 01 implemented ()](#phase-d-spec-05-decisions-closed-and-task-01-implemented-2026-08-24) | 2097–2186 |
-| 2026-08-24 | [phase-d/09, task 02 (digest retrieval, session UI, review flow)](#2026-08-24-phase-d09-task-02-digest-retrieval-session-ui-review-flow) | 2004–2096 |
-| 2026-08-24 | [phase-d/09, task 01 (session entity, digest writer, bridge indexing)](#2026-08-24-phase-d09-task-01-session-entity-digest-writer-bridge-indexing) | 1938–2003 |
-| 2026-08-24 | [phase-d/08 Mode B, `tasks/02` (digest scheduler, rejection write-back, preferences UI)](#2026-08-24-phase-d08-mode-b-tasks02-digest-scheduler-rejection-write-back-preferences-ui) | 1851–1937 |
-| 2026-08-24 | [phase-d/08 Mode A (decisions D1–D6 closed) then Mode B tasks/01 (schema, recipients, email)](#2026-08-24-phase-d08-mode-a-decisions-d1-d6-closed-then-mode-b-tasks01-schema-recipients-email) | 1769–1850 |
-| 2026-08-24 | [phase-d/07, `tasks/03` written then implemented (steps 6, 7, 8) — spec closes](#2026-08-24-phase-d07-tasks03-written-then-implemented-steps-6-7-8-spec-closes) | 1692–1768 |
-| 2026-08-24 | [phase-d/07, `tasks/02` written then implemented (steps 4, 5, 9)](#2026-08-24-phase-d07-tasks02-written-then-implemented-steps-4-5-9) | 1622–1691 |
-| 2026-08-24 | [phase-d/07, Mode A (decisions closed) then task 01 (steps 1–3)](#2026-08-24-phase-d07-mode-a-decisions-closed-then-task-01-steps-1-3) | 1560–1621 |
-| 2026-08-24 | [tasks/02 Steps 7–10 (Dossier UI, webhook re-index, staleness, handoffs) — spec complete](#2026-08-24-tasks02-steps-7-10-dossier-ui-webhook-re-index-staleness-handoffs-spec-complete) | 1455–1559 |
-| 2026-08-24 | [tasks/02 Steps 1–6 (Feature Dossier backend: schema, sequencing job, persona gates)](#2026-08-24-tasks02-steps-1-6-feature-dossier-backend-schema-sequencing-job-persona-gates) | 1348–1454 |
-| 2026-08-24 | [Phase D spec 06 — task 01 Steps 2–6, task complete ()](#phase-d-spec-06-task-01-steps-2-6-task-complete-2026-08-24) | 1211–1347 |
-| 2026-08-23 | [Phase D spec 06 — task 01, Step 1 only ()](#phase-d-spec-06-task-01-step-1-only-2026-08-23) | 1139–1210 |
-| 2026-08-23 | [phase-d/04 task 02: entity model, four-location nav, org-scoped routes & shared states — Steps 1](#2026-08-23-phase-d04-task-02-entity-model-four-location-nav-org-scoped-routes-shared-states-steps-1-6-done-verified-spec-04-complete) | 1048–1138 |
-| 2026-08-23 | [phase-d/04 task 01: org-switch route & server-page retirement — Steps 1–5 done, verified](#2026-08-23-phase-d04-task-01-org-switch-route-server-page-retirement-steps-1-5-done-verified) | 985–1047 |
-| 2026-08-23 | [phase-d/04 Mode A: decisions closed, task files written](#2026-08-23-phase-d04-mode-a-decisions-closed-task-files-written) | 967–984 |
-| 2026-08-23 | [phase-d/03, task 01 (run initiator, per-agent stamps, approval resolver, actor filter) — spec co](#2026-08-23-phase-d03-task-01-run-initiator-per-agent-stamps-approval-resolver-actor-filter-spec-complete) | 808–966 |
-| 2026-08-23 | [phase-d/02, task 01 (registry, org_agent_settings, routes, enforcement, Agents screen) — spec co](#2026-08-23-phase-d02-task-01-registry-orgagentsettings-routes-enforcement-agents-screen-spec-complete) | 694–807 |
-| 2026-08-23 | [phase-d/01, task 03 (sign-in, org, repo & token screens) — spec complete](#2026-08-23-phase-d01-task-03-sign-in-org-repo-token-screens-spec-complete) | 532–693 |
-| 2026-08-23 | [phase-d/01, task 02 (auth mode, OIDC, tokens, scoped routes)](#2026-08-23-phase-d01-task-02-auth-mode-oidc-tokens-scoped-routes) | 328–531 |
-| 2026-08-23 | [phase-d/01, task 01, steps 4–6 (identity tables, backfill, org_id scoping)](#2026-08-23-phase-d01-task-01-steps-4-6-identity-tables-backfill-orgid-scoping) | 188–327 |
-| 2026-08-23 | [phase-d/01, task 01, steps 1–3 (Alembic adoption)](#2026-08-23-phase-d01-task-01-steps-1-3-alembic-adoption) | 83–187 |
+| 2026-09-07 | [D15 session B2: the kind seeds the computation, level-1 widens (`tasks/03`) — **UNIT D15 COMPLET](#2026-09-07-d15-session-b2-the-kind-seeds-the-computation-level-1-widens-tasks03-unit-d15-complete) | 5910–6124 |
+| 2026-09-07 | [D15 session B1: one persona roster + the work request and its kind (`tasks/01` + `tasks/02`)](#2026-09-07-d15-session-b1-one-persona-roster-the-work-request-and-its-kind-tasks01-tasks02) | 5728–5909 |
+| 2026-09-06 | [phase-d/21 (unit D12), session B2 (`tasks/03` + `tasks/04`) — the advisory RICE score and the si](#2026-09-06-phase-d21-unit-d12-session-b2-tasks03-tasks04-the-advisory-rice-score-and-the-six-verb-spa-ui-unit-d12-complete) | 5630–5727 |
+| 2026-09-06 | [phase-d/21 (unit D12), session B1 **continued** — `tasks/02` alone (group split at the `01`/`02`](#2026-09-06-phase-d21-unit-d12-session-b1-continued-tasks02-alone-group-split-at-the-0102-boundary-tasks01s-entry-above-covers-01) | 5541–5629 |
+| 2026-09-06 | [phase-d/21 (unit D12), session B1 — `tasks/01` only (group stopped at the `01`/`02` boundary, as](#2026-09-06-phase-d21-unit-d12-session-b1-tasks01-only-group-stopped-at-the-0102-boundary-as-the-specs-start-here-explicitly-allows) | 5444–5540 |
+| 2026-09-06 | [phase-d/22 (unit D13), session B3 (`tasks/05` + `tasks/06`) — the `cloud_change` gate goes live,](#2026-09-06-phase-d22-unit-d13-session-b3-tasks05-tasks06-the-cloudchange-gate-goes-live-and-unit-d13-closes) | 5354–5443 |
+| 2026-09-06 | [phase-d/22 (unit D13), session B2 (`tasks/03` + `tasks/04`) — the QA merge gate goes live and le](#2026-09-06-phase-d22-unit-d13-session-b2-tasks03-tasks04-the-qa-merge-gate-goes-live-and-level-2-becomes-a-command) | 5266–5353 |
+| 2026-09-06 | [phase-d/22 (unit D13), session B1 (`tasks/01` + `tasks/02`) — the ratified-set spine + `agent-cl](#2026-09-06-phase-d22-unit-d13-session-b1-tasks01-tasks02-the-ratified-set-spine-agent-cli-plan-joins-the-boundary-and-the-ado-ingress-produces-a-packet) | 5183–5265 |
+| 2026-09-06 | [phase-d/20 (unit D11), session B2 (`tasks/03` alone) — the plugin path shares the admission boun](#2026-09-06-phase-d20-unit-d11-session-b2-tasks03-alone-the-plugin-path-shares-the-admission-boundary-unit-d11-complete) | 5093–5182 |
+| 2026-09-06 | [phase-d/20 (unit D11), session B1 (`tasks/01` + `tasks/02`) — the one shared fail-closed admissi](#2026-09-06-phase-d20-unit-d11-session-b1-tasks01-tasks02-the-one-shared-fail-closed-admission-check-agent-cli-build-stops-being-bypassable) | 4993–5092 |
+| 2026-09-06 | [phase-d/19 (unit D10), session B4 — `tasks/07` alone — customer upload + the bounded class-C sha](#2026-09-06-phase-d19-unit-d10-session-b4-tasks07-alone-customer-upload-the-bounded-class-c-shape-review-pass-unit-d10-complete) | 4870–4992 |
+| 2026-09-06 | [phase-d/19 (unit D10), session B3 **continued** — `tasks/06` only (group split at `05`/`06`; `ta](#2026-09-06-phase-d19-unit-d10-session-b3-continued-tasks06-only-group-split-at-0506-tasks05-entry-above-covers-05) | 4718–4869 |
+| 2026-09-06 | [phase-d/19 (unit D10), session B3 — `tasks/05` only (group split at the `05`/`06` boundary; `tas](#2026-09-06-phase-d19-unit-d10-session-b3-tasks05-only-group-split-at-the-0506-boundary-tasks06-not-started) | 4590–4717 |
+| 2026-09-06 | [phase-d/19 (unit D10), session B2 (`tasks/03` + `tasks/04`) — the provenance triple + declare-ab](#2026-09-06-phase-d19-unit-d10-session-b2-tasks03-tasks04-the-provenance-triple-declare-absent-route-the-derived-yellow-flag-stored-nowhere-gating-nothing) | 4530–4589 |
+| 2026-09-06 | [phase-d/19 (unit D10), session B1 (`tasks/01` + `tasks/02`) — the `packets` table with `dossier_](#2026-09-06-phase-d19-unit-d10-session-b1-tasks01-tasks02-the-packets-table-with-dossierhandoffs-folded-in-the-six-type-registry-and-the-hosted-routes) | 4463–4529 |
+| 2026-09-06 | [phase-d/18 (unit D9), session B3 (`tasks/05` + `tasks/06`) — precedence + the contradiction nudg](#2026-09-06-phase-d18-unit-d9-session-b3-tasks05-tasks06-precedence-the-contradiction-nudge-invocation-failure-classification-the-growth-note-and-the-guardrail-writer-retarget-unit-d9-complete) | 4405–4462 |
+| 2026-09-06 | [phase-d/18 (unit D9), session B2 (`tasks/03` + `tasks/04`) — the drafting-by-subtraction pass; f](#2026-09-06-phase-d18-unit-d9-session-b2-tasks03-tasks04-the-drafting-by-subtraction-pass-free-customer-editing-the-settings-panel) | 4349–4404 |
+| 2026-09-06 | [phase-d/18 (unit D9), session B1 (`tasks/01` + `tasks/02`) — rename/retarget the connection docu](#2026-09-06-phase-d18-unit-d9-session-b1-tasks01-tasks02-renameretarget-the-connection-document-mirror-the-customers-own-agentsmdclaudemd) | 4294–4348 |
+| 2026-09-06 | [phase-d/17 (unit D8), session B5 (`tasks/08` + `tasks/09`) — the `seam_change` approval + consum](#2026-09-06-phase-d17-unit-d8-session-b5-tasks08-tasks09-the-seamchange-approval-consumer-notification-the-callback-counter-close-time-drift-check-last-session-of-unit-d8) | 4232–4293 |
+| 2026-09-05 | [phase-d/17 (unit D8), session B4 (`tasks/07` alone) — the level-1 decision gate + the version-st](#2026-09-05-phase-d17-unit-d8-session-b4-tasks07-alone-the-level-1-decision-gate-the-version-stamped-per-repo-hand-off) | 4193–4231 |
+| 2026-09-05 | [phase-d/17 (unit D8), session B3 (`tasks/05` + `tasks/06`) — §05 derivable + persona vocabulary;](#2026-09-05-phase-d17-unit-d8-session-b3-tasks05-tasks06-05-derivable-persona-vocabulary-dossier-product-scope-toucheshand-offs) | 4134–4192 |
+| 2026-09-05 | [phase-d/17 (unit D8), session B2 (`tasks/03` + `tasks/04`) — the four roster tables + the ordere](#2026-09-05-phase-d17-unit-d8-session-b2-tasks03-tasks04-the-four-roster-tables-the-ordered-first-import) | 4076–4133 |
+| 2026-09-05 | [phase-d/17 (unit D8), session B1 (`tasks/01` + `tasks/02`) — product-scope lift + ontology v2](#2026-09-05-phase-d17-unit-d8-session-b1-tasks01-tasks02-product-scope-lift-ontology-v2) | 4017–4075 |
+| 2026-09-01 | [phase-d/13 (unit D6), tasks/03 — admin checklist + prerequisite surface, onboarding sequence, in](#2026-09-01-phase-d13-unit-d6-tasks03-admin-checklist-prerequisite-surface-onboarding-sequence-interview-wired-into-cmdonboardrepo-unit-d6-complete) | 3971–4016 |
+| 2026-09-01 | [phase-d/15 (unit D7), tasks/02 — RepoOnboarder discovery wiring + the read API — SPEC COMPLETE](#2026-09-01-phase-d15-unit-d7-tasks02-repoonboarder-discovery-wiring-the-read-api-spec-complete) | 3889–3970 |
+| 2026-09-01 | [phase-d/13 (unit D6), tasks/02 — the LLM interview, auto-detection, write-through, ratification](#2026-09-01-phase-d13-unit-d6-tasks02-the-llm-interview-auto-detection-write-through-ratification) | 3744–3888 |
+| 2026-09-01 | [phase-d/16 (unit D5) `tasks/02` — the vision-section authoring/viewing surface — **UNIT D5 COMPL](#2026-09-01-phase-d16-unit-d5-tasks02-the-vision-section-authoringviewing-surface-unit-d5-complete) | 3611–3743 |
+| 2026-09-01 | [phase-d/13 (unit D6), tasks/01 — the ontology artifact, `product_profile` store, deterministic c](#2026-09-01-phase-d13-unit-d6-tasks01-the-ontology-artifact-productprofile-store-deterministic-completeness) | 3508–3610 |
+| 2026-09-01 | [phase-d/14 (unit D4), tasks/01 — §07 baseline path, sre_ops approver gate, §11 evidence attach —](#2026-09-01-phase-d14-unit-d4-tasks01-07-baseline-path-sreops-approver-gate-11-evidence-attach-spec-complete) | 3395–3507 |
+| 2026-09-01 | [phase-d/16 (unit D5) `tasks/01` — server-side `produced_by` stamping for a cookie-authenticated](#2026-09-01-phase-d16-unit-d5-tasks01-server-side-producedby-stamping-for-a-cookie-authenticated-write) | 3298–3394 |
+| 2026-09-01 | [phase-d/15 (unit D7), Mode A + Mode B tasks/01 — the documentation mirror storage/transport half](#2026-09-01-phase-d15-unit-d7-mode-a-mode-b-tasks01-the-documentation-mirror-storagetransport-half) | 3197–3297 |
+| 2026-08-30 | [phase-d/12 (unit D3), tasks/01 (staleness propagation) — spec complete; the D1+D2→D3 chain is cl](#2026-08-30-phase-d12-unit-d3-tasks01-staleness-propagation-spec-complete-the-d1d2d3-chain-is-closed) | 3113–3196 |
+| 2026-08-30 | [phase-d/11 (unit D2), tasks/01 (correspondence edges) — spec complete](#2026-08-30-phase-d11-unit-d2-tasks01-correspondence-edges-spec-complete) | 3026–3112 |
+| 2026-08-30 | [phase-d/09 (unit P5), tasks/03 (dossier-bound session trigger + two-stage digest) — spec complet](#2026-08-30-phase-d09-unit-p5-tasks03-dossier-bound-session-trigger-two-stage-digest-spec-complete) | 2907–3025 |
+| 2026-08-29 | [phase-d/10 (unit D1), tasks/02 (11/10 derivation, section_ratification gate + guard, read API, S](#2026-08-29-phase-d10-unit-d1-tasks02-1110-derivation-sectionratification-gate-guard-read-api-spa-d1-complete) | 2806–2906 |
+| 2026-08-29 | [phase-d/10 (unit D1), tasks/01 step 6a (onboarding derives 01/03/12)](#2026-08-29-phase-d10-unit-d1-tasks01-step-6a-onboarding-derives-010312) | 2726–2805 |
+| 2026-08-29 | [phase-d/10 (unit D1), tasks/03 (the BaselineDeriver + the input-gate)](#2026-08-29-phase-d10-unit-d1-tasks03-the-baselinederiver-the-input-gate) | 2645–2725 |
+| 2026-08-29 | [phase-d/10 (unit D1), tasks/01 steps 1–5 (schema, hash helper, store, ingest, CLI)](#2026-08-29-phase-d10-unit-d1-tasks01-steps-1-5-schema-hash-helper-store-ingest-cli) | 2558–2644 |
+| 2026-08-26 | [phase-d/05's four live-browser criteria — verified with bootstrapped Playwright ()](#phase-d05s-four-live-browser-criteria-verified-with-bootstrapped-playwright-2026-08-26) | 2480–2557 |
+| 2026-08-26 | [`agent-cli serve` init_db race fixed — code-lane session, not a spec task ()](#agent-cli-serve-initdb-race-fixed-code-lane-session-not-a-spec-task-2026-08-26) | 2424–2479 |
+| 2026-08-24 | [phase-d/05, tasks/02 session 2b (row controls, persisted view state, command palette)](#2026-08-24-phase-d05-tasks02-session-2b-row-controls-persisted-view-state-command-palette) | 2328–2423 |
+| 2026-08-24 | [Phase D spec 05 — `tasks/02` Session 2a implemented ()](#phase-d-spec-05-tasks02-session-2a-implemented-2026-08-24) | 2220–2327 |
+| 2026-08-24 | [Phase D spec 05 — `tasks/02` written ()](#phase-d-spec-05-tasks02-written-2026-08-24) | 2189–2219 |
+| 2026-08-24 | [Phase D spec 05 decisions closed and task 01 implemented ()](#phase-d-spec-05-decisions-closed-and-task-01-implemented-2026-08-24) | 2099–2188 |
+| 2026-08-24 | [phase-d/09, task 02 (digest retrieval, session UI, review flow)](#2026-08-24-phase-d09-task-02-digest-retrieval-session-ui-review-flow) | 2006–2098 |
+| 2026-08-24 | [phase-d/09, task 01 (session entity, digest writer, bridge indexing)](#2026-08-24-phase-d09-task-01-session-entity-digest-writer-bridge-indexing) | 1940–2005 |
+| 2026-08-24 | [phase-d/08 Mode B, `tasks/02` (digest scheduler, rejection write-back, preferences UI)](#2026-08-24-phase-d08-mode-b-tasks02-digest-scheduler-rejection-write-back-preferences-ui) | 1853–1939 |
+| 2026-08-24 | [phase-d/08 Mode A (decisions D1–D6 closed) then Mode B tasks/01 (schema, recipients, email)](#2026-08-24-phase-d08-mode-a-decisions-d1-d6-closed-then-mode-b-tasks01-schema-recipients-email) | 1771–1852 |
+| 2026-08-24 | [phase-d/07, `tasks/03` written then implemented (steps 6, 7, 8) — spec closes](#2026-08-24-phase-d07-tasks03-written-then-implemented-steps-6-7-8-spec-closes) | 1694–1770 |
+| 2026-08-24 | [phase-d/07, `tasks/02` written then implemented (steps 4, 5, 9)](#2026-08-24-phase-d07-tasks02-written-then-implemented-steps-4-5-9) | 1624–1693 |
+| 2026-08-24 | [phase-d/07, Mode A (decisions closed) then task 01 (steps 1–3)](#2026-08-24-phase-d07-mode-a-decisions-closed-then-task-01-steps-1-3) | 1562–1623 |
+| 2026-08-24 | [tasks/02 Steps 7–10 (Dossier UI, webhook re-index, staleness, handoffs) — spec complete](#2026-08-24-tasks02-steps-7-10-dossier-ui-webhook-re-index-staleness-handoffs-spec-complete) | 1457–1561 |
+| 2026-08-24 | [tasks/02 Steps 1–6 (Feature Dossier backend: schema, sequencing job, persona gates)](#2026-08-24-tasks02-steps-1-6-feature-dossier-backend-schema-sequencing-job-persona-gates) | 1350–1456 |
+| 2026-08-24 | [Phase D spec 06 — task 01 Steps 2–6, task complete ()](#phase-d-spec-06-task-01-steps-2-6-task-complete-2026-08-24) | 1213–1349 |
+| 2026-08-23 | [Phase D spec 06 — task 01, Step 1 only ()](#phase-d-spec-06-task-01-step-1-only-2026-08-23) | 1141–1212 |
+| 2026-08-23 | [phase-d/04 task 02: entity model, four-location nav, org-scoped routes & shared states — Steps 1](#2026-08-23-phase-d04-task-02-entity-model-four-location-nav-org-scoped-routes-shared-states-steps-1-6-done-verified-spec-04-complete) | 1050–1140 |
+| 2026-08-23 | [phase-d/04 task 01: org-switch route & server-page retirement — Steps 1–5 done, verified](#2026-08-23-phase-d04-task-01-org-switch-route-server-page-retirement-steps-1-5-done-verified) | 987–1049 |
+| 2026-08-23 | [phase-d/04 Mode A: decisions closed, task files written](#2026-08-23-phase-d04-mode-a-decisions-closed-task-files-written) | 969–986 |
+| 2026-08-23 | [phase-d/03, task 01 (run initiator, per-agent stamps, approval resolver, actor filter) — spec co](#2026-08-23-phase-d03-task-01-run-initiator-per-agent-stamps-approval-resolver-actor-filter-spec-complete) | 810–968 |
+| 2026-08-23 | [phase-d/02, task 01 (registry, org_agent_settings, routes, enforcement, Agents screen) — spec co](#2026-08-23-phase-d02-task-01-registry-orgagentsettings-routes-enforcement-agents-screen-spec-complete) | 696–809 |
+| 2026-08-23 | [phase-d/01, task 03 (sign-in, org, repo & token screens) — spec complete](#2026-08-23-phase-d01-task-03-sign-in-org-repo-token-screens-spec-complete) | 534–695 |
+| 2026-08-23 | [phase-d/01, task 02 (auth mode, OIDC, tokens, scoped routes)](#2026-08-23-phase-d01-task-02-auth-mode-oidc-tokens-scoped-routes) | 330–533 |
+| 2026-08-23 | [phase-d/01, task 01, steps 4–6 (identity tables, backfill, org_id scoping)](#2026-08-23-phase-d01-task-01-steps-4-6-identity-tables-backfill-orgid-scoping) | 190–329 |
+| 2026-08-23 | [phase-d/01, task 01, steps 1–3 (Alembic adoption)](#2026-08-23-phase-d01-task-01-steps-1-3-alembic-adoption) | 85–189 |
 
 <!-- END GENERATED: log-index -->
 
@@ -5722,3 +5724,401 @@ All nine of `tasks/03`'s criteria verified before `tasks/04` began, per the task
 ### Unit D12 — complete
 
 All four task files (`01`–`04`) built and verified across sessions B1 and B2. Kill/hold/recycle/approve-with-conditions are a `decision` column, recycle regenerates for the three independently-callable producers and refuses the other two by name, and the `feature_scope` gate now carries an advisory RICE score that never blocks, is human-editable, versioned, and kept a distinct object from `BlastRadiusScore`. Spec-plan Status line flipped to `built` (this session). Next unit picked from [unit-catalog.md](../roadmap/unit-catalog.md) — nothing in this unit's own scope points to a specific follow-on.
+
+## 2026-09-07 — D15 session B1: one persona roster + the work request and its kind (`tasks/01` + `tasks/02`)
+
+**Spec:** [phase-d/23](../constitution/specs/phase-d/23-the-work-request-and-its-kind/spec-plan.md) —
+unit **D15**, stream `agent-context`, governed by
+[ADR 0104](../decisions/0104-work-is-a-human-written-request-with-a-kind-label-and-the-level-1-gate-is-its-single-intake-decision.md).
+Session group **B1** = `tasks/01` + `tasks/02`, in dependency order, per the spec's grouping.
+`tasks/03` (the kind seeds `compute_required_personas`, level-1 widens) is **not** in this session —
+it is group B2, deliberately separate (own prompt change, own approval-eligibility rule).
+
+**Test baseline recorded before the first edit:** `uv sync --extra dev --extra monitoring && uv run
+pytest` → **653 passed, 12 skipped** — matches the D13 close-out this spec expected. Unchanged after
+both tasks (see each task's own count below).
+
+### `tasks/01` — one persona roster
+
+**Steps 1–7, all done and verified.**
+
+- **Step 1:** `docs/product/personas.md` rewritten as one authored table (key, display name,
+  `scope ∈ dossier｜org`, Owns, Does-not-normally-own, status) — nine rows: the seven existing
+  `DOSSIER_PERSONAS`, the one `ALLOWED_ORG_PERSONAS` (`sre_ops`), and the new `security_compliance`.
+  `developer`/`platform_admin` moved to a clearly separated "documented but not a ratifiable persona"
+  block with one sentence each on where they are real, per VD2 — neither joins the roster.
+- **Step 2:** new leaf module `agent_monitoring/personas.py` — `PERSONAS: Dict[str, PersonaSpec]`
+  (frozen dataclass, `scope` field), `get_persona_spec` raising `ValueError` naming the legal keys,
+  matching `packet_types.get_packet_type_spec`'s shape. Docstring names this task and
+  `docs/product/personas.md` as the authored source, per VD12.
+- **Step 3:** `agent_monitoring/api/_helpers.py::DOSSIER_PERSONAS` / `ALLOWED_ORG_PERSONAS` are now
+  `tuple(key for key, spec in personas.PERSONAS.items() if spec.scope == "...")` — derivations, not
+  literals. Both names kept (referenced across `_helpers.py`/`_app.py`/tests).
+- **Step 4:** `agent_core/agents/product_understanding.py::REQUIRED_PERSONA_VOCABULARY` is now
+  `frozenset(_PERSONAS)` from `from agent_monitoring.personas import PERSONAS as _PERSONAS` — same
+  import shape `packet_admission.py`/`plan_build.py` already use for `agent_monitoring.packet_types`.
+  Added a dedicated row for `agent_core/agents/product_understanding.py` to
+  `map/02-module-graph.md`'s edge table narrowing the generic `agent_core/agents/*.py` rule (which
+  forbids `agent_monitoring/*`) the same way `agents/product_import.py` and `agents/session_digest.py`
+  already carry their own narrow exceptions — legal here specifically because
+  `agent_monitoring/personas.py` is a leaf importing nothing from `agent_monitoring/api/`.
+- **Step 5:** `security_compliance` added with `scope="dossier"`. Verified it opens nothing: not in
+  `RATIFIED_PERSONA_APPROVAL_GATE`, `RATIFIED_PERSONA_SECTION_FLIP`, `CONDITIONAL_SECTION_PERSONA`, or
+  `SECTION_ACCOUNTABLE_PERSONA` (touching the last would be a `spec-ontology.md` decision, out of
+  scope here).
+- **Step 6:** `persona_packet_type_map()`'s docstring corrected — it used to claim "a renamed persona
+  needs no edit to a second list," true of packet types only; now true of personas too, and says so.
+- **Step 7:** `map/02-module-graph.md` gained the `agent_monitoring/personas.py` row (leaf, sibling of
+  `packet_types.py`) and the `product_understanding.py` row above; `docs/product/personas.md`
+  rewritten (Step 1).
+
+**Evaluation criteria — all verified with real command output:**
+
+1. `grep -rn "business_stakeholder"/"ux_designer"/"sre_ops" --include=*.py agent_core/ agent_monitoring/ | grep -v tests` — the only *definition* hits are in `agent_monitoring/personas.py`; every other hit is a usage (dict key, comparison, comment, docstring). No second membership list found.
+2. `python -c "import agent_monitoring.personas as p; print(p.__file__, len(p.PERSONAS))"` → the new module's path, **9**. `python -c "import agent_core.agents.product_understanding; import sys; print('agent_monitoring.api' not in sys.modules)"` → `True`.
+3. `python -c "from agent_monitoring.api import _helpers as h; print(h.DOSSIER_PERSONAS, h.ALLOWED_ORG_PERSONAS)"` → `('business_stakeholder', 'product_manager', 'domain_expert', 'tech_lead', 'qa_test_owner', 'architect', 'ux_designer', 'security_compliance')` (8) and `('sre_ops',)`. `python -c "from agent_core.agents.product_understanding import REQUIRED_PERSONA_VOCABULARY as v; print(sorted(v), len(v))"` → 9 keys. No `frozenset({` literal remains in `product_understanding.py`.
+4. `python -c "from agent_monitoring.api._helpers import RATIFIED_PERSONA_APPROVAL_GATE as g, DOSSIER_GATE_TYPES as t; print(sorted(g), t)"` → unchanged, four entries / four gate types; `security_compliance` in neither.
+5. `python -c "from agent_monitoring.packet_types import verify_packet_wiring as v; print(v())"` → all six type names, no exception.
+6. One-liner reading the nine `PERSONAS` keys and grepping each for a matching `` `key` `` in `docs/product/personas.md` → **9 matches, 0 misses** (all nine keys appear literally in the roster/documented-but-not-ratifiable sections).
+7. `grep -rn "agent_monitoring.api" --include=*.py agent_core/` — unchanged before/after this task (this task touched neither `dossier.py` nor `jobs.py`); the pre-existing functional imports (`dossier.py:363` `store_dossier_proposed_personas`, `dossier.py:571`, `jobs.py:107`, `jobs.py:301`) all predate D15 and were not added to. `grep -n "agent_monitoring.api\|from agent_monitoring import" agent_monitoring/personas.py` → no match (docstring mentions only) — the new module is a leaf.
+8. `uv run pytest` → **653 passed, 12 skipped** — unchanged. No new tests (K7); no existing assertion broke.
+
+### `tasks/02` — the work request and its kind
+
+**`tasks/01`'s criteria verified in full before this task started, per the group's own rule.**
+
+**Steps 1–7, all done and verified.**
+
+- **Step 1:** migration `0047_dossier_work_request` — `work_kind` / `request_text` / `requested_by`,
+  all `TEXT`, all nullable, plain `ADD COLUMN` (same shape as `0045_approval_decision`). No backfill.
+- **Step 2:** `WORK_KINDS` in `agent_monitoring/api/_helpers.py` — the nine-value tuple
+  (`feature · enhancement · bug · incident · security · tech_debt · hotfix · compliance · other`).
+  Validated in the route (`api_open_dossier`), the same convention `PRODUCT_BLOCK_KINDS` already uses
+  in `_app.py` — not a Pydantic `field_validator` (no such pattern exists elsewhere in this codebase).
+  No dict maps a kind to a persona/gate/stage anywhere (Review Note 1).
+- **Step 3:** `db.create_dossier` (`db_sqlite.py` + `db_postgres.py`, mirrored per ADR 0007) gains
+  `work_kind`/`request_text`/`requested_by` as keyword-only params defaulting to `None` — every
+  existing positional caller (tests, `api_open_dossier`'s own prior call) keeps working unchanged.
+  `get_dossier` uses `SELECT *`, so the three fields flow through `GET /api/dossiers/{id}` for free
+  (`**dossier` spread in `api_get_dossier`).
+- **Step 4:** `DossierOpenRequest` gains required `request_text: str` and `work_kind: str`; `pr_url`
+  was **already** `Optional[str] = None` before this task (VD11's "becomes optional" was already true
+  in the Pydantic model — the route's 404/`_require_org_membership` path is what actually changes).
+  `requested_by` comes from `identity.email or identity.user_id` in the route, never the body.
+  Added `status_code=201` to the route decorator (it had none — defaulted to 200) to match the
+  criteria's documented `201` and the sibling `level_1`/`seam_change` routes' convention.
+- **Step 5:** confirmed by reading `cmd_open_dossier` (`agent_core/cli/dossier.py`) — its existing
+  `if not modified_files:` branch (reached whenever `pr_url` is absent, since no diff is fetched) sets
+  sections `11`/`10` to `waiting_for_pr` and returns `0`. Not rewritten.
+- **Step 6:** new global "Raise a request" surface — a sidebar button in `Nav.tsx` (next to Search,
+  same fire-and-forget `window` event pattern `CommandPalette` already established) opening
+  `RaiseRequestModal.tsx` (new): textarea + kind dropdown + optional PR URL + a repo selector shown
+  only when more than one repo is connected (defaults to the first). Mounted in `App.tsx` alongside
+  `CommandPalette`. The Settings `ReposSection.tsx` "Open Dossier" button is **kept working** — it now
+  dispatches the same `agent-platform:raise-request` event pre-selecting that repo, rather than
+  duplicating a second small form (the old immediate-fire behavior could not survive the two new
+  required fields).
+- **Step 7:** `map/04-data-contracts.md`'s `dossiers` table row and `map/05-surface-map.md`'s
+  `POST /api/orgs/{org_id}/repos/{repo_id}/dossiers` row both reconciled with the new required
+  fields, the `WORK_KINDS` validation, and the unchanged `waiting_for_pr` path.
+
+**Evaluation criteria — all verified with real command output, against a scratch SQLite file:**
+
+1. `alembic upgrade head` / `downgrade -1` / `upgrade head` via `alembic.command` against a fresh
+   scratch DB (matching `db_sqlite._alembic_config`'s own construction) — all three exit 0, migration
+   chain resolves `0046_feature_scores → 0047_dossier_work_request` cleanly both directions.
+2. `PRAGMA table_info(dossiers)` on the post-upgrade scratch DB → `work_kind`/`request_text`/
+   `requested_by` all present, all `notnull=0`.
+3. A dossier row created at the pre-D15 head (`0046`) via `db.create_dossier(conn, "legacy-dossier",
+   "local", profile["id"], None)` (old 5-positional-arg call), then upgraded to `0047` and read via
+   `GET /api/dossiers/legacy-dossier` → `200`, `{"work_kind": null, "request_text": null,
+   "requested_by": null}`.
+4. Three real `TestClient` calls against `POST /api/orgs/local/repos/repo-1/dossiers`: `{request_text,
+   work_kind: "bug"}` with no `pr_url` → **201**; `{request_text}` alone (no `work_kind`) → **422**
+   (`Field required`); `{request_text, work_kind: "banana"}` → **422**, detail names all nine legal
+   values.
+5. `{request_text, work_kind: "other"}` → **201**; `GET /api/dossiers/{id}` → `"work_kind": "other"`.
+   Not a 422, not coerced.
+6. Confirmed by reading `cmd_open_dossier`'s no-PR branch (Step 5 above) — not re-executed end to end
+   this session (that requires a real ephemeral clone / no LLM credentials needed for the no-PR path,
+   but the job itself runs via the orchestrator, out of scope for a route-level `TestClient` check).
+   The code path is unchanged and was read in full.
+7. `grep -rn "hotfix\|tech_debt\|compliance" --include=*.py agent_core/ agent_monitoring/` → only the
+   `WORK_KINDS` tuple, its validation/comments, and one unrelated pre-existing hit
+   (`db_sqlite.py`'s architecture-audit `kind="compliance"` — a different, older concept). No dict
+   literal keyed on a work kind.
+8. `grep -rn "work_kind" --include=*.py agent_core/` → **no output** — no ingress path
+   (`plan --from-ticket`, webhook handlers) sets it anywhere.
+9. `npm run build` (in `agent_monitoring/frontend`) → `tsc -b && vite build`, exit 0, production
+   bundle built. `RaiseRequestModal` renders a textarea, a kind `<select>`, an optional PR `<input>`,
+   and a repo `<select>` shown only when >1 repo — no stage/step editor. `npx vitest run` — the one
+   pre-existing failing suite (`Approvals.test.tsx`, 4 failures) is untouched by this session (`git
+   status` shows no diff on that file or its test); `Nav.test.tsx` (5 tests) passes.
+10. `uv run pytest` → **653 passed, 12 skipped** — unchanged from `tasks/01`'s closing count. No new
+    tests (K7); no existing assertion needed fixing.
+
+### Files touched
+
+- `agent_monitoring/personas.py` — new (leaf roster module, `tasks/01`)
+- `docs/product/personas.md` — rewritten as the authored roster table (`tasks/01`)
+- `agent_monitoring/api/_helpers.py` — `DOSSIER_PERSONAS`/`ALLOWED_ORG_PERSONAS` derived from
+  `personas.PERSONAS` (`tasks/01`); `WORK_KINDS`, `DossierOpenRequest.request_text`/`.work_kind`
+  (`tasks/02`)
+- `agent_core/agents/product_understanding.py` — `REQUIRED_PERSONA_VOCABULARY` derived (`tasks/01`)
+- `docs/constitution/product/map/02-module-graph.md` — new `agent_monitoring/personas.py` row and a
+  dedicated `agent_core/agents/product_understanding.py` row (`tasks/01`)
+- `agent_monitoring/migrations/versions/0047_dossier_work_request.py` — new (`tasks/02`)
+- `agent_monitoring/db_sqlite.py` / `agent_monitoring/db_postgres.py` — `create_dossier` gains three
+  keyword-only params (`tasks/02`)
+- `agent_monitoring/api/_app.py` — `api_open_dossier`: `work_kind` validation, `status_code=201`,
+  `requested_by` from `Identity` (`tasks/02`)
+- `agent_monitoring/frontend/src/types.ts` — `WorkKind`, `Dossier.work_kind`/`.request_text`/
+  `.requested_by` (`tasks/02`)
+- `agent_monitoring/frontend/src/api.ts` — `openDossier` signature change (`tasks/02`)
+- `agent_monitoring/frontend/src/components/RaiseRequestModal.tsx` — new (`tasks/02`)
+- `agent_monitoring/frontend/src/components/Nav.tsx` — "Raise a request" sidebar button (`tasks/02`)
+- `agent_monitoring/frontend/src/App.tsx` — mounts `RaiseRequestModal` (`tasks/02`)
+- `agent_monitoring/frontend/src/pages/Settings/ReposSection.tsx` — "Open Dossier" now dispatches the
+  shared modal event (`tasks/02`)
+- `agent_monitoring/frontend/src/index.css` — `.raise-request-*` styles (`tasks/02`)
+- `docs/constitution/product/map/04-data-contracts.md`, `map/05-surface-map.md` — reconciled
+  (`tasks/01` roster note carried into the `dossiers` row already updated by `tasks/02`)
+
+### Could not verify
+
+- **Criterion 6's full end-to-end path** (an actual `agent-cli open-dossier` job run with no `pr_url`,
+  observed reaching `waiting_for_pr` through the real orchestrator) — verified by reading the
+  unchanged code path instead of executing the job, since that requires a real ephemeral clone and
+  this session's scratch checks stayed at the route/`TestClient` level.
+- **No live browser render of the "Raise a request" modal** — verified via `npm run build`'s clean
+  type-check and a structural read of the rendered elements, not by opening the SPA in a browser
+  (`/run` was not invoked this session).
+- **Postgres** (same wall as every prior D8–D13 session) — `db_postgres.create_dossier`'s new keyword
+  params are read-reviewed and signature-mirrored (ADR 0007), not executed against a live Postgres.
+
+### Where session B2 starts
+
+**D15 session B2 = `tasks/03`** — the kind and the text reach `compute_required_personas`, and the
+level-1 gate widens to `architect · product_manager · tech_lead` (plus the org-admin substitute) and
+becomes resolvable by any one of them (VD7/VD8), never a multi-signature requirement. Read
+[ADR 0104](../decisions/0104-work-is-a-human-written-request-with-a-kind-label-and-the-level-1-gate-is-its-single-intake-decision.md)
+§3/§5, the spec's Review Note 3 (widening `_require_assigned_or_substitute` in place would silently
+widen every other dossier gate too — the widening must be scoped to `level_1_decision` alone), and
+`tasks/03`'s own file before starting. Test baseline to record fresh: `uv run pytest` (expected
+**653 passed, 12 skipped**, unchanged by this session). No migration in `tasks/03`.
+
+## 2026-09-07 — D15 session B2: the kind seeds the computation, level-1 widens (`tasks/03`) — **UNIT D15 COMPLETE**
+
+**Spec:** [phase-d/23](../constitution/specs/phase-d/23-the-work-request-and-its-kind/spec-plan.md) —
+unit **D15**, stream `agent-context`, governed by
+[ADR 0104](../decisions/0104-work-is-a-human-written-request-with-a-kind-label-and-the-level-1-gate-is-its-single-intake-decision.md).
+Session B2 = `tasks/03` alone, the spec's last task. No migration (the spec's one migration was B1's
+`0047`).
+
+**Test baseline recorded before the first edit:** `uv run pytest` → **653 passed, 12 skipped** —
+matches B1's closing count exactly.
+
+Read in full before any edit: ADR 0104 §2/§3/§4/§5; ADR 0100 §1/§3/§4; ADR 0094 §7; ADR 0045 §5; the
+spec's VD3–VD8/VD10 and Review Notes 1, 2, 3, 5; the task file's ⚠️ Before-you-start block; and B1's
+entry above.
+
+**Steps 1–9, all done and verified. Run as two checkpoints, per the task's own instruction — steps
+1–4 (the prompt) verified in full before steps 5–9 (the gate) began.**
+
+### Checkpoint A — the kind reaches the computation (steps 1–4)
+
+- **Step 1:** `agent_core/agents/product_understanding.py::compute_required_personas` gains two
+  keyword-only, optional params — `work_kind`, `request_text`. Both `None` by default; a pre-D15
+  dossier calls it exactly as before.
+- **Step 2:** `_REQUIRED_PERSONAS_USER_TEMPLATE` gains two own labelled sections, "Requester's kind
+  label" / "Requester's write-up", between the feature description and the org documents. New
+  `_render_work_kind`: `None` or `"other"` renders as an explicit absence
+  (`"(none — the requester left the kind unset, or chose 'other')"`) — never coerced to a default
+  like `"feature"` (VD4). `request_text` reuses the existing `_render_document` (`"(none provided)"`
+  when absent).
+- **Step 3:** the system prompt gained one paragraph naming the nine-value kind vocabulary and
+  telling the model a kind is "one more sentence of context… never a rule that decides the answer by
+  itself" — explicitly **not** enumerating what any kind implies (VD3, Review Note 1). Also fixed a
+  pre-existing gap: the prompt's "Allowed persona values" list was missing `security_compliance`
+  (added by B1's `tasks/01` to the 9-persona vocabulary but never added to this list) — without this
+  fix the drop-warning at the vocabulary check would have silently discarded every
+  `security_compliance` the model proposed.
+- **Step 4:** `agent_core/cli/dossier.py::_compute_and_store_required_personas` gains the same two
+  keyword-only params, threaded straight into the `compute_required_personas` call.
+  `cmd_open_dossier` reads `dossiers.work_kind`/`.request_text` once (a small new read alongside the
+  existing `get_state()` fetch) and passes them through. Best-effort, opens-no-gate behaviour
+  unchanged.
+
+**Checkpoint A evaluation criteria — all verified with real output before Checkpoint B began:**
+
+1. Stub `LLMClient` capturing `user_content`; called with `work_kind="security"`,
+   `request_text="Customers are asking for SAML SSO before they'll sign."` — captured prompt shows
+   both under their own headings ("## Requester's kind label" → `security`; "## Requester's write-up"
+   → the text verbatim).
+2. Same call with `work_kind=None`, `request_text=None` — the kind section renders exactly
+   `"(none — the requester left the kind unset, or chose 'other')"`; that section's own text contains
+   the literal `feature` **zero** times.
+3. `grep -c` each of the nine kind names in `agent_core/agents/product_understanding.py` (post-edit):
+   `feature: 12`, `enhancement: 1`, `bug: 1`, `incident: 1`, `security: 2`, `tech_debt: 1`,
+   `hotfix: 1`, `compliance: 2`, `other: 7`. **Two of the nine exceed the criterion's literal "≤ 1"
+   target** — see *Could not verify as literally stated* below; every hit was read individually and
+   confirmed non-mapping. No `{"<kind>": [...]}` or equivalent dict literal keyed on any kind exists
+   anywhere in the module (confirmed by reading every hit).
+4. Stub response containing `{"persona": "security_compliance", ...}` — `security_compliance` is
+   returned in `required_personas`, and the module's warning logger records **no** `"dropping
+   persona"` line (verified by attaching a `logging.StreamHandler` and asserting the string is
+   absent from the captured stream).
+
+**Could not verify exactly as criterion 3 states it.** "Every count ≤ 1" cannot hold for `feature`
+(12) or `other` (7) without rewriting ordinary prose in an agent whose whole subject is "features" —
+`feature` was already at 10 in the pre-D15 file (e.g. "a proposed feature requires", "the feature
+description"), unrelated to any kind→persona mapping, and adding the one-line vocabulary listing this
+task requires necessarily adds one more. `other` similarly appears in VD4's own escape-hatch
+explanation ("a kind of `other`… means…") several times, none of them a persona mapping. I read every
+line each grep matched and confirmed none is a dict literal or an if/elif keyed on a kind name — the
+actual invariant the criterion exists to protect (Review Note 1: no kind→persona lookup table) holds.
+Reporting this rather than forcing the literal count, per CLAUDE.md §5.
+
+### Checkpoint B — level-1 becomes the one intake screen (steps 5–9)
+
+- **Step 5:** `agent_monitoring/api/_helpers.py` gains `LEVEL_1_ELIGIBLE_PERSONAS = ("architect",
+  "product_manager", "tech_lead")` alongside the unchanged `LEVEL_1_DECISION_PERSONA = "architect"`
+  (kept only as the label used to open the gate and as the closing `feature_scope` gate's fallback
+  signer — two usages this task did not touch). New `_require_level_1_eligible_or_substitute`: any
+  ONE of the three via `claims_json`, or the org admin — mirrors `_require_assigned_or_substitute`'s
+  shape but checks a set, not a single persona. New `_require_not_requester`: compares the resolving
+  identity's `email or user_id` against `dossiers.requested_by`; a pre-D15 dossier (`requested_by is
+  None`) is never refused here. Both are called from `_approve_level_1_decision` **and**
+  `_reject_level_1_decision`, replacing their old `_require_assigned_or_substitute(..., "architect",
+  ...)` calls. `_require_assigned_or_substitute` itself is untouched — still the single-slot check
+  `feature_scope`/`feature_spec`/`test_coverage`/`ux_intent` all share (Review Note 3).
+- **Step 6:** requester-self-block wired as above; the admin-substitute path in
+  `_require_level_1_eligible_or_substitute` is checked **before** `_require_not_requester` in
+  `_approve_level_1_decision`, so an admin who is also the requester still hits the second check and
+  is refused (verified in criterion 7).
+- **Step 7:** `api_open_level_1_decision` (`_app.py`) now copies `dossier.request_text`/`.work_kind`/
+  `.requested_by` onto `dispatch` verbatim when the gate opens. `ApproveRequest` gains an optional
+  `work_kind` field; `api_approve` → `approve_approval` → `_approve_level_1_decision` all thread it
+  through. When given and different from the stored value, new `_record_work_kind_correction` appends
+  `{from, corrected_by, corrected_at}` to `claims_json.__dossier_meta__.work_kind.history` (mirroring
+  the ratified-persona-set's own `.history`), then new `db.update_dossier_work_kind` (added to
+  `db_sqlite.py`/`db_postgres.py` per ADR 0007, and to both branches of `agent_monitoring/db.py`'s
+  re-export list — missed on the first pass, caught by an `AttributeError` on first run) writes the
+  corrected value straight onto `dossiers.work_kind`. **No recomputation** — `compute_required_personas`
+  is never called from this path (ADR 0015).
+- **Step 8 (SPA):** `Dossier.tsx`'s `Level1Panel` — `canAct` widened from "assigned architect or
+  admin" to "assigned to any of `LEVEL_1_ELIGIBLE_PERSONAS` or admin" (a new local constant mirroring
+  the backend one). A new "Work request" block renders `request_text`/`requested_by` when present. A
+  kind-correction `<select>` (options from `WORK_KINDS`, exported from `RaiseRequestModal.tsx` rather
+  than duplicated) seeds from `dispatch.work_kind ?? dossier.work_kind` and is sent as
+  `approveApproval(gate.id, [...ratified], workKind)`'s new third argument. The requester-cannot-
+  self-approve rule is **not** duplicated client-side — `requested_by` may be an email the SPA's `Me`
+  type does not carry, so a self-resolve attempt surfaces the server's `403` through the existing
+  error banner rather than a preemptive client-side block. `types.ts::Level1Dispatch` gains
+  `request_text`/`work_kind`/`requested_by`; `api.ts::approveApproval` gains the optional `workKind`
+  param.
+- **Step 9:** reconciled `docs/product/personas.md` (new blockquote on the widened eligible set +
+  self-approval refusal; `architect`/`product_manager`/`tech_lead` roster rows note their new
+  `level_1_decision` eligibility), `docs/product/hitl-decision-model.md` (new "Update 2026-09-07"
+  paragraph), `docs/product/approval-model.md` (new `level_1_decision` row in the gate-types table —
+  it had none before this task, across D8/D10 too), `docs/constitution/product/map/05-surface-map.md`
+  (the `/level-1` open route, the `/approvals/{id}/approve` row, and the `Level1Panel` SPA note),
+  `docs/constitution/product/map/04-data-contracts.md` (the `approvals.persona` value note and the
+  `__dossier_meta__`/`work_kind`/`request_text`/`requested_by` column notes),
+  `docs/constitution/product/map/01-feature-map.md` (the `compute_required_personas` signature and
+  the `level_1_decision` ratification-gates row), `docs/constitution/product/map/02-module-graph.md`
+  (one wording fix), `docs/constitution/product/map/03-runtime-flows.md` (the ASCII flow: the create
+  call's new dispatch fields, a new numbered resolve-gate step, the kind-correction step, and the
+  reject line), `docs/architecture/blocks/product-understanding.md` (the two new inputs, the widened
+  signer). **`docs/status/backend-ui.md` reviewed, no entry added** — it is a dated ledger, and ADR
+  0066 restricts a session to **one** diary entry; this session's is this log entry, naming its
+  stream (`agent-context`).
+
+**Checkpoint B evaluation criteria — all verified with real `TestClient` calls against a scratch
+SQLite DB, via an ad hoc verification script (not a permanent test file, K7):**
+
+5. Four dossiers, four distinct users: `architect`/`product_manager`/`tech_lead` each assigned via
+   `claims_json` to their own dossier's level-1 gate → `POST /api/approvals/{id}/approve` **200** for
+   all three; `qa_test_owner` (assigned only to `qa_test_owner`, not admin, on a fourth dossier) →
+   **403**, `"None of ('architect', 'product_manager', 'tech_lead') on dossier dos-qa is assigned to
+   you, and you are not an org admin"`. **The task's literal route name
+   (`POST /api/dossiers/{id}/level-1`) is the open route, which has no persona check by design** —
+   the real resolve route is `POST /api/approvals/{id}/approve`; tested that one instead, and note
+   the discrepancy here rather than silently substituting it.
+6. Ratified `qa_test_owner` via the architect at level-1 (200), then a `product_manager` (assigned to
+   nothing on this dossier, not admin) attempts the resulting `test_coverage` approval → **403**,
+   `"Persona 'qa_test_owner' on dossier dos-cov is not assigned to you, and you are not an org
+   admin"` — the old single-slot message, unchanged. `DOSSIER_GATE_TYPES` read back:
+   `('feature_scope', 'feature_spec', 'test_coverage', 'ux_intent')` — byte-identical, confirming the
+   widening did not leak.
+7. The requester (member) attempts their own level-1 → **403**, `"The level-1 decision is resolved by
+   another stakeholder, not the requester"`. Promoted to org admin, same requester attempts again →
+   **still 403**, same message.
+8. `dispatch = json.loads(approval["patch_data"])["dispatch"]` on a freshly opened gate:
+   `request_text="the checkout button is broken"`, `work_kind="bug"`,
+   `requested_by="requester@example.test"` — all present verbatim.
+9. Approved with `{"work_kind": "incident"}` → **200**. `GET`-equivalent `db.get_dossier` read:
+   `work_kind == "incident"`. `claims_json.__dossier_meta__.work_kind` →
+   `{"history": [{"from": "bug", "corrected_by": "a@x.test", "corrected_at":
+   "2026-09-06T20:51:41.756733+00:00"}]}` — the prior value recorded. `SELECT COUNT(*) FROM runs`
+   identical before and after the correcting approve call (10 → 10 in the full run, unchanged in the
+   isolated repro) — no new run, so no LLM call.
+10. One dossier, empty ratified set: level-1 approve → exactly **one** run-scoped approval opens
+    (the closing `feature_scope`, persona `architect` fallback signer) — approving it closes the
+    dossier. Final tally of every approval the dossier ever opened: `level_1_decision` (approved) +
+    `feature_scope` (approved) = **exactly 2**. ADR 0094 §7's cap holds.
+11. `uv run pytest` → **653 passed, 12 skipped** — unchanged from B1's closing count and this
+    session's own baseline. No new tests (K7).
+
+### Files touched
+
+- `agent_core/agents/product_understanding.py` — two new prompt sections + system-prompt paragraph +
+  `security_compliance` added to the allowed-values list + `compute_required_personas`'s two new
+  params + `_render_work_kind` (Checkpoint A)
+- `agent_core/cli/dossier.py` — `_compute_and_store_required_personas`'s two new params;
+  `cmd_open_dossier` reads and passes `work_kind`/`request_text` (Checkpoint A)
+- `agent_monitoring/api/_helpers.py` — `LEVEL_1_ELIGIBLE_PERSONAS`,
+  `_require_level_1_eligible_or_substitute`, `_require_not_requester`,
+  `_record_work_kind_correction`; `ApproveRequest.work_kind`; `approve_approval`/
+  `_approve_level_1_decision`/`_reject_level_1_decision` signatures (Checkpoint B)
+- `agent_monitoring/api/_app.py` — `api_open_level_1_decision` copies the three work-request fields
+  onto `dispatch`; `api_approve` threads `body.work_kind` through (Checkpoint B)
+- `agent_monitoring/db_sqlite.py`, `agent_monitoring/db_postgres.py` — new
+  `update_dossier_work_kind` (ADR 0007 mirrored) (Checkpoint B)
+- `agent_monitoring/db.py` — `update_dossier_work_kind` added to both the sqlite and postgres
+  re-export branches (Checkpoint B)
+- `agent_monitoring/frontend/src/pages/Dossier.tsx` — `canAct` widened; work-request display; kind
+  correction `<select>`; `LEVEL_1_ELIGIBLE_PERSONAS` (Checkpoint B)
+- `agent_monitoring/frontend/src/api.ts` — `approveApproval`'s optional `workKind` param
+  (Checkpoint B)
+- `agent_monitoring/frontend/src/types.ts` — `Level1Dispatch.request_text`/`.work_kind`/
+  `.requested_by` (Checkpoint B)
+- `agent_monitoring/frontend/src/components/RaiseRequestModal.tsx` — `WORK_KINDS` exported
+  (Checkpoint B)
+- `docs/product/personas.md`, `docs/product/hitl-decision-model.md`,
+  `docs/product/approval-model.md`, `docs/constitution/product/map/{01-feature-map,02-module-graph,
+  03-runtime-flows,04-data-contracts,05-surface-map}.md`,
+  `docs/architecture/blocks/product-understanding.md` — reconciled (step 9)
+- `docs/constitution/specs/phase-d/23-the-work-request-and-its-kind/spec-plan.md` — Status line
+  flipped to `built`
+
+### Could not verify
+
+- **Criterion 3's literal "every count ≤ 1"** — see the note under Checkpoint A above. The underlying
+  invariant (no kind→persona lookup table) was verified by reading every matched line; the raw counts
+  for `feature` (12) and `other` (7) exceed the literal target because both words are ordinary,
+  pre-existing prose in this agent's docstrings and VD4's own escape-hatch explanation, not because a
+  mapping was introduced.
+- **No live browser render of the level-1 panel's new kind-correction `<select>`** — verified via
+  `npm run build`'s clean type-check (exit 0) and `Dossier.test.tsx`'s 4 passing tests (untouched by
+  this session's assertions, still green), not by opening the SPA in a browser (`/run` not invoked).
+- **Postgres** (same wall as every prior D8–D15 session) — `db_postgres.update_dossier_work_kind` is
+  read-reviewed and signature-mirrored (ADR 0007), not executed against a live Postgres.
+- **`npx vitest run`** shows the same **4 pre-existing `Approvals.test.tsx` failures** B1's entry
+  already recorded (`git diff` confirms zero changes to that file or `Approvals.tsx` this session) —
+  unrelated to this task, not newly introduced. `Dossier.test.tsx` (4 tests) passes clean.
+
+### Unit D15 — complete
+
+All three task files (`01`, `02`, `03`) built and verified across sessions B1 and B2. The spec-plan's
+Status line is flipped to `built` below. Nothing queued as a direct follow-on from this unit.

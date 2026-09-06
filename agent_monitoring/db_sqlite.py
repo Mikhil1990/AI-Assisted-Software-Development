@@ -1509,20 +1509,36 @@ DOSSIER_SECTIONS = ("01", "03", "12", "11", "10")
 
 
 def create_dossier(
-    conn: sqlite3.Connection, dossier_id: str, org_id: str, product_id: str, pr_url: Optional[str]
+    conn: sqlite3.Connection,
+    dossier_id: str,
+    org_id: str,
+    product_id: str,
+    pr_url: Optional[str],
+    *,
+    work_kind: Optional[str] = None,
+    request_text: Optional[str] = None,
+    requested_by: Optional[str] = None,
 ) -> None:
     """A dossier is a change proposal against **the product's** baseline (unit D8,
     ADR 0094 §2) — `product_id` is `product_profiles.id`, resolved by the caller through
     `get_or_create_org_product_profile`. It is no longer keyed by a repo connection;
-    it may still *reference* connections through `block_realizations` / `packets`."""
+    it may still *reference* connections through `block_realizations` / `packets`.
+
+    **Unit D15 (ADR 0104 §1/§2, spec phase-d/23 `tasks/02`):** `work_kind` /
+    `request_text` / `requested_by` are the work request — all three keyword-only and
+    `None`-default so every pre-existing caller keeps working unchanged. `NULL` for a
+    dossier that predates this task or is opened by an ingress with no human-set kind yet
+    (ADR 0104 §1/VD4) — never backfilled."""
     sections = {section: "unstarted" for section in DOSSIER_SECTIONS}
     conn.execute(
         """
         INSERT INTO dossiers
-            (id, tenant_id, product_id, pr_url, status, primary_run_id, sections_json, claims_json, opened_at, closed_at)
-        VALUES (?, ?, ?, ?, 'open', NULL, ?, '{}', ?, NULL)
+            (id, tenant_id, product_id, pr_url, status, primary_run_id, sections_json,
+             claims_json, opened_at, closed_at, work_kind, request_text, requested_by)
+        VALUES (?, ?, ?, ?, 'open', NULL, ?, '{}', ?, NULL, ?, ?, ?)
         """,
-        (dossier_id, org_id, product_id, pr_url, json.dumps(sections), _now()),
+        (dossier_id, org_id, product_id, pr_url, json.dumps(sections), _now(),
+         work_kind, request_text, requested_by),
     )
     conn.commit()
 
@@ -1577,6 +1593,20 @@ def update_dossier_claims(conn: sqlite3.Connection, org_id: str, dossier_id: str
     cur = conn.execute(
         "UPDATE dossiers SET claims_json = ? WHERE id = ? AND tenant_id = ?",
         (json.dumps(claims), dossier_id, org_id),
+    )
+    conn.commit()
+    return cur.rowcount > 0
+
+
+def update_dossier_work_kind(conn: sqlite3.Connection, org_id: str, dossier_id: str, work_kind: str) -> bool:
+    """unit D15 (ADR 0104 §5, spec phase-d/23 `tasks/03` step 7): the level-1 signer may
+    correct the requester's kind label on approval; this writes the corrected value
+    directly onto `dossiers.work_kind`. A correction never re-runs
+    `compute_required_personas` (ADR 0015) — it edits the ratified answer, the same as an
+    edited persona set already does."""
+    cur = conn.execute(
+        "UPDATE dossiers SET work_kind = ? WHERE id = ? AND tenant_id = ?",
+        (work_kind, dossier_id, org_id),
     )
     conn.commit()
     return cur.rowcount > 0

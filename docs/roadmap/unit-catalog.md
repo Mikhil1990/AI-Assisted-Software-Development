@@ -38,6 +38,7 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **D11** | [phase-d/20](../constitution/specs/phase-d/20-mandatory-packet-inputs/spec-plan.md) | ✅ Built |
 | **D12** | [phase-d/21](../constitution/specs/phase-d/21-decision-verbs-and-feature-scoring/spec-plan.md) | ✅ Built |
 | **D13** | [phase-d/22](../constitution/specs/phase-d/22-the-admission-boundary-reaches-every-gate/spec-plan.md) | ✅ Built |
+| **D15** | [phase-d/23](../constitution/specs/phase-d/23-the-work-request-and-its-kind/spec-plan.md) | ✅ Built |
 | **P1** | [phase-b/12](../constitution/specs/phase-b/12-retire-anonymous-local-path/spec-plan.md) | ✅ Built |
 | **P2** | [phase-b/13](../constitution/specs/phase-b/13-native-skill-runs-reach-history/spec-plan.md) | ✅ Built |
 | **P3** | [phase-d/05](../constitution/specs/phase-d/05-command-center-fleet-view/spec-plan.md) | ✅ Built |
@@ -112,18 +113,17 @@ Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session, stream `d
 
 ## The open chains
 
-**One chain is open: D10 → D11, and D10 → D12** (the typed hand-off packet), opened 2026-09-06 by a
-Mode A session that closed decisions for all three units at once
-([ADRs 0099–0102](../decisions/0099-the-typed-packet-is-the-unit-of-agent-to-agent-exchange-provenance-is-first-class.md)).
+**D10 → D15 closed 2026-09-07** — D15 built the same day its Mode A closed
+([ADR 0104](../decisions/0104-work-is-a-human-written-request-with-a-kind-label-and-the-level-1-gate-is-its-single-intake-decision.md)),
+feeding D10's computed-and-ratified persona set
+([ADR 0100](../decisions/0100-the-required-persona-set-is-computed-per-feature-and-ratified-at-level-1.md))
+rather than replacing it.
 
-**D10 is the only startable link.** D11's admission check has nothing to check against until packets
-exist, are typed, are signable and have a ratified required set — all seven of D10's task files. D12
-needs only D10's `tasks/01` (`packets.supersedes`, which recycle writes) and is otherwise independent
-of D11, so after D10 the two may be scheduled in either order or interleaved.
-
-The ordering is not preference. D11 built first would have to invent a packet to check for, and would
-bake the invented shape into the CLI surface before D10 could correct it — the same failure mode
-R14-without-R13 would have had.
+**The D10 → D11 / D12 chain closed 2026-09-06**, and D13 with it — all four units built the same day
+([ADRs 0099–0103](../decisions/0099-the-typed-packet-is-the-unit-of-agent-to-agent-exchange-provenance-is-first-class.md)),
+specs `phase-d/19`–`22`. The ordering was not preference: D11 built first would have had to invent a
+packet to check for and would have baked the invented shape into the CLI surface before D10 could
+correct it — the same failure mode R14-without-R13 would have had.
 
 The previously-closed chains stand. **R13 → R14 → R15** (the connector experience) closed
 2026-09-04: **R13 built and committed**, **R14 built**, **R15 built** (all three task files each).
@@ -132,9 +132,9 @@ was not preference, since R14 without R13 would have re-derived failure classifi
 browser and could have rendered a `SERVICE_DISABLED` denial as a security claim
 ([ADR 0081](../decisions/0081-connector-validation-evidence-is-durable-and-failures-are-classified.md) §5).
 
-Every *previously* declared chain is closed — all links built (S1→S3→S6, D1+D2→D3, R6→R7→R8→R9→R10,
-D1→D4, D1→D5, A6, R12, R13→R14→R15). **D10 → D11 / D12, opened 2026-09-06, is the one open chain.**
-A2/A3 consume A6 (built) but stay customer-gated; X1 is a milestone, not code.
+Every declared chain is closed — all links built (S1→S3→S6, D1+D2→D3, R6→R7→R8→R9→R10,
+D1→D4, D1→D5, A6, R12, R13→R14→R15, D10→D11/D12/D13, D10→D15). A2/A3 consume A6 (built) but stay
+customer-gated; X1 is a milestone, not code.
 
 ## The separability test
 
@@ -196,72 +196,13 @@ Refer to CLAUDE.md and unit-catalog.md. Mode A decision session for unit-catalog
 Every prompt names its group, its migration budget and its stop condition, because those three are what
 a Mode B session gets wrong.
 
-**Prompts are deleted once their unit is built.** D10 (`phase-d/19`) and D11 (`phase-d/20`) closed
-2026-09-06 and their prompts are gone; D13's Mode A prompt is gone because that session ran on
-2026-09-06 and produced [ADR 0103](../decisions/0103-the-admission-boundary-reaches-every-gate-an-ingress-produces-a-packet-it-does-not-consume-one.md)
-plus spec [phase-d/22](../constitution/specs/phase-d/22-the-admission-boundary-reaches-every-gate/spec-plan.md).
-What is left below is exactly what has not been done.
-
-**D12 is built (2026-09-06)** — its session prompts are removed below (see § Open-unit detail). Any
-remaining scheduling note for another unit belongs in that unit's own Open-unit-detail section, not
-here.
+**Prompts are deleted once their unit is built.** D10–D13 (`phase-d/19`–`22`) all closed 2026-09-06 and
+their prompts are gone. What is left below is exactly what has not been done.
 
 **Two rules bind every prompt below and are repeated in each:** at most **one migration per session**,
 and **each task file's Evaluation Criteria are verified in full, with real command output, before the
 next task file in the same group starts** — never batched to the end. A group that reaches its second
 task with the first task's criteria unchecked has already failed, whatever the suite says.
-
-### D13 · spec `phase-d/22` · session B1 — `tasks/01` + `tasks/02` (**no migration; read ADR 0103 §3 twice**)
-
-```
-Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session, stream `agent-context`, unit D13 — spec docs/constitution/specs/phase-d/22-the-admission-boundary-reaches-every-gate/. This session is GROUP B1: task files tasks/01 AND tasks/02, in that order. Do not take tasks/03 or beyond.
-
-Read first, before any edit: ADR 0103 in FULL, and §3 twice — it is the one place this spec looks like it is loosening ADR 0101 §2's fail-closed rule and is not, and getting it wrong produces a bypass that passes a naive suite; ADR 0101 §1/§2/§4; ADR 0100 §3/§5; the spec-plan's § Start here, its § completeness table and Review Notes 1, 2, 3, 5, 6, 7, 8 and 11; both ⚠️ Before you start blocks; the 2026-09-06 "Unit D13 Mode A closed" entry in docs/status/agent-context.md.
-
-Record `uv sync --extra dev --extra monitoring && uv run pytest` BEFORE the first edit. Expected 653 passed, 12 skipped (D11's close-out) — if yours differs, say so before starting rather than absorbing it. NO MIGRATION anywhere in this spec: if a task reaches for `alembic revision`, stop and report it.
-
-tasks/01 makes the ratified required set readable. It narrows GET /api/dossiers/{id}/required-packets — which today returns all six types and labels its own answer "full-six (pre-D10 tasks/06 …)" even though the computed set has existed since D10 — adds one runtime read in hosted_client, and gives `agent-cli admit-packet` a `--dossier-id` mode that admits the WHOLE ratified set in one call. The persona→packet-type mapping must be DERIVED from PACKET_TYPES, not hand-listed, or a seventh type needs two edits. Settle that before writing. Verify all of tasks/01's criteria with real output — especially the three-states criterion (no ratified set / empty ratified set / a set must give three different answers; collapsing the first two admits nothing on a dossier nobody has staffed yet) — BEFORE starting tasks/02.
-
-tasks/02 gives `agent-cli plan` a required --packet-id on its human path (the SECOND breaking CLI change of this boundary — record it in map/05 and plugin-packaging.md, bump the plugin version), an optional --dossier-id on plan and build, and the ADO ticket ingress that PRODUCES a draft `customer_upload` feature_intent instead of consuming one. The ingress must NOT call require_admitted_packet — an admit-then-catch is a bypass with a try around it, and tasks/02's criteria assert the check is not called on that path. Do not edit cloud_deployment/ at all: the enqueued argv is already exactly right.
-
-Closed decisions — do not re-open, and do not take the cheaper branch of any: the whole-set loop lives in the runtime, never in SKILL.md prose (VD2); --dossier-id is OPTIONAL, because ADR 0101 §1 chose explicitness so the boundary works with no dossier (VD4); the ticket packet is `customer_upload` with produced_by "<provider>:<key>", never `agent`, and is NEVER auto-signed (VD7); `feature_spec` stays unconditional on cmd_build even when a dossier is given — routing it through the ratified set silently stops enforcing it on the no-dossier path and un-fixes the bug ADR 0101 exists for (Review Note 5).
-
-Close the loop: ONE dated entry in docs/status/phase-d-implementation-log.md naming BOTH task files, their Steps by number, both sets of criteria with the commands and real output, pytest before/after, files touched, map/02+03+04+05 rows updated, and where session B2 starts. Do not commit (K8). Do not branch (N18).
-```
-
-### D13 · spec `phase-d/22` · session B2 — `tasks/03` + `tasks/04` (the merge gate, then level-2)
-
-```
-Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session, stream `agent-context`, unit D13 — spec docs/constitution/specs/phase-d/22-the-admission-boundary-reaches-every-gate/. This session is GROUP B2: task files tasks/03 AND tasks/04, in that order. Session B1 (tasks/01+02) must already be built and its criteria verified.
-
-Read first: ADR 0103 §4 and §5; ADR 0100 §5; ADR 0094 §3 (the hand-off's write-once rule) and §7 (the cap of two unconditional touchpoints); ADR 0031; the spec's Review Notes 4, 5, 6, 7 and 12; both ⚠️ Before you start blocks. Record `uv run pytest` before the first edit and inherit B1's close-out count. NO MIGRATION.
-
-tasks/03 gives cmd_build --dossier-id (admitting the ratified set, so ux_intent is demanded exactly when ux_designer is ratified), has Feature Build's self-check DRAFT the test_plan packet from the tests it actually wrote, and puts the QA merge gate at the EXISTING feature_build_pr approval — admitting a signed test_plan immediately before that approval is created. The placement is the task: at PR-gate-open, NOT at Step 0, because the build is what produces the plan and Step 0 would be circular. Unadmitted means no gate is created at all. Verify all of tasks/03's criteria — including the ordering criterion proving the check is not at Step 0, and the empty `SELECT * FROM approvals WHERE type='feature_build_pr'` on a refusal — BEFORE starting tasks/04.
-
-tasks/04 makes the level-2 session a real command: `agent-cli level-2 --handoff-packet-id <id> --repo-path <…>`, admitting repo_handoff KEYED ON repo_connection_id so a two-repo feature refuses the other repo's packet, producing that repo's own feature_spec so the per-repo build is admitted by the unchanged path, and enqueued once per repo from _approve_level_1_decision's existing loop. Re-approving a level-1 gate must create zero additional packets and zero additional jobs.
-
-Closed decisions — do not re-open: the merge gate is the EXISTING feature_build_pr approval — NO new approval type, and if you add one you have built a third unconditional stop against ADR 0094 §7 (VD8); an agent may draft the test_plan, only a human signature admits it (VD9); no hosted-side guard on approval resolution — one rule, one enforcement site; level-2 is its own command, not an overload of `agent-cli plan` and not a skill-only path (VD10); repo_handoff stays write-once — a level-2 re-run admits the SAME packet and never cuts a new one (Review Note 12).
-
-Close the loop: ONE dated entry naming BOTH task files, their Steps, both sets of criteria with real signals, pytest before/after, files touched, map/02+03+05 and approval-model.md / hitl-decision-model.md / plugin-packaging.md reconciled, and where session B3 starts. Do not commit (K8).
-```
-
-### D13 · spec `phase-d/22` · session B3 — `tasks/05` + `tasks/06` (closes unit D13)
-
-```
-Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session, stream `agent-context`, unit D13 — spec docs/constitution/specs/phase-d/22-the-admission-boundary-reaches-every-gate/. This session is GROUP B3: task files tasks/05 AND tasks/06, in that order. Sessions B1 and B2 must already be built and verified. This session CLOSES the unit.
-
-Read first: ADR 0103 §6 and §7; ADR 0057 (read-and-propose, the org IAM is the write gate); ADR 0061 §1 (two proposers, ONE problem-finder); ADR 0063; the spec's § completeness table and Review Notes 9 and 10; both ⚠️ Before you start blocks. Record `uv run pytest` before the first edit. NO MIGRATION.
-
-tasks/05 wires the last consumer. Infrastructure PRODUCES the deployment_view from its read-only cloud read and gets NO admission check. DevOps CONSUMES it — cmd_infra_propose gains a required --packet-id and admits before post_cloud_proposal, so no cloud_change approval is ever opened on an unevidenced proposal. SRE gets NEITHER: ADR 0061 §1 makes it a problem-finder that opens no approval, and an agent that asks nobody to act has no gate to guard. Adding a Step 0 to `sre` because "every agent is checked" is the specific error Review Note 9 exists to catch. Nothing here may issue a cloud mutation. Verify all of tasks/05's criteria BEFORE starting tasks/06.
-
-tasks/06 turns the spec's completeness table into a runtime invariant: each PacketTypeSpec declares its producer and consumer call sites, one deterministic check resolves both and RAISES naming the type when either does not, `agent-cli doctor` reports the wiring, and the three out-of-model outputs (Product Understanding, Change Impact, Incident Learning → Code Correction with its A2 condition) are recorded in the module docstring so they read as decisions rather than omissions. K7 applies — do not add a test module for this without asking first.
-
-The criterion the whole unit exists for is in tasks/06: one transcript showing four commands refusing — `plan --request` with no packet (feature_intent), a build on a QA-ratified dossier refusing before its PR gate opens (test_plan), a `level-2` refusing another repo's hand-off (repo_handoff), an `infra-propose` with no signed view (deployment_view). Four non-zero exits, four diagnostics.
-
-Closed decisions — do not re-open: the consumer is proposal CREATION in the runtime, not approval resolution and not both (VD11); Infrastructure produces and is unchecked, DevOps consumes and is checked, SRE is neither (VD11); no seventh packet type — Incident Learning → Code Correction is deferred with its condition named, and it is the only place one may be argued (VD12).
-
-Close the loop: ONE dated entry naming BOTH task files, their Steps, both sets of criteria with real signals, pytest before/after, files touched, map/03+05 and status/deployment.md + plugin-packaging.md reconciled. THEN flip the spec-plan's `**Status:**` line to `built` with the date and verified pytest count, state plainly any criterion across all SIX task files that could not be verified, and run `uv run python scripts/spec_status_rollup.py --write`. Do not commit (K8).
-```
 
 ## Open-unit detail
 
@@ -335,62 +276,71 @@ downstream packets; the versioned `feature_scores` row renders at `feature_scope
 human-only and `rice` `NULL` until it is entered; and `grep` finds no comparison of a RICE value
 against any constant, anywhere in the backend or the SPA.
 
-### D13 — The admission boundary reaches every gate · `agent-context` — **Mode A closed 2026-09-06; ready to schedule**
+### D13 — The admission boundary reaches every gate · `agent-context` — **built**
 
 D11 made the packet-admission boundary real for **two** of the six consumers in
 [ADR 0099](../decisions/0099-the-typed-packet-is-the-unit-of-agent-to-agent-exchange-provenance-is-first-class.md)
-§3 (`agent-cli build` / `feature_spec`, and the `feature-planning` / `feature-build` plugin skills). The
-goal is that **every agent does its job in the loop and the artifact at every gate is checked — nothing
-skipped** ([ADR 0101](../decisions/0101-an-agent-input-is-admission-checked-against-an-approved-packet-and-it-fails-closed.md)
-§2). This unit closes the rest, and each is a real decision, not a mechanical repeat:
+§3. This unit closed the other four — headless `agent-cli plan` (`feature_intent`), the QA merge gate
+(`test_plan`), the level-2 session (`repo_handoff`) and the `cloud_change` gate (`deployment_view`) —
+plus ratified-set-conditional admission and a per-agent completeness sweep, so *nothing skipped* became a
+property a command can prove rather than a claim. Spec
+[phase-d/22](../constitution/specs/phase-d/22-the-admission-boundary-reaches-every-gate/spec-plan.md);
+ADR [0103](../decisions/0103-the-admission-boundary-reaches-every-gate-an-ingress-produces-a-packet-it-does-not-consume-one.md);
+VD1–VD12. Six task files across three sessions (B1 `01`+`02`, B2 `03`+`04`, B3 `05`+`06`), **no migration
+anywhere**. **Built 2026-09-06 — the session prompts are deleted;** the record is the `phase-d/22` entries
+in [status/phase-d-implementation-log.md](../status/phase-d-implementation-log.md).
 
-- **Headless `agent-cli plan` (`feature_intent`).** A second breaking CLI change. Decide: is `--packet-id`
-  required or optional; does the ADO-webhook path (`ado_boards_webhook.py` → `enqueue_webhook_job("plan", …)`,
-  `plan --from-ticket`) auto-create a `draft feature_intent` packet from the ticket the way `cmd_plan`
-  already auto-creates the `feature_spec` packet, and if so **who signs it** (is ticket creation itself
-  the ratification, or does a human still sign?); does a ticket-originated plan proceed unsigned and read
-  yellow?
-- **QA merge gate (`test_plan`).** There is no "merge gate" step in the native `feature-build` flow today —
-  it opens a *draft* PR and stops. Decide where the gate is, whether `test_plan` is required always or only
-  when the QA persona is ratified, and whether Feature Build's own self-check may *produce* the `test_plan`
-  packet (`producer='agent'`) or only a human QA sign-off admits it.
-- **Level-2 session (`repo_handoff`).** Define what a "level-2 session" *is* as a runtime entry point
-  (per-repo `agent-cli plan` after a level-1 dispatch? a new command?), how the handoff packet id reaches
-  it (dispatch payload / arg / env), and confirm the check keys on `repo_connection_id` so a multi-repo
-  feature admits the right packet per repo.
-- **`cloud_change` gate (`deployment_view`).** ADR 0057 is propose-never-apply. Decide whether the consumer
-  is approval *creation* (an agent needs a signed `deployment_view` before it may open a `cloud_change`) or
-  approval *resolution* (the human needs it attached to decide), and which of `infrastructure` / `devops` /
-  `sre` skills get a Step 0 admit-packet.
-- **Ratified-set-conditional admission (cross-cutting, [ADR 0100](../decisions/0100-the-required-persona-set-is-computed-per-feature-and-ratified-at-level-1.md)).**
-  The native skill path carries no dossier context. Decide how a skill learns the dossier's ratified
-  required set — a new `agent-cli required-packets --dossier-id` read, or `admit-packet --dossier-id`
-  checking every required type at once — and how `cmd_build` (phase-2, run-scoped not dossier-scoped) gets
-  the same context.
-- **Completeness sweep.** For every agent in the loop (6 core + Infra/DevOps/SRE + QA + level-2), name the
-  packet(s) it consumes and produces, and confirm each **producer** writes a packet — not only that
-  consumers check. Where an agent's output (e.g. Change Impact's report) is not a packet today, decide
-  whether it should be.
+Two things it deliberately did **not** do, so a later session does not read them as gaps: Incident
+Learning → Code Correction stays the one untyped agent-to-agent hand-off, gated on unit **A2** (VD12), and
+the two-execution-models problem is **D14**'s, not this unit's (ADR 0103 §8).
 
-**Mode A closed 2026-09-06 — no code was written.** Every decision above is answered in
-[ADR 0103](../decisions/0103-the-admission-boundary-reaches-every-gate-an-ingress-produces-a-packet-it-does-not-consume-one.md)
-and in spec [phase-d/22](../constitution/specs/phase-d/22-the-admission-boundary-reaches-every-gate/spec-plan.md)'s
-VD1–VD12: six task files across three sessions (B1 `01`+`02`, B2 `03`+`04`, B3 `05`+`06`), **no migration
-anywhere**. The completeness sweep is the spec's § *The completeness table*, and `tasks/06` turns it into a
-runtime invariant so an unwired consumer fails loudly instead of being rediscovered.
+**Done.** `tasks/06`'s four-command transcript shows all four D11 gaps refusing, and
+`packet_types.verify_packet_wiring()` resolves every producer and consumer call site.
 
-Closed decisions — do not re-open, and do not offer yourself the cheaper branch: a dossier-bound consumer
-admits its **whole ratified set in one call**, and the loop lives in the runtime, never in `SKILL.md` prose
-(VD1/VD2); `--dossier-id` is **optional** — ADR 0101 §1 chose explicitness so the boundary works with no
-dossier (VD4); a **machine-triggered ingress produces a packet, it does not consume one**, and that is not
-an exemption from fail-closed but a statement of what fail-closed governs (VD6 — read ADR 0103 §3 before
-touching the ADO path); the ticket packet is `customer_upload` and is **never** auto-signed (VD7); the merge
-gate is the **existing** `feature_build_pr` approval and the check sits at PR-gate-open, not Step 0 (VD8/VD9)
-— if you end with a new approval type you have implemented something else; **SRE gets no admission check**
-(VD11), and adding one because "every agent is checked" is the specific error ADR 0061 §1 guards.
+### D15 — The work request and its kind · `agent-context` — **built**
 
-**Now schedulable as three ordinary Mode B sessions.** The unit is done when `tasks/06`'s four-command
-transcript shows all four D11 gaps refusing.
+An org does more than one kind of software work — feature, enhancement, bug, incident, security,
+tech debt, hotfix, compliance — and this repo can express exactly one. `db.create_dossier` has no field
+saying what kind of work a row is; the open route takes a `pr_url` and no write-up; and the only surface
+that calls it is a button inside **repo settings**, which is not where anyone goes to report a bug.
+
+**What this unit is, and what it deliberately is not.** The session that opened it proposed a
+persona-anchored **workflow-definition layer** — workflows as data, a generic executor replacing the
+hand-written pipelines. That is **rejected on the record**
+([ADR 0104](../decisions/0104-work-is-a-human-written-request-with-a-kind-label-and-the-level-1-gate-is-its-single-intake-decision.md)
+§8), for three reasons worth carrying forward: order is the one thing the eight work kinds do *not* vary
+(each is the same sequence with a different entry point and steps omitted); participation is **already**
+data ([ADR 0100](../decisions/0100-the-required-persona-set-is-computed-per-feature-and-ratified-at-level-1.md));
+and steps-as-rows would dissolve `packet_types.verify_packet_wiring()`'s static call-site resolution — the
+invariant D13 shipped one day earlier. **The condition that reopens it is named in ADR 0104 §8 and
+nowhere else.** If a session finds itself drawing a DAG, a stage picker or a step editor, it has drifted.
+
+What it *does* build: a **work request** — free text plus a kind label, raised by any persona, never
+computed by an agent — landing on the **existing** level-1 approval rather than a new stop; the kind and
+the text as two more inputs to `compute_required_personas`; a level-1 gate resolvable by any one of
+`architect｜product_manager｜tech_lead` (plus the admin substitute) instead of one slot; and the eight
+persona names collapsed from **four disagreeing hand-written lists** into one authored roster, with
+`security_compliance` — absent from code and docs alike today — added.
+Spec [phase-d/23](../constitution/specs/phase-d/23-the-work-request-and-its-kind/spec-plan.md); VD1–VD12.
+Three task files across two sessions — B1 `01`+`02` (the roster, then the request object and its one
+migration `0047`), B2 `03` (the prompt, then the gate, as two checkpoints). **Built 2026-09-07 — the
+session prompts are deleted;** the record is the two `phase-d/23` entries in
+[status/phase-d-implementation-log.md](../status/phase-d-implementation-log.md).
+
+Closed decisions — do not re-open, and do not offer yourself the cheaper branch: the kind is a **seed to
+a computation, never a lookup table** mapping kind → persona set (VD3 — that is ADR 0100's fixed list
+re-introduced one level up); the kind is **human-set and never derived**, including from an ADO ticket's
+own type field (VD4 — it is the one field that would let a pass reduce its own oversight); the write-up
+**is** the level-1 approval, so ADR 0094 §7's two-touchpoint cap is preserved, not raised (VD5); a hotfix
+**never skips** level-1, it gets an empty ratified set and one click (VD6); level-1 widens to an eligible
+set where **any one** signer resolves — this is not multi-signature (VD8), and the widening must not leak
+to the other four dossier gates; automatic PR/incident analysis **keeps running and never creates work**
+(VD9); `other` is a working kind, never a 422; and the roster lives in a new leaf module `agent_monitoring/personas.py`, not in `packet_types.py` and not in `_helpers.py` (VD12).
+
+**Done.** A request raised with no PR URL reaches `waiting_for_pr` rather than `error`; the nine persona
+keys appear literally once in Python; a `product_manager` resolves level-1 while a `qa_test_owner` gets a
+403 and a `test_coverage` gate's own 403 is unchanged; the requester cannot self-approve even as admin;
+and a dossier with an empty ratified set opens exactly **two** approvals end to end.
 
 ### D14 — One execution model per agent · `agent-context` — **needs its own Mode A; not urgent**
 
@@ -483,15 +433,18 @@ history and need no entry here.** Specs are never renumbered.
 | A customer who cannot create an IAM role has no path through the connect flow | **R14** ✅ built 2026-09-04 (delegation link + pre-flight routing) |
 | A connected customer has no in-product proof of what the grant *cannot* read | **R14** ✅ built 2026-09-04 (evidence panel, `tasks/03`) |
 | A cloud provider changing an API or an error string is noticed only by a support conversation | **R15** ✅ built 2026-09-04 |
-| The packet-admission boundary is real for only 2 of 6 consumers — headless `agent-cli plan`, the QA merge gate, the level-2 session, the `cloud_change` gate and ratified-set-conditional admission are all still unwired | **D13** — Mode A closed 2026-09-06 ([ADR 0103](../decisions/0103-the-admission-boundary-reaches-every-gate-an-ingress-produces-a-packet-it-does-not-consume-one.md), spec [phase-d/22](../constitution/specs/phase-d/22-the-admission-boundary-reaches-every-gate/spec-plan.md)); three Mode B sessions queued |
-| `GET /api/dossiers/{id}/required-packets` returns all six packet types and labels its own answer `"full-six (pre-D10 tasks/06 …)"`, though the ratified persona set has existed since D10 — the one read that could tell a consumer what a feature requires is telling it the wrong answer | **D13** `tasks/01` |
-| `cmd_plan` writes its `feature_spec` packet `subject_type='run'` while the registry declares that type `dossier`-subjected, so the one packet the boundary enforces today is invisible to `yellow.compute_yellow` and to the Required Inputs panel | **D13** `tasks/02` (optional `--dossier-id`, VD4) |
+| The packet-admission boundary is real for only 2 of 6 consumers — headless `agent-cli plan`, the QA merge gate, the level-2 session, the `cloud_change` gate and ratified-set-conditional admission are all still unwired | **D13** ✅ built 2026-09-06 (all six task files, no migration) |
+| `GET /api/dossiers/{id}/required-packets` returns all six packet types and labels its own answer `"full-six (pre-D10 tasks/06 …)"`, though the ratified persona set has existed since D10 — the one read that could tell a consumer what a feature requires is telling it the wrong answer | **D13** ✅ built 2026-09-06 (`tasks/01`) |
+| `cmd_plan` writes its `feature_spec` packet `subject_type='run'` while the registry declares that type `dossier`-subjected, so the one packet the boundary enforces today is invisible to `yellow.compute_yellow` and to the Required Inputs panel | **D13** ✅ built 2026-09-06 (`tasks/02`, optional `--dossier-id`, VD4) |
 | Incident Learning → Code Correction is the one genuine agent-to-agent hand-off with no typed packet. Deliberately left untyped ([ADR 0103](../decisions/0103-the-admission-boundary-reaches-every-gate-an-ingress-produces-a-packet-it-does-not-consume-one.md) §7 / VD12) — the six types are frozen and the live trigger does not exist yet | gated on **A2** (phase-3/03); the only place a seventh packet type may be argued |
 | "Two execution models under one agent name" — the plugin's native skills invoke **no** `agent_core` agent (deterministic CLI helpers gather data and the coding-tool conversation reasons), while `agent-cli` runs the agents as subprocesses. Named in [ADR 0101](../decisions/0101-an-agent-input-is-admission-checked-against-an-approved-packet-and-it-fails-closed.md) §3, explicitly **not** resolved by D11 or D13 ([ADR 0103](../decisions/0103-the-admission-boundary-reaches-every-gate-an-ingress-produces-a-packet-it-does-not-consume-one.md) §8) | **D14** — its own unit, Mode A first. Not urgent: ADR 0101 §3's actual requirement (one implementation both paths reach) is satisfied by `agent-cli admit-packet` |
 | The reactive arc has no live production input — Incident Learning reads only local `incidents/*.md` | **A6** (the substrate) is built; the inbound route **A2** stays customer-driven |
 | Agents can't reason about an org's live cloud beyond what R6–R10 cover | (R6–R10 built; extension is customer-driven) |
 | Reading a customer's cloud requires them to mint and hand over a static credential — unsellable into a secured enterprise | **R12** ✅ built 2026-09-03 |
 | A delete→recreate (or a second org sharing an AWS account/GCP project) fails the connect artifact on an unexplained naming collision; an Azure disconnect can silently break a sibling org's grant | **R17** ✅ built 2026-09-05 |
+| Seven of the eight kinds of work an org actually does — enhancement, bug, incident, security, tech debt, hotfix, compliance — had **no representation**: `create_dossier` carried no work kind, the open route took no write-up, and the only intake surface was a button inside repo settings | **D15** ✅ built 2026-09-07 (a human-written work request + kind label, landing on the existing level-1 approval) |
+| The eight persona names were hand-listed in **four** places that disagreed (`DOSSIER_PERSONAS`+`ALLOWED_ORG_PERSONAS`, `REQUIRED_PERSONA_VOCABULARY`, and a *different* eight in `personas.md`), and `security_compliance` was in none of them — so two work kinds had no accountable persona | **D15** ✅ built 2026-09-07 (`tasks/01` — one authored roster, `security_compliance` added) |
+| The reactive arc (PR safety net, incident ingestion) hardcoded its personas and never computed a required set, so ADR 0100's dynamic participation was true of only one of the product's two arcs | **D15** ✅ built 2026-09-07 — closed by giving both arcs **one front door** (ADR 0104 §6), not a second `compute_required_personas` call site |
 
 ### Homeless by decision
 

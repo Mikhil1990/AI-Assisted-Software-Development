@@ -39,6 +39,7 @@ import type {
   Session,
   SessionDetail,
   Stats,
+  WorkKind,
 } from "./types";
 
 // Relative paths only: in prod the SPA is served by the same FastAPI process (mounted
@@ -632,19 +633,22 @@ export function fetchApprovalDelta(id: string): Promise<ApprovalDelta> {
 }
 
 // `ratifiedPersonas` is only meaningful on a `level_1_decision` gate (unit D10,
-// ADR 0100 §3): the architect's edited required-persona set. Omit it and the computed
-// set stands.
+// ADR 0100 §3): the signer's edited required-persona set. Omit it and the computed set
+// stands. `workKind` (unit D15, ADR 0104 §5, spec phase-d/23 `tasks/03` step 7) is the
+// signer's corrected kind label — omit it and the requester's own kind stands. A
+// correction never re-runs `compute_required_personas` (ADR 0015).
 export function approveApproval(
   id: string,
   ratifiedPersonas?: string[],
+  workKind?: WorkKind,
 ): Promise<Approval> {
+  const body: { ratified_personas?: string[]; work_kind?: WorkKind } = {};
+  if (ratifiedPersonas) body.ratified_personas = ratifiedPersonas;
+  if (workKind) body.work_kind = workKind;
   return request<Approval>(`/approvals/${id}/approve`, {
     method: "POST",
-    ...(ratifiedPersonas
-      ? {
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ratified_personas: ratifiedPersonas }),
-        }
+    ...(Object.keys(body).length
+      ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
       : {}),
   });
 }
@@ -724,11 +728,22 @@ export function fetchFileContext(path: string): Promise<FileContextResponse> {
 
 // --- Feature Dossiers (Phase D spec 06 task 02, D5/ADR 0022) --------------
 
-export function openDossier(orgId: string, repoId: string, prUrl?: string): Promise<Dossier> {
+// unit D15 (ADR 0104 §1/§2, VD11, spec phase-d/23 `tasks/02`): the route now takes the
+// work request — `requestText`/`workKind` required, `prUrl` optional (a bug report or
+// incident write-up is not a pull request).
+export function openDossier(
+  orgId: string,
+  repoId: string,
+  params: { requestText: string; workKind: WorkKind; prUrl?: string }
+): Promise<Dossier> {
   return request<Dossier>(`/orgs/${orgId}/repos/${repoId}/dossiers`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ pr_url: prUrl || null }),
+    body: JSON.stringify({
+      request_text: params.requestText,
+      work_kind: params.workKind,
+      pr_url: params.prUrl || null,
+    }),
   });
 }
 
