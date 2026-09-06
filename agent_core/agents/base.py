@@ -1,7 +1,25 @@
 import hashlib
+import re
 from abc import ABC, abstractmethod
+from typing import Tuple
+
 from agent_core.context.context_bus import ContextBus
 from agent_core.models.client import LLMClient
+
+DIFF_BLOCK_RE = re.compile(r"```diff\s*\n(.*?)```", re.DOTALL)
+EXPLANATION_RE = re.compile(r"##\s*Explanation\s*\n(.*)", re.DOTALL)
+
+
+def extract_patch(llm_output: str) -> Tuple[str, str]:
+    """Split an LLM response into ``(unified_diff, explanation)`` — shared by the
+    Code Correction and Feature Build agents, whose output contracts are identical."""
+    diff_match = DIFF_BLOCK_RE.search(llm_output)
+    patch = diff_match.group(1).strip() + "\n" if diff_match else ""
+
+    explanation_match = EXPLANATION_RE.search(llm_output)
+    explanation = explanation_match.group(1).strip() if explanation_match else llm_output.strip()
+
+    return patch, explanation
 
 
 def effective_prompt_hash(system_prompt: str, user_content: str) -> str:

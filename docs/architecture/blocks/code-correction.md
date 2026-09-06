@@ -31,7 +31,8 @@ tests_failed | proposed`, plus `branch`, `patch`, `explanation`, `tests_passed`,
 1. `_generate_patch()` — the LLM is told to produce **a minimal safeguard addressing the cited
    incident's root cause, not to rewrite the feature**: a regression test, guard clause, or
    validation check, as a single `git apply`-compatible unified diff in a fenced block.
-2. `_extract_patch()` pulls the diff and the explanation apart.
+2. `extract_patch()` (shared from `agent_core/agents/base.py` with Feature Build, whose
+   output contract is identical) pulls the diff and the explanation apart.
 3. If a pre-apply gate is active (`--require-patch-approval`, or the blast-radius-triggered
    variant), stop at `pending_patch_approval`, persist the patch into a
    `code_correction_patch` approval, and **return without touching the repo**.

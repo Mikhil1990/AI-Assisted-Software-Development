@@ -1,52 +1,13 @@
 import json
 import os
-import subprocess
 from pathlib import Path
-from typing import List, Optional, Tuple, Union
+from typing import Optional, Union
 
 from agent_core.models.agent_sdk_client import AgentSDKConfig
 from agent_core.models.client import LLMConfig
 from agent_core.models.providers import create_config_from_dict
 
 LEGACY_PROVIDERS = {"fireworks", "openai", "anthropic"}
-
-
-def run_command(cmd: List[str], cwd: Path) -> Tuple[int, str, str]:
-    try:
-        res = subprocess.run(
-            cmd, cwd=str(cwd), capture_output=True, text=True, check=False
-        )
-        return res.returncode, res.stdout, res.stderr
-    except Exception as e:
-        return -1, "", str(e)
-
-
-def get_git_diff(repo_root: Path, base_branch: str, local_mode: bool) -> Tuple[str, List[str]]:
-    """Get the git diff and list of modified files from a local checkout."""
-    if local_mode:
-        code, out, err = run_command(["git", "diff", "HEAD"], repo_root)
-        if code == 0 and out.strip():
-            diff = out
-        else:
-            code, out, err = run_command(["git", "diff", "HEAD~1"], repo_root)
-            diff = out if code == 0 else ""
-    else:
-        code, out, err = run_command(["git", "diff", f"origin/{base_branch}"], repo_root)
-        if code != 0 or not out.strip():
-            code, out, err = run_command(["git", "diff", base_branch], repo_root)
-        diff = out if code == 0 else ""
-
-    if local_mode:
-        code, out, err = run_command(["git", "diff", "--name-only", "HEAD"], repo_root)
-        if code != 0 or not out.strip():
-            code, out, err = run_command(["git", "--no-pager", "diff", "--name-only", "HEAD~1"], repo_root)
-    else:
-        code, out, err = run_command(["git", "diff", "--name-only", f"origin/{base_branch}"], repo_root)
-        if code != 0 or not out.strip():
-            code, out, err = run_command(["git", "diff", "--name-only", base_branch], repo_root)
-
-    modified_files = [line.strip() for line in out.splitlines() if line.strip()]
-    return diff, modified_files
 
 
 def load_config(repo_root: Path, agent: Optional[str] = None) -> Union[LLMConfig, AgentSDKConfig]:

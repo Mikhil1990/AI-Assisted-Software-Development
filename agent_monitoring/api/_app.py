@@ -148,13 +148,6 @@ def create_app(
     )
     oauth_client = oauth.oidc
 
-    def get_conn():
-        conn = db.get_connection(app.state.db_path)
-        try:
-            yield conn
-        finally:
-            conn.close()
-
     # --- Auth (D1/D9/D11, ADR 0020) --------------------------------------
 
     def _me_payload(conn, identity: Identity, org_id: Optional[str] = None) -> dict:

@@ -14,7 +14,7 @@ Read-only by construction: only `GET`. The re-run of a pipeline is text in a
 from __future__ import annotations
 
 import base64
-from typing import List, Optional
+from typing import List
 
 from agent_core.integrations.pipeline_query import Pipeline, PipelineQueryContext, PipelineRun
 

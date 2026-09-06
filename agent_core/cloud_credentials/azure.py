@@ -17,7 +17,6 @@ from agent_core.cloud_credentials.types import (
     _AdapterContext,
     _as_list,
     _grant_id,
-    _int_or_none,
 )
 
 logger = logging.getLogger(__name__)

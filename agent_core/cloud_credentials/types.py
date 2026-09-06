@@ -7,8 +7,8 @@ adapter and validator that read them.
 """
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, List, Optional
+from datetime import datetime, timezone
+from typing import Any
 
 #: The feature scopes a grant may carry (ADR 0078 §5). `pipeline_read` is AWS-only and that
 #: asymmetry is deliberate — Azure Pipelines is an ADO PAT and GitHub Actions a GitHub App

@@ -13,13 +13,11 @@ from agent_core import connector_failures as _failures
 from agent_core.cloud_credentials.classify import classify_cloud_failure
 from agent_core.connector_failures import FailureClass as _FC
 from agent_core.cloud_credentials.types import (
-    FEATURE_SCOPES,
     CloudCredential,
     CloudCredentialError,
     _AdapterContext,
     _as_list,
     _grant_id,
-    _int_or_none,
     _issuer_host,
     grant_name_suffix,
 )

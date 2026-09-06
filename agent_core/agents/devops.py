@@ -196,7 +196,6 @@ class DevOpsAgent(BaseAgent):
         except yaml.YAMLError:
             valid = False
 
-        determined = build["test_command"] is not None
         rationale_lines = [
             f"Repo `{repo_root.name}` has no {system} pipeline. Authored `{path}` grounded in "
             "the repo's actual build:",

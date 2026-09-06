@@ -2,7 +2,6 @@
 `agent_core.cli` so `agent-cli = "agent_core.cli:main"` (pyproject.toml) is unchanged
 (ADR 0088 §2)."""
 import argparse
-import sys
 
 from agent_core.cli.review import cmd_review
 from agent_core.cli.onboard import cmd_onboard_repo, cmd_onboard_materialize_worker, cmd_import_product

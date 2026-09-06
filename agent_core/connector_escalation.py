@@ -47,7 +47,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Mapping, Optional, Sequence, Tuple
 
-from agent_core.connector_remediation import ClassifiedFailure, external_lookup_enabled, redact_text
+from agent_core.connector_remediation import (
+    ClassifiedFailure,
+    external_lookup_enabled,
+    load_prompt,
+    redact_text,
+)
 from agent_core.models.client import LLMClient
 
 __all__ = [
@@ -155,12 +160,7 @@ _TEMPLATE_SHAPED = re.compile(
 
 
 def _load_prompt() -> Tuple[str, str, str]:
-    system = (_PROMPT_DIR / "system.md").read_text(encoding="utf-8")
-    user = (_PROMPT_DIR / "user.md").read_text(encoding="utf-8")
-    m = _PROMPT_VERSION_RE.search(system)
-    if not m:
-        raise RuntimeError(f"{_PROMPT_DIR / 'system.md'} has no '<!-- prompt_version: N -->' marker")
-    return system, user, m.group(1)
+    return load_prompt(_PROMPT_DIR)
 
 
 def _sanitise_evidence(value) -> str:

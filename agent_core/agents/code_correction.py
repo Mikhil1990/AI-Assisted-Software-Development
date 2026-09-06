@@ -4,7 +4,7 @@ import time
 from pathlib import Path
 from typing import Callable, List, Optional, Tuple
 
-from agent_core.agents.base import BaseAgent, effective_prompt_hash
+from agent_core.agents.base import BaseAgent, effective_prompt_hash, extract_patch
 from agent_core.cli_config import resolve_sandbox_config
 from agent_core.context.context_bus import CodeCorrectionResult, ContextBus
 from agent_core.git_context import run_command
@@ -47,20 +47,6 @@ DEFAULT_USER_TEMPLATE = """## Git diff under review
 
 Propose a patch per your system instructions.
 """
-
-DIFF_BLOCK_RE = re.compile(r"```diff\s*\n(.*?)```", re.DOTALL)
-EXPLANATION_RE = re.compile(r"##\s*Explanation\s*\n(.*)", re.DOTALL)
-
-
-def _extract_patch(llm_output: str) -> Tuple[str, str]:
-    """Split the LLM response into (unified_diff, explanation)."""
-    diff_match = DIFF_BLOCK_RE.search(llm_output)
-    patch = diff_match.group(1).strip() + "\n" if diff_match else ""
-
-    explanation_match = EXPLANATION_RE.search(llm_output)
-    explanation = explanation_match.group(1).strip() if explanation_match else llm_output.strip()
-
-    return patch, explanation
 
 
 class CodeCorrectionAgent(BaseAgent):
@@ -197,7 +183,7 @@ class CodeCorrectionAgent(BaseAgent):
         context.prompt_hash = effective_prompt_hash(system_prompt, user_content)
         output = self.llm_client.call(system_prompt, user_content)
         context.accumulate_llm_usage(getattr(self.llm_client, "last_usage", None))
-        return _extract_patch(output)
+        return extract_patch(output)
 
     def _apply_validate_and_propose(
         self, repo_root: Path, patch: str, explanation: str, context: ContextBus

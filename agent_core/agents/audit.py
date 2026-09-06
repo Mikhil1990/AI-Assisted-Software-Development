@@ -7,11 +7,9 @@ set already computed deterministically, so the LLM call's cost is bounded by con
 """
 
 import logging
-from typing import List
 
 from agent_core.agents.base import BaseAgent
 from agent_core.context.context_bus import ContextBus
-from agent_core.models.client import LLMClient
 
 logger = logging.getLogger(__name__)
 

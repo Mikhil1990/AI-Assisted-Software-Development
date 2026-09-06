@@ -522,10 +522,9 @@ def main() -> int:
     # 4. Product Constitution
     if args.dry_run:
         print(f"[Dry Run] Would generate Product Constitution at {clone_dir}/constitution/product/product-rules.md")
-        product_rules_path = clone_dir / "constitution" / "product" / "product-rules.md"
     else:
         try:
-            product_rules_path = generate_product_constitution(
+            generate_product_constitution(
                 clone_dir, codebase_map_path, clone_dir.name, llm_config
             )
         except Exception as e:

@@ -1,6 +1,6 @@
 import time
 import logging
-from typing import Any, Dict, List, Optional, Protocol, runtime_checkable
+from typing import Any, Dict, Optional, Protocol, runtime_checkable
 from pydantic import BaseModel, Field
 import requests
 

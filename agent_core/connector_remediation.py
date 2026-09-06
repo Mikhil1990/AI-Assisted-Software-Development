@@ -582,13 +582,19 @@ def named_steps_for(failure_class: str) -> Tuple[str, ...]:
     return _STEPS_BY_CLASS.get(failure_class, _DEFAULT_STEPS)
 
 
-def _load_prompt() -> Tuple[str, str, str]:
-    system = (_PROMPT_DIR / "system.md").read_text(encoding="utf-8")
-    user = (_PROMPT_DIR / "user.md").read_text(encoding="utf-8")
+def load_prompt(prompt_dir: Path) -> Tuple[str, str, str]:
+    """Read a connector prompt pair and its `<!-- prompt_version: N -->` marker.
+    Shared with `connector_escalation` through the existing module edge (map/02)."""
+    system = (prompt_dir / "system.md").read_text(encoding="utf-8")
+    user = (prompt_dir / "user.md").read_text(encoding="utf-8")
     m = _PROMPT_VERSION_RE.search(system)
     if not m:
-        raise RuntimeError(f"{_PROMPT_DIR / 'system.md'} has no '<!-- prompt_version: N -->' marker")
+        raise RuntimeError(f"{prompt_dir / 'system.md'} has no '<!-- prompt_version: N -->' marker")
     return system, user, m.group(1)
+
+
+def _load_prompt() -> Tuple[str, str, str]:
+    return load_prompt(_PROMPT_DIR)
 
 
 _TEMPLATE_SHAPED = re.compile(
@@ -1018,13 +1024,6 @@ def resolve_client() -> Optional[LLMClient]:
     `judge_escalation` (unit R15 `tasks/03`) so both bounded calls share one resolution
     path and one cache — never a second, independently-configured client seam."""
     return _build_client()
-
-
-def reset_client_cache() -> None:
-    """Test hook — drop the process-wide client so the next `guide(...)` rebuilds it."""
-    global _CLIENT_CACHE_SET, _CLIENT_CACHE
-    _CLIENT_CACHE_SET = False
-    _CLIENT_CACHE = None
 
 
 def guide(

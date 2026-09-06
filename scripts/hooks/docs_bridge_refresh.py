@@ -13,21 +13,12 @@ import os
 import subprocess
 import sys
 
+# Both hooks live in this directory and resolve the project root the same way;
+# `docs_sync_nudge` is import-safe (its `main()` is guarded).
+from docs_sync_nudge import project_dir
+
 DOC_ROOTS = ("docs", "constitution", "incidents")
 BRIDGE_DB = ".agent-docs-bridge.db"
-
-
-def project_dir(payload):
-    d = os.environ.get("CLAUDE_PROJECT_DIR")
-    if d and os.path.isdir(d):
-        return d
-    cwd = payload.get("cwd") or os.getcwd()
-    try:
-        out = subprocess.run(["git", "-C", cwd, "rev-parse", "--show-toplevel"],
-                             capture_output=True, text=True, timeout=5)
-        return out.stdout.strip() or cwd
-    except Exception:
-        return cwd
 
 
 def docs_newer_than(root, floor):

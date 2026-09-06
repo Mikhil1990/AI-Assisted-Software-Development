@@ -1,9 +1,8 @@
 import logging
-import re
 from pathlib import Path
 from typing import List, Optional, Tuple
 
-from agent_core.agents.base import BaseAgent, effective_prompt_hash
+from agent_core.agents.base import BaseAgent, effective_prompt_hash, extract_patch
 from agent_core.agents.change_impact import ChangeImpactAnalysisAgent
 from agent_core.agents.code_correction import apply_and_propose_patch
 from agent_core.context.context_bus import ContextBus, FeatureBuildResult
@@ -48,21 +47,6 @@ DEFAULT_USER_TEMPLATE = """## Task File (approved plan)
 
 Implement the task file per your system instructions.
 """
-
-DIFF_BLOCK_RE = re.compile(r"```diff\s*\n(.*?)```", re.DOTALL)
-EXPLANATION_RE = re.compile(r"##\s*Explanation\s*\n(.*)", re.DOTALL)
-
-
-def _extract_patch(llm_output: str) -> Tuple[str, str]:
-    """Split the LLM response into (unified_diff, explanation)."""
-    diff_match = DIFF_BLOCK_RE.search(llm_output)
-    patch = diff_match.group(1).strip() + "\n" if diff_match else ""
-
-    explanation_match = EXPLANATION_RE.search(llm_output)
-    explanation = explanation_match.group(1).strip() if explanation_match else llm_output.strip()
-
-    return patch, explanation
-
 
 def _first_line(text: str, max_len: int = 72) -> str:
     line = (text.strip().splitlines() or [""])[0].strip()
@@ -208,7 +192,7 @@ class FeatureBuildAgent(BaseAgent):
         context.prompt_hash = effective_prompt_hash(system_prompt, user_content)
         output = self.llm_client.call(system_prompt, user_content)
         context.accumulate_llm_usage(getattr(self.llm_client, "last_usage", None))
-        return _extract_patch(output)
+        return extract_patch(output)
 
     def _self_check(self, context: ContextBus, patch: str) -> str:
         """Run Change Impact Analysis against this agent's own diff before proposing it —

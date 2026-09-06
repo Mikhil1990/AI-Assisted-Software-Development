@@ -1,52 +1,25 @@
 """agent-cli open-dossier and auto-persona-decision (unit S6, ADR 0053)."""
 import argparse
 import json
-import logging
 import os
 import re
 import shutil
-import subprocess
 import sys
 import tempfile
 from pathlib import Path
 from typing import List, Optional, Tuple
 
-from agent_core.context.context_bus import ContextBus, FeatureSpecBuildApproval, PolicyGuardrailCandidate
-from agent_core.models.providers import create_config_from_dict
+from agent_core.context.context_bus import ContextBus
 from agent_core.agents.product_understanding import ProductUnderstandingAgent
 from agent_core.agents.change_impact import ChangeImpactAnalysisAgent
 from agent_core.agents.incident_learning import IncidentLearningAgent
-from agent_core.agents.code_correction import CodeCorrectionAgent, apply_and_propose_patch
-from agent_core.agents.feature_planning import FeaturePlanningAgent
-from agent_core.agents.feature_build import FeatureBuildAgent
-from agent_core.agents.pr_review import PRReviewAgent
-from agent_core.agents.onboarding import RepoOnboarder, RepoOnboarderError
-from agent_core.agents.audit import ArchitectureAuditAgent
-from agent_core.agents.infra_audit import InfraDigestAgent
-from agent_core.agents.infrastructure import InfrastructureAgent
-from agent_core.audit import run_deterministic_pass
-from agent_core.infra_audit import (
-    discover_bicep_files,
-    run_live_drift_check,
-    run_live_inventory,
-    run_template_parsing,
-)
-from agent_core.models.tenant import (
-    AwsEnvironment,
-    AzureEnvironment,
-    GcpEnvironment,
-    TenantEnvironment,
-)
-from agent_core.context.codebase_map import CodebaseMap
+from agent_core.agents.onboarding import RepoOnboarder
 from agent_core.integrations.github_pr import (
     fetch_pr_diff,
     parse_pr_url,
-    resolve_local_repo_path,
 )
-from agent_core.git_context import format_no_diff_help, resolve_impact_diff
-from agent_core import git_credentials
 from agent_core.git_redaction import redact_git_output
-from agent_core.cli_config import build_llm_client, config_has_credentials, load_config, resolve_sandbox_config, truncate_diff
+from agent_core.cli_config import build_llm_client, config_has_credentials, load_config, truncate_diff
 from agent_monitoring import db as monitoring_db
 from agent_monitoring.instrumentation import finish_run_record, start_run_record
 
@@ -429,14 +402,6 @@ def _compute_and_store_required_personas(
         )
     finally:
         conn.close()
-
-
-def _dossier_claims(conn, org_id: str, run_id: str) -> dict:
-    """The `{persona: user_id}` claim map for the dossier owning `run_id`, or `{}`."""
-    dossier = monitoring_db.get_dossier_by_run_id(conn, org_id, run_id)
-    if not dossier:
-        return {}
-    return json.loads(dossier["claims_json"] or "{}")
 
 
 # unit D10 (ADR 0100 §3): `_enqueue_auto_decision_if_delegated` was removed with the

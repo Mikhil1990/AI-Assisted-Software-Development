@@ -50,7 +50,3 @@ def find_declaring_template(repo_root: Path, resource_hint: str) -> Optional[Pat
             if re.search(rf"\b{re.escape(tok)}\b", text):
                 return path
     return None
-
-
-def is_declared(repo_root: Path, resource_hint: str) -> bool:
-    return find_declaring_template(repo_root, resource_hint) is not None
