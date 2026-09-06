@@ -15,6 +15,7 @@ import type {
   Dossier,
   DossierHandoff,
   DossierTouch,
+  FeatureScoreResponse,
   FileContextResponse,
   Me,
   MintedApiToken,
@@ -27,6 +28,8 @@ import type {
   ProfileCompleteness,
   Org,
   OrgMember,
+  Packet,
+  RequiredPacketsResponse,
   RepoConnection,
   RepoProfile,
   Run,
@@ -628,8 +631,22 @@ export function fetchApprovalDelta(id: string): Promise<ApprovalDelta> {
   return request(`/approvals/${id}/delta`);
 }
 
-export function approveApproval(id: string): Promise<Approval> {
-  return request<Approval>(`/approvals/${id}/approve`, { method: "POST" });
+// `ratifiedPersonas` is only meaningful on a `level_1_decision` gate (unit D10,
+// ADR 0100 §3): the architect's edited required-persona set. Omit it and the computed
+// set stands.
+export function approveApproval(
+  id: string,
+  ratifiedPersonas?: string[],
+): Promise<Approval> {
+  return request<Approval>(`/approvals/${id}/approve`, {
+    method: "POST",
+    ...(ratifiedPersonas
+      ? {
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ratified_personas: ratifiedPersonas }),
+        }
+      : {}),
+  });
 }
 
 // unit S5 (ADR 0035 amendment): a stakeholder other than the item's assignee marks it
@@ -650,6 +667,28 @@ export function rejectApproval(id: string, reason: string): Promise<Approval> {
   const form = new FormData();
   form.set("reason", reason);
   return request<Approval>(`/approvals/${id}/reject`, { method: "POST", body: form });
+}
+
+// unit D12 (ADR 0102 §1): the one entry point for all six verbs — approve/reject above
+// stay untouched (they hit their own routes). `reason` is required server-side for
+// reject/kill/recycle; `conditions` only matters for `approve_with_conditions`;
+// `packetId` names the packet to regenerate for `recycle` (omit it to let the server
+// resolve the packet recorded on the approval itself).
+export function resolveDecision(
+  id: string,
+  decision: "approve" | "approve_with_conditions" | "reject" | "kill" | "hold" | "recycle",
+  opts?: { reason?: string; conditions?: string[]; packetId?: string },
+): Promise<Approval> {
+  return request<Approval>(`/approvals/${id}/decision`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      decision,
+      reason: opts?.reason,
+      conditions: opts?.conditions,
+      packet_id: opts?.packetId,
+    }),
+  });
 }
 
 // --- Sessions & digests (Phase D spec 09, task 02) ------------------------
@@ -780,6 +819,79 @@ export function addRecommendation(
 
 export function ratifyDossierSection(dossierId: string, section: string): Promise<Dossier> {
   return request<Dossier>(`/dossiers/${dossierId}/sections/${section}/ratify`, { method: "POST" });
+}
+
+// unit D12 tasks/03/04 (ADR 0102 §4/§5): the advisory RICE score at the `feature_scope`
+// gate, and the separate risk-score object it partly reads Impact from. `GET
+// /api/dossiers/{id}` already carries the same two keys — this is for a standalone
+// re-fetch (e.g. right after an edit or a re-score).
+export function fetchFeatureScore(dossierId: string): Promise<FeatureScoreResponse> {
+  return request(`/dossiers/${dossierId}/feature-score`);
+}
+
+// Re-derive Effort/Confidence/Impact fresh; Reach carries forward unchanged. Inserts a
+// new version — never overwrites (VD6).
+export function rescoreFeatureScore(dossierId: string): Promise<FeatureScoreResponse> {
+  return request(`/dossiers/${dossierId}/feature-score/rescore`, { method: "POST" });
+}
+
+// A human edits one or more inputs; only the given fields are recorded `*_source:
+// 'human'`. Reach has no derived value ever — this is the only way it is ever set.
+export function editFeatureScore(
+  dossierId: string,
+  fields: { reach?: number; impact?: number; confidence?: number; effort?: number },
+): Promise<FeatureScoreResponse> {
+  return request(`/dossiers/${dossierId}/feature-score`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(fields),
+  });
+}
+
+// unit D10 (ADR 0099 §1): every typed packet for one subject (a dossier, today) —
+// type, version, producer, signer and status. Read-only in this task.
+export function fetchPackets(subjectType: string, subjectId: string): Promise<Packet[]> {
+  return request(`/packets?subject_type=${subjectType}&subject_id=${subjectId}`);
+}
+
+// unit D10 (ADR 0099 §4): the required packets for a dossier — declared shape, owing
+// persona, assignee, current packet — and the derived yellow label.
+export function fetchRequiredPackets(dossierId: string): Promise<RequiredPacketsResponse> {
+  return request(`/dossiers/${dossierId}/required-packets`);
+}
+
+// unit D10 (ADR 0099 §4, spec phase-d/19 `tasks/03` Step 2): declare a required packet
+// absent. `reason` is mandatory — a blank reason is rejected server-side (400).
+export function declarePacketAbsent(
+  type: string,
+  subjectId: string,
+  reason: string,
+): Promise<Packet> {
+  return request(`/packets/absent`, {
+    method: "POST",
+    body: JSON.stringify({ type, subject_id: subjectId, reason }),
+  });
+}
+
+// unit D10 (ADR 0099 §5, spec phase-d/19 `tasks/07`): upload a packet the customer
+// produced themselves. Creates a `draft` `customer_upload` packet; a bounded review
+// stores a `usable｜thin｜missing_fields` verdict on its payload. Never signs — see
+// `signPacket`. A document past the size bound is a 413.
+export function uploadPacket(
+  type: string,
+  subjectId: string,
+  document: Record<string, unknown>,
+): Promise<Packet> {
+  return request(`/packets/upload`, {
+    method: "POST",
+    body: JSON.stringify({ type, subject_id: subjectId, document }),
+  });
+}
+
+// unit D10 (ADR 0035, ADR 0099 §5): the only call that moves a packet to `signed` — a
+// human action, visibly separate from the shape-review verdict.
+export function signPacket(packetId: string): Promise<Packet> {
+  return request(`/packets/${packetId}/sign`, { method: "POST", body: JSON.stringify({}) });
 }
 
 // --- Notification preferences (Phase D spec 08, task 02) -----------------

@@ -777,6 +777,47 @@ def update_approval_patch_data(conn, approval_id: str, patch_data_json: str) -> 
     conn.commit()
 
 
+def set_approval_decision(
+    conn,
+    approval_id: str,
+    decision: str,
+    reason: Optional[str] = None,
+    conditions_json: Optional[str] = None,
+) -> None:
+    """Record the verb a reviewer actually invoked (unit D12, ADR 0102 §1) — see
+    `db_sqlite.set_approval_decision` for the contract: column-only, never touches
+    `status`/`resolved_at`/`resolved_by`."""
+    sets = ["decision = %s"]
+    params: list = [decision]
+    if reason is not None:
+        sets.append("reason = %s")
+        params.append(reason)
+    if conditions_json is not None:
+        sets.append("conditions = %s")
+        params.append(conditions_json)
+    params.append(approval_id)
+    with conn.cursor() as cur:
+        cur.execute(f"UPDATE approvals SET {', '.join(sets)} WHERE id = %s", params)
+    conn.commit()
+
+
+def attach_conditions_to_packet(conn, org_id: str, packet_id: str, conditions: list) -> dict:
+    """`approve_with_conditions` carries its conditions onto the named packet's
+    `payload_json` — see `db_sqlite.attach_conditions_to_packet` for the contract."""
+    packet = get_packet(conn, org_id, packet_id)
+    if not packet:
+        raise LookupError(f"No packet {packet_id!r} for org {org_id!r}")
+    payload = json.loads(packet["payload_json"] or "{}")
+    payload["conditions"] = conditions
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE packets SET payload_json = %s WHERE id = %s AND tenant_id = %s",
+            (json.dumps(payload), packet_id, org_id),
+        )
+    conn.commit()
+    return get_packet(conn, org_id, packet_id)
+
+
 def get_stats(conn, org_id: str) -> dict:
     """Aggregate metrics for the dashboard/landing page (Phase B v1.5) — mirrors
     db_sqlite.py::get_stats() exactly; same TEXT/ISO-string schema in both backends."""
@@ -3209,63 +3250,256 @@ def list_dossier_touches(
     return [dict(r) for r in rows]
 
 
-def put_dossier_handoff(
+# --- packets (unit D10, ADR 0099 §1/§2/§3) ---------------------------------
+
+# The provenance triple (ADR 0099 §4, spec phase-d/19 `tasks/03`) — mirrors
+# `db_sqlite.PACKET_PRODUCERS` (ADR 0007: both backends carry the same contract).
+PACKET_PRODUCERS = ("agent", "customer_upload", "absent")
+
+
+def _coerce_packet(row: dict) -> dict:
+    d = dict(row)
+    d["repo_connection_ids"] = json.loads(d["repo_connection_ids"])
+    d["payload_json"] = json.loads(d["payload_json"])
+    return d
+
+
+def create_packet(
+    conn,
+    org_id: str,
+    *,
+    type: str,
+    producer: str,
+    subject_type: str,
+    subject_id: str,
+    payload_json: dict,
+    produced_by: Optional[str] = None,
+    repo_connection_ids: Optional[List[str]] = None,
+    signed_by: Optional[str] = None,
+    signed_at: Optional[str] = None,
+    signed_against: Optional[int] = None,
+    supersedes: Optional[str] = None,
+    status: str = "draft",
+) -> dict:
+    """Create one packet (ADR 0099 §1's envelope) — see `db_sqlite.create_packet`."""
+    if producer not in PACKET_PRODUCERS:
+        raise ValueError(
+            f"unknown packet producer {producer!r} (allowed: {list(PACKET_PRODUCERS)})"
+        )
+    repo_connection_ids = repo_connection_ids or []
+    if type == "repo_handoff":
+        repo_connection_id = repo_connection_ids[0] if repo_connection_ids else None
+        existing = list_packets(
+            conn, org_id, subject_type=subject_type, subject_id=subject_id, type="repo_handoff"
+        )
+        if any(repo_connection_id in p["repo_connection_ids"] for p in existing):
+            raise ValueError(
+                f"dossier hand-off for dossier {subject_id!r} / connection {repo_connection_id!r} "
+                "already exists — a hand-off is cut once and never overwritten (ADR 0094 §3)"
+            )
+    now = _now()
+    if status == "signed" and signed_at is None:
+        signed_at = now
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT COALESCE(MAX(version), 0) FROM packets WHERE tenant_id = %s AND subject_id = %s AND type = %s",
+            (org_id, subject_id, type),
+        )
+        version = (cur.fetchone()[0] or 0) + 1
+        packet_id = str(uuid.uuid4())
+        cur.execute(
+            """
+            INSERT INTO packets
+                (id, tenant_id, type, version, producer, produced_by, signed_by, signed_at,
+                 signed_against, subject_type, subject_id, repo_connection_ids, payload_json,
+                 supersedes, status, created_at)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            """,
+            (
+                packet_id, org_id, type, version, producer, produced_by, signed_by, signed_at,
+                signed_against, subject_type, subject_id, json.dumps(repo_connection_ids),
+                json.dumps(payload_json), supersedes, status, now,
+            ),
+        )
+    conn.commit()
+    return get_packet(conn, org_id, packet_id)
+
+
+def get_packet(conn, org_id: str, packet_id: str) -> Optional[dict]:
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM packets WHERE id = %s AND tenant_id = %s", (packet_id, org_id)
+        )
+        row = cur.fetchone()
+    return _coerce_packet(row) if row else None
+
+
+def list_packets(
+    conn,
+    org_id: str,
+    *,
+    subject_type: Optional[str] = None,
+    subject_id: Optional[str] = None,
+    type: Optional[str] = None,
+    repo_connection_id: Optional[str] = None,
+) -> List[dict]:
+    sql = "SELECT * FROM packets WHERE tenant_id = %s"
+    params: list = [org_id]
+    if subject_type is not None:
+        sql += " AND subject_type = %s"
+        params.append(subject_type)
+    if subject_id is not None:
+        sql += " AND subject_id = %s"
+        params.append(subject_id)
+    if type is not None:
+        sql += " AND type = %s"
+        params.append(type)
+    sql += " ORDER BY subject_id, type, version"
+    with conn.cursor() as cur:
+        cur.execute(sql, params)
+        rows = [_coerce_packet(r) for r in cur.fetchall()]
+    if repo_connection_id is not None:
+        rows = [r for r in rows if repo_connection_id in r["repo_connection_ids"]]
+    return rows
+
+
+def sign_packet(conn, org_id: str, packet_id: str, *, signed_by: str, signed_against: Optional[int] = None) -> dict:
+    """The **only** path that moves a packet to `signed` (ADR 0035, ADR 0099 §5) — see
+    `db_sqlite.sign_packet`."""
+    packet = get_packet(conn, org_id, packet_id)
+    if packet is None:
+        raise LookupError(f"No packet {packet_id!r} for org {org_id!r}")
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE packets SET status = 'signed', signed_by = %s, signed_at = %s, signed_against = %s WHERE id = %s AND tenant_id = %s",
+            (signed_by, _now(), signed_against if signed_against is not None else packet["version"], packet_id, org_id),
+        )
+    conn.commit()
+    return get_packet(conn, org_id, packet_id)
+
+
+def supersede_packet(conn, org_id: str, packet_id: str, *, payload_json: dict, producer: str = "agent", produced_by: Optional[str] = None) -> dict:
+    """No cascade (ADR 0099 §3 Review Note 12) — see `db_sqlite.supersede_packet`."""
+    old = get_packet(conn, org_id, packet_id)
+    if old is None:
+        raise LookupError(f"No packet {packet_id!r} for org {org_id!r}")
+    new_packet = create_packet(
+        conn, org_id,
+        type=old["type"], producer=producer, produced_by=produced_by,
+        subject_type=old["subject_type"], subject_id=old["subject_id"],
+        payload_json=payload_json, repo_connection_ids=old["repo_connection_ids"],
+        supersedes=packet_id, status="draft",
+    )
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE packets SET status = 'superseded' WHERE id = %s AND tenant_id = %s", (packet_id, org_id)
+        )
+    conn.commit()
+    return new_packet
+
+
+def withdraw_packet(conn, org_id: str, packet_id: str) -> dict:
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE packets SET status = 'withdrawn' WHERE id = %s AND tenant_id = %s", (packet_id, org_id)
+        )
+    conn.commit()
+    return get_packet(conn, org_id, packet_id)
+
+
+def mark_packet_superseded(conn, org_id: str, packet_id: str) -> dict:
+    """Unit D12 tasks/02 — see `db_sqlite.mark_packet_superseded` for the contract."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE packets SET status = 'superseded' WHERE id = %s AND tenant_id = %s", (packet_id, org_id)
+        )
+    conn.commit()
+    return get_packet(conn, org_id, packet_id)
+
+
+# --- Feature scores (unit D12 tasks/03, ADR 0102 §4/§5) ---------------------
+# See `db_sqlite.create_feature_score` for the contract (ADR 0007: both backends mirror).
+
+FEATURE_SCORE_SOURCES = ("derived", "human")
+
+
+def _coerce_feature_score(row: dict) -> dict:
+    d = dict(row)
+    d["risk_snapshot_json"] = json.loads(d["risk_snapshot_json"]) if d["risk_snapshot_json"] else None
+    return d
+
+
+def create_feature_score(
     conn,
     org_id: str,
     dossier_id: str,
     *,
-    repo_connection_id: str,
-    document: dict,
-    section_05_version: int,
+    impact: int,
+    confidence: int,
+    effort: int,
+    impact_source: str,
+    confidence_source: str,
+    effort_source: str,
+    created_by: str,
+    reach: Optional[int] = None,
+    reach_source: Optional[str] = None,
+    risk_snapshot: Optional[dict] = None,
 ) -> dict:
-    """Store one per-repo hand-off document; **refuses to overwrite** an existing row
-    (ADR 0094 §3) — see `db_sqlite.put_dossier_handoff`."""
+    rice = (reach * impact * confidence / effort) if (reach is not None and effort) else None
+    score_id = str(uuid.uuid4())
+    now = _now()
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT id FROM dossier_handoffs WHERE dossier_id = %s AND repo_connection_id = %s AND tenant_id = %s",
-            (dossier_id, repo_connection_id, org_id),
+            "SELECT COALESCE(MAX(version), 0) FROM feature_scores WHERE tenant_id = %s AND dossier_id = %s",
+            (org_id, dossier_id),
         )
-        if cur.fetchone() is not None:
-            raise ValueError(
-                f"dossier hand-off for dossier {dossier_id!r} / connection {repo_connection_id!r} "
-                "already exists — a hand-off is cut once and never overwritten (ADR 0094 §3)"
-            )
+        version = (cur.fetchone()[0] or 0) + 1
         cur.execute(
             """
-            INSERT INTO dossier_handoffs
-                (id, tenant_id, dossier_id, repo_connection_id, document_json, section_05_version, created_at)
-            VALUES (%s, %s, %s, %s, %s, %s, %s)
+            INSERT INTO feature_scores
+                (id, tenant_id, dossier_id, version, reach, impact, confidence, effort, rice,
+                 reach_source, impact_source, confidence_source, effort_source,
+                 risk_snapshot_json, created_by, created_at)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             """,
-            (str(uuid.uuid4()), org_id, dossier_id, repo_connection_id, json.dumps(document), section_05_version, _now()),
+            (
+                score_id, org_id, dossier_id, version, reach, impact, confidence, effort, rice,
+                reach_source, impact_source, confidence_source, effort_source,
+                json.dumps(risk_snapshot) if risk_snapshot is not None else None, created_by, now,
+            ),
         )
     conn.commit()
-    return get_dossier_handoff(conn, org_id, dossier_id, repo_connection_id)
+    return get_feature_score(conn, org_id, dossier_id, version)
 
 
-def _coerce_handoff(row: dict) -> dict:
-    d = dict(row)
-    d["document"] = json.loads(d["document_json"])
-    return d
-
-
-def get_dossier_handoff(conn, org_id: str, dossier_id: str, repo_connection_id: str) -> Optional[dict]:
+def get_feature_score(conn, org_id: str, dossier_id: str, version: int) -> Optional[dict]:
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT * FROM dossier_handoffs WHERE dossier_id = %s AND repo_connection_id = %s AND tenant_id = %s",
-            (dossier_id, repo_connection_id, org_id),
+            "SELECT * FROM feature_scores WHERE tenant_id = %s AND dossier_id = %s AND version = %s",
+            (org_id, dossier_id, version),
         )
         row = cur.fetchone()
-    return _coerce_handoff(row) if row else None
+    return _coerce_feature_score(row) if row else None
 
 
-def list_dossier_handoffs(conn, org_id: str, dossier_id: str) -> List[dict]:
+def get_latest_feature_score(conn, org_id: str, dossier_id: str) -> Optional[dict]:
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT * FROM dossier_handoffs WHERE dossier_id = %s AND tenant_id = %s ORDER BY repo_connection_id",
-            (dossier_id, org_id),
+            "SELECT * FROM feature_scores WHERE tenant_id = %s AND dossier_id = %s ORDER BY version DESC LIMIT 1",
+            (org_id, dossier_id),
+        )
+        row = cur.fetchone()
+    return _coerce_feature_score(row) if row else None
+
+
+def list_feature_scores(conn, org_id: str, dossier_id: str) -> List[dict]:
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT * FROM feature_scores WHERE tenant_id = %s AND dossier_id = %s ORDER BY version",
+            (org_id, dossier_id),
         )
         rows = cur.fetchall()
-    return [_coerce_handoff(r) for r in rows]
+    return [_coerce_feature_score(r) for r in rows]
 
 
 # --- Org agent settings (Phase D spec 02, D2/D3) ----------------------------

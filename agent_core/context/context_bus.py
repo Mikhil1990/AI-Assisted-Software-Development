@@ -32,6 +32,18 @@ class ProductUnderstandingContext(BaseModel):
     # unreviewed marker (D3) must survive as a bool for callers that branch on it.
     session_digests: List[Dict[str, Any]] = Field(default_factory=list)
     blast_radius_score: Optional[BlastRadiusScore] = None
+    # unit D10 (ADR 0100 §1, spec phase-d/19 `tasks/05`): the over-inclusive, per-feature
+    # required-persona set — computed by `ProductUnderstandingAgent.compute_required_personas`
+    # from documents only (feature description + product profile + mirrored docs + repo
+    # profile), never from a diff or the codebase map. Each entry is
+    # `{persona, reason, confidence_note}`. An empty list is a legal answer (a dependency
+    # bump may need nobody) and `required_personas_over_inclusive` is then False. The set
+    # is **carried, not applied** here: `tasks/06` rides it in the level-1 dispatch payload
+    # and the architect ratifies it at the existing `level_1_decision` gate. Nothing about
+    # this field opens or changes a gate.
+    required_personas: List[Dict[str, Any]] = Field(default_factory=list)
+    required_personas_over_inclusive: bool = False
+    required_personas_note: Optional[str] = None
 
 
 class IncidentRecord(BaseModel):
@@ -121,6 +133,12 @@ class FeatureSpecBuildApproval(BaseModel):
     repo_root: str
     request_summary: str = ""
     build_argv_extra: List[str] = Field(default_factory=list)
+    # Unit D11 (ADR 0101): the `feature_spec` packet `cmd_plan` created for this spec.
+    # The approve handler signs it (the PM's approval is the signing act, mirroring
+    # `_approve_level_1_decision`) and threads `--packet-id` into the enqueued build, so
+    # the admission check the build now runs can pass. Empty only for a plan created
+    # before this field existed.
+    feature_spec_packet_id: str = ""
 
 
 class FeatureBuildResult(BaseModel):

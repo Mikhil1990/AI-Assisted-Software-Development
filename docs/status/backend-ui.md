@@ -23,22 +23,25 @@
 
 ### Entry index — newest first
 
-12 entries, 486 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+15 entries, 554 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-08-31 | first Agents-page load no longer imports the Claude Agent SDK. | 504–511 |
-| 2026-08-29 | native skill runs now reach run history (phase-b/13, unit P2 complete). | 490–503 |
-| 2026-08-29 | `app.vyomgrid.com` cut over to Auth0 (phase-b/12 task 03, P1 complete). | 482–489 |
-| 2026-08-29 | `local` auth mode deleted (phase-b/12 task 01). | 468–481 |
-| 2026-08-26 | (later session) — hosted dashboard deployed to `app.vyomgrid.com`. | 286–467 |
-| 2026-08-26 | (later session) — `GET /healthz` added for deploy-platform health probes. | 280–285 |
-| 2026-08-26 | (later session) — brand mark swapped to a geometric V. | 273–279 |
-| 2026-08-26 | [`agent-cli serve` lock must cover connect, not only Alembic ()](#agent-cli-serve-lock-must-cover-connect-not-only-alembic-2026-08-26) | 227–272 |
-| 2026-08-26 | [`agent-cli serve` boot race fixed ()](#agent-cli-serve-boot-race-fixed-2026-08-26) | 210–226 |
-| 2026-08-24 | onboarding checklist built (phase-d/06 task 01, complete). | 144–209 |
-| 2026-08-23 | auth boundary built (phase-d/01 task 02). | 101–143 |
-| 2026-08-16 | React/Vite SPA frontend — ✅ built. | 86–100 |
+| 2026-09-06 | decision-verb UI and the advisory RICE score at `feature_scope` | 549–582 |
+| 2026-09-06 | `POST /api/packets/upload` and the bounded shape-review pass | 534–548 |
+| 2026-09-06 | "yellow" is a derived label on the dossier, and it blocks nothing | 516–533 |
+| 2026-08-31 | first Agents-page load no longer imports the Claude Agent SDK. | 507–515 |
+| 2026-08-29 | native skill runs now reach run history (phase-b/13, unit P2 complete). | 493–506 |
+| 2026-08-29 | `app.vyomgrid.com` cut over to Auth0 (phase-b/12 task 03, P1 complete). | 485–492 |
+| 2026-08-29 | `local` auth mode deleted (phase-b/12 task 01). | 471–484 |
+| 2026-08-26 | (later session) — hosted dashboard deployed to `app.vyomgrid.com`. | 289–470 |
+| 2026-08-26 | (later session) — `GET /healthz` added for deploy-platform health probes. | 283–288 |
+| 2026-08-26 | (later session) — brand mark swapped to a geometric V. | 276–282 |
+| 2026-08-26 | [`agent-cli serve` lock must cover connect, not only Alembic ()](#agent-cli-serve-lock-must-cover-connect-not-only-alembic-2026-08-26) | 230–275 |
+| 2026-08-26 | [`agent-cli serve` boot race fixed ()](#agent-cli-serve-boot-race-fixed-2026-08-26) | 213–229 |
+| 2026-08-24 | onboarding checklist built (phase-d/06 task 01, complete). | 147–212 |
+| 2026-08-23 | auth boundary built (phase-d/01 task 02). | 104–146 |
+| 2026-08-16 | React/Vite SPA frontend — ✅ built. | 89–103 |
 
 <!-- END GENERATED: log-index -->
 
@@ -509,3 +512,71 @@ import lived at the top of `agent_core/models/agent_sdk_client.py`, so the first
 behaviour is unchanged (ADR 0005 seam untouched). No SPA, route, or registry change. Docs-sync
 slabs on this file (constraints I6, building-block listing, product-rules layout, phase-b/11 task
 text) still describe the client correctly; only `map/02` gained the lazy-import edge.
+
+**2026-09-06 — "yellow" is a derived label on the dossier, and it blocks nothing** (unit D10,
+spec phase-d/19 `tasks/03`+`tasks/04`, [ADR 0099](../decisions/0099-the-typed-packet-is-the-unit-of-agent-to-agent-exchange-provenance-is-first-class.md)
+§4 + [ADR 0039](../decisions/0039-blocking-edges-have-no-budget-staleness-is-surfaced-not-enforced.md)).
+A feature is **yellow** when any packet in its required set is `absent`, is unsigned, or is a
+`customer_upload` whose bounded shape review returned `thin`/`missing_fields` (that third condition
+is unreachable until `tasks/07`). It is computed fresh on every read by
+`agent_monitoring/yellow.py::compute_yellow` — **no stored column in either backend, no migration,
+no backfill, no reconciliation job** — and carried in the `GET /api/dossiers/{id}`,
+`GET /api/runs/{id}` and `GET /api/dossiers/{id}/required-packets` responses. **It is rendered and
+nothing else: no code path branches on it to refuse a merge, a build or a deploy** (ADR 0039). It
+clears when the condition clears, on the next read; there is no "clear yellow" action because
+nothing is stored to clear. Same session also added `POST /api/packets/absent` (declare a required
+packet absent with a mandatory reason — `producer='absent'` is a first-class value, not a missing
+row) and `GET /api/dossiers/{id}/required-packets` ("here is what we need from you"). Test count
+`571 → 590 passed` (19 new test cases across `test_packet_provenance.py` and `test_yellow.py`, spec
+Evaluation Criteria that ask for "a test"). Detail:
+[phase-d-implementation-log.md](phase-d-implementation-log.md).
+
+**2026-09-06 — `POST /api/packets/upload` and the bounded shape-review pass** (unit D10, spec
+phase-d/19 `tasks/07`, session B4 — **unit D10 complete**). A customer who declined a step uploads
+the document themselves; a **bounded class-C hosted pass** (`agent_core/packet_shape_review.py` —
+[ADR 0083](../decisions/0083-connector-remediation-is-a-bounded-hosted-llm-pass-that-never-writes-to-a-customer-cloud.md)
+shape, **not a new agent**; [ADR 0069](../decisions/0069-agent-llm-routing-is-per-workload-class-fireworks-serves-everything-but-code-generation.md)
+class C — `qwen3p7-plus`, temp 0.2, grammar mode, agent key `shape_review`) checks it against the
+type's declared shape and returns exactly one of `usable｜thin｜missing_fields` + the field list,
+stored under `payload_json.shape_review`. **The review informs; it never signs** — a `usable`
+verdict leaves the packet `draft`; only `POST /api/packets/{id}/sign` (a human) signs it (ADR 0035,
+VD9). **Failure-safe:** the pass raising or timing out still stores the document, with no verdict,
+and the feature reads yellow (`unreviewed_upload`). This makes yellow's `shape_review_thin_or_missing`
+condition reachable (it was noted "unreachable until `tasks/07`" above). Oversized document ⇒ `413`,
+nothing stored. Test count `604 → 627 passed` (12 skipped unchanged). Detail:
+[phase-d-implementation-log.md](phase-d-implementation-log.md).
+
+**2026-09-06 — decision-verb UI and the advisory RICE score at `feature_scope`** (unit D12, spec
+phase-d/21 `tasks/03`+`04`, session B2 — **unit D12 complete**). Two backend additions and their SPA
+surfaces, no new tests (K7):
+
+- **`feature_scores`** (migration `0046`): a versioned, insert-only RICE row per dossier
+  (`agent_monitoring/feature_score.py`, same no-`LLMClient` shape as `benchmark.py`/`yellow.py`).
+  Effort derives from the dossier's `feature_spec` packet's task-breakdown shape, Confidence from the
+  same packet-provenance signals `yellow.py` reads (read independently, not imported), Impact partly
+  from Change Impact's `BlastRadiusScore` (read-only — untouched by this unit). **Reach is
+  human-only**, with no default anywhere — `rice` is `NULL` until a human enters it. Runs once
+  automatically at dossier-open (`agent_core/cli/dossier.py`, beside where CIA's blast radius is
+  already read) and again via `POST /api/dossiers/{id}/feature-score/rescore`; `PATCH
+  /api/dossiers/{id}/feature-score` records a human edit to any subset of the four inputs, always as
+  a **new version** — there is no update path. `GET /api/dossiers/{id}` and `GET
+  /api/dossiers/{id}/feature-score` both return `{feature_score, risk_score}` as two distinct
+  top-level objects, never blended. No comparison against a numeric literal exists anywhere in this
+  path — advisory only (ADR 0039).
+- **The SPA's decision-verb UI** (`components/DecisionActions.tsx`, shared by `Approvals.tsx` and
+  `Dossier.tsx`'s per-section gate row): all six verbs on every approval card — `approve`/`reject`
+  unchanged, `approve_with_conditions`/`kill`/`hold`/`recycle` newly wired to
+  `POST /api/approvals/{id}/decision` (the route session B1 built but never exposed in the UI).
+  Reason is required client-side for `reject`/`kill`/`recycle`; `recycle` sits behind its own
+  `ConfirmDialog` naming the producing agent and that it costs a model call. `Dossier.tsx` also gains
+  `FeatureScoreBlock` at section §01 — the four RICE inputs with `derived`/`human` labels, Reach
+  editable inline, a "Re-derive" action, and the risk score rendered in its own block underneath, with
+  no colour or ordering implying pass/fail.
+
+Docs reconciled: [approval-model.md](../product/approval-model.md) (state machine and the
+regeneration/`supersedes` markers were already closed by session B1's `tasks/02`); [hitl-decision-
+model.md](../product/hitl-decision-model.md) row 10 widened to all six verbs, row 1 records the
+advisory RICE score; [map/04-data-contracts.md](../constitution/product/map/04-data-contracts.md)
+gains the `feature_scores` table; [architecture/10-quality-requirements.md](../architecture/10-quality-requirements.md)
+gains the value-vs-risk distinction. Test count unchanged, `653 passed, 12 skipped`. Detail:
+[phase-d-implementation-log.md](phase-d-implementation-log.md).

@@ -27,7 +27,7 @@ from fastapi.responses import JSONResponse, RedirectResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from agent_core.integrations.email import email_client_from_env
-from agent_monitoring import auth, db, telemetry
+from agent_monitoring import auth, db, packet_types, telemetry
 from agent_monitoring.staleness import recompute_section_staleness
 from agent_monitoring.auth import AuthConfig, Identity
 
@@ -218,6 +218,94 @@ class Level1DecisionRequest(BaseModel):
     **always** created — there is no field here that makes it self-answer."""
 
     feature_description: str
+
+
+class ApproveRequest(BaseModel):
+    """Optional POST /api/approvals/{id}/approve body. Only meaningful on a
+    `level_1_decision` gate (unit D10, ADR 0100 §3): `ratified_personas` is the
+    architect's edited required-persona set. Omit it and the computed set stands."""
+
+    ratified_personas: Optional[List[str]] = None
+
+
+class DecisionRequest(BaseModel):
+    """POST /api/approvals/{id}/decision body (unit D12, ADR 0102 §1). `decision` is one
+    of the six verbs in `LEGAL_DECISIONS`; an unrecognised value is a `400` naming all six.
+    `reason` is required for `reject`, `kill` and `recycle` (validated in
+    `resolve_approval_decision`, not here — one shared check, not a per-verb one).
+    `conditions` is only meaningful for `approve_with_conditions`; `packet_id` names the
+    packet those conditions should also be copied onto, when there is one."""
+
+    decision: str
+    reason: Optional[str] = None
+    conditions: Optional[List[str]] = None
+    packet_id: Optional[str] = None
+    ratified_personas: Optional[List[str]] = None
+
+
+class FeatureScoreEditRequest(BaseModel):
+    """PATCH /api/dossiers/{id}/feature-score body (unit D12 tasks/04, ADR 0102 §4). Every
+    field is optional — only the ones given are recorded with `*_source='human'`
+    (`agent_monitoring.feature_score.edit_feature_score`); the rest carry forward from
+    the latest version unchanged. Reach is the only field with no derived value ever, so
+    it is the one a caller must supply before `rice` renders at all."""
+
+    reach: Optional[int] = None
+    impact: Optional[int] = None
+    confidence: Optional[int] = None
+    effort: Optional[int] = None
+
+
+class PacketCreateRequest(BaseModel):
+    """POST /api/packets body (unit D10, ADR 0099 §1/§3, spec phase-d/19 `tasks/02`).
+    `subject_type` is **not** client-supplied — it is fixed per `type` by the registry
+    (`packet_types.PACKET_TYPES`), so a caller cannot mismatch the two. `status` is
+    always `draft`; only `POST /api/packets/{id}/sign` moves a packet to `signed`
+    (ADR 0035, ADR 0099 §5)."""
+
+    type: str
+    producer: str
+    subject_id: str
+    payload_json: dict
+    repo_connection_ids: Optional[List[str]] = None
+    produced_by: Optional[str] = None
+
+
+class PacketSignRequest(BaseModel):
+    """POST /api/packets/{id}/sign body. `signed_against` is the content version the
+    signature is made against; defaults to the packet's own `version` when omitted."""
+
+    signed_against: Optional[int] = None
+
+
+class PacketAbsentRequest(BaseModel):
+    """POST /api/packets/absent body (unit D10, ADR 0099 §4, spec phase-d/19 `tasks/03`
+    Step 2). Declares a required packet **absent** — a first-class resolution, not a
+    failure. `reason` is **mandatory**: a blank or whitespace-only reason is a `400`,
+    because an unexplained absence is exactly what this route exists to prevent (spec
+    Review Note 1). `subject_type` is fixed per `type` by the registry, as for
+    `POST /api/packets`."""
+
+    type: str
+    subject_id: str
+    reason: str
+    repo_connection_ids: Optional[List[str]] = None
+
+
+class PacketUploadRequest(BaseModel):
+    """POST /api/packets/upload body (unit D10, ADR 0099 §5, spec phase-d/19 `tasks/07`).
+    A customer who declined to run a step produces the document themselves and uploads
+    it. Creates a packet with `producer='customer_upload'`, `produced_by=<caller>`,
+    `status='draft'`. `subject_type` is fixed per `type` by the registry. The bounded
+    shape-review pass runs on the way in and its verdict is stored under the reserved
+    `shape_review` key — but **only a human signature** ever moves the packet to `signed`
+    (ADR 0035, VD9). A `document` whose JSON serialisation exceeds the size bound is a
+    `413` and nothing is stored."""
+
+    type: str
+    subject_id: str
+    document: dict
+    repo_connection_ids: Optional[List[str]] = None
 
 
 class SeamChangeRequest(BaseModel):
@@ -808,7 +896,20 @@ def _approve_feature_spec_build_approval(conn, approval: dict, org_id: str, reso
     task_file_path = approved_dir / f"{approval['id']}.md"
     task_file_path.write_text(data.task_file_content)
 
-    build_argv = ["--task-file", str(task_file_path)] + data.build_argv_extra
+    # Unit D11 (ADR 0101): the PM's approval of this gate is the human signing act for the
+    # `feature_spec` packet `cmd_plan` created — mirroring `_approve_level_1_decision`,
+    # which signs the `repo_handoff` on approval. The signed packet's id is then threaded
+    # into the build, which now fails closed without a valid one.
+    packet_argv: list = []
+    if data.feature_spec_packet_id:
+        packet = db.get_packet(conn, org_id, data.feature_spec_packet_id)
+        if packet and packet["status"] != "signed":
+            db.sign_packet(
+                conn, org_id, data.feature_spec_packet_id, signed_by=resolved_by
+            )
+        packet_argv = ["--packet-id", data.feature_spec_packet_id]
+
+    build_argv = ["--task-file", str(task_file_path)] + packet_argv + data.build_argv_extra
 
     try:
         job_id = enqueue_job("build", build_argv, org_id)
@@ -930,7 +1031,14 @@ DRIFT_CHECK_GATE = "drift_check"
 # substitute, exactly like every other dossier gate.
 LEVEL_1_DECISION_PERSONA = "architect"
 
-DOSSIER_GATE_TYPES = ("feature_scope", "feature_spec", "test_coverage")
+# unit D10 (ADR 0100 §1/§3): the UX Designer's sign-off gate. A persona gate with **no
+# arc42 section** — it ratifies the feature's UX intent, not a baseline section — opened
+# only when `ux_designer` is in the ratified set, exactly like every other persona gate
+# after this task. Distinct from `product_manager`'s `feature_spec` (VD13 — PM and UX are
+# two people).
+UX_INTENT_GATE = "ux_intent"
+
+DOSSIER_GATE_TYPES = ("feature_scope", "feature_spec", "test_coverage", UX_INTENT_GATE)
 # unit S6 (ADR 0053 §3): auto coverage applies only to the three approvals-backed gates,
 # keyed here by persona. tech_lead / domain_expert (sections 11/12) ratify with no
 # approvals row — nowhere to hang the accountability payload — so auto for them is
@@ -950,7 +1058,138 @@ DOSSIER_PERSONAS = (
     # org-level Architect slot), NO new dossier gate (`DOSSIER_GATE_SECTION` /
     # `_maybe_open_closing_gate` untouched — a sixth mandatory gate breaks ADR 0094 §7).
     "architect",
+    # unit D10 (ADR 0100 §1, VD13): `ux_designer` joins the dossier vocabulary and gains a
+    # `ux_intent` packet type + gate. PM and UX are two distinct personas held by two
+    # distinct people (VD13) — never one gate with two signatures. Vocabulary only, exactly
+    # as `architect` did: NOT in `ALLOWED_ORG_PERSONAS`. It adds no *unconditional* gate —
+    # every persona gate is now conditional on the ratified set (ADR 0100 §4), so ADR 0094
+    # §7's two-touchpoint cap is preserved, not raised.
+    "ux_designer",
 )
+
+# unit D10 (ADR 0100 §3): the reserved key inside `dossiers.claims_json` carrying the
+# computed + ratified required-persona set. `claims_json` is otherwise a `{persona:
+# user_id}` map; this one key holds an object, never a user id, and `api_get_dossier`
+# strips it from the `claims` it returns. No migration was available to add a column
+# (spec phase-d/19 `tasks/06`). ADR 0053 §2's "no `claims_json` sentinel" objection was
+# that `{persona: string}` cannot carry structured data — a single nested object can, and
+# every other reader uses `.get(persona)`, never iteration.
+DOSSIER_META_CLAIMS_KEY = "__dossier_meta__"
+
+# unit D10 (ADR 0100 §3): on level-1 approval — and ONLY then (spec Review Note 7) — one
+# gate opens per persona in the ratified set. business_stakeholder's `feature_scope`
+# ratifies §01; product_manager's `feature_spec` §03; qa_test_owner's `test_coverage`
+# §10; ux_designer's is the section-less `ux_intent` gate.
+RATIFIED_PERSONA_APPROVAL_GATE = {
+    "business_stakeholder": "feature_scope",
+    "product_manager": "feature_spec",
+    "qa_test_owner": "test_coverage",
+    "ux_designer": UX_INTENT_GATE,
+}
+# tech_lead / domain_expert ratify §11 / §12 with a plain status flip, no approvals row
+# (D5) — unchanged. Listed here so the close condition knows their section is theirs.
+RATIFIED_PERSONA_SECTION_FLIP = {"tech_lead": "11", "domain_expert": "12"}
+# every dossier section a persona gate ratifies. A section whose persona is NOT in the
+# ratified set is marked `not_required` at level-1 approval so the close condition stays
+# reachable (ADR 0100 §3 — the dependency-bump path).
+CONDITIONAL_SECTION_PERSONA = {
+    "01": "business_stakeholder",
+    "03": "product_manager",
+    "10": "qa_test_owner",
+    "11": "tech_lead",
+    "12": "domain_expert",
+}
+_SECTION_RESOLVED_FOR_CLOSE = ("ratified", "not_required")
+
+
+def split_dossier_claims(claims_json: Optional[str]) -> Tuple[dict, dict]:
+    """`(persona_claims, meta)` from a dossier's `claims_json` (unit D10, ADR 0100 §3).
+    The object under `DOSSIER_META_CLAIMS_KEY` is separated out so callers iterating the
+    `{persona: user_id}` map never see it."""
+    raw = json.loads(claims_json or "{}")
+    meta = raw.pop(DOSSIER_META_CLAIMS_KEY, None) or {}
+    return raw, meta
+
+
+def dossier_persona_claims(dossier: Optional[dict]) -> dict:
+    """The `{persona: user_id}` claim map for a dossier, meta key removed (unit D10)."""
+    return split_dossier_claims((dossier or {}).get("claims_json"))[0]
+
+
+def dossier_required_personas(dossier: Optional[dict]) -> dict:
+    """The computed/ratified required-persona record (unit D10, ADR 0100 §3). `proposed`
+    is what `compute_required_personas` returned; `ratified` is the architect's set at the
+    level-1 gate (`None` until level-1 approves)."""
+    rp = split_dossier_claims((dossier or {}).get("claims_json"))[1].get("required_personas") or {}
+    return {
+        "proposed": rp.get("proposed") or [],
+        "over_inclusive": bool(rp.get("over_inclusive")),
+        "over_inclusive_note": rp.get("over_inclusive_note"),
+        "ratified": rp.get("ratified"),
+        "ratified_at": rp.get("ratified_at"),
+        "history": rp.get("history") or [],
+    }
+
+
+def persona_packet_type_map() -> dict:
+    """Ratified-persona key → the packet type that persona produces, **derived from the
+    frozen registry** (unit D13, ADR 0103 §1, spec phase-d/22 `tasks/01` Step 1).
+
+    The mapping is `{spec.producer_persona_or_agent: type}` for every entry in
+    `packet_types.PACKET_TYPES` whose producer is a persona in the dossier / org
+    vocabulary. `feature_spec` is produced by the `feature_planning` **agent**, not a
+    persona slot, so it is absent here and stays unconditional on `cmd_build`
+    (spec Review Note 5). A seventh packet type, or a renamed persona, needs no edit
+    to a second list — this is the one derivation.
+    """
+    from agent_monitoring import packet_types
+
+    known = set(DOSSIER_PERSONAS) | set(ALLOWED_ORG_PERSONAS)
+    return {
+        spec.producer_persona_or_agent: ptype
+        for ptype, spec in packet_types.PACKET_TYPES.items()
+        if spec.producer_persona_or_agent in known
+    }
+
+
+def required_packet_types_for_personas(personas) -> list:
+    """The packet types a ratified persona set owes, in `PACKET_TYPES` declaration order
+    (a stable order for the admission loop — ADR 0103 §1). Personas that owe no packet
+    type contribute nothing."""
+    from agent_monitoring import packet_types
+
+    mapping = persona_packet_type_map()
+    want = {mapping[p] for p in (personas or []) if p in mapping}
+    return [t for t in packet_types.PACKET_TYPES if t in want]
+
+
+def merge_dossier_meta(conn, org_id: str, dossier_id: str, meta_patch: dict) -> None:
+    """Merge `meta_patch` into the dossier's reserved meta object inside `claims_json`,
+    leaving the `{persona: user_id}` entries untouched (unit D10, ADR 0100 §3)."""
+    dossier = db.get_dossier(conn, org_id, dossier_id)
+    if not dossier:
+        return
+    raw = json.loads(dossier["claims_json"] or "{}")
+    meta = dict(raw.get(DOSSIER_META_CLAIMS_KEY) or {})
+    meta.update(meta_patch)
+    raw[DOSSIER_META_CLAIMS_KEY] = meta
+    db.update_dossier_claims(conn, org_id, dossier_id, raw)
+
+
+def store_dossier_proposed_personas(
+    conn, org_id: str, dossier_id: str, *, proposed, over_inclusive, over_inclusive_note
+) -> None:
+    """Store what `ProductUnderstandingAgent.compute_required_personas` returned, from the
+    `open-dossier` runtime job (unit D10, ADR 0100 §1). The architect ratifies it at the
+    existing `level_1_decision` gate — this never opens a gate itself (Review Note 7)."""
+    dossier = db.get_dossier(conn, org_id, dossier_id)
+    existing = split_dossier_claims((dossier or {}).get("claims_json"))[1].get("required_personas") or {}
+    merge_dossier_meta(conn, org_id, dossier_id, {"required_personas": {
+        **existing,
+        "proposed": list(proposed or []),
+        "over_inclusive": bool(over_inclusive),
+        "over_inclusive_note": over_inclusive_note,
+    }})
 
 # unit D8 (ADR 0092 §5): the accountable persona per arc42 section, transcribed from
 # spec-ontology.md § Section ownership. `api_open_section_ratification` validates
@@ -1927,37 +2166,48 @@ def _approve_cloud_change_gate(conn, approval: dict, org_id: str, resolved_by: s
 
 
 def _maybe_open_closing_gate(conn, org_id: str, dossier_id: str) -> None:
-    """Business Stakeholder's go/no-go (D5's "bookending" pattern) is the last gate
-    resolved, once every other section is ratified — a second `feature_scope` approval,
-    created only when 03/11/12/10 are all `ratified` and no such closing gate is open or
-    already resolved yet."""
+    """The closing go/no-go (D5's "bookending") is the dossier's single mandatory
+    close-time human touchpoint — the second of ADR 0094 §7's two unconditional stops
+    (the first being level-1). It opens once every *required* section is resolved
+    (`ratified` or, for a section whose persona is not in the ratified set, `not_required`
+    — unit D10, ADR 0100 §3) and no persona gate is still pending.
+
+    It is a second `feature_scope` approval, assigned to `business_stakeholder` when that
+    persona is in the ratified set, otherwise to the `architect` who signed level-1
+    (fallback signer, unit D10 — the close decision itself is never conditional even when
+    every persona gate is). Unassigned ⇒ an org admin substitutes, like any dossier gate."""
     dossier = db.get_dossier(conn, org_id, dossier_id)
     if not dossier or dossier["status"] != "open" or not dossier["primary_run_id"]:
         return
+    run_id = dossier["primary_run_id"]
     sections = json.loads(dossier["sections_json"])
-    if any(sections.get(s) != "ratified" for s in ("03", "11", "12", "10")):
+    if any(sections.get(s) not in _SECTION_RESOLVED_FOR_CLOSE for s in ("01", "03", "11", "12", "10")):
         return
-    existing = [
-        a for a in db.list_approvals(conn, org_id)
-        if a["run_id"] == dossier["primary_run_id"] and a["type"] == "feature_scope"
-    ]
-    if not existing or any(g["status"] == "pending" for g in existing):
-        # No opening gate yet (shouldn't happen — it's created alongside feature_spec),
-        # or it's still unresolved: the closing go/no-go can't be the next gate to act
-        # on while an earlier feature_scope approval is still open.
+    run_approvals = [a for a in db.list_approvals(conn, org_id) if a["run_id"] == run_id]
+    # every approvals-backed persona gate (incl. the opening feature_scope) must be
+    # resolved before the go/no-go can be the next thing to act on.
+    if any(
+        a["status"] == "pending"
+        and a["type"] in (*RATIFIED_PERSONA_APPROVAL_GATE.values(),)
+        for a in run_approvals
+    ):
         return
-    if len(existing) >= 2:
-        return  # the opening gate plus the closing gate already exist
-    claims = json.loads(dossier["claims_json"] or "{}")
+    existing_scope = [a for a in run_approvals if a["type"] == "feature_scope"]
+    if any(g["status"] == "pending" for g in existing_scope):
+        return
+    if len(existing_scope) >= 2:
+        return  # opening + closing feature_scope already exist
+    persona_claims = dossier_persona_claims(dossier)
+    ratified = set(dossier_required_personas(dossier)["ratified"] or [])
+    signer = "business_stakeholder" if "business_stakeholder" in ratified else LEVEL_1_DECISION_PERSONA
     closing_gate_id = db.create_approval(
-        conn, dossier["primary_run_id"], "feature_scope", None,
-        persona="business_stakeholder", assigned_to=claims.get("business_stakeholder"),
+        conn, run_id, "feature_scope", None,
+        persona=signer, assigned_to=persona_claims.get(signer),
     )
-    # unit S6 trigger 2 (Review Note 12): the closing go/no-go is a covered gate too — if
-    # business_stakeholder is on auto, it is auto-resolved like the opening one.
-    _enqueue_auto_persona_decision(
-        conn, org_id, dossier["id"], "business_stakeholder", closing_gate_id
-    )
+    # unit S6 trigger 2 (Review Note 12): if the closing signer is on auto, resolve it
+    # from a model recommendation like the opening one. `architect` is not a covered
+    # persona, so the fallback path is always human — this is a no-op then.
+    _enqueue_auto_persona_decision(conn, org_id, dossier["id"], signer, closing_gate_id)
 
 
 def _enqueue_auto_persona_decision(
@@ -2002,9 +2252,15 @@ def _approve_dossier_gate(conn, approval: dict, org_id: str, resolved_by: str, i
 
     if approval["type"] == "feature_scope":
         sections = json.loads(dossier["sections_json"])
-        if sections.get("01") == "ratified":
-            # A second feature_scope approval on this dossier is the closing go/no-go —
-            # the first one (created at open) already ratified section 01.
+        prior_resolved_scope = [
+            a for a in db.list_approvals(conn, org_id)
+            if a["run_id"] == approval["run_id"] and a["type"] == "feature_scope"
+            and a["id"] != approval["id"] and a["status"] in ("approved", "rejected")
+        ]
+        # The closing go/no-go is the second feature_scope resolved on this dossier — or,
+        # when `business_stakeholder` was not in the ratified set, the *only* one (§01 was
+        # marked `not_required` at level-1 approval, unit D10, ADR 0100 §3).
+        if prior_resolved_scope or sections.get("01") in _SECTION_RESOLVED_FOR_CLOSE:
             db.close_dossier(conn, org_id, dossier["id"])
             # unit D8 (ADR 0094 §5/§6, `tasks/09`): the second and last mandatory human
             # touchpoint. Write what the work really reached, then ask the signer about
@@ -2023,8 +2279,12 @@ def _approve_dossier_gate(conn, approval: dict, org_id: str, resolved_by: str, i
             db.update_dossier_sections(conn, org_id, dossier["id"], sections)
     else:
         sections = json.loads(dossier["sections_json"])
-        sections[DOSSIER_GATE_SECTION[approval["type"]]] = "ratified"
-        db.update_dossier_sections(conn, org_id, dossier["id"], sections)
+        # `ux_intent` (unit D10) is a section-less persona gate — the UX Designer signs
+        # the feature's UX intent, not a baseline section — so it flips nothing here.
+        arc42 = DOSSIER_GATE_SECTION.get(approval["type"])
+        if arc42:
+            sections[arc42] = "ratified"
+            db.update_dossier_sections(conn, org_id, dossier["id"], sections)
         _maybe_open_closing_gate(conn, org_id, dossier["id"])
 
     return db.get_approval(conn, org_id, approval["id"])
@@ -2139,17 +2399,104 @@ def _level_1_dossier(conn, approval: dict, org_id: str) -> dict:
     return dossier
 
 
-def _approve_level_1_decision(conn, approval: dict, org_id: str, resolved_by: str, identity: "Identity") -> dict:
+def _handoff_view(packet: dict) -> dict:
+    """Reshape a `type='repo_handoff'` packet row back into D8's per-repo hand-off
+    response shape, byte-identical (unit D10, ADR 0099 §3 fold, spec phase-d/19
+    `tasks/01` Step 6) — including `section_05_version`, the version-stamp field name
+    the SPA reads."""
+    return {
+        "id": packet["id"],
+        "tenant_id": packet["tenant_id"],
+        "dossier_id": packet["subject_id"],
+        "repo_connection_id": packet["repo_connection_ids"][0] if packet["repo_connection_ids"] else None,
+        "document_json": json.dumps(packet["payload_json"]),
+        "section_05_version": packet["signed_against"],
+        "created_at": packet["created_at"],
+        "document": packet["payload_json"],
+    }
+
+
+def _proposed_persona_keys(dossier: dict) -> list:
+    """The persona keys of the computed (proposed) set stored on a dossier (unit D10)."""
+    return [e["persona"] for e in dossier_required_personas(dossier)["proposed"] if e.get("persona")]
+
+
+def _open_ratified_persona_gates(conn, org_id: str, dossier: dict, ratified: list) -> list:
+    """Open one gate per persona in `ratified` (unit D10, ADR 0100 §3). **Reached only
+    from `_approve_level_1_decision`** — the persona-set pass never self-applies (spec
+    Review Note 7). Sections whose persona is *not* ratified are marked `not_required` so
+    the close condition stays reachable (the dependency-bump path). Returns the approval
+    ids opened."""
+    run_id = dossier["primary_run_id"]
+    persona_claims = dossier_persona_claims(dossier)
+    ratified_set = set(ratified or [])
+    opened: list = []
+    for persona, gate_type in RATIFIED_PERSONA_APPROVAL_GATE.items():
+        if persona not in ratified_set:
+            continue
+        approval_id = db.create_approval(
+            conn, run_id, gate_type, dossier.get("pr_url"),
+            persona=persona, assigned_to=persona_claims.get(persona),
+        )
+        # unit S6 (ADR 0053): auto coverage narrows in *reach* (only a ratified persona),
+        # not in mechanism — the same standing-delegation enqueue as before.
+        _enqueue_auto_persona_decision(conn, org_id, dossier["id"], persona, approval_id)
+        opened.append(approval_id)
+    sections = json.loads(dossier["sections_json"])
+    changed = False
+    for section, persona in CONDITIONAL_SECTION_PERSONA.items():
+        if persona not in ratified_set and sections.get(section) != "ratified":
+            sections[section] = "not_required"
+            changed = True
+    if changed:
+        db.update_dossier_sections(conn, org_id, dossier["id"], sections)
+    return opened
+
+
+def _withdraw_dropped_persona_gates(conn, org_id: str, dossier: dict, prev_ratified: list, new_ratified: list) -> list:
+    """On a superseding level-1 (unit D10, ADR 0100 §6): a persona dropped from the
+    ratified set has its still-**pending** gate marked `withdrawn` with a reason — never
+    deleted, and with **no** downstream regeneration (Review Note 12). Already-resolved
+    gates are left exactly as they are. Returns the withdrawn approval ids."""
+    dropped = set(prev_ratified or []) - set(new_ratified or [])
+    if not dropped:
+        return []
+    run_id = dossier["primary_run_id"]
+    drop_gate_types = {RATIFIED_PERSONA_APPROVAL_GATE[p] for p in dropped if p in RATIFIED_PERSONA_APPROVAL_GATE}
+    withdrawn: list = []
+    for a in db.list_approvals(conn, org_id):
+        if (
+            a["run_id"] == run_id
+            and a["status"] == "pending"
+            and a["type"] in drop_gate_types
+            and a.get("persona") in dropped
+        ):
+            db.resolve_approval(
+                conn, a["id"], status="withdrawn",
+                reason="persona removed from the ratified set by a superseding level-1 decision",
+                resolved_by=None,
+            )
+            withdrawn.append(a["id"])
+    return withdrawn
+
+
+def _approve_level_1_decision(
+    conn, approval: dict, org_id: str, resolved_by: str, identity: "Identity",
+    ratified_personas: Optional[list] = None,
+) -> dict:
     """Resolve a `level_1_decision` gate (unit D8, ADR 0094 §2/§3). On approval:
 
     1. write **one `predicted` `dossier_touches` row per touched block, seam and section**
        (`db.add_dossier_touches` is idempotent on its unique key — a second resolve
        inserts nothing);
-    2. **cut and store the per-repo hand-offs** — one `dossier_handoffs` row per repo
-       connection the dispatch names, each stamped with the current `baseline_sections`
-       version of `"05"`. Written **once**: `db.put_dossier_handoff` refuses to overwrite
-       (ADR 0094 §3), so a re-opened level-1 gate skips a repo that already has a hand-off
-       rather than raising.
+    2. **cut and store the per-repo hand-offs** — one `type='repo_handoff'` packet per
+       repo connection the dispatch names (unit D10, ADR 0099 §3 fold), each stamped with
+       the current `baseline_sections` version of `"05"` as `signed_against`. Written
+       **once**: `db.create_packet` refuses to overwrite a `repo_handoff` for the same
+       `(dossier, connection)` (ADR 0094 §3, carried forward verbatim), so a re-opened
+       level-1 gate skips a repo that already has a hand-off rather than raising, and
+       **enqueues no `level-2` job for it** (unit D13, ADR 0103 §5, VD10) — one
+       `level-2` job is enqueued per newly-cut hand-off, carrying that packet's id.
 
     `predicted` is never overwritten by the `actual` touches `tasks/09` writes at close —
     they are separate rows, and the gap between them is the benchmark (ADR 0094 §5)."""
@@ -2175,21 +2522,83 @@ def _approve_level_1_decision(conn, approval: dict, org_id: str, resolved_by: st
     section_05 = db.get_baseline_section(conn, org_id, dossier["product_id"], "05")
     section_05_version = section_05["version"] if section_05 else 0
     for repo_connection_id in dispatch.get("repos", []):
-        if db.get_dossier_handoff(conn, org_id, dossier["id"], repo_connection_id) is not None:
+        if db.list_packets(
+            conn, org_id, subject_type="dossier", subject_id=dossier["id"],
+            type="repo_handoff", repo_connection_id=repo_connection_id,
+        ):
             continue  # cut once — a re-opened gate never regenerates a stored hand-off
-        db.put_dossier_handoff(
+        handoff_packet = db.create_packet(
             conn,
             org_id,
-            dossier["id"],
-            repo_connection_id=repo_connection_id,
-            document=level_1.build_repo_handoff(
+            type="repo_handoff",
+            producer="agent",
+            subject_type="dossier",
+            subject_id=dossier["id"],
+            repo_connection_ids=[repo_connection_id],
+            payload_json=level_1.build_repo_handoff(
                 dispatch,
                 dossier_id=dossier["id"],
                 repo_connection_id=repo_connection_id,
                 section_05_version=section_05_version,
             ),
-            section_05_version=section_05_version,
+            signed_by=resolved_by,
+            signed_against=section_05_version,
+            status="signed",
         )
+        # unit D13 (ADR 0103 §5, VD10): one `level-2` job per repo, carrying the packet
+        # id this loop just cut — the id never travels by convention. A repo skipped
+        # above (hand-off already existed) enqueues nothing: re-approving a level-1 gate
+        # must not re-dispatch level-2 sessions (spec Review Note 12 / Evaluation
+        # Criteria — zero additional packets, zero additional jobs on a re-resolve).
+        from agent_core.orchestrator import enqueue_job
+
+        enqueue_job(
+            "level-2",
+            [
+                "--handoff-packet-id", handoff_packet["id"],
+                "--repo-connection-id", repo_connection_id,
+                "--repo-path", ".",
+            ],
+            org_id,
+        )
+
+    # unit D10 (ADR 0100 §3): ratify the required-persona set and open its gates. This is
+    # the ONLY place a dossier persona gate opens — the computed set never self-applies
+    # (spec Review Note 7). `ratified_personas` is the architect's edited set from the
+    # approve call; absent one, the computed `proposed` set stands. An **empty** ratified
+    # set is legal — it opens zero persona gates and the dossier still reaches close via
+    # the go/no-go (ADR 0100 §3, the dependency-bump path).
+    rp = dossier_required_personas(dossier)
+    prev_ratified = rp["ratified"]
+    if ratified_personas is None:
+        new_ratified = _proposed_persona_keys(dossier) if prev_ratified is None else list(prev_ratified)
+    else:
+        vocab = set(RATIFIED_PERSONA_APPROVAL_GATE) | set(RATIFIED_PERSONA_SECTION_FLIP)
+        new_ratified = [p for p in dict.fromkeys(ratified_personas) if p in vocab]
+
+    history = list(rp["history"])
+    if prev_ratified is not None:
+        # A superseding level-1 (ADR 0100 §6): record it, withdraw dropped personas'
+        # still-open gates, keep resolved gates resolved, regenerate nothing downstream.
+        history.append({
+            "ratified": list(prev_ratified),
+            "superseded_at": datetime.now(timezone.utc).isoformat(),
+            "superseded_by_approval": approval["id"],
+        })
+        _withdraw_dropped_persona_gates(conn, org_id, dossier, prev_ratified, new_ratified)
+
+    merge_dossier_meta(conn, org_id, dossier["id"], {"required_personas": {
+        "proposed": rp["proposed"],
+        "over_inclusive": rp["over_inclusive"],
+        "over_inclusive_note": rp["over_inclusive_note"],
+        "ratified": new_ratified,
+        "ratified_at": datetime.now(timezone.utc).isoformat(),
+        "ratified_by": resolved_by,
+        "history": history,
+    }})
+    dossier = db.get_dossier(conn, org_id, dossier["id"])  # re-read: sections/meta moved
+    _open_ratified_persona_gates(conn, org_id, dossier, new_ratified)
+    _maybe_open_closing_gate(conn, org_id, dossier["id"])
 
     return db.get_approval(conn, org_id, approval["id"])
 
@@ -2393,7 +2802,10 @@ def _resolve_drift_check(
     return db.get_approval(conn, org_id, approval["id"])
 
 
-def approve_approval(conn, org_id: str, approval_id: str, resolved_by: str, identity: Optional["Identity"] = None) -> dict:
+def approve_approval(
+    conn, org_id: str, approval_id: str, resolved_by: str, identity: Optional["Identity"] = None,
+    ratified_personas: Optional[list] = None,
+) -> dict:
     approval = db.get_approval(conn, org_id, approval_id)
     if not approval:
         raise LookupError(f"Approval {approval_id} not found")
@@ -2424,7 +2836,9 @@ def approve_approval(conn, org_id: str, approval_id: str, resolved_by: str, iden
     if approval["type"] == PROFILE_RATIFICATION_GATE:
         return _approve_profile_ratification(conn, approval, org_id, resolved_by)
     if approval["type"] == LEVEL_1_DECISION_GATE:
-        return _approve_level_1_decision(conn, approval, org_id, resolved_by, identity)
+        return _approve_level_1_decision(
+            conn, approval, org_id, resolved_by, identity, ratified_personas=ratified_personas
+        )
     if approval["type"] == SEAM_CHANGE_GATE:
         return _approve_seam_change(conn, approval, org_id, resolved_by, identity)
     if approval["type"] == DRIFT_CHECK_GATE:
@@ -2542,6 +2956,200 @@ def reject_approval(
         raise RuntimeError(f"gh pr comment failed: {err or out}")
 
     db.resolve_approval(conn, approval_id, status="rejected", reason=reason, resolved_by=resolved_by)
+    return db.get_approval(conn, org_id, approval_id)
+
+
+# --- Decision verbs (unit D12, ADR 0102 §1) ---------------------------
+#
+# `approvals.status` keeps exactly its three existing values (`pending|approved|rejected`)
+# — it is read by every dispatch branch above, in both backends and the SPA, and none of
+# them is touched here. The verb a reviewer actually invoked lives in the new `decision`
+# column instead, written by `db.set_approval_decision` — a column-only UPDATE that never
+# reads or writes `status`. `approve`/`reject` still run through the existing
+# `approve_approval`/`reject_approval` dispatch unchanged; `kill` and `recycle` reuse
+# `reject_approval` too (both map to `status="rejected"` per the table below) — the only
+# thing `recycle` adds beyond `reject` is task 02's regeneration job, layered on top of
+# this function, never inside it. `hold` is the one verb that never calls either: it must
+# leave `status` at `pending` and the row in the queue (Review Note 2).
+
+LEGAL_DECISIONS = ("approve", "approve_with_conditions", "reject", "kill", "hold", "recycle")
+
+DECISION_TO_STATUS = {
+    "approve": "approved",
+    "approve_with_conditions": "approved",
+    "reject": "rejected",
+    "kill": "rejected",
+    "hold": "pending",
+    "recycle": "rejected",
+}
+
+_REASON_REQUIRED_DECISIONS = ("reject", "kill", "recycle")
+
+# Unit D12 tasks/02 (ADR 0102 §2, VD10/VD11). `repo_handoff`'s only producer is a
+# byproduct of approving the level-1 gate, and `feature_intent`'s only producer is an
+# inbound ADO webhook ingress — neither is an independently re-invokable agent call, so
+# recycling either is refused outright rather than silently no-op'd or guessed at.
+NOT_RECYCLABLE_PACKET_TYPES = ("repo_handoff", "feature_intent")
+
+
+def _resolve_recycle_packet_id(approval: dict, packet_id: Optional[str]) -> Optional[str]:
+    """The caller-supplied `packet_id` (the same `DecisionRequest` field
+    `approve_with_conditions` already reuses) names the packet to recycle. Falls back to
+    a packet id recorded on the approval's own `patch_data`, under any of the
+    per-flow key names in use today, for a caller that already has the approval loaded
+    and did not think to resupply the id."""
+    if packet_id:
+        return packet_id
+    patch_data = approval.get("patch_data")
+    if not patch_data:
+        return None
+    try:
+        data = json.loads(patch_data)
+    except (TypeError, ValueError):
+        return None
+    for key in ("packet_id", "feature_spec_packet_id", "test_plan_packet_id", "deployment_view_packet_id"):
+        if data.get(key):
+            return data[key]
+    return None
+
+
+def _notify_packet_recycle(conn, org_id: str, packet: dict, reason: str, *, mode: str) -> None:
+    """Steps 4/5 (unit D12 tasks/02): a recycled `customer_upload` or `absent` packet has
+    no producing agent to re-run — it re-uses P4's generic broadcast notifier
+    (`notify_approval_created`) rather than a second notification mechanism."""
+    from agent_monitoring.notifications import notify_approval_created
+
+    if mode == "reask":
+        detail = (
+            f"Recycle requested for a declared-absent '{packet['type']}' packet "
+            f"({packet['id']}) — reviewer's reason: {reason}. Please provide this packet."
+        )
+    else:
+        detail = (
+            f"Recycle requested for the uploaded '{packet['type']}' packet "
+            f"({packet['id']}) — reviewer's reason: {reason}. Please upload a revised version."
+        )
+    notify_approval_created("packet_recycle", run_id=None, detail=detail, conn=conn, org_id=org_id)
+
+
+def _regenerate_recycled_packet(conn, org_id: str, packet: dict, reason: str) -> None:
+    """Unit D12 tasks/02 (ADR 0102 §2, VD3/VD4). Dispatches by the packet's *producer*
+    (not only its type) — the same packet type can arrive from an agent, a customer
+    upload, or a declared absence (unit D10), and each recycles differently:
+
+    - `producer == "absent"` (Step 5): re-asks for the packet, no job, no packet row.
+    - `producer == "customer_upload"` (Step 4): notifies the uploader with the reason,
+      no job.
+    - `producer == "agent"`: enqueues one regeneration job for the producing agent,
+      carrying the reason. The packet is marked `superseded` the moment the job is
+      requested, not when it finishes — a failed regeneration job then leaves the old
+      packet inert and the failure visible instead of silently staying authoritative for
+      a redo nobody completed, and it is never auto-retried (Review Note 5). The job's
+      own `create_packet`/`supersede_packet` call, if it succeeds, writes the real
+      replacement with `version` + 1 and `supersedes` pointing here.
+
+    No cascade (Review Note 4): only this one packet is touched or enqueued for; nothing
+    derived from it is regenerated, marked, or enqueued here.
+    """
+    from agent_core.orchestrator import enqueue_job
+
+    producer = packet["producer"]
+    if producer == "absent":
+        _notify_packet_recycle(conn, org_id, packet, reason, mode="reask")
+        return
+    if producer == "customer_upload":
+        _notify_packet_recycle(conn, org_id, packet, reason, mode="reupload")
+        return
+
+    payload = packet.get("payload_json") or {}
+    recycle_action = payload.get("_recycle_action")
+    recycle_argv = payload.get("_recycle_argv")
+    if not recycle_action or not recycle_argv:
+        raise ValueError(
+            f"packet {packet['id']!r} (type={packet['type']!r}) has no recorded "
+            "regeneration input and cannot be recycled — it predates unit D12 tasks/02"
+        )
+    db.mark_packet_superseded(conn, org_id, packet["id"])
+    argv = list(recycle_argv) + ["--recycle-of", packet["id"], "--recycle-reason", reason]
+    enqueue_job(recycle_action, argv, org_id)
+
+
+def resolve_approval_decision(
+    conn,
+    org_id: str,
+    approval_id: str,
+    decision: str,
+    *,
+    reason: Optional[str] = None,
+    resolved_by: str,
+    identity: Optional["Identity"] = None,
+    conditions: Optional[list] = None,
+    packet_id: Optional[str] = None,
+    ratified_personas: Optional[list] = None,
+) -> dict:
+    """The one entry point for the six ADR 0102 §1 verbs. Shared reason validation for the
+    three rejecting verbs (Review Note 3) happens before any of them touches the row."""
+    if decision not in LEGAL_DECISIONS:
+        raise ValueError(f"Unknown decision {decision!r} (allowed: {list(LEGAL_DECISIONS)})")
+    if decision in _REASON_REQUIRED_DECISIONS and not (reason and reason.strip()):
+        raise ValueError(f"A reason is required for {decision!r}")
+
+    if decision == "hold":
+        approval = db.get_approval(conn, org_id, approval_id)
+        if not approval:
+            raise LookupError(f"Approval {approval_id} not found")
+        if approval["status"] != "pending":
+            raise ValueError(f"Approval {approval_id} is not pending (status={approval['status']})")
+        db.set_approval_decision(conn, approval_id, decision, reason=reason)
+        return db.get_approval(conn, org_id, approval_id)
+
+    if decision in ("approve", "approve_with_conditions"):
+        approve_approval(
+            conn, org_id, approval_id, resolved_by, identity=identity, ratified_personas=ratified_personas
+        )
+        conditions_json = json.dumps(conditions) if decision == "approve_with_conditions" and conditions else None
+        db.set_approval_decision(conn, approval_id, decision, conditions_json=conditions_json)
+        if decision == "approve_with_conditions" and conditions and packet_id:
+            # Nothing verifies a condition (ADR 0102 §1 Consequences, deliberate) — this
+            # only makes it visible on the packet for whoever signs next.
+            db.attach_conditions_to_packet(conn, org_id, packet_id, conditions)
+        return db.get_approval(conn, org_id, approval_id)
+
+    # reject, kill, recycle: all three map to status="rejected" (ADR 0102 §1) and all three
+    # require a reason (validated above), so they share the existing reject dispatch. What
+    # distinguishes them is recorded only in `decision` — `kill` closes the subject for good
+    # and `recycle` additionally regenerates (task 02); neither difference belongs in
+    # `reject_approval`, which stays exactly as it was for plain `reject`.
+    #
+    # `recycle`'s target packet is resolved and validated *before* the row is touched
+    # (same pattern as the shared reason check above) — VD10/VD11 refuse `repo_handoff`/
+    # `feature_intent` with a 400 and must leave the approval untouched and no packet
+    # row changed, not partially resolve it first.
+    target_packet = None
+    if decision == "recycle":
+        approval = db.get_approval(conn, org_id, approval_id)
+        if not approval:
+            raise LookupError(f"Approval {approval_id} not found")
+        target_packet_id = _resolve_recycle_packet_id(approval, packet_id)
+        if not target_packet_id:
+            raise ValueError("'recycle' requires packet_id naming the packet to regenerate")
+        target_packet = db.get_packet(conn, org_id, target_packet_id)
+        if target_packet is None:
+            raise LookupError(f"No packet {target_packet_id!r} for org {org_id!r}")
+        if target_packet["type"] in NOT_RECYCLABLE_PACKET_TYPES:
+            reason_detail = (
+                "its only producer is a byproduct of approving the level-1 gate — the fix "
+                "for a wrong hand-off is revisiting level-1, not recycling (VD10)"
+                if target_packet["type"] == "repo_handoff"
+                else "its only producer is an inbound ADO webhook ingress, not an "
+                "independently re-invokable agent step (VD11)"
+            )
+            raise ValueError(f"'{target_packet['type']}' packets cannot be recycled — {reason_detail}")
+
+    reject_approval(conn, org_id, approval_id, reason, resolved_by, identity=identity)
+    db.set_approval_decision(conn, approval_id, decision)
+    if decision == "recycle":
+        _regenerate_recycled_packet(conn, org_id, target_packet, reason)
     return db.get_approval(conn, org_id, approval_id)
 
 

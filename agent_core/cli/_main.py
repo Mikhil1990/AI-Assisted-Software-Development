@@ -12,8 +12,8 @@ from agent_core.cli.audit import cmd_audit
 from agent_core.cli.infra import cmd_infra_audit, cmd_infra_propose, cmd_infra_verify
 from agent_core.cli.pipeline import cmd_pipeline_audit, cmd_pipeline_rerun_proposal, cmd_pipeline_author, cmd_sre_digest
 from agent_core.cli.correct import cmd_correct
-from agent_core.cli.plan_build import cmd_plan, cmd_build
-from agent_core.cli.native import cmd_context, cmd_plan_context, cmd_apply_patch
+from agent_core.cli.plan_build import cmd_plan, cmd_build, cmd_level_2
+from agent_core.cli.native import cmd_context, cmd_plan_context, cmd_apply_patch, cmd_admit_packet
 from agent_core.cli.reporting import cmd_report_run, cmd_report_baseline, cmd_report_docs_mirror
 from agent_core.cli.docs_ops import cmd_propose_guardrail, cmd_sync_docs, cmd_index_docs, cmd_materialize_session_digests, cmd_write_session_digest
 from agent_core.cli.jobs import cmd_eval, cmd_enqueue, cmd_reindex_push, cmd_jobs, cmd_schedules, cmd_worker, cmd_serve, cmd_doctor
@@ -231,6 +231,16 @@ def main() -> int:
     infra_audit_parser.add_argument(
         "--repo-connection-id", help="Hosted repo connection id to attach audit reports / --report-baseline's §07 post to (optional)"
     )
+    infra_audit_parser.add_argument(
+        "--recycle-of",
+        help="Unit D12 tasks/02 (ADR 0102 §2): id of the 'deployment_view' packet this run supersedes "
+        "on a recycle. Set by the recycle job enqueue, not by hand.",
+    )
+    infra_audit_parser.add_argument(
+        "--recycle-reason",
+        help="The SRE reviewer's reason for the recycle (unit D12 tasks/02) — folded into the "
+        "narration question Infrastructure actually sees, not just recorded.",
+    )
     infra_audit_parser.set_defaults(func=cmd_infra_audit)
 
     infra_propose_parser = subparsers.add_parser(
@@ -243,6 +253,16 @@ def main() -> int:
     )
     infra_propose_parser.add_argument(
         "--change", required=True, help="The config change intent, in plain text"
+    )
+    infra_propose_parser.add_argument(
+        "--packet-id",
+        help=(
+            "BREAKING (unit D13, ADR 0103 §6, VD11): REQUIRED — the id of a signed "
+            "'deployment_view' packet (produced by 'agent-cli infra-audit --cloud ...' "
+            "and signed by a human with the sre_ops slot) that admits this proposal. "
+            "Fails closed without a valid one — no proposal is posted, no cloud_change "
+            "approval opens, and there is no override flag."
+        ),
     )
     infra_propose_parser.add_argument("--repo-path", default=".", help="Path to target repository")
     infra_propose_parser.add_argument(
@@ -296,6 +316,15 @@ def main() -> int:
         "--system", choices=["github", "azure", "aws"], required=True, help="CI system"
     )
     pipeline_rerun_parser.add_argument("--run", required=True, help="The run id to propose a re-run for")
+    pipeline_rerun_parser.add_argument(
+        "--packet-id",
+        help=(
+            "BREAKING (unit D13, ADR 0103 §6, VD11): REQUIRED — the id of a signed "
+            "'deployment_view' packet that admits this proposal. Fails closed without "
+            "a valid one — no proposal is posted, no cloud_change approval opens, and "
+            "there is no override flag."
+        ),
+    )
     pipeline_rerun_parser.add_argument("--pipeline", help="The run's pipeline/workflow id (speeds the read)")
     pipeline_rerun_parser.add_argument("--repo-path", default=".", help="Path to target repository")
     pipeline_rerun_parser.add_argument("--repo-slug", help="owner/repo for GitHub Actions (else parsed from git remote)")
@@ -311,6 +340,15 @@ def main() -> int:
     )
     pipeline_author_parser.add_argument(
         "--system", choices=["github", "azure", "aws"], required=True, help="CI system to author for"
+    )
+    pipeline_author_parser.add_argument(
+        "--packet-id",
+        help=(
+            "BREAKING (unit D13, ADR 0103 §6, VD11): REQUIRED — the id of a signed "
+            "'deployment_view' packet that admits this proposal. Fails closed without "
+            "a valid one — no proposal is posted, no cloud_change approval opens, and "
+            "there is no override flag."
+        ),
     )
     pipeline_author_parser.add_argument("--repo-path", default=".", help="Path to target repository")
     pipeline_author_parser.add_argument("--repo-slug", help="owner/repo for GitHub Actions (else parsed from git remote)")
@@ -410,6 +448,24 @@ def main() -> int:
         help="Fetch the request text from the ticket named by --ticket-key/--ticket-provider "
         "(webhook worker path — the handler enqueues the reference, this command does the fetch; ADR 0059)",
     )
+    plan_parser.add_argument(
+        "--packet-id",
+        help=(
+            "BREAKING (unit D13, ADR 0103 §2/VD5): REQUIRED on the human-invoked path "
+            "(--request / --request-file) — the id of a signed 'feature_intent' packet "
+            "that admits this plan. Fails closed without a valid one; no override flag. "
+            "Mutually exclusive with --from-ticket, which produces its own packet."
+        ),
+    )
+    plan_parser.add_argument(
+        "--dossier-id",
+        help=(
+            "Optional (unit D13, ADR 0103 §2/VD4). Given ⇒ the packets this run writes "
+            "are dossier-subjected, the dossier's whole ratified required set is also "
+            "admission-checked, and yellow / the Required Inputs panel see them. Absent "
+            "⇒ run-subjected packets and the single unconditional type only."
+        ),
+    )
     plan_parser.add_argument("--ado-organization", help="ADO organization (with --from-ticket, when --ticket-key is a bare id)")
     plan_parser.add_argument("--ado-project", help="ADO project (with --from-ticket, when --ticket-key is a bare id)")
     plan_parser.add_argument(
@@ -438,12 +494,40 @@ def main() -> int:
         "--ticket-thin", action="store_true",
         help="This ticket was flagged thin (D5) — the write-back comment notes it so a PM knows to double-check",
     )
+    plan_parser.add_argument(
+        "--recycle-of",
+        help="Unit D12 tasks/02 (ADR 0102 §2): id of the 'feature_spec' packet this run supersedes "
+        "on a recycle — the new packet's 'supersedes' names it and it becomes 'superseded'. Set by "
+        "the recycle job enqueue, not by hand.",
+    )
+    plan_parser.add_argument(
+        "--recycle-reason",
+        help="The reviewer's reason for the recycle (unit D12 tasks/02) — folded into the request "
+        "text Feature Planning actually sees, not just recorded.",
+    )
     plan_parser.set_defaults(func=cmd_plan)
 
     build_parser = subparsers.add_parser(
         "build", help="Feature Build: implement an approved task file as code+tests and open a draft PR"
     )
     build_parser.add_argument("--task-file", required=True, help="Path to an approved task file (e.g. feature-plans/task.md)")
+    build_parser.add_argument(
+        "--packet-id",
+        required=True,
+        help=(
+            "Id of the signed 'feature_spec' packet that admits this build (unit D11, ADR 0101). "
+            "The build fails closed without a valid one — there is no override flag."
+        ),
+    )
+    build_parser.add_argument(
+        "--dossier-id",
+        help=(
+            "Optional (unit D13, ADR 0103 §2/VD4). Given ⇒ the dossier's whole ratified "
+            "required set is admission-checked in addition to the unconditional "
+            "'feature_spec' check. Absent ⇒ D11's behaviour, unchanged — 'feature_spec' "
+            "is still required (Review Note 5)."
+        ),
+    )
     build_parser.add_argument("--repo-path", default=".", help="Path to target repository")
     build_parser.add_argument(
         "--test-command", nargs="+", help="Sandbox test command to run on the implementation before opening a draft PR"
@@ -457,7 +541,60 @@ def main() -> int:
     build_parser.add_argument(
         "--initiated-by", help="Actor who started this run (set by the job orchestrator; falls back to git user.email when absent)"
     )
+    build_parser.add_argument(
+        "--recycle-of",
+        help="Unit D12 tasks/02 (ADR 0102 §2): id of the 'test_plan' packet this run supersedes "
+        "on a recycle. Set by the recycle job enqueue, not by hand.",
+    )
+    build_parser.add_argument(
+        "--recycle-reason",
+        help="The QA reviewer's reason for the recycle (unit D12 tasks/02) — folded into the task "
+        "file content Feature Build actually sees, not just recorded.",
+    )
     build_parser.set_defaults(func=cmd_build)
+
+    level_2_parser = subparsers.add_parser(
+        "level-2",
+        help=(
+            "Level-2 session (unit D13, ADR 0103 §5): admit a signed 'repo_handoff' "
+            "keyed on this repo's connection, plan against its slice, and produce this "
+            "repo's own 'feature_spec'. Enqueued once per repo by a level-1 approval; "
+            "also runnable directly (ADR 0031)."
+        ),
+    )
+    level_2_parser.add_argument(
+        "--handoff-packet-id",
+        required=True,
+        help="Id of the signed 'repo_handoff' packet this repo's level-2 session consumes.",
+    )
+    level_2_parser.add_argument(
+        "--repo-connection-id",
+        required=True,
+        help=(
+            "This repo's connection id — checked against the hand-off's "
+            "repo_connection_ids (a two-repo feature refuses the other repo's packet, "
+            "'wrong_addressee')."
+        ),
+    )
+    level_2_parser.add_argument("--repo-path", default=".", help="Path to target repository")
+    level_2_parser.add_argument(
+        "--output-dir", default="feature-plans",
+        help="Directory to write spec.md/task.md into (relative to --repo-path unless absolute)",
+    )
+    level_2_parser.add_argument(
+        "--initiated-by", help="Actor who started this run (set by the job orchestrator)"
+    )
+    level_2_parser.add_argument(
+        "--recycle-of",
+        help="Unit D12 tasks/02 (ADR 0102 §2): id of the 'feature_spec' packet this run supersedes "
+        "on a recycle. Set by the recycle job enqueue, not by hand.",
+    )
+    level_2_parser.add_argument(
+        "--recycle-reason",
+        help="The reviewer's reason for the recycle (unit D12 tasks/02) — folded into the request "
+        "text Feature Planning actually sees, not just recorded.",
+    )
+    level_2_parser.set_defaults(func=cmd_level_2)
 
     plan_context_parser = subparsers.add_parser(
         "plan-context",
@@ -523,6 +660,43 @@ def main() -> int:
         "--commit-message", help="Override the commit message (default derives from --incident-titles)"
     )
     apply_patch_parser.set_defaults(func=cmd_apply_patch)
+
+    from agent_monitoring.packet_types import PACKET_TYPES
+
+    admit_packet_parser = subparsers.add_parser(
+        "admit-packet",
+        help=(
+            "Admission-check a signed input packet before a gated agent runs (unit D11, "
+            "ADR 0101 §3). Deterministic, no LLM call. The shared entry point the "
+            "claude_plugin native skills reach so both execution paths run the one "
+            "validation function. Fails closed — no skip/force/offline flag."
+        ),
+    )
+    admit_packet_parser.add_argument(
+        "--packet-id",
+        help="Id of the signed packet that admits this run (single-type door; needs --expected-type)",
+    )
+    admit_packet_parser.add_argument(
+        "--expected-type",
+        choices=sorted(PACKET_TYPES),
+        help="The packet type this agent consumes (ADR 0099 §3); paired with --packet-id",
+    )
+    admit_packet_parser.add_argument(
+        "--dossier-id",
+        help=(
+            "Admit the dossier's WHOLE ratified required set in one call (unit D13, "
+            "ADR 0103 §1). Mutually exclusive with --packet-id/--expected-type. Refuses "
+            "on the first type that fails; no ratified set ⇒ refuse, empty set ⇒ proceed."
+        ),
+    )
+    admit_packet_parser.add_argument(
+        "--org-id", help="This run's org id — checked against the packet's tenant_id when given"
+    )
+    admit_packet_parser.add_argument(
+        "--repo-connection-id",
+        help="This run's repo connection id — checked against the packet's repo_connection_ids when given",
+    )
+    admit_packet_parser.set_defaults(func=cmd_admit_packet)
 
     report_run_parser = subparsers.add_parser(
         "report-run",

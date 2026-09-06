@@ -1,8 +1,11 @@
 # Customer Onboarding & Security Guide
 
-> **Audience:** Engineering Leads, System Architects, Security/DevOps Engineers, and Organization Admins.  
+> **Audience:** anyone onboarding an organization. **§0 and §2 need no technical background** —
+> they are for the org admin. **§1 and §3–§5** are for the person doing the technical setup
+> (cloud access, or local-mode install).  
 > **Platform:** VyomGrid SDLC Agent Platform (`https://app.vyomgrid.com`)  
 > **Security Classification:** Public / Customer-Facing Documentation  
+> **New to this? Start with [§0 — What onboarding is, in plain terms](#0-what-onboarding-is--in-plain-terms-start-here).**  
 > **This page is what ships today.** What connecting a repo *should* leave behind (a short file in
 > their git plus one hosted how-to and brain) is vision only —
 > [future-activities.md](../vision/future-activities.md) §D. Not built.
@@ -29,6 +32,54 @@ If you are a fast-moving team looking to get started immediately, follow these t
 3. **Ratify Profile**: Open the link displayed in your terminal, review the auto-detected stack, and click **Ratify Profile** in your **Approval Inbox**. You are live!
 
 *(For enterprise infrastructure, federated cloud grants, Terraform modules, and compliance guarantees, see below).*
+
+---
+
+## 0. What onboarding is — in plain terms (start here)
+
+**Onboarding is teaching the platform about your product so its agents can reason about it.**
+Nothing in your product is changed or moved. Think of it like a new senior engineer's first
+week: they get a copy of the code, read your architecture notes, are given **read-only** access
+to your cloud console, and learn who on your team signs off on what. Onboarding is the
+written-down version of exactly that.
+
+### Who does what
+
+| Person | Their part | Technical? |
+|---|---|---|
+| **The person who invited you** (VyomGrid product owner) | Emails you a one-time **founder link** that creates your organization | — |
+| **Your org admin** (normally whoever clicks the link first) | Signs in, connects the repo, answers a plain-language profile, clicks **Ratify** | No |
+| **Whoever can create cloud access** (the same person, or a separate infra/DevOps team) | Runs one script in your AWS / Azure / GCP console, pastes two values back | Yes — this one step |
+
+If the admin can't do the cloud step, they generate a **hand-off link** from the Connect cloud
+panel and send it to the right person. That person needs no account, and the link does exactly
+one thing.
+
+### Two ways to connect your repo — pick one
+
+|  | **Hosted mode** | **Local mode** |
+|---|---|---|
+| Where your code is read | VyomGrid clones it into a temporary sandbox, then wipes it | Only on your own machine or CI — **it never leaves** |
+| Who runs the analysis | VyomGrid's servers | You do, with a one-line command |
+| What you install | Nothing — click **Install GitHub App** in the web app | A small command-line tool (see §3) |
+| Best for | Teams who want VyomGrid to run PR reviews and background analysis automatically | Teams with strict "code stays in-house" rules |
+| Uploaded either way | Only a **structural map** — file names, imports, API routes — plus progress status. **Never your source code, secrets, or file contents.** |
+
+### What onboarding creates
+
+By the time you click **Ratify**, the platform holds:
+
+- your **organization** — the private boundary everything else lives in;
+- a **structural map** of your code (the "X-ray" agents read instead of raw code);
+- a **first-draft architecture description**, written by an agent from that map — waiting for
+  your people to review and sign, section by section;
+- a copy of your **existing documentation**, for reference;
+- one **read-only cloud connection** per cloud you connect;
+- your **Product Profile** — the answers to the plain-language questionnaire;
+- your **team roster** — who is admin, and later, who owns which review role.
+
+Nothing here executes or writes anything in your systems. Every cloud connection is read-only,
+and the architecture description is a draft until a human signs it.
 
 ---
 
@@ -121,6 +172,10 @@ In the dashboard, navigate to **Settings → Connected Repositories → Connect 
 #### Option A: Hosted Mode (Cloud Cloned & Sandboxed)
 * Choose **Hosted Mode** if you want VyomGrid workers to automatically run indexing, PR reviews, and background analysis.
 * Click **Install GitHub App** (or select Azure DevOps / GitLab).
+* **The GitHub App is set up entirely from the web app.** Clicking **Install GitHub App** sends
+  you to GitHub's own permission screen, where you tick the repositories to share; GitHub then
+  returns you to the dashboard with the connection made. It is a **GitHub-side integration** —
+  not a program on your computer, and nothing to do with the VS Code extension or a desktop app.
 * Grant access to only the specific repositories you want analyzed.
 * Access tokens are ephemeral, injected at clone time via `GIT_ASKPASS`, and executed in an isolated sandbox (`agent_core/sandbox.py`).
 
@@ -835,9 +890,50 @@ If you require automated SQL log enrichment for errors:
 
 ---
 
+### Step 6: When you decline to run a step yourself
+
+Each feature is worked as a **dossier**, and the platform expects a small set of typed
+documents for it — a feature intent, a feature spec, a UX intent, a test plan, and so on.
+On the dossier's **Packets** panel, **Settings → (dossier) → Required packets** shows, for
+each one, exactly what shape we need and which persona owes it.
+
+You are never forced to produce all of them. If your team does a step outside the platform —
+or simply doesn't do it — open the Packets panel, pick the packet type, and click **Declare
+absent**. A short **reason is required** (a blank one is rejected): "we don't do formal UX
+for internal tools", "the PM owns this in Jira", and so on.
+
+**Declaring a packet absent does not fail anything.** The run is not marked failed, no merge,
+build or deploy is blocked. The feature simply shows a **yellow** label with the reason on
+hover — a signal for whoever reviews the work, never a gate. It clears on its own if you
+later supply and sign the document; there is nothing to "un-flag".
+
+If instead you want to produce the document yourself, use the shape shown on the Required
+packets panel and **upload it** from the same panel (paste the document as JSON). A bounded
+review checks it against the expected shape and labels it **usable**, **thin**, or
+**missing fields** (naming which fields), shown next to the packet. The review is advice
+only — **it never signs.** The packet stays a draft until someone clicks **Sign** next to
+it; that human signature is the only thing that ratifies it, and it also clears the yellow
+label. If the review can't run, the document is still stored — it just shows as an
+unreviewed upload (still yellow, still nothing blocked) until it is signed. Very large
+documents are rejected; keep an uploaded document under ~256 KB.
+
+---
+
 ## 3. Local-First Onboarding (Using Your Local Coding Tool)
 
 If your team uses local AI coding assistants (such as **Claude Code**, **Cursor**, **Windsurf**, or a CLI agent), you can run the entire repository onboarding locally.
+
+> **In plain terms:** in local mode the platform never touches your repository. You install a
+> small command-line tool and *you* run one command, inside a checkout you already have on your
+> machine or CI. It reads the files locally, builds the structural map, and sends only that map
+> plus a progress report back to your dashboard over HTTPS. Your source code, secrets and file
+> contents are never uploaded and never stored. If the platform can't be reached, the report
+> waits in a local file and is delivered on the next run.
+>
+> **You install two things** — the `agent-platform` CLI and the `codebase-memory-mcp` graph
+> engine (§3.1) — plus a Personal Access Token from the web app that tells the platform which
+> org the run belongs to. Run `agent-cli doctor` first: it lists exactly what is missing before
+> you go any further.
 
 ### 3.1 Local Environment Prerequisites
 Ensure you have the following installed on your workstation:

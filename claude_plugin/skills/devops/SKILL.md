@@ -37,28 +37,51 @@ uv run agent-cli pipeline-audit --system github --question "which deploy pipelin
 `--dry-run` the digest persists via `create_audit_report(kind="pipeline")` and shows in
 **Activity** (a run type, not an approval).
 
+## Step 1.5 — admit the `deployment_view` packet (unit D13, ADR 0103 §6)
+
+**BREAKING.** Steps 2 and 3 below post a `ChangeProposal` that opens a `cloud_change`
+approval, and both now require `--packet-id` naming a signed `deployment_view` packet —
+the read the `infrastructure` skill's `agent-cli infra-audit --cloud ...` produces and a
+human with the `sre_ops` slot signs. Admit it first so a refusal surfaces before any
+proposal is built:
+
+```bash
+uv run agent-cli admit-packet --packet-id <id> --expected-type deployment_view
+```
+
+A non-zero exit means the packet is missing, unsigned, the wrong type, or the hosted app
+is unreachable — relay the diagnostic verbatim and stop; there is no override flag. The
+Infrastructure agent produces this packet and consumes none itself — do not ask it to run
+this check. Neither does the SRE agent, which opens no approval and proposes nothing
+([ADR 0061](../../../docs/decisions/0061-cloud-operations-is-three-agents-two-solution-proposers-and-one-problem-finder.md)
+§1).
+
 ## Step 2 — propose a re-run (never trigger one)
 
 ```bash
-uv run agent-cli pipeline-rerun-proposal --system github --run <run id> --repo-path /path/to/repo
+uv run agent-cli pipeline-rerun-proposal --system github --run <run id> --packet-id <id> --repo-path /path/to/repo
 ```
 
 This prints a `ChangeProposal` whose **Commands** section is the literal re-run invocation
 (`gh run rerun <id>`) for **you** to run in your terminal, plus a read-only
-`expected_check` the platform runs afterward to confirm your re-run started. Without
-`--dry-run` it opens one `cloud_change` approval assigned to the org's **SRE/Ops** approver
+`expected_check` the platform runs afterward to confirm your re-run started. `--packet-id`
+is admitted again inline before anything posts (the same one check, VD11 — no second
+copy); missing or unadmitted ⇒ exit 1, no HTTP POST, no approval. Without `--dry-run` a
+successful post opens one `cloud_change` approval assigned to the org's **SRE/Ops**
+approver
 ([ADR 0063](../../../docs/decisions/0063-the-sre-ops-approver-is-an-org-scoped-persona-slot-not-a-per-dossier-claim.md)).
 There is no `--trigger` / `--now` flag — the platform never calls the re-run API.
 
 ## Step 3 — author a new pipeline (spec phase-b/24 unit R9)
 
 ```bash
-uv run agent-cli pipeline-author --system github --repo-path /path/to/repo --open-pr
+uv run agent-cli pipeline-author --system github --packet-id <id> --repo-path /path/to/repo --open-pr
 ```
 
 Inspects the repo's real build (its test command, language, Dockerfile) and drafts a
 pipeline file grounded in it — never a template. `--open-pr` opens a **draft** PR of the
-file; a human reviews and a human deploys. No `--deploy` flag exists.
+file; a human reviews and a human deploys. No `--deploy` flag exists. Same `--packet-id`
+requirement and inline admission as Step 2.
 
 ## Step 4 — report the run
 

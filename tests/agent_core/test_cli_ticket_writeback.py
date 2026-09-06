@@ -50,11 +50,17 @@ def _plan_args(repo_root, **overrides) -> argparse.Namespace:
     defaults = dict(
         request="Add CSV export to the billing report",
         request_file=None,
+        from_ticket=False,
         files=[],
         clarifying_answers=None,
         repo_path=str(repo_root),
         output_dir="feature-plans",
         initiated_by=None,
+        # Unit D13 (ADR 0103 §2/VD5): the human --request path now requires a signed
+        # `feature_intent` packet id. Tests stub `require_admitted_packet` to pass — the
+        # packet machinery is covered by tests/agent_core/test_packet_admission.py.
+        packet_id="pkt-feature-intent-1",
+        dossier_id=None,
         ticket_key=None,
         ticket_url=None,
         ticket_provider=None,
@@ -64,7 +70,20 @@ def _plan_args(repo_root, **overrides) -> argparse.Namespace:
     return argparse.Namespace(**defaults)
 
 
-def test_plan_embeds_ticket_marker_in_task_file(tmp_path, monkeypatch, monitoring_paths):
+@pytest.fixture
+def _admit_ok(monkeypatch):
+    """Stub the shared admission check so the human --request plan path passes it
+    (unit D13, ADR 0103 §2/VD5)."""
+    import agent_core.packet_admission as _pa
+
+    monkeypatch.setattr(
+        _pa,
+        "require_admitted_packet",
+        lambda packet_id, **kw: _pa.AdmittedPacket(packet={"id": packet_id}, declared_absent=False),
+    )
+
+
+def test_plan_embeds_ticket_marker_in_task_file(tmp_path, monkeypatch, monitoring_paths, _admit_ok):
     repo_root = tmp_path / "repo"
     _init_repo(repo_root)
     monkeypatch.setattr(cli.plan_build, "build_llm_client", lambda config: StubLLMClient(PLAN_RESPONSE))
@@ -98,7 +117,7 @@ def test_plan_embeds_ticket_marker_in_task_file(tmp_path, monkeypatch, monitorin
     assert posted_thin is False
 
 
-def test_plan_write_back_failure_is_non_fatal(tmp_path, monkeypatch, monitoring_paths):
+def test_plan_write_back_failure_is_non_fatal(tmp_path, monkeypatch, monitoring_paths, _admit_ok):
     repo_root = tmp_path / "repo"
     _init_repo(repo_root)
     monkeypatch.setattr(cli.plan_build, "build_llm_client", lambda config: StubLLMClient(PLAN_RESPONSE))
@@ -128,7 +147,7 @@ def test_plan_write_back_failure_is_non_fatal(tmp_path, monkeypatch, monitoring_
     assert runs[0]["status"] == "succeeded"
 
 
-def test_plan_thin_flag_reaches_write_back(tmp_path, monkeypatch, monitoring_paths):
+def test_plan_thin_flag_reaches_write_back(tmp_path, monkeypatch, monitoring_paths, _admit_ok):
     repo_root = tmp_path / "repo"
     _init_repo(repo_root)
     monkeypatch.setattr(cli.plan_build, "build_llm_client", lambda config: StubLLMClient(PLAN_RESPONSE))
@@ -153,7 +172,7 @@ def test_plan_thin_flag_reaches_write_back(tmp_path, monkeypatch, monitoring_pat
     assert calls == [True]
 
 
-def test_plan_without_ticket_key_skips_write_back(tmp_path, monkeypatch, monitoring_paths):
+def test_plan_without_ticket_key_skips_write_back(tmp_path, monkeypatch, monitoring_paths, _admit_ok):
     repo_root = tmp_path / "repo"
     _init_repo(repo_root)
     monkeypatch.setattr(cli.plan_build, "build_llm_client", lambda config: StubLLMClient(PLAN_RESPONSE))
@@ -184,6 +203,17 @@ def test_build_extracts_ticket_marker_and_threads_to_agent(tmp_path, monkeypatch
         encoding="utf-8",
     )
 
+    # Unit D11 (ADR 0101): cmd_build now admission-checks a signed `feature_spec` packet
+    # before doing anything. Stub the shared check to pass — the packet machinery itself
+    # is covered by tests/agent_core/test_packet_admission.py.
+    import agent_core.packet_admission as _pa
+
+    monkeypatch.setattr(
+        _pa,
+        "require_admitted_packet",
+        lambda packet_id, **kw: _pa.AdmittedPacket(packet={"id": packet_id}, declared_absent=False),
+    )
+
     monkeypatch.setattr(cli.plan_build, "build_llm_client", lambda config: StubLLMClient("## Explanation\nNothing to build."))
     monkeypatch.setattr(cli.plan_build, "config_has_credentials", lambda config: True)
 
@@ -198,6 +228,7 @@ def test_build_extracts_ticket_marker_and_threads_to_agent(tmp_path, monkeypatch
 
     args = argparse.Namespace(
         task_file=str(task_path),
+        packet_id="pkt-feature-spec-1",
         repo_path=str(repo_root),
         test_command=["true"],
         dry_run=True,

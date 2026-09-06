@@ -181,14 +181,53 @@ def _locate_run(system: str, run_id: str, ctx, pipeline_id: Optional[str]):
     return PipelineRun(id=str(run_id), pipeline_id=str(pipeline_id or ""), status="unknown")
 
 
+def _require_deployment_view(packet_id: Optional[str]):
+    """DevOps consumes the `deployment_view` Infrastructure produces before ANY
+    `ChangeProposal` it posts may open a `cloud_change` approval (unit D13, ADR 0103 §6,
+    VD11) — every DevOps command that reaches `hosted_client.post_cloud_proposal` shares
+    this one call, `cmd_infra_propose` included. Returns `None` on success, or the
+    diagnostic string to print to stderr before returning non-zero."""
+    from agent_core.packet_admission import (
+        PacketAdmissionError,
+        REFUSAL_MISSING,
+        format_refusal,
+        require_admitted_packet,
+    )
+
+    if not packet_id:
+        return format_refusal(
+            PacketAdmissionError(
+                reason=REFUSAL_MISSING,
+                expected_type="deployment_view",
+                detail=(
+                    "this command requires --packet-id naming a signed "
+                    "'deployment_view' packet before it may post a cloud_change "
+                    "proposal (unit D13, ADR 0103 §6, VD11). There is no override flag."
+                ),
+            )
+        )
+    try:
+        require_admitted_packet(packet_id, expected_type="deployment_view")
+    except PacketAdmissionError as err:
+        return format_refusal(err)
+    return None
+
+
 def cmd_pipeline_rerun_proposal(args: argparse.Namespace) -> int:
-    """`agent-cli pipeline-rerun-proposal --system <s> --run <id> [--pipeline <id>]
-    [--dry-run]` (spec phase-b/23 unit R8 VD3). Reads the run (read-only), asks
+    """`agent-cli pipeline-rerun-proposal --system <s> --run <id> --packet-id <id>
+    [--pipeline <id>] [--dry-run]` (spec phase-b/23 unit R8 VD3; **BREAKING**
+    `--packet-id`, unit D13, ADR 0103 §6, VD11). Reads the run (read-only), asks
     `DevOpsAgent.propose_rerun` for a `ChangeProposal` whose `commands[]` is the literal
     re-run invocation *for a human*, prints the Markdown, and — unless `--dry-run` — posts
-    it to open the SRE/Ops gate. The platform never triggers the re-run. There is no
+    it to open the SRE/Ops gate, admitting a signed `deployment_view` packet first (no
+    override flag). The platform never triggers the re-run. There is no
     `--trigger`/`--now` flag (adding one needs a new ADR)."""
     from agent_core.agents.devops import DevOpsAgent
+
+    refusal = _require_deployment_view(getattr(args, "packet_id", None))
+    if refusal is not None:
+        print(refusal, file=sys.stderr)
+        return 1
 
     repo_root = Path(args.repo_path).resolve()
     ctx = _pipeline_ctx(args, repo_root)
@@ -236,14 +275,21 @@ def cmd_pipeline_rerun_proposal(args: argparse.Namespace) -> int:
 
 
 def cmd_pipeline_author(args: argparse.Namespace) -> int:
-    """`agent-cli pipeline-author --system {github,azure,aws} [--repo-path .]
-    [--section-07 <path>] [--open-pr] [--dry-run]` (spec phase-b/24 unit R9). Authors a
-    pipeline definition grounded in the repo's real build (VD2), emits it as a
-    `ChangeProposal.iac_patch` and — with `--open-pr` — a **draft** PR, then opens the
-    SRE/Ops gate. Authoring only: there is no flag that reaches the CI system (VD3)."""
+    """`agent-cli pipeline-author --system {github,azure,aws} --packet-id <id>
+    [--repo-path .] [--section-07 <path>] [--open-pr] [--dry-run]` (spec phase-b/24 unit
+    R9; **BREAKING** `--packet-id`, unit D13, ADR 0103 §6, VD11). Authors a pipeline
+    definition grounded in the repo's real build (VD2), emits it as a
+    `ChangeProposal.iac_patch` and — with `--open-pr` — a **draft** PR, then admits a
+    signed `deployment_view` packet and opens the SRE/Ops gate. Authoring only: there is
+    no flag that reaches the CI system (VD3), and no override for the packet check."""
     from agent_core.agents.devops import DevOpsAgent
     from agent_core.integrations import pipeline_query
     from agent_core.integrations.github_pr import open_draft_pr
+
+    refusal = _require_deployment_view(getattr(args, "packet_id", None))
+    if refusal is not None:
+        print(refusal, file=sys.stderr)
+        return 1
 
     repo_root = Path(args.repo_path).resolve()
     ctx = _pipeline_ctx(args, repo_root)

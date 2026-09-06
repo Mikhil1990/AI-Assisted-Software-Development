@@ -60,12 +60,18 @@ def stub_reads(monkeypatch):
         pipeline_query, "recent_runs", lambda system, pid, ctx, limit=20: list(_RUNS.get(pid, []))
     )
     monkeypatch.setattr(cli.pipeline, "build_llm_client", lambda config: _EchoLLM())
+    # unit D13 (ADR 0103 §6, VD11): pipeline-rerun-proposal now requires a signed
+    # 'deployment_view' packet; stub the admission check itself (transport-level
+    # coverage is tests/agent_core/test_packet_admission.py's job, not this file's).
+    import agent_core.packet_admission as pa
+    monkeypatch.setattr(pa, "require_admitted_packet", lambda *a, **k: None)
 
 
 def _args(**over):
     base = dict(
         system="github", question=None, repo_path=".", repo_slug="o/r", region=None,
         dry_run=False, initiated_by=None, run=None, pipeline=None,
+        packet_id="pkt-deployment-view-1",
     )
     base.update(over)
     return argparse.Namespace(**base)

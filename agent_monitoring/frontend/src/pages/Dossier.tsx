@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import type { FormEvent } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { CheckCircle2, CircleDashed, CircleEllipsis, Loader } from "lucide-react";
 import {
@@ -6,15 +7,23 @@ import {
   approveApproval,
   assignDossierPersona,
   clearAutoDelegation,
+  declarePacketAbsent,
+  editFeatureScore,
   fetchDossier,
   fetchOrgMembers,
+  fetchPackets,
+  fetchRequiredPackets,
   openLevel1Decision,
-  rejectApproval,
   ratifyDossierSection,
+  rejectApproval,
+  rescoreFeatureScore,
   setAutoDelegation,
+  signPacket,
+  uploadPacket,
 } from "../api";
 import ErrorState from "../components/ErrorState";
 import Loading from "../components/Loading";
+import DecisionActions from "../components/DecisionActions";
 import { PageHeader } from "../components/ui";
 import { formatDateTime } from "../format";
 import { useIdentity } from "../identity";
@@ -24,14 +33,32 @@ import type {
   Dossier,
   DossierHandoff,
   DossierSectionStatus,
+  FeatureScore,
   Level1Dispatch,
   OrgMember,
+  Packet,
   Recommendation,
+  RequiredPacketsResponse,
+  RiskScore,
 } from "../types";
 
 // phase-b/17 (unit S6, ADR 0053 §3): auto coverage is available only for the three
 // approvals-backed persona gates. Mirrors the backend `COVERED_AUTO_PERSONAS`.
 const COVERED_AUTO_PERSONAS = new Set(["business_stakeholder", "product_manager", "qa_test_owner"]);
+
+// unit D10 (ADR 0100 §3): the persona vocabulary a computed set draws from, and which
+// gate each ratified persona opens on level-1 approval. Mirrors the backend
+// `DOSSIER_PERSONAS` + `RATIFIED_PERSONA_APPROVAL_GATE` / `RATIFIED_PERSONA_SECTION_FLIP`.
+const REQUIRED_PERSONA_GATE: Record<string, string> = {
+  business_stakeholder: "feature_scope (ratifies §01)",
+  product_manager: "feature_spec (ratifies §03)",
+  qa_test_owner: "test_coverage (ratifies §10)",
+  ux_designer: "ux_intent (UX sign-off)",
+  tech_lead: "§11 ratification",
+  domain_expert: "§12 ratification",
+  architect: "signs §05 at this gate",
+};
+const REQUIRED_PERSONA_VOCAB = Object.keys(REQUIRED_PERSONA_GATE).filter((p) => p !== "architect");
 
 function safeParse<T>(raw: string | null): T | null {
   if (!raw) return null;
@@ -206,7 +233,6 @@ function SectionRow({
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [reason, setReason] = useState("");
 
   const status = dossier.sections[section.key];
   const assignedUserId = dossier.claims[section.persona];
@@ -254,38 +280,6 @@ function SectionRow({
     setError(null);
     try {
       await ratifyDossierSection(dossier.id, section.key);
-      onAction();
-    } catch (e) {
-      setError(String(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function handleApproveGate() {
-    if (!gate) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await approveApproval(gate.id);
-      onAction();
-    } catch (e) {
-      setError(String(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function handleRejectGate() {
-    if (!gate) return;
-    if (!reason.trim()) {
-      setError("A reject reason is required.");
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    try {
-      await rejectApproval(gate.id, reason);
       onAction();
     } catch (e) {
       setError(String(e));
@@ -373,6 +367,10 @@ function SectionRow({
 
       {error && <div className="error-banner">{error}</div>}
 
+      {section.key === "01" && (
+        <FeatureScoreBlock dossier={dossier} canEdit={canAct} onAction={onAction} />
+      )}
+
       {canActDirectly && (
         <div className="approval-actions">
           <button className="btn btn-success" disabled={busy} onClick={handleRatify}>
@@ -381,28 +379,167 @@ function SectionRow({
         </div>
       )}
 
-      {canActOnGate && (
-        <div className="approval-actions">
-          <button className="btn btn-success" disabled={busy} onClick={handleApproveGate}>
-            {section.key === "01" && status === "ratified" ? "Approve (go/no-go)" : "Approve"}
-          </button>
-          <input
-            className="input"
-            type="text"
-            placeholder="Reason for rejecting"
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-          />
-          <button className="btn btn-danger" disabled={busy} onClick={handleRejectGate}>
-            Reject
-          </button>
-        </div>
+      {canActOnGate && gate && (
+        <DecisionActions
+          approval={gate}
+          onResolved={onAction}
+          approveLabel={section.key === "01" && status === "ratified" ? "Approve (go/no-go)" : "Approve"}
+        />
       )}
 
       {!canAct && status !== "unstarted" && status !== "waiting_for_pr" && status !== "waiting_for_build" && (
         <p className="hint">
           Only the assigned {section.personaLabel} or an org admin can act on this section.
         </p>
+      )}
+    </div>
+  );
+}
+
+// unit D12 tasks/03/04 (ADR 0102 §4/§5): the advisory RICE score at the `feature_scope`
+// gate (Business Stakeholder — the worth-it question), rendered beside §01, never at
+// `level_1_decision` (VD7). Deliberately plain: no badge implying a threshold, no
+// colour implying pass/fail, no ordering — it is a number in front of a person who is
+// deciding, and that is the entirety of its job (ADR 0039, Review Note 7/9). The risk
+// score renders in its own block, never combined into one figure (Review Note 8).
+function FeatureScoreBlock({
+  dossier,
+  canEdit,
+  onAction,
+}: {
+  dossier: Dossier;
+  canEdit: boolean;
+  onAction: () => void;
+}) {
+  const score: FeatureScore | null | undefined = dossier.feature_score;
+  const risk: RiskScore | null | undefined = dossier.risk_score;
+  const [reachInput, setReachInput] = useState(score?.reach != null ? String(score.reach) : "");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function submitReach() {
+    const parsed = Number(reachInput);
+    if (!reachInput.trim() || Number.isNaN(parsed)) {
+      setError("Reach must be a number.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await editFeatureScore(dossier.id, { reach: parsed });
+      onAction();
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function editField(field: "impact" | "confidence" | "effort", value: string) {
+    const parsed = Number(value);
+    if (Number.isNaN(parsed)) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await editFeatureScore(dossier.id, { [field]: parsed });
+      onAction();
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleRescore() {
+    setBusy(true);
+    setError(null);
+    try {
+      await rescoreFeatureScore(dossier.id);
+      onAction();
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!score) {
+    return (
+      <div className="card">
+        <p className="hint">No feature score yet — it is computed once Change Impact has run.</p>
+      </div>
+    );
+  }
+
+  const sourceFor: Record<"impact" | "confidence" | "effort", "derived" | "human"> = {
+    impact: score.impact_source,
+    confidence: score.confidence_source,
+    effort: score.effort_source,
+  };
+  const field = (label: string, key: "impact" | "confidence" | "effort") => (
+    <span className="hint" key={key}>
+      {label}: {canEdit ? (
+        <input
+          className="input"
+          style={{ width: 48, display: "inline-block" }}
+          type="number"
+          disabled={busy}
+          defaultValue={score[key]}
+          onBlur={(e) => e.target.value !== String(score[key]) && editField(key, e.target.value)}
+        />
+      ) : (
+        score[key]
+      )}{" "}
+      <em>({sourceFor[key]})</em>
+    </span>
+  );
+
+  return (
+    <div className="card">
+      <strong className="hint">Feature value — advisory, never a gate</strong>
+      <div className="settings-row">
+        <span className="hint">
+          Reach:{" "}
+          {canEdit ? (
+            <>
+              <input
+                className="input"
+                style={{ width: 64, display: "inline-block" }}
+                type="number"
+                disabled={busy}
+                value={reachInput}
+                onChange={(e) => setReachInput(e.target.value)}
+              />{" "}
+              <button className="btn" disabled={busy} onClick={submitReach}>
+                Set Reach
+              </button>
+            </>
+          ) : (
+            (score.reach ?? "not entered")
+          )}
+        </span>
+        {field("Impact", "impact")}
+        {field("Confidence", "confidence")}
+        {field("Effort", "effort")}
+      </div>
+      <p className="hint">
+        {score.rice == null
+          ? "RICE has no value until a human enters Reach — there is no default."
+          : `RICE = ${score.rice} (advisory — a number in front of a decision, not a gate)`}
+      </p>
+      {canEdit && (
+        <button className="btn" disabled={busy} onClick={handleRescore} title="Re-derives Effort/Confidence/Impact fresh; Reach carries forward unchanged.">
+          Re-derive
+        </button>
+      )}
+      {error && <div className="error-banner">{error}</div>}
+      {risk && (
+        <div className="settings-row" style={{ marginTop: 8 }}>
+          <span className="hint">
+            Risk (Change Impact, separate score): blast radius {risk.blast_radius}, severity {risk.severity_score}{" "}
+            {risk.severity_label}
+          </span>
+        </div>
       )}
     </div>
   );
@@ -436,6 +573,25 @@ function Level1Panel({
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // unit D10 (ADR 0100 §3): the architect's editable required-persona set. Seeded from
+  // the computed `proposed` set; the architect adds or removes before approving.
+  const proposed = dispatch?.required_personas?.proposed ?? [];
+  const [ratified, setRatified] = useState<Set<string>>(new Set());
+  const seededFor = useRef<string | null>(null);
+  useEffect(() => {
+    if (gate && gate.status === "pending" && seededFor.current !== gate.id) {
+      seededFor.current = gate.id;
+      setRatified(new Set(proposed.map((p) => p.persona)));
+    }
+  }, [gate, proposed]);
+  const toggle = (p: string) =>
+    setRatified((cur) => {
+      const next = new Set(cur);
+      next.has(p) ? next.delete(p) : next.add(p);
+      return next;
+    });
+  const ratifiedSet = dossier.required_personas?.ratified ?? null;
 
   async function run<T>(fn: () => Promise<T>) {
     setBusy(true);
@@ -539,14 +695,63 @@ function Level1Panel({
             />
           )}
 
+          <div className="settings-section" style={{ marginTop: 8 }}>
+            <strong className="hint">Required personas — ratify the set (ADR 0100)</strong>
+            {dispatch.required_personas?.over_inclusive && (
+              <p className="hint">
+                Computed over-inclusively.{" "}
+                {dispatch.required_personas.over_inclusive_note ?? "Trim the marginal ones."}
+              </p>
+            )}
+            {gate.status === "pending" && canAct ? (
+              <>
+                {REQUIRED_PERSONA_VOCAB.map((p) => {
+                  const entry = proposed.find((e) => e.persona === p);
+                  return (
+                    <label key={p} className="settings-row" style={{ gap: 6 }}>
+                      <input
+                        type="checkbox"
+                        checked={ratified.has(p)}
+                        disabled={busy}
+                        onChange={() => toggle(p)}
+                      />
+                      <span>{p}</span>
+                      <span className="hint">
+                        → {REQUIRED_PERSONA_GATE[p]}
+                        {entry ? ` · ${entry.reason}` : " · not proposed — add if needed"}
+                      </span>
+                    </label>
+                  );
+                })}
+                {ratified.size === 0 && (
+                  <p className="hint">
+                    Empty set — no persona gates open; the dossier proceeds to the close-time
+                    go/no-go alone (the dependency-bump path).
+                  </p>
+                )}
+              </>
+            ) : (
+              <ul>
+                {(ratifiedSet ?? proposed.map((p) => p.persona)).map((p) => (
+                  <li key={p} className="hint">
+                    {p} → {REQUIRED_PERSONA_GATE[p] ?? "gate"}
+                  </li>
+                ))}
+                {ratifiedSet !== null && ratifiedSet.length === 0 && (
+                  <li className="hint">empty — zero persona gates opened</li>
+                )}
+              </ul>
+            )}
+          </div>
+
           {gate.status === "pending" && canAct && (
             <div className="approval-actions">
               <button
                 className="btn btn-success"
                 disabled={busy}
-                onClick={() => run(() => approveApproval(gate.id))}
+                onClick={() => run(() => approveApproval(gate.id, [...ratified]))}
               >
-                Approve dispatch
+                Approve dispatch &amp; ratify {ratified.size} persona{ratified.size === 1 ? "" : "s"}
               </button>
               <input
                 className="input"
@@ -600,6 +805,190 @@ function Level1Panel({
       )}
 
       {error && <div className="error-banner">{error}</div>}
+    </div>
+  );
+}
+
+// unit D10 (ADR 0099 §1/§4, spec phase-d/19 `tasks/02`+`tasks/03`): a listing of this
+// dossier's typed packets — type, version, provenance, signer and status — with a
+// distinct treatment for `producer='absent'` (a declared, reasoned absence, not a gap),
+// the declare-absent action with its mandatory reason, and the derived yellow label.
+// Nothing here blocks anything (ADR 0039).
+function PacketInspector({ dossier, onAction }: { dossier: Dossier; onAction: () => void }) {
+  const dossierId = dossier.id;
+  const [packets, setPackets] = useState<Packet[]>([]);
+  const [required, setRequired] = useState<RequiredPacketsResponse | null>(null);
+  const [absentType, setAbsentType] = useState("");
+  const [absentReason, setAbsentReason] = useState("");
+  const [uploadType, setUploadType] = useState("");
+  const [uploadBody, setUploadBody] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+
+  function reload() {
+    fetchPackets("dossier", dossierId).then(setPackets).catch(() => setPackets([]));
+    fetchRequiredPackets(dossierId).then(setRequired).catch(() => setRequired(null));
+  }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(reload, [dossierId]);
+
+  const yellow = dossier.yellow;
+  const missingTypes = (required?.entries ?? []).filter((e) => e.packet === null);
+
+  function submitAbsent(e: FormEvent) {
+    e.preventDefault();
+    setErr(null);
+    if (!absentType || !absentReason.trim()) {
+      setErr("Pick a packet type and give a reason.");
+      return;
+    }
+    declarePacketAbsent(absentType, dossierId, absentReason.trim())
+      .then(() => {
+        setAbsentType("");
+        setAbsentReason("");
+        reload();
+        onAction();
+      })
+      .catch((e2) => setErr(String(e2)));
+  }
+
+  function submitUpload(e: FormEvent) {
+    e.preventDefault();
+    setErr(null);
+    let doc: Record<string, unknown>;
+    try {
+      doc = JSON.parse(uploadBody || "{}");
+    } catch {
+      setErr("The document must be valid JSON.");
+      return;
+    }
+    if (!uploadType) {
+      setErr("Pick a packet type to upload.");
+      return;
+    }
+    uploadPacket(uploadType, dossierId, doc)
+      .then(() => {
+        setUploadType("");
+        setUploadBody("");
+        reload();
+        onAction();
+      })
+      .catch((e2) => setErr(String(e2)));
+  }
+
+  function sign(packetId: string) {
+    setErr(null);
+    signPacket(packetId)
+      .then(() => {
+        reload();
+        onAction();
+      })
+      .catch((e2) => setErr(String(e2)));
+  }
+
+  return (
+    <div className="card settings-section">
+      <div className="settings-row">
+        <strong>Packets</strong>
+        <span className="hint">— every typed hand-off recorded for this feature.</span>
+      </div>
+
+      {yellow?.yellow && (
+        <div
+          className="settings-row"
+          title={yellow.reasons
+            .map((r) => `${r.packet_type} (${r.persona ?? "—"}): ${r.condition}`)
+            .join("\n")}
+        >
+          <span className="badge">yellow</span>
+          <span className="hint">
+            {yellow.reasons.length} input{yellow.reasons.length === 1 ? "" : "s"} missing,
+            unsigned, or thin — surfaced only; it blocks nothing.
+          </span>
+        </div>
+      )}
+
+      {packets.map((p) => {
+        const review = (p.payload_json?.shape_review ?? null) as
+          | { verdict: string; fields: string[] }
+          | null;
+        return (
+          <div key={p.id} className="settings-row">
+            <span className="badge">{p.type}</span>
+            <span className="hint">v{p.version}</span>
+            {p.producer === "absent" ? (
+              <span className="hint">
+                declared absent{typeof p.payload_json?.reason === "string" ? ` — "${p.payload_json.reason}"` : ""}
+                {p.signed_by ? ` by ${p.signed_by}` : ""}
+              </span>
+            ) : (
+              <>
+                <span className="hint">producer: {p.producer}</span>
+                {p.producer === "customer_upload" && (
+                  <span className="hint" title={review?.fields?.join(", ") || undefined}>
+                    review:{" "}
+                    {review
+                      ? `${review.verdict}${review.fields.length ? ` (${review.fields.join(", ")})` : ""}`
+                      : "not reviewed"}
+                  </span>
+                )}
+                <span className="hint">{p.signed_by ? `signed by ${p.signed_by}` : p.status}</span>
+                {p.status === "draft" && (
+                  <button type="button" onClick={() => sign(p.id)}>
+                    Sign
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+        );
+      })}
+
+      {missingTypes.length > 0 && (
+      <form className="settings-row" onSubmit={submitAbsent}>
+        <span className="hint">Declined to produce a step?</span>
+        <select value={absentType} onChange={(e) => setAbsentType(e.target.value)}>
+          <option value="">— packet type —</option>
+          {missingTypes.map((e) => (
+            <option key={e.type} value={e.type}>
+              {e.type} ({e.owing_persona})
+            </option>
+          ))}
+        </select>
+        <input
+          type="text"
+          placeholder="reason (required)"
+          value={absentReason}
+          onChange={(e) => setAbsentReason(e.target.value)}
+        />
+        <button type="submit">Declare absent</button>
+      </form>
+      )}
+
+      {missingTypes.length > 0 && (
+      <form className="settings-row" onSubmit={submitUpload}>
+        <span className="hint">Produced the document yourself? Upload it —</span>
+        <select value={uploadType} onChange={(e) => setUploadType(e.target.value)}>
+          <option value="">— packet type —</option>
+          {missingTypes.map((e) => (
+            <option key={e.type} value={e.type}>
+              {e.type} ({e.owing_persona})
+            </option>
+          ))}
+        </select>
+        <textarea
+          placeholder='document as JSON, e.g. {"summary": "…"}'
+          value={uploadBody}
+          onChange={(e) => setUploadBody(e.target.value)}
+          rows={3}
+        />
+        <button type="submit">Upload</button>
+        <span className="hint">
+          A bounded review flags it usable / thin / missing fields — it never signs. Only
+          the <strong>Sign</strong> action above ratifies a packet.
+        </span>
+      </form>
+      )}
+      {err && <div className="error-banner">{err}</div>}
     </div>
   );
 }
@@ -715,6 +1104,8 @@ export default function DossierPage() {
           onAction={load}
         />
       ))}
+
+      <PacketInspector dossier={dossier} onAction={load} />
 
       {dossier.status === "closed" && orgId && <NextStepsHandoffs orgId={orgId} />}
     </div>

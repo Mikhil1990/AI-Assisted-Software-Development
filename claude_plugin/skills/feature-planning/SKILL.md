@@ -27,6 +27,47 @@ reasoning for the actual planning — no nested `claude` CLI subprocess call.
   `agent-cli doctor` checks them. `agent-cli plan-context` does no LLM/network call — only
   reads the local codebase-map/product-rules files.
 
+## Step 0 — admit the input packet (required, fails closed)
+
+Feature Planning consumes a signed **`feature_intent`** packet — the Business
+Stakeholder's ratified statement of what they want (unit D11,
+[ADR 0101](../../../docs/decisions/0101-an-agent-input-is-admission-checked-against-an-approved-packet-and-it-fails-closed.md)).
+Ask the user for its id and check it **before anything else** — this reaches the same one
+validation function the headless `agent-cli build` path uses, never a second copy:
+
+```bash
+uv run agent-cli admit-packet --packet-id <feature_intent packet id> --expected-type feature_intent
+```
+
+If the feature has a **Feature Dossier**, admit its **whole ratified required set in one
+call** instead — one command however many personas the architect ratified, and the skill
+needs to know no persona vocabulary (unit D13,
+[ADR 0103](../../../docs/decisions/0103-the-admission-boundary-reaches-every-gate-an-ingress-produces-a-packet-it-does-not-consume-one.md) §1):
+
+```bash
+uv run agent-cli admit-packet --dossier-id <dossier id>
+```
+
+Exit 0 ⇒ every ratified packet is admitted (or the ratified set is empty — proceed).
+Non-zero ⇒ the refusal names the **first** failing type; relay it verbatim. A dossier
+whose level-1 gate has not been approved has no ratified set and is refused — approve
+level 1 first.
+
+- **Exit 0** → proceed. If the line says the packet is a human-declared `absent`, continue
+  anyway, but tell the user the resulting feature will read **yellow**
+  ([ADR 0099](../../../docs/decisions/0099-the-typed-packet-is-the-unit-of-agent-to-agent-exchange-provenance-is-first-class.md) §4) —
+  never blocked.
+- **Non-zero** → **stop and relay the refusal to the user verbatim.** It names the required
+  packet type, the persona who owes it (`business_stakeholder`), that persona's assignment,
+  and the three ways through: **sign it** (a human with that slot signs the packet),
+  **upload it** (the customer produced the document themselves), or **declare it `absent`**
+  (the customer declined the step — the feature then reads yellow, never blocked). Do not
+  plan without one; there is no skip, force or offline flag.
+
+If the user has no packet id and this repo is not connected to a hosted app, Feature
+Planning cannot run — the check fails closed with no offline override, and that cost is
+accepted (ADR 0101 §2 / VD3).
+
 ## Step 1 — gather context (deterministic, no LLM call)
 
 ```bash
@@ -73,3 +114,26 @@ as "approved" — this confirmation *is* the human approval gate before `feature
 acts on it, the same role conversational confirmation plays in the `code-correction`
 skill's Step 4. Mention the file paths so they can edit `task.md` directly if they want
 changes. Offer the `feature-build` skill as the natural next step once they approve.
+
+## Multi-repo features — the level-2 session (unit D13, ADR 0103 §5)
+
+When a feature's Feature Dossier scopes it across **more than one repo** (a level-1
+decision named several `repo_connection_id`s), each repo's plan runs as its **own**
+`agent-cli level-2` invocation — never this skill's Step 0/1/3 directly, and never
+`agent-cli plan` — one door, always (ADR 0031):
+
+```bash
+uv run agent-cli level-2 \
+  --handoff-packet-id <this repo's signed repo_handoff packet id> \
+  --repo-connection-id <this repo's connection id> \
+  --repo-path /path/to/this/repo
+```
+
+This is enqueued **once per repo** automatically when a human approves the dossier's
+`level_1_decision` gate — you would only run it by hand to retry or inspect one repo's
+session. It admits the hand-off **keyed on that repo's connection** (another repo's
+packet id is refused, `wrong_addressee`), plans against the hand-off's `slice` and
+`seam_contracts` — not the whole feature description — and produces **that repo's own**
+`feature_spec`, which opens the identical `feature_spec_build` gate and is admitted by
+the per-repo `agent-cli build --dossier-id` unchanged. Non-zero exit → relay the refusal
+verbatim, same shape as Step 0 above.

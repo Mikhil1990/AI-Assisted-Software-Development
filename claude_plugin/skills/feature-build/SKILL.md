@@ -33,6 +33,44 @@ call reasoning with none of this conversation's context.
   `npm test`). Without one, write and show the patch but don't apply it — ask the user for
   the right test command.
 
+## Step 0 — admit the input packet (required, fails closed)
+
+Feature Build consumes a signed **`feature_spec`** packet — the Spec Plan the
+`feature-planning` skill produced, ratified by the PM's approval of the
+`feature_spec_build` gate (unit D11,
+[ADR 0101](../../../docs/decisions/0101-an-agent-input-is-admission-checked-against-an-approved-packet-and-it-fails-closed.md)).
+Ask the user for its id and check it **before anything else** — this reaches the exact
+same validation function `agent-cli build --packet-id` uses, never a second copy:
+
+```bash
+uv run agent-cli admit-packet --packet-id <feature_spec packet id> --expected-type feature_spec
+```
+
+- **Exit 0** → proceed. A human-declared `absent` packet still admits the build; tell the
+  user the feature will read **yellow**
+  ([ADR 0099](../../../docs/decisions/0099-the-typed-packet-is-the-unit-of-agent-to-agent-exchange-provenance-is-first-class.md) §4),
+  never blocked.
+- **Non-zero** → **stop and relay the refusal to the user verbatim.** It names the required
+  packet type, the persona who owes it (`feature_planning`), that persona's assignment, and
+  the three ways through: **sign it**, **upload it**, or **declare it `absent`**. There is
+  no skip, force or offline flag.
+
+If the feature has a **Feature Dossier**, admit its whole ratified required set in one call
+instead — one command however many personas were ratified (unit D13,
+[ADR 0103](../../../docs/decisions/0103-the-admission-boundary-reaches-every-gate-an-ingress-produces-a-packet-it-does-not-consume-one.md) §1):
+
+```bash
+uv run agent-cli admit-packet --dossier-id <dossier id>
+```
+
+This demands `ux_intent` exactly when `ux_designer` is in the ratified set, and never
+otherwise. It **never** demands `test_plan`, even when `qa_test_owner` is ratified —
+`test_plan` is the **QA merge gate**'s input, not a Step-0 input (the build has not written
+any tests yet at Step 0; demanding it here would deadlock every dossier that ratifies QA).
+That check runs later, in `agent-cli build --dossier-id`, immediately before its
+`feature_build_pr` gate opens — this native skill path has no such gate (Step 4 above is a
+conversational confirmation, not a DB approval), so it has nothing to hold that check.
+
 ## Step 1 — gather context (deterministic, no LLM call)
 
 ```bash

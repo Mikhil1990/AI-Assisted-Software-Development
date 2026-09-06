@@ -341,6 +341,23 @@ def cmd_doctor(args: argparse.Namespace) -> int:
         (f"set ({len(pat)} chars)" if pat else "unset — mint a personal access token from the hosted app's Settings"),
     ))
 
+    # Unit D11 (ADR 0101 §Consequences): a gated agent fails closed when the hosted app is
+    # unreachable — an operator needs to be able to tell that is what happened.
+    if api_url:
+        from agent_core.hosted_client import probe_hosted
+
+        reachable, authenticated, detail = probe_hosted(api_url=api_url, pat=pat or None)
+        checks.append((
+            "hosted app reachable + authenticated",
+            reachable and authenticated,
+            detail
+            + (
+                ""
+                if reachable and authenticated
+                else " — packet-gated agents (`agent-cli build`) fail closed until this is fixed (ADR 0101 §2)"
+            ),
+        ))
+
     repo_path = Path(args.repo_path).resolve() if args.repo_path else None
     if repo_path is not None:
         onboarded = (repo_path / "codebase-map.json").is_file()
@@ -349,6 +366,22 @@ def cmd_doctor(args: argparse.Namespace) -> int:
             onboarded,
             "codebase-map.json present" if onboarded else "no codebase-map.json — run `agent-cli onboard-repo --repo-url <url>` for this repo first",
         ))
+
+    # Unit D13 (ADR 0103 §7, spec phase-d/22 tasks/06): the completeness invariant — every
+    # registered packet type's producer/consumer call site still resolves. A code-level
+    # check, not a network one; it never contacts the hosted app.
+    from agent_monitoring.packet_types import PACKET_TYPES, verify_packet_wiring
+
+    try:
+        wired_types = verify_packet_wiring()
+        checks.append((
+            "packet admission boundary fully wired",
+            True,
+            f"{len(wired_types)}/{len(PACKET_TYPES)} types resolve both a producer and a "
+            f"consumer call site: {', '.join(wired_types)}",
+        ))
+    except RuntimeError as exc:
+        checks.append(("packet admission boundary fully wired", False, str(exc)))
 
     width = max(len(name) for name, _, _ in checks)
     all_ok = True

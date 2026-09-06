@@ -5,14 +5,14 @@
 
 ### Entry index — newest first
 
-4 entries, 158 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+4 entries, 187 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-08-27 | [(entry)](#2026-08-27) | 174–175 |
-| 2026-08-27 | [Brief — phase re-cut for separability (queued , completed )](#brief-phase-re-cut-for-separability-queued-2026-08-27-completed-2026-08-28) | 134–173 |
-| 2026-08-28 | [(entry)](#2026-08-28) | 122–133 |
-| 2026-09-05 | [Brief — repo-level documents (queued )](#brief-repo-level-documents-queued-2026-09-05) | 42–121 |
+| 2026-08-27 | [(entry)](#2026-08-27) | 203–204 |
+| 2026-08-27 | [Brief — phase re-cut for separability (queued , completed )](#brief-phase-re-cut-for-separability-queued-2026-08-27-completed-2026-08-28) | 163–202 |
+| 2026-08-28 | [(entry)](#2026-08-28) | 151–162 |
+| 2026-09-05 | [Brief — repo-level documents (queued )](#brief-repo-level-documents-queued-2026-09-05) | 71–150 |
 
 <!-- END GENERATED: log-index -->
 
@@ -33,6 +33,35 @@ and appends its outcome to that stream's ledger.
       named, a worked level-2 example, the change order including the fate of
       `repo_connections.product_rules_override` and the `ProductRules` parser, and the Mode A
       questions — and `docs/vision/future-activities.md` §D/§F is reconciled. **Brief below.**
+
+- [x] (agent-context) **D13 — the admission boundary reaches every gate (Mode A).** Closed 2026-09-06:
+      [ADR 0103](../decisions/0103-the-admission-boundary-reaches-every-gate-an-ingress-produces-a-packet-it-does-not-consume-one.md)
+      and spec [phase-d/22](../constitution/specs/phase-d/22-the-admission-boundary-reaches-every-gate/spec-plan.md)
+      (VD1–VD12, six task files, three sessions, no migration) answer every open decision — headless
+      `agent-cli plan` / `feature_intent` and the ADO ingress, the QA merge gate / `test_plan`, the
+      level-2 session / `repo_handoff`, the `cloud_change` gate / `deployment_view`, ratified-set
+      conditional admission, and the completeness sweep. No code, per N17.
+
+- [ ] (agent-context) **D13 session B1 — `tasks/01` + `tasks/02` (Mode B).** The ratified-set spine
+      (narrow `required-packets`, the runtime read, `admit-packet --dossier-id`), then `agent-cli plan`'s
+      required `--packet-id` and the ADO ticket ingress that **produces** a `customer_upload`
+      `feature_intent` instead of consuming one. No migration. **Read ADR 0103 §3 twice before touching
+      the ADO path.** Baseline: 653 passed, 12 skipped.
+
+- [ ] (agent-context) **D13 session B2 — `tasks/03` + `tasks/04` (Mode B).** Conditional `ux_intent` on
+      the build, the QA merge gate at PR-gate-open (not Step 0), then `agent-cli level-2` and its
+      per-repo fan-out from level-1 approval. No migration. Needs B1 verified.
+
+- [ ] (agent-context) **D13 session B3 — `tasks/05` + `tasks/06` (Mode B).** Infrastructure produces
+      `deployment_view`, DevOps admits it before proposing, SRE gets neither; then the completeness
+      invariant, the Status flip and the rollup. No migration. Needs B2 verified.
+
+- [ ] (agent-context) **D14 — one execution model per agent (Mode A).** The native-skill path invokes no
+      `agent_core` agent while `agent-cli` runs them as subprocesses, so agent behaviour is authored
+      twice with nothing enforcing agreement. Named by ADR 0101 §3, deferred by
+      [ADR 0103](../decisions/0103-the-admission-boundary-reaches-every-gate-an-ingress-produces-a-packet-it-does-not-consume-one.md)
+      §8. **Not urgent** — the admission boundary itself is single-implementation. See unit-catalog.md
+      § *D14*.
 
 *(Candidates otherwise come from the [unit catalog](../roadmap/unit-catalog.md); note that most units
 need a **Mode A** decision session before they are buildable, and that per

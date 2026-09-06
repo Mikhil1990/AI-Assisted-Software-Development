@@ -3050,11 +3050,19 @@ def create_app(
         conn = db.get_connection(app.state.db_path)
         try:
             run = db.get_run(conn, identity.org_id, run_id)
+            if not run:
+                raise HTTPException(status_code=404, detail="Run not found")
+            # unit D10 (ADR 0099 §4): the yellow label for this run's feature, if it has
+            # a dossier — derived, carried in the response, gating nothing (ADR 0039).
+            from agent_monitoring import yellow
+            dossier = db.get_dossier_by_run_id(conn, identity.org_id, run_id)
+            run["yellow"] = (
+                yellow.compute_yellow(conn, identity.org_id, ("dossier", dossier["id"])).as_dict()
+                if dossier else {"yellow": False, "reasons": []}
+            )
+            return run
         finally:
             conn.close()
-        if not run:
-            raise HTTPException(status_code=404, detail="Run not found")
-        return run
 
     @app.get("/api/runs/{run_id}/context")
     def api_get_run_context(run_id: str, identity: Identity = Depends(require_org_identity)):
@@ -3635,12 +3643,17 @@ def create_app(
             conn.close()
 
     @app.post("/api/approvals/{approval_id}/approve")
-    def api_approve(approval_id: str, identity: Identity = Depends(require_org_csrf_header)):
+    def api_approve(
+        approval_id: str,
+        body: Optional[ApproveRequest] = None,
+        identity: Identity = Depends(require_org_csrf_header),
+    ):
         conn = db.get_connection(app.state.db_path)
         try:
             try:
                 result = approve_approval(
-                    conn, identity.org_id, approval_id, identity.email or "unknown", identity
+                    conn, identity.org_id, approval_id, identity.email or "unknown", identity,
+                    ratified_personas=body.ratified_personas if body else None,
                 )
             except LookupError as exc:
                 raise HTTPException(status_code=404, detail=str(exc))
@@ -3678,6 +3691,37 @@ def create_app(
             try:
                 return reject_approval(
                     conn, identity.org_id, approval_id, reason, identity.email or "unknown", identity
+                )
+            except LookupError as exc:
+                raise HTTPException(status_code=404, detail=str(exc))
+            except DossierGateForbidden as exc:
+                raise HTTPException(status_code=403, detail=str(exc))
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc))
+            except RuntimeError as exc:
+                raise HTTPException(status_code=502, detail=str(exc))
+        finally:
+            conn.close()
+
+    # --- Decision verbs (unit D12, ADR 0102 §1) ---------------------------
+    # Kill / hold / recycle / approve-with-conditions, alongside plain approve/reject.
+    # `/approve` and `/reject` above are untouched — this is the one route that knows
+    # about the new `decision` column; nothing here changes their dispatch.
+
+    @app.post("/api/approvals/{approval_id}/decision")
+    def api_resolve_decision(
+        approval_id: str,
+        body: DecisionRequest,
+        identity: Identity = Depends(require_org_csrf_header),
+    ):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            try:
+                return resolve_approval_decision(
+                    conn, identity.org_id, approval_id, body.decision,
+                    reason=body.reason, resolved_by=identity.email or "unknown", identity=identity,
+                    conditions=body.conditions, packet_id=body.packet_id,
+                    ratified_personas=body.ratified_personas,
                 )
             except LookupError as exc:
                 raise HTTPException(status_code=404, detail=str(exc))
@@ -3857,13 +3901,36 @@ def create_app(
             # and — once it resolves — the per-repo hand-offs it cut, each with its §05
             # version stamp. The SPA renders both from here; no extra fetch.
             level_1_gates = db.find_level_1_decisions(conn, identity.org_id, dossier_id)
+            from agent_monitoring import feature_score, yellow
             return {
                 **dossier,
                 "sections": json.loads(dossier["sections_json"]),
-                "claims": json.loads(dossier["claims_json"]),
+                # unit D12 tasks/03/04 (ADR 0102 §4/§5): the advisory RICE score at the
+                # `feature_scope` gate, and the risk score it partly reads Impact from —
+                # always two distinct keys (Review Note 8), never blended.
+                **feature_score.as_response(
+                    db.get_latest_feature_score(conn, identity.org_id, dossier_id)
+                ),
+                # unit D10 (ADR 0099 §4): a derived label — any required packet absent,
+                # unsigned, or a customer upload with a thin/missing shape review. Blocks
+                # nothing (ADR 0039); recomputed on every read, never stored.
+                "yellow": yellow.compute_yellow(
+                    conn, identity.org_id, ("dossier", dossier_id)
+                ).as_dict(),
+                # unit D10 (ADR 0100 §3): the reserved meta key is stripped from `claims`
+                # so the SPA sees only `{persona: user_id}`; the persona set is surfaced
+                # as its own field.
+                "claims": _helpers.dossier_persona_claims(dossier),
+                "required_personas": _helpers.dossier_required_personas(dossier),
                 "approvals": gate_approvals,
                 "level_1": level_1_gates[0] if level_1_gates else None,
-                "handoffs": db.list_dossier_handoffs(conn, identity.org_id, dossier_id),
+                "handoffs": [
+                    _helpers._handoff_view(p)
+                    for p in db.list_packets(
+                        conn, identity.org_id, subject_type="dossier", subject_id=dossier_id,
+                        type="repo_handoff",
+                    )
+                ],
                 # unit S4 (ADR 0037 / ADR 0062): recommendations attached to each gate,
                 # keyed by approval id. Advice, never a signature — rendered distinctly
                 # from a sign-off and ignored by every gate-resolution path.
@@ -3882,6 +3949,73 @@ def create_app(
                     for d in db.list_persona_delegations(conn, dossier_id)
                 },
             }
+        finally:
+            conn.close()
+
+    # --- Advisory feature score (unit D12 tasks/03/04, ADR 0102 §4/§5) -----
+    # RICE at the `feature_scope` gate — the Business Stakeholder's worth-it question,
+    # never `level_1_decision` (VD7). Always two objects in the response
+    # (`feature_score` / `risk_score`, Review Note 8) and never a gate: nothing here
+    # returns a 4xx because a score is "too low".
+
+    @app.get("/api/dossiers/{dossier_id}/feature-score")
+    def api_get_feature_score(dossier_id: str, identity: Identity = Depends(require_org_identity)):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            if not db.get_dossier(conn, identity.org_id, dossier_id):
+                raise HTTPException(status_code=404, detail="Dossier not found")
+            from agent_monitoring import feature_score
+
+            latest = db.get_latest_feature_score(conn, identity.org_id, dossier_id)
+            return feature_score.as_response(latest)
+        finally:
+            conn.close()
+
+    @app.post("/api/dossiers/{dossier_id}/feature-score/rescore")
+    def api_rescore_feature_score(
+        dossier_id: str, identity: Identity = Depends(require_org_csrf_header),
+    ):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            dossier = db.get_dossier(conn, identity.org_id, dossier_id)
+            if not dossier:
+                raise HTTPException(status_code=404, detail="Dossier not found")
+            try:
+                _helpers._require_assigned_or_substitute(conn, dossier, "business_stakeholder", identity)
+            except _helpers.DossierGateForbidden as exc:
+                raise HTTPException(status_code=403, detail=str(exc))
+            from agent_monitoring import feature_score
+
+            updated = feature_score.rescore(conn, identity.org_id, dossier_id, created_by=identity.email or "unknown")
+            return feature_score.as_response(updated)
+        finally:
+            conn.close()
+
+    @app.patch("/api/dossiers/{dossier_id}/feature-score")
+    def api_edit_feature_score(
+        dossier_id: str,
+        body: _helpers.FeatureScoreEditRequest,
+        identity: Identity = Depends(require_org_csrf_header),
+    ):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            dossier = db.get_dossier(conn, identity.org_id, dossier_id)
+            if not dossier:
+                raise HTTPException(status_code=404, detail="Dossier not found")
+            try:
+                _helpers._require_assigned_or_substitute(conn, dossier, "business_stakeholder", identity)
+            except _helpers.DossierGateForbidden as exc:
+                raise HTTPException(status_code=403, detail=str(exc))
+            from agent_monitoring import feature_score
+
+            try:
+                updated = feature_score.edit_feature_score(
+                    conn, identity.org_id, dossier_id, created_by=identity.email or "unknown",
+                    reach=body.reach, impact=body.impact, confidence=body.confidence, effort=body.effort,
+                )
+            except LookupError as exc:
+                raise HTTPException(status_code=404, detail=str(exc))
+            return feature_score.as_response(updated)
         finally:
             conn.close()
 
@@ -3938,6 +4072,16 @@ def create_app(
             dispatch = level_1.compute_level_1_dispatch(
                 conn, identity.org_id, dossier["product_id"], body.feature_description
             )
+            # unit D10 (ADR 0100 §3): carry the persona set the `open-dossier` job computed
+            # (class-A LLM, runtime) into the dispatch the architect ratifies. This join
+            # is LLM-free (ADR 0015) — it only reads what the runtime already stored.
+            rp = _helpers.dossier_required_personas(dossier)
+            dispatch["required_personas"] = {
+                "proposed": rp["proposed"],
+                "over_inclusive": rp["over_inclusive"],
+                "over_inclusive_note": rp["over_inclusive_note"],
+                "previously_ratified": rp["ratified"],
+            }
             claims = json.loads(dossier["claims_json"] or "{}")
             approval_id = db.create_level_1_decision_approval(
                 conn,
@@ -3963,10 +4107,290 @@ def create_app(
         try:
             if not db.get_dossier(conn, identity.org_id, dossier_id):
                 raise HTTPException(status_code=404, detail="Dossier not found")
-            handoff = db.get_dossier_handoff(conn, identity.org_id, dossier_id, connection_id)
-            if not handoff:
+            packets = db.list_packets(
+                conn, identity.org_id, subject_type="dossier", subject_id=dossier_id,
+                type="repo_handoff", repo_connection_id=connection_id,
+            )
+            if not packets:
                 raise HTTPException(status_code=404, detail="No hand-off for that connection")
-            return handoff
+            return _helpers._handoff_view(packets[0])
+        finally:
+            conn.close()
+
+    @app.get("/api/packet-types")
+    def api_list_packet_types(identity: Identity = Depends(require_org_identity)):
+        """The six frozen packet-type shapes (unit D10, ADR 0099 §3, spec phase-d/19
+        `tasks/02`) — what we publish to a customer producing a document themselves."""
+        return [spec.as_dict() for spec in packet_types.PACKET_TYPES.values()]
+
+    @app.get("/api/packet-types/{type}")
+    def api_get_packet_type(type: str, identity: Identity = Depends(require_org_identity)):
+        try:
+            spec = packet_types.get_packet_type_spec(type)
+        except ValueError:
+            raise HTTPException(status_code=404, detail="Unknown packet type")
+        return spec.as_dict()
+
+    @app.post("/api/packets", status_code=201)
+    def api_create_packet(body: PacketCreateRequest, identity: Identity = Depends(require_org_csrf_header)):
+        """Create a `draft` packet of one of the six registered types (unit D10, ADR
+        0099 §1/§3). `subject_type` is fixed per `type` by the registry, never
+        client-supplied. An unregistered type is `400`, naming the six legal values —
+        there is no fallback branch that accepts an unknown type."""
+        try:
+            spec = packet_types.get_packet_type_spec(body.type)
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+        conn = db.get_connection(app.state.db_path)
+        try:
+            packet = db.create_packet(
+                conn, identity.org_id,
+                type=body.type,
+                producer=body.producer,
+                produced_by=body.produced_by,
+                subject_type=spec.subject_type,
+                subject_id=body.subject_id,
+                repo_connection_ids=body.repo_connection_ids,
+                payload_json=body.payload_json,
+                status="draft",
+            )
+            return packet
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+        finally:
+            conn.close()
+
+    @app.get("/api/packets/{packet_id}")
+    def api_get_packet(packet_id: str, identity: Identity = Depends(require_org_identity)):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            packet = db.get_packet(conn, identity.org_id, packet_id)
+            if not packet:
+                raise HTTPException(status_code=404, detail="Packet not found")
+            return packet
+        finally:
+            conn.close()
+
+    @app.get("/api/packets")
+    def api_list_packets(
+        subject_type: Optional[str] = None,
+        subject_id: Optional[str] = None,
+        type: Optional[str] = None,
+        identity: Identity = Depends(require_org_identity),
+    ):
+        conn = db.get_connection(app.state.db_path)
+        try:
+            return db.list_packets(
+                conn, identity.org_id, subject_type=subject_type, subject_id=subject_id, type=type
+            )
+        finally:
+            conn.close()
+
+    @app.post("/api/packets/{packet_id}/sign")
+    def api_sign_packet(
+        packet_id: str, body: PacketSignRequest, identity: Identity = Depends(require_org_csrf_header)
+    ):
+        """The **only** way a packet becomes `signed` — always a human action (ADR 0035,
+        ADR 0099 §5). `signed_by` is always the calling identity; there is no service
+        path to this route and no agent key may reach it."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            packet = db.get_packet(conn, identity.org_id, packet_id)
+            if not packet:
+                raise HTTPException(status_code=404, detail="Packet not found")
+            return db.sign_packet(
+                conn, identity.org_id, packet_id,
+                signed_by=identity.email or identity.user_id,
+                signed_against=body.signed_against,
+            )
+        finally:
+            conn.close()
+
+    @app.post("/api/packets/absent", status_code=201)
+    def api_declare_packet_absent(
+        body: PacketAbsentRequest, identity: Identity = Depends(require_org_csrf_header)
+    ):
+        """Declare a required packet **absent** (unit D10, ADR 0099 §4, spec phase-d/19
+        `tasks/03` Step 2). `absent` is a first-class `producer` value, never a missing
+        row: it records that a human at the customer declined to produce this document.
+
+        The row is written `producer='absent'`, `produced_by=NULL`, `payload_json` an
+        object carrying only the `reason`, and `status='signed'` — the declaration
+        itself is the signature, `signed_by` is the caller. A blank or whitespace-only
+        reason is a `400`. This is a legitimate resolution: it makes the feature
+        **yellow** (a derived label, `agent_monitoring.yellow`) and does nothing else —
+        no run is failed, nothing is blocked (ADR 0039)."""
+        if not (body.reason or "").strip():
+            raise HTTPException(
+                status_code=400,
+                detail="reason is required — an unexplained absence is exactly what this route prevents",
+            )
+        try:
+            spec = packet_types.get_packet_type_spec(body.type)
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+        conn = db.get_connection(app.state.db_path)
+        try:
+            return db.create_packet(
+                conn, identity.org_id,
+                type=body.type,
+                producer="absent",
+                produced_by=None,
+                subject_type=spec.subject_type,
+                subject_id=body.subject_id,
+                repo_connection_ids=body.repo_connection_ids,
+                payload_json={"reason": body.reason.strip()},
+                status="signed",
+                signed_by=identity.email or identity.user_id,
+            )
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+        finally:
+            conn.close()
+
+    #: The size bound on an uploaded document's JSON serialisation (unit D10, spec
+    #: phase-d/19 `tasks/07` Step 1). Comfortably larger than any of the six declared
+    #: shapes plus a full document; a document past this is rejected and nothing stored.
+    PACKET_UPLOAD_MAX_BYTES = 256 * 1024
+
+    @app.post("/api/packets/upload", status_code=201)
+    def api_upload_packet(
+        body: PacketUploadRequest, identity: Identity = Depends(require_org_csrf_header)
+    ):
+        """Customer upload of a packet the customer produced themselves (unit D10, ADR
+        0099 §5, spec phase-d/19 `tasks/07`). Creates `producer='customer_upload'`,
+        `produced_by=<caller>`, `status='draft'`.
+
+        A **bounded class-C hosted pass** (`agent_core.packet_shape_review`) checks the
+        document against the type's declared shape and returns exactly one of
+        `usable｜thin｜missing_fields` plus the field list, stored under the reserved
+        `shape_review` key on the payload. **It informs; it never signs** — a `usable`
+        verdict leaves the packet `draft`; only `POST /api/packets/{id}/sign`, a human
+        action, moves it to `signed` (ADR 0035, VD9). **Failure is safe:** if the pass
+        raises or times out, the document is still stored with no verdict and the feature
+        reads yellow for an unreviewed upload (Step 6). A `document` whose JSON exceeds
+        `PACKET_UPLOAD_MAX_BYTES` is a `413` and nothing is stored."""
+        try:
+            serialised = json.dumps(body.document)
+        except (TypeError, ValueError) as e:
+            raise HTTPException(status_code=400, detail=f"document is not JSON: {e}")
+        if len(serialised.encode("utf-8")) > PACKET_UPLOAD_MAX_BYTES:
+            raise HTTPException(
+                status_code=413,
+                detail=(
+                    f"uploaded document exceeds {PACKET_UPLOAD_MAX_BYTES} bytes — "
+                    "nothing was stored"
+                ),
+            )
+        try:
+            spec = packet_types.get_packet_type_spec(body.type)
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+
+        from agent_core import packet_shape_review
+
+        # The shape review runs BEFORE the row is written, so storing the document can
+        # never depend on the review succeeding (Step 6 / Criterion 5). Any failure
+        # leaves `payload` without the reserved key.
+        payload = dict(body.document)
+        payload.pop(packet_shape_review.SHAPE_REVIEW_PAYLOAD_KEY, None)
+        try:
+            verdict = packet_shape_review.review_shape(
+                packet_shape_review.ShapeReviewInput(
+                    packet_type=body.type,
+                    declared_shape=spec.as_dict(),
+                    document=body.document,
+                )
+            )
+            payload[packet_shape_review.SHAPE_REVIEW_PAYLOAD_KEY] = verdict.as_dict()
+        except packet_shape_review.ShapeReviewUnavailable as e:
+            logger.warning("packet shape review unavailable for %s upload: %s", body.type, e)
+
+        conn = db.get_connection(app.state.db_path)
+        try:
+            return db.create_packet(
+                conn, identity.org_id,
+                type=body.type,
+                producer="customer_upload",
+                produced_by=identity.user_id,
+                subject_type=spec.subject_type,
+                subject_id=body.subject_id,
+                repo_connection_ids=body.repo_connection_ids,
+                payload_json=payload,
+                status="draft",
+            )
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+        finally:
+            conn.close()
+
+    @app.get("/api/dossiers/{dossier_id}/required-packets")
+    def api_dossier_required_packets(
+        dossier_id: str, identity: Identity = Depends(require_org_identity)
+    ):
+        """"Here is what we need from you" (unit D10, ADR 0099 §4; **narrowed to the
+        ratified set** by unit D13, ADR 0103 §1, spec phase-d/22 `tasks/01`). For each
+        packet type the dossier's **ratified** required-persona set owes: its declared
+        shape, the persona who owes it, that persona's assignee on this dossier, and the
+        current packet (or `null` if none has been produced or declared absent).
+
+        `required_set_state` is the field a caller branches on, and its three values are
+        **distinct** (VD3, Review Note 3):
+
+        - `no_ratified_set` — the level-1 decision gate has not been approved, so nobody
+          has decided which personas must sign. `entries` is `[]`; a consumer refuses.
+        - `empty_ratified_set` — level 1 approved with no personas required
+          (ADR 0100 §3's dependency-bump path). `entries` is `[]`; a consumer proceeds,
+          nothing to admit.
+        - `ratified` — `entries` holds one row per owed type.
+
+        This is a **read**: it narrows what it returns, it grows no refusal (Review
+        Note 11 — a gate here would be enforcement in the hosted app, which ADR 0101
+        rejected and ADR 0015 forbids). `yellow` is carried here too, computed fresh
+        (ADR 0039 — a label, never a gate)."""
+        conn = db.get_connection(app.state.db_path)
+        try:
+            dossier = db.get_dossier(conn, identity.org_id, dossier_id)
+            if not dossier:
+                raise HTTPException(status_code=404, detail="Dossier not found")
+            claims = json.loads(dossier["claims_json"] or "{}")
+            ratified = _helpers.dossier_required_personas(dossier)["ratified"]
+            if ratified is None:
+                state = "no_ratified_set"
+                required_types = []
+            elif not ratified:
+                state = "empty_ratified_set"
+                required_types = []
+            else:
+                state = "ratified"
+                required_types = _helpers.required_packet_types_for_personas(ratified)
+            entries = []
+            for ptype in required_types:
+                spec = packet_types.PACKET_TYPES[ptype]
+                rows = db.list_packets(
+                    conn, identity.org_id, subject_type=spec.subject_type,
+                    subject_id=dossier_id, type=ptype,
+                )
+                persona = spec.producer_persona_or_agent
+                entries.append({
+                    "type": ptype,
+                    "shape": spec.as_dict(),
+                    "owing_persona": persona,
+                    "assignee": claims.get(persona),
+                    "packet": rows[-1] if rows else None,
+                })
+            from agent_monitoring import yellow
+            return {
+                "dossier_id": dossier_id,
+                "required_set_state": state,
+                "required_set_source": "ratified persona set (unit D13, ADR 0103 §1)",
+                "ratified_personas": list(ratified) if ratified is not None else None,
+                "required_types": required_types,
+                "entries": entries,
+                "yellow": yellow.compute_yellow(
+                    conn, identity.org_id, ("dossier", dossier_id)
+                ).as_dict(),
+            }
         finally:
             conn.close()
 

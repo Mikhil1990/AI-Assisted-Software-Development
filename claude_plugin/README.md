@@ -14,8 +14,8 @@ All six skills are implemented:
 | `incident-learning` | `agent_core/agents/incident_learning.py` | native (standalone script, no LLM) | ✅ implemented |
 | `change-impact` | `agent_core/agents/product_understanding.py` + `incident_learning.py` + `change_impact.py` | **native** — `agent-cli context` gathers data, this session writes the report | ✅ implemented |
 | `code-correction` | the above + `agent_core/agents/code_correction.py` | **native** — `agent-cli context`/`apply-patch` do the deterministic parts, this session writes the patch | ✅ implemented |
-| `feature-planning` | `agent_core/agents/feature_planning.py` | **native** — `agent-cli plan-context` gathers data, this session asks clarifying questions and writes the spec/task file | ✅ implemented |
-| `feature-build` | `agent_core/agents/feature_build.py` + reuses `change_impact.py`'s rules for self-check | **native** — `agent-cli plan-context`/`apply-patch` do the deterministic parts, this session writes the patch + self-check | ✅ implemented |
+| `feature-planning` | `agent_core/agents/feature_planning.py` | **native** — `agent-cli admit-packet` (Step 0, fails closed on a missing/unsigned `feature_intent` packet), then `agent-cli plan-context` gathers data, this session asks clarifying questions and writes the spec/task file | ✅ implemented |
+| `feature-build` | `agent_core/agents/feature_build.py` + reuses `change_impact.py`'s rules for self-check | **native** — `agent-cli admit-packet` (Step 0, fails closed on a missing/unsigned `feature_spec` packet), then `agent-cli plan-context`/`apply-patch` do the deterministic parts, this session writes the patch + self-check | ✅ implemented |
 
 `feature-planning`/`feature-build` were pulled forward from the platform's Phase 2 into
 the wedge (2026-08-16 decision, see `docs/status/current-implementation.md` § "six-agent closed
@@ -125,8 +125,8 @@ claude_plugin/
 │   ├── code-correction/
 │   │   └── SKILL.md                   # uses `agent-cli context`/`apply-patch`; reasons natively
 │   ├── feature-planning/
-│   │   └── SKILL.md                   # uses `agent-cli plan-context`; reasons natively
+│   │   └── SKILL.md                   # uses `agent-cli admit-packet` (Step 0), `plan-context`; reasons natively
 │   └── feature-build/
-│       └── SKILL.md                   # uses `agent-cli plan-context`/`apply-patch --draft`; reasons natively
+│       └── SKILL.md                   # uses `agent-cli admit-packet` (Step 0), `plan-context`/`apply-patch --draft`; reasons natively
 └── README.md
 ```

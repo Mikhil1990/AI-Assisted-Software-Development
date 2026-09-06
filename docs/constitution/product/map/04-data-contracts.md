@@ -25,7 +25,7 @@ form is persisted in `context_snapshots` and returned by `GET /api/runs/{id}/con
 | `feature_plan` | `FeaturePlanResult?` | **F5** | `agent_core/cli/` output, human |
 | `task_file_content` | `str` | `agent_core/cli/plan_build.py::cmd_build` | F6 |
 | `feature_build` | `FeatureBuildResult?` | **F6** | `agent_core/cli/` output |
-| `llm_cost_usd` / `llm_input_tokens` / `llm_output_tokens` | `float?` / `int?` / `int?` | each LLM-calling agent, via `accumulate_llm_usage(client.last_usage)` after every `call()` (phase-b/11 P6 task 02 — the four LLM-calling primaries F3/F4/F5/F6; F1/Product Understanding is deterministic and makes no LLM call) | `finish_run_record` → `runs.cost_usd` / `input_tokens` / `output_tokens` |
+| `llm_cost_usd` / `llm_input_tokens` / `llm_output_tokens` | `float?` / `int?` / `int?` | each LLM-calling agent, via `accumulate_llm_usage(client.last_usage)` after every `call()` (phase-b/11 P6 task 02 — the four LLM-calling primaries F3/F4/F5/F6; F1/Product Understanding's **pipeline path** (`execute()`) is deterministic and makes no LLM call — its separate `compute_required_personas` persona-set pass (unit D10, ADR 0100, workload class A) is not on the primary path and accumulates no usage here) | `finish_run_record` → `runs.cost_usd` / `input_tokens` / `output_tokens` |
 | `prompt_hash` | `str?` | the run's **primary** agent, last-writer-wins — F3/F4/F5/F6 stamp `effective_prompt_hash(system_prompt, user_content)` before the call; a PR-review run (F7) inherits F3's; **not** F1. F6 re-asserts its own hash after the self-check's F3 call | `finish_run_record` → `runs.prompt_hash` |
 | `infra_inventory` | `List[Dict[str, Any]]` (`{symbolic_name, resource_type}`) | `agent_core/cli/infra.py::_cmd_infra_audit_inventory` (from `infra_audit.run_live_inventory` → `cloud_query.query_live_resources`) | **Infrastructure agent** (spec phase-b/21 R6) |
 | `infra_drift` | `Dict[str, Any]?` (`{missing: [...], undeclared: [...]}`) | `agent_core/cli/infra.py::_cmd_infra_audit_inventory` (from `run_live_drift_check`, Azure + Bicep only) | **Infrastructure agent** |
@@ -44,7 +44,7 @@ snapshots and the SPA's run-detail view.
 
 ### Nested shapes
 
-- `ProductUnderstandingContext`: `modified_files`, `related_files`, `edges`, `endpoints`, `entities`, `rules`, `synced_docs`, `session_digests` (phase-d/09 task 02 — `List[Dict]`, each carrying a real `reviewed: bool`, unlike `synced_docs`'s `Dict[str, str]`), `blast_radius_score`
+- `ProductUnderstandingContext`: `modified_files`, `related_files`, `edges`, `endpoints`, `entities`, `rules`, `synced_docs`, `session_digests` (phase-d/09 task 02 — `List[Dict]`, each carrying a real `reviewed: bool`, unlike `synced_docs`'s `Dict[str, str]`), `blast_radius_score`, `required_personas` / `required_personas_over_inclusive` / `required_personas_note` (unit D10, ADR 0100 §1, spec phase-d/19 `tasks/05` — the over-inclusive per-feature persona set from `compute_required_personas`; each entry `{persona, reason, confidence_note}`, vocabulary = `DOSSIER_PERSONAS` + `ux_designer` + `sre_ops`, an empty list is legal. **Computed from documents only** — feature description + product profile (D6) + mirrored docs (D7) + repo profile (D9), never a diff or the codebase map. **Unit D10 `tasks/06`:** `cmd_open_dossier` now populates these fields and stores the set on the dossier (`claims_json.__dossier_meta__`); `api_open_level_1_decision` merges it into `patch_data.dispatch.required_personas`, and the architect ratifies it at the `level_1_decision` gate — which is then the only place a persona gate opens)
 - `BlastRadiusScore`: `blast_radius` (files reachable within `trace_dependencies` depth), `severity_score` (highest whole-map in+out degree among modified files), `severity_label` (`🟢/🟡/🔴`), `keystones_touched`, `confidence_notes` (**blind spots — files the graph has no data for**)
 - `IncidentRecord`: `title`, `date`, `severity`, `summary`, `files`, `commit`, `postmortem_path`, `matched_files`
 - `CodeCorrectionResult` / `FeatureBuildResult`: `status`, `branch`, `patch`, `explanation`, `test_command`, `tests_passed`, `test_output`, `pr_url`, `detail` (+ `self_check_report` on build)
@@ -155,17 +155,17 @@ resolving `identity.email` — continues to be the record of *who* resolved a ga
 including the four persona-labeled ones below; no separate `decided_by` column was added, per
 phase-d/06 task 02's Before-you-start #2) · `persona` (added by revision `0007`, nullable text,
 [ADR 0022](../../../decisions/0022-feature-dossier-ratification-narrows-r3-for-onboarding-first-run.md) —
-populated on `code_correction_pr` and `policy_guardrail_pr` (both `tech_lead` — phase-3/05 task 02, 2026-08-24), the three dossier gate types
-`feature_scope`/`feature_spec`/`test_coverage` (`business_stakeholder`/`product_manager`/
-`qa_test_owner`), and `feature_spec_build` (`product_manager`, phase-2/04, task 01 done
+populated on `code_correction_pr` and `policy_guardrail_pr` (both `tech_lead` — phase-3/05 task 02, 2026-08-24), the dossier gate types
+`feature_scope`/`feature_spec`/`test_coverage`/`ux_intent` (`business_stakeholder`/`product_manager`/
+`qa_test_owner`/`ux_designer` — `ux_intent` added by unit D10, [ADR 0100](../../../decisions/0100-the-required-persona-set-is-computed-per-feature-and-ratified-at-level-1.md), a section-less persona gate), `level_1_decision` (`architect`), and `feature_spec_build` (`product_manager`, phase-2/04, task 01 done
 2026-08-24 — **not** the same type as the dossier's `feature_spec`, despite the identical
 persona; see §4's `feature_spec_build` payload note); `NULL` on every other type) · `assigned_to`
 (added by revision `0015`, nullable free text — no FK, matches `resolved_by`;
 [phase-b/14](../../specs/phase-b/14-per-person-approval-queue/spec-plan.md) unit S2 / ADR 0035 —
 the specific person a gate is assigned to, resolved from `dossiers.claims_json` at gate-creation
 time and backfilled by `POST /api/dossiers/{id}/assignments` (phase-b/15 unit S3 — admin assignment
-replaced the self-service claim route); set **only** on the three dossier gate types
-`feature_scope`/`feature_spec`/`test_coverage`, `NULL` on every other type) · `tenant_id`
+replaced the self-service claim route); set **only** on the dossier gate types
+`feature_scope`/`feature_spec`/`test_coverage`/`ux_intent` (and `level_1_decision`), `NULL` on every other type) · `tenant_id`
 (added by revision `0003`, `NOT NULL`,
 backfilled from the parent run — set at insert time by `create_approval`/`create_patch_approval`,
 which look up the run's `tenant_id` themselves rather than taking it as a caller-supplied argument
@@ -186,6 +186,19 @@ resolved decision → `409`. There is **no** `priority` column — urgency is al
 stakeholder + a reason. **Age is not stored**: `GET /api/approvals` derives `age_days` from
 `created_at` on read (`api._age_days`); the SPA maps it to a colour band. No LLM in this path
 ([ADR 0006](../../../decisions/0006-deterministic-scoring-split-from-llm-narrative.md)))
+· `decision` / `conditions` (both added by revision `0045`, nullable text, unit D12
+[ADR 0102](../../../decisions/0102-decision-verbs-expand-recycle-regenerates-from-the-reason-and-value-is-advisory-rice.md)
+§1 — `decision` is the verb the reviewer actually invoked (`approve`｜`approve_with_conditions`｜
+`reject`｜`kill`｜`hold`｜`recycle`); `status` itself keeps exactly its three values and none of its
+~14 existing dispatch branches changed. Written by the new `resolve_approval_decision`
+(`agent_monitoring/api/_helpers.py`) via the column-only `db.set_approval_decision` — never by
+`approve_approval`/`reject_approval` themselves, which stay exactly as they were for the plain
+approve/reject case. `POST /api/approvals/{id}/decision` is the one route that knows about this
+column; `/approve` and `/reject` are unchanged. `conditions` is a JSON array, set only by
+`approve_with_conditions` and — when the caller names a `packet_id` — copied onto that packet's
+`payload_json` via `db.attach_conditions_to_packet`; nothing verifies a condition, deliberately.
+`hold` is the one verb that writes `decision` without calling either resolve path: `status` stays
+`pending`, the row stays in the queue and keeps ageing (unit S5), no `expires_at` (ADR 0102 §3))
 
 **`type='section_ratification'`** (unit D1 `tasks/02`, [ADR 0047](../../../decisions/0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md) §5,
 built 2026-08-29) — the gate that ratifies one `baseline_sections` row. **No new column, no new
@@ -671,10 +684,10 @@ dossiers landing on one `product_id` is the intended end state) · `pr_url` (nul
 actually started a run; `NULL` while the job is still queued) · `sections_json` (JSON text, five
 fixed keys `01`/`03`/`12`/`11`/`10` per D5's arc42-section scope, each `unstarted` →
 `drafted`/`pending_review` → `ratified`, or the partial states `waiting_for_pr`/`waiting_for_build`
-when there's no PR yet or no matching Feature Build run found) · `claims_json` (JSON text,
+when there's no PR yet or no matching Feature Build run found; **unit D10 ([ADR 0100](../../../decisions/0100-the-required-persona-set-is-computed-per-feature-and-ratified-at-level-1.md) §3)** adds `not_required` — a section whose persona is not in the ratified set, so the close condition stays reachable) · `claims_json` (JSON text,
 `{persona: user_id}` — written by admin assignment (`POST /api/dossiers/{id}/assignments`,
 phase-b/15 unit S3 / [ADR 0050](../../../decisions/0050-persona-slot-assignment-replaces-self-service-claiming-with-admin-assignment.md)),
-not self-claim; a value may repeat across personas) · `opened_at` · `closed_at` (nullable). Not a `Section`/correspondence-graph
+not self-claim; a value may repeat across personas. **Unit D10** stores the computed + ratified required-persona set under the reserved key `__dossier_meta__` → `{required_personas: {proposed, over_inclusive, over_inclusive_note, ratified, ratified_at, ratified_by, history}}` — no migration was available for a column; every other reader uses `.get(persona)`, and `api_get_dossier` strips the key. `_helpers.split_dossier_claims` / `dossier_persona_claims` / `dossier_required_personas` are the accessors) · `opened_at` · `closed_at` (nullable). Not a `Section`/correspondence-graph
 table — D5 explicitly excludes that fuller [vision/spec-ontology.md](../../../vision/spec-ontology.md)
 mechanism; five known, fixed sections live as JSON, not a generic entity table.
 
@@ -689,22 +702,116 @@ the unique key — inserts only, never updates across `kind`) / `db.list_dossier
 kind=None)` (both backends). Writers land in `tasks/07` (`predicted`, at level 1) and `tasks/09`
 (`actual`, at close); `GET /api/dossiers/{id}/touches` reads.
 
-**`dossier_handoffs`** (added by revision `0042`, unit D8 / [ADR 0094](../../../decisions/0094-a-feature-is-decided-twice-the-level-1-gate-and-the-callback-benchmark.md) §3)
-— the per-repo hand-off document, **stored, not a message**. `id` PK · `tenant_id` · `dossier_id` ·
-`repo_connection_id` (a hand-off **is** per connection) · `document_json` · `section_05_version`
-(`INTEGER NOT NULL` — the `baseline_sections` version of `"05"` the document was cut from, so a
-later disagreement is attributable to a specific picture of the product) · `created_at`.
-`UNIQUE(dossier_id, repo_connection_id)`; index on `dossier_id`. `db.put_dossier_handoff` **raises
-`ValueError` on a second write for the same `(dossier_id, repo_connection_id)`** — a hand-off is cut
-once at level-1 approval and never regenerated (ADR 0094 §3); the version stamp is meaningless
-otherwise. `db.get_dossier_handoff(dossier_id, repo_connection_id)` / `db.list_dossier_handoffs(dossier_id)`
-return the row with `document_json` parsed into a `document` key. The table is created here
-(revision `0042`) rather than in `tasks/07` so the unit's migration budget stays at three and
-session B4 can depend on it. **`tasks/07` writes the row**: `_helpers._approve_level_1_decision`
-cuts one per affected repo via `level_1.build_repo_handoff` on the `level_1_decision` gate's
-approval, and a **re-opened** gate skips a repo that already has a row (a `get_dossier_handoff`
-check) rather than letting `put_dossier_handoff` raise. `GET /api/dossiers/{id}/handoffs/{connection_id}`
-returns it verbatim; `GET /api/dossiers/{id}` embeds `list_dossier_handoffs` as `handoffs`.
+**`packets`** (added by revision `0044`, unit D10 / [ADR 0099](../../../decisions/0099-the-typed-packet-is-the-unit-of-agent-to-agent-exchange-provenance-is-first-class.md) §1/§2/§3,
+spec [phase-d/19](../../specs/phase-d/19-typed-handoff-packets/spec-plan.md)) — **one table with a
+`type` discriminator is the unit of every agent-to-agent hand-off**, replacing the single-purpose
+`dossier_handoffs` (revision `0042`, dropped by this migration — its rows folded in as
+`type='repo_handoff'`, `section_05_version` becoming `signed_against`). `id` PK · `tenant_id` ·
+`type` (exactly six: `feature_intent｜feature_spec｜ux_intent｜test_plan｜repo_handoff｜deployment_view`
+— `packet_types.PACKET_TYPES`, frozen dispatch, no `security`/go-live/marketing type) · `version`
+(`INTEGER NOT NULL`, monotonic per `(tenant_id, subject_id, type)`) · `producer`
+(`agent｜customer_upload｜absent` — the provenance triple, ADR 0099 §4; `absent` is a first-class
+declarable value, never a missing row) · `produced_by` (nullable — the agent key or uploading
+user id; `NULL` when `producer='absent'`) · `signed_by` / `signed_at` (nullable — **only a human
+signature sets these**, ADR 0035) · `signed_against` (`INTEGER` nullable — the content version the
+signature was made against; for `repo_handoff` this is the `baseline_sections` version of `"05"` it
+was cut from, verbatim from D8) · `subject_type` / `subject_id` (what the packet is about — `dossier`
+today) · `repo_connection_ids` (`TEXT` JSON array) · `payload_json` (`TEXT` JSON — the typed body) ·
+`supersedes` (nullable, another packet's id) · `status` (`draft｜signed｜superseded｜withdrawn`) ·
+`created_at`. Indexes `(tenant_id, subject_type, subject_id, type)` and `(tenant_id, type, status)`.
+
+`db.create_packet` **enforces write-once for `repo_handoff`** — a second packet of that type for the
+same `(subject_id, repo_connection_id)` raises `ValueError` with D8's message intact, carried forward
+verbatim; every other type may have several versions, each an integer bump. `db.get_packet` /
+`db.list_packets(subject_type=, subject_id=, type=, repo_connection_id=)` / `db.sign_packet` (the
+**only** path that moves a packet to `signed` — always the calling identity, no agent key reaches it,
+ADR 0035/ADR 0099 §5) / `db.supersede_packet` (new draft version, `supersedes` set, old row flips to
+`superseded`, **no cascade** — nothing derived is regenerated) / `db.withdraw_packet` / **`db.mark_packet_superseded`** (unit D12, spec [phase-d/21](../../specs/phase-d/21-decision-verbs-and-feature-scoring/spec-plan.md) `tasks/02` — a column-only status flip, no new packet row; `recycle` calls this the moment regeneration is requested, before the job runs, so a failed regeneration job leaves the old packet inert and the failure visible rather than silently reauthoritative). A packet is
+**not** an approval row (ADR 0099 §2) — it sits beside one; an approval may reference it by
+`patch_data.packet_id`, nothing about `approvals` changes here.
+
+**`producer` is validated on write** (`tasks/03`): `db.create_packet` rejects any value ∉
+`{agent, customer_upload, absent}` in both backends (`PACKET_PRODUCERS`). A packet is declared
+**absent** through `POST /api/packets/absent` `{type, subject_id, reason}` — `producer='absent'`,
+`produced_by=NULL`, `payload_json={"reason": …}`, `status='signed'` (the declaration is the
+signature). Blank reason ⇒ `400`. `GET /api/dossiers/{id}/required-packets` publishes, per required
+type, the declared shape + owing persona + assignee + the current packet or `null`.
+
+**`payload_json` carries two private, non-schema keys on `feature_spec`/`test_plan`/`deployment_view`
+packets** (unit D12, spec [phase-d/21](../../specs/phase-d/21-decision-verbs-and-feature-scoring/spec-plan.md)
+`tasks/02`): `_recycle_action` (the `agent-cli <action>` that produced it) and `_recycle_argv` (the
+exact argv to replay it), stashed by the producer on every write, recycle or not. `recycle` reads
+them off the packet being regenerated to enqueue the replay job — nothing else reads them, and they
+are not part of any type's declared `required_fields`/`optional_fields` shape (`packet_types.py`),
+so the bounded shape-review pass never sees or scores them (it only ever runs against
+`producer='customer_upload'` packets, and these three types are agent-produced).
+
+**Unit D13 ([ADR 0103](../../../decisions/0103-the-admission-boundary-reaches-every-gate-an-ingress-produces-a-packet-it-does-not-consume-one.md) §1, spec phase-d/22 `tasks/01`):** `GET /api/dossiers/{id}/required-packets` is
+**narrowed to the ratified persona set** (`_helpers.dossier_required_personas(dossier)["ratified"]`) —
+no longer the full six. The response gains `required_set_state` ∈ `no_ratified_set` (level 1 not
+approved — `ratified is None`) · `empty_ratified_set` (approved, no personas — ADR 0100 §3's
+dependency-bump path) · `ratified` (a set). The first two return `required_types: []` and
+`entries: []` and are **distinct answers** (VD3, Review Note 3): a consumer refuses on
+`no_ratified_set`, proceeds on `empty_ratified_set`. `required_types` is derived from
+`_helpers.required_packet_types_for_personas` — `{persona → type}` read off `PACKET_TYPES`, so
+`feature_spec` (produced by the `feature_planning` agent) is never in it and stays unconditional
+(Review Note 5). The route grows **no refusal** — narrowing a read is not enforcement (Review Note
+11, ADR 0015). `ratified_personas` is echoed back (or `null`). Full shape:
+`{dossier_id, required_set_state, required_set_source, ratified_personas, required_types,
+entries: [{type, shape, owing_persona, assignee, packet｜null}], yellow}`.
+
+**Yellow is derived from `producer` and shape-review verdicts, never a column on this table** —
+`agent_monitoring/yellow.py::compute_yellow` (unit D10 `tasks/04`, extended by `tasks/07`), a pure
+read issuing only `SELECT`s, carried in the `GET /api/dossiers/{id}`, `GET /api/runs/{id}` and
+`GET /api/dossiers/{id}/required-packets` responses. Reason conditions: `absent` · `unsigned` ·
+`shape_review_thin_or_missing` (an unsigned `customer_upload` whose bounded review said `thin`/
+`missing_fields`) · `unreviewed_upload` (`tasks/07` — an unsigned `customer_upload` carrying no
+verdict because the bounded pass raised or timed out). A `status='signed'` packet clears, whatever
+the verdict was (ADR 0099 §4). It gates nothing (ADR 0039); it clears when the condition clears, on
+the next read; there is no stored flag and no "clear yellow" action. No column in either backend or
+any migration contains `yellow`. The `customer_upload` verdict is written by `POST
+/api/packets/upload` under `payload_json.shape_review` (`{verdict, fields}`).
+
+**`repo_handoff` keeps D8's dedicated route and shape**: `_helpers._approve_level_1_decision` cuts
+one packet per affected repo via `level_1.build_repo_handoff` on the `level_1_decision` gate's
+approval (`status='signed'` set directly, since the human approval **is** the signing act), and a
+**re-opened** gate skips a repo that already has one (`db.list_packets(..., type="repo_handoff",
+repo_connection_id=...)`) rather than letting `create_packet` raise. `GET
+/api/dossiers/{id}/handoffs/{connection_id}` and `GET /api/dossiers/{id}`'s `handoffs` field stay
+**byte-identical** to D8's response shape — `_helpers._handoff_view` reshapes the packet row back
+into `{id, tenant_id, dossier_id, repo_connection_id, document_json, section_05_version, created_at,
+document}`. The five other types are additive: `POST /api/packets` (`draft`, `subject_type` fixed per
+type by the registry — never client-supplied), `GET /api/packets/{id}`, `GET /api/packets?subject_
+type=&subject_id=&type=`, `POST /api/packets/{id}/sign`, `GET /api/packet-types(/{type})` (map/05).
+
+**`feature_scores`** (added by revision `0046`, unit D12 `tasks/03`, [ADR 0102](../../../decisions/0102-decision-verbs-expand-recycle-regenerates-from-the-reason-and-value-is-advisory-rice.md)
+§4/§5, spec [phase-d/21](../../specs/phase-d/21-decision-verbs-and-feature-scoring/spec-plan.md)) —
+the advisory **RICE** row shown at the `feature_scope` gate, kept a deliberately separate object from
+Change Impact's `BlastRadiusScore` risk score. `{id, tenant_id, dossier_id, version, reach, impact,
+confidence, effort, rice, reach_source, impact_source, confidence_source, effort_source,
+risk_snapshot_json, created_by, created_at}`, `UNIQUE(dossier_id, version)`. **Insert-only** — a
+re-score or an edit always writes the next version; there is no `UPDATE` path, so the score a
+decision was made against stays fetchable by version forever (VD6). `reach`/`reach_source` are the
+only nullable score columns: **Reach is human-only** — nothing derives, defaults, or falls back to a
+value for it — and `rice` is `NULL` whenever `reach` is (`agent_monitoring/feature_score.py::
+compute_rice`). `impact`/`confidence`/`effort` are always populated (agent-derived by default,
+`*_source='derived'`), and independently human-editable — editing one flips only that column's
+`*_source` to `'human'`, the rest carry forward unchanged (VD8). `risk_snapshot_json` is the
+`BlastRadiusScore` dict Impact was partly derived from, at the version it was read — informational,
+read-only, **never** folded into `rice` or any other numeric column; `BlastRadiusScore` itself is
+untouched by this unit. `agent_monitoring.feature_score.rescore` (deterministic — no `LLMClient`,
+[ADR 0006](../../../decisions/0006-deterministic-scoring-split-from-llm-narrative.md)) derives
+Effort from the dossier's `feature_spec` packet's task-breakdown shape, Confidence from the same
+packet-provenance signals `yellow.py` reads (without importing `yellow`), and Impact partly from
+`BlastRadiusScore`; it runs once automatically at dossier-open (`agent_core/cli/dossier.py`, right
+where CIA's blast radius is computed) and again on demand via `POST
+/api/dossiers/{id}/feature-score/rescore`. `agent_monitoring.feature_score.edit_feature_score` backs
+`PATCH /api/dossiers/{id}/feature-score` (any subset of `reach｜impact｜confidence｜effort`).
+`GET /api/dossiers/{id}/feature-score` and `GET /api/dossiers/{id}` both return
+`agent_monitoring.feature_score.as_response(latest)` — always the two top-level keys
+`feature_score` and `risk_score`, never blended (Review Note 8). **No threshold anywhere reads
+`rice`** — it is rendered, never gated on (ADR 0039); shown at `feature_scope` (business_stakeholder),
+never `level_1_decision` (VD7).
 
 **`dossier_persona_delegations`** (added by revision `0020`, phase-b/17 unit S6 / [ADR 0053](../../../decisions/0053-persona-auto-coverage-is-a-standing-admin-delegation-attributed-to-the-admin.md) §2)
 — one row per `(dossier_id, persona)` (composite PK), the standing "this persona is on **auto** for
@@ -1215,15 +1322,33 @@ shape in the same free-text `patch_data` column, `FeatureSpecBuildApproval.model
 
 ```json
 {"spec_markdown": "...", "task_file_content": "...", "repo_root": "...",
- "request_summary": "...", "build_argv_extra": ["--repo-path", "..."]}
+ "request_summary": "...", "build_argv_extra": ["--repo-path", "..."],
+ "feature_spec_packet_id": "<packet id>"}
 ```
 
 Deliberately excludes `--task-file` from `build_argv_extra` — the on-disk `task.md` can't be
 trusted to still hold this exact content by approval time (another `plan` run, or a human edit,
-could overwrite it). Task 02 (not yet built) writes `task_file_content` fresh at approve time and
-prepends `--task-file <that path>` before calling `enqueue_job("build", ...)`. **Type is
+could overwrite it). `_approve_feature_spec_build_approval` writes `task_file_content` fresh at
+approve time and prepends `--task-file <that path>` before calling `enqueue_job("build", ...)`.
+**Unit D11 ([ADR 0101](../../../decisions/0101-an-agent-input-is-admission-checked-against-an-approved-packet-and-it-fails-closed.md), spec phase-d/20 `tasks/01`, 2026-09-06):** `cmd_plan` also
+creates a `draft` `feature_spec` **packet** (`db.create_packet`, `subject_type='run'`,
+`subject_id=<run_id>`) and stores its id here. On approval the handler **signs that packet**
+(`db.sign_packet`, `signed_by=resolved_by` — the PM's approval is the human signing act, ADR 0035,
+mirroring `_approve_level_1_decision`'s `repo_handoff` cut) and inserts `--packet-id <id>` into the
+build argv, so `cmd_build`'s fail-closed admission check (`agent_core.packet_admission`) can pass. **Type is
 `feature_spec_build`, not `feature_spec`** — see §3's `approvals.persona` note below for the
 collision this avoided.
+
+**Unit D13 ([ADR 0103](../../../decisions/0103-the-admission-boundary-reaches-every-gate-an-ingress-produces-a-packet-it-does-not-consume-one.md) §2/§3, spec phase-d/22 `tasks/02`, 2026-09-06):** `cmd_plan`'s human path
+now **consumes** a signed `feature_intent` first (`--packet-id`, `require_admitted_packet`,
+fail-closed, no run record on refusal). `--dossier-id` on `cmd_plan` / `cmd_build` ⇒ the `feature_spec`
+packet is `subject_type='dossier'`, `subject_id=<dossier>` (so yellow and `required-packets` see it),
+and the dossier's whole ratified set is admission-checked too; absent ⇒ `subject_type='run'`, unchanged.
+The **ADO ticket worker path** (`plan --from-ticket`) instead *produces* a `feature_intent`:
+`db.create_packet(type='feature_intent', producer='customer_upload', produced_by='ado:<work-item-key>',
+status='draft', payload_json={summary, [success_criteria], shape_review:{verdict: 'thin'|'usable',
+source: 'Ticket.is_thin …'}})`, subject per the `--dossier-id` rule. Never signed here; drives the
+existing `shape_review_thin_or_missing` / `unsigned` yellow condition with no new yellow logic.
 
 **auto-resolved dossier gate payload** (phase-b/17 unit S6 / [ADR 0053](../../../decisions/0053-persona-auto-coverage-is-a-standing-admin-delegation-attributed-to-the-admin.md) §5)
 — written onto a `feature_scope`/`feature_spec`/`test_coverage` approval by the

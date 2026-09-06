@@ -132,9 +132,10 @@ def cmd_open_dossier(args: argparse.Namespace) -> int:
         diff = ""
         pr_number = 0
         repo_label = args.repo_url
+        pr_metadata: dict = {}
         if pr_url:
             pr_ref = parse_pr_url(pr_url)
-            diff, modified_files, _pr_metadata = fetch_pr_diff(pr_ref, repo_path=clone_dir)
+            diff, modified_files, pr_metadata = fetch_pr_diff(pr_ref, repo_path=clone_dir)
             diff = truncate_diff(diff)
             pr_number = pr_ref.number
             repo_label = pr_ref.full_name
@@ -152,6 +153,22 @@ def cmd_open_dossier(args: argparse.Namespace) -> int:
         state["03"] = "pending_review"
         state["12"] = "pending_review"
         persist_state(state)
+
+        # unit D10 (ADR 0100 §1): compute the over-inclusive required-persona set for the
+        # architect to ratify at the level-1 gate. Best-effort; opens no gate.
+        _feature_desc = " — ".join(
+            p for p in (
+                pr_metadata.get("title"),
+                repo_label,
+                pr_url or None,
+                ("touches: " + ", ".join(modified_files[:30])) if modified_files else None,
+            ) if p
+        ) or repo_label
+        _compute_and_store_required_personas(
+            org_id=org_id, dossier_id=dossier_id,
+            connection_id=getattr(args, "connection_id", None),
+            clone_dir=clone_dir, feature_description=_feature_desc, context=context,
+        )
 
         run_record = start_run_record(
             tenant_id=org_id,
@@ -181,7 +198,8 @@ def cmd_open_dossier(args: argparse.Namespace) -> int:
                 run_record.run_id, status="succeeded", context=context,
                 report="No PR given: sections 01/03/12 drafted against the repo as a whole; 11/10 waiting for a PR.",
             )
-            _open_dossier_scope_and_spec_gates(org_id, run_record.run_id)
+            # unit D10 (ADR 0100 §3): persona gates no longer open at dossier creation —
+            # they open on level-1 approval, and only for the ratified set.
             print(json.dumps({"dossier_id": dossier_id, "run_id": run_record.run_id, "sections": state}, indent=2))
             return 0
 
@@ -199,6 +217,29 @@ def cmd_open_dossier(args: argparse.Namespace) -> int:
         cia_agent.execute(context)
         state["11"] = "pending_review"
         persist_state(state)
+
+        # Unit D12 tasks/03 (ADR 0102 §4): the advisory RICE row's first version — Impact
+        # is partly derived from this same run's `BlastRadiusScore`, read here in-process
+        # (never modified, never written back to) exactly as section 11 reads it below.
+        # A later re-score (as `feature_spec`/etc. packets accumulate) inserts further
+        # versions through the same `agent_monitoring.feature_score.rescore` call, never
+        # this one specifically.
+        _blast_for_score = (
+            context.product_understanding.blast_radius_score
+            if context.product_understanding
+            else None
+        )
+        from agent_monitoring import feature_score
+
+        _fs_conn = monitoring_db.get_connection()
+        try:
+            feature_score.rescore(
+                _fs_conn, org_id, dossier_id,
+                created_by="system:change_impact",
+                blast_radius_score=_blast_for_score.model_dump() if _blast_for_score else None,
+            )
+        finally:
+            _fs_conn.close()
 
         # Unit D1 (tasks/02 step 6b): capture section 11 into the Product Architecture
         # Baseline from the Change Impact + Incident Learning output this run already
@@ -290,20 +331,10 @@ def cmd_open_dossier(args: argparse.Namespace) -> int:
         report = context.change_impact_report or "No change impact report generated."
         finish_run_record(run_record.run_id, status="succeeded", context=context, report=report)
 
-        _open_dossier_scope_and_spec_gates(org_id, run_record.run_id)
-        if build_runs:
-            conn = monitoring_db.get_connection()
-            try:
-                dossier = monitoring_db.get_dossier_by_run_id(conn, org_id, run_record.run_id)
-                claims = json.loads(dossier["claims_json"] or "{}") if dossier else {}
-                tc_id = monitoring_db.create_approval(
-                    conn, run_record.run_id, "test_coverage", pr_url,
-                    persona="qa_test_owner", assigned_to=claims.get("qa_test_owner"),
-                )
-                _enqueue_auto_decision_if_delegated(conn, org_id, dossier, "qa_test_owner", tc_id)
-            finally:
-                conn.close()
-
+        # unit D10 (ADR 0100 §3): persona gates (feature_scope / feature_spec /
+        # test_coverage / ux_intent) open on level-1 approval, and only for the ratified
+        # set — not at dossier creation. `test_coverage` is no longer opened here on a
+        # matched build run; if qa_test_owner is ratified, its gate opens at level 1.
         print(json.dumps({"dossier_id": dossier_id, "run_id": run_record.run_id, "sections": state}, indent=2))
         return 0
     finally:
@@ -311,28 +342,70 @@ def cmd_open_dossier(args: argparse.Namespace) -> int:
         shutil.rmtree(home_override, ignore_errors=True)
 
 
-def _open_dossier_scope_and_spec_gates(org_id: str, run_id: str) -> None:
-    """The two gates always opened once Product Understanding has drafted 01/03
-    (Before-you-start #3): `feature_scope` (Business Stakeholder ratifies 01 at open —
-    D5's "bookending") and `feature_spec` (Product Manager ratifies 01 & 03).
+def _compute_and_store_required_personas(
+    *,
+    org_id: str,
+    dossier_id: str,
+    connection_id: Optional[str],
+    clone_dir: Path,
+    feature_description: str,
+    context: ContextBus,
+) -> None:
+    """unit D10 (ADR 0100 §1): compute the over-inclusive required-persona set (Product
+    Understanding, class-A LLM) and store it on the dossier for the architect to ratify at
+    the existing `level_1_decision` gate.
 
-    `assigned_to` (phase-b/14) is resolved from any persona already claimed on the
-    dossier; normally nothing is claimed yet at open, so both start NULL and are
-    backfilled by `POST /api/dossiers/{id}/claim` (Review Note 3)."""
+    **Best-effort**, the same fail-open posture as `_derive_dossier_baseline_section`: a
+    missing model or a transport error leaves an empty proposed set (the architect still
+    adds personas at the gate; re-running level-1 retries the pass) and never blocks
+    opening the dossier. It opens **no** gate itself (spec Review Note 7)."""
+    from agent_core.ontology import CURRENT_ONTOLOGY_VERSION
+    from agent_monitoring.api._helpers import store_dossier_proposed_personas
+
+    proposed: list = []
+    over_inclusive = False
+    note = None
+    try:
+        config = load_config(clone_dir, agent="product_understanding")
+        if config_has_credentials(config):
+            conn = monitoring_db.get_connection()
+            try:
+                org = monitoring_db.get_org(conn, org_id)
+                product = monitoring_db.get_or_create_org_product_profile(
+                    conn, org_id, name=(org or {}).get("name") or "Product",
+                    ontology_version=CURRENT_ONTOLOGY_VERSION,
+                )
+                mirrored = (
+                    monitoring_db.get_doc_mirror_files(conn, org_id, connection_id)
+                    if connection_id else []
+                )
+                repo_profile = (
+                    (monitoring_db.get_repo_connection_repo_profile(conn, connection_id) or {}).get("repo_profile")
+                    if connection_id else None
+                )
+            finally:
+                conn.close()
+            result = ProductUnderstandingAgent(llm_client=build_llm_client(config)).compute_required_personas(
+                feature_description,
+                product_profile=product,
+                mirrored_docs=mirrored,
+                repo_profile=repo_profile,
+            )
+            proposed = result["required_personas"]
+            over_inclusive = result["over_inclusive"]
+            note = result["over_inclusive_note"]
+            context.required_personas = proposed
+            context.required_personas_over_inclusive = over_inclusive
+            context.required_personas_note = note
+    except Exception as exc:  # noqa: BLE001 - never blocks dossier open
+        logger.warning("required-persona computation skipped during dossier open: %s", exc)
+
     conn = monitoring_db.get_connection()
     try:
-        dossier = monitoring_db.get_dossier_by_run_id(conn, org_id, run_id)
-        claims = json.loads(dossier["claims_json"] or "{}") if dossier else {}
-        scope_id = monitoring_db.create_approval(
-            conn, run_id, "feature_scope", None,
-            persona="business_stakeholder", assigned_to=claims.get("business_stakeholder"),
+        store_dossier_proposed_personas(
+            conn, org_id, dossier_id,
+            proposed=proposed, over_inclusive=over_inclusive, over_inclusive_note=note,
         )
-        spec_id = monitoring_db.create_approval(
-            conn, run_id, "feature_spec", None,
-            persona="product_manager", assigned_to=claims.get("product_manager"),
-        )
-        _enqueue_auto_decision_if_delegated(conn, org_id, dossier, "business_stakeholder", scope_id)
-        _enqueue_auto_decision_if_delegated(conn, org_id, dossier, "product_manager", spec_id)
     finally:
         conn.close()
 
@@ -345,25 +418,11 @@ def _dossier_claims(conn, org_id: str, run_id: str) -> dict:
     return json.loads(dossier["claims_json"] or "{}")
 
 
-def _enqueue_auto_decision_if_delegated(conn, org_id: str, dossier: Optional[dict], persona: str, approval_id: str) -> None:
-    """unit S6 task 02 trigger 2: after a dossier gate's `create_approval`, if that
-    persona is on auto for the dossier, enqueue one `auto-persona-decision` job. Shares
-    the shape of `agent_monitoring.api._enqueue_auto_persona_decision` — a covered gate
-    that opens under an active delegation is resolved from a model recommendation, not
-    left waiting for a human who is not coming (ADR 0053 §4)."""
-    if not dossier:
-        return
-    delegated = {d["persona"] for d in monitoring_db.list_persona_delegations(conn, dossier["id"])}
-    if persona not in delegated:
-        return
-    monitoring_db.create_job(
-        conn, org_id, action="auto-persona-decision",
-        args_json=json.dumps({"argv": [
-            "--dossier-id", dossier["id"], "--persona", persona,
-            "--org-id", org_id, "--approval-id", approval_id,
-        ]}),
-        initiated_by="auto-delegation",
-    )
+# unit D10 (ADR 0100 §3): `_enqueue_auto_decision_if_delegated` was removed with the
+# dossier-creation gate opening. Persona gates now open in `_approve_level_1_decision`
+# (hosted), which calls `agent_monitoring.api._helpers._enqueue_auto_persona_decision` —
+# the single auto-coverage enqueue path. Auto coverage narrows in reach (only a ratified
+# persona), not in mechanism (ADR 0053 unchanged).
 
 
 # --- unit S6: admin-enabled auto persona coverage (ADR 0053 §4) --------------

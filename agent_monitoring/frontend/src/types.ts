@@ -83,6 +83,44 @@ export interface Approval {
   stale?: number;
   stale_against_version?: number | null;
   section_snapshot_version?: number | null;
+  // Decision verbs (unit D12, ADR 0102 §1): the verb actually invoked, alongside the
+  // unchanged three-value `status`. `NULL` on any row resolved before this shipped, or
+  // through the plain `/approve` / `/reject` routes those two keep working untouched.
+  decision?: string | null;
+  conditions?: string | null;
+}
+
+// unit D12 tasks/03/04 (ADR 0102 §4/§5): the advisory RICE score at the `feature_scope`
+// gate. Deliberately a distinct shape from `RiskScore` — the two are never blended.
+export interface FeatureScore {
+  dossier_id: string;
+  version: number;
+  reach: number | null;
+  reach_source: "human" | null;
+  impact: number;
+  impact_source: "derived" | "human";
+  confidence: number;
+  confidence_source: "derived" | "human";
+  effort: number;
+  effort_source: "derived" | "human";
+  rice: number | null;
+  created_by: string;
+  created_at: string;
+}
+
+// The `BlastRadiusScore` snapshot Impact was partly derived from — Change Impact's risk
+// score, rendered separately, never combined with `FeatureScore`.
+export interface RiskScore {
+  blast_radius: number;
+  severity_score: number;
+  severity_label: string;
+  keystones_touched: { [key: string]: unknown }[];
+  confidence_notes: string[];
+}
+
+export interface FeatureScoreResponse {
+  feature_score: FeatureScore | null;
+  risk_score: RiskScore | null;
 }
 
 // unit D3 — GET /api/approvals/{id}/delta: a prose diff of the signed section snapshot
@@ -352,9 +390,23 @@ export interface Dossier {
   // and — once it resolves — the per-repo hand-offs it cut. Absent on older API responses.
   level_1?: Approval | null;
   handoffs?: DossierHandoff[];
+  // unit D10 (ADR 0100 §3): the per-feature required-persona set. `proposed` is what
+  // Product Understanding computed (over-inclusively); `ratified` is the architect's set
+  // at the level-1 gate — null until level-1 approves. Every persona gate is conditional
+  // on `ratified` (ADR 0100 §4). Absent on older API responses.
+  required_personas?: RequiredPersonas;
+  // unit D10 (ADR 0099 §4): a derived label — any required packet absent, unsigned, or a
+  // customer upload with a thin/missing shape review. Recomputed on every read, never
+  // stored; blocks nothing (ADR 0039). Absent on older API responses.
+  yellow?: YellowResult;
   opened_at: string;
   closed_at: string | null;
   job_id?: string;
+  // unit D12 tasks/03/04 (ADR 0102 §4/§5): the advisory RICE score at the
+  // `feature_scope` gate, and the separate risk-score object it partly reads Impact
+  // from. Absent on older API responses (before this shipped).
+  feature_score?: FeatureScore | null;
+  risk_score?: RiskScore | null;
 }
 
 // unit D8 (ADR 0094 §3): the per-repo hand-off, cut ONCE at level-1 approval and stored
@@ -385,6 +437,41 @@ export interface DossierHandoff {
   };
 }
 
+// unit D10 (ADR 0099 §4, ADR 0039): the derived yellow label. `yellow` is true when
+// `reasons` is non-empty; each reason names the packet type, the persona who owes it, and
+// which of the three conditions fired. It is shown, never enforced.
+export interface YellowReason {
+  packet_type: string;
+  persona: string | null;
+  condition: "absent" | "unsigned" | "shape_review_thin_or_missing" | "unreviewed_upload";
+}
+export interface YellowResult {
+  yellow: boolean;
+  reasons: YellowReason[];
+}
+
+// unit D10 (ADR 0099 §4, spec phase-d/19 `tasks/03` Step 4): one required packet type for a
+// dossier — its declared shape, the persona who owes it, that persona's assignee, and the
+// current packet (or null). Until `tasks/06`, the required set is the full six types.
+export interface RequiredPacket {
+  type: string;
+  shape: Record<string, unknown>;
+  owing_persona: string;
+  assignee: string | null;
+  packet: Packet | null;
+}
+export interface RequiredPacketsResponse {
+  dossier_id: string;
+  // unit D13 (ADR 0103 §1): the ratified-set state — `no_ratified_set` and
+  // `empty_ratified_set` both carry an empty `entries`, but mean opposite things.
+  required_set_state: "no_ratified_set" | "empty_ratified_set" | "ratified";
+  required_set_source: string;
+  ratified_personas: string[] | null;
+  required_types: string[];
+  entries: RequiredPacket[];
+  yellow: YellowResult;
+}
+
 // unit D8 (ADR 0094 §1): the level-1 dispatch, computed by a pure join over the roster and
 // carried in the gate's `patch_data.dispatch`. Over-inclusive by design — level 2 filters.
 export interface Level1Dispatch {
@@ -402,6 +489,50 @@ export interface Level1Dispatch {
   sections: Array<{ arc42_section: string; accountable_persona: string | null }>;
   repos: string[];
   unknown_consumer_seams: string[];
+  // unit D10 (ADR 0100 §3): the computed required-persona set the architect ratifies at
+  // this gate. Absent on older gates.
+  required_personas?: {
+    proposed: RequiredPersonaEntry[];
+    over_inclusive: boolean;
+    over_inclusive_note: string | null;
+    previously_ratified: string[] | null;
+  };
+}
+
+// unit D10 (ADR 0100 §3): one proposed persona with its one-line reason.
+export interface RequiredPersonaEntry {
+  persona: string;
+  reason: string;
+  confidence_note?: string;
+}
+export interface RequiredPersonas {
+  proposed: RequiredPersonaEntry[];
+  over_inclusive: boolean;
+  over_inclusive_note: string | null;
+  ratified: string[] | null;
+  ratified_at?: string | null;
+  history?: Array<{ ratified: string[]; superseded_at: string; superseded_by_approval: string }>;
+}
+
+// unit D10 (ADR 0099 §1): one typed hand-off between agents. `producer` is the
+// three-valued provenance triple; only a human `sign` moves `status` to `signed`.
+export interface Packet {
+  id: string;
+  tenant_id: string;
+  type: string;
+  version: number;
+  producer: "agent" | "customer_upload" | "absent";
+  produced_by: string | null;
+  signed_by: string | null;
+  signed_at: string | null;
+  signed_against: number | null;
+  subject_type: string;
+  subject_id: string;
+  repo_connection_ids: string[];
+  payload_json: Record<string, unknown>;
+  supersedes: string | null;
+  status: "draft" | "signed" | "superseded" | "withdrawn";
+  created_at: string;
 }
 
 // unit D8 (ADR 0094 §2): one (block｜seam｜section) a dossier touches. `predicted` rows

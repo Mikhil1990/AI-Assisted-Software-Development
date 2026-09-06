@@ -479,6 +479,132 @@ def get_baseline_section_digest(
     return str(digest) if digest else None
 
 
+def probe_hosted(
+    *, api_url: str, pat: Optional[str], timeout: float = 10.0
+) -> "tuple[bool, bool, str]":
+    """`(reachable, authenticated, detail)` for `agent-cli doctor` (unit D11, ADR 0101
+    §Consequences). `reachable` — the hosted app answered `GET /healthz`. `authenticated`
+    — `GET /api/me` with the bearer PAT returned `200` with an identity. An operator who
+    hits a fail-closed admission refusal reads this to tell *that* is what happened rather
+    than guessing.
+    """
+    root = api_url.rstrip("/")
+    try:
+        req = urllib.request.Request(root + "/healthz", method="GET")
+        with urllib.request.urlopen(req, timeout=timeout) as response:
+            reachable = response.getcode() == 200
+    except (urllib.error.URLError, TimeoutError) as exc:
+        return (False, False, f"could not reach {root}: {getattr(exc, 'reason', exc)}")
+    if not reachable:
+        return (False, False, f"{root}/healthz did not return 200")
+    if not pat:
+        return (True, False, "reachable, but AGENT_PLATFORM_PAT is unset — cannot authenticate")
+    try:
+        req = urllib.request.Request(
+            root + "/api/me", method="GET", headers={"Authorization": f"Bearer {pat}"}
+        )
+        with urllib.request.urlopen(req, timeout=timeout) as response:
+            body = json.loads(response.read().decode("utf-8"))
+        who = body.get("email") or body.get("user_id") or "authenticated"
+        return (True, True, f"reachable and authenticated as {who}")
+    except urllib.error.HTTPError as exc:
+        return (True, False, f"reachable, but the PAT did not authenticate ({exc.code} {exc.reason})")
+    except (urllib.error.URLError, TimeoutError, ValueError) as exc:
+        return (True, False, f"reachable, but /api/me failed: {getattr(exc, 'reason', exc)}")
+
+
+def get_packet(
+    packet_id: str, *, api_url: str, pat: str, timeout: float = 10.0
+) -> Optional[dict]:
+    """GET `{api_url}/api/packets/{packet_id}` with a bearer PAT — the runtime's
+    admission-check read (unit D11, [ADR 0101](../docs/decisions/0101-an-agent-input-is-admission-checked-against-an-approved-packet-and-it-fails-closed.md) §2).
+
+    Returns the parsed packet dict on `200`, or `None` when the hosted app has no such
+    packet **for the PAT's org** (`404` — a missing packet and another org's packet look
+    identical from here, which is the server enforcing tenancy).
+
+    Raises `HostedClientError` on **every** transport failure — an unreachable host, a
+    timeout, a rejected PAT, a 5xx. The caller **must** treat that as a refusal: admission
+    fails closed, there is no fail-open spool here (ADR 0101 §2, the deliberate departure
+    from `post_run`'s discipline).
+    """
+    url = api_url.rstrip("/") + "/api/packets/" + urllib.parse.quote(packet_id)
+    request = urllib.request.Request(
+        url, method="GET", headers={"Authorization": f"Bearer {pat}"}
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            payload = response.read().decode("utf-8")
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            return None
+        detail = _detail_from(exc.read())
+        raise HostedClientError(
+            f"{exc.code} {exc.reason}" + (f": {detail}" if detail else "")
+        ) from exc
+    except urllib.error.URLError as exc:
+        raise HostedClientError(f"could not reach {url}: {exc.reason}") from exc
+    except TimeoutError as exc:
+        raise HostedClientError(f"timed out getting {url}") from exc
+
+    try:
+        parsed = json.loads(payload)
+    except ValueError as exc:
+        raise HostedClientError(f"packet response was not JSON: {payload[:200]!r}") from exc
+    if not isinstance(parsed, dict) or "id" not in parsed:
+        raise HostedClientError(f"packet response missing 'id': {payload[:200]!r}")
+    return parsed
+
+
+def get_dossier_required_packets(
+    dossier_id: str, *, api_url: str, pat: str, timeout: float = 10.0
+) -> dict:
+    """GET `{api_url}/api/dossiers/{dossier_id}/required-packets` with a bearer PAT — the
+    runtime's read of a dossier's **ratified** required set (unit D13,
+    [ADR 0103](../docs/decisions/0103-the-admission-boundary-reaches-every-gate-an-ingress-produces-a-packet-it-does-not-consume-one.md) §1).
+
+    Returns the parsed body: `{dossier_id, required_set_state, required_types, entries,
+    yellow, ...}` where `required_set_state` is `no_ratified_set` | `empty_ratified_set`
+    | `ratified`.
+
+    Same fail-closed discipline as `get_packet` (ADR 0101 §2): raises `HostedClientError`
+    on **every** transport failure — an unreachable host, a timeout, a rejected PAT, a
+    4xx/5xx (a `404` for an unknown dossier included). `agent-cli admit-packet
+    --dossier-id` must treat that as a refusal; there is no fail-open spool.
+    """
+    url = (
+        api_url.rstrip("/")
+        + "/api/dossiers/"
+        + urllib.parse.quote(dossier_id)
+        + "/required-packets"
+    )
+    request = urllib.request.Request(
+        url, method="GET", headers={"Authorization": f"Bearer {pat}"}
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            payload = response.read().decode("utf-8")
+    except urllib.error.HTTPError as exc:
+        detail = _detail_from(exc.read())
+        raise HostedClientError(
+            f"{exc.code} {exc.reason}" + (f": {detail}" if detail else "")
+        ) from exc
+    except urllib.error.URLError as exc:
+        raise HostedClientError(f"could not reach {url}: {exc.reason}") from exc
+    except TimeoutError as exc:
+        raise HostedClientError(f"timed out getting {url}") from exc
+
+    try:
+        parsed = json.loads(payload)
+    except ValueError as exc:
+        raise HostedClientError(f"required-packets response was not JSON: {payload[:200]!r}") from exc
+    if not isinstance(parsed, dict) or "required_set_state" not in parsed:
+        raise HostedClientError(
+            f"required-packets response missing 'required_set_state': {payload[:200]!r}"
+        )
+    return parsed
+
+
 def get_runtime_tenant_config(
     *,
     api_url: str,

@@ -34,6 +34,10 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **D7** | [phase-d/15](../constitution/specs/phase-d/15-documentation-mirror/spec-plan.md) | ✅ Built |
 | **D8** | [phase-d/17](../constitution/specs/phase-d/17-product-brain-and-block-roster/spec-plan.md) | ✅ Built |
 | **D9** | [phase-d/18](../constitution/specs/phase-d/18-repo-profile/spec-plan.md) | ✅ Built |
+| **D10** | [phase-d/19](../constitution/specs/phase-d/19-typed-handoff-packets/spec-plan.md) | ✅ Built |
+| **D11** | [phase-d/20](../constitution/specs/phase-d/20-mandatory-packet-inputs/spec-plan.md) | ✅ Built |
+| **D12** | [phase-d/21](../constitution/specs/phase-d/21-decision-verbs-and-feature-scoring/spec-plan.md) | ✅ Built |
+| **D13** | [phase-d/22](../constitution/specs/phase-d/22-the-admission-boundary-reaches-every-gate/spec-plan.md) | ✅ Built |
 | **P1** | [phase-b/12](../constitution/specs/phase-b/12-retire-anonymous-local-path/spec-plan.md) | ✅ Built |
 | **P2** | [phase-b/13](../constitution/specs/phase-b/13-native-skill-runs-reach-history/spec-plan.md) | ✅ Built |
 | **P3** | [phase-d/05](../constitution/specs/phase-d/05-command-center-fleet-view/spec-plan.md) | ✅ Built |
@@ -77,7 +81,8 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **A4** | Wire the existing eval harness into CI so a regressed prompt fails the build. | Mode A → Mode B | `agent-context` |
 | **X1** | First external org connected & running (guided onboarding, not code). The "wedge proven" milestone. **Unblocked 2026-09-01** — X3 (its hard dependency) is built. R15 (2026-09-04) was never a hard dependency — X1 was unblocked before it — but the whole connector-experience chain (R13→R14→R15) closing removes the last standing risk-reducer named in R15's spec ("materially de-risks X1"): a cloud provider changing something mid-onboarding no longer needs a support conversation. | onboarding | `stakeholder-sync` |
 | **X2** | One live end-to-end run — real repo + real model → a PR, recorded with its run id. Closes the live-run rows in `phase-0/01`, `phase-0/06`, `phase-1/03`, `phase-2/01`, `phase-2/02`. | live run | `deployment` |
-| **D9** | Repo-level documents — the hosted **repo profile**, one per repo connection, materialized into the working tree per run and never committed. **Mode A closed 2026-09-05** — [ADRs 0096–0098](../decisions/0096-the-repo-profile-is-a-hosted-document-materialized-into-the-working-tree-never-committed.md), spec [phase-d/18](../constitution/specs/phase-d/18-repo-profile/spec-plan.md), six task files. Consumes [ADR 0095](../decisions/0095-the-onboarding-interview-learns-repository-roles-and-per-repo-build-and-test.md) (D8's) and does not re-decide it. | **Mode B** | `agent-context` |
+| **D10** | Typed hand-off packets — the `packets` table (folding D8's `dossier_handoffs` in), provenance, the derived yellow flag, the computed + ratified persona set, customer upload with a class-C shape review. Spec [phase-d/19](../constitution/specs/phase-d/19-typed-handoff-packets/spec-plan.md), **Mode A closed 2026-09-06**, seven task files across four sessions. | Mode B | `agent-context` |
+| **D11** | Mandatory packet inputs — the fail-closed admission check that makes `cmd_build` stop being bypassable, at the entry point both the CLI and the plugin share. Spec [phase-d/20](../constitution/specs/phase-d/20-mandatory-packet-inputs/spec-plan.md), **Mode A closed 2026-09-06**, three task files across two sessions. **Hard dependency: all of D10.** | Mode B | `agent-context` |
 | **A1** | Ticketing beyond ADO (Jira, Linear) → a `queued` job on the ADO contract. **Start only when a customer on Jira/Linear signs.** | customer-driven | — |
 | **A2** (`phase-3/03`) | The inbound alert route that triggers Incident Learning — the receive half. Its A6 substrate is built (2026-09-01). **Start only when a customer needs it.** | customer-driven | — |
 | **A3** (`phase-3/04`) | **On hold** — prod UX error digest; needs real production traffic. Reopening restarts Mode A at Decision 2 (Decision 1 closed 2026-08-24). Its A6 observability connector is built; its scheduled pass aggregates signals already pushed in and must not become a poller (ADR 0068). | — | — |
@@ -107,16 +112,29 @@ Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session, stream `d
 
 ## The open chains
 
-**No chain is open.** The last one, **R13 → R14 → R15** (the connector experience), closed
+**One chain is open: D10 → D11, and D10 → D12** (the typed hand-off packet), opened 2026-09-06 by a
+Mode A session that closed decisions for all three units at once
+([ADRs 0099–0102](../decisions/0099-the-typed-packet-is-the-unit-of-agent-to-agent-exchange-provenance-is-first-class.md)).
+
+**D10 is the only startable link.** D11's admission check has nothing to check against until packets
+exist, are typed, are signable and have a ratified required set — all seven of D10's task files. D12
+needs only D10's `tasks/01` (`packets.supersedes`, which recycle writes) and is otherwise independent
+of D11, so after D10 the two may be scheduled in either order or interleaved.
+
+The ordering is not preference. D11 built first would have to invent a packet to check for, and would
+bake the invented shape into the CLI surface before D10 could correct it — the same failure mode
+R14-without-R13 would have had.
+
+The previously-closed chains stand. **R13 → R14 → R15** (the connector experience) closed
 2026-09-04: **R13 built and committed**, **R14 built**, **R15 built** (all three task files each).
 R15 needed R13's `is_evidence_of_least_privilege` predicate and R14's rendered flow — the ordering
 was not preference, since R14 without R13 would have re-derived failure classification in the
 browser and could have rendered a `SERVICE_DISABLED` denial as a security claim
 ([ADR 0081](../decisions/0081-connector-validation-evidence-is-durable-and-failures-are-classified.md) §5).
 
-Every declared chain is closed — all links built (S1→S3→S6, D1+D2→D3, R6→R7→R8→R9→R10, D1→D4,
-D1→D5, A6, R12, R13→R14→R15). A2/A3 consume A6 (built) but stay customer-gated; X1 is a milestone,
-not code.
+Every *previously* declared chain is closed — all links built (S1→S3→S6, D1+D2→D3, R6→R7→R8→R9→R10,
+D1→D4, D1→D5, A6, R12, R13→R14→R15). **D10 → D11 / D12, opened 2026-09-06, is the one open chain.**
+A2/A3 consume A6 (built) but stay customer-gated; X1 is a milestone, not code.
 
 ## The separability test
 
@@ -134,8 +152,8 @@ Every open unit answers all four, in writing. A unit that fails (4) is split her
 - Each unit names its **stream** ([CLAUDE.md §10](../../CLAUDE.md)) — the ledger the session appends to.
 - Specs are never renumbered. Units with no existing spec: **X1**, **X2** (and any
   other unit still showing "no spec" in its own row above — this line is not re-verified against
-  concurrent sessions' edits today). **D8 took `phase-d/17` and D9 took `phase-d/18` on 2026-09-05**;
-  the next free Phase D number is **19**.
+  concurrent sessions' edits today). **D8 took `phase-d/17` and D9 took `phase-d/18` on 2026-09-05; D10/D11/D12 took `phase-d/19`,
+  `phase-d/20` and `phase-d/21` on 2026-09-06** — the next free Phase D number is **22**.
 
 ### Set thinking effort before you start
 
@@ -170,344 +188,242 @@ Refer to CLAUDE.md and unit-catalog.md. Mode A decision session for unit-catalog
 
 ---
 
+---
+
+## Session prompts — what is startable now
+
+**One prompt per session, and a session is a *group* of task files, not one.** Paste the whole prompt.
+Every prompt names its group, its migration budget and its stop condition, because those three are what
+a Mode B session gets wrong.
+
+**Prompts are deleted once their unit is built.** D10 (`phase-d/19`) and D11 (`phase-d/20`) closed
+2026-09-06 and their prompts are gone; D13's Mode A prompt is gone because that session ran on
+2026-09-06 and produced [ADR 0103](../decisions/0103-the-admission-boundary-reaches-every-gate-an-ingress-produces-a-packet-it-does-not-consume-one.md)
+plus spec [phase-d/22](../constitution/specs/phase-d/22-the-admission-boundary-reaches-every-gate/spec-plan.md).
+What is left below is exactly what has not been done.
+
+**D12 is built (2026-09-06)** — its session prompts are removed below (see § Open-unit detail). Any
+remaining scheduling note for another unit belongs in that unit's own Open-unit-detail section, not
+here.
+
+**Two rules bind every prompt below and are repeated in each:** at most **one migration per session**,
+and **each task file's Evaluation Criteria are verified in full, with real command output, before the
+next task file in the same group starts** — never batched to the end. A group that reaches its second
+task with the first task's criteria unchecked has already failed, whatever the suite says.
+
+### D13 · spec `phase-d/22` · session B1 — `tasks/01` + `tasks/02` (**no migration; read ADR 0103 §3 twice**)
+
+```
+Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session, stream `agent-context`, unit D13 — spec docs/constitution/specs/phase-d/22-the-admission-boundary-reaches-every-gate/. This session is GROUP B1: task files tasks/01 AND tasks/02, in that order. Do not take tasks/03 or beyond.
+
+Read first, before any edit: ADR 0103 in FULL, and §3 twice — it is the one place this spec looks like it is loosening ADR 0101 §2's fail-closed rule and is not, and getting it wrong produces a bypass that passes a naive suite; ADR 0101 §1/§2/§4; ADR 0100 §3/§5; the spec-plan's § Start here, its § completeness table and Review Notes 1, 2, 3, 5, 6, 7, 8 and 11; both ⚠️ Before you start blocks; the 2026-09-06 "Unit D13 Mode A closed" entry in docs/status/agent-context.md.
+
+Record `uv sync --extra dev --extra monitoring && uv run pytest` BEFORE the first edit. Expected 653 passed, 12 skipped (D11's close-out) — if yours differs, say so before starting rather than absorbing it. NO MIGRATION anywhere in this spec: if a task reaches for `alembic revision`, stop and report it.
+
+tasks/01 makes the ratified required set readable. It narrows GET /api/dossiers/{id}/required-packets — which today returns all six types and labels its own answer "full-six (pre-D10 tasks/06 …)" even though the computed set has existed since D10 — adds one runtime read in hosted_client, and gives `agent-cli admit-packet` a `--dossier-id` mode that admits the WHOLE ratified set in one call. The persona→packet-type mapping must be DERIVED from PACKET_TYPES, not hand-listed, or a seventh type needs two edits. Settle that before writing. Verify all of tasks/01's criteria with real output — especially the three-states criterion (no ratified set / empty ratified set / a set must give three different answers; collapsing the first two admits nothing on a dossier nobody has staffed yet) — BEFORE starting tasks/02.
+
+tasks/02 gives `agent-cli plan` a required --packet-id on its human path (the SECOND breaking CLI change of this boundary — record it in map/05 and plugin-packaging.md, bump the plugin version), an optional --dossier-id on plan and build, and the ADO ticket ingress that PRODUCES a draft `customer_upload` feature_intent instead of consuming one. The ingress must NOT call require_admitted_packet — an admit-then-catch is a bypass with a try around it, and tasks/02's criteria assert the check is not called on that path. Do not edit cloud_deployment/ at all: the enqueued argv is already exactly right.
+
+Closed decisions — do not re-open, and do not take the cheaper branch of any: the whole-set loop lives in the runtime, never in SKILL.md prose (VD2); --dossier-id is OPTIONAL, because ADR 0101 §1 chose explicitness so the boundary works with no dossier (VD4); the ticket packet is `customer_upload` with produced_by "<provider>:<key>", never `agent`, and is NEVER auto-signed (VD7); `feature_spec` stays unconditional on cmd_build even when a dossier is given — routing it through the ratified set silently stops enforcing it on the no-dossier path and un-fixes the bug ADR 0101 exists for (Review Note 5).
+
+Close the loop: ONE dated entry in docs/status/phase-d-implementation-log.md naming BOTH task files, their Steps by number, both sets of criteria with the commands and real output, pytest before/after, files touched, map/02+03+04+05 rows updated, and where session B2 starts. Do not commit (K8). Do not branch (N18).
+```
+
+### D13 · spec `phase-d/22` · session B2 — `tasks/03` + `tasks/04` (the merge gate, then level-2)
+
+```
+Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session, stream `agent-context`, unit D13 — spec docs/constitution/specs/phase-d/22-the-admission-boundary-reaches-every-gate/. This session is GROUP B2: task files tasks/03 AND tasks/04, in that order. Session B1 (tasks/01+02) must already be built and its criteria verified.
+
+Read first: ADR 0103 §4 and §5; ADR 0100 §5; ADR 0094 §3 (the hand-off's write-once rule) and §7 (the cap of two unconditional touchpoints); ADR 0031; the spec's Review Notes 4, 5, 6, 7 and 12; both ⚠️ Before you start blocks. Record `uv run pytest` before the first edit and inherit B1's close-out count. NO MIGRATION.
+
+tasks/03 gives cmd_build --dossier-id (admitting the ratified set, so ux_intent is demanded exactly when ux_designer is ratified), has Feature Build's self-check DRAFT the test_plan packet from the tests it actually wrote, and puts the QA merge gate at the EXISTING feature_build_pr approval — admitting a signed test_plan immediately before that approval is created. The placement is the task: at PR-gate-open, NOT at Step 0, because the build is what produces the plan and Step 0 would be circular. Unadmitted means no gate is created at all. Verify all of tasks/03's criteria — including the ordering criterion proving the check is not at Step 0, and the empty `SELECT * FROM approvals WHERE type='feature_build_pr'` on a refusal — BEFORE starting tasks/04.
+
+tasks/04 makes the level-2 session a real command: `agent-cli level-2 --handoff-packet-id <id> --repo-path <…>`, admitting repo_handoff KEYED ON repo_connection_id so a two-repo feature refuses the other repo's packet, producing that repo's own feature_spec so the per-repo build is admitted by the unchanged path, and enqueued once per repo from _approve_level_1_decision's existing loop. Re-approving a level-1 gate must create zero additional packets and zero additional jobs.
+
+Closed decisions — do not re-open: the merge gate is the EXISTING feature_build_pr approval — NO new approval type, and if you add one you have built a third unconditional stop against ADR 0094 §7 (VD8); an agent may draft the test_plan, only a human signature admits it (VD9); no hosted-side guard on approval resolution — one rule, one enforcement site; level-2 is its own command, not an overload of `agent-cli plan` and not a skill-only path (VD10); repo_handoff stays write-once — a level-2 re-run admits the SAME packet and never cuts a new one (Review Note 12).
+
+Close the loop: ONE dated entry naming BOTH task files, their Steps, both sets of criteria with real signals, pytest before/after, files touched, map/02+03+05 and approval-model.md / hitl-decision-model.md / plugin-packaging.md reconciled, and where session B3 starts. Do not commit (K8).
+```
+
+### D13 · spec `phase-d/22` · session B3 — `tasks/05` + `tasks/06` (closes unit D13)
+
+```
+Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session, stream `agent-context`, unit D13 — spec docs/constitution/specs/phase-d/22-the-admission-boundary-reaches-every-gate/. This session is GROUP B3: task files tasks/05 AND tasks/06, in that order. Sessions B1 and B2 must already be built and verified. This session CLOSES the unit.
+
+Read first: ADR 0103 §6 and §7; ADR 0057 (read-and-propose, the org IAM is the write gate); ADR 0061 §1 (two proposers, ONE problem-finder); ADR 0063; the spec's § completeness table and Review Notes 9 and 10; both ⚠️ Before you start blocks. Record `uv run pytest` before the first edit. NO MIGRATION.
+
+tasks/05 wires the last consumer. Infrastructure PRODUCES the deployment_view from its read-only cloud read and gets NO admission check. DevOps CONSUMES it — cmd_infra_propose gains a required --packet-id and admits before post_cloud_proposal, so no cloud_change approval is ever opened on an unevidenced proposal. SRE gets NEITHER: ADR 0061 §1 makes it a problem-finder that opens no approval, and an agent that asks nobody to act has no gate to guard. Adding a Step 0 to `sre` because "every agent is checked" is the specific error Review Note 9 exists to catch. Nothing here may issue a cloud mutation. Verify all of tasks/05's criteria BEFORE starting tasks/06.
+
+tasks/06 turns the spec's completeness table into a runtime invariant: each PacketTypeSpec declares its producer and consumer call sites, one deterministic check resolves both and RAISES naming the type when either does not, `agent-cli doctor` reports the wiring, and the three out-of-model outputs (Product Understanding, Change Impact, Incident Learning → Code Correction with its A2 condition) are recorded in the module docstring so they read as decisions rather than omissions. K7 applies — do not add a test module for this without asking first.
+
+The criterion the whole unit exists for is in tasks/06: one transcript showing four commands refusing — `plan --request` with no packet (feature_intent), a build on a QA-ratified dossier refusing before its PR gate opens (test_plan), a `level-2` refusing another repo's hand-off (repo_handoff), an `infra-propose` with no signed view (deployment_view). Four non-zero exits, four diagnostics.
+
+Closed decisions — do not re-open: the consumer is proposal CREATION in the runtime, not approval resolution and not both (VD11); Infrastructure produces and is unchecked, DevOps consumes and is checked, SRE is neither (VD11); no seventh packet type — Incident Learning → Code Correction is deferred with its condition named, and it is the only place one may be argued (VD12).
+
+Close the loop: ONE dated entry naming BOTH task files, their Steps, both sets of criteria with real signals, pytest before/after, files touched, map/03+05 and status/deployment.md + plugin-packaging.md reconciled. THEN flip the spec-plan's `**Status:**` line to `built` with the date and verified pytest count, state plainly any criterion across all SIX task files that could not be verified, and run `uv run python scripts/spec_status_rollup.py --write`. Do not commit (K8).
+```
+
 ## Open-unit detail
 
 Only genuinely open units get a section here. Built units are one row in the generated table above
 and nothing more.
+
+### D10 — Typed hand-off packets · `agent-context` — **the startable link**
+
+Agents hand each other untyped artifacts today — markdown on disk plus an in-memory `ContextBus` — so
+nothing records what a document is, who signed it, against which version, or for which repo. D8 already
+built one such object without calling it one (`dossier_handoffs`: per-repo, write-once, §05-version
+stamped); this unit generalizes it into a `packets` table with a fixed envelope, folds `dossier_handoffs`
+in and drops it, adds the `agent｜customer_upload｜absent` provenance triple, derives a **yellow** label
+that blocks nothing, and replaces the fixed five-gate persona list with a **computed, over-inclusive set
+ratified at the existing level-1 gate** — so a dependency bump can legitimately need nobody while
+[ADR 0094](../decisions/0094-a-feature-is-decided-twice-the-level-1-gate-and-the-callback-benchmark.md)
+§7's cap of two mandatory human stops is preserved rather than raised. Spec
+[phase-d/19](../constitution/specs/phase-d/19-typed-handoff-packets/spec-plan.md); ADRs
+[0099](../decisions/0099-the-typed-packet-is-the-unit-of-agent-to-agent-exchange-provenance-is-first-class.md)
+and [0100](../decisions/0100-the-required-persona-set-is-computed-per-feature-and-ratified-at-level-1.md).
+Seven task files across **four sessions** — B1 `01`+`02`, B2 `03`+`04`, B3 `05`+`06`, B4 `07` — with
+**one migration in the whole spec** (B1). **Built 2026-09-06 — the session prompts are deleted;** the record is the four `phase-d/19` entries in [status/phase-d-implementation-log.md](../status/phase-d-implementation-log.md).
+**Done.** `uv run pytest` at or above baseline with: no `dossier_handoffs` table in either backend; a
+second `repo_handoff` write raising `ValueError`; a dossier with an empty ratified set opening **zero**
+persona gates and still reaching close; and `grep` finding no stored yellow column anywhere.
+
+### D11 — Mandatory packet inputs · `agent-context` — **blocked on all of D10**
+
+`cmd_build` performs no admission check: `agent-cli build --task-file X` bypasses the PM gate that
+`cmd_plan` opened, entirely. This unit adds one shared, **fail-closed** validation — explicit
+`--packet-id`, no override flag, no offline mode — at the entry point the headless CLI and the plugin's
+native skills both pass through, so neither can bypass it. A refusal is a diagnosis naming the packet
+type, the owing persona, their assignment and the three routes through. Spec
+[phase-d/20](../constitution/specs/phase-d/20-mandatory-packet-inputs/spec-plan.md); ADR
+[0101](../decisions/0101-an-agent-input-is-admission-checked-against-an-approved-packet-and-it-fails-closed.md).
+Three task files across **two sessions** — B1 `01`+`02` (the shared check, then its call sites), B2 `03`
+(the plugin path, which may move a seam and so stands alone). No migration. **Built 2026-09-06 — the session prompts are deleted;** the record is the two `phase-d/20` entries in [status/phase-d-implementation-log.md](../status/phase-d-implementation-log.md).
+**Done (with a deliberate partial — see D13).** `agent-cli build` with no `--packet-id` exits non-zero
+and records no run; all six refusal modes — **including the hosted app unreachable** — exit non-zero; a
+`producer='absent'` packet passes while a missing packet refuses, through visibly different code paths;
+`grep` shows exactly one validation function with call sites from both execution paths; and the plugin's
+`feature-planning` / `feature-build` skills reach it via the new deterministic `agent-cli admit-packet`
+(byte-identical refusal from either door, no skip/force/offline flag). **Left open by decision (2026-09-06,
+"option A"):** headless `agent-cli plan`, the QA merge gate (`test_plan`), the level-2 session
+(`repo_handoff`), the `cloud_change` gate (`deployment_view`), and `feature-build`'s ratified-set-conditional
+`ux_intent`/`test_plan` check — none has a clean runtime entry point and gating `plan` is a second breaking
+CLI change that also breaks the ADO-webhook fan-out. **→ unit D13.**
+
+### D12 — Decision verbs and advisory feature scoring · `agent-context` — **built**
+
+Reviewers have approve and reject, and a reject's reason is persisted and consumed by nothing —
+[approval-model.md](../product/approval-model.md) marks *no regeneration from reason* ⬜ today. This unit
+adds kill / hold / recycle / approve-with-conditions as a **separate `decision` column** (never new
+`status` values — `status` is read by ~14 dispatch branches across two backends and the SPA), makes
+recycle re-run the producing agent **with the reason as input** writing a superseding packet, and gives
+the Business Stakeholder's worth-it gate an advisory **RICE** score with Effort, Confidence and Impact
+pre-derived and Reach human-only. It blocks nothing and stays a separate object from the CIA risk score.
+Spec [phase-d/21](../constitution/specs/phase-d/21-decision-verbs-and-feature-scoring/spec-plan.md); ADR
+[0102](../decisions/0102-decision-verbs-expand-recycle-regenerates-from-the-reason-and-value-is-advisory-rice.md).
+Four task files across **two sessions** — B1 `01`+`02` (the verb, and what the verb does), B2 `03`+`04`
+(the score, and where it renders) — one migration each. Mid-`tasks/01`, two new decisions were closed
+straight into the spec's Verified Decisions (no new ADR): **VD10** — `repo_handoff` is not recyclable
+(its only producer is a byproduct of the level-1 approval, not a standalone callable); **VD11** —
+`feature_intent` is not recyclable (its producer is an inbound ADO webhook, not invoked on demand).
+Only `feature_spec`, `test_plan` and `deployment_view` get real regeneration. **Built 2026-09-06 — the
+session prompts are deleted;** the record is the four `phase-d/21` entries in
+[status/phase-d-implementation-log.md](../status/phase-d-implementation-log.md).
+**Done.** All six verbs resolve to the mapped `status`; a `hold` leaves the row queued and aging; a
+recycle regenerates with the reason verbatim in the agent's input and enqueues **zero** jobs for
+downstream packets; the versioned `feature_scores` row renders at `feature_scope` with Reach
+human-only and `rice` `NULL` until it is entered; and `grep` finds no comparison of a RICE value
+against any constant, anywhere in the backend or the SPA.
+
+### D13 — The admission boundary reaches every gate · `agent-context` — **Mode A closed 2026-09-06; ready to schedule**
+
+D11 made the packet-admission boundary real for **two** of the six consumers in
+[ADR 0099](../decisions/0099-the-typed-packet-is-the-unit-of-agent-to-agent-exchange-provenance-is-first-class.md)
+§3 (`agent-cli build` / `feature_spec`, and the `feature-planning` / `feature-build` plugin skills). The
+goal is that **every agent does its job in the loop and the artifact at every gate is checked — nothing
+skipped** ([ADR 0101](../decisions/0101-an-agent-input-is-admission-checked-against-an-approved-packet-and-it-fails-closed.md)
+§2). This unit closes the rest, and each is a real decision, not a mechanical repeat:
+
+- **Headless `agent-cli plan` (`feature_intent`).** A second breaking CLI change. Decide: is `--packet-id`
+  required or optional; does the ADO-webhook path (`ado_boards_webhook.py` → `enqueue_webhook_job("plan", …)`,
+  `plan --from-ticket`) auto-create a `draft feature_intent` packet from the ticket the way `cmd_plan`
+  already auto-creates the `feature_spec` packet, and if so **who signs it** (is ticket creation itself
+  the ratification, or does a human still sign?); does a ticket-originated plan proceed unsigned and read
+  yellow?
+- **QA merge gate (`test_plan`).** There is no "merge gate" step in the native `feature-build` flow today —
+  it opens a *draft* PR and stops. Decide where the gate is, whether `test_plan` is required always or only
+  when the QA persona is ratified, and whether Feature Build's own self-check may *produce* the `test_plan`
+  packet (`producer='agent'`) or only a human QA sign-off admits it.
+- **Level-2 session (`repo_handoff`).** Define what a "level-2 session" *is* as a runtime entry point
+  (per-repo `agent-cli plan` after a level-1 dispatch? a new command?), how the handoff packet id reaches
+  it (dispatch payload / arg / env), and confirm the check keys on `repo_connection_id` so a multi-repo
+  feature admits the right packet per repo.
+- **`cloud_change` gate (`deployment_view`).** ADR 0057 is propose-never-apply. Decide whether the consumer
+  is approval *creation* (an agent needs a signed `deployment_view` before it may open a `cloud_change`) or
+  approval *resolution* (the human needs it attached to decide), and which of `infrastructure` / `devops` /
+  `sre` skills get a Step 0 admit-packet.
+- **Ratified-set-conditional admission (cross-cutting, [ADR 0100](../decisions/0100-the-required-persona-set-is-computed-per-feature-and-ratified-at-level-1.md)).**
+  The native skill path carries no dossier context. Decide how a skill learns the dossier's ratified
+  required set — a new `agent-cli required-packets --dossier-id` read, or `admit-packet --dossier-id`
+  checking every required type at once — and how `cmd_build` (phase-2, run-scoped not dossier-scoped) gets
+  the same context.
+- **Completeness sweep.** For every agent in the loop (6 core + Infra/DevOps/SRE + QA + level-2), name the
+  packet(s) it consumes and produces, and confirm each **producer** writes a packet — not only that
+  consumers check. Where an agent's output (e.g. Change Impact's report) is not a packet today, decide
+  whether it should be.
+
+**Mode A closed 2026-09-06 — no code was written.** Every decision above is answered in
+[ADR 0103](../decisions/0103-the-admission-boundary-reaches-every-gate-an-ingress-produces-a-packet-it-does-not-consume-one.md)
+and in spec [phase-d/22](../constitution/specs/phase-d/22-the-admission-boundary-reaches-every-gate/spec-plan.md)'s
+VD1–VD12: six task files across three sessions (B1 `01`+`02`, B2 `03`+`04`, B3 `05`+`06`), **no migration
+anywhere**. The completeness sweep is the spec's § *The completeness table*, and `tasks/06` turns it into a
+runtime invariant so an unwired consumer fails loudly instead of being rediscovered.
+
+Closed decisions — do not re-open, and do not offer yourself the cheaper branch: a dossier-bound consumer
+admits its **whole ratified set in one call**, and the loop lives in the runtime, never in `SKILL.md` prose
+(VD1/VD2); `--dossier-id` is **optional** — ADR 0101 §1 chose explicitness so the boundary works with no
+dossier (VD4); a **machine-triggered ingress produces a packet, it does not consume one**, and that is not
+an exemption from fail-closed but a statement of what fail-closed governs (VD6 — read ADR 0103 §3 before
+touching the ADO path); the ticket packet is `customer_upload` and is **never** auto-signed (VD7); the merge
+gate is the **existing** `feature_build_pr` approval and the check sits at PR-gate-open, not Step 0 (VD8/VD9)
+— if you end with a new approval type you have implemented something else; **SRE gets no admission check**
+(VD11), and adding one because "every agent is checked" is the specific error ADR 0061 §1 guards.
+
+**Now schedulable as three ordinary Mode B sessions.** The unit is done when `tasks/06`'s four-command
+transcript shows all four D11 gaps refusing.
+
+### D14 — One execution model per agent · `agent-context` — **needs its own Mode A; not urgent**
+
+Named by [ADR 0101](../decisions/0101-an-agent-input-is-admission-checked-against-an-approved-packet-and-it-fails-closed.md)
+§3 ("an existing problem in this codebase; this decision must not deepen it"), diagnosed by D11's
+session B2, and explicitly left unresolved by D13
+([ADR 0103](../decisions/0103-the-admission-boundary-reaches-every-gate-an-ingress-produces-a-packet-it-does-not-consume-one.md) §8).
+
+**The finding, verified 2026-09-06:** the plugin's native skills (`change-impact`, `code-correction`,
+`feature-planning`, `feature-build`, Track C) invoke **no** `agent_core` agent at all — a deterministic
+CLI step (`agent-cli context` / `plan-context` / `apply-patch` / `admit-packet`) gathers data and the
+coding-tool conversation itself does the reasoning. `agent-cli plan` / `build` run the agents as
+subprocesses against an `LLMClient`. Two execution models, one agent name each, and no shared reasoning
+path — so a change to an agent's behaviour has to be made twice, in a prompt and in a `SKILL.md`, with
+nothing enforcing that they agree.
+
+**This is deliberately not blocking.** ADR 0101 §3's actual requirement — one implementation both paths
+reach — is satisfied for the admission boundary by `agent-cli admit-packet`, and D13 extends that shape to
+every remaining consumer rather than deepening the split. The cost being carried is duplicated *behaviour*,
+not a bypassable gate.
+
+**Mode A would have to decide:** which model is the target (native-reasoning skills with deterministic
+helpers, or subprocess agents behind `LLMClient`), what happens to the agent prompt classes under
+[ADR 0069](../decisions/0069-agent-llm-routing-is-per-workload-class-fireworks-serves-everything-but-code-generation.md)
+if the native path wins, and whether [ADR 0031](../decisions/0031-the-org-connection-is-the-unit-plugins-are-tool-agnostic-means.md)'s
+tool-agnosticism survives a target that assumes a coding tool's conversation. **No code until that is
+answered.**
 
 ### A4 — Automatic eval gate · `agent-context`
 
 The eval harness exists and does drift detection; **nothing runs it automatically**, so prompt
 changes ship unverified. More useful after P6 (built) but startable now. **Inherits** `phase-b/05`.
 **Done.** A deliberately regressed prompt fails CI with a non-zero exit and a named failing fixture.
-
-### D8 — The product brain · `agent-context` — **built 2026-09-06 (five sessions, B1–B5)**
-
-One picture per product: what it is, how the pieces fit, which repo realizes which piece. Every
-knowledge object used to be scoped to one repo connection, so a second repo started a second story
-instead of joining the first. The arc42 section, lifted to product scope, is the only signed grain;
-blocks and seams are unsigned rows hanging off it; §05's prose is *generated from* those rows.
-
-**Built across five sessions, all nine task files, in dependency order.** [ADR 0092](../decisions/0092-the-arc42-baseline-is-product-scoped-blocks-and-seams-are-unsigned-rows-described-by-section-05.md)
-(product scope, §05, who signs) · [0093](../decisions/0093-a-seam-is-a-node-with-one-provider-and-n-consumers-authored-section-correspondence-is-cut.md)
-(blocks, seams, the cut) · [0094](../decisions/0094-a-feature-is-decided-twice-the-level-1-gate-and-the-callback-benchmark.md)
-(decide twice, the benchmark) · [0095](../decisions/0095-the-onboarding-interview-learns-repository-roles-and-per-repo-build-and-test.md)
-(ontology v2). Spec [phase-d/17](../constitution/specs/phase-d/17-product-brain-and-block-roster/spec-plan.md),
-three migrations (`0040`–`0042`), six new tables (`product_blocks`/`product_seams`/`seam_consumers`/
-`block_realizations`/`dossier_touches`/`dossier_handoffs`), and two new approval `type` values
-(`level_1_decision`, `seam_change` — `drift_check` rides the same no-migration pattern). B5
-(`tasks/08`+`tasks/09`, 2026-09-06) closed it: the `seam_change` mid-flight callback with its
-human-ticked breaking question, and the callback-counter/predicted-vs-actual benchmark, computed at
-request time and gating nothing. See
-[docs/status/phase-d-implementation-log.md](../status/phase-d-implementation-log.md) for the five
-sessions' real signals. **The session prompts below are kept as a record of how the unit was run, not
-as work still to do.**
-
-**Relationship to [spec-ontology.md](../vision/spec-ontology.md), stated in ADR 0092:** the ontology is
-the *model* and already says the baseline is one per product; what was built is one per *repo
-connection*, so this unit closes a gap between model and build rather than adding a layer. It **cuts**
-one of the ontology's three link types (authored section↔section Correspondence), **adds** two entity
-kinds it lacks (blocks, seams), and **generalizes** Realization across repos.
-
-**The §05 signer "blocker" is smaller than it was recorded as.** ADR 0047 §1 survives, so derivation
-never queues a signature: §05 is `observed` at first import and **an org can onboard with no Architect
-named**. `architect` becomes an assignable dossier persona (one string in `DOSSIER_PERSONAS`) — no org
-slot, no sixth gate, no UX persona.
-
-**The generic seed, when you know which task you are on but want the short form:**
-
-```
-Refer to CLAUDE.md. Mode B implementation session, stream `agent-context`. Unit D8 — the product brain,
-spec docs/constitution/specs/phase-d/17-product-brain-and-block-roster/. Read the spec-plan's Start here
-and Review Notes, the task file you are on starting with its "Before you start" block, ADRs 0092-0095,
-and docs/status/phase-d-implementation-log.md for what is already done. Nine task files grouped into five
-sessions — take the whole group and no more, verify each task file's criteria in full before starting the
-next task in the group, and write ONE log entry naming both. Decisions are closed — a task that reads
-like a fork is a defect in the task file, not an invitation.
-```
-
-#### D8 session prompts — five sessions, nine task files
-
-**Nine task files grouped into five sessions** ([CLAUDE.md §2](../../CLAUDE.md) permits a spec to group
-its task files; phase-d/17 does). **Nothing is dropped by grouping** — every Step and every Evaluation
-Criterion still runs exactly as written; the group changes when a session ends, not what is verified.
-Two conditions bind each one: **at most one migration per session**, and **each task file's criteria are
-verified in full before the next task in the group starts**, not batched to the end. One dated
-implementation-log entry per session, naming both task files.
-
-**Session B1 — `tasks/01` + `tasks/02` · migration `0040`**
-
-```
-Refer to CLAUDE.md. Mode B, stream `agent-context`. Unit D8, spec phase-d/17. TWO task files this
-session, in order: tasks/01-product-scope-lift.md then tasks/02-ontology-v2-repo-roles.md. Read the
-spec-plan's Start here and Review Notes, then each task file's "Before you start" block as you reach it,
-and ADRs 0092 and 0095 in full. Record `uv run pytest` before your first edit; expected >=558 passed,
-say so if yours differs. VERIFY TASK 01'S EVALUATION CRITERIA IN FULL BEFORE STARTING TASK 02 — do not
-batch verification to the end.
-01: migration 0040 lifts baseline_sections from repo_connection_id to product_id (product_profiles.id
-via the built get_or_create_org_product_profile — no new product entity). The backfill is deterministic
-and MUST FAIL LOUDLY when two ratified rows collide (ADR 0039: nothing may quietly clear a human
-decision). ADR 0047 §1/§2/§4/§5 survive verbatim; only §3's connection scoping is superseded.
-02: author product_ontology.v2.json with a `record_list` type and a required `repositories` field
-(url / role / build_command / test_command; role is exactly backend|frontend|database|other). THIS TASK
-ADDS NO MIGRATION AND NO COLUMN — reaching for `alembic revision` here means you have taken one of ADR
-0095's rejected alternatives. v1 stays on disk and keeps loading byte-identically for pinned profiles.
-Unit D9 consumes this field shape and must not re-decide it, so leave it right.
-Close the loop with ONE dated entry in docs/status/phase-d-implementation-log.md naming both task files.
-```
-
-**Session B2 — `tasks/03` + `tasks/04` · migration `0041`**
-
-```
-Refer to CLAUDE.md. Mode B, stream `agent-context`. Unit D8, spec phase-d/17. TWO task files this
-session, in order: tasks/03-roster-tables.md then tasks/04-first-import.md. Read the spec-plan's Start
-here and Review Notes, each task file's "Before you start" block as you reach it, ADR 0093 in full and
-ADR 0095 §2, and docs/status/phase-d-implementation-log.md for what B1 did. VERIFY TASK 03'S CRITERIA IN
-FULL BEFORE STARTING TASK 04.
-03: migration 0041 chains from 0040 — product_blocks, product_seams, seam_consumers, block_realizations,
-and section_correspondence_edges is DROPPED (D2's table retires into block_realizations). A seam is a
-NODE: exactly one provider, N consumers, and the platform never stores the schema. The unknown-consumer
-degradation is implemented ONCE at the serialization boundary and renders "unknown consumers — human
-check", NEVER "no consumers". The block-grain rule of thumb goes in a module docstring, not a validator
-(ADR 0039: no caps, no warnings).
-04: the import walks repositories in the role-derived order, which is a SUGGESTION the human may reorder,
-and the order actually used is recorded. A conflict STOPS the import for a human and generates options.
-NOTHING AUTO-MERGES — no similarity scoring, no fuzzy key match, no "obviously the same block". §05 is
-derived once after the import completes, not per repository. Re-running over an unchanged product writes
-nothing.
-Close the loop with ONE dated entry naming both task files.
-```
-
-**Session B3 — `tasks/05` + `tasks/06` · migration `0042`**
-
-```
-Refer to CLAUDE.md. Mode B, stream `agent-context`. Unit D8, spec phase-d/17. TWO task files this
-session, in order: tasks/05-section-05-derivable.md then
-tasks/06-dossier-product-scope-and-touches.md. Read the spec-plan's Start here and Review Notes, each
-task file's "Before you start" block as you reach it, ADR 0092 §4/§5 and ADR 0094 §2 in full, and the
-implementation log for what B2 did. VERIFY TASK 05'S CRITERIA IN FULL BEFORE STARTING TASK 06.
-05: §05's prose is GENERATED FROM the roster rows through the UNMODIFIED ADR 0048 input gate — do not
-write a second gate and do not touch compute_input_digest. `architect` joins DOSSIER_PERSONAS as an
-ASSIGNABLE SLOT ONLY: no sixth dossier gate (that breaks ADR 0094 §7 on day one), NOT in
-ALLOWED_ORG_PERSONAS, and _require_section_ratification_approver keeps its sre_ops-only behaviour. Add
-SECTION_ACCOUNTABLE_PERSONA transcribed from spec-ontology's ownership table. No UX persona — the
-ontology makes UX consulted, never accountable.
-06: migration 0042 chains from 0041 — dossiers re-scope to product_id, and dossier_touches AND
-dossier_handoffs are created HERE (session B4 depends on dossier_handoffs existing; the spec's budget of
-three migrations is why it lands in this one). `predicted` and `actual` are SEPARATE ROWS distinguished
-by a kind column and neither ever overwrites the other, because B5's benchmark is the comparison between
-them. THIS IS THE LAST MIGRATION OF UNIT D8.
-Close the loop with ONE dated entry naming both task files.
-```
-
-**Session B4 — `tasks/07` alone · no migration**
-
-```
-Refer to CLAUDE.md. Mode B, stream `agent-context`. Unit D8, spec phase-d/17, task file
-tasks/07-level-1-gate-and-handoff.md — ALONE this session: it is the largest non-migration task in the
-unit and is deliberately not grouped. Read its "Before you start" block first, then the spec-plan's Start
-here and Review Notes, ADR 0094 §1/§2/§3 in full, and the implementation log for what B3 did. The
-level-1 query is a JOIN over the roster and nothing else — no model, no scoring. It is OVER-INCLUSIVE BY
-DESIGN: when the mapping is ambiguous return MORE blocks, not fewer, because level 2 re-decides locally.
-The hand-off is a STORED DOCUMENT STAMPED WITH THE §05 VERSION it was cut from, held in dossier_handoffs
-(created in tasks/06 — do NOT raise a fourth migration, and put_dossier_handoff refuses to overwrite).
-Any touched seam with an evidence='unknown' consumer degrades the answer visibly. Close the loop with a
-dated entry in the phase-d implementation log.
-```
-
-**Session B5 — `tasks/08` + `tasks/09` · no migration · flips D8's Status line**
-
-```
-Refer to CLAUDE.md. Mode B, stream `agent-context`. Unit D8, spec phase-d/17. TWO task files this
-session, in order: tasks/08-seam-change-approval.md then tasks/09-callback-counter.md — paired because
-09 counts exactly what 08 produces. Read the spec-plan's Start here and Review Notes, each task file's
-"Before you start" block as you reach it, ADR 0094 §4/§5/§6/§7 in full, and the implementation log for
-what B4 did. VERIFY TASK 08'S CRITERIA IN FULL BEFORE STARTING TASK 09.
-08: seam_change is an approval whose breaking question is TICKED BY A HUMAN — breakage is NEVER computed
-and no code may infer it. Ticked means every consumer connection is notified BEFORE the change lands. A
-seam with any evidence='unknown' consumer carries the "unknown consumers — human check" degradation into
-the approval. No migration: reuse the built approvals table and its resolver shape.
-09: at close, write `actual` touches and compare against `predicted`; on any difference in either
-direction, ask the person who signed. THE CODE WINS THE TEXT regardless of the answer, and ONLY a
-human-classified "something wrong" scores. GET /api/products/{id}/benchmark is COMPUTED AT REQUEST TIME
-with NO STORED SCORE and NO CACHE. IT GATES NOTHING — no threshold, no warning banner, no blocked
-dossier. Do not touch agent_monitoring/staleness.py.
-This is the last session of unit D8: flip the spec-plan Status line and say plainly what you could not
-verify. Close the loop with ONE dated entry naming both task files.
-```
-
-### D9 — The repo profile · `agent-context` — **Mode A closed 2026-09-05; this is a Mode B unit**
-
-The hosted **repo profile**, one per `repo_connection`, materialized into the working tree at
-`.sdlc-agent/AGENTS.md` on every run and **never committed to the customer's git**. It holds only what
-neither the brain nor the repo's own code index can supply — the real commands, their preconditions,
-local negative knowledge (what is dead, generated, deprecated), what must not be touched, and the
-verify command whose exit code means done. `repo_connections.product_rules_override` is already the
-mechanism, carrying the wrong contents: this is a rename plus new contents, not a new subsystem.
-
-**Decisions are closed.** [ADR 0096](../decisions/0096-the-repo-profile-is-a-hosted-document-materialized-into-the-working-tree-never-committed.md)
-(the artifact, its five sections, placement, precedence) ·
-[0097](../decisions/0097-the-policy-guardrail-writer-stops-writing-git-and-policy-guardrail-pr-is-retired.md)
-(the guardrail writer stops writing git; `policy_guardrail_pr` retired loudly; `ProductRules`
-simplified) · [0098](../decisions/0098-repo-profile-staleness-is-an-invocation-failure-signal-riding-existing-runs.md)
-(staleness rides existing runs; growth is a note). Spec
-[phase-d/18](../constitution/specs/phase-d/18-repo-profile/spec-plan.md) with **six task files in
-dependency order**, one migration (`0043`), one renamed column, one added column, **no new table**.
-**Six task files grouped into three sessions — start at session B1 (`tasks/01` + `tasks/02`); the group is the session unit.**
-
-**It consumes [ADR 0095](../decisions/0095-the-onboarding-interview-learns-repository-roles-and-per-repo-build-and-test.md)**
-(D8 `tasks/02` — per-repo `build_command` / `test_command`) and must not re-decide that field shape.
-
-**Two limits, stated up front rather than discovered mid-build.** **X3 still gates onboarding a
-private repo** (`_clone` injects no credential), so nothing here is verifiable end-to-end against one;
-**push scope is needed nowhere** — do not re-derive that. And a developer working in their own checkout
-without our runtime sees nothing we wrote: that reach was given up deliberately, and ADR 0096 §7's
-rare contradiction nudge is the only partial recovery.
-
-**The generic seed, when you know which task you are on but want the short form:**
-
-```
-Refer to CLAUDE.md. Mode B implementation session, stream `agent-context`. Unit D9 — the repo profile,
-spec docs/constitution/specs/phase-d/18-repo-profile/. Read the spec-plan's Start here and its thirteen
-Review Notes, the task file you are on starting with its "Before you start" block, ADRs 0096-0098, and
-docs/status/phase-d-implementation-log.md for what is already done. Six task files grouped into three
-sessions — take the whole group and no more, verify each task file's criteria in full before starting the
-next task in the group, and write ONE log entry naming both. Decisions are closed — a task that reads
-like a fork is a defect in the task file, not an invitation. Nothing in this unit writes to the
-customer's git.
-```
-
-#### D9 session prompts — three sessions, six task files
-
-**Six task files grouped into three sessions.** Same two conditions as D8: **at most one migration per
-session**, and **each task file's criteria verified in full before the next task in the group starts**.
-Nothing is dropped — every Step and every Evaluation Criterion still runs as written. One dated
-implementation-log entry per session, naming both task files.
-
-**Session B1 — `tasks/01` + `tasks/02` · migration `0043`**
-
-```
-Refer to CLAUDE.md. Mode B, stream `agent-context`. Unit D9, spec phase-d/18. TWO task files this
-session, in order: tasks/01-rename-and-retarget-the-connection-document.md then
-tasks/02-mirror-agents-and-claude.md — paired because 02 must exclude the folder 01 resolves. Read the
-spec-plan's Start here and its thirteen Review Notes, each task file's "Before you start" block as you
-reach it, and ADRs 0096 and 0075 in full. Record `uv run pytest` before your first edit; expected >=558
-passed. VERIFY TASK 01'S CRITERIA IN FULL BEFORE STARTING TASK 02.
-01: migration 0043 (D8 owns 0040-0042; check agent_monitoring/migrations/versions/ before naming it and
-SAY SO if 0043 is taken rather than picking 0044 silently) renames
-repo_connections.product_rules_override -> repo_profile and adds repo_profile_version. Retarget
-RepoOnboarder.materialize to the collision-resolved .sdlc-agent/AGENTS.md and REMOVE the
-`not local_checkout` guard — the local checkout is the common case and the one that most needs the
-profile (Review Note 1). Collision ladder: .sdlc-agent/ -> .sdlc-agent-vyomgrid/ -> -2 -> -3. NEVER git
-add, commit or push the materialized file; prove it with real `git status --porcelain` output showing
-`??` (Review Note 2). This task changes not one word of the document's contents.
-02: DOC_MIRROR_TOPLEVEL_PREFIXES gains exactly two names, `agents` and `claude` — both the subtraction
-set and the contradiction check need them. Do NOT widen DOC_MIRROR_EXTENSIONS to catch .cursorrules; the
-allowlist keeps arbitrary non-documentation text out of the mirror and that gap is accepted on the
-record. THE DEFECT THIS TASK IS MOST LIKELY TO SHIP: mirroring OUR OWN materialized .sdlc-agent/AGENTS.md
-back as "customer documentation", poisoning the subtraction set with its own output — exclude the
-resolved folder from the walk explicitly.
-Close the loop with ONE dated entry in the phase-d implementation log naming both task files.
-```
-
-**Session B2 — `tasks/03` + `tasks/04` · no migration · requires D8 `tasks/02`**
-
-```
-Refer to CLAUDE.md. Mode B, stream `agent-context`. Unit D9, spec phase-d/18. TWO task files this
-session, in order: tasks/03-the-drafting-pass-by-subtraction.md then
-tasks/04-hosted-editing-and-the-settings-panel.md — paired because they are one document's life: draft
-it, then hand it to the customer. Read the spec-plan's Start here and Review Notes, each task file's
-"Before you start" block as you reach it, ADR 0096 §2/§3/§4/§5 and ADR 0048 in full, and the
-implementation log for what B1 did. REQUIRES D8 tasks/02 (ontology v2) TO BE DONE. VERIFY TASK 03'S
-CRITERIA IN FULL BEFORE STARTING TASK 04. 03 is the largest task in the unit — if this session plainly
-exceeds one sitting, split at the 03/04 boundary and say so, never mid-task.
-03: YOU ARE REUSING ADR 0048's INPUT-GATED PATTERN, NOT WRITING A SECOND ONE. The mirror is a
-SUBTRACTION SET, never a source: anything already stated in a mirrored file is EXCLUDED and replaced by
-a one-line pointer to that file's path — deriving FROM the mirror maximises redundancy, which is the
-measured harm, and will look like a working feature (Review Note 3). Seed section 1 deterministically
-from ontology v2's per-repo build_command/test_command (ADR 0095 — consumed, never re-decided) BEFORE any
-model runs, and never let a generated answer overwrite a deterministic one. A section with no seed and
-no evidence emits "not known — please fill this in", never a plausible guess.
-04: NO APPROVAL ROW IS CREATED FOR AN EDIT, EVER (Review Note 4) — every other write surface in this
-codebase has a gate, so the gated shape is what your hands will reach for, and adding one later needs a
-superseding ADR. Org MEMBERSHIP only, not admin: ADR 0045 gates configuration, and the point of §5 is
-that a wrong test command is a thirty-second fix by whoever hit it — put that reasoning in the route's
-docstring so it is not "tightened" later by reflex. Content-hash version bump only (ADR 0047 §2); no
-status, no ratified_against_version, no staleness state. A stale-version PUT returns 409 with the
-current body — refuse and hand back, never merge. Verify with an approvals row count before and after.
-Close the loop with ONE dated entry naming both task files.
-```
-
-**Session B3 — `tasks/05` + `tasks/06` · no migration · flips D9's Status line**
-
-```
-Refer to CLAUDE.md. Mode B, stream `agent-context`. Unit D9, spec phase-d/18. TWO task files this
-session, in order: tasks/05-precedence-injection-and-the-contradiction-nudge.md then
-tasks/06-staleness-classification-and-the-growth-note.md — paired because 05's nudge consumes 06's
-classifier verdict. Read the spec-plan's Start here and Review Notes 5, 6, 7, 10, 11, 12 and 13, each
-task file's "Before you start" block as you reach it, ADRs 0096 §7, 0098, 0097 and 0031 in full, and the
-implementation log for what B2 did. VERIFY TASK 05'S CRITERIA IN FULL BEFORE STARTING TASK 06.
-05: MATERIALIZATION IS THE TOOL-NEUTRAL BASE PATH; the plugin SessionStart hook is an affordance on top
-and NO CAPABILITY MAY LIVE ONLY THERE — that is the difference between a supported design and a
-Claude-Code-only one. claude_plugin/ has no hooks directory today, so this adds its first one: bump the
-version, run `claude plugin validate --strict`, update docs/status/plugin-packaging.md and the map row.
-We NEVER write their AGENTS.md and never try to suppress its auto-load. The nudge fires ONLY on a genuine
-contradiction (their file names a command ours knows to be wrong), de-duplicated on repo_profile_version,
-and NEVER on "ours has more detail" — a notice that fires every run becomes wallpaper.
-06: three things are decided and are not forks — NO SCHEDULER (the check rides runs that already spawn
-these commands); a test that RAN AND FAILED is NEVER a staleness signal and ambiguity defaults to that
-reading (127/126 and unresolvable invocations are the stale signal); the growth check is a NOTE on the
-run at >150 lines or an off-template heading, NEVER an approvals row and never a truncation. The
-guardrail writer loses checkout -b / add / commit / push / gh and becomes a hosted profile update.
-policy_guardrail_pr is RETIRED LOUDLY — remove only the CREATION site, keep the resolver, renderer and
-notification so existing rows still resolve, and record the reason in a docstring there. Retarget and
-COLLAPSE ProductRules (drop the 100-line cap and the Guardrails fallback; keep the List[str] contract)
-and change templates/pu_context.py's duplicate IN THE SAME SESSION — it is imported nowhere in-tree and
-ships in the GitHub Action image, which is exactly why it will be missed. Do not touch
-agent_monitoring/staleness.py. K7: add no tests.
-This is the last session of unit D9: flip the spec-plan Status line and state plainly that X3 means none
-of this is verified end-to-end against a private repo. Close the loop with ONE dated entry naming both
-task files.
-```
-
-#### Execution order for D8 + D9 — eight sessions
-
-**Fifteen task files, eight sessions.** The grouping is in each spec's *Start here* and is the session
-unit; nothing is dropped by it — every Step and every Evaluation Criterion still runs.
-
-**The two hard constraints, and they are the only two.**
-
-1. **The migrations chain linearly**: `0040` (D8 B1) → `0041` (D8 B2) → `0042` (D8 B3) → `0043`
-   (D9 B1). **D9 B1 must run after D8 B3.** Running it earlier means renumbering, and both task files
-   name their revision explicitly. **At most one migration per session** is what fixes the grouping —
-   it is why D8's `01`, `03` and `06` are each in a different group.
-2. **D9 B2 consumes ontology v2** (D8 `tasks/02`, inside D8 B1), so **D8 B1 must land before D9 B2**.
-   Satisfied automatically by constraint 1.
-
-**Recommended order — D8 straight through, then D9:**
-
-| # | Session | Task files | Migration | Why here |
-|---|---|---|---|---|
-| 1 | **D8 B1** | `01` + `02` | `0040` | Product scope, plus the ontology D8 `04` and D9 B2 both need |
-| 2 | **D8 B2** | `03` + `04` | `0041` | The roster, and the import that populates it |
-| 3 | **D8 B3** | `05` + `06` | `0042` | §05 becomes derivable; last D8 migration, and it creates what B4 needs |
-| 4 | **D8 B4** | `07` | none | The level-1 gate and hand-off — largest non-migration task, deliberately alone |
-| 5 | **D8 B5** | `08` + `09` | none | The callback and its counter; **flips D8's Status line** |
-| 6 | **D9 B1** | `01` + `02` | `0043` | Chained after `0042`; rename, retarget, mirror |
-| 7 | **D9 B2** | `03` + `04` | none | The document's life: draft it, then hand it to the customer |
-| 8 | **D9 B3** | `05` + `06` | none | Precedence, staleness, the guardrail writer; **flips D9's Status line** |
-
-**The one worthwhile variation, if D9's customer value is wanted sooner:** insert D9 B1–B3 between D8 B3
-and D8 B4 — every constraint still holds, because D8 `07`–`09` depend on nothing in D9. The cost is
-real and worth naming: D8 B4 and B5 build directly on B3's `dossier_touches` and `dossier_handoffs`, so
-a three-session gap makes the next session re-derive context the implementation log can only partly
-carry.
-
-**Where to split if a session runs long.** Split at a **task-file boundary**, never mid-task, and say so
-at the start rather than discovering it at the end. The two most likely to need it are **D8 B1** (a
-migration with a backfill, plus a new ontology version) and **D9 B2** (the drafting pass is the largest
-task in its unit). A split session writes its log entry for the task it finished and names where the
-next one resumes.
 
 ### R1 — Deploy packaging for the webhook receiver · `deployment` — **🟡 `tasks/03` only**
 
@@ -523,177 +439,6 @@ Carry the two-role framing forward (a reviewer checks these): the adapter/trigge
 "receiver-only"; the receiver bundle's env schema is inbound-verification only — never the artifact
 that carries write-capable cloud credentials; leave the `cloud` / `infra` command namespace for
 Track C.
-
-### R13 — Connector truth & failure taxonomy · `deployment` — **built & committed 2026-09-04 (all 3 task files)**
-
-R12 shipped three live, credential-free cloud grants. Building it produced a ranked list of what the
-*experience* still lacks ([the playbook](../help/connector-experience-playbook.md) §6), and **its top
-three items are not UI work** — they are backend gaps a panel redesign cannot paper over. All three
-are the same defect: the platform discards or misattributes the evidence about a connection.
-
-The validate result is not persisted, so an over-privileged grant — which
-[ADR 0078](../decisions/0078-customer-cloud-access-is-federated-and-credential-free-one-issuer-three-trust-grants.md)
-VD5(d) deliberately lets activate *with a warning* — is an ordinary green row one refresh later. Our
-own failures (a missing SDK, an unreachable STS) persist `status: invalid` onto a configuration that
-was correct, which happened on the first live AWS validate. And failure cause is the provider's
-prose, so a GCP `403` that is `SERVICE_DISABLED` (a one-command fix, **not a permission problem**) is
-indistinguishable from `PERMISSION_DENIED` without regexing Google's wording.
-
-Mode A closed 2026-09-03 —
-[ADR 0081](../decisions/0081-connector-validation-evidence-is-durable-and-failures-are-classified.md)
-(durable evidence, the `check_failed` status, a ten-class connector-generic taxonomy) +
-[ADR 0084](../decisions/0084-customer-facing-cloud-artifacts-carry-per-grant-names.md) (per-grant AWS
-names, the short-lived signed template URL), VD1–VD10. Spec
-[phase-b/31](../constitution/specs/phase-b/31-connector-validation-evidence-and-failure-taxonomy/spec-plan.md),
-three task files. **Inherits** `phase-b/30`.
-
-**Done.** A validate's checks, warnings and `write_capable_roles` survive a page reload; a
-platform-side failure writes `check_failed` and never `invalid`; `service_disabled` and
-`permission_denied` are distinct classes; `is_evidence_of_least_privilege` is true only for the
-latter.
-
-Carry forward (a reviewer checks these): the over-privilege warning must sit **beside the green
-badge**, not in a collapsed section — it rides on the one grant where
-[ADR 0057](../decisions/0057-cloud-operations-is-a-read-and-propose-track-the-org-iam-is-the-write-gate.md)'s
-guarantee is void; `write_capable_roles` is **Azure-only**, so AWS/GCP over-privilege arrives as prose
-and a classifier keyed on the structured field silently misses it; check *names* differ per cloud;
-and persisted evidence makes a nightly "keep it fresh" sweep look reasonable in a diff — it is the
-poller [ADR 0068](../decisions/0068-observability-is-a-connector-family-push-triggered-and-pull-enriched.md)
-forbids.
-
-### R14 — The guided connect experience · `deployment` — **✅ BUILT 2026-09-04 (all three task files)**
-
-R12's panel assumes one person: an org admin who is *also* a cloud admin, who finishes in one
-sitting, and who reads security prose fluently. That person exists and is not the median customer. A
-startup founder holds the org admin role because they created the org and frequently cannot create an
-IAM role — they find out four steps in, in a CloudFormation console, after a grant has been minted.
-An enterprise's cloud access sits with a separate team on a different schedule, so the flow is not a
-session but a hand-off with a wait state measured in days.
-
-Mode A closed 2026-09-03 —
-[ADR 0082](../decisions/0082-the-connect-flow-is-a-durable-delegable-server-side-record.md): the grant
-row is the flow's only state; a pre-flight readiness declaration routes self-serve vs delegated; the
-cloud step is delegable by a **signed, single-purpose, expiring link to someone with no account**;
-plain language is the default and the exact artifact is always one click away; the evidence panel
-renders only R13-classified evidence. VD1–VD11. Spec
-[phase-b/32](../constitution/specs/phase-b/32-guided-connect-experience/spec-plan.md), three task
-files, all built 2026-09-04. **`tasks/01`** — the panel extracted from `Settings.tsx`
-(2,109→1,252 lines) into `components/ConnectCloud.tsx`, the pre-flight question with *I don't know*
-first-class (migration `0034`), the always-present artifact reveal, outcome-first per-cloud copy, GCP
-one-paste-box parse + cross-check (VD10), the AWS region limitation as copy (VD11). **`tasks/02`** —
-the signed single-purpose delegation capability (`auth.py`, migration `0035`,
-`_authorize_cloud_grant_action`, `DelegatedConnect`). **`tasks/03`** — the evidence panel:
-`OverPrivilegeBanner` beside the badge (keyed on the stored `over_privileged` class),
-`EvidencePanel` for `active` grants — not-requested scopes, refused reads shown as a verified
-boundary only when `denial_is_evidence` (`permission_denied` only; `service_disabled` →
-*inconclusive*), per-cloud audit-trail links, GCP script-output note, no probe on view (ADR 0068).
-pytest 512→512 throughout. **Inherits** `phase-b/30`. **This unit materially gates X1** — it decides
-whether a customer who is not the author can connect a cloud unaided. **Still owed:** a first real
-browser walkthrough of all three surfaces (no frontend test runner); a stored negative-control probe
-(validate a read outside the granted set) is a small R13 follow-up, playbook §6 item 5.
-
-**Done.** A cloud admin with no platform account completes a grant from a link that can reach nothing
-else; the panel shows what the grant *cannot* read, with a `service_disabled` denial marked
-inconclusive rather than shown as proof.
-
-Carry forward: the delegation link is the unit's only new security surface and must be enforced
-**server-side on every route**, not by hiding controls; a three-column symmetric layout is the default
-failure (Azure has no audience, no `external_id`, no browser step and **must never be offered a
-consent link** — `/adminconsent` returns `AADSTS1003031` for a permission-free app); a *Start over*
-button re-mints the audience and invalidates the stack the customer already deployed; and
-`onboarding.md` is the only one of the four connector documents a customer reads.
-
-VD11 (2026-09-04): `tasks/01` **stated the AWS region limitation** as copy — no region field, no
-`aws_region` write. Proper multi-region AWS reads (a region list, validator fan-out, per-region
-results) became **unit R16**, spec phase-b/34 — **built 2026-09-04**; R16 `tasks/03` removed R14's
-limitation copy.
-
-### R15 — The connector remediation pass · `deployment` — **BUILT 2026-09-04, all three task files — R15 COMPLETE, closes the R13→R14→R15 chain**
-
-Connector failures are mostly known and mostly small — an API not enabled, an IAM plane that has not
-converged, a script that half-ran, a name that already exists — and the customer experiences every
-one as an opaque provider error in a console they were told to open by a company they have not
-started trusting yet. They also **change underneath us**: providers rename roles, deprecate APIs and
-alter error strings, and when they do our generated artifact is wrong for every customer at once with
-nothing noticing except a support conversation.
-
-Mode A closed 2026-09-03 —
-[ADR 0083](../decisions/0083-connector-remediation-is-a-bounded-hosted-llm-pass-that-never-writes-to-a-customer-cloud.md):
-a bounded, input-gated LLM pass with three tiers and nothing outside them — **T1** guide (the cause in
-the customer's words plus the exact command), **T2** re-render our artifact for that one grant
-deterministically, **T3** escalate to a PR against our own renderers behind R11's existing `pr_review`
-gate routed to sre_ops. External lookup is redacted at the boundary by a deterministic function and
-cached org-wide. VD1–VD11. Spec
-[phase-b/33](../constitution/specs/phase-b/33-connector-remediation-pass/spec-plan.md), three task
-files.
-
-**`tasks/01` built 2026-09-04** — T1 Guide, the curated knowledge base (7 seed signatures from the
-three field records), the input-gated pass `agent_core/connector_remediation.py` behind the
-`LLMClient` protocol (**the first LLM call reachable from the hosted platform**; `agent_monitoring/`
-gains no model vocabulary), the typed `RemediationResult` (class echoed from R13, `_sanitise_command`
-drops security-artifact-shaped text, deterministic per-class `steps`), fail-open, and telemetry in
-the new `model_pass_telemetry` table (migration `0036` — the telemetry-home question Review Note 10
-delegated to `tasks/01`, settled: a dedicated table, model-neutral column names, the pass writes
-nothing itself). A `SERVICE_DISABLED` failure yields the exact `gcloud services enable …` line
-(byte-identical to R13's stored `remediation`); with the model unreachable/timed-out/off-contract the
-flow still completes on the deterministic classification + the KB.
-
-**`tasks/02` built 2026-09-04** — deterministic redaction at the egress boundary, redacted external
-lookup, the org-wide `connector_remediation_cache` (migration `0037`) and the per-deployment switch
-(`CONNECTOR_REMEDIATION_EXTERNAL_LOOKUP`).
-
-**`tasks/03` built 2026-09-04 — R15 COMPLETE.** T2 deterministic re-render
-(`agent_core/connector_escalation.py::render_correction` — fires for `scope_mismatch`/
-`resource_conflict`/`input_invalid` with no model call, by re-invoking the same renderer that
-produced the artifact the customer ran; the grant drops to `pending`, `audience`/`external_id` never
-re-minted) and T3 `pr_review` escalation to sre_ops (`judge_escalation`'s one added bounded LLM call
-may return `"renderer_bug"`; `agent_monitoring/api.py::_maybe_escalate_connector_failure` dedups by
-signature across every org, rate-limits, opens a branch + one evidence-only commit + a PR against
-this repository, and creates a **second producer** of R11's `pr_review` approval — no new approval
-type, no migration; approving grows the shared cache, never merges or deploys the PR). Verified
-script-only, 21 checks, all 13 spec criteria. **Owed:** a live end-to-end T3 run — this session's
-verification stubbed `gh`/git throughout.
-
-This unit's own name was the risk throughout: **"remediation" reads as *the agent goes into the
-customer's cloud and repairs it***, and there is no tier, flag or configuration that enables it — it
-would have voided ADR 0057, ADR 0078's credential-free claim, and the product's main differentiator,
-on the one screen built to make them legible. Held across all three tasks: **no model-authored
-security artifact** (T2 always comes from the renderer; T3's PR carries an evidence-only commit,
-never a renderer code diff); redaction is a **function at the egress boundary with tests**, never a
-prompt instruction telling the model to be careful.
-
-### R16 — AWS multi-region reads · `deployment` — **BUILT 2026-09-04, all three task files — R16 COMPLETE**
-
-A region **list** on the AWS grant ([ADR 0087](../decisions/0087-aws-multi-region-reads-are-per-grant-and-never-silently-default.md),
-spec [phase-b/34](../constitution/specs/phase-b/34-aws-multi-region-reads/spec-plan.md), VD1–VD5).
-`tasks/01`: `aws_regions` column (migration `0038`), `validate_aws_grant` probing every
-`(scope, region)` pair independently and activating once each scope passes in ≥1 region, an empty
-list **blocking** rather than defaulting to `AGENT_AWS_REGION`/`us-east-1` (now narrowed to the
-non-federated `SecretResolver` path). `tasks/02`: `aws_resource_query.py` / `pipeline_query_aws.py`
-fan out sequentially across `CloudCredential.regions`, every row tagged by region, partial-failure
-tolerant; `cloudwatch.py` uses `regions[0]` (ADR 0068's one-call-per-alert bound). `tasks/03`: the
-connect panel's AWS card gains a closed-list region multi-select that blocks Verify until ≥1 region
-is chosen, `ValidationReport` groups checks by region, R14's limitation copy removed. Bounded, never
-a poller (ADR 0068); read-only, never a write (ADR 0057); GCP/Azure unaffected. pytest 512 → 512.
-
-### R17 — Cloud-grant artifact idempotency · `deployment` — **Built 2026-09-05**
-
-A live GCP delete→recreate on 2026-09-05 found that two of R12's three connect artifacts are not
-idempotent, for two structurally different reasons ([ADR 0090](../decisions/0090-cloud-grant-artifacts-are-idempotent-and-azure-revocation-is-org-scoped-by-default.md),
-amends [ADR 0084](../decisions/0084-customer-facing-cloud-artifacts-carry-per-grant-names.md) §1 and
-corrects its wrong claim that GCP needed no equivalent fix). Spec
-[phase-b/35](../constitution/specs/phase-b/35-cloud-grant-artifact-idempotency/spec-plan.md), three
-independent task files, all built: `tasks/01` splits the AWS artifact into a one-time-per-account
-issuer-trust stack and a per-grant role stack (AWS's `IAM::OIDCProvider` is a per-account singleton
-keyed by URL and cannot be suffixed the way the role and stack already are); `tasks/02` suffixes
-GCP's pool/provider/service-account IDs per grant, mirroring AWS's existing fix (GCP has no
-singleton forcing anything cleverer — the collision is a plain naming clash); `tasks/03` — folded in
-on request rather than routed to a separate unit — makes Azure's revocation copy default to removing
-this org's own role assignments instead of deleting the shared enterprise application
-(`azure_role_removal_commands`, mirroring `render_azure_grant_template`'s `create` derivation), plus
-a same-database, count-only cross-org warning (`other_orgs_share_tenant`) surfaced pre-delete when
-another org's active grant shares the same Entra tenant. No migration in any of the three. pytest
-539 → 548.
 
 ### Customer-driven and on-hold
 
@@ -738,6 +483,11 @@ history and need no entry here.** Specs are never renumbered.
 | A customer who cannot create an IAM role has no path through the connect flow | **R14** ✅ built 2026-09-04 (delegation link + pre-flight routing) |
 | A connected customer has no in-product proof of what the grant *cannot* read | **R14** ✅ built 2026-09-04 (evidence panel, `tasks/03`) |
 | A cloud provider changing an API or an error string is noticed only by a support conversation | **R15** ✅ built 2026-09-04 |
+| The packet-admission boundary is real for only 2 of 6 consumers — headless `agent-cli plan`, the QA merge gate, the level-2 session, the `cloud_change` gate and ratified-set-conditional admission are all still unwired | **D13** — Mode A closed 2026-09-06 ([ADR 0103](../decisions/0103-the-admission-boundary-reaches-every-gate-an-ingress-produces-a-packet-it-does-not-consume-one.md), spec [phase-d/22](../constitution/specs/phase-d/22-the-admission-boundary-reaches-every-gate/spec-plan.md)); three Mode B sessions queued |
+| `GET /api/dossiers/{id}/required-packets` returns all six packet types and labels its own answer `"full-six (pre-D10 tasks/06 …)"`, though the ratified persona set has existed since D10 — the one read that could tell a consumer what a feature requires is telling it the wrong answer | **D13** `tasks/01` |
+| `cmd_plan` writes its `feature_spec` packet `subject_type='run'` while the registry declares that type `dossier`-subjected, so the one packet the boundary enforces today is invisible to `yellow.compute_yellow` and to the Required Inputs panel | **D13** `tasks/02` (optional `--dossier-id`, VD4) |
+| Incident Learning → Code Correction is the one genuine agent-to-agent hand-off with no typed packet. Deliberately left untyped ([ADR 0103](../decisions/0103-the-admission-boundary-reaches-every-gate-an-ingress-produces-a-packet-it-does-not-consume-one.md) §7 / VD12) — the six types are frozen and the live trigger does not exist yet | gated on **A2** (phase-3/03); the only place a seventh packet type may be argued |
+| "Two execution models under one agent name" — the plugin's native skills invoke **no** `agent_core` agent (deterministic CLI helpers gather data and the coding-tool conversation reasons), while `agent-cli` runs the agents as subprocesses. Named in [ADR 0101](../decisions/0101-an-agent-input-is-admission-checked-against-an-approved-packet-and-it-fails-closed.md) §3, explicitly **not** resolved by D11 or D13 ([ADR 0103](../decisions/0103-the-admission-boundary-reaches-every-gate-an-ingress-produces-a-packet-it-does-not-consume-one.md) §8) | **D14** — its own unit, Mode A first. Not urgent: ADR 0101 §3's actual requirement (one implementation both paths reach) is satisfied by `agent-cli admit-packet` |
 | The reactive arc has no live production input — Incident Learning reads only local `incidents/*.md` | **A6** (the substrate) is built; the inbound route **A2** stays customer-driven |
 | Agents can't reason about an org's live cloud beyond what R6–R10 cover | (R6–R10 built; extension is customer-driven) |
 | Reading a customer's cloud requires them to mint and hand over a static credential — unsellable into a secured enterprise | **R12** ✅ built 2026-09-03 |

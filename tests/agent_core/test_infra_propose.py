@@ -105,6 +105,9 @@ class _Args:
         self.resource_group = None
         self.region = None
         self.key_vault_uri = None
+        # unit D13 (ADR 0103 §6, VD11): infra-propose now requires a signed
+        # 'deployment_view' packet; require_admitted_packet is stubbed by _stub_agent.
+        self.packet_id = "pkt-deployment-view-1"
         self.__dict__.update(kw)
 
 
@@ -113,6 +116,10 @@ def _stub_agent(monkeypatch, proposal=_CANNED):
     monkeypatch.setattr(cli.infra, "build_llm_client", lambda cfg: object())
     # no live inventory in a test
     monkeypatch.setattr(cli.infra, "run_live_inventory", lambda te: (_ for _ in ()).throw(ValueError("no creds")))
+    # unit D13: stub the admission check itself (transport-level coverage is
+    # tests/agent_core/test_packet_admission.py's job, not this file's).
+    import agent_core.packet_admission as pa
+    monkeypatch.setattr(pa, "require_admitted_packet", lambda *a, **k: None)
 
 
 def test_dry_run_prints_full_proposal_no_hosted_call(monkeypatch, tmp_path, capsys):

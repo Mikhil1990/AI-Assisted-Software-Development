@@ -8,6 +8,15 @@
 The repo knowledge substrate every other agent reads. It answers "what does this diff touch, what
 else depends on it, what rules govern it, and how connected is it?" — **without calling an LLM.**
 
+One method on the same agent, **not** on that pipeline path, is the exception: `compute_required_personas`
+(unit D10, [ADR 0100](../../decisions/0100-the-required-persona-set-is-computed-per-feature-and-ratified-at-level-1.md)
+§1) makes a single class-A LLM call to propose *which personas a proposed feature needs as reviewers*
+— from **documents only** (feature description + product profile + mirrored docs + repo profile), never
+a diff or the codebase map. It is over-inclusive by construction and it **applies nothing**: the set is
+returned for the level-1 dispatch payload, where the architect ratifies it
+([`tasks/06`](../../constitution/specs/phase-d/19-typed-handoff-packets/tasks/06-level-1-ratification-and-conditional-persona-gates.md)).
+The deterministic substrate below is untouched.
+
 ## Trigger
 
 Runs first in every pipeline. Also reachable standalone as `agent-cli context` (JSON, no LLM) and
@@ -26,6 +35,18 @@ Runs first in every pipeline. Also reachable standalone as `agent-cli context` (
 
 `ProductUnderstandingContext`: `modified_files`, `related_files`, `edges`, `endpoints`, `entities`,
 `rules`, `synced_docs`, `blast_radius_score`.
+
+`compute_required_personas` (unit D10) does **not** write the bus in `tasks/05` — it returns
+`{required_personas: [{persona, reason, confidence_note}], over_inclusive: bool, over_inclusive_note}`.
+The `ProductUnderstandingContext` fields `required_personas` / `required_personas_over_inclusive` /
+`required_personas_note` exist for a caller to populate. **Unit D10 `tasks/06`:** `cmd_open_dossier`
+is that caller — it invokes `compute_required_personas` (best-effort; a missing model leaves an empty
+set) and stores the result on the dossier under `claims_json.__dossier_meta__.required_personas`;
+`api_open_level_1_decision` (LLM-free, hosted) merges it into the level-1 dispatch, and
+`_approve_level_1_decision` opens one persona gate per persona the architect ratifies — the only place
+a dossier persona gate opens. Vocabulary: `DOSSIER_PERSONAS` (`ux_designer` joined it in `tasks/06`) +
+`sre_ops`; a returned value outside it is dropped with a logged warning. An empty list is a legal
+answer (a dependency bump may need nobody) and still reaches close via the go/no-go.
 
 ## Algorithm
 
@@ -50,6 +71,11 @@ Runs first in every pipeline. Also reachable standalone as `agent-cli context` (
 Produces no approval of its own. Everything a persona later decides on is downstream of the numbers
 this block computes — which is exactly why they must stay LLM-free
 ([ADR 0006](../../decisions/0006-deterministic-scoring-split-from-llm-narrative.md)).
+
+`compute_required_personas` does not break that rule: it produces no number and no approval, and its
+output is a *proposal* the architect adds to, removes from, or rejects at the level-1 gate before any
+persona gate opens ([ADR 0100](../../decisions/0100-the-required-persona-set-is-computed-per-feature-and-ratified-at-level-1.md)
+§3 — the pass never self-applies). A human always disposes.
 
 ## Known gaps
 

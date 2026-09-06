@@ -11,6 +11,11 @@ spec phase-b/25 unit R10). It assembles what units R6, R8 and the architecture-c
 audit already know into one **reliability-posture digest** and stops there. It **proposes
 no remediation** — no commands, no change plan, no approval gate.
 
+This agent consumes no packet and produces none (unit D13, [ADR 0103](../../../docs/decisions/0103-the-admission-boundary-reaches-every-gate-an-ingress-produces-a-packet-it-does-not-consume-one.md)
+§6 / VD11) — it has no Step 0 admitting a `deployment_view`, unlike `devops`, because it
+never opens an approval for anyone to admit anything against ([ADR 0061](../../../docs/decisions/0061-cloud-operations-is-three-agents-two-solution-proposers-and-one-problem-finder.md)
+§1: a problem-finder that opens no approval has no gate to guard).
+
 **Repo profile:** if `.sdlc-agent*/AGENTS.md` exists at the repo root, read it first — it is the authoritative execution contract for this repository (build/test commands, local conventions) and, where it conflicts with anything else in this tree, this file wins.
 
 ## Prerequisites

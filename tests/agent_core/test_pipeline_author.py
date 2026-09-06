@@ -32,12 +32,17 @@ class _NullLLM:
 def _no_existing_pipelines(monkeypatch):
     monkeypatch.setattr(pipeline_query, "list_pipelines", lambda system, ctx: [])
     monkeypatch.setattr(cli.pipeline, "build_llm_client", lambda config: _NullLLM())
+    # unit D13 (ADR 0103 §6, VD11): pipeline-author now requires a signed
+    # 'deployment_view' packet; stub the admission check itself (transport-level
+    # coverage is tests/agent_core/test_packet_admission.py's job, not this file's).
+    import agent_core.packet_admission as pa
+    monkeypatch.setattr(pa, "require_admitted_packet", lambda *a, **k: None)
 
 
 def _args(**over):
     base = dict(
         system="github", repo_path=str(_REPO_ROOT), repo_slug="o/r", section_07=None,
-        region=None, open_pr=False, dry_run=True,
+        region=None, open_pr=False, dry_run=True, packet_id="pkt-deployment-view-1",
     )
     base.update(over)
     return argparse.Namespace(**base)

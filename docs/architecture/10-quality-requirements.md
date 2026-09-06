@@ -81,6 +81,14 @@ honest state, and it is why the wedge has no defined "proven itself" threshold.
 | Q27 | A per-agent model is chosen for cost | Cheaper models on cheaper agents | `TODO(target)` — one process-wide `AGENT_LLM_PROVIDER` today | ⬜ |
 | Q28 | The queue is saturated | Concurrency capped globally and per tenant | Enforced by `JobWorkerPool`; limits `TODO(target)` | ✅ mechanism |
 
+**Two scores, never one** (unit D12, [ADR 0102](../decisions/0102-decision-verbs-expand-recycle-regenerates-from-the-reason-and-value-is-advisory-rice.md)
+§4/§5): Change Impact's `BlastRadiusScore` answers *how risky is this change* — deterministic,
+graph-degree-based, computed per PR. `feature_scores`' advisory RICE answers a different question,
+*is this worth building* — deterministic, versioned per dossier, shown only at the `feature_scope`
+gate. Both are non-LLM ([ADR 0006](../decisions/0006-deterministic-scoring-split-from-llm-narrative.md))
+and neither may fold into the other or gate anything (ADR 0039) — a high-value/high-risk feature must
+never render as high-value/safe.
+
 ---
 
 ## Numbers still owed

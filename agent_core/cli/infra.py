@@ -49,6 +49,7 @@ from agent_core.git_redaction import redact_git_output
 from agent_core.cli_config import build_llm_client, config_has_credentials, load_config, resolve_sandbox_config, truncate_diff
 from agent_monitoring import db as monitoring_db
 from agent_monitoring.instrumentation import finish_run_record, start_run_record
+from agent_monitoring.packet_types import get_packet_type_spec
 
 from agent_core.cli._common import *  # noqa: F401,F403 - shared helpers (ADR 0088)
 from agent_core.cli.reporting import _post_or_spool_baseline
@@ -62,6 +63,26 @@ def _cmd_infra_audit_inventory(args: argparse.Namespace, repo_root: Path, kind: 
     Activity via `create_audit_report(kind="infra")` (VD5), not the Inbox."""
     cloud = args.cloud or "azure"
     tenant_env = _tenant_env_for_cloud(cloud, args)
+
+    # Unit D12 tasks/02 (ADR 0102 §2): a recycle re-runs Infrastructure's read with the
+    # SRE reviewer's reason folded into the narration question — the reason must reach
+    # the agent's actual input. `infra_recycle_argv` is always stashed onto the
+    # `deployment_view` packet this run produces, recycle or not, so a future recycle has
+    # something to replay.
+    recycle_of = getattr(args, "recycle_of", None)
+    recycle_reason = getattr(args, "recycle_reason", None)
+    infra_recycle_argv = ["--repo-path", str(repo_root), "--cloud", cloud]
+    if args.live:
+        infra_recycle_argv.append("--live")
+    if args.question:
+        infra_recycle_argv += ["--question", args.question]
+    if getattr(args, "repo_connection_id", None):
+        infra_recycle_argv += ["--repo-connection-id", args.repo_connection_id]
+    effective_question = args.question
+    if recycle_reason:
+        effective_question = (
+            (args.question + "\n\n") if args.question else ""
+        ) + f"[Recycle] SRE reviewer's reason for regenerating this deployment view: {recycle_reason}"
 
     try:
         inventory_report = run_live_inventory(tenant_env)
@@ -90,7 +111,7 @@ def _cmd_infra_audit_inventory(args: argparse.Namespace, repo_root: Path, kind: 
     context = ContextBus(
         infra_inventory=inventory,
         infra_drift=drift_payload,
-        infra_question=args.question,
+        infra_question=effective_question,
         metadata={"repo_root": str(repo_root), "cloud": cloud},
     )
     findings = {"cloud": cloud, "inventory": inventory, "drift": drift_payload}
@@ -141,6 +162,43 @@ def _cmd_infra_audit_inventory(args: argparse.Namespace, repo_root: Path, kind: 
         finish_run_record(run_record.run_id, status="failed", context=context, error=str(exc))
         raise
 
+    # unit D13 (ADR 0103 §6, VD11): Infrastructure PRODUCES the `deployment_view` from
+    # this read-only read — `resources` (required) plus `drift` when a Bicep diff ran.
+    # It gets no admission check of its own (it consumes nothing, proposes nothing); a
+    # human with the `sre_ops` slot signs it through D10's existing sign route before
+    # `agent-cli infra-propose` (the consumer) can admit it.
+    deployment_view_payload = {"resources": inventory}
+    if drift_payload is not None:
+        deployment_view_payload["drift"] = drift_payload
+    # Unit D12 tasks/02: stashed regardless of path, so a future recycle has something
+    # to replay.
+    deployment_view_payload["_recycle_action"] = "infra-audit"
+    deployment_view_payload["_recycle_argv"] = infra_recycle_argv
+    conn = monitoring_db.get_connection()
+    try:
+        if recycle_of:
+            deployment_view_packet = monitoring_db.supersede_packet(
+                conn, run_record.tenant_id, recycle_of,
+                payload_json=deployment_view_payload, producer="agent", produced_by="infrastructure",
+            )
+        else:
+            deployment_view_packet = monitoring_db.create_packet(
+                conn,
+                run_record.tenant_id,
+                type="deployment_view",
+                producer="agent",
+                produced_by="infrastructure",
+                subject_type=get_packet_type_spec("deployment_view").subject_type,
+                subject_id=f"cloud:{cloud}",
+                payload_json=deployment_view_payload,
+                repo_connection_ids=(
+                    [args.repo_connection_id] if getattr(args, "repo_connection_id", None) else None
+                ),
+                status="draft",
+            )
+    finally:
+        conn.close()
+
     if getattr(args, "report_baseline", False):
         _report_infra_audit_baseline(args, findings=findings, narrative=narrative)
 
@@ -148,6 +206,11 @@ def _cmd_infra_audit_inventory(args: argparse.Namespace, repo_root: Path, kind: 
     print("\n=== INFRA AUDIT REPORT (inventory) ===\n")
     print(report_text)
     print(f"\nLive resources ({len(inventory)}) on {cloud}")
+    print(
+        f"\ndeployment_view packet {deployment_view_packet['id']} recorded (draft) — a human "
+        "with the sre_ops slot must sign it (POST /api/packets/{id}/sign) before "
+        "'agent-cli infra-propose --packet-id ...' can admit it."
+    )
     finish_run_record(run_record.run_id, status="succeeded", context=context, report=report_text)
     return 0
 
@@ -208,8 +271,17 @@ def _cloud_proposal_creds() -> Tuple[Optional[str], Optional[str]]:
 
 
 def cmd_infra_propose(args: argparse.Namespace) -> int:
-    """`agent-cli infra-propose --cloud <c> --change "<intent>" [--repo-path .] [--open-pr]
-    [--dry-run]` (spec phase-b/22 unit R7).
+    """`agent-cli infra-propose --cloud <c> --change "<intent>" --packet-id <id>
+    [--repo-path .] [--open-pr] [--dry-run]` (spec phase-b/22 unit R7; **BREAKING**
+    `--packet-id`, unit D13 / [ADR 0103](../../../docs/decisions/0103-the-admission-boundary-reaches-every-gate-an-ingress-produces-a-packet-it-does-not-consume-one.md)
+    §6, spec phase-d/22 `tasks/05`).
+
+    DevOps **consumes** the `deployment_view` Infrastructure produces (`agent-cli
+    infra-audit --cloud ...`): `require_admitted_packet` is called first, before any
+    read or any proposal is built — missing / unsigned / wrong / unreachable ⇒ exit 1,
+    the four-part diagnostic, **no HTTP POST, no `cloud_change` approval** (VD11). There
+    is no override flag. Infrastructure itself gets no such check — it produces and
+    proposes nothing.
 
     Reads the live inventory (read-only), asks `InfrastructureAgent.propose_change` for a
     `ChangeProposal` (VD1), checks whether the target resource is IaC-declared (VD3), and —
@@ -218,6 +290,36 @@ def cmd_infra_propose(args: argparse.Namespace) -> int:
     `commands[]` entry** (ADR 0057): it prints the Markdown block and stops."""
     from agent_core.cloud_ops.iac import find_declaring_template
     from agent_core.integrations.github_pr import open_draft_pr
+    from agent_core.packet_admission import (
+        PacketAdmissionError,
+        REFUSAL_MISSING,
+        format_refusal,
+        require_admitted_packet,
+    )
+
+    packet_id = getattr(args, "packet_id", None)
+    if not packet_id:
+        print(
+            format_refusal(
+                PacketAdmissionError(
+                    reason=REFUSAL_MISSING,
+                    expected_type="deployment_view",
+                    detail=(
+                        "agent-cli infra-propose requires --packet-id naming a signed "
+                        "'deployment_view' packet before it may post a cloud_change "
+                        "proposal (unit D13, ADR 0103 §6, VD11). There is no override "
+                        "flag."
+                    ),
+                )
+            ),
+            file=sys.stderr,
+        )
+        return 1
+    try:
+        require_admitted_packet(packet_id, expected_type="deployment_view")
+    except PacketAdmissionError as err:
+        print(format_refusal(err), file=sys.stderr)
+        return 1
 
     repo_root = Path(args.repo_path).resolve()
     cloud = args.cloud

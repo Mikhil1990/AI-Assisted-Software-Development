@@ -23,9 +23,11 @@ a resume*, not *a checkbox after the fact*.
 | `id` | TEXT PK | UUID4 | |
 | `run_id` | TEXT FK → `runs` | Which run produced this decision | |
 | `type` | TEXT | The gate — `code_correction_patch`, `code_correction_pr`, plus phase-d/06's `feature_scope`/`feature_spec`/`test_coverage` | **The extension point.** A new persona gate is a new value here. |
-| `status` | TEXT | `pending` \| `approved` \| `rejected` | Default `pending` |
+| `status` | TEXT | `pending` \| `approved` \| `rejected` | Default `pending`. **Unchanged by unit D12** (ADR 0102 §1) — the six decision verbs map onto these same three values; `status` was deliberately not widened (~14 existing dispatch branches across two backends and the SPA read it) |
+| `decision` | TEXT | The verb the reviewer actually invoked — `approve`, `approve_with_conditions`, `reject`, `kill`, `hold`, `recycle` (unit D12, ADR 0102 §1, revision `0045`) | `NULL` on every row resolved before this column existed, and on any row resolved through a path that predates the verb set. `hold` is the one verb that leaves `status` at `pending` — the row stays queued (S5's `age_days`/urgency still apply) with no `expires_at` (ADR 0102 §3) |
+| `conditions` | TEXT | JSON array recorded by `approve_with_conditions` (unit D12, ADR 0102 §1, revision `0045`) | Travels with the approval and, when the caller names a packet, is copied onto that packet's `payload_json` too. **Nothing verifies a condition** — deliberate; a machine-enforced condition would need its own ADR |
 | `pr_url` | TEXT | Set for PR-merge gates | |
-| `reason` | TEXT | Free text, set on reject | |
+| `reason` | TEXT | Free text, set on reject | **Mandatory for `reject`, `kill` and `recycle`** (one shared validation, `resolve_approval_decision`) |
 | `patch_data` | TEXT | JSON: everything needed to **resume** the apply/test/push/PR flow — and, on an auto-resolved dossier gate (phase-b/17 unit S6 / [ADR 0053](../decisions/0053-persona-auto-coverage-is-a-standing-admin-delegation-attributed-to-the-admin.md)), the recommendation payload `{auto: true, enabled_by, model, verdict, rationale, recommended_at}` | This is what makes approval a control action. Auto vs substitute vs individual is read from `patch_data.auto`, not a column |
 | `created_at` | TEXT | | |
 | `resolved_at` | TEXT | | |
@@ -41,9 +43,11 @@ database:
 | Missing field | Consequence today | Needed for |
 |---|---|---|
 | **`expires_at`** | An approval can sit pending forever with no escalation | Notification SLA (Q26) |
-| **`payload` / `thread`** | Only patches have structured data; a spec, question, or UI diff has nowhere to live | Rows 1–6 |
+| **`payload` / `thread`** | Only patches have structured data; a spec, question, or UI diff has nowhere to live | Rows 1–6 — **partly closed** by unit D10's `packets` table ([ADR 0099](../decisions/0099-the-typed-packet-is-the-unit-of-agent-to-agent-exchange-provenance-is-first-class.md) §2): a `feature_spec`, `ux_intent` or `test_plan` document now has somewhere to live. A packet is **not** an approval row — it sits beside one, referenced by `patch_data.packet_id`; nothing about this schema changes |
+| ~~`feature_spec_build` was offered, not required~~ | **Closed (unit D11 / [ADR 0101](../decisions/0101-an-agent-input-is-admission-checked-against-an-approved-packet-and-it-fails-closed.md), spec phase-d/20 `tasks/01`, 2026-09-06):** the `feature_spec_build` gate opened a real PM approval, but `agent-cli build` performed **no admission check** — `--task-file X` bypassed it entirely. `cmd_build` now **requires** a signed `feature_spec` packet id (`--packet-id`) and **fails closed** without one (the shared `agent_core.packet_admission.require_admitted_packet`). The primary flow closes the loop: `cmd_plan` creates the `draft` packet, approving the gate signs it (`_approve_feature_spec_build_approval` — the approval *is* the human signing act, [ADR 0035](../decisions/0035-only-human-decisions-ratify-each-persona-has-a-decision-queue.md)), and `--packet-id` rides the enqueued build. No `--no-packet-check` override (VD3); this is **not** [ADR 0044](../decisions/0044-native-skill-runs-report-through-an-authenticated-ingest-endpoint.md)'s fail-open spool — reporting may fail open, admission may not | — |
 | ~~queue-age / urgency~~ | **Closed (phase-b/27 unit S5 / [ADR 0035](../decisions/0035-only-human-decisions-ratify-each-persona-has-a-decision-queue.md) amendment):** `GET /api/approvals` derives `age_days` from `created_at` (no stored column); `urgency_raised_by｜urgency_reason｜urgency_raised_at` (revision `0022`) record a stakeholder other than the assignee flagging a pending item urgent *with a reason* — `POST /api/approvals/{id}/urgency`, `400` no reason, `403` self-raise, `409` resolved. No self-declared priority; no LLM in this path | — |
-| **`supersedes`** | A revised patch cannot be linked to the one it replaces | Iteration after reject |
+| ~~`feature_build_pr` opened with no QA gate~~ | **Closed (unit D13 / [ADR 0103](../decisions/0103-the-admission-boundary-reaches-every-gate-an-ingress-produces-a-packet-it-does-not-consume-one.md) §4, spec phase-d/22 `tasks/03`, 2026-09-06):** the `feature_build_pr` approval **is** the QA merge gate (VD8 — no new approval type). Immediately before it is created, and only when `qa_test_owner` is ratified, `cmd_build` admits a **signed** `test_plan` (drafted by Feature Build's self-check from the tests the diff actually adds, `producer='agent'`; only a human signature admits it, VD9). Unadmitted ⇒ exit non-zero, the already-open draft PR named in the refusal, **no `feature_build_pr` row** — a dangling draft PR with no gate is the failure this ordering prevents. The check sits at PR-gate-open, not Step 0 (the build produces the plan, so Step 0 would be circular) | — |
+| ~~`supersedes`~~ | **Closed (unit D12 / [ADR 0102](../decisions/0102-decision-verbs-expand-recycle-regenerates-from-the-reason-and-value-is-advisory-rice.md) §2, spec phase-d/21 `tasks/02`, 2026-09-06):** `packets.supersedes` (unit D10) links a regenerated packet to the one it replaces. `recycle` (unit D12) is what writes it in practice — the reviewer's reason is threaded verbatim into the producing agent's own input (feature request / task file / narration question) for `feature_spec`, `test_plan` and `deployment_view`, which regenerate for real; `ux_intent`/other `customer_upload`-or-`absent` packets are re-asked for instead (no agent to re-run), and `repo_handoff`/`feature_intent` refuse recycle outright (VD10/VD11 — no independently re-invokable producer). No cascade: packets derived from the recycled one are untouched | — |
 
 `persona` is now **built**, scoped to phase-d/06's dossier flow plus the pre-existing
 `code_correction_pr` escalation (ADR 0022 — narrows root decision R3 for this flow only; every other
@@ -59,10 +63,14 @@ the four persona-labeled ones — a second column recording the same fact would 
                                   │
                                   ▼
                             ┌───────────┐
-                            │  pending  │◀──── notify_approval_created() → Slack ✅
-                            └─────┬─────┘
-                    approve ┌─────┴─────┐ reject
-                            ▼           ▼
+                    hold ──▶│  pending  │◀──── notify_approval_created() → Slack ✅
+                    (D12,   └─────┬─────┘      `decision` recorded, `status` untouched,
+                     loops        │             row stays queued/ageing — no expiry (ADR 0102 §3)
+                     back here)   │
+       approve /       │       reject / kill / recycle
+  approve_with_         │       (D12: `decision` distinguishes the three;
+  conditions            │        all three still map to `status="rejected"`)
+                    ▼               ▼
                     ┌───────────┐  ┌───────────┐
                     │ approved  │  │ rejected  │
                     └─────┬─────┘  └─────┬─────┘
@@ -71,15 +79,22 @@ the four persona-labeled ones — a second column recording the same fact would 
         │                 │              ├──▶ pipeline stops (nothing applied) ✅
         ▼                 ▼              ├──▶ run status unchanged          ⚠️
   RESUME EXECUTION   push to PR          ├──▶ no PR write-back              ⬜ (decided, ADR 0013)
-  (patch gate):      (comment/check/     ├──▶ no regeneration from reason   ⬜
-  apply → sandbox    draft→ready) ⚠️     └──▶ no consumer of the reason     ⬜
+  (patch gate):      (comment/check/     ├──▶ regeneration from reason      ✅ (unit D12 — `feature_spec`/`test_plan`/`deployment_view` only)
+  apply → sandbox    draft→ready) ⚠️     └──▶ consumer of the reason        ✅ (unit D12 — same three types; others re-ask/refuse)
   → push → PR ✅
         │
         └──▶ chains a follow-on `code_correction_pr` approval ✅
 ```
 
-**There is no `expired`, `cancelled`, `delegated`, or `superseded` state.** `pending` is absorbing
-until a human acts.
+`approve_with_conditions` proceeds exactly like `approve` (records its conditions, nothing verifies
+them); `kill` closes the subject for good, same as `reject`, with no regeneration; only `recycle`
+consumes the reason — see task 02 (unit D12, ADR 0102 §2) for what it re-runs. `hold` is the only
+verb that does not leave `pending` — it is drawn looping back onto it because that is exactly what it
+does: nothing resolves, the row just carries a recorded verb from now on.
+
+**There is no `expired`, `cancelled`, `delegated`, or `superseded` state on `status` itself** — a
+recycled packet becomes `superseded` (unit D10's `packets` table), not the approval row. `pending` is
+otherwise absorbing until a human acts.
 
 ## Gate types — built and needed
 

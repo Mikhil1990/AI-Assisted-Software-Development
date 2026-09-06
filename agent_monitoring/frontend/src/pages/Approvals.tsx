@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { FileWarning, GitPullRequest, ShieldQuestion } from "lucide-react";
-import { approveApproval, fetchApprovalDelta, fetchApprovals, raiseUrgency, rejectApproval } from "../api";
+import { fetchApprovalDelta, fetchApprovals, raiseUrgency } from "../api";
 import ErrorState from "../components/ErrorState";
 import Loading from "../components/Loading";
 import EmptyState from "../components/EmptyState";
+import DecisionActions from "../components/DecisionActions";
 import { PageHeader } from "../components/ui";
 import { useToast } from "../components/Toast";
 import { formatDateTime, relativeTime } from "../format";
@@ -26,7 +27,6 @@ const STATUS_TABS = [
 ];
 
 function ApprovalCard({ approval, onResolved }: { approval: Approval; onResolved: () => void }) {
-  const [reason, setReason] = useState("");
   const [urgencyReason, setUrgencyReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -143,38 +143,6 @@ function ApprovalCard({ approval, onResolved }: { approval: Approval; onResolved
       repoRoot = data.repo_root ?? "";
     } catch {
       // patch_data wasn't valid JSON — leave the spec viewer empty rather than crash
-    }
-  }
-
-  async function handleApprove() {
-    setBusy(true);
-    setError(null);
-    try {
-      await approveApproval(approval.id);
-      toast("Approved");
-      onResolved();
-    } catch (e) {
-      setError(String(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function handleReject() {
-    if (!reason.trim()) {
-      setError("A reject reason is required.");
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    try {
-      await rejectApproval(approval.id, reason);
-      toast("Rejected", "info");
-      onResolved();
-    } catch (e) {
-      setError(String(e));
-    } finally {
-      setBusy(false);
     }
   }
 
@@ -357,15 +325,21 @@ function ApprovalCard({ approval, onResolved }: { approval: Approval; onResolved
       {approval.resolved_at && (
         <p className="hint">
           Resolved {relativeTime(approval.resolved_at)} by <strong>{approval.resolved_by ?? "unknown"}</strong>
+          {approval.decision ? ` · ${approval.decision}` : ""}
         </p>
+      )}
+      {!approval.resolved_at && approval.decision === "hold" && (
+        <p className="hint">On hold — still in the queue, still ageing.</p>
       )}
 
       {error && <div className="error-banner">{error}</div>}
 
       {!approval.resolved_at && (
-        <div className="approval-actions">
-          <button className="btn btn-success" disabled={busy} onClick={handleApprove}>
-            {isPatch
+        <DecisionActions
+          approval={approval}
+          onResolved={onResolved}
+          approveLabel={
+            isPatch
               ? "Approve & apply"
               : isFeatureSpecBuild
                 ? "Approve & build"
@@ -373,19 +347,13 @@ function ApprovalCard({ approval, onResolved }: { approval: Approval; onResolved
                   ? "Approve"
                   : isDriftCheck
                     ? "Fine — no miss"
-                    : "Approve & merge"}
-          </button>
-          <input
-            className="input"
-            type="text"
-            placeholder={isDriftCheck ? "Why is this something wrong? (required)" : "Reason for rejecting"}
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-          />
-          <button className="btn btn-danger" disabled={busy} onClick={handleReject}>
-            {isDriftCheck ? "Something wrong" : "Reject"}
-          </button>
-        </div>
+                    : "Approve & merge"
+          }
+          rejectLabel={isDriftCheck ? "Something wrong" : "Reject"}
+          reasonPlaceholder={
+            isDriftCheck ? "Why is this something wrong? (required)" : "Reason (required for reject / kill / recycle)"
+          }
+        />
       )}
 
       {!approval.resolved_at && !approval.urgency_raised_by && (

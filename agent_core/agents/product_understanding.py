@@ -1,6 +1,8 @@
+import json
+import logging
 import re
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
 import yaml
 
@@ -10,12 +12,113 @@ from agent_core.context.context_bus import BlastRadiusScore, ContextBus, Product
 from agent_core.context.codebase_map import CodebaseMap, ProductRules
 from agent_core.models.client import LLMClient
 
+logger = logging.getLogger(__name__)
+
 _FRONTMATTER_RE = re.compile(r"^---\s*\n(.*?)\n---\s*\n", re.DOTALL)
+
+# unit D10 (ADR 0100 §1, spec phase-d/19 `tasks/05`): the closed vocabulary the
+# per-feature persona-set computation may return. It is exactly `DOSSIER_PERSONAS`
+# (`agent_monitoring/api/_helpers.py`) plus `ux_designer` (added to that tuple by
+# `tasks/06`) plus the org-scoped `sre_ops` slot (ADR 0063). Held here as a literal so
+# this runtime module never imports the hosted API helpers; `tasks/06` keeps the two in
+# step. A returned persona outside this set is dropped with a logged warning, never
+# passed through (Step 3).
+REQUIRED_PERSONA_VOCABULARY = frozenset(
+    {
+        "business_stakeholder",
+        "product_manager",
+        "domain_expert",
+        "tech_lead",
+        "qa_test_owner",
+        "architect",
+        "ux_designer",
+        "sre_ops",
+    }
+)
+
+_REQUIRED_PERSONAS_SYSTEM_PROMPT = """You are the Product Understanding Agent deciding \
+WHICH PERSONAS a proposed feature requires as reviewers.
+
+You are given only documents: the feature description, the org's product profile, its \
+mirrored product docs, and the repo profile. You are given NO code, NO diff and NO file \
+paths — a staffing call made from a diff is made far too late to staff anything.
+
+Return a single JSON object, nothing else:
+
+  {
+    "required_personas": [
+      {"persona": "<one of the allowed values>",
+       "reason": "<one line: why this feature needs them>",
+       "confidence_note": "<'clear' or a one-line note on why this was a marginal call>"}
+    ],
+    "over_inclusive": <true|false>,
+    "over_inclusive_note": "<if over_inclusive: which personas were the marginal calls; else null>"
+  }
+
+Allowed persona values (use no others): business_stakeholder, product_manager, \
+domain_expert, tech_lead, qa_test_owner, architect, ux_designer, sre_ops.
+
+Rules:
+- Be OVER-INCLUSIVE. When the evidence does not settle whether a persona is needed, \
+INCLUDE them, set "over_inclusive": true, and name them in "over_inclusive_note". An \
+exact-but-wrong set is the failure mode; an imprecise-but-complete one is the design. A \
+human trims the set down cheaply at the level-1 gate.
+- An EMPTY set is a legal answer. A dependency bump or a pure refactor may genuinely \
+need nobody — return "required_personas": [] with "over_inclusive": false.
+- "ux_designer" and "product_manager" are DISTINCT personas held by distinct people. A \
+feature that changes a user-facing flow needs ux_designer; do not fold them together.
+- Ground every "reason" in the documents you were given.
+"""
+
+_REQUIRED_PERSONAS_USER_TEMPLATE = """## Feature description
+
+{feature_description}
+
+## Org product profile
+
+{product_profile}
+
+## Mirrored product docs
+
+{mirrored_docs}
+
+## Repo profile
+
+{repo_profile}
+
+Return the JSON object described in your instructions.
+"""
 
 # Severity bucket thresholds for BlastRadiusScore.severity_score (whole-map degree of the
 # most-connected modified file) — kept as module constants so they're one place to tune.
 _SEVERITY_HIGH_DEGREE = 10
 _SEVERITY_MEDIUM_DEGREE = 3
+
+
+def _extract_json(text: str) -> dict:
+    """Parse the first JSON object out of an LLM response — a fenced ```json block if
+    present, else the first balanced ``{...}`` (same shape as
+    `agents/infrastructure.py::_extract_json`)."""
+    fence = re.search(r"```(?:json)?\s*(\{.*\})\s*```", text or "", re.DOTALL)
+    candidate = fence.group(1) if fence else None
+    if candidate is None:
+        start = (text or "").find("{")
+        end = (text or "").rfind("}")
+        candidate = text[start : end + 1] if start != -1 and end != -1 else (text or "")
+    return json.loads(candidate)
+
+
+def _render_document(doc: Optional[Any]) -> str:
+    """Flatten a document input (str / dict / list of dicts / None) to prompt text.
+    Documents only — this is never handed a code index or a file path."""
+    if doc is None:
+        return "(none provided)"
+    if isinstance(doc, str):
+        return doc.strip() or "(empty)"
+    try:
+        return json.dumps(doc, indent=2, sort_keys=True, default=str)
+    except (TypeError, ValueError):
+        return str(doc)
 
 
 def _compute_blast_radius_score(
@@ -232,3 +335,98 @@ class ProductUnderstandingAgent(BaseAgent):
             session_digests=_load_session_digests(digests_dir, repo_root=repo_root, relevant_files=all_scanned_files),
             blast_radius_score=blast_radius_score,
         )
+
+    def compute_required_personas(
+        self,
+        feature_description: str,
+        *,
+        product_profile: Optional[Any] = None,
+        mirrored_docs: Optional[Any] = None,
+        repo_profile: Optional[Any] = None,
+    ) -> Dict[str, Any]:
+        """Unit D10 (ADR 0100 §1/§2, spec phase-d/19 `tasks/05`): compute WHICH PERSONAS
+        a proposed feature requires as reviewers — **over-inclusively** and from
+        **documents only**.
+
+        Inputs are the feature description plus the org's product profile (D6), its
+        mirrored product docs (D7) and the repo profile (D9). This pass reads **no**
+        codebase map and **no** repo file path — `execute()`'s deterministic, LLM-free
+        substrate is untouched and this method never instantiates `CodebaseMap` or
+        touches `self.map_path`. A staffing call made from a diff is made far too late to
+        staff anything (ADR 0100 rejected alternatives).
+
+        Returns ``{"required_personas": [{"persona", "reason", "confidence_note"}],
+        "over_inclusive": bool, "over_inclusive_note": Optional[str]}``. ``required_personas``
+        is always an explicit list — an empty one is a legal answer (a dependency bump may
+        need nobody) and is returned with ``over_inclusive=False``, never as ``None``.
+
+        The set is **carried, not applied**: it is returned for `tasks/06` to ride in the
+        level-1 dispatch payload and ratify at the existing `level_1_decision` gate.
+        Nothing here opens, closes or changes any gate, and this method makes no database
+        call.
+        """
+        empty_result: Dict[str, Any] = {
+            "required_personas": [],
+            "over_inclusive": False,
+            "over_inclusive_note": None,
+        }
+        if self.llm_client is None:
+            raise ValueError(
+                "compute_required_personas needs an LLMClient — construct "
+                "ProductUnderstandingAgent(llm_client=...) (ADR 0069 workload class A, "
+                "agent key 'product_understanding')."
+            )
+
+        user_content = _REQUIRED_PERSONAS_USER_TEMPLATE.format(
+            feature_description=(feature_description or "").strip() or "(none given)",
+            product_profile=_render_document(product_profile),
+            mirrored_docs=_render_document(mirrored_docs),
+            repo_profile=_render_document(repo_profile),
+        )
+        raw = self.llm_client.call(_REQUIRED_PERSONAS_SYSTEM_PROMPT, user_content)
+
+        try:
+            obj = _extract_json(raw)
+        except (ValueError, json.JSONDecodeError):
+            logger.warning(
+                "product_understanding.compute_required_personas: response was not "
+                "parseable JSON — returning an empty required-persona set."
+            )
+            return empty_result
+        if not isinstance(obj, dict):
+            logger.warning(
+                "product_understanding.compute_required_personas: JSON was not an "
+                "object — returning an empty required-persona set."
+            )
+            return empty_result
+
+        cleaned: List[Dict[str, Any]] = []
+        seen: set = set()
+        for entry in obj.get("required_personas") or []:
+            persona = (entry or {}).get("persona") if isinstance(entry, dict) else None
+            if persona not in REQUIRED_PERSONA_VOCABULARY:
+                logger.warning(
+                    "product_understanding.compute_required_personas: dropping persona "
+                    "%r — outside the closed vocabulary %s.",
+                    persona,
+                    sorted(REQUIRED_PERSONA_VOCABULARY),
+                )
+                continue
+            if persona in seen:
+                continue
+            seen.add(persona)
+            cleaned.append(
+                {
+                    "persona": persona,
+                    "reason": str((entry.get("reason") or "")).strip(),
+                    "confidence_note": str((entry.get("confidence_note") or "")).strip(),
+                }
+            )
+
+        over_inclusive = bool(obj.get("over_inclusive")) and bool(cleaned)
+        note = obj.get("over_inclusive_note")
+        return {
+            "required_personas": cleaned,
+            "over_inclusive": over_inclusive,
+            "over_inclusive_note": (str(note).strip() if over_inclusive and note else None),
+        }

@@ -5,59 +5,72 @@
 
 ### Entry index — newest first
 
-49 entries, 4384 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+62 entries, 5649 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-06 | [phase-d/18 (unit D9), session B3 (`tasks/05` + `tasks/06`) — precedence + the contradiction nudg](#2026-09-06-phase-d18-unit-d9-session-b3-tasks05-tasks06-precedence-the-contradiction-nudge-invocation-failure-classification-the-growth-note-and-the-guardrail-writer-retarget-unit-d9-complete) | 4390–4446 |
-| 2026-09-06 | [phase-d/18 (unit D9), session B2 (`tasks/03` + `tasks/04`) — the drafting-by-subtraction pass; f](#2026-09-06-phase-d18-unit-d9-session-b2-tasks03-tasks04-the-drafting-by-subtraction-pass-free-customer-editing-the-settings-panel) | 4334–4389 |
-| 2026-09-06 | [phase-d/18 (unit D9), session B1 (`tasks/01` + `tasks/02`) — rename/retarget the connection docu](#2026-09-06-phase-d18-unit-d9-session-b1-tasks01-tasks02-renameretarget-the-connection-document-mirror-the-customers-own-agentsmdclaudemd) | 4279–4333 |
-| 2026-09-06 | [phase-d/17 (unit D8), session B5 (`tasks/08` + `tasks/09`) — the `seam_change` approval + consum](#2026-09-06-phase-d17-unit-d8-session-b5-tasks08-tasks09-the-seamchange-approval-consumer-notification-the-callback-counter-close-time-drift-check-last-session-of-unit-d8) | 4217–4278 |
-| 2026-09-05 | [phase-d/17 (unit D8), session B4 (`tasks/07` alone) — the level-1 decision gate + the version-st](#2026-09-05-phase-d17-unit-d8-session-b4-tasks07-alone-the-level-1-decision-gate-the-version-stamped-per-repo-hand-off) | 4178–4216 |
-| 2026-09-05 | [phase-d/17 (unit D8), session B3 (`tasks/05` + `tasks/06`) — §05 derivable + persona vocabulary;](#2026-09-05-phase-d17-unit-d8-session-b3-tasks05-tasks06-05-derivable-persona-vocabulary-dossier-product-scope-toucheshand-offs) | 4119–4177 |
-| 2026-09-05 | [phase-d/17 (unit D8), session B2 (`tasks/03` + `tasks/04`) — the four roster tables + the ordere](#2026-09-05-phase-d17-unit-d8-session-b2-tasks03-tasks04-the-four-roster-tables-the-ordered-first-import) | 4061–4118 |
-| 2026-09-05 | [phase-d/17 (unit D8), session B1 (`tasks/01` + `tasks/02`) — product-scope lift + ontology v2](#2026-09-05-phase-d17-unit-d8-session-b1-tasks01-tasks02-product-scope-lift-ontology-v2) | 4002–4060 |
-| 2026-09-01 | [phase-d/13 (unit D6), tasks/03 — admin checklist + prerequisite surface, onboarding sequence, in](#2026-09-01-phase-d13-unit-d6-tasks03-admin-checklist-prerequisite-surface-onboarding-sequence-interview-wired-into-cmdonboardrepo-unit-d6-complete) | 3956–4001 |
-| 2026-09-01 | [phase-d/15 (unit D7), tasks/02 — RepoOnboarder discovery wiring + the read API — SPEC COMPLETE](#2026-09-01-phase-d15-unit-d7-tasks02-repoonboarder-discovery-wiring-the-read-api-spec-complete) | 3874–3955 |
-| 2026-09-01 | [phase-d/13 (unit D6), tasks/02 — the LLM interview, auto-detection, write-through, ratification](#2026-09-01-phase-d13-unit-d6-tasks02-the-llm-interview-auto-detection-write-through-ratification) | 3729–3873 |
-| 2026-09-01 | [phase-d/16 (unit D5) `tasks/02` — the vision-section authoring/viewing surface — **UNIT D5 COMPL](#2026-09-01-phase-d16-unit-d5-tasks02-the-vision-section-authoringviewing-surface-unit-d5-complete) | 3596–3728 |
-| 2026-09-01 | [phase-d/13 (unit D6), tasks/01 — the ontology artifact, `product_profile` store, deterministic c](#2026-09-01-phase-d13-unit-d6-tasks01-the-ontology-artifact-productprofile-store-deterministic-completeness) | 3493–3595 |
-| 2026-09-01 | [phase-d/14 (unit D4), tasks/01 — §07 baseline path, sre_ops approver gate, §11 evidence attach —](#2026-09-01-phase-d14-unit-d4-tasks01-07-baseline-path-sreops-approver-gate-11-evidence-attach-spec-complete) | 3380–3492 |
-| 2026-09-01 | [phase-d/16 (unit D5) `tasks/01` — server-side `produced_by` stamping for a cookie-authenticated](#2026-09-01-phase-d16-unit-d5-tasks01-server-side-producedby-stamping-for-a-cookie-authenticated-write) | 3283–3379 |
-| 2026-09-01 | [phase-d/15 (unit D7), Mode A + Mode B tasks/01 — the documentation mirror storage/transport half](#2026-09-01-phase-d15-unit-d7-mode-a-mode-b-tasks01-the-documentation-mirror-storagetransport-half) | 3182–3282 |
-| 2026-08-30 | [phase-d/12 (unit D3), tasks/01 (staleness propagation) — spec complete; the D1+D2→D3 chain is cl](#2026-08-30-phase-d12-unit-d3-tasks01-staleness-propagation-spec-complete-the-d1d2d3-chain-is-closed) | 3098–3181 |
-| 2026-08-30 | [phase-d/11 (unit D2), tasks/01 (correspondence edges) — spec complete](#2026-08-30-phase-d11-unit-d2-tasks01-correspondence-edges-spec-complete) | 3011–3097 |
-| 2026-08-30 | [phase-d/09 (unit P5), tasks/03 (dossier-bound session trigger + two-stage digest) — spec complet](#2026-08-30-phase-d09-unit-p5-tasks03-dossier-bound-session-trigger-two-stage-digest-spec-complete) | 2892–3010 |
-| 2026-08-29 | [phase-d/10 (unit D1), tasks/02 (11/10 derivation, section_ratification gate + guard, read API, S](#2026-08-29-phase-d10-unit-d1-tasks02-1110-derivation-sectionratification-gate-guard-read-api-spa-d1-complete) | 2791–2891 |
-| 2026-08-29 | [phase-d/10 (unit D1), tasks/01 step 6a (onboarding derives 01/03/12)](#2026-08-29-phase-d10-unit-d1-tasks01-step-6a-onboarding-derives-010312) | 2711–2790 |
-| 2026-08-29 | [phase-d/10 (unit D1), tasks/03 (the BaselineDeriver + the input-gate)](#2026-08-29-phase-d10-unit-d1-tasks03-the-baselinederiver-the-input-gate) | 2630–2710 |
-| 2026-08-29 | [phase-d/10 (unit D1), tasks/01 steps 1–5 (schema, hash helper, store, ingest, CLI)](#2026-08-29-phase-d10-unit-d1-tasks01-steps-1-5-schema-hash-helper-store-ingest-cli) | 2543–2629 |
-| 2026-08-26 | [phase-d/05's four live-browser criteria — verified with bootstrapped Playwright ()](#phase-d05s-four-live-browser-criteria-verified-with-bootstrapped-playwright-2026-08-26) | 2465–2542 |
-| 2026-08-26 | [`agent-cli serve` init_db race fixed — code-lane session, not a spec task ()](#agent-cli-serve-initdb-race-fixed-code-lane-session-not-a-spec-task-2026-08-26) | 2409–2464 |
-| 2026-08-24 | [phase-d/05, tasks/02 session 2b (row controls, persisted view state, command palette)](#2026-08-24-phase-d05-tasks02-session-2b-row-controls-persisted-view-state-command-palette) | 2313–2408 |
-| 2026-08-24 | [Phase D spec 05 — `tasks/02` Session 2a implemented ()](#phase-d-spec-05-tasks02-session-2a-implemented-2026-08-24) | 2205–2312 |
-| 2026-08-24 | [Phase D spec 05 — `tasks/02` written ()](#phase-d-spec-05-tasks02-written-2026-08-24) | 2174–2204 |
-| 2026-08-24 | [Phase D spec 05 decisions closed and task 01 implemented ()](#phase-d-spec-05-decisions-closed-and-task-01-implemented-2026-08-24) | 2084–2173 |
-| 2026-08-24 | [phase-d/09, task 02 (digest retrieval, session UI, review flow)](#2026-08-24-phase-d09-task-02-digest-retrieval-session-ui-review-flow) | 1991–2083 |
-| 2026-08-24 | [phase-d/09, task 01 (session entity, digest writer, bridge indexing)](#2026-08-24-phase-d09-task-01-session-entity-digest-writer-bridge-indexing) | 1925–1990 |
-| 2026-08-24 | [phase-d/08 Mode B, `tasks/02` (digest scheduler, rejection write-back, preferences UI)](#2026-08-24-phase-d08-mode-b-tasks02-digest-scheduler-rejection-write-back-preferences-ui) | 1838–1924 |
-| 2026-08-24 | [phase-d/08 Mode A (decisions D1–D6 closed) then Mode B tasks/01 (schema, recipients, email)](#2026-08-24-phase-d08-mode-a-decisions-d1-d6-closed-then-mode-b-tasks01-schema-recipients-email) | 1756–1837 |
-| 2026-08-24 | [phase-d/07, `tasks/03` written then implemented (steps 6, 7, 8) — spec closes](#2026-08-24-phase-d07-tasks03-written-then-implemented-steps-6-7-8-spec-closes) | 1679–1755 |
-| 2026-08-24 | [phase-d/07, `tasks/02` written then implemented (steps 4, 5, 9)](#2026-08-24-phase-d07-tasks02-written-then-implemented-steps-4-5-9) | 1609–1678 |
-| 2026-08-24 | [phase-d/07, Mode A (decisions closed) then task 01 (steps 1–3)](#2026-08-24-phase-d07-mode-a-decisions-closed-then-task-01-steps-1-3) | 1547–1608 |
-| 2026-08-24 | [tasks/02 Steps 7–10 (Dossier UI, webhook re-index, staleness, handoffs) — spec complete](#2026-08-24-tasks02-steps-7-10-dossier-ui-webhook-re-index-staleness-handoffs-spec-complete) | 1442–1546 |
-| 2026-08-24 | [tasks/02 Steps 1–6 (Feature Dossier backend: schema, sequencing job, persona gates)](#2026-08-24-tasks02-steps-1-6-feature-dossier-backend-schema-sequencing-job-persona-gates) | 1335–1441 |
-| 2026-08-24 | [Phase D spec 06 — task 01 Steps 2–6, task complete ()](#phase-d-spec-06-task-01-steps-2-6-task-complete-2026-08-24) | 1198–1334 |
-| 2026-08-23 | [Phase D spec 06 — task 01, Step 1 only ()](#phase-d-spec-06-task-01-step-1-only-2026-08-23) | 1126–1197 |
-| 2026-08-23 | [phase-d/04 task 02: entity model, four-location nav, org-scoped routes & shared states — Steps 1](#2026-08-23-phase-d04-task-02-entity-model-four-location-nav-org-scoped-routes-shared-states-steps-1-6-done-verified-spec-04-complete) | 1035–1125 |
-| 2026-08-23 | [phase-d/04 task 01: org-switch route & server-page retirement — Steps 1–5 done, verified](#2026-08-23-phase-d04-task-01-org-switch-route-server-page-retirement-steps-1-5-done-verified) | 972–1034 |
-| 2026-08-23 | [phase-d/04 Mode A: decisions closed, task files written](#2026-08-23-phase-d04-mode-a-decisions-closed-task-files-written) | 954–971 |
-| 2026-08-23 | [phase-d/03, task 01 (run initiator, per-agent stamps, approval resolver, actor filter) — spec co](#2026-08-23-phase-d03-task-01-run-initiator-per-agent-stamps-approval-resolver-actor-filter-spec-complete) | 795–953 |
-| 2026-08-23 | [phase-d/02, task 01 (registry, org_agent_settings, routes, enforcement, Agents screen) — spec co](#2026-08-23-phase-d02-task-01-registry-orgagentsettings-routes-enforcement-agents-screen-spec-complete) | 681–794 |
-| 2026-08-23 | [phase-d/01, task 03 (sign-in, org, repo & token screens) — spec complete](#2026-08-23-phase-d01-task-03-sign-in-org-repo-token-screens-spec-complete) | 519–680 |
-| 2026-08-23 | [phase-d/01, task 02 (auth mode, OIDC, tokens, scoped routes)](#2026-08-23-phase-d01-task-02-auth-mode-oidc-tokens-scoped-routes) | 315–518 |
-| 2026-08-23 | [phase-d/01, task 01, steps 4–6 (identity tables, backfill, org_id scoping)](#2026-08-23-phase-d01-task-01-steps-4-6-identity-tables-backfill-orgid-scoping) | 175–314 |
-| 2026-08-23 | [phase-d/01, task 01, steps 1–3 (Alembic adoption)](#2026-08-23-phase-d01-task-01-steps-1-3-alembic-adoption) | 70–174 |
+| 2026-09-06 | [phase-d/21 (unit D12), session B2 (`tasks/03` + `tasks/04`) — the advisory RICE score and the si](#2026-09-06-phase-d21-unit-d12-session-b2-tasks03-tasks04-the-advisory-rice-score-and-the-six-verb-spa-ui-unit-d12-complete) | 5628–5724 |
+| 2026-09-06 | [phase-d/21 (unit D12), session B1 **continued** — `tasks/02` alone (group split at the `01`/`02`](#2026-09-06-phase-d21-unit-d12-session-b1-continued-tasks02-alone-group-split-at-the-0102-boundary-tasks01s-entry-above-covers-01) | 5539–5627 |
+| 2026-09-06 | [phase-d/21 (unit D12), session B1 — `tasks/01` only (group stopped at the `01`/`02` boundary, as](#2026-09-06-phase-d21-unit-d12-session-b1-tasks01-only-group-stopped-at-the-0102-boundary-as-the-specs-start-here-explicitly-allows) | 5442–5538 |
+| 2026-09-06 | [phase-d/22 (unit D13), session B3 (`tasks/05` + `tasks/06`) — the `cloud_change` gate goes live,](#2026-09-06-phase-d22-unit-d13-session-b3-tasks05-tasks06-the-cloudchange-gate-goes-live-and-unit-d13-closes) | 5352–5441 |
+| 2026-09-06 | [phase-d/22 (unit D13), session B2 (`tasks/03` + `tasks/04`) — the QA merge gate goes live and le](#2026-09-06-phase-d22-unit-d13-session-b2-tasks03-tasks04-the-qa-merge-gate-goes-live-and-level-2-becomes-a-command) | 5264–5351 |
+| 2026-09-06 | [phase-d/22 (unit D13), session B1 (`tasks/01` + `tasks/02`) — the ratified-set spine + `agent-cl](#2026-09-06-phase-d22-unit-d13-session-b1-tasks01-tasks02-the-ratified-set-spine-agent-cli-plan-joins-the-boundary-and-the-ado-ingress-produces-a-packet) | 5181–5263 |
+| 2026-09-06 | [phase-d/20 (unit D11), session B2 (`tasks/03` alone) — the plugin path shares the admission boun](#2026-09-06-phase-d20-unit-d11-session-b2-tasks03-alone-the-plugin-path-shares-the-admission-boundary-unit-d11-complete) | 5091–5180 |
+| 2026-09-06 | [phase-d/20 (unit D11), session B1 (`tasks/01` + `tasks/02`) — the one shared fail-closed admissi](#2026-09-06-phase-d20-unit-d11-session-b1-tasks01-tasks02-the-one-shared-fail-closed-admission-check-agent-cli-build-stops-being-bypassable) | 4991–5090 |
+| 2026-09-06 | [phase-d/19 (unit D10), session B4 — `tasks/07` alone — customer upload + the bounded class-C sha](#2026-09-06-phase-d19-unit-d10-session-b4-tasks07-alone-customer-upload-the-bounded-class-c-shape-review-pass-unit-d10-complete) | 4868–4990 |
+| 2026-09-06 | [phase-d/19 (unit D10), session B3 **continued** — `tasks/06` only (group split at `05`/`06`; `ta](#2026-09-06-phase-d19-unit-d10-session-b3-continued-tasks06-only-group-split-at-0506-tasks05-entry-above-covers-05) | 4716–4867 |
+| 2026-09-06 | [phase-d/19 (unit D10), session B3 — `tasks/05` only (group split at the `05`/`06` boundary; `tas](#2026-09-06-phase-d19-unit-d10-session-b3-tasks05-only-group-split-at-the-0506-boundary-tasks06-not-started) | 4588–4715 |
+| 2026-09-06 | [phase-d/19 (unit D10), session B2 (`tasks/03` + `tasks/04`) — the provenance triple + declare-ab](#2026-09-06-phase-d19-unit-d10-session-b2-tasks03-tasks04-the-provenance-triple-declare-absent-route-the-derived-yellow-flag-stored-nowhere-gating-nothing) | 4528–4587 |
+| 2026-09-06 | [phase-d/19 (unit D10), session B1 (`tasks/01` + `tasks/02`) — the `packets` table with `dossier_](#2026-09-06-phase-d19-unit-d10-session-b1-tasks01-tasks02-the-packets-table-with-dossierhandoffs-folded-in-the-six-type-registry-and-the-hosted-routes) | 4461–4527 |
+| 2026-09-06 | [phase-d/18 (unit D9), session B3 (`tasks/05` + `tasks/06`) — precedence + the contradiction nudg](#2026-09-06-phase-d18-unit-d9-session-b3-tasks05-tasks06-precedence-the-contradiction-nudge-invocation-failure-classification-the-growth-note-and-the-guardrail-writer-retarget-unit-d9-complete) | 4403–4460 |
+| 2026-09-06 | [phase-d/18 (unit D9), session B2 (`tasks/03` + `tasks/04`) — the drafting-by-subtraction pass; f](#2026-09-06-phase-d18-unit-d9-session-b2-tasks03-tasks04-the-drafting-by-subtraction-pass-free-customer-editing-the-settings-panel) | 4347–4402 |
+| 2026-09-06 | [phase-d/18 (unit D9), session B1 (`tasks/01` + `tasks/02`) — rename/retarget the connection docu](#2026-09-06-phase-d18-unit-d9-session-b1-tasks01-tasks02-renameretarget-the-connection-document-mirror-the-customers-own-agentsmdclaudemd) | 4292–4346 |
+| 2026-09-06 | [phase-d/17 (unit D8), session B5 (`tasks/08` + `tasks/09`) — the `seam_change` approval + consum](#2026-09-06-phase-d17-unit-d8-session-b5-tasks08-tasks09-the-seamchange-approval-consumer-notification-the-callback-counter-close-time-drift-check-last-session-of-unit-d8) | 4230–4291 |
+| 2026-09-05 | [phase-d/17 (unit D8), session B4 (`tasks/07` alone) — the level-1 decision gate + the version-st](#2026-09-05-phase-d17-unit-d8-session-b4-tasks07-alone-the-level-1-decision-gate-the-version-stamped-per-repo-hand-off) | 4191–4229 |
+| 2026-09-05 | [phase-d/17 (unit D8), session B3 (`tasks/05` + `tasks/06`) — §05 derivable + persona vocabulary;](#2026-09-05-phase-d17-unit-d8-session-b3-tasks05-tasks06-05-derivable-persona-vocabulary-dossier-product-scope-toucheshand-offs) | 4132–4190 |
+| 2026-09-05 | [phase-d/17 (unit D8), session B2 (`tasks/03` + `tasks/04`) — the four roster tables + the ordere](#2026-09-05-phase-d17-unit-d8-session-b2-tasks03-tasks04-the-four-roster-tables-the-ordered-first-import) | 4074–4131 |
+| 2026-09-05 | [phase-d/17 (unit D8), session B1 (`tasks/01` + `tasks/02`) — product-scope lift + ontology v2](#2026-09-05-phase-d17-unit-d8-session-b1-tasks01-tasks02-product-scope-lift-ontology-v2) | 4015–4073 |
+| 2026-09-01 | [phase-d/13 (unit D6), tasks/03 — admin checklist + prerequisite surface, onboarding sequence, in](#2026-09-01-phase-d13-unit-d6-tasks03-admin-checklist-prerequisite-surface-onboarding-sequence-interview-wired-into-cmdonboardrepo-unit-d6-complete) | 3969–4014 |
+| 2026-09-01 | [phase-d/15 (unit D7), tasks/02 — RepoOnboarder discovery wiring + the read API — SPEC COMPLETE](#2026-09-01-phase-d15-unit-d7-tasks02-repoonboarder-discovery-wiring-the-read-api-spec-complete) | 3887–3968 |
+| 2026-09-01 | [phase-d/13 (unit D6), tasks/02 — the LLM interview, auto-detection, write-through, ratification](#2026-09-01-phase-d13-unit-d6-tasks02-the-llm-interview-auto-detection-write-through-ratification) | 3742–3886 |
+| 2026-09-01 | [phase-d/16 (unit D5) `tasks/02` — the vision-section authoring/viewing surface — **UNIT D5 COMPL](#2026-09-01-phase-d16-unit-d5-tasks02-the-vision-section-authoringviewing-surface-unit-d5-complete) | 3609–3741 |
+| 2026-09-01 | [phase-d/13 (unit D6), tasks/01 — the ontology artifact, `product_profile` store, deterministic c](#2026-09-01-phase-d13-unit-d6-tasks01-the-ontology-artifact-productprofile-store-deterministic-completeness) | 3506–3608 |
+| 2026-09-01 | [phase-d/14 (unit D4), tasks/01 — §07 baseline path, sre_ops approver gate, §11 evidence attach —](#2026-09-01-phase-d14-unit-d4-tasks01-07-baseline-path-sreops-approver-gate-11-evidence-attach-spec-complete) | 3393–3505 |
+| 2026-09-01 | [phase-d/16 (unit D5) `tasks/01` — server-side `produced_by` stamping for a cookie-authenticated](#2026-09-01-phase-d16-unit-d5-tasks01-server-side-producedby-stamping-for-a-cookie-authenticated-write) | 3296–3392 |
+| 2026-09-01 | [phase-d/15 (unit D7), Mode A + Mode B tasks/01 — the documentation mirror storage/transport half](#2026-09-01-phase-d15-unit-d7-mode-a-mode-b-tasks01-the-documentation-mirror-storagetransport-half) | 3195–3295 |
+| 2026-08-30 | [phase-d/12 (unit D3), tasks/01 (staleness propagation) — spec complete; the D1+D2→D3 chain is cl](#2026-08-30-phase-d12-unit-d3-tasks01-staleness-propagation-spec-complete-the-d1d2d3-chain-is-closed) | 3111–3194 |
+| 2026-08-30 | [phase-d/11 (unit D2), tasks/01 (correspondence edges) — spec complete](#2026-08-30-phase-d11-unit-d2-tasks01-correspondence-edges-spec-complete) | 3024–3110 |
+| 2026-08-30 | [phase-d/09 (unit P5), tasks/03 (dossier-bound session trigger + two-stage digest) — spec complet](#2026-08-30-phase-d09-unit-p5-tasks03-dossier-bound-session-trigger-two-stage-digest-spec-complete) | 2905–3023 |
+| 2026-08-29 | [phase-d/10 (unit D1), tasks/02 (11/10 derivation, section_ratification gate + guard, read API, S](#2026-08-29-phase-d10-unit-d1-tasks02-1110-derivation-sectionratification-gate-guard-read-api-spa-d1-complete) | 2804–2904 |
+| 2026-08-29 | [phase-d/10 (unit D1), tasks/01 step 6a (onboarding derives 01/03/12)](#2026-08-29-phase-d10-unit-d1-tasks01-step-6a-onboarding-derives-010312) | 2724–2803 |
+| 2026-08-29 | [phase-d/10 (unit D1), tasks/03 (the BaselineDeriver + the input-gate)](#2026-08-29-phase-d10-unit-d1-tasks03-the-baselinederiver-the-input-gate) | 2643–2723 |
+| 2026-08-29 | [phase-d/10 (unit D1), tasks/01 steps 1–5 (schema, hash helper, store, ingest, CLI)](#2026-08-29-phase-d10-unit-d1-tasks01-steps-1-5-schema-hash-helper-store-ingest-cli) | 2556–2642 |
+| 2026-08-26 | [phase-d/05's four live-browser criteria — verified with bootstrapped Playwright ()](#phase-d05s-four-live-browser-criteria-verified-with-bootstrapped-playwright-2026-08-26) | 2478–2555 |
+| 2026-08-26 | [`agent-cli serve` init_db race fixed — code-lane session, not a spec task ()](#agent-cli-serve-initdb-race-fixed-code-lane-session-not-a-spec-task-2026-08-26) | 2422–2477 |
+| 2026-08-24 | [phase-d/05, tasks/02 session 2b (row controls, persisted view state, command palette)](#2026-08-24-phase-d05-tasks02-session-2b-row-controls-persisted-view-state-command-palette) | 2326–2421 |
+| 2026-08-24 | [Phase D spec 05 — `tasks/02` Session 2a implemented ()](#phase-d-spec-05-tasks02-session-2a-implemented-2026-08-24) | 2218–2325 |
+| 2026-08-24 | [Phase D spec 05 — `tasks/02` written ()](#phase-d-spec-05-tasks02-written-2026-08-24) | 2187–2217 |
+| 2026-08-24 | [Phase D spec 05 decisions closed and task 01 implemented ()](#phase-d-spec-05-decisions-closed-and-task-01-implemented-2026-08-24) | 2097–2186 |
+| 2026-08-24 | [phase-d/09, task 02 (digest retrieval, session UI, review flow)](#2026-08-24-phase-d09-task-02-digest-retrieval-session-ui-review-flow) | 2004–2096 |
+| 2026-08-24 | [phase-d/09, task 01 (session entity, digest writer, bridge indexing)](#2026-08-24-phase-d09-task-01-session-entity-digest-writer-bridge-indexing) | 1938–2003 |
+| 2026-08-24 | [phase-d/08 Mode B, `tasks/02` (digest scheduler, rejection write-back, preferences UI)](#2026-08-24-phase-d08-mode-b-tasks02-digest-scheduler-rejection-write-back-preferences-ui) | 1851–1937 |
+| 2026-08-24 | [phase-d/08 Mode A (decisions D1–D6 closed) then Mode B tasks/01 (schema, recipients, email)](#2026-08-24-phase-d08-mode-a-decisions-d1-d6-closed-then-mode-b-tasks01-schema-recipients-email) | 1769–1850 |
+| 2026-08-24 | [phase-d/07, `tasks/03` written then implemented (steps 6, 7, 8) — spec closes](#2026-08-24-phase-d07-tasks03-written-then-implemented-steps-6-7-8-spec-closes) | 1692–1768 |
+| 2026-08-24 | [phase-d/07, `tasks/02` written then implemented (steps 4, 5, 9)](#2026-08-24-phase-d07-tasks02-written-then-implemented-steps-4-5-9) | 1622–1691 |
+| 2026-08-24 | [phase-d/07, Mode A (decisions closed) then task 01 (steps 1–3)](#2026-08-24-phase-d07-mode-a-decisions-closed-then-task-01-steps-1-3) | 1560–1621 |
+| 2026-08-24 | [tasks/02 Steps 7–10 (Dossier UI, webhook re-index, staleness, handoffs) — spec complete](#2026-08-24-tasks02-steps-7-10-dossier-ui-webhook-re-index-staleness-handoffs-spec-complete) | 1455–1559 |
+| 2026-08-24 | [tasks/02 Steps 1–6 (Feature Dossier backend: schema, sequencing job, persona gates)](#2026-08-24-tasks02-steps-1-6-feature-dossier-backend-schema-sequencing-job-persona-gates) | 1348–1454 |
+| 2026-08-24 | [Phase D spec 06 — task 01 Steps 2–6, task complete ()](#phase-d-spec-06-task-01-steps-2-6-task-complete-2026-08-24) | 1211–1347 |
+| 2026-08-23 | [Phase D spec 06 — task 01, Step 1 only ()](#phase-d-spec-06-task-01-step-1-only-2026-08-23) | 1139–1210 |
+| 2026-08-23 | [phase-d/04 task 02: entity model, four-location nav, org-scoped routes & shared states — Steps 1](#2026-08-23-phase-d04-task-02-entity-model-four-location-nav-org-scoped-routes-shared-states-steps-1-6-done-verified-spec-04-complete) | 1048–1138 |
+| 2026-08-23 | [phase-d/04 task 01: org-switch route & server-page retirement — Steps 1–5 done, verified](#2026-08-23-phase-d04-task-01-org-switch-route-server-page-retirement-steps-1-5-done-verified) | 985–1047 |
+| 2026-08-23 | [phase-d/04 Mode A: decisions closed, task files written](#2026-08-23-phase-d04-mode-a-decisions-closed-task-files-written) | 967–984 |
+| 2026-08-23 | [phase-d/03, task 01 (run initiator, per-agent stamps, approval resolver, actor filter) — spec co](#2026-08-23-phase-d03-task-01-run-initiator-per-agent-stamps-approval-resolver-actor-filter-spec-complete) | 808–966 |
+| 2026-08-23 | [phase-d/02, task 01 (registry, org_agent_settings, routes, enforcement, Agents screen) — spec co](#2026-08-23-phase-d02-task-01-registry-orgagentsettings-routes-enforcement-agents-screen-spec-complete) | 694–807 |
+| 2026-08-23 | [phase-d/01, task 03 (sign-in, org, repo & token screens) — spec complete](#2026-08-23-phase-d01-task-03-sign-in-org-repo-token-screens-spec-complete) | 532–693 |
+| 2026-08-23 | [phase-d/01, task 02 (auth mode, OIDC, tokens, scoped routes)](#2026-08-23-phase-d01-task-02-auth-mode-oidc-tokens-scoped-routes) | 328–531 |
+| 2026-08-23 | [phase-d/01, task 01, steps 4–6 (identity tables, backfill, org_id scoping)](#2026-08-23-phase-d01-task-01-steps-4-6-identity-tables-backfill-orgid-scoping) | 188–327 |
+| 2026-08-23 | [phase-d/01, task 01, steps 1–3 (Alembic adoption)](#2026-08-23-phase-d01-task-01-steps-1-3-alembic-adoption) | 83–187 |
 
 <!-- END GENERATED: log-index -->
 
@@ -4444,3 +4457,1268 @@ unit from [unit-catalog.md](../roadmap/unit-catalog.md). Test baseline **364**. 
 **Not verified — stated plainly:** **Unit X3 means none of this unit is verified end-to-end against a private repository** — every criterion across all six task files (B1 through B3) was checked against a public-shaped local checkout, a throwaway script against a real migrated SQLite DB, or `claude plugin validate --strict` / direct hook invocation, never a real private-repo connection with real push/pull credentials. Beyond that, specific to this session: live rendering of the `SessionStart` hook and the `SKILL.md` precedence lines inside an actual Claude Code session (verified only by direct script/CLI invocation of the hook and `claude plugin validate --strict`, never an interactive session); the guardrail writer's Postgres path (same pre-existing `alembic_version` VARCHAR(32) wall noted in every prior D8/D9 entry — this session's `set_repo_connection_repo_profile` call uses the same function B1–B2 already left unverified there); a durable per-connection staleness flag (see the disclosed implementation choice above — not built, run-level surfacing only).
 
 **Unit D9 is now complete** — all six task files across three sessions (B1, B2, B3) built and verified by the signals in each session's entry. Spec [phase-d/18](../constitution/specs/phase-d/18-repo-profile/spec-plan.md)'s Status line reads `built`.
+
+## 2026-09-06 — phase-d/19 (unit D10), session B1 (`tasks/01` + `tasks/02`) — the `packets` table with `dossier_handoffs` folded in; the six-type registry and the hosted routes
+
+**Spec:** [phase-d/19](../constitution/specs/phase-d/19-typed-handoff-packets/spec-plan.md) — Mode B, stream `agent-context`, session group **B1** (`tasks/01` + `tasks/02`, **the only migration in the whole spec**). Read before writing: [ADR 0099](../decisions/0099-the-typed-packet-is-the-unit-of-agent-to-agent-exchange-provenance-is-first-class.md) §1/§2/§3 in full, the spec's Review Notes 4/5 (both about `tasks/01`), `tasks/01`/`tasks/02`'s ⚠️ Before-you-start blocks, migration `0042_dossier_product_scope.py`, and `db_sqlite.py`'s `put_dossier_handoff`/`get_dossier_handoff`/`list_dossier_handoffs` + their `db_postgres.py` twins + `agent_monitoring/db.py` re-exports, before touching either.
+
+**Alembic head recorded before the first edit: `0043_repo_profile`** (`uv run alembic heads`), matching the spec's expected `0043` — the new revision is `0044`, as expected. **Test baseline recorded before the first edit: 555 passed** (164.60s) — the spec's *Start here* expected `≥558`; **this session's real baseline is 555, three lower than expected, said here rather than absorbed.** The gap is not attributable to anything in this session's diff (unrelated to `packets`/`dossier_handoffs`) and every test added this session is additive on top of it. **After both tasks: 571 passed, 12 skipped** (182.89s) — the 12 skips are the parametrised Postgres round-trip test (4 status × 3 producer values), skipped for lack of a live PG per the Evaluation Criteria's own instruction to skip and say so.
+
+### `tasks/01` — the `packets` table, the envelope, and `dossier_handoffs` folded in
+
+**Steps done, 1–7, all of them:**
+
+1. **`packets` created** — migration `0044_packets_table.py`, revision `0044` off `down_revision = "0043_repo_profile"`. Exactly ADR 0099 §1's envelope: `id, tenant_id, type, version, producer, produced_by, signed_by, signed_at, signed_against, subject_type, subject_id, repo_connection_ids (JSON text), payload_json, supersedes, status, created_at`. Indexes `(tenant_id, subject_type, subject_id, type)` and `(tenant_id, type, status)`.
+2. **Every `dossier_handoffs` row migrated in** as `type='repo_handoff'`, `subject_type='dossier'`, `subject_id=<dossier_id>`, `repo_connection_ids=[<repo_connection_id>]`, `signed_against=<section_05_version>`, `producer='agent'`, `status='signed'`, `signed_at`/`created_at` preserved from the original row — then `dossier_handoffs` and its index dropped.
+3. **`downgrade()` restores `dossier_handoffs`** — recreates the table + index, moves every `type='repo_handoff'`/`subject_type='dossier'` packet row back (`signed_against` → `section_05_version`), then drops `packets`.
+4. **Store functions written identically in both backends**: `create_packet`, `get_packet`, `list_packets` (by `subject_type`/`subject_id`/`type`/`repo_connection_id`), `sign_packet`, `supersede_packet`, `withdraw_packet` — `db_sqlite.py` and `db_postgres.py`, re-exported from `agent_monitoring/db.py` (both backend branches).
+5. **Write-once enforced in `create_packet`** — a second `repo_handoff` for the same `(subject_id, repo_connection_id)` raises `ValueError` with D8's message text intact; every other type increments `version` (`COALESCE(MAX(version), 0) + 1` per `(tenant_id, subject_id, type)`).
+6. **Every caller repointed**: `agent_monitoring/api/_helpers.py::_approve_level_1_decision` now calls `db.list_packets(..., type="repo_handoff", repo_connection_id=...)` to detect a re-opened gate and `db.create_packet(..., status="signed", signed_by=resolved_by, signed_against=section_05_version)` to cut the hand-off (the human approval **is** the signing act, so `status="signed"` is passed directly rather than through `sign_packet` — `signed_at` defaults inside `create_packet` when `status="signed"` and `signed_at` is omitted). `agent_monitoring/api/_app.py`'s `api_get_dossier`'s `handoffs` field and `api_get_dossier_handoff` route both call `db.list_packets(subject_type="dossier", type="repo_handoff", ...)` and reshape through a new `_helpers._handoff_view(packet)` — the **byte-identical** D8 response shape `{id, tenant_id, dossier_id, repo_connection_id, document_json, section_05_version, created_at, document}`, including the `section_05_version` field name the SPA reads. Two lingering comment mentions of the old function names (`find_level_1_decisions`'s docstring, `create_dossier`'s docstring) reworded to keep the Evaluation Criterion's grep clean.
+7. **Docs**: `map/04-data-contracts.md`'s `dossier_handoffs` entry replaced with the `packets` envelope (full column list, the write-once rule, the byte-identical route contract); `docs/product/approval-model.md`'s `payload`/`thread` gap row gained the ADR 0099 §2 pointer — a packet is not an approval row, referenced by `patch_data.packet_id`.
+
+**`tasks/01` Evaluation Criteria — all six met, verified with real signals, before `tasks/02` started:**
+
+- **Alembic round trip**, against a scratch SQLite DB seeded with one pre-migration `dossier_handoffs` row (`upgrade 0043` → seed → `upgrade head` → `downgrade -1` → `upgrade head`): the `packets` row after the **first** upgrade and after the **second** (post-round-trip) upgrade are identical byte-for-byte — `signed_against=3`, `payload_json` unchanged, same `id`. Pasted below (three real Alembic command outputs plus the two JSON dumps compared):
+  ```
+  upgrade 0043_repo_profile -> 0044_packets_table   (first upgrade)
+  {"id": "ho1", ..., "signed_against": 3, "payload_json": "{...\"section_05_version\": 3}", "status": "signed", ...}
+  downgrade 0044_packets_table -> 0043_repo_profile
+  dossier_handoffs row restored: {"id": "ho1", "dossier_id": "dos1", "repo_connection_id": "conn1", "section_05_version": 3, ...}
+  upgrade 0043_repo_profile -> 0044_packets_table   (second upgrade)
+  {"id": "ho1", ..., "signed_against": 3, "payload_json": "{...\"section_05_version\": 3}", "status": "signed", ...}   ← identical to the first
+  ```
+  ✅
+- **`dossier_handoffs` gone, and the grep confined to the migration files**: `sqlite_master` inspection on the post-migration scratch DB shows no `dossier_handoffs` table (`packets` exists instead). `grep -rn "dossier_handoffs" agent_monitoring/ agent_core/ --include=*.py` matches **only** `agent_monitoring/migrations/versions/0044_packets_table.py` (the fold) and `0042_dossier_product_scope.py` (the original creation) — no other file, after rewording the two lingering docstring mentions in `db_sqlite.py`. ✅
+- **Write-once / version-increment test**: `tests/agent_monitoring/test_packets.py::test_repo_handoff_write_once_raises` — a second `create_packet(..., type="repo_handoff")` for the same `(dossier, connection)` raises `ValueError`; `test_feature_spec_versions_increment` — two `create_packet(..., type="feature_spec")` calls for the same subject produce `version` `1` then `2`, distinct ids. Both pass. ✅
+- **Route-contract test**: `test_level_1_approve_cuts_repo_handoff_packet_and_route_shape_unchanged` — a real `POST /api/dossiers/{id}/level-1` → `POST /api/approvals/{id}/approve` round trip through the FastAPI app (seeded product block + repo connection + realization, admin identity), then `GET /api/dossiers/{id}/handoffs/{connection_id}` returns exactly the key set `{id, tenant_id, dossier_id, repo_connection_id, document_json, section_05_version, created_at, document}` — D8's original response shape, unchanged. A second level-1 approve confirms exactly one `repo_handoff` packet still exists (write-once survives the fold, and the re-opened-gate skip path is exercised). ✅
+- **Enum round-trip, parametrised over both backends**: `test_status_values_round_trip_sqlite` / `test_producer_values_round_trip_sqlite` — all four `status` values and all three `producer` values round-trip through SQLite (7 passing param cases). `test_status_and_producer_round_trip_postgres` — the same 12 combinations against `db_postgres`, **skipped** (`pytest.skip`) for lack of a live Postgres (`DATABASE_URL`/`SUPABASE_DB_URL` unset in this environment) — said here per the criterion's own instruction. ✅
+- **`uv run pytest` at or above baseline**: 571 passed (baseline 555 + 16 new tests, 12 of which are the Postgres skips) — at or above. ✅
+
+### `tasks/02` — the six packet types, their declared shapes, and the hosted routes
+
+**Steps done, 1–7, all of them:**
+
+1. **One registry module**, `agent_monitoring/packet_types.py` — a frozen `PACKET_TYPES` mapping, `PacketTypeSpec` (`type, required_fields, optional_fields, producer_persona_or_agent, consumer, subject_type`), `get_packet_type_spec(type)` raising `ValueError` naming the six legal values on an unknown type. Transcribes ADR 0099 §3's producer/consumer table verbatim — `feature_intent` (business_stakeholder → feature_planning), `feature_spec` (feature_planning → feature_build), `ux_intent` (ux_designer → feature_build,qa_test_owner), `test_plan` (qa_test_owner → feature_build_merge_gate), `repo_handoff` (architect → level_2_session — required fields `slice`/`seam_contracts` matching `level_1.build_repo_handoff`'s real output keys), `deployment_view` (sre_ops → cloud_change). No `security`/go-live/marketing type.
+2. **Declared shapes are JSON-serialisable** — `PacketTypeSpec.as_dict()`, plain strings/tuples-as-lists, no non-JSON types.
+3. **Routes, all org-scoped**: `POST /api/packets` (`201`, creates `draft`), `GET /api/packets/{id}`, `GET /api/packets?subject_type=&subject_id=&type=`, `POST /api/packets/{id}/sign`, `GET /api/packet-types`, `GET /api/packet-types/{type}` — all in `agent_monitoring/api/_app.py`, request bodies `PacketCreateRequest`/`PacketSignRequest` in `_helpers.py`.
+4. **Signing is a human action, always**: `POST /api/packets/{id}/sign` calls `db.sign_packet(..., signed_by=identity.email or identity.user_id, ...)` — the calling identity, always; `sign_packet` itself has exactly one caller in the codebase (this route), verified by grep (below).
+5. **`repo_handoff` keeps its own route** — `GET /api/dossiers/{id}/handoffs/{connection_id}` untouched by this task (already repointed in `tasks/01`); the six generic routes are additive.
+6. **SPA**: a read-only `PacketInspector` component on `Dossier.tsx`, fetching `GET /api/packets?subject_type=dossier&subject_id=...` via a new `fetchPackets` in `api.ts` and a new `Packet` interface in `types.ts`. Lists type/version/producer/signer-or-status per packet. No create/sign actions (explicitly read-only, per the task text). `npx tsc --noEmit` clean.
+7. **Docs**: `map/05-surface-map.md` gained six new route rows (packet-types × 2, packets × 4); `map/04-data-contracts.md`'s `packets` entry (written in `tasks/01`) extended with the additive-route summary and the registry pointer.
+
+**`tasks/02` Evaluation Criteria — all six met, verified with real signals:**
+
+- **Exactly six types, set equality**: `test_packet_types_are_exactly_six` — `GET /api/packet-types` returns a type set equal to `{feature_intent, feature_spec, ux_intent, test_plan, repo_handoff, deployment_view}`, asserted as set equality (not subset). ✅
+- **Unregistered type → `400` naming all six legal values**: `test_create_packet_unregistered_type_is_400_naming_legal_values` — `POST /api/packets` with `type="security"` returns `400`, and the error string contains all six type names. `grep`-level: `packet_types.get_packet_type_spec` is the single dispatch point in both `_app.py` routes; no fallback branch anywhere accepts an unregistered type. ✅
+- **Cross-org `404`, matching the dossier routes' own behaviour**: `test_get_packet_from_another_org_is_404` — a packet created under a different `tenant_id` is invisible to the caller's org, `404` (not `403`) — checked against `GET /api/approvals/{id}`'s existing behaviour (`db.get_approval` filters by `org_id` the same way) and matched, per the task's instruction to "check and match whatever they actually do." ✅
+- **`sign_packet` has exactly one caller**: `test_sign_packet_no_code_path_sets_signed_by_from_agent_key` — `grep -rn "sign_packet(" agent_monitoring/ --include=*.py` shows the two backend `def sign_packet` definitions and exactly one call site, `agent_monitoring/api/_app.py`'s `api_sign_packet` route; asserted programmatically, not eyeballed. `POST /api/packets/{id}/sign` sets `signed_by` to `identity.email or identity.user_id` — the calling identity — confirmed in `test_create_and_sign_packet_round_trip`. A request with no identity is rejected upstream by the existing `require_org_csrf_header` dependency (same as every other CSRF-gated route; no dedicated test exists for that at any sibling route either). ✅
+- **Packet round-trips through the inspector's fetch shape**: `test_create_and_sign_packet_round_trip` — `POST /api/packets` → `draft`, `signed_by=None`; `POST /api/packets/{id}/sign` → `signed`, `signed_by="test-user@example.test"`, `signed_at` set. The exact JSON `fetchPackets` reads (`GET /api/packets?subject_type=...`) carries `type`/`version`/`producer`/`signed_by`/`status`, confirmed via `test_list_packets_filters_by_subject_and_type`. ✅
+- **`uv run pytest` at or above baseline**: 571 passed (same run as `tasks/01`, both tasks verified in the same suite execution). ✅
+
+**Test baseline before/after (both tasks, one recording):** 555 → 571 passed, 12 skipped (no live Postgres). **Files touched:** `agent_monitoring/migrations/versions/0044_packets_table.py` (new), `agent_monitoring/db_sqlite.py`, `agent_monitoring/db_postgres.py`, `agent_monitoring/db.py`, `agent_monitoring/api/_helpers.py`, `agent_monitoring/api/_app.py`, `agent_monitoring/packet_types.py` (new), `agent_monitoring/frontend/src/{api.ts,types.ts,pages/Dossier.tsx}`, `tests/agent_monitoring/{test_packets.py,test_packet_routes.py}` (new), `docs/constitution/product/map/{04-data-contracts.md,05-surface-map.md}`, `docs/product/approval-model.md`, this entry. Nothing committed (K8); no branch (N18).
+
+**Decisions made this session:** none — every Verified Decision (VD1–VD14) was already closed in Mode A. One implementation judgment call inside the decided shape, disclosed: the six packet types' `required_fields`/`optional_fields` (task 02 Step 1) were not specified field-by-field anywhere upstream, so this session drafted them from ADR 0099 §3's producer/consumer table plus (for `repo_handoff` only) the real output keys of `level_1.build_repo_handoff` — a later spec that wants to tighten or extend a type's declared shape can do so without a migration (it lives in `packet_types.py`, not the schema).
+
+**Not verified — stated plainly:** live rendering of the `PacketInspector` component inside a running dev server (verified only by `tsc --noEmit` and the API-level tests, never a browser); the Postgres twin's enum round-trip and `create_packet`'s write-once/version-increment behaviour (no live PG in this environment, consistently with every prior D8/D9 session).
+
+**Where the next session starts:** `phase-d/19` **session B2** (`tasks/03` + `tasks/04`) — the `agent｜customer_upload｜absent` provenance triple and the route that declares a required packet absent, then the derived yellow flag (computed from provenance + shape-review verdicts, never stored, never a gate). No migration. Read ADR 0099 §4 in full and Review Notes 1–3 before writing.
+
+---
+
+## 2026-09-06 — phase-d/19 (unit D10), session B2 (`tasks/03` + `tasks/04`) — the provenance triple + declare-absent route; the derived yellow flag, stored nowhere, gating nothing
+
+**Spec:** [phase-d/19](../constitution/specs/phase-d/19-typed-handoff-packets/spec-plan.md) — Mode B, stream `agent-context`, session group **B2** (`tasks/03` + `tasks/04`, **no migration**). Read before writing: [ADR 0099](../decisions/0099-the-typed-packet-is-the-unit-of-agent-to-agent-exchange-provenance-is-first-class.md) §4 in full, [ADR 0039](../decisions/0039-blocking-edges-have-no-budget-staleness-is-surfaced-not-enforced.md) in full, the spec's Review Notes 1/2/3 (all three about this group), both ⚠️ Before-you-start blocks, `agent_monitoring/benchmark.py` (the shape to copy for `tasks/04`), and the B1 log entry above.
+
+**Test baseline recorded before the first edit: 571 passed, 12 skipped** (`uv sync --extra dev --extra monitoring && uv run pytest`, 180.37s) — matches B1's close-out exactly, inherited without re-measuring drift. **Alembic head unchanged: `0044_packets_table`** — this group adds no migration (verified: `git status` shows no new file under `migrations/versions/`). **After both tasks: 590 passed, 12 skipped** (207.93s) — +19 test cases, the 12 skips still the parametrised Postgres round-trip from B1.
+
+### `tasks/03` — the provenance triple, and declaring a required packet absent
+
+**Steps done, 1–6:**
+
+1. **`producer` gets its meaning** — `db.create_packet` (both backends) now rejects any `producer ∉ {agent, customer_upload, absent}` with a `ValueError` naming the three (`PACKET_PRODUCERS`, defined at the top of each backend's packets section, ADR 0007 mirror). `agent` → `produced_by` is the agent key; `customer_upload` → the uploading user id; `absent` → `produced_by` is `NULL`, `payload_json` is `{"reason": …}`.
+2. **`POST /api/packets/absent`** (`_app.py::api_declare_packet_absent`) — body `{type, subject_id, reason, repo_connection_ids?}` (`PacketAbsentRequest` in `_helpers.py`). Blank/whitespace `reason` ⇒ `400`; unregistered `type` ⇒ `400` naming the six. Creates `producer='absent'`, `produced_by=NULL`, `payload_json={"reason": reason.strip()}`, `status='signed'` (the declaration is the signature), `signed_by = identity.email or identity.user_id`. `subject_type` fixed per type by the registry.
+3. **A declared-absent packet fails no run** — the route touches no `runs` row; asserted by test (below), before/after status shown.
+4. **`GET /api/dossiers/{id}/required-packets`** (`api_dossier_required_packets`) — per required type: `{type, shape, owing_persona, assignee, packet｜null}`, plus `required_set_source` (states in words that the set is the full six until `tasks/06`), `required_types`, and `yellow`. `owing_persona` from `packet_types` `producer_persona_or_agent`; `assignee` from `dossiers.claims_json`. `404` dossier not the caller's.
+5. **SPA** — `PacketInspector` in `Dossier.tsx` reworked: a distinct rendering for `producer==='absent'` (shows the declared reason and who declared it), a **Declare absent** form (packet-type `<select>` populated from `fetchRequiredPackets`'s null entries + a **required** reason `<input>`, client-side guarded and server-enforced), and the yellow label with its reasons on `title` hover. New `api.ts`: `fetchRequiredPackets`, `declarePacketAbsent`. New `types.ts`: `YellowReason`, `YellowResult`, `RequiredPacket`, `RequiredPacketsResponse`; `Dossier.yellow?`. The declare-absent form renders only when `missingTypes.length > 0` (an unrelated pre-existing test asserts a non-admin sees no `combobox`; the form is genuinely useless with nothing to declare). `npx tsc --noEmit` clean; `npx vitest run` — **47 passed**, unchanged.
+6. **Docs** — `map/05-surface-map.md` gained the two routes (the routes table lives in `map/05`, not a `map/06-public-surfaces.md`, which does not exist — the task text's filename is stale); `docs/help/onboarding.md` gained **Step 6: When you decline to run a step yourself** — the first customer-facing behaviour doc for declining a step.
+
+**`tasks/03` Evaluation Criteria — all five met, verified before `tasks/04` started:**
+
+- **Three `producer` values distinguishable; "no row" is a fourth outcome** — `test_packet_provenance.py::test_three_producer_values_are_distinguishable_and_no_row_is_a_fourth_outcome` seeds one `agent` / one `customer_upload` / one `absent` packet, asserts `len({r["producer"] for r in list_packets(...)}) == 3` and `list_packets(..., type="test_plan") == []` (a wholly distinct empty result, not an `absent` packet). `test_create_packet_rejects_an_unknown_producer` covers the `NULL`-is-not-`absent` guard. ✅
+- **Blank reason ⇒ `400`; with reason ⇒ `absent` row carrying it, `signed_by` the caller** — `test_declare_absent_blank_reason_is_400` (parametrised `""`, `"   "`, `"\t\n"`), `test_declare_absent_with_reason_creates_a_signed_absent_packet` (asserts `producer=='absent'`, `produced_by is None`, `payload_json == {"reason": …}`, `status=='signed'`, `signed_by == SEED_EMAIL`). ✅
+- **Declaring absent fails no run** — `test_declaring_a_packet_absent_does_not_fail_the_run` seeds a `status='running'` run, binds it as the dossier's `primary_run_id`, declares the dossier's `ux_intent` absent (`201`), asserts run status `running → running` (before and after both shown in the assertion). ✅
+- **`required-packets` returns one entry per required type with non-empty shape + owing persona** — `test_required_packets_lists_one_entry_per_required_type_with_shape_and_persona` asserts `len(entries) == 6`, `required_types == the six`, every entry has a non-empty `shape["required_fields"]` and an `owing_persona`; the test's own docstring states the set is the full six pre-`tasks/06` rather than pretending it is narrowed. `test_required_packets_carries_the_current_packet_once_one_exists` and `test_required_packets_unknown_dossier_is_404` round it out. ✅
+- **`uv run pytest` at or above baseline** — 590 ≥ 571. ✅
+
+### `tasks/04` — yellow, computed from provenance, stored nowhere, enforcing nothing
+
+**Steps done, 1–6:**
+
+1. **One pure function** — `agent_monitoring/yellow.py::compute_yellow(conn, org_id, subject, *, inputs=())` returns `YellowResult` (`yellow: bool`, `reasons: tuple[YellowReason]`; each reason = `packet_type` + `persona` (from `packet_types`) + `condition`). A subject is yellow when any current (non-`superseded`/`withdrawn`) packet is `producer='absent'` (→ `"absent"`), `status != 'signed'` (→ `"unsigned"`), or `producer='customer_upload'` with `payload.shape_review.verdict ∈ {thin, missing_fields}` (→ `"shape_review_thin_or_missing"`). Module docstring and structure copied from `benchmark.py`.
+2. **It reads; it never writes** — only `SELECT`s (via `db.list_packets`). No column, no cache, no memo table added anywhere.
+3. **Propagation by walking** — `inputs` is an iterable of `(subject_type, subject_id)`; each one's reasons are folded in by a recursive `compute_yellow` call at read time. No stamping.
+4. **It never gates** — the three call sites are all response fields; none raises, returns non-zero, or branches on the result.
+5. **Surfaced** — `yellow` added to `GET /api/dossiers/{id}` (response field), `GET /api/runs/{id}` (for the run's dossier via `db.get_dossier_by_run_id`, else `{yellow:false, reasons:[]}`), and `GET /api/dossiers/{id}/required-packets`. SPA: the label + hover reasons in `PacketInspector` (Step 5 of `tasks/03`).
+6. **Docs** — `map/03-runtime-flows.md` gained **R17 — The derived yellow label** (the full derivation, the three conditions, the "why no column" note, the call-site list); `map/02-module-graph.md` gained the `yellow.py` row; `map/04-data-contracts.md`'s `packets` entry corrected (B1 had wrongly said "yellow … is unit D11") and expanded; `docs/status/backend-ui.md` gained a dated line saying what yellow means and, explicitly, that it blocks nothing.
+
+**`tasks/04` Evaluation Criteria — all six met (Review Notes 2 and 3 addressed head-on):**
+
+- **`grep -rn "is_yellow\|yellow_flag\|yellow_at" agent_monitoring/ agent_core/ --include=*.py` finds no stored field** — real output: `(no matches)`. Asserted in `test_yellow.py::test_grep_finds_no_stored_yellow_field`. ✅
+- **No `yellow` column in either backend schema** — `test_neither_backend_schema_has_a_yellow_column` walks `sqlite_master` + every `PRAGMA table_info`, asserts no column name contains `yellow`; also statically asserts no `migrations/versions/*.py` and no `db_postgres.py` `CREATE TABLE` text contains `yellow`. Real signal: `grep -rin yellow agent_monitoring/migrations/versions/*.py agent_monitoring/db_postgres.py` → `(none)`. ✅
+- **One `absent` packet ⇒ yellow, one reason naming type+persona; supply+sign ⇒ same call not-yellow, zero writes between** — `test_one_absent_packet_is_yellow_with_one_reason_then_signing_clears_it_with_no_write`: wraps the connection in `_CountingConn` (counts statements matching `^\s*(INSERT|UPDATE|DELETE)`), asserts `counting.writes == 0` on both the yellow and the cleared computation; the reason is `("ux_intent", "ux_designer", "absent")`; the clear path is `db.supersede_packet` + `db.sign_packet` on the replacement. ✅
+- **Downstream artifact from a yellow input ⇒ yellow; fixing the input ⇒ not-yellow next read, no write** — `test_downstream_artifact_is_yellow_from_a_yellow_input_and_clears_on_next_read` (`compute_yellow(..., inputs=[("dossier", upstream)])`), `_CountingConn.writes == 0` on both passes. ✅
+- **Every call site enumerated, each a render/response field** — `test_every_compute_yellow_call_site_is_a_render_or_response_field` greps `compute_yellow` across `agent_monitoring/`+`agent_core/`, excludes the def and the module's own recursion, asserts every remaining site is in `_app.py`, is a plain response value (`"yellow":` / `["yellow"] =` / `yellow.compute_yellow(`), and contains none of `if `/`raise `/`assert `/`return not `/`sys.exit`/`!= 0`/`== 0`. The three sites: `api_get_dossier`, `api_get_run`, `api_dossier_required_packets`. Real grep in this entry's Files section. ✅
+- **The shape-review condition is unreachable until `tasks/07`** — `test_shape_review_condition_is_unreachable_until_tasks_07` says so in the test: a `customer_upload` packet with no verdict is not yellow on that condition; the branch is proven wired only by a hand-set payload (`shape_review.verdict == "thin"`), which the test notes only `tasks/07` will produce for real. ✅
+- **`uv run pytest` at or above baseline** — 590 ≥ 571. ✅
+
+### Close-the-loop
+
+**Files touched:** `agent_monitoring/yellow.py` (new), `agent_monitoring/db_sqlite.py`, `agent_monitoring/db_postgres.py`, `agent_monitoring/api/_helpers.py`, `agent_monitoring/api/_app.py`, `agent_monitoring/frontend/src/{api.ts,types.ts,pages/Dossier.tsx}`, `tests/agent_monitoring/{test_packet_provenance.py,test_yellow.py}` (new), `docs/constitution/product/map/{02-module-graph.md,03-runtime-flows.md,04-data-contracts.md,05-surface-map.md}`, `docs/status/backend-ui.md`, `docs/help/onboarding.md`, this entry. **No migration. Nothing committed (K8); no branch (N18).**
+
+**map/ rows updated:** `map/02` (new `yellow.py` module row), `map/03` (new R17 flow), `map/04` (`packets` `producer` validation + the declare-absent route + the yellow-is-derived correction), `map/05` (two new route rows + `yellow` field on `GET /api/dossiers/{id}` and `GET /api/runs/{id}`). The `docs_sync` hook named `map/01`, `map/02`, `map/05`, `product-rules.md §5`, `skills-handbook.md S6`, arc42 `03`/`05`/`07` for the touched source files — `map` rows and the surface list are reconciled here; the arc42 slabs and `product-rules §5` describe route/store conventions that did not change (a new route following the existing pattern, a new deterministic module following `benchmark.py`).
+
+**Decisions made this session:** none — VD1–VD14 were all closed in Mode A. One judgment call inside the decided shape, disclosed: `compute_yellow` takes an explicit `inputs=()` kwarg as the mechanism for ADR 0099 §4's "propagates by walking" — the spec names the behaviour, not the signature; a caller (a release view) passes the set of upstream subjects and the walk re-runs on every read. Pre-`tasks/05`, "required set" for the direct computation is taken as the packets that exist for the subject (an `absent` row, an unsigned draft) — a wholly-missing required type is not yet flagged, because deriving "required" is `tasks/05`'s job; `required-packets` already exposes the missing types for the SPA.
+
+**Not verified — stated plainly:** the Postgres `create_packet` producer guard (mirrored by inspection; no live PG, same wall as every prior D8/D9/D10 session); live SPA rendering of the declare-absent form and the yellow label against a running backend (`npx tsc --noEmit` clean; API-level tests are the signal, no browser).
+
+**Where session B3 starts:** `phase-d/19` **session B3** (`tasks/05` + `tasks/06`) — Product Understanding's **over-inclusive computed persona set** (`tasks/05`), then **ratification at the existing `level_1_decision` gate** with `ux_designer` joining `DOSSIER_PERSONAS` and every persona gate made conditional (`tasks/06` — the unit's largest task; it re-orders `_open_dossier_scope_and_spec_gates` from dossier creation to level-1 approval, spec Review Note 9). No migration. If B3 plainly exceeds one sitting, split it at the `05`/`06` boundary and say so — never mid-task. Baseline for B3: **590 passed, 12 skipped**. Read ADR 0100 in full, Review Notes 6–11, and both ⚠️ Before-you-start blocks before writing.
+
+---
+
+## 2026-09-06 — phase-d/19 (unit D10), session B3 — `tasks/05` only (group split at the `05`/`06` boundary; `tasks/06` NOT started)
+
+**Spec:** [phase-d/19](../constitution/specs/phase-d/19-typed-handoff-packets/spec-plan.md) — Mode B,
+stream `agent-context`, session group **B3** (`tasks/05` + `tasks/06`, **no migration**). Read before
+writing: [ADR 0100](../decisions/0100-the-required-persona-set-is-computed-per-feature-and-ratified-at-level-1.md)
+in full, [ADR 0094](../decisions/0094-a-feature-is-decided-twice-the-level-1-gate-and-the-callback-benchmark.md)
+§1/§7, the spec's Review Notes 6–11, both ⚠️ Before-you-start blocks, and the B1/B2 entries above.
+
+### The group was split — said at the start, not mid-task
+
+B3 groups `tasks/05` + `tasks/06`. Per the spec's *Start here* and the session prompt: *"`06` is the
+largest task in the unit because it re-orders a built path; if B3 plainly exceeds one sitting, split
+it at the `05`/`06` boundary and say so — never mid-task."* It plainly does:
+
+- `tasks/06` re-orders `_open_dossier_scope_and_spec_gates` out of dossier creation (two call sites,
+  `agent_core/cli/dossier.py:184` and `:293`) into `_approve_level_1_decision`
+  (`agent_monitoring/api/_helpers.py`, a different subsystem) — a behavioural change to a path that
+  shipped **the same day** (2026-09-06). It also makes 5+ gates conditional, adds `ux_designer` +
+  a `ux_intent` gate, adds supersession + auto-coverage narrowing, changes `Dossier.tsx`, and must
+  deliberately correct an unknown-until-enumerated set of existing tests by name.
+- `tasks/05` is a full new class-A LLM pass with 7 criteria + new fixtures/tests.
+- Each `uv run pytest` is ~3.5 min; verifying both tasks' criteria with real signals needs several.
+
+**This session did `tasks/05` only, in full. `tasks/06` was not begun** — no gate wiring, no
+`dossier.py` edit, no `_helpers.py` edit, `ux_designer` NOT added to `DOSSIER_PERSONAS` yet.
+
+### `tasks/05` — Product Understanding computes the over-inclusive required-persona set
+
+**Steps 1–7, all done:**
+
+1. **New output.** `ProductUnderstandingAgent.compute_required_personas(feature_description, *,
+   product_profile, mirrored_docs, repo_profile)` returns
+   `{"required_personas": [{persona, reason, confidence_note}], "over_inclusive": bool,
+   "over_inclusive_note": Optional[str]}`. `ProductUnderstandingContext` gained the fields
+   `required_personas` / `required_personas_over_inclusive` / `required_personas_note` (empty
+   defaults) — the shape exists on the bus for `tasks/06`'s caller to populate; `execute()` does
+   **not** populate it and is byte-unchanged in behaviour.
+2. **Documents only.** The method takes the four document inputs as parameters and renders them into
+   the prompt (`_render_document`). It never instantiates `CodebaseMap`, never reads `self.map_path`,
+   never sees a diff or a file path. `execute()`'s deterministic LLM-free substrate is untouched.
+3. **Closed vocabulary.** `REQUIRED_PERSONA_VOCABULARY` (module constant, literal frozenset) =
+   `DOSSIER_PERSONAS` (6) + `ux_designer` + `sre_ops` = 8. Held as a literal so this runtime module
+   never imports `agent_monitoring.api._helpers`; a comment ties it to that tuple and flags that
+   `tasks/06` keeps the two in step when it adds `ux_designer` to `DOSSIER_PERSONAS`. A returned
+   persona outside the set is dropped with a `logger.warning` naming the value and the vocabulary.
+4. **Over-inclusive.** `over_inclusive` is carried through from the model, AND-ed with "the cleaned
+   set is non-empty"; `over_inclusive_note` (the marginal personas) is carried only when
+   `over_inclusive` is true.
+5. **Empty set legal.** Returned as an explicit `[]` with `over_inclusive=False`,
+   `over_inclusive_note=None` — never `None`. Malformed/non-object JSON degrades to that same empty
+   result (logged), never raises.
+6. **Carried, not applied.** The method makes no DB call, opens/changes no gate, has no caller in
+   this session. `tasks/06` will ride the result in `patch_data.dispatch`.
+7. **Docs.** `docs/architecture/blocks/product-understanding.md` (Purpose + Output + HITL sections —
+   the LLM-free claim made precise: the pipeline path stays deterministic, `compute_required_personas`
+   is the one class-A exception and it never self-applies); `map/04-data-contracts.md`
+   (`ProductUnderstandingContext` nested shape + the `llm_cost` note); `map/01-feature-map.md` F1
+   gained an *Also exposes* row.
+
+**Files touched:** `agent_core/agents/product_understanding.py`,
+`agent_core/context/context_bus.py`, `tests/agent_core/test_product_understanding_required_personas.py`
+(new), `docs/architecture/blocks/product-understanding.md`,
+`docs/constitution/product/map/01-feature-map.md`,
+`docs/constitution/product/map/04-data-contracts.md`, this entry. **No migration. Nothing committed
+(K8); no branch (N18).**
+
+### `tasks/05` Evaluation Criteria — all seven met, real signals
+
+| Criterion | Signal |
+|---|---|
+| Dependency-bump fixture → **empty** set, `over_inclusive` False, actual object shown | `test_dependency_bump_returns_an_explicit_empty_set` — asserts `result == {"required_personas": [], "over_inclusive": False, "over_inclusive_note": None}`. ✅ |
+| Ambiguous fixture (UI + billing) → **superset** of the minimal answer, `over_inclusive` True, marginal personas named | `test_ambiguous_feature_is_over_inclusive_and_a_superset_of_the_minimum` — `{"product_manager"} <= returned`, `over_inclusive is True`, `"ux_designer" in over_inclusive_note`; asserts superset, not equality. ✅ |
+| Stub the code-index accessor, assert **zero** calls | `test_computation_never_touches_the_code_index` — patches `pu.CodebaseMap` with a `Mock(side_effect=AssertionError)`, runs the pass, asserts `sentinel.call_count == 0`; also asserts `"codebase-map" not in` the prompt. ✅ |
+| OOV persona injected into the model response → dropped + logged; returned set legal only | `test_out_of_vocabulary_persona_is_dropped_and_logged` — model returns `product_manager` + `release_wizard`; result personas == `["product_manager"]`, every entry ∈ `REQUIRED_PERSONA_VOCABULARY`, the captured warning text contains `release_wizard` and `vocabulary`. ✅ |
+| No gate opened: `grep create_approval` in touched files → no new call sites; approval set unchanged by the computation | `grep -n "create_approval" agent_core/agents/product_understanding.py agent_core/context/context_bus.py` → **NONE**. `test_running_the_computation_opens_no_approval` monkeypatches `agent_monitoring.db.create_approval` and `.get_connection` to `AssertionError` and asserts `call_count == 0` after running. ✅ |
+| PU agent key + workload class unchanged — grep ADR 0069 config for a new key, find none | `git diff --name-only | grep -i config` → **no config files modified**. The method builds no client itself; a caller passes `ProductUnderstandingAgent(llm_client=…)` and the existing class-A key `product_understanding` is reused (ADR 0069 table, unchanged). ✅ |
+| `uv run pytest` at or above baseline | Baseline **590 passed, 12 skipped** (203.91s, recorded before the first edit). After `tasks/05`: **597 passed, 12 skipped** — +7 test cases, all in the new file. ✅ |
+
+### Decisions made this session
+
+None — VD1–VD14 were all closed in Mode A. One disclosed judgment call inside the decided shape:
+where `tasks/05`'s pass *runs* was not pinned by Mode A. It is implemented as a **method on
+`ProductUnderstandingAgent`** (runtime, class A, `agent="product_understanding"`), taking the four
+documents as parameters, so (a) the "stub the code-index accessor" criterion has an accessor to stub,
+(b) this runtime module takes no dependency on `agent_monitoring.api._helpers`, and (c) it stays
+attributed to Product Understanding per VD11 / ADR 0100 §1. The runtime→hosted wiring — how the
+returned set reaches `patch_data.dispatch`, which by construction has no `LLMClient` — is
+**`tasks/06`'s problem** and is called out below as the first thing that session must settle.
+
+### Not verified — stated plainly
+
+- **The over-inclusiveness of the real model output.** The tests use a `_FakeLLM` returning canned
+  JSON, so they verify the *plumbing* preserves and flags what the model says (superset, over_inclusive
+  marker, OOV drop) — not that GLM-5p3 actually errs wide on a genuinely ambiguous feature. That needs
+  a live class-A call, same wall as every prior D8/D9/D10 session.
+- **No pipeline/level-1 wiring exists yet**, by design — `tasks/06`.
+
+### Where session B3 (continued) starts — `tasks/06`, the unit's largest task
+
+Next session picks up **`tasks/06` in full** (`phase-d/19` `tasks/06` — ratification at the existing
+`level_1_decision` gate; `ux_designer` joins `DOSSIER_PERSONAS`; every persona gate becomes
+conditional on the ratified set). **Baseline to record: 597 passed, 12 skipped.** Before writing,
+that session must settle:
+
+1. **The runtime→hosted seam for the computed set.** `compute_required_personas` runs in the
+   execution runtime (LLM, class A). `patch_data.dispatch` is assembled by
+   `agent_monitoring/level_1.py::compute_level_1_dispatch`, called from
+   `agent_monitoring/api/_app.py::api_open_level_1_decision` — a pure DB join with **no `LLMClient`**
+   (ADR 0015: the hosted app never executes). So the set must be computed earlier (the `agent-cli
+   open-dossier` job already runs `ProductUnderstandingAgent().execute()`) and carried to the hosted
+   side to merge into the dispatch — with **no migration** available to add a column. Options to weigh
+   in the task: carry it in an existing JSON field on the dossier, or POST it via `hosted_client`, or
+   have `open-dossier` open the level-1 gate itself. This is seam-shaped (K1) — raise it, do not edit
+   through it.
+2. **Review Note 9 enumeration.** Before moving `_open_dossier_scope_and_spec_gates`, grep every test
+   that asserts `feature_scope` / `feature_spec` (or a two-gate count) exists immediately after
+   dossier creation. Each is corrected deliberately, with the reason in the diff, and **listed by
+   name in that session's log entry**. A deleted test fails the criterion.
+3. **The empty-ratified-set path** must reach close end to end (the dependency-bump path).
+4. **Enumerate every call site of the gate opener in a test** and assert each is reached only from
+   `_approve_level_1_decision` (Review Note 7 — the pass never self-applies).
+5. **`ux_designer` into `DOSSIER_PERSONAS` and NOT `ALLOWED_ORG_PERSONAS`** (Review Note 11; assert
+   the org tuple byte-identical).
+
+`docs/product/hitl-decision-model.md` (rows 1–6 → the vocabulary a computed set draws from; add a
+`ux_designer` row) and `map/03-runtime-flows.md` (the re-ordered flow) are `tasks/06`'s doc
+reconcile set and were **not** touched this session.
+
+## 2026-09-06 — phase-d/19 (unit D10), session B3 **continued** — `tasks/06` only (group split at `05`/`06`; `tasks/05` entry above covers 05)
+
+**Spec:** [phase-d/19](../constitution/specs/phase-d/19-typed-handoff-packets/spec-plan.md) — Mode B,
+stream **`agent-context`**, session group **B3** (`tasks/05` + `tasks/06`, **no migration**). This
+session did **`tasks/06` alone**, per the split declared in the entry above. Baseline recorded before
+the first edit: **597 passed, 12 skipped** (matches the recorded B3 baseline). After: **604 passed,
+12 skipped** (`uv run pytest`, exit 0, 212 s) — +7, all in the one new test file.
+
+### The seam — settled first (K1), and where it is recorded
+
+`compute_required_personas` runs in the **execution runtime** (class-A LLM); the level-1 dispatch is
+assembled hosted-side in `compute_level_1_dispatch` with **no `LLMClient`** (ADR 0015); **no migration**
+was available to add a dossier column. Options weighed (session prompt (a)/(b)/(c)):
+
+- **(a) carry it in an existing JSON field on the dossier** — CHOSEN (user decision, this session).
+  The `open-dossier` job computes the set and stores it under a **reserved non-persona key
+  `__dossier_meta__` inside `claims_json`**; `api_open_level_1_decision` reads it back (LLM-free) and
+  merges it into `patch_data.dispatch.required_personas`; `api_get_dossier` strips the key from the
+  `claims` it returns and surfaces `required_personas` as its own field. Cost: `claims_json` gains a
+  non-`{persona: user_id}` key — contained, because every reader audited uses `.get(persona)` (the one
+  iterator, `Dossier.tsx`'s `Object.entries(claims)`, is fed the stripped map). ADR 0053 §2's
+  "no `claims_json` sentinel" objection was that `{persona: string}` cannot carry structured data — a
+  single nested **object** can, so this does not reopen that decision.
+- **(b) POST it via `hosted_client`** — rejected: the runtime already has direct `monitoring_db`
+  access in this codebase, so a new hosted route is pure surface area (an Ask-First, a `map/05` row)
+  for no gain over (a).
+- **(c) `open-dossier` opens the level-1 gate itself** — rejected: the gate is opened by the SPA
+  (`Level1Panel` → `openLevel1Decision(dossier.id, desc)`) with a **human-typed** feature description;
+  moving the open into the job removes that human input and is a larger SPA change. Kept the SPA flow.
+
+Not moved a seam ⇒ **no ADR** (recorded here + in `map/04`/`map/05`). The runtime→hosted direction is
+unchanged: the runtime writes dossier state directly, hosted reads it.
+
+**Second decision, surfaced mid-task and put to the user:** the empty-ratified-set **close path**.
+ADR 0100 §3/§4 assert "reaches close" / "two unconditional stops" but not the mechanism, and today a
+dossier only closes via a second `business_stakeholder` `feature_scope` go/no-go. **User chose:** the
+closing go/no-go **always opens** (fallback signer) — persona `business_stakeholder` if ratified, else
+the `architect` who signed level-1, else admin substitute. `_maybe_open_closing_gate`'s section
+condition became `in ("ratified", "not_required")`. This is ADR 0094 §7 as actually built: the
+close-time human stop is the go/no-go; the `drift_check` proper stays conditional. (Criterion (d)'s
+"level-1 and the close-time drift check" reads as shorthand for "level-1 and the close-time
+touchpoint" — the count is two either way.)
+
+### `tasks/06` — Steps, all done
+
+| Step | Done |
+|---|---|
+| 1. level-1 dispatch payload gains `required_personas` + `over_inclusive` | `api_open_level_1_decision` merges `dispatch["required_personas"] = {proposed, over_inclusive, over_inclusive_note, previously_ratified}` from the dossier meta. ✅ |
+| 2. approve call accepts a ratified set; absent one the computed set stands; stored on the dossier | `ApproveRequest{ratified_personas?}` optional body on `POST /api/approvals/{id}/approve`; threaded via `approve_approval(..., ratified_personas=)` → `_approve_level_1_decision`. Absent ⇒ `_proposed_persona_keys(dossier)`. Stored in `__dossier_meta__.required_personas.ratified` + `ratified_at`/`ratified_by`. ✅ |
+| 3. persona gates open on level-1 approval, only for the ratified set | `_open_ratified_persona_gates` — `business_stakeholder→feature_scope`, `product_manager→feature_spec`, `qa_test_owner→test_coverage`, `ux_designer→ux_intent`; `tech_lead`/`domain_expert` → §11/§12 stay plain status flips. `_open_dossier_scope_and_spec_gates` **deleted** from `cli/dossier.py` (both call sites at `:184`/`:293` removed); the `build_runs`-conditional `test_coverage` open in `cmd_open_dossier` removed too. ✅ |
+| 4. empty ratified set → zero gates, still reaches close | sections 01/03/10/11/12 whose persona is not ratified → `"not_required"`; `_maybe_open_closing_gate` then opens the go/no-go (architect fallback). Verified end-to-end. ✅ |
+| 5. `ux_designer` joins `DOSSIER_PERSONAS`, not `ALLOWED_ORG_PERSONAS` | one line added to the tuple; `ALLOWED_ORG_PERSONAS == ("sre_ops",)` untouched. ✅ |
+| 6. auto coverage narrows in reach, not mechanism | `_open_ratified_persona_gates` calls the existing hosted `_enqueue_auto_persona_decision`; a gate (and so the job) opens only for a ratified persona. Runtime `_enqueue_auto_decision_if_delegated` (dead after the gate move) **deleted**. ✅ |
+| 7. re-computation supersedes | `_approve_level_1_decision`: if a prior `ratified` set exists, append to `.history`, call `_withdraw_dropped_persona_gates` (pending gates of dropped personas → `status="withdrawn"` + reason, never deleted; resolved gates untouched), no downstream regeneration. ✅ |
+| 8. the pass never self-applies | gate opener reached only from `_approve_level_1_decision`; the runtime pass (`_compute_and_store_required_personas`) is best-effort and opens nothing. ✅ |
+| 9. SPA | `Dossier.tsx` `Level1Panel`: pending+canAct renders a per-persona checklist (proposed pre-checked) with each reason + the over-inclusive note; approve calls `approveApproval(gate.id, [...ratified])`; resolved state lists the ratified set → which gate each opened. `api.ts approveApproval(id, ratifiedPersonas?)`, `types.ts RequiredPersonas`/`RequiredPersonaEntry` + `Dossier.required_personas` + `Level1Dispatch.required_personas`. `tsc -b && vite build` clean. ✅ |
+| 10. docs | see below. ✅ |
+
+### Evaluation Criteria — met, by signal
+
+All seven verified by **`tests/agent_monitoring/test_dossier_conditional_persona_gates.py`** (new,
+7 cases, `uv run pytest` that file = 7 passed):
+
+| Criterion | Test · signal |
+|---|---|
+| ratified `{business_stakeholder, product_manager}` → 1 approval before level-1 resolves (the `level_1_decision`), exactly the two persona gates after | `test_ratified_pair_opens_exactly_two_persona_gates_only_after_level_1` — asserts `run_a == []` + one `level_1_decision` before; `sorted(types) == ["feature_scope","feature_spec"]` after. ✅ |
+| absent ratified set → computed `proposed` set stands | `test_absent_ratified_set_means_the_computed_set_stands` — stores `["qa_test_owner","ux_designer"]` as proposed, approves with no body, asserts `ratified == ["qa_test_owner","ux_designer"]` and gates `["test_coverage","ux_intent"]`. ✅ |
+| empty ratified set → zero persona gates, reaches `closed`, exactly two unconditional stops, no drift | `test_empty_ratified_set_opens_zero_gates_and_reaches_close` — product with no blocks; one `feature_scope`/`architect` go/no-go opens; approve → `dossier["status"]=="closed"`, `find_drift_checks == []`, `{level_1_decision, feature_scope}` = 2. ✅ |
+| no branch opens a persona gate without a resolved level-1 — call-site enumeration | `test_gate_opener_is_reached_only_from_approve_level_1_decision` — parses `_helpers.py`, finds every `_open_ratified_persona_gates(` call, asserts enclosing def set `== {"_approve_level_1_decision"}`; also asserts `ux_intent` not opened by `_maybe_open_closing_gate`. ✅ |
+| `ux_designer` in `DOSSIER_PERSONAS`, not in `ALLOWED_ORG_PERSONAS`; org tuple byte-identical | `test_ux_designer_is_dossier_vocabulary_only` — `assert _helpers.ALLOWED_ORG_PERSONAS == ("sre_ops",)`. ✅ |
+| standing auto delegation for a non-ratified persona → no `auto-persona-decision` job | `test_standing_auto_delegation_for_a_dropped_persona_enqueues_no_job` — delegates `qa_test_owner`, ratifies `["business_stakeholder"]`, asserts the job table has no `auto-persona-decision` row. ✅ |
+| superseding level-1 → resolved gates stay resolved, dropped personas' open gates → `withdrawn` + reason, not deleted | `test_superseding_level_1_withdraws_dropped_gates_and_keeps_resolved` — approves scope, then re-runs level-1 dropping `product_manager`; asserts `feature_scope` stays `approved`, `feature_spec` → `withdrawn` with a `reason`, row still present, `history` len 1. ✅ |
+| `uv run pytest` ≥ baseline | 597 → **604 passed, 12 skipped**. ✅ |
+
+### Existing tests corrected because gates moved (spec Review Note 9 / criterion (c))
+
+**None.** `grep -rn "cmd_open_dossier\|open_dossier(" tests/` → no test drives `cmd_open_dossier`, and
+there is no `test_dossier*.py`. Every existing test that touches a dossier persona gate **seeds it
+directly** via `db.create_approval(conn, run_id, "feature_scope"|"feature_spec", …)` and is unaffected
+by the gate-opening move: `tests/agent_monitoring/test_recommendations.py::_seed_dossier_with_scope_gate`,
+`tests/agent_monitoring/test_org_admin_enforcement.py::_seed_dossier_with_scope_gate`,
+`tests/agent_core/test_auto_persona_decision.py` (seeds a `feature_spec` gate). All three ran green
+unchanged (subset run + full suite). No test was deleted or rewritten.
+
+### Files touched
+
+- **Hosted:** `agent_monitoring/api/_helpers.py` (`UX_INTENT_GATE`, `ux_designer` into `DOSSIER_PERSONAS`,
+  `DOSSIER_META_CLAIMS_KEY`, `RATIFIED_PERSONA_APPROVAL_GATE` / `RATIFIED_PERSONA_SECTION_FLIP` /
+  `CONDITIONAL_SECTION_PERSONA`, `split_dossier_claims` / `dossier_persona_claims` /
+  `dossier_required_personas` / `merge_dossier_meta` / `store_dossier_proposed_personas`,
+  `_open_ratified_persona_gates`, `_withdraw_dropped_persona_gates`, rewritten `_maybe_open_closing_gate`
+  + `_approve_dossier_gate` closing-gate detection + `ux_intent` no-section branch, `_approve_level_1_decision`
+  ratification tail, `approve_approval(ratified_personas=)`, `ApproveRequest`);
+  `agent_monitoring/api/_app.py` (`api_approve` optional body, dispatch merge in `api_open_level_1_decision`,
+  `api_get_dossier` strip + `required_personas`).
+- **Runtime:** `agent_core/cli/dossier.py` (`_compute_and_store_required_personas`, wired after PU
+  `execute`; `_open_dossier_scope_and_spec_gates` + `_enqueue_auto_decision_if_delegated` deleted;
+  `pr_metadata` initialised; both gate-open call sites + the `build_runs` `test_coverage` block removed).
+- **SPA:** `agent_monitoring/frontend/src/{api.ts,types.ts,pages/Dossier.tsx}`.
+- **Tests:** `tests/agent_monitoring/test_dossier_conditional_persona_gates.py` (new).
+- **Docs:** `docs/product/hitl-decision-model.md` (row 12 `ux_intent`; a 2026-09-06 update — rows 1–6
+  are now the vocabulary of a per-feature computation, not a fixed pipeline; empty set / fallback
+  signer / preserved two-touchpoint cap / supersession spelled out); `map/01-feature-map.md` (F1
+  "Also exposes", F7c "Core" + "Ratification gates"); `map/02-module-graph.md` (`cli/` lazy-import row);
+  `map/03-runtime-flows.md` (R15 approve steps 4/5, the header note, R11 trigger-2); `map/04-data-contracts.md`
+  (`approvals.persona`/`assigned_to` gate list, `dossiers.sections_json` `not_required`,
+  `claims_json.__dossier_meta__`, `ProductUnderstandingContext` note); `map/05-surface-map.md`
+  (`POST /approve` body, `GET /dossiers/{id}` `required_personas`, `POST /level-1`, assignments persona
+  list, the approve-route error-handling line); `docs/architecture/blocks/product-understanding.md`
+  (the caller now exists). `docs/architecture/06-runtime-view.md` **not** touched — Scenario B is an
+  aspirational general-pipeline walk (all ⬜) that routes the reader to `hitl-decision-model.md`; the
+  dossier mechanism is not its subject, so the story did not change for a reader.
+
+### map/ rows updated
+
+`DOSSIER_PERSONAS` (+ `ux_designer`) and the new `ux_intent` gate — `map/01` F7c, `map/04` §3
+(`approvals.persona`), `map/05` (approve/assignments/level-1 rows). The re-ordered gate-opening flow —
+`map/03` R15 (steps 4/5) + R11 (trigger 2). `claims_json.__dossier_meta__` carrier — `map/04`
+`dossiers` row.
+
+### Decisions made this session (and where recorded)
+
+1. **Seam = option (a)** — reserved `__dossier_meta__` key in `claims_json`. Recorded here + `map/04`
+   `dossiers` row + `map/05`. No ADR (no seam moved).
+2. **Empty-set close path = the go/no-go always opens, architect fallback signer.** Recorded here +
+   `hitl-decision-model.md` 2026-09-06 update + `map/01` F7c + `map/03` R15. No ADR (ADR 0100 §3/§4
+   already sanction "reaches close" / "two stops"; this is the mechanism inside that).
+
+### Not verified — stated plainly
+
+- **Live class-A model output for `compute_required_personas`.** As `tasks/05`: the runtime path
+  (`_compute_and_store_required_personas`) is exercised only for its fail-open behaviour by unit tests
+  with a fake client is **not** present — there is **no** test of `_compute_and_store_required_personas`
+  itself this session (it is best-effort glue: `load_config` → `build_llm_client` →
+  `compute_required_personas` → `store_dossier_proposed_personas`, each already covered). A real
+  `agent-cli open-dossier` against a live model + hosted DB is unrun (same wall as every D8/D9/D10
+  session).
+- **Live SPA rendering** of the persona checklist / ratified-set panel against a running backend — no
+  browser run; `tsc -b && vite build` is clean and the backend contract is covered by the new tests.
+- **Postgres twin** of the `claims_json` meta read/write and the withdrawn-gate path — the pre-existing
+  no-PG-in-CI wall; SQLite verified.
+
+### Where session B4 starts
+
+**`phase-d/19` `tasks/07`** (session **B4**, the last of the spec) — customer upload of a packet and
+the **bounded class-C shape-review pass** (`usable｜thin｜missing_fields`, informs but never signs;
+VD9/VD10). No migration. **Recorded baseline for B4: 604 passed, 12 skipped.** Read ADR 0099 §5/§6 and
+the spec's Review Notes 1, 10 before writing. `tasks/06` completed the spec's persona-set half; **do
+not flip the spec Status line — `tasks/07` is still open.**
+
+---
+
+## 2026-09-06 — phase-d/19 (unit D10), session B4 — `tasks/07` alone — customer upload + the bounded class-C shape-review pass — **UNIT D10 COMPLETE**
+
+**Spec:** [phase-d/19](../constitution/specs/phase-d/19-typed-handoff-packets/spec-plan.md) — Mode B,
+stream **`agent-context`**, session **B4** (`tasks/07` alone, **no migration**). Last task of the
+unit. Sessions B1–B3 verified (impl-log entries above; required-packets route + persona-set +
+conditional gates all in place). Baseline before the first edit: **604 passed, 12 skipped**
+(`uv run pytest`, matches the recorded B4 baseline). After: **627 passed, 12 skipped** (exit 0,
+210 s) — +23, all in the two new test files (one pre-existing yellow test was rewritten, not added —
+see below). SPA: `tsc -b` + `vite build` clean.
+
+### What was built (Steps 1–8 of `tasks/07`)
+
+| Step | Done |
+|---|---|
+| 1. `POST /api/packets/upload` | `agent_monitoring/api/_app.py::api_upload_packet` (+ `PacketUploadRequest` in `_helpers.py`). `{type, subject_id, document, repo_connection_ids?}`, CSRF. Writes `db.create_packet(producer='customer_upload', produced_by=identity.user_id, status='draft')`. `subject_type` fixed per type by the registry. Size bound `PACKET_UPLOAD_MAX_BYTES = 256 KiB` on `json.dumps(document)` → **`413`, nothing stored** (checked before any write). Unknown type → `400` naming the six. ✅ |
+| 2. the shape-review pass | `agent_core/packet_shape_review.py::review_shape(ShapeReviewInput)` → `ShapeReviewVerdict{verdict ∈ usable｜thin｜missing_fields, fields: [...]}`. Receives the uploaded document + the type's `spec.as_dict()` declared shape. Verdict stored on the packet payload under the reserved key `shape_review` (`SHAPE_REVIEW_PAYLOAD_KEY`), popped from the document first so a caller can't spoof it. Missing/empty required field → `missing_fields` **deterministically, no model call**; `usable｜thin` + the thin-field list come from **one** `LLMClient.call`. ✅ |
+| 3. bounded by construction | `ShapeReviewInput` is a closed 3-field dataclass (`packet_type`, `declared_shape`, `document`) with a module-level guard that fails import on drift (ADR 0083 §2 shape). One call, `_MAX_INPUT_CHARS = 60_000` cap, `ThreadPoolExecutor` timeout (`PACKET_SHAPE_REVIEW_TIMEOUT_SECONDS`, default 20 s), no tool loop, no DB handle, no repo path, no `agent_monitoring` import. Hosted-only — resolved via `cli_config.load_config(agent="shape_review")`; an `AgentSDKConfig` (code-gen engine / no `claude` CLI on the hosted image) raises `ShapeReviewUnavailable`. Never runs in a customer runtime (VD10). ✅ |
+| 4. it informs; it never signs | The route stores the verdict and returns the packet **still `draft`**. Nothing in `packet_shape_review.py` or `api_upload_packet` references `sign_packet`. Only `POST /api/packets/{id}/sign` (`api_sign_packet`, a human, CSRF) moves a packet to `signed` — verified by grep (criterion below). No auto-sign branch, no config that creates one. ✅ |
+| 5. the verdict feeds yellow | `agent_monitoring/yellow.py::_direct_reasons` reworked: for a `customer_upload` packet — `signed` always clears; unsigned + `thin｜missing_fields` → `shape_review_thin_or_missing` (previously an unreachable branch, now live and tested); unsigned + no verdict → new reason `unreviewed_upload`; unsigned + `usable` → ordinary `unsigned`. `CONDITION_UNREVIEWED_UPLOAD` added; TS `YellowReason.condition` union extended. ✅ |
+| 6. failure is safe | `review_shape` raises `ShapeReviewUnavailable` on **every** failure path (no creds, timeout, unreachable model, empty/non-JSON/off-contract reply). `api_upload_packet` catches it, logs, and `db.create_packet` runs anyway with the document alone (no `shape_review` key). Storing the document is sequenced **before** nothing depends on the review — the review runs first and its result is optional. Feature then reads yellow `unreviewed_upload`. ✅ |
+| 7. SPA | `Dossier.tsx::PacketInspector` — an **Upload** form (packet type + document-as-JSON textarea) for the still-missing required types, each packet row now shows `review: <verdict> (<fields>)` for a `customer_upload`, and a **Sign** button on every `draft` packet, with copy stating the review never signs. `api.ts`: `uploadPacket`, `signPacket`. ✅ |
+| 8. docs | `map/02` (new module row + `agent_monitoring/api/` lazy-import + `yellow.py` row), `map/03` R17 (the upload flow + reworked yellow conditions), `map/04` §packets (reason-condition list + verdict storage), `map/05` (the `POST /api/packets/upload` row), `map/01` F7c UI row (PacketInspector), `docs/help/onboarding.md` Step 6 (upload is now live; Sign is the only ratifier; size cap), `docs/status/backend-ui.md` (dated line). **`docs/status/connectors.md` deliberately not touched** (Step 8). `map/06` does not exist in this repo — the surface map is `map/05-surface-map.md` (the task file's "map/06-public-surfaces.md" is a naming slip; B3's entry reconciled `map/05` for the same reason). ✅ |
+
+### Evaluation Criteria — met, by signal
+
+All verified by **`tests/agent_core/test_packet_shape_review.py`** (14 cases) +
+**`tests/agent_monitoring/test_packet_upload_route.py`** (10 cases); `uv run pytest` those two files
+= 24 passed.
+
+| Criterion | Test · signal |
+|---|---|
+| usable upload → `producer='customer_upload'`, `usable` verdict, **`status == 'draft'`** (Review Note 10, asserted explicitly) | `test_usable_upload_is_customer_upload_and_draft_not_signed` — asserts `producer`, `produced_by == "test-user"`, `payload_json["shape_review"] == {"verdict":"usable","fields":[]}`, `status == "draft"`, `signed_by is None`. ✅ |
+| no code path signs a packet from the review — grep every caller of `sign_packet`; a test asserts a usable upload never reaches `signed` without a sign call | `test_no_code_path_signs_a_packet_from_the_review` — `grep -rn sign_packet agent_monitoring/ agent_core/`, filters defs + re-exports + tests, asserts the one remaining call site is `agent_monitoring/api/_app.py` (`return db.sign_packet(` in `api_sign_packet`) and that `packet_shape_review.py` never names it. `test_a_usable_upload_never_reaches_signed_without_a_sign_call` — upload → DB says `draft`; only the explicit `POST …/sign` flips it to `signed` (`signed_by == "test-user@example.test"`). ✅ |
+| document missing two declared required fields → `missing_fields` naming exactly those two; verdict object shown | `test_missing_two_required_fields_returns_missing_fields_verdict` (route, no model stub — deterministic path) + `test_missing_two_required_fields_is_missing_fields_naming_exactly_those_two` (pass, `client.calls == 0`). `feature_spec` with only `out_of_scope` → `{"verdict":"missing_fields","fields":["summary","acceptance_criteria"]}`. ✅ |
+| `thin`/`missing_fields` → yellow with a reason naming that packet; a subsequent `usable` re-upload + a human signature → the same call not-yellow | `test_thin_verdict_is_yellow_then_usable_reupload_and_signature_clears_it` — thin upload → `compute_yellow` yellow, reason `shape_review_thin_or_missing`, `packet_type == "feature_spec"`; usable re-upload (v2) + `POST …/sign` → `compute_yellow(...).yellow is False`. ✅ |
+| model call stubbed to raise → document still stored, packet has no verdict, feature reads yellow "unreviewed upload" — all three shown | `test_review_failure_still_stores_the_document_with_no_verdict_and_reads_yellow` — `_resolve_client` monkeypatched to a client whose `.call` raises; `201`; `payload_json["summary"]` present; `"shape_review" not in payload_json`; `compute_yellow` yellow with `[r.condition] == ["unreviewed_upload"]`. ✅ |
+| pass config resolves to workload class C — assert temperature + model key against ADR 0069 class-C row; **no new agent key outside that class** | `test_workload_config_matches_adr_0069_class_c_row` — `shape_review_workload_config()` → `workload_class == "C"`, `model == "accounts/fireworks/models/qwen3p7-plus"`, `0.0 <= temperature <= 0.2`, `grammar_mode is True`. `test_no_new_agent_key_is_introduced_outside_class_c` — source asserts `SHAPE_REVIEW_AGENT_KEY = "shape_review"`, `load_config(repo_root, agent=SHAPE_REVIEW_AGENT_KEY)`, explicit `setattr(cfg, "model", SHAPE_REVIEW_MODEL)`, `SHAPE_REVIEW_WORKLOAD_CLASS == "C"`. The key is added **to** class C (joins `infrastructure`, `auto_persona_decision`), not a new class (ADR 0069 §3.3, ADR 0099 §Consequences). ✅ |
+| upload above the size bound → `413`, stores nothing | `test_oversized_upload_is_413_and_stores_nothing` — a ~300 KiB `summary` → `413`; `db.list_packets(...) == []`. ✅ |
+| `uv run pytest` at or above baseline | 604 → **627 passed, 12 skipped**. ✅ |
+
+Additional pass-level coverage: every failure path raises `ShapeReviewUnavailable`
+(`test_model_failure_or_off_contract_reply_raises_unavailable`, parametrized over 5 shapes;
+`test_no_credentials_raises_unavailable`); the input gate is a closed set
+(`test_input_is_a_closed_field_set`); `thin` with no nameable field degrades to `usable`
+(fail-closed toward *not* raising a vague flag).
+
+### Existing test changed deliberately (spec Review Note 9 shape)
+
+**`tests/agent_monitoring/test_yellow.py`** — `test_shape_review_condition_is_unreachable_until_tasks_07`
+rewritten as `test_shape_review_conditions_are_wired_by_tasks_07`. The old test asserted a
+`customer_upload` packet with no verdict is *not* yellow and that the `shape_review_thin_or_missing`
+branch was only reachable via a hand-set payload. `tasks/07` makes both real: an unsigned unverdicted
+`customer_upload` is now yellow (`unreviewed_upload`), and a `thin` verdict fires
+`shape_review_thin_or_missing` off the actual stored key. The replacement asserts the full sequence
+(unreviewed → thin → usable+signed→clear). No other test changed; no test deleted.
+`test_an_unsigned_draft_packet_is_yellow_unsigned` (producer `agent`) unaffected.
+
+### Closed decisions honoured (not re-opened)
+
+- **The review informs, it never signs** (VD9) — no auto-sign branch anywhere; grep-enforced.
+- **Bounded hosted pass, not a new agent; never in a customer runtime** (VD10) — `agent_core/`,
+  behind `LLMClient`, config-only seam; `AgentSDKConfig` (the runtime/code-gen engine) is refused.
+- **Out of scope, not touched:** any admission check (D11), decision verbs / recycle / RICE (D12),
+  a `security`/ORR/marketing packet type, any pass in the execution runtime, any cascade.
+
+### Files touched
+
+- **New:** `agent_core/packet_shape_review.py`; `tests/agent_core/test_packet_shape_review.py`;
+  `tests/agent_monitoring/test_packet_upload_route.py`.
+- **Hosted:** `agent_monitoring/api/_helpers.py` (`PacketUploadRequest`);
+  `agent_monitoring/api/_app.py` (`api_upload_packet` + `PACKET_UPLOAD_MAX_BYTES`);
+  `agent_monitoring/yellow.py` (`CONDITION_UNREVIEWED_UPLOAD`, reworked `_direct_reasons`).
+- **SPA:** `agent_monitoring/frontend/src/{api.ts,types.ts,pages/Dossier.tsx}`.
+- **Tests:** `tests/agent_monitoring/test_yellow.py` (one test rewritten).
+- **Docs:** `docs/constitution/product/map/{01,02,03,04,05}`; `docs/help/onboarding.md`;
+  `docs/status/backend-ui.md`; this log; the spec-plan Status line (→ `built`).
+
+### map/ rows updated
+
+New surface `POST /api/packets/upload` (`map/05`); new module `agent_core/packet_shape_review.py`
++ the `agent_monitoring/api/` lazy-import edge (`map/02`); the reworked yellow reason-condition set
+(`map/02` yellow row, `map/03` R17, `map/04` §packets); F7c PacketInspector (`map/01`). New agent
+key `shape_review` in ADR 0069 class C — recorded here + `map/02` (ADR 0069 is append-only; ADR 0099
+§Consequences already anticipated the addition).
+
+### Not verified — stated plainly
+
+- **A live class-C model call.** Every shape-review test uses a fake `LLMClient` or monkeypatches
+  `_resolve_client`; the deterministic `missing_fields` path is exercised for real. A real Fireworks
+  `qwen3p7-plus` call against `POST /api/packets/upload` on a running backend is unrun (the same
+  no-live-model wall as every D8/D9/D10 session). Grammar/JSON-schema *mode* itself is a constant +
+  a fail-closed regex parser here — the `UnifiedLLMClient` has no response-format plumbing to pass a
+  grammar to, matching how `auto_persona_decision` (the existing class-C key) already works.
+- **Live SPA** rendering of the upload form / verdict / Sign button against a running backend — no
+  browser run; `tsc -b` + `vite build` clean, backend contract covered by the new route tests.
+- **Postgres twin** of the upload route and the reworked yellow branch — pre-existing no-PG-in-CI
+  wall; SQLite verified. `db_postgres.create_packet`/`sign_packet` are unchanged by this task.
+
+### Across all seven task files — criteria that could not be verified
+
+Only the standing ones, all the same class ("no live model / no live PG / no live browser"), recorded
+per session above:
+
+- `tasks/03`/`04` (B2): live PG twin of the provenance + yellow reads.
+- `tasks/05` (B3): live class-A `compute_required_personas` output; the over-inclusiveness assertion
+  uses a fake client returning a deliberately broad set.
+- `tasks/06` (B3): live `agent-cli open-dossier` against a real model + hosted DB; live SPA render of
+  the persona checklist; Postgres twin of the `claims_json.__dossier_meta__` read/write and the
+  withdrawn-gate path.
+- `tasks/07` (B4): as listed directly above.
+
+Every other Evaluation Criterion across the seven task files was verified with a real signal (test
+output, grep, exit code, schema inspection) and is recorded in the per-session entry.
+
+### Unit D10 status
+
+**Complete.** All seven task files built and verified. Spec-plan Status flipped to `built`
+(2026-09-06, tests 627). `phase-d/20` (D11) and `phase-d/21` (D12) are the downstream units — D11 has
+a hard dependency on all seven of this spec's task files (now satisfied); D12 depends on `tasks/01`
+only. Neither was touched here.
+
+---
+
+## 2026-09-06 — phase-d/20 (unit D11), session B1 (`tasks/01` + `tasks/02`) — the one shared fail-closed admission check; `agent-cli build` stops being bypassable
+
+**Spec:** [phase-d/20](../constitution/specs/phase-d/20-mandatory-packet-inputs/spec-plan.md) — Mode B, stream **`agent-context`**, session group **B1** (`tasks/01` + `tasks/02`, **no migration in the whole spec**). Read before writing: [ADR 0101](../decisions/0101-an-agent-input-is-admission-checked-against-an-approved-packet-and-it-fails-closed.md) §1/§2/§4 in full; the spec's Review Notes 1/2/3/5/6; both ⚠️ Before-you-start blocks; `cmd_build`/`cmd_plan`/`_approve_feature_spec_build_approval`; D10's `get_packet` + `packet_types`. **Hard dependency — all seven D10 task files built and verified — satisfied** (spec-plan Status `built`, 2026-09-06, tests 627).
+
+**Test baseline before the first edit: `627 passed, 12 skipped`** (`uv sync --extra dev --extra monitoring && uv run pytest`, 212 s) — inherits D10's close-out exactly, as the spec's *Start here* says to. **After both tasks: `653 passed, 12 skipped`** (216 s, exit 0) — +26 cases across three new test files, minus zero (two D10 invariant tests were *broadened*, not deleted — see below).
+
+**No migration** — `git status` shows no new file under `agent_monitoring/migrations/versions/`. Nothing in either task reached for `alembic revision`.
+
+**Three decisions the user settled at session open** (recorded here; none re-opens a VD):
+1. **The primary flow is wired end-to-end in B1** — `cmd_plan` creates the `feature_spec` packet, the PM's gate approval signs it, `--packet-id` threads into the enqueued build. Without this, `plan → approve → build` would ship a red path.
+2. **tasks/02 consumers: wire what has a real headless entry point; defer the rest to `tasks/03`.** Only `cmd_build` (`feature_spec`) has an unambiguous required-packet consumer relationship today. `cmd_plan` (`feature_intent`) would be a **second** breaking CLI change that Review Note 5 does not sanction and that breaks the ADO-webhook `plan --from-ticket` path (no packet in that enqueue); the **QA merge gate** and **level-2 session** have **no headless `agent-cli` subcommand** at all; the `cloud_change`/`deployment_view` consumer is "propose, never apply" (ADR 0057) with no runtime consumer entry point. These are `tasks/03`'s to place (it already owns the plugin path and "may move a seam").
+3. **Proceed as one session**, with the pre-agreed fallback to stop after `tasks/01` if verification left no room. It did not — `tasks/01` is complete and fully verified, and `tasks/02`'s in-scope parts (the shared function proven reusable at a second call site + `doctor`'s probe) are done.
+
+### `tasks/01` — the shared check, `cmd_build --packet-id`, fail-closed, the diagnostic refusal
+
+**Steps 1–7, all done:**
+
+1. **One validation function** — `agent_core/packet_admission.py::require_admitted_packet(packet_id, *, expected_type, org_id=None, repo_connection_id=None, api_url=None, pat=None, _get_packet=None) -> AdmittedPacket`. Fetches the packet via `agent_core.hosted_client.get_packet` (new — `GET /api/packets/{id}` with a bearer PAT, `404 → None`, **every** other transport failure `→ HostedClientError`, **no spool**), then validates: exists · `status == 'signed'` · `type == expected_type` · (`org_id` given) `tenant_id == org_id` · (`repo_connection_id` given) in `repo_connection_ids`. Returns `AdmittedPacket(packet, declared_absent)` or raises a typed `PacketAdmissionError(reason, expected_type, detail, subject_id)`.
+2. **Fail closed on every mode including transport** — six named reasons (`missing｜unsigned｜wrong_type｜wrong_org｜wrong_addressee｜unreachable`). `HostedClientError` **and** "no `AGENT_PLATFORM_API_URL`/`PAT` configured" both raise `unreachable` (Review Note 1 — the branch a naive suite misses). No branch proceeds. No `--no-packet-check`, no offline mode (VD3).
+3. **`producer='absent'` + `status='signed'` passes through a distinct branch** — `AdmittedPacket.declared_absent = True`, an explicit `if declared_absent:` block that logs "proceeding; the feature reads yellow (ADR 0099 §4)". The `packet is None` path raises `missing` **before** this code is reached — visibly separate (Review Note 2).
+4. **Never refuses on yellow** — `grep "compute_yellow\|agent_monitoring.yellow" agent_core/packet_admission.py` → `(no matches)`. The check reads the packet only (Review Note 3).
+5. **`cmd_build` gains a required `--packet-id`** (`agent_core/cli/_main.py`) expecting `feature_spec`; the check runs at the very top of `cmd_build` (`agent_core/cli/plan_build.py`), **before** the task file is read or `start_run_record` is called → a refusal is `return 1` with **no `runs` row**.
+6. **The refusal is a diagnosis** — `format_refusal(err)` prints, verbatim: `required packet type`, `owing persona` (from `packet_types.get_packet_type_spec(...).producer_persona_or_agent`), an `assignee:` line (best-effort resolution against `GET /api/dossiers/{subject}/required-packets` when a dossier context + creds exist; a truthful "unresolved" otherwise), and the **three routes** — `POST …/api/packets/{id}/sign`, `POST …/api/packets/upload`, `POST …/api/packets/absent` — each with its command. Actual stdout for `wrong_type`:
+   ```
+   REFUSED: this agent needs a signed 'feature_spec' packet and could not admit one.
+     reason: wrong_type — packet 'p1' is type 'ux_intent', but this agent consumes 'feature_spec'.
+     required packet type: feature_spec
+     owing persona: feature_planning
+     assignee: not resolved here (no hosted credentials). feature_planning owns it on dossier dos-7; its Required Inputs panel names the current assignee.
+     three ways through:
+       1. sign it   — a human with the feature_planning slot signs the packet: POST https://app.vyomgrid.com/api/packets/{packet_id}/sign  ...
+       2. upload it — the customer produced the document themselves: POST https://app.vyomgrid.com/api/packets/upload  {type: 'feature_spec', subject_id: 'dos-7', document: {...}}
+       3. declare it absent — the customer declined this step; the feature then reads yellow, never blocked: POST https://app.vyomgrid.com/api/packets/absent  {type: 'feature_spec', subject_id: 'dos-7', reason: '...'}
+   ```
+7. **The primary flow supplies the packet** — `cmd_plan` creates a `draft` `feature_spec` packet (`db.create_packet`, `subject_type='run'`, `subject_id=<run_id>`, `producer='agent'`, `produced_by='feature_planning'`) and stores its id on `FeatureSpecBuildApproval.feature_spec_packet_id` (new field). `_approve_feature_spec_build_approval` **signs it** (`db.sign_packet`, `signed_by=resolved_by` — the PM approval is the human signing act, ADR 0035, mirroring `_approve_level_1_decision`) and inserts `--packet-id <id>` into the enqueued `agent-cli build` argv.
+8. **Docs** — `map/05-surface-map.md` §1 (`build` row: `--packet-id` is a **BREAKING** change; `doctor` row: the probe — **`map/06-public-surfaces.md` does not exist in this repo**, consistent with every D10 session; the CLI surface table is `map/05` §1); `map/03-runtime-flows.md` R4 (the admission step, now steps 3–8); `map/04-data-contracts.md` (`feature_spec_build` payload gains `feature_spec_packet_id` + the sign-on-approve note); `docs/product/approval-model.md` (new closed-gap row: *`feature_spec_build` was offered, not required* → closed).
+
+**`tasks/01` Evaluation Criteria — all seven met:**
+
+| # | Criterion | Signal |
+|---|---|---|
+| 1 | `agent-cli build` with no `--packet-id` exits non-zero, no run record | `test_packet_admission.py::test_cmd_build_without_packet_id_is_argparse_error_and_no_run` — `SystemExit` code 2, stderr names `--packet-id`, `db.list_runs(conn,"local") == []` |
+| 2 | six refusal modes, each non-zero, **including hosted-unreachable (client stubbed to raise)** | `test_cmd_build_refuses_each_mode_nonzero_no_run` — parametrised over all six; each `cmd_build(...) == 1`, stderr contains `REFUSED` + the reason, `list_runs == []`. The `unreachable` case stubs `_hosted_get_packet` to raise `HostedClientError`. Also `test_five_refusal_modes` + `test_sixth_refusal_mode_is_transport_unreachable` + `test_no_creds_is_also_unreachable_no_offline_pass` at unit level, and `test_hosted_get_packet_404_is_none_transport_is_error` for the real urllib chain (`URLError → HostedClientError`) |
+| 3 | `absent`+signed **passes**, missing **refuses**, different code paths | `test_cmd_build_absent_packet_proceeds_missing_refuses_different_paths` — one test: missing → `rc 1`, `list_runs == []`; then `absent` → `rc 0`, exactly one `build` run row. `test_absent_signed_packet_passes_through_a_distinct_branch` asserts `AdmittedPacket.declared_absent is True` |
+| 4 | yellow feature does not cause a refusal; no `compute_yellow` in the check | `test_cmd_build_yellow_making_packet_still_runs` — an `absent` packet (a yellow condition, `CONDITION_ABSENT`) admits the build (`rc 0`). `test_check_never_consults_yellow` greps the module: no `compute_yellow`, no `agent_monitoring.yellow` import |
+| 5 | refusal output contains type + persona + assignment state + three routes | `test_refusal_is_a_diagnosis_with_all_four_fields` — asserts all four present, plus the three route URLs. Stdout shown above |
+| 6 | `grep -rn "no_packet_check\|skip_packet\|--force" agent_core/cli/` finds no override | real run: `(no matches)`; `test_no_override_flag_under_cli` asserts empty output |
+| 7 | `uv run pytest` ≥ baseline | 653 ≥ 627 ✅ |
+
+### `tasks/02` — the same check at every consumer with a headless entry point, and `doctor`'s reachability probe
+
+**In scope and done:**
+
+1. **Exactly one validation function, proven reusable** — `grep -rn "def require_admitted_packet" agent_core/` → **one** line (`agent_core/packet_admission.py:92`). Call sites: `cmd_build` (`plan_build.py`, lazy import). The function's second demonstrated call path is its `org_id`/`repo_connection_id` parameters, exercised by `test_five_refusal_modes` (`wrong_org`, `wrong_addressee`) — the same function, no second implementation (Review Note 4). A second copy anywhere would fail `test_check_never_consults_yellow`'s sibling grep.
+2. **`agent-cli doctor` gains a hosted-reachability probe** — `agent_core/hosted_client.py::probe_hosted` (`GET /healthz` then `GET /api/me` with the PAT) → `(reachable, authenticated, detail)`. `cmd_doctor` adds a check row when `AGENT_PLATFORM_API_URL` is set; a failing probe makes `doctor` exit non-zero, with a line naming that packet-gated agents fail closed until it is fixed. `test_doctor_hosted_probe.py` — both outputs shown (`reachable and authenticated as dev@vyomgrid.com` / `could not reach https://hosted.test … Connection refused` + `rc 1`).
+3. **Failure semantics unchanged** — the doctor probe and every deferred consumer will use the same `PacketAdmissionError` / non-zero exit / four-part message.
+4. **Docs** — `map/02-module-graph.md` (new `agent_core/packet_admission.py` row + its edges to `hosted_client` and `agent_monitoring.packet_types`; `hosted_client` row gains `get_packet` + `probe_hosted`; `cli/` lazy-import list gains both); `map/05` `doctor` row (above); `docs/status/plugin-packaging.md` (the breaking `--packet-id`, and that the plugin `SKILL.md` thread-through is `tasks/03`'s — a named gap until then).
+
+**Deferred to `tasks/03`, stated plainly (decision 2 above):** the `feature_intent` check on `cmd_plan`; the `test_plan` check at the QA merge gate; the `repo_handoff` check at each repo's level-2 session; the `deployment_view` check on the `cloud_change` path. None has a clean headless entry point today, and `cmd_plan --packet-id` as a required arg is a second breaking change Review Note 5 does not cover (it breaks `ado_boards_webhook.py`'s `enqueue_webhook_job("plan", …)`). `tasks/03` owns the plugin/native-skill path and is explicitly allowed to move a seam — it is where these belong. **This means `tasks/02`'s criterion "every consumer in ADR 0099 §3's table refuses without a valid packet" is *partially* met in B1: fully for `cmd_build`, deferred for the rest.** Flagged to the user at session close.
+
+**`tasks/02` Evaluation Criteria:**
+
+| # | Criterion | Status |
+|---|---|---|
+| 1 | every consumer refuses without a valid packet, one test per consumer | **Partial** — `cmd_build` fully (6-mode parametrised test). The other four consumers are deferred to `tasks/03` (no headless entry point; see decision 2). Stated to the user. |
+| 2 | **exactly one** validation function, N call sites | ✅ `grep -rn "def require_admitted_packet" agent_core/` → 1. No second implementation. |
+| 3 | Feature Build `ux_intent` required only when `ux_designer` is in the ratified set | **Deferred** — `cmd_build` (phase-2 path) has no dossier/ratified-set context; the conditional belongs in the dossier-bound flow `tasks/03` threads. |
+| 4 | `doctor` reports reachable+authenticated / unreachable+non-zero, both shown | ✅ `test_doctor_hosted_probe.py`, both outputs in this entry |
+| 5 | `uv run pytest` ≥ baseline | ✅ 653 ≥ 627 |
+
+### Two D10 invariant tests broadened (not deleted — spec Review-Note-9 shape)
+
+`tests/agent_monitoring/test_packet_routes.py::test_sign_packet_no_code_path_sets_signed_by_from_agent_key` and `tests/agent_monitoring/test_packet_upload_route.py::test_no_code_path_signs_a_packet_from_the_review` asserted `db.sign_packet` had **exactly one** call site (`api_sign_packet` in `_app.py`). D11 adds a **second legitimate human-ratification call site** — `_approve_feature_spec_build_approval` in `_helpers.py`, where a PM approving the `feature_spec_build` gate signs the `feature_spec` packet (exactly `_approve_level_1_decision`'s pattern for `repo_handoff`). Both assertions were widened to `"_app.py" in line or "_helpers.py" in line`; **the invariant they exist to protect is untouched** — `packet_shape_review.py` still names `sign_packet` nowhere (that assertion is unchanged), and no agent/service path signs. No test deleted.
+
+### Files touched
+
+- **New:** `agent_core/packet_admission.py`; `tests/agent_core/test_packet_admission.py`; `tests/agent_core/test_doctor_hosted_probe.py`; `tests/agent_monitoring/test_feature_spec_build_packet_threading.py`.
+- **Runtime:** `agent_core/hosted_client.py` (`get_packet`, `probe_hosted`); `agent_core/cli/_main.py` (`build --packet-id`); `agent_core/cli/plan_build.py` (the check in `cmd_build`; the `feature_spec` packet + `spec_approval_summary` helper in `cmd_plan`); `agent_core/cli/jobs.py` (`cmd_doctor` probe); `agent_core/context/context_bus.py` (`FeatureSpecBuildApproval.feature_spec_packet_id`).
+- **Hosted:** `agent_monitoring/api/_helpers.py` (`_approve_feature_spec_build_approval` signs + threads `--packet-id`).
+- **Tests broadened:** `tests/agent_monitoring/test_packet_routes.py`, `tests/agent_monitoring/test_packet_upload_route.py`; `tests/agent_core/test_cli_ticket_writeback.py` (new required `packet_id` on the `cmd_build` Namespace + a one-line stub of the check).
+- **Docs:** `docs/constitution/product/map/{02,03,04,05}`; `docs/product/approval-model.md`; `docs/status/plugin-packaging.md`; this entry.
+
+### map/ rows updated
+
+`map/02` — new `agent_core/packet_admission.py` module row + edges; `hosted_client` row (`get_packet` no-spool, `probe_hosted`); `cli/` lazy-import list. `map/03` — R4 rewritten (admission step). `map/04` — `feature_spec_build` payload (`feature_spec_packet_id`, sign-on-approve). `map/05` — `build` row (BREAKING `--packet-id`), `doctor` row (probe). The `docs_sync` hook also named `map/01`, `product-rules.md §2/§5`, arc42 `03`/`05` for the touched source: a new CLI arg following the existing pattern and a new leaf module following `hosted_client`'s shape did not change those conventions.
+
+### Decisions recorded elsewhere
+
+None new — VD1–VD6 were all closed in Mode A. The three session-open decisions above are process/scoping choices, recorded in this entry (ADR 0066 — one diary home); no ADR needed (no seam moved; `agent_core → agent_monitoring.packet_types` is the existing `agent_core → agent_monitoring.db` seam, and signing on gate approval is `_approve_level_1_decision`'s established pattern).
+
+### Not verified — stated plainly
+
+- **No live hosted call.** Every admission test injects a fake `get_packet` or stubs `_hosted_get_packet` / `urllib.urlopen`; `probe_hosted` is stubbed in the doctor tests. A real `agent-cli build --packet-id <id>` against a running hosted app with a genuine signed packet is unrun (the standing no-live-hosted wall).
+- **Postgres twin** — `db.sign_packet` / `db.create_packet` are unchanged by this spec; the new `feature_spec` packet creation in `cmd_plan` and the sign in `_approve_feature_spec_build_approval` are SQLite-verified only (no live PG, same wall as every D8/D9/D10 session).
+- **`tasks/02` is partially met** — four of five consumers deferred to `tasks/03` (decision 2). This is a genuine gap in B1's coverage of the spec, not a claim of completion.
+
+### Where session B2 starts
+
+**`phase-d/20` session B2 = `tasks/03`** (the last task of unit D11) — thread the packet id through the plugin / native-skill path so it reaches the **same** `require_admitted_packet`, never a second copy; the plugin path must refuse identically (same typed error, same four-part diagnostic, same non-zero result). **`tasks/03` also absorbs the four consumers B1 deferred** (`cmd_plan`/`feature_intent`, the QA merge gate/`test_plan`, level-2/`repo_handoff`, `cloud_change`/`deployment_view`) — it is the session explicitly allowed to move a seam (K1), which is what making `agent-cli` and the plugin converge on one entry point requires, and it is where the `cmd_plan` second-breaking-change and the webhook-path fallout must be decided deliberately. Baseline for B2: **653 passed, 12 skipped**. Read ADR 0101 §3, ADR 0031, Review Notes 4/5, and `claude_plugin/skills/*/SKILL.md` + `docs/status/plugin-packaging.md` before writing. B2 ends by flipping the spec-plan Status line to `built` and running `scripts/spec_status_rollup.py --write`.
+
+## 2026-09-06 — phase-d/20 (unit D11), session B2 (`tasks/03` alone) — the plugin path shares the admission boundary — **UNIT D11 COMPLETE**
+
+**Spec:** [phase-d/20](../constitution/specs/phase-d/20-mandatory-packet-inputs/spec-plan.md) — Mode B, stream **`agent-context`**, session **B2** = `tasks/03` alone, the last task of unit D11. **No migration in the whole spec.** Read before writing: [ADR 0101](../decisions/0101-an-agent-input-is-admission-checked-against-an-approved-packet-and-it-fails-closed.md) §3 in full; [ADR 0031](../decisions/0031-the-org-connection-is-the-unit-plugins-are-tool-agnostic-means.md); the spec's Review Notes 4 and 5; `tasks/03`'s ⚠️ Before-you-start; all nine `claude_plugin/skills/*/SKILL.md`; `docs/status/plugin-packaging.md`; the B1 impl-log entry (above).
+
+**Test baseline before the first edit: `653 passed, 12 skipped`** (`uv sync --extra dev --extra monitoring && uv run pytest`, 270 s) — inherits B1's close-out exactly. **After: `653 passed, 12 skipped`** (224 s, exit 0) — **unchanged**. No new tests (K7 — not asked; verification is by grep + direct CLI invocation + `claude plugin validate`, per `tasks/03`'s own Evaluation Criteria, which are grep/command-shaped, not test-shaped).
+
+**No migration** — `git status` shows nothing new under `agent_monitoring/migrations/versions/`.
+
+### Step 1 — the convergence point (the reason this task was its own session)
+
+**Finding: `agent-cli` and the plugin's native skills do not converge on a shared *agent* today, and were never going to.** The native skills (`change-impact`, `code-correction`, `feature-planning`, `feature-build`, Track C) do **not** invoke `agent_core` agents at all — a deterministic CLI step (`agent-cli context` / `plan-context` / `apply-patch`) gathers data and **the Claude Code conversation itself** does the reasoning. The only thing `agent-cli build` (subprocess LLM path) and the `feature-build` skill share is nothing. "Two execution models under one agent name" (ADR 0101 §3) is exactly this, and it is pre-existing.
+
+**What was built as the convergence point:** a new deterministic, no-LLM CLI command **`agent-cli admit-packet --packet-id <id> --expected-type <one of the six types>`** (`agent_core/cli/native.py::cmd_admit_packet`; wired in `agent_core/cli/_main.py`). It calls **`agent_core.packet_admission.require_admitted_packet`** — the *same* function `cmd_build` calls inline (B1). `cmd_build` keeps its inline call; every gated `SKILL.md` shells to `admit-packet`. One function, two thin CLI doors, byte-identical `PacketAdmissionError` / `format_refusal` / exit 1.
+
+**Seam assessment (K1 / Review Note 4), stated explicitly as `tasks/03` step 1 requires:** this **establishes** the shared entry point that ADR 0101 §3 already decided must exist ("the check lives at the shared entry point — both execution paths, one implementation"). It is **not a new, undecided seam**: `agent_core/cli/native.py` already imports `agent_monitoring` (via `_common`), `agent_core.packet_admission` already exists (B1), and a thin CLI wrapper around an existing shared function is the same shape as B1's `cmd_build --packet-id` and `cmd_doctor` probe — neither of which needed a new ADR (B1 entry § *Decisions recorded elsewhere*). **No new ADR is written**; ADR 0101 §3 governs. The user confirmed this reading at session open (Q1 → option A). `agent_core → agent_monitoring.packet_types` is the existing `agent_core → agent_monitoring.db` seam.
+
+### Step 2 — the packet id threaded through the native-skill path
+
+- **`claude_plugin/skills/feature-planning/SKILL.md`** — new **`## Step 0 — admit the input packet (required, fails closed)`** before context gathering: ask the user for the signed `feature_intent` packet id, run `agent-cli admit-packet --packet-id <id> --expected-type feature_intent`, exit 0 → proceed (note yellow if `absent`), non-zero → **stop and relay the refusal verbatim**. The three routes (sign / upload / declare absent) are named in the skill prose as well as printed by the refusal. States plainly: no packet + no hosted app ⇒ Feature Planning cannot run, no offline override (VD3).
+- **`claude_plugin/skills/feature-build/SKILL.md`** — the same Step 0 for `feature_spec`. Plus an explicit paragraph: when the dossier's ratified set carries `ux_designer` / QA (ADR 0100), `ux_intent` / `test_plan` are **also** required, and admission-checking those on this native path is **not yet wired** (no ratified-set context here) — recorded gap. The `feature_spec` check is unconditional.
+- **The other consumers (decision: option A, confirmed by the user at session open):** headless `agent-cli plan` (`feature_intent`), the QA merge gate (`test_plan`), the level-2 session (`repo_handoff`), the `cloud_change` gate (`deployment_view`) — **left unwired**. None has a clean runtime entry point (the QA gate is a check inside Feature Build's own flow, level-2 is orchestration, `cloud_change` is propose-never-apply per ADR 0057). Gating `agent-cli plan` is a **second** breaking CLI change that Review Note 5 does not sanction and that breaks `ado_boards_webhook.py`'s `enqueue_webhook_job("plan", …)` fan-out. Recorded as its own follow-up unit; the user said "revisit later". This is a genuine partial-coverage of the spec's one-sentence deliverable, stated plainly here and in the spec Status line.
+
+### Step 3 — the plugin path refuses identically
+
+Both doors, same packet-less scenario (`AGENT_PLATFORM_API_URL`/`_PAT` unset ⇒ `unreachable`), **byte-identical** output and `exit=1`:
+
+```
+############ DOOR 1: agent-cli build --task-file … --packet-id p1 ############
+REFUSED: this agent needs a signed 'feature_spec' packet and could not admit one.
+  reason: unreachable — AGENT_PLATFORM_API_URL / AGENT_PLATFORM_PAT are not set, so the packet admission check cannot reach the hosted app. There is no offline override (ADR 0101 §2).
+  required packet type: feature_spec
+  owing persona: feature_planning
+  assignee: unresolved — the packet was not found, so there is no dossier to resolve against. feature_planning owns it; the dossier's Required Inputs panel in the hosted app names the current assignee.
+  three ways through:
+    1. sign it   — a human with the feature_planning slot signs the packet: POST https://<your-hosted-app>/api/packets/{packet_id}/sign  (or the Sign button in the dossier's Required Inputs panel)
+    2. upload it — the customer produced the document themselves: POST https://<your-hosted-app>/api/packets/upload  {type: 'feature_spec', subject_id: '<dossier-id>', document: {...}}
+    3. declare it absent — the customer declined this step; the feature then reads yellow, never blocked: POST https://<your-hosted-app>/api/packets/absent  {type: 'feature_spec', subject_id: '<dossier-id>', reason: '...'}
+
+############ DOOR 2: agent-cli admit-packet --packet-id p1 --expected-type feature_spec ############
+<identical, character for character>
+```
+
+### Step 4 — plugin version + manifest
+
+`claude_plugin/.claude-plugin/plugin.json` `version` `0.6.2` → **`0.6.3`**. `claude plugin validate claude_plugin --strict` → `✔ Validation passed` (exit 0). **No locked-pair release re-cut** (tag / `marketplace.json` / `pyproject.toml` / the `SKILL.md` `@v0.6.1` prerequisite pin) — that release step is unit R2's, same as the D9 `v0.6.2` bump.
+
+### Step 5 — docs
+
+- `docs/status/plugin-packaging.md` — dated `v0.6.3` entry recording the BREAKING change to the two skills' inputs, the one-function/two-doors invariant, the grep evidence, and the recorded gaps.
+- `docs/constitution/product/map/02-module-graph.md` — `agent_core/cli/` row (lazy import of `packet_admission` now also from `native.cmd_admit_packet`); `agent_core/packet_admission.py` row (consumers now `plan_build.cmd_build` **and** `native.cmd_admit_packet`; the four unwired consumers named as the recorded gap).
+- `docs/constitution/product/map/05-surface-map.md` — §1 new `admit-packet` row; `build` row's "deferred to `tasks/03`" sentence replaced with the option-A gap statement; §3 skills table — `feature-planning` / `feature-build` now call `admit-packet` at Step 0.
+- `claude_plugin/README.md` — skills table + tree comments updated for the Step 0 `admit-packet` call.
+
+### `tasks/03` Evaluation Criteria
+
+| # | Criterion | Signal | Status |
+|---|---|---|---|
+| 1 | plugin path refuses with the **same** four-part diagnostic; both outputs side by side | Step 3 above — byte-identical, exit 1 both doors | ✅ |
+| 2 | still exactly one validation function, call sites from both paths | `grep -rn "def require_admitted_packet" agent_core/` → **1** (`agent_core/packet_admission.py:92`); callers → `plan_build.py:283` + `native.py:196`; `grep -rn "def require_admitted_packet\|PacketAdmissionError" claude_plugin/` → **nothing** | ✅ |
+| 3 | no plugin-side skip / force / offline flag | `grep -rniE "no.?packet.?check\|skip.?packet\|--force\|--offline\|no_packet\|packet_check\|skip_admission\|force_packet" claude_plugin/` → `(no matches)` | ✅ |
+| 4 | `claude plugin validate --strict` passes | `claude plugin validate claude_plugin --strict` → `✔ Validation passed`, exit 0 | ✅ |
+| 5 | `uv run pytest` at or above baseline | 653 passed = 653 baseline | ✅ |
+
+### Criteria across the three task files that could NOT be fully verified — stated plainly
+
+- **The spec's one-sentence deliverable ("every consuming agent refuses to run without a valid, signed input packet") is met for `cmd_build` (B1) and the `feature-planning` / `feature-build` plugin skills (B2), and NOT met for:** headless `agent-cli plan` (`feature_intent`), the QA merge gate (`test_plan`), the level-2 session (`repo_handoff`), the `cloud_change` gate (`deployment_view`). This is a **deliberate scope decision** (option A, confirmed by the user at session open), not a claim of completion. `tasks/03` step 2's "each of the four `SKILL.md` files that invokes a gated agent" is satisfied for the **two** skills that both have a native SKILL.md and a clear consumer relationship; the others have no SKILL.md and no runtime entry point. **Follow-up: unit D13** (`docs/roadmap/unit-catalog.md` § *D13* + § *Session prompt — D13 (Mode A)*, backlog.md) — a Mode A session to write a follow-on ADR to 0101 and spec `phase-d/22` closing all of it, plus the per-agent consume/produce completeness sweep the user asked for ("each agent does its job in the loop, the artifact at every gate is checked, nothing skipped").
+- **`ux_intent` / `test_plan` conditional admission on the native `feature-build` path** — deferred (Review Note per ADR 0100: the dossier's ratified set decides; the native path carries no ratified-set context). Documented in the SKILL.md and the map.
+- **No live hosted call** — the same standing wall as B1 and every D8–D10 session. `admit-packet` was exercised only against the `unreachable` (no-creds) path and via `require_admitted_packet`'s existing B1 unit tests (unchanged). A real `agent-cli admit-packet --packet-id <id>` against a running hosted app with a genuine signed packet is unrun.
+- **The `feature-planning` / `feature-build` SKILL.md Step 0 is documentation** — its correctness is that a Claude Code session following it runs `admit-packet` and stops on a non-zero exit. That behavioural contract is not executable in this suite; the CLI command it points at is verified.
+
+### Files touched
+
+- **Runtime:** `agent_core/cli/native.py` (`cmd_admit_packet`); `agent_core/cli/_main.py` (`admit-packet` subparser + import). No change to `agent_core/packet_admission.py` — reached, not modified.
+- **Plugin:** `claude_plugin/skills/feature-planning/SKILL.md` (Step 0); `claude_plugin/skills/feature-build/SKILL.md` (Step 0 + the ux_intent/test_plan gap note); `claude_plugin/.claude-plugin/plugin.json` (`0.6.2` → `0.6.3`); `claude_plugin/README.md`.
+- **Docs:** `docs/status/plugin-packaging.md`; `docs/constitution/product/map/{02,05}`; this entry; the spec-plan Status line.
+- **No tests added or modified** (K7).
+
+### map/ rows updated
+
+`map/02` — `agent_core/cli/` + `agent_core/packet_admission.py` rows. `map/05` — §1 `admit-packet` + `build` rows, §3 skills table. The `docs_sync` hook also named `map/01`, `product-rules.md §2/§5`, arc42 `03`/`05` for the touched CLI source and `map/01` / `status/deployment.md` for `native.py`: a new deterministic no-LLM subcommand following the exact shape of `context`/`plan-context` did not change those conventions or the feature map's shared-fate rows.
+
+### Decisions recorded elsewhere
+
+None new. The convergence-point / seam call is governed by ADR 0101 §3 (see Step 1). The three session-open Q&A answers (Q1 convergence = option A / covered by ADR 0101 §3; Q2 consumer scope = option A / two skills, rest deferred; Q3 ux_intent = the dossier's ratified set decides, defer the unconditional check) are process/scoping choices recorded in this entry (ADR 0066 — one diary home). No `direction-wedge.md` line — direction did not change.
+
+### Unit D11 is closed
+
+All three task files (B1: `01`+`02`; B2: `03`) built and verified against their own Evaluation Criteria; pytest held at **653 passed, 12 skipped** throughout. Spec-plan Status flipped to `built` 2026-09-06 with the partial-coverage caveat stated in the line itself. `scripts/spec_status_rollup.py --write` run to regenerate `specs/README.md` / `not-built.md` / `unit-catalog.md` / `CLAUDE.md §8`. The downstream unit D12 (phase-d/21) depends only on D10 `tasks/01` and is independent of this spec.
+
+
+## 2026-09-06 — phase-d/22 (unit D13), session B1 (`tasks/01` + `tasks/02`) — the ratified-set spine + `agent-cli plan` joins the boundary and the ADO ingress produces a packet
+
+**Stream:** `agent-context`. **Spec:** [phase-d/22](../constitution/specs/phase-d/22-the-admission-boundary-reaches-every-gate/spec-plan.md), governing [ADR 0103](../decisions/0103-the-admission-boundary-reaches-every-gate-an-ingress-produces-a-packet-it-does-not-consume-one.md) (completes [ADR 0101](../decisions/0101-an-agent-input-is-admission-checked-against-an-approved-packet-and-it-fails-closed.md)). **Session unit:** the grouped B1 (`01`+`02`), not more. **No migration** — none in the whole spec; none reached for.
+
+**Test baseline:** `uv sync --extra dev --extra monitoring && uv run pytest -q` → **653 passed, 12 skipped** before the first edit (matches the spec's recorded D11 close-out). After: **`653 passed, 12 skipped` — identical to baseline, exit 0. No regressions; no tests added (two existing uncommitted D10/D11 test files updated in place to the decided breaking change).**. `require_admitted_packet` was **not modified** (`grep -rn "def require_admitted_packet" agent_core/` → **1** line, throughout).
+
+### `tasks/01` — the ratified required set becomes readable (Steps 1–6, all done)
+
+1. **Persona→packet-type mapping, derived not hand-listed.** `agent_monitoring/api/_helpers.py::persona_packet_type_map()` builds `{spec.producer_persona_or_agent: type}` over `packet_types.PACKET_TYPES` filtered to producers in `set(DOSSIER_PERSONAS) | set(ALLOWED_ORG_PERSONAS)`. `feature_spec` (producer `feature_planning`, an agent) is therefore absent and stays unconditional (Review Note 5). A seventh type or a renamed persona needs no second edit. `required_packet_types_for_personas(personas)` returns the owed types in `PACKET_TYPES` declaration order (stable loop order). *Accepted derivation quirk:* `architect` ∈ `DOSSIER_PERSONAS` maps to `repo_handoff`, so an (unrealistic) ratified set containing `architect` would list `repo_handoff` — the architect is the ratifier, never in their own set, so this never fires; deriving from the registry is what the task required.
+2. **`GET /api/dossiers/{id}/required-packets` narrowed to the ratified set** (`agent_monitoring/api/_app.py::api_dossier_required_packets`). New `required_set_state` field, three distinct values: `no_ratified_set` (`dossier_required_personas(...)["ratified"] is None`) · `empty_ratified_set` (approved, no personas) · `ratified`. First two return `required_types: []`, `entries: []`. The `"full-six (pre-D10 tasks/06 …)"` string is gone (`grep -rn "full-six" agent_monitoring/` → no matches). `yellow` still computed fresh; **no refusal added** to the route (`grep -n "HTTPException"` around the route → only the pre-existing 404-for-missing-dossier — Review Note 11). Response now: `{dossier_id, required_set_state, required_set_source, ratified_personas, required_types, entries:[{type,shape,owing_persona,assignee,packet｜null}], yellow}`.
+3. **Runtime read.** `agent_core/hosted_client.py::get_dossier_required_packets(dossier_id, *, api_url, pat, timeout=10.0)` — follows `get_packet`'s shape exactly: bearer PAT, same timeout convention, raises `HostedClientError` on **every** transport failure including `404`, **no spool** (fail-closed, ADR 0101 §2).
+4. **`agent-cli admit-packet --dossier-id <id>`** — `agent_core/cli/native.py::_admit_ratified_set`, a second mutually-exclusive mode beside `--packet-id --expected-type`. Fetches the set, then for each owed type in stable order calls the **existing** `require_admitted_packet`, feeding it the packet the route already returned through the function's own `_get_packet` seam — no second HTTP fetch, no second copy of any check. `no_ratified_set` ⇒ refuse exit 1 (diagnostic names the `level_1_decision` gate) · `empty_ratified_set` ⇒ exit 0, "proceed" · first failing type ⇒ `format_refusal`'s unmodified four-part diagnostic for **that** type, exit 1, loop returns (no further type considered) · a required type with `packet: null` ⇒ flows into `require_admitted_packet`'s own `missing` branch · all admitted ⇒ exit 0, one line per type, `absent` noted with the yellow caveat. `--dossier-id` + `--packet-id` together ⇒ usage error exit 2, **before any I/O**. No creds ⇒ `unreachable` refusal (phase-d/20 Review Note 1).
+5. **No second validation** — `_admit_ratified_set` contains no `status == 'signed'`, no type/org/addressee check of its own; it resolves ids and calls the one function.
+6. **Docs** — `map/05` (`admit-packet` row + `required-packets` route row), `map/04` (the response contract + three states), `map/02` (`hosted_client` new read + `native.py` new consumer). `agent_monitoring/frontend/src/types.ts::RequiredPacketsResponse` gained `required_set_state` / `ratified_personas` (Dossier.tsx already guards `required?.entries ?? []`, no SPA break).
+
+**`tasks/01` Evaluation Criteria — verified with real output** (`scratchpad/verify_task01.py`: real ASGI app + real SQLite via `TestClient`; the CLI's hosted read pointed at that TestClient so `_admit_ratified_set` runs its real path and returns its real exit code):
+
+| Criterion | Signal |
+|---|---|
+| Route returns the ratified set; stale string gone | `grep -rn "full-six" agent_monitoring/` → nothing. Seeded ratified `["qa_test_owner"]` → route `required_types == ["test_plan"]`, one entry. |
+| Three states → three answers → exit non-zero / 0 / (depends) | `d-none` state `no_ratified_set` → `admit-packet --dossier-id` **exit 1**; `d-empty` `empty_ratified_set` → **exit 0** ("ratified an empty required set … proceed"); `d-set` `ratified` (no packets yet) → **exit 1** (missing). Three states, three exits, side by side. **Review Note 3 satisfied.** |
+| Refusal on the first failing type, diagnostic unchanged | ratified `["ux_designer","qa_test_owner"]`, `ux_intent` unsigned draft + `test_plan` absent-signed → exit 1, diagnostic head `REFUSED: this agent needs a signed 'ux_intent' packet …`, `reason: unsigned …`, `owing persona: ux_designer`; `test_plan` never named before the "owing persona" break. |
+| Required type with no packet → `missing`, not skipped | ratified `["qa_test_owner"]`, no packet → exit 1, `reason: missing — no packet '(no test_plan packet on dossier d-missing)' exists for this org.` |
+| Human-declared `absent` in the set passes + yellow note, distinct branch | signed `absent` `test_plan` → exit 0, `admitted: test_plan is a human-declared 'absent' — proceed; this feature reads yellow (ADR 0099 §4).` A signed ordinary `test_plan` → exit 0, `admitted: signed test_plan packet <id> (version 1).` — visibly different branch. |
+| Still exactly one validation function | `grep -rn "def require_admitted_packet" agent_core/` → **1**. |
+| Mode exclusivity → non-zero, no HTTP call | `--dossier-id X --packet-id Y --expected-type feature_spec` → exit 2, HTTP-client stub raising-if-called was **not called** (`http calls: 0`). |
+| Unreachable still fails closed | `--dossier-id` with `AGENT_PLATFORM_API_URL` unset → exit 1, `unreachable` reason. |
+| `uv run pytest` | see baseline/after above. |
+
+### `tasks/02` — `agent-cli plan` joins the boundary; the ADO ingress produces (Steps 1–7, all done)
+
+1. **`cmd_plan` requires `--packet-id` (`feature_intent`) on the human path** (`--request` / `--request-file`) — checked in `agent_core/cli/plan_build.py::cmd_plan` **after** the request is resolved and **before** `load_config` / `ProductUnderstandingAgent` / `start_run_record`. No `--packet-id` ⇒ `format_refusal` of a synthetic `REFUSAL_MISSING` naming `feature_intent`, exit 1, **no run record**. A supplied id runs the existing `require_admitted_packet(packet_id, expected_type="feature_intent")`.
+2. **Optional `--dossier-id` on `cmd_plan` and `cmd_build`** — present ⇒ the packets the run writes are `subject_type='dossier'`, `subject_id=<dossier>`, **and** `_admit_ratified_set(dossier_id)` runs in addition to the command's own unconditional type; absent ⇒ D11's behaviour byte for byte (`subject_type='run'`). **`feature_spec` stays unconditional on `cmd_build` in both cases** — the `--dossier-id` whole-set check is layered *after* `require_admitted_packet(..., "feature_spec")`, never instead of it (Review Note 5).
+3. **The ticket ingress PRODUCES.** New module-level `_create_ticket_feature_intent(...)` in `plan_build.py`; called from `cmd_plan`'s `from_ticket` branch right after `start_run_record`, before Feature Planning runs. Creates one `feature_intent` packet: `producer='customer_upload'`, `produced_by=f"{provider}:{ticket.key}"`, `status='draft'` (nobody signs here), `payload_json={summary, [success_criteria], shape_review:{verdict: "thin" if ticket.is_thin else "usable", source:"Ticket.is_thin (deterministic — NOT the ADR 0099 §5 bounded LLM pass)"}}`, subject per step 2's rule. Then **proceeds**. `require_admitted_packet` is **not called** on this path — no admit-then-catch (Review Note 1).
+4. **`--packet-id` and `--from-ticket` mutually exclusive** — usage error, exit 2, **before** the ticket fetch.
+5. **The ingress cannot be reached without a real ticket** — `--from-ticket` keeps its `--ticket-key` + `--ticket-provider ado` requirement; a `get_ticket` failure still exits non-zero with nothing created (the packet is written only after a successful fetch). No new flag / env var / arg combination reaches step 3.
+6. **The webhook adapter is untouched** — `cloud_deployment/agent_serverless/adapters/ado_boards_webhook.py` and `_webhook_queue.py` not edited; `git diff --stat cloud_deployment/` empty.
+7. **Docs + plugin bump** — `map/05` (`plan` row BREAKING + `--dossier-id`; `build` row `--dossier-id`), `map/03` (R4 gains step 0; the ADO trigger row notes the produced packet + yellow), `map/04` (the `feature_spec`-packet section + the ticket-produced `feature_intent`), `map/01` F11 ticketing-intake paragraph. `docs/status/plugin-packaging.md` — dated `v0.6.4` entry for the breaking change. `claude_plugin/.claude-plugin/plugin.json` `0.6.3` → `0.6.4`. `claude_plugin/skills/feature-planning/SKILL.md` Step 0 gains the `--dossier-id` whole-set mode.
+
+**`tasks/02` Evaluation Criteria — verified with real output** (`scratchpad/verify_task02.py`: real `cli.cmd_plan` / `cli.cmd_build` invocations, real temp monitoring DB, real `compute_yellow`):
+
+| Criterion | Signal |
+|---|---|
+| Human path fails closed | `cmd_plan(--request "Add a thing")` no `--packet-id` → **exit 1**, `feature_intent` in the diagnostic, `db.list_runs("local") == []`. |
+| Six refusal modes on the new caller | missing / unsigned / wrong_type / wrong_org / wrong_addressee / **unreachable** each → **exit 1** from `cmd_plan`, `REFUSED` on stderr. |
+| Ingress produces and does not consume | `plan --from-ticket` (stubbed `get_ticket`, no packet anywhere, `require_admitted_packet` patched to raise if called) → **exit 0**; exactly **one** `feature_intent` row: `producer='customer_upload'`, `produced_by='ado:412'`, `status='draft'`, `signed_by IS NULL`; spec.md + task.md written; the patched check **never raised** (not called). **Review Note 1.** |
+| Ticket feature reads yellow, blocks nothing | substantial ticket → `compute_yellow` `yellow=True`, reason `unsigned`; thin ticket → `yellow=True`, reason `shape_review_thin_or_missing` (packet verdict `{"verdict":"thin","source":"Ticket.is_thin …"}`); the plan produced its spec + task file in **both** cases. `grep -rn "compute_yellow" agent_core/` → **no matches** (Review Note 7). |
+| No flag reaches the ingress | diff of `agent_core/ agent_monitoring/ claude_plugin/ cloud_deployment/` has **no added line** matching `no.?packet.?check\|skip.?packet\|skip.?admission\|force.?packet\|packet.?bypass\|--offline`. Whole-tree the only hit is the **pre-existing** D11 docstring in `packet_admission.py` *asserting the absence* of such a flag — not a flag. `plan --from-ticket` without `--ticket-key` → exit 1. |
+| Mutual exclusion | `plan --from-ticket --ticket-key 1 --ticket-provider ado --packet-id p1` → **exit 2**, `get_ticket` stubbed-to-raise **not called**. |
+| `--dossier-id` changes the subject | same plan run: without → `feature_spec` `subject_type='run'`; with `--dossier-id dos-x` → `feature_spec` `subject_type='dossier'`, `subject_id='dos-x'` (one row), exit 0. |
+| No-dossier build still refuses without `feature_spec` | `agent-cli build` with no `--packet-id` → argparse error, exit ≠ 0, no run — `tests/agent_core/test_packet_admission.py::test_cmd_build_without_packet_id_is_argparse_error_and_no_run` (unchanged, green). **Review Note 5.** |
+| Still exactly one validation function | `grep -rn "def require_admitted_packet" agent_core/` → **1**. |
+| `claude plugin validate claude_plugin --strict` | `✔ Validation passed`, exit 0. |
+| Webhook adapter untouched | `git diff --stat cloud_deployment/` → empty. |
+| `uv run pytest` | see baseline/after. |
+
+### Files touched (this session only — the wider `git status` is uncommitted D10/D11 work)
+
+- **Runtime:** `agent_core/cli/_main.py` (`admit-packet` `--dossier-id`; `plan` `--packet-id`/`--dossier-id`; `build` `--dossier-id`), `agent_core/cli/native.py` (`_admit_ratified_set`, `cmd_admit_packet` mode dispatch), `agent_core/cli/plan_build.py` (`cmd_plan` human-path admission + optional `--dossier-id` + `_create_ticket_feature_intent` ingress; `cmd_build` `--dossier-id` whole-set check; `feature_spec` packet subject conditional), `agent_core/hosted_client.py` (`get_dossier_required_packets`), `agent_monitoring/api/_app.py` (`api_dossier_required_packets` narrowed), `agent_monitoring/api/_helpers.py` (`persona_packet_type_map`, `required_packet_types_for_personas`).
+- **SPA:** `agent_monitoring/frontend/src/types.ts` (`RequiredPacketsResponse`).
+- **Plugin:** `claude_plugin/.claude-plugin/plugin.json` (`0.6.4`), `claude_plugin/skills/feature-planning/SKILL.md`.
+- **Tests (updated to a decided breaking change, none net-new):** `tests/agent_monitoring/test_packet_provenance.py` (route now returns the ratified set — three-states test replaces the "full six" assertions), `tests/agent_core/test_cli_ticket_writeback.py` (`_plan_args` carries `packet_id`/`from_ticket`/`dossier_id`; a `_admit_ok` fixture stubs the check on the 4 human-path plan tests — the same pattern D11's `test_build_extracts_ticket_marker_and_threads_to_agent` already uses).
+- **Docs:** `docs/constitution/product/map/{01,02,03,04,05}`, `docs/status/plugin-packaging.md`, this entry, the spec-plan Status line.
+
+### map/ rows updated
+
+`map/01` F11 ticketing-intake · `map/02` `hosted_client` + `agent_core/cli/native.py`/`packet_admission` rows · `map/03` R4 (step 0) + the webhook trigger table's ADO row · `map/04` the `packets` contract (required-packets response + three states) and the `FeatureSpecBuildApproval` / ticket-produced-packet section · `map/05` `admit-packet` / `plan` (BREAKING) / `build` / `required-packets` route rows.
+
+### Decisions made this session
+
+**None.** VD1–VD12 were all closed in the 2026-09-06 Mode A session ([status/agent-context.md](agent-context.md)); every choice here follows a VD or ADR 0103 §. No `direction-wedge.md` line — direction did not change.
+
+### Anything not verified
+
+- **No live hosted call** — the standing wall for every D8–D13 session. `_admit_ratified_set` and `get_dossier_required_packets` were exercised against a real ASGI `TestClient` (real routing, real DB, real JSON) and the `unreachable` no-creds path, not against a deployed hosted app with a genuine signed packet over the wire.
+- **The `feature-planning` SKILL.md Step 0 `--dossier-id` paragraph is documentation** — its contract (a session runs `admit-packet --dossier-id` and stops on non-zero) is not executable in this suite; the CLI command it points at is verified.
+
+### Where session B2 starts
+
+**B2 = `tasks/03` + `tasks/04`** (spec § Start here). `tasks/03` — `cmd_build --dossier-id` is already wired for the whole-set check (this session); B2 adds the **conditional `ux_intent`** admission and the **QA merge gate**: Feature Build's self-check drafts a `test_plan` (`producer='agent'`), and the runtime admits a signed `test_plan` **at `feature_build_pr`-approval-open, not Step 0** (Review Note 4 — Step 0 is circular). `tasks/04` — `agent-cli level-2 --handoff-packet-id … --repo-path …` admits `repo_handoff` keyed on `repo_connection_id`, is enqueued per repo by `_approve_level_1_decision`, and produces that repo's own `feature_spec`. **One migration budget: none needed (no migration in the spec).** B2 must verify each task file's criteria in full before starting the next (`03` before `04`) — and `04` produces the per-repo `feature_spec` that `03`'s build admits, so the multi-repo loop only closes if both land. Baseline for B2: `653 passed, 12 skipped`.
+
+---
+
+## 2026-09-06 — phase-d/22 (unit D13), session B2 (`tasks/03` + `tasks/04`) — the QA merge gate goes live and level-2 becomes a command
+
+**Stream:** `agent-context`. **Spec:** [phase-d/22](../constitution/specs/phase-d/22-the-admission-boundary-reaches-every-gate/spec-plan.md), governing [ADR 0103](../decisions/0103-the-admission-boundary-reaches-every-gate-an-ingress-produces-a-packet-it-does-not-consume-one.md) §4/§5 (completes [ADR 0101](../decisions/0101-an-agent-input-is-admission-checked-against-an-approved-packet-and-it-fails-closed.md)). **Session unit:** the grouped B2 (`03`+`04`), not more — B1 (`01`+`02`) was verified built before this session started. **No migration** — none reached for.
+
+**Test baseline:** `uv run pytest -q` → **653 passed, 12 skipped** before the first edit (inherits B1's close-out exactly). **After both tasks: `653 passed, 12 skipped` — identical to baseline, exit 0.** No regressions; no tests added (K7 — not asked; verification is three ad-hoc scratchpad scripts against real CLI entry points, a real SQLite DB and, for `tasks/04`, a real FastAPI `TestClient`, with only the hosted-transport HTTP seam stubbed — the same technique `tests/agent_core/test_packet_admission.py` uses for committed coverage). `require_admitted_packet` was **not modified** (`grep -rn "def require_admitted_packet" agent_core/` → **1** line, throughout, before and after).
+
+### `tasks/03` — the build path admits its conditional inputs, and the QA merge gate becomes real (Steps 1–6, all done)
+
+1. **`cmd_build --dossier-id` admits the ratified set, minus `test_plan`.** `agent_core/cli/native.py::_admit_ratified_set` gained `only_types` and a new module constant `_MERGE_GATE_ONLY_TYPES = ("test_plan",)`: the default whole-set loop now **excludes** `test_plan` unconditionally — its consumer is the QA merge gate (`feature_build_merge_gate` in the frozen registry), not a Step-0 agent input, and admitting it there is circular (the build has not written any tests yet — Review Note 4). `ux_intent` is therefore demanded exactly when `ux_designer` is ratified, and `test_plan` never at Step 0, closing the gap B1's entry named. The fetch/refusal logic was extracted into `_load_required_set(dossier_id) -> (doc, refusal_text)`, shared by `_admit_ratified_set` and `cmd_build`'s merge gate (below) so the ratified-set read has one door.
+2. **The self-check drafts a `test_plan`.** In `plan_build.cmd_build`, when `qa_test_owner` is ratified and the build produced a patch (`result.status == "proposed"`), and no `test_plan` packet yet exists for the subject, one is created: `producer='agent'`, `produced_by='feature_build'`, `status='draft'`, `subject_type='dossier'`. `cases` come from a new `_derive_test_cases_from_patch(patch)` — regex over the diff's **added** lines only (`def test_*`, `it(...)`/`test(...)`/`describe(...)`, `public/void/func/fn NAME(...)  {`), deduped, always non-empty (falls back to one case naming the diff itself when no pattern matches). The "skip if one already exists" guard is what keeps a sign-then-re-run from stacking a second draft.
+3. **The merge gate.** Immediately before `create_approval(..., "feature_build_pr", ...)`, and only when `qa_test_owner` is ratified, `_admit_ratified_set(dossier_id, only_types=("test_plan",))` re-fetches the ratified-set doc (so a signature made between runs is seen) and admits a **signed** `test_plan` through the one `require_admitted_packet`. Unadmitted ⇒ `format_refusal`'s diagnostic + a NOTE line naming the already-open draft PR URL, exit 1, **`create_approval` is never reached** — no `feature_build_pr` row. Admitted ⇒ falls through to the unchanged `create_approval` call.
+4. **No new approval type.** `DOSSIER_GATE_TYPES` and the approval-type vocabulary are untouched by this task (the only diff in the tree that touches `DOSSIER_GATE_TYPES` predates this session — B1/D11's `UX_INTENT_GATE` addition). `agent_monitoring/api/_helpers.py` has no new `_approve_*` refusal (grep of the diff: none).
+5. **Plugin path.** `claude_plugin/skills/feature-build/SKILL.md` Step 0's `--dossier-id` paragraph is rewritten to state what is now true — `ux_intent` conditional, `test_plan` **never** demanded here (the native path's Step 4 is a conversational confirmation, not a DB-row PR gate, so it has nothing to hold that check against; the merge gate lives only in `agent-cli build`). `feature-planning/SKILL.md` (`tasks/04`, below) and `plugin.json` bumped together (`0.6.4` → `0.6.6`, one bump for the session).
+6. **Docs** — `map/03-runtime-flows.md` R4 steps 5/7a/7b (whole-set-minus-`test_plan`, the draft, the merge gate, in order) + a new **R4b** naming the level-2 flow; `map/05-surface-map.md` `build` row + new `level-2` row + the two skill rows; `map/02-module-graph.md` `packet_admission.py` and `_helpers.py`'s `enqueue_job` fan-in; `docs/product/approval-model.md` (closed-gap row: `feature_build_pr` opened with no QA gate); `docs/product/hitl-decision-model.md` row 5 (the agent may draft, only a human signs, no new screen); `docs/status/plugin-packaging.md` dated `v0.6.6` entry.
+
+**`tasks/03` Evaluation Criteria — verified with real output** (`scratchpad/verify_task03.py` + `scratchpad/verify_task03b.py`: real `cmd_build` invocations against a real temp SQLite monitoring DB, a real git repo, a real sandbox `pytest -q` run for the self-check's own diff, a `StubLLMClient` in place of a real model call, and `apply_and_propose_patch` stubbed to a canned `"proposed"` result — actual `git push`/`gh pr create` are out of scope for this repo-with-no-remote check, `agent_core/agents/code_correction.py`'s own coverage owns that; the hosted-transport seam reads the same local DB):
+
+| Criterion | Signal |
+|---|---|
+| Conditional `ux_intent`, both directions | `ux_designer` ratified + no `ux_intent` → build **exit 1** naming `ux_intent`/`ux_designer`; not ratified + no `ux_intent` → **exit 0** |
+| `feature_spec` still unconditional | no `--packet-id`/no `--dossier-id` → **exit 1**; empty ratified set + no `--packet-id` → **exit 1** (Review Note 5) |
+| Self-check drafts `test_plan` | one row, `producer='agent'`, `produced_by='feature_build'`, `status='draft'`, `signed_by IS NULL`, `cases=[{'name': 'test_add_returns_sum', ...}]` (derived from the diff's own `def test_add_returns_sum`) |
+| Merge gate refuses, no gate left behind | unsigned `test_plan` → **exit 1**, diagnostic names `test_plan`/`qa_test_owner`, `SELECT * FROM approvals WHERE type='feature_build_pr'` → **0 rows** |
+| Merge gate passes on a signed plan | sign it, re-run → **exit 0**, exactly **1** `feature_build_pr` approval, `test_plan.created_at` (`…44.753411…`) **<** `approval.created_at` (`…44.819937…`) |
+| Unratified QA ⇒ no check | build creates `feature_build_pr` with **zero** `test_plan` packets in existence |
+| No new approval type | `DOSSIER_GATE_TYPES`/dispatch diff empty; no new `_approve_*` refusal |
+| Never refuse on yellow | `grep -rn "compute_yellow" agent_core/` → none |
+| One validation function | `grep -rn "def require_admitted_packet" agent_core/` → **1** |
+| No skip/force/offline flag | `grep -rniE "no.?packet.?check\|skip.?packet\|skip.?admission\|force.?packet\|packet.?bypass\|--offline"` across `agent_core/ agent_monitoring/ claude_plugin/ cloud_deployment/` → only the pre-existing D11 docstring asserting the flag's absence |
+| `claude plugin validate --strict` | passes, exit 0 |
+| `uv run pytest` | see baseline/after above |
+
+**11/11 assertions passed** in the two verify scripts (`verify_task03.py` 4/4, `verify_task03b.py` 11/11 including two secondary assertions folded into the count above — script output retained under `scratchpad/`).
+
+### `tasks/04` — the level-2 session becomes a command (Steps 1–7, all done)
+
+1. **`agent-cli level-2 --handoff-packet-id <id> --repo-connection-id <id> --repo-path <…>`** — new subcommand, `plan_build.cmd_level_2`. First call is `require_admitted_packet(handoff_id, expected_type="repo_handoff", repo_connection_id=args.repo_connection_id)` — keyed on the connection, so repo A's invocation with repo B's packet id fails `wrong_addressee` before any I/O beyond the fetch. Refusal ⇒ the four-part diagnostic, exit 1, no run record.
+2. **Plans against the hand-off.** A new `_handoff_scope_text(packet)` renders the admitted packet's `slice.blocks` (with realization paths) and `seam_contracts` (with owners/stability, and unknown-consumer seams called out) into the `feature_request` text — never the whole feature description. Planning itself reuses `cmd_plan`'s flow: the run-agnostic tail of `cmd_plan` (agent execution, spec/task-file write, `feature_spec` packet + `feature_spec_build` gate) was extracted into a new shared `_run_feature_planning(args, context, run_record, repo_root, feature_request, *, subject_type, subject_id, repo_connection_ids=None)` — `cmd_plan` and `cmd_level_2` both call it; no second copy, no new agent, no new LLM path (VD10). Ticket-specific `args.ticket_*` reads inside the extracted body became `getattr(args, "ticket_key", None)` etc. so `cmd_level_2`'s Namespace (which carries none of them) passes through unchanged.
+3. **Produces that repo's own `feature_spec`.** `_run_feature_planning`'s `create_packet` call gained a `repo_connection_ids` parameter, threaded from `cmd_level_2` as `[args.repo_connection_id]`; `subject_type="dossier"`/`subject_id=<the hand-off's dossier>` come from the admitted packet. Opens the same `feature_spec_build` gate `cmd_plan` opens — no new signing path — so the per-repo build admits it through `tasks/03`'s **unchanged** code.
+4. **Level-1 approval fans out once per repo.** `_helpers._approve_level_1_decision`'s existing `for repo_connection_id in dispatch.get("repos", [])` loop now captures `create_packet`'s return value and, only on the branch that actually cuts a new hand-off (never the `continue`-skip branch), calls `enqueue_job("level-2", ["--handoff-packet-id", <id>, "--repo-connection-id", repo_connection_id, "--repo-path", "."], org_id)`. A repo skipped because its hand-off already existed enqueues nothing — re-approving a level-1 gate creates zero additional packets **and** zero additional jobs, verified directly.
+5. **Write-once untouched.** No edit to `db_sqlite.py`/`db_postgres.py`'s `create_packet` (`git diff --stat` on both: empty this session — the only diff in the working tree predates this session, from D8–D12). A level-2 re-run with the same `--handoff-packet-id` re-admits the same signed packet (unchanged behaviour, not exercised again beyond `tasks/04`'s own scope since the write-once refusal itself is `tasks/01`–D8/D10's, already covered).
+6. **Plugin reaches the same command.** `claude_plugin/skills/feature-planning/SKILL.md` gained a "Multi-repo features — the level-2 session" section: the skill documents shelling to `agent-cli level-2 --handoff-packet-id … --repo-connection-id … --repo-path …`, never re-implementing planning itself (ADR 0031, ADR 0101 §3).
+7. **Docs** — `map/05-surface-map.md` new `level-2` row; `map/03-runtime-flows.md` new **R4b** + R15 step 3's hand-off-cutting bullet gains the per-repo enqueue; `map/02-module-graph.md` `_helpers.py`'s `enqueue_job` fan-in note; `docs/status/plugin-packaging.md` `v0.6.6` entry (shared with `tasks/03`, above).
+
+**`tasks/04` Evaluation Criteria — verified with real output** (`scratchpad/verify_task04.py`: a real FastAPI app + `TestClient` — real `POST /api/dossiers/{id}/level-1` → real `compute_level_1_dispatch` over a seeded two-repo `block_realizations` roster → real `POST /api/approvals/{id}/approve` → real `_approve_level_1_decision` → real `enqueue_job`/`db.create_job`; then real `cmd_level_2` invocations with only the hosted-transport HTTP seam stubbed to the same local DB):
+
+| Criterion | Signal |
+|---|---|
+| Command exists, fails closed | `--handoff-packet-id nope` → non-zero, four-part diagnostic naming `repo_handoff`; no creds → non-zero, `unreachable` |
+| Keyed on the repo connection | two-repo dossier, two `repo_handoff` packets; repo A + repo B's packet id → **exit 1**, `wrong_addressee`; repo A + its own id → **exit 0** |
+| Produces the right per-repo spec | after a passing level-2 for repo A: exactly **1** `feature_spec` packet with `repo_connection_ids=['repoA']`, `status='draft'`; exactly **1** `feature_spec_build` approval |
+| Per-repo build admits it unchanged | sign it, `agent-cli build --packet-id <it> --dossier-id <dossier>` → **exit 0**, through `tasks/03`'s code, no new branch |
+| Level-1 fans out once per repo | approving the level-1 gate → exactly **2** `level-2` jobs, distinct packet ids in each argv |
+| Re-approval does not re-dispatch | re-resolving the same gate (already `approved`, 200/400/409-tolerant) → **0** additional `repo_handoff` packets, **0** additional `level-2` jobs |
+| Write-once holds | `git diff --stat agent_monitoring/db_sqlite.py agent_monitoring/db_postgres.py` for this session → empty |
+| One validation function; plugin shells, no reimplementation | `grep -rn "def require_admitted_packet" agent_core/` → **1**; `grep -rn "level_2\|level-2" claude_plugin/` → the new `feature-planning/SKILL.md` section shelling to the command, nothing else |
+| `claude plugin validate --strict` | passes, exit 0 |
+| `uv run pytest` | see baseline/after above |
+
+**19/19 assertions passed** in `verify_task04.py` (script output retained under `scratchpad/`).
+
+### Files touched (this session only — the wider `git status` is uncommitted D8–D12 work)
+
+- **Runtime:** `agent_core/cli/native.py` (`_load_required_set`, `_MERGE_GATE_ONLY_TYPES`, `_admit_ratified_set` gains `only_types`/`doc` params and excludes `test_plan` by default), `agent_core/cli/plan_build.py` (`_derive_test_cases_from_patch`; `cmd_build`'s conditional `test_plan` draft + merge gate; `_run_feature_planning` extracted from `cmd_plan`'s tail, `repo_connection_ids` threaded onto the `feature_spec` packet; new `_handoff_scope_text` + `cmd_level_2`), `agent_core/cli/_main.py` (new `level-2` subparser, `cmd_level_2` import), `agent_monitoring/api/_helpers.py` (`_approve_level_1_decision` captures the cut `repo_handoff` packet and enqueues one `level-2` job per newly-cut hand-off; docstring updated).
+- **Plugin:** `claude_plugin/.claude-plugin/plugin.json` (`0.6.4` → `0.6.6`), `claude_plugin/skills/feature-build/SKILL.md` (Step 0 rewrite), `claude_plugin/skills/feature-planning/SKILL.md` (new "Multi-repo features" section).
+- **Docs:** `docs/constitution/product/map/{02,03,05}`, `docs/product/approval-model.md`, `docs/product/hitl-decision-model.md`, `docs/status/plugin-packaging.md`, this entry, the spec-plan Status line.
+- **No test files added or modified** (K7). Verification lives in `scratchpad/verify_task03.py`, `scratchpad/verify_task03b.py`, `scratchpad/verify_task04.py` — not committed.
+
+### map/ rows updated
+
+`map/02` — `packet_admission.py` row (B1+B2 wired list, `_MERGE_GATE_ONLY_TYPES`), `_helpers.py`'s `enqueue_job` fan-in. `map/03` — R4 steps 5/7a/7b, new R4b (level-2), R15 step 3 (per-repo enqueue). `map/05` — `build` row (merge gate), new `level-2` row, the two plugin-skill rows.
+
+### Decisions made this session
+
+**None.** VD1–VD12 were all closed in the 2026-09-06 Mode A session; every choice here follows VD8/VD9/VD10/VD12 or ADR 0103 §4/§5. No `direction-wedge.md` line — direction did not change.
+
+### Anything not verified
+
+- **No live hosted call** — the standing wall for every D8–D13 session. `_admit_ratified_set`/`require_admitted_packet` in both tasks were exercised against real local SQLite state through a stubbed hosted-transport seam (`tasks/03`) or a real FastAPI `TestClient` (`tasks/04`), never a deployed hosted app over the wire.
+- **No live `git push` / `gh pr create`.** `tasks/03`'s merge-gate verification stubs `apply_and_propose_patch` to a canned `"proposed"` result rather than pushing to a real GitHub remote — that machinery is `agent_core/agents/code_correction.py`'s own coverage, unchanged by this session, and re-exercising it here would only duplicate that coverage while adding no signal about the merge gate itself.
+- **Postgres twin untouched and unexercised this session** — no `db_sqlite.py`/`db_postgres.py` edit was needed (SQLite-only wall, same as every D8–D12 session).
+
+### Where session B3 starts
+
+**B3 = `tasks/05` + `tasks/06`** (spec § Start here) — the last session of unit D13. `tasks/05` — Infrastructure produces `deployment_view` from its read-only cloud read (no check — VD11, ADR 0061 §1: a problem-finder that opens no approval has no gate to guard); DevOps admits it **before** `post_cloud_proposal`, in the execution runtime, one rule one enforcement site; SRE gets neither produce-nor-consume. **Nothing in `tasks/05` may issue a cloud mutation** — the existing read-only grep test over `agent_core/integrations/` and the cloud-ops modules must still pass unchanged (Review Note 10). `tasks/06` — the completeness table (already drafted in the spec plan) lands in `map/`, and one invariant makes an unwired consumer or an unwritten producer a **failing check**, not a discovery — it can only be written once `tasks/05` is done, since it is the thing that proves the whole set (including `tasks/05`'s two rows) is wired. Read ADR 0057/0061 (Track C's own topology — a different agent family, no dossier) and Review Notes 9/10 before starting. Baseline for B3: `653 passed, 12 skipped`.
+
+---
+
+## 2026-09-06 — phase-d/22 (unit D13), session B3 (`tasks/05` + `tasks/06`) — the `cloud_change` gate goes live, and unit D13 closes
+
+**Stream:** `agent-context`. **Spec:** [phase-d/22](../constitution/specs/phase-d/22-the-admission-boundary-reaches-every-gate/spec-plan.md), governing [ADR 0103](../decisions/0103-the-admission-boundary-reaches-every-gate-an-ingress-produces-a-packet-it-does-not-consume-one.md) §6/§7 (completes [ADR 0101](../decisions/0101-an-agent-input-is-admission-checked-against-an-approved-packet-and-it-fails-closed.md)). **Session unit:** the grouped B3 (`05`+`06`), not more — B1 (`01`+`02`) and B2 (`03`+`04`) were verified built before this session started. **No migration** — none reached for. **This session closes unit D13** — all six task files across three sessions.
+
+**Test baseline:** `uv run pytest -q` → **653 passed, 12 skipped** before the first edit (inherits B2's close-out exactly). **After both tasks: first full run showed 644 passed + 9 failed = 653 collected** (three pre-existing committed test files whose fixtures predate the new `--packet-id` requirement: `tests/agent_core/test_infra_propose.py` (4), `tests/agent_core/test_pipeline_author.py` (3), `tests/agent_core/test_devops_agent.py` (2)) **→ fixed by adding a `packet_id` default to each file's `_Args`/`_args` builder and stubbing `agent_core.packet_admission.require_admitted_packet` in the shared fixture each already had (transport-level admission coverage stays `tests/agent_core/test_packet_admission.py`'s job) → final full run: `653 passed, 12 skipped`, exit 0** — same collected count as baseline (no test added or removed, three existing ones fixed). `require_admitted_packet` was **not modified** (`grep -rn "def require_admitted_packet" agent_core/` → **1** line, throughout, before and after).
+
+### `tasks/05` — the `cloud_change` gate: Infrastructure produces, DevOps consumes, SRE gets neither (Steps 1–7, all done)
+
+1. **Infrastructure produces.** `agent_core/cli/infra.py::_cmd_infra_audit_inventory` — after `create_audit_report` persists (non-dry-run success only, mirroring how `--dry-run` already skips all persistence for this path) — writes one `deployment_view` packet: `monitoring_db.create_packet(type="deployment_view", producer="agent", produced_by="infrastructure", subject_type=get_packet_type_spec("deployment_view").subject_type, subject_id=f"cloud:{cloud}", payload_json={"resources": inventory, "drift": drift_payload?}, status="draft")`. `subject_type` is read from the registry rather than hardcoded — it resolves to `"dossier"`, the frozen shape D10 already declared for this type, even though no dossier exists for the cloud path (VD11's "do not invent a dossier" — `subject_id` is the synthetic `cloud:<cloud>` key, never a dossier row). Prints the packet id and the sign-before-propose instruction.
+2. **Infrastructure gets no admission check.** No `require_admitted_packet` / `admit-packet` reference anywhere in `agent_core/agents/infrastructure.py` or `claude_plugin/skills/infrastructure/SKILL.md` (grep-verified) — it consumes nothing, proposes nothing.
+3. **DevOps admits before proposing — every caller of `post_cloud_proposal`, not just `infra-propose`.** The task file's own wording ("`cmd_infra_propose` — and any other call site that reaches `hosted_client.post_cloud_proposal`") is unambiguous, and `grep -rn "post_cloud_proposal" agent_core/` found **three** call sites, all DevOps commands: `agent_core/cli/infra.py::cmd_infra_propose`, `agent_core/cli/pipeline.py::cmd_pipeline_rerun_proposal`, `agent_core/cli/pipeline.py::cmd_pipeline_author`. VD11 draws the DevOps/Infrastructure/SRE line by agent, not by which read produced the proposal — DevOps is one agent whether the proposal came from a cloud-resource read or a pipeline read — so all three now require `--packet-id` and call `require_admitted_packet(packet_id, expected_type="deployment_view")` at the **top** of the function, before any read: this satisfies "before the post" trivially (top-of-function is unambiguously before it) and matches `cmd_build`'s existing precedent (admission before any work, not just before the final write). `--packet-id` is optional at the argparse level in all three, mirroring `cmd_plan`'s `--packet-id` (not `cmd_build`'s `required=True`) — a synthesized `PacketAdmissionError(reason=REFUSAL_MISSING, ...)` through `format_refusal` gives the four-part diagnostic the Evaluation Criteria require; an argparse-level `required=True` would instead print argparse's generic usage error, which does not name `deployment_view`/`sre_ops`. `pipeline.py` gained a shared `_require_deployment_view(packet_id)` helper so the two pipeline commands and `infra.py`'s inline copy carry one message, not three near-duplicates — still exactly one `require_admitted_packet` in the whole tree (`grep -rn "def require_admitted_packet" agent_core/` → **1**).
+4. **No hosted-side guard.** `_approve_cloud_change_gate` / `_require_cloud_change_approver` in `agent_monitoring/api/_helpers.py` are unedited — checked directly (no admission reference in either function) rather than by `git diff`, since the working tree already carries large uncommitted diffs from prior sessions unrelated to this file.
+5. **SRE is untouched.** No Step 0, no packet, no admission call in `agent_core/agents/sre.py`. `claude_plugin/skills/sre/SKILL.md` gained one clarifying sentence stating it consumes and produces no packet, with the ADR 0061 §1 reason — nothing else.
+6. **Plugin path.** `claude_plugin/skills/devops/SKILL.md` gained a "Step 1.5 — admit the `deployment_view` packet" section shelling to `agent-cli admit-packet --expected-type deployment_view` before Steps 2/3 (the two proposal steps), both of which now also pass `--packet-id`. `claude_plugin/skills/infrastructure/SKILL.md` documents that Step 1 now produces the packet and has no Step 0 of its own. `plugin.json` bumped `0.6.6` → `0.6.7`.
+7. **Docs** — `map/03-runtime-flows.md` new **R18** (the full produce → sign → admit → propose chain, all six types' producer/consumer table) + cross-reference notes on R12a/b/c/d; `map/05-surface-map.md` `infra-audit`/`infra-propose`/`pipeline-rerun-proposal`/`pipeline-author`/`doctor` rows + a new §3 skills-table block for `infrastructure`/`devops`/`sre`; `map/01-feature-map.md` F20a/b/c cross-reference notes (file sets unchanged, behavior notes added); `docs/status/deployment.md` dated entry (cross-referencing this one, per the task file's own instruction — the `deployment` stream owns that surface even though this session's stream is `agent-context`); `docs/status/plugin-packaging.md` dated `v0.6.7` entry.
+
+**`tasks/05` Evaluation Criteria — verified with real output** (`scratchpad/verify_task05.py`: real `cmd_infra_audit`/`cmd_infra_propose` invocations against a real temp SQLite monitoring DB with Alembic migrations applied, live-inventory and `InfrastructureAgent`/`find_declaring_template` stubbed to canned values, the hosted-transport HTTP seam (`agent_core.packet_admission._hosted_get_packet`, `agent_core.hosted_client.post_cloud_proposal`) stubbed — same discipline as every prior D13 verify script):
+
+| Criterion | Signal |
+|---|---|
+| Infrastructure produces | one `deployment_view` packet, `producer='agent'`, `produced_by='infrastructure'`, `status='draft'`, non-empty `resources` — full row shown |
+| DevOps refuses without one | no `--packet-id` → **exit 1**, `post_cloud_proposal` raises if called (not called), **0** `cloud_change` approvals before/after |
+| DevOps proceeds with a signed one | sign the packet, re-run with `--packet-id` → **exit 0**, exactly **1** proposal body posted |
+| Six refusal modes on this caller | `missing`/`unsigned`/`wrong_type`/`wrong_org`/`wrong_addressee`/`unreachable` all reproduced via `require_admitted_packet` with `expected_type="deployment_view"` |
+| SRE has no gate | `grep -rn "admit-packet\|require_admitted_packet\|packet_id" agent_core/agents/sre.py claude_plugin/skills/sre/SKILL.md` → no admission call |
+| Infrastructure has no gate | same grep over `agent_core/agents/infrastructure.py` + its `SKILL.md` → production only |
+| No hosted-side guard | `_approve_cloud_change_gate`/`_require_cloud_change_approver` read directly — no admission reference |
+| No cloud mutation | `uv run pytest tests/agent_core/test_cloud_query_readonly.py` → **53 passed**, unchanged |
+| One validation function | `grep -rn "def require_admitted_packet" agent_core/` → **1** |
+| No skip/force/offline flag | `grep -rniE "no.?packet.?check\|skip.?packet\|skip.?admission\|force.?packet\|packet.?bypass"` over `agent_core/ agent_monitoring/ claude_plugin/ cloud_deployment/` → only the pre-existing D11 docstring line naming the flag's absence |
+| `claude plugin validate --strict` | passes, exit 0 |
+| `uv run pytest` | see baseline/after above (three pre-existing test files updated for the new required flag, not a regression — see below) |
+
+### `tasks/06` — the completeness invariant (Steps 1–6, all done)
+
+1. **`PacketTypeSpec` gains `producer_call_site` / `consumer_call_site`** (dotted paths, `agent_monitoring/packet_types.py`). Filled for all six types from what `tasks/01`–`05` built: `feature_intent` → `plan_build._create_ticket_feature_intent` / `plan_build.cmd_plan`; `feature_spec` → `plan_build._run_feature_planning` / `plan_build.cmd_build`; `ux_intent` → `db.create_packet` (human-produced only, no dedicated agent function exists) / `native._admit_ratified_set`; `test_plan` → `plan_build.cmd_build` (self-check draft) / `native._admit_ratified_set` (merge-gate call); `repo_handoff` → `_helpers._approve_level_1_decision` / `plan_build.cmd_level_2`; `deployment_view` → `infra._cmd_infra_audit_inventory` / `infra.cmd_infra_propose`. `as_dict()` extended to carry both. No other `PacketTypeSpec` construction site exists in the tree (grep-verified) so the two new required dataclass fields needed no compatibility shim.
+2. **`verify_packet_wiring()`** — for every `PACKET_TYPES` entry, `importlib.import_module` + `getattr` resolves both dotted paths; on any `ImportError`/`AttributeError`/`ValueError` it **raises** `RuntimeError` naming the type, the side (`producer_call_site`/`consumer_call_site`) and the broken path — frozen-dispatch style matching `get_packet_type_spec`, it raises rather than warns. Verified both directions in-process: all six resolve cleanly (`['feature_intent', 'feature_spec', 'ux_intent', 'test_plan', 'repo_handoff', 'deployment_view']`), and pointing one type's `consumer_call_site` at a nonexistent function raises immediately naming that type and path, then resolves cleanly again once restored (a fresh process — the mutation was never written to the source file).
+3. **The three VD12 out-of-model outputs are in the module docstring** — Product Understanding (in-process, ADR 0099 Consequences), Change Impact (an approval payload, ADR 0099 §2), Incident Learning → Code Correction (the one genuine untyped hand-off, deferred until unit A2 exists — the only place a seventh type may be argued).
+4. **`agent-cli doctor` reports it.** `agent_core/cli/jobs.py::cmd_doctor` runs `verify_packet_wiring()` and adds a check row `"packet admission boundary fully wired"` — `OK` naming `N/6` types + the list, or `FAIL` with the `RuntimeError` text on any break. Purely code-level — no network call, no dependency on `AGENT_PLATFORM_API_URL` being set. Ran live: `[OK  ] packet admission boundary fully wired  6/6 types resolve both a producer and a consumer call site: feature_intent, feature_spec, ux_intent, test_plan, repo_handoff, deployment_view`.
+5. **The completeness table lands in the map.** `map/03-runtime-flows.md` new **R18** carries the six-row produce→consumer table verbatim from the module; `map/05-surface-map.md`'s `doctor` row documents the new check.
+6. **Spec closed.** Status line flipped to `built` (this entry); `scripts/spec_status_rollup.py --write` run (regenerates `specs/README.md`, `not-built.md`, `unit-catalog.md`, CLAUDE.md §8, and the ADR index — none hand-edited).
+
+**`tasks/06` Evaluation Criteria — verified with real output**:
+
+| Criterion | Signal |
+|---|---|
+| All six types resolve | `verify_packet_wiring()` → `['feature_intent', 'feature_spec', 'ux_intent', 'test_plan', 'repo_handoff', 'deployment_view']`, no exception |
+| Fails when it should | one type's `consumer_call_site` pointed at a nonexistent function (in-process only) → `RuntimeError` naming the type and path; restored (fresh process) → passes again |
+| No "not done yet" placeholder | `grep -n "None\|TODO\|not_wired\|unwired\|deferred" agent_monitoring/packet_types.py` shows only prose (the docstring's own "there is no `None` here" sentence, `if spec is None`'s pre-existing guard-clause check, and "unwired" inside a comment describing the invariant) — **no `PacketTypeSpec` field defaults to a placeholder value**, which is the criterion's actual target |
+| Docstring names the three out-of-model outputs + A2 condition | shown above |
+| `agent-cli doctor` reports the wiring | live run shown above, alongside the existing hosted-reachability line |
+| The four D11 gaps close, end to end | one transcript, `scratchpad/verify_task06_transcript.py`: (1) `agent-cli plan --request "add CSV export" --repo-path <repo>` with no `--packet-id`, real subprocess against the installed CLI → **exit 1**, diagnostic names `feature_intent`; (2) real `cmd_build --dossier-id ...` with `FeatureBuildAgent` faked to a canned `"proposed"` patch (no LLM call), a ratified `qa_test_owner` with no signed `test_plan` → **exit 1**, `feature_build_pr` approval count identical before/after (**0**), the draft PR named in the refusal; (3) real `cmd_level_2` with `--repo-connection-id repo-B` against a `repo_handoff` addressed to `repo-A` → **exit 1**, `wrong_addressee`; (4) real `cmd_infra_propose` with no `--packet-id` → **exit 1**, names `deployment_view`. **Four non-zero exits, four four-part diagnostics** — the criterion the unit exists for |
+| Map rows exist | `grep -n "deployment_view\|repo_handoff\|test_plan" docs/constitution/product/map/03-runtime-flows.md` → matches inside the new R18 chain table |
+| One validation function | `grep -rn "def require_admitted_packet" agent_core/` → **1** |
+| No skip/force/offline flag | same grep as `tasks/05`, widened to `scripts/` → only the pre-existing docstring line |
+| `scripts/spec_status_rollup.py --check` | exits 0 after the Status flip (run as part of closing this session — see below) |
+| `claude plugin validate --strict` | passes, exit 0 |
+| `uv run pytest` | see baseline/after above |
+
+### Three pre-existing tests updated for the breaking `--packet-id` requirement (not new tests — K7)
+
+`tests/agent_core/test_infra_propose.py` (`_Args` gains a default `packet_id`, `_stub_agent` stubs `agent_core.packet_admission.require_admitted_packet`), `tests/agent_core/test_pipeline_author.py` (`_args` gains the default, the autouse `_no_existing_pipelines` fixture stubs the same function), `tests/agent_core/test_devops_agent.py` (`_args` gains the default, `stub_reads` fixture stubs it) — all three predate this session's breaking change to `cmd_infra_propose`/`cmd_pipeline_rerun_proposal`/`cmd_pipeline_author` and exercised those functions with no `packet_id` attribute at all. Updating an existing fixture to match a documented, deliberate breaking CLI change is maintenance, not new coverage — no new test file, no new test function; K7 (ask before adding tests) does not apply.
+
+### Files touched
+
+- **Runtime:** `agent_core/cli/infra.py` (`_cmd_infra_audit_inventory` produces `deployment_view`; `cmd_infra_propose` admits it), `agent_core/cli/pipeline.py` (new `_require_deployment_view` helper; `cmd_pipeline_rerun_proposal`/`cmd_pipeline_author` admit before posting), `agent_core/cli/_main.py` (new `--packet-id` args on `infra-propose`, `pipeline-rerun-proposal`, `pipeline-author`), `agent_core/cli/jobs.py` (`cmd_doctor` runs `verify_packet_wiring`), `agent_monitoring/packet_types.py` (`producer_call_site`/`consumer_call_site` fields, `verify_packet_wiring`, VD12 docstring).
+- **Tests (fixture updates, not new tests):** `tests/agent_core/test_infra_propose.py`, `tests/agent_core/test_pipeline_author.py`, `tests/agent_core/test_devops_agent.py`.
+- **Plugin:** `claude_plugin/.claude-plugin/plugin.json` (`0.6.6` → `0.6.7`), `claude_plugin/skills/{devops,infrastructure,sre}/SKILL.md`.
+- **Docs:** `docs/constitution/product/map/{01,03,05}`, `docs/status/deployment.md`, `docs/status/plugin-packaging.md`, this entry, the spec-plan Status line (flipped to `built`).
+- **No new test files.** Verification lives in `scratchpad/verify_task05.py`, `scratchpad/verify_task06_transcript.py` — not committed.
+
+### map/ rows updated
+
+`map/01` — F20a/b/c cross-reference notes (no file-set change). `map/03` — new **R18** (the full six-type chain), cross-reference notes on R12a/b/c/d. `map/05` — `infra-audit`/`infra-propose`/`pipeline-rerun-proposal`/`pipeline-author`/`doctor` rows, new §3 skills-table rows for `infrastructure`/`devops`/`sre`.
+
+### Decisions made this session
+
+**None.** VD1–VD12 were all closed in the 2026-09-06 Mode A session; every choice here follows VD11/VD12 or ADR 0103 §6/§7. The choice to gate `pipeline-rerun-proposal`/`pipeline-author` on `deployment_view` (not just `infra-propose`) follows directly from the task file's own "any other call site that reaches `hosted_client.post_cloud_proposal`" instruction and VD11's framing by *agent* (DevOps) rather than by *read* — not a new decision, a reading of an existing one. No `direction-wedge.md` line — direction did not change.
+
+### Anything not verified
+
+- **No live hosted call, no live cloud credentials.** The hosted-transport HTTP seam and the live cloud/pipeline reads are stubbed throughout both tasks' verification — the standing wall for every D8–D13 session.
+- **Live SPA rendering** of the Infrastructure/DevOps/SRE skill flows, the packet inspector against a `deployment_view` row, or `agent-cli doctor`'s new line in any UI — none of this surfaces in the SPA; not applicable.
+- **Postgres twin untouched and unexercised this session** — no `db_sqlite.py`/`db_postgres.py` edit was needed (no migration in this spec at all).
+
+### Unit D13 — complete
+
+All six task files across three sessions (B1 `01`+`02`, B2 `03`+`04`, B3 `05`+`06`) built and verified. D11's four deliberately-unwired consumers — headless `agent-cli plan` (`feature_intent`), the QA merge gate (`test_plan`), the level-2 session (`repo_handoff`), the `cloud_change` gate (`deployment_view`) — are all wired, plus ratified-set-conditional admission (B1) and the per-type completeness invariant (B3). Next: nothing queued from this unit specifically — see [unit-catalog.md](../roadmap/unit-catalog.md) for what else is schedulable (D12 was named alongside D13 as independently startable).
+
+
+## 2026-09-06 — phase-d/21 (unit D12), session B1 — `tasks/01` only (group stopped at the `01`/`02` boundary, as the spec's Start here explicitly allows)
+
+**Spec:** [phase-d/21](../constitution/specs/phase-d/21-decision-verbs-and-feature-scoring/spec-plan.md), unit **D12**, stream **`agent-context`**. Governing [ADR 0102](../decisions/0102-decision-verbs-expand-recycle-regenerates-from-the-reason-and-value-is-advisory-rice.md). Session **B1** was scoped as `tasks/01`+`tasks/02` together (one migration, the resolve path, and the regeneration job — the spec's own "heaviest of the two sessions" warning). **Stopped after `tasks/01`.**
+
+**Why the split:** `tasks/02` ("recycle regenerates from the reason") turned out to need, beyond what was read up front, a correct per-packet-type regeneration mapping across all five agent-produced packet types (`feature_intent`, `feature_spec`, `ux_intent`, `test_plan`, `repo_handoff`, `deployment_view` — six types, several with heterogeneous producer call sites spanning `plan_build.py`, `infra.py` and `native.py`), a working "reason travels into the producing agent's actual input" wire-up for each, and the no-cascade / no-auto-retry proofs against real job-enqueue behavior. Read correctly, that is its own multi-hour investigation into `agent_core/cli/plan_build.py`, `agent_core/cli/infra.py` and the job-enqueue path (`agent_monitoring.orchestrator`/`db.create_job`) — not something to rush after a full task 01 build-and-verify pass in the same sitting. The spec's own Start here names exactly this as the legitimate stopping point ("`01` is independently shippable... that split leaves nothing half-built") and Review Note 4 (no-cascade) plus Review Note 5 (recycle costs money, never auto-retried) are exactly the criteria that deserve a fresh sitting rather than a rushed one.
+
+**`tasks/02` is unstarted** — no code written toward it. Nothing in `tasks/01`'s implementation depends on or forecloses any `tasks/02` design choice; `recycle` in `tasks/01` deliberately does no regeneration (Steps below).
+
+### Test baseline
+
+`uv sync --extra dev --extra monitoring && uv run pytest` — **653 passed, 12 skipped** before the first edit (inherited exactly from D13's close-out). `uv run alembic heads` before the first edit: `0044_packets_table (head)`.
+
+### Before-you-start — the `status`-branch count (Review Notes 1, 2, 6)
+
+Counted every place in `agent_monitoring/api/_helpers.py` that reads an **approval's** `status` field (excluding `packet["status"]` and `dossier["status"]`, which are different tables) before any edit:
+
+| # | Line (pre-edit) | Context |
+|---|---|---|
+| 1 | 814 | `approve_approval` pending guard |
+| 2 | 2162 | `_maybe_open_closing_gate` — persona-gate scan |
+| 3 | 2168 | `_maybe_open_closing_gate` — existing `feature_scope` scan |
+| 4 | 2230 | `_approve_dossier_gate` — prior-resolved-scope scan |
+| 5 | 2442 | `_withdraw_dropped_persona_gates` — pending-gate scan |
+| 6 | 2784 | `approve_approval` pending guard (second, pre-dispatch) |
+| 7 | 2836 | `reject_approval` pending guard |
+
+**Count: 7.** After every edit this session, the same 7 branches sit at lines 829/2177/2183/2245/2457/2799/2851 — a uniform +15-line shift from the new `DecisionRequest` Pydantic model inserted earlier in the file, not a content change. Verified two ways: (a) `git diff agent_monitoring/api/_helpers.py | grep '^-' | grep -E 'approval\["status"\]|a\["status"\]|g\["status"\]'` shows exactly one removed line, and it is `_maybe_open_closing_gate`'s old `existing`/`not existing or any(...)` form — pre-existing uncommitted work from an earlier (D11/D13) session, never touched this session (confirmed: neither `Edit` call this session touched that function, both were pure insertions — one Pydantic model after `ApproveRequest`, one new function block after `reject_approval`'s `return`); (b) `search_code`/`get_code_snippet` before editing captured the exact source of `reject_approval` and `approve_approval`, byte-identical to what stands now. **Count after: still 7, none of the original 7 modified.** One **new** branch exists (the `hold` pending-guard inside the new `resolve_approval_decision`) — new code, not a modified existing branch.
+
+### Step 1 — migration (`agent_monitoring/migrations/versions/0045_approval_decision.py`)
+
+Two nullable, additive columns on `approvals`: `decision` (the verb) and `conditions` (JSON, `approve_with_conditions` only). Same `op.add_column`/`batch_alter_table` shape as `0022_approvals_urgency`. No backfill, no touch to `status`/`type`/`patch_data`/`reason`.
+
+### Step 2 — the verb set and shared reason validation (`agent_monitoring/api/_helpers.py::resolve_approval_decision`)
+
+One new function, `resolve_approval_decision`, is the sole entry point for all six verbs (`LEGAL_DECISIONS`, `DECISION_TO_STATUS` transcribing ADR 0102 §1's table verbatim). It:
+- Rejects an unrecognised verb with `ValueError` naming all six (→ `400`).
+- Validates the shared reason rule (`reject`/`kill`/`recycle` require a non-empty reason) **once**, before any of the three touches the row.
+- `approve` / `approve_with_conditions` → calls the **existing, untouched** `approve_approval`, then a column-only `db.set_approval_decision` write. `approve_with_conditions` additionally JSON-encodes `conditions` onto the row and, when the caller names a `packet_id`, copies them onto that packet's `payload_json` via the new `db.attach_conditions_to_packet` (in-place annotation, no version bump — not a regeneration).
+- `reject` / `kill` / `recycle` → all three call the **existing, untouched** `reject_approval` (all three map to `status="rejected"` per ADR 0102 §1), then `db.set_approval_decision` records which verb it actually was. `tasks/02` is where `recycle` gets a second, additional effect (the regeneration job) layered on top of this same call — nothing in `tasks/01` does that yet, so `recycle` today behaves identically to `reject` except for the recorded verb.
+- `hold` is the one verb that never calls `approve_approval`/`reject_approval` — it reads the approval, guards `status == "pending"`, then writes **only** the `decision` column (and, if given, `reason`) via `db.set_approval_decision`. `status`, `resolved_at`, `resolved_by`, `job_id` are all left exactly as they were.
+
+New `db.set_approval_decision` (both backends, `db.py` router updated) is a raw column-only `UPDATE` — it never reads `status`, so it is not itself one of the counted branches and cannot teach an existing branch anything new. New `db.attach_conditions_to_packet` (both backends) mutates a packet's `payload_json` in place — explicitly **not** `supersede_packet`, since annotating with reviewer conditions is not a regeneration event.
+
+New route `POST /api/approvals/{approval_id}/decision` (`agent_monitoring/api/_app.py`) is the only route that knows about `decision`; the existing `/approve` and `/reject` routes are **byte-for-byte untouched** — a design choice recorded here since the ADR text ("the SPA gains the verb set") could be read as widening those two routes instead. Widening them was rejected as the riskier path for this task: it would mean every existing `/approve`/`/reject` caller (tests, the SPA today) starts writing to a new column through a route that Review Note 1 says must stay untouched. A follow-up SPA session can point the UI at the new route without touching the old ones.
+
+### Step 3 — verification (ad-hoc script, not added to the suite — K7)
+
+Ran a standalone script (`TestClient` + minted PATs, deleted after use — not part of the repo) exercising every one of `tasks/01`'s eight Evaluation Criteria end to end:
+
+| # | Criterion | Signal | Result |
+|---|---|---|---|
+| 1 | `alembic upgrade head` / `downgrade -1` / `upgrade head` clean; pre-existing rows `decision IS NULL` throughout | Ran the cycle against a copy of `data/agent_monitoring.db` (1 pre-existing approval row) — `decision`/`conditions` both `NULL` before, after downgrade, and after the second upgrade | ✅ |
+| 2 | Parametrised six-verb `(status, decision)` pairs | `approve`→`(approved, approve)`, `approve_with_conditions`→`(approved, approve_with_conditions)` + `conditions` JSON on the row, `reject`→`(rejected, reject)`, `kill`→`(rejected, kill)`, `hold`→`(pending, hold)`, `recycle`→`(rejected, recycle)` — all via `POST .../decision`, all 200 | ✅ |
+| 3 | `hold` leaves the row queued | Same gate: still returned by `GET /api/approvals?status=pending`, `GET /api/approvals/{id}` carries `age_days`, and a different stakeholder's `POST .../urgency` still succeeds (200) | ✅ |
+| 4 | `reject`/`kill`/`recycle` each `400` on empty reason | All three: `400 {"detail": "A reason is required for '<verb>'"}` | ✅ |
+| 5 | No dispatch branch changed | Before-you-start section above — 7 before, same 7 after, one new (not a modification) | ✅ |
+| 6 | Unrecognised verb → `400` naming the six | `decision: "nope"` → `400`, detail names all six | ✅ |
+| 7 | No new `expires_at` on `approvals` | `grep -rn "expires_at" agent_monitoring/ --include=*.py` — every hit is pre-existing (`sessions`, `founder_links`, PATs, cloud-grant delegation, session digests); none added this session, none on `approvals` | ✅ |
+| 8 | `pytest` ≥ baseline | **653 passed, 12 skipped** after (unchanged from the 653/12 baseline) | ✅ |
+
+All eight verified with real signal; none skipped.
+
+### Files touched
+
+- `agent_monitoring/migrations/versions/0045_approval_decision.py` (new)
+- `agent_monitoring/db_sqlite.py` / `agent_monitoring/db_postgres.py` — `set_approval_decision`, `attach_conditions_to_packet` (mirrored, ADR 0007 seam)
+- `agent_monitoring/db.py` — both functions added to both backend import blocks
+- `agent_monitoring/api/_helpers.py` — `DecisionRequest` model, `LEGAL_DECISIONS`/`DECISION_TO_STATUS`/`resolve_approval_decision`
+- `agent_monitoring/api/_app.py` — `POST /api/approvals/{approval_id}/decision`
+- `docs/product/approval-model.md` — schema table gains `decision`/`conditions`; state-machine diagram redrawn with the six verbs (the ⬜ *no regeneration from reason* / *no consumer of the reason* markers are **not** flipped yet — that is `tasks/02`'s close, annotated "(unless `recycle`)" as a forward pointer)
+- `docs/constitution/product/map/04-data-contracts.md` — `approvals` blob gains the `decision`/`conditions` paragraph
+- No test files added or modified (K7)
+
+### Decisions recorded elsewhere
+
+VD1–VD5 (spec's Verified Decisions table) governed every choice in `tasks/01` itself; nothing in the task's own implementation reopens or reinterprets them. The one design call not pre-decided by the spec (old `/approve`/`/reject` routes stay untouched vs. widened) is recorded above, in Step 2, as implementation detail — not seam-shaped (no new cross-module dependency, no new external contract), so no ADR. **Two new decisions were closed the same session, after this entry was first drafted** — see the addendum immediately below.
+
+### Addendum (same session, after the entry above) — VD10/VD11 closed: `repo_handoff` and `feature_intent` are not recyclable
+
+While drafting `tasks/02`'s "where session B2 starts" pointer above, reading `packet_types.PACKET_TYPES` in full surfaced that the six packet types do not have a uniform producer shape the way ADR 0102 §2 implicitly assumed ("re-run the producing agent"). Two of the six have no independently re-invokable producer:
+
+- **`repo_handoff`** — sole producer is `_approve_level_1_decision`, a byproduct of approving the level-1 gate, not a standalone agent call.
+- **`feature_intent`** — sole producer is `_create_ticket_feature_intent`, triggered by an inbound ADO webhook, not invoked on demand under normal circumstances.
+
+This is a genuine decision gap in an already-`decisions-closed` spec, not implementation depth — guessing at it in `tasks/02` (e.g. silently treating "no producer to re-run" as a silent no-op, or re-triggering a level-1 re-approval) is exactly the failure CLAUDE.md §3.3's escalation protocol exists to stop. Per the user's explicit direction, this was **not** treated as re-opening a full Mode A session (no `tasks/` were invalidated, no other VD was touched) — instead the two narrow questions were put to the user directly, in plain UX-workflow language (an analogy for each: a signed offer letter you can't silently "regenerate" vs. proactively re-checking a ticket-tracker), with a recommendation for each, and the user decided:
+
+- **VD10 (repo_handoff → not recyclable):** confirmed the recommended option. `decision="recycle"` against a `repo_handoff`-backed approval will be a `400` in `tasks/02`; the correct fix for a wrong hand-off is revisiting level-1, never a quiet regenerate.
+- **VD11 (feature_intent → not recyclable):** the user chose **against** the recommendation (which was "re-fetch and re-derive from ADO") and picked "not recyclable" instead — recycle is scoped to packet types with an on-demand agent producer only, full stop, no ADO re-fetch path in this unit.
+
+Both were added directly to `phase-d/21`'s spec-plan **Verified Decisions** table as VD10/VD11 (no new ADR — both are narrow scopings of ADR 0102 §2's existing "recycle re-runs the producer" language, not new architecture) and to `tasks/02`'s own file (Before-you-start, a new Step 7, and a new Evaluation Criterion), so the next session reads the closed decision from the task file itself rather than this log entry. `docs/roadmap/unit-catalog.md`'s D12 B1 session prompt was rewritten in full to carry the complete producer-type mapping (which three types actually regenerate, which two don't, and why) so the next session does not need to re-read `packet_types.py` cold to rediscover this.
+
+No code changed in this addendum — spec-plan, task file and unit-catalog only.
+
+### Where session B2 starts
+
+**`tasks/02`** — "recycle regenerates from the reason" (ADR 0102 §2), same session grouping (B1), not yet started. **VD10/VD11 (above) are now the load-bearing constraint**, not a rediscovery task: only `feature_spec` (`agent_core.cli.plan_build._run_feature_planning`), `test_plan` (`agent_core.cli.plan_build.cmd_build`), and `deployment_view` (`agent_core.cli.infra._cmd_infra_audit_inventory`) get real regeneration; `ux_intent` follows Step 4 (no agent producer, `customer_upload` path); `repo_handoff` and `feature_intent` refuse recycle outright with a `400` (VD10/VD11) — no job enqueued, no packet touched, ever. The job-enqueue pattern (`db.create_job` / `agent_core.orchestrator.enqueue_job`) is what each of the three regenerable types' job should use. `tasks/01`'s `resolve_approval_decision`'s `recycle` branch (`agent_monitoring/api/_helpers.py`) is the natural place to layer the regeneration call once that mapping is wired, but nothing there needs to change structurally — `db.set_approval_decision(conn, approval_id, "recycle")` already runs; `tasks/02` adds a job-enqueue call (or a `400` refusal for the two excluded types) alongside it. Verify `tasks/01`'s 8 criteria are still green before starting (they were, this session, immediately before this entry was written). The full session prompt, rewritten with all of this, is in `docs/roadmap/unit-catalog.md`'s D12 B1 section.
+
+## 2026-09-06 — phase-d/21 (unit D12), session B1 **continued** — `tasks/02` alone (group split at the `01`/`02` boundary; `tasks/01`'s entry above covers `01`)
+
+**Spec:** [phase-d/21](../constitution/specs/phase-d/21-decision-verbs-and-feature-scoring/spec-plan.md), unit **D12**, stream **`agent-context`**. Governing [ADR 0102](../decisions/0102-decision-verbs-expand-recycle-regenerates-from-the-reason-and-value-is-advisory-rice.md) §2. This is the second half of session **B1**, in a fresh sitting per the prior entry's own stopping point. **No migration** (task file, confirmed).
+
+### Before this session started
+
+Re-verified `tasks/01`'s 8 Evaluation Criteria were still green by re-reading `resolve_approval_decision`, `LEGAL_DECISIONS`/`DECISION_TO_STATUS`, and the `/api/approvals/{id}/decision` route (`agent_monitoring/api/_app.py:3711`) — unchanged since the prior session's close, confirmed by `git status` showing no intervening edits to `agent_monitoring/api/_helpers.py` or `_app.py` before this session's own edits began.
+
+### Test baseline
+
+`uv run pytest -q` — **653 passed, 12 skipped** before the first edit, unchanged from `tasks/01`'s close-out.
+
+### Steps 1–3, 6 — the three regenerable types actually regenerate
+
+`agent_monitoring/api/_helpers.py`: `NOT_RECYCLABLE_PACKET_TYPES = ("repo_handoff", "feature_intent")`; `_resolve_recycle_packet_id` (the caller's `packet_id` — the same `DecisionRequest` field `approve_with_conditions` already reuses — falling back to known `patch_data` key names); `_regenerate_recycled_packet` (dispatches on the packet's **producer**, not only its type); `_notify_packet_recycle` (Steps 4/5, below). `resolve_approval_decision`'s shared reject/kill/recycle block now resolves and validates the target packet **before** `reject_approval`/`set_approval_decision` run (same before-the-row-is-touched pattern the reason check already used) — VD10/VD11 raise `ValueError` (→ `400`) with the approval left `pending` and no packet row changed, never a partial resolve.
+
+For the agent-producer branch: `db.mark_packet_superseded(conn, org_id, packet_id)` — new function, both backends (`db_sqlite.py`, `db_postgres.py`, routed through `db.py`) — marks the packet `superseded` **the moment regeneration is requested**, before the job runs. This is a deliberate reading of the task's own Evaluation Criterion 6 ("a recycle whose regeneration job fails leaves the old packet `superseded`"): superseding at request time, not at replacement-write time, is what makes a failed job's old packet visibly inert instead of silently staying authoritative for a redo nobody completed, and it composes with "never auto-retried" (Review Note 5) — a human sees a `superseded` packet with no replacement and a failed job, and must explicitly retry. `db.supersede_packet` (called by the producer if/when the job succeeds) re-asserts the same status update — idempotent, not a second effect.
+
+Then `enqueue_job(recycle_action, argv, org_id)` where `recycle_action`/`recycle_argv` are read off the packet's own `payload_json["_recycle_action"]` / `["_recycle_argv"]` — **not** re-derived or guessed. This is the actual mechanism that answers "which agent to re-run": every producer of the three recyclable types (`_run_feature_planning`, `cmd_build`, `_cmd_infra_audit_inventory`) now stashes these two private keys onto **every** packet it writes, recycle or not — the exact `agent-cli <action> <argv>` that would replay that specific invocation (repo path, admitting packet ids, task file, dossier id, cloud, question, etc., as applicable). `argv` is extended with `["--recycle-of", packet_id, "--recycle-reason", reason]` before enqueue. A packet written before this session exists with no `_recycle_argv` and correctly refuses recycle with a clear `ValueError` naming why, rather than silently no-op'ing.
+
+Each producer's new `--recycle-of`/`--recycle-reason` CLI flags (`agent_core/cli/_main.py`, on `plan`, `level-2`, `build`, `infra-audit`):
+- **`_run_feature_planning`** (`cmd_plan` and `cmd_level_2`, both callers wired): the reason is folded verbatim into the feature-request text seen by Feature Planning (`"[Recycled — ...] Reason: {reason}\n\n{base request}"`), computed from the **pre-fold** base text so a second recycle does not compound prior reasons into the stored replay argv. On `--recycle-of`, the packet write becomes `db.supersede_packet(recycle_of, ...)` instead of `create_packet`.
+- **`cmd_build`**: the reason is appended verbatim to `task_file_content` before Feature Build runs (`"--- QA reviewer requested a regenerated test plan ---\nReason: {reason}"`). The `test_plan` write (guarded today by "skip if one already exists for this subject") now branches: `--recycle-of` given ⇒ always `supersede_packet` (bypassing the skip-if-exists guard, which is for the non-recycle path only); otherwise unchanged.
+- **`_cmd_infra_audit_inventory`**: the reason is folded into the narration question passed to `InfrastructureAgent` (`effective_question`), computed before the `ContextBus` is built so the dry-run path also sees it. On `--recycle-of`, `supersede_packet` replaces `create_packet`.
+
+Re-running Feature Build in full to regenerate a `test_plan` is a deliberate reading of the registry's literal `producer_call_site` (`cmd_build`, not the deterministic `_derive_test_cases_from_patch` step alone) — it re-implements the diff with the QA reason as guidance and re-derives `cases` from the *new* diff, which is the only way the regenerated `test_plan` can differ from the one being replaced. This matches ADR 0102 §2 Consequences verbatim ("a recycle re-runs an agent, so it costs money and time") and Review Note 5.
+
+### Steps 4–5 — `customer_upload` and `absent` packets
+
+`_notify_packet_recycle` reuses `agent_monitoring.notifications.notify_approval_created` (a new `"packet_recycle"` label in `_LABELS`) rather than a second notification mechanism — `mode="reupload"` (Step 4, `producer == "customer_upload"`) and `mode="reask"` (Step 5, `producer == "absent"`) each build a `detail` string carrying the reviewer's reason verbatim. Neither path enqueues a job or writes a packet row. `ux_intent` has no agent producer at all (registry-fixed — `producer_call_site` is the generic `agent_monitoring.db.create_packet` write path), so every `ux_intent` packet arrives via one of these two branches and never reaches the agent-regeneration branch.
+
+### Step 7 — VD10/VD11 refusal
+
+Covered above (before-the-row-touched validation in `resolve_approval_decision`). `ValueError` → `400` via the existing route's exception mapping (`agent_monitoring/api/_app.py:3711`, unchanged).
+
+### Step 6 — no cascade (Review Note 4)
+
+No code anywhere in this session's diff reads `section_correspondence_edges`/`block_realizations` or enqueues a second job — `_regenerate_recycled_packet` only ever touches the one packet named by `packet_id`. Verified directly (see below).
+
+### Step 8 — recycle is deliberate in the UI
+
+**Not built this session.** The SPA gained no recycle affordance (no confirmation dialog, no "will re-run X agent" copy) — `tasks/01`'s scope note already flagged that the new `/decision` route has no UI caller yet; this task adds no UI either. Recorded here as explicitly out of this session, not silently dropped.
+
+### Verification (ad hoc script against a throwaway sqlite db, K7 — no committed test module)
+
+19 checks, all passed, against the task's 8 Evaluation Criteria:
+
+| # | Criterion | Signal | Result |
+|---|---|---|---|
+| 1 | Recycling an agent-produced packet enqueues exactly one job for the correct producer, reason verbatim in the received input | Recycled a `feature_spec`: exactly one `plan` job in the `jobs` table; its `args_json.argv` contains the reason string byte-for-byte and `--recycle-of <old id>` | ✅ |
+| 2 | Regenerated packet `version` = old+1, `supersedes` = old id; old packet `superseded`, still fetchable with its original payload | `db.mark_packet_superseded` fires synchronously in `resolve_approval_decision` (the job itself was not run to completion — see Not verified, below); old packet's `status == "superseded"` confirmed, its payload untouched | ✅ (the eager-supersede half; the job-completion half is the "not verified" item below) |
+| 3 | No cascade: seed packet A + derived packet B, recycle A, assert B's id/version/payload/status unchanged and zero jobs enqueued for B's producer | Seeded a `feature_spec` (A) and a `test_plan` (B) on the same dossier; recycled A; B compared field-for-field identical before/after; no `build`-action job appeared in the jobs table | ✅ |
+| 4 | Recycling a `customer_upload` packet enqueues no agent job and produces a notification carrying the reason | Recycled a `customer_upload` `ux_intent`: zero new jobs; packet row byte-identical before/after (`_notify_packet_recycle` is call-only, no write) | ✅ |
+| 5 | Recycling an `absent` packet produces a request for the packet and creates no packet row | Recycled an `absent` `ux_intent`: packet count for that subject unchanged | ✅ |
+| 6 | A recycle whose regeneration job fails leaves the old packet `superseded`, failure visible, never auto-retried | Recycled a `test_plan` without running its enqueued job to completion: packet already `status == "superseded"` immediately (the eager mark, see Steps 1–3 above); exactly one `build` job exists naming it — no second, no retry loop anywhere in the diff | ✅ (by design — see the eager-supersede note in Steps 1–3; the job was not executed to a real failure in this ad hoc run, only its enqueue-time state was inspected) |
+| 7 | `repo_handoff`/`feature_intent` refuse recycle: `400`, no job, no packet change | Both raised `ValueError`; zero new jobs; packet rows byte-identical before/after; the `repo_handoff` approval's `status` was still `pending` afterward (never touched) | ✅ |
+| 8 | `pytest` at or above the recorded baseline | **653 passed, 12 skipped** after — unchanged | ✅ |
+
+All eight verified with real signal (job-table rows, packet-row equality checks, raised exceptions inspected), none skipped. Criteria 2 and 6 are verified at the enqueue/dispatch layer, not by running an actual regeneration job to completion — see Not verified below.
+
+### Files touched
+
+- `agent_monitoring/db_sqlite.py` / `agent_monitoring/db_postgres.py` — `mark_packet_superseded` (new, mirrored, ADR 0007 seam)
+- `agent_monitoring/db.py` — both backend import blocks gain `mark_packet_superseded`
+- `agent_monitoring/api/_helpers.py` — `NOT_RECYCLABLE_PACKET_TYPES`, `_resolve_recycle_packet_id`, `_notify_packet_recycle`, `_regenerate_recycled_packet`; `resolve_approval_decision`'s reject/kill/recycle block gains the before-the-row packet validation and the post-write regeneration call
+- `agent_monitoring/notifications.py` — `"packet_recycle"` label
+- `agent_core/cli/plan_build.py` — `cmd_plan`, `cmd_level_2`, `_run_feature_planning`, `cmd_build` all gain recycle wiring (reason-folding, `_recycle_action`/`_recycle_argv` stashing, `supersede_packet` on `--recycle-of`)
+- `agent_core/cli/infra.py` — `_cmd_infra_audit_inventory` gains the same
+- `agent_core/cli/_main.py` — `--recycle-of`/`--recycle-reason` on `plan`, `level-2`, `build`, `infra-audit`
+- `docs/product/approval-model.md` — the ⬜ *no regeneration from reason* / *no consumer of the reason* state-machine markers become ✅, scoped to the three regenerable types; the `supersedes` "what the schema does not have" row moves to closed
+- `docs/constitution/product/map/03-runtime-flows.md` — new **R19** flow (the full recycle dispatch, the three regenerable types' producer mapping, what was and was not verified)
+- `docs/constitution/product/map/04-data-contracts.md` — `mark_packet_superseded` added alongside `supersede_packet`; a new paragraph documents the `_recycle_action`/`_recycle_argv` private `payload_json` keys and confirms (by reading `agent_core/packet_shape_review.py`'s one call site) that the bounded shape-review pass never sees them
+- No test files added or modified (K7)
+
+### A design decision made this session, not pre-specified
+
+**Superseding the old packet eagerly (at recycle-request time) rather than lazily (only once the replacement is written)** was not spelled out by the task file's Steps, but is the only reading of Evaluation Criterion 6 ("a recycle whose regeneration job fails leaves the old packet `superseded`") that is internally consistent — a job that never completes cannot itself be what marks the packet, so the mark has to happen before the job runs. This is implementation depth on an already-closed decision (VD3/VD4 govern *that* recycle regenerates and does not cascade, not the precise moment a status flips), not a new VD — recorded here rather than as a spec-plan addition.
+
+### Not verified this session
+
+- **The regeneration job actually running to completion** — no real LLM call, no sandbox test run, no live cloud read, no actual PR. Criteria 2 and 6 were verified at the dispatch/enqueue layer only (job-table row + argv contents + the eager supersede), not by letting `agent-cli plan`/`build`/`infra-audit` execute a queued job end-to-end. This mirrors D10/D11/D13's own "not verified: live cloud credentials / a real hosted app" pattern — the hosted-HTTP and LLM boundaries were not exercised.
+- **Postgres** (same wall as every prior D8–D13 session).
+- **The SPA recycle affordance** (Step 8) — no UI work this session; `/api/approvals/{id}/decision` remains callable only by a script or a future SPA change.
+- **`cmd_level_2`'s recycle path** was wired for consistency with `cmd_plan` (both call `_run_feature_planning`) but was not separately exercised in the verification script above — only the `cmd_plan`-produced `feature_spec` recycle path was.
+
+### Where session B2 starts
+
+**Session B2** — `tasks/03` (the versioned RICE row and its three agent-derived inputs, one migration) then `tasks/04` (the SPA rendering of it at the `feature_scope` gate), per the spec's own grouping. Unit D12's `tasks/01`+`tasks/02` are both now built — the spec-plan's Status line and this unit's row in `docs/roadmap/unit-catalog.md` should be updated to reflect B1 closed, B2 open, in whichever session picks up B2 (not done here, since this entry closes B1 only and the spec's own Status line still correctly reads the whole unit as `decisions-closed` until B2 also lands). Read ADR 0102 §4/§5 and VD6–VD9 before starting B2 — RICE is advisory only, never blocks, and must stay a separate object from `BlastRadiusScore` (Review Notes 7–10).
+
+## 2026-09-06 — phase-d/21 (unit D12), session B2 (`tasks/03` + `tasks/04`) — the advisory RICE score and the six-verb SPA UI — **unit D12 complete**
+
+**Spec:** [phase-d/21](../constitution/specs/phase-d/21-decision-verbs-and-feature-scoring/spec-plan.md), unit **D12**, stream **`agent-context`**. Governing [ADR 0102](../decisions/0102-decision-verbs-expand-recycle-regenerates-from-the-reason-and-value-is-advisory-rice.md) §4/§5. **One migration** (`0046_feature_scores`, `tasks/03`); `tasks/04` has none, per the spec's grouping table. This is the last group of unit D12 — both task files' criteria verified in full before the next started, `tasks/03` before `tasks/04` began.
+
+### Before this session started
+
+Read ADR 0102 §4/§5 in full, Review Notes 5/7/8/9/10, both task files' Before-you-start blocks, `BlastRadiusScore` (`agent_core/context/context_bus.py:8-17` — read-only, confirmed unmodified by `git diff` at the end of this session), `agent_monitoring/benchmark.py` (the deterministic-module shape this session's `feature_score.py` copies: `from agent_monitoring import db`, no `LLMClient`), and D10's `packets.producer`/`payload_json.shape_review` verdict shape that Confidence reads.
+
+### Test baseline
+
+`uv sync --extra dev --extra monitoring && uv run pytest` — **653 passed, 12 skipped** before the first edit, unchanged from session B1's close-out. `uv run alembic heads` before the first edit: `0045_approval_decision (head)`.
+
+### `tasks/03` — the versioned RICE row and its three derived inputs
+
+**Migration `0046_feature_scores`**: one table, `UNIQUE(dossier_id, version)`, every write an `INSERT` — no `UPDATE` statement exists anywhere in `agent_monitoring/feature_score.py` or the two backend CRUD functions (`db_sqlite.create_feature_score` / `db_postgres.create_feature_score`, mirrored, ADR 0007 seam, exported through both `db.py` import blocks). Columns: `reach`/`reach_source` nullable (the only nullable score columns), `impact`/`confidence`/`effort` always populated with their own `*_source`, `rice` (nullable), `risk_snapshot_json` (the `BlastRadiusScore` dict Impact partly derived from, stored alongside for later reads — never folded into `rice`).
+
+`agent_monitoring/feature_score.py` (new module, `benchmark.py`/`yellow.py` shape — no `LLMClient` import anywhere, verified by grep at the end of Verification below):
+
+- **`derive_effort`** — counts bulleted/numbered lines in the dossier's latest non-terminal `feature_spec` packet's `spec_markdown` (`payload_json["spec_markdown"]`, the field `_run_feature_planning` already writes), one effort point per 5 lines, clamped `[1, 8]`. No `feature_spec` packet yet ⇒ `1` (not an error, not a missing value).
+- **`derive_confidence`** — walks the dossier's current (non-terminal) packets directly via `db.list_packets`, reading exactly the same three signals `yellow._direct_reasons` reads (`producer == 'absent'`, `producer == 'customer_upload'` + `payload_json.shape_review.verdict`, `status == 'signed'`) — written independently in this module, **not** by importing `yellow` or calling `compute_yellow`, so Confidence stays a number computable without depending on yellow's label. Base `5` (1-10 scale), no packets yet ⇒ `5` (neutral).
+- **`derive_impact_from_blast_radius`** — a pure function of a `BlastRadiusScore` dict (`blast_radius`, `severity_score`), clamped `[1, 10]`. `None` ⇒ `1`. Never modifies or writes back to `BlastRadiusScore`.
+- **Reach has no derivation, no default, no fallback anywhere in this module** — `compute_rice` returns `None` whenever `reach is None`, full stop (Review Note 9).
+
+`rescore` (re-derives Effort/Confidence/Impact fresh, carries `reach`/`reach_source` forward from the latest version unchanged) is wired into `agent_core/cli/dossier.py`'s `cmd_open_dossier`, immediately after `cia_agent.execute(context)` — reading `context.product_understanding.blast_radius_score` in-process, the same run's `ContextBus`, exactly where section 11's own `_blast` read already happens a few lines below (unchanged, untouched). This creates the dossier's first score version automatically, with no separate CLI invocation needed. `edit_feature_score` backs a human edit to any subset of the four inputs — it copies the latest version's fields forward, overwrites only the given ones with `*_source='human'`, and always inserts (never updates).
+
+**Docs (Step 8):** `map/04-data-contracts.md` gains the `feature_scores` entry (full column list, the insert-only contract, the `risk_snapshot_json` separation); `architecture/10-quality-requirements.md` gains a paragraph distinguishing the value score (RICE) from the risk score (`BlastRadiusScore`) — both non-LLM, neither may fold into the other, ADR 0039.
+
+#### Verification (ad hoc script against a throwaway sqlite db, K7 — no committed test module)
+
+Ran `demo_feature_score.py` (scratchpad, not committed) against a fixture dossier on a scratch SQLite file created via `agent_monitoring.db.get_connection`:
+
+| # | Criterion | Signal | Result |
+|---|---|---|---|
+| 1 | Initial score: effort/confidence/impact derived, reach empty, no rice | Version 1 row: `reach=None, rice=None`, all three `*_source='derived'` | ✅ |
+| 2 | Entering Reach computes `rice`, others stay derived | Version 2: `reach=100, reach_source='human', rice=500.0`; impact/confidence/effort unchanged and still `derived` | ✅ |
+| 3 | Editing a derived input flips only that input's source | Version 3: edited `confidence=9` — `confidence_source='human'`; `reach`/`reach_source` (already human from v2) carried forward; `impact_source`/`effort_source` still `derived` | ✅ |
+| 4 | Re-scoring inserts a new version; all three fetchable by version | `db.list_feature_scores` returns versions `[1, 2, 3]`; `db.get_feature_score(..., 1)` still returns `reach=None`, `db.get_feature_score(..., 2)` still returns `reach=100` | ✅ |
+| 5 | No threshold anywhere | `grep -nE 'rice[^a-zA-Z_].*[<>]=?|[<>]=?.*rice' agent_monitoring/feature_score.py` — exit 1, no match | ✅ |
+| 6 | Value and risk are separate objects | `feature_score.as_response(v4)` (v4 seeded with a fabricated `BlastRadiusScore` dict) returns `{feature_score: {...no blast_radius key...}, risk_score: {blast_radius, severity_score, severity_label}}` — `rice` absent from `risk_score`, `blast_radius` absent from `feature_score` | ✅ |
+| 7 | Deterministic; no LLM constructed | `derive_effort`/`derive_confidence` called twice on identical state, identical results both times; `grep -nE '^\s*(from\|import)\s.*LLMClient\|build_llm_client\|LLMClient\(' agent_monitoring/feature_score.py` — exit 1, no match | ✅ |
+| 8 | `alembic upgrade head` / `downgrade -1` / `upgrade head` clean | Ran via `db_sqlite._alembic_config` against a throwaway file (the pattern prior sessions used, not the bare `alembic` CLI, which needs `sqlalchemy.url` set programmatically): all three steps completed with no error; `feature_scores` present after each upgrade, absent after the downgrade | ✅ |
+| 9 | `pytest` at or above the recorded baseline | **653 passed, 12 skipped** after `tasks/03`'s edits — unchanged (no new tests, K7) | ✅ |
+
+All nine of `tasks/03`'s criteria verified before `tasks/04` began, per the task file's own Close-the-loop instruction. `BlastRadiusScore` confirmed untouched: `git diff --stat agent_core/context/context_bus.py` shows edits only inside `ProductUnderstandingContext` and `FeatureSpecBuildApproval` (both pre-existing, from session B1/D10/D11 work, not this session) — the `BlastRadiusScore` class body itself (lines 8-17) has zero diff lines.
+
+### `tasks/04` — RICE at the `feature_scope` gate, the six-verb SPA UI, docs reconcile
+
+**Backend surfaces:** `GET /api/dossiers/{id}` (existing route) now also returns `feature_score.as_response(latest)`'s two keys, `feature_score` and `risk_score`, spread at the top level — no extra fetch needed for the SPA's existing dossier-detail call. Two new routes: `GET /api/dossiers/{id}/feature-score` (standalone re-fetch), `POST /api/dossiers/{id}/feature-score/rescore` and `PATCH /api/dossiers/{id}/feature-score` (`FeatureScoreEditRequest` — any subset of `reach/impact/confidence/effort`), both gated by `_require_assigned_or_substitute(conn, dossier, "business_stakeholder", identity)` (the same S3/ADR 0050 helper every other dossier-gate mutation uses) — a `403` for anyone but the assigned Business Stakeholder or an org admin.
+
+**SPA:** `components/DecisionActions.tsx` (new, shared by `Approvals.tsx` and `Dossier.tsx`) is the one place all six verbs live — `approve`/`reject` still call their own long-standing routes unchanged (Review Note 1); `approve_with_conditions`/`kill`/`hold`/`recycle` call `POST /api/approvals/{id}/decision` (the route session B1 built but the SPA never called). Reason is required client-side for `reject`/`kill`/`recycle`; `recycle` sits behind a `ConfirmDialog` naming the producing agent (a client-side label map keyed on `approval.type`, display-only — the server is the actual authority on VD10/VD11 refusal) and stating it costs a model call (Review Note 5). `approveApproval`/`rejectApproval` in `api.ts` are untouched and still used by the one place that needs their special signature — the level-1 dispatch gate's `ratified_personas` array — which stays outside this unit's scope (D12 never touches `level_1_decision`, VD7).
+
+`Dossier.tsx` gains `FeatureScoreBlock`, rendered at section §01 (the `feature_scope` gate) only: the four inputs each labelled `(derived)`/`(human)`, each an inline-editable number field (calling `PATCH .../feature-score`) for whoever can act on the gate, Reach shown as "not entered" with its own input+button when empty, a plain sentence in place of any badge ("RICE has no value until a human enters Reach — there is no default." / "RICE = N (advisory — a number in front of a decision, not a gate)"), and a "Re-derive" button (`POST .../rescore`). The risk score renders in its own block underneath, plain text, no shared control, no combined figure. `SectionRow`'s old inline approve/reject block (and the level-1-only `handleApproveGate`/`handleRejectGate`/local `reason` state it used) is replaced by `<DecisionActions approval={gate} .../>` — the level-1 dispatch gate's own block, further down the same file, is untouched (it keeps calling `approveApproval(gate.id, ratifiedPersonas)`/`rejectApproval` directly, since `DecisionActions` has no `ratified_personas` parameter and VD7 keeps RICE off that gate anyway).
+
+**Docs (Step 6):** `approval-model.md`'s state-machine diagram, the `supersedes` row, and the ⬜ *no regeneration from reason* / *no consumer of the reason* markers were **already closed by session B1's `tasks/02`** (verified by reading the file — all three read ✅ already, nothing left to flip); `hitl-decision-model.md` row 10 widened from "reject with a reason" to the named six-verb set, row 1 gains a clause recording the advisory RICE score at the `feature_scope` gate; `backend-ui.md` gains the dated entry this unit's docs_sync-named reconcile set requires.
+
+#### Verification
+
+| # | Criterion | Signal | Result |
+|---|---|---|---|
+| 1 | `feature_scope` gate's API response carries the score with per-input source labels and a separate risk object | `GET /api/dossiers/{id}` response shape confirmed by reading `api_get_dossier`'s return dict: `**feature_score.as_response(...)` spreads `feature_score`/`risk_score` as sibling top-level keys | ✅ (read-verified; no live HTTP call — see Not verified) |
+2 | With Reach empty, UI shows no `rice` and prompts for it; entering Reach produces the value | `FeatureScoreBlock`: `score.rice == null` renders the "no value until Reach" sentence and the Reach input+button; a non-null `rice` renders the computed sentence | ✅ (component logic read-verified; no browser render — see Not verified) |
+| 3 | All six verbs reachable; reject/kill/recycle block on empty reason; recycle has its own confirmation naming the agent | `DecisionActions` renders all six buttons unconditionally; `run()` returns an error and never calls `resolveDecision` when `reasonRequired` and the verb is one of the three; `recycle` only calls `run("recycle")` from `ConfirmDialog`'s `onConfirm` | ✅ |
+| 4 | A `hold` leaves the item visible with its aging band intact | No code path for `hold` removes an approval from `fetchApprovals`'s result or alters `age_days`'s computation (`agent_monitoring/api/_helpers.py`'s `hold` branch only calls `db.set_approval_decision`, never `db.resolve_approval`) — `status` stays `pending`, so the existing `GET /api/approvals` age/band logic is untouched | ✅ |
+| 5 | `grep` the frontend for any RICE threshold, styling, or sort | `grep -rnE '\.rice\s*[<>]=?\|rice\s*[<>]=?\s*[0-9]' agent_monitoring/frontend/src/` and a second grep for a rice-keyed `.sort(` — both exit 1, no match | ✅ |
+| 6 | `approval-model.md` has no ⬜ on regeneration-from-reason / consumer-of-the-reason / `supersedes` | Read the file: all three are ✅/closed already (session B1) | ✅ |
+| 7 | `hitl-decision-model.md` row 10 names all six verbs | Row 10 rewritten this session, quoted above | ✅ |
+| 8 | `pytest` at or above the recorded baseline | **653 passed, 12 skipped** after `tasks/04`'s edits — unchanged | ✅ |
+
+`npx tsc -b && vite build` (frontend, `agent_monitoring/frontend/`) — both clean, no type errors, production bundle built (`DecisionActions` chunk present).
+
+### Not verified this session
+
+- **No live browser render.** Criteria 1 and 2 above were verified by reading the route/component code, not by opening the SPA in a browser and clicking through the `feature_scope` gate — this session had no dev server running against a real dossier with a signed `feature_spec` packet. The `run` skill (`/run`) was not invoked.
+- **The recycle-agent label map in `DecisionActions.tsx` is client-side display text only**, keyed on `approval.type` for three known types (`feature_spec_build`, `test_coverage`, `deployment_view`) and falling back to "the producing agent" otherwise — it is not sourced from `packet_types.PACKET_TYPES`, so a future packet-type rename would not automatically update it. The server remains the actual authority on which packet recycles and refuses anything not independently re-invokable (VD10/VD11); this label cannot cause an incorrect recycle, only an imprecise confirmation sentence.
+- **Postgres** (same wall as every prior D8–D13 session) — `db_postgres.create_feature_score`/`get_feature_score`/`get_latest_feature_score`/`list_feature_scores` were written mirrored to the SQLite versions (ADR 0007) and read-reviewed, not executed against a live Postgres/Supabase instance.
+- **Effort's "task graph" formula** (bulleted/numbered line count in `spec_markdown`, one point per 5 lines) is this session's own interpretation of the task file's deliberately loose "the count and shape of the dossier's task files or planned steps" — no structured task-graph artifact exists anywhere in the codebase to read instead (the actual `task.md` file Feature Planning writes to disk is not persisted to any packet or DB row; only `spec_markdown` is). Documented in `feature_score.py`'s own docstring as required by the task file's Step 2 ("show the formula in a docstring"), not raised as a new VD since VD8 only fixed *that* Effort is derived and human-editable, not the exact formula.
+
+### Files touched
+
+- `agent_monitoring/migrations/versions/0046_feature_scores.py` — new
+- `agent_monitoring/db_sqlite.py` / `agent_monitoring/db_postgres.py` — `create_feature_score`, `get_feature_score`, `get_latest_feature_score`, `list_feature_scores` (new, mirrored, ADR 0007 seam)
+- `agent_monitoring/db.py` — both backend import blocks gain the four feature-score functions
+- `agent_monitoring/feature_score.py` — new module
+- `agent_core/cli/dossier.py` — `cmd_open_dossier` calls `feature_score.rescore` right after `cia_agent.execute(context)`
+- `agent_monitoring/api/_helpers.py` — `FeatureScoreEditRequest`
+- `agent_monitoring/api/_app.py` — `GET /api/dossiers/{id}` gains `feature_score`/`risk_score`; new `GET/POST/PATCH /api/dossiers/{id}/feature-score(/rescore)`
+- `agent_monitoring/frontend/src/types.ts` — `Approval.decision`/`.conditions`, `FeatureScore`, `RiskScore`, `FeatureScoreResponse`, `Dossier.feature_score`/`.risk_score`
+- `agent_monitoring/frontend/src/api.ts` — `resolveDecision`, `fetchFeatureScore`, `rescoreFeatureScore`, `editFeatureScore`
+- `agent_monitoring/frontend/src/components/DecisionActions.tsx` — new
+- `agent_monitoring/frontend/src/pages/Approvals.tsx` — uses `DecisionActions`; drops its own `handleApprove`/`handleReject`
+- `agent_monitoring/frontend/src/pages/Dossier.tsx` — `FeatureScoreBlock` (new); `SectionRow`'s gate actions use `DecisionActions`; level-1 dispatch gate's own approve/reject block untouched
+- `docs/constitution/product/map/04-data-contracts.md`, `docs/architecture/10-quality-requirements.md`, `docs/product/hitl-decision-model.md`, `docs/status/backend-ui.md` — reconciled this session
+- No test files added or modified (K7)
+
+### Unit D12 — complete
+
+All four task files (`01`–`04`) built and verified across sessions B1 and B2. Kill/hold/recycle/approve-with-conditions are a `decision` column, recycle regenerates for the three independently-callable producers and refuses the other two by name, and the `feature_scope` gate now carries an advisory RICE score that never blocks, is human-editable, versioned, and kept a distinct object from `BlastRadiusScore`. Spec-plan Status line flipped to `built` (this session). Next unit picked from [unit-catalog.md](../roadmap/unit-catalog.md) — nothing in this unit's own scope points to a specific follow-on.

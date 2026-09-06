@@ -71,12 +71,110 @@ def _ticket_to_request_text(ticket) -> str:
     return request_text
 
 
+def _create_ticket_feature_intent(
+    conn, tenant_id, *, ticket, provider, feature_request, subject_type, subject_id
+) -> dict:
+    """Mint the `draft` `feature_intent` the ADO ticket ingress PRODUCES (unit D13,
+    ADR 0103 §3, VD6/VD7).
+
+    `producer='customer_upload'` — the document is the customer's, authored in their
+    tracker outside our loop; recording it as `agent` would be a provenance lie
+    (ADR 0099). `produced_by` is `"<provider>:<work-item-key>"`. It is **never
+    auto-signed** (ADR 0035) — the feature reads yellow until a Business Stakeholder
+    signs. `Ticket.is_thin` (deterministic, already computed) is written as the
+    shape-review verdict, tagged with its source so it is never mistaken for ADR 0099
+    §5's bounded LLM pass — a thin ticket then fires the existing
+    `shape_review_thin_or_missing` yellow condition with no new yellow logic.
+    """
+    payload = {
+        "summary": (ticket.title or spec_approval_summary(feature_request) or ticket.key),
+        "shape_review": {
+            "verdict": "thin" if ticket.is_thin else "usable",
+            "source": "Ticket.is_thin (deterministic — NOT the ADR 0099 §5 bounded LLM pass)",
+        },
+    }
+    if ticket.acceptance_criteria:
+        payload["success_criteria"] = list(ticket.acceptance_criteria)
+    return monitoring_db.create_packet(
+        conn,
+        tenant_id,
+        type="feature_intent",
+        producer="customer_upload",
+        produced_by=f"{provider}:{ticket.key}",
+        subject_type=subject_type,
+        subject_id=subject_id,
+        payload_json=payload,
+        status="draft",
+    )
+
+
+def _derive_test_cases_from_patch(patch: str) -> list:
+    """The `cases` list the `test_plan` registry shape requires (unit D13, ADR 0103 §4,
+    VD9), derived from the test functions the build's diff **actually adds** — not a
+    restatement of the task file. Language-agnostic best effort: added `def test_*`,
+    `it(...)` / `test(...)` / `describe(...)`, and `[Fact]`/`[Test]`-style methods.
+    Always non-empty — if nothing matched, one case pointing at the diff, so the packet
+    still carries a reviewable shape."""
+    added = "\n".join(
+        line[1:]
+        for line in patch.splitlines()
+        if line.startswith("+") and not line.startswith("+++")
+    )
+    names: list = []
+    for m in re.finditer(r"def\s+(test_\w+)", added):
+        names.append(m.group(1))
+    for m in re.finditer(r"\b(?:it|test|describe)\(\s*[\"'`]([^\"'`]+)", added):
+        names.append(m.group(1))
+    for m in re.finditer(r"(?:public|void|func|fn)\s+([A-Za-z_]\w*)\s*\([^)]*\)\s*\{", added):
+        names.append(m.group(1))
+    seen = [n for n in dict.fromkeys(names) if n]
+    if not seen:
+        return [
+            {
+                "name": "tests included in the implementation diff",
+                "description": (
+                    "Feature Build wrote the tests inline in the patch; the draft PR "
+                    "diff is the authoritative list."
+                ),
+                "source": "feature_build self-check (diff had no recognisable test-name pattern)",
+            }
+        ]
+    return [
+        {
+            "name": n,
+            "description": f"Exercised by `{n}`, added in this build's diff.",
+            "source": "feature_build self-check — derived from the diff",
+        }
+        for n in seen
+    ]
+
+
+def spec_approval_summary(feature_request: str) -> str:
+    """First non-empty line of the request, capped — the one-line summary carried on both
+    the `feature_spec` packet and the `feature_spec_build` approval (unit D11)."""
+    return feature_request.strip().splitlines()[0][:200] if feature_request.strip() else ""
+
+
 def cmd_plan(args: argparse.Namespace) -> int:
     """Feature Planning: turn a plain-language feature request into a Spec Plan + Task
     File, or a short list of clarifying questions if the request is underspecified."""
     repo_root = Path(args.repo_path).resolve()
+    from_ticket = getattr(args, "from_ticket", False)
+    packet_id = getattr(args, "packet_id", None)
+    dossier_id = getattr(args, "dossier_id", None)
+    ticket_packet = None  # the ingress-produced `feature_intent`, created below (VD6)
 
-    if getattr(args, "from_ticket", False):
+    # unit D13 (ADR 0103 §3): the ingress *produces* a packet; a consumed one alongside
+    # it would be two lookup paths (ADR 0101 §1). Usage error, before the ticket fetch.
+    if from_ticket and packet_id:
+        print(
+            "Error: --from-ticket and --packet-id are mutually exclusive — the ticket "
+            "ingress mints its own 'feature_intent' packet (ADR 0103 §3).",
+            file=sys.stderr,
+        )
+        return 2
+
+    if from_ticket:
         # Webhook worker path (ADR 0059): the ADO handler enqueued only the work-item
         # reference — the blocking `get_ticket` fetch happens here, out of the request
         # path. A fetch failure (404, auth, timeout) raises → this command exits non-zero
@@ -108,6 +206,65 @@ def cmd_plan(args: argparse.Namespace) -> int:
         print("Error: one of --request, --request-file, --from-ticket is required", file=sys.stderr)
         return 1
 
+    # Unit D12 tasks/02 (ADR 0102 §2): a recycle re-runs Feature Planning with the
+    # reviewer's reason folded into the request text — the base (pre-fold) text is what
+    # gets stashed as this run's own `_recycle_argv` a few lines below, so a *second*
+    # recycle does not compound the previous reason into the stored replay text.
+    recycle_of = getattr(args, "recycle_of", None)
+    recycle_reason = getattr(args, "recycle_reason", None)
+    base_feature_request = feature_request
+    plan_recycle_argv = ["--repo-path", str(repo_root), "--request", base_feature_request, "--output-dir", str(args.output_dir)]
+    if packet_id:
+        plan_recycle_argv += ["--packet-id", packet_id]
+    if dossier_id:
+        plan_recycle_argv += ["--dossier-id", dossier_id]
+    if recycle_reason:
+        feature_request = (
+            "[Recycled — Feature Planning is regenerating this spec from a reviewer's "
+            f"reason]\nReason: {recycle_reason}\n\n{feature_request}"
+        )
+
+    # unit D13 (ADR 0103 §3, VD5): the human-invoked path is admission-checked exactly
+    # as `cmd_build` is — before any LLM client is built and before any run record is
+    # started. The ticket ingress path is exempt: it *produces* a packet (below), it does
+    # not consume one (ADR 0103 §3 — an ingress is a producer; fail-closed governs
+    # consumption). There is no flag that reaches the ingress branch.
+    if not from_ticket:
+        from agent_core.packet_admission import (
+            PacketAdmissionError,
+            REFUSAL_MISSING,
+            format_refusal,
+            require_admitted_packet,
+        )
+
+        if not packet_id:
+            print(
+                format_refusal(
+                    PacketAdmissionError(
+                        reason=REFUSAL_MISSING,
+                        expected_type="feature_intent",
+                        detail=(
+                            "agent-cli plan requires --packet-id naming a signed "
+                            "'feature_intent' packet on its human-invoked path (VD5). "
+                            "There is no override flag."
+                        ),
+                    )
+                ),
+                file=sys.stderr,
+            )
+            return 1
+        try:
+            require_admitted_packet(packet_id, expected_type="feature_intent")
+        except PacketAdmissionError as err:
+            print(format_refusal(err), file=sys.stderr)
+            return 1
+        if dossier_id:
+            from agent_core.cli.native import _admit_ratified_set
+
+            rc = _admit_ratified_set(dossier_id)
+            if rc != 0:
+                return rc
+
     config = load_config(repo_root)
     if not config_has_credentials(config):
         print("Error: LLM API key not found in environment or config files.", file=sys.stderr)
@@ -134,6 +291,76 @@ def cmd_plan(args: argparse.Namespace) -> int:
         action="plan",
         initiated_by=_resolve_initiated_by(args, repo_root),
     )
+
+    subject_type = "dossier" if dossier_id else "run"
+    subject_id = dossier_id or run_record.run_id
+
+    if from_ticket:
+        # unit D13 (ADR 0103 §3, VD6/VD7): the machine-triggered ingress PRODUCES a
+        # `feature_intent` — it does not consume one. Nobody signs it here; the feature
+        # reads yellow until a Business Stakeholder does. `require_admitted_packet` is
+        # deliberately NOT called on this path (Review Note 1 — an admit-then-catch is a
+        # bypass with a `try` around it). The boundary is still enforced, one step
+        # downstream, at the already-fail-closed `feature_spec` gate in `cmd_build`.
+        conn = monitoring_db.get_connection()
+        try:
+            ticket_packet = _create_ticket_feature_intent(
+                conn,
+                run_record.tenant_id,
+                ticket=ticket,
+                provider=args.ticket_provider,
+                feature_request=feature_request,
+                subject_type=subject_type,
+                subject_id=subject_id,
+            )
+        finally:
+            conn.close()
+        logger.info(
+            "ticket ingress produced draft feature_intent packet %s (producer=customer_upload) "
+            "— the feature reads yellow until a Business Stakeholder signs it",
+            ticket_packet["id"],
+        )
+
+    return _run_feature_planning(
+        args, context, run_record, repo_root, feature_request,
+        subject_type=subject_type, subject_id=subject_id,
+        recycle_of=recycle_of, recycle_producer_action="plan", recycle_producer_argv=plan_recycle_argv,
+    )
+
+
+def _run_feature_planning(
+    args: argparse.Namespace,
+    context: ContextBus,
+    run_record,
+    repo_root: Path,
+    feature_request: str,
+    *,
+    subject_type: str,
+    subject_id: str,
+    repo_connection_ids: Optional[List[str]] = None,
+    recycle_of: Optional[str] = None,
+    recycle_producer_action: Optional[str] = None,
+    recycle_producer_argv: Optional[List[str]] = None,
+) -> int:
+    """Run Feature Planning against an already-built `ContextBus` and an open run record,
+    write `spec.md` / `task.md`, mint the `draft` `feature_spec` packet and open the
+    `feature_spec_build` gate. Shared by `cmd_plan` (the human / ticket path) and
+    `cmd_level_2` (per-repo planning against a `repo_handoff`) so there is one planning
+    flow, not two (spec phase-d/22 `tasks/04` step 2 — no new agent, no new LLM path).
+
+    `repo_connection_ids`, when given, is stamped on the `feature_spec` packet so the
+    per-repo build admits it through `tasks/03`'s unchanged path (`tasks/04` step 3).
+
+    `recycle_producer_action`/`recycle_producer_argv` (unit D12 tasks/02, ADR 0102 §2) are
+    always stashed onto the packet this call produces — the exact `agent-cli <action>
+    <argv>` that would re-invoke this same planning, so a *later* recycle of the packet
+    this call is about to write can replay it. `recycle_of`, given only when this call
+    *is itself* a recycle re-run, points at the packet being regenerated: the new packet
+    supersedes it (`db.supersede_packet`) instead of being created fresh."""
+    ticket_key = getattr(args, "ticket_key", None)
+    ticket_url = getattr(args, "ticket_url", None)
+    ticket_provider = getattr(args, "ticket_provider", None)
+    ticket_thin = getattr(args, "ticket_thin", False)
     try:
         planning_agent = FeaturePlanningAgent(build_llm_client(load_config(repo_root, agent="feature_planning")))
         planning_agent.execute(context)
@@ -161,14 +388,14 @@ def cmd_plan(args: argparse.Namespace) -> int:
         task_path = output_dir / "task.md"
 
         task_file_text = result.task_file
-        if args.ticket_key:
+        if ticket_key:
             # Carries the ticket through to `agent-cli build --task-file ...` without a
             # second flag a human would have to remember to pass — build extracts this
             # marker straight back out of the task file it already reads (Verified
             # Decision D6, phase-2/03 task 03 step 4).
             task_file_text += (
-                f"\n\n{TICKET_MARKER_PREFIX}key={args.ticket_key} "
-                f"url={args.ticket_url or ''} -->\n"
+                f"\n\n{TICKET_MARKER_PREFIX}key={ticket_key} "
+                f"url={ticket_url or ''} -->\n"
             )
         spec_path.write_text(result.spec_plan, encoding="utf-8")
         task_path.write_text(task_file_text, encoding="utf-8")
@@ -179,25 +406,25 @@ def cmd_plan(args: argparse.Namespace) -> int:
         print(result.task_file)
         print(f"\nWritten to {spec_path} and {task_path}")
 
-        if args.ticket_key and args.ticket_url and args.ticket_provider:
+        if ticket_key and ticket_url and ticket_provider:
             # Non-fatal by design (task 03 step 3) — the spec artifact above already
             # exists whether or not the write-back comment lands.
-            if args.ticket_provider == "ado":
+            if ticket_provider == "ado":
                 try:
                     from agent_core.integrations import ado_boards
                     from agent_core.models.ticket import Ticket
 
                     ticket = Ticket(
-                        id=args.ticket_key, key=args.ticket_key, title="",
-                        url=args.ticket_url, provider="ado",
+                        id=ticket_key, key=ticket_key, title="",
+                        url=ticket_url, provider="ado",
                     )
-                    ado_boards.post_spec(ticket, result.spec_plan, thin=args.ticket_thin)
-                    print(f"Spec written back as a comment on {args.ticket_key}.")
+                    ado_boards.post_spec(ticket, result.spec_plan, thin=ticket_thin)
+                    print(f"Spec written back as a comment on {ticket_key}.")
                 except Exception as exc:
-                    logger.warning("Ticket write-back to %s failed (spec artifact still saved): %s", args.ticket_key, exc)
-                    print(f"Warning: could not write the spec back to {args.ticket_key}: {exc}", file=sys.stderr)
+                    logger.warning("Ticket write-back to %s failed (spec artifact still saved): %s", ticket_key, exc)
+                    print(f"Warning: could not write the spec back to {ticket_key}: {exc}", file=sys.stderr)
             else:
-                logger.warning("No write-back client for ticket provider '%s'; skipping.", args.ticket_provider)
+                logger.warning("No write-back client for ticket provider '%s'; skipping.", ticket_provider)
 
         # phase-2/04: a PM approves the generated spec before Feature Build ever runs.
         # `feature_spec_build` approval created unconditionally on a successful plan,
@@ -208,17 +435,53 @@ def cmd_plan(args: argparse.Namespace) -> int:
         # build_argv_extra excludes --task-file deliberately — task.md on disk can't be
         # trusted to still hold this exact content by approval time; the approve handler
         # (Task 02) writes task_file_text fresh instead.
-        spec_approval = FeatureSpecBuildApproval(
-            spec_markdown=result.spec_plan,
-            task_file_content=task_file_text,
-            repo_root=str(repo_root),
-            request_summary=feature_request.strip().splitlines()[0][:200] if feature_request.strip() else "",
-            build_argv_extra=["--repo-path", str(repo_root)],
-        )
         from agent_monitoring.notifications import notify_approval_created
 
         conn = monitoring_db.get_connection()
         try:
+            # Unit D11 (ADR 0101): the typed `feature_spec` packet that will admit the
+            # build. Created `draft` here; the PM's approval of the gate below is the
+            # human signing act (`_approve_feature_spec_build_approval` calls
+            # `sign_packet` and threads `--packet-id` into the enqueued build).
+            # Unit D13 (ADR 0103 §2/VD4): `--dossier-id` ⇒ the packet is dossier-subjected
+            # so yellow and the Required Inputs panel see it; absent ⇒ run-subjected,
+            # exactly as D11 shipped.
+            feature_spec_payload = {
+                "summary": spec_approval_summary(feature_request),
+                "acceptance_criteria": [],
+                "spec_markdown": result.spec_plan,
+            }
+            if recycle_producer_action and recycle_producer_argv:
+                # Unit D12 tasks/02: stashed on every feature_spec packet, recycle or
+                # not, so a *future* recycle of this one has something to replay.
+                feature_spec_payload["_recycle_action"] = recycle_producer_action
+                feature_spec_payload["_recycle_argv"] = recycle_producer_argv
+            if recycle_of:
+                feature_spec_packet = monitoring_db.supersede_packet(
+                    conn, run_record.tenant_id, recycle_of,
+                    payload_json=feature_spec_payload, producer="agent", produced_by="feature_planning",
+                )
+            else:
+                feature_spec_packet = monitoring_db.create_packet(
+                    conn,
+                    run_record.tenant_id,
+                    type="feature_spec",
+                    producer="agent",
+                    produced_by="feature_planning",
+                    subject_type=subject_type,
+                    subject_id=subject_id,
+                    payload_json=feature_spec_payload,
+                    repo_connection_ids=repo_connection_ids,
+                    status="draft",
+                )
+            spec_approval = FeatureSpecBuildApproval(
+                spec_markdown=result.spec_plan,
+                task_file_content=task_file_text,
+                repo_root=str(repo_root),
+                request_summary=spec_approval_summary(feature_request),
+                build_argv_extra=["--repo-path", str(repo_root)],
+                feature_spec_packet_id=feature_spec_packet["id"],
+            )
             approval_id = monitoring_db.create_feature_spec_build_approval(
                 conn, run_record.run_id, spec_approval.model_dump_json()
             )
@@ -238,11 +501,180 @@ def cmd_plan(args: argparse.Namespace) -> int:
     return 0
 
 
+def _handoff_scope_text(packet: dict) -> str:
+    """Turn an admitted `repo_handoff` packet into the scoped request Feature Planning
+    plans against — this repo's `slice` and `seam_contracts`, not the whole feature
+    description (spec phase-d/22 `tasks/04` step 2)."""
+    payload = packet.get("payload_json") or {}
+    lines = [
+        payload.get("feature_description")
+        or "(the level-1 hand-off carried no feature description)",
+        "",
+        "## Scope for THIS repo — from the level-1 hand-off; do not exceed it",
+    ]
+    blocks = (payload.get("slice") or {}).get("blocks") or []
+    if blocks:
+        lines.append("\nBlocks in this repo's slice:")
+        for b in blocks:
+            lines.append(
+                f"- {b.get('block_key')}: {b.get('name')} — {b.get('purpose')}"
+            )
+            for p in b.get("paths") or []:
+                lines.append(f"    path: {p}")
+    seams = payload.get("seam_contracts") or []
+    if seams:
+        lines.append("\nSeam contracts to honour:")
+        for s in seams:
+            lines.append(
+                f"- {s.get('seam_key')} ({s.get('contract_kind')}) "
+                f"provider={s.get('provider_block_key')} stability={s.get('stability')}"
+            )
+    if payload.get("unknown_consumer_seams"):
+        lines.append(
+            "\nSeams with unknown consumers (human check): "
+            + ", ".join(payload["unknown_consumer_seams"])
+        )
+    return "\n".join(lines)
+
+
+def cmd_level_2(args: argparse.Namespace) -> int:
+    """The level-2 session as a command (spec phase-d/22 `tasks/04`, ADR 0103 §5,
+    ADR 0031). Admits a signed `repo_handoff` **keyed on this repo's
+    `repo_connection_id`** — a multi-repo feature refuses another repo's packet — then
+    plans against that hand-off's slice and produces **that repo's own `feature_spec`**,
+    so the per-repo build is admitted by `tasks/03`'s unchanged path. Not an overload of
+    `agent-cli plan`, not a skill-only path (VD10)."""
+    repo_root = Path(args.repo_path).resolve()
+
+    from agent_core.packet_admission import (
+        PacketAdmissionError,
+        format_refusal,
+        require_admitted_packet,
+    )
+
+    try:
+        admitted = require_admitted_packet(
+            args.handoff_packet_id,
+            expected_type="repo_handoff",
+            repo_connection_id=args.repo_connection_id,
+        )
+    except PacketAdmissionError as err:
+        print(format_refusal(err), file=sys.stderr)
+        return 1
+
+    packet = admitted.packet
+    dossier_id = packet.get("subject_id")
+    feature_request = _handoff_scope_text(packet)
+
+    # Unit D12 tasks/02 (ADR 0102 §2): same recycle wiring as `cmd_plan` — the reviewer's
+    # reason is folded into the request text seen by Feature Planning, and the argv
+    # needed to replay this exact level-2 session is stashed on the packet it produces.
+    recycle_of = getattr(args, "recycle_of", None)
+    recycle_reason = getattr(args, "recycle_reason", None)
+    level2_recycle_argv = [
+        "--repo-path", str(repo_root),
+        "--handoff-packet-id", args.handoff_packet_id,
+        "--repo-connection-id", args.repo_connection_id,
+    ]
+    if recycle_reason:
+        feature_request = (
+            "[Recycled — Feature Planning is regenerating this per-repo spec from a "
+            f"reviewer's reason]\nReason: {recycle_reason}\n\n{feature_request}"
+        )
+
+    config = load_config(repo_root)
+    if not config_has_credentials(config):
+        print("Error: LLM API key not found in environment or config files.", file=sys.stderr)
+        return 1
+
+    context = ContextBus(
+        feature_request=feature_request,
+        metadata={"repo_root": str(repo_root)},
+    )
+    logger.info("Running Product Understanding Agent...")
+    ProductUnderstandingAgent().execute(context)
+    if context.product_understanding:
+        context.metadata.setdefault("produced_by", {})["product_understanding"] = "product_understanding"
+
+    logger.info("Running Feature Planning Agent (level-2, scoped to the repo hand-off)...")
+    run_record = start_run_record(
+        tenant_id="local",
+        repo=repo_root.name,
+        pr_number=0,
+        action="level-2",
+        initiated_by=_resolve_initiated_by(args, repo_root),
+    )
+    return _run_feature_planning(
+        args, context, run_record, repo_root, feature_request,
+        subject_type="dossier", subject_id=dossier_id,
+        repo_connection_ids=[args.repo_connection_id],
+        recycle_of=recycle_of, recycle_producer_action="level-2", recycle_producer_argv=level2_recycle_argv,
+    )
+
+
 def cmd_build(args: argparse.Namespace) -> int:
     """Feature Build: implement an approved Task File as code + tests, self-check the
     diff via Change Impact Analysis, and open a draft PR if the sandbox tests pass."""
     repo_root = Path(args.repo_path).resolve()
+
+    # Unit D11 (ADR 0101): admission check, before anything is read or any run recorded.
+    # Fail closed — a missing/unsigned/wrong/unreachable packet ends the command here,
+    # non-zero, with no run record. No override flag exists (VD3).
+    from agent_core.packet_admission import (
+        PacketAdmissionError,
+        format_refusal,
+        require_admitted_packet,
+    )
+
+    try:
+        require_admitted_packet(args.packet_id, expected_type="feature_spec")
+    except PacketAdmissionError as err:
+        print(format_refusal(err), file=sys.stderr)
+        return 1
+
+    # Unit D13 (ADR 0103 §2/VD4, Review Note 5): `--dossier-id` ⇒ the dossier's whole
+    # ratified required set is admission-checked **in addition to** the unconditional
+    # `feature_spec` check above — never *instead of* it, or the no-dossier path would
+    # stop enforcing `feature_spec` and un-fix the bug ADR 0101 exists for.
+    dossier_id = getattr(args, "dossier_id", None)
+    qa_ratified = False
+    if dossier_id:
+        from agent_core.cli.native import _admit_ratified_set, _load_required_set
+
+        doc, refusal = _load_required_set(dossier_id)
+        if refusal is not None:
+            print(refusal, file=sys.stderr)
+            return 1
+        rc = _admit_ratified_set(dossier_id, doc=doc)
+        if rc != 0:
+            return rc
+        # `test_plan` was deliberately NOT admitted above (it is the merge gate's input,
+        # circular at Step 0 — VD8, Review Note 4). Remember whether it will be owed.
+        qa_ratified = "qa_test_owner" in (doc.get("ratified_personas") or [])
+
     task_file_content = Path(args.task_file).read_text(encoding="utf-8")
+
+    # Unit D12 tasks/02 (ADR 0102 §2): a recycle re-runs Feature Build with the QA
+    # reviewer's reason folded into the task file it works from — the reason must reach
+    # the agent's actual input, not just a log line. `build_recycle_argv` is the exact
+    # `agent-cli build ...` invocation that would replay this run; it is always stashed
+    # onto the `test_plan` packet this run produces, recycle or not, so a *future*
+    # recycle of that packet has something to replay.
+    recycle_of = getattr(args, "recycle_of", None)
+    recycle_reason = getattr(args, "recycle_reason", None)
+    build_recycle_argv = ["--repo-path", str(repo_root), "--packet-id", args.packet_id, "--task-file", args.task_file]
+    if dossier_id:
+        build_recycle_argv += ["--dossier-id", dossier_id]
+    if args.test_command:
+        build_recycle_argv += ["--test-command", *args.test_command]
+    if args.no_self_check:
+        build_recycle_argv += ["--no-self-check"]
+    if recycle_reason:
+        task_file_content = (
+            task_file_content
+            + "\n\n--- QA reviewer requested a regenerated test plan (unit D12 recycle) ---\n"
+            + f"Reason: {recycle_reason}\n"
+        )
 
     config = load_config(repo_root)
     if not config_has_credentials(config):
@@ -318,6 +750,71 @@ def cmd_build(args: argparse.Namespace) -> int:
     )
     if result.status == "proposed" and result.pr_url:
         from agent_monitoring.notifications import notify_approval_created
+
+        # unit D13 (ADR 0103 §4, VD9): Feature Build's self-check DRAFTS a `test_plan`
+        # from the tests the build actually wrote — `producer='agent'`, never signed
+        # here. Only when `qa_test_owner` is ratified and this run produced a diff (the
+        # check is not at Step 0 — Review Note 4). Skipped if a `test_plan` already
+        # exists for the subject, so a sign-then-re-run does not stack drafts.
+        if qa_ratified and result.patch:
+            conn = monitoring_db.get_connection()
+            try:
+                test_plan_payload = {
+                    "cases": _derive_test_cases_from_patch(result.patch),
+                    "coverage_notes": (
+                        "Drafted by Feature Build's self-check from the tests in "
+                        "the diff (ADR 0103 §4, VD9). A human with the "
+                        "qa_test_owner slot signs it — or replaces it — before "
+                        "the merge gate opens."
+                    ),
+                    # Unit D12 tasks/02: stashed regardless of path, so a future recycle
+                    # of this packet has something to replay.
+                    "_recycle_action": "build",
+                    "_recycle_argv": build_recycle_argv,
+                }
+                if recycle_of:
+                    # A recycle always writes the superseding version, even if (in
+                    # principle) another test_plan already exists for this subject — the
+                    # skip-if-exists guard below is for the non-recycle path only.
+                    monitoring_db.supersede_packet(
+                        conn, run_record.tenant_id, recycle_of,
+                        payload_json=test_plan_payload, producer="agent", produced_by="feature_build",
+                    )
+                elif not monitoring_db.list_packets(
+                    conn, run_record.tenant_id, subject_type="dossier",
+                    subject_id=dossier_id, type="test_plan",
+                ):
+                    monitoring_db.create_packet(
+                        conn,
+                        run_record.tenant_id,
+                        type="test_plan",
+                        producer="agent",
+                        produced_by="feature_build",
+                        subject_type="dossier",
+                        subject_id=dossier_id,
+                        payload_json=test_plan_payload,
+                        status="draft",
+                    )
+            finally:
+                conn.close()
+
+        # unit D13 (ADR 0103 §4, VD8): the QA merge gate IS this `feature_build_pr`
+        # approval. Immediately before it is created, and only when `qa_test_owner` is
+        # ratified, a signed `test_plan` must admit — through the one validation
+        # function, no new approval type, no new unconditional stop. Unadmitted ⇒
+        # non-zero and NO approval; the already-open draft PR is named so a human sees
+        # what waits on the signature.
+        if qa_ratified:
+            from agent_core.cli.native import _admit_ratified_set
+
+            if _admit_ratified_set(dossier_id, only_types=("test_plan",)) != 0:
+                print(
+                    f"  NOTE: a draft PR already exists at {result.pr_url} — it is "
+                    f"waiting on a signed 'test_plan'. No 'feature_build_pr' merge gate "
+                    f"was created; sign the test_plan, then re-run.",
+                    file=sys.stderr,
+                )
+                return 1
 
         conn = monitoring_db.get_connection()
         try:

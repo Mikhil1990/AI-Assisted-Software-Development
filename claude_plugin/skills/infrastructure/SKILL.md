@@ -42,6 +42,14 @@ uv run agent-cli infra-audit --cloud azure --live --subscription-id <sub> --reso
 Drift narration is Azure + Bicep only; for AWS/GCP the drift section is empty (widening it
 to Terraform/CloudFormation is a separate decision).
 
+**This step PRODUCES a `deployment_view` packet** (unit D13,
+[ADR 0103](../../../docs/decisions/0103-the-admission-boundary-reaches-every-gate-an-ingress-produces-a-packet-it-does-not-consume-one.md)
+§6) — a non-dry-run success writes one `draft` packet carrying `resources` and, when a
+live drift check ran, `drift`, and prints its id. This agent **consumes no packet and has
+no Step 0** — it produces and proposes nothing (VD11). Tell the user to have a human with
+the `sre_ops` slot sign the packet (`POST /api/packets/{id}/sign`, or the dossier's
+Required Inputs panel) before the `devops` skill's proposal steps can admit it.
+
 ## Step 2 — read the report
 
 The command prints a Markdown digest (`## Summary`, `## Inventory`, `## Drift`,
