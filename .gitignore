@@ -42,3 +42,5 @@ dist/
 
 # phase-b/18 tasks/03 clean-container verification artefacts (not shipped)
 scratchpad/
+.audit/
+.skills/

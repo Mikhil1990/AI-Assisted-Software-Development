@@ -544,6 +544,12 @@ class RunIngestRequest(BaseModel):
     cost_usd: Optional[float] = None
     input_tokens: Optional[int] = None
     output_tokens: Optional[int] = None
+    # unit D14 (ADR 0107 §1) — the dossier/packet this run was admitted against at Step 0.
+    # Both optional (§2, fail-open): a run with no work request is unaffected. The route
+    # verifies each belongs to the caller's org before storing it (Review Note 5) — this
+    # is a join key the caller names, not a value the server derives or trusts blindly.
+    dossier_id: Optional[str] = None
+    packet_id: Optional[str] = None
 
 
 class BaselineSectionIngestRequest(BaseModel):

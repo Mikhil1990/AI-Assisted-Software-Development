@@ -58,6 +58,10 @@ def cmd_report_run(args: argparse.Namespace) -> int:
         body["error"] = args.error
     if args.context_file:
         body["context_snapshot"] = json.loads(Path(args.context_file).read_text(encoding="utf-8"))
+    if getattr(args, "dossier_id", None):
+        body["dossier_id"] = args.dossier_id
+    if getattr(args, "packet_id", None):
+        body["packet_id"] = args.packet_id
 
     run_id = None
     reason = ""

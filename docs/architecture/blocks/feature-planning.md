@@ -27,10 +27,21 @@ files, `product-rules.md`, and any prior clarifying answers.
 
 1. Scope context to files plausibly related to the request; `_full_rules_fallback()` supplies the
    complete `product-rules.md` when scoping finds nothing to narrow on.
-2. Prompt the LLM under two standing rules:
+2. Prompt the LLM under these standing rules. They are authored once as
+   `agent_core/agents/feature_planning.py::SHARED_RULES` and `scripts/render_agent_rules.py` renders
+   them verbatim into `claude_plugin/skills/feature-planning/SKILL.md`, so the native skill path
+   reasons under the same set — the "Scope is settled upstream" rule reached that path for the first
+   time on 2026-09-07 (unit D14 / ADR 0106):
    - **Progressive clarification, not a questionnaire** — at most 2–3 targeted questions, asked only
      when the missing information would produce a bad plan (unclear scope, missing acceptance
      criteria, or a conflict with product rules). Never ask what the context already answers.
+   - **Scope is settled upstream** — the request arrived through the admission boundary (unit D11 /
+     D13), so clarification is about *how* to build it, never *whether* to. Added 2026-09-07.
+   - **The repo profile is the execution contract** — the `Product rules / constitution` block is the
+     target repo's `.sdlc-agent*/AGENTS.md` (unit D9 / ADR 0096), and it wins over any convention the
+     model would otherwise assume. Added 2026-09-07.
+   - **Stack-agnostic** — the target repo may be in any language; assume no framework, build tool or
+     layout the context does not show. Added 2026-09-07.
    - **Ground every claim in the provided context** — do not invent files, modules, or endpoints
      that aren't in the Product Understanding context.
 3. `_parse_plan_output()` splits the response into either questions or spec + task file.

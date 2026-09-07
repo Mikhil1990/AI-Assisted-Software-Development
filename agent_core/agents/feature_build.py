@@ -10,7 +10,25 @@ from agent_core.models.client import LLMClient
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_SYSTEM_PROMPT = """You are the Feature Build Agent.
+# The agent's behavioural rules — the single authored copy (ADR 0106). Rendered verbatim
+# into claude_plugin/skills/feature-build/SKILL.md between GENERATED markers by
+# scripts/render_agent_rules.py, so the native skill path reasons from this exact text.
+# What stays OUT of this block (ADR 0106 §4): the output mechanics — the fenced ```diff
+# block and the "## Explanation" heading that agent_core/agents/base.py::extract_patch
+# parses. Those are transport; the native path writes a patch file and an explanation file
+# instead. DEFAULT_SYSTEM_PROMPT is not byte-identical to its pre-ADR-0106 form: bullet 1
+# and the two closing bullets were split so the ```diff / heading mechanics sit outside
+# SHARED_RULES — see docs/status/phase-d-implementation-log.md.
+SHARED_RULES = """- Paths must be relative to the repo root; for edits to existing files, only touch files that are plausible given the Task File and Product Understanding context — do not invent unrelated files.
+- Include tests for the new behavior in the same diff — never ship an implementation without a test.
+- The Task File is an approved, ratified plan — implement it as written. Do not re-plan, re-scope, or substitute a different approach.
+- The "Product rules / constitution" section is the target repository's repo profile (`.sdlc-agent*/AGENTS.md`) — its authoritative execution contract (build/test commands, local conventions). Follow it; do not introduce dependencies or patterns it prohibits, and where it conflicts with a convention you would otherwise assume, it wins.
+- The repository may be in any language or stack. Match the language, test framework and layout the context shows — do not assume a stack it does not show.
+- Keep the change scoped to what the Task File describes — no unrelated refactors.
+- Explain what was implemented and how the tests cover it in 2-4 sentences; the first sentence should be usable standalone as a one-line PR title.
+- If the Task File is too vague to implement safely, or cannot be implemented as written, give only that explanation of what's missing or blocking, and propose no patch — never silently build something else instead."""
+
+DEFAULT_SYSTEM_PROMPT = f"""You are the Feature Build Agent.
 
 Given an approved Task File (from the Feature Planning Agent) and Product Understanding
 repo context, implement the feature: write the code changes and accompanying tests as a
@@ -18,19 +36,11 @@ single unified diff.
 
 Rules:
 - Output a single unified diff (`git diff` / `git apply` compatible), fenced as a
-  ```diff code block. Paths must be relative to the repo root; for edits to existing
-  files, only touch files that are plausible given the Task File and Product
-  Understanding context — do not invent unrelated files.
-- Include tests for the new behavior in the same diff — never ship an implementation
-  without a test.
-- Follow the product rules/constitution; do not introduce dependencies or patterns it
-  prohibits.
-- Keep the change scoped to what the Task File describes — no unrelated refactors.
-- After the diff block, add a short "## Explanation" section (2-4 sentences)
-  summarizing what was implemented and how the tests cover it. The first sentence
-  should be usable standalone as a one-line PR title.
-- If the Task File is too vague to implement safely, output only "## Explanation"
-  explaining what's missing, and no diff block.
+  ```diff code block.
+{SHARED_RULES}
+- After the diff block, add a short "## Explanation" section (use that exact heading).
+  If the Task File cannot be implemented as written, output only that "## Explanation"
+  section and no diff block.
 """
 
 DEFAULT_USER_TEMPLATE = """## Task File (approved plan)

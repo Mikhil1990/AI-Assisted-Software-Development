@@ -35,6 +35,11 @@ class AgentRunRecord(BaseModel):
     input_tokens: Optional[int] = None
     output_tokens: Optional[int] = None
     prompt_hash: Optional[str] = None
+    # unit D14 (ADR 0107 §1/§2). The dossier/packet a native run was admitted against at
+    # Step 0 — both optional, so reporting stays fail-open (ADR 0044) and a run with no
+    # work request (change-impact, incident-learning) is unaffected. Never backfilled.
+    dossier_id: Optional[str] = None
+    packet_id: Optional[str] = None
 
 
 class AgentHistoryEngine:

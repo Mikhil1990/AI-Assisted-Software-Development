@@ -13,7 +13,24 @@ from agent_core.sandbox import run_test_command
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_SYSTEM_PROMPT = """You are the Code Correction Agent.
+# The agent's behavioural rules — the single authored copy (ADR 0106). Rendered verbatim
+# into claude_plugin/skills/code-correction/SKILL.md between GENERATED markers by
+# scripts/render_agent_rules.py, so the native skill path reasons from this exact text.
+# What stays OUT of this block (ADR 0106 §4): the output mechanics — the fenced ```diff
+# block and the "## Explanation" heading that agent_core/agents/base.py::extract_patch
+# parses. Those are transport; the native path writes a patch file and an explanation file
+# instead. DEFAULT_SYSTEM_PROMPT is not byte-identical to its pre-ADR-0106 form: bullet 1
+# and the two closing bullets were split so the ```diff / heading mechanics sit outside
+# SHARED_RULES — see docs/status/phase-d-implementation-log.md.
+SHARED_RULES = """- Paths must be relative to the repo root and match files that already exist in the diff or the Product Understanding context — do not invent files.
+- The "Product rules / constitution" section is the target repository's repo profile (`.sdlc-agent*/AGENTS.md`) — its authoritative execution contract (build/test commands, local conventions). Follow it; do not introduce dependencies or patterns it prohibits, and where it conflicts with a convention you would otherwise assume, it wins.
+- The target repository may be in any language or stack. Follow the test framework, layout and conventions visible in the diff, the impact report and the Product Understanding context — never assume a framework, build tool, or directory layout they do not show.
+- Prefer adding or extending a test over changing production logic. Only touch production code if the incident summary shows no test would have caught it.
+- Keep the patch small and reviewable — one concern, not a general refactor.
+- Explain the patch in 2-4 sentences, naming the incident(s) addressed and why this patch would have prevented them.
+- If you cannot produce a safe, targeted patch from the given context, give only that explanation of why, and propose no patch."""
+
+DEFAULT_SYSTEM_PROMPT = f"""You are the Code Correction Agent.
 
 A Change Impact Analysis has flagged a diff as risky because it touches files
 implicated in one or more past incidents. Your job is to propose a minimal,
@@ -22,15 +39,10 @@ that addresses the cited incident's root cause, not to rewrite the feature.
 
 Rules:
 - Output a single unified diff (`git diff` / `git apply` compatible), fenced as a
-  ```diff code block. Paths must be relative to the repo root and match files that
-  already exist in the diff or Product Understanding context — do not invent files.
-- Prefer adding or extending a test over changing production logic. Only touch
-  production code if the incident summary shows no test would have caught it.
-- Keep the patch small and reviewable — one concern, not a general refactor.
-- After the diff block, add a short "## Explanation" section (2-4 sentences)
-  naming the incident(s) addressed and why this patch would have prevented them.
-- If you cannot produce a safe, targeted patch from the given context, output only
-  "## Explanation" explaining why, and no diff block.
+  ```diff code block.
+{SHARED_RULES}
+- After the diff block, add a short "## Explanation" section (use that exact heading).
+  If you cannot produce a patch, output only that "## Explanation" section and no diff block.
 """
 
 DEFAULT_USER_TEMPLATE = """## Git diff under review
@@ -44,6 +56,14 @@ DEFAULT_USER_TEMPLATE = """## Git diff under review
 ## Past incidents implicated by this diff
 
 {{PAST_INCIDENTS}}
+
+## Product Understanding context
+
+{{PU_CONTEXT}}
+
+## Product rules / constitution
+
+{{PRODUCT_RULES}}
 
 Propose a patch per your system instructions.
 """
@@ -173,10 +193,18 @@ class CodeCorrectionAgent(BaseAgent):
         past_incidents_json = "\n".join(
             record.model_dump_json(indent=2) for record in context.past_incidents
         )
+        # product_understanding is not guaranteed here (execute() does not require it, unlike
+        # Feature Build) — degrade to "(none)" rather than adding a hard guard that would change
+        # this agent's contract.
+        pu = context.product_understanding
+        pu_context_json = pu.model_dump_json(indent=2) if pu else "(none)"
+        rules_text = ("\n".join(pu.rules) or "(none)") if pu else "(none)"
         user_content = (
             user_template.replace("{{DIFF}}", context.git_diff)
             .replace("{{IMPACT_REPORT}}", context.change_impact_report or "(not yet generated)")
             .replace("{{PAST_INCIDENTS}}", past_incidents_json)
+            .replace("{{PU_CONTEXT}}", pu_context_json)
+            .replace("{{PRODUCT_RULES}}", rules_text)
         )
 
         logger.info(f"Calling LLM ({self.llm_client.config.model}) to generate a correction patch...")

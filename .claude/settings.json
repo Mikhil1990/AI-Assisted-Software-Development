@@ -28,6 +28,16 @@
             "type": "command",
             "command": "python3 \"$CLAUDE_PROJECT_DIR/scripts/spec_status_rollup.py\" --write",
             "timeout": 15
+          },
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/scripts/render_agent_rules.py\" --check",
+            "timeout": 15
+          },
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/scripts/hooks/audit_enqueue.py\"",
+            "timeout": 5
           }
         ]
       }

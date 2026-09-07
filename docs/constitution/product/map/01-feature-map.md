@@ -53,7 +53,7 @@ Status legend: ✅ implemented & runnable · ⚠️ code-complete, needs live en
 | **Invoked by** | `agent-cli impact`; skill `change-impact` (native — `agent-cli context` gathers, the session writes) |
 | **Core** | `agent_core/agents/change_impact.py::ChangeImpactAnalysisAgent` + `format_deterministic_section` |
 | **Reads** | `ContextBus.git_diff`, `.product_understanding`, `.past_incidents` |
-| **Prompts** | `DEFAULT_SYSTEM_PROMPT` in-module, overridable by `agent_core/prompts/change_impact/{system.md,user_template.md}`; detection mode appends instructions |
+| **Prompts** | `DEFAULT_SYSTEM_PROMPT`/`DEFAULT_USER_TEMPLATE` in-module are the **only** shipped prompt — no packaged `agent_core/prompts/change_impact/` pair (deleted 2026-09-07: it was .NET/eShop-specific and its `user_template.md` had no `{{PAST_INCIDENTS}}` placeholder, so incident context never reached the model). A `prompt_dir` override still wins when a caller supplies one; detection mode appends instructions. **Unit D14 (ADR 0106, spec [phase-d/24](../../specs/phase-d/24-one-authored-source-per-agent/spec-plan.md), 2026-09-07):** the behavioural rules are a delimited `SHARED_RULES` constant `DEFAULT_SYSTEM_PROMPT` is composed from, and `scripts/render_agent_rules.py` renders them verbatim into `claude_plugin/skills/change-impact/SKILL.md` between GENERATED markers — the native skill path no longer carries a hand-typed copy. Same for F4/F5/F6. `DEFAULT_SYSTEM_PROMPT` is byte-unchanged here (pure re-composition) |
 | **Writes** | `ContextBus.change_impact_report` (markdown) |
 | **Docs** | [blocks/change-impact-analysis.md](../../../architecture/blocks/change-impact-analysis.md) |
 | **Note** | The deterministic section is **appended after** the narrative, never folded into the prompt |
@@ -65,6 +65,7 @@ Status legend: ✅ implemented & runnable · ⚠️ code-complete, needs live en
 | **Invoked by** | `agent-cli correct`; skill `code-correction`; resumed by an approval (`api.py::_approve_patch_approval`) |
 | **Core** | `agent_core/agents/code_correction.py` — `CodeCorrectionAgent`, `apply_and_propose_patch`, `_apply_and_propose_patch_locked` |
 | **Depends on** | `agent_core/sandbox.py` (test run), `agent_core/orchestrator.py::RepoLock`, `agent_core/integrations/github_pr.py` |
+| **Reads** | `ContextBus.git_diff`, `.change_impact_report`, `.past_incidents`, `.product_understanding` (context + repo-profile rules into `{{PU_CONTEXT}}`/`{{PRODUCT_RULES}}`; `(none)`-safe — 2026-09-07) |
 | **Writes** | `ContextBus.code_correction: CodeCorrectionResult`; optionally an `approvals` row of type `code_correction_patch` via the `_patch_approval_sink` callback in `agent_core/cli/` |
 | **Statuses** | `skipped_no_incident \| no_patch_proposed \| dry_run \| pending_patch_approval \| apply_failed \| tests_failed \| proposed` |
 | **Docs** | [blocks/code-correction.md](../../../architecture/blocks/code-correction.md), [product/approval-model.md](../../../product/approval-model.md) |

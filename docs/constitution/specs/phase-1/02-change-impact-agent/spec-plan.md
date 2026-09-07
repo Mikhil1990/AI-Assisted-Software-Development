@@ -21,7 +21,7 @@ mention* — the whole reason the PU context exists.
 
 | # | Requirement | Status | Evidence / deviation |
 |---|---|---|---|
-| 1 | Prompt instructions that trace database/API dependencies using PU context | ✅ Built | `agent_core/prompts/change_impact/system.md`, versioned on disk |
+| 1 | Prompt instructions that trace database/API dependencies using PU context | ✅ Built | `change_impact.py::DEFAULT_SYSTEM_PROMPT`. The packaged `agent_core/prompts/change_impact/` pair was **deleted 2026-09-07** — it was still written for a .NET/eShop repo and its `user_template.md` omitted `{{PAST_INCIDENTS}}`, so the shadowed default silently dropped incident context. One source now |
 | 2 | Markdown report with fixed sections (summary, severity, API impact, schema impact, affected files, recommended actions) | ✅ Built | Section set inherited from Phase 0 D-15 |
 | 3 | Call the model through the `LLMClient` protocol, never a concrete client | ✅ Built | [ADR 0005](../../../../decisions/0005-llmclient-protocol-as-model-agnostic-seam.md); provider is config-only |
 | 4 | Write the report to the context bus for downstream agents | ✅ Built | `ChangeImpactContext` on the `ContextBus` |
@@ -63,8 +63,10 @@ before diffing against saved-good fixtures, so the harness catches prompt drift 
 
 - Large diffs exceed the context window — truncation is a blunt mitigation and can drop the
   actually-breaking hunk.
-- Two reasoning paths (subprocess and native) can drift apart in behavior. `SKILL.md` and
-  `system.md` state the same rules in two places with nothing enforcing agreement.
+- Two reasoning paths (subprocess and native) can drift apart in behavior. `SKILL.md` and the
+  in-module prompt state the same rules in two places with nothing enforcing agreement. **Halved
+  2026-09-07:** the third copy — a packaged `prompts/change_impact/system.md` that shadowed the
+  in-module default and had drifted to .NET-only — was deleted; two copies remain, not three.
 - No CI eval gate — the harness is run on demand, not on every prompt edit.
 
 ---

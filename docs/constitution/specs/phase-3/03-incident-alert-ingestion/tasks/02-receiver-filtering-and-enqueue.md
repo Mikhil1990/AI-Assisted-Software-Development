@@ -1,3 +1,11 @@
+> **STALE — 2026-09-07.** This file was drafted while spec decisions 2–6 were still open — its
+> steps 2, 5 and 6 presuppose answers to open **Decisions 4 and 6**. **Do not implement from
+> this file.** When the spec reopens, re-run Mode A through decisions 2–6 and rewrite this file
+> against the resolved text — building on the A6 observability substrate
+> ([ADR 0068](../../../../decisions/0068-observability-is-a-connector-family-push-triggered-and-pull-enriched.md)),
+> which did not exist when this file was drafted, and per ADR 0068's rule that the ingest must
+> be push-triggered, never a poller.
+
 # Task 02: Receiver, Noise Filtering, and Enqueue
 
 **Spec:** [Live Incident Ingestion](../spec-plan.md) — Implementation Plan steps 4–7

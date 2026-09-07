@@ -2105,6 +2105,21 @@ def create_app(
                 detail=f"status must be one of {sorted(_TERMINAL_RUN_STATES)}, not {body.status!r}",
             )
 
+        # unit D14 (ADR 0107 §1, Review Note 5): a caller-supplied dossier_id/packet_id is
+        # a join key, not a trusted value — verify each belongs to the authenticated org
+        # before it is stored, same 404 shape the dossier/packet read routes already use
+        # for a cross-org reference. `db.get_dossier`/`get_packet` are already org-scoped
+        # (`WHERE tenant_id = ?`), so a wrong-org id is indistinguishable from a missing one.
+        if body.dossier_id is not None or body.packet_id is not None:
+            conn = db.get_connection(app.state.db_path)
+            try:
+                if body.dossier_id is not None and db.get_dossier(conn, identity.org_id, body.dossier_id) is None:
+                    raise HTTPException(status_code=404, detail="Dossier not found")
+                if body.packet_id is not None and db.get_packet(conn, identity.org_id, body.packet_id) is None:
+                    raise HTTPException(status_code=404, detail="Packet not found")
+            finally:
+                conn.close()
+
         from agent_monitoring.history import AgentHistoryEngine, AgentRunRecord
 
         record = AgentRunRecord(
@@ -2123,6 +2138,8 @@ def create_app(
             cost_usd=body.cost_usd,
             input_tokens=body.input_tokens,
             output_tokens=body.output_tokens,
+            dossier_id=body.dossier_id,
+            packet_id=body.packet_id,
         )
 
         engine = AgentHistoryEngine(sqlite_path=app.state.db_path)

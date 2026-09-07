@@ -131,8 +131,9 @@ def record_run_start(conn: sqlite3.Connection, record: AgentRunRecord) -> None:
         INSERT OR REPLACE INTO runs
             (run_id, tenant_id, repo, pr_number, action, deployment_model,
              status, started_at, completed_at, error, report_chars, comment_action,
-             initiated_by, cost_usd, input_tokens, output_tokens, prompt_hash)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             initiated_by, cost_usd, input_tokens, output_tokens, prompt_hash,
+             dossier_id, packet_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             record.run_id,
@@ -152,6 +153,8 @@ def record_run_start(conn: sqlite3.Connection, record: AgentRunRecord) -> None:
             record.input_tokens,
             record.output_tokens,
             record.prompt_hash,
+            record.dossier_id,
+            record.packet_id,
         ),
     )
     conn.commit()

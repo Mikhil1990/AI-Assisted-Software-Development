@@ -75,9 +75,8 @@ schema docs only.
        { "name": "ADO_WEBHOOK_AUTH_HEADER", "group": "inbound-verification", "required": false },
        { "name": "ADO_TRIGGER_STATE", "group": "inbound-verification", "required": false },
        { "name": "TENANT_REGISTRY_PATH", "group": "tenant-resolution", "required": true },
-       { "name": "AGENT_MONITORING_DB_BACKEND", "group": "job-queue-persistence", "required": true },
-       { "name": "AGENT_MONITORING_DB_PATH", "group": "job-queue-persistence", "required": false },
-       { "name": "SUPABASE_DB_URL", "group": "job-queue-persistence", "required": false }
+       { "name": "AGENT_PLATFORM_API_URL", "group": "hosted-enqueue", "required": true },
+       { "name": "AGENT_PLATFORM_PAT", "group": "hosted-enqueue", "required": true }
      ],
      "clouds": {
        "azure": { "entrypoint": "agent_serverless.adapters.azure_functions:main", "provider_sdk": "azure-functions", "package_extra": "azure", "artifact": "function-app-dir" },
@@ -89,8 +88,17 @@ schema docs only.
 
    Hard constraints (a reviewer checks): **no** `"type"` / `"kind": "receiver"` key anywhere;
    `routes` is an array a new `{path,handler,auth}` entry can join with no schema change; **no**
-   `AZURE_*` / `GOOGLE_*` / `AWS_*` / `ARM_*` name in `env`. `<TAG>` stays a literal placeholder
-   until the `tasks/02` locked-pair release fills it.
+   `AZURE_*` / `GOOGLE_*` / `AWS_*` / `ARM_*` name in `env`; **no** database credential
+   (`AGENT_MONITORING_DB_*`, `SUPABASE_DB_URL`) — the enqueue group is `hosted-enqueue` only
+   ([ADR 0060](../../../../../decisions/0060-the-webhook-catcher-runs-standalone-in-the-customer-cloud-the-queue-and-worker-stay-hosted.md)).
+   `<TAG>` stays a literal placeholder until the `tasks/02` locked-pair release fills it.
+
+   > **Example corrected 2026-09-07.** The `env[]` block originally drafted here carried a
+   > `job-queue-persistence` group (`AGENT_MONITORING_DB_*`, `SUPABASE_DB_URL`) — written before
+   > [ADR 0060](../../../../../decisions/0060-the-webhook-catcher-runs-standalone-in-the-customer-cloud-the-queue-and-worker-stay-hosted.md)
+   > replaced direct queue writes with the hosted HTTPS enqueue the same day. The example above
+   > now matches what `tasks/02` actually built (`cloud_deployment/webhook-bundle.json`); the
+   > spec's Review Notes carry the same correction.
 
 5. **Document the schema.** Add a `## Packaging manifest (`webhook-bundle.json`)` section to
    `cloud_deployment/README.md`: each top-level key, the `routes[]` / `env[]` / `clouds{}` shapes,

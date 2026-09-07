@@ -5,14 +5,14 @@
 
 ### Entry index — newest first
 
-4 entries, 187 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+4 entries, 198 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-08-27 | [(entry)](#2026-08-27) | 203–204 |
-| 2026-08-27 | [Brief — phase re-cut for separability (queued , completed )](#brief-phase-re-cut-for-separability-queued-2026-08-27-completed-2026-08-28) | 163–202 |
-| 2026-08-28 | [(entry)](#2026-08-28) | 151–162 |
-| 2026-09-05 | [Brief — repo-level documents (queued )](#brief-repo-level-documents-queued-2026-09-05) | 71–150 |
+| 2026-08-27 | [(entry)](#2026-08-27) | 214–215 |
+| 2026-08-27 | [Brief — phase re-cut for separability (queued , completed )](#brief-phase-re-cut-for-separability-queued-2026-08-27-completed-2026-08-28) | 174–213 |
+| 2026-08-28 | [(entry)](#2026-08-28) | 162–173 |
+| 2026-09-05 | [Brief — repo-level documents (queued )](#brief-repo-level-documents-queued-2026-09-05) | 82–161 |
 
 <!-- END GENERATED: log-index -->
 
@@ -62,6 +62,17 @@ and appends its outcome to that stream's ledger.
       [ADR 0103](../decisions/0103-the-admission-boundary-reaches-every-gate-an-ingress-produces-a-packet-it-does-not-consume-one.md)
       §8. **Not urgent** — the admission boundary itself is single-implementation. See unit-catalog.md
       § *D14*.
+
+- [x] (agent-context) **Refactor Cleaner / Doc Updater — are these roles we want? (Mode A).** Raised
+      2026-09-07 while mapping the *"Everything Claude Code"* role decomposition onto our six agents:
+      those two are the only ones of theirs with no counterpart here. **Done 2026-09-07 —
+      [ADR 0105](../decisions/0105-no-refactor-cleaner-and-no-doc-updater-agent-the-functions-are-already-placed.md):
+      neither becomes a role.** Doc Updater: Feature Build already owns feature-anchored doc changes,
+      the docs↔code bridge (`map/`, `docs_sync`, D2/D3/D7) already answers "which section is stale",
+      `BaselineDeriver` is the not-an-agent drafting pattern, and unanchored auto-editing is forbidden
+      by ADR 0039/0035. Refactor Cleaner: writes code with no packet to admit (ADR 0101); `tech_debt`
+      is already a work kind (ADR 0104) that runs through the existing loop. "What would change our
+      mind" is in the ADR. No unit-catalog entry.
 
 *(Candidates otherwise come from the [unit catalog](../roadmap/unit-catalog.md); note that most units
 need a **Mode A** decision session before they are buildable, and that per

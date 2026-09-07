@@ -30,6 +30,7 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **D2** | [phase-d/11](../constitution/specs/phase-d/11-correspondence-edges/spec-plan.md) | ✅ Built |
 | **D3** | [phase-d/12](../constitution/specs/phase-d/12-staleness-propagation/spec-plan.md) | ✅ Built |
 | **D4** | [phase-d/14](../constitution/specs/phase-d/14-release-signoff/spec-plan.md) | ✅ Built |
+| **D5** | [phase-d/16](../constitution/specs/phase-d/16-vision-section-for-greenfield/spec-plan.md) | ✅ Built |
 | **D6** | [phase-d/13](../constitution/specs/phase-d/13-product-ontology-and-onboarding-interview/spec-plan.md) | ✅ Built |
 | **D7** | [phase-d/15](../constitution/specs/phase-d/15-documentation-mirror/spec-plan.md) | ✅ Built |
 | **D8** | [phase-d/17](../constitution/specs/phase-d/17-product-brain-and-block-roster/spec-plan.md) | ✅ Built |
@@ -38,6 +39,7 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **D11** | [phase-d/20](../constitution/specs/phase-d/20-mandatory-packet-inputs/spec-plan.md) | ✅ Built |
 | **D12** | [phase-d/21](../constitution/specs/phase-d/21-decision-verbs-and-feature-scoring/spec-plan.md) | ✅ Built |
 | **D13** | [phase-d/22](../constitution/specs/phase-d/22-the-admission-boundary-reaches-every-gate/spec-plan.md) | ✅ Built |
+| **D14** | [phase-d/24](../constitution/specs/phase-d/24-one-authored-source-per-agent/spec-plan.md) | ✅ Built |
 | **D15** | [phase-d/23](../constitution/specs/phase-d/23-the-work-request-and-its-kind/spec-plan.md) | ✅ Built |
 | **P1** | [phase-b/12](../constitution/specs/phase-b/12-retire-anonymous-local-path/spec-plan.md) | ✅ Built |
 | **P2** | [phase-b/13](../constitution/specs/phase-b/13-native-skill-runs-reach-history/spec-plan.md) | ✅ Built |
@@ -67,6 +69,7 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **S2** | [phase-b/14](../constitution/specs/phase-b/14-per-person-approval-queue/spec-plan.md) | ✅ Built |
 | **S3** | [phase-b/15](../constitution/specs/phase-b/15-persona-slot-assignment/spec-plan.md) | ✅ Built |
 | **S4** | [phase-b/26](../constitution/specs/phase-b/26-recommendations-as-record-type/spec-plan.md) | ✅ Built |
+| **S5** | [phase-b/27](../constitution/specs/phase-b/27-queue-aging-and-urgency/spec-plan.md) | ✅ Built |
 | **S6** | [phase-b/17](../constitution/specs/phase-b/17-persona-coverage-fallback/spec-plan.md) | ✅ Built |
 | **X3** | [phase-b/29](../constitution/specs/phase-b/29-provider-agnostic-repo-access/spec-plan.md) | ✅ Built |
 
@@ -82,8 +85,6 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **A4** | Wire the existing eval harness into CI so a regressed prompt fails the build. | Mode A → Mode B | `agent-context` |
 | **X1** | First external org connected & running (guided onboarding, not code). The "wedge proven" milestone. **Unblocked 2026-09-01** — X3 (its hard dependency) is built. R15 (2026-09-04) was never a hard dependency — X1 was unblocked before it — but the whole connector-experience chain (R13→R14→R15) closing removes the last standing risk-reducer named in R15's spec ("materially de-risks X1"): a cloud provider changing something mid-onboarding no longer needs a support conversation. | onboarding | `stakeholder-sync` |
 | **X2** | One live end-to-end run — real repo + real model → a PR, recorded with its run id. Closes the live-run rows in `phase-0/01`, `phase-0/06`, `phase-1/03`, `phase-2/01`, `phase-2/02`. | live run | `deployment` |
-| **D10** | Typed hand-off packets — the `packets` table (folding D8's `dossier_handoffs` in), provenance, the derived yellow flag, the computed + ratified persona set, customer upload with a class-C shape review. Spec [phase-d/19](../constitution/specs/phase-d/19-typed-handoff-packets/spec-plan.md), **Mode A closed 2026-09-06**, seven task files across four sessions. | Mode B | `agent-context` |
-| **D11** | Mandatory packet inputs — the fail-closed admission check that makes `cmd_build` stop being bypassable, at the entry point both the CLI and the plugin share. Spec [phase-d/20](../constitution/specs/phase-d/20-mandatory-packet-inputs/spec-plan.md), **Mode A closed 2026-09-06**, three task files across two sessions. **Hard dependency: all of D10.** | Mode B | `agent-context` |
 | **A1** | Ticketing beyond ADO (Jira, Linear) → a `queued` job on the ADO contract. **Start only when a customer on Jira/Linear signs.** | customer-driven | — |
 | **A2** (`phase-3/03`) | The inbound alert route that triggers Incident Learning — the receive half. Its A6 substrate is built (2026-09-01). **Start only when a customer needs it.** | customer-driven | — |
 | **A3** (`phase-3/04`) | **On hold** — prod UX error digest; needs real production traffic. Reopening restarts Mode A at Decision 2 (Decision 1 closed 2026-08-24). Its A6 observability connector is built; its scheduled pass aggregates signals already pushed in and must not become a poller (ADR 0068). | — | — |
@@ -152,8 +153,8 @@ Every open unit answers all four, in writing. A unit that fails (4) is split her
 - Each unit names its **stream** ([CLAUDE.md §10](../../CLAUDE.md)) — the ledger the session appends to.
 - Specs are never renumbered. Units with no existing spec: **X1**, **X2** (and any
   other unit still showing "no spec" in its own row above — this line is not re-verified against
-  concurrent sessions' edits today). **D8 took `phase-d/17` and D9 took `phase-d/18` on 2026-09-05; D10/D11/D12 took `phase-d/19`,
-  `phase-d/20` and `phase-d/21` on 2026-09-06** — the next free Phase D number is **22**.
+  concurrent sessions' edits today). **D8 took `phase-d/17` and D9 took `phase-d/18` on 2026-09-05; D10–D12 took `phase-d/19`–`21`,
+  D13–D15 took `phase-d/22`–`23` on 2026-09-06/07, and D14 took `phase-d/24` on 2026-09-07** — the next free Phase D number is **25**.
 
 ### Set thinking effort before you start
 
@@ -203,6 +204,18 @@ their prompts are gone. What is left below is exactly what has not been done.
 and **each task file's Evaluation Criteria are verified in full, with real command output, before the
 next task file in the same group starts** — never batched to the end. A group that reaches its second
 task with the first task's criteria unchecked has already failed, whatever the suite says.
+
+### Session prompt — D14 session A · `phase-d/24` `tasks/01` + `tasks/02` (no migration — startable now)
+
+```
+Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session, stream `agent-context`, local VS Code extension only (Code lane), on `main`, for unit D14 — spec docs/constitution/specs/phase-d/24-one-authored-source-per-agent, session A = tasks/01 + tasks/02 TOGETHER as one group. NO MIGRATION in this session; if you find yourself writing one, stop — that is session B's. Mode A closed 2026-09-07 with ADRs 0106 + 0107 and VD1-VD10; read the spec's § Start here and ALL SEVEN § Review Notes before any code, then tasks/01's ⚠️ Before you start. Test baseline: `uv sync --extra dev --extra monitoring && uv run pytest` → 653 passed, 12 skipped; if yours differs, say so before starting. What this session does: factor each of the four native loop agents' behavioural rules into a delimited SHARED_RULES constant in agent_core/agents/{change_impact,code_correction,feature_planning,feature_build}.py, write scripts/render_agent_rules.py (--write | --check) following scripts/spec_status_rollup.py's shape and its <!-- BEGIN/END GENERATED --> marker convention (do not invent a second one), render each agent's rules into its claude_plugin/skills/*/SKILL.md between markers, and wire --check into the Stop hook. tasks/01 does change_impact ALONE end to end and tasks/02 fans out to the other three — do not do all four in tasks/01, the split exists so the mechanism is proved before it is replicated, and tasks/02 may not start until all eight of tasks/01's criteria are verified INCLUDING the negative control. CLOSED DECISIONS — never re-open, never take the cheaper branch: VD1 both execution models stay (do not retire either path); VD2/VD3 the agent module is the source and the rendered block is byte-identical, checked by plain string equality, with the JSON field names (product_understanding, modified_files, past_incidents) and each path's output mechanics moved OUTSIDE the block; VD4 generated, not merely linted; VD5 exactly four agents — the five non-native skills (product-understanding, incident-learning, infrastructure, devops, sre) get NO block, they have no second copy to converge; VD8 admission is built and correct — do not touch admit-packet, require_admitted_packet or any skill's Step 0. THE THREE FAILURES THIS SESSION IS MOST LIKELY TO SHIP: (1) Review Note 1 — a --check that passes because it compared an empty block to an empty block; every criterion demands a NEGATIVE CONTROL, hand-edit a rendered block, show --check exits non-zero AND names the agent, restore, show exit 0, and the renderer must itself refuse to emit an empty block; (2) Review Note 2 — capture each DEFAULT_SYSTEM_PROMPT to a file BEFORE your first edit and diff after, it must be byte-identical or `effective_prompt_hash` (ADR 0046) silently re-hashes every future run of that agent; (3) Review Note 3 — feature_planning is a BEHAVIOUR change, it has no quote today and gains six rules including "scope is settled, ask about how never whether", which contradicts its existing Step 2 "if the feature request is vague about scope, ask the user directly" — reconcile that prose and argue in the log why it now agrees, do not leave the two adjacent and disagreeing. Verify every Evaluation Criterion in both task files with real command output, never self-report; K7 — do not add tests, the criteria are grep/command-shaped by design. Bump claude_plugin/.claude-plugin/plugin.json once at the end of tasks/02 and run `claude plugin validate claude_plugin --strict`; no locked-pair release re-cut, that is unit R2's. STOP CONDITION: tasks/02's criteria met. Do NOT start tasks/03 and do NOT flip the spec's Status line — session B owns both. Close the loop: ONE dated entry in docs/status/phase-d-implementation-log.md covering both task files (ADR 0066, one diary home) with stream `agent-context` named in it, pytest before/after, every criterion and its real signal, anything unverified named individually, and where session B starts; reconcile every doc section the docs_sync hook names plus docs/status/plugin-packaging.md and map/02 + map/05; never hand-edit anything between GENERATED markers. Do not commit or push without being asked (K8); never create a branch (N18).
+```
+
+### Session prompt — D14 session B · `phase-d/24` `tasks/03` (the spec's only migration — run after session A)
+
+```
+Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session, stream `agent-context`, local VS Code extension only (Code lane), on `main`, for unit D14 — spec docs/constitution/specs/phase-d/24-one-authored-source-per-agent, session B = tasks/03 ALONE, the last task of the unit. Session A (tasks/01 + tasks/02) must be done first with every criterion of both verified — check the implementation log before starting. This session holds the spec's ONE migration (0048); do not add a second and do not fold any of session A's work in. Read ADR 0107 in full (§1 the two ids, §2 optional and fail-open and why that does not contradict ADR 0101 §2, §3 the chat confirmation stays a confirmation, §4 the plugin never sees the work kind), the spec's Review Notes 4/5/6, and tasks/03's ⚠️ Before you start. Record `uv run pytest` before your first edit. What this session does: migration 0048 adds two NULLABLE columns dossier_id + packet_id to `runs`; AgentRunRecord and record_run_start in BOTH db_sqlite.py and db_postgres.py carry them; RunIngestRequest gains two optional fields and POST /api/runs stores them; GET /api/runs and GET /api/runs/{run_id} return them; `agent-cli report-run` gains optional --dossier-id and --packet-id passed through to the ingest body AND through the SPOOL path; the four native skills' Step 5 pass what they admitted at Step 0. CLOSED DECISIONS — never re-open: VD9 the native path does NOT open a DB approval and does NOT mint packets (ADR 0094 §7 caps mandatory stops at two, and what ratifies is the packet, signed before Step 0 let the run start) — if that starts to look easy while you are in this code it is still out of scope and would need a superseding ADR; VD10 no SKILL.md may read or branch on the work kind (it lives on the dossier and is joinable hosted-side; a skill branching on it is the kind→persona lookup ADR 0104 §2 forbids); prompt_hash stays None for native runs (ADR 0046 §1/VD10); VD8 do not touch admission. THE THREE FAILURES THIS SESSION IS MOST LIKELY TO SHIP: (1) Review Note 4 — optional must mean optional; VERIFY THE OMITTED CASE FIRST, a report-run with neither flag from a repo with no dossier must behave exactly as today, exit 0, spool on failure, and store NULL not ""; change-impact and incident-learning routinely have no dossier and will exercise this in production; (2) Review Note 5 — a caller-supplied dossier_id is a TENANCY HOLE unless the ingest verifies the dossier belongs to the authenticated identity's org before storing it, and tenant_id/initiated_by/deployment_model stay server-stamped (ADR 0044 Review Note 1); a criterion-3 pass without the cross-org rejection test is not evidence; (3) the spool silently dropping the ids on flush, which recreates the orphan row this task exists to remove — force a spooled report with both ids, inspect the spool file, flush, show they arrive. Also confirm session A's invariant still holds: `uv run python scripts/render_agent_rules.py --check` exits 0 after the Step 6 SKILL.md edits, because reporting prose is mechanics and belongs OUTSIDE the generated rule blocks. Verify every Evaluation Criterion with real command output; state explicitly whether anything was exercised against a live hosted app or only the local backend, and never describe the latter as the former. K7 — do not add tests. Bump the plugin version and run `claude plugin validate claude_plugin --strict`. STOP CONDITION: this closes unit D14 — flip the spec-plan's **Status:** line to `built` with the date and verified pytest count and let the Stop hook regenerate the rollups; NEVER hand-edit specs/README.md, not-built.md, unit-catalog.md or CLAUDE.md §8. Close the loop: one dated entry in docs/status/phase-d-implementation-log.md (ADR 0066) with stream `agent-context` named in it, the migration named, pytest before/after, files touched, map/04 + map/05 + map/06 rows updated, docs/status/plugin-packaging.md dated entry, and any criterion across all three task files that could not be verified stated plainly. Do not commit or push without being asked (K8); never create a branch (N18).
+```
 
 ## Open-unit detail
 
@@ -342,32 +355,47 @@ keys appear literally once in Python; a `product_manager` resolves level-1 while
 403 and a `test_coverage` gate's own 403 is unchanged; the requester cannot self-approve even as admin;
 and a dossier with an empty ratified set opens exactly **two** approvals end to end.
 
-### D14 — One execution model per agent · `agent-context` — **needs its own Mode A; not urgent**
+### D14 — One execution model per agent · `agent-context` — **Mode A closed 2026-09-07; ready to schedule**
 
 Named by [ADR 0101](../decisions/0101-an-agent-input-is-admission-checked-against-an-approved-packet-and-it-fails-closed.md)
-§3 ("an existing problem in this codebase; this decision must not deepen it"), diagnosed by D11's
-session B2, and explicitly left unresolved by D13
-([ADR 0103](../decisions/0103-the-admission-boundary-reaches-every-gate-an-ingress-produces-a-packet-it-does-not-consume-one.md) §8).
+§3, diagnosed by D11's session B2, explicitly left unresolved by D13
+([ADR 0103](../decisions/0103-the-admission-boundary-reaches-every-gate-an-ingress-produces-a-packet-it-does-not-consume-one.md) §8),
+and **decided 2026-09-07** — [ADR 0106](../decisions/0106-agent-behavioural-rules-are-authored-once-and-rendered-into-every-execution-path.md)
+(the rules) and [ADR 0107](../decisions/0107-a-native-run-carries-the-admission-provenance-that-joins-it-to-its-work-request.md)
+(the provenance). Spec: [phase-d/24](../constitution/specs/phase-d/24-one-authored-source-per-agent/spec-plan.md),
+three task files in two sessions, one migration.
 
-**The finding, verified 2026-09-06:** the plugin's native skills (`change-impact`, `code-correction`,
-`feature-planning`, `feature-build`, Track C) invoke **no** `agent_core` agent at all — a deterministic
-CLI step (`agent-cli context` / `plan-context` / `apply-patch` / `admit-packet`) gathers data and the
-coding-tool conversation itself does the reasoning. `agent-cli plan` / `build` run the agents as
-subprocesses against an `LLMClient`. Two execution models, one agent name each, and no shared reasoning
-path — so a change to an agent's behaviour has to be made twice, in a prompt and in a `SKILL.md`, with
-nothing enforcing that they agree.
+**The decision, in one line: both execution models stay; the rules are authored once and rendered.**
+The native path reasons with the caller's conversation in context; the subprocess path runs unattended
+for CI, the job queue and every webhook fan-out. Neither constraint is disposable, and the duplication
+worth removing is of *behaviour*, not of execution model.
 
-**This is deliberately not blocking.** ADR 0101 §3's actual requirement — one implementation both paths
-reach — is satisfied for the admission boundary by `agent-cli admit-packet`, and D13 extends that shape to
-every remaining consumer rather than deepening the split. The cost being carried is duplicated *behaviour*,
-not a bypassable gate.
+**What the Mode A session found, and what changed the framing:** the drift is no longer hypothetical.
+Verified 2026-09-07 — `change_impact` and `code_correction`'s `SKILL.md` copies are each missing the
+two rules added to their prompts on 2026-09-07; `feature_build`'s is missing three, including *"the
+Task File is a ratified plan — do not re-plan, re-scope, or substitute"*; and `feature_planning` has
+**no rules block at all**, so the native planning path is never told scope is settled and its Step 2
+invites exactly the *whether* question the prompt forbids. A second, separate gap: `agent-cli
+report-run` discards the packet and dossier ids the skill admitted against at Step 0, and `runs` has no
+column for them, so every interactive run is an unjoinable row.
 
-**Mode A would have to decide:** which model is the target (native-reasoning skills with deterministic
-helpers, or subprocess agents behind `LLMClient`), what happens to the agent prompt classes under
-[ADR 0069](../decisions/0069-agent-llm-routing-is-per-workload-class-fireworks-serves-everything-but-code-generation.md)
-if the native path wins, and whether [ADR 0031](../decisions/0031-the-org-connection-is-the-unit-plugins-are-tool-agnostic-means.md)'s
-tool-agnosticism survives a target that assumes a coding tool's conversation. **No code until that is
-answered.**
+**Two premises retired by the same session.** D11 `tasks/03` is **built** (2026-09-06) —
+`agent-cli admit-packet` is the convergence point and D13 closed the ratified-set-conditional
+admission via `--dossier-id`, so the D11 Status line's *"the native path carries no ratified-set
+context"* caveat is obsolete. And the plugin does **not** need the work kind: it lives on the dossier,
+and a skill branching on it would be the kind→persona lookup
+[ADR 0104](../decisions/0104-work-is-a-human-written-request-with-a-kind-label-and-the-level-1-gate-is-its-single-intake-decision.md)
+§2 forbids.
+
+**Sessions:** A = `tasks/01`+`02` (the renderer, then the fan-out; no migration, startable now),
+B = `tasks/03` (the one migration + the provenance join). Both prompts are in
+[§ Session prompts](#session-prompts--what-is-startable-now).
+
+**Done.** Four `SKILL.md` files carry a generated rules block byte-identical to their agent module's
+`SHARED_RULES`; `scripts/render_agent_rules.py --check` exits non-zero on a hand-edit and is wired into
+the Stop hook; no behavioural rule for a loop agent exists only in `claude_plugin/`; and a run reported
+from the plugin carries the dossier and packet it was admitted against, with the no-ids case behaving
+exactly as it does today.
 
 ### A4 — Automatic eval gate · `agent-context`
 
@@ -437,7 +465,7 @@ history and need no entry here.** Specs are never renumbered.
 | `GET /api/dossiers/{id}/required-packets` returns all six packet types and labels its own answer `"full-six (pre-D10 tasks/06 …)"`, though the ratified persona set has existed since D10 — the one read that could tell a consumer what a feature requires is telling it the wrong answer | **D13** ✅ built 2026-09-06 (`tasks/01`) |
 | `cmd_plan` writes its `feature_spec` packet `subject_type='run'` while the registry declares that type `dossier`-subjected, so the one packet the boundary enforces today is invisible to `yellow.compute_yellow` and to the Required Inputs panel | **D13** ✅ built 2026-09-06 (`tasks/02`, optional `--dossier-id`, VD4) |
 | Incident Learning → Code Correction is the one genuine agent-to-agent hand-off with no typed packet. Deliberately left untyped ([ADR 0103](../decisions/0103-the-admission-boundary-reaches-every-gate-an-ingress-produces-a-packet-it-does-not-consume-one.md) §7 / VD12) — the six types are frozen and the live trigger does not exist yet | gated on **A2** (phase-3/03); the only place a seventh packet type may be argued |
-| "Two execution models under one agent name" — the plugin's native skills invoke **no** `agent_core` agent (deterministic CLI helpers gather data and the coding-tool conversation reasons), while `agent-cli` runs the agents as subprocesses. Named in [ADR 0101](../decisions/0101-an-agent-input-is-admission-checked-against-an-approved-packet-and-it-fails-closed.md) §3, explicitly **not** resolved by D11 or D13 ([ADR 0103](../decisions/0103-the-admission-boundary-reaches-every-gate-an-ingress-produces-a-packet-it-does-not-consume-one.md) §8) | **D14** — its own unit, Mode A first. Not urgent: ADR 0101 §3's actual requirement (one implementation both paths reach) is satisfied by `agent-cli admit-packet` |
+| "Two execution models under one agent name" — the plugin's native skills invoke **no** `agent_core` agent (deterministic CLI helpers gather data and the coding-tool conversation reasons), while `agent-cli` runs the agents as subprocesses. Named in [ADR 0101](../decisions/0101-an-agent-input-is-admission-checked-against-an-approved-packet-and-it-fails-closed.md) §3, explicitly **not** resolved by D11 or D13 ([ADR 0103](../decisions/0103-the-admission-boundary-reaches-every-gate-an-ingress-produces-a-packet-it-does-not-consume-one.md) §8) | **D14** — **Mode A closed 2026-09-07**, spec [phase-d/24](../constitution/specs/phase-d/24-one-authored-source-per-agent/spec-plan.md), ready to schedule. Both models stay; the rules are authored once in the agent module and rendered into each `SKILL.md` with a drift check ([ADR 0106](../decisions/0106-agent-behavioural-rules-are-authored-once-and-rendered-into-every-execution-path.md)), and a native run carries its admission provenance ([ADR 0107](../decisions/0107-a-native-run-carries-the-admission-provenance-that-joins-it-to-its-work-request.md)). The copies have **already drifted** — see the D14 entry |
 | The reactive arc has no live production input — Incident Learning reads only local `incidents/*.md` | **A6** (the substrate) is built; the inbound route **A2** stays customer-driven |
 | Agents can't reason about an org's live cloud beyond what R6–R10 cover | (R6–R10 built; extension is customer-driven) |
 | Reading a customer's cloud requires them to mint and hand over a static credential — unsellable into a secured enterprise | **R12** ✅ built 2026-09-03 |

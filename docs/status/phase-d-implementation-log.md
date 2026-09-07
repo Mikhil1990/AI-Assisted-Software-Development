@@ -5,74 +5,76 @@
 
 ### Entry index — newest first
 
-64 entries, 6047 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+66 entries, 6372 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-07 | [D15 session B2: the kind seeds the computation, level-1 widens (`tasks/03`) — **UNIT D15 COMPLET](#2026-09-07-d15-session-b2-the-kind-seeds-the-computation-level-1-widens-tasks03-unit-d15-complete) | 5910–6124 |
-| 2026-09-07 | [D15 session B1: one persona roster + the work request and its kind (`tasks/01` + `tasks/02`)](#2026-09-07-d15-session-b1-one-persona-roster-the-work-request-and-its-kind-tasks01-tasks02) | 5728–5909 |
-| 2026-09-06 | [phase-d/21 (unit D12), session B2 (`tasks/03` + `tasks/04`) — the advisory RICE score and the si](#2026-09-06-phase-d21-unit-d12-session-b2-tasks03-tasks04-the-advisory-rice-score-and-the-six-verb-spa-ui-unit-d12-complete) | 5630–5727 |
-| 2026-09-06 | [phase-d/21 (unit D12), session B1 **continued** — `tasks/02` alone (group split at the `01`/`02`](#2026-09-06-phase-d21-unit-d12-session-b1-continued-tasks02-alone-group-split-at-the-0102-boundary-tasks01s-entry-above-covers-01) | 5541–5629 |
-| 2026-09-06 | [phase-d/21 (unit D12), session B1 — `tasks/01` only (group stopped at the `01`/`02` boundary, as](#2026-09-06-phase-d21-unit-d12-session-b1-tasks01-only-group-stopped-at-the-0102-boundary-as-the-specs-start-here-explicitly-allows) | 5444–5540 |
-| 2026-09-06 | [phase-d/22 (unit D13), session B3 (`tasks/05` + `tasks/06`) — the `cloud_change` gate goes live,](#2026-09-06-phase-d22-unit-d13-session-b3-tasks05-tasks06-the-cloudchange-gate-goes-live-and-unit-d13-closes) | 5354–5443 |
-| 2026-09-06 | [phase-d/22 (unit D13), session B2 (`tasks/03` + `tasks/04`) — the QA merge gate goes live and le](#2026-09-06-phase-d22-unit-d13-session-b2-tasks03-tasks04-the-qa-merge-gate-goes-live-and-level-2-becomes-a-command) | 5266–5353 |
-| 2026-09-06 | [phase-d/22 (unit D13), session B1 (`tasks/01` + `tasks/02`) — the ratified-set spine + `agent-cl](#2026-09-06-phase-d22-unit-d13-session-b1-tasks01-tasks02-the-ratified-set-spine-agent-cli-plan-joins-the-boundary-and-the-ado-ingress-produces-a-packet) | 5183–5265 |
-| 2026-09-06 | [phase-d/20 (unit D11), session B2 (`tasks/03` alone) — the plugin path shares the admission boun](#2026-09-06-phase-d20-unit-d11-session-b2-tasks03-alone-the-plugin-path-shares-the-admission-boundary-unit-d11-complete) | 5093–5182 |
-| 2026-09-06 | [phase-d/20 (unit D11), session B1 (`tasks/01` + `tasks/02`) — the one shared fail-closed admissi](#2026-09-06-phase-d20-unit-d11-session-b1-tasks01-tasks02-the-one-shared-fail-closed-admission-check-agent-cli-build-stops-being-bypassable) | 4993–5092 |
-| 2026-09-06 | [phase-d/19 (unit D10), session B4 — `tasks/07` alone — customer upload + the bounded class-C sha](#2026-09-06-phase-d19-unit-d10-session-b4-tasks07-alone-customer-upload-the-bounded-class-c-shape-review-pass-unit-d10-complete) | 4870–4992 |
-| 2026-09-06 | [phase-d/19 (unit D10), session B3 **continued** — `tasks/06` only (group split at `05`/`06`; `ta](#2026-09-06-phase-d19-unit-d10-session-b3-continued-tasks06-only-group-split-at-0506-tasks05-entry-above-covers-05) | 4718–4869 |
-| 2026-09-06 | [phase-d/19 (unit D10), session B3 — `tasks/05` only (group split at the `05`/`06` boundary; `tas](#2026-09-06-phase-d19-unit-d10-session-b3-tasks05-only-group-split-at-the-0506-boundary-tasks06-not-started) | 4590–4717 |
-| 2026-09-06 | [phase-d/19 (unit D10), session B2 (`tasks/03` + `tasks/04`) — the provenance triple + declare-ab](#2026-09-06-phase-d19-unit-d10-session-b2-tasks03-tasks04-the-provenance-triple-declare-absent-route-the-derived-yellow-flag-stored-nowhere-gating-nothing) | 4530–4589 |
-| 2026-09-06 | [phase-d/19 (unit D10), session B1 (`tasks/01` + `tasks/02`) — the `packets` table with `dossier_](#2026-09-06-phase-d19-unit-d10-session-b1-tasks01-tasks02-the-packets-table-with-dossierhandoffs-folded-in-the-six-type-registry-and-the-hosted-routes) | 4463–4529 |
-| 2026-09-06 | [phase-d/18 (unit D9), session B3 (`tasks/05` + `tasks/06`) — precedence + the contradiction nudg](#2026-09-06-phase-d18-unit-d9-session-b3-tasks05-tasks06-precedence-the-contradiction-nudge-invocation-failure-classification-the-growth-note-and-the-guardrail-writer-retarget-unit-d9-complete) | 4405–4462 |
-| 2026-09-06 | [phase-d/18 (unit D9), session B2 (`tasks/03` + `tasks/04`) — the drafting-by-subtraction pass; f](#2026-09-06-phase-d18-unit-d9-session-b2-tasks03-tasks04-the-drafting-by-subtraction-pass-free-customer-editing-the-settings-panel) | 4349–4404 |
-| 2026-09-06 | [phase-d/18 (unit D9), session B1 (`tasks/01` + `tasks/02`) — rename/retarget the connection docu](#2026-09-06-phase-d18-unit-d9-session-b1-tasks01-tasks02-renameretarget-the-connection-document-mirror-the-customers-own-agentsmdclaudemd) | 4294–4348 |
-| 2026-09-06 | [phase-d/17 (unit D8), session B5 (`tasks/08` + `tasks/09`) — the `seam_change` approval + consum](#2026-09-06-phase-d17-unit-d8-session-b5-tasks08-tasks09-the-seamchange-approval-consumer-notification-the-callback-counter-close-time-drift-check-last-session-of-unit-d8) | 4232–4293 |
-| 2026-09-05 | [phase-d/17 (unit D8), session B4 (`tasks/07` alone) — the level-1 decision gate + the version-st](#2026-09-05-phase-d17-unit-d8-session-b4-tasks07-alone-the-level-1-decision-gate-the-version-stamped-per-repo-hand-off) | 4193–4231 |
-| 2026-09-05 | [phase-d/17 (unit D8), session B3 (`tasks/05` + `tasks/06`) — §05 derivable + persona vocabulary;](#2026-09-05-phase-d17-unit-d8-session-b3-tasks05-tasks06-05-derivable-persona-vocabulary-dossier-product-scope-toucheshand-offs) | 4134–4192 |
-| 2026-09-05 | [phase-d/17 (unit D8), session B2 (`tasks/03` + `tasks/04`) — the four roster tables + the ordere](#2026-09-05-phase-d17-unit-d8-session-b2-tasks03-tasks04-the-four-roster-tables-the-ordered-first-import) | 4076–4133 |
-| 2026-09-05 | [phase-d/17 (unit D8), session B1 (`tasks/01` + `tasks/02`) — product-scope lift + ontology v2](#2026-09-05-phase-d17-unit-d8-session-b1-tasks01-tasks02-product-scope-lift-ontology-v2) | 4017–4075 |
-| 2026-09-01 | [phase-d/13 (unit D6), tasks/03 — admin checklist + prerequisite surface, onboarding sequence, in](#2026-09-01-phase-d13-unit-d6-tasks03-admin-checklist-prerequisite-surface-onboarding-sequence-interview-wired-into-cmdonboardrepo-unit-d6-complete) | 3971–4016 |
-| 2026-09-01 | [phase-d/15 (unit D7), tasks/02 — RepoOnboarder discovery wiring + the read API — SPEC COMPLETE](#2026-09-01-phase-d15-unit-d7-tasks02-repoonboarder-discovery-wiring-the-read-api-spec-complete) | 3889–3970 |
-| 2026-09-01 | [phase-d/13 (unit D6), tasks/02 — the LLM interview, auto-detection, write-through, ratification](#2026-09-01-phase-d13-unit-d6-tasks02-the-llm-interview-auto-detection-write-through-ratification) | 3744–3888 |
-| 2026-09-01 | [phase-d/16 (unit D5) `tasks/02` — the vision-section authoring/viewing surface — **UNIT D5 COMPL](#2026-09-01-phase-d16-unit-d5-tasks02-the-vision-section-authoringviewing-surface-unit-d5-complete) | 3611–3743 |
-| 2026-09-01 | [phase-d/13 (unit D6), tasks/01 — the ontology artifact, `product_profile` store, deterministic c](#2026-09-01-phase-d13-unit-d6-tasks01-the-ontology-artifact-productprofile-store-deterministic-completeness) | 3508–3610 |
-| 2026-09-01 | [phase-d/14 (unit D4), tasks/01 — §07 baseline path, sre_ops approver gate, §11 evidence attach —](#2026-09-01-phase-d14-unit-d4-tasks01-07-baseline-path-sreops-approver-gate-11-evidence-attach-spec-complete) | 3395–3507 |
-| 2026-09-01 | [phase-d/16 (unit D5) `tasks/01` — server-side `produced_by` stamping for a cookie-authenticated](#2026-09-01-phase-d16-unit-d5-tasks01-server-side-producedby-stamping-for-a-cookie-authenticated-write) | 3298–3394 |
-| 2026-09-01 | [phase-d/15 (unit D7), Mode A + Mode B tasks/01 — the documentation mirror storage/transport half](#2026-09-01-phase-d15-unit-d7-mode-a-mode-b-tasks01-the-documentation-mirror-storagetransport-half) | 3197–3297 |
-| 2026-08-30 | [phase-d/12 (unit D3), tasks/01 (staleness propagation) — spec complete; the D1+D2→D3 chain is cl](#2026-08-30-phase-d12-unit-d3-tasks01-staleness-propagation-spec-complete-the-d1d2d3-chain-is-closed) | 3113–3196 |
-| 2026-08-30 | [phase-d/11 (unit D2), tasks/01 (correspondence edges) — spec complete](#2026-08-30-phase-d11-unit-d2-tasks01-correspondence-edges-spec-complete) | 3026–3112 |
-| 2026-08-30 | [phase-d/09 (unit P5), tasks/03 (dossier-bound session trigger + two-stage digest) — spec complet](#2026-08-30-phase-d09-unit-p5-tasks03-dossier-bound-session-trigger-two-stage-digest-spec-complete) | 2907–3025 |
-| 2026-08-29 | [phase-d/10 (unit D1), tasks/02 (11/10 derivation, section_ratification gate + guard, read API, S](#2026-08-29-phase-d10-unit-d1-tasks02-1110-derivation-sectionratification-gate-guard-read-api-spa-d1-complete) | 2806–2906 |
-| 2026-08-29 | [phase-d/10 (unit D1), tasks/01 step 6a (onboarding derives 01/03/12)](#2026-08-29-phase-d10-unit-d1-tasks01-step-6a-onboarding-derives-010312) | 2726–2805 |
-| 2026-08-29 | [phase-d/10 (unit D1), tasks/03 (the BaselineDeriver + the input-gate)](#2026-08-29-phase-d10-unit-d1-tasks03-the-baselinederiver-the-input-gate) | 2645–2725 |
-| 2026-08-29 | [phase-d/10 (unit D1), tasks/01 steps 1–5 (schema, hash helper, store, ingest, CLI)](#2026-08-29-phase-d10-unit-d1-tasks01-steps-1-5-schema-hash-helper-store-ingest-cli) | 2558–2644 |
-| 2026-08-26 | [phase-d/05's four live-browser criteria — verified with bootstrapped Playwright ()](#phase-d05s-four-live-browser-criteria-verified-with-bootstrapped-playwright-2026-08-26) | 2480–2557 |
-| 2026-08-26 | [`agent-cli serve` init_db race fixed — code-lane session, not a spec task ()](#agent-cli-serve-initdb-race-fixed-code-lane-session-not-a-spec-task-2026-08-26) | 2424–2479 |
-| 2026-08-24 | [phase-d/05, tasks/02 session 2b (row controls, persisted view state, command palette)](#2026-08-24-phase-d05-tasks02-session-2b-row-controls-persisted-view-state-command-palette) | 2328–2423 |
-| 2026-08-24 | [Phase D spec 05 — `tasks/02` Session 2a implemented ()](#phase-d-spec-05-tasks02-session-2a-implemented-2026-08-24) | 2220–2327 |
-| 2026-08-24 | [Phase D spec 05 — `tasks/02` written ()](#phase-d-spec-05-tasks02-written-2026-08-24) | 2189–2219 |
-| 2026-08-24 | [Phase D spec 05 decisions closed and task 01 implemented ()](#phase-d-spec-05-decisions-closed-and-task-01-implemented-2026-08-24) | 2099–2188 |
-| 2026-08-24 | [phase-d/09, task 02 (digest retrieval, session UI, review flow)](#2026-08-24-phase-d09-task-02-digest-retrieval-session-ui-review-flow) | 2006–2098 |
-| 2026-08-24 | [phase-d/09, task 01 (session entity, digest writer, bridge indexing)](#2026-08-24-phase-d09-task-01-session-entity-digest-writer-bridge-indexing) | 1940–2005 |
-| 2026-08-24 | [phase-d/08 Mode B, `tasks/02` (digest scheduler, rejection write-back, preferences UI)](#2026-08-24-phase-d08-mode-b-tasks02-digest-scheduler-rejection-write-back-preferences-ui) | 1853–1939 |
-| 2026-08-24 | [phase-d/08 Mode A (decisions D1–D6 closed) then Mode B tasks/01 (schema, recipients, email)](#2026-08-24-phase-d08-mode-a-decisions-d1-d6-closed-then-mode-b-tasks01-schema-recipients-email) | 1771–1852 |
-| 2026-08-24 | [phase-d/07, `tasks/03` written then implemented (steps 6, 7, 8) — spec closes](#2026-08-24-phase-d07-tasks03-written-then-implemented-steps-6-7-8-spec-closes) | 1694–1770 |
-| 2026-08-24 | [phase-d/07, `tasks/02` written then implemented (steps 4, 5, 9)](#2026-08-24-phase-d07-tasks02-written-then-implemented-steps-4-5-9) | 1624–1693 |
-| 2026-08-24 | [phase-d/07, Mode A (decisions closed) then task 01 (steps 1–3)](#2026-08-24-phase-d07-mode-a-decisions-closed-then-task-01-steps-1-3) | 1562–1623 |
-| 2026-08-24 | [tasks/02 Steps 7–10 (Dossier UI, webhook re-index, staleness, handoffs) — spec complete](#2026-08-24-tasks02-steps-7-10-dossier-ui-webhook-re-index-staleness-handoffs-spec-complete) | 1457–1561 |
-| 2026-08-24 | [tasks/02 Steps 1–6 (Feature Dossier backend: schema, sequencing job, persona gates)](#2026-08-24-tasks02-steps-1-6-feature-dossier-backend-schema-sequencing-job-persona-gates) | 1350–1456 |
-| 2026-08-24 | [Phase D spec 06 — task 01 Steps 2–6, task complete ()](#phase-d-spec-06-task-01-steps-2-6-task-complete-2026-08-24) | 1213–1349 |
-| 2026-08-23 | [Phase D spec 06 — task 01, Step 1 only ()](#phase-d-spec-06-task-01-step-1-only-2026-08-23) | 1141–1212 |
-| 2026-08-23 | [phase-d/04 task 02: entity model, four-location nav, org-scoped routes & shared states — Steps 1](#2026-08-23-phase-d04-task-02-entity-model-four-location-nav-org-scoped-routes-shared-states-steps-1-6-done-verified-spec-04-complete) | 1050–1140 |
-| 2026-08-23 | [phase-d/04 task 01: org-switch route & server-page retirement — Steps 1–5 done, verified](#2026-08-23-phase-d04-task-01-org-switch-route-server-page-retirement-steps-1-5-done-verified) | 987–1049 |
-| 2026-08-23 | [phase-d/04 Mode A: decisions closed, task files written](#2026-08-23-phase-d04-mode-a-decisions-closed-task-files-written) | 969–986 |
-| 2026-08-23 | [phase-d/03, task 01 (run initiator, per-agent stamps, approval resolver, actor filter) — spec co](#2026-08-23-phase-d03-task-01-run-initiator-per-agent-stamps-approval-resolver-actor-filter-spec-complete) | 810–968 |
-| 2026-08-23 | [phase-d/02, task 01 (registry, org_agent_settings, routes, enforcement, Agents screen) — spec co](#2026-08-23-phase-d02-task-01-registry-orgagentsettings-routes-enforcement-agents-screen-spec-complete) | 696–809 |
-| 2026-08-23 | [phase-d/01, task 03 (sign-in, org, repo & token screens) — spec complete](#2026-08-23-phase-d01-task-03-sign-in-org-repo-token-screens-spec-complete) | 534–695 |
-| 2026-08-23 | [phase-d/01, task 02 (auth mode, OIDC, tokens, scoped routes)](#2026-08-23-phase-d01-task-02-auth-mode-oidc-tokens-scoped-routes) | 330–533 |
-| 2026-08-23 | [phase-d/01, task 01, steps 4–6 (identity tables, backfill, org_id scoping)](#2026-08-23-phase-d01-task-01-steps-4-6-identity-tables-backfill-orgid-scoping) | 190–329 |
-| 2026-08-23 | [phase-d/01, task 01, steps 1–3 (Alembic adoption)](#2026-08-23-phase-d01-task-01-steps-1-3-alembic-adoption) | 85–189 |
+| 2026-09-07 | [D14 session B: a native run carries the admission provenance that joins it to its work request (](#2026-09-07-d14-session-b-a-native-run-carries-the-admission-provenance-that-joins-it-to-its-work-request-tasks03-alone-unit-d14-complete) | 6282–6451 |
+| 2026-09-07 | [D14 session A: one authored source per agent's rules + `feature-planning` gains rules it never h](#2026-09-07-d14-session-a-one-authored-source-per-agents-rules-feature-planning-gains-rules-it-never-had-tasks01-tasks02) | 6128–6281 |
+| 2026-09-07 | [D15 session B2: the kind seeds the computation, level-1 widens (`tasks/03`) — **UNIT D15 COMPLET](#2026-09-07-d15-session-b2-the-kind-seeds-the-computation-level-1-widens-tasks03-unit-d15-complete) | 5912–6127 |
+| 2026-09-07 | [D15 session B1: one persona roster + the work request and its kind (`tasks/01` + `tasks/02`)](#2026-09-07-d15-session-b1-one-persona-roster-the-work-request-and-its-kind-tasks01-tasks02) | 5730–5911 |
+| 2026-09-06 | [phase-d/21 (unit D12), session B2 (`tasks/03` + `tasks/04`) — the advisory RICE score and the si](#2026-09-06-phase-d21-unit-d12-session-b2-tasks03-tasks04-the-advisory-rice-score-and-the-six-verb-spa-ui-unit-d12-complete) | 5632–5729 |
+| 2026-09-06 | [phase-d/21 (unit D12), session B1 **continued** — `tasks/02` alone (group split at the `01`/`02`](#2026-09-06-phase-d21-unit-d12-session-b1-continued-tasks02-alone-group-split-at-the-0102-boundary-tasks01s-entry-above-covers-01) | 5543–5631 |
+| 2026-09-06 | [phase-d/21 (unit D12), session B1 — `tasks/01` only (group stopped at the `01`/`02` boundary, as](#2026-09-06-phase-d21-unit-d12-session-b1-tasks01-only-group-stopped-at-the-0102-boundary-as-the-specs-start-here-explicitly-allows) | 5446–5542 |
+| 2026-09-06 | [phase-d/22 (unit D13), session B3 (`tasks/05` + `tasks/06`) — the `cloud_change` gate goes live,](#2026-09-06-phase-d22-unit-d13-session-b3-tasks05-tasks06-the-cloudchange-gate-goes-live-and-unit-d13-closes) | 5356–5445 |
+| 2026-09-06 | [phase-d/22 (unit D13), session B2 (`tasks/03` + `tasks/04`) — the QA merge gate goes live and le](#2026-09-06-phase-d22-unit-d13-session-b2-tasks03-tasks04-the-qa-merge-gate-goes-live-and-level-2-becomes-a-command) | 5268–5355 |
+| 2026-09-06 | [phase-d/22 (unit D13), session B1 (`tasks/01` + `tasks/02`) — the ratified-set spine + `agent-cl](#2026-09-06-phase-d22-unit-d13-session-b1-tasks01-tasks02-the-ratified-set-spine-agent-cli-plan-joins-the-boundary-and-the-ado-ingress-produces-a-packet) | 5185–5267 |
+| 2026-09-06 | [phase-d/20 (unit D11), session B2 (`tasks/03` alone) — the plugin path shares the admission boun](#2026-09-06-phase-d20-unit-d11-session-b2-tasks03-alone-the-plugin-path-shares-the-admission-boundary-unit-d11-complete) | 5095–5184 |
+| 2026-09-06 | [phase-d/20 (unit D11), session B1 (`tasks/01` + `tasks/02`) — the one shared fail-closed admissi](#2026-09-06-phase-d20-unit-d11-session-b1-tasks01-tasks02-the-one-shared-fail-closed-admission-check-agent-cli-build-stops-being-bypassable) | 4995–5094 |
+| 2026-09-06 | [phase-d/19 (unit D10), session B4 — `tasks/07` alone — customer upload + the bounded class-C sha](#2026-09-06-phase-d19-unit-d10-session-b4-tasks07-alone-customer-upload-the-bounded-class-c-shape-review-pass-unit-d10-complete) | 4872–4994 |
+| 2026-09-06 | [phase-d/19 (unit D10), session B3 **continued** — `tasks/06` only (group split at `05`/`06`; `ta](#2026-09-06-phase-d19-unit-d10-session-b3-continued-tasks06-only-group-split-at-0506-tasks05-entry-above-covers-05) | 4720–4871 |
+| 2026-09-06 | [phase-d/19 (unit D10), session B3 — `tasks/05` only (group split at the `05`/`06` boundary; `tas](#2026-09-06-phase-d19-unit-d10-session-b3-tasks05-only-group-split-at-the-0506-boundary-tasks06-not-started) | 4592–4719 |
+| 2026-09-06 | [phase-d/19 (unit D10), session B2 (`tasks/03` + `tasks/04`) — the provenance triple + declare-ab](#2026-09-06-phase-d19-unit-d10-session-b2-tasks03-tasks04-the-provenance-triple-declare-absent-route-the-derived-yellow-flag-stored-nowhere-gating-nothing) | 4532–4591 |
+| 2026-09-06 | [phase-d/19 (unit D10), session B1 (`tasks/01` + `tasks/02`) — the `packets` table with `dossier_](#2026-09-06-phase-d19-unit-d10-session-b1-tasks01-tasks02-the-packets-table-with-dossierhandoffs-folded-in-the-six-type-registry-and-the-hosted-routes) | 4465–4531 |
+| 2026-09-06 | [phase-d/18 (unit D9), session B3 (`tasks/05` + `tasks/06`) — precedence + the contradiction nudg](#2026-09-06-phase-d18-unit-d9-session-b3-tasks05-tasks06-precedence-the-contradiction-nudge-invocation-failure-classification-the-growth-note-and-the-guardrail-writer-retarget-unit-d9-complete) | 4407–4464 |
+| 2026-09-06 | [phase-d/18 (unit D9), session B2 (`tasks/03` + `tasks/04`) — the drafting-by-subtraction pass; f](#2026-09-06-phase-d18-unit-d9-session-b2-tasks03-tasks04-the-drafting-by-subtraction-pass-free-customer-editing-the-settings-panel) | 4351–4406 |
+| 2026-09-06 | [phase-d/18 (unit D9), session B1 (`tasks/01` + `tasks/02`) — rename/retarget the connection docu](#2026-09-06-phase-d18-unit-d9-session-b1-tasks01-tasks02-renameretarget-the-connection-document-mirror-the-customers-own-agentsmdclaudemd) | 4296–4350 |
+| 2026-09-06 | [phase-d/17 (unit D8), session B5 (`tasks/08` + `tasks/09`) — the `seam_change` approval + consum](#2026-09-06-phase-d17-unit-d8-session-b5-tasks08-tasks09-the-seamchange-approval-consumer-notification-the-callback-counter-close-time-drift-check-last-session-of-unit-d8) | 4234–4295 |
+| 2026-09-05 | [phase-d/17 (unit D8), session B4 (`tasks/07` alone) — the level-1 decision gate + the version-st](#2026-09-05-phase-d17-unit-d8-session-b4-tasks07-alone-the-level-1-decision-gate-the-version-stamped-per-repo-hand-off) | 4195–4233 |
+| 2026-09-05 | [phase-d/17 (unit D8), session B3 (`tasks/05` + `tasks/06`) — §05 derivable + persona vocabulary;](#2026-09-05-phase-d17-unit-d8-session-b3-tasks05-tasks06-05-derivable-persona-vocabulary-dossier-product-scope-toucheshand-offs) | 4136–4194 |
+| 2026-09-05 | [phase-d/17 (unit D8), session B2 (`tasks/03` + `tasks/04`) — the four roster tables + the ordere](#2026-09-05-phase-d17-unit-d8-session-b2-tasks03-tasks04-the-four-roster-tables-the-ordered-first-import) | 4078–4135 |
+| 2026-09-05 | [phase-d/17 (unit D8), session B1 (`tasks/01` + `tasks/02`) — product-scope lift + ontology v2](#2026-09-05-phase-d17-unit-d8-session-b1-tasks01-tasks02-product-scope-lift-ontology-v2) | 4019–4077 |
+| 2026-09-01 | [phase-d/13 (unit D6), tasks/03 — admin checklist + prerequisite surface, onboarding sequence, in](#2026-09-01-phase-d13-unit-d6-tasks03-admin-checklist-prerequisite-surface-onboarding-sequence-interview-wired-into-cmdonboardrepo-unit-d6-complete) | 3973–4018 |
+| 2026-09-01 | [phase-d/15 (unit D7), tasks/02 — RepoOnboarder discovery wiring + the read API — SPEC COMPLETE](#2026-09-01-phase-d15-unit-d7-tasks02-repoonboarder-discovery-wiring-the-read-api-spec-complete) | 3891–3972 |
+| 2026-09-01 | [phase-d/13 (unit D6), tasks/02 — the LLM interview, auto-detection, write-through, ratification](#2026-09-01-phase-d13-unit-d6-tasks02-the-llm-interview-auto-detection-write-through-ratification) | 3746–3890 |
+| 2026-09-01 | [phase-d/16 (unit D5) `tasks/02` — the vision-section authoring/viewing surface — **UNIT D5 COMPL](#2026-09-01-phase-d16-unit-d5-tasks02-the-vision-section-authoringviewing-surface-unit-d5-complete) | 3613–3745 |
+| 2026-09-01 | [phase-d/13 (unit D6), tasks/01 — the ontology artifact, `product_profile` store, deterministic c](#2026-09-01-phase-d13-unit-d6-tasks01-the-ontology-artifact-productprofile-store-deterministic-completeness) | 3510–3612 |
+| 2026-09-01 | [phase-d/14 (unit D4), tasks/01 — §07 baseline path, sre_ops approver gate, §11 evidence attach —](#2026-09-01-phase-d14-unit-d4-tasks01-07-baseline-path-sreops-approver-gate-11-evidence-attach-spec-complete) | 3397–3509 |
+| 2026-09-01 | [phase-d/16 (unit D5) `tasks/01` — server-side `produced_by` stamping for a cookie-authenticated](#2026-09-01-phase-d16-unit-d5-tasks01-server-side-producedby-stamping-for-a-cookie-authenticated-write) | 3300–3396 |
+| 2026-09-01 | [phase-d/15 (unit D7), Mode A + Mode B tasks/01 — the documentation mirror storage/transport half](#2026-09-01-phase-d15-unit-d7-mode-a-mode-b-tasks01-the-documentation-mirror-storagetransport-half) | 3199–3299 |
+| 2026-08-30 | [phase-d/12 (unit D3), tasks/01 (staleness propagation) — spec complete; the D1+D2→D3 chain is cl](#2026-08-30-phase-d12-unit-d3-tasks01-staleness-propagation-spec-complete-the-d1d2d3-chain-is-closed) | 3115–3198 |
+| 2026-08-30 | [phase-d/11 (unit D2), tasks/01 (correspondence edges) — spec complete](#2026-08-30-phase-d11-unit-d2-tasks01-correspondence-edges-spec-complete) | 3028–3114 |
+| 2026-08-30 | [phase-d/09 (unit P5), tasks/03 (dossier-bound session trigger + two-stage digest) — spec complet](#2026-08-30-phase-d09-unit-p5-tasks03-dossier-bound-session-trigger-two-stage-digest-spec-complete) | 2909–3027 |
+| 2026-08-29 | [phase-d/10 (unit D1), tasks/02 (11/10 derivation, section_ratification gate + guard, read API, S](#2026-08-29-phase-d10-unit-d1-tasks02-1110-derivation-sectionratification-gate-guard-read-api-spa-d1-complete) | 2808–2908 |
+| 2026-08-29 | [phase-d/10 (unit D1), tasks/01 step 6a (onboarding derives 01/03/12)](#2026-08-29-phase-d10-unit-d1-tasks01-step-6a-onboarding-derives-010312) | 2728–2807 |
+| 2026-08-29 | [phase-d/10 (unit D1), tasks/03 (the BaselineDeriver + the input-gate)](#2026-08-29-phase-d10-unit-d1-tasks03-the-baselinederiver-the-input-gate) | 2647–2727 |
+| 2026-08-29 | [phase-d/10 (unit D1), tasks/01 steps 1–5 (schema, hash helper, store, ingest, CLI)](#2026-08-29-phase-d10-unit-d1-tasks01-steps-1-5-schema-hash-helper-store-ingest-cli) | 2560–2646 |
+| 2026-08-26 | [phase-d/05's four live-browser criteria — verified with bootstrapped Playwright ()](#phase-d05s-four-live-browser-criteria-verified-with-bootstrapped-playwright-2026-08-26) | 2482–2559 |
+| 2026-08-26 | [`agent-cli serve` init_db race fixed — code-lane session, not a spec task ()](#agent-cli-serve-initdb-race-fixed-code-lane-session-not-a-spec-task-2026-08-26) | 2426–2481 |
+| 2026-08-24 | [phase-d/05, tasks/02 session 2b (row controls, persisted view state, command palette)](#2026-08-24-phase-d05-tasks02-session-2b-row-controls-persisted-view-state-command-palette) | 2330–2425 |
+| 2026-08-24 | [Phase D spec 05 — `tasks/02` Session 2a implemented ()](#phase-d-spec-05-tasks02-session-2a-implemented-2026-08-24) | 2222–2329 |
+| 2026-08-24 | [Phase D spec 05 — `tasks/02` written ()](#phase-d-spec-05-tasks02-written-2026-08-24) | 2191–2221 |
+| 2026-08-24 | [Phase D spec 05 decisions closed and task 01 implemented ()](#phase-d-spec-05-decisions-closed-and-task-01-implemented-2026-08-24) | 2101–2190 |
+| 2026-08-24 | [phase-d/09, task 02 (digest retrieval, session UI, review flow)](#2026-08-24-phase-d09-task-02-digest-retrieval-session-ui-review-flow) | 2008–2100 |
+| 2026-08-24 | [phase-d/09, task 01 (session entity, digest writer, bridge indexing)](#2026-08-24-phase-d09-task-01-session-entity-digest-writer-bridge-indexing) | 1942–2007 |
+| 2026-08-24 | [phase-d/08 Mode B, `tasks/02` (digest scheduler, rejection write-back, preferences UI)](#2026-08-24-phase-d08-mode-b-tasks02-digest-scheduler-rejection-write-back-preferences-ui) | 1855–1941 |
+| 2026-08-24 | [phase-d/08 Mode A (decisions D1–D6 closed) then Mode B tasks/01 (schema, recipients, email)](#2026-08-24-phase-d08-mode-a-decisions-d1-d6-closed-then-mode-b-tasks01-schema-recipients-email) | 1773–1854 |
+| 2026-08-24 | [phase-d/07, `tasks/03` written then implemented (steps 6, 7, 8) — spec closes](#2026-08-24-phase-d07-tasks03-written-then-implemented-steps-6-7-8-spec-closes) | 1696–1772 |
+| 2026-08-24 | [phase-d/07, `tasks/02` written then implemented (steps 4, 5, 9)](#2026-08-24-phase-d07-tasks02-written-then-implemented-steps-4-5-9) | 1626–1695 |
+| 2026-08-24 | [phase-d/07, Mode A (decisions closed) then task 01 (steps 1–3)](#2026-08-24-phase-d07-mode-a-decisions-closed-then-task-01-steps-1-3) | 1564–1625 |
+| 2026-08-24 | [tasks/02 Steps 7–10 (Dossier UI, webhook re-index, staleness, handoffs) — spec complete](#2026-08-24-tasks02-steps-7-10-dossier-ui-webhook-re-index-staleness-handoffs-spec-complete) | 1459–1563 |
+| 2026-08-24 | [tasks/02 Steps 1–6 (Feature Dossier backend: schema, sequencing job, persona gates)](#2026-08-24-tasks02-steps-1-6-feature-dossier-backend-schema-sequencing-job-persona-gates) | 1352–1458 |
+| 2026-08-24 | [Phase D spec 06 — task 01 Steps 2–6, task complete ()](#phase-d-spec-06-task-01-steps-2-6-task-complete-2026-08-24) | 1215–1351 |
+| 2026-08-23 | [Phase D spec 06 — task 01, Step 1 only ()](#phase-d-spec-06-task-01-step-1-only-2026-08-23) | 1143–1214 |
+| 2026-08-23 | [phase-d/04 task 02: entity model, four-location nav, org-scoped routes & shared states — Steps 1](#2026-08-23-phase-d04-task-02-entity-model-four-location-nav-org-scoped-routes-shared-states-steps-1-6-done-verified-spec-04-complete) | 1052–1142 |
+| 2026-08-23 | [phase-d/04 task 01: org-switch route & server-page retirement — Steps 1–5 done, verified](#2026-08-23-phase-d04-task-01-org-switch-route-server-page-retirement-steps-1-5-done-verified) | 989–1051 |
+| 2026-08-23 | [phase-d/04 Mode A: decisions closed, task files written](#2026-08-23-phase-d04-mode-a-decisions-closed-task-files-written) | 971–988 |
+| 2026-08-23 | [phase-d/03, task 01 (run initiator, per-agent stamps, approval resolver, actor filter) — spec co](#2026-08-23-phase-d03-task-01-run-initiator-per-agent-stamps-approval-resolver-actor-filter-spec-complete) | 812–970 |
+| 2026-08-23 | [phase-d/02, task 01 (registry, org_agent_settings, routes, enforcement, Agents screen) — spec co](#2026-08-23-phase-d02-task-01-registry-orgagentsettings-routes-enforcement-agents-screen-spec-complete) | 698–811 |
+| 2026-08-23 | [phase-d/01, task 03 (sign-in, org, repo & token screens) — spec complete](#2026-08-23-phase-d01-task-03-sign-in-org-repo-token-screens-spec-complete) | 536–697 |
+| 2026-08-23 | [phase-d/01, task 02 (auth mode, OIDC, tokens, scoped routes)](#2026-08-23-phase-d01-task-02-auth-mode-oidc-tokens-scoped-routes) | 332–535 |
+| 2026-08-23 | [phase-d/01, task 01, steps 4–6 (identity tables, backfill, org_id scoping)](#2026-08-23-phase-d01-task-01-steps-4-6-identity-tables-backfill-orgid-scoping) | 192–331 |
+| 2026-08-23 | [phase-d/01, task 01, steps 1–3 (Alembic adoption)](#2026-08-23-phase-d01-task-01-steps-1-3-alembic-adoption) | 87–191 |
 
 <!-- END GENERATED: log-index -->
 
@@ -6122,3 +6124,328 @@ SQLite DB, via an ad hoc verification script (not a permanent test file, K7):**
 
 All three task files (`01`, `02`, `03`) built and verified across sessions B1 and B2. The spec-plan's
 Status line is flipped to `built` below. Nothing queued as a direct follow-on from this unit.
+
+## 2026-09-07 — D14 session A: one authored source per agent's rules + `feature-planning` gains rules it never had (`tasks/01` + `tasks/02`)
+
+**Spec:** [phase-d/24](../constitution/specs/phase-d/24-one-authored-source-per-agent/spec-plan.md) —
+unit **D14**, stream **`agent-context`**, governed by
+[ADR 0106](../decisions/0106-agent-behavioural-rules-are-authored-once-and-rendered-into-every-execution-path.md)
+(and [0107](../decisions/0107-a-native-run-carries-the-admission-provenance-that-joins-it-to-its-work-request.md),
+which is session B / `tasks/03`, **not touched here**). Session A = `tasks/01` (the mechanism, proved
+on `change_impact` alone) **+** `tasks/02` (fan-out to the other three + `feature-planning`'s behaviour
+change). **No migration** (session B owns the one migration, `0048`). Code lane, local VS Code
+extension, on `main`, nothing committed (K8).
+
+**Test baseline:** `uv sync --extra dev --extra monitoring && uv run pytest` → **653 passed, 12
+skipped** before the first edit (matches the spec's §Start here). **After:** `653 passed, 12 skipped,
+1 warning in 268.78s` — unchanged. No tests added (K7; the criteria are grep/command-shaped by
+design). Signal: `tasks/bkz10biwa.output`.
+
+### Steps done
+
+**`tasks/01` — all 7 steps.**
+1. Captured `change_impact.DEFAULT_SYSTEM_PROMPT` to `scratchpad/before/change_impact.system.txt`
+   (sha256 `904d8444…`) before any edit.
+2. Factored `SHARED_RULES` (7 bullets, the `Rules:` behaviour) out of `change_impact.py`;
+   `DEFAULT_SYSTEM_PROMPT` composed from it as an f-string. The role-framing line and the
+   `Required sections` heading list (subprocess-parser mechanics) stay outside the block.
+3. Diff of the composed constant against the step-1 capture → **no output, byte-identical**
+   (sha256 `904d8444…` unchanged).
+4. Wrote `scripts/render_agent_rules.py` (`--write` / `--check`). Stdlib only — reads `SHARED_RULES`
+   with `ast`, never imports `agent_core` (same discipline as `spec_status_rollup.py`, so bare
+   `python3` in the Stop hook works). Registry `AGENTS` is the authority on which agents have a block.
+   Guard (Review Note 1): `guard_rules()` raises `RenderError` if the extracted rules are blank or
+   carry `< MIN_RULE_BULLETS` (3) `- ` bullets — the renderer refuses to emit an empty block and
+   `--check` fails on one. Marker convention `<!-- BEGIN GENERATED: agent-rules <agent> -->` /
+   `<!-- END GENERATED: agent-rules -->` + a `<!-- Generated by … -->` stamp, exactly ADR 0051's.
+5. Replaced the hand-typed `> `-quote in `change-impact/SKILL.md` with the marker pair. Moved the
+   JSON-field plumbing (`product_understanding`, `modified_files`, `past_incidents`, `matched_files`)
+   into the skill's own prose *outside* the markers; the `Required sections` heading list likewise
+   sits outside. The generated block is byte-identical to `SHARED_RULES`.
+6. Wired `python3 scripts/render_agent_rules.py --check` into the **Stop** hook in
+   `.claude/settings.json`, after `spec_status_rollup.py`. *(Note: the neighbouring
+   `spec_status_rollup.py` hook runs `--write`, not `--check` as ADR 0106 §3's prose assumes; I
+   followed the ADR/task's literal `--check` instruction — a future session may want to reconcile
+   which mode both run. `render_agent_rules.py --check` is safe here: it exits 0 when the blocks are
+   in sync, which they are.)*
+7. Docs: `map/05` §3 (a "Deterministic surface" row for the script + the generated-block note),
+   `map/02` (a module row with the generated-artifact edge), `skills-handbook.md` S3 & S4.
+
+**`tasks/02` — all 5 steps.**
+1. `code_correction` and `feature_build`: captured each `DEFAULT_SYSTEM_PROMPT` (sha256 `bcf26cc9…`
+   / `3f886ba4…`), factored `SHARED_RULES` (7 / 8 bullets), rendered, moved plumbing prose out.
+   **Neither is byte-identical** — see *Criterion 2* below for the diff and why.
+2. `feature_planning`: factored `SHARED_RULES` (5 bullets) **preserving the original line wrapping**,
+   so `DEFAULT_SYSTEM_PROMPT` is **byte-identical** (sha256 `65907a19…` unchanged) — the `Format
+   A/B` bullet was already the last, cleanly-separable one. Then **Review Note 3 — the behaviour
+   change**: the generated block now carries *"Scope is settled before you are called … ask about
+   *how* … never about whether it should be built."* `feature-planning/SKILL.md` Step 2, retitled
+   *"ask about *how*, never *whether*"*, was rewritten so it agrees: whether-to-build was decided at
+   the level-1 gate ([ADR 0104](../decisions/0104-work-is-a-human-written-request-with-a-kind-label-and-the-level-1-gate-is-its-single-intake-decision.md))
+   before the Step-0 packet was signed; clarification is only ever about *how* (unclear/untestable
+   acceptance criteria, a `product_rules_full` conflict, an ambiguous interface). The old text
+   (*"if the feature request is vague about scope … ask the user directly"*) invited exactly the
+   *whether* question the rule forbids; it is gone. Step 3 and `## Output` were checked (Review Note
+   3): **no contradiction** — Step 3's "scope / out-of-scope" is *feature delineation* inside the
+   plan, and `## Output`'s "confirm/edit before treating the task file as approved" is *task-file*
+   approval, neither is a whether-to-build gate. Left unchanged.
+3. Completeness assertion added to `check_completeness()` and wired into `--check` (`main()` now
+   always runs it). **What it catches:** a dir under `claude_plugin/skills/` that is neither in the
+   registry nor on the `NON_NATIVE_SKILLS` allow-list (the five: `product-understanding`,
+   `incident-learning`, `infrastructure`, `devops`, `sre`), and a registry entry whose module or
+   skill file has moved. **What it does NOT catch:** one of those five later growing a native
+   reasoning step — the allow-list is trusted, not re-derived from skill content; that would need
+   the list edited by hand. Stated in the script docstring too.
+4. `claude_plugin/.claude-plugin/plugin.json` bumped `0.6.7 → 0.6.8`;
+   `claude plugin validate claude_plugin --strict` → **✔ Validation passed, exit 0**.
+5. Docs: `docs/status/plugin-packaging.md` (dated `v0.6.8` entry — records the four generated
+   blocks, the `feature-planning` behaviour change called out as a behaviour change, the
+   no-hand-edit rule, and that `code_correction`/`feature_build`'s prompts are not byte-identical);
+   `map/01` F3 Prompts row (+ "same for F4/F5/F6"); `docs/architecture/blocks/feature-planning.md`
+   (the standing-rules list now notes it is rendered `SHARED_RULES` reaching the native path).
+
+### Evaluation criteria — `tasks/01`
+
+| # | Criterion | Signal |
+|---|---|---|
+| 1 | `change_impact` `DEFAULT_SYSTEM_PROMPT` unchanged | `diff` step-1 capture vs composed constant → no output; sha256 `904d8444d64b479aebfe446453da2a4b622c06f6fb0d1a58cc10d639ec10b9f1` identical before/after |
+| 2 | Generated block non-empty, carries the two missing rules | Block dumped from `change-impact/SKILL.md` (7 bullets, 1125 chars); `grep -F` confirms *"any language or stack. Infer its conventions…"* (stack-agnostic) and *"authoritative execution contract. Where it conflicts … it wins"* (repo-profile-wins) verbatim inside the markers |
+| 3 | `--check` passes clean | `uv run python scripts/render_agent_rules.py --check` → `agent-rules consistent across N agent(s)`, exit 0 (also verified with bare `python3`) |
+| 4 | `--check` detects drift — **negative control** | Hand-edited one line inside `change-impact/SKILL.md`'s block → `--check` exit **1**, message `change_impact: claude_plugin/skills/change-impact/SKILL.md generated block differs from agent_core/agents/change_impact.py::SHARED_RULES`. Restored → exit 0. |
+| 5 | Renderer refuses an empty block | `guard_rules('change_impact', '')` / `'   '` / a 2-bullet string → `RenderError: … SHARED_RULES is empty or too short (N bullet(s), need >= 3) …`. Also: registry pointed at a throwaway module with empty `SHARED_RULES` → `run()` rc **1** naming the agent. |
+| 6 | Exactly one authored copy for `change_impact` | `grep -rn "never assume a framework" agent_core/ claude_plugin/` → `change_impact.py:63` (SHARED_RULES) + `change-impact/SKILL.md` (generated block) only (`code_correction.py:33` is that agent's own separate copy, factored in `tasks/02`). `grep -c "^> " change-impact/SKILL.md` → **0** — hand-typed quote gone. |
+| 7 | Per-repo override untouched | `git diff agent_core/agents/change_impact.py` → no change to `prompt_dir` / `sys_file.is_file()` / `prompt_path` |
+| 8 | `uv run pytest` at/above baseline | 653 passed, 12 skipped (= baseline) |
+
+### Evaluation criteria — `tasks/02`
+
+| # | Criterion | Signal |
+|---|---|---|
+| 1 | Four generated blocks, non-empty, byte-identical to `SHARED_RULES` | Per-agent: `current_block_body(SKILL.md) == extract_shared_rules(module)` → **True** for all four (change_impact 7 bullets/1125 ch, code_correction 7/1225, feature_planning 5/1096, feature_build 8/1370). `--check` → exit 0. |
+| 2 | Four `DEFAULT_SYSTEM_PROMPT`s — unchanged or diff shown+justified | `change_impact` & `feature_planning`: **byte-identical** (sha256 unchanged). `code_correction` & `feature_build`: **differ** — bullet 1 was split so the fenced ` ```diff ` instruction (what `base.py::extract_patch`'s `DIFF_BLOCK_RE` needs) sits outside `SHARED_RULES` as transport (ADR 0106 §4); the two closing bullets were reworded to drop the `## Explanation` heading reference (the heading is now a mechanics bullet outside the block; `EXPLANATION_RE` still satisfied). Composed behaviour + output contract unchanged; `effective_prompt_hash` moves for those two, which ADR 0106 Consequences explicitly anticipates ("changes for any agent whose constant is restructured, even where the composed prompt is unchanged"). No test asserts on these prompts (`grep -rn` in `tests/` for the prompt constants / `prompt_hash` → none). Full unified diffs captured in-session. |
+| 3 | The four previously-missing rules reach the native path | Extracted each generated block, whitespace-flattened, `grep -i`: stack-agnostic present in all four (feature_build uses its own "do not assume a stack it does not show" phrasing); repo-profile-wins ("where it conflicts with a convention you would otherwise assume, it wins") in all four; "Do not re-plan, re-scope, or substitute" in `feature-build`; "never about whether" in `feature-planning`. |
+| 4 | No hand-typed rule lines survive | `grep -c "^> " claude_plugin/skills/{change-impact,code-correction,feature-planning,feature-build}/SKILL.md` → **0, 0, 0, 0** (the other five skills are also 0). |
+| 5 | `feature-planning` prose no longer contradicts its block | See `tasks/02` step 2 above. Step 2 now: *"**Whether** this feature should be built was already decided — at the level-1 gate … never ask the user to justify, defend or re-scope the work … Your clarifying questions are only ever about **how**."* The generated rule: *"Ask clarifying questions about *how* to build it, never about whether it should be built."* They agree because both locate the whether-decision upstream at level-1 (ADR 0104) and scope the skill's questions to the *how*. |
+| 6 | `--check` passes and still detects drift (different agent) | `--check` → exit 0. Tampered one line in **`feature_build`**'s block → exit **1**, `feature_build: … generated block differs from … feature_build.py::SHARED_RULES`. Restored → exit 0. |
+| 7 | Completeness assertion fires | (a) removed `code_correction`'s marker pair → exit 1, `code_correction: … has no '<!-- BEGIN GENERATED: agent-rules code_correction -->' / … marker pair`. (b) created `claude_plugin/skills/brand-new-agent/SKILL.md` → exit 1, `brand-new-agent: skill has no registered rules block and is not on the non-native allow-list …`. Both restored → exit 0. |
+| 8 | `claude plugin validate claude_plugin --strict` | `✔ Validation passed`, exit 0 |
+| 9 | `uv run pytest` at/above session-A baseline | 653 passed, 12 skipped |
+
+### Files touched (this session)
+
+- `agent_core/agents/change_impact.py` — `SHARED_RULES` + f-string compose (byte-identical prompt)
+- `agent_core/agents/code_correction.py` — `SHARED_RULES` + compose (prompt reworded, justified above)
+- `agent_core/agents/feature_planning.py` — `SHARED_RULES` (wrap-preserving, byte-identical prompt)
+- `agent_core/agents/feature_build.py` — `SHARED_RULES` + compose (prompt reworded, justified above)
+- `scripts/render_agent_rules.py` — **new**, the renderer + drift/guard/completeness check
+- `.claude/settings.json` — Stop hook: `render_agent_rules.py --check`
+- `claude_plugin/skills/{change-impact,code-correction,feature-planning,feature-build}/SKILL.md` —
+  generated block replaces hand-typed quote; plumbing prose moved outside markers;
+  `feature-planning` Step 2 reconciled
+- `claude_plugin/.claude-plugin/plugin.json` — `0.6.7 → 0.6.8`
+- `docs/status/plugin-packaging.md` — `v0.6.8` entry
+- `docs/constitution/product/map/01-feature-map.md` — F3 Prompts row
+- `docs/constitution/product/map/02-module-graph.md` — `render_agent_rules.py` row + generated-artifact edge
+- `docs/constitution/product/map/05-surface-map.md` — §3 deterministic-surface row + generated-block note
+- `docs/constitution/product/skills-handbook.md` — S3, S4
+- `docs/architecture/blocks/feature-planning.md` — standing-rules note
+
+`map/` rows updated: `map/01` (F3 prompts), `map/02` (new module + generated edge), `map/05`
+(new surface). No surface/contract/agent/adapter/env-var changed in a way that touches `map/03`
+or `map/04`.
+
+### Not verified / carried forward
+
+- **`code_correction` / `feature_build` `effective_prompt_hash` continuity** — deliberately broken
+  (see Criterion 2). Historical run telemetry for those two agents will not match new runs. Accepted
+  per ADR 0106 Consequences; not independently "verifiable" beyond the diff.
+- **Stop-hook mode mismatch** — `render_agent_rules.py` runs `--check` while its neighbour
+  `spec_status_rollup.py` runs `--write`. Followed the ADR/task literal instruction; flagged for a
+  future reconcile, not blocking.
+- **Concurrent edits observed** — during this session, files under `docs/vision/` (`objective.md`,
+  `product-vision.md`), `docs/constitution/specs/phase-3/03/*`, `phase-b/19/*`, `phase-b/27`,
+  `phase-d/16`, and `docs/architecture/09` were modified by something outside this session (mtimes
+  05:36–05:39, a docs-lane reconciliation). **Not this session's work; left untouched.** If a Stop
+  hook regenerates `specs/README.md` / `not-built.md` / `unit-catalog.md` / the ADR index, that is
+  from spec Status lines this session did not edit.
+
+### Where session B starts
+
+`tasks/03` — [a native run carries its admission provenance](../constitution/specs/phase-d/24-one-authored-source-per-agent/tasks/03-the-native-run-carries-its-provenance.md).
+It owns the spec's **one migration** (`0048`, `runs` gains `dossier_id` / `packet_id`), the
+`report-run --dossier-id / --packet-id` public-CLI change, the ingest + read models (Review Notes 4
+& 5 — genuinely optional end to end, cross-org verified on write not just read), the four skills'
+Step 5, and a plugin bump. It must settle first: whether `report-run`'s new flags stay optional in
+every path (Review Note 4 — test the omitted case first). Session B also **flips the spec's Status
+line** to `built` and closes the unit — this session did **not**.
+
+## 2026-09-07 — D14 session B: a native run carries the admission provenance that joins it to its work request (`tasks/03` alone) — **UNIT D14 COMPLETE**
+
+**Spec:** [phase-d/24](../constitution/specs/phase-d/24-one-authored-source-per-agent/spec-plan.md) —
+unit **D14**, stream **`agent-context`**, governed by
+[ADR 0107](../decisions/0107-a-native-run-carries-the-admission-provenance-that-joins-it-to-its-work-request.md).
+Session B = `tasks/03` alone, the spec's only migration and the last task of the unit. Session A
+(`tasks/01`+`02`, previous entry) was verified complete — all criteria checked, 653 passed/12 skipped
+before and after — before this session started, per its own ⚠️ Before-you-start block. Code lane,
+local VS Code extension, on `main`, nothing committed (K8), no branch (N18).
+
+**Test baseline:** `uv sync --extra dev --extra monitoring && uv run pytest` → **653 passed, 12
+skipped, 1 warning in 256.87s** before the first edit — matches session A's close. **After:** **653
+passed, 12 skipped, 1 warning in 303.50s** — unchanged. No tests added (K7; the criteria are
+command/grep-shaped by design, same discipline as `phase-d/20 tasks/03`).
+
+### Steps done
+
+1. **Migration `0048`** — `agent_monitoring/migrations/versions/0048_run_provenance.py`, two nullable
+   `sa.Text()` columns on `runs`: `dossier_id`, `packet_id`. Same shape as `0047`'s plain `ADD COLUMN`
+   pattern. No backfill (a run reported before this task has no recorded admission and never will).
+2. **The record and both backends.** `AgentRunRecord` (`agent_monitoring/history.py`) gains
+   `dossier_id: Optional[str] = None` / `packet_id: Optional[str] = None`. `record_run_start` in
+   `db_sqlite.py` (`INSERT OR REPLACE`) and `db_postgres.py` (`INSERT … ON CONFLICT DO UPDATE`) both
+   carry the two columns through the insert tuple and (Postgres only, to match its upsert shape) the
+   `ON CONFLICT` `SET` clause. `AgentHistoryEngine._write_sqlite_start` passes `record` straight
+   through unmodified — no change needed there; the "complete" JSONL event (a separately-constructed
+   `AgentRunRecord` inside `record_terminal_run`) does not carry the two fields, matching the existing
+   pattern of also omitting `initiated_by`/`deployment_model` there — the "start" JSONL event (which
+   does `model_dump(exclude_none=True)` on the full `record`) is where the audit trail gets them.
+3. **Ingest.** `RunIngestRequest` (`agent_monitoring/api/_helpers.py`) gains
+   `dossier_id`/`packet_id: Optional[str] = None`. `api_ingest_run` (`_app.py`) verifies each supplied
+   id against the authenticated org **before** building the record: `db.get_dossier(conn,
+   identity.org_id, body.dossier_id)` / `db.get_packet(conn, identity.org_id, body.packet_id)` —
+   both already tenant-scoped (`WHERE tenant_id = ?`), so a wrong-org id is indistinguishable from a
+   missing one — `None` → `404 "Dossier not found"` / `"Packet not found"`, the exact shape
+   `api_list_dossier_touches` / the packet routes already use for a cross-org reference (grep-matched
+   before writing, not invented). Did the packet check too (Step 3's "if cheap" — `get_packet` is the
+   same single indexed lookup shape as `get_dossier`, so no reason not to). `tenant_id` /
+   `initiated_by` / `deployment_model` were already server-stamped pre-session (ADR 0044 Review Note
+   1) and remain so — `RunIngestRequest` has no fields for them, so a caller-supplied value in the
+   POST body is silently ignored by Pydantic, never reaching the record.
+4. **Read models.** `GET /api/runs` (`db.list_runs`) and `GET /api/runs/{run_id}` (`db.get_run`) both
+   already `SELECT * FROM runs` — the two new columns flow through with no route change. No SPA work
+   done or needed by this task.
+5. **`agent-cli report-run` gains `--dossier-id` / `--packet-id`** (`agent_core/cli/_main.py` parser
+   entries, both optional). `cmd_report_run` (`agent_core/cli/reporting.py`) adds them to `body` only
+   when `getattr(args, ...)` is truthy — the omitted case builds the exact same `body` dict as before.
+   The **spool** path needed no separate change: `_append_spool`/`_flush_spool`
+   (`agent_core/cli/_common.py`) serialize/replay the whole `body` dict as one JSON blob, so once the
+   two keys are in `body` they are in the spool line and in the replayed POST automatically.
+6. **The four skills' Step 5 / reporting step.**
+   - `feature-build/SKILL.md` Step 5 and `feature-planning/SKILL.md`'s **new Step 4** (see the
+     disclosed judgment call below) both gained `[--packet-id <id>]`/`[--dossier-id <id>]` on the
+     `report-run` command line, with prose saying to pass whichever id form Step 0 actually used.
+   - `change-impact/SKILL.md` (Step 3, its report step) and `code-correction/SKILL.md` (Step 5) both
+     have **no admission step at all** — added the two flags as fully optional, with prose stating
+     plainly that most invocations have neither id, to omit both by default, and to only pass one if
+     the user explicitly named it for that invocation — never ask for one, never invent one from
+     context. This is the mechanical reading of Review Note 4 for a skill with nothing admitted to
+     report.
+   - No edit touched a `<!-- BEGIN/END GENERATED -->` block; all changes are prose/bash-block outside
+     the markers (VD2 — reporting is mechanics, not behaviour).
+7. **Plugin version + validation.** `claude_plugin/.claude-plugin/plugin.json` bumped `0.6.8 → 0.6.9`.
+   `claude plugin validate claude_plugin --strict` → **✔ Validation passed**, exit 0.
+8. **Docs.** `docs/status/plugin-packaging.md` — dated `v0.6.9` entry (additive, not breaking).
+   `map/04-data-contracts.md` — the `runs.dossier_id`/`packet_id` columns, the tenancy check, the
+   `SELECT *` read-through. `map/05-surface-map.md` — the `report-run` CLI row (new flags,
+   `feature-planning` added to the skill list), the `POST /api/runs` route row (the tenancy check),
+   and the `feature-planning` skill-helper row (now lists `report-run`, with a note that it was
+   previously entirely absent). **There is no `map/06-public-surfaces.md` in this repository** —
+   `map/05-surface-map.md` ("Surface Map — everything public") already covers both the CLI (§1) and
+   HTTP (§2) surfaces the task named; both were updated there. `map/01-feature-map.md` F8 and
+   `docs/architecture/08-crosscutting-concepts.md`'s "Run history and audit trail" section were read
+   and left unchanged — both describe the `runs` table/JSONL seam at a level of abstraction (no
+   per-column enumeration) that two additional nullable columns does not move.
+
+### Disclosed judgment call — `feature-planning` had no `report-run` step at all
+
+The task file's Step 6 reads "the four skills' Step 5 … feature-planning … passes what it admitted at
+Step 0", assuming all four already call `report-run` and this session only adds flags to an existing
+call. **That assumption was false for `feature-planning`**: `grep -n "report-run" claude_plugin/skills/*/SKILL.md`
+before this session's edits showed it in `change-impact`, `code-correction`, `feature-build`,
+`incident-learning`, `sre`, `infrastructure`, `devops` — **seven** skills — but not `feature-planning`.
+Every native `feature-planning` run has, since the skill existed, never reached `/runs` at all.
+
+Treated this as in-scope rather than flagging-and-stopping, for two reasons: (1) the task file names
+`feature-planning`'s Step 5/reporting step explicitly as something to edit, and there is nothing to
+edit without first creating it; (2) VD9/ADR 0107's stated purpose — "the dossier can finally answer
+what ran against this request, for interactive work" — is unreachable for `feature-planning`
+specifically if no run row is ever created for it to join. Added a new **Step 4 — report the run** to
+`feature-planning/SKILL.md`, inserted between the existing Step 3 (write the Spec Plan/Task File) and
+Output, mirroring the exact prose/command pattern already used by `change-impact`/`code-correction`/
+`feature-build`'s reporting steps (`--action feature-planning`, `--context-file plan-context.json`,
+the same three-way "reported / spooled / spooled silently" tell-the-user block). This is a **net new**
+capability (a `feature-planning` run can now appear in `/runs` for the first time), not merely a
+flags-added change, and is called out as such here and in `plugin-packaging.md`'s `v0.6.9` entry so it
+is not mistaken for a mechanical extension of something that already worked. No DB approval opened,
+no packet minted — VD9 stays closed; this only adds the reporting call itself, which is what §1 of
+ADR 0044/ADR 0107 already governs for every other skill.
+
+### Evaluation criteria
+
+| # | Criterion | Signal |
+|---|---|---|
+| 1 | Migration applies and downgrades | `command.upgrade(cfg, "0047_dossier_work_request")` → `command.upgrade(cfg, "head")` → columns `dossier_id`/`packet_id` present → `command.downgrade(cfg, "-1")` → columns absent again. All three steps run against a fresh scratch SQLite file via `agent_monitoring.db_sqlite._alembic_config`, asserted in-script, `ALL OK` printed. |
+| 2 | Omitted case unchanged — **verified first** | `scratchpad/verify_d14_task03.py` Criterion 2: `POST /api/runs` with neither field, from an org with no dossier → `201`, `run_id` returned; `db.get_run` shows `dossier_id`/`packet_id` **`None`** (SQLite `NULL`), not `""`. |
+| 3 | Supplied case joins | Same script, Criterion 3: created a real dossier row for the org, posted a run naming its `dossier_id` → `201`; `SELECT run_id, dossier_id FROM runs WHERE dossier_id = '<id>'` returns exactly that one run. **Local backend only (FastAPI `TestClient` over an in-process app) — not exercised against a live hosted app.** |
+| 4 | Cross-org rejected | Same script, Criterion 4: a second org's identity posts a run naming the first org's `dossier_id` → **`404`**, body `{"detail": "Dossier not found"}` — `get_dossier` is tenant-scoped so a wrong-org id and a nonexistent id are the same response. |
+| 5 | Spool preserves provenance | `scratchpad/verify_d14_spool.py`: Phase 1 — `agent-cli report-run --dossier-id … --packet-id …` against an unreachable `AGENT_PLATFORM_API_URL` → exit 0, spool file's last line (real JSON, printed in the run output) contains both ids. Phase 2 — started a real local `uvicorn` server (`create_app`, worker pool/schedulers disabled) against a fresh DB seeded with that same dossier+packet, ran `agent-cli report-run --flush-only` → `"flushed 1 spooled run(s); 0 still pending"`, spool file now empty, `SELECT run_id, dossier_id, packet_id FROM runs WHERE dossier_id = '<id>'` shows one row with both ids intact. |
+| 6 | Server-stamped fields still stamped | Same script (`verify_d14_task03.py`) Criterion 6: `POST /api/runs` body sets `tenant_id`/`initiated_by`/`deployment_model` explicitly (values from another org / another user / `"B"`) → `201`; stored row shows the **authenticated identity's** `tenant_id`("org-a")/`initiated_by`("user-a@example.test")/`deployment_model`("native") — the caller-supplied values are absent from `RunIngestRequest`'s schema and never reach the record. |
+| 7 | Work kind not leaked into the plugin | `grep -rniE "work.?kind|tech_debt|hotfix" claude_plugin/` → no output (exit 1, no match). |
+| 8 | Session A's invariant holds | `uv run python scripts/render_agent_rules.py --check` → `agent-rules consistent across 4 agent(s)`, exit 0, run **after** the Step 6 `SKILL.md` prose edits (all four skills' report-run blocks are outside the generated markers). |
+| 9 | Plugin validates | `claude plugin validate claude_plugin --strict` → `✔ Validation passed`, exit 0. |
+| 10 | pytest at/above session-B baseline | 653 passed, 12 skipped (before) → 653 passed, 12 skipped (after) — unchanged, at baseline. |
+
+All ten criteria verified with the signals above. **Criterion 3's join and Criterion 5's flush were
+exercised against a local FastAPI `TestClient` app / a locally-spawned `uvicorn` process and a scratch
+SQLite database — neither was exercised against the live hosted app (`app.vyomgrid.com`).** No other
+criterion across any of the three task files (`01`, `02`, `03`) is left unverified; session A's own
+"Not verified / carried forward" list (the two agents' `effective_prompt_hash` continuity, the
+Stop-hook `--check`/`--write` mode mismatch) is unchanged by this session and still stands.
+
+### Files touched (this session)
+
+- `agent_monitoring/migrations/versions/0048_run_provenance.py` — **new**, the one migration
+- `agent_monitoring/history.py` — `AgentRunRecord.dossier_id`/`packet_id`
+- `agent_monitoring/db_sqlite.py`, `agent_monitoring/db_postgres.py` — `record_run_start` carries the
+  two columns (Postgres also in its `ON CONFLICT DO UPDATE SET`)
+- `agent_monitoring/api/_helpers.py` — `RunIngestRequest.dossier_id`/`packet_id`
+- `agent_monitoring/api/_app.py` — `api_ingest_run`'s tenancy check + the two fields on the built
+  `AgentRunRecord`
+- `agent_core/cli/_main.py` — `report-run` parser: `--dossier-id`/`--packet-id`
+- `agent_core/cli/reporting.py` — `cmd_report_run` adds both to `body` when supplied
+- `claude_plugin/skills/{change-impact,code-correction,feature-build,feature-planning}/SKILL.md` —
+  reporting-step prose (feature-planning gains a wholly new Step 4, see above)
+- `claude_plugin/.claude-plugin/plugin.json` — `0.6.8 → 0.6.9`
+- `docs/status/plugin-packaging.md` — `v0.6.9` entry
+- `docs/constitution/product/map/04-data-contracts.md` — `runs` table entry, `dossier_id`/`packet_id`
+- `docs/constitution/product/map/05-surface-map.md` — `report-run` row, `POST /api/runs` row,
+  `feature-planning` skill-helper row
+- `docs/constitution/specs/phase-d/24-one-authored-source-per-agent/spec-plan.md` — Status line →
+  `built`
+- `scratchpad/verify_d14_task03.py`, `scratchpad/verify_d14_spool.py` — **new**, ad hoc verification
+  scripts (K7, not committed test files; `scratchpad/` is git-ignored)
+
+`map/` rows updated: `map/04` (data contract), `map/05` (CLI + HTTP surface, skill-helper table). No
+`map/06` exists in this repo (see Step 8 above) — its content lives in `map/05`. `map/01` F8 and
+`architecture/08`'s run-history section were reviewed and left unchanged (see Step 8).
+
+### Not verified / carried forward
+
+- **Nothing against the live hosted app** (`app.vyomgrid.com`) — every criterion above ran against a
+  local `TestClient`/`uvicorn` instance and a scratch database. A live round-trip (a real Claude Code
+  session running `feature-planning`/`feature-build` against the hosted backend, reporting a run with
+  real admitted ids) has not been exercised and is the natural verification for whoever next touches
+  this path.
+- **Postgres path is code-reviewed, not integration-tested** — the `db_postgres.py` change mirrors
+  `db_sqlite.py`'s exactly (ADR 0007 seam) and was inspected for correctness, but no Postgres instance
+  was available in this session to run `record_run_start`/`get_run` against it directly (same
+  limitation prior sessions touching this seam have recorded, e.g. phase-d/12's entry).
+- **`code_correction`/`feature_build` `effective_prompt_hash` discontinuity** (session A's disclosure)
+  is unrelated to this session's changes and still stands, carried forward unchanged.
+- **Stop-hook `--check`/`--write` mode mismatch** (session A's disclosure) — also unrelated and
+  unchanged, carried forward.
+
+### Unit D14 — closed
+
+This was the last task of unit D14. The spec-plan's **Status** line is flipped to `built` (below),
+which the Stop hook will fold into `specs/README.md` / `unit-catalog.md` / `not-built.md` /
+`CLAUDE.md` §8 — none of those four were hand-edited.

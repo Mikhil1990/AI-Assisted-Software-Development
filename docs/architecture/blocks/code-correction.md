@@ -30,7 +30,12 @@ tests_failed | proposed`, plus `branch`, `patch`, `explanation`, `tests_passed`,
 
 1. `_generate_patch()` — the LLM is told to produce **a minimal safeguard addressing the cited
    incident's root cause, not to rewrite the feature**: a regression test, guard clause, or
-   validation check, as a single `git apply`-compatible unified diff in a fenced block.
+   validation check, as a single `git apply`-compatible unified diff in a fenced block. The
+   prompt carries the diff, the impact report, the incident records, and — since 2026-09-07 —
+   the Product Understanding context (`{{PU_CONTEXT}}`) and the repo profile's rules
+   (`{{PRODUCT_RULES}}`, `.sdlc-agent*/AGENTS.md`) so the patch matches the target repo's own
+   test framework and conventions instead of guessing from the diff; both degrade to `(none)`
+   when `execute()` was reached without Product Understanding.
 2. `extract_patch()` (shared from `agent_core/agents/base.py` with Feature Build, whose
    output contract is identical) pulls the diff and the explanation apart.
 3. If a pre-apply gate is active (`--require-patch-approval`, or the blast-radius-triggered

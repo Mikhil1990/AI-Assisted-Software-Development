@@ -183,7 +183,18 @@ The **runtime** behaviour of a deployed bundle: each route validates → filters
 - **Cloud-credential-free bundle** (checklist item 3 / VD1). A reviewer greps the manifest `env[]`
   and the emitted `.env.example` for any `AZURE_`/`GOOGLE_`/`AWS_`/`ARM_` credential name — there
   must be none.
-- **Env-schema honesty.** VD1 lists job-queue-persistence vars as well as verification secrets —
-  the receiver genuinely needs DB access to enqueue. "Inbound-verification only" in the checklist
-  means "no *cloud write* credentials", not "no DB config". Don't drop the DB group to match a
-  literal reading.
+- **Env-schema honesty** *(corrected 2026-09-07 — the original bullet is kept below for the
+  record; it predated [ADR 0060](../../../../../decisions/0060-the-webhook-catcher-runs-standalone-in-the-customer-cloud-the-queue-and-worker-stay-hosted.md)
+  and instructed the reader to keep a `job-queue-persistence` DB group, the exact opposite of
+  what VD1 settles).* As built (`cloud_deployment/webhook-bundle.json`, tasks/02): the catcher
+  enqueues over HTTPS to the hosted API and carries **exactly three** env groups —
+  `inbound-verification`, `tenant-resolution`, `hosted-enqueue` (`AGENT_PLATFORM_API_URL` /
+  `AGENT_PLATFORM_PAT`). **No database credential in any form**: a reviewer greps `env[]` and
+  the emitted `.env.example` for `AGENT_MONITORING_DB_*` and `SUPABASE_DB_URL` as well as the
+  cloud-credential names above, and there must be none. `tasks/03` deploys this schema; do not
+  "harden" it back into a DB-backed receiver.
+
+  *(Superseded original text, 2026-08-30):* VD1 lists job-queue-persistence vars as well as
+  verification secrets — the receiver genuinely needs DB access to enqueue.
+  "Inbound-verification only" in the checklist means "no *cloud write* credentials", not
+  "no DB config". Don't drop the DB group to match a literal reading.

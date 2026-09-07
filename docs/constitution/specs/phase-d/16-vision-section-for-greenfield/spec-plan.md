@@ -5,7 +5,7 @@
 **Depends on:** [phase-d/10](../10-baseline-object-and-section-entity/spec-plan.md) / unit D1 (`baseline_sections`, `section_ratification` — built, reused unchanged)
 **Inherits (unmodified):** [phase-d/12](../12-staleness-propagation/spec-plan.md) / unit D3 (`recompute_section_staleness` — no new trigger, the existing content-hash-vs-`ratified_against_version` check already fires)
 **Governing ADR:** [ADR 0076](../../../../decisions/0076-vision-sections-are-baseline-sections-rows-authored-not-derived.md) — read it in full before this spec.
-**Status:** `built` · decisions closed 2026-09-01 · unit D5 · stream `agent-context` · [ADR 0076](../../../../decisions/0076-vision-sections-are-baseline-sections-rows-authored-not-derived.md). Two task files, both **built and verified 2026-09-01** — see the phase-d implementation log.
+**Status:** `built` · 2026-09-01 · unit D5 · stream `agent-context` · [ADR 0076](../../../../decisions/0076-vision-sections-are-baseline-sections-rows-authored-not-derived.md). Decisions closed 2026-09-01; two task files, both **built and verified 2026-09-01** — see the phase-d implementation log. *(Line reordered 2026-09-07: the rollup's Status grammar reads the unit tag only in the `state · date · unit · prose` order — the previous "decisions closed … · unit D5" order left the tag inside the prose group and D5's row silently dropped out of `unit-catalog.md`'s generated table.)*
 
 ---
 

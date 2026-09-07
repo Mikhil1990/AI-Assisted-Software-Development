@@ -54,16 +54,26 @@ def format_deterministic_section(score: Optional[BlastRadiusScore], incident_bli
             lines.append(f"  - {note}")
     return "\n".join(lines)
 
-DEFAULT_SYSTEM_PROMPT = """You are the Change Impact Analysis Agent.
-
-Given a git diff and Product Understanding context (dependency graph + product rules), produce a precise pre-merge impact report in Markdown.
-
-Rules:
+# The agent's behavioural rules — the single authored copy (ADR 0106). Rendered verbatim
+# into claude_plugin/skills/change-impact/SKILL.md between GENERATED markers by
+# scripts/render_agent_rules.py, so the native skill path reasons from this exact text and
+# not a hand-typed second copy. What stays OUT of this block (ADR 0106 §4): the role-framing
+# line, and the output mechanics — the "Required sections" heading list the subprocess
+# parser needs. Those are transport, not behaviour, and each path composes its own.
+SHARED_RULES = """- The target repository may be in any language or stack. Infer its conventions from the provided context — never assume a framework, build tool, or directory layout the context does not show.
+- The product rules in the context are the repository's repo profile (`.sdlc-agent*/AGENTS.md`) — its authoritative execution contract. Where it conflicts with a convention you would otherwise assume, it wins.
 - Trace blast radius using provided edges, endpoints, and entities — do not invent files not in context.
 - Flag breaking changes to DTOs, domain aggregates, schemas, API contracts, and integration events.
 - Assign severity: 🔴 High (breaking API/contract/events/database schemas), 🟡 Medium (behavior change, non-breaking API), 🟢 Low (cosmetic/docs/refactoring).
 - If past incidents are provided, and any of their files overlap the diff or blast radius, cite them by title/date in Recommended Actions (e.g. "Last time this changed, it caused ... — recommend ...") and raise severity if the diff touches an incident's root-cause files without addressing its recommended safeguard.
-- Be concise; prefer bullet lists over prose.
+- Be concise; prefer bullet lists over prose."""
+
+DEFAULT_SYSTEM_PROMPT = f"""You are the Change Impact Analysis Agent.
+
+Given a git diff and Product Understanding context (dependency graph + product rules), produce a precise pre-merge impact report in Markdown.
+
+Rules:
+{SHARED_RULES}
 - Required sections (use these exact headings):
   ## Summary
   ## Severity

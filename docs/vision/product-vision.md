@@ -226,21 +226,35 @@ carry the realization edge, and an approval inbox whose known schema gaps
 ([product/approval-model.md](../product/approval-model.md) § What the schema does not have)
 are the same fields the document graph needs.
 
-**The exception — one slice of §3's graph is now built.**
-[phase-d/06](../constitution/specs/phase-d/06-onboarding-and-first-run/spec-plan.md)'s guided first run
-opens a **Feature Dossier** amending baseline sections 01/03/12/11/10 and closes five **blocking
-persona ratification gates** on it, ending on a Business Stakeholder go/no-go — authorized by
-[ADR 0022](../decisions/0022-feature-dossier-ratification-narrows-r3-for-onboarding-first-run.md),
-which also built `approvals.persona`, one of the schema gaps named above. That is the *dossier* and the
-*review edges* of §3, for that one flow.
+**How the document layer actually stands, reconciled 2026-09-07.** The first slice —
+[phase-d/06](../constitution/specs/phase-d/06-onboarding-and-first-run/spec-plan.md)'s guided
+first run, whose **Feature Dossier** opens five blocking persona ratification gates and ends on a
+Business Stakeholder go/no-go ([ADR 0022](../decisions/0022-feature-dossier-ratification-narrows-r3-for-onboarding-first-run.md))
+— grew into a built chain of fifteen units, D1–D15 (specs
+[phase-d/10](../constitution/specs/phase-d/10-baseline-object-and-section-entity/spec-plan.md)–[23](../constitution/specs/phase-d/23-the-work-request-and-its-kind/spec-plan.md),
+2026-08-29 → 2026-09-07): a stored, per-section, content-hash-versioned **Product Architecture
+Baseline** drafted by the input-gated pass ([ADR 0047](../decisions/0047-the-baseline-is-stored-per-section-versioned-by-content-hash-and-ratified-section-by-section.md),
+[ADR 0048](../decisions/0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtime.md));
+**staleness propagation** — §6.1, [phase-d/12](../constitution/specs/phase-d/12-staleness-propagation/spec-plan.md):
+a version bump past a ratification's signed version flags it stale and opens a fresh gate with a
+prose-delta review, surfaced and never enforced ([ADR 0039](../decisions/0039-blocking-edges-have-no-budget-staleness-is-surfaced-not-enforced.md));
+the **doc↔code realization join** — §6.2 — generalized to product scope as `block_realizations`;
+a **release sign-off** gate — §6.4's first form ([phase-d/14](../constitution/specs/phase-d/14-release-signoff/spec-plan.md));
+and the typed-packet / admission-boundary / work-request machinery that makes agent→agent
+exchange checkable ([ADRs 0099–0104](../decisions/0099-the-typed-packet-is-the-unit-of-agent-to-agent-exchange-provenance-is-first-class.md)).
 
-**What is still not built** is most of what makes §6 true: there is no stored Product Architecture
-Baseline (the dossier amends a baseline that is not itself an object), no `Section` entity or
-correspondence graph, **no staleness propagation** (§6.1 — the "staleness indicator" that shipped is a
-codebase-map freshness flag, not this), no persisted realization edge (§6.2 — the mechanism exists,
-pointed at this repo's own docs), and nothing at all for §6.4's after-code half. See
-[roadmap/implementation-plan.md](../archive/roadmap/implementation-plan.md)'s document-layer note for the
-current line between the two.
+One narrowing this vision did not predict: **authored section↔section correspondence is cut**
+([ADR 0093](../decisions/0093-a-seam-is-a-node-with-one-provider-and-n-consumers-authored-section-correspondence-is-cut.md)) —
+a seam is a node with one provider and N consumers, not an edge two humans maintain.
+[spec-ontology.md](spec-ontology.md) § *Relationships* records the change; §6.1's staleness now
+flows through section version bumps and block/seam inheritance rather than an authored link graph.
+
+**Still not built** is most of what makes §6 *populated* rather than merely possible: no drafting
+agents for sections 02/04/06/08/09 (§05 is generated from the block roster), no Security /
+Compliance or Customer Success / Marketing persona slots, no stage projections for business
+validation or go-to-market — and the join has never been pointed at a customer's product, which
+is what [X1](../roadmap/unit-catalog.md) exists to prove. What is built, unit by unit:
+[roadmap/unit-catalog.md](../roadmap/unit-catalog.md).
 
 The argument above was arrived at from below, by building and hitting limits — not a retrofit, and the
 slice that shipped attached exactly where that argument predicted it would. It is still not a

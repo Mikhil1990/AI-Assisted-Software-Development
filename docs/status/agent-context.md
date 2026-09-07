@@ -5,57 +5,64 @@
 
 ### Entry index — newest first
 
-47 entries, 2858 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+54 entries, 3324 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-07 | [Docs-code alignment reconcile: map/05 surface-catalog gaps + approval-model as-built lag (F1–F4)](#2026-09-07-docs-code-alignment-reconcile-map05-surface-catalog-gaps-approval-model-as-built-lag-f1-f4) | 2877–2918 |
-| 2026-09-07 | [Unit D15 Mode A closed: work is a human-written request with a kind label, and the workflow engi](#2026-09-07-unit-d15-mode-a-closed-work-is-a-human-written-request-with-a-kind-label-and-the-workflow-engine-is-rejected-on-the-record) | 2712–2876 |
-| 2026-09-06 | [Unit D13 Mode A closed: the admission boundary reaches every gate, and an ingress produces rathe](#2026-09-06-unit-d13-mode-a-closed-the-admission-boundary-reaches-every-gate-and-an-ingress-produces-rather-than-consumes) | 2567–2711 |
-| 2026-09-06 | [Units D10/D11/D12 Mode A closed: the typed hand-off packet becomes ADRs 0099–0102 and specs `pha](#2026-09-06-units-d10d11d12-mode-a-closed-the-typed-hand-off-packet-becomes-adrs-0099-0102-and-specs-phase-d19-21) | 2450–2566 |
-| 2026-09-05 | [Unit D9 Mode A closed: the repo profile becomes ADRs 0096–0098 and spec `phase-d/18`](#2026-09-05-unit-d9-mode-a-closed-the-repo-profile-becomes-adrs-0096-0098-and-spec-phase-d18) | 2270–2449 |
-| 2026-09-05 | [Unit D8 Mode A closed: the product brain becomes ADRs 0092–0095 and spec `phase-d/17`](#2026-09-05-unit-d8-mode-a-closed-the-product-brain-becomes-adrs-0092-0095-and-spec-phase-d17) | 2111–2269 |
-| 2026-09-05 | [Repo-level documents: `AGENTS.md` is an execution contract, not a description — unsigned, checke](#2026-09-05-repo-level-documents-agentsmd-is-an-execution-contract-not-a-description-unsigned-checked-named-blocks-free) | 1598–2110 |
-| 2026-09-05 | [Brain structure: one signed grain (section), one addressed grain (block), rows hang off sections](#2026-09-05-brain-structure-one-signed-grain-section-one-addressed-grain-block-rows-hang-off-sections) | 1414–1597 |
-| 2026-09-05 | [The product brain gets its own vision file; it is a queried layer](#2026-09-05-the-product-brain-gets-its-own-vision-file-it-is-a-queried-layer) | 1369–1413 |
-| 2026-09-05 | [Keep product folders separate; the brain is the join](#2026-09-05-keep-product-folders-separate-the-brain-is-the-join) | 1355–1368 |
-| 2026-09-05 | [Multi-repo: the product folder is not the join](#2026-09-05-multi-repo-the-product-folder-is-not-the-join) | 1335–1354 |
-| 2026-09-05 | [Docs review: two `product` folders, and heading draft for the onboarding template](#2026-09-05-docs-review-two-product-folders-and-heading-draft-for-the-onboarding-template) | 1312–1334 |
-| 2026-09-05 | [Product-map diagrams (Mermaid) parked in future activities](#2026-09-05-product-map-diagrams-mermaid-parked-in-future-activities) | 1300–1311 |
-| 2026-09-04 | [Onboarding template: what connecting a repo should leave behind](#2026-09-04-onboarding-template-what-connecting-a-repo-should-leave-behind) | 1285–1299 |
-| 2026-09-04 | [Product brain storage: signed pages + thin links; WikiSkill is the constitution](#2026-09-04-product-brain-storage-signed-pages-thin-links-wikiskill-is-the-constitution) | 1268–1284 |
-| 2026-09-04 | [Product constitution is a shared file set; repo constitution is this tree only](#2026-09-04-product-constitution-is-a-shared-file-set-repo-constitution-is-this-tree-only) | 1252–1267 |
-| 2026-09-02 | [Docs lane: unit-catalog.md reconciled — A6 and D6 are complete](#2026-09-02-docs-lane-unit-catalogmd-reconciled-a6-and-d6-are-complete) | 1228–1251 |
-| 2026-09-01 | [Unit D4 decisions closed: the §07/§11 release sign-off reuses D1/D3 wholesale](#2026-09-01-unit-d4-decisions-closed-the-0711-release-sign-off-reuses-d1d3-wholesale) | 1156–1227 |
-| 2026-09-01 | [Docs lane, stream `agent-context`: per-agent LLM routing decided by workload class (ADR 0069)](#2026-09-01-docs-lane-stream-agent-context-per-agent-llm-routing-decided-by-workload-class-adr-0069) | 1076–1155 |
-| 2026-08-31 | [Docs lane, stream `agent-context`: the observability connector family (unit A6, ADR 0068), the f](#2026-08-31-docs-lane-stream-agent-context-the-observability-connector-family-unit-a6-adr-0068-the-flat-org-model-adr-0067-and-four-lifecycle-gaps-recorded) | 934–1075 |
-| 2026-08-31 | [Spec-status rollup: test baseline read from the implementation logs](#2026-08-31-spec-status-rollup-test-baseline-read-from-the-implementation-logs) | 896–933 |
-| 2026-08-31 | [Doc churn cut at the source: ADR 0066, the archive, and one routing table](#2026-08-31-doc-churn-cut-at-the-source-adr-0066-the-archive-and-one-routing-table) | 816–895 |
-| 2026-08-30 | [D3 (phase-d/12) built — staleness propagation; the document layer's headline capability is close](#2026-08-30-d3-phase-d12-built-staleness-propagation-the-document-layers-headline-capability-is-closed) | 793–815 |
-| 2026-08-30 | [D2 (phase-d/11) built — stored bidirectional section↔code correspondence edges](#2026-08-30-d2-phase-d11-built-stored-bidirectional-sectioncode-correspondence-edges) | 774–792 |
-| 2026-08-30 | [Units D2 + D3 Mode A: correspondence edges + staleness propagation specified](#2026-08-30-units-d2-d3-mode-a-correspondence-edges-staleness-propagation-specified) | 732–773 |
-| 2026-08-30 | [unit P5 (`phase-d/09`) complete: session context memory gets its trigger (Mode B, `tasks/03`)](#2026-08-30-unit-p5-phase-d09-complete-session-context-memory-gets-its-trigger-mode-b-tasks03) | 707–731 |
-| 2026-08-30 | [(second pass) — indexed every dated ledger; corrected an overstated claim](#2026-08-30-second-pass-indexed-every-dated-ledger-corrected-an-overstated-claim) | 671–706 |
-| 2026-08-30 | [documentation de-duplication: one source for build status, indexed ledgers](#2026-08-30-documentation-de-duplication-one-source-for-build-status-indexed-ledgers) | 617–670 |
-| 2026-08-29 | [phase-d/10 (unit D1) `tasks/02` — Mode B — **D1 COMPLETE**](#2026-08-29-phase-d10-unit-d1-tasks02-mode-b-d1-complete) | 608–616 |
-| 2026-08-29 | [Unit P5 (`phase-d/09`) Mode A: the session machinery gets its trigger (ADR 0049)](#2026-08-29-unit-p5-phase-d09-mode-a-the-session-machinery-gets-its-trigger-adr-0049decisions0049-session-context-memory-binds-to-the-feature-dossier-with-a-two-stage-digestmd) | 562–607 |
-| 2026-08-29 | [phase-d/10 (unit D1) `tasks/01` step 6a built (onboarding derives 01/03/12)](#2026-08-29-phase-d10-unit-d1-tasks01-step-6a-built-onboarding-derives-010312) | 542–561 |
-| 2026-08-29 | [Correction: phase-d/09 (unit P5) is built, not Mode A](#2026-08-29-correction-phase-d09-unit-p5-is-built-not-mode-a) | 530–541 |
-| 2026-08-29 | [unit D1 (`phase-d/10`) `tasks/03` built (Mode B) — the BaselineDeriver + input-gate](#2026-08-29-unit-d1-phase-d10-tasks03-built-mode-b-the-baselinederiver-input-gate) | 506–529 |
-| 2026-08-29 | [unit D1 (`phase-d/10`) step-6 decision closed (Mode A) — ADR 0048](#2026-08-29-unit-d1-phase-d10-step-6-decision-closed-mode-a-adr-0048decisions0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtimemd) | 480–505 |
-| 2026-08-29 | [phase-b/11 `tasks/03` built (unit P6, Mode B) — surfaces; **unit P6 complete**](#2026-08-29-phase-b11-tasks03-built-unit-p6-mode-b-surfaces-unit-p6-complete) | 456–479 |
-| 2026-08-29 | [phase-b/11 `tasks/02` built (unit P6, Mode B) — capture at the engines](#2026-08-29-phase-b11-tasks02-built-unit-p6-mode-b-capture-at-the-engines) | 423–455 |
-| 2026-08-29 | [phase-b/11 `tasks/01` built (unit P6, Mode B) — schema + record plumbing](#2026-08-29-phase-b11-tasks01-built-unit-p6-mode-b-schema-record-plumbing) | 395–422 |
-| 2026-08-29 | [phase-b/14 `tasks/01` built (unit S2, Mode B)](#2026-08-29-phase-b14-tasks01-built-unit-s2-mode-b) | 348–394 |
-| 2026-08-29 | [Unit S2 decisions closed — Mode A session](#2026-08-29-unit-s2-decisions-closed-mode-a-session) | 316–347 |
-| 2026-08-29 | [Unit D1 (phase-d/10) decisions closed — Mode A session](#2026-08-29-unit-d1-phase-d10-decisions-closed-mode-a-session) | 284–315 |
-| 2026-08-29 | [Unit P6 (phase-b/11) decisions closed — Mode A session](#2026-08-29-unit-p6-phase-b11-decisions-closed-mode-a-session) | 243–283 |
-| 2026-08-29 | [phase-b/13 task 03: native skills wired to report; spec built](#2026-08-29-phase-b13-task-03-native-skills-wired-to-report-spec-built) | 191–242 |
-| 2026-08-29 | [phase-b/13 task 02 (P2): `agent-cli report-run` + fail-open spool built (Mode B)](#2026-08-29-phase-b13-task-02-p2-agent-cli-report-run-fail-open-spool-built-mode-b) | 172–190 |
-| 2026-08-29 | [phase-b/13 task 01 (P2): `POST /api/runs` built (Mode B)](#2026-08-29-phase-b13-task-01-p2-post-apiruns-built-mode-b) | 160–171 |
-| 2026-08-29 | [Unit P2 (native skill runs reach run history): Mode A complete](#2026-08-29-unit-p2-native-skill-runs-reach-run-history-mode-a-complete) | 129–159 |
-| 2026-08-28 | [Phase re-cut for separability — the unit catalog ()](#phase-re-cut-for-separability-the-unit-catalog-2026-08-28) | 82–128 |
-| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 78–81 |
+| 2026-09-07 | [Review follow-through executed (docs only): phase-b/19 Review Notes corrected, vision reconciled](#2026-09-07-review-follow-through-executed-docs-only-phase-b19-review-notes-corrected-vision-reconciled-phase-303-tasks-stamped-rollup-views-repaired) | 3377–3391 |
+| 2026-09-07 | [Unit D14 Mode A closed: both execution models stay, the rules are authored once and rendered, an](#2026-09-07-unit-d14-mode-a-closed-both-execution-models-stay-the-rules-are-authored-once-and-rendered-and-a-native-run-carries-its-provenance-adrs-0106decisions0106-agent-behavioural-rules-are-authored-once-and-rendered-into-every-execution-pathmd-0107decisions0107-a-native-run-carries-the-admission-provenance-that-joins-it-to-its-work-requestmd) | 3233–3376 |
+| 2026-09-07 | [Docs & specs review (read-only): ~12.4k recoverable lines, spec corpus healthy, vision status-na](#2026-09-07-docs-specs-review-read-only-124k-recoverable-lines-spec-corpus-healthy-vision-status-narrative-stale) | 3219–3232 |
+| 2026-09-07 | [Mode A: no Refactor Cleaner and no Doc Updater agent (ADR 0105)](#2026-09-07-mode-a-no-refactor-cleaner-and-no-doc-updater-agent-adr-0105decisions0105-no-refactor-cleaner-and-no-doc-updater-agent-the-functions-are-already-placedmd) | 3179–3218 |
+| 2026-09-07 | [Code Correction gets the repo profile: `_generate_patch` now sends Product Understanding context](#2026-09-07-code-correction-gets-the-repo-profile-generatepatch-now-sends-product-understanding-context-productrules) | 3122–3178 |
+| 2026-09-07 | [Agent system prompts revised against the product as it is now: the .NET-era `change_impact` prom](#2026-09-07-agent-system-prompts-revised-against-the-product-as-it-is-now-the-net-era-changeimpact-prompt-file-deleted-repo-profile-stack-agnostic-rules-added-to-the-four-loop-prompts) | 3001–3121 |
+| 2026-09-07 | [Code-simplification sweep applied: dead code removed, three helper dups folded (`.audit/-code-si](#2026-09-07-code-simplification-sweep-applied-dead-code-removed-three-helper-dups-folded-audit2026-09-07-code-simplificationmd) | 2927–3000 |
+| 2026-09-07 | [Docs-code alignment reconcile: map/05 surface-catalog gaps + approval-model as-built lag (F1–F4)](#2026-09-07-docs-code-alignment-reconcile-map05-surface-catalog-gaps-approval-model-as-built-lag-f1-f4) | 2884–2926 |
+| 2026-09-07 | [Unit D15 Mode A closed: work is a human-written request with a kind label, and the workflow engi](#2026-09-07-unit-d15-mode-a-closed-work-is-a-human-written-request-with-a-kind-label-and-the-workflow-engine-is-rejected-on-the-record) | 2719–2883 |
+| 2026-09-06 | [Unit D13 Mode A closed: the admission boundary reaches every gate, and an ingress produces rathe](#2026-09-06-unit-d13-mode-a-closed-the-admission-boundary-reaches-every-gate-and-an-ingress-produces-rather-than-consumes) | 2574–2718 |
+| 2026-09-06 | [Units D10/D11/D12 Mode A closed: the typed hand-off packet becomes ADRs 0099–0102 and specs `pha](#2026-09-06-units-d10d11d12-mode-a-closed-the-typed-hand-off-packet-becomes-adrs-0099-0102-and-specs-phase-d19-21) | 2457–2573 |
+| 2026-09-05 | [Unit D9 Mode A closed: the repo profile becomes ADRs 0096–0098 and spec `phase-d/18`](#2026-09-05-unit-d9-mode-a-closed-the-repo-profile-becomes-adrs-0096-0098-and-spec-phase-d18) | 2277–2456 |
+| 2026-09-05 | [Unit D8 Mode A closed: the product brain becomes ADRs 0092–0095 and spec `phase-d/17`](#2026-09-05-unit-d8-mode-a-closed-the-product-brain-becomes-adrs-0092-0095-and-spec-phase-d17) | 2118–2276 |
+| 2026-09-05 | [Repo-level documents: `AGENTS.md` is an execution contract, not a description — unsigned, checke](#2026-09-05-repo-level-documents-agentsmd-is-an-execution-contract-not-a-description-unsigned-checked-named-blocks-free) | 1605–2117 |
+| 2026-09-05 | [Brain structure: one signed grain (section), one addressed grain (block), rows hang off sections](#2026-09-05-brain-structure-one-signed-grain-section-one-addressed-grain-block-rows-hang-off-sections) | 1421–1604 |
+| 2026-09-05 | [The product brain gets its own vision file; it is a queried layer](#2026-09-05-the-product-brain-gets-its-own-vision-file-it-is-a-queried-layer) | 1376–1420 |
+| 2026-09-05 | [Keep product folders separate; the brain is the join](#2026-09-05-keep-product-folders-separate-the-brain-is-the-join) | 1362–1375 |
+| 2026-09-05 | [Multi-repo: the product folder is not the join](#2026-09-05-multi-repo-the-product-folder-is-not-the-join) | 1342–1361 |
+| 2026-09-05 | [Docs review: two `product` folders, and heading draft for the onboarding template](#2026-09-05-docs-review-two-product-folders-and-heading-draft-for-the-onboarding-template) | 1319–1341 |
+| 2026-09-05 | [Product-map diagrams (Mermaid) parked in future activities](#2026-09-05-product-map-diagrams-mermaid-parked-in-future-activities) | 1307–1318 |
+| 2026-09-04 | [Onboarding template: what connecting a repo should leave behind](#2026-09-04-onboarding-template-what-connecting-a-repo-should-leave-behind) | 1292–1306 |
+| 2026-09-04 | [Product brain storage: signed pages + thin links; WikiSkill is the constitution](#2026-09-04-product-brain-storage-signed-pages-thin-links-wikiskill-is-the-constitution) | 1275–1291 |
+| 2026-09-04 | [Product constitution is a shared file set; repo constitution is this tree only](#2026-09-04-product-constitution-is-a-shared-file-set-repo-constitution-is-this-tree-only) | 1259–1274 |
+| 2026-09-02 | [Docs lane: unit-catalog.md reconciled — A6 and D6 are complete](#2026-09-02-docs-lane-unit-catalogmd-reconciled-a6-and-d6-are-complete) | 1235–1258 |
+| 2026-09-01 | [Unit D4 decisions closed: the §07/§11 release sign-off reuses D1/D3 wholesale](#2026-09-01-unit-d4-decisions-closed-the-0711-release-sign-off-reuses-d1d3-wholesale) | 1163–1234 |
+| 2026-09-01 | [Docs lane, stream `agent-context`: per-agent LLM routing decided by workload class (ADR 0069)](#2026-09-01-docs-lane-stream-agent-context-per-agent-llm-routing-decided-by-workload-class-adr-0069) | 1083–1162 |
+| 2026-08-31 | [Docs lane, stream `agent-context`: the observability connector family (unit A6, ADR 0068), the f](#2026-08-31-docs-lane-stream-agent-context-the-observability-connector-family-unit-a6-adr-0068-the-flat-org-model-adr-0067-and-four-lifecycle-gaps-recorded) | 941–1082 |
+| 2026-08-31 | [Spec-status rollup: test baseline read from the implementation logs](#2026-08-31-spec-status-rollup-test-baseline-read-from-the-implementation-logs) | 903–940 |
+| 2026-08-31 | [Doc churn cut at the source: ADR 0066, the archive, and one routing table](#2026-08-31-doc-churn-cut-at-the-source-adr-0066-the-archive-and-one-routing-table) | 823–902 |
+| 2026-08-30 | [D3 (phase-d/12) built — staleness propagation; the document layer's headline capability is close](#2026-08-30-d3-phase-d12-built-staleness-propagation-the-document-layers-headline-capability-is-closed) | 800–822 |
+| 2026-08-30 | [D2 (phase-d/11) built — stored bidirectional section↔code correspondence edges](#2026-08-30-d2-phase-d11-built-stored-bidirectional-sectioncode-correspondence-edges) | 781–799 |
+| 2026-08-30 | [Units D2 + D3 Mode A: correspondence edges + staleness propagation specified](#2026-08-30-units-d2-d3-mode-a-correspondence-edges-staleness-propagation-specified) | 739–780 |
+| 2026-08-30 | [unit P5 (`phase-d/09`) complete: session context memory gets its trigger (Mode B, `tasks/03`)](#2026-08-30-unit-p5-phase-d09-complete-session-context-memory-gets-its-trigger-mode-b-tasks03) | 714–738 |
+| 2026-08-30 | [(second pass) — indexed every dated ledger; corrected an overstated claim](#2026-08-30-second-pass-indexed-every-dated-ledger-corrected-an-overstated-claim) | 678–713 |
+| 2026-08-30 | [documentation de-duplication: one source for build status, indexed ledgers](#2026-08-30-documentation-de-duplication-one-source-for-build-status-indexed-ledgers) | 624–677 |
+| 2026-08-29 | [phase-d/10 (unit D1) `tasks/02` — Mode B — **D1 COMPLETE**](#2026-08-29-phase-d10-unit-d1-tasks02-mode-b-d1-complete) | 615–623 |
+| 2026-08-29 | [Unit P5 (`phase-d/09`) Mode A: the session machinery gets its trigger (ADR 0049)](#2026-08-29-unit-p5-phase-d09-mode-a-the-session-machinery-gets-its-trigger-adr-0049decisions0049-session-context-memory-binds-to-the-feature-dossier-with-a-two-stage-digestmd) | 569–614 |
+| 2026-08-29 | [phase-d/10 (unit D1) `tasks/01` step 6a built (onboarding derives 01/03/12)](#2026-08-29-phase-d10-unit-d1-tasks01-step-6a-built-onboarding-derives-010312) | 549–568 |
+| 2026-08-29 | [Correction: phase-d/09 (unit P5) is built, not Mode A](#2026-08-29-correction-phase-d09-unit-p5-is-built-not-mode-a) | 537–548 |
+| 2026-08-29 | [unit D1 (`phase-d/10`) `tasks/03` built (Mode B) — the BaselineDeriver + input-gate](#2026-08-29-unit-d1-phase-d10-tasks03-built-mode-b-the-baselinederiver-input-gate) | 513–536 |
+| 2026-08-29 | [unit D1 (`phase-d/10`) step-6 decision closed (Mode A) — ADR 0048](#2026-08-29-unit-d1-phase-d10-step-6-decision-closed-mode-a-adr-0048decisions0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtimemd) | 487–512 |
+| 2026-08-29 | [phase-b/11 `tasks/03` built (unit P6, Mode B) — surfaces; **unit P6 complete**](#2026-08-29-phase-b11-tasks03-built-unit-p6-mode-b-surfaces-unit-p6-complete) | 463–486 |
+| 2026-08-29 | [phase-b/11 `tasks/02` built (unit P6, Mode B) — capture at the engines](#2026-08-29-phase-b11-tasks02-built-unit-p6-mode-b-capture-at-the-engines) | 430–462 |
+| 2026-08-29 | [phase-b/11 `tasks/01` built (unit P6, Mode B) — schema + record plumbing](#2026-08-29-phase-b11-tasks01-built-unit-p6-mode-b-schema-record-plumbing) | 402–429 |
+| 2026-08-29 | [phase-b/14 `tasks/01` built (unit S2, Mode B)](#2026-08-29-phase-b14-tasks01-built-unit-s2-mode-b) | 355–401 |
+| 2026-08-29 | [Unit S2 decisions closed — Mode A session](#2026-08-29-unit-s2-decisions-closed-mode-a-session) | 323–354 |
+| 2026-08-29 | [Unit D1 (phase-d/10) decisions closed — Mode A session](#2026-08-29-unit-d1-phase-d10-decisions-closed-mode-a-session) | 291–322 |
+| 2026-08-29 | [Unit P6 (phase-b/11) decisions closed — Mode A session](#2026-08-29-unit-p6-phase-b11-decisions-closed-mode-a-session) | 250–290 |
+| 2026-08-29 | [phase-b/13 task 03: native skills wired to report; spec built](#2026-08-29-phase-b13-task-03-native-skills-wired-to-report-spec-built) | 198–249 |
+| 2026-08-29 | [phase-b/13 task 02 (P2): `agent-cli report-run` + fail-open spool built (Mode B)](#2026-08-29-phase-b13-task-02-p2-agent-cli-report-run-fail-open-spool-built-mode-b) | 179–197 |
+| 2026-08-29 | [phase-b/13 task 01 (P2): `POST /api/runs` built (Mode B)](#2026-08-29-phase-b13-task-01-p2-post-apiruns-built-mode-b) | 167–178 |
+| 2026-08-29 | [Unit P2 (native skill runs reach run history): Mode A complete](#2026-08-29-unit-p2-native-skill-runs-reach-run-history-mode-a-complete) | 136–166 |
+| 2026-08-28 | [Phase re-cut for separability — the unit catalog ()](#phase-re-cut-for-separability-the-unit-catalog-2026-08-28) | 89–135 |
+| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 85–88 |
 
 <!-- END GENERATED: log-index -->
 
@@ -2990,3 +2997,395 @@ touched). Net ≈ −7,000 lines.
 **Report quality:** high — signals were real and every mechanical finding verified clean. Two
 misses, both in F1's mechanics (the `_helpers.py` re-export surface) and one wrong rationale
 (F12 `DISCOVERY_PATH`); the dead-code findings (F2/F4/F5/F9/F10/F11) were all accurate.
+
+## 2026-09-07 — Agent system prompts revised against the product as it is now: the .NET-era `change_impact` prompt file deleted, repo-profile + stack-agnostic rules added to the four loop prompts
+
+Stream `agent-context`, `/tech-change` lane. Prompt text only — no agent-class behaviour changed
+beyond ceasing to load a stale file. Baseline **653 passed, 12 skipped**; after **653 passed,
+12 skipped** (`uv run pytest`). No migration, no ADR, no `plugin.json` bump (no SKILL.md touched).
+
+**The review's four findings, as verified:**
+
+1. **`agent_core/prompts/change_impact/` — confirmed, and materially worse than "stale".**
+   `change_impact.py` prefers the packaged `system.md` over its (already neutralised) in-module
+   `DEFAULT_SYSTEM_PROMPT`, and that file still opened *"for a .NET microservices codebase (eShop on
+   .NET Aspire)"* with Minimal API / EF Core / EventBus / `src/Shared` rules. The load-bearing defect
+   was the sibling: `user_template.md` carried only `{{DIFF}}` and `{{PU_CONTEXT}}` — **no
+   `{{PAST_INCIDENTS}}` placeholder** — so `change_impact.py`'s `.replace("{{PAST_INCIDENTS}}", …)`
+   was a silent no-op and the shadowed file also lacked the incident-citation/severity-raise rule the
+   in-module default has. **Incident Learning's records never reached the model on the subprocess
+   path**; only the deterministic blind-spot line survived. Undated regression — the file predates
+   the incident-correlation work and was never revisited.
+2. **`templates/run_check.py:187` — already resolved, no action.** That file and the root
+   `agents/prompts/change-impact-*.md` copies were deleted in commit `4764674` (F5 of the
+   2026-09-07 code-simplification sweep, entry above). Nothing named `run_check` remains in the
+   tree. The only surviving `agents/prompts/…` strings are in generated `codebase-map.json`
+   (regenerated by the projector, never hand-edited) and in phase-0/05, a retired review baseline.
+3. **Repo-profile contract absent from the prompts — confirmed.** All nine `SKILL.md` files lead
+   with `.sdlc-agent*/AGENTS.md` as the authoritative execution contract; none of the four loop
+   prompts mentioned it, even though `feature_planning.py::_full_rules_fallback` already *reads*
+   that exact file into `{{PRODUCT_RULES}}` and PU pipes its extracted rules into `{{PU_CONTEXT}}`.
+   The model was given the content without being told what authority it carried.
+   `feature_build`'s **"never ship an implementation without a test" is intended and was kept** —
+   stated identically in `blocks/feature-build.md` §Algorithm 1 and `feature-build/SKILL.md`.
+4. **audit / infra_audit / infrastructure / devops / sre / `_REQUIRED_PERSONAS_SYSTEM_PROMPT` —
+   spot-checked, no cause, not touched.** All six already carry a single responsibility, an
+   explicit "you are given only X, you do not see Y" input contract, exact output headings, and
+   explicit negative boundaries — `sre.py`'s *"Propose NO remediation"* and `devops.py`'s *"a re-run
+   is proposed through a separate gated path, never here"* are ADR 0057's read-and-propose line
+   correctly encoded.
+
+**Decision — delete rather than rewrite (finding 1).** Rewriting would have preserved two copies of
+the same rules with nothing enforcing agreement, which is verbatim the risk
+[phase-1/02's spec-plan §Risks](../constitution/specs/phase-1/02-change-impact-agent/spec-plan.md)
+already names. The in-module `DEFAULT_SYSTEM_PROMPT` was already both stack-neutral *and* correct on
+past incidents, so deleting the packaged pair makes it the single source and fixes the dropped-
+incidents defect as a consequence rather than as a separate patch. **Requirement 5 (per-repo prompt
+override) is intact** — `prompt_dir` and the `sys_file.is_file()` precedence check are untouched;
+only the shipped shadow copy is gone. `agent_core/prompts/code_correction/{system,user_template}.md`
+were deleted in the same move: they were **byte-identical** to that agent's in-module defaults (a
+`DEFAULT_*`-vs-file diff confirmed it), so it is a zero-behaviour deduplication that leaves all four
+loop agents consistent — `feature_planning` and `feature_build` already ship no packaged pair.
+
+**Prompt rules added (finding 3), matching the `SKILL.md` wording already in the plugin:**
+
+| Agent | Added |
+|---|---|
+| `change_impact` | stack-agnostic ("may be in any language or stack… never assume a framework, build tool, or directory layout the context does not show"); repo profile in `{{PU_CONTEXT}}` is the authoritative execution contract and wins over assumed convention |
+| `code_correction` | stack-agnostic only, scoped to **the diff and the impact report** — see the gap below |
+| `feature_planning` | scope-is-settled-upstream (clarify *how*, never *whether*); `{{PRODUCT_RULES}}` is the repo profile and wins; stack-agnostic |
+| `feature_build` | Task File is a ratified plan — implement as written, do not re-plan/re-scope/substitute; `{{PRODUCT_RULES}}` is the repo profile and wins; stack-agnostic; the too-vague escape hatch widened to "or cannot be implemented as written… never silently build something else instead" |
+
+The scope-is-settled rule is accurate on both paths: D13 / [ADR 0103](../decisions/0103-the-admission-boundary-reaches-every-gate-an-ingress-produces-a-packet-it-does-not-consume-one.md)
+closed the gap an earlier note recorded — `cmd_plan` now admission-checks `feature_intent` on its
+human-invoked path (`plan_build.py`, VD5) and `cmd_build` checks `feature_spec` unconditionally.
+Only `plan --from-ticket` is exempt, and it *produces* a packet rather than consuming one.
+
+**A gap found and deliberately not built (K1 / scope).** `CodeCorrectionAgent._generate_patch`
+substitutes only `{{DIFF}}`, `{{IMPACT_REPORT}}` and `{{PAST_INCIDENTS}}` — it receives **no
+Product Understanding context and no product rules at all**, so the repo profile never reaches Code
+Correction. Its existing rule *"match files that already exist in the diff or Product Understanding
+context"* has therefore been referring to something the agent cannot see. Wiring rules in needs a
+change to `_generate_patch` and its user template, which is past "prompt text only"; the added rule
+was reworded to claim only what the agent actually receives rather than encode the same fiction.
+**Left open for its own session.**
+
+**Files touched:** `agent_core/agents/{change_impact,code_correction,feature_planning,feature_build}.py`
+(prompt constants only); deleted `agent_core/prompts/change_impact/{system,user_template}.md` and
+`agent_core/prompts/code_correction/{system,user_template}.md`; docs
+`constitution/product/map/01-feature-map.md` §F3 Prompts row, `architecture/blocks/feature-planning.md`
+§Algorithm 2 ("two standing rules" → the full set), `constitution/specs/phase-1/02-change-impact-agent/spec-plan.md`
+(requirement 1 evidence + the three-copies risk bullet), this entry. Nothing committed (K8).
+
+**Doc sections judged unaffected, with reasons.** `architecture/03-context-and-scope.md` §six-agent
+loop is a role-level table, indifferent to prompt text. `blocks/change-impact-analysis.md`
+§Algorithm 1 ("Build the prompt from diff + graph context + incident records") needed no edit
+because **the deletion makes it true again** — it had been describing the in-module default while
+the packaged file was what actually ran. `skills-handbook.md` §S3's "optional
+`agent_core/prompts/<agent>/…` overrides — the file wins if present" remains exactly correct.
+`blocks/{code-correction,feature-build}.md` state each agent's core standing rule, not an
+exhaustive rule list, and nothing added contradicts them. `specs/phase-d/10`'s dependency note
+calling the `change_impact` pair "the template layout" the baseline prompts mirror was left as the
+dated record of that session's reasoning — the baseline prompts are the live template now, and that
+note was already inaccurate in claiming the change_impact pair carried a `prompt_version` marker
+(it never did).
+
+**Not verified.**
+- **No live LLM call was made.** The suite stubs `LLMClient` throughout, and the eval harness case
+  `tests/fixtures/eval_cases/payment-retry` runs against `StubLLMClient` too — so **no test
+  exercises the new prompt text**, and none did before. Whether the added rules improve real model
+  output is unmeasured; the harness would need a live-model run to say.
+- **Prompt hashes change.** `effective_prompt_hash` (ADR 0046) is computed over the exact strings
+  sent, so all four agents now stamp different `prompt_hash` values than any prior run. Expected —
+  that is what the hash is for — but historical run records will not match new ones.
+- The nine `SKILL.md` files were read, not changed; the native path's wording is unaffected and the
+  subprocess/native drift risk phase-1/02 names is reduced from three copies to two, not closed.
+
+**Follow-ups queued (same session, 2026-09-07).** The two things this session deliberately did not
+do were split by lane rather than bundled:
+- **Code Correction's missing repo profile** (the gap above) → a **direct `/tech-change`** prompt, not
+  a spec and not Mode A. It is ~20 lines in one function plus its template constant, crosses no seam,
+  and `cmd_correct` already populates `context.product_understanding` before the agent runs
+  (`agent_core/cli/correct.py:45-49`), so nothing new needs gathering. Per `backlog.md`'s own rule
+  ("only docs-lane items belong here") it is **not** queued there; the prompt lives in
+  `.audit/2026-09-07-next-session-prompts.md` § *Prompt 1* and this entry is its durable record.
+- **Refactor Cleaner / Doc Updater as roles** — raised while mapping the *"Everything Claude Code"*
+  decomposition onto our six agents; those two are the only roles of theirs with no counterpart here.
+  Product shape, so **Mode A via `/product-change`**, queued in [backlog.md](backlog.md) § Queue with
+  the full prompt at `.audit/2026-09-07-next-session-prompts.md` § *Prompt 2*. No roles were proposed
+  as code in this session.
+
+Related: the queued **D14** item ("one execution model per agent") is the general form of the
+subprocess/native duplication this session halved for `change_impact` — three copies of the rules
+became two. Closing D14 is what would take it to one.
+
+### 2026-09-07 — Code Correction gets the repo profile: `_generate_patch` now sends Product Understanding context + `{{PRODUCT_RULES}}`
+
+Stream `agent-context`, `/tech-change` lane. Follow-up to the 2026-09-07 prompt-revision entry above,
+which recorded this gap under *A gap found and deliberately not built* and queued it (`.audit/2026-09-07-next-session-prompts.md` § *Prompt 1*).
+
+**The defect.** `CodeCorrectionAgent._generate_patch` substituted only `{{DIFF}}`, `{{IMPACT_REPORT}}`
+and `{{PAST_INCIDENTS}}` — no Product Understanding context and no product rules — so the repo profile
+(`.sdlc-agent*/AGENTS.md`, unit D9 / [ADR 0096](../decisions/0096-the-repo-profile-is-an-execution-contract.md)) never reached the agent on the subprocess path. The
+agent proposed a regression test into a customer repo while knowing nothing of that repo's test
+framework or layout, and its system prompt's promise to match "files that already exist in the diff
+or Product Understanding context" referred to context the agent could not see. The native path was
+never affected — `code-correction/SKILL.md` leads with the profile and `agent-cli context` emits
+`product_understanding.model_dump()` (rules included).
+
+**The fix — one function, one template constant, no seam.** `agent_core/cli/correct.py:45-49` already
+runs `ProductUnderstandingAgent` and populates `context.product_understanding` before
+`CodeCorrectionAgent` is constructed, so nothing new is gathered — no new LLM call, file read, or
+module edge. Matched `feature_build._generate_patch` exactly: added `## Product Understanding context`
+(`{{PU_CONTEXT}}`, `model_dump_json(indent=2)`) and `## Product rules / constitution`
+(`{{PRODUCT_RULES}}`, `"\n".join(pu.rules) or "(none)"`) sections to `DEFAULT_USER_TEMPLATE`, and
+substituted both in `_generate_patch`. **`product_understanding` is not required by
+`CodeCorrectionAgent.execute`** (unlike Feature Build), so both degrade to `"(none)"` when it is
+absent — no hard guard was added; that would change the agent's contract. Sent **both**
+`{{PU_CONTEXT}}` and `{{PRODUCT_RULES}}`, not rules alone, so the system prompt's file-path promise
+is now fulfilled; cost is ~what `change_impact` already sends on the same run and phase-b/11
+telemetry tracks it.
+
+Also restored to `DEFAULT_SYSTEM_PROMPT` the repo-profile rule that was withheld on 2026-09-07
+(the claim would have been false then): the `.sdlc-agent*/AGENTS.md` "authoritative execution
+contract … it wins" wording verbatim from `change_impact` / `feature_planning` / `feature_build`,
+and widened the stack-agnostic rule to name the Product Understanding context alongside the diff and
+impact report.
+
+**Verification.**
+- Baseline `uv run pytest`: **653 passed, 12 skipped**. After: **653 passed, 12 skipped, 1 warning
+  in 272s** (exit 0). No regression — but **no test exercises prompt text** (the suite stubs
+  `LLMClient` throughout; the eval-harness fixture uses `StubLLMClient`), so a green suite proves
+  the wiring change broke nothing, *not* that the prompt improved. A live-model harness run would
+  be needed to measure output quality. No tests added (K7).
+- `effective_prompt_hash` for `code_correction` changes ([ADR 0046](../decisions/0046-a-prompt-change-is-a-config-change-effective-prompt-hash.md)) — computed over the exact
+  strings sent, so new run records will not match historical ones for this agent. Expected.
+- No migration, no ADR (no seam moved — `LLMClient` protocol and `cli_config` untouched), no
+  `plugin.json` bump (no `SKILL.md` touched — the native path already had the profile).
+
+**Files touched:** `agent_core/agents/code_correction.py` (system prompt + user template constants,
+`_generate_patch`); docs `architecture/blocks/code-correction.md` §Algorithm step 1,
+`constitution/product/map/01-feature-map.md` §F4 (new **Reads** row), this entry. Nothing committed (K8).
+
+**Doc sections judged unaffected, with reasons.** `blocks/code-correction.md` §Inputs already listed
+`.product_understanding` (it was aspirational; now accurate — no edit needed). `architecture/03-context-and-scope.md`
+§six-agent loop is role-level, indifferent to prompt assembly. `map/02-module-graph.md` §Edge table —
+no new module edge (`correct.py` → `CodeCorrectionAgent` and the PU dependency both already exist).
+`specs/phase-3/05` `tasks/02` (flagged by the bridge) is an unrelated policy-guardrail spec that
+merely names this file as adjacent. Related queued item **D14** ("one execution model per agent")
+is the general form: this closes the subprocess/native prompt-context gap for `code_correction`
+specifically, not the duplication pattern.
+
+## 2026-09-07 — Mode A: no Refactor Cleaner and no Doc Updater agent ([ADR 0105](../decisions/0105-no-refactor-cleaner-and-no-doc-updater-agent-the-functions-are-already-placed.md))
+
+Stream `agent-context`, `/product-change` lane, **Mode A — no code (N17).** Closes the item queued
+at `.audit/2026-09-07-next-session-prompts.md` § *Prompt 2*, raised while mapping the *"Everything
+Claude Code"* (affaan-m) role decomposition onto our six agents. Their **Refactor Cleaner** and
+**Doc Updater** were the only two roles with no counterpart here.
+
+**Decision: neither becomes a role. Both functions are already placed** — recorded in
+[ADR 0105](../decisions/0105-no-refactor-cleaner-and-no-doc-updater-agent-the-functions-are-already-placed.md)
+with the "what would change our mind" conditions. No unit-catalog entry created.
+
+- **Doc Updater — rejected, not a gap.** Feature-anchored doc changes are already the **Feature
+  Build Agent's** stated responsibility (`objective.md`), gated by the `feature_spec` packet it
+  already consumes. "Which doc section binds to this file" is the built docs↔code bridge (`map/`,
+  `docs_sync`, D2 correspondence edges, D3 staleness, D7 mirror) — a Doc Updater would duplicate it.
+  Section-prose drafting already has a pattern that is **deliberately not an agent**: `BaselineDeriver`
+  ([ADR 0048](../decisions/0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtime.md)),
+  a helper with no capability card. And unanchored auto-editing of docs is **forbidden** by
+  [ADR 0039](../decisions/0039-blocking-edges-have-no-budget-staleness-is-surfaced-not-enforced.md) /
+  [ADR 0035](../decisions/0035-only-human-decisions-ratify-each-persona-has-a-decision-queue.md) —
+  staleness is surfaced, a human ratifies.
+- **Refactor Cleaner — rejected.** It writes code with **no packet to consume** — no `feature_intent`,
+  no `feature_spec`, and the six packet types are frozen — which is exactly the unanchored-write
+  shape [ADR 0101](../decisions/0101-an-agent-input-is-admission-checked-against-an-approved-packet-and-it-fails-closed.md)'s
+  admission boundary exists to reject. Refactor/tech-debt work already has a front door:
+  [ADR 0104](../decisions/0104-work-is-a-human-written-request-with-a-kind-label-and-the-level-1-gate-is-its-single-intake-decision.md)
+  made `tech_debt` one of the eight work kinds — a human raises a work request, it runs through the
+  existing Feature Planning → Feature Build loop. Tech-debt *identification* is already scoped to the
+  deferred Architecture Agents as read-and-propose ([ADR 0057](../decisions/0057-cloud-operations-is-a-read-and-propose-track-the-org-iam-is-the-write-gate.md)).
+
+**Finding worth carrying forward.** The affaan-m checklist is a prompt-scoping aid, not an org chart:
+it describes chores a solo dev delegates inside one general coding assistant with no HITL graph, no
+packet model and no persona ratification. Roles that do not map to it are not gaps by default.
+
+**Files:** `docs/decisions/0105-*.md` (new), this entry. No code, no spec, no unit-catalog entry, no
+`map/` change (no surface/contract/agent changed). Nothing committed (K8). The `.audit/` prompt file
+is left as the durable record of what was asked.
+
+---
+
+## 2026-09-07 — Docs & specs review (read-only): ~12.4k recoverable lines, spec corpus healthy, vision status-narrative stale
+
+A three-track review of the whole `docs/` tree (88,162 lines / ~503 files) — reduction candidates, spec/task quality, and specs-vs-vision alignment. **No files were edited except this entry.** Full findings were delivered to the user in-session; the durable summary:
+
+**Reduction (~12,400 lines, ~14%):** dominated by cold ledger extracts — phase-b log entries ≤2026-09-03 (~5,280), phase-d log ≤2026-09-04 (~2,520), `agent-context.md` ≤2026-09-04 (~1,175), phase-2/phase-4 logs wholesale (~1,110), `direction-wedge.md` ≤2026-08-26 (~755), `deployment.md` ≤2026-08-30 (~690) — all requiring one superseding ADR vs ADR 0051/N12 and a `spec_status_rollup.py` glob extension (the baseline regex scans full log text, `:343–352`; log-index generation `:645–776`). Plus: archive `specs/phase-0/implementation-status.md` (406 lines, self-declared 2026-06-15 snapshot; one inbound link to repoint) and ~600 lines of low-risk trims (dated change-narration inside `map/04`/`map/05` rows, nine ✅-Built rows still narrated in `not-built.md`, stale `specs/README.md:1–3` preamble, `knowledge-architecture.md` §5's third copy of the layering law). `docs/README.md:44` omits the phase-b log — the largest ledger — from its index.
+
+**Spec quality (89 plans, 184 task files swept):** Status discipline is perfect — 89/89 parseable, zero Status⇄decisions contradictions, "86 of 89 built" verifies exactly; only phase-3/03 (6 rows) and phase-3/04 (5 rows) have open decisions. Task files grade 8 MEASURABLE / 3 PARTIAL / 1 QUALITATIVE; every failure is pre-template. **Live defect:** phase-b/19's Review Notes (`spec-plan.md:186–188`) still instruct keeping a DB credential group that its own VD1 (`:83–86`, per ADR 0060) forbids, and `tasks/01:74–81`'s manifest example carries the stale `job-queue-persistence` group — tasks/03 is unexecuted and reads Review Notes first. **Process violation:** phase-3/03 has drafted `tasks/01–02` answering its 6 open decisions (fork-phrasing at `tasks/01:11–13`), unstamped, unlike phase-3/04's STALE banner. Template debt: 19 task files instruct double-diary writes (ADR 0066 forbids), 23 lack ⚠️ Before-you-start, 17 unit-era specs have no §Success Criteria.
+
+**Alignment:** the document layer is no longer "one slice" — D1–D15 (`phase-d/10–23`) shipped 2026-08-29→09-07 including staleness propagation (`phase-d/12`) and the product brain (`phase-d/17`); ADR 0093 then cut authored correspondence, which `spec-ontology.md` discloses but `product-vision.md` §9 and `CLAUDE.md` §"What is settled" do not — both still assert the layer is unbuilt, and `objective.md` still says "graphify" and points to `archive/` as live authority. Pillar scores: thesis 8.5/10, graph substrate 7, defensibility trio 7.5, after-code 5.5, bookending 4 (the late-engagement half — Business Stakeholder "worth shipping", CS/M "org ready" — has zero specs, units, or ADRs). X1/X2 (the wedge's proof) remain the only units with no spec while 11 cloud-ops specs + A6 were built speculatively ahead of them. Machine drift verified: `--check` exits 1 only on phase-d/24's malformed Status line while D5 (`phase-d/16`) and S5 (`phase-b/27`) are silently absent from the unit-catalog's generated table (check validates specs/README rows only); the catalog's "What is left" still lists built D10/D11 and done-A4, and "next free Phase D number is 22" is wrong (24 now exists).
+
+**Highest-leverage moves named to the user:** (1) reconcile `product-vision.md` §9 / `objective.md` against ADRs 0056/0060/0068/0093/0099–0104; (2) fix phase-b/19's Review Notes + manifest before tasks/03 runs; (3) stamp phase-3/03's tasks; (4) spec X1/X2 or ADR why they wait; (5) make `--check` validate all four derived views.
+
+**Files:** this entry only. No code, no spec, no ADR, no `map/` change. Nothing committed (K8).
+
+## 2026-09-07 — Unit D14 Mode A closed: both execution models stay, the rules are authored once and rendered, and a native run carries its provenance (ADRs [0106](../decisions/0106-agent-behavioural-rules-are-authored-once-and-rendered-into-every-execution-path.md) + [0107](../decisions/0107-a-native-run-carries-the-admission-provenance-that-joins-it-to-its-work-request.md))
+
+Stream `agent-context`, **Mode A — Decision & Task Synthesis, no code (N17).** Scope: unit **D14**
+("one execution model per agent"), the last thing
+[ADR 0101](../decisions/0101-an-agent-input-is-admission-checked-against-an-approved-packet-and-it-fails-closed.md)
+§3 named and [ADR 0103](../decisions/0103-the-admission-boundary-reaches-every-gate-an-ingress-produces-a-packet-it-does-not-consume-one.md)
+§8 deferred. Ends at two ADRs, spec **phase-d/24** and three task files. No code, no tests, no
+migration written; nothing committed (K8).
+
+### Two premises the session opened with were stale, and are retired here
+
+- **D11 `tasks/03` is built, not a gap.** The session prompt carried it as open. It shipped 2026-09-06
+  (impl-log B2): `agent-cli admit-packet` is the convergence point, one `require_admitted_packet`
+  (`agent_core/packet_admission.py:92`), byte-identical refusal from either door. **D13 then closed the
+  ratified-set-conditional admission** — `_admit_ratified_set` (`agent_core/cli/native.py:249`), reached
+  natively via `admit-packet --dossier-id`, already called at
+  `claude_plugin/skills/feature-build/SKILL.md:63`. **The phase-d/20 Status line's caveat *"the native
+  path carries no ratified-set context"* is obsolete** and should be read as superseded by phase-d/22.
+  Recorded as **VD8**; re-implementing any of it would be a second copy of the one validation function.
+- **The plugin does not need the work kind** — closed from evidence, not asked. It lives on the dossier
+  (`0047_dossier_work_request`) and is joinable hosted-side; a skill branching on it would be the
+  kind→persona/gate/stage lookup [ADR 0104](../decisions/0104-work-is-a-human-written-request-with-a-kind-label-and-the-level-1-gate-is-its-single-intake-decision.md)
+  §2 forbids, outside the hosted app and per-vendor. **VD10**, and ADR 0107 §4 states it as a boundary.
+
+### What the session found instead — the drift is real, dated, and one day old
+
+`grep -c "^> "` across the nine `SKILL.md` files plus a rule-by-rule read against each agent's
+`DEFAULT_SYSTEM_PROMPT`:
+
+| Pair | Quoted lines | Rules on the subprocess path, absent from the native one |
+|---|---|---|
+| `change_impact` | 18 | stack-agnostic; repo-profile-wins |
+| `code_correction` | 13 | stack-agnostic; repo-profile-wins |
+| `feature_build` | 14 | *"the Task File is an approved, ratified plan — implement it as written; do not re-plan, re-scope, or substitute"*; stack-agnostic; the widened refuse-if-unimplementable escape hatch |
+| `feature_planning` | **0** | **all six.** Including *"scope is settled before you are called… ask about **how**, never **whether**"*. Its Step 2 (*"if the feature request is vague about scope… ask the user directly"*) invites exactly the question that rule forbids |
+
+The first three were produced **the day before**, by the 2026-09-07 prompt-revision session (entry
+above) — which improved the prompts correctly, recorded the risk honestly (*"reduced from three copies
+to two, not closed"*), and had no mechanism that would have caught the omission. `feature_planning` is
+worse than drift: there is nothing to compare, so a checker alone would have passed it.
+
+**A second, separate gap, not previously written down anywhere:** `agent-cli report-run`
+(`agent_core/cli/_main.py:700`) takes `--action｜--repo｜--pr｜--status｜--started-at` and **no dossier
+id, no packet id**, and the `runs` table (`record_run_start`, both backends) has no column for either —
+even though the skill admitted against those ids at Step 0 and then discards them. The existing join
+(`get_dossier_by_run_id` / `set_dossier_primary_run_id`) is written only by the subprocess path. So
+**every run started from the plugin is a row the dossier cannot join** — which is most of what the
+dossier is for.
+
+### The decisions, and where they are recorded
+
+Three were put to the user; the rest were closed from repository evidence. All ten are struck rows
+restated as **VD1–VD10** in the spec.
+
+- **VD1 — both execution models stay** (user, option A). The native path reasons with the caller's
+  conversation in context; the subprocess path runs unattended for CI, the job queue and every webhook
+  fan-out. Neither constraint is disposable. What gets removed is duplicated *behaviour*.
+  *Rejected: native-wins (makes a Claude-Code-specific file the home of the product's core reasoning —
+  the ADR 0031 collision the catalog warned about — and leaves unattended execution with no worker);
+  subprocess-wins (degrades the surface customers use to fix something that does not require it).*
+- **VD2/VD3 — authored once in the agent module as a delimited `SHARED_RULES` block; rendered
+  byte-identical between markers; checked by plain string equality** (user, option A). The JSON field
+  names the skill quotes (`product_understanding`, `modified_files`, `past_incidents`) are **plumbing,
+  not rules** and move outside the block; so do each path's output mechanics. Fidelity traded for a
+  check nobody can argue with. *Rejected: per-path substitutions (a template engine for prompts);
+  a lint over two hand-written copies (not one source, and cannot fix `feature_planning`).*
+- **VD4 — generated, not merely checked**, and **no behavioural rule for a loop agent may exist only in
+  `claude_plugin/`**. `feature_planning` is the proof.
+- **VD5 — exactly four agents**, closed from evidence: the other five skills carry zero quoted rule
+  lines and shell to subprocess commands, so they have no second copy to converge.
+- **VD6/VD7 — ADR 0069 untouched; ADR 0031 strengthened.** No workload class changes. A second coding
+  tool becomes a second *rendering target*, not a re-typing — today three rules exist only inside a
+  Claude-Code-specific file, after this none do.
+- **VD9 — the run carries the ids it already admitted against; the in-chat confirmation stays a
+  confirmation** (user, option A). `report-run` gains optional `--dossier-id` / `--packet-id`; both
+  optional so reporting stays fail-open ([ADR 0044](../decisions/0044-native-skill-runs-report-through-an-authenticated-ingest-endpoint.md))
+  and the dossier-less skills keep working. The native path does **not** open the subprocess path's DB
+  approval: [ADR 0094](../decisions/0094-a-feature-is-decided-twice-the-level-1-gate-and-the-callback-benchmark.md)
+  §7 caps mandatory stops at two, and what ratifies is the packet — signed by a named human before Step
+  0 let the run start. **Recorded as a knowingly accepted asymmetry with its own change-our-mind
+  conditions** (ADR 0107 §3) so it is not rediscovered as a bug.
+
+**Why two ADRs and not one:** they are independent decisions with different blast radii — 0106 is about
+what the agents *reason from* (no schema, no API), 0107 about what a run *produces* (a migration, a
+public CLI surface, a hosted contract). Folding them would have made the migration look like a
+consequence of the prompt work.
+
+### Deliverables
+
+- `docs/decisions/0106-…md` (161 lines), `docs/decisions/0107-…md` (119 lines).
+- `docs/constitution/specs/phase-d/24-one-authored-source-per-agent/spec-plan.md` — Start here with the
+  drift table, session grouping, VD1–VD10, and **seven Review Notes**. The load-bearing ones: **Note 1**,
+  a `--check` that passes because it compares an empty block to an empty block (so every task file
+  requires a negative control — hand-edit, confirm non-zero, restore); **Note 2**, factoring
+  `SHARED_RULES` out must leave `DEFAULT_SYSTEM_PROMPT` byte-identical or `effective_prompt_hash`
+  ([ADR 0046](../decisions/0046-cost-and-prompt-version-telemetry-what-v1-captures-and-its-deliberate-gaps.md))
+  silently re-hashes every future run; **Note 3**, `feature-planning` is a behaviour change and its Step
+  2 prose will contradict its new block; **Note 5**, a caller-supplied `dossier_id` is a tenancy hole
+  unless the ingest verifies org ownership.
+- Three task files in dependency order — `01` the shared block + `scripts/render_agent_rules.py`
+  (`--write`/`--check`) proved end-to-end on `change_impact`; `02` the other three, `feature_planning`'s
+  prose reconciliation, the completeness assertion, plugin bump; `03` migration `0048` + the provenance
+  join. **Sessions A = `01`+`02`, B = `03`** — B is separate because it holds the spec's only migration
+  plus a CLI-surface and hosted-contract change.
+- `docs/roadmap/unit-catalog.md` — D14 section rewritten from *"needs its own Mode A"* to the closed
+  decision and the spec link; the technical-debt row updated; **two Mode B session prompts added** under
+  § *Session prompts — what is startable now*, which had held only its preamble since D10–D13's were
+  deleted on completion. Each names its group, its migration budget (A: none; B: `0048` only), the
+  closed decisions that must not be re-opened, the **three failures that session is most likely to
+  ship**, and its stop condition — session A explicitly must **not** flip the Status line.
+- `docs/constitution/specs/README.md` — new row 24 (the rollup fills the cell; it does not create rows).
+
+### Verification
+
+- `uv run python scripts/spec_status_rollup.py --check` → **`spec status consistent across 90 specs`**,
+  exit 0. It rejected the first Status line I wrote (*"Status line is not in the machine-readable
+  form"*) — the state must be a backticked token from `MARKS`; corrected to `` `decisions-closed` ``.
+- Every relative link in the two ADRs, the spec plan and the three task files resolved on disk
+  (scripted existence check over 40+ links, no output).
+- **No pytest run and no code touched** — Mode A. Baseline stands where D15 left it, **653 passed, 12
+  skipped**, and is recorded in the spec as the number session A should see.
+
+### Files touched
+
+`docs/decisions/{0106,0107}-*.md` (new); `docs/constitution/specs/phase-d/24-one-authored-source-per-agent/`
+(spec-plan + 3 task files, new); `docs/constitution/specs/README.md`; `docs/roadmap/unit-catalog.md`;
+this entry. Generated by the rollup: `docs/status/not-built.md`, `CLAUDE.md` §8,
+`docs/architecture/09-architecture-decisions.md`. **No `map/` change** — no surface, contract, module
+edge, agent, skill, adapter or env var changed; `tasks/01`, `02` and `03` each name the `map/` rows their
+implementation must update. **No `direction-wedge.md` line** — direction did not change
+([ADR 0066](../decisions/0066-close-the-loop-writes-one-diary-and-one-current-truth-home.md), one diary
+home). Nothing committed (K8).
+
+### Where the next session starts
+
+**Spec phase-d/24, session A = `tasks/01` + `tasks/02`**, in the local VS Code extension (Code lane,
+Mode B). It must settle first: whether factoring `SHARED_RULES` out of `change_impact.py` leaves
+`DEFAULT_SYSTEM_PROMPT` byte-identical (Review Note 2 — capture the constant *before* the first edit),
+and the exact `<!-- BEGIN GENERATED: agent-rules … -->` marker wording, which should copy
+`scripts/spec_status_rollup.py`'s convention rather than invent a second one. `tasks/02` may not start
+until all eight of `tasks/01`'s criteria are verified, negative control included.
+
+---
+
+## 2026-09-07 — Review follow-through executed (docs only): phase-b/19 Review Notes corrected, vision reconciled, phase-3/03 tasks stamped, rollup views repaired
+
+The user approved four of the five review moves — all document work, no code touched. What changed:
+
+**1. phase-b/19 (R1) — the live contradiction is fixed.** The Review Notes "Env-schema honesty" bullet (`spec-plan.md:186–188`) predated [ADR 0060](../decisions/0060-the-webhook-catcher-runs-standalone-in-the-customer-cloud-the-queue-and-worker-stay-hosted.md) and instructed the reader to *keep* a `job-queue-persistence` DB group — the opposite of VD1. Rewritten with the original kept below for the record; the `tasks/01` manifest example now matches the built `cloud_deployment/webhook-bundle.json` (three env groups: `inbound-verification`, `tenant-resolution`, `hosted-enqueue`), and the hard-constraints line now also names `AGENT_MONITORING_DB_*`/`SUPABASE_DB_URL` as forbidden. **tasks/03 is safe to schedule.**
+
+**2. Vision reconciled against what shipped.** `product-vision.md` §9 rewritten (dated 2026-09-07): the D1–D15 chain built 2026-08-29→09-07, ADR 0093's cut of authored correspondence named, archive pointer replaced by the unit catalog. `objective.md`: graphify → `codebase-memory-mcp` (ADR 0010); the phase-alignment table replaced by the ADR 0041 catalog pointer; a dated Model-B-topology note (ADR 0056/0060 — the built slice is the catcher, not a deployed agent runtime); the Command Center "nearest built thing" pointer and the closing gaps pointer repointed off `archive/`.
+
+**3. phase-3/03 tasks quarantined.** `tasks/01`–`02` stamped STALE (phase-3/04's precedent), the Decision-3 fork at `tasks/01` step 2 rewritten as an open decision, and the spec's Decisions table now warns the drafted tasks are quarantined records.
+
+**4. Rollup views repaired (docs-side).** Root cause of D5/S5 missing from the catalog table found and verified by test: `STATUS_RE` anchors the unit tag to the `state · date · unit · prose` field order, and a unit tag followed by prose without a `·` separator (or preceded by other fields) falls into the prose group. Fixed by conforming two Status lines (phase-d/16, phase-b/27 — formatting/order only, no state change), then `--write` regenerated all four views: **D5, S5 and D14 rows are back in `unit-catalog.md`'s generated table; `--check` exits 0 across 90 specs.** Catalog prose fixed: "next free Phase D number" 22 → **25**; built D10/D11 removed from "What is left" (A4's row **stays** — `not-built.md` confirms the eval gate is still not built, contradicting the review's claim). CLAUDE.md's "What is settled" document-layer bullet, §2.4's equivalent, and §2.3.1's "2,827 lines" all refreshed.
+
+**Deferred deliberately (needs code, per the user's no-code constraint):** making `spec_status_rollup.py --check` validate all four derived views — the two Status lines are now conformant, but the check still validates only `specs/README.md` rows, so a future non-conformant Status line would again drop a catalog row silently. One review claim did not reproduce: the "phantom 2025-05-08" log-index entry is legitimate prose (an Azure FIC GA date).
+
+**Files:** CLAUDE.md; `docs/vision/product-vision.md`; `docs/vision/objective.md`; `docs/roadmap/unit-catalog.md`; specs phase-b/19 (plan + `tasks/01`), phase-3/03 (plan + both tasks), phase-d/16, phase-b/27; the four regenerated views. **No code, no ADR (no decision was made — all four moves execute existing decisions), no `map/` change.** Nothing committed (K8).

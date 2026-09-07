@@ -731,6 +731,14 @@ def main() -> int:
         help="Path to the agent-cli context / plan-context JSON — sent as context_snapshot",
     )
     report_run_parser.add_argument(
+        "--dossier-id",
+        help="The Feature Dossier this run was admitted against at Step 0 (unit D14, ADR 0107 §1). Optional.",
+    )
+    report_run_parser.add_argument(
+        "--packet-id",
+        help="The packet this run was admitted against at Step 0 (unit D14, ADR 0107 §1). Optional.",
+    )
+    report_run_parser.add_argument(
         "--flush-only", action="store_true",
         help="Attempt a spool flush and post nothing (manual recovery)",
     )

@@ -168,6 +168,12 @@ ambiguous requests: respond with questions. Not code."* Ask the user; do not pic
 | 5 | **Deployment-event correlation** | Drop it from v1; or add a deployment source | Planned Scope item 3 needs *"a deployment source the repo does not have"* |
 | 6 | **Failure posture during an incident** | Degrade silently to postmortem-only; or alert loudly | *"A broken integration during an incident is worse than no integration"* — but silent degradation during an outage is its own hazard |
 
+> **⚠️ The drafted `tasks/01`–`02` are STAMPED STALE (2026-09-07).** They were written before
+> this table's decisions were asked and bake in answers to Decisions 2–3 (tasks/01) and 4/6
+> (tasks/02) — including an "either/or" fork on open Decision 3. They are quarantined records,
+> not build instructions: when this spec reopens, rewrite them from the resolved decisions
+> (phase-3/04's stamped tasks are the precedent).
+
 ---
 
 ## Constitutional Alignment

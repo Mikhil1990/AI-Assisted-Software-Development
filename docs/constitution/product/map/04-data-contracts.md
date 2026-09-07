@@ -113,6 +113,17 @@ effective prompt our code composed; `agent-cli report-run` has no flags to popul
 `GET /api/stats` returns `total_cost_usd` = `SUM(cost_usd)` over the org's runs (both backends), `NULL`
 skipped, `None`/`null` when every row is `NULL` (the UI shows "—", never "$0")
 
+`dossier_id` / `packet_id` (`TEXT`, nullable, added by revision `0048`) — unit D14
+([ADR 0107](../../../decisions/0107-a-native-run-carries-the-admission-provenance-that-joins-it-to-its-work-request.md) §1/§2):
+the Feature Dossier / packet a native run was admitted against at Step 0
+(`agent-cli admit-packet`). Both optional end to end — `agent-cli report-run --dossier-id` /
+`--packet-id`, `RunIngestRequest`'s matching fields — so a run with no work request
+(`change-impact`, `incident-learning`) is unaffected; **never backfilled**. `POST /api/runs`
+verifies a supplied id belongs to the authenticated org via `db.get_dossier`/`get_packet`
+(already tenant-scoped) before storing it — `404` on a cross-org or nonexistent id, same shape
+the dossier/packet read routes already use. `GET /api/runs` / `GET /api/runs/{run_id}` return
+both via `SELECT *`, no extra plumbing needed.
+
 **`model_pass_telemetry`** — **✅ built, revision `0036`, unit R15** ([phase-b/33](../../specs/phase-b/33-connector-remediation-pass/spec-plan.md) `tasks/01`,
 [ADR 0083](../../../decisions/0083-connector-remediation-is-a-bounded-hosted-llm-pass-that-never-writes-to-a-customer-cloud.md) §Consequences / Review Note 10).
 `id` PK · `tenant_id` (nullable) · `pass_kind` (`NOT NULL`; `'connector_remediation'` today) ·

@@ -39,6 +39,13 @@ one when the code makes it obsolete.
 2. Read/write only through `ContextBus` fields; add a new field with a default.
 3. Prompts: a `DEFAULT_SYSTEM_PROMPT` constant plus optional
    `agent_core/prompts/<agent>/{system.md,user_template.md}` overrides — the file wins if present.
+   For the four native-loop agents (`change_impact`, `code_correction`, `feature_planning`,
+   `feature_build`), the behavioural rules live in a delimited `SHARED_RULES` constant that
+   `DEFAULT_SYSTEM_PROMPT` is composed from, and are rendered verbatim into the matching
+   `claude_plugin/skills/*/SKILL.md` by `scripts/render_agent_rules.py` (ADR 0106). Edit
+   `SHARED_RULES`, run `uv run python scripts/render_agent_rules.py --write`, commit both —
+   never hand-edit the generated block, and never add a rule only to the skill file. `--check`
+   runs on Stop.
 4. Keep deterministic computation (scores, flags) in a module-level function, out of the prompt,
    and append it to the narrative rather than folding it in (`change_impact.py::format_deterministic_section`).
 5. Add a `cmd_<name>` to the matching `agent_core/cli/<topic>.py` module (ADR 0088 — `cli`
@@ -59,7 +66,14 @@ one when the code makes it obsolete.
    loses the session's context and returns an opaque string.
 4. State prerequisites explicitly (`codebase-map.json`, `constitution/product/product-rules.md`,
    `uv pip install -e .`).
-5. `claude plugin validate --strict claude_plugin`. Version bump = **ask first** (K4).
+5. For the four native-loop skills (`change-impact`, `code-correction`, `feature-planning`,
+   `feature-build`), the agent's behavioural rules are a **generated block** between
+   `<!-- BEGIN/END GENERATED: agent-rules <agent> -->` markers — authored in
+   `agent_core/agents/<agent>.py::SHARED_RULES`, never here (ADR 0106). A rule change is an edit
+   to that constant + `scripts/render_agent_rules.py --write`. The skill file still authors its
+   own plumbing prose (which JSON field holds what) and output mechanics (section headings, file
+   paths) outside the markers.
+6. `claude plugin validate --strict claude_plugin`. Version bump = **ask first** (K4).
 
 ---
 
