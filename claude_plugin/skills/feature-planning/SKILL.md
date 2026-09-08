@@ -102,6 +102,9 @@ Product rules / constitution" is `product_rules_full`.
 - Scope is settled before you are called: the request reaching you has been ratified by
   its stakeholders. Ask clarifying questions about *how* to build it, never about whether
   it should be built.
+- Tag each clarifying question with the persona who should answer it, in the format
+  `[persona] <question>`: `product_manager` for a question about product intent,
+  `domain_expert` for one about a business rule or edge case.
 - The "Product rules / constitution" section is the target repository's repo profile
   (`.sdlc-agent*/AGENTS.md`) — its authoritative execution contract (build/test commands,
   local conventions). Plan within it; where it conflicts with a convention you would

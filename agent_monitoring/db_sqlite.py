@@ -399,6 +399,82 @@ def create_pr_review_approval(
     return approval_id
 
 
+def create_planning_question_approval(
+    conn: sqlite3.Connection,
+    run_id: str,
+    patch_data_json: str,
+    persona: Optional[str] = None,
+    assigned_to: Optional[str] = None,
+) -> str:
+    """Create a `type='planning_question'` gate (unit D16, ADR 0108 §1). Same shape as
+    `create_pr_review_approval`: `run_id` is the dossier-bound planning run that asked,
+    `patch_data_json` carries the questions/round/replay argv `tasks/01` writes, and
+    `persona`/`assigned_to` route it down VD4's fallback chain — `persona` always names
+    the *question's* target persona (may be NULL for an untagged/out-of-vocabulary
+    question), never the fallback signer who ends up `assigned_to`."""
+    approval_id = str(uuid.uuid4())
+    conn.execute(
+        """
+        INSERT INTO approvals (id, run_id, type, status, pr_url, reason, patch_data, created_at, resolved_at, tenant_id, persona, assigned_to)
+        VALUES (?, ?, 'planning_question', 'pending', NULL, NULL, ?, ?, NULL, ?, ?, ?)
+        """,
+        (approval_id, run_id, patch_data_json, _now(), _run_tenant_id(conn, run_id), persona, assigned_to),
+    )
+    conn.commit()
+    return approval_id
+
+
+def create_ui_review_approval(
+    conn: sqlite3.Connection,
+    run_id: str,
+    pr_url: str,
+    patch_data_json: str,
+    persona: Optional[str] = None,
+    assigned_to: Optional[str] = None,
+) -> str:
+    """Create a `type='ui_review'` gate (unit D17, ADR 0109 §3/§4). Opened by `cmd_build`
+    after the draft PR exists, when both `ux_designer` is ratified and the produced diff
+    is UI-touching. `patch_data_json` carries the PR url and the matched UI paths so the
+    reviewer sees why they were asked. `persona` is always `"ux_designer"`; `assigned_to`
+    is that slot's holder on the dossier, or NULL (an org admin then substitutes,
+    ADR 0045 §5). No migration — `ui_review` is a new `type` value on this same table, the
+    established pattern (`section_ratification`, `cloud_change`, `pr_review`)."""
+    approval_id = str(uuid.uuid4())
+    conn.execute(
+        """
+        INSERT INTO approvals (id, run_id, type, status, pr_url, reason, patch_data, created_at, resolved_at, tenant_id, persona, assigned_to)
+        VALUES (?, ?, 'ui_review', 'pending', ?, NULL, ?, ?, NULL, ?, ?, ?)
+        """,
+        (approval_id, run_id, pr_url, patch_data_json, _now(), _run_tenant_id(conn, run_id), persona, assigned_to),
+    )
+    conn.commit()
+    return approval_id
+
+
+def find_planning_question_approvals(
+    conn: sqlite3.Connection, org_id: str, *, dossier_id: Optional[str] = None
+) -> List[dict]:
+    """Every `planning_question` approval for the org, newest first — optionally narrowed
+    to one dossier (unit D16). Used to compute the next clarification round (VD8: the
+    max round already opened for this dossier, plus one) — the same `patch_data LIKE`
+    lookup `find_seam_change_approvals` already uses."""
+    if dossier_id is not None:
+        rows = conn.execute(
+            """
+            SELECT * FROM approvals
+             WHERE tenant_id = ? AND type = 'planning_question' AND patch_data LIKE ?
+             ORDER BY created_at DESC
+            """,
+            (org_id, f'%"dossier_id": "{dossier_id}"%'),
+        ).fetchall()
+    else:
+        rows = conn.execute(
+            "SELECT * FROM approvals WHERE tenant_id = ? AND type = 'planning_question' ORDER BY created_at DESC",
+            (org_id,),
+        ).fetchall()
+    return [dict(r) for r in rows]
+
+
 def create_section_ratification_approval(
     conn: sqlite3.Connection,
     org_id: str,

@@ -29,12 +29,25 @@ export default function DecisionActions({
   approveLabel = "Approve",
   rejectLabel = "Reject",
   reasonPlaceholder = "Reason (required for reject / kill / recycle)",
+  hideRecycle = false,
+  answers,
+  approveBlocked = false,
 }: {
   approval: Approval;
   onResolved: () => void;
   approveLabel?: string;
   rejectLabel?: string;
   reasonPlaceholder?: string;
+  // unit D16 (ADR 0108 §9, VD11): `recycle` is refused on a `planning_question` gate —
+  // re-running the producer with no new input just re-asks the same question. The server
+  // 422 stays the enforcement; this drops the control that can only ever fail there.
+  hideRecycle?: boolean;
+  // unit D16 (ADR 0108 §3, VD5): the reviewer's answer text, one per question on the
+  // approval's `patch_data`, in the same order. Travels with `approve` /
+  // `approve_with_conditions`. The server 422 on missing answers is the guarantee;
+  // `approveBlocked` only stops a user reaching it (Review Note 4).
+  answers?: string[];
+  approveBlocked?: boolean;
 }) {
   const [reason, setReason] = useState("");
   const [conditions, setConditions] = useState("");
@@ -52,7 +65,11 @@ export default function DecisionActions({
     setBusy(true);
     setError(null);
     try {
-      await resolveDecision(approval.id, decision, { reason: reason || undefined, ...opts });
+      await resolveDecision(approval.id, decision, {
+        reason: reason || undefined,
+        ...(answers ? { answers } : {}),
+        ...opts,
+      });
       onResolved();
     } catch (e) {
       setError(String(e));
@@ -63,12 +80,12 @@ export default function DecisionActions({
 
   return (
     <div className="approval-actions decision-actions">
-      <button className="btn btn-success" disabled={busy} onClick={() => run("approve")}>
+      <button className="btn btn-success" disabled={busy || approveBlocked} onClick={() => run("approve")}>
         {approveLabel}
       </button>
       <button
         className="btn"
-        disabled={busy}
+        disabled={busy || approveBlocked}
         onClick={() => run("approve_with_conditions", { conditions: conditions.trim() ? [conditions.trim()] : undefined })}
         title="Proceeds like Approve — the conditions travel with the packet for the next signer to read. Nothing verifies them."
       >
@@ -88,14 +105,16 @@ export default function DecisionActions({
       >
         Kill
       </button>
-      <button
-        className="btn"
-        disabled={busy}
-        onClick={() => setRecycleConfirmOpen(true)}
-        title="Re-runs the producing agent with this reason as input. Costs a model call."
-      >
-        Recycle
-      </button>
+      {!hideRecycle && (
+        <button
+          className="btn"
+          disabled={busy}
+          onClick={() => setRecycleConfirmOpen(true)}
+          title="Re-runs the producing agent with this reason as input. Costs a model call."
+        >
+          Recycle
+        </button>
+      )}
 
       <input
         className="input"
@@ -114,6 +133,7 @@ export default function DecisionActions({
 
       {error && <div className="error-banner">{error}</div>}
 
+      {!hideRecycle && (
       <ConfirmDialog
         open={recycleConfirmOpen}
         title="Recycle this packet?"
@@ -125,6 +145,7 @@ export default function DecisionActions({
         }}
         onCancel={() => setRecycleConfirmOpen(false)}
       />
+      )}
     </div>
   );
 }

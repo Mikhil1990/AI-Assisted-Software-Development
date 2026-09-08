@@ -62,17 +62,43 @@ reused across every dossier.
 | Key | Display name | Scope | Owns | Does not normally own | Status |
 |---|---|---|---|---|---|
 | `business_stakeholder` | Business Stakeholder | dossier | Scope/priority worth building; the dossier go/no-go (§01) | Technical feasibility; test adequacy | ✅ built (Feature Dossier flow) |
-| `product_manager` | Product Manager | dossier | Spec matches intent (§03); one of the three eligible `level_1_decision` signers (unit D15, ADR 0104 §5) | Architecture decisions; UI/UX correctness | ✅ built (Feature Dossier flow) |
-| `domain_expert` | Domain Expert | dossier | Business-rule / edge-case correctness (§12, Glossary) | Scope/priority; architecture decisions | ✅ built (Feature Dossier flow) |
+| `product_manager` | Product Manager | dossier | Spec matches intent (§03); a clarifying question about product intent during Feature Planning (`planning_question`, unit D16); one of the three eligible `level_1_decision` signers (unit D15, ADR 0104 §5) | Architecture decisions; UI/UX correctness | ✅ built (Feature Dossier flow; `planning_question` unit D16, 2026-09-08) |
+| `domain_expert` | Domain Expert | dossier | Business-rule / edge-case correctness (§12, Glossary); a clarifying question about a business rule / edge case during Feature Planning (`planning_question`, unit D16) | Scope/priority; architecture decisions | ✅ built (Feature Dossier flow; `planning_question` unit D16, 2026-09-08) |
 | `tech_lead` | Tech Lead | dossier | Escalation on a blast-radius-flagged change; §11 (Change Impact/Incident Learning); one of the three eligible `level_1_decision` signers (unit D15, ADR 0104 §5) | Architecture decisions; deployment/operability | ✅ built — `code_correction_pr` escalation + §11 ratification |
 | `qa_test_owner` | QA / Test Owner | dossier | Test adequacy before merge (§10); the `test_plan` packet | Scope/priority; architecture decisions | ✅ built (Feature Dossier flow) |
 | `architect` | Architect | dossier | Architecture decisions (arc42 02, 04, 05, 06, 08, 09); §05 when a dossier amends it; the `repo_handoff` packet; one of the three eligible `level_1_decision` signers (unit D15, ADR 0104 §5 — no longer the sole signer) | Deployment/operability; non-negotiable constraints | ✅ built (unit D8, ADR 0092 §5) |
-| `ux_designer` | UX Designer | dossier | UI/UX correctness for frontend-touching diffs; the `ux_intent` packet | Spec intent; test adequacy | ✅ built (unit D10, ADR 0100 §1) |
+| `ux_designer` | UX Designer | dossier | UI/UX correctness for frontend-touching diffs. **Two distinct decision points**: (1) the `ux_intent` packet — the *input* intent, admitted before the build (unit D10); (2) the `ui_review` gate — the *produced* diff, opened by `cmd_build` after the draft PR when the diff is UI-touching by the frozen `agent_core.ui_touching` rule, and approving it is what creates the `feature_build_pr` merge gate (unit D17, [ADR 0109](../decisions/0109-the-ux-diff-review-and-the-security-compliance-gate-are-two-more-conditional-persona-gates.md) §3/§4) | Spec intent; test adequacy | ✅ built — `ux_intent` (unit D10, ADR 0100 §1); `ui_review` (unit D17, spec [phase-d/26](../constitution/specs/phase-d/26-ui-review-and-security-compliance-gates/spec-plan.md) `tasks/02`+`tasks/03`, 2026-09-08) |
 | `sre_ops` | SRE / Ops | org | Deployment view (arc42 07); operability of what ships; every Track C `cloud_change` proposal gate | Feature scope; spec/test adequacy | ✅ built (unit R7, ADR 0063) |
-| `security_compliance` | Security / Compliance | dossier | Non-negotiable constraints; consulted on arc42 02, 07, 08, 11 | Feature scope; architecture decisions | ⬜ vocabulary only (unit D15, ADR 0104 §7) — requestable by `compute_required_personas` (`tasks/03`); no gate, no section flip, no approval type of its own yet |
+| `security_compliance` | Security / Compliance | dossier | Non-negotiable constraints — the section-less `security_review` gate (opens on level-1 approval only when this persona is in the ratified set). **"Consulted on arc42 02, 07, 08" is a deferral, not a claim about what is enforced**: 02/07/08 are product-scoped *baseline* sections rather than dossier sections, and §11 belongs to Tech Lead ([ADR 0109](../decisions/0109-the-ux-diff-review-and-the-security-compliance-gate-are-two-more-conditional-persona-gates.md) §2) | Feature scope; architecture decisions | ✅ built — the `security_review` gate (unit D17, [ADR 0109](../decisions/0109-the-ux-diff-review-and-the-security-compliance-gate-are-two-more-conditional-persona-gates.md) §1, spec [phase-d/26](../constitution/specs/phase-d/26-ui-review-and-security-compliance-gates/spec-plan.md) `tasks/01`, 2026-09-08). Requestable by `compute_required_personas` from `tasks/03`; until then a level-1 signer adds it by hand. Baseline-section (arc42 02/07/08) signing rights remain a **named deferral** ([ADR 0109](../decisions/0109-the-ux-diff-review-and-the-security-compliance-gate-are-two-more-conditional-persona-gates.md) §2, VD3) — its condition: an org needs a signer on baseline 02/07/08 distinct from the Architect |
 
 **"Does not normally own", never "never owns"** — every organisation has exceptions, and
 an absolute rule stated here is one people quietly route around in practice.
+
+> **Update 2026-09-08 — units D16 and D17 are built (spec phase-d/26 complete).** Product Manager and
+> Domain Expert have the `planning_question` decision point live (spec phase-d/25 complete). **Security
+> / Compliance's `security_review` gate is built** (`tasks/01`) — its close-condition interaction
+> verified end to end. **UX Designer's `ui_review` is built** (`tasks/02`+`tasks/03`, session B,
+> 2026-09-08): `cmd_build` opens it after the draft PR when `ux_designer` is ratified and the diff is
+> UI-touching by the frozen `agent_core.ui_touching` rule, returning non-zero with no
+> `feature_build_pr`; approving `ui_review` creates the merge gate, rejecting posts an ADR 0013
+> blocker and leaves the PR draft.
+>
+> **Decided 2026-09-08 — three personas gain a decision point** (units **D16** /
+> **D17**, [ADR 0108](../decisions/0108-a-clarifying-question-is-a-routed-approval-and-the-answer-re-invokes-planning.md)
+> + [ADR 0109](../decisions/0109-the-ux-diff-review-and-the-security-compliance-gate-are-two-more-conditional-persona-gates.md);
+> specs [phase-d/25](../constitution/specs/phase-d/25-the-clarifying-question-is-a-routed-gate/spec-plan.md)
+> and [phase-d/26](../constitution/specs/phase-d/26-ui-review-and-security-compliance-gates/spec-plan.md)).
+> **Product Manager** and **Domain Expert** gain the `planning_question` gate — Feature Planning tags
+> each clarifying question with the persona it is for, and one approval opens per persona, so a
+> business-rule question never lands in a PM's queue. **UX Designer** gains `ui_review`, a review of
+> the diff Feature Build produced, **distinct from the `ux_intent` packet it already owns** — that one
+> is admitted before the build and ratifies the input intent. **Security / Compliance** gains
+> `security_review` (see its row — **built 2026-09-08**). All four are **conditional** on the ratified
+> persona set, so
+> [ADR 0094](../decisions/0094-a-feature-is-decided-twice-the-level-1-gate-and-the-callback-benchmark.md)
+> §7's cap of two mandatory touchpoints is preserved; all four are dossier-scoped; and **tier-3 auto
+> coverage reaches none of them** (ADR 0053 §3 names three gate types and these are not among them —
+> a recorded deferral). The roster's Status column is what is true.
 
 ## Documented but not a ratifiable persona
 

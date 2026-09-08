@@ -895,6 +895,17 @@ pre.report {
 .approval-card {
   margin-bottom: 12px;
 }
+/* unit D16 (ADR 0108 §6): one clarifying question + its answer field. Surfaced only —
+   no round-count styling, deliberately (VD8: a badge that turns red is a governor). */
+.planning-question {
+  margin: 8px 0;
+  padding-left: 10px;
+  border-left: 2px solid var(--border);
+}
+.planning-question textarea.input {
+  width: 100%;
+  margin-top: 4px;
+}
 .approval-card-header {
   display: flex;
   align-items: center;

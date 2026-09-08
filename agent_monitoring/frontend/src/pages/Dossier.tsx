@@ -56,6 +56,7 @@ const REQUIRED_PERSONA_GATE: Record<string, string> = {
   product_manager: "feature_spec (ratifies §03)",
   qa_test_owner: "test_coverage (ratifies §10)",
   ux_designer: "ux_intent (UX sign-off)",
+  security_compliance: "security_review (constraints sign-off)",
   tech_lead: "§11 ratification",
   domain_expert: "§12 ratification",
   architect: "signs §05 at this gate",

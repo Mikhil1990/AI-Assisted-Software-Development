@@ -110,7 +110,10 @@ class GuardrailWriteResult(BaseModel):
 
 class FeaturePlanResult(BaseModel):
     status: str  # needs_clarification | planned
-    questions: List[str] = Field(default_factory=list)
+    # unit D16 (ADR 0108 §1): each entry is {"question": str, "persona": Optional[str]},
+    # persona one of feature_planning.QUESTION_PERSONA_VOCABULARY or None (untagged /
+    # out-of-vocabulary — routed by the assignment fallback chain, never dropped).
+    questions: List[Dict[str, Optional[str]]] = Field(default_factory=list)
     spec_plan: str = ""
     task_file: str = ""
     raw_output: str = ""

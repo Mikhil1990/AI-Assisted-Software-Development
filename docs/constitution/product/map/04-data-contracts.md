@@ -163,20 +163,20 @@ only from inside `ConnectorRemediationPass.run()` on a live kb-miss lookup.
 revision `0005`, nullable text, phase-d/03 D6; set by
 `approve_approval`/`reject_approval`/`_approve_patch_approval`, all three threaded from the
 resolving `identity.email` — continues to be the record of *who* resolved a gate for every type,
-including the four persona-labeled ones below; no separate `decided_by` column was added, per
+including the persona-labeled ones below; no separate `decided_by` column was added, per
 phase-d/06 task 02's Before-you-start #2) · `persona` (added by revision `0007`, nullable text,
 [ADR 0022](../../../decisions/0022-feature-dossier-ratification-narrows-r3-for-onboarding-first-run.md) —
 populated on `code_correction_pr` and `policy_guardrail_pr` (both `tech_lead` — phase-3/05 task 02, 2026-08-24), the dossier gate types
-`feature_scope`/`feature_spec`/`test_coverage`/`ux_intent` (`business_stakeholder`/`product_manager`/
-`qa_test_owner`/`ux_designer` — `ux_intent` added by unit D10, [ADR 0100](../../../decisions/0100-the-required-persona-set-is-computed-per-feature-and-ratified-at-level-1.md), a section-less persona gate), `level_1_decision` (`architect` — the row's `persona`/`assigned_to` stay the architect slot for display, but **resolving it** is no longer architect-only: unit D15, [ADR 0104](../../../decisions/0104-work-is-a-human-written-request-with-a-kind-label-and-the-level-1-gate-is-its-single-intake-decision.md) §5 grants any ONE of `architect｜product_manager｜tech_lead`, plus the org-admin substitute, via `_require_level_1_eligible_or_substitute` — not a persona value the `patch_data`/`persona` column itself carries), and `feature_spec_build` (`product_manager`, phase-2/04, task 01 done
-2026-08-24 — **not** the same type as the dossier's `feature_spec`, despite the identical
-persona; see §4's `feature_spec_build` payload note); `NULL` on every other type) · `assigned_to`
+`feature_scope`/`feature_spec`/`test_coverage`/`ux_intent`/`security_review` (`business_stakeholder`/`product_manager`/
+`qa_test_owner`/`ux_designer`/`security_compliance` — `ux_intent` added by unit D10, [ADR 0100](../../../decisions/0100-the-required-persona-set-is-computed-per-feature-and-ratified-at-level-1.md) and `security_review` by unit D17, [ADR 0109](../../../decisions/0109-the-ux-diff-review-and-the-security-compliance-gate-are-two-more-conditional-persona-gates.md) §1 — both section-less persona gates), `level_1_decision` (`architect` — the row's `persona`/`assigned_to` stay the architect slot for display, but **resolving it** is no longer architect-only: unit D15, [ADR 0104](../../../decisions/0104-work-is-a-human-written-request-with-a-kind-label-and-the-level-1-gate-is-its-single-intake-decision.md) §5 grants any ONE of `architect｜product_manager｜tech_lead`, plus the org-admin substitute, via `_require_level_1_eligible_or_substitute` — not a persona value the `patch_data`/`persona` column itself carries), `feature_spec_build` (`product_manager`, phase-2/04, task 01 done
+2026-08-24), `planning_question` (`product_manager｜domain_expert｜NULL` — unit D16, [ADR 0108](../../../decisions/0108-a-clarifying-question-is-a-routed-approval-and-the-answer-re-invokes-planning.md); one row per target persona, `assigned_to` resolved down VD4's fallback chain so it may be a *different* persona's claim or `NULL`) — **not** the same type as the dossier's `feature_spec`, despite the identical
+persona; see §4's `feature_spec_build` payload note — and `ui_review` (`ux_designer` — unit D17, [ADR 0109](../../../decisions/0109-the-ux-diff-review-and-the-security-compliance-gate-are-two-more-conditional-persona-gates.md) §3/§4; opened by `cmd_build` after the draft PR when `ux_designer` is ratified **and** the diff is UI-touching by the frozen `agent_core.ui_touching` rule; `assigned_to` = the dossier's `ux_designer` claim; store helper `create_ui_review_approval`, both backends mirrored; **not** in `DOSSIER_GATE_TYPES` — it opens at build time, dispatched by `_approve_ui_review`/`_reject_ui_review`); `NULL` on every other type) · `assigned_to`
 (added by revision `0015`, nullable free text — no FK, matches `resolved_by`;
 [phase-b/14](../../specs/phase-b/14-per-person-approval-queue/spec-plan.md) unit S2 / ADR 0035 —
 the specific person a gate is assigned to, resolved from `dossiers.claims_json` at gate-creation
 time and backfilled by `POST /api/dossiers/{id}/assignments` (phase-b/15 unit S3 — admin assignment
 replaced the self-service claim route); set **only** on the dossier gate types
-`feature_scope`/`feature_spec`/`test_coverage`/`ux_intent` (and `level_1_decision`), `NULL` on every other type) · `tenant_id`
+`feature_scope`/`feature_spec`/`test_coverage`/`ux_intent`/`security_review` (and `level_1_decision`), `NULL` on every other type) · `tenant_id`
 (added by revision `0003`, `NOT NULL`,
 backfilled from the parent run — set at insert time by `create_approval`/`create_patch_approval`,
 which look up the run's `tenant_id` themselves rather than taking it as a caller-supplied argument
@@ -293,6 +293,46 @@ ratification through D3's **unmodified** `recompute_section_staleness` — no D4
 `_require_cloud_change_approver` (assigned user or any org admin — **not** the dossier-bound
 `_require_assigned_or_substitute`); approve records sanction and runs nothing (no on-approve hook,
 ADR 0057).
+
+**`type='planning_question'`** (unit D16, spec [phase-d/25](../../specs/phase-d/25-the-clarifying-question-is-a-routed-gate/spec-plan.md), [ADR 0108](../../../decisions/0108-a-clarifying-question-is-a-routed-approval-and-the-answer-re-invokes-planning.md))
+— the clarifying-question gate. **No new `approvals` column, no migration** (the `type` set is an app
+constant — same pattern as `section_ratification` / `cloud_change` / `pr_review` / `seam_change` /
+`drift_check`). `run_id` → the dossier-bound `agent-cli plan` run that asked; **one row per distinct
+target persona** among the questions (`FeaturePlanningAgent` tags each; vocabulary
+`{product_manager, domain_expert}`, an untagged question keeps `persona=NULL`). `persona` records the
+*question's* target; `assigned_to` is resolved down VD4's chain — the ratified persona's
+`dossiers.claims_json` claim → a `level_1_decision`-eligible signer's claim → `NULL` (org-admin
+substitute). `patch_data` carries `{round, questions: [{question, persona}], planning_replay_action,
+planning_replay_argv, answers?: [...]}` — `answers` (one per question, same order) is written on
+resolve. Resolved through `POST /api/approvals/{id}/approve` (body `{answers}` — **422 without it**)
+or `POST /api/approvals/{id}/decision`: `approve`/`approve_with_conditions` record the answers,
+`reject` records `[reason]` as the answer of record and re-runs planning, `kill` abandons the run,
+**`recycle` → 422** (VD11). When the run's **last** pending `planning_question` resolves,
+`_maybe_resume_planning` writes the merged Q&A to `feature-plans/clarifying-answers/<run_id>.md` and
+re-enqueues `plan … --clarifying-answers <file>` via `agent_core.orchestrator.enqueue_job`. Rounds
+are surfaced (`patch_data.round`, one past the highest already opened for the dossier), never capped
+(VD8). Store helpers `create_planning_question_approval` / `find_planning_question_approvals`, paired
+across both backends.
+
+**`type='ui_review'`** (unit D17, spec [phase-d/26](../../specs/phase-d/26-ui-review-and-security-compliance-gates/spec-plan.md) `tasks/02`+`tasks/03`, [ADR 0109](../../../decisions/0109-the-ux-diff-review-and-the-security-compliance-gate-are-two-more-conditional-persona-gates.md) §3/§4)
+— the UX Designer's sign-off on the diff a Feature Build **produced** (distinct from `ux_intent`,
+which is a packet ratifying the *input* intent — VD4). **No new `approvals` column, no migration, no
+packet type** — same app-constant `type` pattern. `run_id` → the **build** run (not the dossier's
+`primary_run_id`, so `_ui_review_dossier` reads `patch_data.dossier_id` to locate the dossier).
+`persona` is always `ux_designer`; `assigned_to` = the dossier's `ux_designer` claim, or `NULL`
+(org-admin tier-1b substitute). `patch_data` carries `{dossier_id, pr_url, matched_paths}` — the
+UI-touching paths the frozen `agent_core.ui_touching` rule matched, so the reviewer sees why they
+were asked. Opened by `cmd_build` (`db.create_ui_review_approval`, both backends) after the draft PR,
+**only when** `ux_designer` is ratified **and** `diff_is_ui_touching(changed_paths_in_patch(result.patch))`;
+`cmd_build` then returns non-zero and creates **no** `feature_build_pr`. Resolved through
+`/approve` or `/decision`: `approve`/`approve_with_conditions` (`_approve_ui_review`, gated by
+`_require_ui_review_approver`) create the `feature_build_pr` merge gate on the same run + PR url;
+`reject`/`kill` (`_reject_ui_review`) create none, leave the PR draft, and post the reason to the PR
+as an ADR 0013 blocker via `_post_pr_rejection_blocker` (the one poster, shared with
+`reject_approval`'s generic path); **`recycle` → 422** (no independently re-invokable producer for
+the held diff — the `planning_question` precedent). **Not** in `DOSSIER_GATE_TYPES` and **not** in
+`RATIFIED_PERSONA_APPROVAL_GATE`, so `_maybe_open_closing_gate`'s pending-gate set is unchanged (VD5
+— no cross-gate blocking).
 
 **`org_personas`** (added by revision `0023`, unit R7 / ADR 0063) — one row per `(org_id, persona)`
 (composite PK): the org-scoped persona slot the SRE/Ops `cloud_change` approver lives in.

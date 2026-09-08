@@ -1,7 +1,7 @@
 import logging
 import re
 from pathlib import Path
-from typing import Optional
+from typing import List, Optional
 
 from agent_core.agents.base import BaseAgent, effective_prompt_hash
 from agent_core.context.context_bus import ContextBus, FeaturePlanResult
@@ -16,10 +16,9 @@ logger = logging.getLogger(__name__)
 # scope is settled upstream (ADR 0104's level-1 gate) and must ask about *how*, never
 # *whether*. What stays OUT of this block (ADR 0106 §4): the Format A / Format B output
 # mechanics that _parse_plan_output's regexes need.
-# DEFAULT_SYSTEM_PROMPT is byte-identical to its pre-ADR-0106 form — a pure re-composition
-# (the Format bullet was already the last, cleanly-separable bullet; the wrapping of the
-# five behavioural bullets is preserved here exactly so the composed string, and its
-# effective_prompt_hash, do not move).
+# unit D16 (ADR 0108 §1): adds the persona-tagging bullet below. DEFAULT_SYSTEM_PROMPT
+# was byte-identical to its pre-ADR-0106 form until this change — the first edit to
+# SHARED_RULES since ADR 0106 shipped it, so effective_prompt_hash now moves.
 SHARED_RULES = """- Progressive clarification, not a big upfront questionnaire: ask at most 2-3 targeted
   questions, only when missing information would produce a bad plan (unclear scope,
   missing acceptance criteria, or a conflict with product rules) — do not ask about
@@ -27,6 +26,9 @@ SHARED_RULES = """- Progressive clarification, not a big upfront questionnaire: 
 - Scope is settled before you are called: the request reaching you has been ratified by
   its stakeholders. Ask clarifying questions about *how* to build it, never about whether
   it should be built.
+- Tag each clarifying question with the persona who should answer it, in the format
+  `[persona] <question>`: `product_manager` for a question about product intent,
+  `domain_expert` for one about a business rule or edge case.
 - The "Product rules / constitution" section is the target repository's repo profile
   (`.sdlc-agent*/AGENTS.md`) — its authoritative execution contract (build/test commands,
   local conventions). Plan within it; where it conflicts with a convention you would
@@ -49,8 +51,8 @@ Rules:
 
   Format A — need more information:
   ## Clarifying Questions
-  - <question 1>
-  - <question 2>
+  - [persona] <question 1>
+  - [persona] <question 2>
 
   Format B — ready to plan:
   ## Spec Plan
@@ -82,6 +84,15 @@ Produce Format A or Format B per your system instructions.
 CLARIFY_RE = re.compile(r"##\s*Clarifying Questions\s*\n(.*)", re.DOTALL)
 SPEC_RE = re.compile(r"##\s*Spec Plan\s*\n(.*?)(?=\n##\s*Task File|\Z)", re.DOTALL)
 TASK_RE = re.compile(r"##\s*Task File\s*\n(.*)", re.DOTALL)
+_QUESTION_LINE_RE = re.compile(r"^-\s*(?:\[\s*([^\]]*?)\s*\]\s*)?(.+)$")
+
+# unit D16 (ADR 0108 §1, VD3): the closed vocabulary a clarifying question's persona tag
+# may name — row 2 (product intent) and row 3 (business rule / edge case) of
+# hitl-decision-model.md. Mirrors compute_required_personas's discipline
+# (product_understanding.py:441): an out-of-vocabulary or missing tag is never dropped —
+# the question is kept with its persona unset, routed by the assignment fallback chain
+# instead (Review Note 6).
+QUESTION_PERSONA_VOCABULARY = {"product_manager", "domain_expert"}
 
 
 def _parse_plan_output(text: str) -> FeaturePlanResult:
@@ -96,13 +107,28 @@ def _parse_plan_output(text: str) -> FeaturePlanResult:
         )
 
     clarify_match = CLARIFY_RE.search(text)
-    questions = []
+    questions: List[dict] = []
     if clarify_match:
-        questions = [
-            line.strip().lstrip("-").strip()
-            for line in clarify_match.group(1).strip().splitlines()
-            if line.strip().startswith("-")
-        ]
+        for line in clarify_match.group(1).strip().splitlines():
+            line = line.strip()
+            if not line.startswith("-"):
+                continue
+            body = line.lstrip("-").strip()
+            if not body:
+                continue
+            match = _QUESTION_LINE_RE.match(line)
+            raw_persona = match.group(1) if match else None
+            question_text = match.group(2).strip() if match else body
+            persona = (raw_persona or "").strip().lower() or None
+            if persona and persona not in QUESTION_PERSONA_VOCABULARY:
+                logger.warning(
+                    "feature_planning._parse_plan_output: out-of-vocabulary persona tag "
+                    "%r on a clarifying question — the question is kept, its persona left "
+                    "unset for the assignment fallback chain.",
+                    raw_persona,
+                )
+                persona = None
+            questions.append({"question": question_text, "persona": persona})
     return FeaturePlanResult(status="needs_clarification", questions=questions, raw_output=text)
 
 

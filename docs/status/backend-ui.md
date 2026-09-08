@@ -23,25 +23,27 @@
 
 ### Entry index — newest first
 
-15 entries, 554 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+17 entries, 636 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-06 | decision-verb UI and the advisory RICE score at `feature_scope` | 549–582 |
-| 2026-09-06 | `POST /api/packets/upload` and the bounded shape-review pass | 534–548 |
-| 2026-09-06 | "yellow" is a derived label on the dossier, and it blocks nothing | 516–533 |
-| 2026-08-31 | first Agents-page load no longer imports the Claude Agent SDK. | 507–515 |
-| 2026-08-29 | native skill runs now reach run history (phase-b/13, unit P2 complete). | 493–506 |
-| 2026-08-29 | `app.vyomgrid.com` cut over to Auth0 (phase-b/12 task 03, P1 complete). | 485–492 |
-| 2026-08-29 | `local` auth mode deleted (phase-b/12 task 01). | 471–484 |
-| 2026-08-26 | (later session) — hosted dashboard deployed to `app.vyomgrid.com`. | 289–470 |
-| 2026-08-26 | (later session) — `GET /healthz` added for deploy-platform health probes. | 283–288 |
-| 2026-08-26 | (later session) — brand mark swapped to a geometric V. | 276–282 |
-| 2026-08-26 | [`agent-cli serve` lock must cover connect, not only Alembic ()](#agent-cli-serve-lock-must-cover-connect-not-only-alembic-2026-08-26) | 230–275 |
-| 2026-08-26 | [`agent-cli serve` boot race fixed ()](#agent-cli-serve-boot-race-fixed-2026-08-26) | 213–229 |
-| 2026-08-24 | onboarding checklist built (phase-d/06 task 01, complete). | 147–212 |
-| 2026-08-23 | auth boundary built (phase-d/01 task 02). | 104–146 |
-| 2026-08-16 | React/Vite SPA frontend — ✅ built. | 89–103 |
+| 2026-09-08 | the `ui_review` gate: the UX Designer signs the diff a Feature Build produced | 628–666 |
+| 2026-09-08 | the `planning_question` card: a clarifying question is answered in the Inbox | 586–627 |
+| 2026-09-06 | decision-verb UI and the advisory RICE score at `feature_scope` | 551–585 |
+| 2026-09-06 | `POST /api/packets/upload` and the bounded shape-review pass | 536–550 |
+| 2026-09-06 | "yellow" is a derived label on the dossier, and it blocks nothing | 518–535 |
+| 2026-08-31 | first Agents-page load no longer imports the Claude Agent SDK. | 509–517 |
+| 2026-08-29 | native skill runs now reach run history (phase-b/13, unit P2 complete). | 495–508 |
+| 2026-08-29 | `app.vyomgrid.com` cut over to Auth0 (phase-b/12 task 03, P1 complete). | 487–494 |
+| 2026-08-29 | `local` auth mode deleted (phase-b/12 task 01). | 473–486 |
+| 2026-08-26 | (later session) — hosted dashboard deployed to `app.vyomgrid.com`. | 291–472 |
+| 2026-08-26 | (later session) — `GET /healthz` added for deploy-platform health probes. | 285–290 |
+| 2026-08-26 | (later session) — brand mark swapped to a geometric V. | 278–284 |
+| 2026-08-26 | [`agent-cli serve` lock must cover connect, not only Alembic ()](#agent-cli-serve-lock-must-cover-connect-not-only-alembic-2026-08-26) | 232–277 |
+| 2026-08-26 | [`agent-cli serve` boot race fixed ()](#agent-cli-serve-boot-race-fixed-2026-08-26) | 215–231 |
+| 2026-08-24 | onboarding checklist built (phase-d/06 task 01, complete). | 149–214 |
+| 2026-08-23 | auth boundary built (phase-d/01 task 02). | 106–148 |
+| 2026-08-16 | React/Vite SPA frontend — ✅ built. | 91–105 |
 
 <!-- END GENERATED: log-index -->
 
@@ -580,3 +582,85 @@ advisory RICE score; [map/04-data-contracts.md](../constitution/product/map/04-d
 gains the `feature_scores` table; [architecture/10-quality-requirements.md](../architecture/10-quality-requirements.md)
 gains the value-vs-risk distinction. Test count unchanged, `653 passed, 12 skipped`. Detail:
 [phase-d-implementation-log.md](phase-d-implementation-log.md).
+
+**2026-09-08 — the `planning_question` card: a clarifying question is answered in the Inbox** (unit
+D16, spec phase-d/25 `tasks/03`, session B — **unit D16 complete**; stream `agent-context`).
+Frontend + docs only, no backend behaviour change (that was session A, `tasks/01`+`02`), no new
+tests (K7):
+
+- **`Approvals.tsx`** gains a `planning_question` branch. The card renders the thread from
+  `patch_data`: each question with one `<textarea>` answer field (once resolved, the answer sits
+  beside its question), the target `persona`, the `assigned_to` user (or "unassigned — an org admin
+  can answer as tier-1b substitute"), and `round n` as plain text. **No round governor** — no
+  threshold on `round`, no colour change, no warning, no disabled control at any count (VD8,
+  [ADR 0039](../decisions/0039-blocking-edges-have-no-budget-staleness-is-surfaced-not-enforced.md)).
+  The reject path is spelled out on the card: a rejection's reason becomes the answer of record and
+  planning re-runs; `kill` abandons the run.
+- **`DecisionActions.tsx`** gains `hideRecycle` (the `planning_question` card shows the other five
+  verbs only — VD11), and `answers` / `approveBlocked` (the answers ride `approve` /
+  `approve_with_conditions` via `resolveDecision`; the approve control is disabled until every field
+  is filled, so the server-side 422 is a guarantee, not the primary UX — Review Note 4). `feature_spec`
+  and every other gate card is unchanged — still six verbs incl. Recycle.
+- **`api.ts`** `resolveDecision` carries an optional `answers: string[]`.
+
+The server-side guarantees were verified **independently of the disabled button**, driving the real
+HTTP routes with an overridden identity: `POST /api/approvals/{id}/approve` with no `answers` on a
+`planning_question` → **422** (gate stays pending); `POST /api/approvals/{id}/decision`
+`{decision:"recycle"}` on a `planning_question` → **422**; `{answers:[…]}` → `200`, recorded on
+`patch_data.answers`. `npm run build` (tsc + vite) exits 0.
+
+Docs reconciled: [hitl-decision-model.md](../product/hitl-decision-model.md) **rows 2 and 3 → ✅**,
+and the 2026-08-27 "no equivalent in the dossier flow" sentence corrected for rows 2/3 (still stands
+for row 6); [approval-model.md](../product/approval-model.md) `planning_question` row → built;
+[personas.md](../product/personas.md) Product Manager + Domain Expert gain the clarifying-question
+decision point; [map/01-feature-map.md](../constitution/product/map/01-feature-map.md) F5 + F9,
+[map/02-module-graph.md](../constitution/product/map/02-module-graph.md) the
+`_maybe_resume_planning` → `enqueue_job` edge, [map/03-runtime-flows.md](../constitution/product/map/03-runtime-flows.md)
+new flow R4c, [map/04-data-contracts.md](../constitution/product/map/04-data-contracts.md) the
+`type='planning_question'` payload block, [map/05-surface-map.md](../constitution/product/map/05-surface-map.md)
+the `answers` body + the SPA card; [architecture/blocks/feature-planning.md](../architecture/blocks/feature-planning.md).
+Pytest: `652 passed, 1 failed, 12 skipped` where the one failure
+(`test_cloud_grants.py::test_validate_marks_a_failing_read_invalid_and_names_the_scope`) passes in
+isolation and is a pre-existing parallelism flake unrelated to this frontend/docs-only change —
+effective baseline `653 passed`, unchanged from session A. Detail:
+[phase-d-implementation-log.md](phase-d-implementation-log.md).
+
+**2026-09-08 — the `ui_review` gate: the UX Designer signs the diff a Feature Build produced** (unit
+D17, spec phase-d/26 `tasks/02`+`tasks/03`, session B — **unit D17 complete**; stream
+`agent-context`). Backend + one SPA card, no migration, no packet type, no new tests (K7):
+
+- **New `agent_core/ui_touching.py`** — the frozen, deterministic "is this diff UI-touching?" rule:
+  `UI_SUFFIXES` + `UI_DIR_SEGMENTS` constants, `changed_paths_in_patch(patch)`,
+  `path_is_ui_touching` / `diff_is_ui_touching` (pure — no I/O, no model, no scoring). Over-inclusive
+  by design ([ADR 0109](../decisions/0109-the-ux-diff-review-and-the-security-compliance-gate-are-two-more-conditional-persona-gates.md) §5, VD6).
+- **`cmd_build`** (`agent_core/cli/plan_build.py`) — after the draft PR, immediately after D13's
+  `test_plan` admission, a **second** conditional pre-merge-gate step: when `ux_designer` is ratified
+  **and** any changed path matches the frozen rule, it opens a `ui_review` approval
+  (`db.create_ui_review_approval`, persona `ux_designer`, assigned from `claims_json`, `patch_data`
+  = `{dossier_id, pr_url, matched_paths}`), notifies, and returns non-zero **without** creating
+  `feature_build_pr` — the refusal names the draft PR, the persona and its assignment. Headless
+  (`--dossier-id` absent) is byte-for-byte unchanged: `feature_build_pr` created, exit 0.
+- **`_helpers.py`** — `UI_REVIEW_GATE` constant; `_approve_ui_review` (creates `feature_build_pr` on
+  approval — the only thing that opens it), `_reject_ui_review` (creates none, PR stays draft, posts
+  the ADR 0013 blocker via the new `_post_pr_rejection_blocker`, extracted from `reject_approval`'s
+  generic path — one poster, reused), `_require_ui_review_approver` (the dossier's `ux_designer`
+  slot or an org-admin substitute). `recycle` on a `ui_review` → **422**. Not added to
+  `DOSSIER_GATE_TYPES` / `RATIFIED_PERSONA_APPROVAL_GATE` — it opens at build time, not level-1.
+- **`db_sqlite.py` / `db_postgres.py`** — `create_ui_review_approval`, signatures mirrored
+  (ADR 0007); **no migration** (`ui_review` is a new `type` value on the existing `approvals` table).
+- **`notifications.py`** — a `ui_review` label.
+- **`Approvals.tsx`** — an `isUiReview` card: PR link, the matched UI paths from `patch_data`, the
+  `ux_designer` persona + assignee, and one sentence stating approve opens the merge gate / reject
+  leaves the PR draft. `hideRecycle` for this type. No `Nav.tsx` change, no new nav location.
+
+Verified by driving the real code (`cli.plan_build.cmd_build` with a stubbed Feature Build agent +
+synthetic ratified-set doc; the real FastAPI routes with an overridden identity): the frozen rule's
+truth table; the headless path unchanged (exit 0, one `feature_build_pr`, zero `ui_review`); all
+four condition combinations (ux+UI ⇒ `ui_review` no `feature_build_pr` exit≠0; the other three ⇒
+`feature_build_pr` exit 0); the two pre-merge steps compose (a dossier owing both `qa_test_owner`
+and `ux_designer` stops on `test_plan` first, then on `ui_review` after the re-run, and
+`feature_build_pr` is never created until both clear); approve ⇒ `feature_build_pr` on the same
+run/PR; reject ⇒ none + blocking comment; the verbs (`approve_with_conditions`, `hold`, `kill`,
+`recycle`→422). **The PR-comment path ran against the test stub (`_run_gh` monkeypatched), not a
+live GitHub API.** `npm run build` exits 0. Pytest `653 passed, 12 skipped` — unchanged from the
+session baseline. Full detail: [phase-d-implementation-log.md](phase-d-implementation-log.md).

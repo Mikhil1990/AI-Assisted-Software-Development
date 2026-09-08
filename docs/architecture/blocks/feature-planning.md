@@ -46,25 +46,30 @@ files, `product-rules.md`, and any prior clarifying answers.
      that aren't in the Product Understanding context.
 3. `_parse_plan_output()` splits the response into either questions or spec + task file.
 
-## HITL — the largest gap in the system
+## HITL
 
-This block already produces exactly the artifacts three unbuilt persona gates need, and none of
-them exist:
+This block produces exactly the artifacts three persona gates need:
 
 | What it produces | Who should decide | Row | Status |
 |---|---|---|---|
-| `questions` about product intent | Product Manager | [2](../../product/hitl-decision-model.md) | ⬜ |
-| `questions` about a business rule | Domain Expert | [3](../../product/hitl-decision-model.md) | ⬜ |
-| `spec_plan` + `task_file` | Product Manager | [4](../../product/hitl-decision-model.md) | ⬜ |
+| `questions` about product intent | Product Manager | [2](../../product/hitl-decision-model.md) | ✅ built — `planning_question` gate (unit D16, [ADR 0108](../../decisions/0108-a-clarifying-question-is-a-routed-approval-and-the-answer-re-invokes-planning.md), 2026-09-08) |
+| `questions` about a business rule | Domain Expert | [3](../../product/hitl-decision-model.md) | ✅ built — same gate, one row per target persona |
+| `spec_plan` + `task_file` | Product Manager | [4](../../product/hitl-decision-model.md) | ✅ built — `feature_spec_build` gate |
 
-`status == "needs_clarification"` is a pipeline pause with no inbox behind it. Nothing routes a
-question by topic, and **Feature Build consumes the task file with no approval in between** —
-`ContextBus.task_file_content` is passed straight through. Closing this is the single highest-value
-next build: the agent-side signal exists, only the approval type and screen are missing.
+On a **dossier-bound** run, `status == "needs_clarification"` no longer dead-ends: `FeaturePlanningAgent`
+tags each question with its target persona, and `cmd_plan` opens one `planning_question` approval per
+persona (routed through `dossiers.claims_json`, then a level-1 signer, then an org-admin substitute).
+The reviewer answers in the Inbox; when the run's last `planning_question` resolves, planning is
+**re-enqueued as a new job** with `--clarifying-answers` — the orchestrator never suspends a live
+process ([ADR 0108](../../decisions/0108-a-clarifying-question-is-a-routed-approval-and-the-answer-re-invokes-planning.md) §5).
+A headless / CI `agent-cli plan` with no `--dossier-id` is unchanged: questions to stdout, run ends
+`pending_clarification`, exit 0.
 
 ## Known gaps
 
-- No spec-approval gate before Feature Build (above).
-- Clarifying answers have no persistence path — there is no thread model, so a second round of
-  questions starts cold.
+- No spec-approval gate before Feature Build — **closed** (`feature_spec_build`, phase-2/04).
+- ~~Clarifying answers have no persistence path~~ — **closed** for dossier-bound runs (unit D16): the
+  Q&A rides `approvals.patch_data`, and each round's questions/answers are merged into one
+  `--clarifying-answers` file, so a second round no longer starts cold. Rounds are surfaced and
+  never capped ([ADR 0108](../../decisions/0108-a-clarifying-question-is-a-routed-approval-and-the-answer-re-invokes-planning.md) §6).
 - Input is plain language only; no Jira/Linear/ADO ticket ingestion.

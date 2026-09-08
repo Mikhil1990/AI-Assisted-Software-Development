@@ -5,76 +5,80 @@
 
 ### Entry index — newest first
 
-66 entries, 6372 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+70 entries, 7005 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-07 | [D14 session B: a native run carries the admission provenance that joins it to its work request (](#2026-09-07-d14-session-b-a-native-run-carries-the-admission-provenance-that-joins-it-to-its-work-request-tasks03-alone-unit-d14-complete) | 6282–6451 |
-| 2026-09-07 | [D14 session A: one authored source per agent's rules + `feature-planning` gains rules it never h](#2026-09-07-d14-session-a-one-authored-source-per-agents-rules-feature-planning-gains-rules-it-never-had-tasks01-tasks02) | 6128–6281 |
-| 2026-09-07 | [D15 session B2: the kind seeds the computation, level-1 widens (`tasks/03`) — **UNIT D15 COMPLET](#2026-09-07-d15-session-b2-the-kind-seeds-the-computation-level-1-widens-tasks03-unit-d15-complete) | 5912–6127 |
-| 2026-09-07 | [D15 session B1: one persona roster + the work request and its kind (`tasks/01` + `tasks/02`)](#2026-09-07-d15-session-b1-one-persona-roster-the-work-request-and-its-kind-tasks01-tasks02) | 5730–5911 |
-| 2026-09-06 | [phase-d/21 (unit D12), session B2 (`tasks/03` + `tasks/04`) — the advisory RICE score and the si](#2026-09-06-phase-d21-unit-d12-session-b2-tasks03-tasks04-the-advisory-rice-score-and-the-six-verb-spa-ui-unit-d12-complete) | 5632–5729 |
-| 2026-09-06 | [phase-d/21 (unit D12), session B1 **continued** — `tasks/02` alone (group split at the `01`/`02`](#2026-09-06-phase-d21-unit-d12-session-b1-continued-tasks02-alone-group-split-at-the-0102-boundary-tasks01s-entry-above-covers-01) | 5543–5631 |
-| 2026-09-06 | [phase-d/21 (unit D12), session B1 — `tasks/01` only (group stopped at the `01`/`02` boundary, as](#2026-09-06-phase-d21-unit-d12-session-b1-tasks01-only-group-stopped-at-the-0102-boundary-as-the-specs-start-here-explicitly-allows) | 5446–5542 |
-| 2026-09-06 | [phase-d/22 (unit D13), session B3 (`tasks/05` + `tasks/06`) — the `cloud_change` gate goes live,](#2026-09-06-phase-d22-unit-d13-session-b3-tasks05-tasks06-the-cloudchange-gate-goes-live-and-unit-d13-closes) | 5356–5445 |
-| 2026-09-06 | [phase-d/22 (unit D13), session B2 (`tasks/03` + `tasks/04`) — the QA merge gate goes live and le](#2026-09-06-phase-d22-unit-d13-session-b2-tasks03-tasks04-the-qa-merge-gate-goes-live-and-level-2-becomes-a-command) | 5268–5355 |
-| 2026-09-06 | [phase-d/22 (unit D13), session B1 (`tasks/01` + `tasks/02`) — the ratified-set spine + `agent-cl](#2026-09-06-phase-d22-unit-d13-session-b1-tasks01-tasks02-the-ratified-set-spine-agent-cli-plan-joins-the-boundary-and-the-ado-ingress-produces-a-packet) | 5185–5267 |
-| 2026-09-06 | [phase-d/20 (unit D11), session B2 (`tasks/03` alone) — the plugin path shares the admission boun](#2026-09-06-phase-d20-unit-d11-session-b2-tasks03-alone-the-plugin-path-shares-the-admission-boundary-unit-d11-complete) | 5095–5184 |
-| 2026-09-06 | [phase-d/20 (unit D11), session B1 (`tasks/01` + `tasks/02`) — the one shared fail-closed admissi](#2026-09-06-phase-d20-unit-d11-session-b1-tasks01-tasks02-the-one-shared-fail-closed-admission-check-agent-cli-build-stops-being-bypassable) | 4995–5094 |
-| 2026-09-06 | [phase-d/19 (unit D10), session B4 — `tasks/07` alone — customer upload + the bounded class-C sha](#2026-09-06-phase-d19-unit-d10-session-b4-tasks07-alone-customer-upload-the-bounded-class-c-shape-review-pass-unit-d10-complete) | 4872–4994 |
-| 2026-09-06 | [phase-d/19 (unit D10), session B3 **continued** — `tasks/06` only (group split at `05`/`06`; `ta](#2026-09-06-phase-d19-unit-d10-session-b3-continued-tasks06-only-group-split-at-0506-tasks05-entry-above-covers-05) | 4720–4871 |
-| 2026-09-06 | [phase-d/19 (unit D10), session B3 — `tasks/05` only (group split at the `05`/`06` boundary; `tas](#2026-09-06-phase-d19-unit-d10-session-b3-tasks05-only-group-split-at-the-0506-boundary-tasks06-not-started) | 4592–4719 |
-| 2026-09-06 | [phase-d/19 (unit D10), session B2 (`tasks/03` + `tasks/04`) — the provenance triple + declare-ab](#2026-09-06-phase-d19-unit-d10-session-b2-tasks03-tasks04-the-provenance-triple-declare-absent-route-the-derived-yellow-flag-stored-nowhere-gating-nothing) | 4532–4591 |
-| 2026-09-06 | [phase-d/19 (unit D10), session B1 (`tasks/01` + `tasks/02`) — the `packets` table with `dossier_](#2026-09-06-phase-d19-unit-d10-session-b1-tasks01-tasks02-the-packets-table-with-dossierhandoffs-folded-in-the-six-type-registry-and-the-hosted-routes) | 4465–4531 |
-| 2026-09-06 | [phase-d/18 (unit D9), session B3 (`tasks/05` + `tasks/06`) — precedence + the contradiction nudg](#2026-09-06-phase-d18-unit-d9-session-b3-tasks05-tasks06-precedence-the-contradiction-nudge-invocation-failure-classification-the-growth-note-and-the-guardrail-writer-retarget-unit-d9-complete) | 4407–4464 |
-| 2026-09-06 | [phase-d/18 (unit D9), session B2 (`tasks/03` + `tasks/04`) — the drafting-by-subtraction pass; f](#2026-09-06-phase-d18-unit-d9-session-b2-tasks03-tasks04-the-drafting-by-subtraction-pass-free-customer-editing-the-settings-panel) | 4351–4406 |
-| 2026-09-06 | [phase-d/18 (unit D9), session B1 (`tasks/01` + `tasks/02`) — rename/retarget the connection docu](#2026-09-06-phase-d18-unit-d9-session-b1-tasks01-tasks02-renameretarget-the-connection-document-mirror-the-customers-own-agentsmdclaudemd) | 4296–4350 |
-| 2026-09-06 | [phase-d/17 (unit D8), session B5 (`tasks/08` + `tasks/09`) — the `seam_change` approval + consum](#2026-09-06-phase-d17-unit-d8-session-b5-tasks08-tasks09-the-seamchange-approval-consumer-notification-the-callback-counter-close-time-drift-check-last-session-of-unit-d8) | 4234–4295 |
-| 2026-09-05 | [phase-d/17 (unit D8), session B4 (`tasks/07` alone) — the level-1 decision gate + the version-st](#2026-09-05-phase-d17-unit-d8-session-b4-tasks07-alone-the-level-1-decision-gate-the-version-stamped-per-repo-hand-off) | 4195–4233 |
-| 2026-09-05 | [phase-d/17 (unit D8), session B3 (`tasks/05` + `tasks/06`) — §05 derivable + persona vocabulary;](#2026-09-05-phase-d17-unit-d8-session-b3-tasks05-tasks06-05-derivable-persona-vocabulary-dossier-product-scope-toucheshand-offs) | 4136–4194 |
-| 2026-09-05 | [phase-d/17 (unit D8), session B2 (`tasks/03` + `tasks/04`) — the four roster tables + the ordere](#2026-09-05-phase-d17-unit-d8-session-b2-tasks03-tasks04-the-four-roster-tables-the-ordered-first-import) | 4078–4135 |
-| 2026-09-05 | [phase-d/17 (unit D8), session B1 (`tasks/01` + `tasks/02`) — product-scope lift + ontology v2](#2026-09-05-phase-d17-unit-d8-session-b1-tasks01-tasks02-product-scope-lift-ontology-v2) | 4019–4077 |
-| 2026-09-01 | [phase-d/13 (unit D6), tasks/03 — admin checklist + prerequisite surface, onboarding sequence, in](#2026-09-01-phase-d13-unit-d6-tasks03-admin-checklist-prerequisite-surface-onboarding-sequence-interview-wired-into-cmdonboardrepo-unit-d6-complete) | 3973–4018 |
-| 2026-09-01 | [phase-d/15 (unit D7), tasks/02 — RepoOnboarder discovery wiring + the read API — SPEC COMPLETE](#2026-09-01-phase-d15-unit-d7-tasks02-repoonboarder-discovery-wiring-the-read-api-spec-complete) | 3891–3972 |
-| 2026-09-01 | [phase-d/13 (unit D6), tasks/02 — the LLM interview, auto-detection, write-through, ratification](#2026-09-01-phase-d13-unit-d6-tasks02-the-llm-interview-auto-detection-write-through-ratification) | 3746–3890 |
-| 2026-09-01 | [phase-d/16 (unit D5) `tasks/02` — the vision-section authoring/viewing surface — **UNIT D5 COMPL](#2026-09-01-phase-d16-unit-d5-tasks02-the-vision-section-authoringviewing-surface-unit-d5-complete) | 3613–3745 |
-| 2026-09-01 | [phase-d/13 (unit D6), tasks/01 — the ontology artifact, `product_profile` store, deterministic c](#2026-09-01-phase-d13-unit-d6-tasks01-the-ontology-artifact-productprofile-store-deterministic-completeness) | 3510–3612 |
-| 2026-09-01 | [phase-d/14 (unit D4), tasks/01 — §07 baseline path, sre_ops approver gate, §11 evidence attach —](#2026-09-01-phase-d14-unit-d4-tasks01-07-baseline-path-sreops-approver-gate-11-evidence-attach-spec-complete) | 3397–3509 |
-| 2026-09-01 | [phase-d/16 (unit D5) `tasks/01` — server-side `produced_by` stamping for a cookie-authenticated](#2026-09-01-phase-d16-unit-d5-tasks01-server-side-producedby-stamping-for-a-cookie-authenticated-write) | 3300–3396 |
-| 2026-09-01 | [phase-d/15 (unit D7), Mode A + Mode B tasks/01 — the documentation mirror storage/transport half](#2026-09-01-phase-d15-unit-d7-mode-a-mode-b-tasks01-the-documentation-mirror-storagetransport-half) | 3199–3299 |
-| 2026-08-30 | [phase-d/12 (unit D3), tasks/01 (staleness propagation) — spec complete; the D1+D2→D3 chain is cl](#2026-08-30-phase-d12-unit-d3-tasks01-staleness-propagation-spec-complete-the-d1d2d3-chain-is-closed) | 3115–3198 |
-| 2026-08-30 | [phase-d/11 (unit D2), tasks/01 (correspondence edges) — spec complete](#2026-08-30-phase-d11-unit-d2-tasks01-correspondence-edges-spec-complete) | 3028–3114 |
-| 2026-08-30 | [phase-d/09 (unit P5), tasks/03 (dossier-bound session trigger + two-stage digest) — spec complet](#2026-08-30-phase-d09-unit-p5-tasks03-dossier-bound-session-trigger-two-stage-digest-spec-complete) | 2909–3027 |
-| 2026-08-29 | [phase-d/10 (unit D1), tasks/02 (11/10 derivation, section_ratification gate + guard, read API, S](#2026-08-29-phase-d10-unit-d1-tasks02-1110-derivation-sectionratification-gate-guard-read-api-spa-d1-complete) | 2808–2908 |
-| 2026-08-29 | [phase-d/10 (unit D1), tasks/01 step 6a (onboarding derives 01/03/12)](#2026-08-29-phase-d10-unit-d1-tasks01-step-6a-onboarding-derives-010312) | 2728–2807 |
-| 2026-08-29 | [phase-d/10 (unit D1), tasks/03 (the BaselineDeriver + the input-gate)](#2026-08-29-phase-d10-unit-d1-tasks03-the-baselinederiver-the-input-gate) | 2647–2727 |
-| 2026-08-29 | [phase-d/10 (unit D1), tasks/01 steps 1–5 (schema, hash helper, store, ingest, CLI)](#2026-08-29-phase-d10-unit-d1-tasks01-steps-1-5-schema-hash-helper-store-ingest-cli) | 2560–2646 |
-| 2026-08-26 | [phase-d/05's four live-browser criteria — verified with bootstrapped Playwright ()](#phase-d05s-four-live-browser-criteria-verified-with-bootstrapped-playwright-2026-08-26) | 2482–2559 |
-| 2026-08-26 | [`agent-cli serve` init_db race fixed — code-lane session, not a spec task ()](#agent-cli-serve-initdb-race-fixed-code-lane-session-not-a-spec-task-2026-08-26) | 2426–2481 |
-| 2026-08-24 | [phase-d/05, tasks/02 session 2b (row controls, persisted view state, command palette)](#2026-08-24-phase-d05-tasks02-session-2b-row-controls-persisted-view-state-command-palette) | 2330–2425 |
-| 2026-08-24 | [Phase D spec 05 — `tasks/02` Session 2a implemented ()](#phase-d-spec-05-tasks02-session-2a-implemented-2026-08-24) | 2222–2329 |
-| 2026-08-24 | [Phase D spec 05 — `tasks/02` written ()](#phase-d-spec-05-tasks02-written-2026-08-24) | 2191–2221 |
-| 2026-08-24 | [Phase D spec 05 decisions closed and task 01 implemented ()](#phase-d-spec-05-decisions-closed-and-task-01-implemented-2026-08-24) | 2101–2190 |
-| 2026-08-24 | [phase-d/09, task 02 (digest retrieval, session UI, review flow)](#2026-08-24-phase-d09-task-02-digest-retrieval-session-ui-review-flow) | 2008–2100 |
-| 2026-08-24 | [phase-d/09, task 01 (session entity, digest writer, bridge indexing)](#2026-08-24-phase-d09-task-01-session-entity-digest-writer-bridge-indexing) | 1942–2007 |
-| 2026-08-24 | [phase-d/08 Mode B, `tasks/02` (digest scheduler, rejection write-back, preferences UI)](#2026-08-24-phase-d08-mode-b-tasks02-digest-scheduler-rejection-write-back-preferences-ui) | 1855–1941 |
-| 2026-08-24 | [phase-d/08 Mode A (decisions D1–D6 closed) then Mode B tasks/01 (schema, recipients, email)](#2026-08-24-phase-d08-mode-a-decisions-d1-d6-closed-then-mode-b-tasks01-schema-recipients-email) | 1773–1854 |
-| 2026-08-24 | [phase-d/07, `tasks/03` written then implemented (steps 6, 7, 8) — spec closes](#2026-08-24-phase-d07-tasks03-written-then-implemented-steps-6-7-8-spec-closes) | 1696–1772 |
-| 2026-08-24 | [phase-d/07, `tasks/02` written then implemented (steps 4, 5, 9)](#2026-08-24-phase-d07-tasks02-written-then-implemented-steps-4-5-9) | 1626–1695 |
-| 2026-08-24 | [phase-d/07, Mode A (decisions closed) then task 01 (steps 1–3)](#2026-08-24-phase-d07-mode-a-decisions-closed-then-task-01-steps-1-3) | 1564–1625 |
-| 2026-08-24 | [tasks/02 Steps 7–10 (Dossier UI, webhook re-index, staleness, handoffs) — spec complete](#2026-08-24-tasks02-steps-7-10-dossier-ui-webhook-re-index-staleness-handoffs-spec-complete) | 1459–1563 |
-| 2026-08-24 | [tasks/02 Steps 1–6 (Feature Dossier backend: schema, sequencing job, persona gates)](#2026-08-24-tasks02-steps-1-6-feature-dossier-backend-schema-sequencing-job-persona-gates) | 1352–1458 |
-| 2026-08-24 | [Phase D spec 06 — task 01 Steps 2–6, task complete ()](#phase-d-spec-06-task-01-steps-2-6-task-complete-2026-08-24) | 1215–1351 |
-| 2026-08-23 | [Phase D spec 06 — task 01, Step 1 only ()](#phase-d-spec-06-task-01-step-1-only-2026-08-23) | 1143–1214 |
-| 2026-08-23 | [phase-d/04 task 02: entity model, four-location nav, org-scoped routes & shared states — Steps 1](#2026-08-23-phase-d04-task-02-entity-model-four-location-nav-org-scoped-routes-shared-states-steps-1-6-done-verified-spec-04-complete) | 1052–1142 |
-| 2026-08-23 | [phase-d/04 task 01: org-switch route & server-page retirement — Steps 1–5 done, verified](#2026-08-23-phase-d04-task-01-org-switch-route-server-page-retirement-steps-1-5-done-verified) | 989–1051 |
-| 2026-08-23 | [phase-d/04 Mode A: decisions closed, task files written](#2026-08-23-phase-d04-mode-a-decisions-closed-task-files-written) | 971–988 |
-| 2026-08-23 | [phase-d/03, task 01 (run initiator, per-agent stamps, approval resolver, actor filter) — spec co](#2026-08-23-phase-d03-task-01-run-initiator-per-agent-stamps-approval-resolver-actor-filter-spec-complete) | 812–970 |
-| 2026-08-23 | [phase-d/02, task 01 (registry, org_agent_settings, routes, enforcement, Agents screen) — spec co](#2026-08-23-phase-d02-task-01-registry-orgagentsettings-routes-enforcement-agents-screen-spec-complete) | 698–811 |
-| 2026-08-23 | [phase-d/01, task 03 (sign-in, org, repo & token screens) — spec complete](#2026-08-23-phase-d01-task-03-sign-in-org-repo-token-screens-spec-complete) | 536–697 |
-| 2026-08-23 | [phase-d/01, task 02 (auth mode, OIDC, tokens, scoped routes)](#2026-08-23-phase-d01-task-02-auth-mode-oidc-tokens-scoped-routes) | 332–535 |
-| 2026-08-23 | [phase-d/01, task 01, steps 4–6 (identity tables, backfill, org_id scoping)](#2026-08-23-phase-d01-task-01-steps-4-6-identity-tables-backfill-orgid-scoping) | 192–331 |
-| 2026-08-23 | [phase-d/01, task 01, steps 1–3 (Alembic adoption)](#2026-08-23-phase-d01-task-01-steps-1-3-alembic-adoption) | 87–191 |
+| 2026-09-08 | [D17 session B: the `ui_review` gate on the produced diff (`tasks/02` + `tasks/03`) — **UNIT D17](#2026-09-08-d17-session-b-the-uireview-gate-on-the-produced-diff-tasks02-tasks03-unit-d17-complete) | 6894–7088 |
+| 2026-09-08 | [D17 session A: `security_compliance` gets the `security_review` gate (`tasks/01` alone)](#2026-09-08-d17-session-a-securitycompliance-gets-the-securityreview-gate-tasks01-alone) | 6754–6893 |
+| 2026-09-08 | [D16 session B: the clarifying-question thread renders in the Inbox (`tasks/03` alone) — **UNIT D](#2026-09-08-d16-session-b-the-clarifying-question-thread-renders-in-the-inbox-tasks03-alone-unit-d16-complete) | 6615–6753 |
+| 2026-09-08 | [D16 session A: a clarifying question opens one routed gate per persona, and the answer re-invoke](#2026-09-08-d16-session-a-a-clarifying-question-opens-one-routed-gate-per-persona-and-the-answer-re-invokes-planning-tasks01-tasks02) | 6457–6614 |
+| 2026-09-07 | [D14 session B: a native run carries the admission provenance that joins it to its work request (](#2026-09-07-d14-session-b-a-native-run-carries-the-admission-provenance-that-joins-it-to-its-work-request-tasks03-alone-unit-d14-complete) | 6286–6456 |
+| 2026-09-07 | [D14 session A: one authored source per agent's rules + `feature-planning` gains rules it never h](#2026-09-07-d14-session-a-one-authored-source-per-agents-rules-feature-planning-gains-rules-it-never-had-tasks01-tasks02) | 6132–6285 |
+| 2026-09-07 | [D15 session B2: the kind seeds the computation, level-1 widens (`tasks/03`) — **UNIT D15 COMPLET](#2026-09-07-d15-session-b2-the-kind-seeds-the-computation-level-1-widens-tasks03-unit-d15-complete) | 5916–6131 |
+| 2026-09-07 | [D15 session B1: one persona roster + the work request and its kind (`tasks/01` + `tasks/02`)](#2026-09-07-d15-session-b1-one-persona-roster-the-work-request-and-its-kind-tasks01-tasks02) | 5734–5915 |
+| 2026-09-06 | [phase-d/21 (unit D12), session B2 (`tasks/03` + `tasks/04`) — the advisory RICE score and the si](#2026-09-06-phase-d21-unit-d12-session-b2-tasks03-tasks04-the-advisory-rice-score-and-the-six-verb-spa-ui-unit-d12-complete) | 5636–5733 |
+| 2026-09-06 | [phase-d/21 (unit D12), session B1 **continued** — `tasks/02` alone (group split at the `01`/`02`](#2026-09-06-phase-d21-unit-d12-session-b1-continued-tasks02-alone-group-split-at-the-0102-boundary-tasks01s-entry-above-covers-01) | 5547–5635 |
+| 2026-09-06 | [phase-d/21 (unit D12), session B1 — `tasks/01` only (group stopped at the `01`/`02` boundary, as](#2026-09-06-phase-d21-unit-d12-session-b1-tasks01-only-group-stopped-at-the-0102-boundary-as-the-specs-start-here-explicitly-allows) | 5450–5546 |
+| 2026-09-06 | [phase-d/22 (unit D13), session B3 (`tasks/05` + `tasks/06`) — the `cloud_change` gate goes live,](#2026-09-06-phase-d22-unit-d13-session-b3-tasks05-tasks06-the-cloudchange-gate-goes-live-and-unit-d13-closes) | 5360–5449 |
+| 2026-09-06 | [phase-d/22 (unit D13), session B2 (`tasks/03` + `tasks/04`) — the QA merge gate goes live and le](#2026-09-06-phase-d22-unit-d13-session-b2-tasks03-tasks04-the-qa-merge-gate-goes-live-and-level-2-becomes-a-command) | 5272–5359 |
+| 2026-09-06 | [phase-d/22 (unit D13), session B1 (`tasks/01` + `tasks/02`) — the ratified-set spine + `agent-cl](#2026-09-06-phase-d22-unit-d13-session-b1-tasks01-tasks02-the-ratified-set-spine-agent-cli-plan-joins-the-boundary-and-the-ado-ingress-produces-a-packet) | 5189–5271 |
+| 2026-09-06 | [phase-d/20 (unit D11), session B2 (`tasks/03` alone) — the plugin path shares the admission boun](#2026-09-06-phase-d20-unit-d11-session-b2-tasks03-alone-the-plugin-path-shares-the-admission-boundary-unit-d11-complete) | 5099–5188 |
+| 2026-09-06 | [phase-d/20 (unit D11), session B1 (`tasks/01` + `tasks/02`) — the one shared fail-closed admissi](#2026-09-06-phase-d20-unit-d11-session-b1-tasks01-tasks02-the-one-shared-fail-closed-admission-check-agent-cli-build-stops-being-bypassable) | 4999–5098 |
+| 2026-09-06 | [phase-d/19 (unit D10), session B4 — `tasks/07` alone — customer upload + the bounded class-C sha](#2026-09-06-phase-d19-unit-d10-session-b4-tasks07-alone-customer-upload-the-bounded-class-c-shape-review-pass-unit-d10-complete) | 4876–4998 |
+| 2026-09-06 | [phase-d/19 (unit D10), session B3 **continued** — `tasks/06` only (group split at `05`/`06`; `ta](#2026-09-06-phase-d19-unit-d10-session-b3-continued-tasks06-only-group-split-at-0506-tasks05-entry-above-covers-05) | 4724–4875 |
+| 2026-09-06 | [phase-d/19 (unit D10), session B3 — `tasks/05` only (group split at the `05`/`06` boundary; `tas](#2026-09-06-phase-d19-unit-d10-session-b3-tasks05-only-group-split-at-the-0506-boundary-tasks06-not-started) | 4596–4723 |
+| 2026-09-06 | [phase-d/19 (unit D10), session B2 (`tasks/03` + `tasks/04`) — the provenance triple + declare-ab](#2026-09-06-phase-d19-unit-d10-session-b2-tasks03-tasks04-the-provenance-triple-declare-absent-route-the-derived-yellow-flag-stored-nowhere-gating-nothing) | 4536–4595 |
+| 2026-09-06 | [phase-d/19 (unit D10), session B1 (`tasks/01` + `tasks/02`) — the `packets` table with `dossier_](#2026-09-06-phase-d19-unit-d10-session-b1-tasks01-tasks02-the-packets-table-with-dossierhandoffs-folded-in-the-six-type-registry-and-the-hosted-routes) | 4469–4535 |
+| 2026-09-06 | [phase-d/18 (unit D9), session B3 (`tasks/05` + `tasks/06`) — precedence + the contradiction nudg](#2026-09-06-phase-d18-unit-d9-session-b3-tasks05-tasks06-precedence-the-contradiction-nudge-invocation-failure-classification-the-growth-note-and-the-guardrail-writer-retarget-unit-d9-complete) | 4411–4468 |
+| 2026-09-06 | [phase-d/18 (unit D9), session B2 (`tasks/03` + `tasks/04`) — the drafting-by-subtraction pass; f](#2026-09-06-phase-d18-unit-d9-session-b2-tasks03-tasks04-the-drafting-by-subtraction-pass-free-customer-editing-the-settings-panel) | 4355–4410 |
+| 2026-09-06 | [phase-d/18 (unit D9), session B1 (`tasks/01` + `tasks/02`) — rename/retarget the connection docu](#2026-09-06-phase-d18-unit-d9-session-b1-tasks01-tasks02-renameretarget-the-connection-document-mirror-the-customers-own-agentsmdclaudemd) | 4300–4354 |
+| 2026-09-06 | [phase-d/17 (unit D8), session B5 (`tasks/08` + `tasks/09`) — the `seam_change` approval + consum](#2026-09-06-phase-d17-unit-d8-session-b5-tasks08-tasks09-the-seamchange-approval-consumer-notification-the-callback-counter-close-time-drift-check-last-session-of-unit-d8) | 4238–4299 |
+| 2026-09-05 | [phase-d/17 (unit D8), session B4 (`tasks/07` alone) — the level-1 decision gate + the version-st](#2026-09-05-phase-d17-unit-d8-session-b4-tasks07-alone-the-level-1-decision-gate-the-version-stamped-per-repo-hand-off) | 4199–4237 |
+| 2026-09-05 | [phase-d/17 (unit D8), session B3 (`tasks/05` + `tasks/06`) — §05 derivable + persona vocabulary;](#2026-09-05-phase-d17-unit-d8-session-b3-tasks05-tasks06-05-derivable-persona-vocabulary-dossier-product-scope-toucheshand-offs) | 4140–4198 |
+| 2026-09-05 | [phase-d/17 (unit D8), session B2 (`tasks/03` + `tasks/04`) — the four roster tables + the ordere](#2026-09-05-phase-d17-unit-d8-session-b2-tasks03-tasks04-the-four-roster-tables-the-ordered-first-import) | 4082–4139 |
+| 2026-09-05 | [phase-d/17 (unit D8), session B1 (`tasks/01` + `tasks/02`) — product-scope lift + ontology v2](#2026-09-05-phase-d17-unit-d8-session-b1-tasks01-tasks02-product-scope-lift-ontology-v2) | 4023–4081 |
+| 2026-09-01 | [phase-d/13 (unit D6), tasks/03 — admin checklist + prerequisite surface, onboarding sequence, in](#2026-09-01-phase-d13-unit-d6-tasks03-admin-checklist-prerequisite-surface-onboarding-sequence-interview-wired-into-cmdonboardrepo-unit-d6-complete) | 3977–4022 |
+| 2026-09-01 | [phase-d/15 (unit D7), tasks/02 — RepoOnboarder discovery wiring + the read API — SPEC COMPLETE](#2026-09-01-phase-d15-unit-d7-tasks02-repoonboarder-discovery-wiring-the-read-api-spec-complete) | 3895–3976 |
+| 2026-09-01 | [phase-d/13 (unit D6), tasks/02 — the LLM interview, auto-detection, write-through, ratification](#2026-09-01-phase-d13-unit-d6-tasks02-the-llm-interview-auto-detection-write-through-ratification) | 3750–3894 |
+| 2026-09-01 | [phase-d/16 (unit D5) `tasks/02` — the vision-section authoring/viewing surface — **UNIT D5 COMPL](#2026-09-01-phase-d16-unit-d5-tasks02-the-vision-section-authoringviewing-surface-unit-d5-complete) | 3617–3749 |
+| 2026-09-01 | [phase-d/13 (unit D6), tasks/01 — the ontology artifact, `product_profile` store, deterministic c](#2026-09-01-phase-d13-unit-d6-tasks01-the-ontology-artifact-productprofile-store-deterministic-completeness) | 3514–3616 |
+| 2026-09-01 | [phase-d/14 (unit D4), tasks/01 — §07 baseline path, sre_ops approver gate, §11 evidence attach —](#2026-09-01-phase-d14-unit-d4-tasks01-07-baseline-path-sreops-approver-gate-11-evidence-attach-spec-complete) | 3401–3513 |
+| 2026-09-01 | [phase-d/16 (unit D5) `tasks/01` — server-side `produced_by` stamping for a cookie-authenticated](#2026-09-01-phase-d16-unit-d5-tasks01-server-side-producedby-stamping-for-a-cookie-authenticated-write) | 3304–3400 |
+| 2026-09-01 | [phase-d/15 (unit D7), Mode A + Mode B tasks/01 — the documentation mirror storage/transport half](#2026-09-01-phase-d15-unit-d7-mode-a-mode-b-tasks01-the-documentation-mirror-storagetransport-half) | 3203–3303 |
+| 2026-08-30 | [phase-d/12 (unit D3), tasks/01 (staleness propagation) — spec complete; the D1+D2→D3 chain is cl](#2026-08-30-phase-d12-unit-d3-tasks01-staleness-propagation-spec-complete-the-d1d2d3-chain-is-closed) | 3119–3202 |
+| 2026-08-30 | [phase-d/11 (unit D2), tasks/01 (correspondence edges) — spec complete](#2026-08-30-phase-d11-unit-d2-tasks01-correspondence-edges-spec-complete) | 3032–3118 |
+| 2026-08-30 | [phase-d/09 (unit P5), tasks/03 (dossier-bound session trigger + two-stage digest) — spec complet](#2026-08-30-phase-d09-unit-p5-tasks03-dossier-bound-session-trigger-two-stage-digest-spec-complete) | 2913–3031 |
+| 2026-08-29 | [phase-d/10 (unit D1), tasks/02 (11/10 derivation, section_ratification gate + guard, read API, S](#2026-08-29-phase-d10-unit-d1-tasks02-1110-derivation-sectionratification-gate-guard-read-api-spa-d1-complete) | 2812–2912 |
+| 2026-08-29 | [phase-d/10 (unit D1), tasks/01 step 6a (onboarding derives 01/03/12)](#2026-08-29-phase-d10-unit-d1-tasks01-step-6a-onboarding-derives-010312) | 2732–2811 |
+| 2026-08-29 | [phase-d/10 (unit D1), tasks/03 (the BaselineDeriver + the input-gate)](#2026-08-29-phase-d10-unit-d1-tasks03-the-baselinederiver-the-input-gate) | 2651–2731 |
+| 2026-08-29 | [phase-d/10 (unit D1), tasks/01 steps 1–5 (schema, hash helper, store, ingest, CLI)](#2026-08-29-phase-d10-unit-d1-tasks01-steps-1-5-schema-hash-helper-store-ingest-cli) | 2564–2650 |
+| 2026-08-26 | [phase-d/05's four live-browser criteria — verified with bootstrapped Playwright ()](#phase-d05s-four-live-browser-criteria-verified-with-bootstrapped-playwright-2026-08-26) | 2486–2563 |
+| 2026-08-26 | [`agent-cli serve` init_db race fixed — code-lane session, not a spec task ()](#agent-cli-serve-initdb-race-fixed-code-lane-session-not-a-spec-task-2026-08-26) | 2430–2485 |
+| 2026-08-24 | [phase-d/05, tasks/02 session 2b (row controls, persisted view state, command palette)](#2026-08-24-phase-d05-tasks02-session-2b-row-controls-persisted-view-state-command-palette) | 2334–2429 |
+| 2026-08-24 | [Phase D spec 05 — `tasks/02` Session 2a implemented ()](#phase-d-spec-05-tasks02-session-2a-implemented-2026-08-24) | 2226–2333 |
+| 2026-08-24 | [Phase D spec 05 — `tasks/02` written ()](#phase-d-spec-05-tasks02-written-2026-08-24) | 2195–2225 |
+| 2026-08-24 | [Phase D spec 05 decisions closed and task 01 implemented ()](#phase-d-spec-05-decisions-closed-and-task-01-implemented-2026-08-24) | 2105–2194 |
+| 2026-08-24 | [phase-d/09, task 02 (digest retrieval, session UI, review flow)](#2026-08-24-phase-d09-task-02-digest-retrieval-session-ui-review-flow) | 2012–2104 |
+| 2026-08-24 | [phase-d/09, task 01 (session entity, digest writer, bridge indexing)](#2026-08-24-phase-d09-task-01-session-entity-digest-writer-bridge-indexing) | 1946–2011 |
+| 2026-08-24 | [phase-d/08 Mode B, `tasks/02` (digest scheduler, rejection write-back, preferences UI)](#2026-08-24-phase-d08-mode-b-tasks02-digest-scheduler-rejection-write-back-preferences-ui) | 1859–1945 |
+| 2026-08-24 | [phase-d/08 Mode A (decisions D1–D6 closed) then Mode B tasks/01 (schema, recipients, email)](#2026-08-24-phase-d08-mode-a-decisions-d1-d6-closed-then-mode-b-tasks01-schema-recipients-email) | 1777–1858 |
+| 2026-08-24 | [phase-d/07, `tasks/03` written then implemented (steps 6, 7, 8) — spec closes](#2026-08-24-phase-d07-tasks03-written-then-implemented-steps-6-7-8-spec-closes) | 1700–1776 |
+| 2026-08-24 | [phase-d/07, `tasks/02` written then implemented (steps 4, 5, 9)](#2026-08-24-phase-d07-tasks02-written-then-implemented-steps-4-5-9) | 1630–1699 |
+| 2026-08-24 | [phase-d/07, Mode A (decisions closed) then task 01 (steps 1–3)](#2026-08-24-phase-d07-mode-a-decisions-closed-then-task-01-steps-1-3) | 1568–1629 |
+| 2026-08-24 | [tasks/02 Steps 7–10 (Dossier UI, webhook re-index, staleness, handoffs) — spec complete](#2026-08-24-tasks02-steps-7-10-dossier-ui-webhook-re-index-staleness-handoffs-spec-complete) | 1463–1567 |
+| 2026-08-24 | [tasks/02 Steps 1–6 (Feature Dossier backend: schema, sequencing job, persona gates)](#2026-08-24-tasks02-steps-1-6-feature-dossier-backend-schema-sequencing-job-persona-gates) | 1356–1462 |
+| 2026-08-24 | [Phase D spec 06 — task 01 Steps 2–6, task complete ()](#phase-d-spec-06-task-01-steps-2-6-task-complete-2026-08-24) | 1219–1355 |
+| 2026-08-23 | [Phase D spec 06 — task 01, Step 1 only ()](#phase-d-spec-06-task-01-step-1-only-2026-08-23) | 1147–1218 |
+| 2026-08-23 | [phase-d/04 task 02: entity model, four-location nav, org-scoped routes & shared states — Steps 1](#2026-08-23-phase-d04-task-02-entity-model-four-location-nav-org-scoped-routes-shared-states-steps-1-6-done-verified-spec-04-complete) | 1056–1146 |
+| 2026-08-23 | [phase-d/04 task 01: org-switch route & server-page retirement — Steps 1–5 done, verified](#2026-08-23-phase-d04-task-01-org-switch-route-server-page-retirement-steps-1-5-done-verified) | 993–1055 |
+| 2026-08-23 | [phase-d/04 Mode A: decisions closed, task files written](#2026-08-23-phase-d04-mode-a-decisions-closed-task-files-written) | 975–992 |
+| 2026-08-23 | [phase-d/03, task 01 (run initiator, per-agent stamps, approval resolver, actor filter) — spec co](#2026-08-23-phase-d03-task-01-run-initiator-per-agent-stamps-approval-resolver-actor-filter-spec-complete) | 816–974 |
+| 2026-08-23 | [phase-d/02, task 01 (registry, org_agent_settings, routes, enforcement, Agents screen) — spec co](#2026-08-23-phase-d02-task-01-registry-orgagentsettings-routes-enforcement-agents-screen-spec-complete) | 702–815 |
+| 2026-08-23 | [phase-d/01, task 03 (sign-in, org, repo & token screens) — spec complete](#2026-08-23-phase-d01-task-03-sign-in-org-repo-token-screens-spec-complete) | 540–701 |
+| 2026-08-23 | [phase-d/01, task 02 (auth mode, OIDC, tokens, scoped routes)](#2026-08-23-phase-d01-task-02-auth-mode-oidc-tokens-scoped-routes) | 336–539 |
+| 2026-08-23 | [phase-d/01, task 01, steps 4–6 (identity tables, backfill, org_id scoping)](#2026-08-23-phase-d01-task-01-steps-4-6-identity-tables-backfill-orgid-scoping) | 196–335 |
+| 2026-08-23 | [phase-d/01, task 01, steps 1–3 (Alembic adoption)](#2026-08-23-phase-d01-task-01-steps-1-3-alembic-adoption) | 91–195 |
 
 <!-- END GENERATED: log-index -->
 
@@ -6449,3 +6453,636 @@ Stop-hook `--check`/`--write` mode mismatch) is unchanged by this session and st
 This was the last task of unit D14. The spec-plan's **Status** line is flipped to `built` (below),
 which the Stop hook will fold into `specs/README.md` / `unit-catalog.md` / `not-built.md` /
 `CLAUDE.md` §8 — none of those four were hand-edited.
+
+## 2026-09-08 — D16 session A: a clarifying question opens one routed gate per persona, and the answer re-invokes planning (`tasks/01` + `tasks/02`)
+
+**Spec:** [phase-d/25](../constitution/specs/phase-d/25-the-clarifying-question-is-a-routed-gate/spec-plan.md)
+— unit **D16**, stream **`agent-context`**, governed by
+[ADR 0108](../decisions/0108-a-clarifying-question-is-a-routed-approval-and-the-answer-re-invokes-planning.md);
+VD1–VD11 all closed 2026-09-08. Session A = `tasks/01` (the persona tag + the gate) **+** `tasks/02`
+(the answer + the resume). Session B (`tasks/03` — the SPA thread, round counter UI, and **the doc
+reconcile** including `approval-model.md`'s `planning_question` row and
+`hitl-decision-model.md` rows 2/3) is **not started**. **No migration anywhere in this spec** —
+everything rides `approvals.patch_data`; confirmed no `alembic revision` was run. Code lane, local VS
+Code extension, on `main`, nothing committed (K8).
+
+**Test baseline:** `uv sync --extra dev --extra monitoring && uv run pytest` → **653 passed, 12
+skipped** before the first edit (matches the spec's §Start here, D14's closing count). **After both
+task files:** `653 passed, 12 skipped, 1 warning in 463.88s` — unchanged. No tests added (K7); every
+criterion below was verified with a throwaway script in the scratchpad directory (not committed, not
+part of the suite) driving the real functions/CLI against a stub LLM client and a temp SQLite DB.
+
+### `tasks/01` — all 12 Evaluation Criteria verified before `tasks/02` started
+
+**Checkpoint A (a question knows who it is for):**
+1. `FeaturePlanResult.questions` is now `List[Dict[str, Optional[str]]]`
+   (`agent_core/context/context_bus.py`). Drove `_parse_plan_output` against a captured response
+   with one `[product_manager]`- and one `[domain_expert]`-tagged question → returned
+   `[{"question": "...", "persona": "product_manager"}, {"question": "...", "persona": "domain_expert"}]`.
+2. Prompt's Format A now reads `- [persona] <question 1>` and `SHARED_RULES` gained one bullet naming
+   both personas once each; `QUESTION_PERSONA_VOCABULARY = {"product_manager", "domain_expert"}` names
+   them a second time for parsing. `grep -c "product_manager"` and `grep -c "domain_expert"` on
+   `feature_planning.py` → **2** each (the ≤2 budget the criterion allows: the prompt definition +
+   the code vocabulary set).
+3. Fed `_parse_plan_output` a `[platform_admin]`-tagged question → question **kept** with
+   `persona: None`, warning logged naming `'platform_admin'` (mirrors
+   `compute_required_personas`'s discipline, Review Note 6).
+
+**Checkpoint B (the questions become routed approvals):**
+4. Headless (`--dossier-id` omitted) against a stub client returning clarifying questions: stdout
+   printed the `=== CLARIFYING QUESTIONS ===` block, exit **0**, run status
+   `pending_clarification`, `SELECT count(*) FROM approvals WHERE type='planning_question'` → **0**
+   — byte-for-byte unchanged (Review Note 2, verified first as instructed).
+5. Same stub with `--dossier-id` set: exactly **two** `planning_question` rows, personas
+   `product_manager` / `domain_expert`, each `patch_data.questions` holding only that persona's
+   question.
+6. All three links of the assignment chain (Review Note 3), driven against the same dossier with its
+   `claims_json` mutated between runs: (a) `product_manager` ratified + claimed by `pm@x.com` →
+   `assigned_to=pm@x.com`; (b) ratified but unclaimed, `architect` claimed by `arch@x.com` →
+   `assigned_to=arch@x.com`; (c) `product_manager` not in the ratified set and no
+   `LEVEL_1_ELIGIBLE_PERSONAS` claimed → `assigned_to=NULL`, `persona` still `product_manager`.
+7. `patch_data.planning_replay_argv` from criterion 5 reproduces the original `plan` invocation
+   (`--repo-path`, `--request`, `--output-dir`, `--packet-id`, `--dossier-id`), no
+   `--clarifying-answers` — it is `cmd_plan`'s existing `plan_recycle_argv`/`recycle_producer_argv`
+   (the same value D12 already stashes for `feature_spec`'s recycle), not a second stash.
+8. Round on criterion 5's gates: **1**. Drove a second `needs_clarification` on the same dossier →
+   **2**.
+9. A successful (non-`needs_clarification`) plan run on the same dossier → **zero** new
+   `planning_question` rows (VD7 — no third mandatory stop).
+10. `git diff --stat -- agent_core/orchestrator.py` → **empty** (Review Note 1).
+11. `uv run python scripts/render_agent_rules.py --check` → exit **0** (the `--write` run that
+    produced the new `feature-planning/SKILL.md` block is in the same diff).
+12. `uv run pytest` → 653 passed, 12 skipped (unchanged from baseline).
+
+### `tasks/02` — all 12 Evaluation Criteria
+
+1. `POST`-equivalent (`_helpers.approve_approval`) with `answers=["..."]` on one `planning_question` →
+   `patch_data` carries the question **and** the matching answer, `resolved_by`/`status=approved` set.
+2. `approve_approval(..., answers=None)` → `HTTPException(422, ...)` naming the gate type; approval
+   confirmed **still pending** afterward. (Raised as `HTTPException` directly, not `ValueError` — the
+   `/approve` route's generic `ValueError→409` and `/decision`'s `ValueError→400` both miss VD5's
+   required 422, matching the precedent `_validate_execution_mode`/`_validate_binding_reference`
+   already set for a deliberate 422.)
+3. `resolve_approval_decision(..., "recycle", ...)` on a `planning_question` → `HTTPException(422,
+   ...)` naming VD11, gate still pending. Regression check: the same call against a `feature_spec`
+   packet's `feature_spec_build` gate still recycles successfully (`status="rejected"`,
+   D12 unaffected) — the refusal is scoped to the approval **type**, checked before
+   `_resolve_recycle_packet_id` (which a question has no packet for).
+4. `approve_with_conditions` (resolves, conditions recorded), `reject` with a reason (resolves,
+   reason recorded as the answer of record on `patch_data.answers`, a `plan` job **is** enqueued
+   since it was the only/last gate), `hold` (row stays `pending`), `kill` (resolves `rejected`, **no**
+   job enqueued — captured the `enqueue_job` call site, empty).
+5. Two-persona run resolved in **both orders** (PM-then-DE and DE-then-PM): the first resolve in each
+   order enqueues nothing; the second (last) enqueues exactly one `plan` job carrying
+   `--clarifying-answers <path>`.
+6. Both orders' answers files contain **both** personas' questions and answers (pasted in the
+   scratch-script output) — not just the last-resolved persona's.
+7. The enqueued argv equals `tasks/01` criterion 7's stashed argv plus `--clarifying-answers`.
+   Deleted `planning_replay_argv` from one approval mid-round, resolved both → `ValueError` naming
+   that exact approval id, not a guess (mirrors `_regenerate_recycled_packet`'s refusal).
+8. Drove a re-invoked run to `needs_clarification` again on the same dossier → new gates carry round
+   **2**; `grep -rn` the diff for any cap/max-round/timeout constant → none.
+9. `reject` on one persona's gate re-enqueues a `plan` job once the other resolves; the run's own
+   `runs.status` after both resolve is `rejected` (matching every other reject/recycle path's
+   `record_run_complete` — the run row itself is closed even though a **new** job/run continues the
+   work, same as D12's recycle).
+10. `git diff --stat -- agent_core/orchestrator.py` → empty (`_maybe_resume_planning` only calls the
+    existing `agent_core.orchestrator.enqueue_job`, never touches the module).
+11. Re-ran `tasks/01` criterion 4 unchanged → exit 0, zero `planning_question` rows — `--dossier-id`
+    is not effectively required.
+12. `uv run pytest` → 653 passed, 12 skipped (unchanged from `tasks/01`'s closing count).
+
+### Design notes worth carrying forward
+
+- `reject_approval` gained an optional `decision: str = "reject"` parameter so it can tell `kill` from
+  `reject` when both arrive through `resolve_approval_decision`'s shared reject/kill/recycle dispatch
+  (previously no caller needed the distinction; `planning_question` is the first gate type where
+  `reject` and `kill` diverge in effect — VD1/VD11). The plain `/api/approvals/{id}/reject` route
+  needed no change: its only meaning is the default `"reject"`.
+- `_maybe_resume_planning` (in `_helpers.py`, not `orchestrator.py`) is the one enforcement + one
+  re-enqueue site VD1/VD6 call for — mirrors `_maybe_open_closing_gate`'s "no persona gate still
+  pending" shape. It writes the merged Q&A to
+  `<repo_root>/feature-plans/clarifying-answers/<run_id>.md` (recovered from the stashed
+  `planning_replay_argv`'s own `--repo-path`, not a second stash) and calls the existing
+  `agent_core.orchestrator.enqueue_job` with the stashed argv plus `--clarifying-answers`.
+- New DB-layer functions, mirrored in both backends per ADR 0007 and exported from `db.py`:
+  `create_planning_question_approval` (shape of `create_pr_review_approval`) and
+  `find_planning_question_approvals` (shape of `find_seam_change_approvals`, used to compute the next
+  round).
+
+### Not verified this session
+
+- **The HTTP layer itself** (`POST /api/approvals/{id}/approve` and `/decision` with a live FastAPI
+  `TestClient`) was not exercised — every criterion above drove `approve_approval` /
+  `resolve_approval_decision` / `reject_approval` directly (and `cmd_plan` directly for `tasks/01`).
+  The two routes changed are two-line passthroughs (`answers=body.answers`) matching the existing
+  `ratified_personas`/`work_kind` wiring immediately above them; the risk is judged low but is
+  unverified as HTTP.
+- **No authorization/assignment enforcement was added** for resolving a `planning_question` gate
+  (any authenticated org member can currently approve/reject/hold/kill one, regardless of
+  `assigned_to`). VD4 only specifies how the assignee is *computed*, not how it is *enforced*; the
+  existing `_require_assigned_or_substitute` helper checks a dossier's claim for a **named persona**,
+  which does not match VD4's fallback semantics (the assignee can be a different persona's claim, or
+  NULL). Task 02's own Before-you-start reading list does not name a permission helper, and no
+  Evaluation Criterion tests authorization, so this was left unenforced this session — closer to
+  R11's unassigned `pr_review` rows than to a dossier gate. Flagging for a follow-up decision rather
+  than silently shipping it as done.
+- **Doc reconciliation** is deliberately deferred to session B per the spec's own two-session split
+  (`tasks/03`'s own listed deliverable is "the round counter and the doc reconcile"): the
+  `docs_sync` hook named sections in `map/01-feature-map.md`, `map/02-module-graph.md`,
+  `map/03-runtime-flows.md`, `map/04-data-contracts.md` (ContextBus §1, metadata §2, relational
+  schema §3), `map/05-surface-map.md` §2, and `docs/architecture/blocks/feature-planning.md` for the
+  files touched here — none edited this session; `docs/product/approval-model.md`'s
+  `planning_question` row and `hitl-decision-model.md` rows 2/3 stay ⬜ until session B.
+
+### Files touched
+
+`agent_core/context/context_bus.py`, `agent_core/agents/feature_planning.py`,
+`agent_core/agents/session_digest.py`, `tests/agent_core/test_session_digest.py` (existing test's
+fixture data updated to the new `questions` shape — not a new test, K7), `agent_core/cli/plan_build.py`,
+`agent_monitoring/db_sqlite.py`, `agent_monitoring/db_postgres.py`, `agent_monitoring/db.py`,
+`agent_monitoring/notifications.py`, `agent_monitoring/api/_helpers.py`, `agent_monitoring/api/_app.py`,
+`claude_plugin/skills/feature-planning/SKILL.md` (generated block only, via
+`render_agent_rules.py --write`).
+
+### Where session B starts
+
+`tasks/03` — the question/answer thread on the Approvals inbox and the Dossier page, the round
+counter in the SPA, and the full doc reconcile (including flipping this spec's **Status** line to
+`built` and closing `hitl-decision-model.md` rows 2/3). Do **not** re-open `tasks/01`/`tasks/02`'s
+closed decisions; VD1–VD11 all stand as verified above.
+
+## 2026-09-08 — D16 session B: the clarifying-question thread renders in the Inbox (`tasks/03` alone) — **UNIT D16 COMPLETE**
+
+**Spec:** [phase-d/25](../constitution/specs/phase-d/25-the-clarifying-question-is-a-routed-gate/spec-plan.md)
+— unit **D16**, stream **`agent-context`**, governed by
+[ADR 0108](../decisions/0108-a-clarifying-question-is-a-routed-approval-and-the-answer-re-invokes-planning.md).
+Session B = `tasks/03` alone (the spec's own two-session split; A = `01`+`02`, entry above). **This
+closes the spec and the unit.** Code lane, local VS Code extension, on `main`, nothing committed (K8),
+no branch (N18). **No migration anywhere in this spec** — confirmed no `alembic revision` this session.
+
+**Test baseline:** `uv sync --extra dev --extra monitoring && uv run pytest` before the first edit →
+**652 passed, 1 failed, 12 skipped** in 738s. The one failure,
+`tests/agent_monitoring/test_cloud_grants.py::test_validate_marks_a_failing_read_invalid_and_names_the_scope`,
+**passes in isolation** (`1 passed in 5.28s`) — a test-ordering/parallelism flake in a cloud-grant
+suite, unrelated to this session (which touches **zero Python**). Effective baseline = **653 passed**,
+identical to session A's closing count. **After this session:** unchanged — no Python touched, no
+tests added (K7), so the suite was not re-run in full; the delta is frontend (`.tsx`/`.ts`/`.css`)
+and docs only.
+
+### What was built — frontend
+
+- **`agent_monitoring/frontend/src/pages/Approvals.tsx`** — a `planning_question` branch in
+  `ApprovalCard`. Parses `patch_data` `{round, questions:[{question,persona}], answers?}`; renders
+  each question with one `<textarea>` (Step 1 — one field per question so the reader sees which
+  answer belongs to which); once `resolved_at` is set, the answer renders beside its question
+  (`<p class="report">`) instead of the field (Step 1, Criterion 6). Header shows `round n` as plain
+  text, the target `persona` (underscores→spaces), and `assigned_to` (or "unassigned — an org admin
+  can answer as tier-1b substitute"). A `.hint` paragraph states the reject path in plain words
+  (Step 5, Criterion — Review Note 9): reject's reason becomes the answer of record and planning
+  re-runs; `kill` abandons the run. **The round has no styling that varies with its value** (Step 3,
+  VD8) — `grep -n round src/pages/Approvals.tsx` shows only `round {pqRound}` display + the parse,
+  no `>`/`>=`/`<` comparison, no conditional `className`.
+- **`agent_monitoring/frontend/src/components/DecisionActions.tsx`** — three new optional props:
+  `hideRecycle` (omits the Recycle button **and** its `ConfirmDialog` — Step 4, VD11),
+  `answers` (threaded into the `resolveDecision` call for `approve`/`approve_with_conditions`), and
+  `approveBlocked` (disables `approve` **and** `approve_with_conditions` — Step 2, Review Note 4).
+  Every existing caller passes none of them and is byte-for-byte unaffected.
+- **`agent_monitoring/frontend/src/api.ts`** — `resolveDecision` opts gains `answers?: string[]`,
+  serialised into the `/decision` body.
+- **`agent_monitoring/frontend/src/index.css`** — `.planning-question` (a left-border list item) +
+  `.planning-question textarea.input { width:100% }`. Comment notes the deliberate absence of
+  round-count styling.
+- **`Nav.tsx` untouched** (Criterion 7, ADR 0018 — no fifth nav location):
+  `git diff --stat -- agent_monitoring/frontend/src/components/Nav.tsx` → **empty**.
+
+### Evaluation Criteria — all verified
+
+1. **Thread renders.** jsdom render (throwaway `_scratch_d16b.test.tsx`, run then deleted — not in
+   the suite, K7): card text = `round 1 · for product manager · assigned to pm@x.com … Q 1. Which
+   markets are in scope? Q 2. CSV or XLSX? …`; `getAllByPlaceholderText("Your answer (required)")`
+   → **2** fields for 2 questions.
+2. **Approve blocked until every answer filled — and the server rule holds independently.** Same
+   render: approve `disabled` = `true` (both empty), `true` (one filled), `false` (all filled).
+   **Independently**, driving the real HTTP route with an overridden identity (the gap session A
+   flagged): `POST /api/approvals/{id}/approve` with no body on a `planning_question` →
+   **`422`** `"'planning_question' requires an 'answers' payload …"`, gate `status` still `pending`
+   afterward.
+3. **Answers reach the backend in session A's shape.** SPA sends `{answers:["EU + UK","CSV"]}` to
+   `POST /api/approvals/{id}/approve`; `db.get_approval(...)["patch_data"]` → `answers` =
+   `["EU + UK","CSV"]`, questions preserved, `status=approved`.
+4. **`recycle` absent here, present elsewhere.** `planning_question` card verb set (render) =
+   `[Submit answers & re-run planning, Approve w/ conditions, Hold, Reject, Kill]` — **5, no Recycle**
+   (`queryByRole("button",{name:"Recycle"})` → null). `feature_spec_build` card =
+   `[Approve & build, Approve w/ conditions, Hold, Reject, Kill, Recycle]` — **6**.
+   Independently, `POST /api/approvals/{id}/decision {decision:"recycle"}` on a `planning_question`
+   → **`422`** `"'planning_question' approvals cannot be recycled …"`.
+5. **No round governor** (VD8). Render of a `round: 4` card: header shows `round 4`, no banner, no
+   colour class, no disabled control — identical chrome to `round 1`.
+   `grep -n "round" src/pages/Approvals.tsx` → only the parse and `round {pqRound}`; no threshold.
+6. **Resolved card shows answers beside questions.** Render with `status:"approved"`,
+   `answers:["EU + UK","CSV"]` → `Q 1. Which markets are in scope? EU + UK  Q 2. CSV or XLSX? CSV`,
+   no textareas.
+7. **No fifth nav location.** `git diff --stat -- …/Nav.tsx` → empty (pasted above).
+8. **Frontend builds.** `cd agent_monitoring/frontend && npm run build` (`tsc -b && vite build`) →
+   `✓ built in 15.99s`, exit **0**.
+9. **Every doc section the hook named is reconciled** — see "Docs reconciled" below; the hook named
+   `map/01` (F9, F10, Files), `map/04` §3, `map/05` (JSON API, Web UI, §6), and `backend-ui.md` for
+   the `.tsx`/`.ts` edits, plus `hitl-decision-model.md` / `phase-d-implementation-log.md` for
+   `DecisionActions.tsx`. `hitl-decision-model.md` rows 2 and 3 now read **✅ built**, and the
+   2026-08-27 update sentence carries a dated `> Corrected 2026-09-08` block that strikes
+   "have no equivalent in the dossier flow either" for rows 2/3 (it still stands for row 6).
+10. **Generated blocks untouched by hand.** `uv run python scripts/spec_status_rollup.py --write`
+    then `--check` → **exit 0** (`spec status consistent across 92 specs`);
+    `uv run python scripts/render_agent_rules.py --check` → **exit 0**
+    (`agent-rules consistent across 4 agent(s)`). The Status flip on the spec-plan is the only
+    authored change; README/not-built/unit-catalog/CLAUDE.md §8 + the backend-ui index regenerated.
+11. **Test suite.** No new tests (K7); no Python touched, so the effective baseline `653 passed`
+    stands (the pre-existing `test_cloud_grants` parallelism flake noted above).
+
+### Decisions made this session
+
+None. VD1–VD11 all stand as session A verified them. No ADR, no *Verified Decisions* change.
+
+### Files touched
+
+`agent_monitoring/frontend/src/pages/Approvals.tsx`,
+`agent_monitoring/frontend/src/components/DecisionActions.tsx`,
+`agent_monitoring/frontend/src/api.ts`, `agent_monitoring/frontend/src/index.css`.
+Docs reconciled: `docs/product/hitl-decision-model.md` (rows 2/3 → ✅, 2026-08-27 sentence corrected,
+D16/D17 update block), `docs/product/approval-model.md` (`planning_question` row → built, update
+para), `docs/product/personas.md` (PM + Domain Expert clarifying-question decision point),
+`docs/constitution/product/map/01-feature-map.md` (F5, F9),
+`docs/constitution/product/map/02-module-graph.md` (`_maybe_resume_planning` → `enqueue_job` edge),
+`docs/constitution/product/map/03-runtime-flows.md` (new flow R4c),
+`docs/constitution/product/map/04-data-contracts.md` (`type='planning_question'` payload block +
+the `approvals` type list), `docs/constitution/product/map/05-surface-map.md` (`answers` body on
+`/approve` + `/decision`, the SPA card), `docs/architecture/blocks/feature-planning.md` (HITL section
++ Known gaps), `docs/status/backend-ui.md` (dated entry),
+`docs/constitution/specs/phase-d/25-…/spec-plan.md` (**Status → `built`**). Regenerated:
+`specs/README.md`, `not-built.md`, `unit-catalog.md`, `CLAUDE.md` §8, the backend-ui index.
+
+### Not verified / carried forward
+
+- **The full pytest suite was not re-run after the edits** — this session touches zero Python
+  (`.tsx`/`.ts`/`.css` + docs only), so the pre-edit baseline `653 passed` (652 + the isolated-pass
+  `test_cloud_grants` flake) is the closing count by construction.
+- **Session A's two open items still stand, unchanged and out of this session's scope:** (a) no
+  authorization/assignment enforcement on resolving a `planning_question` gate — any authenticated
+  org member can currently approve/reject/hold/kill one regardless of `assigned_to` (VD4 specifies
+  how the assignee is *computed*, not *enforced*; flagged by session A for a follow-up decision);
+  (b) tier-3 auto coverage does not reach this gate ([ADR 0053](../decisions/0053-persona-auto-coverage-is-a-standing-admin-delegation-attributed-to-the-admin.md) §3 — a recorded deferral in ADR 0108's Consequences).
+- **The `Dossier.tsx` page was not given a `planning_question` row.** The gate carries `run_id`, not
+  a dossier section key, and renders on the Inbox (`Approvals.tsx`) like `feature_spec_build` /
+  `pr_review` — the surfaces `tasks/03` Step 1 actually names. `Dossier.tsx`'s per-section gate rows
+  are `section_ratification` / `feature_scope` / `feature_spec` / `test_coverage` only; a
+  clarifying-question thread there would need a design decision nobody has made.
+- **The frontend `vitest` suite has 4 pre-existing failures** in `src/pages/Approvals.test.tsx`
+  (`approve/reject` tests still mock the retired `approveApproval`/`rejectApproval` API functions
+  that D12 replaced with `resolveDecision`). Verified pre-existing by stashing this session's four
+  frontend files and re-running — same 4 failures on `HEAD`. Not this session's regression; fixing
+  them is a test change (K7 — not without a request).
+
+### Where the next session starts
+
+Nothing queued from this spec — unit D16 is complete. Unit D17
+([phase-d/26](../constitution/specs/phase-d/26-ui-review-and-security-compliance-gates/spec-plan.md),
+`decisions-closed`) is the sibling and is independently startable (Mode B, `tasks/01` first). If a
+session picks up the `planning_question` authorization gap flagged above, it is a `/tech-change` or a
+new micro-spec, not a re-open of phase-d/25.
+
+## 2026-09-08 — D17 session A: `security_compliance` gets the `security_review` gate (`tasks/01` alone)
+
+**Spec:** [phase-d/26](../constitution/specs/phase-d/26-ui-review-and-security-compliance-gates/spec-plan.md)
+— unit **D17**, stream **`agent-context`**, governed by
+[ADR 0109](../decisions/0109-the-ux-diff-review-and-the-security-compliance-gate-are-two-more-conditional-persona-gates.md).
+Session A = **`tasks/01` alone** (the spec's own two-session split; B = `02`+`03`, not started).
+Code lane, local VS Code extension, on `main`, nothing committed (K8), no branch (N18). **No
+migration** — `security_review` is a new `type` value on the existing `approvals` table; no
+`alembic revision` this session (spec-wide rule).
+
+**Test baseline:** `uv sync --extra dev --extra monitoring && uv run pytest` before the first edit
+was not separately captured (the working tree already carried the uncommitted D16 sessions'
+frontend + doc work — see the two 2026-09-08 D16 entries above; those touched **zero Python** so the
+Python baseline was unaffected). Ran the full suite **after** all edits: **653 passed, 12 skipped**
+in 549s — identical to the D14 close-out baseline the spec records, so this session added no
+regression and no tests (K7). The 4 pre-existing `src/pages/Approvals.test.tsx` `vitest` failures
+noted in the D16 session-B entry are still present and still pre-existing — re-verified by stashing
+this session's two frontend files (`Approvals.tsx`, `Dossier.tsx`) and re-running: same 4 failures.
+Not this session's regression.
+
+### What was built
+
+- **`agent_monitoring/api/_helpers.py`**
+  - `SECURITY_REVIEW_GATE = "security_review"` beside `UX_INTENT_GATE`, with a comment in the same
+    style (section-less; ratifies the feature's non-negotiable constraints; opened only when
+    `security_compliance` is ratified; no packet type; baseline-section 02/07/08 signing is a
+    named deferral).
+  - Added to `DOSSIER_GATE_TYPES` (so `approve_approval` / `reject_approval` dispatch it to
+    `_approve_dossier_gate` / `_reject_dossier_gate` for free) and to
+    `RATIFIED_PERSONA_APPROVAL_GATE` as `"security_compliance": SECURITY_REVIEW_GATE` — **its first
+    new entry since D10**. `_open_ratified_persona_gates`, `_withdraw_dropped_persona_gates` and
+    `_maybe_open_closing_gate`'s pending-gate check are all generic over that dict and were **not
+    otherwise touched** — no special-casing of the persona anywhere.
+  - `_approve_dossier_gate`'s section-less-gate comment updated to name `security_review` alongside
+    `ux_intent`.
+  - **Untouched (VD2):** `RATIFIED_PERSONA_SECTION_FLIP`, `CONDITIONAL_SECTION_PERSONA`,
+    `DOSSIER_GATE_SECTION`, `_maybe_open_closing_gate`'s section list `("01","03","11","12","10")`,
+    `COVERED_AUTO_PERSONAS`.
+- **`agent_monitoring/personas.py`** — the `security_compliance` entry's comment rewritten: it no
+  longer says "it opens nothing on its own" (now false). Its `owns` tuple now reads
+  `"Non-negotiable constraints — the section-less `security_review` gate"` +
+  `"consultation on baseline arc42 02/07/08 is deferred (ADR 0109 §2)"`.
+- **`agent_monitoring/frontend/src/pages/Dossier.tsx`** — `REQUIRED_PERSONA_GATE` gains
+  `security_compliance: "security_review (constraints sign-off)"`, so it appears in `Level1Panel`'s
+  ratify checklist (`REQUIRED_PERSONA_VOCAB` is derived from that map) and in the resolved-state
+  "ratified set → gate each opened" list — exactly `ux_intent`'s treatment. No new nav location
+  (ADR 0018).
+- **`agent_monitoring/frontend/src/pages/Approvals.tsx`** — an `isSecurityReview` branch: card title
+  `"Security / Compliance sign-off — non-negotiable constraints"`, `ShieldQuestion` icon, a `.hint`
+  description block, and approve-label `"Approve — constraints hold"`. Mirrors how
+  `seam_change` / `drift_check` / `planning_question` are handled.
+- **Docs reconciled:** `docs/product/personas.md` (roster row → ✅ built, 02/07/08 named as a
+  deferral **with its condition**, and the two 2026-09-08 update notes), `docs/product/approval-model.md`
+  (`security_review` row → built, now states what **approving** and **rejecting** cause per that
+  file's rule 5; the paragraph after the table), `docs/product/hitl-decision-model.md` (row 13 → ✅
+  built with a dated note; the "stops being vocabulary-only" bullet moved to past tense),
+  `docs/constitution/product/map/{01-feature-map.md,03-runtime-flows.md,04-data-contracts.md,05-surface-map.md}`
+  (the new gate added to every enumeration of the dossier persona-gate types; map/03 R11 step 1 now
+  explains the `422` for `security_compliance` as a named deferral, not a mechanical limit).
+
+### Evaluation Criteria — all 12 verified with real signals
+
+Verified with a throwaway script (`scratchpad/verify_d17_task01.py`, not added to the suite — K7)
+that builds the monitoring app on a temp DB and drives the real HTTP routes. Output pasted below is
+the actual `approvals` rows.
+
+1. **Opens when ratified, assigned from `claims_json`.** `claims_json={"security_compliance":"sec-person"}`,
+   approve `level_1_decision` with `ratified=["security_compliance"]` ⇒ one row:
+   `type='security_review' persona='security_compliance' status='pending' assigned_to='sec-person'`. ✅
+2. **Not opened when the persona is absent.** Same flow, `ratified=["business_stakeholder"]` ⇒ **zero**
+   `security_review` rows (only `feature_scope`/`business_stakeholder`). ✅
+3. **Empty ratified set stays a two-approval close** (Review Note 2, VD9). `ratified=[]` ⇒ the full
+   list is exactly `[level_1_decision (approved), feature_scope (pending, persona=architect)]` — **two
+   rows, no third, no `security_review`**. ✅
+4. **Close condition waits, then releases** (Review Note 1). With `security_compliance` ratified and
+   all five sections `not_required`: `_maybe_open_closing_gate` with `security_review` **pending**
+   opens **no** closing gate (approvals stay `[security_review]`); after approving `security_review`
+   the closing `feature_scope` (persona `architect`, pending) opens. Both states pasted. ✅
+5. **Superseding level-1 withdraws it.** Open `security_review`, then approve a superseding
+   `level_1_decision` with `ratified=["business_stakeholder"]` ⇒ the row is
+   `status='withdrawn' reason='persona removed from the ratified set by a superseding level-1 decision'`
+   — not deleted (ADR 0100 §6). ✅
+6. **Section set untouched** (VD2). `CONDITIONAL_SECTION_PERSONA` and `RATIFIED_PERSONA_SECTION_FLIP`
+   printed — byte-identical to before; a fresh dossier's `sections_json` is the same five keys
+   `01/03/12/11/10`. ✅
+7. **Only the assignee or an admin substitute resolves it.** Assigned `security_compliance` holder ⇒
+   `200`; unrelated member ⇒ `403` (`"Persona 'security_compliance' … is not assigned to you, and you
+   are not an org admin"`); org admin who is not the assignee ⇒ `200` (tier-1b substitute). ✅
+8. **Auto coverage refuses it** (VD10). `POST /api/dossiers/{id}/auto-delegations`
+   `{"persona":"security_compliance"}` ⇒ `422` `"Auto is not available for persona
+   'security_compliance' in this unit"`. `COVERED_AUTO_PERSONAS` unchanged =
+   `('business_stakeholder','product_manager','qa_test_owner')`. ✅
+9. **No packet type added** (Review Note 7). `sorted(PACKET_TYPES)` = the six
+   `['deployment_view','feature_intent','feature_spec','repo_handoff','test_plan','ux_intent']`;
+   `verify_packet_wiring()` returns all six resolving. `git diff --stat -- agent_monitoring/packet_types.py`
+   ⇒ **empty** (exit 0, no output). ✅
+10. **The SPA renders it.** `npm run build` (`tsc -b && vite build`) ⇒ **exit 0**. The gate renders
+    on the Dossier page via `REQUIRED_PERSONA_GATE` (Level1Panel ratify checklist + ratified-set
+    list) and on the Approvals inbox via the new `isSecurityReview` card branch. No browser
+    screenshot this session (no runnable browser in the extension env); render paths verified by the
+    passing type-check + build and by reading the two render sites. `npx vitest run` = 43 passed / 4
+    **pre-existing** failures (criterion-12 note).
+11. **The roster reads true** (Review Note 8). `personas.md`'s `security_compliance` row now says
+    "✅ built — the `security_review` gate" and names the 02/07/08 deferral **and its condition**;
+    `personas.py`'s comment now says what the gate opens and that baseline-section consultation is
+    deferred. Neither says "vocabulary only".
+12. **Test suite.** `uv run pytest` ⇒ **653 passed, 12 skipped** (549s) — equal to the spec's
+    recorded baseline. No new tests (K7).
+
+### Files touched
+
+`agent_monitoring/api/_helpers.py`, `agent_monitoring/personas.py`,
+`agent_monitoring/frontend/src/pages/Dossier.tsx`, `agent_monitoring/frontend/src/pages/Approvals.tsx`,
+`docs/product/personas.md`, `docs/product/approval-model.md`, `docs/product/hitl-decision-model.md`,
+`docs/constitution/product/map/01-feature-map.md`, `docs/constitution/product/map/03-runtime-flows.md`,
+`docs/constitution/product/map/04-data-contracts.md`, `docs/constitution/product/map/05-surface-map.md`,
+this entry. **No migration. Nothing committed (K8); no branch (N18).** The spec's **Status** line is
+**not** flipped — that is session B's, when `tasks/03` closes the spec.
+
+### Anything not verified
+
+- **Live SPA render against a real backend** — no browser run (criterion 10). Build + type-check
+  pass and both render sites were read; a screenshot is the only missing signal.
+- **Postgres** — the same pre-existing `alembic_version` wall the D-series entries all note; the
+  12 skipped tests are the no-live-Postgres set.
+
+### Where session B starts
+
+`tasks/02` + `tasks/03` (one grouped session). `tasks/02` adds the **frozen, deterministic,
+over-inclusive** UI-touching rule (a `CODE_SUFFIXES`-style constant — **no LLM, no scoring**,
+Review Note 5) and the `ui_review` gate: `cmd_build` opens it after the draft PR when **both**
+`ux_designer` is ratified **and** the diff is UI-touching, and returns non-zero **without** creating
+`feature_build_pr` (naming the open draft PR + the owing persona — Review Note 6). `tasks/03` makes
+approving `ui_review` create `feature_build_pr`, adds the reject path and the SPA cards, flips the
+spec **Status** to `built` and closes `hitl-decision-model.md` **row 6**. `tasks/02`'s Evaluation
+Criteria are verified in full before `tasks/03` starts. Watch Review Note 4 — `cmd_build` now has
+**two** conditional pre-merge-gate steps (`ui_review` and D13's `test_plan` admission) that must
+compose: neither creates `feature_build_pr` until both are satisfied. Baseline for B: **653 passed,
+12 skipped**. Do not re-open `tasks/01`'s closed decisions (VD1–VD10 stand as verified above).
+
+## 2026-09-08 — D17 session B: the `ui_review` gate on the produced diff (`tasks/02` + `tasks/03`) — **UNIT D17 COMPLETE**
+
+**Spec:** [phase-d/26](../constitution/specs/phase-d/26-ui-review-and-security-compliance-gates/spec-plan.md)
+— unit **D17**, stream **`agent-context`**, governed by
+[ADR 0109](../decisions/0109-the-ux-diff-review-and-the-security-compliance-gate-are-two-more-conditional-persona-gates.md).
+Session B = **`tasks/02` + `tasks/03` together** (the spec's own two-session split; A = `01`, done
+earlier 2026-09-08). Code lane, local VS Code extension, on `main`, nothing committed (K8), no
+branch (N18). **No migration** — `ui_review` is a new `type` value on the existing `approvals`
+table (the `section_ratification` / `cloud_change` / `pr_review` / `planning_question` pattern); no
+`alembic revision` this session.
+
+**`tasks/01` gate:** verified built and all twelve of its Evaluation Criteria met before this
+session began — the 2026-09-08 D17 session-A entry above records each with its real signal,
+including criterion 4 (the close-condition interaction), which this session leaned on since it adds
+a second gate to the same `approvals` machinery.
+
+**Test baseline:** `uv sync --extra dev --extra monitoring && uv run pytest` before the first edit:
+**653 passed, 12 skipped** (276.68s) — equal to the spec's recorded D14 baseline and session A's
+close-out. After all edits: **653 passed, 12 skipped** (273.67s) — identical. No regression, no new
+tests (K7).
+
+### What was built
+
+- **New module `agent_core/ui_touching.py`** — the frozen, deterministic UI-touching rule (ADR 0109
+  §5, VD6). `UI_SUFFIXES` (`.tsx .jsx .vue .svelte .css .scss .less .html`) + `UI_DIR_SEGMENTS`
+  (conventional UI directory segments, intentionally broad); `changed_paths_in_patch(patch)` (a
+  text-parse of `diff --git`/`+++ b/` headers, the same approach as
+  `plan_build._derive_test_cases_from_patch`); `path_is_ui_touching` / `diff_is_ui_touching` — pure
+  predicates, no I/O, no model, no scoring, no size threshold, no test-file special-case. Docstring
+  states the over-inclusive design and its asymmetry (a false positive costs one click; a false
+  negative ships UI unreviewed) and the per-repo-override deferral (VD7). Same class of object as
+  `CODE_SUFFIXES` / `PACKET_TYPES` — greppable, changed only by editing it (ADR 0104 §1).
+- **`agent_core/cli/plan_build.py::cmd_build`** — reads `ux_designer` ratification and the
+  `ux_designer` assignee from the same `_load_required_set` doc (`ratified_personas`, and the
+  `ux_intent` entry's `assignee`) alongside the existing `qa_ratified`. After the draft PR, in the
+  `result.status == "proposed"` block, **immediately after D13's `test_plan` admission** (order
+  stated in the code comment: `test_plan` first, `ui_review` second): when `ux_ratified` **and** any
+  changed path in `result.patch` matches the frozen rule, it opens a `ui_review` approval
+  (`monitoring_db.create_ui_review_approval`; persona `ux_designer`, assigned from `claims_json`,
+  `patch_data = {dossier_id, pr_url, matched_paths, persona}`), calls `notify_approval_created`, and
+  `return 1` **without** creating `feature_build_pr`. The stderr message names the open draft PR
+  url, the matched paths, the owed persona, and its assignment (claimed → "assigned to <user>";
+  unclaimed → "unassigned — an org admin may resolve it as a tier-1b substitute (ADR 0045 §5)") and
+  what to do next. Without `--dossier-id`, `ux_ratified` stays False and the whole block is skipped —
+  `feature_build_pr` created unconditionally, exit 0, byte-for-byte as before (VD8).
+- **`agent_monitoring/api/_helpers.py`** —
+  - `UI_REVIEW_GATE = "ui_review"` constant beside `SECURITY_REVIEW_GATE`, with a comment stating it
+    is **not** in `RATIFIED_PERSONA_APPROVAL_GATE` or `DOSSIER_GATE_TYPES` (opens at build time, not
+    level-1; flips no section; `_maybe_open_closing_gate`'s pending set unchanged).
+  - `_approve_ui_review` — gated by `_require_ui_review_approver` (the dossier's `ux_designer` slot
+    from `patch_data.dossier_id`, or an org-admin substitute; falls back to admin-only if the
+    dossier cannot be located), resolves the review `approved`, then creates the `feature_build_pr`
+    approval on the same run + PR url and notifies (guarded against a duplicate on the run). This is
+    the one thing that opens the merge gate (ADR 0109 §4).
+  - `_reject_ui_review` — gated the same way; resolves `rejected`, `record_run_complete`, and posts
+    the reason to the still-draft PR via the new `_post_pr_rejection_blocker`.
+  - `_post_pr_rejection_blocker(pr_url, org_id, reason)` — the ADR 0013 blocking-comment poster,
+    **extracted from `reject_approval`'s generic fallthrough** so `ui_review`'s reject reuses it
+    rather than adding a second poster (task 03 Step 2). The generic path now calls it too — no
+    behaviour change there.
+  - Dispatch: `approve_approval` and `reject_approval` each gain a `UI_REVIEW_GATE` branch (before
+    the `DOSSIER_GATE_TYPES` check). `resolve_approval_decision`'s recycle branch raises **422** for
+    `ui_review` (keyed on approval type, same precedent as `planning_question`) — no independently
+    re-invokable producer for the held diff.
+- **`agent_monitoring/db_sqlite.py` / `db_postgres.py`** — `create_ui_review_approval(conn, run_id,
+  pr_url, patch_data_json, persona=None, assigned_to=None)`, signatures mirrored (ADR 0007);
+  re-exported through `agent_monitoring/db.py` (both backend blocks).
+- **`agent_monitoring/notifications.py`** — a `ui_review` entry in `_LABELS`.
+- **`agent_monitoring/frontend/src/pages/Approvals.tsx`** — an `isUiReview` branch: card title "UI
+  review — does this diff respect the intended UI/UX?", a `feature-spec-build`-style block with the
+  persona/assignee line, a `.hint` sentence stating approve opens the `feature_build_pr` merge gate
+  and reject leaves the PR draft (+ ADR 0013 blocker) and that this is the *produced* diff (distinct
+  from `ux_intent`), and the matched UI paths from `patch_data.matched_paths`. `hideRecycle` and a
+  reject-reason placeholder for the type. PR link renders via the shared `approval.pr_url` block. No
+  `Nav.tsx` change, no new nav location (ADR 0018).
+
+### Evaluation Criteria
+
+Verified with a throwaway script (`scratchpad/verify_d17_b.py`, **not** added to the suite — K7)
+that drives the real code: `cli.plan_build.cmd_build` with a stubbed `FeatureBuildAgent` + a
+synthetic `_load_required_set` doc for the build side, and the real FastAPI routes with an
+overridden identity (`TestClient`) for the approve/reject side.
+
+**`tasks/02` (11 criteria):**
+
+1. **Headless unchanged (verified first).** `agent-cli build` with **no** `--dossier-id` against a
+   UI-heavy diff ⇒ exit **0**, one `feature_build_pr` row, `SELECT count(*) … type='ui_review'` ⇒ **0**. ✅
+2. **The rule fires on UI paths, not others.** `path_is_ui_touching`: `…/pages/Widget.tsx` ⇒ T,
+   `src/styles/theme.scss` ⇒ T, `…/pages/view_model.ts` (UI dir, non-UI suffix) ⇒ T,
+   `agent_core/cli/plan_build.py` ⇒ F, `docs/status/backend-ui.md` ⇒ F; mixed `.py`+`.tsx` ⇒
+   `diff_is_ui_touching` T. Constant pasted (`UI_SUFFIXES`, `UI_DIR_SEGMENTS`). ✅
+3. **No inference in the rule.** `grep` of `path_is_ui_touching`/`diff_is_ui_touching` bodies for
+   `llm|client|model|score|threshold|http|request|await` ⇒ **NONE**; both are pure string checks. ✅
+4. **Both conditions required.** (a) `ux_designer` ratified + UI diff ⇒ one `ui_review` pending
+   (persona `ux_designer`, assigned), **no** `feature_build_pr`, exit **1**; (b) ratified + non-UI
+   diff ⇒ **no** `ui_review`, `feature_build_pr` created, exit **0**; (c) `ux_designer` **not**
+   ratified + UI diff ⇒ as (b); (d) neither ⇒ as (b). Approvals delta pasted for each. ✅
+5. **No draft PR left dangling.** Case (a)'s full stderr names the draft PR url
+   (`https://github.com/o/r/pull/7`), the `ux_designer` persona, its assignment, and next steps; the
+   `approvals` table shows `ui_review` pending and **no** `feature_build_pr`. ✅
+6. **Assignment named in all states.** Claimed slot ⇒ "assigned to conn-a-user"; unclaimed ⇒
+   "unassigned — an org admin may resolve it as a tier-1b substitute (ADR 0045 §5)". ✅
+7. **The two pre-merge steps compose.** A dossier ratifying `qa_test_owner` **and** `ux_designer`
+   with a UI diff and no signed `test_plan`: **stop 1** on `test_plan` (exit 1, no
+   `feature_build_pr`), then after `test_plan` admits and the build re-runs, **stop 2** on
+   `ui_review` (exit 1, `ui_review` pending). `feature_build_pr` **never** created across both. ✅
+8. **`ux_intent` not reused.** `grep -n "UX_INTENT_GATE" agent_core/ agent_monitoring/` — no new
+   `create_approval` call site; the only refs are the constant, `DOSSIER_GATE_TYPES` and
+   `RATIFIED_PERSONA_APPROVAL_GATE`. `ui_review` and `ux_intent` are two distinct types. ✅
+9. **No packet type changed.** `PACKET_TYPES` ⇒ the six
+   `['deployment_view','feature_intent','feature_spec','repo_handoff','test_plan','ux_intent']`;
+   `verify_packet_wiring()` all six resolve; `git diff --stat -- agent_monitoring/packet_types.py` ⇒
+   **empty**. ✅
+10. **No third mandatory stop.** The empty-ratified-set case (scenario d) with a UI diff ⇒ **no**
+    `ui_review`, `feature_build_pr` created, exit 0. ✅
+11. **Test suite.** `uv run pytest` ⇒ **653 passed, 12 skipped** — equal to the session-A close-out.
+    No new tests (K7). ✅
+
+**`tasks/03` (12 criteria):**
+
+1. **Approving opens the merge gate.** Approve a pending `ui_review` (HTTP 200) ⇒ a `feature_build_pr`
+   row appears on the **same run**, same PR url, and did not exist before (before/after pasted). ✅
+2. **Rejecting opens none, PR stays draft, blocker posted.** `POST /api/approvals/{id}/decision`
+   `{decision:"reject", reason:"spacing is off on mobile"}` (HTTP 200) ⇒ `ui_review` `rejected`,
+   **no** `feature_build_pr`; the `_run_gh` call recorded is
+   `['pr','comment','https://github.com/o/r/pull/9','--body','🚫 **Rejected — blocking**…**Reason:** spacing is off on mobile']`.
+   **This ran against the `_run_gh` test stub (monkeypatched in the `client` fixture), not a live
+   GitHub API.** ✅
+3. **Full round trip.** From `tasks/02` 4(a)'s state: approve `ui_review` → approve
+   `feature_build_pr`. Final rows: `[('feature_build_pr','approved',…), ('ui_review','approved',…)]`
+   — exactly the intended sequence, no extra stop. (`feature_build_pr` resolve hit the generic
+   `gh pr merge` fallthrough — also the stub.) ✅
+4. **No cross-gate blocking.** `grep -n "ui_review" agent_monitoring/api/_helpers.py` — every hit is
+   in `_ui_review_dossier` / `_require_ui_review_approver` / `_approve_ui_review` / `_reject_ui_review`,
+   the two dispatch branches, the recycle-422 branch, and the constant/comments. **No occurrence
+   inside `feature_build_pr`'s resolution path** (which is the unchanged generic `gh pr merge`
+   fallthrough). ✅
+5. **The other verbs.** `approve_with_conditions` ⇒ 200, `feature_build_pr` created; `hold` ⇒ 200,
+   `ui_review` stays pending; `kill` ⇒ 200, `ui_review` rejected, **no** merge gate; `recycle` ⇒
+   **422** ("'ui_review' approvals cannot be recycled — there is no independently re-invokable
+   producer…"). `recycle` verdict stated in the code. ✅
+6. **The card explains itself.** `Approvals.tsx` `isUiReview` block renders the PR link, the matched
+   UI paths, the `ux_designer` persona + assignee, and the sentence "Approve … the `feature_build_pr`
+   merge gate opens … Reject creates no merge gate, leaves the PR draft, and posts the reason to the
+   PR as a blocking comment (ADR 0013)". Verified by reading the render site + the passing type-check;
+   no browser screenshot (no runnable browser in the extension env).
+7. **No fifth nav location.** `git diff --stat -- …/components/Nav.tsx` ⇒ **empty**. `npm run build`
+   (`tsc -b && vite build`) ⇒ **exit 0** (`Approvals-DWzokf03.js`, `✓ built in 1.00s`). ✅
+8. **Headless still unchanged.** Re-ran `tasks/02` criterion 1 ⇒ exit 0, `feature_build_pr` created,
+   zero `ui_review` rows. ✅
+9. **Both new gates coexist.** A run with `security_review` (persona `security_compliance`, pending)
+   **and** `ui_review` (persona `ux_designer`, pending) ⇒ two distinct pending rows. ✅
+10. **Doc sections reconciled** — see *Files touched* below; `hitl-decision-model.md` row 6 → ✅ and
+    the 2026-08-27 update's "no equivalent in the dossier flow either" sentence corrected for row 6
+    (the correction block now covers all of rows 2/3/6). ✅
+11. **Generated blocks untouched by hand.** `uv run python scripts/spec_status_rollup.py --write`
+    then `--check` ⇒ **"spec status consistent across 92 specs"**, exit **0**. ✅
+12. **Test suite.** `uv run pytest` ⇒ **653 passed, 12 skipped** — unchanged. No new tests (K7). ✅
+
+### Files touched
+
+`agent_core/ui_touching.py` (new), `agent_core/cli/plan_build.py`, `agent_monitoring/api/_helpers.py`,
+`agent_monitoring/db.py`, `agent_monitoring/db_sqlite.py`, `agent_monitoring/db_postgres.py`,
+`agent_monitoring/notifications.py`, `agent_monitoring/frontend/src/pages/Approvals.tsx`,
+`docs/product/hitl-decision-model.md` (row 6 → ✅; 2026-08-27 sentence + its correction block updated
+for row 6; the 2026-09-08 update block; the "Row 6 is `ui_review`" bullet expanded with the built
+mechanism), `docs/product/approval-model.md` (`ui_review` row ⬜ → ✅ built with approve/reject
+causes per rule 5; the closing "Updated 2026-09-08" paragraph), `docs/product/personas.md` (UX
+Designer row — two distinct decision points; the update block), `docs/constitution/product/map/01-feature-map.md`
+(F5 native-path note, F9 types + persona list), `docs/constitution/product/map/02-module-graph.md`
+(new `agent_core/ui_touching.py` edge row), `docs/constitution/product/map/03-runtime-flows.md`
+(R4 step 7c), `docs/constitution/product/map/04-data-contracts.md` (`approvals.type`/`persona`/
+`assigned_to` notes + a new `type='ui_review'` payload block), `docs/constitution/product/map/05-surface-map.md`
+(`build` row, `POST .../approve` + `.../decision` rows, the gate-approver note, a new `ui_review`
+card block), `docs/status/backend-ui.md` (dated entry), this entry. Regenerated by
+`scripts/spec_status_rollup.py --write`: `docs/constitution/specs/README.md`, `docs/status/not-built.md`,
+`docs/roadmap/unit-catalog.md`, `CLAUDE.md` §8, `docs/status/backend-ui.md` log-index.
+`docs/constitution/specs/phase-d/26-…/spec-plan.md` **Status → `built`** (2026-09-08, pytest 653).
+
+### Anything not verified
+
+- **The PR-comment / PR-merge paths ran against the `_run_gh` test stub**, never a live GitHub API —
+  stated explicitly in `tasks/03` criteria 2 and 3 above. Live cloud PR delivery is the same
+  standing gap every dossier-gate entry notes (needs R1 `tasks/03`).
+- **No browser screenshot of the `ui_review` card** — the extension env has no runnable browser;
+  the render is covered by the passing `tsc -b` + `vite build` and by reading the render site.
+- **Postgres** — the same pre-existing `alembic_version` wall the D-series entries all note; the 12
+  skipped tests are the no-live-Postgres set. `create_ui_review_approval` is mirrored in
+  `db_postgres.py` by inspection against `create_pr_review_approval`, not exercised live.
+
+### Where the next session starts
+
+**Unit D17 is complete** — spec phase-d/26 Status is `built`, `hitl-decision-model.md` row 6 is ✅.
+Nothing is queued from this spec. Nothing committed (K8); no branch (N18). Next work is a fresh unit
+from [unit-catalog.md](../roadmap/unit-catalog.md).

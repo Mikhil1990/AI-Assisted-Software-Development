@@ -3665,6 +3665,7 @@ def create_app(
                     conn, identity.org_id, approval_id, identity.email or "unknown", identity,
                     ratified_personas=body.ratified_personas if body else None,
                     work_kind=body.work_kind if body else None,
+                    answers=body.answers if body else None,
                 )
             except LookupError as exc:
                 raise HTTPException(status_code=404, detail=str(exc))
@@ -3732,7 +3733,7 @@ def create_app(
                     conn, identity.org_id, approval_id, body.decision,
                     reason=body.reason, resolved_by=identity.email or "unknown", identity=identity,
                     conditions=body.conditions, packet_id=body.packet_id,
-                    ratified_personas=body.ratified_personas,
+                    ratified_personas=body.ratified_personas, answers=body.answers,
                 )
             except LookupError as exc:
                 raise HTTPException(status_code=404, detail=str(exc))

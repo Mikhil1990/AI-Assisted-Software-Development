@@ -44,16 +44,16 @@ apply/test/push implementation — which is why `RepoLock` guards the function r
 Its draft PR is what rows 5–7 of the
 [decision model](../../product/hitl-decision-model.md) act on:
 
-| Gate | Persona | Signal that already exists | Status |
+| Gate | Persona | Signal | Status |
 |---|---|---|---|
-| Test coverage adequate? | QA / Test Owner | `tests_passed`, `test_output` from the sandbox run | ⬜ no screen |
-| UI/UX respected? | UX Designer | none — nothing classifies a diff as UI-touching | ⬜ no mechanism |
+| Test coverage adequate? | QA / Test Owner | signed `test_plan` packet admitted before `feature_build_pr` opens | ✅ built (unit D13, [ADR 0103](../../decisions/0103-the-admission-boundary-reaches-every-gate-an-ingress-produces-a-packet-it-does-not-consume-one.md) §4) |
+| UI/UX respected? | UX Designer | `ui_review` gate on the produced diff — opened by `cmd_build` when `ux_designer` is ratified **and** the diff is UI-touching by the frozen `agent_core.ui_touching` rule; approving it creates the merge gate, rejecting leaves the PR draft | ✅ built (unit D17, [ADR 0109](../../decisions/0109-the-ux-diff-review-and-the-security-compliance-gate-are-two-more-conditional-persona-gates.md) §3/§4, 2026-09-08) |
 | Escalate before merge? | Tech Lead | `self_check_report`'s blast-radius score | ⚠️ routes, not labelled |
-| Merge? | Developer | draft PR + `pr_url` | ✅ built |
+| Merge? | Developer | `feature_build_pr` approval + `pr_url` | ✅ built |
 
-Two of these need only a screen over data that already exists; the UX one needs a classification
-mechanism first. That asymmetry is why the build order in
-[hitl-decision-model.md](../../product/hitl-decision-model.md) matters.
+The QA and UX gates are **conditional and dossier-scoped** (they fire only when the persona is in
+the ratified set, and the UX one additionally only when the diff touches UI paths). A build with no
+`--dossier-id` still creates `feature_build_pr` unconditionally.
 
 ## Known gaps
 

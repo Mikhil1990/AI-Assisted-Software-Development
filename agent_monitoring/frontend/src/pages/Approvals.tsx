@@ -58,6 +58,14 @@ function ApprovalCard({ approval, onResolved }: { approval: Approval; onResolved
   const isSectionRatification = approval.type === "section_ratification";
   const isSeamChange = approval.type === "seam_change";
   const isDriftCheck = approval.type === "drift_check";
+  const isPlanningQuestion = approval.type === "planning_question";
+  // unit D17 (ADR 0109 §1): a section-less persona gate, `ux_intent`'s shape — the
+  // Security / Compliance sign-off on the feature's non-negotiable constraints.
+  const isSecurityReview = approval.type === "security_review";
+  // unit D17 (ADR 0109 §3/§4): the UX Designer's sign-off on the diff a Feature Build
+  // actually produced. Opened at build time (not level-1); approving it CREATES the
+  // `feature_build_pr` merge gate, rejecting leaves the PR draft.
+  const isUiReview = approval.type === "ui_review";
   const [delta, setDelta] = useState<ApprovalDelta | null>(null);
   const [deltaOpen, setDeltaOpen] = useState(false);
 
@@ -130,6 +138,34 @@ function ApprovalCard({ approval, onResolved }: { approval: Approval; onResolved
     }
   }
 
+  // unit D16 (ADR 0108 §3/§6, VD5/VD8): the clarifying-question thread. `patch_data`
+  // carries the questions for this one persona, which round it is, and — once resolved —
+  // the answers in the same order.
+  let pqQuestions: { question: string; persona?: string | null }[] = [];
+  let pqRound = 1;
+  let pqAnswers: string[] = [];
+  if (isPlanningQuestion && approval.patch_data) {
+    try {
+      const data = JSON.parse(approval.patch_data);
+      pqQuestions = Array.isArray(data.questions) ? data.questions : [];
+      pqRound = typeof data.round === "number" ? data.round : 1;
+      pqAnswers = Array.isArray(data.answers) ? data.answers : [];
+    } catch {
+      // patch_data wasn't valid JSON — leave the thread empty rather than crash
+    }
+  }
+  const [answerDraft, setAnswerDraft] = useState<string[]>(() => pqQuestions.map(() => ""));
+
+  let uiReviewPaths: string[] = [];
+  if (isUiReview && approval.patch_data) {
+    try {
+      const data = JSON.parse(approval.patch_data);
+      uiReviewPaths = Array.isArray(data.matched_paths) ? data.matched_paths : [];
+    } catch {
+      // patch_data wasn't valid JSON — leave the matched-paths list empty rather than crash
+    }
+  }
+
   let specMarkdown = "";
   let taskFileContent = "";
   let requestSummary = "";
@@ -154,10 +190,16 @@ function ApprovalCard({ approval, onResolved }: { approval: Approval; onResolved
         ? "Seam change — mid-build callback"
         : isDriftCheck
           ? "Close-time drift — did the code do what we predicted?"
-          : "PR pending merge approval";
+          : isPlanningQuestion
+            ? "Feature Planning has a clarifying question"
+            : isSecurityReview
+              ? "Security / Compliance sign-off — non-negotiable constraints"
+              : isUiReview
+                ? "UI review — does this diff respect the intended UI/UX?"
+                : "PR pending merge approval";
   const icon = isPatch
     ? <FileWarning size={15} />
-    : isFeatureSpecBuild || isSeamChange || isDriftCheck
+    : isFeatureSpecBuild || isSeamChange || isDriftCheck || isPlanningQuestion || isSecurityReview
       ? <ShieldQuestion size={15} />
       : <GitPullRequest size={15} />;
 
@@ -322,6 +364,88 @@ function ApprovalCard({ approval, onResolved }: { approval: Approval; onResolved
         </div>
       )}
 
+      {isPlanningQuestion && (
+        <div className="feature-spec-build">
+          <p className="approval-card-meta">
+            round {pqRound} · for{" "}
+            <strong>{(approval.persona ?? "unrouted").replace(/_/g, " ")}</strong> ·{" "}
+            {approval.assigned_to
+              ? <>assigned to <code>{approval.assigned_to}</code></>
+              : "unassigned — an org admin can answer as tier-1b substitute"}
+          </p>
+          <p className="hint">
+            Feature Planning stopped to ask before it could finish the spec. Answer every
+            question and approve to re-run planning with your answers. <strong>Reject</strong> also
+            re-runs planning — the reason you give becomes the answer of record. <strong>Kill</strong>{" "}
+            abandons the run for good. The round is shown for context only; there is no limit.
+          </p>
+          {pqQuestions.length === 0 ? (
+            <p className="hint">(No question text on this approval — check the run log.)</p>
+          ) : (
+            pqQuestions.map((q, i) => (
+              <div key={i} className="planning-question">
+                <p>
+                  <strong>Q{pqQuestions.length > 1 ? ` ${i + 1}` : ""}.</strong> {q.question}
+                </p>
+                {approval.resolved_at ? (
+                  <p className="report">{pqAnswers[i] ?? "(no answer recorded)"}</p>
+                ) : (
+                  <textarea
+                    className="input"
+                    rows={2}
+                    placeholder="Your answer (required)"
+                    value={answerDraft[i] ?? ""}
+                    onChange={(e) => {
+                      const next = [...answerDraft];
+                      next[i] = e.target.value;
+                      setAnswerDraft(next);
+                    }}
+                  />
+                )}
+              </div>
+            ))
+          )}
+        </div>
+      )}
+
+      {isSecurityReview && (
+        <p className="hint">
+          A section-less persona gate (unit D17, ADR 0109 §1) — the same shape as{" "}
+          <code>ux_intent</code>. It ratifies the feature's <strong>non-negotiable
+          constraints</strong>, opened on level-1 approval only because{" "}
+          <code>security_compliance</code> is in the ratified persona set. It flips no
+          arc42 section; consultation on baseline sections 02/07/08 is a named deferral.
+        </p>
+      )}
+
+      {isUiReview && (
+        <div className="feature-spec-build">
+          <p className="approval-card-meta">
+            for <strong>{(approval.persona ?? "ux_designer").replace(/_/g, " ")}</strong> ·{" "}
+            {approval.assigned_to
+              ? <>assigned to <code>{approval.assigned_to}</code></>
+              : "unassigned — an org admin can sign off as tier-1b substitute"}
+          </p>
+          <p className="hint">
+            Feature Build opened a draft PR and its diff touches UI. <strong>Approve</strong> and the{" "}
+            <code>feature_build_pr</code> merge gate opens (this is the only thing that creates it).{" "}
+            <strong>Reject</strong> creates no merge gate, leaves the PR draft, and posts the reason
+            to the PR as a blocking comment (ADR 0013). This is the produced diff — distinct from{" "}
+            <code>ux_intent</code>, which signed the intent before the build ran.
+          </p>
+          {uiReviewPaths.length > 0 && (
+            <>
+              <h3>UI-touching paths in this diff</h3>
+              <ul className="hint">
+                {uiReviewPaths.map((p) => (
+                  <li key={p}><code>{p}</code></li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      )}
+
       {approval.resolved_at && (
         <p className="hint">
           Resolved {relativeTime(approval.resolved_at)} by <strong>{approval.resolved_by ?? "unknown"}</strong>
@@ -347,11 +471,29 @@ function ApprovalCard({ approval, onResolved }: { approval: Approval; onResolved
                   ? "Approve"
                   : isDriftCheck
                     ? "Fine — no miss"
-                    : "Approve & merge"
+                    : isPlanningQuestion
+                      ? "Submit answers & re-run planning"
+                      : isSecurityReview
+                        ? "Approve — constraints hold"
+                        : isUiReview
+                          ? "Approve — UI is fine, open the merge gate"
+                          : "Approve & merge"
           }
           rejectLabel={isDriftCheck ? "Something wrong" : "Reject"}
           reasonPlaceholder={
-            isDriftCheck ? "Why is this something wrong? (required)" : "Reason (required for reject / kill / recycle)"
+            isDriftCheck
+              ? "Why is this something wrong? (required)"
+              : isPlanningQuestion
+                ? "Reason (required for reject / kill) — on reject it becomes the answer of record"
+                : isUiReview
+                  ? "Reason (required for reject / kill) — on reject it is posted to the PR as a blocker"
+                  : "Reason (required for reject / kill / recycle)"
+          }
+          hideRecycle={isPlanningQuestion || isUiReview}
+          answers={isPlanningQuestion ? answerDraft : undefined}
+          approveBlocked={
+            isPlanningQuestion &&
+            (pqQuestions.length === 0 || answerDraft.some((a) => !a.trim()))
           }
         />
       )}

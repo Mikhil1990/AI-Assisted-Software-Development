@@ -113,7 +113,7 @@ def _open_section(contexts: List[ContextBus]) -> str:
     lines = []
     for ctx in contexts:
         if ctx.feature_plan and ctx.feature_plan.status == "needs_clarification":
-            lines.extend(f"- {q}" for q in ctx.feature_plan.questions)
+            lines.extend(f"- {q['question']}" for q in ctx.feature_plan.questions)
         if ctx.code_correction and ctx.code_correction.status in ("no_patch_proposed", "skipped_no_incident"):
             lines.append(f"- Code Correction: {ctx.code_correction.detail or ctx.code_correction.status}")
     return "\n".join(lines) if lines else _NONE_RECORDED

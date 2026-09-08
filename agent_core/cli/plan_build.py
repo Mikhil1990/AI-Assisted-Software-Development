@@ -1,9 +1,10 @@
 """agent-cli plan / build — Feature Planning and Feature Build."""
 import argparse
+import json
 import re
 import sys
 from pathlib import Path
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 from agent_core.context.context_bus import ContextBus, FeatureSpecBuildApproval
 from agent_core.agents.product_understanding import ProductUnderstandingAgent
@@ -339,7 +340,15 @@ def _run_feature_planning(
         if result.status == "needs_clarification":
             print("\n=== CLARIFYING QUESTIONS ===\n")
             for q in result.questions:
-                print(f"- {q}")
+                print(f"- {q['question']}")
+            # Unit D16 (ADR 0108 §7, VD9): the gate is dossier-scoped only — a headless or
+            # CI `plan` (no --dossier-id, subject_type == "run") keeps this branch exactly
+            # as it was, byte-for-byte (Review Note 2).
+            if subject_type == "dossier" and recycle_producer_action and recycle_producer_argv:
+                _open_planning_question_gates(
+                    run_record, subject_id, result.questions,
+                    replay_action=recycle_producer_action, replay_argv=recycle_producer_argv,
+                )
             finish_run_record(run_record.run_id, status="pending_clarification", context=context)
             return 0
 
@@ -462,6 +471,80 @@ def _run_feature_planning(
         raise
     finish_run_record(run_record.run_id, status="succeeded", context=context)
     return 0
+
+
+def _open_planning_question_gates(
+    run_record,
+    dossier_id: str,
+    questions: List[dict],
+    *,
+    replay_action: str,
+    replay_argv: List[str],
+) -> None:
+    """Unit D16 (ADR 0108 §1/§2, VD2/VD4/VD8/VD9). One `planning_question` approval per
+    **distinct persona present** among `questions` — never one for all of them, never one
+    per question (VD2). Assignment follows the same fallback `_maybe_open_closing_gate`
+    already runs (VD4): the ratified persona's own claim; else an eligible
+    `level_1_decision` signer's claim (`LEVEL_1_ELIGIBLE_PERSONAS`); else unassigned, for
+    an org admin to resolve as tier-1b substitute. `approvals.persona` always records the
+    *question's* target persona (which may be unset — Review Note 6), never the fallback
+    signer. `replay_action`/`replay_argv` are stashed on `patch_data` verbatim (VD1/VD6) —
+    `tasks/02` raises rather than reconstruct them if they go missing."""
+    from agent_monitoring.api._helpers import (
+        LEVEL_1_ELIGIBLE_PERSONAS,
+        dossier_persona_claims,
+        dossier_required_personas,
+    )
+    from agent_monitoring.notifications import notify_approval_created
+
+    conn = monitoring_db.get_connection()
+    try:
+        dossier = monitoring_db.get_dossier(conn, run_record.tenant_id, dossier_id)
+        persona_claims = dossier_persona_claims(dossier)
+        ratified = set(dossier_required_personas(dossier)["ratified"] or [])
+
+        # VD8: the round is surfaced, never capped — one more than the highest round
+        # already opened for this dossier (across every earlier run of this same gate).
+        existing = monitoring_db.find_planning_question_approvals(
+            conn, run_record.tenant_id, dossier_id=dossier_id
+        )
+        round_number = 1
+        for approval in existing:
+            prior_round = (json.loads(approval["patch_data"] or "{}") or {}).get("round") or 0
+            round_number = max(round_number, prior_round + 1)
+
+        groups: Dict[Optional[str], List[dict]] = {}
+        for q in questions:
+            groups.setdefault(q.get("persona"), []).append(q)
+
+        for persona, persona_questions in groups.items():
+            assigned_to = None
+            if persona and persona in ratified and persona_claims.get(persona):
+                assigned_to = persona_claims[persona]
+            else:
+                for candidate in LEVEL_1_ELIGIBLE_PERSONAS:
+                    if persona_claims.get(candidate):
+                        assigned_to = persona_claims[candidate]
+                        break
+            payload = {
+                "dossier_id": dossier_id,
+                "round": round_number,
+                "questions": persona_questions,
+                # namespaced distinct from D12's `_recycle_action`/`_recycle_argv` and
+                # S6's `auto` payload key (Review Note 8).
+                "planning_replay_action": replay_action,
+                "planning_replay_argv": list(replay_argv),
+            }
+            approval_id = monitoring_db.create_planning_question_approval(
+                conn, run_record.run_id, json.dumps(payload),
+                persona=persona, assigned_to=assigned_to,
+            )
+            notify_approval_created(
+                "planning_question", run_record.run_id,
+                conn=conn, org_id=run_record.tenant_id, approval_id=approval_id,
+            )
+    finally:
+        conn.close()
 
 
 def _handoff_scope_text(packet: dict) -> str:
@@ -601,6 +684,13 @@ def cmd_build(args: argparse.Namespace) -> int:
     # stop enforcing `feature_spec` and un-fix the bug ADR 0101 exists for.
     dossier_id = getattr(args, "dossier_id", None)
     qa_ratified = False
+    # unit D17 (ADR 0109 §3/§4, VD8): the `ui_review` gate is doubly conditional — only
+    # opened when `ux_designer` is ratified AND the produced diff is UI-touching. Both are
+    # dossier-scoped: with no `--dossier-id`, `ux_ratified` stays False and no `ui_review`
+    # is ever opened (Review Note 9). `ux_assignee` is the dossier's `ux_designer` slot
+    # holder, read from the same required-packets doc (its `ux_intent` entry carries it).
+    ux_ratified = False
+    ux_assignee = None
     if dossier_id:
         from agent_core.cli.native import _admit_ratified_set, _load_required_set
 
@@ -613,7 +703,14 @@ def cmd_build(args: argparse.Namespace) -> int:
             return rc
         # `test_plan` was deliberately NOT admitted above (it is the merge gate's input,
         # circular at Step 0 — VD8, Review Note 4). Remember whether it will be owed.
-        qa_ratified = "qa_test_owner" in (doc.get("ratified_personas") or [])
+        ratified = doc.get("ratified_personas") or []
+        qa_ratified = "qa_test_owner" in ratified
+        ux_ratified = "ux_designer" in ratified
+        ux_assignee = next(
+            (e.get("assignee") for e in (doc.get("entries") or [])
+             if e.get("owing_persona") == "ux_designer"),
+            None,
+        )
 
     task_file_content = Path(args.task_file).read_text(encoding="utf-8")
 
@@ -775,6 +872,65 @@ def cmd_build(args: argparse.Namespace) -> int:
                     f"  NOTE: a draft PR already exists at {result.pr_url} — it is "
                     f"waiting on a signed 'test_plan'. No 'feature_build_pr' merge gate "
                     f"was created; sign the test_plan, then re-run.",
+                    file=sys.stderr,
+                )
+                return 1
+
+        # unit D17 (ADR 0109 §3/§4, VD5/VD6/VD9, spec Review Notes 4/5/6): the SECOND
+        # conditional pre-merge-gate step, composed immediately AFTER D13's `test_plan`
+        # admission above. Order is deliberate — `test_plan` first (it is the QA merge
+        # gate's own input), `ui_review` second — and NEITHER lets `feature_build_pr` be
+        # created while the other is unmet: a feature owing both stops for whichever is
+        # unmet first, the `test_plan` stop clears on the re-run, and the `ui_review` stop
+        # clears when the gate is approved (which is what creates `feature_build_pr` —
+        # `_approve_ui_review`). Opens `ui_review` only when BOTH `ux_designer` is ratified
+        # AND the produced diff is UI-touching by the frozen, deterministic rule
+        # (`agent_core.ui_touching` — no LLM, no scoring, no size threshold). Skipped
+        # entirely on the headless path (`ux_ratified` is False without `--dossier-id`).
+        if ux_ratified and result.patch:
+            from agent_core.ui_touching import changed_paths_in_patch, path_is_ui_touching
+
+            ui_paths = [
+                p for p in changed_paths_in_patch(result.patch) if path_is_ui_touching(p)
+            ]
+            if ui_paths:
+                conn = monitoring_db.get_connection()
+                try:
+                    monitoring_db.create_ui_review_approval(
+                        conn,
+                        run_record.run_id,
+                        result.pr_url,
+                        json.dumps(
+                            {
+                                "dossier_id": dossier_id,
+                                "pr_url": result.pr_url,
+                                "matched_paths": ui_paths,
+                                "persona": "ux_designer",
+                            }
+                        ),
+                        persona="ux_designer",
+                        assigned_to=ux_assignee,
+                    )
+                finally:
+                    conn.close()
+                notify_approval_created("ui_review", run_record.run_id, pr_url=result.pr_url)
+                assignment = (
+                    f"assigned to {ux_assignee}"
+                    if ux_assignee
+                    else "unassigned — an org admin may resolve it as a tier-1b "
+                    "substitute (ADR 0045 §5)"
+                )
+                print(
+                    "\n  A 'ui_review' gate was opened on the diff this build produced "
+                    "(unit D17, ADR 0109 §4).\n"
+                    f"    Draft PR (already open, stays draft): {result.pr_url}\n"
+                    "    Why: the ratified persona set includes 'ux_designer' and these "
+                    "changed paths are UI-touching:\n"
+                    + "".join(f"      - {p}\n" for p in ui_paths)
+                    + f"    Owed by: the UX Designer ({assignment}).\n"
+                    "    No 'feature_build_pr' merge gate was created. Next: approve the "
+                    "ui_review gate — that is what opens the merge gate — or reject it and "
+                    "the PR stays draft.",
                     file=sys.stderr,
                 )
                 return 1

@@ -681,7 +681,7 @@ export function rejectApproval(id: string, reason: string): Promise<Approval> {
 export function resolveDecision(
   id: string,
   decision: "approve" | "approve_with_conditions" | "reject" | "kill" | "hold" | "recycle",
-  opts?: { reason?: string; conditions?: string[]; packetId?: string },
+  opts?: { reason?: string; conditions?: string[]; packetId?: string; answers?: string[] },
 ): Promise<Approval> {
   return request<Approval>(`/approvals/${id}/decision`, {
     method: "POST",
@@ -691,6 +691,9 @@ export function resolveDecision(
       reason: opts?.reason,
       conditions: opts?.conditions,
       packet_id: opts?.packetId,
+      // unit D16 (ADR 0108 §3, VD5): the clarifying-question answers, one per question,
+      // for `approve` / `approve_with_conditions` on a `planning_question` gate.
+      answers: opts?.answers,
     }),
   });
 }

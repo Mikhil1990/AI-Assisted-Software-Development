@@ -47,7 +47,10 @@ def test_render_digest_populates_changed_and_open_sections():
     ctx = _ctx_json(
         modified_files=["a.py"],
         code_correction=CodeCorrectionResult(status="proposed", explanation="Fixed the null check", branch="fix/a").model_dump(),
-        feature_plan=FeaturePlanResult(status="needs_clarification", questions=["Which env?"]).model_dump(),
+        feature_plan=FeaturePlanResult(
+            status="needs_clarification",
+            questions=[{"question": "Which env?", "persona": None}],
+        ).model_dump(),
     )
     md = render_digest(_SESSION, [{"run_id": "run-1"}], [ctx])
     assert "Fixed the null check" in md

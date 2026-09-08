@@ -119,15 +119,23 @@ PERSONAS: Dict[str, PersonaSpec] = {
         ),
         does_not_normally_own=("Feature scope", "Spec/test adequacy"),
     ),
-    # unit D15 (ADR 0104 §7): joins the vocabulary only. No entry in
-    # `RATIFIED_PERSONA_APPROVAL_GATE`, no entry in `RATIFIED_PERSONA_SECTION_FLIP`, no
-    # `CONDITIONAL_SECTION_PERSONA` row, no new approval type — it opens nothing on its
-    # own. It becomes requestable by `compute_required_personas` in `tasks/03`.
+    # unit D17 (ADR 0109 §1, spec phase-d/26 `tasks/01`): opens the section-less
+    # `security_review` gate — its entry in `RATIFIED_PERSONA_APPROVAL_GATE`, opened on
+    # level-1 approval only when this persona is in the ratified set, ratifying the
+    # feature's non-negotiable constraints. It has **no** `RATIFIED_PERSONA_SECTION_FLIP`
+    # / `CONDITIONAL_SECTION_PERSONA` row and no packet type: baseline-section (arc42
+    # 02/07/08) consultation is a named deferral (ADR 0109 §2, VD3) — 02/07/08 are
+    # product-scoped baseline sections, not dossier sections, and §11 is the Tech Lead's.
+    # Requestable by `compute_required_personas` from `tasks/03` (until then a level-1
+    # signer adds it by hand).
     "security_compliance": PersonaSpec(
         key="security_compliance",
         display_name="Security / Compliance",
         scope="dossier",
-        owns=("Non-negotiable constraints", "consulted on arc42 02, 07, 08, 11"),
+        owns=(
+            "Non-negotiable constraints — the section-less `security_review` gate",
+            "consultation on baseline arc42 02/07/08 is deferred (ADR 0109 §2)",
+        ),
         does_not_normally_own=("Feature scope", "Architecture decisions"),
     ),
 }

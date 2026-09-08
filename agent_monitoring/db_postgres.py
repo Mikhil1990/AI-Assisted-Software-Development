@@ -400,6 +400,74 @@ def create_pr_review_approval(
     return approval_id
 
 
+def create_planning_question_approval(
+    conn,
+    run_id: str,
+    patch_data_json: str,
+    persona: Optional[str] = None,
+    assigned_to: Optional[str] = None,
+) -> str:
+    """Create a `type='planning_question'` gate — see db_sqlite.py's version of this
+    function for the full rationale, unchanged here."""
+    approval_id = str(uuid.uuid4())
+    tenant_id = _run_tenant_id(conn, run_id)
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO approvals (id, run_id, type, status, pr_url, reason, patch_data, created_at, resolved_at, tenant_id, persona, assigned_to)
+            VALUES (%s, %s, 'planning_question', 'pending', NULL, NULL, %s, %s, NULL, %s, %s, %s)
+            """,
+            (approval_id, run_id, patch_data_json, _now(), tenant_id, persona, assigned_to),
+        )
+    conn.commit()
+    return approval_id
+
+
+def create_ui_review_approval(
+    conn,
+    run_id: str,
+    pr_url: str,
+    patch_data_json: str,
+    persona: Optional[str] = None,
+    assigned_to: Optional[str] = None,
+) -> str:
+    """Create a `type='ui_review'` gate (unit D17, ADR 0109 §3/§4) — see db_sqlite.py's
+    version of this function for the full rationale, unchanged here."""
+    approval_id = str(uuid.uuid4())
+    tenant_id = _run_tenant_id(conn, run_id)
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            INSERT INTO approvals (id, run_id, type, status, pr_url, reason, patch_data, created_at, resolved_at, tenant_id, persona, assigned_to)
+            VALUES (%s, %s, 'ui_review', 'pending', %s, NULL, %s, %s, NULL, %s, %s, %s)
+            """,
+            (approval_id, run_id, pr_url, patch_data_json, _now(), tenant_id, persona, assigned_to),
+        )
+    conn.commit()
+    return approval_id
+
+
+def find_planning_question_approvals(conn, org_id: str, *, dossier_id: Optional[str] = None) -> List[dict]:
+    """See `db_sqlite.find_planning_question_approvals` (unit D16)."""
+    with conn.cursor() as cur:
+        if dossier_id is not None:
+            cur.execute(
+                """
+                SELECT * FROM approvals
+                 WHERE tenant_id = %s AND type = 'planning_question' AND patch_data LIKE %s
+                 ORDER BY created_at DESC
+                """,
+                (org_id, f'%"dossier_id": "{dossier_id}"%'),
+            )
+        else:
+            cur.execute(
+                "SELECT * FROM approvals WHERE tenant_id = %s AND type = 'planning_question' ORDER BY created_at DESC",
+                (org_id,),
+            )
+        rows = cur.fetchall()
+    return [dict(r) for r in rows]
+
+
 def create_guardrail_approval(conn, run_id: str, guardrail_json: str) -> str:
     """Create a `type='policy_guardrail'` approval — see db_sqlite.py's version of this
     function for the full rationale, unchanged here."""

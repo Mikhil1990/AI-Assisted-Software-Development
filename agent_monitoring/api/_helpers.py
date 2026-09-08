@@ -251,16 +251,22 @@ class Level1DecisionRequest(BaseModel):
 
 
 class ApproveRequest(BaseModel):
-    """Optional POST /api/approvals/{id}/approve body. Both fields are only meaningful on
-    a `level_1_decision` gate: `ratified_personas` is the signer's edited required-persona
-    set (unit D10, ADR 0100 §3) — omit it and the computed set stands. `work_kind` is the
-    signer's corrected kind label (unit D15, ADR 0104 §5, spec phase-d/23 `tasks/03`) —
-    omit it and the requester's own kind stands. A correction never re-runs
-    `compute_required_personas` (ADR 0015); it edits the ratified answer directly, the
-    same as an edited persona set already does."""
+    """Optional POST /api/approvals/{id}/approve body. `ratified_personas`/`work_kind` are
+    only meaningful on a `level_1_decision` gate: `ratified_personas` is the signer's
+    edited required-persona set (unit D10, ADR 0100 §3) — omit it and the computed set
+    stands. `work_kind` is the signer's corrected kind label (unit D15, ADR 0104 §5, spec
+    phase-d/23 `tasks/03`) — omit it and the requester's own kind stands. A correction
+    never re-runs `compute_required_personas` (ADR 0015); it edits the ratified answer
+    directly, the same as an edited persona set already does.
+
+    `answers` is only meaningful on a `planning_question` gate (unit D16, ADR 0108 §3,
+    VD5) — the reviewer's answer text, one per question on that approval's `patch_data`,
+    in the same order. `approve` on a `planning_question` with none is a **422**, never a
+    silent success (Review Note 4)."""
 
     ratified_personas: Optional[List[str]] = None
     work_kind: Optional[str] = None
+    answers: Optional[List[str]] = None
 
 
 class DecisionRequest(BaseModel):
@@ -269,13 +275,19 @@ class DecisionRequest(BaseModel):
     `reason` is required for `reject`, `kill` and `recycle` (validated in
     `resolve_approval_decision`, not here — one shared check, not a per-verb one).
     `conditions` is only meaningful for `approve_with_conditions`; `packet_id` names the
-    packet those conditions should also be copied onto, when there is one."""
+    packet those conditions should also be copied onto, when there is one.
+
+    `answers` (unit D16, ADR 0108 §3, VD5) is only meaningful for `approve` /
+    `approve_with_conditions` on a `planning_question` gate — same shape as
+    `ApproveRequest.answers`. `recycle` on a `planning_question` is refused outright
+    (VD11) regardless of what else is on this body."""
 
     decision: str
     reason: Optional[str] = None
     conditions: Optional[List[str]] = None
     packet_id: Optional[str] = None
     ratified_personas: Optional[List[str]] = None
+    answers: Optional[List[str]] = None
 
 
 class FeatureScoreEditRequest(BaseModel):
@@ -994,6 +1006,79 @@ def _approve_pr_review(conn, approval: dict, org_id: str, resolved_by: str) -> d
     return db.get_approval(conn, org_id, approval["id"])
 
 
+def _ui_review_dossier(conn, approval: dict, org_id: str) -> Optional[dict]:
+    """The dossier a `ui_review` gate belongs to, from the `dossier_id` `cmd_build` stashed
+    on its `patch_data` (unit D17). `ui_review`'s `run_id` is the *build* run, not the
+    dossier's `primary_run_id`, so `get_dossier_by_run_id` would not find it."""
+    try:
+        data = json.loads(approval.get("patch_data") or "{}")
+    except (TypeError, ValueError):
+        return None
+    dossier_id = data.get("dossier_id")
+    return db.get_dossier(conn, org_id, dossier_id) if dossier_id else None
+
+
+def _require_ui_review_approver(conn, approval: dict, org_id: str, identity: "Identity") -> None:
+    """A `ui_review` gate is resolved by the person holding the dossier's `ux_designer`
+    slot, or any org admin as tier-1b substitute (ADR 0045 §5) — the same single-slot rule
+    every other persona gate uses. If the dossier cannot be located (a `ui_review` opened
+    on a headless build should never exist — VD8), fall back to the admin-substitute check
+    alone rather than letting anyone through."""
+    dossier = _ui_review_dossier(conn, approval, org_id)
+    if dossier is not None:
+        _require_assigned_or_substitute(conn, dossier, "ux_designer", identity)
+        return
+    if identity is None or not identity.user_id:
+        raise DossierGateForbidden("No acting identity for this ui_review gate")
+    if db.get_org_role(conn, identity.org_id, identity.user_id) != "admin":
+        raise DossierGateForbidden(
+            "This ui_review gate has no locatable dossier; only an org admin may resolve it"
+        )
+
+
+def _approve_ui_review(conn, approval: dict, org_id: str, resolved_by: str, identity: "Identity") -> dict:
+    """Approving a `ui_review` gate is what **creates** the `feature_build_pr` merge gate
+    (unit D17, ADR 0109 §4) — the same approve-causes-the-next-thing shape as
+    `_approve_feature_spec_build_approval`. `cmd_build` returned non-zero without creating
+    `feature_build_pr` and named the open draft PR; this resolves the review and opens the
+    merge gate on the **same run and PR url**, assigned and notified exactly as `cmd_build`
+    does directly, so a reviewer cannot tell it apart from one created at build time.
+
+    No cross-gate blocking is introduced (VD5): `feature_build_pr` did not exist while
+    `ui_review` was pending — it simply had not been created yet."""
+    _require_ui_review_approver(conn, approval, org_id, identity)
+    db.resolve_approval(conn, approval["id"], status="approved", resolved_by=resolved_by)
+
+    run_id = approval["run_id"]
+    pr_url = approval["pr_url"]
+    if run_id and pr_url:
+        existing = [
+            a for a in db.list_approvals(conn, org_id)
+            if a["run_id"] == run_id and a["type"] == "feature_build_pr"
+        ]
+        if not existing:
+            db.create_approval(conn, run_id, "feature_build_pr", pr_url)
+            from agent_monitoring.notifications import notify_approval_created
+
+            notify_approval_created("feature_build_pr", run_id, pr_url=pr_url)
+    return db.get_approval(conn, org_id, approval["id"])
+
+
+def _reject_ui_review(conn, approval: dict, org_id: str, reason: str, resolved_by: str, identity: "Identity") -> dict:
+    """Rejecting (or killing) a `ui_review` gate creates **no** merge gate and leaves the
+    PR draft (unit D17, ADR 0109 §4). Per [ADR 0013] and the dashboard↔PR sync rule
+    (ADR 0001) the reason reaches the still-draft PR as one blocking comment through the
+    **same** write-back channel `reject_approval`'s generic path already uses — not a
+    second poster."""
+    _require_ui_review_approver(conn, approval, org_id, identity)
+    db.resolve_approval(conn, approval["id"], status="rejected", reason=reason, resolved_by=resolved_by)
+    if approval["run_id"]:
+        db.record_run_complete(conn, approval["run_id"], status="rejected", error=f"Rejected: {reason}")
+    if approval["pr_url"]:
+        _post_pr_rejection_blocker(approval["pr_url"], org_id, reason)
+    return db.get_approval(conn, org_id, approval["id"])
+
+
 def _approve_connector_escalation(conn, approval: dict, org_id: str, resolved_by: str) -> dict:
     """A human sre_ops approver ratified a T3 escalation (unit R15 `tasks/03`, ADR 0083
     §5, Step 8). Grows the shared cache so the next org to hit this exact signature is
@@ -1066,6 +1151,13 @@ SEAM_CHANGE_GATE = "seam_change"
 # (a miss). Either way the section's text has already followed reality — this only
 # classifies. An unresolved one is `pending`: neither a miss nor a success.
 DRIFT_CHECK_GATE = "drift_check"
+# unit D16 (ADR 0108 §1): the clarifying-question gate. `run_id` set (the dossier-bound
+# planning run that asked), one row per target persona (VD2), opened from `cmd_plan`'s
+# runtime, mid-feature — **not** one of `RATIFIED_PERSONA_APPROVAL_GATE`'s values and
+# never added to `DOSSIER_GATE_TYPES`: those drive the level-1 fan-out and the closing
+# gate's pending-check, and this fires conditionally on the agent asking, never at
+# level-1 (VD7, spec Review Note-scoped `_maybe_open_closing_gate` reads unaffected).
+PLANNING_QUESTION_GATE = "planning_question"
 # The persona the level-1 gate is assigned to (from `dossiers.claims_json`): `architect`
 # signs §05, and the dispatch is a §05-roster decision (ADR 0092 §5, the-product-brain.md
 # § Who signs — infra/data → Architect). Unassigned ⇒ an org admin resolves it as
@@ -1089,7 +1181,32 @@ LEVEL_1_ELIGIBLE_PERSONAS = ("architect", "product_manager", "tech_lead")
 # two people).
 UX_INTENT_GATE = "ux_intent"
 
-DOSSIER_GATE_TYPES = ("feature_scope", "feature_spec", "test_coverage", UX_INTENT_GATE)
+# unit D17 (ADR 0109 §1, spec phase-d/26 `tasks/01`, VD1/VD2): the Security / Compliance
+# sign-off gate. `ux_intent`'s shape in every respect — a persona gate with **no arc42
+# section** (dossier sections are `01/03/10/11/12`; 02/07/08 are product-scoped baseline
+# sections and §11 is the Tech Lead's, so there is nothing to flip — ADR 0109 §2), opened
+# only when `security_compliance` is in the ratified set. It ratifies what the roster says
+# the persona owns: the feature's **non-negotiable constraints**. No packet type
+# (Review Note 7). Baseline-section (02/07/08) signing rights are a named deferral (VD3).
+SECURITY_REVIEW_GATE = "security_review"
+
+# unit D17 (ADR 0109 §3/§4, spec phase-d/26 `tasks/02`+`tasks/03`, VD4/VD5): the UX
+# Designer's sign-off on the diff a Feature Build actually **produced** — hitl-decision-
+# model.md row 6. Distinct from `ux_intent` (VD4): `ux_intent` is a packet admitted
+# *before* `cmd_build` runs and ratifies the *input* intent; `ui_review` ratifies the
+# *output* diff. Opened by `cmd_build` after the draft PR exists, when **both**
+# `ux_designer` is in the ratified set **and** the diff is UI-touching by the frozen rule
+# `agent_core.ui_touching` (VD6). It is **not** one of `RATIFIED_PERSONA_APPROVAL_GATE`'s
+# values and is **not** in `DOSSIER_GATE_TYPES`: those drive the level-1 fan-out and
+# `_maybe_open_closing_gate`'s pending-check, and this fires at build time, not level-1
+# (VD5 — one gate visible at a time, no cross-gate blocking). Approving it creates
+# `feature_build_pr`; rejecting creates none and the PR stays draft. No packet type
+# (ADR 0109 §3). No migration — a new `type` value on the existing `approvals` table.
+UI_REVIEW_GATE = "ui_review"
+
+DOSSIER_GATE_TYPES = (
+    "feature_scope", "feature_spec", "test_coverage", UX_INTENT_GATE, SECURITY_REVIEW_GATE,
+)
 # unit S6 (ADR 0053 §3): auto coverage applies only to the three approvals-backed gates,
 # keyed here by persona. tech_lead / domain_expert (sections 11/12) ratify with no
 # approvals row — nowhere to hang the accountability payload — so auto for them is
@@ -1120,12 +1237,16 @@ DOSSIER_META_CLAIMS_KEY = "__dossier_meta__"
 # unit D10 (ADR 0100 §3): on level-1 approval — and ONLY then (spec Review Note 7) — one
 # gate opens per persona in the ratified set. business_stakeholder's `feature_scope`
 # ratifies §01; product_manager's `feature_spec` §03; qa_test_owner's `test_coverage`
-# §10; ux_designer's is the section-less `ux_intent` gate.
+# §10; ux_designer's is the section-less `ux_intent` gate; security_compliance's is the
+# section-less `security_review` gate (unit D17, ADR 0109 §1 — the first entry added to
+# this dict since D10, and it participates in `_maybe_open_closing_gate`'s pending check
+# for free, which is a behaviour change to a built close path).
 RATIFIED_PERSONA_APPROVAL_GATE = {
     "business_stakeholder": "feature_scope",
     "product_manager": "feature_spec",
     "qa_test_owner": "test_coverage",
     "ux_designer": UX_INTENT_GATE,
+    "security_compliance": SECURITY_REVIEW_GATE,
 }
 # tech_lead / domain_expert ratify §11 / §12 with a plain status flip, no approvals row
 # (D5) — unchanged. Listed here so the close condition knows their section is theirs.
@@ -2390,8 +2511,10 @@ def _approve_dossier_gate(conn, approval: dict, org_id: str, resolved_by: str, i
             db.update_dossier_sections(conn, org_id, dossier["id"], sections)
     else:
         sections = json.loads(dossier["sections_json"])
-        # `ux_intent` (unit D10) is a section-less persona gate — the UX Designer signs
-        # the feature's UX intent, not a baseline section — so it flips nothing here.
+        # `ux_intent` (unit D10) and `security_review` (unit D17) are section-less persona
+        # gates — the UX Designer signs the feature's UX intent and Security / Compliance
+        # signs its non-negotiable constraints, neither a baseline section — so they flip
+        # nothing here; `_maybe_open_closing_gate` below is all that runs.
         arc42 = DOSSIER_GATE_SECTION.get(approval["type"])
         if arc42:
             sections[arc42] = "ratified"
@@ -2919,9 +3042,116 @@ def _resolve_drift_check(
     return db.get_approval(conn, org_id, approval["id"])
 
 
+def _argv_value(argv: List[str], flag: str) -> Optional[str]:
+    """The value following `flag` in a stashed replay argv, or `None`. Used to recover
+    `--repo-path` from `planning_replay_argv` without a second stash of the same value
+    (unit D16)."""
+    for i, item in enumerate(argv):
+        if item == flag and i + 1 < len(argv):
+            return argv[i + 1]
+    return None
+
+
+def _approve_planning_question(
+    conn, approval: dict, org_id: str, resolved_by: str, answers: Optional[List[str]],
+) -> dict:
+    """Resolve a `planning_question` gate (unit D16, ADR 0108 §3). `approve` with no
+    `answers` is a **422** — a `ValueError` here would be a 409 (`/approve`) or 400
+    (`/decision`), neither of which is what VD5 asks for, so this raises `HTTPException`
+    directly, the same way `_validate_execution_mode` does (Review Note 4). The answers
+    are recorded on `patch_data.answers`, next to the questions `tasks/01` wrote — who
+    answered and when are `resolved_by`/`resolved_at`, already on the row."""
+    if not answers:
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                "'planning_question' requires an 'answers' payload — approving a "
+                "question without answering it would re-run planning with nothing new, "
+                "and the agent would ask again (VD5)."
+            ),
+        )
+    payload = json.loads(approval["patch_data"] or "{}")
+    payload["answers"] = list(answers)
+    db.update_approval_patch_data(conn, approval["id"], json.dumps(payload))
+    db.resolve_approval(conn, approval["id"], status="approved", resolved_by=resolved_by)
+    _maybe_resume_planning(conn, org_id, approval["run_id"])
+    return db.get_approval(conn, org_id, approval["id"])
+
+
+def _reject_planning_question(
+    conn, approval: dict, org_id: str, reason: str, resolved_by: str, decision: str,
+) -> dict:
+    """`reject` re-runs planning with the reason as the answer of record (Review Note 9,
+    `approval-model.md` rule 5) — it does not kill the run. `kill` abandons it: the row
+    still resolves `rejected` (matching every other gate's `kill`), but no job is
+    enqueued (VD1 — the job boundary is the only pause/resume mechanism, so "abandoned"
+    just means nothing picks it up)."""
+    payload = json.loads(approval["patch_data"] or "{}")
+    payload["answers"] = [reason]
+    db.update_approval_patch_data(conn, approval["id"], json.dumps(payload))
+    db.resolve_approval(conn, approval["id"], status="rejected", reason=reason, resolved_by=resolved_by)
+    if approval["run_id"]:
+        db.record_run_complete(conn, approval["run_id"], status="rejected", error=f"Rejected: {reason}")
+    if decision == "reject":
+        _maybe_resume_planning(conn, org_id, approval["run_id"])
+    return db.get_approval(conn, org_id, approval["id"])
+
+
+def _maybe_resume_planning(conn, org_id: str, run_id: Optional[str]) -> None:
+    """Re-invoke planning once the **last** pending `planning_question` on `run_id`
+    resolves (VD6, Review Note 5) — mirrors `_maybe_open_closing_gate`'s "no persona gate
+    is still pending" check. Every resolved (approved or rejected) `planning_question` on
+    the run contributes its questions and answers to one `--clarifying-answers` file
+    (VD8: rounds are unbounded, so this fires again on any later round exactly the same
+    way); the replay argv is the one `tasks/01` stashed, used verbatim — never
+    reconstructed (mirrors `_regenerate_recycled_packet`'s refusal to guess)."""
+    if not run_id:
+        return
+    run_approvals = [a for a in db.list_approvals(conn, org_id) if a["run_id"] == run_id]
+    if any(a["status"] == "pending" and a["type"] == PLANNING_QUESTION_GATE for a in run_approvals):
+        return
+    resolved = [a for a in run_approvals if a["type"] == PLANNING_QUESTION_GATE]
+    if not resolved:
+        return
+
+    replay_action: Optional[str] = None
+    replay_argv: Optional[List[str]] = None
+    lines: List[str] = []
+    for a in sorted(resolved, key=lambda r: r["created_at"]):
+        payload = json.loads(a["patch_data"] or "{}")
+        action = payload.get("planning_replay_action")
+        argv = payload.get("planning_replay_argv")
+        if not action or not argv:
+            raise ValueError(
+                f"planning_question approval {a['id']!r} has no recorded replay "
+                "action/argv and cannot resume planning — it predates unit D16, or was "
+                "corrupted"
+            )
+        replay_action = replay_action or action
+        replay_argv = replay_argv or argv
+        persona_label = a.get("persona") or "unassigned"
+        for i, q in enumerate(payload.get("questions") or []):
+            answers = payload.get("answers") or []
+            answer = answers[i] if i < len(answers) else "(no answer recorded)"
+            lines.append(f"[{persona_label}] Q: {q.get('question')}")
+            lines.append(f"A: {answer}")
+            lines.append("")
+
+    repo_root = _argv_value(replay_argv, "--repo-path") or "."
+    answers_dir = Path(repo_root) / "feature-plans" / "clarifying-answers"
+    answers_dir.mkdir(parents=True, exist_ok=True)
+    answers_path = answers_dir / f"{run_id}.md"
+    answers_path.write_text("\n".join(lines), encoding="utf-8")
+
+    from agent_core.orchestrator import enqueue_job
+
+    enqueue_job(replay_action, list(replay_argv) + ["--clarifying-answers", str(answers_path)], org_id)
+
+
 def approve_approval(
     conn, org_id: str, approval_id: str, resolved_by: str, identity: Optional["Identity"] = None,
     ratified_personas: Optional[list] = None, work_kind: Optional[str] = None,
+    answers: Optional[List[str]] = None,
 ) -> dict:
     approval = db.get_approval(conn, org_id, approval_id)
     if not approval:
@@ -2929,6 +3159,8 @@ def approve_approval(
     if approval["status"] != "pending":
         raise ValueError(f"Approval {approval_id} is not pending (status={approval['status']})")
 
+    if approval["type"] == PLANNING_QUESTION_GATE:
+        return _approve_planning_question(conn, approval, org_id, resolved_by, answers)
     if approval["type"] == "code_correction_patch":
         return _approve_patch_approval(conn, approval, org_id, resolved_by)
     if approval["type"] == "policy_guardrail":
@@ -2943,6 +3175,11 @@ def approve_approval(
             _require_pr_review_escalation_approver(conn, approval, identity)
             return _approve_connector_escalation(conn, approval, org_id, resolved_by)
         return _approve_pr_review(conn, approval, org_id, resolved_by)
+    if approval["type"] == UI_REVIEW_GATE:
+        # unit D17 (ADR 0109 §4): approving `ui_review` is what creates the
+        # `feature_build_pr` merge gate. Not one of `DOSSIER_GATE_TYPES` — it opened at
+        # build time, not level-1, and flips no arc42 section.
+        return _approve_ui_review(conn, approval, org_id, resolved_by, identity)
     if approval["type"] in DOSSIER_GATE_TYPES:
         return _approve_dossier_gate(conn, approval, org_id, resolved_by, identity)
     if approval["type"] == CLOUD_CHANGE_GATE_TYPE:
@@ -2971,8 +3208,15 @@ def approve_approval(
 
 
 def reject_approval(
-    conn, org_id: str, approval_id: str, reason: str, resolved_by: str, identity: Optional["Identity"] = None
+    conn, org_id: str, approval_id: str, reason: str, resolved_by: str,
+    identity: Optional["Identity"] = None, decision: str = "reject",
 ) -> dict:
+    """`decision` (unit D16, ADR 0108 §9) is the verb that led here — `"reject"` by
+    default (the plain `/reject` route has no other meaning), or `"kill"`/`"recycle"`
+    when called from `resolve_approval_decision`'s shared reject/kill/recycle dispatch.
+    Every existing type here ignores it; `planning_question` is the first for which
+    `reject` and `kill` diverge (VD1/VD11 — `reject` re-runs planning, `kill` abandons the
+    run for good)."""
     if not reason or not reason.strip():
         raise ValueError("A reject reason is required")
 
@@ -2982,8 +3226,14 @@ def reject_approval(
     if approval["status"] != "pending":
         raise ValueError(f"Approval {approval_id} is not pending (status={approval['status']})")
 
+    if approval["type"] == PLANNING_QUESTION_GATE:
+        return _reject_planning_question(conn, approval, org_id, reason, resolved_by, decision)
     if approval["type"] == SEAM_CHANGE_GATE:
         return _reject_seam_change(conn, approval, org_id, reason, resolved_by, identity)
+    if approval["type"] == UI_REVIEW_GATE:
+        # unit D17 (ADR 0109 §4): reject / kill create no merge gate; the PR stays draft
+        # and the reason reaches it as one blocking comment (ADR 0013).
+        return _reject_ui_review(conn, approval, org_id, reason, resolved_by, identity)
     if approval["type"] == DRIFT_CHECK_GATE:
         # Rejecting a drift question is the human saying "something wrong" (ADR 0094 §6) —
         # the reason is that classification's note. The section's text still followed
@@ -3055,8 +3305,18 @@ def reject_approval(
 
     # ADR 0013: rejection pushes a blocking comment back to the PR — the same write-back
     # channel approval already uses (ADR 0001) — but does not close the PR or otherwise
-    # act on it; that's a larger decision the ADR explicitly leaves open. D6: link to the
-    # app only, no approve/reject affordance in the comment itself.
+    # act on it; that's a larger decision the ADR explicitly leaves open.
+    _post_pr_rejection_blocker(approval["pr_url"], org_id, reason)
+
+    db.resolve_approval(conn, approval_id, status="rejected", reason=reason, resolved_by=resolved_by)
+    return db.get_approval(conn, org_id, approval_id)
+
+
+def _post_pr_rejection_blocker(pr_url: str, org_id: str, reason: str) -> None:
+    """The one ADR 0013 blocking-comment poster (ADR 0001's write-back channel). Extracted
+    from `reject_approval`'s generic path so `ui_review`'s reject (unit D17) reuses it
+    rather than adding a second poster. D6: link to the app only, no approve/reject
+    affordance in the comment itself."""
     comment_lines = [
         "🚫 **Rejected — blocking**",
         "",
@@ -3069,12 +3329,9 @@ def reject_approval(
     if app_base_url:
         comment_lines += ["", f"View in Agent Platform: {app_base_url}/orgs/{org_id}/approvals"]
 
-    code, out, err = _run_gh(["pr", "comment", approval["pr_url"], "--body", "\n".join(comment_lines)])
+    code, out, err = _run_gh(["pr", "comment", pr_url, "--body", "\n".join(comment_lines)])
     if code != 0:
         raise RuntimeError(f"gh pr comment failed: {err or out}")
-
-    db.resolve_approval(conn, approval_id, status="rejected", reason=reason, resolved_by=resolved_by)
-    return db.get_approval(conn, org_id, approval_id)
 
 
 # --- Decision verbs (unit D12, ADR 0102 §1) ---------------------------
@@ -3204,6 +3461,7 @@ def resolve_approval_decision(
     conditions: Optional[list] = None,
     packet_id: Optional[str] = None,
     ratified_personas: Optional[list] = None,
+    answers: Optional[List[str]] = None,
 ) -> dict:
     """The one entry point for the six ADR 0102 §1 verbs. Shared reason validation for the
     three rejecting verbs (Review Note 3) happens before any of them touches the row."""
@@ -3223,7 +3481,8 @@ def resolve_approval_decision(
 
     if decision in ("approve", "approve_with_conditions"):
         approve_approval(
-            conn, org_id, approval_id, resolved_by, identity=identity, ratified_personas=ratified_personas
+            conn, org_id, approval_id, resolved_by, identity=identity,
+            ratified_personas=ratified_personas, answers=answers,
         )
         conditions_json = json.dumps(conditions) if decision == "approve_with_conditions" and conditions else None
         db.set_approval_decision(conn, approval_id, decision, conditions_json=conditions_json)
@@ -3248,6 +3507,39 @@ def resolve_approval_decision(
         approval = db.get_approval(conn, org_id, approval_id)
         if not approval:
             raise LookupError(f"Approval {approval_id} not found")
+        if approval["type"] == PLANNING_QUESTION_GATE:
+            # unit D16 (ADR 0108 §9, VD11): same precedent as `repo_handoff`/
+            # `feature_intent` below, but keyed on the *approval* type — a question has no
+            # packet to resolve `_resolve_recycle_packet_id` against, so this must run
+            # first. A 422 (not the 400 the packet-type check below raises via
+            # `ValueError`) — see `_approve_planning_question` for why VD5/VD11 both use
+            # `HTTPException` directly.
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    "'planning_question' approvals cannot be recycled — its only "
+                    "producer is a live Feature Planning re-run, and re-running it with "
+                    "no new input just re-asks the same question (VD11). Use 'approve' "
+                    "with answers, or 'kill' to abandon the run."
+                ),
+            )
+        if approval["type"] == UI_REVIEW_GATE:
+            # unit D17 (ADR 0109 §4, spec `tasks/03` Step 3): same precedent as
+            # `planning_question` above — `ui_review` holds no packet, so there is nothing
+            # for `_resolve_recycle_packet_id` to name, and its "producer" (Feature Build)
+            # re-run with the same task file just rebuilds the same diff. A reviewer who
+            # wants a different diff **rejects** with a reason (that becomes the ADR 0013
+            # blocking comment and the author re-runs the build), or **kills** the run.
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    "'ui_review' approvals cannot be recycled — there is no independently "
+                    "re-invokable producer for the diff this gate holds. Use 'reject' with "
+                    "a reason (it reaches the PR as a blocking comment and the author "
+                    "re-runs the build), 'approve' to open the merge gate, or 'kill' to "
+                    "abandon the run."
+                ),
+            )
         target_packet_id = _resolve_recycle_packet_id(approval, packet_id)
         if not target_packet_id:
             raise ValueError("'recycle' requires packet_id naming the packet to regenerate")
@@ -3264,7 +3556,7 @@ def resolve_approval_decision(
             )
             raise ValueError(f"'{target_packet['type']}' packets cannot be recycled — {reason_detail}")
 
-    reject_approval(conn, org_id, approval_id, reason, resolved_by, identity=identity)
+    reject_approval(conn, org_id, approval_id, reason, resolved_by, identity=identity, decision=decision)
     db.set_approval_decision(conn, approval_id, decision)
     if decision == "recycle":
         _regenerate_recycled_packet(conn, org_id, target_packet, reason)
