@@ -46,7 +46,7 @@ def main() -> int:
     onboard_repo_parser = subparsers.add_parser(
         "onboard-repo",
         aliases=["onboard"],
-        help="Onboard a repo: clone-or-local-checkout, isolated-storage index, no durable copy (phase-d/06, unit X3)",
+        help="Onboard a repo: clone-or-local-checkout, ambient-store index (dropped after), no durable copy (phase-d/06, unit X3)",
     )
     onboard_repo_parser.add_argument("--repo-url", help="Repository URL, e.g. https://github.com/org/repo (one of --repo-url / --repo-path)")
     onboard_repo_parser.add_argument(
@@ -90,7 +90,6 @@ def main() -> int:
     onboard_materialize_worker_parser.add_argument("--repo-url", required=True)
     onboard_materialize_worker_parser.add_argument("--scan-root", default="src")
     onboard_materialize_worker_parser.add_argument("--clone-dir", required=True)
-    onboard_materialize_worker_parser.add_argument("--home-override", required=True)
     onboard_materialize_worker_parser.add_argument("--progress-file", required=True)
     onboard_materialize_worker_parser.add_argument("--result-file", required=True)
     onboard_materialize_worker_parser.add_argument("--repo-profile-file")

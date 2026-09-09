@@ -89,7 +89,6 @@ def cmd_onboard_materialize_worker(args: argparse.Namespace) -> int:
     try:
         materialized = onboarder.materialize(
             clone_dir=Path(args.clone_dir),
-            home_override=Path(args.home_override),
             scan_root=args.scan_root,
             repo_url=args.repo_url,
             repo_profile=repo_profile,
@@ -137,7 +136,6 @@ def _run_materialize_sandboxed(
 
     work_dir = Path(tempfile.mkdtemp(prefix="onboard-sandbox-"))
     clone_dir = work_dir / "clone"
-    home_override = work_dir / "home"
     progress_file = work_dir / "progress.jsonl"
     result_file = work_dir / "result.json"
 
@@ -146,7 +144,6 @@ def _run_materialize_sandboxed(
         "--repo-url", repo_url,
         "--scan-root", scan_root,
         "--clone-dir", str(clone_dir),
-        "--home-override", str(home_override),
         "--progress-file", str(progress_file),
         "--result-file", str(result_file),
     ]
@@ -217,7 +214,7 @@ def _run_materialize_sandboxed(
 
 
 def cmd_onboard_repo(args: argparse.Namespace) -> int:
-    """Ephemeral repo onboarding: plain clone, isolated-storage index, no durable copy (phase-d/06 D1/D2).
+    """Ephemeral repo onboarding: plain clone, ambient-store index (dropped after), no durable copy (phase-d/06 D1; ADR 0111).
 
     Distinct from Phase 0's `scripts/bootstrap_repo.py` dev sandbox — this never forks,
     never injects a synthetic breaking change, and holds nothing past the run.

@@ -22,13 +22,11 @@ def test_run_clones_indexes_and_cleans_up(tmp_path, monkeypatch):
     _init_source_repo(source_repo)
 
     seen_clone_dirs = []
-    seen_home_overrides = []
 
-    def fake_generate_map(self, clone_dir: Path, scan_root: str, home_override: Path) -> Path:
+    def fake_generate_map(self, clone_dir: Path, scan_root: str) -> Path:
         # Real clone must have happened before map generation is attempted.
         assert (clone_dir / "app.py").is_file()
         seen_clone_dirs.append(clone_dir)
-        seen_home_overrides.append(home_override)
         map_path = clone_dir / "codebase-map.json"
         map_path.write_text(json.dumps({
             "files": [{"path": "app.py"}],
@@ -50,7 +48,6 @@ def test_run_clones_indexes_and_cleans_up(tmp_path, monkeypatch):
     # Ephemeral: nothing left behind after the run, win or fail.
     assert len(seen_clone_dirs) == 1
     assert not seen_clone_dirs[0].exists()
-    assert not seen_home_overrides[0].exists()
 
 
 def test_run_cleans_up_on_map_generation_failure(tmp_path, monkeypatch):
@@ -59,7 +56,7 @@ def test_run_cleans_up_on_map_generation_failure(tmp_path, monkeypatch):
 
     seen_clone_dirs = []
 
-    def failing_generate_map(self, clone_dir: Path, scan_root: str, home_override: Path) -> Path:
+    def failing_generate_map(self, clone_dir: Path, scan_root: str) -> Path:
         seen_clone_dirs.append(clone_dir)
         raise RepoOnboarderError("indexing failed")
 
@@ -82,7 +79,7 @@ def test_run_with_repo_path_skips_clone_and_does_not_delete_checkout(tmp_path, m
     checkout = tmp_path / "checkout"
     _init_source_repo(checkout)
 
-    def fake_generate_map(self, clone_dir: Path, scan_root: str, home_override: Path) -> Path:
+    def fake_generate_map(self, clone_dir: Path, scan_root: str) -> Path:
         assert clone_dir == checkout.resolve()
         map_path = clone_dir / "codebase-map.json"
         map_path.write_text(json.dumps({"files": [], "edges": [], "endpoints": [], "entities": []}), encoding="utf-8")

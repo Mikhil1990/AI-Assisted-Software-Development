@@ -157,17 +157,15 @@ def setup_fork_and_clone(repo_url: str, clone_dir_arg: str | None) -> Tuple[Path
     return clone_dir, username
 
 
-def generate_codebase_map(clone_dir: Path, scan_root: str, home_override: str | None = None) -> Path:
+def generate_codebase_map(clone_dir: Path, scan_root: str) -> Path:
     """Build codebase-map.json for the clone via the codebase-memory-mcp graph.
 
     Replaces the previous Graphify pipeline (extract -> adapter) per ADR 0010: same map
     schema, static analysis instead of an LLM-backed extraction, one installed binary
     instead of a 379 MB vendored checkout and a Fireworks provider config.
 
-    `home_override`, when set, is passed through to give codebase-memory-mcp an isolated
-    storage root instead of the real `$HOME` — see phase-d/06 Verified Decision D2. Used by
-    the ephemeral onboarding path; the Phase-0 fixture pipeline (this function's other
-    caller) never sets it, and keeps indexing against the real `$HOME` as before.
+    Indexes the fixture clone into the ambient store as its own project (ADR 0111 — cbm
+    0.10.x's daemon is the write-coordinator; the old isolated-`HOME` path is gone).
     """
     scan_path = clone_dir / scan_root
     if not scan_path.exists():
@@ -178,7 +176,7 @@ def generate_codebase_map(clone_dir: Path, scan_root: str, home_override: str | 
 
     try:
         codebase_map_project.generate_map_file(
-            clone_dir, output_map_path, root=scan_root, home_override=home_override
+            clone_dir, output_map_path, root=scan_root
         )
     except codebase_map_project.GeneratorError as exc:
         raise RuntimeError(f"Failed to generate codebase-map.json: {exc}") from exc

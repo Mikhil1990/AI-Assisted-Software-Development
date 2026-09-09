@@ -1470,13 +1470,13 @@ write is a secondary index and a SQL failure is logged and swallowed
 Produced by `agent_core/context/codebase_map_project.py` from the `codebase-memory-mcp` graph (CLI shim: `scripts/codebase_memory_to_codebase_map.py`);
 consumed by `agent_core/context/codebase_map.py`.
 
-**`--home-override <dir>`** (phase-d/06 D2): runs the `codebase-memory-mcp` subprocess with `HOME`
-pointed at `<dir>` instead of the real one, giving it an isolated storage root — confirmed live
-against the installed binary that its cache lives at `$HOME/.cache/codebase-memory-mcp` and that a
-fresh override directory needs that path pre-created (`list_projects` otherwise fails hard rather
-than returning empty). Used by `agent_core/agents/onboarding.py::RepoOnboarder` (`agent-cli
-onboard-repo`) for ephemeral, no-durable-copy onboarding — never by the default (no-flag) path,
-which still indexes against the real `$HOME` as before.
+**Onboarding indexes the target repo into the ambient `codebase-memory-mcp` store** as its own
+project, then `delete_project`s that row once the map is written ([ADR 0111](../../../decisions/0111-cbm-0-10-x-account-daemon-retires-onboarding-cache-isolation.md);
+`generate_map_file(..., cleanup_project=True)`). phase-d/06 D2's isolated-`HOME` mechanism is
+retired — cbm 0.10.x's exclusive account daemon is the sole write-coordinator and refuses any
+other cache dir. `codebase_map_project.main()` (the CLI shim, which regenerates *this* repo's
+own map) keeps a `server_running()` / `--force` guard so a live session's project is not
+re-indexed from the CLI (guardrails N2).
 
 `CodebaseMapData` = `files` + `edges` (`Edge`) + `endpoints` (`Endpoint`, with a `_coerce_route`
 validator) + `entities` (`Entity`). API: `trace_dependencies(files, max_depth=2)`,

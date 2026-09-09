@@ -101,11 +101,10 @@ def cmd_open_dossier(args: argparse.Namespace) -> int:
     _request_text = _dossier_row.get("request_text")
     onboarder = RepoOnboarder()
     clone_dir = Path(tempfile.mkdtemp(prefix="dossier-clone-"))
-    home_override = Path(tempfile.mkdtemp(prefix="dossier-home-"))
     try:
         try:
             onboarder._clone(args.repo_url, clone_dir)
-            onboarder._generate_map(clone_dir, args.scan_root, home_override)
+            onboarder._generate_map(clone_dir, args.scan_root)
         except Exception as exc:
             state = {k: "error" for k in state}
             persist_state(state)
@@ -324,7 +323,6 @@ def cmd_open_dossier(args: argparse.Namespace) -> int:
         return 0
     finally:
         shutil.rmtree(clone_dir, ignore_errors=True)
-        shutil.rmtree(home_override, ignore_errors=True)
 
 
 def _compute_and_store_required_personas(

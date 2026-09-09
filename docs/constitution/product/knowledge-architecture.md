@@ -9,13 +9,16 @@ repo is: **graph first, doc slab second, whole-file read last.**
 
 | Index | Built by | Answers |
 |---|---|---|
-| `codebase-memory-mcp` graph (~2.8k nodes / 7.7k edges) | MCP `index_repository` tool **only** | What exists, who calls what, where a symbol is defined — code *and* the 129 `.md` files as `Section` nodes |
+| `codebase-memory-mcp` graph (~12k nodes / 32k edges) | MCP `index_repository` tool **only** | What exists, who calls what, where a symbol is defined — code *and* the 129 `.md` files as `Section` nodes |
 | `codebase-map.json` (repo root) | `agent_core/context/codebase_map_project.py`, projecting the graph (`scripts/codebase_memory_to_codebase_map.py` is a thin CLI shim over it — ADR 0056 §5) | The input every **deterministic** score reads (`agent_core/context/codebase_map.py`) |
 | `.agent-docs-bridge.db` | `agent_core/context/docs_bridge.py`, refreshed by `scripts/hooks/docs_bridge_refresh.py` on Stop | Which doc sections govern a given source file |
 | [map/](map/README.md) | Hand-curated, dated | The **judgment** the raw graph can't hold: which edges are seams, which files form a feature, what a flow means |
 
-`auto_index` is **false** and stays false — several MCP servers share one SQLite DB that
-tolerates a single writer. Never re-index from the CLI while a session is open ([ADR 0010](../../decisions/0010-codebase-memory-mcp-replaces-graphify-as-map-generator.md)).
+`auto_index` is **false** and stays false — never re-index *this repo's own project* from the
+CLI while a session is open ([ADR 0010](../../decisions/0010-codebase-memory-mcp-replaces-graphify-as-map-generator.md),
+guardrails N2). On cbm 0.10.x the account daemon coordinates writes, so onboarding is free to
+index a *customer* repo into the ambient store as its own project (and `delete_project`s it
+after) — [ADR 0111](../../decisions/0111-cbm-0-10-x-account-daemon-retires-onboarding-cache-isolation.md).
 
 ---
 

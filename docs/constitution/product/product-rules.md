@@ -55,7 +55,7 @@ React/Vite SPA, TypeScript VS Code extension, Docker-based GitHub Action.
 
 ## 3. Knowledge Map
 
-- **Structural graph:** the repo is indexed in `codebase-memory-mcp` (~2.8k nodes / 7.7k edges);
+- **Structural graph:** the repo is indexed in `codebase-memory-mcp` (~12k nodes / 32k edges);
   `scripts/codebase_memory_to_codebase_map.py` projects it into `codebase-map.json`. One engine,
   not two — graphify is deleted ([ADR 0010](../../decisions/0010-codebase-memory-mcp-replaces-graphify-as-map-generator.md)).
 - **Docs graph:** 129 `.md` files / ~1,055 `Section` nodes are in the same graph — route with

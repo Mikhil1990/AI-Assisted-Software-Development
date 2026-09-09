@@ -44,7 +44,7 @@ def _isolated_spool(tmp_path, monkeypatch):
         cli.onboard, "_derive_onboarding_baseline_sections", lambda clone_dir, codebase_map, connection_id: {}
     )
 
-    def fake_generate_map(self, clone_dir: Path, scan_root: str, home_override: Path) -> Path:
+    def fake_generate_map(self, clone_dir: Path, scan_root: str) -> Path:
         map_path = clone_dir / "codebase-map.json"
         map_path.write_text(json.dumps({"files": [], "edges": [], "endpoints": [], "entities": []}), encoding="utf-8")
         return map_path

@@ -160,15 +160,15 @@ class RepoOnboarderError(RuntimeError):
 
 
 class RepoOnboarder:
-    """Ephemeral repo onboarding — phase-d/06 D1/D2.
+    """Ephemeral repo onboarding — phase-d/06 D1 (D2's cache isolation retired by ADR 0111).
 
     Unlike Phase 0's `scripts/bootstrap_repo.py` dev sandbox (forks to the operator's own
     GitHub account, injects a synthetic breaking change, hardcodes a developer's git
-    identity), this clones plainly, indexes against an isolated
-    `codebase-memory-mcp` storage root, and deletes both — no fork, no durable copy, no
-    fixture data. It builds the map in-process via
-    `agent_core.context.codebase_map_project` (ADR 0056 §5 — no subprocess into a
-    `scripts/` path, so it runs from a no-checkout install).
+    identity), this clones plainly into a temp dir, indexes the clone into the ambient
+    `codebase-memory-mcp` store as its own project, `delete_project`s that row once the map
+    is built, and deletes the clone — no fork, no durable copy, no fixture data. It builds
+    the map in-process via `agent_core.context.codebase_map_project` (ADR 0056 §5 — no
+    subprocess into a `scripts/` path, so it runs from a no-checkout install).
     """
 
     def run(
@@ -220,11 +220,9 @@ class RepoOnboarder:
             raise RepoOnboarderError("onboarding needs one of repo_url or repo_path")
         local_checkout = repo_path is not None
         clone_dir = Path(repo_path).resolve() if local_checkout else Path(tempfile.mkdtemp(prefix="onboard-clone-"))
-        home_override = Path(tempfile.mkdtemp(prefix="onboard-home-"))
         try:
             materialized = self.materialize(
                 clone_dir=clone_dir,
-                home_override=home_override,
                 scan_root=scan_root,
                 repo_url=repo_url,
                 local_checkout=local_checkout,
@@ -244,13 +242,11 @@ class RepoOnboarder:
         finally:
             if not local_checkout:
                 shutil.rmtree(clone_dir, ignore_errors=True)
-            shutil.rmtree(home_override, ignore_errors=True)
 
     def materialize(
         self,
         *,
         clone_dir: Path,
-        home_override: Path,
         scan_root: str = "src",
         repo_url: Optional[str] = None,
         local_checkout: bool = False,
@@ -260,11 +256,10 @@ class RepoOnboarder:
     ) -> Dict[str, Any]:
         """Clone-or-checkout, generate the codebase map, and build the docs bridge — the
         span unit X3 / ADR 0070 §5 sandboxes for a `hosted` connection. Does **not** create
-        or delete `clone_dir` / `home_override`; the caller owns their lifecycle (`run()`
-        in-process, or the sandboxed worker subprocess for the hosted path). Exactly one of
-        `repo_url` / `local_checkout=True` (with `clone_dir` already the checkout)."""
+        or delete `clone_dir`; the caller owns its lifecycle (`run()` in-process, or the
+        sandboxed worker subprocess for the hosted path). Exactly one of `repo_url` /
+        `local_checkout=True` (with `clone_dir` already the checkout)."""
         notify = on_progress or (lambda step, status, detail: None)
-        home_override.mkdir(parents=True, exist_ok=True)
 
         if local_checkout:
             if not clone_dir.is_dir():
@@ -294,7 +289,7 @@ class RepoOnboarder:
             (repo_profile_dir / "AGENTS.md").write_text(repo_profile, encoding="utf-8")
 
         try:
-            map_path = self._generate_map(clone_dir, scan_root, home_override)
+            map_path = self._generate_map(clone_dir, scan_root)
             map_data = json.loads(map_path.read_text(encoding="utf-8"))
         except Exception as exc:
             notify("map_built", "error", {"error": redact_git_output(str(exc))})
@@ -462,14 +457,16 @@ class RepoOnboarder:
             if askpass_path is not None and askpass_path.exists():
                 askpass_path.unlink()
 
-    def _generate_map(self, clone_dir: Path, scan_root: str, home_override: Path) -> Path:
+    def _generate_map(self, clone_dir: Path, scan_root: str) -> Path:
         output_map_path = clone_dir / "codebase-map.json"
         try:
             codebase_map_project.generate_map_file(
                 clone_dir,
                 output_map_path,
                 root=scan_root,
-                home_override=str(home_override),
+                # The target repo indexes into the ambient store as its own project;
+                # cleanup_project drops that row once the map is written (ADR 0111).
+                cleanup_project=True,
             )
         except codebase_map_project.GeneratorError as exc:
             raise RepoOnboarderError(f"Failed to generate codebase-map.json: {exc}") from exc

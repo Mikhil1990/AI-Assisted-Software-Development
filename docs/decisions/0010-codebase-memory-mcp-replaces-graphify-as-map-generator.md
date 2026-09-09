@@ -73,3 +73,19 @@ Mapping from the knowledge graph to the map schema:
 - Spec 02 (`specs/phase-0/02-codebase-graph/spec-plan.md`) described the graphify pipeline as
   the generator; it is updated to describe this one. The `graphify` sections of
   `docs/vision/item-list.md` were already marked legacy/deferred and stay as history.
+
+---
+
+## Amendment — 2026-09-10 (narrowed by [ADR 0111](0111-cbm-0-10-x-account-daemon-retires-onboarding-cache-isolation.md))
+
+The **single-writer rule** above and the generator's skip-indexing-when-a-server-is-live
+guard rest on the cbm **0.9.0** model, where `cli index_repository` wrote the SQLite graph
+directly. cbm **0.10.x** introduced an exclusive **account daemon** that coordinates all
+writes to the shared store — `cli index_repository` against a *distinct* project is now
+daemon-mediated, so the "two writers corrupt the graph" hazard no longer applies to the
+onboarding path (which indexes a customer repo as its own project). Per ADR 0111,
+onboarding stops isolating its cache and indexes into the ambient store.
+
+This does **not** repeal `guardrails.md` N2. Re-indexing *this repo's own project* while a
+live MCP session serves it stays discouraged and goes through the MCP `index_repository`
+tool, not the CLI. The decision text above is unchanged (N13).

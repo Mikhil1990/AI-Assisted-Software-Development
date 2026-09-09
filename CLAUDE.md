@@ -356,8 +356,8 @@ disagrees with `architecture/`, architecture wins) · `constitution/` = how to a
 ## 7. Code discovery — use the graph, then read narrowly
 
 The repo is indexed in `codebase-memory-mcp` (project
-`home-mikhil-shetty-Desktop-Files-sldcBuildingSoftware-AI-Assisted-Software-Development`,
-~2.8k nodes / 7.7k edges). **Graph first, doc slab second, whole-file read last.** `auto_index` is
+`home-mikhil-shetty-Desktop-sdlcEngineering-AI-Assisted-Software-Development`,
+~12k nodes / 32k edges). **Graph first, doc slab second, whole-file read last.** `auto_index` is
 **false** and must stay false: several MCP servers run against one SQLite DB that tolerates a single
 writer, so re-index only through the MCP `index_repository` tool, never the CLI, while a session is
 open (N2, [ADR 0010](docs/decisions/0010-codebase-memory-mcp-replaces-graphify-as-map-generator.md)).
