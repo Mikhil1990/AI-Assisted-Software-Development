@@ -1,6 +1,6 @@
 # 0079. Federated cloud credentials resolve through their own seam, not `SecretResolver`
 
-**Status:** Accepted (decision recorded; nothing built)
+**Status:** Accepted — **built** (unit R12, spec phase-b/30, 2026-09-03 — the `cloud_credentials` seam; extended by [0087](0087-aws-multi-region-reads-are-per-grant-and-never-silently-default.md))
 **Date:** 2026-09-02
 **Unit:** R12 — customer-granted cloud access · spec
 [phase-b/30](../constitution/specs/phase-b/30-customer-granted-cloud-access/spec-plan.md) ·

@@ -133,3 +133,14 @@ reuse.
   a fourth "reliability lead" persona beyond SRE/Ops.
 - **Not scheduled ahead of a signed org's requirement** ([ADR 0033](0033-wedge-proven-threshold-is-one-external-org-connected-and-running.md)
   as amended). The specs are written and `decisions-closed`; they wait in the catalog.
+
+## Amendment (2026-09-08) — §5's static-credential model is reversed by ADRs 0078/0079
+
+[ADR 0078](0078-customer-cloud-access-is-federated-and-credential-free-one-issuer-three-trust-grants.md)
+explicitly rejects this ADR §5's pre-scoped static read-only roles (Azure Reader, AWS
+`ReadOnlyAccess`/`ViewOnlyAccess`, GCP `roles/viewer`) as over-privileged, and replaces static keys with
+customer-created federated trust grants; [ADR 0079](0079-federated-cloud-credentials-resolve-through-their-own-seam-not-secretresolver.md)
+moves resolution out of `SecretResolver` into the dedicated `cloud_credentials` seam. A session
+implementing Track C from §5 alone would re-derive the dead model — read 0078 §5's per-feature
+least-privilege scopes and 0079's seam instead. The agent split (two proposers + SRE problem-finder),
+propose-never-apply, and the human's-terminal execution model are unchanged.

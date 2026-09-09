@@ -117,3 +117,10 @@ This settles playbook Q1 and Q2.
   org's name into a third party's account for no functional gain.
 - **A permanent unguessable template URL.** Simplest, and it leaves the isolation control's value at a
   fetchable address indefinitely, including after the customer has finished with it.
+
+## Amendment (2026-09-08) — the GCP claim in the consequences is corrected by ADR 0090
+
+[ADR 0090](0090-cloud-grant-artifacts-are-idempotent-and-azure-revocation-is-org-scoped-by-default.md)
+§1 corrects this ADR's statement that GCP and Azure need no equivalent per-grant naming: GCP resource
+IDs are per-grant too (a fixed ID can collide across orgs), and Azure revocation is org-scoped by
+default. AWS keeps the per-grant name suffix decided here.

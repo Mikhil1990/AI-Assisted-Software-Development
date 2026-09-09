@@ -1,6 +1,6 @@
 # 0090. Cloud-grant artifacts are idempotent across grants, and Azure revocation defaults to an org-scoped action
 
-**Status:** Accepted (decision recorded; nothing built)
+**Status:** Accepted — **built** (unit R17, spec phase-b/35, 2026-09-05)
 **Date:** 2026-09-05
 **Unit:** R17 — cloud-grant artifact idempotency · spec
 [phase-b/35](../constitution/specs/phase-b/35-cloud-grant-artifact-idempotency/spec-plan.md) ·

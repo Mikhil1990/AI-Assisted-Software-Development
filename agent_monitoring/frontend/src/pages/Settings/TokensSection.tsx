@@ -82,9 +82,9 @@ export function TokensSection() {
     <section className="card settings-section">
       <h2>API tokens</h2>
       <p className="hint">
-        Paste a token into the VS Code extension&apos;s secret storage to authenticate it (ADR 0020). It
-        authenticates like a signed-in browser session; revoking it here takes effect on its very next
-        request.
+        Paste a token into the VS Code extension&apos;s secret storage to sign it in. A token
+        acts just like a signed-in browser session; revoking it here takes effect on its very
+        next request.
       </p>
       {error ? <ErrorState error={error} /> : null}
 

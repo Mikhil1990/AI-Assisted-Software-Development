@@ -45,7 +45,7 @@ every decision instead of scattering approvals across PR comments and bare `gh` 
 | Priority | Quality goal | Why it matters here |
 |---|---|---|
 | 1 | **Human stays in control** | No auto-generated patch, spec, or code change reaches `main` without an explicit approval from a named persona. See [10-quality-requirements.md](10-quality-requirements.md) and [../product/hitl-decision-model.md](../product/hitl-decision-model.md). |
-| 2 | **Dashboard/PR consistency** | The dashboard is the primary decision surface; the PR must never show a different state than the dashboard. See [ADR 0001](../decisions/0001-dashboard-first-hitl-with-pr-sync.md). |
+| 2 | **Dashboard/PR consistency** | The hosted approval inbox is the primary decision surface; the PR learns of the decision through the one sticky comment the gate writes on it — never a status check, and never a merge block. See [ADR 0001](../decisions/0001-dashboard-first-hitl-with-pr-sync.md), narrowed by [ADR 0064](../decisions/0064-the-hosted-pr-review-gate-posts-on-a-human-decision-and-never-blocks-merge.md). |
 | 3 | **Blast-radius visibility** | Every risky change is scored and explained before a human is asked to decide, not after. |
 | 4 | **Learn from failure** | An incident permanently changes what future Change Impact Analysis warns about — the loop closes, it doesn't just log. |
 | 5 | **Model/provider agnostic** | Agent logic never assumes one LLM vendor or one cloud — see [02-constraints.md](02-constraints.md). |

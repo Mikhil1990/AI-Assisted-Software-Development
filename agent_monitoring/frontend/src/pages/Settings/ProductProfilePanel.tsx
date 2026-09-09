@@ -66,7 +66,7 @@ export function ProductProfilePanel({ orgId }: { orgId: string }) {
     if (answered < (stats?.total ?? required.length)) return { label: "in progress", cls: "badge badge-queued" };
     const allRatified = required.every((f) => answerByKey.get(f.key)?.status === "ratified");
     return allRatified
-      ? { label: "ratified", cls: "badge badge-succeeded" }
+      ? { label: "signed off", cls: "badge badge-succeeded" }
       : { label: "awaiting your signature", cls: "badge badge-failed" };
   }
 

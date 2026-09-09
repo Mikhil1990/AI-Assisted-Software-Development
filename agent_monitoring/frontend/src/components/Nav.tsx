@@ -11,8 +11,12 @@ export default function Nav() {
   const linkClass = ({ isActive }: { isActive: boolean }) => `sidebar-link${isActive ? " active" : ""}`;
   const [pendingApprovals, setPendingApprovals] = useState<number | null>(null);
   const [switching, setSwitching] = useState(false);
+  // Light is the default; dark is the stored opt-in. The key is versioned because the
+  // previous one was written on every mount (not only on toggle), so every existing user
+  // has a "dark" value whether or not they ever chose it — reading that key would have
+  // made the default flip invisible to exactly the people already using the app.
   const [theme, setTheme] = useState<"dark" | "light">(() =>
-    localStorage.getItem("vyomgrid-theme") === "light" ? "light" : "dark"
+    localStorage.getItem("vyomgrid-theme-v2") === "dark" ? "dark" : "light"
   );
 
   useEffect(() => {
@@ -21,10 +25,11 @@ export default function Nav() {
       .catch(() => setPendingApprovals(null));
   }, [identity.org_id]);
 
+  // Reflect the theme onto <html>, but do NOT persist here: writing on mount is what made
+  // "never chose" indistinguishable from a real preference. Persisting is the toggle's job.
   useEffect(() => {
-    if (theme === "light") document.documentElement.dataset.theme = "light";
+    if (theme === "dark") document.documentElement.dataset.theme = "dark";
     else delete document.documentElement.dataset.theme;
-    localStorage.setItem("vyomgrid-theme", theme);
   }, [theme]);
 
   async function handleSignOut() {
@@ -124,7 +129,11 @@ export default function Nav() {
           )}
           <button
             className="theme-toggle"
-            onClick={() => setTheme(theme === "light" ? "dark" : "light")}
+            onClick={() => {
+              const next = theme === "light" ? "dark" : "light";
+              setTheme(next);
+              localStorage.setItem("vyomgrid-theme-v2", next);
+            }}
             title={theme === "light" ? "Switch to dark theme" : "Switch to light theme"}
             aria-label="Toggle color theme"
           >

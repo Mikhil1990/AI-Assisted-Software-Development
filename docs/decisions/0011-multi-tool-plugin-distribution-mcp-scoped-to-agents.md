@@ -43,3 +43,10 @@ undefined — this records the direction, not a full spec.
 - Supply-chain trust packaging for a directly-distributed MCP server (vision Open Question #4) is
   addressed separately — see the resolution recorded in
   [vision/objective.md](../vision/objective.md) § Open Questions.
+
+## Amendment (2026-09-08) — plugin reach narrowed by ADR 0031
+
+[ADR 0031](0031-the-org-connection-is-the-unit-plugins-are-tool-agnostic-means.md) narrows this ADR's
+distribution framing: the **org connection** is the unit, so no capability may be reachable only
+through one vendor's plugin — the plugin(s) are tool-agnostic means. MCP stays scoped to individual
+agents, exactly as decided here.

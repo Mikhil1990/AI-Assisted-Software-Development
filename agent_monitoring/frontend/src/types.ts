@@ -907,3 +907,17 @@ export interface CloudGrantDeletion {
   // actually sees before the irreversible click; this is a receipt, not the warning.
   other_orgs_share_tenant?: boolean;
 }
+
+// unit D17 Stage A (ADR 0110) — the evidence ATTACHED to a `ui_review` approval's
+// `patch_data`, beside (never instead of) `matched_paths`. Derived in the execution
+// runtime from the diff `cmd_build` already holds (ADR 0110 §1), best-effort: when
+// `capture_failed` is true the gate still opened and the card says so (§3). A row written
+// before this shipped simply has no `ui_evidence` key, and the card falls back to paths.
+export interface UiReviewEvidence {
+  capture_failed: boolean;
+  capture_error?: string;
+  screens?: Array<{ screen: string; paths: string[] }>;
+  text_changes?: Array<{ before: string | null; after: string | null }>;
+  text_changes_truncated?: boolean;
+  changed_file_count?: number;
+}

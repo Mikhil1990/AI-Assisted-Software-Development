@@ -72,7 +72,7 @@ and two surfaces are explicitly excluded:
   `cli.py`, where 31 such patches across 12 test files exist**, and it is why that split is not
   bundled here.
 - **Tests that read source by file path must widen to the directory.** Two did:
-  `test_cloud_query_readonly.py` (the [ADR 0061](0061-track-c-is-read-and-propose-cloud-operations.md)
+  `test_cloud_query_readonly.py` (the [ADR 0061](0061-cloud-operations-is-three-agents-two-solution-proposers-and-one-problem-finder.md)
   §5 read-only grep) and `test_connect_cloud_panel.py`. Both now glob, so a module added to either
   surface later is covered without anyone remembering to add a row — a small strengthening.
   Where such a test slices *between* two symbols, the slice is only meaningful inside the one module

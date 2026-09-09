@@ -133,3 +133,11 @@ is retired.** Concretely:
 - **Retire the composite Action along with Job B.** Rejected — it is a real Model A
   delivery shape (default-on, org-toggleable, posts the review as a PR comment); only the
   *bundling of its file-write inside the guinea-pig pipeline* is the problem.
+
+## Amendment (2026-09-08) — the clone mechanics are superseded by ADR 0070
+
+[ADR 0070](0070-repository-access-is-one-provider-agnostic-git-path-and-onboarding-runs-local-first.md)
+(unit X3, spec phase-b/29, built 2026-09-01) replaced the bare `git clone --depth 1` this ADR's
+first-run row describes: one provider-agnostic git path, per-provider credential adapters
+GIT_ASKPASS-injected and never persisted, URL allowlist + sandbox for hosted clones, and the customer's
+own runtime as the default path. Job-A-only onboarding — the demo scaffolding's retirement — stands.

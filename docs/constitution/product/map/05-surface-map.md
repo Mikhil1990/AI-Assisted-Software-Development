@@ -242,17 +242,77 @@ it to `identity.org_id` on mount and calls `POST /api/session/switch-org` to res
 Inbox (`/approvals`, badged with `stats.pending_approvals`), Activity (index only), Agents,
 Sessions, Settings.
 
+**Theme (2026-09-09):** **light is the default**; dark is the opt-in, stored as
+`localStorage["vyomgrid-theme-v2"]` and applied at parse time by an inline `<script>` in
+`index.html` (not `main.tsx`, which no longer touches the theme — one bootstrap, no flash).
+`:root` carries the light palette and `:root[data-theme="dark"]` the dark override, because
+`Nav.tsx` *deletes* the attribute for the default theme. The key is versioned: the previous
+`vyomgrid-theme` was written on every mount rather than only on toggle, so every existing user
+had a `"dark"` value whether or not they chose it — persisting now happens only in the toggle's
+own handler. Inter is **self-hosted** (`src/assets/inter-*.woff2`, one variable file per subset,
+`@font-face` at the top of `index.css`): `--font-sans` had named Inter since the design system
+was written while no font was ever loaded, so the app had always rendered in the system UI font.
+No Google Fonts CDN — the hosted app must not phone out on a cold load. This supersedes the
+2026-08-26 dark-default entry in `docs/status/backend-ui.md`, which stands as history.
+
 `Approvals.tsx` (phase-b/27 unit S5): each pending card shows an age pill from the row's
-`age_days`, colour-banded by `ageBand()` (`fresh` 0–2 / `aging` 3–6 / `stalled` ≥ 7 days —
-display constants, tunable without an ADR); a `.urgency-banner` when `urgency_raised_by` is
-set; and a "Raise urgency" reason input (`raiseUrgency` → `POST /api/approvals/{id}/urgency`)
-for any viewer who is not the item's assignee.
+`age_days`, colour-banded by `ageBand()` (0–2 / 3–6 / ≥ 7 days — display constants, tunable
+without an ADR). The band **labels** are read by non-technical signers and live in `src/copy.ts`
+as `AGE_BAND_LABEL` ("new" / "waiting a few days" / "overdue"; the internal band names
+`fresh`/`aging`/`stalled` survive only as `className` suffixes). Also: a `.urgency-banner` when
+`urgency_raised_by` is set; and a labelled "Raise urgency" reason input (`raiseUrgency` →
+`POST /api/approvals/{id}/urgency`) for any viewer who is not the item's assignee.
+
+**Card copy is centralised (`src/copy.ts`, 2026-09-09).** `PERSONA_LABEL`/`personaLabel()`,
+`APPROVAL_TITLE`, `DECISION`, `DOSSIER_SECTION_LABEL`, `ARC42_SECTION_LABEL` and
+`REQUIRED_PERSONA_GATE` are the single source for every user-facing name, and the tests assert
+those constants rather than literals (the pattern `ConnectCloud/copy.ts` established). Wire values —
+approval `type`, `decision` verbs, persona keys, arc42 section keys — are unchanged; only labels
+live here. The house rule for the file: no ADR numbers, unit IDs, `§NN`, or `snake_case` in
+rendered text. **Extended 2026-09-09 (part 2)** with the maps the rest of the SPA needed:
+`AGENT_LABEL`/`agentLabel()` (run and job `action` values, which arrive in both `snake_case` and
+`kebab-case` and are normalised before lookup), `STATUS_LABEL`/`statusLabel()` (every run/job
+status — `rejected` reads as "Sent back", the same words as the verb that produces it),
+`FAILURE_CLASS_LABEL`/`failureClassLabel()` (the ten frozen classes of
+`agent_core/connector_failures.py`, as short badge text; the *remediation* prose stays in
+`ConnectCloud/copy.ts::CLOUD_FAILURE_CLASS_COPY`), `DEPENDENCY_EVIDENCE_LABEL`
+(`derived｜declared｜unknown`), and the shared `humaniseKey()` every lookup falls back to —
+acronym-aware sentence case, so an unmapped key renders "UX designer", never "ux designer".
+`personaLabel()` now shares that fallback. **No `.replace(/_/g, " ")` remains in any non-test
+`.tsx`**, which is the property that keeps a raw key off a screen.
+
+`Approvals.tsx` also resolves `assigned_to` to a display name via
+`fetchOrgMembers` + `src/members.ts::memberName` (a failed members fetch degrades to the raw id
+and never blocks the inbox), and renders `run_id` as a short link to the run rather than a bare
+UUID — the `id={`run-${run_id}`}` deep-link anchor is unchanged.
+
+**`DecisionActions` layout (unit D12 verbs unchanged, 2026-09-09):** the six verbs are no longer one
+flat row of equal weight. `approve` (filled) / `approve_with_conditions` / `reject` lead; `hold`,
+`recycle` and `kill` sit behind an "Other options" `<details>` whose `open` is a **constant** — never
+derived from the viewer, per [ADR 0018](../../../decisions/0018-phase-d-four-location-nav-supersedes-dashboard-spec.md)/[ADR 0037](../../../decisions/0037-persona-slots-are-admin-assigned-display-is-open-to-all.md).
+Each verb's consequence is visible text (it was a `title=` tooltip, unreachable on touch and
+unreliable under a screen reader); the reason and note inputs have real `<label>`s. A decision now
+raises a toast — before this, approving gave no feedback at all while *Raise urgency* beside it did.
+
+**`seam_change` card (unit D8, [ADR 0094](../../../decisions/0094-a-feature-is-decided-twice-the-level-1-gate-and-the-callback-benchmark.md) §4, rewritten 2026-09-09):**
+this card's whole payload is wire-shaped (`seam_key`, `consumer_block_key`, `evidence`,
+`breaks_existing_callers`) and the 2026-09-09 part-1 pass deliberately left it alone rather than
+half-rewrite it. It now opens with **"This change alters something other parts of the product
+depend on"** and the seam rendered through `humaniseKey()`; `breaks_existing_callers` is stated as
+a claim with its source — *"the person proposing it says it will / will not break what currently
+depends on it"* — because the server takes that flag verbatim and holds no opinion of its own on it
+(`_helpers.open_seam_change`, spec Review Note 6). The consumer list is headed **"What depends on
+it"** with each `evidence` value as `DEPENDENCY_EVIDENCE_LABEL` ("found in the code" / "declared by
+its owner" / "not confirmed"); an `unknown` `consumers_state` says the list may be incomplete in
+those words rather than emitting "unknown consumers — human check". `proposed_change` stays a raw
+JSON dump behind its existing `<details class="tech-detail">` (summary: "Exactly what is being
+changed"), and the raw keys stay visible there — nothing is hidden, only demoted.
 
 **`planning_question` card (unit D16, [ADR 0108](../../../decisions/0108-a-clarifying-question-is-a-routed-approval-and-the-answer-re-invokes-planning.md) §6, spec phase-d/25 `tasks/03`, 2026-09-08):**
 `Approvals.tsx` renders the clarifying-question thread from `patch_data` — each question with one
-`<textarea>` answer field (once resolved, the answer sits beside its question), the target `persona`,
-the `assigned_to` user (or "unassigned — an org admin can answer as tier-1b substitute"), and
-`round n` as plain text. **No round governor** — no threshold comparison on `round`, no colour
+`<textarea>` answer field (once resolved, the answer sits beside its question), the target `persona` and
+`assigned_to` (both in the card header, as display names; when unassigned, "nobody is assigned yet
+— an org admin can answer instead"), and `round n` as plain text. **No round governor** — no threshold comparison on `round`, no colour
 change, no warning, no disabled control at any count (VD8; [ADR 0039](../../../decisions/0039-blocking-edges-have-no-budget-staleness-is-surfaced-not-enforced.md)).
 `DecisionActions` gains `hideRecycle` (the `planning_question` card shows the other five verbs only —
 VD11) and `answers` / `approveBlocked` (the answers ride `approve`/`approve_with_conditions`; the
@@ -261,11 +321,41 @@ the primary UX — Review Note 4). The reject path is spelled out on the card: a
 becomes the answer of record and planning re-runs; `kill` abandons the run.
 
 **`ui_review` card (unit D17, [ADR 0109](../../../decisions/0109-the-ux-diff-review-and-the-security-compliance-gate-are-two-more-conditional-persona-gates.md) §4, spec phase-d/26 `tasks/03`, 2026-09-08):**
-`Approvals.tsx` renders the PR link (the shared `approval.pr_url` block), the matched UI paths from
-`patch_data.matched_paths`, the `ux_designer` persona and its `assigned_to` (or "unassigned — an org
-admin can sign off as tier-1b substitute"), and one sentence stating plainly that **approving opens
-the `feature_build_pr` merge gate and rejecting leaves the PR draft** (and posts an ADR 0013
-blocker). `DecisionActions` gets `hideRecycle` for this type too (recycle is a server `422`). No new
+`Approvals.tsx` renders the PR link (the shared `approval.pr_url` block), the `ux_designer` persona and
+its `assigned_to` (as display names in the card
+header; when unassigned, "nobody is assigned yet — an org admin can sign off instead"), and one
+sentence stating plainly, **in the reviewer's terms rather than the schema's**, that approving makes
+the change ready to merge and sending it back keeps it a draft with the reason posted on it
+(the `feature_build_pr` gate and the ADR 0013 blocker are the mechanism, named in code comments).
+
+**Stage A — the card shows the change, not the paths ([ADR 0110](../../../decisions/0110-the-ui-review-gate-shows-the-change-not-the-file-paths-capture-is-runtime-side-attached-and-best-effort.md), 2026-09-09).**
+Until this, the card answered "does this look and behave as intended?" with
+`patch_data.matched_paths` — a list of repository paths, in front of a persona who is non-technical
+by definition. It now leads with two derived things and demotes the paths behind a
+`<details class="tech-detail">` whose `open` is a **constant** (ADR 0018/0037):
+
+- **"What this changes"** — the screens the changed paths affect ("Approvals *(1 file)*",
+  "Settings *(2 files)*"), with named screens first and the generic buckets
+  (*Parts shared across several screens* / *Styling and layout* / *Tests covering the interface* /
+  *Other parts of the interface*) last.
+- **"Wording that changed"** — user-facing string literals as before/after
+  ("'Reject' *becomes* 'Send back'"), or as separate added/removed lists when a hunk's counts do not
+  match. Never fuzzily paired.
+
+Derived in the **execution runtime** by the new pure module `agent_core/ui_change_summary.py`
+(ADR 0110 §1 — the hosted app still never executes; ADR 0015 untouched), called from `cmd_build`
+right where it already computes `ui_paths`. **`agent_core/ui_touching.py` is unchanged** — its rule
+is frozen and decides *whether* a human reviews; this decides only *what* they are shown, and
+consumes its output. The result **attaches** as `patch_data.ui_evidence` **beside**
+`matched_paths`, which keeps its meaning as the record of why the gate opened (ADR 0110 §2, the
+ADR 0073 rule). Capture is **best-effort and never blocks the gate** (§3): `summarise_ui_change`
+cannot raise, and on failure the card shows `UI_REVIEW.captureFailed` and still renders the gate and
+the paths. **No migration** — `patch_data` is opaque JSON, and a `ui_review` row written before
+Stage A has no `ui_evidence` key and falls back to the paths. Card copy is `UI_REVIEW` in
+`src/copy.ts`; the shape is `UiReviewEvidence` in `src/types.ts`. `agent-cli build`'s own stderr
+summary prints the same screens and wording-change count, so the CLI and the inbox tell one story.
+**Stage B (screenshots, opt-in per repo via `repo_connections.repo_profile`) is specified in ADR 0110
+§4 and not scheduled**; ADR 0109 §5 / VD7's per-repo UI-path override stays **open** (ADR 0110 §5). `DecisionActions` gets `hideRecycle` for this type too (recycle is a server `422`). No new
 nav location ([ADR 0018](../../../decisions/0018-phase-d-four-location-nav-supersedes-dashboard-spec.md)) — `Nav.tsx` untouched.
 
 **Activity/fleet view UI (phase-d/05 task 02, sessions 2a+2b done 2026-08-24 — spec's frontend task
@@ -288,7 +378,7 @@ agent-specific and has no defined repo→argv mapping for arbitrary actions. **L
 search trigger — see [backend-ui.md](../../../status/backend-ui.md)); scroll-restore was
 re-verified only by code path, not by hand. Build/typecheck/pytest all pass.
 
-**Sessions UI (phase-d/09 task 02, done 2026-08-24):** `Sessions.tsx` (list, the same
+**Sessions UI (phase-d/09 task 02, done 2026-08-24; copy pass 2026-09-09):** `Sessions.tsx` (list, the same
 fetch/filter pattern the old `RunList.tsx` used) and `SessionDetail.tsx` (digest as preformatted
 text — no Markdown renderer dependency exists in this frontend yet — participants, linked runs,
 reviewed/unreviewed marker,
@@ -299,6 +389,24 @@ cost / tokens / prompt-hash line under the header ("—" when not captured); `Ac
 (`components/FileSessionHistory.tsx`) listing the run's modified files — no dedicated per-file view
 exists elsewhere to reuse — each backed by `GET /api/files/context`. All four routes 503 cleanly
 when `AGENT_REPO_ROOT` is unset rather than erroring past it.
+
+**Both were rewritten for a reader in the 2026-09-09 part-2 copy pass.** `RunDetail.tsx` was the
+worst surface in the SPA: six `<details>` accordions whose only content was
+`JSON.stringify(context[key], null, 2)`, labelled with the agent's name and nothing else. Each of
+the six is now a heading plus one sentence saying what the reader is looking at ("Read the product",
+"Checked past incidents", "Worked out the impact", "Corrected the code", "Planned the work", "Built
+it"), with the ContextBus blob demoted behind a `<details class="tech-detail">` whose `open` is a
+**constant** ([ADR 0018](../../../decisions/0018-phase-d-four-location-nav-supersedes-dashboard-spec.md)/[ADR 0037](../../../decisions/0037-persona-slots-are-admin-assigned-display-is-open-to-all.md)).
+The full `run_id` UUID and the `prompt_hash` no longer sit in body text — both are 8-character
+`<code>` chips carrying the full value in `title`. `Sessions.tsx`/`SessionDetail.tsx` lost
+"digest"/"ratify"-shaped vocabulary: the column reads "What it was about", the section is
+**"Summary"**, the close button is **"Finish and summarise"**, and the reviewed markers are
+"Summary checked" / "Summary needs checking" / "Nobody has checked this yet." `Agents.tsx` stops
+printing the `hitl_rows` index numbers from `docs/product/hitl-decision-model.md` (a reference for
+us, meaningless to a reader) and shows only how many situations the agent asks a person to decide;
+the enable toggle reads On/Off. `Activity.tsx`'s agent filter, "Agent" column and by-agent grouping
+all go through `agentLabel()`, its status filter through `statusLabel()`, and the live indicator no
+longer says "SSE" or "Polling" to a customer.
 
 **Both large SPA surfaces are folders (2026-09-04).** `pages/Settings/` holds one module per
 panel (`OrgSection`, `MembersSection`, `ReposSection`, `RuntimeConfigSection`, `TokensSection`,
@@ -312,14 +420,24 @@ largest module in the panel on purpose — playbook §4 / ADR 0082 §6 keep the 
 three flows, not one parameterised column.
 
 **Onboarding checklist (phase-d/06 task 01, done 2026-08-24):** `Settings/OnboardingPanel.tsx`
-renders under each connected-repo row — an "Onboard"/"Re-index" trigger and a polling (2s interval
+renders under each connected-repo row — a set-up trigger and a polling (2s interval
 while `status: "running"`) per-step checklist (☑/☐/⚠️ with counts/errors) against
-`GET .../onboarding`. When the `product_rules` step reports `found: false`, the panel offers
-"start from a template" / "skip" (`POST .../product-rules`), matching D3's never-blocks contract.
-The panel's trigger button reads "Onboard" on first run (`POST .../onboard`) and "Re-index" once
-already onboarded (`POST .../reindex`, Step 8) — same underlying job, two routes for UI clarity —
-and shows a "⚠ stale" hint plus last-reindexed timestamp when `GET .../onboarding`'s `stale` flag is
-set (Step 9). **Unit D6 (spec phase-d/13 `tasks/03`, ADR 0077):** the same panel gained a
+`GET .../onboarding`. When the `repo_profile` step reports `found: false`, the panel offers
+"start from a template" / "skip this" (`POST .../repo-profile`), matching D3's never-blocks contract.
+The panel's trigger button is `POST .../onboard` on first run and `POST .../reindex` once already
+onboarded (Step 8) — same underlying job, two routes for UI clarity — and shows an out-of-date hint
+plus a last-read timestamp when `GET .../onboarding`'s `stale` flag is set (Step 9).
+**Copy rewritten 2026-09-09 (part 2)** — this panel is the first screen a new admin sees, and it was
+naming our artefacts rather than their repository. The trigger now reads **"Set up" / "Re-scan" /
+"Setting up…"**; the four step labels are **"We can reach your repository" / "Your code has been
+read" / "Your project notes" / "Your documentation has been read"** (`CHECKLIST_STEP_LABELS`); the
+`map_built` counts render as *files · links between them · endpoints · data types* rather than
+`edge(s)`/`entit(y|ies)`, which are the indexer's vocabulary and not an admin's; `materialized (…)`
+is now `saved in …`; the raw `status: <wire value>` hint goes through `statusLabel()`; and the
+prerequisite heading is **"Before setup can succeed"**. `ProductProfilePanel`'s category states are
+`not started` / `in progress` / `awaiting your signature` / **`signed off`** — the last renamed from
+"ratified", matching part 1's "Ratify" → "Sign off" on the Dossier. Every one of these is a label
+only: `status === "ratified"` and every other wire comparison is untouched. **Unit D6 (spec phase-d/13 `tasks/03`, ADR 0077):** the same panel gained a
 "Before an onboard can succeed" prerequisite list (from `GET .../onboarding`'s `prerequisites`), a
 prominent rotate-and-re-enter warning when `credential_in_url` is set, and the exact
 `local_onboard_command` block for a `local` connection. A new
@@ -379,9 +497,9 @@ and `claimDossierPersona` are deleted.
 assignee `<select>` is replaced by "⚙️ Auto — enabled by ‹admin›" (a non-admin sees the same,
 read-only). A gate whose `patch_data.auto === true` renders "⚙️ Decided by auto — delegated by
 ‹admin› · ‹model›" with the model rationale in a `<details>` — visibly distinct from both a plain
-"Resolved by" and the "(substitute)" line. The Approve/Reject controls stay enabled for a human
+"Resolved by" and the substitute line (now "— standing in for the assignee", not "(substitute)"). The Approve/Reject controls stay enabled for a human
 while such a gate is unresolved (auto locks no one out, VD6).
-**unit D10 `tasks/06` ([ADR 0100](../../../decisions/0100-the-required-persona-set-is-computed-per-feature-and-ratified-at-level-1.md) §3):** `Level1Panel` renders the computed required-persona set at the level-1 gate — a per-persona checklist (each proposed persona pre-checked, with its one-line reason and the over-inclusive note), which the signer edits before approving; `approveApproval(gate.id, [...ratified])` sends the edited set. An empty selection shows the "no persona gates — proceeds to the go/no-go alone" hint. Once the gate is resolved the panel lists the ratified set → which gate each opened. The persona gates themselves (`feature_scope`/`feature_spec`/`test_coverage`/`ux_intent`/`security_review`, the last added by unit D17) now appear only after level-1 approval, and only for ratified personas; `REQUIRED_PERSONA_GATE` in `Dossier.tsx` carries the label shown for each (`security_compliance → "security_review (constraints sign-off)"`). **unit D15 (ADR 0104 §5, spec phase-d/23 `tasks/03` step 8):** `canAct` widens from "assigned architect or admin" to "assigned architect, product_manager or tech_lead, or admin" (`LEVEL_1_ELIGIBLE_PERSONAS`); a requester-self-block is **not** duplicated client-side (`requested_by` may be an email the SPA's `Me` does not carry) — a self-resolve attempt surfaces the server's `403` as the ordinary error banner. A "Work request" block renders `request_text`/`requested_by` when present, and a kind-correction `<select>` (options from the shared `WORK_KINDS` list `RaiseRequestModal.tsx` exports) seeds from `dispatch.work_kind`/`dossier.work_kind` and is sent as `approveApproval(gate.id, [...ratified], workKind)`'s third argument.
+**unit D10 `tasks/06` ([ADR 0100](../../../decisions/0100-the-required-persona-set-is-computed-per-feature-and-ratified-at-level-1.md) §3):** `Level1Panel` renders the computed required-persona set at the level-1 gate — a per-persona checklist (each proposed persona pre-checked, with its one-line reason and the over-inclusive note), which the signer edits before approving; `approveApproval(gate.id, [...ratified])` sends the edited set. An empty selection shows the "no persona gates — proceeds to the go/no-go alone" hint. Once the gate is resolved the panel lists the ratified set → which gate each opened. The persona gates themselves (`feature_scope`/`feature_spec`/`test_coverage`/`ux_intent`/`security_review`, the last added by unit D17) now appear only after level-1 approval, and only for ratified personas; `REQUIRED_PERSONA_GATE` now lives in `src/copy.ts` and carries a plain-language ask for each rather than the wire name (`security_compliance` → "Sign off on the security and compliance rules"); the checklist renders `personaLabel(p)`, not the raw key, which is what it showed before 2026-09-09. **unit D15 (ADR 0104 §5, spec phase-d/23 `tasks/03` step 8):** `canAct` widens from "assigned architect or admin" to "assigned architect, product_manager or tech_lead, or admin" (`LEVEL_1_ELIGIBLE_PERSONAS`); a requester-self-block is **not** duplicated client-side (`requested_by` may be an email the SPA's `Me` does not carry) — a self-resolve attempt surfaces the server's `403` as the ordinary error banner. A "Work request" block renders `request_text`/`requested_by` when present, and a kind-correction `<select>` (options from the shared `WORK_KINDS` list `RaiseRequestModal.tsx` exports) seeds from `dispatch.work_kind`/`dossier.work_kind` and is sent as `approveApproval(gate.id, [...ratified], workKind)`'s third argument.
 **phase-b/26 (unit S4):** under every gate, a `RecommendationsBlock` lists that gate's
 recommendations as distinct "💬 Recommendation" rows (author + timestamp + italic body) and,
 while the gate is `pending`, shows any member an input + "Add recommendation" button

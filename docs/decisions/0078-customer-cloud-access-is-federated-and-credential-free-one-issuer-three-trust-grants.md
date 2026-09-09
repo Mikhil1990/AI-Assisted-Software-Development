@@ -1,6 +1,6 @@
 # 0078. Customer cloud access is federated and credential-free: one issuer, three trust grants
 
-**Status:** Accepted (decision recorded; nothing built)
+**Status:** Accepted — **built** (unit R12, spec phase-b/30, 2026-09-03; the Azure leg verified live per [0080](0080-the-azure-leg-federates-through-a-managed-identity-in-our-tenant-not-through-our-own-issuer.md); amended by 0080/0084, §5 narrowed by [0087](0087-aws-multi-region-reads-are-per-grant-and-never-silently-default.md))
 **Date:** 2026-09-02
 **Unit:** R12 — customer-granted cloud access · spec
 [phase-b/30](../constitution/specs/phase-b/30-customer-granted-cloud-access/spec-plan.md) ·

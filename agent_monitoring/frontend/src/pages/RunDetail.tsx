@@ -9,6 +9,7 @@ import FileSessionHistory from "../components/FileSessionHistory";
 import PipelineStages from "../components/PipelineStages";
 import StatusBadge from "../components/StatusBadge";
 import { PageHeader } from "../components/ui";
+import { agentLabel } from "../copy";
 import { formatDateTime, formatDuration } from "../format";
 import type { PipelineStage, Run } from "../types";
 
@@ -17,13 +18,13 @@ import type { PipelineStage, Run } from "../types";
 // docs/implementation-plan.md § Phase B v1.5's competitive scan). No backend schema
 // change: this just knows the ContextBus field names agent_core/context/context_bus.py
 // defines and groups them by which agent in the six-agent loop wrote them.
-const AGENT_SECTIONS: { key: string; label: string }[] = [
-  { key: "product_understanding", label: "Product Understanding" },
-  { key: "past_incidents", label: "Incident Learning" },
-  { key: "change_impact_report", label: "Change Impact Analysis" },
-  { key: "code_correction", label: "Code Correction" },
-  { key: "feature_plan", label: "Feature Planning" },
-  { key: "feature_build", label: "Feature Build" },
+const AGENT_SECTIONS: { key: string; label: string; blurb: string }[] = [
+  { key: "product_understanding", label: "Read the product", blurb: "What the agent understood this product to be before touching anything." },
+  { key: "past_incidents", label: "Checked past incidents", blurb: "Things that have gone wrong here before, and were worth avoiding again." },
+  { key: "change_impact_report", label: "Worked out the impact", blurb: "What this change was expected to affect." },
+  { key: "code_correction", label: "Corrected the code", blurb: "Fixes made to the code itself." },
+  { key: "feature_plan", label: "Planned the work", blurb: "The plan the build followed." },
+  { key: "feature_build", label: "Built it", blurb: "What was actually written, and where." },
 ];
 
 export default function RunDetail() {
@@ -62,16 +63,18 @@ export default function RunDetail() {
       <PageHeader
         title={
           <>
-            {run.repo} — {run.action} <StatusBadge status={run.status} />
+            {run.repo} — {agentLabel(run.action)} <StatusBadge status={run.status} />
           </>
         }
         description={
           <>
-            Run <code>{run.run_id}</code> · started {formatDateTime(run.started_at)}
+            Started {formatDateTime(run.started_at)}
             {run.completed_at && ` · completed ${formatDateTime(run.completed_at)}`}
             {duration && ` · took ${duration}`}
-            {" · initiated by "}
+            {" · started by "}
             <strong>{run.initiated_by ?? "unknown"}</strong>
+            {" · reference "}
+            <code title={run.run_id}>{run.run_id.slice(0, 8)}</code>
           </>
         }
         actions={
@@ -96,32 +99,39 @@ export default function RunDetail() {
             ? `${run.input_tokens ?? "?"} in / ${run.output_tokens ?? "?"} out`
             : "—"}
         </strong>
-        {" · Prompt "}
-        {run.prompt_hash ? <code>{run.prompt_hash}</code> : <strong>—</strong>}
+        {run.prompt_hash && (
+          <>
+            {" · Prompt fingerprint "}
+            <code title={run.prompt_hash}>{run.prompt_hash.slice(0, 8)}</code>
+          </>
+        )}
       </p>
 
       <PipelineStages stages={stages} runId={run.run_id} />
 
       {context ? (
         <>
-          <h2>Agent timeline</h2>
+          <h2>What each agent did</h2>
           {AGENT_SECTIONS.filter((s) => context[s.key] != null).map((section) => (
-            <details key={section.key} className="agent-section">
-              <summary>
-                {section.label}
-                {producedBy?.[section.key] && (
-                  <span className="hint" style={{ margin: "0 0 0 8px" }}>
-                    produced by {producedBy[section.key]}
-                  </span>
-                )}
-              </summary>
-              <pre>{JSON.stringify(context[section.key], null, 2)}</pre>
-            </details>
+            <div key={section.key} className="agent-section">
+              <h3 style={{ margin: "12px 0 2px" }}>{section.label}</h3>
+              <p className="hint" style={{ margin: "0 0 4px" }}>
+                {section.blurb}
+                {producedBy?.[section.key] && ` Recorded by ${agentLabel(producedBy[section.key])}.`}
+              </p>
+              {/* The payload is a ContextBus blob whose shape is per-agent and not
+                  designed to be read (agent_core/context/context_bus.py). Collapsed by a
+                  CONSTANT `open` — never derived from the viewer (ADR 0018/0037). */}
+              <details className="tech-detail">
+                <summary>What it recorded (technical detail)</summary>
+                <pre className="report">{JSON.stringify(context[section.key], null, 2)}</pre>
+              </details>
+            </div>
           ))}
 
           {changeImpactReport && (
             <>
-              <h2>Report</h2>
+              <h2>What this change affects</h2>
               <pre className="report">{changeImpactReport}</pre>
             </>
           )}
@@ -129,7 +139,7 @@ export default function RunDetail() {
           {modifiedFiles && <FileSessionHistory files={modifiedFiles} />}
         </>
       ) : (
-        <EmptyState message="No context snapshot recorded for this run." />
+        <EmptyState message="This run recorded nothing about what it did." />
       )}
     </div>
   );

@@ -1,6 +1,6 @@
 # 0070. Repository access is one provider-agnostic git path, and onboarding runs local-first
 
-**Status:** Accepted (decision recorded; nothing built)
+**Status:** Accepted — **built** (unit X3, spec phase-b/29, 2026-09-01 — X1 unblocked; a live private-repo clone remains the one unverified step)
 **Date:** 2026-09-01
 
 ## Context

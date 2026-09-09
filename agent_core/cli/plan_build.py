@@ -894,6 +894,21 @@ def cmd_build(args: argparse.Namespace) -> int:
                 p for p in changed_paths_in_patch(result.patch) if path_is_ui_touching(p)
             ]
             if ui_paths:
+                # unit D17 Stage A (ADR 0110). The gate used to answer "does this look and
+                # behave as intended?" with `matched_paths` alone — a list of file paths,
+                # put in front of a persona who is non-technical by definition. This
+                # derives the screens those paths affect and the wording the diff changes,
+                # both pure functions of `result.patch` (ADR 0110 §1: capture is
+                # runtime-side, never hosted).
+                #
+                # It ATTACHES beside `matched_paths` and never rewrites it (§2) — the
+                # frozen rule's output stays the record of why this gate opened — and it
+                # CANNOT block the gate (§3): `summarise_ui_change` catches its own
+                # failures and reports `capture_failed` rather than raising, so a
+                # derivation bug never stops a merge.
+                from agent_core.ui_change_summary import summarise_ui_change
+
+                ui_evidence = summarise_ui_change(result.patch, ui_paths)
                 conn = monitoring_db.get_connection()
                 try:
                     monitoring_db.create_ui_review_approval(
@@ -905,6 +920,7 @@ def cmd_build(args: argparse.Namespace) -> int:
                                 "dossier_id": dossier_id,
                                 "pr_url": result.pr_url,
                                 "matched_paths": ui_paths,
+                                "ui_evidence": ui_evidence,
                                 "persona": "ux_designer",
                             }
                         ),
@@ -927,6 +943,21 @@ def cmd_build(args: argparse.Namespace) -> int:
                     "    Why: the ratified persona set includes 'ux_designer' and these "
                     "changed paths are UI-touching:\n"
                     + "".join(f"      - {p}\n" for p in ui_paths)
+                    # ADR 0110 Stage A — the same derived evidence the card leads with, so
+                    # the CLI and the inbox tell the reviewer the same story.
+                    + (
+                        "    Screens affected: "
+                        + ", ".join(str(g["screen"]) for g in ui_evidence.get("screens", []))
+                        + "\n"
+                        if not ui_evidence.get("capture_failed") and ui_evidence.get("screens")
+                        else ""
+                    )
+                    + (
+                        f"    Wording changes detected: {len(ui_evidence.get('text_changes') or [])}\n"
+                        if not ui_evidence.get("capture_failed")
+                        else "    (Could not summarise this change for the reviewer; the "
+                        "gate still opened.)\n"
+                    )
                     + f"    Owed by: the UX Designer ({assignment}).\n"
                     "    No 'feature_build_pr' merge gate was created. Next: approve the "
                     "ui_review gate — that is what opens the merge gate — or reject it and "

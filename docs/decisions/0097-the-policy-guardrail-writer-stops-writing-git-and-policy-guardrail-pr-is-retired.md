@@ -1,6 +1,6 @@
 # 0097. The policy-guardrail writer stops writing git; `policy_guardrail_pr` is retired loudly, not silently
 
-**Status:** Accepted (decision recorded; nothing built)
+**Status:** Accepted — **built** (unit D9 `tasks/06`, 2026-09-06 — the guardrail writer appends to the hosted repo profile; `policy_guardrail_pr` retired)
 **Date:** 2026-09-05
 **Supersedes the write path of:** [phase-3/05](../constitution/specs/phase-3/05-policy-guardrail-flow/spec-plan.md)
 `tasks/02` — the approval flow, the payload and the human gate survive; the branch → commit → push →

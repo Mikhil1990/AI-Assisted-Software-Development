@@ -1,6 +1,6 @@
 # 0001. Dashboard is the primary HITL decision surface; PR stays synced as secondary
 
-**Status:** Accepted
+**Status:** Accepted — the PR-sync mechanism is narrowed by [0064](0064-the-hosted-pr-review-gate-posts-on-a-human-decision-and-never-blocks-merge.md): nothing posts to a PR before a human decision, and the decision writes one sticky comment — no commit status, check run, or draft→ready transition. Dashboard primacy stands (see the amendment at the end).
 **Date:** 2026-08-22
 
 ## Context
@@ -34,3 +34,14 @@ authoritative. CLI/PR remains a valid execution and audit log, not a competing d
   explicitly not built yet — tracked as a gap, not silently assumed to work.
 - This does not deprecate `agent-cli`'s existing subprocess-based commands; they remain the CI/headless
   path and still write to the same approval store.
+
+## Amendment (2026-09-08) — the PR-sync channel is narrowed by ADR 0064; dashboard primacy stands
+
+[ADR 0064](0064-the-hosted-pr-review-gate-posts-on-a-human-decision-and-never-blocks-merge.md) replaced
+this ADR's sync-channel mechanics for hosted PR-triggered runs: a run posts **nothing** to the PR until
+a human decides, and the decision writes **one idempotent sticky comment** (the approve assessment, or
+[ADR 0013](0013-rejection-pushes-back-to-the-pr-as-a-blocker.md)'s blocker) — **no commit status, no
+Check Run, no draft→ready transition**, which would make the platform a merge-blocking authority. This
+ADR's surviving core — the dashboard (today the hosted app's approval inbox) is the primary decision
+surface and a PR-side action is never authoritative — is unchanged. Architecture prose that still
+describes comment/status-check/draft→ready write-back on every approval predates 0064 and defers to it.

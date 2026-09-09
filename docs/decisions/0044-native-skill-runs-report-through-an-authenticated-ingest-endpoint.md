@@ -129,3 +129,10 @@ ingest endpoint's request body may gain those fields later without a breaking ch
 - **Open question #9 closes** — decided by ADR 0032, built by unit P2.
 - ADR 0032 §*Consequences* item 2 is fully addressed. Item 3 is addressed for the run-reporting call;
   the auth boundary's half was closed by ADR 0042.
+
+## Amendment (2026-09-08) — the fail-open spool is narrowed by ADR 0101
+
+[ADR 0101](0101-an-agent-input-is-admission-checked-against-an-approved-packet-and-it-fails-closed.md)
+narrows this ADR's fail-open posture to **reporting**: run reporting still fails open into the local
+spool with replay, but an agent **input** is admission-checked against an approved packet and fails
+**closed**, with no override.

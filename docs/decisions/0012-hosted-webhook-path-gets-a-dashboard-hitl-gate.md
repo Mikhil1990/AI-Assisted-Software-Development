@@ -1,6 +1,6 @@
 # 0012. The hosted webhook path gets a dashboard HITL gate, same as the local path
 
-**Status:** Accepted (decision recorded; not yet built)
+**Status:** Accepted — **built** (unit R11, spec phase-b/28, 2026-08-31), shaped by [0064](0064-the-hosted-pr-review-gate-posts-on-a-human-decision-and-never-blocks-merge.md): the gate governs the outward PR signal and never blocks merge
 **Date:** 2026-08-22
 
 ## Context

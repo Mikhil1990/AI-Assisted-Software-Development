@@ -132,3 +132,11 @@ personas dropped by the new set are withdrawn, not deleted, and say why.
   vocabulary a computed set draws from. That file must be reconciled, not left describing a fixed list.
 - **The trivial-change path gets materially shorter**, which is the point: a dependency bump can
   legitimately ratify an empty persona set at level 1 and proceed with the two mandatory stops alone.
+
+## Amendment (2026-09-08) — §3's architect-only level-1 assignment is widened by ADR 0104 §5
+
+[ADR 0104](0104-work-is-a-human-written-request-with-a-kind-label-and-the-level-1-gate-is-its-single-intake-decision.md)
+§5 (unit D15) widened the level-1 resolve gate: any ONE of `architect｜product_manager｜tech_lead` (plus
+the org-admin substitute) resolves it — never all three — and the dossier's own requester is refused
+even as an admin substitute. The "assigned to the `architect` persona" line in §3 above is the display
+slot, not the eligibility rule.

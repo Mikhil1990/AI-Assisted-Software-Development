@@ -84,3 +84,15 @@ Specifically:
   (infra audit) is the code it starts from.
 - **A recurring `infra_audit` extension question is now settled:** extending live-query to GCP/AWS
   is additive under this ADR's boundary and does not need its own ADR; anything that writes does.
+
+## Amendment (2026-09-08) — the credential-location clause is narrowed by ADRs 0078/0079/0083
+
+[ADR 0078](0078-customer-cloud-access-is-federated-and-credential-free-one-issuer-three-trust-grants.md)
+§7 and [ADR 0079](0079-federated-cloud-credentials-resolve-through-their-own-seam-not-secretresolver.md)
+narrowed "read-only cloud credentials, held in the execution runtime, never in the hosted app": cloud
+access is now **federated and credential-free** — customer-created trust grants, short-lived credentials
+resolved through the `cloud_credentials` seam, exercisable from the hosted worker. What is untouched and
+re-affirmed: **read-only, propose-only** — agents never apply a cloud mutation; the org's IAM and a
+human gate are the write boundary. [ADR 0083](0083-connector-remediation-is-a-bounded-hosted-llm-pass-that-never-writes-to-a-customer-cloud.md)
+narrowed it again for the remediation pass. The "hosted-app-held cloud credentials" ruled-out line above
+predates federation and is superseded on that specific point.

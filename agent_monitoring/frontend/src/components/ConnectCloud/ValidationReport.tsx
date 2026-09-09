@@ -6,6 +6,7 @@
 // contract reviewable in one place.
 
 import { AlertTriangle, CheckCircle2, CircleDashed } from "lucide-react";
+import { failureClassLabel } from "../../copy";
 import { relativeTime } from "../../format";
 import type {
   CloudGrant,
@@ -144,7 +145,7 @@ export function ValidationReport({ grant, attempts }: { grant: CloudGrant; attem
               {state === "failed" && c.failure_class && (
                 <span className="badge badge-queued" style={{ marginLeft: 6 }}>
                   <span className="badge-dot" />
-                  {c.failure_class.replace(/_/g, " ")}
+                  {failureClassLabel(c.failure_class)}
                 </span>
               )}
               <div className="hint" style={{ margin: "2px 0 0 20px" }}>{c.detail}</div>

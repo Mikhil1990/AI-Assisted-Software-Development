@@ -9,6 +9,7 @@ import StatusBadge from "../components/StatusBadge";
 import ConfirmDialog from "../components/ConfirmDialog";
 import { PageHeader } from "../components/ui";
 import { useToast } from "../components/Toast";
+import { agentLabel, statusLabel } from "../copy";
 import { relativeTime } from "../format";
 import type { ActivityItem, Stats, UnifiedStatus } from "../types";
 
@@ -60,7 +61,7 @@ function RowControls({ item, onChanged }: { item: ActivityItem; onChanged: () =>
     setBusy(true);
     try {
       await action();
-      toast(`${verb} ${item.action} on ${item.repo ?? "repo"}`);
+      toast(`${verb} ${agentLabel(item.action)} on ${item.repo ?? "this repo"}`);
       onChanged();
     } catch (e) {
       toast(String(e instanceof Error ? e.message : e), "error");
@@ -92,7 +93,7 @@ function RowControls({ item, onChanged }: { item: ActivityItem; onChanged: () =>
       <ConfirmDialog
         open={confirming}
         title="Cancel this run?"
-        body={`${item.action} on ${item.repo ?? "this repo"} will be cancelled. A running subprocess will be killed.`}
+        body={`${agentLabel(item.action)} on ${item.repo ?? "this repo"} will stop. Work already in progress is ended immediately.`}
         confirmLabel="Cancel run"
         onCancel={() => setConfirming(false)}
         onConfirm={() => {
@@ -117,7 +118,7 @@ function ActivityRow({ item, orgId, onChanged }: { item: ActivityItem; orgId: st
           <span className="cell-primary">{item.repo ?? "—"}</span>
         )}
       </td>
-      <td className="cell-muted">{item.action}</td>
+      <td className="cell-muted">{agentLabel(item.action)}</td>
       <td>
         <StatusBadge status={item.unified_status} />
       </td>
@@ -131,7 +132,7 @@ function ActivityRow({ item, orgId, onChanged }: { item: ActivityItem; orgId: st
             Open →
           </Link>
         ) : (
-          <span className="hint">queued</span>
+          <span className="hint">nothing to open yet</span>
         )}
       </td>
       <td>
@@ -319,7 +320,7 @@ export default function Activity() {
 
   function groupKey(item: ActivityItem): string {
     if (group === "repo") return item.repo ?? "(no repo yet)";
-    if (group === "action") return item.action;
+    if (group === "action") return agentLabel(item.action);
     if (group === "actor") return item.actor ?? "unknown";
     return "";
   }
@@ -343,9 +344,9 @@ export default function Activity() {
         title={
           <>
             Activity
-            <span className={`live-indicator ${live ? "live" : "polling"}`} title={live ? "Live via SSE" : "Polling"}>
+            <span className={`live-indicator ${live ? "live" : "polling"}`} title={live ? "Updating as things change" : "Checking for changes every few seconds"}>
               <span className="badge-dot" />
-              {live ? "Live" : "Polling"}
+              {live ? "Live" : "Checking"}
             </span>
           </>
         }
@@ -380,7 +381,7 @@ export default function Activity() {
           <option value="">All agents</option>
           {agentOptions.map((a) => (
             <option key={a} value={a}>
-              {a}
+              {agentLabel(a)}
             </option>
           ))}
         </select>
@@ -395,7 +396,7 @@ export default function Activity() {
         <select className="select" value={status} onChange={(e) => setParam("status", e.target.value)}>
           {STATUS_OPTIONS.map((s) => (
             <option key={s} value={s}>
-              {s === "" ? "All statuses" : s.replace(/_/g, " ")}
+              {s === "" ? "All statuses" : statusLabel(s)}
             </option>
           ))}
         </select>

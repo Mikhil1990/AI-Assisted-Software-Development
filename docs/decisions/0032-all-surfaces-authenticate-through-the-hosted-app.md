@@ -1,6 +1,6 @@
 # 0032. Every surface authenticates through the hosted web app; there is no anonymous local path
 
-**Status:** Accepted (decision recorded; **the code does not match it yet** — see *Consequences*)
+**Status:** Accepted — **the code matches it now** (phase-b/12 cut the hosted app over to Auth0 + the cookie/PAT pair on 2026-08-29; the anonymous local path is retired). The *Consequences* "does not match it yet" discussion and the local-auth-mode notes below are historical.
 **Date:** 2026-08-27
 **Supersedes:** the remaining half of [0016](0016-local-first-path-stays-independent-of-hosted-accounts.md)
 (the anonymous/no-login local path). Resolves ADR

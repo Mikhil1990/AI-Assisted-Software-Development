@@ -1,6 +1,6 @@
 # 0019. Alembic is the schema-change mechanism for both storage backends; `init_db` stops creating tables
 
-**Status:** Accepted (decision recorded; nothing built)
+**Status:** Accepted — **adopted** (phase-d/01 `tasks/01`, 2026-08-23: Alembic over the existing schema, baseline stamped)
 **Date:** 2026-08-23
 
 ## Context

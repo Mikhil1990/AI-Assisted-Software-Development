@@ -11,6 +11,18 @@
       // bundle download -> /api/me -> first paint. Started here they overlap, and
       // api.ts's fetchMe() adopts this in-flight response instead of issuing a second
       // one. Deliberately dependency-free and inline so it runs at parse time.
+      // Theme before first paint. Light is the default; only a deliberate toggle stores
+      // anything, so an absent key means "never chose" rather than "chose dark". Runs
+      // here rather than in main.tsx so it lands at parse time and there is no flash of
+      // the wrong theme while the module bundle downloads.
+      try {
+        if (localStorage.getItem("vyomgrid-theme-v2") === "dark") {
+          document.documentElement.dataset.theme = "dark";
+        }
+      } catch (e) {
+        /* storage disabled — fall through to the light default */
+      }
+
       try {
         window.__meBoot = fetch("/api/me", {
           credentials: "include",

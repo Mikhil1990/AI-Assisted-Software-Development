@@ -13,6 +13,7 @@ import {
   startOnboarding,
 } from "../../api";
 import ErrorState from "../../components/ErrorState";
+import { statusLabel } from "../../copy";
 import { relativeTime } from "../../format";
 import type {
   OnboardingChecklist,
@@ -61,7 +62,7 @@ function RepoProfileEditor({ orgId, repoId }: { orgId: string; repoId: string })
         const current = e.data as { body?: string; version?: string | null };
         setProfile({ body: current.body ?? "", version: current.version ?? null });
         setError(
-          "Someone else edited this repo profile in the meantime. The current version is shown below — re-apply your change if it still applies."
+          "Someone else edited these notes while you were writing. Their version is shown below — re-apply your change if it still makes sense."
         );
         if (typeof current.body === "string") setDraft(current.body);
       } else {
@@ -73,7 +74,7 @@ function RepoProfileEditor({ orgId, repoId }: { orgId: string; repoId: string })
   }
 
   if (!profile) {
-    return error ? <ErrorState error={error} /> : <p className="hint">Loading repo profile…</p>;
+    return error ? <ErrorState error={error} /> : <p className="hint">Loading your project notes…</p>;
   }
 
   const dirty = draft !== profile.body;
@@ -81,10 +82,10 @@ function RepoProfileEditor({ orgId, repoId }: { orgId: string; repoId: string })
   return (
     <div className="settings-section">
       <p className="hint" style={{ margin: "0 0 4px" }}>
-        This is your document — edit it freely, it is never reviewed or approved. It is
-        written into your working tree as <code>AGENTS.md</code> on the next
-        onboard/re-index run, and is never committed to git. Suggested sections (not
-        enforced): {REPO_PROFILE_HEADINGS.join(" · ")}.
+        This is your document. Edit it freely — nobody reviews or approves it. It is
+        written into your working copy as <code>AGENTS.md</code> the next time this
+        repository is read, and is never committed to git. Suggested headings, none of
+        them required: {REPO_PROFILE_HEADINGS.join(" · ")}.
       </p>
       <textarea
         className="repo-profile-textarea"
@@ -109,10 +110,10 @@ function RepoProfileEditor({ orgId, repoId }: { orgId: string; repoId: string })
 }
 
 export const CHECKLIST_STEP_LABELS: Record<string, string> = {
-  repo_reachable: "Repository reachable",
-  map_built: "Codebase map built",
-  repo_profile: "Repo profile",
-  docs_bridge: "Docs bridge indexed",
+  repo_reachable: "We can reach your repository",
+  map_built: "Your code has been read",
+  repo_profile: "Your project notes",
+  docs_bridge: "Your documentation has been read",
 };
 
 export function stepIcon(step: { status: string; error?: string; found?: boolean } | undefined) {
@@ -127,13 +128,15 @@ export function stepIcon(step: { status: string; error?: string; found?: boolean
 export function stepDetail(name: string, step: { error?: string; found?: boolean; folder?: string; files?: number; edges?: number; endpoints?: number; entities?: number; docs_indexed?: number; sections_indexed?: number; mentions_indexed?: number }): string {
   if (step.error) return step.error;
   if (name === "map_built" && step.files !== undefined) {
-    return `${step.files} file(s), ${step.edges} edge(s), ${step.endpoints} endpoint(s), ${step.entities} entit${step.entities === 1 ? "y" : "ies"}`;
+    return `${step.files} files · ${step.edges} links between them · ${step.endpoints} endpoints · ${step.entities} data types`;
   }
   if (name === "repo_profile") {
-    return step.found ? `materialized (${step.folder ?? ".sdlc-agent"})` : "none yet — start from a template, or skip";
+    return step.found
+      ? `saved in ${step.folder ?? ".sdlc-agent"}`
+      : "none yet — start from a template, or skip this";
   }
   if (name === "docs_bridge" && step.docs_indexed !== undefined) {
-    return `${step.docs_indexed} doc(s), ${step.sections_indexed} section(s), ${step.mentions_indexed} link(s)`;
+    return `${step.docs_indexed} documents · ${step.sections_indexed} sections · ${step.mentions_indexed} links`;
   }
   return "";
 }
@@ -213,13 +216,15 @@ export function OnboardingPanel({ orgId, repoId, isAdmin }: { orgId: string; rep
       <div className="settings-row">
         {isAdmin && (
           <button className="btn btn-primary" disabled={starting || checklist?.status === "running"} onClick={handleStart}>
-            {checklist?.status === "running" ? "Onboarding…" : checklist && checklist.status !== "not_started" ? "Re-index" : "Onboard"}
+            {checklist?.status === "running" ? "Setting up…" : checklist && checklist.status !== "not_started" ? "Re-scan" : "Set up"}
           </button>
         )}
-        {checklist && checklist.status !== "not_started" && <span className="hint">status: {checklist.status}</span>}
-        {checklist?.stale && <span className="hint" style={{ color: "var(--yellow)" }}>stale — a push arrived since the last successful reindex</span>}
+        {checklist && checklist.status !== "not_started" && (
+          <span className="hint">{statusLabel(checklist.status)}</span>
+        )}
+        {checklist?.stale && <span className="hint" style={{ color: "var(--yellow)" }}>Out of date — code has been pushed since we last read this repository</span>}
         {checklist?.last_reindexed_at && (
-          <span className="hint">last reindexed {relativeTime(checklist.last_reindexed_at)}</span>
+          <span className="hint">last read {relativeTime(checklist.last_reindexed_at)}</span>
         )}
       </div>
       {checklist && checklist.status !== "not_started" && (
@@ -237,18 +242,21 @@ export function OnboardingPanel({ orgId, repoId, isAdmin }: { orgId: string; rep
       )}
       {isAdmin && repoProfileMissing && !checklist?.has_repo_profile && (
         <div className="settings-row">
-          <span className="hint">Repo profile missing — degrades quality but never blocks onboarding.</span>
+          <span className="hint">
+            No project notes yet. Adding them makes the agents better at working in this
+            repository; leaving them out never stops setup.
+          </span>
           <button className="btn btn-sm" disabled={repoProfileBusy} onClick={() => handleRepoProfile("template")}>
             Start from a template
           </button>
           <button className="btn btn-sm btn-ghost" disabled={repoProfileBusy} onClick={() => handleRepoProfile("skip")}>
-            Skip
+            Skip this
           </button>
         </div>
       )}
       {checklist?.has_repo_profile && (
         <p className="hint">
-          A starter repo profile is queued — it will be materialized into the working tree on the next onboard/re-index run.
+          A starter set of project notes is ready. It will be written into your working copy the next time this repository is read.
         </p>
       )}
       <RepoProfileEditor orgId={orgId} repoId={repoId} />
@@ -258,9 +266,9 @@ export function OnboardingPanel({ orgId, repoId, isAdmin }: { orgId: string; rep
         <div className="settings-row" style={{ color: "var(--red)" }}>
           <AlertTriangle size={14} />
           <span className="hint" style={{ color: "var(--red)", margin: 0 }}>
-            This repo's stored URL contains an embedded credential. Rotate that token with your
-            git provider, then disconnect and re-connect the repo using a plain URL — inject
-            credentials per-provider, never in the URL.
+            The address we hold for this repository has a password embedded in it. Change
+            that token with your git provider, then disconnect and reconnect this
+            repository using a plain address with no credentials in it.
           </span>
         </div>
       )}
@@ -268,7 +276,7 @@ export function OnboardingPanel({ orgId, repoId, isAdmin }: { orgId: string; rep
       {/* unit D6 (tasks/03 Step 3): the hard prerequisites and their live state. */}
       {checklist?.prerequisites && checklist.prerequisites.length > 0 && (
         <>
-          <p className="hint" style={{ margin: "10px 0 4px" }}>Before an onboard can succeed</p>
+          <p className="hint" style={{ margin: "10px 0 4px" }}>Before setup can succeed</p>
           <ul className="onboarding-checklist">
             {checklist.prerequisites.map((p) => (
               <li key={p.key}>
@@ -288,7 +296,7 @@ export function OnboardingPanel({ orgId, repoId, isAdmin }: { orgId: string; rep
       {checklist?.execution_mode === "local" && checklist.local_onboard_command && (
         <div style={{ margin: "8px 0 0" }}>
           <p className="hint" style={{ margin: "0 0 2px" }}>
-            Run this on the machine that hosts your runtime:
+            Run this on the machine where your own copy of the agents is installed:
           </p>
           <pre className="code-block" style={{ whiteSpace: "pre-wrap", fontSize: 12 }}>
             {checklist.local_onboard_command}

@@ -1,6 +1,6 @@
 # 0096. The repo profile is a hosted document per repo connection, materialized into the working tree and never committed
 
-**Status:** Accepted (decision recorded; nothing built)
+**Status:** Accepted — **built** (unit D9 complete 2026-09-06, spec phase-d/18)
 **Date:** 2026-09-05
 **Narrows:** [ADR 0075](0075-the-documentation-mirror-holds-a-durable-verbatim-copy-of-customer-docs-a-named-exception-to-adr-0015.md)
 — its Decision 2 (no ratification machinery for customer-authored documents) is *extended* to a

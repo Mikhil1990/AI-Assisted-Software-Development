@@ -1,6 +1,6 @@
 # 0077. One product profile per org, auto-provisioned — the org is the product boundary for v1
 
-**Status:** Accepted
+**Status:** Accepted — **built** (unit D6, spec phase-d/13, 2026-09-01: the auto-provisioned per-org profile wired into onboarding; amended by [0095](0095-the-onboarding-interview-learns-repository-roles-and-per-repo-build-and-test.md))
 **Date:** 2026-09-01
 **Builds on:** [ADR 0071](0071-the-product-ontology-is-an-authored-schema-the-onboarding-interview-is-llm-run.md)
 (the ontology is authored, the interview is LLM-run, answers land in a `product_profile` store — this

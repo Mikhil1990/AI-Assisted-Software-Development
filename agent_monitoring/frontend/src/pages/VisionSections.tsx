@@ -128,7 +128,7 @@ function SectionEditor({
               setText(e.target.value);
               setSaveState("idle");
             }}
-            placeholder={`Write §${slot.key} — ${slot.label} as intent. Ratified by the ${slot.personaLabel}.`}
+            placeholder={`Describe "${slot.label}" as you intend it. ${slot.personaLabel} signs this off.`}
           />
           <div className="row-controls" style={{ marginTop: 8 }}>
             <button className="btn btn-primary" disabled={busy || !text.trim()} onClick={handleSave}>
@@ -168,7 +168,7 @@ export default function VisionSections() {
     <div>
       <PageHeader
         title="Vision sections"
-        description="Hand-author any arc42 section as intent for a product with no code yet (unit D5, ADR 0076). An authored section is stored the same way a derived one is, and goes stale the normal way the moment real derivation later disagrees with it — it is never a target the codebase is measured against."
+        description="Describe what you intend to build, before there is code to describe it. What you write here is treated exactly like a section we derived from a real codebase: once the code exists and says something different, this is marked out of date. It is never a target the code is measured against."
       />
       {error ? <ErrorState error={error} /> : null}
       {rows === null ? (
@@ -193,7 +193,8 @@ export default function VisionSections() {
                   <Fragment key={slot.key}>
                     <tr>
                       <td>
-                        §{slot.key} — {slot.label}
+                        {slot.label}
+                        <span className="section-ref">arc42 §{slot.key}</span>
                       </td>
                       <td className="cell-muted">{slot.personaLabel}</td>
                       <td>

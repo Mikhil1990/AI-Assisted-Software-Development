@@ -1,6 +1,6 @@
 # 0081. Connector validation evidence is durable, and every connector failure is classified
 
-**Status:** Accepted (decision recorded; nothing built)
+**Status:** Accepted — **built** (unit R13, spec phase-b/31; extended by [0082](0082-the-connect-flow-is-a-durable-delegable-server-side-record.md)/[0083](0083-connector-remediation-is-a-bounded-hosted-llm-pass-that-never-writes-to-a-customer-cloud.md))
 **Date:** 2026-09-03
 **Unit:** R13 — connector truth & failure taxonomy · spec
 [phase-b/31](../constitution/specs/phase-b/31-connector-validation-evidence-and-failure-taxonomy/spec-plan.md) ·

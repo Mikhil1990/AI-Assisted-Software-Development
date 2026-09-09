@@ -150,3 +150,11 @@ the admin's substitute decision is a human decision, recorded and attributed.
 - **Does not decide:** what platform operations are or who holds platform-admin
   ([ADR 0017](0017-platform-admin-boundary-reserved-not-built.md) still governs that), nor any
   per-permission RBAC finer than the binary role.
+
+## Amendment (2026-09-08) — §3's org-creation mechanism is retired by ADR 0091
+
+[ADR 0091](0091-org-founding-is-founder-link-only-new-signins-wait.md) retired `POST /api/orgs` and
+with it this ADR's §3 backfill narrative ("on `POST /api/orgs`, the creating user is written as
+admin"): orgs are founded only by consuming an owner-minted founder link, and the founding owner becomes
+the admin at that moment. The binary `admin｜member` role, the config-mutation gate, the first-substitute
+rule and the last-admin irremovability are unchanged.

@@ -137,3 +137,11 @@ or as agent-derived.
   already handles it.
 - **[ADR 0040](0040-feature-dossier-is-the-work-object-greenfield-gets-a-vision-section.md)'s
   named-but-open greenfield entry point is closed.**
+
+## Amendment (2026-09-08) — the storage scoping is superseded by ADR 0092
+
+[ADR 0092](0092-the-arc42-baseline-is-product-scoped-blocks-and-seams-are-unsigned-rows-described-by-section-05.md)
+(unit D8) re-keyed `baseline_sections` to the product — `UNIQUE(product_id, arc42_section)` — so this
+ADR's `repo_connection_id` anchor and unique constraint describe the pre-D8 schema. The authored-row
+mechanics (server-stamped `authored:<email>`, ratify via the existing gate, derived transition by
+version bump) stand unchanged at product scope.

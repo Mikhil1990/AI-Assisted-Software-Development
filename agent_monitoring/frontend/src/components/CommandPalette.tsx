@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Bot, FolderGit2, Inbox, Play, Search, Timer } from "lucide-react";
 import { fetchActivity, fetchAgents, fetchRepoConnections, reindexRepo, startOnboarding } from "../api";
+import { agentLabel, statusLabel } from "../copy";
 import { useIdentity } from "../identity";
 import type { ActivityItem, AgentCard, RepoConnection } from "../types";
 
@@ -87,7 +88,7 @@ export default function CommandPalette() {
     entries.push({
       key: `run-${item.kind}-${item.id}`,
       group: "Runs",
-      label: `${item.action} · ${item.repo ?? "no repo"}`,
+      label: `${agentLabel(item.action)} · ${item.repo ?? "no repo"}`,
       hint: item.unified_status,
       run: () => go(() => item.run_id && navigate(`/orgs/${identity.org_id}/runs/${item.run_id}`)),
     });
@@ -95,7 +96,7 @@ export default function CommandPalette() {
       entries.push({
         key: `approval-${item.id}`,
         group: "Approvals",
-        label: `Approval pending · ${item.action} · ${item.repo ?? "no repo"}`,
+        label: `Waiting for a decision · ${agentLabel(item.action)} · ${item.repo ?? "no repo"}`,
         run: () => go(() => navigate(`/orgs/${identity.org_id}/approvals#run-${item.run_id}`)),
       });
     }
@@ -115,7 +116,7 @@ export default function CommandPalette() {
     entries.push({
       key: `agent-${agent.name}`,
       group: "Agents",
-      label: agent.name.replace(/_/g, " "),
+      label: agentLabel(agent.name),
       run: () => go(() => navigate(`/orgs/${identity.org_id}/agents/${agent.name}`)),
     });
   }
@@ -174,7 +175,7 @@ export default function CommandPalette() {
                     <button key={entry.key} className="command-palette-item" onClick={entry.run}>
                       {GROUP_ICONS[group]}
                       <span>{entry.label}</span>
-                      {entry.hint && <span className="item-hint">{entry.hint.replace(/_/g, " ")}</span>}
+                      {entry.hint && <span className="item-hint">{statusLabel(entry.hint)}</span>}
                     </button>
                   ))}
                 </div>

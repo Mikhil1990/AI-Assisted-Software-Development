@@ -3,6 +3,7 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { Route, Routes } from "react-router-dom";
 import DossierPage from "./Dossier";
 import { renderWithProviders, makeMe } from "../test/testUtils";
+import { DOSSIER_SECTION_LABEL } from "../copy";
 import type { Approval, Dossier, OrgMember } from "../types";
 
 // DossierPage reads :orgId/:dossierId via useParams(), so it must be rendered under an
@@ -87,7 +88,7 @@ describe("Dossier — persona assignment", () => {
     renderDossier(makeMe({ role: "admin" }));
 
     // Section 01 (business_stakeholder) is the first section row on the page.
-    await screen.findByText("01 — Product Understanding");
+    await screen.findByText(DOSSIER_SECTION_LABEL["01"].label);
     const select = screen.getAllByDisplayValue("— unassigned —")[0];
     fireEvent.change(select, { target: { value: "u2" } });
 
@@ -102,7 +103,7 @@ describe("Dossier — persona assignment", () => {
 
     renderDossier(makeMe({ role: "member" }));
 
-    await screen.findByText("01 — Product Understanding");
+    await screen.findByText(DOSSIER_SECTION_LABEL["01"].label);
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
     expect(screen.getByText(/Assigned: Bob Builder/)).toBeInTheDocument();
   });
@@ -116,8 +117,8 @@ describe("Dossier — ratification", () => {
 
     renderDossier(makeMe({ role: "admin" }));
 
-    await screen.findByText("12 — Glossary");
-    const ratifyButtons = await screen.findAllByRole("button", { name: "Ratify" });
+    await screen.findByText(DOSSIER_SECTION_LABEL["12"].label);
+    const ratifyButtons = await screen.findAllByRole("button", { name: "Sign off" });
     fireEvent.click(ratifyButtons[0]);
 
     await waitFor(() => expect(ratifyDossierSection).toHaveBeenCalledWith("d1", "12"));
@@ -147,6 +148,6 @@ describe("Dossier — substitute marker", () => {
 
     renderDossier(makeMe({ role: "admin" }));
 
-    expect(await screen.findByText(/Resolved by Alice Admin \(substitute\)/)).toBeInTheDocument();
+    expect(await screen.findByText(/Resolved by Alice Admin — standing in for the assignee/)).toBeInTheDocument();
   });
 });

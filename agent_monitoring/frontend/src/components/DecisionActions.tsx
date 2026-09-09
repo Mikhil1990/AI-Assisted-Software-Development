@@ -1,6 +1,8 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { resolveDecision } from "../api";
 import ConfirmDialog from "./ConfirmDialog";
+import { useToast } from "./Toast";
+import { DECISION } from "../copy";
 import type { Approval } from "../types";
 
 // The six ADR 0102 §1 verbs, shared by Approvals.tsx (the Inbox) and Dossier.tsx (a
@@ -8,6 +10,12 @@ import type { Approval } from "../types";
 // exactly one place. `approve`/`reject` still hit their own long-standing routes
 // (unchanged, Review Note 1); `approve_with_conditions`/`kill`/`hold`/`recycle` go
 // through `POST /api/approvals/{id}/decision`.
+//
+// The six used to render as one flat row of equal-weight buttons — so "yes" and "abandon
+// this for good" looked like peers — with each verb's meaning hidden in a `title=`
+// tooltip, which is unreachable on touch and unreliable under a screen reader. Now: the
+// two everyday choices lead, the three rare ones sit behind a disclosure, and every
+// consequence is visible text. Wire values are untouched.
 
 // Best-effort label for the recycle confirmation ("names the producing agent",
 // tasks/04 Step 4) — client-side only, from the approval's own `type`. The server is
@@ -23,12 +31,25 @@ function agentLabel(approval: Approval): string {
   return PRODUCING_AGENT_LABEL[approval.type] ?? "the producing agent";
 }
 
+// Confirmation that the decision landed. Before this, `onResolved()` was the only
+// feedback — the row simply vanished from the list — while the *Raise urgency* control
+// beside it toasted. So the lesser action confirmed and the merge approval did not.
+// Keyed by verb because "Approved" is wrong for four of the six.
+const DECISION_TOAST: Record<Parameters<typeof resolveDecision>[1], string> = {
+  approve: "Approved",
+  approve_with_conditions: "Approved with conditions",
+  reject: "Sent back",
+  hold: "Put on hold — still in the queue",
+  kill: "Closed for good",
+  recycle: "Sent back to re-run",
+};
+
 export default function DecisionActions({
   approval,
   onResolved,
-  approveLabel = "Approve",
-  rejectLabel = "Reject",
-  reasonPlaceholder = "Reason (required for reject / kill / recycle)",
+  approveLabel = DECISION.approve.label,
+  rejectLabel = DECISION.reject.label,
+  reasonPlaceholder,
   hideRecycle = false,
   answers,
   approveBlocked = false,
@@ -37,6 +58,7 @@ export default function DecisionActions({
   onResolved: () => void;
   approveLabel?: string;
   rejectLabel?: string;
+  /** Extra guidance under the reason field, when this gate type needs it. */
   reasonPlaceholder?: string;
   // unit D16 (ADR 0108 §9, VD11): `recycle` is refused on a `planning_question` gate —
   // re-running the producer with no new input just re-asks the same question. The server
@@ -54,12 +76,15 @@ export default function DecisionActions({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [recycleConfirmOpen, setRecycleConfirmOpen] = useState(false);
+  const toast = useToast();
+  const reasonId = useId();
+  const noteId = useId();
 
   const reasonRequired = reason.trim().length === 0;
 
   async function run(decision: Parameters<typeof resolveDecision>[1], opts?: { conditions?: string[] }) {
     if ((decision === "reject" || decision === "kill" || decision === "recycle") && reasonRequired) {
-      setError(`A reason is required for '${decision}'.`);
+      setError(`Add a reason first — ${DECISION[decision].label.toLowerCase()} needs one.`);
       return;
     }
     setBusy(true);
@@ -70,9 +95,13 @@ export default function DecisionActions({
         ...(answers ? { answers } : {}),
         ...opts,
       });
+      toast(
+        DECISION_TOAST[decision],
+        decision === "approve" || decision === "approve_with_conditions" ? "success" : "info",
+      );
       onResolved();
     } catch (e) {
-      setError(String(e));
+      setError(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
     }
@@ -80,71 +109,98 @@ export default function DecisionActions({
 
   return (
     <div className="approval-actions decision-actions">
-      <button className="btn btn-success" disabled={busy || approveBlocked} onClick={() => run("approve")}>
-        {approveLabel}
-      </button>
-      <button
-        className="btn"
-        disabled={busy || approveBlocked}
-        onClick={() => run("approve_with_conditions", { conditions: conditions.trim() ? [conditions.trim()] : undefined })}
-        title="Proceeds like Approve — the conditions travel with the packet for the next signer to read. Nothing verifies them."
-      >
-        Approve w/ conditions
-      </button>
-      <button className="btn" disabled={busy} onClick={() => run("hold")} title="Stays pending, keeps its place and age in the queue — not resolved.">
-        Hold
-      </button>
-      <button className="btn btn-danger" disabled={busy} onClick={() => run("reject")}>
-        {rejectLabel}
-      </button>
-      <button
-        className="btn btn-danger"
-        disabled={busy}
-        onClick={() => run("kill")}
-        title="Not now and not later — closed for good. Nothing regenerates."
-      >
-        Kill
-      </button>
-      {!hideRecycle && (
+      <div className="decision-primary">
+        <button className="btn btn-success" disabled={busy || approveBlocked} onClick={() => run("approve")}>
+          {approveLabel}
+        </button>
         <button
           className="btn"
-          disabled={busy}
-          onClick={() => setRecycleConfirmOpen(true)}
-          title="Re-runs the producing agent with this reason as input. Costs a model call."
+          disabled={busy || approveBlocked}
+          onClick={() =>
+            run("approve_with_conditions", {
+              conditions: conditions.trim() ? [conditions.trim()] : undefined,
+            })
+          }
         >
-          Recycle
+          {DECISION.approve_with_conditions.label}
         </button>
-      )}
+        <button className="btn btn-danger" disabled={busy} onClick={() => run("reject")}>
+          {rejectLabel}
+        </button>
+      </div>
 
-      <input
-        className="input"
-        type="text"
-        placeholder={reasonPlaceholder}
-        value={reason}
-        onChange={(e) => setReason(e.target.value)}
-      />
-      <input
-        className="input"
-        type="text"
-        placeholder="Conditions (for 'approve w/ conditions')"
-        value={conditions}
-        onChange={(e) => setConditions(e.target.value)}
-      />
+      <div className="decision-field">
+        <label htmlFor={reasonId}>Reason</label>
+        <input
+          id={reasonId}
+          className="input"
+          type="text"
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+        />
+        <p className="hint">
+          {reasonPlaceholder ??
+            "Required to send back, close for good, or ask for another attempt."}
+        </p>
+      </div>
+
+      <div className="decision-field">
+        <label htmlFor={noteId}>Note</label>
+        <input
+          id={noteId}
+          className="input"
+          type="text"
+          value={conditions}
+          onChange={(e) => setConditions(e.target.value)}
+        />
+        <p className="hint">
+          Travels with &ldquo;{DECISION.approve_with_conditions.label}&rdquo; for the next person
+          to read — nothing checks it.
+        </p>
+      </div>
+
+      {/* `open` is a constant, never derived from who is viewing: ADR 0018/0037 want one
+          shell with the same content and the same defaults for every member. */}
+      <details className="decision-more">
+        <summary>Other options</summary>
+        <div className="decision-more-body">
+          <div className="decision-option">
+            <button className="btn" disabled={busy} onClick={() => run("hold")}>
+              {DECISION.hold.label}
+            </button>
+            <span className="hint">{DECISION.hold.consequence}</span>
+          </div>
+          {!hideRecycle && (
+            <div className="decision-option">
+              <button className="btn" disabled={busy} onClick={() => setRecycleConfirmOpen(true)}>
+                {DECISION.recycle.label}
+              </button>
+              <span className="hint">{DECISION.recycle.consequence}</span>
+            </div>
+          )}
+          <div className="decision-option decision-option-destructive">
+            <button className="btn btn-danger" disabled={busy} onClick={() => run("kill")}>
+              {DECISION.kill.label}
+            </button>
+            <span className="hint">{DECISION.kill.consequence}</span>
+          </div>
+        </div>
+      </details>
 
       {error && <div className="error-banner">{error}</div>}
 
       {!hideRecycle && (
-      <ConfirmDialog
-        open={recycleConfirmOpen}
-        title="Recycle this packet?"
-        body={`${agentLabel(approval)} will re-run with your reason as input, and write a new packet superseding this one. This costs a model call and cannot be undone.`}
-        confirmLabel="Recycle — re-run and costs a model call"
-        onConfirm={() => {
-          setRecycleConfirmOpen(false);
-          run("recycle");
-        }}
-        onCancel={() => setRecycleConfirmOpen(false)}
-      />
+        <ConfirmDialog
+          open={recycleConfirmOpen}
+          title="Ask for another attempt?"
+          body={`${agentLabel(approval)} will re-run with your reason as input, and write a new packet superseding this one. This costs a model call and cannot be undone.`}
+          confirmLabel="Yes — re-run it"
+          onConfirm={() => {
+            setRecycleConfirmOpen(false);
+            run("recycle");
+          }}
+          onCancel={() => setRecycleConfirmOpen(false)}
+        />
       )}
     </div>
   );

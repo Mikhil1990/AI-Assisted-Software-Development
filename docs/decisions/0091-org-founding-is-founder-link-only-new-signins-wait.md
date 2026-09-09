@@ -1,6 +1,6 @@
 # 0091. Org founding is founder-link-only; a new sign-in with no link waits for an admin
 
-**Status:** Accepted (decision recorded; nothing built)
+**Status:** Accepted — **built** (unit P8, spec phase-b/36, 2026-09-05 — founder-link-only is in the running code)
 **Date:** 2026-09-05
 **Unit:** P8 — founder link, org founding, waiting members ·
 spec [phase-b/36](../constitution/specs/phase-b/36-founder-link-org-founding-and-waiting-members/spec-plan.md) ·

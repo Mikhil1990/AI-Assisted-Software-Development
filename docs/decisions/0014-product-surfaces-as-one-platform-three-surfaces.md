@@ -162,3 +162,11 @@ surfaces" (web, IDE, notification channel) reads as the final count for Phase D,
 This also closes [vision open-question #18](../vision/open-questions.md) for Phase D's purposes — the
 plugin stays local-first and independent per [ADR 0016](0016-local-first-path-stays-independent-of-hosted-accounts.md);
 whether it converges with the hosted product further out is unchanged vision-layer territory.
+
+## Amendment (2026-09-08) — the phase framing is retired; the product claim stands
+
+[ADR 0041](0041-phases-are-replaced-by-a-flat-catalog-of-independent-units.md) retired the phase model
+as a plan: "specified as Phase D" and the sequencing against Phases 2–4 are historical — the surfaces
+are units in [the flat catalog](../roadmap/unit-catalog.md). This ADR's product claim — one platform,
+three surfaces, one identity, named-actor attribution — survives ("ADR 0014's product claim survives;
+its phase framing does not", ADR 0041).

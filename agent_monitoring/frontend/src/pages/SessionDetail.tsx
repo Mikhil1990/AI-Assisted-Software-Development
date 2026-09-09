@@ -7,6 +7,7 @@ import EmptyState from "../components/EmptyState";
 import StatusBadge from "../components/StatusBadge";
 import { PageHeader } from "../components/ui";
 import { useToast } from "../components/Toast";
+import { agentLabel } from "../copy";
 import { formatDateTime, relativeTime } from "../format";
 import type { SessionDetail as SessionDetailType } from "../types";
 
@@ -39,7 +40,7 @@ export default function SessionDetail() {
     setSaving(true);
     try {
       await closeSession(sessionId);
-      toast("Session closed — digest written");
+      toast("Closed. A summary has been written.");
       load();
     } catch (e) {
       setError(e);
@@ -57,7 +58,7 @@ export default function SessionDetail() {
       const updated = await updateSessionDigest(sessionId, draft);
       setSession((prev) => (prev ? { ...prev, ...updated } : prev));
       setEditing(false);
-      toast("Digest reviewed and saved");
+      toast("Saved, and marked as checked by you.");
     } catch (e) {
       setError(e);
     } finally {
@@ -71,7 +72,7 @@ export default function SessionDetail() {
         title={session.title}
         description={
           <>
-            {session.repo} · opened by <strong>{session.opened_by ?? "unknown"}</strong> ·{" "}
+            {session.repo} · started by <strong>{session.opened_by ?? "unknown"}</strong> ·{" "}
             {formatDateTime(session.opened_at)}
             {session.closed_at && ` · closed ${formatDateTime(session.closed_at)}`}
           </>
@@ -79,7 +80,7 @@ export default function SessionDetail() {
         actions={
           !session.closed_at ? (
             <button className="btn" onClick={handleClose} disabled={saving}>
-              {saving ? "Closing…" : "Close session"}
+              {saving ? "Closing…" : "Finish and summarise"}
             </button>
           ) : undefined
         }
@@ -91,15 +92,15 @@ export default function SessionDetail() {
       {session.digest_markdown ? (
         session.reviewed_by ? (
           <p className="hint">
-            Reviewed by <strong>{session.reviewed_by}</strong> ·{" "}
+            Checked by <strong>{session.reviewed_by}</strong> ·{" "}
             {session.reviewed_at && relativeTime(session.reviewed_at)}
           </p>
         ) : (
-          <p className="hint">Not yet reviewed</p>
+          <p className="hint">Nobody has checked this yet.</p>
         )
       ) : null}
 
-      <h2>Digest</h2>
+      <h2>Summary</h2>
       {session.digest_markdown ? (
         editing ? (
           <>
@@ -127,19 +128,19 @@ export default function SessionDetail() {
           <>
             <pre className="report">{session.digest_markdown}</pre>
             <button className="btn" onClick={() => setEditing(true)}>
-              Edit and review
+              Correct anything wrong
             </button>
           </>
         )
       ) : (
-        <EmptyState message="No digest yet — close the session to write one." />
+        <EmptyState message="No summary yet — finish the session to write one." />
       )}
 
       <h2>
         Participants <span className="count-pill">{session.participants.length}</span>
       </h2>
       {session.participants.length === 0 ? (
-        <EmptyState message="No participants recorded." />
+        <EmptyState message="Nobody is recorded as taking part." />
       ) : (
         <ul>
           {session.participants.map((p) => (
@@ -149,10 +150,10 @@ export default function SessionDetail() {
       )}
 
       <h2>
-        Linked runs <span className="count-pill">{session.runs.length}</span>
+        Work done in this session <span className="count-pill">{session.runs.length}</span>
       </h2>
       {session.runs.length === 0 ? (
-        <EmptyState message="No runs linked to this session yet." />
+        <EmptyState message="No work is linked to this session yet." />
       ) : (
         <div className="table-card">
           <table>
@@ -168,7 +169,7 @@ export default function SessionDetail() {
                 <tr key={run.run_id}>
                   <td>
                     <Link to={`/orgs/${orgId}/runs/${run.run_id}`} className="cell-primary">
-                      {run.action}
+                      {agentLabel(run.action)}
                     </Link>
                   </td>
                   <td>

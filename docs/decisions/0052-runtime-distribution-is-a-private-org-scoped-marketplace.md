@@ -119,3 +119,10 @@ process, not left to the installer.
 - **`docs/status/plugin-packaging.md`** is updated by the R2 implementation to describe the private
   marketplace + pinned-ref install as the publish path, replacing its “push to a public GitHub repo”
   paragraph.
+
+## Amendment (2026-09-08) — §1's marketplace/monorepo separation is amended by ADR 0054
+
+[ADR 0054](0054-connected-orgs-get-read-access-to-the-monorepo-for-runtime-resolution.md) grants
+connected orgs read access to this monorepo so the marketplace and the pinned-ref install resolve — the
+"never grants access to platform source" clause of §1 no longer holds. The private, org-scoped
+marketplace mechanism and the pinned-git-ref install are unchanged.

@@ -54,12 +54,19 @@ Status: ✅ every step of this journey works end-to-end today — it's the exist
 ## Journey 3 — "Does this change break our UI?" (product-cycle gap)
 
 1. **Feature Build** opens a draft PR that touches a frontend component.
-2. Today, nothing distinguishes this diff as UI-relevant — it goes straight to the same
-   Developer/Tech Lead merge-approval queue as any other change. ⬜
-3. **UX Designer**'s review step (per [hitl-decision-model.md](hitl-decision-model.md) row 6) doesn't
-   exist yet: no file-path-based routing, no rendered-diff/screenshot view, no dashboard screen scoped
-   to non-technical UI review.
+2. The diff **is** distinguished as UI-relevant ✅ — unit D17
+   ([ADR 0109](../decisions/0109-the-ux-diff-review-and-the-security-compliance-gate-are-two-more-conditional-persona-gates.md) §5,
+   2026-09-08) routes on a frozen, deliberately over-inclusive file-path rule
+   (`agent_core/ui_touching.py`), and `cmd_build` opens a `ui_review` gate instead of creating the
+   merge gate.
+3. **UX Designer**'s review step (per [hitl-decision-model.md](hitl-decision-model.md) row 6) exists,
+   in the shared Inbox rather than a persona-scoped screen ([ADR 0018](../decisions/0018-phase-d-four-location-nav-supersedes-dashboard-spec.md)
+   retired per-persona rendering). Since
+   [ADR 0110](../decisions/0110-the-ui-review-gate-shows-the-change-not-the-file-paths-capture-is-runtime-side-attached-and-best-effort.md)
+   Stage A (2026-09-09) the card shows **what changed** ✅ — the screens the change affects and the
+   user-facing wording it alters, before/after — rather than the list of file paths it shipped with.
+   **A rendered screenshot view is still absent** ⬜: that is ADR 0110's Stage B, opt-in per repo and
+   deliberately unscheduled until Stage A has been used in anger.
 
-This journey is deliberately left incomplete — it's the clearest illustration of the gap between
-"the six-agent loop is built" and "all eight personas can actually use the dashboard," which is the
-concrete next-build priority this restructure surfaces.
+What remains of this journey is the pixels, not the routing: a reviewer can now see *what* a change
+does without reading a diff, and cannot yet see *how it looks*.

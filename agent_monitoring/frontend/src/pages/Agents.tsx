@@ -8,6 +8,7 @@ import EmptyState from "../components/EmptyState";
 import StatusBadge from "../components/StatusBadge";
 import { PageHeader } from "../components/ui";
 import { useToast } from "../components/Toast";
+import { agentLabel } from "../copy";
 import { relativeTime } from "../format";
 import { useIdentity } from "../identity";
 import type { AgentCard, AgentDetail } from "../types";
@@ -24,7 +25,7 @@ function AgentTile({ agent, onToggled }: { agent: AgentCard; onToggled: (a: Agen
     setBusy(true);
     try {
       const updated = await setAgentEnabled(identity.org_id, agent.name, !agent.enabled);
-      toast(`${agent.name.replace(/_/g, " ")} ${updated.enabled ? "enabled" : "disabled"}`, updated.enabled ? "success" : "info");
+      toast(`${agentLabel(agent.name)} ${updated.enabled ? "turned on" : "turned off"}`, updated.enabled ? "success" : "info");
       onToggled(updated);
     } catch (e) {
       toast(String(e instanceof Error ? e.message : e), "error");
@@ -40,27 +41,33 @@ function AgentTile({ agent, onToggled }: { agent: AgentCard; onToggled: (a: Agen
           <span className="agent-icon">
             <Bot size={14} />
           </span>
-          <Link to={`/orgs/${identity.org_id}/agents/${agent.name}`}>{agent.name.replace(/_/g, " ")}</Link>
+          <Link to={`/orgs/${identity.org_id}/agents/${agent.name}`}>{agentLabel(agent.name)}</Link>
         </h2>
         <label className="agent-toggle">
           <span className="toggle">
             <input type="checkbox" checked={agent.enabled} disabled={busy} onChange={handleToggle} />
             <span className="toggle-track" />
           </span>
-          {agent.enabled ? "Enabled" : "Disabled"}
+          {agent.enabled ? "On" : "Off"}
         </label>
       </div>
       <p className="hint">
-        Model: <code>{agent.provider}{agent.model ? ` / ${agent.model}` : ""}</code>
+        Runs on <code>{agent.provider}{agent.model ? ` / ${agent.model}` : ""}</code>
       </p>
       <div className="agent-tile-links">
-        <span className="hint">
-          What it reads/writes:{" "}
-          {agent.architecture_blocks_link ? <code>{agent.architecture_blocks_link}</code> : "no architecture page yet"}
-        </span>
-        {agent.hitl_rows.length > 0 && <span className="hint">HITL rows: {agent.hitl_rows.join(", ")}</span>}
+        {agent.architecture_blocks_link && (
+          <span className="hint">
+            What it reads and writes: <code>{agent.architecture_blocks_link}</code>
+          </span>
+        )}
+        {agent.hitl_rows.length > 0 && (
+          <span className="hint">
+            Asks a person to decide in {agent.hitl_rows.length}{" "}
+            {agent.hitl_rows.length === 1 ? "situation" : "situations"}
+          </span>
+        )}
         <Link to={`/orgs/${identity.org_id}/?agent=${agent.name}`} className="hint">
-          Recent runs →
+          Recent work →
         </Link>
       </div>
     </div>
@@ -91,13 +98,13 @@ export default function Agents() {
     <div>
       <PageHeader
         title="Agents"
-        description="The six-agent loop registered in this deployment. Disabling an agent makes its jobs fail fast with a 403."
+        description="The agents working on your product. Turning one off stops it running — anything that asks for it is refused rather than queued."
       />
       {error ? <ErrorState error={error} /> : null}
       {loading ? (
         <Loading />
       ) : agents.length === 0 ? (
-        <EmptyState title="No agents" message="No agents registered yet." icon={<Bot size={18} />} />
+        <EmptyState title="No agents" message="No agents are set up for this deployment yet." icon={<Bot size={18} />} />
       ) : (
         <div className="agent-grid">
           {agents.map((a) => (
@@ -138,25 +145,32 @@ export function AgentDetailPage() {
             <span className="agent-icon">
               <Bot size={16} />
             </span>
-            <span style={{ textTransform: "capitalize" }}>{agent.name.replace(/_/g, " ")}</span>
+            <span>{agentLabel(agent.name)}</span>
           </>
         }
         description={
           <>
             Model: <code>{agent.provider}{agent.model ? ` / ${agent.model}` : ""}</code>
             {" · "}
-            {agent.enabled ? "Enabled" : "Disabled"}
-            {agent.hitl_rows.length > 0 && <> · HITL rows: {agent.hitl_rows.join(", ")} (see {agent.hitl_doc})</>}
+            {agent.enabled ? "On" : "Off"}
+            {/* The HITL row numbers index docs/product/hitl-decision-model.md — a
+                reference for us, meaningless to a reader, so only the count shows. */}
+            {agent.hitl_rows.length > 0 && (
+              <>
+                {" · asks a person to decide in "}
+                {agent.hitl_rows.length} {agent.hitl_rows.length === 1 ? "situation" : "situations"}
+              </>
+            )}
           </>
         }
       />
 
       <h2>
-        Recent runs <span className="count-pill">{agent.recent_runs.length}</span>
+        Recent work <span className="count-pill">{agent.recent_runs.length}</span>
       </h2>
       <div className="table-card">
         {agent.recent_runs.length === 0 ? (
-          <EmptyState message="No runs recorded yet." />
+          <EmptyState message="This agent has not done anything yet." />
         ) : (
           <table>
             <thead>

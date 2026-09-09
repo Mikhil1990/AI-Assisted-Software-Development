@@ -259,3 +259,10 @@ touch, narrow, or extend that scope. The mirror is a *source* an ontology-driven
 drafting agent could later read from; it is not itself part of the ontology, and D7 introduces no new
 ontology fields. arc42's per-repo, per-feature section structure remains the separate, correct home
 for "which documentation topics exist" — this ADR does not reopen that boundary either.
+
+## Amendment (2026-09-08) — "nothing yet reads the mirror" is retired by ADR 0096
+
+[ADR 0096](0096-the-repo-profile-is-a-hosted-document-materialized-into-the-working-tree-never-committed.md)
+(unit D9, built) made the mirror the **subtraction set** of the hosted repo profile and reads it at
+materialization time — the mirror has its first real consumer. The custody decision (durable verbatim
+copy, no ratification, cascade-delete on disconnect) stands.

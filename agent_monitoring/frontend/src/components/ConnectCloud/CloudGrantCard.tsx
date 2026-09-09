@@ -528,8 +528,7 @@ export function CloudGrantCard({
                   {(grant?.aws_regions.length ?? 0) === 0 && (
                     <p className="hint cloud-warning">
                       No AWS region is configured for this grant yet. Choose at least one and
-                      save it — until then this connection cannot be verified or read from
-                      (ADR 0087 §2).
+                      save it — until then this connection cannot be verified or read from.
                     </p>
                   )}
                   <div className="settings-row">

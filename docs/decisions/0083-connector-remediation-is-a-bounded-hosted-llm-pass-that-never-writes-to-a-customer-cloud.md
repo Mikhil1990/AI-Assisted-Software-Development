@@ -1,6 +1,6 @@
 # 0083. Connector remediation is a bounded hosted LLM pass that guides, re-renders and escalates — and never writes to a customer cloud
 
-**Status:** Accepted (decision recorded; nothing built)
+**Status:** Accepted — **built** (unit R15, spec phase-b/33, 2026-09-04; amended by [0086](0086-customer-pasted-cli-output-is-a-session-only-diagnostic-input.md), how changed by [0089](0089-the-t3-escalation-git-gh-side-effects-are-an-injectable-publisher-off-by-default.md))
 **Date:** 2026-09-03
 **Unit:** R15 — the connector remediation pass · spec
 [phase-b/33](../constitution/specs/phase-b/33-connector-remediation-pass/spec-plan.md) ·

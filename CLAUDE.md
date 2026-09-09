@@ -454,19 +454,20 @@ Full table with the built specs: [specs/README.md](docs/constitution/specs/READM
   ([ADR 0068](docs/decisions/0068-observability-is-a-connector-family-push-triggered-and-pull-enriched.md)).
   `agent_core/integrations/observability/` = **unit A6**, built to Track C's adapter pattern (frozen
   dispatch, thin per-provider adapters, lazy SDK behind an extra, read-only by construction, one
-  grep test, `SecretResolver` creds). Members: App Insights/Azure Monitor, CloudWatch, GCP Error
+  grep test; credentials federated-first via the `cloud_credentials` seam per
+  [ADR 0079](docs/decisions/0079-federated-cloud-credentials-resolve-through-their-own-seam-not-secretresolver.md),
+  `SecretResolver` fallback). Members: App Insights/Azure Monitor, CloudWatch, GCP Error
   Reporting, Supabase (**logs/errors only**), with Sentry/Datadog/PagerDuty/Opsgenie/New Relic
   first-class on demand. The monitoring tool **notifies**; a *bounded* enrichment query then fetches
   that incident's detail (same topology as [ADR 0059](docs/decisions/0059-webhook-handlers-enqueue-payload-only-enrichment-runs-in-the-worker.md)).
-  **Nothing here may run a periodic poller** — including A3's scheduled digest. A6 is the substrate
-  Incident Learning has always lacked; phase-3/03 (A2, the inbound route) and phase-3/04 (A3, the
-  digest) are its two consumers and stay customer-gated. **A6 itself is an authorized speculative
-  build (2026-08-31)**; nothing is written yet — it needs its own Mode A.
-- **Private-repo onboarding has no clone auth** — `RepoOnboarder._clone` runs a bare
-  `git clone --depth 1` with no credential injection, so onboarding works only against public
-  repositories, and this **hard-blocks X1**. `github_app.py::get_installation_token` exists but is
-  never wired in; ADO/GitLab/plain-HTTPS have nothing. Opened 2026-08-31 as unit **X3**
-  ([not-built.md](docs/status/not-built.md) §*Lifecycle gaps*).
+  **Nothing here may run a periodic poller** — including A3's scheduled digest. **A6 is built**
+  (spec phase-3/06, 2026-09-01; its Mode A is [ADR 0072](docs/decisions/0072-a6-ships-no-inbound-receiver-the-first-alert-route-is-a2.md)
+  — it ships no inbound receiver; the first alert route is A2's).
+- **Private-repo onboarding clone auth is built** (unit X3, spec phase-b/29, 2026-09-01 —
+  [ADR 0070](docs/decisions/0070-repository-access-is-one-provider-agnostic-git-path-and-onboarding-runs-local-first.md)):
+  one provider-agnostic git path, per-provider credential adapters GIT_ASKPASS-injected and never
+  persisted. A live private-repo clone remains the one unverified step. `github_app.py::get_installation_token`
+  is still not wired in (GitHub-App auto-provisioning is a distinct future unit).
 - **Phases are retired as a plan** ([ADR 0041](docs/decisions/0041-phases-are-replaced-by-a-flat-catalog-of-independent-units.md)) —
   work is the flat [unit catalog](docs/roadmap/unit-catalog.md). Phases 0/1/B/C specs are **review
   baselines** (retrospective records), not build instructions.
@@ -480,11 +481,14 @@ Full table with the built specs: [specs/README.md](docs/constitution/specs/READM
   spec phase-b/20 / [ADR 0059](docs/decisions/0059-webhook-handlers-enqueue-payload-only-enrichment-runs-in-the-worker.md):
   shared `_webhook_queue.enqueue_webhook_job`, ADO `get_ticket` → `plan --from-ticket`, push fan-out
   → `agent-cli reindex-push`). *Role B* — reaching
-  an org's connected Azure/GCP/AWS — is **units R6–R9** ("Track C" / cloud operations, `deployment`
-  stream): **read-only** credentials in the execution runtime only, agents **propose** a change plan +
+  an org's connected Azure/GCP/AWS — is the **Track C units R6–R17** (`deployment` stream, **built**):
+  credentials are **federated, credential-free and read-only** ([ADR 0078](docs/decisions/0078-customer-cloud-access-is-federated-and-credential-free-one-issuer-three-trust-grants.md),
+  [ADR 0079](docs/decisions/0079-federated-cloud-credentials-resolve-through-their-own-seam-not-secretresolver.md)
+  — the `cloud_credentials` seam, exercisable from the hosted worker), agents **propose** a change plan +
   exact commands and **never apply** a cloud mutation; the org's cloud IAM + an SRE/Ops gate are the
-  controls. Extends `infra_audit` (Azure-only read) to GCP/AWS. Candidate agents Infrastructure /
-  DevOps / SRE (SRE is new — persona today). Needs its own Mode A; nothing built yet.
+  controls. Extends `infra_audit` (Azure-only read) to GCP/AWS. Infrastructure / DevOps / SRE are the
+  persona slots ([ADR 0061](docs/decisions/0061-cloud-operations-is-three-agents-two-solution-proposers-and-one-problem-finder.md),
+  [0063](docs/decisions/0063-the-sre-ops-approver-is-an-org-scoped-persona-slot-not-a-per-dossier-claim.md)).
 - **Six-agent closed loop, all code-complete:** Product Understanding → Change Impact → Incident
   Learning → Code Correction → Feature Planning → Feature Build (`agent_core/agents/`), with six
   matching skills in `claude_plugin/skills/`. `change-impact` / `code-correction` /

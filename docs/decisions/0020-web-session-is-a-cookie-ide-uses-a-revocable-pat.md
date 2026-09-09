@@ -1,6 +1,6 @@
 # 0020. The web session is an HttpOnly cookie; the IDE and other non-browser surfaces use a revocable bearer token
 
-**Status:** Accepted (decision recorded; nothing built)
+**Status:** Accepted — **built** (phase-b/12; live on Auth0 2026-08-29). The "local, no-login path is untouched" consequence below was retired by [0032](0032-all-surfaces-authenticate-through-the-hosted-app.md) — see the amendment at the end.
 **Date:** 2026-08-23
 
 ## Context
@@ -88,3 +88,11 @@ once, at the layer that issues it.
   resolves the default org without consulting either.
 - Does not decide the OIDC library, the specific IdP a customer runs, PAT scopes (there are none in
   v1 — no roles, per R3), or the notification channels in 08.
+
+## Amendment (2026-09-08) — the local-path consequence is retired by ADR 0032
+
+[ADR 0032](0032-all-surfaces-authenticate-through-the-hosted-app.md) retired the anonymous local path:
+there is no "local, no-login mode", and the cookie/PAT pair decided here is the credential mechanism for
+**every** surface. [ADR 0043](0043-auth0-is-the-identity-provider-for-the-hosted-deployment.md) names
+Auth0 as the hosted deployment's IdP. The credential design itself (HttpOnly cookie for browsers,
+revocable PAT for non-browser surfaces) is unchanged and live.

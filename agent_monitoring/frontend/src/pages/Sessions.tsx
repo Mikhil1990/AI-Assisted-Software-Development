@@ -13,8 +13,8 @@ import type { Session } from "../types";
 // status filter (only open/closed, visible via `closed_at`), so the filter row is
 // narrower than RunList's.
 function sessionStatusLabel(session: Session): string {
-  if (!session.closed_at) return "Open";
-  if (session.digest_markdown) return session.reviewed_by ? "Closed · reviewed" : "Closed · unreviewed";
+  if (!session.closed_at) return "Still open";
+  if (session.digest_markdown) return session.reviewed_by ? "Summary checked" : "Summary needs checking";
   return "Closed";
 }
 
@@ -41,7 +41,7 @@ export default function Sessions() {
     <div>
       <PageHeader
         title="Sessions"
-        description="Durable context a run leaves behind — digests a human can review and correct."
+        description="What the agents learned while working, written up so someone can read it and correct anything wrong."
       />
       <div className="filters">
         <select className="select" value={repo} onChange={(e) => setRepo(e.target.value)}>
@@ -68,10 +68,10 @@ export default function Sessions() {
         <table>
           <thead>
             <tr>
-              <th>Title</th>
+              <th>What it was about</th>
               <th>Repo</th>
-              <th>Opened by</th>
-              <th>Opened</th>
+              <th>Started by</th>
+              <th>Started</th>
               <th>Status</th>
             </tr>
           </thead>
@@ -87,7 +87,7 @@ export default function Sessions() {
                 <td colSpan={5}>
                   <EmptyState
                     title="No sessions yet"
-                    message="Sessions appear here when runs leave durable context behind."
+                    message="Nothing here yet. A summary appears once agents have finished a piece of work."
                     icon={<MessagesSquare size={18} />}
                   />
                 </td>

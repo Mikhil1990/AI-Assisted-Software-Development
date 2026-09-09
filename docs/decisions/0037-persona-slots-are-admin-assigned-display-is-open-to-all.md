@@ -80,3 +80,12 @@ is being lifted.
   an unfilled catalog gap, not scheduled.
 - Does not decide what happens when an assigned person is simply absent —
   [ADR 0038](0038-persona-coverage-falls-back-to-paid-consultant-then-admin-enabled-auto.md) covers that.
+
+## Amendment (2026-09-08) — ADR 0100 computes a proposed persona set; admin assignment of people stands
+
+[ADR 0100](0100-the-required-persona-set-is-computed-per-feature-and-ratified-at-level-1.md) (spec
+phase-d/19, built) has Product Understanding propose an over-inclusive required-persona set per feature,
+ratified by a human at the level-1 gate. This ADR's "routing is admin assignment, not agent judgment"
+consequence is read through that: the platform still never *decides* who acts — the agent proposes a
+candidate set, the human ratifies it, and the admin still assigns the *person*. Eligibility on user
+profiles and third-party delegation remain deferred per ADR 0050.

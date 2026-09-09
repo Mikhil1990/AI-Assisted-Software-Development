@@ -5,14 +5,16 @@
 
 ### Entry index — newest first
 
-4 entries, 74 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+6 entries, 299 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-05 | [P8 founder-link org founding (Mode A, no code)](#2026-09-05-p8-founder-link-org-founding-mode-a-no-code) | 86–91 |
-| 2026-09-04 | [Frontend test harness added (vitest + RTL); the "no frontend test runner" note is now stale](#2026-09-04-frontend-test-harness-added-vitest-rtl-the-no-frontend-test-runner-note-is-now-stale) | 44–85 |
-| 2026-08-31 | [Agents page first-load (SDK import deferred)](#2026-08-31-agents-page-first-load-sdk-import-deferred) | 37–43 |
-| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 33–36 |
+| 2026-09-09 | [UI legibility pass part 2, and the `ui_review` card stops showing file paths (code lane, `/tech-](#2026-09-09-ui-legibility-pass-part-2-and-the-uireview-card-stops-showing-file-paths-code-lane-tech-change) | 180–318 |
+| 2026-09-09 | [UI legibility pass for non-technical personas (code lane, `/tech-change`)](#2026-09-09-ui-legibility-pass-for-non-technical-personas-code-lane-tech-change) | 95–179 |
+| 2026-09-05 | [P8 founder-link org founding (Mode A, no code)](#2026-09-05-p8-founder-link-org-founding-mode-a-no-code) | 88–94 |
+| 2026-09-04 | [Frontend test harness added (vitest + RTL); the "no frontend test runner" note is now stale](#2026-09-04-frontend-test-harness-added-vitest-rtl-the-no-frontend-test-runner-note-is-now-stale) | 46–87 |
+| 2026-08-31 | [Agents page first-load (SDK import deferred)](#2026-08-31-agents-page-first-load-sdk-import-deferred) | 39–45 |
+| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 35–38 |
 
 <!-- END GENERATED: log-index -->
 
@@ -26,7 +28,7 @@ locally.
 **Authoritative state lives elsewhere; this tracks stream work:**
 - What the UI ships today → [backend-ui.md](backend-ui.md)
 - Navigation model → [ADR 0018](../decisions/0018-phase-d-four-location-nav-supersedes-dashboard-spec.md)
-- Superseded screen inventory (do not follow) → `docs/product/dashboard-spec.md`
+- Superseded screen inventory (do not follow) → [docs/archive/product/dashboard-spec.md](../archive/product/dashboard-spec.md)
 
 ## Entries
 
@@ -89,3 +91,228 @@ This stream's session record for the direction change closed today — full entr
 the ADR, the spec, the task files) lives in [direction-wedge.md](direction-wedge.md#2026-09-05-org-founding-stops-being-every-first-sign-in-founds-an-org)
 since it is a direction change (per ADR 0066, exactly one diary entry per session; that is it).
 This line exists only so a `frontend-ux` reader knows the stream picked up this session.
+
+### 2026-09-09 — UI legibility pass for non-technical personas (code lane, `/tech-change`)
+
+**Why.** D10–D17 built the persona workflow; the screens those personas operate never got a
+matching pass. Five of the nine personas in [personas.md](../product/personas.md) are explicitly
+non-technical, and the Inbox was rendering ADR numbers, unit IDs, `§NN`, `snake_case` gate names
+and raw UUIDs straight at them. The Security/Compliance signer's whole card body was *"A
+section-less persona gate (unit D17, ADR 0109 §1) — the same shape as `ux_intent`…"*, under six
+equal-weight buttons, one labelled **Kill**, with two unlabelled text boxes.
+
+**Scope, as decided with the user before starting:** copy + hierarchy only (no new component
+layer), light theme becomes the default, and **strictly inside [ADR 0018](../decisions/0018-phase-d-four-location-nav-supersedes-dashboard-spec.md)/[ADR 0037](../decisions/0037-persona-slots-are-admin-assigned-display-is-open-to-all.md)** —
+identical nav, content *and defaults* for every viewer. No new ADR: nothing here varies by persona.
+Every `<details open>` in this pass is a constant, never `open={isAdmin}`/`open={canAct}`.
+
+**Test baseline — the suite was already red, and it was not this work.** `npx vitest run` at session
+start: **4 failed / 43 passed of 47**, all in `Approvals.test.tsx`. They went stale on 2026-09-06 when
+unit D12 ([ADR 0102](../decisions/0102-decision-verbs-expand-recycle-is-a-verb-and-value-is-advisory-rice.md))
+routed the page's verbs through `DecisionActions`; the page stopped calling `approveApproval`/
+`rejectApproval` and the tests still asserted them. Repaired first, in its own step, so a copy break
+was distinguishable from the pre-existing one. Note the 2026-09-04 entry above says "44 tests / 44
+passed" — true when written; the count is now 47 and that entry stands as history.
+
+**A real regression the repair surfaced:** approving gave **no feedback at all** — `DecisionActions`
+called `onResolved()` with no toast while *Raise urgency* beside it toasted, so the lesser action
+confirmed and the merge approval did not. Now every verb toasts, keyed to the verb.
+
+**What changed**
+
+- **`src/copy.ts` (new)** — one home for user-facing vocabulary: `PERSONA_LABEL`/`personaLabel()`,
+  `APPROVAL_TITLE`, `DECISION` (label + visible consequence per verb), `DOSSIER_SECTION_LABEL`,
+  `ARC42_SECTION_LABEL`, `REQUIRED_PERSONA_GATE`, `AGE_BAND_LABEL`. Tests assert these constants
+  rather than literals — the pattern `ConnectCloud/copy.ts` already proved — so copy can now move
+  without a test edit. **Wire values are untouched** (`decision` verbs, approval `type`, persona keys,
+  arc42 section keys all still go to the API byte-identical).
+- **`src/members.ts` (new)** — `memberName`/`membersById`, lifted out of `Dossier.tsx`. `Approvals.tsx`
+  now resolves `assigned_to` to a name; a failed members fetch degrades to the raw id and never
+  blocks the inbox.
+- **Inbox** — decision-first cards; citations moved into code comments; `run_id` is a short link
+  (deep-link anchor `run-${run_id}` unchanged) instead of a UUID in body text; raw payloads
+  (spec, task file, seam JSON, SRE digest) collapsed behind `<details>`; `String(e)` → `error.message`.
+- **`DecisionActions`** — the six verbs tiered: approve / approve-with-a-note / send-back visible,
+  hold + ask-for-another-attempt + close-for-good behind one "Other options" disclosure with the
+  destructive one separated. Consequences are visible text, not `title=` tooltips (unreachable on
+  touch, unreliable under a screen reader); reason and note inputs have real `<label>`s.
+- **Dossier** — the raw `snake_case` persona key at the level-1 checklist (the gate every feature
+  passes through, and the most visible jargon leak in the product) now renders a display name;
+  section names lead with the arc42 number demoted to a chip; "Ratify" → "Sign off".
+- **Settings** — eight panels in one unbroken scroll are grouped (Your team / Connected work /
+  Notifications) with model settings, tokens and schedules behind one "Advanced" disclosure.
+- **Theme** — light is now the default. `:root` carries light and `:root[data-theme="dark"]` the
+  override, because `Nav.tsx` deletes the attribute for the default. **The flip would otherwise have
+  been invisible to every existing user**: the old `vyomgrid-theme` key was written on *every mount*,
+  not only on toggle, so everyone already had `"dark"` stored whether or not they chose it — hence
+  `vyomgrid-theme-v2` and persistence moved into the toggle's own handler. Bootstrap moved to the
+  parse-time inline `<script>` in `index.html`; `main.tsx`'s copy deleted rather than left to diverge.
+- **Inter is now actually loaded**, self-hosted (`src/assets/inter-*.woff2`, one variable file per
+  subset). `--font-sans` had named Inter since the design system was written while no font was ever
+  fetched, so the declared design had never once rendered. No CDN, deliberately.
+- **Accessibility/contrast fixes found on the way:** `--ring` painted its inner halo in `--bg`, so
+  every focused control on a card or modal would have shown a grey artefact on a light canvas —
+  replaced with `outline`/`outline-offset`. `--text-faint` failed AA in **both** themes (2.9:1 light,
+  4.1:1 dark) and this pass leans on muted text, so both were darkened to ≈4.6:1. `.btn-success`'s
+  hardcoded `#06281a` label → `--on-success`. `.raise-request-error` used `var(--danger, …)` and
+  **`--danger` is defined nowhere in the file** — it had been rendering off-palette in both themes;
+  now `var(--red)`.
+
+**Verified** — `npx vitest run` **47/47**; `npx tsc --noEmit` clean; `npm run build` succeeds with the
+fonts emitted under the `/app/` base; `uv run pytest` **653 passed, 12 skipped** (unchanged — no Python
+touched). Rendered the built SPA in headless Chromium against a stubbed API and confirmed: a clean
+`localStorage` gives light (`bg #fafafa`, no `data-theme`), the v2 key gives dark, **the legacy
+`vyomgrid-theme=dark` key no longer resurrects dark**, `document.fonts.check('16px Inter')` is `true`
+in both themes, and the focus ring renders as a single outline with no halo artefact.
+
+**Not done, deliberately:** the `seam_change` card keeps its wire vocabulary (`seam_key`,
+`consumer_block_key`) — half-rewriting it is worse than leaving it; its JSON dump is merely collapsed.
+No shared component primitives, no type/spacing scale, no markdown renderer, no rendered visual diff
+for `ui_review` ([journeys.md:61](../vision/journeys.md) still stands), and the two reject routes
+(`resolveDecision` in the inbox vs `rejectApproval` at Dossier level-1) remain behaviourally
+different — the copy was kept distinct rather than harmonised over a real difference.
+
+**Observation for a docs-lane session, not fixed here:** ADR 0018 says *four* nav locations; the
+shell ships **five** (`Sessions` was added with no ADR recording it) and
+[map/05](../constitution/product/map/05-surface-map.md) already documents five. Nav was not touched
+in this pass — the gap is an unrecorded decision, and closing it means an ADR, not a code edit.
+
+### 2026-09-09 — UI legibility pass part 2, and the `ui_review` card stops showing file paths (code lane, `/tech-change`)
+
+Two pieces of work in one session: the mechanical follow-up to this morning's legibility pass
+(A1–A5), then unit D17 **Stage A** — the first half of what
+[journeys.md](../product/journeys.md) § Journey 3 has had open since the gate shipped.
+
+**Baseline, verified before the first edit:** `npx vitest run` **47 passed (7 files)**,
+`npx tsc --noEmit` clean, `uv run pytest` **653 passed, 12 skipped**. All three matched what the
+session brief predicted; nothing was absorbed.
+
+#### Part A — finishing the sweep
+
+- **A1 — the last eight raw-key renders.** `copy.ts` gains `AGENT_LABEL`/`agentLabel()`,
+  `STATUS_LABEL`/`statusLabel()`, `FAILURE_CLASS_LABEL`/`failureClassLabel()` and the shared
+  `humaniseKey()` they all fall back to — acronym-aware sentence case, so an unmapped key renders
+  "UX designer", never "ux designer". `personaLabel()` now shares that fallback instead of its own
+  `_`→space replace. Routed: `StatusBadge` (shared — every status pill in the app), `Activity`'s
+  status filter / agent filter / "Agent" column / by-agent grouping / cancel dialog / toast,
+  `Agents` ×3, `CommandPalette` ×4 (two more than the brief listed — the run and approval entries
+  also rendered the raw `action`), `ValidationReport`'s `failure_class`. **`grep -rn 'replace(/_/g'`
+  over non-test `.tsx` now returns nothing**, which is the property that keeps a wire value off a
+  screen. `agentLabel` normalises `-`→`_` first because `runs.action` is kebab-case while the agent
+  registry is snake_case — the same value, two spellings, one label.
+- **A2 — the `seam_change` card.** Part 1 left it alone deliberately; it is rewritten now. Leads with
+  *"This change alters something other parts of the product depend on"*; `breaks_existing_callers` is
+  stated **as a claim with its source** ("the person proposing it says it will…") because
+  `_helpers.open_seam_change` takes that flag verbatim and the server holds no opinion on it — the
+  old "Breaking existing callers (as submitted): yes" hid that. Consumers are headed "What depends on
+  it" with `evidence` through a new `DEPENDENCY_EVIDENCE_LABEL` ("found in the code" / "declared by
+  its owner" / "not confirmed"); the unknown-consumers banner says the list may be incomplete in
+  those words. The JSON stays behind its existing `<details>`, and the raw keys stay visible there —
+  demoted, not hidden.
+- **A3 — the five uncovered surfaces.** `RunDetail` was the worst: six accordions whose whole content
+  was `JSON.stringify(…, null, 2)` under a bare agent name. Each is now a heading plus one sentence
+  saying what you are looking at ("Read the product", "Worked out the impact", "Built it"), with the
+  ContextBus blob behind a `tech-detail` disclosure whose `open` is a **constant**. The full `run_id`
+  UUID and `prompt_hash` left body text for 8-character chips carrying the full value in `title`.
+  `Sessions`/`SessionDetail` lost "digest"-shaped vocabulary (→ "Summary", "Finish and summarise",
+  "Summary checked"). `Agents` stops printing `hitl_rows` **index numbers into
+  hitl-decision-model.md** — a reference for us, meaningless to a reader — and shows only how many
+  situations the agent asks a person to decide.
+- **A4 — `OnboardingPanel`.** The first screen a new admin sees, and it named our artefacts rather
+  than their repository. Trigger → "Set up" / "Re-scan" / "Setting up…"; the four steps → "We can
+  reach your repository" / "Your code has been read" / "Your project notes" / "Your documentation has
+  been read"; the `map_built` counts stop saying `edge(s)`/`entit(y|ies)` (the indexer's vocabulary)
+  and read *files · links between them · endpoints · data types*; `materialized (…)` → `saved in …`;
+  the raw `status: <wire value>` hint goes through `statusLabel()`. `ProductProfilePanel`'s
+  "ratified" → "signed off", matching part 1's "Ratify" → "Sign off". Every wire comparison
+  (`status === "ratified"` included) is untouched.
+- **A5 — the doc fix.** Line 30 of this file pointed at `docs/product/dashboard-spec.md`; it moved to
+  `docs/archive/product/`. Path fixed, "do not follow" warning kept.
+
+**B1 and B2 were dropped from this session** by the revised ordering, not forgotten: the
+five-location nav ADR and the markdown-renderer decision are both still open. **A6** (shared
+component primitives, a type/spacing scale, 107 inline `style={{}}`) stays descoped — it is a
+refactor of every call site and could not be verified alongside this.
+
+#### Part C1 Stage A — the `ui_review` card shows the change
+
+**Decisions recorded first, in [ADR 0110](../decisions/0110-the-ui-review-gate-shows-the-change-not-the-file-paths-capture-is-runtime-side-attached-and-best-effort.md), before any code** — capture is
+runtime-side (§1, ADR 0015 untouched), evidence **attaches** and never merges (§2, ADR 0073's rule
+reused rather than a second one invented), capture is **best-effort and never blocks the gate**
+(§3, ADR 0044's shape), and it ships in two stages (§4).
+
+The gate asked a non-technical persona "does this look and behave as intended?" and answered with
+`patch_data.matched_paths` — a list of repository paths. Stage A replaces that lead with two
+derivations, both pure functions of the diff `cmd_build` already holds:
+
+- **new `agent_core/ui_change_summary.py`** — deterministic, I/O-free, no LLM. `screen_for_path`
+  maps a changed path to the screen it affects by the same kind of frozen convention table
+  `ui_touching` uses; `extract_text_changes` pairs user-facing string literals **positionally within
+  one hunk and only when the counts match**, reporting unequal counts as separate added/removed
+  lists rather than guessing (a confident "'Save' becomes 'Delete'" is worse than two honest lists).
+  `summarise_ui_change` **cannot raise** — on failure it returns `capture_failed`.
+- **`agent_core/ui_touching.py` is not touched.** Its rule is frozen and over-inclusive because it
+  decides *whether a human reviews*; this module decides only *what that human sees*, which is why
+  it lives alongside rather than as an edit there. It consumes `changed_paths_in_patch` and the
+  already-matched paths and adds no inference to the matching rule.
+- **`cmd_build`** attaches the result as `patch_data.ui_evidence` beside `matched_paths` and prints
+  the same screens and wording-change count to its own stderr, so the CLI and the inbox tell one
+  story. **No migration** — `patch_data` is opaque JSON and a pre-Stage-A row falls back to paths.
+- **The card** (`Approvals.tsx`, copy in `copy.ts::UI_REVIEW`, shape in `types.ts::UiReviewEvidence`)
+  leads with "What this changes" and "Wording that changed"; the paths move behind a
+  `tech-detail` disclosure whose `open` is a **constant** — identical for every viewer
+  ([ADR 0018](../decisions/0018-phase-d-four-location-nav-supersedes-dashboard-spec.md)/[ADR 0037](../decisions/0037-persona-slots-are-admin-assigned-display-is-open-to-all.md)).
+
+**ADR 0109 §5 / VD7's per-repo UI-path override is explicitly left open** (ADR 0110 §5), with the
+table showing why Stage B's `repo_profile` config is adjacent to it but not it: VD7 decides *whether
+the gate opens* and unconfigured means fail-open; Stage B decides *what the card shows* and
+unconfigured means a thinner card. **Stage B is not started** — it is 2–3 sessions and could not have
+been verified in the room left.
+
+**Verified — real signals, not self-report**
+
+- `npx vitest run` **47/47**, `npx tsc --noEmit` clean, `npm run build` succeeds — after each of
+  A1–A3, A4, and C1.
+- `uv run pytest` **653 passed, 12 skipped** — unchanged, after the `cmd_build` wiring.
+- The Stage A derivation run **against this session's own real 2,498-line diff**: 24 matched paths
+  grouped into 17 screens with the invariant *every matched path appears in exactly one group*
+  asserted, and real before/after pairs recovered ("Live via SSE" → "Updating as things change",
+  "Polling" → "Checking"). That first run is what caught four defects — test files presented as
+  screens, Title Case instead of sentence case, generic buckets sorting above named screens, and
+  `title=` / `onResolved()` / `btn btn-success` / `:root` / font stacks leaking in as "wording".
+  All four fixed and re-verified; stylesheet hunks and comment lines are now skipped for wording.
+- Fail-open contract exercised directly: a patch object whose `splitlines` raises returns
+  `{"capture_failed": True, …}` rather than propagating; `""` and `None` both return empty results.
+- The card rendered under jsdom in a **throwaway harness, deleted after use** (K7 — no tests added):
+  screens and wording lead, the paths `<details>` carries **no `open` attribute**, a `capture_failed`
+  payload still renders the gate, and a pre-Stage-A row falls back to `screensNone`/`wordingNone`.
+  Suite confirmed back at 47/47 after deletion.
+
+**Not verified, stated plainly**
+
+- **No live browser.** Everything above is jsdom, `tsc`, and the production build. Part 1 rendered
+  the built SPA in headless Chromium; this session did not, so the new card, the rewritten seam card
+  and the OnboardingPanel copy have **not been seen rendered in a real browser**.
+- **No real `ui_review` gate was opened end to end.** `cmd_build`'s attach path is verified by import,
+  the full pytest suite and the pure-function run against a real diff — not by a live build that
+  opened a gate and produced a card from it. Stage A's first real exercise is still owed.
+- The screen map is convention-based and **will be wrong on some repositories** — that is why it
+  attaches beside `matched_paths` instead of replacing it, and why unmatched paths say "other parts
+  of the interface" rather than getting an invented name.
+
+**Two stale references found on the way, both handled without rewriting history.** Part 1's entry
+above cites `journeys.md` as `docs/vision/journeys.md`; the file is at **`docs/product/journeys.md`**.
+That entry is dated and append-only, so it stands as written — ADR 0110 and this entry use the
+correct path. Separately, `map/05`'s onboarding slab said the panel's template/skip offer keys on a
+`product_rules` step; the code has said `repo_profile` since unit D9. Fixed while reconciling that
+slab.
+
+**Also reconciled:** `map/05` (the `copy.ts` inventory, a new `seam_change` card slab, the
+onboarding + Sessions/RunDetail slabs, and the `ui_review` card slab), `map/01` § F9, and
+`journeys.md` § Journey 3 — whose step 2 was still marked ⬜ although D17 built it on 2026-09-08.
+
+**Where the next session starts.** B1 (an ADR ratifying the five-location shell — `Nav.tsx` ships
+five, ADR 0018 says four, `map/05` already documents five) and B2 (whether a markdown renderer is
+worth a frontend dependency, so specs and digests stop rendering as preformatted text) are both
+untouched and independent of each other. C1 Stage B and C2 (the two reject routes) remain their own
+units. Nothing is committed.

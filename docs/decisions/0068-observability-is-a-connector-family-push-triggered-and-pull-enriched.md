@@ -88,3 +88,11 @@ neither.
   settles whether the first alert route ships with it or with A2.
 - **Ruled out.** Supabase here is scoped to **logs and error queries only**; Supabase as a general
   application-database connector is a separate future unit.
+
+## Amendment (2026-09-08) — the credential clause is narrowed by ADR 0079
+
+[ADR 0079](0079-federated-cloud-credentials-resolve-through-their-own-seam-not-secretresolver.md) made
+federated, credential-free resolution the **primary** path for cloud-reading adapters, with
+`SecretResolver` + `TenantEnvironment` as the fallback and local-mode path. New members of this family
+take a `CloudCredential`, not a resolver string. Push-triggered, pull-enriched, never-polled — the
+family's actual decision — is untouched, as is ADR 0072's answer that the first alert route is A2's.

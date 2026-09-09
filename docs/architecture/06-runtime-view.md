@@ -86,11 +86,13 @@ end-to-end; the Business Stakeholder/Product Manager/Domain Expert/QA/UX gates a
 this architecture is designed to close next, not aspirational scope creep — the pipeline stages and
 `ContextBus` fields to hang them on already exist.
 
-**Dashboard/PR sync rule (applies to both scenarios):** every dashboard-side approval writes back to
-the PR (comment, status check, or draft→ready transition) so the PR never shows a state the dashboard
-disagrees with. The reverse — a human commenting directly on the PR reflecting back into the
-dashboard — is not yet built (⬜); today the dashboard is push-only toward GitHub, not bidirectionally
-synced. See [ADR 0001](../decisions/0001-dashboard-first-hitl-with-pr-sync.md).
+**Dashboard/PR sync rule (applies to both scenarios):** the hosted approval inbox is the decision
+surface; the PR receives **one idempotent sticky comment when the human decides** — the approve
+assessment, or [ADR 0013](../decisions/0013-rejection-pushes-back-to-the-pr-as-a-blocker.md)'s blocking
+comment — and **nothing before it**: no commit status, no check run, no draft→ready transition
+([ADR 0064](../decisions/0064-the-hosted-pr-review-gate-posts-on-a-human-decision-and-never-blocks-merge.md),
+which narrowed ADR 0001's original write-back-on-every-approval rule). The reverse — a human commenting
+directly on the PR reflecting back into the dashboard — is still not built (⬜).
 
 ---
 

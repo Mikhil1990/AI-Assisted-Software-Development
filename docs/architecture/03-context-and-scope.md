@@ -90,6 +90,6 @@ system's point of view.
 | Jira / Linear / ADO Boards | Feature Planning takes plain-language input; no ticket round-trip yet |
 | GitLab / Bitbucket / Azure Repos | Every integration is GitHub-shaped today |
 | Google Drive / SharePoint | Confluence + Notion cover the tester's actual doc stack |
-| Inbound GitHub → dashboard sync | Sync is one-directional by design ([ADR 0001](../decisions/0001-dashboard-first-hitl-with-pr-sync.md)); reverse sync is a tracked gap |
+| Inbound GitHub → dashboard sync | Sync is one-directional by design ([ADR 0001](../decisions/0001-dashboard-first-hitl-with-pr-sync.md), narrowed to one-on-decision comment by [ADR 0064](../decisions/0064-the-hosted-pr-review-gate-posts-on-a-human-decision-and-never-blocks-merge.md)); reverse sync is a tracked gap |
 
 Full connector detail and dates: [../status/current-implementation.md](../status/current-implementation.md) § Connectors.

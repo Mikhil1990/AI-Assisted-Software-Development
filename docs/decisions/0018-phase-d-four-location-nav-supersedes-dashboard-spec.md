@@ -1,6 +1,6 @@
 # 0018. Phase D's four-location navigation model wins; dashboard-spec.md's routes and per-persona rendering are superseded
 
-**Status:** Accepted (decision recorded; nothing built)
+**Status:** Accepted — the four-location shell is **built** (spec phase-d/04, 2026-08-23). The 2026-08-27 amendment's self-service persona-claiming clause is superseded by [0037](0037-persona-slots-are-admin-assigned-display-is-open-to-all.md)/[0050](0050-persona-slot-assignment-replaces-self-service-claiming-with-admin-assignment.md) — see the second amendment below.
 **Date:** 2026-08-23
 
 ## Context
@@ -94,3 +94,12 @@ whose *content or navigation* differs by persona; nothing has proposed one.
 
 Recorded because the two ADRs were read as contradictory in the 2026-08-27 vision review, and the
 reconciliation existed only as reasoning, not as text.
+
+## Second amendment (2026-09-08) — the self-service claiming clause above is superseded
+
+[ADR 0037](0037-persona-slots-are-admin-assigned-display-is-open-to-all.md) made persona assignment an
+admin act, and [ADR 0050](0050-persona-slot-assignment-replaces-self-service-claiming-with-admin-assignment.md)
+deleted the claim mechanism (route, request model, SPA buttons). The 2026-08-27 amendment's sentence —
+"persona↔human assignment in the dossier flow is self-service precisely because there is no role system
+to assign through" — states the reverse of settled truth and is retired. This ADR's own decision (one
+shell for every user; no per-persona content or navigation) is untouched.

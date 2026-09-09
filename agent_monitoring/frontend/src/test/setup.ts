@@ -10,4 +10,9 @@ afterEach(() => {
     const name = entry.split("=")[0]?.trim();
     if (name) document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;`;
   });
+  // Same reasoning for the theme preference: Nav writes it on toggle, and a stored value
+  // decides which theme a fresh mount renders. Leaking it makes theme assertions depend
+  // on test order.
+  localStorage.clear();
+  delete document.documentElement.dataset.theme;
 });

@@ -24,6 +24,13 @@ import {
 import ErrorState from "../components/ErrorState";
 import Loading from "../components/Loading";
 import DecisionActions from "../components/DecisionActions";
+import { memberName } from "../members";
+import {
+  ARC42_SECTION_LABEL,
+  DOSSIER_SECTION_LABEL,
+  REQUIRED_PERSONA_GATE as REQUIRED_PERSONA_GATE_COPY,
+  personaLabel,
+} from "../copy";
 import { WORK_KINDS } from "../components/RaiseRequestModal";
 import { PageHeader } from "../components/ui";
 import { formatDateTime } from "../format";
@@ -51,16 +58,8 @@ const COVERED_AUTO_PERSONAS = new Set(["business_stakeholder", "product_manager"
 // unit D10 (ADR 0100 §3): the persona vocabulary a computed set draws from, and which
 // gate each ratified persona opens on level-1 approval. Mirrors the backend
 // `DOSSIER_PERSONAS` + `RATIFIED_PERSONA_APPROVAL_GATE` / `RATIFIED_PERSONA_SECTION_FLIP`.
-const REQUIRED_PERSONA_GATE: Record<string, string> = {
-  business_stakeholder: "feature_scope (ratifies §01)",
-  product_manager: "feature_spec (ratifies §03)",
-  qa_test_owner: "test_coverage (ratifies §10)",
-  ux_designer: "ux_intent (UX sign-off)",
-  security_compliance: "security_review (constraints sign-off)",
-  tech_lead: "§11 ratification",
-  domain_expert: "§12 ratification",
-  architect: "signs §05 at this gate",
-};
+// Display text lives in ../copy; the keys here are the wire values and are unchanged.
+const REQUIRED_PERSONA_GATE = REQUIRED_PERSONA_GATE_COPY;
 const REQUIRED_PERSONA_VOCAB = Object.keys(REQUIRED_PERSONA_GATE).filter((p) => p !== "architect");
 
 // unit D15 (ADR 0104 §5, VD7, spec phase-d/23 `tasks/03`): level-1's eligible signer
@@ -78,23 +77,27 @@ function safeParse<T>(raw: string | null): T | null {
 }
 
 // The five fixed arc42 sections a dossier amends (D5) — never a generic Section graph.
-const SECTIONS: { key: string; label: string; persona: string; personaLabel: string }[] = [
-  { key: "01", label: "01 — Product Understanding", persona: "business_stakeholder", personaLabel: "Business Stakeholder" },
-  { key: "03", label: "03 — Change Impact", persona: "product_manager", personaLabel: "Product Manager" },
-  { key: "12", label: "12 — Glossary", persona: "domain_expert", personaLabel: "Domain Expert" },
-  { key: "11", label: "11 — Risks", persona: "tech_lead", personaLabel: "Tech Lead" },
-  { key: "10", label: "10 — Feature Build test-run evidence", persona: "qa_test_owner", personaLabel: "QA / Test Owner" },
-];
+// `key` is sent to the API unchanged. `label` leads with what the section is about and
+// `ref` carries the arc42 number as a secondary chip, so the numbering stays available to
+// the people who use it without being the first thing everyone else has to decode.
+const SECTIONS: {
+  key: string;
+  label: string;
+  ref: string;
+  persona: string;
+  personaLabel: string;
+}[] = [
+  { key: "01", ...DOSSIER_SECTION_LABEL["01"], persona: "business_stakeholder" },
+  { key: "03", ...DOSSIER_SECTION_LABEL["03"], persona: "product_manager" },
+  { key: "12", ...DOSSIER_SECTION_LABEL["12"], persona: "domain_expert" },
+  { key: "11", ...DOSSIER_SECTION_LABEL["11"], persona: "tech_lead" },
+  { key: "10", ...DOSSIER_SECTION_LABEL["10"], persona: "qa_test_owner" },
+].map((s) => ({ ...s, personaLabel: personaLabel(s.persona) }));
 
 // Sections 11/12 ratify via a plain status flip (POST .../sections/{s}/ratify — no
 // blocking `approvals` row, D5). Sections 01/03/10 ratify only by resolving their
 // `approvals`-backed gate (feature_scope/feature_spec/test_coverage).
 const DIRECT_RATIFY_SECTIONS = new Set(["11", "12"]);
-
-function memberName(member: OrgMember | undefined, fallback: string): string {
-  if (!member) return fallback;
-  return member.display_name || member.email || member.user_id;
-}
 
 function statusLabel(status: DossierSectionStatus | undefined): string {
   switch (status) {
@@ -149,7 +152,7 @@ function resolverLabel(a: Approval, membersById: Map<string, OrgMember>): string
   const who = membersById.get(a.resolved_by);
   const name = memberName(who, a.resolved_by);
   const isSubstitute = who?.role === "admin" && a.resolved_by !== a.assigned_to;
-  return `Resolved by ${name}${isSubstitute ? " (substitute)" : ""}`;
+  return `Resolved by ${name}${isSubstitute ? " — standing in for the assignee" : ""}`;
 }
 
 // unit S4 (ADR 0037 / ADR 0062): recommendations are advice on a pending decision — from
@@ -307,6 +310,7 @@ function SectionRow({
       <div className="settings-row">
         <span>{statusIcon(status)}</span>
         <strong>{section.label}</strong>
+        <span className="section-ref">{section.ref}</span>
         <span className="hint">— {statusLabel(status)}</span>
       </div>
       <div className="settings-row">
@@ -382,7 +386,7 @@ function SectionRow({
       {canActDirectly && (
         <div className="approval-actions">
           <button className="btn btn-success" disabled={busy} onClick={handleRatify}>
-            Ratify
+            Sign off
           </button>
         </div>
       )}
@@ -662,7 +666,7 @@ function Level1Panel({
             </div>
           ) : (
             <p className="hint">
-              Only an assigned Architect, Product Manager, Tech Lead, or an org admin can
+              Only an assigned Architect, Product manager, Tech lead — or an org admin — can
               run it.
             </p>
           )}
@@ -671,7 +675,7 @@ function Level1Panel({
 
       {(dossier.request_text || dossier.work_kind || dossier.requested_by) && (
         <div className="settings-section" style={{ marginTop: 8 }}>
-          <strong className="hint">Work request (ADR 0104)</strong>
+          <strong className="hint">The request</strong>
           {dossier.requested_by && (
             <p className="hint">Raised by {dossier.requested_by}</p>
           )}
@@ -689,7 +693,7 @@ function Level1Panel({
             {gate.status !== "pending" && (
               <span className="hint">{resolverLabel(gate, membersById)}</span>
             )}
-            <span className="hint">· over-inclusive: level 2 filters this</span>
+            <span className="hint">· a wide first pass — the next step narrows it</span>
           </div>
           <p className="hint">{dispatch.note}</p>
           <ul>
@@ -702,7 +706,11 @@ function Level1Panel({
             <li className="hint">
               Sections &amp; signer:{" "}
               {dispatch.sections
-                .map((s) => `${s.arc42_section} → ${s.accountable_persona ?? "?"}`)
+                .map(
+                  (s) =>
+                    `${ARC42_SECTION_LABEL[s.arc42_section] ?? `Section ${s.arc42_section}`}` +
+                    ` → ${s.accountable_persona ? personaLabel(s.accountable_persona) : "nobody yet"}`
+                )
                 .join(", ") || "—"}
             </li>
             <li className="hint">Repos that execute: {dispatch.repos.join(", ") || "—"}</li>
@@ -730,11 +738,12 @@ function Level1Panel({
           )}
 
           <div className="settings-section" style={{ marginTop: 8 }}>
-            <strong className="hint">Required personas — ratify the set (ADR 0100)</strong>
+            <strong className="hint">Who needs to sign off on this feature</strong>
             {dispatch.required_personas?.over_inclusive && (
               <p className="hint">
-                Computed over-inclusively.{" "}
-                {dispatch.required_personas.over_inclusive_note ?? "Trim the marginal ones."}
+                This list is deliberately wide — remove anyone whose sign-off this feature
+                does not actually need.{" "}
+                {dispatch.required_personas.over_inclusive_note ?? ""}
               </p>
             )}
             {gate.status === "pending" && canAct ? (
@@ -749,7 +758,7 @@ function Level1Panel({
                         disabled={busy}
                         onChange={() => toggle(p)}
                       />
-                      <span>{p}</span>
+                      <span>{personaLabel(p)}</span>
                       <span className="hint">
                         → {REQUIRED_PERSONA_GATE[p]}
                         {entry ? ` · ${entry.reason}` : " · not proposed — add if needed"}
@@ -827,7 +836,7 @@ function Level1Panel({
           )}
           {gate.status === "pending" && !canAct && (
             <p className="hint">
-              Only an assigned Architect, Product Manager, Tech Lead, or an org admin can
+              Only an assigned Architect, Product manager, Tech lead — or an org admin — can
               resolve this.
             </p>
           )}
@@ -1111,7 +1120,7 @@ export default function DossierPage() {
     <div>
       <PageHeader
         title="Feature Dossier"
-        description="The five arc42 sections this feature amends, and the persona gates that ratify them."
+        description="What this feature changes, and who signs off on each part."
         actions={
           <button className="btn" onClick={() => navigate(`/orgs/${orgId}/settings`)}>
             Back to Settings

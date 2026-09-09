@@ -5,7 +5,7 @@
 **Unit:** — (defect fix on unit R15) · stream `deployment`
 **Bound by:** [ADR 0083](0083-connector-remediation-is-a-bounded-hosted-llm-pass-that-never-writes-to-a-customer-cloud.md)
 §5 (T3 escalates through a PR against **our** connector renderers, behind an sre_ops `pr_review` gate)
-and [ADR 0064](0064-hosted-webhook-impact-runs-behind-a-pre-publish-hitl-gate.md) (the platform never
+and [ADR 0064](0064-the-hosted-pr-review-gate-posts-on-a-human-decision-and-never-blocks-merge.md) (the platform never
 merges and never deploys a PR it opens). This ADR changes **how** the escalation PR is produced, not
 whether it is produced or who gates it.
 

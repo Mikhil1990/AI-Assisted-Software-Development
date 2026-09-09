@@ -93,3 +93,11 @@ nothing to the PR until a human has decided. That decision is the gate.
   downstream ([phase-2/04](../constitution/specs/phase-2/04-spec-approval-ui/spec-plan.md)).
 - Does not decide: GitHub Check Runs / commit statuses, PR-comment-driven approval (`/approve` in
   a PR thread), per-persona routing of a PR review, or the P7 identity reconciliation.
+
+## Amendment (2026-09-08) — decision 4's unassigned gate is narrowed by ADR 0083
+
+[ADR 0083](0083-connector-remediation-is-a-bounded-hosted-llm-pass-that-never-writes-to-a-customer-cloud.md)
+§5 opens a second producer of `pr_review` rows routed to the **`sre_ops`** persona slot (the ADR 0074
+pattern) for T3 escalations — phase-b/33 built that form, while phase-b/28 built the unassigned
+member-open form decided here. A new `pr_review` consumer should pick deliberately between the two
+routings; "the gate has no persona" is no longer the only shape.

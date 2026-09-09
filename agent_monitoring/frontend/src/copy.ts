@@ -1,0 +1,289 @@
+// User-facing vocabulary, in one place.
+//
+// Two reasons this file exists rather than string literals at the call sites:
+//
+// 1. Everything here is read by someone who did not build this system. Five of the nine
+//    personas in docs/product/personas.md are explicitly non-technical, and they are the
+//    ones these strings are for. Wire values (`business_stakeholder`, `approve_with_
+//    conditions`, arc42 section keys) are sent to the API and never change; only the
+//    labels below do.
+// 2. Tests assert on rendered copy. Asserting the constant instead of the literal is what
+//    lets the copy move without a test edit — the pattern `ConnectCloud/copy.ts` already
+//    proves (CloudGrantCard.test.tsx imports CLOUD_REVOCATION_STEP and asserts against it).
+//
+// House rule for anything added here: no ADR numbers, no unit IDs, no `§NN`, no
+// snake_case, no "ratify"/"seam"/"packet"/"tier-1b". Those belong in code comments.
+
+/** Persona keys → display names. Source of truth: docs/product/personas.md § roster. */
+export const PERSONA_LABEL: Record<string, string> = {
+  business_stakeholder: "Business stakeholder",
+  product_manager: "Product manager",
+  domain_expert: "Domain expert",
+  tech_lead: "Tech lead",
+  qa_test_owner: "QA / test owner",
+  architect: "Architect",
+  ux_designer: "UX designer",
+  sre_ops: "SRE / ops",
+  security_compliance: "Security / compliance",
+};
+
+/**
+ * A persona key as a person should read it. Falls back to a humanised form for a key the
+ * map has not caught up with — never the raw key, and never a bare `_`→space replace,
+ * which renders "ux designer" and "security compliance".
+ */
+export function personaLabel(key: string | null | undefined, fallback = "Unassigned"): string {
+  if (!key) return fallback;
+  return PERSONA_LABEL[key] ?? humaniseKey(key);
+}
+
+/**
+ * What each persona is being asked for when a feature names them as required.
+ * Replaces the wire-shaped `feature_scope (ratifies §01)` form: a question the signer can
+ * answer, not the name of the row it writes.
+ */
+export const REQUIRED_PERSONA_GATE: Record<string, string> = {
+  business_stakeholder: "Is this worth building? — sign off on what the product does",
+  product_manager: "Does the plan match the intent? — sign off on the change",
+  qa_test_owner: "Are the tests good enough? — sign off on the evidence",
+  ux_designer: "Sign off on the intended look and behaviour",
+  security_compliance: "Sign off on the security and compliance rules",
+  tech_lead: "Sign off on the risks",
+  domain_expert: "Sign off on the business terms",
+  architect: "Sign off on the building blocks",
+};
+
+/**
+ * The five sections a Feature Dossier amends. `key` is sent to the API unchanged; `name`
+ * leads and `ref` is demoted to a chip, so the arc42 numbering stays available to the
+ * people who use it without being the first thing everyone else reads.
+ */
+export const DOSSIER_SECTION_LABEL: Record<string, { label: string; ref: string }> = {
+  "01": { label: "What this product does", ref: "arc42 §01" },
+  "03": { label: "What this change affects", ref: "arc42 §03" },
+  "10": { label: "Test results", ref: "arc42 §10" },
+  "11": { label: "Risks", ref: "arc42 §11" },
+  "12": { label: "Business terms", ref: "arc42 §12" },
+};
+
+/**
+ * The twelve arc42 sections on the product baseline. Distinct from DOSSIER_SECTION_LABEL:
+ * a dossier's §01 is the feature's own scope, the baseline's §01 is the product's
+ * introduction. Same keys, different documents — do not merge these two maps.
+ */
+export const ARC42_SECTION_LABEL: Record<string, string> = {
+  "01": "Introduction & goals",
+  "02": "Constraints",
+  "03": "Context & scope",
+  "04": "Solution strategy",
+  "05": "Building blocks",
+  "06": "How it runs",
+  "07": "How it is deployed",
+  "08": "Cross-cutting concepts",
+  "09": "Decisions on record",
+  "10": "Quality requirements",
+  "11": "Risks & technical debt",
+  "12": "Glossary",
+};
+
+/** Inbox card titles, by approval type. Each states the ask, not the mechanism. */
+export const APPROVAL_TITLE: Record<string, string> = {
+  code_correction_patch: "A code fix is waiting for your OK",
+  feature_spec_build: "A plan is ready — approve it to start building",
+  seam_change: "This change affects a shared interface",
+  drift_check: "Did the code do what we predicted?",
+  planning_question: "There's a question before planning can finish",
+  security_review: "Security sign-off — the rules this feature must not break",
+  ui_review: "Does the change look and behave as intended?",
+};
+
+/** Fallback title for an approval type with no entry above (e.g. a merge gate). */
+export const APPROVAL_TITLE_DEFAULT = "A change is ready to merge";
+
+/**
+ * The six decision verbs. `label` is the button; `consequence` is a visible sentence
+ * beside it, in the future tense — these were `title=` tooltips, which are unreachable on
+ * touch and unreliable under a screen reader, so the semantics of four of the six verbs
+ * were effectively invisible. Keys are the wire values and must not change.
+ */
+export const DECISION: Record<
+  string,
+  { label: string; consequence: string; tone: "primary" | "normal" | "destructive" }
+> = {
+  approve: {
+    label: "Approve",
+    consequence: "Goes ahead now.",
+    tone: "primary",
+  },
+  approve_with_conditions: {
+    label: "Approve with a note",
+    consequence:
+      "Goes ahead. Your note travels with the work for the next person to read — nothing checks it.",
+    tone: "normal",
+  },
+  reject: {
+    label: "Send back",
+    consequence: "Stops here. Your reason is recorded and the work is returned.",
+    tone: "normal",
+  },
+  hold: {
+    label: "Not right now",
+    consequence: "Stays in your inbox and keeps counting days. Nothing is decided.",
+    tone: "normal",
+  },
+  recycle: {
+    label: "Ask for another attempt",
+    consequence: "Re-runs the work using your reason. Costs a model call.",
+    tone: "normal",
+  },
+  kill: {
+    label: "Close for good",
+    consequence: "Not now and not later. Nothing will be regenerated. This cannot be undone.",
+    tone: "destructive",
+  },
+};
+
+/** How long an item has waited. Replaces `fresh` / `aging` / `stalled`. */
+export const AGE_BAND_LABEL = {
+  fresh: "new",
+  aging: "waiting a few days",
+  stalled: "overdue",
+} as const;
+
+/**
+ * Shared fallback for every lookup below. A key the maps have not caught up with still
+ * has to render as words, and a bare `_`→space replace is not good enough: it produced
+ * "ux designer", "security compliance" and "sre" in front of the people least equipped to
+ * decode them. Sentence case, with the acronyms this product actually uses preserved.
+ */
+const ACRONYMS = new Set([
+  "ux", "ui", "qa", "sre", "pr", "api", "cli", "sdk", "ado", "iam", "aws", "gcp",
+  "id", "ci", "cd", "hitl", "url", "sso", "adr",
+]);
+
+export function humaniseKey(key: string): string {
+  const words = key
+    .split(/[_\-\s]+/)
+    .filter(Boolean)
+    .map((w) => (ACRONYMS.has(w.toLowerCase()) ? w.toUpperCase() : w.toLowerCase()));
+  if (words.length === 0) return key;
+  const [first, ...rest] = words;
+  const lead = ACRONYMS.has(first.toLowerCase()) ? first : first.charAt(0).toUpperCase() + first.slice(1);
+  return [lead, ...rest].join(" ");
+}
+
+/**
+ * Agent / action names as a person should read them. The wire value is whatever `runs`
+ * and `jobs` carry in `action` — an open set, in both `snake_case` and `kebab-case` (see
+ * db_sqlite.py::list_activity: "agent here just means the same `action` value"), so this
+ * normalises before looking up and leans on `humaniseKey` for anything unmapped.
+ */
+export const AGENT_LABEL: Record<string, string> = {
+  product_understanding: "Product understanding",
+  change_impact: "Change impact",
+  incident_learning: "Incident learning",
+  code_correction: "Code correction",
+  feature_planning: "Feature planning",
+  feature_build: "Feature build",
+  infrastructure: "Infrastructure",
+  devops: "DevOps",
+  sre: "Reliability",
+  infra_audit: "Infrastructure audit",
+  audit: "Audit",
+  onboarding: "Onboarding",
+  onboard: "Onboarding",
+  product_import: "Product import",
+  pr_review: "Pull request review",
+  impact_pr: "Pull request impact review",
+  session_digest: "Session digest",
+  reindex: "Re-index",
+  reindex_push: "Re-index after a push",
+};
+
+export function agentLabel(key: string | null | undefined, fallback = "Unknown"): string {
+  if (!key) return fallback;
+  const normalised = key.replace(/-/g, "_").toLowerCase();
+  return AGENT_LABEL[normalised] ?? humaniseKey(key);
+}
+
+/**
+ * Run / job status values as a person should read them. `rejected` deliberately reads as
+ * "Sent back" to match the decision verb that produces it (`DECISION.reject.label`) —
+ * the same event should not have two names depending on which screen you are on.
+ * Keys are wire values (`Activity.tsx` sends them as `?status=`) and must not change.
+ */
+export const STATUS_LABEL: Record<string, string> = {
+  queued: "Queued",
+  pending: "Waiting to start",
+  running: "Running",
+  waiting_on_human: "Waiting for a decision",
+  paused: "Paused",
+  succeeded: "Done",
+  failed: "Failed",
+  cancelled: "Cancelled",
+  cancel_requested: "Cancelling",
+  timed_out: "Timed out",
+  rejected: "Sent back",
+};
+
+export function statusLabel(key: string | null | undefined, fallback = "Unknown"): string {
+  if (!key) return fallback;
+  return STATUS_LABEL[key] ?? humaniseKey(key);
+}
+
+/**
+ * The connector failure taxonomy as a badge a customer can read. These are the short
+ * forms that sit beside a failed check; the full explanation of what to do about each is
+ * `CLOUD_FAILURE_CLASS_COPY` in `components/ConnectCloud/copy.ts` and stays there.
+ * Keys are the frozen classes of agent_core/connector_failures.py::FailureClass.
+ */
+export const FAILURE_CLASS_LABEL: Record<string, string> = {
+  not_propagated: "Not ready yet",
+  service_disabled: "A service is switched off",
+  permission_denied: "Access refused",
+  principal_not_found: "Identity not found",
+  resource_conflict: "Name already taken",
+  scope_mismatch: "Wrong scope",
+  over_privileged: "More access than needed",
+  input_invalid: "A value is wrong",
+  platform_error: "Our problem, not yours",
+  unclassified: "Unrecognised failure",
+};
+
+export function failureClassLabel(key: string | null | undefined, fallback = ""): string {
+  if (!key) return fallback;
+  return FAILURE_CLASS_LABEL[key] ?? humaniseKey(key);
+}
+
+/**
+ * How we know a given part of the product depends on a shared interface. The wire values
+ * (`derived` / `declared` / `unknown`, validated by db_sqlite.py's `_SEAM_EVIDENCE_VALUES`)
+ * were being rendered straight into the inbox as the word "evidence"; the reader deciding
+ * whether a breaking change is acceptable needs to know how much to trust the list.
+ */
+export const DEPENDENCY_EVIDENCE_LABEL: Record<string, string> = {
+  derived: "found in the code",
+  declared: "declared by its owner",
+  unknown: "not confirmed",
+};
+
+/**
+ * The `ui_review` card (unit D17 Stage A). This gate asks a non-technical reviewer
+ * whether a change looks right and used to answer with a list of repository paths; these
+ * are the words that replace them. The paths themselves are still on the card, demoted
+ * behind a disclosure — nothing is hidden, only reordered.
+ */
+export const UI_REVIEW = {
+  screensHeading: "What this changes",
+  screensNone: "We could not work out which screens this affects. The changed files are listed below.",
+  wordingHeading: "Wording that changed",
+  wordingNone: "No visible wording changed.",
+  becomes: "becomes",
+  wordingAdded: "New text:",
+  wordingRemoved: "Text no longer shown:",
+  wordingTruncated: "Only the first few wording changes are listed — the draft has the rest.",
+  pathsSummary: "The exact files that changed (technical detail)",
+  captureFailed:
+    "We could not summarise this change for you. That is our problem, not a reason to hold " +
+    "the work — the files below are what changed, and the draft has the full detail.",
+} as const;

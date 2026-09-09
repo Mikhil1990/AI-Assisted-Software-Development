@@ -150,3 +150,11 @@ no third status value. This is [ADR 0034](0034-the-baseline-is-derived-current-s
   items are closed.** A forward-pointer note is added there.
 - **`spec-ontology.md` §Structures / §Entities** gains: the `Section` entity is now partially built
   (baseline side), per-section versioned, content-hash bump rule.
+
+## Amendment (2026-09-08) — §3's connection scoping is superseded by ADR 0092
+
+[ADR 0092](0092-the-arc42-baseline-is-product-scoped-blocks-and-seams-are-unsigned-rows-described-by-section-05.md)
+(unit D8) re-keyed baseline storage from the repo connection to the **product**: `UNIQUE(product_id,
+arc42_section)`, resolved server-side via `get_or_create_org_product_profile`. This ADR's surviving
+decisions — per-section rows, content-hash version bumps, per-section human ratification — are
+unchanged; keying new sections by `repo_connection_id` alone is wrong after D8.

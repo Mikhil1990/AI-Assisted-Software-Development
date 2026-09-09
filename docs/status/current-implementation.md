@@ -74,5 +74,8 @@ decision, and the open-source agent-studio gap review.
 
 ---
 
-See [roadmap/implementation-plan.md](../archive/roadmap/implementation-plan.md) for the full phase roadmap
-(still the longer-term SaaS reference; the wedge above reorders near-term priority within it).
+What to pick up next: [roadmap/unit-catalog.md](../roadmap/unit-catalog.md) — the flat unit catalog
+that replaced the phases as a plan ([ADR 0041](../decisions/0041-phases-are-replaced-by-a-flat-catalog-of-independent-units.md);
+[ADR 0055](../decisions/0055-the-unit-catalog-is-the-single-planning-document-the-runbook-is-retired.md) made it
+the single planning document). The per-phase roadmap files are the historical record only:
+[docs/archive/](../archive/README.md) — never plan from them.

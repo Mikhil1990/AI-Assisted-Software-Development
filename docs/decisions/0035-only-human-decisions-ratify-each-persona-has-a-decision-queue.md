@@ -141,3 +141,13 @@ go-to-market, and no Security-Compliance / SRE-Ops ownership).
 > narrows to **triage alone** (noticing a stalled queue and proposing what to do), and even that is
 > partly relieved by [ADR 0038](0038-persona-coverage-falls-back-to-paid-consultant-then-admin-enabled-auto.md)'s
 > consultant and auto fallbacks. Still not scheduled, and still not a new agent.
+
+## Amendment (2026-09-08) — ADR 0100 adds an agent-computed *proposal*, still human-ratified
+
+[ADR 0100](0100-the-required-persona-set-is-computed-per-feature-and-ratified-at-level-1.md) (spec
+phase-d/19, built) adds one input the correction above predates: Product Understanding computes an
+**over-inclusive proposed** required-persona set for a feature, which a **human** ratifies or edits at
+the level-1 gate. The principle stands unchanged — the agent proposes, only a human decides, and
+assigning *people* to slots stays an admin act (ADR 0037). What 0100 changed is only that the
+authoritative answer for "which personas a feature needs" no longer pre-exists; it is proposed, then
+ratified.

@@ -1,6 +1,6 @@
 # 0013. Rejecting an approval pushes a blocking comment back to the PR
 
-**Status:** Accepted (decision recorded; not yet built)
+**Status:** Accepted — **built** (phase-d/08 `tasks/02`, unit P4, 2026-08-24; also carried by R11's `pr_review` gate per [0064](0064-the-hosted-pr-review-gate-posts-on-a-human-decision-and-never-blocks-merge.md))
 **Date:** 2026-08-22
 
 ## Context

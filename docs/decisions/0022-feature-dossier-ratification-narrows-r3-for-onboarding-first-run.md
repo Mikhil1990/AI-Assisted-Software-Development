@@ -82,3 +82,13 @@ that flow.** Concretely:
   scheduled by this ADR or by phase-d/06.
 - Any later spec that wants persona-gated ratification on a *different* flow needs its own decision —
   this ADR authorizes the phase-d/06 dossier flow specifically, not a general persona-gate mechanism.
+
+## Amendment (2026-09-08) — self-service claiming is superseded; the gate core stands
+
+[ADR 0037](0037-persona-slots-are-admin-assigned-display-is-open-to-all.md) supersedes this ADR's
+self-service claim mechanism, and [ADR 0050](0050-persona-slot-assignment-replaces-self-service-claiming-with-admin-assignment.md)
+deleted its code (`POST /api/dossiers/{id}/claim`, the claim request model, the SPA claim buttons) in
+favor of admin-only assignment. The "self-service, not admin-assigned" consequence and the rejected-RBAC
+alternative above are historical — org roles are now binary `admin｜member`
+([ADR 0045](0045-the-org-admin-role-gates-configuration-and-is-the-first-substitute-approver.md)). This
+ADR's surviving decision is the persona-labeled ratification gate built for the dossier flow.

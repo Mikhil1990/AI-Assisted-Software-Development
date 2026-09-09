@@ -1,6 +1,6 @@
 # 0098. Repo-profile staleness is an invocation-failure signal riding existing runs; growth is a note, not a finding
 
-**Status:** Accepted (decision recorded; nothing built)
+**Status:** Accepted — **built** (unit D9, 2026-09-06 — `classify_invocation` wired into the sandbox test run)
 **Date:** 2026-09-05
 **Builds on:** [ADR 0096](0096-the-repo-profile-is-a-hosted-document-materialized-into-the-working-tree-never-committed.md)
 (the profile is versioned, not signed — this is the freshness signal that makes a signature redundant).

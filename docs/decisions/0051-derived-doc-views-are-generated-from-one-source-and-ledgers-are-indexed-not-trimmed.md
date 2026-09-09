@@ -119,3 +119,10 @@ corrections arrive. Fixed additively, with no entry deleted or moved:
 **The general lesson, which is the part worth keeping:** "redundant" and "superseded in place" look
 alike from outside a file. An append-only ledger that corrects itself is doing its job, and the fix
 for it is navigational, not editorial. Read the file before proposing to cut it.
+
+## Amendment (2026-09-08) — §4's narration routing narrowed by ADR 0066
+
+[ADR 0066](0066-close-the-loop-writes-one-diary-and-one-current-truth-home.md) narrowed this ADR's
+"ledgers are indexed, not trimmed" with the one-diary rule: a session's build narration goes to **one**
+ledger (the implementation log in the spec lane, else the stream ledger) — never both — and
+`direction-wedge.md` records direction changes only.

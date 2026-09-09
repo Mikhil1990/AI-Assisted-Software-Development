@@ -2,17 +2,14 @@
 
 # Spec → implementation map
 
-| Spec | What it specifies | Implementation | Status |
-|------|-------------------|----------------|--------|
-| 01 Guinea Pig Repo | Fork eShop, verify clone | `scripts/bootstrap_repo.py` fork step | ✅ |
-| 02 Codebase Graph | `codebase-map.json` from graphify | `scripts/graphify_to_codebase_map.py`, `agent_core/context/codebase_map.py` | ✅ |
-| 03 Product Constitution | `product-rules.md` in repo | `bootstrap_repo.py` + eShop template | ✅ |
-| 04 Victim Branch | `test/breaking-change` demo PR | `bootstrap_repo.py` victim branch step | ✅ |
-| 05 Local Script Runner | `agent-cli review`, `impact`, `deploy` | `agent_core/cli.py`, agents, `ClaudeAgentSDKClient`/`UnifiedLLMClient` (`cli_config.build_llm_client`) | ✅ |
-| 06 CI Trigger | Model A (Actions) + Model B (webhook) | `github_action/`, `cloud_deployment/agent_serverless/adapters/azure_functions.py` | ✅ Model A ✅, Model B ✅ (code-complete + locally verified; no live deployed Function App/GitHub App yet) |
-| — Agent History | Audit trail per run | `agent_monitoring/history.py` (JSONL) | ✅ |
-| — Tenant registry | Multi-repo routing (JSON stub) | `agent_core/tenant_registry.py`, `config/tenants.example.json` | ⚠️ |
-| Phase 1 (07–10) | IDE check, Lambda/GCP, multi-tenant prod | — | ⬜ |
+> **This map is generated now.** [specs/README.md](../constitution/specs/README.md) renders every
+> spec's `**Status:**` line via `scripts/spec_status_rollup.py`
+> ([ADR 0066](../decisions/0066-close-the-loop-writes-one-diary-and-one-current-truth-home.md) — one
+> authored source per build status). The hand-written phase-0/phase-1 table that stood here was
+> removed 2026-09-08: it still routed the codebase-graph row through the deleted graphify engine
+> ([ADR 0010](../decisions/0010-codebase-memory-mcp-replaces-graphify-as-map-generator.md)) and marked
+> built phase-1 specs ⬜. Git history holds the old rows; the dated 2026-08-22 entries below are
+> ledger records and stay.
 
 ---
 

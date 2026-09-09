@@ -2,11 +2,14 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import Approvals from "./Approvals";
 import { renderWithProviders } from "../test/testUtils";
+import { APPROVAL_TITLE, DECISION } from "../copy";
 import type { Approval } from "../types";
 
 const fetchApprovals = vi.fn();
-const approveApproval = vi.fn();
-const rejectApproval = vi.fn();
+// unit D12 (ADR 0102) routed every verb on this page through `DecisionActions`, which
+// calls `resolveDecision` — `approveApproval`/`rejectApproval` are no longer reachable
+// from the Inbox. These tests asserted the old pair and had been failing since.
+const resolveDecision = vi.fn();
 const fetchApprovalDelta = vi.fn();
 const raiseUrgency = vi.fn();
 
@@ -15,8 +18,7 @@ vi.mock("../api", async (importOriginal) => {
   return {
     ...actual,
     fetchApprovals: (...args: unknown[]) => fetchApprovals(...args),
-    approveApproval: (...args: unknown[]) => approveApproval(...args),
-    rejectApproval: (...args: unknown[]) => rejectApproval(...args),
+    resolveDecision: (...args: unknown[]) => resolveDecision(...args),
     fetchApprovalDelta: (...args: unknown[]) => fetchApprovalDelta(...args),
     raiseUrgency: (...args: unknown[]) => raiseUrgency(...args),
   };
@@ -40,8 +42,7 @@ function pendingApproval(overrides: Partial<Approval> = {}): Approval {
 
 afterEach(() => {
   fetchApprovals.mockReset();
-  approveApproval.mockReset();
-  rejectApproval.mockReset();
+  resolveDecision.mockReset();
   fetchApprovalDelta.mockReset();
   raiseUrgency.mockReset();
 });
@@ -73,12 +74,14 @@ describe("Approvals — loading and empty/error states", () => {
 describe("Approvals — approve/reject", () => {
   it("approve calls the API, toasts, and reloads the list", async () => {
     fetchApprovals.mockResolvedValue([pendingApproval()]);
-    approveApproval.mockResolvedValue(pendingApproval({ status: "approved" }));
+    resolveDecision.mockResolvedValue(pendingApproval({ status: "approved" }));
     renderWithProviders(<Approvals />);
 
     fireEvent.click(await screen.findByRole("button", { name: /approve & apply/i }));
 
-    await waitFor(() => expect(approveApproval).toHaveBeenCalledWith("a1"));
+    await waitFor(() =>
+      expect(resolveDecision).toHaveBeenCalledWith("a1", "approve", expect.anything())
+    );
     await waitFor(() =>
       expect(document.querySelector(".toast-message")?.textContent).toBe("Approved")
     );
@@ -89,33 +92,41 @@ describe("Approvals — approve/reject", () => {
     fetchApprovals.mockResolvedValue([pendingApproval()]);
     renderWithProviders(<Approvals />);
 
-    fireEvent.click(await screen.findByRole("button", { name: "Reject" }));
+    fireEvent.click(await screen.findByRole("button", { name: DECISION.reject.label }));
 
-    expect(await screen.findByText("A reject reason is required.")).toBeInTheDocument();
-    expect(rejectApproval).not.toHaveBeenCalled();
+    expect(
+      await screen.findByText(`Add a reason first — ${DECISION.reject.label.toLowerCase()} needs one.`)
+    ).toBeInTheDocument();
+    expect(resolveDecision).not.toHaveBeenCalled();
   });
 
   it("rejecting with a reason calls the API", async () => {
     fetchApprovals.mockResolvedValue([pendingApproval()]);
-    rejectApproval.mockResolvedValue(pendingApproval({ status: "rejected" }));
+    resolveDecision.mockResolvedValue(pendingApproval({ status: "rejected" }));
     renderWithProviders(<Approvals />);
 
-    fireEvent.change(await screen.findByPlaceholderText("Reason for rejecting"), {
+    fireEvent.change(await screen.findByLabelText("Reason"), {
       target: { value: "not ready" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Reject" }));
+    fireEvent.click(screen.getByRole("button", { name: DECISION.reject.label }));
 
-    await waitFor(() => expect(rejectApproval).toHaveBeenCalledWith("a1", "not ready"));
+    await waitFor(() =>
+      expect(resolveDecision).toHaveBeenCalledWith(
+        "a1",
+        "reject",
+        expect.objectContaining({ reason: "not ready" })
+      )
+    );
   });
 
   it("disables both approve and reject while a request is in flight (double-submit guard)", async () => {
     fetchApprovals.mockResolvedValue([pendingApproval()]);
     let resolveApprove!: (v: Approval) => void;
-    approveApproval.mockReturnValue(new Promise((resolve) => (resolveApprove = resolve)));
+    resolveDecision.mockReturnValue(new Promise((resolve) => (resolveApprove = resolve)));
     renderWithProviders(<Approvals />);
 
     const approveBtn = await screen.findByRole("button", { name: /approve & apply/i });
-    const rejectBtn = screen.getByRole("button", { name: "Reject" });
+    const rejectBtn = screen.getByRole("button", { name: DECISION.reject.label });
     fireEvent.click(approveBtn);
 
     await waitFor(() => expect(approveBtn).toBeDisabled());
@@ -141,6 +152,8 @@ describe("Approvals — rendering edge cases", () => {
     fetchApprovals.mockResolvedValue([pendingApproval({ patch_data: "{not valid json" })]);
     renderWithProviders(<Approvals />);
 
-    expect(await screen.findByText("Patch pending pre-apply approval")).toBeInTheDocument();
+    expect(
+      await screen.findByText(APPROVAL_TITLE.code_correction_patch)
+    ).toBeInTheDocument();
   });
 });

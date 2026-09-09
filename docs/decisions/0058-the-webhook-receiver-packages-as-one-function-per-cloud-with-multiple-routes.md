@@ -80,3 +80,11 @@ job-queue-persistence configuration only, and **no** Azure/GCP/AWS credential.
 - **Not decided here:** the `agent-cli` bundling verb, the manifest file format, the env-var
   schema, and the Git-ref resolution mechanism — all Verified Decisions in phase-b/19, closed
   from existing ADRs or recorded there.
+
+## Amendment (2026-09-08) — the bundle's env-config clause is superseded by ADR 0060
+
+[ADR 0060](0060-the-webhook-catcher-runs-standalone-in-the-customer-cloud-the-queue-and-worker-stay-hosted.md)
+superseded the deployable's "inbound-verification and job-queue-persistence configuration": the
+customer-cloud function carries **no DB credentials and no queue config** — it authenticates the
+request and makes one authenticated HTTPS enqueue call to the hosted API. The packaging decision
+itself — one function per cloud, multiple routes via the manifest — stands.

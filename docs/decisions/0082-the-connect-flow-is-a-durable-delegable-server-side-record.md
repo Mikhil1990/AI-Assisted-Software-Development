@@ -1,6 +1,6 @@
 # 0082. The connect flow is a durable, delegable server-side record — not a wizard
 
-**Status:** Accepted (decision recorded; nothing built)
+**Status:** Accepted — **built** (unit R14, spec phase-b/32; [0085](0085-widening-scopes-on-an-active-grant-demotes-it-to-pending.md) resolves its deferred Q4)
 **Date:** 2026-09-03
 **Unit:** R14 — the guided connect experience · spec
 [phase-b/32](../constitution/specs/phase-b/32-guided-connect-experience/spec-plan.md) ·

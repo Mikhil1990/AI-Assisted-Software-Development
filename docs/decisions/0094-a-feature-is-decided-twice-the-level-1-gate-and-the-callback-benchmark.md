@@ -172,3 +172,13 @@ third mandatory touchpoint; a stop that every feature passes through is.
 - **Nothing in this ADR may become a poller.** Callbacks, drift checks and notifications are all
   event-shaped, consistent with [ADR 0068](0068-observability-is-a-connector-family-push-triggered-and-pull-enriched.md)'s
   prohibition on periodic pollers elsewhere in the system.
+
+## Amendment (2026-09-08) — amended by ADRs 0100/0104; §3's substrate generalized by ADR 0099
+
+[ADR 0100](0100-the-required-persona-set-is-computed-per-feature-and-ratified-at-level-1.md) amends
+§2/§7 (the persona set is computed over-inclusive and ratified at level-1 — the two-touchpoint cap is
+explicitly preserved) and [ADR 0104](0104-work-is-a-human-written-request-with-a-kind-label-and-the-level-1-gate-is-its-single-intake-decision.md)
+amends §2 again (the write-up is the level-1 intake; both declare "does not supersede").
+[ADR 0099](0099-the-typed-packet-is-the-unit-of-agent-to-agent-exchange-provenance-is-first-class.md)
+generalized §3: `dossier_handoffs` is folded into the `packets` table as the `repo_handoff` type — §3's
+decision text survives verbatim as 0099's §3, but the table it names no longer exists.

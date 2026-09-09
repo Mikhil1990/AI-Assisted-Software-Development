@@ -1,6 +1,6 @@
 # 0071. The product ontology is an authored schema, the onboarding interview is LLM-run, and the product profile is held hosted
 
-**Status:** Accepted (decision recorded; nothing built)
+**Status:** Accepted — **built** (unit D6, spec phase-d/13, 2026-09-01; amended by [0095](0095-the-onboarding-interview-learns-repository-roles-and-per-repo-build-and-test.md))
 **Date:** 2026-09-01
 
 > **Narrowed 2026-09-01 by [ADR 0075](0075-the-documentation-mirror-holds-a-durable-verbatim-copy-of-customer-docs-a-named-exception-to-adr-0015.md)**

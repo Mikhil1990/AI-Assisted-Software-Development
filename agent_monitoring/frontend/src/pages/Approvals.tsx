@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { FileWarning, GitPullRequest, ShieldQuestion } from "lucide-react";
-import { fetchApprovalDelta, fetchApprovals, raiseUrgency } from "../api";
+import { fetchApprovalDelta, fetchApprovals, fetchOrgMembers, raiseUrgency } from "../api";
 import ErrorState from "../components/ErrorState";
 import Loading from "../components/Loading";
 import EmptyState from "../components/EmptyState";
@@ -8,15 +9,27 @@ import DecisionActions from "../components/DecisionActions";
 import { PageHeader } from "../components/ui";
 import { useToast } from "../components/Toast";
 import { formatDateTime, relativeTime } from "../format";
-import type { Approval, ApprovalDelta } from "../types";
+import { useIdentity } from "../identity";
+import { memberName, membersById } from "../members";
+import {
+  AGE_BAND_LABEL,
+  APPROVAL_TITLE,
+  APPROVAL_TITLE_DEFAULT,
+  DECISION,
+  DEPENDENCY_EVIDENCE_LABEL,
+  humaniseKey,
+  personaLabel,
+  UI_REVIEW,
+} from "../copy";
+import type { Approval, ApprovalDelta, OrgMember, UiReviewEvidence } from "../types";
 
 // Colour bands for queue age (phase-b/27 / unit S5, ADR 0035 amendment). A display
 // concern — the API returns `age_days`, the SPA maps it. Thresholds are tunable here
 // without an ADR or a migration. ADR 0035's "eleven days" example sits inside `stalled`.
 function ageBand(days: number): { label: string; className: string } {
-  if (days >= 7) return { label: "stalled", className: "age-band-stalled" };
-  if (days >= 3) return { label: "aging", className: "age-band-aging" };
-  return { label: "fresh", className: "age-band-fresh" };
+  if (days >= 7) return { label: AGE_BAND_LABEL.stalled, className: "age-band-stalled" };
+  if (days >= 3) return { label: AGE_BAND_LABEL.aging, className: "age-band-aging" };
+  return { label: AGE_BAND_LABEL.fresh, className: "age-band-fresh" };
 }
 
 const STATUS_TABS = [
@@ -26,7 +39,15 @@ const STATUS_TABS = [
   { value: "rejected", label: "Rejected" },
 ];
 
-function ApprovalCard({ approval, onResolved }: { approval: Approval; onResolved: () => void }) {
+function ApprovalCard({
+  approval,
+  onResolved,
+  members,
+}: {
+  approval: Approval;
+  onResolved: () => void;
+  members: Map<string, OrgMember>;
+}) {
   const [urgencyReason, setUrgencyReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -34,6 +55,12 @@ function ApprovalCard({ approval, onResolved }: { approval: Approval; onResolved
 
   const age = approval.age_days ?? 0;
   const band = ageBand(age);
+  const identity = useIdentity();
+  // Rendered wherever a gate names its signer. `assigned_to` is a user id; showing it
+  // raw put "assigned to a3f8-…" on the card.
+  const assignee = approval.assigned_to
+    ? memberName(members.get(approval.assigned_to), approval.assigned_to)
+    : null;
 
   async function handleRaiseUrgency() {
     if (!urgencyReason.trim()) {
@@ -47,7 +74,7 @@ function ApprovalCard({ approval, onResolved }: { approval: Approval; onResolved
       toast("Urgency raised", "info");
       onResolved();
     } catch (e) {
-      setError(String(e));
+      setError(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
     }
@@ -79,7 +106,7 @@ function ApprovalCard({ approval, onResolved }: { approval: Approval; onResolved
       try {
         setDelta(await fetchApprovalDelta(approval.id));
       } catch (e) {
-        setError(String(e));
+        setError(e instanceof Error ? e.message : String(e));
       }
     }
   }
@@ -157,14 +184,21 @@ function ApprovalCard({ approval, onResolved }: { approval: Approval; onResolved
   const [answerDraft, setAnswerDraft] = useState<string[]>(() => pqQuestions.map(() => ""));
 
   let uiReviewPaths: string[] = [];
+  // unit D17 Stage A (ADR 0110 §2): `ui_evidence` is ATTACHED beside `matched_paths`,
+  // never instead of it. A row written before Stage A has no such key and the card falls
+  // back to the paths, which is why this stays optional rather than becoming required.
+  let uiEvidence: UiReviewEvidence | null = null;
   if (isUiReview && approval.patch_data) {
     try {
       const data = JSON.parse(approval.patch_data);
       uiReviewPaths = Array.isArray(data.matched_paths) ? data.matched_paths : [];
+      uiEvidence = data.ui_evidence ?? null;
     } catch {
       // patch_data wasn't valid JSON — leave the matched-paths list empty rather than crash
     }
   }
+  const uiScreens = uiEvidence && !uiEvidence.capture_failed ? uiEvidence.screens ?? [] : [];
+  const uiTextChanges = uiEvidence && !uiEvidence.capture_failed ? uiEvidence.text_changes ?? [] : [];
 
   let specMarkdown = "";
   let taskFileContent = "";
@@ -182,21 +216,7 @@ function ApprovalCard({ approval, onResolved }: { approval: Approval; onResolved
     }
   }
 
-  const title = isPatch
-    ? "Patch pending pre-apply approval"
-    : isFeatureSpecBuild
-      ? "Spec pending approval to build"
-      : isSeamChange
-        ? "Seam change — mid-build callback"
-        : isDriftCheck
-          ? "Close-time drift — did the code do what we predicted?"
-          : isPlanningQuestion
-            ? "Feature Planning has a clarifying question"
-            : isSecurityReview
-              ? "Security / Compliance sign-off — non-negotiable constraints"
-              : isUiReview
-                ? "UI review — does this diff respect the intended UI/UX?"
-                : "PR pending merge approval";
+  const title = APPROVAL_TITLE[approval.type] ?? APPROVAL_TITLE_DEFAULT;
   const icon = isPatch
     ? <FileWarning size={15} />
     : isFeatureSpecBuild || isSeamChange || isDriftCheck || isPlanningQuestion || isSecurityReview
@@ -210,33 +230,45 @@ function ApprovalCard({ approval, onResolved }: { approval: Approval; onResolved
         <strong>{title}</strong>
       </div>
       <p className="approval-card-meta">
-        run <code>{approval.run_id}</code> · created {relativeTime(approval.created_at)}
+        {approval.persona && <>For {personaLabel(approval.persona)} · </>}
+        {assignee ? <>{assignee} · </> : null}
+        asked {relativeTime(approval.created_at)}
         {!approval.resolved_at && (
           <>
             {" · "}
-            <span className={`age-band ${band.className}`}>
-              {age === 0 ? "today" : `${age}d`} · {band.label}
-            </span>
+            <span className={`age-band ${band.className}`}>{band.label}</span>
           </>
         )}
+        {" · "}
+        <Link
+          className="run-ref"
+          to={`/orgs/${identity.org_id}/runs/${approval.run_id}`}
+          title={approval.run_id}
+        >
+          Run {approval.run_id.slice(0, 8)}
+        </Link>
       </p>
 
       {approval.stale ? (
         <div className="urgency-banner">
-          <strong>Stale</strong> — this ratification was signed against v
-          {approval.section_snapshot_version ?? "?"}; the section has since moved to v
-          {approval.stale_against_version ?? "?"}. The record stays as history — a fresh
-          gate has been opened (unit D3, ADR 0039: surfaced, never auto-cleared).
+          <strong>Out of date</strong> — this was signed off on version{" "}
+          {approval.section_snapshot_version ?? "?"}, and it has since changed to version{" "}
+          {approval.stale_against_version ?? "?"}. Nothing was undone: this stays as a
+          record, and a fresh sign-off has been opened.
         </div>
       ) : null}
 
       {isSectionRatification && attachedReliabilityNarrative && (
         <div className="section-delta">
+          {/* unit D4 (ADR 0073): evidence attaches, it never merges into the section text. */}
           <p className="hint">
-            Attached SRE reliability digest (unit D4, ADR 0073) — context for this sign-off; it is
-            never merged into the section's own text.
+            Reliability summary from the ops team — background for your sign-off. It is not
+            part of the text you are signing.
           </p>
-          <pre className="report">{attachedReliabilityNarrative}</pre>
+          <details className="tech-detail">
+            <summary>Read the summary</summary>
+            <pre className="report">{attachedReliabilityNarrative}</pre>
+          </details>
         </div>
       )}
 
@@ -291,44 +323,53 @@ function ApprovalCard({ approval, onResolved }: { approval: Approval; onResolved
           {requestSummary && <p>{requestSummary}</p>}
           {repoRoot && <p className="hint">repo: {repoRoot}</p>}
           {specMarkdown && (
-            <>
-              <h3>Spec</h3>
+            <details className="tech-detail" open>
+              <summary>The plan</summary>
               <pre className="report">{specMarkdown}</pre>
-            </>
+            </details>
           )}
           {taskFileContent && (
-            <>
-              <h3>Task file</h3>
+            <details className="tech-detail">
+              <summary>Step-by-step build notes (technical detail)</summary>
               <pre className="report">{taskFileContent}</pre>
-            </>
+            </details>
           )}
         </div>
       )}
 
       {isSeamChange && seamChange && (
         <div className="seam-change">
+          {/* A `seam_change` gate (unit D8, ADR 0094 §4). The whole vocabulary of this
+              payload is wire-shaped — `seam_key`, `consumer_block_key`, `evidence`,
+              `breaks_existing_callers` — and part 1 of the legibility pass deliberately
+              left it alone rather than half-rewrite it. Rewritten here for a reader who
+              does not know what a seam is: what the change touches, what depends on it,
+              how sure we are about that list. The raw payload stays one click away. */}
           <p>
-            Seam <code>{seamChange.seam_key}</code>
-            {approval.persona ? ` · owner: ${approval.persona}` : ""}
+            This change alters something other parts of the product depend on
+            {seamChange.seam_key ? <> — <strong>{humaniseKey(seamChange.seam_key)}</strong></> : null}.
+            {approval.persona ? ` It is owned by the ${personaLabel(approval.persona).toLowerCase()}.` : ""}
           </p>
           <p>
-            Breaking existing callers (as submitted):{" "}
-            <strong>{seamChange.breaks_existing_callers ? "yes" : "no"}</strong>
-            {approval.resolved_at ? "" : " — read-only until this gate resolves"}
+            {seamChange.breaks_existing_callers
+              ? "The person proposing it says it will break what currently depends on it."
+              : "The person proposing it says it will not break what currently depends on it."}
+            {approval.resolved_at ? "" : " Nothing has changed yet — this is waiting on your decision."}
           </p>
           {seamChange.consumers_state === "unknown" && (
             <div className="error-banner">
-              {seamChange.consumers_message ?? "unknown consumers — human check"} — the
-              notification set below is possibly incomplete.
+              This list may be incomplete. We could not confirm every part of the product
+              that depends on this, so something not shown below could still be affected.
             </div>
           )}
           {seamChange.consumers && seamChange.consumers.length > 0 && (
             <>
-              <h3>Consumers</h3>
+              <h3>What depends on it</h3>
               <ul className="hint">
                 {seamChange.consumers.map((c) => (
                   <li key={c.consumer_block_key}>
-                    {c.consumer_block_key} <em>({c.evidence})</em>
+                    {humaniseKey(c.consumer_block_key)}{" "}
+                    <em>({DEPENDENCY_EVIDENCE_LABEL[c.evidence] ?? c.evidence})</em>
                   </li>
                 ))}
               </ul>
@@ -336,15 +377,18 @@ function ApprovalCard({ approval, onResolved }: { approval: Approval; onResolved
           )}
           {seamChange.proposed_change != null && (
             <>
-              <h3>Proposed change</h3>
-              <pre className="report">{JSON.stringify(seamChange.proposed_change, null, 2)}</pre>
+              <details className="tech-detail">
+                <summary>Exactly what is being changed (technical detail)</summary>
+                <pre className="report">{JSON.stringify(seamChange.proposed_change, null, 2)}</pre>
+              </details>
             </>
           )}
           {seamChange.notified_connections && seamChange.notified_connections.length > 0 && (
             <p className="hint">
-              Notified {seamChange.notified_connections.length} connection(s)
-              {seamChange.notification_incomplete ? " (possibly incomplete)" : ""}
-              {seamChange.landed ? " — landed" : ""}
+              We have told {seamChange.notified_connections.length} other connected
+              {seamChange.notified_connections.length === 1 ? " repository" : " repositories"} about this
+              {seamChange.notification_incomplete ? ", though the list above may be incomplete" : ""}
+              {seamChange.landed ? ". The change has since gone in." : "."}
             </p>
           )}
         </div>
@@ -353,8 +397,9 @@ function ApprovalCard({ approval, onResolved }: { approval: Approval; onResolved
       {isDriftCheck && driftCheck && (
         <div className="seam-change">
           <p>
-            §{driftCheck.arc42_section} — predicted vs. actual differ. The section's text
-            already followed reality; this only classifies whether it counts as a miss.
+            What the change actually touched differs from what we predicted. The
+            documentation already matches reality — you are only saying whether the
+            difference matters.
           </p>
           <p className="hint">predicted: {(driftCheck.predicted ?? []).map((t) => `${t.target_type}:${t.target_key}`).join(", ") || "(none)"}</p>
           <p className="hint">actual: {(driftCheck.actual ?? []).map((t) => `${t.target_type}:${t.target_key}`).join(", ") || "(none)"}</p>
@@ -366,18 +411,17 @@ function ApprovalCard({ approval, onResolved }: { approval: Approval; onResolved
 
       {isPlanningQuestion && (
         <div className="feature-spec-build">
+          {/* `round n` is context only — no governor, no threshold (ADR 0108). */}
           <p className="approval-card-meta">
-            round {pqRound} · for{" "}
-            <strong>{(approval.persona ?? "unrouted").replace(/_/g, " ")}</strong> ·{" "}
-            {approval.assigned_to
-              ? <>assigned to <code>{approval.assigned_to}</code></>
-              : "unassigned — an org admin can answer as tier-1b substitute"}
+            Round {pqRound}
+            {approval.assigned_to ? null : " · nobody is assigned yet — an org admin can answer instead"}
           </p>
           <p className="hint">
-            Feature Planning stopped to ask before it could finish the spec. Answer every
-            question and approve to re-run planning with your answers. <strong>Reject</strong> also
-            re-runs planning — the reason you give becomes the answer of record. <strong>Kill</strong>{" "}
-            abandons the run for good. The round is shown for context only; there is no limit.
+            Planning stopped to ask before it could finish. Answer every question below, then{" "}
+            <strong>{DECISION.approve.label}</strong> to continue with your answers.{" "}
+            <strong>{DECISION.reject.label}</strong> also continues planning — the reason you
+            give is used as the answer. <strong>{DECISION.kill.label}</strong> stops the work
+            entirely.
           </p>
           {pqQuestions.length === 0 ? (
             <p className="hint">(No question text on this approval — check the run log.)</p>
@@ -408,40 +452,95 @@ function ApprovalCard({ approval, onResolved }: { approval: Approval; onResolved
         </div>
       )}
 
+      {/* unit D17 (ADR 0109 §1): a section-less persona gate, `ux_intent`'s shape.
+          Opened on level-1 approval when security_compliance is in the ratified set;
+          flips no arc42 section — consultation on 02/07/08 is a named deferral. */}
       {isSecurityReview && (
         <p className="hint">
-          A section-less persona gate (unit D17, ADR 0109 §1) — the same shape as{" "}
-          <code>ux_intent</code>. It ratifies the feature's <strong>non-negotiable
-          constraints</strong>, opened on level-1 approval only because{" "}
-          <code>security_compliance</code> is in the ratified persona set. It flips no
-          arc42 section; consultation on baseline sections 02/07/08 is a named deferral.
+          You are confirming that this feature respects the security and compliance rules it
+          must not break. Approving does not change any document — it records your sign-off.
         </p>
       )}
 
       {isUiReview && (
         <div className="feature-spec-build">
-          <p className="approval-card-meta">
-            for <strong>{(approval.persona ?? "ux_designer").replace(/_/g, " ")}</strong> ·{" "}
-            {approval.assigned_to
-              ? <>assigned to <code>{approval.assigned_to}</code></>
-              : "unassigned — an org admin can sign off as tier-1b substitute"}
-          </p>
+          {/* Approving is the only thing that creates the `feature_build_pr` merge gate;
+              rejecting posts the reason to the PR as a blocker (ADR 0013). Distinct from
+              `ux_intent`, which signed the intent before the build ran. */}
+          {approval.assigned_to ? null : (
+            <p className="approval-card-meta">
+              Nobody is assigned yet — an org admin can sign off instead.
+            </p>
+          )}
           <p className="hint">
-            Feature Build opened a draft PR and its diff touches UI. <strong>Approve</strong> and the{" "}
-            <code>feature_build_pr</code> merge gate opens (this is the only thing that creates it).{" "}
-            <strong>Reject</strong> creates no merge gate, leaves the PR draft, and posts the reason
-            to the PR as a blocking comment (ADR 0013). This is the produced diff — distinct from{" "}
-            <code>ux_intent</code>, which signed the intent before the build ran.
+            The change is built and waiting in a draft. It touches parts of the product people
+            see, listed below. <strong>{DECISION.approve.label}</strong> and it becomes ready to
+            merge. <strong>{DECISION.reject.label}</strong> keeps it as a draft and posts your
+            reason on it, so nothing ships until it is addressed.
           </p>
-          {uiReviewPaths.length > 0 && (
+          {/* unit D17 Stage A (ADR 0110 §4). The reviewer leads with the screens this
+              affects and the wording it changes; the file paths — which is all this card
+              used to show — are demoted behind a disclosure whose `open` is a CONSTANT,
+              so the card renders identically for every viewer (ADR 0018/0037). */}
+          {uiEvidence?.capture_failed && (
+            <p className="approval-card-meta">{UI_REVIEW.captureFailed}</p>
+          )}
+
+          <h3>{UI_REVIEW.screensHeading}</h3>
+          {uiScreens.length > 0 ? (
+            <ul className="hint">
+              {uiScreens.map((g) => (
+                <li key={g.screen}>
+                  {g.screen}{" "}
+                  <em>
+                    ({g.paths.length} {g.paths.length === 1 ? "file" : "files"})
+                  </em>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="hint">{UI_REVIEW.screensNone}</p>
+          )}
+
+          <h3>{UI_REVIEW.wordingHeading}</h3>
+          {uiTextChanges.length > 0 ? (
             <>
-              <h3>UI-touching paths in this diff</h3>
+              <ul className="hint">
+                {uiTextChanges.map((c, i) => (
+                  <li key={`${c.before ?? ""}->${c.after ?? ""}-${i}`}>
+                    {c.before && c.after ? (
+                      <>
+                        “{c.before}” {UI_REVIEW.becomes} “{c.after}”
+                      </>
+                    ) : c.after ? (
+                      <>
+                        {UI_REVIEW.wordingAdded} “{c.after}”
+                      </>
+                    ) : (
+                      <>
+                        {UI_REVIEW.wordingRemoved} “{c.before}”
+                      </>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              {uiEvidence?.text_changes_truncated && (
+                <p className="hint">{UI_REVIEW.wordingTruncated}</p>
+              )}
+            </>
+          ) : (
+            <p className="hint">{UI_REVIEW.wordingNone}</p>
+          )}
+
+          {uiReviewPaths.length > 0 && (
+            <details className="tech-detail">
+              <summary>{UI_REVIEW.pathsSummary}</summary>
               <ul className="hint">
                 {uiReviewPaths.map((p) => (
                   <li key={p}><code>{p}</code></li>
                 ))}
               </ul>
-            </>
+            </details>
           )}
         </div>
       )}
@@ -468,26 +567,26 @@ function ApprovalCard({ approval, onResolved }: { approval: Approval; onResolved
               : isFeatureSpecBuild
                 ? "Approve & build"
                 : isSeamChange
-                  ? "Approve"
+                  ? DECISION.approve.label
                   : isDriftCheck
-                    ? "Fine — no miss"
+                    ? "That's fine"
                     : isPlanningQuestion
-                      ? "Submit answers & re-run planning"
+                      ? "Send answers & continue"
                       : isSecurityReview
-                        ? "Approve — constraints hold"
+                        ? "Approve — the rules hold"
                         : isUiReview
-                          ? "Approve — UI is fine, open the merge gate"
+                          ? "Approve — this looks right"
                           : "Approve & merge"
           }
-          rejectLabel={isDriftCheck ? "Something wrong" : "Reject"}
+          rejectLabel={isDriftCheck ? "Something's wrong" : DECISION.reject.label}
           reasonPlaceholder={
             isDriftCheck
-              ? "Why is this something wrong? (required)"
+              ? "Required if something's wrong — say what."
               : isPlanningQuestion
-                ? "Reason (required for reject / kill) — on reject it becomes the answer of record"
+                ? "Required to send back or stop. If you send back, this is used as the answer."
                 : isUiReview
-                  ? "Reason (required for reject / kill) — on reject it is posted to the PR as a blocker"
-                  : "Reason (required for reject / kill / recycle)"
+                  ? "Required to send back or stop. If you send back, this is posted on the draft."
+                  : undefined
           }
           hideRecycle={isPlanningQuestion || isUiReview}
           answers={isPlanningQuestion ? answerDraft : undefined}
@@ -499,8 +598,12 @@ function ApprovalCard({ approval, onResolved }: { approval: Approval; onResolved
       )}
 
       {!approval.resolved_at && !approval.urgency_raised_by && (
-        <div className="approval-actions">
+        <div className="approval-actions urgency-row">
+          <label className="sr-only" htmlFor={`urgency-${approval.id}`}>
+            Why is this urgent?
+          </label>
           <input
+            id={`urgency-${approval.id}`}
             className="input"
             type="text"
             placeholder="Why is this urgent? (required)"
@@ -521,6 +624,8 @@ export default function Approvals() {
   const [status, setStatus] = useState("pending");
   const [error, setError] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
+  const identity = useIdentity();
+  const [members, setMembers] = useState<Map<string, OrgMember>>(new Map());
 
   function load() {
     setLoading(true);
@@ -532,11 +637,20 @@ export default function Approvals() {
 
   useEffect(load, [status]);
 
+  // Names for the people a gate is waiting on. Deliberately not part of `load()`: a
+  // failure here must degrade to showing the raw user id, never block the inbox.
+  useEffect(() => {
+    if (!identity.org_id) return;
+    fetchOrgMembers(identity.org_id)
+      .then((list) => setMembers(membersById(list)))
+      .catch(() => setMembers(new Map()));
+  }, [identity.org_id]);
+
   return (
     <div>
       <PageHeader
         title="Inbox"
-        description="Decisions waiting on a human. Approving here unblocks the run."
+        description="Decisions waiting on a person. Nothing moves forward until these are answered."
         actions={
           <div className="segmented">
             {STATUS_TABS.map((tab) => (
@@ -562,7 +676,9 @@ export default function Approvals() {
           message="No approvals in this view. When agents need a human decision, requests appear here."
         />
       ) : (
-        approvals.map((a) => <ApprovalCard key={a.id} approval={a} onResolved={load} />)
+        approvals.map((a) => (
+          <ApprovalCard key={a.id} approval={a} onResolved={load} members={members} />
+        ))
       )}
     </div>
   );
