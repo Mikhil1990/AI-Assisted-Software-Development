@@ -5,17 +5,18 @@
 
 ### Entry index — newest first
 
-7 entries, 419 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+8 entries, 521 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-10 | [A6 session 1: the size scale, the shared primitives, and the two highest-traffic files migrated](#2026-09-10-a6-session-1-the-size-scale-the-shared-primitives-and-the-two-highest-traffic-files-migrated-code-lane-tech-change) | 321–439 |
-| 2026-09-09 | [UI legibility pass part 2, and the `ui_review` card stops showing file paths (code lane, `/tech-](#2026-09-09-ui-legibility-pass-part-2-and-the-uireview-card-stops-showing-file-paths-code-lane-tech-change) | 181–320 |
-| 2026-09-09 | [UI legibility pass for non-technical personas (code lane, `/tech-change`)](#2026-09-09-ui-legibility-pass-for-non-technical-personas-code-lane-tech-change) | 96–180 |
-| 2026-09-05 | [P8 founder-link org founding (Mode A, no code)](#2026-09-05-p8-founder-link-org-founding-mode-a-no-code) | 89–95 |
-| 2026-09-04 | [Frontend test harness added (vitest + RTL); the "no frontend test runner" note is now stale](#2026-09-04-frontend-test-harness-added-vitest-rtl-the-no-frontend-test-runner-note-is-now-stale) | 47–88 |
-| 2026-08-31 | [Agents page first-load (SDK import deferred)](#2026-08-31-agents-page-first-load-sdk-import-deferred) | 40–46 |
-| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 36–39 |
+| 2026-09-10 | [Connector results read cleanly, and every raw provider string stays one click away (code lane, `](#2026-09-10-connector-results-read-cleanly-and-every-raw-provider-string-stays-one-click-away-code-lane-tech-change) | 442–542 |
+| 2026-09-10 | [A6 session 1: the size scale, the shared primitives, and the two highest-traffic files migrated](#2026-09-10-a6-session-1-the-size-scale-the-shared-primitives-and-the-two-highest-traffic-files-migrated-code-lane-tech-change) | 322–441 |
+| 2026-09-09 | [UI legibility pass part 2, and the `ui_review` card stops showing file paths (code lane, `/tech-](#2026-09-09-ui-legibility-pass-part-2-and-the-uireview-card-stops-showing-file-paths-code-lane-tech-change) | 182–321 |
+| 2026-09-09 | [UI legibility pass for non-technical personas (code lane, `/tech-change`)](#2026-09-09-ui-legibility-pass-for-non-technical-personas-code-lane-tech-change) | 97–181 |
+| 2026-09-05 | [P8 founder-link org founding (Mode A, no code)](#2026-09-05-p8-founder-link-org-founding-mode-a-no-code) | 90–96 |
+| 2026-09-04 | [Frontend test harness added (vitest + RTL); the "no frontend test runner" note is now stale](#2026-09-04-frontend-test-harness-added-vitest-rtl-the-no-frontend-test-runner-note-is-now-stale) | 48–89 |
+| 2026-08-31 | [Agents page first-load (SDK import deferred)](#2026-08-31-agents-page-first-load-sdk-import-deferred) | 41–47 |
+| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 37–40 |
 
 <!-- END GENERATED: log-index -->
 
@@ -437,3 +438,105 @@ session 3 with `Dossier.tsx` (16), `Settings/*` (~23) and the long tail. Extend 
 ConnectCloud story and re-baseline **before** editing, in that order this time. B1 (the five-location
 nav ADR) and B2 (the markdown renderer) are still untouched and still out of scope. Nothing is
 committed.
+
+## 2026-09-10 — Connector results read cleanly, and every raw provider string stays one click away (code lane, `/tech-change`)
+
+**Stream:** frontend-ux. **Lane:** Code. **Scope:** SPA presentation only — no route, no API contract,
+no `CloudGrant`/`CloudGrantCheck` field, no validation substance. Nothing in `agent_core/` or
+`agent_monitoring/api/` was touched.
+
+**The problem.** The Settings connector panel was correct and unreadable. A failing check printed its
+whole provider response — `AccessDenied` dumps, authorization-id URLs, STS ARNs — inline as a hint,
+so five checks produced five walls of text; the *"We could not read your IAM configuration — which is
+correct…"* explainer and `CLOUD_UNVERIFIABLE_COPY` repeated once per matching row; and on the reload
+path the stored `grant.last_error` rendered as a bare banner with no reading of any kind attached to
+it. The product profile was a flat 12-row list.
+
+**The constraint that shaped every decision.** The exact provider response must stay visible,
+uninterpreted and copy-pasteable ([ADR 0081](../decisions/0081-connector-validation-evidence-is-durable-and-failures-are-classified.md) §5,
+[ADR 0083](../decisions/0083-the-connector-remediation-pass-is-a-typed-bounded-class-c-pass.md) §4.3 /
+VD11). So this changed *what leads*, never *what is available*: the disclosure is a presentation
+device, and it renders **only when the one-line summary actually left something out** — a short
+detail is already its own verbatim text and gets no disclosure at all.
+
+**Built.**
+
+- **`components/ConnectCloud/ProviderResponse.tsx` (new).** `RawProviderResponse` is now the single
+  place a raw provider string reaches the screen: verbatim, monospace, `user-select: text`, behind a
+  *"Show provider response"* `<details>`. `summariseDetail()` derives the compact lead (first line,
+  then first sentence, capped at 140 chars) and reports whether anything was left over.
+  `ProviderFailure` composes headline + fallback copy + raw block.
+- **`components/ConnectCloud/knownErrors.ts` (new).** 12 ordered rules + `matchKnownError()` — a
+  **pure frontend display heuristic**, explicitly not a classifier. GCP audience mismatch / expired
+  token / deleted pool-provider / deleted service account / `SERVICE_DISABLED`; AWS no-IAM-read /
+  `AssumeRoleWithWebIdentity` denied / external-id mismatch / role gone; Azure `AuthorizationFailed`
+  / subscription-or-RG not found / `AADSTS`. **Every headline is hedged** ("This usually means…") —
+  the user chose that phrasing over assertions, and it is the thing that keeps a wrong match from
+  outranking the correct text one line below it. A miss returns `null` and the existing *"we do not
+  recognise this"* wording stands; a throwing pattern returns `null` too, so a broken rule degrades
+  to raw-only and never to a blank panel.
+- **`ValidationReport.tsx`.** Each check is a `CheckRow` — one status line (icon · name · state badge
+  · class badge) with the one-line outcome and the disclosure beneath — grouped by `CheckGroup`,
+  which says `CLOUD_UNVERIFIABLE_COPY` and the least-privilege inversion **once per group** rather
+  than once per row. Three states, region grouping and the provisional propagation hold are all
+  unchanged. `grant.last_error` now goes through `ProviderFailure`, which is a real gain: the reload
+  path had no headline at all before.
+- **`EvidencePanel.tsx`.** The two halves are `.cloud-evidence-card` sections sharing one rhythm;
+  denials render through a `DenialRow` that still branches **strictly** on the server's
+  `denial_is_evidence`; the gathered-at line is unchanged and still never chased (ADR 0068).
+- **`Remediation.tsx`.** `guide.explanation` routes through `ProviderFailure` **only** when
+  `guide.unrecognised` is set — verified against `agent_core/connector_remediation.py`'s
+  `unclassified` branch, which is the one case where that field holds the provider's byte-equal
+  text. Our own class prose still renders as prose.
+- **`Settings/ProductProfilePanel.tsx`.** Categories grouped under `Answered` / `Started` /
+  `Not started` / `No required questions`. `categoryState()` is untouched; every row keeps its badge,
+  `answered/total`, approval-inbox link and verbatim `still needed: …` line. Categories with no
+  required fields are their own trailing group rather than being filed under "not started", which
+  they are not.
+- **`index.css`.** `.cloud-check*`, `.cloud-raw*`, `.cloud-evidence-card`, `.profile-group`. This
+  incidentally removed a chunk of the `ConnectCloud/*` inline-style debt the 2026-09-10 A6 session-1
+  hand-off queued up — that migration is *not* done, but `ValidationReport.tsx` and
+  `EvidencePanel.tsx` are largely off inline styles now.
+
+**Not built, deliberately.** No `<details>` anywhere near `OverPrivilegeBanner` — it stays a plain
+`<div>` (playbook §8 trap 3, ADR 0081 §1 Criterion 7). No collapsing of `checked: false` into
+pass/fail (trap 2). No hardcoded check-name list (trap 12). No behaviour keyed on `knownErrors.ts`.
+
+**One existing test edited, no test added (K7).**
+`tests/agent_monitoring/test_connect_cloud_panel.py::test_validate_report_renders_three_states_not_two`
+sliced from `function ValidationReport` to end of corpus; the three-state derivation moved into the
+`checkState`/`CHECK_STATE_BADGE` helpers that now sit *above* the component, so the slice stopped
+covering the very thing the test guards — it would have gone green on a two-state rewrite. Re-anchored
+on `const CHECK_STATE_BADGE`. The invariant it protects is unchanged; only the anchor moved.
+
+**Verification — real signals.**
+
+- `npx tsc -b` → exit 0.
+- `npm test` (vitest) → **47 passed, 7 files**, including `CloudGrantCard.test.tsx` (7).
+- `npm run build` → `✓ built in 1.86s`.
+- The 12 matcher rules exercised against real strings from the three field records via a scratchpad
+  `esbuild`+node harness (not committed): all 8 representative failures matched their intended rule,
+  and `unknown` / `""` / `null` each returned no match, i.e. raw-only.
+- `uv sync --extra dev --extra monitoring && uv run pytest` → **653 passed, 12 skipped** in 336.87s — identical to the recorded baseline (CLAUDE.md §8), so this session neither added nor lost a test.
+
+**Not verified.** No live browser against a real backend and no real cloud grant — every branch here
+was reasoned from the stored `CloudGrant` shape and the field-record strings, not seen rendered. The
+disclosure's open/close behaviour, the `max-height: 340px` scroll on a genuinely huge provider dump,
+and the grouped profile list at a real org's 12 categories are all unexercised visually. The known-error
+rules are matched against *representative* strings from the field records, not against live provider
+output; a provider that rewords a message will simply stop matching, which degrades to raw-only.
+
+**Doc reconcile.** `map/05` § *Web UI* gained a *Connector result presentation* paragraph after the
+R16 entry and a grouping clause on the `ProductProfilePanel` sentence. The `docs_sync` hook also named
+`map/01` § F7b and `map/04` § *Relational schema* for `ProductProfilePanel.tsx` — **both judged
+unaffected and left alone**: no feature→file wiring and no schema changed. Its other named sections
+are dated ledger entries, which are append-only history and never reconcile targets
+([ADR 0004](../decisions/0004-docs-layered-by-volatility-and-audience.md)).
+
+**Where the next session starts.** The `ConnectCloud/*` inline-style migration from the A6 session-1
+hand-off is still the queued item; `CloudGrantCard.tsx` (6), `CopyBlock.tsx` (4), `Preflight.tsx` (3),
+`index.tsx` (3) and `DelegationPanel.tsx` (1) are what is left of it there. If the hedged headlines
+prove out in front of a real customer, the natural follow-up is a *backend* one — the rules in
+`knownErrors.ts` are a display heuristic precisely because the durable home for that knowledge is
+`connector_failures.py`'s taxonomy and R15's knowledge base, and moving any rule there is a seam and
+therefore an ADR (K1). Nothing is committed (K8).

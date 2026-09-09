@@ -78,44 +78,71 @@ export function ProductProfilePanel({ orgId }: { orgId: string }) {
       .filter((x): x is string => Boolean(x));
   };
 
+  // Presentation only (unit R14 follow-up, frontend-ux): the flat 12-row list is grouped
+  // by how far each category has got. Every row keeps its own badge, its `answered/total`
+  // count, its approval-inbox link and its verbatim "still needed: …" line — the grouping
+  // adds headings and an order, and removes nothing. Categories with no required fields
+  // are their own trailing group rather than being filed under "not started", which they
+  // are not.
+  const GROUPS: { key: string; heading: string; states: string[] }[] = [
+    { key: "answered", heading: "Answered", states: ["signed off", "awaiting your signature"] },
+    { key: "started", heading: "Started", states: ["in progress"] },
+    { key: "not_started", heading: "Not started", states: ["not started"] },
+    { key: "none", heading: "No required questions", states: ["no required fields"] },
+  ];
+
+  const rows = ontology.categories.map((cat) => ({ cat, st: categoryState(cat) }));
+
   return (
     <div className="baseline-panel">
       <p className="hint" style={{ margin: "10px 0 4px" }}>
         Product profile — {overallPct}% of required questions answered
       </p>
-      <ul className="onboarding-checklist">
-        {ontology.categories.map((cat) => {
-          const stats = completeness.by_category[cat.key];
-          const st = categoryState(cat);
-          const missing = missingLabels(cat.key);
-          return (
-            <li key={cat.key}>
-              {cat.label}{" "}
-              <span className="hint" style={{ margin: 0 }}>
-                {stats ? `${stats.answered}/${stats.total}` : "0/0"}
-              </span>{" "}
-              <span className={st.cls}>
-                <span className="badge-dot" />
-                {st.label}
+      {GROUPS.map((group) => {
+        const inGroup = rows.filter((r) => group.states.includes(r.st.label));
+        if (inGroup.length === 0) return null;
+        return (
+          <div key={group.key} className="profile-group">
+            <p className="profile-group-heading">
+              {group.heading}{" "}
+              <span className="hint" style={{ margin: 0, fontWeight: 400 }}>
+                ({inGroup.length})
               </span>
-              {st.label === "awaiting your signature" && (
-                <Link
-                  to={`/orgs/${orgId}/approvals`}
-                  style={{ margin: "0 0 0 6px", fontSize: 12 }}
-                >
-                  open the approval inbox
-                </Link>
-              )}
-              {missing.length > 0 && (
-                <div className="hint" style={{ margin: "2px 0 0 20px" }}>
-                  still needed: {missing.join(", ")}
-                </div>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+            </p>
+            <ul className="onboarding-checklist">
+              {inGroup.map(({ cat, st }) => {
+                const stats = completeness.by_category[cat.key];
+                const missing = missingLabels(cat.key);
+                return (
+                  <li key={cat.key}>
+                    {cat.label}{" "}
+                    <span className="hint" style={{ margin: 0 }}>
+                      {stats ? `${stats.answered}/${stats.total}` : "0/0"}
+                    </span>{" "}
+                    <span className={st.cls}>
+                      <span className="badge-dot" />
+                      {st.label}
+                    </span>
+                    {st.label === "awaiting your signature" && (
+                      <Link
+                        to={`/orgs/${orgId}/approvals`}
+                        style={{ margin: "0 0 0 6px", fontSize: 12 }}
+                      >
+                        open the approval inbox
+                      </Link>
+                    )}
+                    {missing.length > 0 && (
+                      <div className="hint" style={{ margin: "2px 0 0 20px" }}>
+                        still needed: {missing.join(", ")}
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        );
+      })}
     </div>
   );
 }
-

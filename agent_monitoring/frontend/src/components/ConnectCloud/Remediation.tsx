@@ -7,6 +7,7 @@ import type {
   CloudRemediationGuide,
   CloudRendererCorrection,
 } from "../../types";
+import { ProviderFailure } from "./ProviderResponse";
 
 export const REMEDIATION_PROVENANCE_LABEL: Record<CloudRemediationGuide["provenance"], string> = {
   knowledge_base: "Known fix",
@@ -47,13 +48,22 @@ export function RemediationGuide({
           ))}
         </ol>
       )}
-      {guide.unrecognised && (
-        <p style={{ margin: "0 0 4px" }}>
-          We don&rsquo;t recognise this error your cloud returned. Here it is exactly as your
-          cloud sent it:
-        </p>
+      {/* Two shapes share this one field. When `unrecognised` is false, `explanation` is
+          OUR prose about a class we know, and it reads as prose. When it is true,
+          `explanation` IS the provider's byte-equal text (connector_remediation.py, the
+          `unclassified` branch) — so it goes through the raw renderer, which keeps it
+          verbatim and selectable, and a rule-based hedged headline is offered above it
+          when one of `knownErrors.ts`'s patterns fits. On no match the wording is the one
+          that always shipped: we say plainly that we do not recognise it. */}
+      {guide.unrecognised ? (
+        <ProviderFailure
+          raw={guide.explanation}
+          unrecognisedCopy="We don’t recognise this error your cloud returned. Here it is exactly as your cloud sent it:"
+          label="Show your cloud’s exact response"
+        />
+      ) : (
+        <p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{guide.explanation}</p>
       )}
-      <p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{guide.explanation}</p>
       {guide.command && (
         <pre
           className="cloud-remediation"

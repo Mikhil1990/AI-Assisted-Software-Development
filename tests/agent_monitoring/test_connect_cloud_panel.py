@@ -112,7 +112,11 @@ def test_validate_report_renders_three_states_not_two(settings_src):
     """AWS field record F6 / GCP §6.6 / Azure §6.5: `checked: false` is neither a pass nor
     a failure. It is the EXPECTED answer on a correctly least-privileged grant, because the
     check needs a permission the closed role list deliberately does not ask for."""
-    report = settings_src[settings_src.index("function ValidationReport") :]
+    # Anchored on the check-rendering region rather than on `function ValidationReport`:
+    # the three-state derivation now lives in the `checkState`/`CheckRow` helpers that sit
+    # ABOVE the report component, so a slice starting at the component would miss the very
+    # thing this test exists to guard and go green on a two-state rewrite.
+    report = settings_src[settings_src.index("const CHECK_STATE_BADGE") :]
     assert '!c.checked ? "unverified"' in report
     assert "could not verify" in report
     assert "CLOUD_UNVERIFIABLE_COPY" in report

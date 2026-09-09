@@ -1933,6 +1933,118 @@ pre.report {
   background: var(--surface-2);
 }
 
+/* ---- Connector result presentation (frontend-ux, 2026-09-10) ----------------------
+   The check list reads as compact status lines and the provider's exact response sits
+   behind a disclosure. The disclosure is a presentation device ONLY: the raw string is
+   never truncated, re-wrapped or interpreted, and it is always reachable in one click
+   (ADR 0081 §5, ADR 0083 §4.3). Nothing that must not collapse — the over-privilege
+   banner above — is styled here. */
+
+.cloud-check-list li.cloud-check {
+  display: block;
+  padding: 6px 0;
+}
+.cloud-check-list li.cloud-check + li.cloud-check {
+  border-top: 1px solid var(--border);
+}
+
+/* Line 1: icon, name, state. Wraps as a unit on a narrow viewport rather than letting a
+   long check name push its badges off the row. */
+.cloud-check-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  line-height: 1.5;
+}
+
+.cloud-check-name {
+  font-weight: 600;
+}
+
+/* Line 2+: the one-line outcome, the disclosure, any remediation — indented under the
+   status line so the list scans down the icons. */
+.cloud-check-body {
+  margin: 2px 0 0 20px;
+}
+
+.cloud-check-outcome {
+  margin: 0;
+}
+
+/* The two standing explainers, said once per group instead of once per row. */
+.cloud-check-notes {
+  margin: 4px 0 0 20px;
+  padding-left: 8px;
+  border-left: 2px solid var(--border);
+}
+.cloud-check-notes p {
+  margin: 4px 0;
+}
+
+/* The raw provider response. Monospace and selectable is the whole point — this is the
+   string a customer pastes into a support ticket or a console search. */
+.cloud-raw {
+  margin: 4px 0 0;
+}
+.cloud-raw > details > summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-size: 12px;
+  padding: 2px 0;
+}
+.cloud-raw-headline {
+  margin: 0 0 4px;
+  font-size: 13px;
+}
+.cloud-raw-block {
+  margin: 4px 0 0;
+  padding: 8px 10px;
+  max-height: 340px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 12px;
+  line-height: 1.5;
+  user-select: text;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.cloud-provider-failure {
+  margin: 0;
+}
+
+/* The evidence halves as consistent cards. `.cloud-audit-trail` keeps its own box above;
+   this gives the "what this cannot do" half the same rhythm. */
+.cloud-evidence-card + .cloud-evidence-card {
+  margin-top: 12px;
+}
+.cloud-evidence-card > h4 {
+  margin: 0 0 4px;
+}
+.cloud-evidence-card > p.hint {
+  margin: 0 0 4px;
+}
+.cloud-evidence-stale {
+  margin-bottom: 8px;
+}
+
+/* The product-profile categories, grouped by how far each has got. */
+.profile-group + .profile-group {
+  margin-top: 10px;
+}
+.profile-group-heading {
+  margin: 0 0 2px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-faint, var(--text));
+}
+
 /* ---------- Progressive disclosure ---------- */
 
 /* Raw payloads (diffs, specs, JSON, digests) are evidence, not the decision. They stay

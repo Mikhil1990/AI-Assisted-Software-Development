@@ -460,7 +460,11 @@ is now `saved in …`; the raw `status: <wire value>` hint goes through `statusL
 prerequisite heading is **"Before setup can succeed"**. `ProductProfilePanel`'s category states are
 `not started` / `in progress` / `awaiting your signature` / **`signed off`** — the last renamed from
 "ratified", matching part 1's "Ratify" → "Sign off" on the Dossier. Every one of these is a label
-only: `status === "ratified"` and every other wire comparison is untouched. **Unit D6 (spec phase-d/13 `tasks/03`, ADR 0077):** the same panel gained a
+only: `status === "ratified"` and every other wire comparison is untouched. **Grouped 2026-09-10
+(frontend-ux, presentation only):** the flat category list now renders under `Answered` / `Started` /
+`Not started` / `No required questions` headings (`.profile-group`), derived from those same state
+labels — `categoryState()` is unchanged, and every row keeps its badge, its `answered/total` count,
+its approval-inbox link and its verbatim `still needed: …` line. **Unit D6 (spec phase-d/13 `tasks/03`, ADR 0077):** the same panel gained a
 "Before an onboard can succeed" prerequisite list (from `GET .../onboarding`'s `prerequisites`), a
 prominent rotate-and-re-enter warning when `credential_in_url` is set, and the exact
 `local_onboard_command` block for a `local` connection. A new
@@ -895,6 +899,42 @@ check list by each check's `region` key (`CloudGrantCheck.region`, added by `val
 per-`(scope, region)` probe) when present, and renders the flat list unchanged for GCP/Azure and
 pre-R16 grants. `AWS_REGION_LIMITATION_COPY` and its two render sites are removed; GCP and Azure
 cards are byte-for-byte unchanged.
+
+**Connector result presentation — ✅ built, frontend-ux code lane (2026-09-10). Presentation only:
+no route, contract or `CloudGrant`/`CloudGrantCheck` field changed, and no verification substance
+moved.** Two new modules in `components/ConnectCloud/`:
+
+- `ProviderResponse.tsx` — the single place a raw provider string reaches the screen.
+  `RawProviderResponse` renders it **verbatim, selectable, monospace** behind a *"Show provider
+  response"* `<details>` (`.cloud-raw-block`); `summariseDetail()` derives the one-line lead for a
+  compact row and reports whether anything was left over, and the disclosure renders **only when
+  something was** — a short detail is already its own verbatim text. `ProviderFailure` composes the
+  hedged headline, the unrecognised-copy fallback and the raw block. Nothing here has a branch that
+  truncates, edits or suppresses the provider's text ([ADR 0081](../../../decisions/0081-connector-validation-evidence-is-durable-and-failures-are-classified.md) §5,
+  [ADR 0083](../../../decisions/0083-the-connector-remediation-pass-is-a-typed-bounded-class-c-pass.md) §4.3 / VD11).
+- `knownErrors.ts` — `KNOWN_ERROR_RULES` (12 ordered rules) + `matchKnownError()`, a **pure
+  frontend display heuristic**. A match adds one **hedged** sentence ("This usually means…") above
+  the raw block; a miss returns `null` and today's *"We do not recognise this error"* wording
+  stands. It is **not** a classifier and nothing may key behaviour on it — `failure_class` and
+  `denial_is_evidence` remain the server's, and this file gates no action, badge or content. A
+  throwing pattern degrades to `null`, never to a blank panel.
+
+`ValidationReport` now renders each check as `CheckRow` (one `.cloud-check-line`: icon · name ·
+state badge · class badge, with the one-line outcome and the disclosure beneath) grouped by
+`CheckGroup`, which says the two standing explainers — `CLOUD_UNVERIFIABLE_COPY` and the
+least-privilege inversion — **once per group instead of once per row**. The three states, the
+region grouping and the provisional hold are unchanged; `checkState()` is the extracted
+three-state derivation, and `tests/agent_monitoring/test_connect_cloud_panel.py::test_validate_report_renders_three_states_not_two`
+is re-anchored on `const CHECK_STATE_BADGE` to keep covering it. The stored `grant.last_error`
+banner — the reload path, which previously carried no reading at all — now goes through
+`ProviderFailure`. `EvidencePanel`'s two halves are `.cloud-evidence-card` sections with one
+rhythm, its denials render through `DenialRow` (still branching **strictly** on
+`denial_is_evidence`), and the gathered-at staleness line is unchanged and still never chased
+([ADR 0068](../../../decisions/0068-observability-is-a-connector-family-push-triggered-and-pull-enriched.md)).
+`RemediationGuide` routes `explanation` through `ProviderFailure` **only** when `guide.unrecognised`
+is set — that is the one case where the field holds the provider's byte-equal text
+(`agent_core/connector_remediation.py`, the `unclassified` branch); our own class prose still
+renders as prose. `OverPrivilegeBanner` is untouched and still a plain `<div>`.
 
 ## 6.1 Adapter / trigger contract
 
