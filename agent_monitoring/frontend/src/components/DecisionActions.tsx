@@ -1,8 +1,9 @@
-import { useId, useState } from "react";
+import { useState } from "react";
 import { resolveDecision } from "../api";
 import ConfirmDialog from "./ConfirmDialog";
 import { useToast } from "./Toast";
 import { DECISION } from "../copy";
+import { Button, Disclosure, Field } from "./ui";
 import type { Approval } from "../types";
 
 // The six ADR 0102 §1 verbs, shared by Approvals.tsx (the Inbox) and Dossier.tsx (a
@@ -77,8 +78,6 @@ export default function DecisionActions({
   const [error, setError] = useState<string | null>(null);
   const [recycleConfirmOpen, setRecycleConfirmOpen] = useState(false);
   const toast = useToast();
-  const reasonId = useId();
-  const noteId = useId();
 
   const reasonRequired = reason.trim().length === 0;
 
@@ -110,11 +109,10 @@ export default function DecisionActions({
   return (
     <div className="approval-actions decision-actions">
       <div className="decision-primary">
-        <button className="btn btn-success" disabled={busy || approveBlocked} onClick={() => run("approve")}>
+        <Button variant="success" disabled={busy || approveBlocked} onClick={() => run("approve")}>
           {approveLabel}
-        </button>
-        <button
-          className="btn"
+        </Button>
+        <Button
           disabled={busy || approveBlocked}
           onClick={() =>
             run("approve_with_conditions", {
@@ -123,69 +121,76 @@ export default function DecisionActions({
           }
         >
           {DECISION.approve_with_conditions.label}
-        </button>
-        <button className="btn btn-danger" disabled={busy} onClick={() => run("reject")}>
+        </Button>
+        <Button variant="danger" disabled={busy} onClick={() => run("reject")}>
           {rejectLabel}
-        </button>
+        </Button>
       </div>
 
-      <div className="decision-field">
-        <label htmlFor={reasonId}>Reason</label>
-        <input
-          id={reasonId}
-          className="input"
-          type="text"
-          value={reason}
-          onChange={(e) => setReason(e.target.value)}
-        />
-        <p className="hint">
-          {reasonPlaceholder ??
-            "Required to send back, close for good, or ask for another attempt."}
-        </p>
-      </div>
+      <Field
+        label="Reason"
+        hint={
+          reasonPlaceholder ??
+          "Required to send back, close for good, or ask for another attempt."
+        }
+      >
+        {(id) => (
+          <input
+            id={id}
+            className="input"
+            type="text"
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
+        )}
+      </Field>
 
-      <div className="decision-field">
-        <label htmlFor={noteId}>Note</label>
-        <input
-          id={noteId}
-          className="input"
-          type="text"
-          value={conditions}
-          onChange={(e) => setConditions(e.target.value)}
-        />
-        <p className="hint">
-          Travels with &ldquo;{DECISION.approve_with_conditions.label}&rdquo; for the next person
-          to read — nothing checks it.
-        </p>
-      </div>
+      <Field
+        label="Note"
+        hint={
+          <>
+            Travels with &ldquo;{DECISION.approve_with_conditions.label}&rdquo; for the next
+            person to read — nothing checks it.
+          </>
+        }
+      >
+        {(id) => (
+          <input
+            id={id}
+            className="input"
+            type="text"
+            value={conditions}
+            onChange={(e) => setConditions(e.target.value)}
+          />
+        )}
+      </Field>
 
       {/* `open` is a constant, never derived from who is viewing: ADR 0018/0037 want one
           shell with the same content and the same defaults for every member. */}
-      <details className="decision-more">
-        <summary>Other options</summary>
+      <Disclosure className="decision-more" open={false} summary="Other options">
         <div className="decision-more-body">
           <div className="decision-option">
-            <button className="btn" disabled={busy} onClick={() => run("hold")}>
+            <Button disabled={busy} onClick={() => run("hold")}>
               {DECISION.hold.label}
-            </button>
+            </Button>
             <span className="hint">{DECISION.hold.consequence}</span>
           </div>
           {!hideRecycle && (
             <div className="decision-option">
-              <button className="btn" disabled={busy} onClick={() => setRecycleConfirmOpen(true)}>
+              <Button disabled={busy} onClick={() => setRecycleConfirmOpen(true)}>
                 {DECISION.recycle.label}
-              </button>
+              </Button>
               <span className="hint">{DECISION.recycle.consequence}</span>
             </div>
           )}
           <div className="decision-option decision-option-destructive">
-            <button className="btn btn-danger" disabled={busy} onClick={() => run("kill")}>
+            <Button variant="danger" disabled={busy} onClick={() => run("kill")}>
               {DECISION.kill.label}
-            </button>
+            </Button>
             <span className="hint">{DECISION.kill.consequence}</span>
           </div>
         </div>
-      </details>
+      </Disclosure>
 
       {error && <div className="error-banner">{error}</div>}
 

@@ -6,7 +6,7 @@ import ErrorState from "../components/ErrorState";
 import Loading from "../components/Loading";
 import EmptyState from "../components/EmptyState";
 import DecisionActions from "../components/DecisionActions";
-import { PageHeader } from "../components/ui";
+import { Button, Card, Chip, Disclosure, PageHeader } from "../components/ui";
 import { useToast } from "../components/Toast";
 import { formatDateTime, relativeTime } from "../format";
 import { useIdentity } from "../identity";
@@ -224,7 +224,7 @@ function ApprovalCard({
       : <GitPullRequest size={15} />;
 
   return (
-    <div id={`run-${approval.run_id}`} className="card approval-card">
+    <Card id={`run-${approval.run_id}`} className="approval-card">
       <div className="approval-card-header">
         <span className="approval-icon">{icon}</span>
         <strong>{title}</strong>
@@ -236,7 +236,7 @@ function ApprovalCard({
         {!approval.resolved_at && (
           <>
             {" · "}
-            <span className={`age-band ${band.className}`}>{band.label}</span>
+            <Chip className={band.className}>{band.label}</Chip>
           </>
         )}
         {" · "}
@@ -265,10 +265,9 @@ function ApprovalCard({
             Reliability summary from the ops team — background for your sign-off. It is not
             part of the text you are signing.
           </p>
-          <details className="tech-detail">
-            <summary>Read the summary</summary>
+          <Disclosure open={false} summary="Read the summary">
             <pre className="report">{attachedReliabilityNarrative}</pre>
-          </details>
+          </Disclosure>
         </div>
       )}
 
@@ -323,16 +322,14 @@ function ApprovalCard({
           {requestSummary && <p>{requestSummary}</p>}
           {repoRoot && <p className="hint">repo: {repoRoot}</p>}
           {specMarkdown && (
-            <details className="tech-detail" open>
-              <summary>The plan</summary>
+            <Disclosure open summary="The plan">
               <pre className="report">{specMarkdown}</pre>
-            </details>
+            </Disclosure>
           )}
           {taskFileContent && (
-            <details className="tech-detail">
-              <summary>Step-by-step build notes (technical detail)</summary>
+            <Disclosure open={false} summary="Step-by-step build notes (technical detail)">
               <pre className="report">{taskFileContent}</pre>
-            </details>
+            </Disclosure>
           )}
         </div>
       )}
@@ -377,10 +374,9 @@ function ApprovalCard({
           )}
           {seamChange.proposed_change != null && (
             <>
-              <details className="tech-detail">
-                <summary>Exactly what is being changed (technical detail)</summary>
+              <Disclosure open={false} summary="Exactly what is being changed (technical detail)">
                 <pre className="report">{JSON.stringify(seamChange.proposed_change, null, 2)}</pre>
-              </details>
+              </Disclosure>
             </>
           )}
           {seamChange.notified_connections && seamChange.notified_connections.length > 0 && (
@@ -533,14 +529,13 @@ function ApprovalCard({
           )}
 
           {uiReviewPaths.length > 0 && (
-            <details className="tech-detail">
-              <summary>{UI_REVIEW.pathsSummary}</summary>
+            <Disclosure open={false} summary={UI_REVIEW.pathsSummary}>
               <ul className="hint">
                 {uiReviewPaths.map((p) => (
                   <li key={p}><code>{p}</code></li>
                 ))}
               </ul>
-            </details>
+            </Disclosure>
           )}
         </div>
       )}
@@ -610,12 +605,12 @@ function ApprovalCard({
             value={urgencyReason}
             onChange={(e) => setUrgencyReason(e.target.value)}
           />
-          <button className="btn" disabled={busy} onClick={handleRaiseUrgency}>
+          <Button disabled={busy} onClick={handleRaiseUrgency}>
             Raise urgency
-          </button>
+          </Button>
         </div>
       )}
-    </div>
+    </Card>
   );
 }
 

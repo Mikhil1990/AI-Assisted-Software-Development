@@ -33,6 +33,43 @@
    Because Nav deletes the attribute for the default theme, "no attribute" must mean light
    — hence the bare `:root` carries the light palette and dark is the explicit override. */
 
+/* ---------- Size scale ----------
+   Type, spacing and radius, defined ONCE and theme-independent: a 13px label is 13px in
+   both palettes, so these have no business in the light/dark blocks below (--radius-* and
+   the font stacks used to live in the light block and were inherited by dark by accident
+   of `:root` matching everywhere).
+
+   Derived from what this stylesheet already uses, not invented. The ladder is the
+   frequency ranking of every literal in the file: 10px/12px/8px lead spacing, 13px leads
+   type. Off-ladder literals — 14px spacing, 11.5px/12.5px type — are deliberately left
+   alone: snapping them to a neighbouring step would be a visual change, not a refactor. */
+:root {
+  --space-1: 2px;
+  --space-2: 4px;
+  --space-3: 6px;
+  --space-4: 8px;
+  --space-5: 10px;
+  --space-6: 12px;
+  --space-7: 16px;
+  --space-8: 24px;
+
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-base: 13px;
+  --text-md: 14px;
+  --text-lg: 15px;
+  --text-xl: 20px;
+  --text-2xl: 22px;
+
+  --radius-sm: 6px;
+  --radius: 8px;
+  --radius-lg: 12px;
+  --radius-pill: 999px;
+
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+}
+
 :root,
 :root[data-theme="light"] {
   --bg: #fafafa;
@@ -77,11 +114,6 @@
   --shadow-1: 0 1px 2px rgba(16, 16, 24, 0.06);
   --shadow-2: 0 8px 24px rgba(16, 16, 24, 0.1);
   --shadow-3: 0 16px 48px rgba(16, 16, 24, 0.16);
-  --radius-sm: 6px;
-  --radius: 8px;
-  --radius-lg: 12px;
-  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  --font-mono: ui-monospace, "SF Mono", "SFMono-Regular", Menlo, Consolas, monospace;
   color-scheme: light;
 }
 
@@ -465,14 +497,14 @@ h3 {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  padding: 6px 12px;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-6);
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text);
   font-family: var(--font-sans);
-  font-size: 13px;
+  font-size: var(--text-base);
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
@@ -524,8 +556,8 @@ h3 {
   color: var(--text);
 }
 .btn-sm {
-  padding: 3px 8px;
-  font-size: 12px;
+  padding: 3px var(--space-4);
+  font-size: var(--text-sm);
   border-radius: var(--radius-sm);
 }
 
@@ -548,13 +580,13 @@ h3 {
 .input,
 .select,
 textarea.input {
-  padding: 7px 10px;
+  padding: 7px var(--space-5);
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text);
   font-family: var(--font-sans);
-  font-size: 13px;
+  font-size: var(--text-base);
   transition: border-color 100ms ease, box-shadow 100ms ease;
 }
 .input::placeholder {
@@ -651,7 +683,7 @@ textarea.input:focus {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  padding: 16px;
+  padding: var(--space-7);
   box-shadow: var(--shadow-1);
 }
 
@@ -949,24 +981,24 @@ pre.report {
 /* ---------- Approvals ---------- */
 
 .approval-card {
-  margin-bottom: 12px;
+  margin-bottom: var(--space-6);
 }
 /* unit D16 (ADR 0108 §6): one clarifying question + its answer field. Surfaced only —
    no round-count styling, deliberately (VD8: a badge that turns red is a governor). */
 .planning-question {
-  margin: 8px 0;
-  padding-left: 10px;
+  margin: var(--space-4) 0;
+  padding-left: var(--space-5);
   border-left: 2px solid var(--border);
 }
 .planning-question textarea.input {
   width: 100%;
-  margin-top: 4px;
+  margin-top: var(--space-2);
 }
 .approval-card-header {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 4px;
+  gap: var(--space-5);
+  margin-bottom: var(--space-2);
 }
 .approval-card-header .approval-icon {
   display: grid;
@@ -979,16 +1011,16 @@ pre.report {
   flex-shrink: 0;
 }
 .approval-card-header strong {
-  font-size: 14px;
+  font-size: var(--text-md);
 }
 .approval-card-meta {
   color: var(--text-muted);
   font-size: 12.5px;
-  margin: 2px 0 10px;
+  margin: var(--space-1) 0 var(--space-5);
 }
 .approval-actions {
   display: flex;
-  gap: 8px;
+  gap: var(--space-4);
   margin-top: 14px;
   align-items: center;
 }
@@ -1008,28 +1040,37 @@ pre.report {
 .decision-primary {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-4);
   align-items: center;
 }
 .decision-consequence {
-  margin: 8px 0 0;
+  margin: var(--space-4) 0 0;
   font-size: 12.5px;
   color: var(--text-muted);
 }
-.decision-field {
-  margin-top: 12px;
+.field {
+  margin-top: var(--space-6);
 }
-.decision-field label {
+.field > label {
   display: block;
   font-size: 12.5px;
   font-weight: 600;
-  margin-bottom: 4px;
+  margin-bottom: var(--space-2);
 }
-.decision-field .input {
+.field > .input,
+.field > textarea.input,
+.field > .select {
   width: 100%;
 }
-.decision-field .hint {
-  margin: 4px 0 0;
+.field > .hint {
+  margin: var(--space-2) 0 0;
+}
+/* Rendered only when a Field is given an `error`; absent otherwise, so a field that has
+   never failed occupies exactly the space it did before. */
+.field > .field-error {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-sm);
+  color: var(--red);
 }
 .decision-more {
   margin-top: 14px;
@@ -1047,13 +1088,13 @@ pre.report {
 .decision-more-body {
   display: grid;
   gap: 10px;
-  margin-top: 10px;
-  padding-left: 12px;
+  margin-top: var(--space-5);
+  padding-left: var(--space-6);
   border-left: 2px solid var(--border);
 }
 .decision-option {
   display: flex;
-  gap: 10px;
+  gap: var(--space-5);
   align-items: baseline;
   flex-wrap: wrap;
 }
@@ -1068,16 +1109,16 @@ pre.report {
 }
 /* Closing something for good is not a peer of putting it on hold. */
 .decision-option-destructive {
-  margin-top: 2px;
-  padding-top: 10px;
+  margin-top: var(--space-1);
+  padding-top: var(--space-5);
   border-top: 1px dashed var(--border);
 }
 
 /* Queue age colour bands + urgency (phase-b/27 / unit S5, ADR 0035 amendment) */
-.age-band {
+.chip {
   display: inline-block;
   padding: 1px 7px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   font-size: 11.5px;
   font-weight: 600;
 }
@@ -1269,8 +1310,8 @@ pre.report {
 }
 .hint {
   color: var(--text-muted);
-  font-size: 12px;
-  margin: 4px 0 12px;
+  font-size: var(--text-sm);
+  margin: var(--space-2) 0 var(--space-6);
 }
 
 .onboarding-panel {
@@ -1899,14 +1940,14 @@ pre.report {
    constant — never derived from who is viewing (ADR 0018/0037: one shell, same defaults
    for everyone). */
 .tech-detail {
-  margin: 10px 0 0;
+  margin: var(--space-5) 0 0;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--bg-raised);
 }
 .tech-detail > summary {
   cursor: pointer;
-  padding: 8px 12px;
+  padding: var(--space-4) var(--space-6);
   font-size: 12.5px;
   font-weight: 600;
   color: var(--text-muted);

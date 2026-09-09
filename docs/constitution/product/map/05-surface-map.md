@@ -255,6 +255,29 @@ was written while no font was ever loaded, so the app had always rendered in the
 No Google Fonts CDN — the hosted app must not phone out on a cold load. This supersedes the
 2026-08-26 dark-default entry in `docs/status/backend-ui.md`, which stands as history.
 
+**Design system — the size scale and the shared primitives (2026-09-10, unit A6 session 1):**
+type, spacing and radius are CSS custom properties defined **once on a bare `:root`**, ahead of
+both palettes and independent of them — a 13px label is 13px in either theme, so these have no
+business in a theme block (`--radius-*` and the font stacks previously sat in the light block and
+reached dark only by accident of `:root` matching everywhere). The ladder is `--space-1..8`
+(2/4/6/8/10/12/16/24px), `--text-xs..--text-2xl` (11/12/13/14/15/20/22px), `--radius-sm｜--radius｜
+--radius-lg｜--radius-pill`. It is **derived from the literals already in `index.css`**, ranked by
+frequency, not invented; off-ladder values (14px spacing, 11.5px/12.5px type) are deliberately left
+as literals, since snapping them to a neighbouring step would be a visual change rather than a
+refactor. `src/components/ui.tsx` carries the primitives that wrap the existing class hooks —
+`Button` (`.btn` + variant/size), `Card` (`.card`, passing `id` through because cards are
+`#run-<id>` deep-link anchors), `Field` (generates the id and hands it to the caller, so the
+`<label htmlFor>` binding cannot be forgotten), `Disclosure` and `Chip` — alongside the existing
+`BrandMark`/`PageHeader`/`SkeletonRows`. Two class hooks were renamed into the primitives, each
+having had exactly one caller: `.decision-field` → `.field`, `.age-band` → `.chip` (its three
+`age-band-*` tone modifiers stay, passed through by `Approvals.tsx`). **`Disclosure`'s `open` is a
+plain boolean that every caller passes as a literal and must never derive from role, persona slot
+or permission** — [ADR 0018](../../../decisions/0018-phase-d-four-location-nav-supersedes-dashboard-spec.md)
+and [ADR 0037](../../../decisions/0037-persona-slots-are-admin-assigned-display-is-open-to-all.md)
+want one shell rendering the same content in the same default state for every member. Migrated so
+far: `Approvals.tsx` and `DecisionActions.tsx` only; the rest of the SPA still hand-assembles its
+markup and carries ~107 inline `style={{}}` (sessions 2–3).
+
 `Approvals.tsx` (phase-b/27 unit S5): each pending card shows an age pill from the row's
 `age_days`, colour-banded by `ageBand()` (0–2 / 3–6 / ≥ 7 days — display constants, tunable
 without an ADR). The band **labels** are read by non-technical signers and live in `src/copy.ts`

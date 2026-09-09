@@ -5,16 +5,17 @@
 
 ### Entry index — newest first
 
-6 entries, 299 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+7 entries, 419 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-09 | [UI legibility pass part 2, and the `ui_review` card stops showing file paths (code lane, `/tech-](#2026-09-09-ui-legibility-pass-part-2-and-the-uireview-card-stops-showing-file-paths-code-lane-tech-change) | 180–318 |
-| 2026-09-09 | [UI legibility pass for non-technical personas (code lane, `/tech-change`)](#2026-09-09-ui-legibility-pass-for-non-technical-personas-code-lane-tech-change) | 95–179 |
-| 2026-09-05 | [P8 founder-link org founding (Mode A, no code)](#2026-09-05-p8-founder-link-org-founding-mode-a-no-code) | 88–94 |
-| 2026-09-04 | [Frontend test harness added (vitest + RTL); the "no frontend test runner" note is now stale](#2026-09-04-frontend-test-harness-added-vitest-rtl-the-no-frontend-test-runner-note-is-now-stale) | 46–87 |
-| 2026-08-31 | [Agents page first-load (SDK import deferred)](#2026-08-31-agents-page-first-load-sdk-import-deferred) | 39–45 |
-| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 35–38 |
+| 2026-09-10 | [A6 session 1: the size scale, the shared primitives, and the two highest-traffic files migrated](#2026-09-10-a6-session-1-the-size-scale-the-shared-primitives-and-the-two-highest-traffic-files-migrated-code-lane-tech-change) | 321–439 |
+| 2026-09-09 | [UI legibility pass part 2, and the `ui_review` card stops showing file paths (code lane, `/tech-](#2026-09-09-ui-legibility-pass-part-2-and-the-uireview-card-stops-showing-file-paths-code-lane-tech-change) | 181–320 |
+| 2026-09-09 | [UI legibility pass for non-technical personas (code lane, `/tech-change`)](#2026-09-09-ui-legibility-pass-for-non-technical-personas-code-lane-tech-change) | 96–180 |
+| 2026-09-05 | [P8 founder-link org founding (Mode A, no code)](#2026-09-05-p8-founder-link-org-founding-mode-a-no-code) | 89–95 |
+| 2026-09-04 | [Frontend test harness added (vitest + RTL); the "no frontend test runner" note is now stale](#2026-09-04-frontend-test-harness-added-vitest-rtl-the-no-frontend-test-runner-note-is-now-stale) | 47–88 |
+| 2026-08-31 | [Agents page first-load (SDK import deferred)](#2026-08-31-agents-page-first-load-sdk-import-deferred) | 40–46 |
+| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 36–39 |
 
 <!-- END GENERATED: log-index -->
 
@@ -316,3 +317,123 @@ five, ADR 0018 says four, `map/05` already documents five) and B2 (whether a mar
 worth a frontend dependency, so specs and digests stop rendering as preformatted text) are both
 untouched and independent of each other. C1 Stage B and C2 (the two reject routes) remain their own
 units. Nothing is committed.
+
+### 2026-09-10 — A6 session 1: the size scale, the shared primitives, and the two highest-traffic files migrated (code lane, `/tech-change`)
+
+The design-system consolidation the two 2026-09-09 legibility passes deferred three times ("no
+shared component primitives, no type/spacing scale, 107 inline `style={{}}`"). Session **1 of 3**:
+the scale plus the primitives plus the persona inbox. No behaviour change anywhere — this is a
+refactor, and the verification below is built around proving that rather than asserting it.
+
+**No Mode A, deliberately.** No behaviour, intent or seam change, no new dependency, so nothing here
+needed an ADR or a `/product-change`. Nothing turned up mid-session that did.
+
+**The scale** (`src/index.css`, on a bare `:root` ahead of both palettes). Sizes do not vary by
+theme, so they do not belong in a theme block — `--radius-*` and the two font stacks had been
+sitting in the light block (`:root, :root[data-theme="light"]`) and reached dark only by accident of
+`:root` matching everywhere. Now: `--space-1..8` = 2/4/6/8/10/12/16/24px, `--text-xs..--text-2xl` =
+11/12/13/14/15/20/22px, `--radius-sm｜--radius｜--radius-lg｜--radius-pill`.
+
+It is **derived, not invented**: the ladder is the frequency ranking of every literal already in the
+file (padding 10px×20, 12px×18, 8px×14, 16px×10; `font-size` 13px×26, 12px×12, 11px×8). Off-ladder
+literals — 14px spacing, and the 11.5px/12.5px type used by the meta and summary rows — are
+**deliberately left as literals**: snapping them to a neighbouring step would have been a visual
+change wearing a refactor's clothes. That is the one judgment call in the scale, and it is why the
+pixel diff below could come out at zero.
+
+**The primitives** (`src/components/ui.tsx`, extended — `BrandMark`/`PageHeader`/`SkeletonRows`
+stay). `Button` (`.btn` + `variant`/`size`), `Card`, `Field`, `Disclosure`, `Chip`. Each wraps a
+class hook that already existed; no new visual design was introduced. Three things worth naming:
+
+- **`Field` generates the id itself** and hands it to the caller as a render-prop argument, so the
+  `<label htmlFor>` ↔ control binding cannot be forgotten or wired to the wrong element. It also has
+  an `error` slot that renders nothing when unused, so a field that has never failed occupies
+  exactly the space it did before.
+- **`Card` passes `id` through.** Approval cards are `#run-<id>` deep-link anchors; a `Card` that
+  swallowed `id` would have broken every notification link silently.
+- **`Disclosure`'s `open` is a plain boolean every caller passes as a literal.** It must never be
+  derived from role, persona slot or permission — [ADR 0018](../decisions/0018-phase-d-four-location-nav-supersedes-dashboard-spec.md)
+  and [ADR 0037](../decisions/0037-persona-slots-are-admin-assigned-display-is-open-to-all.md) want
+  one shell rendering the same content, in the same default state, for every member; whether a
+  viewer may *act* is enforced on the server, not by hiding a summary. The constraint is written
+  into the component's doc comment so session 2 inherits it.
+
+Two class hooks were **renamed** into the primitives, each having had exactly one caller (checked
+before renaming, not after): `.decision-field` → `.field` (only `DecisionActions.tsx`) and
+`.age-band` → `.chip` (only `Approvals.tsx`; its three `age-band-*` tone modifiers survive and are
+passed through, since the tones are domain vocabulary that belongs with the caller that knows what
+they mean).
+
+**Migrated: `src/pages/Approvals.tsx` and `src/components/DecisionActions.tsx`, and nothing else.**
+
+**A premise in the session brief was already false, and worth recording** so sessions 2–3 do not
+re-plan around it: the brief scoped "replace their inline `style={{}}`" for these two files, but
+`grep -c 'style={{'` returned **0** for both before any edit. The 2026-09-09 passes had already
+stripped them. The repo-wide 107 is real, but all of it lives elsewhere — `ConnectCloud/*` (~57),
+`Dossier.tsx` (16), `Settings/OnboardingPanel.tsx` (14). So the work in these two files was purely
+the primitives migration: 9 hand-written `<button className="btn …">`, 2 field blocks, 6 `<details>`,
+1 card shell, 1 pill.
+
+**Verification — before, after, and a real pixel diff.**
+
+| Signal | Before | After |
+|---|---|---|
+| `npx vitest run` | 47 passed, 7 files | **47 passed, 7 files** (unchanged, none edited — K7) |
+| `npx tsc --noEmit` | clean | clean |
+| `npm run build` | succeeds | succeeds |
+| `uv run pytest` | — | **653 passed, 12 skipped** (no Python touched) |
+
+The visual check was a **HEAD-vs-working-tree screenshot diff**, and the result is the strongest
+signal in this entry: **0 of 7,645,000 pixels differ, in both light and dark** — the before/after
+PNGs are byte-identical by md5. Method: the four touched files were restored from `HEAD` into a
+scratch copy of the frontend, served by a second vite dev server, and both trees were rendered at
+1100×6950 full-page with every `<details>` forced open, so collapsed bodies were compared too. The
+story page mounts the **real** `Approvals` page over a stubbed `window.fetch` (nine gate types —
+patch, seam change, feature-spec build, planning question, `ui_review`, section ratification, a
+resolved row, an urgency-raised row) plus a standalone `DecisionActions`; between them they exercise
+all three `Button` variants, both `Field`s, the `Disclosure`, and all three `Chip` age bands.
+
+That harness is now checked in rather than thrown away, so sessions 2–3 inherit it:
+`playwright.config.ts`, `src/test/visual/story.{html,tsx}`, `src/test/visual/ui.pw.ts`, committed
+baselines under `ui.pw.ts-snapshots/`, and `npm run test:visual`. Two notes on it: `@playwright/test`
+was **already** a devDependency and no dependency was added (`pixelmatch`/`pngjs` were `--no-save`
+scaffolding for the one-off HEAD diff and are not referenced by the checked-in spec, which uses
+Playwright's own `toHaveScreenshot` at `maxDiffPixels: 0`). And the spec is named `.pw.ts`, **not**
+`.spec.ts`, because vitest's default include globs `**/*.{test,spec}.*` and would otherwise collect
+it and fail — this is why `vitest.config.ts` did not need touching. It is deliberately **not** wired
+into `npm test`: it needs a browser binary (`npx playwright install chromium`) that CI here does not
+have.
+
+**Process deviation, stated plainly.** The brief asked for the screenshot baseline to be proposed
+and captured *before* the first edit; it was proposed and captured *after*. The comparison is still a
+true pre-edit one — the working tree was clean at session start, so `HEAD` is exactly the pre-edit
+state — but the ordering was mine to get right and I did not. The user chose the HEAD-vs-now option
+when asked.
+
+**Files touched:** `src/index.css`, `src/components/ui.tsx`, `src/pages/Approvals.tsx`,
+`src/components/DecisionActions.tsx`, `package.json` (one `test:visual` script); new
+`playwright.config.ts` and `src/test/visual/`.
+
+**Doc reconcile.** `map/05` § *Web UI* gained a *Design system* paragraph — that slab already
+documented `index.css`'s `:root` structure and the theme split, so moving the size tokens onto a
+bare `:root` made it incomplete. **`map/01` § F9 was judged unaffected and left alone**: F9 is
+feature→file wiring, and no gate type, route, persona, handler or feature file changed — the inbox
+renders the identical DOM. The docs-sync bridge also binds these files to ~100 further sections, but
+they are dated ledger entries and closed spec plans — append-only history, never reconcile targets
+([ADR 0004](../decisions/0004-docs-layered-by-volatility-and-audience.md)).
+
+**Not verified.** No live browser against a real backend — the render is a stubbed-fetch story page,
+so anything that depends on real API shapes or on a logged-in session (the org switcher, toasts
+firing on a real 200, the `ConfirmDialog` recycle path) was not exercised end to end. The nine
+fixtures cover the card branches I could construct from `patch_data` shapes; a gate type whose real
+payload differs from the fixture would not have been caught.
+
+**Where session 2 starts.** The scale and the primitives exist; the job is now migration, and the
+inline-style hotspots are the whole of it. Take **`ConnectCloud/*` (~57 of the 107)** as one session
+— `ValidationReport.tsx` (17), `EvidencePanel.tsx` (13), `Remediation.tsx` (10), `CloudGrantCard.tsx`
+(6), `CopyBlock.tsx` (4), `Preflight.tsx` (3), `index.tsx` (3), `DelegationPanel.tsx` (1) — since
+they share a visual language and `CloudGrantCard.test.tsx` (7 tests) covers part of it. That leaves
+session 3 with `Dossier.tsx` (16), `Settings/*` (~23) and the long tail. Extend `story.tsx` with a
+ConnectCloud story and re-baseline **before** editing, in that order this time. B1 (the five-location
+nav ADR) and B2 (the markdown renderer) are still untouched and still out of scope. Nothing is
+committed.

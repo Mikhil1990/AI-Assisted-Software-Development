@@ -22,6 +22,9 @@ uv.lock.json
 # Agent Monitoring SPA (agent_monitoring/frontend) — Node deps and build output, not source
 agent_monitoring/frontend/node_modules/
 agent_monitoring/frontend/dist/
+# Playwright run output (visual baselines under src/test/visual/*-snapshots/ ARE tracked)
+agent_monitoring/frontend/test-results/
+agent_monitoring/frontend/playwright-report/
 
 # VS Code extension — Node deps and compiled output, not source
 vscode_extension/node_modules/
