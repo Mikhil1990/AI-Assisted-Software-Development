@@ -2474,7 +2474,115 @@ def _enqueue_auto_persona_decision(
     )
 
 
-def _approve_dossier_gate(conn, approval: dict, org_id: str, resolved_by: str, identity: "Identity") -> dict:
+def _experience_snapshot(conn, org_id: str, dossier: dict) -> dict:
+    """Deterministic outcome snapshot for an `experience_entries.payload_json` (unit D18,
+    ADR 0112 §2). Built only from rows that already exist — the dossier's work kind and
+    request text, the sections it actually ratified, the gates resolved on its primary
+    run and the verb each carried, its runs, and the D8 drift classifications. No LLM,
+    no new free-text field."""
+    try:
+        sections = json.loads(dossier.get("sections_json") or "{}")
+    except (TypeError, ValueError):
+        sections = {}
+    ratified = {
+        s: st for s, st in sections.items()
+        if st == "ratified" and not s.startswith("__")
+    }
+
+    gates: list = []
+    run_id = dossier.get("primary_run_id")
+    if run_id:
+        for a in db.list_approvals(conn, org_id):
+            if a.get("run_id") == run_id and a.get("status") in ("approved", "rejected"):
+                gates.append({
+                    "type": a.get("type"),
+                    "decision": a.get("decision"),
+                    "status": a.get("status"),
+                    "resolved_by": a.get("resolved_by"),
+                    "reason": a.get("reason"),
+                })
+
+    runs = [
+        r["run_id"] for r in db.list_runs(conn, org_id, limit=200)
+        if r.get("dossier_id") == dossier["id"]
+    ]
+    if run_id and run_id not in runs:
+        runs.append(run_id)
+
+    drift: list = []
+    try:
+        for a in db.find_drift_checks(conn, org_id, dossier_id=dossier["id"]):
+            payload = json.loads(a.get("patch_data") or "{}")
+            drift.append({
+                "arc42_section": payload.get("arc42_section"),
+                "classification": payload.get("classification") or a.get("status"),
+            })
+    except Exception:  # noqa: BLE001 - best-effort snapshot; a missing drift row is not a failure
+        pass
+
+    return {
+        "work_kind": dossier.get("work_kind"),
+        "request_text": dossier.get("request_text"),
+        "ratified_sections": ratified,
+        "gates": gates,
+        "runs": runs,
+        "drift_checks": drift,
+    }
+
+
+def _record_experience_entry(
+    conn,
+    org_id: str,
+    dossier: dict,
+    *,
+    event: str,
+    decision: Optional[str] = None,
+    reason: Optional[str] = None,
+    conditions_json: Optional[str] = None,
+    extra: Optional[dict] = None,
+) -> None:
+    """Best-effort write of one `experience_entries` row (unit D18, ADR 0112 §2/§3).
+    Wrapped in the same narrow try/except the close path uses for the D8 benchmark
+    bookkeeping: **a failure to record experience may never fail a close, a kill, or a
+    recycle** (spec Review Note 5). `work_kind` is copied from `dossiers.work_kind`
+    (VD4); a pre-D15 dossier with no kind is recorded as `other`."""
+    try:
+        payload = _experience_snapshot(conn, org_id, dossier)
+        if extra:
+            payload.update(extra)
+        work_kind = dossier.get("work_kind") or "other"
+        db.write_experience_entry(
+            conn,
+            org_id,
+            dossier_id=dossier["id"],
+            work_kind=work_kind,
+            event=event,
+            payload=payload,
+            sequence=db.next_experience_sequence(conn, org_id, dossier["id"]),
+            decision=decision,
+            reason=reason,
+            conditions_json=conditions_json,
+        )
+        # unit D18 (ADR 0112 §4, VD6/VD8, spec phase-d/27 `tasks/03` Step 5): a terminal
+        # close or kill enqueues one `compile-skills` job — the orchestrator runs the
+        # model call as `agent-cli`, never the hosted backend (ADR 0015). A `recycled`
+        # write enqueues NOTHING (VD6/VD8 — a recycle is not a compile trigger).
+        # Best-effort: an enqueue failure may never block the close/kill (Review Note 5).
+        if event in ("closed", "killed"):
+            db.create_job(
+                conn,
+                org_id,
+                action="compile-skills",
+                args_json=json.dumps({"argv": ["--tenant", org_id, "--work-kind", work_kind]}),
+                initiated_by="skill-compile",
+            )
+    except Exception:  # noqa: BLE001 - surfaced-not-enforced; never blocks the close/kill/recycle
+        logger.exception("experience entry (%s) failed for dossier %s", event, dossier.get("id"))
+
+
+def _approve_dossier_gate(
+    conn, approval: dict, org_id: str, resolved_by: str, identity: "Identity", *, decision: str = "approve"
+) -> dict:
     dossier = db.get_dossier_by_run_id(conn, org_id, approval["run_id"]) if approval["run_id"] else None
     if not dossier:
         raise LookupError(f"No dossier found for approval {approval['id']}")
@@ -2506,6 +2614,13 @@ def _approve_dossier_gate(conn, approval: dict, org_id: str, resolved_by: str, i
                 benchmark.open_drift_checks(conn, org_id, closed_dossier)
             except Exception:  # noqa: BLE001 - surfaced-not-enforced; never blocks the close
                 logger.exception("benchmark close-time bookkeeping failed for dossier %s", dossier["id"])
+            # unit D18 (ADR 0112 §2/§3, spec phase-d/27 `tasks/01`): the terminal close is
+            # a completed execution — record its outcome as one `experience_entries` row.
+            # Best-effort (Review Note 5): a recording failure must not block the close.
+            _record_experience_entry(
+                conn, org_id, db.get_dossier(conn, org_id, dossier["id"]) or dossier,
+                event="closed", decision=decision,
+            )
         else:
             sections["01"] = "ratified"
             db.update_dossier_sections(conn, org_id, dossier["id"], sections)
@@ -3151,7 +3266,7 @@ def _maybe_resume_planning(conn, org_id: str, run_id: Optional[str]) -> None:
 def approve_approval(
     conn, org_id: str, approval_id: str, resolved_by: str, identity: Optional["Identity"] = None,
     ratified_personas: Optional[list] = None, work_kind: Optional[str] = None,
-    answers: Optional[List[str]] = None,
+    answers: Optional[List[str]] = None, decision: str = "approve",
 ) -> dict:
     approval = db.get_approval(conn, org_id, approval_id)
     if not approval:
@@ -3181,7 +3296,7 @@ def approve_approval(
         # build time, not level-1, and flips no arc42 section.
         return _approve_ui_review(conn, approval, org_id, resolved_by, identity)
     if approval["type"] in DOSSIER_GATE_TYPES:
-        return _approve_dossier_gate(conn, approval, org_id, resolved_by, identity)
+        return _approve_dossier_gate(conn, approval, org_id, resolved_by, identity, decision=decision)
     if approval["type"] == CLOUD_CHANGE_GATE_TYPE:
         return _approve_cloud_change_gate(conn, approval, org_id, resolved_by, identity)
     if approval["type"] == SECTION_RATIFICATION_GATE:
@@ -3558,7 +3673,50 @@ def resolve_approval_decision(
 
     reject_approval(conn, org_id, approval_id, reason, resolved_by, identity=identity, decision=decision)
     db.set_approval_decision(conn, approval_id, decision)
+
+    if decision == "kill":
+        # unit D18 (ADR 0112 §3, spec `tasks/01` Step 3): a `kill` whose subject is a
+        # dossier is terminal and a refusal — the highest-signal entry recordable. Nothing
+        # is written when the killed subject is not a dossier (a packet/PR kill), nor for
+        # `hold` (Review Note 3 — this branch is keyed on the verb, not on a non-null
+        # decision). Best-effort (Review Note 5).
+        killed_approval = db.get_approval(conn, org_id, approval_id)
+        killed_dossier = (
+            db.get_dossier_by_run_id(conn, org_id, killed_approval["run_id"])
+            if killed_approval and killed_approval.get("run_id") else None
+        )
+        if killed_dossier:
+            _record_experience_entry(
+                conn, org_id, killed_dossier, event="killed",
+                decision=decision, reason=reason,
+                conditions_json=killed_approval.get("conditions"),
+            )
+
     if decision == "recycle":
+        # unit D18 (ADR 0112 §3, spec Review Note 1): the `recycled` experience entry is
+        # written **before** `_regenerate_recycled_packet` — regeneration overwrites the
+        # packet the reviewer refused, so the pre-regeneration snapshot must be captured
+        # first. Ordering here is load-bearing and checked by the spec's criterion 5.
+        recycle_dossier = (
+            db.get_dossier_by_run_id(conn, org_id, approval["run_id"])
+            if approval.get("run_id") else None
+        )
+        if recycle_dossier:
+            _record_experience_entry(
+                conn, org_id, recycle_dossier, event="recycled",
+                decision=decision, reason=reason,
+                conditions_json=approval.get("conditions"),
+                extra={"recycled_packet": {
+                    "id": target_packet.get("id"),
+                    "type": target_packet.get("type"),
+                    "version": target_packet.get("version"),
+                    "producer": target_packet.get("producer"),
+                    "approval_type": approval.get("type"),
+                    "payload_digest": "sha256:" + hashlib.sha256(
+                        json.dumps(target_packet.get("payload_json"), sort_keys=True, default=str).encode()
+                    ).hexdigest(),
+                }},
+            )
         _regenerate_recycled_packet(conn, org_id, target_packet, reason)
     return db.get_approval(conn, org_id, approval_id)
 

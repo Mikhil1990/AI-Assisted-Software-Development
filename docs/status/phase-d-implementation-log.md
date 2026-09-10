@@ -5,80 +5,83 @@
 
 ### Entry index — newest first
 
-70 entries, 7005 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+73 entries, 7401 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-08 | [D17 session B: the `ui_review` gate on the produced diff (`tasks/02` + `tasks/03`) — **UNIT D17](#2026-09-08-d17-session-b-the-uireview-gate-on-the-produced-diff-tasks02-tasks03-unit-d17-complete) | 6894–7088 |
-| 2026-09-08 | [D17 session A: `security_compliance` gets the `security_review` gate (`tasks/01` alone)](#2026-09-08-d17-session-a-securitycompliance-gets-the-securityreview-gate-tasks01-alone) | 6754–6893 |
-| 2026-09-08 | [D16 session B: the clarifying-question thread renders in the Inbox (`tasks/03` alone) — **UNIT D](#2026-09-08-d16-session-b-the-clarifying-question-thread-renders-in-the-inbox-tasks03-alone-unit-d16-complete) | 6615–6753 |
-| 2026-09-08 | [D16 session A: a clarifying question opens one routed gate per persona, and the answer re-invoke](#2026-09-08-d16-session-a-a-clarifying-question-opens-one-routed-gate-per-persona-and-the-answer-re-invokes-planning-tasks01-tasks02) | 6457–6614 |
-| 2026-09-07 | [D14 session B: a native run carries the admission provenance that joins it to its work request (](#2026-09-07-d14-session-b-a-native-run-carries-the-admission-provenance-that-joins-it-to-its-work-request-tasks03-alone-unit-d14-complete) | 6286–6456 |
-| 2026-09-07 | [D14 session A: one authored source per agent's rules + `feature-planning` gains rules it never h](#2026-09-07-d14-session-a-one-authored-source-per-agents-rules-feature-planning-gains-rules-it-never-had-tasks01-tasks02) | 6132–6285 |
-| 2026-09-07 | [D15 session B2: the kind seeds the computation, level-1 widens (`tasks/03`) — **UNIT D15 COMPLET](#2026-09-07-d15-session-b2-the-kind-seeds-the-computation-level-1-widens-tasks03-unit-d15-complete) | 5916–6131 |
-| 2026-09-07 | [D15 session B1: one persona roster + the work request and its kind (`tasks/01` + `tasks/02`)](#2026-09-07-d15-session-b1-one-persona-roster-the-work-request-and-its-kind-tasks01-tasks02) | 5734–5915 |
-| 2026-09-06 | [phase-d/21 (unit D12), session B2 (`tasks/03` + `tasks/04`) — the advisory RICE score and the si](#2026-09-06-phase-d21-unit-d12-session-b2-tasks03-tasks04-the-advisory-rice-score-and-the-six-verb-spa-ui-unit-d12-complete) | 5636–5733 |
-| 2026-09-06 | [phase-d/21 (unit D12), session B1 **continued** — `tasks/02` alone (group split at the `01`/`02`](#2026-09-06-phase-d21-unit-d12-session-b1-continued-tasks02-alone-group-split-at-the-0102-boundary-tasks01s-entry-above-covers-01) | 5547–5635 |
-| 2026-09-06 | [phase-d/21 (unit D12), session B1 — `tasks/01` only (group stopped at the `01`/`02` boundary, as](#2026-09-06-phase-d21-unit-d12-session-b1-tasks01-only-group-stopped-at-the-0102-boundary-as-the-specs-start-here-explicitly-allows) | 5450–5546 |
-| 2026-09-06 | [phase-d/22 (unit D13), session B3 (`tasks/05` + `tasks/06`) — the `cloud_change` gate goes live,](#2026-09-06-phase-d22-unit-d13-session-b3-tasks05-tasks06-the-cloudchange-gate-goes-live-and-unit-d13-closes) | 5360–5449 |
-| 2026-09-06 | [phase-d/22 (unit D13), session B2 (`tasks/03` + `tasks/04`) — the QA merge gate goes live and le](#2026-09-06-phase-d22-unit-d13-session-b2-tasks03-tasks04-the-qa-merge-gate-goes-live-and-level-2-becomes-a-command) | 5272–5359 |
-| 2026-09-06 | [phase-d/22 (unit D13), session B1 (`tasks/01` + `tasks/02`) — the ratified-set spine + `agent-cl](#2026-09-06-phase-d22-unit-d13-session-b1-tasks01-tasks02-the-ratified-set-spine-agent-cli-plan-joins-the-boundary-and-the-ado-ingress-produces-a-packet) | 5189–5271 |
-| 2026-09-06 | [phase-d/20 (unit D11), session B2 (`tasks/03` alone) — the plugin path shares the admission boun](#2026-09-06-phase-d20-unit-d11-session-b2-tasks03-alone-the-plugin-path-shares-the-admission-boundary-unit-d11-complete) | 5099–5188 |
-| 2026-09-06 | [phase-d/20 (unit D11), session B1 (`tasks/01` + `tasks/02`) — the one shared fail-closed admissi](#2026-09-06-phase-d20-unit-d11-session-b1-tasks01-tasks02-the-one-shared-fail-closed-admission-check-agent-cli-build-stops-being-bypassable) | 4999–5098 |
-| 2026-09-06 | [phase-d/19 (unit D10), session B4 — `tasks/07` alone — customer upload + the bounded class-C sha](#2026-09-06-phase-d19-unit-d10-session-b4-tasks07-alone-customer-upload-the-bounded-class-c-shape-review-pass-unit-d10-complete) | 4876–4998 |
-| 2026-09-06 | [phase-d/19 (unit D10), session B3 **continued** — `tasks/06` only (group split at `05`/`06`; `ta](#2026-09-06-phase-d19-unit-d10-session-b3-continued-tasks06-only-group-split-at-0506-tasks05-entry-above-covers-05) | 4724–4875 |
-| 2026-09-06 | [phase-d/19 (unit D10), session B3 — `tasks/05` only (group split at the `05`/`06` boundary; `tas](#2026-09-06-phase-d19-unit-d10-session-b3-tasks05-only-group-split-at-the-0506-boundary-tasks06-not-started) | 4596–4723 |
-| 2026-09-06 | [phase-d/19 (unit D10), session B2 (`tasks/03` + `tasks/04`) — the provenance triple + declare-ab](#2026-09-06-phase-d19-unit-d10-session-b2-tasks03-tasks04-the-provenance-triple-declare-absent-route-the-derived-yellow-flag-stored-nowhere-gating-nothing) | 4536–4595 |
-| 2026-09-06 | [phase-d/19 (unit D10), session B1 (`tasks/01` + `tasks/02`) — the `packets` table with `dossier_](#2026-09-06-phase-d19-unit-d10-session-b1-tasks01-tasks02-the-packets-table-with-dossierhandoffs-folded-in-the-six-type-registry-and-the-hosted-routes) | 4469–4535 |
-| 2026-09-06 | [phase-d/18 (unit D9), session B3 (`tasks/05` + `tasks/06`) — precedence + the contradiction nudg](#2026-09-06-phase-d18-unit-d9-session-b3-tasks05-tasks06-precedence-the-contradiction-nudge-invocation-failure-classification-the-growth-note-and-the-guardrail-writer-retarget-unit-d9-complete) | 4411–4468 |
-| 2026-09-06 | [phase-d/18 (unit D9), session B2 (`tasks/03` + `tasks/04`) — the drafting-by-subtraction pass; f](#2026-09-06-phase-d18-unit-d9-session-b2-tasks03-tasks04-the-drafting-by-subtraction-pass-free-customer-editing-the-settings-panel) | 4355–4410 |
-| 2026-09-06 | [phase-d/18 (unit D9), session B1 (`tasks/01` + `tasks/02`) — rename/retarget the connection docu](#2026-09-06-phase-d18-unit-d9-session-b1-tasks01-tasks02-renameretarget-the-connection-document-mirror-the-customers-own-agentsmdclaudemd) | 4300–4354 |
-| 2026-09-06 | [phase-d/17 (unit D8), session B5 (`tasks/08` + `tasks/09`) — the `seam_change` approval + consum](#2026-09-06-phase-d17-unit-d8-session-b5-tasks08-tasks09-the-seamchange-approval-consumer-notification-the-callback-counter-close-time-drift-check-last-session-of-unit-d8) | 4238–4299 |
-| 2026-09-05 | [phase-d/17 (unit D8), session B4 (`tasks/07` alone) — the level-1 decision gate + the version-st](#2026-09-05-phase-d17-unit-d8-session-b4-tasks07-alone-the-level-1-decision-gate-the-version-stamped-per-repo-hand-off) | 4199–4237 |
-| 2026-09-05 | [phase-d/17 (unit D8), session B3 (`tasks/05` + `tasks/06`) — §05 derivable + persona vocabulary;](#2026-09-05-phase-d17-unit-d8-session-b3-tasks05-tasks06-05-derivable-persona-vocabulary-dossier-product-scope-toucheshand-offs) | 4140–4198 |
-| 2026-09-05 | [phase-d/17 (unit D8), session B2 (`tasks/03` + `tasks/04`) — the four roster tables + the ordere](#2026-09-05-phase-d17-unit-d8-session-b2-tasks03-tasks04-the-four-roster-tables-the-ordered-first-import) | 4082–4139 |
-| 2026-09-05 | [phase-d/17 (unit D8), session B1 (`tasks/01` + `tasks/02`) — product-scope lift + ontology v2](#2026-09-05-phase-d17-unit-d8-session-b1-tasks01-tasks02-product-scope-lift-ontology-v2) | 4023–4081 |
-| 2026-09-01 | [phase-d/13 (unit D6), tasks/03 — admin checklist + prerequisite surface, onboarding sequence, in](#2026-09-01-phase-d13-unit-d6-tasks03-admin-checklist-prerequisite-surface-onboarding-sequence-interview-wired-into-cmdonboardrepo-unit-d6-complete) | 3977–4022 |
-| 2026-09-01 | [phase-d/15 (unit D7), tasks/02 — RepoOnboarder discovery wiring + the read API — SPEC COMPLETE](#2026-09-01-phase-d15-unit-d7-tasks02-repoonboarder-discovery-wiring-the-read-api-spec-complete) | 3895–3976 |
-| 2026-09-01 | [phase-d/13 (unit D6), tasks/02 — the LLM interview, auto-detection, write-through, ratification](#2026-09-01-phase-d13-unit-d6-tasks02-the-llm-interview-auto-detection-write-through-ratification) | 3750–3894 |
-| 2026-09-01 | [phase-d/16 (unit D5) `tasks/02` — the vision-section authoring/viewing surface — **UNIT D5 COMPL](#2026-09-01-phase-d16-unit-d5-tasks02-the-vision-section-authoringviewing-surface-unit-d5-complete) | 3617–3749 |
-| 2026-09-01 | [phase-d/13 (unit D6), tasks/01 — the ontology artifact, `product_profile` store, deterministic c](#2026-09-01-phase-d13-unit-d6-tasks01-the-ontology-artifact-productprofile-store-deterministic-completeness) | 3514–3616 |
-| 2026-09-01 | [phase-d/14 (unit D4), tasks/01 — §07 baseline path, sre_ops approver gate, §11 evidence attach —](#2026-09-01-phase-d14-unit-d4-tasks01-07-baseline-path-sreops-approver-gate-11-evidence-attach-spec-complete) | 3401–3513 |
-| 2026-09-01 | [phase-d/16 (unit D5) `tasks/01` — server-side `produced_by` stamping for a cookie-authenticated](#2026-09-01-phase-d16-unit-d5-tasks01-server-side-producedby-stamping-for-a-cookie-authenticated-write) | 3304–3400 |
-| 2026-09-01 | [phase-d/15 (unit D7), Mode A + Mode B tasks/01 — the documentation mirror storage/transport half](#2026-09-01-phase-d15-unit-d7-mode-a-mode-b-tasks01-the-documentation-mirror-storagetransport-half) | 3203–3303 |
-| 2026-08-30 | [phase-d/12 (unit D3), tasks/01 (staleness propagation) — spec complete; the D1+D2→D3 chain is cl](#2026-08-30-phase-d12-unit-d3-tasks01-staleness-propagation-spec-complete-the-d1d2d3-chain-is-closed) | 3119–3202 |
-| 2026-08-30 | [phase-d/11 (unit D2), tasks/01 (correspondence edges) — spec complete](#2026-08-30-phase-d11-unit-d2-tasks01-correspondence-edges-spec-complete) | 3032–3118 |
-| 2026-08-30 | [phase-d/09 (unit P5), tasks/03 (dossier-bound session trigger + two-stage digest) — spec complet](#2026-08-30-phase-d09-unit-p5-tasks03-dossier-bound-session-trigger-two-stage-digest-spec-complete) | 2913–3031 |
-| 2026-08-29 | [phase-d/10 (unit D1), tasks/02 (11/10 derivation, section_ratification gate + guard, read API, S](#2026-08-29-phase-d10-unit-d1-tasks02-1110-derivation-sectionratification-gate-guard-read-api-spa-d1-complete) | 2812–2912 |
-| 2026-08-29 | [phase-d/10 (unit D1), tasks/01 step 6a (onboarding derives 01/03/12)](#2026-08-29-phase-d10-unit-d1-tasks01-step-6a-onboarding-derives-010312) | 2732–2811 |
-| 2026-08-29 | [phase-d/10 (unit D1), tasks/03 (the BaselineDeriver + the input-gate)](#2026-08-29-phase-d10-unit-d1-tasks03-the-baselinederiver-the-input-gate) | 2651–2731 |
-| 2026-08-29 | [phase-d/10 (unit D1), tasks/01 steps 1–5 (schema, hash helper, store, ingest, CLI)](#2026-08-29-phase-d10-unit-d1-tasks01-steps-1-5-schema-hash-helper-store-ingest-cli) | 2564–2650 |
-| 2026-08-26 | [phase-d/05's four live-browser criteria — verified with bootstrapped Playwright ()](#phase-d05s-four-live-browser-criteria-verified-with-bootstrapped-playwright-2026-08-26) | 2486–2563 |
-| 2026-08-26 | [`agent-cli serve` init_db race fixed — code-lane session, not a spec task ()](#agent-cli-serve-initdb-race-fixed-code-lane-session-not-a-spec-task-2026-08-26) | 2430–2485 |
-| 2026-08-24 | [phase-d/05, tasks/02 session 2b (row controls, persisted view state, command palette)](#2026-08-24-phase-d05-tasks02-session-2b-row-controls-persisted-view-state-command-palette) | 2334–2429 |
-| 2026-08-24 | [Phase D spec 05 — `tasks/02` Session 2a implemented ()](#phase-d-spec-05-tasks02-session-2a-implemented-2026-08-24) | 2226–2333 |
-| 2026-08-24 | [Phase D spec 05 — `tasks/02` written ()](#phase-d-spec-05-tasks02-written-2026-08-24) | 2195–2225 |
-| 2026-08-24 | [Phase D spec 05 decisions closed and task 01 implemented ()](#phase-d-spec-05-decisions-closed-and-task-01-implemented-2026-08-24) | 2105–2194 |
-| 2026-08-24 | [phase-d/09, task 02 (digest retrieval, session UI, review flow)](#2026-08-24-phase-d09-task-02-digest-retrieval-session-ui-review-flow) | 2012–2104 |
-| 2026-08-24 | [phase-d/09, task 01 (session entity, digest writer, bridge indexing)](#2026-08-24-phase-d09-task-01-session-entity-digest-writer-bridge-indexing) | 1946–2011 |
-| 2026-08-24 | [phase-d/08 Mode B, `tasks/02` (digest scheduler, rejection write-back, preferences UI)](#2026-08-24-phase-d08-mode-b-tasks02-digest-scheduler-rejection-write-back-preferences-ui) | 1859–1945 |
-| 2026-08-24 | [phase-d/08 Mode A (decisions D1–D6 closed) then Mode B tasks/01 (schema, recipients, email)](#2026-08-24-phase-d08-mode-a-decisions-d1-d6-closed-then-mode-b-tasks01-schema-recipients-email) | 1777–1858 |
-| 2026-08-24 | [phase-d/07, `tasks/03` written then implemented (steps 6, 7, 8) — spec closes](#2026-08-24-phase-d07-tasks03-written-then-implemented-steps-6-7-8-spec-closes) | 1700–1776 |
-| 2026-08-24 | [phase-d/07, `tasks/02` written then implemented (steps 4, 5, 9)](#2026-08-24-phase-d07-tasks02-written-then-implemented-steps-4-5-9) | 1630–1699 |
-| 2026-08-24 | [phase-d/07, Mode A (decisions closed) then task 01 (steps 1–3)](#2026-08-24-phase-d07-mode-a-decisions-closed-then-task-01-steps-1-3) | 1568–1629 |
-| 2026-08-24 | [tasks/02 Steps 7–10 (Dossier UI, webhook re-index, staleness, handoffs) — spec complete](#2026-08-24-tasks02-steps-7-10-dossier-ui-webhook-re-index-staleness-handoffs-spec-complete) | 1463–1567 |
-| 2026-08-24 | [tasks/02 Steps 1–6 (Feature Dossier backend: schema, sequencing job, persona gates)](#2026-08-24-tasks02-steps-1-6-feature-dossier-backend-schema-sequencing-job-persona-gates) | 1356–1462 |
-| 2026-08-24 | [Phase D spec 06 — task 01 Steps 2–6, task complete ()](#phase-d-spec-06-task-01-steps-2-6-task-complete-2026-08-24) | 1219–1355 |
-| 2026-08-23 | [Phase D spec 06 — task 01, Step 1 only ()](#phase-d-spec-06-task-01-step-1-only-2026-08-23) | 1147–1218 |
-| 2026-08-23 | [phase-d/04 task 02: entity model, four-location nav, org-scoped routes & shared states — Steps 1](#2026-08-23-phase-d04-task-02-entity-model-four-location-nav-org-scoped-routes-shared-states-steps-1-6-done-verified-spec-04-complete) | 1056–1146 |
-| 2026-08-23 | [phase-d/04 task 01: org-switch route & server-page retirement — Steps 1–5 done, verified](#2026-08-23-phase-d04-task-01-org-switch-route-server-page-retirement-steps-1-5-done-verified) | 993–1055 |
-| 2026-08-23 | [phase-d/04 Mode A: decisions closed, task files written](#2026-08-23-phase-d04-mode-a-decisions-closed-task-files-written) | 975–992 |
-| 2026-08-23 | [phase-d/03, task 01 (run initiator, per-agent stamps, approval resolver, actor filter) — spec co](#2026-08-23-phase-d03-task-01-run-initiator-per-agent-stamps-approval-resolver-actor-filter-spec-complete) | 816–974 |
-| 2026-08-23 | [phase-d/02, task 01 (registry, org_agent_settings, routes, enforcement, Agents screen) — spec co](#2026-08-23-phase-d02-task-01-registry-orgagentsettings-routes-enforcement-agents-screen-spec-complete) | 702–815 |
-| 2026-08-23 | [phase-d/01, task 03 (sign-in, org, repo & token screens) — spec complete](#2026-08-23-phase-d01-task-03-sign-in-org-repo-token-screens-spec-complete) | 540–701 |
-| 2026-08-23 | [phase-d/01, task 02 (auth mode, OIDC, tokens, scoped routes)](#2026-08-23-phase-d01-task-02-auth-mode-oidc-tokens-scoped-routes) | 336–539 |
-| 2026-08-23 | [phase-d/01, task 01, steps 4–6 (identity tables, backfill, org_id scoping)](#2026-08-23-phase-d01-task-01-steps-4-6-identity-tables-backfill-orgid-scoping) | 196–335 |
-| 2026-08-23 | [phase-d/01, task 01, steps 1–3 (Alembic adoption)](#2026-08-23-phase-d01-task-01-steps-1-3-alembic-adoption) | 91–195 |
+| 2026-09-10 | [D18 session C: the compile pass + runtime materialization — `agent_core/skill_compiler.py`, `age](#2026-09-10-d18-session-c-the-compile-pass-runtime-materialization-agentcoreskillcompilerpy-agent-cli-compile-skills-skillmaterializerpy-the-nine-skillmd-become-a-fallback-tasks03-tasks04-together-unit-d18-complete) | 7421–7487 |
+| 2026-09-10 | [D18 session B: the product wiki — `wiki_pages`, the `AUTHORED_PAGE_KEYS` guard, five authored pa](#2026-09-10-d18-session-b-the-product-wiki-wikipages-the-authoredpagekeys-guard-five-authored-pages-nine-skill-seeds-read-routes-admin-put-tasks02-alone) | 7245–7420 |
+| 2026-09-10 | [D18 session A: the experience entry — a terminal close, a `kill`, and every `recycle` write one](#2026-09-10-d18-session-a-the-experience-entry-a-terminal-close-a-kill-and-every-recycle-write-one-experienceentries-row-tasks01-alone) | 7093–7244 |
+| 2026-09-08 | [D17 session B: the `ui_review` gate on the produced diff (`tasks/02` + `tasks/03`) — **UNIT D17](#2026-09-08-d17-session-b-the-uireview-gate-on-the-produced-diff-tasks02-tasks03-unit-d17-complete) | 6897–7092 |
+| 2026-09-08 | [D17 session A: `security_compliance` gets the `security_review` gate (`tasks/01` alone)](#2026-09-08-d17-session-a-securitycompliance-gets-the-securityreview-gate-tasks01-alone) | 6757–6896 |
+| 2026-09-08 | [D16 session B: the clarifying-question thread renders in the Inbox (`tasks/03` alone) — **UNIT D](#2026-09-08-d16-session-b-the-clarifying-question-thread-renders-in-the-inbox-tasks03-alone-unit-d16-complete) | 6618–6756 |
+| 2026-09-08 | [D16 session A: a clarifying question opens one routed gate per persona, and the answer re-invoke](#2026-09-08-d16-session-a-a-clarifying-question-opens-one-routed-gate-per-persona-and-the-answer-re-invokes-planning-tasks01-tasks02) | 6460–6617 |
+| 2026-09-07 | [D14 session B: a native run carries the admission provenance that joins it to its work request (](#2026-09-07-d14-session-b-a-native-run-carries-the-admission-provenance-that-joins-it-to-its-work-request-tasks03-alone-unit-d14-complete) | 6289–6459 |
+| 2026-09-07 | [D14 session A: one authored source per agent's rules + `feature-planning` gains rules it never h](#2026-09-07-d14-session-a-one-authored-source-per-agents-rules-feature-planning-gains-rules-it-never-had-tasks01-tasks02) | 6135–6288 |
+| 2026-09-07 | [D15 session B2: the kind seeds the computation, level-1 widens (`tasks/03`) — **UNIT D15 COMPLET](#2026-09-07-d15-session-b2-the-kind-seeds-the-computation-level-1-widens-tasks03-unit-d15-complete) | 5919–6134 |
+| 2026-09-07 | [D15 session B1: one persona roster + the work request and its kind (`tasks/01` + `tasks/02`)](#2026-09-07-d15-session-b1-one-persona-roster-the-work-request-and-its-kind-tasks01-tasks02) | 5737–5918 |
+| 2026-09-06 | [phase-d/21 (unit D12), session B2 (`tasks/03` + `tasks/04`) — the advisory RICE score and the si](#2026-09-06-phase-d21-unit-d12-session-b2-tasks03-tasks04-the-advisory-rice-score-and-the-six-verb-spa-ui-unit-d12-complete) | 5639–5736 |
+| 2026-09-06 | [phase-d/21 (unit D12), session B1 **continued** — `tasks/02` alone (group split at the `01`/`02`](#2026-09-06-phase-d21-unit-d12-session-b1-continued-tasks02-alone-group-split-at-the-0102-boundary-tasks01s-entry-above-covers-01) | 5550–5638 |
+| 2026-09-06 | [phase-d/21 (unit D12), session B1 — `tasks/01` only (group stopped at the `01`/`02` boundary, as](#2026-09-06-phase-d21-unit-d12-session-b1-tasks01-only-group-stopped-at-the-0102-boundary-as-the-specs-start-here-explicitly-allows) | 5453–5549 |
+| 2026-09-06 | [phase-d/22 (unit D13), session B3 (`tasks/05` + `tasks/06`) — the `cloud_change` gate goes live,](#2026-09-06-phase-d22-unit-d13-session-b3-tasks05-tasks06-the-cloudchange-gate-goes-live-and-unit-d13-closes) | 5363–5452 |
+| 2026-09-06 | [phase-d/22 (unit D13), session B2 (`tasks/03` + `tasks/04`) — the QA merge gate goes live and le](#2026-09-06-phase-d22-unit-d13-session-b2-tasks03-tasks04-the-qa-merge-gate-goes-live-and-level-2-becomes-a-command) | 5275–5362 |
+| 2026-09-06 | [phase-d/22 (unit D13), session B1 (`tasks/01` + `tasks/02`) — the ratified-set spine + `agent-cl](#2026-09-06-phase-d22-unit-d13-session-b1-tasks01-tasks02-the-ratified-set-spine-agent-cli-plan-joins-the-boundary-and-the-ado-ingress-produces-a-packet) | 5192–5274 |
+| 2026-09-06 | [phase-d/20 (unit D11), session B2 (`tasks/03` alone) — the plugin path shares the admission boun](#2026-09-06-phase-d20-unit-d11-session-b2-tasks03-alone-the-plugin-path-shares-the-admission-boundary-unit-d11-complete) | 5102–5191 |
+| 2026-09-06 | [phase-d/20 (unit D11), session B1 (`tasks/01` + `tasks/02`) — the one shared fail-closed admissi](#2026-09-06-phase-d20-unit-d11-session-b1-tasks01-tasks02-the-one-shared-fail-closed-admission-check-agent-cli-build-stops-being-bypassable) | 5002–5101 |
+| 2026-09-06 | [phase-d/19 (unit D10), session B4 — `tasks/07` alone — customer upload + the bounded class-C sha](#2026-09-06-phase-d19-unit-d10-session-b4-tasks07-alone-customer-upload-the-bounded-class-c-shape-review-pass-unit-d10-complete) | 4879–5001 |
+| 2026-09-06 | [phase-d/19 (unit D10), session B3 **continued** — `tasks/06` only (group split at `05`/`06`; `ta](#2026-09-06-phase-d19-unit-d10-session-b3-continued-tasks06-only-group-split-at-0506-tasks05-entry-above-covers-05) | 4727–4878 |
+| 2026-09-06 | [phase-d/19 (unit D10), session B3 — `tasks/05` only (group split at the `05`/`06` boundary; `tas](#2026-09-06-phase-d19-unit-d10-session-b3-tasks05-only-group-split-at-the-0506-boundary-tasks06-not-started) | 4599–4726 |
+| 2026-09-06 | [phase-d/19 (unit D10), session B2 (`tasks/03` + `tasks/04`) — the provenance triple + declare-ab](#2026-09-06-phase-d19-unit-d10-session-b2-tasks03-tasks04-the-provenance-triple-declare-absent-route-the-derived-yellow-flag-stored-nowhere-gating-nothing) | 4539–4598 |
+| 2026-09-06 | [phase-d/19 (unit D10), session B1 (`tasks/01` + `tasks/02`) — the `packets` table with `dossier_](#2026-09-06-phase-d19-unit-d10-session-b1-tasks01-tasks02-the-packets-table-with-dossierhandoffs-folded-in-the-six-type-registry-and-the-hosted-routes) | 4472–4538 |
+| 2026-09-06 | [phase-d/18 (unit D9), session B3 (`tasks/05` + `tasks/06`) — precedence + the contradiction nudg](#2026-09-06-phase-d18-unit-d9-session-b3-tasks05-tasks06-precedence-the-contradiction-nudge-invocation-failure-classification-the-growth-note-and-the-guardrail-writer-retarget-unit-d9-complete) | 4414–4471 |
+| 2026-09-06 | [phase-d/18 (unit D9), session B2 (`tasks/03` + `tasks/04`) — the drafting-by-subtraction pass; f](#2026-09-06-phase-d18-unit-d9-session-b2-tasks03-tasks04-the-drafting-by-subtraction-pass-free-customer-editing-the-settings-panel) | 4358–4413 |
+| 2026-09-06 | [phase-d/18 (unit D9), session B1 (`tasks/01` + `tasks/02`) — rename/retarget the connection docu](#2026-09-06-phase-d18-unit-d9-session-b1-tasks01-tasks02-renameretarget-the-connection-document-mirror-the-customers-own-agentsmdclaudemd) | 4303–4357 |
+| 2026-09-06 | [phase-d/17 (unit D8), session B5 (`tasks/08` + `tasks/09`) — the `seam_change` approval + consum](#2026-09-06-phase-d17-unit-d8-session-b5-tasks08-tasks09-the-seamchange-approval-consumer-notification-the-callback-counter-close-time-drift-check-last-session-of-unit-d8) | 4241–4302 |
+| 2026-09-05 | [phase-d/17 (unit D8), session B4 (`tasks/07` alone) — the level-1 decision gate + the version-st](#2026-09-05-phase-d17-unit-d8-session-b4-tasks07-alone-the-level-1-decision-gate-the-version-stamped-per-repo-hand-off) | 4202–4240 |
+| 2026-09-05 | [phase-d/17 (unit D8), session B3 (`tasks/05` + `tasks/06`) — §05 derivable + persona vocabulary;](#2026-09-05-phase-d17-unit-d8-session-b3-tasks05-tasks06-05-derivable-persona-vocabulary-dossier-product-scope-toucheshand-offs) | 4143–4201 |
+| 2026-09-05 | [phase-d/17 (unit D8), session B2 (`tasks/03` + `tasks/04`) — the four roster tables + the ordere](#2026-09-05-phase-d17-unit-d8-session-b2-tasks03-tasks04-the-four-roster-tables-the-ordered-first-import) | 4085–4142 |
+| 2026-09-05 | [phase-d/17 (unit D8), session B1 (`tasks/01` + `tasks/02`) — product-scope lift + ontology v2](#2026-09-05-phase-d17-unit-d8-session-b1-tasks01-tasks02-product-scope-lift-ontology-v2) | 4026–4084 |
+| 2026-09-01 | [phase-d/13 (unit D6), tasks/03 — admin checklist + prerequisite surface, onboarding sequence, in](#2026-09-01-phase-d13-unit-d6-tasks03-admin-checklist-prerequisite-surface-onboarding-sequence-interview-wired-into-cmdonboardrepo-unit-d6-complete) | 3980–4025 |
+| 2026-09-01 | [phase-d/15 (unit D7), tasks/02 — RepoOnboarder discovery wiring + the read API — SPEC COMPLETE](#2026-09-01-phase-d15-unit-d7-tasks02-repoonboarder-discovery-wiring-the-read-api-spec-complete) | 3898–3979 |
+| 2026-09-01 | [phase-d/13 (unit D6), tasks/02 — the LLM interview, auto-detection, write-through, ratification](#2026-09-01-phase-d13-unit-d6-tasks02-the-llm-interview-auto-detection-write-through-ratification) | 3753–3897 |
+| 2026-09-01 | [phase-d/16 (unit D5) `tasks/02` — the vision-section authoring/viewing surface — **UNIT D5 COMPL](#2026-09-01-phase-d16-unit-d5-tasks02-the-vision-section-authoringviewing-surface-unit-d5-complete) | 3620–3752 |
+| 2026-09-01 | [phase-d/13 (unit D6), tasks/01 — the ontology artifact, `product_profile` store, deterministic c](#2026-09-01-phase-d13-unit-d6-tasks01-the-ontology-artifact-productprofile-store-deterministic-completeness) | 3517–3619 |
+| 2026-09-01 | [phase-d/14 (unit D4), tasks/01 — §07 baseline path, sre_ops approver gate, §11 evidence attach —](#2026-09-01-phase-d14-unit-d4-tasks01-07-baseline-path-sreops-approver-gate-11-evidence-attach-spec-complete) | 3404–3516 |
+| 2026-09-01 | [phase-d/16 (unit D5) `tasks/01` — server-side `produced_by` stamping for a cookie-authenticated](#2026-09-01-phase-d16-unit-d5-tasks01-server-side-producedby-stamping-for-a-cookie-authenticated-write) | 3307–3403 |
+| 2026-09-01 | [phase-d/15 (unit D7), Mode A + Mode B tasks/01 — the documentation mirror storage/transport half](#2026-09-01-phase-d15-unit-d7-mode-a-mode-b-tasks01-the-documentation-mirror-storagetransport-half) | 3206–3306 |
+| 2026-08-30 | [phase-d/12 (unit D3), tasks/01 (staleness propagation) — spec complete; the D1+D2→D3 chain is cl](#2026-08-30-phase-d12-unit-d3-tasks01-staleness-propagation-spec-complete-the-d1d2d3-chain-is-closed) | 3122–3205 |
+| 2026-08-30 | [phase-d/11 (unit D2), tasks/01 (correspondence edges) — spec complete](#2026-08-30-phase-d11-unit-d2-tasks01-correspondence-edges-spec-complete) | 3035–3121 |
+| 2026-08-30 | [phase-d/09 (unit P5), tasks/03 (dossier-bound session trigger + two-stage digest) — spec complet](#2026-08-30-phase-d09-unit-p5-tasks03-dossier-bound-session-trigger-two-stage-digest-spec-complete) | 2916–3034 |
+| 2026-08-29 | [phase-d/10 (unit D1), tasks/02 (11/10 derivation, section_ratification gate + guard, read API, S](#2026-08-29-phase-d10-unit-d1-tasks02-1110-derivation-sectionratification-gate-guard-read-api-spa-d1-complete) | 2815–2915 |
+| 2026-08-29 | [phase-d/10 (unit D1), tasks/01 step 6a (onboarding derives 01/03/12)](#2026-08-29-phase-d10-unit-d1-tasks01-step-6a-onboarding-derives-010312) | 2735–2814 |
+| 2026-08-29 | [phase-d/10 (unit D1), tasks/03 (the BaselineDeriver + the input-gate)](#2026-08-29-phase-d10-unit-d1-tasks03-the-baselinederiver-the-input-gate) | 2654–2734 |
+| 2026-08-29 | [phase-d/10 (unit D1), tasks/01 steps 1–5 (schema, hash helper, store, ingest, CLI)](#2026-08-29-phase-d10-unit-d1-tasks01-steps-1-5-schema-hash-helper-store-ingest-cli) | 2567–2653 |
+| 2026-08-26 | [phase-d/05's four live-browser criteria — verified with bootstrapped Playwright ()](#phase-d05s-four-live-browser-criteria-verified-with-bootstrapped-playwright-2026-08-26) | 2489–2566 |
+| 2026-08-26 | [`agent-cli serve` init_db race fixed — code-lane session, not a spec task ()](#agent-cli-serve-initdb-race-fixed-code-lane-session-not-a-spec-task-2026-08-26) | 2433–2488 |
+| 2026-08-24 | [phase-d/05, tasks/02 session 2b (row controls, persisted view state, command palette)](#2026-08-24-phase-d05-tasks02-session-2b-row-controls-persisted-view-state-command-palette) | 2337–2432 |
+| 2026-08-24 | [Phase D spec 05 — `tasks/02` Session 2a implemented ()](#phase-d-spec-05-tasks02-session-2a-implemented-2026-08-24) | 2229–2336 |
+| 2026-08-24 | [Phase D spec 05 — `tasks/02` written ()](#phase-d-spec-05-tasks02-written-2026-08-24) | 2198–2228 |
+| 2026-08-24 | [Phase D spec 05 decisions closed and task 01 implemented ()](#phase-d-spec-05-decisions-closed-and-task-01-implemented-2026-08-24) | 2108–2197 |
+| 2026-08-24 | [phase-d/09, task 02 (digest retrieval, session UI, review flow)](#2026-08-24-phase-d09-task-02-digest-retrieval-session-ui-review-flow) | 2015–2107 |
+| 2026-08-24 | [phase-d/09, task 01 (session entity, digest writer, bridge indexing)](#2026-08-24-phase-d09-task-01-session-entity-digest-writer-bridge-indexing) | 1949–2014 |
+| 2026-08-24 | [phase-d/08 Mode B, `tasks/02` (digest scheduler, rejection write-back, preferences UI)](#2026-08-24-phase-d08-mode-b-tasks02-digest-scheduler-rejection-write-back-preferences-ui) | 1862–1948 |
+| 2026-08-24 | [phase-d/08 Mode A (decisions D1–D6 closed) then Mode B tasks/01 (schema, recipients, email)](#2026-08-24-phase-d08-mode-a-decisions-d1-d6-closed-then-mode-b-tasks01-schema-recipients-email) | 1780–1861 |
+| 2026-08-24 | [phase-d/07, `tasks/03` written then implemented (steps 6, 7, 8) — spec closes](#2026-08-24-phase-d07-tasks03-written-then-implemented-steps-6-7-8-spec-closes) | 1703–1779 |
+| 2026-08-24 | [phase-d/07, `tasks/02` written then implemented (steps 4, 5, 9)](#2026-08-24-phase-d07-tasks02-written-then-implemented-steps-4-5-9) | 1633–1702 |
+| 2026-08-24 | [phase-d/07, Mode A (decisions closed) then task 01 (steps 1–3)](#2026-08-24-phase-d07-mode-a-decisions-closed-then-task-01-steps-1-3) | 1571–1632 |
+| 2026-08-24 | [tasks/02 Steps 7–10 (Dossier UI, webhook re-index, staleness, handoffs) — spec complete](#2026-08-24-tasks02-steps-7-10-dossier-ui-webhook-re-index-staleness-handoffs-spec-complete) | 1466–1570 |
+| 2026-08-24 | [tasks/02 Steps 1–6 (Feature Dossier backend: schema, sequencing job, persona gates)](#2026-08-24-tasks02-steps-1-6-feature-dossier-backend-schema-sequencing-job-persona-gates) | 1359–1465 |
+| 2026-08-24 | [Phase D spec 06 — task 01 Steps 2–6, task complete ()](#phase-d-spec-06-task-01-steps-2-6-task-complete-2026-08-24) | 1222–1358 |
+| 2026-08-23 | [Phase D spec 06 — task 01, Step 1 only ()](#phase-d-spec-06-task-01-step-1-only-2026-08-23) | 1150–1221 |
+| 2026-08-23 | [phase-d/04 task 02: entity model, four-location nav, org-scoped routes & shared states — Steps 1](#2026-08-23-phase-d04-task-02-entity-model-four-location-nav-org-scoped-routes-shared-states-steps-1-6-done-verified-spec-04-complete) | 1059–1149 |
+| 2026-08-23 | [phase-d/04 task 01: org-switch route & server-page retirement — Steps 1–5 done, verified](#2026-08-23-phase-d04-task-01-org-switch-route-server-page-retirement-steps-1-5-done-verified) | 996–1058 |
+| 2026-08-23 | [phase-d/04 Mode A: decisions closed, task files written](#2026-08-23-phase-d04-mode-a-decisions-closed-task-files-written) | 978–995 |
+| 2026-08-23 | [phase-d/03, task 01 (run initiator, per-agent stamps, approval resolver, actor filter) — spec co](#2026-08-23-phase-d03-task-01-run-initiator-per-agent-stamps-approval-resolver-actor-filter-spec-complete) | 819–977 |
+| 2026-08-23 | [phase-d/02, task 01 (registry, org_agent_settings, routes, enforcement, Agents screen) — spec co](#2026-08-23-phase-d02-task-01-registry-orgagentsettings-routes-enforcement-agents-screen-spec-complete) | 705–818 |
+| 2026-08-23 | [phase-d/01, task 03 (sign-in, org, repo & token screens) — spec complete](#2026-08-23-phase-d01-task-03-sign-in-org-repo-token-screens-spec-complete) | 543–704 |
+| 2026-08-23 | [phase-d/01, task 02 (auth mode, OIDC, tokens, scoped routes)](#2026-08-23-phase-d01-task-02-auth-mode-oidc-tokens-scoped-routes) | 339–542 |
+| 2026-08-23 | [phase-d/01, task 01, steps 4–6 (identity tables, backfill, org_id scoping)](#2026-08-23-phase-d01-task-01-steps-4-6-identity-tables-backfill-orgid-scoping) | 199–338 |
+| 2026-08-23 | [phase-d/01, task 01, steps 1–3 (Alembic adoption)](#2026-08-23-phase-d01-task-01-steps-1-3-alembic-adoption) | 94–198 |
 
 <!-- END GENERATED: log-index -->
 
@@ -7086,3 +7089,399 @@ card block), `docs/status/backend-ui.md` (dated entry), this entry. Regenerated 
 **Unit D17 is complete** — spec phase-d/26 Status is `built`, `hitl-decision-model.md` row 6 is ✅.
 Nothing is queued from this spec. Nothing committed (K8); no branch (N18). Next work is a fresh unit
 from [unit-catalog.md](../roadmap/unit-catalog.md).
+
+## 2026-09-10 — D18 session A: the experience entry — a terminal close, a `kill`, and every `recycle` write one `experience_entries` row (`tasks/01` alone)
+
+**Spec:** [phase-d/27](../constitution/specs/phase-d/27-skills-compiled-from-completed-work/spec-plan.md)
+— unit **D18**, stream **`agent-context`**, governed by
+[ADR 0112](../decisions/0112-skills-are-compiled-from-completed-work-one-product-digest-one-product-wiki-per-agent-unsigned-skills.md)
+§2/§3. **Session A = `tasks/01` alone** (the spec's own grouping — A = `01`, B = `02`, C = `03`+`04`;
+`01` is alone because it carries migration `0049` and one migration per session is the rule). Code
+lane, local VS Code extension, on `main`, nothing committed (K8), no branch (N18).
+
+**This session carried migration `0049` and no other.** `0050` is session B's.
+
+**Steps of `tasks/01` now done:** 1, 2, 3, 4, 5, 6 — all of them.
+
+**Test baseline:** `uv sync --extra dev --extra monitoring && uv run pytest` before the first edit —
+**653 passed, 12 skipped** (349–355 s). Matches the spec's recorded baseline exactly (it had been
+*inherited* from phase-d/26 2026-09-08 and not re-measured at Mode A close; re-measured here, no
+drift). After all edits: **653 passed, 12 skipped** — unchanged (no new tests, K7).
+
+### What was built
+
+- **Migration `agent_monitoring/migrations/versions/0049_experience_entries.py`**
+  (`down_revision = "0048_run_provenance"`) — one `create_table` in the `0044_packets_table` house
+  style. Eleven columns exactly: `id` PK · `tenant_id` (the only scope column — VD1/VD12, no agent
+  partition) · `dossier_id` · `work_kind` · `event` · `decision` (nullable) · `reason` (nullable) ·
+  `conditions_json` (nullable) · `payload_json` · `sequence` · `occurred_at`. Two indexes:
+  `idx_experience_entries_kind (tenant_id, work_kind, occurred_at)` and
+  `idx_experience_entries_dossier_seq (tenant_id, dossier_id, sequence)`. **No signature column**
+  (VD10). No column on any existing table, no backfill (`0048`'s stated reasoning reused).
+  `downgrade()` drops both indexes then the table.
+- **Store functions in both backends** (`db_sqlite.py`, `db_postgres.py`), exported through
+  `agent_monitoring/db.py` (both the postgres and sqlite import blocks): `write_experience_entry(conn,
+  org_id, *, dossier_id, work_kind, event, payload, sequence, decision=None, reason=None,
+  conditions_json=None, occurred_at=None)` → row id · `list_experience_entries(conn, org_id, *,
+  work_kind=None, since_sequence=None, limit=None)` · `next_experience_sequence(conn, org_id,
+  dossier_id)` → int (starts at 0, `MAX(sequence)+1`). `org_id`-first convention, mirrored
+  signatures (ADR 0007).
+- **`agent_monitoring/api/_helpers.py`** — two new helpers plus three call sites:
+  - `_experience_snapshot(conn, org_id, dossier)` — the deterministic `payload_json`: `work_kind`,
+    `request_text`, `ratified_sections` (from `sections_json`, `__*` meta keys stripped), `gates`
+    (resolved approvals on the dossier's primary run, each with `type`/`decision`/`status`/
+    `resolved_by`/`reason`), `runs` (from `runs.dossier_id` + `primary_run_id`), `drift_checks`
+    (the D8 `find_drift_checks` classifications). No LLM, no new free-text (ADR 0112 §2).
+  - `_record_experience_entry(...)` — wraps the write in one narrow `try`/`except Exception` that
+    `logger.exception(...)`s and continues (Review Note 5). `work_kind` is `dossier.get("work_kind")
+    or "other"` — a pre-D15 dossier with a NULL kind is recorded as `other` (the column is NOT NULL;
+    `other` is in the ADR 0104 vocabulary — no new taxonomy, VD4).
+  - **`closed`** — written in the branch that already calls `db.close_dossier` (`_approve_dossier_gate`,
+    right after the D8 benchmark `try`/`except`). `decision` is threaded in via a new
+    `decision: str = "approve"` kwarg on `approve_approval` → `_approve_dossier_gate` (default
+    preserves every other call site).
+  - **`killed`** — in `resolve_approval_decision`, in the `if decision == "kill":` block after
+    `db.set_approval_decision`. Only fires when `db.get_dossier_by_run_id` resolves a dossier for the
+    approval (a packet/PR kill writes nothing). Keyed on the verb, not on "decision is not null", so
+    **`hold` writes nothing** (Review Note 3 — `hold` returns early far above this, at the dedicated
+    `if decision == "hold":` block).
+  - **`recycled`** — in `resolve_approval_decision`, in the `if decision == "recycle":` block
+    **before** `_regenerate_recycled_packet(conn, org_id, target_packet, reason)`. Captures the
+    packet's pre-regeneration `id`/`type`/`version`/`producer`, the `approval_type`, and a
+    `sha256:` digest of `payload_json` under `payload.recycled_packet`. Ordering is load-bearing
+    (Review Note 1 / criterion 5).
+
+### Evaluation Criteria — every one, with its real signal
+
+1. **Migration up / down / up round-trips.** Ran via `alembic.command` against a scratch SQLite DB
+   (the bare `alembic` CLI needs `sqlalchemy.url` injected — env.py sets it programmatically in
+   normal use): `command.upgrade(head)` → `UP1 ok`; `command.downgrade("-1")` → `DOWN ok`;
+   `command.upgrade("head")` → `UP2 ok`. All exit 0. Full log shows `0048_run_provenance ->
+   0049_experience_entries` up, the reverse down, then up again.
+2. **Schema.** `sqlite_master` dump after `UP2`: `experience_entries` with **exactly** the eleven
+   columns of Step 1 (PK `id`), plus `idx_experience_entries_kind (tenant_id, work_kind,
+   occurred_at)` and `idx_experience_entries_dossier_seq (tenant_id, dossier_id, sequence)`.
+   **No agent column** (VD1); **no signature column** (VD10). (`sqlite3` CLI is absent on this box —
+   read via `python -m sqlite3` / `sqlite3.connect`.)
+3. `grep -n "experience_entries" agent_monitoring/migrations/versions/*.py | wc -l` → **11**, and
+   `grep -l` shows the only file is `0049_experience_entries.py`. No other migration touches it.
+4. `grep -rn "work_kind" agent_monitoring/db_sqlite.py | grep -i experience` → the docstring line
+   *"`work_kind` is copied from `dossiers.work_kind`"* (the value is passed in by the caller —
+   `_record_experience_entry` reads `dossier.get("work_kind")`). `grep -rn "feature\|incident\|
+   tech_debt" agent_monitoring/db_sqlite.py | grep -i "experience"` → **nothing**. No vocabulary
+   re-declared (VD4).
+5. **Recycled write precedes regeneration.** In `agent_monitoring/api/_helpers.py`: the
+   `_record_experience_entry(... event="recycled" ...)` call — the `event="recycled"` literal is at
+   **line 3692** — and `_regenerate_recycled_packet(conn, org_id, target_packet, reason)` is at
+   **line 3706**. 3692 < 3706. (Line 3511 is the `def _regenerate_recycled_packet`, not the call.)
+6. `grep -n "hold" agent_monitoring/api/_helpers.py | grep -i experien` → **nothing**. No `hold`
+   path reaches `write_experience_entry` (VD6); `hold` returns at its own dedicated block above the
+   reject/kill/recycle dispatch.
+7. **Every `write_experience_entry` call site is inside a log-and-continue `try`/`except`.** There is
+   exactly one call site — `agent_monitoring/db.py` line 122/325 are the *re-export* names, not
+   calls; the sole call is inside `_record_experience_entry`:
+   ```
+   try:
+       payload = _experience_snapshot(conn, org_id, dossier)
+       if extra: payload.update(extra)
+       db.write_experience_entry(conn, org_id, dossier_id=dossier["id"], work_kind=..., event=event, payload=payload, sequence=db.next_experience_sequence(...), decision=decision, reason=reason, conditions_json=conditions_json)
+   except Exception:  # noqa: BLE001 - surfaced-not-enforced; never blocks the close/kill/recycle
+       logger.exception("experience entry (%s) failed for dossier %s", event, dossier.get("id"))
+   ```
+   The three `_record_experience_entry` call sites (`closed` at ~2606, `killed` at ~3675, `recycled`
+   at ~3691) each sit inside that helper's guard — none can propagate. The `closed` site is
+   additionally physically inside `_approve_dossier_gate`'s close branch immediately after the D8
+   `try`/`except`; a raise there could not reach it because the helper swallows first.
+8. **Nothing reads the rows.** `grep -rn "list_experience_entries" --include=*.py . | grep -v db_`
+   → **2**, and both are the multi-line-import continuation lines
+   `        list_experience_entries,` in `agent_monitoring/db.py` (the required re-export, Step 2) —
+   *not* readers. Excluding `db.py` as well
+   (`... | grep -vE "db_|/db\.py"`) → **0**. No consumer code reads `experience_entries`; `tasks/03`
+   is the first reader, as the spec requires.
+9. `uv run pytest` → **653 passed, 12 skipped** — identical to the baseline. No new tests (K7).
+
+### Files touched
+
+- `agent_monitoring/migrations/versions/0049_experience_entries.py` (new)
+- `agent_monitoring/db_sqlite.py`, `agent_monitoring/db_postgres.py`, `agent_monitoring/db.py`
+- `agent_monitoring/api/_helpers.py`
+- `docs/constitution/product/map/04-data-contracts.md` — new `**\`experience_entries\`**` row in §3
+  Relational schema (after `dossier_touches`).
+
+### Not verified, named individually
+
+- **Postgres backend** — the 12 skipped tests are the no-live-Postgres set (pre-existing
+  `alembic_version` wall, every D-series entry notes it). `write_experience_entry` /
+  `list_experience_entries` / `next_experience_sequence` in `db_postgres.py` are mirrored against the
+  sqlite versions and against the neighbouring `add_dossier_touches` / `list_dossier_touches` by
+  inspection (ADR 0007), **not exercised live**. The `0049` migration's Postgres path is the plain
+  additive `create_table` + `create_index` — no batch ops, no data step — so it carries the same low
+  risk as `0048`.
+- **No end-to-end exercise of a real close / kill / recycle writing a row.** No new tests were added
+  (K7) and none of the existing suite drives a terminal dossier close far enough to assert on
+  `experience_entries`. The writers are wired at the three verb sites and the helper is unit-safe by
+  construction (best-effort, deterministic snapshot), but the first *observed* row will come from
+  `tasks/03`'s work or a manual run.
+- **`conditions_json`** for `closed` is always `None` — `approve_with_conditions`' conditions are
+  attached to the approval row *after* `_approve_dossier_gate` returns, so they are not in hand at
+  the close-branch write. `killed`/`recycled` read `approval.get("conditions")` directly. Acceptable:
+  a closing gate rarely carries conditions and the compile (`tasks/03`) reads conditions off the
+  packet trail regardless.
+
+### Where session B starts
+
+**Session B = `tasks/02` alone** (its own migration `0050`, so not grouped with anything). It builds
+`wiki_pages` (product-scoped): pages 1–5 seeded authored, page 6 reserved for the compile; the nine
+`SKILL.md` seeded as `agent:<key>` scope; read routes + an admin-gated PUT for the five authored
+pages; and — the piece the whole compile depends on — `AUTHORED_PAGE_KEYS`, the structural guard,
+built and proved raising before anything can write against it (Review Note 2). Baseline for B:
+**653 passed, 12 skipped**. Do not re-open `tasks/01`'s closed decisions (VD1, VD2, VD4, VD6, VD10,
+VD12 stand as verified above). `tasks/01`'s rows are **not read by anything yet** and that is
+correct — `tasks/03` (session C) is the first reader.
+
+Spec Status line is **unchanged** (`decisions-closed` / ready to schedule) — D18 is not complete;
+only `tasks/01` is. Nothing committed (K8); no branch (N18).
+
+## 2026-09-10 — D18 session B: the product wiki — `wiki_pages`, the `AUTHORED_PAGE_KEYS` guard, five authored pages + nine skill seeds, read routes + admin PUT (`tasks/02` alone)
+
+**Spec:** [phase-d/27](../constitution/specs/phase-d/27-skills-compiled-from-completed-work/spec-plan.md)
+— unit **D18**, stream **`agent-context`**, governed by
+[ADR 0112](../decisions/0112-skills-are-compiled-from-completed-work-one-product-digest-one-product-wiki-per-agent-unsigned-skills.md)
+§6/§7/§8. **Session B = `tasks/02` alone** (the spec's grouping — A `01`, B `02`, C `03`+`04`; `02`
+is alone because it carries migration `0050`, one migration per session). Code lane, local VS Code
+extension, on `main`, nothing committed (K8), no branch (N18).
+
+**This session carried migration `0050` and no other.** `0049` (session A) was at head before the
+first edit (`alembic heads` → `0049_experience_entries (head)`). `0050`'s `down_revision =
+"0049_experience_entries"`.
+
+**Steps of `tasks/02` now done:** 1, 2, 3, 4, 5, 6, 7 — all of them. **The compile does not exist in
+this session** — `agent_core/skill_compiler.py` was NOT written; no `compiled` row is produced by
+anything yet. Spec Status line **unchanged** (`decisions-closed` / ready to schedule) — D18 is not
+complete; session C (`tasks/03`+`04`) remains.
+
+**Test baseline:** `uv sync --extra dev --extra monitoring && uv run pytest` before the first edit —
+**653 passed, 12 skipped** (387 s). Identical to what session A recorded on close (2026-09-10). After
+all edits: **653 passed, 12 skipped** (357 s) — unchanged, no new tests (K7).
+
+### What was built
+
+- **Migration `agent_monitoring/migrations/versions/0050_wiki_pages.py`** (`down_revision =
+  "0049_experience_entries"`) — one `create_table` in the `0044`/`0049` house style. **Exactly the
+  ten columns** the task names: `id` PK · `tenant_id` (the only scope column, `org_id ≡ tenant_id`,
+  VD12) · `scope` (`product` | `agent:<key>`) · `page_key` · `origin` (`authored` | `compiled`) ·
+  `body_md` · `version` · `input_digest` (nullable — the compile's no-op gate, `sessions.input_digest`
+  shape) · `updated_at` · `updated_by` (nullable). Unique index `idx_wiki_pages_key
+  (tenant_id, scope, page_key)`; index `idx_wiki_pages_origin (tenant_id, origin)`. **No `signed_by`
+  / `signed_at` / `signed_against` / `stale` column** (VD10, ADR 0035). `downgrade()` drops both
+  indexes then the table.
+- **`agent_monitoring/wiki.py`** (new) — the non-DB half of the wiki:
+  - `AUTHORED_PAGE_KEYS` — a frozen `frozenset` of the five: `who_signs`, `always_ask_never`,
+    `feature_lifecycle`, `recurring_skills`, `brain_pointer`.
+  - `WikiPageOriginError(ValueError)` and `guard_wiki_write(scope, page_key, origin)` — **the
+    structural VD9 guard** (spec Review Note 2): raises when `origin='compiled'` and
+    `scope='product'` and `page_key in AUTHORED_PAGE_KEYS`. Called by `db.upsert_wiki_page` in **both**
+    backends before any row is written. Not a prompt instruction, not a comment.
+  - `AUTHORED_PAGE_SEEDS` — the five short starter texts (who must sign · Always/Ask/Never that apply
+    everywhere · how a feature opens and closes · recurring skills that apply everywhere · where the
+    brain lives). The fifth (`brain_pointer`) is written as **a pointer — "Do not paste brain
+    sections into this page"** — never a copy (§B2's standing prohibition).
+  - `iter_skill_seed_rows()` — yields `(agent_key, body_md)` for each
+    `claude_plugin/skills/*/SKILL.md`, `body_md` = `Path.read_text()` verbatim.
+  - `ensure_wiki_seeded(conn, org_id)` — first-use seeding: when the tenant has **no** `wiki_pages`
+    rows, upserts the five authored pages + nine `agent:<key>` `page_key='skill'` `origin='authored'`
+    rows. Idempotent (any existing row ⇒ no-op, so a later compiled page-6 or compile-rewritten skill
+    is never clobbered back to the seed). **No `learned:<kind>` page is seeded** (VD9 — a kind never
+    observed has no page).
+  - **Module docstring states, in caps, that the nine skill rows are OVERWRITABLE SEEDS, not a
+    protected floor** (VD10, D-7) — so no later implementer guesses.
+  - Lazy `from agent_monitoring import db` inside `ensure_wiki_seeded` only — so `db_sqlite` /
+    `db_postgres` can `import wiki` at module level with no cycle.
+- **Store functions in both backends** (`db_sqlite.py`, `db_postgres.py`), exported through
+  `agent_monitoring/db.py` (both import blocks): `upsert_wiki_page(conn, org_id, *, scope, page_key,
+  body_md, origin, version=None, input_digest=None, updated_by=None)` → the row dict (calls
+  `wiki.guard_wiki_write` first; bumps `version` on every write, or sets it to an explicit `version`;
+  insert-or-update on `(tenant_id, scope, page_key)`) · `get_wiki_page(conn, org_id, scope,
+  page_key)` → dict | None · `list_wiki_pages(conn, org_id, *, scope=None, origin=None)` · 
+  `delete_wiki_page(conn, org_id, scope, page_key)` → bool. `org_id`-first, mirrored signatures
+  (ADR 0007).
+- **`agent_monitoring/api/_wiki.py`** (new) — the three routes in their own module so the VD10
+  property is checkable at a glance (`grep "create_approval\|approvals"` over it is empty — criterion
+  7). `register_wiki_routes(app)` is called once from `_app.py::create_app` (the only route family
+  not declared inline in the factory). `GET /api/wiki/pages` (optional `scope` / `origin` filters;
+  `wiki.ensure_wiki_seeded` runs here) · `GET /api/wiki/pages/{scope}/{page_key}` (404 if absent) ·
+  `PUT /api/wiki/pages/{scope}/{page_key}` — **admin-gated** (`_require_org_admin`, ADR 0045; product
+  configuration), CSRF, body `{body_md, version?}`. **Only the five authored `product` pages are
+  editable**: a `learned:<kind>` or `agent:<key>` target ⇒ `403` before the admin check even runs;
+  `version` mismatch ⇒ `409` with the current page. Tenant scope is `identity.org_id`
+  (`require_org_identity` / `require_org_csrf_header`). **No `approvals` row, no `notify_*`, ever**
+  (VD10).
+
+### Evaluation Criteria — every one, with its real signal
+
+1. **`alembic upgrade head` → `downgrade -1` → `upgrade head` round-trips on SQLite.** Ran via
+   `alembic.command` against a scratch SQLite DB: `command.upgrade("head")` → `UP1 ok (exit 0)`;
+   `command.downgrade("-1")` → `DOWN ok (exit 0)`; `command.upgrade("head")` → `UP2 ok (exit 0)`. Log
+   shows `0049_experience_entries -> 0050_wiki_pages` up, the reverse down, then up again.
+2. **`.schema wiki_pages`** (read via `sqlite_master` — `sqlite3` CLI absent on this box):
+   ```
+   CREATE TABLE wiki_pages (id TEXT NOT NULL, tenant_id TEXT NOT NULL, scope TEXT NOT NULL,
+     page_key TEXT NOT NULL, origin TEXT NOT NULL, body_md TEXT NOT NULL, version INTEGER NOT NULL,
+     input_digest TEXT, updated_at TEXT NOT NULL, updated_by TEXT, PRIMARY KEY (id))
+   CREATE UNIQUE INDEX idx_wiki_pages_key ON wiki_pages (tenant_id, scope, page_key)
+   CREATE INDEX idx_wiki_pages_origin ON wiki_pages (tenant_id, origin)
+   ```
+   `PRAGMA table_info` → 10 columns. Grep for `signed_by` / `signed_at` / `signed_against` / `stale`
+   in the `CREATE TABLE` SQL → **`forbidden tokens found: []`** (VD10).
+3. **`AUTHORED_PAGE_KEYS` has exactly five members and each raises on `origin='compiled'`.**
+   `sorted(wiki.AUTHORED_PAGE_KEYS)` → `['always_ask_never','brain_pointer','feature_lifecycle',
+   'recurring_skills','who_signs']`, `len` = 5. Direct `db.upsert_wiki_page(conn, "local",
+   scope="product", page_key=k, body_md="x", origin="compiled")` for each of the five → each
+   `raises: <k>`. Full traceback for `brain_pointer`:
+   ```
+   File ".../agent_monitoring/db_sqlite.py", line 3502, in upsert_wiki_page
+       wiki.guard_wiki_write(scope, page_key, origin)
+   File ".../agent_monitoring/wiki.py", line 69, in guard_wiki_write
+       raise WikiPageOriginError(
+   agent_monitoring.wiki.WikiPageOriginError: page_key='brain_pointer' is an authored product page
+   (ADR 0112 §6, VD9) — a compiled pass may not write it; pages 1–5 are never a compile target
+   ```
+   A `learned:feature` compiled write in the same session **succeeds** (the guard is scoped to the
+   five, not to `origin='compiled'` in general).
+4. **Fresh tenant, `GET /api/wiki/pages` → exactly 14 rows.** `C4 total rows = 14 |
+   {('product','authored'): 5, ('agent:*','authored'): 9}`. `learned:` pages → `[]`.
+   `origin='compiled'` rows → **0**.
+5. **The nine agent keys match `ls claude_plugin/skills/` exactly.**
+   wiki agent keys = `['change-impact','code-correction','devops','feature-build','feature-planning',
+   'incident-learning','infrastructure','product-understanding','sre']`; `ls claude_plugin/skills/` =
+   the identical list; `identical = True`.
+6. **Each of the nine seeded `body_md` is byte-identical to its `SKILL.md`.** Method for all nine: in
+   Python, `(SK/key/'SKILL.md').read_text() != row['body_md']` for every `agent:` row →
+   `byte-mismatches across all 9 = []`. Explicit `diff <SKILL.md> <tmpfile-of-body_md>` for `sre`,
+   `feature-build`, `change-impact` → each `(empty)`.
+7. **`grep -rn "create_approval\|approvals" agent_monitoring/api/_wiki.py`** → **exit 1, no output**
+   (VD10). The docstrings say "sign-off row" / "decision queue", never `approval(s)`.
+8. **`PUT` on a compiled page → 4xx.** `PUT /api/wiki/pages/product/learned:feature` → **403**;
+   `PUT /api/wiki/pages/agent:sre/skill` → **403**. `PUT /api/wiki/pages/product/who_signs` as an
+   admin → **200**, `version` 1→2, `origin` stays `authored`. Same PUT as a non-admin member → **403**
+   (`_require_org_admin`). `GET /api/wiki/pages/product/learned:none` → **404**.
+9. **`uv run pytest`** → **653 passed, 12 skipped** — identical to the baseline. No new tests (K7).
+
+### Files touched
+
+- `agent_monitoring/migrations/versions/0050_wiki_pages.py` (new)
+- `agent_monitoring/wiki.py` (new)
+- `agent_monitoring/api/_wiki.py` (new)
+- `agent_monitoring/db_sqlite.py`, `agent_monitoring/db_postgres.py`, `agent_monitoring/db.py`
+- `agent_monitoring/api/_app.py` — one block: `from agent_monitoring.api._wiki import
+  register_wiki_routes` + `register_wiki_routes(app)` inside `create_app`.
+- `docs/constitution/product/map/04-data-contracts.md` — new `**\`wiki_pages\`**` row in §3 after
+  `experience_entries`.
+- `docs/constitution/product/map/05-surface-map.md` — three new rows in the JSON API table
+  (`GET /api/wiki/pages`, `GET /api/wiki/pages/{scope}/{page_key}`,
+  `PUT /api/wiki/pages/{scope}/{page_key}`).
+- `docs/constitution/product/map/02-module-graph.md` — new edge rows for `agent_monitoring/wiki.py`
+  and `agent_monitoring/api/_wiki.py`; the `agent_monitoring/api/` package row now notes the
+  `register_wiki_routes` exception.
+
+### Not verified, named individually
+
+- **Postgres backend** — the 12 skipped tests are the no-live-Postgres set (the pre-existing
+  `alembic_version` wall, noted in every D-series entry). `upsert_wiki_page` / `get_wiki_page` /
+  `list_wiki_pages` / `delete_wiki_page` in `db_postgres.py` are mirrored against the sqlite versions
+  by inspection (ADR 0007), **not exercised live**. `0050`'s Postgres path is a plain additive
+  `create_table` + two `create_index`, no batch ops, no data step — same low risk as `0049`.
+- **Arch slabs `architecture/03`/`05`/`07`** named by the `docs_sync` hook for the `db_*.py` edits
+  describe the storage-backend *seam* at a level that does not enumerate tables; adding a mirrored
+  store-function quartet moves no behaviour they document, so they were **not** edited. The wiring is
+  in `map/` (04/05/02), which was updated.
+- **No SPA surface.** `tasks/02` builds routes only; no `vscode_extension/` or React work. A Settings
+  editor for the five authored pages is not in this spec's task map.
+- **The compile path is untested because it does not exist.** `input_digest` is written `None` by
+  every seed and by the admin PUT; the no-op gate it feeds is `tasks/03`'s to exercise.
+
+### Where session C starts
+
+**Session C = `tasks/03` + `tasks/04` together** (neither carries a migration; `03` alone is inert).
+`tasks/03` writes `agent_core/skill_compiler.py` — the bounded input-gated **class-C pass, not an
+agent** (VD7; `packet_shape_review.py`'s shape: closed input dataclass with a module-level field-set
+guard, no DB handle, no tool loop, one size-capped timed-out `LLMClient` call, never raises —
+Review Notes 4 and 5). It writes **page 6 and only page 6** (`learned:<work_kind>`) plus the
+`agent:<key>` skill views, via `db.upsert_wiki_page(origin='compiled')` — the `AUTHORED_PAGE_KEYS`
+guard built here will reject any attempt on pages 1–5. Enqueued **at terminal close only** (VD8),
+gated on `wiki_pages.input_digest`. `tasks/04` then materializes the compiled skills into the working
+tree via ADR 0096's path (never committed — Review Note 6), makes the nine shipped `SKILL.md` the
+fallback, and decouples `claude_plugin` version from skill content. **`tasks/04` may not start until
+all twelve of `tasks/03`'s Evaluation Criteria are verified with real signals.** Do not re-open
+`tasks/02`'s closed decisions — VD3, VD9, VD10, VD12 stand as verified above; the guard and the
+14-row fresh-tenant seed are the load-bearing pieces `tasks/03` builds on.
+
+Nothing committed (K8); no branch (N18).
+
+## 2026-09-10 — D18 session C: the compile pass + runtime materialization — `agent_core/skill_compiler.py`, `agent-cli compile-skills`, `skill_materializer.py`, the nine `SKILL.md` become a fallback (`tasks/03` + `tasks/04` together) — UNIT D18 COMPLETE
+
+**Spec:** [phase-d/27](../constitution/specs/phase-d/27-skills-compiled-from-completed-work/spec-plan.md) · unit **D18** · stream **`agent-context`** · Mode B, local VS Code extension (Code lane), on `main`. **Session C = `tasks/03` + `tasks/04` as one group** (neither carries a migration; `03` alone is inert). No migration written this session — `alembic_version` stays at `0050` (verified: a fresh `db.get_connection()` reports `0050` at head, `experience_entries` 11 cols, `wiki_pages` 10 cols).
+
+**Test count:** before **653 passed, 12 skipped**; after **653 passed, 12 skipped** (`uv run pytest`, exit 0, 360s). No new tests (K7). `claude plugin validate claude_plugin --strict` — exit 0 before and after (run via the VS Code native-binary `claude`, `claude` is not on `PATH` in this shell).
+
+### `tasks/03` — Steps done: 1–8 (all)
+
+- **Step 1–2 — `agent_core/skill_compiler.py`.** `SkillCompileInput` (frozen dataclass), a **closed 7-field set**: `work_kind`, `experience_entries`, `authored_pages`, `current_learned_page`, `agent_key`, `current_skill_body`, `learned_pages`. A module-level guard (`packet_shape_review.py`'s pattern) compares `dataclass_fields` to `_INPUT_FIELDS` and **raises `RuntimeError` at import** if it drifts. No `conn`/`db`/`repo_root`/`session`/`tenant` handle; the `LLMClient` is **handed in by the caller** (the module never resolves one, never reads config, never touches a `Path`). Two compile functions — `compile_learned_page`, `compile_agent_skill` — each route through the **single** timed `_one_call` chokepoint (`ex.submit(lambda: llm_client.call(...)).result(timeout=…)`), so `grep -c "\.call(" ` is **1** (≤2). Every failure path raises `SkillCompileUnavailable`. Agent key `skill_compile`, workload class `"C"`, model `qwen3p7-plus`, temp 0.2, grammar mode — a new key **in** class C per ADR 0069 §3.3, mirroring `shape_review`'s precedent (no central routing-config file exists; the module's `skill_compile_workload_config()` is the declaration, asserted against ADR 0069's class-C row).
+- **Step 3–4 — `input_digest` no-op gate.** `_digest(doc) = "sha256:" + sha256(canonical_json(doc) + "\n" + prompt_version)` — byte-for-byte `baseline_deriver.compute_input_digest` (imported `canonical_json`). `learned_page_input_digest` covers `{work_kind, experience_entries, authored_pages}`; `agent_skill_input_digest` covers `{agent_key, authored_pages, learned_pages}` (deliberately independent of the seed body, so a re-seed alone doesn't force a recompile). Equal digest ⇒ the CLI writes nothing and makes no call.
+- **Step 5–6 — `agent_core/cli/skills.py::cmd_compile_skills`** (`agent-cli compile-skills --tenant --work-kind`), registered in `_main.py` + `cli/__init__.py`. Owns every DB read/write. Enqueued by `_helpers._record_experience_entry` via `db.create_job(action="compile-skills", args_json={"argv": ["--tenant", org, "--work-kind", kind]})` **only when `event in ("closed","killed")`** — a `recycled` write enqueues nothing (VD6/VD8). Best-effort inside the existing log-and-continue `try` (Review Note 5).
+- **Step 7 — fail open.** No experience entries ⇒ `exit 0` no-op. No creds (`_resolve_skill_compile_client` raises) ⇒ `exit 1`, **nothing written**. A per-skill `SkillCompileUnavailable` ⇒ logged, that row's previous body stands, job exits non-zero.
+- **Step 8 — docs.** `map/02` (new `skill_compiler.py` / `cli/skills.py` rows + the `_helpers` enqueue edge + the `wiki.py` reverse-edge note), `map/03` (new **R20** flow), `map/04` (`experience_entries` + `wiki_pages` contract rows), `map/05` (`compile-skills` CLI row), `architecture/05` whitebox.
+
+**`tasks/03` Evaluation Criteria — all twelve verified with real output** (`scratchpad/verify_t03.py` + targeted greps):
+
+1. ✅ `dataclasses.fields` prints `['work_kind','experience_entries','authored_pages','current_learned_page','agent_key','current_skill_body','learned_pages']` — none of `conn`/`db`/`repo_root`/`session`/`tenant`.
+2. ✅ `grep -nE "sqlite3|psycopg|agent_monitoring|subprocess|requests|httpx|Path\("  agent_core/skill_compiler.py` → **empty**.
+3. ✅ adding a `conn: object = None` field ⇒ `import agent_core._skill_compiler_drift` raises `RuntimeError: SkillCompileInput fields drifted from the closed set: [...'conn'...] != [...]`.
+4. ✅ `grep -c "\.call(" ` → **1** (both functions via the one timed `_one_call`).
+5. ✅ `grep -rn "skill_compile" agent_core/*.py` — appears only in `skill_compiler.py` with `SKILL_COMPILE_WORKLOAD_CLASS = "C"`; no other class.
+6. ✅ no-op gate: 2nd identical run makes **0** model calls, `wiki_pages` rows byte-identical (version + updated_at + body hash), rc 0.
+7. ✅ after a compile the five authored rows are identical to their seed (version/hash/origin); a direct `db.upsert_wiki_page(page_key="who_signs", origin="compiled")` raises `WikiPageOriginError`.
+8. ✅ one `feature`-kind close ⇒ exactly one `learned:` page, key `learned:feature`.
+9. ✅ creds removed ⇒ job `exit 1`, `wiki_pages` byte-identical to before.
+10. ✅ a `recycled` `_record_experience_entry` adds **no** `compile-skills` job; a `closed` one adds exactly one.
+11. ✅ zero `experience_entries` ⇒ `exit 0` no-op, every `agent:<key>` row still its shipped seed text (not blank, not partial).
+12. ✅ `uv run pytest` — **653 passed, 12 skipped**.
+
+### `tasks/04` — Steps done: 1–6 (all)
+
+- **Step 1 — the fetch.** `hosted_client.get_compiled_skills(*, api_url, pat)` → `GET /api/wiki/pages?scope=agent:*&origin=compiled`, returns `{agent_key: body_md}` for `origin='compiled'` rows only, `HostedClientError` on any transport failure. `agent_monitoring/api/_wiki.py` gained a **`scope=<prefix>:*` prefix match** (a plain `scope` stays exact). One fetch per run — `cmd_onboard_repo` resolves `compiled_skills` once (HTTP on the customer runtime, `db.list_wiki_pages(origin="compiled")` on the hosted worker) and passes it to `RepoOnboarder.run`.
+- **Step 2 — materialize, don't commit.** `agent_core/skill_materializer.py::materialize_compiled_skills(tree_root, *, fetched)` writes each agent's `SKILL.md` into `resolve_repo_profile_dir(tree_root)/skills/<agent_key>/SKILL.md` (the same collision-resolved `.sdlc-agent*/` folder, sentinel written), returns `{agent_key: "hosted"|"fallback"}`, logs each. `.gitignore` gained **`.sdlc-agent*/`** (one rule now covering the repo profile and the compiled skills). Called from `RepoOnboarder.run` right after `materialize()` — **not** the sandboxed URL-clone path (that tree is discarded; keeps the `test_onboard_materialize_sandboxed` step-set assertion green).
+- **Step 3 — fall back three ways, per agent.** `fetched` `None` / `{}` / a missing key ⇒ that agent's shipped `claude_plugin/skills/<key>/SKILL.md`, never a blank skill.
+- **Step 4 — packaging.** `docs/status/plugin-packaging.md` — dated 2026-09-10 entry: **a compiled-skill change is not a plugin release**; the nine files are the offline/first-run fallback and will drift from a mature tenant by design; no `plugin.json` bump.
+- **Step 5 — the nine files untouched.** `git diff --stat claude_plugin/skills/` empty.
+- **Step 6 — docs + seam.** `map/02` (`skill_materializer.py` row, the onboarding→materializer lazy edge, `get_compiled_skills` on the `hosted_client` row, the `_wiki.py` prefix note), `map/03` R20 leg 2, `map/04`, `map/05` (route prefix note), `architecture/05`. The hosted↔runtime seam is the one ADR 0112 §Consequences records (K1) — reused ADR 0096's materialization, no different seam needed.
+
+**`tasks/04` Evaluation Criteria — verified** (`scratchpad/verify_t04.py`, `verify_t04_e2e.py`, in-process TestClient for the route):
+
+1. ✅ tenant with nine `origin='compiled'` `agent:<key>` rows ⇒ `materialize_compiled_skills` returns `hosted` for all nine and writes each hosted body; INFO log line per agent (`compiled skill '<key>' materialized from hosted`).
+2. ✅ `git status --porcelain` clean after materializing into the repo root — no `.sdlc-agent/` path appears. `.gitignore` line: `.sdlc-agent*/`.
+3. ✅ `git check-ignore -v .sdlc-agent/skills/devops/SKILL.md` → `.gitignore:54:.sdlc-agent*/ …`, exit 0.
+4. ✅ `fetched=None` (offline / no tenant) ⇒ all nine `fallback`, bodies byte-identical to the shipped files.
+5. ✅ four compiled rows present ⇒ four `hosted` + five `fallback`, zero blank skills.
+6. ✅ zero compiled rows ⇒ all `fallback`, loaded bodies `==` the nine shipped files exactly.
+7. ✅ `claude plugin validate claude_plugin --strict` — exit 0 (before-value also exit 0).
+8. ✅ `git diff --stat claude_plugin/skills/` empty.
+9. ✅ `docs/status/plugin-packaging.md` contains the dated line: *"a compiled-skill change is **not** a plugin release"*.
+10. ✅ `uv run pytest` — **653 passed, 12 skipped**.
+
+### Explicitly NOT verified this session (named individually)
+
+- **The hosted fetch never ran against a live hosted deployment.** `get_compiled_skills`'s URL/parse logic was exercised against the **in-process FastAPI TestClient** route (`scope=agent:*&origin=compiled` → only the compiled `agent:` rows; `scope=agent:*` → all nine; `scope=product` → exact, five) and against a direct `db.list_wiki_pages` read. A real hosted HTTP round trip is unverified.
+- **The compile pass never made a real class-C model call.** `compile_learned_page` / `compile_agent_skill` ran against a **stub `LLMClient`**. Prompt quality of the compiled `learned:<kind>` page and skill views is unverified — only the mechanism (gate, write targets, fail-open, digest skip).
+- **Postgres** — the new `cmd_compile_skills` reads/writes and the `_wiki.py` prefix filter were exercised on **SQLite only**. The store functions are the ones `tasks/01`/`tasks/02` added to both backends; no new store function this session.
+- **The `compile-skills` job running end to end through the orchestrator subprocess** (`JobWorkerPool` → `agent-cli compile-skills`) was not run; the enqueue and the CLI entry point were each verified in isolation.
+
+### Files touched
+
+`agent_core/skill_compiler.py` (new), `agent_core/skill_materializer.py` (new), `agent_core/cli/skills.py` (new), `agent_core/cli/_main.py`, `agent_core/cli/__init__.py`, `agent_core/hosted_client.py`, `agent_core/agents/onboarding.py`, `agent_core/cli/onboard.py`, `agent_monitoring/api/_helpers.py`, `agent_monitoring/api/_wiki.py`, `.gitignore`, `docs/status/plugin-packaging.md`, `docs/constitution/product/map/{02-module-graph,03-runtime-flows,04-data-contracts,05-surface-map}.md`, `docs/architecture/05-building-block-view.md`, `docs/constitution/specs/phase-d/27-skills-compiled-from-completed-work/spec-plan.md` (Status → `built`).
+
+### Decisions made during the session
+
+None — no user decision, no ADR, no *Verified Decisions* change. VD1–VD12 stood as written; the one seam (hosted→runtime compiled-skill fetch) is the one ADR 0112 §Consequences already records, and ADR 0096's materialization was reused rather than a new mechanism.
+
+**Unit D18 is complete.** Spec-plan Status flipped to `built`; the Stop hook regenerates the rollups. Nothing committed (K8); no branch (N18).

@@ -17,6 +17,7 @@ from agent_core.cli.reporting import cmd_report_run, cmd_report_baseline, cmd_re
 from agent_core.cli.docs_ops import cmd_propose_guardrail, cmd_sync_docs, cmd_index_docs, cmd_materialize_session_digests, cmd_write_session_digest
 from agent_core.cli.jobs import cmd_eval, cmd_enqueue, cmd_reindex_push, cmd_jobs, cmd_schedules, cmd_worker, cmd_serve, cmd_doctor
 from agent_core.cli.webhook import cmd_package_webhook
+from agent_core.cli.skills import cmd_compile_skills
 
 
 def main() -> int:
@@ -917,6 +918,17 @@ def main() -> int:
     )
     reindex_push_parser.add_argument("--repo-full-name", required=True, help="owner/repo of the pushed repository")
     reindex_push_parser.set_defaults(func=cmd_reindex_push)
+
+    compile_skills_parser = subparsers.add_parser(
+        "compile-skills",
+        help="Job entry point: distil a terminal close into wiki page 6 + the per-agent skills (unit D18 / ADR 0112 §4)",
+    )
+    compile_skills_parser.add_argument("--tenant", required=True, help="org_id ≡ tenant_id whose wiki to compile")
+    compile_skills_parser.add_argument("--work-kind", required=True, help="the ADR 0104 work kind whose learned page to refresh")
+    compile_skills_parser.add_argument(
+        "--initiated-by", help="Actor who started this run (set by the job orchestrator)"
+    )
+    compile_skills_parser.set_defaults(func=cmd_compile_skills)
 
     jobs_parser = subparsers.add_parser("jobs", help="List/inspect/pause/resume/cancel jobs in the Orchestrator v1 queue")
     jobs_subparsers = jobs_parser.add_subparsers(dest="jobs_action", required=True)

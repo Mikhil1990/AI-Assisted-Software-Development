@@ -377,6 +377,34 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
         def check_repo_profile(clone_dir: Path, codebase_map: dict, notify) -> None:
             _check_repo_profile_quality(clone_dir, org_id, connection_id, prior_onboarding_state, notify)
 
+    # unit D18 (ADR 0112 §8, spec phase-d/27 `tasks/04`): resolve this tenant's compiled
+    # agent skills so `materialize` can write them into the tree. **One fetch per run.**
+    # Three fallback paths, all handled by passing `None` / an empty dict: no tenant, no
+    # network, or an empty/partial result — `materialize_compiled_skills` then uses the
+    # nine shipped files per agent (Review Note 7). Best-effort; never fails an onboard.
+    compiled_skills = None
+    if org_id:
+        try:
+            if report_over_http:
+                from agent_core.hosted_client import HostedClientError, get_compiled_skills
+
+                try:
+                    compiled_skills = get_compiled_skills(api_url=api_url, pat=pat)
+                except HostedClientError as exc:
+                    logger.warning("compiled-skill fetch failed (%s); using shipped fallback", exc)
+            else:
+                conn = monitoring_db.get_connection()
+                try:
+                    compiled_skills = {
+                        str(p["scope"]).split("agent:", 1)[1]: p["body_md"]
+                        for p in monitoring_db.list_wiki_pages(conn, org_id, origin="compiled")
+                        if str(p["scope"]).startswith("agent:")
+                    }
+                finally:
+                    conn.close()
+        except Exception as exc:  # noqa: BLE001 - never blocks an onboard
+            logger.warning("compiled-skill resolution skipped: %s", exc)
+
     work_dir = None
     try:
         if use_sandbox:
@@ -406,6 +434,7 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
                 draft_repo_profile=draft_repo_profile,
                 check_repo_profile=check_repo_profile,
                 credential=credential,
+                compiled_skills=compiled_skills,
             )
     except Exception as exc:
         secrets = [credential[1]] if credential else ()

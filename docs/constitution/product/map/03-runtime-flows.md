@@ -1170,3 +1170,69 @@ leave the packet row unchanged, and leave the approval `pending`.
 subprocess `agent-cli <action> <argv>` itself — LLM calls, sandbox tests, live cloud reads);
 Postgres; the SPA's recycle confirmation UI (Step 8 — a distinct, deliberate action naming the
 agent that will re-run, never auto-retried) is not built this session.
+
+## R20 — WikiSkill: a terminal close compiles page 6 + the per-agent skills ✅ — [ADR 0112](../../../decisions/0112-skills-are-compiled-from-completed-work-one-product-digest-one-product-wiki-per-agent-unsigned-skills.md) §4/§5/§6/§8
+
+Unit D18, spec phase-d/27 `tasks/03` + `tasks/04`. Two legs: the **compile** (a terminal
+close ⇒ a bounded class-C pass rewrites the wiki) and the **materialization** (a run ⇒ the
+compiled skills land in the working tree, never committed).
+
+```
+LEG 1 — compile (at terminal close ONLY; a recycle enqueues NOTHING — VD6/VD8)
+  closing-gate approve  -> _approve_dossier_gate -> _record_experience_entry(event="closed")
+  kill (dossier subject)-> resolve_approval_decision -> _record_experience_entry(event="killed")
+    _record_experience_entry:
+      db.write_experience_entry(...)                    [outcome half, ADR 0112 §2]
+      if event in {closed, killed}:                     [NOT recycled]
+        db.create_job(action="compile-skills",
+                      args_json={argv:["--tenant", org, "--work-kind", kind]})   best-effort
+  orchestrator (JobWorkerPool) -> subprocess: agent-cli compile-skills --tenant .. --work-kind ..
+    agent_core.cli.skills.cmd_compile_skills:
+      entries = db.list_experience_entries(org, work_kind)
+      if not entries: exit 0  (NO-OP — fresh tenant loads the shipped SKILL.md, Review Note 7)
+      wiki.ensure_wiki_seeded(org)
+      authored = pages 1-5 (READ context)   learned = every learned:<kind>   skill_rows = agent:*
+      client = load_config(agent="skill_compile") -> class-C model/temp pinned (ADR 0069)
+               (no creds -> exit 1, NOTHING written — Review Note 5)
+      learned:<kind>:  digest == stored input_digest ? SKIP (zero calls, zero version bump)
+                       else compile_learned_page(SkillCompileInput, llm_client) -> one call
+                            db.upsert_wiki_page(origin="compiled", input_digest=..)
+      each agent:<key>: digest == row.input_digest ? SKIP
+                        else compile_agent_skill(..) -> one call ; upsert origin="compiled"
+      any SkillCompileUnavailable -> logged, previous row stands, job exits non-zero
+
+  skill_compiler.py is HANDLE-FREE (VD7): SkillCompileInput is a closed 7-field set (import-time
+  guard); grep for sqlite3|psycopg|agent_monitoring|subprocess|requests|httpx|Path( is empty;
+  exactly one LLMClient.call site; the AUTHORED_PAGE_KEYS guard (not the prompt) keeps pages 1-5
+  un-writable (VD9). Nothing it writes is signed / stale / a gate (VD10).
+
+LEG 2 — materialize (one hosted read per run; ADR 0096 §6 shape reused)
+  agent-cli onboard-repo (--repo-path / reindex), org-scoped:
+    cmd_onboard_repo resolves compiled_skills:
+      customer runtime (AGENT_PLATFORM_API_URL/_PAT) -> hosted_client.get_compiled_skills
+                                                        GET /api/wiki/pages?scope=agent:*&origin=compiled
+      hosted worker (DB) -> db.list_wiki_pages(origin="compiled") filtered scope=agent:*
+      any failure / no tenant / empty -> None  (fall back)
+    RepoOnboarder.run -> after materialize(): skill_materializer.materialize_compiled_skills(
+        clone_dir, fetched=compiled_skills)
+      for each of the nine shipped agent keys:
+        fetched has a compiled body ? write it, source="hosted"
+        else                         write claude_plugin/skills/<key>/SKILL.md, source="fallback"
+      -> <repo-profile-dir>/skills/<key>/SKILL.md   (.sdlc-agent*/ — git-ignored, NEVER committed)
+    best-effort: a materialization failure never fails an onboard (VD11)
+```
+
+**Verified** (ad hoc, K7): `scratchpad/verify_t03.py` — the no-op gate (2nd identical run =
+0 calls, no version/updated_at change), pages 1-5 byte-identical + the compiled-write guard
+raises, exactly one `learned:feature` page, creds-removed ⇒ exit 1 + `wiki_pages`
+byte-identical, empty tenant ⇒ 0 calls + skills == shipped seed, field-set drift ⇒ import
+`RuntimeError`; a `recycled` write adds no `compile-skills` job while a `closed` write adds
+exactly one. `scratchpad/verify_t04*.py` — nine-agent materialization (all-hosted /
+all-fallback / 4-hosted+5-fallback partial, zero blank), `git status` clean + `git
+check-ignore` names `.sdlc-agent*/`, fresh-tenant bodies byte-identical to the shipped files,
+`git diff --stat claude_plugin/skills/` empty. The `scope=agent:*` prefix route verified via
+the in-process TestClient.
+
+**Not verified this session:** a live hosted deployment answering `get_compiled_skills` (the
+fetch was exercised against the in-process route, not a live hosted app); a real class-C model
+call producing a compiled body (the pass ran against a stub `LLMClient`); Postgres.

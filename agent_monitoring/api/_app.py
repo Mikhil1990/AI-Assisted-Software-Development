@@ -3098,6 +3098,13 @@ def create_app(
         finally:
             conn.close()
 
+    # --- The product wiki (unit D18, ADR 0112 §6/§7/§8, spec phase-d/27 tasks/02) --
+    # Routes live in their own module so the VD10 property is checkable at a glance:
+    # nothing there creates an approval or is reachable from an approvals queue.
+    from agent_monitoring.api._wiki import register_wiki_routes
+
+    register_wiki_routes(app)
+
     # --- Sessions & digests (Phase D spec 09, task 02) --------------------
 
     class SessionDigestUpdateRequest(BaseModel):

@@ -433,6 +433,48 @@ def get_profile(
     return parsed
 
 
+def get_compiled_skills(
+    *, api_url: str, pat: str, timeout: float = 10.0
+) -> dict:
+    """GET `{api_url}/api/wiki/pages?scope=agent:*&origin=compiled` — the runtime's
+    compiled-skill fetch (unit D18, ADR 0112 §8, spec phase-d/27 `tasks/04`).
+
+    Returns `{agent_key: body_md}` for every agent the hosted app has a **compiled**
+    skill row for — empty dict when the tenant has none. Raises `HostedClientError` on
+    any transport failure; the caller then materializes all nine shipped files
+    (fallback path 1, spec Review Note 7)."""
+    query = urllib.parse.urlencode({"scope": "agent:*", "origin": "compiled"})
+    url = api_url.rstrip("/") + "/api/wiki/pages?" + query
+    request = urllib.request.Request(
+        url, method="GET", headers={"Authorization": f"Bearer {pat}"}
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            payload = response.read().decode("utf-8")
+    except urllib.error.HTTPError as exc:
+        detail = _detail_from(exc.read())
+        raise HostedClientError(
+            f"{exc.code} {exc.reason}" + (f": {detail}" if detail else "")
+        ) from exc
+    except urllib.error.URLError as exc:
+        raise HostedClientError(f"could not reach {url}: {exc.reason}") from exc
+    except TimeoutError as exc:
+        raise HostedClientError(f"timed out getting {url}") from exc
+
+    try:
+        parsed = json.loads(payload)
+    except ValueError as exc:
+        raise HostedClientError(f"wiki response was not JSON: {payload[:200]!r}") from exc
+    if not isinstance(parsed, list):
+        raise HostedClientError(f"wiki response was not a JSON array: {payload[:200]!r}")
+    out: dict = {}
+    for row in parsed:
+        scope = (row or {}).get("scope") or ""
+        if scope.startswith("agent:") and row.get("origin") == "compiled" and row.get("body_md"):
+            out[scope.split("agent:", 1)[1]] = row["body_md"]
+    return out
+
+
 def get_baseline_section_digest(
     *,
     api_url: str,

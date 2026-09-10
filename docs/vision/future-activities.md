@@ -86,6 +86,16 @@ Repo constitution = this tree only — **hosted per repo connection and material
 tree per run, not committed to their git** (placement decided 2026-09-05; the original wording said
 "in their git"). Do not merge N repo rules files to invent a product constitution.
 
+**Scheduled as a build, 2026-09-10 — unit D18**
+([ADR 0112](../decisions/0112-skills-are-compiled-from-completed-work-one-product-digest-one-product-wiki-per-agent-unsigned-skills.md),
+spec [phase-d/27](../constitution/specs/phase-d/27-skills-compiled-from-completed-work/spec-plan.md)):
+**one digest and one wiki per product, one compiled skill per agent** — the agent is the gate, because
+the skill layer is the only one of the three that enters a context window. The digest is ADR 0049's
+existing session digest *promoted*, not a second record; the compile fires **only** when a work
+execution reaches a terminal state (`dossiers.work_kind` is the type; approve and `kill` qualify,
+`hold` does not); and a compiled skill is an unsigned `observed` object that no approval ever blocks
+on. Still vision until the spec's four task files are built.
+
 ---
 
 ## C. Agents
@@ -469,8 +479,13 @@ growth check is **>150 lines or an off-template heading → a note on the run**,
 **no `CLAUDE.md` is rendered** (0096 §6); and `agents` — plus `claude` — join
 `DOC_MIRROR_TOPLEVEL_PREFIXES` (0096 §3).
 
-**Still open for a later unit:** the **WikiSkill page list for artifact 2**, the hosted product how-to.
-Nothing in D9 covers it.
+**No longer open — closed 2026-09-10 by unit D18.** The **WikiSkill page list for artifact 2**, the
+hosted product how-to, is fixed by
+[ADR 0112](../decisions/0112-skills-are-compiled-from-completed-work-one-product-digest-one-product-wiki-per-agent-unsigned-skills.md)
+§6 at **six page kinds** — the five authored ones drafted at §B2 above, plus one **compiled** *"what
+executing `<kind>` work has taught us"* page per work kind observed. Nothing in D9 covered it; spec
+[phase-d/27](../constitution/specs/phase-d/27-skills-compiled-from-completed-work/spec-plan.md) builds
+it (not yet built).
 
 **The gap the brain session did not name is also closed** — by D8, not here: the onboarding interview is
 product-scoped ([ADR 0077](../decisions/0077-one-product-profile-per-org-auto-provisioned-org-is-the-product-boundary.md),

@@ -753,6 +753,57 @@ the unique key — inserts only, never updates across `kind`) / `db.list_dossier
 kind=None)` (both backends). Writers land in `tasks/07` (`predicted`, at level 1) and `tasks/09`
 (`actual`, at close); `GET /api/dossiers/{id}/touches` reads.
 
+**`experience_entries`** (added by revision `0049`, unit D18 / [ADR 0112](../../../decisions/0112-skills-are-compiled-from-completed-work-one-product-digest-one-product-wiki-per-agent-unsigned-skills.md) §2/§3,
+spec [phase-d/27](../../specs/phase-d/27-skills-compiled-from-completed-work/spec-plan.md) `tasks/01`)
+— the **outcome half** of a completed work execution (VD2: not a second digest, not a seventh
+packet type — the narrative half stays in `sessions`). One row per terminal dossier close, per
+`kill` whose subject is a dossier, and per `recycle` *at the moment it fires* (before
+`_regenerate_recycled_packet` destroys the refused packet — spec Review Note 1). `id` PK ·
+`tenant_id` (**the only scope column** — `org_id ≡ tenant_id`, VD1/VD12; no agent partition, VD10 no
+signature) · `dossier_id` · `work_kind` (copied from `dossiers.work_kind` at write time, the ADR 0104
+vocabulary, not a new one — VD4) · `event` (`closed`｜`killed`｜`recycled`) · `decision` (nullable —
+the `approvals.decision` verb) · `reason` (nullable — the mandatory reason for `killed`/`recycled`) ·
+`conditions_json` (nullable JSON array, from `approvals.conditions`) · `payload_json` (the derived
+deterministic snapshot — work kind, request text, ratified sections, resolved gates + verbs, runs,
+D8 drift classifications; and for `recycled` a `recycled_packet` digest) · `sequence` (monotonic per
+`(tenant_id, dossier_id)` so recycles keep order) · `occurred_at`. Indexes
+`(tenant_id, work_kind, occurred_at)` and `(tenant_id, dossier_id, sequence)`. `db.write_experience_entry`
+/ `db.list_experience_entries(work_kind=, since_sequence=, limit=)` / `db.next_experience_sequence`
+(both backends). **Every write is best-effort** — `_record_experience_entry` in
+`agent_monitoring/api/_helpers.py` wraps the write in a log-and-continue `try`/`except`; a recording
+failure never fails a close, a kill, or a recycle (spec Review Note 5). **`tasks/03` wired:**
+`_record_experience_entry` also `db.create_job(action="compile-skills", argv=["--tenant", org,
+"--work-kind", kind])` on `event='closed'`/`'killed'` (never `'recycled'` — VD6/VD8), best-effort.
+`agent_core/cli/skills.py::cmd_compile_skills` (the `compile-skills` job) is the first reader —
+`db.list_experience_entries(work_kind=)`; an empty result is a no-op (Review Note 7).
+
+**`wiki_pages`** (added by revision `0050`, unit D18 / [ADR 0112](../../../decisions/0112-skills-are-compiled-from-completed-work-one-product-digest-one-product-wiki-per-agent-unsigned-skills.md) §6/§7/§8,
+spec [phase-d/27](../../specs/phase-d/27-skills-compiled-from-completed-work/spec-plan.md) `tasks/02`)
+— **one product how-to wiki per tenant** (VD3 — no agent-partitioned wiki). `id` PK · `tenant_id`
+(**the only scope column**, `org_id ≡ tenant_id`, VD12) · `scope` (`product` for the six page kinds;
+`agent:<agent_key>` for a compiled skill *view*) · `page_key`
+(`who_signs｜always_ask_never｜feature_lifecycle｜recurring_skills｜brain_pointer` for the five authored
+pages · `learned:<work_kind>` for the compiled page 6 · `skill` when `scope` is `agent:<key>`) ·
+`origin` (`authored｜compiled`) · `body_md` · `version` (bumped every write) · `input_digest`
+(nullable — the compile's no-op gate, `sessions.input_digest` shape) · `updated_at` · `updated_by`.
+Unique index `(tenant_id, scope, page_key)`; index `(tenant_id, origin)`. **No `signed_by` /
+`signed_at` / `signed_against` / `stale` column** — a compiled skill is `observed` and unsignable
+(VD10, ADR 0035). **Pages 1–5 are always `authored`**: `agent_monitoring/wiki.py::AUTHORED_PAGE_KEYS`
++ `guard_wiki_write` (called by `db.upsert_wiki_page` in both backends) **raise `WikiPageOriginError`**
+if `origin='compiled'` targets one of the five — a structural guard, not a prompt instruction (spec
+Review Note 2). `db.upsert_wiki_page` / `db.get_wiki_page` /
+`db.list_wiki_pages(scope=, origin=)` / `db.delete_wiki_page` (both backends).
+`wiki.ensure_wiki_seeded(conn, org_id)` first-use-seeds the five authored pages (short starter text)
++ nine `agent:<key>` skill rows (`body_md` byte-identical to `claude_plugin/skills/*/SKILL.md`) — the
+**nine skill rows are overwritable seeds, not a protected floor** (VD10/D-7); **no `learned:` page is
+seeded** (a kind never observed has no page, VD9). **`tasks/03` wired:** `cmd_compile_skills` writes
+`learned:<kind>` (page 6) and each `agent:<key>` view with `origin='compiled'` + `input_digest`
+(equal digest on the next run ⇒ skipped, no `version` bump). **`tasks/04` — runtime:** the compiled
+`agent:<key>` bodies are fetched (`GET /api/wiki/pages?scope=agent:*&origin=compiled` /
+`hosted_client.get_compiled_skills`) and materialized to `<repo-profile-dir>/skills/<key>/SKILL.md`
+(git-ignored, never committed — `agent_core/skill_materializer.py`); per-agent fallback to the nine
+shipped files.
+
 **`packets`** (added by revision `0044`, unit D10 / [ADR 0099](../../../decisions/0099-the-typed-packet-is-the-unit-of-agent-to-agent-exchange-provenance-is-first-class.md) §1/§2/§3,
 spec [phase-d/19](../../specs/phase-d/19-typed-handoff-packets/spec-plan.md)) — **one table with a
 `type` discriminator is the unit of every agent-to-agent hand-off**, replacing the single-purpose

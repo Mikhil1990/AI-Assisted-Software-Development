@@ -73,7 +73,9 @@ agent_core/
 ├── git_context.py    ← diff resolution: branch, fork parent, PR ref
 ├── eval_harness.py   ← fixture-replay drift detection
 ├── cli_config.py     ← config resolution + build_llm_client
-├── hosted_client.py  ← post_run() → hosted POST /api/runs (stdlib urllib, no dep; phase-b/13)
+├── hosted_client.py  ← post_run() → hosted POST /api/runs (stdlib urllib, no dep; phase-b/13); get_compiled_skills() (unit D18)
+├── skill_compiler.py    ← WikiSkill compile pass: bounded input-gated class-C, handle-free, fail-open (unit D18, ADR 0112)
+├── skill_materializer.py ← compiled skills → .sdlc-agent*/skills/ per run, per-agent fallback to the nine shipped SKILL.md (unit D18)
 └── cli.py            ← agent-cli entry point
 ```
 

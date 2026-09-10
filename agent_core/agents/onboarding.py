@@ -184,6 +184,7 @@ class RepoOnboarder:
         check_repo_profile: Optional[Callable[[Path, Dict[str, Any], ProgressCallback], None]] = None,
         credential: Optional[Tuple[str, str]] = None,
         repo_path: Optional[str] = None,
+        compiled_skills: Optional[Dict[str, str]] = None,
     ) -> Dict[str, Any]:
         """Runs the checklist steps in order, calling `on_progress(step, status, detail)`
         after each one (spec-plan.md Implementation Plan step 2 — per-step progress).
@@ -230,6 +231,26 @@ class RepoOnboarder:
                 on_progress=on_progress,
                 credential=credential,
             )
+            # Compiled agent skills (unit D18, ADR 0112 §8, spec phase-d/27 `tasks/04`):
+            # materialized into the same `.sdlc-agent*/` folder the repo profile uses, with
+            # a per-agent fallback to the nine shipped `SKILL.md` (Review Note 7). Never
+            # committed — the `.sdlc-agent*/` gitignore rule. Best-effort: a materialization
+            # failure never fails an onboard (VD11). Not run on the sandboxed URL-clone path
+            # (`cli/onboard.py` calls `materialize`/`_finish` directly and the tree is
+            # discarded there); the local-checkout run is where a materialized skill lives.
+            try:
+                from agent_core.skill_materializer import materialize_compiled_skills
+
+                skill_sources = materialize_compiled_skills(clone_dir, fetched=compiled_skills)
+                if on_progress:
+                    on_progress(
+                        "compiled_skills",
+                        "done",
+                        {"materialized": len(skill_sources), "sources": skill_sources},
+                    )
+            except Exception as exc:  # noqa: BLE001 - never fails an onboard (VD11)
+                if on_progress:
+                    on_progress("compiled_skills", "error", {"error": str(exc)})
             return self._finish(
                 materialized,
                 on_progress=on_progress,

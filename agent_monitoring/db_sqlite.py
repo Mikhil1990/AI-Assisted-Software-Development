@@ -3403,6 +3403,177 @@ def list_dossier_touches(
     return [dict(r) for r in conn.execute(sql, params).fetchall()]
 
 
+# --- experience_entries (unit D18, ADR 0112 §2/§3) ------------------------
+# The outcome half of a completed work execution. VD1: scoped by tenant_id only, no
+# agent partition column. VD2: not a second digest, not a seventh packet type. VD10:
+# no signature column. Nothing reads these rows yet — `tasks/03` is the first reader.
+
+def next_experience_sequence(conn: sqlite3.Connection, org_id: str, dossier_id: str) -> int:
+    """The next monotonic `sequence` for `(tenant_id, dossier_id)`, so a run of recycles
+    keeps the order they fired in. Starts at 0."""
+    row = conn.execute(
+        "SELECT MAX(sequence) FROM experience_entries WHERE tenant_id = ? AND dossier_id = ?",
+        (org_id, dossier_id),
+    ).fetchone()
+    return 0 if row is None or row[0] is None else int(row[0]) + 1
+
+
+def write_experience_entry(
+    conn: sqlite3.Connection,
+    org_id: str,
+    *,
+    dossier_id: str,
+    work_kind: str,
+    event: str,
+    payload: dict,
+    sequence: int,
+    decision: Optional[str] = None,
+    reason: Optional[str] = None,
+    conditions_json: Optional[str] = None,
+    occurred_at: Optional[str] = None,
+) -> str:
+    """Insert one `experience_entries` row. `work_kind` is copied from `dossiers.work_kind`
+    by the caller — no vocabulary is re-declared here (VD4). Returns the row id."""
+    entry_id = str(uuid.uuid4())
+    conn.execute(
+        """
+        INSERT INTO experience_entries
+            (id, tenant_id, dossier_id, work_kind, event, decision, reason,
+             conditions_json, payload_json, sequence, occurred_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            entry_id, org_id, dossier_id, work_kind, event, decision, reason,
+            conditions_json, json.dumps(payload), sequence, occurred_at or _now(),
+        ),
+    )
+    conn.commit()
+    return entry_id
+
+
+def list_experience_entries(
+    conn: sqlite3.Connection,
+    org_id: str,
+    *,
+    work_kind: Optional[str] = None,
+    since_sequence: Optional[int] = None,
+    limit: Optional[int] = None,
+) -> List[dict]:
+    sql = "SELECT * FROM experience_entries WHERE tenant_id = ?"
+    params: list = [org_id]
+    if work_kind is not None:
+        sql += " AND work_kind = ?"
+        params.append(work_kind)
+    if since_sequence is not None:
+        sql += " AND sequence >= ?"
+        params.append(since_sequence)
+    sql += " ORDER BY occurred_at, sequence"
+    if limit is not None:
+        sql += " LIMIT ?"
+        params.append(limit)
+    return [dict(r) for r in conn.execute(sql, params).fetchall()]
+
+
+# --- wiki_pages (unit D18, ADR 0112 §6/§7/§8) -----------------------------
+# The product how-to wiki, one per tenant (VD3). VD9: pages 1–5 are authored and a
+# compiled pass may never write them — enforced by `wiki.guard_wiki_write`, called
+# below on every write, not by a prompt. VD10: no signature column, nothing is stale,
+# no route here creates an approval. Seeding (five authored pages + nine skill rows)
+# lives in `agent_monitoring/wiki.ensure_wiki_seeded`; the nine skill rows are
+# OVERWRITABLE SEEDS, not a protected floor.
+
+def upsert_wiki_page(
+    conn: sqlite3.Connection,
+    org_id: str,
+    *,
+    scope: str,
+    page_key: str,
+    body_md: str,
+    origin: str,
+    version: Optional[int] = None,
+    input_digest: Optional[str] = None,
+    updated_by: Optional[str] = None,
+) -> dict:
+    """Insert or replace the `(tenant_id, scope, page_key)` row, bumping `version` on
+    every write (or setting it to `version` when the caller passes an explicit one).
+    Raises `wiki.WikiPageOriginError` if `origin='compiled'` targets an authored page."""
+    from agent_monitoring import wiki
+
+    wiki.guard_wiki_write(scope, page_key, origin)
+    now = _now()
+    existing = conn.execute(
+        "SELECT id, version FROM wiki_pages WHERE tenant_id = ? AND scope = ? AND page_key = ?",
+        (org_id, scope, page_key),
+    ).fetchone()
+    if existing is None:
+        new_version = 1 if version is None else version
+        conn.execute(
+            """
+            INSERT INTO wiki_pages
+                (id, tenant_id, scope, page_key, origin, body_md, version,
+                 input_digest, updated_at, updated_by)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                wiki.new_wiki_page_id(), org_id, scope, page_key, origin, body_md,
+                new_version, input_digest, now, updated_by,
+            ),
+        )
+    else:
+        new_version = (int(existing["version"]) + 1) if version is None else version
+        conn.execute(
+            """
+            UPDATE wiki_pages
+               SET origin = ?, body_md = ?, version = ?, input_digest = ?,
+                   updated_at = ?, updated_by = ?
+             WHERE id = ?
+            """,
+            (origin, body_md, new_version, input_digest, now, updated_by, existing["id"]),
+        )
+    conn.commit()
+    return get_wiki_page(conn, org_id, scope, page_key)
+
+
+def get_wiki_page(
+    conn: sqlite3.Connection, org_id: str, scope: str, page_key: str
+) -> Optional[dict]:
+    row = conn.execute(
+        "SELECT * FROM wiki_pages WHERE tenant_id = ? AND scope = ? AND page_key = ?",
+        (org_id, scope, page_key),
+    ).fetchone()
+    return dict(row) if row else None
+
+
+def list_wiki_pages(
+    conn: sqlite3.Connection,
+    org_id: str,
+    *,
+    scope: Optional[str] = None,
+    origin: Optional[str] = None,
+) -> List[dict]:
+    sql = "SELECT * FROM wiki_pages WHERE tenant_id = ?"
+    params: list = [org_id]
+    if scope is not None:
+        sql += " AND scope = ?"
+        params.append(scope)
+    if origin is not None:
+        sql += " AND origin = ?"
+        params.append(origin)
+    sql += " ORDER BY scope, page_key"
+    return [dict(r) for r in conn.execute(sql, params).fetchall()]
+
+
+def delete_wiki_page(
+    conn: sqlite3.Connection, org_id: str, scope: str, page_key: str
+) -> bool:
+    cur = conn.execute(
+        "DELETE FROM wiki_pages WHERE tenant_id = ? AND scope = ? AND page_key = ?",
+        (org_id, scope, page_key),
+    )
+    conn.commit()
+    return cur.rowcount > 0
+
+
 # --- packets (unit D10, ADR 0099 §1/§2/§3) ---------------------------------
 
 # The provenance triple (ADR 0099 §4, spec phase-d/19 `tasks/03` Step 1). `absent` is a
