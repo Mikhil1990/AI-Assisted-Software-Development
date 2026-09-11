@@ -156,6 +156,14 @@ reaches none of them — a recorded deferral, not an omission.
    design is probably wrong — see [../architecture/08-crosscutting-concepts.md](../architecture/08-crosscutting-concepts.md).
 5. **Define the reject path too.** Scenario G in [../architecture/06-runtime-view.md](../architecture/06-runtime-view.md)
    exists because this was skipped for the first two gates.
+6. **The card shows what is signed.** A new gate type ships with its card, and the card renders the
+   artifact its decision ratifies or causes, from data already stored — never a bare title, never a
+   Sign button beside a badge. Rendering is presentation only: the stored artifact is what is signed
+   ([ADR 0113](../decisions/0113-every-approval-card-shows-the-artifact-it-asks-a-person-to-sign-rendering-never-changes-what-is-signed.md)
+   §1/§2; decided 2026-09-11, unit S7, spec
+   [phase-b/37](../constitution/specs/phase-b/37-the-signer-sees-what-they-sign/spec-plan.md) —
+   **not built**: today `cloud_change`, the packet Sign control, a first `section_ratification` and the
+   dossier `feature_spec` gate all still show less than they ask a person to sign).
 
 ## Open questions
 

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { fetchFileContext } from "../api";
+import Markdown from "./Markdown";
 import type { FileContextResponse } from "../types";
 
 // Backs scope item 6 (spec-plan.md, task 02 Step 6): "a human can read the session
@@ -53,7 +54,7 @@ export default function FileSessionHistory({ files }: { files: string[] }) {
               {d.reviewed ? "reviewed" : "unreviewed"}
             </span>
           </summary>
-          <pre className="report">{d.digest_markdown}</pre>
+          <Markdown>{d.digest_markdown}</Markdown>
         </details>
       ))}
     </div>

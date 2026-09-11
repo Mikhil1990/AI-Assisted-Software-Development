@@ -30,6 +30,7 @@ import type {
   OrgMember,
   Packet,
   RequiredPacketsResponse,
+  Recommendation,
   RepoConnection,
   RepoProfile,
   Run,
@@ -820,6 +821,13 @@ export function clearAutoDelegation(
   persona: string
 ): Promise<{ dossier_id: string; persona: string; disabled: true }> {
   return request(`/dossiers/${dossierId}/auto-delegations/${persona}`, { method: "DELETE" });
+}
+
+// unit S4 (ADR 0037 / ADR 0062), unit S7 tasks/02: read wrapper for the existing GET
+// route — the Inbox has no dossier-detail map to draw recommendations from, so each
+// card fetches its own.
+export function fetchRecommendations(approvalId: string): Promise<Recommendation[]> {
+  return request(`/approvals/${approvalId}/recommendations`);
 }
 
 // unit S4 (ADR 0037 / ADR 0062): any org member attaches advice to a pending decision.

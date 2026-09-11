@@ -74,6 +74,7 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **S4** | [phase-b/26](../constitution/specs/phase-b/26-recommendations-as-record-type/spec-plan.md) | ✅ Built |
 | **S5** | [phase-b/27](../constitution/specs/phase-b/27-queue-aging-and-urgency/spec-plan.md) | ✅ Built |
 | **S6** | [phase-b/17](../constitution/specs/phase-b/17-persona-coverage-fallback/spec-plan.md) | ✅ Built |
+| **S7** | [phase-b/37](../constitution/specs/phase-b/37-the-signer-sees-what-they-sign/spec-plan.md) | 🟡 Decisions closed |
 | **X3** | [phase-b/29](../constitution/specs/phase-b/29-provider-agnostic-repo-access/spec-plan.md) | ✅ Built |
 
 <!-- END GENERATED: spec-status -->
@@ -93,10 +94,14 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **A3** (`phase-3/04`) | **On hold** — prod UX error digest; needs real production traffic. Reopening restarts Mode A at Decision 2 (Decision 1 closed 2026-08-24). Its A6 observability connector is built; its scheduled pass aggregates signals already pushed in and must not become a poller (ADR 0068). | — | — |
 | **A5** | Triage agent — watches the approval queue, proposes, never acts ([ADR 0039](../decisions/0039-blocking-edges-have-no-budget-staleness-is-surfaced-not-enforced.md)). Named so it is not rediscovered as a surprise; **not queued.** | — | — |
 | **R5** | Composite-Action CI-workflow provisioning — a correct, pinned `change-impact.yml` into a customer repo. **Start when the composite Action is actually offered to an org.** | — | `deployment` |
+| **S7** (`phase-b/37`) | Every approval card shows what it asks a person to sign — markdown and diff rendering, a real `cloud_change` card, packet contents beside Sign, section text at a first ratification, the spec on the dossier `feature_spec` gate, S4's recommendations on every Inbox card. **SPA only** — no migration, route or backend change. Decisions closed 2026-09-11 ([ADR 0113](../decisions/0113-every-approval-card-shows-the-artifact-it-asks-a-person-to-sign-rendering-never-changes-what-is-signed.md)); three task files, one session each. | Mode B | `frontend-ux` |
+| **R18** | A per-resource `cloud_change` plan view — add / change / destroy, before → after. An agent + inventory + contract change, not rendering. **Start only once S7's `cloud_change` card is in real use** and an SRE / Ops approver finds the stored proposal insufficient to sanction a change. | Mode A | `deployment` |
+| **A7** | A plain-language layer and agent-proposed options on persona-facing artifacts — an agent-output shape change. Two constraints are already fixed by [ADR 0113](../decisions/0113-every-approval-card-shows-the-artifact-it-asks-a-person-to-sign-rendering-never-changes-what-is-signed.md) §4/§7; the rest is open. **Not queued.** | Mode A | `agent-context` |
 
 **In flight (🟡 Partial):** **R1** — `tasks/01`–`02` done; `tasks/03` (live cloud deploy) is the
-last step. Everything else above is either a milestone (X1, X2), a Mode-A-then-B unit (A4), or
-customer-gated (A1, A2, A3, A5, R5).
+last step. Everything else above is either a milestone (X1, X2), a Mode-A-then-B unit (A4), a
+decision-complete unit ready to build (S7), a usage-gated follow-on (R18), a named-but-unqueued
+Mode A unit (A7), or customer-gated (A1, A2, A3, A5, R5).
 
 **The whole D-track is built.** D1–D18 (specs `phase-d/10`–`27`) closed between 2026-08-29 and
 2026-09-10 — the document layer, typed packets, the admission boundary, decision verbs, work
@@ -112,6 +117,14 @@ customer-gated (A1, A2, A3, A5, R5 — the table above).
 Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session, stream `deployment`, for unit R1 — spec phase-b/19, the LAST task file tasks/03 (live deploy + verification). This needs real Azure / GCP / AWS accounts and credentials; only run it when a signed org needs a self-hosted receiver (ADR 0033 as amended) or as a noted pull-forward. tasks/01–02 are done — `agent-cli package-webhook --cloud azure｜gcp｜aws` emits all three bundles at exit 0; pytest baseline 161. Read the spec's § Start here + § Review Notes and tasks/03's ⚠️ Before you start: the queue/worker topology is settled (ADR 0060 — only the catcher deploys to the customer cloud, the queue + worker stay hosted, the catcher enqueues over HTTPS with a scoped PAT), and the receiver bundle env schema is inbound-verification only — no cloud or DB credentials in any function config (VD1). Fill webhook-bundle.json's agent_platform_ref with the current locked-pair release tag (a locked-pair release if a bump is needed, K8). Deploy each cloud, register a test repo, send signed PR/push/ADO webhooks, and verify each returns 2xx, a `queued` jobs row appears on the HOSTED platform, and the hosted worker runs it to a `runs` record. Verify every Evaluation Criterion with real output. Close the loop: update docs/architecture/07-deployment-view.md, flip phase-1/07 and phase-b/19 Status lines to `built`, append the implementation-log entry, regenerate the status rollups. Do not commit without being asked (K8).
 ```
 
+### Session prompt — S7 (one task file per session, in order: `tasks/01` → `02` → `03`)
+
+Replace `<NN>` with the next task file the implementation log names — `01` if no S7 entry exists yet.
+
+```
+Refer to CLAUDE.md and unit-catalog.md. Mode B implementation session, stream `frontend-ux`, for unit S7 — spec phase-b/37 (the signer sees what they sign), task file tasks/<NN> ONLY; do not start the next task file in this session. Run it in the local VS Code extension (code lane). Read ADR 0113 in full, the spec's § Start here, § Verified Decisions (VD1–VD12) and § Review Notes, and the task file's ⚠️ Before you start block; then the last S7 entry in docs/status/phase-b-implementation-log.md (if tasks/<NN> is not 01, confirm the previous task's Evaluation Criteria were verified — if not, stop). The decisions are closed and are not choices: SPA only — no migration, no new route, no patch_data key, no backend/agent/prompt change (VD1; if something is unreachable through an existing route, stop and report); markdown via react-markdown + remark-gfm exact-pinned, skipHtml, no rehype-raw, no dangerouslySetInnerHTML, images render as links (VD2); in-house UnifiedDiff, no syntax highlighting, no side-by-side (VD3); JSON stays JSON (VD4); every Disclosure `open` is a constant or data-derived, never viewer-derived (VD10); rendering never changes what is signed (VD11); no new inline style={{}} (A6). Record baselines before the first edit: `uv sync --extra dev --extra monitoring && uv run pytest` (653 passed, 12 skipped expected) and, in agent_monitoring/frontend, `npx vitest run` (47 passed, 7 files expected), `npx tsc --noEmit`, `npm run build`, `npm run test:visual` — say so if any differ. Implement per the task's Steps; verify every Evaluation Criterion with real command output (throwaway jsdom harnesses are deleted after use — K7, no new tests; extending src/test/visual/story.tsx fixtures is in scope; inspect visual diffs before --update-snapshots). Close the loop: the doc sections the task names plus every section the docs_sync hook names, map/05, ONE dated entry in docs/status/phase-b-implementation-log.md naming stream frontend-ux (not the frontend-ux ledger too); tasks/03 alone flips the spec Status line to `built` and runs `uv run python scripts/spec_status_rollup.py --write` then `--check`. State plainly anything not verified. Do not commit without being asked (K8).
+```
+
 ## The open chains
 
 **Every declared chain is closed** — all links built: S1→S3→S6, D1+D2→D3, R6→R7→R8→R9→R10, D1→D4,
@@ -119,8 +132,10 @@ D1→D5, A6, R12, R13→R14→R15, D10→D11/D12/D13, D10→D15, and the D14/D16
 the D-track (2026-09-07 → 09-10). A2/A3 consume A6 (built) but stay customer-gated; X1 is a
 milestone, not code.
 
-**No unit below is blocked on another unqueued unit.** R1 `tasks/03`, A4, X1 and X2 are each
-independently startable.
+**No unit below is blocked on another unqueued unit.** R1 `tasks/03`, A4, S7, X1 and X2 are each
+independently startable, and so is A7's Mode A. R18 is gated on S7's card being *used*, not merely
+built — the same staging [ADR 0110](../decisions/0110-the-ui-review-gate-shows-the-change-not-the-file-paths-capture-is-runtime-side-attached-and-best-effort.md)
+applies to its Stage B.
 
 ## The separability test
 
@@ -136,7 +151,8 @@ Every open unit answers all four, in writing. A unit that fails (4) is split her
 - Take an open unit, schedule it as a spec under `docs/constitution/specs/`, and build it through
   Mode A / Mode B exactly as [CLAUDE.md §2](../../CLAUDE.md) describes.
 - Each unit names its **stream** ([CLAUDE.md §10](../../CLAUDE.md)) — the ledger the session appends to.
-- Specs are never renumbered. Units with no existing spec: **X1**, **X2**. The Phase D chain ran
+- Specs are never renumbered. Units with no existing spec: **X1**, **X2**, **R18**, **A7**. The
+  next free Phase B number is **38** (phase-b/37 is S7). The Phase D chain ran
   through `phase-d/27` (D18, 2026-09-10) — the next free Phase D number is **28**.
 
 ### Set thinking effort before you start
@@ -198,6 +214,71 @@ Carry the two-role framing forward (a reviewer checks these): the adapter/trigge
 that carries write-capable cloud credentials; leave the `cloud` / `infra` command namespace for
 Track C.
 
+### S7 — The signer sees what they sign · `frontend-ux` — **decisions closed, ready to build**
+
+Spec [phase-b/37](../constitution/specs/phase-b/37-the-signer-sees-what-they-sign/spec-plan.md),
+[ADR 0113](../decisions/0113-every-approval-card-shows-the-artifact-it-asks-a-person-to-sign-rendering-never-changes-what-is-signed.md).
+On 2026-09-11 four approval surfaces were found asking a person to sign something their screen does
+not show — the `cloud_change` card (a title and a PR link), the packet Sign control (a badge), a
+first `section_ratification` (nothing), the dossier `feature_spec` gate (nothing) — and every
+artifact that *is* shown goes through one monospace `<pre>`. S7 fixes the cards, not the gates: no
+gate mechanism, route, migration or agent changes. It absorbs the `frontend-ux` ledger's **B2**
+(markdown renderer). Three task files, one session each, in order: `01` renderers, `02` the
+`cloud_change` card + recommendations on every card, `03` packets / sections / the spec gate.
+**Done.** `tasks/03` Evaluation Criterion 11: `uv run python scripts/spec_status_rollup.py --check`
+exits `0` with phase-b/37 `built`, and hitl rows 4, 5 and 11 read ✅ for their screens.
+
+### R18 — Per-resource cloud plan on the `cloud_change` card · `deployment` — **Mode A, usage-gated**
+
+What S7 deliberately does not build. `ChangeProposal` (`agent_core/cloud_ops/proposal.py`) has no
+per-resource structure, and the live inventory handed to the Infrastructure agent carries only
+`{symbolic_name, resource_type}` (`cmd_infra_propose`) — no "before" values exist anywhere in the
+pipeline. **Start condition:** S7's `cloud_change` card has been used on real proposals and an
+SRE / Ops approver reports that the stored proposal is not enough to sanction a change.
+**Open decisions for its Mode A** — none closed:
+1. **Claim or evidence.** An LLM-emitted per-resource list is a *claim*, shown as one (the
+   `seam_change` card's "the person proposing it says…" precedent). A provider plan / what-if is
+   *evidence*, but runs against the customer's cloud — check per provider that it is read-only under
+   the federated grants ([ADR 0078](../decisions/0078-customer-cloud-access-is-federated-and-credential-free-one-issuer-three-trust-grants.md),
+   [ADR 0057](../decisions/0057-cloud-operations-is-a-read-and-propose-track-the-org-iam-is-the-write-gate.md)).
+2. **Where "before" values come from** — a richer inventory read, per resource.
+3. **The contract** — a new `ChangeProposal` field changes `map/04` and `from_dict`'s fail-closed
+   validation (class C, [ADR 0069](../decisions/0069-agent-llm-routing-is-per-workload-class-fireworks-serves-everything-but-code-generation.md)).
+4. **A blast-radius graph** — only if a relationship source exists; none does today.
+**Done.** Defined by its own Mode A.
+
+### A7 — Plain-language layer and agent-proposed options · `agent-context` — **Mode A, not queued**
+
+The two items from the 2026-09-11 discovery that change what agents *emit* rather than how cards
+*render*. **Fixed already, not to be re-opened** ([ADR 0113](../decisions/0113-every-approval-card-shows-the-artifact-it-asks-a-person-to-sign-rendering-never-changes-what-is-signed.md)):
+no rendering path or default may vary by the viewer's persona (§4 — "summary first for business
+roles" is ruled out unless an ADR supersedes [ADR 0037](../decisions/0037-persona-slots-are-admin-assigned-display-is-open-to-all.md)'s
+display rule); and anything shown must be produced **runtime-side by the producing agent**, because
+the hosted app never executes (§7, [ADR 0015](../decisions/0015-hosted-app-never-executes-read-only-per-run-cache.md)).
+Also true: `recycle` regenerates only `feature_spec`, `test_plan` and `deployment_view`
+([ADR 0102](../decisions/0102-decision-verbs-expand-recycle-regenerates-from-the-reason-and-value-is-advisory-rice.md) §2),
+so recycle-time options can reach only those three.
+**Open decisions for its Mode A** — none closed; the 2026-09-11 session's recommendation is noted
+against each so the next session starts from it rather than from zero:
+1. **Which artifacts first.** Recommended: the three recyclable packet types — they already have a
+   human signer and a regeneration path.
+2. **Shape.** An optional per-type payload field (`PACKET_TYPES` `optional_fields`) or a wrapper —
+   the ADR 0099 envelope is frozen. **And whether the summary is signed with the payload.**
+   Recommended: yes, a field written by the same agent in the same output and signed with it —
+   otherwise an unsigned paraphrase sits above a signed detail, and the reader signs the paraphrase.
+3. **A viewer-chosen control, or one layout for everyone** (the persona-keyed option is gone, §4).
+4. **Options — the broad reading or the narrow one.** Broad: every artifact carries the agent's own
+   recommended option. Narrow: options appear only on recycle. **Recommended: neither literally.** A
+   producer recommending approval of its own artifact tells the reviewer almost nothing. The two
+   forms that carry information are **(a)** answer options on `planning_question` — the agent is the
+   one asking, which is the coding-tool pattern the discovery cited — and **(b)** the alternatives the
+   agent considered and rejected, emitted with the artifact and offered as one-click recycle reasons.
+5. **ADR 0048's baseline deriver as a home for section summaries.** Recommended: no. Section text is
+   already the prose a persona signs, and a second LLM layer on an input-gated, content-hashed
+   document moves `prompt_version` and bumps every section.
+Prompt changes are K9 per agent; model routing follows ADR 0069's classes.
+**Done.** Defined by its own Mode A.
+
 ### Customer-driven and on-hold
 
 **A1 / A2 / X1 / X2 / A3 / A5 / R5** — see the *What is left* table above. A1/A2 wait on a signed
@@ -219,8 +300,9 @@ history and need no entry here.** Specs are never renumbered.
 | phase-3/03 Live incident ingestion | **A2** (customer-driven) |
 | phase-3/04 Prod UX error digest | **A3** (on hold) |
 | phase-b/05 Eval harness | **A4** |
+| phase-b/37 The signer sees what they sign | **S7** — decisions closed 2026-09-11, three task files |
 
-**Units with no existing spec:** **X1**, **X2**.
+**Units with no existing spec:** **X1**, **X2**, **R18**, **A7**.
 
 ## Cross-cutting gaps still open
 
@@ -229,6 +311,9 @@ history and need no entry here.** Specs are never renumbered.
 | Webhook-receiver deploy packaging is manual end-to-end — no endpoint has been deployed to a real cloud | **R1** `tasks/03` (live deploy) |
 | No live end-to-end run against a real repo + model | **X2** |
 | No automatic eval gate — prompt changes ship unverified | **A4** |
+| Four approval surfaces ask a person to sign what their screen does not show (`cloud_change`, the packet Sign control, a first `section_ratification`, the dossier `feature_spec` gate); every artifact renders as monospace source | **S7** |
+| The SRE / Ops approver cannot see a proposed cloud change per resource | **R18** (after S7 is in use) |
+| Artifacts carry no plain-language layer; agents propose no options with what they produce | **A7** |
 | Incident Learning → Code Correction is the one genuine agent-to-agent hand-off with no typed packet. Deliberately left untyped ([ADR 0103](../decisions/0103-the-admission-boundary-reaches-every-gate-an-ingress-produces-a-packet-it-does-not-consume-one.md) §7 / VD12) — the six types are frozen and the live trigger does not exist yet | gated on **A2** (phase-3/03); the only place a seventh packet type may be argued |
 | The reactive arc has no live production input — Incident Learning reads only local `incidents/*.md` | **A6** (the substrate) is built; the inbound route **A2** stays customer-driven |
 | Agents can't reason about an org's live cloud beyond what R6–R10 cover | (R6–R10 built; extension is customer-driven) |

@@ -1134,6 +1134,45 @@ pre.report {
   background: var(--red-soft);
   color: var(--red);
 }
+
+/* The `cloud_change` card's risk level and verification result (unit S7, ADR 0113). */
+.risk-low {
+  background: var(--green-soft);
+  color: var(--green);
+}
+.risk-medium {
+  background: var(--yellow-soft);
+  color: var(--yellow);
+}
+.risk-high {
+  background: var(--red-soft);
+  color: var(--red);
+}
+.verification-pass {
+  background: var(--green-soft);
+  color: var(--green);
+}
+.verification-fail {
+  background: var(--red-soft);
+  color: var(--red);
+}
+
+/* RecommendationsBlock (unit S4, lifted to a shared component by unit S7 tasks/02) —
+   replaces the inline `style={{ marginTop: 8, paddingLeft: 8, borderLeft: … }}` /
+   `style={{ alignItems: "baseline" }}` / `style={{ fontStyle: "italic" }}` the component
+   carried before the lift (A6 scale, no new inline style). */
+.dossier-recommendations {
+  margin-top: var(--space-4);
+  padding-left: var(--space-4);
+  border-left: 2px solid var(--border);
+}
+.dossier-recommendations .settings-row {
+  align-items: baseline;
+}
+.recommendation-body {
+  font-style: italic;
+}
+
 .urgency-banner {
   margin: 8px 0 4px;
   padding: 8px 10px;
@@ -2153,4 +2192,109 @@ pre.report {
 }
 .urgency-row {
   margin-top: 12px;
+}
+
+/* ---------- Markdown (unit S7, ADR 0113) ---------- */
+
+.md {
+  font-size: var(--text-base);
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+.md > *:first-child {
+  margin-top: 0;
+}
+.md > *:last-child {
+  margin-bottom: 0;
+}
+.md h1,
+.md h2,
+.md h3,
+.md h4 {
+  color: var(--text);
+  margin: var(--space-7) 0 var(--space-4);
+  line-height: 1.3;
+}
+.md h1 {
+  font-size: var(--text-xl);
+}
+.md h2 {
+  font-size: var(--text-lg);
+}
+.md h3,
+.md h4 {
+  font-size: var(--text-md);
+}
+.md p,
+.md ul,
+.md ol,
+.md blockquote {
+  margin: var(--space-5) 0;
+}
+.md ul,
+.md ol {
+  padding-left: var(--space-8);
+}
+.md blockquote {
+  border-left: 2px solid var(--border-strong);
+  padding-left: var(--space-6);
+  color: var(--text-faint);
+}
+.md code {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+  background: var(--surface-2);
+  border-radius: var(--radius-sm);
+  padding: 1px 4px;
+}
+.md pre {
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: var(--space-6);
+  overflow-x: auto;
+}
+.md pre code {
+  background: none;
+  padding: 0;
+}
+.md table {
+  border-collapse: collapse;
+  margin: var(--space-5) 0;
+  font-size: var(--text-sm);
+  width: 100%;
+}
+.md th,
+.md td {
+  border: 1px solid var(--border);
+  padding: var(--space-3) var(--space-5);
+  text-align: left;
+}
+.md th {
+  background: var(--surface-2);
+  color: var(--text);
+  font-weight: 600;
+}
+/* ---------- Unified diff (unit S7, ADR 0113, VD3) ---------- */
+
+.diff-file > summary {
+  font-family: var(--font-mono);
+}
+.diff-body {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+.diff-add {
+  background: var(--green-soft);
+  color: var(--green);
+}
+.diff-del {
+  background: var(--red-soft);
+  color: var(--red);
+}
+.diff-hunk {
+  color: var(--text-faint);
+}
+.diff-ctx {
+  color: var(--text-muted);
 }

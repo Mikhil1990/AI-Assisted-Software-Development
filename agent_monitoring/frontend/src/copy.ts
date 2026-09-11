@@ -95,6 +95,7 @@ export const APPROVAL_TITLE: Record<string, string> = {
   planning_question: "There's a question before planning can finish",
   security_review: "Security sign-off — the rules this feature must not break",
   ui_review: "Does the change look and behave as intended?",
+  cloud_change: "Is this plan sanctioned to run?",
 };
 
 /** Fallback title for an approval type with no entry above (e.g. a merge gate). */
@@ -273,6 +274,29 @@ export const DEPENDENCY_EVIDENCE_LABEL: Record<string, string> = {
  * are the words that replace them. The paths themselves are still on the card, demoted
  * behind a disclosure — nothing is hidden, only reordered.
  */
+/**
+ * The `cloud_change` card (unit S7, ADR 0113). The signer is asked to sanction a Track C
+ * proposal — the platform never runs a command (ADR 0057) — and these are the words
+ * around that story.
+ */
+export const CLOUD_CHANGE = {
+  rationaleHeading: "Why",
+  commandsHeading: "Commands to run",
+  neverRun: "We never run these — you run them in your own terminal.",
+  checksHeading: "What we'll check afterwards (read-only)",
+  iacHeading: "Infrastructure patch",
+  rollbackHeading: "Rollback",
+  verificationHeading: "Verification",
+  verificationOk: "Passed",
+  verificationFailed: "Failed",
+  checkPass: "passed",
+  checkFail: "failed",
+  checkUnverified: "not verified",
+  approveLabel: "Approve — sanctioned to run",
+  reasonHint: "Required to send back or ask again. Say what's wrong with the plan.",
+  rawProposalSummary: "The raw proposal (technical detail)",
+} as const;
+
 export const UI_REVIEW = {
   screensHeading: "What this changes",
   screensNone: "We could not work out which screens this affects. The changed files are listed below.",

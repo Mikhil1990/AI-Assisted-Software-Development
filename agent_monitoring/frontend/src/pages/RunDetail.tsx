@@ -6,6 +6,7 @@ import ErrorState from "../components/ErrorState";
 import Loading from "../components/Loading";
 import EmptyState from "../components/EmptyState";
 import FileSessionHistory from "../components/FileSessionHistory";
+import Markdown from "../components/Markdown";
 import PipelineStages from "../components/PipelineStages";
 import StatusBadge from "../components/StatusBadge";
 import { PageHeader } from "../components/ui";
@@ -132,7 +133,7 @@ export default function RunDetail() {
           {changeImpactReport && (
             <>
               <h2>What this change affects</h2>
-              <pre className="report">{changeImpactReport}</pre>
+              <Markdown>{changeImpactReport}</Markdown>
             </>
           )}
 

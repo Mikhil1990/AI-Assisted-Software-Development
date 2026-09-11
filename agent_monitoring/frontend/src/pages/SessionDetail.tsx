@@ -4,6 +4,7 @@ import { closeSession, fetchSession, updateSessionDigest } from "../api";
 import ErrorState from "../components/ErrorState";
 import Loading from "../components/Loading";
 import EmptyState from "../components/EmptyState";
+import Markdown from "../components/Markdown";
 import StatusBadge from "../components/StatusBadge";
 import { PageHeader } from "../components/ui";
 import { useToast } from "../components/Toast";
@@ -126,7 +127,7 @@ export default function SessionDetail() {
           </>
         ) : (
           <>
-            <pre className="report">{session.digest_markdown}</pre>
+            <Markdown>{session.digest_markdown ?? ""}</Markdown>
             <button className="btn" onClick={() => setEditing(true)}>
               Correct anything wrong
             </button>

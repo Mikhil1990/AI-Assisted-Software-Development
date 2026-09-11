@@ -908,6 +908,51 @@ export interface CloudGrantDeletion {
   other_orgs_share_tenant?: boolean;
 }
 
+// unit S7 (ADR 0113, spec phase-b/37 `tasks/02`) — the `cloud_change` gate's stored
+// `patch_data`, exactly as `POST /api/cloud-proposals` writes it
+// (`agent_monitoring/api/_app.py::api_ingest_cloud_proposal`) and
+// `POST /api/cloud-proposals/{id}/verification` later merges `verification` into
+// (`agent_core/cloud_ops/verify.py::CheckResult.to_dict`). `proposal` is
+// `ChangeProposal.to_dict()` (`agent_core/cloud_ops/proposal.py`) — rendered as stored,
+// never re-derived (VD5/VD11).
+export interface CloudChangeCommand {
+  cloud: string;
+  argv: string[];
+  purpose: string;
+}
+export interface CloudChangeExpectedCheck {
+  argv: string[];
+  expect: string;
+}
+export interface CloudChangeProposal {
+  summary: string;
+  rationale: string;
+  risk: string;
+  risk_level: "low" | "medium" | "high";
+  commands: CloudChangeCommand[];
+  expected_check: CloudChangeExpectedCheck[];
+  iac_patch: string | null;
+  rollback: string;
+  kind: string;
+}
+export interface CloudChangeVerificationCheck {
+  argv: string[];
+  expect: string;
+  status: "pass" | "fail" | "unverified";
+  observed: string | null;
+}
+export interface CloudChangeVerification {
+  ok: boolean;
+  checks: CloudChangeVerificationCheck[];
+}
+export interface CloudChangePayload {
+  summary: string;
+  proposal: CloudChangeProposal;
+  pr_url: string | null;
+  assignee_is_substitute: boolean;
+  verification?: CloudChangeVerification;
+}
+
 // unit D17 Stage A (ADR 0110) — the evidence ATTACHED to a `ui_review` approval's
 // `patch_data`, beside (never instead of) `matched_paths`. Derived in the execution
 // runtime from the diff `cmd_build` already holds (ADR 0110 §1), best-effort: when

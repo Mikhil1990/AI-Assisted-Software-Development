@@ -282,6 +282,31 @@ want one shell rendering the same content in the same default state for every me
 far: `Approvals.tsx` and `DecisionActions.tsx` only; the rest of the SPA still hand-assembles its
 markup and carries ~107 inline `style={{}}` (sessions 2–3).
 
+**Shared renderers — `Markdown` and `UnifiedDiff` (unit S7, [ADR 0113](../../../decisions/0113-every-approval-card-shows-the-artifact-it-asks-a-person-to-sign-rendering-never-changes-what-is-signed.md), `tasks/01`, 2026-09-11).**
+Two frontend dependencies were added, exact-pinned: `react-markdown@10.1.0` +
+`remark-gfm@4.0.1` (VD2). `src/components/Markdown.tsx` wraps `react-markdown` with
+`skipHtml` — **no `rehype-raw`, no `dangerouslySetInnerHTML`** — so raw HTML in a
+`customer_upload` packet or an agent's output is never executed; its `a` override opens
+links in a new tab (`rel="noopener noreferrer"`) and its `img` override renders a **link**
+to the image URL rather than an `<img>`, so agent or customer text never makes the
+viewer's browser fetch a third-party resource. `src/components/UnifiedDiff.tsx` is an
+in-house parser (VD3, no `react-diff-viewer`, no syntax highlighting): unified-diff text
+becomes per-file `Disclosure`s with `+n −n` counts, lines classed `diff-add｜diff-del｜
+diff-hunk｜diff-ctx`; all files open when a diff has three or fewer, all closed otherwise
+— data-derived from the diff itself, never from the viewer (VD10); input it cannot parse
+falls back to a plain `<pre className="report">` and never throws. Both live on the same
+`--space-*`/`--text-*` scale and add no inline `style={{}}`.
+
+Every `<pre className="report">` site that held markdown or a diff was swapped: the
+`section_ratification` reliability narrative and its `prose_diff` delta, the
+`code_correction_patch` diff, the `feature_spec_build` `spec_markdown` and
+`task_file_content` (all in `Approvals.tsx`), the Change Impact report (`RunDetail.tsx`),
+and both session-digest sites (`SessionDetail.tsx`, `FileSessionHistory.tsx`). What
+stayed `<pre className="report">` on purpose (VD4): the `seam_change` `proposed_change`
+JSON dump (`Approvals.tsx`), the per-agent `context[section.key]` JSON dump
+(`RunDetail.tsx`), and a `planning_question` answer, which is human-typed text, not agent
+markdown.
+
 `Approvals.tsx` (phase-b/27 unit S5): each pending card shows an age pill from the row's
 `age_days`, colour-banded by `ageBand()` (0–2 / 3–6 / ≥ 7 days — display constants, tunable
 without an ADR). The band **labels** are read by non-technical signers and live in `src/copy.ts`

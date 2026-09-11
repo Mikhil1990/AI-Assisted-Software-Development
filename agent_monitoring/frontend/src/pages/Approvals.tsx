@@ -6,6 +6,10 @@ import ErrorState from "../components/ErrorState";
 import Loading from "../components/Loading";
 import EmptyState from "../components/EmptyState";
 import DecisionActions from "../components/DecisionActions";
+import Markdown from "../components/Markdown";
+import UnifiedDiff from "../components/UnifiedDiff";
+import RecommendationsBlock from "../components/RecommendationsBlock";
+import { CopyBlock } from "../components/ConnectCloud/CopyBlock";
 import { Button, Card, Chip, Disclosure, PageHeader } from "../components/ui";
 import { useToast } from "../components/Toast";
 import { formatDateTime, relativeTime } from "../format";
@@ -15,13 +19,14 @@ import {
   AGE_BAND_LABEL,
   APPROVAL_TITLE,
   APPROVAL_TITLE_DEFAULT,
+  CLOUD_CHANGE,
   DECISION,
   DEPENDENCY_EVIDENCE_LABEL,
   humaniseKey,
   personaLabel,
   UI_REVIEW,
 } from "../copy";
-import type { Approval, ApprovalDelta, OrgMember, UiReviewEvidence } from "../types";
+import type { Approval, ApprovalDelta, CloudChangePayload, OrgMember, UiReviewEvidence } from "../types";
 
 // Colour bands for queue age (phase-b/27 / unit S5, ADR 0035 amendment). A display
 // concern — the API returns `age_days`, the SPA maps it. Thresholds are tunable here
@@ -93,6 +98,10 @@ function ApprovalCard({
   // actually produced. Opened at build time (not level-1); approving it CREATES the
   // `feature_build_pr` merge gate, rejecting leaves the PR draft.
   const isUiReview = approval.type === "ui_review";
+  // unit S7 (ADR 0113, spec phase-b/37 `tasks/02`, VD5): the SRE / Ops sanction gate on a
+  // Track C `ChangeProposal`. The card renders `patch_data` exactly as stored — no
+  // per-resource inference, that is unit R18.
+  const isCloudChange = approval.type === "cloud_change";
   const [delta, setDelta] = useState<ApprovalDelta | null>(null);
   const [deltaOpen, setDeltaOpen] = useState(false);
 
@@ -216,10 +225,19 @@ function ApprovalCard({
     }
   }
 
+  let cloudChange: CloudChangePayload | null = null;
+  if (isCloudChange && approval.patch_data) {
+    try {
+      cloudChange = JSON.parse(approval.patch_data);
+    } catch {
+      // patch_data wasn't valid JSON — leave the proposal panel empty rather than crash
+    }
+  }
+
   const title = APPROVAL_TITLE[approval.type] ?? APPROVAL_TITLE_DEFAULT;
   const icon = isPatch
     ? <FileWarning size={15} />
-    : isFeatureSpecBuild || isSeamChange || isDriftCheck || isPlanningQuestion || isSecurityReview
+    : isFeatureSpecBuild || isSeamChange || isDriftCheck || isPlanningQuestion || isSecurityReview || isCloudChange
       ? <ShieldQuestion size={15} />
       : <GitPullRequest size={15} />;
 
@@ -266,7 +284,7 @@ function ApprovalCard({
             part of the text you are signing.
           </p>
           <Disclosure open={false} summary="Read the summary">
-            <pre className="report">{attachedReliabilityNarrative}</pre>
+            <Markdown>{attachedReliabilityNarrative}</Markdown>
           </Disclosure>
         </div>
       )}
@@ -281,7 +299,7 @@ function ApprovalCard({
               <p className="hint">
                 signed v{delta.signed_version} → current v{delta.current_version}
               </p>
-              <pre className="report">{delta.prose_diff || "(no textual difference)"}</pre>
+              <UnifiedDiff diff={delta.prose_diff || "(no textual difference)"} />
               {delta.current_artifacts.length > 0 && (
                 <ul className="hint">
                   {delta.current_artifacts.map((a) => (
@@ -315,7 +333,7 @@ function ApprovalCard({
       )}
 
       {explanation && <p>{explanation}</p>}
-      {patch && <pre className="report">{patch}</pre>}
+      {patch && <UnifiedDiff diff={patch} />}
 
       {isFeatureSpecBuild && (
         <div className="feature-spec-build">
@@ -323,14 +341,101 @@ function ApprovalCard({
           {repoRoot && <p className="hint">repo: {repoRoot}</p>}
           {specMarkdown && (
             <Disclosure open summary="The plan">
-              <pre className="report">{specMarkdown}</pre>
+              <Markdown>{specMarkdown}</Markdown>
             </Disclosure>
           )}
           {taskFileContent && (
             <Disclosure open={false} summary="Step-by-step build notes (technical detail)">
-              <pre className="report">{taskFileContent}</pre>
+              <Markdown>{taskFileContent}</Markdown>
             </Disclosure>
           )}
+        </div>
+      )}
+
+      {isCloudChange && cloudChange && (
+        <div className="feature-spec-build">
+          <p>{cloudChange.proposal.summary}</p>
+          {cloudChange.proposal.risk_level && (
+            <p>
+              <Chip className={`risk-${cloudChange.proposal.risk_level}`}>
+                {cloudChange.proposal.risk_level}
+              </Chip>{" "}
+              {cloudChange.proposal.risk}
+            </p>
+          )}
+          {cloudChange.proposal.rationale && (
+            <>
+              <h3>{CLOUD_CHANGE.rationaleHeading}</h3>
+              <Markdown>{cloudChange.proposal.rationale}</Markdown>
+            </>
+          )}
+          {cloudChange.proposal.commands.length > 0 && (
+            <>
+              <h3>{CLOUD_CHANGE.commandsHeading}</h3>
+              <p className="hint">{CLOUD_CHANGE.neverRun}</p>
+              {cloudChange.proposal.commands.map((c, i) => (
+                <div key={i}>
+                  {c.purpose && <p className="hint">{c.purpose}</p>}
+                  <CopyBlock text={c.argv.join(" ")} />
+                </div>
+              ))}
+            </>
+          )}
+          {cloudChange.proposal.expected_check.length > 0 && (
+            <>
+              <h3>{CLOUD_CHANGE.checksHeading}</h3>
+              <ul className="hint">
+                {cloudChange.proposal.expected_check.map((e, i) => (
+                  <li key={i}>
+                    <code>{e.argv.join(" ")}</code> → {e.expect}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {cloudChange.proposal.iac_patch && (
+            <>
+              <h3>{CLOUD_CHANGE.iacHeading}</h3>
+              <UnifiedDiff diff={cloudChange.proposal.iac_patch} />
+            </>
+          )}
+          {cloudChange.proposal.rollback && (
+            <>
+              <h3>{CLOUD_CHANGE.rollbackHeading}</h3>
+              <Markdown>{cloudChange.proposal.rollback}</Markdown>
+            </>
+          )}
+          {cloudChange.verification && (
+            <>
+              <h3>{CLOUD_CHANGE.verificationHeading}</h3>
+              <p>
+                <Chip className={cloudChange.verification.ok ? "verification-pass" : "verification-fail"}>
+                  {cloudChange.verification.ok ? CLOUD_CHANGE.verificationOk : CLOUD_CHANGE.verificationFailed}
+                </Chip>
+              </p>
+              <ul className="hint">
+                {cloudChange.verification.checks.map((c, i) => (
+                  <li key={i}>
+                    <code>{c.argv.join(" ")}</code> —{" "}
+                    {c.status === "pass"
+                      ? CLOUD_CHANGE.checkPass
+                      : c.status === "fail"
+                        ? CLOUD_CHANGE.checkFail
+                        : CLOUD_CHANGE.checkUnverified}
+                    {c.observed ? ` (${c.observed})` : ""}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {cloudChange.assignee_is_substitute && (
+            <p className="approval-card-meta">
+              Nobody is assigned yet — an org admin can sign off instead.
+            </p>
+          )}
+          <Disclosure open={false} summary={CLOUD_CHANGE.rawProposalSummary}>
+            <pre className="report">{JSON.stringify(cloudChange.proposal, null, 2)}</pre>
+          </Disclosure>
         </div>
       )}
 
@@ -550,6 +655,8 @@ function ApprovalCard({
         <p className="hint">On hold — still in the queue, still ageing.</p>
       )}
 
+      <RecommendationsBlock approval={approval} membersById={members} onAction={onResolved} />
+
       {error && <div className="error-banner">{error}</div>}
 
       {!approval.resolved_at && (
@@ -571,7 +678,9 @@ function ApprovalCard({
                         ? "Approve — the rules hold"
                         : isUiReview
                           ? "Approve — this looks right"
-                          : "Approve & merge"
+                          : isCloudChange
+                            ? CLOUD_CHANGE.approveLabel
+                            : "Approve & merge"
           }
           rejectLabel={isDriftCheck ? "Something's wrong" : DECISION.reject.label}
           reasonPlaceholder={
@@ -581,7 +690,9 @@ function ApprovalCard({
                 ? "Required to send back or stop. If you send back, this is used as the answer."
                 : isUiReview
                   ? "Required to send back or stop. If you send back, this is posted on the draft."
-                  : undefined
+                  : isCloudChange
+                    ? CLOUD_CHANGE.reasonHint
+                    : undefined
           }
           hideRecycle={isPlanningQuestion || isUiReview}
           answers={isPlanningQuestion ? answerDraft : undefined}

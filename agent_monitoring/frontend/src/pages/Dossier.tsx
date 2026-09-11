@@ -3,7 +3,6 @@ import type { FormEvent } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { CheckCircle2, CircleDashed, CircleEllipsis, Loader } from "lucide-react";
 import {
-  addRecommendation,
   approveApproval,
   assignDossierPersona,
   clearAutoDelegation,
@@ -24,6 +23,7 @@ import {
 import ErrorState from "../components/ErrorState";
 import Loading from "../components/Loading";
 import DecisionActions from "../components/DecisionActions";
+import RecommendationsBlock from "../components/RecommendationsBlock";
 import { memberName } from "../members";
 import {
   ARC42_SECTION_LABEL,
@@ -45,7 +45,6 @@ import type {
   Level1Dispatch,
   OrgMember,
   Packet,
-  Recommendation,
   RequiredPacketsResponse,
   RiskScore,
   WorkKind,
@@ -153,76 +152,6 @@ function resolverLabel(a: Approval, membersById: Map<string, OrgMember>): string
   const name = memberName(who, a.resolved_by);
   const isSubstitute = who?.role === "admin" && a.resolved_by !== a.assigned_to;
   return `Resolved by ${name}${isSubstitute ? " — standing in for the assignee" : ""}`;
-}
-
-// unit S4 (ADR 0037 / ADR 0062): recommendations are advice on a pending decision — from
-// anyone in the org, never a signature. Rendered as a distinct block (not a sign-off
-// line), and the gate stays `pending` no matter how many are attached: the resolution
-// path never reads them.
-function RecommendationsBlock({
-  gate,
-  recommendations,
-  membersById,
-  onAction,
-}: {
-  gate: Approval;
-  recommendations: Recommendation[];
-  membersById: Map<string, OrgMember>;
-  onAction: () => void;
-}) {
-  const [draft, setDraft] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const canRecommend = gate.status === "pending";
-
-  async function handleAdd() {
-    if (!draft.trim()) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await addRecommendation(gate.id, draft.trim());
-      setDraft("");
-      onAction();
-    } catch (e) {
-      setError(String(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div className="dossier-recommendations" style={{ marginTop: 8, paddingLeft: 8, borderLeft: "2px solid var(--border)" }}>
-      {recommendations.map((r) => (
-        <div key={r.id} className="settings-row" style={{ alignItems: "baseline" }}>
-          <span className="hint">💬 Recommendation</span>
-          <span className="hint">
-            {memberName(membersById.get(r.author_user_id), r.author_email || r.author_user_id)} ·{" "}
-            {formatDateTime(r.created_at)}
-          </span>
-          <span style={{ fontStyle: "italic" }}>{r.body}</span>
-        </div>
-      ))}
-      {recommendations.length === 0 && (
-        <div className="hint">No recommendations yet.</div>
-      )}
-      {canRecommend && (
-        <div className="settings-row">
-          <input
-            className="input"
-            type="text"
-            placeholder="Add a recommendation (advice, not a sign-off)"
-            value={draft}
-            disabled={busy}
-            onChange={(e) => setDraft(e.target.value)}
-          />
-          <button className="btn" disabled={busy || !draft.trim()} onClick={handleAdd}>
-            Add recommendation
-          </button>
-        </div>
-      )}
-      {error && <div className="error-banner">{error}</div>}
-    </div>
-  );
 }
 
 function SectionRow({
@@ -370,7 +299,7 @@ function SectionRow({
 
       {gate && (
         <RecommendationsBlock
-          gate={gate}
+          approval={gate}
           recommendations={dossier.recommendations?.[gate.id] ?? []}
           membersById={membersById}
           onAction={onAction}
@@ -730,7 +659,7 @@ function Level1Panel({
 
           {gate && (
             <RecommendationsBlock
-              gate={gate}
+              approval={gate}
               recommendations={dossier.recommendations?.[gate.id] ?? []}
               membersById={membersById}
               onAction={onAction}
