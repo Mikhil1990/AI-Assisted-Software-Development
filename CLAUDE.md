@@ -259,6 +259,7 @@ When a task appears to require a **Never Do** or an unresolved **Ask First**:
 |---|---|---|
 | A change of intent — scope, priority, who approves, what's true today | `/product-change` | place it in the right layer → write it in **one** place → refresh the bridge index |
 | A change to the code | `/tech-change` | **docs → code → docs**, never code first |
+| Maintenance: docs truth, code↔docs alignment, docs/code simplification, end-of-day review — never feature work | `/code-simplify`, `/code-docs-align`, `/docs-truth-check`, `/docs-simplify`, `/eod-review` | ground rules, scope and loop order in [.claude/skills/README.md](.claude/skills/README.md) |
 
 `/tech-change` is not advisory — it is S1 in the handbook: route to the governing doc slab and read
 it → locate via `map/01-feature-map.md` then the graph → check reach via `map/02-module-graph.md`

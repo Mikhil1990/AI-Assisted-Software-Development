@@ -1,0 +1,130 @@
+---
+name: eod-review
+description: End-of-day in-depth review of everything that changed today, committed and uncommitted — test and generated-view signals, guardrail violations (Never Do / unrecorded Ask First), correctness, tenant-isolation and auth bugs, both-backend store parity, migrations, over-engineering and docs alignment — ending in a ranked findings list and a SHIP / FIX FIRST verdict. Read-only. Use for "end of day review", "review today's changes", "verify everything", or as the final step of the maintenance loop.
+---
+
+# End-of-day review — verify, don't trust
+
+**First:** read the *Ground rules* in [../README.md](../README.md).
+
+**This skill is read-only.** The only file it may write is the one diary entry (§8). Findings go in
+the report; fixes go to the next session.
+
+## 0. Scope
+
+```bash
+BASE=$(git rev-list -1 --before=midnight HEAD)   # or the ref given as since:<ref>
+git branch --show-current                        # must be main (N18)
+git status --short
+git log --oneline $BASE..HEAD
+git diff --stat $BASE                            # today's commits + uncommitted work; this repo often works uncommitted
+git ls-files --others --exclude-standard         # new untracked files count too
+```
+
+Sort the files into four groups: code, tests, docs, and generated/config. Past ~3,000 changed lines,
+review one group per pass and write findings as you go. Never skim.
+
+## 1. External signals — run all, paste the real tails
+
+| Check | Command | Pass when |
+|---|---|---|
+| tests | `uv sync --extra dev --extra monitoring && uv run pytest -q 2>&1 \| tail -5` | passed ≥ the latest baseline in the implementation logs, and no new failure (name each failing test) |
+| frontend, if `agent_monitoring/frontend/` changed | `cd agent_monitoring/frontend && npm run build && npm test` | exit 0 |
+| generated views | `python3 scripts/spec_status_rollup.py --check` | exit 0 |
+| rendered agent rules | `python3 scripts/render_agent_rules.py --check` | exit 0 |
+| docs + surface + parity | `python3 .claude/skills/_shared/repo_audit.py all` | no new findings in the changed files. Report the counts. |
+| plugin, if `claude_plugin/` changed | `claude plugin validate --strict claude_plugin` | pass. If there is no `claude` CLI, mark it unverified. |
+| secrets and local data (N16) | `git diff $BASE --name-only \| grep -E 'config/local.json\|\.env\|data/.*\.db'` and `git diff $BASE \| grep -nEi '^\+.*(api[_-]?key\|secret\|token\|password)\s*[:=]\s*["'"'"'][^"'"'"']{12,}'` | nothing committed. Uncommitted local `data/*.db` churn is normal; flag it only if committed. |
+
+## 2. Guardrail pass — greps over added and removed lines
+
+`D="git diff $BASE -U0"`. Then check each rule:
+
+| Rule | Look for |
+|---|---|
+| N1 | `$D -- agent_core \| grep '^+' \| grep -nE 'which\("claude"\)\|\["claude"'`: agent logic that assumes the `claude` CLI |
+| N3 | added hard-coded model ids (`claude-`, `gpt-`, `deepseek`), keys or endpoint URLs outside `config/` |
+| N4 | a concrete LLM client constructed inside `agent_core/agents/` |
+| N5 | `db_sqlite` or `db_postgres` imported anywhere except `agent_monitoring/db.py` |
+| N6 | `agent_monitoring/history.py`: a DB write that can run before, or instead of, the JSONL write |
+| N7 | target-repo commands run via `subprocess` outside `agent_core/sandbox.py` |
+| N8 | an auto-merge, auto-push or self-approve path; an approval the agent resolves itself |
+| N9 / N10 / K2 | new lines in `pyproject.toml` or `package.json`; a new service, queue or cache; a second client, engine or log |
+| N11 | a new base class, Protocol or factory with a single implementation |
+| N12 | `$D -- docs/status/ \| grep '^-[^-]'` outside GENERATED blocks |
+| N13 | a changed `## Decision` in an ADR that already existed at `$BASE` |
+| N14 | any diff in `docs/constitution/0*.md`, `90-*`, `99-*` or `coding-tool-prompt.md` |
+| K1 | a seam file changed (the tech-change table) with no ADR written or linked today |
+| K3 / K4 / K5 / K6 / K9 / K10 | a new CLI subcommand or route family, a `plugin.json` version bump, an edited SKILL `description`, changed model defaults in `config/config.example.json`, edits under `agent_core/prompts/`, or loosened sandbox limits. Each needs an ask on record in today's diary entries; flag *"Ask First, no recorded ask"* if there is none. |
+| K7 | new tests nobody asked for |
+
+## 3. Correctness pass — read every changed function
+
+**Tools:** with the graph, `get_code_snippet` plus `trace_path(name, mode=calls)`. Without it,
+`git diff $BASE -- <file>` plus `grep -rn '<name>('`.
+
+For each changed function:
+
+1. **Callers** still match the new signature and return shape. That includes CLI `cmd_*`, route
+   handlers, job handlers, tests, and `frontend/src/api.ts` plus `types.ts`.
+2. **Tenancy.** Every new or changed query and route is scoped by `org_id`. Reading another org's row
+   is critical.
+3. **Auth.** A new `/api/*` mutation carries the auth dependency, and the admin gate when it mutates
+   config (ADR 0045).
+4. **Fail closed.** Guards raise or return on the unhappy path. No `except Exception: pass` around a
+   decision, and errors surface.
+5. **Both backends.** A store change is applied identically in `db_sqlite.py` and `db_postgres.py`
+   (`?` vs `%s` placeholders, JSON, booleans, timestamps) and re-exported by `db.py` (S5).
+6. **Migrations.** A new file numbered previous+1 that matches the store code. An existing migration
+   is never edited.
+7. **Thin handlers** (S6). No LLM call, git operation or long work inside a request.
+8. **Deterministic scores** (ADR 0006). No LLM output feeds a number.
+9. **Edge cases.** Empty input, `None`, missing config, the first run with no rows, concurrent jobs
+   (`RepoLock`), retried webhooks and jobs (idempotency).
+10. **Frontend.** Types match the route's JSON, loading and error states are handled, and no org or
+    user id is hard-coded.
+
+**No failure scenario (inputs → wrong outcome), no finding.**
+
+## 4. Simplicity pass — report only
+
+Apply [../code-simplify/SKILL.md](../code-simplify/SKILL.md) in `review` mode to today's diff.
+Record its lines as low-severity findings.
+
+## 5. Docs pass
+
+Run [../code-docs-align/SKILL.md](../code-docs-align/SKILL.md) §1 on today's source files. Then
+confirm A3: each session today wrote exactly one diary entry, in an implementation log or a stream
+ledger but not both. And `map/` changed wherever a surface, contract or module edge did.
+
+## 6. Critic pass — before reporting
+
+For each finding, reopen the code and try to disprove it. Is there a guard upstream? Does an ADR
+intend this? Then mark it:
+- **CONFIRMED** — you traced it end to end.
+- **PLAUSIBLE** — you could not fully trace it. Say what is missing.
+
+Drop everything else. A short true list beats a long padded one.
+
+## 7. Report and verdict
+
+**Severity scale:**
+- **critical:** data loss, a cross-tenant read or write, an auth bypass, a committed secret, a broken
+  Never Do.
+- **high:** wrong behaviour on a real path, or a test regression.
+- **medium:** backend parity, map or docs drift, an Ask First with no record.
+- **low:** simplification.
+
+```
+## EOD review — YYYY-MM-DD — <BASE short>..working tree · <N> files · +<a>/-<d>
+Signals: pytest <passed/failed> (baseline <B>) · rollup <exit> · render <exit> · audit <counts> · frontend <exit|n/a>
+| # | Sev | File:line | Finding | Failure scenario | CONFIRMED/PLAUSIBLE |
+Not verified: <check — why>
+Verdict: SHIP | FIX FIRST (#…)
+```
+
+## 8. Diary
+
+Follow ground rule 9. Write an entry only if the day's loop changed files, or if a high or critical
+finding is open. Use ≤12 lines: the verdict, the signal counts, the open findings by number and
+severity, and the files the loop's earlier steps changed.
