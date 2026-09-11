@@ -113,9 +113,18 @@ class FeaturePlanResult(BaseModel):
     # unit D16 (ADR 0108 §1): each entry is {"question": str, "persona": Optional[str]},
     # persona one of feature_planning.QUESTION_PERSONA_VOCABULARY or None (untagged /
     # out-of-vocabulary — routed by the assignment fallback chain, never dropped).
-    questions: List[Dict[str, Optional[str]]] = Field(default_factory=list)
+    # unit A7 (ADR 0114 §4, VD9): an entry MAY additionally carry "options": a list of
+    # {"text": str, "recommended": bool} — hence Dict[str, Any], not Dict[str, Optional[str]].
+    # A question with no option lines keeps exactly {"question", "persona"} — no "options" key.
+    questions: List[Dict[str, Any]] = Field(default_factory=list)
     spec_plan: str = ""
     task_file: str = ""
+    # unit A7 (ADR 0114 §1/§4, VD1, VD10): populated only in Format B — a few sentences
+    # for someone signing without reading the spec, and the alternatives the agent
+    # seriously considered and rejected (each {"alternative": str, "why_not": str}).
+    # Both stay empty for a legacy response carrying neither heading (Review Note 1).
+    plain_summary: str = ""
+    alternatives: List[Dict[str, str]] = Field(default_factory=list)
     raw_output: str = ""
 
 
@@ -142,6 +151,14 @@ class FeatureSpecBuildApproval(BaseModel):
     # the admission check the build now runs can pass. Empty only for a plan created
     # before this field existed.
     feature_spec_packet_id: str = ""
+    # unit A7 (ADR 0114 §1, VD4): mirrors the same two optional keys on the `feature_spec`
+    # packet payload, so the Inbox card (which reads `patch_data`, not the packet) can
+    # lead with the summary and offer the alternatives. `None` — not "" / [] — is the
+    # unset default; the model is always serialised with `exclude_none=True` so an unset
+    # field is an absent key in `patch_data`, matching the packet payload's
+    # omit-when-empty convention (VD7).
+    plain_summary: Optional[str] = None
+    alternatives_considered: Optional[List[Dict[str, str]]] = None
 
 
 class FeatureBuildResult(BaseModel):

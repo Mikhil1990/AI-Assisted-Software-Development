@@ -297,6 +297,44 @@ export const CLOUD_CHANGE = {
   rawProposalSummary: "The raw proposal (technical detail)",
 } as const;
 
+/**
+ * `PacketContents` (unit S7, ADR 0113 §1/VD7) — the words around a packet's payload,
+ * shown before every Sign control.
+ */
+export const PACKET_CONTENTS = {
+  noneGiven: "none given",
+  unknownType: "This packet type isn't recognised — see the raw payload below.",
+  rawPayloadSummary: "The raw payload (technical detail)",
+  // unit A7 (ADR 0114 §2/§3, VD7): the summary is optional and its absence is stated
+  // plainly, never hidden — the detail below (never collapsed) is the artifact.
+  plainSummaryLabel: "Plain-language summary",
+  noSummaryProduced: "No plain-language summary was produced for this artifact — the detail below is the artifact.",
+  alternativesLabel: "Alternatives considered",
+} as const;
+
+/**
+ * unit A7 (ADR 0114 §4, VD9/VD10): the one-click controls both DecisionActions (recycle
+ * reason suggestions) and the `planning_question` card (answer-option chips) use —
+ * neither ever submits anything, both only fill a text field the reviewer still owns.
+ */
+export const AGENT_OPTIONS = {
+  alternativesHeading: "The agent considered other approaches — click one to start your reason:",
+  recommendedTag: "recommended",
+} as const;
+
+/**
+ * The `section_ratification` card's text (unit S7, ADR 0113 §5/VD8) — a first
+ * ratification leads with the section text; a superseding one keeps the delta as its
+ * lead and the text behind a disclosure.
+ */
+export const SECTION_RATIFICATION = {
+  textHeading: "The section you are signing",
+  textDisclosureSummary: "The full section text (technical detail)",
+  versionMismatch:
+    "This gate was opened against an earlier version of the section — approving it will be refused.",
+  loadFailed: "We could not load the section text. This does not stop you from deciding.",
+} as const;
+
 export const UI_REVIEW = {
   screensHeading: "What this changes",
   screensNone: "We could not work out which screens this affects. The changed files are listed below.",

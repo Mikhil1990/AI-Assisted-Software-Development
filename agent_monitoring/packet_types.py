@@ -86,7 +86,10 @@ PACKET_TYPES: dict = {
     "feature_spec": PacketTypeSpec(
         type="feature_spec",
         required_fields=("summary", "acceptance_criteria"),
-        optional_fields=("out_of_scope",),
+        # unit A7 (ADR 0114 §1/§4, VD1, VD4, VD10): the plain-language summary and the
+        # rejected alternatives Feature Planning emits in the same call. Optional and
+        # omitted, never "" / [], when the agent produced nothing.
+        optional_fields=("out_of_scope", "plain_summary", "alternatives_considered"),
         producer_persona_or_agent="feature_planning",
         consumer="feature_build",
         subject_type="dossier",
@@ -144,7 +147,10 @@ PACKET_TYPES: dict = {
     "deployment_view": PacketTypeSpec(
         type="deployment_view",
         required_fields=("resources",),
-        optional_fields=("drift", "pipeline_status"),
+        # unit A7 (ADR 0114 §2, VD2, VD4): the `## Summary` body of the Infrastructure
+        # narration that already runs — attached, never generated fresh. Optional and
+        # omitted, never "", when the narration is absent or has no such heading.
+        optional_fields=("drift", "pipeline_status", "plain_summary"),
         producer_persona_or_agent="sre_ops",
         consumer="cloud_change",
         subject_type="dossier",

@@ -1113,6 +1113,29 @@ pre.report {
   padding-top: var(--space-5);
   border-top: 1px dashed var(--border);
 }
+/* unit A7 (ADR 0114 §4, VD10): one-click recycle-reason suggestions — each button only
+   fills the Reason field below (DecisionActions), never submits. */
+.decision-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+  margin-top: var(--space-5);
+}
+.decision-suggestions > .hint {
+  width: 100%;
+  margin: 0 0 var(--space-2);
+}
+/* unit A7 (ADR 0114 §4, VD9): the answer-option chips beneath a `planning_question`
+   textarea — filling one never preselects an approve; `approveBlocked` still requires
+   the reviewer's own text in the box. */
+.planning-question-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+  margin-top: var(--space-2);
+}
 
 /* Queue age colour bands + urgency (phase-b/27 / unit S5, ADR 0035 amendment) */
 .chip {

@@ -405,6 +405,16 @@ export function fetchOnboarding(orgId: string, repoId: string): Promise<Onboardi
 export function ensureOrgProductProfile(orgId: string): Promise<ProductProfile> {
   return request<ProductProfile>(`/orgs/${orgId}/product-profile`, { method: "POST" });
 }
+
+// unit S7 (ADR 0113 §5/VD8): the existing product-baseline read, reused so the
+// `section_ratification` card can show the section text it asks a person to sign — no
+// new route (VD1).
+export function fetchProductBaselineSection(
+  productId: string,
+  arc42Section: string,
+): Promise<BaselineSectionDetail> {
+  return request<BaselineSectionDetail>(`/products/${productId}/baseline/${arc42Section}`);
+}
 export function fetchOntology(orgId: string): Promise<Ontology> {
   return request<Ontology>(`/ontology?org_id=${encodeURIComponent(orgId)}`);
 }

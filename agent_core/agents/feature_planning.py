@@ -54,12 +54,30 @@ Rules:
   - [persona] <question 1>
   - [persona] <question 2>
 
-  Format B — ready to plan:
+  A question may be followed by a small set of plausible answers (two to four), one per
+  line, indented beneath it as `  * <option text>`, with at most one marked as your
+  recommendation by appending ` (recommended)`. Offer options ONLY when the question has
+  a small set of plausible answers; leave an open-ended question with none; never offer
+  an option you would not accept as the answer.
+
+  Format B — ready to plan. Include, in this order, the two headings below BEFORE
+  `## Spec Plan`, then the Spec Plan and Task File exactly as before:
+  ## Plain-language summary
+  <a few sentences for someone who will sign this without reading the spec: what
+  changes for a user, and what it costs or risks. No file names, no module names, no
+  jargon.>
+  ## Alternatives considered
+  <zero to three approaches you seriously considered and did not choose, one per line
+  as "- <alternative> — why not: <reason>". Omit this heading entirely when there were
+  none — do not invent one to fill it.>
   ## Spec Plan
   <goal, scope, acceptance criteria, out-of-scope>
   ## Task File
   <ordered checklist of concrete implementation tasks, referencing real files/modules
   from the Product Understanding context where possible>
+
+  The plain-language summary and alternatives are in addition to, never a replacement
+  for, the Spec Plan and Task File.
 """
 
 DEFAULT_USER_TEMPLATE = """## Feature request
@@ -86,6 +104,13 @@ SPEC_RE = re.compile(r"##\s*Spec Plan\s*\n(.*?)(?=\n##\s*Task File|\Z)", re.DOTA
 TASK_RE = re.compile(r"##\s*Task File\s*\n(.*)", re.DOTALL)
 _QUESTION_LINE_RE = re.compile(r"^-\s*(?:\[\s*([^\]]*?)\s*\]\s*)?(.+)$")
 
+# unit A7 (ADR 0114 §1, VD4): both new Format B headings are bounded by the *next* `##`
+# heading (or end of string), never by `## Spec Plan`/`## Task File` specifically — they
+# are placed before those two (Review Note 1), so SPEC_RE/TASK_RE never see them.
+PLAIN_SUMMARY_RE = re.compile(r"##\s*Plain-language summary\s*\n(.*?)(?=\n##\s|\Z)", re.DOTALL)
+ALTERNATIVES_RE = re.compile(r"##\s*Alternatives considered\s*\n(.*?)(?=\n##\s|\Z)", re.DOTALL)
+_ALTERNATIVE_LINE_RE = re.compile(r"^-\s*(.+?)\s*—\s*why not:\s*(.+)$", re.IGNORECASE)
+
 # unit D16 (ADR 0108 §1, VD3): the closed vocabulary a clarifying question's persona tag
 # may name — row 2 (product intent) and row 3 (business rule / edge case) of
 # hitl-decision-model.md. Mirrors compute_required_personas's discipline
@@ -94,15 +119,49 @@ _QUESTION_LINE_RE = re.compile(r"^-\s*(?:\[\s*([^\]]*?)\s*\]\s*)?(.+)$")
 # instead (Review Note 6).
 QUESTION_PERSONA_VOCABULARY = {"product_manager", "domain_expert"}
 
+# unit A7 (ADR 0114 §4, VD9; Review Note 2): `_parse_plan_output`'s question loop treats
+# ANY stripped line starting with "-" as a new question. An option line must therefore
+# use a marker that loop already ignores — "*" — never "-". At most one option per
+# question may carry the trailing "(recommended)" marker; it is never preselected as an
+# answer (VD9) — only attached to the question dict for the card to show.
+_OPTION_LINE_RE = re.compile(r"^\*\s*(.+?)\s*$")
+_RECOMMENDED_SUFFIX_RE = re.compile(r"\s*\(recommended\)\s*$", re.IGNORECASE)
+
+
+def _parse_alternatives(block: str) -> List[dict]:
+    """Each line is `- <alternative> — why not: <reason>`; a line missing the marker is
+    skipped with a warning naming it, never dropped silently and never allowed to fail
+    the parse (task 01 step 3)."""
+    alternatives: List[dict] = []
+    for line in block.strip().splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        match = _ALTERNATIVE_LINE_RE.match(line)
+        if not match:
+            logger.warning(
+                "feature_planning._parse_plan_output: malformed 'Alternatives "
+                "considered' line skipped (expected '- <alternative> — why not: "
+                "<reason>'): %r",
+                line,
+            )
+            continue
+        alternatives.append({"alternative": match.group(1).strip(), "why_not": match.group(2).strip()})
+    return alternatives
+
 
 def _parse_plan_output(text: str) -> FeaturePlanResult:
     spec_match = SPEC_RE.search(text)
     task_match = TASK_RE.search(text)
     if spec_match or task_match:
+        summary_match = PLAIN_SUMMARY_RE.search(text)
+        alt_match = ALTERNATIVES_RE.search(text)
         return FeaturePlanResult(
             status="planned",
             spec_plan=spec_match.group(1).strip() if spec_match else "",
             task_file=task_match.group(1).strip() if task_match else "",
+            plain_summary=summary_match.group(1).strip() if summary_match else "",
+            alternatives=_parse_alternatives(alt_match.group(1)) if alt_match else [],
             raw_output=text,
         )
 
@@ -111,7 +170,30 @@ def _parse_plan_output(text: str) -> FeaturePlanResult:
     if clarify_match:
         for line in clarify_match.group(1).strip().splitlines():
             line = line.strip()
+            if not line:
+                continue
             if not line.startswith("-"):
+                # unit A7 (ADR 0114 §4, Review Note 2): an option line ("* ...") never
+                # starts with "-", so it never reaches the question branch below. A
+                # stray option before any question is skipped with a warning; anything
+                # else non-option is ignored, mirroring the pre-A7 discipline.
+                option_match = _OPTION_LINE_RE.match(line)
+                if not option_match:
+                    continue
+                if not questions:
+                    logger.warning(
+                        "feature_planning._parse_plan_output: an option line appeared "
+                        "before any clarifying question and was skipped: %r",
+                        line,
+                    )
+                    continue
+                option_text = _RECOMMENDED_SUFFIX_RE.sub("", option_match.group(1)).strip()
+                if not option_text:
+                    continue
+                recommended = bool(_RECOMMENDED_SUFFIX_RE.search(option_match.group(1)))
+                questions[-1].setdefault("options", []).append(
+                    {"text": option_text, "recommended": recommended}
+                )
                 continue
             body = line.lstrip("-").strip()
             if not body:
@@ -129,6 +211,23 @@ def _parse_plan_output(text: str) -> FeaturePlanResult:
                 )
                 persona = None
             questions.append({"question": question_text, "persona": persona})
+
+        # unit A7 (ADR 0114 §4, VD9, task 03 step 3): the model's mistakes degrade, they
+        # never break — more than one option marked recommended keeps the first and
+        # unmarks the rest, logging a warning naming the question.
+        for q in questions:
+            options = q.get("options")
+            if not options:
+                continue
+            recommended_indices = [i for i, o in enumerate(options) if o.get("recommended")]
+            if len(recommended_indices) > 1:
+                for i in recommended_indices[1:]:
+                    options[i]["recommended"] = False
+                logger.warning(
+                    "feature_planning._parse_plan_output: multiple options marked "
+                    "recommended for question %r — keeping the first, unmarking the rest.",
+                    q.get("question"),
+                )
     return FeaturePlanResult(status="needs_clarification", questions=questions, raw_output=text)
 
 

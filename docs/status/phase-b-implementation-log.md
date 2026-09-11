@@ -5,78 +5,80 @@
 
 ### Entry index — newest first
 
-68 entries, 7548 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+70 entries, 7882 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-11 | [phase-b/37 (unit S7) `tasks/01` — the shared renderers: markdown and unified diffs](#2026-09-11-phase-b37-unit-s7-tasks01-the-shared-renderers-markdown-and-unified-diffs) | 7519–7629 |
-| 2026-09-05 | [phase-b/36 (unit P8) `tasks/03` — remove `POST /api/orgs`, team-add email, Members role UI — **U](#2026-09-05-phase-b36-unit-p8-tasks03-remove-post-apiorgs-team-add-email-members-role-ui-unit-p8-complete) | 7414–7518 |
-| 2026-09-05 | [phase-b/36 (unit P8) `tasks/02` — founder link: mint, email, consume](#2026-09-05-phase-b36-unit-p8-tasks02-founder-link-mint-email-consume) | 7279–7413 |
-| 2026-09-05 | [phase-b/36 (unit P8) `tasks/01` — kill auto-founding, add the waiting-user identity](#2026-09-05-phase-b36-unit-p8-tasks01-kill-auto-founding-add-the-waiting-user-identity) | 7128–7278 |
-| 2026-09-05 | [phase-b/35 (unit R17) `tasks/03` — Azure org-scoped revocation — **UNIT R17 COMPLETE**](#2026-09-05-phase-b35-unit-r17-tasks03-azure-org-scoped-revocation-unit-r17-complete) | 7008–7127 |
-| 2026-09-05 | [phase-b/35 (unit R17) `tasks/02` — GCP resource IDs become per-grant](#2026-09-05-phase-b35-unit-r17-tasks02-gcp-resource-ids-become-per-grant) | 6910–7007 |
-| 2026-09-05 | [phase-b/35 (unit R17) `tasks/01` — the AWS issuer-trust / role split](#2026-09-05-phase-b35-unit-r17-tasks01-the-aws-issuer-trust-role-split) | 6798–6909 |
-| 2026-09-04 | [phase-b/34 (unit R16) `tasks/03` — the connect-panel region picker — **UNIT R16 COMPLETE**](#2026-09-04-phase-b34-unit-r16-tasks03-the-connect-panel-region-picker-unit-r16-complete) | 6656–6797 |
-| 2026-09-04 | [phase-b/34 (unit R16) `tasks/02` — the read-path fan-out](#2026-09-04-phase-b34-unit-r16-tasks02-the-read-path-fan-out) | 6544–6655 |
-| 2026-09-04 | [phase-b/34 (unit R16) `tasks/01` — region-list storage and the validator](#2026-09-04-phase-b34-unit-r16-tasks01-region-list-storage-and-the-validator) | 6434–6543 |
-| 2026-09-04 | [phase-b/33 (unit R15) `tasks/03` — T2 re-render, T3 escalation — **UNIT R15 COMPLETE**](#2026-09-04-phase-b33-unit-r15-tasks03-t2-re-render-t3-escalation-unit-r15-complete) | 6242–6433 |
-| 2026-09-04 | [phase-b/33 (unit R15) `tasks/02` — redacted lookup, the shared cache, the per-deployment switch](#2026-09-04-phase-b33-unit-r15-tasks02-redacted-lookup-the-shared-cache-the-per-deployment-switch) | 6096–6241 |
-| 2026-09-04 | [phase-b/33 (unit R15) `tasks/01` — the bounded pass, the knowledge base, T1 Guide](#2026-09-04-phase-b33-unit-r15-tasks01-the-bounded-pass-the-knowledge-base-t1-guide) | 5909–6095 |
-| 2026-09-04 | [phase-b/32 (unit R14) `tasks/03` — the evidence panel and the audit trail — **UNIT R14 COMPLETE*](#2026-09-04-phase-b32-unit-r14-tasks03-the-evidence-panel-and-the-audit-trail-unit-r14-complete) | 5732–5908 |
-| 2026-09-04 | [phase-b/32 (unit R14) `tasks/02` — the delegated cloud step: a signed single-purpose capability](#2026-09-04-phase-b32-unit-r14-tasks02-the-delegated-cloud-step-a-signed-single-purpose-capability) | 5566–5731 |
-| 2026-09-04 | [connector-experience chain committed (`54f6ed5`); no code this entry](#2026-09-04-connector-experience-chain-committed-54f6ed5-no-code-this-entry) | 5530–5565 |
-| 2026-09-04 | [phase-b/32 (unit R14) `tasks/01` — pre-flight readiness + the plain-language flow; connect panel](#2026-09-04-phase-b32-unit-r14-tasks01-pre-flight-readiness-the-plain-language-flow-connect-panel-extracted-from-settingstsx) | 5367–5529 |
-| 2026-09-04 | [phase-b/31 (unit R13) `tasks/03` — per-grant AWS names + the signed template URL — **UNIT R13 CO](#2026-09-04-phase-b31-unit-r13-tasks03-per-grant-aws-names-the-signed-template-url-unit-r13-complete) | 5222–5366 |
-| 2026-09-04 | [phase-b/31 (unit R13) `tasks/02` — the connector failure taxonomy](#2026-09-04-phase-b31-unit-r13-tasks02-the-connector-failure-taxonomy) | 5098–5221 |
-| 2026-09-03 | [phase-b/31 (unit R13) `tasks/01` — durable validation evidence + the `check_failed` status](#2026-09-03-phase-b31-unit-r13-tasks01-durable-validation-evidence-the-checkfailed-status) | 4974–5097 |
-| 2026-09-03 | [R12 `tasks/05`: the Connect cloud panel, and the unit closes](#2026-09-03-r12-tasks05-the-connect-cloud-panel-and-the-unit-closes) | 4710–4973 |
-| 2026-09-03 | [Correction to the `tasks/04` entry: the `deployment.md` criterion was ticked but only half done](#2026-09-03-correction-to-the-tasks04-entry-the-deploymentmd-criterion-was-ticked-but-only-half-done) | 4673–4709 |
-| 2026-09-03 | [phase-b/30 (unit R12) VD5(d) write-capable-role detection verified live; Azure RBAC propagation](#2026-09-03-phase-b30-unit-r12-vd5d-write-capable-role-detection-verified-live-azure-rbac-propagation-lag-found) | 4614–4672 |
-| 2026-09-03 | [phase-b/30 (unit R12) post-deploy verification: both hosted validators run live; one real defect](#2026-09-03-phase-b30-unit-r12-post-deploy-verification-both-hosted-validators-run-live-one-real-defect-found-and-fixed) | 4523–4613 |
-| 2026-09-03 | [phase-b/30 (unit R12) `tasks/04` — the Azure grant; **cross-tenant exchange VERIFIED LIVE**](#2026-09-03-phase-b30-unit-r12-tasks04-the-azure-grant-cross-tenant-exchange-verified-live) | 4341–4522 |
-| 2026-09-03 | [phase-b/30 (unit R12) `tasks/03` — the GCP grant (Workload Identity Federation); **live exchange](#2026-09-03-phase-b30-unit-r12-tasks03-the-gcp-grant-workload-identity-federation-live-exchange-verified) | 4134–4340 |
-| 2026-09-03 | [phase-b/30 (unit R12) `tasks/02` — the credential seam + the AWS grant; **live cross-account exc](#2026-09-03-phase-b30-unit-r12-tasks02-the-credential-seam-the-aws-grant-live-cross-account-exchange-verified) | 3871–4133 |
-| 2026-09-03 | [phase-b/30 (unit R12) `tasks/01` — the OIDC issuer + the `org_cloud_grants` record](#2026-09-03-phase-b30-unit-r12-tasks01-the-oidc-issuer-the-orgcloudgrants-record) | 3725–3870 |
-| 2026-09-01 | [phase-b/29 (unit X3) tasks/03 Step 8 — hosted clone sandboxed; **UNIT X3 COMPLETE, X1 UNBLOCKED*](#2026-09-01-phase-b29-unit-x3-tasks03-step-8-hosted-clone-sandboxed-unit-x3-complete-x1-unblocked) | 3595–3724 |
-| 2026-09-01 | [phase-b/29 (unit X3) tasks/03 Steps 1-7 — local-first execution; Step 8 (sandbox) not started](#2026-09-01-phase-b29-unit-x3-tasks03-steps-1-7-local-first-execution-step-8-sandbox-not-started) | 3458–3594 |
-| 2026-09-01 | [phase-b/29 (unit X3) tasks/02 — provider credential dispatch + `GIT_ASKPASS` injection; Step 5 f](#2026-09-01-phase-b29-unit-x3-tasks02-provider-credential-dispatch-gitaskpass-injection-step-5-folded-into-tasks03-by-user-decision) | 3342–3457 |
-| 2026-09-01 | [phase-b/29 (unit X3) tasks/01 — write-time URL validation + git-output redaction done; sandboxed](#2026-09-01-phase-b29-unit-x3-tasks01-write-time-url-validation-git-output-redaction-done-sandboxed-clone-step-5-blocked-and-reported) | 3229–3341 |
-| 2026-08-31 | [phase-b/19 (unit R1) tasks/03 — bundle ref pinned + deploy runbook staged; **live deploy NOT don](#2026-08-31-phase-b19-unit-r1-tasks03-bundle-ref-pinned-deploy-runbook-staged-live-deploy-not-done-no-signed-org) | 3180–3228 |
-| 2026-08-31 | [phase-1/08 (unit P7) tasks/03 — fail-loud load + `tenant_id ≡ org_id` validation](#2026-08-31-phase-108-unit-p7-tasks03-fail-loud-load-tenantid-orgid-validation) | 3101–3179 |
-| 2026-08-31 | [phase-1/08 (unit P7) tasks/02 — `GET /api/runtime/tenant-config` + `TenantRegistry` dual-source](#2026-08-31-phase-108-unit-p7-tasks02-get-apiruntimetenant-config-tenantregistry-dual-source) | 3007–3100 |
-| 2026-08-31 | [phase-1/08 (unit P7) tasks/01 — hosted-DB per-org runtime-config store + onboarding fields](#2026-08-31-phase-108-unit-p7-tasks01-hosted-db-per-org-runtime-config-store-onboarding-fields) | 2923–3006 |
-| 2026-08-31 | [phase-b/28 (unit R11) tasks/01 + tasks/02 — hosted webhook PR-review HITL gate — **UNIT R11 COMP](#2026-08-31-phase-b28-unit-r11-tasks01-tasks02-hosted-webhook-pr-review-hitl-gate-unit-r11-complete) | 2841–2922 |
-| 2026-08-30 | [phase-b/25 (unit R10) tasks/01 + tasks/02 — SRE reliability-posture digest + the consolidated Tr](#2026-08-30-phase-b25-unit-r10-tasks01-tasks02-sre-reliability-posture-digest-the-consolidated-track-c-read-only-proof-unit-r10-complete-track-c-r6-r10-complete) | 2746–2840 |
-| 2026-08-30 | [phase-b/24 (unit R9) tasks/01 — `pipeline-author` (draft-PR a repo-grounded pipeline file, never](#2026-08-30-phase-b24-unit-r9-tasks01-pipeline-author-draft-pr-a-repo-grounded-pipeline-file-never-deploy-unit-r9-complete) | 2678–2745 |
-| 2026-08-30 | [phase-b/23 (unit R8) tasks/01 + tasks/02 — pipeline read + re-run proposal, all three CI systems](#2026-08-30-phase-b23-unit-r8-tasks01-tasks02-pipeline-read-re-run-proposal-all-three-ci-systems-unit-r8-complete) | 2579–2677 |
-| 2026-08-30 | [phase-b/22 (unit R7) tasks/01 + tasks/02 — `ChangeProposal` + `infra-propose`/`infra-verify` + t](#2026-08-30-phase-b22-unit-r7-tasks01-tasks02-changeproposal-infra-proposeinfra-verify-the-org-scoped-sreops-gate-mode-b-one-mode-a-seam) | 2469–2578 |
-| 2026-08-30 | [phase-b/21 (unit R6) tasks/02 — Infrastructure agent + `--cloud`/`--question` + Activity digest](#2026-08-30-phase-b21-unit-r6-tasks02-infrastructure-agent---cloud--question-activity-digest) | 2391–2468 |
-| 2026-08-30 | [phase-b/27 (unit S5) tasks/01 — queue aging, colour bands, urgency with a stated reason](#2026-08-30-phase-b27-unit-s5-tasks01-queue-aging-colour-bands-urgency-with-a-stated-reason) | 2305–2390 |
-| 2026-08-30 | [phase-b/21 (unit R6) tasks/01 — read-only cloud-query foundation](#2026-08-30-phase-b21-unit-r6-tasks01-read-only-cloud-query-foundation) | 2205–2304 |
-| 2026-08-30 | [phase-b/26 (unit S4) — recommendations as a distinct record type — Mode A + Mode B, **UNIT S4 CO](#2026-08-30-phase-b26-unit-s4-recommendations-as-a-distinct-record-type-mode-a-mode-b-unit-s4-complete) | 2122–2204 |
-| 2026-08-30 | [phase-b/19 (unit R1) tasks/02 — `package-webhook` bundler + per-cloud ADO route + hosted enqueue](#2026-08-30-phase-b19-unit-r1-tasks02-package-webhook-bundler-per-cloud-ado-route-hosted-enqueue) | 2019–2121 |
-| 2026-08-30 | [phase-b/20 (unit R3) — webhook request-path de-blocking, Mode A + Mode B, **UNIT R3 COMPLETE**](#2026-08-30-phase-b20-unit-r3-webhook-request-path-de-blocking-mode-a-mode-b-unit-r3-complete) | 1957–2018 |
-| 2026-08-30 | [phase-b/19 (unit R1) Mode A + tasks/01 — contract table + packaging manifest format](#2026-08-30-phase-b19-unit-r1-mode-a-tasks01-contract-table-packaging-manifest-format) | 1887–1956 |
-| 2026-08-30 | [phase-b/18 (unit R4) tasks/03 — clean-container run GREEN + locked pair `v0.6.1`; **units R4 AND](#2026-08-30-phase-b18-unit-r4-tasks03-clean-container-run-green-locked-pair-v061-units-r4-and-r2-built) | 1800–1886 |
-| 2026-08-30 | [phase-b/18 (unit R4) tasks/01 + tasks/02 — deploy deleted, projector relocated, refs repointed](#2026-08-30-phase-b18-unit-r4-tasks01-tasks02-deploy-deleted-projector-relocated-refs-repointed) | 1655–1799 |
-| 2026-08-30 | [phase-b/16 (unit R2) tasks/03 — release + install half done; v0.6.0 shipped](#2026-08-30-phase-b16-unit-r2-tasks03-release-install-half-done-v060-shipped) | 1556–1654 |
-| 2026-08-30 | [phase-b/17 (unit S6) tasks/01 + tasks/02 + tasks/03 — **UNIT S6 COMPLETE**](#2026-08-30-phase-b17-unit-s6-tasks01-tasks02-tasks03-unit-s6-complete) | 1427–1555 |
-| 2026-08-30 | [phase-b/16 (unit R2) tasks/01 + tasks/02 done; tasks/03 partial](#2026-08-30-phase-b16-unit-r2-tasks01-tasks02-done-tasks03-partial) | 1357–1426 |
-| 2026-08-30 | [phase-b/15 (unit S3) tasks/01 + tasks/02 — **UNIT S3 COMPLETE**](#2026-08-30-phase-b15-unit-s3-tasks01-tasks02-unit-s3-complete) | 1267–1356 |
-| 2026-08-29 | [phase-b/11 (unit P6) task 03 (surfaces) — all Steps done; **unit P6 complete**](#2026-08-29-phase-b11-unit-p6-task-03-surfaces-all-steps-done-unit-p6-complete) | 1206–1266 |
-| 2026-08-29 | [phase-b/11 (unit P6) task 02 (capture at the engines) — all Steps done (new tests skipped per K7](#2026-08-29-phase-b11-unit-p6-task-02-capture-at-the-engines-all-steps-done-new-tests-skipped-per-k7) | 1145–1205 |
-| 2026-08-29 | [phase-b/11 (unit P6) task 01 (schema + record plumbing) — all Steps done (tests skipped per K7)](#2026-08-29-phase-b11-unit-p6-task-01-schema-record-plumbing-all-steps-done-tests-skipped-per-k7) | 1050–1144 |
-| 2026-08-29 | [phase-b/14 task 01 (`assigned_to` column, write path, read filter) — all Steps done](#2026-08-29-phase-b14-task-01-assignedto-column-write-path-read-filter-all-steps-done) | 946–1049 |
-| 2026-08-29 | [phase-b/10 task 03 (`/me` role field + minimal SPA gating) — Steps 1–5 done · **SPEC COMPLETE (u](#2026-08-29-phase-b10-task-03-me-role-field-minimal-spa-gating-steps-1-5-done-spec-complete-unit-s1) | 862–945 |
-| 2026-08-29 | [phase-b/10 task 02 (enforce admin on config routes) — Steps 1–6 done](#2026-08-29-phase-b10-task-02-enforce-admin-on-config-routes-steps-1-6-done) | 787–861 |
-| 2026-08-29 | [phase-b/10 task 01 (role column, migration, backfill, helpers) — Steps 1–5, 7 done](#2026-08-29-phase-b10-task-01-role-column-migration-backfill-helpers-steps-1-5-7-done) | 705–786 |
-| 2026-08-29 | [phase-b/13 task 03 (Wire the Native Skills) — Steps 1–7 done; **spec complete**](#2026-08-29-phase-b13-task-03-wire-the-native-skills-steps-1-7-done-spec-complete) | 603–704 |
-| 2026-08-29 | [phase-b/13 task 02 (`agent-cli report-run` + Local Spool) — Steps 1–9 done](#2026-08-29-phase-b13-task-02-agent-cli-report-run-local-spool-steps-1-9-done) | 493–602 |
-| 2026-08-29 | [phase-b/13 task 01 (Run Ingest Endpoint `POST /api/runs`) — Steps 1–7 done](#2026-08-29-phase-b13-task-01-run-ingest-endpoint-post-apiruns-steps-1-7-done) | 409–492 |
-| 2026-08-29 | [phase-b/12 task 03 (Live Cutover of app.vyomgrid.com) — Steps 10–12 done · P1 COMPLETE](#2026-08-29-phase-b12-task-03-live-cutover-of-appvyomgridcom-steps-10-12-done-p1-complete) | 313–408 |
-| 2026-08-29 | [phase-b/12 — decision only: `tenant_id="local"` history backfill (no code)](#2026-08-29-phase-b12-decision-only-tenantidlocal-history-backfill-no-code) | 294–312 |
-| 2026-08-29 | [phase-b/12 task 02 (Auth0 Tenant & OIDC Wiring) — Steps 7–9 done](#2026-08-29-phase-b12-task-02-auth0-tenant-oidc-wiring-steps-7-9-done) | 198–293 |
-| 2026-08-29 | [phase-b/12 task 01 (Delete the `local` Auth Mode) — Steps 1–6 done](#2026-08-29-phase-b12-task-01-delete-the-local-auth-mode-steps-1-6-done) | 90–197 |
+| 2026-09-11 | [phase-b/37 (unit S7) `tasks/03` — packets, sections, the spec gate — **UNIT S7 COMPLETE**](#2026-09-11-phase-b37-unit-s7-tasks03-packets-sections-the-spec-gate-unit-s7-complete) | 7821–7965 |
+| 2026-09-11 | [phase-b/37 (unit S7) `tasks/02` — the `cloud_change` card, and recommendations on every card](#2026-09-11-phase-b37-unit-s7-tasks02-the-cloudchange-card-and-recommendations-on-every-card) | 7633–7820 |
+| 2026-09-11 | [phase-b/37 (unit S7) `tasks/01` — the shared renderers: markdown and unified diffs](#2026-09-11-phase-b37-unit-s7-tasks01-the-shared-renderers-markdown-and-unified-diffs) | 7521–7632 |
+| 2026-09-05 | [phase-b/36 (unit P8) `tasks/03` — remove `POST /api/orgs`, team-add email, Members role UI — **U](#2026-09-05-phase-b36-unit-p8-tasks03-remove-post-apiorgs-team-add-email-members-role-ui-unit-p8-complete) | 7416–7520 |
+| 2026-09-05 | [phase-b/36 (unit P8) `tasks/02` — founder link: mint, email, consume](#2026-09-05-phase-b36-unit-p8-tasks02-founder-link-mint-email-consume) | 7281–7415 |
+| 2026-09-05 | [phase-b/36 (unit P8) `tasks/01` — kill auto-founding, add the waiting-user identity](#2026-09-05-phase-b36-unit-p8-tasks01-kill-auto-founding-add-the-waiting-user-identity) | 7130–7280 |
+| 2026-09-05 | [phase-b/35 (unit R17) `tasks/03` — Azure org-scoped revocation — **UNIT R17 COMPLETE**](#2026-09-05-phase-b35-unit-r17-tasks03-azure-org-scoped-revocation-unit-r17-complete) | 7010–7129 |
+| 2026-09-05 | [phase-b/35 (unit R17) `tasks/02` — GCP resource IDs become per-grant](#2026-09-05-phase-b35-unit-r17-tasks02-gcp-resource-ids-become-per-grant) | 6912–7009 |
+| 2026-09-05 | [phase-b/35 (unit R17) `tasks/01` — the AWS issuer-trust / role split](#2026-09-05-phase-b35-unit-r17-tasks01-the-aws-issuer-trust-role-split) | 6800–6911 |
+| 2026-09-04 | [phase-b/34 (unit R16) `tasks/03` — the connect-panel region picker — **UNIT R16 COMPLETE**](#2026-09-04-phase-b34-unit-r16-tasks03-the-connect-panel-region-picker-unit-r16-complete) | 6658–6799 |
+| 2026-09-04 | [phase-b/34 (unit R16) `tasks/02` — the read-path fan-out](#2026-09-04-phase-b34-unit-r16-tasks02-the-read-path-fan-out) | 6546–6657 |
+| 2026-09-04 | [phase-b/34 (unit R16) `tasks/01` — region-list storage and the validator](#2026-09-04-phase-b34-unit-r16-tasks01-region-list-storage-and-the-validator) | 6436–6545 |
+| 2026-09-04 | [phase-b/33 (unit R15) `tasks/03` — T2 re-render, T3 escalation — **UNIT R15 COMPLETE**](#2026-09-04-phase-b33-unit-r15-tasks03-t2-re-render-t3-escalation-unit-r15-complete) | 6244–6435 |
+| 2026-09-04 | [phase-b/33 (unit R15) `tasks/02` — redacted lookup, the shared cache, the per-deployment switch](#2026-09-04-phase-b33-unit-r15-tasks02-redacted-lookup-the-shared-cache-the-per-deployment-switch) | 6098–6243 |
+| 2026-09-04 | [phase-b/33 (unit R15) `tasks/01` — the bounded pass, the knowledge base, T1 Guide](#2026-09-04-phase-b33-unit-r15-tasks01-the-bounded-pass-the-knowledge-base-t1-guide) | 5911–6097 |
+| 2026-09-04 | [phase-b/32 (unit R14) `tasks/03` — the evidence panel and the audit trail — **UNIT R14 COMPLETE*](#2026-09-04-phase-b32-unit-r14-tasks03-the-evidence-panel-and-the-audit-trail-unit-r14-complete) | 5734–5910 |
+| 2026-09-04 | [phase-b/32 (unit R14) `tasks/02` — the delegated cloud step: a signed single-purpose capability](#2026-09-04-phase-b32-unit-r14-tasks02-the-delegated-cloud-step-a-signed-single-purpose-capability) | 5568–5733 |
+| 2026-09-04 | [connector-experience chain committed (`54f6ed5`); no code this entry](#2026-09-04-connector-experience-chain-committed-54f6ed5-no-code-this-entry) | 5532–5567 |
+| 2026-09-04 | [phase-b/32 (unit R14) `tasks/01` — pre-flight readiness + the plain-language flow; connect panel](#2026-09-04-phase-b32-unit-r14-tasks01-pre-flight-readiness-the-plain-language-flow-connect-panel-extracted-from-settingstsx) | 5369–5531 |
+| 2026-09-04 | [phase-b/31 (unit R13) `tasks/03` — per-grant AWS names + the signed template URL — **UNIT R13 CO](#2026-09-04-phase-b31-unit-r13-tasks03-per-grant-aws-names-the-signed-template-url-unit-r13-complete) | 5224–5368 |
+| 2026-09-04 | [phase-b/31 (unit R13) `tasks/02` — the connector failure taxonomy](#2026-09-04-phase-b31-unit-r13-tasks02-the-connector-failure-taxonomy) | 5100–5223 |
+| 2026-09-03 | [phase-b/31 (unit R13) `tasks/01` — durable validation evidence + the `check_failed` status](#2026-09-03-phase-b31-unit-r13-tasks01-durable-validation-evidence-the-checkfailed-status) | 4976–5099 |
+| 2026-09-03 | [R12 `tasks/05`: the Connect cloud panel, and the unit closes](#2026-09-03-r12-tasks05-the-connect-cloud-panel-and-the-unit-closes) | 4712–4975 |
+| 2026-09-03 | [Correction to the `tasks/04` entry: the `deployment.md` criterion was ticked but only half done](#2026-09-03-correction-to-the-tasks04-entry-the-deploymentmd-criterion-was-ticked-but-only-half-done) | 4675–4711 |
+| 2026-09-03 | [phase-b/30 (unit R12) VD5(d) write-capable-role detection verified live; Azure RBAC propagation](#2026-09-03-phase-b30-unit-r12-vd5d-write-capable-role-detection-verified-live-azure-rbac-propagation-lag-found) | 4616–4674 |
+| 2026-09-03 | [phase-b/30 (unit R12) post-deploy verification: both hosted validators run live; one real defect](#2026-09-03-phase-b30-unit-r12-post-deploy-verification-both-hosted-validators-run-live-one-real-defect-found-and-fixed) | 4525–4615 |
+| 2026-09-03 | [phase-b/30 (unit R12) `tasks/04` — the Azure grant; **cross-tenant exchange VERIFIED LIVE**](#2026-09-03-phase-b30-unit-r12-tasks04-the-azure-grant-cross-tenant-exchange-verified-live) | 4343–4524 |
+| 2026-09-03 | [phase-b/30 (unit R12) `tasks/03` — the GCP grant (Workload Identity Federation); **live exchange](#2026-09-03-phase-b30-unit-r12-tasks03-the-gcp-grant-workload-identity-federation-live-exchange-verified) | 4136–4342 |
+| 2026-09-03 | [phase-b/30 (unit R12) `tasks/02` — the credential seam + the AWS grant; **live cross-account exc](#2026-09-03-phase-b30-unit-r12-tasks02-the-credential-seam-the-aws-grant-live-cross-account-exchange-verified) | 3873–4135 |
+| 2026-09-03 | [phase-b/30 (unit R12) `tasks/01` — the OIDC issuer + the `org_cloud_grants` record](#2026-09-03-phase-b30-unit-r12-tasks01-the-oidc-issuer-the-orgcloudgrants-record) | 3727–3872 |
+| 2026-09-01 | [phase-b/29 (unit X3) tasks/03 Step 8 — hosted clone sandboxed; **UNIT X3 COMPLETE, X1 UNBLOCKED*](#2026-09-01-phase-b29-unit-x3-tasks03-step-8-hosted-clone-sandboxed-unit-x3-complete-x1-unblocked) | 3597–3726 |
+| 2026-09-01 | [phase-b/29 (unit X3) tasks/03 Steps 1-7 — local-first execution; Step 8 (sandbox) not started](#2026-09-01-phase-b29-unit-x3-tasks03-steps-1-7-local-first-execution-step-8-sandbox-not-started) | 3460–3596 |
+| 2026-09-01 | [phase-b/29 (unit X3) tasks/02 — provider credential dispatch + `GIT_ASKPASS` injection; Step 5 f](#2026-09-01-phase-b29-unit-x3-tasks02-provider-credential-dispatch-gitaskpass-injection-step-5-folded-into-tasks03-by-user-decision) | 3344–3459 |
+| 2026-09-01 | [phase-b/29 (unit X3) tasks/01 — write-time URL validation + git-output redaction done; sandboxed](#2026-09-01-phase-b29-unit-x3-tasks01-write-time-url-validation-git-output-redaction-done-sandboxed-clone-step-5-blocked-and-reported) | 3231–3343 |
+| 2026-08-31 | [phase-b/19 (unit R1) tasks/03 — bundle ref pinned + deploy runbook staged; **live deploy NOT don](#2026-08-31-phase-b19-unit-r1-tasks03-bundle-ref-pinned-deploy-runbook-staged-live-deploy-not-done-no-signed-org) | 3182–3230 |
+| 2026-08-31 | [phase-1/08 (unit P7) tasks/03 — fail-loud load + `tenant_id ≡ org_id` validation](#2026-08-31-phase-108-unit-p7-tasks03-fail-loud-load-tenantid-orgid-validation) | 3103–3181 |
+| 2026-08-31 | [phase-1/08 (unit P7) tasks/02 — `GET /api/runtime/tenant-config` + `TenantRegistry` dual-source](#2026-08-31-phase-108-unit-p7-tasks02-get-apiruntimetenant-config-tenantregistry-dual-source) | 3009–3102 |
+| 2026-08-31 | [phase-1/08 (unit P7) tasks/01 — hosted-DB per-org runtime-config store + onboarding fields](#2026-08-31-phase-108-unit-p7-tasks01-hosted-db-per-org-runtime-config-store-onboarding-fields) | 2925–3008 |
+| 2026-08-31 | [phase-b/28 (unit R11) tasks/01 + tasks/02 — hosted webhook PR-review HITL gate — **UNIT R11 COMP](#2026-08-31-phase-b28-unit-r11-tasks01-tasks02-hosted-webhook-pr-review-hitl-gate-unit-r11-complete) | 2843–2924 |
+| 2026-08-30 | [phase-b/25 (unit R10) tasks/01 + tasks/02 — SRE reliability-posture digest + the consolidated Tr](#2026-08-30-phase-b25-unit-r10-tasks01-tasks02-sre-reliability-posture-digest-the-consolidated-track-c-read-only-proof-unit-r10-complete-track-c-r6-r10-complete) | 2748–2842 |
+| 2026-08-30 | [phase-b/24 (unit R9) tasks/01 — `pipeline-author` (draft-PR a repo-grounded pipeline file, never](#2026-08-30-phase-b24-unit-r9-tasks01-pipeline-author-draft-pr-a-repo-grounded-pipeline-file-never-deploy-unit-r9-complete) | 2680–2747 |
+| 2026-08-30 | [phase-b/23 (unit R8) tasks/01 + tasks/02 — pipeline read + re-run proposal, all three CI systems](#2026-08-30-phase-b23-unit-r8-tasks01-tasks02-pipeline-read-re-run-proposal-all-three-ci-systems-unit-r8-complete) | 2581–2679 |
+| 2026-08-30 | [phase-b/22 (unit R7) tasks/01 + tasks/02 — `ChangeProposal` + `infra-propose`/`infra-verify` + t](#2026-08-30-phase-b22-unit-r7-tasks01-tasks02-changeproposal-infra-proposeinfra-verify-the-org-scoped-sreops-gate-mode-b-one-mode-a-seam) | 2471–2580 |
+| 2026-08-30 | [phase-b/21 (unit R6) tasks/02 — Infrastructure agent + `--cloud`/`--question` + Activity digest](#2026-08-30-phase-b21-unit-r6-tasks02-infrastructure-agent---cloud--question-activity-digest) | 2393–2470 |
+| 2026-08-30 | [phase-b/27 (unit S5) tasks/01 — queue aging, colour bands, urgency with a stated reason](#2026-08-30-phase-b27-unit-s5-tasks01-queue-aging-colour-bands-urgency-with-a-stated-reason) | 2307–2392 |
+| 2026-08-30 | [phase-b/21 (unit R6) tasks/01 — read-only cloud-query foundation](#2026-08-30-phase-b21-unit-r6-tasks01-read-only-cloud-query-foundation) | 2207–2306 |
+| 2026-08-30 | [phase-b/26 (unit S4) — recommendations as a distinct record type — Mode A + Mode B, **UNIT S4 CO](#2026-08-30-phase-b26-unit-s4-recommendations-as-a-distinct-record-type-mode-a-mode-b-unit-s4-complete) | 2124–2206 |
+| 2026-08-30 | [phase-b/19 (unit R1) tasks/02 — `package-webhook` bundler + per-cloud ADO route + hosted enqueue](#2026-08-30-phase-b19-unit-r1-tasks02-package-webhook-bundler-per-cloud-ado-route-hosted-enqueue) | 2021–2123 |
+| 2026-08-30 | [phase-b/20 (unit R3) — webhook request-path de-blocking, Mode A + Mode B, **UNIT R3 COMPLETE**](#2026-08-30-phase-b20-unit-r3-webhook-request-path-de-blocking-mode-a-mode-b-unit-r3-complete) | 1959–2020 |
+| 2026-08-30 | [phase-b/19 (unit R1) Mode A + tasks/01 — contract table + packaging manifest format](#2026-08-30-phase-b19-unit-r1-mode-a-tasks01-contract-table-packaging-manifest-format) | 1889–1958 |
+| 2026-08-30 | [phase-b/18 (unit R4) tasks/03 — clean-container run GREEN + locked pair `v0.6.1`; **units R4 AND](#2026-08-30-phase-b18-unit-r4-tasks03-clean-container-run-green-locked-pair-v061-units-r4-and-r2-built) | 1802–1888 |
+| 2026-08-30 | [phase-b/18 (unit R4) tasks/01 + tasks/02 — deploy deleted, projector relocated, refs repointed](#2026-08-30-phase-b18-unit-r4-tasks01-tasks02-deploy-deleted-projector-relocated-refs-repointed) | 1657–1801 |
+| 2026-08-30 | [phase-b/16 (unit R2) tasks/03 — release + install half done; v0.6.0 shipped](#2026-08-30-phase-b16-unit-r2-tasks03-release-install-half-done-v060-shipped) | 1558–1656 |
+| 2026-08-30 | [phase-b/17 (unit S6) tasks/01 + tasks/02 + tasks/03 — **UNIT S6 COMPLETE**](#2026-08-30-phase-b17-unit-s6-tasks01-tasks02-tasks03-unit-s6-complete) | 1429–1557 |
+| 2026-08-30 | [phase-b/16 (unit R2) tasks/01 + tasks/02 done; tasks/03 partial](#2026-08-30-phase-b16-unit-r2-tasks01-tasks02-done-tasks03-partial) | 1359–1428 |
+| 2026-08-30 | [phase-b/15 (unit S3) tasks/01 + tasks/02 — **UNIT S3 COMPLETE**](#2026-08-30-phase-b15-unit-s3-tasks01-tasks02-unit-s3-complete) | 1269–1358 |
+| 2026-08-29 | [phase-b/11 (unit P6) task 03 (surfaces) — all Steps done; **unit P6 complete**](#2026-08-29-phase-b11-unit-p6-task-03-surfaces-all-steps-done-unit-p6-complete) | 1208–1268 |
+| 2026-08-29 | [phase-b/11 (unit P6) task 02 (capture at the engines) — all Steps done (new tests skipped per K7](#2026-08-29-phase-b11-unit-p6-task-02-capture-at-the-engines-all-steps-done-new-tests-skipped-per-k7) | 1147–1207 |
+| 2026-08-29 | [phase-b/11 (unit P6) task 01 (schema + record plumbing) — all Steps done (tests skipped per K7)](#2026-08-29-phase-b11-unit-p6-task-01-schema-record-plumbing-all-steps-done-tests-skipped-per-k7) | 1052–1146 |
+| 2026-08-29 | [phase-b/14 task 01 (`assigned_to` column, write path, read filter) — all Steps done](#2026-08-29-phase-b14-task-01-assignedto-column-write-path-read-filter-all-steps-done) | 948–1051 |
+| 2026-08-29 | [phase-b/10 task 03 (`/me` role field + minimal SPA gating) — Steps 1–5 done · **SPEC COMPLETE (u](#2026-08-29-phase-b10-task-03-me-role-field-minimal-spa-gating-steps-1-5-done-spec-complete-unit-s1) | 864–947 |
+| 2026-08-29 | [phase-b/10 task 02 (enforce admin on config routes) — Steps 1–6 done](#2026-08-29-phase-b10-task-02-enforce-admin-on-config-routes-steps-1-6-done) | 789–863 |
+| 2026-08-29 | [phase-b/10 task 01 (role column, migration, backfill, helpers) — Steps 1–5, 7 done](#2026-08-29-phase-b10-task-01-role-column-migration-backfill-helpers-steps-1-5-7-done) | 707–788 |
+| 2026-08-29 | [phase-b/13 task 03 (Wire the Native Skills) — Steps 1–7 done; **spec complete**](#2026-08-29-phase-b13-task-03-wire-the-native-skills-steps-1-7-done-spec-complete) | 605–706 |
+| 2026-08-29 | [phase-b/13 task 02 (`agent-cli report-run` + Local Spool) — Steps 1–9 done](#2026-08-29-phase-b13-task-02-agent-cli-report-run-local-spool-steps-1-9-done) | 495–604 |
+| 2026-08-29 | [phase-b/13 task 01 (Run Ingest Endpoint `POST /api/runs`) — Steps 1–7 done](#2026-08-29-phase-b13-task-01-run-ingest-endpoint-post-apiruns-steps-1-7-done) | 411–494 |
+| 2026-08-29 | [phase-b/12 task 03 (Live Cutover of app.vyomgrid.com) — Steps 10–12 done · P1 COMPLETE](#2026-08-29-phase-b12-task-03-live-cutover-of-appvyomgridcom-steps-10-12-done-p1-complete) | 315–410 |
+| 2026-08-29 | [phase-b/12 — decision only: `tenant_id="local"` history backfill (no code)](#2026-08-29-phase-b12-decision-only-tenantidlocal-history-backfill-no-code) | 296–314 |
+| 2026-08-29 | [phase-b/12 task 02 (Auth0 Tenant & OIDC Wiring) — Steps 7–9 done](#2026-08-29-phase-b12-task-02-auth0-tenant-oidc-wiring-steps-7-9-done) | 200–295 |
+| 2026-08-29 | [phase-b/12 task 01 (Delete the `local` Auth Mode) — Steps 1–6 done](#2026-08-29-phase-b12-task-01-delete-the-local-auth-mode-steps-1-6-done) | 92–199 |
 
 <!-- END GENERATED: log-index -->
 
@@ -7627,3 +7629,337 @@ it to `built`).
 
 **Next session starts at `tasks/02`** (the `cloud_change` card + recommendations everywhere),
 after re-verifying this entry's criteria are still true.
+
+## 2026-09-11 — phase-b/37 (unit S7) `tasks/02` — the `cloud_change` card, and recommendations on every card
+
+**Spec:** [phase-b/37](../constitution/specs/phase-b/37-the-signer-sees-what-they-sign/spec-plan.md),
+task [`tasks/02`](../constitution/specs/phase-b/37-the-signer-sees-what-they-sign/tasks/02-cloud-change-card-and-recommendations.md),
+governing [ADR 0113](../decisions/0113-every-approval-card-shows-the-artifact-it-asks-a-person-to-sign-rendering-never-changes-what-is-signed.md).
+Stream `frontend-ux`. Session 2 of 3 (alone) — `tasks/03` not started.
+
+**`tasks/01`'s log entry re-verified before starting:** `src/components/Markdown.tsx` and
+`src/components/UnifiedDiff.tsx` exist, uncommitted at session start (later committed — see
+below); `node -e` confirmed `react-markdown@10.1.0` / `remark-gfm@4.0.1` still pinned. Held.
+
+**Baselines recorded before the first edit** (one small edit — the `APPROVAL_TITLE.cloud_change`
+copy line — landed just before the frontend baselines were run; it added one unused-until-now
+key and moved nothing rendered, so it does not affect the comparison below): `uv run pytest` —
+**653 passed, 12 skipped**, matching the spec's recorded baseline exactly. `npx vitest run` — **47
+passed, 7 files**, matching. `npx tsc --noEmit` — clean. `npm run build` — main chunk gzip 69.98 kB
+→ 70.00 kB (the one-line copy addition). `npm run test:visual` — **1 failed / 1 passed**: the light
+theme was already off by 1px (7322px vs 7323px) before any of this task's rendering changes,
+confirming the flake investigated below pre-dates this session (see "Visual flake" below).
+
+### Steps done
+
+1. Baselines above.
+2. **Copy and types.** `APPROVAL_TITLE.cloud_change` = "Is this plan sanctioned to run?" (the exact
+   phrase from `hitl-decision-model.md` row 11) and a `CLOUD_CHANGE` block in `src/copy.ts`
+   (headings, the "We never run these — you run them in your own terminal." line, verification
+   labels, `approveLabel`, `reasonHint`, the raw-proposal disclosure summary). `CloudChangePayload`
+   + `CloudChangeProposal`/`CloudChangeCommand`/`CloudChangeExpectedCheck`/`CloudChangeVerification`/
+   `CloudChangeVerificationCheck` in `src/types.ts`, mirroring exactly what `POST /api/cloud-proposals`
+   writes (`agent_monitoring/api/_app.py::api_ingest_cloud_proposal`, `ChangeProposal.to_dict()` —
+   `agent_core/cloud_ops/proposal.py`) and what `POST /api/cloud-proposals/{id}/verification` merges
+   in (`CheckResult.to_dict()` — `agent_core/cloud_ops/verify.py`) — read from source, not guessed,
+   per the task's Before-you-start warning.
+3. **The `isCloudChange` branch in `Approvals.tsx`**, in the specified order: summary lead; risk
+   level as a `Chip` beside the risk text; rationale through `<Markdown>`; each command in the
+   existing `ConnectCloud/CopyBlock` with its purpose; the read-only `expected_check` list
+   (`argv → expect`); `iac_patch` through `<UnifiedDiff>` when present; rollback through
+   `<Markdown>`; the recorded `verification` (an overall pass/fail `Chip` plus each check's
+   status/observed value); the existing "Nobody is assigned yet — an org admin can sign off
+   instead." wording (reused verbatim from the `ui_review`/`Level1Panel` precedent, not a new
+   string) when `assignee_is_substitute`; the raw `proposal` JSON behind a `Disclosure` with
+   `open={false}`. Icon selection extended to route `cloud_change` to `ShieldQuestion`, matching
+   the other sanction-type gates. New CSS: `.risk-low/medium/high` and `.verification-pass/fail`
+   on the existing `--green-soft`/`--yellow-soft`/`--red-soft` tokens (same pattern as
+   `.age-band-*`).
+4. **`recycle` on a `cloud_change` row — investigated, not fixed.** Read
+   `resolve_approval_decision` (`agent_monitoring/api/_helpers.py:3567`) and
+   `_resolve_recycle_packet_id` (`:3485`): recycle resolves its target packet from a caller-supplied
+   `packetId` or one of `packet_id`/`feature_spec_packet_id`/`test_plan_packet_id`/
+   `deployment_view_packet_id` inside `patch_data`. A `cloud_change` row's `patch_data`
+   (`{summary, proposal, pr_url, assignee_is_substitute, verification?}`) carries none of those
+   keys, and `DecisionActions` never passes a `packetId` for this type (only `planning_question`
+   passes `answers`; no caller anywhere supplies `packetId` for `cloud_change`). So
+   `_resolve_recycle_packet_id` always returns `None`, and `resolve_approval_decision` always raises
+   `ValueError("'recycle' requires packet_id naming the packet to regenerate")` — a 400 on every
+   attempt. **Recorded as a finding, verb set left unchanged** (VD1/Review Note per the task): the
+   Recycle button stays visible on a `cloud_change` card and will always fail server-side until a
+   follow-up unit either hides it for this type or teaches `resolve_approval_decision` a
+   `cloud_change` recycle producer. Not this spec's scope to fix.
+5. **Lifted `RecommendationsBlock`** out of `Dossier.tsx` into
+   `src/components/RecommendationsBlock.tsx`. Props: `approval`, an **optional**
+   `recommendations` list, `membersById`, `onAction` — given the list it renders it; without one
+   (self-managed) it calls the new `fetchRecommendations(approvalId)` (`api.ts`, wrapping the
+   existing `GET /api/approvals/{id}/recommendations`) in a `useEffect`. Pending: list + add form;
+   resolved: list only, no form (`canRecommend = approval.status === "pending"`, unchanged logic).
+   A failed post surfaces in the component's own error banner (unchanged `setError(String(e))`
+   pattern — a `409` after someone else resolves the gate renders there, not a crash). Its former
+   inline `style={{ marginTop: 8, paddingLeft: 8, borderLeft: … }}` /
+   `style={{ alignItems: "baseline" }}` / `style={{ fontStyle: "italic" }}` became
+   `.dossier-recommendations` / `.dossier-recommendations .settings-row` / `.recommendation-body`
+   classes in `index.css` (A6 scale, no new inline style).
+6. **Rendered on every Inbox card.** `Approvals.tsx` imports the lifted component and renders
+   `<RecommendationsBlock approval={approval} membersById={members} onAction={onResolved} />`
+   unconditionally (both pending and resolved cards — a resolved card's own `canRecommend` hides
+   just the add form), placed after the last artifact block and before the
+   `{!approval.resolved_at && <DecisionActions …>}` block. `Dossier.tsx`'s two call sites
+   (`SectionRow`, `Level1Panel`) renamed their `gate={gate}` prop to `approval={gate}` and kept
+   passing `recommendations={dossier.recommendations?.[gate.id] ?? []}` — the Dossier page makes
+   **no** new request. Removed from `Dossier.tsx`: the local `RecommendationsBlock` function, the
+   now-unused `addRecommendation` and `Recommendation` imports (`noUnusedLocals`/
+   `noUnusedParameters` are both `true` in `tsconfig.json` — confirmed via `npx tsc --noEmit`).
+7. **Story fixtures** (`src/test/visual/story.tsx`): a tenth approval `a10`, type `cloud_change`,
+   with two commands, an `iac_patch` and a `verification` (one failed check, `assignee_is_substitute:
+   true`). `window.fetch`'s mock gained a `RECOMMENDATIONS` map keyed by approval id, matched via a
+   `/approvals/([^/]+)/recommendations` regex checked **before** the existing `/approvals` substring
+   branch (recommendation URLs also contain `/approvals`): `a1` (pending) gets one recommendation so
+   it shows the recommendation **and** the add form; `a8` (resolved) gets one so it shows the
+   recommendation and **no** form; every other card's mocked `[]` renders "No recommendations yet."
+   plus the add form for the ones still pending. Inspected the rendered story (cropped screenshots,
+   both themes): the `cloud_change` card shows the summary, the `low` risk chip, rationale, both
+   commands each in its own `CopyBlock` with a `Copy` button, the checks list, the `iac_patch` as a
+   collapsible two-sided diff (`+1 −1`, red/green lines), rollback, a red "Failed" verification chip
+   with the failing check's observed value, the substitute-assignee line, and the raw proposal
+   behind a closed disclosure (rendered open in the screenshot only because `ui.pw.ts` force-opens
+   every `<details>` before capturing — the actual DOM has no `open` attribute, confirmed by React
+   omitting a `false` boolean prop). `a1`'s recommendation and add form, and `a8`'s recommendation
+   with no form, both render as expected. Re-baselined with `--update-snapshots`; both themes passed
+   immediately after.
+8. Docs closed (this entry, map/05, hitl-decision-model.md — see below).
+
+### Evaluation Criteria — verified
+
+1. **The card shows the proposal.** Confirmed by inspection of the re-baselined screenshots (Step
+   7): summary, risk chip, exactly two `CopyBlock`s (the fixture's two commands), the checks list,
+   the `iac_patch` as a two-sided diff with added/removed lines distinguished, the rollback, and the
+   verification result. `grep -n "open=\"false\"" src/components/*.tsx` — not applicable (React
+   never serializes a `false` boolean attribute); confirmed instead that the raw-proposal
+   `Disclosure` is passed `open={false}` in source and the rendered DOM (outside the forced-open
+   test step) carries no `open` attribute — the same mechanism `tasks/01`'s `UnifiedDiff` relies on.
+   ✅
+2. **It has a name.** `grep -n "cloud_change" src/copy.ts` → the `APPROVAL_TITLE` entry
+   (`cloud_change: "Is this plan sanctioned to run?"`); the rendered title in the screenshot is that
+   string, not `APPROVAL_TITLE_DEFAULT` ("A change is ready to merge"). ✅
+3. **Nothing executes.** The `isCloudChange` branch's only handling of `argv` is
+   `c.argv.join(" ")` passed to `<CopyBlock text={…}>`, which only writes to the clipboard or offers
+   a blob download (`ConnectCloud/CopyBlock.tsx`) — no `fetch`/`request` call anywhere touches a
+   command's `argv`. `git diff --stat -- agent_monitoring/api agent_monitoring/db.py
+   agent_monitoring/db_sqlite.py agent_monitoring/db_postgres.py agent_core` → empty. ✅
+4. **One `RecommendationsBlock`.** `grep -rn "function RecommendationsBlock" src` → exactly one
+   hit, `src/components/RecommendationsBlock.tsx`. `Dossier.tsx` imports it
+   (`import RecommendationsBlock from "../components/RecommendationsBlock";`). ✅
+5. **Every Inbox card has it, and it behaves.** Confirmed in the re-baselined screenshot: `a1`
+   (pending) shows its recommendation **and** the add form; `a8` (resolved) shows its
+   recommendation and **no** form. A stubbed `409` was not separately exercised as a throwaway
+   harness this session — `handleAdd`'s `catch (e) { setError(String(e)) }` path is unchanged from
+   the pre-lift component (which already rendered a caught error in `.error-banner`, not a crash);
+   this criterion is verified by code identity with the pre-lift behaviour rather than a fresh
+   repro, named here rather than silently assumed. ⚠️ partially verified — see "Unverified" below.
+6. **The Dossier page makes no new requests.** `Dossier.tsx`'s two `<RecommendationsBlock>` call
+   sites both still pass `recommendations={dossier.recommendations?.[gate.id] ?? []}` from the
+   existing dossier-detail map; `PacketInspector`/`fetchDossier` etc. are untouched. ✅
+7. **Frontend signals.** `npx tsc --noEmit` — clean. `npx vitest run` — 47 passed, 7 files,
+   `git diff --stat -- 'src/**/*.test.tsx'` empty (no test file edited or added, K7). `npm run
+   build` — exit 0, main chunk gzip 70.22 kB (the `Markdown`/`CopyBlock`/`RecommendationsBlock`
+   chunks now code-split separately). `npm run test:visual` — pre-re-baseline failure list named
+   both themes (the light diff spanning the `cloud_change` card and every recommendations block;
+   the dark diff the same), both new; passed immediately after `--update-snapshots`. **Flaky on
+   repeat runs since** — see "Visual flake investigated" below; not treated as a criterion failure. ✅
+8. **`uv run pytest`** — 653 passed, 12 skipped, unchanged. `git diff --stat -- '*.py'
+   agent_monitoring/api agent_core` → empty (no Python touched anywhere in this task). ✅
+9. **Step 4's finding is recorded** — see Step 4 above, by the exact code path
+   (`_resolve_recycle_packet_id` / `resolve_approval_decision`) that decides it. ✅
+
+### Unverified / out of scope (named, not silently skipped)
+
+- **Criterion 5's `409` case** was verified by code-identity with the pre-lift `Dossier.tsx`
+  component (unchanged catch/error-banner path) rather than by a fresh throwaway-harness repro this
+  session. If a future session wants a direct repro, `tasks/01`'s pattern (a deleted
+  `src/test/_throwaway_*.test.tsx`) is the precedent.
+- **Visual flake investigated, not fixed.** `npm run test:visual` failed intermittently on the
+  light theme across ~10 repeat runs after re-baselining (roughly half passed, half failed by a
+  few px — heights oscillating between two discrete values, e.g. 9987px/9990px). The failing diff
+  spans from just below the page header to the bottom of the page — a global reflow, not something
+  localised to the `cloud_change` card or the new recommendations blocks. Root cause: `index.css`'s
+  self-hosted Inter `@font-face` rules use `font-display: swap` — the page first paints in the
+  fallback system font, then reflows a few px once Inter finishes loading, and `playwright.config.ts`
+  sets `expect.toHaveScreenshot.maxDiffPixels: 0` (zero tolerance). The same class of flake (1px,
+  light theme only) was present in this session's very first baseline run, **before any code was
+  touched**, confirming it predates `tasks/02`; it now surfaces more often only because the page is
+  taller (more content → more chances for the same sub-pixel rounding to cross a whole-pixel
+  threshold), not because the new content itself is non-deterministic. Not fixed here:
+  `font-display`/`maxDiffPixels` are shared test-infrastructure, not this task's `cloud_change` card
+  or `RecommendationsBlock` (VD1 — out of scope for a rendering-only task). The snapshots committed
+  in `0552a65` are from a clean `--update-snapshots` run (2 passed) taken during this session.
+
+**Files touched:** `agent_monitoring/frontend/src/copy.ts` (`APPROVAL_TITLE.cloud_change`,
+`CLOUD_CHANGE`), `src/types.ts` (`CloudChangePayload` + 4 sub-types), `src/api.ts`
+(`fetchRecommendations`), new `src/components/RecommendationsBlock.tsx`, `src/pages/Approvals.tsx`
+(imports, `isCloudChange` branch, icon selection, `approveLabel`/`reasonPlaceholder`,
+`<RecommendationsBlock>` on every card), `src/pages/Dossier.tsx` (removed the local
+`RecommendationsBlock` + its now-unused imports, both call sites renamed `gate=` → `approval=`),
+`index.css` (`.risk-*`, `.verification-*`, `.dossier-recommendations`/`.recommendation-body`),
+`src/test/visual/story.tsx` (the `a10` fixture, the `RECOMMENDATIONS` fetch stub) and its two
+re-baselined snapshot PNGs. Docs: this entry; `docs/constitution/product/map/05-surface-map.md`
+(new `cloud_change` card slab; the `RecommendationsBlock` paragraph now says Inbox and Dossier);
+`docs/product/hitl-decision-model.md` row 11 (card ⬜ → ✅, dated).
+
+**Committed:** the user committed and pushed all of the code + snapshot changes above as `0552a65`
+("s7 commity") on `main` mid-session, before the docs closing pass. The three doc edits above
+(this entry, map/05, hitl-decision-model.md) were written after that push and are **not
+committed** (K8) — they land in a future commit once asked.
+
+**Spec Status line:** unchanged (`decisions-closed`; `tasks/03` remains — only it flips the line to
+`built`).
+
+**Next session starts at `tasks/03`** (packets, sections, the spec gate), after re-verifying this
+entry's criteria are still true.
+
+## 2026-09-11 — phase-b/37 (unit S7) `tasks/03` — packets, sections, the spec gate — **UNIT S7 COMPLETE**
+
+**Spec:** [phase-b/37](../constitution/specs/phase-b/37-the-signer-sees-what-they-sign/spec-plan.md),
+task [`tasks/03`](../constitution/specs/phase-b/37-the-signer-sees-what-they-sign/tasks/03-packets-sections-and-the-spec-gate.md),
+governing [ADR 0113](../decisions/0113-every-approval-card-shows-the-artifact-it-asks-a-person-to-sign-rendering-never-changes-what-is-signed.md).
+Stream `frontend-ux`. Session 3 of 3 (alone) — the spec's last task; it owns the Status flip.
+
+**`tasks/02`'s log entry re-verified before starting:** `RecommendationsBlock`, the `isCloudChange`
+branch, the `cloud_change` copy/types, `fetchRecommendations` and the re-baselined visual snapshots
+were all present on disk exactly as that entry describes (`git status`/`grep` confirmed); the code
+was committed and pushed as `0552a65`, the three doc edits (that entry, `map/05`,
+`hitl-decision-model.md`) were uncommitted, as recorded. Nothing had changed since. The `recycle`-on-
+`cloud_change`-always-400s finding stands, unchanged, out of scope here too.
+
+**Baselines recorded before the first edit:** `uv run pytest` — **653 passed, 12 skipped**, matching.
+`npx vitest run` — **47 passed, 7 files**, matching, `Dossier.test.tsx` green unedited. `npx tsc
+--noEmit` — clean. `npm run build` — exit 0, main chunk gzip **70.22 kB** (matching the recorded
+baseline going in).
+
+### Steps done
+
+1. Baselines above.
+2. **`src/components/PacketContents.tsx`** (new). A per-type `FIELD_MAP` — label and display order
+   only, mirroring `PACKET_TYPES`' `required_fields`/`optional_fields`
+   (`agent_monitoring/packet_types.py`), plus `spec_markdown` for `feature_spec` (the document a PM
+   actually signs — read from `_run_feature_planning`'s `feature_spec_payload`, not declared in the
+   type registry since ADR 0099 froze the producer/consumer shape, not every payload key). How a
+   field renders is decided from its **runtime value**, not a hardcoded kind per field: a string
+   through `<Markdown>`; an array of strings as a `<ul>`; an array of objects as one line per item
+   (`objectLine` — joins each object's own primitive `key: value` pairs); an empty array as "none
+   given"; any other shape (a single object, e.g. `repo_handoff.slice`) is left out of the contents
+   view, visible only in the raw disclosure. Keys starting `_` and `shape_review` are never in
+   `FIELD_MAP`, so they never render outside the raw payload — `open={false}`, every key, unfiltered.
+   An unrecognised `type` renders the raw disclosure only.
+3. **`PacketInspector`** (`Dossier.tsx`): each packet row became a `settings-section` (header row,
+   then `PacketContents` for every non-`absent` packet, then the Sign button for a `draft` — contents
+   **before** Sign, ADR 0113 §1). `sign()`/`signPacket` untouched (VD11).
+4. **The dossier `feature_spec` gate.** `fetchPackets("dossier", id)` lifted from `PacketInspector`
+   into `DossierPage`, passed down as `packets` + `reloadPackets` to `PacketInspector` and as
+   `packets` to every `SectionRow`. Section 03's row (new `latestFeatureSpecPacket` helper — highest
+   `version` among `status !== "superseded"`) renders that packet's `PacketContents`, or "No spec has
+   been produced for this feature yet."
+5. **Section text on the `section_ratification` card.** `fetchProductBaselineSection(productId,
+   arc42Section)` added to `api.ts`, wrapping the existing `GET /api/products/{product_id}/baseline/
+   {arc42_section}` — reusing the **already-exported** `BaselineSectionDetail` type from `api.ts`
+   (a first pass added a duplicate of the same name in `types.ts`; `tsc` caught the conflict
+   immediately, removed). In `Approvals()`, `productId` is resolved once per `load()`, only when the
+   loaded approvals include a `section_ratification`, via `ensureOrgProductProfile(identity.org_id)`.
+   Each `section_ratification` `ApprovalCard` parses `patch_data.arc42_section`/`target_version`/
+   `supersedes` (the fields `create_section_ratification_approval` writes,
+   `agent_monitoring/db_sqlite.py:478`) and fetches that section in a `useEffect`. Four outcomes,
+   checked in this order so a fail mode always wins over the text: a failed fetch says so plainly; a
+   section `version` that no longer equals `target_version` says approving will be refused; otherwise
+   **no `supersedes`** leads with the full text via `<Markdown>` (headed with the version), placed
+   **before** the existing "View delta" toggle; **`supersedes` present** leaves the delta as the lead
+   and puts the text behind a `Disclosure open={false}` placed **after** the toggle (product-vision
+   §6.1). None of the four hides the delta toggle or the decision verbs (ADR 0113 §1 / ADR 0110 §3).
+6. **Docs closed** (this entry; `hitl-decision-model.md` rows 4/5 + the 2026-09-11 update note;
+   `approval-model.md` rule 6; `map/01-feature-map.md`'s F7c `PacketInspector` row; `map/05` § Web
+   UI — new `PacketContents` and `section_ratification`-text slabs; the spec's own Status line).
+
+### Evaluation Criteria — verified
+
+All verified in a throwaway jsdom harness (`src/test/_throwaway_s7_tasks03.test.tsx`, deleted after
+use, K7) plus the real command output below.
+
+1. **No Sign without its artifact.** `PacketContents` rendered directly with a `draft` `feature_spec`
+   (`spec_markdown` holding a heading + a markdown table, `acceptance_criteria: []`): DOM pasted —
+   `<table>` present (`querySelector("table")` true), "none given" present for acceptance criteria.
+   `PacketInspector` places `PacketContents` before the `<button>Sign</button>` in source order
+   (Step 3) — confirmed by reading the rendered markup. ✅
+2. **`test_plan` cases render.** Three `cases` ⇒ `container.querySelectorAll("ul li").length === 3`
+   (one line per case: `name: … · description: … · source: …`), plus the coverage-notes paragraph.
+   Pasted. ✅
+3. **Internal keys stay internal.** `_recycle_action` and `shape_review` absent from the contents
+   view, present inside the raw `<details>` (`JSON.stringify(payload, null, 2)`), which carries no
+   `open` attribute (`container.querySelector("details")?.hasAttribute("open")` → `false`). Pasted. ✅
+4. **No request body changed.** `git diff -- src/api.ts` (working-tree diff, on top of `0552a65`
+   which already carries `tasks/02`'s `fetchRecommendations`): `signPacket` untouched; only
+   `fetchProductBaselineSection` added. Pasted above (Step 5). ✅
+5. **Section text, both ways.** One Inbox render with four `section_ratification` fixtures (first,
+   superseding, version-mismatch, failed-fetch) and a stubbed `fetch` covering
+   `/product-profile`/`/baseline/{section}`/`/approvals`: body text confirmed to contain "Requirements"
+   (first ratification's table text), "Building blocks text." (superseding fixture's text, present
+   though behind a closed `<details>` — `document.body.textContent` includes closed-details content
+   in jsdom), "opened against an earlier version" (mismatch), "could not load the section text"
+   (failed fetch — mocked as `{ok: false, status: 404}`); `screen.queryAllByText(/Approve/).length`
+   was `13` (non-zero across all four resolved-nothing cards) — the verb buttons stayed rendered.
+   Pasted. ✅
+6. **One product lookup, and only when needed.** Single call site:
+   `agent_monitoring/frontend/src/pages/Approvals.tsx`'s `useEffect` calling
+   `ensureOrgProductProfile(identity.org_id)`, guarded on
+   `approvals.some((a) => a.type === "section_ratification")`, at page level (`Approvals()`), not
+   inside `ApprovalCard`. Fires once per `load()` (i.e. once per Inbox load), matching VD8's "once per
+   Inbox load". ✅
+7. **One packets request per Dossier load.** `grep -n "fetchPackets(" src/pages/Dossier.tsx` → one
+   hit, inside `DossierPage::loadPackets`; `PacketInspector` and the section-03 `SectionRow` both
+   read the `packets` prop, no second fetch. ✅
+8. **No backend change across the whole spec.** `git diff --stat -- '*.py' agent_monitoring/api
+   agent_core cc02b1f` (the commit immediately before `tasks/01`'s work, against the current working
+   tree) → empty. ✅
+9. **Frontend signals.** `npx tsc --noEmit` — clean. `npx vitest run` — **47 passed, 7 files**,
+   `Dossier.test.tsx` green unedited, `git diff --stat -- 'src/**/*.test.tsx'` empty (K7 — no
+   permanent test added or edited). `npm run build` — exit `0`, main chunk gzip **70.22 kB → 70.46
+   kB**. `npm run test:visual` — first run after the code change failed both themes (`9987px` vs
+   `9990px`, the same ±3px oscillation `tasks/02`'s entry root-caused to `font-display: swap` +
+   `maxDiffPixels: 0`, pre-dating this session); re-baselined once with `--update-snapshots` (2
+   passed) — `git status --short` on the snapshot directory showed **no diff**, i.e. the regenerated
+   PNGs were byte-identical to the already-committed ones, confirming the story's rendered content is
+   unchanged by this task (the new SPA code paths are inert against the existing `a1`–`a10` fixtures,
+   none of which is a `section_ratification` with `arc42_section` set, and `a7`'s section-ratification
+   fixture has no `arc42_section` in its `patch_data` so the new fetch effect no-ops for it). A repeat
+   run after that showed the identical flaky pattern (light failed, dark passed) — confirming it is
+   the pre-existing flake, not new content; not chased further, per the task's explicit instruction. ✅
+10. **`uv run pytest`** — 653 passed, 12 skipped, unchanged. `git diff --stat -- '*.py'` → empty. ✅
+11. **The docs now read true, and the rollup agrees.** Reconciled hitl rows 4 and 5 (pasted in
+    `hitl-decision-model.md`, dated 2026-09-11) and `approval-model.md` rule 6 (its "not built"
+    clause replaced with "built 2026-09-11"). `uv run python scripts/spec_status_rollup.py --write`
+    then `--check` — see below. ✅
+
+### Rollup
+
+`uv run python scripts/spec_status_rollup.py --write` then `--check` — exits `0`, this spec's Status
+line renders as `built` in `specs/README.md`, `not-built.md` (phase-b/37 removed) and `CLAUDE.md` §8.
+
+**Files touched:** new `src/components/PacketContents.tsx`; `src/pages/Dossier.tsx` (lifted
+`fetchPackets`, `PacketInspector`'s packet-row structure, `SectionRow`'s section-03 spec block,
+`latestFeatureSpecPacket`); `src/pages/Approvals.tsx` (ratification patch_data parsing, the section-
+text fetch effect, the four-branch render, `productId` resolution + prop); `src/api.ts`
+(`fetchProductBaselineSection`); `src/copy.ts` (`PACKET_CONTENTS`, `SECTION_RATIFICATION`). Docs:
+this entry; `docs/product/hitl-decision-model.md` (rows 4/5, the 2026-09-11 update note);
+`docs/product/approval-model.md` (rule 6); `docs/constitution/product/map/01-feature-map.md` (F7c);
+`docs/constitution/product/map/05-surface-map.md` (§ Web UI, two new slabs); this spec's `spec-plan.md`
+Status line.
+
+**Unverified / out of scope (named, not silently skipped):**
+- The `recycle`-on-`cloud_change` 400 (tasks/02's finding) — untouched, still out of scope.
+- No live hosted deployment or real multi-viewer walkthrough — every criterion ran against jsdom
+  harnesses, the vitest suite, and the visual-regression story with a stubbed `fetch`.
+
+**Committed:** nothing in this session (K8) — the working tree carries `tasks/03`'s code + docs on
+top of the already-pushed `0552a65`, awaiting the user's go-ahead to commit.
+
+**Unit S7 is complete.** All three task files built and verified. Spec Status line flipped to
+`built`. Nothing queued next from this spec.

@@ -423,6 +423,13 @@ def _run_feature_planning(
                 "acceptance_criteria": [],
                 "spec_markdown": result.spec_plan,
             }
+            # unit A7 (ADR 0114 §1/§2, VD4, VD7): optional payload keys, omitted (never
+            # ""/[]) when the agent produced nothing — task 04 renders an absent key as
+            # "none given". `summary` above is untouched (Review Note 3).
+            if result.plain_summary:
+                feature_spec_payload["plain_summary"] = result.plain_summary
+            if result.alternatives:
+                feature_spec_payload["alternatives_considered"] = result.alternatives
             if recycle_producer_action and recycle_producer_argv:
                 # Unit D12 tasks/02: stashed on every feature_spec packet, recycle or
                 # not, so a *future* recycle of this one has something to replay.
@@ -454,8 +461,15 @@ def _run_feature_planning(
                 build_argv_extra=["--repo-path", str(repo_root)],
                 feature_spec_packet_id=feature_spec_packet["id"],
             )
+            # unit A7 (VD4, VD7): same omit-when-empty convention as the packet payload
+            # above — set only when the agent produced something, so `model_dump_json`'s
+            # `exclude_none=True` below drops the key entirely rather than writing null.
+            if result.plain_summary:
+                spec_approval.plain_summary = result.plain_summary
+            if result.alternatives:
+                spec_approval.alternatives_considered = result.alternatives
             approval_id = monitoring_db.create_feature_spec_build_approval(
-                conn, run_record.run_id, spec_approval.model_dump_json()
+                conn, run_record.run_id, spec_approval.model_dump_json(exclude_none=True)
             )
             notify_approval_created(
                 "feature_spec_build",

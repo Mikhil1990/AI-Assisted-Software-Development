@@ -302,7 +302,7 @@ target persona** among the questions (`FeaturePlanningAgent` tags each; vocabula
 `{product_manager, domain_expert}`, an untagged question keeps `persona=NULL`). `persona` records the
 *question's* target; `assigned_to` is resolved down VD4's chain — the ratified persona's
 `dossiers.claims_json` claim → a `level_1_decision`-eligible signer's claim → `NULL` (org-admin
-substitute). `patch_data` carries `{round, questions: [{question, persona}], planning_replay_action,
+substitute). `patch_data` carries `{round, questions: [{question, persona, options?}], planning_replay_action,
 planning_replay_argv, answers?: [...]}` — `answers` (one per question, same order) is written on
 resolve. Resolved through `POST /api/approvals/{id}/approve` (body `{answers}` — **422 without it**)
 or `POST /api/approvals/{id}/decision`: `approve`/`approve_with_conditions` record the answers,
@@ -313,6 +313,19 @@ re-enqueues `plan … --clarifying-answers <file>` via `agent_core.orchestrator.
 are surfaced (`patch_data.round`, one past the highest already opened for the dossier), never capped
 (VD8). Store helpers `create_planning_question_approval` / `find_planning_question_approvals`, paired
 across both backends.
+
+**Unit A7 ([ADR 0114](../../../decisions/0114-a-plain-language-summary-is-written-in-the-call-that-produces-the-artifact-and-is-signed-with-it.md)
+§4, spec [phase-3/07](../../specs/phase-3/07-plain-language-layer-and-agent-proposed-options/spec-plan.md)
+`tasks/03`–`04`):** a question entry MAY additionally carry `options: [{text, recommended}]` —
+`FeaturePlanningAgent`'s Format A may offer two to four plausible answers per question, marker `*
+<option>` (never `-`, which the parser already reads as a new question — Review Note 2), at most one
+suffixed `(recommended)`. A question with no option lines keeps exactly `{question, persona}`, no
+`options` key (VD9). `_open_planning_question_gates` passes `questions` through unchanged — options
+ride `patch_data` for free. **The resolve contract is completely unchanged**: `answers`/the two 422s/
+`recycle`'s refusal are untouched by this addition. The SPA (`Approvals.tsx`'s `planning_question`
+branch) renders each option as a control beneath that question's answer box; clicking one **fills**
+`answerDraft[i]` and nothing else — the box still starts empty, `approveBlocked` is unaffected, and
+the reviewer may edit before approving.
 
 **`type='ui_review'`** (unit D17, spec [phase-d/26](../../specs/phase-d/26-ui-review-and-security-compliance-gates/spec-plan.md) `tasks/02`+`tasks/03`, [ADR 0109](../../../decisions/0109-the-ux-diff-review-and-the-security-compliance-gate-are-two-more-conditional-persona-gates.md) §3/§4)
 — the UX Designer's sign-off on the diff a Feature Build **produced** (distinct from `ux_intent`,
@@ -847,6 +860,31 @@ them off the packet being regenerated to enqueue the replay job — nothing else
 are not part of any type's declared `required_fields`/`optional_fields` shape (`packet_types.py`),
 so the bounded shape-review pass never sees or scores them (it only ever runs against
 `producer='customer_upload'` packets, and these three types are agent-produced).
+
+**Unit A7 ([ADR 0114](../../../decisions/0114-a-plain-language-summary-is-written-in-the-call-that-produces-the-artifact-and-is-signed-with-it.md), spec [phase-3/07](../../specs/phase-3/07-plain-language-layer-and-agent-proposed-options/spec-plan.md) `tasks/01`–`02`):**
+`PACKET_TYPES["feature_spec"].optional_fields` gains `plain_summary` (a few plain-language sentences)
+and `alternatives_considered` (a list of `{"alternative", "why_not"}`), both written by Feature
+Planning in the same call that produces `spec_markdown`, from two new Format B headings placed
+*before* `## Spec Plan`/`## Task File`. `PACKET_TYPES["deployment_view"].optional_fields` gains
+`plain_summary` — the Infrastructure narration's already-produced `## Summary` section body,
+attached by `_cmd_infra_audit_inventory`, no new call. All three keys are **omitted, never `""`/`[]`**,
+when the producer wrote nothing — a signed field is a real obligation (the signer attests the text
+matches the detail), so an absent key, not an empty one, is what "none given" means. Both keys are
+mirrored on the `feature_spec_build` approval's `patch_data` (`FeatureSpecBuildApproval`, serialised
+with `exclude_none=True` so an unset field is likewise an absent key, not `null`) — the Inbox card
+reads `patch_data`, not the packet. `test_plan` carries neither field (no LLM call backs it); the
+Infrastructure agent's prompt is unedited. No migration, no new route, no new packet type, no new
+agent, no new LLM call.
+
+**Rendering (`tasks/03`–`04`):** `PacketContents`' `FIELD_MAP` puts `plain_summary` first on both
+types (`alternatives_considered` after `spec_markdown`, the detail it explains); a missing
+`plain_summary` renders one stated line (`copy.ts` `PACKET_CONTENTS.noSummaryProduced`), the one
+field-level exception to "undefined ⇒ skip" — every other optional field stays silently omitted when
+absent. One layout for every viewer, no toggle, no stored preference (VD6). `alternatives_considered`
+also reaches `DecisionActions` as `suggestedReasons` on both surfaces that show a `feature_spec` (the
+Inbox `feature_spec_build` card and the Dossier section-03 gate) — each renders as a button that only
+calls `setReason(alternative)`; it never opens the recycle confirmation, never calls `resolveDecision`,
+and never chooses a verb (VD10).
 
 **Unit D13 ([ADR 0103](../../../decisions/0103-the-admission-boundary-reaches-every-gate-an-ingress-produces-a-packet-it-does-not-consume-one.md) §1, spec phase-d/22 `tasks/01`):** `GET /api/dossiers/{id}/required-packets` is
 **narrowed to the ratified persona set** (`_helpers.dossier_required_personas(dossier)["ratified"]`) —
@@ -1425,8 +1463,15 @@ shape in the same free-text `patch_data` column, `FeatureSpecBuildApproval.model
 ```json
 {"spec_markdown": "...", "task_file_content": "...", "repo_root": "...",
  "request_summary": "...", "build_argv_extra": ["--repo-path", "..."],
- "feature_spec_packet_id": "<packet id>"}
+ "feature_spec_packet_id": "<packet id>",
+ "plain_summary": "...", "alternatives_considered": [{"alternative": "...", "why_not": "..."}]}
 ```
+
+**Unit A7 ([ADR 0114](../../../decisions/0114-a-plain-language-summary-is-written-in-the-call-that-produces-the-artifact-and-is-signed-with-it.md)):**
+`plain_summary`/`alternatives_considered` are optional fields on this model (`Optional[...] = None`),
+mirroring the same two keys on the `feature_spec` packet payload above; the model is always
+serialised with `model_dump_json(exclude_none=True)`, so an unset field is an absent key in
+`patch_data`, never `null`.
 
 Deliberately excludes `--task-file` from `build_argv_extra` — the on-disk `task.md` can't be
 trusted to still hold this exact content by approval time (another `plan` run, or a human edit,

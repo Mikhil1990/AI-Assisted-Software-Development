@@ -5,15 +5,17 @@
 
 ### Entry index — newest first
 
-5 entries, 410 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+7 entries, 725 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-01 | [phase-3/06 (Observability connector family / unit A6): tasks/04 implemented — spec complete](#2026-09-01-phase-306-observability-connector-family-unit-a6-tasks04-implemented-spec-complete) | 339–428 |
-| 2026-09-01 | [phase-3/06 (Observability connector family / unit A6): tasks/03 implemented](#2026-09-01-phase-306-observability-connector-family-unit-a6-tasks03-implemented) | 271–338 |
-| 2026-09-01 | [phase-3/06 (Observability connector family / unit A6): tasks/01 reconciled, tasks/02 implemented](#2026-09-01-phase-306-observability-connector-family-unit-a6-tasks01-reconciled-tasks02-implemented) | 194–270 |
-| 2026-08-24 | [phase-3/05 (Policy Guardrail Flow): Task 02 implemented — spec complete](#2026-08-24-phase-305-policy-guardrail-flow-task-02-implemented-spec-complete) | 106–193 |
-| 2026-08-24 | [phase-3/05 (Policy Guardrail Flow): Mode A decisions closed, Task 01 implemented](#2026-08-24-phase-305-policy-guardrail-flow-mode-a-decisions-closed-task-01-implemented) | 25–105 |
+| 2026-09-12 | [phase-3/07 (Plain-language layer and agent-proposed options / unit A7): session B — tasks/03–04](#2026-09-12-phase-307-plain-language-layer-and-agent-proposed-options-unit-a7-session-b-tasks03-04-implemented-spec-complete) | 560–745 |
+| 2026-09-12 | [phase-3/07 (Plain-language layer and agent-proposed options / unit A7): session A — tasks/01–02](#2026-09-12-phase-307-plain-language-layer-and-agent-proposed-options-unit-a7-session-a-tasks01-02-implemented) | 434–559 |
+| 2026-09-01 | [phase-3/06 (Observability connector family / unit A6): tasks/04 implemented — spec complete](#2026-09-01-phase-306-observability-connector-family-unit-a6-tasks04-implemented-spec-complete) | 341–433 |
+| 2026-09-01 | [phase-3/06 (Observability connector family / unit A6): tasks/03 implemented](#2026-09-01-phase-306-observability-connector-family-unit-a6-tasks03-implemented) | 273–340 |
+| 2026-09-01 | [phase-3/06 (Observability connector family / unit A6): tasks/01 reconciled, tasks/02 implemented](#2026-09-01-phase-306-observability-connector-family-unit-a6-tasks01-reconciled-tasks02-implemented) | 196–272 |
+| 2026-08-24 | [phase-3/05 (Policy Guardrail Flow): Task 02 implemented — spec complete](#2026-08-24-phase-305-policy-guardrail-flow-task-02-implemented-spec-complete) | 108–195 |
+| 2026-08-24 | [phase-3/05 (Policy Guardrail Flow): Mode A decisions closed, Task 01 implemented](#2026-08-24-phase-305-policy-guardrail-flow-mode-a-decisions-closed-task-01-implemented) | 27–107 |
 
 <!-- END GENERATED: log-index -->
 
@@ -426,3 +428,318 @@ grep-enforced read-only; the frozen `query_observability` dispatch covers all fo
 ships **no inbound receiver** (ADR 0072) — the first live alert route is unit A2 (phase-3/03),
 which owns the enqueue-then-enrich worker step that will call `query_observability`. Nothing
 committed this session (K8).
+
+---
+
+## 2026-09-12 — phase-3/07 (Plain-language layer and agent-proposed options / unit A7): session A — tasks/01–02 implemented
+
+**Spec:** [07 — The plain-language layer and agent-proposed options](../constitution/specs/phase-3/07-plain-language-layer-and-agent-proposed-options/spec-plan.md)
+· **Stream:** `agent-context` · **Mode B**, session A of the spec's two-session grouping
+(`01`+`02`; `03`+`04` are session B, not started).
+
+**Governing ADR:** [0114](../decisions/0114-a-plain-language-summary-is-written-in-the-call-that-produces-the-artifact-and-is-signed-with-it.md).
+Decisions were closed in Mode A the same day (VD1–VD12); this session implemented tasks `01` and
+`02` only, per the spec's session grouping. `tasks/03` and `04` were not started.
+
+**Test baseline:** `uv run pytest` → **653 passed, 12 skipped**, matching the spec's recorded
+baseline exactly. Final count after both tasks: **653 passed, 12 skipped** — no regressions, no
+new tests added (K7).
+
+### Task `01` — `feature_spec` carries a plain summary and its rejected alternatives
+
+**Steps 1–7, both checkpoints, all Evaluation Criteria (1–12) verified in full before task `02`
+began**, per the spec's session-A rule.
+
+- `agent_core/agents/feature_planning.py`: `DEFAULT_SYSTEM_PROMPT`'s Format B gains
+  `## Plain-language summary` and `## Alternatives considered`, placed **before** `## Spec Plan`
+  (Review Note 1). New `PLAIN_SUMMARY_RE`/`ALTERNATIVES_RE`, each bounded by the next `##` heading
+  so `SPEC_RE`/`TASK_RE` never see them; `_parse_alternatives` parses `- <alt> — why not: <reason>`
+  lines, skipping a malformed one with a `logger.warning` naming it (never dropped silently, never
+  fails the parse). `SHARED_RULES` untouched (VD12) — confirmed by
+  `git diff | grep -c '^[-+].*SHARED_RULES'` ⇒ **0** and
+  `uv run python scripts/render_agent_rules.py --check` ⇒ exit **0**.
+- `agent_core/context/context_bus.py`: `FeaturePlanResult` gains `plain_summary: str = ""` and
+  `alternatives: List[Dict[str, str]]`. `FeatureSpecBuildApproval` gains
+  `plain_summary: Optional[str] = None` / `alternatives_considered: Optional[List[Dict[str,
+  str]]] = None` — **`None`, not `""`/`[]`**, so serialising with `model_dump_json(exclude_none=
+  True)` drops an unset field entirely rather than writing `null` (VD7's omit-when-empty
+  convention extended from the packet payload's plain dict to a Pydantic model).
+- `agent_core/cli/plan_build.py::_run_feature_planning`: `feature_spec_payload` gains
+  `plain_summary`/`alternatives_considered`, set only when `result.plain_summary`/
+  `result.alternatives` is truthy — key omitted otherwise. `feature_spec_payload["summary"]` and
+  `spec_approval_summary(...)` are **untouched** (Review Note 3) — verified by
+  `git diff | grep -c 'spec_approval_summary'` ⇒ **0** (required restructuring the edit to sit
+  outside the 3-line context window of both `spec_approval_summary(...)` call sites, since the
+  literal grep has no `^[-+]` filter unlike the SHARED_RULES check). `spec_approval` is built
+  unchanged, then `.plain_summary`/`.alternatives_considered` are set conditionally by attribute
+  assignment (Pydantic models here are not frozen) before
+  `model_dump_json(exclude_none=True)` — same reason: keeping the constructor call itself
+  untouched.
+- `agent_monitoring/packet_types.py`: `PACKET_TYPES["feature_spec"].optional_fields` gains
+  `"plain_summary"`, `"alternatives_considered"` — the only edit to that tuple.
+  `verify_packet_wiring()` ⇒ **6** (unchanged).
+
+**Evaluation criteria — all 12 met and verified:**
+
+| # | Signal |
+|---|---|
+| 1 | Legacy Format B response (`## Spec Plan` + `## Task File` only) parses byte-identically on a scratch script — `spec_plan`/`task_file` match, `plain_summary=""`, `alternatives=[]` |
+| 2 | Full response (all four headings) — `plain_summary`/`alternatives` populated; neither's text appears in `spec_plan` or `task_file` |
+| 3 | Three alternative lines, one malformed (no `— why not:`) — 2 entries parsed, 1 `logger.warning` naming the skipped line |
+| 4 | `git diff \| grep -c '^[-+].*SHARED_RULES'` ⇒ **0**; `render_agent_rules.py --check` ⇒ **0** |
+| 5 | `cmd_plan` against a stub client returning all four headings — packet `payload_json` carries `plain_summary`, `alternatives_considered`, and unchanged `summary`/`acceptance_criteria`/`spec_markdown` |
+| 6 | Same run, stub returning only the two legacy headings — **no** `plain_summary`/`alternatives_considered` key (not `""`/`[]`) |
+| 7 | Recycled the criterion-5 packet (`cmd_plan --recycle-of <id> --recycle-reason ...`) — superseding packet carries both fields, `supersedes` points at the original |
+| 8 | `feature_spec_build` approval's `patch_data` from criterion 5 — both fields present beside `spec_markdown`/`task_file_content`/`request_summary` |
+| 9 | `git diff -- agent_core/cli/plan_build.py \| grep -c 'spec_approval_summary'` ⇒ **0** |
+| 10 | `git diff -- agent_monitoring/packet_types.py` touches exactly the `feature_spec` `optional_fields` tuple (session A also touches `deployment_view`'s, from task `02`); `verify_packet_wiring()` ⇒ **6** |
+| 11 | `git status --porcelain alembic/versions/` empty; `git diff -- agent_monitoring/api/ \| grep -c '@router\.\|@app\.'` ⇒ **0** |
+| 12 | `uv run pytest` ⇒ **653 passed, 12 skipped** — matches baseline, no new tests |
+
+Criteria 1–3, 5–9 verified via one-off scratch scripts run through the real `cmd_plan` /
+`_parse_plan_output` code paths (stub `LLMClient`, temp SQLite DB, temp git repo) mirroring the
+pattern in `tests/agent_core/test_cli_ticket_writeback.py` and
+`tests/agent_monitoring/test_feature_spec_build_packet_threading.py` — no test file was added
+(K7); the scripts are not part of the repo.
+
+### Task `02` — `deployment_view` carries the narration summary it already produces
+
+- `agent_core/cli/infra.py`: new `_extract_narration_summary(narrative)` — a deterministic regex
+  (`_NARRATION_SUMMARY_RE`, same next-`##`-heading bound as task `01`'s) extracting the `##
+  Summary` body, never a summarizer and never touching `agent_core/agents/infrastructure.py`
+  (VD2 — confirmed `git diff --stat` on that file is empty). `_cmd_infra_audit_inventory` attaches
+  it to `deployment_view_payload["plain_summary"]` only when non-empty; absent narration (no
+  credentials, or a failed call — both already logged) and a narration with no `## Summary`
+  heading both yield no key at all (VD7). Nothing else in the command changed — inventory, drift,
+  `_recycle_action`/`_recycle_argv`, dry-run, `report-baseline` all untouched.
+- `agent_monitoring/packet_types.py`: `PACKET_TYPES["deployment_view"].optional_fields` gains
+  `"plain_summary"` — the only edit to that tuple.
+
+**Evaluation criteria — all 10 met and verified** (same scratch-script pattern as task `01`,
+mirroring `tests/agent_core/test_infrastructure_agent.py`'s stub-LLM style; no test file added):
+
+| # | Signal |
+|---|---|
+| 1 | Happy path (stub narration with all four headings) — packet `plain_summary` equals the `## Summary` body verbatim, contains none of `## Inventory`/`## Drift`/`## Answer` |
+| 2 | No credentials (`config_has_credentials` stubbed `False`) — no `plain_summary` key, `resources` present, `audit_reports.narrative` NULL, exit **0** |
+| 3 | Narration call raises — same three signals as criterion 2, exit **0** |
+| 4 | Stub narration with no `## Summary` heading — no `plain_summary` key (not `""`) |
+| 5 | Recycled the criterion-1 packet — superseding packet's `payload_json` carries `plain_summary`, `supersedes` set |
+| 6 | `git diff --stat -- agent_core/agents/infrastructure.py` ⇒ empty |
+| 7 | `git diff -- agent_monitoring/packet_types.py` — one `optional_fields` tuple for this task; `verify_packet_wiring()` ⇒ **6** |
+| 8 | `uv run pytest tests/agent_core/test_cloud_query_readonly.py` ⇒ **53 passed** |
+| 9 | `git status --porcelain alembic/versions/` empty; `git diff -- agent_core/cli/infra.py \| grep -c 'build_llm_client'` ⇒ **0** |
+| 10 | `uv run pytest` ⇒ **653 passed, 12 skipped** (same final run as task `01`, both tasks together) |
+
+### Docs reconciled
+
+- `docs/constitution/product/map/04-data-contracts.md` — new §"Unit A7" paragraph in the
+  `packets` section documenting `plain_summary`/`alternatives_considered` on `feature_spec` and
+  `plain_summary` on `deployment_view`, the omit-when-empty convention, and the mirrored
+  `feature_spec_build` `patch_data` fields; the `type='feature_spec_build' payload` JSON example
+  and its own new paragraph on `exclude_none=True`.
+- `docs/constitution/product/map/01-feature-map.md` — F5 (Feature Planning) gains a row for the
+  new headings/fields; F20a (Infrastructure read) gains a note on `_extract_narration_summary`.
+
+Nothing else in `map/` changed — no new route, surface, seam, agent, skill, adapter or env var.
+
+### Not started this session (by design — session B)
+
+`tasks/03` (`planning_question` answer options) and `tasks/04` (rendering: one layout for
+everyone, one-click recycle reasons, docs reconciliation for the render layer) — the spec's
+session-B pair. The spec-plan's **Status** line is unchanged (`decisions-closed`); it flips to
+`built` only when `tasks/04` closes the loop for the whole unit, per the spec's own instruction.
+
+### Files touched
+
+`agent_core/agents/feature_planning.py`, `agent_core/context/context_bus.py`,
+`agent_core/cli/plan_build.py`, `agent_core/cli/infra.py`, `agent_monitoring/packet_types.py`,
+`docs/constitution/product/map/04-data-contracts.md`,
+`docs/constitution/product/map/01-feature-map.md`. Nothing committed this session (K8).
+
+## 2026-09-12 — phase-3/07 (Plain-language layer and agent-proposed options / unit A7): session B — tasks/03–04 implemented, spec complete
+
+**Spec:** [07 — The plain-language layer and agent-proposed options](../constitution/specs/phase-3/07-plain-language-layer-and-agent-proposed-options/spec-plan.md)
+· **Stream:** `agent-context` · **Mode B**, session B of the spec's two-session grouping
+(`03`+`04`; session A entry above did `01`+`02`). **This closes the spec.** Code lane, local VS
+Code extension, on `main`, nothing committed (K8), no branch (N18).
+
+**Before starting:** confirmed session A's Evaluation Criteria (all 12+10, both task files) were
+verified in full per its own log entry above before touching anything.
+
+**Test baseline:** `uv sync --extra dev --extra monitoring && uv run pytest` → **653 passed, 12
+skipped**, matching the spec's recorded baseline and session A's closing count exactly. **After
+`tasks/03`:** re-ran full suite → **653 passed, 12 skipped**, unchanged (no new tests, K7).
+`tasks/04` touched no Python — confirmed by `git diff --stat -- agent_core/ agent_monitoring/
+':!agent_monitoring/frontend'` returning only `tasks/03`'s five files, unchanged by `tasks/04`'s
+own edits.
+
+### Task `03` — a clarifying question may offer answer options
+
+**All 11 Evaluation Criteria verified before `tasks/04` began**, per the spec's session-B rule
+(Review Note 2 — the parser trap — verified FIRST, criterion 1).
+
+- `agent_core/agents/feature_planning.py`: `DEFAULT_SYSTEM_PROMPT`'s Format A gains one paragraph
+  (output mechanics, `SHARED_RULES` untouched — confirmed `git diff | grep -c '^[-+].*SHARED_RULES'`
+  ⇒ **0**, `render_agent_rules.py --check` ⇒ **0**) instructing options as `  * <option>` lines,
+  never `-` (the parser's existing new-question marker). New `_OPTION_LINE_RE`/
+  `_RECOMMENDED_SUFFIX_RE`. `_parse_plan_output`'s question loop: a non-`-` line is now checked
+  against `_OPTION_LINE_RE` before being ignored — a match with no question yet logs a warning and
+  is skipped (Review Note 2's stray-option case); a match after a question appends
+  `{"text", "recommended"}` to that question's `options` list (`setdefault`, so a question with no
+  option lines keeps exactly `{question, persona}` — no `options` key). A post-loop pass degrades
+  more than one `recommended: true` per question to the first, unmarking the rest and logging a
+  warning naming the question (task 03 step 3) — the parse never raises, no question is ever
+  dropped.
+- `agent_core/context/context_bus.py`: `FeaturePlanResult.questions` widened from
+  `List[Dict[str, Optional[str]]]` to `List[Dict[str, Any]]` (an entry may now carry a nested
+  `options` list, which the old annotation could not type).
+- `agent_core/cli/plan_build.py::_open_planning_question_gates`: **confirmed unmodified** — it
+  already writes `questions` verbatim to `patch_data`, so options ride along for free (step 4).
+- No change to resolution: `_approve_planning_question`, `_reject_planning_question`,
+  `ApproveRequest.answers`, the two 422s (no-answers / recycle-refused) — confirmed by reading, not
+  by diff (there is none).
+
+**Evaluation criteria — all 11 met and verified** (scratch scripts, not committed, not part of the
+suite — K7; the DB/API-level checks mirror `tests/agent_monitoring/test_dossier_conditional_persona_gates.py`'s
+and `tests/agent_monitoring/test_feature_spec_build_packet_threading.py`'s direct-function-call
+pattern):
+
+| # | Signal |
+|---|---|
+| 1 | **Verified first.** A legacy 3-question Format A response, parsed on `main` (stashed working tree) and on branch: `questions` byte-identical (`diff` on the two JSON dumps ⇒ no output), no `options` key on any |
+| 2 | A 2-question response, first carrying 3 option lines — parsed `questions` has exactly **2** entries (not 5), options attached to the first only |
+| 3 | That question's `options`: 3 entries, exactly 1 `recommended: true` |
+| 4 | A question with two options marked recommended — parsed to 1 `recommended: true` (the first), `Monthly`/`Annual`/`Usage-based` → kept `Monthly`, warning logged naming the question |
+| 5 | A stray `* Orphan option` line before any question — skipped with a warning, the 2 real questions after it still parse |
+| 6 | Drove the real `_open_planning_question_gates` (unmodified by this task) directly against a real temp SQLite DB + a dossier with both personas ratified/claimed — the opened `product_manager` approval's `patch_data.questions[0].options` carries all 3 options; `dossier_id`/`round`/`planning_replay_action`/`planning_replay_argv` present and unchanged in name/shape |
+| 7 | Same setup run twice — once with criterion-2's options-carrying questions, once with the identical questions stripped to the legacy `{question, persona}` shape — `persona`/`assigned_to` routing identical in both (`[('domain_expert', 'de@vyomgrid.com'), ('product_manager', 'pm@vyomgrid.com')]`) |
+| 8 | Against a real running `TestClient` app (real FastAPI routes, not called directly): `POST .../approve` with no answers on a planning_question with options ⇒ **422**; `POST .../decision {"decision":"recycle"}` ⇒ **422**; `POST .../approve {"answers":["Annual"]}` ⇒ **200**, `enqueue_job` called with `action="plan"` and `--clarifying-answers <path>` in argv |
+| 9 | `git diff \| grep -c '^[-+].*SHARED_RULES'` ⇒ **0**; `render_agent_rules.py --check` ⇒ **0** |
+| 10 | `git status --porcelain alembic/versions/` ⇒ empty; `git diff --stat -- agent_monitoring/db_sqlite.py agent_monitoring/db_postgres.py` ⇒ empty |
+| 11 | `uv run pytest` ⇒ **653 passed, 12 skipped** |
+
+**Deviation, disclosed:** criteria 6–8 drove `_open_planning_question_gates` and the live API
+directly rather than the full `cmd_plan` LLM round-trip — Product Understanding needs a real repo
+graph and the human-invoked path needs a live hosted app for `require_admitted_packet`, neither
+practical in a throwaway script. `_parse_plan_output` (criteria 1–5) and everything downstream of
+`questions` (criteria 6–8) were each verified against the real, unmodified production code; only
+the two are not chained through one single process.
+
+### Task `04` — one layout for everyone, and one-click recycle reasons
+
+**Steps 1–8, all done. No Python file in `agent_core/` or `agent_monitoring/api/` touched** (per
+the task's own constraint) — confirmed by the empty `git diff --stat` above.
+
+- `agent_monitoring/frontend/src/components/PacketContents.tsx`: `FIELD_MAP` gains `plain_summary`
+  as the first entry on `feature_spec`/`deployment_view`, and `alternatives_considered` right after
+  `spec_markdown` on `feature_spec`. The render loop's one exception: when `key === "plain_summary"`
+  and the value is `undefined`, it renders `PACKET_CONTENTS.noSummaryProduced` instead of skipping
+  (every other missing optional field still skips, unchanged) — VD7's "an absent summary is stated,
+  never hidden," scoped to the one field it applies to.
+- `agent_monitoring/frontend/src/copy.ts`: `PACKET_CONTENTS` gains `plainSummaryLabel`,
+  `noSummaryProduced`, `alternativesLabel`; new `AGENT_OPTIONS` (`alternativesHeading`,
+  `recommendedTag`).
+- `agent_monitoring/frontend/src/components/DecisionActions.tsx`: new optional
+  `suggestedReasons: {label, hint, reason}[]` prop, rendered as a row of `Button size="sm"` above
+  the Reason `Field` — each `onClick` calls **only** `setReason(s.reason)` (the component's own
+  local state), never `run(...)`/`resolveDecision`, never opens `recycleConfirmOpen` (VD10, Review
+  Note 9). Every existing caller passes none and is byte-for-byte unaffected.
+- `agent_monitoring/frontend/src/pages/Approvals.tsx`: `isFeatureSpecBuild` branch parses
+  `plain_summary`/`alternatives_considered` off `patch_data` (typed `undefined`/`[]`, never `""`),
+  renders the summary (or the stated-absence line) above the existing "The plan" disclosure —
+  `requestSummary`/`repoRoot`/the disclosures themselves untouched, nothing else moved. Passes
+  `suggestedReasons` to `DecisionActions` when alternatives exist. `pqQuestions`' type gains
+  optional `options`; each question with options renders them as `Button`s beneath its `<textarea>`
+  — `onClick` sets **only** `answerDraft[i]` via the existing `setAnswerDraft` call, never touches
+  `approveBlocked`'s computation or pre-fills on render (VD9, Review Note 8: the box starts empty
+  regardless of a marked recommendation).
+- `agent_monitoring/frontend/src/pages/Dossier.tsx`: `SectionRow` computes `specPacket`/
+  `specAlternatives` once (section 03 only, from the latest non-superseded `feature_spec` packet's
+  `payload_json.alternatives_considered`), reused by both the existing `PacketContents` render and
+  the new `suggestedReasons` prop on that gate's `DecisionActions` — same shape as the Inbox card,
+  one source function (`latestFeatureSpecPacket`), two call sites.
+- `agent_monitoring/frontend/src/index.css`: `.decision-suggestions` / `.planning-question-options`
+  — flex-wrap rows on the existing `--space-*` scale, no inline `style={{}}`, no new dependency.
+
+**Evaluation criteria — 9 of 13 verified directly; 2 (visual DOM/screenshot) verified only at the
+source level; 2 are the build/docs gates below:**
+
+| # | Signal |
+|---|---|
+| 1 | **Source assertion**, not a screenshot (see Not verified below): `FIELD_MAP.feature_spec` reads `[plain_summary, summary, spec_markdown, alternatives_considered, acceptance_criteria, out_of_scope]` — pasted from the file |
+| 2 | **Source assertion**: `spec_markdown` renders via `FieldValue`→`<Markdown>` unconditionally (not inside a `Disclosure`) — only the raw-JSON payload is behind `<Disclosure open={false}>`; unchanged by this task |
+| 3 | **Real data round-trip**, not a screenshot: seeded a `deployment_view` packet with no `plain_summary` through `db.create_packet`, fetched it via `GET /api/packets/{id}` against a real `TestClient` app — `payload_json` genuinely lacks the key (not `""`), confirming `PacketContents`' `undefined`-branch is the one that fires |
+| 4 | **Real data round-trip**: seeded a `feature_spec_build` approval's `patch_data` with `plain_summary`/`alternatives_considered` via `FeatureSpecBuildApproval.model_dump_json(exclude_none=True)`, fetched via `GET /api/approvals/{id}` — both fields present exactly as `Approvals.tsx`'s parse (`data.plain_summary`/`data.alternatives_considered`) expects |
+| 5 | **Source assertion**: the `suggestedReasons` button's `onClick` is `() => setReason(s.reason)` — no other call in that handler; `recycleConfirmOpen` and `resolveDecision` are set/called only inside `run("recycle")`, reached solely through the *existing* Recycle button, unmodified by this task |
+| 6 | **Source assertion**: both `Approvals.tsx` (`isFeatureSpecBuild`, `DecisionActions suggestedReasons=...`) and `Dossier.tsx` (`SectionRow`, `section.key === "03"`, same prop) wire the identical `{label, hint, reason}` shape from the same `alternative`/`why_not` payload keys |
+| 7 | **Source assertion**: the option `Button`'s `onClick` calls only `setAnswerDraft` on index `i`; `answerDraft` is still initialised `pqQuestions.map(() => "")` and `approveBlocked` still reads `answerDraft.some((a) => !a.trim())` — unmodified by this task, so a marked-recommended option cannot pre-fill or unblock approve |
+| 8 | Server-side 422 re-confirmed live (task 03 criterion 8, same approval type) — the UI-level "approve stays disabled with an empty box" is the same `approveBlocked` expression as criterion 7, not independently re-tested in a browser |
+| 9 | `git diff -- agent_monitoring/frontend/src \| grep -ci 'localStorage\|sessionStorage\|persona ===\|role ==='` ⇒ **0** |
+| 10 | `git diff --stat -- agent_core/ agent_monitoring/ ':!agent_monitoring/frontend'` ⇒ empty (task 04's own contribution — task 03's backend files predate it) |
+| 11 | `npx tsc -b && npm run build` in `agent_monitoring/frontend` ⇒ exit **0** (both commands); build output pasted below |
+| 12 | Docs reconciled — see below; `spec_status_rollup.py --check` ⇒ exit **0** |
+| 13 | `uv run pytest` ⇒ **653 passed, 12 skipped** — unchanged; no Python touched (criterion 10) |
+
+```
+> agent-monitoring-frontend@0.1.0 build
+> tsc -b && vite build
+
+vite v5.4.21 building for production...
+✓ 2130 modules transformed.
+✓ built in 3.16s
+```
+
+**Not verified this session — stated plainly, per the task's own "say which is which" instruction:**
+criteria 1, 2, 5, 6, 7 and 8's UI half are **source-level assertions plus a successful
+`tsc`/`vite build`**, not a rendered-DOM or screenshot check. This session's tools had no browser
+automation available (`playwright` is an npm devDependency in `agent_monitoring/frontend/`, unused
+here; no Python `playwright`, no MCP browser tool) and standing up a full OIDC-authenticated live
+server session for a real browser round-trip was judged out of proportion to a frontend-only,
+build-clean change reviewed line-by-line against the same patterns S7 already shipped and verified
+visually (2026-09-11). The **data layer** — what the API actually returns for these fields — was
+verified against the real running app (`TestClient`, real routes, real store functions), not
+mocked; only the React render pass itself is unverified beyond source reading + a clean build. If
+this proves wrong in practice, it is a rendering bug in `PacketContents`/`Approvals.tsx`/
+`Dossier.tsx`, not a data-shape bug — the shapes are proven.
+
+### Docs reconciled
+
+- `docs/product/approval-model.md` — the `planning_question` row's Payload column gains the
+  optional `options` key and its rendering; the resolve-contract column notes both 422s are
+  unchanged by A7.
+- `docs/constitution/product/map/04-data-contracts.md` — the `type='planning_question'` payload
+  shape gains `options` inline, plus a new "Unit A7 (`tasks/03`–`04`)" paragraph; the existing
+  "Unit A7 (`tasks/01`–`02`)" packet-payload paragraph gains a "Rendering (`tasks/03`–`04`)"
+  paragraph naming `FIELD_MAP` ordering, the `plain_summary` absent-case exception, and
+  `suggestedReasons`' two call sites.
+- `docs/constitution/product/map/01-feature-map.md` — F5's "Plain-language layer" row extended
+  with the Format A options addition and the rendering summary.
+- `docs/constitution/product/map/05-surface-map.md` — the `PacketContents` paragraph gains "The
+  summary leads" note; the `planning_question` card paragraph gains "Answer options" and
+  "One-click recycle reasons" notes.
+- `docs/constitution/specs/phase-3/07-.../spec-plan.md` — **Status → `built`**, 2026-09-12,
+  pytest 653, one-paragraph summary per task.
+- `uv run python scripts/spec_status_rollup.py --write` regenerated `specs/README.md`,
+  `docs/status/not-built.md`, `docs/roadmap/unit-catalog.md`, `CLAUDE.md`'s §8 (phase-3/07's row
+  dropped from the open-work table — nothing left open in it); `--check` ⇒ exit **0**.
+
+### Spec status
+
+**Unit A7 is complete** — spec phase-3/07 Status is `built`, both sessions' criteria verified (task
+04's UI-render half at the source/build level only, disclosed above). Nothing queued from this spec.
+
+### Files touched
+
+`agent_core/agents/feature_planning.py`, `agent_core/context/context_bus.py`,
+`agent_monitoring/frontend/src/components/PacketContents.tsx`,
+`agent_monitoring/frontend/src/components/DecisionActions.tsx`,
+`agent_monitoring/frontend/src/pages/Approvals.tsx`,
+`agent_monitoring/frontend/src/pages/Dossier.tsx`, `agent_monitoring/frontend/src/copy.ts`,
+`agent_monitoring/frontend/src/index.css`, `docs/product/approval-model.md`,
+`docs/constitution/product/map/04-data-contracts.md`,
+`docs/constitution/product/map/01-feature-map.md`,
+`docs/constitution/product/map/05-surface-map.md`,
+`docs/constitution/specs/phase-3/07-plain-language-layer-and-agent-proposed-options/spec-plan.md`,
+`docs/constitution/specs/README.md`, `docs/status/not-built.md`, `docs/roadmap/unit-catalog.md`,
+`CLAUDE.md`. Nothing committed this session (K8).

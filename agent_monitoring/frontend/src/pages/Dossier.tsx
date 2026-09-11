@@ -24,6 +24,7 @@ import ErrorState from "../components/ErrorState";
 import Loading from "../components/Loading";
 import DecisionActions from "../components/DecisionActions";
 import RecommendationsBlock from "../components/RecommendationsBlock";
+import PacketContents from "../components/PacketContents";
 import { memberName } from "../members";
 import {
   ARC42_SECTION_LABEL,
@@ -154,6 +155,16 @@ function resolverLabel(a: Approval, membersById: Map<string, OrgMember>): string
   return `Resolved by ${name}${isSubstitute ? " — standing in for the assignee" : ""}`;
 }
 
+// unit S7 (ADR 0113 §1/VD9): the latest non-superseded `feature_spec` packet, if any —
+// section 03's row renders its contents through the shared `PacketContents`. "Latest"
+// among non-superseded: packets are returned newest-first is not guaranteed, so pick the
+// highest `version`.
+function latestFeatureSpecPacket(packets: Packet[]): Packet | undefined {
+  const candidates = packets.filter((p) => p.type === "feature_spec" && p.status !== "superseded");
+  if (candidates.length === 0) return undefined;
+  return candidates.reduce((best, p) => (p.version > best.version ? p : best));
+}
+
 function SectionRow({
   section,
   dossier,
@@ -161,6 +172,7 @@ function SectionRow({
   isAdmin,
   members,
   membersById,
+  packets,
   onAction,
 }: {
   section: (typeof SECTIONS)[number];
@@ -169,6 +181,7 @@ function SectionRow({
   isAdmin: boolean;
   members: OrgMember[];
   membersById: Map<string, OrgMember>;
+  packets: Packet[];
   onAction: () => void;
 }) {
   const [busy, setBusy] = useState(false);
@@ -233,6 +246,13 @@ function SectionRow({
   const resolved = resolverLabel(gate ?? ({} as Approval), membersById);
   const parsedPayload = gate ? safeParse<AutoDecisionPayload>(gate.patch_data) : null;
   const autoPayload = parsedPayload?.auto === true ? parsedPayload : null;
+  // unit A7 (ADR 0114 §4, VD10): section 03's own `feature_spec` packet is the source for
+  // the same one-click recycle-reason suggestions the Inbox card offers — one shape, two
+  // surfaces (Step 4).
+  const specPacket = section.key === "03" ? latestFeatureSpecPacket(packets) : undefined;
+  const specAlternatives = Array.isArray(specPacket?.payload_json?.alternatives_considered)
+    ? (specPacket!.payload_json.alternatives_considered as { alternative: string; why_not: string }[])
+    : [];
 
   return (
     <div className="card dossier-section-card">
@@ -312,6 +332,17 @@ function SectionRow({
         <FeatureScoreBlock dossier={dossier} canEdit={canAct} onAction={onAction} />
       )}
 
+      {section.key === "03" && (
+        <div className="card">
+          <strong className="hint">The spec</strong>
+          {specPacket ? (
+            <PacketContents packet={specPacket} />
+          ) : (
+            <p className="hint">No spec has been produced for this feature yet.</p>
+          )}
+        </div>
+      )}
+
       {canActDirectly && (
         <div className="approval-actions">
           <button className="btn btn-success" disabled={busy} onClick={handleRatify}>
@@ -325,6 +356,11 @@ function SectionRow({
           approval={gate}
           onResolved={onAction}
           approveLabel={section.key === "01" && status === "ratified" ? "Approve (go/no-go)" : "Approve"}
+          suggestedReasons={
+            section.key === "03" && specAlternatives.length > 0
+              ? specAlternatives.map((a) => ({ label: a.alternative, hint: a.why_not, reason: a.alternative }))
+              : undefined
+          }
         />
       )}
 
@@ -811,9 +847,18 @@ function Level1Panel({
 // distinct treatment for `producer='absent'` (a declared, reasoned absence, not a gap),
 // the declare-absent action with its mandatory reason, and the derived yellow label.
 // Nothing here blocks anything (ADR 0039).
-function PacketInspector({ dossier, onAction }: { dossier: Dossier; onAction: () => void }) {
+function PacketInspector({
+  dossier,
+  packets,
+  reloadPackets,
+  onAction,
+}: {
+  dossier: Dossier;
+  packets: Packet[];
+  reloadPackets: () => void;
+  onAction: () => void;
+}) {
   const dossierId = dossier.id;
-  const [packets, setPackets] = useState<Packet[]>([]);
   const [required, setRequired] = useState<RequiredPacketsResponse | null>(null);
   const [absentType, setAbsentType] = useState("");
   const [absentReason, setAbsentReason] = useState("");
@@ -821,12 +866,11 @@ function PacketInspector({ dossier, onAction }: { dossier: Dossier; onAction: ()
   const [uploadBody, setUploadBody] = useState("");
   const [err, setErr] = useState<string | null>(null);
 
-  function reload() {
-    fetchPackets("dossier", dossierId).then(setPackets).catch(() => setPackets([]));
+  function reloadRequired() {
     fetchRequiredPackets(dossierId).then(setRequired).catch(() => setRequired(null));
   }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(reload, [dossierId]);
+  useEffect(reloadRequired, [dossierId]);
 
   const yellow = dossier.yellow;
   const missingTypes = (required?.entries ?? []).filter((e) => e.packet === null);
@@ -842,7 +886,8 @@ function PacketInspector({ dossier, onAction }: { dossier: Dossier; onAction: ()
       .then(() => {
         setAbsentType("");
         setAbsentReason("");
-        reload();
+        reloadPackets();
+        reloadRequired();
         onAction();
       })
       .catch((e2) => setErr(String(e2)));
@@ -866,7 +911,8 @@ function PacketInspector({ dossier, onAction }: { dossier: Dossier; onAction: ()
       .then(() => {
         setUploadType("");
         setUploadBody("");
-        reload();
+        reloadPackets();
+        reloadRequired();
         onAction();
       })
       .catch((e2) => setErr(String(e2)));
@@ -876,7 +922,8 @@ function PacketInspector({ dossier, onAction }: { dossier: Dossier; onAction: ()
     setErr(null);
     signPacket(packetId)
       .then(() => {
-        reload();
+        reloadPackets();
+        reloadRequired();
         onAction();
       })
       .catch((e2) => setErr(String(e2)));
@@ -909,32 +956,37 @@ function PacketInspector({ dossier, onAction }: { dossier: Dossier; onAction: ()
           | { verdict: string; fields: string[] }
           | null;
         return (
-          <div key={p.id} className="settings-row">
-            <span className="badge">{p.type}</span>
-            <span className="hint">v{p.version}</span>
-            {p.producer === "absent" ? (
-              <span className="hint">
-                declared absent{typeof p.payload_json?.reason === "string" ? ` — "${p.payload_json.reason}"` : ""}
-                {p.signed_by ? ` by ${p.signed_by}` : ""}
-              </span>
-            ) : (
-              <>
-                <span className="hint">producer: {p.producer}</span>
-                {p.producer === "customer_upload" && (
-                  <span className="hint" title={review?.fields?.join(", ") || undefined}>
-                    review:{" "}
-                    {review
-                      ? `${review.verdict}${review.fields.length ? ` (${review.fields.join(", ")})` : ""}`
-                      : "not reviewed"}
-                  </span>
-                )}
-                <span className="hint">{p.signed_by ? `signed by ${p.signed_by}` : p.status}</span>
-                {p.status === "draft" && (
-                  <button type="button" onClick={() => sign(p.id)}>
-                    Sign
-                  </button>
-                )}
-              </>
+          <div key={p.id} className="settings-section">
+            <div className="settings-row">
+              <span className="badge">{p.type}</span>
+              <span className="hint">v{p.version}</span>
+              {p.producer === "absent" ? (
+                <span className="hint">
+                  declared absent{typeof p.payload_json?.reason === "string" ? ` — "${p.payload_json.reason}"` : ""}
+                  {p.signed_by ? ` by ${p.signed_by}` : ""}
+                </span>
+              ) : (
+                <>
+                  <span className="hint">producer: {p.producer}</span>
+                  {p.producer === "customer_upload" && (
+                    <span className="hint" title={review?.fields?.join(", ") || undefined}>
+                      review:{" "}
+                      {review
+                        ? `${review.verdict}${review.fields.length ? ` (${review.fields.join(", ")})` : ""}`
+                        : "not reviewed"}
+                    </span>
+                  )}
+                  <span className="hint">{p.signed_by ? `signed by ${p.signed_by}` : p.status}</span>
+                </>
+              )}
+            </div>
+            {/* unit S7 (ADR 0113 §1): the payload renders before the Sign control — a
+                signer never sees a bare badge. Absent packets carry nothing to show. */}
+            {p.producer !== "absent" && <PacketContents packet={p} />}
+            {p.producer !== "absent" && p.status === "draft" && (
+              <button type="button" onClick={() => sign(p.id)}>
+                Sign
+              </button>
             )}
           </div>
         );
@@ -999,6 +1051,9 @@ export default function DossierPage() {
   const [error, setError] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
   const pollRef = useRef<number | null>(null);
+  // unit S7 (ADR 0113 §1/VD9): fetched once here so `PacketInspector` and the section-03
+  // row (`latestFeatureSpecPacket`) share one request instead of each fetching its own.
+  const [packets, setPackets] = useState<Packet[]>([]);
 
   function load() {
     if (!dossierId) return;
@@ -1008,8 +1063,14 @@ export default function DossierPage() {
       .finally(() => setLoading(false));
   }
 
+  function loadPackets() {
+    if (!dossierId) return;
+    fetchPackets("dossier", dossierId).then(setPackets).catch(() => setPackets([]));
+  }
+
   useEffect(() => {
     load();
+    loadPackets();
     return () => {
       if (pollRef.current) window.clearInterval(pollRef.current);
     };
@@ -1098,11 +1159,12 @@ export default function DossierPage() {
           isAdmin={isAdmin}
           members={members}
           membersById={membersById}
+          packets={packets}
           onAction={load}
         />
       ))}
 
-      <PacketInspector dossier={dossier} onAction={load} />
+      <PacketInspector dossier={dossier} packets={packets} reloadPackets={loadPackets} onAction={load} />
 
       {dossier.status === "closed" && orgId && <NextStepsHandoffs orgId={orgId} />}
     </div>

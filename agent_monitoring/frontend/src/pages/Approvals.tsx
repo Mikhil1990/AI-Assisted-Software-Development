@@ -1,7 +1,15 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { FileWarning, GitPullRequest, ShieldQuestion } from "lucide-react";
-import { fetchApprovalDelta, fetchApprovals, fetchOrgMembers, raiseUrgency } from "../api";
+import {
+  ensureOrgProductProfile,
+  fetchApprovalDelta,
+  fetchApprovals,
+  fetchOrgMembers,
+  fetchProductBaselineSection,
+  raiseUrgency,
+} from "../api";
+import type { BaselineSectionDetail } from "../api";
 import ErrorState from "../components/ErrorState";
 import Loading from "../components/Loading";
 import EmptyState from "../components/EmptyState";
@@ -17,13 +25,16 @@ import { useIdentity } from "../identity";
 import { memberName, membersById } from "../members";
 import {
   AGE_BAND_LABEL,
+  AGENT_OPTIONS,
   APPROVAL_TITLE,
   APPROVAL_TITLE_DEFAULT,
   CLOUD_CHANGE,
   DECISION,
   DEPENDENCY_EVIDENCE_LABEL,
   humaniseKey,
+  PACKET_CONTENTS,
   personaLabel,
+  SECTION_RATIFICATION,
   UI_REVIEW,
 } from "../copy";
 import type { Approval, ApprovalDelta, CloudChangePayload, OrgMember, UiReviewEvidence } from "../types";
@@ -48,10 +59,12 @@ function ApprovalCard({
   approval,
   onResolved,
   members,
+  productId,
 }: {
   approval: Approval;
   onResolved: () => void;
   members: Map<string, OrgMember>;
+  productId: string | null;
 }) {
   const [urgencyReason, setUrgencyReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -120,14 +133,47 @@ function ApprovalCard({
     }
   }
   let attachedReliabilityNarrative = "";
+  // unit S7 (ADR 0113 §5/VD8): the fields `create_section_ratification_approval` writes
+  // (agent_monitoring/db_sqlite.py:478) — which section, which version this gate opened
+  // against, and whether it supersedes an earlier (now-stale) ratification.
+  let ratificationArc42Section = "";
+  let ratificationTargetVersion: number | null = null;
+  let ratificationSupersedes = false;
   if (isSectionRatification && approval.patch_data) {
     try {
       const data = JSON.parse(approval.patch_data);
       attachedReliabilityNarrative = data.audit_report_narrative ?? "";
+      ratificationArc42Section = data.arc42_section ?? "";
+      ratificationTargetVersion = typeof data.target_version === "number" ? data.target_version : null;
+      ratificationSupersedes = Boolean(data.supersedes);
     } catch {
       // patch_data wasn't valid JSON — leave the attached-evidence panel empty
     }
   }
+  const [sectionDetail, setSectionDetail] = useState<BaselineSectionDetail | null>(null);
+  const [sectionTextError, setSectionTextError] = useState(false);
+  useEffect(() => {
+    if (!isSectionRatification || !productId || !ratificationArc42Section) return;
+    let cancelled = false;
+    setSectionDetail(null);
+    setSectionTextError(false);
+    fetchProductBaselineSection(productId, ratificationArc42Section)
+      .then((detail) => {
+        if (!cancelled) setSectionDetail(detail);
+      })
+      .catch(() => {
+        if (!cancelled) setSectionTextError(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isSectionRatification, productId, ratificationArc42Section, approval.id]);
+  const ratificationVersionMismatch =
+    isSectionRatification &&
+    sectionDetail != null &&
+    ratificationTargetVersion != null &&
+    sectionDetail.version !== ratificationTargetVersion;
 
   let patch = "";
   let explanation = "";
@@ -177,7 +223,13 @@ function ApprovalCard({
   // unit D16 (ADR 0108 §3/§6, VD5/VD8): the clarifying-question thread. `patch_data`
   // carries the questions for this one persona, which round it is, and — once resolved —
   // the answers in the same order.
-  let pqQuestions: { question: string; persona?: string | null }[] = [];
+  // unit A7 (ADR 0114 §4, VD9): `options` is additive and optional — a legacy question
+  // (no option lines in the model's response) carries no `options` key at all.
+  let pqQuestions: {
+    question: string;
+    persona?: string | null;
+    options?: { text: string; recommended: boolean }[];
+  }[] = [];
   let pqRound = 1;
   let pqAnswers: string[] = [];
   if (isPlanningQuestion && approval.patch_data) {
@@ -213,6 +265,10 @@ function ApprovalCard({
   let taskFileContent = "";
   let requestSummary = "";
   let repoRoot = "";
+  // unit A7 (ADR 0114 §1/§2/§4, VD1/VD7/VD10): `undefined` (not "") when the agent
+  // produced none — the absence is stated plainly (below), never silently blank.
+  let plainSummary: string | undefined;
+  let alternativesConsidered: { alternative: string; why_not: string }[] = [];
   if (isFeatureSpecBuild && approval.patch_data) {
     try {
       const data = JSON.parse(approval.patch_data);
@@ -220,6 +276,10 @@ function ApprovalCard({
       taskFileContent = data.task_file_content ?? "";
       requestSummary = data.request_summary ?? "";
       repoRoot = data.repo_root ?? "";
+      plainSummary = typeof data.plain_summary === "string" ? data.plain_summary : undefined;
+      alternativesConsidered = Array.isArray(data.alternatives_considered)
+        ? data.alternatives_considered
+        : [];
     } catch {
       // patch_data wasn't valid JSON — leave the spec viewer empty rather than crash
     }
@@ -289,6 +349,29 @@ function ApprovalCard({
         </div>
       )}
 
+      {/* unit S7 (ADR 0113 §5/VD8): the artifact this card asks a person to sign. Fail
+          modes (a load failure, a version that has moved since the gate opened) are said
+          plainly and never hide the delta toggle or the decision verbs below (ADR 0113
+          §1, the fail-open-on-display rule of ADR 0110 §3). */}
+      {isSectionRatification && sectionTextError && (
+        <p className="hint">{SECTION_RATIFICATION.loadFailed}</p>
+      )}
+      {isSectionRatification && !sectionTextError && ratificationVersionMismatch && (
+        <p className="hint">{SECTION_RATIFICATION.versionMismatch}</p>
+      )}
+      {isSectionRatification &&
+        !sectionTextError &&
+        !ratificationVersionMismatch &&
+        sectionDetail &&
+        !ratificationSupersedes && (
+          <div className="section-delta">
+            <h3>
+              {SECTION_RATIFICATION.textHeading} (v{sectionDetail.version})
+            </h3>
+            <Markdown>{sectionDetail.text}</Markdown>
+          </div>
+        )}
+
       {isSectionRatification && (
         <p>
           <button className="link-button" onClick={toggleDelta}>
@@ -314,6 +397,16 @@ function ApprovalCard({
         </p>
       )}
 
+      {isSectionRatification &&
+        !sectionTextError &&
+        !ratificationVersionMismatch &&
+        sectionDetail &&
+        ratificationSupersedes && (
+          <Disclosure open={false} summary={SECTION_RATIFICATION.textDisclosureSummary}>
+            <Markdown>{sectionDetail.text}</Markdown>
+          </Disclosure>
+        )}
+
       {approval.urgency_raised_by && (
         <div className="urgency-banner">
           <strong>Urgent</strong> — {approval.urgency_reason}
@@ -337,6 +430,16 @@ function ApprovalCard({
 
       {isFeatureSpecBuild && (
         <div className="feature-spec-build">
+          {/* unit A7 (ADR 0114 §1/§2/§3, VD1/VD6/VD7): the summary leads, above the
+              existing "The plan" disclosure — nothing else about this card moves. */}
+          <div>
+            <h3>{PACKET_CONTENTS.plainSummaryLabel}</h3>
+            {plainSummary ? (
+              <Markdown>{plainSummary}</Markdown>
+            ) : (
+              <p className="hint">{PACKET_CONTENTS.noSummaryProduced}</p>
+            )}
+          </div>
           {requestSummary && <p>{requestSummary}</p>}
           {repoRoot && <p className="hint">repo: {repoRoot}</p>}
           {specMarkdown && (
@@ -535,17 +638,41 @@ function ApprovalCard({
                 {approval.resolved_at ? (
                   <p className="report">{pqAnswers[i] ?? "(no answer recorded)"}</p>
                 ) : (
-                  <textarea
-                    className="input"
-                    rows={2}
-                    placeholder="Your answer (required)"
-                    value={answerDraft[i] ?? ""}
-                    onChange={(e) => {
-                      const next = [...answerDraft];
-                      next[i] = e.target.value;
-                      setAnswerDraft(next);
-                    }}
-                  />
+                  <>
+                    <textarea
+                      className="input"
+                      rows={2}
+                      placeholder="Your answer (required)"
+                      value={answerDraft[i] ?? ""}
+                      onChange={(e) => {
+                        const next = [...answerDraft];
+                        next[i] = e.target.value;
+                        setAnswerDraft(next);
+                      }}
+                    />
+                    {/* unit A7 (ADR 0114 §4, VD9, Review Note 8): options only FILL the
+                        answer box above — they never preselect it (the box starts empty
+                        and stays that way until the reviewer or a click sets it), and
+                        `approveBlocked` below is unaffected by a marked recommendation. */}
+                    {q.options && q.options.length > 0 && (
+                      <div className="planning-question-options">
+                        {q.options.map((opt, j) => (
+                          <Button
+                            key={j}
+                            size="sm"
+                            onClick={() => {
+                              const next = [...answerDraft];
+                              next[i] = opt.text;
+                              setAnswerDraft(next);
+                            }}
+                          >
+                            {opt.text}
+                            {opt.recommended ? ` (${AGENT_OPTIONS.recommendedTag})` : ""}
+                          </Button>
+                        ))}
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
             ))
@@ -700,6 +827,15 @@ function ApprovalCard({
             isPlanningQuestion &&
             (pqQuestions.length === 0 || answerDraft.some((a) => !a.trim()))
           }
+          suggestedReasons={
+            isFeatureSpecBuild && alternativesConsidered.length > 0
+              ? alternativesConsidered.map((a) => ({
+                  label: a.alternative,
+                  hint: a.why_not,
+                  reason: a.alternative,
+                }))
+              : undefined
+          }
         />
       )}
 
@@ -732,6 +868,9 @@ export default function Approvals() {
   const [loading, setLoading] = useState(true);
   const identity = useIdentity();
   const [members, setMembers] = useState<Map<string, OrgMember>>(new Map());
+  // unit S7 (ADR 0113 §5/VD8): resolved once per load, only when a `section_ratification`
+  // card is present — not every Inbox load needs the product id.
+  const [productId, setProductId] = useState<string | null>(null);
 
   function load() {
     setLoading(true);
@@ -751,6 +890,14 @@ export default function Approvals() {
       .then((list) => setMembers(membersById(list)))
       .catch(() => setMembers(new Map()));
   }, [identity.org_id]);
+
+  useEffect(() => {
+    if (!identity.org_id) return;
+    if (!approvals.some((a) => a.type === "section_ratification")) return;
+    ensureOrgProductProfile(identity.org_id)
+      .then((profile) => setProductId(profile.id))
+      .catch(() => setProductId(null));
+  }, [identity.org_id, approvals]);
 
   return (
     <div>
@@ -783,7 +930,7 @@ export default function Approvals() {
         />
       ) : (
         approvals.map((a) => (
-          <ApprovalCard key={a.id} approval={a} onResolved={load} members={members} />
+          <ApprovalCard key={a.id} approval={a} onResolved={load} members={members} productId={productId} />
         ))
       )}
     </div>

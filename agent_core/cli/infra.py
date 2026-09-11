@@ -2,6 +2,7 @@
 import argparse
 import json
 import os
+import re
 import sys
 from pathlib import Path
 from typing import Optional, Tuple
@@ -26,6 +27,22 @@ from agent_monitoring.packet_types import get_packet_type_spec
 
 from agent_core.cli._common import *  # noqa: F401,F403 - shared helpers (ADR 0088)
 from agent_core.cli.reporting import _post_or_spool_baseline
+
+# unit A7 (ADR 0114 §2, VD2): a small deterministic extraction, not a summarizer — the
+# `## Summary` section body Infrastructure's narration already produces, bounded by the
+# next `##` heading. No LLM call, no prompt change.
+_NARRATION_SUMMARY_RE = re.compile(r"##\s*Summary\s*\n(.*?)(?=\n##\s|\Z)", re.DOTALL)
+
+
+def _extract_narration_summary(narrative: Optional[str]) -> str:
+    """The `## Summary` body of an Infrastructure narration, stripped — never the whole
+    report. Returns "" for no narration (fail-open: no credentials, or a failed call) and
+    for a narration with no recognisable `## Summary` heading; both mean no key at all on
+    the payload (VD7 — task 04 renders the absence)."""
+    if not narrative:
+        return ""
+    match = _NARRATION_SUMMARY_RE.search(narrative)
+    return match.group(1).strip() if match else ""
 
 
 def _cmd_infra_audit_inventory(args: argparse.Namespace, repo_root: Path, kind: str) -> int:
@@ -143,6 +160,9 @@ def _cmd_infra_audit_inventory(args: argparse.Namespace, repo_root: Path, kind: 
     deployment_view_payload = {"resources": inventory}
     if drift_payload is not None:
         deployment_view_payload["drift"] = drift_payload
+    narration_summary = _extract_narration_summary(narrative)
+    if narration_summary:
+        deployment_view_payload["plain_summary"] = narration_summary
     # Unit D12 tasks/02: stashed regardless of path, so a future recycle has something
     # to replay.
     deployment_view_payload["_recycle_action"] = "infra-audit"

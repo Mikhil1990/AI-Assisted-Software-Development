@@ -307,6 +307,88 @@ JSON dump (`Approvals.tsx`), the per-agent `context[section.key]` JSON dump
 (`RunDetail.tsx`), and a `planning_question` answer, which is human-typed text, not agent
 markdown.
 
+**The `cloud_change` card (unit S7, [ADR 0113](../../../decisions/0113-every-approval-card-shows-the-artifact-it-asks-a-person-to-sign-rendering-never-changes-what-is-signed.md), `tasks/02`, 2026-09-11).**
+`Approvals.tsx`'s `isCloudChange` branch renders the stored `ChangeProposal`
+(`patch_data.proposal`) exactly as written by `POST /api/cloud-proposals` and merged by
+`POST /api/cloud-proposals/{id}/verification` — nothing inferred (VD5): the summary as the
+lead, the risk level as a `Chip` beside the risk text, the rationale through `<Markdown>`,
+each command in the existing `src/components/ConnectCloud/CopyBlock.tsx` (copy-only — the
+platform never runs a command, ADR 0057) with its purpose, the read-only
+`expected_check[]` list, `iac_patch` through `<UnifiedDiff>` when present, the rollback
+through `<Markdown>`, the recorded `verification` (pass/fail per check with its observed
+value), the existing "Nobody is assigned yet — an org admin can sign off instead." wording
+when `assignee_is_substitute`, and the raw `proposal` JSON behind a `Disclosure` with
+`open={false}`. `APPROVAL_TITLE.cloud_change` and the `CLOUD_CHANGE` copy block
+(`src/copy.ts`) carry its headings and verb copy. **Finding, not a fix:** `recycle` on a
+`cloud_change` row always fails server-side — `_resolve_recycle_packet_id` finds no
+`packet_id`/`feature_spec_packet_id`/… key in this type's `patch_data` and no caller ever
+supplies one, so `resolve_approval_decision` raises `"'recycle' requires packet_id..."`
+(400) every time. The verb stays visible (VD1 — a verb-visibility change is out of scope
+for this task); a follow-up unit would either hide it or teach recycle a `cloud_change`
+producer.
+
+**`RecommendationsBlock` is now shared, and renders on every Inbox card, not only Dossier
+gates (unit S7, `tasks/02`).** Lifted from `Dossier.tsx` into
+`src/components/RecommendationsBlock.tsx`, with `fetchRecommendations` added to `api.ts`
+for the existing `GET /api/approvals/{id}/recommendations` route. Props: the approval, an
+**optional** `recommendations` list, `membersById`, `onAction`. The Dossier page still
+passes its dossier-detail map (no new request there); `Approvals.tsx` renders it on every
+card, after the artifact and before `DecisionActions`, with no `recommendations` prop, so
+each Inbox card fetches its own list. Its former inline `style={{}}` are now the
+`.dossier-recommendations` / `.recommendation-body` classes in `index.css` (A6 scale).
+
+**`PacketContents` — packet contents before every Sign (unit S7, [ADR 0113](../../../decisions/0113-every-approval-card-shows-the-artifact-it-asks-a-person-to-sign-rendering-never-changes-what-is-signed.md), `tasks/03`, 2026-09-11).**
+`src/components/PacketContents.tsx` renders one packet's `payload_json` for a reader —
+a per-type field map (label + order) mirroring `PACKET_TYPES`' `required_fields` +
+`optional_fields` (`agent_monitoring/packet_types.py`), plus `spec_markdown` for
+`feature_spec` (the document a PM actually signs, not declared in the type registry).
+How a field renders is decided from its runtime value: a string through `<Markdown>`, a
+list of strings as a `<ul>`, a list of objects as one line per item, an empty list as
+"none given". Keys starting `_` (`_recycle_action`, `_recycle_argv`) and `shape_review`
+never appear in the field map, so they never render outside the raw payload — every key,
+unfiltered — behind a `Disclosure` with `open={false}`. An unrecognised `type` renders the
+raw disclosure only. `Dossier.tsx::PacketInspector` now renders `PacketContents` for every
+non-`absent` packet, **before** its Sign button when the packet is a `draft` (ADR 0113 §1);
+`sign()` itself is unchanged (VD11). `Dossier.tsx`'s `fetchPackets("dossier", id)` moved to
+page level (`DossierPage`) so `PacketInspector` and the section-03 row share one request;
+the section-03 `SectionRow` renders the latest non-superseded `feature_spec` packet
+(highest `version` among `status !== "superseded"`) through the same `PacketContents`, or
+"No spec has been produced for this feature yet."
+
+**The summary leads (unit A7, [ADR 0114](../../../decisions/0114-a-plain-language-summary-is-written-in-the-call-that-produces-the-artifact-and-is-signed-with-it.md)
+§1/§2/§3, `tasks/04`, 2026-09-12).** `plain_summary` is `FIELD_MAP`'s first entry on
+`feature_spec`/`deployment_view`; existing fields keep their order after it, and
+`alternatives_considered` is placed right after `spec_markdown`, the detail it explains.
+`plain_summary` is the one field where `value === undefined` does **not** silently skip —
+it renders `PACKET_CONTENTS.noSummaryProduced` instead, so an absent summary is stated,
+never blank (VD7). Every other missing optional field is unchanged (silently omitted). No
+toggle, no per-viewer layout — one rendering for every signer (VD6). The Inbox
+`feature_spec_build` card mirrors the same lead-with-summary / stated-absence rule from
+`patch_data.plain_summary`, above the existing "The plan" disclosure; nothing else about
+that card moved. `alternatives_considered` also feeds `DecisionActions`' new
+`suggestedReasons` prop on both surfaces that show a `feature_spec` (the Inbox card and
+this section-03 row) — see below.
+
+**The `section_ratification` card shows the section text (unit S7, ADR 0113 §5/VD8,
+`tasks/03`, 2026-09-11).** `api.ts::fetchProductBaselineSection(productId, arc42Section)`
+wraps the existing `GET /api/products/{product_id}/baseline/{arc42_section}`. In
+`Approvals()`, the product id is resolved **once per Inbox load**, only when at least one
+`section_ratification` card is present in that load's approvals, via the idempotent
+`ensureOrgProductProfile(identity.org_id)` — the same get-or-create `Settings.tsx` already
+calls (VD1: no new route). Each `section_ratification` `ApprovalCard` then reads
+`patch_data.arc42_section`/`target_version`/`supersedes` (written by
+`create_section_ratification_approval`, `agent_monitoring/db_sqlite.py:478`) and fetches
+that section. Four outcomes, checked in this order — a failed load or a version that has
+moved since the gate opened take priority over the text itself, and neither one hides the
+delta toggle or the decision verbs below (ADR 0113 §1, the fail-open-on-display rule of
+ADR 0110 §3): a failed fetch says so plainly; a section `version` that no longer equals
+`target_version` says approving will be refused; otherwise, **no `patch_data.supersedes`**
+(a first ratification) leads with the full text through `<Markdown>`, headed with the
+version being signed, ahead of the existing "View delta" toggle; **`supersedes` present**
+(a superseding gate opened by staleness propagation, unit D3) leaves the existing delta as
+the lead and puts the full text behind a `Disclosure` with `open={false}`, placed after the
+delta toggle (product-vision §6.1 — a delta review, not a full re-read).
+
 `Approvals.tsx` (phase-b/27 unit S5): each pending card shows an age pill from the row's
 `age_days`, colour-banded by `ageBand()` (0–2 / 3–6 / ≥ 7 days — display constants, tunable
 without an ADR). The band **labels** are read by non-technical signers and live in `src/copy.ts`
@@ -371,6 +453,25 @@ VD11) and `answers` / `approveBlocked` (the answers ride `approve`/`approve_with
 approve control is disabled until every field is filled, so the server-side `422` is a guarantee, not
 the primary UX — Review Note 4). The reject path is spelled out on the card: a rejection's reason
 becomes the answer of record and planning re-runs; `kill` abandons the run.
+
+**Answer options (unit A7, [ADR 0114](../../../decisions/0114-a-plain-language-summary-is-written-in-the-call-that-produces-the-artifact-and-is-signed-with-it.md)
+§4/VD9, `tasks/04`, 2026-09-12).** When a question's `patch_data` entry carries `options`,
+`Approvals.tsx` renders each beneath that question's answer `<textarea>` as a button
+(marked `(recommended)` when so flagged); clicking one **fills** `answerDraft[i]` and
+nothing else — the box still starts empty on first render, `approveBlocked` is computed
+from `answerDraft` exactly as before, and the reviewer may edit before approving. No
+option is ever preselected (Review Note 8).
+
+**One-click recycle reasons (unit A7, ADR 0114 §4/VD10, `tasks/04`, 2026-09-12).**
+`DecisionActions` gains an optional `suggestedReasons: {label, hint, reason}[]` prop. Each
+renders as a `Button` that only calls the component's own `setReason(reason)` — it never
+opens the recycle confirmation dialog, never calls `resolveDecision`, and never chooses a
+verb (Review Note 9); the reviewer still picks `recycle` and still confirms. Wired from a
+`feature_spec` packet's `alternatives_considered` on both surfaces that show one: the
+Inbox `feature_spec_build` card (`patch_data.alternatives_considered`) and the Dossier
+section-03 `SectionRow` (the latest non-superseded `feature_spec` packet's
+`payload_json.alternatives_considered`) — same shape, two call sites, `PRODUCING_AGENT_LABEL`'s
+recycle-confirmation copy unchanged.
 
 **`ui_review` card (unit D17, [ADR 0109](../../../decisions/0109-the-ux-diff-review-and-the-security-compliance-gate-are-two-more-conditional-persona-gates.md) §4, spec phase-d/26 `tasks/03`, 2026-09-08):**
 `Approvals.tsx` renders the PR link (the shared `approval.pr_url` block), the `ux_designer` persona and
@@ -556,10 +657,12 @@ read-only). A gate whose `patch_data.auto === true` renders "⚙️ Decided by a
 "Resolved by" and the substitute line (now "— standing in for the assignee", not "(substitute)"). The Approve/Reject controls stay enabled for a human
 while such a gate is unresolved (auto locks no one out, VD6).
 **unit D10 `tasks/06` ([ADR 0100](../../../decisions/0100-the-required-persona-set-is-computed-per-feature-and-ratified-at-level-1.md) §3):** `Level1Panel` renders the computed required-persona set at the level-1 gate — a per-persona checklist (each proposed persona pre-checked, with its one-line reason and the over-inclusive note), which the signer edits before approving; `approveApproval(gate.id, [...ratified])` sends the edited set. An empty selection shows the "no persona gates — proceeds to the go/no-go alone" hint. Once the gate is resolved the panel lists the ratified set → which gate each opened. The persona gates themselves (`feature_scope`/`feature_spec`/`test_coverage`/`ux_intent`/`security_review`, the last added by unit D17) now appear only after level-1 approval, and only for ratified personas; `REQUIRED_PERSONA_GATE` now lives in `src/copy.ts` and carries a plain-language ask for each rather than the wire name (`security_compliance` → "Sign off on the security and compliance rules"); the checklist renders `personaLabel(p)`, not the raw key, which is what it showed before 2026-09-09. **unit D15 (ADR 0104 §5, spec phase-d/23 `tasks/03` step 8):** `canAct` widens from "assigned architect or admin" to "assigned architect, product_manager or tech_lead, or admin" (`LEVEL_1_ELIGIBLE_PERSONAS`); a requester-self-block is **not** duplicated client-side (`requested_by` may be an email the SPA's `Me` does not carry) — a self-resolve attempt surfaces the server's `403` as the ordinary error banner. A "Work request" block renders `request_text`/`requested_by` when present, and a kind-correction `<select>` (options from the shared `WORK_KINDS` list `RaiseRequestModal.tsx` exports) seeds from `dispatch.work_kind`/`dossier.work_kind` and is sent as `approveApproval(gate.id, [...ratified], workKind)`'s third argument.
-**phase-b/26 (unit S4):** under every gate, a `RecommendationsBlock` lists that gate's
-recommendations as distinct "💬 Recommendation" rows (author + timestamp + italic body) and,
-while the gate is `pending`, shows any member an input + "Add recommendation" button
-(`addRecommendation` → `POST /api/approvals/{id}/recommendations`). A recommendation renders
+**phase-b/26 (unit S4), now also every Inbox card (unit S7 `tasks/02`):** under every gate —
+in the Dossier **and** in `Approvals.tsx` — the shared `RecommendationsBlock`
+(`src/components/RecommendationsBlock.tsx`) lists that gate's recommendations as distinct
+"💬 Recommendation" rows (author + timestamp + italic body) and, while the gate is
+`pending`, shows any member an input + "Add recommendation" button (`addRecommendation` →
+`POST /api/approvals/{id}/recommendations`). A recommendation renders
 nothing like a sign-off and never affects the gate.
 Once `status: "closed"`, shows Step 10's next-steps handoffs — a link to Settings' invite flow, and
 honest "not yet available" text for the VS Code extension (spec 07) and Slack (spec 08), both

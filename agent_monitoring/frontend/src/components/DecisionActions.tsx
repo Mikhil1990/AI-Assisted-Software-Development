@@ -2,7 +2,7 @@ import { useState } from "react";
 import { resolveDecision } from "../api";
 import ConfirmDialog from "./ConfirmDialog";
 import { useToast } from "./Toast";
-import { DECISION } from "../copy";
+import { AGENT_OPTIONS, DECISION } from "../copy";
 import { Button, Disclosure, Field } from "./ui";
 import type { Approval } from "../types";
 
@@ -54,6 +54,7 @@ export default function DecisionActions({
   hideRecycle = false,
   answers,
   approveBlocked = false,
+  suggestedReasons,
 }: {
   approval: Approval;
   onResolved: () => void;
@@ -71,6 +72,12 @@ export default function DecisionActions({
   // `approveBlocked` only stops a user reaching it (Review Note 4).
   answers?: string[];
   approveBlocked?: boolean;
+  // unit A7 (ADR 0114 §4, VD10, Review Note 9): the alternatives a `feature_spec`'s
+  // producer rejected while choosing, offered as one-click reason fills. Clicking one
+  // only sets the reason text below — it never opens the recycle confirmation, never
+  // picks the verb, and never submits. The reviewer still chooses `recycle` and still
+  // confirms.
+  suggestedReasons?: { label: string; hint?: string; reason: string }[];
 }) {
   const [reason, setReason] = useState("");
   const [conditions, setConditions] = useState("");
@@ -126,6 +133,17 @@ export default function DecisionActions({
           {rejectLabel}
         </Button>
       </div>
+
+      {suggestedReasons && suggestedReasons.length > 0 && (
+        <div className="decision-suggestions">
+          <p className="hint">{AGENT_OPTIONS.alternativesHeading}</p>
+          {suggestedReasons.map((s, i) => (
+            <Button key={i} size="sm" title={s.hint} onClick={() => setReason(s.reason)}>
+              {s.label}
+            </Button>
+          ))}
+        </div>
+      )}
 
       <Field
         label="Reason"
