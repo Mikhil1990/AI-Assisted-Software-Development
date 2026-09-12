@@ -736,9 +736,9 @@ authored copy the subprocess path also composes into `DEFAULT_SYSTEM_PROMPT`. Th
 | `scripts/render_agent_rules.py` (stdlib only — reads `SHARED_RULES` with `ast`, imports nothing from the repo) | (re)renders each registered agent's block into its `SKILL.md` | exit 1 on drift (block ≠ `SHARED_RULES`), a missing marker pair, an empty/truncated rules block, or a native skill with no registered block; runs on **Stop** beside `spec_status_rollup.py` |
 | `scripts/render_help_docs.py` (stdlib only — reads `docs/help/*.md`, imports nothing from the repo) | renders the three customer help pages into `agent_monitoring/frontend/src/helpContent.generated.ts` | exit 1 on drift (generated module ≠ the markdown) **and** on any banned reference in a published page, naming file and line; runs on **Stop** beside `render_agent_rules.py` |
 
-The five non-native skills (`product-understanding`, `incident-learning`, `infrastructure`,
-`devops`, `sre`) get **no** block — they do no native reasoning step and have no second
-copy to converge (ADR 0106 §5); they are the renderer's explicit allow-list.
+The six non-native skills (`product-understanding`, `incident-learning`, `infrastructure`,
+`devops`, `sre`, `local-onboard`) get **no** block — they do no native reasoning step and have
+no second copy to converge (ADR 0106 §5); they are the renderer's explicit allow-list.
 
 ---
 

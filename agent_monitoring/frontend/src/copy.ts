@@ -96,10 +96,19 @@ export const APPROVAL_TITLE: Record<string, string> = {
   security_review: "Security sign-off — the rules this feature must not break",
   ui_review: "Does the change look and behave as intended?",
   cloud_change: "Is this plan sanctioned to run?",
+  pr_review: "Is this change good to go?",
+  section_ratification: "Is this part of the write-up accurate?",
+  profile_ratification: "Is this a fair description of your product?",
+  policy_guardrail: "Should this become a standing rule?",
 };
 
-/** Fallback title for an approval type with no entry above (e.g. a merge gate). */
-export const APPROVAL_TITLE_DEFAULT = "A change is ready to merge";
+/**
+ * Fallback title for an approval type with no entry above. Deliberately says nothing about
+ * what kind of gate it is: the previous fallback named one specific gate ("a change is ready
+ * to merge"), so four types with no entry announced themselves as a merge gate and the gap
+ * was invisible on screen. A vague title is a visible bug; a confident wrong one is not.
+ */
+export const APPROVAL_TITLE_DEFAULT = "This needs your decision";
 
 /**
  * The six decision verbs. `label` is the button; `consequence` is a visible sentence
@@ -134,7 +143,7 @@ export const DECISION: Record<
   },
   recycle: {
     label: "Ask for another attempt",
-    consequence: "Re-runs the work using your reason. Costs a model call.",
+    consequence: "Runs the work again using your reason. Uses one more AI run.",
     tone: "normal",
   },
   kill: {
@@ -327,6 +336,20 @@ export const AGENT_OPTIONS = {
  * ratification leads with the section text; a superseding one keeps the delta as its
  * lead and the text behind a disclosure.
  */
+/**
+ * Dossier section statuses, as a person reads them. "Ratified" is the wire word and the
+ * house rule bans it on screen; what the reader wants to know is that someone signed it.
+ */
+export const SECTION_STATUS_LABEL: Record<string, string> = {
+  ratified: "Signed off",
+  pending_review: "Pending review",
+  waiting_for_pr: "Waiting for a PR",
+  waiting_for_build: "Waiting for a Feature Build run",
+};
+
+/** The button that sends an agent-written vision section to its persona for sign-off. */
+export const VISION_SECTION_SUBMIT = "Send for sign-off";
+
 export const SECTION_RATIFICATION = {
   textHeading: "The section you are signing",
   textDisclosureSummary: "The full section text (technical detail)",

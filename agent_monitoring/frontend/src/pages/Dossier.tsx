@@ -30,6 +30,7 @@ import {
   ARC42_SECTION_LABEL,
   DOSSIER_SECTION_LABEL,
   REQUIRED_PERSONA_GATE as REQUIRED_PERSONA_GATE_COPY,
+  SECTION_STATUS_LABEL,
   personaLabel,
 } from "../copy";
 import { WORK_KINDS } from "../components/RaiseRequestModal";
@@ -102,13 +103,10 @@ const DIRECT_RATIFY_SECTIONS = new Set(["11", "12"]);
 function statusLabel(status: DossierSectionStatus | undefined): string {
   switch (status) {
     case "ratified":
-      return "Ratified";
     case "pending_review":
-      return "Pending review";
     case "waiting_for_pr":
-      return "Waiting for a PR";
     case "waiting_for_build":
-      return "Waiting for a Feature Build run";
+      return SECTION_STATUS_LABEL[status];
     case "unstarted":
     default:
       return "Not started";

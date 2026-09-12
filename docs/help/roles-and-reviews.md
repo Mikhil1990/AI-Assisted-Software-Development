@@ -126,7 +126,7 @@ Six choices, and the app tells you the consequence beside each one:
 | **Approve with a note** | Goes ahead. Your note travels with the work for the next person to read — nothing checks it. |
 | **Send back** | Stops here. Your reason is recorded and the work is returned. |
 | **Not right now** | Stays in your Inbox and keeps counting days. Nothing is decided. |
-| **Ask for another attempt** | Re-runs the work using your reason. Costs a model call — so be specific about what was wrong. |
+| **Ask for another attempt** | Runs the work again using your reason. Uses one more AI run — so be specific about what was wrong. |
 | **Close for good** | Not now and not later. Nothing will be regenerated. **This cannot be undone.** |
 
 ### When should I send something back rather than approve with a note?

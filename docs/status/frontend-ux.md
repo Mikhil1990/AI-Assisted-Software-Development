@@ -5,19 +5,20 @@
 
 ### Entry index — newest first
 
-9 entries, 686 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+10 entries, 838 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-12 | [The three customer help docs are cleaned, then published into the app (code lane, `/tech-change`](#2026-09-12-the-three-customer-help-docs-are-cleaned-then-published-into-the-app-code-lane-tech-change) | 545–708 |
-| 2026-09-10 | [Connector results read cleanly, and every raw provider string stays one click away (code lane, `](#2026-09-10-connector-results-read-cleanly-and-every-raw-provider-string-stays-one-click-away-code-lane-tech-change) | 443–544 |
-| 2026-09-10 | [A6 session 1: the size scale, the shared primitives, and the two highest-traffic files migrated](#2026-09-10-a6-session-1-the-size-scale-the-shared-primitives-and-the-two-highest-traffic-files-migrated-code-lane-tech-change) | 323–442 |
-| 2026-09-09 | [UI legibility pass part 2, and the `ui_review` card stops showing file paths (code lane, `/tech-](#2026-09-09-ui-legibility-pass-part-2-and-the-uireview-card-stops-showing-file-paths-code-lane-tech-change) | 183–322 |
-| 2026-09-09 | [UI legibility pass for non-technical personas (code lane, `/tech-change`)](#2026-09-09-ui-legibility-pass-for-non-technical-personas-code-lane-tech-change) | 98–182 |
-| 2026-09-05 | [P8 founder-link org founding (Mode A, no code)](#2026-09-05-p8-founder-link-org-founding-mode-a-no-code) | 91–97 |
-| 2026-09-04 | [Frontend test harness added (vitest + RTL); the "no frontend test runner" note is now stale](#2026-09-04-frontend-test-harness-added-vitest-rtl-the-no-frontend-test-runner-note-is-now-stale) | 49–90 |
-| 2026-08-31 | [Agents page first-load (SDK import deferred)](#2026-08-31-agents-page-first-load-sdk-import-deferred) | 42–48 |
-| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 38–41 |
+| 2026-09-12 | [The four items the help-docs session left open are closed (code lane, `/tech-change`)](#2026-09-12-the-four-items-the-help-docs-session-left-open-are-closed-code-lane-tech-change) | 713–861 |
+| 2026-09-12 | [The three customer help docs are cleaned, then published into the app (code lane, `/tech-change`](#2026-09-12-the-three-customer-help-docs-are-cleaned-then-published-into-the-app-code-lane-tech-change) | 546–712 |
+| 2026-09-10 | [Connector results read cleanly, and every raw provider string stays one click away (code lane, `](#2026-09-10-connector-results-read-cleanly-and-every-raw-provider-string-stays-one-click-away-code-lane-tech-change) | 444–545 |
+| 2026-09-10 | [A6 session 1: the size scale, the shared primitives, and the two highest-traffic files migrated](#2026-09-10-a6-session-1-the-size-scale-the-shared-primitives-and-the-two-highest-traffic-files-migrated-code-lane-tech-change) | 324–443 |
+| 2026-09-09 | [UI legibility pass part 2, and the `ui_review` card stops showing file paths (code lane, `/tech-](#2026-09-09-ui-legibility-pass-part-2-and-the-uireview-card-stops-showing-file-paths-code-lane-tech-change) | 184–323 |
+| 2026-09-09 | [UI legibility pass for non-technical personas (code lane, `/tech-change`)](#2026-09-09-ui-legibility-pass-for-non-technical-personas-code-lane-tech-change) | 99–183 |
+| 2026-09-05 | [P8 founder-link org founding (Mode A, no code)](#2026-09-05-p8-founder-link-org-founding-mode-a-no-code) | 92–98 |
+| 2026-09-04 | [Frontend test harness added (vitest + RTL); the "no frontend test runner" note is now stale](#2026-09-04-frontend-test-harness-added-vitest-rtl-the-no-frontend-test-runner-note-is-now-stale) | 50–91 |
+| 2026-08-31 | [Agents page first-load (SDK import deferred)](#2026-08-31-agents-page-first-load-sdk-import-deferred) | 43–49 |
+| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 39–42 |
 
 <!-- END GENERATED: log-index -->
 
@@ -705,4 +706,156 @@ visible from reading the code:
   important gate renders as *"A change is ready to merge"*. That is a genuine product bug: a one-line
   `copy.ts` addition would fix it, and it is the reason the help docs now describe the card
   generically rather than by its title.
+- Nothing is committed (K8); work is on `main` (N18).
+
+---
+
+## 2026-09-12 — The four items the help-docs session left open are closed (code lane, `/tech-change`)
+
+Stream: `frontend-ux`. No spec covers this — it is the follow-on to the entry above, which ended
+with four open items. Baselines confirmed before the first edit: `uv run pytest` **653 passed, 12
+skipped**; `npx vitest run` **47 passed (7 files)**. Both matched the stated baseline exactly.
+
+### 1. `local-onboard` is non-native — the Stop hook is unblocked
+
+`render_agent_rules.py --check` exited **1** on every session, in every stream, naming
+`local-onboard` as a skill with neither a registered rules block nor an allow-list entry. The
+classification was confirmed here rather than taken on trust, and the evidence is three-fold:
+there is **no `agent_core/agents/local_onboard.py`** (so there is no `SHARED_RULES` to render from —
+the renderer would have nothing to converge); `grep -c 'BEGIN GENERATED'` on its `SKILL.md` is
+**0**; and all four of its steps shell straight to subprocess commands (`pip install`, `agent-cli
+doctor`, `agent-cli onboard-repo`) with no reasoning step of its own. That is exactly the shape ADR
+0106 §5 describes, so `"local-onboard"` was added to `NON_NATIVE_SKILLS` in
+`scripts/render_agent_rules.py`. `--check` now exits **0** (`agent-rules consistent across 4
+agent(s)`).
+
+**The count "five" is stated in prose in several places and a sixth member makes it wrong.**
+Reconciled:
+
+- `scripts/render_agent_rules.py:77` — the comment now reads "The six skills…".
+- `map/05-surface-map.md` — "The six non-native skills (…, `local-onboard`)", current-truth wiring,
+  updated outright.
+- `docs/status/plugin-packaging.md:83` — this one sits **inside the dated `v0.6.8` release record**,
+  so rewriting it would falsify what shipped in that release. It now reads "The five non-native
+  skills **as of this release** (… — `local-onboard` joined the allow-list 2026-09-12, making six)",
+  which keeps the record true and states today's count in the same breath.
+
+Deliberately **not** touched, being historical records rather than reconcile targets:
+`specs/phase-d/24-one-authored-source-per-agent/tasks/01-*.md` and `tasks/02-*.md`, and
+`docs/status/phase-d-implementation-log.md:6201`.
+
+### 2. Four approval types rendered the wrong title, not one
+
+The previous entry reported `profile_ratification` as a one-line gap. **It was a class of four.**
+The list was derived here rather than assumed: every `INSERT INTO approvals … VALUES` literal and
+every `FROM approvals … WHERE type = '…'` literal across both store backends, diffed against the
+`APPROVAL_TITLE` keys. Ten types are written; eight had titles. (`repo_handoff` looks like a fifth
+but is a **packets** type, not an approvals type, and `security_review` already had one.)
+
+`Approvals.tsx:297` falls back to `APPROVAL_TITLE_DEFAULT`, so all four announced themselves as
+*"A change is ready to merge"*. Before → after:
+
+| Type | Was (the fallback) | Now |
+|---|---|---|
+| `profile_ratification` | A change is ready to merge | Is this a fair description of your product? |
+| `section_ratification` | A change is ready to merge | Is this part of the write-up accurate? |
+| `pr_review` | A change is ready to merge | Is this change good to go? |
+| `policy_guardrail` | A change is ready to merge | Should this become a standing rule? |
+
+Each states the ask rather than the mechanism, matching the eight already there; no ADR numbers, no
+unit IDs, no snake_case, none of the banned vocabulary. Keys are wire values and are unchanged.
+
+**`APPROVAL_TITLE_DEFAULT` was changed** from *"A change is ready to merge"* to **"This needs your
+decision"**. A fallback that names one specific gate type is what made this bug invisible for four
+types: a wrong-but-confident title reads as correct on screen, where a vague one reads as a gap.
+The comment above it now records that reasoning, so the next person does not "improve" it back.
+
+`section_ratification` is worth calling out — it has a **dedicated card branch**
+(`Approvals.tsx:103`) and its own `SECTION_RATIFICATION` copy block, and still carried the merge
+title. A dedicated branch is not evidence of a correct title.
+
+**Two house-rule violations fixed in the same pass**, both moved into `copy.ts` rather than patched
+as literals at the call site, since asserting the constant is the whole reason that file exists:
+
+- `Dossier.tsx:105` rendered the status `"Ratified"` → now `SECTION_STATUS_LABEL.ratified`,
+  **"Signed off"**. The four-case `switch` collapsed into one lookup.
+- `VisionSections.tsx:139` was a button labelled `"Submit for ratification"` → now
+  `VISION_SECTION_SUBMIT`, **"Send for sign-off"**.
+
+No existing test asserted on either literal (checked before changing them), so no test edit was
+needed. The wire values (`ratified`, the API call) are untouched — this is display copy only.
+
+### 3. A permanent test for the help pages (K7 pre-authorised by the user for this scope)
+
+`agent_monitoring/frontend/src/pages/Help.test.tsx`, following `Approvals.test.tsx` /
+`Dossier.test.tsx` conventions and `renderWithProviders`, rendered through a
+`<Routes><Route path="/help/:slug">` wrapper. It is **driven by `HELP_DOCS`**, not a hard-coded list
+of three, so a fourth published page is covered the day it is added. Per doc: its own H1 and more
+than two `h2[id]` anchors; every `a[href^="#"]` resolves to a real element id; no `a[href$=".md"]`
+survives and at least one `a[href^="/app/help/"]` exists; and no internal reference reaches the DOM
+(`/ADR\s*\d/`, `/agent_core\//`, `/phase-[0-9a-z]+\/\d/`, `/\bratif/i`, `/\bpacket/i`) — the
+belt-and-braces counterpart to the generator's guard, which checks the source rather than the
+screen. Plus one test that an unknown slug falls back to a rendered page.
+
+**The tests were proved to bite, not just to pass.** Dropping the `headingIds` prop from
+`Help.tsx`'s `<Markdown>` produced **6 failures** across all three pages — the anchor assertion
+naming the now-dead ids (`expected [ 'how-work-flows', …(6) ] to deeply equal []`) and the H1/anchor
+count assertion reporting `expected 0 to be greater than 2`. Reverted immediately and re-verified.
+`scrollIntoView`'s `?.` call sites in `Help.tsx` were left exactly as they are — they are why this
+page is testable under jsdom at all.
+
+### 4. The `recycle` wording — copy.ts changed, and the doc re-aligned
+
+`DECISION.recycle.consequence` said *"Re-runs the work using your reason. Costs a model call."*, and
+the help doc had been aligned to it verbatim, putting **"model call"** in front of the five
+non-technical personas `copy.ts` exists to serve.
+
+**Chosen: change `copy.ts`.** The rule that `copy.ts` is the source governs the *direction* of the
+sync, not the quality of the words — it does not freeze a phrase that breaks the file's own house
+rule. "Model call" names the mechanism; every other consequence in `DECISION` names what happens to
+the reader ("Stays in your inbox and keeps counting days"). Now: **"Runs the work again using your
+reason. Uses one more AI run."** `docs/help/roles-and-reviews.md:129` was re-aligned in the same
+pass and `render_help_docs.py --write` re-run, so the generated module cannot drift.
+`DECISION.recycle.label` is unchanged, as instructed.
+
+### Verification (real signals)
+
+| Check | Result |
+|---|---|
+| `render_agent_rules.py --check` **before** | exit **1** — `local-onboard: skill has no registered rules block…` |
+| `render_agent_rules.py --check` **after** | `agent-rules consistent across 4 agent(s)`, exit **0** |
+| `render_help_docs.py --check` | `help docs consistent (3 doc(s), 7 guard rule(s))`, exit **0** |
+| `spec_status_rollup.py --check` | exit **0** |
+| `npx tsc --noEmit` | exit **0** |
+| `npx vitest run` before | **47 passed (7 files)** |
+| `npx vitest run` after | **60 passed (8 files)** — the 47 all still pass, +13 from `Help.test.tsx` |
+| the new tests bite | `headingIds` dropped → **6 failures**, anchor assertion naming the dead ids; reverted |
+| `npm run build` | `✓ built in 2.42s`, **no new warnings** |
+| `uv run pytest` before / after | **653 passed, 12 skipped** both times — unchanged; nothing here touches runtime Python |
+| approval-title coverage | a scripted diff of the 10 backend-written approval types against the `APPROVAL_TITLE` keys reports `MISSING: []` — the four new titles are real, not claimed |
+
+### Files touched
+
+`scripts/render_agent_rules.py`; `agent_monitoring/frontend/src/copy.ts`, `src/pages/Dossier.tsx`,
+`src/pages/VisionSections.tsx`, **new** `src/pages/Help.test.tsx`, `src/helpContent.generated.ts`
+(regenerated); `docs/help/roles-and-reviews.md`; `docs/constitution/product/map/05-surface-map.md`;
+`docs/status/plugin-packaging.md`; this ledger.
+
+### Map rows
+
+`map/05-surface-map.md` — the non-native skills paragraph, five → six. Nothing else changed a
+surface, contract, module edge, agent, adapter or env var: the approval titles and status labels are
+display copy over unchanged wire values, and the new test file is not a surface.
+
+### Not verified / left open
+
+- **The four new titles were not seen in a signed-in browser.** They are verified by the scripted
+  key-coverage diff, `tsc`, the build, and the existing `Approvals.test.tsx` (which asserts through
+  `APPROVAL_TITLE`, so it reads the new entries by construction) — not by clicking through the app.
+  The same caveat the previous entry recorded for the help pages applies here.
+- **`local-onboard` itself is still untracked** and is someone's in-flight work. This session
+  classified it and allow-listed it; it did not review or change the skill.
+- **The zero-org help gap stands** — `App.tsx` short-circuits to `WaitingForOrgScreen` before the
+  router mounts, so `/app/help/*` is unreachable for a user signed in but not yet on a team.
+  Explicitly out of scope here, `App.tsx` was not touched, and it remains open.
 - Nothing is committed (K8); work is on `main` (N18).

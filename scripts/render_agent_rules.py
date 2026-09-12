@@ -74,7 +74,7 @@ AGENTS: list[AgentRules] = [
     ),
 ]
 
-# The five skills that do NO native reasoning step (ADR 0106 §5 / spec Review Note 7):
+# The six skills that do NO native reasoning step (ADR 0106 §5 / spec Review Note 7):
 # they shell straight to subprocess `agent-cli` commands and carry zero quoted rule lines,
 # so they have no second copy to converge and get no generated block. Listed explicitly so
 # the completeness check can tell "deliberately has no block" from "a new native skill
@@ -85,6 +85,7 @@ NON_NATIVE_SKILLS = {
     "infrastructure",
     "devops",
     "sre",
+    "local-onboard",
 }
 
 MARKER_BEGIN = "<!-- BEGIN GENERATED: agent-rules {agent} -->"

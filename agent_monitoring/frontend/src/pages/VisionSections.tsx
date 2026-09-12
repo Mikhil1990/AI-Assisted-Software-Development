@@ -11,6 +11,7 @@ import Loading from "../components/Loading";
 import { PageHeader } from "../components/ui";
 import { useToast } from "../components/Toast";
 import type { BaselineSectionRow } from "../api";
+import { VISION_SECTION_SUBMIT } from "../copy";
 
 // The accountable persona per arc42 section (spec-ontology.md § Section ownership).
 // Hard-coded here per unit D5 `tasks/02` — stable reference data, not something to
@@ -136,7 +137,7 @@ function SectionEditor({
             </button>
             {row && row.status === "observed" && (
               <button className="btn btn-sm" disabled={busy} onClick={handleRatify}>
-                Submit for ratification
+                {VISION_SECTION_SUBMIT}
               </button>
             )}
             {saveState === "unchanged" && <span className="hint">no change — text is byte-identical to the last save</span>}
