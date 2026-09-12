@@ -21,6 +21,7 @@ from agent_core.models.tenant import (
     TenantEnvironment,
 )
 from agent_core.cli_config import build_llm_client, config_has_credentials, load_config
+from agent_core.hosted_client import resolve_api_url
 from agent_monitoring import db as monitoring_db
 from agent_monitoring.instrumentation import finish_run_record, start_run_record
 from agent_monitoring.packet_types import get_packet_type_spec
@@ -243,7 +244,7 @@ def _report_infra_audit_baseline(args: argparse.Namespace, *, findings: dict, na
     }
     result = _post_or_spool_baseline(
         body,
-        api_url=os.environ.get("AGENT_PLATFORM_API_URL"),
+        api_url=resolve_api_url(),
         pat=os.environ.get("AGENT_PLATFORM_PAT"),
     )
     if result is not None:
@@ -258,7 +259,7 @@ CLOUD_PROPOSAL_SPOOL_PATH = Path.home() / ".agent-platform" / "spool" / "cloud-p
 
 def _cloud_proposal_creds() -> Tuple[Optional[str], Optional[str]]:
     return (
-        os.environ.get("AGENT_PLATFORM_API_URL"),
+        resolve_api_url(),
         os.environ.get("AGENT_PLATFORM_PAT"),
     )
 
@@ -378,9 +379,9 @@ def cmd_infra_propose(args: argparse.Namespace) -> int:
         "proposal": proposal.to_dict(),
         "pr_url": (pr_result or {}).get("pr_url"),
     }
-    if not api_url or not pat:
+    if not pat:
         _append_spool(body, path=CLOUD_PROPOSAL_SPOOL_PATH)
-        print("\n(hosted API not configured — proposal spooled; run infra-propose again once configured)")
+        print("\n(AGENT_PLATFORM_PAT not set — proposal spooled; run infra-propose again once configured)")
         return 0
     from agent_core.hosted_client import HostedClientError, post_cloud_proposal
 
@@ -409,8 +410,8 @@ def cmd_infra_verify(args: argparse.Namespace) -> int:
     )
 
     api_url, pat = _cloud_proposal_creds()
-    if not api_url or not pat:
-        print("Error: AGENT_PLATFORM_API_URL and AGENT_PLATFORM_PAT must be set.", file=sys.stderr)
+    if not pat:
+        print("Error: AGENT_PLATFORM_PAT must be set.", file=sys.stderr)
         return 1
     try:
         approval = get_cloud_proposal(args.proposal, api_url=api_url, pat=pat)

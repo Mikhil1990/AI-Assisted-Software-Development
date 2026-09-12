@@ -13,6 +13,7 @@ from agent_core.git_context import format_no_diff_help, resolve_impact_diff
 from agent_core.cli_config import truncate_diff
 
 from agent_core.cli._common import *  # noqa: F401,F403 - shared helpers (ADR 0088)
+from agent_core.hosted_client import resolve_api_url
 
 
 def cmd_context(args: argparse.Namespace) -> int:
@@ -221,15 +222,15 @@ def _load_required_set(dossier_id: str):
         format_refusal,
     )
 
-    api_url = os.environ.get("AGENT_PLATFORM_API_URL")
+    api_url = resolve_api_url()
     pat = os.environ.get("AGENT_PLATFORM_PAT")
-    if not (api_url and pat):
+    if not pat:
         return None, format_refusal(
             PacketAdmissionError(
                 reason=REFUSAL_UNREACHABLE,
                 expected_type="feature_intent",
                 detail=(
-                    "AGENT_PLATFORM_API_URL / AGENT_PLATFORM_PAT are not set, so the "
+                    "AGENT_PLATFORM_PAT is not set, so the "
                     f"ratified set for dossier {dossier_id} cannot be read. There is "
                     "no offline override (ADR 0101 §2)."
                 ),
@@ -278,7 +279,7 @@ def _admit_ratified_set(dossier_id: str, *, only_types=None, doc=None) -> int:
         require_admitted_packet,
     )
 
-    api_url = os.environ.get("AGENT_PLATFORM_API_URL")
+    api_url = resolve_api_url()
     pat = os.environ.get("AGENT_PLATFORM_PAT")
     if doc is None:
         doc, refusal = _load_required_set(dossier_id)

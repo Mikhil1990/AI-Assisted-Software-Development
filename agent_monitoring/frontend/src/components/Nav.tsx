@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { NavLink } from "react-router-dom";
-import { Activity, Bot, Building2, FilePlus2, Inbox, LogOut, MessagesSquare, Moon, Search, Settings, Sun } from "lucide-react";
+import { Activity, Bot, Building2, CircleHelp, FilePlus2, Inbox, LogOut, MessagesSquare, Moon, Search, Settings, Sun } from "lucide-react";
 import { fetchStats, logout, switchOrg } from "../api";
 import { BrandMark } from "./ui";
 import { useIdentity } from "../identity";
@@ -104,6 +104,12 @@ export default function Nav() {
         <NavLink to={`/orgs/${identity.org_id}/settings`} className={linkClass}>
           <Settings size={15} />
           <span className="sidebar-label">Settings</span>
+        </NavLink>
+        {/* Not org-scoped: the help pages carry no org data and must open for someone
+            whose org has nothing connected yet. */}
+        <NavLink to="/help" className={linkClass}>
+          <CircleHelp size={15} />
+          <span className="sidebar-label">Help</span>
         </NavLink>
       </div>
 

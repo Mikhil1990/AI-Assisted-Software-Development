@@ -107,8 +107,8 @@ Add `--report-file <path>` if you wrote the correlation summary to a file, and
 skill has no context JSON of its own). Best-effort — `report-run` always exits `0` and
 spools to `~/.agent-platform/spool/runs.jsonl` on failure; never let it block the
 correlation output. Tell the user whether it reported (`AGENT_PLATFORM_RUN_ID:` printed)
-or spooled; if `AGENT_PLATFORM_API_URL` / `AGENT_PLATFORM_PAT` aren't set it spools
-silently — they can set those (PAT from the web app's Settings screen) to see native runs
+or spooled; if `AGENT_PLATFORM_PAT` isn't set it spools
+silently — they can set it (from the web app's Settings screen) to see native runs
 in `/runs`.
 
 ## Proposing a constitution guardrail from an incident

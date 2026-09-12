@@ -2321,3 +2321,101 @@ pre.report {
 .diff-ctx {
   color: var(--text-muted);
 }
+
+/* ---------- Customer help pages (docs/help/*.md, rendered by pages/Help.tsx) ---------- */
+
+.help-layout {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  gap: var(--space-8);
+  align-items: start;
+}
+
+/* Sticky so the three-page switcher stays reachable part-way down a long guide. */
+.help-nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  position: sticky;
+  top: var(--space-8);
+}
+
+.help-nav-link {
+  display: block;
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-size: var(--text-base);
+  text-decoration: none;
+  border: 1px solid transparent;
+}
+.help-nav-link:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.help-nav-link.active {
+  background: var(--accent-soft);
+  border-color: var(--border);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.help-body {
+  min-width: 0; /* lets wide code blocks scroll instead of stretching the grid column */
+  max-width: 76ch;
+}
+
+.help-toc {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  padding: var(--space-5) var(--space-6);
+  margin-bottom: var(--space-8);
+  font-size: var(--text-sm);
+}
+.help-toc summary {
+  cursor: pointer;
+  color: var(--text);
+  font-weight: 600;
+}
+.help-toc ul {
+  margin: var(--space-5) 0 0;
+  padding-left: var(--space-7);
+  display: grid;
+  gap: var(--space-3);
+}
+.help-toc a {
+  color: var(--text-muted);
+}
+.help-toc a:hover {
+  color: var(--accent-text);
+}
+
+/* These guides carry far wider tables than an approval card does — scroll the table
+   rather than letting it push the page into a horizontal scroll. */
+.help-body .md table {
+  display: block;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+/* Inline code here holds long unbreakable identifiers — cloud API method names, role
+   action strings — which otherwise set a min-content width wider than a phone and put
+   the whole page into horizontal scroll. `anywhere` (not `break-word`) is what actually
+   shrinks the intrinsic width. Fenced blocks are excluded: those scroll instead, because
+   wrapping a command someone is about to copy changes what they copy. */
+.help-body .md :not(pre) > code {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 860px) {
+  .help-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-7);
+  }
+  .help-nav {
+    position: static;
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+}

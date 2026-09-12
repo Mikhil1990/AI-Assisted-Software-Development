@@ -5,18 +5,19 @@
 
 ### Entry index — newest first
 
-8 entries, 521 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+9 entries, 686 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-10 | [Connector results read cleanly, and every raw provider string stays one click away (code lane, `](#2026-09-10-connector-results-read-cleanly-and-every-raw-provider-string-stays-one-click-away-code-lane-tech-change) | 442–542 |
-| 2026-09-10 | [A6 session 1: the size scale, the shared primitives, and the two highest-traffic files migrated](#2026-09-10-a6-session-1-the-size-scale-the-shared-primitives-and-the-two-highest-traffic-files-migrated-code-lane-tech-change) | 322–441 |
-| 2026-09-09 | [UI legibility pass part 2, and the `ui_review` card stops showing file paths (code lane, `/tech-](#2026-09-09-ui-legibility-pass-part-2-and-the-uireview-card-stops-showing-file-paths-code-lane-tech-change) | 182–321 |
-| 2026-09-09 | [UI legibility pass for non-technical personas (code lane, `/tech-change`)](#2026-09-09-ui-legibility-pass-for-non-technical-personas-code-lane-tech-change) | 97–181 |
-| 2026-09-05 | [P8 founder-link org founding (Mode A, no code)](#2026-09-05-p8-founder-link-org-founding-mode-a-no-code) | 90–96 |
-| 2026-09-04 | [Frontend test harness added (vitest + RTL); the "no frontend test runner" note is now stale](#2026-09-04-frontend-test-harness-added-vitest-rtl-the-no-frontend-test-runner-note-is-now-stale) | 48–89 |
-| 2026-08-31 | [Agents page first-load (SDK import deferred)](#2026-08-31-agents-page-first-load-sdk-import-deferred) | 41–47 |
-| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 37–40 |
+| 2026-09-12 | [The three customer help docs are cleaned, then published into the app (code lane, `/tech-change`](#2026-09-12-the-three-customer-help-docs-are-cleaned-then-published-into-the-app-code-lane-tech-change) | 545–708 |
+| 2026-09-10 | [Connector results read cleanly, and every raw provider string stays one click away (code lane, `](#2026-09-10-connector-results-read-cleanly-and-every-raw-provider-string-stays-one-click-away-code-lane-tech-change) | 443–544 |
+| 2026-09-10 | [A6 session 1: the size scale, the shared primitives, and the two highest-traffic files migrated](#2026-09-10-a6-session-1-the-size-scale-the-shared-primitives-and-the-two-highest-traffic-files-migrated-code-lane-tech-change) | 323–442 |
+| 2026-09-09 | [UI legibility pass part 2, and the `ui_review` card stops showing file paths (code lane, `/tech-](#2026-09-09-ui-legibility-pass-part-2-and-the-uireview-card-stops-showing-file-paths-code-lane-tech-change) | 183–322 |
+| 2026-09-09 | [UI legibility pass for non-technical personas (code lane, `/tech-change`)](#2026-09-09-ui-legibility-pass-for-non-technical-personas-code-lane-tech-change) | 98–182 |
+| 2026-09-05 | [P8 founder-link org founding (Mode A, no code)](#2026-09-05-p8-founder-link-org-founding-mode-a-no-code) | 91–97 |
+| 2026-09-04 | [Frontend test harness added (vitest + RTL); the "no frontend test runner" note is now stale](#2026-09-04-frontend-test-harness-added-vitest-rtl-the-no-frontend-test-runner-note-is-now-stale) | 49–90 |
+| 2026-08-31 | [Agents page first-load (SDK import deferred)](#2026-08-31-agents-page-first-load-sdk-import-deferred) | 42–48 |
+| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 38–41 |
 
 <!-- END GENERATED: log-index -->
 
@@ -540,3 +541,168 @@ prove out in front of a real customer, the natural follow-up is a *backend* one 
 `knownErrors.ts` are a display heuristic precisely because the durable home for that knowledge is
 `connector_failures.py`'s taxonomy and R15's knowledge base, and moving any rule there is a seam and
 therefore an ADR (K1). Nothing is committed (K8).
+
+## 2026-09-12 — The three customer help docs are cleaned, then published into the app (code lane, `/tech-change`)
+
+**Stream:** frontend-ux. **Lane:** Code. **Not a spec session** — no spec covers this.
+
+Two goals, in this order because the order was load-bearing: **review the three customer-facing help
+docs, then wire them into the SPA.** `onboarding.md` carried internal references, so wiring first
+would have published them into the product UI.
+
+### Goal A — the review
+
+The standard held to is the house rule atop `agent_monitoring/frontend/src/copy.ts` (no ADR numbers,
+no unit ids, no `§NN`, no `snake_case`, no "ratify"/"seam"/"packet"/"tier-1b"), plus: no links into
+`decisions/`, `constitution/`, `vision/`, `status/`, `archive/`; no repository source paths; no build
+history; no spec/phase identifiers; no pinned versions.
+
+**The counts in the session prompt were verified, not assumed, and all held**: 11 ADR references in
+`onboarding.md` (six as live links into `../decisions/`), 4 repository source paths, a link to
+`azure-cloud-connector-field-report.md` (a file whose own header says it is not customer-facing), a
+link into `../vision/`, spec/phase identifiers in six places, and — found on top of the prompt's
+list — **two pinned `@v0.6.1` install lines**.
+
+**Removed from `onboarding.md`** (the fix was always to restate the rule in plain language and drop
+the citation, never to delete the paragraph):
+
+- All 11 ADR references (0068, 0077, 0080 ×2, 0084 ×3, 0091 ×2, 0093, 0095). Each rule survives as
+  prose: "a new organization is created only by a founder link", "your organization has exactly one
+  product profile", "push-triggered webhook alerts with a bounded follow-up query… nothing is polled".
+- All 4 source paths. `agent_core/sandbox.py` → "an isolated, unprivileged sandbox" (twice, not
+  silence about sandboxing); `agent_core/cloud_credentials.py::render_gcp_grant_template` → "generated
+  by the platform, not hand-written"; the `claude_plugin/README.md` link → "the plugin's own README,
+  shown when you install it".
+- The field-report link, and the `../vision/future-activities.md` link with its "not built" paragraph.
+- Every spec/phase identifier: `phase-b/30 tasks/03`, `tasks/04`, `unit R14`, `tasks/02`, `tasks/03`.
+- The build-history narration — the "What is live today (2026-09-03)" block became a plain
+  current-state statement, and §4's opening paragraph narrating what the section *used to* contain was
+  cut down to the instruction that matters (the `npm install -g codebase-memory-mcp` warning is kept,
+  because a customer can still make that mistake).
+- Both pinned `@v0.6.1` lines → "use the install command your dashboard shows"; this now matches what
+  `connect-your-repo-and-cloud.md` already said ("Don't pick one by hand").
+- The internal vocabulary: Step 6's nine uses of "packet" → "document", "ratifies" → "makes it count";
+  "block"/"seam" in the multi-repo section → "building block"/"shared interface"; the wire values
+  `execution_mode = local`, `monorepo_or_polyrepo == "monorepo"`, `org_id`; all nine `§NN` → "Section N".
+
+**Deliberately kept** — this is the half that makes the doc worth publishing, and none of it was
+touched: every env var the customer types (`AGENT_PLATFORM_PAT`, `AGENT_AWS_REGION`, the whole §3.2
+table), every command they run, the CloudFormation / Terraform / `gcloud` / `az` / SQL blocks, the
+data-custody matrix, the zero-training guarantee, the compliance mapping, the audit-log queries, the
+revocation steps, and the concrete UI paths.
+
+**Drift found against the product, and fixed in both docs** — this is the one finding neither the
+prompt nor the docs anticipated: **there is no "Ratify Profile" button anywhere in the SPA.**
+`grep` over `frontend/src` returns no such label; the profile gate is an `approvals` row of type
+`profile_ratification` (`db_sqlite`/`db_postgres.create_profile_ratification_approval`) with **no
+special case in `Approvals.tsx` and no `APPROVAL_TITLE` entry in `copy.ts`**, so it renders through
+the generic card with the six standard decision verbs. Both docs told the customer to click a control
+that does not exist. They now say: open **Inbox** in the left sidebar, review it, click **Approve**.
+The same fix corrected "**Approval Inbox** in the top navigation" — the nav is a left sidebar.
+
+`roles-and-reviews.md` audited clean in all seven categories, as expected. One genuine divergence
+from `copy.ts` was corrected: the *Ask for another attempt* consequence was a paraphrase and is now
+`DECISION.recycle.consequence` verbatim. The other five verbs, all three wait bands
+(`AGE_BAND_LABEL`), all nine role names (`PERSONA_LABEL`) and the nine request kinds (`WorkKind` in
+`types.ts`) were checked and already matched. Its sidebar table moved from six destinations to seven
+(Help was added in Goal B).
+
+### Goal B — the wiring
+
+**Option chosen: build-time generation.** `scripts/render_help_docs.py` renders the three markdown
+files into `agent_monitoring/frontend/src/helpContent.generated.ts`, which the SPA imports. It
+matches the `render_agent_rules.py` / `spec_status_rollup.py` convention exactly: stdlib only,
+imports nothing from the repo so an unrelated import error cannot break the Stop hook, `--write` /
+`--check`, and `--check` now runs on Stop beside the other two.
+
+**Why not the runtime API route**, which was the more literal reading of "editing the markdown
+updates the app": the markdown only reaches the server *because the repo was deployed there*, so a
+doc edit needs a deploy either way and the runtime route buys nothing real — while costing a new
+public route (an auth decision), a caching decision, a missing-file decision, path-traversal care,
+and plausibly an ADR for the new seam. Build-time generation also answers "must not 404 for a
+brand-new org with nothing connected" trivially: there is nothing to fetch.
+
+**The fail-closed guard is the part that delivers the requirement**, not the generator. Seven rules
+(ADR citations, links into the internal doc trees, repository source paths, spec/phase ids, internal
+field records, internal vocabulary, pinned versions). A hit is **never rewritten and never dropped**
+— it fails the render, names file and line, and exits non-zero. Without it the first well-meaning
+doc edit publishes an internal link with no signal.
+
+**SPA changes.** New `pages/Help.tsx`; routes `/help` → `/help/getting-started` and `/help/:slug`,
+placed **outside** the `/orgs/:orgId` shell on purpose — help carries no org-scoped data, needs no
+role, and must open for an org that has connected nothing, which is exactly who reaches for it. An
+unknown slug falls back to the first page rather than 404ing. `Nav.tsx` gained a Help entry
+(`CircleHelp`), making six top-level destinations. `Markdown.tsx` gained **one additive, opt-in prop**
+(`headingIds`) so in-page `#…` links have anchors to land on — `skipHtml`, the absence of
+`rehype-raw`, and images-as-links are **unchanged**, and external links still carry
+`target="_blank"`; `Help.tsx` intercepts clicks only for `/app/help/…` and `#…` hrefs. Styles were
+appended to `index.css` using the existing tokens — no new styling system.
+
+### Verification (real signals)
+
+| Check | Result |
+|---|---|
+| `uv run pytest` before | **653 passed, 12 skipped** in 360.58s — matches the stated baseline exactly |
+| `uv run pytest` after | **653 passed, 12 skipped** in 375.45s — unchanged; nothing here touches Python |
+| `render_help_docs.py --check`, clean tree | `help docs consistent (3 doc(s), 7 guard rule(s))`, **exit 0** |
+| same, after editing a doc without regenerating | `helpContent.generated.ts differs from docs/help/*.md`, **exit 1** |
+| the guard, with an ADR link added to a doc | **exit 1**, naming `docs/help/roles-and-reviews.md:230` for all three matching rules (`ADR 0`, `/decisions/`, `../decisions/`); reverted |
+| grep audit, all three docs × 7 categories | **zero hits in every category** |
+| `npm run build` | clean, **no new warnings** |
+| `npx vitest run` | **47 passed (7 files)** |
+| `spec_status_rollup.py --check` | **exit 0** |
+| browser render (Playwright, all three pages) | all render, **no page errors, no console errors**; 8/7/8 `h2[id]` anchors, contents list built |
+| narrow (390px) | **no horizontal overflow** after the fix below |
+| link behaviour | help→help navigates in place (**0 new tabs**); contents-list anchor scrolls (`scrollY 28 → 15604`); external link keeps `target="_blank"` |
+
+**Two real defects were caught by verification and fixed**, both worth recording because neither was
+visible from reading the code:
+
+1. **Horizontal overflow at 390px.** Four inline `<code>` spans holding long unbreakable cloud API
+   identifiers (`google.devtools.clouderrorreporting.v1beta1.…`, `Microsoft.Resources/subscriptions/…`)
+   set a min-content width wider than a phone — document `scrollWidth` 612 against a 390 viewport.
+   Fixed with `.help-body .md :not(pre) > code { overflow-wrap: anywhere }`. Fenced blocks are
+   excluded deliberately: they scroll, because wrapping a command someone is about to copy changes
+   what they copy.
+2. **`scrollIntoView` is absent under jsdom**, which would have taken down any future test of this
+   page. Both call sites are now `?.scrollIntoView?.(…)` — scrolling is a nicety and must never take
+   the page with it.
+
+### Map rows updated
+
+- `map/05-surface-map.md` — the SPA client-side routing paragraph (five → six nav locations) plus a
+  new **Customer help pages** paragraph recording the deliberately un-org-scoped routes and the
+  unchanged `Markdown.tsx` security settings; and a row in the deterministic-surface table.
+- `map/02-module-graph.md` — `scripts/render_help_docs.py` registered beside `spec_status_rollup.py`
+  and `render_agent_rules.py`, with its generated-artifact edge and its guard.
+
+### Not verified / left open — stated plainly
+
+- **`render_agent_rules.py --check` exits 1, and it is not this session's doing.** It reports
+  `local-onboard: skill has no registered rules block and is not on the non-native allow-list`. That
+  skill directory is **untracked and predates this session** (`?? claude_plugin/skills/local-onboard/`
+  in the session-start git status); nothing here touched it. The one-line fix is to add
+  `"local-onboard"` to `NON_NATIVE_SKILLS` — it shells to `agent-cli` commands and does no native
+  reasoning step — but that asserts a fact about someone else's in-flight work, so it is **left for
+  the user to call** rather than changed silently. It will fail the Stop hook until it is resolved.
+- **The pages were verified in a scratch harness, not in the deployed app.** The SPA shell requires an
+  authenticated session; `Help.tsx` was mounted directly in a real Chromium via a temporary Vite entry
+  (since deleted, along with a temporary vitest file — no scratch artifact remains in the repo). The
+  route wiring in `App.tsx`/`Nav.tsx` is verified by `tsc`, the production build and the existing
+  `Nav.test.tsx`/`App.test.tsx`, **not** by clicking Help in a signed-in browser.
+- **No tests were added** (K7). A throwaway harness proved the render and was deleted. A permanent
+  test asserting the three pages render, every in-page anchor resolves, and no internal reference
+  reaches the DOM would be cheap and is worth asking about — the guard covers the markdown, but
+  nothing permanent covers the rendering.
+- **A zero-org user still cannot reach help.** `App.tsx` short-circuits to `WaitingForOrgScreen`
+  before the router mounts, so `/app/help/*` is unreachable for someone signed in but not yet on a
+  team. An org with nothing *connected* is fine — that was the stated requirement — but the waiting
+  screen has no help link. Small, and out of the asked scope.
+- **Two `copy.ts` house-rule violations found in the SPA, not fixed** (out of scope, reported):
+  `Dossier.tsx:105` renders the status `"Ratified"`, and `VisionSections.tsx:139` a button labelled
+  `"Submit for ratification"` — both banned vocabulary in front of non-technical personas.
+  Separately, `profile_ratification` has **no `APPROVAL_TITLE` entry**, so onboarding's most
+  important gate renders as *"A change is ready to merge"*. That is a genuine product bug: a one-line
+  `copy.ts` addition would fix it, and it is the reason the help docs now describe the card
+  generically rather than by its title.
+- Nothing is committed (K8); work is on `main` (N18).

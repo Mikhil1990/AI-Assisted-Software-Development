@@ -146,8 +146,8 @@ This is best-effort — `report-run` always exits `0`, spooling to
 `~/.agent-platform/spool/runs.jsonl` on any failure. Never let it block surfacing the PR
 URL or the failure reason. Tell the user whether it reported
 (`AGENT_PLATFORM_RUN_ID:` printed) or spooled (a `~/.agent-platform/spool/` warning); if
-`AGENT_PLATFORM_API_URL` / `AGENT_PLATFORM_PAT` aren't set it spools silently — mention
-they can set those (PAT from the web app's Settings screen) to see native runs in `/runs`.
+`AGENT_PLATFORM_PAT` isn't set it spools silently — mention
+they can set it (from the web app's Settings screen) to see native runs in `/runs`.
 
 ## Output
 

@@ -174,8 +174,8 @@ Both flags are optional; omitting them reports the run exactly as before.
 Then tell the user which happened:
 - `AGENT_PLATFORM_RUN_ID:<id>` on stdout → reported; the run is in `/runs`.
 - a stderr warning about `~/.agent-platform/spool/` → spooled, will flush on the next run.
-- nothing printed and no warning → `AGENT_PLATFORM_API_URL` / `AGENT_PLATFORM_PAT` aren't
-  set, so it spooled silently. Mention the user can set those (PAT from the web app's
+- nothing printed and no warning → `AGENT_PLATFORM_PAT` isn't
+  set, so it spooled silently. Mention the user can set it (from the web app's
   Settings screen) to see native runs in `/runs`.
 
 ## Output

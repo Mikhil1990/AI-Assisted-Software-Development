@@ -26,6 +26,7 @@ const VisionSectionsPage = lazy(() => import("./pages/VisionSections"));
 const Settings = lazy(() => import("./pages/Settings"));
 const Sessions = lazy(() => import("./pages/Sessions"));
 const SessionDetail = lazy(() => import("./pages/SessionDetail"));
+const Help = lazy(() => import("./pages/Help"));
 const DelegatedConnect = lazy(() =>
   import("./components/ConnectCloud").then((m) => ({ default: m.DelegatedConnect }))
 );
@@ -249,6 +250,11 @@ export default function App() {
                 <Suspense fallback={<Loading />}>
                 <Routes>
                   <Route path="/" element={<Navigate to={`/orgs/${orgIdentity.org_id}/`} replace />} />
+                  {/* Help sits OUTSIDE the /orgs/:orgId shell on purpose: it needs no org
+                      role and must open for an org with nothing connected yet, which is
+                      exactly the state someone is in when they go looking for help. */}
+                  <Route path="/help" element={<Navigate to="/help/getting-started" replace />} />
+                  <Route path="/help/:slug" element={<Help />} />
                   <Route path="/orgs/:orgId" element={<OrgShell me={orgIdentity} />}>
                     <Route index element={<Activity />} />
                     <Route path="runs/:runId" element={<RunDetail />} />

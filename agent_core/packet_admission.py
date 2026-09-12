@@ -33,7 +33,7 @@ import os
 from dataclasses import dataclass
 from typing import Callable, Optional
 
-from agent_core.hosted_client import HostedClientError, get_packet as _hosted_get_packet
+from agent_core.hosted_client import HostedClientError, get_packet as _hosted_get_packet, resolve_api_url
 from agent_monitoring.packet_types import get_packet_type_spec
 
 logger = logging.getLogger(__name__)
@@ -112,16 +112,17 @@ def require_admitted_packet(
     """
     get_packet_type_spec(expected_type)  # raise early on a caller typo, before any I/O
 
-    api_url = api_url or os.environ.get("AGENT_PLATFORM_API_URL")
+    api_url = api_url or resolve_api_url()
     pat = pat or os.environ.get("AGENT_PLATFORM_PAT")
-    if not (api_url and pat):
-        # No configured hosted app is a species of "unreachable": the check cannot run,
-        # and ADR 0101 §2 gives it no offline pass.
+    if not pat:
+        # No PAT is a species of "unreachable": the check cannot run, and ADR 0101 §2
+        # gives it no offline pass. The API URL always resolves (a default hosted
+        # instance, or an explicit override) — the PAT is the one thing that can't be.
         raise PacketAdmissionError(
             reason=REFUSAL_UNREACHABLE,
             expected_type=expected_type,
             detail=(
-                "AGENT_PLATFORM_API_URL / AGENT_PLATFORM_PAT are not set, so the packet "
+                "AGENT_PLATFORM_PAT is not set, so the packet "
                 "admission check cannot reach the hosted app. There is no offline "
                 "override (ADR 0101 §2)."
             ),
@@ -274,11 +275,11 @@ def format_refusal(
     packet **type**, the **persona** who owes it, that persona's **assignment state**,
     and the **three routes through**, each with its exact command or URL. A message
     missing any of the four fails spec Review Note 6."""
-    api_url = api_url or os.environ.get("AGENT_PLATFORM_API_URL")
+    api_url = api_url or resolve_api_url()
     pat = pat or os.environ.get("AGENT_PLATFORM_PAT")
     spec = get_packet_type_spec(err.expected_type)
     persona = spec.producer_persona_or_agent
-    base = (api_url or "https://<your-hosted-app>").rstrip("/")
+    base = api_url.rstrip("/")
     subject = err.subject_id or "<dossier-id>"
 
     lines = [

@@ -242,9 +242,24 @@ index (`/app/orgs/:orgId/`) for `Activity.tsx` — the standalone `/runs` list r
 `Dashboard.tsx` are **removed** (D4: Activity absorbs both). `:orgId` is a
 display/deep-link concern only, never an authorization boundary — `App.tsx`'s `OrgShell` compares
 it to `identity.org_id` on mount and calls `POST /api/session/switch-org` to resync (or renders
-`ErrorState`'s 403 view if the caller isn't a member). Five top-level nav locations (`Nav.tsx`):
+`ErrorState`'s 403 view if the caller isn't a member). Six top-level nav locations (`Nav.tsx`):
 Inbox (`/approvals`, badged with `stats.pending_approvals`), Activity (index only), Agents,
-Sessions, Settings.
+Sessions, Settings, Help.
+
+**Customer help pages — ✅ built, code lane 2026-09-12.** `/app/help` (redirects to
+`/app/help/getting-started`) and `/app/help/:slug` are the **only routes deliberately outside the
+`/orgs/:orgId` shell**: help carries no org-scoped data, needs no persona/role, and must open for an
+org that has connected nothing yet — which is exactly the state of a user who goes looking for it.
+An unknown slug falls back to the first page rather than 404ing. Content comes from the bundle, not
+an API call: `scripts/render_help_docs.py` renders the three customer pages under `docs/help/`
+(`connect-your-repo-and-cloud.md`, `roles-and-reviews.md`, `onboarding.md`) into the generated
+module `agent_monitoring/frontend/src/helpContent.generated.ts`, which `pages/Help.tsx` imports.
+**The markdown is the only authored copy** — no prose is retyped into a `.tsx`, and the other files
+under `docs/help/` (the three cloud field records, the connector playbook) are internal and
+deliberately unpublished. `Markdown.tsx` gained one additive, opt-in prop (`headingIds`) so
+in-page `#…` links have anchors to land on; `skipHtml`, the absence of `rehype-raw`, and
+images-as-links are **unchanged**, and `Help.tsx` keeps `target="_blank"` for every external link,
+intercepting clicks only for `/app/help/…` and `#…` hrefs.
 
 **Theme (2026-09-09):** **light is the default**; dark is the opt-in, stored as
 `localStorage["vyomgrid-theme-v2"]` and applied at parse time by an inline `<script>` in
@@ -719,6 +734,7 @@ authored copy the subprocess path also composes into `DEFAULT_SYSTEM_PROMPT`. Th
 | Deterministic surface | `--write` | `--check` |
 |---|---|---|
 | `scripts/render_agent_rules.py` (stdlib only — reads `SHARED_RULES` with `ast`, imports nothing from the repo) | (re)renders each registered agent's block into its `SKILL.md` | exit 1 on drift (block ≠ `SHARED_RULES`), a missing marker pair, an empty/truncated rules block, or a native skill with no registered block; runs on **Stop** beside `spec_status_rollup.py` |
+| `scripts/render_help_docs.py` (stdlib only — reads `docs/help/*.md`, imports nothing from the repo) | renders the three customer help pages into `agent_monitoring/frontend/src/helpContent.generated.ts` | exit 1 on drift (generated module ≠ the markdown) **and** on any banned reference in a published page, naming file and line; runs on **Stop** beside `render_agent_rules.py` |
 
 The five non-native skills (`product-understanding`, `incident-learning`, `infrastructure`,
 `devops`, `sre`) get **no** block — they do no native reasoning step and have no second

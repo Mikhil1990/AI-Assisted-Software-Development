@@ -6,10 +6,11 @@ for the full plan.
 
 ## Status
 
-All six skills are implemented:
+All six skills are implemented, plus a `local-onboard` setup skill:
 
 | Skill | Wraps | Invocation | Status |
 |-------|-------|-----------|--------|
+| `local-onboard` | `agent-cli doctor` / `onboard-repo` | native (chains install/setup CLI commands, no LLM) | ✅ implemented — does the install/setup steps *other than* `claude plugin marketplace add`/`install` themselves |
 | `product-understanding` | `agent_core/agents/product_understanding.py` | native (standalone script, no LLM) | ✅ implemented |
 | `incident-learning` | `agent_core/agents/incident_learning.py` | native (standalone script, no LLM) | ✅ implemented |
 | `change-impact` | `agent_core/agents/product_understanding.py` + `incident_learning.py` + `change_impact.py` | **native** — `agent-cli context` gathers data, this session writes the report | ✅ implemented |
@@ -54,8 +55,10 @@ you do **not** need a checkout of this monorepo. A working install needs:
 3. **A hosted-platform account.** Native skill runs report to the hosted backend
    ([ADR 0044](../docs/decisions/0044-native-skill-runs-report-through-an-authenticated-ingest-endpoint.md)),
    so set:
-   - `AGENT_PLATFORM_API_URL` — e.g. `https://app.vyomgrid.com`
+   - `AGENT_PLATFORM_API_URL` — defaults to `https://app.vyomgrid.com`; only set this to
+     point at a self-hosted deployment instead
    - `AGENT_PLATFORM_PAT` — a personal access token minted from the hosted app's Settings
+     (this one genuinely can't be defaulted — it's per-user and proves who you are)
 
    A transient outage mid-run is tolerated (the run spools to
    `~/.agent-platform/spool/runs.jsonl`); there is no offline / anonymous mode
@@ -78,7 +81,10 @@ you do **not** need a checkout of this monorepo. A working install needs:
    skills.
 
 Run **`agent-cli doctor --repo-path <target repo>`** to check items 2, 3 and 6 before
-invoking a skill — it prints each missing item and exits non-zero.
+invoking a skill — it prints each missing item and exits non-zero. Or run the
+**`local-onboard`** skill, which chains items 4 and 6 (the `pip install`, `doctor`, and
+`onboard-repo` steps) into one pass — it does not do item 5 (getting the plugin itself),
+since that's how you'd get the skill in the first place.
 
 - No LLM API key is needed for any skill: `product-understanding`/`incident-learning`
   never call an LLM, and `change-impact`/`code-correction`/`feature-planning`/`feature-build`
@@ -114,6 +120,8 @@ claude_plugin/
 ├── .claude-plugin/
 │   └── plugin.json                    # marketplace metadata only
 ├── skills/
+│   ├── local-onboard/
+│   │   └── SKILL.md                   # chains pip install/doctor/onboard-repo; no LLM call
 │   ├── product-understanding/
 │   │   ├── SKILL.md
 │   │   └── scripts/run_pu.py          # standalone runner, no LLM call

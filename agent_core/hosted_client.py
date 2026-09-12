@@ -10,10 +10,22 @@ spool is the retry mechanism.
 from __future__ import annotations
 
 import json
+import os
 import urllib.error
 import urllib.parse
 import urllib.request
 from typing import Optional
+
+DEFAULT_API_URL = "https://app.vyomgrid.com"
+
+
+def resolve_api_url() -> str:
+    """`AGENT_PLATFORM_API_URL` if set, else the one hosted instance. There is exactly
+    one hosted deployment today (ADR 0032 — all surfaces authenticate through it); the
+    env var stays as an override for a self-hosted target, not a required manual step
+    for the ordinary case. `AGENT_PLATFORM_PAT` remains the real, unavoidable manual
+    step — it is per-user and cannot be defaulted."""
+    return os.environ.get("AGENT_PLATFORM_API_URL", "").strip() or DEFAULT_API_URL
 
 
 class HostedClientError(Exception):

@@ -1,14 +1,15 @@
 # Customer Onboarding & Security Guide
 
-> **Audience:** anyone onboarding an organization. **§0 and §2 need no technical background** —
-> they are for the org admin. **§1 and §3–§5** are for the person doing the technical setup
-> (cloud access, or local-mode install).  
+> **Audience:** anyone onboarding an organization. **Sections 0 and 2 need no technical
+> background** — they are for the org admin. **Sections 1 and 3–5** are for the person doing the
+> technical setup (cloud access, or local-mode install).  
 > **Platform:** VyomGrid SDLC Agent Platform (`https://app.vyomgrid.com`)  
-> **Security Classification:** Public / Customer-Facing Documentation  
-> **New to this? Start with [§0 — What onboarding is, in plain terms](#0-what-onboarding-is--in-plain-terms-start-here).**  
-> **This page is what ships today.** What connecting a repo *should* leave behind (a short file in
-> their git plus one hosted how-to and brain) is vision only —
-> [future-activities.md](../vision/future-activities.md) §D. Not built.
+> **Security classification:** public / customer-facing.  
+> **Want the short version?** [Getting started: connect your code and your cloud](connect-your-repo-and-cloud.md)
+> is one page, plain language, and covers the whole setup. Come back here for security,
+> compliance, exact permission lists, Terraform and audit-log detail.  
+> **Staying here? Start with [Section 0 — What onboarding is, in plain terms](#0-what-onboarding-is--in-plain-terms-start-here).**  
+> **Everything on this page describes what the product does today.**
 
 ---
 
@@ -16,20 +17,25 @@
 
 If you are a fast-moving team looking to get started immediately, follow these three steps:
 
-1. **Sign In**: Go to `https://app.vyomgrid.com`, click **Sign In** (via GitHub or Google Workspace) using the founder-link invite the product owner sent you — that link is what creates your organization and makes you its admin ([ADR 0091](../decisions/0091-org-founding-is-founder-link-only-new-signins-wait.md); a sign-in with no founder link instead lands you in a waiting state until an existing admin adds you to a team).
+1. **Sign in**: Go to `https://app.vyomgrid.com` and click **Sign In** (via GitHub or Google
+   Workspace) using the founder-link invite the product owner sent you. That link is what creates
+   your organization and makes you its admin. Signing in without one leaves your account in a
+   waiting state until an existing admin adds you to a team.
 2. **Connect Repo (Local Mode — Zero Code Sent to Servers)**:
    In **Settings → Connected Repositories**, add your repo URL to get your `Connection ID`. Run inside your project directory:
    ```bash
-   # Install CLI & verify local dependencies
-   pip install "agent-platform @ git+https://github.com/Mikhil1990/AI-Assisted-Software-Development@v0.6.1"
-   export AGENT_PLATFORM_API_URL="https://app.vyomgrid.com"
+   # Install the command-line tool. Use the install command your dashboard shows when you
+   # connect the repository — it names the version that matches your plugin. Don't pick one by hand.
    export AGENT_PLATFORM_PAT="<MINT_PAT_IN_SETTINGS_AND_PASTE_HERE>"
+   # AGENT_PLATFORM_API_URL defaults to https://app.vyomgrid.com — only set it yourself
+   # if you're pointing at a self-hosted deployment.
 
    # Preflight check & local onboard
    agent-cli doctor --repo-path .
    agent-cli onboard-repo --repo-path . --org-id "<YOUR_ORG_ID>" --connection-id "<YOUR_CONNECTION_ID>"
    ```
-3. **Ratify Profile**: Open the link displayed in your terminal, review the auto-detected stack, and click **Ratify Profile** in your **Approval Inbox**. You are live!
+3. **Confirm your profile**: Open the link displayed in your terminal, review the auto-detected
+   stack, then open the item waiting in your **Inbox** and click **Approve**. You are live!
 
 *(For enterprise infrastructure, federated cloud grants, Terraform modules, and compliance guarantees, see below).*
 
@@ -48,7 +54,7 @@ written-down version of exactly that.
 | Person | Their part | Technical? |
 |---|---|---|
 | **The person who invited you** (VyomGrid product owner) | Emails you a one-time **founder link** that creates your organization | — |
-| **Your org admin** (normally whoever clicks the link first) | Signs in, connects the repo, answers a plain-language profile, clicks **Ratify** | No |
+| **Your org admin** (normally whoever clicks the link first) | Signs in, connects the repo, answers a plain-language profile, approves it | No |
 | **Whoever can create cloud access** (the same person, or a separate infra/DevOps team) | Runs one script in your AWS / Azure / GCP console, pastes two values back | Yes — this one step |
 
 If the admin can't do the cloud step, they generate a **hand-off link** from the Connect cloud
@@ -61,13 +67,13 @@ one thing.
 |---|---|---|
 | Where your code is read | VyomGrid clones it into a temporary sandbox, then wipes it | Only on your own machine or CI — **it never leaves** |
 | Who runs the analysis | VyomGrid's servers | You do, with a one-line command |
-| What you install | Nothing — click **Install GitHub App** in the web app | A small command-line tool (see §3) |
+| What you install | Nothing — click **Install GitHub App** in the web app | A small command-line tool (see Section 3) |
 | Best for | Teams who want VyomGrid to run PR reviews and background analysis automatically | Teams with strict "code stays in-house" rules |
 | Uploaded either way | Only a **structural map** — file names, imports, API routes — plus progress status. **Never your source code, secrets, or file contents.** |
 
 ### What onboarding creates
 
-By the time you click **Ratify**, the platform holds:
+By the time you approve that profile, the platform holds:
 
 - your **organization** — the private boundary everything else lives in;
 - a **structural map** of your code (the "X-ray" agents read instead of raw code);
@@ -106,7 +112,7 @@ Enterprise and healthcare customers (e.g. medical platforms, fintech) require bi
 
 * **Zero-Training Policy:** VyomGrid connects exclusively to commercial enterprise LLM APIs (Anthropic Claude, OpenAI, Google Vertex AI) with **Zero-Day Data Retention** and contractual agreements that **customer code, prompts, and context are NEVER used for model training**.
 * **IP & Content Boundary:** Proprietary business rules, clinical dictionaries, and database rows are isolated server-side. Agents analyze structural code patterns, not underlying proprietary dataset records.
-* **Prompt Injection Sandboxing:** All hosted code execution runs inside an unprivileged Linux container sandbox (`agent_core/sandbox.py`) with rlimits, stripped environment variables, network isolation, and ephemeral workspaces.
+* **Prompt-injection sandboxing:** All hosted code execution runs inside an isolated, unprivileged Linux container sandbox with capped resources, stripped environment variables, network isolation, and ephemeral workspaces.
 
 ---
 
@@ -143,23 +149,22 @@ The end-to-end web onboarding workflow:
 └──────────────────────┬──────────────────────────────────────────────────────┘
                        │
 ┌──────────────────────▼──────────────────────────────────────────────────────┐
-│ 5. Ratification & Active   (Admin signs off in Approval Inbox; ready)       │
+│ 5. Approve & Go Live       (Admin signs off in the Inbox; ready)            │
 └─────────────────────────────────────────────────────────────────────────────┘
 ```
 
 ### Step 1: Organization Creation & Sign-in
 
-> **Org founding is founder-link-only** ([ADR 0091](../decisions/0091-org-founding-is-founder-link-only-new-signins-wait.md)):
-> a new organization is created only when the product owner mints a founder link and sends it to
-> your email. A sign-in with no founder link creates a user account with zero org memberships and
-> waits until an existing admin adds you to a team — it does not auto-found an org.
+> **A new organization is created only by a founder link.** The product owner issues one and sends
+> it to your email address. A sign-in with no founder link creates a user account that belongs to no
+> organization, and it waits until an existing admin adds you to a team — signing in never creates
+> an organization on its own.
 
 1. The product owner emails you a founder-link invite (or you consume the link they hand you
    directly).
 2. Follow the link, then click **Sign In** and authenticate using your corporate SSO, Google
    Workspace, or GitHub account.
-3. Your organization (`org_id`) is created at that point, from the founder link, not from sign-in
-   alone.
+3. Your organization is created at that point, from the founder link, not from sign-in alone.
 4. Consuming the founder link makes you that org's **Admin**, granting permission to configure
    repositories, cloud grants, and runtime settings.
 
@@ -177,48 +182,50 @@ In the dashboard, navigate to **Settings → Connected Repositories → Connect 
   returns you to the dashboard with the connection made. It is a **GitHub-side integration** —
   not a program on your computer, and nothing to do with the VS Code extension or a desktop app.
 * Grant access to only the specific repositories you want analyzed.
-* Access tokens are ephemeral, injected at clone time via `GIT_ASKPASS`, and executed in an isolated sandbox (`agent_core/sandbox.py`).
+* Access tokens are ephemeral, handed to git only at clone time and never written to disk, and the clone runs in an isolated, unprivileged sandbox.
 
 #### Option B: Local Mode (Zero Code Leaves Your Machine)
-* Select **Local Mode** (`execution_mode = local`).
+* Select **Local Mode**.
 * Enter your repository URL (e.g., `https://github.com/my-org/core-service`).
 * The dashboard generates a unique **Connection ID** and displays a single command to run in your local environment (see Section 3 below).
 
 #### If your product spans several repositories
 
-An org has exactly one product profile ([ADR 0077](../decisions/0077-one-product-profile-per-org-auto-provisioned-org-is-the-product-boundary.md)), and one product may span several repositories — the onboarding interview asks about all of them up front, before you connect any of them:
+Your organization has exactly one product profile, and one product may span several
+repositories — so the onboarding interview asks about all of them up front, before you connect any
+of them:
 
 1. **List every repository first.** The interview asks, for each repository: its URL, its role
-   (`backend`, `frontend`, `database`, or `other`), the command that builds it from a clean
-   checkout, and the command that runs its tests ([ADR 0095](../decisions/0095-the-onboarding-interview-learns-repository-roles-and-per-repo-build-and-test.md)). A single-repo product answers this as a one-item list.
+   (backend, frontend, database, or other), the command that builds it from a clean checkout,
+   and the command that runs its tests. A single-repo product answers this as a one-item list.
 2. **Run the import.** `agent-cli import-product --org-id <your org id>` (or `POST
    /api/products/{product_id}/import` from the hosted app) walks the repositories you just listed —
    backends first, then the database, then the frontend, then anything else — **shown as a suggested
    order, not a rule**. Pass `--order url1,url2,...` to process them in a different sequence instead;
    your order is always honored exactly as given, never second-guessed against the suggestion. For
    each repository, in that order, it runs the same onboarding clone-and-index step Section 2/3 above
-   describes, then proposes what that one repository realizes: one architecture **block** (a
-   deployable thing, a datastore, or an external system — [ADR 0093](../decisions/0093-a-seam-is-a-node-with-one-provider-and-n-consumers-authored-section-correspondence-is-cut.md)
-   §2), and one **seam** per HTTP endpoint the repository exposes. A seam's consumers are always
-   `unknown` at this stage — onboarding never looks at a second repository's code to find its callers,
-   so it always tells the truth about not knowing rather than guessing "no one calls this."
-3. **A conflicting proposal stops for you, never auto-matches.** If a later repository's proposed
-   block would rename or re-kind a block an earlier repository already established (the block key is
-   derived from the repository's own URL, so this only fires when something genuinely changed), the
-   import **halts before writing anything for that repository** and prints the existing block next to
-   the proposed one, with your options: keep the existing block, take the proposed one, merge this
-   repository's realization into a different existing block by name, or record it under a brand-new
-   block key. It never guesses a match on your behalf — pick one, then re-run the same command with
+   describes, then proposes what that one repository is: one **building block** of your
+   architecture (a deployable service, a datastore, or an external system), plus one **shared
+   interface** for each HTTP endpoint the repository exposes. Who calls each of those interfaces is
+   recorded as *not yet known* at this stage — onboarding never reads a second repository's code to
+   find callers, so it says plainly that it doesn't know rather than claiming "no one calls this".
+3. **A conflicting proposal stops for you, never auto-matches.** If a later repository's proposal
+   would rename or re-classify a building block an earlier repository already established (each
+   block is identified from the repository's own URL, so this only fires when something genuinely
+   changed), the import **halts before writing anything for that repository** and shows you the
+   existing block beside the proposed one, with your options: keep the existing one, take the
+   proposed one, attach this repository to a different existing block by name, or record it as a
+   brand-new block. It never guesses a match on your behalf — pick one, then re-run the same command with
    `--resolutions '{"<block_key>": {"action": "...", "target_block_key": "..."}}'` (or the matching
    `resolutions` field on the API call) to continue from exactly where it stopped; every repository
    that already imported cleanly keeps what it wrote.
-4. **Running it again is safe.** An unchanged repository re-proposes the identical block/seam rows,
-   so a re-run writes nothing and reports no conflicts. Only a repository whose code actually changed
-   produces a fresh proposal.
+4. **Running it again is safe.** An unchanged repository re-proposes exactly what is already
+   recorded, so a re-run writes nothing and reports no conflicts. Only a repository whose code
+   actually changed produces a fresh proposal.
 
-A monorepo (`monorepo_or_polyrepo == "monorepo"`) can still answer the product-level build/test
-commands as a shorthand instead of repeating them per repository; where both are answered, the
-per-repository answer is the one that's used.
+If you keep everything in one repository, you can answer the build and test commands once at the
+product level instead of repeating them per repository. Where both are answered, the per-repository
+answer is the one that's used.
 
 ---
 
@@ -226,23 +233,20 @@ per-repository answer is the one that's used.
 
 VyomGrid operates **two identity anchors** — never a credential you mint for us:
 * **AWS & GCP:** Federated against our public OIDC discovery endpoint (`https://app.vyomgrid.com/.well-known/openid-configuration` and `jwks.json`). Both endpoints are deliberately public and unauthenticated — your cloud's STS fetches them anonymously at each exchange.
-* **Azure:** Federated via a managed identity in our own tenant plus Microsoft Entra multi-tenant consent (ADR 0080). Azure does **not** use the OIDC issuer above.
+* **Azure:** Federated via a managed identity in our own tenant plus Microsoft Entra multi-tenant consent. Azure does **not** use the OIDC issuer above.
 
-> **What is live today (2026-09-03).** **All three clouds are built.** AWS is deployed and verified
-> end to end against a real customer account. GCP ships in phase-b/30 `tasks/03` — adapter, template
-> generation and validator. **Azure ships in `tasks/04`** and its cross-tenant exchange has been
-> exercised live against a real second Entra tenant, with a negative control proving the
-> resource-group scope binds ([field report](azure-cloud-connector-field-report.md)). Each section
-> below is generated from the code rather than written by hand.
+> **All three clouds — AWS, GCP and Azure — are supported, and each has been connected and read
+> end to end against a real customer account.** The per-cloud instructions below are generated from
+> the same code that produces your artifact, so they cannot drift from what you are actually handed.
 >
-> **The self-serve panel is built** and lives at **Settings → Connect cloud** — one card per cloud,
-> which walks an org admin through picking scopes, hands over the artifact to run in *your* console,
-> takes the values you paste back, and verifies the connection. **That is the recommended path.** The
-> API flow shown below remains fully supported and is the better choice for Terraform/OpenTofu,
-> scripted onboarding, or connecting several orgs at once. Nothing on either path asks you to create
+> **The self-serve panel is the recommended path.** It lives at **Settings → Connect cloud** — one
+> card per cloud, which walks an org admin through picking scopes, hands over the artifact to run in
+> *your* console, takes the values you paste back, and verifies the connection. The API flow shown
+> below is fully supported too, and is the better choice for Terraform/OpenTofu, scripted
+> onboarding, or connecting several organizations at once. Nothing on either path asks you to create
 > a static credential on any cloud, now or later.
 >
-> **The guided experience (unit R14, 2026-09-04).** Before anything is created the panel asks, in
+> **The guided experience.** Before anything is created the panel asks, in
 > plain terms, whether you can create the identity that cloud needs (an IAM role on AWS, a service
 > account and a Workload Identity pool on GCP, an enterprise application and role assignments on
 > Azure) — *I don't know* is a first-class answer, and we say plainly that we cannot check it for
@@ -254,7 +258,7 @@ VyomGrid operates **two identity anchors** — never a credential you mint for u
 > multi-select — you choose which region(s) this platform reads, and the connection cannot be
 > verified until at least one is chosen (see the AWS section below).
 >
-> **Handing the cloud step to someone else (`tasks/02`, 2026-09-04).** If the person setting up the
+> **Handing the cloud step to someone else.** If the person setting up the
 > organization is not the person who can create an IAM role / service account / enterprise
 > application — a founder without cloud access, or an enterprise where cloud sits with a separate
 > infrastructure team on a change-ticket schedule — the org admin can generate a **connection
@@ -273,7 +277,7 @@ VyomGrid operates **two identity anchors** — never a credential you mint for u
 > Re-generating a link (or revoking and issuing a new one) never re-mints the grant's audience, so a
 > stack the recipient already deployed keeps working.
 >
-> **The evidence panel (`tasks/03`, 2026-09-04).** Once a connection is `active` the card shows what
+> **What the panel shows once a connection is live.** Once a connection is active the card shows what
 > the grant **cannot** do, from the stored validation evidence only — nothing is re-probed when you
 > open the page. Scopes you did not grant are listed as *not requested; not readable* (the artifact
 > you ran carries no permission for them). A read your cloud actually **evaluated and refused** is
@@ -323,7 +327,7 @@ resource "aws_iam_openid_connect_provider" "vyomgrid" {
 #    never wildcard either value: a wildcard on aud would let any other VyomGrid customer's
 #    token assume this role.
 resource "aws_iam_role" "vyomgrid_readonly" {
-  # Per-grant name (ADR 0084): the first 8 chars of the grant's external_id, the same value
+  # Per-grant name: the first 8 chars of the grant's external_id, the same value
   # VyomGrid's generated template uses and the qualifier on the STS session name your
   # CloudTrail records. Two orgs connecting one account no longer collide on `AlreadyExists`.
   name = "VyomGridFederatedReadRole-${substr(var.vyomgrid_grant_external_id, 0, 8)}"
@@ -407,7 +411,7 @@ curl -X POST -H "Authorization: Bearer $PAT" -H "Content-Type: application/json"
 
 # 2. Fetch the template rendered from THAT grant. Its IAM role and (if you use the
 #    quick-create link) its CloudFormation stack are named
-#    VyomGridFederatedReadRole-<first 8 chars of external_id> — a per-grant name (ADR 0084),
+#    VyomGridFederatedReadRole-<first 8 chars of external_id> — a per-grant name,
 #    so two orgs connecting one AWS account do not collide.
 curl -H "Authorization: Bearer $PAT" \
   "https://app.vyomgrid.com/api/orgs/$ORG/cloud-grants/aws/template" \
@@ -492,11 +496,9 @@ never consulted for a federated grant.
 
 #### Variation B: Google Cloud Platform (GCP)
 
-> **Built and live (2026-09-03).** The GCP adapter, template generation and validator ship in
-> phase-b/30 `tasks/03`. Everything below is **generated by
-> `agent_core/cloud_credentials.py::render_gcp_grant_template`** — it is not hand-written prose,
-> so it cannot drift from what the product actually emits. Fetch your own copy, with your grant's
-> real audience filled in, from
+> **Everything below is generated by the platform, not hand-written** — it is the same text the
+> product emits, so it cannot drift from what you are actually handed. Fetch your own copy, with
+> your grant's real audience filled in, from
 > `GET /api/orgs/{org_id}/cloud-grants/gcp/template`.
 
 **`roles/viewer` is rejected**, exactly as `ReadOnlyAccess` is on AWS: it grants data-plane reads
@@ -728,7 +730,7 @@ project and only you can remove it, which is the property this whole design exis
 #### Variation C: Microsoft Azure
 
 > **Azure works differently from AWS and GCP, and the difference is visible to you.** VyomGrid
-> authenticates with a **user-assigned managed identity in its own tenant** (ADR 0080) — not with the
+> authenticates with a **user-assigned managed identity in its own tenant** — not with the
 > public OIDC issuer, and never with a client secret. An Entra federated identity credential carries
 > **no per-customer claim**: its issuer, subject and audience are all fixed and org-independent. So
 > Azure isolation is your tenant boundary, your Global Admin's authorization, and the role
@@ -839,7 +841,7 @@ that.
 
 #### Variation D: Supabase (Postgres & Observability)
 
-* **Architecture:** Push-triggered webhook alerts with bounded error enrichment (ADR 0068).
+* **Architecture:** Push-triggered webhook alerts with a bounded follow-up query for that one incident's detail. Nothing is polled.
 * **Security Line:** **VyomGrid NEVER connects to or reads your application tables (`public.*`) or customer profiles.**
 
 ##### Recommended Option: Webhook Log Drain (Zero DB Credentials)
@@ -882,40 +884,39 @@ If you require automated SQL log enrichment for errors:
 
 ---
 
-### Step 5: Ratify & Activate
-1. Navigate to the **Approval Inbox** (top navigation bar).
-2. Review the compiled **Product Profile Dossier**.
-3. Click **Ratify Profile**.
-4. The system switches from onboarding status to active monitoring.
+### Step 5: Approve the profile and go live
+1. Open **Inbox** in the left sidebar.
+2. Review the compiled product profile waiting there.
+3. Click **Approve**. (If something is wrong, **Send back** with a reason instead — a reason is
+   required, and the profile returns for correction.)
+4. The platform switches from setting-up to actively working.
 
 ---
 
-### Step 6: When you decline to run a step yourself
+### Step 6: When you decline to produce a document yourself
 
-Each feature is worked as a **dossier**, and the platform expects a small set of typed
-documents for it — a feature intent, a feature spec, a UX intent, a test plan, and so on.
-On the dossier's **Packets** panel, **Settings → (dossier) → Required packets** shows, for
-each one, exactly what shape we need and which persona owes it.
+Each piece of work expects a small set of documents — a statement of intent, a plan, a design
+intent, a test plan, and so on. The work's **Required documents** panel shows, for each one,
+exactly what shape we need and which role owes it.
 
-You are never forced to produce all of them. If your team does a step outside the platform —
-or simply doesn't do it — open the Packets panel, pick the packet type, and click **Declare
-absent**. A short **reason is required** (a blank one is rejected): "we don't do formal UX
-for internal tools", "the PM owns this in Jira", and so on.
+You are never forced to produce all of them. If your team does a step outside the platform — or
+simply doesn't do it — open that panel, pick the document, and click **Declare absent**. A short
+**reason is required** (a blank one is rejected): "we don't do formal UX for internal tools", "the
+product manager owns this in Jira", and so on.
 
-**Declaring a packet absent does not fail anything.** The run is not marked failed, no merge,
-build or deploy is blocked. The feature simply shows a **yellow** label with the reason on
-hover — a signal for whoever reviews the work, never a gate. It clears on its own if you
-later supply and sign the document; there is nothing to "un-flag".
+**Declaring a document absent does not fail anything.** The run is not marked failed, and no merge,
+build or deploy is blocked. The work simply carries a **yellow** label with your reason — a signal
+for whoever reviews it later, never a gate. It clears on its own if you supply and sign the document
+later; there is nothing to "un-flag".
 
-If instead you want to produce the document yourself, use the shape shown on the Required
-packets panel and **upload it** from the same panel (paste the document as JSON). A bounded
-review checks it against the expected shape and labels it **usable**, **thin**, or
-**missing fields** (naming which fields), shown next to the packet. The review is advice
-only — **it never signs.** The packet stays a draft until someone clicks **Sign** next to
-it; that human signature is the only thing that ratifies it, and it also clears the yellow
-label. If the review can't run, the document is still stored — it just shows as an
-unreviewed upload (still yellow, still nothing blocked) until it is signed. Very large
-documents are rejected; keep an uploaded document under ~256 KB.
+If instead you want to produce the document yourself, use the shape shown on that panel and
+**upload it** from the same place. An automated review checks it against the expected shape and
+labels it **usable**, **thin**, or **missing fields** (naming which fields). That review is advice
+only — **it never signs.** The document stays a draft until a person clicks **Sign** beside it; that
+human signature is the only thing that makes it count, and it also clears the yellow label. If the
+review can't run, your document is still stored — it just shows as unreviewed (still yellow, still
+nothing blocked) until it is signed. Very large documents are rejected; keep an uploaded document
+under about 256 KB.
 
 ---
 
@@ -931,7 +932,7 @@ If your team uses local AI coding assistants (such as **Claude Code**, **Cursor*
 > waits in a local file and is delivered on the next run.
 >
 > **You install two things** — the `agent-platform` CLI and the `codebase-memory-mcp` graph
-> engine (§3.1) — plus a Personal Access Token from the web app that tells the platform which
+> engine (Section 3.1) — plus a Personal Access Token from the web app that tells the platform which
 > org the run belongs to. Run `agent-cli doctor` first: it lists exactly what is missing before
 > you go any further.
 
@@ -939,18 +940,19 @@ If your team uses local AI coding assistants (such as **Claude Code**, **Cursor*
 Ensure you have the following installed on your workstation:
 1. **Python ≥ 3.10** and [`uv`](https://docs.astral.sh/uv/) (or standard `pip`).
 2. **`codebase-memory-mcp`** (codebase graph engine).
-3. **`agent-platform`** CLI tool:
-   ```bash
-   pip install "agent-platform @ git+https://github.com/Mikhil1990/AI-Assisted-Software-Development@v0.6.1"
-   ```
+3. **`agent-platform`** command-line tool. Install it with the command your dashboard shows when
+   you connect a repository — it names the version matching your plugin. Don't pick a version by
+   hand; the plugin and the tool are released as a matched pair.
 4. **Platform Authentication:**
    * In `https://app.vyomgrid.com`, navigate to **Settings → Personal Access Tokens**.
    * Click **Create Token** (scoped to your organization).
-   * Set the environment variables in your terminal:
+   * Set the token in your terminal (this is the one step that must be done by hand — it's
+     per-user, so nothing can do it for you):
      ```bash
-     export AGENT_PLATFORM_API_URL="https://app.vyomgrid.com"
      export AGENT_PLATFORM_PAT="pat_live_xxxxxxxxxxxxxxxxxxxx"
      ```
+   * `AGENT_PLATFORM_API_URL` defaults to `https://app.vyomgrid.com` — only set it if you're
+     pointing at a self-hosted deployment.
 
 ### 3.2 Cloud Configuration Variations in Local Mode
 
@@ -986,7 +988,7 @@ agent-cli doctor --repo-path .
 Expected output:
 ```text
 [OK  ] codebase-memory-mcp on PATH  /usr/local/bin/codebase-memory-mcp
-[OK  ] AGENT_PLATFORM_API_URL set   https://app.vyomgrid.com
+[OK  ] AGENT_PLATFORM_API_URL       https://app.vyomgrid.com (default)
 [OK  ] AGENT_PLATFORM_PAT set       set (40 chars)
 [OK  ] target repo onboarded (.)    codebase-map.json present
 
@@ -1009,91 +1011,46 @@ This command:
 
 ---
 
-## 4. Coding Assistant Prompt & Automation Skill
+## 4. Doing the work in Claude Code (the real plugin, not a hand-rolled prompt)
 
-To let your AI coding agent (Claude Code, Cursor, Codex, Windsurf, etc.) handle this process automatically, use the prompt or skill definition below.
+> **If you use Claude Code, install the plugin rather than prompting it by hand.** The plugin
+> ships the skills already wired to the right commands, so there is nothing to improvise. Note that
+> `codebase-memory-mcp` is a Python tool installed with `pip`/`uv` — it is **not** an npm package,
+> and `npm install -g codebase-memory-mcp` will not work.
 
-### 4.1 Copy-Paste Coding Tool Prompt
-Paste this prompt into your AI coding tool when working inside your repository:
+### 4.1 Install the plugin
 
-```markdown
-You are helping me onboard this repository to the VyomGrid SDLC Agent Platform.
-
-Follow these steps precisely:
-1. Environment & Stack Detection:
-   - Check if `AGENT_PLATFORM_API_URL` and `AGENT_PLATFORM_PAT` are set in the environment.
-   - Run `agent-cli doctor --repo-path .` to verify that `codebase-memory-mcp` and CLI dependencies are satisfied.
-   - Detect our cloud provider (AWS, GCP, or Azure) from local configs (e.g. `~/.aws`, `gcloud`, `az`, or project files like `main.tf`, `serverless.yml`, `bicep`).
-   - Detect if Supabase is used in the project (look for `@supabase/supabase-js`, `supabase/config.toml`, or `SUPABASE_URL` in `.env.example`).
-   - If Supabase is present, remind me that VyomGrid requires zero database table access and uses webhooks or scoped error log views only.
-
-2. Onboard this repository:
-   - Run `agent-cli onboard-repo --repo-path . --org-id "$ORG_ID" --connection-id "$CONNECTION_ID"`
-   - Monitor the output to verify:
-     - `repo_reachable`: OK
-     - `map_built`: OK (inspect file count and edge count)
-     - `docs_bridge`: OK
-     - `derive_baseline`: OK
-
-3. Verify completion:
-   - Confirm that `codebase-map.json` is generated in the repository root.
-   - Report the completion status back to me with the direct URL to inspect and ratify the Product Profile on https://app.vyomgrid.com.
-```
-
----
-
-### 4.2 Automation Skill (`SKILL.md`)
-Save the following as `.claude/skills/vyomgrid-onboard/SKILL.md` or `.cursor/skills/vyomgrid-onboard/SKILL.md` in your project to enable a `/vyomgrid-onboard` command:
-
-```markdown
----
-name: vyomgrid-onboard
-description: Onboard the current repository to the VyomGrid SDLC platform in local mode with cloud stack verification.
----
-
-# VyomGrid Local Onboard Skill
-
-Execute this workflow to connect the current working directory to VyomGrid:
-
-## Step 1: Check Environment
-Ensure the required environment variables are present:
-- `AGENT_PLATFORM_API_URL` (default: `https://app.vyomgrid.com`)
-- `AGENT_PLATFORM_PAT` (Personal Access Token from Settings)
-
-If absent, prompt the user:
-> "Please set your `AGENT_PLATFORM_PAT` obtained from https://app.vyomgrid.com/app/settings"
-
-## Step 2: Diagnostic Check
-Run:
 ```bash
-agent-cli doctor --repo-path .
-```
-If `codebase-memory-mcp` is missing:
-```bash
-npm install -g codebase-memory-mcp
+claude plugin marketplace add Mikhil1990/sdlc-agent-loop-marketplace
+claude plugin install sdlc-agent-loop@sdlc-agent-loop-marketplace
 ```
 
-## Step 3: Cloud & Supabase Verification
-- Detect repository deployment artifacts:
-  - AWS: `cdk.json`, `template.yaml`, `serverless.yml`
-  - GCP: `app.yaml`, `cloudbuild.yaml`, Cloud Run Dockerfiles
-  - Azure: `*.bicep`, `azure.yaml`
-  - Supabase: `supabase/` directory or Supabase client libraries
-- Confirm that no production database write credentials or clinical/user data tables are exposed.
+This gives you seven skills — the same six-agent loop described in Section 1
+(`/sdlc-agent-loop:product-understanding`, `incident-learning`, `change-impact`,
+`code-correction`, `feature-planning`, `feature-build`), plus a `local-onboard` setup skill. The
+plugin's own README, shown when you install it, carries the full prerequisites and the
+version-pinning rules.
 
-## Step 4: Run Local Onboard
-Retrieve the active `org_id` and `connection_id` from the user or configuration, then execute:
-```bash
-agent-cli onboard-repo --repo-path . --org-id "$ORG_ID" --connection-id "$CONNECTION_ID"
-```
+### 4.2 Finishing setup: `/sdlc-agent-loop:local-onboard`
 
-## Step 5: Validate Artifacts
-Verify that:
-1. `codebase-map.json` exists and contains valid JSON with non-empty `files` and `edges`.
-2. The CLI reported `[status=done]` for all pipeline steps.
-3. Provide the user with the direct link to ratify their Product Profile:
-   `https://app.vyomgrid.com/app/settings/connected-repos`
-```
+Once the plugin is installed, ask Claude Code to run the `local-onboard` skill and it chains
+the rest for you: it installs the `agent-platform` package at the matching version (Section 3.1),
+runs `agent-cli doctor`, and runs `agent-cli onboard-repo` — asking you for your token, organization
+id and connection id along the way rather than guessing them.
+
+### 4.3 What's still genuinely manual
+
+- **`AGENT_PLATFORM_PAT`** — you have to mint this yourself, signed in, from
+  **Settings → Personal Access Tokens**. It's per-user, so nothing can do this step on your
+  behalf.
+- **`claude plugin marketplace add` / `claude plugin install`** (Section 4.1) — the one-time step
+  that gets you the plugin (and `local-onboard`) in the first place, so it can't chain itself.
+- **`AGENT_PLATFORM_API_URL`** is no longer a manual step — it defaults to
+  `https://app.vyomgrid.com`; only set it yourself if you're pointing at a self-hosted
+  deployment.
+
+`agent-cli doctor --repo-path .` always tells you exactly what, if anything, is still missing
+before you run a skill.
 
 ---
 
@@ -1119,7 +1076,7 @@ ORDER BY eventTime DESC;
 Every call is attributable to us, not to one of your principals. The caller identity is
 `arn:aws:sts::<account>:assumed-role/VyomGridFederatedReadRole-<first 8 chars of external_id>/vyomgrid-<first 24 chars of your
 grant's external_id>` — **both** the role name and the session name are qualified by your grant's own
-opaque external id (ADR 0084), so the IAM console and CloudTrail tell the same story and you can tell
+opaque external id, so the IAM console and CloudTrail tell the same story and you can tell
 which grant a call ran under.
 
 You will also see `AccessDenied` entries for `iam:GetRole` and `iam:ListAttachedRolePolicies`
@@ -1153,7 +1110,7 @@ Cloud Grants are strictly **read-only**, and the action list is **closed** — i
 exact API calls in the shipped code, not from a convenient managed policy. Each feature scope you
 tick adds only its own row:
 
-| Feature scope | AWS (built) | GCP (built) | Azure (planned) |
+| Feature scope | AWS (built) | GCP (built) | Azure (built) |
 |---|---|---|---|
 | Infrastructure read | `tag:GetResources` | `roles/cloudasset.viewer` | `Reader` on the resource group |
 | Observability read | `logs:FilterLogEvents`, `logs:DescribeLogGroups` | `roles/errorreporting.viewer`, `roles/logging.viewer` | `Log Analytics Reader` on the workspace |

@@ -5,73 +5,78 @@
 
 ### Entry index — newest first
 
-63 entries, 3609 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+68 entries, 3833 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-12 | [tech-change: resolve_db_path mirror gap closed, ADR 0115 ()](#tech-change-resolvedbpath-mirror-gap-closed-adr-0115-2026-09-12) | 3661–3685 |
-| 2026-09-12 | [Maintenance: code-docs-align, findings applied ()](#maintenance-code-docs-align-findings-applied-2026-09-12) | 3634–3660 |
-| 2026-09-12 | [Maintenance: docs-truth-check ()](#maintenance-docs-truth-check-2026-09-12) | 3601–3633 |
-| 2026-09-11 | [Maintenance skills: five loop skills for docs upkeep and simplification ()](#maintenance-skills-five-loop-skills-for-docs-upkeep-and-simplification-2026-09-11) | 3586–3600 |
-| 2026-09-10 | [D18 Mode A: the WikiSkill learning loop is scheduled; ADR 0112, spec phase-d/27](#2026-09-10-d18-mode-a-the-wikiskill-learning-loop-is-scheduled-adr-0112-spec-phase-d27) | 3482–3585 |
-| 2026-09-10 | [ADR 0111 implemented: onboarding indexes into the ambient cbm store, per-job `HOME` isolation re](#2026-09-10-adr-0111-implemented-onboarding-indexes-into-the-ambient-cbm-store-per-job-home-isolation-removed) | 3462–3481 |
-| 2026-09-10 | [Mode A closed: ADR 0111 retires onboarding's per-job cache isolation for the cbm 0.10.x daemon m](#2026-09-10-mode-a-closed-adr-0111-retires-onboardings-per-job-cache-isolation-for-the-cbm-010x-daemon-model) | 3444–3461 |
-| 2026-09-10 | [codebase-memory-mcp 0.10.8 upgrade: stale references refreshed, two onboarding regressions diagn](#2026-09-10-codebase-memory-mcp-0108-upgrade-stale-references-refreshed-two-onboarding-regressions-diagnosed-one-patched-one-needs-a-decision) | 3422–3443 |
-| 2026-09-08 | [Docs-simplification sweep + the from-the-beginning ADR supersession review; 24 ADRs annotated, 1](#2026-09-08-docs-simplification-sweep-the-from-the-beginning-adr-supersession-review-24-adrs-annotated-1-open-conflict) | 3402–3421 |
-| 2026-09-07 | [Review follow-through executed (docs only): phase-b/19 Review Notes corrected, vision reconciled](#2026-09-07-review-follow-through-executed-docs-only-phase-b19-review-notes-corrected-vision-reconciled-phase-303-tasks-stamped-rollup-views-repaired) | 3386–3401 |
-| 2026-09-07 | [Unit D14 Mode A closed: both execution models stay, the rules are authored once and rendered, an](#2026-09-07-unit-d14-mode-a-closed-both-execution-models-stay-the-rules-are-authored-once-and-rendered-and-a-native-run-carries-its-provenance-adrs-0106decisions0106-agent-behavioural-rules-are-authored-once-and-rendered-into-every-execution-pathmd-0107decisions0107-a-native-run-carries-the-admission-provenance-that-joins-it-to-its-work-requestmd) | 3242–3385 |
-| 2026-09-07 | [Docs & specs review (read-only): ~12.4k recoverable lines, spec corpus healthy, vision status-na](#2026-09-07-docs-specs-review-read-only-124k-recoverable-lines-spec-corpus-healthy-vision-status-narrative-stale) | 3228–3241 |
-| 2026-09-07 | [Mode A: no Refactor Cleaner and no Doc Updater agent (ADR 0105)](#2026-09-07-mode-a-no-refactor-cleaner-and-no-doc-updater-agent-adr-0105decisions0105-no-refactor-cleaner-and-no-doc-updater-agent-the-functions-are-already-placedmd) | 3188–3227 |
-| 2026-09-07 | [Code Correction gets the repo profile: `_generate_patch` now sends Product Understanding context](#2026-09-07-code-correction-gets-the-repo-profile-generatepatch-now-sends-product-understanding-context-productrules) | 3131–3187 |
-| 2026-09-07 | [Agent system prompts revised against the product as it is now: the .NET-era `change_impact` prom](#2026-09-07-agent-system-prompts-revised-against-the-product-as-it-is-now-the-net-era-changeimpact-prompt-file-deleted-repo-profile-stack-agnostic-rules-added-to-the-four-loop-prompts) | 3010–3130 |
-| 2026-09-07 | [Code-simplification sweep applied: dead code removed, three helper dups folded (`.audit/-code-si](#2026-09-07-code-simplification-sweep-applied-dead-code-removed-three-helper-dups-folded-audit2026-09-07-code-simplificationmd) | 2936–3009 |
-| 2026-09-07 | [Docs-code alignment reconcile: map/05 surface-catalog gaps + approval-model as-built lag (F1–F4)](#2026-09-07-docs-code-alignment-reconcile-map05-surface-catalog-gaps-approval-model-as-built-lag-f1-f4) | 2893–2935 |
-| 2026-09-07 | [Unit D15 Mode A closed: work is a human-written request with a kind label, and the workflow engi](#2026-09-07-unit-d15-mode-a-closed-work-is-a-human-written-request-with-a-kind-label-and-the-workflow-engine-is-rejected-on-the-record) | 2728–2892 |
-| 2026-09-06 | [Unit D13 Mode A closed: the admission boundary reaches every gate, and an ingress produces rathe](#2026-09-06-unit-d13-mode-a-closed-the-admission-boundary-reaches-every-gate-and-an-ingress-produces-rather-than-consumes) | 2583–2727 |
-| 2026-09-06 | [Units D10/D11/D12 Mode A closed: the typed hand-off packet becomes ADRs 0099–0102 and specs `pha](#2026-09-06-units-d10d11d12-mode-a-closed-the-typed-hand-off-packet-becomes-adrs-0099-0102-and-specs-phase-d19-21) | 2466–2582 |
-| 2026-09-05 | [Unit D9 Mode A closed: the repo profile becomes ADRs 0096–0098 and spec `phase-d/18`](#2026-09-05-unit-d9-mode-a-closed-the-repo-profile-becomes-adrs-0096-0098-and-spec-phase-d18) | 2286–2465 |
-| 2026-09-05 | [Unit D8 Mode A closed: the product brain becomes ADRs 0092–0095 and spec `phase-d/17`](#2026-09-05-unit-d8-mode-a-closed-the-product-brain-becomes-adrs-0092-0095-and-spec-phase-d17) | 2127–2285 |
-| 2026-09-05 | [Repo-level documents: `AGENTS.md` is an execution contract, not a description — unsigned, checke](#2026-09-05-repo-level-documents-agentsmd-is-an-execution-contract-not-a-description-unsigned-checked-named-blocks-free) | 1614–2126 |
-| 2026-09-05 | [Brain structure: one signed grain (section), one addressed grain (block), rows hang off sections](#2026-09-05-brain-structure-one-signed-grain-section-one-addressed-grain-block-rows-hang-off-sections) | 1430–1613 |
-| 2026-09-05 | [The product brain gets its own vision file; it is a queried layer](#2026-09-05-the-product-brain-gets-its-own-vision-file-it-is-a-queried-layer) | 1385–1429 |
-| 2026-09-05 | [Keep product folders separate; the brain is the join](#2026-09-05-keep-product-folders-separate-the-brain-is-the-join) | 1371–1384 |
-| 2026-09-05 | [Multi-repo: the product folder is not the join](#2026-09-05-multi-repo-the-product-folder-is-not-the-join) | 1351–1370 |
-| 2026-09-05 | [Docs review: two `product` folders, and heading draft for the onboarding template](#2026-09-05-docs-review-two-product-folders-and-heading-draft-for-the-onboarding-template) | 1328–1350 |
-| 2026-09-05 | [Product-map diagrams (Mermaid) parked in future activities](#2026-09-05-product-map-diagrams-mermaid-parked-in-future-activities) | 1316–1327 |
-| 2026-09-04 | [Onboarding template: what connecting a repo should leave behind](#2026-09-04-onboarding-template-what-connecting-a-repo-should-leave-behind) | 1301–1315 |
-| 2026-09-04 | [Product brain storage: signed pages + thin links; WikiSkill is the constitution](#2026-09-04-product-brain-storage-signed-pages-thin-links-wikiskill-is-the-constitution) | 1284–1300 |
-| 2026-09-04 | [Product constitution is a shared file set; repo constitution is this tree only](#2026-09-04-product-constitution-is-a-shared-file-set-repo-constitution-is-this-tree-only) | 1268–1283 |
-| 2026-09-02 | [Docs lane: unit-catalog.md reconciled — A6 and D6 are complete](#2026-09-02-docs-lane-unit-catalogmd-reconciled-a6-and-d6-are-complete) | 1244–1267 |
-| 2026-09-01 | [Unit D4 decisions closed: the §07/§11 release sign-off reuses D1/D3 wholesale](#2026-09-01-unit-d4-decisions-closed-the-0711-release-sign-off-reuses-d1d3-wholesale) | 1172–1243 |
-| 2026-09-01 | [Docs lane, stream `agent-context`: per-agent LLM routing decided by workload class (ADR 0069)](#2026-09-01-docs-lane-stream-agent-context-per-agent-llm-routing-decided-by-workload-class-adr-0069) | 1092–1171 |
-| 2026-08-31 | [Docs lane, stream `agent-context`: the observability connector family (unit A6, ADR 0068), the f](#2026-08-31-docs-lane-stream-agent-context-the-observability-connector-family-unit-a6-adr-0068-the-flat-org-model-adr-0067-and-four-lifecycle-gaps-recorded) | 950–1091 |
-| 2026-08-31 | [Spec-status rollup: test baseline read from the implementation logs](#2026-08-31-spec-status-rollup-test-baseline-read-from-the-implementation-logs) | 912–949 |
-| 2026-08-31 | [Doc churn cut at the source: ADR 0066, the archive, and one routing table](#2026-08-31-doc-churn-cut-at-the-source-adr-0066-the-archive-and-one-routing-table) | 832–911 |
-| 2026-08-30 | [D3 (phase-d/12) built — staleness propagation; the document layer's headline capability is close](#2026-08-30-d3-phase-d12-built-staleness-propagation-the-document-layers-headline-capability-is-closed) | 809–831 |
-| 2026-08-30 | [D2 (phase-d/11) built — stored bidirectional section↔code correspondence edges](#2026-08-30-d2-phase-d11-built-stored-bidirectional-sectioncode-correspondence-edges) | 790–808 |
-| 2026-08-30 | [Units D2 + D3 Mode A: correspondence edges + staleness propagation specified](#2026-08-30-units-d2-d3-mode-a-correspondence-edges-staleness-propagation-specified) | 748–789 |
-| 2026-08-30 | [unit P5 (`phase-d/09`) complete: session context memory gets its trigger (Mode B, `tasks/03`)](#2026-08-30-unit-p5-phase-d09-complete-session-context-memory-gets-its-trigger-mode-b-tasks03) | 723–747 |
-| 2026-08-30 | [(second pass) — indexed every dated ledger; corrected an overstated claim](#2026-08-30-second-pass-indexed-every-dated-ledger-corrected-an-overstated-claim) | 687–722 |
-| 2026-08-30 | [documentation de-duplication: one source for build status, indexed ledgers](#2026-08-30-documentation-de-duplication-one-source-for-build-status-indexed-ledgers) | 633–686 |
-| 2026-08-29 | [phase-d/10 (unit D1) `tasks/02` — Mode B — **D1 COMPLETE**](#2026-08-29-phase-d10-unit-d1-tasks02-mode-b-d1-complete) | 624–632 |
-| 2026-08-29 | [Unit P5 (`phase-d/09`) Mode A: the session machinery gets its trigger (ADR 0049)](#2026-08-29-unit-p5-phase-d09-mode-a-the-session-machinery-gets-its-trigger-adr-0049decisions0049-session-context-memory-binds-to-the-feature-dossier-with-a-two-stage-digestmd) | 578–623 |
-| 2026-08-29 | [phase-d/10 (unit D1) `tasks/01` step 6a built (onboarding derives 01/03/12)](#2026-08-29-phase-d10-unit-d1-tasks01-step-6a-built-onboarding-derives-010312) | 558–577 |
-| 2026-08-29 | [Correction: phase-d/09 (unit P5) is built, not Mode A](#2026-08-29-correction-phase-d09-unit-p5-is-built-not-mode-a) | 546–557 |
-| 2026-08-29 | [unit D1 (`phase-d/10`) `tasks/03` built (Mode B) — the BaselineDeriver + input-gate](#2026-08-29-unit-d1-phase-d10-tasks03-built-mode-b-the-baselinederiver-input-gate) | 522–545 |
-| 2026-08-29 | [unit D1 (`phase-d/10`) step-6 decision closed (Mode A) — ADR 0048](#2026-08-29-unit-d1-phase-d10-step-6-decision-closed-mode-a-adr-0048decisions0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtimemd) | 496–521 |
-| 2026-08-29 | [phase-b/11 `tasks/03` built (unit P6, Mode B) — surfaces; **unit P6 complete**](#2026-08-29-phase-b11-tasks03-built-unit-p6-mode-b-surfaces-unit-p6-complete) | 472–495 |
-| 2026-08-29 | [phase-b/11 `tasks/02` built (unit P6, Mode B) — capture at the engines](#2026-08-29-phase-b11-tasks02-built-unit-p6-mode-b-capture-at-the-engines) | 439–471 |
-| 2026-08-29 | [phase-b/11 `tasks/01` built (unit P6, Mode B) — schema + record plumbing](#2026-08-29-phase-b11-tasks01-built-unit-p6-mode-b-schema-record-plumbing) | 411–438 |
-| 2026-08-29 | [phase-b/14 `tasks/01` built (unit S2, Mode B)](#2026-08-29-phase-b14-tasks01-built-unit-s2-mode-b) | 364–410 |
-| 2026-08-29 | [Unit S2 decisions closed — Mode A session](#2026-08-29-unit-s2-decisions-closed-mode-a-session) | 332–363 |
-| 2026-08-29 | [Unit D1 (phase-d/10) decisions closed — Mode A session](#2026-08-29-unit-d1-phase-d10-decisions-closed-mode-a-session) | 300–331 |
-| 2026-08-29 | [Unit P6 (phase-b/11) decisions closed — Mode A session](#2026-08-29-unit-p6-phase-b11-decisions-closed-mode-a-session) | 259–299 |
-| 2026-08-29 | [phase-b/13 task 03: native skills wired to report; spec built](#2026-08-29-phase-b13-task-03-native-skills-wired-to-report-spec-built) | 207–258 |
-| 2026-08-29 | [phase-b/13 task 02 (P2): `agent-cli report-run` + fail-open spool built (Mode B)](#2026-08-29-phase-b13-task-02-p2-agent-cli-report-run-fail-open-spool-built-mode-b) | 188–206 |
-| 2026-08-29 | [phase-b/13 task 01 (P2): `POST /api/runs` built (Mode B)](#2026-08-29-phase-b13-task-01-p2-post-apiruns-built-mode-b) | 176–187 |
-| 2026-08-29 | [Unit P2 (native skill runs reach run history): Mode A complete](#2026-08-29-unit-p2-native-skill-runs-reach-run-history-mode-a-complete) | 145–175 |
-| 2026-08-28 | [Phase re-cut for separability — the unit catalog ()](#phase-re-cut-for-separability-the-unit-catalog-2026-08-28) | 98–144 |
-| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 94–97 |
+| 2026-09-12 | [`docs/help/roles-and-reviews.md` — the per-role customer guide ()](#docshelproles-and-reviewsmd-the-per-role-customer-guide-2026-09-12) | 3877–3914 |
+| 2026-09-12 | [`docs/help/` consolidated: one short customer guide for repo + all three clouds ()](#docshelp-consolidated-one-short-customer-guide-for-repo-all-three-clouds-2026-09-12) | 3814–3876 |
+| 2026-09-12 | [Prior two entries re-verified; customer-facing FAQ written (`docs/help/faq-web-app.md`) ()](#prior-two-entries-re-verified-customer-facing-faq-written-docshelpfaq-web-appmd-2026-09-12) | 3758–3813 |
+| 2026-09-12 | [AGENT_PLATFORM_API_URL defaults to the hosted app; new `local-onboard` plugin skill ()](#agentplatformapiurl-defaults-to-the-hosted-app-new-local-onboard-plugin-skill-2026-09-12) | 3715–3757 |
+| 2026-09-12 | [docs/help/onboarding.md streamlined; local-install automation direction noted ()](#docshelponboardingmd-streamlined-local-install-automation-direction-noted-2026-09-12) | 3692–3714 |
+| 2026-09-12 | [tech-change: resolve_db_path mirror gap closed, ADR 0115 ()](#tech-change-resolvedbpath-mirror-gap-closed-adr-0115-2026-09-12) | 3666–3691 |
+| 2026-09-12 | [Maintenance: code-docs-align, findings applied ()](#maintenance-code-docs-align-findings-applied-2026-09-12) | 3639–3665 |
+| 2026-09-12 | [Maintenance: docs-truth-check ()](#maintenance-docs-truth-check-2026-09-12) | 3606–3638 |
+| 2026-09-11 | [Maintenance skills: five loop skills for docs upkeep and simplification ()](#maintenance-skills-five-loop-skills-for-docs-upkeep-and-simplification-2026-09-11) | 3591–3605 |
+| 2026-09-10 | [D18 Mode A: the WikiSkill learning loop is scheduled; ADR 0112, spec phase-d/27](#2026-09-10-d18-mode-a-the-wikiskill-learning-loop-is-scheduled-adr-0112-spec-phase-d27) | 3487–3590 |
+| 2026-09-10 | [ADR 0111 implemented: onboarding indexes into the ambient cbm store, per-job `HOME` isolation re](#2026-09-10-adr-0111-implemented-onboarding-indexes-into-the-ambient-cbm-store-per-job-home-isolation-removed) | 3467–3486 |
+| 2026-09-10 | [Mode A closed: ADR 0111 retires onboarding's per-job cache isolation for the cbm 0.10.x daemon m](#2026-09-10-mode-a-closed-adr-0111-retires-onboardings-per-job-cache-isolation-for-the-cbm-010x-daemon-model) | 3449–3466 |
+| 2026-09-10 | [codebase-memory-mcp 0.10.8 upgrade: stale references refreshed, two onboarding regressions diagn](#2026-09-10-codebase-memory-mcp-0108-upgrade-stale-references-refreshed-two-onboarding-regressions-diagnosed-one-patched-one-needs-a-decision) | 3427–3448 |
+| 2026-09-08 | [Docs-simplification sweep + the from-the-beginning ADR supersession review; 24 ADRs annotated, 1](#2026-09-08-docs-simplification-sweep-the-from-the-beginning-adr-supersession-review-24-adrs-annotated-1-open-conflict) | 3407–3426 |
+| 2026-09-07 | [Review follow-through executed (docs only): phase-b/19 Review Notes corrected, vision reconciled](#2026-09-07-review-follow-through-executed-docs-only-phase-b19-review-notes-corrected-vision-reconciled-phase-303-tasks-stamped-rollup-views-repaired) | 3391–3406 |
+| 2026-09-07 | [Unit D14 Mode A closed: both execution models stay, the rules are authored once and rendered, an](#2026-09-07-unit-d14-mode-a-closed-both-execution-models-stay-the-rules-are-authored-once-and-rendered-and-a-native-run-carries-its-provenance-adrs-0106decisions0106-agent-behavioural-rules-are-authored-once-and-rendered-into-every-execution-pathmd-0107decisions0107-a-native-run-carries-the-admission-provenance-that-joins-it-to-its-work-requestmd) | 3247–3390 |
+| 2026-09-07 | [Docs & specs review (read-only): ~12.4k recoverable lines, spec corpus healthy, vision status-na](#2026-09-07-docs-specs-review-read-only-124k-recoverable-lines-spec-corpus-healthy-vision-status-narrative-stale) | 3233–3246 |
+| 2026-09-07 | [Mode A: no Refactor Cleaner and no Doc Updater agent (ADR 0105)](#2026-09-07-mode-a-no-refactor-cleaner-and-no-doc-updater-agent-adr-0105decisions0105-no-refactor-cleaner-and-no-doc-updater-agent-the-functions-are-already-placedmd) | 3193–3232 |
+| 2026-09-07 | [Code Correction gets the repo profile: `_generate_patch` now sends Product Understanding context](#2026-09-07-code-correction-gets-the-repo-profile-generatepatch-now-sends-product-understanding-context-productrules) | 3136–3192 |
+| 2026-09-07 | [Agent system prompts revised against the product as it is now: the .NET-era `change_impact` prom](#2026-09-07-agent-system-prompts-revised-against-the-product-as-it-is-now-the-net-era-changeimpact-prompt-file-deleted-repo-profile-stack-agnostic-rules-added-to-the-four-loop-prompts) | 3015–3135 |
+| 2026-09-07 | [Code-simplification sweep applied: dead code removed, three helper dups folded (`.audit/-code-si](#2026-09-07-code-simplification-sweep-applied-dead-code-removed-three-helper-dups-folded-audit2026-09-07-code-simplificationmd) | 2941–3014 |
+| 2026-09-07 | [Docs-code alignment reconcile: map/05 surface-catalog gaps + approval-model as-built lag (F1–F4)](#2026-09-07-docs-code-alignment-reconcile-map05-surface-catalog-gaps-approval-model-as-built-lag-f1-f4) | 2898–2940 |
+| 2026-09-07 | [Unit D15 Mode A closed: work is a human-written request with a kind label, and the workflow engi](#2026-09-07-unit-d15-mode-a-closed-work-is-a-human-written-request-with-a-kind-label-and-the-workflow-engine-is-rejected-on-the-record) | 2733–2897 |
+| 2026-09-06 | [Unit D13 Mode A closed: the admission boundary reaches every gate, and an ingress produces rathe](#2026-09-06-unit-d13-mode-a-closed-the-admission-boundary-reaches-every-gate-and-an-ingress-produces-rather-than-consumes) | 2588–2732 |
+| 2026-09-06 | [Units D10/D11/D12 Mode A closed: the typed hand-off packet becomes ADRs 0099–0102 and specs `pha](#2026-09-06-units-d10d11d12-mode-a-closed-the-typed-hand-off-packet-becomes-adrs-0099-0102-and-specs-phase-d19-21) | 2471–2587 |
+| 2026-09-05 | [Unit D9 Mode A closed: the repo profile becomes ADRs 0096–0098 and spec `phase-d/18`](#2026-09-05-unit-d9-mode-a-closed-the-repo-profile-becomes-adrs-0096-0098-and-spec-phase-d18) | 2291–2470 |
+| 2026-09-05 | [Unit D8 Mode A closed: the product brain becomes ADRs 0092–0095 and spec `phase-d/17`](#2026-09-05-unit-d8-mode-a-closed-the-product-brain-becomes-adrs-0092-0095-and-spec-phase-d17) | 2132–2290 |
+| 2026-09-05 | [Repo-level documents: `AGENTS.md` is an execution contract, not a description — unsigned, checke](#2026-09-05-repo-level-documents-agentsmd-is-an-execution-contract-not-a-description-unsigned-checked-named-blocks-free) | 1619–2131 |
+| 2026-09-05 | [Brain structure: one signed grain (section), one addressed grain (block), rows hang off sections](#2026-09-05-brain-structure-one-signed-grain-section-one-addressed-grain-block-rows-hang-off-sections) | 1435–1618 |
+| 2026-09-05 | [The product brain gets its own vision file; it is a queried layer](#2026-09-05-the-product-brain-gets-its-own-vision-file-it-is-a-queried-layer) | 1390–1434 |
+| 2026-09-05 | [Keep product folders separate; the brain is the join](#2026-09-05-keep-product-folders-separate-the-brain-is-the-join) | 1376–1389 |
+| 2026-09-05 | [Multi-repo: the product folder is not the join](#2026-09-05-multi-repo-the-product-folder-is-not-the-join) | 1356–1375 |
+| 2026-09-05 | [Docs review: two `product` folders, and heading draft for the onboarding template](#2026-09-05-docs-review-two-product-folders-and-heading-draft-for-the-onboarding-template) | 1333–1355 |
+| 2026-09-05 | [Product-map diagrams (Mermaid) parked in future activities](#2026-09-05-product-map-diagrams-mermaid-parked-in-future-activities) | 1321–1332 |
+| 2026-09-04 | [Onboarding template: what connecting a repo should leave behind](#2026-09-04-onboarding-template-what-connecting-a-repo-should-leave-behind) | 1306–1320 |
+| 2026-09-04 | [Product brain storage: signed pages + thin links; WikiSkill is the constitution](#2026-09-04-product-brain-storage-signed-pages-thin-links-wikiskill-is-the-constitution) | 1289–1305 |
+| 2026-09-04 | [Product constitution is a shared file set; repo constitution is this tree only](#2026-09-04-product-constitution-is-a-shared-file-set-repo-constitution-is-this-tree-only) | 1273–1288 |
+| 2026-09-02 | [Docs lane: unit-catalog.md reconciled — A6 and D6 are complete](#2026-09-02-docs-lane-unit-catalogmd-reconciled-a6-and-d6-are-complete) | 1249–1272 |
+| 2026-09-01 | [Unit D4 decisions closed: the §07/§11 release sign-off reuses D1/D3 wholesale](#2026-09-01-unit-d4-decisions-closed-the-0711-release-sign-off-reuses-d1d3-wholesale) | 1177–1248 |
+| 2026-09-01 | [Docs lane, stream `agent-context`: per-agent LLM routing decided by workload class (ADR 0069)](#2026-09-01-docs-lane-stream-agent-context-per-agent-llm-routing-decided-by-workload-class-adr-0069) | 1097–1176 |
+| 2026-08-31 | [Docs lane, stream `agent-context`: the observability connector family (unit A6, ADR 0068), the f](#2026-08-31-docs-lane-stream-agent-context-the-observability-connector-family-unit-a6-adr-0068-the-flat-org-model-adr-0067-and-four-lifecycle-gaps-recorded) | 955–1096 |
+| 2026-08-31 | [Spec-status rollup: test baseline read from the implementation logs](#2026-08-31-spec-status-rollup-test-baseline-read-from-the-implementation-logs) | 917–954 |
+| 2026-08-31 | [Doc churn cut at the source: ADR 0066, the archive, and one routing table](#2026-08-31-doc-churn-cut-at-the-source-adr-0066-the-archive-and-one-routing-table) | 837–916 |
+| 2026-08-30 | [D3 (phase-d/12) built — staleness propagation; the document layer's headline capability is close](#2026-08-30-d3-phase-d12-built-staleness-propagation-the-document-layers-headline-capability-is-closed) | 814–836 |
+| 2026-08-30 | [D2 (phase-d/11) built — stored bidirectional section↔code correspondence edges](#2026-08-30-d2-phase-d11-built-stored-bidirectional-sectioncode-correspondence-edges) | 795–813 |
+| 2026-08-30 | [Units D2 + D3 Mode A: correspondence edges + staleness propagation specified](#2026-08-30-units-d2-d3-mode-a-correspondence-edges-staleness-propagation-specified) | 753–794 |
+| 2026-08-30 | [unit P5 (`phase-d/09`) complete: session context memory gets its trigger (Mode B, `tasks/03`)](#2026-08-30-unit-p5-phase-d09-complete-session-context-memory-gets-its-trigger-mode-b-tasks03) | 728–752 |
+| 2026-08-30 | [(second pass) — indexed every dated ledger; corrected an overstated claim](#2026-08-30-second-pass-indexed-every-dated-ledger-corrected-an-overstated-claim) | 692–727 |
+| 2026-08-30 | [documentation de-duplication: one source for build status, indexed ledgers](#2026-08-30-documentation-de-duplication-one-source-for-build-status-indexed-ledgers) | 638–691 |
+| 2026-08-29 | [phase-d/10 (unit D1) `tasks/02` — Mode B — **D1 COMPLETE**](#2026-08-29-phase-d10-unit-d1-tasks02-mode-b-d1-complete) | 629–637 |
+| 2026-08-29 | [Unit P5 (`phase-d/09`) Mode A: the session machinery gets its trigger (ADR 0049)](#2026-08-29-unit-p5-phase-d09-mode-a-the-session-machinery-gets-its-trigger-adr-0049decisions0049-session-context-memory-binds-to-the-feature-dossier-with-a-two-stage-digestmd) | 583–628 |
+| 2026-08-29 | [phase-d/10 (unit D1) `tasks/01` step 6a built (onboarding derives 01/03/12)](#2026-08-29-phase-d10-unit-d1-tasks01-step-6a-built-onboarding-derives-010312) | 563–582 |
+| 2026-08-29 | [Correction: phase-d/09 (unit P5) is built, not Mode A](#2026-08-29-correction-phase-d09-unit-p5-is-built-not-mode-a) | 551–562 |
+| 2026-08-29 | [unit D1 (`phase-d/10`) `tasks/03` built (Mode B) — the BaselineDeriver + input-gate](#2026-08-29-unit-d1-phase-d10-tasks03-built-mode-b-the-baselinederiver-input-gate) | 527–550 |
+| 2026-08-29 | [unit D1 (`phase-d/10`) step-6 decision closed (Mode A) — ADR 0048](#2026-08-29-unit-d1-phase-d10-step-6-decision-closed-mode-a-adr-0048decisions0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtimemd) | 501–526 |
+| 2026-08-29 | [phase-b/11 `tasks/03` built (unit P6, Mode B) — surfaces; **unit P6 complete**](#2026-08-29-phase-b11-tasks03-built-unit-p6-mode-b-surfaces-unit-p6-complete) | 477–500 |
+| 2026-08-29 | [phase-b/11 `tasks/02` built (unit P6, Mode B) — capture at the engines](#2026-08-29-phase-b11-tasks02-built-unit-p6-mode-b-capture-at-the-engines) | 444–476 |
+| 2026-08-29 | [phase-b/11 `tasks/01` built (unit P6, Mode B) — schema + record plumbing](#2026-08-29-phase-b11-tasks01-built-unit-p6-mode-b-schema-record-plumbing) | 416–443 |
+| 2026-08-29 | [phase-b/14 `tasks/01` built (unit S2, Mode B)](#2026-08-29-phase-b14-tasks01-built-unit-s2-mode-b) | 369–415 |
+| 2026-08-29 | [Unit S2 decisions closed — Mode A session](#2026-08-29-unit-s2-decisions-closed-mode-a-session) | 337–368 |
+| 2026-08-29 | [Unit D1 (phase-d/10) decisions closed — Mode A session](#2026-08-29-unit-d1-phase-d10-decisions-closed-mode-a-session) | 305–336 |
+| 2026-08-29 | [Unit P6 (phase-b/11) decisions closed — Mode A session](#2026-08-29-unit-p6-phase-b11-decisions-closed-mode-a-session) | 264–304 |
+| 2026-08-29 | [phase-b/13 task 03: native skills wired to report; spec built](#2026-08-29-phase-b13-task-03-native-skills-wired-to-report-spec-built) | 212–263 |
+| 2026-08-29 | [phase-b/13 task 02 (P2): `agent-cli report-run` + fail-open spool built (Mode B)](#2026-08-29-phase-b13-task-02-p2-agent-cli-report-run-fail-open-spool-built-mode-b) | 193–211 |
+| 2026-08-29 | [phase-b/13 task 01 (P2): `POST /api/runs` built (Mode B)](#2026-08-29-phase-b13-task-01-p2-post-apiruns-built-mode-b) | 181–192 |
+| 2026-08-29 | [Unit P2 (native skill runs reach run history): Mode A complete](#2026-08-29-unit-p2-native-skill-runs-reach-run-history-mode-a-complete) | 150–180 |
+| 2026-08-28 | [Phase re-cut for separability — the unit catalog ()](#phase-re-cut-for-separability-the-unit-catalog-2026-08-28) | 103–149 |
+| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 99–102 |
 
 <!-- END GENERATED: log-index -->
 
@@ -3683,3 +3688,227 @@ the check and mirroring properly; chose the latter.
 No doc slab beyond the ADR was owed an edit — the hook-named sections for `db.py`
 (`architecture/03/05/07/08`) describe the Approval/HITL model and run-history/deployment shape, none
 of which this change touches; judged unaffected rather than silently skipped.
+
+### docs/help/onboarding.md streamlined; local-install automation direction noted (2026-09-12)
+
+Docs-only session, no code. Reviewed `docs/help/onboarding.md` against `claude_plugin/README.md`
+and the actual plugin/CLI: found and fixed two stale facts.
+
+- §6 FAQ table listed Azure as "(planned)" while §2 Variation C and its own overview note (line 231)
+  already say Azure is built and verified live — table corrected to "(built)".
+- §4 ("Coding Assistant Prompt & Automation Skill") was a hand-written generic prompt/SKILL.md
+  predating the real `claude_plugin` and never reconciled with it: it told the reader to
+  `npm install -g codebase-memory-mcp`, which is not a real command for this platform (the tool
+  ships with the Python/`uv` stack, not npm) and appears nowhere else in the docs tree. Replaced
+  the section with the actual install (`claude plugin marketplace add` /
+  `claude plugin install sdlc-agent-loop@...`), pointing at `claude_plugin/README.md` as the
+  authoritative source instead of restating its prerequisites a second time.
+
+**Automation direction (observation, not a decision — no ADR, nothing built):** the manual PAT
+mint/export step (§3.1) is the one piece of local onboarding that cannot be scripted by `pip
+install` itself, since it requires proving identity against the web app first. A future
+`agent-cli login` (device-code flow: opens a browser, waits, writes the token locally) would
+collapse "mint a PAT in Settings, copy it, export two env vars" into one command, without changing
+the auth model (ADR 0032 still holds — auth stays hosted-app-only). Not scoped as a unit or spec;
+flagged here for whoever next touches the local-onboarding wedge to pick up if it's worth doing.
+
+### AGENT_PLATFORM_API_URL defaults to the hosted app; new `local-onboard` plugin skill (2026-09-12)
+
+Follow-up to the observation above — the user asked for the two agreed pieces to actually be
+built: default the URL, and let Claude Code chain the rest. Tech-change session, no ADR (tooling
+convenience, not a seam/behavior change — `AGENT_PLATFORM_PAT` remains the real, unchanged gate
+everywhere; `ADR 0032`'s hosted-only auth model is untouched).
+
+- **`agent_core/hosted_client.py`** gains `DEFAULT_API_URL = "https://app.vyomgrid.com"` and
+  `resolve_api_url()` (`os.environ.get(...) or DEFAULT_API_URL`). Applied at every site that read
+  `AGENT_PLATFORM_API_URL` as a simple env lookup for a PAT-gated hosted-client call:
+  `agent_core/cli/jobs.py` (`cmd_doctor`), `cli/onboard.py`, `cli/reporting.py`, `cli/native.py`,
+  `packet_admission.py` (`require_admitted_packet`, `format_refusal`), `cli/infra.py`. Every one of
+  these gates was already `bool(api_url and pat)` — defaulting the URL leaves `pat` as the sole real
+  gate, so behavior is unchanged for anyone who already had `AGENT_PLATFORM_PAT` unset (still spools
+  / still refused) and only removes the URL export for everyone else. Updated the "not set" reason
+  strings and refusal messages (native.py, packet_admission.py, infra.py) to name only
+  `AGENT_PLATFORM_PAT` accordingly.
+  - **Deliberately left untouched:** `agent_core/tenant_registry.py`'s `_hosted_enabled()` — a
+    different mode switch (hosted Model B tenant lookup vs. the self-hosted file-backed registry,
+    ADR 0065 §3) where "both unset" selecting file-mode is the documented, test-covered contract.
+    Defaulting the URL there could change that switch's behavior for a self-hosted deployer who sets
+    `AGENT_PLATFORM_PAT` for some other reason without `_API_URL`; out of scope without an ADR.
+- **`claude_plugin/skills/local-onboard/SKILL.md`** (new): chains `pip install` (reading the pinned
+  tag from this plugin's own README rather than duplicating it), `agent-cli doctor`, and
+  `agent-cli onboard-repo`. Explicitly does not run `claude plugin marketplace add`/`install` — that
+  one-time step is how the skill gets there in the first place. `claude_plugin/README.md` §
+  Prerequisites/Structure updated to list it; `plugin.json` bumped `0.6.9` → `0.6.10` (ADR 0008 —
+  version bump on a plugin surface change). Five existing skills'
+  "`AGENT_PLATFORM_API_URL` / `AGENT_PLATFORM_PAT` aren't set" run-reporting lines (`feature-planning`,
+  `feature-build`, `code-correction`, `change-impact`, `incident-learning`) corrected to name only the
+  PAT, since the URL no longer needs setting.
+- `docs/help/onboarding.md` §Fast Track, §3.1, §3.3 (doctor's expected output), and §4 updated to
+  match: the URL export line is gone, §4 now documents `/sdlc-agent-loop:local-onboard` as the real
+  answer to "automate the manual part," replacing the placeholder text from the prior entry above.
+- **Noted, not fixed (pre-existing, out of scope):** `claude_plugin/.claude-plugin/plugin.json` was
+  already at `0.6.9` before this session while `pyproject.toml`/the latest git tag are `0.6.1` — a
+  pre-existing drift in the "locked pair" (ADR 0052 §3), not something this session's diff caused.
+  Flagged for whoever next cuts a release.
+- Verified: `uv run pytest` → **653 passed, 12 skipped**, unchanged from baseline (run after all
+  functional edits, before the doc/prose-only ones). Not verified: `claude plugin validate --strict`
+  — the `claude` CLI is not on `PATH` in this session's sandbox; ask a session that has it to run
+  `claude plugin validate --strict claude_plugin` before the next real release.
+
+### Prior two entries re-verified; customer-facing FAQ written (`docs/help/faq-web-app.md`) (2026-09-12)
+
+Docs lane, stream `agent-context`. Two halves: a verification pass over the two entries above, then
+one new customer-facing doc. No source touched.
+
+**Verification of the two 2026-09-12 entries above — all claims hold.**
+
+- Working tree matches what they describe. `agent_core/hosted_client.py` carries
+  `DEFAULT_API_URL = "https://app.vyomgrid.com"` + `resolve_api_url()`; all six claimed call sites
+  import and use it (`cli/jobs.py`, `cli/onboard.py`, `cli/reporting.py`, `cli/native.py`,
+  `cli/infra.py`, `packet_admission.py` — 17 call sites total). `agent_core/tenant_registry.py` still
+  reads `AGENT_PLATFORM_API_URL` directly at lines 30/130, i.e. the documented deliberate exclusion is
+  genuinely still excluded. `claude_plugin/skills/local-onboard/SKILL.md` exists (untracked, 3.9 KB);
+  `plugin.json` is at `0.6.10`; `docs/help/onboarding.md` §6 FAQ table reads `Azure (built)`.
+- `uv run pytest` → **653 passed, 12 skipped** (382 s). Matches the recorded baseline exactly.
+- **`claude plugin validate --strict claude_plugin` still NOT verified.** The `claude` CLI is not on
+  `PATH` in this session either, and is not present at the usual install locations (`~/.claude/local/`,
+  `/usr/local/bin`, `~/.local/bin`, nvm bin dirs); this session runs as the VS Code extension, which
+  does not expose the binary. Substituted a manual structural check only: `plugin.json` parses as JSON
+  (`sdlc-agent-loop` / `0.6.10`) and all **ten** `skills/*/SKILL.md` files have well-formed YAML
+  frontmatter with a `name:` key. That is not equivalent to `--strict` — **the ask still stands for a
+  session with the CLI on `PATH`, before the next release.**
+- Note for whoever cuts that release: `claude_plugin/README.md` § Status says "All six skills are
+  implemented, plus a `local-onboard` setup skill", but the directory holds ten — the four Track C
+  skills (`infrastructure`, `devops`, `sre`, plus `product-understanding` which *is* in the table) are
+  not all in that table. Pre-existing, not caused by either entry above; not fixed here.
+
+**New: `docs/help/faq-web-app.md`** — a short customer-facing FAQ intended for exposure inside the
+hosted web app, covering exactly two jobs: connect your org/repo, and install/use the Claude Code
+plugin. Eight sections as question → 2–5-sentence-answer pairs, in §0's "plain terms" register:
+what onboarding does · hosted vs. local mode · installing the plugin (incl. `local-onboard` as the
+easy path) · where the PAT comes from and why it can't be automated · reading `agent-cli doctor`
+output · what ratifying a Product Profile means · five first-timer failure modes with one-line fixes ·
+one line per cloud pointing at **Settings → Connect cloud**.
+
+- Sourced only from `docs/help/onboarding.md` (already wholly customer-facing) and
+  `claude_plugin/README.md`. Deliberately carries **no** ADR numbers, no internal vocabulary
+  (no seam/packet/dossier/admission/Model A-B/unit/phase ids), no repo-internal file paths, no
+  build history narration, and **no pinned version or tag** — grep-checked for each of those five
+  classes, all clean.
+- On the version question the FAQ points at *"the install command shown in your dashboard"* and at
+  the `local-onboard` skill reading the pinned version itself, rather than naming
+  `claude_plugin/README.md` as the current-version source: that README is a repo-internal path, which
+  the no-internal-paths constraint excludes for a doc meant to be read inside the product. The
+  marketplace `add`/`install` commands are reproduced verbatim since they carry no version.
+- `CLAUDE.md` §6 routing table: one row added for the new file (§6 is the single authored routing
+  table — a new customer-facing doc gets a row there, not in `docs/README.md`). Nothing inside a
+  `BEGIN/END GENERATED` block was touched.
+- **`docs/help/onboarding.md` was not modified this session** — the review turned up nothing in it
+  that needed fixing. One stylistic observation, left alone deliberately: its §4 opens by narrating
+  what the section "used to" contain (the generic prompt / `npm install` mistake). That is build
+  history inside a customer-facing page, and is exactly the register the new FAQ is forbidden from
+  using. Worth a one-line cut, but out of scope for a session told not to touch that file.
+- **Not done, by instruction:** nothing was published or wired anywhere. Surfacing this FAQ in the
+  web app's UI/API is a separate ask and needs the user's go-ahead.
+
+### `docs/help/` consolidated: one short customer guide for repo + all three clouds (2026-09-12)
+
+Docs lane, stream `agent-context`. Same day, follow-on from the entry above. No source touched.
+
+**Built: `docs/help/connect-your-repo-and-cloud.md`** (253 lines) — one plain-language page covering
+the whole customer setup in four steps: sign in / organization · connect your code (hosted vs. local,
+token, `agent-cli doctor`, multi-repo) · connect a cloud (the **Settings → Connect cloud** panel, the
+hand-off link, one table row each for AWS / GCP / Azure / Supabase, read-and-propose posture, the
+evidence panel) · ratify the Product Profile. Plus a Claude Code plugin section, a
+symptom→fix troubleshooting table, and revocation. Written for a non-engineer throughout; per-cloud
+detail is one row each and defers to the panel rather than restating scripts.
+
+- Grep-verified clean against the same five classes as the FAQ: no ADR numbers/links, no internal
+  vocabulary (seam/packet/dossier/admission/Model A-B/unit/phase ids), no repo-internal paths, no
+  pinned versions or tags, no build-history narration.
+- **`docs/help/faq-web-app.md` (written earlier today) is deleted — folded into the new page.**
+  Its eight FAQ sections overlapped the new guide almost entirely; keeping both would have left three
+  competing customer-facing docs in this directory. Nothing but the `CLAUDE.md` §6 row pointed at it;
+  that row is repointed to the new file. **The entry above this one therefore names a file that no
+  longer exists** — left as written (ledgers are append-only); this entry is the supersession.
+- `docs/help/onboarding.md`: **three-line pointer added at the top only** ("want the short version?"),
+  so the two docs read as a pair — short page first, this one for security/compliance/Terraform/audit
+  depth. No other change; its 1,153 lines of enterprise material are untouched and it remains the
+  target of ~66 inbound links.
+
+**Asked to "remove others" — four files deliberately NOT removed, and this needs the user's call.**
+The other four files in `docs/help/` are not customer-facing onboarding docs at all; each says so in
+its own opening lines ("This is **not** customer-facing", "a record of what happened, not a how-to").
+They are the three dated field records of the first live AWS / GCP / Azure connections, plus the
+forward-looking connector playbook. Deleting them would break, specifically:
+
+- **Four append-only ADRs that cite them as their evidence** — 0080 (Azure managed-identity leg),
+  0081 (durable validation evidence), 0085 (widening scopes demotes a grant), 0087 (AWS per-grant
+  multi-region). ADR 0087 cites *field record F7* as "the first-hand account of exactly this gap";
+  spec phase-b/34 exists *because of* F7 and restates it as its premise.
+- **Eight spec/task files**, five of which make reading them a ⚠️ Before-you-start requirement
+  (phase-b/31 `tasks/02`, phase-b/32 `tasks/01` and `tasks/03` say "read the playbook §3/§4/§5 in
+  full before…").
+- **Live SPA source** — `ConnectCloud/index.tsx`'s header comment points every future maintainer at
+  all four files as the reason its design choices are what they are.
+- `direction-wedge.md` and the `CLAUDE.md` §6 row for the playbook.
+
+Consolidating *those* into the customer page is not possible anyway: they are evidence and design
+briefs for us, not instructions for a customer, and the layman register the user asked for is exactly
+what they must not be written in. **Recommendation: leave all four where they are.** If the intent was
+to thin them out, the coherent version is a separate maintenance session that folds the three field
+records into the playbook as dated appendices and repoints the ADR/spec/SPA citations in one pass —
+flagged here, not started.
+
+- Not verified: nothing to verify by test (docs only). `scripts/spec_status_rollup.py --check` →
+  *spec status consistent across 95 specs*, exit 0. Nothing inside a generated block was edited.
+- Still not done, by instruction: **nothing is wired into the web app.** Surfacing either help page
+  in the product UI/API remains a separate ask awaiting the user's go-ahead.
+
+**Correction, same day (2026-09-12).** The two entries above claim a `CLAUDE.md` §6 routing row was
+added, then repointed, for the new customer guide. **That row was reverted at the user's instruction**
+— it was not part of the ask, and `CLAUDE.md` is loaded every session. `CLAUDE.md` is therefore
+unmodified by this session's work; `git diff CLAUDE.md` is empty. The only inbound pointer to
+`docs/help/connect-your-repo-and-cloud.md` is the three-line note at the top of
+`docs/help/onboarding.md`, which the user chose to keep. Net effect: the new guide is reachable from
+the long-form customer doc but is **not** listed in §6, so a future session routing by that table
+won't find it — accepted, and recorded here instead.
+
+### `docs/help/roles-and-reviews.md` — the per-role customer guide (2026-09-12)
+
+Docs lane, stream `agent-context`. Third docs-only piece today, no source touched. New file, 226
+lines: what each of the nine roles is asked to sign off on, what they are explicitly *not* expected
+to judge, what to watch for, the six decision verbs and their consequences, queue hygiene, and an
+admin section.
+
+**Sourced from the product's own user-facing copy, not written from scratch.** The authoritative
+inputs were `agent_monitoring/personas.py::PERSONAS` (the nine-entry roster, with `owns` /
+`does_not_normally_own`), `docs/product/personas.md` § Roster (which that module transcribes), and
+`agent_monitoring/frontend/src/copy.ts` — whose `PERSONA_LABEL`, `REQUIRED_PERSONA_GATE`, `DECISION`
+and `AGE_BAND_LABEL` constants are reproduced verbatim so the doc and the screen say the same words.
+`copy.ts`'s own house rule (no ADR numbers, no unit IDs, no `§NN`, no snake_case, no
+"ratify"/"seam"/"packet"/"tier-1b") is the register the doc was written to, and it was grep-checked
+against exactly that list plus repo paths — all clean.
+
+- Verified against the code, not paraphrased from memory: all nine role names and asks; the six
+  decision verbs with their consequence sentences; the three wait bands (*new* / *waiting a few days*
+  / *overdue*); the six sidebar destinations (**Raise a request · Inbox · Activity · Agents ·
+  Sessions · Settings**) from `Nav.tsx`; the nine request kinds from `RaiseRequestModal.tsx`; the
+  **Out of date** and **What depends on it** labels from `Approvals.tsx`.
+- Behaviour claims checked against `docs/product/personas.md`: roles are admin-assigned, never
+  self-claimed; **SRE / ops is the one org-scoped slot**, every other role is per piece of work; the
+  required role set is computed per piece of work (so an empty inbox is normal, and an empty set is
+  legitimate); the requester may not make the first decision on their own request, admin included;
+  automatic cover reaches **only** business stakeholder / product manager / QA / test owner and is
+  attributed to the enabling admin; UX designer has **two** distinct asks (intended behaviour before
+  the build, produced change after — approving the second is what releases the merge, sending it back
+  leaves it an unmerged draft).
+- Deliberately omitted as internal: every arc42 section number (the plain labels are used instead),
+  the approval-type wire names, the scope/tier vocabulary, and the roles that exist in the code but
+  are not assignable customer roles.
+- **No other file was touched.** The new page links out to `connect-your-repo-and-cloud.md` and
+  `onboarding.md`; neither of those links back to it, and no `CLAUDE.md` §6 row was added — so the
+  page is currently reachable only if you already know its name. Left that way on purpose after this
+  session's earlier correction; say the word and I'll add the inbound links.
+- Docs only — nothing to verify by test. Nothing generated was edited; nothing was published or wired
+  into the web app.

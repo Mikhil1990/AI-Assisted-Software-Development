@@ -1,0 +1,253 @@
+# Getting started: connect your code and your cloud
+
+Everything a new team needs, in one page and in plain language. Four steps, and only one of them
+needs somebody technical.
+
+> **The whole thing in a minute.** You sign in, point us at your code, optionally give us
+> **read-only** access to your cloud, and confirm that what we detected about your product is
+> right. That's it. **Nothing in your systems is changed, moved or deployed** — we read, describe
+> and suggest. Every cloud connection is read-only, and nothing we write about your architecture
+> counts until one of your people signs it.
+
+Looking for security, compliance and audit detail, exact permission lists, or Terraform? That's the
+[Customer Onboarding & Security Guide](onboarding.md) — this page is the short version.
+
+---
+
+## Step 1 — Sign in and create your organization
+
+### How do I get an account?
+
+Use the invite link the VyomGrid product owner sent you. Opening that link is what creates your
+organization and makes you its admin. If you sign in without one, your account sits in a waiting
+state until an existing admin adds you to a team.
+
+### What is an "organization"?
+
+It's your private boundary — your code, your people, your connections all live inside it, and
+nothing crosses between organizations. One organization represents one product, even if that product
+is spread across several repositories.
+
+### Who should do the setup?
+
+Whoever knows the product. Steps 1, 2 and 4 need no engineering — they're sign-in, paste-a-URL, and
+review-and-confirm. Only Step 3 (cloud) needs someone with access to your cloud console, and you can
+hand that one step to them without giving them an account.
+
+---
+
+## Step 2 — Connect your code
+
+Go to **Settings → Connected Repositories → Connect Repo** and pick one of two modes.
+
+### Which mode should I pick?
+
+**Hosted mode** — you install nothing, and we read your repository on our servers so PR reviews and
+background analysis happen automatically. **Local mode** — you run one command yourself, and your
+code never leaves your machine or CI. Pick hosted for convenience; pick local if you have a strict
+"code stays in-house" rule. It's a per-repository choice and you can switch later.
+
+### What does hosted mode involve?
+
+Click **Install GitHub App** (or choose Azure DevOps / GitLab). You're sent to your provider's own
+permission screen, where you tick only the repositories you want to share, and then returned to the
+dashboard with the connection made. It's an integration on your Git provider's side — nothing is
+installed on your computer.
+
+### What does local mode involve?
+
+Choose **Local Mode**, paste your repository URL, and the dashboard gives you a **Connection ID**
+plus the exact command to run. You'll need a token first (below), then run the command from your
+project root. It reads the files locally and sends back only the structural map.
+
+### Where do I get the token it asks for?
+
+**Settings → Personal Access Tokens → Create Token**, then make it available to your terminal:
+
+```bash
+export AGENT_PLATFORM_PAT="pat_live_xxxxxxxxxxxxxxxxxxxx"
+```
+
+This is the one step nobody can do for you — the token is per-user and it's what proves who you are.
+You don't need to set a server address; it defaults to `https://app.vyomgrid.com`.
+
+### How do I check I'm set up correctly before running anything?
+
+Run this in your project root — it reads your setup, changes nothing, and names anything missing:
+
+```bash
+agent-cli doctor --repo-path .
+```
+
+Every line is one prerequisite, marked `[OK  ]` or not, followed by what was found. When they all
+pass you're ready. Run it any time a command behaves oddly; the failing line is usually the whole
+answer.
+
+### What actually gets uploaded?
+
+Only a **structural map** — file names, imports, API routes — plus run progress. **Never your source
+code, your secrets, or the contents of your files.** In hosted mode your code is cloned into a
+temporary sandbox for the run and wiped straight afterwards; it is never stored.
+
+### What if our product spans several repositories?
+
+That's normal and supported. You're asked to list them all up front — each one's URL, its role
+(backend, frontend, database or other), and how it builds and tests — and then they're connected in
+turn. A single-repo product just answers with a one-item list.
+
+---
+
+## Step 3 — Connect your cloud (optional, read-only)
+
+This step lets the platform understand your running infrastructure and your incidents. It is
+optional, it is always read-only, and **we never create or hold a password or key for your cloud.**
+
+### Where do I do it?
+
+**Settings → Connect cloud** — one card per cloud. The panel walks you through it: it asks what you
+want us to be able to read, hands you the exact thing to run in your own console, takes the values
+you paste back, and verifies the connection. **Use the panel** rather than assembling steps by hand.
+
+### I'm not the person who can do this. Now what?
+
+Use the card's **hand this step to whoever holds access** option to generate a connection link, and
+send it to them however you normally would. They need **no account**, the link does exactly one
+thing — finish that one cloud connection — and it can't read your repositories, runs, people or
+anything else. It expires after 14 days, you can revoke it instantly, and your card shows you
+whether it's been opened yet.
+
+### What do I need to run, per cloud?
+
+One thing, in your own console, generated for you by the panel:
+
+| Your cloud | What the panel hands you | What it creates |
+|---|---|---|
+| **AWS** | a CloudFormation template (or Terraform, if you prefer) | a read-only role we can use, for the regions and scopes you ticked |
+| **GCP** | a short script to run in the project you're connecting | a read-only service account only our connection may use |
+| **Azure** | a consent link plus a short script | our application in your directory, with read-only access at the scope you choose |
+| **Supabase** | a webhook/log-drain destination | nothing at all — no database credentials needed |
+
+Every card keeps the exact text it's about to run behind a **"show me exactly what this runs"**
+toggle — one click, never hidden. Nothing on any path asks you to create a permanent credential.
+
+### What can you actually do once it's connected?
+
+**Read, and propose.** We read configuration to reason about your infrastructure and your incidents,
+and the agents write up suggested changes with the exact commands — **they never apply a change to
+your cloud.** Your own cloud permissions and your sign-off are the controls.
+
+### What about Supabase, if we store sensitive customer data?
+
+The recommended setup needs no database credentials: you point a webhook or log drain at our
+incident endpoint so only error traces reach us. **Your application tables and customer records are
+never read.** If you want deeper error diagnosis later, the panel describes a locked-down read-only
+role limited to your log table alone.
+
+### Can I see what it can't do?
+
+Yes — once a connection is live, its card lists what the grant cannot reach, and points you at your
+own cloud's audit log so you can see our calls in your records rather than taking our word for it.
+If a connection turns out to have more access than it needs, the card warns you until you narrow it.
+
+### Do I have to connect a cloud to use the product?
+
+No. Connecting your code is enough to get started, and cloud access is a separate decision you can
+make later. Local mode and a cloud connection are independent: one decides where your *code* is
+read, the other whether we may read your *cloud configuration*.
+
+---
+
+## Step 4 — Confirm your Product Profile
+
+### What is it?
+
+The plain-language description of your product that the agents read: your detected technology and
+entry points, whether the service handles sensitive data (personal, clinical or payment), and which
+branches and domains are production versus staging. Find it at **Settings → Connected Repositories
+→ Product Profile**.
+
+### Why does someone have to confirm it?
+
+Most of it is detected for you and shown as *"Suggested from repository"* — but a detection is a
+guess until a person confirms it. Open **Inbox** in the left sidebar, review the profile waiting
+there, and click **Approve**. The platform then switches from setting-up to actively working. You
+can adjust any suggested value with one click first.
+
+### Can I change it later?
+
+Yes — reopen the panel, update what changed, and sign again. It's meant to track your product over
+time, not to be filled in once.
+
+---
+
+## Using it in Claude Code
+
+### How do I install the plugin?
+
+Two commands:
+
+```bash
+claude plugin marketplace add Mikhil1990/sdlc-agent-loop-marketplace
+claude plugin install sdlc-agent-loop@sdlc-agent-loop-marketplace
+```
+
+The marketplace is private to your organization, so you don't need a copy of our code — the Git
+access your org was granted covers it.
+
+### What do I get, and what's the quickest way to finish setup?
+
+Seven skills: the six-part development loop (`/sdlc-agent-loop:product-understanding`,
+`incident-learning`, `change-impact`, `code-correction`, `feature-planning`, `feature-build`) plus
+`local-onboard`. Ask Claude Code to run **`local-onboard`** and it chains the rest of the setup for
+you — installing the command-line tool at the right version, running the health check, and running
+the onboard command, asking you for your token and IDs rather than guessing.
+
+### Which version of the command-line tool do I install?
+
+Don't pick one by hand. The dashboard shows the current install command when you connect a
+repository, and the `local-onboard` skill reads the right version itself. The plugin and the tool are
+released as a matched pair, so taking what you're shown keeps them in step.
+
+### Do I have to use Claude Code?
+
+No. Any local AI coding assistant works, and every command can be run by hand in a terminal. The
+plugin is just the most automated route.
+
+---
+
+## If something goes wrong
+
+| What you see | The fix |
+|---|---|
+| `codebase-memory-mcp` not found | It installs separately — it's a Python tool, not an npm package. Install it and make sure it's on your `PATH`. |
+| Authentication / "no token set" failures | The token isn't exported in the terminal you're actually using. Re-run the `export` line, or add it to your shell profile. |
+| `agent-cli` isn't a recognized command | The tool isn't installed, or isn't on your `PATH`. Use the install command from your dashboard, or let `local-onboard` do it. |
+| You onboarded but the dashboard shows nothing | Almost always the wrong repository — the Connection ID is per repository. Re-check it in **Settings → Connected Repositories** and run from that repo's root. |
+| "No cloud credentials could be resolved" | Either connect a read-only cloud grant in the web app, or set your own cloud credentials locally. The message names both. |
+| A connection won't verify | On AWS, check you picked at least one region; on GCP, that you pasted both values the script printed. The card says which check failed. |
+
+When in doubt, run `agent-cli doctor --repo-path .` and read the first line that isn't `[OK  ]`.
+
+---
+
+## Turning access off
+
+Revocation happens in **your** console and takes effect immediately: delete the role or stack in
+AWS, the identity pool or the impersonation binding in GCP, our application in your Azure directory,
+or the webhook and database role in Supabase. For code, remove the GitHub App installation or delete
+your token.
+
+**Deleting a connection inside VyomGrid is not revocation** — it removes our record of it, but it
+cannot reach into your account. If revoking is what you mean, do it on your side first; it needs
+nothing from us.
+
+---
+
+## Going deeper
+
+This page is deliberately short. For the data-custody matrix, compliance mapping, exact
+least-privilege permission lists, Terraform modules, audit-log queries, and how to supply project
+documents yourself, see the [Customer Onboarding & Security Guide](onboarding.md).
+
+Still stuck? Send us the output of `agent-cli doctor --repo-path .` — it names the failing
+prerequisite directly.

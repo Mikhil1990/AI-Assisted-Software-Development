@@ -287,11 +287,13 @@ def cmd_doctor(args: argparse.Namespace) -> int:
         mcp or "not found — the codebase graph engine is required by `agent-cli onboard-repo` and the native context commands",
     ))
 
-    api_url = os.environ.get("AGENT_PLATFORM_API_URL", "").strip()
+    from agent_core.hosted_client import DEFAULT_API_URL, resolve_api_url
+
+    api_url = resolve_api_url()
     checks.append((
-        "AGENT_PLATFORM_API_URL set",
-        bool(api_url),
-        api_url or "unset — native skill runs report here (ADR 0044); e.g. https://app.vyomgrid.com",
+        "AGENT_PLATFORM_API_URL",
+        True,
+        api_url + (" (default)" if api_url == DEFAULT_API_URL and "AGENT_PLATFORM_API_URL" not in os.environ else ""),
     ))
 
     pat = os.environ.get("AGENT_PLATFORM_PAT", "").strip()

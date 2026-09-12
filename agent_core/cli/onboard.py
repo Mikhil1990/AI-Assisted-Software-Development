@@ -14,6 +14,7 @@ from agent_core.agents.onboarding import RepoOnboarder, RepoOnboarderError
 from agent_core import git_credentials
 from agent_core.git_redaction import redact_git_output
 from agent_core.cli_config import build_llm_client, config_has_credentials, load_config, resolve_sandbox_config
+from agent_core.hosted_client import resolve_api_url
 from agent_monitoring import db as monitoring_db
 
 from agent_core.cli._common import *  # noqa: F401,F403 - shared helpers (ADR 0088)
@@ -235,7 +236,7 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
     repo_url = getattr(args, "repo_url", None)
     overall = {"status": "running", "steps": {}}
 
-    api_url = os.environ.get("AGENT_PLATFORM_API_URL")
+    api_url = resolve_api_url()
     pat = os.environ.get("AGENT_PLATFORM_PAT")
     report_over_http = bool(api_url and pat)  # the customer runtime: HTTP, not DB
 
@@ -549,7 +550,7 @@ def _post_or_spool_profile_answer(
     elif flush_error:
         reason = f"spool flush failed ({flush_error})"
     else:
-        reason = "AGENT_PLATFORM_API_URL / AGENT_PLATFORM_PAT not set"
+        reason = "AGENT_PLATFORM_PAT not set"
 
     _append_spool(body, PROFILE_ANSWER_SPOOL_PATH)
     if pat:
@@ -615,7 +616,7 @@ def run_and_report_onboarding_interview(
         return {"skipped": True, "reason": "no LLM credentials configured"}
     llm_client = build_llm_client(config)
 
-    api_url = os.environ.get("AGENT_PLATFORM_API_URL")
+    api_url = resolve_api_url()
     pat = os.environ.get("AGENT_PLATFORM_PAT")
 
     # The interview asks whatever this *profile* is actually pinned to — never forced
@@ -683,7 +684,7 @@ def _discover_and_report_docs_mirror(clone_dir: Path, repo_connection_id: str) -
     files, stats = discover_doc_mirror_files(clone_dir)
     body = {"repo_connection_id": repo_connection_id, "files": files}
 
-    api_url = os.environ.get("AGENT_PLATFORM_API_URL")
+    api_url = resolve_api_url()
     pat = os.environ.get("AGENT_PLATFORM_PAT")
     have_creds = bool(api_url and pat)
 
@@ -704,7 +705,7 @@ def _discover_and_report_docs_mirror(clone_dir: Path, repo_connection_id: str) -
     elif flush_error:
         reason = f"spool flush failed ({flush_error})"
     else:
-        reason = "AGENT_PLATFORM_API_URL / AGENT_PLATFORM_PAT not set"
+        reason = "AGENT_PLATFORM_PAT not set"
 
     if not reported:
         _append_spool(body, DOC_MIRROR_SPOOL_PATH)

@@ -9,18 +9,19 @@ from typing import Optional, Tuple
 
 
 from agent_core.cli._common import *  # noqa: F401,F403 - shared helpers (ADR 0088)
+from agent_core.hosted_client import resolve_api_url
 
 
 def cmd_report_run(args: argparse.Namespace) -> int:
     """Report an already-completed native-skill run to the hosted backend (phase-b/13,
     ADR 0044). Fail-open: the ONLY non-zero exit is a usage error (argparse). A rejected
     PAT, an unreachable host, a 5xx, a timeout — all append the record to
-    ~/.agent-platform/spool/runs.jsonl and exit 0. Reads AGENT_PLATFORM_API_URL and
-    AGENT_PLATFORM_PAT from the environment; both unset ⇒ spool silently (the developer
-    has not opted in). Every invocation flushes the spool oldest-first before posting."""
+    ~/.agent-platform/spool/runs.jsonl and exit 0. AGENT_PLATFORM_API_URL defaults to
+    the hosted app; AGENT_PLATFORM_PAT unset ⇒ spool silently (the developer has not
+    opted in). Every invocation flushes the spool oldest-first before posting."""
     from datetime import datetime, timezone
 
-    api_url = os.environ.get("AGENT_PLATFORM_API_URL")
+    api_url = resolve_api_url()
     pat = os.environ.get("AGENT_PLATFORM_PAT")
     have_creds = bool(api_url and pat)
 
@@ -75,7 +76,7 @@ def cmd_report_run(args: argparse.Namespace) -> int:
     elif flush_error:
         reason = f"spool flush failed ({flush_error})"
     else:
-        reason = "AGENT_PLATFORM_API_URL / AGENT_PLATFORM_PAT not set"
+        reason = "AGENT_PLATFORM_PAT not set"
 
     if run_id is not None:
         # Mirrors instrumentation.RUN_ID_MARKER_PREFIX so the skill can cite the run.
@@ -127,10 +128,10 @@ def cmd_report_baseline(args: argparse.Namespace) -> int:
     """Report one derived arc42 baseline section to the hosted backend (unit D1,
     ADR 0047 — sibling of `agent-cli report-run`). Fail-open: the ONLY non-zero exit is a
     usage error. A rejected PAT, an unreachable host, a 5xx, a timeout — all append the
-    record to ~/.agent-platform/spool/baseline.jsonl and exit 0. Reads
-    AGENT_PLATFORM_API_URL and AGENT_PLATFORM_PAT; both unset ⇒ spool silently. Every
-    invocation flushes the spool oldest-first before posting."""
-    api_url = os.environ.get("AGENT_PLATFORM_API_URL")
+    record to ~/.agent-platform/spool/baseline.jsonl and exit 0.
+    AGENT_PLATFORM_API_URL defaults to the hosted app; AGENT_PLATFORM_PAT unset ⇒ spool
+    silently. Every invocation flushes the spool oldest-first before posting."""
+    api_url = resolve_api_url()
     pat = os.environ.get("AGENT_PLATFORM_PAT")
     have_creds = bool(api_url and pat)
 
@@ -204,7 +205,7 @@ def _post_or_spool_baseline(
     elif flush_error:
         reason = f"spool flush failed ({flush_error})"
     else:
-        reason = "AGENT_PLATFORM_API_URL / AGENT_PLATFORM_PAT not set"
+        reason = "AGENT_PLATFORM_PAT not set"
 
     dropped = _append_spool(body, BASELINE_SPOOL_PATH)
     if pat:
@@ -254,13 +255,13 @@ def cmd_report_docs_mirror(args: argparse.Namespace) -> int:
     backend (unit D7, ADR 0075 — sibling of `agent-cli report-baseline`). Fail-open: the
     ONLY non-zero exit is a usage error. A rejected PAT, an unreachable host, a 5xx, a
     timeout — all append the record to ~/.agent-platform/spool/docs-mirror.jsonl and exit
-    0. Reads AGENT_PLATFORM_API_URL and AGENT_PLATFORM_PAT; both unset ⇒ spool silently.
-    Every invocation flushes the spool oldest-first before posting.
+    0. AGENT_PLATFORM_API_URL defaults to the hosted app; AGENT_PLATFORM_PAT unset ⇒ spool
+    silently. Every invocation flushes the spool oldest-first before posting.
 
     `--files-json` points at a file holding `[{"path": ..., "text": ...}, ...]` — the
     *complete* current file set for the connection (the backend reconciles to exactly
     this list, ADR 0075 Decision 3)."""
-    api_url = os.environ.get("AGENT_PLATFORM_API_URL")
+    api_url = resolve_api_url()
     pat = os.environ.get("AGENT_PLATFORM_PAT")
     have_creds = bool(api_url and pat)
 
@@ -304,7 +305,7 @@ def cmd_report_docs_mirror(args: argparse.Namespace) -> int:
     elif flush_error:
         reason = f"spool flush failed ({flush_error})"
     else:
-        reason = "AGENT_PLATFORM_API_URL / AGENT_PLATFORM_PAT not set"
+        reason = "AGENT_PLATFORM_PAT not set"
 
     if result is not None:
         print(f"docs-mirror reported: {len(result.get('files', []))} file(s)")
@@ -379,7 +380,7 @@ def derive_and_report_baseline_section(
     _sys, _user, prompt_version = load_section_prompt(section)
     digest = compute_input_digest(section, input_doc, prompt_version)
 
-    api_url = os.environ.get("AGENT_PLATFORM_API_URL")
+    api_url = resolve_api_url()
     pat = os.environ.get("AGENT_PLATFORM_PAT")
 
     if api_url and pat:
