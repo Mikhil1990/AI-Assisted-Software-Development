@@ -4541,3 +4541,16 @@ Docs: ADR 0122, ADR 0116's Status line, `blocks/{feature-build,feature-planning}
 command, HTTP route, env var or adapter moved otherwise, and the
 `llm.agents.change_impact.max_tokens` key is a value inside an existing config block, not a new env
 var or surface.
+
+## `claude plugin validate --strict` closed out (2026-09-12)
+
+The previous entry above left one item open: `claude plugin validate --strict` had not been run
+against `claude_plugin/` at 0.6.11 because the `claude` CLI was not on PATH in that session.
+
+- **Installed** `@anthropic-ai/claude-code` via `npm install -g` in this session (CLI 2.1.269). npm
+  flagged its postinstall script as blocked by `allowScripts`; the CLI runs correctly regardless
+  (`claude --version` succeeds), so nothing further was needed there.
+- **Ran** `claude plugin validate --strict claude_plugin/` → `✔ Validation passed` against
+  `claude_plugin/.claude-plugin/plugin.json` at version 0.6.11.
+- This closes the one item the prior entry left unverified. No code or manifest content changed in
+  this step — validation only.
