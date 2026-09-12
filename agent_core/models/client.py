@@ -19,6 +19,58 @@ class LLMUsage(BaseModel):
     cost_usd: Optional[float] = None
     input_tokens: Optional[int] = None
     output_tokens: Optional[int] = None
+    #: How many of ``input_tokens`` were served from the provider's prompt cache
+    #: (ADR 0117). The share of a prompt that caches is the only signal that says whether
+    #: the static-prefix-first prompt ordering is paying off, and whether a class's model
+    #: is the right one — both were unmeasurable before this field. ``None`` means the
+    #: engine does not report it, never "nothing was cached".
+    cached_input_tokens: Optional[int] = None
+
+
+#: What each provider calls "I ran out of room": OpenAI/Fireworks `finish_reason`, and
+#: Anthropic's `stop_reason`.
+_TRUNCATED_FINISH_REASONS = {"length", "max_tokens"}
+
+
+class LLMEmptyContentError(RuntimeError):
+    """The provider returned a 200 with no usable content because the reply was cut off
+    at `max_tokens` (ADR 0122).
+
+    Raised rather than returned: a reasoning model that spends its whole completion
+    budget on `reasoning_content` hands back an empty `content` string, which every
+    consumer of an agent narrative reads as "nothing to report". Measured on
+    `change_impact` at `max_tokens: 4000` — 3/3 runs, 4,000 completion tokens, all of
+    them reasoning, zero characters of content.
+    """
+
+
+def _guard_truncated_empty(
+    content: Optional[str],
+    *,
+    finish_reason: Optional[str],
+    model: str,
+    max_tokens: int,
+    completion_tokens: Optional[int] = None,
+    reasoning_tokens: Optional[int] = None,
+) -> str:
+    """Turn a truncated empty reply into a loud failure, and guarantee the `str` the
+    LLMClient protocol promises (a reasoning model may send `content: null`).
+
+    Deliberately narrow (ADR 0122 §3): only a reply the provider itself says was cut off
+    at the ceiling raises. An empty reply that finished normally is left alone — it has
+    not been observed, and raising on it would make every consumer fail on a model that
+    legitimately had nothing to say.
+    """
+    text = content or ""
+    if finish_reason in _TRUNCATED_FINISH_REASONS and not text.strip():
+        raise LLMEmptyContentError(
+            f"{model} returned no content: the reply was cut off at max_tokens="
+            f"{max_tokens} ({completion_tokens} completion tokens, {reasoning_tokens} of "
+            "them reasoning). Raise this agent's max_tokens ceiling — it is insurance, "
+            "not spend (ADR 0119 §2, ADR 0122)."
+        )
+    return text
+
 
 
 @runtime_checkable
@@ -39,13 +91,22 @@ class LLMConfig(BaseModel):
     provider: str = Field(default="fireworks", description="LLM provider name (e.g., fireworks, openai, anthropic)")
     api_url: str = Field(default="https://api.fireworks.ai/inference/v1/chat/completions", description="API endpoint URL")
     api_key: Optional[str] = Field(default=None, description="API key for authentication")
-    model: str = Field(default="accounts/fireworks/models/qwen3p7-plus", description="Model identifier")
+    model: str = Field(default="accounts/fireworks/models/glm-5p3-flash", description="Model identifier")
     max_tokens: int = Field(default=4000, description="Maximum tokens to generate")
     temperature: float = Field(default=0.6, description="Sampling temperature")
     top_p: float = Field(default=1.0, description="Top-p sampling parameter")
     top_k: Optional[int] = Field(default=40, description="Top-k sampling parameter")
     max_retries: int = Field(default=3, description="Maximum number of retries for API calls")
     retry_delay: float = Field(default=2.0, description="Initial delay between retries in seconds")
+    session_affinity_key: Optional[str] = Field(
+        default=None,
+        description=(
+            "Opaque routing key sent as the Fireworks `x-session-affinity` header (ADR 0117). "
+            "Requests sharing a value are routed to the same replica, which is what makes "
+            "prefix caching fire at all on serverless; resolved from the repo by "
+            "cli_config.load_config, never passed per call."
+        ),
+    )
 
 
 class UnifiedLLMClient:
@@ -120,10 +181,28 @@ class UnifiedLLMClient:
         §1). A missing or partial `usage` block leaves the fields it lacks None; never
         raises — a telemetry gap must not fail a run."""
         u = data.get("usage") or {}
+        details = u.get("prompt_tokens_details") or {}
         self.last_usage = LLMUsage(
             cost_usd=None,
             input_tokens=u.get("prompt_tokens"),
             output_tokens=u.get("completion_tokens"),
+            cached_input_tokens=details.get("cached_tokens"),
+        )
+
+    def _openai_content(self, data: Dict[str, Any]) -> str:
+        """Extract the assistant message, raising when it is empty because the reply was
+        truncated at the ceiling (ADR 0122). Shared by the Fireworks and OpenAI adapters —
+        both speak the same response shape."""
+        choice = (data.get("choices") or [{}])[0]
+        usage = data.get("usage") or {}
+        details = usage.get("completion_tokens_details") or {}
+        return _guard_truncated_empty(
+            (choice.get("message") or {}).get("content"),
+            finish_reason=choice.get("finish_reason"),
+            model=self.config.model,
+            max_tokens=self.config.max_tokens,
+            completion_tokens=usage.get("completion_tokens"),
+            reasoning_tokens=details.get("reasoning_tokens"),
         )
 
     def _call_fireworks(self, system_prompt: str, user_content: str) -> str:
@@ -131,6 +210,11 @@ class UnifiedLLMClient:
             "Authorization": f"Bearer {self.config.api_key}",
             "Content-Type": "application/json",
         }
+        # Without this, serverless spreads consecutive requests across replicas and an
+        # identical prompt prefix caches 0 tokens every time — measured, not assumed
+        # (ADR 0117). It is a routing hint only: no prompt content, no identifier.
+        if self.config.session_affinity_key:
+            headers["x-session-affinity"] = self.config.session_affinity_key
         payload = {
             "model": self.config.model,
             "max_tokens": self.config.max_tokens,
@@ -149,7 +233,7 @@ class UnifiedLLMClient:
         if response.status_code == 200:
             data = response.json()
             self._capture_openai_usage(data)
-            return data["choices"][0]["message"]["content"]
+            return self._openai_content(data)
         else:
             raise RuntimeError(f"Fireworks API returned status code {response.status_code}: {response.text}")
 
@@ -171,7 +255,7 @@ class UnifiedLLMClient:
         if response.status_code == 200:
             data = response.json()
             self._capture_openai_usage(data)
-            return data["choices"][0]["message"]["content"]
+            return self._openai_content(data)
         else:
             raise RuntimeError(f"OpenAI API returned status code {response.status_code}: {response.text}")
 
@@ -199,7 +283,16 @@ class UnifiedLLMClient:
                 cost_usd=None,
                 input_tokens=u.get("input_tokens"),
                 output_tokens=u.get("output_tokens"),
+                cached_input_tokens=u.get("cache_read_input_tokens"),
             )
-            return data["content"][0]["text"]
+            blocks = data.get("content") or [{}]
+            return _guard_truncated_empty(
+                blocks[0].get("text"),
+                finish_reason=data.get("stop_reason"),
+                model=self.config.model,
+                max_tokens=self.config.max_tokens,
+                completion_tokens=u.get("output_tokens"),
+                reasoning_tokens=None,
+            )
         else:
             raise RuntimeError(f"Anthropic API returned status code {response.status_code}: {response.text}")

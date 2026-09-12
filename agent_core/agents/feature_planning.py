@@ -36,7 +36,11 @@ SHARED_RULES = """- Progressive clarification, not a big upfront questionnaire: 
 - The repository may be in any language or stack. Do not assume a framework, build tool,
   or directory layout the context does not show.
 - Ground every claim in the provided context; do not invent files, modules, or endpoints
-  that aren't in the Product Understanding context."""
+  that aren't in the Product Understanding context.
+- When the "Past incidents" section is non-empty, the files it names have caused a
+  production failure before. Say so in the Spec Plan where it changes the plan — an extra
+  acceptance criterion, a regression to guard, a task ordered earlier — and do not cite an
+  incident that does not touch the code this feature changes."""
 
 DEFAULT_SYSTEM_PROMPT = f"""You are the Feature Planning Agent.
 
@@ -80,21 +84,33 @@ Rules:
   for, the Spec Plan and Task File.
 """
 
-DEFAULT_USER_TEMPLATE = """## Feature request
+# Ordered stable-to-volatile on purpose. Fireworks caches by exact longest matching
+# prefix, and this agent asks 2-3 clarifying rounds about one feature: the rules and the
+# PU context are byte-identical across those rounds, while the answers grow each round.
+# Rules first, growing answers last, means each round reuses the previous round's prefix.
+# G1.1 (ADR 0122 §5) adds the incidents block to the STABLE half, ahead of the feature
+# request: the incidents correlated for a feature do not change between clarifying rounds,
+# so appending them at the end would have pushed the growing-answers boundary earlier and
+# thrown away a cache hit this agent actually gets (measured 96% on DeepSeek, ADR 0117).
+DEFAULT_USER_TEMPLATE = """## Product rules / constitution
+
+{{PRODUCT_RULES}}
+
+## Product Understanding context
+
+{{PU_CONTEXT}}
+
+## Past incidents touching this code (may be empty)
+
+{{PAST_INCIDENTS}}
+
+## Feature request
 
 {{FEATURE_REQUEST}}
 
 ## Prior clarifying answers (may be empty)
 
 {{CLARIFYING_ANSWERS}}
-
-## Product Understanding context
-
-{{PU_CONTEXT}}
-
-## Product rules / constitution
-
-{{PRODUCT_RULES}}
 
 Produce Format A or Format B per your system instructions.
 """
@@ -269,14 +285,22 @@ class FeaturePlanningAgent(BaseAgent):
             except Exception as e:
                 logger.warning(f"Failed to read user template file: {e}")
 
-        pu_context_json = context.product_understanding.model_dump_json(indent=2)
+        pu_context_json = context.product_understanding.render_for_prompt()
         rules_text = "\n".join(context.product_understanding.rules) if context.product_understanding.rules else self._full_rules_fallback(context)
         clarifying_answers = context.metadata.get("clarifying_answers") or "(none)"
+        # Same rendering the Change Impact prompt uses for this field, so a planner and a
+        # reviewer read an incident the same way (G1.1, ADR 0122 §5).
+        past_incidents = (
+            "\n".join(record.model_dump_json(indent=2) for record in context.past_incidents)
+            if context.past_incidents
+            else "(none)"
+        )
 
         user_content = (
             user_template.replace("{{FEATURE_REQUEST}}", context.feature_request)
             .replace("{{CLARIFYING_ANSWERS}}", clarifying_answers)
             .replace("{{PU_CONTEXT}}", pu_context_json)
+            .replace("{{PAST_INCIDENTS}}", past_incidents)
             .replace("{{PRODUCT_RULES}}", rules_text or "(none)")
         )
 

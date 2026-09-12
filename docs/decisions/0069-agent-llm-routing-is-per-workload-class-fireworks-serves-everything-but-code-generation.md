@@ -1,6 +1,6 @@
 # 0069. Agent LLM routing is per workload class; Fireworks serves everything but code generation
 
-**Status:** Accepted
+**Status:** Superseded by [0116](0116-the-workload-class-table-is-repinned-onto-live-fireworks-slugs-qwen3p7-plus-does-not-exist.md)
 **Date:** 2026-09-01
 
 ## Context

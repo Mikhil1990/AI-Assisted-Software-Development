@@ -231,6 +231,7 @@ def _stub_build(monkeypatch):
         patch = ""
         explanation = "ok"
         self_check_report = ""
+        self_check_error = ""
         test_output = ""
         pr_url = ""
 

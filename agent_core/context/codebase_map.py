@@ -1,7 +1,7 @@
 import json
 import logging
 from pathlib import Path
-from typing import Any, Dict, List, Set
+from typing import Any, Dict, List, Optional, Set
 from pydantic import AliasChoices, BaseModel, Field, field_validator
 
 logger = logging.getLogger(__name__)
@@ -113,15 +113,29 @@ class CodebaseMap:
                 relevant.append(ent)
         return relevant
 
-    def get_relevant_edges(self, files: Set[str]) -> List[Edge]:
-        """Get dependency graph edges associated with any of the specified files."""
-        relevant = []
+    def get_relevant_edges(self, files: Set[str], nearest: Optional[Set[str]] = None, limit: Optional[int] = None) -> List[Edge]:
+        """Get dependency graph edges associated with any of the specified files.
+
+        `nearest` and `limit` bound what a prompt carries without changing which files
+        are considered related: edges touching a `nearest` file (the diff itself) are
+        kept ahead of edges that only touch a neighbour, and the result is cut to
+        `limit`. Map order is preserved within each tier, so the projection is
+        deterministic for the same map and the same diff. With both omitted the result
+        is every incident edge, in map order.
+        """
+        near: List[Edge] = []
+        far: List[Edge] = []
         for edge in self.data.edges:
             f = edge.from_file
             t = edge.to_file
-            if f in files or t in files:
-                relevant.append(edge)
-        return relevant
+            if f not in files and t not in files:
+                continue
+            if nearest and (f in nearest or t in nearest):
+                near.append(edge)
+            else:
+                far.append(edge)
+        relevant = near + far
+        return relevant[:limit] if limit is not None else relevant
 
     def compute_degrees(self) -> Dict[str, int]:
         """Total degree (in + out, deduped per neighbor) for every file that appears in

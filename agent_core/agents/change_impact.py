@@ -146,7 +146,7 @@ class ChangeImpactAnalysisAgent(BaseAgent):
             system_prompt += _DETECTION_MODE_INSTRUCTIONS[self.detection_mode]
 
         # 2. Format user content
-        pu_context_json = context.product_understanding.model_dump_json(indent=2)
+        pu_context_json = context.product_understanding.render_for_prompt()
         past_incidents_json = (
             "\n".join(record.model_dump_json(indent=2) for record in context.past_incidents)
             if context.past_incidents

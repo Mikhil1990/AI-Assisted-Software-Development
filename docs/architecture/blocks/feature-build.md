@@ -14,14 +14,17 @@ Implement an approved Task File — code **and tests together** — self-check t
 
 ## Inputs
 
-`ContextBus.task_file_content` (from Feature Planning), Product Understanding context, and a
-`--test-command`.
+`ContextBus.task_file_content` (from Feature Planning), Product Understanding context,
+`ContextBus.past_incidents` (Incident Learning now runs on this path too — its self-check *is* a
+Change Impact call, and Change Impact is given incidents everywhere else;
+[ADR 0122](../../decisions/0122-a-truncated-empty-reply-raises-at-the-client-and-change-impacts-ceiling-rises-to-12000.md) §5),
+and a `--test-command`.
 
 ## Output — `ContextBus.feature_build`
 
 `FeatureBuildResult.status`: `no_patch_proposed | dry_run | apply_failed | tests_failed | proposed`,
-plus `branch`, `patch`, `explanation`, **`self_check_report`**, `tests_passed`, `test_output`,
-`pr_url`.
+plus `branch`, `patch`, `explanation`, **`self_check_report`**, **`self_check_error`**,
+`tests_passed`, `test_output`, `pr_url`.
 
 ## Algorithm
 
@@ -30,7 +33,11 @@ plus `branch`, `patch`, `explanation`, **`self_check_report`**, `tests_passed`, 
    only touch files plausible given the task file and repo context.
 2. `_self_check()` — instantiates `ChangeImpactAnalysisAgent` and runs it **against its own diff**.
    The agent that judges other people's changes judges this one too, on the same scale; the result
-   is stored as `self_check_report` and is visible to the reviewer.
+   is stored as `self_check_report` and is visible to the reviewer. A self-check that *raises* is
+   still non-fatal — a build that produced a patch is not discarded because its commentary pass
+   fell over — but it is no longer silent: `self_check_error` carries the exception text and is
+   non-empty exactly in that case, so an empty `self_check_report` no longer reads as a clean check
+   ([ADR 0122](../../decisions/0122-a-truncated-empty-reply-raises-at-the-client-and-change-impacts-ceiling-rises-to-12000.md) §4).
 3. `apply_and_propose_patch(..., draft=True, pr_title=..., commit_message=...)` — the *same*
    apply/test/push/PR path Code Correction uses, generalized with optional params whose defaults
    preserve Code Correction's behaviour. The draft PR is deliberate: it is a proposal awaiting

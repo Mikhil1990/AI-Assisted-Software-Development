@@ -2,17 +2,79 @@
   "llm": {
     "provider": "fireworks",
     "api_url": "https://api.fireworks.ai/inference/v1/chat/completions",
-    "api_key": "YOUR_FIREWORKS_API_KEY",
-    "model": "accounts/fireworks/models/qwen3p7-plus",
+    "api_key": null,
+    "model": "accounts/fireworks/models/glm-5p3-flash",
     "max_tokens": 4000,
     "temperature": 0.6,
     "top_p": 1,
     "top_k": 40,
     "agents": {
-      "_comment": "optional per-agent overrides, keyed by wedge agent name (product_understanding, change_impact, incident_learning, code_correction, feature_planning, feature_build, pr_review); any field left out falls back to the top-level llm.* default above. Env var equivalents: AGENT_LLM_PROVIDER_<AGENT>, AGENT_LLM_MODEL_<AGENT> (agent name upper-cased).",
-      "feature_build": {
+      "_comment": "Per-agent overrides keyed by the agent name passed to cli_config.load_config(repo_root, agent=...). This block IS the workload-class table of ADR 0116 (which supersedes ADR 0069) \u2014 edit the ADR's table and this block together; do not accumulate per-agent opinions here. Any field left out falls back to the top-level llm.* default above (glm-5p3-flash). That default is a deliberate middle, NOT an alias for a class: an agent with no entry here does not inherit any class's model, even when a class happens to use the same slug. ADR 0118 sec 3, upheld by ADR 0119. Env var equivalents: AGENT_LLM_PROVIDER_<AGENT> / AGENT_LLM_MODEL_<AGENT> (agent name upper-cased) and they win over this block. Agent keys with no row here on purpose (onboarding_interview, repo_profile_deriver, connector_remediation) inherit the default; shape_review and skill_compile are class C but pin their model in code.",
+      "_class_A_long_context_repo_reasoning": "accounts/fireworks/models/deepseek-v4p1-flash, EXCEPT change_impact -> accounts/fireworks/models/glm-5p3-flash: its prompt is 99.7% diff-derived (measured), so DeepSeek's cheaper cached-input price can never pay for its dearer cold-input and output price. ADR 0117. max_tokens 12000 (ADR 0122): at the inherited 4000 this key returned an empty report on 3/3 measured runs \u2014 GLM spent the whole budget on reasoning. It is a ceiling, not spend (measured 6311-6669 completion tokens).",
+      "change_impact": {
         "provider": "fireworks",
-        "model": "accounts/fireworks/models/qwen3p7-plus"
+        "model": "accounts/fireworks/models/glm-5p3-flash",
+        "max_tokens": 12000
+      },
+      "product_understanding": {
+        "provider": "fireworks",
+        "model": "accounts/fireworks/models/deepseek-v4p1-flash"
+      },
+      "pr_review": {
+        "provider": "fireworks",
+        "model": "accounts/fireworks/models/deepseek-v4p1-flash"
+      },
+      "feature_planning": {
+        "provider": "fireworks",
+        "model": "accounts/fireworks/models/deepseek-v4p1-flash"
+      },
+      "_class_B_narrating_bounded_deterministic_findings": "accounts/fireworks/models/glm-5p3-flash",
+      "audit": {
+        "provider": "fireworks",
+        "model": "accounts/fireworks/models/glm-5p3-flash"
+      },
+      "infra_audit": {
+        "provider": "fireworks",
+        "model": "accounts/fireworks/models/glm-5p3-flash"
+      },
+      "devops": {
+        "provider": "fireworks",
+        "model": "accounts/fireworks/models/glm-5p3-flash"
+      },
+      "sre": {
+        "provider": "fireworks",
+        "model": "accounts/fireworks/models/glm-5p3-flash"
+      },
+      "_class_C_structured_output_on_a_fail_closed_path": "accounts/fireworks/models/glm-5p3-flash at temperature 0.2",
+      "infrastructure": {
+        "provider": "fireworks",
+        "model": "accounts/fireworks/models/glm-5p3-flash",
+        "temperature": 0.2
+      },
+      "auto_persona_decision": {
+        "provider": "fireworks",
+        "model": "accounts/fireworks/models/glm-5p3-flash",
+        "temperature": 0.2
+      },
+      "_class_D_document_drafting_for_human_ratification": "accounts/fireworks/models/glm-5p3-flash at max_tokens 8000 (ADR 0119 supersedes ADR 0118 and restores ADR 0116's class-D model): Nemotron Lightning's ~2.4x saving came from the input leg alone and cost ~2x the output tokens, so the quality trade was not worth it. The max_tokens 8000 ceiling STAYS -- it is a ceiling, not spend (GLM measured 1020-1644 output tokens, never truncated), and it guards baseline_deriver._parse_derived's silent fallback. ADR 0119 sec 1-2.",
+      "baseline_deriver": {
+        "provider": "fireworks",
+        "model": "accounts/fireworks/models/glm-5p3-flash",
+        "max_tokens": 8000
+      },
+      "session_digest": {
+        "provider": "fireworks",
+        "model": "accounts/fireworks/models/glm-5p3-flash",
+        "max_tokens": 8000
+      },
+      "_class_E_code_generation": "claude-agent-sdk; model null = the claude CLI's own default",
+      "feature_build": {
+        "provider": "claude-agent-sdk",
+        "model": null
+      },
+      "code_correction": {
+        "provider": "claude-agent-sdk",
+        "model": null
       }
     }
   },
@@ -34,7 +96,7 @@
     "index_mode": "fast"
   },
   "auth": {
-    "_comment": "Monitoring API auth boundary (agent_monitoring/auth.py::load_auth_config). Every /api/* request authenticates through the hosted OIDC identity boundary (ADR 0032); the app refuses to boot without all four values. issuer + client_id are non-secret and may live here or in AGENT_MONITORING_OIDC_ISSUER / AGENT_MONITORING_OIDC_CLIENT_ID. The client secret and a >=32-byte session-signing secret are NOT read from this file — set AGENT_MONITORING_OIDC_CLIENT_SECRET and AGENT_MONITORING_SESSION_SECRET (env / Vault / cloud secret store via agent_core/secrets.py). Generate the session secret with `openssl rand -base64 32`. For local dev, register an Auth0 Regular Web Application with callback http://localhost:8000/auth/callback and use its client_id here.",
+    "_comment": "Monitoring API auth boundary (agent_monitoring/auth.py::load_auth_config). Every /api/* request authenticates through the hosted OIDC identity boundary (ADR 0032); the app refuses to boot without all four values. issuer + client_id are non-secret and may live here or in AGENT_MONITORING_OIDC_ISSUER / AGENT_MONITORING_OIDC_CLIENT_ID. The client secret and a >=32-byte session-signing secret are NOT read from this file \u2014 set AGENT_MONITORING_OIDC_CLIENT_SECRET and AGENT_MONITORING_SESSION_SECRET (env / Vault / cloud secret store via agent_core/secrets.py). Generate the session secret with `openssl rand -base64 32`. For local dev, register an Auth0 Regular Web Application with callback http://localhost:8000/auth/callback and use its client_id here.",
     "oidc": {
       "issuer": "https://YOUR_TENANT.eu.auth0.com/",
       "client_id": "YOUR_AUTH0_LOCAL_DEV_CLIENT_ID"

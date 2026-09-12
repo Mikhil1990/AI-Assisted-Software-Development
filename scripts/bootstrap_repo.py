@@ -43,7 +43,7 @@ def load_llm_config() -> Dict[str, Any]:
     """Load Fireworks LLM config from environment or config/local.json."""
     config = {
         "api_key": os.environ.get("FIREWORKS_API_KEY"),
-        "model": os.environ.get("FIREWORKS_MODEL", "accounts/fireworks/models/qwen3p7-plus"),
+        "model": os.environ.get("FIREWORKS_MODEL", "accounts/fireworks/models/glm-5p3-flash"),
         "api_url": os.environ.get("FIREWORKS_API_URL", "https://api.fireworks.ai/inference/v1/chat/completions"),
     }
 

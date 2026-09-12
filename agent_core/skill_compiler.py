@@ -76,7 +76,9 @@ _log = logging.getLogger(__name__)
 # existing class-C keys, it does not start a new class and it is in no other class.
 SKILL_COMPILE_AGENT_KEY = "skill_compile"
 SKILL_COMPILE_WORKLOAD_CLASS = "C"
-SKILL_COMPILE_MODEL = "accounts/fireworks/models/qwen3p7-plus"
+#: The class-C model, pinned here rather than taken from config: ADR 0116 §Consequences
+#: records that deliberately — a fail-closed pass does not follow a per-agent config entry.
+SKILL_COMPILE_MODEL = "accounts/fireworks/models/glm-5p3-flash"
 #: ADR 0069 class C: "temperature 0.0-0.2". A distillation a caller stores cannot inherit
 #: the global 0.6.
 SKILL_COMPILE_TEMPERATURE = 0.2
@@ -85,7 +87,9 @@ SKILL_COMPILE_GRAMMAR_MODE = True
 
 #: Folded into every `input_digest` exactly as ADR 0049 §3 folds the digest prompt version,
 #: so a prompt change re-triggers a compile that identical inputs would otherwise no-op.
-SKILL_COMPILE_PROMPT_VERSION = "1"
+#: Bumped to "2" when `compile_agent_skill`'s user block was reordered wiki-first
+#: for prefix caching (ADR 0117) — the digest gate must recompile against it.
+SKILL_COMPILE_PROMPT_VERSION = "2"
 
 #: Hard input cap for a single model call — the experience set plus the five authored
 #: pages plus one skill body. Generous; a caller that somehow exceeds it is truncated
@@ -283,11 +287,16 @@ def compile_agent_skill(inp: "SkillCompileInput", *, llm_client: LLMClient) -> s
     learned = "\n\n".join(
         f"### learned:{kind}\n{body}" for kind, body in sorted(inp.learned_pages.items())
     ) or "(no learned pages yet)"
+    # The wiki blocks come first and the per-agent blocks last, deliberately: a compile
+    # run calls this once per agent with an identical wiki and a different agent, and
+    # Fireworks caches by exact longest matching prefix. Wiki-first makes that shared
+    # block one cached prefix across every agent in the run; agent-first would put it
+    # behind a token that changes every call and cache nothing.
     user = (
-        f"Agent key: {inp.agent_key}\n\n"
-        f"Current skill body (freely rewritable seed):\n{inp.current_skill_body or '(none)'}\n\n"
         f"Authored pages:\n{_authored_context(inp.authored_pages)}\n\n"
-        f"Learned pages:\n{learned}\n"
+        f"Learned pages:\n{learned}\n\n"
+        f"Agent key: {inp.agent_key}\n\n"
+        f"Current skill body (freely rewritable seed):\n{inp.current_skill_body or '(none)'}\n"
     )
     return _one_call(llm_client, _SKILL_SYSTEM_PROMPT, user)
 

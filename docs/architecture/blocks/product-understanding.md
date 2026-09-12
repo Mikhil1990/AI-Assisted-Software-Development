@@ -41,7 +41,13 @@ Runs first in every pipeline. Also reachable standalone as `agent-cli context` (
 ## Output — `ContextBus.product_understanding`
 
 `ProductUnderstandingContext`: `modified_files`, `related_files`, `edges`, `endpoints`, `entities`,
-`rules`, `synced_docs`, `blast_radius_score`.
+`rules`, `synced_docs`, `blast_radius_score`, `edges_omitted`.
+
+`edges`/`endpoints`/`entities` are the **one-hop** projection, `related_files` the **two-hop** walk
+([ADR 0121](../../decisions/0121-the-prompt-payload-is-the-one-hop-neighbourhood-the-blast-radius-score-stays-two-hop.md));
+`edges_omitted` is how many incident edges the 400-edge cap dropped (`0` = the list is complete).
+`render_for_prompt()` is what the four agent prompts carry — edges and endpoints as tab-separated
+tables, everything else JSON; `agent-cli context` / `plan-context` and `run_pu.py` keep emitting JSON.
 
 `compute_required_personas` (unit D10) does **not** write the bus in `tasks/05` — it returns
 `{required_personas: [{persona, reason, confidence_note}], over_inclusive: bool, over_inclusive_note}`.
@@ -59,11 +65,20 @@ and still reaches close via the go/no-go.
 ## Algorithm
 
 1. Normalize modified paths against the map.
-2. Walk dependency edges to `related_files` (bounded by `trace_dependencies`' max depth).
-3. Attach the endpoints/entities those files define.
+2. Walk dependency edges to `related_files` — **two hops**, the co-failure reach the score is
+   computed from.
+3. Attach the graph detail for the prompt from the **one-hop** neighbourhood only, not from step 2's
+   set ([ADR 0121](../../decisions/0121-the-prompt-payload-is-the-one-hop-neighbourhood-the-blast-radius-score-stays-two-hop.md)):
+   the endpoints/entities those files define, plus the edges incident to them — nearest to the diff
+   first, capped at `PAYLOAD_EDGE_LIMIT` (400), with the overflow counted in `edges_omitted`. At two
+   hops this attached 96% of the whole map for a one-file change, so it scoped nothing. **The two
+   depths are deliberately different**: step 5's numbers must not move, and step 3 is what a prompt
+   pays for.
 4. Select matching product rules.
 5. `_compute_blast_radius_score()` — **deterministic**:
-   - `blast_radius` = count of reachable related files (co-failure reach).
+   - `blast_radius` = count of reachable related files (co-failure reach) — **the two-hop set from
+     step 2, unchanged by ADR 0121's narrowing of the prompt payload**, because it feeds
+     `--require-patch-approval-if-blast-radius-exceeds` and the RICE impact input.
    - `severity_score` = highest whole-map degree (in+out) among modified files (impact-if-it-fails).
    - `severity_label` = bucketed 🔴/🟡/🟢 at degree thresholds `_SEVERITY_HIGH_DEGREE = 10` /
      `_SEVERITY_MEDIUM_DEGREE = 3` — module constants, deliberately one place to tune.

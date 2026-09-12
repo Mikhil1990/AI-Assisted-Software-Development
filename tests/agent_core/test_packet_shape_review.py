@@ -36,12 +36,13 @@ def _inp(document, declared_shape=SPEC, packet_type="feature_spec"):
 # --- Criterion 6: the pass resolves to workload class C, no new agent key outside it ---
 
 
-def test_workload_config_matches_adr_0069_class_c_row():
+def test_workload_config_matches_adr_0116_class_c_row():
     cfg = sr.shape_review_workload_config()
     assert cfg["workload_class"] == "C"
     assert cfg["agent_key"] == "shape_review"
-    # ADR 0069 class-C row: model qwen3p7-plus, temperature 0.0–0.2, grammar mode.
-    assert cfg["model"] == "accounts/fireworks/models/qwen3p7-plus"
+    # ADR 0116 class-C row (supersedes ADR 0069, whose qwen3p7-plus is a live 404):
+    # model glm-5p3-flash, temperature 0.0-0.2, grammar mode.
+    assert cfg["model"] == "accounts/fireworks/models/glm-5p3-flash"
     assert 0.0 <= cfg["temperature"] <= 0.2
     assert cfg["grammar_mode"] is True
 

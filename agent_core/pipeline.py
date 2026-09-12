@@ -50,17 +50,32 @@ def prepare_tenant_artifacts(
     return map_path, rules_path, temp_dir
 
 
+def _agent_client(repo_root: Path, agent: str, api_key: str) -> LLMClient:
+    """One agent's client, resolved from its own workload class (ADR 0121). Falls back to
+    the caller's key, which in the hosted worker comes from the environment rather than a
+    config file."""
+    cfg = load_config(repo_root, agent=agent)
+    cfg.api_key = getattr(cfg, "api_key", None) or api_key
+    return UnifiedLLMClient(cfg)
+
+
 def run_change_impact_pipeline(
     context: ContextBus,
     llm_client: LLMClient,
     map_path: Optional[Path] = None,
     rules_path: Optional[Path] = None,
+    pu_client: Optional[LLMClient] = None,
+    cia_client: Optional[LLMClient] = None,
 ) -> str:
-    """Run PU → CIA pipeline and return the impact report."""
-    pu_agent = ProductUnderstandingAgent(llm_client, map_path=map_path, rules_path=rules_path)
+    """Run PU → CIA pipeline and return the impact report.
+
+    `pu_client` / `cia_client` carry each agent's own workload class (ADR 0121); without
+    them both agents run on whatever the caller resolved, which on the hosted job was the
+    process-wide default rather than either class row."""
+    pu_agent = ProductUnderstandingAgent(pu_client or llm_client, map_path=map_path, rules_path=rules_path)
     pu_agent.execute(context)
 
-    cia_agent = ChangeImpactAnalysisAgent(llm_client)
+    cia_agent = ChangeImpactAnalysisAgent(cia_client or llm_client)
     cia_agent.execute(context)
 
     return context.change_impact_report or "No change impact report generated."
@@ -222,7 +237,17 @@ def run_model_b_pr_pipeline(
                 raise RuntimeError("LLM API key not configured")
 
             llm_client = UnifiedLLMClient(llm_config)
-            report = run_change_impact_pipeline(context, llm_client, map_path=map_path, rules_path=rules_path)
+            # ADR 0121: resolve each agent's own class rather than letting both inherit the
+            # process-wide default, which is neither agent's row in ADR 0116's table.
+            repo_root = Path(__file__).resolve().parent.parent
+            report = run_change_impact_pipeline(
+                context,
+                llm_client,
+                map_path=map_path,
+                rules_path=rules_path,
+                pu_client=_agent_client(repo_root, "product_understanding", llm_config.api_key),
+                cia_client=_agent_client(repo_root, "change_impact", llm_config.api_key),
+            )
 
         # Unit R11 / ADR 0064: the hosted PR path is analysis-and-gate, not
         # analysis-and-report. Do not post the sticky comment now — hand the assessment

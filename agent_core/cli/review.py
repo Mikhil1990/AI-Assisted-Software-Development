@@ -67,7 +67,14 @@ def cmd_review(args: argparse.Namespace) -> int:
         initiated_by=_resolve_initiated_by(args, repo_root),
     )
     try:
-        review_agent = PRReviewAgent(build_llm_client(load_config(repo_root, agent="pr_review")))
+        # ADR 0121: each sub-agent gets its own workload class. `pr_review` makes no model
+        # call of its own, so one inherited client would have run Change Impact on class A's
+        # model instead of the A′ one ADR 0116 pinned it to.
+        review_agent = PRReviewAgent(
+            build_llm_client(load_config(repo_root, agent="pr_review")),
+            pu_client=build_llm_client(load_config(repo_root, agent="product_understanding")),
+            cia_client=build_llm_client(load_config(repo_root, agent="change_impact")),
+        )
         review_agent.execute(context)
 
         report = context.metadata.get("pr_review_report") or "No PR review report generated."

@@ -5,78 +5,83 @@
 
 ### Entry index — newest first
 
-68 entries, 3833 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+73 entries, 4457 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-12 | [`docs/help/roles-and-reviews.md` — the per-role customer guide ()](#docshelproles-and-reviewsmd-the-per-role-customer-guide-2026-09-12) | 3877–3914 |
-| 2026-09-12 | [`docs/help/` consolidated: one short customer guide for repo + all three clouds ()](#docshelp-consolidated-one-short-customer-guide-for-repo-all-three-clouds-2026-09-12) | 3814–3876 |
-| 2026-09-12 | [Prior two entries re-verified; customer-facing FAQ written (`docs/help/faq-web-app.md`) ()](#prior-two-entries-re-verified-customer-facing-faq-written-docshelpfaq-web-appmd-2026-09-12) | 3758–3813 |
-| 2026-09-12 | [AGENT_PLATFORM_API_URL defaults to the hosted app; new `local-onboard` plugin skill ()](#agentplatformapiurl-defaults-to-the-hosted-app-new-local-onboard-plugin-skill-2026-09-12) | 3715–3757 |
-| 2026-09-12 | [docs/help/onboarding.md streamlined; local-install automation direction noted ()](#docshelponboardingmd-streamlined-local-install-automation-direction-noted-2026-09-12) | 3692–3714 |
-| 2026-09-12 | [tech-change: resolve_db_path mirror gap closed, ADR 0115 ()](#tech-change-resolvedbpath-mirror-gap-closed-adr-0115-2026-09-12) | 3666–3691 |
-| 2026-09-12 | [Maintenance: code-docs-align, findings applied ()](#maintenance-code-docs-align-findings-applied-2026-09-12) | 3639–3665 |
-| 2026-09-12 | [Maintenance: docs-truth-check ()](#maintenance-docs-truth-check-2026-09-12) | 3606–3638 |
-| 2026-09-11 | [Maintenance skills: five loop skills for docs upkeep and simplification ()](#maintenance-skills-five-loop-skills-for-docs-upkeep-and-simplification-2026-09-11) | 3591–3605 |
-| 2026-09-10 | [D18 Mode A: the WikiSkill learning loop is scheduled; ADR 0112, spec phase-d/27](#2026-09-10-d18-mode-a-the-wikiskill-learning-loop-is-scheduled-adr-0112-spec-phase-d27) | 3487–3590 |
-| 2026-09-10 | [ADR 0111 implemented: onboarding indexes into the ambient cbm store, per-job `HOME` isolation re](#2026-09-10-adr-0111-implemented-onboarding-indexes-into-the-ambient-cbm-store-per-job-home-isolation-removed) | 3467–3486 |
-| 2026-09-10 | [Mode A closed: ADR 0111 retires onboarding's per-job cache isolation for the cbm 0.10.x daemon m](#2026-09-10-mode-a-closed-adr-0111-retires-onboardings-per-job-cache-isolation-for-the-cbm-010x-daemon-model) | 3449–3466 |
-| 2026-09-10 | [codebase-memory-mcp 0.10.8 upgrade: stale references refreshed, two onboarding regressions diagn](#2026-09-10-codebase-memory-mcp-0108-upgrade-stale-references-refreshed-two-onboarding-regressions-diagnosed-one-patched-one-needs-a-decision) | 3427–3448 |
-| 2026-09-08 | [Docs-simplification sweep + the from-the-beginning ADR supersession review; 24 ADRs annotated, 1](#2026-09-08-docs-simplification-sweep-the-from-the-beginning-adr-supersession-review-24-adrs-annotated-1-open-conflict) | 3407–3426 |
-| 2026-09-07 | [Review follow-through executed (docs only): phase-b/19 Review Notes corrected, vision reconciled](#2026-09-07-review-follow-through-executed-docs-only-phase-b19-review-notes-corrected-vision-reconciled-phase-303-tasks-stamped-rollup-views-repaired) | 3391–3406 |
-| 2026-09-07 | [Unit D14 Mode A closed: both execution models stay, the rules are authored once and rendered, an](#2026-09-07-unit-d14-mode-a-closed-both-execution-models-stay-the-rules-are-authored-once-and-rendered-and-a-native-run-carries-its-provenance-adrs-0106decisions0106-agent-behavioural-rules-are-authored-once-and-rendered-into-every-execution-pathmd-0107decisions0107-a-native-run-carries-the-admission-provenance-that-joins-it-to-its-work-requestmd) | 3247–3390 |
-| 2026-09-07 | [Docs & specs review (read-only): ~12.4k recoverable lines, spec corpus healthy, vision status-na](#2026-09-07-docs-specs-review-read-only-124k-recoverable-lines-spec-corpus-healthy-vision-status-narrative-stale) | 3233–3246 |
-| 2026-09-07 | [Mode A: no Refactor Cleaner and no Doc Updater agent (ADR 0105)](#2026-09-07-mode-a-no-refactor-cleaner-and-no-doc-updater-agent-adr-0105decisions0105-no-refactor-cleaner-and-no-doc-updater-agent-the-functions-are-already-placedmd) | 3193–3232 |
-| 2026-09-07 | [Code Correction gets the repo profile: `_generate_patch` now sends Product Understanding context](#2026-09-07-code-correction-gets-the-repo-profile-generatepatch-now-sends-product-understanding-context-productrules) | 3136–3192 |
-| 2026-09-07 | [Agent system prompts revised against the product as it is now: the .NET-era `change_impact` prom](#2026-09-07-agent-system-prompts-revised-against-the-product-as-it-is-now-the-net-era-changeimpact-prompt-file-deleted-repo-profile-stack-agnostic-rules-added-to-the-four-loop-prompts) | 3015–3135 |
-| 2026-09-07 | [Code-simplification sweep applied: dead code removed, three helper dups folded (`.audit/-code-si](#2026-09-07-code-simplification-sweep-applied-dead-code-removed-three-helper-dups-folded-audit2026-09-07-code-simplificationmd) | 2941–3014 |
-| 2026-09-07 | [Docs-code alignment reconcile: map/05 surface-catalog gaps + approval-model as-built lag (F1–F4)](#2026-09-07-docs-code-alignment-reconcile-map05-surface-catalog-gaps-approval-model-as-built-lag-f1-f4) | 2898–2940 |
-| 2026-09-07 | [Unit D15 Mode A closed: work is a human-written request with a kind label, and the workflow engi](#2026-09-07-unit-d15-mode-a-closed-work-is-a-human-written-request-with-a-kind-label-and-the-workflow-engine-is-rejected-on-the-record) | 2733–2897 |
-| 2026-09-06 | [Unit D13 Mode A closed: the admission boundary reaches every gate, and an ingress produces rathe](#2026-09-06-unit-d13-mode-a-closed-the-admission-boundary-reaches-every-gate-and-an-ingress-produces-rather-than-consumes) | 2588–2732 |
-| 2026-09-06 | [Units D10/D11/D12 Mode A closed: the typed hand-off packet becomes ADRs 0099–0102 and specs `pha](#2026-09-06-units-d10d11d12-mode-a-closed-the-typed-hand-off-packet-becomes-adrs-0099-0102-and-specs-phase-d19-21) | 2471–2587 |
-| 2026-09-05 | [Unit D9 Mode A closed: the repo profile becomes ADRs 0096–0098 and spec `phase-d/18`](#2026-09-05-unit-d9-mode-a-closed-the-repo-profile-becomes-adrs-0096-0098-and-spec-phase-d18) | 2291–2470 |
-| 2026-09-05 | [Unit D8 Mode A closed: the product brain becomes ADRs 0092–0095 and spec `phase-d/17`](#2026-09-05-unit-d8-mode-a-closed-the-product-brain-becomes-adrs-0092-0095-and-spec-phase-d17) | 2132–2290 |
-| 2026-09-05 | [Repo-level documents: `AGENTS.md` is an execution contract, not a description — unsigned, checke](#2026-09-05-repo-level-documents-agentsmd-is-an-execution-contract-not-a-description-unsigned-checked-named-blocks-free) | 1619–2131 |
-| 2026-09-05 | [Brain structure: one signed grain (section), one addressed grain (block), rows hang off sections](#2026-09-05-brain-structure-one-signed-grain-section-one-addressed-grain-block-rows-hang-off-sections) | 1435–1618 |
-| 2026-09-05 | [The product brain gets its own vision file; it is a queried layer](#2026-09-05-the-product-brain-gets-its-own-vision-file-it-is-a-queried-layer) | 1390–1434 |
-| 2026-09-05 | [Keep product folders separate; the brain is the join](#2026-09-05-keep-product-folders-separate-the-brain-is-the-join) | 1376–1389 |
-| 2026-09-05 | [Multi-repo: the product folder is not the join](#2026-09-05-multi-repo-the-product-folder-is-not-the-join) | 1356–1375 |
-| 2026-09-05 | [Docs review: two `product` folders, and heading draft for the onboarding template](#2026-09-05-docs-review-two-product-folders-and-heading-draft-for-the-onboarding-template) | 1333–1355 |
-| 2026-09-05 | [Product-map diagrams (Mermaid) parked in future activities](#2026-09-05-product-map-diagrams-mermaid-parked-in-future-activities) | 1321–1332 |
-| 2026-09-04 | [Onboarding template: what connecting a repo should leave behind](#2026-09-04-onboarding-template-what-connecting-a-repo-should-leave-behind) | 1306–1320 |
-| 2026-09-04 | [Product brain storage: signed pages + thin links; WikiSkill is the constitution](#2026-09-04-product-brain-storage-signed-pages-thin-links-wikiskill-is-the-constitution) | 1289–1305 |
-| 2026-09-04 | [Product constitution is a shared file set; repo constitution is this tree only](#2026-09-04-product-constitution-is-a-shared-file-set-repo-constitution-is-this-tree-only) | 1273–1288 |
-| 2026-09-02 | [Docs lane: unit-catalog.md reconciled — A6 and D6 are complete](#2026-09-02-docs-lane-unit-catalogmd-reconciled-a6-and-d6-are-complete) | 1249–1272 |
-| 2026-09-01 | [Unit D4 decisions closed: the §07/§11 release sign-off reuses D1/D3 wholesale](#2026-09-01-unit-d4-decisions-closed-the-0711-release-sign-off-reuses-d1d3-wholesale) | 1177–1248 |
-| 2026-09-01 | [Docs lane, stream `agent-context`: per-agent LLM routing decided by workload class (ADR 0069)](#2026-09-01-docs-lane-stream-agent-context-per-agent-llm-routing-decided-by-workload-class-adr-0069) | 1097–1176 |
-| 2026-08-31 | [Docs lane, stream `agent-context`: the observability connector family (unit A6, ADR 0068), the f](#2026-08-31-docs-lane-stream-agent-context-the-observability-connector-family-unit-a6-adr-0068-the-flat-org-model-adr-0067-and-four-lifecycle-gaps-recorded) | 955–1096 |
-| 2026-08-31 | [Spec-status rollup: test baseline read from the implementation logs](#2026-08-31-spec-status-rollup-test-baseline-read-from-the-implementation-logs) | 917–954 |
-| 2026-08-31 | [Doc churn cut at the source: ADR 0066, the archive, and one routing table](#2026-08-31-doc-churn-cut-at-the-source-adr-0066-the-archive-and-one-routing-table) | 837–916 |
-| 2026-08-30 | [D3 (phase-d/12) built — staleness propagation; the document layer's headline capability is close](#2026-08-30-d3-phase-d12-built-staleness-propagation-the-document-layers-headline-capability-is-closed) | 814–836 |
-| 2026-08-30 | [D2 (phase-d/11) built — stored bidirectional section↔code correspondence edges](#2026-08-30-d2-phase-d11-built-stored-bidirectional-sectioncode-correspondence-edges) | 795–813 |
-| 2026-08-30 | [Units D2 + D3 Mode A: correspondence edges + staleness propagation specified](#2026-08-30-units-d2-d3-mode-a-correspondence-edges-staleness-propagation-specified) | 753–794 |
-| 2026-08-30 | [unit P5 (`phase-d/09`) complete: session context memory gets its trigger (Mode B, `tasks/03`)](#2026-08-30-unit-p5-phase-d09-complete-session-context-memory-gets-its-trigger-mode-b-tasks03) | 728–752 |
-| 2026-08-30 | [(second pass) — indexed every dated ledger; corrected an overstated claim](#2026-08-30-second-pass-indexed-every-dated-ledger-corrected-an-overstated-claim) | 692–727 |
-| 2026-08-30 | [documentation de-duplication: one source for build status, indexed ledgers](#2026-08-30-documentation-de-duplication-one-source-for-build-status-indexed-ledgers) | 638–691 |
-| 2026-08-29 | [phase-d/10 (unit D1) `tasks/02` — Mode B — **D1 COMPLETE**](#2026-08-29-phase-d10-unit-d1-tasks02-mode-b-d1-complete) | 629–637 |
-| 2026-08-29 | [Unit P5 (`phase-d/09`) Mode A: the session machinery gets its trigger (ADR 0049)](#2026-08-29-unit-p5-phase-d09-mode-a-the-session-machinery-gets-its-trigger-adr-0049decisions0049-session-context-memory-binds-to-the-feature-dossier-with-a-two-stage-digestmd) | 583–628 |
-| 2026-08-29 | [phase-d/10 (unit D1) `tasks/01` step 6a built (onboarding derives 01/03/12)](#2026-08-29-phase-d10-unit-d1-tasks01-step-6a-built-onboarding-derives-010312) | 563–582 |
-| 2026-08-29 | [Correction: phase-d/09 (unit P5) is built, not Mode A](#2026-08-29-correction-phase-d09-unit-p5-is-built-not-mode-a) | 551–562 |
-| 2026-08-29 | [unit D1 (`phase-d/10`) `tasks/03` built (Mode B) — the BaselineDeriver + input-gate](#2026-08-29-unit-d1-phase-d10-tasks03-built-mode-b-the-baselinederiver-input-gate) | 527–550 |
-| 2026-08-29 | [unit D1 (`phase-d/10`) step-6 decision closed (Mode A) — ADR 0048](#2026-08-29-unit-d1-phase-d10-step-6-decision-closed-mode-a-adr-0048decisions0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtimemd) | 501–526 |
-| 2026-08-29 | [phase-b/11 `tasks/03` built (unit P6, Mode B) — surfaces; **unit P6 complete**](#2026-08-29-phase-b11-tasks03-built-unit-p6-mode-b-surfaces-unit-p6-complete) | 477–500 |
-| 2026-08-29 | [phase-b/11 `tasks/02` built (unit P6, Mode B) — capture at the engines](#2026-08-29-phase-b11-tasks02-built-unit-p6-mode-b-capture-at-the-engines) | 444–476 |
-| 2026-08-29 | [phase-b/11 `tasks/01` built (unit P6, Mode B) — schema + record plumbing](#2026-08-29-phase-b11-tasks01-built-unit-p6-mode-b-schema-record-plumbing) | 416–443 |
-| 2026-08-29 | [phase-b/14 `tasks/01` built (unit S2, Mode B)](#2026-08-29-phase-b14-tasks01-built-unit-s2-mode-b) | 369–415 |
-| 2026-08-29 | [Unit S2 decisions closed — Mode A session](#2026-08-29-unit-s2-decisions-closed-mode-a-session) | 337–368 |
-| 2026-08-29 | [Unit D1 (phase-d/10) decisions closed — Mode A session](#2026-08-29-unit-d1-phase-d10-decisions-closed-mode-a-session) | 305–336 |
-| 2026-08-29 | [Unit P6 (phase-b/11) decisions closed — Mode A session](#2026-08-29-unit-p6-phase-b11-decisions-closed-mode-a-session) | 264–304 |
-| 2026-08-29 | [phase-b/13 task 03: native skills wired to report; spec built](#2026-08-29-phase-b13-task-03-native-skills-wired-to-report-spec-built) | 212–263 |
-| 2026-08-29 | [phase-b/13 task 02 (P2): `agent-cli report-run` + fail-open spool built (Mode B)](#2026-08-29-phase-b13-task-02-p2-agent-cli-report-run-fail-open-spool-built-mode-b) | 193–211 |
-| 2026-08-29 | [phase-b/13 task 01 (P2): `POST /api/runs` built (Mode B)](#2026-08-29-phase-b13-task-01-p2-post-apiruns-built-mode-b) | 181–192 |
-| 2026-08-29 | [Unit P2 (native skill runs reach run history): Mode A complete](#2026-08-29-unit-p2-native-skill-runs-reach-run-history-mode-a-complete) | 150–180 |
-| 2026-08-28 | [Phase re-cut for separability — the unit catalog ()](#phase-re-cut-for-separability-the-unit-catalog-2026-08-28) | 103–149 |
-| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 99–102 |
+| 2026-09-12 | [Context between agents: a truncated Change Impact returned nothing at all, and three audit premi](#context-between-agents-a-truncated-change-impact-returned-nothing-at-all-and-three-audit-premises-were-wrong-2026-09-12) | 4376–4543 |
+| 2026-09-12 | [The Change Impact payload cut 78%, and three paths where the class table was never in force ()](#the-change-impact-payload-cut-78-and-three-paths-where-the-class-table-was-never-in-force-2026-09-12) | 4229–4375 |
+| 2026-09-12 | [Class D reverted to GLM 5.3 Flash; the cacheable prefix measured and the shared-block idea close](#class-d-reverted-to-glm-53-flash-the-cacheable-prefix-measured-and-the-shared-block-idea-closed-2026-09-12) | 4109–4228 |
+| 2026-09-12 | [Class D moved to Nemotron Lightning; the briefed slug did not exist ()](#class-d-moved-to-nemotron-lightning-the-briefed-slug-did-not-exist-2026-09-12) | 4031–4108 |
+| 2026-09-12 | [Model routing repinned onto live slugs; prompt caching made to fire at all ()](#model-routing-repinned-onto-live-slugs-prompt-caching-made-to-fire-at-all-2026-09-12) | 3923–4030 |
+| 2026-09-12 | [`docs/help/roles-and-reviews.md` — the per-role customer guide ()](#docshelproles-and-reviewsmd-the-per-role-customer-guide-2026-09-12) | 3882–3922 |
+| 2026-09-12 | [`docs/help/` consolidated: one short customer guide for repo + all three clouds ()](#docshelp-consolidated-one-short-customer-guide-for-repo-all-three-clouds-2026-09-12) | 3819–3881 |
+| 2026-09-12 | [Prior two entries re-verified; customer-facing FAQ written (`docs/help/faq-web-app.md`) ()](#prior-two-entries-re-verified-customer-facing-faq-written-docshelpfaq-web-appmd-2026-09-12) | 3763–3818 |
+| 2026-09-12 | [AGENT_PLATFORM_API_URL defaults to the hosted app; new `local-onboard` plugin skill ()](#agentplatformapiurl-defaults-to-the-hosted-app-new-local-onboard-plugin-skill-2026-09-12) | 3720–3762 |
+| 2026-09-12 | [docs/help/onboarding.md streamlined; local-install automation direction noted ()](#docshelponboardingmd-streamlined-local-install-automation-direction-noted-2026-09-12) | 3697–3719 |
+| 2026-09-12 | [tech-change: resolve_db_path mirror gap closed, ADR 0115 ()](#tech-change-resolvedbpath-mirror-gap-closed-adr-0115-2026-09-12) | 3671–3696 |
+| 2026-09-12 | [Maintenance: code-docs-align, findings applied ()](#maintenance-code-docs-align-findings-applied-2026-09-12) | 3644–3670 |
+| 2026-09-12 | [Maintenance: docs-truth-check ()](#maintenance-docs-truth-check-2026-09-12) | 3611–3643 |
+| 2026-09-11 | [Maintenance skills: five loop skills for docs upkeep and simplification ()](#maintenance-skills-five-loop-skills-for-docs-upkeep-and-simplification-2026-09-11) | 3596–3610 |
+| 2026-09-10 | [D18 Mode A: the WikiSkill learning loop is scheduled; ADR 0112, spec phase-d/27](#2026-09-10-d18-mode-a-the-wikiskill-learning-loop-is-scheduled-adr-0112-spec-phase-d27) | 3492–3595 |
+| 2026-09-10 | [ADR 0111 implemented: onboarding indexes into the ambient cbm store, per-job `HOME` isolation re](#2026-09-10-adr-0111-implemented-onboarding-indexes-into-the-ambient-cbm-store-per-job-home-isolation-removed) | 3472–3491 |
+| 2026-09-10 | [Mode A closed: ADR 0111 retires onboarding's per-job cache isolation for the cbm 0.10.x daemon m](#2026-09-10-mode-a-closed-adr-0111-retires-onboardings-per-job-cache-isolation-for-the-cbm-010x-daemon-model) | 3454–3471 |
+| 2026-09-10 | [codebase-memory-mcp 0.10.8 upgrade: stale references refreshed, two onboarding regressions diagn](#2026-09-10-codebase-memory-mcp-0108-upgrade-stale-references-refreshed-two-onboarding-regressions-diagnosed-one-patched-one-needs-a-decision) | 3432–3453 |
+| 2026-09-08 | [Docs-simplification sweep + the from-the-beginning ADR supersession review; 24 ADRs annotated, 1](#2026-09-08-docs-simplification-sweep-the-from-the-beginning-adr-supersession-review-24-adrs-annotated-1-open-conflict) | 3412–3431 |
+| 2026-09-07 | [Review follow-through executed (docs only): phase-b/19 Review Notes corrected, vision reconciled](#2026-09-07-review-follow-through-executed-docs-only-phase-b19-review-notes-corrected-vision-reconciled-phase-303-tasks-stamped-rollup-views-repaired) | 3396–3411 |
+| 2026-09-07 | [Unit D14 Mode A closed: both execution models stay, the rules are authored once and rendered, an](#2026-09-07-unit-d14-mode-a-closed-both-execution-models-stay-the-rules-are-authored-once-and-rendered-and-a-native-run-carries-its-provenance-adrs-0106decisions0106-agent-behavioural-rules-are-authored-once-and-rendered-into-every-execution-pathmd-0107decisions0107-a-native-run-carries-the-admission-provenance-that-joins-it-to-its-work-requestmd) | 3252–3395 |
+| 2026-09-07 | [Docs & specs review (read-only): ~12.4k recoverable lines, spec corpus healthy, vision status-na](#2026-09-07-docs-specs-review-read-only-124k-recoverable-lines-spec-corpus-healthy-vision-status-narrative-stale) | 3238–3251 |
+| 2026-09-07 | [Mode A: no Refactor Cleaner and no Doc Updater agent (ADR 0105)](#2026-09-07-mode-a-no-refactor-cleaner-and-no-doc-updater-agent-adr-0105decisions0105-no-refactor-cleaner-and-no-doc-updater-agent-the-functions-are-already-placedmd) | 3198–3237 |
+| 2026-09-07 | [Code Correction gets the repo profile: `_generate_patch` now sends Product Understanding context](#2026-09-07-code-correction-gets-the-repo-profile-generatepatch-now-sends-product-understanding-context-productrules) | 3141–3197 |
+| 2026-09-07 | [Agent system prompts revised against the product as it is now: the .NET-era `change_impact` prom](#2026-09-07-agent-system-prompts-revised-against-the-product-as-it-is-now-the-net-era-changeimpact-prompt-file-deleted-repo-profile-stack-agnostic-rules-added-to-the-four-loop-prompts) | 3020–3140 |
+| 2026-09-07 | [Code-simplification sweep applied: dead code removed, three helper dups folded (`.audit/-code-si](#2026-09-07-code-simplification-sweep-applied-dead-code-removed-three-helper-dups-folded-audit2026-09-07-code-simplificationmd) | 2946–3019 |
+| 2026-09-07 | [Docs-code alignment reconcile: map/05 surface-catalog gaps + approval-model as-built lag (F1–F4)](#2026-09-07-docs-code-alignment-reconcile-map05-surface-catalog-gaps-approval-model-as-built-lag-f1-f4) | 2903–2945 |
+| 2026-09-07 | [Unit D15 Mode A closed: work is a human-written request with a kind label, and the workflow engi](#2026-09-07-unit-d15-mode-a-closed-work-is-a-human-written-request-with-a-kind-label-and-the-workflow-engine-is-rejected-on-the-record) | 2738–2902 |
+| 2026-09-06 | [Unit D13 Mode A closed: the admission boundary reaches every gate, and an ingress produces rathe](#2026-09-06-unit-d13-mode-a-closed-the-admission-boundary-reaches-every-gate-and-an-ingress-produces-rather-than-consumes) | 2593–2737 |
+| 2026-09-06 | [Units D10/D11/D12 Mode A closed: the typed hand-off packet becomes ADRs 0099–0102 and specs `pha](#2026-09-06-units-d10d11d12-mode-a-closed-the-typed-hand-off-packet-becomes-adrs-0099-0102-and-specs-phase-d19-21) | 2476–2592 |
+| 2026-09-05 | [Unit D9 Mode A closed: the repo profile becomes ADRs 0096–0098 and spec `phase-d/18`](#2026-09-05-unit-d9-mode-a-closed-the-repo-profile-becomes-adrs-0096-0098-and-spec-phase-d18) | 2296–2475 |
+| 2026-09-05 | [Unit D8 Mode A closed: the product brain becomes ADRs 0092–0095 and spec `phase-d/17`](#2026-09-05-unit-d8-mode-a-closed-the-product-brain-becomes-adrs-0092-0095-and-spec-phase-d17) | 2137–2295 |
+| 2026-09-05 | [Repo-level documents: `AGENTS.md` is an execution contract, not a description — unsigned, checke](#2026-09-05-repo-level-documents-agentsmd-is-an-execution-contract-not-a-description-unsigned-checked-named-blocks-free) | 1624–2136 |
+| 2026-09-05 | [Brain structure: one signed grain (section), one addressed grain (block), rows hang off sections](#2026-09-05-brain-structure-one-signed-grain-section-one-addressed-grain-block-rows-hang-off-sections) | 1440–1623 |
+| 2026-09-05 | [The product brain gets its own vision file; it is a queried layer](#2026-09-05-the-product-brain-gets-its-own-vision-file-it-is-a-queried-layer) | 1395–1439 |
+| 2026-09-05 | [Keep product folders separate; the brain is the join](#2026-09-05-keep-product-folders-separate-the-brain-is-the-join) | 1381–1394 |
+| 2026-09-05 | [Multi-repo: the product folder is not the join](#2026-09-05-multi-repo-the-product-folder-is-not-the-join) | 1361–1380 |
+| 2026-09-05 | [Docs review: two `product` folders, and heading draft for the onboarding template](#2026-09-05-docs-review-two-product-folders-and-heading-draft-for-the-onboarding-template) | 1338–1360 |
+| 2026-09-05 | [Product-map diagrams (Mermaid) parked in future activities](#2026-09-05-product-map-diagrams-mermaid-parked-in-future-activities) | 1326–1337 |
+| 2026-09-04 | [Onboarding template: what connecting a repo should leave behind](#2026-09-04-onboarding-template-what-connecting-a-repo-should-leave-behind) | 1311–1325 |
+| 2026-09-04 | [Product brain storage: signed pages + thin links; WikiSkill is the constitution](#2026-09-04-product-brain-storage-signed-pages-thin-links-wikiskill-is-the-constitution) | 1294–1310 |
+| 2026-09-04 | [Product constitution is a shared file set; repo constitution is this tree only](#2026-09-04-product-constitution-is-a-shared-file-set-repo-constitution-is-this-tree-only) | 1278–1293 |
+| 2026-09-02 | [Docs lane: unit-catalog.md reconciled — A6 and D6 are complete](#2026-09-02-docs-lane-unit-catalogmd-reconciled-a6-and-d6-are-complete) | 1254–1277 |
+| 2026-09-01 | [Unit D4 decisions closed: the §07/§11 release sign-off reuses D1/D3 wholesale](#2026-09-01-unit-d4-decisions-closed-the-0711-release-sign-off-reuses-d1d3-wholesale) | 1182–1253 |
+| 2026-09-01 | [Docs lane, stream `agent-context`: per-agent LLM routing decided by workload class (ADR 0069)](#2026-09-01-docs-lane-stream-agent-context-per-agent-llm-routing-decided-by-workload-class-adr-0069) | 1102–1181 |
+| 2026-08-31 | [Docs lane, stream `agent-context`: the observability connector family (unit A6, ADR 0068), the f](#2026-08-31-docs-lane-stream-agent-context-the-observability-connector-family-unit-a6-adr-0068-the-flat-org-model-adr-0067-and-four-lifecycle-gaps-recorded) | 960–1101 |
+| 2026-08-31 | [Spec-status rollup: test baseline read from the implementation logs](#2026-08-31-spec-status-rollup-test-baseline-read-from-the-implementation-logs) | 922–959 |
+| 2026-08-31 | [Doc churn cut at the source: ADR 0066, the archive, and one routing table](#2026-08-31-doc-churn-cut-at-the-source-adr-0066-the-archive-and-one-routing-table) | 842–921 |
+| 2026-08-30 | [D3 (phase-d/12) built — staleness propagation; the document layer's headline capability is close](#2026-08-30-d3-phase-d12-built-staleness-propagation-the-document-layers-headline-capability-is-closed) | 819–841 |
+| 2026-08-30 | [D2 (phase-d/11) built — stored bidirectional section↔code correspondence edges](#2026-08-30-d2-phase-d11-built-stored-bidirectional-sectioncode-correspondence-edges) | 800–818 |
+| 2026-08-30 | [Units D2 + D3 Mode A: correspondence edges + staleness propagation specified](#2026-08-30-units-d2-d3-mode-a-correspondence-edges-staleness-propagation-specified) | 758–799 |
+| 2026-08-30 | [unit P5 (`phase-d/09`) complete: session context memory gets its trigger (Mode B, `tasks/03`)](#2026-08-30-unit-p5-phase-d09-complete-session-context-memory-gets-its-trigger-mode-b-tasks03) | 733–757 |
+| 2026-08-30 | [(second pass) — indexed every dated ledger; corrected an overstated claim](#2026-08-30-second-pass-indexed-every-dated-ledger-corrected-an-overstated-claim) | 697–732 |
+| 2026-08-30 | [documentation de-duplication: one source for build status, indexed ledgers](#2026-08-30-documentation-de-duplication-one-source-for-build-status-indexed-ledgers) | 643–696 |
+| 2026-08-29 | [phase-d/10 (unit D1) `tasks/02` — Mode B — **D1 COMPLETE**](#2026-08-29-phase-d10-unit-d1-tasks02-mode-b-d1-complete) | 634–642 |
+| 2026-08-29 | [Unit P5 (`phase-d/09`) Mode A: the session machinery gets its trigger (ADR 0049)](#2026-08-29-unit-p5-phase-d09-mode-a-the-session-machinery-gets-its-trigger-adr-0049decisions0049-session-context-memory-binds-to-the-feature-dossier-with-a-two-stage-digestmd) | 588–633 |
+| 2026-08-29 | [phase-d/10 (unit D1) `tasks/01` step 6a built (onboarding derives 01/03/12)](#2026-08-29-phase-d10-unit-d1-tasks01-step-6a-built-onboarding-derives-010312) | 568–587 |
+| 2026-08-29 | [Correction: phase-d/09 (unit P5) is built, not Mode A](#2026-08-29-correction-phase-d09-unit-p5-is-built-not-mode-a) | 556–567 |
+| 2026-08-29 | [unit D1 (`phase-d/10`) `tasks/03` built (Mode B) — the BaselineDeriver + input-gate](#2026-08-29-unit-d1-phase-d10-tasks03-built-mode-b-the-baselinederiver-input-gate) | 532–555 |
+| 2026-08-29 | [unit D1 (`phase-d/10`) step-6 decision closed (Mode A) — ADR 0048](#2026-08-29-unit-d1-phase-d10-step-6-decision-closed-mode-a-adr-0048decisions0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtimemd) | 506–531 |
+| 2026-08-29 | [phase-b/11 `tasks/03` built (unit P6, Mode B) — surfaces; **unit P6 complete**](#2026-08-29-phase-b11-tasks03-built-unit-p6-mode-b-surfaces-unit-p6-complete) | 482–505 |
+| 2026-08-29 | [phase-b/11 `tasks/02` built (unit P6, Mode B) — capture at the engines](#2026-08-29-phase-b11-tasks02-built-unit-p6-mode-b-capture-at-the-engines) | 449–481 |
+| 2026-08-29 | [phase-b/11 `tasks/01` built (unit P6, Mode B) — schema + record plumbing](#2026-08-29-phase-b11-tasks01-built-unit-p6-mode-b-schema-record-plumbing) | 421–448 |
+| 2026-08-29 | [phase-b/14 `tasks/01` built (unit S2, Mode B)](#2026-08-29-phase-b14-tasks01-built-unit-s2-mode-b) | 374–420 |
+| 2026-08-29 | [Unit S2 decisions closed — Mode A session](#2026-08-29-unit-s2-decisions-closed-mode-a-session) | 342–373 |
+| 2026-08-29 | [Unit D1 (phase-d/10) decisions closed — Mode A session](#2026-08-29-unit-d1-phase-d10-decisions-closed-mode-a-session) | 310–341 |
+| 2026-08-29 | [Unit P6 (phase-b/11) decisions closed — Mode A session](#2026-08-29-unit-p6-phase-b11-decisions-closed-mode-a-session) | 269–309 |
+| 2026-08-29 | [phase-b/13 task 03: native skills wired to report; spec built](#2026-08-29-phase-b13-task-03-native-skills-wired-to-report-spec-built) | 217–268 |
+| 2026-08-29 | [phase-b/13 task 02 (P2): `agent-cli report-run` + fail-open spool built (Mode B)](#2026-08-29-phase-b13-task-02-p2-agent-cli-report-run-fail-open-spool-built-mode-b) | 198–216 |
+| 2026-08-29 | [phase-b/13 task 01 (P2): `POST /api/runs` built (Mode B)](#2026-08-29-phase-b13-task-01-p2-post-apiruns-built-mode-b) | 186–197 |
+| 2026-08-29 | [Unit P2 (native skill runs reach run history): Mode A complete](#2026-08-29-unit-p2-native-skill-runs-reach-run-history-mode-a-complete) | 155–185 |
+| 2026-08-28 | [Phase re-cut for separability — the unit catalog ()](#phase-re-cut-for-separability-the-unit-catalog-2026-08-28) | 108–154 |
+| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 104–107 |
 
 <!-- END GENERATED: log-index -->
 
@@ -3912,3 +3917,627 @@ against exactly that list plus repo paths — all clean.
   session's earlier correction; say the word and I'll add the inbound links.
 - Docs only — nothing to verify by test. Nothing generated was edited; nothing was published or wired
   into the web app.
+
+---
+
+## Model routing repinned onto live slugs; prompt caching made to fire at all (2026-09-12)
+
+**Stream:** agent-context. Lane: `/tech-change` (code). ADRs [0116](../decisions/0116-the-workload-class-table-is-repinned-onto-live-fireworks-slugs-qwen3p7-plus-does-not-exist.md)
+(supersedes [0069](../decisions/0069-agent-llm-routing-is-per-workload-class-fireworks-serves-everything-but-code-generation.md))
+and [0117](../decisions/0117-prompt-prefixes-are-ordered-static-first-and-fireworks-requests-carry-a-session-affinity-key.md).
+Tests **653 passed, 12 skipped** before and after — the baseline held across all three runs.
+Nothing committed (K8).
+
+### The finding that started it
+
+ADR 0069's class table had been decided a year of sessions ago and **never once been in force**.
+`accounts/fireworks/models/qwen3p7-plus` — the one slug ADR 0069 said was "confirmed in use" — returns
+**HTTP 404 `Model not found, inaccessible, and/or not deployed`** against the live API with the
+configured key. It was the process-wide default, the `cli_config` fallback, the `LLMConfig` Pydantic
+default, `providers.get_fireworks_default_config`, both pinned class-C constants, the GitHub Action
+default and what `bootstrap_repo.py` writes into a fresh config. And classes A and B were unreachable
+regardless, because **`config/local.json` has never had an `llm.agents` block** — every agent inherited
+the one broken default. The four replacement slugs were each probed live: all four return 200.
+
+### What changed (part 1 — routing)
+
+- **`config/local.json` and `config/config.example.json`** gained the `llm.agents` block for the first
+  time — all sixteen classified keys, grouped by class with the class markers inline, and the
+  top-level `llm.model` moved to `glm-5p3-flash` so an unlisted agent lands in class D rather than on
+  a 404.
+- **`glm-5p3-flash` replaces `qwen3p7-plus` in nine files**: `cli_config.py`, `models/client.py`,
+  `models/providers.py`, `packet_shape_review.py`, `skill_compiler.py`, `scripts/bootstrap_repo.py`,
+  `github_action/action.yml`, `github_action/docker/action.yml`, `github_action/docker/entrypoint.sh`.
+- **A class-E bug the repin exposed and this session fixed at the root.** `load_config`'s Agent-SDK
+  branch fell back to the process-wide `llm.model` — which is now a Fireworks slug — and would have
+  handed it to the `claude` CLI. It now falls through to the CLI's own default when the process-wide
+  provider is a legacy HTTP provider. Verified: `feature_build`/`code_correction` resolve to
+  `claude-agent-sdk` with `model=None`.
+- **The two pinned class-C constants stay hardcoded, now on the record as deliberate.** Both
+  `packet_shape_review._resolve_client` and `cli/skills.py::_resolve_skill_compile_client` `setattr`
+  the model *after* `load_config`, so a per-agent config entry cannot steer them. ADR 0116
+  §Consequences records this as a narrow knowing exception to ADR 0005's config-only rule rather than
+  quietly "fixing" a shape ADRs 0099/0112 chose.
+- `tests/agent_core/test_packet_shape_review.py` asserted the dead slug; updated, not added to (K7).
+
+**Verified by resolving all twenty keys through `load_config` and printing the result** — every one
+matches ADR 0116's table — plus one live class-A call that returned content and real token counts.
+
+### What changed (part 2 — prompt ordering)
+
+Audited all 21 `LLMClient.call(...)` sites and all twelve file-based templates. **Most of the repo was
+already right**, and the brief's premise was not: the system/user split already puts the static part
+first everywhere, and there is far less reused static content than assumed. A real Change Impact
+prompt was measured at **545,386 chars, 0.33% static** — the codebase map is never sent whole, only a
+diff-scoped projection of it (`edges` alone 321,519 chars) that changes with every diff.
+
+Reordered exactly **three** sites, each with a reason the others lack, and left the rest alone:
+
+| Site | Why it moved |
+|---|---|
+| `skill_compiler.compile_agent_skill` | called once per agent in a loop with an identical wiki — wiki-first makes that one cached prefix for the whole run |
+| `product_understanding._REQUIRED_PERSONAS_USER_TEMPLATE` | three org/repo documents that are byte-identical for every feature in an org |
+| `feature_planning.DEFAULT_USER_TEMPLATE` | 2–3 clarifying rounds where only the answers grow; answers last means each round reuses the last one's prefix |
+
+`SKILL_COMPILE_PROMPT_VERSION` bumped `1`→`2` so the digest no-op gate forces one recompile rather
+than serving bodies built from the old prompt. `change_impact` was deliberately **not** reordered.
+
+### What changed (part 3 — the cache seam, K1)
+
+**The measurement that governs everything above:** three consecutive calls with a byte-identical
+2,821-token prefix each returned `cached_tokens: 0`. Serverless spreads requests across replicas.
+Adding `x-session-affinity` — nothing else — made the repeat return `cached_tokens: 2048`.
+**Every reorder above would have been worth zero without it.**
+
+Raised as a decision rather than implemented silently; the user chose to carry it on the config object.
+`LLMConfig.session_affinity_key` is set by `load_config` to `"repo-" + sha256(resolved repo_root)[:16]`
+and sent by `_call_fireworks`. **`LLMClient.call()`'s signature is unchanged** — ADR 0005's protocol is
+untouched and no call site moved. `x-prompt-cache-isolation-key` deliberately **not** sent (Fireworks
+already isolates caches per account; it would only lower our own hit rate). `LLMUsage` gained
+`cached_input_tokens`.
+
+**End-to-end verification through the real client**, repeated `product_understanding` prefix:
+call 1 `cached=0`, calls 2 and 3 `cached=3514` of `3651` input tokens — **96%**, from 0.
+
+### Decisions the user made this session
+
+1. **Class A splits.** `change_impact` → `glm-5p3-flash`; the other three stay `deepseek-v4p1-flash`.
+   DeepSeek's cheaper cached-input price only pays above a ~79% hit rate, and at 0.33% static
+   `change_impact` cannot get there. Recorded in ADR 0116 as row A′, with the measurement and its own
+   expiry condition.
+2. **The cache key rides on `LLMConfig`**, not a widened `call()`. ADR 0117 §1.
+3. **No isolation key.** ADR 0117 §2.
+
+### Not verified, and not done
+
+- **No test catches slug rot.** A retired slug fails as a runtime 404 on a path that may run rarely
+  (`skill_compile` runs at a dossier close). Nothing in the suite makes a live call; the probe above
+  is manual and stays manual.
+- **`cached_input_tokens` is not persisted.** It is readable on `client.last_usage` only —
+  `accumulate_llm_usage` still carries three fields, and a fourth means a `runs` column and a
+  migration across both backends for a number nothing yet reads.
+- **Per-agent spend is still unobservable** (`cost_usd` stays `None`, ADR 0046 §1), so every cost
+  figure in ADR 0116 is arithmetic on published prices, not measured spend.
+- **Class C's grammar mode remains unimplemented**, unchanged from ADR 0069 — both sites still parse
+  free text.
+- **`onboarding_interview`, `repo_profile_deriver` and `connector_remediation` are still unclassified**
+  and inherit the default. Classifying them is its own decision with its own evidence.
+- **The real cost lever at Change Impact is not the model.** Its 493k-char PU block — three quarters
+  of it `edges` — dwarfs any routing choice. Capping or summarising it is unspecified anywhere and is
+  the obvious next unit.
+
+---
+
+## Class D moved to Nemotron Lightning; the briefed slug did not exist (2026-09-12)
+
+**Stream:** agent-context. Lane: `/tech-change` (config only — no code changed).
+[ADR 0118](../decisions/0118-class-d-drafts-on-nemotron-lightning-a-weaker-model-is-acceptable-where-a-human-ratifies.md),
+amending [ADR 0116](../decisions/0116-the-workload-class-table-is-repinned-onto-live-fireworks-slugs-qwen3p7-plus-does-not-exist.md)'s
+class-D row only. Tests **653 passed, 12 skipped** — unchanged from the entry above. Nothing committed (K8).
+
+Follow-up to the routing session immediately preceding this one. Scope was one class:
+`baseline_deriver` and `session_digest`. **Classes A, A′, B, C and E were verified unchanged** by
+resolving all twelve of their keys through `load_config` after the edit.
+
+### The slug in the brief does not exist
+
+`nemotron-3p5-lightning-30b-a3b` returns HTTP 404, as do two other plausible spellings. The real one,
+from `GET /v1/models` (26 serverless models listed), is
+**`accounts/fireworks/models/nemotron-lightning-3p5-30b-a3b`** — `lightning` *before* the version.
+Confirmed with a live call. This is the second briefed slug in two sessions to be wrong; the registry
+endpoint is a better instrument than probing spellings and is now named as such in ADR 0118.
+
+Pricing re-verified and the briefed ratios hold exactly: **$0.05 / $0.01 / $0.20** against GLM 5.3
+Flash's $0.15 / $0.03 / $0.50 — 3.0× input, 3.0× cached, 2.5× output.
+
+### Routing check (step 3)
+
+Both class-D keys route **purely** through `cli_config.load_config`'s per-agent override — checked
+across `cli/onboard.py`, `cli/dossier.py`, `agents/product_import.py` and `cli/docs_ops.py`. Neither
+has a hardcoded constant, and neither path `setattr`s the model afterwards. The two constants that do
+exist (`packet_shape_review.SHAPE_REVIEW_MODEL`, `skill_compiler.SKILL_COMPILE_MODEL`) are class **C**
+and were left alone. So this was config-only, as hoped.
+
+### What the change surfaced — a 1-in-5 silent corruption, fixed
+
+Nemotron is ~2× as verbose as GLM 5.3 Flash. On the real `baseline/01` prompt at the inherited
+`max_tokens` of 4000, five samples each:
+
+| Model | Parsed the contract JSON | Silent fallback | Output tokens |
+|---|---|---|---|
+| nemotron-lightning-3p5-30b-a3b | 4/5 | **1/5** | 2291, 2117, **4000**, 2233, 2089 |
+| glm-5p3-flash | 5/5 | 0/5 | 1226, 1151, 1235, 1020, 1644 |
+
+The failure hit `output_tokens == 4000` exactly — **truncation**, not bad output. It matters because
+`baseline_deriver._parse_derived` runs `json.loads` on the whole reply and on failure uses the raw
+response as the section prose with `realized_by=[]`: no exception, no non-zero exit, just a baseline
+section with its realization edges gone and a truncated JSON fragment as its text, queued for a human
+to ratify. **`max_tokens` 8000 for the two class-D entries cleared it 6/6**, max observed 3,665.
+That cap is part of ADR 0118's decision, not a tuning detail — without it the requested change would
+have shipped a ~20% corruption rate on the one artefact class D exists to produce.
+
+An earlier probe of mine at `max_tokens` 1500 showed *both* models falling back; that was my cap
+truncating both, not a model difference. Re-run at the configured budget before the table above was
+recorded.
+
+### One thing I decided, because the brief's scope forced it
+
+**The process-wide default stays `glm-5p3-flash` and is therefore no longer class D's model.**
+ADR 0116 had kept "an agent added without an entry lands in class D" true by making the default class
+D's model. Moving the default to Nemotron would have silently moved the three unclassified keys
+(`onboarding_interview`, `repo_profile_deriver`, `connector_remediation`) onto it — and
+`connector_remediation` is a fail-open, customer-facing pass with no ratification step, so the
+ratification argument that justifies Nemotron does not cover it. The default is now a deliberate
+middle; the inheritance rule is retired in ADR 0118 §3. **This is the one thing here that changes
+something ADR 0116 asserted, and it is flagged to the user rather than buried.**
+
+### Not done, and not verified
+
+- **Draft quality was not measured**, only parseability. Nothing compares Nemotron's prose to GLM's.
+  The bet is structural (a human ratifies), not evidential.
+- **The output-price saving does not net out at 2.5×** — at ~2× the tokens it is ~1.2× on the output
+  leg. The real saving is the input leg: ~$0.0015 vs ~$0.0036 per baseline section, about 2.4× overall.
+- **`_parse_derived`'s silent fallback is untouched.** It is still the one JSON parser here without
+  substring extraction, and ADR 0048 §1 chose that behaviour; the cap fixes this instance, not the
+  fragility.
+- **No `map/` row changed** and none was needed: no surface, contract, module edge, agent, skill,
+  adapter or env var moved — this was two config values and a token budget. No doc outside the ADRs
+  states class D's model.
+
+---
+
+## Class D reverted to GLM 5.3 Flash; the cacheable prefix measured and the shared-block idea closed (2026-09-12)
+
+**Stream:** agent-context. Lane: `/tech-change`. ADRs
+[0119](../decisions/0119-class-d-returns-to-glm-5p3-flash-the-8000-token-ceiling-stays.md)
+(supersedes [0118](../decisions/0118-class-d-drafts-on-nemotron-lightning-a-weaker-model-is-acceptable-where-a-human-ratifies.md))
+and [0120](../decisions/0120-the-cacheable-prefix-is-model-specific-and-no-shared-leading-block-is-added.md)
+(extends [0117](../decisions/0117-prompt-prefixes-are-ordered-static-first-and-fireworks-requests-carry-a-session-affinity-key.md)).
+Tests **653 passed, 12 skipped** before and after — baseline held. Nothing committed (K8).
+Third session in the LLM-routing sequence that began with ADR 0116.
+
+### Objective 1 — class D back on `glm-5p3-flash`
+
+`baseline_deriver` and `session_digest` reverted from `nemotron-lightning-3p5-30b-a3b`, in both
+`config/local.json` and `config/config.example.json`. Nemotron's ~2× verbosity left the whole ~2.4×
+saving on the input leg (output nets to ~1.2×) in exchange for a drafter scoring ~24 against GLM's
+~57 — a trade ADR 0118 itself flagged as structural rather than evidential. **Verified by resolving
+all twenty live agent keys through `load_config` and printing the result**: classes A, A′, B, C and E
+are byte-identical to ADR 0116's table; only the two class-D rows moved.
+
+Both decisions the revert forced were raised, not taken silently, and the user confirmed both:
+
+1. **`max_tokens: 8000` stays.** It is a ceiling, not spend — GLM measured 1,020–1,644 output tokens
+   and never truncated at 4,000 — and it guards `baseline_deriver._parse_derived`'s silent fallback
+   (truncated reply → raw text as section prose with `realized_by=[]`, no exception, queued for a
+   human to ratify). ADR 0119 §2. It is now carried for a different reason than it was introduced.
+2. **ADR 0118 §3 is upheld, not reverted.** The default and class D coincide on `glm-5p3-flash` again,
+   but the inheritance rule stays retired: 0118 §3's reasoning was that unclassified keys
+   (`onboarding_interview`, `repo_profile_deriver`, `connector_remediation` — the last fail-open and
+   customer-facing) must not auto-follow a class chosen for its ratification safety-net, which is
+   independent of class D's model. The slug coincidence is a coincidence. ADR 0119 §3.
+
+### Objective 2 — the measurement, and why it closed the idea rather than opening it
+
+ADR 0117 had recorded two cache observations it could not reconcile (`2048 of 2821`, `3514 of 3651`).
+A staircase experiment — step-unique nonces at the very front so no two steps share a prefix, three
+calls per step under one affinity key — **resolved them: they were two different models.**
+
+| | `glm-5p3-flash` | `deepseek-v4p1-flash` |
+|---|---|---|
+| Granularity | **2,048-token blocks**, exactly | 1 token |
+| Cached at prompt length *P* | `floor(P/2048) × 2048` | `P − 130` (fixed tail) |
+| **Minimum cacheable prefix** | **2,048 tokens** | **~200 tokens** |
+
+Then every static system prompt was measured against the live tokenizer rather than estimated. **All
+twelve glm-served prefixes are 110–341 tokens; glm's floor is 2,048, so not one of them caches a
+single token.** The two that do cache are the DeepSeek ones — `feature_planning` (730) and
+`product_understanding` (544) — which is why ADR 0117's 96% was real: it was taken on a class-A
+DeepSeek agent. The brief's worry was half right and half wrong, and which half depends on the model.
+
+**The shared leading block is closed, with arithmetic rather than taste.** Padding a prefix of *P*
+tokens to a block of *B* pays only if `P > B · (c_cached/c_cold)` = `2048 × 0.03/0.15` = **410 tokens**
+for glm. Every glm prefix is below it; the largest (341) would cost $0.0000614/call padded against
+$0.0000512/call today — a **loss**. Reordering existing repeated content pays; manufacturing content
+to reach a block boundary never does. **No prompt was touched**, so no `effective_prompt_hash` moved
+and `SKILL_COMPILE_PROMPT_VERSION` stays at `"2"`.
+
+The brief's instruction-following constraint turned out to cost nothing: DeepSeek's ~130-token
+uncached tail is **fixed at the end of the prompt regardless of what sits there** (tail 130 with an
+~8-token trailing message, 129 with a ~110-token one), so short trailing instructions are free.
+
+### Things this measurement says about work already shipped
+
+- **`skill_compiler.compile_agent_skill`'s ADR 0117 reorder caches nothing today.** It is class C on
+  glm; its leading wiki block is the five authored seeds — 2,520 chars, ≈600 tokens — with no learned
+  pages compiled yet (that is phase-d/27 session C), far below the 2,048 floor. Right shape, zero
+  current value; it starts paying if the wiki passes 2,048 tokens. Keep it.
+- **`change_impact`'s exclusion is now doubly grounded**: 0.33% static *and* a 313-token static prefix
+  against a 2,048-token floor.
+- **ADR 0116's class-A pick re-confirmed on measurement.** DeepSeek only pays above a ~79% hit rate;
+  sustained twelve-call runs measured **11/11 repeats hitting at 95.6–96.7%** in three runs of four.
+  **The fourth run hit 4/11 at 34%** — recorded because it happened and not explained. It nearly led
+  me to propose flipping class A to glm off a single run; it did not reproduce in three re-runs, and
+  serverless replica placement is not ours to control.
+
+### Prefix-breaker sweep — clean, nothing to fix
+
+All 21 `LLMClient.call(...)` sites checked for the named hazards in their *static* portions:
+`skill_compiler` sorts both page maps and passes `sort_keys=True`; `session_digest._collect_files`
+returns `sorted`; `onboarding_interview` sorts its remaining-field list; `CodebaseMap`'s
+`get_relevant_endpoints/entities/edges` use their set argument for membership tests only and preserve
+list order; `extract_rules_for_files` ignores its `files` argument entirely (ADR 0097 §3), so
+`feature_planning`'s leading product-rules block — the one ADR 0117 moved to the front — is
+deterministic. The `time.time()` interpolations in `code_correction` are branch and patch filenames,
+not prompt text. **No fix was needed.**
+
+### Pre-existing bug fixed
+
+`config/config.example.json`'s placeholder `"api_key": "YOUR_FIREWORKS_API_KEY"` beat the
+`FIREWORKS_API_KEY` env var, because `_first()` takes the file value before the env value — so a
+checkout without the gitignored `config/local.json` 401'd instead of falling back to the environment.
+**Fixed by setting that value to `null`** (user's call among three options): one value in one committed
+file, `_first` skips it, no precedence semantics changed, nobody with a real key affected.
+**Verified** by pointing `load_config` at a scratch tree containing only `config.example.json` with
+`FIREWORKS_API_KEY` set — `api_key` resolved to the env value, model and `max_tokens` to class D's.
+
+### Out of scope, named as the next unit
+
+**Change Impact's 493,545-char Product Understanding block, three quarters of it `edges`.** At ~136k
+input tokens a call it dwarfs every routing and ordering choice in ADRs 0116–0120 combined, it caches
+nothing by construction (diff-scoped, so the prefix never repeats), and capping or summarising it is
+unspecified anywhere. **Proposed as its own unit, not built.**
+
+### Not verified, and not done
+
+- **Nemotron's draft prose was never compared to GLM's**, in either direction — ADR 0118 measured
+  parseability only, and ADR 0119 reverts on the verbosity/price/capability trade, not on a prose
+  comparison. Any future attempt to move class D must produce that comparison first.
+- **Block size and minimum prefix are per-model and were measured for two models only** —
+  `glm-5p3-flash` and `deepseek-v4p1-flash`. They must be re-measured whenever a class changes model;
+  assuming a Fireworks-wide constant is exactly what made ADR 0117's two numbers look contradictory.
+- **Cache hit *frequency* is not a controllable or stable property** — one run in four hit 4/11. With
+  `cached_input_tokens` still unpersisted (ADR 0117 §5), a hit-rate regression would be invisible.
+- **Per-agent spend remains unobservable** (`cost_usd` is `None`, ADR 0046 §1), so every price figure
+  in ADRs 0119/0120 is arithmetic on published prices plus measured token counts, not billed spend.
+- **No `map/` row changed and none was needed** — no surface, contract, module edge, agent, skill,
+  adapter or env var moved. `map/05` §Fireworks already lists `FIREWORKS_API_KEY`; the fix made that
+  documented variable reachable, it did not add or move one.
+
+---
+
+## The Change Impact payload cut 78%, and three paths where the class table was never in force (2026-09-12)
+
+**Stream:** agent-context. Lane: `/tech-change`.
+[ADR 0121](../decisions/0121-the-prompt-payload-is-the-one-hop-neighbourhood-the-blast-radius-score-stays-two-hop.md)
+(builds the unit [0120](../decisions/0120-the-cacheable-prefix-is-model-specific-and-no-shared-leading-block-is-added.md)
+§Consequences named; corrects one row of [0116](../decisions/0116-the-workload-class-table-is-repinned-onto-live-fireworks-slugs-qwen3p7-plus-does-not-exist.md)).
+Tests **653 passed, 12 skipped** before and after. Nothing committed (K8).
+Fourth session in the LLM-routing sequence that began with ADR 0116, and the first to touch the
+thing the other three kept naming.
+
+### Objective 1 — the size of what Change Impact is sent
+
+**Measured first, per field, with live token counts.** A real prompt on `HEAD~1..HEAD` (13 files)
+came to **153,805 tokens**, of which `edges` alone was **109,862 — 71%**. The brief's three-field
+census was right about the shape and missed two things:
+
+- **`endpoints` was not scoped at any depth.** `get_relevant_endpoints` matches on
+  `handler in f or f in handler`, and **227 of 228 endpoints have an empty `handler_file`**, so
+  `"" in f` is true for every file and every endpoint attached to every prompt. Checked upstream: the
+  graph's `Route` nodes genuinely carry no `file_path` for 291 of 292 (they are found at call sites,
+  not declarations), so the projector is faithful and no projection rule can narrow this field.
+- **`rules` / `synced_docs` / `session_digests` are empty on this repo**, so they were never a lever
+  here — the whole block is graph data.
+
+**The cause was one walk doing two jobs.** `trace_dependencies(..., max_depth=2)` fed both the
+blast-radius score and the prompt payload. Measured: depth 1 attaches 470 edges (16% of the map),
+depth 2 attaches **2,834 (96%)**. "Diff-scoped projection" scoped nothing.
+
+**What changed** (three decisions, all put to the user with their prices, all taken as recommended):
+
+1. **The payload is the one-hop neighbourhood, nearest-first, capped at 400 edges.** The cap is not
+   decoration — depth 1 alone is unbounded, and a hub diff (`context_bus.py`, degree 51) has 1,510
+   eligible edges against a real diff's 470. `rules`/`synced_docs`/`session_digests` deliberately keep
+   the two-hop scan set: dropping a relevant document is a real loss, dropping a redundant edge is not.
+2. **`blast_radius` does not move.** The score keeps the two-hop walk, so
+   `--require-patch-approval-if-blast-radius-exceeds`, `derive_impact_from_blast_radius`/RICE, the
+   dossier payloads and the human-facing "N related files" line all behave exactly as before, and
+   stored scores stay comparable with new ones. **Verified byte-identical against the depth-2 walk on
+   five diff shapes** (220, 267, 262, 105, 274). `related_files` still lists all 220 names, so the
+   breadth stays visible to the model — only the edge-level detail narrows.
+3. **`edges` and `endpoints` render as tab-separated tables**, via a new
+   `ProductUnderstandingContext.render_for_prompt()` replacing `model_dump_json(indent=2)` at all four
+   prompt sites. Endpoints: 8,282 chars against 40,160 — a **79% cut on the one field no projection
+   rule can touch**. A new `edges_omitted` field carries what the cap dropped and the rendering says
+   so, so a truncated edge list cannot read as exhaustive.
+
+**Result, same diff, before → after: 153,805 → 33,999 tokens (−78%).** The PU block alone:
+493,545 chars / ~133k tokens → 60,688 / **14,695 (−89%)**. On a backend-heavy diff (`cad1a3b`, 38
+files) the block went 525,459 → 96,301 chars and the prompt 249,411 → 131,622 tokens (−47%) — less,
+because there the 371k-char **diff itself** dominates. That is now the largest part of the prompt, and
+whether `truncate_diff`'s ceiling is right is the next question in this sequence.
+
+**The cut reaches four agents and two CLI surfaces**, not just Change Impact: `feature_planning`,
+`code_correction` and `feature_build` carry the same block, and `agent-cli context` / `plan-context`
+emit it to the plugin skills. `feature_build` and `code_correction` run on the Claude Agent SDK,
+where these tokens are dearest. Both CLI surfaces keep emitting JSON — machine-readable, and they get
+the narrowed data for free.
+
+### Objective 2 — the `pr_review` premise was right, and it was three paths, not one
+
+`PRReviewAgent` is 67 lines and **makes no model call of its own** — it runs the two sub-agents with
+**its own** client and formats the report with f-strings. Verified by construction, printing
+`_pu_agent.llm_client.config.model` and `_cia_agent.llm_client.config.model`. Sweeping every other
+site that builds a sub-agent the same way turned up two more:
+
+| entry point | sub-agent | ADR 0116 says | actually ran on |
+|---|---|---|---|
+| `agent-cli review` | `change_impact` | `glm-5p3-flash` (A′) | `deepseek-v4p1-flash` |
+| hosted `impact-pr` job (`pipeline.py`, `load_config` with **no** agent) | `product_understanding` | `deepseek-v4p1-flash` (A) | `glm-5p3-flash` |
+| `feature_build` self-check | `change_impact` | `glm-5p3-flash` (A′) | **`claude-agent-sdk`** |
+
+The first bypasses the A′ split in the dearer direction — ADR 0116 pinned `change_impact` to glm
+*because* DeepSeek can never pay for it at 0.33% static. The third ran a bounded narration task on the
+code-generation model. **Raised, not fixed silently**; the user chose both the table correction and
+the fix shape.
+
+- **`pr_review` loses its class-A row.** It is not a workload; ADR 0116 was documenting a call that
+  does not exist. The key stays live as the wrapper's own client, and its cost is entirely its two
+  sub-agents' classes. ADR 0116's Status line now points here for that row.
+- **The fix is at the caller, never in the agent.** Each wrapper takes optional per-sub-agent clients
+  (`PRReviewAgent(pu_client=, cia_client=)`, `run_change_impact_pipeline(pu_client=, cia_client=)`,
+  `FeatureBuildAgent(self_check_client=)`); `cli/review.py`, `cli/plan_build.py` and `pipeline.py` —
+  which already own `load_config` + `build_llm_client` — resolve one client per agent key.
+  **ADR 0005 is untouched**: no agent reaches for config, every agent still receives an `LLMClient` by
+  constructor, and the new parameters default to the old behaviour. Rejected: a `client_for(agent_key)`
+  resolver passed into the agents (a new factory seam ADR 0005 does not contemplate — a bigger
+  decision than the bug). **Verified after the fix**: all four paths now resolve their own row.
+
+### Report quality — compared, but only roughly, and that is the honest limit
+
+The agent was run before and after on two real diffs, at a 12,000-token ceiling so neither truncated.
+Both pairs reached the **same severity verdict and the same core findings**. The narrowed runs each
+surfaced something the full runs did not (on the backend diff, that workers running the old CLI cannot
+execute the new `compile-skills` job — a real deployment hazard the full-context run missed); the full
+runs each phrased one finding the narrowed ones did not ("GET with side effects" on the seeding path).
+Both independently flagged that the deterministic `blast_radius=220 / 🔴` overcounts this diff.
+
+**Two diffs, one sample each, against a model that varies run to run is not a controlled evaluation.**
+Nothing stronger than "no finding of substance was visibly lost" is supported by it, and that is
+stated in ADR 0121's Consequences rather than left as an impression.
+
+### Incidental finding, not acted on
+
+At Change Impact's configured `max_tokens: 4000`, **both** the before and after runs hit
+`finish_reason: length` — GLM 5.3 Flash is a reasoning model and spent 2,916 completion tokens
+reasoning, and one run returned **4,000 tokens and empty content**. This is pre-existing and the
+narrower prompt does not fix it; it is the same class of silent failure ADR 0119 §2 guarded for class
+D with a ceiling of 8000. Not raised as a decision this session because it is not what the brief
+asked for, and it deserves its own measurement.
+
+### Files touched
+
+`agent_core/context/codebase_map.py` (`get_relevant_edges` gains `nearest`/`limit`),
+`agent_core/agents/product_understanding.py` (two depths, `PAYLOAD_EDGE_LIMIT`),
+`agent_core/context/context_bus.py` (`edges_omitted`, `render_for_prompt`),
+`agent_core/agents/{change_impact,feature_planning,feature_build,code_correction}.py` (render site),
+`agent_core/agents/{pr_review,feature_build}.py` + `agent_core/pipeline.py` +
+`agent_core/cli/{review,plan_build}.py` (per-agent clients).
+Docs: ADR 0121, ADR 0116's Status line, `blocks/product-understanding.md`,
+`map/03-runtime-flows.md`, `map/04-data-contracts.md`.
+
+**No `map/` surface row changed and none was needed** — no CLI command, HTTP route, env var, adapter
+or module edge moved (`pipeline.py`, `cli/review.py` and `cli/plan_build.py` already imported
+`load_config`/`build_llm_client`). The signatures that widened are internal Python constructors, not
+surfaces `map/05` tracks.
+
+### Not verified, and not done
+
+- **Whether the narrowed context is as good is a rough judgement, not a measurement** — see above.
+  Two diffs, one sample each.
+- **`effective_prompt_hash` moved for all four agents.** Expected (ADR 0046 §3); runs before and after
+  today are not comparable by prompt hash. No `prompt_version` marker was touched, so no baseline
+  section is re-derived and nobody re-ratifies anything.
+- **The cap of 400 is calibrated on this repo's 2,956-edge map.** A customer repo an order of
+  magnitude larger will hit it on every diff and lose proportionally more of the second ring.
+  `edges_omitted` makes that visible per run; nothing trends it.
+- **`get_relevant_endpoints`'s substring match is deliberately left alone.** Making it exact would cut
+  this repo's endpoint list to one row, because the data behind it has no file binding. The real fix
+  is upstream, in what the graph's `Route` nodes carry.
+- **No live run of the three rewired entry points.** `agent-cli review`, the hosted `impact-pr` job
+  and `feature_build`'s self-check were verified by resolving and printing each sub-agent's model, not
+  by executing the path end to end.
+- **Per-agent spend stays unobservable** (`cost_usd` is `None`, ADR 0046 §1), so every figure here is
+  measured tokens against published prices, not billed spend.
+
+---
+
+## Context between agents: a truncated Change Impact returned nothing at all, and three audit premises were wrong (2026-09-12)
+
+Stream: `agent-context`. Code lane (`/tech-change`), docs → code → docs. Follow-up to
+[the context-sharing audit](context-sharing-audit-2026-09-12.md) and to the payload-cut session
+([ADR 0121](../decisions/0121-the-prompt-payload-is-the-one-hop-neighbourhood-the-blast-radius-score-stays-two-hop.md)).
+Decision record: **[ADR 0122](../decisions/0122-a-truncated-empty-reply-raises-at-the-client-and-change-impacts-ceiling-rises-to-12000.md)**.
+Tests **653 passed, 12 skipped → 653 passed, 12 skipped**. Nothing committed.
+
+### The headline: Change Impact was returning an empty report on every run
+
+ADR 0121's session saw one empty response and recorded it honestly as a single sample that did not
+reproduce. **It reproduces on every run.** Measured against the live Fireworks API on this repo's
+working-tree diff (a 64,146-token prompt), capturing the provider's raw `finish_reason` and
+`completion_tokens_details`:
+
+| agent key | model | `max_tokens` | n | `finish_reason` | completion | reasoning | `len(content)` |
+|---|---|---|---|---|---|---|---|
+| `change_impact` | `glm-5p3-flash` | **4000** | 3/3 | **`length`** | 4000 | 4000 | **0** |
+| `change_impact` | `glm-5p3-flash` | 8000 | 1 | `stop` | 6669 | 4756 | 7958 |
+| `change_impact` | `glm-5p3-flash` | 12000 | 1 | `stop` | 6311 | 4141 | 8820 |
+| `change_impact` | `glm-5p3-flash` | 16000 | 1 | `stop` | 6384 | 4065 | 9505 |
+| `feature_planning` (Format A) | `deepseek-v4p1-flash` | 4000 | 3/3 | `stop` | 619–981 | 313–727 | 1131–1488 |
+| `feature_planning` (Format B) | `deepseek-v4p1-flash` | 4000 | 2/2 | `stop` | 2229–2447 | 926–1204 | 5249–5661 |
+| `product_understanding` (`compute_required_personas`) | `deepseek-v4p1-flash` | 4000 | 2/2 | `stop` | 1479–1583 | 901–968 | 2569–2787 |
+
+GLM 5.3 Flash is a reasoning model; at 4,000 it spent the entire budget on `reasoning_content` and
+handed back `""`. The deterministic blast-radius section appended after it made the report look
+populated. Above the ceiling the model stops on its own at ~6.3–6.7k, and a 16,000 ceiling does not
+change that — **the ceiling was the whole of the problem**, and it is insurance rather than spend
+([ADR 0119](../decisions/0119-class-d-returns-to-glm-5p3-flash-the-8000-token-ceiling-stays.md) §2).
+
+**Two decisions, both raised before being taken** (ADR 0122 §1/§2): the guard goes in
+`UnifiedLLMClient` rather than per-agent — one place, every caller inherits it, and a silent `""` is
+the worst outcome for a system whose agents all read each other's prose — and only `change_impact`'s
+ceiling moves, to 12000. The other four keys measured finished well inside 4,000; raising ceilings
+without evidence for them would be guessing.
+
+### What changed
+
+- **`agent_core/models/client.py`** — new `LLMEmptyContentError` and `_guard_truncated_empty`, applied
+  on all three adapters (Fireworks/OpenAI via a shared `_openai_content`, Anthropic on
+  `stop_reason: max_tokens`). Deliberately narrow: only a reply the provider itself marks as cut off
+  raises; an empty reply that finished normally is returned unchanged. Also makes the protocol's
+  `-> str` true — `content: null` is legal for a reasoning model and used to be handed straight back.
+  Seam change ⇒ ADR ([ADR 0005](../decisions/0005-llmclient-protocol-as-model-agnostic-seam.md) holds:
+  no agent changed, no protocol member added).
+- **`config/{local,config.example}.json`** — `change_impact` gains `max_tokens: 12000`.
+- **`FeatureBuildResult.self_check_error`** (G1.3) — `_self_check` returns `(report, error)`; the
+  failure stays non-fatal but is no longer indistinguishable from a clean check. PR body reads
+  `(self-check FAILED: …)`, and `agent-cli build` prints `Self-check DID NOT RUN: …` where it printed
+  nothing before. Defaulted `""`, never required (`map/04` § Rules).
+- **`PRReviewAgent._merge_recommendation`** (G2.1) — reads `blast_radius_score.severity_label` and
+  appends the radius and score; the emoji text match stays as the fallback for an absent score.
+- **Incident Learning on five more paths** (G1.1, G2.2) — `PRReviewAgent.execute` between PU and CIA
+  (filling CIA's existing `{{PAST_INCIDENTS}}` slot, which read `"(none)"` here), and `cmd_plan`,
+  `cmd_level_2` and `cmd_build` at the caller. `cmd_build` was included because its self-check *is* a
+  Change Impact call and Change Impact is given incidents everywhere else — `map/03` R4 step 6 had
+  already documented it as running F2. Deterministic, no client, no seam. **And `cmd_plan_context`,
+  the native/plugin half** — its JSON payload gains `past_incidents` + `incident_blind_spots`
+  (additive; `cmd_context` always emitted both). That one is forced, not optional: the planning
+  rules are authored once and rendered into both execution paths
+  ([ADR 0106](../decisions/0106-agent-behavioural-rules-are-authored-once-and-rendered-into-every-execution-path.md)),
+  so a rule naming a "Past incidents" section the native caller never receives would have made the
+  two paths disagree — caught while checking what the regenerated SKILL.md now promises. Plugin
+  bumped **0.6.10 → 0.6.11**.
+- **`feature_planning`** — `{{PAST_INCIDENTS}}` in the template's **stable half**, between the PU
+  context and the feature request, so the clarifying-round prefix cache
+  ([ADR 0117](../decisions/0117-prompt-prefixes-are-ordered-static-first-and-fireworks-requests-carry-a-session-affinity-key.md) §3)
+  survives; one `SHARED_RULES` bullet on what to do with a non-empty section, regenerated into the
+  plugin skill by `scripts/render_agent_rules.py` ([ADR 0106](../decisions/0106-agent-behavioural-rules-are-authored-once-and-rendered-into-every-execution-path.md)).
+
+### Verified, with the signal
+
+- **Ceiling resolves:** `load_config(agent="change_impact").max_tokens` → `12000`.
+- **Change Impact produces a report for the first time on this repo's own diff:** **11,049 characters**
+  at 12000, against **0** before.
+- **The guard fires:** forcing `max_tokens=4000` on the same prompt raises
+  `LLMEmptyContentError: … cut off at max_tokens=4000 (4000 completion tokens, 4000 of them reasoning)`.
+- **G2.1 is actually fixed:** with the narrative reworded to contain no emoji at all — the exact
+  failure — the recommendation is still `**Request changes**`, from `severity_label 🔴 High`
+  (blast radius 318, score 117). Both fallback branches still work (`🟡 Medium` text → Review
+  carefully; no signal → Review required).
+- **G1.3:** a self-check whose client raises now yields `report='' error='RuntimeError: upstream 502'`.
+- **G1.1 end to end** against a fixture postmortem naming `agent_core/agents/pr_review.py`: the
+  incident correlated, and the composed prompt carries it with the sections in the required order
+  (`## Past incidents` before `## Feature request` before `## Prior clarifying answers`).
+- **`uv run pytest`: 653 passed, 12 skipped** — the baseline exactly. One pre-existing test double
+  (`test_packet_admission.py`'s `_R`) needed `self_check_error = ""` added to match the widened model;
+  no test was added (K7).
+- **`blast_radius` did not move.** Nothing here touches the depth-2 walk, the
+  `--require-patch-approval-if-blast-radius-exceeds` gate, RICE or the dossier payloads. §4 *reads*
+  the score; it does not compute it.
+
+### Three of the audit's premises were wrong — corrected in place
+
+Re-checked against the code, not against the audit's own wording. The originals are struck through
+rather than deleted (dated ledger), each marked **[CORRECTED 2026-09-12]**:
+
+- **G5.1 — withdrawn, it was false.** The compliance audit *does* feed forward:
+  `agent_core/sre_digest.py:132` reads the latest `kind="compliance"` `audit_reports` row into the SRE
+  `SignalBundle`, and the module docstring says "consumed, not re-run".
+- **G7.1 — narrowed; "reaches nobody" was false.** `agent_monitoring/api/_app.py:2407` attaches the
+  latest repo-scoped `kind="reliability"` digest when a gate opens on arc42 §11 (unit D4,
+  [ADR 0073](../decisions/0073-release-evidence-attaches-to-a-ratification-gate-it-never-merges-into-the-sections-text.md)).
+  It reaches a **human at release sign-off**. The real gap is that it reaches no other *agent* — a
+  design question, Mode A.
+- **G10.1 — withdrawn, mechanically false.** `product_understanding.py:377` loads `session_digests`
+  and Planning/Build carry them in `{{PU_CONTEXT}}`. What remains is G1.6's observation: this repo has
+  no `session-digests/` directory, so the path has never run with real data.
+
+Two of those three would have sent this session to "fix" something that already works. The audit's
+§3 table and §4 order now say so.
+
+### Deliberately not done
+
+- **G3.1 — wiring `query_observability`** (the audit's #1 by value). A new seam into the incident path,
+  bound by [ADR 0068](../decisions/0068-observability-is-a-connector-family-push-triggered-and-pull-enriched.md)
+  and [ADR 0072](../decisions/0072-a6-ships-no-inbound-receiver-the-first-alert-route-is-a2.md).
+  Mode A first (K1).
+- **G3.2 — graph-assisted incident correlation.** Raised and deferred by decision: it widens which
+  incidents match, so `agent-cli correct`'s "refuses to act when no incident matches" safety property
+  starts firing on different inputs — behaviour, not plumbing. This repo has no `incidents/` directory
+  to verify a widened match against.
+- CX.2 (narrowed-vs-full payload comparison), G1.5 (400-edge cap recalibration), G7.2, G1.2 — untouched.
+
+### Not verified
+
+- **No live `agent-cli review` against a real GitHub PR**, and this repo has **no `incidents/`
+  directory**. The PR-review and planning incident paths were verified by driving the agents directly
+  against a fixture postmortem, not end to end — the same honesty ADR 0121 recorded about its three
+  rewired entry points.
+- **The Anthropic adapter's guard was not exercised against a live Anthropic response.** This repo's
+  configured provider is Fireworks; that branch is verified by reading, not by running.
+- **`effective_prompt_hash` moved for `feature_planning`** (both `SHARED_RULES` and
+  `DEFAULT_USER_TEMPLATE` changed) — expected, [ADR 0046](../decisions/0046-cost-and-prompt-version-telemetry-what-v1-captures-and-its-deliberate-gaps.md) §3.
+  **No file under `agent_core/prompts/baseline/` was touched**, so no `prompt_version` marker moved
+  and no baseline section needs re-derivation or human re-ratification.
+- **A truncated call is now a failed run rather than a run with an empty report.** That is the intended
+  trade; the §1 ceiling is what keeps it from firing in practice on the one key that was hitting it.
+  Whether any *other* key hits `length` on a customer repo's larger prompts is unmeasured — the guard
+  will now say so loudly instead of silently, which is the point.
+- **`claude plugin validate --strict` was not run** — the `claude` CLI is not on PATH here.
+  `scripts/render_agent_rules.py` (no `--write`) reports the rules consistent across all four agents;
+  the manifest validation is owed and should be run wherever the CLI is available.
+- **Two broken ADR links already in this ledger** (lines ~3148 and ~3180, from an earlier session):
+  `0096-the-repo-profile-is-an-execution-contract.md` and
+  `0046-a-prompt-change-is-a-config-change-effective-prompt-hash.md` — neither file exists under those
+  names. Found while link-checking this entry; **not fixed**, since they belong to another session's
+  dated entry.
+- **`PRReviewAgent` has no `map/` row** — the local `agent-cli review` path is not in the feature map.
+  ADR 0122 is its record. Not created here; flagged for whoever next audits `map/01`.
+
+### Files touched
+
+`agent_core/models/client.py`, `agent_core/context/context_bus.py`,
+`agent_core/agents/{feature_build,pr_review,feature_planning}.py`, `agent_core/cli/plan_build.py`,
+`agent_core/cli/native.py`, `config/{local,config.example}.json`,
+`claude_plugin/skills/feature-planning/SKILL.md` (generated block + the context-key line),
+`claude_plugin/.claude-plugin/plugin.json` (0.6.10 → 0.6.11),
+`tests/agent_core/test_packet_admission.py` (stub field, not a new test).
+Docs: ADR 0122, ADR 0116's Status line, `blocks/{feature-build,feature-planning}.md`,
+`map/{01-feature-map,03-runtime-flows,04-data-contracts,05-surface-map}.md`,
+`context-sharing-audit-2026-09-12.md` (three corrections + gap table + §4).
+
+**One `map/05` surface row changed** — `plan-context`'s JSON payload gained two additive keys. No CLI
+command, HTTP route, env var or adapter moved otherwise, and the
+`llm.agents.change_impact.max_tokens` key is a value inside an existing config block, not a new env
+var or surface.

@@ -2,7 +2,7 @@
 set -e
 
 export FIREWORKS_API_KEY="${INPUT_FIREWORKS_API_KEY}"
-export FIREWORKS_MODEL="${INPUT_FIREWORKS_MODEL:-accounts/fireworks/models/qwen3p7-plus}"
+export FIREWORKS_MODEL="${INPUT_FIREWORKS_MODEL:-accounts/fireworks/models/glm-5p3-flash}"
 export FIREWORKS_API_URL="${INPUT_FIREWORKS_API_URL:-https://api.fireworks.ai/inference/v1/chat/completions}"
 
 PLATFORM_REPO="${INPUT_PLATFORM_REPO:-https://github.com/Mikhil1990/AI-Assisted-Software-Development.git}"

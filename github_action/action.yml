@@ -9,7 +9,7 @@ inputs:
   fireworks_model:
     description: "LLM Model to use"
     required: false
-    default: "accounts/fireworks/models/qwen3p7-plus"
+    default: "accounts/fireworks/models/glm-5p3-flash"
   fireworks_api_url:
     description: "LLM API URL"
     required: false

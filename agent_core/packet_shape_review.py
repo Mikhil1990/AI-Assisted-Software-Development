@@ -73,7 +73,9 @@ _log = logging.getLogger(__name__)
 # class-C keys (`infrastructure`, `auto_persona_decision`), it does not start a new class.
 SHAPE_REVIEW_AGENT_KEY = "shape_review"
 SHAPE_REVIEW_WORKLOAD_CLASS = "C"
-SHAPE_REVIEW_MODEL = "accounts/fireworks/models/qwen3p7-plus"
+#: The class-C model, pinned here rather than taken from config: ADR 0116 §Consequences
+#: records that deliberately — a fail-closed pass does not follow a per-agent config entry.
+SHAPE_REVIEW_MODEL = "accounts/fireworks/models/glm-5p3-flash"
 #: ADR 0069 class C: "temperature 0.0–0.2". A verdict a caller branches on cannot inherit
 #: the global 0.6.
 SHAPE_REVIEW_TEMPERATURE = 0.2

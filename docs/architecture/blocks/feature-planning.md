@@ -16,7 +16,16 @@ deterministic `agent-cli plan-context` for repo context and reasons in the calli
 ## Inputs
 
 `ContextBus.feature_request` (plain language), Product Understanding context scoped to related
-files, `product-rules.md`, and any prior clarifying answers.
+files, `product-rules.md`, `ContextBus.past_incidents`, and any prior clarifying answers.
+
+Incident Learning runs on this path as of
+[ADR 0122](../../decisions/0122-a-truncated-empty-reply-raises-at-the-client-and-change-impacts-ceiling-rises-to-12000.md) §5 —
+before it, the identical code earned incident citations through `agent-cli impact` and none through
+`plan`. The `{{PAST_INCIDENTS}}` slot sits in the prompt's **stable half**, between the PU context
+and the feature request: the incidents correlated for a feature do not change between clarifying
+rounds, so appending them last would have moved the growing-answers boundary earlier and thrown away
+the prefix cache [ADR 0117](../../decisions/0117-prompt-prefixes-are-ordered-static-first-and-fireworks-requests-carry-a-session-affinity-key.md) §3
+ordered this template to get.
 
 ## Output — `ContextBus.feature_plan`
 

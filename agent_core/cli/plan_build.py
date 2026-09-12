@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Dict, List, Optional
 
 from agent_core.context.context_bus import ContextBus, FeatureSpecBuildApproval
+from agent_core.agents.incident_learning import IncidentLearningAgent
 from agent_core.agents.product_understanding import ProductUnderstandingAgent
 from agent_core.agents.feature_planning import FeaturePlanningAgent
 from agent_core.agents.feature_build import FeatureBuildAgent
@@ -246,6 +247,16 @@ def cmd_plan(args: argparse.Namespace) -> int:
     ProductUnderstandingAgent().execute(context)
     if context.product_understanding:
         context.metadata.setdefault("produced_by", {})["product_understanding"] = "product_understanding"
+
+    # G1.1 (ADR 0122 §5): `impact`, `correct`, `native`, `eval_harness` and `dossier` all
+    # run Incident Learning; the planning and build paths did not, so the identical code
+    # got incident citations through one entry point and none through another. The agent is
+    # deterministic and takes no client, so this resolves no model and adds no seam. No
+    # `incidents/` directory means an empty list, never an error.
+    logger.info("Running Incident Learning Agent...")
+    IncidentLearningAgent().execute(context)
+    if context.past_incidents:
+        context.metadata.setdefault("produced_by", {})["past_incidents"] = "incident_learning"
 
     logger.info("Running Feature Planning Agent...")
     run_record = start_run_record(
@@ -656,6 +667,16 @@ def cmd_level_2(args: argparse.Namespace) -> int:
     if context.product_understanding:
         context.metadata.setdefault("produced_by", {})["product_understanding"] = "product_understanding"
 
+    # G1.1 (ADR 0122 §5): `impact`, `correct`, `native`, `eval_harness` and `dossier` all
+    # run Incident Learning; the planning and build paths did not, so the identical code
+    # got incident citations through one entry point and none through another. The agent is
+    # deterministic and takes no client, so this resolves no model and adds no seam. No
+    # `incidents/` directory means an empty list, never an error.
+    logger.info("Running Incident Learning Agent...")
+    IncidentLearningAgent().execute(context)
+    if context.past_incidents:
+        context.metadata.setdefault("produced_by", {})["past_incidents"] = "incident_learning"
+
     logger.info("Running Feature Planning Agent (level-2, scoped to the repo hand-off)...")
     run_record = start_run_record(
         tenant_id="local",
@@ -765,6 +786,16 @@ def cmd_build(args: argparse.Namespace) -> int:
     if context.product_understanding:
         context.metadata.setdefault("produced_by", {})["product_understanding"] = "product_understanding"
 
+    # G1.1 (ADR 0122 §5): `impact`, `correct`, `native`, `eval_harness` and `dossier` all
+    # run Incident Learning; the planning and build paths did not, so the identical code
+    # got incident citations through one entry point and none through another. The agent is
+    # deterministic and takes no client, so this resolves no model and adds no seam. No
+    # `incidents/` directory means an empty list, never an error.
+    logger.info("Running Incident Learning Agent...")
+    IncidentLearningAgent().execute(context)
+    if context.past_incidents:
+        context.metadata.setdefault("produced_by", {})["past_incidents"] = "incident_learning"
+
     logger.info("Running Feature Build Agent...")
     run_record = start_run_record(
         tenant_id="local",
@@ -782,6 +813,9 @@ def cmd_build(args: argparse.Namespace) -> int:
             self_check=not args.no_self_check,
             ticket_key=ticket_key or None,
             ticket_url=ticket_url or None,
+            # ADR 0121: the self-check is a Change Impact call, so it runs on Change
+            # Impact's class, not on this agent's code-generation client.
+            self_check_client=build_llm_client(load_config(repo_root, agent="change_impact")),
         )
         build_agent.execute(context)
         if context.feature_build:
@@ -806,6 +840,11 @@ def cmd_build(args: argparse.Namespace) -> int:
         if result.self_check_report:
             print("\n--- Self-check (Change Impact on own diff) ---\n")
             print(result.self_check_report)
+        elif result.self_check_error:
+            # G1.3 (ADR 0122 §4): say the check fell over. Printing nothing here reads as
+            # "the self-check ran and was clean", which is the failure this field exists
+            # to end.
+            print(f"\n--- Self-check DID NOT RUN: {result.self_check_error} ---\n")
         if result.test_output:
             print("\n--- Test output (tail) ---\n")
             print(result.test_output)

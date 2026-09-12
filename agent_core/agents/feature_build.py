@@ -84,8 +84,14 @@ class FeatureBuildAgent(BaseAgent):
         self_check: bool = True,
         ticket_key: Optional[str] = None,
         ticket_url: Optional[str] = None,
+        self_check_client: Optional[LLMClient] = None,
     ):
+        """`self_check_client` is the Change Impact client for `_self_check` (ADR 0121).
+        This agent is class E on the Agent SDK; its self-check is a Change Impact call and
+        belongs on Change Impact's class, so reusing `llm_client` for it ran a bounded
+        narration task on the code-generation model."""
         super().__init__(llm_client)
+        self.self_check_client = self_check_client
         self.test_command = test_command
         self.dry_run = dry_run
         self.prompt_dir = prompt_dir
@@ -119,7 +125,7 @@ class FeatureBuildAgent(BaseAgent):
             )
             return
 
-        self_check_report = self._self_check(context, patch) if self.self_check else ""
+        self_check_report, self_check_error = self._self_check(context, patch) if self.self_check else ("", "")
         context.prompt_hash = build_prompt_hash
 
         if self.dry_run:
@@ -128,6 +134,7 @@ class FeatureBuildAgent(BaseAgent):
                 patch=patch,
                 explanation=explanation,
                 self_check_report=self_check_report,
+                self_check_error=self_check_error,
                 test_command=self.test_command or [],
             )
             return
@@ -138,6 +145,7 @@ class FeatureBuildAgent(BaseAgent):
                 patch=patch,
                 explanation=explanation,
                 self_check_report=self_check_report,
+                self_check_error=self_check_error,
                 detail="No --test-command given; refusing to apply a feature patch without a sandbox test run.",
             )
             return
@@ -149,7 +157,10 @@ class FeatureBuildAgent(BaseAgent):
             explanation=explanation,
             test_command=self.test_command,
             incident_titles="",
-            change_impact_report=self_check_report or "(self-check not run)",
+            change_impact_report=(
+                self_check_report
+                or (f"(self-check FAILED: {self_check_error})" if self_check_error else "(self-check not run)")
+            ),
             branch_prefix=self.branch_prefix,
             draft=True,
             pr_title=f"Feature build: {summary_line}",
@@ -164,6 +175,7 @@ class FeatureBuildAgent(BaseAgent):
             patch=result.patch,
             explanation=result.explanation,
             self_check_report=self_check_report,
+            self_check_error=self_check_error,
             test_command=result.test_command,
             tests_passed=result.tests_passed,
             test_output=result.test_output,
@@ -190,7 +202,7 @@ class FeatureBuildAgent(BaseAgent):
             except Exception as e:
                 logger.warning(f"Failed to read user template file: {e}")
 
-        pu_context_json = context.product_understanding.model_dump_json(indent=2)
+        pu_context_json = context.product_understanding.render_for_prompt()
         rules_text = "\n".join(context.product_understanding.rules) or "(none)"
         user_content = (
             user_template.replace("{{TASK_FILE}}", context.task_file_content)
@@ -204,10 +216,16 @@ class FeatureBuildAgent(BaseAgent):
         context.accumulate_llm_usage(getattr(self.llm_client, "last_usage", None))
         return extract_patch(output)
 
-    def _self_check(self, context: ContextBus, patch: str) -> str:
+    def _self_check(self, context: ContextBus, patch: str) -> Tuple[str, str]:
         """Run Change Impact Analysis against this agent's own diff before proposing it —
         the loop closes on itself rather than ending at 'here's a report' (see
-        docs/status/current-implementation.md's six-agent closed loop)."""
+        docs/status/current-implementation.md's six-agent closed loop).
+
+        Returns `(report, error)`. The failure is still non-fatal — a build that produced a
+        patch should not be thrown away because its commentary pass fell over — but it is
+        no longer silent: `error` is non-empty exactly when the check raised, so a reader
+        can tell that apart from a check that ran and had nothing to say (G1.3, ADR 0122 §4).
+        """
         check_context = ContextBus(
             git_diff=patch,
             modified_files=context.modified_files,
@@ -216,8 +234,8 @@ class FeatureBuildAgent(BaseAgent):
             metadata=context.metadata,
         )
         try:
-            ChangeImpactAnalysisAgent(self.llm_client).execute(check_context)
-            return check_context.change_impact_report or ""
+            ChangeImpactAnalysisAgent(self.self_check_client or self.llm_client).execute(check_context)
+            return check_context.change_impact_report or "", ""
         except Exception as e:
             logger.warning(f"Feature Build self-check failed: {e}")
-            return ""
+            return "", f"{type(e).__name__}: {e}"

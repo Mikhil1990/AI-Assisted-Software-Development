@@ -72,19 +72,11 @@ feature that changes a user-facing flow needs ux_designer; do not fold them toge
 - Ground every "reason" in the documents you were given.
 """
 
-_REQUIRED_PERSONAS_USER_TEMPLATE = """## Feature description
-
-{feature_description}
-
-## Requester's kind label
-
-{work_kind}
-
-## Requester's write-up
-
-{request_text}
-
-## Org product profile
+# The three org/repo documents come first and the per-feature blocks last, deliberately.
+# They are byte-identical for every feature in an org, so as a prefix they cache across
+# calls (Fireworks matches the longest exact prefix); behind a feature description they
+# would be re-read at full price every time.
+_REQUIRED_PERSONAS_USER_TEMPLATE = """## Org product profile
 
 {product_profile}
 
@@ -96,6 +88,18 @@ _REQUIRED_PERSONAS_USER_TEMPLATE = """## Feature description
 
 {repo_profile}
 
+## Feature description
+
+{feature_description}
+
+## Requester's kind label
+
+{work_kind}
+
+## Requester's write-up
+
+{request_text}
+
 Return the JSON object described in your instructions.
 """
 
@@ -103,6 +107,13 @@ Return the JSON object described in your instructions.
 # most-connected modified file) — kept as module constants so they're one place to tune.
 _SEVERITY_HIGH_DEGREE = 10
 _SEVERITY_MEDIUM_DEGREE = 3
+
+# Ceiling on the dependency edges carried into a prompt (ADR 0121) — the same one place
+# to tune. Bounds the payload for a diff that touches a graph hub, where the 1-hop
+# neighbourhood alone is still most of the map. Edges past it are counted, not hidden:
+# `ProductUnderstandingContext.edges_omitted` says how many, so a report cannot read an
+# edge list as exhaustive when it is not.
+PAYLOAD_EDGE_LIMIT = 400
 
 
 def _extract_json(text: str) -> dict:
@@ -328,14 +339,24 @@ class ProductUnderstandingAgent(BaseAgent):
                 clean_f = clean_f[len(map_root) + 1 :]
             normalized_modified.append(clean_f)
 
-        # 4. Trace dependencies (1-hop and 2-hop)
+        # 4. Trace dependencies at two depths, deliberately (ADR 0121). The blast-radius
+        #    score and the co-failure reach stay the 2-hop walk they have always been;
+        #    the graph detail attached to the prompt is the 1-hop neighbourhood, because
+        #    at depth 2 the "diff-scoped" projection scoped nothing — a one-file change
+        #    attached 96% of the whole map.
         related_files = codebase_map.trace_dependencies(normalized_modified, max_depth=2)
         all_scanned_files = set(normalized_modified).union(related_files)
+        payload_files = set(normalized_modified).union(codebase_map.trace_dependencies(normalized_modified, max_depth=1))
 
-        # 5. Filter relevant endpoints, entities, and edges
-        relevant_endpoints = codebase_map.get_relevant_endpoints(all_scanned_files)
-        relevant_entities = codebase_map.get_relevant_entities(all_scanned_files)
-        relevant_edges = codebase_map.get_relevant_edges(all_scanned_files)
+        # 5. Filter relevant endpoints, entities, and edges onto the payload neighbourhood.
+        #    Edges are nearest-first (those touching the diff itself) and capped, so a diff
+        #    that touches a graph hub cannot blow the prompt open.
+        relevant_endpoints = codebase_map.get_relevant_endpoints(payload_files)
+        relevant_entities = codebase_map.get_relevant_entities(payload_files)
+        eligible_edges = codebase_map.get_relevant_edges(payload_files)
+        relevant_edges = codebase_map.get_relevant_edges(
+            payload_files, nearest=set(normalized_modified), limit=PAYLOAD_EDGE_LIMIT
+        )
 
         # 6. Extract relevant product rules
         rules = product_rules.extract_rules_for_files(list(all_scanned_files))
@@ -348,6 +369,7 @@ class ProductUnderstandingAgent(BaseAgent):
             modified_files=normalized_modified,
             related_files=list(related_files),
             edges=[edge.model_dump(by_alias=True) for edge in relevant_edges],
+            edges_omitted=len(eligible_edges) - len(relevant_edges),
             endpoints=[ep.model_dump() for ep in relevant_endpoints],
             entities=[ent.model_dump() for ent in relevant_entities],
             rules=rules,

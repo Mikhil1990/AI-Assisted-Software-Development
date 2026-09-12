@@ -538,7 +538,7 @@ phase-d/19 `tasks/07`, session B4 — **unit D10 complete**). A customer who dec
 the document themselves; a **bounded class-C hosted pass** (`agent_core/packet_shape_review.py` —
 [ADR 0083](../decisions/0083-connector-remediation-is-a-bounded-hosted-llm-pass-that-never-writes-to-a-customer-cloud.md)
 shape, **not a new agent**; [ADR 0069](../decisions/0069-agent-llm-routing-is-per-workload-class-fireworks-serves-everything-but-code-generation.md)
-class C — `qwen3p7-plus`, temp 0.2, grammar mode, agent key `shape_review`) checks it against the
+class C — `glm-5p3-flash`, temp 0.2 (ADR 0116), grammar mode, agent key `shape_review`) checks it against the
 type's declared shape and returns exactly one of `usable｜thin｜missing_fields` + the field list,
 stored under `payload_json.shape_review`. **The review informs; it never signs** — a `usable`
 verdict leaves the packet `draft`; only `POST /api/packets/{id}/sign` (a human) signs it (ADR 0035,

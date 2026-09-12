@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -60,12 +61,19 @@ def load_config(repo_root: Path, agent: Optional[str] = None) -> Union[LLMConfig
     ).strip().lower()
 
     if provider not in LEGACY_PROVIDERS:
+        # The process-wide `llm.model` is only a usable Agent-SDK model id when the
+        # process-wide provider is itself the SDK. Under ADR 0116 the default is a
+        # Fireworks slug (class D's model), and handing that to the `claude` CLI is a
+        # guaranteed failure — fall through to the CLI's own default instead.
+        default_model = llm_data.get("model")
+        if (llm_data.get("provider") or "").strip().lower() in LEGACY_PROVIDERS:
+            default_model = None
         return AgentSDKConfig(
             model=(
                 os.environ.get(f"AGENT_LLM_MODEL{agent_env_suffix}")
                 or agent_data.get("model")
                 or os.environ.get("CLAUDE_AGENT_SDK_MODEL")
-                or llm_data.get("model")
+                or default_model
             ),
             api_key=os.environ.get("ANTHROPIC_API_KEY"),
             cwd=str(repo_root),
@@ -85,7 +93,7 @@ def load_config(repo_root: Path, agent: Optional[str] = None) -> Union[LLMConfig
             agent_data.get("model"),
             llm_data.get("model"),
             os.environ.get("FIREWORKS_MODEL"),
-            "accounts/fireworks/models/qwen3p7-plus",
+            "accounts/fireworks/models/glm-5p3-flash",
         ),
         "api_url": _first(
             agent_data.get("api_url"),
@@ -101,7 +109,28 @@ def load_config(repo_root: Path, agent: Optional[str] = None) -> Union[LLMConfig
     if temperature is not None:
         config_dict["temperature"] = temperature
 
-    return create_config_from_dict(config_dict)
+    config = create_config_from_dict(config_dict)
+    config.session_affinity_key = _session_affinity_key(repo_root)
+    return config
+
+
+def _session_affinity_key(repo_root: Path) -> str:
+    """The routing key sent as Fireworks' `x-session-affinity` (ADR 0117).
+
+    Keyed on the repository, because that is the granularity at which a prompt prefix
+    actually repeats — the product rules, org documents and scoped context a repo's runs
+    share. Every agent on one repo gets the same value: they have different system
+    prompts, so they never collide on a prefix, and one replica holding all of them is
+    strictly better than a different replica each time.
+
+    Hashed rather than sent raw so a local filesystem path never leaves the machine; the
+    header carries no prompt content and no identifier either way.
+    """
+    try:
+        root = str(repo_root.resolve())
+    except OSError:
+        root = str(repo_root)
+    return "repo-" + hashlib.sha256(root.encode("utf-8")).hexdigest()[:16]
 
 
 def resolve_sandbox_config(repo_root: Path) -> dict:

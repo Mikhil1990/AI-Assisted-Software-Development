@@ -77,6 +77,12 @@ def cmd_plan_context(args: argparse.Namespace) -> int:
     repo_root = Path(args.repo_path).resolve()
     context = ContextBus(modified_files=args.files or [], metadata={"repo_root": str(repo_root)})
     ProductUnderstandingAgent().execute(context)
+    # G1.1 (ADR 0122 §5): the native half of the same fix. `cmd_context` has always emitted
+    # `past_incidents`; this path did not, so the planning skill's rules — rendered from the
+    # one authored source (ADR 0106) — would have named a section the native caller never
+    # received. Deterministic, no client. `--files` may be empty, in which case Incident
+    # Learning correlates against PU's `related_files` alone.
+    IncidentLearningAgent().execute(context)
 
     from agent_core.agents.onboarding import resolve_repo_profile_dir
 
@@ -86,6 +92,8 @@ def cmd_plan_context(args: argparse.Namespace) -> int:
     output = {
         "product_understanding": context.product_understanding.model_dump() if context.product_understanding else None,
         "product_rules_full": product_rules_full,
+        "past_incidents": [record.model_dump() for record in context.past_incidents],
+        "incident_blind_spots": context.metadata.get("incident_blind_spots", []),
     }
     text = json.dumps(output, indent=2)
     if args.output:

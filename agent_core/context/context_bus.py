@@ -1,3 +1,4 @@
+import json
 from typing import TYPE_CHECKING, Any, Dict, List, Literal, Optional
 from pydantic import BaseModel, Field
 
@@ -44,6 +45,38 @@ class ProductUnderstandingContext(BaseModel):
     required_personas: List[Dict[str, Any]] = Field(default_factory=list)
     required_personas_over_inclusive: bool = False
     required_personas_note: Optional[str] = None
+    # ADR 0121: how many incident edges were dropped to keep `edges` inside
+    # `PAYLOAD_EDGE_LIMIT`. Carried so `render_for_prompt` can say the list is truncated
+    # rather than letting a reader take it as the whole neighbourhood.
+    edges_omitted: int = 0
+
+    def render_for_prompt(self) -> str:
+        """Render this context for an LLM prompt (ADR 0121).
+
+        `edges` and `endpoints` are lists of uniform rows, and indent=2 JSON spends six
+        lines of punctuation and three repeated key names on every one of them — 36% of
+        the block on edges, 79% on endpoints. They render as tab-separated tables
+        instead. Everything else keeps its JSON shape: `entities` nest `fields` and
+        `metadata`, and the remaining fields are small.
+        """
+        data = json.loads(self.model_dump_json())
+        edges = data.pop("edges", [])
+        endpoints = data.pop("endpoints", [])
+        omitted = data.pop("edges_omitted", 0)
+
+        parts = [json.dumps(data, indent=2)]
+
+        edge_header = f"## edges ({len(edges)})"
+        if omitted:
+            edge_header += f" — nearest to the diff first; {omitted} further edge(s) omitted, so this list is not exhaustive"
+        parts.append(edge_header + "\n\nfrom\tto\ttype\n" + "\n".join(
+            f"{e.get('from', '')}\t{e.get('to', '')}\t{e.get('type', '')}" for e in edges
+        ))
+
+        parts.append(f"## endpoints ({len(endpoints)})\n\nmethod\troute\thandler_file\n" + "\n".join(
+            f"{e.get('method', '')}\t{e.get('route', '')}\t{e.get('handler_file', '')}" for e in endpoints
+        ))
+        return "\n\n".join(parts)
 
 
 class IncidentRecord(BaseModel):
@@ -175,6 +208,12 @@ class FeatureBuildResult(BaseModel):
     # Unit D9 (tasks/06, ADR 0098 §2/§3) — see `CodeCorrectionResult.profile_command_uninvokable`;
     # both agents share `apply_and_propose_patch`'s sandbox test-run and classification.
     profile_command_uninvokable: str = ""
+    # G1.3 (ADR 0122 §4): why the self-check produced nothing. An empty `self_check_report`
+    # used to mean either "Change Impact found nothing worth saying" or "the self-check
+    # raised and we swallowed it" — indistinguishable to every reader. Non-empty here is
+    # the second case, carrying the exception text. Defaulted and never required, so old
+    # snapshots still deserialize (map/04 § Rules).
+    self_check_error: str = ""
 
 
 class ContextBus(BaseModel):

@@ -197,7 +197,7 @@ class CodeCorrectionAgent(BaseAgent):
         # Feature Build) — degrade to "(none)" rather than adding a hard guard that would change
         # this agent's contract.
         pu = context.product_understanding
-        pu_context_json = pu.model_dump_json(indent=2) if pu else "(none)"
+        pu_context_json = pu.render_for_prompt() if pu else "(none)"
         rules_text = ("\n".join(pu.rules) or "(none)") if pu else "(none)"
         user_content = (
             user_template.replace("{{DIFF}}", context.git_diff)
