@@ -95,12 +95,21 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **A3** (`phase-3/04`) | **On hold** — prod UX error digest; needs real production traffic. Reopening restarts Mode A at Decision 2 (Decision 1 closed 2026-08-24). Its A6 observability connector is built; its scheduled pass aggregates signals already pushed in and must not become a poller (ADR 0068). | — | — |
 | **A5** | Triage agent — watches the approval queue, proposes, never acts ([ADR 0039](../decisions/0039-blocking-edges-have-no-budget-staleness-is-surfaced-not-enforced.md)). Named so it is not rediscovered as a surprise; **not queued.** | — | — |
 | **R5** | Composite-Action CI-workflow provisioning — a correct, pinned `change-impact.yml` into a customer repo. **Start when the composite Action is actually offered to an org.** | — | `deployment` |
+| **A8** | Wire `query_observability` (A6) into the incident path — it is built, tested and has **zero production callers**. The audit's #1 by value. New seam ⇒ Mode A first (K1), bound by [ADR 0068](../decisions/0068-observability-is-a-connector-family-push-triggered-and-pull-enriched.md) (push-triggered, pull-enriched, **never polled**) and [ADR 0072](../decisions/0072-a6-ships-no-inbound-receiver-the-first-alert-route-is-a2.md). | Mode A → Mode B | `agent-context` |
+| **A9** | Graph-assisted incident correlation — matching is exact-path-or-basename only (`incident_learning.py:100–103`), so a renamed file silently loses its own postmortem. **Behaviour, not plumbing:** widening the match changes which incidents `agent-cli correct` acts on. Needs a repo with a real `incidents/` directory to verify against; this one has none. | Mode A → Mode B | `agent-context` |
+| **A10** | Which *agent* should consume a reliability / drift digest, and at what gate. The SRE digest already reaches a **human** at the arc42 §11 sign-off gate (unit D4) — the open question is agent-to-agent reuse, plus G6.1's drift digest. A design question, not a wiring omission. | Mode A | `agent-context` |
 | **R18** | A per-resource `cloud_change` plan view — add / change / destroy, before → after. An agent + inventory + contract change, not rendering. **Start only once S7's `cloud_change` card is in real use** and an SRE / Ops approver finds the stored proposal insufficient to sanction a change. | Mode A | `deployment` |
 
 **In flight (🟡 Partial):** **R1** — `tasks/01`–`02` done; `tasks/03` (live cloud deploy) is the
-last step. Everything else above is either a milestone (X1, X2), a Mode-A-then-B unit (A4), a
-usage-gated follow-on (R18), or customer-gated
-(A1, A2, A3, A5, R5).
+last step. Everything else above is either a milestone (X1, X2), a Mode-A-then-B unit (A4, A8, A9,
+A10), a usage-gated follow-on (R18), or customer-gated (A1, A2, A3, A5, R5).
+
+**A8 / A9 / A10 are new (2026-09-12)** — the survivors of
+[the context-sharing audit](../status/context-sharing-audit-2026-09-12.md) after
+[ADR 0122](../decisions/0122-a-truncated-empty-reply-raises-at-the-client-and-change-impacts-ceiling-rises-to-12000.md)
+closed CX.1, G1.1, G1.3, G2.1 and G2.2 and withdrew G5.1 and G10.1 as false. **Read that ADR's
+correction notes before starting any of the three** — the audit's original wording overstates two
+gaps that do not exist.
 
 **The whole D-track is built.** D1–D18 (specs `phase-d/10`–`27`) closed between 2026-08-29 and
 2026-09-10 — the document layer, typed packets, the admission boundary, decision verbs, work
@@ -123,8 +132,11 @@ D1→D5, A6, R12, R13→R14→R15, D10→D11/D12/D13, D10→D15, and the D14/D16
 the D-track (2026-09-07 → 09-10). A2/A3 consume A6 (built) but stay customer-gated; X1 is a
 milestone, not code.
 
-**No unit below is blocked on another unqueued unit.** R1 `tasks/03`, A4, X1 and X2 are each
-independently startable. R18 is gated on S7's card being *used*, not merely
+**No unit below is blocked on another unqueued unit**, with one honest exception: **A8 may turn out
+to be gated on A2** (ADR 0072 puts the first alert route in A2, and A2 is customer-gated) — its Mode
+A answers that first, and "A8 cannot ship ahead of A2" is a legitimate result. **A9 is blocked on
+evidence, not on a unit** — this repo has no `incidents/` directory. R1 `tasks/03`, A4, A10, X1 and
+X2 are each independently startable. R18 is gated on S7's card being *used*, not merely
 built — the same staging [ADR 0110](../decisions/0110-the-ui-review-gate-shows-the-change-not-the-file-paths-capture-is-runtime-side-attached-and-best-effort.md)
 applies to its Stage B.
 
@@ -142,7 +154,8 @@ Every open unit answers all four, in writing. A unit that fails (4) is split her
 - Take an open unit, schedule it as a spec under `docs/constitution/specs/`, and build it through
   Mode A / Mode B exactly as [CLAUDE.md §2](../../CLAUDE.md) describes.
 - Each unit names its **stream** ([CLAUDE.md §10](../../CLAUDE.md)) — the ledger the session appends to.
-- Specs are never renumbered. Units with no existing spec: **X1**, **X2**, **R18**. The
+- Specs are never renumbered. Units with no existing spec: **X1**, **X2**, **R18**, **A8**, **A9**,
+  **A10**. The
   next free Phase B number is **38** (phase-b/37 is S7). The Phase D chain ran
   through `phase-d/27` (D18, 2026-09-10) — the next free Phase D number is **28**. The next free
   Phase 3 number is **08** (phase-3/07 is A7).
@@ -190,6 +203,177 @@ and nothing more.
 The eval harness exists and does drift detection; **nothing runs it automatically**, so prompt
 changes ship unverified. More useful after P6 (built) but startable now. **Inherits** `phase-b/05`.
 **Done.** A deliberately regressed prompt fails CI with a non-zero exit and a named failing fixture.
+
+### A8 — The observability enrichment reaches the incident path · `agent-context` — **Mode A first**
+
+`agent_core/integrations/observability/` (unit A6, spec phase-3/06, built 2026-09-01) ships four
+adapters — App Insights/Azure Monitor, CloudWatch, GCP Error Reporting, Supabase — behind a frozen
+`query_observability` dispatch, read-only by construction and grep-enforced. **It has zero production
+callers.** Every hit outside `tests/agent_core/test_observability_readonly.py` is the package's own
+definition, an `__init__` re-export, or a comment. Verified 2026-09-12; the audit's #1 gap by value
+per unit of work.
+
+Incidents therefore enter the system only as hand-written markdown under `<repo>/incidents/*.md`.
+The push-alert → enrich → learn arc is built on both ends and joined in the middle by nothing.
+
+**This is a new seam, so it is Mode A first** (K1). Two ADRs bind it before a line is written:
+[ADR 0068](../decisions/0068-observability-is-a-connector-family-push-triggered-and-pull-enriched.md) —
+**push-triggered, pull-enriched, and nothing here may run a periodic poller**, including A3's
+scheduled digest — and
+[ADR 0072](../decisions/0072-a6-ships-no-inbound-receiver-the-first-alert-route-is-a2.md) — A6 ships
+no inbound receiver, and the first alert route is A2's.
+
+**Open decisions for its Mode A** — none closed:
+
+1. **Where the enrichment call goes.** Inside `IncidentLearningAgent`, or as a step on the
+   alert-receive path? The agent is deterministic and takes no client today; giving it a network
+   dependency changes what "deterministic" means for every caller that already runs it
+   (`impact`, `correct`, `native`, `eval_harness`, `dossier`, and now `plan`/`level-2`/`build`/
+   `review`/`plan-context` per ADR 0122 §5).
+2. **What triggers it, given no poller is allowed.** ADR 0072 says the first alert route is A2's, and
+   A2 is customer-gated. Does A8 ship ahead of a trigger, or wait behind A2? Answer this first — it
+   decides whether the unit is startable at all.
+3. **Bounding the query.** [ADR 0059](../decisions/0059-webhook-handlers-enqueue-payload-only-enrichment-runs-in-the-worker.md)'s
+   topology: the handler enqueues the payload, the *worker* enriches. What bounds one incident's
+   enrichment — time window, row cap, cost?
+4. **Credentials.** Federated-first through the `cloud_credentials` seam
+   ([ADR 0079](../decisions/0079-federated-cloud-credentials-resolve-through-their-own-seam-not-secretresolver.md)),
+   `SecretResolver` fallback. Confirm the read stays read-only under the existing grants rather than
+   asking for new ones.
+5. **What an enriched incident *is*.** A new `IncidentRecord` field, a separate structure, or
+   `metadata`? Touches `map/04`, and a new field must have a default (§ Rules).
+
+**Done.** Defined by its own Mode A. **Inherits** `phase-3/06` (A6) and `phase-3/03` (A2).
+
+```
+Refer to CLAUDE.md and unit-catalog.md. Mode A decision session, stream `agent-context`, for unit-catalog entry A8 — wiring the A6 observability family into the incident path. NO CODE (N17).
+
+Read first, in this order: docs/status/context-sharing-audit-2026-09-12.md §W3 and its correction header; ADR 0122 (what the follow-up session closed, and the three audit premises it found false — do not re-derive those); ADR 0068 (push-triggered, pull-enriched, NEVER polled — this is the binding constraint); ADR 0072 (A6 ships no inbound receiver; the first alert route is A2's); ADR 0059 (handlers enqueue, the worker enriches); ADR 0079 (cloud_credentials is its own seam, not SecretResolver); spec phase-3/06 and phase-3/03.
+
+Verified true, do not re-derive: `query_observability` has zero production callers — every hit outside tests/agent_core/test_observability_readonly.py is the package's own definition, an __init__ re-export, or a comment. The four adapters are built, tested and read-only by construction (grep-enforced).
+
+Answer decision 2 FIRST — "what triggers this, given no poller is allowed, when ADR 0072 says the first alert route is A2's and A2 is customer-gated". If the honest answer is that A8 cannot ship ahead of A2, say so and stop; that is a real outcome, not a failure. Do not invent a trigger to keep the unit alive.
+
+Then work decisions 1, 3, 4 and 5 from the catalog entry. Interrogate progressively against repository evidence, not as a questionnaire. Name the option you recommend and why. Record each answer where the spec says — a product-shape answer becomes a new ADR in docs/decisions/ (next free number), an implementation-shape answer becomes a Verified Decision. A new seam REQUIRES an ADR (K1).
+
+Only once no decision rows remain, write spec-plan.md + tasks/ in dependency order under docs/constitution/specs/phase-3/<next free number>/, each task with a ⚠️ Before you start block, explicit Steps, and measurable Evaluation Criteria (named commands and expected output — never a description). Then flip the Status line, add the § Start here table, append ONE dated entry to docs/status/agent-context.md, and run `uv run python scripts/spec_status_rollup.py --write`. Stop. Do not implement.
+
+Open by telling me which of the five decisions you can close from existing ADRs or repo evidence without asking, and which genuinely need my answer.
+```
+
+### A9 — Graph-assisted incident correlation · `agent-context` — **Mode A first (behaviour change)**
+
+`incident_learning.py:100–103` is exactly `f in candidate_files or Path(f).name in
+candidate_basenames`. Exact path or basename, no graph. **A renamed or moved file silently loses the
+link to its own postmortem** — and silently is the whole problem: nothing reports that a postmortem
+stopped matching.
+
+The dependency graph is already loaded in the same run — `CodebaseMap` with the
+`get_relevant_edges(files, nearest=, limit=)` signature
+[ADR 0121](../decisions/0121-the-prompt-payload-is-the-one-hop-neighbourhood-the-blast-radius-score-stays-two-hop.md)
+gave it — so a graph-neighbourhood match needs no second index and no new dependency.
+
+**Why this is Mode A and not a quick fix:** widening the match changes **which incidents
+`agent-cli correct` acts on**. That command's "refuses to act when no incident matches" safety
+property (audit W4, by design) starts firing on different inputs. That is product behaviour, not
+plumbing, and it is the reason this was deliberately deferred out of ADR 0122's session rather than
+landed with it.
+
+**Open decisions:**
+
+1. **How wide.** One hop, or `nearest`-ranked with a cap? A match that fires on everything is worse
+   than exact matching, because `correct`'s refusal is the only brake.
+2. **Whether the basename fallback survives.** It should — but say so, rather than letting a rewrite
+   drop it.
+3. **Recording the match basis per record.** `IncidentRecord` already carries `matched_files`, and
+   `_compute_blast_radius_score` already emits a confidence note where the graph has no edges for a
+   file. **A graph-assisted match that cannot say *how* it matched is worse than the exact match it
+   replaces** — a reviewer cannot tell a real correlation from a two-hop coincidence. New field ⇒
+   `map/04`, default required.
+4. **Whether `correct`'s refusal threshold moves with the match.** If more incidents match more
+   often, the safety property is doing something different even with no line of `correct` changed.
+
+**Blocked on evidence, not on another unit:** this repo has **no `incidents/` directory at all**, so
+a widened match cannot be verified here against real data. Either bring a repo that has postmortems,
+or build a fixture corpus as the spec's first task and say plainly that it is a fixture.
+
+**Done.** Defined by its own Mode A. **Inherits** `phase-1/04` (Incident Learning).
+
+```
+Refer to CLAUDE.md and unit-catalog.md. Mode A decision session, stream `agent-context`, for unit-catalog entry A9 — graph-assisted incident correlation. NO CODE (N17).
+
+Read first: docs/status/context-sharing-audit-2026-09-12.md §W3 (G3.2) and §W4, plus its correction header; ADR 0122 §"Alternatives rejected" (this unit was raised and deliberately deferred out of that session — read why); ADR 0121 §4 and CodebaseMap.get_relevant_edges; ADR 0006 (deterministic scoring split from LLM narrative — the matcher stays deterministic); agent_core/agents/incident_learning.py in full.
+
+Verified true, do not re-derive: incident_learning.py:100-103 is exactly `f in candidate_files or Path(f).name in candidate_basenames`. Exact path or basename, no graph. IncidentRecord already carries matched_files. _compute_blast_radius_score already emits a confidence note when the graph has no edges for a file.
+
+THE POINT OF THIS SESSION IS THE BEHAVIOUR CHANGE, NOT THE ALGORITHM. `agent-cli correct` refuses to act when no incident matches (audit W4 — a safety property, by design). Widening the match makes that refusal fire on different inputs. Decision 4 in the catalog entry is therefore the one that matters most; do not treat it as a footnote to decisions 1-3.
+
+Work decisions 1-4 from the catalog entry. Insist on decision 3: a graph-assisted match that cannot report HOW it matched is worse than the exact match it replaces — settle the per-record match basis, and remember a new field on IncidentRecord needs a default and changes map/04-data-contracts.md.
+
+Note the evidence problem up front: this repo has NO `incidents/` directory, so no widened match can be verified here against real data. Decide whether the spec's first task builds a fixture corpus (and says plainly that it is a fixture), or whether the unit waits for a repo with real postmortems. Do not let "verified against fixtures" be reported later as "verified".
+
+Record each answer where the spec says, write spec-plan + tasks/ with measurable Evaluation Criteria, flip the Status line, append ONE dated entry to docs/status/agent-context.md, run `uv run python scripts/spec_status_rollup.py --write`. Stop. Do not implement.
+
+Open by telling me which decisions you can close from existing ADRs and which need my answer.
+```
+
+### A10 — Which agent consumes a reliability or drift digest, and at what gate · `agent-context` — **Mode A**
+
+**Start from the corrected premise, not the audit's original wording.** Re-checked against the code
+on 2026-09-12:
+
+- **G5.1 was false and is withdrawn.** The architecture-compliance audit *does* feed forward:
+  `agent_core/sre_digest.py:132` reads the latest `kind="compliance"` `audit_reports` row into the
+  SRE `SignalBundle`, and the module docstring says "consumed, not re-run".
+- **G7.1 was half false and is narrowed.** The SRE reliability digest reaches **a human** —
+  `agent_monitoring/api/_app.py:2407` attaches the latest repo-scoped `kind="reliability"` digest
+  when a ratification gate opens on arc42 §11 (unit D4,
+  [ADR 0073](../decisions/0073-release-evidence-attaches-to-a-ratification-gate-it-never-merges-into-the-sections-text.md)),
+  which is exactly where the product intends release evidence to land.
+
+So the real chain is `compliance audit → SRE bundle → reliability digest → §11 sign-off gate`, and
+what is actually open is **agent-to-agent** reuse: the reliability digest reaches no other *agent*,
+and **G6.1's infra drift digest reaches nobody at all** — that half of the original finding stands
+and is the stronger case of the two.
+
+**This is a design question, not a wiring omission**, which is why it is Mode A with no Mode B
+attached until it answers itself. It may well close as "nothing should consume these" — a legitimate
+outcome, and cheaper than building a consumer nobody asked for.
+
+**Open decisions:**
+
+1. **Which agent, if any.** Feature Planning (G1.2 — a feature touching deployment config sees no
+   drift context)? Change Impact? Or none?
+2. **At what gate, and as what.** Evidence attached at a gate (the D4 precedent — evidence
+   *attaches*, it never merges into a section's text, ADR 0073) or context in a prompt? These are
+   different contracts with different staleness behaviour.
+3. **Staleness.** A digest is a point-in-time read. [ADR 0039](../decisions/0039-blocking-edges-have-no-budget-staleness-is-surfaced-not-enforced.md) —
+   surfaced, never enforced — governs how an old one is shown.
+4. **Whether G7.2 belongs here.** Deployment failures becoming incident records touches
+   [ADR 0035](../decisions/0035-only-human-decisions-ratify-each-persona-has-a-decision-queue.md)'s
+   "only human decisions ratify" — auto-drafting a postmortem is a ratification question, and may
+   deserve its own Mode A rather than riding this one.
+
+**Done.** Defined by its own Mode A — including the outcome "no agent should consume these, and here
+is why", recorded as an ADR so it is not rediscovered.
+
+```
+Refer to CLAUDE.md and unit-catalog.md. Mode A decision session, stream `agent-context`, for unit-catalog entry A10 — which agent should consume a reliability or drift digest, and at what gate. NO CODE (N17).
+
+START FROM THE CORRECTED PREMISE. The context-sharing audit's original G5.1 and G7.1 wording is WRONG and was corrected in place on 2026-09-12 — read the correction header of docs/status/context-sharing-audit-2026-09-12.md and ADR 0122 §0 before the findings themselves. Specifically: the compliance audit DOES feed forward (sre_digest.py:132 reads the kind="compliance" row into the SRE SignalBundle), and the reliability digest DOES reach a human (api/_app.py:2407 attaches it when a gate opens on arc42 §11, unit D4 / ADR 0073). Do not open this session by "fixing" either of those.
+
+What is actually open: agent-to-agent reuse. The reliability digest reaches no other AGENT, and G6.1's infra drift digest reaches nobody at all — that second half is the stronger case.
+
+Read: ADR 0073 (release evidence ATTACHES to a ratification gate, it never merges into a section's text — the precedent for decision 2); ADR 0039 (staleness is surfaced, never enforced); ADR 0035 (only human decisions ratify — this is what makes decision 4 a decision); ADR 0061 and ADR 0057 (Track C is read-and-propose); agent_core/sre_digest.py and the InfraDigestAgent in full; audit §W5, §W6, §W7.
+
+Work decisions 1-4 from the catalog entry. "No agent should consume these" is a legitimate and possibly correct outcome — if that is where the evidence lands, record it as an ADR with its reasoning so the next audit does not rediscover it as a gap. Do not build a consumer nobody asked for.
+
+For decision 4, make an explicit call on whether G7.2 (a deployment failure becoming an incident record) rides this unit or gets its own Mode A. Auto-drafting a postmortem touches "only human decisions ratify" — if it rides along, its ratification question must be answered here, not assumed.
+
+Record each answer as an ADR or a Verified Decision. If the outcome is a build, write spec-plan + tasks/ with measurable Evaluation Criteria; if the outcome is "nothing to build", the ADR IS the deliverable and there is no spec. Either way append ONE dated entry to docs/status/agent-context.md and run `uv run python scripts/spec_status_rollup.py --write`. Stop. Do not implement.
+
+Open by telling me which decisions you can close from existing ADRs and which need my answer.
+```
 
 ### R1 — Deploy packaging for the webhook receiver · `deployment` — **🟡 `tasks/03` only**
 
@@ -247,7 +431,9 @@ history and need no entry here.** Specs are never renumbered.
 | phase-3/04 Prod UX error digest | **A3** (on hold) |
 | phase-b/05 Eval harness | **A4** |
 
-**Units with no existing spec:** **X1**, **X2**, **R18**.
+**Units with no existing spec:** **X1**, **X2**, **R18**, **A8**, **A9**, **A10** (the last three are
+Mode A first — the spec is their Mode A's output, under `phase-3/` for A8 and `phase-b/` for A9/A10
+unless their Mode A says otherwise).
 
 ## Cross-cutting gaps still open
 
@@ -257,6 +443,13 @@ history and need no entry here.** Specs are never renumbered.
 | No live end-to-end run against a real repo + model | **X2** |
 | No automatic eval gate — prompt changes ship unverified | **A4** |
 | The SRE / Ops approver cannot see a proposed cloud change per resource | **R18** (after S7 is in use) |
+| `query_observability` (A6) is built, tested and has **zero production callers** — the push-alert → enrich → learn arc is joined by nothing | **A8** (Mode A first; may prove to be gated on **A2**) |
+| Incident correlation is exact-path-or-basename only — a renamed file silently loses its own postmortem | **A9** |
+| The reliability digest reaches a human (arc42 §11 gate, unit D4) but no other **agent**; the infra drift digest reaches nobody | **A10** |
+| A deployment failure never becomes an incident record (G7.2) — the only bridge is a human writing a postmortem. Auto-drafting touches [ADR 0035](../decisions/0035-only-human-decisions-ratify-each-persona-has-a-decision-queue.md)'s "only human decisions ratify" | **A10** decides whether it rides along or gets its own Mode A |
+| A feature run carries no Track C (infra/CI) context — a feature changing deployment config sees no drift or pipeline signal (G1.2) | **A10** decision 1 |
+| The narrowed one-hop prompt payload's **quality is unmeasured** (CX.2) — two diffs, one sample each ([ADR 0121](../decisions/0121-the-prompt-payload-is-the-one-hop-neighbourhood-the-blast-radius-score-stays-two-hop.md) records this honestly). A *measurement* session, not a correction session — **run it before any further payload cut** | unscheduled; no unit |
+| The 400-edge payload cap is calibrated on this repo's 2,956-edge map (G1.5); a much larger repo hits it every run. `edges_omitted` keeps it honest, nothing trends it | unscheduled — **needs a repo an order of magnitude larger**; do not retune on this one |
 | Incident Learning → Code Correction is the one genuine agent-to-agent hand-off with no typed packet. Deliberately left untyped ([ADR 0103](../decisions/0103-the-admission-boundary-reaches-every-gate-an-ingress-produces-a-packet-it-does-not-consume-one.md) §7 / VD12) — the six types are frozen and the live trigger does not exist yet | gated on **A2** (phase-3/03); the only place a seventh packet type may be argued |
 | The reactive arc has no live production input — Incident Learning reads only local `incidents/*.md` | **A6** (the substrate) is built; the inbound route **A2** stays customer-driven |
 | Agents can't reason about an org's live cloud beyond what R6–R10 cover | (R6–R10 built; extension is customer-driven) |
@@ -264,3 +457,15 @@ history and need no entry here.** Specs are never renumbered.
 ### Homeless by decision
 
 - **The triage agent (A5)** is a named gap with no unit scheduled and no date.
+
+### Owed chores (not units — do them wherever they are cheap)
+
+- **`claude plugin validate --strict`** against `claude_plugin/` at version **0.6.11**. The plugin
+  was bumped by [ADR 0122](../decisions/0122-a-truncated-empty-reply-raises-at-the-client-and-change-impacts-ceiling-rises-to-12000.md) §5
+  (the `feature-planning` SKILL.md gained a generated rules bullet and a context-key line), but the
+  `claude` CLI was not on PATH in that session. `scripts/render_agent_rules.py` reports the rules
+  consistent across all four agents, so what changed is checked; the **manifest** validation is owed.
+- **Two broken ADR links in `docs/status/agent-context.md`** (~lines 3148 and 3180, from a session
+  earlier than 2026-09-12): `0096-the-repo-profile-is-an-execution-contract.md` and
+  `0046-a-prompt-change-is-a-config-change-effective-prompt-hash.md`. Neither file exists under that
+  name. Left alone because they sit inside another session's dated entry.
