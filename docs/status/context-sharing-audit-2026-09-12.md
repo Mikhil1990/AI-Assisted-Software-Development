@@ -15,9 +15,17 @@ review,dossier,native,onboard,docs_ops}.py`, `agent_core/integrations/observabil
 that are not dead ends, and G10.1 claimed a missing flow that mechanically exists. Two of the three
 would have sent a follow-up session to "fix" something that already works. Corrections are marked
 **[CORRECTED 2026-09-12]** at each site and in §3's table; the original wording is kept struck
-through rather than deleted, since this is a dated ledger. Everything else in this audit was
-re-verified and stands. See [ADR 0122](../decisions/0122-a-truncated-empty-reply-raises-at-the-client-and-change-impacts-ceiling-rises-to-12000.md)
+through rather than deleted, since this is a dated ledger. See [ADR 0122](../decisions/0122-a-truncated-empty-reply-raises-at-the-client-and-change-impacts-ceiling-rises-to-12000.md)
 for what the follow-up session actually did.
+
+**Re-verified (2026-09-13, fourth pass):** G3.1 and G3.2's fixes **have landed in the code** —
+spec [phase-3/08](../constitution/specs/phase-3/08-postmortem-observability-enrichment/spec-plan.md)
+(unit A8, `built`, pytest 660) and
+spec [phase-3/09](../constitution/specs/phase-3/09-graph-assisted-incident-correlation/spec-plan.md)
+(unit A9, `built`, pytest 669) are both closed, and their code is verified in
+`agents/incident_learning.py` (enrichment call at `:146`, `graph_neighbor` match basis at `:131`).
+The §3 rows and W3/W4 verdicts were still describing them as open; they are updated below.
+Baseline is now `669 passed, 12 skipped`.
 
 **Update (2026-09-12, later):** revised after the payload-cut + model-routing session
 (−78% Change Impact prompt, ADR 0121). W1's payload description, W2's model routing,
@@ -49,24 +57,35 @@ truncation; deterministic scoring. Model routing at this workflow's sub-agent ca
 fixed in the payload-cut session (feature-build self-check's `change_impact` sub-agent had been
 running on the wrong model — now resolved at the caller per ADR 0005).
 
-**Gaps:**
-- **G1.1** Feature Planning consumes only `product_understanding` + `rules` + clarifying answers
-  (`feature_planning.py::execute`) — it never runs Incident Learning and never sees
-  `past_incidents`. A plan for code with a recent incident history is made blind to it.
-- **G1.2** Infra/CI context (Track C fields) is never present in a feature-lifecycle run — a
-  feature changing deployment config sees no drift/pipeline context.
-- **G1.3** `feature_build._self_check` swallows a failed self-check: on exception it logs a
-  warning and returns `""`, so `FeatureBuildResult.self_check_report` is empty and reads the same
-  as "no findings". The failure is not distinguishable downstream.
-- **G1.4** *(new, from the payload-cut session)* The `endpoints` list was never diff-scoped at any
-  depth: 227/228 rows have an empty `handler_file`, so the substring filter matched every file —
-  the graph genuinely lacks `file_path` on 291/292 Route nodes, so the projector is faithful and
-  **no projection rule can fix scoping; only table rendering (−79%) contains the bloat**. The
-  payload still carries unscoped endpoints.
-- **G1.5** *(new)* The 400-edge cap is calibrated on this repo's 2,956-edge map; the session itself
+**Gaps (re-verified 2026-09-13):**
+- ~~**G1.1** Feature Planning never sees `past_incidents`.~~ **CLOSED** — ADR 0122 §5: Incident
+  Learning runs on the `plan`/`level-2`/`build` callers and the planning prompt has a
+  `{{PAST_INCIDENTS}}` slot.
+- ~~**G1.2** No Track C context in feature runs.~~ **CLOSED as a settled decision** — ADR 0123:
+  no agent consumes the reliability/drift digests *by design* (scoped cloud reads per ADR 0057;
+  SRE's reach was always D4 alone per ADR 0061; ADR 0073's attach-to-gate is the contract if a
+  consumer is ever evidenced). The audit's framing of this as an open gap was wrong.
+- ~~**G1.3** `_self_check` swallows a failed self-check.~~ **CLOSED** — ADR 0122 §4:
+  `_self_check` returns `(report, error)`, `FeatureBuildResult.self_check_error` is set, and the
+  detail reads "(self-check FAILED: …)".
+- ~~**G1.4** The `endpoints` list was never diff-scoped at any depth: 227/228 rows have an empty
+  `handler_file`, so the substring filter matched every file.~~ **[CORRECTED 2026-09-13 — the
+  original diagnosis was half right.** The graph does genuinely lack `file_path` on 291/292 Route
+  nodes (that half stands, and no projection rule can recover the missing source location — the
+  fix belongs in the `codebase-memory-mcp` indexer). But the "matched every file" bloat was not the
+  indexer's fault: `CodebaseMap.get_relevant_endpoints`
+  (`agent_core/context/codebase_map.py:98-105`) matched with `handler in f or f in handler`, and
+  Python's `"" in f` is `True` for any non-empty `f` — so every endpoint with an empty
+  `handler_file` false-matched every diff, regardless of relevance. **CLOSED 2026-09-13** — guarded
+  the empty-handler case (`if handler and any(...)`), so unscoped endpoints are now correctly
+  dropped from the diff-scoped payload instead of being force-included. Verified: a diff touching
+  an unrelated file now returns 0 matched endpoints (previously would have returned all 228);
+  `uv run pytest` 669 passed, 12 skipped, no regression. Recovering the *true* handler file per
+  endpoint (the indexer half) remains open — that's a `codebase-memory-mcp` fix, out of scope here.
+- **G1.5 — OPEN** The 400-edge cap is calibrated on this repo's 2,956-edge map; the session itself
   flags that a much larger repo will hit the cap on every run. `edges_omitted` keeps it honest,
   but prompt quality on big repos is unmeasured.
-- **G1.6** *(new, observational)* `rules` / `synced_docs` / `session_digests` are **empty on this
+- **G1.6 — OPEN** *(observational)* `rules` / `synced_docs` / `session_digests` are **empty on this
   repo** — the doc half of the payload currently contributes nothing in practice; the doc-sync
   side of context sharing is untested against a repo that actually has them populated.
 
@@ -77,19 +96,19 @@ running on the wrong model — now resolved at the caller per ADR 0005).
 artifact fetch (`prepare_tenant_artifacts`), GitHub App token exchange, human `pr_review` gate
 before anything is posted.
 
-**Verdict: ADEQUATE.** *(Update: the payload-cut session found and fixed two model-routing bugs on
+**Verdict: GOOD (upgraded from adequate).** The payload-cut session fixed two model-routing bugs on
 this workflow's paths — `agent-cli review`'s `change_impact` sub-agent and the hosted
 `impact-pr`'s `product_understanding` sub-agent had each been running on the wrong model
-(ADR 0069 classes); fixed at the caller, ADR 0005 untouched. That resolves what would otherwise
-have been a third gap here.)*
+(ADR 0069 classes); fixed at the caller, ADR 0005 untouched.
 
-**Gaps:**
-- **G2.1** `PRReviewAgent._merge_recommendation` (`agents/pr_review.py:60`) classifies severity by
-  **string-matching emoji/text** ("🔴 High", "breaking") in the LLM's markdown report. Brittle and
-  silent-failing: reword the report and the recommendation degrades to "Review required" with no
-  signal. The structured `blast_radius_score` already exists in context but is unused here.
-- **G2.2** PR review never runs Incident Learning — a PR touching previously-incident-prone files
-  gets no incident citations, unlike `impact`/`correct`.
+**Gaps (re-verified 2026-09-13):**
+- ~~**G2.1** Merge recommendation classifies severity by **string-matching emoji/text** in the
+  LLM's markdown report.~~ **CLOSED** — ADR 0122 §4: `_merge_recommendation` reads the
+  deterministic `blast_radius_score.severity_label` via `_RECOMMENDATION_BY_LABEL`; the text match
+  is only a fallback for an absent score.
+- ~~**G2.2** PR review never runs Incident Learning.~~ **CLOSED** — ADR 0122 §5: Incident Learning
+  runs inside `PRReviewAgent.execute` between PU and CIA, filling CIA's existing
+  `{{PAST_INCIDENTS}}` slot.
 
 ### W3. Incident learning (postmortem correlation)
 *Entry point: runs inside `correct`, `impact`, `native`, `eval_harness`, `dossier`*
@@ -98,26 +117,36 @@ have been a third gap here.)*
 resolves files via frontmatter or fix-commit `git show`, correlates against modified/related
 files, writes `past_incidents` with `matched_files` and blind-spot notes.
 
-**Verdict: WEAK LINK — two gaps, both implementable.**
+**Verdict (re-verified 2026-09-13): GOOD — upgraded from weakest link; both gaps below are now closed in code.**
 
-**Gaps:**
-- **G3.1** `query_observability` (A6: Azure Monitor, CloudWatch, GCP Errors, Supabase) is fully
-  built and tested but has **zero production callers** (grep: only `tests/agent_core/
-  test_observability_readonly.py`). The push-alert → enrich → learn path is not connected;
-  incidents enter only as hand-written markdown.
-- **G3.2** Correlation is exact-path **or basename** matching (`incident_learning.py:100-103`).
-  A renamed/moved file breaks the link. The dependency graph (`ProductRules` /
-  `codebase-map.json` edges) is not consulted — a graph-neighborhood match would survive renames.
-- (Context: spec phase-3/03 incident alert ingestion is deferred — consistent with G3.1's
-  missing callers, but A6 enrichment could be wired independently.)
+**Gaps (closed):**
+- ~~**G3.1** `query_observability` (A6: Azure Monitor, CloudWatch, GCP Errors, Supabase) is fully
+  built and tested but has **zero production callers**. The push-alert → enrich → learn path is not
+  connected; incidents enter only as hand-written markdown.~~
+  **CLOSED 2026-09-13** — spec [phase-3/08](../constitution/specs/phase-3/08-postmortem-observability-enrichment/spec-plan.md)
+  (unit A8, `built`, pytest 660) per [ADR 0124](../decisions/0124-a8-enriches-postmortems-in-place-it-does-not-wait-on-a2.md):
+  a postmortem naming `observability_provider`/`observability_ref` frontmatter gets a bounded live
+  enrichment pull (`incident_learning.py:141-152` — the production caller that was missing), with
+  enrichment failures recorded as blind spots, never fatal. Deliberately does **not** wait on A2 —
+  spec phase-3/03 live alert ingestion stays deferred.
+- ~~**G3.2** Correlation is exact-path **or basename** matching (`incident_learning.py:100-103`).
+  A renamed/moved file breaks the link. The dependency graph is not consulted.~~
+  **CLOSED 2026-09-13** — spec [phase-3/09](../constitution/specs/phase-3/09-graph-assisted-incident-correlation/spec-plan.md)
+  (unit A9, `built`, pytest 669) per [ADR 0125](../decisions/0125-incident-correlation-widens-to-one-hop-graph-adjacency-with-a-per-file-match-basis.md):
+  matching widens to exact-path → basename → **one-hop graph adjacency**, with a per-file
+  `match_basis` recorded (`incident_learning.py:125-133`) and a missing/edge-less map degrading
+  the graph path without erroring (VD8). Additive only: the two original bases stay first, and
+  `correct`'s "refuses to act when no incident matches" gate is untouched; verified against a
+  fixture corpus in `tasks/02`.
 
 ### W4. Bug / code correction (`agent-cli correct`)
 **What is shared:** full closed loop PU → Incident Learning → CIA → Code Correction; incident
 JSON in the correction prompt; refuses to act when no incident matches (safety-first, by design);
 `profile_command_uninvokable` distinguishes stale-repo-profile failures from test failures (D9/ADR 0098).
 
-**Verdict: GOOD but capped by postmortem coverage** (see G3.1/G3.2 — correction quality is
-bounded by manually authored postmortems).
+**Verdict: GOOD.** Correction quality was capped by postmortem coverage; enrichment (A8) and
+graph-adjacency matching (ADR 0125) now widen what the corpus catches, without touching the
+refusal gate.
 
 ### W5. Architecture compliance audit
 *Entry point: `cli/audit.py`; deterministic pass `agent_core/audit.py` + `ArchitectureAuditAgent`*
@@ -233,11 +262,11 @@ profile (legacy fields kept, unused, documented).
 
 ## 2b. New cross-cutting finding from the payload-cut session
 
-- **CX.1** At the configured `max_tokens: 4000`, LLM calls hit `finish_reason: length` — GLM 5.3
+- **CX.1** ~~At the configured `max_tokens: 4000`, LLM calls hit `finish_reason: length` — GLM 5.3
   (a reasoning model) spent ~2,900 tokens reasoning and one run returned 4,000 tokens of reasoning
-  with **empty content**. Pre-existing (not caused by the payload cut), and the same silent-failure
-  class as G1.3 and ADR 0119 §2's guard for class D. Every workflow that reads an agent's output
-  (all of W1–W7, W11–W13) is exposed to this. Deserves its own measurement per the session.
+  with **empty content**.~~ **CLOSED** (ADR 0122): reproduced 3/3 on `change_impact` — every run
+  returned an empty report, not intermittent — and the client now raises `LLMEmptyContentError`
+  instead of silently continuing; Change Impact's ceiling rose to 12,000.
 - **CX.2** The quality of the narrowed (one-hop, ≤400-edge) context is **not measured** — the
   session's own check was two diffs, one sample each: same severity verdict, same core findings,
   each variant surfacing one finding the other missed. ADR 0121 records this honestly rather than
@@ -250,13 +279,13 @@ profile (legacy fields kept, unused, documented).
 | G1.1 | W1 Feature | ~~Planning never sees `past_incidents`~~ **CLOSED 2026-09-12** — Incident Learning runs on `plan`/`level-2`/`build`; `{{PAST_INCIDENTS}}` in the planning prompt's stable half ([ADR 0122](../decisions/0122-a-truncated-empty-reply-raises-at-the-client-and-change-impacts-ceiling-rises-to-12000.md) §5) | missing context |
 | G1.2 | W1 Feature | no Track C context in feature runs | missing context |
 | G1.3 | W1 Feature | ~~self-check failure indistinguishable from "clean"~~ **CLOSED 2026-09-12** — `FeatureBuildResult.self_check_error` ([ADR 0122](../decisions/0122-a-truncated-empty-reply-raises-at-the-client-and-change-impacts-ceiling-rises-to-12000.md) §4) | silent failure |
-| G1.4 | W1 Feature | `endpoints` payload never diff-scoped (Route nodes lack `file_path`); only table rendering contains it | payload quality |
+| G1.4 | W1 Feature | ~~`endpoints` payload never diff-scoped~~ **PARTLY CLOSED 2026-09-13** — the false-match bug (empty `handler_file` matched every diff) is fixed in `codebase_map.py::get_relevant_endpoints`; the indexer-side cause (Route nodes lack `file_path`) is a `codebase-memory-mcp` fix, stays open | payload quality |
 | G1.5 | W1 Feature | 400-edge cap calibrated on a 2,956-edge map; big repos hit it every run | calibration |
 | G1.6 | W1 Feature | `rules`/`synced_docs`/`session_digests` empty on this repo — doc context untested in practice | observation |
 | G2.1 | W2 PR review | ~~emoji string-matching for merge recommendation~~ **CLOSED 2026-09-12** — reads `blast_radius_score.severity_label`, text match kept as fallback ([ADR 0122](../decisions/0122-a-truncated-empty-reply-raises-at-the-client-and-change-impacts-ceiling-rises-to-12000.md) §4) | brittleness |
 | G2.2 | W2 PR review | ~~no incident citations in PR review~~ **CLOSED 2026-09-12** — Incident Learning runs in `PRReviewAgent.execute` between PU and CIA; fills CIA's existing `{{PAST_INCIDENTS}}` slot ([ADR 0122](../decisions/0122-a-truncated-empty-reply-raises-at-the-client-and-change-impacts-ceiling-rises-to-12000.md) §5) | missing context |
-| G3.1 | W3 Incident | `query_observability` built but unwired (no production caller). **Mode A closed 2026-09-13** ([ADR 0124](../decisions/0124-a8-enriches-postmortems-in-place-it-does-not-wait-on-a2.md), spec [phase-3/08](../constitution/specs/phase-3/08-postmortem-observability-enrichment/spec-plan.md)) — postmortem-triggered bounded enrichment, not gated on A2; `tasks/01`–`02` written, Mode B not yet run. Row stays open until the code lands | built-but-unwired |
-| G3.2 | W3 Incident | basename-only correlation; graph unused | weak logic |
+| G3.1 | W3 Incident | ~~`query_observability` built but unwired (no production caller)~~ **CLOSED 2026-09-13** — spec [phase-3/08](../constitution/specs/phase-3/08-postmortem-observability-enrichment/spec-plan.md) `built` (unit A8, pytest 660), [ADR 0124](../decisions/0124-a8-enriches-postmortems-in-place-it-does-not-wait-on-a2.md); enrichment call verified at `incident_learning.py:141-152`, failures degrade to blind spots | built-but-unwired → fixed |
+| G3.2 | W3 Incident | ~~basename-only correlation; graph unused~~ **CLOSED 2026-09-13** — spec [phase-3/09](../constitution/specs/phase-3/09-graph-assisted-incident-correlation/spec-plan.md) `built` (unit A9, pytest 669), [ADR 0125](../decisions/0125-incident-correlation-widens-to-one-hop-graph-adjacency-with-a-per-file-match-basis.md); one-hop `graph_neighbor` match basis verified at `incident_learning.py:125-133`, additive over path/basename | weak logic → fixed |
 | ~~G5.1~~ / ~~G6.1~~ | W5/W6 Audits | **G5.1 WITHDRAWN 2026-09-12 — it was false:** `sre_digest.py:132` reads the latest `kind="compliance"` row into the SRE bundle. **G6.1 NARROWED 2026-09-12 (A10 session) — "reaches nobody" was also false:** `agent-cli infra-audit --report-baseline` (built, D4) posts the drift narrative into arc42 §07 as the section's own `observed` text — a human ratifying §07 sees it. **A10 closed both G6.1 and the rest of this row as "no agent consumer, by design"** ([ADR 0123](../decisions/0123-no-agent-consumes-the-reliability-or-drift-digest-both-already-reach-a-human.md)) | closed |
 | ~~G7.1~~ | W7 Track C | **NARROWED 2026-09-12 — "reaches nobody" was false:** it reaches a human at the arc42 §11 sign-off gate (`_app.py:2407`, unit D4). **CLOSED 2026-09-12 (A10 session)** — the agent-reuse half is decided "no agent," per [ADR 0123](../decisions/0123-no-agent-consumes-the-reliability-or-drift-digest-both-already-reach-a-human.md) | closed |
 | G7.2 | W7 Track C | deployment failures never become incident records. **Deliberately split out of A10 2026-09-12** — named as unit **A11** ([roadmap/unit-catalog.md](../roadmap/unit-catalog.md)), not queued | missing write-back |
@@ -266,13 +295,10 @@ profile (legacy fields kept, unused, documented).
 
 ## 4. Recommended implementation order (for the follow-up session)
 
-1. **G3.1 — wire `query_observability` into the incident path.** Plumbing exists and is
-   fixture-tested; needs a caller (e.g. an enrichment step in `IncidentLearningAgent` or the
-   alert-receive path per ADR 0068/0072's push-triggered, pull-enriched pattern — *no poller*).
-   Highest value per unit of work.
-2. **G3.2 — graph-assisted incident correlation.** In `incident_learning.py`, extend matching with
-   graph-neighborhood lookup via `ProductRules`/`codebase-map.json` edges (files already loaded in
-   PU). Keeps basename match as fallback.
+1. ~~**G3.1 — wire `query_observability` into the incident path.**~~ **DONE 2026-09-13** —
+   phase-3/08 `built` (A8, ADR 0124).
+2. ~~**G3.2 — graph-assisted incident correlation.**~~ **DONE 2026-09-13** — phase-3/09 `built`
+   (A9, ADR 0125).
 3. **G1.1 — give Feature Planning `past_incidents`.** Run `IncidentLearningAgent` in
    `cmd_plan`/`cmd_plan_build` before Feature Planning and inject a summary slot in its prompt.
 4. **G2.1 — use `blast_radius_score` in `PRReviewAgent._merge_recommendation`** instead of emoji
@@ -307,3 +333,26 @@ top of the queue and both were deliberately not started** — G3.1 is a new seam
 and needs Mode A; G3.2 widens which incidents `agent-cli correct` acts on, which changes the "refuses
 to act when no incident matches" safety property, and this repo has no `incidents/` directory to
 verify a widened match against. Items 9 (CX.2), 10 and 11 are untouched.
+
+**Status as of 2026-09-13:** items 1 and 2 are **done** — Mode A ran (ADR 0124 for G3.1, ADR 0125
+for G3.2) and both specs are `built` (phase-3/08, pytest 660; phase-3/09, pytest 669), verified in
+source above. **G1.4's false-match half is also done** (2026-09-13, no ADR — bug fix, not a seam):
+`agent_core/context/codebase_map.py::get_relevant_endpoints` now requires a non-empty `handler_file`
+before matching, so an endpoint with an unknown handler is dropped from the diff-scoped payload
+instead of false-matching every diff. Verified: an unrelated file now returns 0 matched endpoints
+(previously all 228); `uv run pytest` 669 passed, 12 skipped, no regression. The indexer half
+(recovering the true handler file for the 291/292 Route nodes missing `file_path`) is out of scope
+for this repo and stays open. **The remaining queue, in order:**
+
+1. **CX.2 — controlled payload-quality comparison** (more diffs, narrowed vs full) before any
+   further prompt-cutting changes. Still just two one-off samples.
+2. **G1.4 (indexer half only) — recover `file_path` on Route nodes** in `codebase-memory-mcp`
+   itself; this repo's projector is faithful to what the graph gives it, so nothing more is
+   fixable here.
+3. **G1.5 — recalibrate the 400-edge cap** against a larger repo (or make it map-size-aware)
+   before onboarding a big customer repo.
+4. **G7.2 — deployment-failure → incident record:** unit **A11** in the catalog, deliberately
+   **not queued**; its own Mode A (ratification design per ADR 0035) when evidence asks for it.
+5. **G1.6 / G10.1 (merged observation) — exercise the doc half of the payload** on a repo with
+   populated `rules`/`synced_docs`/`session_digests`; the flow exists end to end but has never run
+   against real data.

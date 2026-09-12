@@ -100,7 +100,7 @@ class CodebaseMap:
         relevant = []
         for ep in self.data.endpoints:
             handler = ep.handler_file
-            if any(handler in f or f in handler for f in files):
+            if handler and any(handler in f or f in handler for f in files):
                 relevant.append(ep)
         return relevant
 
