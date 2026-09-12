@@ -27,11 +27,12 @@ Status legend: ✅ implemented & runnable · ⚠️ code-complete, needs live en
 |---|---|
 | **Invoked by** | `agent-cli impact\|correct\|build`; skill `incident-learning` via `scripts/run_incident_learning.py` |
 | **Core** | `agent_core/agents/incident_learning.py::IncidentLearningAgent` (+ `_parse_postmortem`) |
-| **Reads** | `<target-repo>/incidents/*.md` — markdown with YAML frontmatter (`title`, `date`, `severity`, `files`, `commit`) |
-| **Matches on** | `ContextBus.modified_files` ∪ `product_understanding.related_files`, by full path **and** basename |
-| **Writes** | `ContextBus.past_incidents: List[IncidentRecord]`; blind spots → `metadata["incident_blind_spots"]` |
+| **Reads** | `<target-repo>/incidents/*.md` — markdown with YAML frontmatter (`title`, `date`, `severity`, `files`, `commit`, and — unit A8, spec [phase-3/08](../../specs/phase-3/08-postmortem-observability-enrichment/spec-plan.md), [ADR 0124](../../../decisions/0124-a8-enriches-postmortems-in-place-it-does-not-wait-on-a2.md) — optional `observability_provider`/`observability_ref`/`observability_binding`) |
+| **Matches on** | `ContextBus.modified_files` ∪ `product_understanding.related_files`, by full path, basename, **and** — unit A9, spec [phase-3/09](../../specs/phase-3/09-graph-assisted-incident-correlation/spec-plan.md), [ADR 0125](../../../decisions/0125-incident-correlation-widens-to-one-hop-graph-adjacency-with-a-per-file-match-basis.md) — one graph hop via its own `CodebaseMap(repo_root / "codebase-map.json")` load (same load/degrade shape as `ProductUnderstandingAgent`; missing file or zero edges → graph matching contributes nothing, exact/basename unaffected) |
+| **Calls** | `agent_core.integrations.observability.base.query_observability` (A6) once per already-matched postmortem naming a provider — a bounded pull, never a sweep; `TenantEnvironment` built in-process, no `org_id`/tenant-registry lookup (ADR 0124 §2); `CodebaseMap.trace_dependencies([f], max_depth=1)` (A9) as a bounded per-file boolean check, never an unbounded list |
+| **Writes** | `ContextBus.past_incidents: List[IncidentRecord]` (now carries `.enrichment: Optional[dict]`, populated from `ObservabilitySignal.to_postmortem_dict()`; and `.match_basis: Dict[str, str]`, one of `exact_path`/`basename`/`graph_neighbor` per file in `matched_files` — A9); blind spots (including a failed enrichment call) → `metadata["incident_blind_spots"]` |
 | **Docs** | [blocks/incident-learning.md](../../../architecture/blocks/incident-learning.md) |
-| **Note** | No LLM call. Live feeds (PagerDuty/Sentry) ⬜ not built |
+| **Note** | No LLM call. Live feeds (PagerDuty/Sentry) ⬜ not built. A6's first production caller (closes audit gap G3.1) |
 
 ## F2b — Policy Guardrail Proposal ✅ (phase-3/05 tasks 01–02 done 2026-08-24; write path retargeted to the hosted repo profile, phase-d/18 `tasks/06`, 2026-09-06, ADR 0097)
 

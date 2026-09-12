@@ -1,0 +1,38 @@
+name: Eval Gate
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "agent_core/prompts/**"
+      - "agent_core/eval_harness.py"
+      - "agent_core/agents/change_impact.py"
+      - "agent_core/agents/product_understanding.py"
+      - "agent_core/agents/incident_learning.py"
+      - "tests/fixtures/eval_cases/**"
+      - ".github/workflows/eval-gate.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  eval-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install uv
+        run: pip install --disable-pip-version-check uv
+
+      - name: Sync dependencies
+        run: uv sync
+
+      - name: Run eval harness against live model
+        env:
+          FIREWORKS_API_KEY: ${{ secrets.FIREWORKS_API_KEY }}
+        run: uv run agent-cli eval

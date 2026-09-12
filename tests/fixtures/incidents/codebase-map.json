@@ -1,0 +1,8 @@
+{
+  "root": "",
+  "edges": [
+    {"from": "core/auth.py", "to": "core/token.py"},
+    {"from": "core/session.py", "to": "core/middle.py"},
+    {"from": "core/middle.py", "to": "core/token.py"}
+  ]
+}

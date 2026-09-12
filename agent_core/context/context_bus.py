@@ -88,6 +88,8 @@ class IncidentRecord(BaseModel):
     commit: str = ""
     postmortem_path: str = ""
     matched_files: List[str] = Field(default_factory=list)
+    match_basis: Dict[str, str] = Field(default_factory=dict)
+    enrichment: Optional[dict] = None
 
 
 class CodeCorrectionResult(BaseModel):

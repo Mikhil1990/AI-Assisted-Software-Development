@@ -5,17 +5,21 @@
 
 ### Entry index — newest first
 
-7 entries, 725 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+11 entries, 1117 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-12 | [phase-3/07 (Plain-language layer and agent-proposed options / unit A7): session B — tasks/03–04](#2026-09-12-phase-307-plain-language-layer-and-agent-proposed-options-unit-a7-session-b-tasks03-04-implemented-spec-complete) | 560–745 |
-| 2026-09-12 | [phase-3/07 (Plain-language layer and agent-proposed options / unit A7): session A — tasks/01–02](#2026-09-12-phase-307-plain-language-layer-and-agent-proposed-options-unit-a7-session-a-tasks01-02-implemented) | 434–559 |
-| 2026-09-01 | [phase-3/06 (Observability connector family / unit A6): tasks/04 implemented — spec complete](#2026-09-01-phase-306-observability-connector-family-unit-a6-tasks04-implemented-spec-complete) | 341–433 |
-| 2026-09-01 | [phase-3/06 (Observability connector family / unit A6): tasks/03 implemented](#2026-09-01-phase-306-observability-connector-family-unit-a6-tasks03-implemented) | 273–340 |
-| 2026-09-01 | [phase-3/06 (Observability connector family / unit A6): tasks/01 reconciled, tasks/02 implemented](#2026-09-01-phase-306-observability-connector-family-unit-a6-tasks01-reconciled-tasks02-implemented) | 196–272 |
-| 2026-08-24 | [phase-3/05 (Policy Guardrail Flow): Task 02 implemented — spec complete](#2026-08-24-phase-305-policy-guardrail-flow-task-02-implemented-spec-complete) | 108–195 |
-| 2026-08-24 | [phase-3/05 (Policy Guardrail Flow): Mode A decisions closed, Task 01 implemented](#2026-08-24-phase-305-policy-guardrail-flow-mode-a-decisions-closed-task-01-implemented) | 27–107 |
+| 2026-09-13 | [phase-3/09 (Graph-assisted incident correlation / unit A9): tasks/01–02 implemented, spec comple](#2026-09-13-phase-309-graph-assisted-incident-correlation-unit-a9-tasks01-02-implemented-spec-complete) | 1016–1141 |
+| 2026-09-13 | [phase-3/09 (Graph-assisted incident correlation / unit A9): Mode A decisions closed, tasks writt](#2026-09-13-phase-309-graph-assisted-incident-correlation-unit-a9-mode-a-decisions-closed-tasks-written) | 934–1015 |
+| 2026-09-13 | [phase-3/08 (Postmortem observability enrichment / unit A8): tasks/01–02 implemented, spec comple](#2026-09-13-phase-308-postmortem-observability-enrichment-unit-a8-tasks01-02-implemented-spec-complete) | 826–933 |
+| 2026-09-13 | [phase-3/08 (Postmortem observability enrichment / unit A8): Mode A decisions closed, tasks writt](#2026-09-13-phase-308-postmortem-observability-enrichment-unit-a8-mode-a-decisions-closed-tasks-written) | 753–825 |
+| 2026-09-12 | [phase-3/07 (Plain-language layer and agent-proposed options / unit A7): session B — tasks/03–04](#2026-09-12-phase-307-plain-language-layer-and-agent-proposed-options-unit-a7-session-b-tasks03-04-implemented-spec-complete) | 564–752 |
+| 2026-09-12 | [phase-3/07 (Plain-language layer and agent-proposed options / unit A7): session A — tasks/01–02](#2026-09-12-phase-307-plain-language-layer-and-agent-proposed-options-unit-a7-session-a-tasks01-02-implemented) | 438–563 |
+| 2026-09-01 | [phase-3/06 (Observability connector family / unit A6): tasks/04 implemented — spec complete](#2026-09-01-phase-306-observability-connector-family-unit-a6-tasks04-implemented-spec-complete) | 345–437 |
+| 2026-09-01 | [phase-3/06 (Observability connector family / unit A6): tasks/03 implemented](#2026-09-01-phase-306-observability-connector-family-unit-a6-tasks03-implemented) | 277–344 |
+| 2026-09-01 | [phase-3/06 (Observability connector family / unit A6): tasks/01 reconciled, tasks/02 implemented](#2026-09-01-phase-306-observability-connector-family-unit-a6-tasks01-reconciled-tasks02-implemented) | 200–276 |
+| 2026-08-24 | [phase-3/05 (Policy Guardrail Flow): Task 02 implemented — spec complete](#2026-08-24-phase-305-policy-guardrail-flow-task-02-implemented-spec-complete) | 112–199 |
+| 2026-08-24 | [phase-3/05 (Policy Guardrail Flow): Mode A decisions closed, Task 01 implemented](#2026-08-24-phase-305-policy-guardrail-flow-mode-a-decisions-closed-task-01-implemented) | 31–111 |
 
 <!-- END GENERATED: log-index -->
 
@@ -743,3 +747,395 @@ this proves wrong in practice, it is a rendering bug in `PacketContents`/`Approv
 `docs/constitution/specs/phase-3/07-plain-language-layer-and-agent-proposed-options/spec-plan.md`,
 `docs/constitution/specs/README.md`, `docs/status/not-built.md`, `docs/roadmap/unit-catalog.md`,
 `CLAUDE.md`. Nothing committed this session (K8).
+
+---
+
+## 2026-09-13 — phase-3/08 (Postmortem observability enrichment / unit A8): Mode A decisions closed, tasks written
+
+**Spec:** [08 — Postmortem observability enrichment](../constitution/specs/phase-3/08-postmortem-observability-enrichment/spec-plan.md)
+
+Mode A decision session, `agent-context`. Unit-catalog entry A8 — wiring the built A6 observability
+family into the incident path (G3.1: `query_observability` has zero production callers). No code
+(N17).
+
+**Decision 2 (the trigger) answered first, per the session's own instruction.** ADR 0072 leaves
+exactly one live inbound alert route — unit A2 (spec phase-3/03) — and it stays `not-built`,
+customer-driven, deferred. A live-alert-triggered A8 would just re-derive A2 under a different
+name, and "A8 cannot ship ahead of A2" was the catalog's own anticipated legitimate outcome. It did
+not hold: `IncidentLearningAgent` already has a non-polling trigger — it reads
+`<repo>/incidents/*.md` on every run of `plan`/`plan-context`/`context`/`correct`/`impact`/`build`/
+`dossier`/PR-review. A postmortem naming an observability provider + reference gets one bounded
+`query_observability` call on that same read. Confirmed with the user over deferring A8 until A2
+ships.
+
+**Four more decisions, three closed from repo evidence, one confirmed with the user:**
+
+1. Does this need a new ADR? Yes (K1) — `IncidentLearningAgent` gains a new dependency edge into
+   `agent_core.integrations.observability`. Closed without asking.
+2. Frontmatter schema — confirmed with the user: `observability_provider` + `observability_ref`,
+   flat, matching `files`/`commit`'s existing shape (over a nested `observability: {...}` block).
+   A third field, `observability_binding`, was added afterward once repo-reading surfaced that only
+   `query_azure_monitor` hard-requires a binding (`tenant_env.azure.log_analytics_workspace_id`) —
+   CloudWatch's `alert_ref` *is* its binding and GCP resolves its project via `SecretResolver`, so
+   no third field was needed for those two; this is recorded as an extension of the user's answer,
+   not a fresh question.
+3. Failure handling — closed from repo evidence: a failed/absent enrichment call is caught and
+   appended to the existing `context.metadata["incident_blind_spots"]` list, the same degrade path
+   an unresolvable `files`/`commit` already uses; `execute()` never raises on it.
+4. Where the enriched result lands — confirmed with the user: a new `IncidentRecord.enrichment:
+   Optional[dict]` field (over folding it into `summary`), so a human-authored account and a
+   machine-fetched signal stay distinguishable to downstream prompts.
+
+**The credential/tenant-plumbing question turned out to be the real design work, found only by
+tracing the call chain — not listed as one of the five decisions going in.** `query_azure_monitor`
+requires a `TenantEnvironment`, and every existing constructor of one (`_tenant_env_for_cloud` in
+`cli/_common.py`, `TenantRegistry.lookup_by_tenant_id`) either builds it from explicit `--cloud`
+CLI args (Track C) or from an `org_id` that **none of the eight `ContextBus`-constructing call
+sites carry today** — `cmd_context`/`cmd_plan_context` in particular are the plugin-facing, local,
+tool-agnostic entry points by design (ADR 0015) and were never meant to know an org id. Threading
+`org_id`/`TenantRegistry` through all eight to make one Azure Monitor precondition satisfiable was
+rejected in favor of building the `TenantEnvironment` in-process from the postmortem's own
+`observability_binding` field, mirroring `_tenant_env_for_cloud`'s existing shape exactly — zero new
+plumbing, zero new CLI flags, credentials still resolve exactly as ADR 0079 already wired them
+inside each adapter.
+
+**Recorded as [ADR 0124](../decisions/0124-a8-enriches-postmortems-in-place-it-does-not-wait-on-a2.md).**
+Spec [phase-3/08](../constitution/specs/phase-3/08-postmortem-observability-enrichment/spec-plan.md)
+written with two task files (`tasks/01` — the enrichment call, in-process `TenantEnvironment`,
+blind-spot degrade, `IncidentRecord.enrichment`; `tasks/02` — fixture end-to-end verification reusing
+phase-3/06's Azure Monitor fixture, plus the docs/map close-out). Status line: `decisions closed
+2026-09-13; ready to schedule`. Unit A9 (graph-assisted correlation) is untouched by this session.
+
+### Files touched
+
+New: `docs/decisions/0124-a8-enriches-postmortems-in-place-it-does-not-wait-on-a2.md`,
+`docs/constitution/specs/phase-3/08-postmortem-observability-enrichment/spec-plan.md`,
+`docs/constitution/specs/phase-3/08-postmortem-observability-enrichment/tasks/01-enrichment-call-and-blind-spot-degrade.md`,
+`docs/constitution/specs/phase-3/08-postmortem-observability-enrichment/tasks/02-fixture-verification-and-docs-close.md`.
+Docs reconciled: `docs/roadmap/unit-catalog.md` (A8's row updated to Mode A closed/ready-to-schedule,
+"in flight" and "A8/A9" prose updated, next-free-Phase-3-number corrected to 09, a Mode B session
+prompt added), `docs/status/context-sharing-audit-2026-09-12.md` (G3.1 row annotated), this entry —
+moved here from `docs/status/agent-context.md`, where it was misfiled: A8 is now a spec-lane unit
+(spec `phase-3/08`) and CLAUDE.md §9/§10 route a spec-lane diary entry to `docs/status/<phase>-implementation-log.md`, exactly where A6 (`phase-3/06`) and A7 (`phase-3/07`)
+already logged — not the `agent-context` stream ledger. No code changed (N17 — Mode A only).
+
+### Test baseline
+
+Not applicable — no code lane, no `uv run pytest` run in this session.
+
+## 2026-09-13 — phase-3/08 (Postmortem observability enrichment / unit A8): tasks/01–02 implemented, spec complete
+
+**Spec:** [08 — Postmortem observability enrichment](../constitution/specs/phase-3/08-postmortem-observability-enrichment/spec-plan.md)
+
+Mode B implementation session, `agent-context`. Both task files done in one session — ADR 0124's
+decisions were closed and the split (tasks/01 code + degrade path, tasks/02 fixture verification +
+docs close) was small enough not to need separate sessions.
+
+**tasks/01 — enrichment call, in-process `TenantEnvironment`, blind-spot degrade.** All Steps 1–5
+done:
+
+- `agent_core/agents/incident_learning.py`: added `_tenant_env_for_observability(provider,
+  binding)` (mirrors `cli/_common.py::_tenant_env_for_cloud` exactly — `azure` gets an
+  `AzureEnvironment(log_analytics_workspace_id=...)`, `aws`/`gcp` get a bare `TenantEnvironment`,
+  anything else returns `None` and lets `query_observability` raise its own `ValueError`). In
+  `execute()`, after `matched` is confirmed non-empty, a postmortem naming both
+  `observability_provider` and `observability_ref` gets exactly one `query_observability` call
+  inside `try/except (ValueError, ImportError)`; on success `IncidentRecord.enrichment` is set from
+  `signal.to_postmortem_dict()`, on failure one line is appended to `blind_spots` naming the
+  postmortem's title, and `execute()` never raises.
+- `agent_core/context/context_bus.py`: `IncidentRecord.enrichment: Optional[dict] = None` added
+  immediately after `matched_files`.
+- Confirmed (per Step 5) `_parse_postmortem` needed no edit — `yaml.safe_load` already returns
+  every frontmatter key.
+
+**Evaluation Criteria — all verified with real test output:**
+
+- A postmortem with no `observability_provider` behaves byte-for-byte as before:
+  `test_postmortem_without_observability_fields_is_unaffected` — `.enrichment is None`, no blind
+  spot. (No pre-existing `test_incident_learning.py` existed to run "unmodified" — the spec assumed
+  one; this session created it, since tasks/01's own Evaluation Criteria require exactly this
+  behavior asserted, and K7 permits the acceptance-criterion test.)
+- Azure success path populates `.enrichment` with the fixture signal's **actual values**, not just
+  non-`None` (Review Note 3): `test_azure_enrichment_populates_enrichment_from_fixture_signal`
+  asserts `record.enrichment == signal.to_postmortem_dict()` and inspects the captured
+  `provider`/`alert_ref`/`tenant_env.azure.log_analytics_workspace_id`.
+- A raised `ValueError` degrades to exactly one blind-spot line naming the title, `execute()`
+  returns normally: `test_azure_enrichment_failure_degrades_to_blind_spot`.
+- A postmortem with `observability_provider: azure` and no `observability_binding` still calls
+  `query_observability` (not skipped before the call) and degrades the same way:
+  `test_azure_enrichment_without_binding_still_calls_and_degrades`.
+- `git diff --stat` (for this task's own edits) named only `agent_core/agents/incident_learning.py`,
+  `agent_core/context/context_bus.py`, and the new test file.
+- `grep -n "TenantRegistry\|org_id\|--org-id" agent_core/agents/incident_learning.py` — no matches
+  (exit 1).
+- `uv run pytest` — see Test counts below.
+
+**tasks/02 — fixture end-to-end verification and docs close.**
+
+- Read `tests/agent_core/test_observability_readonly.py` in full per the Before-you-start note:
+  confirmed it parametrizes over `_ADAPTER_MODULES` (the four adapter files), not callers —
+  `incident_learning.py` is a caller, not an adapter, and does **not** belong in that list. Left the
+  file untouched; `uv run pytest -k test_observability_readonly` still passes (19 passed) unmodified.
+- Added `test_azure_enrichment_end_to_end_against_recorded_fixture` to
+  `tests/agent_core/test_incident_learning.py`, reusing phase-3/06's
+  `tests/fixtures/observability/azure/sample_query_result.json` and `azure_monitor._map_response`
+  (no second raw-response shape hand-rolled). It monkeypatches `azure_monitor.query_azure_monitor`
+  (the adapter boundary, one level deeper than tasks/01's tests, which monkeypatch
+  `incident_learning.query_observability` at the import boundary) so the real
+  `query_observability` dispatch runs, and asserts specific fixture values —
+  `record.enrichment["title"] == "agent-monitoring-api: KeyError: 'tenant_id' not found in payload"`,
+  `severity == "error"`, and the summary text — not just dict-shape.
+- Docs reconciled (named by the `docs_sync` hook after each edit): `map/01-feature-map.md` (F2's
+  row — added **Calls** line for `query_observability`, updated **Reads**/**Writes**/**Note**),
+  `map/02-module-graph.md` (added A8 as the observability package's first production caller, next
+  to the existing R12/Azure-federation note on the same row), `map/04-data-contracts.md`
+  (`past_incidents` row notes the new `.enrichment` field), `architecture/blocks/incident-learning.md`
+  (Inputs/Output/Algorithm updated with the new step 4).
+- `docs/roadmap/unit-catalog.md`: removed A8 from the open-units table and the "in flight" note,
+  removed the now-obsolete "Session prompt — A8 Mode B" block, replaced the A8 open-unit detail
+  section with a build-closed pointer (per this file's own rule that built units get no detail
+  section), condensed the superseded "A8's Mode A closed" paragraph, removed A8's row from
+  "Cross-cutting gaps still open", updated the "units with no existing spec" and next-free-number
+  prose.
+- Spec-plan Status line flipped to `built · 2026-09-13 · pytest 660 passed, 12 skipped`; Planned
+  Scope table rows 1–7 flipped to `✅ Built`.
+- `uv run python scripts/spec_status_rollup.py --write` run (regenerates the unit-build-status
+  table, `specs/README.md`, `not-built.md`, and CLAUDE.md §8).
+
+### Files touched
+
+`agent_core/agents/incident_learning.py`, `agent_core/context/context_bus.py`,
+`tests/agent_core/test_incident_learning.py` (new). Docs: `docs/constitution/product/map/01-feature-map.md`,
+`docs/constitution/product/map/02-module-graph.md`, `docs/constitution/product/map/04-data-contracts.md`,
+`docs/architecture/blocks/incident-learning.md`, `docs/roadmap/unit-catalog.md`,
+`docs/constitution/specs/phase-3/08-postmortem-observability-enrichment/spec-plan.md`, this entry.
+
+### Test counts
+
+Baseline before this session's first edit: **656 passed, 12 skipped** (matching the spec's recorded
+2026-09-09 baseline). After tasks/01: 660 passed (5 new tests — one more than tasks/01's own 4,
+since tasks/02's fixture test was added in the same session before the interim count was taken).
+Final, after tasks/02: **660 passed, 12 skipped**, full suite, `uv run pytest`.
+
+### Anything left unverified
+
+- **AWS/GCP live fixture verification** — VD6 named this a follow-on, not required to close G3.1;
+  the dispatch (`_tenant_env_for_observability`) is generic enough that no further agent-side change
+  is needed for those two providers when someone does verify them.
+- **A postmortem author's documentation gap** — nothing in this repo's `incidents/README.md`
+  explains `observability_ref`'s provider-specific shape (a KQL target for Azure); the spec named
+  this as a docs gap, not a code gap, and it is not addressed here since this repo has no
+  `incidents/` directory to document for.
+- No `incidents/` directory exists in this repo, so the path is verified only against the fixtures
+  this session added — consistent with the spec's own Risks & Open Questions.
+
+---
+
+## 2026-09-13 — phase-3/09 (Graph-assisted incident correlation / unit A9): Mode A decisions closed, tasks written
+
+**Spec:** [09 — Graph-assisted incident correlation](../constitution/specs/phase-3/09-graph-assisted-incident-correlation/spec-plan.md)
+
+Mode A decision session, `agent-context`. Unit-catalog entry A9 — widening incident correlation
+past exact-path-or-basename (G3.2: a renamed file silently loses its own postmortem). No code
+(N17). Deliberately deferred out of ADR 0122's session because it changes `agent-cli correct`'s
+"refuses to act when no incident matches" safety property — behaviour, not plumbing.
+
+**One correction made before working the decisions, not one of the five going in:** the audit's
+"a graph-neighbourhood match would survive renames" framing overstates the mechanism. A truly
+renamed file's old path is gone from the current graph entirely — no adjacency query finds a node
+that no longer exists. What one-hop matching actually adds is broader: "this incident's file is a
+structural neighbour of a file being changed today," a general proximity heuristic that will
+catch some renames but is not rename-specific — and is a stronger, riskier widening than the
+audit's wording implied. Surfaced to the user before asking any of the four decisions, since it
+changes the stakes of decision 1.
+
+**Four decisions, all confirmed with the user (each offered with a recommended default and an
+explicit trade-off, per this session's own instruction to insist on decision 3/4 rather than treat
+them as footnotes):**
+
+1. **Width — one hop only**, via the existing `CodebaseMap.trace_dependencies([f], max_depth=1)`.
+   No `nearest`/`limit` cap (those bound *prompt payload size* per ADR 0121; this is a bounded
+   per-file boolean check). Two hop (matching `blast_radius`'s depth) was the explicit alternative
+   and was rejected — more recall on a signal that gates a safety-relevant refusal is the wrong
+   trade, and it collapses the one-hop/two-hop distinction ADR 0121 just finished drawing for the
+   opposite reason.
+2. **Match-basis shape — a per-matched-file dict**, `IncidentRecord.match_basis: Dict[str, str] =
+   {}` keyed by each entry in `matched_files`, valued `exact_path`/`basename`/`graph_neighbor`.
+   The alternative (one label per record) was rejected: it would collapse a record with one exact
+   hit and one graph-only hit into a single misleading label, the same information loss ADR 0006's
+   `confidence_notes` precedent already rules out.
+3. **`correct`'s refusal gate — untouched.** `correct.py:57-59`'s `if not context.past_incidents`
+   stays byte-for-byte; it will simply fire less often. The alternative (a stricter gate
+   discounting graph-only matches) was rejected as a hand-picked second threshold duplicating the
+   job `match_basis` already does by being visible in the correction prompt — the same "surfaced,
+   never enforced" pattern ADR 0039 already set for staleness.
+4. **Verification — a fixture corpus, named as such.** This repo still has no `incidents/`
+   directory. Rather than leaving the unit blocked indefinitely, `tasks/01`/`02` build fixture
+   postmortems + a fixture graph slice under `tests/`, following the precedent ADR 0122 and the
+   A8 spec (`phase-3/08`) already set for the identical gap. The spec's Review Notes and every
+   Evaluation Criterion require naming the fixture explicitly — "verified against fixtures" must
+   never be reported later as simply "verified."
+
+The basename fallback (`Path(f).name in candidate_basenames`) was confirmed to survive unchanged
+— low-risk, precedent-backed, closed without a formal question.
+
+**Recorded as [ADR 0125](../decisions/0125-incident-correlation-widens-to-one-hop-graph-adjacency-with-a-per-file-match-basis.md).**
+Spec [phase-3/09](../constitution/specs/phase-3/09-graph-assisted-incident-correlation/spec-plan.md)
+written with two task files (`tasks/01` — the one-hop matcher, `match_basis`, and
+`IncidentLearningAgent`'s new `CodebaseMap` load/degrade path; `tasks/02` — the fixture corpus
+proving the matcher end to end, confirming `match_basis` reaches the correction prompt via
+`model_dump_json()` with no template change, and the docs/map/status close-out). Status line:
+`decisions-closed` · 2026-09-13, ready to schedule as Mode B.
+
+### Files touched
+
+New: `docs/decisions/0125-incident-correlation-widens-to-one-hop-graph-adjacency-with-a-per-file-match-basis.md`,
+`docs/constitution/specs/phase-3/09-graph-assisted-incident-correlation/spec-plan.md`,
+`docs/constitution/specs/phase-3/09-graph-assisted-incident-correlation/tasks/01-one-hop-matcher-and-match-basis.md`,
+`docs/constitution/specs/phase-3/09-graph-assisted-incident-correlation/tasks/02-fixture-corpus-and-docs-close.md`.
+Docs reconciled: `docs/roadmap/unit-catalog.md` (A9's row moved from `Mode A → Mode B` to `Mode A
+closed 2026-09-13, ready for Mode B`, its detail section rewritten with the decisions and a fresh
+Mode B session prompt, the "blocked on evidence" line corrected to "decided not to wait on
+evidence," the no-existing-spec list and next-free-Phase-3-number corrected, the cross-cutting gap
+row updated), this entry. No change to `docs/status/context-sharing-audit-2026-09-12.md` this
+session — G3.2 is unchanged text, closed by this spec rather than annotated in place. No code
+changed (N17 — Mode A only).
+
+### Test baseline
+
+Not applicable — no code lane, no `uv run pytest` run in this session.
+
+### What is not verified
+
+- Real-world precision/recall of the one-hop match against genuine postmortems — this repo has no
+  `incidents/` directory. Named explicitly in the spec (VD7, Review Note 4) as the unit's own
+  follow-up, not something Mode B's fixture-based verification may be reported as covering.
+
+---
+
+## 2026-09-13 — phase-3/09 (Graph-assisted incident correlation / unit A9): tasks/01–02 implemented, spec complete
+
+**Spec:** [09 — Graph-assisted incident correlation](../constitution/specs/phase-3/09-graph-assisted-incident-correlation/spec-plan.md)
+
+Mode B implementation session, `agent-context`. Both task files done in one session, verified
+against `tasks/01`'s Evaluation Criteria before `tasks/02` began.
+
+**Test baseline before the first edit:** `uv run pytest` — **661 passed, 12 skipped.**
+
+**tasks/01 — one-hop matcher, `match_basis`, `CodebaseMap` load/degrade.** All Steps 1–5 done:
+
+- `agent_core/context/context_bus.py`: `IncidentRecord.match_basis: Dict[str, str] =
+  Field(default_factory=dict)` added immediately after `matched_files` (`Dict` already imported).
+- `agent_core/agents/incident_learning.py`: imports `CodebaseMap`; `execute()` loads
+  `CodebaseMap(repo_root / "codebase-map.json")` once per run and reads `has_graph =
+  bool(codebase_map.data.edges)` — mirrors `ProductUnderstandingAgent`'s own load/degrade shape
+  exactly (a missing file or zero edges already degrades inside `CodebaseMap._load_map`, no new
+  try/except needed here). The matching block now builds `match_basis` per file in `files`:
+  `exact_path` when `f in candidate_files` (checked first), else `basename` when `Path(f).name in
+  candidate_basenames`, else `graph_neighbor` when `has_graph and candidate_files &
+  codebase_map.trace_dependencies([f], max_depth=1)` is non-empty; `matched_files =
+  sorted(match_basis)`. `match_basis=match_basis` passed into the `IncidentRecord(...)`
+  construction alongside `matched_files=matched`.
+- Step 5: `grep -rn "IncidentRecord(" agent_core/ tests/` confirmed exactly one production call
+  site (`incident_learning.py`) — no other constructor needed updating, per the field's `{}`
+  default.
+
+**Evaluation Criteria — all nine verified with real test output** (`tests/agent_core/test_incident_learning.py`,
+6 new tests added to the existing 5):
+
+- `test_exact_path_match_is_unchanged_and_labelled_exact_path` — byte-for-byte exact-path
+  behaviour, `match_basis == {"...": "exact_path"}`.
+- `test_basename_only_match_is_labelled_basename` — same-basename-different-directory →
+  `"basename"`.
+- `test_one_hop_graph_neighbor_matches_and_is_labelled_graph_neighbor` — a fixture two-node graph
+  (`a.py -- b.py`) written inline to `tmp_path/codebase-map.json`, matching neither exact path nor
+  basename → `"graph_neighbor"`. Docstring/comment states plainly it is a constructed fixture, not
+  this repo's real map (VD7).
+- `test_two_hop_file_does_not_match_by_graph_adjacency` — a three-node chain confirms
+  `trace_dependencies`'s own `max_depth=2` default does **not** leak through; VD1's one-hop width
+  is enforced.
+- `test_mixed_confidence_record_keeps_distinct_match_basis_per_file` — one `exact_path` + one
+  `graph_neighbor` hit in the same record produce two distinct values, not collapsed to one
+  (Review Note 1).
+- `test_missing_codebase_map_degrades_to_exact_and_basename_only` — no `codebase-map.json` on
+  disk: exact/basename matching unaffected, `match_basis` values only `exact_path`/`basename`,
+  `execute()` raises nothing (Review Note 3).
+- `git diff --stat` after `tasks/01` named only `agent_core/agents/incident_learning.py`,
+  `agent_core/context/context_bus.py`, and the (untracked, new) test file.
+- `git diff --stat -- agent_core/cli/correct.py` — empty (VD5, Review Note 2).
+- `uv run pytest tests/agent_core/test_incident_learning.py` — 11 passed (all green) before
+  `tasks/02` began.
+
+**tasks/02 — fixture corpus end-to-end, prompt-surfacing confirmation, docs close.**
+
+- Built a checked-in fixture corpus under `tests/fixtures/incidents/` (not written inline to
+  `tmp_path`, per the task's "name the fixture files so their purpose is obvious" instruction):
+  `codebase-map.json` (a small constructed graph — `core/auth.py -- core/token.py` one hop,
+  `core/session.py -- core/middle.py -- core/token.py` two hops), a `README.md` stating plainly
+  this is a constructed fixture graph and not this repo's real map (VD7), and three postmortem
+  `.md` files (`fixture_postmortem_exact_path.md`, `fixture_postmortem_basename.md`,
+  `fixture_postmortem_graph_neighbor.md` — the last one also carrying the deliberately
+  two-hop-and-unmatched `core/session.py`).
+- `test_fixture_corpus_matches_end_to_end_via_checked_in_graph` runs
+  `IncidentLearningAgent().execute(context)` once against the whole corpus and asserts the exact
+  `matched_files`/`match_basis` shape for all three postmortems together — exact-path,
+  basename-only, and one-hop graph-neighbor with `core/session.py` confirmed absent from
+  `matched_files`. Docstring names this as fixture-based verification (VD7 / ADR 0125 §5), not
+  verification against a real `incidents/` directory.
+- `test_match_basis_reaches_serialized_incident_json_with_no_prompt_template_change` confirms
+  `record.model_dump_json()` (the exact call `code_correction.py::_generate_patch` already makes
+  to build `past_incidents_json` for the `{{PAST_INCIDENTS}}` substitution) carries `match_basis`
+  and `graph_neighbor` in the serialized string — no prompt template edit made or needed (VD6);
+  `git diff --stat -- agent_core/prompts/` is empty.
+- Docs reconciled (named by the `docs_sync` hook after each edit): `map/01-feature-map.md` (F2's
+  **Matches on**/**Calls**/**Writes** rows extended with the graph-adjacency path and
+  `match_basis`), `map/04-data-contracts.md` (`past_incidents` row and the `IncidentRecord`
+  field-list bullet both gain `match_basis`, type, default, vocabulary),
+  `architecture/blocks/incident-learning.md` (Inputs/Output/Algorithm step 3 updated).
+  `map/02-module-graph.md` needed no edit — `incident_learning.py`'s new `CodebaseMap` import is
+  already covered by the existing `agent_core/agents/*.py` wildcard row, which already names
+  `context/codebase_map.py` as a dependency of the whole `agents/` package.
+- Spec-plan Status line flipped to `built · 2026-09-13 · pytest 669 passed, 12 skipped`.
+- `docs/roadmap/unit-catalog.md`: A9's `### A9` open-unit-detail section removed (mirroring A8's
+  precedent — built units get no detail section), its "What is left" table row removed, a
+  `**A9 closed 2026-09-13**` prose note added naming ADR 0125 and the fixture-based verification
+  caveat, the "in flight" summary's `(A9)` reference dropped, the cross-cutting-gaps row for
+  incident correlation removed (closed), and the three remaining "A9's Mode A closed ... ready for
+  Mode B" mentions updated to "A9 is built."
+- `uv run python scripts/spec_status_rollup.py --write` run (regenerated `specs/README.md`,
+  `not-built.md`, `unit-catalog.md`'s generated block, and CLAUDE.md §8); `--check` confirmed
+  "spec status consistent across 97 specs", exit 0.
+
+### Files touched
+
+`agent_core/agents/incident_learning.py`, `agent_core/context/context_bus.py`,
+`tests/agent_core/test_incident_learning.py` (existing file, extended), new:
+`tests/fixtures/incidents/codebase-map.json`, `tests/fixtures/incidents/README.md`,
+`tests/fixtures/incidents/postmortems/fixture_postmortem_exact_path.md`,
+`tests/fixtures/incidents/postmortems/fixture_postmortem_basename.md`,
+`tests/fixtures/incidents/postmortems/fixture_postmortem_graph_neighbor.md`. Docs:
+`docs/constitution/product/map/01-feature-map.md`, `docs/constitution/product/map/04-data-contracts.md`,
+`docs/architecture/blocks/incident-learning.md`, `docs/roadmap/unit-catalog.md`,
+`docs/constitution/specs/phase-3/09-graph-assisted-incident-correlation/spec-plan.md`,
+generated: `docs/constitution/specs/README.md`, `docs/status/not-built.md`, `CLAUDE.md` §8, this
+entry.
+
+### Test counts
+
+Baseline before this session's first edit: **661 passed, 12 skipped**. After `tasks/01`: 11/11
+green in the target test file (full-suite count not re-run mid-task, per the spec's "verify each
+checkpoint" instruction being satisfied by the targeted file run). Final, after `tasks/02`, full
+suite: **669 passed, 12 skipped**, `uv run pytest` (8 new tests, all green; no regressions).
+
+### Anything left unverified
+
+- **Real-world precision/recall of the one-hop match against genuine postmortems** — this repo
+  still has no `incidents/` directory (VD7, Review Note 4, ADR 0125 §5 Consequences). The fixture
+  corpus under `tests/fixtures/incidents/` proves the matcher's logic against a constructed graph,
+  not precision on real incidents. Named here plainly, not reported as general verification.
+- The observed mid-run pytest count of "667 passed" from one intermediate full-suite run was
+  investigated and traced to two concurrent `pytest` processes contending on the shared SQLite
+  test database in this session (two background full-suite runs launched close together); a
+  clean, single-process rerun (`uv run pytest -q -rf`) showed **669 passed, 12 skipped** with zero
+  failures, matching `--collect-only`'s 681-item total exactly. Noted here so a later reader does
+  not chase a phantom 2-test discrepancy.

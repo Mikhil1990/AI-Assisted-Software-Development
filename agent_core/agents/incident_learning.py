@@ -6,8 +6,11 @@ from typing import Any, Dict, List, Optional
 import yaml
 
 from agent_core.agents.base import BaseAgent
+from agent_core.context.codebase_map import CodebaseMap
 from agent_core.context.context_bus import ContextBus, IncidentRecord
 from agent_core.git_context import run_command
+from agent_core.integrations.observability.base import query_observability
+from agent_core.models.tenant import AzureEnvironment, TenantEnvironment
 
 logger = logging.getLogger(__name__)
 
@@ -39,6 +42,22 @@ def _parse_postmortem(path: Path) -> Optional[Dict[str, Any]]:
 
     frontmatter["body"] = match.group(2).strip()
     return frontmatter
+
+
+def _tenant_env_for_observability(provider: str, binding: str) -> Optional[TenantEnvironment]:
+    """Build a `TenantEnvironment` in-process from a postmortem's own fields — no org id, no
+    tenant-registry lookup, mirroring `agent_core/cli/_common.py::_tenant_env_for_cloud`'s
+    shape (ADR 0124 §2). Only Azure Monitor needs a binding today; `None` for an unrecognized
+    provider is not an error — `query_observability` itself raises the descriptive `ValueError`."""
+    if provider == "azure":
+        return TenantEnvironment(
+            tenant_id="local",
+            cloud_provider="azure",
+            azure=AzureEnvironment(log_analytics_workspace_id=binding or None),
+        )
+    if provider in ("aws", "gcp"):
+        return TenantEnvironment(tenant_id="local", cloud_provider=provider)
+    return None
 
 
 def _files_from_commit(repo_root: Path, commit: str) -> List[str]:
@@ -78,6 +97,12 @@ class IncidentLearningAgent(BaseAgent):
             candidate_files.update(context.product_understanding.related_files)
         candidate_basenames = {Path(f).name for f in candidate_files}
 
+        # ADR 0125 VD8: same load/degrade shape as ProductUnderstandingAgent — a
+        # missing or edge-less map means graph-adjacency matching contributes
+        # nothing this run, not an exception.
+        codebase_map = CodebaseMap(repo_root / "codebase-map.json")
+        has_graph = bool(codebase_map.data.edges)
+
         records: List[IncidentRecord] = []
         blind_spots: List[str] = []
         for postmortem_path in sorted(incidents_dir.glob("*.md")):
@@ -97,16 +122,38 @@ class IncidentLearningAgent(BaseAgent):
                 )
                 continue
 
-            matched = sorted(
-                f for f in files
-                if f in candidate_files or Path(f).name in candidate_basenames
-            )
+            match_basis: Dict[str, str] = {}
+            for f in files:
+                if f in candidate_files:
+                    match_basis[f] = "exact_path"
+                elif Path(f).name in candidate_basenames:
+                    match_basis[f] = "basename"
+                elif has_graph and candidate_files & codebase_map.trace_dependencies([f], max_depth=1):
+                    match_basis[f] = "graph_neighbor"
+            matched = sorted(match_basis)
             if not matched:
                 continue
 
+            title = str(data.get("title", postmortem_path.stem))
+            enrichment: Optional[dict] = None
+            provider = data.get("observability_provider")
+            ref = data.get("observability_ref")
+            if provider and ref:
+                tenant_env = _tenant_env_for_observability(
+                    str(provider), str(data.get("observability_binding") or "")
+                )
+                try:
+                    signal = query_observability(str(provider), str(ref), tenant_env=tenant_env)
+                    enrichment = signal.to_postmortem_dict()
+                except (ValueError, ImportError) as exc:
+                    blind_spots.append(
+                        f"postmortem '{title}' ({postmortem_path.name}) named observability "
+                        f"provider '{provider}' but enrichment failed: {exc}"
+                    )
+
             records.append(
                 IncidentRecord(
-                    title=str(data.get("title", postmortem_path.stem)),
+                    title=title,
                     date=str(data.get("date", "")),
                     severity=str(data.get("severity", "")),
                     summary=str(data.get("summary", "")) or data.get("body", "")[:280],
@@ -114,6 +161,8 @@ class IncidentLearningAgent(BaseAgent):
                     commit=commit,
                     postmortem_path=str(postmortem_path),
                     matched_files=matched,
+                    match_basis=match_basis,
+                    enrichment=enrichment,
                 )
             )
 
