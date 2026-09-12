@@ -7,11 +7,11 @@
 
 ### Entry index — newest first
 
-87 entries, 2603 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+87 entries, 2605 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-12 | [The plain-language layer is decided by what the producing agents actually call; unit A7 closes M](#2026-09-12-the-plain-language-layer-is-decided-by-what-the-producing-agents-actually-call-unit-a7-closes-mode-a) | 2638–2703 |
+| 2026-09-12 | [The plain-language layer is decided by what the producing agents actually call; unit A7 closes M](#2026-09-12-the-plain-language-layer-is-decided-by-what-the-producing-agents-actually-call-unit-a7-closes-mode-a) | 2638–2705 |
 | 2026-09-11 | [Approval cards must show what they ask people to sign; unit S7 decided, R18 and A7 catalogued](#2026-09-11-approval-cards-must-show-what-they-ask-people-to-sign-unit-s7-decided-r18-and-a7-catalogued) | 2600–2637 |
 | 2026-09-08 | [The last four gaps in the persona/HITL system are decided; two new units, D16 and D17](#2026-09-08-the-last-four-gaps-in-the-personahitl-system-are-decided-two-new-units-d16-and-d17) | 2524–2599 |
 | 2026-09-05 | ["First sign-in founds an org" is retired; unit P8 complete](#2026-09-05-first-sign-in-founds-an-org-is-retired-unit-p8-complete) | 2514–2523 |
@@ -2642,7 +2642,9 @@ Closes all five open decisions the 2026-09-11 discovery left on unit **A7** — 
 and agent-proposed options that [ADR 0113](../decisions/0113-every-approval-card-shows-the-artifact-it-asks-a-person-to-sign-rendering-never-changes-what-is-signed.md)
 §7 named and deliberately did not decide. Direction: [ADR 0114](../decisions/0114-a-plain-language-summary-is-written-in-the-call-that-produces-the-artifact-and-is-signed-with-it.md),
 spec [phase-3/07](../constitution/specs/phase-3/07-plain-language-layer-and-agent-proposed-options/spec-plan.md)
-(`decisions-closed`, VD1–VD12, four task files in two sessions). **Nothing is built.**
+(`decisions-closed`, VD1–VD12, four task files in two sessions). **Nothing was built in this
+session** — the spec-plan's own Status line is the home for build state (it read `built` later the
+same day).
 
 **ADR 0113's two fixed constraints were restated, not re-argued:** no rendering path or default varies
 by the viewer's persona (§4, [ADR 0037](../decisions/0037-persona-slots-are-admin-assigned-display-is-open-to-all.md)),

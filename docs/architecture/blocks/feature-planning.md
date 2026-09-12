@@ -23,6 +23,14 @@ files, `product-rules.md`, and any prior clarifying answers.
 `FeaturePlanResult.status` is either **`needs_clarification`** (with `questions`) or **`planned`**
 (with `spec_plan` and `task_file`).
 
+Unit A7 ([ADR 0114](../../decisions/0114-a-plain-language-summary-is-written-in-the-call-that-produces-the-artifact-and-is-signed-with-it.md), 2026-09-12) adds, in addition to those fields, never in their place:
+
+- On `planned`: `plain_summary: str` (a few sentences for whoever signs the artifact without reading
+  the spec) and `alternatives: List[{alternative, why_not}]` (zero to three rejected approaches).
+- On a `questions[i]` entry: an **optional** `options: List[{text, recommended}]` — present only when
+  the model offered a small set of plausible answers, absent (never `[]`) otherwise. At most one
+  option carries `recommended: true`; it is never preselected as the answer.
+
 ## Algorithm
 
 1. Scope context to files plausibly related to the request; `_full_rules_fallback()` supplies the
@@ -44,7 +52,17 @@ files, `product-rules.md`, and any prior clarifying answers.
      layout the context does not show. Added 2026-09-07.
    - **Ground every claim in the provided context** — do not invent files, modules, or endpoints
      that aren't in the Product Understanding context.
-3. `_parse_plan_output()` splits the response into either questions or spec + task file.
+   - **The plain-language summary and alternatives are additive, never a substitute** for the Spec
+     Plan and Task File (unit A7, [ADR 0114](../../decisions/0114-a-plain-language-summary-is-written-in-the-call-that-produces-the-artifact-and-is-signed-with-it.md)). Added 2026-09-12.
+   - **Options are offered only when a question has a small set of plausible answers** — never on an
+     open-ended question, and never an option the model would not itself accept as the answer (unit
+     A7). Added 2026-09-12.
+3. `_parse_plan_output()` splits the response into either questions or spec + task file. Format B's
+   two new headings (`## Plain-language summary`, `## Alternatives considered`) are placed before
+   `## Spec Plan` and parsed by their own regexes, bounded by the next `##` heading — so
+   `SPEC_RE`/`TASK_RE` never swallow them. A malformed `Alternatives` line or a stray option line
+   before any question **degrades with a logged warning — the parse never raises and no question is
+   dropped**; more than one option marked `(recommended)` keeps the first and unmarks the rest.
 
 ## HITL
 

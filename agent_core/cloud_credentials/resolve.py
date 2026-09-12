@@ -6,6 +6,7 @@ adapter module plus one row here, never a branch inside the resolver.
 """
 
 import logging
+import os
 from typing import Optional
 
 from agent_core.cloud_credentials.aws import _aws_adapter
@@ -31,12 +32,16 @@ def _grant_store_exists(monitoring_db) -> bool:
     runtime that has never had one — a side effect for a lookup that was always going to
     answer "no grants here". On the SQLite backend (the default) absence of the file is
     that answer. Any other backend is a hosted deployment, where the store does exist.
+
+    Checks `AGENT_MONITORING_DB_BACKEND` directly rather than probing `resolve_db_path`'s
+    presence: `db_postgres.py::resolve_db_path` exists (ADR 0007 mirrors the name across
+    backends) but raises, since a Postgres connection has no local file path.
     """
-    resolve = getattr(monitoring_db, "resolve_db_path", None)
-    if resolve is None:  # postgres backend — hosted, the store is there
+    backend = (os.environ.get("AGENT_MONITORING_DB_BACKEND") or "sqlite").strip().lower()
+    if backend != "sqlite":  # hosted backend — the store is there
         return True
     try:
-        return resolve().exists()
+        return monitoring_db.resolve_db_path().exists()
     except Exception:  # noqa: BLE001 — an unreadable path is "no grant", not a hard failure
         return False
 

@@ -1,7 +1,8 @@
 # 0113. Every approval card shows the artifact it asks a person to sign; rendering never changes what is signed
 
-**Status:** Accepted — decided 2026-09-11 (Mode A, unit **S7**); **not built**. Spec
-[phase-b/37](../constitution/specs/phase-b/37-the-signer-sees-what-they-sign/spec-plan.md).
+**Status:** Accepted — decided 2026-09-11 (Mode A, unit **S7**). Spec
+[phase-b/37](../constitution/specs/phase-b/37-the-signer-sees-what-they-sign/spec-plan.md) (built
+2026-09-11; its own Status line is the home for build state).
 **Date:** 2026-09-11
 **Builds on:** [ADR 0035](0035-only-human-decisions-ratify-each-persona-has-a-decision-queue.md)
 (only humans ratify), [ADR 0018](0018-phase-d-four-location-nav-supersedes-dashboard-spec.md) /

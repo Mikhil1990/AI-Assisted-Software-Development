@@ -172,6 +172,7 @@ if _BACKEND == "postgres":
         delete_seam_consumer,
         replace_doc_mirror_files,
         resolve_approval,
+        resolve_db_path,
         resume_job,
         review_session_digest,
         revoke_api_token,

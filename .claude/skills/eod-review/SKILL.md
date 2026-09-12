@@ -1,14 +1,17 @@
 ---
 name: eod-review
-description: End-of-day in-depth review of everything that changed today, committed and uncommitted — test and generated-view signals, guardrail violations (Never Do / unrecorded Ask First), correctness, tenant-isolation and auth bugs, both-backend store parity, migrations, over-engineering and docs alignment — ending in a ranked findings list and a SHIP / FIX FIRST verdict. Read-only. Use for "end of day review", "review today's changes", "verify everything", or as the final step of the maintenance loop.
+description: End-of-day in-depth review of everything that changed today, committed and uncommitted — test and generated-view signals, guardrail violations (Never Do / unrecorded Ask First), correctness, tenant-isolation and auth bugs, both-backend store parity, migrations, over-engineering and docs alignment — ending in a ranked findings list and a SHIP / FIX FIRST verdict, written to .audit-reports/. Read-only. Use for "end of day review", "review today's changes", "verify everything", or as the final step of the maintenance loop.
 ---
 
 # End-of-day review — verify, don't trust
 
 **First:** read the *Ground rules* in [../README.md](../README.md).
 
-**This skill is read-only.** The only file it may write is the one diary entry (§8). Findings go in
-the report; fixes go to the next session.
+**This skill is fully read-only — it never edits a file in the repo.** The only thing it writes is
+its own report to `.audit-reports/eod-review/<date>-<scope>.md`. That report includes a diary-entry-shaped
+paragraph for `docs/status/agent-context.md`, but it is text inside the report, not an edit to that
+file — a human, or a later `/tech-change`/`/product-change` session, appends it if they agree.
+Findings go in the report; fixes go to a later session.
 
 ## 0. Scope
 
@@ -115,16 +118,21 @@ Drop everything else. A short true list beats a long padded one.
 - **medium:** backend parity, map or docs drift, an Ask First with no record.
 - **low:** simplification.
 
+Write this to `.audit-reports/eod-review/<YYYY-MM-DD>-<scope-slug>.md` (create the folder if needed) and
+print it to chat:
+
 ```
 ## EOD review — YYYY-MM-DD — <BASE short>..working tree · <N> files · +<a>/-<d>
 Signals: pytest <passed/failed> (baseline <B>) · rollup <exit> · render <exit> · audit <counts> · frontend <exit|n/a>
 | # | Sev | File:line | Finding | Failure scenario | CONFIRMED/PLAUSIBLE |
 Not verified: <check — why>
 Verdict: SHIP | FIX FIRST (#…)
+### Diary entry (for a human or a later session to actually append)
+### Maintenance: eod-review (YYYY-MM-DD)
+<≤12 lines: the verdict, the signal counts, open findings by number and severity, files the loop's
+earlier steps' reports proposed changing>
 ```
 
-## 8. Diary
-
-Follow ground rule 9. Write an entry only if the day's loop changed files, or if a high or critical
-finding is open. Use ≤12 lines: the verdict, the signal counts, the open findings by number and
-severity, and the files the loop's earlier steps changed.
+Only include the diary-entry block if the day's loop found something to change, or a high/critical
+finding is open — ground rule 9's "no entry for a clean run" now means "no diary block in the
+report", since this skill was never going to write it to `agent-context.md` directly either way.

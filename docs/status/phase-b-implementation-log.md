@@ -6916,7 +6916,7 @@ Stream `deployment`. Mode B, decisions closed by [ADR 0090](../decisions/0090-cl
 not re-proposed). Only `tasks/02` was done this session; `tasks/01` (AWS, already built by the prior
 session) and `tasks/03` (Azure) are independent; the spec's Status line stays `decisions-closed`.
 
-**Spec:** [phase-b/35](constitution/specs/phase-b/35-cloud-grant-artifact-idempotency/spec-plan.md)
+**Spec:** [phase-b/35](../constitution/specs/phase-b/35-cloud-grant-artifact-idempotency/spec-plan.md)
 · **Task file:** `tasks/02-the-gcp-per-grant-names.md`, Steps 1–5, all done this session.
 
 **Test baseline:** `uv run pytest` before the first edit — **533 passed**, not the spec's recorded
@@ -7015,7 +7015,7 @@ re-proposed). `tasks/01` (AWS) and `tasks/02` (GCP) were already built by prior 
 same day; this was the last of the three independent task files, so the spec's Status line
 flips to `built` below.
 
-**Spec:** [phase-b/35](constitution/specs/phase-b/35-cloud-grant-artifact-idempotency/spec-plan.md)
+**Spec:** [phase-b/35](../constitution/specs/phase-b/35-cloud-grant-artifact-idempotency/spec-plan.md)
 · **Task file:** `tasks/03-the-azure-org-scoped-revocation.md`, Steps 1–6, all done this session.
 
 **Test baseline:** `uv run pytest` before the first edit — **539 passed** (matches the prior

@@ -239,7 +239,7 @@ Pulled forward into the wedge, scoped deliberately narrower than the original Sa
 ## Phase 3 — Production Diagnostics & Remediation (Cases 3, 8, 9)
 
 Cases 3 and 9's agents were pulled forward into the wedge; their live-ingestion triggers were not.
-01, 02, 05 and 06 are built; 03 is deferred, 04 is on hold, and 07 is decision-complete and unbuilt.
+01, 02, 05, 06 and 07 are built; 03 is deferred and 04 is on hold.
 
 | # | Spec | Status |
 |---|------|--------|

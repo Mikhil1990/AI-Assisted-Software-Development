@@ -51,6 +51,19 @@ def _dsn() -> str:
     return dsn
 
 
+def resolve_db_path(path: Optional[Path] = None) -> Path:
+    """Mirrors `db_sqlite.py::resolve_db_path`'s name so the router (ADR 0007) always
+    re-exports it, but a *path* has no meaning here — the Postgres backend resolves its
+    connection via `SUPABASE_DB_URL`/`DATABASE_URL` (`_dsn()`), never a local file.
+    Raises rather than returning a fabricated Path; callers that need a backend-agnostic
+    "does the store exist" check should test `AGENT_MONITORING_DB_BACKEND` directly
+    instead of probing this function (see `agent_core/cloud_credentials/resolve.py`)."""
+    raise NotImplementedError(
+        "resolve_db_path is SQLite-only; the Postgres backend has no local file path — "
+        "see db_postgres.py::_dsn()"
+    )
+
+
 def _sqlalchemy_url(dsn: str) -> str:
     """SQLAlchemy needs the psycopg3 driver named explicitly; the plain
     postgres(ql):// scheme defaults to psycopg2, which this project doesn't install."""

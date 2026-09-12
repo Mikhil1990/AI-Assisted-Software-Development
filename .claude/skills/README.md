@@ -2,19 +2,23 @@
 
 Two kinds of skill live here:
 
-| Skill | Kind | Changes | Writes code? |
+| Skill | Kind | Changes | Writes code or docs? |
 |---|---|---|---|
 | [tech-change](tech-change/SKILL.md) | work lane | code + its docs | yes |
-| [product-change](product-change/SKILL.md) | work lane | intent in docs | no |
-| [code-simplify](code-simplify/SKILL.md) | maintenance | code, behaviour-preserving only; folder moves are proposals | only in `apply` mode |
-| [code-docs-align](code-docs-align/SKILL.md) | maintenance | docs, to match the code | no |
-| [docs-truth-check](docs-truth-check/SKILL.md) | maintenance | docs, to state today's truth once | no |
-| [docs-simplify](docs-simplify/SKILL.md) | maintenance | docs, fewer tokens, same information | no |
-| [eod-review](eod-review/SKILL.md) | maintenance | nothing (report + one diary entry) | no |
+| [product-change](product-change/SKILL.md) | work lane | intent in docs | yes (docs) |
+| [code-simplify](code-simplify/SKILL.md) | maintenance | nothing — report to `.audit-reports/` | **no** |
+| [code-docs-align](code-docs-align/SKILL.md) | maintenance | nothing — report to `.audit-reports/` | **no** |
+| [docs-truth-check](docs-truth-check/SKILL.md) | maintenance | nothing — report to `.audit-reports/` | **no** |
+| [docs-simplify](docs-simplify/SKILL.md) | maintenance | nothing — report to `.audit-reports/` | **no** |
+| [eod-review](eod-review/SKILL.md) | maintenance | nothing — report to `.audit-reports/` | **no** |
 
 The five **maintenance** skills are written for running on cheaper models and non-Claude harnesses
-(DeepSeek and similar) for docs upkeep and simplification. **They never build features.** A finding
-that needs new behaviour is reported as a `/tech-change` item and left for a feature session.
+(DeepSeek and similar) for analysis only. **None of them ever edits a file in the repo, code or
+docs, in any mode.** Each run's only output is one report file under [`.audit-reports/`](#the-audit-reports-folder).
+A human reads that report and decides what to act on, then runs `/tech-change` or `/product-change`
+(or edits by hand) in a separate session to actually apply it. This is deliberate, after an earlier
+version of these skills edited files directly: analysis and execution are now always two different
+sessions, so a bad finding never becomes a bad edit unsupervised.
 
 ---
 
@@ -24,34 +28,39 @@ Each skill tells you to read this section first. It is the one copy; the skills 
 
 1. **Load the boundaries.** Read [CLAUDE.md](../../CLAUDE.md) §1 and §3 and the *Never Do* table in
    [guardrails.md](../../docs/constitution/product/guardrails.md). Cite rules by ID (N12, K7).
-2. **No behaviour change, no feature work.** Anything that needs one: report it, name the lane, stop.
-3. **Never:** commit, push or branch (K8, N18) · rewrite or reorder a dated entry in `docs/status/`
-   (N12) · edit an ADR's decision (N13) · edit the core constitution `docs/constitution/00`–`99` or
-   `coding-tool-prompt.md` (N14) · touch `docs/archive/` · hand-edit a
-   `<!-- BEGIN/END GENERATED -->` block (edit its source, regenerate) · touch a seam (K1) · add tests
-   (K7) or dependencies (K2) · run the codebase-memory CLI indexer (N2).
-4. **Pre-existing work is not yours.** At the start of a run, save `git status --short`. Do not edit a
-   file that was already modified then — report instead. This is what makes reverting your own edit
-   safe.
-5. **Graph if present, grep if not.** With `codebase-memory-mcp`: `search_graph(..., limit=15)`,
+2. **Analysis only, always. No exceptions, no modes.** A maintenance skill never edits, creates,
+   deletes, moves or renames any file tracked by the repo — not code, not docs, not a generated
+   block, not a config file, not a test. It never runs `--write`, `git checkout -- <file>`, or any
+   command that changes a tracked file. The **only** file any maintenance skill may create or
+   append to is its own report under `.audit-reports/` (below). If a finding would need a fix, describe the
+   fix precisely enough (file:line, current text/code, proposed text/code) that a later session can
+   apply it — do not apply it yourself.
+3. **No behaviour change, no feature work is even proposed as a quick fix.** Anything that needs
+   one: report it, name the lane (`/tech-change` or `/product-change`), stop.
+4. **Never:** commit, push or branch (K8, N18) · run the codebase-memory CLI indexer (N2) · anything
+   in rule 2.
+5. **Nothing here is pre-authorized.** Reading `git status --short` at the start is still useful
+   context for the report (e.g. "this file is already dirty, so treat the diff below as informal"),
+   but it is no longer a permission check — this skill isn't editing anything regardless of what it
+   finds.
+6. **Graph if present, grep if not.** With `codebase-memory-mcp`: `search_graph(..., limit=15)`,
    `get_code_snippet`, `trace_path`. Without it: `grep -rn`, `sed -n '<a>,<b>p'`. Read slabs, not
    whole files. Status ledgers open with an entry index — read that, then `sed` one entry.
-6. **Hooks may not run in your harness.** Before finishing any run that edited files, run what the
-   Stop hook would:
+7. **Signals are read-only checks, run in `--check` mode only.** Never pass `--write` to
+   `spec_status_rollup.py` from a maintenance skill — that edits a tracked file. Run:
    ```bash
-   python3 scripts/hooks/docs_bridge_refresh.py
-   python3 scripts/spec_status_rollup.py --write && python3 scripts/spec_status_rollup.py --check
+   python3 scripts/spec_status_rollup.py --check
    python3 scripts/render_agent_rules.py --check
    ```
-7. **Verify with commands, not belief.** Paste the real tail of each command. State plainly what
+   A nonzero exit is a finding to report, not something to fix in this run.
+8. **Verify with commands, not belief.** Paste the real tail of each command. State plainly what
    you could not verify and why.
-8. **Write like the repo.** English, the existing voice, absolute dates (`YYYY-MM-DD`), links
-   relative to the file you are editing.
-9. **One diary entry per run, at most.** In a loop, only `eod-review` writes it. A skill run on its own
-   writes its own. Either way: append ≤12 lines to
-   [docs/status/agent-context.md](../../docs/status/agent-context.md) as
-   `### Maintenance: <skill or loop> (YYYY-MM-DD)`, and only if files changed or a high/critical
-   finding is open. A clean run with no edits leaves no entry.
+9. **Write like the repo.** English, the existing voice, absolute dates (`YYYY-MM-DD`), links
+   relative to the repo root.
+10. **One report file per run.** See *The `.audit-reports/` folder* below for where it goes and what it must
+    contain. Nothing is ever written to `docs/status/agent-context.md` or any other repo file by a
+    maintenance skill — a diary-shaped entry, if the report calls for one, is text *inside* the
+    report file, left for a human or a `/tech-change`/`/product-change` session to actually append.
 
 ### Scope argument
 
@@ -63,6 +72,26 @@ Every maintenance skill takes one scope. The default is `today`:
 | `since:<ref-or-date>` | same, with `BASE` = that ref, or `git rev-list -1 --before=<date> HEAD` |
 | `path:<dir-or-file>` | that subtree only |
 | `full` | whole repo. Run it one package or doc folder at a time, never all in one context. |
+
+### The `.audit-reports/` folder
+
+Every maintenance skill writes exactly one report file per run, and that report file is the only
+thing it ever writes to disk.
+
+- **Path:** `.audit-reports/<skill>/<YYYY-MM-DD>-<scope-slug>.md` (e.g.
+  `.audit-reports/docs-truth-check/2026-09-12-today.md`). `mkdir -p` the folder if it doesn't exist yet —
+  creating `.audit-reports/` itself is not covered by rule 2 above, since nothing in it is a repo doc or
+  code file the checks above reason about.
+- **Also print the report to chat.** The file is for the next session (or a headless loop) to pick
+  up; the chat output is for the human running this one.
+- **Never overwrite a prior report.** Each run gets its own dated, scope-suffixed filename. If one
+  already exists for today and the same scope, suffix `-2`, `-3`, etc.
+- **Format:** each skill's own `## N. Report` section below gives its report's shape. Every report
+  ends with the same `### Hand-off` block (files it *would* change and why, findings left open) so
+  the next step in a loop, or a later `/tech-change`/`/product-change` session, has what it needs
+  without re-deriving it.
+- **Whether `.audit-reports/` is committed is the user's call**, not this skill's — don't add it to
+  `.gitignore` and don't `git add` it yourself either way.
 
 ### Shared checker
 
@@ -95,36 +124,41 @@ When a loop agent runs the maintenance skills in sequence, use this order:
                                             and it's true)          now correct)          over all of it)
 ```
 
-Why this order:
+Why this order — even though **no step edits anything**, each step's analysis assumes the state the
+earlier steps would have produced, so read them as if applied in this order before writing findings
+that build on one another:
 
-- **Code first.** It is the only step that edits code. Every step after it must see the final code.
-  Otherwise the docs get aligned to code that then changes.
-- **Align before truth-check.** Alignment fixes what the docs say about wiring. Truth-check then
-  removes the duplicate copies and stale status that alignment may have exposed.
-- **Simplify docs last among the doc steps.** Compressing text that is still wrong only hides it.
-  And a restated copy that truth-check already replaced with a link no longer needs trimming.
-- **Review last, and read-only.** It verifies the day's work and every earlier step's edits, and
-  writes the run's single diary entry.
+- **Code first.** Docs alignment should be judged against what the code *would* look like once
+  code-simplify's findings are applied — read its report before writing code-docs-align's, so you
+  aren't proposing a doc fix for a wiring detail code-simplify already flagged for removal.
+- **Align before truth-check.** Alignment findings describe what the docs would say about wiring;
+  truth-check then reasons about duplicate copies and stale status on top of that.
+- **Simplify docs last among the doc steps.** No point proposing token cuts to text that truth-check
+  just flagged as wrong — read its report first.
+- **Review last.** It reads every earlier step's `.audit-reports/` report plus the actual (unchanged) repo,
+  and writes the run's one combined verdict.
 
-**Gates between steps:**
+**Gates between steps:** since nothing is edited, there is no revert-and-continue gate anymore. A
+step only stops the loop if its own signals (pytest, `--check`, `repo_audit.py`) fail outright —
+report that, and let the human decide whether the remaining steps still make sense to run against
+possibly-broken signals.
 
-| After step | Continue only if | Otherwise |
-|---|---|---|
-| 1 code-simplify | full `uv run pytest` has no new failures vs. its recorded baseline | revert that step's files (they were clean at start, rule 4), report, go on to step 2 |
-| 2–4 | `spec_status_rollup.py --check` exits 0 and `git diff --name-only` shows only `.md` files changed by that step | stop the loop and report |
-| 5 | — | the verdict is the loop's output |
-
-Each step ends its report with a `### Hand-off` block listing the files it changed and the findings
-it left open. Pass that block to the next step. Where your harness allows, run **each step in a fresh
-context**: the hand-off plus `git diff` carry everything the next step needs.
+Each step ends its report with a `### Hand-off` block naming the files it *would* change and the
+findings it left open. Pass that block, plus the report file's path under `.audit-reports/`, to the next
+step. Where your harness allows, run **each step in a fresh context**: the hand-off plus the report
+file carry everything the next step needs.
 
 ### Cadence
 
-| When | Steps | Mode |
-|---|---|---|
-| **Daily, end of day** | 1 (`review`, scope `today`) → 2 → 3 → 5 | code-simplify only *reports* on today's diff, flagging over-engineering while it is fresh |
-| **Weekly** | 1 (`apply`, scope `path:<one package>`) → 2 → 3 → 4 (tier 1 + two big docs) → 5 | the only run that edits code |
-| **After a big merge or refactor** | 2 (`since:<ref>`) → 3 → 5 | — |
+| When | Steps |
+|---|---|
+| **Daily, end of day** | 1 (scope `today`) → 2 → 3 → 5 |
+| **Weekly** | 1 (scope `path:<one package>`) → 2 → 3 → 4 (tier 1 + two big docs) → 5 |
+| **After a big merge or refactor** | 2 (`since:<ref>`) → 3 → 5 |
+
+Every run in every cadence is analysis-only. Applying any of it — editing code, editing docs,
+appending a diary entry — is a separate, later `/tech-change` or `/product-change` session that
+starts from the `.audit-reports/` reports.
 
 ### Running it
 

@@ -1,9 +1,14 @@
 ---
 name: docs-truth-check
-description: Check that the docs state what is true today and that every fact has exactly one authored home — stale build/status claims, copies that drifted from their source, hand-edited generated blocks, vision written as built, broken links, relative dates, superseded tables left live. Fixes pointer-level drift, reports the rest. Use for "docs update check", "are the docs current", "single source of truth", "check the status docs", or as step 3 of the maintenance loop.
+description: Check that the docs state what is true today and that every fact has exactly one authored home — stale build/status claims, copies that drifted from their source, hand-edited generated blocks, vision written as built, broken links, relative dates, superseded tables left live. Analysis only — writes a report to .audit-reports/, never edits a doc. Use for "docs update check", "are the docs current", "single source of truth", "check the status docs", or as step 3 of the maintenance loop.
 ---
 
 # Docs truth check — is it true, and is it said once?
+
+**This skill never edits a file.** It reads the ground rules in [../README.md](../README.md) (which
+say the same, once, for all five maintenance skills), analyzes, and writes one report to
+`.audit-reports/docs-truth-check/<date>-<scope>.md`. Every drift it finds — including the pointer-level ones
+that an earlier version of this skill used to fix by hand — is reported, never applied.
 
 **First:** read the *Ground rules* and *Scope argument* in [../README.md](../README.md). Default scope
 `today`: the docs changed today, plus the docs that describe code changed today.
@@ -16,7 +21,9 @@ python3 scripts/render_agent_rules.py --check          # generated SKILL.md rule
 python3 .claude/skills/_shared/repo_audit.py links dupes
 ```
 
-If the rollup check fails, run it with `--write` and check again. Never fix a generated block by hand.
+If the rollup check fails, that is a finding: `spec_status_rollup.py --check exit 1`, plus which
+spec-plan `**Status:**` line(s) look out of sync. Report it. **Never run `--write`** — that edits a
+tracked file, and this skill edits nothing.
 
 ## 2. One fact, one home
 
@@ -42,8 +49,8 @@ A fact written in two places drifts, and then both copies are suspect. This tabl
 the same files. Report any mismatch; do not pick a winner.
 
 For each doc in scope, ask: *does it restate a fact from this table instead of linking to it?* If
-yes, replace the copy with a one-line link to the home. This is mandatory when the copy is already
-stale.
+yes, report it — file:line, the restated text, and the one-line link that should replace it. Flag it
+as mandatory-to-fix when the copy is already stale.
 
 ## 3. Truth checks — each needs evidence
 
@@ -70,31 +77,35 @@ stale.
   correct. A newer entry supersedes them.
 - **Fail loud:** a doc you could not verify is reported as *unverified*, never assumed fine.
 
-## 5. Fix, or report
+## 5. Report every finding — nothing is fixed in this run
 
-**Fix directly.** These are pointer-level edits with no decision content:
+Everything below is reported, never edited. Grade each by how mechanical the fix would be, so the
+session that later applies the report can triage:
+
+**Pointer-level (no decision content — safe for a follow-up session to apply verbatim):**
 - broken links
-- a stale copy replaced with a link to its home
-- generated drift fixed with `--write`
-- relative dates made absolute
-- a stale number corrected from its command's output, or removed
-- a superseded table in a live page deleted
+- a stale copy that should become a link to its home
+- generated drift (`--write` would fix it, but that's a different session's job)
+- relative dates that should be made absolute
+- a stale number that should be corrected from its command's output, or removed
+- a superseded table in a live page that should be deleted
 
-**Report only:**
+**Needs a decision first:**
 - two authored sources disagree. Which one is right is a decision → `/product-change`.
-- a doc claims behaviour the code lacks → `code-docs-align` or `/tech-change`.
-- anything in ledger entries, ADRs, the core constitution, `docs/archive/`, or `product-rules.md` §6.
-
-Afterwards, re-run §1. Every count must be ≤ its starting value, and `git diff --name-only` must list
-docs only.
+- a doc claims behaviour the code lacks → hand off to `code-docs-align` or `/tech-change`.
+- anything touching ledger entries, ADRs, the core constitution, `docs/archive/`, or
+  `product-rules.md` §6 — report the mismatch, don't propose editing any of those.
 
 ## 6. Report
 
+Write this to `.audit-reports/docs-truth-check/<YYYY-MM-DD>-<scope-slug>.md` (create the folder if needed)
+and print it to chat:
+
 ```
 ## docs-truth-check — YYYY-MM-DD — scope: <scope>
-Signals: rollup --check <exit> · render --check <exit> · links <before→after> · dupes <before→after>
-| # | File:line | Problem | Truth source | Action (fixed / reported → lane) |
+Signals: rollup --check <exit> · render --check <exit> · links <n> · dupes <n>
+| # | File:line | Problem | Truth source | Fix (pointer-level / needs decision → lane) |
 Unverified: <item — why>
 ### Hand-off
-changed: <files> · open: <# reported items>
+would change: <files, if a follow-up session applies this report> · open: <# items>
 ```

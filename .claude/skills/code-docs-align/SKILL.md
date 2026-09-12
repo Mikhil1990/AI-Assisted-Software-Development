@@ -1,20 +1,25 @@
 ---
 name: code-docs-align
-description: Check the docs against the code, code → docs — map/ rows (feature map, module graph, runtime flows, data contracts, surface map), per-agent block docs, CLI subcommands, API routes, migrations, env vars, and doc references to files or symbols that no longer exist. Edits docs only, never code. Use for "code docs alignment", "do the docs match the code", "update map/", "check docs after a refactor", or as step 2 of the maintenance loop.
+description: Check the docs against the code, code → docs — map/ rows (feature map, module graph, runtime flows, data contracts, surface map), per-agent block docs, CLI subcommands, API routes, migrations, env vars, and doc references to files or symbols that no longer exist. Analysis only — writes a report to .audit-reports/, never edits code or docs. Use for "code docs alignment", "do the docs match the code", "update map/", "check docs after a refactor", or as step 2 of the maintenance loop.
 ---
 
 # Code ↔ docs alignment — code decides what is wired, docs decide what is intended
 
+**This skill never edits a file, code or docs.** It reads the ground rules in
+[../README.md](../README.md) (which say the same, once, for all five maintenance skills), analyzes,
+and writes one report to `.audit-reports/code-docs-align/<date>-<scope>.md` listing every doc row that
+should change, for a later `/tech-change` session to actually change.
+
 **First:** read the *Ground rules* and *Scope argument* in [../README.md](../README.md). Default scope
 `today`: the source files changed today.
 
-## Which side wins
+## Which side wins (in the report — this skill still only writes to `.audit-reports/`)
 
-| Disagreement | Truth | Action |
+| Disagreement | Truth | Report as |
 |---|---|---|
-| A doc describes wiring the code no longer has: path, function, route, CLI flag, table, env var, flow step | code | fix the doc |
-| Code has a surface or contract that no doc mentions | code | add the row to its one home in `map/`, nowhere else |
-| Code does something an ADR, spec or guardrail forbids | the decision | **report it as a code finding.** Never edit a doc to bless a violation. |
+| A doc describes wiring the code no longer has: path, function, route, CLI flag, table, env var, flow step | code | doc fix needed |
+| Code has a surface or contract that no doc mentions | code | a new row to add to its one home in `map/`, nowhere else |
+| Code does something an ADR, spec or guardrail forbids | the decision | **a code finding.** Never propose editing a doc to bless a violation. |
 | A doc promises behaviour the code only partly has | neither | report it. The status legend is ⚠️. |
 
 ## 1. Mechanical signals
@@ -59,32 +64,37 @@ python3 .claude/skills/_shared/repo_audit.py bridge <each changed source file>
   ```
   Each var should appear in `map/05`, `config/` or `docs/architecture/07-deployment-view.md`.
 
-## 3. Edit rules
+## 3. Reporting rules
 
-- **Edit the one home.** If another doc restates the same fact, replace that copy with a link. Do not
-  update two copies.
+- **Name the one home.** If another doc restates the same fact, say so and name the one-line link
+  that should replace the restated copy — don't describe two separate fixes for the same fact.
 - **`map/` files are tables with a fixed row format.** Read the file's header and two existing rows
-  before adding one, and match them exactly.
-- **Change the wrong cell, not the paragraph.** Keep edits minimal.
-- **`map/` records only what is wired.** Unbuilt intent belongs in specs or `vision/`.
-- **Never edit** code, tests, ADR decisions, ledger entries, or a spec's *Verified Decisions*.
-- **A large backlog is normal** (the repo carries debt). Fix what is in scope, and list the
-  out-of-scope counts in the report without fixing them.
+  before proposing one, and give the proposed row in that exact format.
+- **Name the wrong cell, not the paragraph.** Keep the proposed diff minimal.
+- **`map/` records only what is wired.** Unbuilt intent belongs in specs or `vision/` — don't propose
+  adding it to `map/`.
+- **Never propose editing** code, tests, ADR decisions, ledger entries, or a spec's *Verified
+  Decisions* — those are findings for a different lane, not a doc row to change here.
+- **A large backlog is normal** (the repo carries debt). Report everything in scope, and list the
+  out-of-scope counts without analyzing them.
 
-## 4. Verify
+## 4. Signals to include in the report
 
-- `repo_audit.py surface refs`: every in-scope finding is either gone or explained in the report.
-- `python3 scripts/spec_status_rollup.py --check` exits 0.
-- `git diff --name-only` lists only `.md` files.
+- `repo_audit.py surface refs`: every in-scope finding, with whether it's still open.
+- `python3 scripts/spec_status_rollup.py --check` exit code.
+- These are read-only checks. Nothing is run that would edit a file (no `--write`, no `git checkout`).
 
 ## 5. Report
 
+Write this to `.audit-reports/code-docs-align/<YYYY-MM-DD>-<scope-slug>.md` (create the folder if needed)
+and print it to chat:
+
 ```
 ## code-docs-align — YYYY-MM-DD — scope: <scope>
-Signals: surface <before→after> · refs <before→after> · mirror <n>
-| # | Code (file:line) | Doc (file:line) | Drift | Action (fixed / reported: code finding / needs ADR) |
-Out of scope, not touched: <counts per check>
+Signals: surface <n> · refs <n> · mirror <n> · rollup --check <exit>
+| # | Code (file:line) | Doc (file:line) | Drift | Proposed doc fix (reported: code finding / needs ADR) |
+Out of scope, not analyzed: <counts per check>
 Unverified: <item — why>
 ### Hand-off
-changed: <files> · open: <# reported>
+would change: <files, if a follow-up /tech-change session applies this> · open: <# reported>
 ```

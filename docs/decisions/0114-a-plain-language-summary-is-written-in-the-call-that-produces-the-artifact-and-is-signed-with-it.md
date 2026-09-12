@@ -1,7 +1,8 @@
 # 0114. A plain-language summary is written in the call that produces the artifact and is signed with it; agent-proposed options exist only where the agent is asking, or was choosing
 
-**Status:** Accepted — decided 2026-09-12 (Mode A, unit **A7**); **not built**. Spec
-[phase-3/07](../constitution/specs/phase-3/07-plain-language-layer-and-agent-proposed-options/spec-plan.md).
+**Status:** Accepted — decided 2026-09-12 (Mode A, unit **A7**). Spec
+[phase-3/07](../constitution/specs/phase-3/07-plain-language-layer-and-agent-proposed-options/spec-plan.md) (built
+2026-09-12; its own Status line is the home for build state).
 **Date:** 2026-09-12
 **Builds on:** [ADR 0113](0113-every-approval-card-shows-the-artifact-it-asks-a-person-to-sign-rendering-never-changes-what-is-signed.md)
 (§4 one card for every viewer, §7 which named this unit and fixed its two constraints),

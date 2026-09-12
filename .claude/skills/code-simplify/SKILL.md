@@ -1,29 +1,21 @@
 ---
 name: code-simplify
-description: Behaviour-preserving code simplification for this repo, after Ponytail's "lazy senior dev" ladder — delete dead code, reuse the existing helper, prefer stdlib/native/installed deps, shrink — plus a folder-structure audit that proposes (never performs) moves. Never changes public contracts, seams, schemas or behaviour; never adds features, tests or dependencies. Modes: review (report, default) and apply. Use for "simplify code", "over-engineered", "dead code", "reduce code", "folder structure", or as step 1 of the maintenance loop.
+description: Analysis of over-engineering in this repo's code, after Ponytail's "lazy senior dev" ladder — dead code, a reusable existing helper, stdlib/native/installed deps, a shrinkable form — plus a folder-structure audit. Analysis only — writes a report to .audit-reports/, never edits code. Never proposes changing public contracts, seams, schemas or behaviour; never proposes adding features, tests or dependencies. Use for "simplify code", "over-engineered", "dead code", "reduce code", "folder structure", or as step 1 of the maintenance loop.
 ---
 
 # Code simplify — the best code is the code you can delete
 
-**First:** read the *Ground rules* and *Scope argument* in [../README.md](../README.md).
+**This skill never edits a file.** It has no `apply` mode — an earlier version of this skill edited
+code directly, and that was a mistake: analysis and execution are now always two separate sessions.
+It reads the ground rules in [../README.md](../README.md) (which say the same, once, for all five
+maintenance skills), analyzes, and writes one report to
+`.audit-reports/code-simplify/<date>-<scope>.md` naming every cut, for a later `/tech-change` session (or a
+human) to actually make.
 
 Adapted from [Ponytail](https://github.com/DietrichGebert/ponytail): *lazy means efficient, not
-careless.* Understand the code before you cut it. Trace the real flow end to end, then climb the
-ladder. The smallest change in the wrong place is not a simplification, it is a second bug.
-
-**Modes:**
-- **`review` (default):** a report only.
-- **`apply`:** edits, but only when the invocation says `apply`.
-
-## 0. Preconditions for `apply`
-
-1. **Clean files only.** Touch only files that are unmodified in `git status --short` right now
-   (ground rule 4). This is what makes reverting your own edit safe.
-2. **Record the baseline:**
-   `uv sync --extra dev --extra monitoring && uv run pytest -q 2>&1 | tail -3`.
-   Write down the passed count and the names of any tests already failing. Afterwards, no *new*
-   test may fail.
-3. **Cap the run:** one package or directory, or today's diff, and at most ~200 changed lines.
+careless.* Understand the code before proposing a cut. Trace the real flow end to end, then climb
+the ladder. The smallest change in the wrong place is not a simplification, it is a second bug —
+that risk is exactly why this skill never applies its own findings.
 
 ## 1. The ladder — stop at the first rung that holds
 
@@ -106,11 +98,11 @@ Zero hits for `import X` proves nothing. Before you delete a symbol, search all 
 With the graph, add `trace_path(name, mode=calls)` and `search_code(name, mode="compact", limit=10)`.
 **If any doubt remains, report it; don't delete it.**
 
-## 4. Folder-structure audit — always report-only
+## 4. Folder-structure audit
 
 A move changes an import path. ADR 0088 allows a split only if the old path still resolves (via
-re-exports) and `map/` moves with the files. So this skill **proposes** structure changes; a human
-approves them and `/tech-change` does them.
+re-exports) and `map/` moves with the files. This skill only **proposes** structure changes, same as
+every other finding in this run; a human approves them and `/tech-change` does them.
 
 **Signals:**
 
@@ -138,31 +130,24 @@ ls agent_core/*.py | sed 's#.*/##; s#_.*##' | sort | uniq -c | sort -rn | awk '$
 
 Propose a move only when it cuts files, lines or lookup cost. Taste is not a reason.
 
-## 5. Apply loop (`apply` mode)
+## 5. Report
 
-1. Edit one file.
-2. Run its nearest tests: `uv run pytest -q tests/<area>`.
-3. Next file.
-4. After all files, run the full suite. If anything under `agent_monitoring/frontend/` changed, also
-   run `cd agent_monitoring/frontend && npm run build && npm test`. If `agent_core/agents/` changed,
-   run `python3 scripts/render_agent_rules.py --check`.
+Record the current test count for context only — this run will not change it:
+`uv sync --extra dev --extra monitoring && uv run pytest -q 2>&1 | tail -3` (read-only; never act on
+a failure here beyond noting it).
 
-**On any new failure:** revert that file with `git checkout -- <file>`, which is safe because it was
-clean at the start. Report the finding as `reverted: <why>`. Don't debug your way forward; a
-simplification that needs debugging wasn't one.
+A removed or renamed symbol you're proposing goes in the hand-off for `code-docs-align` too, since
+whoever applies it will need to update the doc row as well.
 
-## 6. Verify and report
-
-- `git diff --stat`: net-negative lines, and only in-scope files.
-- Full pytest: passed ≥ the baseline, no new failures.
-- A removed or renamed symbol that some doc names goes in the hand-off for `code-docs-align`.
+Write this to `.audit-reports/code-simplify/<YYYY-MM-DD>-<scope-slug>.md` (create the folder if needed) and
+print it to chat:
 
 ```
-## code-simplify (<review|apply>) — YYYY-MM-DD — scope: <scope>
-Baseline: <N passed> → after: <N passed> (new failures: none | <names>)
+## code-simplify — YYYY-MM-DD — scope: <scope>
+Baseline: <N passed>
 <tagged findings, largest impact first>
 Structure proposals: <current → proposed · signal · importers · needs user approval>
-net: −<N> lines (applied) / −<M> possible
+net if applied: −<N> lines possible
 ### Hand-off
-changed: <files> · symbols removed/renamed (for docs): <list> · open: <#>
+would change: <files, once a follow-up /tech-change session applies this> · symbols removed/renamed (for docs): <list> · open: <#>
 ```
