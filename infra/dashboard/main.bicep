@@ -176,6 +176,16 @@ resource site 'Microsoft.Web/sites@2023-12-01' = {
           name: 'AGENT_CLOUD_ISSUER_KEY_K20260903'
           value: '@Microsoft.KeyVault(VaultName=${kvName};SecretName=cloud-issuer-key-k20260903)'
         }
+        {
+          // unit X1 (ADR 0127 §1): the VyomGrid-owned GitHub App. Platform secrets, not
+          // per-tenant; git_credentials.py::_github_adapter resolves these env vars first.
+          name: 'GITHUB_APP_ID'
+          value: '@Microsoft.KeyVault(VaultName=${kvName};SecretName=github-app-id)'
+        }
+        {
+          name: 'GITHUB_APP_PRIVATE_KEY'
+          value: '@Microsoft.KeyVault(VaultName=${kvName};SecretName=github-app-private-key)'
+        }
       ]
     }
   }

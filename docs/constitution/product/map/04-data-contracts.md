@@ -1287,6 +1287,16 @@ is the only caller that passes it.
   silently switched. Read by `agent_monitoring.api.enqueue_reindex_job` — the one onboard/reindex
   gate shared by `/onboard`, `/reindex`, and `cmd_reindex_push` — to decide whether to enqueue a
   hosted `onboard-repo` job or mark `onboarding_state.awaiting_runtime=true` instead)
+  · `github_installation_id` (bigint, **nullable, no default**, added by revision `0051` — unit X1 /
+  [ADR 0127](../../../decisions/0127-repo-access-runs-through-one-vyomgrid-owned-github-app-an-accepted-exception-to-the-credential-free-posture.md)
+  §2: the connection's own install of the VyomGrid GitHub App. `NULL` = use the org's
+  `org_runtime_config.github_installation_id`, the state of every pre-`0051` row, so no backfill.
+  `agent_core/git_credentials.py::_github_adapter` prefers this column, falls back to the org-level
+  id, and returns `None` (ambient git auth) when neither is set. An installation **id**, not a
+  credential — ADR 0070 §2's no-credential rule stands. Written only through
+  `set_repo_connection_github_installation_id` (both backends), whose one intended caller is the
+  install callback (spec phase-b/38 `tasks/03`, not yet built); returned read-only on
+  `GET /api/orgs/{org_id}/repos[/{id}]`)
 
 - **`org_agent_settings`** — `(org_id, agent_name)` composite PK → `orgs` · `enabled` (bool) ·
   `updated_by` · `updated_at`. Added by revision `0004` (Phase D spec 02 — agent registry &

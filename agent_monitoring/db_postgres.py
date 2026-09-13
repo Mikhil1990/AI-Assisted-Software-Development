@@ -1446,15 +1446,16 @@ def create_repo_connection(
     cache_mode: str,
     cache_config: Optional[str],
     execution_mode: str = "local",
+    github_installation_id: Optional[int] = None,
 ) -> None:
     with conn.cursor() as cur:
         cur.execute(
             """
             INSERT INTO repo_connections
-                (id, org_id, provider, remote_url, default_branch, cache_mode, cache_config, execution_mode, created_at, last_verified_at)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, NULL)
+                (id, org_id, provider, remote_url, default_branch, cache_mode, cache_config, execution_mode, github_installation_id, created_at, last_verified_at)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, NULL)
             """,
-            (connection_id, org_id, provider, remote_url, default_branch, cache_mode, cache_config, execution_mode, _now()),
+            (connection_id, org_id, provider, remote_url, default_branch, cache_mode, cache_config, execution_mode, github_installation_id, _now()),
         )
     conn.commit()
 
@@ -1568,6 +1569,21 @@ def record_repo_connection_reindexed(conn, org_id: str, connection_id: str) -> b
         cur.execute(
             "UPDATE repo_connections SET last_reindexed_at = %s WHERE id = %s AND org_id = %s",
             (_now(), connection_id, org_id),
+        )
+        changed = cur.rowcount > 0
+    conn.commit()
+    return changed
+
+
+def set_repo_connection_github_installation_id(
+    conn, org_id: str, connection_id: str, github_installation_id: Optional[int]
+) -> bool:
+    """unit X1 / ADR 0127 §2: the connection's own GitHub App install. Written only by the
+    install callback; `None` returns the connection to the org-level fallback."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE repo_connections SET github_installation_id = %s WHERE id = %s AND org_id = %s",
+            (github_installation_id, connection_id, org_id),
         )
         changed = cur.rowcount > 0
     conn.commit()

@@ -1471,14 +1471,15 @@ def create_repo_connection(
     cache_mode: str,
     cache_config: Optional[str],
     execution_mode: str = "local",
+    github_installation_id: Optional[int] = None,
 ) -> None:
     conn.execute(
         """
         INSERT INTO repo_connections
-            (id, org_id, provider, remote_url, default_branch, cache_mode, cache_config, execution_mode, created_at, last_verified_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
+            (id, org_id, provider, remote_url, default_branch, cache_mode, cache_config, execution_mode, github_installation_id, created_at, last_verified_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)
         """,
-        (connection_id, org_id, provider, remote_url, default_branch, cache_mode, cache_config, execution_mode, _now()),
+        (connection_id, org_id, provider, remote_url, default_branch, cache_mode, cache_config, execution_mode, github_installation_id, _now()),
     )
     conn.commit()
 
@@ -1591,6 +1592,19 @@ def record_repo_connection_reindexed(conn: sqlite3.Connection, org_id: str, conn
     cur = conn.execute(
         "UPDATE repo_connections SET last_reindexed_at = ? WHERE id = ? AND org_id = ?",
         (_now(), connection_id, org_id),
+    )
+    conn.commit()
+    return cur.rowcount > 0
+
+
+def set_repo_connection_github_installation_id(
+    conn: sqlite3.Connection, org_id: str, connection_id: str, github_installation_id: Optional[int]
+) -> bool:
+    """unit X1 / ADR 0127 §2: the connection's own GitHub App install. Written only by the
+    install callback; `None` returns the connection to the org-level fallback."""
+    cur = conn.execute(
+        "UPDATE repo_connections SET github_installation_id = ? WHERE id = ? AND org_id = ?",
+        (github_installation_id, connection_id, org_id),
     )
     conn.commit()
     return cur.rowcount > 0

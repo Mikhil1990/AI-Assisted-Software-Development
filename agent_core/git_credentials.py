@@ -84,7 +84,11 @@ def _tenant_env_from_runtime_config(runtime_config: dict):
 
 
 def _github_adapter(ctx: _AdapterContext) -> Optional[Tuple[str, str]]:
-    installation_id = (ctx.runtime_config or {}).get("github_installation_id")
+    # unit X1 / ADR 0127 §2: the connection's own install wins; a NULL column falls back to
+    # the org-level id (every pre-0051 row), and neither set means ambient git auth.
+    installation_id = (ctx.connection or {}).get("github_installation_id") or (
+        ctx.runtime_config or {}
+    ).get("github_installation_id")
     if not installation_id:
         return None
     from agent_core.integrations.github_app import get_installation_token
