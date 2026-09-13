@@ -19,7 +19,10 @@ Where the job goes is a seam (ADR 0060):
 Track C / A1 / A2 handlers use this helper too rather than re-deriving the contract.
 """
 
+import logging
 import os
+
+logger = logging.getLogger("agent_serverless._webhook_queue")
 
 # Reserved org id for the one case (GitHub push) where the real org(s) are not knowable
 # before the worker's `repo_connections` lookup. It only ever labels the outer fan-out
@@ -38,11 +41,15 @@ def enqueue_webhook_job(action: str, argv: list, *, org_id: str) -> str:
     api_url = os.environ.get("AGENT_PLATFORM_API_URL", "").strip()
     pat = os.environ.get("AGENT_PLATFORM_PAT", "").strip()
 
-    if api_url and pat:
-        from agent_core.hosted_client import post_job
+    try:
+        if api_url and pat:
+            from agent_core.hosted_client import post_job
 
-        return post_job({"action": action, "argv": argv}, api_url=api_url, pat=pat)
+            return post_job({"action": action, "argv": argv}, api_url=api_url, pat=pat)
 
-    from agent_core.orchestrator import enqueue_job
+        from agent_core.orchestrator import enqueue_job
 
-    return enqueue_job(action, argv, org_id=org_id)
+        return enqueue_job(action, argv, org_id=org_id)
+    except Exception:
+        logger.exception("Webhook enqueue failed for action %s (org_id=%s)", action, org_id)
+        raise

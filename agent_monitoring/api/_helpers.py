@@ -91,6 +91,13 @@ class JobCreateRequest(BaseModel):
     timeout_seconds: int = 1800
 
 
+# The only actions `POST /api/jobs` may queue: the webhook catcher's three
+# (`_webhook_queue.enqueue_webhook_job`). Every other enqueue is in-process
+# `db.create_job` and never reaches this route; without the allowlist any org
+# member's PAT could run any `agent-cli` subcommand on the shared host.
+ALLOWED_HTTP_JOB_ACTIONS = frozenset({"impact-pr", "reindex-push", "plan"})
+
+
 class ScheduleCreateRequest(BaseModel):
     """POST /api/schedules body (Phase 4 spec 03). No `tenant_id` field, same reasoning
     as JobCreateRequest above: the org is the caller's authenticated org. `name` is not

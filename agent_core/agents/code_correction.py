@@ -269,6 +269,21 @@ def apply_and_propose_patch(
         )
 
 
+def _patch_paths(patch_file: Path, repo_root: Path) -> List[str]:
+    """Repo-relative paths a patch touches, from `git apply --numstat -z` (reads only,
+    applies nothing). Each record is `added\\tdeleted\\tpath\\0`. For a rename `git apply`
+    lists only the new path (unlike `git diff --numstat -z`), so the old one is taken from
+    the patch's own `rename from <path>` header — otherwise its deletion never stages."""
+    code, out, _ = run_command(["git", "apply", "--numstat", "-z", str(patch_file)], repo_root)
+    if code != 0:
+        return []
+    paths = [parts[2] for parts in (f.split("\t", 2) for f in out.split("\0")) if len(parts) == 3 and parts[2]]
+    for line in patch_file.read_text(encoding="utf-8", errors="replace").splitlines():
+        if line.startswith("rename from "):
+            paths.append(line[len("rename from "):].strip('"'))
+    return paths
+
+
 def _apply_and_propose_patch_locked(
     repo_root: Path,
     patch: str,
@@ -321,6 +336,18 @@ def _apply_and_propose_patch_locked(
                     detail=f"Patch failed to apply cleanly: {err}",
                 )
 
+            # Stage exactly what the patch touches — never the customer's unrelated
+            # WIP, an untracked `.env`, or test-run artifacts.
+            patch_paths = _patch_paths(patch_file, repo_root)
+            if not patch_paths:
+                return CodeCorrectionResult(
+                    status="apply_failed",
+                    branch=branch,
+                    patch=patch,
+                    explanation=explanation,
+                    detail="Could not determine which files the patch touches; nothing committed.",
+                )
+
             code, _, err = run_command(["git", "apply", str(patch_file)], repo_root)
             if code != 0:
                 return CodeCorrectionResult(
@@ -366,7 +393,7 @@ def _apply_and_propose_patch_locked(
             )
 
         commit_message = commit_message or f"code-correction: safeguard for {incident_titles}"
-        run_command(["git", "add", "-A"], repo_root)
+        run_command(["git", "add", "-A", "--", *patch_paths], repo_root)
         code, _, err = run_command(["git", "commit", "-m", commit_message], repo_root)
         if code != 0:
             return CodeCorrectionResult(

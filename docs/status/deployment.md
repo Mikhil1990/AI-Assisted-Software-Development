@@ -5,63 +5,68 @@
 
 ### Entry index — newest first
 
-53 entries, 1939 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+58 entries, 2151 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-06 | [the `cloud_change` gate admits a `deployment_view` packet (unit D13, cross-reference)](#2026-09-06-the-cloudchange-gate-admits-a-deploymentview-packet-unit-d13-cross-reference) | 1994–2005 |
-| 2026-09-05 | [(Mode A) — the delete→recreate cycle closed across all three clouds; unit R17, ADR 0090](#2026-09-05-mode-a-the-deleterecreate-cycle-closed-across-all-three-clouds-unit-r17-adr-0090) | 1951–1993 |
-| 2026-09-05 | [(later) — the delete warning reaches the SPA, and the AWS revocation command names a real stack](#2026-09-05-later-the-delete-warning-reaches-the-spa-and-the-aws-revocation-command-names-a-real-stack) | 1881–1950 |
-| 2026-09-05 | [cloud-grant delete warns before orphaning a live trust](#2026-09-05-cloud-grant-delete-warns-before-orphaning-a-live-trust) | 1860–1880 |
-| 2026-09-04 | [`agent_core/cli.py` split into a package (ADR 0088)](#2026-09-04-agentcoreclipy-split-into-a-package-adr-0088) | 1768–1859 |
-| 2026-09-04 | [`agent_monitoring/api.py` split into a package — Layer A (ADR 0088)](#2026-09-04-agentmonitoringapipy-split-into-a-package-layer-a-adr-0088) | 1713–1767 |
-| 2026-09-04 | [Fix: a test run pushed a real PR — T3 connector-escalation git/`gh` is now off by default (ADR 0](#2026-09-04-fix-a-test-run-pushed-a-real-pr-t3-connector-escalation-gitgh-is-now-off-by-default-adr-0089) | 1661–1712 |
-| 2026-09-04 | [Maintenance: three oversized surfaces split into packages/folders (ADR 0088)](#2026-09-04-maintenance-three-oversized-surfaces-split-into-packagesfolders-adr-0088) | 1561–1660 |
-| 2026-09-03 | [(later still) — session prompts written for the rest of the R13→R14→R15 chain](#2026-09-03-later-still-session-prompts-written-for-the-rest-of-the-r13r14r15-chain) | 1540–1560 |
-| 2026-09-03 | [(later still) — Q5 closed: GCP paste-back is one field, client-parsed](#2026-09-03-later-still-q5-closed-gcp-paste-back-is-one-field-client-parsed) | 1511–1539 |
-| 2026-09-03 | [(later same day) — Q4 and Q8 closed, no task files touched](#2026-09-03-later-same-day-q4-and-q8-closed-no-task-files-touched) | 1476–1510 |
-| 2026-09-03 | [Mode A: the connector *experience* becomes three units (R13 → R14 → R15), ADRs 0081–0084](#2026-09-03-mode-a-the-connector-experience-becomes-three-units-r13-r14-r15-adrs-0081-0084) | 1393–1475 |
-| 2026-09-01 | [D6 (phase-d/13 `tasks/03`): interview + ratification steps added to the onboarding sequence](#2026-09-01-d6-phase-d13-tasks03-interview-ratification-steps-added-to-the-onboarding-sequence) | 1335–1392 |
-| 2026-09-01 | [Guardrail N18: no branches, and the real cause of the "auto-commit" incidents](#2026-09-01-guardrail-n18-no-branches-and-the-real-cause-of-the-auto-commit-incidents) | 1288–1334 |
-| 2026-09-01 | [Recovery: unit X3's `cli.py` half restored from `stash@{0}` (plus D7's CLI entrypoint) — **not n](#2026-09-01-recovery-unit-x3s-clipy-half-restored-from-stash0-plus-d7s-cli-entrypoint-not-new-work) | 1200–1287 |
-| 2026-09-01 | [D5 (phase-d/16 `tasks/01`): greenfield case added to the onboarding sequence](#2026-09-01-d5-phase-d16-tasks01-greenfield-case-added-to-the-onboarding-sequence) | 1162–1199 |
-| 2026-09-01 | [Mode A: onboarding gets a secure, provider-agnostic front door (X3 widened, ADR 0070) and an ont](#2026-09-01-mode-a-onboarding-gets-a-secure-provider-agnostic-front-door-x3-widened-adr-0070-and-an-ontology-driven-interview-d6-adr-0071) | 997–1161 |
-| 2026-08-31 | [Cross-reference (not a diary entry): two `deployment`-stream lifecycle gaps](#2026-08-31-cross-reference-not-a-diary-entry-two-deployment-stream-lifecycle-gaps) | 971–996 |
-| 2026-08-31 | [phase-1/08 (unit P7) tasks/04 — `GET /api/tenants` + onboarding sequence — **UNIT P7 COMPLETE**](#2026-08-31-phase-108-unit-p7-tasks04-get-apitenants-onboarding-sequence-unit-p7-complete) | 912–970 |
-| 2026-08-31 | [unit-catalog.md simplified; P7 + R1 Status lines corrected to `partial`](#2026-08-31-unit-catalogmd-simplified-p7-r1-status-lines-corrected-to-partial) | 879–911 |
-| 2026-08-31 | [phase-1/08 (unit P7) tasks/03 — the tenant registry fails loudly on a broken config](#2026-08-31-phase-108-unit-p7-tasks03-the-tenant-registry-fails-loudly-on-a-broken-config) | 860–878 |
-| 2026-08-31 | [phase-1/08 (unit P7) tasks/02 — runtime reads tenant config over the hosted API](#2026-08-31-phase-108-unit-p7-tasks02-runtime-reads-tenant-config-over-the-hosted-api) | 846–859 |
-| 2026-08-31 | [unit-catalog.md reconciled: P7 in flight, D2/D3 built](#2026-08-31-unit-catalogmd-reconciled-p7-in-flight-d2d3-built) | 832–845 |
-| 2026-08-31 | [phase-1/08 (unit P7) tasks/01 — hosted-DB runtime-config store + onboarding fields](#2026-08-31-phase-108-unit-p7-tasks01-hosted-db-runtime-config-store-onboarding-fields) | 813–831 |
-| 2026-08-31 | [Unit P7 Mode A: the hosted org is the tenant (ADR 0065); spec phase-1/08](#2026-08-31-unit-p7-mode-a-the-hosted-org-is-the-tenant-adr-0065-spec-phase-108) | 775–812 |
-| 2026-08-31 | [phase-b/28 (unit R11) tasks/01 + tasks/02 — hosted webhook PR-review HITL gate — **UNIT R11 COMP](#2026-08-31-phase-b28-unit-r11-tasks01-tasks02-hosted-webhook-pr-review-hitl-gate-unit-r11-complete) | 756–774 |
-| 2026-08-31 | [Unit R11 Mode A: the hosted webhook PR-review HITL gate (ADR 0064); spec phase-b/28](#2026-08-31-unit-r11-mode-a-the-hosted-webhook-pr-review-hitl-gate-adr-0064-spec-phase-b28) | 714–755 |
-| 2026-08-30 | [phase-b/25 (unit R10) tasks/01 + tasks/02 — SRE reliability-posture digest — **UNIT R10 COMPLETE](#2026-08-30-phase-b25-unit-r10-tasks01-tasks02-sre-reliability-posture-digest-unit-r10-complete-track-c-r6-r10-complete) | 700–713 |
-| 2026-08-30 | [phase-b/24 (unit R9) tasks/01 — `pipeline-author`, draft-PR a repo-grounded pipeline file — **UN](#2026-08-30-phase-b24-unit-r9-tasks01-pipeline-author-draft-pr-a-repo-grounded-pipeline-file-unit-r9-complete) | 688–699 |
-| 2026-08-30 | [phase-b/23 (unit R8) tasks/01 + tasks/02 — pipeline read + re-run proposal, all three CI systems](#2026-08-30-phase-b23-unit-r8-tasks01-tasks02-pipeline-read-re-run-proposal-all-three-ci-systems-unit-r8-complete) | 676–687 |
-| 2026-08-30 | [phase-b/22 (unit R7) tasks/01 + tasks/02 — cloud change proposals + the org-scoped SRE/Ops gate](#2026-08-30-phase-b22-unit-r7-tasks01-tasks02-cloud-change-proposals-the-org-scoped-sreops-gate-mode-b-one-mode-a-seam-adr-0063) | 660–675 |
-| 2026-08-30 | [phase-b/21 (unit R6) tasks/02 — Infrastructure agent + `infra-audit --cloud/--question` (Mode B)](#2026-08-30-phase-b21-unit-r6-tasks02-infrastructure-agent-infra-audit---cloud--question-mode-b) | 647–659 |
-| 2026-08-30 | [R7 open question closed: cloud-change proposals reuse the approvals table](#2026-08-30-r7-open-question-closed-cloud-change-proposals-reuse-the-approvals-table) | 637–646 |
-| 2026-08-30 | [phase-b/21 (unit R6) tasks/01 — read-only cloud-query foundation (Mode B)](#2026-08-30-phase-b21-unit-r6-tasks01-read-only-cloud-query-foundation-mode-b) | 624–636 |
-| 2026-08-30 | [Track C group Mode A: cloud operations is three agents (ADR 0061); specs phase-b/21–25](#2026-08-30-track-c-group-mode-a-cloud-operations-is-three-agents-adr-0061-specs-phase-b21-25) | 555–623 |
-| 2026-08-30 | [phase-b/19 (unit R1) tasks/02 — `agent-cli package-webhook` + per-cloud ADO route + hosted enque](#2026-08-30-phase-b19-unit-r1-tasks02-agent-cli-package-webhook-per-cloud-ado-route-hosted-enqueue) | 538–554 |
-| 2026-08-30 | [Model B topology decided (ADR 0060): catcher-only in the customer cloud](#2026-08-30-model-b-topology-decided-adr-0060-catcher-only-in-the-customer-cloud) | 514–537 |
-| 2026-08-30 | [Unit R3 built (spec phase-b/20); webhook request-path de-blocking (ADR 0059)](#2026-08-30-unit-r3-built-spec-phase-b20-webhook-request-path-de-blocking-adr-0059) | 487–513 |
-| 2026-08-30 | [Unit R1 Mode A + `tasks/01` (spec phase-b/19); ADR 0058](#2026-08-30-unit-r1-mode-a-tasks01-spec-phase-b19-adr-0058) | 440–486 |
-| 2026-08-30 | [R1 narrowed to the webhook receiver; cloud operations split into Track C (ADR 0057)](#2026-08-30-r1-narrowed-to-the-webhook-receiver-cloud-operations-split-into-track-c-adr-0057decisions0057-cloud-operations-is-a-read-and-propose-track-the-org-iam-is-the-write-gatemd) | 417–439 |
-| 2026-08-30 | [phase-b/18 (unit R4) tasks/03 — clean-container run GREEN; locked pair `v0.6.1`; **units R4 + R2](#2026-08-30-phase-b18-unit-r4-tasks03-clean-container-run-green-locked-pair-v061-units-r4-r2-built) | 392–416 |
-| 2026-08-30 | [phase-b/18 (unit R4) tasks/01 + tasks/02 built (Mode B)](#2026-08-30-phase-b18-unit-r4-tasks01-tasks02-built-mode-b) | 368–391 |
-| 2026-08-30 | [Unit R4 Mode A: onboarding is Job A only (ADR 0056); spec phase-b/18 written](#2026-08-30-unit-r4-mode-a-onboarding-is-job-a-only-adr-0056decisions0056-onboarding-is-job-a-only-the-deploy-demo-scaffolding-is-retiredmd-spec-phase-b18-written) | 324–367 |
-| 2026-08-30 | [Unit R4 scope corrected; Mode A deferred to a fresh session](#2026-08-30-unit-r4-scope-corrected-mode-a-deferred-to-a-fresh-session) | 297–323 |
-| 2026-08-30 | [Unit R2 (phase-b/16) task 03: **v0.6.0 released**; onboard half split to a new unit](#2026-08-30-unit-r2-phase-b16-task-03-v060-released-onboard-half-split-to-a-new-unit) | 264–296 |
-| 2026-08-30 | [Unit R2 (phase-b/16) Mode B: tasks 01–02 built, task 03 partial](#2026-08-30-unit-r2-phase-b16-mode-b-tasks-01-02-built-task-03-partial) | 229–263 |
-| 2026-08-30 | [Unit R2 spec written (Mode A); private org-scoped marketplace + pinned Git ref](#2026-08-30-unit-r2-spec-written-mode-a-private-org-scoped-marketplace-pinned-git-ref) | 199–228 |
-| 2026-08-29 | [phase-b/12 task 03: `app.vyomgrid.com` cut over to Auth0 (P1 complete)](#2026-08-29-phase-b12-task-03-appvyomgridcom-cut-over-to-auth0-p1-complete) | 166–198 |
-| 2026-08-29 | [(decision only) — `tenant_id="local"` history: backfill to `vyomgrid-prod`](#2026-08-29-decision-only-tenantidlocal-history-backfill-to-vyomgrid-prod) | 156–165 |
-| 2026-08-29 | [(later session) — Unit P1 task 02 built (Mode B): Auth0 provisioned, OIDC config wired](#2026-08-29-later-session-unit-p1-task-02-built-mode-b-auth0-provisioned-oidc-config-wired) | 124–155 |
-| 2026-08-29 | [(later session) — Unit P1 task 01 built (Mode B): `local` auth mode deleted](#2026-08-29-later-session-unit-p1-task-01-built-mode-b-local-auth-mode-deleted) | 106–123 |
-| 2026-08-29 | [Unit P1 spec written (Mode A); Auth0 chosen as the hosted IdP](#2026-08-29-unit-p1-spec-written-mode-a-auth0-chosen-as-the-hosted-idp) | 87–105 |
-| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 83–86 |
+| 2026-09-13 | [`agent-cli logdigest` made usable from Claude Code: az-login sign-in, lean output, discoverable](#2026-09-13-agent-cli-logdigest-made-usable-from-claude-code-az-login-sign-in-lean-output-discoverable) | 2208–2222 |
+| 2026-09-13 | [Three logging gaps closed before X2](#2026-09-13-three-logging-gaps-closed-before-x2) | 2145–2207 |
+| 2026-09-13 | [unit A12 specced: `agent-cli logdigest`, one live-log + App Insights digest for agent sessions](#2026-09-13-unit-a12-specced-agent-cli-logdigest-one-live-log-app-insights-digest-for-agent-sessions) | 2133–2144 |
+| 2026-09-13 | [Alembic `fileConfig` no longer silences existing loggers](#2026-09-13-alembic-fileconfig-no-longer-silences-existing-loggers) | 2098–2132 |
+| 2026-09-13 | [pre-pilot hardening: job route allowlist, path-scoped staging, orphan-job sweep, SQLite claim fi](#2026-09-13-pre-pilot-hardening-job-route-allowlist-path-scoped-staging-orphan-job-sweep-sqlite-claim-fix) | 2012–2097 |
+| 2026-09-06 | [the `cloud_change` gate admits a `deployment_view` packet (unit D13, cross-reference)](#2026-09-06-the-cloudchange-gate-admits-a-deploymentview-packet-unit-d13-cross-reference) | 1999–2011 |
+| 2026-09-05 | [(Mode A) — the delete→recreate cycle closed across all three clouds; unit R17, ADR 0090](#2026-09-05-mode-a-the-deleterecreate-cycle-closed-across-all-three-clouds-unit-r17-adr-0090) | 1956–1998 |
+| 2026-09-05 | [(later) — the delete warning reaches the SPA, and the AWS revocation command names a real stack](#2026-09-05-later-the-delete-warning-reaches-the-spa-and-the-aws-revocation-command-names-a-real-stack) | 1886–1955 |
+| 2026-09-05 | [cloud-grant delete warns before orphaning a live trust](#2026-09-05-cloud-grant-delete-warns-before-orphaning-a-live-trust) | 1865–1885 |
+| 2026-09-04 | [`agent_core/cli.py` split into a package (ADR 0088)](#2026-09-04-agentcoreclipy-split-into-a-package-adr-0088) | 1773–1864 |
+| 2026-09-04 | [`agent_monitoring/api.py` split into a package — Layer A (ADR 0088)](#2026-09-04-agentmonitoringapipy-split-into-a-package-layer-a-adr-0088) | 1718–1772 |
+| 2026-09-04 | [Fix: a test run pushed a real PR — T3 connector-escalation git/`gh` is now off by default (ADR 0](#2026-09-04-fix-a-test-run-pushed-a-real-pr-t3-connector-escalation-gitgh-is-now-off-by-default-adr-0089) | 1666–1717 |
+| 2026-09-04 | [Maintenance: three oversized surfaces split into packages/folders (ADR 0088)](#2026-09-04-maintenance-three-oversized-surfaces-split-into-packagesfolders-adr-0088) | 1566–1665 |
+| 2026-09-03 | [(later still) — session prompts written for the rest of the R13→R14→R15 chain](#2026-09-03-later-still-session-prompts-written-for-the-rest-of-the-r13r14r15-chain) | 1545–1565 |
+| 2026-09-03 | [(later still) — Q5 closed: GCP paste-back is one field, client-parsed](#2026-09-03-later-still-q5-closed-gcp-paste-back-is-one-field-client-parsed) | 1516–1544 |
+| 2026-09-03 | [(later same day) — Q4 and Q8 closed, no task files touched](#2026-09-03-later-same-day-q4-and-q8-closed-no-task-files-touched) | 1481–1515 |
+| 2026-09-03 | [Mode A: the connector *experience* becomes three units (R13 → R14 → R15), ADRs 0081–0084](#2026-09-03-mode-a-the-connector-experience-becomes-three-units-r13-r14-r15-adrs-0081-0084) | 1398–1480 |
+| 2026-09-01 | [D6 (phase-d/13 `tasks/03`): interview + ratification steps added to the onboarding sequence](#2026-09-01-d6-phase-d13-tasks03-interview-ratification-steps-added-to-the-onboarding-sequence) | 1340–1397 |
+| 2026-09-01 | [Guardrail N18: no branches, and the real cause of the "auto-commit" incidents](#2026-09-01-guardrail-n18-no-branches-and-the-real-cause-of-the-auto-commit-incidents) | 1293–1339 |
+| 2026-09-01 | [Recovery: unit X3's `cli.py` half restored from `stash@{0}` (plus D7's CLI entrypoint) — **not n](#2026-09-01-recovery-unit-x3s-clipy-half-restored-from-stash0-plus-d7s-cli-entrypoint-not-new-work) | 1205–1292 |
+| 2026-09-01 | [D5 (phase-d/16 `tasks/01`): greenfield case added to the onboarding sequence](#2026-09-01-d5-phase-d16-tasks01-greenfield-case-added-to-the-onboarding-sequence) | 1167–1204 |
+| 2026-09-01 | [Mode A: onboarding gets a secure, provider-agnostic front door (X3 widened, ADR 0070) and an ont](#2026-09-01-mode-a-onboarding-gets-a-secure-provider-agnostic-front-door-x3-widened-adr-0070-and-an-ontology-driven-interview-d6-adr-0071) | 1002–1166 |
+| 2026-08-31 | [Cross-reference (not a diary entry): two `deployment`-stream lifecycle gaps](#2026-08-31-cross-reference-not-a-diary-entry-two-deployment-stream-lifecycle-gaps) | 976–1001 |
+| 2026-08-31 | [phase-1/08 (unit P7) tasks/04 — `GET /api/tenants` + onboarding sequence — **UNIT P7 COMPLETE**](#2026-08-31-phase-108-unit-p7-tasks04-get-apitenants-onboarding-sequence-unit-p7-complete) | 917–975 |
+| 2026-08-31 | [unit-catalog.md simplified; P7 + R1 Status lines corrected to `partial`](#2026-08-31-unit-catalogmd-simplified-p7-r1-status-lines-corrected-to-partial) | 884–916 |
+| 2026-08-31 | [phase-1/08 (unit P7) tasks/03 — the tenant registry fails loudly on a broken config](#2026-08-31-phase-108-unit-p7-tasks03-the-tenant-registry-fails-loudly-on-a-broken-config) | 865–883 |
+| 2026-08-31 | [phase-1/08 (unit P7) tasks/02 — runtime reads tenant config over the hosted API](#2026-08-31-phase-108-unit-p7-tasks02-runtime-reads-tenant-config-over-the-hosted-api) | 851–864 |
+| 2026-08-31 | [unit-catalog.md reconciled: P7 in flight, D2/D3 built](#2026-08-31-unit-catalogmd-reconciled-p7-in-flight-d2d3-built) | 837–850 |
+| 2026-08-31 | [phase-1/08 (unit P7) tasks/01 — hosted-DB runtime-config store + onboarding fields](#2026-08-31-phase-108-unit-p7-tasks01-hosted-db-runtime-config-store-onboarding-fields) | 818–836 |
+| 2026-08-31 | [Unit P7 Mode A: the hosted org is the tenant (ADR 0065); spec phase-1/08](#2026-08-31-unit-p7-mode-a-the-hosted-org-is-the-tenant-adr-0065-spec-phase-108) | 780–817 |
+| 2026-08-31 | [phase-b/28 (unit R11) tasks/01 + tasks/02 — hosted webhook PR-review HITL gate — **UNIT R11 COMP](#2026-08-31-phase-b28-unit-r11-tasks01-tasks02-hosted-webhook-pr-review-hitl-gate-unit-r11-complete) | 761–779 |
+| 2026-08-31 | [Unit R11 Mode A: the hosted webhook PR-review HITL gate (ADR 0064); spec phase-b/28](#2026-08-31-unit-r11-mode-a-the-hosted-webhook-pr-review-hitl-gate-adr-0064-spec-phase-b28) | 719–760 |
+| 2026-08-30 | [phase-b/25 (unit R10) tasks/01 + tasks/02 — SRE reliability-posture digest — **UNIT R10 COMPLETE](#2026-08-30-phase-b25-unit-r10-tasks01-tasks02-sre-reliability-posture-digest-unit-r10-complete-track-c-r6-r10-complete) | 705–718 |
+| 2026-08-30 | [phase-b/24 (unit R9) tasks/01 — `pipeline-author`, draft-PR a repo-grounded pipeline file — **UN](#2026-08-30-phase-b24-unit-r9-tasks01-pipeline-author-draft-pr-a-repo-grounded-pipeline-file-unit-r9-complete) | 693–704 |
+| 2026-08-30 | [phase-b/23 (unit R8) tasks/01 + tasks/02 — pipeline read + re-run proposal, all three CI systems](#2026-08-30-phase-b23-unit-r8-tasks01-tasks02-pipeline-read-re-run-proposal-all-three-ci-systems-unit-r8-complete) | 681–692 |
+| 2026-08-30 | [phase-b/22 (unit R7) tasks/01 + tasks/02 — cloud change proposals + the org-scoped SRE/Ops gate](#2026-08-30-phase-b22-unit-r7-tasks01-tasks02-cloud-change-proposals-the-org-scoped-sreops-gate-mode-b-one-mode-a-seam-adr-0063) | 665–680 |
+| 2026-08-30 | [phase-b/21 (unit R6) tasks/02 — Infrastructure agent + `infra-audit --cloud/--question` (Mode B)](#2026-08-30-phase-b21-unit-r6-tasks02-infrastructure-agent-infra-audit---cloud--question-mode-b) | 652–664 |
+| 2026-08-30 | [R7 open question closed: cloud-change proposals reuse the approvals table](#2026-08-30-r7-open-question-closed-cloud-change-proposals-reuse-the-approvals-table) | 642–651 |
+| 2026-08-30 | [phase-b/21 (unit R6) tasks/01 — read-only cloud-query foundation (Mode B)](#2026-08-30-phase-b21-unit-r6-tasks01-read-only-cloud-query-foundation-mode-b) | 629–641 |
+| 2026-08-30 | [Track C group Mode A: cloud operations is three agents (ADR 0061); specs phase-b/21–25](#2026-08-30-track-c-group-mode-a-cloud-operations-is-three-agents-adr-0061-specs-phase-b21-25) | 560–628 |
+| 2026-08-30 | [phase-b/19 (unit R1) tasks/02 — `agent-cli package-webhook` + per-cloud ADO route + hosted enque](#2026-08-30-phase-b19-unit-r1-tasks02-agent-cli-package-webhook-per-cloud-ado-route-hosted-enqueue) | 543–559 |
+| 2026-08-30 | [Model B topology decided (ADR 0060): catcher-only in the customer cloud](#2026-08-30-model-b-topology-decided-adr-0060-catcher-only-in-the-customer-cloud) | 519–542 |
+| 2026-08-30 | [Unit R3 built (spec phase-b/20); webhook request-path de-blocking (ADR 0059)](#2026-08-30-unit-r3-built-spec-phase-b20-webhook-request-path-de-blocking-adr-0059) | 492–518 |
+| 2026-08-30 | [Unit R1 Mode A + `tasks/01` (spec phase-b/19); ADR 0058](#2026-08-30-unit-r1-mode-a-tasks01-spec-phase-b19-adr-0058) | 445–491 |
+| 2026-08-30 | [R1 narrowed to the webhook receiver; cloud operations split into Track C (ADR 0057)](#2026-08-30-r1-narrowed-to-the-webhook-receiver-cloud-operations-split-into-track-c-adr-0057decisions0057-cloud-operations-is-a-read-and-propose-track-the-org-iam-is-the-write-gatemd) | 422–444 |
+| 2026-08-30 | [phase-b/18 (unit R4) tasks/03 — clean-container run GREEN; locked pair `v0.6.1`; **units R4 + R2](#2026-08-30-phase-b18-unit-r4-tasks03-clean-container-run-green-locked-pair-v061-units-r4-r2-built) | 397–421 |
+| 2026-08-30 | [phase-b/18 (unit R4) tasks/01 + tasks/02 built (Mode B)](#2026-08-30-phase-b18-unit-r4-tasks01-tasks02-built-mode-b) | 373–396 |
+| 2026-08-30 | [Unit R4 Mode A: onboarding is Job A only (ADR 0056); spec phase-b/18 written](#2026-08-30-unit-r4-mode-a-onboarding-is-job-a-only-adr-0056decisions0056-onboarding-is-job-a-only-the-deploy-demo-scaffolding-is-retiredmd-spec-phase-b18-written) | 329–372 |
+| 2026-08-30 | [Unit R4 scope corrected; Mode A deferred to a fresh session](#2026-08-30-unit-r4-scope-corrected-mode-a-deferred-to-a-fresh-session) | 302–328 |
+| 2026-08-30 | [Unit R2 (phase-b/16) task 03: **v0.6.0 released**; onboard half split to a new unit](#2026-08-30-unit-r2-phase-b16-task-03-v060-released-onboard-half-split-to-a-new-unit) | 269–301 |
+| 2026-08-30 | [Unit R2 (phase-b/16) Mode B: tasks 01–02 built, task 03 partial](#2026-08-30-unit-r2-phase-b16-mode-b-tasks-01-02-built-task-03-partial) | 234–268 |
+| 2026-08-30 | [Unit R2 spec written (Mode A); private org-scoped marketplace + pinned Git ref](#2026-08-30-unit-r2-spec-written-mode-a-private-org-scoped-marketplace-pinned-git-ref) | 204–233 |
+| 2026-08-29 | [phase-b/12 task 03: `app.vyomgrid.com` cut over to Auth0 (P1 complete)](#2026-08-29-phase-b12-task-03-appvyomgridcom-cut-over-to-auth0-p1-complete) | 171–203 |
+| 2026-08-29 | [(decision only) — `tenant_id="local"` history: backfill to `vyomgrid-prod`](#2026-08-29-decision-only-tenantidlocal-history-backfill-to-vyomgrid-prod) | 161–170 |
+| 2026-08-29 | [(later session) — Unit P1 task 02 built (Mode B): Auth0 provisioned, OIDC config wired](#2026-08-29-later-session-unit-p1-task-02-built-mode-b-auth0-provisioned-oidc-config-wired) | 129–160 |
+| 2026-08-29 | [(later session) — Unit P1 task 01 built (Mode B): `local` auth mode deleted](#2026-08-29-later-session-unit-p1-task-01-built-mode-b-local-auth-mode-deleted) | 111–128 |
+| 2026-08-29 | [Unit P1 spec written (Mode A); Auth0 chosen as the hosted IdP](#2026-08-29-unit-p1-spec-written-mode-a-auth0-chosen-as-the-hosted-idp) | 92–110 |
+| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 88–91 |
 
 <!-- END GENERATED: log-index -->
 
@@ -2003,3 +2008,215 @@ reaches `hosted_client.post_cloud_proposal` — now REQUIRE `--packet-id` naming
 admitted before any read (VD11, [ADR 0103](../decisions/0103-the-admission-boundary-reaches-every-gate-an-ingress-produces-a-packet-it-does-not-consume-one.md)
 §6). Infrastructure produces and is unchecked; DevOps consumes; SRE gets neither. No hosted-side
 guard added; no cloud mutation added (both grep-verified unchanged). Not committed (K8).
+
+## 2026-09-13 — pre-pilot hardening: job route allowlist, path-scoped staging, orphan-job sweep, SQLite claim fix
+
+Stream `deployment`, code lane (`/tech-change`), no spec. Four findings from an external review,
+fixed before X2 (live end-to-end on a test repo) and X1 (first pilot org). Risks list:
+[11-risks](../architecture/11-risks-and-technical-debt.md) § Pre-pilot hardening. Not committed (K8).
+
+**Session note.** The first attempt was cut off. Fixes 1 and 2 had been coded but not verified, so
+no clean pre-edit baseline exists. The first run with those edits in place was
+`2 failed, 667 passed, 12 skipped`. Both failures were in `tests/agent_core/test_code_correction_ticket_linkage.py`:
+its fake `run_command` answered every git call with `""`, so the new `git apply --numstat` found no
+paths and the code correctly returned `apply_failed`. The fake now answers `--numstat` with one
+record (`1\t0\tx\0`). That changes a test helper only; no test was added or removed (K7).
+
+**Fix 1 — `POST /api/jobs` allowlist.** `_helpers.ALLOWED_HTTP_JOB_ACTIONS = frozenset({"impact-pr",
+"reindex-push", "plan"})`. `api_create_job` returns `400` for any other action and for any `argv`
+element `--initiated-by` / `--initiated-by=…`. Before the edit, a grep of `post_job(` and `/api/jobs`
+confirmed the webhook catcher (`_webhook_queue.py` → `hosted_client.post_job`) is the only HTTP
+caller. Files: `agent_monitoring/api/_helpers.py`, `agent_monitoring/api/_app.py`; `map/05` row updated.
+Verified with `TestClient` + bearer identity (scratchpad `verify_fix1.py`):
+```
+{'action': 'serve', 'argv': []} -> 400 Action 'serve' cannot be queued over the API (allowed: ['impact-pr', 'plan', 'reindex-push'])
+{'action': 'plan', 'argv': ['--initiated-by', 'x']} -> 400 argv may not contain --initiated-by
+{'action': 'plan', 'argv': ['--initiated-by=x']} -> 400 argv may not contain --initiated-by
+{'action': 'plan', 'argv': ['--from-ticket', 'ADO-1']} -> 200 {'action': 'plan', 'status': 'queued', ...}
+```
+
+**Fix 2 — stage only what the change touches.** `code_correction.py::_patch_paths` reads paths from
+`git apply --numstat -z` before applying; staging is `git add -A -- <paths>`, and an empty list returns
+`apply_failed` with no commit. `github_pr.py::open_draft_pr` stages `git add -A -- <file_edits keys>`.
+**Correction to the session prompt (user decided in-session):** `git apply --numstat -z` does *not*
+print the NUL rename form (that is `git diff --numstat -z`); for a rename it prints only the new path
+(checked on git 2.43.0: `0\t0\tnew.txt\0`). The old path is now read from the patch's own
+`rename from <path>` header; without it the deletion never staged. No other whole-tree `git add` in
+source (grep; the T3 publisher was already path-scoped under ADR 0089 §4). Files:
+`agent_core/agents/code_correction.py`, `agent_core/integrations/github_pr.py`, the test fake above.
+Verified in a real temp repo with an untracked `.env` and an unrelated modified `b.txt`
+(scratchpad `verify_fix2.py`):
+```
+[code_correction one-file] _patch_paths=['a.txt'] -> cached: ['M\ta.txt']; left alone: ' M b.txt', '?? .env'
+[code_correction rename]   _patch_paths=['new.txt', 'old.txt'] -> cached: ['R100\told.txt\tnew.txt']; left alone: ' M b.txt', '?? .env'
+[code_correction garbage patch] _patch_paths = []
+[github_pr] git diff --cached --name-only: ['infra/main.bicep']
+```
+
+**Fix 3 — orphaned `running` jobs.** New `fail_orphaned_jobs(conn) -> int` in both `db_sqlite.py` and
+`db_postgres.py` (same signature, ADR 0007), exported through both `db.py` blocks. It sets `running` and
+`cancel_requested` rows to `failed`, error `Worker restarted while this job was running; it was not
+retried.`, stamps `completed_at` and clears `pid`. `JobWorkerPool.start()` and `run_forever()` call it
+once through `_fail_orphaned_jobs`, logging a warning when the count is above 0. No migration.
+**One-pool premise checked:** `infra/dashboard/main.bicep` has a B1 plan, no slot and no autoscale;
+`docker-entrypoint.sh` runs one uvicorn process from `create_app()` with no `--workers`; nothing launches
+`agent-cli worker` in hosting. Two limits remain: App Service can briefly overlap old and new containers
+on an image change, which at worst fails a job the old container was about to lose anyway; and running
+`serve` plus `worker` locally on one DB would break the premise. Files: `agent_monitoring/db_sqlite.py`,
+`agent_monitoring/db_postgres.py`, `agent_monitoring/db.py`, `agent_core/orchestrator.py`; `map/03` R7,
+`map/01` F10 and `architecture/08` updated. Verified on an Alembic-migrated temp SQLite DB
+(scratchpad `verify_fix3_bug4.py`):
+```
+[fix3] after sweep + one claim_next_job:
+  running           -> {'status': 'failed', 'error': 'Worker restarted while this job was running; it was not retried.', 'completed_at': '2026-09-13T08:11:46…', 'pid': None}
+  cancel_requested  -> {'status': 'failed', 'error': 'Worker restarted while this job was running; it was not retried.', 'completed_at': '2026-09-13T08:11:46…', 'pid': None}
+  queued            -> {'status': 'running', ...}
+  claimed job is the queued one: True
+[start] status after pool.start(): failed
+```
+**Not verified:** the Postgres function was only read-reviewed, never run against a real Postgres. The
+warning log line never appeared, because Alembic's `fileConfig` disables `agent_core.orchestrator`'s
+logger on the first migration (checked: `disabled` False → True). That bug predates this session, is out
+of scope and is listed in 11-risks as open.
+
+**Bug 4 — SQLite `claim_next_job`.** `cur = conn.execute(UPDATE …)`, commit, then `if cur.rowcount:`,
+matching Postgres. File: `agent_monitoring/db_sqlite.py`. Verified by forcing the race: a second
+connection claims the row between the SELECT and the UPDATE.
+```
+[bug4] c1.total_changes after the losing UPDATE (old check would read this as success): 1
+[bug4] claim_next_job returned: None
+```
+
+**Tests.** `uv run pytest`: no clean pre-edit baseline (see session note); after Fixes 1–2 plus the fake
+update, `669 passed, 12 skipped`; after all four, `669 passed, 12 skipped`. This matches the CLAUDE.md
+baseline. No regression tests were added for Fixes 1–2 (K7), so the user decides whether to add them.
+
+**Next.** X2 on the user's test repo. Open items, not touched: rate limiting and `limit` caps, the
+Postgres count-then-claim race, the `gh` pre-flight check, the webhook bundle live deploy, and the
+Alembic logger bug.
+
+## 2026-09-13 — Alembic `fileConfig` no longer silences existing loggers
+
+Stream `deployment`, code lane (`/tech-change`), no spec. Follow-up to the same day's pre-pilot
+hardening pass — the fifth of the five findings, fixed separately. Risk:
+[11-risks](../architecture/11-risks-and-technical-debt.md) § Pre-pilot hardening. Not committed (K8).
+
+**Fix.** `agent_monitoring/migrations/env.py`: `fileConfig(config.config_file_name)` →
+`fileConfig(config.config_file_name, disable_existing_loggers=False)`. `fileConfig` defaults to
+`disable_existing_loggers=True`, so every logger that already existed when the first migration ran
+(inside `agent-cli serve`, `agent_core.orchestrator`'s, imported before the first `db.get_connection`)
+was switched off. One line changed; nothing else. Grepped for other `fileConfig`/`dictConfig`/
+`disable_existing_loggers` in source outside `.venv` — this was the only one.
+
+**Verified** (scratchpad `verify_alembic_logger_fix.py`, not under `tests/`, K7): imported
+`agent_core.orchestrator`, printed `logger.disabled` (`False`), ran the Alembic migration chain via
+a fresh temp SQLite `db.get_connection`, printed `logger.disabled` again (`False` — previously flipped
+to `True`). Then created a job, forced it to `running`, and ran `JobWorkerPool.start()`/`.stop()`:
+the orphan-sweep line printed on stderr —
+```
+before first db.get_connection: orchestrator.logger.disabled = False
+after first db.get_connection: orchestrator.logger.disabled = False
+WARNI [agent_core.orchestrator] Marked 1 job(s) left running by a previous worker as failed
+done
+```
+
+**Tests.** `uv run pytest`: `669 passed, 12 skipped` before and after — unchanged. No tests added (K7).
+
+**Remaining limit, not in scope:** `alembic.ini` still sets the root logger to `WARN` with a stderr
+handler, so INFO-level lines from app modules can still be dropped while WARNING and above show.
+
+**Not verified:** the live App Service log stream — this session confirmed the fix locally only;
+that check is deferred to a separate session.
+
+**Next.** The live App Service check, and the still-open items listed in the entry above.
+
+## 2026-09-13 — unit A12 specced: `agent-cli logdigest`, one live-log + App Insights digest for agent sessions
+
+Mode A closed for **A12** (stream `deployment`) — spec [phase-3/10](../constitution/specs/phase-3/10-live-log-digest-for-agent-sessions/spec-plan.md), one task file, **decisions closed, ready to schedule; nothing built this session.**
+
+**Why.** The upcoming live test against a real pig app produces diagnostics in two disconnected shapes — local log files and an App Insights workspace — and every coding-agent session would re-derive parsing and joining inline. A12 delivers one one-shot command, `agent-cli logdigest`, that normalizes both into one timestamp-sorted JSONL file the agent reads and acts on.
+
+**Settled (spec VD1–VD6):** one-shot command, never a poller/watcher (ADR 0068); the App Insights read is one added window-query function inside the existing A6 adapter `azure_monitor.py` — parameterized KQL, row-capped, no raw-KQL flag, no second client; one flat record schema across sources (`ts / source / level / message / correlation_id / service / exception_signature / attrs`); default output `./logdigest-<UTCtimestamp>.jsonl`, `--md` summary option; read-only, credentials via `SecretResolver` (federated-first, ADR 0079); missing cloud config degrades to a file-only digest with a warning and exit 0; no new tests (K7) — the parser stays a pure function and verification is fixture + real command runs.
+
+**Recorded where:** all eight decision rows struck in the spec's *Decisions Required* table; the unit row added to the catalog's *What is left* table. No ADR — nothing here is a new seam; A6's adapter boundary already carries the decision (ADR 0068/0079 apply unchanged).
+
+**Not verified / next.** Nothing implemented — a Mode B session picks up the task file after the pig-app live test starts producing real logs, verifies the seven evaluation criteria with real output, then flips the spec's Status line.
+
+## 2026-09-13 — Three logging gaps closed before X2
+
+Stream `deployment`, code lane (`/tech-change`), no spec. Logging-only follow-up to the same day's
+Alembic `fileConfig` fix — a general logging-coverage check before the live pilot test. No behavior
+changes: no retries, no HTTP status code changes, no new tests (K7). Not committed (K8).
+
+**Fix 1 — webhook enqueue failures were silently uncaught.** `cloud_deployment/agent_serverless/adapters/_webhook_queue.py::enqueue_webhook_job`
+had no logger at all; `post_job` raises `HostedClientError` (network failure, timeout, rejected PAT,
+hosted-API 5xx) with nothing logged anywhere in the chain, and none of the three cloud entry points
+(`azure_functions.py`, `aws_lambda.py`, `gcp_functions.py`) wrap the enqueue call — their only
+surrounding `except RuntimeError` is for a different failure ("adapter misconfigured"). Checked each
+adapter's outer handler before editing: none relies on the current unhandled-exception behavior for a
+platform-specific response shape, so wrapping at the shared root is safe. Added a module logger to
+`_webhook_queue.py` and wrapped the `post_job` / `enqueue_job` call in `try/except Exception:
+logger.exception(...); raise` — logs once regardless of adapter or enqueue path, without touching the
+three adapter files or their HTTP response shape (mirrors `ado_boards_webhook.py`'s existing pattern).
+
+**Fix 2 — `github_pr.py` had no logger.** Every `raise RuntimeError(...)` (branch create, commit,
+push, `gh pr create`, PR metadata/diff fetch) had no logger; callers (`cli/pipeline.py`, `cli/infra.py`)
+have no try/except around the call site, so the only trace today is the raw Python traceback in a
+job's captured stdout/stderr (last 4000 chars). Added a module logger; each raise site now calls
+`logger.error(...)` with the same message immediately before raising. No try/except added at the
+call sites (would change behavior beyond logging).
+
+**Fix 3 — Alembic's `alembic.ini` dropped INFO-level app logs after the first migration.**
+`agent_core/cli/_common.py` sets the root logger to INFO at import time, but `alembic.ini`'s
+`[logger_root]` was `level = WARN`; `fileConfig` (already fixed 2026-09-13 to keep
+`disable_existing_loggers=False`) still applies the ini's declared level, so once the first migration
+ran the root logger dropped to WARN and every app logger without its own explicit `setLevel` (all of
+them) inherited it for the rest of the process — INFO-level job/orchestrator logs vanished. Changed
+`[logger_root] level = WARN` → `level = INFO`. `[logger_sqlalchemy]` stays `WARN` (unchanged —
+per-SQL-statement noise); `[logger_alembic]` was already `INFO`.
+
+**Verified** (three scratchpad scripts, not under `tests/`, K7):
+- Fix 1: `enqueue_webhook_job` called with `AGENT_PLATFORM_API_URL=http://127.0.0.1:1` (unreachable)
+  — `HostedClientError` still raised (behavior unchanged) and `ERROR:agent_serverless._webhook_queue:
+  Webhook enqueue failed for action impact-pr (org_id=t1)` with the full traceback printed to stderr
+  before the raise.
+- Fix 2: `open_draft_pr` called with a `runner` that fails the first git command — `RuntimeError`
+  still raised, and `ERROR:agent_core.integrations.github_pr:could not create branch
+  cloud-ops/<ts>: simulated git failure` printed to stderr before it.
+- Fix 3: imported `agent_core.orchestrator`, logged one INFO line, ran a fresh temp-SQLite
+  `db_sqlite.get_connection` (triggers the full Alembic migration chain, 50 revisions), logged the
+  same INFO message again — both the before- and after-migration INFO lines printed (previously the
+  second would have been dropped).
+
+**Tests.** `uv run pytest`: `669 passed, 12 skipped` before and after — unchanged. No tests added (K7).
+
+**Docs.** [11-risks](../architecture/11-risks-and-technical-debt.md) § Pre-pilot hardening: three new
+resolved bullets added, heading updated to "eight resolved," and the "remaining limit" note from the
+2026-09-13 Alembic entry is retired (Fix 3 closes it). `map/03-runtime-flows.md` § R6 judged
+unaffected — this session added logging only, no change to the adapter wiring, routing, or contract
+it describes.
+
+**Not verified.** The live App Service log stream during the actual pilot test (X2) — this session
+confirmed all three fixes locally only, via the scratchpad scripts above.
+
+**Next.** X2 on the user's test repo, and the still-open pre-pilot items listed in the 11-risks entry
+(rate limiting, the Postgres count-then-claim race, the `gh` pre-flight check, the webhook bundle live
+deploy).
+
+---
+
+## 2026-09-13 — `agent-cli logdigest` made usable from Claude Code: az-login sign-in, lean output, discoverable
+
+`/tech-change` follow-up to A12 (spec [phase-3/10](../constitution/specs/phase-3/10-live-log-digest-for-agent-sessions/spec-plan.md), built earlier today), stream `deployment`. Three gaps found by asking "if I use the web app and ask Claude Code to check, does it work and is it cheap?" — the answer was no.
+
+**1. Sign-in** — [ADR 0126](../decisions/0126-the-log-digest-window-query-may-fall-back-to-the-local-az-cli-sign-in.md). On a laptop neither federated nor SP secrets exist, so the App Insights half never ran. `query_azure_monitor_window` now falls back to `AzureCliCredential` (the user's `az login`); `query_azure_monitor` (hosted A8 path) unchanged. When the cloud half cannot run, the failure is classified — SDK missing / `az` not installed / not signed in / other — and written as `App Insights was NOT read: <fix>` on stderr **and** at the top of the `.md` summary; the CLAUDE.md row tells sessions to surface that line to the user first.
+
+**2. Tokens.** Default output is now warning-or-worse (`--all` restores everything; unparseable lines always kept, VD6); App Insights uses a second fixed, placeholder-free template (`_WINDOW_KQL_PROBLEMS`: exceptions, failed requests, `SeverityLevel >= 2` traces) so the row cap is spent on problems; identical records merge with `count`/`attrs.last_ts`/`attrs.correlation_ids`; `attrs` drops empty and already-promoted columns and the duplicated raw line; the `.md` summary is always written (`--md` removed) and stdout says `Read first: <md>`; SDK/alembic log chatter is silenced during the query. Measured on the real `vyomgrid-dashboard-logs` workspace, 24h window: **before** 200 rows, 115,728 bytes JSONL (~29k tokens), 184 of them identical successful `GET /`; **after** 18 problem events in 10 records — `.md` 1,264 bytes (~300 tokens), JSONL 4,527 bytes; `--all` → 200 events in 13 records, 5,834 bytes.
+
+**3. Discoverability.** New CLAUDE.md §6 row "What the hosted web app just did" with the exact command (workspace id, `uv run --with azure-monitor-query`, `/tmp` output).
+
+**Verified (real runs, this machine, `az` signed in as the user):** file-only default → 5 records (warning/error/critical/unknown), `--all` → 10; live `--window 24h` via `az login`, no secrets → HTTP 200, figures above; `--window 30m` → exit 0, summary "No warnings or errors in this window."; `AZURE_CONFIG_DIR=<empty>` → `the Azure CLI is not signed in … run az login`, exit 0; `az` removed from `PATH` → `the Azure CLI (az) is not installed`; no SDK → `the Azure SDK is not installed — run it as uv run --with azure-monitor-query …`. `grep 'f"\|.format(' azure_monitor.py` → only line 85 (title) and the pre-existing A6 `_KQL_TEMPLATE.format` (line 123, still an open A6 follow-up). `uv run pytest` → **669 passed, 12 skipped** before and after; no tests added (K7).
+
+**Files:** `agent_core/cli/logdigest.py`, `agent_core/cli/_main.py` (`--md` → `--all`), `agent_core/integrations/observability/azure_monitor.py`; ADR 0126; CLAUDE.md §6; `map/01` F14, `map/02` observability row, `map/05` `logdigest` row; `docs/help/onboarding.md` §4.4.
+
+**Not verified:** a real pig-app log file (fixture only); a hosted App Insights *exception* row (the 24h window held only failed requests). **Breaking:** `--md` no longer exists (introduced today, no callers).

@@ -651,7 +651,7 @@ END_LOG = "<!-- END GENERATED: log-index -->"
 #   `## 2026-08-29 - phase-d/10 ...` / `### ... (2026-08-26)`   (heading-led)
 #   `**2026-08-24 - Feature Dossier UI built ...**`             (bold-led)
 ENTRY_RE = re.compile(r"^(#{2,4})\s+(?P<title>.*\d{4}-\d{2}-\d{2}.*)$")
-BOLD_ENTRY_RE = re.compile(r"^\*\*(?P<title>\d{4}-\d{2}-\d{2}[^*]*)\*\*")
+BOLD_ENTRY_RE = re.compile(r"^\*\*(?P<title>\d{4}-\d{2}-\d{2}\s*[-–—:(].+)\*\*")
 DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 

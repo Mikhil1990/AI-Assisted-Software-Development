@@ -3298,6 +3298,15 @@ def create_app(
 
     @app.post("/api/jobs")
     def api_create_job(job: JobCreateRequest, identity: Identity = Depends(require_org_csrf_header)):
+        if job.action not in ALLOWED_HTTP_JOB_ACTIONS:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Action '{job.action}' cannot be queued over the API (allowed: {sorted(ALLOWED_HTTP_JOB_ACTIONS)})",
+            )
+        # The worker prepends the real `--initiated-by`; argparse's last-wins would
+        # let a caller-supplied one impersonate another user.
+        if any(a == "--initiated-by" or a.startswith("--initiated-by=") for a in job.argv):
+            raise HTTPException(status_code=400, detail="argv may not contain --initiated-by")
         conn = db.get_connection(app.state.db_path)
         try:
             setting = db.get_org_agent_setting(conn, identity.org_id, job.action)

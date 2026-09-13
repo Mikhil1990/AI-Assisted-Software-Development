@@ -1041,6 +1041,19 @@ def claim_next_job(conn, max_workers: int, max_per_tenant: int) -> Optional[dict
     return None
 
 
+def fail_orphaned_jobs(conn) -> int:
+    """Mirrors db_sqlite.py::fail_orphaned_jobs — see its docstring."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE jobs SET status = 'failed', error = %s, completed_at = %s, pid = NULL "
+            "WHERE status IN ('running', 'cancel_requested')",
+            ("Worker restarted while this job was running; it was not retried.", _now()),
+        )
+        count = cur.rowcount
+    conn.commit()
+    return count
+
+
 def set_job_pid(conn, job_id: str, pid: int) -> None:
     with conn.cursor() as cur:
         cur.execute("UPDATE jobs SET pid = %s WHERE job_id = %s", (pid, job_id))

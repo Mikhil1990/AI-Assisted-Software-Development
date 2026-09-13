@@ -128,14 +128,14 @@ Azure or GCP pipeline scope for symmetry.
 - **The Postgres backend is unexercised for migration `0032`.** Everything ran against SQLite;
   `db_postgres.upsert_org_cloud_grant` was widened in the same shape and is covered by the same
   route tests, but no Postgres deployment has applied it.
-- **Three known behaviour gaps carried forward from the AWS field record**, none of them UI-fixable:
-  a validate that fails for *our* reason (a missing SDK, an unreachable STS) still writes
-  `status: invalid` onto the customer's grant, which defames a configuration that was correct (F5);
-  the AWS read region resolves through an `org_runtime_config` key **that does not exist**, so it
-  always falls through to `us-east-1` (F7); and the IAM role and CloudFormation stack names are
-  fixed, so two orgs connecting the *same* AWS account collide with `AlreadyExists` and a silent
-  rollback (F4). F4 in particular wants an ADR before an external customer connects, because the
-  names appear in every customer-facing artifact and in the CloudTrail identity shape.
+- **Three known behaviour gaps carried forward from the AWS field record — all three since closed
+**(corrected 2026-09-13, they had been left standing here after their units shipped): a validate
+that fails for *our* reason no longer writes `status: invalid` — the fourth status `check_failed`
+(F5, unit R13 `tasks/01`, [ADR 0081](../decisions/0081-connector-validation-evidence-is-durable-and-failures-are-classified.md) §2);
+the IAM role and stack names now carry the per-grant `external_id` suffix, so two orgs connecting
+the same AWS account no longer collide (F4, unit R13 `tasks/03`, [ADR 0084](../decisions/0084-customer-facing-cloud-artifacts-carry-per-grant-names.md) §1);
+and the AWS read region comes from the grant's own `aws_regions` list — an empty list **blocks**
+validate rather than falling through to `us-east-1` (F7, unit R16, [ADR 0087](../decisions/0087-aws-multi-region-reads-are-per-grant-and-never-silently-default.md)).
 
 Full field records, written from the live runs: [aws-cloud-connect-field-record.md](../help/aws-cloud-connect-field-record.md),
 [gcp-cloud-connector-field-report.md](../help/gcp-cloud-connector-field-report.md),
@@ -198,3 +198,61 @@ only in the map:
   (ADR 0064). Escalations are deduplicated by failure signature **across every org** (a provider
   change breaks everyone at once) and rate-limited as a backstop, so this can never become one PR per
   affected org.
+
+---
+
+## Connector review — read against the persona-documentation vision (2026-09-13)
+
+A docs-lane review walked every connector family against [product-vision.md](../vision/product-vision.md)
+§2/§3/§6 and [spec-ontology.md](../vision/spec-ontology.md)'s persona ↔ arc42 ownership table, under
+the premise that connectors' next job is **context management for the documents each persona needs to
+do their job**. Findings, in one place so they are not re-derived:
+
+**Built and strong.** The execution-side families — repo access (X3, provider-agnostic clone auth),
+code graph, cloud grants (R12, federated and credential-free, all three clouds verified live with
+negative controls), pipeline reads, observability adapters (A6, four providers), notifications,
+secrets, sandbox, and the connector-experience chain R13→R14→R15 (failure taxonomy, evidence panel,
+bounded remediation pass with its redaction boundary). The adapter *patterns* this vision needs are
+established and proven: frozen dispatch, thin per-provider adapters, read-only by construction,
+push-not-poll.
+
+**The gaps, through that lens — the context side of the house is the thin side:**
+
+1. **Documentation-source connectors are the weakest family relative to their future role.** Only
+   Confluence + Notion, read-only, a one-time/on-demand sync into local `constitution/docs/` markdown;
+   no live query; Google Docs/Drive and SharePoint unbuilt; the hand-rolled HTML→Markdown converter
+   degrades tables and nested lists — the exact shape architecture documents are made of.
+2. **No freshness loop from connector content into staleness propagation.** The document layer's core
+   capability (D3) fires on baseline-section version bumps; a Confluence page or ticket changing
+   triggers no re-sync, no re-derivation, no version bump, no stale flag. The input-gate
+   ([ADR 0048](../decisions/0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtime.md))
+   can only compare digests of inputs that were re-fetched. A doc-source push (webhook) trigger would
+   be consistent with the no-poller rule.
+3. **Sections 02/04/08/09 have neither a drafting agent nor named context sources.** The ownership
+   table names a drafting agent per section but never the *sources* that feed it; for 02 Constraints
+   and 08 Cross-cutting the raw material lives in exactly the systems (policy registers, internal
+   docs) that are not connected. Deciding the source set belongs in those sections' Mode A.
+4. **Missing personas imply missing connector families.** No Security/Compliance or Customer
+   Success/Marketing persona slots, and no connector path for the context their documents consume
+   (policy/compliance registers; support/analytics/product data — the app-database connector is
+   still an undecided future unit). SRE/Ops is the one persona whose connector story is fully built
+   (Track C + A6).
+5. **The reactive arc's context supply is dormant.** A6's adapters exist but nothing push-triggers
+   them (A2 is customer-gated), `observability_read` has never run live on Azure, and Postgres
+   migration `0032` is unexercised — both still open above.
+6. **Git-provider asymmetry vs. the multi-repo brain.** Agent-facing integrations (diff fetch, PR
+   comments, status checks) are GitHub-shaped; ADO is partial (webhook + boards); GitLab/Bitbucket
+   have nothing. D8's product brain spans repos freely; the executor layer under it does not yet.
+7. **Ticketing is single-provider** (ADO only; Jira/Linear gated on A1), and Code Correction's PRs
+   still carry no ticket link. PM-side context reaches the platform through the work request (D15)
+   or ADO — nothing else.
+8. **Cross-tool connectors (objective.md §0) remain unbuilt** — one connector (this platform's own
+   agents) feeds `AgentRunRecord`. Correctly long-term.
+9. **The realization join has never been pointed at a customer's product** (unit X1) — the
+   docs↔code bridge that §6.2 calls the most near-term-shaped idea in the vision is proven only on
+   this repo.
+
+Nothing here schedules work: A1/A2/A3/X1 stay gated on [ADR 0033](../decisions/0033-wedge-proven-threshold-is-one-external-org-connected-and-running.md)
+as amended, and items 1–4 would each need their own Mode A before any build. The same pass corrected
+this file's stale R12 gap list (F4/F5/F7 closed by R13/R16 — see the corrected bullets above) and
+struck the playbook's AWS-region row.

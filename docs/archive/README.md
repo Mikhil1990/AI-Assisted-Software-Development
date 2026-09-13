@@ -22,6 +22,8 @@ table below.
 | `constitution/05-repo-fit.md` | Same rule as guardrail **A12** (match local convention) | [guardrails.md](../constitution/product/guardrails.md) A12 |
 | `product/dashboard-spec.md` | Superseded by Phase D's four-location navigation. **Do not implement a screen from it** | [ADR 0018](../decisions/0018-phase-d-four-location-nav-supersedes-dashboard-spec.md), [hitl-decision-model.md](../product/hitl-decision-model.md), [phase-d/04](../constitution/specs/phase-d/04-workspace-shell-and-navigation/spec-plan.md) |
 | `roadmap/implementation-plan.md` + `roadmap/phase-*.md` | Phases are retired as a way of scheduling work | [ADR 0041](../decisions/0041-phases-are-replaced-by-a-flat-catalog-of-independent-units.md), [unit-catalog.md](../roadmap/unit-catalog.md) |
+| `constitution/00-orchestrator.md` | Generic Mode A prompt sketch, superseded by CLAUDE.md §2.2 + `90-spec-synthesizer.md` + `99-execution-enforcement.md`; nothing routed to it by name | [CLAUDE.md](../../CLAUDE.md) §2.2, [constitution/90-spec-synthesizer.md](../constitution/90-spec-synthesizer.md), [constitution/99-execution-enforcement.md](../constitution/99-execution-enforcement.md) |
+| `status/mode-a-sync-plugin-workflow.md` | One-off Mode A session prompt for unit D14; D14 is built | [unit-catalog.md](../roadmap/unit-catalog.md) |
 
 The phase-0/1/2/3/4/B/C/D **specs** under `docs/constitution/specs/` are *not* archived: they are
 review baselines (retrospective records of shipped code) and stay where the spec index can render

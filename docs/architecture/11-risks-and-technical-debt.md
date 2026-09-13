@@ -120,6 +120,44 @@ This is the cheapest unmeasured thing in the system and it blocks every cost que
 diagrams or in [../status/current-implementation.md](../status/current-implementation.md)'s
 connector tables.
 
+## Pre-pilot hardening — eight resolved 2026-09-13, the rest still open
+
+An external review before X2/X1 found these. Detail and verification output:
+[deployment.md](../status/deployment.md) § 2026-09-13.
+
+- **Resolved** — `POST /api/jobs` ran any `agent-cli` action with any `argv` for any org member's PAT;
+  now limited to `impact-pr`/`reindex-push`/`plan` and `--initiated-by` is refused.
+- **Resolved** — Code Correction and Track C's `open_draft_pr` staged the whole working tree with
+  `git add -A`; both now stage only the paths the patch / `file_edits` touch.
+- **Resolved** — jobs left `running` by a restarted worker stayed that way forever and blocked their
+  org's per-tenant slot; the pool now fails them on start. **Assumes one pool per DB** — true of the
+  hosted B1 today; a second instance, a slot swap, or `agent-cli worker` beside `serve` on one DB
+  would fail the other pool's live jobs.
+- **Resolved** — SQLite `claim_next_job` read the connection-cumulative `total_changes`, so a lost
+  claim could still return the job and run it twice.
+- **Open** — no rate limiting on the API, and no upper cap on `limit` query parameters.
+- **Open** — Postgres `claim_next_job` counts running jobs, then claims, without a lock: two pools
+  can both pass the concurrency check.
+- **Open** — nothing checks that `gh` is installed and authenticated before a run reaches PR creation.
+- **Open** — the webhook bundle packaging still lacks its live deploy (phase-b/19 `tasks/03`).
+- **Resolved** — Alembic's `fileConfig` (`agent_monitoring/migrations/env.py`) disabled every logger
+  that already existed when the first migration ran, `agent_core.orchestrator`'s included; now called
+  with `disable_existing_loggers=False`.
+- **Resolved** — `_webhook_queue.py::enqueue_webhook_job` had no logger; a `HostedClientError` from
+  `post_job` (network failure, timeout, rejected PAT, hosted-API 5xx) propagated out of all three
+  cloud adapters with nothing logged anywhere in the chain. Now wrapped in `try/except Exception`,
+  `logger.exception(...)`, re-raise — one fix at the shared root covers all three adapters and both
+  enqueue paths.
+- **Resolved** — `agent_core/integrations/github_pr.py` raised `RuntimeError` on every git/gh failure
+  with no logger; callers (`cli/pipeline.py`, `cli/infra.py`) have no try/except around the call, so
+  the only trace was the raw traceback in a job's captured stdout/stderr. Now each raise site logs
+  the same message via `logger.error(...)` before raising.
+- **Resolved, retiring the "remaining limit" note above** — `alembic.ini`'s `[logger_root]` was
+  `level = WARN`; once the first migration ran, every app logger without its own `setLevel` (all of
+  them) inherited `WARN` from the root for the rest of the process, dropping INFO-level app logs
+  (job starts, orchestrator lifecycle) for good. Now `level = INFO`. `[logger_sqlalchemy]` stays
+  `WARN` (unchanged — SQL-statement-per-line noise, not wanted).
+
 ## Other tracked gaps (not re-litigated here)
 
 - RBAC/multi-user, notification SLA tracking, cost/token capture, prompt-version stamping — see

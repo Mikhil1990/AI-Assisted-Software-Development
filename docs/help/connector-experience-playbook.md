@@ -312,11 +312,13 @@ row untrue until the row is struck.
    fixed names collided with `AlreadyExists` when two orgs connected one AWS account, and
    [ADR 0067](../decisions/0067-each-team-is-its-own-org-there-are-no-sub-orgs.md) — each team is its
    own org — made that likely, not hypothetical.
-4. **Add the AWS region** (F7). It is read from an `org_runtime_config` key **that does not exist**,
-   so it always falls through to `us-east-1`; a customer running entirely in `eu-west-1` gets a
-   correct grant that validates against an empty region. Needs a migration, a form field, and
-   "checked in `eu-west-1`" in the result. A silent continental default is not acceptable in a
-   security-adjacent flow.
+4. ~~**Add the AWS region** (F7)~~ — **Done — unit R16, spec
+   [phase-b/34](../constitution/specs/phase-b/34-aws-multi-region-reads/spec-plan.md),
+   [ADR 0087](../decisions/0087-aws-multi-region-reads-are-per-grant-and-never-silently-default.md),
+   2026-09-04.** The grant carries an `aws_regions` list (migration `0038`); validate probes every
+   `(scope, region)` pair and an empty list **blocks** rather than defaulting to `us-east-1`; the
+   connect panel's AWS card has a region multi-select that blocks Verify until ≥1 region is chosen.
+   Original reasoning kept: a silent continental default is not acceptable in a security-adjacent flow.
 5. ~~**The evidence panel, including the negative control**~~ (F12) — **built, unit R14 `tasks/03`,
    2026-09-04** (ADR 0082 §5). Renders from stored classified evidence only, no probe on view
    (ADR 0068). A refused read is a *verified boundary* **only** when

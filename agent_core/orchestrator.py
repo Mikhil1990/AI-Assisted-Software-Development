@@ -176,6 +176,7 @@ class JobWorkerPool:
     def start(self) -> None:
         if self._dispatch_thread and self._dispatch_thread.is_alive():
             return
+        self._fail_orphaned_jobs()
         self._stop_event.clear()
         self._dispatch_thread = threading.Thread(
             target=self._dispatch_loop, daemon=True, name="agent-platform-job-dispatcher"
@@ -194,8 +195,22 @@ class JobWorkerPool:
     def run_forever(self) -> None:
         """Blocking variant of start() — used by `agent-cli worker` (headless, no HTTP
         API) instead of a fire-and-forget background thread."""
+        self._fail_orphaned_jobs()
         self._stop_event.clear()
         self._dispatch_loop()
+
+    def _fail_orphaned_jobs(self) -> None:
+        """Jobs a previous process left `running` would otherwise stay that way forever
+        and keep counting against `max_per_tenant`, until that org's queue stops moving."""
+        from agent_monitoring import db as monitoring_db
+
+        conn = monitoring_db.get_connection(self.db_path)
+        try:
+            count = monitoring_db.fail_orphaned_jobs(conn)
+        finally:
+            conn.close()
+        if count:
+            logger.warning("Marked %d job(s) left running by a previous worker as failed", count)
 
     def _dispatch_loop(self) -> None:
         from agent_monitoring import db as monitoring_db

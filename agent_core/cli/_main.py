@@ -18,6 +18,7 @@ from agent_core.cli.docs_ops import cmd_propose_guardrail, cmd_sync_docs, cmd_in
 from agent_core.cli.jobs import cmd_eval, cmd_enqueue, cmd_reindex_push, cmd_jobs, cmd_schedules, cmd_worker, cmd_serve, cmd_doctor
 from agent_core.cli.webhook import cmd_package_webhook
 from agent_core.cli.skills import cmd_compile_skills
+from agent_core.cli.logdigest import cmd_logdigest
 
 
 def main() -> int:
@@ -1039,6 +1040,34 @@ def main() -> int:
         "--manifest", help="Path to webhook-bundle.json (default: located from the repo layout)"
     )
     package_webhook_parser.set_defaults(func=cmd_package_webhook)
+
+    logdigest_parser = subparsers.add_parser(
+        "logdigest",
+        help="One-shot: merge live log file(s) and an App Insights window into one timestamp-sorted "
+        "JSONL digest (unit A12 / spec phase-3/10; read-only, never polls)",
+    )
+    logdigest_parser.add_argument("--file", action="append", help="Log file to read (repeatable)")
+    logdigest_parser.add_argument(
+        "--since", help="ISO window start; file records are filtered only when --since and --until are both given"
+    )
+    logdigest_parser.add_argument("--until", help="ISO window end (default for the cloud query: now)")
+    logdigest_parser.add_argument(
+        "--window", default="30m",
+        help="Cloud query window ending at --until/now when --since is absent, e.g. 30m, 2h (default: 30m); never filters files",
+    )
+    logdigest_parser.add_argument(
+        "--provider", help="Observability provider for the cloud half (v1 queries azure only); omit for a file-only digest"
+    )
+    logdigest_parser.add_argument("--workspace-id", help="Log Analytics workspace id (App Insights) for --provider azure")
+    logdigest_parser.add_argument("--correlation-id", help="Keep only App Insights rows whose OperationId contains this")
+    logdigest_parser.add_argument("--max-rows", type=int, default=200, help="App Insights row cap (default: 200, max 1000)")
+    logdigest_parser.add_argument("--out", help="Output JSONL path (default: ./logdigest-<UTCtimestamp>.jsonl)")
+    logdigest_parser.add_argument(
+        "--all", action="store_true",
+        help="Keep every level (default: warning, error, critical and unparseable lines only; App Insights "
+        "returns exceptions, failed requests and warning+ traces). A <out>.md summary is always written",
+    )
+    logdigest_parser.set_defaults(func=cmd_logdigest)
 
     args = parser.parse_args()
     return args.func(args)

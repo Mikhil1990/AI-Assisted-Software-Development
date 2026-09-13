@@ -1052,6 +1052,26 @@ id and connection id along the way rather than guessing them.
 `agent-cli doctor --repo-path .` always tells you exactly what, if anything, is still missing
 before you run a skill.
 
+### 4.4 During a live test: one log digest for the agent
+
+When you are testing your app live and want the coding agent to look at what just happened, run
+this once (it reads, writes one file, and exits — it never keeps watching):
+
+```bash
+az login   # once; the digest reads with your own Azure account
+uv run --with azure-monitor-query agent-cli logdigest --file ./logs/app.log \
+  --provider azure --workspace-id <log-analytics-workspace-id> --window 30m
+```
+
+It merges your log file(s) and the last 30 minutes of Application Insights problems (exceptions,
+failed requests, warning-or-worse traces) into one time-ordered `logdigest-<timestamp>.jsonl`,
+merges repeated messages into one line with a count, and always writes a short `.md` summary
+beside it — the agent reads the summary first. By default only warnings and errors are kept; add
+`--all` for everything. Leave out `--provider` for a file-only digest. If the App Insights half
+could not be read (Azure SDK missing, `az` not installed, not signed in), you still get the file
+half, and the summary opens with **App Insights was NOT read** and the fix. Narrow the cloud half
+with `--correlation-id <request id>`.
+
 ---
 
 ## 5. Security & SecOps Verification Guide (Audit Logs)

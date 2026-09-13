@@ -22,6 +22,8 @@ def _patch_git_success(monkeypatch, captured_commands):
         captured_commands.append(cmd)
         if cmd[:2] == ["git", "rev-parse"]:
             return 0, "main\n", ""
+        if cmd[:3] == ["git", "apply", "--numstat"]:
+            return 0, "1\t0\tx\0", ""
         if cmd[0] == "gh":
             return 0, "https://github.com/octo/demo/pull/7\n", ""
         return 0, "", ""

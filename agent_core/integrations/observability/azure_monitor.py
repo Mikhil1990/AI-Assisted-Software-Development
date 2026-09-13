@@ -8,18 +8,19 @@ write is impossible rather than merely absent — same design line
 """
 
 import logging
+from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from agent_core.integrations.observability.base import (
     ErrorEvent,
     ObservabilitySignal,
 )
-from agent_core.models.tenant import TenantEnvironment
+from agent_core.models.tenant import AzureEnvironment, TenantEnvironment
 from agent_core.secrets import SecretResolver, default_resolver
 
 logger = logging.getLogger(__name__)
 
-__all__ = ["query_azure_monitor"]
+__all__ = ["query_azure_monitor", "query_azure_monitor_window"]
 
 # Application Insights SeverityLevel: 0=Verbose, 1=Information, 2=Warning, 3=Error, 4=Critical.
 _SEVERITY_BY_LEVEL = {0: "verbose", 1: "information", 2: "warning", 3: "error", 4: "critical"}
@@ -32,6 +33,29 @@ _KQL_TEMPLATE = (
     "| project TimeGenerated, OperationName, AppRoleName, SeverityLevel, Message, "
     "ProblemId, OuterMessage, Count, OperationId"
 )
+
+# spec phase-3/10 (unit A12): the one fixed window query behind `agent-cli logdigest`. It has
+# no placeholders — the window is bound through `query_workspace(timespan=...)`, and the
+# correlation-id filter and row cap are applied to the result, so no caller value is ever
+# written into query text (Review Note 3). `_WINDOW_ROW_CAP` is the server-side bound.
+_WINDOW_ROW_CAP = 1000
+_WINDOW_KQL_HEAD = (
+    "union withsource=SourceTable AppExceptions, AppRequests, AppTraces "
+    "| project TimeGenerated, SourceTable, AppRoleName, OperationId, OperationName, "
+    "SeverityLevel, Message, OuterMessage, ProblemId, Name, ResultCode, Success, DurationMs "
+)
+_WINDOW_KQL_TAIL = "| order by TimeGenerated asc | take 1000"
+_WINDOW_KQL = _WINDOW_KQL_HEAD + _WINDOW_KQL_TAIL
+# The default for `logdigest`: exceptions, failed requests and warning-or-worse traces only, so
+# the row cap is spent on problems rather than on successful health-check requests.
+_WINDOW_KQL_PROBLEMS = (
+    _WINDOW_KQL_HEAD
+    + "| where SourceTable == 'AppExceptions' or (SourceTable == 'AppRequests' and Success == false) "
+    "or (SourceTable == 'AppTraces' and SeverityLevel >= 2) "
+    + _WINDOW_KQL_TAIL
+)
+# Columns already carried by a record's top-level keys; repeating them in `attrs` only costs tokens.
+_PROMOTED_COLUMNS = {"TimeGenerated", "OperationId", "AppRoleName", "Message", "ProblemId"}
 
 
 def _map_response(raw: Dict[str, Any]) -> ObservabilitySignal:
@@ -94,8 +118,40 @@ def query_azure_monitor(
             "tenant_env.azure.log_analytics_workspace_id is required for an observability query"
         )
 
-    resolver = resolver or default_resolver()
+    client = _logs_client(resolver or default_resolver(), tenant_env)
 
+    query = _KQL_TEMPLATE.format(alert_ref=alert_ref)
+    # Read-only: .query_workspace is the Logs SDK's read call, no write/delete/update method
+    # is ever referenced in this module.
+    response = client.query_workspace(
+        workspace_id=tenant_env.azure.log_analytics_workspace_id, query=query, timespan=None
+    )
+    return _map_response(_raw_tables(response))
+
+
+def _raw_tables(response: Any) -> Dict[str, Any]:
+    """The SDK response as the `{"tables": [...]}` shape the pure mappers read. A partial
+    result (`LogsQueryPartialResult`) carries its rows on `partial_data` instead of `tables`."""
+    tables = getattr(response, "tables", None) or getattr(response, "partial_data", None) or []
+    return {
+        "tables": [
+            {
+                "name": table.name,
+                "columns": [{"name": c} for c in table.columns],
+                "rows": [list(row) for row in table.rows],
+            }
+            for table in tables
+        ]
+    }
+
+
+def _logs_client(
+    resolver: SecretResolver, tenant_env: TenantEnvironment, allow_cli_login: bool = False
+) -> Any:
+    """A `LogsQueryClient` on the federated credential if the org has one, else on the
+    `SecretResolver` service-principal credential. Shared by both queries in this module.
+    `allow_cli_login` (ADR 0126, the window query only) adds a third tier: the local
+    `az login` when both of those are absent."""
     try:
         from azure.monitor.query import LogsQueryClient
     except ImportError as exc:
@@ -129,6 +185,14 @@ def query_azure_monitor(
         client_secret = resolver.resolve(
             "azure-client-secret", env_var="AGENT_AZURE_CLIENT_SECRET", tenant_env=tenant_env
         )
+        if not (azure_tenant_id and client_id and client_secret) and allow_cli_login:
+            try:
+                from azure.identity import AzureCliCredential
+            except ImportError as exc:
+                raise ImportError(
+                    "azure-identity isn't installed — run `uv sync --extra azure-observability`"
+                ) from exc
+            return LogsQueryClient(AzureCliCredential())
         if not (azure_tenant_id and client_id and client_secret):
             raise ValueError(
                 missing_cloud_credential_message(
@@ -149,22 +213,93 @@ def query_azure_monitor(
 
         credential = ClientSecretCredential(azure_tenant_id, client_id, client_secret)
 
-    client = LogsQueryClient(credential)
+    return LogsQueryClient(credential)
 
-    query = _KQL_TEMPLATE.format(alert_ref=alert_ref)
-    # Read-only: .query_workspace is the Logs SDK's read call, no write/delete/update method
-    # is ever referenced in this module.
+
+def _iso(value: Any) -> Optional[str]:
+    """A Log Analytics `TimeGenerated` (a datetime from the SDK, a string in a fixture) as
+    the UTC ISO string `agent_core.cli.logdigest` sorts on."""
+    if value is None or value == "":
+        return None
+    if isinstance(value, str):
+        try:
+            value = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except ValueError:
+            return value
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    return value.astimezone(timezone.utc).isoformat(timespec="milliseconds")
+
+
+def _map_window_rows(raw: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Pure mapping from a `_WINDOW_KQL` result to the flat digest record shape (spec
+    phase-3/10 VD3) — the same keys `agent_core.cli.logdigest.parse_log_lines` emits. Levels
+    use this module's `_SEVERITY_BY_LEVEL` vocabulary; every KQL column rides in `attrs`."""
+    records: List[Dict[str, Any]] = []
+    for table in raw.get("tables", []):
+        columns = [c["name"] for c in table["columns"]]
+        for values in table["rows"]:
+            row = dict(zip(columns, values))
+            if row.get("SeverityLevel") is not None:
+                level = _SEVERITY_BY_LEVEL.get(row["SeverityLevel"], "unknown")
+            elif row.get("SourceTable") == "AppRequests":
+                level = "information" if row.get("Success") in (True, "True", "true", 1) else "error"
+            else:
+                level = "error" if row.get("SourceTable") == "AppExceptions" else "unknown"
+            message = row.get("Message") or row.get("OuterMessage") or row.get("Name") or ""
+            records.append(
+                {
+                    "ts": _iso(row.get("TimeGenerated")),
+                    "source": "appinsights",
+                    "level": level,
+                    "message": str(message),
+                    "correlation_id": row.get("OperationId") or None,
+                    "service": row.get("AppRoleName") or None,
+                    "exception_signature": row.get("ProblemId") or None,
+                    "attrs": {
+                        k: v for k, v in row.items() if k not in _PROMOTED_COLUMNS and v not in (None, "")
+                    },
+                }
+            )
+    return records
+
+
+def query_azure_monitor_window(
+    workspace_id: str,
+    since: datetime,
+    until: datetime,
+    correlation_id: Optional[str] = None,
+    max_rows: int = 200,
+    resolver: Optional[SecretResolver] = None,
+    tenant_env: Optional[TenantEnvironment] = None,
+    problems_only: bool = False,
+) -> List[Dict[str, Any]]:
+    """One bounded read of App Insights exceptions, requests and traces between `since` and
+    `until` (spec phase-3/10 VD2), for `agent-cli logdigest`. One-shot — never a sweep or a
+    poll (ADR 0068). Nothing caller-supplied enters the query text: the window is bound
+    through the SDK's `timespan` argument, and `correlation_id` (a substring of
+    `OperationId`) and `max_rows` are applied to the server-capped result. `problems_only`
+    picks the fixed `_WINDOW_KQL_PROBLEMS` template instead. With no federated or
+    service-principal credential it falls back to the local `az login` (ADR 0126). Returns
+    flat digest records, oldest first."""
+    if not workspace_id:
+        raise ValueError("a Log Analytics workspace id is required for an App Insights window query")
+    if tenant_env is None:
+        tenant_env = TenantEnvironment(
+            tenant_id="local",
+            cloud_provider="azure",
+            azure=AzureEnvironment(log_analytics_workspace_id=workspace_id),
+        )
+    max_rows = max(1, min(int(max_rows), _WINDOW_ROW_CAP))
+
+    client = _logs_client(resolver or default_resolver(), tenant_env, allow_cli_login=True)
+    # Read-only: the same single `query_workspace` read call as `query_azure_monitor`.
     response = client.query_workspace(
-        workspace_id=tenant_env.azure.log_analytics_workspace_id, query=query, timespan=None
+        workspace_id=workspace_id,
+        query=_WINDOW_KQL_PROBLEMS if problems_only else _WINDOW_KQL,
+        timespan=(since, until),
     )
-    raw = {
-        "tables": [
-            {
-                "name": table.name,
-                "columns": [{"name": c} for c in table.columns],
-                "rows": [list(row) for row in table.rows],
-            }
-            for table in response.tables
-        ]
-    }
-    return _map_response(raw)
+    records = _map_window_rows(_raw_tables(response))
+    if correlation_id:
+        records = [r for r in records if correlation_id in (r["correlation_id"] or "")]
+    return records[:max_rows]

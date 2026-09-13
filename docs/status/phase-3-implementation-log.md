@@ -5,21 +5,22 @@
 
 ### Entry index — newest first
 
-11 entries, 1117 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+12 entries, 1226 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-13 | [phase-3/09 (Graph-assisted incident correlation / unit A9): tasks/01–02 implemented, spec comple](#2026-09-13-phase-309-graph-assisted-incident-correlation-unit-a9-tasks01-02-implemented-spec-complete) | 1016–1141 |
-| 2026-09-13 | [phase-3/09 (Graph-assisted incident correlation / unit A9): Mode A decisions closed, tasks writt](#2026-09-13-phase-309-graph-assisted-incident-correlation-unit-a9-mode-a-decisions-closed-tasks-written) | 934–1015 |
-| 2026-09-13 | [phase-3/08 (Postmortem observability enrichment / unit A8): tasks/01–02 implemented, spec comple](#2026-09-13-phase-308-postmortem-observability-enrichment-unit-a8-tasks01-02-implemented-spec-complete) | 826–933 |
-| 2026-09-13 | [phase-3/08 (Postmortem observability enrichment / unit A8): Mode A decisions closed, tasks writt](#2026-09-13-phase-308-postmortem-observability-enrichment-unit-a8-mode-a-decisions-closed-tasks-written) | 753–825 |
-| 2026-09-12 | [phase-3/07 (Plain-language layer and agent-proposed options / unit A7): session B — tasks/03–04](#2026-09-12-phase-307-plain-language-layer-and-agent-proposed-options-unit-a7-session-b-tasks03-04-implemented-spec-complete) | 564–752 |
-| 2026-09-12 | [phase-3/07 (Plain-language layer and agent-proposed options / unit A7): session A — tasks/01–02](#2026-09-12-phase-307-plain-language-layer-and-agent-proposed-options-unit-a7-session-a-tasks01-02-implemented) | 438–563 |
-| 2026-09-01 | [phase-3/06 (Observability connector family / unit A6): tasks/04 implemented — spec complete](#2026-09-01-phase-306-observability-connector-family-unit-a6-tasks04-implemented-spec-complete) | 345–437 |
-| 2026-09-01 | [phase-3/06 (Observability connector family / unit A6): tasks/03 implemented](#2026-09-01-phase-306-observability-connector-family-unit-a6-tasks03-implemented) | 277–344 |
-| 2026-09-01 | [phase-3/06 (Observability connector family / unit A6): tasks/01 reconciled, tasks/02 implemented](#2026-09-01-phase-306-observability-connector-family-unit-a6-tasks01-reconciled-tasks02-implemented) | 200–276 |
-| 2026-08-24 | [phase-3/05 (Policy Guardrail Flow): Task 02 implemented — spec complete](#2026-08-24-phase-305-policy-guardrail-flow-task-02-implemented-spec-complete) | 112–199 |
-| 2026-08-24 | [phase-3/05 (Policy Guardrail Flow): Mode A decisions closed, Task 01 implemented](#2026-08-24-phase-305-policy-guardrail-flow-mode-a-decisions-closed-task-01-implemented) | 31–111 |
+| 2026-09-13 | [phase-3/10 (Live log digest for agent sessions / unit A12): tasks/01 implemented, spec complete](#2026-09-13-phase-310-live-log-digest-for-agent-sessions-unit-a12-tasks01-implemented-spec-complete) | 1146–1251 |
+| 2026-09-13 | [phase-3/09 (Graph-assisted incident correlation / unit A9): tasks/01–02 implemented, spec comple](#2026-09-13-phase-309-graph-assisted-incident-correlation-unit-a9-tasks01-02-implemented-spec-complete) | 1017–1145 |
+| 2026-09-13 | [phase-3/09 (Graph-assisted incident correlation / unit A9): Mode A decisions closed, tasks writt](#2026-09-13-phase-309-graph-assisted-incident-correlation-unit-a9-mode-a-decisions-closed-tasks-written) | 935–1016 |
+| 2026-09-13 | [phase-3/08 (Postmortem observability enrichment / unit A8): tasks/01–02 implemented, spec comple](#2026-09-13-phase-308-postmortem-observability-enrichment-unit-a8-tasks01-02-implemented-spec-complete) | 827–934 |
+| 2026-09-13 | [phase-3/08 (Postmortem observability enrichment / unit A8): Mode A decisions closed, tasks writt](#2026-09-13-phase-308-postmortem-observability-enrichment-unit-a8-mode-a-decisions-closed-tasks-written) | 754–826 |
+| 2026-09-12 | [phase-3/07 (Plain-language layer and agent-proposed options / unit A7): session B — tasks/03–04](#2026-09-12-phase-307-plain-language-layer-and-agent-proposed-options-unit-a7-session-b-tasks03-04-implemented-spec-complete) | 565–753 |
+| 2026-09-12 | [phase-3/07 (Plain-language layer and agent-proposed options / unit A7): session A — tasks/01–02](#2026-09-12-phase-307-plain-language-layer-and-agent-proposed-options-unit-a7-session-a-tasks01-02-implemented) | 439–564 |
+| 2026-09-01 | [phase-3/06 (Observability connector family / unit A6): tasks/04 implemented — spec complete](#2026-09-01-phase-306-observability-connector-family-unit-a6-tasks04-implemented-spec-complete) | 346–438 |
+| 2026-09-01 | [phase-3/06 (Observability connector family / unit A6): tasks/03 implemented](#2026-09-01-phase-306-observability-connector-family-unit-a6-tasks03-implemented) | 278–345 |
+| 2026-09-01 | [phase-3/06 (Observability connector family / unit A6): tasks/01 reconciled, tasks/02 implemented](#2026-09-01-phase-306-observability-connector-family-unit-a6-tasks01-reconciled-tasks02-implemented) | 201–277 |
+| 2026-08-24 | [phase-3/05 (Policy Guardrail Flow): Task 02 implemented — spec complete](#2026-08-24-phase-305-policy-guardrail-flow-task-02-implemented-spec-complete) | 113–200 |
+| 2026-08-24 | [phase-3/05 (Policy Guardrail Flow): Mode A decisions closed, Task 01 implemented](#2026-08-24-phase-305-policy-guardrail-flow-mode-a-decisions-closed-task-01-implemented) | 32–112 |
 
 <!-- END GENERATED: log-index -->
 
@@ -1139,3 +1140,112 @@ suite: **669 passed, 12 skipped**, `uv run pytest` (8 new tests, all green; no r
   clean, single-process rerun (`uv run pytest -q -rf`) showed **669 passed, 12 skipped** with zero
   failures, matching `--collect-only`'s 681-item total exactly. Noted here so a later reader does
   not chase a phantom 2-test discrepancy.
+
+---
+
+## 2026-09-13 — phase-3/10 (Live log digest for agent sessions / unit A12): tasks/01 implemented, spec complete
+
+**Spec:** [10 — Live log digest for agent sessions](../constitution/specs/phase-3/10-live-log-digest-for-agent-sessions/spec-plan.md) ·
+**Task:** `tasks/01-unified-log-digest-command.md` · **Stream:** `deployment` · Mode B.
+
+**Test baseline before the first edit:** `uv sync --extra dev --extra monitoring && uv run pytest` —
+**669 passed, 12 skipped** (matches the spec). **After:** **669 passed, 12 skipped** — unchanged, no
+new tests (K7).
+
+### Steps done
+
+All of Steps 1–5.
+
+1. New `agent_core/cli/logdigest.py`: pure `parse_log_lines(lines, source_path)` (ISO and
+   `YYYY-MM-DD HH:MM:SS[,ms]` timestamps anywhere in the line, JSON-object lines, level words →
+   the `azure_monitor._SEVERITY_BY_LEVEL` vocabulary `verbose|information|warning|error|critical`
+   plus `unknown`, `[logger]`/`logger:` service, request/correlation/trace/operation id
+   extraction, indented/`Traceback`/closing-`pkg.Error:` lines folded into the preceding record's
+   `attrs.stack` with `exception_signature` set, anything else kept as `level=unknown` carrying
+   the previous record's `ts` with `attrs.ts_inferred`). Naive timestamps are read as UTC.
+2. `observability/azure_monitor.py`: `query_azure_monitor_window(workspace_id, since, until,
+   correlation_id=None, max_rows=200, resolver=None, tenant_env=None)` + pure `_map_window_rows`.
+   The credential block moved verbatim into a shared `_logs_client(resolver, tenant_env)` and a
+   `_raw_tables(response)` helper; `query_azure_monitor`'s behaviour and signature are unchanged
+   (its A6 tests still pass). `base.py` untouched.
+3. `logdigest` registered in `agent_core/cli/_main.py` with every flag in Step 3, plus `--window`
+   (default `30m`) because Evaluation Criterion 4 uses it and Step 3 did not list it.
+4. Fixture `tests/fixtures/logdigest/sample-pig-app.log` (14 non-blank lines: a Python traceback,
+   a JSON line, one unparseable line, an out-of-order timestamp, `req-b41d0e88` on four lines).
+5. Map + help: `map/01-feature-map.md` F14 row, `map/02-module-graph.md` new
+   `agent_core/cli/logdigest.py` row + a "second caller" sentence on the observability row,
+   `map/05-surface-map.md` `logdigest` CLI row, `docs/help/onboarding.md` §4.4. (Step 5 said
+   "03-module-graph"; the module graph is `map/02` — `map/03` is runtime flows, no flow added.)
+
+### Implementation decision within VD2 — how "bound parameters" was met
+
+`LogsQueryClient.query_workspace` has **no query-parameter binding**; `timespan` is its only bound
+argument. So `_WINDOW_KQL` has **no placeholders at all**: the window is bound through
+`timespan=(since, until)`, and `correlation_id` (substring of `OperationId`) and `max_rows` are
+applied to the server-capped result (`| take 1000`, `_WINDOW_ROW_CAP = 1000`; `--max-rows` clamped
+to it). No caller value ever enters query text, which is VD2/Review Note 3's intent. Trade-off: with
+`--correlation-id` the filter runs over at most the first 1000 rows of the window. Recorded here and
+in `map/02`; no decision re-opened.
+
+`--provider` handling: unknown value → `query_observability`'s own ValueError (called only when the
+value is not in `base._PROVIDERS`), printed as `Error:` with exit 2; `aws|gcp|supabase` → stderr
+warning + file-only (D8, v1 is Azure only).
+
+### Evaluation criteria
+
+1. ✅ `uv run pytest` → `669 passed, 12 skipped` before and after.
+2. ✅ `agent-cli logdigest --file tests/fixtures/logdigest/sample-pig-app.log` → exit 0, 10
+   records; every line `json.loads` clean; `ts` sorted (True); the `<<< segfault … >>>` line is
+   `level=unknown` (line 14); the traceback (6 lines) folds into the line-5 ERROR record with
+   `exception_signature = pigapp.gateway.GatewayTimeoutError`; `req-b41d0e88` on the records from
+   lines 4, 5, 12, 13. (First run showed the unindented closing exception line as its own record —
+   fixed before this verification.)
+3. ✅ `--md` → `c3.md` written beside `c3.jsonl`; `**Records:** 10` = 10 JSONL lines.
+4. ✅ both halves, with one stated limit:
+   - No workspace: `--provider azure --window 30m` → `Warning: no --workspace-id given; writing a
+     file-only digest.` on stderr, exit 0. With a workspace but without the `azure-observability`
+     extra: `Warning: App Insights query failed (ImportError …)`, exit 0.
+   - Live, against the real `vyomgrid-dashboard-logs` workspace (`e51f3f6d-…`): the real
+     `agent-cli` `main()` run in-process under `uv run --with azure-monitor-query`, with **only
+     `azure_monitor._logs_client` swapped to `AzureCliCredential`** — this machine has no
+     `AGENT_AZURE_*` service-principal secrets and no federated grant for `local`. `--window 30m` →
+     HTTP 200, 22 records (12 `appinsights` + 10 file), sorted; `--window 24h` → 200 `appinsights`
+     (= `--max-rows` default) + 10; `--max-rows 5` → 5; `--correlation-id d8ec03c660` → 1 record,
+     all matching. **Not verified:** the adapter's own SP/federated credential path end-to-end
+     (unchanged code moved into `_logs_client`, covered by the existing A6 tests only).
+5. ✅ `--provider bogus` → `Error: provider must be one of azure|aws|gcp|supabase for an
+   observability query (got 'bogus')`, exit 2, no output file.
+6. ⚠️ met in substance, not by the literal grep. `grep -rn "azure.monitor" agent_core/` also matches
+   the module *name* `azure_monitor` (regex `.`) in `cli/logdigest.py` / `base.py`, and a real
+   `from azure.monitor.query import LogsQueryClient` already exists at
+   `agent_core/cloud_credentials/azure.py:458` (R12's validator — pre-existing, file not touched
+   here). This change adds no `azure.monitor.query` import outside `azure_monitor.py`.
+7. ✅ for the new code: `grep -n 'f"\|\.format(' azure_monitor.py` → line 75 (a title string, not a
+   query) and line 113, the **pre-existing** `_KQL_TEMPLATE.format(alert_ref=alert_ref)` in
+   `query_azure_monitor`, which the task forbade touching. Flagged: that A6 query does
+   string-format `alert_ref` into KQL despite its comment saying otherwise — a follow-up for A6,
+   not fixed here.
+
+Also: `grep -n "sleep\|while True\|inotify" agent_core/cli/logdigest.py` → nothing (VD1).
+
+### Files touched
+
+Code: `agent_core/cli/logdigest.py` (new), `agent_core/cli/_main.py`,
+`agent_core/integrations/observability/azure_monitor.py`. Fixture:
+`tests/fixtures/logdigest/sample-pig-app.log` (new). Docs: `map/01-feature-map.md`,
+`map/02-module-graph.md`, `map/05-surface-map.md`, `docs/help/onboarding.md`, the spec's Status
+line, `specs/README.md` (the phase-3 table had **no row** for spec 10 — `spec_status_rollup.py
+--check` failed until it was added), `docs/roadmap/unit-catalog.md` (A12 row removed from *What is
+left*, closed note added), generated views via `spec_status_rollup.py --write` (`--check` → `spec
+status consistent across 98 specs`), this entry. `docs_sync` also named phase-3/06's spec/task sections (review baselines for
+`query_azure_monitor`, whose behaviour did not change — no edit) and `product-rules.md` §2 /
+`guardrails.md` / `map/03` R1 for `_main.py` (no layout, rule or flow changed — no edit).
+
+### Decisions made by the user this session
+
+None. No ADR; no migration; nothing committed (K8); on `main` (N18).
+
+### Where the next session starts
+
+A12 is complete. Open follow-ups, none scheduled: (a) A6's `query_azure_monitor` string-formats
+`alert_ref` into KQL; (b) CloudWatch/GCP/Supabase window queries (D8 future work).

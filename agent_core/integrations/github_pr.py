@@ -1,10 +1,13 @@
 import json
+import logging
 import re
 import subprocess
 import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
+
+logger = logging.getLogger("agent_core.integrations.github_pr")
 
 
 @dataclass
@@ -51,6 +54,7 @@ def _run_gh(args: List[str], cwd: Optional[Path] = None) -> Tuple[int, str, str]
         )
         return result.returncode, result.stdout, result.stderr
     except FileNotFoundError as exc:
+        logger.error("GitHub CLI (`gh`) is required for PR-link review. Install from https://cli.github.com/")
         raise RuntimeError(
             "GitHub CLI (`gh`) is required for PR-link review. Install from https://cli.github.com/"
         ) from exc
@@ -70,6 +74,7 @@ def fetch_pr_metadata(pr_ref: PullRequestRef) -> dict:
         ]
     )
     if code != 0:
+        logger.error("Failed to fetch PR metadata: %s", err or out)
         raise RuntimeError(f"Failed to fetch PR metadata: {err or out}")
     return json.loads(out)
 
@@ -86,6 +91,7 @@ def fetch_pr_diff(pr_ref: PullRequestRef, repo_path: Optional[Path] = None) -> T
         cwd=repo_path,
     )
     if code != 0:
+        logger.error("Failed to fetch PR diff: %s", err or diff)
         raise RuntimeError(f"Failed to fetch PR diff: {err or diff}")
 
     modified_files: List[str] = []
@@ -138,6 +144,7 @@ def open_draft_pr(
 
     code, _, err = run(["git", "checkout", "-b", branch], repo_root)
     if code != 0:
+        logger.error("could not create branch %s: %s", branch, err)
         raise RuntimeError(f"could not create branch {branch}: {err}")
 
     for rel_path, content in file_edits.items():
@@ -145,13 +152,16 @@ def open_draft_pr(
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(content, encoding="utf-8")
 
-    run(["git", "add", "-A"], repo_root)
+    # Stage only the edited files, never whatever else is in the working tree.
+    run(["git", "add", "-A", "--", *file_edits.keys()], repo_root)
     code, _, err = run(["git", "commit", "-m", title], repo_root)
     if code != 0:
+        logger.error("commit failed: %s", err)
         raise RuntimeError(f"commit failed: {err}")
 
     code, _, err = run(["git", "push", "-u", "origin", branch], repo_root)
     if code != 0:
+        logger.error("push of %s failed: %s", branch, err)
         raise RuntimeError(f"push of {branch} failed: {err}")
 
     code, out, err = run(
@@ -160,6 +170,7 @@ def open_draft_pr(
         repo_root,
     )
     if code != 0:
+        logger.error("gh pr create --draft failed: %s", err or out)
         raise RuntimeError(f"gh pr create --draft failed: {err or out}")
     return {"branch": branch, "pr_url": out.strip(), "draft": True}
 

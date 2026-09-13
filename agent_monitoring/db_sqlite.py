@@ -1077,15 +1077,29 @@ def claim_next_job(conn: sqlite3.Connection, max_workers: int, max_per_tenant: i
         job = dict(row)
         if running_counts.get(job["tenant_id"], 0) >= max_per_tenant:
             continue
-        conn.execute(
+        cur = conn.execute(
             "UPDATE jobs SET status = 'running', started_at = ? WHERE job_id = ? AND status = 'queued'",
             (_now(), job["job_id"]),
         )
         conn.commit()
-        if conn.total_changes:
+        if cur.rowcount:
             job["status"] = "running"
             return job
     return None
+
+
+def fail_orphaned_jobs(conn: sqlite3.Connection) -> int:
+    """Mark jobs a previous worker process left `running`/`cancel_requested` as `failed`.
+    Called once when a worker pool starts; safe only because one pool runs per DB. Not
+    requeued: a half-run job may already have pushed a branch, and running it twice is
+    worse than surfacing the failure."""
+    cur = conn.execute(
+        "UPDATE jobs SET status = 'failed', error = ?, completed_at = ?, pid = NULL "
+        "WHERE status IN ('running', 'cancel_requested')",
+        ("Worker restarted while this job was running; it was not retried.", _now()),
+    )
+    conn.commit()
+    return cur.rowcount
 
 
 def set_job_pid(conn: sqlite3.Connection, job_id: str, pid: int) -> None:

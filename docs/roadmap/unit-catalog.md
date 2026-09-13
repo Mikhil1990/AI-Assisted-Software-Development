@@ -99,8 +99,14 @@ Joined from the Status line of every spec tagged with a unit. A unit is complete
 | **R18** | A per-resource `cloud_change` plan view — add / change / destroy, before → after. An agent + inventory + contract change, not rendering. **Start only once S7's `cloud_change` card is in real use** and an SRE / Ops approver finds the stored proposal insufficient to sanction a change. | Mode A | `deployment` |
 
 **In flight (🟡 Partial):** **R1** — `tasks/01`–`02` done; `tasks/03` (live cloud deploy) is the
-last step. Everything else above is either a milestone (X1, X2), a usage-gated follow-on (R18), or
-customer-gated (A1, A2, A3, A5, R5).
+last step. Everything else above is either a milestone (X1, X2), a usage-gated follow-on (R18),
+or customer-gated (A1, A2, A3, A5, R5).
+
+**A12 closed 2026-09-13** — spec [phase-3/10](../constitution/specs/phase-3/10-live-log-digest-for-agent-sessions/spec-plan.md)
+built (one task file, pytest 669 unchanged, no ADR). One-shot `agent-cli logdigest` merges live log
+file(s) and a bounded App Insights window (`azure_monitor.py::query_azure_monitor_window`) into one
+timestamp-sorted JSONL file; never polls (ADR 0068). The App Insights half was verified live with a
+swapped CLI credential only — see the phase-3 implementation log.
 
 **A8 closed 2026-09-13** — spec [phase-3/08](../constitution/specs/phase-3/08-postmortem-observability-enrichment/spec-plan.md)
 built (both task files, pytest 656 → 660), [ADR 0124](../decisions/0124-a8-enriches-postmortems-in-place-it-does-not-wait-on-a2.md).
