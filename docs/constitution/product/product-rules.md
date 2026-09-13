@@ -177,7 +177,7 @@ fan-in ranking is [map/02-module-graph.md](map/02-module-graph.md); the shared-f
    stored run context and every `/api/runs/{id}/context` response.
 5. **`agent_core/context/codebase_map.py` scoring** — every deterministic severity number flows from
    here; a scoring change silently re-rates historical comparisons ([ADR 0006](../../decisions/0006-deterministic-scoring-split-from-llm-narrative.md)).
-6. **`agent_core/cli.py::cmd_context` / `cmd_plan_context` / `cmd_apply_patch`** — the plugin skills
+6. **`agent_core/cli/native.py::cmd_context` / `cmd_plan_context` / `cmd_apply_patch`** — the plugin skills
    parse their JSON. Changing output shape breaks `change-impact`, `code-correction`,
    `feature-planning`, `feature-build` in every installed plugin.
 7. **The webhook adapters** — logic added to one adapter instead of `GitHubWebhookHandler` forks

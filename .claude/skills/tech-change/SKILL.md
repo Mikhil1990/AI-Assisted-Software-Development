@@ -36,6 +36,9 @@ to do, and changing code first means discovering the contradiction after the wor
    | `cloud_deployment/agent_serverless/adapters/*` | one cloud-agnostic `GitHubWebhookHandler`; never fork agent logic per cloud |
    | `claude_plugin/skills/*/SKILL.md` | ADR 0008 — plugin contract; bump `plugin.json` and re-run `claude plugin validate --strict` |
    | `agent_core/orchestrator.py` | `RepoLock` serializes git-mutating work per repo |
+   | `agent_core/context/context_bus.py` | shared pydantic payload — a new required field breaks deserialization of every stored run context |
+   | `agent_core/cli/native.py::cmd_context` / `cmd_plan_context` / `cmd_apply_patch` | output shape is parsed by `change-impact`, `code-correction`, `feature-planning`, `feature-build` in every installed plugin |
+   | `agent_core/sandbox.py` | the only boundary around target-repo test commands; loosening network/rlimits changes every run's security posture |
 
    No agent logic may assume the `claude` CLI is present — that rule outranks convenience.
 

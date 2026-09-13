@@ -121,8 +121,10 @@ downstream of it silently — tracked in [11-risks-and-technical-debt.md](11-ris
 2. On the next run, Incident Learning parses it. **No frontmatter → skipped with a log warning** —
    a postmortem can exist and quietly never take effect.
 3. `files:` is used directly; a bare `commit:` is resolved via `git show --name-only`.
-4. Change Impact Analysis cites any incident whose files intersect the current diff, and reports
-   blind spots for modified files no incident data covers.
+4. Change Impact Analysis cites any incident whose files match the current diff by exact path,
+   basename, or one graph hop (ADR 0125), and enriches a matched postmortem that names an
+   observability provider (ADR 0124); it reports blind spots for modified files no incident data
+   covers.
 
 The loop closes here: this is the mechanism by which a past failure permanently changes what a
 future review warns about. Detail: [blocks/incident-learning.md](blocks/incident-learning.md).

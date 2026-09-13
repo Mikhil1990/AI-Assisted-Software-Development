@@ -55,6 +55,7 @@ class CodebaseMap:
     def __init__(self, map_path: Path):
         self.map_path = map_path
         self.data = self._load_map()
+        self._adjacency: Optional[Dict[str, List[str]]] = None
 
     def _load_map(self) -> CodebaseMapData:
         if not self.map_path.is_file():
@@ -68,19 +69,23 @@ class CodebaseMap:
             logger.error(f"Error parsing codebase map: {str(e)}")
             return CodebaseMapData()
 
+    def _get_adjacency(self) -> Dict[str, List[str]]:
+        if self._adjacency is None:
+            adj: Dict[str, List[str]] = {}
+            for edge in self.data.edges:
+                f = edge.from_file
+                t = edge.to_file
+                if f and t:
+                    adj.setdefault(f, []).append(t)
+                    adj.setdefault(t, []).append(f)  # Bidirectional traversal for blast radius
+            self._adjacency = adj
+        return self._adjacency
+
     def trace_dependencies(self, modified_files: List[str], max_depth: int = 2) -> Set[str]:
         """Trace 1-hop and 2-hop dependencies (both incoming and outgoing)."""
         related: Set[str] = set()
         current_layer = set(modified_files)
-
-        # Build adjacency list
-        adj: Dict[str, List[str]] = {}
-        for edge in self.data.edges:
-            f = edge.from_file
-            t = edge.to_file
-            if f and t:
-                adj.setdefault(f, []).append(t)
-                adj.setdefault(t, []).append(f)  # Bidirectional traversal for blast radius
+        adj = self._get_adjacency()
 
         for _ in range(max_depth):
             next_layer = set()

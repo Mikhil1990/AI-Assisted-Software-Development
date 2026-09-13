@@ -29,6 +29,9 @@ SEAMS = {
     "agent_monitoring/history.py": "ADR 0009 — JSONL is the audit source of truth",
     "agent_core/context/codebase_map.py": "ADR 0006 — deterministic scores, never LLM-generated",
     "agent_core/orchestrator.py": "job queue / RepoLock contract",
+    "agent_core/context/context_bus.py": "shared pydantic payload — a new required field breaks deserialization of every stored run context",
+    "agent_core/cli/native.py": "cmd_context / cmd_plan_context / cmd_apply_patch output shape is parsed by every installed plugin skill",
+    "agent_core/sandbox.py": "the only execution boundary around target-repo test commands",
 }
 SEAM_PREFIXES = {
     "cloud_deployment/agent_serverless/adapters/": "one cloud-agnostic GitHubWebhookHandler — never fork agent logic per cloud",

@@ -67,7 +67,7 @@ behavior without anyone noticing.
 | 5 | Standalone CLI, not an API endpoint | ✅ Built | Deliberate — it runs against fixtures, not stored runs |
 | 6 | Code Correction replay | ❌ Not built | Scoped out of v1: Change Impact alone already exercises the LLM path drift shows up in |
 | 7 | Scoring rubric | ❌ Not built | Drift detection only |
-| 8 | CI gate | ✅ Built | `.github/workflows/eval-gate.yml` — live-call, path-filtered, blocking; [tasks/01](tasks/01-wire-eval-gate-into-ci.md) |
+| 8 | CI gate | ✅ Built | `.github/workflows/eval-gate.yml` — live-call, path-filtered, `pull_request`-triggered; [tasks/01](tasks/01-wire-eval-gate-into-ci.md). Not blocking on this repo's own workflow — N18 forbids branches so no `pull_request` event fires here; accepted PR-only 2026-09-13 (eod-review finding #3) for the external-contributor case |
 | 9 | Prompt-version stamping (the real prerequisite for scoring) | ❌ Not built | See [11-cost-and-prompt-telemetry](../11-cost-and-prompt-telemetry/spec-plan.md) |
 | 10 | Fireworks-vs-Claude side-by-side comparison | ❌ Not built | The harness runs whichever single engine `agent-cli eval` resolves |
 
@@ -121,8 +121,10 @@ one is a visible diff in a PR, which is the point.
 - [x] Replays a fixture case end to end with a stub or real client
 - [x] Deterministic section excluded from comparison
 - [x] A deliberate prompt change shows up as a diff
-- [x] Runs automatically before a prompt change ships — `.github/workflows/eval-gate.yml`,
-      unverified against a live GitHub Actions run in this session (see tasks/01 log entry)
+- [x] Runs automatically before a prompt change ships via a PR — `.github/workflows/eval-gate.yml`,
+      unverified against a live GitHub Actions run in this session (see tasks/01 log entry). On this
+      repo's own `main`-only workflow (N18) it never triggers; accepted as PR-only 2026-09-13 for the
+      external-contributor case rather than adding a `push` trigger
 
 ---
 

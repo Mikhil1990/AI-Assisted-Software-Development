@@ -52,3 +52,8 @@ scratchpad/
 # tree per run and NEVER committed (ADR 0096 §6, ADR 0112 §8 / unit D18). The runtime
 # owns this folder family; the tree keeps it as an untracked artifact.
 .sdlc-agent*/
+
+# Local demo run data (SQLite store + JSONL history) — regenerated per environment,
+# never a shared artifact (eod-review 2026-09-13 finding #1, N16).
+data/agent_monitoring.db
+data/agent_history.jsonl

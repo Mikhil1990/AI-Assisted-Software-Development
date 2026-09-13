@@ -116,13 +116,18 @@ logic, not real-world precision on real incidents; that remains a named, unverif
 
 **A4 closed 2026-09-13** — the eval harness's CI gate (spec [phase-b/05](../constitution/specs/phase-b/05-eval-harness/spec-plan.md),
 [tasks/01](../constitution/specs/phase-b/05-eval-harness/tasks/01-wire-eval-gate-into-ci.md)) is
-built: `.github/workflows/eval-gate.yml` is a live-model, path-filtered, blocking gate, and the
-harness's own wiring is proven deterministically in `tests/agent_core/cli/test_cmd_eval.py`.
-**Not verified in that session:** an actual live `agent-cli eval` run (no `FIREWORKS_API_KEY`
-available locally — it exists only as a GitHub Actions secret) and an actual triggered GitHub
-Actions run (the user declined a scratch-branch/PR to get that signal). See
-[docs/status/agent-context.md](../status/agent-context.md)'s 2026-09-13 Mode B entry for what was
-and wasn't verified, and flip this note once someone runs it for real.
+built: `.github/workflows/eval-gate.yml` is a live-model, path-filtered gate on `pull_request` to
+`main`, and the harness's own wiring is proven deterministically in
+`tests/agent_core/cli/test_cmd_eval.py`. **It is not currently a blocking gate on this repo's own
+workflow** — the eod-review of 2026-09-13 (finding #3) noted that N18 forbids branches (all work
+lands on `main` directly), so no `pull_request` event ever fires here; the user's decision, that
+same session, was to accept it as PR-only rather than add a `push` trigger, since it exists for the
+case an external contributor opens a PR. **Not verified in the original A4 session:** an actual live
+`agent-cli eval` run (no `FIREWORKS_API_KEY` available locally — it exists only as a GitHub Actions
+secret) and an actual triggered GitHub Actions run (the user declined a scratch-branch/PR to get
+that signal). See [docs/status/agent-context.md](../status/agent-context.md)'s 2026-09-13 Mode B
+entry for what was and wasn't verified, and flip this note once someone runs it for real via an
+external PR.
 
 **A10 closed 2026-09-12 with no build** — [ADR 0123](../decisions/0123-no-agent-consumes-the-reliability-or-drift-digest-both-already-reach-a-human.md).
 No agent consumes the reliability or drift digest; both already reach a human at their release-gate

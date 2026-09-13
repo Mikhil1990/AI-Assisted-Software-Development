@@ -145,7 +145,7 @@ class IncidentLearningAgent(BaseAgent):
                 try:
                     signal = query_observability(str(provider), str(ref), tenant_env=tenant_env)
                     enrichment = signal.to_postmortem_dict()
-                except (ValueError, ImportError) as exc:
+                except Exception as exc:  # noqa: BLE001 - ADR 0124 §3: enrichment failure is a blind spot, never an exception
                     blind_spots.append(
                         f"postmortem '{title}' ({postmortem_path.name}) named observability "
                         f"provider '{provider}' but enrichment failed: {exc}"

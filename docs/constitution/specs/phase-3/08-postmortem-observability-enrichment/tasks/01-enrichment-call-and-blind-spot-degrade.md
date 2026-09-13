@@ -2,7 +2,7 @@
 
 ## ⚠️ Before you start
 
-- Read [ADR 0124](../../../../decisions/0124-a8-enriches-postmortems-in-place-it-does-not-wait-on-a2.md)
+- Read [ADR 0124](../../../../../decisions/0124-a8-enriches-postmortems-in-place-it-does-not-wait-on-a2.md)
   in full and the spec plan's **Verified Decisions** (VD1–VD6) and **Review Notes** 1–4.
 - Read `agent_core/agents/incident_learning.py` **in full** — both `_parse_postmortem` and
   `execute`. Read `agent_core/integrations/observability/base.py::query_observability` and
@@ -33,7 +33,10 @@
    `gcp_errors.py` before assuming otherwise). For any other provider string, return `None`, which
    is not an error case — `query_observability` itself will raise the descriptive `ValueError`.
 3. Call `query_observability(provider, ref, tenant_env=tenant_env)` inside a `try`/`except
-   (ValueError, ImportError) as exc` block. On success, set `record.enrichment =
+   Exception as exc` block — ADR 0124 §3 requires enrichment failure to always degrade to a blind
+   spot, never propagate, and adapters raise their SDK's own exception types (e.g. Azure
+   `HttpResponseError`, botocore `ClientError`), not just `ValueError`/`ImportError`. On success, set
+   `record.enrichment =
    signal.to_postmortem_dict()` (build the `IncidentRecord` with this field populated, or set it
    after construction — either is fine, `IncidentRecord` is a pydantic model). On failure, append
    `f"postmortem '{title}' ({postmortem_path.name}) named observability provider '{provider}' but "

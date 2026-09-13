@@ -2,7 +2,7 @@
 
 ## ⚠️ Before you start
 
-- Read [ADR 0125](../../../../decisions/0125-incident-correlation-widens-to-one-hop-graph-adjacency-with-a-per-file-match-basis.md)
+- Read [ADR 0125](../../../../../decisions/0125-incident-correlation-widens-to-one-hop-graph-adjacency-with-a-per-file-match-basis.md)
   in full and this spec plan's **Verified Decisions** VD1–VD5 and VD8, and **Review Notes** 1–3.
 - Read `agent_core/agents/incident_learning.py` **in full**. Read
   `agent_core/context/codebase_map.py::CodebaseMap.trace_dependencies` and `::get_relevant_edges`

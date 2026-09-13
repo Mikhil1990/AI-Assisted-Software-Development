@@ -103,7 +103,7 @@ IncidentLearningAgent.execute(context)          # unchanged trigger: reads <repo
       build TenantEnvironment in-process from observability_binding (if any)
       try: query_observability(provider, ref, tenant_env=...) -> ObservabilitySignal
            record.enrichment = signal.to_postmortem_dict()
-      except (ValueError, ImportError) as exc:
+      except Exception as exc:                     # ADR 0124 §3: never propagate, always degrade
            append one line to context.metadata["incident_blind_spots"]
     append record to context.past_incidents      # unchanged
 ```

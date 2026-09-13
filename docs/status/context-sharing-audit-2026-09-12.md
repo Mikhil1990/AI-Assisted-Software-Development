@@ -58,18 +58,27 @@ fixed in the payload-cut session (feature-build self-check's `change_impact` sub
 running on the wrong model — now resolved at the caller per ADR 0005).
 
 **Gaps (re-verified 2026-09-13):**
-- ~~**G1.1** Feature Planning never sees `past_incidents`.~~ **CLOSED** — ADR 0122 §5: Incident
-  Learning runs on the `plan`/`level-2`/`build` callers and the planning prompt has a
-  `{{PAST_INCIDENTS}}` slot.
-- ~~**G1.2** No Track C context in feature runs.~~ **CLOSED as a settled decision** — ADR 0123:
-  no agent consumes the reliability/drift digests *by design* (scoped cloud reads per ADR 0057;
-  SRE's reach was always D4 alone per ADR 0061; ADR 0073's attach-to-gate is the contract if a
-  consumer is ever evidenced). The audit's framing of this as an open gap was wrong.
-- ~~**G1.3** `_self_check` swallows a failed self-check.~~ **CLOSED** — ADR 0122 §4:
+- ~~**G1.1** Feature Planning consumes only `product_understanding` + `rules` + clarifying answers
+  (`feature_planning.py::execute`) — it never runs Incident Learning and never sees
+  `past_incidents`. A plan for code with a recent incident history is made blind to it.~~
+  **CLOSED** — ADR 0122 §5: Incident Learning runs on the `plan`/`level-2`/`build` callers and the
+  planning prompt has a `{{PAST_INCIDENTS}}` slot.
+- ~~**G1.2** Infra/CI context (Track C fields) is never present in a feature-lifecycle run — a
+  feature changing deployment config sees no drift/pipeline context.~~ **CLOSED as a settled
+  decision** — ADR 0123: no agent consumes the reliability/drift digests *by design* (scoped cloud
+  reads per ADR 0057; SRE's reach was always D4 alone per ADR 0061; ADR 0073's attach-to-gate is
+  the contract if a consumer is ever evidenced). The audit's framing of this as an open gap was
+  wrong.
+- ~~**G1.3** `feature_build._self_check` swallows a failed self-check: on exception it logs a
+  warning and returns `""`, so `FeatureBuildResult.self_check_report` is empty and reads the same
+  as "no findings". The failure is not distinguishable downstream.~~ **CLOSED** — ADR 0122 §4:
   `_self_check` returns `(report, error)`, `FeatureBuildResult.self_check_error` is set, and the
   detail reads "(self-check FAILED: …)".
-- ~~**G1.4** The `endpoints` list was never diff-scoped at any depth: 227/228 rows have an empty
-  `handler_file`, so the substring filter matched every file.~~ **[CORRECTED 2026-09-13 — the
+- ~~**G1.4** *(new, from the payload-cut session)* The `endpoints` list was never diff-scoped at
+  any depth: 227/228 rows have an empty `handler_file`, so the substring filter matched every
+  file — the graph genuinely lacks `file_path` on 291/292 Route nodes, so the projector is faithful
+  and no projection rule can fix scoping; only table rendering (−79%) contains the bloat. The
+  payload still carries unscoped endpoints.~~ **[CORRECTED 2026-09-13 — the
   original diagnosis was half right.** The graph does genuinely lack `file_path` on 291/292 Route
   nodes (that half stands, and no projection rule can recover the missing source location — the
   fix belongs in the `codebase-memory-mcp` indexer). But the "matched every file" bloat was not the
@@ -102,12 +111,16 @@ this workflow's paths — `agent-cli review`'s `change_impact` sub-agent and the
 (ADR 0069 classes); fixed at the caller, ADR 0005 untouched.
 
 **Gaps (re-verified 2026-09-13):**
-- ~~**G2.1** Merge recommendation classifies severity by **string-matching emoji/text** in the
-  LLM's markdown report.~~ **CLOSED** — ADR 0122 §4: `_merge_recommendation` reads the
-  deterministic `blast_radius_score.severity_label` via `_RECOMMENDATION_BY_LABEL`; the text match
-  is only a fallback for an absent score.
-- ~~**G2.2** PR review never runs Incident Learning.~~ **CLOSED** — ADR 0122 §5: Incident Learning
-  runs inside `PRReviewAgent.execute` between PU and CIA, filling CIA's existing
+- ~~**G2.1** `PRReviewAgent._merge_recommendation` (`agents/pr_review.py:60`) classifies severity by
+  **string-matching emoji/text** ("🔴 High", "breaking") in the LLM's markdown report. Brittle and
+  silent-failing: reword the report and the recommendation degrades to "Review required" with no
+  signal. The structured `blast_radius_score` already exists in context but is unused here.~~
+  **CLOSED** — ADR 0122 §4: `_merge_recommendation` reads the deterministic
+  `blast_radius_score.severity_label` via `_RECOMMENDATION_BY_LABEL`; the text match is only a
+  fallback for an absent score.
+- ~~**G2.2** PR review never runs Incident Learning — a PR touching previously-incident-prone files
+  gets no incident citations, unlike `impact`/`correct`.~~ **CLOSED** — ADR 0122 §5: Incident
+  Learning runs inside `PRReviewAgent.execute` between PU and CIA, filling CIA's existing
   `{{PAST_INCIDENTS}}` slot.
 
 ### W3. Incident learning (postmortem correlation)

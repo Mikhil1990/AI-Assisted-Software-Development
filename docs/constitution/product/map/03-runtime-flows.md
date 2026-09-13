@@ -23,7 +23,7 @@ The canonical read-only flow. Nothing is written to the target repo.
 5. `cli_config.load_config(repo_root)` — root config, for the credential check
 6. **F1** `ProductUnderstandingAgent(build_llm_client(load_config(repo_root, agent="product_understanding"))).execute(context)`
    → loads `codebase-map.json` → `CodebaseMap.trace_dependencies` (**depth 2 for the score, depth 1 for the prompt payload** — [ADR 0121](../../../decisions/0121-the-prompt-payload-is-the-one-hop-neighbourhood-the-blast-radius-score-stays-two-hop.md)), `get_relevant_{endpoints,entities,edges}` (edges nearest-first, capped at 400), `compute_degrees`, `get_keystones` → `ProductRules.extract_rules_for_files` → writes `context.product_understanding` **incl. the deterministic `BlastRadiusScore`**
-7. **F2** `IncidentLearningAgent().execute(context)` — no LLM: globs `<repo>/incidents/*.md`, parses frontmatter, matches by path and basename → `context.past_incidents`
+7. **F2** `IncidentLearningAgent().execute(context)` — no LLM: globs `<repo>/incidents/*.md`, parses frontmatter, matches by exact path, basename, and one graph hop (`graph_neighbor`, ADR 0125 — degrade: missing/edge-less map contributes nothing) → for matched postmortems naming a provider, one bounded `query_observability` enrichment (ADR 0124; failure → blind spot) → `context.past_incidents`
 8. `--dry-run` → print files + incident titles, exit 0 (**still no LLM call**)
 9. `cli_config.config_has_credentials(config)` false → error, exit 1
 10. `instrumentation.start_run_record(tenant_id="local", repo, pr_number, action="impact")` → `runs` row + JSONL start

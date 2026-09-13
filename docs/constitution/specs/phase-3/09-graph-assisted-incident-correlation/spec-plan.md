@@ -34,8 +34,9 @@ change, and the fixture-verification decision are all made there, not here) ·
   `agent_core/agents/incident_learning.py` in full; `agent_core/context/codebase_map.py::CodebaseMap.trace_dependencies`
   and `::get_relevant_edges`; `agent_core/agents/product_understanding.py:310-335` (the existing
   precedent for how an agent loads its own `CodebaseMap(map_file)` instance and degrades when the
-  map file is missing or edge-less — Incident Learning currently has no `CodebaseMap` dependency
-  at all and this spec is what introduces one); `agent_core/context/context_bus.py::IncidentRecord`;
+  map file is missing or edge-less — as of 2026-09-12, when this spec was written, Incident Learning
+  had no `CodebaseMap` dependency at all and this spec is what introduces one);
+  `agent_core/context/context_bus.py::IncidentRecord`;
   `agent_core/cli/correct.py:51-59` (the refusal gate this spec does **not** touch) and
   `agent_core/agents/code_correction.py:193-206` (`past_incidents_json` — confirm before writing
   any code that `record.model_dump_json()` already serializes a new pydantic field with no prompt

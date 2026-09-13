@@ -25,7 +25,7 @@ Status legend: ✅ implemented & runnable · ⚠️ code-complete, needs live en
 
 | | |
 |---|---|
-| **Invoked by** | `agent-cli impact\|correct\|build`; skill `incident-learning` via `scripts/run_incident_learning.py` |
+| **Invoked by** | `agent-cli impact\|correct\|build`; skill `incident-learning` via `claude_plugin/skills/incident-learning/scripts/run_incident_learning.py` |
 | **Core** | `agent_core/agents/incident_learning.py::IncidentLearningAgent` (+ `_parse_postmortem`) |
 | **Reads** | `<target-repo>/incidents/*.md` — markdown with YAML frontmatter (`title`, `date`, `severity`, `files`, `commit`, and — unit A8, spec [phase-3/08](../../specs/phase-3/08-postmortem-observability-enrichment/spec-plan.md), [ADR 0124](../../../decisions/0124-a8-enriches-postmortems-in-place-it-does-not-wait-on-a2.md) — optional `observability_provider`/`observability_ref`/`observability_binding`) |
 | **Matches on** | `ContextBus.modified_files` ∪ `product_understanding.related_files`, by full path, basename, **and** — unit A9, spec [phase-3/09](../../specs/phase-3/09-graph-assisted-incident-correlation/spec-plan.md), [ADR 0125](../../../decisions/0125-incident-correlation-widens-to-one-hop-graph-adjacency-with-a-per-file-match-basis.md) — one graph hop via its own `CodebaseMap(repo_root / "codebase-map.json")` load (same load/degrade shape as `ProductUnderstandingAgent`; missing file or zero edges → graph matching contributes nothing, exact/basename unaffected) |

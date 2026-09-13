@@ -104,8 +104,7 @@ and task files; no implementation code.
   files are the template.
 - **A task file states what was decided; it never re-opens it.** Never phrase a settled decision as a
   fork ("either use the migration tool that was chosen, or a one-off script") — offering a coding
-  model the cheap branch of a closed decision guarantees the cheap branch. That is precisely how
-  spec 01's first task draft failed.
+  model the cheap branch of a closed decision guarantees the cheap branch.
 - Finish by flipping the spec's **Status** line to *decisions closed <date>; ready to schedule* and
   adding its §*Start here* table. **Stop. Do not implement.**
 
@@ -124,8 +123,8 @@ Constitutional **Implementation Mode** (`coding-tool-prompt.md` §3).
    is the source of truth for progress — **append a dated entry after each completed step, never
    rewrite an earlier one.**
 3. **Record the test baseline before your first edit**: `uv sync --extra dev --extra monitoring && uv
-   run pytest`. The spec's §Start here names the count expected at close-out (phase-d/01: **81
-   passed**, 2026-08-23). If yours differs, say so before starting rather than absorbing it.
+   run pytest`. The spec's §Start here names the count expected at close-out. If yours differs, say
+   so before starting rather than absorbing it.
 4. Implement in **small, testable segments matching the spec's checkpoints** — no monolithic dumps.
 5. **Verify each checkpoint as you finish it** against the task file's Evaluation Criteria, with real
    signals (tests, linters, exit codes, terminal output). Do not start the next step until the
@@ -173,8 +172,7 @@ Each entry:
 
 ### 2.4 Where the spec lane stands
 
-**This is deliberately a pointer, not a summary.** It used to restate build status in prose and went
-stale between sessions — it is the second place that told sessions to rebuild work already done.
+**This is a pointer, not a summary.**
 
 - **What is built, and what is left:** the generated table in [§8](#8-state-of-the-world), and the
   full per-spec table in [specs/README.md](docs/constitution/specs/README.md). Both are rendered from
@@ -185,25 +183,16 @@ stale between sessions — it is the second place that told sessions to rebuild 
   independently startable units, each with its own done-condition
   ([ADR 0041](docs/decisions/0041-phases-are-replaced-by-a-flat-catalog-of-independent-units.md)).
   Phases are retired as a plan; every existing spec maps to a unit there, and specs are never
-  renumbered. **This is the only "what's next" document** — the root `runbook.md` was retired into it
-  ([ADR 0055](docs/decisions/0055-the-unit-catalog-is-the-single-planning-document-the-runbook-is-retired.md));
-  its prompt seeds and stop-conditions now live in the catalog's *How to use this file*.
+  renumbered. **This is the only "what's next" document** ([ADR 0055](docs/decisions/0055-the-unit-catalog-is-the-single-planning-document-the-runbook-is-retired.md)
+  retired the root `runbook.md` into it).
 - **Which mode a given spec is in:** its own `tasks/` directory and Status line — the §2.1 check.
   A spec listed as `decisions-closed` is Mode B; one with open rows in its *Decisions Required*
   table is Mode A.
-- Phases 0/1/B/C specs are **review baselines** (retrospective records of shipped code), not build
-  instructions. **phase-3/04 is on hold**, and reopening it restarts Mode A at Decision 2.
-- **The vision's document layer is built as a fifteen-unit chain** — D1–D15, specs
-  [phase-d/10](docs/constitution/specs/phase-d/10-baseline-object-and-section-entity/spec-plan.md)–[23](docs/constitution/specs/phase-d/23-the-work-request-and-its-kind/spec-plan.md)
-  (2026-08-29 → 09-07): the stored per-section baseline (D1), **staleness propagation** (D3,
-  [phase-d/12](docs/constitution/specs/phase-d/12-staleness-propagation/spec-plan.md) — surfaced, never enforced,
-  [ADR 0039](docs/decisions/0039-blocking-edges-have-no-budget-staleness-is-surfaced-not-enforced.md)), release sign-off (D4), the
-  product-scope brain with its block/seam roster (D8, [ADR 0092](docs/decisions/0092-the-arc42-baseline-is-product-scoped-blocks-and-seams-are-unsigned-rows-described-by-section-05.md)),
-  typed packets + admission + work requests (D10–D15). phase-d/06's Feature Dossier
-  ([ADR 0022](docs/decisions/0022-feature-dossier-ratification-narrows-r3-for-onboarding-first-run.md)) was the first slice. **Authored
-  section↔section correspondence is cut** ([ADR 0093](docs/decisions/0093-a-seam-is-a-node-with-one-provider-and-n-consumers-authored-section-correspondence-is-cut.md)) —
-  `block_realizations` carries the realization edge at product scope. If a request sounds like the
-  document graph, read the unit catalog before assuming any part of it is unbuilt *or* built.
+- Phases 0/1/B/C specs are **review baselines**, not build instructions (§8 *What is settled*);
+  phase-3/04's hold is in the §8 table.
+- **The vision's document layer is built as a fifteen-unit chain** (D1–D15, specs `phase-d/10`–`23`)
+  — the full map, ADR links and the *Still absent* list live in §8 *What is settled*. If a request
+  sounds like the document graph, read the unit catalog before assuming any part of it is unbuilt *or* built.
 
 ---
 
@@ -230,10 +219,9 @@ the Ask-First list, so **if a change needed an ask, it needs a map edit.**
 
 The full Always Do / Ask First / Never Do table, with rationale, lives in
 [guardrails.md](docs/constitution/product/guardrails.md) — that is the source of truth, load it
-before writing anything. `product-rules.md` §6 carries a binding summary alongside it because
+before writing anything. `product-rules.md` §6 carries a binding summary because
 `agent_core/context/codebase_map.py::ProductRules` parses that file programmatically; this file does
-not restate the table a third time, since nothing here parses it and a copy here would just be
-another place for it to drift out of sync with `guardrails.md`.
+not restate the table — nothing here parses it, and a third copy would drift.
 
 **Always Do** = autopilot-safe. **Ask First** = do the work, surface the decision before it lands.
 **Never Do** = a boundary; if the task requires it, stop and say so. The handful of rule IDs cited
@@ -357,8 +345,8 @@ disagrees with `architecture/`, architecture wins) · `constitution/` = how to a
 ## 7. Code discovery — use the graph, then read narrowly
 
 The repo is indexed in `codebase-memory-mcp` (project
-`home-mikhil-shetty-Desktop-sdlcEngineering-AI-Assisted-Software-Development`,
-~12k nodes / 32k edges). **Graph first, doc slab second, whole-file read last.** `auto_index` is
+`home-mikhil-shetty-Desktop-sdlcEngineering-AI-Assisted-Software-Development`).
+**Graph first, doc slab second, whole-file read last.** `auto_index` is
 **false** and must stay false: several MCP servers run against one SQLite DB that tolerates a single
 writer, so re-index only through the MCP `index_repository` tool, never the CLI, while a session is
 open (N2, [ADR 0010](docs/decisions/0010-codebase-memory-mcp-replaces-graphify-as-map-generator.md)).
@@ -375,7 +363,7 @@ open (N2, [ADR 0010](docs/decisions/0010-codebase-memory-mcp-replaces-graphify-a
 
 `Read` a whole module only when you are about to edit it (and you must Read before editing).
 
-**Docs live in the graph too** (129 `.md` files, ~1,055 `Section` nodes = every heading). Use them as
+**Docs live in the graph too** (every `.md` file, every heading as a `Section` node). Use them as
 a router, then read only the slab you need:
 
 ```
@@ -394,9 +382,7 @@ After a graph refresh, re-project the map: `uv run python scripts/codebase_memor
 
 ## 8. State of the world
 
-**The build-status half of this section is generated — do not hand-edit it.** It used to be 125
-lines of hand-maintained prose, and it drifted: on 2026-08-29 it told sessions to rebuild
-`phase-d/10 tasks/02`, which the implementation log had recorded as built. Build status now has
+**The build-status half of this section is generated — do not hand-edit it.** Build status has
 exactly one source — each spec-plan's `**Status:**` line — and everything else is rendered from it
 by `scripts/spec_status_rollup.py`, which the Stop hook runs in `--check` mode.
 
