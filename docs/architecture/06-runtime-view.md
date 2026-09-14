@@ -32,7 +32,7 @@ ingestion, the hosted webhook path, drift detection, and — the one nothing els
 5. Developer approves in the dashboard → `apply_and_propose_patch()` runs (apply, sandboxed test,
    push, open PR) → a second `code_correction_pr` approval is chained → Developer (or, if
    blast-radius crosses a threshold, the **Tech Lead**) approves the merge in the dashboard →
-   `gh pr merge`.
+   a merge through the GitHub API using the org's GitHub App installation.
 6. Every step's `ContextBus` snapshot and both approvals are visible on the run detail page — full
    detail: [status/current-implementation.md](../status/current-implementation.md).
 

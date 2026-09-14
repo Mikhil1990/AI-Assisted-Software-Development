@@ -55,7 +55,7 @@ should copy:
 | Gate | Type | Persona | Effect of approving |
 |---|---|---|---|
 | Pre-apply | `code_correction_patch` | Developer | **Resumes execution** — the API handler calls `apply_and_propose_patch()` |
-| Pre-merge | `code_correction_pr` | Developer, or Tech Lead if escalated | `gh pr merge` |
+| Pre-merge | `code_correction_pr` | Developer, or Tech Lead if escalated | merge via GitHub API (`_github_pr_write`) |
 
 `apply_and_propose_patch()` is shared: Code Correction, Feature Build, and the approval-resume path
 all enter through it, which is why the lock is on the function and not on any one caller.

@@ -146,7 +146,7 @@ def test_api_approve_already_resolved_409(client):
 
 def test_api_approve_gh_failure_502(tmp_path, monkeypatch):
     db_path = tmp_path / "monitoring.db"
-    monkeypatch.setattr(api._helpers, "_run_gh", lambda args: (1, "", "merge conflict"))
+    monkeypatch.setattr(api._helpers, "_github_pr_write", lambda *a, **k: (1, "", "merge conflict"))
     app = api.create_app(db_path=db_path)
     seed_identity_member(db_path)
     override_identity(app)
@@ -243,7 +243,7 @@ def test_api_reject_patch_approval_does_not_call_gh(client, monkeypatch):
     approval_id = _seed_patch_approval(db_path)
 
     calls = []
-    monkeypatch.setattr(api._helpers, "_run_gh", lambda args: calls.append(args) or (0, "", ""))
+    monkeypatch.setattr(api._helpers, "_github_pr_write", lambda *a, **k: calls.append(a) or (0, "", ""))
 
     resp = test_client.post(
         f"/api/approvals/{approval_id}/reject", data={"reason": "not worth it", "csrf_token": SEED_CSRF}

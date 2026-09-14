@@ -81,6 +81,10 @@ def test_approving_a_cloud_change_gate_runs_nothing(client, monkeypatch):
         "agent_monitoring.api._helpers._run_gh",
         lambda args, cwd=None: ran.append(args) or (0, "", ""),
     )
+    monkeypatch.setattr(
+        "agent_monitoring.api._helpers._github_pr_write",
+        lambda *a, **k: ran.append(a) or (0, "", ""),
+    )
     body = tc.post("/api/cloud-proposals", json=_proposal_body()).json()
     r = tc.post(f"/api/approvals/{body['proposal_id']}/approve")
     assert r.status_code == 200, r.text

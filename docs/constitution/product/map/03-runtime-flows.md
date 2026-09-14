@@ -65,9 +65,9 @@ The flow deliberately **stops mid-feature** and resumes inside the web app.
    - failure → `db.resolve_approval(status="apply_failed", reason=result.detail)` → `record_run_complete(status="failed")`
      **(deliberately not "approved" — the human's approval didn't produce a PR)**
 7. **Reject** → reason required → no branch/PR exists yet, so nothing to close on GitHub → `resolve_approval(status="rejected", reason)` → `record_run_complete(status="rejected")`
-8. Second gate: approving a `code_correction_pr` runs `gh pr merge`; rejecting runs `gh pr close --comment <reason>` ([ADR 0013](../../../decisions/0013-rejection-pushes-back-to-the-pr-as-a-blocker.md))
+8. Second gate: approving a `code_correction_pr` merges through `_helpers._github_pr_write` (GitHub REST, the org's App installation token via `git_credentials.resolve_git_credential`); rejecting posts a blocking comment through the same helper ([ADR 0013](../../../decisions/0013-rejection-pushes-back-to-the-pr-as-a-blocker.md))
 
-**Invariant:** an approval must be `pending` — otherwise `ValueError` → HTTP 409 (approve) / 400 (reject); missing → `LookupError` → 404; `gh` failure → `RuntimeError` → 502.
+**Invariant:** an approval must be `pending` — otherwise `ValueError` → HTTP 409 (approve) / 400 (reject); missing → `LookupError` → 404; GitHub write failure → `RuntimeError` → 502.
 
 ---
 
@@ -224,9 +224,9 @@ customer-driven triggers (A1/A2).
    label/link) → groups by `user_id` → one email per user via `email_client_from_env().send(...)` →
    `db.mark_notification_delivery_status(id, "sent"|"failed")` per bundled row — a "queued" row *is* the
    digest cursor, so no separate last-sent timestamp is needed
-4. `reject_approval`'s generic (non-patch, non-dossier-gate) branch: `_run_gh(["pr", "comment", pr_url,
-   "--body", <blocker text + reason + app link only>])` — [ADR 0013](../../../decisions/0013-rejection-pushes-back-to-the-pr-as-a-blocker.md);
-   does not call `gh pr close` (a prior over-reach fixed 2026-08-24), no approve/reject link (D6)
+4. `reject_approval`'s generic (non-patch, non-dossier-gate) branch: `_github_pr_write(conn, org_id, pr_url,
+   comment=<blocker text + reason + app link only>)` (GitHub REST, org App installation token) — [ADR 0013](../../../decisions/0013-rejection-pushes-back-to-the-pr-as-a-blocker.md);
+   does not close the PR (a prior over-reach fixed 2026-08-24), no approve/reject link (D6)
 5. `GET`/`PUT /api/me/notification-preferences` → `db.list_notification_preferences` /
    `db.upsert_notification_preference` — thin wrappers, no approval logic; surfaced as the
    `Notifications` section on the Settings screen

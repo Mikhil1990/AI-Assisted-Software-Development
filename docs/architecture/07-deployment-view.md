@@ -94,15 +94,21 @@ multi-tenancy.
   cold-start latency on approval actions) running the "Web App for Containers" site
   `vyomgrid-dashboard`, IaC in [`infra/dashboard/main.bicep`](../../infra/dashboard/main.bicep).
 - **Image**: built by [`Dockerfile`](../../Dockerfile) (multi-stage: `node:20-slim` builds the
-  frontend, `python:3.12-slim` + `uv sync --extra monitoring --extra aws-mgmt` runs it —
+  frontend, `python:3.12-slim` + `uv sync --extra monitoring --extra aws-mgmt` (plus the gcp/azure
+  mgmt+observability extras and `supabase`) runs it, with apt `git`, the `codebase-memory-mcp` 0.10.8
+  binary baked at `/opt/cbm` (`CODEBASE_MEMORY_MCP_BIN`, needed by hosted onboarding),
+  `config/config.example.json` (ADR 0116's class table, per [ADR 0130](../decisions/0130-a-target-repos-config-file-never-shadows-the-platform-llm-table-or-redirects-a-platform-key.md)) and `claude_plugin/skills/`
+  (wiki seeding) — no `gh` CLI: hosted PR merges/comments go through the GitHub App API —
   `aws-mgmt` is `boto3`, which the hosted side needs to exercise a customer's federated AWS
   cloud grant ([ADR 0078](../decisions/0078-customer-cloud-access-is-federated-and-credential-free-one-issuer-three-trust-grants.md)
   §7; without it every AWS grant validates as `invalid` on the lazy-import error. GCP and
   Azure extras join it with unit R12's `tasks/03` and `tasks/04`), pushed to
   `ghcr.io/mikhil1990/agent-monitoring-dashboard` (public, no registry credentials needed to
   pull) by [`.github/workflows/deploy-dashboard.yml`](../../.github/workflows/deploy-dashboard.yml)
-  on every push to `main` touching `agent_monitoring/`, `agent_core/`, `agent_human/`, or the
-  Dockerfile. The workflow authenticates to Azure via OIDC federated credential (app
+  on every push to `main` touching `agent_monitoring/`, `agent_core/`, `agent_human/`, the
+  Dockerfile/`.dockerignore`, `config/config.example.json` or `claude_plugin/skills/`. The same
+  workflow sets the non-secret app settings (`AGENT_LLM_PROVIDER`, `AGENT_MONITORING_APP_BASE_URL`,
+  `AGENT_MONITORING_FOUNDER_EMAILS`, the baseline-deriver overrides). The workflow authenticates to Azure via OIDC federated credential (app
   `vyomgrid-dashboard-deploy`, trusts `repo:Mikhil1990/AI-Assisted-Software-Development:ref:refs/heads/main`) —
   no long-lived Azure secret stored in GitHub.
 - **Persistence**: SQLite file at `/home/data/agent_monitoring.db` — App Service's `/home` mount

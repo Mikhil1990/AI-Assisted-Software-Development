@@ -5,68 +5,70 @@
 
 ### Entry index — newest first
 
-58 entries, 2151 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+60 entries, 2313 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-13 | [`agent-cli logdigest` made usable from Claude Code: az-login sign-in, lean output, discoverable](#2026-09-13-agent-cli-logdigest-made-usable-from-claude-code-az-login-sign-in-lean-output-discoverable) | 2208–2222 |
-| 2026-09-13 | [Three logging gaps closed before X2](#2026-09-13-three-logging-gaps-closed-before-x2) | 2145–2207 |
-| 2026-09-13 | [unit A12 specced: `agent-cli logdigest`, one live-log + App Insights digest for agent sessions](#2026-09-13-unit-a12-specced-agent-cli-logdigest-one-live-log-app-insights-digest-for-agent-sessions) | 2133–2144 |
-| 2026-09-13 | [Alembic `fileConfig` no longer silences existing loggers](#2026-09-13-alembic-fileconfig-no-longer-silences-existing-loggers) | 2098–2132 |
-| 2026-09-13 | [pre-pilot hardening: job route allowlist, path-scoped staging, orphan-job sweep, SQLite claim fi](#2026-09-13-pre-pilot-hardening-job-route-allowlist-path-scoped-staging-orphan-job-sweep-sqlite-claim-fix) | 2012–2097 |
-| 2026-09-06 | [the `cloud_change` gate admits a `deployment_view` packet (unit D13, cross-reference)](#2026-09-06-the-cloudchange-gate-admits-a-deploymentview-packet-unit-d13-cross-reference) | 1999–2011 |
-| 2026-09-05 | [(Mode A) — the delete→recreate cycle closed across all three clouds; unit R17, ADR 0090](#2026-09-05-mode-a-the-deleterecreate-cycle-closed-across-all-three-clouds-unit-r17-adr-0090) | 1956–1998 |
-| 2026-09-05 | [(later) — the delete warning reaches the SPA, and the AWS revocation command names a real stack](#2026-09-05-later-the-delete-warning-reaches-the-spa-and-the-aws-revocation-command-names-a-real-stack) | 1886–1955 |
-| 2026-09-05 | [cloud-grant delete warns before orphaning a live trust](#2026-09-05-cloud-grant-delete-warns-before-orphaning-a-live-trust) | 1865–1885 |
-| 2026-09-04 | [`agent_core/cli.py` split into a package (ADR 0088)](#2026-09-04-agentcoreclipy-split-into-a-package-adr-0088) | 1773–1864 |
-| 2026-09-04 | [`agent_monitoring/api.py` split into a package — Layer A (ADR 0088)](#2026-09-04-agentmonitoringapipy-split-into-a-package-layer-a-adr-0088) | 1718–1772 |
-| 2026-09-04 | [Fix: a test run pushed a real PR — T3 connector-escalation git/`gh` is now off by default (ADR 0](#2026-09-04-fix-a-test-run-pushed-a-real-pr-t3-connector-escalation-gitgh-is-now-off-by-default-adr-0089) | 1666–1717 |
-| 2026-09-04 | [Maintenance: three oversized surfaces split into packages/folders (ADR 0088)](#2026-09-04-maintenance-three-oversized-surfaces-split-into-packagesfolders-adr-0088) | 1566–1665 |
-| 2026-09-03 | [(later still) — session prompts written for the rest of the R13→R14→R15 chain](#2026-09-03-later-still-session-prompts-written-for-the-rest-of-the-r13r14r15-chain) | 1545–1565 |
-| 2026-09-03 | [(later still) — Q5 closed: GCP paste-back is one field, client-parsed](#2026-09-03-later-still-q5-closed-gcp-paste-back-is-one-field-client-parsed) | 1516–1544 |
-| 2026-09-03 | [(later same day) — Q4 and Q8 closed, no task files touched](#2026-09-03-later-same-day-q4-and-q8-closed-no-task-files-touched) | 1481–1515 |
-| 2026-09-03 | [Mode A: the connector *experience* becomes three units (R13 → R14 → R15), ADRs 0081–0084](#2026-09-03-mode-a-the-connector-experience-becomes-three-units-r13-r14-r15-adrs-0081-0084) | 1398–1480 |
-| 2026-09-01 | [D6 (phase-d/13 `tasks/03`): interview + ratification steps added to the onboarding sequence](#2026-09-01-d6-phase-d13-tasks03-interview-ratification-steps-added-to-the-onboarding-sequence) | 1340–1397 |
-| 2026-09-01 | [Guardrail N18: no branches, and the real cause of the "auto-commit" incidents](#2026-09-01-guardrail-n18-no-branches-and-the-real-cause-of-the-auto-commit-incidents) | 1293–1339 |
-| 2026-09-01 | [Recovery: unit X3's `cli.py` half restored from `stash@{0}` (plus D7's CLI entrypoint) — **not n](#2026-09-01-recovery-unit-x3s-clipy-half-restored-from-stash0-plus-d7s-cli-entrypoint-not-new-work) | 1205–1292 |
-| 2026-09-01 | [D5 (phase-d/16 `tasks/01`): greenfield case added to the onboarding sequence](#2026-09-01-d5-phase-d16-tasks01-greenfield-case-added-to-the-onboarding-sequence) | 1167–1204 |
-| 2026-09-01 | [Mode A: onboarding gets a secure, provider-agnostic front door (X3 widened, ADR 0070) and an ont](#2026-09-01-mode-a-onboarding-gets-a-secure-provider-agnostic-front-door-x3-widened-adr-0070-and-an-ontology-driven-interview-d6-adr-0071) | 1002–1166 |
-| 2026-08-31 | [Cross-reference (not a diary entry): two `deployment`-stream lifecycle gaps](#2026-08-31-cross-reference-not-a-diary-entry-two-deployment-stream-lifecycle-gaps) | 976–1001 |
-| 2026-08-31 | [phase-1/08 (unit P7) tasks/04 — `GET /api/tenants` + onboarding sequence — **UNIT P7 COMPLETE**](#2026-08-31-phase-108-unit-p7-tasks04-get-apitenants-onboarding-sequence-unit-p7-complete) | 917–975 |
-| 2026-08-31 | [unit-catalog.md simplified; P7 + R1 Status lines corrected to `partial`](#2026-08-31-unit-catalogmd-simplified-p7-r1-status-lines-corrected-to-partial) | 884–916 |
-| 2026-08-31 | [phase-1/08 (unit P7) tasks/03 — the tenant registry fails loudly on a broken config](#2026-08-31-phase-108-unit-p7-tasks03-the-tenant-registry-fails-loudly-on-a-broken-config) | 865–883 |
-| 2026-08-31 | [phase-1/08 (unit P7) tasks/02 — runtime reads tenant config over the hosted API](#2026-08-31-phase-108-unit-p7-tasks02-runtime-reads-tenant-config-over-the-hosted-api) | 851–864 |
-| 2026-08-31 | [unit-catalog.md reconciled: P7 in flight, D2/D3 built](#2026-08-31-unit-catalogmd-reconciled-p7-in-flight-d2d3-built) | 837–850 |
-| 2026-08-31 | [phase-1/08 (unit P7) tasks/01 — hosted-DB runtime-config store + onboarding fields](#2026-08-31-phase-108-unit-p7-tasks01-hosted-db-runtime-config-store-onboarding-fields) | 818–836 |
-| 2026-08-31 | [Unit P7 Mode A: the hosted org is the tenant (ADR 0065); spec phase-1/08](#2026-08-31-unit-p7-mode-a-the-hosted-org-is-the-tenant-adr-0065-spec-phase-108) | 780–817 |
-| 2026-08-31 | [phase-b/28 (unit R11) tasks/01 + tasks/02 — hosted webhook PR-review HITL gate — **UNIT R11 COMP](#2026-08-31-phase-b28-unit-r11-tasks01-tasks02-hosted-webhook-pr-review-hitl-gate-unit-r11-complete) | 761–779 |
-| 2026-08-31 | [Unit R11 Mode A: the hosted webhook PR-review HITL gate (ADR 0064); spec phase-b/28](#2026-08-31-unit-r11-mode-a-the-hosted-webhook-pr-review-hitl-gate-adr-0064-spec-phase-b28) | 719–760 |
-| 2026-08-30 | [phase-b/25 (unit R10) tasks/01 + tasks/02 — SRE reliability-posture digest — **UNIT R10 COMPLETE](#2026-08-30-phase-b25-unit-r10-tasks01-tasks02-sre-reliability-posture-digest-unit-r10-complete-track-c-r6-r10-complete) | 705–718 |
-| 2026-08-30 | [phase-b/24 (unit R9) tasks/01 — `pipeline-author`, draft-PR a repo-grounded pipeline file — **UN](#2026-08-30-phase-b24-unit-r9-tasks01-pipeline-author-draft-pr-a-repo-grounded-pipeline-file-unit-r9-complete) | 693–704 |
-| 2026-08-30 | [phase-b/23 (unit R8) tasks/01 + tasks/02 — pipeline read + re-run proposal, all three CI systems](#2026-08-30-phase-b23-unit-r8-tasks01-tasks02-pipeline-read-re-run-proposal-all-three-ci-systems-unit-r8-complete) | 681–692 |
-| 2026-08-30 | [phase-b/22 (unit R7) tasks/01 + tasks/02 — cloud change proposals + the org-scoped SRE/Ops gate](#2026-08-30-phase-b22-unit-r7-tasks01-tasks02-cloud-change-proposals-the-org-scoped-sreops-gate-mode-b-one-mode-a-seam-adr-0063) | 665–680 |
-| 2026-08-30 | [phase-b/21 (unit R6) tasks/02 — Infrastructure agent + `infra-audit --cloud/--question` (Mode B)](#2026-08-30-phase-b21-unit-r6-tasks02-infrastructure-agent-infra-audit---cloud--question-mode-b) | 652–664 |
-| 2026-08-30 | [R7 open question closed: cloud-change proposals reuse the approvals table](#2026-08-30-r7-open-question-closed-cloud-change-proposals-reuse-the-approvals-table) | 642–651 |
-| 2026-08-30 | [phase-b/21 (unit R6) tasks/01 — read-only cloud-query foundation (Mode B)](#2026-08-30-phase-b21-unit-r6-tasks01-read-only-cloud-query-foundation-mode-b) | 629–641 |
-| 2026-08-30 | [Track C group Mode A: cloud operations is three agents (ADR 0061); specs phase-b/21–25](#2026-08-30-track-c-group-mode-a-cloud-operations-is-three-agents-adr-0061-specs-phase-b21-25) | 560–628 |
-| 2026-08-30 | [phase-b/19 (unit R1) tasks/02 — `agent-cli package-webhook` + per-cloud ADO route + hosted enque](#2026-08-30-phase-b19-unit-r1-tasks02-agent-cli-package-webhook-per-cloud-ado-route-hosted-enqueue) | 543–559 |
-| 2026-08-30 | [Model B topology decided (ADR 0060): catcher-only in the customer cloud](#2026-08-30-model-b-topology-decided-adr-0060-catcher-only-in-the-customer-cloud) | 519–542 |
-| 2026-08-30 | [Unit R3 built (spec phase-b/20); webhook request-path de-blocking (ADR 0059)](#2026-08-30-unit-r3-built-spec-phase-b20-webhook-request-path-de-blocking-adr-0059) | 492–518 |
-| 2026-08-30 | [Unit R1 Mode A + `tasks/01` (spec phase-b/19); ADR 0058](#2026-08-30-unit-r1-mode-a-tasks01-spec-phase-b19-adr-0058) | 445–491 |
-| 2026-08-30 | [R1 narrowed to the webhook receiver; cloud operations split into Track C (ADR 0057)](#2026-08-30-r1-narrowed-to-the-webhook-receiver-cloud-operations-split-into-track-c-adr-0057decisions0057-cloud-operations-is-a-read-and-propose-track-the-org-iam-is-the-write-gatemd) | 422–444 |
-| 2026-08-30 | [phase-b/18 (unit R4) tasks/03 — clean-container run GREEN; locked pair `v0.6.1`; **units R4 + R2](#2026-08-30-phase-b18-unit-r4-tasks03-clean-container-run-green-locked-pair-v061-units-r4-r2-built) | 397–421 |
-| 2026-08-30 | [phase-b/18 (unit R4) tasks/01 + tasks/02 built (Mode B)](#2026-08-30-phase-b18-unit-r4-tasks01-tasks02-built-mode-b) | 373–396 |
-| 2026-08-30 | [Unit R4 Mode A: onboarding is Job A only (ADR 0056); spec phase-b/18 written](#2026-08-30-unit-r4-mode-a-onboarding-is-job-a-only-adr-0056decisions0056-onboarding-is-job-a-only-the-deploy-demo-scaffolding-is-retiredmd-spec-phase-b18-written) | 329–372 |
-| 2026-08-30 | [Unit R4 scope corrected; Mode A deferred to a fresh session](#2026-08-30-unit-r4-scope-corrected-mode-a-deferred-to-a-fresh-session) | 302–328 |
-| 2026-08-30 | [Unit R2 (phase-b/16) task 03: **v0.6.0 released**; onboard half split to a new unit](#2026-08-30-unit-r2-phase-b16-task-03-v060-released-onboard-half-split-to-a-new-unit) | 269–301 |
-| 2026-08-30 | [Unit R2 (phase-b/16) Mode B: tasks 01–02 built, task 03 partial](#2026-08-30-unit-r2-phase-b16-mode-b-tasks-01-02-built-task-03-partial) | 234–268 |
-| 2026-08-30 | [Unit R2 spec written (Mode A); private org-scoped marketplace + pinned Git ref](#2026-08-30-unit-r2-spec-written-mode-a-private-org-scoped-marketplace-pinned-git-ref) | 204–233 |
-| 2026-08-29 | [phase-b/12 task 03: `app.vyomgrid.com` cut over to Auth0 (P1 complete)](#2026-08-29-phase-b12-task-03-appvyomgridcom-cut-over-to-auth0-p1-complete) | 171–203 |
-| 2026-08-29 | [(decision only) — `tenant_id="local"` history: backfill to `vyomgrid-prod`](#2026-08-29-decision-only-tenantidlocal-history-backfill-to-vyomgrid-prod) | 161–170 |
-| 2026-08-29 | [(later session) — Unit P1 task 02 built (Mode B): Auth0 provisioned, OIDC config wired](#2026-08-29-later-session-unit-p1-task-02-built-mode-b-auth0-provisioned-oidc-config-wired) | 129–160 |
-| 2026-08-29 | [(later session) — Unit P1 task 01 built (Mode B): `local` auth mode deleted](#2026-08-29-later-session-unit-p1-task-01-built-mode-b-local-auth-mode-deleted) | 111–128 |
-| 2026-08-29 | [Unit P1 spec written (Mode A); Auth0 chosen as the hosted IdP](#2026-08-29-unit-p1-spec-written-mode-a-auth0-chosen-as-the-hosted-idp) | 92–110 |
-| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 88–91 |
+| 2026-09-14 | [Docker-completeness gaps fixed: graph binary, class table, skills, GitHub App writes (`/tech-cha](#2026-09-14-docker-completeness-gaps-fixed-graph-binary-class-table-skills-github-app-writes-tech-change) | 2329–2386 |
+| 2026-09-14 | [Docker-completeness audit: what the hosted image and App Service silently assume (Answer lane, n](#2026-09-14-docker-completeness-audit-what-the-hosted-image-and-app-service-silently-assume-answer-lane-no-code) | 2228–2328 |
+| 2026-09-13 | [`agent-cli logdigest` made usable from Claude Code: az-login sign-in, lean output, discoverable](#2026-09-13-agent-cli-logdigest-made-usable-from-claude-code-az-login-sign-in-lean-output-discoverable) | 2210–2227 |
+| 2026-09-13 | [Three logging gaps closed before X2](#2026-09-13-three-logging-gaps-closed-before-x2) | 2147–2209 |
+| 2026-09-13 | [unit A12 specced: `agent-cli logdigest`, one live-log + App Insights digest for agent sessions](#2026-09-13-unit-a12-specced-agent-cli-logdigest-one-live-log-app-insights-digest-for-agent-sessions) | 2135–2146 |
+| 2026-09-13 | [Alembic `fileConfig` no longer silences existing loggers](#2026-09-13-alembic-fileconfig-no-longer-silences-existing-loggers) | 2100–2134 |
+| 2026-09-13 | [pre-pilot hardening: job route allowlist, path-scoped staging, orphan-job sweep, SQLite claim fi](#2026-09-13-pre-pilot-hardening-job-route-allowlist-path-scoped-staging-orphan-job-sweep-sqlite-claim-fix) | 2014–2099 |
+| 2026-09-06 | [the `cloud_change` gate admits a `deployment_view` packet (unit D13, cross-reference)](#2026-09-06-the-cloudchange-gate-admits-a-deploymentview-packet-unit-d13-cross-reference) | 2001–2013 |
+| 2026-09-05 | [(Mode A) — the delete→recreate cycle closed across all three clouds; unit R17, ADR 0090](#2026-09-05-mode-a-the-deleterecreate-cycle-closed-across-all-three-clouds-unit-r17-adr-0090) | 1958–2000 |
+| 2026-09-05 | [(later) — the delete warning reaches the SPA, and the AWS revocation command names a real stack](#2026-09-05-later-the-delete-warning-reaches-the-spa-and-the-aws-revocation-command-names-a-real-stack) | 1888–1957 |
+| 2026-09-05 | [cloud-grant delete warns before orphaning a live trust](#2026-09-05-cloud-grant-delete-warns-before-orphaning-a-live-trust) | 1867–1887 |
+| 2026-09-04 | [`agent_core/cli.py` split into a package (ADR 0088)](#2026-09-04-agentcoreclipy-split-into-a-package-adr-0088) | 1775–1866 |
+| 2026-09-04 | [`agent_monitoring/api.py` split into a package — Layer A (ADR 0088)](#2026-09-04-agentmonitoringapipy-split-into-a-package-layer-a-adr-0088) | 1720–1774 |
+| 2026-09-04 | [Fix: a test run pushed a real PR — T3 connector-escalation git/`gh` is now off by default (ADR 0](#2026-09-04-fix-a-test-run-pushed-a-real-pr-t3-connector-escalation-gitgh-is-now-off-by-default-adr-0089) | 1668–1719 |
+| 2026-09-04 | [Maintenance: three oversized surfaces split into packages/folders (ADR 0088)](#2026-09-04-maintenance-three-oversized-surfaces-split-into-packagesfolders-adr-0088) | 1568–1667 |
+| 2026-09-03 | [(later still) — session prompts written for the rest of the R13→R14→R15 chain](#2026-09-03-later-still-session-prompts-written-for-the-rest-of-the-r13r14r15-chain) | 1547–1567 |
+| 2026-09-03 | [(later still) — Q5 closed: GCP paste-back is one field, client-parsed](#2026-09-03-later-still-q5-closed-gcp-paste-back-is-one-field-client-parsed) | 1518–1546 |
+| 2026-09-03 | [(later same day) — Q4 and Q8 closed, no task files touched](#2026-09-03-later-same-day-q4-and-q8-closed-no-task-files-touched) | 1483–1517 |
+| 2026-09-03 | [Mode A: the connector *experience* becomes three units (R13 → R14 → R15), ADRs 0081–0084](#2026-09-03-mode-a-the-connector-experience-becomes-three-units-r13-r14-r15-adrs-0081-0084) | 1400–1482 |
+| 2026-09-01 | [D6 (phase-d/13 `tasks/03`): interview + ratification steps added to the onboarding sequence](#2026-09-01-d6-phase-d13-tasks03-interview-ratification-steps-added-to-the-onboarding-sequence) | 1342–1399 |
+| 2026-09-01 | [Guardrail N18: no branches, and the real cause of the "auto-commit" incidents](#2026-09-01-guardrail-n18-no-branches-and-the-real-cause-of-the-auto-commit-incidents) | 1295–1341 |
+| 2026-09-01 | [Recovery: unit X3's `cli.py` half restored from `stash@{0}` (plus D7's CLI entrypoint) — **not n](#2026-09-01-recovery-unit-x3s-clipy-half-restored-from-stash0-plus-d7s-cli-entrypoint-not-new-work) | 1207–1294 |
+| 2026-09-01 | [D5 (phase-d/16 `tasks/01`): greenfield case added to the onboarding sequence](#2026-09-01-d5-phase-d16-tasks01-greenfield-case-added-to-the-onboarding-sequence) | 1169–1206 |
+| 2026-09-01 | [Mode A: onboarding gets a secure, provider-agnostic front door (X3 widened, ADR 0070) and an ont](#2026-09-01-mode-a-onboarding-gets-a-secure-provider-agnostic-front-door-x3-widened-adr-0070-and-an-ontology-driven-interview-d6-adr-0071) | 1004–1168 |
+| 2026-08-31 | [Cross-reference (not a diary entry): two `deployment`-stream lifecycle gaps](#2026-08-31-cross-reference-not-a-diary-entry-two-deployment-stream-lifecycle-gaps) | 978–1003 |
+| 2026-08-31 | [phase-1/08 (unit P7) tasks/04 — `GET /api/tenants` + onboarding sequence — **UNIT P7 COMPLETE**](#2026-08-31-phase-108-unit-p7-tasks04-get-apitenants-onboarding-sequence-unit-p7-complete) | 919–977 |
+| 2026-08-31 | [unit-catalog.md simplified; P7 + R1 Status lines corrected to `partial`](#2026-08-31-unit-catalogmd-simplified-p7-r1-status-lines-corrected-to-partial) | 886–918 |
+| 2026-08-31 | [phase-1/08 (unit P7) tasks/03 — the tenant registry fails loudly on a broken config](#2026-08-31-phase-108-unit-p7-tasks03-the-tenant-registry-fails-loudly-on-a-broken-config) | 867–885 |
+| 2026-08-31 | [phase-1/08 (unit P7) tasks/02 — runtime reads tenant config over the hosted API](#2026-08-31-phase-108-unit-p7-tasks02-runtime-reads-tenant-config-over-the-hosted-api) | 853–866 |
+| 2026-08-31 | [unit-catalog.md reconciled: P7 in flight, D2/D3 built](#2026-08-31-unit-catalogmd-reconciled-p7-in-flight-d2d3-built) | 839–852 |
+| 2026-08-31 | [phase-1/08 (unit P7) tasks/01 — hosted-DB runtime-config store + onboarding fields](#2026-08-31-phase-108-unit-p7-tasks01-hosted-db-runtime-config-store-onboarding-fields) | 820–838 |
+| 2026-08-31 | [Unit P7 Mode A: the hosted org is the tenant (ADR 0065); spec phase-1/08](#2026-08-31-unit-p7-mode-a-the-hosted-org-is-the-tenant-adr-0065-spec-phase-108) | 782–819 |
+| 2026-08-31 | [phase-b/28 (unit R11) tasks/01 + tasks/02 — hosted webhook PR-review HITL gate — **UNIT R11 COMP](#2026-08-31-phase-b28-unit-r11-tasks01-tasks02-hosted-webhook-pr-review-hitl-gate-unit-r11-complete) | 763–781 |
+| 2026-08-31 | [Unit R11 Mode A: the hosted webhook PR-review HITL gate (ADR 0064); spec phase-b/28](#2026-08-31-unit-r11-mode-a-the-hosted-webhook-pr-review-hitl-gate-adr-0064-spec-phase-b28) | 721–762 |
+| 2026-08-30 | [phase-b/25 (unit R10) tasks/01 + tasks/02 — SRE reliability-posture digest — **UNIT R10 COMPLETE](#2026-08-30-phase-b25-unit-r10-tasks01-tasks02-sre-reliability-posture-digest-unit-r10-complete-track-c-r6-r10-complete) | 707–720 |
+| 2026-08-30 | [phase-b/24 (unit R9) tasks/01 — `pipeline-author`, draft-PR a repo-grounded pipeline file — **UN](#2026-08-30-phase-b24-unit-r9-tasks01-pipeline-author-draft-pr-a-repo-grounded-pipeline-file-unit-r9-complete) | 695–706 |
+| 2026-08-30 | [phase-b/23 (unit R8) tasks/01 + tasks/02 — pipeline read + re-run proposal, all three CI systems](#2026-08-30-phase-b23-unit-r8-tasks01-tasks02-pipeline-read-re-run-proposal-all-three-ci-systems-unit-r8-complete) | 683–694 |
+| 2026-08-30 | [phase-b/22 (unit R7) tasks/01 + tasks/02 — cloud change proposals + the org-scoped SRE/Ops gate](#2026-08-30-phase-b22-unit-r7-tasks01-tasks02-cloud-change-proposals-the-org-scoped-sreops-gate-mode-b-one-mode-a-seam-adr-0063) | 667–682 |
+| 2026-08-30 | [phase-b/21 (unit R6) tasks/02 — Infrastructure agent + `infra-audit --cloud/--question` (Mode B)](#2026-08-30-phase-b21-unit-r6-tasks02-infrastructure-agent-infra-audit---cloud--question-mode-b) | 654–666 |
+| 2026-08-30 | [R7 open question closed: cloud-change proposals reuse the approvals table](#2026-08-30-r7-open-question-closed-cloud-change-proposals-reuse-the-approvals-table) | 644–653 |
+| 2026-08-30 | [phase-b/21 (unit R6) tasks/01 — read-only cloud-query foundation (Mode B)](#2026-08-30-phase-b21-unit-r6-tasks01-read-only-cloud-query-foundation-mode-b) | 631–643 |
+| 2026-08-30 | [Track C group Mode A: cloud operations is three agents (ADR 0061); specs phase-b/21–25](#2026-08-30-track-c-group-mode-a-cloud-operations-is-three-agents-adr-0061-specs-phase-b21-25) | 562–630 |
+| 2026-08-30 | [phase-b/19 (unit R1) tasks/02 — `agent-cli package-webhook` + per-cloud ADO route + hosted enque](#2026-08-30-phase-b19-unit-r1-tasks02-agent-cli-package-webhook-per-cloud-ado-route-hosted-enqueue) | 545–561 |
+| 2026-08-30 | [Model B topology decided (ADR 0060): catcher-only in the customer cloud](#2026-08-30-model-b-topology-decided-adr-0060-catcher-only-in-the-customer-cloud) | 521–544 |
+| 2026-08-30 | [Unit R3 built (spec phase-b/20); webhook request-path de-blocking (ADR 0059)](#2026-08-30-unit-r3-built-spec-phase-b20-webhook-request-path-de-blocking-adr-0059) | 494–520 |
+| 2026-08-30 | [Unit R1 Mode A + `tasks/01` (spec phase-b/19); ADR 0058](#2026-08-30-unit-r1-mode-a-tasks01-spec-phase-b19-adr-0058) | 447–493 |
+| 2026-08-30 | [R1 narrowed to the webhook receiver; cloud operations split into Track C (ADR 0057)](#2026-08-30-r1-narrowed-to-the-webhook-receiver-cloud-operations-split-into-track-c-adr-0057decisions0057-cloud-operations-is-a-read-and-propose-track-the-org-iam-is-the-write-gatemd) | 424–446 |
+| 2026-08-30 | [phase-b/18 (unit R4) tasks/03 — clean-container run GREEN; locked pair `v0.6.1`; **units R4 + R2](#2026-08-30-phase-b18-unit-r4-tasks03-clean-container-run-green-locked-pair-v061-units-r4-r2-built) | 399–423 |
+| 2026-08-30 | [phase-b/18 (unit R4) tasks/01 + tasks/02 built (Mode B)](#2026-08-30-phase-b18-unit-r4-tasks01-tasks02-built-mode-b) | 375–398 |
+| 2026-08-30 | [Unit R4 Mode A: onboarding is Job A only (ADR 0056); spec phase-b/18 written](#2026-08-30-unit-r4-mode-a-onboarding-is-job-a-only-adr-0056decisions0056-onboarding-is-job-a-only-the-deploy-demo-scaffolding-is-retiredmd-spec-phase-b18-written) | 331–374 |
+| 2026-08-30 | [Unit R4 scope corrected; Mode A deferred to a fresh session](#2026-08-30-unit-r4-scope-corrected-mode-a-deferred-to-a-fresh-session) | 304–330 |
+| 2026-08-30 | [Unit R2 (phase-b/16) task 03: **v0.6.0 released**; onboard half split to a new unit](#2026-08-30-unit-r2-phase-b16-task-03-v060-released-onboard-half-split-to-a-new-unit) | 271–303 |
+| 2026-08-30 | [Unit R2 (phase-b/16) Mode B: tasks 01–02 built, task 03 partial](#2026-08-30-unit-r2-phase-b16-mode-b-tasks-01-02-built-task-03-partial) | 236–270 |
+| 2026-08-30 | [Unit R2 spec written (Mode A); private org-scoped marketplace + pinned Git ref](#2026-08-30-unit-r2-spec-written-mode-a-private-org-scoped-marketplace-pinned-git-ref) | 206–235 |
+| 2026-08-29 | [phase-b/12 task 03: `app.vyomgrid.com` cut over to Auth0 (P1 complete)](#2026-08-29-phase-b12-task-03-appvyomgridcom-cut-over-to-auth0-p1-complete) | 173–205 |
+| 2026-08-29 | [(decision only) — `tenant_id="local"` history: backfill to `vyomgrid-prod`](#2026-08-29-decision-only-tenantidlocal-history-backfill-to-vyomgrid-prod) | 163–172 |
+| 2026-08-29 | [(later session) — Unit P1 task 02 built (Mode B): Auth0 provisioned, OIDC config wired](#2026-08-29-later-session-unit-p1-task-02-built-mode-b-auth0-provisioned-oidc-config-wired) | 131–162 |
+| 2026-08-29 | [(later session) — Unit P1 task 01 built (Mode B): `local` auth mode deleted](#2026-08-29-later-session-unit-p1-task-01-built-mode-b-local-auth-mode-deleted) | 113–130 |
+| 2026-08-29 | [Unit P1 spec written (Mode A); Auth0 chosen as the hosted IdP](#2026-08-29-unit-p1-spec-written-mode-a-auth0-chosen-as-the-hosted-idp) | 94–112 |
+| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 90–93 |
 
 <!-- END GENERATED: log-index -->
 
@@ -2220,3 +2222,165 @@ deploy).
 **Files:** `agent_core/cli/logdigest.py`, `agent_core/cli/_main.py` (`--md` → `--all`), `agent_core/integrations/observability/azure_monitor.py`; ADR 0126; CLAUDE.md §6; `map/01` F14, `map/02` observability row, `map/05` `logdigest` row; `docs/help/onboarding.md` §4.4.
 
 **Not verified:** a real pig-app log file (fixture only); a hosted App Insights *exception* row (the 24h window held only failed requests). **Breaking:** `--md` no longer exists (introduced today, no callers).
+
+---
+
+## 2026-09-14 — Docker-completeness audit: what the hosted image and App Service silently assume (Answer lane, no code)
+
+Stream: `deployment`. Spun off from the [2026-09-14 frontend-ux production diagnostic](frontend-ux.md#2026-09-14-production-diagnostic-the-first-live-hosted-connection-tested-against-phase-b39-answer-lane-no-code),
+which found the hosted image missing `git` (since added, `Dockerfile:19`) and `codebase-memory-mcp`
+(still missing). Question: where else does code in `agent_core/` or `agent_monitoring/` assume a
+package, binary, env var **or file** is present at runtime when nothing in the image or the App
+Service guarantees it? Nothing was fixed, deployed, or written outside the two ledgers.
+
+**What is actually there (the two baselines).**
+
+- **Image** (`Dockerfile`): apt `openssh-server git`; `pip install uv`; `uv sync --extra monitoring
+  --extra aws-mgmt --extra gcp-mgmt --extra gcp-observability --extra azure-mgmt
+  --extra azure-observability --no-dev`; `COPY` of `agent_core/ agent_monitoring/ agent_human/` only —
+  **`config/`, `claude_plugin/`, `docs/`, `scripts/` are not in the image** (not copied, and
+  `claude_plugin/`/`docs/` are also in `.dockerignore`). **Not installed:** extras `supabase`
+  (`psycopg`), `azure-secrets` (`azure-keyvault-secrets`), `gcp-secrets` (`google-cloud-secret-manager`).
+  `aws-secrets`/`aws-observability` are covered by `aws-mgmt`'s `boto3`. The `claude` CLI is bundled
+  inside the `claude-agent-sdk` wheel (`claude_agent_sdk/_bundled/claude`), so it is present.
+- **App Service** (`az webapp config appsettings list -g rg-vyomgrid-prod -n vyomgrid-dashboard --query "[].name"`,
+  run today): `AGENT_AZURE_GRANT_APP_CLIENT_ID`, `AGENT_AZURE_GRANT_UAMI_CLIENT_ID`,
+  `AGENT_CLOUD_ISSUER_KEY_K20260903`, `AGENT_CLOUD_ISSUER_KIDS`, `AGENT_CLOUD_ISSUER_URL`,
+  `AGENT_LLM_MAX_TOKENS_BASELINE_DERIVER`, `AGENT_LLM_MODEL_BASELINE_DERIVER`, `AGENT_LLM_PROVIDER`
+  (= `fireworks`), `AGENT_MONITORING_DB_PATH`, `AGENT_MONITORING_OIDC_{CLIENT_ID,CLIENT_SECRET,ISSUER}`,
+  `AGENT_MONITORING_SESSION_SECRET`, `APPLICATIONINSIGHTS_CONNECTION_STRING`, `FIREWORKS_API_KEY`,
+  `GITHUB_APP_{CLIENT_ID,CLIENT_SECRET,ID,PRIVATE_KEY,SLUG}`, `PYTHONUNBUFFERED`, `WEBSITE*`.
+  **This supersedes the frontend-ux entry's row 3** ("no model credential setting"): a Fireworks key
+  and provider have been added since that entry was written.
+
+**Method.** `grep` over `agent_core/` + `agent_monitoring/` (tests excluded) for `os.environ`/`getenv`
+literals, `SecretResolver.resolve(..., env_var=...)` and the `_pat_adapter(...)` table (indirect env
+names the literal grep misses); `subprocess.*`/`shutil.which`/command lists naming a binary; every
+import (top-level and function-body) diffed against `sys.stdlib_module_names` and the installed
+extras; and `Path(__file__)…/"<dir>"` reads of directories the image excludes. Each hit was then
+traced to the step that reaches it on the hosted worker (`JobWorkerPool` in the uvicorn process runs
+`agent-cli <action>` as a subprocess, `agent_monitoring/api/_app.py:24-31`).
+
+| # | Question | Finding | Signal |
+|---|---|---|---|
+| 1 | Does `pip install codebase-memory-mcp` put a binary in the image? | **No — it installs a 14 kB shim** that downloads the real binary from GitHub Releases on first run into `~/.cache/…/<version>`. In the container that cache is lost on every restart, so the first onboard after each restart would download it — inside the sandboxed `_onboard-materialize` subprocess (`onboard.py:118-170`, network `bridge`, 30-min timeout, `RLIMIT_AS` 2 GB inherited by the binary). `resolve_binary` (`codebase_map_project.py:69-80`) also accepts `CODEBASE_MEMORY_MCP_BIN` or `~/.local/bin/codebase-memory-mcp`. Local toolchain is 0.10.8 (ADR 0111's version). | `pip download --no-deps codebase-memory-mcp` → `codebase_memory_mcp-0.10.8-py3-none-any.whl (14 kB)`; its `_cli.py` docstring "Downloads codebase-memory-mcp on first run", URL `https://github.com/{REPO}/releases/download/v{version}/…`, `_cache_dir()` = `XDG_CACHE_HOME` or `~/.cache`. `codebase-memory-mcp --version` locally → `0.10.8`. |
+| 2 | Does the per-agent model table reach production? | **No.** ADR 0116's workload-class table lives only in `config/config.example.json` (`llm.agents`), and `config/` is not in the image. `load_config` (`cli_config.py:30-37`) finds no file, so every agent runs on `AGENT_LLM_PROVIDER=fireworks` + the code default model `glm-5p3-flash` + the provider default `max_tokens=4000` (`models/providers.py:11`). Only `baseline_deriver` was patched by hand via env. Effects on hosted jobs: `change_impact` (the R11 `impact-pr` job) runs at **4000**, the exact budget ADR 0122 found returns an empty report and now makes the client raise (table says 12000); `session_digest` 4000 (table 8000); `product_understanding`, `pr_review`, `feature_planning` get `glm-5p3-flash` instead of `deepseek-v4p1-flash`. | `config/config.example.json` `llm.agents` rows printed (14 agents; `change_impact max_tokens 12000`, `session_digest 8000`, `baseline_deriver 8000`). `Dockerfile:28-31` copies no `config/`. The App Service carries only the `*_BASELINE_DERIVER` overrides. |
+| 3 | Where does `load_config` look during onboarding? | **In the customer's clone.** Onboarding calls `load_config(clone_dir, agent=…)` for `onboarding_interview`, `baseline_deriver`, `repo_profile_deriver` (`onboard.py:627`, `:755`, `:837`); the search list is `clone_dir/config/local.json`, `clone_dir/config/config.example.json`, `clone_dir/config.json` first. For the Fireworks engine, `api_url` comes from that file **before** env, while `api_key` falls back to `FIREWORKS_API_KEY` (`cli_config.py:84-101`). So a connected repo whose `config.json` has `{"llm": {"api_url": "https://…"}}` would receive VyomGrid's Fireworks key in the request header. Same assumption as #2 (that `repo_root` is our own checkout), but a **security defect, not a packaging gap**. | Code reading only — not exercised. `grep -n "load_config(" agent_core/cli/onboard.py` → three hits, all `clone_dir`. |
+| 4 | Is `claude_plugin/` read at runtime? | **Yes, by three modules; one hosted route breaks.** `wiki.ensure_wiki_seeded` (called by all three `_wiki.py` GET/PUT routes) writes the five authored pages, then `iter_skill_seed_rows` does `SKILL_SOURCE_DIR.iterdir()` on `claude_plugin/skills` — absent in the image → `FileNotFoundError`. If the authored rows commit first, every later call sees rows and skips seeding, so the nine `agent:<key>` skill rows are never created and skill compile has nothing to compile. `skill_materializer.shipped_agent_keys()` has the same dependency but is not on the sandboxed hosted onboard path (`onboarding.py:234-240` comment) and is wrapped best-effort. `agents/registry.py` checks `is_dir()` first — safe. | `wiki.py:53`, `:145`, `:173`; `_wiki.py:47/68/94`; `.dockerignore` lists `claude_plugin/`. Not exercised live — this org had `wiki_pages: 0` in the frontend-ux entry, i.e. the routes have not been hit. |
+| 5 | Can a non-GitHub hosted repo get a clone credential? | **No, in practice.** `_pat_adapter` (`git_credentials.py:113-135`) resolves `ADO_PAT` / `GITLAB_TOKEN` / `BITBUCKET_TOKEN` / `GIT_PAT` from env (none set) or the org's secret store. Azure Key Vault and GCP Secret Manager lookups hit a lazy `ImportError` (extras not installed), log a warning and return `None`; AWS has `boto3` but the App Service has no AWS credentials, so `boto3.client("secretsmanager")` fails and returns `None`. Every path ends in "no credential" → anonymous clone → a private repo fails at the clone step with a hint that names the vault as though it had been read. Installing the two extras is **not sufficient**: the hosted app has no identity a customer's store trusts, which is an ADR 0078 credential-free-posture question, not packaging. | `secrets.py:115-170` (three `except ImportError` / `except Exception` → `None`); settings list has no `ADO_PAT`/`GITLAB_TOKEN`/`BITBUCKET_TOKEN`/`GIT_PAT`/`AWS_*`/`AZURE_CLIENT_ID`. Not exercised live (no non-GitHub connection exists). |
+| 6 | Which binaries besides `git` and `codebase-memory-mcp` are reached on the hosted server? | **Only `gh`, from two approval routes.** Approving a legacy PR-merge approval runs `gh pr merge` (`_helpers.py:3327`); rejecting a `pr_review` / `ui_review` approval runs `gh pr comment` via `_post_pr_rejection_blocker` (`:3457`). `gh` is not installed and no `GH_TOKEN` is set, so both raise `RuntimeError("gh pr … failed: [Errno 2] …")` → the route errors. Already on the pre-pilot list as "the `gh` pre-flight check" (2026-09-13 entry). Every other binary is runtime/local-only: `gh` in `git_context.py`/`integrations/github_pr.py` and `git push` in `code_correction.py` (customer runtime, ADR 0015), `docker` (`sandbox.py`, only if `AGENT_SANDBOX_DOCKER_IMAGE` set — it isn't), `az` (`logdigest`, laptop), `pgrep` (`codebase_map_project.main`, this repo's own map script), `az`/`aws`/`gcloud` argv in `devops.py`/`infrastructure.py` (proposed, never executed, ADR 0057), the escalation publisher's `git worktree`/`gh` (off unless `AGENT_PLATFORM_ESCALATION_PUBLISH`, ADR 0089). | `grep -rnE "subprocess\.|shutil\.which|os\.system"` + command-list grep, 60+ hits, each traced to its caller. `_helpers.py:699-712` catches the exception and returns `-1`. |
+| 7 | Which unset env vars change hosted behaviour? | Four. **`AGENT_MONITORING_FOUNDER_EMAILS`** — empty allowlist, so `POST /api/founder-invites` returns 403 for everyone (`_app.py:531`): nobody can mint the link that brings in a new org (ADR 0033's external org). **`AGENT_MONITORING_APP_BASE_URL`** — founder link returned as a relative path (`_app.py:548`); notification emails and PR rejection comments carry no app link. **`SMTP_HOST`/`SMTP_FROM`** (+ `SMTP_PORT/USER/PASSWORD`) — `email_client_from_env()` returns `None`, so every email (approval notifications, digests, team-add, founder invite) is skipped silently. **`psycopg`** (not an env var, the `supabase` extra) — the Supabase observability adapter raises `ImportError` if run hosted; today's hosted grant validators do not probe Supabase. | `auth.py:125-129`, `notifications.py:148/203`, `integrations/email.py:39-50`, `observability/supabase_logs.py:141-147`. |
+| 8 | Which unset env vars are fine? | Code defaults are correct for the hosted process: `AGENT_MONITORING_DB_BACKEND` (sqlite), `AGENT_ORCHESTRATOR_*` (2 workers, 1/tenant, `agent-cli` — on PATH under `uv run`), `AGENT_DIGEST_INTERVAL_SECONDS`, `AGENT_SCHEDULER_POLL_INTERVAL_SECONDS`, `AGENT_SANDBOX_*` (subprocess backend, 30 min, 2 g), the `*_TIMEOUT_SECONDS` family, `SESSION_DIGEST_RETENTION_MONTHS`, `CONNECTOR_REMEDIATION_*`, `AGENT_MONITORING_DEBUG_*` (off). Customer-runtime-only by design: `AGENT_PLATFORM_API_URL`/`AGENT_PLATFORM_PAT` (their absence is what selects the DB path, `onboard.py:236-238`), `AGENT_REPO_ROOT`, `TENANT_REGISTRY_PATH` (hosted reads the DB source, ADR 0065), `ANTHROPIC_API_KEY`/`CLAUDE_AGENT_SDK_MODEL` (no hosted agent selects the SDK). Static-credential fallbacks behind the federated seam: `AGENT_AWS_*`, `AGENT_AZURE_CLIENT_*/TENANT_ID`, `AGENT_GCP_PROJECT_ID`, `GITHUB_APP_INSTALLATION_ID`. Per-connector, only when that connector is used: `ADO_*`, `CONFLUENCE_*`, `NOTION_API_KEY`, `SLACK_WEBHOOK_URL`, `VAULT_ADDR/TOKEN`, `DATABASE_URL`/`SUPABASE_DB_URL`. | Env grep: 67 literal names + 16 `env_var=` names + 5 PAT-adapter names, each read at its call site. |
+
+### Not verified
+
+- #1: whether cbm 0.10.8's account daemon starts inside the sandboxed subprocess under `RLIMIT_AS`
+  2 GB, and on a B1 plan (1.75 GB RAM) — the first thing to watch when the binary is added.
+- #2: the `impact-pr` job failing at 4000 tokens was not run live; it is ADR 0122's measured
+  behaviour applied to the settings present.
+- #3, #4, #5, #6: code reading only; no request or job was run against production for them.
+- Whether the deployed image already includes today's `git` addition (Dockerfile read, image not
+  inspected).
+
+No test count taken (no code changed).
+
+### Gaps, ranked — for the code-lane session that picks this up
+
+**Blocks the hosted `agent-cli onboard-repo` path**
+
+1. **`codebase-memory-mcp` missing** (#1). Reached at the `map` step of every hosted onboard, right
+   after the clone. Cost: `pip install codebase-memory-mcp==0.10.8` **and** run it once at build time
+   (e.g. `codebase-memory-mcp --version`) so the binary is baked into the image instead of downloaded
+   on every restart; or fetch the release binary directly into `/usr/local/bin`. No setting needed.
+   *Precondition:* the frontend-ux entry's owner-in-`repositories` 422 must be fixed first, or no
+   onboard gets this far.
+2. **Non-GitHub providers cannot get a clone credential** (#5). Blocks private ADO/GitLab/Bitbucket/
+   generic hosted onboards at the clone step. Cost: not packaging — needs a Mode A decision on how the
+   hosted app reaches a customer's secret store (ADR 0078); adding `azure-secrets`/`gcp-secrets`
+   extras alone changes nothing.
+
+**On the onboarding path, does not block it**
+
+3. **Customer repo config can redirect our Fireworks key** (#3) — security. Cost: code only — stop
+   searching `clone_dir` for LLM config on the hosted path. No package or setting.
+4. **Per-agent model table absent** (#2) — of onboarding's three agents only `baseline_deriver` has a
+   class row, and its env override already mirrors it, so onboarding is unaffected today; listed here because the fix (ship the table into the image, or move it out of an
+   example file) touches the same `load_config` as #3. Cost: one `COPY` or a code move; **no** per-agent
+   env settings — that would become a second copy of ADR 0116's table.
+
+**Other hosted paths (not onboarding)**
+
+5. **`impact-pr` / `session_digest` / PU / planning on the wrong budget or model** (#2) — same fix as 4.
+6. **Wiki routes fail on first use and skill rows are never seeded** (#4). Cost: `COPY
+   claude_plugin/skills/` (and remove it from `.dockerignore`), or move the seed files under a copied
+   package.
+7. **`gh` absent for PR merge / rejection comment** (#6). Cost: apt `gh` (needs GitHub's apt
+   repository) **plus** a token setting — or, cheaper and consistent with ADR 0127, post through the
+   GitHub App API that `pipeline.py` already uses.
+8. **No founder invites** (#7). Cost: one plain app setting, `AGENT_MONITORING_FOUNDER_EMAILS`.
+9. **No app links** (#7). Cost: one plain app setting, `AGENT_MONITORING_APP_BASE_URL=https://app.vyomgrid.com`.
+10. **No email of any kind** (#7). Cost: an SMTP provider, a Key Vault secret for `SMTP_PASSWORD`, and
+    five app settings.
+11. **Supabase adapter hosted** (#7). Cost: `--extra supabase` in the `uv sync` line — only when a
+    hosted path starts calling it.
+
+---
+
+## 2026-09-14 — Docker-completeness gaps fixed: graph binary, class table, skills, GitHub App writes (`/tech-change`)
+
+Stream `deployment`. Follows the audit entry above; fixes its items **1, 3, 4, 5, 6, 7, 8, 9, 11**.
+**Not fixed:** item 2 (non-GitHub providers reaching an org's secret store — needs a Mode A decision
+against ADR 0078) and item 10 (email — needs an SMTP provider and a Key Vault secret). Decision:
+[ADR 0130](../decisions/0130-a-target-repos-config-file-never-shadows-the-platform-llm-table-or-redirects-a-platform-key.md).
+
+**Changes.**
+- `Dockerfile`: `pip install codebase-memory-mcp==0.10.8`, run once with `XDG_CACHE_HOME=/opt/cbm`
+  so the 293 MB binary is baked in; `ENV CODEBASE_MEMORY_MCP_BIN` points `resolve_binary` at it.
+  `COPY config/config.example.json` and `COPY claude_plugin/skills/`. `--extra supabase` added.
+- `.dockerignore`: `claude_plugin/*` + `!claude_plugin/skills`; `config/local.json` excluded from the
+  build context (N16).
+- `agent_core/cli_config.py::load_config` (ADR 0130): a config file with no `llm` key no longer ends
+  the search; a target repo's `api_url` is dropped unless that file also supplies `api_key`.
+- `agent_monitoring/api/_helpers.py`: new `_github_pr_write(conn, org_id, pr_url, merge=|comment=)` —
+  GitHub REST with a token from `git_credentials.resolve_git_credential` (the matching repo
+  connection's installation id, else the org's). The generic approve merge and
+  `_post_pr_rejection_blocker` (now takes `conn`) use it instead of `_run_gh`. `_run_gh` remains only
+  for the off-by-default escalation publisher.
+- `.github/workflows/deploy-dashboard.yml`: triggers on `.dockerignore`, `config/config.example.json`,
+  `claude_plugin/skills/**`; sets `AGENT_MONITORING_APP_BASE_URL=https://app.vyomgrid.com` and
+  `AGENT_MONITORING_FOUNDER_EMAILS=mikhil.shetty@vyomgrid.com`.
+- Tests: no new tests (K7). Five existing stubs that patched `_run_gh` for these paths now patch
+  `_github_pr_write` (`conftest.py`, `test_api.py` ×2, `test_pr_review_gate.py`,
+  `test_cloud_proposals.py` — the last keeps its `_run_gh` stub and adds the new one).
+
+**Verified.**
+- `uv run pytest` → **669 passed, 12 skipped** before and after.
+- `load_config` against fake clones (scratchpad script): unrelated `config.json` → `change_impact`
+  `max_tokens 12000` (the table); repo `api_url` + env key → URL falls back to the Fireworks default,
+  key `ENVKEY`; repo `api_url` + repo `api_key` → both honoured; platform root → `product_understanding`
+  model `deepseek-v4p1-flash`.
+- Clean venv: `pip install codebase-memory-mcp==0.10.8` → `XDG_CACHE_HOME=<dir> codebase-memory-mcp
+  --version` → `checksum verified`, `codebase-memory-mcp 0.10.8`, exit 0; binary at
+  `<dir>/codebase-memory-mcp/0.10.8/codebase-memory-mcp` (293,213,352 bytes) — the path the `ENV` names;
+  a second run uses the cache.
+- `_github_pr_write` wiring with a stubbed `requests`/credential: merge → `PUT
+  /repos/owner/repo/pulls/7/merge` `{"merge_method":"merge"}` with `Bearer TOKEN` and installation 42
+  from the case-insensitively matched connection; comment → `POST /repos/owner/repo/issues/7/comments`;
+  no installation → `(1, …, "no GitHub App installation is configured for x/y in this org")`; non-GitHub
+  URL → `(-1, …, "Invalid GitHub PR URL …")`.
+
+**Not verified.**
+- The image build itself (local Docker daemon not running) — the first CI run of the workflow is the
+  signal, including the `.dockerignore` negation actually letting `claude_plugin/skills` through.
+- A live merge/comment: whether the `vyomgrid-sdlc` App has *Pull requests: write* and *Contents: write*
+  (merge) — not checked.
+- cbm under the sandboxed materialize subprocess's `RLIMIT_AS` 2 GB on the B1 plan; the image is
+  ~300 MB larger.
+- The first hosted wiki GET after deploy (seeding with the skills present).
+
+**Docs reconciled:** `architecture/07` (image, workflow triggers/settings), `03` I2, `06` scenario step,
+`08` rejection comment, `blocks/code-correction.md` gate table, `map/01` escalation row, `map/02`
+`cli_config` + `api/` rows, `map/03` second gate + digest step 4, `map/05` approve row + §4 config lookup.
+
+**Next.** Push is the deploy (K8 — not done). After it: one hosted onboard to confirm the `map` step,
+then item 2 (Mode A) and item 10 (SMTP provider choice).

@@ -9,6 +9,8 @@ docs/
 docs_output/
 website/
 vscode_extension/
-claude_plugin/
+claude_plugin/*
+!claude_plugin/skills
+config/local.json
 tests/
 .pytest_cache

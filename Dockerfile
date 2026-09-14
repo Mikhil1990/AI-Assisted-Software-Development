@@ -25,10 +25,24 @@ RUN apt-get update \
 
 RUN pip install --no-cache-dir uv
 
+# The codebase graph engine `agent-cli onboard-repo` builds each connected repo's
+# codebase-map.json with (ADR 0010, 0111). The PyPI package is a shim that downloads the
+# real binary on first run into $XDG_CACHE_HOME — `--version` runs it once here into a fixed
+# path so the binary is baked into the image (not re-downloaded per restart, whatever HOME the
+# platform sets), and CODEBASE_MEMORY_MCP_BIN points codebase_map_project.resolve_binary at it.
+RUN pip install --no-cache-dir codebase-memory-mcp==0.10.8 \
+    && XDG_CACHE_HOME=/opt/cbm codebase-memory-mcp --version
+ENV CODEBASE_MEMORY_MCP_BIN=/opt/cbm/codebase-memory-mcp/0.10.8/codebase-memory-mcp
+
 COPY pyproject.toml uv.lock README.md alembic.ini ./
 COPY agent_core/ agent_core/
 COPY agent_monitoring/ agent_monitoring/
 COPY agent_human/ agent_human/
+# ADR 0116's per-agent workload-class table (read by cli_config.load_config, ADR 0130) —
+# never config/local.json (N16).
+COPY config/config.example.json config/config.example.json
+# The shipped skills: wiki seeding (agent_monitoring/wiki.py) and skill_materializer read them.
+COPY claude_plugin/skills/ claude_plugin/skills/
 
 # `aws-mgmt` is boto3, and the hosted worker needs it to exercise a customer's federated
 # AWS cloud grant (unit R12, ADR 0078 §7 — a read-only federated grant MAY be exercised
@@ -44,8 +58,10 @@ COPY agent_human/ agent_human/
 # AWS validate returned `invalid` with "exchange: boto3 isn't installed", costing a deploy.
 # gcp-mgmt/gcp-observability are here for the same reason: the GCP validator's probes call
 # Cloud Asset, Error Reporting and Cloud Logging, and its exchange needs google-auth.
+# supabase (psycopg) is the Supabase observability adapter's driver — same rule: an adapter
+# reachable from the hosted app needs its SDK in the image.
 RUN uv sync --extra monitoring --extra aws-mgmt --extra gcp-mgmt --extra gcp-observability \
-    --extra azure-mgmt --extra azure-observability --no-dev
+    --extra azure-mgmt --extra azure-observability --extra supabase --no-dev
 
 COPY --from=frontend /frontend/dist/ agent_monitoring/frontend/dist/
 

@@ -77,8 +77,8 @@ def override_identity_bearer(app, org_id: str = SEED_ORG_ID, user_id: str = SEED
 @pytest.fixture
 def client(tmp_path: Path, monkeypatch):
     db_path = tmp_path / "monitoring.db"
-    # gh calls must never hit the network in tests.
-    monkeypatch.setattr(api._helpers, "_run_gh", lambda args: (0, "", ""))
+    # GitHub PR writes must never hit the network in tests.
+    monkeypatch.setattr(api._helpers, "_github_pr_write", lambda *a, **k: (0, "", ""))
     app = api.create_app(db_path=db_path)
     seed_identity_member(db_path)
     override_identity(app)

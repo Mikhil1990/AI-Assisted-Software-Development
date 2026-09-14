@@ -109,8 +109,8 @@ structurally identical to `JobWorkerPool` below, wired into the same FastAPI lif
 (`AGENT_DIGEST_INTERVAL_SECONDS`, default 3600) — wakes on that interval and sends one bundled email per
 user for everything queued via `notifications.py::run_digest_pass()`, per
 [ADR 0023](../decisions/0023-digest-scheduler-is-a-thread-in-the-existing-process.md). Rejecting a
-PR-backed approval posts a `gh pr comment` (not `gh pr close`) marking it a blocker with the rejection
-reason, reusing the same `_run_gh` helper the approval path already calls, per
+PR-backed approval posts a PR comment (not a close) marking it a blocker with the rejection
+reason, through the same `_github_pr_write` helper (GitHub App API) the approval's merge uses, per
 [ADR 0013](../decisions/0013-rejection-pushes-back-to-the-pr-as-a-blocker.md) — no PR is closed, and no
 approve/reject action link appears in the comment (D6). A user sets per-event-type/channel frequency via
 `GET`/`PUT /api/me/notification-preferences`, surfaced as a `Notifications` section on the Settings

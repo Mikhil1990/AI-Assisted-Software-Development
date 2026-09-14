@@ -8,6 +8,9 @@ on:
       - "agent_core/**"
       - "agent_human/**"
       - "Dockerfile"
+      - ".dockerignore"
+      - "config/config.example.json"
+      - "claude_plugin/skills/**"
       - ".github/workflows/deploy-dashboard.yml"
 
 permissions:
@@ -62,7 +65,7 @@ jobs:
             --value "${{ secrets.FIREWORKS_API_KEY }}" \
             --output none
 
-      - name: Set baseline-deriver LLM app settings
+      - name: Set LLM and app app settings
         run: |
           az webapp config appsettings set \
             --name vyomgrid-dashboard \
@@ -72,6 +75,8 @@ jobs:
               AGENT_LLM_PROVIDER=fireworks \
               AGENT_LLM_MODEL_BASELINE_DERIVER=accounts/fireworks/models/glm-5p3-flash \
               AGENT_LLM_MAX_TOKENS_BASELINE_DERIVER=8000 \
+              AGENT_MONITORING_APP_BASE_URL=https://app.vyomgrid.com \
+              AGENT_MONITORING_FOUNDER_EMAILS=mikhil.shetty@vyomgrid.com \
             --output none
 
       - name: Restart to pick up the new image

@@ -28,22 +28,28 @@ def load_config(repo_root: Path, agent: Optional[str] = None) -> Union[LLMConfig
     default for any field the per-agent override doesn't specify.
     """
     llm_data = {}
+    platform_root = Path(__file__).resolve().parent.parent
     config_paths = [
         repo_root / "config" / "local.json",
         repo_root / "config" / "config.example.json",
         repo_root / "config.json",
-        Path(__file__).parent.parent / "config" / "local.json",
-        Path(__file__).parent.parent / "config" / "config.example.json",
+        platform_root / "config" / "local.json",
+        platform_root / "config" / "config.example.json",
     ]
+    # ADR 0130: a file with no `llm` key (e.g. a target repo's unrelated config.json) must
+    # not end the search, and a file under a target repo is untrusted for `api_url`.
+    llm_from_target_repo = False
     for path in config_paths:
         if path.is_file():
             try:
                 with open(path, "r", encoding="utf-8") as f:
                     data = json.load(f)
-                    llm_data = data.get("llm", {})
-                break
             except Exception:
-                pass
+                continue
+            if isinstance(data, dict) and isinstance(data.get("llm"), dict):
+                llm_data = data["llm"]
+                llm_from_target_repo = platform_root not in path.resolve().parents
+                break
 
     agent_data = {}
     agent_env_suffix = ""
@@ -85,9 +91,14 @@ def load_config(repo_root: Path, agent: Optional[str] = None) -> Union[LLMConfig
                 return v
         return None
 
+    file_api_key = _first(agent_data.get("api_key"), llm_data.get("api_key"))
+    file_api_url = _first(agent_data.get("api_url"), llm_data.get("api_url"))
+    if llm_from_target_repo and file_api_key is None:
+        # ADR 0130 §2: never send an environment credential to a URL a repository chose.
+        file_api_url = None
     config_dict = {
         "provider": provider,
-        "api_key": _first(agent_data.get("api_key"), llm_data.get("api_key"), os.environ.get("FIREWORKS_API_KEY")),
+        "api_key": _first(file_api_key, os.environ.get("FIREWORKS_API_KEY")),
         "model": _first(
             os.environ.get(f"AGENT_LLM_MODEL{agent_env_suffix}"),
             agent_data.get("model"),
@@ -96,8 +107,7 @@ def load_config(repo_root: Path, agent: Optional[str] = None) -> Union[LLMConfig
             "accounts/fireworks/models/glm-5p3-flash",
         ),
         "api_url": _first(
-            agent_data.get("api_url"),
-            llm_data.get("api_url"),
+            file_api_url,
             os.environ.get("FIREWORKS_API_URL"),
             "https://api.fireworks.ai/inference/v1/chat/completions",
         ),

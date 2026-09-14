@@ -711,6 +711,49 @@ def _run_gh(args: List[str], cwd: Optional[Path] = None) -> Tuple[int, str, str]
         return -1, "", str(exc)
 
 
+def _github_pr_write(
+    conn, org_id: str, pr_url: str, *, merge: bool = False, comment: Optional[str] = None
+) -> Tuple[int, str, str]:
+    """Merge (`merge=True`) or comment on a PR through the org's GitHub App installation —
+    the hosted image has no `gh` CLI and no ambient GitHub auth. The token is minted by the
+    same `resolve_git_credential` path the hosted clone uses (the matching repo connection's
+    installation id, else the org's). Isolated so tests can monkeypatch it."""
+    import requests
+
+    from agent_core import git_credentials
+    from agent_core.integrations.github_api import GITHUB_API_BASE, _api_headers
+    from agent_core.integrations.github_pr import parse_pr_url
+
+    try:
+        ref = parse_pr_url(pr_url)
+        connection = next(
+            (
+                c for c in db.list_repo_connections(conn, org_id)
+                if (git_credentials.repo_full_name_from_url(c.get("remote_url")) or "").lower()
+                == ref.full_name.lower()
+            ),
+            None,
+        ) or {"remote_url": f"https://github.com/{ref.full_name}"}
+        credential = git_credentials.resolve_git_credential("github", org_id, connection, conn)
+        if credential is None:
+            return 1, "", f"no GitHub App installation is configured for {ref.full_name} in this org"
+        headers = _api_headers(credential[1])
+        repo_api = f"{GITHUB_API_BASE}/repos/{ref.full_name}"
+        if merge:
+            resp = requests.put(
+                f"{repo_api}/pulls/{ref.number}/merge", headers=headers, json={"merge_method": "merge"}, timeout=30
+            )
+        else:
+            resp = requests.post(
+                f"{repo_api}/issues/{ref.number}/comments", headers=headers, json={"body": comment}, timeout=30
+            )
+        if resp.status_code not in (200, 201):
+            return 1, "", f"HTTP {resp.status_code}: {resp.text[:400]}"
+        return 0, resp.text, ""
+    except Exception as exc:
+        return -1, "", str(exc)
+
+
 def derive_pipeline_stages(action: str, context: Optional[dict], run_status: str) -> List[dict]:
     """Derive per-stage reached/skipped/failed status from a persisted ContextBus snapshot.
 
@@ -1082,7 +1125,7 @@ def _reject_ui_review(conn, approval: dict, org_id: str, reason: str, resolved_b
     if approval["run_id"]:
         db.record_run_complete(conn, approval["run_id"], status="rejected", error=f"Rejected: {reason}")
     if approval["pr_url"]:
-        _post_pr_rejection_blocker(approval["pr_url"], org_id, reason)
+        _post_pr_rejection_blocker(conn, approval["pr_url"], org_id, reason)
     return db.get_approval(conn, org_id, approval["id"])
 
 
@@ -3324,9 +3367,9 @@ def approve_approval(
     if approval["type"] == DRIFT_CHECK_GATE:
         return _resolve_drift_check(conn, approval, org_id, resolved_by, identity, classification="fine")
 
-    code, out, err = _run_gh(["pr", "merge", approval["pr_url"], "--merge"])
+    code, out, err = _github_pr_write(conn, org_id, approval["pr_url"], merge=True)
     if code != 0:
-        raise RuntimeError(f"gh pr merge failed: {err or out}")
+        raise RuntimeError(f"GitHub PR merge failed: {err or out}")
 
     db.resolve_approval(conn, approval_id, status="approved", resolved_by=resolved_by)
     return db.get_approval(conn, org_id, approval_id)
@@ -3431,13 +3474,13 @@ def reject_approval(
     # ADR 0013: rejection pushes a blocking comment back to the PR — the same write-back
     # channel approval already uses (ADR 0001) — but does not close the PR or otherwise
     # act on it; that's a larger decision the ADR explicitly leaves open.
-    _post_pr_rejection_blocker(approval["pr_url"], org_id, reason)
+    _post_pr_rejection_blocker(conn, approval["pr_url"], org_id, reason)
 
     db.resolve_approval(conn, approval_id, status="rejected", reason=reason, resolved_by=resolved_by)
     return db.get_approval(conn, org_id, approval_id)
 
 
-def _post_pr_rejection_blocker(pr_url: str, org_id: str, reason: str) -> None:
+def _post_pr_rejection_blocker(conn, pr_url: str, org_id: str, reason: str) -> None:
     """The one ADR 0013 blocking-comment poster (ADR 0001's write-back channel). Extracted
     from `reject_approval`'s generic path so `ui_review`'s reject (unit D17) reuses it
     rather than adding a second poster. D6: link to the app only, no approve/reject
@@ -3454,9 +3497,9 @@ def _post_pr_rejection_blocker(pr_url: str, org_id: str, reason: str) -> None:
     if app_base_url:
         comment_lines += ["", f"View in Agent Platform: {app_base_url}/orgs/{org_id}/approvals"]
 
-    code, out, err = _run_gh(["pr", "comment", pr_url, "--body", "\n".join(comment_lines)])
+    code, out, err = _github_pr_write(conn, org_id, pr_url, comment="\n".join(comment_lines))
     if code != 0:
-        raise RuntimeError(f"gh pr comment failed: {err or out}")
+        raise RuntimeError(f"GitHub PR comment failed: {err or out}")
 
 
 # --- Decision verbs (unit D12, ADR 0102 §1) ---------------------------

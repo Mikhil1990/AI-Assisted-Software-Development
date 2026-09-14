@@ -133,7 +133,7 @@ def _client(tmp_path, monkeypatch):
     db_path = _migrated_db(tmp_path)
     from .conftest import override_identity, seed_identity_member
 
-    monkeypatch.setattr(api._helpers, "_run_gh", lambda args: (0, "", ""))
+    monkeypatch.setattr(api._helpers, "_github_pr_write", lambda *a, **k: (0, "", ""))
     app = api.create_app(db_path=db_path)
     seed_identity_member(db_path)
     override_identity(app)
