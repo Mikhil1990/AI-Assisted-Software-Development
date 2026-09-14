@@ -155,6 +155,18 @@ def discover_doc_mirror_files(clone_dir: Path) -> Tuple[list, Dict[str, Any]]:
     return files, stats
 
 
+def _saved_step_outcome(detail: Dict[str, Any]) -> Tuple[str, Dict[str, Any]]:
+    """`(status, detail)` for a step whose output must reach the database. Output that was
+    only spooled (`spooled`) or refused (`not_saved`) is **not** `done` — the checklist
+    shows `error` with the reason, even though the onboard itself carries on."""
+    unsaved = detail.get("spooled") or detail.get("not_saved")
+    if not unsaved:
+        return "done", detail
+    what = ", ".join(unsaved) if isinstance(unsaved, list) else "the output"
+    reason = f" ({detail['reason']})" if detail.get("reason") else ""
+    return "error", {**detail, "error": f"not saved to the database: {what}{reason}"}
+
+
 class RepoOnboarderError(RuntimeError):
     pass
 
@@ -373,7 +385,7 @@ class RepoOnboarder:
             except Exception as exc:
                 notify("derive_baseline", "error", {"error": redact_git_output(str(exc))})
                 raise
-            notify("derive_baseline", "done", baseline_detail)
+            notify("derive_baseline", *_saved_step_outcome(baseline_detail))
         if run_interview is not None:
             # Unit D6 (tasks/02, ADR 0071 §2): best-effort, unlike `derive_baseline` —
             # nothing in this spec requires onboarding to hard-fail without the
@@ -381,7 +393,7 @@ class RepoOnboarder:
             # (Review Note 7).
             try:
                 interview_detail = run_interview(clone_dir, map_data)
-                notify("interview", "done", interview_detail)
+                notify("interview", *_saved_step_outcome(interview_detail))
             except Exception as exc:  # noqa: BLE001 - best-effort, never fails onboarding
                 notify("interview", "error", {"error": redact_git_output(str(exc))})
         if report_docs_mirror is not None:
@@ -390,7 +402,7 @@ class RepoOnboarder:
             # here must never fail an onboard.
             try:
                 mirror_detail = report_docs_mirror(clone_dir, map_data)
-                notify("mirror_docs", "done", mirror_detail)
+                notify("mirror_docs", *_saved_step_outcome(mirror_detail))
             except Exception as exc:  # noqa: BLE001 - best-effort, never fails onboarding
                 notify("mirror_docs", "error", {"error": redact_git_output(str(exc))})
         if draft_repo_profile is not None:

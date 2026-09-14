@@ -427,6 +427,38 @@ credential setting, so the architecture description cannot be drafted there; the
 answers have never been observed in production. **Not U2 — new unit candidate, code lane:** hosted
 GitHub App token minting sends `owner/name` in `repositories` (`git_credentials.py:108`,
 `pipeline.py:127`) and GitHub answers 422, so every hosted GitHub onboard fails before its first step.
+**Second code-lane candidate, also not U2 or U1** (evidence: `frontend-ux.md` § 2026-09-14 *hosted
+onboarding progress lands only at the end*): a hosted onboard runs clone + index in a sandboxed
+subprocess that writes progress to a file, and the parent replays that file into `onboarding_state`
+only **after the subprocess exits** (`agent_core/cli/onboard.py` `_run_materialize_sandboxed`). So the
+checklist shows no step change for the whole clone/index (up to the 30-minute sandbox timeout), and a
+container restart mid-run loses every step. Done-condition: the parent persists new progress lines
+while the subprocess runs, and a job orphaned by a restart ends `failed` rather than `running` forever.
+**Third code-lane candidate, the most serious — also not U1 or U2** (evidence: `frontend-ux.md` §
+2026-09-14 *a succeeded hosted onboard saves nothing it produced*): on the hosted worker,
+`derive_baseline`, `mirror_docs` and the interview's profile answers report **only over HTTP with
+`AGENT_PLATFORM_PAT`**, which the worker has by design never had; they spool to
+`/root/.agent-platform/spool/` inside the container (not the persistent `/home` mount) and nothing
+hosted ever flushes it. Only `onboarding_state` has a direct-DB path. The job still ends `succeeded`
+and the steps say `done`. Verified live: `baseline_sections`, `doc_mirror_files`,
+`product_profile_answers` all 0 rows; spool holds 3 baseline / 1 mirror / 2 answer records. Also in the
+same run: `draft_repo_profile` errored — reasoning model cut off at `max_tokens=4000` (the ADR 0122
+ceiling raise did not reach this agent). Done-condition: a hosted onboard writes baseline sections,
+mirror files and profile answers to the database (same direct path `onboarding_state` uses), a step
+whose output was only spooled is not reported `done`, and `draft_repo_profile` completes.
+
+**Code-lane status, 2026-09-15** (evidence: `frontend-ux.md` § 2026-09-15 *hosted onboarding saves its
+output*): **candidate 1 (422) closed** — `github_app.get_installation_token` strips the owner for every
+caller (`f91e7c1`); job `9cbb3b31` cloned through it on production. **Candidate 3 fixed in code** —
+[ADR 0131](../decisions/0131-the-hosted-worker-stores-runtime-ingest-in-process-through-the-routes-own-function.md)
+(in-process ingest through the routes' own functions, spooled step → `error`), plus
+`AGENT_LLM_MAX_TOKENS_{REPO_PROFILE_DERIVER,ONBOARDING_INTERVIEW}=12000`. **Candidate 2 fixed in code** —
+progress relayed every 2 s while the sandboxed step runs. Both verified by a local no-PAT hosted-mode
+onboard; **production is not verified until deployed and re-scanned**. Also fixed in code: a restart
+mid-onboard now fails the checklist as well as the `jobs` row (`fail_orphaned_jobs`, both backends),
+and a reply the model provider marks as cut off raises at the client
+([ADR 0132](../decisions/0132-any-reply-the-provider-marks-as-cut-off-raises-at-the-client.md)) so broken
+JSON is never stored as a baseline section. `default_branch` stays U2's.
 
 #### Session prompt — U2 Mode A
 
@@ -481,6 +513,58 @@ spec at all — see its detail entry.
 | Incident Learning → Code Correction is the one genuine agent-to-agent hand-off with no typed packet. Deliberately left untyped ([ADR 0103](../decisions/0103-the-admission-boundary-reaches-every-gate-an-ingress-produces-a-packet-it-does-not-consume-one.md) §7 / VD12) — the six types are frozen and the live trigger does not exist yet | gated on **A2** (phase-3/03); the only place a seventh packet type may be argued |
 | The reactive arc has no live production input — Incident Learning reads only local `incidents/*.md` | **A6** (the substrate) is built; the inbound route **A2** stays customer-driven |
 | Agents can't reason about an org's live cloud beyond what R6–R10 cover | (R6–R10 built; extension is customer-driven) |
+| A local onboard on a developer machine can stall at `map_built`: `codebase-memory-mcp cli list_projects` times out (300 s) inside the sandboxed child while the same call answers in 1.3 s from a shell. Suspected: the daemon's `auto_watch` re-indexing this repo on every edit and holding the single writer | unscheduled — § *Local onboarding stalls on graph-tool contention* below (session prompt) |
+
+### Local onboarding stalls on graph-tool contention · `agent-context` — **diagnose first**
+
+Found 2026-09-15 while verifying the hosted-ingest fixes (`frontend-ux.md` § 2026-09-15). **Local
+developer machine only**: the hosted image bakes its own cbm and runs no MCP servers beside it. Nothing
+about it is fixed or decided yet.
+
+**Evidence already gathered — do not re-derive it:**
+
+| Signal | Value |
+|---|---|
+| Symptom | `agent-cli onboard-repo --repo-url file://<small fixture> --org-id … --connection-id …` (hosted-mode connection, no PAT) → `map_built: error`, `Failed to generate codebase-map.json: Command '[…/codebase-memory-mcp', 'cli', 'list_projects']' timed out after 300 seconds`. 3 of 3 attempts between ~00:05 and ~00:45 local time on 2026-09-15; a run of the same command at 23:49 on 2026-09-14 succeeded in 2 m 3 s |
+| Where the timeout is | `agent_core/context/codebase_map_project.py::find_project` → `run_tool(binary, "list_projects", timeout=300)`; `generate_map_file` calls `find_project`, then `index_repository` (timeout 1800), then `find_project` again, then `_cleanup_project` (ADR 0111) |
+| Not the sandbox env | the same `list_projects` run with `agent_core.sandbox._sandboxed_env()` returned in 1.3 s, rc 0, minutes later |
+| Other processes | cbm 0.10.8: one `--cbm-daemon-internal` (pid started 21:38) + five bare `codebase-memory-mcp` MCP servers, each the child of an open Claude Code VS Code session. None was a leftover from the onboards |
+| cbm config | `auto_index = false`, **`auto_watch = true`**, `auto_index_limit = 50000`, UI on 9749 |
+| Daemon log | `~/.cache/codebase-memory-mcp/logs/cbm-daemon.log` (no timestamps): 4,073 `watcher.changed project=home-mikhil-shetty-Desktop-sdlcEngineering-AI-Assisted-Software-Development strategy=git`, 4,996 `index.supervisor.reap`, 6 `index.supervisor.worker_cancelled outcome=killed`, 86 daemon start/stop cycles; no `busy`/`lock`/`timeout` strings |
+| Store | `~/.cache/codebase-memory-mcp/`: this repo's DB 56 MB (rewritten at 00:51), `deepseek-harness` 335 MB, `personalAgent` 4 MB |
+| Hypothesis (unverified) | the watcher re-indexes this ~12k-node repo after each git-visible change (this session edited ~30 files and ran pytest three times), a re-index holds the daemon's single writer, and a `cli list_projects` from another process queues behind it past 300 s |
+
+#### Session prompt — diagnose and fix local graph-tool contention
+
+```
+Refer to CLAUDE.md. Code lane (`/tech-change`), stream `agent-context`. Run it from the VS Code extension. Read unit-catalog.md § "Local onboarding stalls on graph-tool contention" first — the evidence table there is already established; do not re-gather it, extend it.
+
+GOAL: a local `agent-cli onboard-repo` against a small fixture repo completes `map_built` reliably while this repo's Claude sessions (MCP servers) are open and while files in this repo are being edited — or, if cbm cannot guarantee that, onboarding fails fast with a message that names the cause instead of waiting 300 s.
+
+GUARDRAILS: N2 — never run `codebase-memory-mcp cli index_repository` against THIS repo and never kill the MCP servers or the daemon of other open sessions without asking. Changing the global cbm config (`codebase-memory-mcp config set …`) affects every session on this machine: propose it and ask first. ADR 0010 / ADR 0111 govern how onboarding uses cbm; changing that contract needs an ADR (K1). K7 (ask before adding tests), K8 (ask before commit/push), N18 (main only).
+
+STEP 1 — REPRODUCE WITH TIMESTAMPS (the daemon log has none).
+  - Build a throwaway fixture repo in the scratchpad (README, docs/, one src file, git commit). Use a scratch monitoring DB via AGENT_MONITORING_DB_PATH, an org + a `hosted` `generic` connection with remote_url file://<fixture>; unset AGENT_PLATFORM_PAT.
+  - In parallel, a loop that every 2 s prints `date +%T`, `timeout 20 codebase-memory-mcp cli list_projects` latency, and `codebase-memory-mcp cli index_status` (or the MCP index_status tool) for this repo's project.
+  - Run the onboard twice: (a) with no edits happening in this repo, (b) while touching a file in this repo every 10 s (`touch` alone may not trigger the git strategy; a real content change in an untracked scratch file inside the repo, then removing it, is closer to what editing does — say which you used).
+  - Record: does `list_projects` latency spike exactly while this repo is re-indexing? Paste the timestamped lines around the spike.
+
+STEP 2 — FIND THE KNOWN SOLUTION BEFORE DESIGNING ONE. This is cbm 0.10.8. Check, in order, and cite what you find:
+  - `codebase-memory-mcp --help`, `codebase-memory-mcp cli --help`, `codebase-memory-mcp config list` — is there a per-project watch exclusion, a debounce/interval setting for `auto_watch`, a read path that does not wait on the writer, or a `--timeout`/non-blocking flag for `cli` tools?
+  - The package's own docs/changelog (PyPI page, the GitHub repository it links to, its issues) for "list_projects slow", "daemon lock", "auto_watch", "watcher reindex" — is this a known issue, fixed in a later release than 0.10.8?
+  - Whether the MCP tool `index_status` or a cheaper call can replace `list_projects` in `find_project` (onboarding only needs "does a project for this path exist").
+  Report the options found, each with its source, before changing anything.
+
+STEP 3 — CHOOSE THE SMALLEST FIX THAT REMOVES THE ROOT CAUSE, and ask me before applying it if it touches global cbm config, the cbm version, or ADR 0111's contract. Candidates to evaluate (not a menu to pick from blindly):
+  - cbm config: watcher debounce / exclusion, or `auto_watch=false` with the existing auto-reindex hooks covering this repo instead (check `~/.claude/settings.json` hooks first — memory says Bash-search augmenter + auto-reindex hooks live there; say whether they already re-index on Stop, which would make `auto_watch` redundant).
+  - `codebase_map_project.find_project`: avoid the global listing (derive the project name from the path the way cbm does, or query one project), and/or retry with backoff and a clear error naming "the graph store is busy re-indexing <project>".
+  - A cbm upgrade, if a later release fixes it — that also changes the hosted image (Dockerfile pins 0.10.8), so it is a `deployment`-stream decision: stop and say so.
+  Whatever you change, the hosted path must keep working: the image runs cbm without MCP servers; confirm nothing assumes a daemon that isn't there.
+
+STEP 4 — VERIFY. `uv sync --extra dev --extra monitoring && uv run pytest` before and after (last known: 669 passed, 12 skipped). Re-run STEP 1's scenario (b) three times: every run reaches `map_built: done`, or fails fast with the named-cause message. Then one full local onboard of the fixture end to end, showing rows in `baseline_sections`, `doc_mirror_files`, `product_profile_answers` for the scratch org (this also closes the "second full local onboard not completed" line in frontend-ux.md § 2026-09-15). Name anything not verified.
+
+CLOSE THE LOOP (CLAUDE.md §9): an ADR only if ADR 0111's contract or the cbm version changed; `map/02` / `map/05` rows if `codebase_map_project.py`'s behaviour changed; this catalog section and its gap row updated with the outcome; ONE dated entry in docs/status/agent-context.md with the timestamped evidence, pytest before/after, files touched, what is not verified. `uv run python scripts/spec_status_rollup.py --check` exit 0.
+```
 
 ### Homeless by decision
 

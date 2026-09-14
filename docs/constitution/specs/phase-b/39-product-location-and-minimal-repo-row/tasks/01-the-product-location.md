@@ -17,6 +17,16 @@
   exists ([_app.py](../../../../../../agent_monitoring/api/_app.py) `api_get_product_baseline`) and
   returns the same row shape plus `has_stale_ratification`.
 - Record `uv run pytest` and `npx vitest run` (in `agent_monitoring/frontend`) counts before the first edit.
+- **Empty on production is expected, not a regression** (added 2026-09-14, no scope change): a hosted
+  onboard currently saves no baseline sections, mirror files or profile answers — they spool inside the
+  container (`frontend-ux.md` § *a succeeded hosted onboard saves nothing it produced*; a code-lane
+  candidate in the unit catalog's U2 entry). For the author's connection the architecture description
+  is empty and the profile has 0 answers. Verify rendering against locally stubbed rows and say so in
+  the log; do not fix the server here.
+  - *2026-09-15:* fixed in code ([ADR 0131](../../../../../decisions/0131-the-hosted-worker-stores-runtime-ingest-in-process-through-the-routes-own-function.md)) —
+    the hosted worker now stores all three in-process; verified locally, **not yet on production** until
+    it is deployed and the connection re-scanned. Check the latest `frontend-ux.md` entry before
+    assuming production is still empty.
 
 ## Steps
 
@@ -29,8 +39,9 @@
    about your product" and the VD8 line (answers fill in when setup runs; answering here is not built
    yet). Keep its Inbox link for "awaiting your signature".
    **Fix the version mismatch (VD10):** the panel loads the question list with `fetchOntology(orgId)`,
-   which returns the *latest* version (2), while the progress numbers are computed against the
-   *profile's stored* `ontology_version`. Pass the profile's `ontology_version` to `fetchOntology`
+   which sends no version and so gets the route's default (**v1** — corrected 2026-09-14, see VD10),
+   while the progress numbers are computed against the *profile's stored* `ontology_version` (v2 for
+   every profile created since D8). Pass the profile's `ontology_version` to `fetchOntology`
    (the route already accepts `?version=`), so both halves read the same version.
 4. **Architecture description.** Add `fetchProductBaseline(productId)` to `api.ts` → `GET
    /products/{id}/baseline`. Render one list for the product: `ARC42_SECTION_LABEL` title (fallback
@@ -65,6 +76,7 @@
 - [ ] The profile panel requests the ontology **at the profile's `ontology_version`**. Signal: the
       network log shows `/ontology?org_id=…&version=N` with N equal to the profile's stored version; and
       no category under "No required questions" shows a "still needed" line. Record the author's org's
-      stored version in the log (before the fix, if it was 1, `build_and_test` showed "still needed").
+      stored version in the log (it is 1 per the 2026-09-14 diagnostic, so no visible change is
+      expected there; the fix matters for v2 profiles).
 - [ ] `uv run pytest` count unchanged; `npx vitest run` before/after counts, with any assertion updated
       to new copy named in the log (Review Note 8).

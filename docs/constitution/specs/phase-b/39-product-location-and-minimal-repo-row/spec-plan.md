@@ -124,6 +124,7 @@ when setup runs, and answering from this screen is not built yet. No answer form
 (both U2).
 
 **VD10 — The profile panel reads one questionnaire version.** The question list is fetched at the profile's own `ontology_version`, the same version completeness uses. Moving old v1 profiles to v2 is **not** in U1 (it changes which questions are required) — U2 decides it.
+*Correction 2026-09-14 (session A, user-confirmed; evidence: `frontend-ux.md` § Production diagnostic, row 1):* the decision stands, its stated reason did not. `GET /api/ontology` with no `version` loads **v1** (`loader.py` `_artifact_path`), not v2; new profiles are created at v2 (`_app.py` `CURRENT_ONTOLOGY_VERSION`). So the mismatch hits **new v2 profiles** rendered against v1, and a v1 profile (the author's org) shows no visible change from the fix. Row 1 of *Why this spec exists* carries the old reading.
 
 **VD9 — Docs and map rows.** `docs/help/connect-your-repo-and-cloud.md` and `onboarding.md` gain the
 Product location and "what happens after you connect"; regenerate with

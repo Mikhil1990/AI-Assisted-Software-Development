@@ -997,7 +997,9 @@ default `observed` — the **only** transition D1 builds; no `stale`/`superseded
 unit D1 / [ADR 0048](../../../decisions/0048-baseline-section-text-is-drafted-by-an-input-gated-llm-pass-in-the-runtime.md)
 — `"sha256:"` + hex of `canonical_json(input_document) + "\n" + prompt_version`; the input-gate)
 · `created_at` / `updated_at`. Written only via a runtime → backend ingest call
-(`POST /api/baseline/sections`, from `agent-cli report-baseline`); a re-derivation bumps
+(`POST /api/baseline/sections`, from `agent-cli report-baseline`) — or, on the hosted worker (no PAT,
+an `org_id`), in-process through `api/_helpers.py::ingest_baseline_section`, the one function that route
+calls (product-id resolution + upsert + staleness recompute; [ADR 0131](../../../decisions/0131-the-hosted-worker-stores-runtime-ingest-in-process-through-the-routes-own-function.md)); a re-derivation bumps
 `version` **iff** `content_hash` changed and never touches `status` (staleness is unit D3 — ADR 0039:
 nothing quietly clears a decision). **Input-gate (ADR 0048 §2):** `upsert_baseline_section` no-ops
 when the stored `input_digest` equals the incoming one (no version bump, any `text`); the runtime
@@ -1115,7 +1117,9 @@ ontology) — the row records that it was asked; the authoritative value stays w
 it. Read via `GET /api/ontology[?version=]` (membership-gated on a required `org_id` query param),
 `GET /api/orgs/{org_id}/products/{product_id}/profile`,
 `GET /api/orgs/{org_id}/products/{product_id}/profile/completeness`. `POST /api/profile/answers`
-(unit D6 `tasks/02`, built 2026-09-01) ingests one interview answer — see §*Approvals patch_data*
+(unit D6 `tasks/02`, built 2026-09-01) ingests one interview answer through
+`api/_helpers.py::ingest_profile_answer` (ontology check → upsert → write-through → gate opening),
+which the hosted worker also calls in-process when it has no PAT ([ADR 0131](../../../decisions/0131-the-hosted-worker-stores-runtime-ingest-in-process-through-the-routes-own-function.md)) — see §*Approvals patch_data*
 `type='profile_ratification'` for the ratification-gate half and `agent_core/onboarding_interview.py`
 for the LLM turn loop + deterministic `detect_answers`. `tasks/03` (built 2026-09-01) added the admin
 checklist surface (`Settings/ProductProfilePanel.tsx`) and closed the wiring gap:
@@ -1155,7 +1159,10 @@ retroactively fix `baseline_sections`' own missing cascade). Discovery is `agent
 mirrored back as customer documentation),
 extension allowlist `.md｜.mdx｜.txt｜.rst`, per-file ceiling 1 MiB (`DOC_MIRROR_MAX_FILE_BYTES`); wired into
 `cmd_onboard_repo` via `RepoOnboarder.run/_finish(report_docs_mirror=…)` → `cli._discover_and_report_docs_mirror`
-(best-effort — a transport failure spools, never fails the onboard; standalone CLI use with no
+(best-effort — a transport failure spools, never fails the onboard; on the hosted worker — no PAT, an
+`org_id` — it reconciles in-process through `api/_helpers.py::ingest_doc_mirror_files`, the function
+`POST /api/docs-mirror/files` itself calls, [ADR 0131](../../../decisions/0131-the-hosted-worker-stores-runtime-ingest-in-process-through-the-routes-own-function.md); a step whose files were only spooled reports `error`, not
+`done`; standalone CLI use with no
 `--org-id`/`--connection-id` skips it, same as the baseline step). Read via
 `GET /api/orgs/{id}/repos/{repo_id}/docs-mirror` (list, no `text`) and
 `GET …/docs-mirror/{file_path:path}` (one file, with `text`).

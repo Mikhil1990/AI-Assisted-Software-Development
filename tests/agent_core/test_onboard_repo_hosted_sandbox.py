@@ -77,7 +77,7 @@ def test_hosted_connection_onboards_via_sandbox_and_persists_every_step_done(tmp
     monkeypatch.setattr(
         cli.onboard,
         "_derive_onboarding_baseline_sections",
-        lambda clone_dir, codebase_map, connection_id: derived_calls.append(
+        lambda clone_dir, codebase_map, connection_id, org_id=None: derived_calls.append(
             (clone_dir, len(codebase_map.get("files", [])))
         )
         or {"sections": ["01", "03", "12"]},

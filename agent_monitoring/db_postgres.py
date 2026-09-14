@@ -1050,8 +1050,26 @@ def fail_orphaned_jobs(conn) -> int:
             ("Worker restarted while this job was running; it was not retried.", _now()),
         )
         count = cur.rowcount
+        cur.execute("SELECT id, onboarding_state FROM repo_connections WHERE onboarding_state LIKE %s", ("%running%",))
+        for row in cur.fetchall():
+            state = _orphaned_onboarding_state(row["onboarding_state"])
+            if state is not None:
+                cur.execute("UPDATE repo_connections SET onboarding_state = %s WHERE id = %s", (state, row["id"]))
     conn.commit()
     return count
+
+
+def _orphaned_onboarding_state(raw: Optional[str]) -> Optional[str]:
+    """Mirrors db_sqlite.py::_orphaned_onboarding_state."""
+    try:
+        state = json.loads(raw or "")
+    except ValueError:
+        return None
+    if not isinstance(state, dict) or state.get("status") != "running":
+        return None
+    state["status"] = "failed"
+    state["error"] = "Worker restarted while this onboarding was running; it was not retried. Re-scan to run it again."
+    return json.dumps(state)
 
 
 def set_job_pid(conn, job_id: str, pid: int) -> None:

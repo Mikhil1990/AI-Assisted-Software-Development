@@ -5,24 +5,27 @@
 
 ### Entry index — newest first
 
-14 entries, 967 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+17 entries, 1092 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-14 | [Cross-reference: Docker-completeness question spun off to the `deployment` stream](#2026-09-14-cross-reference-docker-completeness-question-spun-off-to-the-deployment-stream) | 986–994 |
-| 2026-09-14 | [Production diagnostic: the first live hosted connection, tested against phase-b/39 (Answer lane,](#2026-09-14-production-diagnostic-the-first-live-hosted-connection-tested-against-phase-b39-answer-lane-no-code) | 941–985 |
-| 2026-09-14 | [VS Code extension: bare `fetch` could hang forever after laptop sleep (code lane, `/tech-change`](#2026-09-14-vs-code-extension-bare-fetch-could-hang-forever-after-laptop-sleep-code-lane-tech-change) | 904–940 |
-| 2026-09-14 | [U1 Mode A: the Product location and a minimal repo row (docs lane, no code)](#2026-09-14-u1-mode-a-the-product-location-and-a-minimal-repo-row-docs-lane-no-code) | 867–903 |
-| 2026-09-12 | [The four items the help-docs session left open are closed (code lane, `/tech-change`)](#2026-09-12-the-four-items-the-help-docs-session-left-open-are-closed-code-lane-tech-change) | 717–866 |
-| 2026-09-12 | [The three customer help docs are cleaned, then published into the app (code lane, `/tech-change`](#2026-09-12-the-three-customer-help-docs-are-cleaned-then-published-into-the-app-code-lane-tech-change) | 550–716 |
-| 2026-09-10 | [Connector results read cleanly, and every raw provider string stays one click away (code lane, `](#2026-09-10-connector-results-read-cleanly-and-every-raw-provider-string-stays-one-click-away-code-lane-tech-change) | 448–549 |
-| 2026-09-10 | [A6 session 1: the size scale, the shared primitives, and the two highest-traffic files migrated](#2026-09-10-a6-session-1-the-size-scale-the-shared-primitives-and-the-two-highest-traffic-files-migrated-code-lane-tech-change) | 328–447 |
-| 2026-09-09 | [UI legibility pass part 2, and the `ui_review` card stops showing file paths (code lane, `/tech-](#2026-09-09-ui-legibility-pass-part-2-and-the-uireview-card-stops-showing-file-paths-code-lane-tech-change) | 188–327 |
-| 2026-09-09 | [UI legibility pass for non-technical personas (code lane, `/tech-change`)](#2026-09-09-ui-legibility-pass-for-non-technical-personas-code-lane-tech-change) | 103–187 |
-| 2026-09-05 | [P8 founder-link org founding (Mode A, no code)](#2026-09-05-p8-founder-link-org-founding-mode-a-no-code) | 96–102 |
-| 2026-09-04 | [Frontend test harness added (vitest + RTL); the "no frontend test runner" note is now stale](#2026-09-04-frontend-test-harness-added-vitest-rtl-the-no-frontend-test-runner-note-is-now-stale) | 54–95 |
-| 2026-08-31 | [Agents page first-load (SDK import deferred)](#2026-08-31-agents-page-first-load-sdk-import-deferred) | 47–53 |
-| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 43–46 |
+| 2026-09-15 | [Hosted onboarding saves its output, and its progress, while it runs (code lane, `/tech-change`)](#2026-09-15-hosted-onboarding-saves-its-output-and-its-progress-while-it-runs-code-lane-tech-change) | 1050–1122 |
+| 2026-09-14 | [A succeeded hosted onboard saves nothing it produced (docs lane, `/product-change`, no code)](#2026-09-14-a-succeeded-hosted-onboard-saves-nothing-it-produced-docs-lane-product-change-no-code) | 1024–1049 |
+| 2026-09-14 | [Hosted onboarding progress lands only at the end (docs lane, `/product-change`, no code)](#2026-09-14-hosted-onboarding-progress-lands-only-at-the-end-docs-lane-product-change-no-code) | 999–1023 |
+| 2026-09-14 | [Cross-reference: Docker-completeness question spun off to the `deployment` stream](#2026-09-14-cross-reference-docker-completeness-question-spun-off-to-the-deployment-stream) | 989–998 |
+| 2026-09-14 | [Production diagnostic: the first live hosted connection, tested against phase-b/39 (Answer lane,](#2026-09-14-production-diagnostic-the-first-live-hosted-connection-tested-against-phase-b39-answer-lane-no-code) | 944–988 |
+| 2026-09-14 | [VS Code extension: bare `fetch` could hang forever after laptop sleep (code lane, `/tech-change`](#2026-09-14-vs-code-extension-bare-fetch-could-hang-forever-after-laptop-sleep-code-lane-tech-change) | 907–943 |
+| 2026-09-14 | [U1 Mode A: the Product location and a minimal repo row (docs lane, no code)](#2026-09-14-u1-mode-a-the-product-location-and-a-minimal-repo-row-docs-lane-no-code) | 870–906 |
+| 2026-09-12 | [The four items the help-docs session left open are closed (code lane, `/tech-change`)](#2026-09-12-the-four-items-the-help-docs-session-left-open-are-closed-code-lane-tech-change) | 720–869 |
+| 2026-09-12 | [The three customer help docs are cleaned, then published into the app (code lane, `/tech-change`](#2026-09-12-the-three-customer-help-docs-are-cleaned-then-published-into-the-app-code-lane-tech-change) | 553–719 |
+| 2026-09-10 | [Connector results read cleanly, and every raw provider string stays one click away (code lane, `](#2026-09-10-connector-results-read-cleanly-and-every-raw-provider-string-stays-one-click-away-code-lane-tech-change) | 451–552 |
+| 2026-09-10 | [A6 session 1: the size scale, the shared primitives, and the two highest-traffic files migrated](#2026-09-10-a6-session-1-the-size-scale-the-shared-primitives-and-the-two-highest-traffic-files-migrated-code-lane-tech-change) | 331–450 |
+| 2026-09-09 | [UI legibility pass part 2, and the `ui_review` card stops showing file paths (code lane, `/tech-](#2026-09-09-ui-legibility-pass-part-2-and-the-uireview-card-stops-showing-file-paths-code-lane-tech-change) | 191–330 |
+| 2026-09-09 | [UI legibility pass for non-technical personas (code lane, `/tech-change`)](#2026-09-09-ui-legibility-pass-for-non-technical-personas-code-lane-tech-change) | 106–190 |
+| 2026-09-05 | [P8 founder-link org founding (Mode A, no code)](#2026-09-05-p8-founder-link-org-founding-mode-a-no-code) | 99–105 |
+| 2026-09-04 | [Frontend test harness added (vitest + RTL); the "no frontend test runner" note is now stale](#2026-09-04-frontend-test-harness-added-vitest-rtl-the-no-frontend-test-runner-note-is-now-stale) | 57–98 |
+| 2026-08-31 | [Agents page first-load (SDK import deferred)](#2026-08-31-agents-page-first-load-sdk-import-deferred) | 50–56 |
+| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 46–49 |
 
 <!-- END GENERATED: log-index -->
 
@@ -992,3 +995,128 @@ silently assume — is **owned by the `deployment` stream now**, not this one: s
 which ends in a ranked gap list for a code-lane session. One correction to row 3 above, from that
 audit: the App Service **now has** `FIREWORKS_API_KEY` and `AGENT_LLM_PROVIDER=fireworks`, so "no model
 credential setting" no longer holds. No code changed.
+
+## 2026-09-14 — Hosted onboarding progress lands only at the end (docs lane, `/product-change`, no code)
+
+Observed on production while the author's `Mikhil1990/personalAgent` hosted onboard was running.
+An observation, not a decision — no ADR.
+
+| Question | Finding | Signal |
+|---|---|---|
+| Is the job running? | Yes — job `9cbb3b31-ea64-491b-935b-1a52cb0a8dad` started 17:43:04Z with no `finished` line 8+ min later; the four earlier attempts (14:50, 16:38, 16:55 ×2) each `finished: failed` in 7–19 s | App Service container log (`az webapp log download`), `[agent_core.orchestrator] Job … starting` / `finished` |
+| Is the page asking? | Yes — `GET …/repos/{id}/onboarding` 124× in the window, all `200`, no errors | `agent-cli logdigest --window 60m --all` |
+| Why does status not move? | The clone + index run in a sandboxed subprocess (no `DATABASE_URL`) that appends to `progress.jsonl`; `_run_materialize_sandboxed` replays that file into `on_progress` → `onboarding_state` only after `sandbox.run_test_command` returns | `agent_core/cli/onboard.py` lines 165–182 |
+| Worse case | A container restart mid-run (two happened, 17:34 and 17:42) kills the subprocess before any replay, so no step is ever saved | same code; restart lines in the container log |
+| Worker logs visible in App Insights? | No — only `AppRequests`; `AppTraces`/console tables returned nothing for 2 h | Log Analytics union query, empty |
+
+### What this changes
+
+- **Not U1.** phase-b/39 is SPA-only with no server logic (VD1); the fix is backend. Session A
+  (`tasks/01`, in progress) is unaffected. `tasks/02`'s *Before you start* gains one line so session B
+  does not mistake the frozen checklist for its own regression — no step or criterion changed.
+- **Not U2.** U2 decides what the page shows; even a perfect page stays frozen while the server saves
+  nothing. Recorded as a second **code-lane candidate** in the unit catalog's U2 entry, beside the
+  GitHub token 422 item, with its done-condition.
+- Worker stdout not reaching App Insights is left open — the `deployment` stream's Docker-completeness
+  audit is the natural owner; not added here.
+- No code changed; no test count taken.
+
+## 2026-09-14 — A succeeded hosted onboard saves nothing it produced (docs lane, `/product-change`, no code)
+
+Follow-up on job `9cbb3b31` above. It ended `finished: succeeded` at 17:54:37Z (container log); no
+App Insights errors after 17:43. Read-only prod DB reads were pasted by the user from the App Service
+SSH console.
+
+| Question | Finding | Signal |
+|---|---|---|
+| Step outcomes | `repo_reachable` done · `map_built` done (46 files, 107 edges, 0 endpoints) · `repo_profile` done, `found: false` · `docs_bridge` done (5 docs, 71 sections) · `derive_baseline` done but sections 01/03/12 = **`spooled`** · `interview` done, 2 auto-detected · `mirror_docs` done, 6 files, **`spooled: true`, reason `AGENT_PLATFORM_PAT not set`** · `draft_repo_profile` **error** (`glm-5p3-flash` cut off at `max_tokens=4000`, all reasoning) | `repo_connections.onboarding_state` |
+| Did the output reach the DB? | **No** — `baseline_sections` 0, `doc_mirror_files` 0, `product_profile_answers` 0 | `select count(*)` on each, pasted |
+| Where did it go? | `/root/.agent-platform/spool/`: `baseline.jsonl` 3, `docs-mirror.jsonl` 1, `profile-answers.jsonl` 2 — inside the container, outside the persistent `/home` mount | directory listing, pasted |
+| Why | `agent_core/cli/onboard.py`: the mirror report (`have_creds = bool(api_url and pat)`), `_post_or_spool_profile_answer` and the baseline report are HTTP-only; the hosted worker has no PAT, and only `onboarding_state`'s `persist()` has a direct-DB branch | code read |
+| `default_branch` | still `None` (already in U2's entry) | same query |
+
+### What this changes
+
+- Recorded as the **third code-lane candidate** in the unit catalog's U2 entry, with its
+  done-condition. It is not U1 (SPA-only) and not U2 (what the page shows).
+- **U1 session A (`tasks/01`, in progress):** the Product location will render an empty architecture
+  description and a 0-answer profile for the author's connection — that is this defect, not a
+  regression. Screenshots need a locally stubbed baseline or must say so. A heads-up line is added to
+  `tasks/01`'s *Before you start*; no step or criterion changed.
+- The spooled records are still in the container and will be lost on the next restart; recovering them
+  is a choice for the code-lane session, not made here.
+- No code changed; no test count taken.
+
+## 2026-09-15 — Hosted onboarding saves its output, and its progress, while it runs (code lane, `/tech-change`)
+
+Stream: `frontend-ux`. Not a spec session; U1 (phase-b/39) and U2 scope untouched. Closes the U2 entry's
+code-lane candidates 2 and 3 **in code**, verifies candidate 1. Decision recorded as
+[ADR 0131](../decisions/0131-the-hosted-worker-stores-runtime-ingest-in-process-through-the-routes-own-function.md)
+(the owner chose the shared function in `api/_helpers.py`, lazy-imported, over a new leaf module).
+
+**Reviewed first (unreviewed commits):** `f91e7c1` normalizes `owner/repo` → name inside
+`get_installation_token`, so `git_credentials.py` and `pipeline.py` both get it. `12e5433` adds the
+`AGENT_LLM_MAX_TOKENS[_<AGENT>]` env read. `e1c08ef` bakes cbm 0.10.8 + `config.example.json` + skills into
+the image, makes `load_config` skip configs with no `llm` key and refuse a repo-chosen `api_url` with an
+env key (ADR 0130), and moves hosted PR merge/comment from `gh` to the GitHub App API. `6fd3f6e` adds
+the SMTP settings. No defect found; nothing relied on beyond that.
+
+| Change | What | Signal |
+|---|---|---|
+| Candidate 3 — output reaches the DB | Route logic moved into `api/_helpers.py::ingest_baseline_section` (+ `get_baseline_section_input_digest`), `ingest_doc_mirror_files`, `ingest_profile_answer`; the three nested helpers (`_resolve_org_product_id`, `_write_through_org_runtime_config`, `_maybe_open_profile_ratification_gates`) moved out of `create_app` unchanged. Routes call them (404/422 unchanged). With no PAT and an `org_id`, `_post_or_spool_baseline`, `_discover_and_report_docs_mirror` and `_post_or_spool_profile_answer` call them in-process. `cmd_open_dossier` passes `org_id` too (same shared reporter) | local onboard below: `baseline_sections` 01/03/12 v1 `observed`; `doc_mirror_files` 3; `product_profile_answers` 4 (`auto`); no new spool file |
+| Honest step status | `agents/onboarding.py::_saved_step_outcome`: detail with `spooled` or `not_saved` → step `error` with `error: "not saved to the database: …"` (the checklist already renders `error` + text) | code read; local run had nothing unsaved, so every step `done` |
+| `draft_repo_profile` ceiling | `load_config` resolves max_tokens as per-agent env → per-agent file → `llm.max_tokens` (4000 in `config.example.json`) → global env, so only a per-agent setting works. `deploy-dashboard.yml` + `AGENT_LLM_MAX_TOKENS_REPO_PROFILE_DERIVER=12000` and `…_ONBOARDING_INTERVIEW=12000`. Model needs no per-agent setting (falls to `llm.model` = glm-5p3-flash) | `load_config(…, agent=a)`: without env → 4000; with → 12000/12000, baseline 8000 |
+| Candidate 2 — live progress | `_run_materialize_sandboxed` runs a follower thread that relays complete `progress.jsonl` lines every 2 s during `sandbox.run_test_command`, then drains once more. `sandbox.py`, its network policy and env stripping untouched. A failed `on_progress` save is now logged, not raised | local snapshots (UTC): 18:19:36 running `{}` → 18:19:38 `repo_reachable` → 18:19:52 +`map_built`,`repo_profile`,`docs_bridge` → 18:20:43 +`derive_baseline` → 18:21:14 +`interview`,`mirror_docs` → 18:21:38 `succeeded` +`draft_repo_profile` |
+| Orphaned onboard (owner said fix, 2026-09-15) | `fail_orphaned_jobs` (SQLite + Postgres) already failed `running` jobs at pool start but left `repo_connections.onboarding_state` at `running`, so the panel polled forever. The same pass now rewrites any checklist still `running` to `failed` + `error: "Worker restarted … Re-scan to run it again."` (`_orphaned_onboarding_state`, mirrored). Return value unchanged | scratch SQLite: a `running` checklist → `failed` with the error; a `succeeded` one whose JSON contains the word "running" is untouched. Postgres not run |
+| Cut-off replies (owner said fix, 2026-09-15) | [ADR 0132](../decisions/0132-any-reply-the-provider-marks-as-cut-off-raises-at-the-client.md): `_guard_truncated_empty` raises `LLMTruncatedReplyError` on any `finish_reason: length`/`stop_reason: max_tokens`; `LLMEmptyContentError` becomes its subclass for the empty case. Hosted `AGENT_LLM_MAX_TOKENS_BASELINE_DERIVER` 8000 → 12000 (a cut-off baseline now fails the onboard) | guard exercised: `stop` + text → returned; `stop` + empty → `""`; `length` + empty → `LLMEmptyContentError`; `length` + text → `LLMTruncatedReplyError` |
+| Other HTTP-only spools | `runs.jsonl` (`report-run`), `cloud-proposals.jsonl` (`infra-propose`) and `infra-audit --report-baseline` carry no `org_id` (`tenant_id="local"`), so they are customer-runtime paths, not hosted jobs. Not changed | code read |
+
+**Local verification:** a scratch SQLite DB (`AGENT_MONITORING_DB_PATH`) with a `hosted` `generic`
+connection over a `file://` fixture repo; `AGENT_PLATFORM_PAT`/`AGENT_PLATFORM_API_URL` unset; `agent-cli
+onboard-repo --repo-url file://… --org-id org-verify --connection-id conn-verify` → exit 0 in 2 m 3 s,
+through the real sandbox subprocess, the real cbm 0.10.8, and real Fireworks calls.
+
+**Tests:** true baseline on a clean detached checkout of HEAD, with `config/local.json` supplied:
+**669 passed, 12 skipped** (without it, 8 tests fail on "LLM API key not configured", an environment
+difference only). After: **669 passed, 12 skipped**. No new tests (K7). Updated stubs (signature only,
+no assertion changed): `test_baseline_deriver.py::test_non_candidate_llm_path_is_dropped_from_the_report`,
+`::test_input_gate_skips_the_llm_on_an_unchanged_rederivation`,
+`test_onboard_repo_hosted_sandbox.py::test_hosted_connection_onboards_via_sandbox_and_persists_every_step_done`,
+`test_onboard_repo_local_reporting.py::test_hosted_api_unreachable_spools_and_exits_zero_then_flush_only_delivers`,
+`::test_reachable_hosted_api_reports_directly_no_spool`, `::test_hosted_worker_no_pat_env_persists_directly_to_db`.
+
+**Files:** `agent_monitoring/api/{_app,_helpers}.py`, `agent_core/cli/{onboard,reporting,dossier}.py`,
+`agent_core/agents/onboarding.py`, `.github/workflows/deploy-dashboard.yml`, the three test files above,
+ADR 0131. Docs: `architecture/07` (approved standing Key Vault access for `vyomgrid-dashboard-deploy`,
+new settings, hosted in-process ingest), `map/02` (`agent_core/cli/` row: lazy `_helpers.ingest_*` edge),
+`map/04` (`baseline_sections`, `product_profile_answers`, `doc_mirror_files`), `map/05` (`onboard-repo`
+row), unit catalog U2 entry, U1 `tasks/01` + `tasks/02` dated lines. The `docs_sync` sections for
+`_app.py` (`03` technical context, `07` Model B catcher, `map/01` F7d/F11/F13) are unaffected: no route,
+contract or surface changed shape.
+
+**After the two owner-requested fixes (2026-09-15):** `uv run pytest` → **669 passed, 12 skipped**
+(unchanged). A second full local onboard **could not be completed**: three attempts failed at
+`map_built` with `codebase-memory-mcp cli list_projects timed out after 300 seconds` inside the
+sandboxed child. The same call from the shell, and with `_sandboxed_env()`, returned in 1.3 s. The
+only other `codebase-memory-mcp` processes are the MCP servers of the owner's open Claude sessions
+(not touched, N2); the cause is unconfirmed shared-graph contention and is **local only** — the
+hosted image runs its own cbm. What was run against the real provider instead
+(`glm-5p3-flash`, fixture repo, `BaselineDeriver` directly): at `max_tokens` 12000 sections 01/03/12
+all parsed as prose (360 / 777 / 1,272 output tokens); at 300 the call raised
+`LLMEmptyContentError … cut off at max_tokens=300 (300 completion tokens, 300 of them reasoning)`.
+The cut-off-with-text branch is covered only by the direct guard exercise above.
+
+**Spool insurance:** the owner copied the container spool to the persistent mount,
+`/home/data/spool-backup-20260915` (`baseline.jsonl` 17,117 B · `docs-mirror.jsonl` 58,730 B ·
+`profile-answers.jsonl` 294 B). Delete it once a post-deploy onboard has written rows. Not replayed,
+by design: a fresh onboard regenerates the records.
+
+**Found, then fixed (see the cut-off row):** the spooled section-12 record's `text` is the model's
+truncated raw JSON (`{"prose": "| Term |…`, cut off). The client raised only on an *empty* cut-off
+reply, and `baseline_deriver._parse_derived` stores a non-JSON reply as prose, so in-process ingest
+would have stored it as section 12 v1.
+
+**Not verified:** production (not deployed or committed yet; Step 6 pending the owner's approval); Postgres (no function added to either backend, since the shared functions call the
+existing router, so both stay in step by construction, but no PG run); `_saved_step_outcome`'s `error`
+branch in a real run; a rejected answer via write-through on the direct path; the orphan cleanup on
+Postgres.

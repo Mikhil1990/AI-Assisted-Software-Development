@@ -74,7 +74,9 @@ jobs:
               FIREWORKS_API_KEY="@Microsoft.KeyVault(VaultName=vyomgriddashboardkv;SecretName=fireworks-api-key)" \
               AGENT_LLM_PROVIDER=fireworks \
               AGENT_LLM_MODEL_BASELINE_DERIVER=accounts/fireworks/models/glm-5p3-flash \
-              AGENT_LLM_MAX_TOKENS_BASELINE_DERIVER=8000 \
+              AGENT_LLM_MAX_TOKENS_BASELINE_DERIVER=12000 \
+              AGENT_LLM_MAX_TOKENS_REPO_PROFILE_DERIVER=12000 \
+              AGENT_LLM_MAX_TOKENS_ONBOARDING_INTERVIEW=12000 \
               AGENT_MONITORING_APP_BASE_URL=https://app.vyomgrid.com \
               AGENT_MONITORING_FOUNDER_EMAILS=mikhil.shetty@vyomgrid.com \
               SMTP_HOST=smtp.gmail.com \

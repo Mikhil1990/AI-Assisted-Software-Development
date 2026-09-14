@@ -1092,14 +1092,36 @@ def fail_orphaned_jobs(conn: sqlite3.Connection) -> int:
     """Mark jobs a previous worker process left `running`/`cancel_requested` as `failed`.
     Called once when a worker pool starts; safe only because one pool runs per DB. Not
     requeued: a half-run job may already have pushed a branch, and running it twice is
-    worse than surfacing the failure."""
+    worse than surfacing the failure. A repo connection whose checklist a killed onboard
+    left at `running` is failed in the same pass — otherwise the panel polls it forever."""
     cur = conn.execute(
         "UPDATE jobs SET status = 'failed', error = ?, completed_at = ?, pid = NULL "
         "WHERE status IN ('running', 'cancel_requested')",
         ("Worker restarted while this job was running; it was not retried.", _now()),
     )
+    count = cur.rowcount
+    rows = conn.execute(
+        "SELECT id, onboarding_state FROM repo_connections WHERE onboarding_state LIKE '%running%'"
+    ).fetchall()
+    for row in rows:
+        state = _orphaned_onboarding_state(row["onboarding_state"])
+        if state is not None:
+            conn.execute("UPDATE repo_connections SET onboarding_state = ? WHERE id = ?", (state, row["id"]))
     conn.commit()
-    return cur.rowcount
+    return count
+
+
+def _orphaned_onboarding_state(raw: Optional[str]) -> Optional[str]:
+    """The `failed` form of an onboarding checklist left `running`, or `None` if it was not."""
+    try:
+        state = json.loads(raw or "")
+    except ValueError:
+        return None
+    if not isinstance(state, dict) or state.get("status") != "running":
+        return None
+    state["status"] = "failed"
+    state["error"] = "Worker restarted while this onboarding was running; it was not retried. Re-scan to run it again."
+    return json.dumps(state)
 
 
 def set_job_pid(conn: sqlite3.Connection, job_id: str, pid: int) -> None:

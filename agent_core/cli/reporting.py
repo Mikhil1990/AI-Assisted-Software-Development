@@ -184,7 +184,12 @@ def cmd_report_baseline(args: argparse.Namespace) -> int:
 
 
 def _post_or_spool_baseline(
-    body: dict, *, api_url: Optional[str], pat: Optional[str], flush_error: str = ""
+    body: dict,
+    *,
+    api_url: Optional[str],
+    pat: Optional[str],
+    flush_error: str = "",
+    org_id: Optional[str] = None,
 ) -> Optional[dict]:
     """Fail-open POST of one baseline section to `POST /api/baseline/sections` (unit D1).
 
@@ -192,8 +197,31 @@ def _post_or_spool_baseline(
     appending `body` to `~/.agent-platform/spool/baseline.jsonl` for the next flush. Never
     raises for a transport/auth/5xx failure — the spool is the retry mechanism (ADR 0044
     style). Shared by `agent-cli report-baseline` and `derive_and_report_baseline_section`.
+
+    With no PAT and an `org_id`, the caller is the hosted worker (DB access, no PAT by
+    design): the section is stored **directly** through the same `ingest_baseline_section`
+    the route calls, and a failure raises — a spool inside the container is never flushed
+    (ADR 0131).
     """
     have_creds = bool(api_url and pat)
+    if not have_creds and org_id:
+        from agent_monitoring import db as monitoring_db
+        from agent_monitoring.api._helpers import ingest_baseline_section
+
+        conn = monitoring_db.get_connection()
+        try:
+            row = ingest_baseline_section(
+                conn,
+                org_id,
+                repo_connection_id=body["repo_connection_id"],
+                arc42_section=body["arc42_section"],
+                text=body["text"],
+                produced_by=body.get("produced_by"),
+                input_digest=body.get("input_digest"),
+            )
+        finally:
+            conn.close()
+        return {"arc42_section": row["arc42_section"], "version": row["version"], "status": row["status"]}
     reason = ""
     if have_creds and not flush_error:
         from agent_core.hosted_client import HostedClientError, post_baseline_section
@@ -357,6 +385,7 @@ def derive_and_report_baseline_section(
     repo_connection_id: str,
     produced_by: Optional[str] = None,
     structural_paths: Optional[list] = None,
+    org_id: Optional[str] = None,
 ) -> dict:
     """Input-gated draft-and-report of one arc42 baseline section (unit D1, ADR 0048).
 
@@ -367,7 +396,8 @@ def derive_and_report_baseline_section(
        the same fail-open spool path `agent-cli report-baseline` uses
 
     A digest-GET transport failure is treated as "proceed to draft" (fail-open). Callers:
-    `cmd_onboard_repo` (01/03/12) and `cmd_open_dossier` (11/10).
+    `cmd_onboard_repo` (01/03/12) and `cmd_open_dossier` (11/10). `org_id` lets the hosted
+    worker (no PAT) gate and store in-process — see `_post_or_spool_baseline`.
     """
     from agent_core.baseline_deriver import (
         BaselineDeriver,
@@ -393,6 +423,17 @@ def derive_and_report_baseline_section(
                 return {"arc42_section": section, "input_digest": digest, "skipped": True}
         except HostedClientError:
             pass  # fail-open: draft anyway
+    elif org_id:
+        from agent_monitoring import db as monitoring_db
+        from agent_monitoring.api._helpers import get_baseline_section_input_digest
+
+        conn = monitoring_db.get_connection()
+        try:
+            stored = get_baseline_section_input_digest(conn, org_id, section)
+        finally:
+            conn.close()
+        if stored is not None and stored == digest:
+            return {"arc42_section": section, "input_digest": digest, "skipped": True}
 
     derived = BaselineDeriver(llm_client).derive(section, input_doc)
     text = derived.text
@@ -427,7 +468,9 @@ def derive_and_report_baseline_section(
     flushed_error = ""
     if api_url and pat:
         _f, _p, flushed_error = _flush_baseline_spool(api_url, pat)
-    result = _post_or_spool_baseline(body, api_url=api_url, pat=pat, flush_error=flushed_error)
+    result = _post_or_spool_baseline(
+        body, api_url=api_url, pat=pat, flush_error=flushed_error, org_id=org_id
+    )
     if result is None:
         return {"arc42_section": section, "input_digest": digest, "spooled": True}
     return {**result, "input_digest": digest, "skipped": False}

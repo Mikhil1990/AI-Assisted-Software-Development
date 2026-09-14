@@ -159,7 +159,7 @@ fails that job with captured stderr; no new `jobs` status.
 ## R7 — Job queue ⚠️
 
 1. `agent-cli enqueue <action> -- <argv…>` → `orchestrator.enqueue_job` → `db.create_job(action, args_json={"argv": [...]}, priority, timeout_seconds)` → status `queued`
-2. `agent-cli worker` → `JobWorkerPool.run_forever` (or `start()` in `agent-cli serve`) → **`db.fail_orphaned_jobs` once** (rows left `running`/`cancel_requested` by a previous process → `failed`, never requeued; assumes one pool per DB — 2026-09-13) → `_dispatch_loop` → `db.claim_next_job` (respects `AGENT_ORCHESTRATOR_MAX_WORKERS`, `MAX_PER_TENANT`)
+2. `agent-cli worker` → `JobWorkerPool.run_forever` (or `start()` in `agent-cli serve`) → **`db.fail_orphaned_jobs` once** (rows left `running`/`cancel_requested` by a previous process → `failed`, never requeued; any `repo_connections.onboarding_state` still `running` → `failed` with a Re-scan hint, 2026-09-15; assumes one pool per DB — 2026-09-13) → `_dispatch_loop` → `db.claim_next_job` (respects `AGENT_ORCHESTRATOR_MAX_WORKERS`, `MAX_PER_TENANT`)
 3. `_run_job` → `shlex.split(AGENT_ORCHESTRATOR_CLI_COMMAND) + [action] + argv` → `subprocess.Popen` → `db.set_job_pid`
 4. Exit 0 → `db.complete_job(status="succeeded")`; non-zero → `failed` + stderr captured; timeout → `_terminate_process`
 5. `pause`/`resume` act on **queued** jobs; `cancel` also terminates a **running** one by pid

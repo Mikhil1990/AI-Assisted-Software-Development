@@ -32,15 +32,25 @@ class LLMUsage(BaseModel):
 _TRUNCATED_FINISH_REASONS = {"length", "max_tokens"}
 
 
-class LLMEmptyContentError(RuntimeError):
-    """The provider returned a 200 with no usable content because the reply was cut off
-    at `max_tokens` (ADR 0122).
+class LLMTruncatedReplyError(RuntimeError):
+    """The provider says the reply was cut off at `max_tokens` (ADR 0132).
 
-    Raised rather than returned: a reasoning model that spends its whole completion
-    budget on `reasoning_content` hands back an empty `content` string, which every
-    consumer of an agent narrative reads as "nothing to report". Measured on
-    `change_impact` at `max_tokens: 4000` — 3/3 runs, 4,000 completion tokens, all of
-    them reasoning, zero characters of content.
+    Raised whether or not some text arrived: a cut-off reply that asked for JSON is broken
+    JSON, and a cut-off narrative is a report that stops mid-sentence — either one, stored
+    as if complete, is worse than a loud failure. Measured 2026-09-14 on the hosted
+    `baseline_deriver` (section 12): the reply stopped mid-`realized_by`, the parser fell
+    back to "raw text is the prose", and the broken JSON would have been stored as the
+    section.
+    """
+
+
+class LLMEmptyContentError(LLMTruncatedReplyError):
+    """A cut-off reply with no usable content at all (ADR 0122).
+
+    A reasoning model that spends its whole completion budget on `reasoning_content`
+    hands back an empty `content` string, which every consumer of an agent narrative
+    reads as "nothing to report". Measured on `change_impact` at `max_tokens: 4000` —
+    3/3 runs, 4,000 completion tokens, all of them reasoning, zero characters of content.
     """
 
 
@@ -53,24 +63,25 @@ def _guard_truncated_empty(
     completion_tokens: Optional[int] = None,
     reasoning_tokens: Optional[int] = None,
 ) -> str:
-    """Turn a truncated empty reply into a loud failure, and guarantee the `str` the
-    LLMClient protocol promises (a reasoning model may send `content: null`).
+    """Turn a truncated reply into a loud failure, and guarantee the `str` the LLMClient
+    protocol promises (a reasoning model may send `content: null`).
 
-    Deliberately narrow (ADR 0122 §3): only a reply the provider itself says was cut off
-    at the ceiling raises. An empty reply that finished normally is left alone — it has
-    not been observed, and raising on it would make every consumer fail on a model that
-    legitimately had nothing to say.
+    Only a reply the provider itself says was cut off at the ceiling raises (ADR 0122 §3,
+    widened by ADR 0132 to cover a cut-off reply that still carries text). An empty reply
+    that finished normally is left alone — it has not been observed, and raising on it
+    would make every consumer fail on a model that legitimately had nothing to say.
     """
     text = content or ""
-    if finish_reason in _TRUNCATED_FINISH_REASONS and not text.strip():
-        raise LLMEmptyContentError(
-            f"{model} returned no content: the reply was cut off at max_tokens="
+    if finish_reason in _TRUNCATED_FINISH_REASONS:
+        error = LLMEmptyContentError if not text.strip() else LLMTruncatedReplyError
+        what = "returned no content" if not text.strip() else f"returned a cut-off reply ({len(text)} chars)"
+        raise error(
+            f"{model} {what}: the reply was cut off at max_tokens="
             f"{max_tokens} ({completion_tokens} completion tokens, {reasoning_tokens} of "
             "them reasoning). Raise this agent's max_tokens ceiling — it is insurance, "
-            "not spend (ADR 0119 §2, ADR 0122)."
+            "not spend (ADR 0119 §2, ADR 0122, ADR 0132)."
         )
     return text
-
 
 
 @runtime_checkable

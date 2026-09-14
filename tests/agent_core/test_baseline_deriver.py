@@ -72,7 +72,7 @@ def test_non_candidate_llm_path_is_dropped_from_the_report(monkeypatch):
     monkeypatch.setenv("AGENT_PLATFORM_PAT", "pat-xyz")
     captured = {}
 
-    def fake_post_or_spool(body, *, api_url, pat, flush_error=""):
+    def fake_post_or_spool(body, *, api_url, pat, flush_error="", org_id=None):
         captured["body"] = body
         return {"arc42_section": body["arc42_section"], "version": 1, "status": "observed"}
 
@@ -118,7 +118,7 @@ def test_input_gate_skips_the_llm_on_an_unchanged_rederivation(monkeypatch):
     def fake_get_digest(*, api_url, pat, repo_connection_id, arc42_section, timeout=10.0):
         return store.get(arc42_section)
 
-    def fake_post_or_spool(body, *, api_url, pat, flush_error=""):
+    def fake_post_or_spool(body, *, api_url, pat, flush_error="", org_id=None):
         store[body["arc42_section"]] = body["input_digest"]
         return {"arc42_section": body["arc42_section"], "version": 1, "status": "observed"}
 

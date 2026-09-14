@@ -5,6 +5,7 @@ import os
 import shutil
 import sys
 import tempfile
+import threading
 from pathlib import Path
 from typing import Optional, Tuple
 
@@ -23,6 +24,9 @@ from agent_core.cli.reporting import (
     derive_and_report_baseline_section,
 )
 
+
+# How often the hosted parent re-reads the sandboxed child's progress file.
+_PROGRESS_POLL_SECONDS = 2.0
 
 ONBOARDING_STATE_SPOOL_PATH = Path.home() / ".agent-platform" / "spool" / "onboarding-state.jsonl"
 
@@ -161,25 +165,58 @@ def _run_materialize_sandboxed(
             "--credential-env-var", "AGENT_PLATFORM_ONBOARD_GIT_SECRET",
         ]
 
+    # Relay the child's progress lines into `on_progress` **while it runs**, not after it
+    # exits — otherwise the checklist is frozen for the whole clone/index, and a container
+    # restart mid-run loses every step. Only complete lines are relayed; the final drain
+    # after the child exits picks up whatever the last poll missed.
+    relayed = 0
+    relay_lock = threading.Lock()
+
+    def relay_new_progress() -> None:
+        nonlocal relayed
+        with relay_lock:
+            try:
+                complete = progress_file.read_text(encoding="utf-8").splitlines(keepends=True)
+            except FileNotFoundError:
+                return
+            complete = [ln for ln in complete if ln.endswith("\n")]
+            for line in complete[relayed:]:
+                relayed += 1
+                try:
+                    rec = json.loads(line)
+                except ValueError:
+                    continue
+                try:
+                    on_progress(rec["step"], rec["status"], rec["detail"])
+                except Exception as exc:  # noqa: BLE001 - a failed save must not kill the relay
+                    logger.warning("onboarding progress relay: %s", exc)
+
+    stop_relay = threading.Event()
+
+    def follow_progress() -> None:
+        while not stop_relay.wait(_PROGRESS_POLL_SECONDS):
+            relay_new_progress()
+
+    follower = threading.Thread(target=follow_progress, name="onboard-progress", daemon=True)
+    follower.start()
     sandbox_conf = resolve_sandbox_config(Path.cwd())
-    exit_code, stdout, stderr = sandbox.run_test_command(
-        cmd,
-        repo_root=work_dir,
-        docker_image=sandbox_conf["docker_image"],
-        timeout_seconds=sandbox_conf["timeout_seconds"],
-        memory=sandbox_conf["memory"],
-        cpus=sandbox_conf["cpus"],
-        network="bridge",  # the clone needs egress; sandbox_conf's/DEFAULT_NETWORK's "none" is untouched
-        extra_env=extra_env,
-    )
+    try:
+        exit_code, stdout, stderr = sandbox.run_test_command(
+            cmd,
+            repo_root=work_dir,
+            docker_image=sandbox_conf["docker_image"],
+            timeout_seconds=sandbox_conf["timeout_seconds"],
+            memory=sandbox_conf["memory"],
+            cpus=sandbox_conf["cpus"],
+            network="bridge",  # the clone needs egress; sandbox_conf's/DEFAULT_NETWORK's "none" is untouched
+            extra_env=extra_env,
+        )
+    finally:
+        stop_relay.set()
+        follower.join()
+    relay_new_progress()
 
     secrets_for_redaction = (credential[1],) if credential else ()
-    for line in _spool_lines(progress_file):
-        try:
-            rec = json.loads(line)
-        except ValueError:
-            continue
-        on_progress(rec["step"], rec["status"], rec["detail"])
 
     if exit_code != 0 and not result_file.is_file():
         err = redact_git_output((stderr or stdout or f"sandboxed onboarding exited {exit_code}")[-4000:], secrets_for_redaction)
@@ -338,13 +375,13 @@ def cmd_onboard_repo(args: argparse.Namespace) -> int:
     report_docs_mirror = None
     if org_id and connection_id:
         def derive_baseline(clone_dir: Path, codebase_map: dict) -> dict:
-            return _derive_onboarding_baseline_sections(clone_dir, codebase_map, connection_id)
+            return _derive_onboarding_baseline_sections(clone_dir, codebase_map, connection_id, org_id)
 
         # Unit D7 / ADR 0075: discover the repo's documentation file set from the same
         # already-materialized clone and report it to the hosted mirror. Best-effort —
         # standalone CLI use (no org/connection) skips it, same as the baseline step.
         def report_docs_mirror(clone_dir: Path, codebase_map: dict) -> dict:
-            return _discover_and_report_docs_mirror(clone_dir, connection_id)
+            return _discover_and_report_docs_mirror(clone_dir, connection_id, org_id)
 
     # Unit D6 / ADR 0071 + ADR 0077: after the map is built, run the onboarding
     # interview against the org's single product profile (org ≡ tenant, ADR 0067).
@@ -546,12 +583,41 @@ def _flush_profile_answer_spool(api_url: str, pat: str) -> Tuple[int, int, str]:
 
 
 def _post_or_spool_profile_answer(
-    body: dict, *, api_url: Optional[str], pat: Optional[str], flush_error: str = ""
+    body: dict,
+    *,
+    api_url: Optional[str],
+    pat: Optional[str],
+    flush_error: str = "",
+    org_id: Optional[str] = None,
 ) -> Optional[dict]:
     """Fail-open POST of one profile answer to `POST /api/profile/answers` (unit D6,
     sibling of `_post_or_spool_baseline`). Returns the server's
-    `{field_key, version, status}` on success, else `None` after spooling."""
+    `{field_key, version, status}` on success, else `None` after spooling.
+
+    With no PAT and an `org_id` (the hosted worker), the answer is stored directly through
+    the route's own `ingest_profile_answer` (ADR 0131); a rejected answer is logged and
+    returns `None` — never spooled, since nothing in the container would flush it."""
     have_creds = bool(api_url and pat)
+    if not have_creds and org_id:
+        from agent_monitoring.api._helpers import ingest_profile_answer
+
+        conn = monitoring_db.get_connection()
+        try:
+            row = ingest_profile_answer(
+                conn,
+                org_id,
+                product_profile_id=body["product_profile_id"],
+                field_key=body["field_key"],
+                value=body.get("value"),
+                produced_by=body.get("produced_by"),
+                unknown=bool(body.get("unknown")),
+            )
+            return {"field_key": row["field_key"], "version": row["version"], "status": row["status"]}
+        except Exception as exc:  # noqa: BLE001 - one bad answer must not end the interview
+            logger.warning("profile answer %s not saved: %s", body.get("field_key"), exc)
+            return None
+        finally:
+            conn.close()
     reason = ""
     if have_creds and not flush_error:
         from agent_core.hosted_client import HostedClientError, post_profile_answer
@@ -666,6 +732,8 @@ def run_and_report_onboarding_interview(
     if api_url and pat:
         _f, _p, flush_error = _flush_profile_answer_spool(api_url, pat)
 
+    not_saved: list = []
+
     def report_answer(field_key: str, value, produced_by: str) -> None:
         body = {
             "product_profile_id": product_profile_id,
@@ -673,17 +741,24 @@ def run_and_report_onboarding_interview(
             "value": value,
             "produced_by": produced_by,
         }
-        _post_or_spool_profile_answer(body, api_url=api_url, pat=pat, flush_error=flush_error)
+        if _post_or_spool_profile_answer(
+            body, api_url=api_url, pat=pat, flush_error=flush_error, org_id=org_id
+        ) is None:
+            not_saved.append(field_key)
 
     started = time.monotonic()
     interview = OnboardingInterview(llm_client, ontology)
     stats = interview.run(existing_answers=existing_answers, detected=detected, report_answer=report_answer)
     stats["wall_clock_seconds"] = round(time.monotonic() - started, 3)
     stats["skipped"] = False
+    if not_saved:
+        stats["not_saved"] = not_saved
     return stats
 
 
-def _discover_and_report_docs_mirror(clone_dir: Path, repo_connection_id: str) -> dict:
+def _discover_and_report_docs_mirror(
+    clone_dir: Path, repo_connection_id: str, org_id: Optional[str] = None
+) -> dict:
     """Onboarding's documentation-mirror step (unit D7, ADR 0075) — the
     `_derive_onboarding_baseline_sections` sibling, but **best-effort**: it needs no LLM
     credentials, and a transport failure spools rather than failing the onboard.
@@ -691,7 +766,9 @@ def _discover_and_report_docs_mirror(clone_dir: Path, repo_connection_id: str) -
     Walks the recognized documentation roots of the just-materialized clone
     (`onboarding.discover_doc_mirror_files`) and reports the *complete* current file set
     through the same fail-open ingest + spool discipline `agent-cli report-docs-mirror`
-    uses (the backend reconciles to exactly this list — ADR 0075 Decision 3)."""
+    uses (the backend reconciles to exactly this list — ADR 0075 Decision 3). With no PAT
+    and an `org_id` (the hosted worker) it reconciles in-process through the route's own
+    `ingest_doc_mirror_files` instead (ADR 0131); a failure there raises."""
     from agent_core.agents.onboarding import discover_doc_mirror_files
 
     files, stats = discover_doc_mirror_files(clone_dir)
@@ -700,6 +777,18 @@ def _discover_and_report_docs_mirror(clone_dir: Path, repo_connection_id: str) -
     api_url = resolve_api_url()
     pat = os.environ.get("AGENT_PLATFORM_PAT")
     have_creds = bool(api_url and pat)
+
+    if not have_creds and org_id:
+        from agent_monitoring.api._helpers import ingest_doc_mirror_files
+
+        conn = monitoring_db.get_connection()
+        try:
+            rows = ingest_doc_mirror_files(
+                conn, org_id, repo_connection_id=repo_connection_id, files=files
+            )
+        finally:
+            conn.close()
+        return {**stats, "reported": True, "spooled": False, "stored": len(rows)}
 
     flush_error = ""
     if have_creds:
@@ -741,7 +830,7 @@ def _read_first_file(root: Path, rel_paths: list) -> str:
 
 
 def _derive_onboarding_baseline_sections(
-    clone_dir: Path, codebase_map: dict, repo_connection_id: str
+    clone_dir: Path, codebase_map: dict, repo_connection_id: str, org_id: Optional[str] = None
 ) -> dict:
     """Onboarding's baseline-derivation step (unit D1, `tasks/01` step 6a / ADR 0048 §4).
 
@@ -800,6 +889,7 @@ def _derive_onboarding_baseline_sections(
             llm_client=llm_client,
             repo_connection_id=repo_connection_id,
             structural_paths=structural_artifacts(section, **section_kwargs),
+            org_id=org_id,
         )
         if outcome.get("skipped"):
             sections[section] = "skipped"
@@ -807,7 +897,8 @@ def _derive_onboarding_baseline_sections(
             sections[section] = "spooled"
         else:
             sections[section] = f"v{outcome.get('version')}"
-    return {"sections": sections}
+    spooled = [k for k, v in sections.items() if v == "spooled"]
+    return {"sections": sections, **({"spooled": spooled} if spooled else {})}
 
 
 def _draft_and_store_repo_profile(

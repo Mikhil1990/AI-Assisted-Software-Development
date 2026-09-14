@@ -64,6 +64,11 @@ over `POST .../onboarding-state` (same `AGENT_PLATFORM_API_URL`/`AGENT_PLATFORM_
 auth as `report-run`, same fail-open discipline, sibling spool
 `~/.agent-platform/spool/onboarding-state.jsonl`) instead of a direct DB write. `--repo-path
 <checkout>` skips the clone step entirely against an existing local checkout and never deletes it.
+The **hosted** worker has DB access and no PAT by design, so the onboarding outputs (baseline
+sections, documentation mirror, interview answers) are stored **in-process** through the same
+`agent_monitoring/api/_helpers.py::ingest_*` functions the ingest routes call — never spooled inside
+the container, whose filesystem outside `/home` does not survive a restart
+([ADR 0131](../decisions/0131-the-hosted-worker-stores-runtime-ingest-in-process-through-the-routes-own-function.md)).
 The **`hosted`** path — the hosted job worker clones and indexes — is the pre-X3 behaviour, still
 available as an opt-in, and is where a per-provider credential (`agent_core/git_credentials.py`
 frozen dispatch: GitHub App installation token, or a `SecretResolver` PAT for ADO/GitLab/Bitbucket) is
@@ -108,7 +113,10 @@ multi-tenancy.
   on every push to `main` touching `agent_monitoring/`, `agent_core/`, `agent_human/`, the
   Dockerfile/`.dockerignore`, `config/config.example.json` or `claude_plugin/skills/`. The same
   workflow sets the non-secret app settings (`AGENT_LLM_PROVIDER`, `AGENT_MONITORING_APP_BASE_URL`,
-  `AGENT_MONITORING_FOUNDER_EMAILS`, the baseline-deriver overrides). The workflow authenticates to Azure via OIDC federated credential (app
+  `AGENT_MONITORING_FOUNDER_EMAILS`, the baseline-deriver overrides, and — since 2026-09-15 —
+  `AGENT_LLM_MAX_TOKENS_{BASELINE_DERIVER,REPO_PROFILE_DERIVER,ONBOARDING_INTERVIEW}=12000`, the ADR 0122
+  ceiling for the three reasoning-model onboarding passes (a cut-off reply now raises, [ADR 0132](../decisions/0132-any-reply-the-provider-marks-as-cut-off-raises-at-the-client.md)); only a **per-agent**
+  setting beats the shipped `config.example.json`'s `llm.max_tokens: 4000`). The workflow authenticates to Azure via OIDC federated credential (app
   `vyomgrid-dashboard-deploy`, trusts `repo:Mikhil1990/AI-Assisted-Software-Development:ref:refs/heads/main`) —
   no long-lived Azure secret stored in GitHub.
 - **Persistence**: SQLite file at `/home/data/agent_monitoring.db` — App Service's `/home` mount
@@ -148,6 +156,11 @@ multi-tenancy.
   The App Service's system-assigned managed identity holds `get`/`list` access; no other
   principal has standing access by default — a deploy session that needs to rotate a secret
   grants itself `set` temporarily rather than leaving broad access configured.
+  **Approved exception (2026-09-14, by the owner):** the CI identity `vyomgrid-dashboard-deploy`
+  (appId `792a5823-72b6-42e5-a88a-38cf9df556e2`) holds **standing** `get`/`list`/`set` on this vault,
+  because `deploy-dashboard.yml` writes `fireworks-api-key` from a GitHub secret on every deploy. It
+  is scoped to that one workflow on `main` through its federated credential; remove the grant if that
+  step is ever dropped.
 
   **Rotating `github-app-private-key`** — GitHub lets an App hold more than one private key at
   once, so there is no outage window: (1) in the App's settings (`github.com/settings/apps/vyomgrid-sdlc`

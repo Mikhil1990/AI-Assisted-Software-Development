@@ -152,7 +152,8 @@ infrastructure:
   concurrency limit, a per-tenant cap (so one noisy tenant can't starve others), and a hard
   wall-clock timeout that kills the subprocess on expiry. Start/pause/resume/cancel are exposed as
   `/api/jobs/*` endpoints. On start it marks jobs a previous process left running as `failed`
-  (never requeued — a half-run job may already have pushed a branch); this assumes one pool per DB.
+  (never requeued — a half-run job may already have pushed a branch), and in the same pass fails any
+  repo connection's onboarding checklist still at `running`; this assumes one pool per DB.
 - **`retry_with_backoff()`** — the default LLM engine had no retry at all; one transient subprocess
   or network hiccup failed a whole run.
 

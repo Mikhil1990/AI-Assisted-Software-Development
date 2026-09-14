@@ -41,7 +41,7 @@ def _onboard_args(checkout: Path, **overrides):
 def _isolated_spool(tmp_path, monkeypatch):
     monkeypatch.setattr(cli.onboard, "ONBOARDING_STATE_SPOOL_PATH", tmp_path / "onboarding-state.jsonl")
     monkeypatch.setattr(
-        cli.onboard, "_derive_onboarding_baseline_sections", lambda clone_dir, codebase_map, connection_id: {}
+        cli.onboard, "_derive_onboarding_baseline_sections", lambda clone_dir, codebase_map, connection_id, org_id=None: {}
     )
 
     def fake_generate_map(self, clone_dir: Path, scan_root: str) -> Path:

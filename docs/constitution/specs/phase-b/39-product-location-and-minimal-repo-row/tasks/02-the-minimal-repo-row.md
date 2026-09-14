@@ -16,6 +16,14 @@ verified.
   fourth by judgment.
 - Read `pages/Settings/{ReposSection,OnboardingPanel,ConnectRepoForm}.tsx` and `_onboarding_prerequisites`
   in `agent_monitoring/api/_app.py`.
+- **A frozen checklist during a hosted run is known, not yours to fix** (added 2026-09-14, no scope
+  change): the server saves clone/index progress only when the sandboxed step exits — a separate
+  code-lane candidate in the [unit catalog](../../../../../roadmap/unit-catalog.md) U2 entry. When
+  capturing screenshots of a running hosted onboard, expect no step change until the end; do not add
+  polling or server logic for it here.
+  - *2026-09-15:* fixed in code — the parent now relays progress every 2 s while the sandboxed step
+    runs, and a container restart now ends the checklist `failed` (with a Re-scan hint) instead of
+    `running` forever; verified locally, **not yet on production** until deployed.
 
 ## Steps
 

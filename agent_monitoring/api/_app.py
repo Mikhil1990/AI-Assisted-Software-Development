@@ -2354,20 +2354,6 @@ def create_app(
         finally:
             conn.close()
 
-    def _resolve_org_product_id(conn, org_id: str) -> str:
-        """The org's single product profile id (ADR 0077; ADR 0092 §1 — the scope
-        `baseline_sections` keys to). Get-or-created on first need, named after the org."""
-        from agent_core.ontology import CURRENT_ONTOLOGY_VERSION
-
-        org = db.get_org(conn, org_id)
-        product = db.get_or_create_org_product_profile(
-            conn,
-            org_id,
-            name=(org or {}).get("name") or "Product",
-            ontology_version=CURRENT_ONTOLOGY_VERSION,
-        )
-        return product["id"]
-
     @app.post("/api/baseline/sections", status_code=201)
     def api_ingest_baseline_section(
         body: BaselineSectionIngestRequest, identity: Identity = Depends(require_org_identity)
@@ -2392,58 +2378,17 @@ def create_app(
             input_digest = None
         conn = db.get_connection(app.state.db_path)
         try:
-            connection = db.get_repo_connection(conn, identity.org_id, body.repo_connection_id)
-            if not connection:
-                raise HTTPException(
-                    status_code=404,
-                    detail=f"repo connection {body.repo_connection_id!r} not found",
-                )
-            # Product scope lift (unit D8, ADR 0092 §1): `repo_connection_id` still
-            # names the caller's connection for the 404 check above — an
-            # authorization check, not a scoping one — but the row itself is keyed
-            # to the org's product profile.
-            product_id = _resolve_org_product_id(conn, identity.org_id)
-            before = db.get_baseline_section(
-                conn, identity.org_id, product_id, body.arc42_section
-            )
-            row = db.upsert_baseline_section(
+            row = ingest_baseline_section(
                 conn,
                 identity.org_id,
-                id=str(uuid.uuid4()),
-                product_id=product_id,
+                repo_connection_id=body.repo_connection_id,
                 arc42_section=body.arc42_section,
                 text=body.text,
                 produced_by=produced_by,
                 input_digest=input_digest,
             )
-            changed = (
-                before is None
-                or before["version"] != row["version"]
-                or before["updated_at"] != row["updated_at"]
-            )
-            # Staleness propagation (unit D3): only on a real version bump — a no-op
-            # ingest or a first insert must not fire. Best-effort — a recompute failure
-            # must not 500 the ingest (the section still stored; it recomputes next time).
-            prior_version = before["version"] if before else 0
-            if changed and row["version"] > prior_version:
-                try:
-                    # `recompute_section_staleness` is unmodified (ADR 0092 §3 — no
-                    # second staleness path): its `repo_connection_id` keyword is the
-                    # scoping key it passes straight through to `get_baseline_section`,
-                    # which is now `product_id`-keyed. Feed it the resolved product_id.
-                    recompute_section_staleness(
-                        conn,
-                        identity.org_id,
-                        repo_connection_id=product_id,
-                        arc42_section=body.arc42_section,
-                        current_version=row["version"],
-                    )
-                except Exception:  # noqa: BLE001 - surfaced-not-enforced, never fatal
-                    logger.exception(
-                        "staleness recompute failed for %s/%s",
-                        body.repo_connection_id,
-                        body.arc42_section,
-                    )
+        except LookupError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
         finally:
             conn.close()
         return {
@@ -2466,19 +2411,14 @@ def create_app(
         """
         conn = db.get_connection(app.state.db_path)
         try:
-            connection = db.get_repo_connection(conn, identity.org_id, body.repo_connection_id)
-            if not connection:
-                raise HTTPException(
-                    status_code=404,
-                    detail=f"repo connection {body.repo_connection_id!r} not found",
-                )
-            rows = db.replace_doc_mirror_files(
+            rows = ingest_doc_mirror_files(
                 conn,
                 identity.org_id,
                 repo_connection_id=body.repo_connection_id,
                 files=[{"path": f.path, "text": f.text} for f in body.files],
-                produced_by="onboarding",
             )
+        except LookupError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
         finally:
             conn.close()
         return {
@@ -3030,86 +2970,6 @@ def create_app(
             conn.close()
         return profile
 
-    def _write_through_org_runtime_config(conn, org_id: str, field_key: str, value, updated_by: Optional[str]) -> None:
-        """Write one profile answer through to `org_runtime_config` (unit D6, ADR 0071
-        §4, tasks/02 Step 4) via the **same** validated path `PUT
-        /api/orgs/{id}/runtime-config` uses — `_validate_binding_reference` still runs,
-        and the full-replace upsert reads the existing row first so an unrelated field
-        already set there is preserved (Review Note 1: never a second authoritative
-        copy)."""
-        existing = db.get_org_runtime_config(conn, org_id) or {}
-        kwargs = {
-            "deployment_model": existing.get("deployment_model", "B"),
-            "cloud_provider": existing.get("cloud_provider"),
-            "key_vault_uri": existing.get("key_vault_uri"),
-            "secrets_manager_arn": existing.get("secrets_manager_arn"),
-            "secret_manager_project": existing.get("secret_manager_project"),
-            "github_installation_id": existing.get("github_installation_id"),
-            "ado_organization": existing.get("ado_organization"),
-            "ado_project": existing.get("ado_project"),
-            "updated_by": updated_by,
-        }
-        if field_key == "deployment_model":
-            if value not in ALLOWED_DEPLOYMENT_MODELS:
-                raise HTTPException(
-                    status_code=422,
-                    detail=f"deployment_model must be one of {list(ALLOWED_DEPLOYMENT_MODELS)}",
-                )
-            kwargs["deployment_model"] = value
-        elif field_key == "cloud_provider":
-            if value != "none" and value not in CLOUD_BINDING_FIELD:
-                raise HTTPException(
-                    status_code=422,
-                    detail=f"cloud_provider must be one of {list(CLOUD_BINDING_FIELD)} or 'none'",
-                )
-            kwargs["cloud_provider"] = None if value == "none" else value
-        elif field_key == "cloud_secret_binding":
-            provider = kwargs["cloud_provider"]
-            if not provider or provider not in CLOUD_BINDING_FIELD:
-                raise HTTPException(
-                    status_code=422,
-                    detail="cloud_secret_binding requires cloud_provider to be answered first",
-                )
-            binding_field = CLOUD_BINDING_FIELD[provider]
-            _validate_binding_reference(binding_field, value)
-            kwargs[binding_field] = value
-        elif field_key in ("github_installation_id", "ado_organization", "ado_project"):
-            kwargs[field_key] = value
-        else:
-            return
-        db.upsert_org_runtime_config(conn, org_id, **kwargs)
-
-    def _maybe_open_profile_ratification_gates(conn, org_id: str, profile: dict, ontology) -> None:
-        """A `profile_ratification` gate opens per category once that category's
-        required fields are all answered (unit D6, tasks/02 Step 5) — checked after
-        every answer, idempotent via `find_open_profile_ratification`. Best-effort: a
-        failure here must not fail the answer ingest that triggered it."""
-        from agent_core.ontology import compute_completeness
-
-        answers = db.get_profile_answers(conn, org_id, profile["id"])
-        answers_by_key = {a["field_key"]: a for a in answers}
-        completeness = compute_completeness(ontology, answers)
-        for cat in ontology.categories:
-            cat_required = [f for f in cat.fields if f.required]
-            if not cat_required:
-                continue
-            stats = completeness["by_category"][cat.key]
-            if stats["answered"] != stats["total"]:
-                continue
-            if db.find_open_profile_ratification(conn, org_id, profile["id"], cat.key):
-                continue
-            target_versions = {
-                f.key: answers_by_key[f.key]["version"]
-                for f in cat_required
-                if f.key in answers_by_key
-            }
-            if target_versions:
-                db.create_profile_ratification_approval(
-                    conn, org_id,
-                    product_profile_id=profile["id"], category=cat.key,
-                    target_versions=target_versions,
-                )
-
     @app.post("/api/profile/answers", status_code=201)
     def api_ingest_profile_answer(
         body: ProfileAnswerIngestRequest, identity: Identity = Depends(require_org_identity)
@@ -3119,45 +2979,22 @@ def create_app(
         never stored (VD1, Review Note 2). A field declaring `writes_through_to` is
         written through to its authoritative surface with that surface's own validation
         (Step 4) — the profile row only records that it was asked and answered."""
-        from agent_core.ontology import UNKNOWN_ANSWER, load_ontology
-
         conn = db.get_connection(app.state.db_path)
         try:
-            profile = db.get_product_profile(conn, identity.org_id, body.product_profile_id)
-            if not profile:
-                raise HTTPException(status_code=404, detail="product profile not found")
-            ontology = load_ontology(version=profile["ontology_version"])
-            try:
-                field = ontology.field(body.field_key)
-            except KeyError:
-                raise HTTPException(
-                    status_code=422, detail=f"unknown ontology field_key: {body.field_key!r}"
-                )
-
-            value = UNKNOWN_ANSWER if body.unknown else body.value
-            row = db.upsert_profile_answer(
-                conn, identity.org_id,
-                id=str(uuid.uuid4()),
-                product_profile_id=profile["id"],
+            row = ingest_profile_answer(
+                conn,
+                identity.org_id,
+                product_profile_id=body.product_profile_id,
                 field_key=body.field_key,
-                value=value,
+                value=body.value,
                 produced_by=body.produced_by,
+                unknown=body.unknown,
+                updated_by=identity.user_id,
             )
-
-            # Write-through (Step 4): only a confirmed answer, never a bare 'auto'
-            # proposal (Review Note 4 — an auto value is proposed, not silently
-            # accepted), and never an "I don't know".
-            if field.writes_through_to == "org_runtime_config" and body.produced_by != "auto" and not body.unknown:
-                _write_through_org_runtime_config(
-                    conn, identity.org_id, body.field_key, value, identity.user_id
-                )
-
-            try:
-                _maybe_open_profile_ratification_gates(conn, identity.org_id, profile, ontology)
-            except Exception:  # noqa: BLE001 - gate-opening is best-effort, never fatal
-                logger.exception(
-                    "profile_ratification gate check failed for profile %s", profile["id"]
-                )
+        except LookupError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
         finally:
             conn.close()
         return {"field_key": row["field_key"], "version": row["version"], "status": row["status"]}

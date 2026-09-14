@@ -34,6 +34,7 @@ def _derive_dossier_baseline_section(
     clone_dir: Path,
     repo_connection_id: str,
     produced_by: str,
+    org_id: str,
     structural_paths: Optional[list] = None,
 ) -> None:
     """Best-effort baseline derivation for a dossier/PR section (unit D1 `tasks/02` step
@@ -49,6 +50,7 @@ def _derive_dossier_baseline_section(
             repo_connection_id=repo_connection_id,
             produced_by=produced_by,
             structural_paths=structural_paths,
+            org_id=org_id,
         )
     except Exception as exc:  # noqa: BLE001 - baseline derivation must not break dossier open
         logger.warning(
@@ -271,6 +273,7 @@ def cmd_open_dossier(args: argparse.Namespace) -> int:
                 clone_dir=clone_dir,
                 repo_connection_id=repo_connection_id,
                 produced_by="baseline-deriver:change-impact+incident-learning",
+                org_id=org_id,
                 structural_paths=structural_artifacts("11", **_kw_11),
             )
 
@@ -309,6 +312,7 @@ def cmd_open_dossier(args: argparse.Namespace) -> int:
                 clone_dir=clone_dir,
                 repo_connection_id=repo_connection_id,
                 produced_by="baseline-deriver:feature-build",
+                org_id=org_id,
                 structural_paths=structural_artifacts("10", **_kw_10),
             )
 
