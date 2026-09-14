@@ -2384,3 +2384,20 @@ against ADR 0078) and item 10 (email — needs an SMTP provider and a Key Vault 
 
 **Next.** Push is the deploy (K8 — not done). After it: one hosted onboard to confirm the `map` step,
 then item 2 (Mode A) and item 10 (SMTP provider choice).
+
+---
+
+## 2026-09-14 — Email turned on: Gmail SMTP with a Key Vault app password (audit item 10)
+
+Stream `deployment`. The user chose Gmail SMTP from `mikhil.shetty@vyomgrid.com` for the pilot. Google
+App Password stored as Key Vault secret `smtp-password`; the deploy workflow now sets `SMTP_HOST=smtp.gmail.com`,
+`SMTP_PORT=587`, `SMTP_USER`/`SMTP_FROM=mikhil.shetty@vyomgrid.com`, and `SMTP_PASSWORD` as a
+`@Microsoft.KeyVault(...)` reference. No code change — `integrations/email.py::email_client_from_env` already
+reads these. Secret row added to `architecture/07`.
+
+**Verified:** `az keyvault secret show … smtp-password --query attributes.enabled` → `true`; a local send through
+`email_client_from_env().send(...)` with the vault value → `True` (Gmail accepted STARTTLS + login).
+**Not verified:** an email sent by the hosted app itself (first real notification after this deploy).
+**Limits:** Gmail Workspace caps ~2,000 messages/day and every email comes from a personal address — replace
+with a dedicated sender before customers. The app password was pasted into a chat session; rotate it if that
+transcript is shared. Audit item 2 (non-GitHub secret-store access) remains open.

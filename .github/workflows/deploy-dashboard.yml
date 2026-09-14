@@ -77,6 +77,11 @@ jobs:
               AGENT_LLM_MAX_TOKENS_BASELINE_DERIVER=8000 \
               AGENT_MONITORING_APP_BASE_URL=https://app.vyomgrid.com \
               AGENT_MONITORING_FOUNDER_EMAILS=mikhil.shetty@vyomgrid.com \
+              SMTP_HOST=smtp.gmail.com \
+              SMTP_PORT=587 \
+              SMTP_USER=mikhil.shetty@vyomgrid.com \
+              SMTP_FROM=mikhil.shetty@vyomgrid.com \
+              SMTP_PASSWORD="@Microsoft.KeyVault(VaultName=vyomgriddashboardkv;SecretName=smtp-password)" \
             --output none
 
       - name: Restart to pick up the new image
