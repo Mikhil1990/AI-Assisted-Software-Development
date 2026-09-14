@@ -1,6 +1,6 @@
 # 0018. Phase D's four-location navigation model wins; dashboard-spec.md's routes and per-persona rendering are superseded
 
-**Status:** Accepted — the four-location shell is **built** (spec phase-d/04, 2026-08-23). The 2026-08-27 amendment's self-service persona-claiming clause is superseded by [0037](0037-persona-slots-are-admin-assigned-display-is-open-to-all.md)/[0050](0050-persona-slot-assignment-replaces-self-service-claiming-with-admin-assignment.md) — see the second amendment below.
+**Status:** Accepted — the four-location shell is **built** (spec phase-d/04, 2026-08-23). The 2026-08-27 amendment's self-service persona-claiming clause is superseded by [0037](0037-persona-slots-are-admin-assigned-display-is-open-to-all.md)/[0050](0050-persona-slot-assignment-replaces-self-service-claiming-with-admin-assignment.md) — see the second amendment below. The location list is amended by [0129](0129-product-is-a-shell-location-what-the-platform-knows-about-the-product-lives-there-not-in-settings.md) — see the third amendment.
 **Date:** 2026-08-23
 
 ## Context
@@ -103,3 +103,10 @@ deleted the claim mechanism (route, request model, SPA buttons). The 2026-08-27 
 "persona↔human assignment in the dossier flow is self-service precisely because there is no role system
 to assign through" — states the reverse of settled truth and is retired. This ADR's own decision (one
 shell for every user; no per-persona content or navigation) is untouched.
+
+## Third amendment (2026-09-14) — the location list is six, not four
+
+[ADR 0129](0129-product-is-a-shell-location-what-the-platform-knows-about-the-product-lives-there-not-in-settings.md)
+adds **Product** and records **Sessions** (added by unit P5 without an ADR). The list is now Inbox ·
+Activity · Product · Agents · Sessions · Settings. This ADR's grammar is untouched: one shell for every
+user, and intake / in-progress work stay states within Activity and the Inbox.

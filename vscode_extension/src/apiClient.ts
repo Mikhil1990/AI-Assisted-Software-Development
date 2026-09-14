@@ -7,17 +7,30 @@ import { Approval, Me, Run, RunContextResponse } from "./types";
 
 export class ApiError extends Error {}
 
+const REQUEST_TIMEOUT_MS = 15_000;
+
 export class ApiClient {
   constructor(
     private readonly baseUrl: string,
     private readonly token: string,
   ) {}
 
+  // AbortSignal.timeout guards against a stale keep-alive socket: after the machine sleeps,
+  // a reused connection can hang indefinitely instead of erroring, freezing the status-bar poll.
   private async request<T>(path: string, init?: RequestInit): Promise<T> {
-    const response = await fetch(`${this.baseUrl}${path}`, {
-      ...init,
-      headers: { ...(init?.headers ?? {}), Authorization: `Bearer ${this.token}` },
-    });
+    let response: Response;
+    try {
+      response = await fetch(`${this.baseUrl}${path}`, {
+        ...init,
+        headers: { ...(init?.headers ?? {}), Authorization: `Bearer ${this.token}` },
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+    } catch (err) {
+      if (err instanceof Error && err.name === "TimeoutError") {
+        throw new ApiError(`Request to ${path} timed out after ${REQUEST_TIMEOUT_MS}ms`);
+      }
+      throw err;
+    }
     if (!response.ok) {
       let detail = `${response.status} ${response.statusText}`;
       try {

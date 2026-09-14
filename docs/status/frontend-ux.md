@@ -5,20 +5,22 @@
 
 ### Entry index — newest first
 
-10 entries, 838 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
+12 entries, 912 lines. **Read this table, then `sed -n '<start>,<end>p'` only the entry you need** — do not read the whole ledger. Nothing here is a substitute for the entries themselves; it is a table of contents over them.
 
 | Date | Entry | Lines |
 |---|---|---|
-| 2026-09-12 | [The four items the help-docs session left open are closed (code lane, `/tech-change`)](#2026-09-12-the-four-items-the-help-docs-session-left-open-are-closed-code-lane-tech-change) | 713–861 |
-| 2026-09-12 | [The three customer help docs are cleaned, then published into the app (code lane, `/tech-change`](#2026-09-12-the-three-customer-help-docs-are-cleaned-then-published-into-the-app-code-lane-tech-change) | 546–712 |
-| 2026-09-10 | [Connector results read cleanly, and every raw provider string stays one click away (code lane, `](#2026-09-10-connector-results-read-cleanly-and-every-raw-provider-string-stays-one-click-away-code-lane-tech-change) | 444–545 |
-| 2026-09-10 | [A6 session 1: the size scale, the shared primitives, and the two highest-traffic files migrated](#2026-09-10-a6-session-1-the-size-scale-the-shared-primitives-and-the-two-highest-traffic-files-migrated-code-lane-tech-change) | 324–443 |
-| 2026-09-09 | [UI legibility pass part 2, and the `ui_review` card stops showing file paths (code lane, `/tech-](#2026-09-09-ui-legibility-pass-part-2-and-the-uireview-card-stops-showing-file-paths-code-lane-tech-change) | 184–323 |
-| 2026-09-09 | [UI legibility pass for non-technical personas (code lane, `/tech-change`)](#2026-09-09-ui-legibility-pass-for-non-technical-personas-code-lane-tech-change) | 99–183 |
-| 2026-09-05 | [P8 founder-link org founding (Mode A, no code)](#2026-09-05-p8-founder-link-org-founding-mode-a-no-code) | 92–98 |
-| 2026-09-04 | [Frontend test harness added (vitest + RTL); the "no frontend test runner" note is now stale](#2026-09-04-frontend-test-harness-added-vitest-rtl-the-no-frontend-test-runner-note-is-now-stale) | 50–91 |
-| 2026-08-31 | [Agents page first-load (SDK import deferred)](#2026-08-31-agents-page-first-load-sdk-import-deferred) | 43–49 |
-| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 39–42 |
+| 2026-09-14 | [VS Code extension: bare `fetch` could hang forever after laptop sleep (code lane, `/tech-change`](#2026-09-14-vs-code-extension-bare-fetch-could-hang-forever-after-laptop-sleep-code-lane-tech-change) | 902–937 |
+| 2026-09-14 | [U1 Mode A: the Product location and a minimal repo row (docs lane, no code)](#2026-09-14-u1-mode-a-the-product-location-and-a-minimal-repo-row-docs-lane-no-code) | 865–901 |
+| 2026-09-12 | [The four items the help-docs session left open are closed (code lane, `/tech-change`)](#2026-09-12-the-four-items-the-help-docs-session-left-open-are-closed-code-lane-tech-change) | 715–864 |
+| 2026-09-12 | [The three customer help docs are cleaned, then published into the app (code lane, `/tech-change`](#2026-09-12-the-three-customer-help-docs-are-cleaned-then-published-into-the-app-code-lane-tech-change) | 548–714 |
+| 2026-09-10 | [Connector results read cleanly, and every raw provider string stays one click away (code lane, `](#2026-09-10-connector-results-read-cleanly-and-every-raw-provider-string-stays-one-click-away-code-lane-tech-change) | 446–547 |
+| 2026-09-10 | [A6 session 1: the size scale, the shared primitives, and the two highest-traffic files migrated](#2026-09-10-a6-session-1-the-size-scale-the-shared-primitives-and-the-two-highest-traffic-files-migrated-code-lane-tech-change) | 326–445 |
+| 2026-09-09 | [UI legibility pass part 2, and the `ui_review` card stops showing file paths (code lane, `/tech-](#2026-09-09-ui-legibility-pass-part-2-and-the-uireview-card-stops-showing-file-paths-code-lane-tech-change) | 186–325 |
+| 2026-09-09 | [UI legibility pass for non-technical personas (code lane, `/tech-change`)](#2026-09-09-ui-legibility-pass-for-non-technical-personas-code-lane-tech-change) | 101–185 |
+| 2026-09-05 | [P8 founder-link org founding (Mode A, no code)](#2026-09-05-p8-founder-link-org-founding-mode-a-no-code) | 94–100 |
+| 2026-09-04 | [Frontend test harness added (vitest + RTL); the "no frontend test runner" note is now stale](#2026-09-04-frontend-test-harness-added-vitest-rtl-the-no-frontend-test-runner-note-is-now-stale) | 52–93 |
+| 2026-08-31 | [Agents page first-load (SDK import deferred)](#2026-08-31-agents-page-first-load-sdk-import-deferred) | 45–51 |
+| 2026-08-27 | [Stream opened ()](#stream-opened-2026-08-27) | 41–44 |
 
 <!-- END GENERATED: log-index -->
 
@@ -859,3 +861,77 @@ display copy over unchanged wire values, and the new test file is not a surface.
   router mounts, so `/app/help/*` is unreachable for a user signed in but not yet on a team.
   Explicitly out of scope here, `App.tsx` was not touched, and it remains open.
 - Nothing is committed (K8); work is on `main` (N18).
+
+## 2026-09-14 — U1 Mode A: the Product location and a minimal repo row (docs lane, no code)
+
+Stream: `frontend-ux`. Mode A decision & task synthesis for a **new** unit, triggered by the author's
+own hosted connection (`Mikhil1990/personalAgent`, installation 161611809) leaving Settings with no
+next step. No code, no tests run or added (N17, K7).
+
+**What was found.** The session's evidence map — what onboarding creates, where it is stored, where
+it shows, who signs it, built vs vision — is written **once**, in
+[phase-b/39 § Evidence map](../constitution/specs/phase-b/39-product-location-and-minimal-repo-row/spec-plan.md#evidence-map--what-onboarding-creates-today-and-where-it-surfaces-2026-09-14).
+The headline gaps: onboarding records nine step results but the checklist labels four; the documentation
+mirror, wiki and blocks/seams have no screen; three human reviews have **no entry point** (answering or
+confirming a profile answer — the interview's `auto` proposals are never shown; opening a sign-off on a
+derived architecture section; resolving a product-import conflict). The admin's "no start button"
+observation was partly wrong: **Set up** renders for hosted, but unheaded inside a table cell.
+
+**What the user decided**, and where it is recorded:
+
+- Two units, not one — U1 (location + minimal row) specified; **U2** (the understanding journey and the
+  missing review actions) catalogued as Mode A. → phase-b/39 VD1, [unit-catalog.md](../roadmap/unit-catalog.md).
+- **Product becomes a shell location**; Sessions (added by P5 without an ADR) is recorded. →
+  [ADR 0129](../decisions/0129-product-is-a-shell-location-what-the-platform-knows-about-the-product-lives-there-not-in-settings.md),
+  with a third-amendment pointer in ADR 0018.
+- The repo row splits **Needed** (the three steps that fail an onboard) from **Extras, never block**;
+  prerequisites move behind "Why did this fail?". → VD4/VD5.
+- Plain names on every visible surface (Feature, Product vision, Architecture description, draft/signed,
+  Rework tracker), display-only — the user delegated the full table. → VD6.
+- Connect form collapses once a repo exists. → VD7.
+
+**Written:** ADR 0129; spec `phase-b/39` with `tasks/01`–`03` in two named sessions (A: `01`; B:
+`02`+`03`), no migration; ADR 0018 amendment pointer; unit-catalog U1/U2 entries; specs/README row.
+`scripts/spec_status_rollup.py --check` → `spec status consistent across 100 specs`, exit 0. No
+`direction-wedge.md` line — this reorganizes a screen, it does not change what we pursue.
+
+**Not verified / left open:** "still needed" shown on a no-required-questions category could not be
+explained from code — recorded in the spec, not assigned. The Part 1 map's file:line references are as
+of 2026-09-14.
+
+## 2026-09-14 — VS Code extension: bare `fetch` could hang forever after laptop sleep (code lane, `/tech-change`)
+
+Stream: `frontend-ux`. Bug report: after resuming from sleep, the extension's status-bar approval count
+got stuck. Not a scheduled spec task.
+
+**Root cause.** `vscode_extension/src/apiClient.ts::ApiClient.request` — the single choke point all six
+`ApiClient` methods route through — called Node's global `fetch` with no timeout. `PlatformSession`'s
+60s status-bar poll (`platformSession.ts:94-108`, from phase-d/07 task 01) calls `refreshCount()` on
+that interval, but only writes new status-bar text when the request settles. A `fetch` in flight when
+the machine slept could sit on a now-dead keep-alive socket after wake, with nothing to make it fail —
+so it never resolved or rejected, and the status bar froze on stale text indefinitely.
+
+**Fix.** Added `AbortSignal.timeout(REQUEST_TIMEOUT_MS)` (15s) to the one `fetch` call in `request()`,
+mapping `TimeoutError` to the existing `ApiError`. No other code path in `vscode_extension/` calls
+`fetch` directly (grepped) and no other timer exists besides the one poll — both already route through
+`request()`, so this one change covers the whole surface. `execAsync`'s `child_process.exec` calls
+(local git commands, `extension.ts`) are unaffected — not network sockets, out of scope for this bug
+class.
+
+**Verified:** `./node_modules/.bin/tsc -p ./ --noEmit` from `vscode_extension/` — zero errors. No
+Python touched; `uv run pytest` not expected to change from the last recorded baseline.
+
+**Not written:** no ADR — `apiClient.ts` isn't a listed seam and no documented contract promised
+"no timeout" (checked phase-d/07 task 01 and its spec plan). No `direction-wedge.md` line — this is a
+robustness fix, not a change of direction. Nothing is committed (K8); work is on `main` (N18).
+
+**Next session:** Mode B, phase-b/39 session A (`tasks/01`), local VS Code extension. Record pytest
+(`669`) and `npx vitest run` counts first. Nothing is committed (K8); work is on `main` (N18).
+
+**Addendum, same session (2026-09-14):** the "still needed" puzzle was traced. The product-profile
+panel fetches the latest questionnaire (v2) but completeness is scored against the profile's stored
+`ontology_version`; v2 made `build_and_test`'s three fields optional, so a v1 profile shows them as
+"still needed" under "No required questions". Recorded as phase-b/39 VD10 and fixed in `tasks/01`
+(fetch at the profile's version). Moving old v1 profiles to v2 is left to U2. Not verified against
+the live org: its stored `ontology_version` was not read (no prod DB access from this session) —
+`tasks/01` records it.
