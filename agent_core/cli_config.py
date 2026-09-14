@@ -102,9 +102,14 @@ def load_config(repo_root: Path, agent: Optional[str] = None) -> Union[LLMConfig
             "https://api.fireworks.ai/inference/v1/chat/completions",
         ),
     }
-    max_tokens = _first(agent_data.get("max_tokens"), llm_data.get("max_tokens"))
+    max_tokens = _first(
+        os.environ.get(f"AGENT_LLM_MAX_TOKENS{agent_env_suffix}"),
+        agent_data.get("max_tokens"),
+        llm_data.get("max_tokens"),
+        os.environ.get("AGENT_LLM_MAX_TOKENS"),
+    )
     if max_tokens is not None:
-        config_dict["max_tokens"] = max_tokens
+        config_dict["max_tokens"] = int(max_tokens)
     temperature = _first(agent_data.get("temperature"), llm_data.get("temperature"))
     if temperature is not None:
         config_dict["temperature"] = temperature
